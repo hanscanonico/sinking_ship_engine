@@ -1,4 +1,4 @@
-//! Her rooms bursting, as cues (ADR 0311): dust from a straining deck, plate torn, spray thrown up.
+//! Her rooms bursting, as cues (ADR 0311): dust from a straining deck, plate torn, a spout up.
 
 use crate::fx_cue::{FxCue, What};
 use crate::fx_pieces;
@@ -18,14 +18,8 @@ pub const POUR_TICKS: i32 = gash_planner::BREACH_TICKS;
 
 /// Metres.
 const LEAST_SPOUT: f64 = 0.35;
-/// Metres of white water and spray thrown as a deck bursts, at no head and at `FULL_HEAD`.
-const LEAST_RISE: f64 = 1.8;
 const MOST_RISE: f64 = 4.5;
-const FULL_HEAD: f64 = 4.0;
-const SPLINTERS: f64 = 24.0;
-/// Metres.
 const DUST: f64 = 2.2;
-const DEBRIS: f64 = 3.0;
 const PROUD: f64 = 0.02;
 /// Metres of water or air under a torn deck that still throw a spout.
 const SPOUTS: f64 = 0.15;
@@ -99,8 +93,8 @@ impl BurstPlanner {
                     self.tear(index, burst, &view, cues);
                 }
 
-                if burst.at > from_tick {
-                    self.burst(index, burst, tick, cues);
+                if burst.at > from_tick && !self.open(index, burst) {
+                    self.dust(index, burst, tick, cues);
                 }
 
                 if beats(burst.at, POUR_TICKS, from_tick, tick) {
@@ -166,47 +160,15 @@ impl BurstPlanner {
         }
     }
 
-    fn burst(&self, index: usize, burst: &RoomBurst, tick: i32, cues: &mut Vec<FxCue>) {
+    /// Its wood and its water are `BurstLook`'s shards and blast.
+    fn dust(&self, index: usize, burst: &RoomBurst, tick: i32, cues: &mut Vec<FxCue>) {
         let site = &self.sites[index];
-        let opening = &burst.opening;
-        let hard = SimMath::clamp(burst.head / FULL_HEAD, 0.0, 1.0);
-        let along = Vec3::new(opening.size.x * 0.5, 0.0, 0.0);
-        let at = site.out(opening.centre);
-        let up = site.toward.y > 0.0;
-        let inside = !up || !self.under_sky(burst);
-        if up {
-            let rise = SimMath::lerp(LEAST_RISE, MOST_RISE, SimMath::sqrt(hard));
-            let mut spray = FxCue::new(What::Spray { rise }, tick, at - along);
-            spray.end = at + along;
-            spray.inside = inside;
-            cues.push(spray);
-        }
-        let cloud = if inside {
-            What::Dust { seat: -1 }
-        } else {
-            What::Cloud
-        };
-        // Indoors its wood is `BurstLook::shards`: these grains are unlit, and glow in a dark room.
-        let grains = [
-            (cloud, DUST, 1.0),
-            (What::Debris, DEBRIS, 1.0),
-            (What::Splinters, 0.0, SPLINTERS),
-        ];
-        let kinds = if inside { 1 } else { grains.len() };
-        for (what, radius, strength) in grains.into_iter().take(kinds) {
-            let mut thrown = FxCue::new(what, tick, at + site.toward * 0.3);
-            thrown.radius = radius;
-            thrown.strength = strength;
-            thrown.toward = site.toward;
-            thrown.inside = inside;
-            cues.push(thrown);
-        }
-
-        if up && !inside {
-            let mut planks = FxCue::new(What::Planks, tick, at);
-            planks.radius = DEBRIS;
-            cues.push(planks);
-        }
+        let at = site.out(burst.opening.centre) + site.toward * 0.3;
+        let mut dust = FxCue::new(What::Dust { seat: -1 }, tick, at);
+        dust.radius = DUST;
+        dust.toward = site.toward;
+        dust.inside = true;
+        cues.push(dust);
     }
 
     /// Up through a torn deck, air and water while they push; a side's is a `pour_body`.
@@ -248,6 +210,11 @@ impl BurstPlanner {
         spout.radius = opening.size.z * 0.5;
         spout.inside = !self.under_sky(burst);
         cues.push(spout);
+    }
+
+    /// A deck torn open to the sky.
+    fn open(&self, index: usize, burst: &RoomBurst) -> bool {
+        self.sites[index].toward.y > 0.0 && self.under_sky(burst)
     }
 
     fn under_sky(&self, burst: &RoomBurst) -> bool {

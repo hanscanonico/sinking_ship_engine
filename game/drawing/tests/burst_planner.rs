@@ -79,7 +79,32 @@ fn a_match_joined_late_finds_it_torn_and_hears_no_burst() {
     let burst = first(&schedule, false);
     let late = planned(&mut planner, &burst, burst.at + 30, burst.at + 31);
     assert!(count(&late, Kind::Rent) >= 1, "torn already");
-    assert_eq!(count(&late, Kind::Spray) + count(&late, Kind::Cloud), 0);
+    assert_eq!(count(&late, Kind::Dust), 0);
+}
+
+/// Boxes, dots and lumps of dust: its own planks and its blast of mist are drawn instead.
+#[test]
+fn a_roof_torn_to_the_sky_throws_no_grain_of_the_old_kinds() {
+    let (config, schedule) = sim("steamer", "1");
+    let mut planner = BurstPlanner::new(Arc::clone(&schedule), &config.ship, ATMOSPHERE);
+    let burst = first(&schedule, true);
+    assert!(burst.opening.joins.iter().any(|join| join == "sky"));
+    let cues = planned(&mut planner, &burst, burst.at - 1, burst.at);
+    assert!(count(&cues, Kind::Rent) >= 1, "torn");
+    for old in [
+        Kind::Planks,
+        Kind::Debris,
+        Kind::Splinters,
+        Kind::Cloud,
+        Kind::Spray,
+        Kind::Dust,
+    ] {
+        assert_eq!(count(&cues, old), 0, "{old:?}");
+    }
+    let looks = burst_look::looks(&schedule, &config.ship);
+    let look = looks.iter().find(|look| look.name == burst.opening.name);
+    let blast = look.expect("its look").blast();
+    assert!(blast.air && blast.toward.y > 0.9, "mist, straight up");
 }
 
 #[test]
@@ -89,8 +114,6 @@ fn a_deck_tears_upward() {
     let strains = planned(&mut planner, &burst, burst.warned_at - 1, burst.warned_at);
     assert_eq!(count(&strains, Kind::Dust), 1, "dust through its seams");
     let cues = planned(&mut planner, &burst, burst.at - 1, burst.at);
-    let spray = cues.iter().find(|cue| cue.what == Kind::Spray);
-    assert!(spray.expect("white water").toward.y > 0.9, "straight up");
     let rent = cues.iter().find(|cue| cue.what == Kind::Rent);
     let rent = rent.expect("her deck torn");
     assert_eq!(rent.toward, Vec3::UP);
