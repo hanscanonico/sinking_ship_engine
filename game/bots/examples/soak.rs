@@ -669,10 +669,15 @@ fn hangs_over_a_dry_floor(sim: &MatchSim, pose: &Arc<ShipPose>, p: &PlayerState)
         return false;
     }
 
-    let surfaces = sim.surfaces.borrow();
-    let under = surfaces.landing(p.pos, Surfaces::NONE);
-    under != Surfaces::NONE
-        && pose.of_piece(p.piece).water_height(p.pos) < surfaces.height_at(under, p.pos)
+    // As it falls: on her side, the floor under it is a wall of hers.
+    let up = sim.state.up.get(p.piece as usize).copied().unwrap_or(0);
+    let feet = Faces::to_frame(up) * p.pos;
+    let mut faces = sim.faces.borrow_mut();
+    let surfaces = faces.surfaces(up, None);
+    let framed = faces.framed(&pose.of_piece(p.piece), up);
+    let surfaces = surfaces.borrow();
+    let under = surfaces.landing(feet, Surfaces::NONE);
+    under != Surfaces::NONE && framed.water_height(feet) < surfaces.height_at(under, feet)
 }
 
 /// Degrees, of the floors a seat stands on in its frame, as Faces.Framed reads the pose.
