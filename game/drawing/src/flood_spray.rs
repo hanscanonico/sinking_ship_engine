@@ -1,0 +1,421 @@
+//! What her running water throws up, breaking at a crest or striking a wall (ADR 0331).
+
+use crate::flood_field::FloodField;
+use crate::flood_plan::{Deck, GRID};
+use crate::flood_pool::Pool;
+use crate::gash_fx::System;
+use crate::maths::{lerp, smoothstep, Draws, GRAVITY};
+use crate::particles::{Drawn, Grain, ParticleSystem};
+use crate::sprites::{Sprite, SpriteLook};
+use crate::wet_bodies;
+use glam::{Mat4, Vec3, Vec4};
+
+/// Metres from the eye to where it is looked for.
+const NEAR: f32 = 8.0;
+const LEAST: f32 = 0.015;
+/// How beaten the water is, how fast (m/s) and how deep (m) it runs, from none thrown to most.
+const BEATEN: [f32; 2] = [0.35, 0.9];
+const RUNS: [f32; 2] = [0.8, 2.6];
+const DEEP: [f32; 2] = [0.02, 0.15];
+/// Metres a crest stands over the water about it, and what still flies where none does.
+const CRESTS: [f32; 2] = [0.004, 0.035];
+const NO_CREST: f32 = 0.4;
+/// Metres a second into a wall, from a lap to a blow, and the columns it is read over.
+const STRIKES: [f32; 2] = [0.6, 2.2];
+const RUN_UP: usize = 3;
+const MOST: usize = 160;
+
+const BEADS_MOST: usize = 6000;
+/// Clumps a second, off one column at its hardest: a crest, and a wall struck.
+const CLUMPS: [f32; 2] = [9.0, 9.0];
+const CLUMPS_MOST: usize = 40;
+/// Seconds a clump goes on leaving the water, and metres of its ridge it leaves from.
+const LASTS: [f32; 2] = [0.1, 0.3];
+const RIDGE: [f32; 2] = [0.12, 0.5];
+/// Beads in one, from the softest to the hardest.
+const BEADS: [f32; 2] = [50.0, 260.0];
+/// How fast a clump leaves the water (m/s), at most: at a crest, and up a wall.
+const RISES: [f32; 2] = [2.6, 3.8];
+/// Metres a bead is wide, many small and few large.
+const BEAD: [f32; 2] = [0.0028, 0.012];
+/// Seconds of its way a bead is drawn out over.
+const STREAK: f32 = 0.006;
+/// Linear, strength as alpha.
+const DROP: Vec4 = Vec4::new(0.93, 0.96, 0.98, 1.0);
+
+/// A column throwing water, in whichever space `to` took it to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Burst {
+    pub at: Vec3,
+    pub up: Vec3,
+    /// Where the water goes, m/s; off the wall where it struck one.
+    pub way: Vec3,
+    /// 0 to 1.
+    pub hard: f32,
+    pub struck: bool,
+}
+
+impl Burst {
+    pub fn to(&self, world: Mat4) -> Burst {
+        Burst {
+            at: world.transform_point3(self.at),
+            up: world.transform_vector3(self.up),
+            way: world.transform_vector3(self.way),
+            ..*self
+        }
+    }
+}
+
+/// In her ship space, the hardest first.
+pub fn bursts(field: &FloodField, eye: Vec3) -> Vec<Burst> {
+    let up = Vec3::new(field.up.x as f32, field.up.y as f32, field.up.z as f32);
+    let mut found: Vec<Burst> = field
+        .awake()
+        .flat_map(|(_, deck, pool)| on_deck(deck, pool, up, eye))
+        .collect();
+    found.sort_by(|a, b| b.hard.total_cmp(&a.hard));
+    found.truncate(MOST);
+    found
+}
+
+fn comes_on(speed: impl Fn(usize) -> Option<f32>) -> f32 {
+    (0..RUN_UP).map_while(speed).fold(0.0, f32::max)
+}
+
+/// Metres a column's water stands over its neighbours'.
+fn crest(deck: &Deck, pool: &Pool, i: usize, j: usize) -> f32 {
+    let c = deck.at(i, j);
+    let level = |c: usize| (pool.h[c] > LEAST).then(|| deck.columns[c].bed + pool.h[c]);
+    let beside = [
+        (i > 0).then(|| c - 1),
+        (i + 1 < deck.along).then(|| c + 1),
+        (j > 0).then(|| c - deck.along),
+        (j + 1 < deck.wide).then(|| c + deck.along),
+    ];
+    let own = deck.columns[c].bed + pool.h[c];
+    let levels = beside.into_iter().flatten().filter_map(level);
+    let (sum, count) = levels.fold((0.0, 0), |(sum, count), at| (sum + at, count + 1));
+    if count < 2 {
+        0.0
+    } else {
+        own - sum / count as f32
+    }
+}
+
+fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
+    let mut found = Vec::new();
+    if !(deck.floor as f32 - 0.5..deck.top as f32 + 0.5).contains(&eye.y) {
+        return found;
+    }
+    let grid = GRID as f32;
+    let reach = |from: f32, low: i32, count: usize| {
+        let first = |at: f32| ((at / grid).floor() as i64 - i64::from(low)).clamp(0, count as i64);
+        first(from - NEAR) as usize..first(from + NEAR) as usize
+    };
+    let (nx, nz) = (deck.along, deck.wide);
+    // A pillar, or her side, is a column no water stands in.
+    let wall = |sill: f32, beyond: usize| sill == f32::INFINITY || pool.bed[beyond].is_infinite();
+    for j in reach(eye.z, deck.low[1], nz) {
+        for i in reach(eye.x, deck.low[0], nx) {
+            let c = deck.at(i, j);
+            if !pool.within(deck, c) || pool.h[c] < LEAST {
+                continue;
+            }
+            let column = &deck.columns[c];
+            let level = Vec3::new(deck.x(i) as f32, column.bed + pool.h[c], deck.z(j) as f32);
+            let deep = smoothstep(DEEP[0], DEEP[1], pool.h[c]);
+            let [u, v] = pool.flow(deck, i, j);
+            let flow = Vec3::new(u, 0.0, v);
+            let beaten = smoothstep(BEATEN[0], BEATEN[1], pool.stir[c]);
+            let hard = beaten * smoothstep(RUNS[0], RUNS[1], flow.length()) * deep;
+            if hard > 0.02 {
+                let crested = smoothstep(CRESTS[0], CRESTS[1], crest(deck, pool, i, j));
+                found.push(Burst {
+                    at: level,
+                    up,
+                    way: flow,
+                    hard: hard * lerp(NO_CREST, 1.0, crested),
+                    struck: false,
+                });
+            }
+            // The field slows it in the last column: how it comes on is read over its run up.
+            let on = |k: usize| (k < i).then(|| pool.u[c - 1 - k]);
+            let back = |k: usize| (i + k < nx).then(|| -pool.u[c + k]);
+            let down = |k: usize| (k < j).then(|| pool.v[c - (1 + k) * nx]);
+            let away = |k: usize| (j + k < nz).then(|| -pool.v[c + k * nx]);
+            let half = grid * 0.5;
+            let (west, east) = (level.x - column.edges[0], column.edges[1] - level.x);
+            let (north, south) = (level.z - column.edges[2], column.edges[3] - level.z);
+            let sides = [
+                (i > 0 && i + 1 < nx && wall(pool.east[c], c + 1))
+                    .then(|| (Vec3::X, east, comes_on(on))),
+                (i > 0 && wall(pool.east[c - 1], c - 1))
+                    .then(|| (Vec3::NEG_X, west, comes_on(back))),
+                (j > 0 && j + 1 < nz && wall(pool.south[c], c + nx))
+                    .then(|| (Vec3::Z, south, comes_on(down))),
+                (j > 0 && wall(pool.south[c - nx], c - nx))
+                    .then(|| (Vec3::NEG_Z, north, comes_on(away))),
+            ];
+            for (way, off, speed) in sides.into_iter().flatten() {
+                let hard = smoothstep(STRIKES[0], STRIKES[1], speed) * deep;
+                if hard > 0.02 {
+                    found.push(Burst {
+                        at: level + way * (off.clamp(0.0, half) - 0.04),
+                        up,
+                        way: -way * speed * 0.35,
+                        hard,
+                        struck: true,
+                    });
+                }
+            }
+        }
+    }
+    found
+}
+
+/// Water leaving along a ridge for a moment, its first the fastest.
+#[derive(Clone, Copy)]
+struct Clump {
+    at: Vec3,
+    up: Vec3,
+    aside: Vec3,
+    along: Vec3,
+    way: Vec3,
+    /// m/s, and half its ridge, m.
+    rises: f32,
+    half: f32,
+    beads: f32,
+    age: f32,
+    lasts: f32,
+    seed: f32,
+}
+
+impl Clump {
+    /// How much of its rise it has `across` its ridge, -1 to 1: fingers, low at both ends.
+    fn finger(&self, across: f32) -> f32 {
+        let wave = |count: f32, off: f32| (across * count + self.seed * off).sin();
+        (1.0 - 0.7 * across * across) * (0.75 + 0.2 * wave(3.1, 1.0) + 0.25 * wave(7.3, 2.7))
+    }
+}
+
+pub struct FloodSpray {
+    beads: ParticleSystem,
+    clumps: Vec<Clump>,
+    random: Draws,
+}
+
+impl FloodSpray {
+    pub fn new(seed: u64) -> FloodSpray {
+        let mut beads = wet_bodies::settings(seed, System::StreamInside);
+        beads.max_particles = BEADS_MOST;
+        beads.drawn = Drawn::Stretch {
+            velocity_scale: STREAK,
+            length_scale: 1.0,
+        };
+        FloodSpray {
+            beads: ParticleSystem::new(beads),
+            clumps: Vec::new(),
+            random: Draws::new(seed ^ 0x9A11),
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.beads.clear();
+        self.clumps.clear();
+    }
+
+    pub fn count(&self) -> usize {
+        self.beads.count()
+    }
+
+    /// `bursts` in the world.
+    pub fn step(&mut self, bursts: &[Burst], eye: Vec3, seconds: f32) {
+        self.beads.advance(seconds);
+        for burst in bursts {
+            let near = 1.0 - (burst.at.distance(eye) / (NEAR * 1.5)).powi(2);
+            // Squared: most of a torrent only runs, and its worst places burst.
+            let due = burst.hard * burst.hard * near.max(0.0) * seconds;
+            if self.random.share() < due * CLUMPS[usize::from(burst.struck)] {
+                self.break_out(burst);
+            }
+        }
+        let mut clumps = std::mem::take(&mut self.clumps);
+        for clump in &mut clumps {
+            self.pour_out(clump, seconds);
+            clump.age += seconds;
+            clump.at += clump.way * seconds;
+        }
+        clumps.retain(|clump| clump.age < clump.lasts);
+        self.clumps = clumps;
+    }
+
+    fn break_out(&mut self, burst: &Burst) {
+        let half = GRID as f32 * 0.5;
+        let aside = burst.up.cross(burst.way).normalize_or(Vec3::X);
+        let along = aside.cross(burst.up);
+        let mut share = || self.random.share();
+        let hard = burst.hard * lerp(0.5, 1.0, share());
+        let back = if burst.struck { 0.0 } else { half };
+        let at = burst.at
+            + aside * ((share() * 2.0 - 1.0) * half)
+            + along * ((share() * 2.0 - 1.0) * back);
+        let way = burst.way + aside * (share() - 0.5) * 0.6;
+        let seed = share() * 40.0;
+        if self.clumps.len() < CLUMPS_MOST {
+            self.clumps.push(Clump {
+                at,
+                up: burst.up,
+                aside,
+                along,
+                way,
+                rises: RISES[usize::from(burst.struck)] * hard.sqrt() * lerp(0.6, 1.0, share()),
+                half: 0.5 * lerp(RIDGE[0], RIDGE[1], share()),
+                beads: lerp(BEADS[0], BEADS[1], hard),
+                age: 0.0,
+                lasts: lerp(LASTS[0], LASTS[1], share()),
+                seed,
+            });
+        }
+    }
+
+    fn pour_out(&mut self, clump: &Clump, seconds: f32) {
+        let mut share = || self.random.share();
+        let through = clump.age / clump.lasts;
+        // Most of it leaves early.
+        let due = clump.beads * seconds / clump.lasts * lerp(1.6, 0.4, through);
+        let count = due.floor() as usize + usize::from(share() < due.fract());
+        for _ in 0..count {
+            let across = share() * 2.0 - 1.0;
+            let up = clump.rises
+                * clump.finger(across).max(0.1)
+                * lerp(1.0, 0.45, through)
+                * lerp(0.35, 1.1, share().sqrt());
+            let strays = clump.aside * (share() - 0.5) + clump.along * (share() - 0.5);
+            let fans = clump.aside * (across * 0.5);
+            let velocity =
+                clump.up * up + clump.way * lerp(0.8, 1.25, share()) + fans + strays * 0.7;
+            let from = clump.at + clump.aside * (across * clump.half) + strays * 0.06;
+            self.beads.emit_one(Grain {
+                position: from + velocity * (share() * seconds),
+                velocity,
+                size: lerp(BEAD[0], BEAD[1], share().powi(3)),
+                life: (2.0 * up / GRAVITY).max(0.08),
+                rotation: Some(share() * 360.0),
+                seed: None,
+            });
+        }
+    }
+
+    pub fn sprites(&self, out: &mut Vec<Sprite>) {
+        let settings = self.beads.settings();
+        let beads = self.beads.particles().iter();
+        out.extend(
+            beads.map(|g| Sprite::of(g, settings, None, None, DROP, SpriteLook::Stream, true)),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::flood_plan::Column;
+
+    const SIDE: usize = 12;
+    const EYE: Vec3 = Vec3::new(1.5, 1.6, 1.5);
+
+    /// A walled room of water running at `flow` (m/s), as beaten as can be.
+    fn room(flow: [f32; 2]) -> (Deck, Pool) {
+        let grid = GRID as f32;
+        let columns = (0..SIDE * SIDE).map(|at| {
+            let (x, z) = ((at % SIDE) as f32 * grid, (at / SIDE) as f32 * grid);
+            Column {
+                bed: 0.0,
+                roof: 3.0,
+                hole: false,
+                edges: [x, x + grid, z, z + grid],
+            }
+        });
+        let deck = Deck {
+            cell: 0,
+            low: [0, 0],
+            along: SIDE,
+            wide: SIDE,
+            floor: 0.0,
+            top: 3.0,
+            columns: columns.collect(),
+            under_stairs: Vec::new(),
+            stairs: Vec::new(),
+            strung: Vec::new(),
+            east: vec![f32::NEG_INFINITY; SIDE * SIDE],
+            south: vec![f32::NEG_INFINITY; SIDE * SIDE],
+            ribs: Vec::new(),
+        };
+        let mut pool = Pool::new(SIDE * SIDE);
+        pool.bed.fill(0.0);
+        pool.h.fill(0.3);
+        pool.east.fill(f32::NEG_INFINITY);
+        pool.south.fill(f32::NEG_INFINITY);
+        pool.u.fill(flow[0]);
+        pool.v.fill(flow[1]);
+        pool.stir.fill(1.0);
+        pool.window = (0, SIDE);
+        pool.awake = true;
+        for k in 0..SIDE {
+            for (i, j) in [(0, k), (SIDE - 1, k), (k, 0), (k, SIDE - 1)] {
+                let at = deck.at(i, j);
+                pool.bed[at] = f32::INFINITY;
+                pool.h[at] = 0.0;
+            }
+        }
+        (deck, pool)
+    }
+
+    #[test]
+    fn water_strikes_the_wall_it_runs_into_and_no_other() {
+        let (deck, pool) = room([2.0, 0.0]);
+        let found = on_deck(&deck, &pool, Vec3::Y, EYE);
+        let struck: Vec<&Burst> = found.iter().filter(|b| b.struck).collect();
+        assert_eq!(struck.len(), SIDE - 2, "one a column along it");
+        let wall = (SIDE - 1) as f32 * GRID as f32;
+        for burst in struck {
+            assert!((burst.at.x - wall).abs() < 0.06, "{}", burst.at);
+            assert!(burst.way.x < 0.0, "thrown back off it: {}", burst.way);
+        }
+    }
+
+    #[test]
+    fn still_water_throws_nothing_and_a_crest_the_most() {
+        let (deck, still) = room([0.0, 0.0]);
+        assert!(on_deck(&deck, &still, Vec3::Y, EYE).is_empty());
+        let (deck, mut running) = room([2.0, 0.0]);
+        let crest = deck.at(5, 5);
+        running.h[crest] += 0.08;
+        let found = on_deck(&deck, &running, Vec3::Y, EYE);
+        let open = found.iter().filter(|b| !b.struck);
+        let hardest = open.max_by(|a, b| a.hard.total_cmp(&b.hard)).expect("some");
+        assert!((hardest.at.y - running.h[crest]).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_wall_struck_throws_drops_up_that_all_fall_back() {
+        let burst = Burst {
+            at: Vec3::ZERO,
+            up: Vec3::Y,
+            way: Vec3::NEG_X,
+            hard: 1.0,
+            struck: true,
+        };
+        let eye = Vec3::new(3.0, 1.6, 0.0);
+        let mut spray = FloodSpray::new(1);
+        let mut most = 0;
+        for _ in 0..120 {
+            spray.step(&[burst], eye, 1.0 / 60.0);
+            most = most.max(spray.count());
+        }
+        assert!(most > 100, "{most}");
+        for _ in 0..150 {
+            spray.step(&[], eye, 1.0 / 60.0);
+        }
+        assert_eq!(spray.count(), 0);
+    }
+}

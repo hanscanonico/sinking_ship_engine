@@ -70,6 +70,7 @@ pub mod flood_plan;
 pub mod flood_pool;
 pub mod flood_ripples;
 pub mod flood_soundings;
+pub mod flood_spray;
 pub mod flood_stairs;
 pub mod flotsam;
 pub mod foot_floor;
