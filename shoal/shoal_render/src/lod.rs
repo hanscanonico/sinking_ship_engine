@@ -3,7 +3,7 @@
 use crate::Vertex;
 
 /// LOD0 among them.
-pub(crate) const MAX_LEVELS: usize = 4;
+pub(crate) const MAX_LEVELS: usize = 6;
 /// Set in `Batch::lod` beside the level's number when the level is from the depth chain.
 pub(crate) const DEPTH: u8 = 0x80;
 /// A mesh of fewer triangles has no coarser levels: they would spare little.
@@ -15,6 +15,10 @@ const MOST_KEPT: f32 = 0.8;
 /// How far a level may stray from LOD0, as a share of the mesh's bounding radius.
 pub(crate) const CAMERA_MOST_ERROR: f32 = 0.1;
 pub(crate) const DEPTH_MOST_ERROR: f32 = 0.25;
+/// Error of a normal astray by its own length, in widths of the mesh (ADR 0328).
+const NORMAL_COST: f32 = 0.25;
+/// Floats of a `Vertex` before its normal.
+const NORMAL_AT: usize = std::mem::offset_of!(Vertex, normal) / size_of::<f32>();
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Level {
@@ -74,7 +78,7 @@ impl Making {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum For {
-    /// Attribute seams kept, and the borders too when `locked`.
+    /// Attribute seams crossed at a cost (`NORMAL_COST`); the borders kept when `locked`.
     Camera { locked: bool },
     /// From indices welded by position (`welded`).
     Depth,
@@ -176,6 +180,7 @@ pub(crate) fn make(
         | meshoptimizer::SIMPLIFY_PRUNE;
     let share = match chain {
         For::Camera { locked } => {
+            options |= meshoptimizer::SIMPLIFY_PERMISSIVE;
             if locked {
                 options |= meshoptimizer::SIMPLIFY_LOCK_BORDER;
             }
@@ -184,21 +189,34 @@ pub(crate) fn make(
         For::Depth => DEPTH_MOST_ERROR,
     };
     let most_error = radius * share;
-    let source = made.indices[0].clone();
-    let mut out = vec![0u32; source.len()];
+    let mut out = vec![0u32; indices.len()];
+    let (normals, weights): (&[f32], &[f32]) = match chain {
+        For::Camera { .. } => (&positions[NORMAL_AT..], &[NORMAL_COST; 3]),
+        For::Depth => (&[], &[]),
+    };
     while made.indices.len() < MAX_LEVELS {
-        let last = made.indices.last().map_or(0, Vec::len);
+        let source = &made.indices[made.indices.len() - 1];
+        let last_error = made.errors[made.errors.len() - 1];
+        let last = source.len();
+        if last < LEAST_TRIANGLES * 3 {
+            break;
+        }
         let target = ((last as f32 * STEP) as usize / 3) * 3;
         let mut error = 0.0f32;
-        let Ok(count) = meshoptimizer::simplify(
+        let Ok(count) = meshoptimizer::simplify_with_attributes(
             &mut out,
-            &source,
-            source.len(),
+            source,
+            last,
             positions,
             n,
             stride,
+            normals,
+            stride,
+            weights,
+            weights.len(),
+            None,
             target,
-            most_error,
+            most_error - last_error,
             options,
             Some(&mut error),
         ) else {
@@ -209,11 +227,10 @@ pub(crate) fn make(
             break;
         }
         let level = reordered(&out[..count], n, true);
-        let last_error = made.errors.last().copied().unwrap_or(0.0);
         made.vertices.push(corners_used(&level, n));
         made.indices.push(level);
-        // Each level errs at least as much as the last: `pick` stops at the first too coarse.
-        made.errors.push(error.max(last_error));
+        // Made of the last level, not of LOD0, for speed; each strays its own way (quadric means).
+        made.errors.push(last_error.hypot(error));
     }
     made
 }
@@ -406,7 +423,7 @@ mod tests {
                 cube.vertices[*b as usize].pos
             );
         }
-        // A faceted ball: welded, it simplifies where its seams kept it whole.
+        // A faceted ball: welded, it simplifies further than across its seams.
         let mut ball = MeshData::sphere(1.0, 24, 48);
         let faceted: Vec<Vertex> = ball
             .indices
@@ -416,6 +433,7 @@ mod tests {
         ball.indices = (0..faceted.len() as u32).collect();
         ball.vertices = faceted;
         let seams = make(&ball.vertices, &ball.indices, 1.0, making(), CAMERA);
+        assert!(seams.indices.len() > 2, "its seams crossed, at a cost");
         let fellows = weld(&ball.vertices);
         let depth = make(
             &ball.vertices,

@@ -714,16 +714,50 @@ impl Stretch<'_> {
     }
 }
 
-/// Faces laid out again a metre to a unit (kit.py's box_uv); gives the triangles appended.
+/// A piece as modelled: `laid` its places on its paint (glTF's, down the picture), `baked` or none.
+#[derive(Clone, Copy)]
+pub struct Faces<'a> {
+    pub points: &'a [Vec3],
+    pub normals: &'a [Vec3],
+    pub laid: &'a [Vec2],
+    pub baked: &'a [Vec2],
+    pub corners: &'a [u32],
+}
+
+/// How a triangle's paint runs along its part: `u` across the picture, `v` down it, a unit each.
+fn runs(points: [Vec3; 3], laid: [Vec2; 3]) -> Option<(Vec3, Vec3)> {
+    let (p, q) = (points[1] - points[0], points[2] - points[0]);
+    let (s, t) = (laid[1] - laid[0], laid[2] - laid[0]);
+    let area = s.x * t.y - t.x * s.y;
+    if area.abs() < 1e-10 {
+        return None;
+    }
+    let u = (p * t.y - q * s.y) / area;
+    let v = (q * s.x - p * t.x) / area;
+    (u.length_squared() > 0.0 && v.length_squared() > 0.0).then_some((u, v))
+}
+
+/// The size along the axis a run goes by, the one its face looks along left out.
+fn stretch_along(run: Vec3, looks: usize, scale: Vec3) -> f32 {
+    let mut along = run.abs();
+    along[looks] = -1.0;
+    scale[along.max_position()]
+}
+
+/// Its paint kept as modelled, a metre to a unit at its size; gives the triangles appended.
 pub fn stretched(
-    points: &[Vec3],
-    normals: &[Vec3],
-    baked: &[Vec2],
-    corners: &[u32],
+    faces: Faces,
     stretch: Stretch,
     into: &mut Vec<Corner>,
     triangles: &mut Vec<u32>,
 ) -> usize {
+    let Faces {
+        points,
+        normals,
+        laid,
+        baked,
+        corners,
+    } = faces;
     let Stretch {
         place,
         under,
@@ -746,10 +780,8 @@ pub fn stretched(
             triangle[1] as usize,
             triangle[2] as usize,
         );
-        let pa = points[a] * scale;
-        let pb = points[b] * scale;
-        let pc = points[c] * scale;
-        let looks = (pb - pa).cross(pc - pa).abs();
+        let whole = [points[a], points[b], points[c]];
+        let looks = (whole[1] - whole[0]).cross(whole[2] - whole[0]).abs();
         let axis = if looks.x >= looks.y && looks.x >= looks.z {
             0
         } else if looks.y >= looks.z {
@@ -757,16 +789,15 @@ pub fn stretched(
         } else {
             2
         };
-
-        // kit.py's layout in Blender's axes, (x, z, -y) of these: across and up, or across and out.
-        let u = if axis == 0 { 2 } else { 0 };
-        let v = if axis == 1 { 2 } else { 1 };
-        let mut along_u = Vec3::ZERO;
-        along_u[u] = 1.0;
-        let mut along_v = Vec3::ZERO;
-        along_v[v] = 1.0;
-        let tangent = place.transform_vector3(along_u).normalize();
-        let other = place.transform_vector3(along_v).normalize();
+        let (u, v) = runs(whole, [laid[a], laid[b], laid[c]]).unwrap_or_else(|| {
+            let u = if axis == 0 { Vec3::Z } else { Vec3::X };
+            let v = if axis == 1 { Vec3::Z } else { Vec3::Y };
+            (u, v)
+        });
+        let size = Vec2::new(stretch_along(u, axis, scale), stretch_along(v, axis, scale));
+        let tangent = place.transform_vector3(u).normalize();
+        // A relief's green is up its picture, against v (the exporter's hand).
+        let other = -place.transform_vector3(v).normalize();
         face.clear();
         for turn in 0..3 {
             let corner = if turn == 0 {
@@ -776,7 +807,6 @@ pub fn stretched(
             } else {
                 b
             };
-            let point = points[corner] * scale;
             let normal = turned.transform_vector3(normals[corner]).normalize();
             let across = (tangent - normal * normal.dot(tangent)).normalize();
             let hand = if normal.cross(across).dot(other) < 0.0 {
@@ -788,7 +818,7 @@ pub fn stretched(
                 point: place.transform_point3(points[corner]),
                 normal,
                 tangent: across.extend(hand),
-                place: Vec2::new(point[u], point[v]),
+                place: laid[corner] * size,
                 baked: baked.get(corner).copied().unwrap_or(Vec2::ZERO),
             });
         }
@@ -899,11 +929,15 @@ mod tests {
         let place = Mat4::from_scale(Vec3::new(3.0, 2.0, 1.0));
         let mut into = Vec::new();
         let mut triangles = Vec::new();
+        let laid = points.map(|p| Vec2::new(p.x, 1.0 - p.y));
         let drawn = stretched(
-            &points,
-            &normals,
-            &baked,
-            &corners,
+            Faces {
+                points: &points,
+                normals: &normals,
+                laid: &laid,
+                baked: &baked,
+                corners: &corners,
+            },
             Stretch {
                 place,
                 under: f32::NAN,
@@ -920,7 +954,8 @@ mod tests {
                 (corner.place.x - corner.point.x).abs() < 1e-5,
                 "a metre to a unit"
             );
-            assert!((corner.place.y - corner.point.y).abs() < 1e-5);
+            assert!((corner.place.y - (2.0 - corner.point.y)).abs() < 1e-5);
+            assert_eq!(corner.tangent, Vec4::X + Vec4::W, "green up the picture");
             assert_eq!(corner.normal, Vec3::Z);
             let on_model = Vec2::new(corner.point.x / 3.0, corner.point.y / 2.0);
             let there = Vec2::new(0.5 + 0.25 * on_model.x, 0.75 - 0.25 * on_model.y);
@@ -931,15 +966,37 @@ mod tests {
         let mut mirrored = Vec::new();
         let mut wound = Vec::new();
         stretched(
-            &points,
-            &normals,
-            &[],
-            &corners[..3],
+            Faces {
+                points: &points,
+                normals: &normals,
+                laid: &laid,
+                baked: &[],
+                corners: &corners[..3],
+            },
             Stretch::at(Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0))),
             &mut mirrored,
             &mut wound,
         );
         assert_eq!(mirrored[1].point, Vec3::new(-1.0, 1.0, 0.0), "c before b");
         assert!(mirrored.iter().all(|c| c.baked == Vec2::ZERO), "none given");
+
+        // A rail's grain lies along it: turned a quarter on its paint, it stays so stretched.
+        let along = points.map(|p| Vec2::new(p.y, p.x));
+        let mut railed = Vec::new();
+        stretched(
+            Faces {
+                points: &points,
+                normals: &normals,
+                laid: &along,
+                baked: &[],
+                corners: &corners,
+            },
+            Stretch::at(place),
+            &mut railed,
+            &mut wound,
+        );
+        assert!(railed
+            .iter()
+            .all(|c| c.place == Vec2::new(c.point.y, c.point.x)));
     }
 }
