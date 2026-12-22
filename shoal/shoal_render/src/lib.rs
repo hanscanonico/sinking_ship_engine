@@ -945,6 +945,11 @@ impl Renderer {
         self.remade
     }
 
+    /// Frames drawn so far, a still's every sample one.
+    pub fn drawn(&self) -> u64 {
+        self.frame
+    }
+
     pub fn scene_size(&self) -> (u32, u32) {
         self.scene
     }

@@ -930,12 +930,18 @@ impl Game for Play {
         let recording = self.dev.recording();
         let stats = match shots.split_first() {
             _ if recording => {
-                let (w, h, px, stats) =
-                    r.capture_with(&frame.items, &self.camera, &self.light, |target| {
-                        if hud {
-                            presses = overlay.screens(target, &view);
-                        }
-                    });
+                let screens = |target: &mut shoal_render::OverlayTarget| {
+                    if hud {
+                        presses = overlay.screens(target, &view);
+                    }
+                };
+                // A shot in it is a still, whatever the film.
+                let still = !shots.is_empty() || picture.is_some() || report_shot;
+                let (w, h, px, stats) = if self.dev.draft && !still {
+                    r.capture_live(&frame.items, &self.camera, &self.light, screens)
+                } else {
+                    r.capture_with(&frame.items, &self.camera, &self.light, screens)
+                };
                 for path in &shots {
                     self.dev.save_shot(path, &px, w, h);
                 }

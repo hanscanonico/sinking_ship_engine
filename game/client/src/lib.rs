@@ -350,6 +350,7 @@ pub fn run() {
             grab: args.grab.clone(),
             #[cfg(feature = "dev")]
             recorder: args.record.as_deref().map(record::Recorder::new),
+            draft: args.draft,
             #[cfg(feature = "dev")]
             frames,
             #[cfg(feature = "dev")]
