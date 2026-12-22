@@ -297,6 +297,9 @@ fn clear_fresnel(f0: f32, nv: f32, rough: f32) -> f32 {
 
 const WATER_MIRROR_STEPS: u32 = 48u;
 const MIRROR_BEHIND: f32 = 0.85;
+// How fast a look over the frame's top is trusted less, and the share of the frame it eases over.
+const MIRROR_OVER: f32 = 1.5;
+const MIRROR_UNDER_TOP: f32 = 0.25;
 // Least slopes a look is spread by (rad), taps up and down, most of the screen's height.
 const MIRROR_WIDE: f32 = 0.008;
 const MIRROR_TAPS: i32 = 9;
@@ -358,24 +361,28 @@ fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>, lost: f32, frag: vec2<f32
         return vec4<f32>(0.0);
     }
     let hit = past_the_near(s0, end.xyz - s0.xyz, ss_trace(s0.xyz, end.xyz - s0.xyz, 0, WATER_MIRROR_STEPS, 1e30));
-    // Gone off the frame's sides it keeps the colour it left by: none cuts the look off square.
+    // Gone off the frame's sides or top it keeps the colour it left by: none cuts the look off square.
     let gone_off = max(max(-hit.x, hit.x - 1.0), 0.0);
-    var at_uv = vec2<f32>(clamp(hit.x, 0.004, 0.996), hit.y);
-    if (hit.y < 0.0 || hit.y > 1.0 || hit.z <= 0.0) {
+    var at_uv = vec2<f32>(clamp(hit.x, 0.004, 0.996), max(hit.y, 0.004));
+    if (hit.y > 1.0 || hit.z <= 0.0) {
         return vec4<f32>(0.0);
     }
     var met = 0.0;
     if (hit.w > 0.5) { met = ss_hit(hit.xyz, s0.xy, ss.ssr.x + ss.ssr.y * ss_view_depth(hit.z)).w; }
     if (met < 0.5) { at_uv = beside_it(at_uv, ss_view_depth(hit.z)); }
     // Gone behind something, or out of steps along its edge, it is given what stands beside that.
-    let border = smoothstep(0.0, 0.08, hit.y) * smoothstep(0.0, 0.08, 1.0 - hit.y);
-    let sure = max(met, MIRROR_BEHIND * border * exp(-8.0 * gone_off));
+    let border = smoothstep(0.0, 0.08, 1.0 - hit.y);
+    let focal = length(vec3<f32>(g.view_proj[0].y, g.view_proj[1].y, g.view_proj[2].y));
+    // How far over the frame it points, in its heights: just under the top it eases to the same.
+    let way = (g.view * vec4<f32>(r, 0.0)).xyz;
+    let over = max(0.5 * focal * way.y / max(-way.z, 1e-4) - 0.5, 0.0);
+    let rises = mix(exp(-MIRROR_OVER * over), 1.0, smoothstep(0.0, MIRROR_UNDER_TOP, hit.y));
+    let sure = max(met, MIRROR_BEHIND * border * exp(-8.0 * gone_off)) * rises;
     if (sure <= 0.0) {
         return vec4<f32>(0.0);
     }
     // As wide as the slopes smear it, up and down most, or it tears where rays side by side part.
     let gone = distance(world, ss_world(at_uv, hit.z));
-    let focal = length(vec3<f32>(g.view_proj[0].y, g.view_proj[1].y, g.view_proj[2].y));
     let lean = sqrt(MIRROR_WIDE * MIRROR_WIDE + lost);
     let wide = min(lean * gone / max(ss_view_depth(hit.z), 0.2) * focal, MIRROR_MOST);
     let off = shadow_turn(frag) / 6.2831853 - 0.5;
@@ -401,6 +408,9 @@ const FLOW_CHOPPY: f32 = 2.0;
 const FLOW_STEEPER: f32 = 3.0;
 // Whitewater (linear), and how ragged froth's round is (m).
 const WHITEWATER: vec3<f32> = vec3<f32>(0.80, 0.84, 0.84);
+// Light lost a metre from which water stains its foam and by which it has, and a thin one's share.
+const STAINS: vec2<f32> = vec2<f32>(0.8, 2.6);
+const STAINED: vec2<f32> = vec2<f32>(0.7, 0.4);
 // A fall's strands: the picture's tile across (m) and down (s of falling), then the finer ones'.
 const STRANDS: vec2<f32> = vec2<f32>(0.62, 1.9);
 const STRANDS_FINE: vec2<f32> = vec2<f32>(0.23, 0.9);
@@ -1320,7 +1330,11 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     // A bubble's side toward the eye is the lighter, whatever lights it.
     let relief = clamp(1.0 + FOAM_RELIEF * dot(face.bump, v), 0.55, 1.25);
     let foamed = normalize(n + face.bump * face.white);
-    let body = scatter * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + SCUM * scum + WHITEWATER * (face.tone * face.white * relief) + MILK * milk;
+    // Foam is made of the water it lies on: murky water's is stained, thin foam's more than heaped.
+    let own_hue = scatter / max(max(scatter.r, max(scatter.g, scatter.b)), 1e-4);
+    let heaped = smoothstep(0.4, 0.95, face.white);
+    let stain = mix(vec3<f32>(1.0), own_hue * 0.85, smoothstep(STAINS.x, STAINS.y, absorb.g) * mix(STAINED.x, STAINED.y, heaped));
+    let body = scatter * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief) + MILK * milk) * stain;
     let sun = clear_sun(i.world, geo, i.view_z);
     let l = normalize(g.sun_dir.xyz);
     let room = clear_room(i.world, geo, r, inside);
