@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde::Deserialize;
 use shoal_audio::Clip;
@@ -203,23 +204,64 @@ pub struct MixSpec {
     pub level_give_db: f32,
 }
 
-/// MusicPlayer.
 #[derive(Clone, Debug, Deserialize)]
 pub struct MusicSpec {
     pub menu: String,
-    pub r#match: String,
     pub menu_db: f32,
-    pub match_db: f32,
-    /// Seconds a full-scale crossfade takes.
+    /// Seconds the menu's piece and a match's score take to give way to each other.
     pub fade_seconds: f32,
-    /// The match's score, calmest first (`crate::score`).
+    /// The match's score, calmest first (`crate::score`): loops of one length, of whole bars.
     pub layers: Vec<LayerSpec>,
+    pub moments: MomentSpecs,
+    /// A film's acts, by the names its reel gives them.
+    #[serde(default)]
+    pub film: BTreeMap<String, ActSpec>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct LayerSpec {
     pub file: String,
     pub db: f32,
+    /// The tension over which it comes in, from unheard to full; without it, it is there from none.
+    #[serde(default)]
+    pub enters: Option<[f32; 2]>,
+    /// And over which it goes again.
+    #[serde(default)]
+    pub leaves: Option<[f32; 2]>,
+    /// A tension that lasts is let go of.
+    #[serde(default)]
+    pub tires: bool,
+}
+
+/// A piece written for a moment of the match.
+#[derive(Clone, Debug, Deserialize)]
+pub struct MomentSpec {
+    pub file: String,
+    pub db: f32,
+    /// Seconds into it at which its blow falls.
+    pub blow: f32,
+    /// Seconds into it from which the layers play again, from their first bar.
+    #[serde(default)]
+    pub again: Option<f32>,
+    /// Without `again`: the share of their level the layers go on at while it plays.
+    #[serde(default)]
+    pub under: f32,
+}
+
+/// The match won and lost are the cues `win_sting` and `loss_sting`.
+#[derive(Clone, Debug, Deserialize)]
+pub struct MomentSpecs {
+    pub struck: MomentSpec,
+    pub two_left: MomentSpec,
+    pub out: MomentSpec,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ActSpec {
+    pub file: String,
+    pub db: f32,
+    #[serde(default)]
+    pub loops: bool,
 }
 
 /// UiSounds.
@@ -240,6 +282,10 @@ pub struct BedSpec {
     pub rush: String,
     /// The water lapping in a part-flooded room: the sea's bed at this pitch.
     pub lap_pitch: f32,
+    /// Her insides at rest.
+    pub hull: String,
+    /// What ears under water hear of it.
+    pub under: String,
 }
 
 /// A sound kept up, or made by a body or a blow; `near` and `far` only for one placed.
@@ -278,6 +324,21 @@ pub struct KeptSpecs {
 }
 
 impl KeptSpecs {
+    fn each_mut(&mut self) -> [(&'static str, &mut KeptSpec); 10] {
+        [
+            ("engine", &mut self.engine),
+            ("pour_loop", &mut self.pour),
+            ("alarm", &mut self.alarm),
+            ("weight", &mut self.weight),
+            ("heart", &mut self.heart),
+            ("breath_in", &mut self.breath_in),
+            ("breath_out", &mut self.breath_out),
+            ("fire", &mut self.fire),
+            ("steam", &mut self.steam),
+            ("seams", &mut self.seams),
+        ]
+    }
+
     fn all(&self) -> [&KeptSpec; 10] {
         [
             &self.engine,
@@ -362,6 +423,30 @@ impl SoundKit {
         })
     }
 
+    /// Silences all but the cues and kept sounds named, and `music`: to hear a mix in its parts.
+    pub fn only(&mut self, names: &[&str]) {
+        const NONE: f32 = -200.0;
+        #[expect(clippy::iter_over_hash_type, reason = "each is set by itself")]
+        for (kind, spec) in &mut self.cues {
+            if !names.contains(&kind.key()) {
+                spec.db = NONE;
+            }
+        }
+        for (name, spec) in self.kept.each_mut() {
+            if !names.contains(&name) {
+                spec.db = NONE;
+            }
+        }
+        if !names.contains(&"music") {
+            self.music.menu_db = NONE;
+            self.music.layers.iter_mut().for_each(|l| l.db = NONE);
+            let moments = &mut self.music.moments;
+            for moment in [&mut moments.struck, &mut moments.two_left, &mut moments.out] {
+                moment.db = NONE;
+            }
+        }
+    }
+
     pub fn cue(&self, kind: CueKind) -> &CueSpec {
         &self.cues[&kind]
     }
@@ -388,24 +473,33 @@ impl SoundKit {
                 all.extend(by.wood.iter().chain(&by.metal).chain(&by.wet).cloned());
             }
         }
+        let music = &self.music;
+        let moments = [
+            &music.moments.struck,
+            &music.moments.two_left,
+            &music.moments.out,
+        ];
         all.extend(
-            [
-                &self.music.menu,
-                &self.music.r#match,
-                &self.ui.select,
-                &self.ui.click,
-            ]
-            .into_iter()
-            .cloned(),
+            [&music.menu, &self.ui.select, &self.ui.click]
+                .into_iter()
+                .chain(music.layers.iter().map(|layer| &layer.file))
+                .chain(moments.into_iter().map(|moment| &moment.file))
+                .chain(music.film.values().map(|act| &act.file))
+                .cloned(),
         );
-        all.extend(self.music.layers.iter().map(|layer| layer.file.clone()));
         for spec in self.kept.all().into_iter().chain(self.film.values()) {
             all.extend(spec.files.iter().cloned());
         }
         all.extend(
-            [&self.beds.sea, &self.beds.wind, &self.beds.rush]
-                .into_iter()
-                .cloned(),
+            [
+                &self.beds.sea,
+                &self.beds.wind,
+                &self.beds.rush,
+                &self.beds.hull,
+                &self.beds.under,
+            ]
+            .into_iter()
+            .cloned(),
         );
         all
     }
@@ -414,6 +508,9 @@ impl SoundKit {
         self.files.get(name).map(|file| self.root.join(file))
     }
 }
+
+/// Threads the kit is decoded on at most: a match may be loading beside it.
+const DECODERS: usize = 6;
 
 /// Clips decoded on first use and kept, by name.
 pub struct Clips {
@@ -434,19 +531,44 @@ impl Clips {
         }
     }
 
-    /// Every sound but the tunes, so nothing decodes mid-match; returns the failures with why.
-    pub fn preload_effects(&mut self, kit: &SoundKit) -> Vec<String> {
-        let music = [kit.music.menu.as_str(), kit.music.r#match.as_str()];
-        let names: Vec<String> = self
+    /// Every sound of the kit, on several threads, so nothing decodes mid-match; the failures, why.
+    pub fn preload(&mut self) -> Vec<String> {
+        let waiting: Vec<(&String, PathBuf)> = self
             .files
-            .keys()
-            .filter(|n| !music.contains(&n.as_str()))
-            .cloned()
-            .collect();
-        names
             .iter()
-            .filter_map(|name| self.load(name).err())
-            .collect()
+            .filter(|(name, _)| !self.loaded.contains_key(*name))
+            .map(|(name, file)| (name, self.kit_root.join(file)))
+            .collect();
+        let next = AtomicUsize::new(0);
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(DECODERS));
+        let rate = self.sample_rate;
+        let decode = || {
+            let mut made = Vec::new();
+            while let Some((name, path)) = waiting.get(next.fetch_add(1, Ordering::Relaxed)) {
+                made.push((
+                    (*name).clone(),
+                    Clip::load(path, rate).map_err(|e| e.to_string()),
+                ));
+            }
+            made
+        };
+        let made: Vec<_> = std::thread::scope(|scope| {
+            let decoding: Vec<_> = (0..threads).map(|_| scope.spawn(decode)).collect();
+            decoding
+                .into_iter()
+                .flat_map(|thread| thread.join().unwrap_or_default())
+                .collect()
+        });
+        let mut failed = Vec::new();
+        for (name, clip) in made {
+            match clip {
+                Ok(clip) => {
+                    self.loaded.insert(name, clip);
+                }
+                Err(why) => failed.push(why),
+            }
+        }
+        failed
     }
 
     pub fn load(&mut self, name: &str) -> Result<Clip, String> {

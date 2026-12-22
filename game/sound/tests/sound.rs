@@ -140,41 +140,30 @@ fn every_sound_the_kit_names_is_a_file_of_the_game() {
         }
     }
     assert_eq!(on_disk, kit.files.len());
-    assert_eq!(
-        kit.files.len(),
-        99,
-        "SoundKit.asset's 68, tools/make_sounds.py's 30 and the intro's shout"
-    );
 }
 
+/// What is heard again and again has takes enough not to be known by heart.
 #[test]
-fn the_kit_carries_soundbanks_numbers() {
+fn what_is_heard_often_has_many_takes() {
     let kit = kit();
-    let groan = kit.cue(CueKind::Groan);
-    assert_eq!(
-        (groan.db, groan.near, groan.far, groan.pitch),
-        (-1.0, 25.0, 150.0, 1.0)
-    );
-    assert_eq!(kit.cue(CueKind::LossSting).pitch, 0.75);
-    assert_eq!(kit.cue(CueKind::Holed).pitch, 0.4);
-    assert_eq!(kit.files(CueKind::Footstep, Ground::Wet).len(), 4);
-    assert_eq!(
-        kit.files(CueKind::Landing, Ground::Metal)[2],
-        "brawl/land_metal_2"
-    );
-    assert_eq!(
-        kit.files(CueKind::Grab, Ground::Wood),
-        ["steps/wood_0", "steps/wood_2", "steps/wood_4"]
-    );
-    assert_eq!(
-        (
-            kit.music.menu_db,
-            kit.music.match_db,
-            kit.music.fade_seconds
-        ),
-        (-8.0, -16.0, 1.5)
-    );
-    assert_eq!(kit.ui.db, -10.0);
+    for (kind, takes) in [
+        (CueKind::Footstep, 5),
+        (CueKind::Impact, 8),
+        (CueKind::Whoosh, 6),
+        (CueKind::Landing, 4),
+        (CueKind::Grunt, 4),
+        (CueKind::Splash, 6),
+        (CueKind::Creak, 10),
+        (CueKind::Groan, 6),
+    ] {
+        for ground in [Ground::Wood, Ground::Metal, Ground::Wet] {
+            let files = kit.files(kind, ground);
+            assert!(files.len() >= takes, "{kind:?} on {ground:?}: {files:?}");
+        }
+    }
+    let steps = |ground| &kit.files(CueKind::Footstep, ground)[0];
+    assert_ne!(steps(Ground::Wood), steps(Ground::Metal));
+    assert_ne!(steps(Ground::Metal), steps(Ground::Wet));
 }
 
 /// Skips files still Git LFS pointers (a checkout without `git lfs pull`).
@@ -210,7 +199,8 @@ fn a_kind_never_plays_the_same_file_twice_running() {
         seen.insert(file.clone());
         last = file;
     }
-    assert_eq!(seen.len(), 5, "every variant comes up");
+    let takes = kit.files(CueKind::Impact, Ground::Wood).len();
+    assert_eq!(seen.len(), takes, "every variant comes up");
     assert_eq!(
         player.pick(&kit, CueKind::Horn, Ground::Wood).unwrap(),
         "ship/horn"
@@ -271,15 +261,6 @@ fn a_cue_becomes_a_placed_or_in_head_voice() {
     };
     let v = player.voice(&kit, &soft).unwrap();
     assert!((v.level_db - (fall - 6.0206)).abs() <= kit.mix.level_give_db + 1e-3);
-    // The stings' far is raised to 1.5 × near, as Voice.Carry did, though they play in the head.
-    let sting = player.voice(&kit, &cue(CueKind::WinSting, None)).unwrap();
-    assert!(sting.params.spatial.is_none());
-    assert_eq!(sting.name, "ship/bell");
-    let loss = player.voice(&kit, &cue(CueKind::LossSting, None)).unwrap();
-    assert!(
-        loss.params.pitch < 0.75 * 1.081 && loss.params.pitch > 0.75 * 0.919,
-        "the knell, a fourth lower"
-    );
 }
 
 // ---- The beds (MatchAudio.LateUpdate) ----
@@ -350,6 +331,23 @@ fn a_blast_close_by_dulls_the_ears_and_they_clear() {
     assert_eq!(heard(&mut beds, 0.0), OPEN_HZ as f32);
 }
 
+#[test]
+fn her_hull_is_heard_deep_in_her_and_the_water_under_it() {
+    let mix = |shelter: f32, under: bool| {
+        let ears = Surroundings {
+            shelter,
+            under,
+            ..Surroundings::default()
+        };
+        Beds::new(true).mix(1.0, ears)
+    };
+    let (deck, hall, hold) = (mix(0.0, false), mix(0.5, false), mix(1.0, false));
+    assert_eq!((deck.hull, deck.under), (0.0, 0.0));
+    assert!(0.0 < hall.hull && hall.hull < hold.hull);
+    let sunk = mix(1.0, true);
+    assert!(sunk.hull == 0.0 && sunk.under > 0.0, "{sunk:?}");
+}
+
 // ---- The whole: voices actually sounding through the mixer ----
 
 #[test]
@@ -361,7 +359,7 @@ fn a_match_is_heard_through_the_mixer() {
         local_seat: Some(0),
     };
     let mut sound = MatchSound::start(&mut ctl, &mut clips, &kit, true, ears, 11);
-    assert_eq!(ctl.playing_count(), 4, "sea, wind, rush, lap");
+    assert_eq!(ctl.playing_count(), 6, "sea, wind, rush, lap, hull, under");
     let mut bed_mix = sound.update(
         &mut ctl,
         &mut clips,
@@ -458,31 +456,55 @@ fn a_match_is_heard_through_the_mixer() {
 }
 
 #[test]
-fn the_tunes_crossfade_and_the_same_tune_carries_on() {
+fn the_menus_piece_and_a_matchs_score_give_way_to_each_other() {
     let kit = kit();
     let (mut ctl, mut mix, mut clips) = rig(&kit);
     let mut music = Music::new();
-    let menu = music.play(&mut ctl, &mut clips, &kit, Tune::Menu).unwrap();
-    pull(&mut mix, 4800);
-    assert_eq!(
-        music.play(&mut ctl, &mut clips, &kit, Tune::Menu),
-        Some(menu),
-        "the menu's tune carries on"
-    );
-    let matched = music.play(&mut ctl, &mut clips, &kit, Tune::Match).unwrap();
-    assert_ne!(matched, menu);
-    assert_eq!(music.current(), Some("music/iridescent_deep"));
-    // The menu's tune at -8 dB fades out in 0.4 × 1.5 s.
+    for _ in 0..2 {
+        music.play(&mut ctl, &mut clips, &kit, Tune::Menu);
+        pull(&mut mix, 4_800);
+        assert_eq!(ctl.playing_count(), 1, "the same piece carries on");
+    }
+    let layers = kit.music.layers.len();
+    music.play(&mut ctl, &mut clips, &kit, Tune::Match);
+    assert_eq!(music.current(), Some(Tune::Match));
+    assert_eq!(ctl.playing_count(), 1 + layers, "one fades under the other");
+    pull(&mut mix, 96_000);
+    ctl.update();
+    assert_eq!(ctl.playing_count(), layers);
+    music.play(&mut ctl, &mut clips, &kit, Tune::Menu);
+    pull(&mut mix, 96_000);
+    ctl.update();
+    assert_eq!(ctl.playing_count(), 1, "and back");
+}
+
+#[test]
+fn a_films_acts_follow_each_other_and_are_cut_dead() {
+    let kit = kit();
+    let (mut ctl, mut mix, mut clips) = rig(&kit);
+    let mut music = Music::new();
+    music.play(&mut ctl, &mut clips, &kit, Tune::Match);
+    let (first, second) = {
+        let mut acts = kit.music.film.iter().filter(|(_, act)| act.loops);
+        let looped = acts.next().expect("an act that loops").0.clone();
+        let other = kit.music.film.keys().find(|name| **name != looped);
+        (looped, other.expect("another").clone())
+    };
+    let mut act = |ctl: &mut Controller, clips: &mut Clips, name: Option<&str>| {
+        music.act(ctl, clips, &kit, name).expect("in the kit");
+    };
+    act(&mut ctl, &mut clips, Some(&first));
     pull(&mut mix, 48_000);
     ctl.update();
-    assert!(!ctl.is_playing(menu) && ctl.is_playing(matched));
-    let mut out = vec![0.0f32; 2048];
-    mix.render(&mut out);
-    let peak = out.iter().fold(0.0f32, |m, s| m.max(s.abs()));
-    assert!(
-        peak > 0.0 && peak <= db_to_gain(-16.0) * 0.5 + 1e-3,
-        "the match's tune at -16 dB: {peak}"
-    );
+    assert_eq!(ctl.playing_count(), 1, "alone, and it loops");
+    act(&mut ctl, &mut clips, Some(&second));
+    act(&mut ctl, &mut clips, None);
+    pull(&mut mix, 24_000);
+    ctl.update();
+    assert_eq!(ctl.playing_count(), 0);
+    assert!(music
+        .act(&mut ctl, &mut clips, &kit, Some("no such act"))
+        .is_err());
 }
 
 #[test]

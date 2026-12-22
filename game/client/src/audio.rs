@@ -28,7 +28,7 @@ use sound::captions::{Caption, Captions};
 use sound::kept::{self, Kept, Pour};
 use sound::music::{Music, Tune};
 use sound::readings::{self, Aboard, Sinking};
-use sound::score;
+use sound::score::{self, Moment};
 use sound::ui::UiEvent;
 use sound::{Clips, CuePlayed, Ears, MatchSound, SoundKit};
 use std::collections::BTreeMap;
@@ -77,6 +77,8 @@ struct Latest {
     running: Vec<RunningWater>,
     /// The tick she was struck at.
     struck: Option<i32>,
+    /// The tick she is to be, or was: the score's blow falls with it.
+    hit: Option<i32>,
     /// The fires nearest the listener that burn: where, on which piece, how well (0 to 1).
     fires: Vec<(sim::Vec3, i32, f32)>,
     /// Her rooms straining: where, on which piece, how near each is to bursting (0 to 1).
@@ -243,6 +245,7 @@ impl Hearing {
             sought,
             running,
             struck: (hit >= 0 && current.tick >= hit).then_some(hit),
+            hit: (hit >= 0).then_some(hit),
             fires,
             straining: straining(&schedule, pose, current.tick),
         };
@@ -326,6 +329,10 @@ pub struct Audio {
     ears: (Vec3, Vec3),
     /// The score's tension as a film has it, over the match's.
     directed: Option<f32>,
+    /// A film's acts are its music, not the match's layers.
+    scored: bool,
+    /// The settings have the music at none.
+    musicless: bool,
 }
 
 impl Audio {
@@ -362,17 +369,8 @@ impl Audio {
                 let started = std::time::Instant::now();
                 let kit = SoundKit::load(&dir)?;
                 let mut clips = Clips::new(&kit, rate);
-                for failed in clips.preload_effects(&kit) {
+                for failed in clips.preload() {
                     log::warn!("audio: {failed}");
-                }
-                let layers = kit.music.layers.iter().map(|layer| &layer.file);
-                for tune in [&kit.music.menu, &kit.music.r#match]
-                    .into_iter()
-                    .chain(layers)
-                {
-                    if let Err(why) = clips.load(tune) {
-                        log::warn!("audio: {why}");
-                    }
                 }
                 log::info!("audio: the kit decoded in {:?}", started.elapsed());
                 Ok(Loaded { kit, clips })
@@ -389,12 +387,33 @@ impl Audio {
             behind: false,
             ears: (Vec3::ZERO, Vec3::NEG_Z),
             directed: None,
+            scored: false,
+            musicless: false,
         }
     }
 
     /// The match's own again with `None`.
     pub fn direct(&mut self, tension: Option<f32>) {
         self.directed = tension;
+        self.scored &= tension.is_some();
+    }
+
+    /// An act of the kit's `music.film` over the one before; from the first, no layers. `None` cuts.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the acts are written; the film's next cut asks for them"
+        )
+    )]
+    pub fn film_score(&mut self, act: Option<&str>) {
+        self.scored = true;
+        if let Some(loaded) = &mut self.loaded {
+            let (kit, clips) = (&loaded.kit, &mut loaded.clips);
+            if let Err(why) = self.music.act(self.out.ctl(), clips, kit, act) {
+                log::warn!("audio: the film's music {act:?}: {why}");
+            }
+        }
     }
 
     /// One of the kit's `film` sounds, in the world or in the head.
@@ -408,7 +427,7 @@ impl Audio {
         }
     }
 
-    /// A match `local_seat` wins rings the bell.
+    /// `local_seat` is the player's own; -1 for a match watched, which follows the seat listened to.
     pub fn begin_match(&mut self, config: &Arc<MatchConfig>, local_seat: i32) {
         self.end_match();
         let ctl = self.out.ctl();
@@ -417,6 +436,10 @@ impl Audio {
         }
         ctl.set_space(Space::OPEN, acoustics::SPACE_RAMP);
         self.menu = None;
+        // A film's shots are matches too, under one score.
+        if self.directed.is_none() {
+            self.music.leave_match(ctl);
+        }
         self.game = Some(MatchAudio::new(config, local_seat));
     }
 
@@ -441,6 +464,7 @@ impl Audio {
     }
 
     pub fn set_volumes(&mut self, settings: &GameSettings) {
+        self.musicless = settings.music <= 0.0;
         let muted = self.behind && settings.mute_in_background;
         let ctl = self.out.ctl();
         for (bus, gain) in bus_volumes(settings) {
@@ -515,18 +539,33 @@ impl Audio {
             self.out.update();
             return;
         };
-        let tune = if self.game.is_some() {
-            Tune::Match
-        } else {
-            Tune::Menu
+        let directed = self.directed.is_some();
+        let tune = match &self.game {
+            _ if self.scored => None,
+            None => Some(Tune::Menu),
+            // The menu's piece plays on while a match is made.
+            Some(game) => (directed || game.begun()).then_some(Tune::Match),
         };
-        self.music.play(ctl, &mut loaded.clips, &loaded.kit, tune);
+        if let Some(tune) = tune {
+            self.music.play(ctl, &mut loaded.clips, &loaded.kit, tune);
+        }
         match (&mut self.game, piece) {
             (Some(game), Some(piece)) => {
+                game.musicless = self.musicless;
                 game.on_frame(ctl, loaded, dt, eye, piece);
+                if std::mem::take(&mut game.sought_back) && !directed {
+                    self.music.leave_match(ctl);
+                }
                 let score = &mut self.music.score;
+                let (kit, clips) = (&loaded.kit, &mut loaded.clips);
+                for (moment, within) in game.moments.drain(..) {
+                    if !directed {
+                        score.moment(ctl, clips, kit, moment, within);
+                    }
+                }
                 let tension = self.directed.unwrap_or(game.tension);
-                score.update(ctl, &loaded.kit, dt, tension);
+                score.update(ctl, clips, kit, dt, tension);
+                score.dull(ctl, game.dulled);
             }
             (Some(_), None) => {}
             (None, _) => {
@@ -597,7 +636,13 @@ impl Drop for Audio {
 /// The match's mix on the window thread.
 pub struct MatchAudio {
     config: Arc<MatchConfig>,
+    /// The first in a match watched.
     local_seat: i32,
+    watched: bool,
+    /// Match seconds a second heard.
+    pub pace: f32,
+    /// The music is off, so the match's end rings as an effect.
+    musicless: bool,
     shared: Arc<Shared>,
     sound: Option<MatchSound>,
     /// Made on a thread of its own; until then every sound comes straight.
@@ -606,6 +651,12 @@ pub struct MatchAudio {
     engines: Vec<Engine>,
     /// [`score::tension`], 0 outside a live match.
     tension: f32,
+    turns: Turns,
+    sought_back: bool,
+    /// Hz the listener's ears are dulled to, under water or by a blast.
+    dulled: Option<f32>,
+    /// Moments the score is to mark, each with the seconds until its blow.
+    moments: Vec<(Moment, f32)>,
     /// Her space: where her alarm bell hangs.
     bell: Vec3,
     funnels: Vec<Plume>,
@@ -619,9 +670,14 @@ pub struct MatchAudio {
 
 impl MatchAudio {
     fn new(config: &Arc<MatchConfig>, local_seat: i32) -> MatchAudio {
+        let watched = local_seat < 0;
+        let local_seat = local_seat.max(0);
         MatchAudio {
             config: Arc::clone(config),
             local_seat,
+            watched,
+            pace: 1.0,
+            musicless: false,
             shared: Arc::new(Shared {
                 listener_seat: AtomicI32::new(local_seat),
                 published: Mutex::new(Published::default()),
@@ -631,6 +687,10 @@ impl MatchAudio {
             space: Space::OPEN,
             engines: engines_of(&config.ship),
             tension: 0.0,
+            turns: Turns::default(),
+            sought_back: false,
+            dulled: None,
+            moments: Vec::new(),
             bell: bell_of(&config.ship),
             funnels: plumes::plumes(&config.ship),
             read_tick: -1,
@@ -657,6 +717,11 @@ impl MatchAudio {
     pub fn set_listener_seat(&self, seat: Option<usize>) {
         let seat = seat.map_or(-1, |s| s as i32);
         self.shared.listener_seat.store(seat, Ordering::Relaxed);
+    }
+
+    /// The match has stepped, so there is something to hear of it.
+    fn begun(&self) -> bool {
+        self.shared.published().latest.is_some()
     }
 
     fn stop(&mut self, ctl: &mut Controller) {
@@ -717,6 +782,11 @@ impl MatchAudio {
                     .or_default() += 1;
                 continue;
             };
+            if let Some(ends) = Moment::of(mapped.kind).filter(|_| !self.musicless) {
+                self.heard.sounded += 1;
+                self.moments.push((ends, 0.0));
+                continue;
+            }
             if cue.positional {
                 let heard = arriving.hear(mapped.kind, glam_of(cue.position), cue.piece);
                 let source = piece(cue.piece).transform_point3(glam_of(cue.position));
@@ -866,13 +936,26 @@ impl MatchAudio {
             );
             let sinking = latest.struck.is_some();
             let heat = sound.heat();
-            self.tension =
-                readings::stakes(&latest.snapshot, sinking, &surroundings, heat, kept.body)
-                    .map_or(0.0, |stakes| score::tension(&stakes));
+            let stakes =
+                readings::stakes(&latest.snapshot, sinking, &surroundings, heat, kept.body);
+            self.tension = stakes.map_or(0.0, |stakes| score::tension(&stakes));
+            self.sought_back |= latest.tick + Ticks::RATE < self.turns.last.tick;
+            if let Some(stakes) = stakes {
+                let own = if self.watched { seat } else { local_seat };
+                let now = Standing {
+                    tick: latest.tick,
+                    hit: latest.hit,
+                    left: stakes.left,
+                    seat: own,
+                    out: readings::is_out(&latest.snapshot, own),
+                };
+                let lead = kit.music.moments.struck.blow;
+                self.moments.extend(self.turns.of(now, lead, self.pace));
+            }
         }
         surroundings.stunned = self.stun.now();
         self.stun.since += dt;
-        sound.update(
+        let beds = sound.update(
             ctl,
             clips,
             kit,
@@ -887,6 +970,51 @@ impl MatchAudio {
                 },
             },
         );
+        self.dulled = beds.dulled();
+    }
+}
+
+/// Where the match stands, as the score's moments are told from it.
+#[derive(Clone, Copy, Default)]
+struct Standing {
+    tick: i32,
+    /// The tick of the ice.
+    hit: Option<i32>,
+    left: usize,
+    /// The seat whose going out is marked, and whether it has.
+    seat: i32,
+    out: bool,
+}
+
+/// What the score has marked of the match, so that each moment is told once.
+#[derive(Default)]
+struct Turns {
+    last: Standing,
+    struck: bool,
+}
+
+impl Turns {
+    /// A moment is one lived through: a replay sought past it is not told of it.
+    fn of(&mut self, now: Standing, lead: f32, pace: f32) -> Option<(Moment, f32)> {
+        let last = std::mem::replace(&mut self.last, now);
+        let lived = (0..=Ticks::RATE).contains(&(now.tick - last.tick));
+        if let Some(hit) = now.hit {
+            let within = (hit - now.tick) as f32 / (Ticks::RATE as f32 * pace);
+            if !self.struck && within <= lead {
+                self.struck = true;
+                // A frame or two late is still with the blow.
+                return (within > -0.3).then_some((Moment::Struck, within));
+            }
+            self.struck &= now.tick >= last.tick || within <= lead;
+        }
+        if !lived {
+            return None;
+        }
+        if last.left > 2 && now.left == 2 {
+            return Some((Moment::TwoLeft, 0.0));
+        }
+        let went = now.out && !last.out && now.seat == last.seat;
+        (went && now.left > 2).then_some((Moment::Out, 0.0))
     }
 }
 
@@ -1079,6 +1207,17 @@ impl Recorded {
         ctl.set_mono(mono);
     }
 
+    /// Only the cues and kept sounds named are heard, `music` the score and `beds` the sea and wind.
+    pub fn only(&mut self, names: &[&str]) {
+        if let Some(loaded) = &mut self.audio.loaded {
+            loaded.kit.only(names);
+        }
+        if !names.contains(&"beds") {
+            let ctl = self.audio.out.ctl();
+            ctl.set_bus_volume(Bus::Ambience, 0.0, 0.0);
+        }
+    }
+
     /// The next tick's sound, interleaved stereo; None once the match is over.
     pub fn tick(&mut self) -> Option<&[f32]> {
         if self.game.done() {
@@ -1132,10 +1271,14 @@ impl Recorded {
         })
     }
 
-    /// How tense the match is, and how far in each of the score's layers.
-    pub fn score(&self) -> (f32, [f32; 3]) {
+    /// How tense the match is, and how far in each of the score's layers is.
+    pub fn score(&self) -> (f32, &[f32]) {
         let tension = self.audio.game.as_ref().map_or(0.0, |g| g.tension);
         (tension, self.audio.music.score.levels())
+    }
+
+    pub fn moment(&self) -> Option<Moment> {
+        self.audio.music.score.sounding()
     }
 
     pub fn voices(&self) -> usize {
@@ -1391,22 +1534,150 @@ mod tests {
             menu_frames(&mut audio, &mut mixer, 120) > 0.001,
             "the menu heard"
         );
-        let kit = &audio.loaded.as_ref().unwrap().kit;
-        let (menu_tune, match_tune) = (kit.music.menu.clone(), kit.music.r#match.clone());
-        assert_eq!(audio.music.current(), Some(menu_tune.as_str()));
+        assert_eq!(audio.music.current(), Some(Tune::Menu));
         assert!(audio.menu.is_some(), "its sea and wind");
         let voices = mixer.active_voices();
         assert!(voices >= 3, "a tune and two beds: {voices}");
 
-        audio.begin_match(&trawler(), 0);
+        let config = trawler();
+        audio.begin_match(&config, 0);
         assert!(audio.menu.is_none(), "the menu's beds go with a match");
-        audio.on_frame(0.016, Vec3::Y, Vec3::NEG_Z, Some(&|_| Mat4::IDENTITY));
-        assert_eq!(audio.music.current(), Some(match_tune.as_str()));
+        let frame = |audio: &mut Audio| {
+            audio.on_frame(0.016, Vec3::Y, Vec3::NEG_Z, Some(&|_| Mat4::IDENTITY));
+        };
+        frame(&mut audio);
+        let loading = audio.music.current();
+        assert_eq!(loading, Some(Tune::Menu), "until the match steps");
+        let mut game = bots_match(&config);
+        game.hearing = audio.hearing();
+        game.step();
+        frame(&mut audio);
+        assert_eq!(audio.music.current(), Some(Tune::Match));
+
+        // The match won, its layers are gone; the next one has them again.
+        audio.game.as_mut().unwrap().moments = vec![(Moment::Won, 0.0)];
+        frame(&mut audio);
+        mixer.render(&mut vec![0.0; RATE as usize]);
+        frame(&mut audio);
+        assert!(audio.music.score.levels().is_empty());
+        audio.begin_match(&config, 0);
+        game.hearing = audio.hearing();
+        game.step();
+        frame(&mut audio);
+        assert!(!audio.music.score.levels().is_empty());
+        assert_eq!(audio.music.score.sounding(), None);
 
         audio.end_match();
         menu_frames(&mut audio, &mut mixer, 2);
-        assert_eq!(audio.music.current(), Some(menu_tune.as_str()));
+        assert_eq!(audio.music.current(), Some(Tune::Menu));
         assert!(audio.menu.is_some(), "back with the menu");
+    }
+
+    #[test]
+    fn each_moment_is_told_once_and_only_as_it_is_lived() {
+        let mut turns = Turns::default();
+        let mut at =
+            |tick: i32, left: usize, out: bool| turns.of(standing(tick, left, out), 0.6, 1.0);
+        assert_eq!(at(10, 8, false), None);
+        assert_eq!(at(20, 8, false), None);
+        let (moment, within) = at(282, 8, false).expect("ahead of the ice");
+        assert_eq!(moment, Moment::Struck);
+        assert!((within - 0.6).abs() < 1e-6);
+        assert_eq!(at(300, 8, false), None, "once");
+        assert_eq!(at(320, 5, true), Some((Moment::Out, 0.0)));
+        assert_eq!(at(330, 2, true), Some((Moment::TwoLeft, 0.0)));
+        assert_eq!(at(340, 2, true), None);
+        // Sought back to before the ice, then past everything.
+        assert_eq!(at(100, 8, false), None);
+        assert_eq!(at(9_000, 2, true), None);
+    }
+
+    /// Struck at tick 300.
+    fn standing(tick: i32, left: usize, out: bool) -> Standing {
+        Standing {
+            tick,
+            hit: Some(300),
+            left,
+            seat: 0,
+            out,
+        }
+    }
+
+    #[test]
+    fn a_replay_run_fast_asks_for_the_ice_as_long_before_it_is_heard() {
+        let mut turns = Turns::default();
+        assert_eq!(turns.of(standing(200, 8, false), 0.6, 4.0), None);
+        let (moment, within) = turns
+            .of(standing(228, 8, false), 0.6, 4.0)
+            .expect("the ice");
+        assert_eq!(moment, Moment::Struck);
+        assert!((within - 0.6).abs() < 1e-6, "{within}");
+        let slowed = turns.of(standing(230, 8, false), 0.6, 1.0);
+        assert_eq!(slowed, None);
+        assert_eq!(turns.of(standing(290, 8, false), 0.6, 1.0), None, "once");
+    }
+
+    #[test]
+    fn a_match_watched_marks_the_watched_seats_going_out_not_a_change_of_eyes() {
+        let mut turns = Turns::default();
+        let mut watch = |tick: i32, seat: i32, out: bool| {
+            let now = Standing {
+                seat,
+                ..standing(tick, 5, out)
+            };
+            turns.of(now, 0.6, 1.0)
+        };
+        assert_eq!(watch(400, 5, false), None);
+        assert_eq!(watch(410, 3, true), None, "eyes on a seat long out");
+        assert_eq!(watch(420, 5, false), None);
+        assert_eq!(watch(430, 5, true), Some((Moment::Out, 0.0)));
+
+        let config = trawler();
+        let watched = MatchAudio::new(&config, -1);
+        assert!(watched.watched && watched.local_seat == 0);
+        assert!(!MatchAudio::new(&config, 2).watched);
+    }
+
+    #[test]
+    fn the_match_won_is_heard_with_the_music_off() {
+        let config = trawler();
+        let ends = |music: f32| {
+            let (mut audio, mut mixer) = Audio::offline(RATE);
+            assert!(audio.wait_loaded());
+            audio.set_volumes(&GameSettings {
+                music,
+                ..GameSettings::default()
+            });
+            audio.begin_match(&config, 0);
+            let mut game = bots_match(&config);
+            game.hearing = audio.hearing();
+            game.step();
+            let won = SoundCue::new(drawing::sound_cue::CueKind::WinSting, 1, -1);
+            let shared = Arc::clone(&audio.game.as_ref().unwrap().shared);
+            shared.published().cues = vec![won];
+            audio.on_frame(0.016, Vec3::Y, Vec3::NEG_Z, Some(&|_| Mat4::IDENTITY));
+            mixer.render(&mut vec![0.0; 256]);
+            assert_eq!(audio.heard().sounded, 1);
+            audio.music.score.sounding()
+        };
+        assert_eq!(ends(0.8), Some(Moment::Won));
+        assert_eq!(ends(0.0), None, "an effect of its own");
+    }
+
+    /// The last act fades under the menu's piece once the film is over.
+    #[test]
+    fn a_film_with_acts_is_heard_without_the_matchs_layers() {
+        let (mut audio, mut mixer) = Audio::offline(RATE);
+        assert!(audio.wait_loaded());
+        audio.begin_match(&trawler(), 0);
+        audio.direct(Some(0.9));
+        audio.film_score(None);
+        audio.on_frame(0.016, Vec3::Y, Vec3::NEG_Z, Some(&|_| Mat4::IDENTITY));
+        assert_eq!(audio.music.current(), None);
+        audio.end_match();
+        audio.direct(None);
+        menu_frames(&mut audio, &mut mixer, 2);
+        assert_eq!(audio.music.current(), Some(Tune::Menu));
     }
 
     #[test]

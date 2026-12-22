@@ -73,7 +73,7 @@ long as a foreground command may: wait for it with `gh pr checks N --watch` in t
 
 CI (`.github/workflows/ci.yml`, Windows and Linux) runs `cargo fmt --all --check`, clippy as
 above, `cargo test --workspace --profile ci` (optimised, debug assertions and overflow checks
-on; in four jobs per system side by side), the quick soak
+on; in four jobs side by side on Linux, five on Windows), the quick soak
 (`cargo run --profile ci -p bots --example soak -- --quick`),
 `python tools/check_gltf.py`, `python tools/comment_blocks.py` (no comment over one line, ADR
 0124; tables, fences, `SAFETY` and licence notices exempt), `python tools/test_looks.py` (Pillow) and
@@ -101,7 +101,8 @@ in a change of its own that CI has passed.
   judged over 960 matches).
 - A change to how a body meets her, her layout, her rooms, her wares, her openings or her water
   inside: `docs/tools/her-checks.md` (contacts, rooms, wares, bursts, flood_map).
-- A change to her sound: `docs/tools/sound.md` (`listen`, `tools/make_sounds.py`).
+- A change to her sound or the score: `docs/tools/sound.md` (`listen`, `tools/make_score.py`,
+  `tools/make_foley.py`).
 
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.
 Once per clone, `pwsh scripts/setup.ps1` (or `sh scripts/setup.sh` on Linux): Git LFS's art,

@@ -6,9 +6,9 @@
     1080
   ],
   "music": {
-    "file": "assets/audio/music/iridescent_deep.ogg",
-    "from": 95,
-    "gain_db": 5,
+    "file": "assets/audio/music/menu.ogg",
+    "from": 40,
+    "gain_db": -5,
     "fade_in": 1.0,
     "fade_out": 2.5
   },

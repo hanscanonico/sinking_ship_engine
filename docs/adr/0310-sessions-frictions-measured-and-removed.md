@@ -1,6 +1,6 @@
 # 0310 — Sessions' frictions, measured from their transcripts and removed
 
-Status: accepted (2026-12-21)
+Status: accepted (2026-12-21); revised by 0354
 
 ## Context
 

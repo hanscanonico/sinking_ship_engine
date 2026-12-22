@@ -2,7 +2,7 @@
   "out": "trailers-out/last_one_dry_announce.mp4",
   "fps": 30,
   "size": [1920, 1080],
-  "music": {"file": "assets/audio/music/sailors_chant.ogg", "from": 0, "gain_db": -1, "fade_in": 0.5, "fade_out": 3},
+  "music": {"file": "assets/audio/music/menu.ogg", "from": 0, "gain_db": -5, "fade_in": 0.5, "fade_out": 3},
   "sounds": [
     {"file": "assets/audio/beds/sea.ogg", "at": 0.5, "gain_db": -16},
     {"file": "assets/audio/ship/horn.wav", "at": 2.6, "gain_db": -7},

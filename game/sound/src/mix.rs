@@ -1,20 +1,20 @@
 //! The Unity game's AmbienceMix. The sea is as quiet and dull as it gets `SEA_FAR_M` above it.
 
-pub const SEA_NEAR_DB: f64 = -3.0;
-pub const SEA_FAR_DB: f64 = -16.0;
+pub const SEA_NEAR_DB: f64 = -6.0;
+pub const SEA_FAR_DB: f64 = -18.0;
 pub const SEA_FAR_M: f64 = 14.0;
 pub const SEA_NEAR_HZ: f64 = 16000.0;
 pub const SEA_FAR_HZ: f64 = 1500.0;
 
 /// The wind low over the water, and at its loudest `WIND_HIGH_M` above it.
-pub const WIND_LOW_DB: f64 = -22.0;
-pub const WIND_HIGH_DB: f64 = -9.0;
+pub const WIND_LOW_DB: f64 = -24.0;
+pub const WIND_HIGH_DB: f64 = -11.0;
 pub const WIND_HIGH_M: f64 = 12.0;
 
 /// The sea rushing in at its loudest once she settles this fast, m/s…
 pub const RUSH_FULL_RATE: f64 = 0.15;
 /// …at this level…
-pub const RUSH_FULL_DB: f64 = -2.0;
+pub const RUSH_FULL_DB: f64 = -5.0;
 /// …fading to this share of it `SEA_FAR_M` above the water.
 pub const RUSH_FAR_SHARE: f64 = 0.35;
 
@@ -24,12 +24,17 @@ pub const CELL_RUSH_FULL_RATE: f64 = 0.25;
 pub const CELL_RUSH_UNDER_DB: f64 = -6.0;
 
 /// None below `LAP_FROM_M`, full to `LAP_DEEP_FROM_M`, `LAP_DEEP_SHARE` of it by `LAP_DEEP_M`.
-pub const LAP_DB: f64 = -10.0;
+pub const LAP_DB: f64 = -12.0;
 pub const LAP_FROM_M: f64 = 0.02;
 pub const LAP_FULL_M: f64 = 0.3;
 pub const LAP_DEEP_FROM_M: f64 = 1.2;
 pub const LAP_DEEP_M: f64 = 3.0;
 pub const LAP_DEEP_SHARE: f64 = 0.25;
+
+/// Her insides at rest, deep in her.
+pub const HULL_DB: f64 = -20.0;
+/// The water round the ears themselves.
+pub const UNDER_DB: f64 = -12.0;
 
 /// Quieter than this is off.
 pub const SILENT_DB: f64 = -60.0;
@@ -113,6 +118,21 @@ pub fn lap_level_db(depth: f64, ears_under: bool) -> f64 {
         share = lerp(1.0, LAP_DEEP_SHARE, deep);
     }
     (LAP_DB + linear_to_db_f64(share)).max(SILENT_DB)
+}
+
+pub fn hull_db(enclosure: f64, under: bool) -> f64 {
+    if under {
+        return SILENT_DB;
+    }
+    (HULL_DB + linear_to_db_f64(clamp01(enclosure))).max(SILENT_DB)
+}
+
+pub fn under_db(under: bool) -> f64 {
+    if under {
+        UNDER_DB
+    } else {
+        SILENT_DB
+    }
 }
 
 pub fn outside_cutoff_hz(enclosure: f64, under: bool) -> f64 {
