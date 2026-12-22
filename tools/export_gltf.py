@@ -788,12 +788,12 @@ def export(path, objects, active, figure):
 
 
 def source_of(name, figure):
-    """Where the .blend exported came from: a model made in this repo (art/models), or the Unity repo's."""
-    here = os.path.normpath(os.path.join(HERE, "..", "art", "models", name, name + ".blend"))
-    if not figure and os.path.normcase(os.path.normpath(bpy.data.filepath)) == os.path.normcase(
-        here
-    ):
-        return "art/models/%s/%s.blend (tools/models/%s.py)" % (name, name, name)
+    """Where the .blend exported came from: this repo's art/, or the Unity repo's."""
+    kind = "figures" if figure else "models"
+    here = os.path.normpath(os.path.join(HERE, "..", "art", kind, name, name + ".blend"))
+    if os.path.normcase(os.path.normpath(bpy.data.filepath)) == os.path.normcase(here):
+        script = "tools/figures/rework.py" if figure else "tools/models/%s.py" % name
+        return "art/%s/%s/%s.blend (%s)" % (kind, name, name, script)
     return "sinking_ship_unity Assets/Art/%s/%s/Source~/%s.blend" % (
         "Figures" if figure else "Models",
         name,

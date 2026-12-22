@@ -263,8 +263,45 @@ pub fn ready(figure: &mut Figure) -> usize {
 /// Metres out to an armhole, and how high a sleeve lies, arms out as figures are bound.
 const ARMHOLE: f32 = 0.185;
 const SLEEVES_OVER: f32 = 1.2;
+/// Shares of an island out along an arm over which it is a sleeve, and under which a body.
+const SLEEVE_WHOLE: f32 = 0.6;
+const BODY_WHOLE: f32 = 0.3;
 /// Cosine under which two halves cut alike are one piece.
 const CUT_ALIKE: f32 = 0.97;
+/// Times a face takes the piece two of its neighbours share, so no pattern breaks face by face.
+const PIECE_ROUNDS: usize = 6;
+
+fn as_their_neighbours<L: Copy + PartialEq>(mut labels: Vec<L>, indices: &[u32]) -> Vec<L> {
+    let faces = indices.as_chunks::<3>().0;
+    let sides_of =
+        |&[a, b, c]: &[u32; 3]| [[a, b], [b, c], [c, a]].map(|[p, q]| [p.min(q), p.max(q)]);
+    let mut sides: HashMap<[u32; 2], Vec<usize>> = HashMap::new();
+    for (at, face) in faces.iter().enumerate() {
+        for side in sides_of(face) {
+            sides.entry(side).or_default().push(at);
+        }
+    }
+    let beside: Vec<Vec<usize>> = faces
+        .iter()
+        .enumerate()
+        .map(|(at, face)| {
+            let met = sides_of(face).into_iter().flat_map(|side| &sides[&side]);
+            met.copied().filter(|&other| other != at).collect()
+        })
+        .collect();
+    for _ in 0..PIECE_ROUNDS {
+        labels = (0..labels.len())
+            .map(|at| {
+                let near: Vec<L> = beside[at].iter().map(|&other| labels[other]).collect();
+                let shared = near
+                    .iter()
+                    .find(|&&one| near.iter().filter(|&&other| other == one).count() >= 2);
+                shared.copied().unwrap_or(labels[at])
+            })
+            .collect();
+    }
+    labels
+}
 
 /// Marks in uv1 the way each piece hangs on its own map: patterns run down a limb on any of them.
 pub fn grain(part: &mut FigurePart) {
@@ -285,6 +322,15 @@ pub fn grain(part: &mut FigurePart) {
             island[a.max(b) as usize] = a.min(b);
         }
     }
+    let out_at_arm = |middle: Vec3| middle.x.abs() > ARMHOLE && middle.y > SLEEVES_OVER;
+    // An island's area, and how much of it is out along an arm.
+    let mut cut: HashMap<u32, Vec2> = HashMap::new();
+    for t in part.indices.as_chunks::<3>().0 {
+        let [a, b, c] = t.map(|i| Vec3::from(part.vertices[i as usize].base.pos));
+        let area = (b - a).cross(c - a).length();
+        let sleeve = f32::from(u8::from(out_at_arm((a + b + c) / 3.0)));
+        *cut.entry(root(&mut island, t[0])).or_default() += Vec2::new(area, area * sleeve);
+    }
     // By island, whether a sleeve, and side.
     let mut pieces: Vec<((u32, bool, bool), Vec2)> = Vec::new();
     let mut hangs: HashMap<(u32, bool, bool), Vec2> = HashMap::new();
@@ -292,9 +338,16 @@ pub fn grain(part: &mut FigurePart) {
         let [a, b, c] = t.map(|i| part.vertices[i as usize].base);
         let [pa, pb, pc] = [a, b, c].map(|v| Vec3::from(v.pos));
         let middle = (pa + pb + pc) / 3.0;
-        let sleeve = middle.x.abs() > ARMHOLE && middle.y > SLEEVES_OVER;
+        let island = root(&mut island, t[0]);
+        let of = cut[&island];
+        // Cut out as a sleeve or as a body whole; only a coat in one piece is parted at the armhole.
+        let sleeve = match of.y / of.x.max(1e-12) {
+            share if share > SLEEVE_WHOLE => true,
+            share if share < BODY_WHOLE => false,
+            _ => out_at_arm(middle),
+        };
         let left = middle.x > 0.0;
-        let piece = (root(&mut island, t[0]), sleeve, left);
+        let piece = (island, sleeve, left);
         let down = match (sleeve, left) {
             (true, true) => Vec3::X,
             (true, false) => Vec3::NEG_X,
@@ -332,6 +385,11 @@ pub fn grain(part: &mut FigurePart) {
         if !*sleeve && nearer(!*left) > nearer(*left) + 0.3 * own.length() {
             *left = !*left;
         }
+    }
+    let labels = pieces.iter().map(|(piece, _)| *piece).collect();
+    let labels = as_their_neighbours(labels, &part.indices);
+    for ((piece, _), label) in pieces.iter_mut().zip(labels) {
+        *piece = label;
     }
     let hang = |piece: (u32, bool, bool)| {
         let (island, sleeve, left) = piece;
