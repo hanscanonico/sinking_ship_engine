@@ -836,14 +836,17 @@ fn what_takes_hold_of_a_body_puts_it_out_a_step_a_tick() {
         &[0.0],
         &[Rect2::from_xywh(-4.0, -0.1, 3.0, 0.1)],
     );
+    // Swum within the reach of one that stands in the sea, clear of the deck.
+    let mut awash = walled.clone();
+    awash.platforms[0].area = Rect2::from_xywh(-5.0, -6.0, 5.0, 4.0);
+    awash.blockers[0].bottom = -2.0 * awash.freeboard;
     let first = |rules: BrawlRules, made: &ShipLayout, body: PlayerBody| {
         let mut sim = sim_under(made.clone(), rules);
-        sims::place(&mut sim, 0, Vec3::new(-2.5, 0.0, 0.05), 0.0);
-        if body == PlayerBody::Airborne {
-            let player = &mut sim.state.seats[0];
-            player.pos.y = 0.5;
-            player.body = body;
-            player.surface = Surfaces::NONE;
+        let at = Vec3::new(-2.5, 0.0, 0.05);
+        match body {
+            PlayerBody::Airborne => sims::fly(&mut sim, 0, at.with_y(0.5), Vec3::ZERO),
+            PlayerBody::Swimming => sims::swim(&mut sim, 0, at, 0.0),
+            _ => sims::place(&mut sim, 0, at, 0.0),
         }
         let mut most: f64 = 0.0;
         for _ in 0..6 {
@@ -858,6 +861,7 @@ fn what_takes_hold_of_a_body_puts_it_out_a_step_a_tick() {
     for (made, body) in [
         (&railed, PlayerBody::Grounded),
         (&walled, PlayerBody::Airborne),
+        (&awash, PlayerBody::Swimming),
     ] {
         let (theirs, _) = first(held_at_once(), made, body);
         assert!(theirs > 0.3, "{body:?}, the reference's: at once, {theirs}");
