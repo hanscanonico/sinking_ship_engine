@@ -46,6 +46,12 @@ struct Moving<'a> {
     taken: &'a RefCell<Vec<f64>>,
 }
 
+/// By seat, metres parted from other bodies this tick beyond what their speeds closed.
+struct Eased {
+    by_seat: Vec<f64>,
+    dt: f64,
+}
+
 impl Moving<'_> {
     fn took(&self, seat: usize, into: f64) {
         let mut taken = self.taken.borrow_mut();
@@ -89,6 +95,8 @@ impl Movement {
 
     /// Past this push in one pass, the grid's pairs may miss one: the pass scans every pair left.
     pub const CROWD_DRIFT: f64 = 0.1;
+    /// Ours: metres a tick two bodies part beyond what their own speeds closed (ADR 0329).
+    pub const PART_STEP: f64 = 0.1;
 
     /// A hair, so a deck stood on (64-bit height, 32-bit feet in Godot) is under an airborne body.
     pub const AIR_STEP: f64 = 0.001;
@@ -616,6 +624,10 @@ impl Movement {
             Vec::new()
         };
         let dt = Ticks::SECONDS_PER_TICK / steps as f64;
+        let mut eased = Eased {
+            by_seat: vec![0.0; state.seats.len()],
+            dt,
+        };
         // Walls hold still and railings only break: a body still where it met none is not asked.
         let mut clear_of_blockers: Vec<Option<Vec3>> = vec![None; count];
         let mut clear_of_railings: Vec<Option<Vec3>> = vec![None; count];
@@ -658,7 +670,7 @@ impl Movement {
                     break;
                 }
 
-                if !self.bodies(&mut state.seats, &live, tick, events) && !met {
+                if !self.bodies(&mut state.seats, &live, tick, events, &mut eased) && !met {
                     break;
                 }
             }
@@ -1049,6 +1061,7 @@ impl Movement {
         live: &[usize],
         tick: i32,
         events: &mut Vec<SimEvent>,
+        eased: &mut Eased,
     ) -> bool {
         let mut moved = false;
         let pairs = self.pairs(seats, live);
@@ -1056,7 +1069,7 @@ impl Movement {
         for at in (0..pairs.len()).step_by(2) {
             let first = pairs[at];
             let second = pairs[at + 1];
-            let push = self.push_apart(seats, live[first], live[second], tick, events);
+            let push = self.push_apart(seats, (live[first], live[second]), tick, events, eased);
             if push == 0.0 {
                 continue;
             }
@@ -1068,7 +1081,7 @@ impl Movement {
                 for a in first..live.len() {
                     let start = if a == first { second + 1 } else { a + 1 };
                     for b in start..live.len() {
-                        self.push_apart(seats, live[a], live[b], tick, events);
+                        self.push_apart(seats, (live[a], live[b]), tick, events, eased);
                     }
                 }
 
@@ -1106,10 +1119,10 @@ impl Movement {
     fn push_apart(
         &self,
         seats: &mut [PlayerState],
-        a: usize,
-        b: usize,
+        (a, b): (usize, usize),
         tick: i32,
         events: &mut Vec<SimEvent>,
+        eased: &mut Eased,
     ) -> f64 {
         let reach = self.rules.body_radius * 2.0;
         let a_pos = seats[a].pos;
@@ -1141,12 +1154,29 @@ impl Movement {
         } else {
             Vec2::RIGHT
         };
-        let push = normal * ((reach - distance) * 0.5);
+        let mut each = (reach - distance) * 0.5;
+        if self.rules.foot_round > 0.0 {
+            // Ours: what their speeds closed parts at once, the rest of an overlap a step a tick.
+            let nearing = seats[a].vel - seats[b].vel;
+            let closed = Vec2::new(nearing.x, nearing.z).dot(normal) * eased.dt * 0.5;
+            let own = SimMath::max(closed, 0.0);
+            let parted = SimMath::max(eased.by_seat[a], eased.by_seat[b]);
+            each = SimMath::min(each, own + SimMath::max(Self::PART_STEP - parted, 0.0));
+            if each <= 0.0 {
+                return 0.0;
+            }
+
+            let beyond = SimMath::max(each - own, 0.0);
+            eased.by_seat[a] += beyond;
+            eased.by_seat[b] += beyond;
+        }
+
+        let push = normal * each;
         let (first, second) = Self::pair_mut(seats, a, b);
         first.pos = first.pos - Vec3::new(push.x, 0.0, push.y);
         second.pos = second.pos + Vec3::new(push.x, 0.0, push.y);
         self.part(first, second, normal, tick, events);
-        (reach - distance) * 0.5
+        each
     }
 
     fn pair_mut(

@@ -792,3 +792,48 @@ fn a_panel_hung_by_a_bodys_side_is_over_its_head() {
         "no radius: its middle's"
     );
 }
+
+/// How far seat 0 is moved each of six ticks, two seats stood still `apart` on an open deck.
+fn parted(apart: f64, round: f64) -> Vec<f64> {
+    let mut rules = deck::rules();
+    rules.foot_round = round;
+    let mut deck = layout(&[Rect2::from_xywh(-6.0, -3.0, 12.0, 6.0)], &[0.0], &[]);
+    deck.spawns.push(Vec3::new(-2.0, 0.0, 2.0));
+    let mut config = sims::config(2, None, 1, Some(deck));
+    config.rules = Arc::new(rules);
+    let mut sim = MatchSim::create(&Arc::new(config));
+    sims::place(&mut sim, 0, Vec3::new(-apart / 2.0, 0.0, 0.0), 0.0);
+    sims::place(&mut sim, 1, Vec3::new(apart / 2.0, 0.0, 0.0), 0.0);
+    (0..6)
+        .map(|_| {
+            let was = sim.state.seats[0].pos.x;
+            sims::step_ticks(&mut sim, 1);
+            was - sim.state.seats[0].pos.x
+        })
+        .collect()
+}
+
+#[test]
+fn two_bodies_stood_in_one_another_part_a_step_a_tick() {
+    let step = sim::movement::Movement::PART_STEP;
+    let whole = parted(0.2, 0.0);
+    assert!(
+        (whole[0] - 0.3).abs() < 1e-6,
+        "the reference's: at once, {whole:?}"
+    );
+
+    let eased = parted(0.2, deck::rules().foot_round);
+    for (tick, moved) in eased.iter().take(3).enumerate() {
+        assert!(
+            (moved - step).abs() < 1e-6,
+            "tick {tick}: a step, {eased:?}"
+        );
+    }
+    assert!(eased[3].abs() < 1e-6, "then apart: {eased:?}");
+
+    let touching = parted(0.76, deck::rules().foot_round);
+    assert!(
+        (touching[0] - 0.02).abs() < 1e-6,
+        "under a step: at once, {touching:?}"
+    );
+}
