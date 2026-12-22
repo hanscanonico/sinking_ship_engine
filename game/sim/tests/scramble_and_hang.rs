@@ -502,3 +502,17 @@ fn a_bot_with_no_way_up_from_its_hold_drops_to_the_floor_under_it() {
 
     assert_eq!(hung.seat().body, PlayerBody::Grounded);
 }
+
+/// Hit as it caught the hold, a seat stayed staggered for as long as it hung, its Grab unheard.
+#[test]
+fn a_stagger_wears_off_while_a_seat_hangs() {
+    let mut sim = falling_past(8.0, -0.2);
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    let stagger = Ticks::from_seconds(matches::rules().stagger);
+    sim.state.seats[0].stagger_ticks = stagger;
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, 0), stagger);
+    assert!(sim.state.seats[0].is_hanging(), "it holds on through it");
+    assert_eq!(sim.state.seats[0].stagger_ticks, 0);
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    assert!(!sim.state.seats[0].is_hanging(), "and lets go when told");
+}
