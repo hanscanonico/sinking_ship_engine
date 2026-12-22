@@ -75,7 +75,7 @@
     "ship/pour_loop": "ship/pour_loop.wav",
     "ship/power_down": "ship/power_down.wav",
     "ship/power_up": "ship/power_up.wav",
-    "ship/strain_0": "ship/strain_0.wav", "ship/strain_1": "ship/strain_1.wav", "ship/strain_2": "ship/strain_2.wav",
+    "ship/strain_0": "ship/strain_0.wav", "ship/strain_1": "ship/strain_1.wav", "ship/strain_2": "ship/strain_2.wav", "ship/seams": "ship/seams.wav",
     "ship/burst_0": "ship/burst_0.wav", "ship/burst_1": "ship/burst_1.wav",
     "ship/quench": "ship/quench.wav",
     "ship/steam": "ship/steam.wav",
@@ -165,6 +165,7 @@
     "breath_in": { "files": ["body/in_0", "body/in_1", "body/in_2"], "db": -20.0, "priority": 120, "send": 0.5 },
     "breath_out": { "files": ["body/out_0", "body/out_1", "body/out_2"], "db": -18.0, "priority": 120, "send": 0.5 },
     "fire": { "files": ["ship/furnace"], "db": -8.0, "near": 3.0, "far": 30.0, "priority": 225 },
-    "steam": { "files": ["ship/steam"], "db": -4.0, "near": 25.0, "far": 300.0, "priority": 230, "send": 0.3 }
+    "steam": { "files": ["ship/steam"], "db": -4.0, "near": 25.0, "far": 300.0, "priority": 230, "send": 0.3 },
+    "seams": { "files": ["ship/seams"], "db": -7.0, "near": 2.5, "far": 26.0, "priority": 228 }
   }
 }

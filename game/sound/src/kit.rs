@@ -273,10 +273,12 @@ pub struct KeptSpecs {
     pub fire: KeptSpec,
     /// Her boilers blowing off up her funnels.
     pub steam: KeptSpec,
+    /// Water hissing through the seams of a room about to burst.
+    pub seams: KeptSpec,
 }
 
 impl KeptSpecs {
-    fn all(&self) -> [&KeptSpec; 9] {
+    fn all(&self) -> [&KeptSpec; 10] {
         [
             &self.engine,
             &self.pour,
@@ -287,6 +289,7 @@ impl KeptSpecs {
             &self.breath_out,
             &self.fire,
             &self.steam,
+            &self.seams,
         ]
     }
 }

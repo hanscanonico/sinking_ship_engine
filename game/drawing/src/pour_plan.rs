@@ -21,6 +21,8 @@ pub const THINNEST: f64 = 0.15;
 pub const OFF_WALL: f64 = 0.12;
 pub const OFF_SHELL: f64 = 0.4;
 pub const MOST_THROW: f64 = 1.6;
+/// Through a side stove in: her rooms are cut to, so it lands on what stands in its way.
+pub const BURST_THROW: f64 = 5.5;
 /// How much of its width a leaking opening's trickle is.
 pub const TRICKLE: f64 = 0.12;
 /// How far over its foot a shut opening's leak is forced through, m.
@@ -57,6 +59,8 @@ pub struct Sheet {
     pub tall: f64,
     /// Metres out along `normal` by its foot.
     pub thrown: f64,
+    /// Metres deep as it comes out of a side stove in: a body of water, not a sheet over a lip.
+    pub deep: f64,
     pub strength: f64,
     pub outdoor: bool,
     pub crossing: Crossing,
@@ -402,7 +406,7 @@ impl PourPlan {
             normal = unit(axis as usize) * way;
             centre = centre
                 + normal
-                    * if side_high == SEA {
+                    * if side_high == SEA || stove_in(&opening) {
                         self.off_shell[index]
                     } else {
                         OFF_WALL
@@ -426,10 +430,12 @@ impl PourPlan {
         let tall = from - to;
 
         // Torricelli's jet through a wall lands 2 √(head × fall) out.
+        let stove = stove_in(&opening);
         let mut thrown = 0.0;
         if axis != 1 {
             let head = (head_high - (from + bottom.max(head_low)) * 0.5).max(0.0);
-            thrown = (2.0 * (head * tall).sqrt()).min(MOST_THROW);
+            let most = if stove { BURST_THROW } else { MOST_THROW };
+            thrown = (2.0 * (head * tall).sqrt()).min(most);
         }
 
         let short_side = opening.size[most_along(normal)];
@@ -445,6 +451,11 @@ impl PourPlan {
             width,
             tall,
             thrown,
+            deep: if stove {
+                (from - bottom.max(head_low)).max(0.0)
+            } else {
+                0.0
+            },
             strength,
             outdoor: axis == 1 && side_high == SEA,
             crossing: Crossing::None,
@@ -571,12 +582,14 @@ impl PourPlan {
 
 pub fn drawn(opening: &ShipOpening) -> bool {
     let kind = opening.kind;
-    let stove = kind == OpeningKind::Burst && opening.facing() != 1;
-    !stove
-        && kind != OpeningKind::Gash
+    kind != OpeningKind::Gash
         && kind != OpeningKind::FloorGaps
         && kind != OpeningKind::Leak
         && !open_top(opening)
+}
+
+pub fn stove_in(opening: &ShipOpening) -> bool {
+    opening.kind == OpeningKind::Burst && opening.facing() != 1
 }
 
 /// A well open to the sky: the sea comes aboard over its edges, never down through its sky.

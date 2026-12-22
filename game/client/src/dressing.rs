@@ -2,8 +2,9 @@
 
 use crate::her_frame::{Asked, HerFrame, Placed};
 use crate::match_loop::Seen;
-use crate::{afloat, aloft, crash, dry, far, fitted, her_lights, kit};
+use crate::{afloat, aloft, bursting, crash, dry, far, fitted, her_lights, kit};
 use crate::{paints, people, railings, sinking, spray, swinging, view};
+use drawing::burst_look::Bursting;
 use glam::{Mat4, Vec3};
 use shoal_jobs::{JobPool, Task};
 use shoal_render::{Camera, DrawItem, MaterialHandle, Renderer};
@@ -18,6 +19,7 @@ pub struct Dressing {
     body: Vec<DrawItem>,
     fittings: Option<far::FarFittings>,
     railings: Option<railings::Railings>,
+    bursts: Option<bursting::Bursts>,
     aloft: Option<aloft::Aloft>,
     swinging: Option<swinging::Swinging>,
     loose: Option<crate::loose_furniture::LooseFurniture>,
@@ -41,6 +43,9 @@ impl Dressing {
         }
         if let Some(railings) = self.railings {
             railings.free(r);
+        }
+        if let Some(bursts) = self.bursts {
+            bursts.free(r);
         }
     }
 
@@ -77,11 +82,15 @@ impl Dressing {
             night: asked.night,
             lit: asked.lit,
             fade: asked.moment.fade(),
+            bursting: at.bursting(),
         };
         let lit = match &mut self.lights {
             Some(lights) => lights.frame(&now, &mut items),
             None => her_lights::Lit::default(),
         };
+        if let (Some(bursts), Some(paints)) = (&self.bursts, &self.paints) {
+            bursts.drawn(&now.bursting, paints, |x| at.piece(x), &mut items);
+        }
         if let Some(swinging) = &mut self.swinging {
             swinging.drawn(&rolling, &mut items);
         }
@@ -104,6 +113,13 @@ impl Dressing {
     pub fn tick(&mut self, pose: &ShipPose, seconds: f64) {
         if let Some(lights) = &mut self.lights {
             lights.tick(pose, seconds);
+        }
+    }
+
+    /// Her walls under pressure, before her frame.
+    pub fn bow_walls(&mut self, r: &mut Renderer, bursting: &Bursting) {
+        if let Some(bursts) = &mut self.bursts {
+            bursts.stand(r, bursting);
         }
     }
 
@@ -210,6 +226,7 @@ impl Dressing {
             lights,
             dry,
             afloat,
+            walls,
             took,
         } = prepared;
         let mut her = Dressing {
@@ -260,6 +277,7 @@ impl Dressing {
             railings::Railings::new(r, &config.ship, config.rules.railing_height, &paints);
         log::info!("{} railing spans", railings.count());
         her.railings = Some(railings);
+        her.bursts = Some(bursting::Bursts::new(r, walls));
         log::info!(
             "{}: prepared off the window in {took:?}, sewn on it in {:?}",
             her.ship,
@@ -280,6 +298,7 @@ pub(crate) struct Prepared {
     lights: her_lights::Planned,
     dry: dry::DryHull,
     afloat: afloat::HullPlan,
+    walls: Vec<drawing::burst_skin::Skin>,
     took: std::time::Duration,
 }
 
@@ -327,6 +346,7 @@ impl Prepared {
             lights,
             dry: dry::DryHull::of(layout),
             afloat: afloat::HullPlan::of(layout),
+            walls: bursting::skins(layout, &built),
             took: t.elapsed(),
             config,
         })

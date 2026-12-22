@@ -8,7 +8,8 @@ use crate::her_frame::{self, Asked, HerFrame, Moment};
 use crate::match_loop::{Between, Ticking};
 use crate::match_start::{self, Hookup, MatchStart, Order};
 use crate::match_view::{self, MatchView};
-use crate::{aloft, applied, audio, flow, menu_view, opening, overlay, sinking, spray, wet_eye};
+use crate::{aloft, applied, audio, bursting, flow, menu_view, opening};
+use crate::{overlay, sinking, spray, wet_eye};
 use glam::Vec3;
 use shell::GameSettings;
 use shoal_app::{Ctx, Game, Input, KeyCode};
@@ -98,6 +99,7 @@ pub struct Play {
     /// Read once, for a playtest's bot in an online seat.
     pub bot_profiles: std::collections::HashMap<String, Option<Arc<BotProfile>>>,
     pub wet_eye: wet_eye::WetEye,
+    pub feeling: bursting::Feeling,
     /// Where the opening's eye started and how far it still is from the seat's (ADR 0194).
     pub opening: Option<(Camera, f32)>,
 }
@@ -176,7 +178,24 @@ impl Play {
             .unwrap_or_else(|| applied::fov_y(across + self.view.widened(), aspect));
     }
 
+    /// Her rooms' pressure in the eyes' own bones and on their lens (ADR 0322).
+    fn press(&mut self) {
+        let at = self
+            .view
+            .placed(&self.config.ship, self.her.sinking.as_ref());
+        let felt = self.feeling.felt(&at, self.camera.position);
+        if self.view.eyes().is_none() {
+            return;
+        }
+        let forward = self.camera.forward();
+        let right = forward.cross(Vec3::Y).normalize_or(Vec3::X);
+        let sent = felt.way.dot(right).atan2(felt.way.dot(forward));
+        self.view.press(&felt, f64::from(sent));
+        self.wet_eye.splash(felt.drenched);
+    }
+
     fn kick(&mut self, dt: f32) {
+        self.press();
         let strength = self.view_kick();
         let offset = self.view.kick(strength, dt, &self.config.rules);
         self.camera.roll = offset.z;
@@ -843,6 +862,9 @@ impl Game for Play {
         if let (Some(view), Some(_)) = (&mut self.her.sinking, &self.view.game) {
             view.take_plan(ctx.renderer);
         }
+        let her = &mut self.her;
+        let at = self.view.placed(&self.config.ship, her.sinking.as_ref());
+        her.worn.bow_walls(ctx.renderer, &at.bursting());
         let pool = Arc::clone(ctx.renderer.job_pool());
         let mut frame = self.her_frame(Moment::Window(dt as f32), Some(&pool));
         let drawn_at = clock.elapsed();

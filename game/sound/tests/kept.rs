@@ -218,6 +218,20 @@ fn a_fire_is_heard_while_it_burns() {
 }
 
 #[test]
+fn a_straining_rooms_seams_hiss_until_it_bursts() {
+    let mut rig = Rig::new();
+    let strained = |near| Kept {
+        seams: Some((here(), near)),
+        ..Kept::default()
+    };
+    assert_eq!(rig.run(1.0, &strained(0.0)), 1, "from its first groan");
+    rig.run(1.0, &strained(1.0));
+    assert_eq!(rig.ctl.playing_count(), 1, "the same voice, harder");
+    rig.run(2.0, &Kept::default());
+    assert_eq!(rig.ctl.playing_count(), 0, "burst");
+}
+
+#[test]
 fn voices_tell_the_seats_apart() {
     let voices: Vec<f32> = (0..16).map(voice_of).collect();
     assert!(voices.iter().all(|v| (0.75..1.5).contains(v)), "{voices:?}");
