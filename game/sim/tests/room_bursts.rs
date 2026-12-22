@@ -176,3 +176,41 @@ fn a_warning_is_neither_too_short_nor_too_long() {
         "never before the match"
     );
 }
+
+/// Metres a body in the freighter's hold is carried in half a second, a second after the burst.
+fn in_her_hold(out: f64, aside: f64, buttons: i32) -> f64 {
+    let rules = matches::match_rules("default");
+    let config = Arc::new(MatchConfig::from_rules(&rules, 1, 2, "freighter", None));
+    let schedule = config.schedule();
+    let mut bursts = schedule.bursts().iter();
+    let burst = bursts.find(|burst| burst.opening.name == "burst_hold_2_p");
+    let burst = burst.expect("her hold bursts");
+    let structure = schedule.structure_of(burst.piece);
+    let toward = burst.toward(&structure);
+    let at = burst.at + Ticks::from_seconds(1.0);
+    let mut sim = MatchSim::from_snapshot(&MatchJump::snapshot(&config, at), &config);
+    let hole = burst.opening.centre;
+    let hold = structure.cell_named(&burst.opening.opens_toward);
+    let floor = structure.cells[hold as usize].low.y;
+    let stands = Vec3::new(hole.x + aside, floor, hole.z) + toward * out;
+    let facing = SimMath::rad_to_deg(SimMath::atan2(-toward.z, -toward.x));
+    sims::place(&mut sim, 0, stands, facing);
+    assert!(
+        sim.pose().water_height(stands) < stands.y,
+        "her planks are dry there yet"
+    );
+    let frame = sims::frame(0, sim::vec2::Vec2::ZERO, buttons, facing);
+    let from = sim.state.seats[0].pos;
+    sims::step_frame(&mut sim, frame, 15);
+    (sim.state.seats[0].pos - from).dot(toward)
+}
+
+#[test]
+fn its_water_carries_off_who_stands_in_its_way_on_dry_planks() {
+    let (near, farther) = (in_her_hold(1.0, 0.0, 0), in_her_hold(2.0, 0.0, 0));
+    assert!(near > farther && farther > 0.7, "{near} m, {farther} m");
+    assert_eq!(in_her_hold(2.0, 4.0, 0), 0.0, "beside it");
+    assert_eq!(in_her_hold(4.0, 0.0, 0), 0.0, "past where it lands");
+    let braced = in_her_hold(2.0, 0.0, sim::input_frame::InputFrame::BRACE);
+    assert!(braced < farther * 0.5, "a brace holds most of it: {braced}");
+}

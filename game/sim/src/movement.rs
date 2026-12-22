@@ -401,6 +401,14 @@ impl Movement {
                 }
             }
 
+            let jet = self.jet(player);
+            if jet.length() > push.length() {
+                push = jet;
+                if self.rules.soak_dries > 0.0 {
+                    player.soak = 1.0;
+                }
+            }
+
             if self.height_of(player) < self.rules.body_height {
                 wish = wish.limit_length(self.rules.crawl_speed * pace);
             }
@@ -411,7 +419,7 @@ impl Movement {
             let pulled = !self.ghost && slope > grip && !(player.bracing && holds);
             if player.is_staggered() {
                 // Knocked down by a pour, it is washed out, never left lying in the cascade.
-                let mut washed = Vec2::ZERO;
+                let mut washed = jet;
                 if self.knocked[seat] == 1 {
                     let poured = poured
                         .as_ref()
@@ -1584,6 +1592,26 @@ impl Movement {
         let flowing = currents.at(piece_pose, Faces::to_ship(self.up) * pos);
         let turned = Faces::to_frame(self.up) * Vec3::new(flowing.x, 0.0, flowing.y);
         Vec2::new(turned.x, turned.z)
+    }
+
+    /// What a side stove in throws at a body on its feet; none on her walls, a brace takes most of it.
+    fn jet(&self, player: &PlayerState) -> Vec2 {
+        let (Some(currents), Some(piece_pose)) = (&self.currents, &self.piece_pose) else {
+            return Vec2::ZERO;
+        };
+        if self.ghost || self.up != Up::Deck as i32 {
+            return Vec2::ZERO;
+        }
+
+        let height = self.height_of(player);
+        let sent = currents.borrow_mut().jet_on(piece_pose, player.pos, height)
+            * self.rules.current_wade_share;
+        if sent != Vec2::ZERO && player.braced_against(sent.normalized(), self.rules.brace_arc_deg)
+        {
+            sent * (1.0 - self.rules.brace_reduction)
+        } else {
+            sent
+        }
     }
 
     /// Depth times current reaches `topple_hv`, or a pour knocked it down in `stand_depth` or more.

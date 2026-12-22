@@ -73,6 +73,8 @@ pub struct Currents {
     speed: Vec<f64>,
     upstream: Vec<u8>,
     holes: Vec<i32>,
+    /// Used openings that are sides stove in.
+    stove_in: Vec<i32>,
     pours: Vec<Pour>,
     poured: Option<Arc<ShipPose>>,
 }
@@ -126,6 +128,7 @@ impl Currents {
             speed: Vec::new(),
             upstream: Vec::new(),
             holes: Vec::new(),
+            stove_in: Vec::new(),
             pours: Vec::new(),
             poured: None,
         };
@@ -356,6 +359,57 @@ impl Currents {
         Vec2::new(most_x, most_y)
     }
 
+    /// m/s of the water thrown out of a side stove in, on a body `height` tall in its way, wet or dry.
+    pub fn jet_on(&mut self, pose: &Arc<ShipPose>, feet: Vec3, height: f64) -> Vec2 {
+        if pose.flows.is_empty() || self.openings.is_empty() || pose.levels.is_empty() {
+            return Vec2::ZERO;
+        }
+
+        self.ready_for(pose);
+        if self.stove_in.is_empty() {
+            return Vec2::ZERO;
+        }
+
+        let rules = Arc::clone(self.rules.as_ref().expect("the rules a current is felt by"));
+        let cell = pose.cell_at(feet + (Vec3::UP * Self::LIFT));
+        let mut hardest = Vec2::ZERO;
+        for at in 0..self.stove_in.len() {
+            let used = self.stove_in[at];
+            let index = self.used[used as usize] as usize;
+            let through = self.through(pose, used);
+            let up = self.upstream[used as usize] as usize;
+            if through <= 0.0 || cell != self.sides[(index * 2) + 1 - up] {
+                continue;
+            }
+
+            let opening = &self.openings[index];
+            let axis = opening.facing() as usize;
+            let onward = if up == 0 {
+                self.onward[index]
+            } else {
+                -self.onward[index]
+            };
+            let out = (feet[axis] - opening.centre[axis]) * onward;
+            if out <= 0.0 {
+                continue;
+            }
+
+            // Its water falls as it flies: over a head by the wall, about the shins farther out.
+            let flies = out / through;
+            let middle = opening.centre.y - (0.5 * self.gravity * flies * flies);
+            let half = opening.size.y * 0.5;
+            let low = SimMath::max(middle - half, feet.y);
+            let struck = SimMath::min(middle + half, feet.y + height) - low;
+            let share = SimMath::clamp(struck / SimMath::min(opening.size.y, height), 0.0, 1.0);
+            let sent = jet(opening, axis, onward, through, out, feet, &rules) * share;
+            if sent.length() > hardest.length() {
+                hardest = sent;
+            }
+        }
+
+        hardest
+    }
+
     pub fn pours(&mut self, pose: &Arc<ShipPose>) -> Vec<Pour> {
         if let Some(poured) = &self.poured {
             if Arc::ptr_eq(poured, pose) {
@@ -495,6 +549,7 @@ impl Currents {
         self.used.clear();
         self.passage.clear();
         self.holes.clear();
+        self.stove_in.clear();
         let mut at: IndexMap<&str, usize> = IndexMap::new();
         for (index, opening) in self.openings.iter().enumerate() {
             at.insert(&opening.name, index);
@@ -506,6 +561,11 @@ impl Currents {
                     && Self::FALLS_THROUGH.contains(&self.openings[index].kind)
                 {
                     self.holes.push(self.used.len() as i32);
+                }
+
+                let burst = self.openings[index].kind == ship_opening::OpeningKind::Burst;
+                if burst && self.openings[index].facing() != 1 {
+                    self.stove_in.push(self.used.len() as i32);
                 }
 
                 self.used.push(index as i32);
