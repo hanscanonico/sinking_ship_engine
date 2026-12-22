@@ -1,7 +1,6 @@
 //! The eye in water, and the water left on it once it is out (ADR 0161).
 
-use crate::sinking::water_look::{FOULED_ABSORB, FOULED_SCATTER};
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 use shoal_render::{Immersion, Water, CLEAR_OF_FACE};
 
 /// Seconds the lens takes to clear once out of the water, the sheet off it first.
@@ -11,8 +10,9 @@ const SHEET_RUNS: f32 = 0.45;
 const BEADED: f32 = 0.82;
 /// The murk as the eye is in it, of the body of water's as looked into from over it.
 const THICK: f32 = 1.35;
-/// Thinner than it looks from over it: a brawler under it still sees who is near.
-const FOUL_THICK: f32 = 0.4;
+/// Fouled water's: thinner than it looks from over it, or a brawler under it sees nobody near.
+const FOUL_ABSORB: Vec3 = Vec3::new(0.64, 0.76, 1.04);
+const FOUL_SCATTER: Vec3 = Vec3::new(0.025, 0.022, 0.014);
 
 /// Metres the eye's waterline laps over her water as meshed: short of it, the dry room shows.
 const LAPS_OVER: f32 = 0.01;
@@ -89,7 +89,7 @@ pub fn immersion(over: Over, height: f32, foul: bool) -> Option<Immersion> {
         Over::None => return None,
     };
     let (absorb, scatter) = if foul {
-        (FOULED_ABSORB * FOUL_THICK, FOULED_SCATTER * FOUL_THICK)
+        (FOUL_ABSORB, FOUL_SCATTER)
     } else {
         (Water::MURKY.absorb * THICK, Water::MURKY.scatter)
     };
