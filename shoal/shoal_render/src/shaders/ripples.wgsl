@@ -49,12 +49,23 @@ const EDDY_FAST: f32 = 0.16;
 const FOAM_WHITE: f32 = 1.3;
 const FOAM_LACE: f32 = 4.5;
 const FOAM_COMES: f32 = 5.0;
-// How much (m a metre) its picture is drawn out before it is evened, texels round, share a step.
-const SHEAR: vec2<f32> = vec2<f32>(0.1, 0.55);
+// How much (m a metre) its picture is drawn out before it is evened, and texels round.
+const SHEAR: vec2<f32> = vec2<f32>(0.05, 0.3);
 const SHEAR_REACH: i32 = 4;
-const SHEAR_EVENS: f32 = 0.7;
-// Metres across the patches it is made in.
+// Share a step: past a half a wrinkle as wide as the reach turns over each step, never settling.
+const SHEAR_EVENS: f32 = 0.5;
+// Metres across the patches it is made in; water this deep holds little air, and this deep all.
 const FOAM_PATCH: f32 = 0.8;
+const FOAM_DEEP: vec2<f32> = vec2<f32>(0.01, 0.09);
+const FOAM_SHOAL: f32 = 0.18;
+// Of how long it lasts on deep water, how long a film's does; the most a foot beats into a film.
+const FOAM_BURSTS: f32 = 0.3;
+const FOAM_STAMPED: f32 = 0.22;
+// A sheet running over a floor pushes foam before it: how far back (m), the depth that ends it.
+const FRONT_WIDE: f32 = 0.16;
+const FRONT_THIN: f32 = 0.012;
+const FRONT_RUNS: vec2<f32> = vec2<f32>(0.1, 0.45);
+const FRONT_WHITE: f32 = 0.95;
 // A wave this steep begins to break, then is broken: it whitens, and tumbles down.
 const BREAKS: vec2<f32> = vec2<f32>(0.32, 0.8);
 const BREAK_FOAM: f32 = 2.2;
@@ -73,7 +84,7 @@ struct Ripples {
     step: vec4<f32>,
     // xy the columns' low corner (m), z 1 / a column (m), w the clock (s).
     bed: vec4<f32>,
-    // xy 0 where the foam's first or second drift begins again, else 1.
+    // xy 0 where the foam's first or second drift begins again, else 1; z the first one's share.
     drifts: vec4<f32>,
     stirs: array<Stir, RIPPLE_STIRS>,
 };
@@ -222,6 +233,20 @@ fn off_rim(p: vec2<i32>) -> f32 {
     return f32(min(min(p.x, p.y), min(RIPPLE_SIZE - 1 - p.x, RIPPLE_SIZE - 1 - p.y)));
 }
 
+// Where water whitens, broad and small, 0 to 1: patches that stood still would trail streaks.
+fn whitens_at(q: vec2<f32>, t: f32) -> vec2<f32> {
+    return vec2<f32>(smoothstep(0.2, 0.75, boiling(q / FOAM_PATCH + 41.0, t * 0.6)), boiling(q / 0.21 + 19.0, t * 1.7));
+}
+
+// How much of a running sheet's front it is there: the water before it is all but none.
+fn front_at(at: vec2<f32>, flow: vec2<f32>, speed: f32) -> f32 {
+    if (speed <= FRONT_RUNS.x) { return 0.0; }
+    let ahead = water_at(at + flow / speed * FRONT_WIDE);
+    // A wall is no front: white all along it draws the water as a loaf set down in the room.
+    if (ahead.depth < 0.0) { return 0.0; }
+    return smoothstep(FRONT_RUNS.x, FRONT_RUNS.y, speed) * (1.0 - smoothstep(0.0, FRONT_THIN, ahead.depth));
+}
+
 // Carried on by the current and its eddies, pushed about by what is in it, and whitened.
 @compute @workgroup_size(8, 8, 1)
 fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -249,7 +274,8 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     let gone = way * (dt / RIPPLE_TEXEL);
     var s = carried_from(vec2<f32>(source) - gone);
     if (dot(gone, gone) < 1e-5) { s = was_at(source).xyz; }
-    drift_next[out] = (drifted_from(vec2<f32>(source) - gone) - way.xyxy * dt) * ripples.drifts.xxyy;
+    let drift = (drifted_from(vec2<f32>(source) - gone) - way.xyxy * dt) * ripples.drifts.xxyy;
+    drift_next[out] = drift;
 
     // Pressed about, not lifted: what it raises here it lowers beside.
     let stirred = NEVER_STILL + water.stir * water.stir * (0.35 + 0.65 * water.stir);
@@ -270,13 +296,18 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 
     // White where the field breaks, in rags and not in columns' squares.
-    let patchy = smoothstep(0.2, 0.75, boiling(at / FOAM_PATCH + 41.0, t * 0.6));
-    let ragged = (0.35 + 1.3 * boiling(at / 0.21 + 19.0, t * 1.7)) * mix(0.35 + 0.95 * patchy, 1.0, water.foam);
-    let white = min(water.foam * ragged, 1.0);
-    let lasts = mix(FOAM_LACE, FOAM_WHITE, smoothstep(0.2, 0.75, s.z));
+    let first = ripples.drifts.z;
+    let whitened = mix(whitens_at(at + drift.zw + 7.0, t), whitens_at(at + drift.xy, t), first) - 0.5;
+    // Two patterns' mean is flatter than either: left so, foam swells and thins at each half period.
+    let whitens = saturate(0.5 + whitened / sqrt(first * first + (1.0 - first) * (1.0 - first)));
+    let holds = mix(FOAM_SHOAL, 1.0, smoothstep(FOAM_DEEP.x, FOAM_DEEP.y, water.depth));
+    let ragged = (0.35 + 1.3 * whitens.y) * mix(0.2 + 1.1 * whitens.x, 1.0, water.foam * holds);
+    let white = max(min(water.foam * ragged * holds, 1.0), FRONT_WHITE * front_at(at, water.flow, speed));
+    let lasts = mix(FOAM_LACE, FOAM_WHITE, smoothstep(0.2, 0.75, s.z)) * mix(FOAM_BURSTS, 1.0, holds) * (0.5 + 1.2 * whitens.x);
     var foam = s.z * exp(-dt / lasts);
     foam += max(white - foam, 0.0) * min(dt * FOAM_COMES, 1.0);
-    foam += made * dt * (1.0 - foam);
+    // A film has little water to beat white: a foot in it leaves a print, not a mat of foam.
+    foam += made * dt * max(mix(FOAM_STAMPED, 1.0, holds) - foam, 0.0);
 
     let high = min(HIGHEST, HIGHEST_SHARE * water.depth);
     next[out] = vec4<f32>(clamp(s.x, -high, high), clamp(s.y, -high, high), clamp(foam, 0.0, 1.0), water.depth);
@@ -385,7 +416,7 @@ fn advance(
     let broken = smoothstep(BREAKS.x, BREAKS.y, steep);
     h -= (SMOOTHS + BREAK_FALLS * broken) * dt * 60.0 * spread_h(t);
     h *= exp(-0.25 * calms * dt);
-    let foam = own.z + broken * BREAK_FOAM * dt * (1.0 - own.z);
+    let foam = own.z + broken * BREAK_FOAM * smoothstep(FOAM_DEEP.x, FOAM_DEEP.y, own.w) * dt * (1.0 - own.z);
     let high = min(HIGHEST, HIGHEST_SHARE * own.w);
     next[at] = vec4<f32>(clamp(h, -high, high), own.x, foam, own.w);
 }

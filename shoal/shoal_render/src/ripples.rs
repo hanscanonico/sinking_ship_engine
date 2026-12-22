@@ -25,7 +25,7 @@ const STEPS_MOST: usize = 3;
 /// Seconds for waves to gather in a window that began at rest.
 const GATHERS: f32 = 0.8;
 /// Seconds foam's picture is carried before it begins again: further, it shears to smears.
-const DRIFTS: f32 = 1.6;
+const DRIFTS: f32 = 1.1;
 const UNIFORM_STRIDE: u64 = 1024;
 const COLUMNS_SIZE: u64 = (RIPPLE_COLUMNS * RIPPLE_COLUMNS * RIPPLE_WORDS * 4) as u64;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
@@ -417,7 +417,7 @@ impl Ripples {
             window: [corner.x, corner.y, shift.x, shift.y],
             step: [STEP, walked.shown, count as f32, f32::from(walked.held)],
             bed: [deck.low.x, deck.low.y, 1.0 / map.column, walked.clock],
-            drifts: [on(0), on(1), 0.0, 0.0],
+            drifts: [on(0), on(1), first_drifts_share(walked.clock), 0.0],
             stirs,
         }
     }

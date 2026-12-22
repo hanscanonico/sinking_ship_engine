@@ -30,7 +30,10 @@ const CREST: f32 = 0.03;
 const UNDER_ROOF: f32 = 0.15;
 const EYE_CLEAR: (f32, f32) = (0.25, 1.4);
 
-/// Tangents are the flow (way, m/s), uv foam and choppiness, uv1.x how far its waves stand.
+/// Metres of water that uv1.y tells apart; `RIPPLE_DEEP` in `clear.wgsl`.
+const DEEP: f32 = 0.5;
+
+/// Tangents are the flow (way, m/s), uv foam and choppiness, uv1 how far its waves stand, depth.
 #[derive(Clone, Debug, Default)]
 pub struct FloodMesh {
     pub vertices: Vec<DrawVertex>,
@@ -384,7 +387,7 @@ impl FloodMesher {
             edges[2 + dj]
         };
 
-        let mut sum = 0.0;
+        let (mut sum, mut deep) = (0.0, 0.0);
         let (mut foam, mut stir, mut flow) = (0.0, 0.0, Vec2::ZERO);
         let mut count = 0.0;
         for at in [Some(c), aside.map(|a| a.0), below.map(|b| b.0), across]
@@ -392,6 +395,7 @@ impl FloodMesher {
             .flatten()
         {
             sum += self.face[at];
+            deep += pool.h[at];
             foam += self.broken[at][0];
             stir += self.broken[at][1];
             flow += Vec2::from(self.flow[at]);
@@ -439,7 +443,7 @@ impl FloodMesher {
             normal: normal.into(),
             tangent: [way.x, 0.0, way.y, if speed > 1e-3 { speed } else { 0.0 }],
             uv: [foam / count, stir / count],
-            uv1: [0, 0],
+            uv1: [0, (deep / count / DEEP * f32::from(u16::MAX)) as u16],
         });
         if whole {
             self.corners[key] = made;
@@ -506,13 +510,13 @@ fn fine(quad: [u32; 4], roof: f32, eye: Vec3, out: &mut FloodMesh) {
             let flow = mean(&|c| Vec3::from_slice(&c.tangent) * c.tangent[3]);
             let speed = flow.length();
             let way = if speed > 1e-3 { flow / speed } else { Vec3::X };
-            let broken = mean(&|c| Vec3::new(c.uv[0], c.uv[1], 0.0));
+            let broken = mean(&|c| Vec3::new(c.uv[0], c.uv[1], f32::from(c.uv1[1])));
             out.vertices.push(DrawVertex {
                 pos: at.into(),
                 normal: mean(&|c| c.normal.into()).normalize_or(Vec3::Y).into(),
                 tangent: [way.x, 0.0, way.z, if speed > 1e-3 { speed } else { 0.0 }],
                 uv: [broken.x, broken.y],
-                uv1: [(waves * f32::from(u16::MAX)) as u16, 0],
+                uv1: [(waves * f32::from(u16::MAX)) as u16, broken.z as u16],
             });
         }
     }
