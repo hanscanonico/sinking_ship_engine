@@ -37,7 +37,8 @@ Three frictions between sessions side by side, seen on 2026-12-21:
 - A debugger shows no variables in a dev build unless it is built with
   `CARGO_PROFILE_DEV_DEBUG=full`. Nothing here used one.
 - A worktree from before builds its dev profile anew once, beside the old files:
-  `cargo clean --profile dev` frees those.
+  `cargo clean --profile dev --workspace` frees those. Without `--workspace` it stops at the
+  first proc macro DLL rust-analyzer holds: it left 33 of 34 GB so. (Corrected 2026-12-22.)
 - CI's Rust caches are keyed by the profiles too, since this change showed they were not: the
   old copy still matched, and each run built 160 crates again for clippy, some 40 s more on Windows.
   (Added 2026-12-22.)

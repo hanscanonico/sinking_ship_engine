@@ -31,12 +31,18 @@ class ScriptedEdits(unittest.TestCase):
             "python - <<'EOF'\np='notes.md'\ns=open(p,encoding='utf-8').read()\n"
             "s+='kept in movement.rs'\nopen(p,'w',encoding='utf-8',newline='\\n').write(s)\nEOF",
             "python - <<'EOF'\nfrom pathlib import Path\nPath('a.json').write_text('b.rs')\nEOF",
+            "python - <<'EOF'\np='notes.md'; s=open(p,encoding='utf-8').read()\n"
+            "s=s.replace('a.rs','b.rs')\nopen(p,'w').write(s)\nEOF",
             "cat >> game/sim/tests/chairs.rs.add <<'EOF'\nEOF",
         ):
             self.assertIsNone(shell(command), command)
         for command in (
             "python - <<'EOF'\np='notes.md'\nopen(p,'w').write('')\np='a.rs'\n"
             "open(p,'w').write('')\nEOF",
+            "python - <<'EOF'\np='notes.md'; q=1; p='a.rs'; open(p,'w').write('')\nEOF",
+            "python - <<'EOF'\np='a.md'; s=''\ndef put(p):\n    open(p,'w').write(s)\n"
+            "put('a.rs')\nEOF",
+            "python - <<'EOF'\np='notes' + ext; open(p,'w').write('a.rs')\nEOF",
             "python - <<'EOF'\nfor p in ('a.rs','b.rs'):\n    open(p,'w').write('')\nEOF",
             "python - <<'EOF'\nimport os\np=os.path.join('src','a.rs')\nopen(p,'w').write('')\nEOF",
             "python - <<'EOF'\nopen('a.md','w').write('')\nq.write_text('a.rs')\nEOF",

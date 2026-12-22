@@ -15,6 +15,9 @@ is not so: what git ignores is not in `git status`. On 2026-12-21 the sweep was 
    `target/` left out, and says how much and in which folder. A session's shots and logs are
    under that and go as before.
 2. `remove NAME` is how such a one goes, once looked at: it says what outputs went with it.
+3. A removal goes on past a file a program holds, and says how many stay. It stopped at the
+   first: rust-analyzer holds some ten DLLs of the proc macros while its session lives, and two
+   worktrees removed on 2026-12-21 left 30 GB of `target/` behind them. (Added 2026-12-22.)
 
 ## Consequences
 
