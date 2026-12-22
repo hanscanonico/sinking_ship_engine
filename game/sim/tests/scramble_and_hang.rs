@@ -7,6 +7,7 @@ use common::{bots, deck, matches, sims};
 use sim::hang_holds::HangHolds;
 use sim::input_frame::InputFrame;
 use sim::match_sim::MatchSim;
+use sim::movement::Movement;
 use sim::player_state::PlayerBody;
 use sim::rect2::Rect2;
 use sim::ship_platform::ShipPlatform;
@@ -263,10 +264,25 @@ fn falling_past(x: f64, feet: f64) -> MatchSim {
     sim
 }
 
+/// Grab pressed, then drawn to its hold a reach a tick at most, never at once (ADR 0366).
+fn caught(sim: &mut MatchSim) {
+    let mut from = sim.state.seats[0].pos;
+    let mut pressed = GRAB;
+    for tick in 0..8 {
+        sims::step_frame(sim, frame(0, Vec2::ZERO, pressed), 1);
+        pressed = 0;
+        let player = &sim.state.seats[0];
+        assert!(player.is_hanging(), "tick {tick}: caught");
+        let reach = (player.pos - from).length();
+        assert!(reach < Movement::REACH_STEP + 1e-9, "tick {tick}: {reach}");
+        from = player.pos;
+    }
+}
+
 #[test]
 fn a_falling_seat_catches_a_railing_and_hangs_off_it() {
     let mut sim = falling_past(8.0, -0.2);
-    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    caught(&mut sim);
     let rules = matches::rules();
     let player = &sim.state.seats[0];
     assert_eq!(
@@ -286,7 +302,7 @@ fn a_falling_seat_catches_a_railing_and_hangs_off_it() {
 fn a_falling_seat_catches_an_open_deck_edge_where_no_rail_runs() {
     let gap = sims::rail_gap(4.0);
     let mut sim = falling_past(gap.x, -1.0);
-    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    caught(&mut sim);
     let player = &sim.state.seats[0];
     assert_eq!(
         player.hang,

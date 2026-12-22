@@ -632,8 +632,8 @@ struct Watch {
     /// Ticks on end hung by its hands with a dry floor under its feet.
     hung: i32,
     intents: [i32; Intent::COUNT as usize],
-    /// Where it stood a tick ago: its place, speed, piece, frame and body.
-    last: Option<(Vec3, Vec3, i32, i32, PlayerBody)>,
+    /// Where it stood a tick ago: its place, speed, piece, frame, body and whether it climbed.
+    last: Option<(Vec3, Vec3, i32, i32, PlayerBody, bool)>,
 }
 
 impl Watch {
@@ -742,17 +742,30 @@ impl Checker {
             let seat = p.seat;
             let grounded = p.body == PlayerBody::Grounded;
             let frame = state.up.get(p.piece as usize).copied().unwrap_or(0);
-            let before = w.last.replace((p.pos, p.vel, p.piece, frame, p.body));
-            if let Some((was, speed, piece, up, body)) = before {
+            let climbs = p.climb_left > 0;
+            let before = w
+                .last
+                .replace((p.pos, p.vel, p.piece, frame, p.body, climbs));
+            if let Some((was, speed, piece, up, body, climbed)) = before {
+                // Across the floor it stands by: on her side, her decks' across is its up and down.
+                let turn = Faces::to_frame(frame);
+                let across = |by: Vec3| {
+                    let by = turn * by;
+                    Vec2::new(by.x, by.z)
+                };
                 // Beyond the speed it had or the speed it has: a shove gives its own after the move.
                 let beyond = |speed: Vec3| {
                     let way = speed * Ticks::SECONDS_PER_TICK;
-                    let moved = Vec2::new(p.pos.x - was.x, p.pos.z - was.z);
-                    checks::beyond_its_way(moved, Vec2::new(way.x, way.z))
+                    checks::beyond_its_way(across(p.pos - was), across(way))
                 };
-                let thrown = beyond(speed).min(beyond(p.vel));
-                // A scramble places it by its own script; a hit-stop holds it with its speed kept.
-                let moved = p.climb_left == 0 && !p.is_frozen();
+                // A climb strides at a walk, its last tick too, with no speed said.
+                let stride = match climbs || climbed {
+                    true => rules.walk_speed * Ticks::SECONDS_PER_TICK,
+                    false => 0.0,
+                };
+                let thrown = beyond(speed).min(beyond(p.vel)) - stride;
+                // A hit-stop holds it with its speed kept.
+                let moved = !p.is_frozen();
                 if piece == p.piece && up == frame && moved && thrown > THROWN {
                     let near = state
                         .seats

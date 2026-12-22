@@ -1874,7 +1874,7 @@ impl Movement {
             HangHolds::of(&surfaces, &self.rules, hang).expect("a hold found is one")
         };
         let point = Vec2::new(player.pos.x, player.pos.z);
-        if aloft {
+        if aloft && self.rules.foot_round <= 0.0 {
             let spot = HangHolds::beside(&hold, hold.nearest(point), -1.0, self.rules.body_radius);
             player.pos = Vec3::new(spot.x, hold.hands - self.rules.body_height, spot.y);
         }
@@ -2009,11 +2009,23 @@ impl Movement {
                 (next, player.surface) = (player.pos, stood_on);
             }
 
+            let reach = next - player.pos;
+            if aloft && self.rules.foot_round > 0.0 && reach.length() > Self::REACH_STEP {
+                // Its speed is its hands' along the hold: let go of, it is not flung by the reach.
+                let along = hold.along() * (by / dt);
+                player.vel = Vec3::new(along.x, 0.0, along.y);
+                player.pos = player.pos + reach.normalized() * Self::REACH_STEP;
+                continue;
+            }
+
             let moved = next - player.pos;
             player.vel = Vec3::new(moved.x / dt, 0.0, moved.z / dt);
             player.pos = next;
         }
     }
+
+    /// Ours: metres a tick a body that caught a hold is drawn to where it hangs (ADR 0366).
+    pub const REACH_STEP: f64 = 0.15;
 
     /// Metres into her a hand-over-hand step may leave a body: what a body at rest by her is.
     const HUNG_INTO: f64 = 0.05;
