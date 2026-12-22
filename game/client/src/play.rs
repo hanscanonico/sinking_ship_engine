@@ -290,7 +290,21 @@ impl Play {
             self.wet_eye.splash(people.splashed());
         }
         r.lens_wet = self.wet_eye.lens();
-        r.set_immersion(wet_eye::immersion(over, self.camera.position.y));
+        let foul = self.eye_in_foul().unwrap_or(false);
+        r.set_immersion(wet_eye::immersion(over, self.camera.position.y, foul));
+    }
+
+    fn eye_in_foul(&self) -> Option<bool> {
+        let game = self.view.game.as_ref()?;
+        let piece = self
+            .view
+            .eyes()
+            .map_or(0, |seat| game.now.seats[seat].piece);
+        let (at, turn) = crate::view::place(&game.then, &game.now, piece, self.view.alpha);
+        let to_ship = crate::view::matrix(at, turn).inverse();
+        let held = drawing::axes::to_sim(to_ship.transform_point3(self.camera.position));
+        let kind = game.now.pose.of_piece(piece).kind_at(held)?;
+        Some(drawing::inner_water::fouled(kind))
     }
 
     /// Metres: as drawn on the decks near it, else as the sim holds it, else the sea's.

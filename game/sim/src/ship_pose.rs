@@ -4,6 +4,7 @@ use crate::basis::Basis;
 use crate::funnel_fall::FunnelFall;
 use crate::sim_math::SimMath;
 use crate::sinking::cell_map::CellMap;
+use crate::sinking::flood_cell::CellKind;
 use crate::sinking::ship_power::Power;
 use crate::sinking::water_fronts::WaterFronts;
 use crate::transform3d::Transform3D;
@@ -156,6 +157,11 @@ impl ShipPose {
         }
 
         self.map().cell_at(ship_point)
+    }
+
+    pub fn kind_at(&self, ship_point: Vec3) -> Option<CellKind> {
+        let cell = usize::try_from(self.cell_at(ship_point)).ok()?;
+        Some(self.map().structure().cells[cell].kind)
     }
 
     /// No point over it is wet.

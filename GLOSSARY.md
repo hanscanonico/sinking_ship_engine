@@ -402,6 +402,10 @@ _Avoid_: waterfall, leak, stream
 Air trapped in a flooded space, where a swimmer can still breathe.
 _Avoid_: bubble, air gap
 
+**Fouled**:
+Of the water in her machinery spaces: brown with her bilges' oil and rust, and not seen through.
+_Avoid_: dirty, muddy, murky (murk is what any water clouds by)
+
 **Pressure**:
 What the water and the squeezed air on one side of a wall, a deck or a shut opening push with
 beyond what stands on the other, in metres of sea.

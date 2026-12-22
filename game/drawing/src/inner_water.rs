@@ -10,6 +10,7 @@ use glam::Vec4 as Tangent;
 use sim::aabb::Aabb;
 use sim::ship_pose::ShipPose;
 use sim::sinking::cell_map::CellMap;
+use sim::sinking::flood_cell::CellKind;
 use sim::sinking::ship_structure::ShipStructure;
 use sim::vec3::Vec3;
 use sim::vec4::Vec4;
@@ -26,10 +27,11 @@ pub(crate) const SHALLOW: f64 = 0.4;
 pub const LIP: f64 = 0.3;
 pub(crate) const LIP_LIFT: f64 = 0.004;
 pub const CLEAR: f64 = 0.008;
-/// Shallow, deep, a front's lip, under a pocket.
-pub const PAINTS: usize = 4;
+/// Shallow, deep, a front's lip, under a pocket, fouled.
+pub const PAINTS: usize = 5;
 pub const LIP_PAINT: usize = 2;
 pub(crate) const POCKET_PAINT: usize = 3;
+pub const FOULED_PAINT: usize = 4;
 /// Water further than `NEAR` from the eye is redrawn one frame in `EVERY`, kept between.
 pub const NEAR: f64 = 30.0;
 pub const EVERY: usize = 6;
@@ -196,11 +198,16 @@ impl InnerWater {
                         &mut self.reaches,
                     )
                 });
+                let own = if pocket {
+                    Some(POCKET_PAINT)
+                } else {
+                    fouled(self.structure.cells[cell].kind).then_some(FOULED_PAINT)
+                };
                 for aabb in left.into_iter().flatten() {
                     if masked {
-                        self.masked(&mut builder, aabb, level, sheet, pocket);
+                        self.masked(&mut builder, aabb, level, sheet, own);
                     } else {
-                        self.sheet(&mut builder, aabb, level, sheet, pocket);
+                        self.sheet(&mut builder, aabb, level, sheet, own);
                     }
                 }
 
@@ -260,7 +267,14 @@ impl InnerWater {
         x * x + y * y + z * z > NEAR * NEAR
     }
 
-    fn sheet(&self, builder: &mut MeshBuilder, aabb: Aabb, level: f64, up: Vec3, pocket: bool) {
+    fn sheet(
+        &self,
+        builder: &mut MeshBuilder,
+        aabb: Aabb,
+        level: f64,
+        up: Vec3,
+        own: Option<usize>,
+    ) {
         if level <= lowest(aabb, aabb.position.y + CellMap::DRY, up)
             || level >= highest(aabb, aabb.end().y, up)
         {
@@ -269,11 +283,7 @@ impl InnerWater {
 
         let strips = 1.max((aabb.size.x / STEP).ceil() as i32);
         let mut joined = false;
-        let paint = if pocket {
-            POCKET_PAINT
-        } else {
-            paint_of(aabb, level, up)
-        };
+        let paint = own.unwrap_or_else(|| paint_of(aabb, level, up));
         let facing = point_of(up.x, up.y, up.z);
         let (mut before_port, mut before_starboard) = (glam::Vec3::ZERO, glam::Vec3::ZERO);
         let mut before_bow = aabb.position.x;
@@ -355,14 +365,10 @@ impl InnerWater {
         aabb: Aabb,
         level: f64,
         up: Vec3,
-        pocket: bool,
+        own: Option<usize>,
     ) {
         let level = level.max(lowest(aabb, aabb.position.y + CellMap::DRY, up) + CLEAR);
-        let paint = if pocket {
-            POCKET_PAINT
-        } else {
-            paint_of(aabb, level, up)
-        };
+        let paint = own.unwrap_or_else(|| paint_of(aabb, level, up));
         self.layer(builder, aabb, level, up, paint, 0.0);
         self.layer(builder, aabb, level, up, LIP_PAINT, LIP);
     }
@@ -600,6 +606,11 @@ fn on_level(level: f64, up: Vec3, bow: f64, starboard: f64) -> glam::Vec3 {
     let rest = (level - up.x * bow) / up.y;
     let slope = -up.z / up.y;
     point_of(bow, rest + slope * starboard, starboard)
+}
+
+/// Whether the water in such a cell is fouled with its bilge's oil and rust.
+pub fn fouled(kind: CellKind) -> bool {
+    kind == CellKind::Machinery
 }
 
 fn paint_of(aabb: Aabb, level: f64, up: Vec3) -> usize {

@@ -3,6 +3,7 @@
 use crate::flood_plan::{self, Deck, Link, GRID};
 use crate::flood_pool::{Pool, DX, FASTEST, FILM, G, ROUGHNESS, SEEN};
 use crate::hull_shape::HullShape;
+use crate::inner_water;
 use crate::water_flow::Landing;
 use sim::currents::{Currents, Joining};
 use sim::ship_layout::ShipLayout;
@@ -173,6 +174,10 @@ impl FloodField {
     /// Asleep ones too.
     pub fn decks(&self) -> &[Deck] {
         &self.decks
+    }
+
+    pub fn fouled(&self, cell: usize) -> bool {
+        inner_water::fouled(self.structure.cells[cell].kind)
     }
 
     /// The doorways standing open between two decks side by side, a column of each.

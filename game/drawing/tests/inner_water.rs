@@ -364,6 +364,34 @@ fn no_water_stands_past_her_counter() {
 }
 
 #[test]
+fn water_is_fouled_in_her_engine_room_and_not_in_the_mess_beside_it() {
+    let structure = common::load_ship("tug").structure.unwrap();
+    let painted = |name: &str| -> Vec<usize> {
+        let held = |cell: &sim::sinking::flood_cell::FloodCell| {
+            if cell.name == name {
+                (cell.low.y + cell.high.y) * 0.5
+            } else {
+                -1000.0
+            }
+        };
+        let levels: Vec<f64> = structure.cells.iter().map(held).collect();
+        let mut water = InnerWater::new(Arc::clone(&structure), None);
+        let fronts = Fronts {
+            now: None,
+            then: None,
+            alpha: 1.0,
+        };
+        water.show(&levels, Vec3::UP, 0.0, fronts, f64::NAN, None);
+        let (_, paints) = water.mesh().to_mesh();
+        let drawn = paints.iter().enumerate().filter(|(_, at)| !at.is_empty());
+        drawn.map(|(paint, _)| paint).collect()
+    };
+    assert_eq!(painted("engine_room"), [inner_water::FOULED_PAINT]);
+    let mess = painted("crew_mess");
+    assert!(!mess.is_empty() && !mess.contains(&inner_water::FOULED_PAINT));
+}
+
+#[test]
 fn a_spreading_cell_is_drawn_only_where_its_fronts_have_run() {
     let (config, schedule) = sim("", "1701");
     let structure = config.ship.structure.clone().unwrap();

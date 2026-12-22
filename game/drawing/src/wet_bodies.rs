@@ -77,7 +77,8 @@ const SWIMS_AHEAD: f32 = 1.0;
 /// Metres further under that a swimmer still stirs the face over it.
 const STIRS_UNDER: f32 = 0.6;
 /// Metres round of a leg, a chest and a touch at its hardest, and a wader's half stride.
-const LEG_WIDE: f32 = 0.1;
+const LEG_WIDE: f32 = 0.16;
+const LEG_PUSH: f32 = 1.6;
 const CHEST_WIDE: f32 = 0.2;
 const TOUCH_WIDE: f32 = 0.2;
 const STRIDES: f32 = 0.28;
@@ -318,7 +319,7 @@ impl WetBodies {
                 stirs.push(Stir {
                     at: face + (aside * side) + (way * along),
                     radius: LEG_WIDE,
-                    going: flat * if goes { 1.8 } else { 0.2 },
+                    going: flat * LEG_PUSH * if goes { 1.8 } else { 0.2 },
                     plunge: 0.0,
                     foam,
                 });

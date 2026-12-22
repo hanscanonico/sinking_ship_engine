@@ -11,6 +11,9 @@ pub const INNER_WATER: Water = Water {
     flow: Flow::Body { foam: INNER_FOAM },
     ..Water::MURKY
 };
+/// Brown: a floor under 50 cm of it is lost.
+pub const FOULED_ABSORB: Vec3 = Vec3::new(1.6, 1.9, 2.6);
+pub const FOULED_SCATTER: Vec3 = Vec3::new(0.062, 0.054, 0.036);
 /// Unity's smoothness 0.96.
 pub const INNER_WATER_ROUGHNESS: f32 = 0.04;
 /// Nits of the sea's light.
@@ -50,6 +53,21 @@ pub fn flood_look() -> MaterialDesc {
             ..INNER_WATER
         }),
         ..sheet_look()
+    }
+}
+
+/// `look` in her machinery spaces: her bilges' oil and rust are in it, and it hides the floor.
+pub fn fouled(look: MaterialDesc) -> MaterialDesc {
+    let Surface::Water(water) = look.surface else {
+        unreachable!("what is fouled is water");
+    };
+    MaterialDesc {
+        surface: Surface::Water(Water {
+            absorb: FOULED_ABSORB,
+            scatter: FOULED_SCATTER,
+            ..water
+        }),
+        ..look
     }
 }
 
