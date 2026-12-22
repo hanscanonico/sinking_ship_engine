@@ -7,7 +7,7 @@ use glam::{Vec2, Vec3};
 use shoal_asset::figure::{Figure, FigurePart, MorphTarget};
 use shoal_asset::{MaterialLook, ModelMaterial};
 use shoal_render::{MaterialFactors, SkinnedVertex, Vertex};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 
 /// Of skin under every outfit, so none comes through a shirt as a shoulder turns.
@@ -37,9 +37,8 @@ const FOLD_WAIST: f32 = 0.003;
 /// Metres out from the neck's middle a collar is looked for: short of a shoulder.
 const NECK_ROOM: f32 = 0.115;
 
-/// Metres the hair under a cap stands, and the shirt goes on up under its front.
+/// Metres the hair under a cap stands.
 const SCALP: (f32, usize) = (0.007, 4);
-const UNDERLAP: f32 = 0.08;
 /// Metres a style stands off the scalp at most; the eyes' height, and over it the ears' tops.
 const SCALP_REACH: f32 = 0.016;
 const BROW: f32 = 1.594;
@@ -60,16 +59,6 @@ pub fn lay(figure: &mut Figure) {
         return;
     };
     tuck(figure);
-    for at in 0..figure.parts.len() {
-        let ribbon = figure.parts[at]
-            .material
-            .and_then(|m| figure.materials.get(m));
-        if ribbon.is_some_and(|m| ["Ribbon", "Hatband"].contains(&m.name.as_str())) {
-            let part = &mut figure.parts[at];
-            round_ribbon(part);
-        }
-    }
-    close_shirt(figure);
     scalps(figure);
     for (name, folds) in [(figure_look::SKIRT, 2), ("Skirt_LOD1", 1)] {
         for part in figure.parts.iter_mut().filter(|p| p.name == name) {
@@ -257,71 +246,6 @@ fn tuck(figure: &mut Figure) {
             }
         }
     }
-}
-
-/// The file's ripple where it meets the brim, and catch the light in scraps.
-fn round_ribbon(part: &mut FigurePart) {
-    let (low, high) = bounds(part.vertices.iter());
-    let middle = (low + high) * 0.5;
-    for v in &mut part.vertices {
-        let out = (Vec3::from(v.base.pos) - middle)
-            .with_y(0.0)
-            .normalize_or(Vec3::Z);
-        let around = Vec3::Y.cross(out);
-        v.base.normal = (out + Vec3::Y * 0.12).normalize().into();
-        v.base.tangent = [around.x, around.y, around.z, 1.0];
-    }
-}
-
-/// The shirt gone on up under its front, which ends short of the hole it covers.
-fn close_shirt(figure: &mut Figure) {
-    let front = worn(figure, &["HandFront"]);
-    for part in &mut figure.parts {
-        let cotton = part.material.and_then(|m| figure.materials.get(m));
-        if !["Hand", "Hand_LOD1"].contains(&part.name.as_str())
-            || cotton.is_none_or(|m| !m.name.ends_with(".Shirt"))
-        {
-            continue;
-        }
-        let key = |i: u32| {
-            part.vertices[i as usize]
-                .base
-                .pos
-                .map(|c| (c * 2e4).round() as i32)
-        };
-        let sides = |t: &[u32; 3]| [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]];
-        let faces = part.indices.as_chunks::<3>().0;
-        let met: HashSet<[[i32; 3]; 2]> =
-            faces.iter().flat_map(sides).map(|s| s.map(key)).collect();
-        let open: Vec<[u32; 2]> = faces
-            .iter()
-            .flat_map(sides)
-            .filter(|&[a, b]| !met.contains(&[key(b), key(a)]))
-            .filter(|side| {
-                side.iter().all(|&i| {
-                    let [x, y, z] = part.vertices[i as usize].base.pos;
-                    x.abs() < 0.12 && (1.1..1.3).contains(&y) && z > 0.03
-                })
-            })
-            .collect();
-        for side in open {
-            let first = part.vertices.len() as u32;
-            for i in side {
-                let mut v = part.vertices[i as usize];
-                let up = Vec3::from(v.base.pos) + Vec3::Y * UNDERLAP;
-                let under = met_front(&front, up).map_or(up.z, |z| z - 0.006);
-                v.base.pos = up.with_z(under).into();
-                part.vertices.push(v);
-            }
-            let [a, b] = side;
-            part.indices
-                .extend_from_slice(&[b, a, first, b, first, first + 1]);
-        }
-    }
-}
-
-fn met_front(on: &Clothes, at: Vec3) -> Option<f32> {
-    met(on, at.with_z(0.0), at.with_z(0.6)).map(|(at, _)| at.z)
 }
 
 /// Short hair on the scalp where a style is cut away to go under a cap.
@@ -888,6 +812,7 @@ fn spectacles(eyes: [Vec3; 2], flesh: &Clothes) -> FigurePart {
 mod tests {
     use super::*;
     use drawing::figure_look::FigureLook;
+    use std::collections::HashSet;
 
     #[test]
     fn each_seat_has_on_its_figure_what_it_wears() {

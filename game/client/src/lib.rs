@@ -16,6 +16,7 @@ mod dev;
 mod dressing;
 mod dry;
 mod far;
+mod figure_bind;
 mod figure_shading;
 mod finder;
 mod fitted;

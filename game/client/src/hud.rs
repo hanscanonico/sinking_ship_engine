@@ -479,10 +479,15 @@ fn brass_dial(ui: &mut Ui, art: &UiArt, face: Rect, hull: ImageId, deg: f64, ste
     ui.image(face, art.dial, ALL, Color::WHITE);
     let ink = if steep { color(colours::STEEP) } else { PAPER };
     let turned = (deg as f32).to_radians();
-    ui.image_turned(c, face.size() * 0.57, turned, hull, ink);
+    // Her needle's ends just short of the scale.
+    let hull_size = face.size() * 0.78;
+    let shade = Color::rgba_f(0, 0, 0, 0.5);
+    ui.image_turned(c + Vec2::new(0.7, 1.4), hull_size, turned, hull, shade);
+    ui.image_turned(c, hull_size, turned, hull, ink);
     ui.image(face, art.glass, ALL, Color::WHITE);
     if steep {
-        ui.ring(c, face.w * 0.5 - 8.0, 2.0, ink);
+        // In the bezel's groove, its scale left bare.
+        ui.ring(c, face.w * 0.5 * 0.865, 2.2, ink);
     }
 }
 
@@ -540,7 +545,7 @@ fn c_x(area: Rect, width: f32) -> f32 {
     area.center().x - width * 0.5
 }
 
-const GAUGE: Vec2 = Vec2::new(156.0, 18.0);
+const GAUGE: Vec2 = Vec2::new(156.0, 20.0);
 
 /// `.readouts`, bottom-left.
 fn draw_readouts(ui: &mut Ui, look: &UiLook, r: &Readouts, area: Rect) -> Rect {
@@ -642,7 +647,12 @@ fn draw_readouts(ui: &mut Ui, look: &UiLook, r: &Readouts, area: Rect) -> Rect {
     plate
 }
 
-/// `.bar` and its `.fill`: a lit glass tube in a brass frame.
+/// What of a gauge shows its fill: between `gauge.png`'s caps, 18 px of its 64, and its rails.
+pub(crate) fn gauge_glass(bar: Rect) -> Rect {
+    bar.inset_xy(bar.h * 18.0 / 64.0, bar.h * 10.0 / 64.0)
+}
+
+/// `.bar` and its `.fill`: a sight glass between two brass caps, full from cap to cap.
 fn meter(ui: &mut Ui, look: &UiLook, bar: Rect, value: f32, fill: Color) {
     let value = value.clamp(0.0, 1.0);
     let Some(art) = look.art else {
@@ -653,15 +663,15 @@ fn meter(ui: &mut Ui, look: &UiLook, bar: Rect, value: f32, fill: Color) {
         ui.rect_border(bar, Color::rgba_f(255, 255, 255, 0.35), 0.0, 1.0);
         return;
     };
-    let inner = bar.inset(bar.h * 0.13);
-    let round = inner.h * 0.5;
-    ui.rect(inner, Color::rgba_f(6, 9, 14, 0.94), round);
-    if value > 0.0 {
-        // A tube's end is round: never shorter than it is wide.
-        let full = Rect::new(inner.x, inner.y, (inner.w * value).max(inner.h), inner.h);
-        ui.rect(full, fill, round);
+    let glass = gauge_glass(bar);
+    ui.rect(glass, Color::rgba_f(6, 9, 14, 0.94), 0.0);
+    let full = Rect::new(glass.x, glass.y, glass.w * value, glass.h);
+    ui.rect(full, fill, 0.0);
+    if value > 0.0 && value < 1.0 {
+        let end = Rect::new(full.right() - 1.5, full.y, 1.5, full.h);
+        ui.rect(end, Color::WHITE.fade(0.6), 0.0);
     }
-    ui.image_rounded(inner, art.tube, [0.0, 0.0, 1.0, 1.0], Color::WHITE, round);
+    ui.image(glass, art.tube, [0.0, 0.0, 1.0, 1.0], Color::WHITE);
     let ends = [32.0, 0.0, 32.0, 0.0];
     ui.nine_slice(bar, art.gauge, [512, 64], ends, bar.h / 64.0, Color::WHITE);
 }

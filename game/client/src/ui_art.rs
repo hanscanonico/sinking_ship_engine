@@ -41,7 +41,7 @@ pub struct UiArt {
     /// White, her waterline through the middle.
     pub profile: ImageId,
     pub section: ImageId,
-    /// 512 × 64, its ends 32 px round; open where the fill shows.
+    /// 512 × 64, 32 px of it each end; open where the fill shows (`hud::gauge_glass`).
     pub gauge: ImageId,
     /// The shine along a gauge's glass.
     pub tube: ImageId,
@@ -186,6 +186,55 @@ mod tests {
         assert_eq!(made as usize, 15 + CARDS.len() + ICONS.len());
         assert_eq!(art.icon("breath"), Some(ImageId(made - 1)));
         assert_eq!(art.icon("rudder"), None);
+    }
+
+    fn at(picture: &Picture, x: f32, y: f32) -> [u8; 4] {
+        let from = ((y as u32 * picture.size.0 + x as u32) * 4) as usize;
+        picture.rgba[from..from + 4].try_into().expect("a pixel")
+    }
+
+    #[test]
+    fn a_gauge_is_open_where_its_fill_shows_and_shut_round_it() {
+        let gauge = read("gauge").expect("the gauge");
+        let bar = shoal_ui::Rect::new(0.0, 0.0, gauge.size.0 as f32, gauge.size.1 as f32);
+        let glass = crate::hud::gauge_glass(bar);
+        let middle = glass.center().y;
+        for x in [glass.x + 2.0, glass.right() - 2.0] {
+            assert_eq!(at(&gauge, x, middle)[3], 0, "open at {x}");
+        }
+        for x in [glass.x - 3.0, glass.right() + 3.0] {
+            assert_eq!(at(&gauge, x, middle)[3], 255, "a cap at {x}");
+        }
+        for y in [glass.y - 1.0, glass.bottom() + 1.0] {
+            assert_eq!(at(&gauge, 200.0, y)[3], 255, "a rail at {y}");
+        }
+    }
+
+    #[test]
+    fn the_dials_zones_are_the_rules_angles() {
+        let dial = read("dial").expect("the dial");
+        let rules = &bots::config("tug", 1, 6).rules;
+        let half = dial.size.0 as f32 * 0.5;
+        // tools/models/hud.py's band, its middle.
+        let painted = |deg: f64| {
+            let (up, along) = (deg as f32).to_radians().sin_cos();
+            let [r, g, b, _] = at(&dial, half + along * half * 0.798, half - up * half * 0.798);
+            let red = r > 120 && r / 2 > b;
+            match (red, g > 80) {
+                (true, true) => "amber",
+                (true, false) => "red",
+                _ => "bare",
+            }
+        };
+        let (grip, stand) = (rules.grip_angle_deg, rules.stand_limit_deg);
+        assert_eq!(
+            [painted(grip - 2.0), painted(grip + 2.0)],
+            ["bare", "amber"]
+        );
+        assert_eq!(
+            [painted(stand - 2.0), painted(stand + 4.0)],
+            ["amber", "red"]
+        );
     }
 
     #[test]

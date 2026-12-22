@@ -2,7 +2,8 @@
 
 Most of what is under `assets/` is the Unity port's art (`hanscanonico/sinking_ship_unity`,
 `Assets/Art`), re-exported for this engine (ADR 0001, decision 7): the textures, the people and
-their moves. Made here are her models (under Models: ADR 0076, 0123, 0328), the fittings' baked wear
+their moves. Made here are her models (under Models: ADR 0076, 0123, 0328), much of what the people
+wear (under People: ADR 0333), the fittings' baked wear
 (ADR 0068, below), the HUD's pictures (ADR 0174), and the carpet and the paintings under "Drawn
 here" (ADR 0173). No other texture and no move was painted, keyed or generated for this repo, and no
 model generated. The Unity repo's register, `Assets/Art/SOURCES.md` there, is the record of where
@@ -13,7 +14,7 @@ each piece came from; this file carries it over with what was done here.
 | `textures/SET/` | `Assets/Art/Textures/SET/`, `Assets/Art/Figures/{person,woman}/Textures/` (as `figure_SET`), `Assets/Art/Figures/HandsGlow.png` (`figure_hands_glow`), `Assets/Art/Signs/letters.png` (`letters`) | `tools/convert_textures.py`: base colour and normal copied byte for byte (both already sRGB and OpenGL +Y, glTF's convention); HDRP's mask map (R metallic, G occlusion, B detail mask, A smoothness) repacked as glTF's ORM (R occlusion, G roughness = 1 − smoothness, B metallic) |
 | `models/NAME.glb` | none now: `art/models/NAME/NAME.blend` here, whose scripts were first carried over from there | `tools/export_gltf.py` in Blender 4.5, headless: each `PART.FINISH` in its part's space, and a second UV set for its wear |
 | `textures/fittings_wear/wear.png` | none: the models' own meshes, nothing else | `tools/export_gltf.py` (Cycles, on the CPU) and `tools/export_assets.py`: see "Baked here" |
-| `figures/NAME.glb` | `Assets/Art/Figures/NAME/Source~/NAME.blend`, the person's takes and `Assets/Art/Figures/moves/UAL1_Standard.fbx` | `tools/export_gltf.py`: the rig, its meshes and blend shapes, and the game's 14 moves retargeted onto each figure |
+| `figures/NAME.glb` | `Assets/Art/Figures/NAME/Source~/NAME.blend`, its clothes made again here by `tools/figures/rework.py` into `art/figures/NAME/NAME.blend` (ADR 0333), the person's takes and `Assets/Art/Figures/moves/UAL1_Standard.fbx` | `tools/export_gltf.py`: the rig, its meshes and blend shapes, and the game's 14 moves retargeted onto each figure |
 | `manifest.json` | — | `tools/export_assets.py` |
 
 Every source is CC0 1.0 or made for the game by its owner, with one exception: fonts. The glyphs
@@ -179,6 +180,11 @@ sorted into parts with textures written again about a grey so the seat's tint is
 (`extras.tint` on those materials); a flat cap, braces, a 1912 walking skirt, a hat and a
 moustache modelled or cut from the pack's own; the men's clothes cut to 1912 by `tailor.py`;
 every mesh again at a third of its faces (`_LOD1`).
+
+Made again here, by `tools/figures/rework.py` (ADR 0333), from nothing but those meshes: the flat cap,
+the bowler and the ladies' hat; the ties; the working shirt's front, neckband and yoke; the
+waistcoat's straps; the starched fronts behind their collars; and an inside to every garment where
+one is seen.
 
 Not verified beyond what is quoted: that MakeHuman's own textures were themselves made from
 sources its authors had the right to release; the project's statement is taken as it stands.
