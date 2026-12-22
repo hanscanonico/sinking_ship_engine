@@ -88,6 +88,9 @@ pub struct BotProfile {
     pub inboard_from_m: f64,
     /// Chance per think to shove a charging seat before it lets go, where a brace would break.
     pub charge_answer: f64,
+    /// Braced this long at a seat that throws nothing, it lets go for brace_rest_s; 0: never.
+    pub brace_most_s: f64,
+    pub brace_rest_s: f64,
     /// More to a target that shoved it this lately, and it goes at that one off its perch too.
     pub grudge_weight: f64,
     pub grudge_s: f64,
@@ -196,6 +199,8 @@ impl Default for BotProfile {
             inboard_weight: 0.0,
             inboard_from_m: 0.0,
             charge_answer: 0.0,
+            brace_most_s: 0.0,
+            brace_rest_s: 0.0,
             grudge_weight: 0.0,
             grudge_s: 0.0,
             watch_near_m: 0.0,
@@ -277,6 +282,8 @@ impl BotProfile {
     pub const NON_NEGATIVE: &'static [&str] = &[
         "aim_error_deg",
         "back_reach_m",
+        "brace_most_s",
+        "brace_rest_s",
         "inboard_weight",
         "inboard_from_m",
         "grudge_s",
@@ -477,6 +484,8 @@ impl BotProfile {
         "inboard_weight" => inboard_weight,
         "inboard_from_m" => inboard_from_m,
         "charge_answer" => charge_answer,
+        "brace_most_s" => brace_most_s,
+        "brace_rest_s" => brace_rest_s,
         "grudge_weight" => grudge_weight,
         "grudge_s" => grudge_s,
         "watch_near_m" => watch_near_m,

@@ -11,7 +11,7 @@ use sim::ai::bot_input_source::BotInputSource;
 use sim::ai::bot_profile::BotProfile;
 use sim::match_setup::{MatchSetup, Warm};
 use sim::match_stats::MatchStats;
-use sim::player_state::PlayerAction;
+use sim::player_state::{PlayerAction, PlayerState};
 use sim::sim_event::EventKind;
 use sim::ticks::Ticks;
 use sim::vec2i::Vec2i;
@@ -36,6 +36,8 @@ struct Side {
     bonuses: f64,
     /// Ticks its stick turned back on itself: a bot that dithers shows it here.
     turned_back: f64,
+    /// Seconds braced at a seat braced too, nobody shoving.
+    stood_off_s: f64,
 }
 
 impl Side {
@@ -54,13 +56,14 @@ impl Side {
             sent_others: self.sent_others + other.sent_others,
             bonuses: self.bonuses + other.bonuses,
             turned_back: self.turned_back + other.turned_back,
+            stood_off_s: self.stood_off_s + other.stood_off_s,
         }
     }
 
     fn print(&self, name: &str, matches: f64) {
         let of = |sum: f64| sum / self.seats.max(1.0);
         println!(
-            "{name:<7} wins {:>5.1}%  place {:.2}  dry {:>4.0} s  knockouts {:.2}  thrown {:>5.1}  landed {:>5.1} ({:>2.0}%)  sent others in {:.2}  was sent in {:.2}  fell in {:.2}  braced {:>4.1} s  bonuses {:.2}  turned back {:.1}/min",
+            "{name:<7} wins {:>5.1}%  place {:.2}  dry {:>4.0} s  knockouts {:.2}  thrown {:>5.1}  landed {:>5.1} ({:>2.0}%)  sent others in {:.2}  was sent in {:.2}  fell in {:.2}  braced {:>4.1} s  bonuses {:.2}  turned back {:.1}/min  stood off {:.1} s",
             100.0 * self.wins / matches,
             of(self.places),
             of(self.dry_s),
@@ -74,6 +77,7 @@ impl Side {
             of(self.braced_s),
             of(self.bonuses),
             60.0 * self.turned_back / self.dry_s.max(1.0),
+            of(self.stood_off_s),
         );
     }
 }
@@ -222,7 +226,16 @@ fn play(
             }
             *was = seat.action;
         }
-        for (seat, was) in runner.sim.state.seats.iter().zip(&mut stick) {
+        let seats = &runner.sim.state.seats;
+        for seat in seats.iter().filter(|seat| seat.bracing && !seat.is_out()) {
+            let at = |other: &PlayerState| {
+                other.seat != seat.seat && other.bracing && other.pos.distance_to(seat.pos) < 2.0
+            };
+            if seats.iter().any(at) {
+                made[side_of(seat.seat)].stood_off_s += Ticks::SECONDS_PER_TICK;
+            }
+        }
+        for (seat, was) in seats.iter().zip(&mut stick) {
             let now = seat.last_move;
             if !seat.is_out() && now.x * was.x + now.y * was.y < 0 {
                 made[side_of(seat.seat)].turned_back += 1.0;

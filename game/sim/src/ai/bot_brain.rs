@@ -140,6 +140,13 @@ pub struct BotBrain {
     wits: f64,
     /// The way a shove in its windup is to send a body, kept to till it goes.
     sends_way: Vec2,
+    /// Its way out of a pinch, held for the ticks left of it, and how many since it got anywhere.
+    wriggle: Vec2,
+    wriggle_left: i32,
+    wriggled: i32,
+    /// Ticks braced on end at a seat that throws nothing, and those left of its rest from it.
+    braced: i32,
+    brace_rest: i32,
     /// Its step off a seat's line, seen through for the ticks left of it.
     aside: Vec2,
     aside_left: i32,
@@ -428,6 +435,11 @@ impl BotBrain {
             reads_charge: false,
             wits: 1.0,
             sends_way: Vec2::ZERO,
+            wriggle: Vec2::ZERO,
+            wriggle_left: 0,
+            wriggled: 0,
+            braced: 0,
+            brace_rest: 0,
             aside: Vec2::ZERO,
             aside_left: 0,
             went: Vec2::ZERO,
@@ -551,6 +563,7 @@ impl BotBrain {
         }
 
         self.think_in -= 1;
+        self.brace_rest = SimMath::max_i32(self.brace_rest - 1, 0);
         let mark = mark.as_deref();
         let mut steer = self.steer(&seen, &me, mark, now_pos, &pose);
         self.settle(&mut steer, tick);
@@ -637,20 +650,19 @@ impl BotBrain {
             return steer;
         }
 
-        if self.stuck >= 2 && steer.move_ != Vec2::ZERO {
-            steer.move_ = steer.move_.rotated(if self.stuck % 4 < 2 {
-                SimMath::PI * 0.5
-            } else {
-                -SimMath::PI * 0.5
-            });
-        }
+        self.wriggles(&mut steer);
 
         // Stuck, it dodges none: a crate the slope pins on it stays, dodging held it (ADR 0059).
-        if !steer.heedless && self.stuck < 2 {
+        if !steer.heedless && self.stuck < 2 && self.wriggle_left == 0 {
             self.out_of_cargo(&mut steer, seen, now_pos, pose);
         }
 
-        self.minds_its_line(&mut steer, seen, me, now_pos, pose);
+        if self.brace_rest > 0 && self.lapse == 0 && !steer.heedless {
+            self.backs_off(&mut steer, seen, me, now_pos);
+        } else {
+            self.minds_its_line(&mut steer, seen, me, now_pos, pose);
+        }
+
         if steer.watch == Vec2::ZERO && self.lapse == 0 {
             steer.watch = self.targeting.nearest_way(seen, now_pos);
         }
@@ -670,13 +682,38 @@ impl BotBrain {
         steer
     }
 
+    /// Of its way, tried in turn when it does not move: to either side, then back.
+    const WRIGGLES: [f64; 3] = [0.5, -0.5, 1.0];
+
+    /// Ticks a wriggle is held, and more each time over, whatever its think period.
+    const WRIGGLE_TICKS: i32 = 8;
+    const WRIGGLE_MORE: i32 = 4;
+
+    fn wriggles(&mut self, steer: &mut Steer) {
+        if self.wriggle_left > 0 {
+            self.wriggle_left -= 1;
+        } else if self.stuck * self.profile.think_period >= Self::WRIGGLE_TICKS
+            && steer.move_ != Vec2::ZERO
+        {
+            let turn = Self::WRIGGLES[self.wriggled as usize % Self::WRIGGLES.len()];
+            let more = SimMath::min_i32(self.wriggled, 6) * Self::WRIGGLE_MORE;
+            self.wriggle = steer.move_.rotated(SimMath::PI * turn);
+            self.wriggle_left = Self::WRIGGLE_TICKS + more;
+            self.wriggled += 1;
+        } else {
+            return;
+        }
+
+        steer.move_ = self.wriggle;
+    }
+
     /// Ticks a step off a line is seen through, and least between two turns back.
     const ASIDE_TICKS: i32 = 8;
     const TURN_REST: i32 = 7;
 
     /// No hand flips a stick back and forth a tick: too soon to turn back again, it stands.
     fn settle(&mut self, steer: &mut Steer, tick: i32) {
-        if steer.move_ == Vec2::ZERO {
+        if steer.move_ == Vec2::ZERO || self.wriggle_left > 0 || self.mount_left > 0 {
             return;
         }
 
@@ -1306,6 +1343,9 @@ impl BotBrain {
         };
         self.stood_at = my_pos;
         self.headway.saw(my_pos, seen_walking, seen_tick);
+        if self.headway.stalled_for(seen_tick) == 0 {
+            self.wriggled = 0;
+        }
         self.others_at.clear();
         for entry in snap::records(seen, "seats").iter() {
             self.others_at
@@ -1671,7 +1711,10 @@ impl BotBrain {
         } else if bracing
             && !snap::flag(me, "exhausted")
             && self.footing.borrow().seat_rules.may_brace
-            && self.targeting.threat(seen, me).is_some()
+            && self
+                .targeting
+                .threat(seen, me)
+                .is_some_and(|threat| self.brace_rest == 0 || Self::winds_up(&threat))
         {
             Some(Intent::Brace)
         } else if swimmer != -1 {
@@ -1880,8 +1923,37 @@ impl BotBrain {
         }
 
         steer.buttons = InputFrame::BRACE;
-        steer.hold_fire =
-            action == PlayerAction::Windup as i32 || action == PlayerAction::Charge as i32;
+        steer.hold_fire = Self::winds_up(&threat);
+        let most = Ticks::from_seconds(self.profile.brace_most_s);
+        self.braced = if steer.hold_fire { 0 } else { self.braced + 1 };
+        if most > 0 && self.braced >= most {
+            self.braced = 0;
+            self.brace_rest = Ticks::from_seconds(self.profile.brace_rest_s);
+            self.think_in = 0;
+            if self.pacing.spar > 0.0 {
+                self.targeting
+                    .lets_be(snap::int(&threat, "seat"), snap::int(seen, "tick"));
+            }
+        }
+    }
+
+    /// Out of the reach of a seat it has stared down long enough, still facing it.
+    fn backs_off(&self, steer: &mut Steer, seen: &Snapshot, me: &Snapshot, now_pos: Vec3) {
+        let Some(threat) = self.targeting.threat(seen, me) else {
+            return;
+        };
+        let at = snap::vec3(&threat, "pos");
+        let away = Vec2::new(now_pos.x - at.x, now_pos.z - at.z).normalized();
+        steer.watch = -away;
+        steer.move_ =
+            self.footing
+                .borrow()
+                .clear_heading(now_pos, away, &Self::NO_KEEP, &Self::NO_KEEP);
+    }
+
+    fn winds_up(threat: &Snapshot) -> bool {
+        let action = snap::int(threat, "action");
+        action == PlayerAction::Windup as i32 || action == PlayerAction::Charge as i32
     }
 
     /// Uphill, away from where the slope would carry it.

@@ -53,6 +53,8 @@ impl BotLoaders {
             inboard_weight: reader.read_double("inboard_weight")?,
             inboard_from_m: reader.read_double("inboard_from_m")?,
             charge_answer: reader.read_double("charge_answer")?,
+            brace_most_s: reader.read_double("brace_most_s")?,
+            brace_rest_s: reader.read_double("brace_rest_s")?,
             grudge_weight: reader.read_double("grudge_weight")?,
             grudge_s: reader.read_double("grudge_s")?,
             watch_near_m: reader.read_double("watch_near_m")?,

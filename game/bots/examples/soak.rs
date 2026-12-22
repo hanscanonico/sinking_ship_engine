@@ -8,6 +8,7 @@
 //! ```text
 //! --ships a,b|all       the fleet's ships (all)
 //! --seeds 1..10|1,4,9   a range is inclusive (1..3)
+//! --tier hard           the bots' tier (the match's own, normal); its digests are held to nothing
 //! --seats 8,64          (8) under 64 a ship plays at most her own; 64 up is Crowd mode (ADR 0006)
 //! --max-seconds N       match time before it is called unended (her sinking's end + 300 s)
 //! --threads N           matches at once (hardware threads)
@@ -28,6 +29,7 @@ use bots::checks;
 use bots::watch::{EyePlace, Severity, Watcher, What};
 use sim::ai::bot_brain::Intent;
 use sim::ai::bot_input_source::BotInputSource;
+use sim::ai::bot_profile::BotProfile;
 use sim::faces::Faces;
 use sim::input_frame::InputFrame;
 use sim::input_log::InputLog;
@@ -59,6 +61,7 @@ struct Options {
     ships: Vec<String>,
     seeds: Vec<u64>,
     seats: Vec<usize>,
+    tier: Option<String>,
     /// `None` for her sinking's end and `GRACE_S` more.
     max_seconds: Option<u32>,
     threads: usize,
@@ -122,6 +125,7 @@ fn options() -> Options {
         ships: every_ship(),
         seeds: (1..=3).collect(),
         seats: vec![8],
+        tier: None,
         max_seconds: None,
         threads: hardware,
         memory_mb: 8 * 1024,
@@ -168,6 +172,7 @@ fn options() -> Options {
                 };
             }
             "--seeds" => o.seeds = numbers(&value()),
+            "--tier" => o.tier = Some(value()),
             "--seats" => o.seats = numbers(&value()).into_iter().map(|n| n as usize).collect(),
             "--max-seconds" => o.max_seconds = Some(value().parse().expect("--max-seconds N")),
             "--trace" => {
@@ -1002,7 +1007,12 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
         let seen = Arc::new(Mutex::new(vec![Seen::default(); seats]));
         let probed = Arc::clone(&seen);
         let timed = Arc::new(Timed::default());
-        let mut runner = MatchSetup::bots()
+        let mut setup = MatchSetup::bots();
+        if let Some(tier) = &o.tier {
+            let profile = BotProfile::for_tier(&config.data_root, tier).expect("the bot profiles");
+            setup = setup.profile(Arc::new(profile.expect("a tier there is")));
+        }
+        let mut runner = setup
             .wrap(|seat, bot| {
                 Box::new(Probe {
                     bot,
@@ -1707,6 +1717,10 @@ fn main() {
         outcomes.len(),
         o.out.join("report.md").display()
     );
+    if let Some(tier) = &o.tier {
+        eprintln!("soak digests: not held, played by {tier} bots");
+        std::process::exit(i32::from(failed > 0));
+    }
     let (changed, held) = compare_baseline(&outcomes);
     for line in &changed {
         eprintln!("  changed {line}");

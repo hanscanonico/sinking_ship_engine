@@ -33,6 +33,8 @@
   "inboard_weight": 0.3,
   "inboard_from_m": 4.0,
   "charge_answer": 0.4,
+  "brace_most_s": 1.0,
+  "brace_rest_s": 0.5,
   "grudge_weight": 0.2,
   "grudge_s": 4.0,
   "watch_near_m": 2.5,

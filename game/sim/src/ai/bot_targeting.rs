@@ -293,6 +293,11 @@ impl BotTargeting {
             + (SimMath::pow(knock - slowed, 2.0) / (2.0 * stops))
     }
 
+    pub fn lets_be(&mut self, seat: i32, tick: i32) {
+        let release = Ticks::from_seconds(self.profile.spar_release_s);
+        self.let_be.insert(seat, tick + release);
+    }
+
     pub fn let_none_be(&mut self) {
         self.let_be.clear();
         self.sparing[0] = -1;
@@ -307,10 +312,7 @@ impl BotTargeting {
 
         self.sparing[2] = tick;
         if tick - self.sparing[1] >= Ticks::from_seconds(self.profile.spar_patience_s) {
-            self.let_be.insert(
-                at_seat,
-                tick + Ticks::from_seconds(self.profile.spar_release_s),
-            );
+            self.lets_be(at_seat, tick);
             self.sparing[0] = -1;
         }
     }
