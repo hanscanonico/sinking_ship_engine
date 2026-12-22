@@ -25,7 +25,7 @@ struct Ocean {
     params: vec4<f32>,      // x sea level, y fade start (m), z fade end (m), w roughness
     patches: array<FoamPatchU, 32>,
     patch_count: vec4<f32>, // x how many
-    dry_boxes: array<DryBoxU, 16>,
+    dry_boxes: array<DryBoxU, 40>,
     dry_box_count: vec4<f32>,  // x how many; none: LAYER_NO_SEA holds it off wherever nearest
 };
 

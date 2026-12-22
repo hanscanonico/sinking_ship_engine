@@ -45,7 +45,7 @@ pub struct FoamPatch {
 }
 
 /// With none given, `LAYER_NO_SEA` alone holds the sea off wherever it is the nearest surface.
-pub const MAX_DRY_BOXES: usize = 16;
+pub const MAX_DRY_BOXES: usize = 40;
 
 /// ADR 0017, 0066: under `LAYER_NO_SEA` the sea is left out only within one of these.
 #[derive(Clone, Copy, Debug, PartialEq)]

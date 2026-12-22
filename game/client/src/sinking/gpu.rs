@@ -381,7 +381,6 @@ impl SinkingGpu {
         self.berg = Some((main, growlers));
     }
 
-    #[cfg(feature = "dev")]
     pub fn uploading(&self) -> bool {
         self.waiting.is_some() || self.piece_up.is_some() || !self.rents_making.is_empty()
     }

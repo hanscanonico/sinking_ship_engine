@@ -290,12 +290,14 @@ pub enum Stepper {
     Here(Box<MatchRunner>),
     Replay(Box<ReplayedMatch>),
     Online(Box<Remote>),
+    /// A shot of the intro (ADR 0344): never decided, never over.
+    Staged(Box<MatchRunner>),
 }
 
 impl Stepper {
     fn shows(&self) -> Shows<'_> {
         match self {
-            Stepper::Here(runner) => Shows::of(runner),
+            Stepper::Here(runner) | Stepper::Staged(runner) => Shows::of(runner),
             Stepper::Replay(replayed) => Shows::of(replayed.runner()),
             Stepper::Online(remote) => remote.shows(),
         }
@@ -312,6 +314,7 @@ impl Stepper {
                 stepped.events
             }
             Stepper::Online(remote) => remote.step(),
+            Stepper::Staged(runner) => crate::intro::take::step(runner),
         }
     }
 
@@ -321,12 +324,13 @@ impl Stepper {
             Stepper::Here(runner) => runner.is_over(),
             Stepper::Replay(replayed) => replayed.done(),
             Stepper::Online(remote) => remote.played.client().is_over(),
+            Stepper::Staged(_) => false,
         }
     }
 
     fn here(&self) -> Option<&MatchRunner> {
         match self {
-            Stepper::Here(runner) => Some(runner),
+            Stepper::Here(runner) | Stepper::Staged(runner) => Some(runner),
             Stepper::Replay(replayed) => Some(replayed.runner()),
             Stepper::Online(_) => None,
         }
@@ -336,7 +340,7 @@ impl Stepper {
     fn here_mut(&mut self) -> Option<&mut MatchRunner> {
         match self {
             Stepper::Here(runner) => Some(runner),
-            Stepper::Replay(_) | Stepper::Online(_) => None,
+            Stepper::Replay(_) | Stepper::Online(_) | Stepper::Staged(_) => None,
         }
     }
 }
@@ -1064,6 +1068,13 @@ impl MatchLoop {
         let shell = Shell::new(&Arc::clone(&runner.sim.config), local_seat, session);
         let stepper = Stepper::Here(Box::new(runner));
         Self::stepped(stepper, Kind::of_seat(local_seat), shell, local_seat, wish)
+    }
+
+    /// A shot of the intro (ADR 0344), watched from no seat; nothing counted or recorded.
+    pub(crate) fn staged(runner: MatchRunner) -> Self {
+        let shell = Shell::new(&Arc::clone(&runner.sim.config), -1, None);
+        let stepper = Stepper::Staged(Box::new(runner));
+        Self::stepped(stepper, Kind::Staged, shell, -1, Arc::default())
     }
 
     /// ADR 0120: seats named as the room listed them; nothing counted or recorded.

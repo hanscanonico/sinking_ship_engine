@@ -89,7 +89,7 @@ impl Renderer {
         let view = tex.create_view(&Default::default());
         if matches!(self.exposure, Exposure::Auto { .. }) {
             // Metered first: a still adapts at once, a recorded run's frame by its length.
-            self.exposure_gpu.snap = self.fixed_frame.is_none();
+            self.exposure_gpu.snap |= self.fixed_frame.is_none();
             let (cmds, _) = self.encode(items, cam, light, &view);
             self.ctx.queue.submit(cmds);
         }

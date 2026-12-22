@@ -1,9 +1,12 @@
-//! Her hull as boxes the sea is held off in, placed by her pieces so they part with her.
+//! Her hull and houses as boxes the sea is held off in, placed by her pieces: they part with her.
 
+use drawing::axes::point;
 use drawing::hull_shape::HullShape;
 use glam::{Mat4, Vec3};
 use shoal_render::DryBox;
 use sim::ship_layout::ShipLayout;
+use sim::sinking::flood_cell::CellKind;
+use sim::sinking::ship_structure::ShipStructure;
 
 pub const BOXES: usize = 12;
 
@@ -19,10 +22,25 @@ pub struct DryHull {
 impl DryHull {
     /// None without a structure: her inside then holds the sea off wherever it is nearest.
     pub fn of(layout: &ShipLayout) -> DryHull {
-        if layout.structure.is_none() {
+        let Some(structure) = &layout.structure else {
             return DryHull::default();
+        };
+        let mut hull = DryHull::of_shell(&HullShape::of(layout));
+        hull.hold_houses(structure);
+        hull
+    }
+
+    /// Her closed cells that stand out of her shell's boxes: a house is dragged under with its air.
+    fn hold_houses(&mut self, structure: &ShipStructure) {
+        let shell = self.boxes.clone();
+        for cell in &structure.cells {
+            let (low, high) = (point(cell.low), point(cell.high));
+            let top = Vec3::new((low.x + high.x) * 0.5, high.y, (low.z + high.z) * 0.5);
+            let within = |(middle, half): &(Vec3, Vec3)| (top - middle).abs().cmple(*half).all();
+            if cell.kind != CellKind::OpenWell && !shell.iter().any(within) {
+                self.boxes.push(((low + high) * 0.5, (high - low) * 0.5));
+            }
         }
-        DryHull::of_shell(&HullShape::of(layout))
     }
 
     pub fn of_shell(shell: &HullShape) -> DryHull {
@@ -85,6 +103,7 @@ impl DryHull {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use shoal_render::MAX_DRY_BOXES;
 
     fn steamer() -> std::sync::Arc<ShipLayout> {
         std::sync::Arc::clone(&bots::config("steamer", 1, 4).ship)
@@ -94,7 +113,7 @@ mod tests {
     fn her_hull_is_cut_into_boxes_along_her() {
         let layout = steamer();
         let hull = DryHull::of(&layout);
-        assert_eq!(hull.count(), BOXES);
+        assert_eq!(DryHull::of_shell(&HullShape::of(&layout)).count(), BOXES);
         let holds = hull.holds(|_| Mat4::IDENTITY);
         let inside = |p: Vec3| {
             holds.iter().any(|h| {
@@ -109,6 +128,37 @@ mod tests {
         assert!(inside(Vec3::new(middle.x, 0.0, 0.0)));
         assert!(!inside(Vec3::new(middle.x, 0.0, 40.0)));
         assert!(!inside(Vec3::new(middle.x, 60.0, 0.0)));
+    }
+
+    /// Dragged under with their air, they showed the open sea across the room (ADR 0343).
+    #[test]
+    fn her_houses_over_her_deck_are_held_dry_too() {
+        for ship in [
+            "trawler",
+            "tug",
+            "barque",
+            "steamer",
+            "ferry",
+            "freighter",
+            "titanic",
+        ] {
+            let layout = std::sync::Arc::clone(&bots::config(ship, 1, 4).ship);
+            let holds = DryHull::of(&layout).holds(|_| Mat4::IDENTITY);
+            assert!(holds.len() <= MAX_DRY_BOXES, "{ship}: {}", holds.len());
+            let structure = layout.structure.as_ref().expect("her structure");
+            for cell in &structure.cells {
+                let middle = point((cell.low + cell.high) * 0.5);
+                let held = holds.iter().any(|h| {
+                    let q = h.to_local.transform_point3(middle);
+                    q.abs().cmple(h.half).all()
+                });
+                assert!(
+                    held || cell.kind == CellKind::OpenWell,
+                    "{ship}: {}",
+                    cell.name
+                );
+            }
+        }
     }
 
     #[test]

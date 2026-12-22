@@ -342,7 +342,6 @@ impl SinkingWater {
     }
 
     /// A build wanted and none whole back yet: a shot waits for it.
-    #[cfg(feature = "dev")]
     pub fn waiting(&self) -> bool {
         !self.flooding && self.has.iter().any(|&has| has) && !self.drawn.is_empty()
     }

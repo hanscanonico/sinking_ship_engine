@@ -94,7 +94,8 @@
     "steps/wood_3": "steps/wood_3.wav",
     "steps/wood_4": "steps/wood_4.wav",
     "ui/click": "ui/click.wav",
-    "ui/select": "ui/select.wav"
+    "ui/select": "ui/select.wav",
+    "voice/iceberg": "voice/iceberg.wav"
   },
   "mix": {
     "in_head_db": -6.0,
@@ -167,5 +168,9 @@
     "fire": { "files": ["ship/furnace"], "db": -8.0, "near": 3.0, "far": 30.0, "priority": 225 },
     "steam": { "files": ["ship/steam"], "db": -4.0, "near": 25.0, "far": 300.0, "priority": 230, "send": 0.3 },
     "seams": { "files": ["ship/seams"], "db": -7.0, "near": 2.5, "far": 26.0, "priority": 228 }
+  },
+  "film": {
+    "bell": { "files": ["ship/bell"], "db": -4.0, "near": 12.0, "far": 200.0, "pitch": 0.9, "priority": 250, "send": 0.3 },
+    "shout": { "files": ["voice/iceberg"], "db": 0.0, "near": 14.0, "far": 200.0, "priority": 255, "send": 0.2 }
   }
 }

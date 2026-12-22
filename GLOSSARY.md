@@ -583,6 +583,21 @@ _Avoid_: dialog, modal, popup, window
 The plate shown to a player whose seat is out: keep watching, or skip to the result.
 _Avoid_: death screen, game over
 
+**Intro**:
+The film the game opens on before the menu: one sinking of the Titanic in a few shots, left by
+any key.
+_Avoid_: cutscene, cinematic, trailer (a trailer is cut to a video), opening (the opening is the
+eye's way into a match)
+
+**Reel**:
+The intro's list of shots as data: for each, the moment of her sinking, the eye's way, the cast
+and what is said and heard.
+_Avoid_: script, timeline, storyboard
+
+**Cast**:
+The seats a shot puts on their marks and walks; every other seat is out in it.
+_Avoid_: actors, extras, NPCs
+
 ### Holding the game to its word
 
 **Reference**:
@@ -637,7 +652,8 @@ The real game played by a script, or by a bot in the player's seat, leaving shot
 _Avoid_: integration test, end-to-end test, demo
 
 **Shot**:
-A still the game takes of itself from a place fixed ahead. In a trailer, one filmed take.
+A still the game takes of itself from a place fixed ahead. In a trailer or the intro, one
+filmed take.
 _Avoid_: screenshot, capture, render
 
 **Looks**:

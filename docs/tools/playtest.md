@@ -47,9 +47,14 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
   filmed twice gives the same film, its water too (ADR 0319), so what differs between main's and
   a branch's is the change: keep the script and its paces the same. A replay films too
   (`--replay F --at T --record DIR`; time its script by `wait`, slow motion by `--fps 75`).
+  What the run sounds like goes beside the frames, as `DIR/NAME/sound.wav`.
   `python tools/trailer.py scripts/trailers/NAME.json` cuts a trailer from the shots (Pillow,
   ffmpeg from imageio-ffmpeg); the shots' scripts are beside it (`epic/shoot.sh` films the
   trailer's).
+- The intro (ADR 0344): `last_one_dry --intro --drive "rec intro; wait 75; quit" --record DIR --draft`
+  films it from its card to the menu; without `--record`, `--intro` opens a playtest on it. Its
+  shots are `assets/film/intro.json`, read at each start: change one and film again, no build.
+  Any key leaves it (`key space`).
 - Read the log with `python tools/log.py [--log FILE]`: a summary (kinds, banners, body, results,
   slow frames, shots, problems); `--kind feed,banner --seat N --from 1:30 --to 2:00 --grep TEXT`
   list records, `--fields a,b`, `--json`, `--limit N` (50; `--last` the latest).

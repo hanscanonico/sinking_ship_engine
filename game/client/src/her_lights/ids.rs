@@ -7,6 +7,7 @@ pub const DECK: Range<u64> = 1 << 36..1 << 41;
 pub const FIRES: Range<u64> = 1 << 41..1 << 42;
 pub const POCKET: Range<u64> = 1 << 42..(1 << 42) + 1;
 pub const EYE_FILL: Range<u64> = 1 << 44..(1 << 44) + 1;
+pub const FILM: Range<u64> = 1 << 45..1 << 46;
 
 fn within(range: Range<u64>, n: u64) -> u64 {
     let id = range.start + n;
@@ -36,13 +37,18 @@ pub fn eye_fill() -> u64 {
     within(EYE_FILL, 0)
 }
 
+/// The intro's own.
+pub fn film(index: usize) -> u64 {
+    within(FILM, index as u64)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn the_ranges_are_apart_and_every_ship_fits_hers() {
-        let all = [LAMPS, DECK, FIRES, POCKET, EYE_FILL];
+        let all = [LAMPS, DECK, FIRES, POCKET, EYE_FILL, FILM];
         for (i, a) in all.iter().enumerate() {
             assert!(!a.is_empty());
             for b in &all[i + 1..] {

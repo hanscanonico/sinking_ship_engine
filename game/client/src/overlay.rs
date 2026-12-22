@@ -139,6 +139,8 @@ pub struct View<'a> {
     pub captions: &'a [sound::captions::Caption],
     /// Over everything (ADR 0205).
     pub report: Option<&'a crate::bug_report::Panel>,
+    /// The intro's black and words, over the menu too while it lifts off it (ADR 0344).
+    pub film: Option<&'a crate::intro::plate::Plate>,
 }
 
 /// Which screen is up, so a newly opened one gives the focus to its first button.
@@ -237,6 +239,7 @@ impl Overlay {
             debug_view,
             captions: &[],
             report: None,
+            film: None,
         };
         self.screens(target, &view);
     }
@@ -568,6 +571,11 @@ impl Overlay {
                         }
                     }
                 },
+                State::Intro => {
+                    if skips(heard) {
+                        keyed.push(Press::SkipIntro);
+                    }
+                }
                 State::Photo => {
                     let line = match flow.photo_saved() {
                         Some(path) => lang.f("Saved to %s", &[path.display().to_string().into()]),
@@ -668,6 +676,9 @@ impl Overlay {
                 }
             }
         }
+        if let (Some(plate), Some(flow)) = (view.film, view.flow) {
+            crate::intro::plate::draw(&mut ui, look, flow.lang(), plate);
+        }
         if let Some(panel) = view.report {
             crate::bug_report::draw(&mut ui, look, panel);
         }
@@ -698,6 +709,27 @@ fn clicks(press: &Press) -> bool {
                     | shell::settings_menu::SettingsInput::Heard { .. }
             )
     )
+}
+
+/// Any key but the system's and the F-keys, a mouse's button or a pad's.
+fn skips(heard: &Heard) -> bool {
+    heard.escape
+        || heard.space
+        || heard.nav.activate
+        || heard.pad.start
+        || heard.pad.nav.activate
+        || heard.pad.button.is_some()
+        || heard
+            .pressed
+            .iter()
+            .any(|key| key.bindable() && !is_tool(*key))
+}
+
+/// The report's, the buffers' and the window's own.
+fn is_tool(key: KeyInput) -> bool {
+    use KeyCode::{F1, F10, F11, F12, F2, F3, F4, F5, F6, F7, F8, F9};
+    let tools = [F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12];
+    tools.iter().any(|tool| key == KeyInput::Key(*tool))
 }
 
 /// A path's last three parts, such as `USER/Desktop/FILE`.
@@ -744,7 +776,7 @@ fn screen_up(flow: &Flow) -> Option<Up> {
         State::Settings { .. } => Some(Up::Settings),
         State::Paused if flow.asking().is_some() => Some(Up::Leave),
         State::Paused => Some(Up::Pause),
-        State::Photo => None,
+        State::Photo | State::Intro => None,
         State::Results | State::Making { rematch: true } => {
             flow.results_screen().shown().then_some(Up::Results)
         }
@@ -801,6 +833,7 @@ mod tests {
                 debug_view: DebugView::Off,
                 captions: &[],
                 report: None,
+                film: None,
             },
         )
     }
@@ -878,6 +911,37 @@ mod tests {
             said[1],
             ("Glass breaks".to_string(), Side::Around(1.0), 1.0)
         );
+    }
+
+    #[test]
+    fn any_key_or_button_skips_the_intro_but_the_systems_and_the_f_keys() {
+        let key = |code| Heard {
+            pressed: vec![KeyInput::Key(code)],
+            ..Heard::default()
+        };
+        assert!(!skips(&Heard::default()));
+        for code in [KeyCode::F3, KeyCode::F8, KeyCode::SuperLeft] {
+            assert!(!skips(&key(code)), "{code:?}");
+        }
+        assert!(skips(&key(KeyCode::KeyA)));
+        let mouse = Heard {
+            pressed: vec![KeyInput::Mouse(shoal_app::MouseButton::Left)],
+            ..Heard::default()
+        };
+        assert!(skips(&mouse));
+        let escape = Heard {
+            escape: true,
+            ..Heard::default()
+        };
+        assert!(skips(&escape));
+        let pad = Heard {
+            pad: PadHeard {
+                button: Some(PadButton::West),
+                ..PadHeard::default()
+            },
+            ..Heard::default()
+        };
+        assert!(skips(&pad));
     }
 
     #[test]
@@ -1194,6 +1258,7 @@ mod tests {
                     debug_view: DebugView::Off,
                     captions: &[],
                     report: None,
+                    film: None,
                 },
             );
         }
@@ -1267,6 +1332,7 @@ mod tests {
                     debug_view: DebugView::Off,
                     captions: &[],
                     report: None,
+                    film: None,
                 },
             );
             for press in presses {
@@ -1422,6 +1488,7 @@ mod tests {
                     debug_view: DebugView::Off,
                     captions: &[],
                     report: None,
+                    film: None,
                 },
             )
         };

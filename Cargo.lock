@@ -1056,6 +1056,7 @@ dependencies = [
  "log",
  "net",
  "pollster",
+ "serde",
  "serde_json",
  "shell",
  "shoal_app",

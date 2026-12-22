@@ -1475,3 +1475,17 @@ msgstr "doppio fondo della stiva del pesce"
 
 msgid "engine casing"
 msgstr "cofano delle macchine"
+
+# The intro
+
+msgid "North Atlantic"
+msgstr "Nord Atlantico"
+
+msgid "14 April 1912, 11:40 pm"
+msgstr "14 aprile 1912, ore 23:40"
+
+msgid "Iceberg! Right ahead!"
+msgstr "Iceberg dritto di prua!"
+
+msgid "Any key to skip"
+msgstr "Un tasto qualsiasi per saltare"
