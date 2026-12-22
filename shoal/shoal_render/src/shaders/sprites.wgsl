@@ -88,7 +88,8 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VsOut
     o.view_z = -(g.view * vec4<f32>(world, 1.0)).z;
     o.index = ii;
     o.room = vec4<f32>(0.0);
-    if (under_deck(s.kind.y)) {
+    // The sea's spray too, once it is thrown in at a hatch.
+    if ((s.kind.y & 2u) != 0u) {
         let room = room_lit(at, n, n, -to_eye);
         o.room = vec4<f32>(room.irr, room.w);
     }
@@ -208,7 +209,9 @@ fn sprite_color(i: VsOut) -> vec4<f32> {
     col += albedo * mix(sh_irradiance(n) * sky, i.room.rgb, i.room.w) / PI;
     col = apply_fog_lit(col, i.world, sky);
 
-    let shown = min(col * pre_exposure(), vec3<f32>(60000.0)) + s.glow.rgb;
+    // Spray glows for the day behind it: in her rooms it would be a lamp.
+    let glows = select(1.0 - i.room.w, 1.0, under_deck(layers));
+    let shown = min(col * pre_exposure(), vec3<f32>(60000.0)) + s.glow.rgb * glows;
     return vec4<f32>(shown * a, a);
 }
 
