@@ -7,6 +7,7 @@ use drawing::flood_field::{FloodField, Flooding, Wader};
 use drawing::flood_mesh::{self, FloodMesh, FloodMesher, WetDecks};
 use drawing::flood_ripples;
 use drawing::flood_soundings::Soundings;
+use drawing::flood_spray::{self, Burst, FloodSpray};
 use drawing::inner_pours::{self, InnerPours, Placed, Shape};
 use drawing::inner_water::{self, Fronts, InnerWater};
 use drawing::pocket_plan::PocketPlan;
@@ -64,6 +65,7 @@ pub struct WaterMeshes {
     pub soundings: Soundings,
     /// Where its pours land, in its ship space.
     pub feet: Vec<Foot>,
+    pub bursts: Vec<Burst>,
 }
 
 pub const FLOODS: usize = 2;
@@ -238,6 +240,9 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
             inner_pours::cut_to_drawn(&mut poured, |at| meshes.soundings.over(glam_of(at)));
         }
         meshes.feet = pour_spray::feet(&poured);
+        if let Some(flood) = &water.flood {
+            meshes.bursts = flood_spray::bursts(flood, glam_of(piece.seen));
+        }
         pour_meshes(&poured, &mut meshes.pours);
         let falls = &mut meshes.pours[FALL];
         let first = falls.vertices.len() as u32;
@@ -268,7 +273,7 @@ pub struct SinkingWater {
     pub pocket: Option<(Vec3, f32)>,
     pocket_in: Option<(usize, sim::Vec3, f64)>,
     poured_at: Option<f64>,
-    spray: Option<PourSpray>,
+    spray: Option<(PourSpray, FloodSpray)>,
     sprayed_at: f64,
     flooding: bool,
     /// Each frame waits for its own build.
@@ -298,7 +303,7 @@ impl SinkingWater {
             builder: Some(builder),
             has,
             meshes,
-            spray: Some(PourSpray::new(0x5EA)),
+            spray: Some((PourSpray::new(0x5EA), FloodSpray::new(0xF10))),
             ..Default::default()
         }
     }
@@ -414,11 +419,14 @@ impl SinkingWater {
     }
 
     fn throw_spray(&mut self, seconds: f64, eye: Vec3) {
-        let Some(spray) = &mut self.spray else { return };
+        let Some((pours, floods)) = &mut self.spray else {
+            return;
+        };
         let step = seconds - self.sprayed_at;
         self.sprayed_at = seconds;
         if !(0.0..=1.0).contains(&step) {
-            spray.clear();
+            pours.clear();
+            floods.clear();
             return;
         }
         let feet: Vec<Foot> = self
@@ -426,12 +434,20 @@ impl SinkingWater {
             .iter()
             .flat_map(|&(index, matrix)| self.meshes[index].feet.iter().map(move |f| f.to(matrix)))
             .collect();
-        spray.step(&feet, eye, step.min(MOST_POURED) as f32);
+        let bursts: Vec<Burst> = self
+            .drawn
+            .iter()
+            .flat_map(|&(k, matrix)| self.meshes[k].bursts.iter().map(move |b| b.to(matrix)))
+            .collect();
+        let step = step.min(MOST_POURED) as f32;
+        pours.step(&feet, eye, step);
+        floods.step(&bursts, eye, step);
     }
 
     pub fn sprites(&self, out: &mut Vec<drawing::sprites::Sprite>) {
-        if let Some(spray) = &self.spray {
-            spray.sprites(out);
+        if let Some((pours, floods)) = &self.spray {
+            pours.sprites(out);
+            floods.sprites(out);
         }
     }
 

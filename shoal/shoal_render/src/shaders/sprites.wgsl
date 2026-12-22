@@ -134,6 +134,14 @@ fn fs_plain(i: VsOut) -> @location(0) vec4<f32> {
 const WET_ROUGH: f32 = 0.12;
 const WET_CLEAR: f32 = 0.16;
 const WET_WHITE: f32 = 0.6;
+// A drop is a ball of water: turned over in it, what stands above it shows in its lower half.
+const WET_IOR: f32 = 1.33;
+const WET_LENS: f32 = 1.15;
+const WET_OVER: vec2<f32> = vec2<f32>(-0.15, 0.4);
+// A drop a few pixels wide has no leans left in its picture's mips: its means stand in.
+const WET_SMALL: vec2<f32> = vec2<f32>(2.8, 4.2);
+const WET_RIM_MEAN: f32 = 0.11;
+const WET_LENS_MEAN: f32 = 0.42;
 
 fn water_color(i: VsOut, tex: vec4<f32>, a: f32) -> vec4<f32> {
     let s = sprites[i.index];
@@ -152,22 +160,31 @@ fn water_color(i: VsOut, tex: vec4<f32>, a: f32) -> vec4<f32> {
     let d = tex.rg * 2.0 - 1.0;
     let facing = sqrt(max(1.0 - dot(d, d), 0.0));
     let n = normalize(across * d.x + along * d.y + v * (facing + 0.05));
-    let rim = 0.02 + 0.7 * pow(saturate(1.0 - facing), 2.5);
+    let texel = max(length(dpdx(i.uv)), length(dpdy(i.uv))) * f32(textureDimensions(t_sprite).x);
+    let small = smoothstep(WET_SMALL.x, WET_SMALL.y, log2(max(texel, 1.0)));
+    let rim = mix(0.02 + 0.7 * pow(saturate(1.0 - facing), 2.5), WET_RIM_MEAN, small);
     let white = WET_WHITE * tex.b * tex.b;
+    let off = min(length(d), 0.98);
+    let bent = 2.0 * (asin(off) - asin(off / WET_IOR));
+    let axis = (across * d.x + along * d.y) / max(off, 1e-3);
+    let shows = -v * cos(bent) - axis * sin(bent);
+    let lens = mix(smoothstep(WET_OVER.x, WET_OVER.y, shows.y), WET_LENS_MEAN, small);
 
     let sky = select(1.0, g.sky_params.w, under_deck(layers));
     let round = mix(sh_irradiance(n) * sky, i.room.rgb, i.room.w) / PI;
     let l = normalize(g.sun_dir.xyz);
     let sun = g.sun_color.rgb * sun_shadow(i.world, v, i.view_z);
     let glint = pow(max(dot(n, normalize(v + l)), 0.0), 60.0);
-    var lit = round * (rim * (0.8 + 0.8 * n.y) + white) + sun * (glint * 0.5 + white * (0.5 + 0.5 * dot(n, l)) / PI);
+    var lit = round * (rim * (0.8 + 0.8 * n.y) + white + WET_LENS * lens) + sun * (glint * 0.5 + white * (0.5 + 0.5 * dot(n, l)) / PI);
     lit += local_light_radiance(i.clip.xy, i.view_z, i.world, n, n, v, vec3<f32>(0.04), vec3<f32>(white), WET_ROUGH, layers);
     lit += 0.5 * local_light_radiance(i.clip.xy, i.view_z, i.world, -n, -n, v, vec3<f32>(0.0), vec3<f32>(white), 0.9, layers);
     lit = apply_fog_lit(lit, i.world, sky);
     let shown = min(lit * pre_exposure(), vec3<f32>(60000.0));
     // On the lens itself a drop would be a disc as wide as a hand.
     let near = smoothstep(0.5, 1.7, i.view_z);
-    return vec4<f32>(shown * a, a * clamp(WET_CLEAR + rim + white, 0.0, 1.0)) * near;
+    // Its picture's mips lose its round too: a small drop would be a square.
+    let round_off = mix(1.0, 1.0 - smoothstep(0.45, 1.05, length(i.uv * 2.0 - 1.0)), small);
+    return vec4<f32>(shown * a, a * clamp(WET_CLEAR + rim + white + lens, 0.0, 1.0)) * (near * round_off);
 }
 
 fn sprite_color(i: VsOut) -> vec4<f32> {

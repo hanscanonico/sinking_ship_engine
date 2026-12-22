@@ -1,7 +1,7 @@
 //! One deck's shallow water, stepped with its momentum kept (Stelling & Duinmeijer 2003, ADR 0159).
 
 use crate::flood_plan::{Deck, GRID};
-use crate::maths::GRAVITY_F64;
+use crate::maths::{smoothstep, GRAVITY_F64};
 
 pub(crate) const G: f32 = GRAVITY_F64 as f32;
 pub(crate) const DX: f32 = GRID as f32;
@@ -20,6 +20,9 @@ const STIR_LASTS: f32 = 6.0;
 const WHITENS: f32 = 1.6;
 /// How steep a face stands before it breaks, metres a metre.
 const BREAKS_AT: f32 = 0.28;
+/// Metres a second water loses running down its own slope, from smooth to a white chute.
+const FALLS: [f32; 2] = [0.12, 0.55];
+const FALLS_DEEP: [f32; 2] = [0.2, 0.5];
 /// Per second, towards how white it is to be.
 const WHITENS_AT: f32 = 4.0;
 const WHITE_MOST: f32 = 0.85;
@@ -377,16 +380,23 @@ impl Pool {
                 let lean =
                     steeper(&|side| (side.0 - own).abs()).min(steeper(&|side| (side.1 - h).abs()));
                 let steep = ((lean - BREAKS_AT) * 2.5).clamp(0.0, 1.0);
+                let [east, west, south, north] = beside.map(|side| side.0);
+                let falls = -(u * (east - west) + v * (south - north)) / (2.0 * DX);
+                // A thin front running out over a floor is no chute: white there is a line drawn on it.
+                let falls = smoothstep(FALLS[0], FALLS[1], falls)
+                    * smoothstep(FALLS_DEEP[0], FALLS_DEEP[1], h);
                 // A film is too thin to hold froth.
                 let body = (h / 0.03).min(1.0);
                 // White as it breaks hard, not long; heaped up deep it rolls on and does not spill.
                 let spills = (SPILLS_UNDER / h).clamp(SPILLS_DEEP, 1.0);
                 let white = ((breaks * 0.55 + (piles * 0.45 + steep * 0.8) * spills) * WHITE_SHARE)
+                    .max(falls * WHITE_MOST)
                     .min(WHITE_MOST)
                     * body;
                 let left = foam * foam_left;
                 self.next_u[c] = left + (white - left).max(0.0) * (dt * WHITENS_AT).min(1.0);
-                let chop = (fast - 0.25).clamp(0.0, 2.0) * 0.5 + piles * 0.4 + steep * 0.8;
+                let chop =
+                    (fast - 0.25).clamp(0.0, 2.0) * 0.5 + piles * 0.4 + steep * 0.8 + falls * 2.0;
                 // Fast water is choppy at once, not after it has run a while.
                 let runs = ((fast - 0.4) * 0.5).clamp(0.0, 0.8);
                 self.next_v[c] = (stir * stir_left + chop * dt).max(runs).min(1.0);
@@ -591,6 +601,26 @@ mod tests {
             pool.froth(&deck, 1.0 / 60.0);
         }
         assert!(pool.foam.iter().all(|&foam| foam == 0.0));
+    }
+
+    #[test]
+    fn water_running_down_its_own_slope_is_white_and_no_water_running_level_is() {
+        let whitened = |slope: f32, speed: f32| {
+            let (deck, mut pool) = flat(20, 6);
+            for j in 0..6 {
+                for i in 0..20 {
+                    pool.h[deck.at(i, j)] = 1.5 - i as f32 * DX * slope;
+                }
+            }
+            pool.u.fill(speed);
+            for _ in 0..60 {
+                pool.froth(&deck, 1.0 / 60.0);
+            }
+            pool.foam[deck.at(10, 3)]
+        };
+        assert_eq!(whitened(0.0, 1.5), 0.0);
+        assert!(whitened(0.2, 1.5) > 0.2, "{}", whitened(0.2, 1.5));
+        assert_eq!(whitened(0.2, -1.5), 0.0, "a wave run up is not beaten");
     }
 
     #[test]
