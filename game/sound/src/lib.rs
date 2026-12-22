@@ -5,6 +5,7 @@ pub mod ambience;
 pub mod bonus;
 pub mod captions;
 pub mod events;
+pub mod film;
 pub mod kept;
 pub mod kit;
 pub mod mix;

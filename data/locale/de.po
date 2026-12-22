@@ -1475,3 +1475,17 @@ msgstr "Doppelboden Fischraum"
 
 msgid "engine casing"
 msgstr "Maschinenschacht"
+
+# The intro
+
+msgid "North Atlantic"
+msgstr "Nordatlantik"
+
+msgid "14 April 1912, 11:40 pm"
+msgstr "14. April 1912, 23:40 Uhr"
+
+msgid "Iceberg! Right ahead!"
+msgstr "Eisberg direkt voraus!"
+
+msgid "Any key to skip"
+msgstr "Beliebige Taste zum Überspringen"

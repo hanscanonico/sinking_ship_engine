@@ -26,6 +26,7 @@ mod gpu_lock;
 mod her_frame;
 mod her_lights;
 pub mod hud;
+mod intro;
 mod kit;
 mod livery;
 #[cfg(test)]
@@ -174,6 +175,14 @@ fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
         let ask = shell::online_link::Ask::named(ask);
         first.extend(flow.go_online(ask, args.name.as_deref()));
         first
+    } else if args.intro || !start.scripted {
+        match intro::Film::load(&flow) {
+            Ok(film) => flow.play_intro(film),
+            Err(why) => {
+                log::warn!("no intro: {why}");
+                flow.menu_ship()
+            }
+        }
     } else {
         flow.menu_ship()
     };
@@ -207,7 +216,7 @@ fn playtest_argued(args: &args::Args, clock: &Arc<dyn clock::Clock>) -> Option<p
             args.drive.as_deref(),
             args.autopilot,
             // Online, the script runs by the wall clock from the screens, as from the menu.
-            args.menu || args.online.is_some(),
+            args.menu || args.intro || args.online.is_some(),
             args.log.as_deref().unwrap_or("playtest-out/log.jsonl"),
             args.quit_after,
             Arc::clone(clock),
@@ -291,7 +300,7 @@ pub fn run() {
     });
     let driven = args.playtest();
     let mut start = play::Start {
-        play_now: args.play || (driven && !args.menu && args.online.is_none()),
+        play_now: args.play || (driven && !args.menu && !args.intro && args.online.is_none()),
         scripted: args.frames.is_some() || args.grab.is_some() || driven,
         silent: beside.is_some(),
         settings_folder: args.settings.clone().unwrap_or_else(|| {
@@ -374,6 +383,7 @@ pub fn run() {
         wet_eye: Default::default(),
         feeling: Default::default(),
         opening: None,
+        intro: None,
     };
     #[cfg(feature = "dev")]
     if let Some(path) = &args.shot {

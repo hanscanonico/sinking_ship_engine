@@ -27,6 +27,8 @@ pub enum Kind {
     Replay,
     /// A server's (ADR 0120).
     Online,
+    /// A shot of the intro (ADR 0344): its cast walks as the reel says.
+    Staged,
 }
 
 impl Kind {
@@ -128,6 +130,10 @@ pub enum Order {
         kept: Remembered,
     },
     Online(Box<Online>),
+    Staged {
+        config: Arc<MatchConfig>,
+        staged: crate::intro::take::Staged,
+    },
 }
 
 /// `RoomClient::play`'s match, its seat's frames chosen already.
@@ -141,7 +147,7 @@ pub struct Online {
 impl Order {
     pub fn config(&self) -> &Arc<MatchConfig> {
         match self {
-            Order::Played { config, .. } => config,
+            Order::Played { config, .. } | Order::Staged { config, .. } => config,
             Order::Replay { replay, .. } => replay.config(),
             Order::Online(online) => &online.played.client.config,
         }
@@ -151,7 +157,7 @@ impl Order {
     pub fn local_seat(&self) -> i32 {
         match self {
             Order::Played { seat, .. } => *seat,
-            Order::Replay { .. } => -1,
+            Order::Replay { .. } | Order::Staged { .. } => -1,
             Order::Online(online) => online.played.client.seat,
         }
     }
@@ -198,6 +204,10 @@ impl MatchStart {
             making: Task::spawn("match", move || make(order, &pool, by_bot)),
             at,
         }
+    }
+
+    pub fn is_made(&self) -> bool {
+        self.making.is_done()
     }
 
     /// None until made; `hookup` asked for only then.
@@ -279,6 +289,16 @@ fn make(order: Order, pool: &Arc<JobPool>, by_bot: bool) -> MatchLoop {
             let warming = Warming::of(Warm::Ahead.shapes_of(&played.client.sim, true), made);
             let mut game = MatchLoop::online(Remote::new(played, correction_time), wish, names);
             game.warming = warming;
+            game
+        }
+        Order::Staged { config, staged } => {
+            let made = Instant::now();
+            let game = MatchLoop::staged(staged.runner(&config));
+            log::info!(
+                "intro: a match at tick {} in {:.0} ms",
+                game.now.tick,
+                made.elapsed().as_secs_f64() * 1e3
+            );
             game
         }
     }
@@ -439,6 +459,7 @@ mod tests {
             (Kind::Watched, true, true, true, true, 3.0, true),
             (Kind::Replay, true, true, false, false, 3.0, false),
             (Kind::Online, false, false, false, false, 1.0, true),
+            (Kind::Staged, true, true, false, false, 3.0, true),
         ];
         for (kind, pause, pace, skip, records, speed, free) in table {
             let may = (
@@ -471,6 +492,7 @@ mod tests {
             (Kind::Watched, true, false, true, true, false),
             (Kind::Replay, true, false, false, false, false),
             (Kind::Online, false, true, false, false, true),
+            (Kind::Staged, true, false, false, false, false),
         ];
         for (kind, pauses, room, rematches, replay, held) in table {
             let may = (

@@ -120,6 +120,21 @@ impl Dev {
             frames.set(seconds);
         }
     }
+
+    /// A recorded run is heard by its film alone.
+    pub fn tape(&mut self) -> Option<crate::audio::Audio> {
+        let recorder = self.recorder.as_mut()?;
+        let (mut audio, mixer) = crate::audio::Audio::offline(crate::record::TAPE_RATE);
+        audio.wait_loaded();
+        recorder.hear(mixer);
+        Some(audio)
+    }
+
+    pub fn listen(&mut self, seconds: f64) {
+        if let Some(recorder) = &mut self.recorder {
+            recorder.listen(seconds);
+        }
+    }
 }
 
 #[cfg(not(feature = "dev"))]
@@ -137,6 +152,12 @@ impl Dev {
     }
 
     pub fn record(&mut self, _px: Vec<u8>, _w: u32, _h: u32) {}
+
+    pub fn tape(&mut self) -> Option<crate::audio::Audio> {
+        None
+    }
+
+    pub fn listen(&mut self, _seconds: f64) {}
 }
 
 #[cfg(feature = "dev")]

@@ -102,6 +102,8 @@ pub struct Play {
     pub feeling: bursting::Feeling,
     /// Where the opening's eye started and how far it still is from the seat's (ADR 0194).
     pub opening: Option<(Camera, f32)>,
+    /// Until its black is off the menu (ADR 0344).
+    pub intro: Option<crate::intro::Intro>,
 }
 
 /// The seat drawn as its arms alone: the eyes', but whole while the opening's eye is far off.
@@ -121,7 +123,7 @@ impl Play {
             .map_or_else(applied::Look::default, |f| applied::Look::of(f.settings()))
     }
 
-    fn view_kick(&self) -> f32 {
+    pub fn view_kick(&self) -> f32 {
         self.flow.as_ref().map_or(1.0, |f| f.settings().view_kick)
     }
 
@@ -647,8 +649,12 @@ impl Play {
                 }
                 Effect::StopMatch => {
                     self.view.stop();
+                    if let Some(intro) = &mut self.intro {
+                        intro.over();
+                    }
                     if let Some(audio) = &mut self.audio {
                         audio.end_match();
+                        audio.direct(None);
                     }
                     self.her.fresh_sinking(ctx.renderer, &self.config);
                     // The player's own time of day again, after a room's (only then).
@@ -733,6 +739,7 @@ impl Play {
                     self.view.stop();
                     self.play_online(ctx);
                 }
+                Effect::PlayIntro(film) => self.play_intro(ctx, film),
                 Effect::Quit => ctx.exit(),
             }
         }
@@ -776,10 +783,12 @@ impl Game for Play {
     fn init(&mut self, ctx: &mut Ctx) {
         ctx.renderer.ocean = Some(OceanSettings::default());
         let start = std::mem::take(&mut self.start.first);
-        // None for a run recorded frame by frame, whose clock is not the speakers'.
-        if !self.start.clock.framed() {
-            self.audio = Some(audio::Audio::new(self.start.silent));
-        }
+        // A run recorded frame by frame has a clock that is not the speakers'.
+        self.audio = if self.start.clock.framed() {
+            self.dev.tape()
+        } else {
+            Some(audio::Audio::new(self.start.silent))
+        };
         // The settings first: her panes are lit for the time of day's sun as she is dressed.
         let window = !self.start.scripted;
         self.perform(ctx, vec![flow::Effect::ApplySettings { window }]);
@@ -803,6 +812,7 @@ impl Game for Play {
         self.dev.frame_at(ctx.time);
         self.sew(ctx.renderer);
         self.take_made(ctx);
+        self.roll(ctx, dt);
         self.take_shown(ctx);
         let ending = self.view.game.as_ref().map(|g| g.now.ending.clone());
         let night = self.sky.time == drawing::dusk::TimeOfDay::Night;
@@ -833,7 +843,12 @@ impl Game for Play {
             let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.pad_lost());
             self.perform(ctx, effects);
         }
-        self.steer(ctx, input, dt, was_free, placed);
+        if self.filming() {
+            self.view.free = true;
+            self.light_sky(0.0);
+        } else {
+            self.steer(ctx, input, dt, was_free, placed);
+        }
 
         let clock = std::time::Instant::now();
         let (w, h) = ctx.renderer.size();
@@ -857,6 +872,7 @@ impl Game for Play {
                 aspect,
             );
         }
+        self.film_eye();
         let now = self.view.game.as_ref().map(|game| &game.now);
         self.her.worn.break_railings(ctx.renderer, now);
         if let (Some(view), Some(_)) = (&mut self.her.sinking, &self.view.game) {
@@ -892,8 +908,11 @@ impl Game for Play {
         let r = &mut *ctx.renderer;
         // A cut: TAA's history and the motion start afresh rather than smear.
         let from = (self.view.game.is_some(), eyes, self.view.ghost_walks());
-        let cut = placed || self.view.seen_from != Some(from);
-        if cut {
+        let filmed = self.intro.as_ref().is_some_and(|intro| intro.cut);
+        let cut = placed || filmed || self.view.seen_from != Some(from);
+        if filmed {
+            r.cut();
+        } else if cut {
             r.reset_history();
         }
         self.view.seen_from = Some(from);
@@ -919,6 +938,7 @@ impl Game for Play {
             let foam: Vec<_> = view.foam().iter().map(spray::foam).collect();
             r.set_foam_patches(&foam);
         }
+        self.film_lamps(&mut sunk);
         let sunk_at = clock.elapsed();
         her_frame::apply(r, &frame, &sunk, &mut self.light);
         let scened = clock.elapsed();
@@ -942,7 +962,11 @@ impl Game for Play {
         let posed = clock.elapsed();
         let finder = self.finder_seen();
         let overlay = self.overlay.get_or_insert_with(overlay::Overlay::new);
-        let heard = overlay::Heard::of(input);
+        let heard = match &self.intro {
+            Some(intro) if intro.deafens() => overlay::Heard::default(),
+            _ => overlay::Heard::of(input),
+        };
+        let film = self.intro.as_ref().and_then(crate::intro::Intro::plate);
         let captions = self.audio.as_ref().map_or(Vec::new(), |a| a.captions());
         let report = self.report.panel(ctx.time);
         let view = overlay::View {
@@ -955,6 +979,7 @@ impl Game for Play {
             debug_view: r.debug_view,
             captions: &captions,
             report: report.as_ref(),
+            film: film.as_ref(),
         };
         let mut presses = Vec::new();
         self.counted.shown += 1;
@@ -1051,6 +1076,7 @@ impl Game for Play {
                 audio.ui(sound);
             }
         }
+        self.dev.listen(dt);
         for press in presses {
             let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.press(press));
             self.perform(ctx, effects);

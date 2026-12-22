@@ -303,6 +303,7 @@ struct KitFile {
     ui: UiSpec,
     beds: BedSpec,
     kept: KeptSpecs,
+    film: BTreeMap<String, KeptSpec>,
 }
 
 #[derive(Clone, Debug)]
@@ -315,6 +316,8 @@ pub struct SoundKit {
     pub ui: UiSpec,
     pub beds: BedSpec,
     pub kept: KeptSpecs,
+    /// The intro's own, by the names its reel gives them.
+    pub film: BTreeMap<String, KeptSpec>,
     cues: HashMap<CueKind, CueSpec>,
 }
 
@@ -354,6 +357,7 @@ impl SoundKit {
             ui: file.ui,
             beds: file.beds,
             kept: file.kept,
+            film: file.film,
             cues,
         })
     }
@@ -395,7 +399,7 @@ impl SoundKit {
             .cloned(),
         );
         all.extend(self.music.layers.iter().map(|layer| layer.file.clone()));
-        for spec in self.kept.all() {
+        for spec in self.kept.all().into_iter().chain(self.film.values()) {
             all.extend(spec.files.iter().cloned());
         }
         all.extend(

@@ -1,13 +1,13 @@
 # Sound sources
 
-Every file under `assets/audio/` but those of `tools/make_sounds.py` (last row) is the Unity port's (`hanscanonico/sinking_ship_unity`,
+Every file under `assets/audio/` but those of `tools/make_sounds.py` and `voice/` (last rows) is the Unity port's (`hanscanonico/sinking_ship_unity`,
 `Assets/Audio`), copied byte for byte on 2026-12-05 without its `.meta` files; the Unity repo
 had copied them as they were from the Godot game (`hanscanonico/sinking_ship`, `assets/audio`)
 on 2026-11-29. Both repos' registers were read for this file: the Unity repo's
 `Assets/Art/SOURCES.md` (section *Sounds*) and the Godot repo's `assets/LICENSES.md` (section
 *Audio*); they agree file for file.
 
-**Every sound but the last row's is CC0 1.0** (public-domain dedication), or the project's own
+**Every sound but the last two rows' is CC0 1.0** (public-domain dedication), or the project's own
 work dedicated CC0: redistribution in this MIT repo is allowed and no attribution is required. It is given
 anyway. Nothing here was left out for its licence.
 
@@ -48,3 +48,4 @@ sound names) merged with the levels, distances, pitches and file lists of its
 | `music/iridescent_deep.ogg` (Iridescent Deep - Loop.ogg) — the match | Tsorthan Grove, [Iridescent Deep](https://opengameart.org/content/iridescent-deep) | CC0 1.0 |
 | `bonus/hum.wav`, `bonus/double_life.wav`, `bonus/seek.wav` | The Godot game's own, synthesised by its `tools/bonus_sounds.py` (2026-10-25, 2026-11-08) | CC0 1.0 (the project's own, dedicated) |
 | `ship/engine.wav`, `ship/pour_loop.wav`, `ship/glass_0`–`2.wav`, `ship/power_down.wav`, `ship/power_up.wav`, `ship/furnace.wav`, `ship/quench.wav`, `ship/steam.wav`, `ship/strain_0`–`2.wav`, `ship/seams.wav`, `ship/burst_0`–`1.wav`, `brawl/thump.wav`, `body/*.wav`, `music/dread.wav`, `music/pulse.wav`, `music/drive.wav` | This repo's own, made by `tools/make_sounds.py` (2026-12-17, ADR 0178, 0180, 0182, 0311, 0322): synthesised, but for `pour_loop`, laid from grains of `ship/flood_0`–`1.wav` above | the repo's (MIT) |
+| `voice/iceberg.wav` | Made for this repo on 2026-12-22 (ADR 0344): the words "Iceberg!! Right ahead!!" said by [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) (Resemble AI, MIT) in its built-in voice (seed 104, exaggeration 1.3, CFG 0.3, temperature 0.9), then lowered by a tenth, driven and given a faint echo with numpy. It carries the model's inaudible Perth watermark, which marks speech as generated | the repo's (MIT) |
