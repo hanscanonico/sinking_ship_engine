@@ -36,10 +36,10 @@ to their goldens, keep a top whole from the first hair.
   478 as before.
 - A swimmer may lie up to its radius into a top that is under 0.3 m over what it swims over.
   It is drawn there afloat over a top the water just covers, as it was a tick before.
-- What is left of the lone swimmers is not this. The one traced (the tug, seed 377) swims
-  from outside her walls, where the water is the sea's, into a deck cell whose own water
-  stands lower: what it swims over falls in one step by more than 0.3 m and her stair's
-  side holds it whole, every five ticks. That is the water's height stepping between outside and a cell,
-  not a contact, and is not changed here.
+- What is left of the lone swimmers is not all this. One traced on main (the tug, seed 377:
+  a swimmer over her towing deck drifts 0.26 m toward her stair's side unheld, then is put
+  back whole, every five ticks) was the same with this share: what it swims over falls there
+  by more than 0.3 m in one step. Why it does is not found; a swimmer leaving the water by
+  a stair's head, its step back to `step_height` at once, is one such case seen.
 - Test: `a_top_just_over_what_a_swimmer_swims_over_holds_it_by_a_share`
   (`game/sim/tests/squeezes.rs`).
