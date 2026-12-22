@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use sim::bonus_kind::BonusKind;
 use sim::bonus_rules::BonusRules;
-use sim::faces::{Faces, Up};
+use sim::faces::Up;
 use sim::match_sim::MatchSim;
 use sim::match_state::{MatchPhase, MatchState};
 use sim::match_transcript::MatchTranscript;
@@ -235,8 +235,7 @@ pub fn before_a_burst(
     let tick = field(snapshot, "tick").as_i32();
     let rules = &sim.config.rules;
     let piece = field(seat, "piece").as_i32();
-    let up = MatchState::up_of(snapshot, seat);
-    let feet = Faces::to_ship(up) * field(seat, "pos").as_vec3();
+    let feet = field(seat, "pos").as_vec3();
     schedule.bursts().iter().any(|burst| {
         burst.strains(tick)
             && burst.piece == piece.max(0)

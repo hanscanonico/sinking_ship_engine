@@ -59,6 +59,7 @@ then count what bursts over many sinkings, for each ship changed (its seconds ar
 cargo run --profile play -p drawing --example bursts -- trawler --write          # without --write it only lists them
 cargo run --profile play -p bots --example pressures -- --ship trawler --seeds 1..24
 cargo run --profile play -p bots --example pressures -- --ship trawler --cells on   # the most head each cell sees, out and in: what a side must hold
+cargo run --profile play -p bots --example strains -- --ships freighter,tug --seeds 1..24   # the bots before a burst as it strains, and those thrown (ADR 0337)
 ```
 
 A ship that bursts otherwise sinks in another time: measure her median by `bots` example
