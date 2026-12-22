@@ -8,9 +8,10 @@
     python tools/looks.py --list           # the shots, and what each is
     python tools/looks.py --compare-only   # compare the shots already in looks-out/now (CPU, no game)
 
-Uses the GPU: run it alone (one GPU process at a time). Needs a release build
-(`cargo build --release -p last_one_dry`) and Pillow (tools/requirements.txt). --compare-only
-needs neither the GPU nor the game: it redoes the report from the shots last taken.
+Builds the game first, by the `play` profile (ADR 0360: the pictures are `release`'s to the
+pixel), and takes the shots with a copy of it, so building on meanwhile is safe; `--exe PATH`
+takes them with a game already built. Uses the GPU and needs Pillow (tools/requirements.txt).
+--compare-only needs neither the GPU nor the game: it redoes the report from the shots last taken.
 
 The baseline is looks/baseline, tracked in git (its PNGs in LFS), so every checkout compares
 with the same accepted shots. While it holds none, looks-out/baseline (untracked, from before)
@@ -37,13 +38,11 @@ import sys
 import time
 from dataclasses import dataclass
 
+import built_game
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASELINE = os.path.join(ROOT, "looks", "baseline")
-EXE = os.path.join(
-    ROOT, "target", "release", "last_one_dry.exe" if os.name == "nt" else "last_one_dry"
-)
 
 # Name, the arguments after `--shot PATH`, and what it shows. The match is stepped `--ticks`
 # ticks on the seed given, so a shot shows the same moment of the same match every time.
@@ -123,12 +122,12 @@ SHOTS = [
 GPU_HELD, GPU_WAIT, GPU_AGAIN = 3, 900, 5
 
 
-def take(name, args, out):
+def take(exe, name, args, out):
     path = os.path.join(out, name + ".png")
     started = time.time()
     while True:
         run = subprocess.run(
-            [EXE, "--shot", path, *args],
+            [exe, "--shot", path, *args],
             cwd=ROOT,
             check=False,
             capture_output=True,
@@ -407,6 +406,11 @@ def main():
         action="store_true",
         help="compare the shots already in OUT/now; take none (no game, no GPU)",
     )
+    parser.add_argument(
+        "--exe",
+        type=os.path.abspath,
+        help="the game to take them with (default: built now, from here)",
+    )
     parser.add_argument("--out", default=os.path.join(ROOT, "looks-out"))
     parser.add_argument(
         "--tolerance", type=int, default=24, help="a channel off by more than this counts (0-255)"
@@ -429,8 +433,9 @@ def main():
         accepted = accept([s[0] for s in shots], now_dir, args.tolerance, args.fail)
         print(f"{accepted} into {where(BASELINE)}: commit with the change they show")
         return 0
-    if not args.compare_only and not os.path.exists(EXE):
-        print(f"no game at {EXE}: cargo build --release -p last_one_dry")
+    exe = None if args.compare_only else args.exe or built_game.fresh("looks")
+    if not args.compare_only and not (exe and os.path.exists(exe)):
+        print(f"no game at {exe}" if exe else "looks: the game does not build, no shot taken")
         return 2
     for d in (now_dir, diff_dir):
         os.makedirs(d, exist_ok=True)
@@ -451,7 +456,7 @@ def main():
                 (path, "kept") if os.path.exists(path) else (None, f"not in {where(now_dir)}")
             )
         else:
-            path, took = take(name, a, now_dir)
+            path, took = take(exe, name, a, now_dir)
         if path is None:
             failed += 1
             print(f"{name}: {took}")

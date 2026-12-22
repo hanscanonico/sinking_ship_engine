@@ -6,7 +6,9 @@ so a single pixel off by more than the tolerance marks a shot. Run it before and
 change to what is drawn; look at `looks-out/sheet.png` and `looks-out/diff/`, and commit the
 accepted shots with the change they show. A changed shot gets a line (pixels off, their box,
 max delta, regions) and a close-up, `looks-out/close/NAME.png`: baseline | new | diff, at most
-1200 px wide; look at that first, not the full frames.
+1200 px wide; look at that first, not the full frames. It builds the game first (`play`: the
+pictures are `release`'s to the pixel, ADR 0360) and runs a copy, so you may build on meanwhile;
+`--exe PATH` takes the shots with a game already built, such as `main`'s.
 
 ```sh
 python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m" (a shot waits while the GPU has no place left)

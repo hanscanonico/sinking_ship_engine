@@ -95,10 +95,10 @@ Bugs found by playing it so far: the view stayed under the sea at your drowned b
 A bug finder: bots-only matches played to their end across the fleet, every tick checked for what must never happen (ADR 0020). No window, no GPU.
 
 ```sh
-cargo run --release -p bots --example soak -- --quick                     # 5 small ships, seeds 1..4, 8 seats
-cargo run --release -p bots --example soak                                # every ship, seeds 1..3, 8 seats
-cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64
-cargo run --release -p bots --example soak -- --ships steamer --seeds 4 --seats 8 --trace 8600..8700 --trace-seats 6
+cargo run --profile play -p bots --example soak -- --quick                     # 5 small ships, seeds 1..4, 8 seats
+cargo run --profile play -p bots --example soak                                # every ship, seeds 1..3, 8 seats
+cargo run --profile play -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64
+cargo run --profile play -p bots --example soak -- --ships steamer --seeds 4 --seats 8 --trace 8600..8700 --trace-seats 6
 ```
 
 Checked: positions and speeds finite, seats on their floors and inside her, knockouts consistent, every match over by her sinking's end + 300 s (`--max-seconds N` to cap it otherwise), no panic. Stuck bots (asking to walk, going nowhere for 20 s on a floor they grip) are reported but do not fail. Each match runs on a thread of its own and plays the same whatever `--threads` is, so a finding's repro line (`ship=… seed=… seats=… tick=… seat=…`) replays it. It writes `soak-out/report.md` and `report.json`, with the slowest ticks split into sim and bots (timed by what the match's thread ran, not what it waited: ADR 0080) and each match's memory, and exits 1 on a panic, a hard violation or a leak (memory still held once a match is dropped). Matches run heaviest first within a memory budget (`--memory-gb`, 8 by default): a 64-seat Titanic holds up to 3 GB by her end.

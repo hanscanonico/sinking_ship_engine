@@ -194,7 +194,7 @@ class Take(unittest.TestCase):
             mock.patch.object(looks.subprocess, "run", run),
             mock.patch.object(looks.time, "sleep", lambda _: None),
         ):
-            path, said = looks.take("deck", ["--ship", "tug"], tmp.name)
+            path, said = looks.take("game", "deck", ["--ship", "tug"], tmp.name)
         return path, said, len(runs)
 
     def test_waits_while_another_holds_the_gpu(self):
@@ -233,7 +233,7 @@ class CompareOnly(unittest.TestCase):
         said = io.StringIO()
         with (
             mock.patch.object(looks, "BASELINE", base),
-            mock.patch.object(looks, "EXE", os.path.join(tmp.name, "no-game")),
+            mock.patch.object(looks.built_game, "fresh", side_effect=AssertionError("built")),
             mock.patch.object(looks, "SHOTS", [("one", [], ""), ("two", [], "")]),
             mock.patch.object(sys, "argv", ["looks.py", "--compare-only", "--out", out]),
             contextlib.redirect_stdout(said),
@@ -274,6 +274,30 @@ class CompareOnly(unittest.TestCase):
         self.assertEqual(Path(base, "same.png").read_bytes(), kept)
         self.assertEqual(sorted(os.listdir(base)), ["moved.png", "new.png", "same.png"])
         self.assertEqual(looks.load(os.path.join(base, "moved.png")).getpixel((110, 110))[0], 250)
+
+
+class Built(unittest.TestCase):
+    def built(self, code):
+        """`fresh` in a made-up checkout, its cargo ending with `code`."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        played = Path(tmp.name, "target", "play", looks.built_game.NAME)
+        played.parent.mkdir(parents=True)
+        played.write_text("the game")
+        with (
+            mock.patch.object(looks.built_game, "ROOT", tmp.name),
+            mock.patch.object(looks.built_game.subprocess, "run") as run,
+        ):
+            run.return_value.returncode = code
+            return looks.built_game.fresh("looks"), played
+
+    def test_the_shots_are_taken_with_a_copy(self):
+        copy, played = self.built(0)
+        self.assertNotEqual(Path(copy), played)
+        self.assertEqual(Path(copy).read_text(), "the game")
+
+    def test_a_game_that_does_not_build_takes_no_shot(self):
+        self.assertIsNone(self.built(101)[0])
 
 
 if __name__ == "__main__":

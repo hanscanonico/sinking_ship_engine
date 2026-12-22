@@ -22,11 +22,11 @@ Set-Location $PSScriptRoot
 if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { $env:PATH = "$HOME\.cargo\bin;$env:PATH" }
 $Log = "playtest-out/log.jsonl"
 
-# Played: the `play` profile, quick to rebuild (ADR 0114). The looks: `release`, what looks.py runs.
+# The `play` profile, quick to rebuild (ADR 0114).
 $Game = Join-Path $PSScriptRoot "target\play\last_one_dry.exe"
 
-function Build-Game([string]$BuildProfile = "play") {
-    cargo build --profile $BuildProfile -p last_one_dry
+function Build-Game {
+    cargo build --profile play -p last_one_dry
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
@@ -133,8 +133,6 @@ switch ($What) {
         exit $code
     }
     "looks" {
-        # --compare-only redoes the report from the shots kept: no game, no build.
-        if ($Rest -notcontains "--compare-only") { Build-Game "release" }
         python tools/looks.py @Rest
         exit $LASTEXITCODE
     }

@@ -47,8 +47,8 @@ again after it.
 The match is filmed in chunks of `--chunk` s (one game run each, opened `--at` the chunk's
 start, the frames deleted once read unless --keep), so memory and disk stay small and a run
 killed loses one chunk. Uses the GPU, shared: a replay takes no GPU lock (ADR 0244), so a
-chunk runs beside a game. Needs a release build (`cargo build --release -p last_one_dry`,
-or `--exe`) and Pillow. A replay older than the game's data may no longer open: the game's
+chunk runs beside a game. Builds the game first and films with a copy of it (ADR 0360), or
+with `--exe`; needs Pillow. A replay older than the game's data may no longer open: the game's
 error is printed.
 """
 
@@ -61,12 +61,10 @@ import sys
 import time
 from dataclasses import asdict, dataclass, field
 
+import built_game
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXE = os.path.join(
-    ROOT, "target", "release", "last_one_dry.exe" if os.name == "nt" else "last_one_dry"
-)
 GPU_HELD, GPU_WAIT, GPU_AGAIN = 3, 1800, 5
 LEAD = 0.5  # s a chunk is filmed ahead of its start: the first frames have no frame before
 
@@ -767,7 +765,9 @@ def main():
     parser.add_argument("--against", help="an earlier report.json: each kind's blinking, gone, new")
     parser.add_argument("--keep", action="store_true", help="keep the frames filmed")
     parser.add_argument("--out", default=os.path.join(ROOT, "flicker-out"))
-    parser.add_argument("--exe", default=EXE)
+    parser.add_argument(
+        "--exe", type=os.path.abspath, help="the game to film with (default: built now, from here)"
+    )
     d = Settings()
     parser.add_argument("--width", type=int, default=d.width)
     parser.add_argument("--calm", type=int, default=d.calm)
@@ -802,8 +802,9 @@ def main():
         if not replay or not os.path.exists(replay):
             print(f"no replay: give one, or play a match (they are kept in {replays_folder()})")
             return 2
-        if not os.path.exists(args.exe):
-            print(f"no game at {args.exe}: cargo build --release -p last_one_dry")
+        args.exe = args.exe or built_game.fresh("flicker")
+        if not (args.exe and os.path.exists(args.exe)):
+            print(f"no game at {args.exe}" if args.exe else "flicker: the game does not build")
             return 2
         print(f"filming {replay}, seat {args.seat}")
         eps = scan(args, s, os.path.abspath(replay), out)
