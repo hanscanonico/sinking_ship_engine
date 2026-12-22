@@ -140,6 +140,8 @@ struct Sounding {
     from_the_top: bool,
     under: f32,
     gave_way: bool,
+    /// The moment it cuts short, sounding on until it begins.
+    cuts: Option<VoiceId>,
 }
 
 #[derive(Default)]
@@ -239,9 +241,13 @@ impl Score {
                 .start_at(missed as f32)
                 .priority(MUSIC_PRIORITY),
         );
-        if let Some(before) = self.moment.take() {
-            ctl.stop(before.voice, GIVES_WAY);
-        }
+        let cuts = match self.moment.take() {
+            Some(waiting) if !waiting.gave_way => {
+                ctl.stop(waiting.voice, 0.0);
+                waiting.cuts
+            }
+            before => before.map(|before| before.voice),
+        };
         let whole = f64::from(clip.duration());
         let back = match (written.again, written.under > 0.0) {
             (Some(again), _) => Some(begins + f64::from(again)),
@@ -256,6 +262,7 @@ impl Score {
             from_the_top: written.again.is_some(),
             under: written.under,
             gave_way: false,
+            cuts,
         });
     }
 
@@ -278,6 +285,9 @@ impl Score {
         if let Some(sounding) = &mut self.moment {
             if !sounding.gave_way && now + f64::from(GIVES_WAY) * 0.5 >= sounding.begins {
                 sounding.gave_way = true;
+                if let Some(before) = sounding.cuts.take() {
+                    ctl.stop(before, GIVES_WAY);
+                }
                 let under = sounding.under;
                 if sounding.back.is_none() {
                     self.end_layers(ctl, GIVES_WAY);
@@ -322,7 +332,9 @@ impl Score {
         }
         self.dulled = hz;
         let moment = self.moment.as_ref().map(|sounding| sounding.voice);
-        for voice in self.voices.iter().copied().chain(moment).chain(self.tail) {
+        let cut = self.moment.as_ref().and_then(|sounding| sounding.cuts);
+        let layers = self.voices.iter().copied();
+        for voice in layers.chain(moment).chain(cut).chain(self.tail) {
             ctl.set_lowpass(voice, hz);
         }
     }
@@ -351,9 +363,13 @@ impl Score {
 
     pub(crate) fn stop(&mut self, ctl: &mut Controller, fade: f32) {
         self.end_layers(ctl, fade);
-        let moment = self.moment.take().map(|sounding| sounding.voice);
-        for voice in moment.into_iter().chain(self.tail.take()) {
-            ctl.stop(voice, fade);
+        if let Some(sounding) = self.moment.take() {
+            for voice in sounding.cuts.into_iter().chain([sounding.voice]) {
+                ctl.stop(voice, fade);
+            }
+        }
+        if let Some(tail) = self.tail.take() {
+            ctl.stop(tail, fade);
         }
         self.playing = false;
     }

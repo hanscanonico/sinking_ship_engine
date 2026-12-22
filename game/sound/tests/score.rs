@@ -121,15 +121,21 @@ impl Played {
         }
     }
 
+    /// The loudest of it.
+    fn frame(&mut self, tension: f32) -> f32 {
+        let mut out = vec![0.0f32; (RATE as f32 * FRAME) as usize * 2];
+        let (ctl, clips) = (&mut self.ctl, &mut self.clips);
+        self.music
+            .score
+            .update(ctl, clips, &self.kit, FRAME, tension);
+        self.mix.render(&mut out);
+        self.ctl.update();
+        out.iter().fold(0.0, |loudest, s| loudest.max(s.abs()))
+    }
+
     fn run(&mut self, seconds: f32, tension: f32) -> Vec<f32> {
-        let mut out = vec![0.0; (RATE as f32 * FRAME) as usize * 2];
         for _ in 0..(seconds / FRAME).round() as usize {
-            let (ctl, clips) = (&mut self.ctl, &mut self.clips);
-            self.music
-                .score
-                .update(ctl, clips, &self.kit, FRAME, tension);
-            self.mix.render(&mut out);
-            self.ctl.update();
+            self.frame(tension);
         }
         self.music.score.levels().to_vec()
     }
@@ -201,6 +207,31 @@ fn the_ice_silences_the_layers_and_they_begin_again_after_it() {
         (0.0, 1.0),
         "at once, from the first bar: {back:?}"
     );
+}
+
+#[test]
+fn a_moment_cut_short_sounds_until_the_next_begins_on_its_bar() {
+    let mut played = Played::new();
+    let hum = |at: u32| 0.1 * (at as f32 * std::f32::consts::TAU / 480.0).sin();
+    let long: Vec<f32> = (0..RATE * 6).map(hum).collect();
+    let moments = &played.kit.music.moments;
+    let files = [&moments.struck.file, &moments.two_left.file].map(String::clone);
+    for file in &files {
+        let clip = Clip::from_interleaved(1, RATE, &long, RATE);
+        played.clips.insert(file, clip);
+    }
+    let blow = moments.struck.blow;
+    played.run(BAR * 1.1, 0.0);
+    played.moment(Moment::Struck, blow);
+    played.run(1.0, 0.0);
+    played.moment(Moment::TwoLeft, 0.0);
+    for frame in 0..(BAR * 2.0 / FRAME) as usize {
+        let loudest = played.frame(1.0);
+        assert!(loudest > 0.01, "silent at frame {frame}: {loudest}");
+    }
+    assert_eq!(played.music.score.sounding(), Some(Moment::TwoLeft));
+    let layers = played.kit.music.layers.len();
+    assert_eq!(played.ctl.playing_count(), layers + 1, "the ice's is gone");
 }
 
 #[test]

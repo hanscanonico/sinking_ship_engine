@@ -20,8 +20,10 @@ frames drawn, so they drifted from what was heard.
    part of ADR 0180 that lets a lasting tension go no longer empties the music.
 3. **Moments** (`score::Moment`): a piece written for each turn, over which the layers give way.
    `struck`'s blow falls with the ice, begun ahead by her schedule; `two_left`'s falls on the bar, and
-   the layers begin again with it; `out` is for the listener's own seat; `won` and `lost` end the score.
-   A later one cuts short an earlier. Each is told once, and never on a seek past it.
+   the layers begin again with it; `out` is for the player's own seat, or in a replay the seat watched;
+   `won` and `lost` end the score, and with the music off ring as effects instead. A later one cuts short
+   an earlier, which sounds until the later begins. Each is told once, never on a seek past it, and as
+   long ahead in a replay run fast.
 4. **Music is timed by the sound made** (`Controller::clock`), not by frames, and voices may be asked
    to begin at a time on it (`VoiceParams::begins`), all in the same block.
 5. The menu's piece plays on until the match first steps. Under water, or beside a burst, the score is

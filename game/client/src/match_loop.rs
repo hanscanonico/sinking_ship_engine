@@ -1566,6 +1566,11 @@ impl Ticking {
         self.control(Control::Speak(Box::new((lang.clone(), keys.clone()))));
     }
 
+    /// Match seconds a second of its clock, as last asked.
+    pub fn pace(&self) -> f64 {
+        self.speed * lock(&self.controls).pace
+    }
+
     pub fn shown(&self) -> Shown {
         if self.clock.framed() {
             self.catch_up();

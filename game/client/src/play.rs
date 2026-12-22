@@ -414,7 +414,7 @@ impl Play {
         let config = Arc::clone(order.config());
         self.dress(ctx.renderer, Arc::clone(&config));
         if let Some(audio) = &mut self.audio {
-            audio.begin_match(&config, order.local_seat().max(0));
+            audio.begin_match(&config, order.local_seat());
         }
         let by_bot = self.autopilot();
         self.view.starting = Some(MatchStart::begin(order, &self.pool, by_bot));
@@ -907,8 +907,10 @@ impl Game for Play {
                     crate::view::matrix(at, turn)
                 }
             });
-            if let Some(heard) = &audio.game {
+            if let Some(heard) = &mut audio.game {
                 heard.set_listener_seat(eyes);
+                let ticking = self.view.ticking.as_ref();
+                heard.pace = ticking.map_or(1.0, |ticking| ticking.pace() as f32);
             }
             let piece = piece.as_ref().map(|p| p as &dyn Fn(i32) -> glam::Mat4);
             audio.on_frame(
