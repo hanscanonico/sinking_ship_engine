@@ -1,5 +1,6 @@
 //! The eye in water, and the water left on it once it is out (ADR 0161).
 
+use crate::sinking::water_look::{FOULED_ABSORB, FOULED_SCATTER};
 use glam::Vec2;
 use shoal_render::{Immersion, Water, CLEAR_OF_FACE};
 
@@ -10,6 +11,8 @@ const SHEET_RUNS: f32 = 0.45;
 const BEADED: f32 = 0.82;
 /// The murk as the eye is in it, of the body of water's as looked into from over it.
 const THICK: f32 = 1.35;
+/// Thinner than it looks from over it: a brawler under it still sees who is near.
+const FOUL_THICK: f32 = 0.4;
 
 /// Metres the eye's waterline laps over her water as meshed: short of it, the dry room shows.
 const LAPS_OVER: f32 = 0.01;
@@ -75,8 +78,8 @@ impl WetEye {
     }
 }
 
-/// `height` the eye's over the world's level.
-pub fn immersion(over: Over, height: f32) -> Option<Immersion> {
+/// `height` the eye's over the world's level; `foul` where her bilges' oil and rust are in it.
+pub fn immersion(over: Over, height: f32, foul: bool) -> Option<Immersion> {
     let (near, face, lean) = match over {
         Over::Room(over, lean) => {
             let over = over + LAPS_OVER;
@@ -85,11 +88,16 @@ pub fn immersion(over: Over, height: f32) -> Option<Immersion> {
         Over::Sea(over, level) => (over > -CLEAR_OF_FACE - SEA_SLACK, level, None),
         Over::None => return None,
     };
-    (near && face.is_finite()).then(|| Immersion {
+    let (absorb, scatter) = if foul {
+        (FOULED_ABSORB * FOUL_THICK, FOULED_SCATTER * FOUL_THICK)
+    } else {
+        (Water::MURKY.absorb * THICK, Water::MURKY.scatter)
+    };
+    (near && face.is_finite()).then_some(Immersion {
         face,
         lean,
-        absorb: Water::MURKY.absorb * THICK,
-        scatter: Water::MURKY.scatter,
+        absorb,
+        scatter,
     })
 }
 
@@ -124,18 +132,18 @@ mod tests {
 
     #[test]
     fn the_water_is_drawn_from_just_over_its_face() {
-        assert!(immersion(Over::Room(0.5, Vec2::ZERO), 3.0)
+        assert!(immersion(Over::Room(0.5, Vec2::ZERO), 3.0, false)
             .is_some_and(|water| water.face == 3.5 + LAPS_OVER));
-        assert!(immersion(Over::Room(-0.1, Vec2::ZERO), 3.0).is_some());
-        assert!(immersion(Over::Room(-0.5, Vec2::ZERO), 3.0).is_none());
-        assert!(immersion(Over::Room(f32::NEG_INFINITY, Vec2::ZERO), 3.0).is_none());
-        assert!(immersion(Over::None, 3.0).is_none());
+        assert!(immersion(Over::Room(-0.1, Vec2::ZERO), 3.0, false).is_some());
+        assert!(immersion(Over::Room(-0.5, Vec2::ZERO), 3.0, false).is_none());
+        assert!(immersion(Over::Room(f32::NEG_INFINITY, Vec2::ZERO), 3.0, false).is_none());
+        assert!(immersion(Over::None, 3.0, false).is_none());
     }
 
     #[test]
     fn the_seas_own_waves_are_asked_for_near_it() {
-        let water = immersion(Over::Sea(-0.4, 1.0), 2.0).expect("a wave may reach it");
+        let water = immersion(Over::Sea(-0.4, 1.0), 2.0, false).expect("a wave may reach it");
         assert!(water.lean.is_none() && water.face == 1.0);
-        assert!(immersion(Over::Sea(-2.0, 1.0), 4.0).is_none());
+        assert!(immersion(Over::Sea(-2.0, 1.0), 4.0, false).is_none());
     }
 }

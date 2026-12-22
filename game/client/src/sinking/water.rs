@@ -61,7 +61,7 @@ struct PieceWater {
 pub struct WaterMeshes {
     pub sheets: Vec<MeshData>,
     pub pours: Vec<MeshData>,
-    /// The water running over her decks near the eye, then that under a pocket (ADR 0159).
+    /// The water running over her decks near the eye, that under a pocket (ADR 0159), and the fouled.
     pub flood: [MeshData; FLOODS],
     pub wet: WetDecks,
     pub ripples: Vec<flood_ripples::RippleDeck>,
@@ -73,7 +73,7 @@ pub struct WaterMeshes {
     pub bursts: Vec<Burst>,
 }
 
-pub const FLOODS: usize = 2;
+pub const FLOODS: usize = 3;
 
 struct PieceJob {
     index: usize,
@@ -228,11 +228,18 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
         poured.bodies.extend(needles);
         let mut stepped = (Vec::new(), Vec::new());
         if let Some(flood) = &water.flood {
-            let pocketed =
-                |cell: usize| piece.now.pockets.get(cell).is_some_and(|&held| held > 0.0);
-            meshes.flood = [false, true].map(|pocket| {
+            let look_of = |cell: usize| {
+                if piece.now.pockets.get(cell).is_some_and(|&held| held > 0.0) {
+                    1
+                } else if flood.fouled(cell) {
+                    2
+                } else {
+                    0
+                }
+            };
+            meshes.flood = [0, 1, 2].map(|look| {
                 let mut made = FloodMesh::default();
-                let takes = |cell| pocketed(cell) == pocket;
+                let takes = |cell| look_of(cell) == look;
                 made.falls = std::mem::take(&mut stepped);
                 water.mesher.add(flood, piece.seen, takes, &mut made);
                 stepped = std::mem::take(&mut made.falls);
@@ -799,12 +806,14 @@ impl WaterGpu {
             r.add_material(&sheet_look()),
             r.add_material(&froth_look(false)),
             r.add_material(&pocketed(sheet_look())),
+            r.add_material(&fouled(sheet_look())),
         ];
         let pours = [
             r.add_material(&fall_look()),
             r.add_material(&froth_look(true)),
         ];
-        let floods = [flood_look(), pocketed(flood_look())].map(|look| r.add_material(&look));
+        let looks = [flood_look(), pocketed(flood_look()), fouled(flood_look())];
+        let floods = looks.map(|look| r.add_material(&look));
         WaterGpu {
             sheets,
             floods,
