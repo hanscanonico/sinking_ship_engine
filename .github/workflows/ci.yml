@@ -14,6 +14,7 @@ jobs:
   # is `--exclude`d from the workspace, so a new crate's tests run there. On Windows, where it
   # was the last done by minutes, the client is a fifth part (ADR 0354).
   test:
+    name: test (${{ matrix.os }}, ${{ matrix.part }})
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -32,6 +33,7 @@ jobs:
             packages: --workspace --exclude sim --exclude bots --exclude drawing --exclude shell --exclude sound
           - part: engine
             os: windows-latest
+            cache: engine-alone
             packages: --workspace --exclude sim --exclude bots --exclude drawing --exclude shell --exclude sound --exclude last_one_dry --exclude net --exclude server
           - part: client
             os: windows-latest
@@ -82,9 +84,11 @@ jobs:
       - id: profiles
         run: echo "digest=$(sed -n '/^\[profile/,$p' Cargo.toml | grep -v '^#' | sha256sum | cut -c1-8)" >> "$GITHUB_OUTPUT"
         shell: bash
+      # A part whose packages change needs a new `cache` name: its dependencies' features change
+      # with them, and a copy found by its whole key is never saved anew (ADR 0354).
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.part }}-${{ steps.profiles.outputs.digest }}
+          key: ${{ matrix.cache || matrix.part }}-${{ steps.profiles.outputs.digest }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # The baked art (target/asset-cache, ~280 MB), which rust-cache's cleanup leaves out: the
       # client's tests bake it cold otherwise (a minute and more). The bake checks what it

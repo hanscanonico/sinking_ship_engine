@@ -21,7 +21,11 @@ were copies of the baked art, 187 MB each: the key held the client's code, which
 2. The baked art's key is the art and `shoal_asset`'s code, no longer the client's. The bake checks
    each file against its sources, so what the client newly bakes costs its own bake a run until the
    art next changes.
-3. On Windows the client's job saves that copy, as the one that reads the most of it.
+3. The engine's Windows job has a dependency cache of a new name (`cache: engine-alone`). Without
+   the client, wgpu and others are built with other features: under the old name the old copy was
+   found whole, served none of them (17 crates, two minutes, built again) and would never have been
+   saved anew.
+4. On Windows the client's job saves that copy, as the one that reads the most of it.
 
 ## Consequences
 
