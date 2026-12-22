@@ -241,9 +241,9 @@ fn beside_argued(args: &args::Args) -> Option<String> {
     let needs = gpu_lock::needs(args.ship.as_deref());
     let beside = gpu_lock::take(scripted, args.alone, args.replay.is_some(), needs, wait)
         .or_else(|| args.unseen.then(|| "--unseen".to_string()))?;
-    shoal_jobs::give_way();
+    gpu_lock::give_way_to_the_seat();
     let text = format!(
-        "beside {beside}: unseen, silent, giving way on the processor; its frame times are not its own"
+        "beside {beside}: unseen, silent, giving way to any game played by hand; its frame times are not its own"
     );
     log::info!("{text}");
     println!("{text}");

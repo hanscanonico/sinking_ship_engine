@@ -135,6 +135,32 @@ pub fn take(
     }
 }
 
+/// Behind a game played by hand for as long as one is on, else as any other program (ADR 0349).
+pub fn give_way_to_the_seat() {
+    shoal_jobs::on_any_core();
+    let seat = seat(&std::env::temp_dir());
+    let mut played = held(&seat).is_some();
+    shoal_jobs::behind_others(played);
+    let watch = move || -> ! {
+        loop {
+            std::thread::sleep(AGAIN);
+            let now = held(&seat).is_some();
+            if now != played {
+                played = now;
+                shoal_jobs::behind_others(played);
+                log::info!("a game played by hand is on: {played}; giving way to it: {played}");
+            }
+        }
+    };
+    if let Err(e) = std::thread::Builder::new()
+        .name("seat watch".into())
+        .spawn(watch)
+    {
+        log::warn!("no thread to watch for a game played by hand: {e}; giving way throughout");
+        shoal_jobs::behind_others(true);
+    }
+}
+
 #[derive(Debug)]
 enum Taken {
     /// What the holder wrote beside it.
@@ -231,7 +257,12 @@ fn take_in(dir: &Path, side: Side, who: &str) -> Result<(File, Option<String>), 
     match side {
         Side::Seat => {
             let (lock, holder) = seat(dir);
-            Ok((lock_at(&lock, &holder, who)?, None))
+            // A run looking whether it is held holds it for an instant.
+            let taken = lock_at(&lock, &holder, who).or_else(|_| {
+                std::thread::sleep(Duration::from_millis(20));
+                lock_at(&lock, &holder, who)
+            });
+            Ok((taken?, None))
         }
         Side::Bench { alone: true } => {
             let (lock, holder) = run(dir, 0);

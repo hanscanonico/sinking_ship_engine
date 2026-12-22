@@ -1,6 +1,6 @@
 # 0321 — An unseen run may use any core
 
-Status: accepted (2026-12-22); extends 0290
+Status: accepted (2026-12-22); extends 0290; revised by 0349
 
 ## Context
 
