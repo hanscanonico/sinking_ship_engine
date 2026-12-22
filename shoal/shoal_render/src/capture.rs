@@ -85,23 +85,7 @@ impl Renderer {
         light: &Lighting,
         overlay: impl FnOnce(&mut OverlayTarget),
     ) -> (u32, u32, Vec<u8>, FrameStats) {
-        let (w, h) = (self.width, self.height);
-        let device = &self.ctx.device;
-        let tex = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("capture"),
-            size: wgpu::Extent3d {
-                width: w,
-                height: h,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: self.output_format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
+        let tex = self.capture_target();
         let view = tex.create_view(&Default::default());
         if matches!(self.exposure, Exposure::Auto { .. }) {
             // Metered first: a still adapts at once, a recorded run's frame by its length.
@@ -128,7 +112,46 @@ impl Renderer {
         self.still = None;
         self.exposure_gpu.hold = false;
         self.reset = true;
-        let over = self.overlay_commands(&view, overlay);
+        cmds.push(self.overlay_commands(&view, overlay));
+        (self.width, self.height, self.read_back(&tex, cmds), stats)
+    }
+
+    /// One draw, its history kept, as the window's own; `capture_with` takes up to 17 (ADR 0318).
+    pub fn capture_live(
+        &mut self,
+        items: &[DrawItem],
+        cam: &Camera,
+        light: &Lighting,
+        overlay: impl FnOnce(&mut OverlayTarget),
+    ) -> (u32, u32, Vec<u8>, FrameStats) {
+        let tex = self.capture_target();
+        let view = tex.create_view(&Default::default());
+        let (mut cmds, stats) = self.encode(items, cam, light, &view);
+        cmds.push(self.overlay_commands(&view, overlay));
+        (self.width, self.height, self.read_back(&tex, cmds), stats)
+    }
+
+    fn capture_target(&self) -> wgpu::Texture {
+        self.ctx.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("capture"),
+            size: wgpu::Extent3d {
+                width: self.width,
+                height: self.height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: self.output_format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        })
+    }
+
+    /// Submits `cmds`, which draw `tex`, and waits for its pixels.
+    fn read_back(&self, tex: &wgpu::Texture, mut cmds: Vec<wgpu::CommandBuffer>) -> Vec<u8> {
+        let (w, h) = (self.width, self.height);
         let row = (w * 4).div_ceil(256) * 256;
         let buf = self.ctx.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("readback"),
@@ -139,7 +162,7 @@ impl Renderer {
         let mut enc = self.ctx.device.create_command_encoder(&Default::default());
         enc.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
-                texture: &tex,
+                texture: tex,
                 mip_level: 0,
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
@@ -158,7 +181,6 @@ impl Renderer {
                 depth_or_array_layers: 1,
             },
         );
-        cmds.push(over);
         cmds.push(enc.finish());
         self.ctx.queue.submit(cmds);
         let slice = buf.slice(..);
@@ -187,6 +209,6 @@ impl Renderer {
         }
         drop(data);
         buf.unmap();
-        (w, h, out, stats)
+        out
     }
 }

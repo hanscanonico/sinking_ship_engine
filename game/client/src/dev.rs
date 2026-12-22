@@ -43,6 +43,8 @@ pub struct Dev {
     /// `--record DIR`; saves while a playtest's `rec` has it on.
     #[cfg(feature = "dev")]
     pub recorder: Option<crate::record::Recorder>,
+    /// `--draft`: a recorded frame drawn once, as the window's (ADR 0318).
+    pub draft: bool,
     /// The run's clock where `--record` has it the frames' (ADR 0121): set at each.
     #[cfg(feature = "dev")]
     pub frames: Option<std::sync::Arc<crate::clock::Frames>>,
