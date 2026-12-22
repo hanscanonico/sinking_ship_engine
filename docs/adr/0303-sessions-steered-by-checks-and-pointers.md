@@ -1,6 +1,6 @@
 # 0303 — Sessions steered by checks and pointers, not by a long CLAUDE.md
 
-Status: accepted (2026-12-21)
+Status: accepted (2026-12-21); revised by 0364
 
 Summary: Sessions steered by checks and pointers: the main checkout's guard reads `2>&1` and a worktree not yet made rightly; a hook refuses inline scripts and redirects writing `.rs`/`.wgsl` (`SCRIPTED_EDIT_OK=1`); `adr.py find WORD...` reads the index for one part; a playtest logs each shot written or not; each tool's reference out of CLAUDE.md into `docs/tools/`; Pillow and numpy where `python -I` finds them
 

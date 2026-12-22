@@ -1,6 +1,6 @@
 # 0125 — Worktrees swept once merged; the ADR index merged by union
 
-Status: accepted (2026-12-13); revised by 0310, 0315
+Status: accepted (2026-12-13); revised by 0310, 0315, 0364
 
 Summary: Worktrees swept once merged: `tools/worktrees.py` lists them and `prune --yes` removes one with nothing uncommitted, its HEAD on origin/main and git idle 2 h (its `target/` and branch with it), and stray folders; a session removes its own once its PR is merged; the ADR index merges by union (`.gitattributes`), `adr.py check` finding a row kept twice
 
