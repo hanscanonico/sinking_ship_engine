@@ -1,6 +1,6 @@
 # 0180 — The score follows the stakes
 
-Status: accepted (2026-12-17)
+Status: accepted (2026-12-17); revised by 0351
 
 ## Context
 

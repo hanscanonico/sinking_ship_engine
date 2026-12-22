@@ -1,6 +1,6 @@
 //! A match of bots heard by one seat, written to a WAV with no window and no sound card (ADR 0176).
 //! ```sh
-//! cargo run --release -p last_one_dry --example listen -- [OUT.wav] [--ship=titanic] [--seed=1] [--seats=8] [from=0] [to=120] [seat=0] [at=X,Y,Z] [night] [mono]
+//! cargo run --release -p last_one_dry --example listen -- [OUT.wav] [--ship=titanic] [--seed=1] [--seats=8] [from=0] [to=120] [seat=0] [at=X,Y,Z] [night] [mono] [only=NAME,NAME]
 //! ```
 
 use last_one_dry::Recorded;
@@ -41,6 +41,9 @@ fn main() {
     let mut heard = Recorded::new(&config, seat as usize, RATE).expect("the sound kit");
     let said = |word: &str| args.iter().any(|a| a == word);
     heard.listening(said("night"), said("mono"));
+    if let Some(names) = args.iter().find_map(|a| a.strip_prefix("only=")) {
+        heard.only(&names.split(',').collect::<Vec<_>>());
+    }
     heard.stood = args.iter().find_map(|a| {
         let at = a.strip_prefix("at=")?.split(',');
         let at: Vec<f32> = at.filter_map(|v| v.parse().ok()).collect();
@@ -51,6 +54,7 @@ fn main() {
     let mut lines = [0u32; 5];
     let mut told = std::collections::BTreeMap::new();
     let mut tick = 0u32;
+    let mut marked = None;
     println!(
         "  time   rms dB  peak dB  voices  decay s  answer  engine  steam  pours  tension  score"
     );
@@ -64,6 +68,14 @@ fn main() {
             break;
         };
         tick += 1;
+        let sound = sound.to_vec();
+        let moment = heard.moment();
+        if moment != marked {
+            marked = moment;
+            if let Some(moment) = moment {
+                println!("{seconds:>6.1}  the score marks: {moment:?}");
+            }
+        }
         if seconds < from {
             continue;
         }
@@ -80,14 +92,16 @@ fn main() {
         if tick.is_multiple_of(5 * sim::ticks::Ticks::RATE as u32) {
             let space = heard.space();
             let (engine, steam, pours) = heard.kept();
-            let (tension, [dread, pulse, drive]) = heard.score();
+            let (tension, layers) = heard.score();
+            let layers: Vec<String> = layers.iter().map(|level| format!("{level:.1}")).collect();
             println!(
-                "{:>6.0}  {:>7.1}  {:>7.1}  {voices:>6}  {:>7.2}  {:>6.2}  {engine:>6.2}  {steam:>5.2}  {pours:>5}  {tension:>7.2}  {dread:.1} {pulse:.1} {drive:.1}",
+                "{:>6.0}  {:>7.1}  {:>7.1}  {voices:>6}  {:>7.2}  {:>6.2}  {engine:>6.2}  {steam:>5.2}  {pours:>5}  {tension:>7.2}  {}",
                 seconds,
                 10.0 * (sum / count as f64).max(1e-12).log10(),
                 20.0 * peak.max(1e-6).log10(),
                 space.decay,
                 space.level,
+                layers.join(" "),
             );
             (sum, peak, voices, count) = (0.0, 0.0, 0, 0);
         }

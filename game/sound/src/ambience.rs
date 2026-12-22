@@ -1,4 +1,4 @@
-//! MatchAudio's sea, wind, rush and lap beds, and the cues' underwater muffling.
+//! The beds under all else (sea, wind, rush, lap, hull, under), and the cues' underwater muffling.
 
 use shoal_audio::{Bus, Controller, VoiceId, VoiceParams};
 
@@ -47,7 +47,7 @@ impl Default for Surroundings {
     }
 }
 
-/// Cutoffs in Hz; the rush and the lap are 0 and the cues open on the menu.
+/// Cutoffs in Hz; on the menu only the sea and the wind are over 0, and the cues are open.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BedMix {
     pub sea: f32,
@@ -56,7 +56,16 @@ pub struct BedMix {
     pub wind_hz: f32,
     pub rush: f32,
     pub lap: f32,
+    pub hull: f32,
+    pub under: f32,
     pub cue_hz: f32,
+}
+
+impl BedMix {
+    /// What all that is heard is under, or `None` with the ears clear.
+    pub fn dulled(&self) -> Option<f32> {
+        (self.cue_hz < mix::OPEN_HZ as f32 - 1.0).then_some(self.cue_hz)
+    }
 }
 
 pub struct Beds {
@@ -64,6 +73,8 @@ pub struct Beds {
     wind: Option<VoiceId>,
     rush: Option<VoiceId>,
     lap: Option<VoiceId>,
+    hull: Option<VoiceId>,
+    under: Option<VoiceId>,
     in_match: bool,
     enclosure: f32,
     cue_hz: f64,
@@ -77,6 +88,8 @@ impl Beds {
             wind: None,
             rush: None,
             lap: None,
+            hull: None,
+            under: None,
             in_match,
             enclosure: 0.0,
             cue_hz: mix::OPEN_HZ,
@@ -108,6 +121,8 @@ impl Beds {
         if in_match {
             beds.rush = bed(&kit.beds.rush, 1.0);
             beds.lap = bed(&kit.beds.sea, kit.beds.lap_pitch);
+            beds.hull = bed(&kit.beds.hull, 1.0);
+            beds.under = bed(&kit.beds.under, 1.0);
         }
         beds
     }
@@ -131,6 +146,8 @@ impl Beds {
             wind_hz: outside_hz as f32,
             rush: 0.0,
             lap: 0.0,
+            hull: 0.0,
+            under: 0.0,
             cue_hz: mix::OPEN_HZ as f32,
         };
         if !self.in_match {
@@ -141,6 +158,8 @@ impl Beds {
                 .max(mix::cell_rush_db(ears.cell_rise as f64, ears.under)),
         );
         out.lap = gain(mix::lap_level_db(ears.cell_depth as f64, ears.under));
+        out.hull = gain(mix::hull_db(enclosure, ears.under));
+        out.under = gain(mix::under_db(ears.under));
         // Evenly in octaves, as the ear hears a cutoff move.
         let goal = mix::cue_cutoff_hz(ears.under, f64::from(ears.stunned)).log2();
         let octaves = (mix::OPEN_HZ / mix::UNDER_CUE_HZ).log2();
@@ -168,11 +187,9 @@ impl Beds {
         set(ctl, self.wind, out.wind, Some(out.wind_hz));
         set(ctl, self.rush, out.rush, None);
         set(ctl, self.lap, out.lap, None);
-        ctl.set_listener_lowpass(if out.cue_hz >= mix::OPEN_HZ as f32 - 1.0 {
-            None
-        } else {
-            Some(out.cue_hz)
-        });
+        set(ctl, self.hull, out.hull, None);
+        set(ctl, self.under, out.under, None);
+        ctl.set_listener_lowpass(out.dulled());
         out
     }
 
@@ -182,6 +199,8 @@ impl Beds {
             self.wind.take(),
             self.rush.take(),
             self.lap.take(),
+            self.hull.take(),
+            self.under.take(),
         ]
         .into_iter()
         .flatten()

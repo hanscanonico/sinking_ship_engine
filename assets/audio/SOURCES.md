@@ -1,20 +1,17 @@
 # Sound sources
 
-Every file under `assets/audio/` but those of `tools/make_sounds.py` and `voice/` (last rows) is the Unity port's (`hanscanonico/sinking_ship_unity`,
-`Assets/Audio`), copied byte for byte on 2026-12-05 without its `.meta` files; the Unity repo
-had copied them as they were from the Godot game (`hanscanonico/sinking_ship`, `assets/audio`)
-on 2026-11-29. Both repos' registers were read for this file: the Unity repo's
-`Assets/Art/SOURCES.md` (section *Sounds*) and the Godot repo's `assets/LICENSES.md` (section
-*Audio*); they agree file for file.
+The first table's files came with the Unity port (`hanscanonico/sinking_ship_unity`,
+`Assets/Audio`, copied byte for byte on 2026-12-05), which had them from the Godot game
+(`hanscanonico/sinking_ship`, `assets/audio`); its last two rows were made here. The score and the
+sounds cut from recordings, most of what is heard, follow it.
 
-**Every sound but the last two rows' is CC0 1.0** (public-domain dedication), or the project's own
+**Every sound but that table's last two rows' is CC0 1.0** (public-domain dedication), or the project's own
 work dedicated CC0: redistribution in this MIT repo is allowed and no attribution is required. It is given
 anyway. Nothing here was left out for its licence.
 
 What was done to them before (in the Godot repo): one-shots were cut, faded, mixed down to mono
 44.1 kHz 16-bit WAV and peak-normalised to −1 dBFS; the three beds were cut to a seamless loop
-(the last 3 s crossfaded into the first), levelled to −20 dB RMS and encoded as Ogg Vorbis; the
-two tunes are their authors' files unmodified. Freesound serves originals only to signed-in
+(the last 3 s crossfaded into the first), levelled to −20 dB RMS and encoded as Ogg Vorbis. Freesound serves originals only to signed-in
 users, so its sounds were taken from each page's high-quality Ogg preview — the same recording
 under the same licence, which each page states as "Creative Commons 0". Nothing was changed
 here: `shoal_audio` decodes them at load and resamples to the device's rate.
@@ -25,27 +22,63 @@ sound names) merged with the levels, distances, pitches and file lists of its
 
 | Files | Source (author, title, page; original file names) | Licence |
 | --- | --- | --- |
-| `steps/wood_0`–`4.wav` (footstep_wood_000–004), `brawl/impact_0`–`4.wav` (impactPunch_heavy_000–004), `brawl/vault_0`–`2.wav` (impactMetal_light_000–002), `brawl/land_wood_0`–`2.wav` (impactWood_heavy_000–002), `brawl/land_metal_0`–`2.wav` (impactPlate_heavy_000–002), `ship/bell.wav` (impactBell_heavy_000) | Kenney, [Impact Sounds](https://kenney.nl/assets/impact-sounds) 1.0 | CC0 1.0 (the pack's `License.txt`) |
-| `brawl/fall_0`–`2.wav` (cloth1–3), `ship/creak_0`–`2.wav` (creak1–3) | Kenney, [RPG Audio](https://kenney.nl/assets/rpg-audio) | CC0 1.0 (the pack's `License.txt`) |
 | `ui/select.wav` (rollover2), `ui/click.wav` (click1) | Kenney, [UI Audio](https://kenney.nl/assets/ui-audio) | CC0 1.0 (the pack's `License.txt`) |
-| `steps/metal_0`–`4.wav` (metal_steps_01–05) | thimras, [Metal footsteps on concrete](https://opengameart.org/content/metal-footsteps-on-concrete) | CC0 1.0 |
-| `brawl/whoosh_0`–`3.wav` (swish-3, 7, 8, 9) | artisticdude, [Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack) | CC0 1.0 |
-| `brawl/splash_2.wav` (splash_01), `brawl/land_wet_0`–`1.wav` (splash_02, 03) | rubberduck, [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | CC0 1.0 |
-| `brawl/splash_0.wav` (cannon_miss) | thimras, [Ocean splash](https://opengameart.org/content/ocean-splash) | CC0 1.0 |
-| `brawl/splash_1.wav` (0–2.6 s) | Fission9, [Rock Splash](https://freesound.org/people/Fission9/sounds/583348/) | CC0 1.0 |
-| `steps/wet_0`–`3.wav` (four steps from 1.6–5.4 s) | conleec, [FOLEY_Footsteps_Wet_Gravel_001](https://freesound.org/people/conleec/sounds/149245/) | CC0 1.0 |
+| `brawl/land_wet_0`–`1.wav` (splash_02, 03) | rubberduck, [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | CC0 1.0 |
 | `brawl/grunt_0`–`3.wav` (four grunts from 0.5–11.9 s) | ale-batec, [Male Fight Grunts](https://freesound.org/people/ale-batec/sounds/511023/) | CC0 1.0 |
-| `ship/creak_3`–`5.wav` (125.5 s, 116.5 s, 41 s), `ship/collapse_0.wav` (72.5 s) | Walter_Odington, [ship_creak](https://freesound.org/people/Walter_Odington/sounds/31574/) | CC0 1.0 |
-| `ship/groan_0.wav` | hinchinbrook, [Metallic Groan](https://freesound.org/people/hinchinbrook/sounds/496836/) | CC0 1.0 |
-| `ship/groan_1.wav` | NachtmahrTV, [Bending Metal](https://freesound.org/people/NachtmahrTV/sounds/556714/) | CC0 1.0 |
-| `ship/groan_2.wav` | kyles, [metal crank groan](https://freesound.org/people/kyles/sounds/453333/) | CC0 1.0 |
-| `ship/flood_0`–`1.wav` (0 s and 12 s, 4.5 s each) | KevinT1001, [Water_Flood_enhanced](https://freesound.org/people/KevinT1001/sounds/379906/) | CC0 1.0 |
-| `ship/horn.wav` (10.8–16.2 s) | monotraum, [ship horn](https://freesound.org/people/monotraum/sounds/208714/) | CC0 1.0 |
 | `beds/sea.ogg` (20–63 s) | Ali_6868, [Waves Crashing Against Wall/Break Water 2](https://freesound.org/people/Ali_6868/sounds/384360/) | CC0 1.0 |
 | `beds/wind.ogg` (0–41 s) | dhallcomposer, [Looping Gentle Wind Ambience on an Open Desert Plain](https://freesound.org/people/dhallcomposer/sounds/697217/) | CC0 1.0 |
 | `beds/rush.ogg` (60–103 s) | AugustSandberg, [Sailboat Sailing Interior 2](https://freesound.org/people/AugustSandberg/sounds/252670/) | CC0 1.0 |
-| `music/sailors_chant.ogg` (oga_jam_menu_music_loopable.ogg) — the menu | thimras, [A sailor's chant](https://opengameart.org/content/a-sailors-chant) | CC0 1.0 |
-| `music/iridescent_deep.ogg` (Iridescent Deep - Loop.ogg) — the match | Tsorthan Grove, [Iridescent Deep](https://opengameart.org/content/iridescent-deep) | CC0 1.0 |
 | `bonus/hum.wav`, `bonus/double_life.wav`, `bonus/seek.wav` | The Godot game's own, synthesised by its `tools/bonus_sounds.py` (2026-10-25, 2026-11-08) | CC0 1.0 (the project's own, dedicated) |
-| `ship/engine.wav`, `ship/pour_loop.wav`, `ship/glass_0`–`2.wav`, `ship/power_down.wav`, `ship/power_up.wav`, `ship/furnace.wav`, `ship/quench.wav`, `ship/steam.wav`, `ship/strain_0`–`2.wav`, `ship/seams.wav`, `ship/burst_0`–`1.wav`, `brawl/thump.wav`, `body/*.wav`, `music/dread.wav`, `music/pulse.wav`, `music/drive.wav` | This repo's own, made by `tools/make_sounds.py` (2026-12-17, ADR 0178, 0180, 0182, 0311, 0322): synthesised, but for `pour_loop`, laid from grains of `ship/flood_0`–`1.wav` above | the repo's (MIT) |
+| `ship/glass_0`–`2.wav`, `ship/gull_0`–`2.wav`, `ship/power_down.wav`, `ship/power_up.wav`, `ship/strain_0`–`2.wav`, `body/heart.wav` | This repo's own, made by `tools/make_sounds.py` (2026-12-17, ADR 0178, 0180, 0182, 0311, 0322): synthesised | the repo's (MIT) |
 | `voice/iceberg.wav` | Made for this repo on 2026-12-22 (ADR 0344): the words "Iceberg!! Right ahead!!" said by [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) (Resemble AI, MIT) in its built-in voice (seed 104, exaggeration 1.3, CFG 0.3, temperature 0.9), then lowered by a tenth, driven and given a faint echo with numpy. It carries the model's inaudible Perth watermark, which marks speech as generated | the repo's (MIT) |
+
+## The score
+
+`music/*.ogg` are this repo's own: composed for the game and rendered by `tools/make_score.py`
+(ADR 0351), dedicated CC0 as the rest. The hymn in `menu` and `film_d` is Lowell Mason's *Bethany* (1856, public domain),
+the tune of "Nearer, My God, to Thee". Every note of them is played by recorded instruments: the
+[VSCO 2 Community Edition](https://versilian-studios.com/vsco-community/) by Versilian Studios
+(Sam Gossner and Simon Dalzell), CC0 1.0.
+
+## The recordings under the effects
+
+`tools/make_foley.py` (ADR 0352) cuts and layers these from recordings in
+[FSD50K](https://zenodo.org/records/4060432), all of them CC0 1.0, each on its author's Freesound page:
+
+| Files | Recordings |
+| --- | --- |
+| `steps/wood_0`–`7.wav` | [wood_08c_womanshoes_run](https://freesound.org/s/273405/) by sturmankin; [WoodType_1_Footstep_LeatherBoot](https://freesound.org/s/405112/) by monte32 |
+| `steps/metal_0`–`7.wav` | [Footstep_Metal_1](https://freesound.org/s/421134/) by GiocoSound; [Footstep_Metal_Crouch_1](https://freesound.org/s/421147/) by GiocoSound; [Footsteps Metallic Muffled Louder](https://freesound.org/s/50724/) by RutgerMuller; [footsteps on metal floor](https://freesound.org/s/422687/) by niamhd00145229; [20141119_stairs_H2nextXY](https://freesound.org/s/258140/) by SOUNDSCAPE_HUMFAK |
+| `steps/wet_0`–`4.wav` | [wood_08c_womanshoes_run](https://freesound.org/s/273405/) by sturmankin; [Water, Gentle Movement](https://freesound.org/s/431627/) by Daen23; [water splash 1](https://freesound.org/s/398038/) by swordofkings128; [WaterVariations-008](https://freesound.org/s/406761/) by kretopi; [water splash 2](https://freesound.org/s/398039/) by swordofkings128; [WaterVariations-021](https://freesound.org/s/406778/) by kretopi; [WaterVariations-018](https://freesound.org/s/406771/) by kretopi |
+| `brawl/land_wood_0`–`3.wav` | [WoodType_1_Footstep_LeatherBoot](https://freesound.org/s/405112/) by monte32; [CardboardBoxes_03](https://freesound.org/s/215473/) by JoeNovice; [Deep Thumps](https://freesound.org/s/400997/) by eardeer; [Clatter wood_07](https://freesound.org/s/349268/) by Adam_N; [Clatter wood_08](https://freesound.org/s/349267/) by Adam_N |
+| `brawl/land_metal_0`–`3.wav` | [Jump_Metal_1](https://freesound.org/s/421141/) by GiocoSound; [metallic thumps](https://freesound.org/s/400866/) by eardeer; [Steel_Sheet_Hitting](https://freesound.org/s/340494/) by mickyman5000 |
+| `brawl/land_wet_2`–`3.wav` | [water splash 1](https://freesound.org/s/398038/) by swordofkings128; [water splash 2](https://freesound.org/s/398039/) by swordofkings128; [Water splash](https://freesound.org/s/404829/) by nilbul; [WaterVariations-021](https://freesound.org/s/406778/) by kretopi; [WoodType_1_Footstep_LeatherBoot](https://freesound.org/s/405112/) by monte32 |
+| `brawl/impact_0`–`7.wav` | [Various Slaps](https://freesound.org/s/326954/) by BuddyGuyTrask; [Fist Hitting Hand](https://freesound.org/s/413292/) by Timmeh515; [Body fall_04](https://freesound.org/s/346692/) by Adam_N; [Thump; close](https://freesound.org/s/389665/) by TylerAM; [thump (on carpet)](https://freesound.org/s/133282/) by animationIsaac; [Dull Decompression Punch Impact Explodes 96kHz](https://freesound.org/s/71274/) by qubodup; [PUNCH-BOXING-02](https://freesound.org/s/348243/) by newagesoup |
+| `brawl/thump.wav` | [Muffled Distant Explosion](https://freesound.org/s/149966/) by NenadSimic; [Deep Thumps](https://freesound.org/s/400997/) by eardeer |
+| `brawl/fall_0`–`3.wav` | [Body fall_04](https://freesound.org/s/346692/) by Adam_N; [Thump; close](https://freesound.org/s/389665/) by TylerAM; [thump (on carpet)](https://freesound.org/s/133282/) by animationIsaac; [clothes into rucksack and zip up 002](https://freesound.org/s/60381/) by uwesoundboiz; [WoodType_1_Footstep_Sneakers](https://freesound.org/s/405114/) by monte32 |
+| `brawl/whoosh_0`–`5.wav` | [Woosh 10](https://freesound.org/s/395336/) by ihitokage; [Woosh 4](https://freesound.org/s/395339/) by ihitokage; [Woosh 6](https://freesound.org/s/395341/) by ihitokage; [Swipe Whoosh](https://freesound.org/s/60007/) by qubodup; [Woosh 9](https://freesound.org/s/395353/) by ihitokage; [Swosh Sword Swing](https://freesound.org/s/59992/) by qubodup; [Woosh 8](https://freesound.org/s/395352/) by ihitokage; [Woosh 7](https://freesound.org/s/395342/) by ihitokage; [Clean Whoosh Sound](https://freesound.org/s/60013/) by qubodup; [ClothingEquip](https://freesound.org/s/396429/) by SoundEffEcks |
+| `brawl/vault_0`–`3.wav` | [clothes into rucksack and zip up 002](https://freesound.org/s/60381/) by uwesoundboiz; [Various Slaps](https://freesound.org/s/326954/) by BuddyGuyTrask; [VSH-30-hand-slap-metal pipe-short](https://freesound.org/s/369088/) by newagesoup; [WoodType_1_Footstep_Sneakers](https://freesound.org/s/405114/) by monte32 |
+| `brawl/grab_0`–`3.wav` | [ClothingEquip](https://freesound.org/s/396429/) by SoundEffEcks; [Various Slaps](https://freesound.org/s/326954/) by BuddyGuyTrask |
+| `brawl/splash_0`–`5.wav` | [Water splash](https://freesound.org/s/404829/) by nilbul; [water splash 1](https://freesound.org/s/398038/) by swordofkings128; [water splash 2](https://freesound.org/s/398039/) by swordofkings128; [Splash Sound](https://freesound.org/s/425824/) by SachSmythe; [Bathtub Submerge](https://freesound.org/s/322391/) by Glitchedtones |
+| `brawl/stroke_0`–`4.wav` | [Water, Gentle Movement](https://freesound.org/s/431627/) by Daen23; [Water_Paddle_med_017](https://freesound.org/s/316579/) by EpicWizard; [Bathtub_Wave_1](https://freesound.org/s/389621/) by SilentStrikeZ; [WaterVariations-021](https://freesound.org/s/406778/) by kretopi; [WaterVariations-004](https://freesound.org/s/406757/) by kretopi; [WaterVariations-008](https://freesound.org/s/406761/) by kretopi; [WaterVariations-006](https://freesound.org/s/406763/) by kretopi; [WaterVariations-010](https://freesound.org/s/406765/) by kretopi; [WaterVariations-018](https://freesound.org/s/406771/) by kretopi |
+| `body/in_0`–`3.wav` | [Male Gasp 2](https://freesound.org/s/344417/) by jawbutch; [Male Gasp 3](https://freesound.org/s/344416/) by jawbutch; [Girl_Gasp_Heavy_Breathing](https://freesound.org/s/235586/) by tcrocker68; [breathing](https://freesound.org/s/202271/) by dragdark |
+| `body/out_0`–`3.wav` | [Girl_Gasp_Heavy_Breathing](https://freesound.org/s/235586/) by tcrocker68; [breathing](https://freesound.org/s/202271/) by dragdark |
+| `ship/creak_0`–`9.wav` | [CHAIR,_WOODEN_SQUEAKS2](https://freesound.org/s/159645/) by rightpurdy; [Big door creak](https://freesound.org/s/273466/) by jemburyturner; [Door Open Close Heavy Wooden Hard Loud Creak Seal Theatre](https://freesound.org/s/402465/) by LampEight; [Squeaking Chair](https://freesound.org/s/371023/) by theshuggie; [Creak_floorboard 01](https://freesound.org/s/164494/) by Adam_N; [creaky_Stairs](https://freesound.org/s/265754/) by vacuumfan7072 |
+| `ship/groan_0`–`5.wav` | [Creaking Metal - With Metallic Reverb](https://freesound.org/s/172407/) by EagleStealthTeam; [Door Open Close Heavy Wooden Hard Loud Creak Seal Theatre](https://freesound.org/s/402465/) by LampEight; [Big door creak](https://freesound.org/s/273466/) by jemburyturner; [cemeterygate3](https://freesound.org/s/399453/) by celadon_noise; [Door creak 2](https://freesound.org/s/125956/) by Ryding; [_boat_ prow_contact_small](https://freesound.org/s/100400/) by vnss; [GateShutThumps](https://freesound.org/s/401041/) by eardeer; VSCO 2 CE's rubbed bass drum |
+| `ship/strike.wav` | [Muffled Distant Explosion](https://freesound.org/s/149966/) by NenadSimic; [Huge Explosion Part 2 - Impact](https://freesound.org/s/366088/) by benjaminharveydesign; [door metal big heavy close kinda slam thud echo offmic](https://freesound.org/s/406197/) by kyles; [VSH-07-fist-slam-concrete wall-long-reverb](https://freesound.org/s/369078/) by newagesoup; [water - ice - cooler - dropping a chunk of ice into cooler 01](https://freesound.org/s/406073/) by Anthousai; [Creaking Metal - With Metallic Reverb](https://freesound.org/s/172407/) by EagleStealthTeam; [explosion and a grinding crash](https://freesound.org/s/245581/) by waddlesplash; [Wooden chair, slide scrape on wood floor](https://freesound.org/s/188204/) by SpliceSound; [metallic thumps](https://freesound.org/s/400866/) by eardeer; [water - ice - cooler - dropping a chunk of ice into cooler 03](https://freesound.org/s/406071/) by Anthousai; [water - ice - cooler - dropping a chunk of ice into cooler 08](https://freesound.org/s/406074/) by Anthousai; [water - ice - cooler - dropping a chunk of ice into cooler 06](https://freesound.org/s/406076/) by Anthousai; [footsteps - ice 01](https://freesound.org/s/405634/) by Anthousai; [Metal_Rattling_Small](https://freesound.org/s/421154/) by GiocoSound; VSCO 2 CE's scraped gong |
+| `ship/collapse_0`–`2.wav` | [Wood Crack 1](https://freesound.org/s/183453/) by corkscr3w; [wood breaking](https://freesound.org/s/109359/) by SoundCollectah; [Crack of branch 3](https://freesound.org/s/164472/) by Adam_N; [Huge Explosion Part 3 - Long Crash](https://freesound.org/s/366086/) by benjaminharveydesign; [Explosion and Rubble/Debris](https://freesound.org/s/132929/) by CkSned; [Clatter wood_08](https://freesound.org/s/349267/) by Adam_N; [Clatter wood_07](https://freesound.org/s/349268/) by Adam_N |
+| `ship/crack_0`–`3.wav` | [Wood Crack 1](https://freesound.org/s/183453/) by corkscr3w; [Wood Crack 4](https://freesound.org/s/183451/) by corkscr3w; [Crack of branch 3](https://freesound.org/s/164472/) by Adam_N; [wood breaking](https://freesound.org/s/109359/) by SoundCollectah; [Wood panel small snap crack prise](https://freesound.org/s/400653/) by LampEight; [Clatter wood_08](https://freesound.org/s/349267/) by Adam_N |
+| `ship/thud_0`–`3.wav` | [Clatter wood_08](https://freesound.org/s/349267/) by Adam_N; [Clatter wood_07](https://freesound.org/s/349268/) by Adam_N; [Desk Thud](https://freesound.org/s/146977/) by JWMalahy; [Cabinet Door Hard Slam Resonant](https://freesound.org/s/218821/) by djtiii; [Deep Thumps](https://freesound.org/s/400997/) by eardeer |
+| `ship/scrape_0`–`4.wav` | [Wooden chair, slide scrape on wood floor](https://freesound.org/s/188204/) by SpliceSound; [FilingCabinet](https://freesound.org/s/108268/) by klakmart |
+| `ship/burst_0`–`1.wav` | [Cabinet Door Hard Slam Resonant](https://freesound.org/s/218821/) by djtiii; [door metal big heavy close kinda slam thud echo offmic](https://freesound.org/s/406197/) by kyles; [Wood Crack 1](https://freesound.org/s/183453/) by corkscr3w; [wood breaking](https://freesound.org/s/109359/) by SoundCollectah; [water splash 1](https://freesound.org/s/398038/) by swordofkings128; [Splash Sound](https://freesound.org/s/425824/) by SachSmythe; [Waterfall 02 (loop)](https://freesound.org/s/215711/) by VKProduktion; [gush sink](https://freesound.org/s/257609/) by mr_marcello; [Deep Thumps](https://freesound.org/s/400997/) by eardeer |
+| `ship/flood_0`–`3.wav` | [Water splash, emptying a bucket 2](https://freesound.org/s/415670/) by wormer2; [Water splash, emptying a bucket 4](https://freesound.org/s/416496/) by wormer2; [Water splash, emptying a bucket 1](https://freesound.org/s/415668/) by wormer2; [Water splash, emptying a bucket 7](https://freesound.org/s/417786/) by wormer2; [CaveRiver-02](https://freesound.org/s/130368/) by jpdeglet69; [RIVER_RAPIDS_AMBIENCE_01](https://freesound.org/s/205177/) by justingregoire |
+| `ship/quench_0`–`1.wav` | [in_sauna_2](https://freesound.org/s/21066/) by elonen; [Fire -massive no cracking](https://freesound.org/s/387924/) by Aegersum; [Steel - Angle iron drop big](https://freesound.org/s/386215/) by ldezem |
+| `ship/horn.wav` | [Cruise Ship Horn, 3x](https://freesound.org/s/352374/) by Kinoton |
+| `ship/bell.wav` | [Ship Bell Single Ring](https://freesound.org/s/353233/) by Sojan |
+| `ship/engine.wav` | [Diesel engine 1](https://freesound.org/s/328615/) by Sandermotions; [engine_One_level_6](https://freesound.org/s/386789/) by RichieMcMullen; [boat_on_the_dock](https://freesound.org/s/55041/) by suonidigenova; [Deep Thumps](https://freesound.org/s/400997/) by eardeer; [AlmostThereThumps](https://freesound.org/s/401126/) by eardeer; [Power hammer - Billeter Klunz 50kg - Quantized forging red glow 8 hit](https://freesound.org/s/386374/) by ldezem; [Jacobite Steam Train](https://freesound.org/s/203175/) by BenNevis |
+| `ship/pour_loop.wav` | [Small Waterfall at the Mill](https://freesound.org/s/188295/) by willstepp; [gush sink](https://freesound.org/s/257609/) by mr_marcello; [CaveRiver-02](https://freesound.org/s/130368/) by jpdeglet69 |
+| `ship/seams.wav` | [drainwater1](https://freesound.org/s/395245/) by AGC66; [Steam iron](https://freesound.org/s/424971/) by dersinnsspace |
+| `ship/steam.wav` | [Steam](https://freesound.org/s/398077/) by SukritSen; [Fire -massive no cracking](https://freesound.org/s/387924/) by Aegersum |
+| `ship/furnace.wav` | [Fire -massive no cracking](https://freesound.org/s/387924/) by Aegersum; [Fire Burning Loop](https://freesound.org/s/249418/) by midimagician; [Bonfire Flames](https://freesound.org/s/234548/) by Electroviolence |
+| `beds/under.ogg` | [_boat_ prow_contact_small](https://freesound.org/s/100400/) by vnss; [Boat 2](https://freesound.org/s/328616/) by Sandermotions; [big_waterfall](https://freesound.org/s/44880/) by A.Deathy; [Water Bubbles and Gurgles](https://freesound.org/s/411761/) by Jamsponge |
+| `beds/hull.ogg` | [Car Ferry](https://freesound.org/s/195091/) by bunting; [Wind deep blow](https://freesound.org/s/432056/) by otreck; [boat_on_the_dock](https://freesound.org/s/55041/) by suonidigenova; [CHAIR,_WOODEN_SQUEAKS2](https://freesound.org/s/159645/) by rightpurdy; [Big door creak](https://freesound.org/s/273466/) by jemburyturner; [Door Open Close Heavy Wooden Hard Loud Creak Seal Theatre](https://freesound.org/s/402465/) by LampEight; [Squeaking Chair](https://freesound.org/s/371023/) by theshuggie; [Creak_floorboard 01](https://freesound.org/s/164494/) by Adam_N; [creaky_Stairs](https://freesound.org/s/265754/) by vacuumfan7072 |

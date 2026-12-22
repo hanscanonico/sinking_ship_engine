@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use glam::Vec3;
 
-use crate::clip::Clip;
+use crate::clip::{Clip, WHOLE};
 use crate::limiter::Limiter;
 use crate::range::{Squeeze, Squeezer};
 use crate::reverb::{Reverb, Space};
@@ -64,6 +64,8 @@ pub struct VoiceParams {
     pub fade_in: f32,
     /// Seconds into the clip (wrapped for a loop).
     pub start_at: f32,
+    /// Seconds on [`Controller::clock`] before which it waits: voices given one begin together.
+    pub begins: f64,
     /// All voices busy, it takes the oldest of the lowest no higher than its own, or is dropped.
     pub priority: u8,
     /// `None` plays in the head.
@@ -85,6 +87,7 @@ impl Default for VoiceParams {
             looping: false,
             fade_in: 0.0,
             start_at: 0.0,
+            begins: 0.0,
             priority: 128,
             spatial: None,
             lowpass_hz: None,
@@ -119,6 +122,10 @@ impl VoiceParams {
     }
     pub fn start_at(mut self, seconds: f32) -> Self {
         self.start_at = seconds;
+        self
+    }
+    pub fn begins(mut self, clock: f64) -> Self {
+        self.begins = clock;
         self
     }
     /// Higher survives voice stealing.
@@ -222,6 +229,8 @@ struct Returned {
 pub struct MixerStats {
     renders: AtomicU64,
     frames: AtomicU64,
+    /// Nanoseconds of sound made, at whatever rate.
+    clock: AtomicU64,
     last_ns: AtomicU64,
     max_ns: AtomicU64,
     total_ns: AtomicU64,
@@ -302,6 +311,7 @@ pub fn mixer(config: MixerConfig) -> (Controller, Mixer) {
         squeezer: Squeezer::new(config.sample_rate),
         mono: false,
         width: 1.0,
+        clock: 0.0,
     };
     (controller, mixer)
 }
@@ -421,6 +431,11 @@ impl Controller {
         self.live.len()
     }
 
+    /// Seconds of sound made so far: what music is timed by, not the frames drawn.
+    pub fn clock(&self) -> f64 {
+        self.stats.clock.load(Ordering::Relaxed) as f64 * 1e-9
+    }
+
     /// Load clips at it.
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
@@ -471,6 +486,7 @@ struct Voice {
     send: f32,
     out_send: f32,
     duck: f32,
+    begins: f64,
     ears: Ears,
     /// Per ear, the head's shadow.
     shade: [f32; 2],
@@ -504,6 +520,7 @@ impl Default for Voice {
             send: 0.0,
             out_send: 0.0,
             duck: 0.0,
+            begins: 0.0,
             ears: Ears::default(),
             shade: [0.0; 2],
             past: [0.0; PAST],
@@ -539,6 +556,8 @@ pub struct Mixer {
     mono: bool,
     /// 1 as it is placed, 0 both sides alike.
     width: f32,
+    /// Seconds of sound made.
+    clock: f64,
 }
 
 /// Seconds the sides take to come together or apart.
@@ -640,6 +659,9 @@ impl Mixer {
         let stats = &self.stats;
         stats.renders.fetch_add(1, Ordering::Relaxed);
         stats.frames.fetch_add(frames as u64, Ordering::Relaxed);
+        stats
+            .clock
+            .store((self.clock * 1e9) as u64, Ordering::Relaxed);
         stats.last_ns.store(ns, Ordering::Relaxed);
         stats.max_ns.fetch_max(ns, Ordering::Relaxed);
         stats.total_ns.fetch_add(ns, Ordering::Relaxed);
@@ -770,6 +792,7 @@ impl Mixer {
             lowpass_hz: params.lowpass_hz,
             send: params.send,
             duck: params.duck.clamp(0.0, 1.0),
+            begins: params.begins,
             order: self.order,
             ..Voice::default()
         };
@@ -828,8 +851,15 @@ impl Mixer {
         let narrow = if self.mono { 0.0 } else { 1.0 };
         self.width = approach(self.width, narrow, dt / NARROWS_IN);
         let width = self.width;
+        self.clock += f64::from(dt);
         for slot in 0..self.voices.len() {
             if self.voices[slot].id == 0 {
+                continue;
+            }
+            if self.voices[slot].begins >= self.clock {
+                if self.voices[slot].stopping {
+                    self.retire(slot);
+                }
                 continue;
             }
             let bus = self.voices[slot].bus;
@@ -888,7 +918,7 @@ impl Mixer {
                 skip(clip.frames(), &mut v.pos, step, v.looping, n)
             } else {
                 let source = Source {
-                    data: clip.samples(),
+                    data: &clip.0.samples,
                     channels: clip.channels(),
                     frames: clip.frames(),
                     looping: v.looping,
@@ -1002,7 +1032,7 @@ fn hear(v: &mut Voice, from: Ears, dry: &[f32], out: &mut [f32], mut g: Ramp) {
 }
 
 struct Source<'a> {
-    data: &'a [f32],
+    data: &'a [i16],
     channels: usize,
     frames: usize,
     looping: bool,
@@ -1072,6 +1102,15 @@ impl Ramp {
             dr: (end[1] - start[1]) * inv,
         }
     }
+
+    fn times(self, by: f32) -> Ramp {
+        Ramp {
+            gl: self.gl * by,
+            gr: self.gr * by,
+            dl: self.dl * by,
+            dr: self.dr * by,
+        }
+    }
 }
 
 trait Layout {
@@ -1081,7 +1120,7 @@ trait Layout {
         reason = "the mixer's per-sample step, inlined: no struct between"
     )]
     fn add<const F: bool>(
-        data: &[f32],
+        data: &[i16],
         i: usize,
         j: usize,
         t: f32,
@@ -1099,7 +1138,7 @@ struct Downmix;
 impl Layout for Mono {
     #[inline(always)]
     fn add<const F: bool>(
-        data: &[f32],
+        data: &[i16],
         i: usize,
         j: usize,
         t: f32,
@@ -1108,7 +1147,8 @@ impl Layout for Mono {
         frame: &mut [f32],
         g: &Ramp,
     ) {
-        let s = data[i] + (data[j] - data[i]) * t;
+        let (s0, s1) = (f32::from(data[i]), f32::from(data[j]));
+        let s = s0 + (s1 - s0) * t;
         pole::<F>(&mut y[0], s, a);
         frame[0] += y[0] * g.gl;
         frame[1] += y[0] * g.gr;
@@ -1118,7 +1158,7 @@ impl Layout for Mono {
 impl Layout for Stereo {
     #[inline(always)]
     fn add<const F: bool>(
-        data: &[f32],
+        data: &[i16],
         i: usize,
         j: usize,
         t: f32,
@@ -1127,7 +1167,7 @@ impl Layout for Stereo {
         frame: &mut [f32],
         g: &Ramp,
     ) {
-        let (l0, r0, l1, r1) = (data[2 * i], data[2 * i + 1], data[2 * j], data[2 * j + 1]);
+        let [l0, r0, l1, r1] = [2 * i, 2 * i + 1, 2 * j, 2 * j + 1].map(|at| f32::from(data[at]));
         pole::<F>(&mut y[0], l0 + (l1 - l0) * t, a);
         pole::<F>(&mut y[1], r0 + (r1 - r0) * t, a);
         frame[0] += y[0] * g.gl;
@@ -1138,7 +1178,7 @@ impl Layout for Stereo {
 impl Layout for Downmix {
     #[inline(always)]
     fn add<const F: bool>(
-        data: &[f32],
+        data: &[i16],
         i: usize,
         j: usize,
         t: f32,
@@ -1147,7 +1187,7 @@ impl Layout for Downmix {
         frame: &mut [f32],
         g: &Ramp,
     ) {
-        let (l0, r0, l1, r1) = (data[2 * i], data[2 * i + 1], data[2 * j], data[2 * j + 1]);
+        let [l0, r0, l1, r1] = [2 * i, 2 * i + 1, 2 * j, 2 * j + 1].map(|at| f32::from(data[at]));
         let s = 0.5 * ((l0 + (l1 - l0) * t) + (r0 + (r1 - r0) * t));
         pole::<F>(&mut y[0], s, a);
         frame[0] += y[0] * g.gl;
@@ -1161,10 +1201,11 @@ fn run<L: Layout, const F: bool>(
     pos: &mut f64,
     step: f64,
     out: &mut [f32],
-    mut g: Ramp,
+    ramp: Ramp,
     a: f32,
     filter: &mut [f32; 2],
 ) -> bool {
+    let mut g = ramp.times(1.0 / WHOLE);
     let n = out.len() / 2;
     let frames = src.frames;
     let length = frames as f64;
@@ -1258,6 +1299,26 @@ mod tests {
         assert_eq!(mix.active_voices(), 0);
     }
 
+    /// Asked for in two callbacks, they are heard from one.
+    #[test]
+    fn voices_given_a_time_wait_for_it_and_begin_together() {
+        let (mut ctl, mut mix) = setup(8);
+        let clip = dc(48_000, 0.25);
+        let at = VoiceParams::on(Bus::Music).begins(0.1);
+        ctl.play(&clip, at);
+        pull(&mut mix, 1024);
+        ctl.play(&clip, at);
+        let dropped = ctl.play(&clip, at);
+        ctl.stop(dropped, 0.0);
+        assert!((ctl.clock() - 1024.0 / f64::from(RATE)).abs() < 1e-6);
+        let out = pull(&mut mix, 9_600);
+        let first = out.iter().position(|s| *s != 0.0).expect("heard") / 2;
+        let waited = 1024 + first;
+        assert!((4_800 - BLOCK_FRAMES..=4_800).contains(&waited), "{waited}");
+        assert!((out[2 * first] - 0.5).abs() < 1e-6, "both from its start");
+        assert_eq!(mix.active_voices(), 2);
+    }
+
     #[test]
     fn a_loop_keeps_going_until_stopped() {
         let (mut ctl, mut mix) = setup(8);
@@ -1280,7 +1341,7 @@ mod tests {
         let clip = Clip::from_interleaved(1, RATE, &ramp, RATE);
         ctl.play(&clip, VoiceParams::on(Bus::Sfx).pitch(2.0));
         let out = pull(&mut mix, 600);
-        assert!((out[2 * 100] - 0.2).abs() < 1e-5);
+        assert!((out[2 * 100] - 0.2).abs() < 1.0 / WHOLE);
         assert_eq!(out[2 * 550], 0.0, "over after 500 frames");
     }
 
@@ -1353,7 +1414,7 @@ mod tests {
         pull(&mut mix, 100);
         ctl.set_pitch(id, 3.0);
         let out = pull(&mut mix, 200);
-        assert!((out[2 * 100] - 0.4).abs() < 1e-5, "{}", out[2 * 100]);
+        assert!((out[2 * 100] - 0.4).abs() < 1.0 / WHOLE, "{}", out[2 * 100]);
     }
 
     #[test]
@@ -1363,7 +1424,7 @@ mod tests {
         ctl.set_bus_volume(Bus::Master, 0.5, 0.0);
         ctl.play(&dc(48_000, 1.0), VoiceParams::on(Bus::Music).looping());
         let out = pull(&mut mix, 1024);
-        assert!((out[2000] - 0.25).abs() < 1e-6);
+        assert!((out[2000] - 0.25).abs() < 1.0 / WHOLE);
     }
 
     #[test]

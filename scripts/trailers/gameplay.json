@@ -2,7 +2,7 @@
   "out": "trailers-out/last_one_dry_gameplay.mp4",
   "fps": 30,
   "size": [1920, 1080],
-  "music": {"file": "assets/audio/music/iridescent_deep.ogg", "from": 79, "gain_db": 5, "fade_in": 1.0, "fade_out": 3},
+  "music": {"file": "assets/audio/music/last.ogg", "from": 0, "gain_db": -5, "fade_in": 1.0, "fade_out": 3},
   "sounds": [
     {"file": "assets/audio/beds/sea.ogg", "at": 0.3, "gain_db": -17},
     {"file": "assets/audio/ship/horn.wav", "at": 2.2, "gain_db": -9},
