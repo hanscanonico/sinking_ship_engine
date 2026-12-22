@@ -158,6 +158,8 @@ const WATER_F0: f32 = 0.02;
 const POLARISED: f32 = 0.4;
 const POLARISED_FROM: f32 = 0.2;
 const POLARISED_FULL: f32 = 0.55;
+// Through how little and how much light left it is none and whole: nothing is seen in opaque water.
+const POLARISED_CLEAR: vec2<f32> = vec2<f32>(0.1, 0.5);
 // The most water a view is taken to cross, metres: past it only the body shows.
 const WATER_DEEPEST: f32 = 30.0;
 // How far the bent view is followed under the face to find what it sees, at most, metres.
@@ -1309,7 +1311,9 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let nv = max(dot(n, v), 1e-4);
     let lens = select(0.0, THROWN_LENS * smoothstep(THROWN_LENSED.x, THROWN_LENSED.y, length(face.wedge)), thrown);
     let f0 = max(select(WATER_F0, THROWN_F0, thrown), lens);
-    let fv = clear_fresnel(f0, nv, rough) * (1.0 - face.white) * mix(1.0, select(POLARISED, 1.0, thrown), smoothstep(POLARISED_FROM, POLARISED_FULL, nv));
+    let left = smoothstep(POLARISED_CLEAR.x, POLARISED_CLEAR.y, dot(through, vec3<f32>(0.2126, 0.7152, 0.0722)));
+    let polarised = select(mix(1.0, POLARISED, left), 1.0, thrown);
+    let fv = clear_fresnel(f0, nv, rough) * (1.0 - face.white) * mix(1.0, polarised, smoothstep(POLARISED_FROM, POLARISED_FULL, nv));
     let r = reflect(-v, n);
     // No more air than there is water to hold it.
     let milk = face.milk * max(1.0 - exp(-8.0 * max(under, 0.0)), 0.4 * film) * (1.0 - cover);

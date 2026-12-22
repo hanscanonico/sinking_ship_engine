@@ -1,6 +1,6 @@
 # 0350 — The water in her machinery spaces is fouled, and a wader's legs push it harder
 
-Status: accepted (2026-12-22); revises 0223 in those rooms, extends 0312
+Status: accepted (2026-12-22); revised by 0353 (its colour); revises 0223 in those rooms, extends 0312
 
 ## Context
 

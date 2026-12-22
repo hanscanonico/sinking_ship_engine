@@ -1,6 +1,6 @@
 # 0223 — Her water's murk is darker, and it mirrors less looked down on
 
-Status: accepted (2026-12-18); revised by 0350 (in her machinery spaces)
+Status: accepted (2026-12-18); revised by 0350 (in her machinery spaces), 0353 (the mirror of opaque water)
 
 ## Context
 
