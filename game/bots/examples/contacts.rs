@@ -871,6 +871,7 @@ fn share(part: usize, whole: usize) -> f64 {
 }
 
 fn main() {
+    shoal_jobs::give_way();
     let o = options();
     if let Some((at, dir)) = o.trace {
         trace(&o.ships[0], at, dir, &o);

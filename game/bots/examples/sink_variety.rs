@@ -6,6 +6,7 @@ use bots::sink_variety::{census, top_share};
 use shoal_jobs::JobPool;
 
 fn main() {
+    shoal_jobs::give_way();
     let mut ship = "titanic".to_string();
     let mut seeds = 1..=200i64;
     let mut most = 0.4;

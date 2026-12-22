@@ -127,6 +127,7 @@ fn cpu_name() -> String {
 }
 
 fn main() {
+    shoal_jobs::on_any_core();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let option = |name: &str| {
         args.iter()

@@ -49,6 +49,7 @@ impl sim::spread::Spread for PoolPerSeat {
 }
 
 fn main() {
+    shoal_jobs::give_way();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ship = args.first().map_or("titanic", |s| s.as_str());
     let seats: usize = args.get(1).map_or(8, |s| s.parse().unwrap());

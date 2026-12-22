@@ -24,6 +24,7 @@ const BUILD: &str = env!("CARGO_PKG_VERSION");
 const MOST_LINES: i32 = 200;
 
 fn main() {
+    shoal_jobs::give_way();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let path = args.first().expect("a replay file");
     let flag = |name: &str, default: i32| {

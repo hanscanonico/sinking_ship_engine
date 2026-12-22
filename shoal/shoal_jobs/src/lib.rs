@@ -9,11 +9,13 @@
 //! assert_eq!(plans[5], 11);
 //! ```
 
+mod cores;
 mod par;
 mod pool;
 mod scope;
 mod task;
 
+pub use cores::{give_way, on_any_core};
 pub use pool::{JobPool, Priority};
 pub use scope::Scope;
 pub use task::Task;

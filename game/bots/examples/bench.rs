@@ -73,6 +73,7 @@ fn run(ship: &str, seats: usize, ticks: i32, seed: u64, pool: Option<&Arc<JobPoo
 }
 
 fn main() {
+    shoal_jobs::on_any_core();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ship = args.first().map_or("titanic", |s| s.as_str());
     let seats: usize = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(8);
