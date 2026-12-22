@@ -73,7 +73,7 @@ long as a foreground command may: wait for it with `gh pr checks N --watch` in t
 
 CI (`.github/workflows/ci.yml`, Windows and Linux) runs `cargo fmt --all --check`, clippy as
 above, `cargo test --workspace --profile ci` (optimised, debug assertions and overflow checks
-on; in four jobs per system side by side), the quick soak
+on; in four jobs side by side on Linux, five on Windows), the quick soak
 (`cargo run --profile ci -p bots --example soak -- --quick`),
 `python tools/check_gltf.py`, `python tools/comment_blocks.py` (no comment over one line, ADR
 0124; tables, fences, `SAFETY` and licence notices exempt), `python tools/test_looks.py` (Pillow) and
