@@ -1815,7 +1815,7 @@ mod tests {
         let mut last = None::<(f32, f32)>;
         let (mut steps, mut climbed) = (0, 0);
         let (mut fastest_feet, mut fastest_eye) = (0.0f32, 0.0f32);
-        for _ in 0..20 * sim::ticks::Ticks::RATE {
+        for _ in 0..60 * sim::ticks::Ticks::RATE {
             game.step();
             let (then, now) = (&game.then, &game.now);
             for seat in 0..seats {
