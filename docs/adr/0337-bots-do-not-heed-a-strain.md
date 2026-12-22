@@ -17,7 +17,7 @@ the freighter's forecastle house, in 8 matches.
 That house is her last dry room, steep by then and with the water coming in: 9 of the 27 were
 swimming, and 15 on their feet scrambling or out of breath. They were sent off at 1.9 to 5.1 m/s.
 
-Tried on the freighter's 24 matches, a day's changes to the sim earlier: a bot walked out of a
+Tried on the freighter's 24 matches, on the sim as it stood before #360: a bot walked out of a
 burst's reach 1.5 s after it was told, waited short of it, and braced toward it over the last 40%
 of the strain where the room was too short to leave. 31 were thrown, as many as without. It was
 taken back.
