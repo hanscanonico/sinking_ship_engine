@@ -1,6 +1,6 @@
 # 0114 — A build profile for play
 
-Status: accepted (2026-12-12)
+Status: accepted (2026-12-12); revised by 0360
 
 ## Context
 
