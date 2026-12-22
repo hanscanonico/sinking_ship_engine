@@ -154,7 +154,7 @@ def delete(path):
 
     def again(function, at, _):
         try:
-            os.chmod(at, stat.S_IWRITE)
+            os.chmod(at, stat.S_IRWXU)
             function(at)
         except OSError:
             if not os.path.isdir(at):
