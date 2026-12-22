@@ -205,9 +205,26 @@ pub fn readied_figures() -> Arc<Vec<Figure>> {
 }
 
 fn ready_figure(figure: &mut Figure) {
+    dress_figure(figure);
+    crate::figure_bind::settle(figure);
+}
+
+fn dress_figure(figure: &mut Figure) {
     crate::straps::lay_braces(figure);
     figure_shading::ready(figure);
     crate::trimmings::lay(figure);
+}
+
+#[cfg(test)]
+pub fn readied_unbound() -> Vec<Figure> {
+    let baked = figure_library().figures.into_iter();
+    baked
+        .map(|baked| {
+            let mut figure = baked.figure;
+            dress_figure(&mut figure);
+            figure
+        })
+        .collect()
 }
 
 /// Begun ahead of the first match's `People::new`, which waits for what is left.
