@@ -76,7 +76,7 @@ SHOTS = [
     ),
     (
         "titanic-near-seat",
-        ["--ship", "titanic", "--ticks", "300", "--near", "3"],
+        ["--ship", "titanic", "--ticks", "360", "--near", "3"],
         "a person close up",
     ),
     (

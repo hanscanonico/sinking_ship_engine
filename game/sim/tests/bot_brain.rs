@@ -433,6 +433,7 @@ fn reading(brace: f64, charge: f64) -> Arc<BotProfile> {
     profile.brace_read = brace;
     profile.charge_read = charge;
     profile.spar_margin_m = 0.0;
+    profile.throw_read = 0.0;
     Arc::new(profile)
 }
 

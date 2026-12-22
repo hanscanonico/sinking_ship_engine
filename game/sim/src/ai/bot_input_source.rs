@@ -3,6 +3,7 @@
 use crate::ai::bot_brain::BotBrain;
 use crate::ai::bot_floors::BotFloors;
 use crate::ai::bot_profile::BotProfile;
+use crate::ai::bot_temper::BotTemper;
 use crate::ai::bot_view::BotView;
 use crate::ai::walk_graph::WalkGraph;
 use crate::faces::Up;
@@ -42,7 +43,7 @@ impl BotInputSource {
             .graph(Up::Deck as i32, None)
             .borrow()
             .zone_count();
-        let profile = profile.for_ship(zones);
+        let profile = BotTemper::of(config.match_seed, seat).lean(&profile.for_ship(zones));
         let view = BotView::new(seat, Arc::clone(&profile), floors.clone());
         let brain = BotBrain::new(
             seat,

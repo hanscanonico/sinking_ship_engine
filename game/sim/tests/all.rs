@@ -53,6 +53,8 @@ mod bot_profile;
 mod bot_reckoning;
 #[path = "bot_swim.rs"]
 mod bot_swim;
+#[path = "bot_throws.rs"]
+mod bot_throws;
 #[path = "bot_view.rs"]
 mod bot_view;
 #[path = "brawl.rs"]

@@ -39,3 +39,23 @@ so in its commit (ADR 0059).
 cargo run --profile play -p bots --example soak -- --quick      # ~15 s; writes soak-out/report.md, exits 1 on a hard finding or a changed digest
 cargo run --profile play -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64   # the full sweep (over an hour; --memory-gb N, default 8)
 ```
+
+`--tier hard` soaks another tier than the match's own, normal; its digests are held to nothing.
+A bot `hung` by its hands 6 s over a dry floor is a soft finding, as `stuck` is, which counts only
+bots on their feet. Read `panic` too: a tier's data changed under a running soak panics its matches.
+Soak hard too after a change to the bots: a think of 2 ticks sticks where one of 4 does not.
+
+## Rivals: is a change to the bots any better?
+
+`rivals` puts two profiles in one match (CPU, no window), half her seats each, and plays every
+seed again with the sides swapped (ADR 0356). It says each side's share of wins with its error,
+places, knockouts credited, shoves thrown and landed, who was sent into the sea, how often a
+stick turned back on itself (dithering) and the seconds spent in a stand-off. 150 matches tell
+60% from 50%; anything nearer needs more. Two sides alike come out at 50.0% ±0.0: seen where a
+knob was meant to differ, the knob does nothing.
+
+```sh
+cargo run --profile play -p bots --example rivals -- --seeds 1..15 --set back_read=0   # hard, one knob changed, against hard
+cargo run --profile play -p bots --example rivals -- --mine hard --theirs hard@DIR     # against the tiers of another data folder (its fields must be ours)
+cargo run --profile play -p bots --example rivals -- --lone 1 --mine normal            # one normal seat among hard bots
+```

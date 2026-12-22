@@ -2,6 +2,7 @@
 
 use crate::ai::bot_footing::BotFooting;
 use crate::ai::bot_profile::BotProfile;
+use crate::ai::bot_throws::{BotThrows, Struck};
 use crate::ai::bot_view::BotView;
 use crate::ai::snap;
 use crate::ai::walk_graph::WalkGraph;
@@ -40,6 +41,7 @@ pub struct BotTargeting {
     profile: Arc<BotProfile>,
     rules: Arc<BrawlRules>,
     footing: Shared<BotFooting>,
+    throws: BotThrows,
     walk_graph: Shared<WalkGraph>,
     /// Its refuge and highest ground: every match is played for survival (ADR 0056).
     fights: Vec<i32>,
@@ -48,6 +50,8 @@ pub struct BotTargeting {
     /// The seat it holds its shove at, first and last snapshot tick; -1 for none (`spares`).
     sparing: Vec<i32>,
     let_be: IndexMap<i32, i32>,
+    /// The seat it means to pay a shove back, its feud when none is fresh; -1 for none.
+    grudge: i32,
     /// This think's looks round seats: where each stood, and its probes' distances to a drop.
     looked_from: IndexMap<i32, Vec3>,
     looked: IndexMap<i32, Vec<f64>>,
@@ -62,6 +66,7 @@ impl BotTargeting {
         footing: Shared<BotFooting>,
         walk_graph: Shared<WalkGraph>,
     ) -> Self {
+        let surfaces = walk_graph.borrow().surfaces();
         BotTargeting {
             carry: Self::carry_down(&rules, 0.0),
             drop_way: Vec2::ZERO,
@@ -69,6 +74,7 @@ impl BotTargeting {
             seat,
             piece,
             windup_ticks: Ticks::from_seconds(rules.shove_windup),
+            throws: BotThrows::new(seat, piece, Arc::clone(&rules), footing.clone(), surfaces),
             profile,
             rules,
             footing,
@@ -77,6 +83,7 @@ impl BotTargeting {
             holds: false,
             sparing: vec![-1, 0, 0],
             let_be: IndexMap::new(),
+            grudge: -1,
             looked_from: IndexMap::new(),
             looked: IndexMap::new(),
         }
@@ -90,7 +97,7 @@ impl BotTargeting {
         found: &mut WalkSearch,
         pose: &Arc<ShipPose>,
         stakes: Stakes,
-        kept: i32,
+        (kept, feud): (i32, i32),
     ) -> i32 {
         let Stakes {
             perch,
@@ -108,6 +115,12 @@ impl BotTargeting {
         self.looked.clear();
         let my_pos = snap::vec3(me, "pos");
         let tick = snap::int(seen, "tick");
+        self.grudge = feud;
+        let since = tick - snap::int(me, "last_hit_at");
+        if self.profile.grudge_weight > 0.0 && since < Ticks::from_seconds(self.profile.grudge_s) {
+            self.grudge = snap::int(me, "last_hit_by");
+        }
+
         let mut candidates: Vec<Arc<Snapshot>> = Vec::new();
         let mut nearest = f64::INFINITY;
         let mut lowest = f64::INFINITY;
@@ -280,24 +293,26 @@ impl BotTargeting {
             + (SimMath::pow(knock - slowed, 2.0) / (2.0 * stops))
     }
 
+    pub fn lets_be(&mut self, seat: i32, tick: i32) {
+        let release = Ticks::from_seconds(self.profile.spar_release_s);
+        self.let_be.insert(seat, tick + release);
+    }
+
     pub fn let_none_be(&mut self) {
         self.let_be.clear();
         self.sparing[0] = -1;
     }
 
-    /// Held spar_patience_s running, it lets that seat be for spar_release_s.
+    /// Held spar_patience_s, breaks under a second let by, it lets that seat be spar_release_s.
     fn held_fire(&mut self, at_seat: i32, tick: i32) {
-        if self.sparing[0] != at_seat || tick - self.sparing[2] > self.profile.think_period * 2 {
+        if self.sparing[0] != at_seat || tick - self.sparing[2] > Ticks::RATE {
             self.sparing = vec![at_seat, tick, tick];
             return;
         }
 
         self.sparing[2] = tick;
         if tick - self.sparing[1] >= Ticks::from_seconds(self.profile.spar_patience_s) {
-            self.let_be.insert(
-                at_seat,
-                tick + Ticks::from_seconds(self.profile.spar_release_s),
-            );
+            self.lets_be(at_seat, tick);
             self.sparing[0] = -1;
         }
     }
@@ -329,7 +344,11 @@ impl BotTargeting {
                 high = (pose.world_height(pos) - lowest) / (highest - lowest);
             }
 
-            let base_score = ((1.0 - bias) * near) + (bias * high);
+            let mut base_score = ((1.0 - bias) * near) + (bias * high);
+            if snap::int(entry, "seat") == self.grudge {
+                base_score += self.profile.grudge_weight;
+            }
+
             let mut bound = base_score;
             if self.profile.exposure_weight > 0.0 && distance < self.carry * 2.0 {
                 bound += self.profile.exposure_weight;
@@ -433,7 +452,21 @@ impl BotTargeting {
         }
 
         let surface = snap::surface_on(entry, self.piece);
-        let edges: Vec<f64> = {
+        let edges: Vec<f64> = if self.profile.throw_read > 0.0 {
+            // As a shove would send it, over a railing too (BotThrows).
+            let body = Struck {
+                at: pos,
+                surface,
+                guarded: false,
+            };
+            (0..BotFooting::PROBES)
+                .map(BotFooting::probe)
+                .map(|way| {
+                    self.throws
+                        .sent_over(&body, way, self.rules.knockback, pose)
+                })
+                .collect()
+        } else {
             let footing = self.footing.borrow();
             (0..BotFooting::PROBES)
                 .map(|index| {
@@ -465,13 +498,46 @@ impl BotTargeting {
         })
     }
 
+    pub fn anyone_within(&self, seen: &Snapshot, now_pos: Vec3, reach: f64) -> bool {
+        snap::records(seen, "seats").iter().any(|entry| {
+            snap::int(entry, "seat") != self.seat
+                && snap::int(entry, "state") == PlayerBody::Grounded as i32
+                && now_pos.distance_to(snap::vec3(entry, "pos")) < reach
+        })
+    }
+
+    /// Toward the nearest seat within watch_near_m, seen now; zero for none.
+    pub fn nearest_way(&self, seen: &Snapshot, now_pos: Vec3) -> Vec2 {
+        let mut nearest = self.profile.watch_near_m;
+        let mut way = Vec2::ZERO;
+        for entry in snap::records(seen, "seats").iter() {
+            if snap::int(entry, "seat") == self.seat
+                || snap::flag(entry, "out")
+                || snap::int(entry, "state") == PlayerBody::Swimming as i32
+                || entry.contains_key(BotView::REMEMBERED)
+            {
+                continue;
+            }
+
+            let off = snap::vec3(entry, "pos") - now_pos;
+            if off.length() < nearest {
+                nearest = off.length();
+                way = Vec2::new(off.x, off.z);
+            }
+        }
+
+        way
+    }
+
     /// Going at it off the zones it fights over, or before it fights at all.
     pub fn off_perch(&self, entry: Option<&Snapshot>) -> bool {
-        if self.holds {
+        let owed = entry.is_some_and(|entry| snap::int(entry, "seat") == self.grudge);
+        if self.holds && !owed {
             return true;
         }
 
-        !self.fights.is_empty()
+        !owed
+            && !self.fights.is_empty()
             && match entry {
                 None => true,
                 Some(entry) => !self.fights.contains(&self.zone_of(entry)),
