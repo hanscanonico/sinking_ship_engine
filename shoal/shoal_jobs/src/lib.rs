@@ -15,7 +15,7 @@ mod pool;
 mod scope;
 mod task;
 
-pub use cores::{give_way, on_any_core};
+pub use cores::{behind_others, give_way, on_any_core};
 pub use pool::{JobPool, Priority};
 pub use scope::Scope;
 pub use task::Task;
