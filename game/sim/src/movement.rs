@@ -728,7 +728,7 @@ impl Movement {
             {
                 player.pos = from;
                 player.vel = Vec3::new(0.0, player.vel.y, 0.0);
-            } else if self.rules.foot_round > 0.0 && player.body == PlayerBody::Grounded {
+            } else if self.rules.foot_round > 0.0 && player.body != PlayerBody::Swimming {
                 player.pos = Self::put_a_step(player.pos, from, wish);
             }
         }

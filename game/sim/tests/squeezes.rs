@@ -821,19 +821,30 @@ fn parted(apart: f64, round: f64) -> Vec<f64> {
 }
 
 #[test]
-fn a_rail_that_takes_hold_of_a_body_puts_it_out_a_step_a_tick() {
+fn what_takes_hold_of_a_body_puts_it_out_a_step_a_tick() {
     // Stood well within a railing's reach, as a body stepped up under a stair's rail is.
-    let mut made = open_well_layout();
-    made.blockers.clear();
-    made.railings = vec![ShipRailing {
+    let mut railed = open_well_layout();
+    railed.blockers.clear();
+    railed.railings = vec![ShipRailing {
         platform: 0,
         from: Vec2::new(-4.0, 0.0),
         to: Vec2::new(-1.0, 0.0),
     }];
-    let start = Vec3::new(-2.5, 0.0, 0.05);
-    let first = |rules: BrawlRules| {
+    // Fallen within a wall's reach, as past a deck's edge.
+    let walled = layout(
+        &[Rect2::from_xywh(-5.0, -2.0, 5.0, 4.0)],
+        &[0.0],
+        &[Rect2::from_xywh(-4.0, -0.1, 3.0, 0.1)],
+    );
+    let first = |rules: BrawlRules, made: &ShipLayout, body: PlayerBody| {
         let mut sim = sim_under(made.clone(), rules);
-        sims::place(&mut sim, 0, start, 0.0);
+        sims::place(&mut sim, 0, Vec3::new(-2.5, 0.0, 0.05), 0.0);
+        if body == PlayerBody::Airborne {
+            let player = &mut sim.state.seats[0];
+            player.pos.y = 0.5;
+            player.body = body;
+            player.surface = Surfaces::NONE;
+        }
         let mut most: f64 = 0.0;
         for _ in 0..6 {
             let was = sim.state.seats[0].pos;
@@ -843,12 +854,17 @@ fn a_rail_that_takes_hold_of_a_body_puts_it_out_a_step_a_tick() {
         (most, sim.state.seats[0].pos.z)
     };
     let radius = deck::rules().body_radius;
-    let (theirs, _) = first(held_at_once());
-    assert!(theirs > 0.3, "the reference's: at once, {theirs}");
-    let (ours, last) = first(deck::rules());
     let step = sim::movement::Movement::PART_STEP;
-    assert!(ours < step + 1e-6, "a step a tick: {ours}");
-    sims::within(last, radius, PRESSED, "then held whole");
+    for (made, body) in [
+        (&railed, PlayerBody::Grounded),
+        (&walled, PlayerBody::Airborne),
+    ] {
+        let (theirs, _) = first(held_at_once(), made, body);
+        assert!(theirs > 0.3, "{body:?}, the reference's: at once, {theirs}");
+        let (ours, last) = first(deck::rules(), made, body);
+        assert!(ours < step + 1e-6, "{body:?}, a step a tick: {ours}");
+        sims::within(last, radius, PRESSED, "then held whole");
+    }
 }
 
 #[test]
