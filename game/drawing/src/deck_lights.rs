@@ -215,6 +215,11 @@ impl DeckLights {
         }
     }
 
+    /// Never yet shown: a drop in her power before now is not flickered.
+    pub fn forget(&mut self) {
+        *self = DeckLights::new(std::mem::take(&mut self.placed));
+    }
+
     pub fn placed(&self) -> &[Light] {
         &self.placed
     }

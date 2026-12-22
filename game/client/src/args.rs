@@ -142,6 +142,13 @@ const FLAGS: &[Flag] = &[
         "one frame drawn off screen into a PNG, and quit",
     ),
     flag(
+        "--shots",
+        One,
+        "FILE",
+        true,
+        "shots of one ship (--ship) from one launch: a line each, its --shot flags parted by tabs",
+    ),
+    flag(
         "--ticks",
         One,
         "N",
@@ -298,6 +305,7 @@ pub struct Args {
     pub settings: Option<PathBuf>,
     pub frames: Option<u64>,
     pub shot: Option<String>,
+    pub shots: Option<PathBuf>,
     pub ticks: Option<i32>,
     pub outside: bool,
     pub room: Option<String>,
@@ -453,6 +461,7 @@ impl Args {
                 .map(|v| read::<u64>("--frames", &v, "a whole number"))
                 .transpose()?,
             shot: one("--shot"),
+            shots: one("--shots").map(PathBuf::from),
             ticks: one("--ticks")
                 .map(|v| read::<i32>("--ticks", &v, "a whole number"))
                 .transpose()?,
@@ -490,6 +499,34 @@ impl Args {
             return Err("--draft is how a run is recorded: give --record DIR too".into());
         }
         Ok(parsed)
+    }
+
+    /// Drawn off screen, with no window.
+    pub fn stills(&self) -> bool {
+        self.shot.is_some() || self.shots.is_some()
+    }
+
+    /// The shots of `--shots`' file, `listed` its text.
+    #[cfg(feature = "dev")]
+    pub fn shots_of(&self, listed: &str) -> Result<Vec<Args>, String> {
+        let lines = listed.lines().filter(|line| !line.trim().is_empty());
+        let shots = lines
+            .map(|line| {
+                let shot = Args::parse(&line.split('\t').collect::<Vec<_>>())?;
+                if shot.shot.is_none() {
+                    return Err(format!("--shots: no --shot PATH in \"{line}\""));
+                }
+                // The launch's ship is the one its memory was asked for.
+                if shot.ship != self.ship {
+                    return Err(format!("--shots: another ship than --ship's in \"{line}\""));
+                }
+                Ok(shot)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if shots.is_empty() {
+            return Err("--shots: no shot in the file".into());
+        }
+        Ok(shots)
     }
 
     pub fn playtest(&self) -> bool {
@@ -576,6 +613,23 @@ mod tests {
             parsed(line).unwrap_or_else(|why| panic!("{line}: {why}"));
         }
         assert!(parsed("--draft").unwrap_err().contains("--record"));
+    }
+
+    #[cfg(feature = "dev")]
+    #[test]
+    fn shots_are_listed_a_line_each_all_of_one_ship() {
+        let launch = parsed("--shots list.txt --ship tug").unwrap();
+        assert!(launch.stills());
+        let listed =
+            "--shot\ta b.png\t--ship\ttug\t--room\tengine room\n\n--shot\tc.png\t--ship\ttug";
+        let shots = launch.shots_of(listed).unwrap();
+        assert_eq!(shots.len(), 2);
+        assert_eq!(shots[0].shot.as_deref(), Some("a b.png"));
+        assert_eq!(shots[0].room.as_deref(), Some("engine room"));
+        let wrong = |listed: &str| launch.shots_of(listed).unwrap_err();
+        assert!(wrong("--shot\ta.png\t--ship\ttitanic").contains("another ship"));
+        assert!(wrong("--ship\ttug").contains("no --shot"));
+        assert!(wrong("\n").contains("no shot"));
     }
 
     #[test]

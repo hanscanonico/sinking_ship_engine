@@ -488,6 +488,12 @@ impl OceanGpu {
         self.wakes.stirs.extend_from_slice(stirs);
     }
 
+    /// Its foam and wakes: from rest at the next frame.
+    pub fn forget(&self) {
+        self.sim.forget();
+        self.wakes.forget();
+    }
+
     /// Once a frame, before the sea is drawn.
     pub fn simulate(
         &self,

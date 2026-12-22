@@ -10,7 +10,9 @@
 
 Builds the game first, by the `play` profile (ADR 0360: the pictures are `release`'s to the
 pixel), and takes the shots with a copy of it, so building on meanwhile is safe; `--exe PATH`
-takes them with a game already built. Uses the GPU and needs Pillow (tools/requirements.txt).
+takes them with a game already built. A ship's shots come from one launch, which loads her once
+(ADR 0365); one that differs from the baseline is taken again by a launch of its own, and that
+picture is the one kept and compared. Uses the GPU and needs Pillow (tools/requirements.txt).
 --compare-only needs neither the GPU nor the game: it redoes the report from the shots last taken.
 
 The baseline is looks/baseline, tracked in git (its PNGs in LFS), so every checkout compares
@@ -122,23 +124,65 @@ SHOTS = [
 GPU_HELD, GPU_WAIT, GPU_AGAIN = 3, 900, 5
 
 
-def take(exe, name, args, out):
-    path = os.path.join(out, name + ".png")
+def launched(exe, args, timeout):
+    """The game run to its end, once the GPU has a place for it."""
     started = time.time()
     while True:
         run = subprocess.run(
-            [exe, "--shot", path, *args],
+            [exe, *args],
             cwd=ROOT,
             check=False,
             capture_output=True,
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=600,
+            timeout=timeout,
         )
         if run.returncode != GPU_HELD or time.time() - started > GPU_WAIT:
-            break
+            return run
         time.sleep(GPU_AGAIN)
+
+
+def value(args, flag):
+    return args[args.index(flag) + 1] if flag in args else None
+
+
+def ship_and_seats(args):
+    """What a launch is made for: another count of seats makes all its people anew."""
+    return value(args, "--ship"), value(args, "--seats")
+
+
+def take_together(exe, shots, out):
+    """One ship's shots from one launch: how long each took, by name. One missing was not taken
+    (a game from before `--shots`, or one that stopped): it is for `take`."""
+    ship = value(shots[0][1], "--ship")
+    # Those of one moment side by side: the match is made once for them all.
+    shots = sorted(shots, key=lambda s: int(value(s[1], "--ticks") or -1))
+    paths = {name: os.path.join(out, name + ".png") for name, _, _ in shots}
+    for path in paths.values():
+        if os.path.exists(path):
+            os.remove(path)
+    listed = os.path.join(out, "shots.txt")
+    with open(listed, "w", encoding="utf-8") as f:
+        f.writelines("\t".join(["--shot", paths[name], *a]) + "\n" for name, a, _ in shots)
+    before = time.time()
+    try:
+        launched(exe, ["--shots", listed, "--ship", ship], 600 + 60 * len(shots))
+    except subprocess.TimeoutExpired:
+        print(f"the {ship}'s launch went on too long: the rest one by one")
+    took = {}
+    for name, path in paths.items():
+        if os.path.exists(path):
+            done = os.path.getmtime(path)
+            took[name] = f"{done - before:.1f} s"
+            before = done
+    return took
+
+
+def take(exe, name, args, out):
+    path = os.path.join(out, name + ".png")
+    started = time.time()
+    run = launched(exe, ["--shot", path, *args], 600)
     if run.returncode != 0 or not os.path.exists(path):
         tail = "\n".join((run.stdout + run.stderr).strip().splitlines()[-6:])
         return None, f"failed ({run.returncode}): {tail}"
@@ -449,12 +493,20 @@ def main():
         "|---|---:|---:|---:|---|",
     ]
     taken, changed, failed, details = [], 0, 0, []
+    together = {}
+    if not args.compare_only:
+        for ship in dict.fromkeys(ship_and_seats(a) for _, a, _ in shots):
+            hers = [s for s in shots if ship_and_seats(s[1]) == ship]
+            if len(hers) > 1:
+                together |= take_together(exe, hers, now_dir)
     for name, a, _what in shots:
         if args.compare_only:
             path = os.path.join(now_dir, name + ".png")
             path, took = (
                 (path, "kept") if os.path.exists(path) else (None, f"not in {where(now_dir)}")
             )
+        elif name in together:
+            path, took = os.path.join(now_dir, name + ".png"), together[name]
         else:
             path, took = take(exe, name, a, now_dir)
         if path is None:
@@ -472,6 +524,17 @@ def main():
             print(f"{name}: the baseline is an LFS pointer: git lfs pull")
             return 2
         checked = check_shot(name, path, before, args.out, args.tolerance, args.fail, took)
+        if checked.changed and name in together:
+            # Alone, so that what is accepted owes nothing to the shots before it.
+            alone, took = take(exe, name, a, now_dir)
+            if alone is None:
+                failed += 1
+                print(f"{name}: {took}")
+                lines.append(f"| {name} | FAILED | | | {took.splitlines()[-1]} |")
+                continue
+            checked = check_shot(name, path, before, args.out, args.tolerance, args.fail, took)
+            if not checked.changed:
+                print(f"{name}: changed only after its ship's other shots: something of them stays")
         changed += checked.changed
         if checked.say:
             print(checked.say)

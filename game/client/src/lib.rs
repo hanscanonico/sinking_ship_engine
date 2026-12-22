@@ -75,7 +75,6 @@ pub use audio::Recorded;
 use play::Play;
 use shoal_app::AppConfig;
 use shoal_jobs::{JobPool, Priority};
-use shoal_render::Lighting;
 use sim::match_config::MatchConfig;
 use std::sync::Arc;
 
@@ -235,7 +234,7 @@ fn beside_argued(args: &args::Args) -> Option<String> {
     let scripted = args.playtest()
         || args.frames.is_some()
         || args.grab.is_some()
-        || args.shot.is_some()
+        || args.stills()
         || args.record.is_some();
     let wait = args.wait.unwrap_or_default();
     let needs = gpu_lock::needs(args.ship.as_deref());
@@ -286,8 +285,7 @@ pub fn run() {
     let beside = beside_argued(&args);
     #[cfg(not(feature = "dev"))]
     let beside: Option<String> = None;
-    // The window's sun is the settings' time of day unless argued; a shot's 20° unless argued.
-    let sun = args.sun.unwrap_or(20.0);
+    let sun = args.sun.unwrap_or(applied::PLAIN_SUN);
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     // Half the threads at the frame's priority: more held frames back, lower slowed ticks (ADR 0044).
     let bots = (threads / 2).max(1);
@@ -325,10 +323,16 @@ pub fn run() {
     };
     // The flow first, so the first ship is prepared while the window is made; a shot has none.
     let made = std::time::Instant::now();
-    let shot = cfg!(feature = "dev") && args.shot.is_some();
+    let shot = cfg!(feature = "dev") && args.stills();
+    #[cfg(feature = "dev")]
+    let shots = shot.then(|| shot::argued(&args));
     let flow = (!shot).then(|| flow_begun(&args, &mut start));
     let shown = start.first.iter().find_map(flow::Effect::shown).cloned();
-    let config = shown.unwrap_or_else(|| config_argued(&args, flow.as_ref()));
+    #[cfg(feature = "dev")]
+    let first = shots.as_ref().map_or(&args, |shots| &shots[0]);
+    #[cfg(not(feature = "dev"))]
+    let first = &args;
+    let config = shown.unwrap_or_else(|| config_argued(first, flow.as_ref()));
     log::info!("config in {:?}", made.elapsed());
     let mut her = dressing::Her::default();
     if flow.is_some() {
@@ -338,12 +342,7 @@ pub fn run() {
         camera: dressing::outside_camera(&config.ship),
         config,
         pool,
-        // The day's light until a sky is put on it (`Play::light_sky`), exposed as the day's.
-        light: Lighting {
-            local_exposure: applied::local_exposure(Some(drawing::dusk::DAY_LOCAL_EXPOSURE)),
-            white_balance: Some(applied::white_balance(sun)),
-            ..Lighting::from_sun_elevation(sun, 200.0)
-        },
+        light: applied::plain_day(sun),
         her,
         view: match_view::MatchView::new(),
         drawn: Vec::new(),
@@ -387,8 +386,8 @@ pub fn run() {
         intro: None,
     };
     #[cfg(feature = "dev")]
-    if let Some(path) = &args.shot {
-        return shot::shoot(play, &args, path);
+    if let Some(shots) = &shots {
+        return shot::shoot(play, shots);
     }
     // As the settings have it from the start, the wordmark on it meanwhile (ADR 0091).
     let (fullscreen, splash) = play.flow.as_ref().map_or((false, None), |flow| {

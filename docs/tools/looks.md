@@ -8,7 +8,11 @@ accepted shots with the change they show. A changed shot gets a line (pixels off
 max delta, regions) and a close-up, `looks-out/close/NAME.png`: baseline | new | diff, at most
 1200 px wide; look at that first, not the full frames. It builds the game first (`play`: the
 pictures are `release`'s to the pixel, ADR 0360) and runs a copy, so you may build on meanwhile;
-`--exe PATH` takes the shots with a game already built, such as `main`'s.
+`--exe PATH` takes the shots with a game already built, such as `main`'s. A ship's shots come from
+one launch (`--shots`, ADR 0365), some three minutes for all 19; one that changed is taken again
+alone, and that is the picture compared and accepted. `changed only after its ship's other shots`
+says something new is kept from frame to frame: have `Renderer::forget_frames`,
+`Dressing::forget` or `People::forget` forget it.
 
 ```sh
 python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m" (a shot waits while the GPU has no place left)

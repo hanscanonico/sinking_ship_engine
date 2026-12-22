@@ -66,6 +66,18 @@ impl Hanging {
         }
     }
 
+    /// Hung still, her motion so far unfelt.
+    #[cfg(feature = "dev")]
+    pub fn forget(&mut self) {
+        for lamp in &mut self.lamps {
+            lamp.swing = lamp.pendant.swing();
+            lamp.near = false;
+            lamp.turn = Quat::IDENTITY;
+        }
+        self.felt = Felt::default();
+        self.cursor = 0;
+    }
+
     /// None casts a shadow: each hangs about a light. On the render thread.
     pub fn sew(
         r: &mut Renderer,

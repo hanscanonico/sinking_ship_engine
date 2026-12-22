@@ -53,6 +53,13 @@ impl Lamps {
         photometry::shown_power(self.lamps.power(index), mains) as usize
     }
 
+    #[cfg(feature = "dev")]
+    pub fn forget(&mut self) {
+        self.lamps.forget();
+        self.drawn_from.fill(Vec3::ZERO);
+        self.drawn_version.fill(0);
+    }
+
     pub fn tick(&mut self, pose: &ShipPose, seconds: f64) {
         self.lamps.show(pose, Some(seconds));
     }

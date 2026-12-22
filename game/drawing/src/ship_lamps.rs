@@ -247,6 +247,22 @@ struct State {
     version: u64,
 }
 
+impl State {
+    const UNSHOWN: State = State {
+        set: -1,
+        shown: Power::Dark,
+        was: Power::Dark,
+        dropped: f64::NEG_INFINITY,
+        cell: -2,
+        own: CellMap::NONE,
+        on: false,
+        down_on: false,
+        shadow: false,
+        drawn_at: Quat::IDENTITY,
+        version: 0,
+    };
+}
+
 #[derive(Default)]
 struct Scratch {
     near: Vec<(f64, usize)>,
@@ -358,17 +374,8 @@ impl ShipLamps {
                     },
                 });
                 states.push(State {
-                    set: -1,
-                    shown: Power::Dark,
-                    was: Power::Dark,
-                    dropped: f64::NEG_INFINITY,
-                    cell: -2,
                     own: own_cell(&layout, listing.get(room.name.as_str()), place),
-                    on: false,
-                    down_on: false,
-                    shadow: false,
-                    drawn_at: Quat::IDENTITY,
-                    version: 0,
+                    ..State::UNSHOWN
                 });
             }
         }
@@ -393,6 +400,26 @@ impl ShipLamps {
             turned_redraws: 0,
             redraws: 0,
         }
+    }
+
+    /// As planned, never yet shown, seen or shaded: a drop in her power before now is not flickered.
+    pub fn forget(&mut self) {
+        for state in &mut self.states {
+            *state = State {
+                own: state.own,
+                ..State::UNSHOWN
+            };
+        }
+        self.in_reach.clear();
+        self.shares.clear();
+        self.seen.clear();
+        self.sees = (Vec::new(), 0.0);
+        self.looks_back = (false, 0.0);
+        self.mirrored.clear();
+        self.shadowed.clear();
+        self.shaded_from = Vec3::INF;
+        self.shaded_lit = false;
+        self.showed = false;
     }
 
     pub fn lamps(&self) -> &[Lamp] {

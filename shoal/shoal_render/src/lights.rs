@@ -234,6 +234,12 @@ pub struct LightEye<'a> {
 }
 
 impl LightsGpu {
+    /// Every kept shadow, and whose turn it is.
+    pub fn forget(&mut self) {
+        self.slots.fill(None);
+        self.frame_no = 0;
+    }
+
     pub fn new(device: &wgpu::Device, instances: &wgpu::Buffer) -> Self {
         let storage = |label, size: u64, extra: wgpu::BufferUsages| {
             device.create_buffer(&wgpu::BufferDescriptor {

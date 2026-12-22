@@ -169,13 +169,18 @@ pub(crate) struct ExposureGpu {
     pub balance: Option<WhiteBalance>,
 }
 
+/// The state before anything is metered.
+fn unmetered() -> [f32; 4] {
+    let ev = 13.0;
+    [ev100_to_exposure(ev), ev, 0.0, 0.0]
+}
+
 impl ExposureGpu {
     pub fn new(device: &wgpu::Device, hdr: &wgpu::TextureView, w: u32, h: u32) -> Self {
         use wgpu::util::DeviceExt;
-        let ev = 13.0f32;
         let state = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("exposure state"),
-            contents: bytemuck::cast_slice(&[ev100_to_exposure(ev), ev, 0.0, 0.0]),
+            contents: bytemuck::cast_slice(&unmetered()),
             usage: wgpu::BufferUsages::STORAGE
                 | wgpu::BufferUsages::COPY_DST
                 | wgpu::BufferUsages::COPY_SRC,
@@ -296,6 +301,11 @@ impl ExposureGpu {
             &self.params,
         );
         self.size = (w, h);
+    }
+
+    pub fn forget(&mut self, queue: &wgpu::Queue) {
+        queue.write_buffer(&self.state, 0, bytemuck::cast_slice(&unmetered()));
+        self.snap = true;
     }
 
     /// Before the frame: a fixed exposure is written from the CPU.

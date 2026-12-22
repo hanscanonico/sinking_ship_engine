@@ -116,6 +116,23 @@ impl Dressing {
         }
     }
 
+    /// What eases from frame to frame, as before the first.
+    #[cfg(feature = "dev")]
+    pub fn forget(&mut self) {
+        if let Some(lights) = &mut self.lights {
+            lights.forget();
+        }
+        if let Some(swinging) = &mut self.swinging {
+            swinging.forget();
+        }
+        if let Some(mirrors) = &mut self.mirrors {
+            mirrors.forget();
+        }
+        if let Some(aloft) = &mut self.aloft {
+            aloft.forget();
+        }
+    }
+
     /// Her walls under pressure, before her frame.
     pub fn bow_walls(&mut self, r: &mut Renderer, bursting: &Bursting) {
         if let Some(bursts) = &mut self.bursts {

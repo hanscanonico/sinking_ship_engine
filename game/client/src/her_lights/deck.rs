@@ -177,6 +177,11 @@ impl DeckLamps {
         self.lights.placed().len()
     }
 
+    #[cfg(feature = "dev")]
+    pub fn forget(&mut self) {
+        self.lights.forget();
+    }
+
     /// Which her power still lights, flickering as it drops.
     pub fn tick(&mut self, pose: &ShipPose, seconds: f64) {
         self.lights.show(pose, Some(seconds));

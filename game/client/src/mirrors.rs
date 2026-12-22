@@ -181,6 +181,11 @@ impl Mirrors {
         self.mirrored.get(&space).map_or(&[], |rooms| rooms)
     }
 
+    #[cfg(feature = "dev")]
+    pub fn forget(&mut self) {
+        self.first = None;
+    }
+
     /// The planes of the eye's space whose glass fills most of its sight, the most first.
     pub fn shown(
         &mut self,

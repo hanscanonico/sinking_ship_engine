@@ -355,6 +355,10 @@ impl Wakes {
         &self.view_uniform
     }
 
+    pub fn forget(&self) {
+        self.kept().last = None;
+    }
+
     fn kept(&self) -> MutexGuard<'_, Kept> {
         self.kept.lock().unwrap_or_else(|e| e.into_inner())
     }

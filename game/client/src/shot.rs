@@ -1,11 +1,13 @@
-//! `--shot PATH` (ADR 0058, dev only): a still drawn without a window, as `tools/looks.py` takes.
+//! Stills drawn without a window (dev only): `--shot PATH` (ADR 0058), `--shots FILE` (ADR 0365).
 
 use crate::args::Args;
 use crate::her_frame::{self, Moment};
 use crate::match_loop::{Between, Shown};
 use crate::match_start::{Hookup, MatchStart, Order};
+use crate::match_view::MatchView;
 use crate::play::Play;
-use crate::{crash, sinking, spray, view};
+use crate::{applied, config_argued, crash, sinking, spray, view};
+use drawing::dusk::TimeOfDay;
 use glam::Vec3;
 use shoal_render::{Camera, OceanSettings, Renderer};
 use std::sync::Arc;
@@ -14,30 +16,83 @@ use std::time::Duration;
 /// Some 5 s on an idle machine, over 30 beside builds and soaks.
 const SETTLED_WITHIN: Duration = Duration::from_secs(300);
 
-pub fn shoot(mut play: Play, args: &Args, path: &str) {
+/// One at least.
+pub fn argued(args: &Args) -> Vec<Args> {
+    let Some(file) = &args.shots else {
+        return vec![args.clone()];
+    };
+    std::fs::read_to_string(file)
+        .map_err(|why| format!("--shots {}: {why}", file.display()))
+        .and_then(|listed| args.shots_of(&listed))
+        .unwrap_or_else(|why| crash::fatal(&why))
+}
+
+/// `play` made for the first of `shots`.
+pub fn shoot(mut play: Play, shots: &[Args]) {
     let ctx = shoal_render::GpuContext::with_options(None, crate::dev::gpu_options())
         .unwrap_or_else(|e| crate::crash::fatal(&format!("--shot: {e}")));
     let pool = shoal_render::pool_per_core();
     let config = crate::dev::renderer_config();
     let mut r = Renderer::with_config(ctx, 1600, 900, pool, &config);
     r.ocean = Some(OceanSettings::default());
-    r.debug_view = args.view.unwrap_or_default();
-    let config = Arc::clone(&play.config);
-    play.her.dress_now(&mut r, &config, &play.pool);
-    play.camera = crate::dressing::outside_camera(&config.ship);
-    if let Some(ticks) = args.ticks {
-        step_to(&mut play, args, ticks);
+    let mut last = None;
+    for args in shots {
+        stage(&mut play, &mut r, args, last);
+        take(&mut play, &mut r, args);
+        last = Some(args);
     }
+}
+
+/// Her and the match at `args`' moment, kept from the `last` shot where it is the same one.
+fn stage(play: &mut Play, r: &mut Renderer, args: &Args, last: Option<&Args>) {
+    let config_of = |args: &Args| (args.seed, args.seats);
+    let moment_of = |args: &Args| (config_of(args), args.seat, args.ticks);
+    if last.is_some_and(|last| config_of(last) != config_of(args)) {
+        play.config = config_argued(args, None);
+    }
+    r.forget_frames();
+    play.her.worn.forget();
+    if let Some(people) = &mut play.her.people {
+        people.forget();
+    }
+    let game = play.view.game.take();
+    play.view = MatchView::new();
+    play.opening = None;
+    if last.is_some_and(|last| moment_of(last) == moment_of(args)) {
+        play.view.game = game;
+    } else {
+        let config = Arc::clone(&play.config);
+        play.her.dress_now(r, &config, &play.pool);
+        if let Some(ticks) = args.ticks {
+            step_to(play, args, ticks);
+        }
+    }
+    play.light_lamps();
+    // A camera not at the seat's eyes draws the seat whole, not its arms.
+    play.view.free =
+        args.ticks.is_none() || args.outside || args.room.is_some() || args.near.is_some();
+    play.camera = crate::dressing::outside_camera(&play.config.ship);
+    play.sun = args.sun.unwrap_or(applied::PLAIN_SUN);
+    play.light = applied::plain_day(play.sun);
+    play.mains = 1.0;
+    play.time_argued = args.time;
+    play.sky = applied::Sun::new(args.time.unwrap_or(TimeOfDay::Afternoon), args.sun);
+}
+
+fn take(play: &mut Play, r: &mut Renderer, args: &Args) {
+    let path = args.shot.as_deref().expect("a shot's path");
+    r.debug_view = args.view.unwrap_or_default();
     // Only with `--time`: the shots without it keep their 20°, and her panes and deck lamps dark.
     play.lit_shown = play.time_argued.is_some();
     if play.lit_shown {
         play.light_sky(0.0);
     }
-    play.expose(&mut r);
+    play.expose(r);
     play.follow(0.0);
-    place_eye(&mut play, args);
+    place_eye(play, args);
     play.fit_lens(1600.0 / 900.0);
     let (mut drawn, mut lit, mut grains) = (Vec::new(), Vec::new(), Vec::new());
+    r.set_foam_patches(&[]);
     if let (Some(view), Some(game)) = (&mut play.her.sinking, &play.view.game) {
         // Her pieces' bodies are built beside the shot, and one without them is another picture.
         let eye = sinking::eye(play.camera.position, play.camera.forward(), None);
@@ -47,7 +102,7 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
             lit.clear();
             grains.clear();
             view.frame(
-                &mut r,
+                r,
                 Between {
                     then: &game.now,
                     now: &game.now,
@@ -82,21 +137,21 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
     let mut frame = play.her_frame(Moment::Still, None);
     frame.items.extend(drawn);
     let seconds = r.time;
-    play.fly(&mut r, seconds, 0.0, &mut frame.items, &mut grains);
+    play.fly(r, seconds, 0.0, &mut frame.items, &mut grains);
     if let Some(spray) = &mut play.her.spray {
-        spray.show(&mut r, &grains);
+        spray.show(r, &grains);
     }
     play.her.worn.log_counts();
-    her_frame::apply(&mut r, &frame, &lit, &mut play.light);
+    her_frame::apply(r, &frame, &lit, &mut play.light);
     let seconds = play
         .view
         .game
         .as_ref()
         .map_or(0.0, |g| g.now.tick as f32 / 30.0);
-    play.pose_people(&mut r, seconds);
+    play.pose_people(r, seconds);
     if args.spray {
         let spray = play.her.spray.as_mut().expect("the spray");
-        spray.show(&mut r, &spray::sampler(&play.camera));
+        spray.show(r, &spray::sampler(&play.camera));
         r.set_foam_patches(&[spray::foam_sampler(&play.camera)]);
     }
     let mut overlay = crate::overlay::Overlay::new();
@@ -138,10 +193,7 @@ fn step_to(play: &mut Play, args: &Args, ticks: i32) {
         game.now.tick,
         game.now.pose.transform.origin
     );
-    // A camera not at the seat's eyes draws the seat whole, not its arms.
-    play.view.free = args.outside || args.room.is_some() || args.near.is_some();
     play.view.game = Some(Shown::of(&game));
-    play.light_lamps();
 }
 
 fn place_eye(play: &mut Play, args: &Args) {
