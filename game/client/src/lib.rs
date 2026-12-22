@@ -238,7 +238,8 @@ fn beside_argued(args: &args::Args) -> Option<String> {
         || args.shot.is_some()
         || args.record.is_some();
     let wait = args.wait.unwrap_or_default();
-    let beside = gpu_lock::take(scripted, args.alone, args.replay.is_some(), wait)
+    let needs = gpu_lock::needs(args.ship.as_deref());
+    let beside = gpu_lock::take(scripted, args.alone, args.replay.is_some(), needs, wait)
         .or_else(|| args.unseen.then(|| "--unseen".to_string()))?;
     shoal_jobs::give_way();
     let text = format!(
