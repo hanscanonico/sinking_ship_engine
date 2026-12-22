@@ -411,6 +411,10 @@ const WHITEWATER: vec3<f32> = vec3<f32>(0.80, 0.84, 0.84);
 // Light lost a metre from which water stains its foam and by which it has, and a thin one's share.
 const STAINS: vec2<f32> = vec2<f32>(0.8, 2.6);
 const STAINED: vec2<f32> = vec2<f32>(0.7, 0.4);
+// How much a slope of murky water darkens or lights its body looked down on, at most each.
+const MURK_SHAPES: f32 = 3.4;
+const MURK_SHAPED: vec2<f32> = vec2<f32>(0.22, 0.35);
+const MURK_ASIDE: f32 = 0.6;
 // A fall's strands: the picture's tile across (m) and down (s of falling), then the finer ones'.
 const STRANDS: vec2<f32> = vec2<f32>(0.62, 1.9);
 const STRANDS_FINE: vec2<f32> = vec2<f32>(0.23, 0.9);
@@ -1333,8 +1337,13 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     // Foam is made of the water it lies on: murky water's is stained, thin foam's more than heaped.
     let own_hue = scatter / max(max(scatter.r, max(scatter.g, scatter.b)), 1e-4);
     let heaped = smoothstep(0.4, 0.95, face.white);
-    let stain = mix(vec3<f32>(1.0), own_hue * 0.85, smoothstep(STAINS.x, STAINS.y, absorb.g) * mix(STAINED.x, STAINED.y, heaped));
-    let body = scatter * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief) + MILK * milk) * stain;
+    let murky = smoothstep(STAINS.x, STAINS.y, absorb.g);
+    let stain = mix(vec3<f32>(1.0), own_hue * 0.85, murky * mix(STAINED.x, STAINED.y, heaped));
+    // The side of a wave turned to the eye shows its murk, the other hides it: flat, none is seen.
+    let across = cross(v, geo);
+    let eyeward = normalize(cross(geo, across) + across * MURK_ASIDE + vec3<f32>(1e-6, 0.0, 0.0));
+    let shaped = 1.0 + murky * clamp(MURK_SHAPES * nv * dot(n - geo, eyeward), -MURK_SHAPED.x, MURK_SHAPED.y);
+    let body = scatter * shaped * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief) + MILK * milk) * stain;
     let sun = clear_sun(i.world, geo, i.view_z);
     let l = normalize(g.sun_dir.xyz);
     let room = clear_room(i.world, geo, r, inside);
