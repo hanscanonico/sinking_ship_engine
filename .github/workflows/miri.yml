@@ -1,0 +1,35 @@
+name: miri
+# Only when what it reads changes (ADR 0345): shoal_jobs has no dependency, and its four jobs were a
+# third of CI's machine time on every other change.
+on:
+  push:
+    branches: [main]
+    paths:
+      - shoal/shoal_jobs/**
+      - .github/workflows/miri.yml
+  pull_request:
+    paths:
+      - shoal/shoal_jobs/**
+      - .github/workflows/miri.yml
+  workflow_dispatch:
+concurrency:
+  group: miri-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  # Four seeds side by side: four of Miri's thread schedules instead of one, and the longest
+  # test (rapid_fork_join_does_not_lose_wakeups, ~10 min alone) a quarter of its rounds in each.
+  miri:
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [0, 1, 2, 3]
+    runs-on: ubuntu-latest
+    env:
+      MIRIFLAGS: -Zmiri-seed=${{ matrix.seed }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal --component miri,rust-src
+      - run: cargo +nightly miri setup
+      # The pool's unsafe under Miri. Not tests/determinism.rs (hours under Miri).
+      - run: cargo +nightly miri test -p shoal_jobs --lib --test pool

@@ -78,9 +78,10 @@ on; in four jobs per system side by side), the quick soak
 0124; tables, fences, `SAFETY` and licence notices exempt), `python tools/test_looks.py` (Pillow) and
 `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`; beside it, `python tools/lint.py
 --strict` (ADR 0075: ruff on `tools/`, typos, actionlint, shellcheck, PSScriptAnalyzer, the
-Markdown's links, no `shoal/*` crate depending on a `game/*` one, cargo-machete), Miri on
-`shoal_jobs`'s unit and pool tests (four seeds side by side) and `cargo deny check` (licences,
-advisories: `deny.toml`). A lint silenced in Rust says why, as `#[expect(lint, reason = "…")]`
+Markdown's links, no `shoal/*` crate depending on a `game/*` one, cargo-machete) and
+`cargo deny check` (licences, advisories: `deny.toml`). Miri on `shoal_jobs`'s unit and pool tests
+(four seeds side by side) is a workflow of its own, run when that crate changes (ADR 0345). A lint
+silenced in Rust says why, as `#[expect(lint, reason = "…")]`
 (`#[allow]` only where some build has nothing to silence); a word typos takes for a slip goes
 in `typos.toml`. Rust is pinned in `rust-toolchain.toml` (CI
 takes it from there): a newer one goes in there and in Cargo.toml's `rust-version` together,

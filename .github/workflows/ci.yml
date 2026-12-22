@@ -141,24 +141,6 @@ jobs:
       - if: matrix.part == 'game'
         run: cargo run --profile ci -p bots --example soak -- --quick
 
-  # Four seeds side by side: four of Miri's thread schedules instead of one, and the longest
-  # test (rapid_fork_join_does_not_lose_wakeups, ~10 min alone) a quarter of its rounds in each.
-  miri:
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        seed: [0, 1, 2, 3]
-    runs-on: ubuntu-latest
-    env:
-      MIRIFLAGS: -Zmiri-seed=${{ matrix.seed }}
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install nightly --profile minimal --component miri,rust-src
-      - run: cargo +nightly miri setup
-      # The pool's unsafe under Miri. Not tests/determinism.rs (hours under Miri).
-      - run: cargo +nightly miri test -p shoal_jobs --lib --test pool
-
   # What is not Rust (ADR 0075): the Python tools (ruff), spelling (typos), this file
   # (actionlint), the sh and PowerShell scripts (shellcheck, PSScriptAnalyzer), the Markdown's
   # links (lychee), the engine free of the game, no unused dependency (cargo-machete).
