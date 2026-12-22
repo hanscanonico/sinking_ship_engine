@@ -26,7 +26,10 @@ pub fn give_way() {
 }
 
 /// Whether what is at normal priority goes before this process, or beside it.
-#[cfg_attr(not(windows), allow(unused_variables))]
+#[cfg_attr(
+    not(windows),
+    expect(unused_variables, reason = "only Windows is asked")
+)]
 pub fn behind_others(behind: bool) {
     #[cfg(windows)]
     {
