@@ -22,7 +22,7 @@
 //! --cold                her shapes built by their first readers, on their ticks, not ahead
 //! --accept              this run's digests become the baseline's
 //! hard: non_finite left_world off_floor outside_hull knockouts unended panic leak replay
-//! soft: stuck eye_in_solid thrown (ADR 0054, 0278). Exits 1 on a hard finding, or CHANGED unless --accept.
+//! soft: stuck hung eye_in_solid thrown (ADR 0054, 0278). Exits 1 on a hard finding, or CHANGED unless --accept.
 //! ```
 
 use bots::checks;
@@ -37,12 +37,15 @@ use sim::input_source::InputSource;
 use sim::match_config::MatchConfig;
 use sim::match_runner::MatchRunner;
 use sim::match_setup::{MatchSetup, Warm};
+use sim::match_sim::MatchSim;
 use sim::player_state::PlayerBody;
+use sim::player_state::PlayerState;
 use sim::replayed::{ReplayedMatch, Verdict};
 use sim::ship_pose::ShipPose;
 use sim::snapshot_digest::Checkpoint;
 use sim::snapshot_field::Snapshot;
 use sim::spread::{SeatSlot, Spread};
+use sim::surfaces::Surfaces;
 use sim::ticks::Ticks;
 use sim::transform3d::Transform3D;
 use sim::vec2::Vec2;
@@ -626,6 +629,8 @@ struct Watch {
     grounded: i32,
     /// Ticks steeper than a body grips (SeatRules): it slides, then walks only along its corner.
     steep: i32,
+    /// Ticks on end hung by its hands with a dry floor under its feet.
+    hung: i32,
     intents: [i32; Intent::COUNT as usize],
     /// Where it stood a tick ago: its place, speed, piece, frame and body.
     last: Option<(Vec3, Vec3, i32, i32, PlayerBody)>,
@@ -640,6 +645,7 @@ impl Watch {
             asked: 0,
             grounded: 0,
             steep: 0,
+            hung: 0,
             intents: [0; Intent::COUNT as usize],
             last: None,
         }
@@ -654,6 +660,19 @@ impl Watch {
         self.steep = 0;
         self.intents = [0; Intent::COUNT as usize];
     }
+}
+
+const HUNG_SECONDS: i32 = 6;
+
+fn hangs_over_a_dry_floor(sim: &MatchSim, pose: &Arc<ShipPose>, p: &PlayerState) -> bool {
+    if !p.is_hanging() || p.is_climbing() || p.body != PlayerBody::Airborne {
+        return false;
+    }
+
+    let surfaces = sim.surfaces.borrow();
+    let under = surfaces.landing(p.pos, Surfaces::NONE);
+    under != Surfaces::NONE
+        && pose.of_piece(p.piece).water_height(p.pos) < surfaces.height_at(under, p.pos)
 }
 
 /// Degrees, of the floors a seat stands on in its frame, as Faces.Framed reads the pose.
@@ -772,6 +791,25 @@ impl Checker {
                         ),
                     });
                 }
+            }
+
+            w.hung = if hangs_over_a_dry_floor(sim, &pose, p) {
+                w.hung + 1
+            } else {
+                0
+            };
+            if w.hung == HUNG_SECONDS * Ticks::RATE {
+                out.add(Finding {
+                    kind: "hung",
+                    hard: false,
+                    tick,
+                    seat,
+                    detail: format!(
+                        "by its hands {HUNG_SECONDS} s over a dry floor; does={:?} {}",
+                        seen[i].does,
+                        checks::place(&sim.config, p)
+                    ),
+                });
             }
 
             // Stuck: grounded, asking to walk, going nowhere.

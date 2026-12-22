@@ -2,7 +2,8 @@
 
 use crate::common;
 
-use common::{deck, matches, sims};
+use common::bots::BotMatch;
+use common::{bots, deck, matches, sims};
 use sim::hang_holds::HangHolds;
 use sim::input_frame::InputFrame;
 use sim::match_sim::MatchSim;
@@ -13,6 +14,7 @@ use sim::sim_math::SimMath;
 use sim::ticks::Ticks;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
+use std::sync::Arc;
 
 const GRAB: i32 = InputFrame::GRAB;
 
@@ -462,4 +464,41 @@ fn a_falling_seat_hangs_from_no_edge_with_a_floor_under_its_hands() {
     assert_eq!(player.body, PlayerBody::Grounded, "it lands instead");
     assert_eq!(player.surface, step_down);
     assert_eq!(player.pos.y, low);
+}
+
+/// Hung in the tug's stairwell under a wall, a bot stayed till its arms ran dry, 15 s.
+#[test]
+fn a_bot_with_no_way_up_from_its_hold_drops_to_the_floor_under_it() {
+    let mut layout = deck::layout("flat_deck");
+    layout.blockers.push(sim::ShipBlocker {
+        area: Rect2::from_xywh(-14.0, 3.0, 28.0, 0.5),
+        top: 2.5,
+        ..sim::ShipBlocker::default()
+    });
+    layout.platforms.push(ShipPlatform {
+        area: Rect2::from_xywh(5.0, 4.05, 6.0, 2.0),
+        height: -1.3,
+        ..layout.platforms[0].clone()
+    });
+    let mut sim = sims::sim(1, Some(sims::tilted(0.0, 0.0)), Some(layout));
+    sims::fly(
+        &mut sim,
+        0,
+        Vec3::new(8.0, -0.2, 4.5),
+        Vec3::new(0.0, -1.0, 0.0),
+    );
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    assert!(sim.state.seats[0].is_hanging());
+
+    let mut hung = BotMatch::new(sim, Arc::new(bots::tier("hard")));
+    assert!(
+        hung.until(4.0, |sim| !sim.state.seats[0].is_hanging()),
+        "it hung on"
+    );
+    for _ in 0..Ticks::RATE {
+        hung.step();
+        assert!(!hung.seat().is_hanging(), "it caught the same hold again");
+    }
+
+    assert_eq!(hung.seat().body, PlayerBody::Grounded);
 }

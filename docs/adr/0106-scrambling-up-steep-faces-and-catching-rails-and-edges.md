@@ -1,6 +1,6 @@
 # 0106 — Scrambling up steep faces, and catching railings and deck edges
 
-Status: accepted (2026-12-11)
+Status: accepted (2026-12-11); revised by 0356
 
 ## Context
 

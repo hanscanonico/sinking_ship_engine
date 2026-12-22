@@ -144,6 +144,8 @@ pub struct BotBrain {
     wriggle: Vec2,
     wriggle_left: i32,
     wriggled: i32,
+    /// Where, standing, it last pushed off an edge and got nowhere.
+    pinned_at: Vec3,
     /// Ticks braced on end at a seat that throws nothing, and those left of its rest from it.
     braced: i32,
     brace_rest: i32,
@@ -162,6 +164,11 @@ pub struct BotBrain {
     let_go: bool,
     /// Hand over hand along a level hold for room to pull up (ADR 0106): 1 or -1, turned at its end.
     along_way: f64,
+    /// Since when it hangs off her, and the tick before the last: -1 for not.
+    hung_since: i32,
+    hung_at: i32,
+    /// When it last let go of a hold off her, -1 for never: it catches none for a while.
+    dropped_at: i32,
     /// When a spar's shove leaves its windup, -1 for none: its look is held till then.
     aims_until: i32,
     windup_ticks: i32,
@@ -436,6 +443,7 @@ impl BotBrain {
             wits: 1.0,
             sends_way: Vec2::ZERO,
             wriggle: Vec2::ZERO,
+            pinned_at: Vec3::INF,
             wriggle_left: 0,
             wriggled: 0,
             braced: 0,
@@ -450,6 +458,9 @@ impl BotBrain {
             handed_at: -1,
             let_go: false,
             along_way: 1.0,
+            hung_since: -1,
+            hung_at: -1,
+            dropped_at: -1,
             aims_until: -1,
             windup_ticks,
             kick_until: -1,
@@ -694,7 +705,7 @@ impl BotBrain {
             self.wriggle_left -= 1;
         } else if self.stuck * self.profile.think_period >= Self::WRIGGLE_TICKS
             && steer.move_ != Vec2::ZERO
-            && self.does != Intent::Ride
+            && (self.does != Intent::Ride || self.rode_from == Vec3::INF)
         {
             let turn = Self::WRIGGLES[self.wriggled as usize % Self::WRIGGLES.len()];
             let more = SimMath::min_i32(self.wriggled, 6) * Self::WRIGGLE_MORE;
@@ -913,7 +924,7 @@ impl BotBrain {
                 .grab(seen, me, now_pos, self.look, &surfaces, tick);
         }
 
-        if grab == 0 && self.catches(seen, me, mark, now_pos, pose) {
+        if grab == 0 && self.catches(seen, me, mark, now_pos, pose, tick) {
             // Sliding or falling at the water or an edge, a hold in reach (ADR 0106).
             return self.hand_press(seen, tick, false);
         }
@@ -977,6 +988,7 @@ impl BotBrain {
         mark: Option<&Snapshot>,
         now_pos: Vec3,
         pose: &Arc<ShipPose>,
+        tick: i32,
     ) -> bool {
         if !self.rules.scramble_and_hang || snap::int(seen, "tick") <= self.handed_at {
             return false;
@@ -991,6 +1003,7 @@ impl BotBrain {
 
         let loose = if aloft {
             !snap::flag(me, "jumped")
+                && (self.dropped_at < 0 || tick - self.dropped_at > Ticks::RATE)
         } else {
             state == PlayerBody::Grounded as i32
                 && Vec2::new(vel.x, vel.z).length() >= self.rules.hang_slide
@@ -1036,6 +1049,15 @@ impl BotBrain {
         InputFrame::GRAB
     }
 
+    /// Ticks hung with no way up found, over a floor it may as well drop to.
+    const HANG_MOST: i32 = Ticks::RATE * 5 / 2;
+
+    fn over_a_dry_floor(&self, now_pos: Vec3, pose: &Arc<ShipPose>) -> bool {
+        let surfaces = self.surfaces.borrow();
+        let under = surfaces.landing(now_pos, Surfaces::NONE);
+        under != Surfaces::NONE && pose.water_height(now_pos) < surfaces.height_at(under, now_pos)
+    }
+
     /// Off her, pulls up onto the deck; on her, up a climbing hold, else lets go (ADR 0106).
     fn hang_on(
         &mut self,
@@ -1066,17 +1088,25 @@ impl BotBrain {
         let mut move_ = Vec2::ZERO;
         let mut buttons = 0;
         if snap::int(me, "state") == PlayerBody::Airborne as i32 {
-            // Up a climbing hold, else to its end and back, to find room to pull up.
-            let way = if SimMath::abs(climbs) >= self.profile.climb_across {
-                up_along
-            } else {
-                let ahead = HangHolds::moved_along(&hold, point, 0.05 * self.along_way);
-                if ahead.distance_to(hold.nearest(point)) <= 0.01 {
-                    self.along_way = -self.along_way;
+            if self.hung_at < tick - 1 {
+                self.hung_since = tick;
+                if SimMath::abs(climbs) >= self.profile.climb_across {
+                    self.along_way = SimMath::sign(climbs);
                 }
-                along * self.along_way
-            };
-            move_ = (hold.onto + (way * 0.6)).normalized();
+            }
+
+            // Up a climbing hold first, then to its end and back, to find room to pull up.
+            self.hung_at = tick;
+            let ahead = HangHolds::moved_along(&hold, point, 0.05 * self.along_way);
+            if ahead.distance_to(hold.nearest(point)) <= 0.01 {
+                self.along_way = -self.along_way;
+            }
+
+            move_ = (hold.onto + (along * self.along_way * 0.6)).normalized();
+            if tick - self.hung_since >= Self::HANG_MOST && self.over_a_dry_floor(now_pos, pose) {
+                buttons = self.hand_press(seen, tick, false);
+                self.dropped_at = tick;
+            }
         } else if SimMath::abs(climbs) >= self.profile.climb_across
             && HangHolds::moved_along(&hold, point, 0.05 * up_along.dot(along))
                 .distance_to(hold.nearest(point))
@@ -2181,6 +2211,17 @@ impl BotBrain {
     ) {
         if !self.edges_near {
             return;
+        }
+
+        // On a walk too narrow for its margin it stands, not pushed off one side into the other.
+        if steer.move_ == Vec2::ZERO {
+            if self.stuck * self.profile.think_period >= Self::WRIGGLE_TICKS {
+                self.pinned_at = now_pos;
+            }
+
+            if flat(now_pos, self.pinned_at) < self.rules.body_radius * 0.5 {
+                return;
+            }
         }
 
         let my_surface = snap::int(me, "surface");

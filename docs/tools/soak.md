@@ -41,6 +41,8 @@ cargo run --profile play -p bots --example soak -- --ships all --seeds 1..10 --s
 ```
 
 `--tier hard` soaks another tier than the match's own, normal; its digests are held to nothing.
+A bot `hung` by its hands 6 s over a dry floor is a soft finding, as `stuck` is, which counts only
+bots on their feet. Read `panic` too: a tier's data changed under a running soak panics its matches.
 Soak hard too after a change to the bots: a think of 2 ticks sticks where one of 4 does not.
 
 ## Rivals: is a change to the bots any better?

@@ -1,6 +1,7 @@
 # 0356 — Hard bots fight in earnest from the time she goes, and read a throw
 
-Status: accepted (2026-12-22); revises 0056 (when a bot spars) and 0081 (what breaks its patience)
+Status: accepted (2026-12-22); revises 0056 (when a bot spars), 0081 (what breaks its patience)
+and 0106 (a bot hanging off her)
 
 ## Context
 
@@ -17,6 +18,8 @@ watched, hard bots:
   seat in a match of hard bots, plain to see from a player's eyes.
 - **stood wedged.** A wriggle out of a pinch lasted two thinks, 4 ticks for a hard bot: 120
   distinct hard bots stuck over 960 matches. The soak had only ever played the normal tier.
+- **hung on.** A bot caught by a hold it could not pull up from stayed till its arms ran dry,
+  15 s, over a floor it could have dropped to: in 7 of 150 matches on the tug.
 - **all played alike.**
 
 ## Decision
@@ -43,7 +46,10 @@ watched, hard bots:
    round the seats from the match's seed, each leaning a few knobs. They change no strength.
 8. **Steadier hands, every tier.** A step aside is seen through for 8 ticks, a stick turns back
    at most every 7, and a wriggle is held 8 ticks and longer each time, whatever the think.
-9. **It looks at who is near** (`watch_near_m`) when it has nobody in mind.
+9. **No way up from a hold, it drops** (revises 0106): hand over hand both ways along it,
+   sloping or not, and after 2.5 s it lets go if a dry floor is under it. Over the sea it holds.
+   Standing on a walk narrower than its margin, it is pushed off neither side.
+10. **It looks at who is near** (`watch_near_m`) when it has nobody in mind.
 
 Easy keeps every read at 0, with tempers and a longer brace; normal has them at about a third.
 
