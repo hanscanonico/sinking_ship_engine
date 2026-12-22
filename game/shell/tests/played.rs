@@ -1,10 +1,11 @@
 //! A whole bots' match fed through the HUD, the feed and the results, as the client feeds them.
 
 use shell::knockout_feed::KnockoutFeed;
-use shell::match_hud::{HudView, MatchHud};
+use shell::match_hud::{self, HudView, MatchHud};
 use shell::match_results::{self, ResultsScreen};
 use shell::session::{SessionPoints, SessionTally};
 use shell::{KeyWords, Language, Seats, Words};
+use sim::faces::Up;
 use sim::match_args::RunMatch;
 use sim::match_jump::MatchJump;
 use sim::match_sim::MatchSim;
@@ -156,4 +157,28 @@ fn a_body_before_a_straining_room_is_told_to_stand_clear() {
     assert_eq!(told(burst.at - 5, 0), 1, "it would be thrown");
     assert_eq!(told(burst.at - 5, 1), 0, "through a wall: safe");
     assert_eq!(told(burst.at, 0), 0, "burst: over");
+}
+
+/// The freighter's bow up on end, a body on the after wall of her forecastle house.
+#[test]
+fn a_body_on_a_wall_of_hers_is_told_to_stand_clear_too() {
+    let config = bots::config("freighter", 5, 6);
+    let schedule = config.schedule();
+    let mut bursts = schedule.bursts().iter();
+    let burst = bursts.find(|burst| burst.opening.name == "burst_forecastle_house_up");
+    let burst = burst.expect("her forecastle house's deck bursts");
+    let jumped = MatchJump::snapshot(&config, burst.at - 5);
+    let mut sim = MatchSim::from_snapshot(&jumped, &config);
+    sim.state.up[burst.piece as usize] = Up::Bow as i32;
+    let seat = &mut sim.state.seats[0];
+    seat.piece = burst.piece;
+    seat.pos = Vec3::new(75.1, 3.6, 2.1);
+    let snapshot = sim.snapshot();
+    let entry = &field(&snapshot, "seats").as_records()[0];
+    assert!(match_hud::before_a_burst(
+        &sim,
+        &snapshot,
+        entry,
+        &sim.pose()
+    ));
 }
