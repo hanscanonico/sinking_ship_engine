@@ -271,13 +271,13 @@ pub(crate) fn make(
     })
 }
 
-/// The transparent pass's copies of the scene's colour and depth, and the foam's picture.
+/// The transparent pass's copies of the scene's colour and depth, and the foams' pictures.
 pub(crate) fn make_clear_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     targets: &Targets,
     sampler: &wgpu::Sampler,
-    foam: &wgpu::TextureView,
+    [foam, veil]: [&wgpu::TextureView; 2],
     ripples: &ripples::Ripples,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -307,6 +307,10 @@ pub(crate) fn make_clear_group(
             wgpu::BindGroupEntry {
                 binding: 5,
                 resource: ripples.seen().as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 6,
+                resource: wgpu::BindingResource::TextureView(veil),
             },
         ],
     })

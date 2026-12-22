@@ -4,7 +4,7 @@ pub(crate) const SIZE: usize = 512;
 /// Cells a side of the rafts, the bubbles between them and the finest.
 const CELLS: [usize; 4] = [7, 17, 41, 97];
 
-fn hash(x: usize, y: usize, seed: u32) -> u32 {
+pub(crate) fn hash(x: usize, y: usize, seed: u32) -> u32 {
     let mut h = (x as u32).wrapping_mul(0x8da6_b343)
         ^ (y as u32).wrapping_mul(0xd816_3841)
         ^ seed.wrapping_mul(0x9e37_79b9);
@@ -13,7 +13,7 @@ fn hash(x: usize, y: usize, seed: u32) -> u32 {
     h ^ (h >> 16)
 }
 
-fn share(h: u32) -> f32 {
+pub(crate) fn share(h: u32) -> f32 {
     (h & 0xffff) as f32 / 65535.0
 }
 
@@ -42,7 +42,7 @@ fn walls(u: f32, v: f32, cells: usize, seed: u32) -> f32 {
 }
 
 /// Smooth noise that wraps, 0 to 1.
-fn noise(u: f32, v: f32, cells: usize, seed: u32) -> f32 {
+pub(crate) fn noise(u: f32, v: f32, cells: usize, seed: u32) -> f32 {
     let (x, y) = (u * cells as f32, v * cells as f32);
     let (x0, y0) = (x.floor(), y.floor());
     let ease = |f: f32| f * f * (3.0 - 2.0 * f);
@@ -57,7 +57,7 @@ fn noise(u: f32, v: f32, cells: usize, seed: u32) -> f32 {
 }
 
 /// Each value's rank among all: a threshold `t` then leaves `1 - t` of the picture covered.
-fn ranked(values: &[f32]) -> Vec<u8> {
+pub(crate) fn ranked(values: &[f32]) -> Vec<u8> {
     let mut order: Vec<u32> = (0..values.len() as u32).collect();
     order.sort_by(|&a, &b| {
         values[a as usize]
@@ -94,8 +94,8 @@ pub(crate) fn picture() -> Vec<[u8; 2]> {
 }
 
 /// Each level half the last, its texels' means, down to one.
-pub(crate) fn levels() -> Vec<Vec<u8>> {
-    let mut levels = vec![picture()];
+fn levels(picture: Vec<[u8; 2]>) -> Vec<Vec<u8>> {
+    let mut levels = vec![picture];
     let mut side = SIZE;
     while side > 1 {
         let last = levels.last().expect("the level over it");
@@ -113,14 +113,19 @@ pub(crate) fn levels() -> Vec<Vec<u8>> {
     levels.into_iter().map(|l| l.concat()).collect()
 }
 
-pub(crate) fn texture(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
+pub(crate) fn texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    label: &str,
+    picture: Vec<[u8; 2]>,
+) -> wgpu::TextureView {
     use wgpu::util::DeviceExt;
-    let levels = levels();
+    let levels = levels(picture);
     device
         .create_texture_with_data(
             queue,
             &wgpu::TextureDescriptor {
-                label: Some("sea foam"),
+                label: Some(label),
                 size: wgpu::Extent3d {
                     width: SIZE as u32,
                     height: SIZE as u32,
@@ -176,7 +181,7 @@ mod tests {
 
     #[test]
     fn its_levels_end_on_one_texel() {
-        let levels = levels();
+        let levels = levels(picture());
         assert_eq!(levels.len(), SIZE.ilog2() as usize + 1);
         assert_eq!(levels.last().expect("a level").len(), 2);
     }

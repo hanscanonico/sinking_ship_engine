@@ -63,6 +63,7 @@ impl Layouts {
                     ..texture_entry(4, wgpu::TextureViewDimension::D2Array)
                 },
                 storage_entry(5, vs_fs),
+                texture_entry(6, wgpu::TextureViewDimension::D2),
             ],
         });
         Layouts {
