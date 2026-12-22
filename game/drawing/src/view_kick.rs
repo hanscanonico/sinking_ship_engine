@@ -1,5 +1,6 @@
 //! A decaying turn on top of the camera's for hits and the sinking, kept small for comfort.
 
+use crate::burst_look::Felt;
 use crate::charge_look;
 use glam::Vec3;
 use sim::brawl_rules::BrawlRules;
@@ -33,6 +34,13 @@ pub(crate) const COLLAPSE_SHAKE: f32 = 0.6;
 /// Slammed into her by a hit (ADR 0294).
 pub(crate) const SLAM_SHAKE: f32 = 0.5;
 
+/// A room bursting by the eye (ADR 0322), heavier and slower than a shake: degrees, seconds, hertz.
+const BLOW_DEG: f32 = 2.0;
+const BLOW_SECONDS: f32 = 1.1;
+const BLOW_HZ: Vec3 = Vec3::new(6.5, 4.5, 5.5);
+/// Degrees: a wall straining by it.
+const TREMBLE_DEG: f32 = 0.16;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ViewKick {
     comfort: f32,
@@ -42,6 +50,11 @@ pub struct ViewKick {
     kick_age: f32,
     shake: f32,
     shake_age: f32,
+    blow: f32,
+    blow_age: f32,
+    /// 0 to 1, for as long as it is told so, and the seconds its shiver runs by.
+    trembles: f32,
+    clock: f32,
     seat: i32,
 }
 
@@ -59,6 +72,10 @@ impl ViewKick {
             kick_age: f32::INFINITY,
             shake: 0.0,
             shake_age: f32::INFINITY,
+            blow: 0.0,
+            blow_age: f32::INFINITY,
+            trembles: 0.0,
+            clock: 0.0,
             seat: -1,
         }
     }
@@ -128,10 +145,7 @@ impl ViewKick {
             | EventKind::FunnelStraining
             | EventKind::HullHinging => self.shake(WARNING_SHAKE),
             EventKind::ShipLurched | EventKind::Holed => self.shake(1.0),
-            EventKind::HullParted
-            | EventKind::PlatformCollapsed
-            | EventKind::RoomBurst
-            | EventKind::KnockedDown => {
+            EventKind::HullParted | EventKind::PlatformCollapsed | EventKind::KnockedDown => {
                 self.shake(COLLAPSE_SHAKE);
             }
             _ => {}
@@ -154,6 +168,17 @@ impl ViewKick {
         ));
     }
 
+    /// Her rooms' pressure as the eye feels it, each frame; `sent` as `take`'s, the way of its blow.
+    pub fn press(&mut self, felt: &Felt, sent: f64) {
+        self.trembles = felt.trembles;
+        if felt.blow > 0.0 {
+            self.blow = felt.blow;
+            self.blow_age = 0.0;
+            self.take(sent, 0.0);
+            self.kick *= felt.blow;
+        }
+    }
+
     /// 0…1: a stronger shake never lasts longer.
     pub(crate) fn shake(&mut self, strength: f32) {
         self.shake = strength.clamp(0.0, 1.0);
@@ -163,6 +188,8 @@ impl ViewKick {
     pub fn advance(&mut self, seconds: f32) {
         self.kick_age += seconds;
         self.shake_age += seconds;
+        self.blow_age += seconds;
+        self.clock = (self.clock + seconds) % 60.0;
     }
 
     /// Pitch, yaw and roll in radians (`eye::Eye::kicked` applies it).
@@ -170,14 +197,16 @@ impl ViewKick {
         let mut total = self.kick * envelope(self.kick_age);
         if self.shake_age < SHAKE_SECONDS {
             let fade = 1.0 - (self.shake_age / SHAKE_SECONDS);
-            let turn = std::f32::consts::TAU * self.shake_age;
-            let wobble = Vec3::new(
-                (turn * SHAKE_HZ.x).sin(),
-                ((turn * SHAKE_HZ.y) + 1.3).sin() * SHAKE_YAW_SHARE,
-                ((turn * SHAKE_HZ.z) + 2.1).sin(),
-            );
+            let wobble = wobble(self.shake_age, SHAKE_HZ);
             total += wobble * (SHAKE_DEG.to_radians() * self.shake * fade * fade);
         }
+        if self.blow_age < BLOW_SECONDS {
+            let fade = 1.0 - self.blow_age / BLOW_SECONDS;
+            let comes = (self.blow_age / KICK_RISE).min(1.0);
+            let deep = BLOW_DEG.to_radians() * self.blow * comes * fade * fade;
+            total += wobble(self.blow_age, BLOW_HZ) * deep;
+        }
+        total += wobble(self.clock, SHAKE_HZ) * (TREMBLE_DEG.to_radians() * self.trembles);
 
         total * self.comfort
     }
@@ -186,6 +215,16 @@ impl ViewKick {
         self.kick = kick;
         self.kick_age = 0.0;
     }
+}
+
+/// Pitch, yaw and roll, each -1 to 1, at `hz`.
+fn wobble(seconds: f32, hz: Vec3) -> Vec3 {
+    let turn = std::f32::consts::TAU * seconds;
+    Vec3::new(
+        (turn * hz.x).sin(),
+        ((turn * hz.y) + 1.3).sin() * SHAKE_YAW_SHARE,
+        ((turn * hz.z) + 2.1).sin(),
+    )
 }
 
 /// 0 → 1 over KICK_RISE, then easing back to exactly 0 at KICK_SECONDS.
@@ -259,6 +298,43 @@ mod tests {
         };
         assert!(shaken(0) > 0.0);
         assert_eq!(shaken(1), 0.0);
+    }
+
+    #[test]
+    fn a_burst_shakes_by_how_near_it_is_and_settles_and_a_strain_only_while_it_lasts() {
+        let most = |blow: f32| {
+            let mut kick = ViewKick::default();
+            let felt = Felt {
+                blow,
+                ..Felt::default()
+            };
+            kick.press(&felt, 0.0);
+            let mut most = 0.0f32;
+            for _ in 0..80 {
+                kick.advance(1.0 / 60.0);
+                most = most.max(kick.offset().length());
+            }
+            assert_eq!(kick.offset(), Vec3::ZERO, "settled");
+            most
+        };
+        let deg = most(1.0).to_degrees();
+        assert!((1.5..6.0).contains(&deg), "{deg}");
+        assert!(most(0.1) < most(1.0) * 0.15);
+
+        let mut kick = ViewKick::default();
+        let strained = Felt {
+            trembles: 1.0,
+            ..Felt::default()
+        };
+        kick.press(&strained, 0.0);
+        kick.advance(0.02);
+        let shiver = kick.offset().length().to_degrees();
+        assert!(shiver > 0.0 && shiver < 0.3, "{shiver}");
+        kick.press(&Felt::default(), 0.0);
+        assert_eq!(kick.offset(), Vec3::ZERO);
+        kick.press(&strained, 0.0);
+        kick.set_strength(0.0);
+        assert_eq!(kick.offset(), Vec3::ZERO, "the view kick off");
     }
 
     #[test]

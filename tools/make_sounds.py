@@ -303,6 +303,23 @@ def strain(at):
     write(f"ship/strain_{at}", np.tanh(out) * np.clip((1.5 - t) / 0.05, 0, 1))
 
 
+def seams():
+    """The seams of a room about to give way: water hissing through them, the plate droning behind."""
+    rng = np.random.default_rng(2107)
+    count = 4 * RATE
+    t = np.arange(count) / RATE
+    gusts = 1 + 0.25 * np.sin(2 * np.pi * 7 * t / 4) + 0.18 * np.sin(2 * np.pi * 19 * t / 4 + 2)
+    out = 0.8 * round_noise(rng, count, 1_800, 9_500, -2) * gusts
+    out += 0.35 * round_noise(rng, count, 2_600, 3_300) * (1 + 0.5 * np.sin(2 * np.pi * 5 * t / 4))
+    for hz, loud in [(51, 1.0), (51.5, 0.9), (102.25, 0.5), (154, 0.3), (207.5, 0.16)]:
+        out += 0.5 * loud * np.sin(2 * np.pi * hz * t)
+    for _ in range(34):
+        tick = seconds(0.03)
+        spit = round_noise(rng, len(tick), 1_200, 7_000) * np.exp(-tick * 150)
+        strike(out, rng.uniform(0, 4), rng.uniform(0.3, 1.4) * spit)
+    write("ship/seams", np.tanh(out * 0.35))
+
+
 def burst(at):
     """A room giving way: the boom in the chest, plate torn open and ringing, the sea after it."""
     rng = np.random.default_rng(2111 + at)
@@ -460,5 +477,6 @@ if __name__ == "__main__":
     steam()
     for plate in range(3):
         strain(plate)
+    seams()
     for room in range(2):
         burst(room)

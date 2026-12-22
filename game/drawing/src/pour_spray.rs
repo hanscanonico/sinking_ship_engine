@@ -1,7 +1,8 @@
 //! What a pour throws up where it lands inside her: drops and a low mist (ADR 0179).
 
+use crate::axes::point;
 use crate::gash_fx::System;
-use crate::inner_pours::{Placed, Shape};
+use crate::inner_pours::{Pours, Shape};
 use crate::maths::{lerp, Draws, GRAVITY};
 use crate::particles::{Drawn, Grain, ParticleSystem};
 use crate::sprites::{self, Sprite, SpriteLook};
@@ -10,9 +11,9 @@ use glam::{Mat4, Vec3, Vec4};
 
 /// Past this many metres from the eye a pour throws nothing.
 const RANGE: f32 = 16.0;
-const DROPS_MOST: usize = 3600;
-const CLOTS_MOST: usize = 400;
-const MISTS_MOST: usize = 520;
+const DROPS_MOST: usize = 4800;
+const CLOTS_MOST: usize = 640;
+const MISTS_MOST: usize = 620;
 /// A second, off a metre's width of a pour falling a metre.
 const DROPS: f32 = 1500.0;
 const CLOTS: f32 = 26.0;
@@ -20,6 +21,26 @@ const MISTS: f32 = 70.0;
 /// Of the speed it lands at, what a drop leaves with at most, and how far off upright (degrees).
 const THROWN_BACK: f32 = 0.62;
 const THROWN_WIDE: f32 = 52.0;
+/// Metres either side of where a needle of water strikes.
+const NEEDLE_WIDE: f32 = 0.08;
+
+/// A second, off a square metre of water in the air: its outline is what it sheds.
+const SHED_DROPS: f32 = 480.0;
+const SHED_CLOTS: f32 = 46.0;
+const SHED_MISTS: f32 = 13.0;
+/// m/s a shed drop strays from the water it left, and past how many metres none is thrown.
+const STRAYS: f32 = 1.1;
+const SHED_RANGE: f32 = 30.0;
+
+/// What a burst throws at its hardest, and past how many metres from the eye it throws none.
+const BLAST_DROPS: f32 = 1100.0;
+const BLAST_CLOTS: f32 = 190.0;
+const BLAST_MISTS: f32 = 95.0;
+const BLAST_RANGE: f32 = 45.0;
+/// m/s, at the slowest and the fastest, and how far off straight out (degrees).
+const BLAST_SPEEDS: [f32; 2] = [2.0, 15.0];
+const BLAST_WIDE: f32 = 42.0;
+
 /// Metres: a lower step only laps.
 const LAPS: f32 = 0.25;
 /// Seconds of its way a drop is drawn out over: longer, and a spray is a heap of sticks.
@@ -52,18 +73,110 @@ impl Foot {
     }
 }
 
-/// The feet of the falls drawn indoors, in her ship space.
-pub fn feet(placed: &[Placed]) -> Vec<Foot> {
-    let glam = |v: sim::vec3::Vec3| Vec3::new(v.x as f32, v.y as f32, v.z as f32);
+/// Water in the air from a side stove in, in whichever space `to` took it to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stream {
+    pub mouth: Vec3,
+    /// m/s out of its mouth, and m/s² down.
+    pub thrown: Vec3,
+    pub falls: Vec3,
+    /// Half its width, and half its depth, as vectors.
+    pub across: Vec3,
+    pub over: Vec3,
+    /// Seconds till it lands.
+    pub lands: f32,
+}
+
+impl Stream {
+    pub fn to(&self, world: Mat4) -> Stream {
+        Stream {
+            mouth: world.transform_point3(self.mouth),
+            thrown: world.transform_vector3(self.thrown),
+            falls: world.transform_vector3(self.falls),
+            across: world.transform_vector3(self.across),
+            over: world.transform_vector3(self.over),
+            ..*self
+        }
+    }
+}
+
+/// The bodies of water in the air, in her ship space.
+pub fn streams(pours: &Pours) -> Vec<Stream> {
+    let bodies = pours.bodies.iter();
+    bodies
+        .map(|body| {
+            let [mouth, up, forward] = [body.mouth, body.up, body.forward].map(point);
+            let whole = (2.0 * body.tall / f64::from(GRAVITY)).sqrt();
+            Stream {
+                mouth,
+                thrown: forward * (body.thrown / whole) as f32,
+                falls: up * -GRAVITY,
+                across: up.cross(forward).normalize_or(Vec3::X) * (body.width * 0.5) as f32,
+                over: up * (body.deep * 0.5) as f32,
+                lands: (whole * body.lands) as f32,
+            }
+        })
+        .collect()
+}
+
+impl Blast {
+    pub fn to(&self, world: Mat4) -> Blast {
+        Blast {
+            at: world.transform_point3(self.at),
+            toward: world.transform_vector3(self.toward),
+            across: world.transform_vector3(self.across),
+            over: world.transform_vector3(self.over),
+            ..*self
+        }
+    }
+}
+
+/// A room bursting, in whichever space `to` took it to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Blast {
+    pub at: Vec3,
+    /// Unit, out of what gave way.
+    pub toward: Vec3,
+    /// Half as wide as it opened, both ways, as vectors.
+    pub across: Vec3,
+    pub over: Vec3,
+    /// 0 to 1, by the head on it.
+    pub hard: f32,
+    /// Air, not water: mist and few drops.
+    pub air: bool,
+}
+
+/// Metres: what lands harder throws no more.
+const HARDEST: f64 = 3.0;
+
+/// The feet of the falls and the bodies of water drawn indoors, in her ship space.
+pub fn feet(pours: &Pours) -> Vec<Foot> {
+    let placed = &pours.placed;
+    let glam = point;
     let patches = placed
         .iter()
         .filter(|patch| patch.shape == Shape::Patch && patch.opening >= 0 && !patch.outdoor);
+    // A needle leaves no patch: it strikes where it lands.
+    let needles = pours.bodies.iter().filter(|body| body.opening < 0);
+    let struck = needles.map(|body| Foot {
+        at: glam(body.foot()),
+        up: glam(body.up),
+        across: glam(body.up).cross(glam(body.forward)) * NEEDLE_WIDE,
+        along: glam(body.forward) * NEEDLE_WIDE,
+        tall: body.as_tall().min(HARDEST) as f32,
+        strength: 1.0,
+    });
     patches
         .filter_map(|patch| {
             let falls = placed
                 .iter()
                 .filter(|fall| fall.shape == Shape::Fall && fall.opening == patch.opening);
-            let tall = falls.map(|fall| fall.size.y).fold(0.0, f64::max) as f32;
+            let bodies = pours.bodies.iter();
+            let bodies = bodies.filter(|body| body.opening == patch.opening);
+            let tall = falls
+                .map(|fall| fall.size.y)
+                .chain(bodies.map(|body| body.as_tall().min(HARDEST)))
+                .fold(0.0, f64::max) as f32;
             (tall > LAPS).then(|| Foot {
                 at: glam(patch.at),
                 up: glam(patch.up),
@@ -73,6 +186,7 @@ pub fn feet(placed: &[Placed]) -> Vec<Foot> {
                 strength: patch.strength,
             })
         })
+        .chain(struck)
         .collect()
 }
 
@@ -152,6 +266,108 @@ impl PourSpray {
                     self.throw(foot, thrown);
                 }
             }
+        }
+    }
+
+    /// What the streams shed as they fly, after `step`; in the world.
+    pub fn shed(&mut self, streams: &[Stream], eye: Vec3, seconds: f32) {
+        for stream in streams {
+            let middle = stream.mouth + stream.thrown * (stream.lands * 0.5);
+            if middle.distance(eye) > SHED_RANGE {
+                continue;
+            }
+            let long = stream.thrown.length() * stream.lands;
+            let face = 4.0 * (stream.across.length() + stream.over.length()) * long;
+            for (kind, rate) in [
+                (Thrown::Drop, SHED_DROPS),
+                (Thrown::Clot, SHED_CLOTS),
+                (Thrown::Mist, SHED_MISTS),
+            ] {
+                let due = face * rate * seconds;
+                let odd = f32::from(self.random.share() < due.fract());
+                for _ in 0..(due.floor() + odd) as usize {
+                    self.shed_one(stream, kind);
+                }
+            }
+        }
+    }
+
+    fn shed_one(&mut self, stream: &Stream, kind: Thrown) {
+        let mut share = || self.random.share();
+        let since = stream.lands * share().sqrt() * 0.95;
+        let turn = share() * std::f32::consts::TAU;
+        // It has spread by where it lands, as its body has.
+        let spread = 0.85 + 0.35 * since / stream.lands.max(1e-3);
+        let off = (stream.across * turn.cos() + stream.over * turn.sin()) * spread;
+        let at = stream.mouth + stream.thrown * since + stream.falls * (0.5 * since * since) + off;
+        let going = stream.thrown + stream.falls * since;
+        let strays = Vec3::new(share() - 0.5, share() - 0.5, share() - 0.5) * (2.0 * STRAYS)
+            + off.normalize_or_zero() * (STRAYS * share());
+        let left = (stream.lands - since).max(0.05);
+        let (position, velocity) = (at, going * lerp(0.8, 1.02, share()) + strays);
+        let (size, life) = match kind {
+            Thrown::Drop => (lerp(0.003, 0.02, share().powi(3)), left * 1.15),
+            Thrown::Clot => (lerp(0.08, 0.3, share()), left * 1.05),
+            Thrown::Mist => (lerp(0.3, 0.8, share()), left + lerp(0.3, 0.8, share())),
+        };
+        let slowed = if kind == Thrown::Mist { 0.45 } else { 1.0 };
+        let rotation = Some(share() * 360.0);
+        self.grains(kind).emit_one(Grain {
+            position,
+            velocity: velocity * slowed,
+            size,
+            life,
+            rotation,
+            seed: None,
+        });
+    }
+
+    /// Thrown once, as a room bursts; in the world.
+    pub fn blast(&mut self, blast: &Blast, eye: Vec3) {
+        if blast.at.distance(eye) > BLAST_RANGE {
+            return;
+        }
+        let hard = lerp(0.45, 1.0, blast.hard.clamp(0.0, 1.0));
+        let wet = if blast.air { 0.12 } else { 1.0 };
+        for (kind, most) in [
+            (Thrown::Mist, BLAST_MISTS),
+            (Thrown::Clot, BLAST_CLOTS * wet),
+            (Thrown::Drop, BLAST_DROPS * wet),
+        ] {
+            for _ in 0..(most * hard) as usize {
+                let mut share = || self.random.share();
+                let at = blast.at
+                    + blast.across * (share() * 1.8 - 0.9)
+                    + blast.over * (share() * 1.8 - 0.9);
+                let quick = lerp(BLAST_SPEEDS[0], BLAST_SPEEDS[1] * hard, share().powf(1.4));
+                let (size, life, slowed) = match kind {
+                    Thrown::Drop => (
+                        lerp(0.004, 0.03, share().powi(3)),
+                        lerp(0.4, 1.3, share()),
+                        1.0,
+                    ),
+                    Thrown::Clot => (lerp(0.14, 0.55, share()), lerp(0.35, 0.95, share()), 0.9),
+                    Thrown::Mist => (lerp(0.5, 1.5, share()), lerp(1.0, 2.8, share()), 0.3),
+                };
+                let rotation = Some(share() * 360.0);
+                let way = sprites::spread(blast.toward, BLAST_WIDE, &mut self.random);
+                self.grains(kind).emit_one(Grain {
+                    position: at,
+                    velocity: way * (quick * slowed),
+                    size,
+                    life,
+                    rotation,
+                    seed: None,
+                });
+            }
+        }
+    }
+
+    fn grains(&mut self, kind: Thrown) -> &mut ParticleSystem {
+        match kind {
+            Thrown::Drop => &mut self.drops,
+            Thrown::Clot => &mut self.clots,
+            Thrown::Mist => &mut self.mist,
         }
     }
 
@@ -236,6 +452,63 @@ mod tests {
             spray.step(&[foot(tall)], eye, 1.0 / 60.0);
         }
         spray
+    }
+
+    fn stream() -> Stream {
+        Stream {
+            mouth: Vec3::Y,
+            thrown: Vec3::Z * 9.0,
+            falls: Vec3::NEG_Y * GRAVITY,
+            across: Vec3::X * 0.9,
+            over: Vec3::Y * 0.35,
+            lands: 0.45,
+        }
+    }
+
+    #[test]
+    fn a_stream_sheds_about_itself_along_its_whole_way_and_the_same_way() {
+        let mut spray = PourSpray::new(7);
+        for _ in 0..6 {
+            spray.shed(&[stream()], Vec3::ZERO, 1.0 / 60.0);
+        }
+        let shed: Vec<_> = spray.drops.particles().iter().collect();
+        assert!(shed.len() > 200, "{}", shed.len());
+        for grain in &shed {
+            let since = grain.position.z / 9.0;
+            let middle = 1.0 - 0.5 * GRAVITY * since * since;
+            assert!((-0.01..0.46).contains(&since));
+            assert!((grain.position.y - middle).abs() < 0.5 && grain.position.x.abs() < 1.2);
+            assert!(grain.velocity.z > 5.0, "with the water it left");
+        }
+        let mut far = PourSpray::new(7);
+        far.shed(&[stream()], Vec3::X * 60.0, 1.0);
+        assert_eq!(far.count(), 0);
+    }
+
+    #[test]
+    fn a_burst_throws_out_of_the_wall_once_and_air_throws_mostly_mist() {
+        let blast = |air: bool| {
+            let mut spray = PourSpray::new(7);
+            let blast = Blast {
+                at: Vec3::Y,
+                toward: Vec3::Z,
+                across: Vec3::X * 0.9,
+                over: Vec3::Y * 0.35,
+                hard: 1.0,
+                air,
+            };
+            spray.blast(&blast, Vec3::Z * 5.0);
+            spray
+        };
+        let (water, air) = (blast(false), blast(true));
+        let grains = water
+            .drops
+            .particles()
+            .iter()
+            .chain(water.clots.particles());
+        assert!(grains.clone().all(|grain| grain.velocity.z > 1.0));
+        assert!(water.drops.count() > 900 && water.clots.count() > 150);
+        assert!(air.drops.count() < 200 && air.mist.count() == water.mist.count());
     }
 
     #[test]

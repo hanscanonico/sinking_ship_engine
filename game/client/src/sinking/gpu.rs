@@ -28,6 +28,7 @@ type Parts = Vec<(MeshHandle, MaterialHandle)>;
 struct RentMaking {
     slot: usize,
     layers: u32,
+    blown: bool,
     task: Task<RentMade>,
 }
 
@@ -102,6 +103,7 @@ pub struct SinkingGpu {
     leaf: Parts,
     lip: MaterialHandle,
     hole: MaterialHandle,
+    blown: MaterialHandle,
     rents: Vec<Option<(Parts, u32)>>,
     /// Oldest first: uploaded in that order once done (ADR 0085).
     rents_making: std::collections::VecDeque<RentMaking>,
@@ -171,6 +173,13 @@ impl SinkingGpu {
             casts_shadow: false,
             ..Default::default()
         });
+        // Black water behind plate blown in: the glow that shows a gash from afar lit it blue.
+        let blown = r.add_material(&MaterialDesc {
+            base_color: Vec4::new(sea[0], sea[1], sea[2], 1.0) * Vec4::new(0.3, 0.3, 0.3, 1.0),
+            roughness: 0.5,
+            casts_shadow: false,
+            ..Default::default()
+        });
         let flash = r.add_material(&MaterialDesc {
             base_color: Vec4::new(0.4, 0.3, 0.2, 1.0),
             roughness: 0.8,
@@ -227,7 +236,7 @@ impl SinkingGpu {
             );
             upload(r, &built, &paints)
         };
-        let mut own = vec![tread, deck, white, red, ring_white, ring_band];
+        let mut own = vec![tread, deck, white, red, ring_white, ring_band, blown];
         own.extend_from_slice(&bonus_coats);
         SinkingGpu {
             paints,
@@ -243,6 +252,7 @@ impl SinkingGpu {
             leaf,
             lip,
             hole,
+            blown,
             rents: Vec::new(),
             rents_making: std::collections::VecDeque::new(),
             bodies: Vec::new(),
@@ -475,14 +485,24 @@ impl SinkingGpu {
                     levels,
                 }
             });
-            self.rents_making
-                .push_back(RentMaking { slot, layers, task });
+            self.rents_making.push_back(RentMaking {
+                slot,
+                layers,
+                blown: rent.inside && tear.blown,
+                task,
+            });
         }
         // In the order they were laid, so a slot laid twice ends as its last.
         while self.rents_making.front().is_some_and(|m| m.task.is_done()) {
-            let Some(RentMaking { slot, layers, task }) = self.rents_making.pop_front() else {
+            let Some(making) = self.rents_making.pop_front() else {
                 break;
             };
+            let RentMaking {
+                slot,
+                layers,
+                blown,
+                task,
+            } = making;
             let Some(Ok(made)) = task.take() else {
                 continue;
             };
@@ -496,7 +516,7 @@ impl SinkingGpu {
                 }
             }
             let mut materials = [self.lip; gash_rents::PAINTS];
-            materials[gash_rents::HOLE] = self.hole;
+            materials[gash_rents::HOLE] = if blown { self.blown } else { self.hole };
             materials[gash_rents::PLATE] = self.lip;
             let parts: Vec<&[u32]> = made.kept.iter().map(|(_, t)| t.as_slice()).collect();
             let meshes = if made.vertices.is_empty() {

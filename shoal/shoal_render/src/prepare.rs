@@ -8,8 +8,8 @@ use crate::batch::{
     INSTANCES_PER_UPLOAD_JOB, INSTANCE_SIZE, MODEL_SIZE, SEEN_CLEAR, SEEN_PER_JOB, WATER,
 };
 use crate::{
-    cull, lights, lod, motion, skinned, Batch, DrawItem, Flow, FrameStats, MeshSlot, PassGeometry,
-    Prepared, Renderer, SkinnedItem, Surface, Water, CASCADES, SHADOW_SIZE,
+    cull, lights, lod, motion, skinned, Batch, DrawItem, FrameStats, MeshSlot, PassGeometry,
+    Prepared, Renderer, SkinnedItem, Surface, CASCADES, SHADOW_SIZE,
 };
 
 /// Refilled each frame.
@@ -17,8 +17,8 @@ use crate::{
 pub(crate) struct Lookups {
     /// Generation and (casts a shadow, is seen through, is water).
     looks: Vec<crate::batch::Look>,
-    /// Lies over other water (froth, ADR 0055): drawn after it.
-    overs: Vec<bool>,
+    /// `Flow::over`: the higher drawn after the lower.
+    overs: Vec<u8>,
     /// None for a removed or empty mesh.
     bounds: Vec<(u32, Option<Vec4>)>,
     /// Pool page (ADR 0047), u32::MAX for own buffers: a page's depth draws are one multi-draw.
@@ -243,14 +243,9 @@ impl Renderer {
         }));
         l.overs.clear();
         l.overs.extend(materials.each().map(|(_, m)| {
-            m.is_some_and(|m| {
-                matches!(
-                    m.desc.surface,
-                    Surface::Water(Water {
-                        flow: Flow::Froth { .. },
-                        ..
-                    })
-                )
+            m.map_or(0, |m| match m.desc.surface {
+                Surface::Water(water) => water.flow.over(),
+                _ => 0,
             })
         }));
         let meshes = &self.tables.meshes;
@@ -610,7 +605,7 @@ fn cull_items(
 fn see_through_batches(
     eye: glam::Vec3,
     seen: &[Seen],
-    overs: &[bool],
+    overs: &[u8],
     clear_pass: &mut PassList,
 ) -> bool {
     let far_first = back_to_front(
@@ -620,7 +615,7 @@ fn see_through_batches(
             .filter(|(_, v)| v.mask & SEEN_CLEAR != 0)
             .map(|(k, v)| {
                 let over = overs.get(v.material.index() as usize).copied();
-                let over = over.unwrap_or(false);
+                let over = over.unwrap_or(0);
                 (v.sphere, k as u32, over)
             }),
     );

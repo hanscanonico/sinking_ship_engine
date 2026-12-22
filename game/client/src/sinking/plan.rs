@@ -1,5 +1,6 @@
 //! What her sinking draws, read once off her schedule on the match thread, which alone asks it.
 
+use drawing::burst_look::{self, BurstLook};
 use drawing::cover::Indoors;
 use drawing::deck_wreck;
 use drawing::drawn_apart::DrawnApart;
@@ -60,6 +61,7 @@ pub struct SinkingPlan {
     pub track: Track,
     /// Where her faces are sorted indoors, for what lies loose among them.
     pub indoors: Option<Indoors>,
+    pub bursts: Vec<BurstLook>,
 }
 
 /// Her place every TRACK_EVERY ticks to her end, read without the schedule (ADR 0048).
@@ -128,6 +130,8 @@ pub struct WaterOf {
     pub rules: Arc<BrawlRules>,
     pub currents_more: Vec<ShipOpening>,
     pub gravity: f64,
+    /// Those on it.
+    pub bursts: Vec<BurstLook>,
 }
 
 impl SinkingPlan {
@@ -225,6 +229,7 @@ impl SinkingPlan {
             currents_more.extend(damage.openings.iter().cloned());
         }
         currents_more.extend(schedule.failing().iter().cloned());
+        let bursts = burst_look::looks(schedule, layout);
         let waters = layouts
             .iter()
             .enumerate()
@@ -232,8 +237,10 @@ impl SinkingPlan {
                 let structure = layout.structure.as_ref()?;
                 let mut passages = schedule.passages();
                 let mut failing = schedule.failing().to_vec();
+                let mut on_it = bursts.clone();
                 if piece != 0 {
                     let span = schedule.span_of(piece as i32);
+                    on_it.retain(|burst| (span.x..=span.y).contains(&burst.x));
                     passages = AirVents::kept(&passages, structure, span);
                     failing = AirVents::kept(&failing, structure, span);
                 }
@@ -245,6 +252,7 @@ impl SinkingPlan {
                     rules: Arc::clone(&config.rules),
                     currents_more: currents_more.clone(),
                     gravity: config.sea().gravity,
+                    bursts: on_it,
                 })
             })
             .collect();
@@ -264,6 +272,7 @@ impl SinkingPlan {
             funnels,
             track: Track::of(schedule),
             indoors: Indoors::of(layout),
+            bursts,
         }
     }
 

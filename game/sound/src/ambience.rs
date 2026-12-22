@@ -23,6 +23,8 @@ pub struct Surroundings {
     /// 0 on deck to 1 deep in her ([`crate::acoustics::shelter`]).
     pub shelter: f32,
     pub under: bool,
+    /// 0 to 1: a blast close by still in the ears.
+    pub stunned: f32,
     /// M/s: her sink now less a second ago.
     pub sink_rate: f32,
     /// M/s (AmbienceMix.CellRise).
@@ -37,6 +39,7 @@ impl Default for Surroundings {
             above_sea: 10.0,
             shelter: 0.0,
             under: false,
+            stunned: 0.0,
             sink_rate: 0.0,
             cell_rise: 0.0,
             cell_depth: f32::NEG_INFINITY,
@@ -139,7 +142,7 @@ impl Beds {
         );
         out.lap = gain(mix::lap_level_db(ears.cell_depth as f64, ears.under));
         // Evenly in octaves, as the ear hears a cutoff move.
-        let goal = mix::cue_cutoff_hz(ears.under).log2();
+        let goal = mix::cue_cutoff_hz(ears.under, f64::from(ears.stunned)).log2();
         let octaves = (mix::OPEN_HZ / mix::UNDER_CUE_HZ).log2();
         let step = octaves * dt as f64 / UNDER_SECONDS as f64;
         let now = self.cue_hz.log2();

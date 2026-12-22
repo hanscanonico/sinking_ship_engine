@@ -67,13 +67,18 @@ impl Lamps {
         self.lamps.mirrored(rooms);
     }
 
-    /// `hung`: a hanging lamp's light as it swings, in its piece's space.
+    /// Where it stands or hangs at rest, in her ship space.
+    pub fn place(&self, index: usize) -> Vec3 {
+        glam(self.lamps.lamp(index).place)
+    }
+
+    /// `mains`: what reaches a lamp at a place of hers; `hung`: a hanging one's light, swung.
     pub fn lights(
         &mut self,
         ship: Mat4,
         piece: impl Fn(f32) -> Mat4,
         camera: &Camera,
-        mains: f32,
+        mains: impl Fn(Vec3) -> f32,
         hung: impl Fn(usize) -> Option<(Vec3, Quat)>,
     ) -> Vec<LocalLight> {
         let to_ship = ship.inverse();
@@ -84,9 +89,9 @@ impl Lamps {
         let (_, turn, _) = ship.to_scale_rotation_translation();
         self.lamps.shade(sim(eye), sim(facing), turn);
         let lit: Vec<(usize, Vec3, Quat, Mat4)> = (0..self.lamps.count())
-            .filter(|&index| self.lamps.lamp_on(index) && mains > 0.0)
+            .filter(|&index| self.lamps.lamp_on(index) && mains(self.place(index)) > 0.0)
             .map(|index| {
-                let rest = glam(self.lamps.lamp(index).place);
+                let rest = self.place(index);
                 let (local, hang) = hung(index).unwrap_or((rest, Quat::IDENTITY));
                 (index, local, hang, piece(rest.x))
             })
@@ -105,14 +110,14 @@ impl Lamps {
             });
             let color = warm * self.lamps.tint(index);
             // Faded in as the eye nears it (ADR 0073).
-            let share = self.lamps.share(index);
+            let share = self.lamps.share(index) * mains(self.place(index));
             lights.push(LocalLight {
                 id: ids::lamp(index, false),
                 kind: LightKind::Point,
                 position,
                 direction: down,
                 color,
-                intensity: lumens_to_candela(self.lamps.lamp_lumens(index) * mains * share),
+                intensity: lumens_to_candela(self.lamps.lamp_lumens(index) * share),
                 range: lamp.range,
                 radius: lamp.radius,
                 shadow,
@@ -129,7 +134,7 @@ impl Lamps {
                     position,
                     direction: down,
                     color,
-                    intensity: lumens_to_candela(self.lamps.down_lumens(index) * mains * share),
+                    intensity: lumens_to_candela(self.lamps.down_lumens(index) * share),
                     range: lamp.range,
                     radius: lamp.radius,
                     shadow,
@@ -237,9 +242,10 @@ mod tests {
         let camera = camera_at(pendant.pivot - Vec3::Y * 1.0 + Vec3::X * 0.5);
         let plumb = |_: usize| None;
         let still = |_: f32| Mat4::IDENTITY;
+        let full = |_: Vec3| 1.0;
         let mut lights = Vec::new();
         for _ in 0..8 {
-            lights = lamps.lights(Mat4::IDENTITY, still, &camera, 1.0, plumb);
+            lights = lamps.lights(Mat4::IDENTITY, still, &camera, full, plumb);
         }
         let light = |lights: &[LocalLight]| {
             lights
@@ -253,7 +259,7 @@ mod tests {
         let swung = lamp_hang::turn(Quat::from_rotation_x(0.3) * Vec3::NEG_Y);
         let at = pendant.light_at(swung);
         let hung = |lamp: usize| (lamp == index).then_some((at, swung));
-        let lights = lamps.lights(Mat4::IDENTITY, still, &camera, 1.0, hung);
+        let lights = lamps.lights(Mat4::IDENTITY, still, &camera, full, hung);
         let moved = light(&lights);
         assert!((moved.position - at).length() < 1e-5, "lit at its bulb");
         assert!(
@@ -261,7 +267,11 @@ mod tests {
             "its shadow drawn again from there"
         );
         // Still there: not drawn again.
-        let again = light(&lamps.lights(Mat4::IDENTITY, still, &camera, 1.0, hung));
+        let again = light(&lamps.lights(Mat4::IDENTITY, still, &camera, full, hung));
         assert_eq!(again.shadow, moved.shadow);
+        // A room bursting takes its light and leaves its shadow.
+        let dimmed = light(&lamps.lights(Mat4::IDENTITY, still, &camera, |_| 0.25, hung));
+        assert!((dimmed.intensity * 4.0 / again.intensity - 1.0).abs() < 1e-4);
+        assert_eq!(dimmed.shadow, again.shadow);
     }
 }
