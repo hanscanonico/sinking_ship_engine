@@ -526,6 +526,8 @@ var<private> pixel_y: vec2<f32>;
 const FIELD_DRAWN: f32 = 0.07;
 const FIELD_RELIEF: f32 = 0.045;
 const FIELD_BUMP: f32 = 0.012;
+const HEAP_BUMP: f32 = 0.05;
+const HEAP_RELIEF: f32 = 0.09;
 const FOAM_ROUGH: f32 = 0.75;
 const FOAM_RELIEF: f32 = 0.9;
 // Less foam than this is none: a few flakes over a mirror are scratches on it.
@@ -570,6 +572,10 @@ const FILM_DEEP: vec3<f32> = vec3<f32>(0.012, 0.03, 0.12);
 const FILM_BENDS: f32 = 5.0;
 // Metres off a wall foam is frayed.
 const WALL_FRAYED: f32 = 0.16;
+// Metres off a wall beaten water froths, and how much of its bright line that breaks.
+const WALL_LAPS: f32 = 0.13;
+const WALL_FROTH: f32 = 0.7;
+const TOUCH_BROKEN: f32 = 0.85;
 const TOUCH_SEEN: f32 = 1.5;
 // Metres its edge is torn back along a floor, and the steepest front so torn.
 const FIELD_FRINGE: f32 = 0.14;
@@ -754,6 +760,11 @@ fn lace_carried(own: Ripple, world: vec3<f32>, foot: f32, body: f32) -> Lace {
         let ax = foam_stands(q0 + dx, q1 + dx, w0, w1, none, amount) + core;
         let az = foam_stands(q0 + dx.yx, q1 + dx.yx, w0, w1, none, amount) + core;
         rise = vec2<f32>(ax - here, az - here) * (FIELD_RELIEF / FIELD_BUMP * stands);
+        // Its heaps too, or foam shades as a sheet with a grain.
+        let wide = vec2<f32>(HEAP_BUMP, 0.0);
+        let heap_x = foam_stands(q0 + wide, q1 + wide, w0, w1, none, amount) - foam_stands(q0 - wide, q1 - wide, w0, w1, none, amount);
+        let heap_z = foam_stands(q0 + wide.yx, q1 + wide.yx, w0, w1, none, amount) - foam_stands(q0 - wide.yx, q1 - wide.yx, w0, w1, none, amount);
+        rise += vec2<f32>(heap_x, heap_z) * (HEAP_RELIEF * body / (2.0 * HEAP_BUMP) * stands);
     }
     let lies = foam_lies(here, bubbles_at(q0, q1, w0, w1), body);
     pixel_x = sides[0];
@@ -1131,6 +1142,21 @@ fn water_touch(world: vec3<f32>, uv: vec2<f32>, straight: vec4<f32>, field: bool
     return vec4<f32>(out, stands * some * seen * near * near);
 }
 
+// How hard her water beats on what it runs by there, 0 to 1.
+fn wall_beaten(i: VsOut) -> f32 {
+    return smoothstep(0.4, 0.85, i.uv.y) * smoothstep(0.8, 2.0, i.tangent.w) * smoothstep(0.25, 0.48, i.uv1.y * RIPPLE_DEEP);
+}
+
+// Froth against a wall `off` metres away, 0 to 1: in patches, as white all along it is a slab.
+fn wall_laps(world: vec3<f32>, off: f32) -> f32 {
+    let t = g.clock.x;
+    let some = smoothstep(0.35, 0.65, cloud_noise(world.xz * 1.6 + vec2<f32>(-0.5 * t, 0.4 * t)));
+    let ragged = cloud_noise(world.xz * 8.0 + vec2<f32>(1.1 * t, 3.7 - 0.9 * t));
+    let frayed = cloud_noise(world.xz * 27.0 + vec2<f32>(5.9 - 2.3 * t, 2.1 * t));
+    let wide = WALL_LAPS * some * max(1.6 * ragged + 0.9 * frayed - 0.55, 0.0);
+    return some * (0.35 + 0.65 * frayed) * (1.0 - smoothstep(0.1 * wide, wide + 1e-4, off));
+}
+
 // `wx`, `wy`: how far the face's point moves in the world to the next pixel across and down.
 fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> vec4<f32> {
     let thrown = mat.see_flow.x > 1.5 && mat.see_flow.x < 2.5 && mat.see_flow.w > 0.5;
@@ -1205,6 +1231,16 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let touch = water_touch(i.world, uv0, straight, mat.see_flow.x > 3.5, dist * g.screen.w);
     // It climbs what it meets, so its face leans off the wall there and mirrors another way.
     n = normalize(n + touch.xyz * (TOUCH_LEAN * touch.w));
+    let beats = select(0.0, wall_beaten(i), field);
+    if (beats > 0.0 && dot(touch.xyz, touch.xyz) > 0.0) {
+        let lap = beats * wall_laps(i.world, max(dot(i.world - straight.xyz, touch.xyz), 0.0)) * (1.0 - smoothstep(0.5, 0.8, abs(touch.y)));
+        if (lap > 0.0) {
+            let p = i.world.xz;
+            let froth = foam_lies(foam_at(p, vec2<f32>(0.0)) + 0.5 * lap - 0.15, bubbles_at(p, p, 0.5, 0.5), 1.0);
+            face.tone = mix(froth.y, face.tone, saturate(face.white));
+            face.white = max(face.white, WALL_FROTH * froth.x * smoothstep(0.0, 0.5, lap));
+        }
+    }
     let thick0 = select(WATER_DEEPEST, min(distance(i.world, straight.xyz), WATER_DEEPEST), straight.w > 0.5);
     // Less what a level face would bend it: that steady shift throws the view off the screen.
     var bend = (refract(-v, n, 1.0 / WATER_IOR) - refract(-v, geo, 1.0 / WATER_IOR)) * (shape.x * (1.0 - face.steady));
@@ -1293,7 +1329,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     // A crest's lip, thin against the light behind it.
     lit += falling * ((LIP_LIGHT * pow(saturate(1.0 - nv), 6.0) + THROWN_GATHERS * lens) * (1.0 - face.white));
     lit += clear_glint(n, v, vec3<f32>(f0), rough) * sun * (1.0 - face.white);
-    lit += (body * (1.0 - fv) + TOUCH_LIGHT * touch.w * touch.w * (1.0 - face.white) * (0.5 + broken)) * falling;
+    lit += (body * (1.0 - fv) + TOUCH_LIGHT * (1.0 - TOUCH_BROKEN * beats) * touch.w * touch.w * (1.0 - face.white) * (0.5 + broken)) * falling;
     lit += local_light_radiance(i.clip.xy, i.view_z, i.world, foamed, geo, v, vec3<f32>(f0), body, rough, i.layers);
     if (mat.emissive.g > 0.0) {
         lit += mat.emissive.rgb * ((1.0 - fv) * risen(i.world, refract(-v, n, 1.0 / WATER_IOR)));

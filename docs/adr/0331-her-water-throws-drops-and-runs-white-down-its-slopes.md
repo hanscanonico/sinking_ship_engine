@@ -1,6 +1,6 @@
 # 0331 — Her water throws drops where it strikes, and runs white down its own slopes
 
-Status: accepted (2026-12-22); extends 0247, 0312, 0316
+Status: accepted (2026-12-22); extends 0247, 0312, 0316; amended 2026-12-22 (the swimmer's foam, in Consequences)
 
 ## Context
 
@@ -50,8 +50,9 @@ before it begins again, which sheared into marbling along a door.
   up to 26 ms against 28 (RTX 5070 laptop, 1920 by 1080, alone on the GPU). The processor was shared
   with other work: beside it the corridor's median frame was 26.1 and 27.1 ms against main's 24.2
   and 26.5, so the drops may cost up to 2 ms there; not measured on an idle machine.
-- Lost to main in every review of round 4, and next: foam over a swimmer in the corridor that comes
-  and goes within a tenth of a second (two moments), one large raft on the tug's calm water, a door's
+- Lost to main in every review of round 4, and next: foam over a swimmer in the corridor (two
+  moments; frame by frame it is mostly the eye and the swimmer passing a whole raft, not foam that
+  comes and goes, as first written here), one large raft on the tug's calm water, a door's
   sill bare for a moment. Part of the arc round a wader's legs is left, its cause not found.
 - No reviewer took any of it for footage. Named in both versions: foam as flat as a picture, a
   waterline on walls and doors like a pane's rim, hard-edged reflections on a film, a scalloped stain.

@@ -25,6 +25,9 @@ const WET_LINE_RAGGED: f32 = 0.07;
 // Metres over the mark that the water laps and splashes.
 const WET_LAPPED: f32 = 0.06;
 const WET_RUNS: f32 = 0.06;
+// Metres over that line drops are flung, and under it a wall is soaked through.
+const WET_FLUNG: f32 = 0.22;
+const WET_SOAKS: f32 = 0.35;
 // How wet a floor is before water stands on it.
 const WET_STANDS: f32 = 0.55;
 // Metres a floor is read aside by, so its edge does not show the map's columns.
@@ -124,13 +127,24 @@ fn soaked_at(world: vec3<f32>, geo: vec3<f32>, foot: f32, clamped: sampler) -> S
         let calm = clamp(foot / WET_RUNS, 0.0, 1.0);
         let coarse = cloud_noise(vec2<f32>(along * 2.1, p.y * 0.7));
         let runs = mix(cloud_noise(vec2<f32>(along / WET_RUNS, p.y * 1.3)), 0.5, calm);
-        let line = mark + WET_LAPPED + WET_LINE_RAGGED * (coarse + runs - 1.3);
-        let under = 1.0 - smoothstep(line - 0.06, line + 0.03, p.y);
-        if (under <= 0.0) { continue; }
+        // Long laps, a few splashed peaks, and runs only in places: one size of bump is a frill.
+        let laps = cloud_noise(vec2<f32>(along * 0.55 + 11.3, 2.7));
+        let peak = smoothstep(0.55, 0.95, cloud_noise(vec2<f32>(along * 3.7 + 5.1, 8.3)));
+        let some = 0.3 + 0.9 * smoothstep(0.35, 0.75, cloud_noise(vec2<f32>(along * 1.3 + 31.9, 4.4)));
+        let line = mark + WET_LAPPED + WET_LINE_RAGGED * (1.5 * laps + 0.5 * coarse + 1.2 * peak * coarse + 0.8 * some * (runs - 0.5) - 1.15);
+        let soft = mix(0.5, 1.6, laps);
         let level = smoothstep(0.75, 0.95, n.y);
+        // Spots flung over the line, thickest just over it.
+        let flung = (1.0 - level) * (1.0 - calm) * (1.0 - smoothstep(0.0, WET_FLUNG, p.y - line)) * smoothstep(0.3, 0.7, cloud_noise(vec2<f32>(along * 1.9 + 3.3, 6.1)));
+        let spots = smoothstep(0.72 - 0.16 * flung, 0.8 - 0.16 * flung, cloud_noise(vec2<f32>(along, 0.7 * p.y) * 75.0)) * flung;
+        let under = max(1.0 - smoothstep(line - 0.06 * soft, line + 0.03 * soft, p.y), 0.8 * spots);
+        if (under <= 0.0) { continue; }
         // A floor dries in patches, a wall evenly but for its runs.
         let patches = 0.65 * cloud_noise(p.xz * 1.3) + 0.35 * mix(cloud_noise(p.xz * 6.1 + 7.7), 0.5, calm);
-        let wall = saturate(held.y * 1.6) * (0.75 + 0.25 * runs);
+        // Drained to streaks at its top, and soaked through by the water: one tint is a shadow.
+        let streak = mix(cloud_noise(vec2<f32>(along / 0.034 + 17.0, p.y * 1.7)), 0.5, clamp(foot / 0.034, 0.0, 1.0));
+        let soaks = smoothstep(0.0, WET_SOAKS, line - p.y);
+        let wall = saturate(held.y * 1.6) * mix(0.35 + 0.75 * mix(runs, streak, 0.5), 1.0, soaks);
         let floor_ = smoothstep(patches - 0.35, patches + 0.4, held.y * 1.25);
         out.wet = max(out.wet, under * mix(wall, floor_, level));
         let stands = smoothstep(WET_STANDS, WET_STANDS + 0.2, held.y * 0.75 + 0.5 * (1.0 - patches) - 0.12);
