@@ -69,6 +69,11 @@ pub fn place(config: &MatchConfig, p: &PlayerState) -> String {
     )
 }
 
+/// Metres a tick's move lies beyond `way` cut short or turned along a wall (ADR 0324).
+pub fn beyond_its_way(moved: Vec2, way: Vec2) -> f64 {
+    (moved.distance_to(way * 0.5) - way.length() * 0.5).max(0.0)
+}
+
 /// `MM:SS.t`.
 pub fn clock(tick: i32) -> String {
     let s = tick / Ticks::RATE;

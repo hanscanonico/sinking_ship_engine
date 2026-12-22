@@ -46,3 +46,4 @@ two is a wall the swimmer swam over coming to hold it, which is how this one was
 - One of the bots' own goldens (`survival_1_8.txt`) and 11 of the quick soak's 20 digests
   are rewritten: swimmers by a deck's edge are held where they were put out.
 - Test: `a_panel_hung_by_a_bodys_side_is_over_its_head` (`game/sim/tests/squeezes.rs`).
+- Its figures are of the twelve findings a match keeps and of the measure of its day: ADR 0324.

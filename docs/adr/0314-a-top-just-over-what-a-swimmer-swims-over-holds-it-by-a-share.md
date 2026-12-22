@@ -43,3 +43,4 @@ to their goldens, keep a top whole from the first hair.
   a stair's head, its step back to `step_height` at once, is one such case seen.
 - Test: `a_top_just_over_what_a_swimmer_swims_over_holds_it_by_a_share`
   (`game/sim/tests/squeezes.rs`).
+- Its figures are of the twelve findings a match keeps and of the measure of its day: ADR 0324.
