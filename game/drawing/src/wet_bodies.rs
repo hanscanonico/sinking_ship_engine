@@ -50,6 +50,10 @@ const HARD_WADING: f32 = 2.8;
 /// A fall into water this deep (m) this fast (m/s) throws a crown of it.
 const CROWN_DEEP: f32 = 0.15;
 const CROWN_FAST: f32 = 2.0;
+/// How hard a step must kick the water to throw a sheet, and how big that is, of a fall's.
+const KICKS_FROM: f32 = 0.15;
+const KICKS_UNDER: [f32; 2] = [0.15, 0.4];
+const KICKED: [f32; 2] = [0.3, 0.85];
 /// The share of a sheet's tears that shed a drop big enough to see, and the m/s it strays by.
 const SHED_SHARE: f32 = 0.6;
 const SHED_STRAYS: f32 = 0.7;
@@ -81,10 +85,10 @@ const STRIDES: f32 = 0.28;
 const CHEST_PUSH: f32 = 0.6;
 /// m/s the hardest touch drives the water down, and the foam a second it beats up.
 const TOUCH_PLUNGE: f32 = 0.7;
-const TOUCH_FOAM: f32 = 9.0;
+const TOUCH_FOAM: f32 = 5.0;
 /// How hard a touch beats foam from, and foam a second a body makes pushing through at 1 m/s.
 const FOAMS_FROM: f32 = 0.28;
-const PUSH_FOAM: f32 = 1.1;
+const PUSH_FOAM: f32 = 0.5;
 /// The fall (m/s) whose splash covers the eye, and the water (m) a pour is felt over.
 const CROWN_WETS: f32 = 9.0;
 const POURED_UNDER: f32 = 1.0;
@@ -479,7 +483,7 @@ impl WetBodies {
         let wades = smoothstep(PUSHES_FROM * 0.5, PUSHES_FROM, walker.depth);
         // A film gives little water to throw; past the ankles a stride throws all it can.
         let full = smoothstep(0.0, 0.12, walker.depth);
-        let grains = (lerp(8.0, 40.0, hard) * lerp(0.4, 1.0, full)).round() as usize;
+        let grains = (lerp(24.0, 170.0, hard) * lerp(0.4, 1.0, full)).round() as usize;
         let at = walker.feet
             + (walker.up * walker.depth)
             + (aside * FOOT_ASIDE * (1.0 + wades))
@@ -488,21 +492,26 @@ impl WetBodies {
         let up = lerp(1.2, 2.9, hard) * lerp(0.55, 1.0, full) * lerp(1.0, 0.7, wades);
         for _ in 0..grains {
             let out = sprites::spread(walker.up, lerp(58.0, 40.0, wades), &mut self.random);
-            let velocity = (out * (up * lerp(0.45, 1.0, self.next())))
-                + (flat * lerp(0.25, 0.6, self.next()))
+            let velocity = (out * (up * lerp(0.3, 1.1, self.next())))
+                + (flat * lerp(0.25, 0.8, self.next()))
                 + (aside * (0.5 * self.next()));
-            let off = (aside * (self.next() - 0.5) + way * (self.next() - 0.5)) * 0.2;
-            let size = lerp(0.007, 0.026, self.next() * self.next()) * lerp(0.8, 1.25, hard);
+            let off = (aside * (self.next() - 0.5) + way * (self.next() - 0.5)) * 0.3;
+            let size = self.bead();
             self.throw(walker.inside, at + off, velocity, size);
         }
-        let clots = (13.0 * hard * full).round() as usize;
-        for _ in 0..clots {
-            let out = sprites::spread(walker.up, 44.0, &mut self.random);
-            let velocity = (out * (up * lerp(0.45, 0.85, self.next())))
-                + (flat * lerp(0.35, 0.7, self.next()))
-                + (aside * (0.6 * self.next()));
-            let size = lerp(0.18, 0.52, self.next()) * lerp(0.7, 1.2, hard);
-            self.clot(walker.inside, at, velocity, size);
+        // A foot that leaves the bottom under this much water breaks no face.
+        let kicked = hard * full * (1.0 - smoothstep(KICKS_UNDER[0], KICKS_UNDER[1], walker.depth));
+        if kicked > KICKS_FROM {
+            let seed = self.next() * 40.0;
+            self.crowns.push(Crown {
+                at,
+                hard: 0.8 * hard,
+                seed,
+                age: 0.0,
+                inside: walker.inside,
+                velocity: flat * 0.7,
+                size: lerp(KICKED[0], KICKED[1], kicked),
+            });
         }
     }
 
@@ -552,6 +561,7 @@ impl WetBodies {
             age: 0.0,
             inside: walker.inside,
             velocity,
+            size: 1.0,
         });
         // Struck out at once, at any speed; the rest is born where the sheets tear (`shed`).
         for _ in 0..lerp(220.0, 760.0, hard) as usize {
@@ -874,6 +884,22 @@ mod tests {
         let mut put = WetBodies::new(1);
         put.step(&[fall], STEP);
         assert_eq!(put.counts().0, 0);
+    }
+
+    #[test]
+    fn a_run_kicks_sheets_out_of_shallow_water_and_none_out_of_deep() {
+        let kicked = |depth: f32| {
+            let mut wet = WetBodies::new(1);
+            let mut most = 0;
+            for frame in 0..60 {
+                wet.step(&[walker(frame as f32 * 0.05, depth, 0.1)], STEP);
+                most = most.max(wet.crowns().len());
+            }
+            most
+        };
+        assert!(kicked(0.12) > 0);
+        assert_eq!(kicked(0.7), 0);
+        assert_eq!(kicked(0.0), 0);
     }
 
     #[test]

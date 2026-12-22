@@ -25,7 +25,7 @@ const STEPS_MOST: usize = 3;
 /// Seconds for waves to gather in a window that began at rest.
 const GATHERS: f32 = 0.8;
 /// Seconds foam's picture is carried before it begins again: further, it shears to smears.
-const DRIFTS: f32 = 1.1;
+const DRIFTS: f32 = 1.2;
 const UNIFORM_STRIDE: u64 = 1024;
 const COLUMNS_SIZE: u64 = (RIPPLE_COLUMNS * RIPPLE_COLUMNS * RIPPLE_WORDS * 4) as u64;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;

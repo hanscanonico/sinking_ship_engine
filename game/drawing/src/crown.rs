@@ -52,6 +52,8 @@ pub struct Crown {
     pub inside: bool,
     /// The body's own speed along the water as it struck, m/s.
     pub velocity: Vec3,
+    /// Of a body's fall, 1: a step or a slap is a small one, a sheet or two thrown ahead.
+    pub size: f32,
 }
 
 /// Where something touched the water, and how hard: 1 a body dropped in, 0.1 a drip.
@@ -85,6 +87,7 @@ struct Sheet {
     litres: f32,
     seed: f32,
     slot: usize,
+    size: f32,
 }
 
 struct Parcel {
@@ -129,7 +132,7 @@ impl Sheet {
 
     /// `across` 0 to 1 along its rim, `down` 0 at the rim and 1 at the foot.
     fn parcel(&self, age: f32, across: f32, down: f32) -> Parcel {
-        let flown = (age - self.starts - down * LEAVES).max(0.0);
+        let flown = (age - self.starts - down * LEAVES * self.pace()).max(0.0);
         let round = self.round + (across - 0.5) * self.wide;
         let way = Vec3::new(round.cos(), 0.0, round.sin());
         let aside = Vec3::new(-round.sin(), 0.0, round.cos());
@@ -150,7 +153,7 @@ impl Sheet {
         let level = way * out + aside * sideways;
         let high = (up * flown - 0.5 * GRAVITY * flown * flown).max(-0.05);
         Parcel {
-            at: way * FROM + level * flown + Vec3::Y * high,
+            at: way * (FROM * self.size) + level * flown + Vec3::Y * high,
             velocity: level + Vec3::Y * (up - GRAVITY * flown),
             fallen: flown - 2.0 * up / GRAVITY,
             flown,
@@ -177,17 +180,20 @@ impl Sheet {
             let area = over.cross(under).length();
             let down = j as f32 / DOWN as f32;
             let share = lerp(0.6, 1.4, down);
-            let sunk = (parcel.fallen / SINKS).clamp(0.0, 1.0);
+            let sunk = (parcel.fallen / (SINKS * self.pace())).clamp(0.0, 1.0);
             let across = i as f32 / ACROSS as f32;
             let sides = lerp(SIDES, 1.0, middle(across) / 0.4);
             let litres = self.litres * share * sides / (ACROSS * DOWN) as f32;
-            let given = (parcel.flown - GIVEN[0]) / (GIVEN[1] - GIVEN[0]);
+            let given = (parcel.flown / self.pace() - GIVEN[0]) / (GIVEN[1] - GIVEN[0]);
             let kept = sides * (1.0 - sunk) * (1.0 - given.clamp(0.0, 1.0));
             let whole = (self.litres * 1e-3 * share / area.max(1e-6)).min(THICKEST);
             // Its rim itself has none: the shader tears it ragged there, over its cord.
             let (film, cord) = match j {
                 0 => (0.0, 0.0),
-                1 => (whole * kept, CORD * (whole * kept / (1.5 * TEARS)).min(1.0)),
+                1 => {
+                    let cord = CORD * self.pace() * (whole * kept / (1.5 * TEARS)).min(1.0);
+                    (whole * kept, cord)
+                }
                 _ => (whole * kept, 0.0),
             };
             points.push(Point {
@@ -202,7 +208,7 @@ impl Sheet {
             });
         }
         // Per metre of it at rest, as its grain is laid (`rides`): the shader steps along that.
-        let (over, under) = (self.span() / ACROSS as f32, LONG / DOWN as f32);
+        let (over, under) = (self.span() / ACROSS as f32, LONG * self.size / DOWN as f32);
         let leans: Vec<Vec2> = (0..points.len())
             .map(|k| {
                 let (i, j) = (k % wide, k / wide);
@@ -221,15 +227,20 @@ impl Sheet {
         points
     }
 
+    /// How long its flight takes, of a landing's: water falls as the root of how far.
+    fn pace(&self) -> f32 {
+        self.size.sqrt()
+    }
+
     /// Metres its rim is long at rest.
     fn span(&self) -> f32 {
-        (self.wide * FROM * 2.0).min(0.9)
+        (self.wide * FROM * 2.0).min(0.9) * self.size
     }
 
     fn rides(&self, across: f32, down: f32) -> [u16; 2] {
         let ride = Vec2::new(
             self.slot as f32 + 0.05 + across * self.span(),
-            self.seed / 50.0 + down * LONG,
+            self.seed / 50.0 + down * LONG * self.size,
         );
         let ride = (ride * RIDES * 65535.0).min(Vec2::splat(65535.0));
         [ride.x as u16, ride.y as u16]
@@ -260,7 +271,8 @@ impl Sheet {
     }
 
     fn lasts(&self) -> f32 {
-        self.starts + LEAVES + 2.0 * self.rise * (1.0 + FINGERS * 1.3) / GRAVITY + SINKS
+        let flies = 2.0 * self.rise * (1.0 + FINGERS * 1.3) / GRAVITY;
+        self.starts + flies + (LEAVES + SINKS) * self.pace()
     }
 }
 
@@ -269,12 +281,22 @@ impl Crown {
     fn sheets(&self) -> impl Iterator<Item = Sheet> + '_ {
         let key = (self.seed * 1000.0) as i64 * 8;
         let draw = move |stream: u32, sheet: usize| unit(stream, key + sheet as i64) as f32;
-        let count = (3 + (draw(90, 7) * (1.0 + 3.0 * self.hard)) as usize).min(SHEETS_MOST);
+        let small = self.size < 1.0;
+        let count = if small {
+            1 + (draw(90, 7) * 1.6) as usize
+        } else {
+            (3 + (draw(90, 7) * (1.0 + 3.0 * self.hard)) as usize).min(SHEETS_MOST)
+        };
         let level = Vec2::new(self.velocity.x, self.velocity.z);
         let heading = level.y.atan2(level.x);
         let pull = (level.length() / 4.0).min(0.6);
-        let sector = TAU / count as f32;
-        let turn = draw(91, 7) * TAU;
+        let sector = if small { 1.7 } else { TAU / count as f32 };
+        let turn = if small {
+            heading - 0.5 * sector * count as f32
+        } else {
+            draw(91, 7) * TAU
+        };
+        let pace = self.size.sqrt();
         (0..count).map(move |k| {
             let round = turn + (k as f32 + lerp(0.2, 0.8, draw(92, k))) * sector;
             let off = wrapped(round - heading);
@@ -284,14 +306,15 @@ impl Crown {
             Sheet {
                 round: heading + off * (1.0 - pull * (1.0 - off.abs() / PI)),
                 wide: sector * lerp(0.85, 1.25, draw(94, k)),
-                rise: lerp(RISES[0], RISES[1], self.hard) * size,
-                out: lerp(OUT[0], OUT[1], self.hard) * lerp(0.6, 1.3, draw(95, k)) * thrown,
-                lean: lerp(-0.5, 0.5, draw(96, k)),
-                fans: lerp(0.3, 1.1, draw(97, k)),
+                rise: lerp(RISES[0], RISES[1], self.hard) * size * pace,
+                out: lerp(OUT[0], OUT[1], self.hard) * lerp(0.6, 1.3, draw(95, k)) * thrown * pace,
+                lean: lerp(-0.5, 0.5, draw(96, k)) * pace,
+                fans: lerp(0.3, 1.1, draw(97, k)) * pace,
                 starts: 0.02 * draw(98, k),
-                litres: lerp(LITRES[0], LITRES[1], self.hard) * size,
+                litres: lerp(LITRES[0], LITRES[1], self.hard) * size * self.size * self.size,
                 seed: draw(99, k) * 40.0,
                 slot: k,
+                size: self.size,
             }
         })
     }
@@ -364,6 +387,7 @@ mod tests {
             age,
             inside: true,
             velocity: Vec3::ZERO,
+            size: 1.0,
         }
     }
 
@@ -413,6 +437,37 @@ mod tests {
             counts.len() > 5,
             "the count changes from fall to fall: {counts:?}"
         );
+    }
+
+    #[test]
+    fn a_kick_throws_a_sheet_or_two_ahead_lower_and_sooner_down_than_a_fall() {
+        let tallest = |crown: &Crown| {
+            let at = |n: i32| {
+                let aged = Crown {
+                    age: n as f32 * 0.02,
+                    ..*crown
+                };
+                drawn(&aged)
+                    .iter()
+                    .map(|s| highest(s))
+                    .fold(f32::MIN, f32::max)
+            };
+            (0..60).map(at).fold(f32::MIN, f32::max)
+        };
+        let (mut kicks, mut falls) = (0.0, 0.0);
+        for seed in 0..20 {
+            let fall = crown(seed as f32 * 1.37, 0.0);
+            let kick = Crown {
+                size: 0.4,
+                velocity: Vec3::X * 2.0,
+                ..fall
+            };
+            assert!((1..=2).contains(&drawn(&kick).len()));
+            assert!(kick.lasts() < fall.lasts());
+            kicks += tallest(&kick);
+            falls += tallest(&fall);
+        }
+        assert!(kicks < 0.7 * falls, "{kicks} against {falls}");
     }
 
     #[test]
