@@ -381,6 +381,16 @@ const FALL_WHITENS: f32 = 3.2;
 const FALL_WHITE: f32 = 0.92;
 // Metres from what it strikes it goes to spray in.
 const FALL_FOOT: f32 = 0.3;
+// Water flung out of a side: the m/s of uv1.x at 1, and the metres round it of uv1.y at 1.
+const FLUNG_MOST: f32 = 40.0;
+const FLUNG_ROUND: f32 = 3.2;
+// How far it is turned from the eye where its outline goes to rags, and how ragged that is.
+const FLUNG_SOFT: f32 = 0.45;
+const FLUNG_RAGS: f32 = 0.55;
+// The share of its way it comes out of the hole over, and the strands left green at its mouth.
+const FLUNG_MOUTH: f32 = 0.07;
+const FLUNG_GREEN: f32 = 0.4;
+const FLUNG_CLOTS: f32 = 0.6;
 // A thrown sheet's grain: metres of its water at rest to one of uv1, across and down.
 const THROWN_RIDES: vec2<f32> = vec2<f32>(8.0, 2.0);
 // Its water gathers in strands: their width and length (m), the share it is uneven by.
@@ -615,6 +625,17 @@ fn fall_strands(across: f32, fell: f32, foot: f32) -> f32 {
     return clamp(0.5 + 1.7 * (wide * 0.4 + fine * 0.14 + gusts * 0.24 + lumps * 0.22 - 0.5), 0.0, 1.0);
 }
 
+// 1 mid of flung water as seen, 0 at its outline: as if round, for flat it ends in a blade.
+fn flung_turned(i: VsOut) -> f32 {
+    let way = normalize(i.tangent.xyz);
+    let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), way) + vec3<f32>(1e-6, 0.0, 0.0));
+    let over = cross(way, right);
+    let to_eye = g.camera_pos.xyz - i.world;
+    let seen = vec2<f32>(dot(to_eye, right), dot(to_eye, over) * max(i.uv.x, 1.0));
+    let turn = 6.2831853 * (i.uv1.y - 0.25);
+    return max(dot(vec2<f32>(cos(turn), sin(turn)), normalize(seen + vec2<f32>(0.0, 1e-6))), 0.0);
+}
+
 // Share of air in the water under foam: the rafts' picture out of focus.
 fn milk_under(p: vec2<f32>, dense: f32, foot: f32) -> f32 {
     let one = mat2x2<f32>(0.83, 0.56, -0.56, 0.83) * p;
@@ -804,27 +825,49 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
         // A stair's falls are told apart by the twos in their v, or each repeats the last.
         let one = floor(i.uv.y * 0.5);
         let down = i.uv.y - 2.0 * one;
+        // Water flung out of a side: round, so no place in the world tells how far across it a point is.
+        let flung = i.uv1.x * FLUNG_MOST;
+        let body = flung > 0.0;
+        let fast = max(speed, flung);
+        let by = select(p.x, i.uv1.y * FLUNG_ROUND, body);
         let fell = t - speed / 9.81 + 0.37 * one;
-        let here = fall_strands(p.x, fell, foot);
+        let strands = fall_strands(by, fell, foot);
         let step = max(0.006, foot);
-        let lean = fall_strands(p.x + step, fell, foot) - here;
+        let lean = fall_strands(by + step, fell, foot) - strands;
+        var here = strands;
+        if (body) {
+            // Broken into clots that ride down it: strands whole from hole to floor are combed hair.
+            let ridden = vec2<f32>(by, fell * flung);
+            let clots = 0.6 * cloud_noise(ridden * vec2<f32>(4.5, 2.2)) + 0.4 * cloud_noise(ridden * vec2<f32>(12.0, 6.0));
+            here = clamp(mix(strands, 0.5 + 1.6 * (clots - 0.5), FLUNG_CLOTS), 0.0, 1.0);
+        }
         f.n = normalize(geo - across * (lean * FALL_RELIEF / step));
-        let torn = smoothstep(FALL_WHOLE, FALL_RAGS, speed);
+        let torn = smoothstep(FALL_WHOLE, FALL_RAGS, fast);
         let hole = mix(-0.4, FALL_TORN, torn);
         let edge = min(i.uv.x, 1.0 - i.uv.x);
         let strand = smoothstep(hole - FALL_SOFT, hole + FALL_SOFT, here);
-        f.keep = mix(strand, 1.0, FALL_VEIL) * smoothstep(0.0, 0.2, edge - 0.12 * (1.0 - here) * (0.3 + torn));
-        // Its lip runs out of the water over it, and its foot breaks up in what it lands in.
-        f.keep *= smoothstep(0.0, 0.1, down + 0.06 * (here - 0.5));
+        f.keep = mix(strand, 1.0, FALL_VEIL);
+        if (body) {
+            // Its outline is rags and spray wherever it turns from the eye, never one clean curve.
+            let turned = flung_turned(i);
+            f.keep *= smoothstep(0.0, FLUNG_SOFT, turned - FLUNG_RAGS * (1.0 - here));
+            f.keep *= smoothstep(0.0, FLUNG_MOUTH, sqrt(down) - FLUNG_MOUTH * (1.0 - here));
+        } else {
+            f.keep *= smoothstep(0.0, 0.2, edge - 0.12 * (1.0 - here) * (0.3 + torn));
+            // Its lip runs out of the water over it, and its foot breaks up in what it lands in.
+            f.keep *= smoothstep(0.0, 0.1, down + 0.06 * (here - 0.5));
+        }
         // Metres left to fall: by its share of the height, a tall one's rags end in the air.
-        let rags = speed * speed / 19.62 / max(down, 0.05) * (1.0 - down);
+        let rags = select(speed * speed / 19.62 / max(down, 0.05) * (1.0 - down), 1.0 - down, body);
         // A step's fall strikes wood just under it, and is whole to its foot.
         let left = select(rags, 1.5 * FALL_ENDS + rags, one > 0.0);
-        let frays = cloud_noise(vec2<f32>(p.x * 2.6, t * 0.7)) * 1.1 + cloud_noise(vec2<f32>(p.x * 11.0, t * 1.9)) * 0.7;
+        let frays = cloud_noise(vec2<f32>(by * 2.6, t * 0.7)) * 1.1 + cloud_noise(vec2<f32>(by * 11.0, t * 1.9)) * 0.7;
         f.keep *= smoothstep(0.0, FALL_ENDS, left - FALL_ENDS * (frays - 0.5 * here));
-        let amount = clamp(0.3 + 0.6 * speed / max(mat.see_flow.y, 0.1), 0.0, 1.0);
+        let amount = clamp(0.3 + 0.6 * fast / max(mat.see_flow.y, 0.1), 0.0, 1.0);
         // Glassy off its lip, and white once it has fallen some.
-        f.white = FALL_WHITE * smoothstep(FALL_WHOLE, FALL_WHITENS, speed + 0.8 * (here - 0.5)) * max(smoothstep(0.9 - amount, 1.5 - amount, here), FALL_BODY * amount * smoothstep(0.1, 0.45, here));
+        f.white = FALL_WHITE * smoothstep(FALL_WHOLE, FALL_WHITENS, fast + 0.8 * (here - 0.5)) * max(smoothstep(0.9 - amount, 1.5 - amount, here), FALL_BODY * amount * smoothstep(0.1, 0.45, here));
+        // Thick as it is, green water shows between the strands it whitens in on its way.
+        if (body) { f.white *= smoothstep(FLUNG_GREEN, FLUNG_GREEN + 0.4, here + 0.45 * sqrt(down)); }
         f.white = max(f.white, FALL_WHITE * amount * (1.0 - smoothstep(FALL_ENDS, 4.0 * FALL_ENDS, left)) * smoothstep(0.15, 0.6, here) * smoothstep(0.35, 0.9, frays));
         f.tone = mix(0.45, 1.0, smoothstep(0.2, 0.85, here));
         f.lost = 0.01 * torn;
@@ -1202,7 +1245,9 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
             let ex = scene_at(uv0 + vec2<f32>(g.screen.z, 0.0)).xyz - straight.xyz;
             let ey = scene_at(uv0 + vec2<f32>(0.0, g.screen.w)).xyz - straight.xyz;
             let along = abs(dot(normalize(cross(ex, ey) + vec3<f32>(1e-9, 0.0, 0.0)), geo));
-            keep *= mix(smoothstep(0.0, FALL_FOOT, gap), 1.0, smoothstep(0.6, 0.9, along));
+            // Flung water skims the floor it strikes: laid along it as it is, it hangs down nothing.
+            let hangs = select(smoothstep(0.6, 0.9, along), 0.0, i.uv1.x > 0.0);
+            keep *= mix(smoothstep(0.0, FALL_FOOT, gap), 1.0, hangs);
         }
     }
     if (thrown) {

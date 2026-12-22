@@ -2,6 +2,7 @@
 
 use crate::maths::GRAVITY_F64 as GRAVITY;
 use crate::pocket_plan::{self, Bubbles, PocketPlan};
+use crate::pour_body::Body;
 use crate::pour_plan::{Burst, Crossing, PourPlan, Sheet, FROTH_LIFT, SEA};
 use crate::water_flow::Landing;
 use sim::aabb::Aabb;
@@ -53,6 +54,7 @@ pub struct Placed {
 pub struct Pours {
     pub placed: Vec<Placed>,
     pub landings: Vec<Landing>,
+    pub bodies: Vec<Body>,
 }
 
 pub struct InnerPours {
@@ -64,6 +66,7 @@ pub struct InnerPours {
     next_burst: usize,
     pouring: Vec<bool>,
     frame: Pours,
+    clock: f32,
     drawn: Option<(Arc<ShipPose>, Vec<f64>, Vec3, f64)>,
 }
 
@@ -78,6 +81,7 @@ impl InnerPours {
             bursts: [None; BURSTS],
             next_burst: 0,
             frame: Pours::default(),
+            clock: 0.0,
             drawn: None,
         }
     }
@@ -102,6 +106,8 @@ impl InnerPours {
     ) -> &Pours {
         self.frame.placed.clear();
         self.frame.landings.clear();
+        self.frame.bodies.clear();
+        self.clock += seconds;
         self.blown.clear();
         self.plan.find(then, now, levels, up, rise, &mut self.blown);
         self.pouring.iter_mut().for_each(|p| *p = false);
@@ -111,7 +117,7 @@ impl InnerPours {
                 .plan
                 .plan(index, levels, now, up, rise, &mut self.blown)
             {
-                hang(&mut self.frame, index, &sheet);
+                hang(&mut self.frame, index, &sheet, self.clock);
                 self.pouring[index] = true;
             }
         }
@@ -192,6 +198,11 @@ pub fn falling_speed(fall: f64) -> f64 {
     (2.0 * GRAVITY * fall.max(0.0)).sqrt().max(LANDS_LEAST)
 }
 
+/// m/s: it crosses its throw in the time it takes to fall.
+pub fn thrown_speed(thrown: f64, fall: f64) -> f64 {
+    thrown.abs() / (2.0 * fall.max(0.05) / GRAVITY).sqrt()
+}
+
 /// Metres: a pour falling less is a line drawn over the waves before it.
 pub const SLIVER: f64 = 0.12;
 const STEEPEST: f64 = 0.4;
@@ -199,11 +210,15 @@ const STEEPEST: f64 = 0.4;
 /// m/s.
 pub(crate) const LANDS_LEAST: f64 = 0.5;
 
-fn hang(frame: &mut Pours, index: usize, sheet: &Sheet) {
+fn hang(frame: &mut Pours, index: usize, sheet: &Sheet, clock: f32) {
+    let body = Body::of(index, sheet, clock).map(|mut body| {
+        body.land(|_| None);
+        body
+    });
     if sheet.flow > 0.0 && sheet.lands_in != SEA {
         frame.landings.push(Landing {
             cell: sheet.lands_in,
-            at: sheet.lands,
+            at: body.map_or(sheet.lands, |body| body.foot()),
             flow: sheet.flow,
             speed: falling_speed(sheet.tall),
         });
@@ -216,22 +231,27 @@ fn hang(frame: &mut Pours, index: usize, sheet: &Sheet) {
     let strength = sheet.strength as f32;
     let forward = sheet.normal;
     let right = lookat_right(forward, sheet.up);
-    frame.placed.push(Placed {
-        shape: Shape::Fall,
-        opening: index as i32,
-        at: sheet.middle,
-        right,
-        up: sheet.up,
-        forward,
-        size: Vec3::new(sheet.width, sheet.tall, 1.0),
-        kind: 0.0,
-        extent: [sheet.width as f32, sheet.tall as f32],
-        strength,
-        thrown: Vec3::new(0.0, 0.0, sheet.thrown),
-        burst: -1.0,
-        room: sheet.room,
-        outdoor: sheet.outdoor,
-    });
+    if let Some(body) = body {
+        frame.bodies.push(body);
+    } else {
+        frame.placed.push(Placed {
+            shape: Shape::Fall,
+            opening: index as i32,
+            at: sheet.middle,
+            right,
+            up: sheet.up,
+            forward,
+            size: Vec3::new(sheet.width, sheet.tall, 1.0),
+            kind: 0.0,
+            extent: [sheet.width as f32, sheet.tall as f32],
+            strength,
+            thrown: Vec3::new(0.0, 0.0, sheet.thrown),
+            burst: -1.0,
+            room: sheet.room,
+            outdoor: sheet.outdoor,
+        });
+    }
+
     if sheet.crossing != Crossing::None {
         let forward = sheet.across;
         let right = lookat_right(forward, sheet.up);
@@ -336,6 +356,22 @@ pub fn cut_to_drawn(placed: &mut Vec<Placed>, over: impl Fn(Vec3) -> Option<f32>
             sheet.thrown = sheet.thrown * (sheet.size.y / tall).sqrt();
             true
         }
+    });
+}
+
+/// A body of water ends on the water drawn where it lands, its froth with it.
+pub fn land_on_drawn(pours: &mut Pours, over: impl Fn(Vec3) -> Option<f32>) {
+    let placed = &mut pours.placed;
+    pours.bodies.retain_mut(|body| {
+        let seen = body.land(&over);
+        placed.retain_mut(|patch| {
+            let its = patch.opening == body.opening && patch.shape == Shape::Patch;
+            if its && seen {
+                patch.at = body.foot() + body.up * FROTH_LIFT;
+            }
+            seen || !its
+        });
+        seen
     });
 }
 

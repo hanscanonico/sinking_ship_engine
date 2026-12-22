@@ -1,7 +1,7 @@
 //! The rents the iceberg tears in her plating (Unity's GashTests; Godot's BreachFx rents test).
 
 use drawing::fx_cue::{FxCue, What};
-use drawing::gash_rents::{self, GashRents};
+use drawing::gash_rents::{self, GashRents, Tear};
 use sim::vec3::Vec3;
 
 /// Its torn plate rings a smaller hole.
@@ -23,14 +23,24 @@ fn a_rent_is_pinched_at_its_ends_and_faces_out() {
         "the lip rings the hole"
     );
 
-    let mesh = gash_rents::shape(
-        Vec3::new(0.0, 0.0, 5.0),
-        Vec3::new(2.0, 0.0, 5.0),
-        0.5,
-        Vec3::new(0.0, 0.0, 1.0),
-        true,
-    );
-    let (vertices, layers) = mesh.to_mesh();
+    let tear = Tear {
+        from: Vec3::new(0.0, 0.0, 5.0),
+        to: Vec3::new(2.0, 0.0, 5.0),
+        half: 0.5,
+        toward: Vec3::new(0.0, 0.0, 1.0),
+        inside: true,
+        blown: false,
+    };
+    let (vertices, layers) = tear.mesh().to_mesh();
+    let furthest = |tear: &Tear| {
+        let (vertices, _) = tear.mesh().to_mesh();
+        vertices.iter().fold(0.0f32, |far, at| far.max(at.pos[2]))
+    };
+    let blown = Tear {
+        blown: true,
+        ..tear
+    };
+    assert!(furthest(&blown) - 5.0 > 2.0 * (furthest(&tear) - 5.0));
     assert_eq!(layers.len(), 2, "plate and hole");
     let starboard = glam::Vec3::Z;
     let point = |index: u32| glam::Vec3::from(vertices[index as usize].pos);
@@ -66,7 +76,7 @@ fn a_rent_is_pinched_at_its_ends_and_faces_out() {
 }
 
 fn rent(z: f64, toward: f64, inside: bool) -> FxCue {
-    let mut cue = FxCue::new(What::Rent, 1, Vec3::new(0.0, 0.0, z));
+    let mut cue = FxCue::new(What::Rent { blown: false }, 1, Vec3::new(0.0, 0.0, z));
     cue.end = Vec3::new(2.0, 0.0, z);
     cue.radius = 0.5;
     cue.toward = Vec3::new(0.0, 0.0, toward);

@@ -3,6 +3,7 @@
 use super::plan::{SinkingPlan, WaterOf};
 use super::water_look::*;
 use crate::match_loop::Seen;
+use drawing::burst_look::BurstLook;
 use drawing::flood_field::{FloodField, Flooding, Wader};
 use drawing::flood_mesh::{self, FloodMesh, FloodMesher, WetDecks};
 use drawing::flood_ripples;
@@ -10,8 +11,9 @@ use drawing::flood_soundings::Soundings;
 use drawing::inner_pours::{self, InnerPours, Placed, Shape};
 use drawing::inner_water::{self, Fronts, InnerWater};
 use drawing::pocket_plan::PocketPlan;
+use drawing::pour_body::Body;
 use drawing::pour_plan::PourPlan;
-use drawing::pour_spray::{self, Foot, PourSpray};
+use drawing::pour_spray::{self, Foot, PourSpray, Stream};
 use drawing::water_flow::WaterFlow;
 use glam::{Mat4, Vec2, Vec3};
 use shoal_render::{
@@ -50,6 +52,7 @@ struct PieceWater {
     flood: Option<FloodField>,
     mesher: FloodMesher,
     pours: InnerPours,
+    bursts: Vec<BurstLook>,
 }
 
 /// In its ship space: a sheet mesh per `inner_water::PAINTS`, a pour mesh per `POURS`.
@@ -64,6 +67,8 @@ pub struct WaterMeshes {
     pub soundings: Soundings,
     /// Where its pours land, in its ship space.
     pub feet: Vec<Foot>,
+    /// Its water in the air, there too.
+    pub streams: Vec<Stream>,
 }
 
 pub const FLOODS: usize = 2;
@@ -215,7 +220,10 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
         let mut meshes = WaterMeshes::default();
         let (vertices, parts) = water.water.mesh().to_mesh();
         split(bytemuck::cast_slice(&vertices), &parts, &mut meshes.sheets);
-        let mut poured = water.pours.pours().placed.clone();
+        let mut poured = water.pours.pours().clone();
+        let straining = water.bursts.iter();
+        let needles = straining.flat_map(|look| look.needles(job.seconds));
+        poured.bodies.extend(needles);
         let mut stepped = (Vec::new(), Vec::new());
         if let Some(flood) = &water.flood {
             let pocketed =
@@ -234,17 +242,37 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
             meshes.wet = WetDecks::read(flood);
             meshes.ripples = flood_ripples::read(flood, glam_of(piece.seen));
             meshes.soundings = Soundings::read(flood, glam_of(piece.seen));
-            inner_pours::off_the_stairs(&mut poured, |at| flood.on_stair(at));
-            inner_pours::cut_to_drawn(&mut poured, |at| meshes.soundings.over(glam_of(at)));
+            let over = |at| meshes.soundings.over(glam_of(at));
+            inner_pours::off_the_stairs(&mut poured.placed, |at| flood.on_stair(at));
+            inner_pours::cut_to_drawn(&mut poured.placed, over);
+            inner_pours::land_on_drawn(&mut poured, over);
+        }
+        for look in &water.bursts {
+            let since = job.seconds - look.bursts;
+            let through = |body: &Body| body.opening >= 0 && look.holds(glam_of(body.mouth));
+            // Its levels are a tick ahead of the time drawn; till it bursts, only its leak runs.
+            let leaks = |body: &Body| (body.width as f32) < look.half.x;
+            poured
+                .bodies
+                .retain(|body| since > 0.0 || leaks(body) || !through(body));
+            let burst = poured.bodies.iter_mut().filter(|body| through(body));
+            for body in burst.filter(|_| since > 0.0) {
+                body.run_for(since);
+            }
         }
         meshes.feet = pour_spray::feet(&poured);
-        pour_meshes(&poured, &mut meshes.pours);
+        meshes.streams = pour_spray::streams(&poured);
+        pour_meshes(&poured.placed, &mut meshes.pours);
         let falls = &mut meshes.pours[FALL];
         let first = falls.vertices.len() as u32;
         falls
             .vertices
             .extend_from_slice(bytemuck::cast_slice(&stepped.0));
         falls.indices.extend(stepped.1.iter().map(|i| first + i));
+        // Last of the mesh, so drawn over the steps' falls under it.
+        for body in &poured.bodies {
+            body_mesh(body, falls);
+        }
         if built.pocket.is_none() {
             if let Some((at, reach)) = water.pours.light_pocket(piece.seen) {
                 built.pocket = Some((piece.index, at, reach));
@@ -270,6 +298,8 @@ pub struct SinkingWater {
     poured_at: Option<f64>,
     spray: Option<PourSpray>,
     sprayed_at: f64,
+    /// Per piece.
+    bursts: Vec<Vec<BurstLook>>,
     flooding: bool,
     /// Each frame waits for its own build.
     pub framed: bool,
@@ -284,6 +314,8 @@ impl SinkingWater {
             .collect();
         let has = pieces.iter().map(Option::is_some).collect();
         let meshes = pieces.iter().map(|_| WaterMeshes::default()).collect();
+        let waters = plan.waters.iter();
+        let bursts = waters.map(|of| of.as_ref().map_or_else(Vec::new, |of| of.bursts.clone()));
         let builder = if cfg!(test) {
             for (piece, of) in pieces.iter_mut().zip(&plan.waters) {
                 if let (Some(piece), Some(of)) = (piece, of) {
@@ -299,6 +331,7 @@ impl SinkingWater {
             has,
             meshes,
             spray: Some(PourSpray::new(0x5EA)),
+            bursts: bursts.collect(),
             ..Default::default()
         }
     }
@@ -426,7 +459,20 @@ impl SinkingWater {
             .iter()
             .flat_map(|&(index, matrix)| self.meshes[index].feet.iter().map(move |f| f.to(matrix)))
             .collect();
-        spray.step(&feet, eye, step.min(MOST_POURED) as f32);
+        let aged = step.min(MOST_POURED) as f32;
+        spray.step(&feet, eye, aged);
+        for &(index, matrix) in &self.drawn {
+            let streams = self.meshes[index].streams.iter();
+            let streams: Vec<Stream> = streams.map(|stream| stream.to(matrix)).collect();
+            spray.shed(&streams, eye, aged);
+            for look in &self.bursts[index] {
+                if (seconds - step..seconds).contains(&look.bursts) {
+                    if let Some(blast) = look.blast() {
+                        spray.blast(&blast.to(matrix), eye);
+                    }
+                }
+            }
+        }
     }
 
     pub fn sprites(&self, out: &mut Vec<drawing::sprites::Sprite>) {
@@ -520,6 +566,7 @@ fn piece_water(of: &WaterOf) -> PieceWater {
                 of.failing.clone(),
             )),
         ),
+        bursts: of.bursts.clone(),
     }
 }
 
@@ -636,6 +683,35 @@ pub fn pour_meshes(placed: &[Placed], out: &mut Vec<MeshData>) {
     }
 }
 
+/// A body of water thrown through a side stove in, cut to its room.
+fn body_mesh(body: &Body, mesh: &mut MeshData) {
+    let (corners, triangles) = body.mesh();
+    let low = glam_of(body.room.position) - Vec3::splat(ROOM_SLACK);
+    let high = glam_of(body.room.end()) + Vec3::splat(ROOM_SLACK);
+    let corners: Vec<Vertex> = corners
+        .iter()
+        .map(|corner| Vertex {
+            pos: corner.pos.into(),
+            normal: corner.normal.into(),
+            tangent: corner.flow.into(),
+            uv: corner.uv.into(),
+            uv1: [corner.thrown / FLUNG_MOST, corner.round]
+                .map(|share| (share.clamp(0.0, 1.0) * f32::from(u16::MAX)) as u16),
+        })
+        .collect();
+    for triangle in triangles.as_chunks::<3>().0 {
+        let kept = clipped(&triangle.map(|i| corners[i as usize]), low, high);
+        let first = mesh.vertices.len() as u32;
+        for fan in 1..kept.len().saturating_sub(1) as u32 {
+            mesh.indices
+                .extend_from_slice(&[first, first + fan, first + fan + 1]);
+        }
+        mesh.vertices.extend(kept);
+    }
+}
+
+/// m/s of a corner's `uv1` at its most, as `clear.wgsl`'s.
+const FLUNG_MOST: f32 = 40.0;
 /// A room wider than this is everywhere (`pour_plan::ANYWHERE`).
 const ROOMLESS: f64 = 1e8;
 /// Metres: froth lies a hair over its water.

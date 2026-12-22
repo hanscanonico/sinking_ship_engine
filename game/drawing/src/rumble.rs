@@ -1,5 +1,6 @@
 //! What a pad's two motors give of the match: the strong one's slow shake, the weak one's buzz.
 
+use crate::burst_look::Felt;
 use crate::charge_look;
 use crate::cue_planner::LANDING_LOUD_TICKS;
 use sim::brawl_rules::BrawlRules;
@@ -17,6 +18,8 @@ const HELD: f32 = 0.35;
 
 /// The weak motor as a held shove fills, from its start to full.
 const CHARGING: (f32, f32) = (0.06, 0.22);
+/// And by a wall about to give way.
+const STRAINS: f32 = 0.45;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Motor {
@@ -51,6 +54,7 @@ pub struct Rumble {
     strong: Motor,
     weak: Motor,
     charging: f32,
+    trembles: f32,
 }
 
 impl Rumble {
@@ -110,13 +114,21 @@ impl Rumble {
             EventKind::Holed | EventKind::ShipLurched | EventKind::HullParted => {
                 self.blow(1.0, 0.4, QUAKE);
             }
-            EventKind::PlatformCollapsed | EventKind::RoomBurst | EventKind::HullHinging => {
+            EventKind::PlatformCollapsed | EventKind::HullHinging => {
                 self.blow(0.5, 0.25, QUAKE * 0.6);
             }
             EventKind::ShipLurching | EventKind::HullStressed | EventKind::FunnelStraining => {
                 self.blow(0.25, 0.0, QUAKE * 0.6);
             }
             _ => {}
+        }
+    }
+
+    /// Her rooms' pressure as the played seat feels it, each frame (ADR 0322).
+    pub fn press(&mut self, felt: &Felt) {
+        self.trembles = STRAINS * felt.trembles;
+        if felt.blow > 0.0 {
+            self.blow(felt.blow, 0.7 * felt.blow, QUAKE);
         }
     }
 
@@ -132,7 +144,8 @@ impl Rumble {
 
     /// The strong motor and the weak one, each 0 to 1.
     pub fn motors(&self) -> (f32, f32) {
-        (self.strong.now(), self.weak.now().max(self.charging))
+        let weak = self.weak.now().max(self.charging).max(self.trembles);
+        (self.strong.now(), weak)
     }
 }
 
@@ -176,6 +189,22 @@ mod tests {
         let snapshot = match_of(charges, PlayerAction::Active);
         rumble.follow(&snapshot, events, 0, &rules());
         rumble
+    }
+
+    #[test]
+    fn a_wall_straining_buzzes_and_its_burst_pounds_by_how_near_it_is() {
+        let felt = |blow, trembles| {
+            let mut rumble = Rumble::default();
+            rumble.press(&Felt {
+                blow,
+                trembles,
+                ..Felt::default()
+            });
+            rumble.motors()
+        };
+        assert!(felt(0.0, 1.0).1 > felt(0.0, 0.3).1 && felt(0.0, 1.0).0 == 0.0);
+        assert!(felt(1.0, 0.0).0 > 0.9 && felt(0.1, 0.0).0 < 0.2);
+        assert_eq!(felt(0.0, 0.0), (0.0, 0.0));
     }
 
     #[test]

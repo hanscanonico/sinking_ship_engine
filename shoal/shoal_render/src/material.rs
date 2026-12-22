@@ -215,6 +215,15 @@ pub enum Flow {
 }
 
 impl Flow {
+    /// Drawn after all that is lower, however far: a level's face paints out what falls before it.
+    pub(crate) fn over(&self) -> u8 {
+        match self {
+            Flow::Sheet { .. } => 1,
+            Flow::Froth { .. } => 2,
+            _ => 0,
+        }
+    }
+
     /// clear.wgsl's `see_flow`: kind (0 still to 4 field), foam, thick or tears, round or thrown.
     fn packed(&self) -> [f32; 4] {
         match *self {

@@ -142,8 +142,8 @@ fn every_sound_the_kit_names_is_a_file_of_the_game() {
     assert_eq!(on_disk, kit.files.len());
     assert_eq!(
         kit.files.len(),
-        97,
-        "SoundKit.asset's 68 and tools/make_sounds.py's 29"
+        98,
+        "SoundKit.asset's 68 and tools/make_sounds.py's 30"
     );
 }
 
@@ -332,6 +332,22 @@ fn the_beds_follow_the_ears() {
     assert!((mix.lap - db_to_gain(LAP_DB as f32)).abs() < 1e-4);
     // The menu has only the sea and the wind.
     assert_eq!(Beds::new(false).mix(0.016, flooding).rush, 0.0);
+}
+
+#[test]
+fn a_blast_close_by_dulls_the_ears_and_they_clear() {
+    let mut beds = Beds::new(true);
+    let heard = |beds: &mut Beds, stunned: f32| {
+        let ears = Surroundings {
+            stunned,
+            ..Default::default()
+        };
+        beds.mix(0.5, ears).cue_hz
+    };
+    let (whole, half) = (heard(&mut beds, 1.0), heard(&mut beds, 0.5));
+    assert!((whole - STUNNED_HZ as f32).abs() < 1.0, "{whole}");
+    assert!(half > whole * 3.0 && half < OPEN_HZ as f32 / 3.0, "{half}");
+    assert_eq!(heard(&mut beds, 0.0), OPEN_HZ as f32);
 }
 
 // ---- The whole: voices actually sounding through the mixer ----

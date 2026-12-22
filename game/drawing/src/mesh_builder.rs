@@ -956,6 +956,21 @@ impl MeshBuilder {
         (vertices, self.triangles.clone())
     }
 
+    /// Its triangles whose bounds meet the box, each with its paint.
+    pub fn near(&self, low: Vec3, high: Vec3) -> Vec<(usize, [DrawVertex; 3])> {
+        let mut found = Vec::new();
+        for (paint, triangles) in self.triangles.iter().enumerate() {
+            for corners in triangles.as_chunks::<3>().0 {
+                let [a, b, c] = corners.map(|at| self.points[at as usize]);
+                let meets = a.min(b).min(c).cmple(high).all() && a.max(b).max(c).cmpge(low).all();
+                if meets {
+                    found.push((paint, corners.map(|at| self.vertex(at as usize))));
+                }
+            }
+        }
+        found
+    }
+
     fn vertex(&self, i: usize) -> DrawVertex {
         DrawVertex {
             pos: self.points[i].into(),

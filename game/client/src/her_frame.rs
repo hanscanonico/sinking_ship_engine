@@ -2,6 +2,7 @@
 
 use crate::match_loop::Between;
 use crate::{her_lights, sinking, swinging};
+use drawing::burst_look::Bursting;
 use glam::{Mat4, Vec3};
 use shoal_jobs::JobPool;
 use shoal_render::{Camera, DrawItem, DryBox, HullAfloat, Lighting, LocalLight, Mirror, Renderer};
@@ -30,6 +31,18 @@ impl<'a> Placed<'a> {
         match (self.sinking, self.game) {
             (Some(show), Some(game)) => show.matrix_about(game.then, game.now, game.alpha, eye),
             _ => self.ship,
+        }
+    }
+
+    /// Her rooms' bursts, at the time drawn.
+    pub fn bursting(&self) -> Bursting<'a> {
+        let (Some(show), Some(game)) = (self.sinking, self.game) else {
+            return Bursting::default();
+        };
+        let tick = game.then.tick as f64 + game.alpha * (game.now.tick - game.then.tick) as f64;
+        Bursting {
+            looks: show.scene.plan().map_or(&[], |plan| &plan.bursts),
+            seconds: tick * sim::ticks::Ticks::SECONDS_PER_TICK,
         }
     }
 
@@ -288,6 +301,7 @@ mod tests {
                     night: true,
                     lit: true,
                     fade: 0.1,
+                    bursting: at.bursting(),
                 };
                 let mut items = Vec::new();
                 let lit = alone.frame(&now, &mut items);

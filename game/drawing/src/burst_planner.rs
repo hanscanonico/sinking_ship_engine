@@ -1,8 +1,8 @@
-//! Her rooms bursting (ADR 0311): seams spurting as they strain, then a side stove in, a deck torn.
+//! Her rooms bursting, as cues (ADR 0311): dust from a straining deck, plate torn, spray thrown up.
 
-use crate::fx_cue::{FxCue, Kind, What};
+use crate::fx_cue::{FxCue, What};
 use crate::fx_pieces;
-use crate::gash_planner::{self, Inrush};
+use crate::gash_planner;
 use crate::sinking_fx::whole;
 use sim::room_burst::RoomBurst;
 use sim::ship_layout::ShipLayout;
@@ -10,17 +10,15 @@ use sim::ship_pose::ShipPose;
 use sim::sim_math::SimMath;
 use sim::sink_schedule::SinkSchedule;
 use sim::sinking::ship_structure::ShipStructure;
-use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
 pub const STRAIN_TICKS: i32 = 9;
 pub const POUR_TICKS: i32 = gash_planner::BREACH_TICKS;
 
-/// Metres: from the first seam to spurt to the last before it bursts.
-const LEAST_SPURT: f64 = 0.35;
-const MOST_SPURT: f64 = 1.5;
-/// Metres of white water and spray thrown as it bursts, at no head and at `FULL_HEAD`.
+/// Metres.
+const LEAST_SPOUT: f64 = 0.35;
+/// Metres of white water and spray thrown as a deck bursts, at no head and at `FULL_HEAD`.
 const LEAST_RISE: f64 = 1.8;
 const MOST_RISE: f64 = 4.5;
 const FULL_HEAD: f64 = 4.0;
@@ -29,8 +27,6 @@ const SPLINTERS: f64 = 24.0;
 const DUST: f64 = 2.2;
 const DEBRIS: f64 = 3.0;
 const PROUD: f64 = 0.02;
-/// Off a lining, or off her bare shell.
-const OFF_LINING: f64 = 0.05;
 /// Metres of water or air under a torn deck that still throw a spout.
 const SPOUTS: f64 = 0.15;
 
@@ -44,8 +40,6 @@ pub struct BurstPlanner {
 struct Site {
     /// Unit, out of the side that bursts, in her axes.
     toward: Vec3,
-    /// The heights a stove side opens of its room.
-    place: Vec2,
     /// Where it comes out across her: its room's lining, else the plating inside her shell.
     face: f64,
     torn: bool,
@@ -61,15 +55,9 @@ impl BurstPlanner {
                 let structure = &*schedule.structure_of(burst.piece);
                 let opening = &burst.opening;
                 let toward = burst.toward(structure);
-                let lining = gash_planner::lining(structure, opening, &walls, -toward.z);
                 Site {
                     toward,
-                    place: layout.opened_place(opening),
-                    face: if lining.is_nan() {
-                        opening.centre.z + toward.z * gash_planner::RENT_IN
-                    } else {
-                        lining
-                    },
+                    face: gash_planner::face(structure, opening, &walls, toward.z),
                     torn: false,
                 }
             })
@@ -126,9 +114,12 @@ impl BurstPlanner {
         }
     }
 
-    /// A seam lets go here, then there, harder as it nears its end.
+    /// Dust through a deck's seams, here, then there; a side's spurt as `BurstLook::needles`.
     fn strain(&self, index: usize, burst: &RoomBurst, tick: i32, cues: &mut Vec<FxCue>) {
         let site = &self.sites[index];
+        if site.toward.y <= 0.0 {
+            return;
+        }
         let half = burst.opening.size * 0.5;
         let near = SimMath::clamp(
             f64::from(tick - burst.warned_at) / f64::from((burst.at - burst.warned_at).max(1)),
@@ -143,19 +134,13 @@ impl BurstPlanner {
             half.z * share(0.382),
         );
         let at = site.out(burst.opening.centre + seam);
-        let up = site.toward.y > 0.0;
-        let mut spurt = if up {
-            // Never steam: puffs of it so near lie over one another as one white lump.
-            FxCue::new(What::Dust { seat: -1 }, tick, at)
-        } else {
-            let rise = SimMath::lerp(LEAST_SPURT, MOST_SPURT, near);
-            FxCue::new(What::Spurt { rise }, tick, at)
-        };
-        spurt.toward = site.toward;
-        spurt.strength = SimMath::lerp(0.25, 0.8, near);
-        spurt.radius = 0.1;
-        spurt.inside = !up || !self.under_sky(burst);
-        cues.push(spurt);
+        // Never steam: puffs of it so near lie over one another as one white lump.
+        let mut dust = FxCue::new(What::Dust { seat: -1 }, tick, at);
+        dust.toward = site.toward;
+        dust.strength = SimMath::lerp(0.25, 0.8, near);
+        dust.radius = 0.1;
+        dust.inside = !self.under_sky(burst);
+        cues.push(dust);
     }
 
     fn tear(&self, index: usize, burst: &RoomBurst, pose: &ShipPose, cues: &mut Vec<FxCue>) {
@@ -163,7 +148,8 @@ impl BurstPlanner {
         let opening = &burst.opening;
         let half = opening.size * 0.5;
         let along = Vec3::new(half.x, 0.0, 0.0);
-        let mut rent = FxCue::new(What::Rent, burst.at, site.out(opening.centre - along));
+        let blown = What::Rent { blown: true };
+        let mut rent = FxCue::new(blown, burst.at, site.out(opening.centre - along));
         rent.end = site.out(opening.centre + along);
         rent.radius = half.y.max(half.z);
         rent.toward = site.toward;
@@ -172,7 +158,7 @@ impl BurstPlanner {
         let from_sea = opening.joins.iter().any(|join| join == "sea");
         if from_sea && pose.height_of(0.0, opening.centre) < opening.centre.y + half.y {
             let hull = opening.centre - site.toward * PROUD;
-            let mut rent = FxCue::new(What::Rent, burst.at, hull - along);
+            let mut rent = FxCue::new(blown, burst.at, hull - along);
             rent.end = hull + along;
             rent.radius = half.y;
             rent.toward = site.toward * -1.0;
@@ -188,22 +174,26 @@ impl BurstPlanner {
         let at = site.out(opening.centre);
         let up = site.toward.y > 0.0;
         let inside = !up || !self.under_sky(burst);
-        let rise = SimMath::lerp(LEAST_RISE, MOST_RISE, SimMath::sqrt(hard));
-        let mut spray = FxCue::new(What::Spray { rise }, tick, at - along);
-        spray.end = at + along;
-        spray.toward = (site.toward + Vec3::UP * 0.3).normalized();
-        spray.inside = inside;
-        cues.push(spray);
+        if up {
+            let rise = SimMath::lerp(LEAST_RISE, MOST_RISE, SimMath::sqrt(hard));
+            let mut spray = FxCue::new(What::Spray { rise }, tick, at - along);
+            spray.end = at + along;
+            spray.inside = inside;
+            cues.push(spray);
+        }
         let cloud = if inside {
             What::Dust { seat: -1 }
         } else {
             What::Cloud
         };
-        for (what, radius, strength) in [
+        // Indoors its wood is `BurstLook::shards`: these grains are unlit, and glow in a dark room.
+        let grains = [
             (cloud, DUST, 1.0),
             (What::Debris, DEBRIS, 1.0),
             (What::Splinters, 0.0, SPLINTERS),
-        ] {
+        ];
+        let kinds = if inside { 1 } else { grains.len() };
+        for (what, radius, strength) in grains.into_iter().take(kinds) {
             let mut thrown = FxCue::new(what, tick, at + site.toward * 0.3);
             thrown.radius = radius;
             thrown.strength = strength;
@@ -219,7 +209,7 @@ impl BurstPlanner {
         }
     }
 
-    /// The sea through a stove side; up through a torn deck, air and water while they push.
+    /// Up through a torn deck, air and water while they push; a side's is a `pour_body`.
     fn pour(
         &self,
         index: usize,
@@ -229,7 +219,9 @@ impl BurstPlanner {
         tick: i32,
         cues: &mut Vec<FxCue>,
     ) {
-        let site = &self.sites[index];
+        if self.sites[index].toward.y <= 0.0 {
+            return;
+        }
         let opening = &burst.opening;
         let cell = structure.cell_named(burst.cell());
         if cell < 0 {
@@ -243,61 +235,23 @@ impl BurstPlanner {
         } else {
             gash_planner::pushing(pose, beyond as usize, self.atmosphere)
         };
-        if site.toward.y > 0.0 {
-            let deck = pose.world_height(opening.centre);
-            let push = gash_planner::pushing(pose, cell, self.atmosphere) - outer.max(deck);
-            if push < SPOUTS {
-                return;
-            }
-
-            let rise = SimMath::clamp(push * 1.5, LEAST_SPURT, MOST_RISE);
-            let mut spout = FxCue::new(What::Spurt { rise }, tick, opening.centre);
-            spout.toward = Vec3::UP;
-            spout.strength = SimMath::clamp(push, 0.3, 1.0);
-            spout.radius = opening.size.z * 0.5;
-            spout.inside = !self.under_sky(burst);
-            cues.push(spout);
+        let deck = pose.world_height(opening.centre);
+        let push = gash_planner::pushing(pose, cell, self.atmosphere) - outer.max(deck);
+        if push < SPOUTS {
             return;
         }
 
-        if site.toward.z == 0.0 || site.place.x >= site.place.y {
-            return;
-        }
-
-        let through = Inrush {
-            opening,
-            place: site.place,
-            side: -site.toward.z,
-            z: site.face + site.toward.z * OFF_LINING,
-            outer,
-            started: burst.head,
-            atmosphere: self.atmosphere,
-            source: self.first_source() + index as i32,
-        };
-        let Some(jet) = through.cue(pose, &structure.cells[cell], cell, tick) else {
-            return;
-        };
-        if jet.what == Kind::Jet {
-            let rise = SimMath::lerp(LEAST_SPURT, MOST_SPURT, jet.strength);
-            let mut white = FxCue::new(What::Spray { rise }, tick, jet.position);
-            white.end = jet.end;
-            white.toward = (site.toward + Vec3::UP * 0.15).normalized();
-            white.strength = jet.strength;
-            white.inside = true;
-            cues.push(white);
-        }
-
-        cues.push(jet);
+        let rise = SimMath::clamp(push * 1.5, LEAST_SPOUT, MOST_RISE);
+        let mut spout = FxCue::new(What::Spurt { rise }, tick, opening.centre);
+        spout.toward = Vec3::UP;
+        spout.strength = SimMath::clamp(push, 0.3, 1.0);
+        spout.radius = opening.size.z * 0.5;
+        spout.inside = !self.under_sky(burst);
+        cues.push(spout);
     }
 
     fn under_sky(&self, burst: &RoomBurst) -> bool {
         burst.opening.joins.iter().any(|join| join == "sky")
-    }
-
-    /// Past the gash's own stretches.
-    fn first_source(&self) -> i32 {
-        let damage = self.schedule.damage();
-        damage.map_or(0, |damage| damage.openings.len() as i32)
     }
 }
 

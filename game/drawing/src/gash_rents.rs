@@ -1,7 +1,7 @@
 //! The iceberg's rents along the gash: one small mesh each, made once as it is torn.
 
 use crate::axes;
-use crate::fx_cue::FxCue;
+use crate::fx_cue::{FxCue, What};
 use crate::mesh_builder::MeshBuilder;
 use glam::Vec2 as UvVec;
 use sim::vec2::Vec2;
@@ -33,6 +33,8 @@ pub const PAINTS: usize = 2;
 pub(crate) const PETAL_LEAST: f64 = 0.12;
 pub(crate) const PETAL_MOST: f64 = 0.32;
 pub(crate) const OUTWARD: f64 = 0.3;
+/// As many times as far, one blown open.
+const BLOWN: f64 = 2.4;
 
 /// Metres.
 pub(crate) const CURL_LEAST: f64 = 0.015;
@@ -53,12 +55,19 @@ pub struct Tear {
     pub half: f64,
     pub toward: Vec3,
     pub inside: bool,
+    /// Its plate thrown wide into the room by what burst through it.
+    pub blown: bool,
 }
 
 impl Tear {
     /// Some 15,000 triangles, a few milliseconds: so on any thread but the window's.
     pub fn mesh(&self) -> MeshBuilder {
-        shape(self.from, self.to, self.half, self.toward, self.inside)
+        let bent = match (self.inside, self.blown) {
+            (true, true) => BLOWN,
+            (true, false) => 1.0,
+            (false, _) => OUTWARD,
+        };
+        shaped(self.from, self.to, self.half, self.toward, bent)
     }
 }
 
@@ -103,6 +112,7 @@ impl GashRents {
             half: cue.radius,
             toward: cue.toward,
             inside: cue.inside,
+            blown: matches!(cue.what, What::Rent { blown: true }),
         };
         let index = self.laid % MOST;
         self.laid += 1;
@@ -131,8 +141,8 @@ impl GashRents {
     }
 }
 
-/// In the sim's axes, a deck's facing up; bent in inside her, only OUTWARD on her hull.
-pub fn shape(a: Vec3, b: Vec3, half: f64, toward: Vec3, inside: bool) -> MeshBuilder {
+/// In the sim's axes, a deck's facing up; its petals `bent` times as far as a gash's inside her.
+fn shaped(a: Vec3, b: Vec3, half: f64, toward: Vec3, bent: f64) -> MeshBuilder {
     let mut along = b - a;
     let up = if toward.y.abs() > 0.5 {
         Vec3::new(0.0, 0.0, half * 2.0)
@@ -146,7 +156,6 @@ pub fn shape(a: Vec3, b: Vec3, half: f64, toward: Vec3, inside: bool) -> MeshBui
     let facing = along.cross(up).normalized();
     let centre = (a + b) * 0.5;
     let mut torn = Plating::new(centre, along, up, facing, along.length(), half);
-    let bent = if inside { 1.0 } else { OUTWARD };
 
     for edge in 0..2 {
         let mut from = 0;

@@ -9,6 +9,7 @@ mod audio;
 mod bindings;
 mod body;
 mod bug_report;
+mod bursting;
 mod clock;
 mod crash;
 mod dev;
@@ -364,6 +365,7 @@ pub fn run() {
         room_time: None,
         bot_profiles: std::collections::HashMap::new(),
         wet_eye: Default::default(),
+        feeling: Default::default(),
         opening: None,
     };
     #[cfg(feature = "dev")]

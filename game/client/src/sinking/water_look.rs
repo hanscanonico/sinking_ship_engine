@@ -102,7 +102,7 @@ pub fn crown_look() -> MaterialDesc {
     }
 }
 
-/// `down` 0 at the fall's top, 1 at its foot; as fast as water falls.
+/// `down` 0 at the fall's top, 1 at its foot; as fast as it is thrown and falls.
 pub fn fall_flow(
     down: f32,
     right: Vec3,
@@ -114,8 +114,9 @@ pub fn fall_flow(
     let bend = 0.5 / down.max(0.02).sqrt();
     let way = -up * size.y + (right * (thrown.x * size.x) + forward * (thrown.z * size.z)) * bend;
     let way = way.normalize_or(-up);
-    let speed = drawing::inner_pours::falling_speed((down.clamp(0.0, 1.0) * size.y) as f64) as f32;
-    way.extend(speed)
+    let falls = drawing::inner_pours::falling_speed((down.clamp(0.0, 1.0) * size.y) as f64) as f32;
+    let across = drawing::inner_pours::thrown_speed((thrown.z * size.z) as f64, size.y as f64);
+    way.extend(falls.hypot(across as f32))
 }
 
 /// `local` in the patch's unit square; none at its middle and round, fastest between.

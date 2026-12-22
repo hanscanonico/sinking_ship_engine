@@ -60,8 +60,10 @@ pub enum What {
     Boil {
         source: i32,
     },
-    /// `GashRents`.
-    Rent,
+    /// `GashRents`; blown open by what lay behind it, not cut by the ice.
+    Rent {
+        blown: bool,
+    },
     Well,
     /// Rains on the open decks within `radius` (`DeckDebris`).
     Planks,
@@ -130,7 +132,7 @@ impl What {
             What::Spurt { .. } => Kind::Spurt,
             What::Jet { .. } => Kind::Jet,
             What::Boil { .. } => Kind::Boil,
-            What::Rent => Kind::Rent,
+            What::Rent { .. } => Kind::Rent,
             What::Well => Kind::Well,
             What::Planks => Kind::Planks,
         }

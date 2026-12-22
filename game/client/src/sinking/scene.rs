@@ -576,7 +576,7 @@ impl SinkingScene {
         }
 
         match cue.what {
-            What::Rent => {
+            What::Rent { .. } => {
                 let slot = self.rents.lay(cue);
                 if !self.laid.contains(&slot) {
                     self.laid.push(slot);
