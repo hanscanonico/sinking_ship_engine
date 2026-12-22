@@ -4,32 +4,48 @@ what it renders down to assets/ui; on its own:
 
     blender -b --factory-startup -P tools/models/hud.py -- OUT_DIR
 
-Cycles on the CPU, a fixed seed and no denoiser, so a machine makes the same picture twice.
+Cycles on the CPU, a fixed seed and no denoiser, so a machine makes the same picture twice. The
+dial's zones are the rules' own angles, read from data/rules/brawl.json.
 """
 
+import json
 import math
 import os
 import sys
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from kit import clear  # noqa: E402
 
 OUT = sys.argv[sys.argv.index("--") + 1]
+RULES = os.path.join(HERE, "..", "..", "data", "rules", "brawl.json")
 
 SAMPLES = 256
 
 # What is drawn in: colour (linear), metallic, roughness.
-BRASS = ("Brass", (0.80, 0.53, 0.20), 1.0, 0.24)
-WORN = ("Worn", (0.55, 0.35, 0.13), 1.0, 0.42)
-SKY = ("Sky", (0.010, 0.014, 0.022), 0.0, 0.22)
-SEA = ("Sea", (0.008, 0.032, 0.045), 0.0, 0.22)
-IVORY = ("Ivory", (0.86, 0.80, 0.66), 0.0, 0.4)
-RED = ("Red", (0.42, 0.045, 0.03), 0.0, 0.35)
+BRASS = ("Brass", (0.88, 0.64, 0.26), 1.0, 0.20)
+SATIN = ("Satin", (0.72, 0.50, 0.19), 1.0, 0.42)
+SHADE = ("Shade", (0.030, 0.018, 0.008), 0.0, 0.6)
+SKY = ("Sky", (0.020, 0.036, 0.066), 0.0, 0.5)
+SEA = ("Sea", (0.004, 0.044, 0.064), 0.0, 0.5)
+IVORY = ("Ivory", (0.88, 0.81, 0.66), 0.0, 0.5)
+AMBER = ("Amber", (0.62, 0.25, 0.02), 0.0, 0.5)
+RED = ("Red", (0.42, 0.024, 0.014), 0.0, 0.5)
+
+# Of the dial's radius: where its face ends, and the ring its scale is painted on.
+FACE = 0.845
+BAND = (0.775, 0.822)
+TICKS = 0.755
+# Degrees: past it the scale stops.
+MOST = 60.0
+
+# Of a gauge's 64 pixels of height, 4.0 across 512: `hud.rs` fills the glass between its caps.
+CAP = 18.0
+UNIT = 4.0 / 512.0
 
 
 def material(look):
@@ -42,6 +58,9 @@ def material(look):
         shader.inputs["Base Color"].default_value = (*colour, 1.0)
         shader.inputs["Metallic"].default_value = metallic
         shader.inputs["Roughness"].default_value = roughness
+        if not metallic:
+            # Under glass, which throws the window back by itself (`glass.png`).
+            shader.inputs["Specular IOR Level"].default_value = 0.0
     return made
 
 
@@ -76,6 +95,18 @@ def turned(name, profile, look, sides=256):
     return add(name, bm, look)
 
 
+def bead(outer, inner, high, foot=0.0, steps=14):
+    """A half-round moulding's section between two radii."""
+    middle, half = (outer + inner) * 0.5, (outer - inner) * 0.5
+    return [
+        (
+            middle + half * math.cos(math.pi * k / steps),
+            foot + (high - foot) * math.sin(math.pi * k / steps),
+        )
+        for k in range(steps + 1)
+    ]
+
+
 def slab(name, outline, look, z, deep=0.004):
     """A flat shape with its edge, face up at z."""
     bm = bmesh.new()
@@ -99,6 +130,19 @@ def half_disc(radius, upper, sides=96):
     ]
 
 
+def round_at(radius, deg):
+    a = math.radians(deg)
+    return (radius * math.cos(a), radius * math.sin(a))
+
+
+def arc(name, from_deg, to_deg, look, z):
+    """A run of the scale's painted band."""
+    steps = max(2, int(abs(to_deg - from_deg)))
+    degs = [from_deg + (to_deg - from_deg) * k / steps for k in range(steps + 1)]
+    outline = [round_at(BAND[1], d) for d in degs] + [round_at(BAND[0], d) for d in reversed(degs)]
+    slab(name, outline, look, z)
+
+
 def tick(at_deg, inner, outer, width, look, z):
     a = math.radians(at_deg)
     along, across = Vector((math.cos(a), math.sin(a))), Vector((-math.sin(a), math.cos(a)))
@@ -112,110 +156,141 @@ def tick(at_deg, inner, outer, width, look, z):
     slab("Tick", [tuple(c) for c in corners], look, z)
 
 
-def screw(at_deg, radius):
-    a = math.radians(at_deg)
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(
-        bm,
-        u_segments=32,
-        v_segments=16,
-        radius=0.030,
-        matrix=Matrix.Translation((radius * math.cos(a), radius * math.sin(a), 0.098))
-        @ Matrix.Diagonal((1.0, 1.0, 0.55, 1.0)),
-    )
-    add("Screw", bm, WORN)
-
-
-def dial():
+def dial(grip_deg, stand_deg):
     """Radius 1, its horizon level; the middle left bare for the hull that turns over it."""
-    turned(
-        "Bezel",
-        [
-            (0.985, 0.0),
-            (0.990, 0.045),
-            (0.975, 0.080),
-            (0.945, 0.100),
-            (0.905, 0.104),
-            (0.880, 0.092),
-            (0.868, 0.064),
-            (0.852, 0.056),
-            (0.842, 0.040),
-            (0.838, 0.006),
-        ],
-        BRASS,
-    )
-    slab("Sky", half_disc(0.845, True), SKY, 0.004)
-    slab("Sea", half_disc(0.845, False), SEA, 0.004)
-    slab("Horizon", [(-0.56, -0.006), (0.56, -0.006), (0.56, 0.006), (-0.56, 0.006)], WORN, 0.008)
+    turned("Lip", [(0.998, 0.0), (0.998, 0.03), (0.985, 0.045), (0.955, 0.045)], SHADE)
+    turned("Bezel", bead(0.972, 0.868, 0.115, 0.02), BRASS)
+    turned("Groove", [(0.880, 0.05), (0.872, 0.012), (0.860, 0.012), (0.856, 0.03)], SHADE)
+    turned("Sight", bead(0.868, FACE - 0.012, 0.050, 0.0, 8), SATIN)
+    slab("Sky", half_disc(FACE, True), SKY, 0.004)
+    slab("Sea", half_disc(FACE, False), SEA, 0.004)
+    for x in (-1.0, 1.0):
+        ends = [(x * 0.08, -0.010), (x * 0.66, -0.010), (x * 0.66, 0.010), (x * 0.08, 0.010)]
+        slab("Horizon", ends, SATIN, 0.008)
     for side in (0.0, 180.0):
-        tick(side, 0.62, 0.82, 0.034, BRASS, 0.012)
-        for step in range(1, 9):
-            off = step * 7.5
-            for way in (side + off, side - off):
-                if step % 2:
-                    tick(way, 0.75, 0.80, 0.016, IVORY, 0.012)
-                else:
-                    # Past 30 degrees feet let go of a deck.
-                    tick(way, 0.69, 0.80, 0.030, RED if off > 30.0 else IVORY, 0.012)
-    for at in (45.0, 135.0, 225.0, 315.0):
-        screw(at, 0.925)
+        tick(side, 0.675, BAND[1], 0.040, IVORY, 0.012)
+        for way in (-1.0, 1.0):
+            arc("Steep", side + way * grip_deg, side + way * stand_deg, AMBER, 0.010)
+            arc("Past", side + way * (stand_deg + 1.6), side + way * MOST, RED, 0.010)
+            for off in (15.0, 30.0, 45.0, 60.0):
+                tick(side + way * off, 0.690, TICKS, 0.026, IVORY, 0.012)
 
 
-def rounded(half_w, half_h, radius, sides=24):
+def rounded(low, high, radius, sides=12):
+    """A box's outline, its corners round."""
     points = []
-    for cx, cy, start in (
-        (half_w - radius, half_h - radius, 0.0),
-        (radius - half_w, half_h - radius, 90.0),
-        (radius - half_w, radius - half_h, 180.0),
-        (half_w - radius, radius - half_h, 270.0),
+    for x, y, start in (
+        (high[0] - radius, high[1] - radius, 0.0),
+        (low[0] + radius, high[1] - radius, 90.0),
+        (low[0] + radius, low[1] + radius, 180.0),
+        (high[0] - radius, low[1] + radius, 270.0),
     ):
         for k in range(sides + 1):
-            a = math.radians(start + 90.0 * k / sides)
-            points.append((cx + radius * math.cos(a), cy + radius * math.sin(a)))
+            across, up = round_at(radius, start + 90.0 * k / sides)
+            points.append((x + across, y + up))
     return points
 
 
-def frame(half_w, half_h, rim):
-    """A brass frame round a window, the window open."""
-    section = [(0.0, 0.0), (0.06, 0.55), (0.30, 0.95), (0.62, 1.0), (0.86, 0.72), (1.0, 0.0)]
+def cushion(name, low, high, tall, radius, look, steps=8):
+    """A swelled block over a box of the picture, its corners and its edges round."""
+    swell = min(high[0] - low[0], high[1] - low[1]) * 0.5 - 1e-4
     bm = bmesh.new()
     rings = []
-    for share, up in section:
-        inset = rim * share
-        radius = half_h - inset
-        rings.append(
-            [
-                bm.verts.new((x, y, up * rim * 0.8))
-                for x, y in rounded(half_w - inset, half_h - inset, radius)
-            ]
+    for k in range(steps + 1):
+        a = math.pi * 0.5 * k / steps
+        inset, up = swell * (1.0 - math.cos(a)), tall * math.sin(a)
+        outline = rounded(
+            (low[0] + inset, low[1] + inset),
+            (high[0] - inset, high[1] - inset),
+            max(radius - inset, 5e-5),
         )
-    for outer, inner in zip(rings, rings[1:]):
-        for k in range(len(outer)):
-            after = (k + 1) % len(outer)
-            bm.faces.new((outer[k], outer[after], inner[after], inner[k]))
-    add("Frame", bm, BRASS, 60.0)
+        rings.append([bm.verts.new((x, y, up)) for x, y in outline])
+    for lower, upper in zip(rings, rings[1:]):
+        for k in range(len(lower)):
+            after = (k + 1) % len(lower)
+            bm.faces.new((lower[k], lower[after], upper[after], upper[k]))
+    bm.faces.new(rings[-1])
+    add(name, bm, look, 60.0)
+
+
+def rail(name, along, y, wide, high, look, steps=12):
+    """A half-round bar along X."""
+    bm = bmesh.new()
+    rows = [
+        [
+            bm.verts.new((x, y + s * wide * 0.5, high * h))
+            for s, h in (
+                (math.cos(math.pi * k / steps), math.sin(math.pi * k / steps))
+                for k in range(steps + 1)
+            )
+        ]
+        for x in along
+    ]
+    for k in range(steps):
+        bm.faces.new((rows[0][k], rows[0][k + 1], rows[1][k + 1], rows[1][k]))
+    add(name, bm, look)
+
+
+def gauge():
+    """A sight glass: two rails between two turned caps, the glass open, its quarters marked."""
+    half_w, half_h = 2.0, 32.0 * UNIT
+    inner = half_w - CAP * UNIT
+    along = (-inner - 0.03, inner + 0.03)
+    for way in (-1.0, 1.0):
+        rail("Under", along, way * (half_h - 8.5 * UNIT), 10.0 * UNIT, 0.035, SHADE)
+        rail("Rail", along, way * (half_h - 8.5 * UNIT), 8.0 * UNIT, 0.070, BRASS)
+        for name, near, far, short, tall, radius, look in (
+            ("Foot", 0.0, CAP, 0.0, 0.04, 0.10, SHADE),
+            ("Collar", 0.5, 7.0, 3.0, 0.095, 0.02, BRASS),
+            ("Cap", 5.5, CAP - 1.0, 1.0, 0.13, 0.09, BRASS),
+        ):
+            ends = sorted(way * (inner + off * UNIT) for off in (near, far))
+            high = half_h - short * UNIT
+            cushion(name, (ends[0], -high), (ends[1], high), tall, radius, look)
+    for share in (-0.5, 0.0, 0.5):
+        at = inner * share
+        tall = 0.21 if share == 0.0 else 0.17
+        ends = [(at - 0.016, 0.09), (at + 0.016, 0.09), (at + 0.016, tall), (at - 0.016, tall)]
+        slab("Mark", [(x, y - half_h) for x, y in ends], IVORY, 0.03)
 
 
 def light_it():
-    """A dark room with a wide window high to the left and a low warm one to the right."""
+    """A dark saloon to be mirrored: its light high to the left, its lamps' glow low to the right."""
     world = bpy.data.worlds.new("Room")
     world.use_nodes = True
-    back = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
-    back.inputs["Color"].default_value = (0.35, 0.40, 0.50, 1.0)
-    back.inputs["Strength"].default_value = 0.35
-    bpy.context.scene.world = world
-    for name, at, size, power, colour in (
-        ("Window", (-2.6, 3.4, 3.2), 3.0, 260.0, (1.0, 0.97, 0.92)),
-        ("Lamp", (3.4, -2.2, 1.6), 1.6, 60.0, (1.0, 0.72, 0.42)),
+    tree = world.node_tree
+    back = next(n for n in tree.nodes if n.type == "BACKGROUND")
+    way = tree.nodes.new("ShaderNodeTexCoord")
+    dot = tree.nodes.new("ShaderNodeVectorMath")
+    dot.operation = "DOT_PRODUCT"
+    dot.inputs[1].default_value = Vector((-0.42, 0.80, 0.42)).normalized()
+    ramp = tree.nodes.new("ShaderNodeValToRGB")
+    stops = ramp.color_ramp.elements
+    stops[0].position, stops[0].color = 0.0, (0.34, 0.20, 0.10, 1.0)
+    stops[1].position, stops[1].color = 1.0, (1.0, 0.96, 0.88, 1.0)
+    for at, colour in (
+        (0.16, (0.10, 0.055, 0.03, 1.0)),
+        (0.46, (0.16, 0.12, 0.09, 1.0)),
+        (0.66, (0.42, 0.37, 0.31, 1.0)),
+        (0.84, (0.95, 0.90, 0.80, 1.0)),
     ):
-        data = bpy.data.lights.new(name, "AREA")
-        data.size = size
-        data.energy = power
-        data.color = colour
-        made = bpy.data.objects.new(name, data)
-        made.location = at
-        made.rotation_euler = (-Vector(at)).to_track_quat("-Z", "Y").to_euler()
-        bpy.context.scene.collection.objects.link(made)
+        stops.new(at).color = colour
+    shift = tree.nodes.new("ShaderNodeMapRange")
+    shift.inputs["From Min"].default_value = -1.0
+    tree.links.new(way.outputs["Generated"], dot.inputs[0])
+    tree.links.new(dot.outputs["Value"], shift.inputs["Value"])
+    tree.links.new(shift.outputs["Result"], ramp.inputs["Fac"])
+    tree.links.new(ramp.outputs["Color"], back.inputs["Color"])
+    back.inputs["Strength"].default_value = 1.0
+    bpy.context.scene.world = world
+    data = bpy.data.lights.new("Window", "AREA")
+    data.size = 1.6
+    data.energy = 190.0
+    data.color = (1.0, 0.96, 0.90)
+    made = bpy.data.objects.new("Window", data)
+    made.location = (-2.6, 3.6, 3.4)
+    made.rotation_euler = (-Vector(made.location)).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.scene.collection.objects.link(made)
 
 
 def render(path, across, size):
@@ -242,12 +317,15 @@ def render(path, across, size):
     bpy.ops.render.render(write_still=True)
 
 
+with open(RULES, encoding="utf-8") as told:
+    rules = json.load(told)
+
 clear()
-dial()
+dial(rules["grip_angle_deg"], rules["stand_limit_deg"])
 light_it()
 render(os.path.join(OUT, "dial.png"), 2.0, (1024, 1024))
 
 clear()
-frame(2.0, 0.25, 0.085)
+gauge()
 light_it()
 render(os.path.join(OUT, "gauge.png"), 4.0, (2048, 256))

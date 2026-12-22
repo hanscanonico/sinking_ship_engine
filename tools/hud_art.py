@@ -115,7 +115,7 @@ def path(data):
 
 
 BOOT = "M17 8L37 8C38 17 38 24 40 30C43 36 56 37 59 43C60 46 60 48 60 50L17 50C16 36 18 24 17 8Z"
-SOLE = "M16 53L61 53L61 58L33 58L31 55L28 58L16 58Z"
+SOLE = "M16 54L61 54L61 60L36 60L34 57L29 57L29 60L16 60Z"
 
 
 def placed(runs, scale=1.0, turn=0.0, at=(0.0, 0.0)):
@@ -135,9 +135,9 @@ def placed(runs, scale=1.0, turn=0.0, at=(0.0, 0.0)):
 
 def boot(drawing, **where):
     drawing.fill(*placed(path(BOOT), **where), *placed(path(SOLE), **where))
-    for y in (17, 24, 31):
-        lace = placed([[(29, y), (38 + (y - 17) * 0.18, y)]], **where)[0]
-        drawing.stroke(lace, 2.4 * where.get("scale", 1.0), cut=True)
+    for y in (17, 26):
+        lace = placed([[(27, y), (39 + (y - 17) * 0.18, y)]], **where)[0]
+        drawing.stroke(lace, 3.4 * where.get("scale", 1.0), cut=True)
     return drawing
 
 
@@ -150,14 +150,19 @@ def anchor():
 
 
 def arm():
-    """The ball dumbbell that lies aboard for it."""
-    d = Drawing().stroke([(20, 44), (44, 20)], 8)
-    d.dot(16, 48, 13).dot(48, 16, 13)
-    return d.stroke([(21, 34), (30, 43)], 3, cut=True).stroke([(34, 21), (43, 30)], 3, cut=True)
+    """A dumbbell, its bells side on: two balls read as a molecule."""
+    d = Drawing().stroke([(16, 48), (48, 16)], 8.5)
+    for way in (-1, 1):
+        for off, half, wide in ((13, 13.5, 9), (24.5, 8, 8)):
+            x, y = 32 + way * off * 0.707, 32 - way * off * 0.707
+            d.stroke(
+                [(x - half * 0.707, y - half * 0.707), (x + half * 0.707, y + half * 0.707)], wide
+            )
+    return d
 
 
 def foot():
-    return boot(Drawing(), at=(-5.0, -1.0))
+    return boot(Drawing(), at=(-6.5, -2.0))
 
 
 def heart():
@@ -177,10 +182,17 @@ def jump():
 
 
 def brace_kick():
-    d = boot(Drawing(), scale=0.70, turn=-38, at=(-12, 6))
-    for a in (-62, -28, 6):
-        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-        d.stroke([(37 + 10 * c, 28 + 10 * s), (37 + 22 * c, 28 + 22 * s)], 5)
+    """Leant back on one foot, the other sole on, and what it lands on."""
+    d = Drawing().dot(12, 12.5, 7.2)
+    d.stroke([(17, 24), (24, 39)], 11)
+    d.stroke([(24, 40), (25, 49), (19.5, 59)], 7.5).stroke([(25, 38), (44, 29)], 8.5)
+    d.stroke([(45, 34), (42.5, 21)], 6.5).stroke([(17, 24), (6, 33), (9, 43)], 5.5)
+    for (x, y), (to_x, to_y) in (
+        ((51.5, 15), (57, 7)),
+        ((53.5, 26), (60.5, 24.5)),
+        ((53, 37), (58.5, 43)),
+    ):
+        d.stroke([(x, y), (to_x, to_y)], 5)
     return d
 
 
@@ -197,19 +209,19 @@ def finder():
 def heavy_hands():
     """A fist, knuckles on."""
     d = Drawing()
-    for k in range(4):
-        d.stroke([(14 + k * 11.2, 16 + (k == 0) * 2 + (k == 3) * 2), (14 + k * 11.2, 32)], 10)
-    d.fill(*path("M9 34L53 34L53 44C53 53 47 59 39 59L25 59C15 59 9 53 9 44Z"))
-    d.stroke([(55, 30), (55, 40), (33, 42)], 10)
-    return d.stroke([(50, 34.5), (29, 35.5)], 2.6, cut=True).stroke(
-        [(29, 35.5), (27, 44)], 2.6, cut=True
+    for k, top in enumerate((17, 13, 13, 16)):
+        d.stroke([(12.5 + k * 11.9, top), (12.5 + k * 11.9, 30)], 9.2)
+    d.fill(*path("M8 33L53 33L53 44C53 54 47 60 39 60L24 60C14 60 8 54 8 44Z"))
+    d.stroke([(56, 30), (56, 40), (30, 43)], 10.5)
+    return d.stroke([(60, 33.5), (52, 33.5), (25, 36)], 3.4, cut=True).stroke(
+        [(25, 36), (24, 47)], 3.4, cut=True
     )
 
 
 def sprint():
-    d = boot(Drawing(), scale=0.82, turn=-8, at=(8, 1))
-    for x, y, far in ((3, 18, 14), (6, 30, 13), (1, 42, 15)):
-        d.stroke([(x + 2, y), (x + far, y)], 5)
+    d = boot(Drawing(), scale=0.79, turn=-8, at=(4.9, 1))
+    for y, far in ((16, 15), (29, 18), (42, 13)):
+        d.stroke([(4, y), (far, y)], 6)
     return d
 
 
@@ -230,9 +242,9 @@ def wave(y, high=4.5, from_x=2, to_x=62, turns=2.5):
 
 
 def undertow():
-    d = Drawing().stroke(wave(13), 5.5)
-    d.stroke([(32, 24), (32, 44)], 8).fill([(16, 40), (48, 40), (32, 60)])
-    return d.stroke(wave(30, 3.5, 2, 20, 1.0), 5).stroke(wave(30, 3.5, 44, 62, 1.0), 5)
+    """The sea's face, and the way down under it."""
+    d = Drawing().stroke(wave(12, 5.5, 5, 59, 2.0), 8)
+    return d.fill([(25, 27), (39, 27), (39, 39), (54, 39), (32, 62), (10, 39), (25, 39)])
 
 
 def seats():
@@ -264,10 +276,10 @@ def warmth():
 
 def breath():
     d = Drawing()
-    for x, y, r in ((25, 40, 18), (48, 20, 11), (26, 11, 6)):
-        d.ring(x, y, r - 2.5, 5)
+    for x, y, r in ((25, 40, 18), (49, 20, 11)):
+        d.ring(x, y, r - 2.8, 5.6)
         d.stroke([(x - r * 0.42, y - r * 0.12), (x - r * 0.12, y - r * 0.42)], max(r * 0.16, 1.6))
-    return d
+    return d.dot(26, 11, 5.5)
 
 
 ICONS = {
@@ -293,37 +305,56 @@ ICONS = {
 
 
 def profile():
-    """A steamer from starboard, her bow to the right."""
+    """A steamer from starboard, her bow to the right, and the needle's ends off her bow and stern."""
     d = Drawing().fill(
-        *path("M5 30L12 30L12 31L50 31L60 27L55 41C54 43 53 44 51 44L11 44C8 44 7 42 6 39Z")
+        *path(
+            "M3 29C10 31 20 32 32 32C44 32 53 30 61 26L56.5 40C55.6 42.6 54 44 51 44L13 44C10 44 9 43 8 40L6.5 35C4.5 34 3.4 32 3 29Z"
+        )
     )
-    d.fill([(15, 25), (46, 25), (47, 31), (14, 31)], [(20, 21), (42, 21), (42, 25.5), (20, 25.5)])
-    for x in (25, 34):
-        d.fill([(x - 1.4, 11), (x + 3.4, 11), (x + 4.4, 21.5), (x - 0.4, 21.5)])
-    d.stroke([(52.5, 30), (51.5, 9)], 1.3).stroke([(11.5, 30), (10.5, 12)], 1.3)
-    d.stroke([(51.5, 9.5), (10.5, 12.5)], 0.5)
-    for x in range(17, 49, 5):
-        d.dot(x, 35.5, 1.0, cut=True)
-    return d
+    d.fill([(14, 25.5), (47, 25.5), (49, 33), (12, 33)], [(18, 20), (43, 20), (43, 26), (18, 26)])
+    for x, y in ((15, 35.6), (23.5, 36.4), (32, 36.6), (40.5, 36.2), (49, 35)):
+        d.dot(x, y, 1.6, cut=True)
+    for x in (22, 32.5):
+        d.fill([(x + 0.4, 8), (x + 6.4, 8), (x + 7.0, 20.5), (x + 1.0, 20.5)])
+        d.stroke([(x, 11.4), (x + 8, 11.4)], 1.3, cut=True)
+    d.stroke([(52.5, 29), (51, 10)], 1.7).stroke([(11.5, 30), (10, 14)], 1.7)
+    return needled(d)
 
 
 def section():
-    """Her from astern: a hull, a house and a funnel."""
-    d = Drawing().fill(*path("M9 27L55 27L53 38C51 45 44 48 32 48C20 48 13 45 11 38Z"))
-    d.fill([(17, 20.5), (47, 20.5), (48, 27), (16, 27)], [(22, 15), (42, 15), (42, 21), (22, 21)])
-    d.fill([(28, 5), (36, 5), (36.5, 15.5), (27.5, 15.5)])
-    for x in (23, 29, 35, 41):
-        d.dot(x, 33.5, 1.2, cut=True)
-    return d
+    """Her from astern: a hull, a house, her bridge over it and a funnel."""
+    d = Drawing().fill(
+        *path("M8 26C16 27.5 48 27.5 56 26L54 38C52.4 46 45 49 32 49C19 49 11.6 46 10 38Z")
+    )
+    d.fill([(15, 19.5), (49, 19.5), (50, 27.5), (14, 27.5)])
+    d.fill(
+        [(20, 13), (44, 13), (44, 20), (20, 20)], [(26.8, 0), (37.2, 0), (37.8, 13.5), (26.2, 13.5)]
+    )
+    d.stroke([(25, 3.8), (39, 3.8)], 1.5, cut=True)
+    for x in (20, 28, 36, 44):
+        d.dot(x, 33.5, 1.6, cut=True)
+    return needled(d)
 
 
-def afloat(drawing):
-    """Moved up so that the square's middle, which the dial turns it about, is on her waterline."""
-    up = 5 * FINE
-    moved = Image.new("L", drawing.mask.size, 0)
-    moved.paste(drawing.mask, (0, -up))
-    drawing.mask = moved
-    return drawing
+# Of the picture the hull takes, and where her waterline is drawn in her own square.
+NEEDLE = 0.70
+WATERLINE = 37.0
+
+
+def needled(drawing):
+    """Her hull drawn small enough to turn within the dial's scale, her waterline at the square's
+    middle, which the dial turns it about, and the needle's two ends pointing at the scale."""
+    small = round(UNITS * FINE * NEEDLE)
+    whole = Image.new("L", drawing.mask.size, 0)
+    whole.paste(
+        drawing.mask.resize((small, small), Image.Resampling.LANCZOS),
+        ((UNITS * FINE - small) // 2, round(32 * FINE - WATERLINE * FINE * NEEDLE)),
+    )
+    made = Drawing()
+    made.mask, made.pen = whole, ImageDraw.Draw(whole)
+    for way in (-1, 1):
+        made.fill([(32 + way * 27.5, 32), (32 + way * 22.5, 29.2), (32 + way * 22.5, 34.8)])
+    return made
 
 
 def white(alpha):
@@ -391,23 +422,28 @@ def keycap():
 
 
 def glass():
-    """What the dial's glass throws back: the window, high to the left."""
+    """What the dial's glass throws back: the window, high to the left, and its rim's edge of light."""
     at = (np.arange(1024) + 0.5) / 512 - 1
     x, y = np.meshgrid(at, at)
-    inside = smooth(0.84, 0.80, np.hypot(x, y))
-    shine = smooth(0.82, 0.62, np.hypot(x, y)) * smooth(0.90, 1.02, np.hypot(x - 0.42, y - 0.62))
-    fall = np.clip(0.55 - 0.55 * (x + y), 0, 1)
-    return white(inside * shine * fall * 0.17).resize((256, 256), Image.Resampling.BOX)
+    off = np.hypot(x, y)
+    pane = smooth(0.78, 0.70, off) * smooth(1.00, 1.05, np.hypot(x - 0.42, y - 0.62))
+    fall = np.clip(-0.10 - 0.62 * (x + y), 0, 1)
+    edge = (
+        smooth(0.80, 0.832, off) * smooth(0.850, 0.838, off) * np.clip(0.7 * (x + y) - 0.35, 0, 1)
+    )
+    return white(pane * fall * 0.16 + edge * 0.45).resize((256, 256), Image.Resampling.BOX)
 
 
 def tube():
-    """What a gauge's glass throws back, along it: bright over its middle, dark at its foot."""
+    """What a gauge's glass does to what is behind it, across it: the rail's shade under its upper
+    edge, a line of light, and the dark of its foot with a little thrown back."""
     y = (np.arange(64) + 0.5) / 64
+    light = np.exp(-(((y - 0.27) / 0.075) ** 2)) * 0.50 + np.exp(-(((y - 0.86) / 0.06) ** 2)) * 0.10
+    dark = smooth(0.16, 0.0, y) * 0.55 + smooth(0.42, 1.0, y) * 0.46
+    alpha = light + dark * (1 - light)
     rgba = np.zeros((64, 16, 4))
-    light = np.exp(-(((y - 0.30) / 0.11) ** 2)) * 0.55
-    dark = smooth(0.45, 1.0, y) * 0.50
-    rgba[..., :3] = (light > dark)[:, None, None]
-    rgba[..., 3] = np.maximum(light, dark)[:, None]
+    rgba[..., :3] = (light / np.maximum(alpha, 1e-6))[:, None, None]
+    rgba[..., 3] = alpha[:, None]
     return Image.fromarray(np.round(rgba * 255).astype(np.uint8), "RGBA")
 
 
@@ -416,7 +452,7 @@ def drawn():
     out = {}
     for name, drawing in made.items():
         out[name] = white(np.asarray(drawing.picture((ICON, ICON))) / 255)
-    for name, drawing in (("hull_profile", afloat(profile())), ("hull_section", afloat(section()))):
+    for name, drawing in (("hull_profile", profile()), ("hull_section", section())):
         out[name] = white(np.asarray(drawing.picture((256, 256))) / 255)
     for make in (ribbon, smoke, wedge, keycap, glass, tube):
         out[make.__name__] = make()
@@ -435,8 +471,8 @@ def rendered(blender):
         out = {}
         for name, size in (("dial", (256, 256)), ("gauge", (512, 64))):
             with Image.open(os.path.join(folder, name + ".png")) as whole:
-                # Premultiplied while it is cut down, so nothing dark bleeds into its edge.
-                small = whole.convert("RGBa").resize(size, Image.Resampling.LANCZOS)
+                # Premultiplied, so nothing dark bleeds into its edge; a box, for the rest ring.
+                small = whole.convert("RGBa").resize(size, Image.Resampling.BOX)
                 out[name] = small.convert("RGBA")
         return out
 

@@ -1,6 +1,6 @@
 # 0174 — The HUD's pictures, and its one look
 
-Status: accepted (2026-12-17)
+Status: accepted (2026-12-17), revised by 0336 (the dial, the gauge and six icons)
 
 ## Context
 
