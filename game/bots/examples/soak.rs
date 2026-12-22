@@ -45,6 +45,7 @@ use sim::ticks::Ticks;
 use sim::transform3d::Transform3D;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
+use sim::BodyWater;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -709,14 +710,32 @@ impl Checker {
                         .filter(|o| o.seat != seat && o.piece == p.piece)
                         .map(|o| o.pos.distance_to(p.pos))
                         .fold(f64::INFINITY, f64::min);
+                    let water = |at: Vec3| {
+                        let surfaces = sim.surfaces.borrow();
+                        let over = BodyWater::height(&surfaces, rules, &pose, at) - at.y;
+                        match BodyWater::wet(&surfaces, rules, &pose, at) {
+                            true => format!("{over:.2} m"),
+                            false => format!("{over:.2} m but out of it"),
+                        }
+                    };
                     out.add(Finding {
                         kind: "thrown",
                         hard: false,
                         tick,
                         seat,
                         detail: format!(
-                            "{thrown:.2} m beyond its speed; {body:?} to {:?}, nearest seat {near:.2} m; {}",
+                            "{thrown:.2} m beyond its speed; {body:?} to {:?}, nearest seat {near:.2} m; \
+                             water {} over its feet, {} before at ({:.2},{:.2},{:.2}); \
+                             swims over {:.2} m, {:.2} m before, {:.2} m where it was going; {}",
                             p.body,
+                            water(p.pos),
+                            water(was),
+                            was.x,
+                            was.y,
+                            was.z,
+                            sim.swum_over(p.pos),
+                            sim.swum_over(was),
+                            sim.swum_over(was + speed * Ticks::SECONDS_PER_TICK),
                             checks::place(&sim.config, p)
                         ),
                     });

@@ -899,14 +899,29 @@ impl Movement {
     }
 
     fn held_by(&self, player: &PlayerState, feet: Vec3, pose_now: &Arc<ShipPose>) -> Vec<Contact> {
+        let swim_step = match player.body == PlayerBody::Swimming {
+            true => self.swum_over(feet, pose_now),
+            false => 0.0,
+        };
+        let surfaces = self.surfaces.borrow();
+        BodyHold::contacts(&surfaces, &self.rules, player, feet, swim_step)
+    }
+
+    pub fn swum_over(&self, feet: Vec3, pose_now: &Arc<ShipPose>) -> f64 {
         let mut surfaces = self.surfaces.borrow_mut();
-        let mut swim_step = 0.0;
-        if player.body == PlayerBody::Swimming {
-            let sea = BodyWater::height(&surfaces, &self.rules, pose_now, feet);
-            swim_step = self.swim_step(&mut surfaces, feet, sea);
+        let sea = BodyWater::height(&surfaces, &self.rules, pose_now, feet);
+        if self.rules.foot_round <= 0.0 {
+            return self.swim_step(&mut surfaces, feet, sea);
         }
 
-        BodyHold::contacts(&surfaces, &self.rules, player, feet, swim_step)
+        // Ours: a deck or a panel by its body is over its head, not only one over its middle.
+        let height = self.rules.height_at(&surfaces, feet);
+        let clearance = height - self.rules.step_height;
+        let overhead = surfaces.ceiling_by(feet, clearance, self.rules.body_radius) - height;
+        SimMath::max(
+            self.rules.step_height,
+            SimMath::min(sea - self.rules.stand_depth, overhead) - feet.y,
+        )
     }
 
     /// A vaulter is never pulled back. True when it moved anyone.

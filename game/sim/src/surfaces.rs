@@ -669,6 +669,40 @@ impl Surfaces {
         lowest
     }
 
+    /// As `ceiling`, of every underside within `reach` of the point: a body's, not its middle's.
+    pub fn ceiling_by(&self, ship_point: Vec3, clearance: f64, reach: f64) -> f64 {
+        let around = Rect2::from_xywh(ship_point.x, ship_point.z, 0.0, 0.0).grow(reach);
+        let floor = ship_point.y + clearance;
+        let near = self.grid.near_shared(around, floor, f64::INFINITY);
+        let mut lowest = f64::INFINITY;
+        for &surface in near.iter() {
+            let underside = self.underside(surface);
+            let there =
+                self.gone[surface as usize] != 1 && self.reaches(surface, ship_point, reach);
+            if there && underside > floor {
+                lowest = SimMath::min(lowest, underside);
+            }
+        }
+
+        lowest
+    }
+
+    fn reaches(&self, surface: i32, ship_point: Vec3, reach: f64) -> bool {
+        let point = Vec2::new(ship_point.x, ship_point.z);
+        if surface >= self.first_top && self.blocker_ref(surface).shape == BlockerShape::Cylinder {
+            let blocker = self.blocker_ref(surface);
+            return point.distance_to(blocker.centre) <= blocker.radius + reach;
+        }
+
+        let area = self.areas[surface as usize];
+        let end = area.end();
+        let closest = Vec2::new(
+            SimMath::clamp(point.x, area.position.x, end.x),
+            SimMath::clamp(point.y, area.position.y, end.y),
+        );
+        point.distance_to(closest) <= reach
+    }
+
     /// A blocker top's: the highest deck under it (None: the sea). Tops from the layout, not f32.
     pub fn footing(&self, surface: i32) -> i32 {
         if surface >= self.first_lid {

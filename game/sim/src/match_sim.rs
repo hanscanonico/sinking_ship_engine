@@ -306,6 +306,11 @@ impl MatchSim {
         self.schedule.pose_at(self.state.tick)
     }
 
+    /// Metres over its feet a swimmer there swims over now: what the soak sorts the thrown by.
+    pub fn swum_over(&self, feet: Vec3) -> f64 {
+        self.movement.borrow().swum_over(feet, &self.pose())
+    }
+
     /// Nobody left, her sinking over, or the winner out after the win (ADR 0107).
     pub fn is_over(&self) -> bool {
         self.state.phase == MatchPhase::Ended
