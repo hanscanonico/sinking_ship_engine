@@ -794,6 +794,13 @@ impl MatchSim {
 
     fn rerule(&mut self, seat: i32) {
         let made = self.made_for(seat);
+        let had = self.rules_by_seat[seat as usize].stamina;
+        if made.stamina != had {
+            // Its bar keeps its share: a bonus taken never tires a seat, one lost never rests it.
+            let player = &mut self.state.seats[seat as usize];
+            player.stamina = player.stamina * made.stamina / had;
+        }
+
         self.rules_by_seat[seat as usize] = made;
     }
 
@@ -1092,6 +1099,7 @@ impl MatchSim {
             }
 
             let may_brace = self.rules_by_seat[s].may_brace;
+            let holds = self.rules_by_seat[s].stamina;
             let player = &mut self.state.seats[s];
             player.bracing = (player.last_buttons & InputFrame::BRACE) != 0
                 && may_brace
@@ -1106,11 +1114,12 @@ impl MatchSim {
             } else if player.stamina_wait > 0 {
                 player.stamina_wait -= 1;
             } else {
+                let full = self.rules.stamina_max * holds;
                 player.stamina = SimMath::min(
-                    player.stamina + (self.rules.stamina_regen * dt),
-                    self.rules.stamina_max,
+                    player.stamina + (self.rules.stamina_regen * dt * holds),
+                    full,
                 );
-                if player.stamina == self.rules.stamina_max {
+                if player.stamina == full {
                     player.exhausted = false;
                 }
             }

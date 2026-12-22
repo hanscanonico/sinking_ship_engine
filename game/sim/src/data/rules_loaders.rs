@@ -163,7 +163,7 @@ impl RulesLoaders {
 
     pub fn read_bonus_kind(value: &JsonValue, where_: &str) -> Result<BonusKind, DataError> {
         let mut reader = DataReader::new(value, "BonusKind", where_)?;
-        let made = BonusKind {
+        let mut made = BonusKind {
             title: reader.read_string("title")?,
             radius: reader.read_double("radius")?,
             height: reader.read_double("height")?,
@@ -189,6 +189,10 @@ impl RulesLoaders {
             finds: reader.read_int("finds")?,
             ..BonusKind::default()
         };
+        if reader.has("stamina_mult") {
+            made.stamina_mult = reader.read_double("stamina_mult")?;
+        }
+
         reader.end()?;
         Ok(made)
     }

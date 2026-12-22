@@ -4,9 +4,10 @@ use shoal_ui::{ImageId, Skin, Slice};
 use sim::bonus_kind::BonusKind;
 
 /// Each `icon_NAME.png`: white, tinted where it is drawn.
-const ICONS: [&str; 15] = [
+const ICONS: [&str; 16] = [
     "anchor",
     "arm",
+    "flask",
     "foot",
     "heart",
     "jump",
@@ -269,6 +270,6 @@ mod tests {
                 panic!("{} and {other} look alike", kind.title);
             }
         }
-        assert!(seen.len() >= 11);
+        assert!(seen.len() >= 12);
     }
 }

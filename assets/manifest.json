@@ -398,7 +398,7 @@
   },
   "bonuses": {
    "file": "models/bonuses.glb",
-   "bytes": 1609820,
+   "bytes": 1898740,
    "source": "art/models/bonuses/bonuses.blend (tools/models/bonuses.py)",
    "nodes": [
     "bonus_anchor.Glow",
@@ -408,6 +408,11 @@
     "bonus_arm.Glow",
     "bonus_arm.Iron",
     "bonus_arm",
+    "bonus_flask.Bright",
+    "bonus_flask.Glow",
+    "bonus_flask.Serge",
+    "bonus_flask.Wood",
+    "bonus_flask",
     "bonus_foot.Brass",
     "bonus_foot.Coal",
     "bonus_foot.Glow",
@@ -421,7 +426,7 @@
     "bonus_jump.Wood",
     "bonus_jump"
    ],
-   "triangles": 33595,
+   "triangles": 39779,
    "bbox": [
     [
      -0.158,
@@ -438,16 +443,18 @@
     "Glow",
     "Iron",
     "Bright",
+    "Serge",
+    "Wood",
     "Brass",
     "Coal",
     "Leather",
-    "Linen",
-    "Wood"
+    "Linen"
    ],
    "texture_sets": [
     "canvas",
     "joinery",
-    "painted_iron"
+    "painted_iron",
+    "tweed"
    ],
    "meshes": [
     {
@@ -552,6 +559,90 @@
        0.158,
        0.1186,
        0.0576
+      ]
+     ]
+    },
+    {
+     "node": "bonus_flask.Bright",
+     "mesh": "bonus_flask.Bright",
+     "parent": "bonus_flask",
+     "triangles": 1376,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.0764,
+       0.1797,
+       -0.024
+      ],
+      [
+       0.0765,
+       0.265,
+       0.024
+      ]
+     ]
+    },
+    {
+     "node": "bonus_flask.Glow",
+     "mesh": "bonus_flask.Glow",
+     "parent": "bonus_flask",
+     "triangles": 2776,
+     "materials": [
+      "Glow"
+     ],
+     "bbox": [
+      [
+       -0.1034,
+       0.0001,
+       -0.0366
+      ],
+      [
+       0.1034,
+       0.298,
+       0.0366
+      ]
+     ]
+    },
+    {
+     "node": "bonus_flask.Serge",
+     "mesh": "bonus_flask.Serge",
+     "parent": "bonus_flask",
+     "triangles": 1792,
+     "materials": [
+      "Serge"
+     ],
+     "bbox": [
+      [
+       -0.1,
+       0.0035,
+       -0.0325
+      ],
+      [
+       0.1,
+       0.2035,
+       0.0325
+      ]
+     ]
+    },
+    {
+     "node": "bonus_flask.Wood",
+     "mesh": "bonus_flask.Wood",
+     "parent": "bonus_flask",
+     "triangles": 240,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.0156,
+       0.232,
+       -0.0156
+      ],
+      [
+       0.0156,
+       0.2542,
+       0.0156
       ]
      ]
     },
@@ -749,14 +840,14 @@
     "Bright": [
      "HDRP detail map (tarnish, macro set at 0.06 m)"
     ],
+    "Wood": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
+    ],
     "Brass": [
      "HDRP detail map (tarnish, macro set at 0.06 m)"
     ],
     "Leather": [
      "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.40)"
-    ],
-    "Wood": [
-     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
     ]
    }
   },

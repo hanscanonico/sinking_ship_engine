@@ -836,7 +836,13 @@ impl MatchAudio {
                     (heard, *near)
                 })
                 .min_by(|(a, _), (b, _)| loudest(a, b));
-            kept.body = readings::body(&latest.snapshot, seat, &self.config.rules, under);
+            kept.body = readings::body(
+                &latest.snapshot,
+                seat,
+                &self.config.rules,
+                self.config.bonus_rules.as_ref(),
+                under,
+            );
             let sinking = latest.struck.is_some();
             let heat = sound.heat();
             self.tension =

@@ -1003,6 +1003,10 @@ pub fn badge(ui: &mut Ui, look: &UiLook, kind: &BonusKind, centre: Vec2, radius:
                 5.0,
             );
         }
+        "flask" => {
+            ui.ring(at(32.0, 38.0), 20.0 * scale, (6.0 * scale).max(1.0), mark);
+            stroke(ui, "M27 16V7H37V16", 5.0);
+        }
         "foot" => {
             stroke(ui, "M33 23C43 23 47 31 46 40C45 50 41 60 31 60C23 60 21 53 22 46C23 39 20 34 21 29C22 25 27 23 33 23Z", 5.0);
             for (x, y, r) in [

@@ -7,7 +7,7 @@ use crate::prop_kind::PropKind;
 use crate::prop_state::PropState;
 use crate::ship_layout::ShipLayout;
 use crate::sim_math::SimMath;
-use crate::snapshot_field::Snapshot;
+use crate::snapshot_field::{field, Snapshot};
 use std::sync::Arc;
 
 /// Derived from what the seat has; shared by every seat it stands for, so read only.
@@ -45,6 +45,8 @@ pub struct SeatRules {
     /// 0…1: each bonus a shove would knock out of its hands goes at this chance (Steady, ADR 0284).
     pub loose_chance: f64,
     pub finds: i32,
+    /// Multiple of the rules' stamina_max and stamina_regen (Tireless, ADR 0341).
+    pub stamina: f64,
 }
 
 impl SeatRules {
@@ -124,6 +126,25 @@ impl SeatRules {
         Self::of(rules, kind.as_ref(), Some(&bonuses))
     }
 
+    /// 0…1: what a snapshot's seat has left of its own full stamina, whatever it holds.
+    pub fn stamina_share(
+        entry: &Snapshot,
+        rules: &BrawlRules,
+        bonus_rules: Option<&Arc<BonusRules>>,
+    ) -> f64 {
+        let mut seat = Self::bare(rules, None);
+        for bonus in BonusRules::kinds_of(bonus_rules, field(entry, "bonuses").as_ints()) {
+            seat.give(rules, &bonus);
+        }
+
+        let full = rules.stamina_max * seat.stamina;
+        if full <= 0.0 {
+            return 1.0;
+        }
+
+        SimMath::clamp(field(entry, "stamina").as_f64() / full, 0.0, 1.0)
+    }
+
     fn bare(rules: &BrawlRules, held: Option<&Arc<PropKind>>) -> SeatRules {
         let mut seat = SeatRules {
             jump_height: rules.jump_height,
@@ -148,6 +169,7 @@ impl SeatRules {
             knocks_loose: 0,
             loose_chance: 1.0,
             finds: 0,
+            stamina: 1.0,
         };
         if let Some(held) = held {
             seat.walk_cap = held.carry_walk;
@@ -197,6 +219,7 @@ impl SeatRules {
         self.knocks_loose += bonus.knocks_loose;
         self.loose_chance *= bonus.loose_share;
         self.finds += bonus.finds;
+        self.stamina += bonus.stamina_mult - 1.0;
     }
 
     pub fn tackles(&self) -> bool {

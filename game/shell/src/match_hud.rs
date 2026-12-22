@@ -10,6 +10,7 @@ use sim::match_state::{MatchPhase, MatchState};
 use sim::match_transcript::MatchTranscript;
 use sim::player_state::{Cause, PlayerBody};
 use sim::room_index::RoomIndex;
+use sim::seat_rules::SeatRules;
 use sim::ship_pose::ShipPose;
 use sim::shove_resolver::ShoveResolver;
 use sim::sinking::cell_map::CellMap;
@@ -466,7 +467,7 @@ impl MatchHud {
         } else {
             dial_text::height(lang, above)
         };
-        let stamina = (field(seat, "stamina").as_f64() / rules.stamina_max).clamp(0.0, 1.0);
+        let stamina = SeatRules::stamina_share(seat, rules, config.bonus_rules.as_ref());
         let warmth = (field(seat, "cold").as_f64() / rules.cold_meter).clamp(0.0, 1.0);
         let held = hud_text::held(&BonusRules::of_seat(
             config.bonus_rules.as_ref(),

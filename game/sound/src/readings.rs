@@ -3,10 +3,12 @@
 use std::sync::Arc;
 
 use drawing::sound_cue::SoundCue;
+use sim::bonus_rules::BonusRules;
 use sim::bonus_state::BonusState;
 use sim::brawl_rules::BrawlRules;
 use sim::faces::{Faces, Up};
 use sim::match_state::MatchPhase;
+use sim::seat_rules::SeatRules;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use sim::sinking::cell_map::CellMap;
@@ -54,12 +56,18 @@ pub fn eye_piece(snapshot: &Snapshot, seat: i32, pose: &ShipPose) -> i32 {
 }
 
 /// None for no seat's ears, or one out.
-pub fn body(snapshot: &Snapshot, seat: i32, rules: &BrawlRules, under: bool) -> Option<Body> {
+pub fn body(
+    snapshot: &Snapshot,
+    seat: i32,
+    rules: &BrawlRules,
+    bonus_rules: Option<&Arc<BonusRules>>,
+    under: bool,
+) -> Option<Body> {
     let entry = seat_in(snapshot, seat)?;
-    let share = |key: &str, most: f64| (field(entry, key).as_f64() / most).clamp(0.0, 1.0) as f32;
+    let warmth = field(entry, "cold").as_f64() / rules.cold_meter;
     Some(Body {
-        stamina: share("stamina", rules.stamina_max),
-        warmth: share("cold", rules.cold_meter),
+        stamina: SeatRules::stamina_share(entry, rules, bonus_rules) as f32,
+        warmth: warmth.clamp(0.0, 1.0) as f32,
         under,
         voice: voice_of(usize::try_from(seat).ok()?),
     })

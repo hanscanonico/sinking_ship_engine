@@ -1,4 +1,4 @@
-//! The six passive powers of ADR 0109; every copy adds the whole of what one gives.
+//! The passive powers of ADR 0109 and 0341; every copy adds the whole of what one gives.
 
 use crate::common;
 
@@ -43,6 +43,10 @@ fn heavy_hands() -> Arc<BonusKind> {
 
 fn finder() -> Arc<BonusKind> {
     matches::bonus_kind_named("finder")
+}
+
+fn tireless() -> Arc<BonusKind> {
+    matches::bonus_kind_named("tireless")
 }
 
 fn frame(seat: i32, move_: Vec2, buttons: i32) -> InputFrame {
@@ -98,7 +102,7 @@ mod the_data {
     use super::*;
 
     #[test]
-    fn the_six_new_kinds_load_play_and_come_as_often_as_the_rest() {
+    fn the_powers_load_play_and_come_as_often_as_the_rest() {
         let rules = Arc::new(matches::rules());
         for kind in [
             sprint(),
@@ -107,6 +111,7 @@ mod the_data {
             undertow(),
             heavy_hands(),
             finder(),
+            tireless(),
         ] {
             assert!(kind.sets_a_rule(), "{}: sets a rule", kind.title);
             assert!(
@@ -123,7 +128,7 @@ mod the_data {
             Some(&sim::data::data_files::DataFiles::new(matches::root())),
         )
         .unwrap();
-        assert_eq!(shipped.kinds.len(), 11, "five kinds and six powers");
+        assert_eq!(shipped.kinds.len(), 12, "five kinds and seven powers");
         assert!(shipped.odds.iter().all(|&odd| odd == 1.0), "all as likely");
         assert!(shipped.problems(Some(&rules)).is_empty());
     }
@@ -151,6 +156,11 @@ mod the_data {
             ..(*brace_kick()).clone()
         };
         assert!(!weaker.problems(Some(&rules)).is_empty(), "a weaker kick");
+        let sooner_spent = BonusKind {
+            stamina_mult: 0.5,
+            ..(*tireless()).clone()
+        };
+        assert!(!sooner_spent.problems(Some(&rules)).is_empty());
     }
 
     #[test]
@@ -190,8 +200,10 @@ mod the_data {
         near(heavy.shove_stagger, 0.75, 1e-9, "heavy staggers");
         assert_eq!(heavy.knocks_loose, 3);
         assert_eq!(three(finder()).finds, 3);
+        near(three(tireless()).stamina, 2.5, 1e-9, "bars");
         let plain = SeatRules::of(&rules, None, None);
         assert_eq!(plain.pace, 1.0);
+        assert_eq!(plain.stamina, 1.0);
         assert_eq!(plain.vault_speed, rules.vault_speed);
         assert!(!plain.tackles());
     }
@@ -649,6 +661,103 @@ mod heavy_hands {
             two.state.seats[1].bonuses.len(),
             0,
             "the rules' one and two more"
+        );
+    }
+}
+
+mod tireless {
+    use super::*;
+
+    fn full(held: usize) -> f64 {
+        matches::rules().stamina_max * (1.0 + (0.5 * held as f64))
+    }
+
+    /// Ticks seat 0 braces from full till it is exhausted, then rests till it is not.
+    fn braced_then_rested(held: usize) -> (f64, f64) {
+        let mut sim = powered(vec![tireless()], vec![0; held], 1, None, None);
+        sim.state.seats[0].stamina = full(held);
+        let mut until = |exhausted: bool, buttons: i32| {
+            let mut ticks = 0;
+            while sim.state.seats[0].exhausted != exhausted {
+                sims::step_frame(&mut sim, frame(0, Vec2::ZERO, buttons), 1);
+                ticks += 1;
+                assert!(ticks < Ticks::RATE * 60, "a minute and no end to it");
+            }
+            f64::from(ticks)
+        };
+        (until(true, BRACE), until(false, 0))
+    }
+
+    #[test]
+    fn a_tireless_seat_braces_longer_and_is_rested_as_soon() {
+        let (plain, rest) = braced_then_rested(0);
+        for held in [1, 2] {
+            let (braced, rested) = braced_then_rested(held);
+            let longer = plain * (1.0 + (0.5 * held as f64));
+            near(braced, longer, 2.0, "half as long again a copy");
+            near(rested, rest, 1.0, "its longer bar full as soon");
+        }
+    }
+
+    /// Of its own full bar, as the HUD and the seat's breath read it.
+    fn share(sim: &mut MatchSim, seat: usize) -> f64 {
+        let snapshot = sim.snapshot();
+        let entry = &common::snapshots::seats(&snapshot)[seat];
+        let bonus_rules = sim.config.bonus_rules.as_ref();
+        SeatRules::stamina_share(entry, &sim.config.rules, bonus_rules)
+    }
+
+    #[test]
+    fn taken_it_leaves_the_bars_share_as_it_was() {
+        let rules = matches::bonus_rules_of(600.0, 45.0, 0.0, Some(vec![tireless()]));
+        let mut sim = sims::bonus_sim(Some(rules), 1, None, None);
+        sims::bring_aboard(&mut sim, 0, 0);
+        sims::place(&mut sim, 0, Vec3::new(-10.4, -2.0, 0.0).held(), 0.0);
+        sim.state.seats[0].stamina = full(0) * 0.5;
+        sim.state.seats[0].stamina_wait = Ticks::RATE;
+        near(share(&mut sim, 0), 0.5, 1e-9, "before");
+        sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+        assert_eq!(sim.state.seats[0].bonuses, vec![0], "taken");
+        near(
+            sim.state.seats[0].stamina,
+            full(1) * 0.5,
+            1e-9,
+            "more of it",
+        );
+        near(share(&mut sim, 0), 0.5, 1e-9, "and the same share");
+    }
+
+    #[test]
+    fn knocked_loose_it_takes_its_share_of_the_bar_with_it() {
+        let rules = matches::rules();
+        let mut bonus_rules = matches::bonus_rules_of(600.0, 45.0, 0.0, Some(vec![tireless()]));
+        bonus_rules.knocked_loose = 1;
+        let mut sim = sims::bonus_sim(Some(bonus_rules), 2, Some(deck::layout("flat_deck")), None);
+        sim.state.seats[1].bonuses = vec![0, 0];
+        sim.state.seats[1].stamina = full(2);
+        sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+        let beside = Vec3::new((rules.body_radius * 2.0) + 0.3, 0.0, 0.0);
+        sims::place(&mut sim, 1, beside, 0.0);
+        near(share(&mut sim, 1), 1.0, 1e-9, "full with two");
+        step2(&mut sim, frame(0, Vec2::ZERO, SHOVE), idle(1), 1);
+        let windup = Ticks::from_seconds(rules.shove_windup);
+        step2(&mut sim, idle(0), idle(1), windup);
+        assert_eq!(sim.state.seats[1].bonuses, vec![0], "one knocked loose");
+        near(sim.state.seats[1].stamina, full(1), 1e-9, "full with one");
+        near(share(&mut sim, 1), 1.0, 1e-9, "and the same share");
+    }
+
+    #[test]
+    fn a_held_bar_goes_on_from_a_snapshot_as_it_was() {
+        let mut sim = powered(vec![tireless()], vec![0], 1, None, None);
+        sim.state.seats[0].stamina = full(1);
+        sims::step_ticks(&mut sim, 2);
+        let mut again = MatchSim::from_snapshot(&sim.snapshot(), &sim.config);
+        sims::step_ticks(&mut again, 2);
+        assert_eq!(
+            again.state.seats[0].stamina,
+            full(1),
+            "neither cut nor grown"
         );
     }
 }

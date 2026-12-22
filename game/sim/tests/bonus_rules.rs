@@ -44,7 +44,7 @@ fn described<T: sim::match_config::Describe>(value: &T) -> String {
 }
 
 #[test]
-fn the_match_data_plays_eleven_kinds_on_the_default_bonus_rules() {
+fn the_match_data_plays_twelve_kinds_on_the_default_bonus_rules() {
     let rules = loaded();
     let config = MatchConfig::from_rules(&matches::match_rules("default"), 1701, 0, "", None);
     assert_eq!(
@@ -77,10 +77,11 @@ fn the_match_data_plays_eleven_kinds_on_the_default_bonus_rules() {
             "Brace kick",
             "Undertow",
             "Heavy hands",
-            "Finder"
+            "Finder",
+            "Tireless"
         ]
     );
-    assert_eq!(rules.odds, vec![1.0; 11], "every one as likely");
+    assert_eq!(rules.odds, vec![1.0; 12], "every one as likely");
     assert_eq!(
         [rules.first, rules.interval, rules.jitter],
         [8.0, 15.0, 5.0],

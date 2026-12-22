@@ -15,6 +15,7 @@ bonus_jump   - High jump: a coiled steel spring between a wooden foot and a pain
 bonus_anchor - Steady: an Admiralty anchor stood on its crown, its palms painted
 bonus_arm    - Strong arms: a ball dumbbell lying on the deck, gold bands on its grip and bells
 bonus_foot   - Sure footing: a laced leather boot on a dark sole, its laces green
+bonus_flask  - Tireless: a round water flask in a serge cover, corked, its strap and rings yellow green
 """
 
 import math
@@ -675,6 +676,113 @@ def boot(at):
     return owner
 
 
+def flask(at):
+    """A water flask stood on its edge: two pressed halves in a serge cover, a tin neck corked and the
+    cork chained to it, a webbing strap round its rim and over it, a painted ring on each face."""
+    owner = part("bonus_flask", at)
+    centre, wide = Vector((0.0, 0.0, 0.1035)), 0.1
+    half = [
+        (0.0, 0.0285),
+        (0.02, 0.0295),
+        (0.043, 0.0325),
+        (0.062, 0.0325),
+        (0.078, 0.029),
+        (0.09, 0.022),
+        (0.0965, 0.0135),
+        (0.0985, 0.005),
+        # The seam the two halves of its cover are sewn along.
+        (wide, 0.0025),
+    ]
+    cover = [(r, -y) for r, y in half] + [(r, y) for r, y in reversed(half)]
+    mesh(owner, "Serge", move(lathe(cover, 56, "Y"), centre), 50.0)
+    glow = []
+    for side in (-1.0, 1.0):
+        ring = [
+            (0.0435, 0.0315),
+            (0.0445, 0.0352),
+            (0.0475, 0.0366),
+            (0.0565, 0.0366),
+            (0.0595, 0.0352),
+            (0.0605, 0.0315),
+            (0.0435, 0.0315),
+        ]
+        glow.append(move(lathe([(r, side * y) for r, y in ring], 48, "Y"), centre))
+
+    def rim(degrees, out=0.0018):
+        a = math.radians(degrees)
+        return centre + Vector(((wide + out) * math.cos(a), 0.0, (wide + out) * math.sin(a)))
+
+    across = (0.0, 1.0, 0.0)
+    glow.append(webbing([rim(128.0 + 284.0 * k / 60) for k in range(61)], 0.027, 0.0032, across))
+    over = [
+        rim(128.0, 0.0045),
+        Vector((-0.076, -0.002, 0.209)),
+        Vector((-0.075, -0.004, 0.24)),
+        Vector((-0.052, -0.006, 0.279)),
+        Vector((0.0, -0.007, 0.2965)),
+        Vector((0.052, -0.006, 0.279)),
+        Vector((0.075, -0.004, 0.24)),
+        Vector((0.076, -0.002, 0.209)),
+        rim(52.0, 0.0045),
+    ]
+    glow.append(webbing(spline(over, 5), 0.023, 0.003, across))
+    mesh(owner, "Glow", join(*glow), 45.0)
+    bright = []
+    for degrees in (128.0, 52.0):
+        # The buckle the strap is made fast by, square to the rim.
+        a = math.radians(degrees)
+        out = Vector((math.cos(a), 0.0, math.sin(a)))
+        along = Vector((-math.sin(a), 0.0, math.cos(a)))
+        middle = rim(degrees, 0.0065)
+        corners = [
+            middle + along * x * 0.0105 + Vector((0.0, y * 0.0175, 0.0)) + out * 0.001
+            for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+        ]
+        line = [
+            corners[k].lerp(corners[(k + 1) % 4], t) for k in range(4) for t in (0.08, 0.5, 0.92)
+        ]
+        bright.append(tube(line, 0.0021, 8, closed=True))
+    neck = [
+        (0.0, 0.196),
+        (0.024, 0.196),
+        (0.0235, 0.203),
+        (0.0165, 0.208),
+        (0.0152, 0.213),
+        (0.0152, 0.2255),
+        (0.0178, 0.2275),
+        (0.0184, 0.2305),
+        (0.0174, 0.2335),
+        (0.0135, 0.2345),
+        (0.0, 0.2345),
+    ]
+    bright.append(lathe(neck, 28))
+    eye = Vector((0.0, 0.0, 0.2585))
+    bright.append(tube(arc(eye, 0.0052, 0.0, 360.0, 16, plane="XZ")[:-1], 0.0013, 6, closed=True))
+    chain = spline(
+        [
+            eye + Vector((0.004, -0.002, -0.003)),
+            Vector((0.0185, -0.0095, 0.2475)),
+            Vector((0.0265, -0.0125, 0.2275)),
+            Vector((0.0225, -0.009, 0.211)),
+            Vector((0.0155, -0.004, 0.2115)),
+        ],
+        6,
+    )
+    bright.append(tube(chain, 0.0014, 6))
+    mesh(owner, "Bright", join(*bright), 42.0)
+    cork = [
+        (0.0, 0.232),
+        (0.0128, 0.232),
+        (0.0138, 0.2435),
+        (0.0152, 0.245),
+        (0.0156, 0.2505),
+        (0.0138, 0.2535),
+        (0.0, 0.2542),
+    ]
+    mesh(owner, "Wood", lathe(cork, 24), 45.0)
+    return owner
+
+
 clear()
 stage()
 places = (
@@ -683,6 +791,7 @@ places = (
     (anchor, (0.9, 0.0, 0.0)),
     (dumbbell, (1.35, 0.0, 0.0)),
     (boot, (1.8, 0.0, 0.0)),
+    (flask, (2.25, 0.0, 0.0)),
 )
 for make, place in places:
     make(place)

@@ -1226,6 +1226,8 @@ describe_fields!(crate::bonus_kind::BonusKind {
     ",TackleShare=" => tackle_share,
     ",Title=" => title,
     ",UndertowReach=" => undertow_reach,
+} newer: {
+    ",StaminaMult=" => stamina_mult,
 } unhashed: resource_path);
 
 describe_fields!(crate::sinking::hull_section::HullSection {
