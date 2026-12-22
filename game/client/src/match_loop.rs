@@ -1769,9 +1769,20 @@ mod tests {
         ship: &str,
         seated: Vec<(i32, Box<dyn InputSource>)>,
     ) -> (MatchLoop, MatchChoices, Arc<MatchRules>) {
-        let rules = Arc::new(
-            MatchRules::load(&bots::data_root(), MatchRules::DEFAULT_PATH).expect("the rules"),
-        );
+        watched_under(ship, seated, |_| {})
+    }
+
+    fn watched_under(
+        ship: &str,
+        seated: Vec<(i32, Box<dyn InputSource>)>,
+        changed: impl FnOnce(&mut sim::BrawlRules),
+    ) -> (MatchLoop, MatchChoices, Arc<MatchRules>) {
+        let mut rules =
+            MatchRules::load(&bots::data_root(), MatchRules::DEFAULT_PATH).expect("the rules");
+        changed(Arc::make_mut(
+            rules.rules.as_mut().expect("how a body moves"),
+        ));
+        let rules = Arc::new(rules);
         let mut choices = MatchChoices::new();
         choices.ship = ship.into();
         choices.seed_text = "1701".into();
@@ -1851,14 +1862,15 @@ mod tests {
     #[test]
     fn what_is_drawn_eases_after_the_throws_a_match_gives_its_seats() {
         use crate::view::{self, ThrowEase};
-        let (mut game, ..) = watched("trawler", Vec::new());
+        // Put out at once, as the reference has it: ours puts few seats more than a step (ADR 0340).
+        let at_once = |rules: &mut sim::BrawlRules| rules.foot_round = 0.0;
+        let (mut game, ..) = watched_under("trawler", Vec::new(), at_once);
         let seats = game.now.seats.len();
         let mut eases = vec![ThrowEase::default(); seats];
         let mut last = vec![None::<(glam::DVec3, glam::DVec3)>; seats];
         let mut throws = 0;
         let (mut farthest_seat, mut farthest_drawn) = (0.0f64, 0.0f64);
-        // Most throws left come late, off its feet or swimming (ADR 0332).
-        for _ in 0..300 * sim::ticks::Ticks::RATE {
+        for _ in 0..90 * sim::ticks::Ticks::RATE {
             game.step();
             let (then, now) = (&game.then, &game.now);
             for seat in 0..seats {
