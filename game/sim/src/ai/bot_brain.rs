@@ -1,7 +1,6 @@
 //! A bot is a player: it reads a BotView and answers an InputFrame, rolling only its own stream.
 
 use crate::ai::bot_bonuses::BotBonuses;
-use crate::ai::bot_duel::{BotDuel, Throw};
 use crate::ai::bot_floor_way::BotFloorWay;
 use crate::ai::bot_floors::BotFloors;
 use crate::ai::bot_footing::{BotFooting, Margin};
@@ -14,6 +13,7 @@ use crate::ai::bot_refuge::BotRefuge;
 use crate::ai::bot_stair::BotStair;
 use crate::ai::bot_swim::BotSwim;
 use crate::ai::bot_targeting::{BotTargeting, Stakes};
+use crate::ai::bot_throws::{BotThrows, Throw};
 use crate::ai::bot_view::BotView;
 use crate::ai::cargo_dodge::CargoDodge;
 use crate::ai::snap;
@@ -117,7 +117,7 @@ pub struct BotBrain {
     stair: BotStair,
     floor_way: BotFloorWay,
     targeting: BotTargeting,
-    duel: BotDuel,
+    throws: BotThrows,
     /// The seat whose shove last sent it into the sea, -1 for none: it spars with that one no more.
     feud: i32,
     rng: SimRng,
@@ -233,7 +233,7 @@ struct FloorParts {
     stair: BotStair,
     floor_way: BotFloorWay,
     targeting: BotTargeting,
-    duel: BotDuel,
+    throws: BotThrows,
     swim: BotSwim,
     refuges: BotRefuge,
 }
@@ -266,7 +266,7 @@ impl FloorParts {
                 footing.clone(),
                 graph.clone(),
             ),
-            duel: BotDuel::new(
+            throws: BotThrows::new(
                 seat,
                 up / Faces::UP_COUNT,
                 Arc::clone(rules),
@@ -418,7 +418,7 @@ impl BotBrain {
             stair: parts.stair,
             floor_way: parts.floor_way,
             targeting: parts.targeting,
-            duel: parts.duel,
+            throws: parts.throws,
             feud: -1,
             rng,
             goal: WalkGraph::NONE,
@@ -694,6 +694,7 @@ impl BotBrain {
             self.wriggle_left -= 1;
         } else if self.stuck * self.profile.think_period >= Self::WRIGGLE_TICKS
             && steer.move_ != Vec2::ZERO
+            && self.does != Intent::Ride
         {
             let turn = Self::WRIGGLES[self.wriggled as usize % Self::WRIGGLES.len()];
             let more = SimMath::min_i32(self.wriggled, 6) * Self::WRIGGLE_MORE;
@@ -755,7 +756,7 @@ impl BotBrain {
 
         if self.wits < self.profile.back_read {
             let reach = self.profile.back_reach_m;
-            if let Some(step) = self.duel.off_the_line(seen, me, now_pos, reach, pose) {
+            if let Some(step) = self.throws.off_the_line(seen, me, now_pos, reach, pose) {
                 self.aside = step;
                 self.aside_left = Self::ASIDE_TICKS;
                 steer.move_ = step;
@@ -775,7 +776,7 @@ impl BotBrain {
         }
 
         // Somebody about: its way bends off what it could be shoved over.
-        let inboard = self.duel.inboard(me, now_pos, pose) * self.profile.inboard_weight;
+        let inboard = self.throws.inboard(me, now_pos, pose) * self.profile.inboard_weight;
         if inboard != Vec2::ZERO {
             let bent = (steer.move_ + inboard).limit_length(1.0);
             steer.move_ = self.footing.borrow().clear_heading(
@@ -1127,7 +1128,7 @@ impl BotBrain {
         self.reckoning
             .stand_on(self.footing.clone(), self.surfaces.clone());
         self.targeting = parts.targeting;
-        self.duel = parts.duel;
+        self.throws = parts.throws;
         self.swim = parts.swim;
         self.refuges = parts.refuges;
         self.legs.clear();
@@ -2328,7 +2329,7 @@ impl BotBrain {
 
         let threat = self.targeting.threat(seen, me);
         let struck = self
-            .duel
+            .throws
             .struck(victim, self.meets(victim), snap::int(seen, "tick"));
         let mut throw = None;
         if (self.pacing.spar == 0.0 || feuds) && self.wits < self.profile.throw_read {
@@ -2338,7 +2339,7 @@ impl BotBrain {
                 && !snap::flag(me, "exhausted")
                 && snap::double(me, "stamina") >= self.rules.charge_cost;
             throw = self
-                .duel
+                .throws
                 .throw(from, &struck, mine.shove_mult, charges, pose);
         }
 
@@ -2395,7 +2396,7 @@ impl BotBrain {
     /// Where its shove would meet a body, pressed now; its view's old place without a lead.
     fn meets(&self, entry: &Snapshot) -> Vec3 {
         let ticks = self.profile.reaction_ticks + self.windup_ticks;
-        self.duel.ahead(entry, ticks, self.profile.shove_lead)
+        self.throws.ahead(entry, ticks, self.profile.shove_lead)
     }
 
     /// A crowd, not a wall; one as still as the bot is jammed with it: stepping aside frees both.

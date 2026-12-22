@@ -655,7 +655,10 @@ fn a_bot_out_of_the_seas_reach_stops_climbing() {
     let mut sim = sims::sim(2, Some(settled), Some(layout));
     sims::place(&mut sim, 0, Vec3::new(-7.0, -2.6, 2.8), 0.0);
     sims::place(&mut sim, 1, Vec3::new(-13.4, 0.0, 3.0), 0.0);
-    let mut runner = BotMatch::new(sim, Arc::new(tier("normal")));
+    // It stares its target down for as long as it likes: let be, it would seek higher.
+    let mut profile = tier("normal");
+    profile.brace_most_s = 0.0;
+    let mut runner = BotMatch::new(sim, Arc::new(profile));
     let mut climbed = false;
     let mut nearest = f64::INFINITY;
     let mut highest = f64::NEG_INFINITY;

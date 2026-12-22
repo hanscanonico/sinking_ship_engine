@@ -472,6 +472,30 @@ _Avoid_: safe spot, high ground, camp
 A bot's fight with a seat within reach: closing, lining up, shoving.
 _Avoid_: duel, attack, melee
 
+**In earnest**:
+How a bot fights once it no longer keeps those it shoves off the edges: hard bots from the
+time she begins to go, the others later.
+_Avoid_: aggressive, lethal, for real
+
+**Throw**:
+A shove that puts a body over an open edge or a railing, or into water: straight, aside or
+charged. A bot reads one before it shoves.
+_Avoid_: kill, finisher, ring-out
+
+**Temper**:
+The way a seat's bot leans from its tier: bruiser, stalker, survivor or scavenger. Every
+temper sits in a match of four bots or more.
+_Avoid_: personality, archetype, class, role
+
+**Grudge**:
+A bot's leaning to the seat that shoved it lately. A feud is the grudge it bears, until
+another takes its place, the seat that sent it into the sea.
+_Avoid_: revenge, aggro, threat
+
+**Stand-off**:
+Two bots braced at each other within reach, neither shoving.
+_Avoid_: stalemate, deadlock, stare-down
+
 **Stuck**:
 Said of a bot that asks to walk and goes nowhere for twenty seconds on a floor it grips.
 _Avoid_: frozen, idle, jammed

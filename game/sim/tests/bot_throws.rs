@@ -4,9 +4,10 @@ use crate::common;
 
 use std::sync::Arc;
 
+use common::bots::BotMatch;
 use common::{bots, deck, sims};
-use sim::ai::bot_duel::{Struck, Throw};
-use sim::ai::{BotDuel, BotFooting, BotProfile, BotTemper};
+use sim::ai::bot_throws::{Struck, Throw};
+use sim::ai::{BotFooting, BotProfile, BotTemper, BotThrows};
 use sim::input_frame::InputFrame;
 use sim::match_sim::MatchSim;
 use sim::sim_event::EventKind;
@@ -15,13 +16,13 @@ use sim::{ShipPose, SimMath, Vec2, Vec3};
 
 const TO_STARBOARD: Vec2 = Vec2 { x: 0.0, y: 1.0 };
 
-fn duel() -> (BotDuel, Arc<ShipPose>) {
+fn duel() -> (BotThrows, Arc<ShipPose>) {
     let layout = Arc::new(deck::layout("flat_deck"));
     let graph = bots::graph_of(&layout);
     let surfaces = graph.borrow().surfaces();
     let rules = Arc::new(deck::rules());
     let footing = BotFooting::new(surfaces.clone(), graph, Arc::clone(&rules), 0.8, 0.0);
-    let duel = BotDuel::new(0, 0, rules, sim::Shared::new(footing), surfaces);
+    let duel = BotThrows::new(0, 0, rules, sim::Shared::new(footing), surfaces);
     (duel, level())
 }
 
@@ -149,4 +150,36 @@ fn every_temper_sits_in_a_match_and_leans_within_a_knobs_range() {
     plain.temper_spread = 0.0;
     let plain = Arc::new(plain);
     assert!(Arc::ptr_eq(&BotTemper::Bruiser.lean(&plain), &plain));
+}
+
+/// Nose to nose with a seat that throws nothing, by a railing no spar shoves at.
+#[test]
+fn it_does_not_stare_a_seat_down_till_its_stamina_is_gone() {
+    let mut longest = Vec::new();
+    for lets_go in [true, false] {
+        let mut hard = bots::goes_at_anyone(bots::tier("hard"));
+        hard.brace_read = 1.0;
+        if !lets_go {
+            hard.brace_most_s = 0.0;
+        }
+
+        let most = Ticks::from_seconds(hard.brace_most_s);
+        let mut sim = MatchSim::create(&Arc::new(sims::config(2, Some(sims::calm()), 1, None)));
+        sims::place(&mut sim, 0, Vec3::new(-6.0, 0.0, 1.7), 90.0);
+        sims::place(&mut sim, 1, Vec3::new(-6.0, 0.0, 3.0), -90.0);
+        let mut duel = BotMatch::new(sim, Arc::new(hard));
+        let (mut run, mut most_run) = (0, 0);
+        for _ in 0..Ticks::RATE * 5 {
+            duel.step();
+            run = if duel.seat().bracing { run + 1 } else { 0 };
+            most_run = most_run.max(run);
+        }
+
+        longest.push(most_run);
+        if lets_go {
+            assert!(most_run <= most + 2, "{most_run} ticks braced on end");
+        }
+    }
+
+    assert!(longest[1] > longest[0] * 2, "without: {longest:?}");
 }

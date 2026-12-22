@@ -78,7 +78,7 @@ pub struct BotProfile {
     pub minds_its_back: bool,
     /// Shoves at where a body will be as the shove lands: this share of its way there.
     pub shove_lead: f64,
-    /// Chance per think to see what throws a body over: straight, aside or charged (BotDuel).
+    /// Chance per think to see what throws a body over: straight, aside or charged (BotThrows).
     pub throw_read: f64,
     /// Chance per think to step off the line of a seat within back_reach_m that could throw it.
     pub back_read: f64,

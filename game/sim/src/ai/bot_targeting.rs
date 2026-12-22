@@ -1,8 +1,8 @@
 //! Whom a bot goes at and where the drop by its target lies; it rolls no stream.
 
-use crate::ai::bot_duel::{BotDuel, Struck};
 use crate::ai::bot_footing::BotFooting;
 use crate::ai::bot_profile::BotProfile;
+use crate::ai::bot_throws::{BotThrows, Struck};
 use crate::ai::bot_view::BotView;
 use crate::ai::snap;
 use crate::ai::walk_graph::WalkGraph;
@@ -41,7 +41,7 @@ pub struct BotTargeting {
     profile: Arc<BotProfile>,
     rules: Arc<BrawlRules>,
     footing: Shared<BotFooting>,
-    duel: BotDuel,
+    throws: BotThrows,
     walk_graph: Shared<WalkGraph>,
     /// Its refuge and highest ground: every match is played for survival (ADR 0056).
     fights: Vec<i32>,
@@ -74,7 +74,7 @@ impl BotTargeting {
             seat,
             piece,
             windup_ticks: Ticks::from_seconds(rules.shove_windup),
-            duel: BotDuel::new(seat, piece, Arc::clone(&rules), footing.clone(), surfaces),
+            throws: BotThrows::new(seat, piece, Arc::clone(&rules), footing.clone(), surfaces),
             profile,
             rules,
             footing,
@@ -453,7 +453,7 @@ impl BotTargeting {
 
         let surface = snap::surface_on(entry, self.piece);
         let edges: Vec<f64> = if self.profile.throw_read > 0.0 {
-            // As a shove would send it, over a railing too (BotDuel).
+            // As a shove would send it, over a railing too (BotThrows).
             let body = Struck {
                 at: pos,
                 surface,
@@ -461,7 +461,10 @@ impl BotTargeting {
             };
             (0..BotFooting::PROBES)
                 .map(BotFooting::probe)
-                .map(|way| self.duel.sent_over(&body, way, self.rules.knockback, pose))
+                .map(|way| {
+                    self.throws
+                        .sent_over(&body, way, self.rules.knockback, pose)
+                })
                 .collect()
         } else {
             let footing = self.footing.borrow();

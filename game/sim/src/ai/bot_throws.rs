@@ -32,7 +32,7 @@ pub enum Throw {
     Charged,
 }
 
-pub struct BotDuel {
+pub struct BotThrows {
     seat: i32,
     piece: i32,
     rules: Arc<BrawlRules>,
@@ -40,7 +40,7 @@ pub struct BotDuel {
     surfaces: Shared<Surfaces>,
 }
 
-impl BotDuel {
+impl BotThrows {
     /// Past the autoaim's cone, inside the shove's: the body goes where the shover looks.
     const ASIDE_DEG: f64 = 34.0;
 
@@ -60,7 +60,7 @@ impl BotDuel {
         footing: Shared<BotFooting>,
         surfaces: Shared<Surfaces>,
     ) -> Self {
-        BotDuel {
+        BotThrows {
             seat,
             piece,
             rules,
