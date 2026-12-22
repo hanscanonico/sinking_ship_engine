@@ -64,6 +64,8 @@ Tried and left out: holding a shove at a body just off its feet, which keeps the
 | | Before | Now |
 |---|---|---|
 | Hard against today's hard, 150 matches on seeds not tuned on | 29% of wins | 71% ± 4 |
+| The same as merged, 80 matches on seeds newer still | 21% | 79% ± 4 |
+| Distinct hard bots stuck over 960 matches | 120 | 34 |
 | Knockouts credited a seat, there | 0.17 | 1.27 |
 | Against today's hard given 1 alone, 150 matches | 33% | 67% ± 4 |
 | Normal against today's normal, 100 matches | 40% | 60% ± 5 |
