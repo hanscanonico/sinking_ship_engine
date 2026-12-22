@@ -231,6 +231,8 @@ impl FloodField {
         if self.mouthed != now.pose.passages.len() {
             self.find_mouths(&now.pose.passages);
         }
+        let asleep = |deck: &usize| !self.pools[*deck].as_ref().is_some_and(|pool| pool.awake);
+        let first_shown: Vec<usize> = awake.iter().copied().filter(asleep).collect();
         for &deck in &awake {
             self.place(deck, now, fresh);
         }
@@ -264,6 +266,9 @@ impl FloodField {
                     pool.froth(&self.decks[deck], (steps as f64 * STEP) as f32);
                 }
                 pool.soak(&self.decks[deck], step as f32);
+                if fresh || first_shown.contains(&deck) {
+                    pool.steep(&self.decks[deck]);
+                }
             }
         }
     }
