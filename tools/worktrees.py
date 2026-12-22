@@ -13,7 +13,7 @@ prune           what prune takes, shown; with --yes, removed (its folder, target
 remove NAME     that one, by its folder's name, with its branch, however lately touched: for the
                 session whose work it was, once merged. Refused with uncommitted files or commits
                 not on origin/main. Files a program still holds (rust-analyzer: the proc macros'
-                DLLs) are left for prune, where `git worktree remove` fails and stops its `&&`.
+                DLLs) are left for prune and the rest goes, where `git worktree remove` fails.
 
 Each worktree builds its own target/ (4 to 9 GB); a session removes its own once its pull
 request is merged (`git worktree remove`), and this sweeps up what was left (ADR 0125).
@@ -148,9 +148,20 @@ def keep_reason(row, idle_limit, here):
     return ""
 
 
-def force_writable(function, path, _):
-    os.chmod(path, stat.S_IWRITE)
-    function(path)
+def delete(path):
+    """Delete a folder, read-only files too; the files in it a program still holds, which stay."""
+    held = []
+
+    def again(function, at, _):
+        try:
+            os.chmod(at, stat.S_IWRITE)
+            function(at)
+        except OSError:
+            if not os.path.isdir(at):
+                held.append(at)
+
+    shutil.rmtree(path, onexc=again)
+    return held
 
 
 def remove(row):
@@ -161,9 +172,11 @@ def remove(row):
             git("worktree", "prune")
         if row["branch"] and row["branch"] != "main":
             git("branch", "-D", row["branch"])
-    if path.exists():
-        shutil.rmtree(path, onexc=force_writable)
-    return f"removed {path}" + (f" and branch {row['branch']}" if row["branch"] else "")
+    held = delete(path) if path.exists() else []
+    said = f"removed {path}" + (f" and branch {row['branch']}" if row["branch"] else "")
+    if held:
+        said += f"; {len(held)} files still held stay for prune ({Path(held[0]).name})"
+    return said
 
 
 def remove_named(name):
@@ -178,10 +191,7 @@ def remove_named(name):
     size, largest = outputs(row["path"], row["stray"])
     if size > OUTPUTS:
         print(f"with its outputs, {size / 1000:.1f} GB ({largest})")
-    try:
-        print(remove(row))
-    except OSError as error:
-        print(f"removed worktree {name} and its branch; files still held stay for prune: {error}")
+    print(remove(row))
     return 0
 
 
@@ -211,10 +221,7 @@ def main(arguments):
     taken = [row for row in rows if not row["why"]]
     if command == "prune" and "--yes" in arguments:
         for row in taken:
-            try:
-                print(remove(row))
-            except OSError as error:
-                print(f"left {row['path']}: {error} (a program still holds a file there?)")
+            print(remove(row))
     else:
         print(f"worktrees: {len(taken)} of {len(rows)} to prune (`prune --yes` removes them)")
     return 0

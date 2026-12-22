@@ -114,13 +114,35 @@ class Worktrees(unittest.TestCase):
 
     def test_a_file_held_open_does_not_fail_the_removal(self):
         path = self.add("held", 0)
-        held = OSError("held by another program")
         with (
-            mock.patch.object(worktrees, "remove", side_effect=held),
+            mock.patch.object(worktrees, "git", lambda *a, **k: None),
+            mock.patch.object(worktrees, "delete", return_value=["target/serde_derive.dll"]),
             contextlib.redirect_stdout(io.StringIO()) as said,
         ):
-            self.assertEqual(worktrees.remove_named(path.name), 0)
-        self.assertIn("stay for prune", said.getvalue())
+            row = {"path": path, "branch": "held", "stray": False}
+            print(worktrees.remove(row))
+        self.assertIn("1 files still held stay for prune (serde_derive.dll)", said.getvalue())
+
+    def test_a_deletion_goes_on_past_a_held_file(self):
+        target = self.root / "target"
+        for name in ("a/first.rlib", "b/held.dll", "b/beside.rlib", "c/last.rlib"):
+            (target / name).parent.mkdir(parents=True, exist_ok=True)
+            (target / name).write_bytes(b"\0")
+        (target / "c" / "last.rlib").chmod(0o444)
+        unlink = os.unlink
+
+        def unless_held(at, **options):
+            if str(at).endswith("held.dll"):
+                raise PermissionError("held by another program")
+            unlink(at, **options)
+
+        with mock.patch.object(os, "unlink", unless_held):
+            held = worktrees.delete(target)
+        self.assertEqual([Path(h).name for h in held], ["held.dll"])
+        left = [p.name for p in target.rglob("*") if p.is_file()]
+        self.assertEqual(left, ["held.dll"])
+        self.assertEqual(worktrees.delete(target), [])
+        self.assertFalse(target.exists())
 
     def test_removed_with_its_branch(self):
         path = self.add("done", 5)

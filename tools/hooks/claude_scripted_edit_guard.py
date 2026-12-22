@@ -70,9 +70,11 @@ def written_places(script):
                 places.append(place[1:-1])
                 continue
             name = re.escape(place)
-            given = re.findall(rf"^[ \t]*{name}[ \t]*=(?!=)[ \t]*(.*)$", script, re.M)
-            texts = [re.fullmatch(r"r?(\"[^\"{]*\"|'[^'{]*')\s*;?", g.strip()) for g in given]
-            bound_elsewhere = re.search(rf"\b(?:for|as|import)\b[^\n:]*\b{name}\b", script)
+            given = re.findall(rf"(?:^|;)[ \t]*{name}[ \t]*=(?!=)[ \t]*(?=(.*)$)", script, re.M)
+            texts = [re.match(r"r?(\"[^\"{]*\"|'[^'{]*')\s*(?:[;#]|$)", g) for g in given]
+            bound_elsewhere = re.search(
+                rf"\b(?:for|as|import|def|lambda)\b[^\n:]*\b{name}\b", script
+            )
             if not given or not all(texts) or bound_elsewhere:
                 return None
             places.extend(t.group(1)[1:-1] for t in texts)
