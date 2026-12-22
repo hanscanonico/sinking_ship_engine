@@ -11,9 +11,9 @@ pub const INNER_WATER: Water = Water {
     flow: Flow::Body { foam: INNER_FOAM },
     ..Water::MURKY
 };
-/// Brown: a floor under 50 cm of it is lost.
-pub const FOULED_ABSORB: Vec3 = Vec3::new(1.6, 1.9, 2.6);
-pub const FOULED_SCATTER: Vec3 = Vec3::new(0.062, 0.054, 0.036);
+/// Brown: a floor under 30 cm of it is lost.
+pub const FOULED_ABSORB: Vec3 = Vec3::new(2.4, 2.85, 3.9);
+pub const FOULED_SCATTER: Vec3 = Vec3::new(0.03, 0.025, 0.015);
 /// Unity's smoothness 0.96.
 pub const INNER_WATER_ROUGHNESS: f32 = 0.04;
 /// Nits of the sea's light.
