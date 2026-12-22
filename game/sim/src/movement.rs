@@ -720,11 +720,27 @@ impl Movement {
             {
                 player.pos = from;
                 player.vel = Vec3::new(0.0, player.vel.y, 0.0);
+            } else if self.rules.foot_round > 0.0 && player.body == PlayerBody::Grounded {
+                player.pos = Self::put_a_step(player.pos, from, wish);
             }
         }
 
         self.ceilings(&mut state.seats, &live, &feet_before);
         feet_before
+    }
+
+    /// Ours: no more than `PART_STEP` beyond its own way, cut short or turned: the rest next tick.
+    fn put_a_step(at: Vec3, from: Vec3, vel: Vec2) -> Vec3 {
+        // Every way a wall could cut or turn its own lies in the disc across it.
+        let middle = vel * (Ticks::SECONDS_PER_TICK * 0.5);
+        let off = Vec2::new(at.x - from.x, at.z - from.z) - middle;
+        let most = middle.length() + Self::PART_STEP;
+        if off.length() <= most {
+            return at;
+        }
+
+        let kept = middle + (off.normalized() * most);
+        Vec3::new(from.x + kept.x, at.y, from.z + kept.y)
     }
 
     /// Held, with no way along what held it: every slide along one is into another (ADR 0264).

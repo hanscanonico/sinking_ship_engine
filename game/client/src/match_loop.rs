@@ -1846,7 +1846,8 @@ mod tests {
         let mut last = vec![None::<(glam::DVec3, glam::DVec3)>; seats];
         let mut throws = 0;
         let (mut farthest_seat, mut farthest_drawn) = (0.0f64, 0.0f64);
-        for _ in 0..90 * sim::ticks::Ticks::RATE {
+        // Most throws left come late, off its feet or swimming (ADR 0332).
+        for _ in 0..300 * sim::ticks::Ticks::RATE {
             game.step();
             let (then, now) = (&game.then, &game.now);
             for seat in 0..seats {

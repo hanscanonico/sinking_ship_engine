@@ -189,6 +189,13 @@ fn bevelled(bevel: f64) -> BrawlRules {
     rules
 }
 
+/// The reference's: held whole at once, by no bevel and put no step a tick (ADR 0332).
+fn held_at_once() -> BrawlRules {
+    let mut rules = bevelled(0.0);
+    rules.foot_round = 0.0;
+    rules
+}
+
 fn sim(layout: ShipLayout) -> MatchSim {
     MatchSim::create(&Arc::new(sims::config(1, None, 1, Some(layout))))
 }
@@ -488,7 +495,7 @@ fn a_railings_free_end_lets_in_a_body_that_comes_in_by_it() {
 
     // The reference's: a body past her end, then in her span, is put a radius off her at once.
     let (theirs, _) = thrown(
-        &mut sim_under(gate_layout(), bevelled(0.0)),
+        &mut sim_under(gate_layout(), held_at_once()),
         beside,
         Vec2::RIGHT,
     );
@@ -535,7 +542,7 @@ fn a_corner_of_two_railings_is_round() {
     }
 
     // The reference's: walked through the corner into both spans, thrown back out of them.
-    let (theirs, _) = thrown(&mut sim_under(well_layout(), bevelled(0.0)), start, way);
+    let (theirs, _) = thrown(&mut sim_under(well_layout(), held_at_once()), start, way);
     assert!(theirs > 0.25, "the reference throws it: {theirs}");
 }
 
@@ -558,7 +565,7 @@ fn a_stairs_side_holds_a_body_by_less_where_it_tops_a_step() {
 
     // The reference's: a wall from where it tops a step, a body beside its low end put out at once.
     let (theirs, _) = thrown(
-        &mut sim_under(stair_layout(), bevelled(0.0)),
+        &mut sim_under(stair_layout(), held_at_once()),
         beside,
         Vec2::UP,
     );
@@ -633,7 +640,7 @@ fn a_wall_under_her_decks_edge_takes_hold_of_a_body_going_down_by_it_bit_by_bit(
 
     // The reference's: a wall from where the stair is a step under its top, put out at once.
     let (theirs, _) = thrown(
-        &mut sim_under(open_well_layout(), bevelled(0.0)),
+        &mut sim_under(open_well_layout(), held_at_once()),
         start,
         Vec2::RIGHT,
     );
@@ -811,6 +818,37 @@ fn parted(apart: f64, round: f64) -> Vec<f64> {
             was - sim.state.seats[0].pos.x
         })
         .collect()
+}
+
+#[test]
+fn a_rail_that_takes_hold_of_a_body_puts_it_out_a_step_a_tick() {
+    // Stood well within a railing's reach, as a body stepped up under a stair's rail is.
+    let mut made = open_well_layout();
+    made.blockers.clear();
+    made.railings = vec![ShipRailing {
+        platform: 0,
+        from: Vec2::new(-4.0, 0.0),
+        to: Vec2::new(-1.0, 0.0),
+    }];
+    let start = Vec3::new(-2.5, 0.0, 0.05);
+    let first = |rules: BrawlRules| {
+        let mut sim = sim_under(made.clone(), rules);
+        sims::place(&mut sim, 0, start, 0.0);
+        let mut most: f64 = 0.0;
+        for _ in 0..6 {
+            let was = sim.state.seats[0].pos;
+            sims::step_ticks(&mut sim, 1);
+            most = SimMath::max(most, (sim.state.seats[0].pos.z - was.z).abs());
+        }
+        (most, sim.state.seats[0].pos.z)
+    };
+    let radius = deck::rules().body_radius;
+    let (theirs, _) = first(held_at_once());
+    assert!(theirs > 0.3, "the reference's: at once, {theirs}");
+    let (ours, last) = first(deck::rules());
+    let step = sim::movement::Movement::PART_STEP;
+    assert!(ours < step + 1e-6, "a step a tick: {ours}");
+    sims::within(last, radius, PRESSED, "then held whole");
 }
 
 #[test]
