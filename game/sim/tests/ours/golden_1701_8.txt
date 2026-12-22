@@ -133,7 +133,7 @@ must 1 thrown · 1 bakes · drawn
 04:21.6 seat 6 out · cold · place 3
 04:23.2 prop 0 lost
 04:23.9 lurched · heel +24°
-04:27.0 seat 0 takes High jump · loose
+04:27.2 seat 0 takes High jump · loose
 04:30.8 Tireless aboard · loose
 04:31.5 seat 1 takes Steady · loose
 04:35.8 seat 1 drops Steady
@@ -142,9 +142,9 @@ must 1 thrown · 1 bakes · drawn
 04:35.8 seat 1 drops Brace kick
 04:35.8 seat 1 out · cold · place 2
 04:42.2 Slide tackle aboard · spot 11
-04:50.9 seat 0 drops High jump
-04:50.9 seat 0 out · cold · place 1
-winner seat 0 at 04:35.8 · played on to 04:50.9 · digest 853ed7579b52c696
+04:43.8 seat 0 drops High jump
+04:43.8 seat 0 out · cold · place 1
+winner seat 0 at 04:35.8 · played on to 04:43.8 · digest 1283f5cad5933b80
 no plunge while the match played
 sinking at the end of the match: physics 0:12:00 (on the paced clock, Q20) · seen 92% · sea 2.85 m up her · trim +4.1° · list +48.8° · aft_peak 3.84 m · aft_bilge_p 0.56 m · aft_bilge_s 4.33 m · aft_cabins 3.71 m · engine_bilge_s 3.01 m · engine_room 4.45 m · hold_bilge 6.38 m · hold 3.46 m · hold_wing_s full · hold_fwd_top 2.29 m · forepeak 5.45 m · deckhouse_cabins 1.44 m · deckhouse_hall 1.78 m · saloon 2.04 m
 not played: gone at 0:13:06 · trim +87.6° · list +101.4° · founders by the head · capsized · heavy list · fast · port boats useless · starboard boats useless · lights out · funnel fell
