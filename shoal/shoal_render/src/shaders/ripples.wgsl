@@ -36,6 +36,13 @@ const CHOP_WIDE: f32 = 0.17;
 const CHOP_QUICK: f32 = 5.0;
 // What still water is never without, of the same.
 const NEVER_STILL: f32 = 0.012;
+// Deep fast water is rough with no help: from which m/s and metres it begins and is wholly so.
+const RAPID_RUNS: vec2<f32> = vec2<f32>(1.0, 3.0);
+const RAPID_DEEP: vec2<f32> = vec2<f32>(0.12, 0.45);
+const RAPID_STIRS: f32 = 2.2;
+const RAPID_CHOPS: f32 = 9.0;
+const RAPID_WIDE: f32 = 0.3;
+const RAPID_QUICK: f32 = 3.5;
 
 // Share of a body's own way that heaps the water before it.
 const PUSHES: f32 = 0.24;
@@ -262,6 +269,7 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     let dt = ripples.step.x;
     let t = ripples.bed.w;
     let speed = length(water.flow);
+    let rapid = smoothstep(RAPID_RUNS.x, RAPID_RUNS.y, speed) * smoothstep(RAPID_DEEP.x, RAPID_DEEP.y, water.depth);
 
     let turns = EDDY_STILL + EDDY_STIR * water.stir + EDDY_FAST * min(speed, 2.0);
     let q = at / EDDY;
@@ -281,7 +289,10 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     let stirred = NEVER_STILL + water.stir * water.stir * (0.35 + 0.65 * water.stir);
     let coarse = boiling(at / CHOP_WIDE + 3.7, t * CHOP_QUICK);
     let fine = boiling(at / (0.47 * CHOP_WIDE) + 11.3, t * CHOP_QUICK * 1.7);
-    s.x += dt * dt * CHOPS * stirred * (0.8 * coarse + 1.1 * fine - 0.95);
+    s.x += dt * dt * CHOPS * max(stirred, RAPID_STIRS * rapid) * (0.8 * coarse + 1.1 * fine - 0.95);
+    if (rapid > 0.0) {
+        s.x += dt * dt * RAPID_CHOPS * rapid * (boiling(at / RAPID_WIDE + 17.9, t * RAPID_QUICK) - 0.5);
+    }
 
     var made = 0.0;
     for (var k = 0u; k < u32(ripples.step.z); k = k + 1u) {
