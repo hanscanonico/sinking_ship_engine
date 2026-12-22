@@ -169,7 +169,8 @@ impl Hearing {
         let layout = &self.config.ship;
         let fires = self.fires.get_or_insert_with(|| {
             let grates = drawing::furnaces::fires(layout);
-            grates.iter().map(|fire| (fire.grate, 1.0)).collect()
+            // Those out by the first step, at a cut or a seek, are not heard going out.
+            grates.iter().map(|fire| (fire.grate, 0.0)).collect()
         });
         let pose = &current.pose;
         let ears = usize::try_from(seat)
@@ -323,6 +324,8 @@ pub struct Audio {
     behind: bool,
     /// Where the ears were last frame, and the way they faced.
     ears: (Vec3, Vec3),
+    /// The score's tension as a film has it, over the match's.
+    directed: Option<f32>,
 }
 
 impl Audio {
@@ -385,6 +388,23 @@ impl Audio {
             game: None,
             behind: false,
             ears: (Vec3::ZERO, Vec3::NEG_Z),
+            directed: None,
+        }
+    }
+
+    /// The match's own again with `None`.
+    pub fn direct(&mut self, tension: Option<f32>) {
+        self.directed = tension;
+    }
+
+    /// One of the kit's `film` sounds, in the world or in the head.
+    pub fn film(&mut self, name: &str, at: Option<Vec3>) {
+        if let Some(loaded) = &mut self.loaded {
+            if let Err(why) =
+                sound::film::play(self.out.ctl(), &mut loaded.clips, &loaded.kit, name, at)
+            {
+                log::warn!("audio: the film's {name}: {why}");
+            }
         }
     }
 
@@ -505,7 +525,8 @@ impl Audio {
             (Some(game), Some(piece)) => {
                 game.on_frame(ctl, loaded, dt, eye, piece);
                 let score = &mut self.music.score;
-                score.update(ctl, &loaded.kit, dt, game.tension);
+                let tension = self.directed.unwrap_or(game.tension);
+                score.update(ctl, &loaded.kit, dt, tension);
             }
             (Some(_), None) => {}
             (None, _) => {

@@ -88,7 +88,8 @@ impl SinkingShow {
             shared: Arc::clone(&self.shared),
             bergs: self.bergs.clone(),
             fx: None,
-            plan: None,
+            // The same for each match of its config: made once, not at each cut or seek.
+            plan: self.scene.plan().cloned(),
         }
     }
 
@@ -214,13 +215,20 @@ impl SinkingView {
         self.show.ticker()
     }
 
-    /// A shot waits while this holds.
-    #[cfg(feature = "dev")]
+    /// A shot, or the intro's card, waits while this holds.
     pub fn settling(&self) -> bool {
-        self.building.is_some()
-            || self.berg.is_some()
-            || self.gpu.uploading()
-            || self.show.scene.water.waiting()
+        self.held_by().is_some()
+    }
+
+    /// What is still to be made of her drawing.
+    pub fn held_by(&self) -> Option<&'static str> {
+        let held = [
+            (self.building.is_some(), "her torn body"),
+            (self.berg.is_some(), "her berg"),
+            (self.gpu.uploading(), "an upload"),
+            (self.show.scene.water.waiting(), "her water"),
+        ];
+        held.iter().find(|(holds, _)| *holds).map(|(_, what)| *what)
     }
 
     /// Her plan taken in ahead of her frame, so her placing sees it the first frame it comes.

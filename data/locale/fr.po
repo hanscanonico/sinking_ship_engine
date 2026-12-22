@@ -1475,3 +1475,17 @@ msgstr "double fond de la cale à poisson"
 
 msgid "engine casing"
 msgstr "tambour des machines"
+
+# The intro
+
+msgid "North Atlantic"
+msgstr "Atlantique Nord"
+
+msgid "14 April 1912, 11:40 pm"
+msgstr "14 avril 1912, 23 h 40"
+
+msgid "Iceberg! Right ahead!"
+msgstr "Iceberg ! Droit devant !"
+
+msgid "Any key to skip"
+msgstr "Une touche pour passer"

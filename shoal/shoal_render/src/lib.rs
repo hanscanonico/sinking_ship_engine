@@ -865,6 +865,12 @@ impl Renderer {
         self.reset = true;
     }
 
+    /// A film's cut: exposed for the new view from the frame after it, not adapted to.
+    pub fn cut(&mut self) {
+        self.reset_history();
+        self.exposure_gpu.snap = true;
+    }
+
     /// `AutoNoVsync`: mailbox or immediate where the surface has them; nothing offscreen.
     pub fn set_vsync(&mut self, vsync: bool) {
         let mode = present_mode(vsync);

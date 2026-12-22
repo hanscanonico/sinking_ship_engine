@@ -1,5 +1,6 @@
 //! The screens round the matches, pure: [`Press`]es in, [`Effect`]s out; all recorded (ADR 0019).
 //! ```text
+//!   Intro ──over, or any key──▶ Menu
 //!   Menu ──Play──▶ Making ──made──▶ Playing ──Esc──▶ Paused ──Resume──▶ Playing
 //!    ▲  ╲                            │  ▲                │
 //!    │   Settings/Credits            │  ├──Keep watching── out plate (out, the match on; Skip)
@@ -40,6 +41,7 @@ use sim::match_setup::MatchSetup;
 use sim::replay_file::ReplayFile;
 use sim::replay_rules::ReplayRules;
 use sim::replayed::Replay;
+use sim::sink_scenario::SinkScenario;
 
 use drawing::dusk::{self, TimeOfDay};
 use net::room_choices::RoomChoices;
@@ -49,6 +51,7 @@ use shell::online_menu::{OnlineAction, OnlineInput, OnlineMenu};
 use shell::room_screen::{RoomInput, RoomModel, RoomScreen, RoomShown};
 
 use crate::bindings::{KeyBindings, KeyInput};
+use crate::intro::Film;
 use crate::match_loop::{build_id, Control, Ending, Recording};
 use crate::match_start::{At, Kind, Order};
 use crate::online::{Phase, SessionAsk, SessionShown};
@@ -200,6 +203,8 @@ pub enum State {
     Room,
     /// The room's match being made here, the room still up.
     Joining,
+    /// The film before the menu (ADR 0344).
+    Intro,
 }
 
 /// Where leaving a replay goes back to.
@@ -295,6 +300,8 @@ pub enum Press {
     BindPad(shoal_app::PadButton),
     Online(OnlineInput),
     Room(RoomInput),
+    /// The intro over, or any key during it.
+    SkipIntro,
 }
 
 pub enum Effect {
@@ -322,6 +329,8 @@ pub enum Effect {
     HangUp,
     /// `OnlineSession::take_begun`.
     PlayOnline,
+    /// In the menu's place until `StopMatch`.
+    PlayIntro(Film),
     Quit,
 }
 
@@ -331,6 +340,7 @@ impl Effect {
         match self {
             Effect::StartMatch(order) => Some(order.config()),
             Effect::ShowShip(config) => Some(config),
+            Effect::PlayIntro(film) => Some(&film.config),
             _ => None,
         }
     }
@@ -626,6 +636,29 @@ impl Flow {
 
     pub fn config_over(&self, choices: &MatchChoices) -> Result<Arc<MatchConfig>, String> {
         config_of(&self.rules, &self.here(choices))
+    }
+
+    /// She is struck `seconds` into the match, by the hit her own data says is sure to sink her.
+    pub fn struck_config(
+        &self,
+        choices: &MatchChoices,
+        seconds: f64,
+    ) -> Result<Arc<MatchConfig>, String> {
+        let mut here = self.here(choices);
+        let plain = config_of(&self.rules, &here)?;
+        let sure = (plain.ship.structure.as_ref()).and_then(|s| s.sure_hit.as_ref());
+        let mut hit = sure.ok_or("she has no sure hit")?.copy();
+        Arc::make_mut(&mut hit).moment = seconds;
+        let mut scenario = SinkScenario::clone(&plain.scenario.copy());
+        scenario.explicit_hit = Some(hit);
+        here.config(&self.rules, Some(&Arc::new(scenario)))
+            .ok_or_else(|| "no match of these choices".to_string())
+    }
+
+    /// The film before the menu, which the end of it or any key comes to (ADR 0344).
+    pub fn play_intro(&mut self, film: Film) -> Vec<Effect> {
+        self.state = State::Intro;
+        vec![Effect::PlayIntro(film), Effect::GrabCursor(true)]
     }
 
     /// Over the ships read already (`Flow::fleet`).
@@ -1329,6 +1362,9 @@ impl Flow {
 
     /// The match thread died on a panic, its report written: back to the menu, saying so.
     pub fn failed(&mut self, caught: &crate::crash::Caught) -> Vec<Effect> {
+        if self.state == State::Intro {
+            return self.press(Press::SkipIntro);
+        }
         if !self.in_match() && self.state != State::Joining {
             return Vec::new();
         }
@@ -1361,6 +1397,11 @@ impl Flow {
             self.asking = None;
         }
         match (self.state, press) {
+            (State::Intro, Press::SkipIntro) => {
+                let mut effects = self.back_to_menu();
+                effects.extend(self.menu_ship());
+                effects
+            }
             (State::Paused, Press::AskLeave(choice)) => {
                 let leaves = matches!(choice, PauseChoice::Menu | PauseChoice::Quit);
                 self.asking = leaves.then_some(choice);
@@ -2029,6 +2070,35 @@ mod tests {
             })),
             ..Ending::default()
         }
+    }
+
+    #[test]
+    fn the_intro_gives_way_to_the_menu_once() {
+        let folder = temp_folder("intro");
+        let mut flow = flow(&folder);
+        let film = Film::load(&flow).expect("the intro");
+        let effects = flow.play_intro(film);
+        assert_eq!(flow.state(), State::Intro);
+        let shown = effects.iter().find_map(Effect::shown).expect("her ship");
+        assert_eq!(shown.ship.resource_name, "titanic");
+        assert!(!flow.in_match(), "no HUD over it");
+        assert!(flow.press(Press::PauseKey).is_empty(), "nothing to pause");
+        assert!(
+            ahead(&flow.update(5.0, None)).is_none(),
+            "the menu's bake waits"
+        );
+
+        let effects = flow.press(Press::SkipIntro);
+        assert_eq!(flow.state(), State::Menu);
+        assert!(has(&effects, |e| matches!(e, Effect::StopMatch)));
+        assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(false))));
+        assert!(has(&effects, |e| matches!(e, Effect::ShowShip(_))));
+        assert!(flow.press(Press::SkipIntro).is_empty(), "over already");
+        assert!(
+            ahead(&flow.update(10.0, None)).is_some(),
+            "Play's bake begun"
+        );
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     fn ahead(effects: &[Effect]) -> Option<Arc<MatchConfig>> {
