@@ -2,6 +2,8 @@
 
 #[path = "bake.rs"]
 mod bake;
+#[path = "checks.rs"]
+mod checks;
 #[path = "copied_floors.rs"]
 mod copied_floors;
 #[path = "crowd.rs"]

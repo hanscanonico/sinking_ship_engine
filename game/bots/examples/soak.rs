@@ -453,6 +453,26 @@ const THROWN: f64 = 0.2;
 struct Findings {
     counts: BTreeMap<&'static str, (bool, usize)>,
     kept: Vec<Finding>,
+    /// Every seat thrown by its sort, the kept and the rest: the kept are a match's first twelve.
+    thrown: BTreeMap<&'static str, usize>,
+}
+
+/// Metres from the nearest seat under which a seat thrown may be a crush's doing, not hers.
+const CRUSH: f64 = 1.2;
+
+fn thrown_sort(near: f64, was: PlayerBody, is: PlayerBody) -> &'static str {
+    let swam = (was == PlayerBody::Swimming, is == PlayerBody::Swimming);
+    let on_feet = was == PlayerBody::Grounded && is == PlayerBody::Grounded;
+    match (near >= CRUSH, swam, on_feet) {
+        (true, (true, true), _) => "alone swimming",
+        (true, (false, false), true) => "alone on its feet",
+        (true, (false, false), false) => "alone off its feet",
+        (true, _, _) => "alone into or out of a swim",
+        (false, (true, true), _) => "by a seat swimming",
+        (false, (false, false), true) => "by a seat on its feet",
+        (false, (false, false), false) => "by a seat off its feet",
+        (false, _, _) => "by a seat into or out of a swim",
+    }
 }
 
 impl Findings {
@@ -697,8 +717,9 @@ impl Checker {
             if let Some((was, speed, piece, up, body)) = before {
                 // Beyond the speed it had or the speed it has: a shove gives its own after the move.
                 let beyond = |speed: Vec3| {
-                    let off = p.pos - was - speed * Ticks::SECONDS_PER_TICK;
-                    Vec2::new(off.x, off.z).length()
+                    let way = speed * Ticks::SECONDS_PER_TICK;
+                    let moved = Vec2::new(p.pos.x - was.x, p.pos.z - was.z);
+                    checks::beyond_its_way(moved, Vec2::new(way.x, way.z))
                 };
                 let thrown = beyond(speed).min(beyond(p.vel));
                 // A scramble places it by its own script; a hit-stop holds it with its speed kept.
@@ -710,6 +731,9 @@ impl Checker {
                         .filter(|o| o.seat != seat && o.piece == p.piece)
                         .map(|o| o.pos.distance_to(p.pos))
                         .fold(f64::INFINITY, f64::min);
+                    *out.thrown
+                        .entry(thrown_sort(near, body, p.body))
+                        .or_default() += 1;
                     let water = |at: Vec3| {
                         let surfaces = sim.surfaces.borrow();
                         let over = BodyWater::height(&surfaces, rules, &pose, at) - at.y;
@@ -725,9 +749,12 @@ impl Checker {
                         seat,
                         detail: format!(
                             "{thrown:.2} m beyond its speed; {body:?} to {:?}, nearest seat {near:.2} m; \
+                             going {:.1} m/s, {:.1} m/s before; \
                              water {} over its feet, {} before at ({:.2},{:.2},{:.2}); \
                              swims over {:.2} m, {:.2} m before, {:.2} m where it was going; {}",
                             p.body,
+                            Vec2::new(p.vel.x, p.vel.z).length(),
+                            Vec2::new(speed.x, speed.z).length(),
                             water(p.pos),
                             water(was),
                             was.x,
@@ -1237,7 +1264,7 @@ fn report_json(o: &Options, outcomes: &[Outcome]) -> String {
         } else {
             let _ = write!(
                 j,
-                "\"ticks\": {}, \"seconds\": {:.1}, \"sunk_s\": {}, \"over\": {}, \"winner\": {}, \"left\": {}, \"events\": {{{}}}, \"digest\": {}, \"load_s\": {:.2}, \"wall_s\": {:.2}, \"replay_s\": {:.2}, \"log_bytes\": {}, \"memory\": {}, \"tick_ms\": {{\"p50\": {:.3}, \"p99\": {:.3}, \"max\": {:.3}}}, \"worst_ticks\": [{}], \"panic\": {}, \"counts\": {{{}}}, \"findings\": [",
+                "\"ticks\": {}, \"seconds\": {:.1}, \"sunk_s\": {}, \"over\": {}, \"winner\": {}, \"left\": {}, \"events\": {{{}}}, \"digest\": {}, \"load_s\": {:.2}, \"wall_s\": {:.2}, \"replay_s\": {:.2}, \"log_bytes\": {}, \"memory\": {}, \"tick_ms\": {{\"p50\": {:.3}, \"p99\": {:.3}, \"max\": {:.3}}}, \"worst_ticks\": [{}], \"panic\": {}, \"counts\": {{{}}}, \"thrown\": {{{}}}, \"findings\": [",
                 m.ticks,
                 m.ticks as f64 / Ticks::RATE as f64,
                 m.sunk_s,
@@ -1280,6 +1307,12 @@ fn report_json(o: &Options, outcomes: &[Outcome]) -> String {
                     .counts
                     .iter()
                     .map(|(k, (hard, n))| format!("{}: {{\"hard\": {hard}, \"count\": {n}}}", json_text(k)))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                m.findings
+                    .thrown
+                    .iter()
+                    .map(|(sort, n)| format!("{}: {n}", json_text(sort)))
                     .collect::<Vec<_>>()
                     .join(", "),
             );
@@ -1464,6 +1497,20 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
             }
             r.push('\n');
         }
+    }
+
+    let mut thrown: BTreeMap<&str, usize> = BTreeMap::new();
+    for m in &played {
+        for (sort, n) in &m.findings.thrown {
+            *thrown.entry(sort).or_default() += n;
+        }
+    }
+    if !thrown.is_empty() {
+        let _ = writeln!(r, "## Seats thrown, every one by its sort\n");
+        for (sort, n) in &thrown {
+            let _ = writeln!(r, "- {sort}: {n}");
+        }
+        r.push('\n');
     }
 
     // The eye in her solids, by ship and place across the matches: a line a place.

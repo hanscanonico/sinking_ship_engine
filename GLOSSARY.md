@@ -156,7 +156,8 @@ _Avoid_: jump over, hurdle
 
 **Thrown**:
 Moved in a tick by no speed of its own, 20 cm and more: put out of her or of another body at
-once. What the probe and the soak count; what is drawn eases after it.
+once. Its own way cut short or turned along a wall is not thrown. What the probe and the
+soak count; what is drawn eases after it.
 _Avoid_: teleport, pop, snap
 
 **Mount**:
