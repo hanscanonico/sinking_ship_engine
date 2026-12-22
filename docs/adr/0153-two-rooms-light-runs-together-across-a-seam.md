@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-15)
 
+Summary: Two rooms' light runs together across a seam: a seam carries a blend (its length, 1 to 3 m); within it a face takes the mean of the two rooms' bounce by its nearness to the seam and the far room's openings onto the open air, so no line crosses floor, deckhead and walls where a lit part of a room meets a dark one; `pbr` validated in a test
+
+Changes: revises 0045 (a face lit by one box alone), 0152 (the line left across the reception room's deckhead)
+
 ## Context
 
 Each face indoors takes its daylight from the one room box holding it (ADR 0045): that box's

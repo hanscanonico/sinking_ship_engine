@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11)
 
+Summary: A mesh's levels made off the window's thread: `MeshLevels::of` makes them anywhere and `add_mesh_parts_made` only uploads, so her pieces' bodies (made where they are cut) and the gash's rents (a task each) no longer stall the frames they go up in: the Titanic's first two seconds at 15–20 fps and the 160 ms frame at her strike are gone; since, the berg's levels, a piece's freeing and a rent's shaping too
+
+Changes: revises 0051 (item 1: levels made when a mesh is added, or before it)
+
 ## Context
 
 ADR 0051 gave every mesh two chains of levels of detail, made when it is added

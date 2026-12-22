@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0247, 0312, 0316; amended 2026-12-22 (the swimmer's foam, in Consequences)
 
+Summary: Her water throws fine drops where it strikes a wall or breaks at a crest (`flood_spray`), each a ball lens; a running step kicks a small sheet and drops out of water up to the calf; water losing height down its own slope is white (`Pool::froth`, `FALLS`), and past the ripples' mesh beaten water still heaps; foam thins to a film on calm or shallow water, and glints no longer lie in a grid; preferred to main 24 times of 32
+
+Changes: extends 0247, 0312, 0316
+
 ## Context
 
 The reviewers of ADR 0316 named what was left: no spray where her water strikes walls and feet,

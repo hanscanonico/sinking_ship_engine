@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-09), revised by 0123 (`room_dressing`)
 
+Summary: Each ship's own looks in a data file (`game/drawing/data/ships.json`), every ship of `data/ships` with an entry
+
+Changes: revises 0038 (its schemes read from the file, not matched by name in code) and 0043 (BENCHED, the file's `benches`)
+
 ## Context
 
 ADR 0038 gave each ship type her own livery, and wrote it as code: `livery::scheme` matched her

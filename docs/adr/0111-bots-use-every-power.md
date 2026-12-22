@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-12)
 
+Summary: Bots use every power: worths for the six kinds, Finder widening their bonus range (`finder_range_share`), Brace held through a kick, a swimmer's Undertow pulling a seat in, their reckoning, edges and swims at their own pace
+
 ## Context
 
 The owner wants bots to use every new power (spec Q18). Most of them work by themselves; a bot

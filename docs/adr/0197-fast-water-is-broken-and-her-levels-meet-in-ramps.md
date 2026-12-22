@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-18); revised by 0229
 
+Summary: Fast water is broken, and her levels meet in ramps: a step between two rooms' water drawn as a ramp over a metre and more and a front leant down to dry floor (`FloodMesher::ramps`, drawing only), fast water flatter in its swell, finer in its ripples and streaked along its way (`streaks`), a face breaking white by its steeper side (`froth`), a landing's drops fine with a burst of white puffs; a rebuilt crown and whiter stairs tried and taken back
+
+Changes: revises 0159's drawn face, 0179's drops, 0185's churn
+
 ## Context
 
 Three reviewers were shown ADR 0185's stills, one each for a splash, for falling water and for

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17); revised by 0185, 0197, 0231, 0247
 
+Summary: Water has a body where it is thrown, where it is touched, and where it steps down: a sheet flung up round a landing (`crown`, `Flow::Thrown`), rings from every touch (`water_rings`), a stairwell's water run down its treads (`flood_stairs`, `stair_steps`), spray at a pour's foot (`pour_spray`), one shimmering mirror from under, wet edges without teeth; a filmed run waits for its water
+
+Changes: revises 0121 (what `--record` waits for), 0159 (froth, the wet map's reading, stairwells), 0161 (the face from below), 0169 (a fall's strands), 0170 (the crown), 0171 (under stairs) and 0172 (where a pour hangs; hands)
+
 ## Context
 
 A reviewer who knew nothing of the game was shown stills of it beside ADR 0172's work, and named

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17); revised by 0168, 0171
 
+Summary: The sea seen into, mirroring, and stirred by what moves in it: a pass of its own after a copy of the frame (refraction, light lost by the metre, the screen and her side mirrored); waves solved on the GPU round the eye from bodies, wreckage and splashes (`SeaStir`, `wakes.wgsl`); one foam picture for the sea and her water inside; her glow in a streak a port
+
+Changes: revises 0030 (wakes' rings), 0033 (the sea's shading), 0042 (her glow's glint), 0048 (the contact foam), 0049 (ice under the sea), 0159 (its foam and its bend), 0161 (the lens's drops, the face from below)
+
 ## Context
 
 The sea was an opaque face with a white outline round whatever stood in it. It showed nothing

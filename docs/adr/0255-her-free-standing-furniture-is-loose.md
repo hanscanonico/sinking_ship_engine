@@ -1,6 +1,8 @@
 # 0255 — Her free-standing furniture is loose: box-shaped props
 
-Status: accepted (2026-12-19)
+Status: accepted (2026-12-19); revised by 0280, 0281
+
+Summary: Her free-standing furniture is loose: a blocker of her data marked `"loose": true` (tables, desks, benches, settees, armchairs, chairs) gets a prop of kind `furniture` for a match and is itself no longer solid (`ShipLayout::loosen`, `ShipBlocker::prop`); a prop may be a box that never turns (`ShipProp::half`), met by what it meets grown by its half, a circle's paths unchanged bit for bit; boxes flush with a wall or pinned by her slope rest, and are asked again only as their neighbours move; the client draws each where the match has it (the Titanic: 708 boxes loose beside 594 props)
 
 ## Context
 

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18); revises 0189
 
+Summary: A mirror is drawn through its glass, and shows the room lit: each pane a window in the picture, nothing drawn or shaded between them, and what is under 8 pixels across left out; in a space where a mirror hangs its lamps behind the eye rank as those ahead; glass seen in a mirror shows that mirror's last picture, not a blank; a slider's knob is turned brass
+
 ## Context
 
 ADR 0189 gave her flat mirrors a picture of the room, and left three things said in its own

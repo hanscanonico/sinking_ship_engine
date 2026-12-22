@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-15)
 
+Summary: A WC faces its doorway, and a solid is no opening: a gap in a room's walls with boxes standing past it all the way across, floor to over 1.9 m, is no doorway (`RoomWalls::opens`); a lone WC across from a doorway keeps only 0.5 m of its lane clear, the doorway held reachable at its threshold, and the checker reads a piece facing a doorway 0.5 m in or more as what it leads to; the Titanic refurnished; lavatories with no WC 13 → 6, WCs 132 → 156, `doorway_blocked` 110 → 8
+
+Changes: revises 0134 (a doorway's lane; what is an opening), 0148 (a doorway led to a piece), 0150 (a lone WC facing a doorway)
+
 ## Context
 
 After ADR 0150, 13 of the Titanic's lavatories still had no WC, though all were big enough for

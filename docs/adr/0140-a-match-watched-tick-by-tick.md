@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13)
 
+Summary: A match watched tick by tick (`bots::watch::Watcher`): fed the match after each step, it keeps what runs across ticks (out seats, outside-hull and off-floor runs, the eye's places, seats left, the win as told) and the countdown gate, and returns typed findings (`What`, `Kind`, `Severity`, the soak's words); the soak keeps stuck bots, unended, panics, leaks, tick times and memory; `replay_check` prints the same findings, knockouts and the epilogue now too
+
+Changes: revises 0020 item 2 (the per-tick checks are the watcher's), 0054 item 4 (the eye checked and tallied through the watcher)
+
 ## Context
 
 What must hold of a match each tick (ADR 0020 item 2) was written twice. `bots::checks` held

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-22)
 
+Summary: The people's clothes are cut again, and their shoulders let down: `tools/figures/rework.py` reads the port's `.blend` and writes `art/figures/NAME/NAME.blend`: hats fitted to the skull, one-piece ties, whole shirts and waistcoats, an inside wherever a back is seen; a figure is bound in the stance its clothes were fitted in (`figure_bind`), its collarbones let down 15°; a pattern turns with a whole piece of cloth
+
 ## Context
 
 The seven people are the Unity port's: MakeHuman's bodies and clothes, put together by its

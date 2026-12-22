@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""The ADRs (ADR 0119): `python tools/adr.py find WORD...|next|check|renumber OLD [NEW]`.
+"""The ADRs (ADR 0119): `python tools/adr.py find WORD...|list|next|check|renumber OLD [NEW]`.
 
-find      the index's rows holding every WORD (any case; a WORD may be a number), each as
-          number, date, status and decision: the index read for one part, not whole (ADR 0303)
+find      the ADRs whose name, status, summary or changes hold every WORD (any case; a WORD
+          may be a number), each as number, date, status and summary (ADR 0303)
+list      every ADR so: the index, read from the ADRs themselves (ADR 0364)
 next      the number for a new ADR: one past the highest any branch, remote or worktree of
           this repository holds, committed or not, or another worktree cites with its ADR
           still to be written, so sessions side by side do not collide
-check     each number once (0055's pair excepted), each title its number, each ADR in the
-          index once and each index link a file, each `ADR NNNN` in the repository an ADR
-          (the index merges by union, ADR 0125: a row both sides changed comes out twice)
+check     each number once (0055's pair excepted), each title its number, each ADR with one
+          dated `Status:` line and one `Summary:` line, each `ADR NNNN` in the repository an ADR
 renumber  an ADR of this branch moved to NEW (by default `next`): its file, its title and
           every reference (bare numbers in docs/adr, `ADR OLD` and its file name elsewhere);
           run it before merging main into the branch, while OLD is still yours alone
@@ -22,7 +22,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ADRS = ROOT / "docs" / "adr"
-INDEX = ADRS / "README.md"
+PAGE = ADRS / "README.md"
+DATE = re.compile(r"\d{4}-\d\d-\d\d")
 FILE = re.compile(r"^(\d{4})-[^/\\]+\.md$")
 SHARED = {"0055": 2}
 # A number cited further than this past the last ADR is an example, not one a session took.
@@ -85,16 +86,29 @@ def text_files(pattern):
     return files
 
 
+def page():
+    return PAGE.read_text(encoding="utf-8") if PAGE.exists() else ""
+
+
+def said(name, word):
+    """The lines `WORD: ...` of an ADR's head, above its first section, without the word."""
+    head = (ADRS / name).read_text(encoding="utf-8").split("\n## ", 1)[0]
+    return re.findall(rf"^{word}: *(\S.*)$", head, re.MULTILINE)
+
+
 def find(words):
-    """The index's rows holding every one of `words`: (number, date, status, decision)."""
+    """The ADRs holding every one of `words`: (number, date, status, summary)."""
     wanted = [w.lower() for w in words]
     found = []
-    for line in INDEX.read_text(encoding="utf-8").splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        number = re.match(r"^\[(\d{4})\]", cells[0]) if cells else None
-        if not number or len(cells) < 4 or not all(w in line.lower() for w in wanted):
-            continue
-        found.append((number.group(1), cells[2], cells[3], cells[1]))
+    for number, names in adrs().items():
+        for name in names:
+            status, summary, changes = (
+                " ".join(said(name, word)) for word in ("Status", "Summary", "Changes")
+            )
+            if all(w in f"{name} {status} {summary} {changes}".lower() for w in wanted):
+                date = DATE.search(status)
+                since = status.split("); ", 1)[1:] or ["accepted"]
+                found.append((number, date.group() if date else "undated", since[0], summary))
     return found
 
 
@@ -109,19 +123,16 @@ def check():
             title = (ADRS / name).read_text(encoding="utf-8").split("\n", 1)[0]
             if not re.match(rf"^# (ADR )?{number}\b", title):
                 wrong.append(f"docs/adr/{name}: its title does not start `# {number}`")
-    index = INDEX.read_text(encoding="utf-8")
-    rows = re.findall(r"^\| \[\d{4}\]\((\d{4}-[^)]+\.md)\)", index, re.MULTILINE)
-    for name in sorted({name for name in rows if rows.count(name) > 1}):
+            status, summary = said(name, "Status"), said(name, "Summary")
+            if len(status) != 1 or not DATE.search(status[0]):
+                wrong.append(f"docs/adr/{name}: not one dated line `Status: accepted (DATE)`")
+            if len(summary) != 1:
+                wrong.append(f"docs/adr/{name}: {len(summary)} lines `Summary: ...`, not one")
+    for row in re.findall(r"^\| \[\d{4}\]\(([^)]+)\)", page(), re.MULTILINE):
         wrong.append(
-            f"docs/adr/README.md has {rows.count(name)} rows for {name}: a merge kept both "
-            "sides' (union, ADR 0125); make them one"
+            f"docs/adr/README.md has a row for {row}: delete it, its words are the ADR's own "
+            "lines `Status:`, `Summary:` and `Changes:` (ADR 0364)"
         )
-    linked = set(re.findall(r"\]\((\d{4}-[^)]+\.md)\)", index))
-    names = {name for group in found.values() for name in group}
-    for name in sorted(names - linked):
-        wrong.append(f"docs/adr/{name} has no line in docs/adr/README.md")
-    for name in sorted(linked - names):
-        wrong.append(f"docs/adr/README.md links {name}, which is not there")
     for rel, text in text_files(r"ADRs? [0-9]{4}"):
         for line_no, line in enumerate(text.splitlines(), 1):
             for mention in MENTION.finditer(line):
@@ -167,11 +178,11 @@ def renumber(old, new):
 def main(arguments):
     sys.stdout.reconfigure(errors="replace")
     command = arguments[0] if arguments else ""
-    if command == "find" and len(arguments) > 1:
+    if (command == "find" and len(arguments) > 1) or arguments == ["list"]:
         rows = find(arguments[1:])
         for number, date, status, decision in rows:
             print(f"{number}  {date}  [{status}]  {decision}")
-        print(f"adr: {len(rows)} of the index's rows" if rows else "adr: no row holds every word")
+        print(f"adr: {len(rows)} ADRs" if rows else "adr: none holds every word")
         return 0 if rows else 1
     if command == "next" and len(arguments) == 1:
         print(next_number())
@@ -187,9 +198,7 @@ def main(arguments):
         new = arguments[2].zfill(4) if len(arguments) == 3 else next_number()
         for line in renumber(old, new):
             print(line)
-        print(
-            f"adr: {old} is now {new}; the index row moved with it, its place in the table did not"
-        )
+        print(f"adr: {old} is now {new}")
         return 0
     print(__doc__)
     return 2

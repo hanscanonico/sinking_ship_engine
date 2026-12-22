@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-10); revised by 0107, 0356
 
+Summary: A sparring bot's shove checked as the sim throws it: its look held through the windup, every way in the autoaim's cone probed, further down a deck that pulls, none past the stand limit
+
+Changes: revises 0056 (how a bot spars: the line to the seat it saw was not the shove the sim threw)
+
 ## Context
 
 The quick soak's matches all ended with nobody left, long before she had sunk. Every knockout of

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11)
 
+Summary: What every bot makes alike of a snapshot is made once for the match (`ai::SeenOnce` in her stock, the first bot to ask making it behind a `OnceLock`, kept by the snapshot's tick as far back as the slowest bot reads): its crates and broken railings, its seats from a piece, its seats in a frame; a Titanic crowd's tick at 64 seats from 12.1–12.3 ms to 9.6–10.9 ms (p50), 19–25 ms to 13–14 ms while her crates slide and 10 ms to 2–3 ms once she is on end, every digest the same
+
+Changes: revises 0087 (its "Not done": her crates and the seats' framing, done)
+
 ## Context
 
 ADR 0087 left two costs every bot of a crowd paid every tick, late in the Titanic's sinking

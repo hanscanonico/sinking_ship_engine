@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-17); revised by 0181, 0207, 0215
 
+Summary: A gamepad plays the whole game: `gilrs` in `shoal_app`, a pad's state on `Input`, the Godot game's buttons, sticks dead in a circle and the look squared (180° a second, a setting), the pad the match's only while the pointer is taken, the hints named for the device last touched; the sim, replays and protocol unchanged
+
 ## Context
 
 The Godot and Unity games were played on a pad; this one heard only a keyboard and a mouse. The

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-10); revised by 0260 (a box that holds the point first)
 
+Summary: A room's light kept to its own deck: a point in the room whose floor it stands over, a box stopped at the deck over it
+
+Changes: revises 0045 (a face's room, its box's top)
+
 ## Context
 
 ADR 0045 lights a face inside her from the room it is in: each room of her layout a box

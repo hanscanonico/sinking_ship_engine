@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-09); revised by 0137
 
+Summary: A replay checks itself as it plays
+
+Changes: revises 0019 (format 2)
+
 ## Context
 
 A replay is the match its choices make, fed its input log (ADR 0019, D4). The only check that it

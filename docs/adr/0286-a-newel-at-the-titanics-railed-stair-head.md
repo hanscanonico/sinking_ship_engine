@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A newel stands in the slot by the Titanic's railed stair head: a round post between the railing's end and the doorway's jamb on B deck, where a body let in by the free end stopped dead (seven of her ten snags); the doorway could not move for its flood opening's golden
+
+Changes: builds on 0275
+
 ## Context
 
 The doorway to port of the Titanic's second-class entrance on B deck opens on the side of a

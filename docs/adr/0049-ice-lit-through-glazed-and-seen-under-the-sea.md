@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-07); amended 2026-12-07; revised by 0167
 
+Summary: Ice lit through, glazed, sparkling, and seen under the sea
+
+Changes: supersedes 0031's ice shading
+
 ## Context
 
 ADR 0031 carved the berg and its growlers and gave their ice a paint of its own, but in

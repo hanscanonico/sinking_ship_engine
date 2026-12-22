@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17)
 
+Summary: Her rooms answer, and sound comes by her doors: a reverb in the mixer set by each room's size, lining and water (`drawing::room_sound`), sounds placed at the doorway they come by or dulled through her plating, two ears, ducking, a limiter that looks ahead, the sea and wind kept out by the metres to the open air; `--example listen` writes a match to a WAV
+
+Changes: revises 0008 (how a cue and the beds reach the ears)
+
 ## Context
 
 Every sound reached the ears dry and straight: a shove in a tiled galley, a hold and on the open

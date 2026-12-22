@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A body drawn eases over a step as the eye does (ADR 0269): each seat's figure and head are drawn along its upright by a `view::StepEase` of its own, within a step either way; what reads the seat's place keeps the sim's feet
+
 ## Context
 
 The eye eases over a step its seat takes (ADR 0269); what it left: the people drawn. A body

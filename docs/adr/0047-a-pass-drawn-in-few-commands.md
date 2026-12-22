@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-07); revised by 0063
 
+Summary: A pass drawn in few commands: the mesh pool and multi-draws
+
+Changes: reverses 0040's "not done" on multi-draw indirect
+
 ## Context
 
 Crowd mode (128 seats, `PROFILE=1`, 1800 frames, the owner's GPU, idle): frames playing median

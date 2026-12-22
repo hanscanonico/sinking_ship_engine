@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-16); revised by 0170
 
+Summary: A body the water wets stays wet: `soak` a seat in the sim, dry in 40 s; up to 12 % slower, warming 60 % slower, stopping 35 % later (`brawl.json`'s `soak_*`); clothes dark and shining up to its mark, drips, splashes a step, wet footprints (`wet_bodies`)
+
+Changes: revises 0059 (a rule the reference lacks, off in its goldens)
+
 ## Context
 
 Water slowed and chilled only while a body stood in it: one stride out and it was as dry as

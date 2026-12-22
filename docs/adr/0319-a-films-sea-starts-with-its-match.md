@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0121, 0179
 
+Summary: A film's sea starts with its match: in a recorded run the sea, the people and the gulls are drawn at the time since the match was made (`Counted::drawn`), its loading's 61 to 117 frames left out, so one script filmed twice shows the same water (12.8 levels apart at a door, now 0.1) and main's film can be held to a branch's
+
+Changes: extends 0121, 0179
+
 ## Context
 
 Sessions judge her water by filming one script on main and on their branch and comparing the two.

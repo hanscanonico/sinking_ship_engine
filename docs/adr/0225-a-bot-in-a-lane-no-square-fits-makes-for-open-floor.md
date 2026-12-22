@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: A bot in a lane no square fits makes for open floor: a search that settles its own square alone sends it to the nearest square with two beside it that a walk straight reaches, not at its goal through a railing (the trawler's galley, 42 s); the bots' goldens and the soak's digests rewritten
+
 ## Context
 
 A bot's way over a floor is searched on squares a body stands on (`BotFloorWay`). Found none,

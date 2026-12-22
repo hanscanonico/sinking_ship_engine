@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-16); revised by 0167, 0169, 0170, 0171, 0172, 0179, 0197, 0229, 0232
 
+Summary: Her water runs over her decks, and leaves them wet: shallow water solved on 25 cm columns within 26 m of the eye (`flood_field`, 120 steps a second, fed by the sim's flows, eased to its volumes), fronts, foam, slosh and bodies' wakes in place of a plane a room; a wet map of how high it stood, floors and walls dark and shining until dry; presentation only
+
+Changes: revises 0055 (the sheets stand only where the field is not), 0077 (its edge)
+
 ## Context
 
 The sim floods a cell by its volume: one level a cell, and since ADR 0055 a front creeping over

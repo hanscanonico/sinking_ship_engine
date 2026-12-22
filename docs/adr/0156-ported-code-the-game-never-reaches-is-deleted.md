@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-16); loose props drawn again by 0173
 
+Summary: Ported code the game never reaches is deleted, not listed: what no binary, example or tool reaches goes with the tests that held only it; a missing feature is ported again, or taken back from commit `32ef4161`, in the change that draws it (the ADR's table says where each was)
+
 ## Context
 
 `game/drawing`, `game/shell` and `game/sound` were ported from Unity ahead of the client that

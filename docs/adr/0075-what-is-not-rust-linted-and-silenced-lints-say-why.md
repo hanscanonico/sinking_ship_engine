@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-10)
 
+Summary: What is not Rust linted by one script (`tools/lint.py`: ruff, typos, actionlint, shellcheck, PSScriptAnalyzer, lychee, the layers, cargo-machete); a silenced lint says why (`#[expect(…, reason)]`); the docs build with no warning
+
 ## Context
 
 Rust here was held to rustfmt, clippy at `-D warnings` with the workspace's lints, the sim's

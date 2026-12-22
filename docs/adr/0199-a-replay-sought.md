@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-18); revised by 0202
 
+Summary: A replay sought: a timeline on its plate (a click is a moment), Left and Right ten seconds back and on while the eye is a seat's; the replay made again and stepped there as `--at` makes it, its pace, pause and eyes kept, the one before up until then
+
+Changes: revised by 0202
+
 ## Context
 
 A replay could be stood still, sped up to four times and left (ADR 0019, 0127), and opened

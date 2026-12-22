@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-15); revised by 0151 (a lone WC facing a doorway)
 
+Summary: Her WCs in cubicles: each WC stands between two partitions 6 cm thick and 1.8 m high (`wc_partition` boxes in her data, the furnisher's own, drawn and solid as her walls), standing out 1.2, 1.0 or 0.9 m from the wall, cubicles flush in a row; where none fits a WC stands alone 0.7 m off any other, with 0.5 m clear before it in a shallow lavatory; the Titanic refurnished; `closets_side_by_side` 36 → 0, her WCs 150 → 132
+
+Changes: revises 0134 (WCs in cubicles)
+
 ## Context
 
 The room checker (ADR 0148) found 36 of the Titanic's lavatories with WCs side by side, 0.4 m

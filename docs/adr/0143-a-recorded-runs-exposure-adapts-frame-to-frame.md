@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13); revises 0121
 
+Summary: A recorded run's exposure adapts from frame to frame: `Renderer::fixed_frame` (from `AppConfig::fixed_frame`) is the meter's frame length, and a still taken in a recorded run adapts the exposure by it instead of snapping it, so a run's frames no longer pump with the jitter
+
+Changes: revises 0121 (each frame's exposure)
+
 ## Context
 
 A recorded run (`--record`, ADR 0121) saves each frame as a still (`capture_with`): one metered

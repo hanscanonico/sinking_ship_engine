@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13)
 
+Summary: Snapshots told against one the client holds (protocol 15): an INPUT says the newest snapshot tick its client holds, a SNAPSHOT names a base and sends a mask of 8-number chunks and the changed ones alone, each end keeping its last 32 bodies; a titanic's 14.2 KB down to 2.2 KB, a steamer's 889 B to 310
+
+Changes: revises 0118 (the reference's whole snapshots)
+
 ## Context
 
 The server sends every client a whole snapshot each tick (ADR 0118, the reference's codec). The

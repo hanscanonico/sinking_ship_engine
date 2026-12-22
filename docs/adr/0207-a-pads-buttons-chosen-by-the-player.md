@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-18)
 
+Summary: A pad's buttons chosen by the player: a Gamepad page in the settings binds nine actions to any button but Start, exchanging as the keys do, saved under `"pad"` in `key_bindings.json` by the button's place; B binds while a row waits; the hints follow; a key's field as wide as its page's words
+
+Changes: revises 0164 (buttons the same for everyone)
+
 ## Context
 
 The keys could be rebound from the start; a pad's buttons were "the Godot game's, the same for

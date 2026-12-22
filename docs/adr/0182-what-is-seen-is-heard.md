@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17)
 
+Summary: What is seen is heard: a pane giving way as glass, her lights failing as her dynamos run down, her furnaces' roar and their quenching, her steam blowing off once her engine stops; a bonus hums only within earshot; 96 voices
+
+Changes: adds to 0178
+
 ## Context
 
 Things drawn made no sound of their own. A porthole burst with a bulkhead's crack, her lights went

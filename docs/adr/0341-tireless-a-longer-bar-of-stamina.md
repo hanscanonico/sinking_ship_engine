@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22)
 
+Summary: Tireless, a twelfth kind of bonus: a copy holds half as much stamina again (`stamina_mult` 1.5, `SeatRules::stamina`) and regains it as much faster, so a longer bar is full as soon; the bar keeps its share as one is taken or lost; the HUD and the seat's breath read the share of its own bar; a water flask of its own, bots want it at 0.5; the field optional, hashed only off 1
+
+Changes: extends 0076, 0109, 0111
+
 ## Context
 
 The owner asked for an item that gives more stamina. Stamina is what jumping (10), bracing (20 a

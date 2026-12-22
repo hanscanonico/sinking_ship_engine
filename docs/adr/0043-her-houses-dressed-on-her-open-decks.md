@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0065
 
+Summary: Her houses dressed on her open decks
+
 ## Context
 
 Seen from her boat deck the Titanic's houses were blank white boxes (looks `titanic-deck`,

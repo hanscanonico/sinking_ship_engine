@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: The soak counts bodies thrown in its matches: `thrown`, a soft finding, is a seat a tick moved over 20 cm in her plane beyond the speed it had or has (not across a piece or frame, a scramble, a hit-stop). First count over 960 matches: 15 a match, 41% beside another seat, a third of those alone at a few stairs under a deck's edge
+
 ## Context
 
 The probe of her contacts (ADR 0264) walks one body alone, on her level and dry, and counts

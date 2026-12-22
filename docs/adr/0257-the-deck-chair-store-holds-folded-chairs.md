@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: The deck chair store holds folded chairs: the stowage reads a slab that roofs a house on her top deck as its deckhead, keeps her door openings clear on every side (a side with the open deck beyond was never searched for doorways), and stows a hold named for deck chairs with stacks of folded ones; six stacks in the Titanic's store, its door free; drawn only
+
+Changes: extends 0046, 0254
+
 ## Context
 
 The Titanic's deck chair store, a house of 3.7 by 1.9 m on her boat deck with four windows and

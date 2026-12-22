@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-10)
 
+Summary: The match plays on when the window loses its focus: the seat lets go of its keys, the pointer taken again as the focus comes back (`Game::focus`)
+
+Changes: revises 0058 (item 7: focus lost no longer pauses)
+
 ## Context
 
 ADR 0058 (item 7) paused a match played when the window lost its focus (Alt-Tab, a click

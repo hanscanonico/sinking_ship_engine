@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17); revises 0039
 
+Summary: People seen close: skin's relief, flush and stubble, irises, weaves and patterns in the shader (`figure_detail.wgsl`), told by the seat (`figure_look`); beards, moustaches and hair under caps as fur shells, belts, chains, neckerchiefs, spectacles and skirt folds made at load (`trimmings`); a part with no texture takes its tint as its colour; the `portraits` example
+
+Changes: revises 0039 (hair's highlights, what a material holds)
+
 ## Context
 
 ADR 0039 gave skin, hair and cloth each a lighting of their own, but not a surface. Up close

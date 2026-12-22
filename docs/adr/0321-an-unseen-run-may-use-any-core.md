@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0290; revised by 0349
 
+Summary: An unseen run may use any core: Windows kept the process of a window not shown to the slow cores, where a soak held it at 2.4 s a tick; `gpu_lock::give_way` turns that throttling off, its priority still below normal; a film given up after 6 minutes takes 31 s
+
+Changes: extends 0290
+
 ## Context
 
 A run beside another goes unseen and gives way on the processor (ADR 0290). Beside a session's

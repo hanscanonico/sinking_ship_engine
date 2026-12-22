@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: A bug report written from inside the game: F8 anywhere keeps the frame as seen, pauses what it can, takes the keys for its words; Enter saves to `reports/<moment>/` beside the settings the words with where the game stood, the match so far as a replay (`Control::Snapshot`), the log's last lines and the lines that stand there again; a playtest can `type`
+
 ## Context
 
 The owner finds bugs while playing and then has to tell a session about them from memory:

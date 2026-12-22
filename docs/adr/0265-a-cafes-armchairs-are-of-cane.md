@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: A café's armchairs are of cane: an armchair in a room of the café style is drawn as a wicker chair made here, in the same box, its piece in her data and how it moves as they were; drawn only
+
+Changes: extends 0263
+
 ## Context
 
 Her cafés wear trellis over tiles (ADR 0263), and the chairs at their tables were still the

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: The day's sinking: one ship and one seed a day from the day's number alone (`shell::daily`), a button for it under Play, the day's best and the days running kept in the logbook, and a thirteenth honour for seven days running
+
 ## Context
 
 The logbook (ADR 0184) gave a player something kept, but nothing to come back for tomorrow, and

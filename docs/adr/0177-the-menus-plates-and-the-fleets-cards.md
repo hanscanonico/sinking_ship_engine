@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17)
 
+Summary: The menus' plates, and the fleet's cards: lacquer and brass plates, enamel buttons, sunk fields from one lit tool, tinted by the styles' own colours; a painted card for every ship in place of her name
+
+Changes: goes on from 0174 (the HUD), 0173 (the painter)
+
 ## Context
 
 With the HUD drawn (ADR 0174), the menus were what was left of the flat stylesheet: boxes of one

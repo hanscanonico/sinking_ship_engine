@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-11); revised by 0146 (a choice holds its wounds; a bake too fast is drawn again)
 
+Summary: Her sinking chosen with its bakes side by side: the game hosts the must-sink rule's bakes on up to four threads (`bots::bake`), the choice the same to the byte, so the Titanic's match is made 1.1 s sooner; and baked ahead of Play while the menu or the results show (`Effect::BakeAhead`), the match sharing it
+
 ## Context
 
 A match's sinking is chosen by the must-sink rule (`sim::sinking::must_sink`): a hit is

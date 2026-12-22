@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-19)
 
+Summary: Only a room worked in wet is tiled: a service room is lined by what is done in it, read from its name; an office (the Marconi, chart and navigating rooms among them) as a cabin, a dry workroom (carpenter's shop, lamp room, linen and wardrobe rooms) painted on boards, a workshop as its cell, the gymnasium in painted pine over an oak dado on its linoleum, and only the rest in a galley's tile
+
 ## Context
 
 A room's lining comes from its kind and its name (`room_lining::for_room`). Every service room

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-10); revised by 0154
 
+Summary: Her lamps fade in as the eye nears them (`ship_lamps::faded`), and light further: 96 lamps within 40 m, those behind the eye counted further in a line
+
 ## Context
 
 A lamp gives light only near the eye (`ShipLamps::shade`): the 48 nearest within 24 m, as the

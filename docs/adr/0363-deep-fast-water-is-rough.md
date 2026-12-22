@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0312
 
+Summary: Deep fast water is rough: near the eye, water from 1 to 3 m/s and 12 to 45 cm deep pushes its own face about in short chop that breaks white (`rapid` in `ripples.wgsl`), where only the field's stir did; short, as a broad push made larger smooth humps; 24 of 32 blind, in the Titanic's corridor
+
+Changes: extends 0312
+
 ## Context
 
 Reviewers of four rounds named the Titanic's corridor, half a metre of water at 2 to 5 m/s: a smooth

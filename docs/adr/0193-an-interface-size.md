@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: An interface size: Settings → Graphics lists 100 to 150 % for the menus and the HUD alike (`ui_look::sized`), never so large the screen is under 1280 by 720 of the interface's pixels
+
 ## Context
 
 The interface is drawn to the window's height (1080 lines its reference, never under three

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0131 (item 2: `MatchSetup` makes the bots, their floors through `Spread::each_of`)
 
+Summary: Bots think side by side; the sim's shared caches never queue
+
 ## Context
 
 The engine is meant for agents working in parallel, and a match's bots are its agents:

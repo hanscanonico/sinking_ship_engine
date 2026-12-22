@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13)
 
+Summary: Her frame as one plain value: `Dressing::frame` makes, from one placing (`her_frame::Placed`, made once by `Play::her_frame`), her items, her lights (`Lit`), the dry boxes and her hull afloat as a `HerFrame`, which `her_frame::apply` writes to the renderer in one order for the window and the shot alike (a still lighting the eye's fill after her sinking's lights, as before); `Dressing`'s fields its own, its per-frame chain gone; tested on the CPU; a pure refactor in a shot
+
+Changes: revises 0060 (item 1: what `Dressing` offers)
+
 ## Context
 
 `Dressing` (ADR 0060 item 1: what one ship draws) was shallow. Its eleven fields were public,

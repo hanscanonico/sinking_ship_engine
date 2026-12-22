@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-06)
 
+Summary: A shipped game finds its files beside its executable
+
+Changes: revises 0003 (cache sources named by their path from the cache)
+
 ## Context
 
 ADR 0001 asks for a GitHub Release with a Windows build. Every file the game read at run

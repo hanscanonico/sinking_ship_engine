@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06)
 
+Summary: A crowd's figures drawn by how large they stand
+
 ## Context
 
 A 128-seat crowd (ADR 0006) drew every figure whole and posed every one each frame: 1.7 ms of

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: Her gymnasium given its machines: a rowing machine, a cycle racing machine and an electric horse modelled in `furnishings.glb`, three kinds of furniture the furnisher stands along her gymnasium's two longest walls, clear of its wall bars
+
 ## Context
 
 The Titanic's gymnasium, a room 13.8 m by 4.8 m on her boat deck with windows down both sides,

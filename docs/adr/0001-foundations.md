@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-05; agreed with the owner before work began); revised by 0036, 0056, 0068, 0069, 0118
 
+Summary: Foundations
+
 ## Context
 
 *Last One Dry* (working title *Sinking Ship*) exists twice already:

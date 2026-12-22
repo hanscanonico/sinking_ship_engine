@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-14)
 
+Summary: Blinks found by filming a replay (`tools/flicker.py`): the replay filmed in chunks, a blink is where the frames either side of one to three frames agree and those frames leave them; the light's told from the eye's (the watched seat's facing zigzagging, logged every tick, else a shift that fits), a patch from edges shimmering; episodes with their time, kind, share, box, the seat's state, a close-up and a repro line; `--buffers` films each under `view grid` for the buffers that blink at its frames; `--against` an earlier report: each kind's seconds blinking before and now, the stretches gone and new; the playtest's state is the watched seat's in a replay
+
 ## Context
 
 The owner saw everything blink as they moved in a match (ADR 0138, 0143). Finding it took

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-15); revised by 0153
 
+Summary: What stands on her is sorted as her faces are, and the day reaches a room by the way in: figures, arms, rings and bonuses lit as `ship_drawing::indoors` sorts the faces round them (`cover::Indoors`), so not black on a roofed promenade; an alcove no room holds, off a deck, is the open air; rooms meeting with no wall between open onto each other (`room_daylight::seams`); the rooms lit are the nearest by the way through her openings, a deck counting 6 m, not in a straight line; 64 rooms and 256 openings (32, 128)
+
+Changes: revises 0004 (what stands in a cell under her eaves is in the open air), 0045 (seams; the rooms chosen by the way to them; 64 rooms)
+
 ## Context
 
 Three faults showed by day in the owner's Titanic match of 2026-12-15 (a replay sampled every

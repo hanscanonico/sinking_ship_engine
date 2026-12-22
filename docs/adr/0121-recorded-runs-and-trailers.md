@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-12); revised by 0132, 0143, 0179, 0344
 
+Summary: Recorded runs and trailers: `--record DIR` films a playtest frame by frame on a clock of its own (`shoal_app`'s `fixed_frame`, `record::now`; the match stepped to each frame), its script's `rec NAME`, `glide`, `track`, `pace`, `hud off` and `fov` shooting it; `tools/trailer.py` cuts trailers from `scripts/trailers/*.json` with the game's own music, ffmpeg encoding
+
 ## Context
 
 The owner asked for trailers. The game had stills (`shot`, `--grab`) but no way to film: a

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A box is pushed up a stair onto the deck at its head: a box prop clears a blocker's top by the stair's height at the blocker itself, not at its own near end, so a long ware no longer stops under the deck's edge and shuts the stair
+
+Changes: revises 0255 (how a box meets a wall at a stair's head)
+
 ## Context
 
 A prop with a box for a shape (ADR 0255: her loose furniture; ADR 0280: her wares) meets her

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0045
 
+Summary: Her panes show the day beyond them
+
 ## Context
 
 Her windows and portholes are fittings on a wall with no hole cut (ADR 0028, item 6). A pane

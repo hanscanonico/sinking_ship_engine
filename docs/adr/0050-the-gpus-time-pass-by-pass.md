@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-07); revised by 0063
 
+Summary: The GPU's time, pass by pass
+
 ## Context
 
 Crowd mode (128 seats, `PROFILE=1`, the owner's GPU): frames median about 14.6 ms, p99 about

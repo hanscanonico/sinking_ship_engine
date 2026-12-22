@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-19)
 
+Summary: Her surgeries and butcher's shops are furnished, with no new model: a surgery gets a berth for a couch, the surgeon's desk and chair, a basin and a linen press (`Plan::Surgery`), a butcher's shop a pantry's counters, and the room check lets a berth and a basin stand in a surgery (the Titanic: 15 boxes more, one bonus spot moved 0.12 m)
+
 ## Context
 
 The Titanic's surgeries and butcher's shops were service rooms no plan of the furnisher's named:

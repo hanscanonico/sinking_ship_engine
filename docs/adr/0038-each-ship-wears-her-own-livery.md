@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-06); amended 2026-12-06; revised by 0065, 0066
 
+Summary: Each ship wears her own livery
+
+Changes: revises 0009 (a livery per ship); its amendment revises 0026's weathering far off
+
 ## Context
 
 From outside the Titanic read as a flat dark toy: black from her boot line to her sheer, the

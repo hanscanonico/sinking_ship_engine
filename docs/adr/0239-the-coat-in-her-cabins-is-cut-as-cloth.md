@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: The coat in her cabins is cut as cloth: `greatcoat`, made here in the furnishings kit by its Blender script (a sheet of cloth in folds, sleeves hung at its sides, lapels, collar, two rows of buttons, pocket flaps; 0.11 m out of its wall), in place of the `cabins` kit's flat `coat`
+
+Changes: revises 0123 (the furnishings kit holds a cabin's coat)
+
 ## Context
 
 A greatcoat hangs on a hook in each of her cabins, washrooms and messes (`CabinFittings`,

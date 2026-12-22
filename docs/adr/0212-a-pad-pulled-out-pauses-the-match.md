@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: A pad pulled out pauses the match: the engine says the frame the pad in hand goes (`Pad::lost`), the keys the device in hand from then; a match being played is paused as its key would and its plate says "Gamepad disconnected" until resumed (`Flow::pad_lost`); a playtest's `unplug`
+
 ## Context
 
 A pad that goes (its cable pulled, its battery flat) was let go and forgotten (ADR 0164): the

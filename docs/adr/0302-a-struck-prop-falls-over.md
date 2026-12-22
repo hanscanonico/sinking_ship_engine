@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-21)
 
+Summary: A light, slender prop (a chair, luggage, folded chairs, a mop and bucket) a shove, a thrown body or her cargo sends at 3 m/s falls over along her x or z and lies in the box it lies in, drawn going over in 10 ticks with a thud; walked into, it stands
+
 ## Context
 
 A prop had a place and a speed and nothing else: shoved, hit by a thrown body or by her

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19); revised by 0237
 
+Summary: Her rooms' findings are held by a test: the fleet is not clean, so CI cannot hold it to "rooms: CLEAN"; `tests/room_check.rs` holds each ship's findings by rule to the counts written there (`STILL_WRONG`: 287 across the fleet, 280 on the Titanic), any rule not written to none; a room put right lowers its count, one made worse fails
+
+Changes: revises 0148 (held in CI by count)
+
 ## Context
 
 The room check (ADR 0148) ends on "rooms: CLEAN" or a count, and the fleet is not clean: 287

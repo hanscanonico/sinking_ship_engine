@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22)
 
+Summary: What takes hold of a body in the air (a deck's side fallen past, a stair well) puts it no more than 0.1 m a tick beyond its own way, as on its feet (`Movement::put_a_step`; ours only), swimming still at once; seats thrown 9,340 to 6,412 over 3,840 matches, those off their feet 3,953 to 1,262, the contact probe's findings 403 to 397
+
+Changes: extends 0332
+
 ## Context
 
 With what holds a body on its feet putting it out a step a tick (ADR 0332), 3,953 of the 9,340

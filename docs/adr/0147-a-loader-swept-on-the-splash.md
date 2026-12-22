@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-14)
 
+Summary: A loader swept on the splash: `Splash::show` keeps the window's surface (`Showing`) and the window's thread presents it again every 16 ms while the renderer is made for that surface (`Renderer::for_surface`, given it by `set_surface`); a picture's `SplashBar` is drawn by a shader of its own, a lit stretch crossing it every 1.4 s; the game's is "Loading" and a gold bar as wide as the wordmark's rules, under the tagline
+
+Changes: revises 0091 (the splash moves), 0092 (the surface held by the window's thread while the renderer is made)
+
 ## Context
 
 ADR 0091 put the menu's wordmark on the window while the renderer is made, and ADR 0092 made

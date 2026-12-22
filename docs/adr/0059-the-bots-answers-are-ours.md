@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-09); revised by 0106, 0117, 0160
 
+Summary: The bots' answers are ours; the sim's rules stay the reference's
+
+Changes: revises 0020 (stuck bots no longer kept; the soak's digest baseline and replay check)
+
 ## Context
 
 `game/sim` was ported file for file from the Unity port's C#, bots included (`sim::ai`), and

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0028
 
+Summary: Sprites: lit transparent cards after the sky and the sea
+
 ## Context
 
 GashFx (her gash's white water, mist, the funnels' soot, steam, dust, splinters, runnels) is

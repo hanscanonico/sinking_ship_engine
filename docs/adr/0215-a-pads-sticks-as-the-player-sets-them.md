@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-18)
 
+Summary: A pad's sticks as the player sets them: a dead zone of 5 % to 50 % of a stick's reach (20 % as before) and the sticks swapped, in Settings → Controls; the engine reads a stick past the dead zone it is given (`Pad::left_past`), the game's in `applied::Sticks`; the menus keep the left stick; the hints name the stick that walks
+
+Changes: revises 0164 (a dead zone of 0.2 for everyone)
+
 ## Context
 
 A stick was dead under 0.2 of its reach, for everyone (ADR 0164 item 3), and the left walked

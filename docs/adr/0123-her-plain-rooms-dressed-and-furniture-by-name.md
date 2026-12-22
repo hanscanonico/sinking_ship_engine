@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13)
 
+Summary: Her plain rooms dressed, and furniture by name: `RoomDressing` hangs notices, pictures, coats, mirrors and high shelves on the walls of the rooms no other family dresses (messes, washrooms, stores, crew's and officers' cabins), on a ship whose looks say `room_dressing` (the Titanic); a box named for a kind of furniture is that kind, five new kinds only ever named (`water_closet`, `bathtub`, `wash_basin`, `linen_shelves`, `bake_oven`, made here in `tools/models/furnishings.py`); `'s cabin` names a cabin
+
+Changes: revises 0065 (`room_dressing`)
+
 ## Context
 
 The owner found rooms of the Titanic empty. Most rooms are dressed by a family chosen by their

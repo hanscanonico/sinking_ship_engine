@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-10), revised by 0104
 
+Summary: Each kind of bonus drawn as a model of its own (`bonus_ICON` in `assets/models/bonuses.glb`), its painted pieces in its kind's mark; models made here built by `tools/models/NAME.py` into `art/models`
+
 ## Context
 
 A bonus aboard was drawn as Unity's `LooseView` drew it: an upright cylinder of its kind's size,

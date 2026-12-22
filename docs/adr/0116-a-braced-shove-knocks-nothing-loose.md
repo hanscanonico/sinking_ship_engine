@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-12)
 
+Summary: A braced shove knocks nothing loose: a shove the target braces against (front arc, not a full charge) knocks none of its bonuses loose; the first unbraced hit of the tick does; a lifebuoy still drops on a charged hit
+
+Changes: revises 0105 (a landed shove knocked bonuses loose, braced or not)
+
 ## Context
 
 A landed shove knocked `knocked_loose` of the shoved seat's bonuses loose (ADR 0105), braced or

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); revises 0114, 0310
 
+Summary: The looks and `flicker.py` taken with the `play` build, its pictures `release`'s to the pixel; the tools build it themselves and run a copy, so a session builds on meanwhile (`--exe` for a game already built)
+
+Changes: revises 0114 (the looks' `release`), 0310 (what `--release` stays for)
+
 ## Context
 
 The looks and `flicker.py` ran `target/release/last_one_dry.exe`, which nothing else on this

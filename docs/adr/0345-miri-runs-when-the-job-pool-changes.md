@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0310
 
+Summary: Miri runs when the job pool changes: a workflow of its own, on a change to `shoal/shoal_jobs/` only (10 of 359 merges), as its four jobs were a third of each CI run's machine time while runs waited up to 18 minutes for machines
+
+Changes: extends 0310
+
 ## Context
 
 With five sessions merging, a CI run waits for machines: on 2026-12-22 the jobs of one run on `main`

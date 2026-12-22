@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0312
 
+Summary: Her water's foam has a picture of its own, a veil torn by holes and peppered with bubbles, not the sea's net of threads; it lies only where her water is churned, in rafts and on crests; a running film bends the planks under it and leads its foam with clear water; foam frays at walls; preferred to main 28 times of 32 on three ships
+
+Changes: extends 0312
+
 ## Context
 
 With the ripples (ADR 0312) her water near the eye moved as water does, and its foam still did

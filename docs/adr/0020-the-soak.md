@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0059, 0060, 0080, 0084, 0131 and 0140 (the per-tick checks are `bots::watch`'s)
 
+Summary: The soak: bots-only matches played to their end and checked
+
 ## Context
 
 The goldens hold the sim to the reference on the matches they record. Nothing played the rest:

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22)
 
+Summary: What is over a swimmer's head is the lowest underside within its radius, not only over its middle (`Surfaces::ceiling_by`, `Movement::swum_over`; ours only), so a deck's edge or a hung panel lowers its step before its body is past what that step holds; the soak's thrown finding says the water at a seat and what it swims over; lone swimmers thrown 3,346 to 2,138 over 3,840 matches, bots stuck even
+
+Changes: extends 0314 (the swimmer it left unexplained)
+
 ## Context
 
 A swimmer swims over whatever of her the water covers deep enough, up to what is over its

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22)
 
+Summary: What takes hold of a body on its feet (a wall, a stair's rail, a prop, another body) puts it no more than 0.1 m a tick beyond its own way (`Movement::put_a_step`; ours only), the holding itself whole as before, so a body stepping up under a stair's rail is not put a radius aside at once; seats thrown 14,101 to 9,340 over 3,840 matches, those on their feet 5,091 to 216, the contact probe's findings 478 to 403
+
+Changes: extends 0329
+
 ## Context
 
 With two bodies in one another parting a step a tick (ADR 0329), 5,091 of the 14,101 seats

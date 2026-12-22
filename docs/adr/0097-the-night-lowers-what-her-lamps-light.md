@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11)
 
+Summary: The night lowers what her lamps light: a local exposure of its own with no lift, a bright region lowered as the day's is (`dusk::NIGHT_LOCAL_EXPOSURE`), so a lit room reads through its door from the dark deck and a face under a lamp keeps its colour, the dark as it was
+
+Changes: revises 0096 (the night had none)
+
 ## Context
 
 ADR 0095 has the night's meter hold its highlights, by a stop and a half at most: more, and

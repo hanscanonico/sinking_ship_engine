@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A piece gone leaves those in it to their meters while another piece of her floats: nobody is out with a piece that goes before all of her (`outlast_a_piece`, off for the reference's goldens); under the sea in it a seat on its feet chills as a swimmer does; once all of her is gone those in her are out with her as before
+
 ## Context
 
 When she parts, each piece goes on its own: a piece is gone once nothing of it stands above

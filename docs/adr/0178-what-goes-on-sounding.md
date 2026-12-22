@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17); revised by 0352, 0361
 
+Summary: What goes on sounding: her engine while it is dry and driven, her five loudest pours by their flow, her alarm after the strike, the listener's breath, heart and gasp (`sound::kept`); a voice a seat by its build, a thump under a full shove; files made by `tools/make_sounds.py`
+
+Changes: adds to 0008 and 0176
+
 ## Context
 
 A match was heard as events over four beds. Her engine room was silent, a breach poured for four

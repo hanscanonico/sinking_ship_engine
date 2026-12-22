@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18); revised by 0248 (a pantry by its size)
 
+Summary: Her halls, sitting rooms and pantries furnished: the furnisher (ADR 0134) gives a bare entrance or open space a seat to each 18 m² along its walls (settees, benches in third class), a sitting room or private promenade a settee and two armchairs, a pantry, servery, bar or workshop up to three counters, the maids' and valets' saloon a mess's tables; no piece faces a mast, lies on a stair or closes the way to one (her stairs shut in the furnisher's grid, their ends kept reachable); 115 boxes more in the Titanic's data
+
 ## Context
 
 ADR 0134's furnisher gave the Titanic's bare messes, cabins, washrooms, linen rooms and bakery

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-12); amended 2026-12-12 (falls counted, one radius, numbers in data)
 
+Summary: Fine steps for fast bodies: a tick in which any body moves past a radius, any way, falls too (`fast_radii`, 12 m/s), is cut into steps of a quarter radius (`fine_step`), each meeting walls, ceilings and the ground from its own start, so no speed passes a wall, floor, deck edge, box corner or railing; the reference's goldens play without them
+
 ## Context
 
 With every copy adding the whole (ADR 0104, 0109), a seat may hold twenty Sprints or twenty High

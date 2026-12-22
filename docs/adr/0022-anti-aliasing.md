@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); superseded in part by 0037
 
+Summary: Anti-aliasing after the tonemap, and specular anti-aliasing
+
 ## Context
 
 Shoal drew with no anti-aliasing at all: every pipeline at one sample, the frame going HDR →

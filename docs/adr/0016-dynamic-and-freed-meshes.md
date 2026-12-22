@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0028, 0048, 0055, 0063
 
+Summary: Meshes rewritten and freed, handles as slots; wetness per item
+
 ## Context
 
 Shoal could only add: `add_mesh*`, `add_material`, `add_texture*`. What changes every frame

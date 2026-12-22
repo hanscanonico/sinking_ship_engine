@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-07); amended 2026-12-07; revised by 0072, 0138, 0152, 0153, 0200 (a box out to her shell)
 
+Summary: The day in her rooms through their openings
+
+Changes: drops the pane spots 0034 kept; revises 0004 items 1 and 4 (room radiosity)
+
 ## Context
 
 Her rooms got no light from the day but through her glazed panes: `daylight.rs` stood a soft

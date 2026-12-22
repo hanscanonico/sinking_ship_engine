@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06)
 
+Summary: Her stern rounded in plan, her rudder a blade
+
 ## Context
 
 From astern the Titanic's poop ended in a flat box: her counter (`HullShape::counter`) rose out of the sea under her poop as her data has it, but her data's last section

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: A falling seat hangs only where nothing stands under its hands: a Grab press catches a railing or deck edge only where no stair or floor lies beside it between the hands and where the feet would hang (`HangHolds::clear`), and hand over hand stops where the next spot is not clear; a seat no longer hangs through a stair and comes down sealed in the pocket behind it
+
 ## Context
 
 A Grab press falling catches a railing or an open deck edge in reach and hangs by it, feet a

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-21); extends 0159
 
+Summary: Near the eye her water has ripples: waves and foam stepped on the GPU over the field's currents, a window of 512 by 512 texels of 4 cm a level, waves by a polynomial of the walled Laplacian (never unstable by a wall), foam's picture carried by the water and not by flow-map phases, the field's mesh cut 4 a side to stand by them; no rule reads them
+
+Changes: extends 0159
+
 ## Context
 
 Her water runs over her decks as a field of 25 cm columns (ADR 0159): its currents, heads and

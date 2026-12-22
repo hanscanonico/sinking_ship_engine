@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06)
 
+Summary: A hand's braces made on his shirt as his figure is loaded
+
 ## Context
 
 Close up (0.5–1.5 m, in a fight), a hand's braces read as dark paper strips floating in front

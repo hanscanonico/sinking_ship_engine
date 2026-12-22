@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13)
 
+Summary: The eye's fill bounces in no room, and lights what is near it evenly: `LocalLight::bounces` says whether a light adds its flux to the bounce of the room it stands in; the eye's fill does not, so the box the eye crosses into no longer takes its whole bounce for a frame (her rooms blinked as the eye moved); its source radius 0.5 → 1.5 m (`eye_fill::RADIUS`), so a jamb passing the eye in her dark no longer flares
+
+Changes: revises 0045 (what bounces in a room) and 0052 (the fill lights no room's lining)
+
 ## Context
 
 The owner's replay of a Titanic match (2026-12-13, 17:47) blinked as they walked: a room's

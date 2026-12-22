@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-21)
 
+Summary: A wall's top or a deck's edge a body could stand over (no railing by it, no wall on it) holds a body on the stair beside it by a share where the stair is under a step from it, so going down an open well off its middle it is put clear bit by bit; in the air, in a deck or stair under a step from its top, a body steps up onto it and is not put out by the deck's edge or dropped through a seam; lone seats thrown on their feet 5,742 to 5,122 over 3,840 matches, bots stuck even
+
+Changes: extends 0275, 0271
+
 ## Context
 
 The soak counts seats thrown: moved 20 cm in a tick by no speed of their own (ADR 0278). Of

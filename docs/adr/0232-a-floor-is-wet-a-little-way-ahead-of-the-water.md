@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-18)
 
+Summary: A floor is wet a little way ahead of the water: a column was wet only where water stood or had stood, so her rising water's edge lay on boards dry to the last pixel, and the floor between a pool and the sill above it was dry; a dry column now takes its wettest neighbour's dampness less 0.3 (`LAPS_LESS`), three columns out, round walls and over what the water stands to
+
+Changes: revises 0159 item 4 (what is wet)
+
 ## Context
 
 A reviewer shown her water without knowing the game named "a ruler-straight water edge on dry

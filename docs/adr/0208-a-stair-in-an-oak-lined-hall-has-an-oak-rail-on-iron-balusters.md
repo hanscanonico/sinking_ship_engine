@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: A stair in an oak-lined hall has an oak rail on iron balusters: in a landing or an entrance (ADR 0203's rooms) a flight's sides get one rail painted as wood, 2.2 times as thick, over the kit's stanchions painted as iron 0.14 m apart
+
 ## Context
 
 ADR 0203 drew the railings round the stairwells of the Titanic's grand staircase and entrances as

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19); revised by 0313, 0346, 0349
 
+Summary: Scripted runs beside the owner's game and each other, unseen: the lock in two sides, a seat for the game played by hand and three places for scripted runs; a run that finds the seat held or takes a later place shows no window, takes no focus, cursor or pad, opens no sound card, gives way on the processor and says `beside …` in its logs; `--alone` for what is timed, `--unseen` for any run
+
+Changes: revises 0070 (one process at a time; the lock's one side)
+
 ## Context
 
 ADR 0070 let one GPU process run at a time: a second game ended with exit 3. That kept frame

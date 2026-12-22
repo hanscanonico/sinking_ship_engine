@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-08); revised by 0079 and 0140 (the eye checked through `bots::watch`)
 
+Summary: The eye held out of her solids: one geometry, a ratchet and a check each tick
+
 ## Context
 
 A replay showed the camera going through a floor: on the steamer, ramp 20 runs under the edge

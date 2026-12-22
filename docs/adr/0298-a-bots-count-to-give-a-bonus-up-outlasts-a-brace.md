@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-21)
 
+Summary: A bot's count to give a bonus up (ADR 0113) stops while it leaves off going for it and goes on after, where each brace or shove began it again: bots walked at a wall by a bonus for minutes; distinct bots stuck 245 to 119 over 1,920 matches
+
 ## Context
 
 Main's bots got stuck more within a day: 174 distinct bots in 1,920 matches (five ships, 8

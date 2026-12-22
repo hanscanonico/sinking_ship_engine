@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0121
 
+Summary: A draft film draws each frame once: `--draft` beside `--record DIR` (`Renderer::capture_live`, the history kept, as the window draws), not metered and averaged over 16 samples; clips in a fifth of the time, for seeing a change move; trailers and `flicker.py` stay on the averaged frames
+
+Changes: extends 0121
+
 ## Context
 
 `--record` (ADR 0121) saves each frame as a still is taken (ADR 0037): one draw to meter the

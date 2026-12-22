@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-09); revised by 0063, 0067, 0084, 0090, 0127, 0133, 0157, 0181
 
+Summary: The client in parts, and its slow work off the window: her drawing prepared on a task, her shapes warmed, the game heard from its start
+
+Changes: revises 0008 (the output and kit the process's), 0013 (view kick, exclusive fullscreen, the preset's bloom and clouds), 0020 (the game warms her shapes)
+
 ## Context
 
 A technical review of the client found:

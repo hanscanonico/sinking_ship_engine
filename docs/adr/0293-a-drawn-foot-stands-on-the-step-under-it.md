@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A drawn foot stands on the step under it: a figure's clips are made for a level floor, so up a stair its forward foot was drawn 0.4 m under the steps; a foot under her floor (`foot_floor`: the sim's floor under it, a stair by its drawn step) is lifted onto it by a two-bone reach, knee ahead, sole as it was; nothing is pulled down
+
 ## Context
 
 To the sim a stair is a slope, and a body's feet are one point on it. A figure is drawn by

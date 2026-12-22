@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17); revises 0146 (the census's measure, the tug's and the barque's wounds) and 0117 (the tug is reworked)
 
+Summary: The tug and the barque sink in more ways: coal bunkers down the tug's sides and a bow crush that reaches her crew mess, the barque's side tanks parted amidships and her causes leaning less on her sides; `bots::sink_variety` reads how she lies halfway down her dive, so the freighter's ends told at last; every ship held to 40% a way over 200 seeds (the ferry 50%); the soak's hull takes in her shell
+
+Changes: revises 0146 (the census's measure, the tug's and the barque's wounds), 0117 (the tug is reworked)
+
 ## Context
 
 ADR 0146 left three small ships mostly sinking one way: the tug 88%, the freighter 60%, the

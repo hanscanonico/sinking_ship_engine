@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-18)
 
+Summary: Her sills are painted: the low sill of ADR 0227, in the kit's bare iron, read to a blind reviewer as the dark face of a slab of water; its iron is recoated white as her bulkheads' ironwork is
+
+Changes: revises 0227 (a sill's finish)
+
 ## Context
 
 ADR 0227 draws a bulkhead's low top as the kit's `steel_sill`, in its bare iron: nearly black.

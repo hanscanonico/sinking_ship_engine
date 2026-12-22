@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22)
 
+Summary: Her models are made here, again: a reworked one's script is carried over from the Unity repo into `tools/models/NAME.py` and its `.blend` into `art/models`, which `export_assets.py` takes over the Unity repo's; part, pivot and box as they were; the kit runs a timber's grain along it and turns an open surface by its maker (`faced`), and a stretched part keeps its modelled layout (`fittings::stretched`); `tools/model_sheet.py` pictures a file's parts, `tools/model_faces.py` finds one seen through; a shape of 2,500 triangles or more has its own mesh, so its levels, which now cross a mesh's seams at a cost, six at most; all 27 files, the icebergs among them
+
+Changes: extends 0076, amends 0051
+
 ## Context
 
 Of her 27 model files 23 were still the Unity port's, exported from its `.blend` files, which this

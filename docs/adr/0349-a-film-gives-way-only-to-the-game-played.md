@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); revises 0290, 0321
 
+Summary: A scripted run beside another is at normal priority while no game is played by hand and below it while one is, looked at every 2 s (`gpu_lock::give_way_to_the_seat`): below everything, a film was starved by one busy script while it held its memory and its place; soaks and probes stay below
+
+Changes: revises 0290 (gives way to all), 0321
+
 ## Context
 
 A scripted run beside another went below normal priority (ADR 0290), so as to leave the processor to

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); revises 0290, extends 0313
 
+Summary: A scripted run beside another starts only with memory left for it, 6.5 GB for the Titanic and 3.5 for any other ship, 6.5 left aside for each run started under 45 s ago; else exit 3 with the figures, or waited for under `--wait S`; the only run on, a game played by hand, a replay and `--alone` always start
+
+Changes: revises 0290 (three runs whatever they take), extends 0313
+
 ## Context
 
 Three scripted runs go side by side, "because each holds 2 to 3 GB of memory" (ADR 0290). A run on

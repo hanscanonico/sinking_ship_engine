@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11); amended 2026-12-11; revised by 0097
 
+Summary: Regions exposed apart by day: the engine may move a region standing far off middle grey part of the way back (`shoal_render::LocalExposure`), the light round each pixel found by a blur that keeps to its side of an edge, so no halo; the game's day and dusk lift a dark region by three quarters of its stops past three under grey, five at most, and lower a bright one by half its stops past two over, three at most, so the day through a door reads from a room, and a stairwell or a windowless room from the deck; none at night
+
+Changes: revises 0037 (a step of the post stack before the tone curve; bloom's chain drawn part of the way down without bloom)
+
 ## Context
 
 The frame has one exposure (ADR 0002, 0037): the meter puts the middle of its histogram at

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17)
 
+Summary: A blow felt in the hands, and by its strength: a pad's two motors shake for blows, falls, the strike and a held shove (`drawing::rumble`, `Ctx::rumble`), only with the pad in hand and the match under it, scaled in the settings; the view kicks up to 1.7 times further for a charged shove
+
+Changes: revises 0060 (the kick's size) and 0164 (a pad that did not rumble)
+
 ## Context
 
 A pad played the whole game and never shook. A tap and a shove charged to the full kicked the view

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-09); revised by 0084
 
+Summary: What her bots wait on as she parts, warmed and shared: her pieces' walk-graph prototypes warmed, a cell map's finds shared by maps alike
+
+Changes: revises 0060 (the tick after she parts no longer stalls)
+
 ## Context
 
 ADR 0060 warmed her shapes, which fixed the tick she parts at. The tick after it (7704 on the

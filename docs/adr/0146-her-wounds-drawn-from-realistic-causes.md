@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13); revised by 0166 (the census's measure, the tug's and the barque's wounds)
 
+Summary: Her wounds drawn from realistic causes: a scenario's `HitBands.causes` (a scrape, a bow crushed head-on, a bottom raked, her stern swung in, sprung seams, a boiler burst, a ram, a fire weakening a bulkhead), 1 to 4 wounds a match, each mapped into one damage; a swell one match in three (`swell_chance`); a drawn bake gone too soon thrown (`sinks_after`); the match's length as the root of her sinking against her typical one, 0.5× to 1.5× (`sinks_typically`, `length_least`/`length_most`); the results tell the wounds and the compartments open; newer fields hashed only when set; `bots::sink_variety` counts how she goes down, a test failing past 40% (the Titanic's top way 80% → 27.5%)
+
+Changes: revises 0088 (a choice holds its wounds; a bake too fast is drawn again), 0117 (the sinking scenarios and the pacing are ours)
+
 ## Context
 
 The owner felt that the Titanic always sank the same way. Their replays showed the same

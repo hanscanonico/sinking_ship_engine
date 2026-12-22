@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: A replay shares the GPU: a dev build opened with `--replay` neither takes ADR 0070's lock nor waits for it, so a bug report's replay opens while the owner or another session plays
+
+Changes: revises 0070 (replays waited their turn)
+
 ## Context
 
 ADR 0070 let one Last One Dry hold the GPU at a time. A replay waited like any other run, so

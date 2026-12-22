@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0353, 0316
 
+Summary: Fouled water stains its foam, and a mirrored look over the frame's top fades: foam takes the hue of water that loses 0.8 to 2.6 of its light a metre, thin foam more than heaped (`STAINED`), and a look that leaves the screen by its top keeps the colour it left by and is believed less the further over it points, where it was cut off; 26 of 32 blind
+
+Changes: extends 0353, 0316
+
 ## Context
 
 With the fouled water dark and mirroring (ADR 0353), its reviewers named two faults more:

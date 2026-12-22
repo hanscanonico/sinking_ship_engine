@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11)
 
+Summary: A match is won the tick one seat is left in (`MatchVerdict::place`): placed first and told then, the sim playing on (the epilogue) until the winner is out or her sinking is over, nothing in it changing the result (`MatchStats` stops at the win); the winner's seat gets a plate, Continue or Results, and Esc brings it back; older replays refused by the data hash
+
+Changes: revises 0056 (the end: won when one seat is left, not at her end) and 0081 (the soak's matches end won, not all out)
+
 ## Context
 
 ADR 0056 made every match one of survival: a lone seat left played on until her sinking was

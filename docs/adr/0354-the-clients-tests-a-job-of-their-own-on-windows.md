@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); revises 0310, 0135
 
+Summary: CI on Windows in five jobs: the client's, `net`'s and `server`'s tests apart from the engine's, which was the last done by minutes; the baked art's cache keyed by the art and `shoal_asset` alone, not the client's code (30 copies of 187 MB in a store of 10 GB)
+
+Changes: revises 0310 (four jobs), 0135 (that key)
+
 ## Context
 
 A CI run lasts as long as its slowest job, and that was the engine's on Windows: 375 to 604 s in

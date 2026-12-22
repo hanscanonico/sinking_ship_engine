@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-07); revised by 0167
 
+Summary: Where the sea meets her
+
+Changes: replaces 0021's hull contact foam and 0016's sea-wet band
+
 ## Context
 
 The owner judges the look worse than the Unity HDRP version, and one gap is where her hull

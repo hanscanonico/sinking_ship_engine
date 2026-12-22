@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-09); revised by 0066
 
+Summary: The renderer told what to do: its config, its pool, its scale and its dear parts
+
+Changes: revises 0016 (handles with generations), 0018, 0047, 0050 and 0051 (their `SHOAL_*` switches read by the caller), 0035 (the fog without its volume), 0040 (more lists kept), 0013 and 0060 (the render scale, the fog's volume and water's reflections switched by the preset)
+
 ## Context
 
 A review of Shoal's renderer API found it deciding for its caller. `Renderer::new` read a dozen

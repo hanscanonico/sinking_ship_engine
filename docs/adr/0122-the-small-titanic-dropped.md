@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13)
 
+Summary: The small Titanic dropped from the fleet: her ship, sinking, looks, translations, looks shot and trailer shots gone from the game; the reference keeps her for its goldens (`reference_data.rs`'s `DROPPED`), and the tests of the engine on her read the reference's copy (`common::on_reference`); the Titanic stands in as the liner
+
+Changes: revises 0117 (the reference holds a ship the game dropped)
+
 ## Context
 
 The owner asked for the small Titanic to be removed. She was the reference's cut-down Titanic,

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A lamp hung up into a cell of no room is its room's: the sim powers only cells that list a room, and the steamer's steering gear rises into her poop space, so its two lamps hung unlit; a lamp whose light stands in no cell, or in one of no room, takes the power of the cell that lists its room, the nearest of several
+
+Changes: extends 0272
+
 ## Context
 
 A lamp is lit by the power of the cell its light stands in (`ShipLamps::lit_at`), and the sim

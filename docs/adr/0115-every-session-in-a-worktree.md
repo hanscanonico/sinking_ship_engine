@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-12); revised by 0303
 
+Summary: Every session in a worktree, the lead included; the main checkout stays on `main`, following origin/main; a PreToolUse hook (`tools/hooks/claude_main_checkout_guard.py`) refuses files written, branches made or switched to, commits and rebases there (`MAIN_CHECKOUT_OK=1` for what the owner asked)
+
 ## Context
 
 The rule was that sub-agents work in worktrees of their own (CLAUDE.md, "Working with

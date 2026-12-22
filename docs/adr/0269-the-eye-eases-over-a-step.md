@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: The eye eases over a step: a step (a rise in a tick on no ramp, `step_rise`) is taken by the feet at once and by the eye over 0.15 s (`StepEase`), within its room; a step no longer ducks it (the look ahead takes a rise only on a ramp); a playtest's state holds `camera`
+
 ## Context
 
 A body walks up anything no higher than `step_height` (0.35 m): the sim stands it on the new

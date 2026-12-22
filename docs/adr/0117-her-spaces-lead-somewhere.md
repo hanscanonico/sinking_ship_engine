@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-12); revised by 0122 (the reference holds a ship the game dropped), 0134 (the Titanic is reworked), 0139 (Steady reworked), 0142 (Undertow reworked), 0146 (the sinking scenarios and the pacing are ours) and 0166 (the tug is reworked)
 
+Summary: Her spaces lead somewhere: the trawler's, steamer's, barque's and freighter's dips, stairs side by side and dead ends reworked into ways through (the freighter's middle hold a room); a lower deck needs two ways up, stairs within 3 m one way, a deck under 20 m² one; the reference's goldens read its own fleet, frozen in `game/sim/tests/fixtures/reference` (`common::on_reference`)
+
+Changes: revises 0059 (the reference's goldens read the reference's data, not `data/`)
+
 ## Context
 
 The owner found "useless stairs and rooms" aboard the smaller ships. Most of them came from the

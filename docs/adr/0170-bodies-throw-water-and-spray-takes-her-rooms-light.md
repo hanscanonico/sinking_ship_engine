@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17); revised by 0171, 0179, 0247
 
+Summary: Bodies throw water, and spray takes her rooms' light: sprites inside lit by `room_lit`, a baked sheet of water that tears for strides, falls and strokes, edges torn along the floor, a flooded room among the looks
+
+Changes: revises 0160 (splashes), 0159 (the water's edge, the wet map's reading) and 0169 (a fall's foot)
+
 ## Context
 
 Wading left a good wake (ADR 0159) but threw nothing one could see. Drops were soft round dots,

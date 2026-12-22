@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-09); revised by 0081, 0107, 0356
 
+Summary: Every match played for survival
+
+Changes: drops the battle royale goal (from the port, no ADR) and 0006's goal field; revises 0001 item 4 in part
+
 ## Context
 
 The port came with two goals a match could be played for (`MatchRules.MatchGoal`, #60):

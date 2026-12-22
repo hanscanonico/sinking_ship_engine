@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13)
 
+Summary: The flow's match as one value: `Flow::on`, an `OnMatch` (`Here { seat }`, `Replay(Watching)` with its file, where leaving goes, standing still and pace, `Online { seat }`) set where the match is asked for and cleared with it, in place of `online`, `watching`, `replay_paused`, `replay_pace` and `replay_starts_paused`; the rules drawn from them by hand now `Kind`'s (`pauses_the_match`, `in_a_room`, `rematches`, `holds_seat`, with `records` for the replay offered), one table of them; nothing the player sees changes
+
+Changes: revises 0127 item 2 (the flow's `online` folded into the value), 0120 item 5 (its rules asked of `Kind`)
+
 ## Context
 
 ADR 0127 made a match's kind one value, `match_start::Kind` (Played, Watched, Replay, Online),

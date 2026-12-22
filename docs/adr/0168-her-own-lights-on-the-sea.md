@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17)
 
+Summary: Her own lights on the sea: the night's streaks lie under her real ports and windows (`drawing::side_lights`, summed along each side for the sea to blur), none where she is dark or under water
+
+Changes: revises 0042 and 0167 (where her glow's streaks lie)
+
 ## Context
 
 ADR 0167 broke her night glow into a streak under each port, but spaced them evenly along her. A

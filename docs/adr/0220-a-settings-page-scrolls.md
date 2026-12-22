@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: A settings page scrolls: its rows shown in what the screen leaves, the rest reached by the wheel or after the focus of the keys or a pad, a thumb saying where; the keys' two columns do not scroll and a test holds every plate inside 1280 by 720
+
 ## Context
 
 A settings page stood whole in its plate, the plate centred on the screen. The pages have

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: Leaving a match is asked again: the pause's Menu and Quit ask first ("Leave the match?", "Quit the game?"), Stay with the focus and Back its answer; the flow's presses unchanged, the screen sending `Press::AskLeave` before them; the results', the main menu's and a replay's ask nothing
+
 ## Context
 
 The pause's Menu and Quit acted on one press. On a pad they are three and four steps down

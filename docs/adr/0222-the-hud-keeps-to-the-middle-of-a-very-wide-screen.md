@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: The HUD keeps to the middle of a very wide screen: wider than 21:9, its corners are those of the middle 21:9 (`hud::area`), with no setting; what fills the screen still fills it
+
 ## Context
 
 The HUD's parts stand in the screen's corners: the seats left and the room's name on the

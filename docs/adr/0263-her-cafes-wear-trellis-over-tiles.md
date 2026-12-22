@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-19)
 
+Summary: Her cafés wear trellis over tiles: a trellis panel made here (green laths, ivy in leaf) fills every clear stretch of a café's walls side by side, the café style's floor is chequered tile, and a third-class table is laid with a cloth only where its room dines; drawn only
+
 ## Context
 
 The Titanic's Verandah café and palm court and her Café Parisien are public rooms of the café

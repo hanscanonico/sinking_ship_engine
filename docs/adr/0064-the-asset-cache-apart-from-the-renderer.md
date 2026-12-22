@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-09)
 
+Summary: The asset cache apart from the renderer: `shoal_mesh`, upload behind a feature, the layouts in the header
+
+Changes: revises 0003 (vertex types from `shoal_mesh`, threads from `shoal_jobs`)
+
 ## Context
 
 `shoal_asset` depended on all of `shoal_render`, and so on wgpu, for three things: the

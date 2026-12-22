@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-20)
 
+Summary: Her wares are loose props, and what she backs holds a body: barrels, sacks, fish boxes, luggage, deck chairs, mop and creels laid into her data as props by `drawing`'s `wares` example and drawn where the match has them; a body's width of deck left before each and half of one past its ends (fewer laid); furniture or a ware her wall, stair's side or railing backs holds a body as she does (`backed_reach`), not given way to and put back each tick; the probe 615 findings against 621 (buzzes 70 to 53), 145 bots stuck in 1,920 matches against 149, the trawler's 33 against 17
+
+Changes: revises 0162 (drawn only), 0255 (furniture pushed onto a wall)
+
 ## Context
 
 ADR 0162 laid her trade about her decks: barrels, sacks, fish boxes, luggage, deck chairs,

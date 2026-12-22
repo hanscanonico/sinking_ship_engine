@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: The splash's heave was tried and taken back: her water raised round a fall as a mesh over the field read as glass lumps or a decal, sheets white only where churned as blown glass, sheets given up by their stretch as film panels left lying; drops less alike and a plunge's spray on the walls went unseen; three builds lost on the issue's film (3, 2 and 2 pairs of 8), so none is merged and ADR 0247's items 4 to 6 stand; what all reviewers hold against both sides is the rags as dashes and the legs cut straight by her water
+
+Changes: confirms 0247 (items 4 to 6); issue #272 stays open
+
 ## Context
 
 ADR 0247 left six things of the splash undone or owned up to as departures; issue #272 lists

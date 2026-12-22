@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: What stands low on a deck walls nothing in: a locker, a bench or a coaming is no wall to her eaves, so a bench on a covered deck is drawn as a bench in the day's light, not a bare box of her inside in a black patch of deck
+
 ## Context
 
 Pressed against the house on the Titanic's A deck, a seat saw a black rectangle fill the foot of

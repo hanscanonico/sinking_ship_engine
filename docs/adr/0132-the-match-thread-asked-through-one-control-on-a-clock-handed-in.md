@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13)
 
+Summary: The match thread asked through one control, on a clock handed in: `Control` (pause, pace, skip, finish, hold, speak) by one call, `Ticking::control`, into one mailbox the thread takes whole, `Effect::Control` the flow's one effect for it, `Kind::allows` the one check; `clock::Clock` handed to every match, `Wall` or `--record`'s `Frames` (the tests' too); a framed frame waits for its asks taken; the thread's tests step exactly, with no sleep
+
+Changes: revises 0101 item 1 (the pace in the mailbox), 0108 item 2 (`Control::Skip`), 0121 item 1 (the clock handed in, not `record::now`), 0127 item 2 (`Kind::allows`)
+
 ## Context
 
 The match steps on a thread of its own (ADR 0007), driven from the window. Two things about the

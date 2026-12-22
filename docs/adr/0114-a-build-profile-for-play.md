@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-12); revised by 0360
 
+Summary: A build profile for play: `./play` builds `play` (release without LTO, 16 codegen units, incremental): a change to the game playable in 2 s, to the sim in 13 s, against 76 s and 4 min; `./play looks` still builds `release`
+
 ## Context
 
 `./play` (and `./play now`, `bot`, `test`) built the game with `--release`: thin LTO over a single

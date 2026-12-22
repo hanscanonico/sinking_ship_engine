@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0063, 0078 (the sky's clouds)
 
+Summary: The air and its fog
+
 ## Context
 
 The sky was an analytic gradient with a hand-tuned twilight (`lighting.rs`'s `sky_radiance`,

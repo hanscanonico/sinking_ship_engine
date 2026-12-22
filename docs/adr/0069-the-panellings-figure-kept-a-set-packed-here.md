@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-10)
 
+Summary: The panelling's figure kept: a set packed here from its scan (`tools/pack_textures.py`); no set fetched larger
+
+Changes: revises 0001 item 7 (a set packed here, not the port's packing)
+
 ## Context
 
 Her rooms' paints are scanned sets tiled in metres under a tint (`game/client/src/paints.rs`),

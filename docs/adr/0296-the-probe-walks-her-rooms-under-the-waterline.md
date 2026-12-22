@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-21)
 
+Summary: The contact probe walks her rooms under the waterline: its still scenario kept no cells, so seats there swam and were not judged; it now keeps her own scenario put off an hour, batches one seat to a column of her (seats two decks apart met and read as snags) and holds a slide under a low deck to the crawl's speed; 396 findings become 740, no snag left
+
 ## Context
 
 The contact probe (ADR 0264) stood its seats in a match whose sinking was a hand-made still

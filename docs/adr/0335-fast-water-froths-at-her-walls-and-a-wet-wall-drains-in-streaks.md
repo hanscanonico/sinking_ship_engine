@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0159, 0316, 0331
 
+Summary: Deep fast water froths in ragged patches where it runs by a wall (`wall_laps`), in place of a bright line like a pane's rim; a wall's tide line has laps of many sizes, and a wet wall drains to streaks with spots flung over the line (`soaked_at`); foam has heaps in its relief; the sea's spray does not glow in her rooms, where its drops were blue-white dots; preferred to main 25 times of 32
+
+Changes: extends 0159, 0316, 0331
+
 ## Context
 
 The reviewers of ADR 0331 named, in both versions, a waterline on walls and doors like a pane's

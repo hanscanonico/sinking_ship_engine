@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-05; verified on the RTX 5070: BC7/BC5 frames match the source at 60 dB PSNR); revised by 0014, 0064
 
+Summary: Baked asset cache
+
 ## Context
 
 Loading glTF directly (`shoal_asset::load_gltf`) decodes every PNG/JPG and leaves mip chains to

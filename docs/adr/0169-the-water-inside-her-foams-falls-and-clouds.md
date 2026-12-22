@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17); revised by 0170, 0171, 0179, 0218
 
+Summary: The water inside her foams, falls and clouds as water does: foam with a thickness over clouded water, falls streaked by how long they have fallen (`t - v / g`), the field whitened where they land, light lost on its way down
+
+Changes: revises 0055 items 1, 2 and 4 (how whitewater and falls look), 0077 (the murk's blur) and 0159 item 3 (the field's foam)
+
 ## Context
 
 The field of ADR 0159 runs well, but was drawn poorly up close. Its foam went from nothing to

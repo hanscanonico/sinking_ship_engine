@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-07); amended 2026-12-07; revised by 0086
 
+Summary: A crowd's frame made ahead of the match
+
+Changes: its amendment cuts 0007's bots' pool to half the threads
+
 ## Context
 
 Crowd mode (`last_one_dry --play --seats 128 --frames 1800`, `PROFILE=1 SHOAL_PROFILE=passes`)

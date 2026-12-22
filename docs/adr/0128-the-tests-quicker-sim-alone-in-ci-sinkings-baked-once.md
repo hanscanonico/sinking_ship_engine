@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13); revised by 0310
 
+Summary: The tests quicker: `sim`'s folders modules of its `tests/all.rs` (one binary, 1337 tests); CI's tests in three parts a system (`sim`, the rest of the game's crates with the soak, the engine); a sinking baked once per test binary and taken by the configs that would bake it again (`MatchConfig::take_sinking`), the bake's own tests baking theirs; independent matches a test compares played side by side
+
+Changes: revises 0071 (item 3: the folders no longer binaries of their own)
+
 ## Context
 
 A CI run waited on its Windows job of the game's crates: 10 minutes against 5 for the engine's,

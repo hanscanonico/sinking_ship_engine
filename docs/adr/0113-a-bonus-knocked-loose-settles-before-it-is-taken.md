@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-12)
 
+Summary: A bonus knocked loose settles before it is taken: 1 s before anyone may (`loose_settle`), 3 s for the seat it came from (`loser_waits`), 2 s for its shover (`knocker_waits`), kept on the bonus (`loosed`, `loser`, `knocker`); bots close in and wait, let one they lost or knocked lie, and let be for 15 s one they get no nearer for 6 s; the feed tells a bonus taken or knocked loose only to the seat in it
+
+Changes: revises 0105 (a bonus knocked loose is not taken at once)
+
 ## Context
 
 A landed shove knocks one of the shoved seat's bonuses loose, 1.5 m along the shove, for anyone

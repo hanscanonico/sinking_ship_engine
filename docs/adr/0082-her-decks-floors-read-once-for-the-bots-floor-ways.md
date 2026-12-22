@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-10)
 
+Summary: Her decks' floors read once for the bots' floor ways: per deck a bitmap of the squares a body plainly stands on (`ai::FloorPlan`), read off her layout and never again, what moves asked at each square; the search's rounding by a cast, its open squares a heap of whole numbers
+
 ## Context
 
 A bot that finds no walk to its next point looks for a way round by the floor

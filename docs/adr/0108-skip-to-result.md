@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-11); revised by 0132
 
+Summary: Skip to result: the out plate offers Keep watching or Skip to result, and a skip steps the match thread flat out, unseen and unheard (`Ticking::skip`, the loop `quiet`), in 100 ms slices that publish how far it has got, to the result
+
 ## Context
 
 Once the seat played is out, the match goes on to its result with the player watching: with

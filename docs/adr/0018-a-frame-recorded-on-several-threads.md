@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0036, 0063
 
+Summary: A frame's passes recorded on several threads
+
 ## Context
 
 With `PROFILE=1` the game showed the renderer's recording (`Renderer::encoded_in`: culling,

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: A match's opening: through the countdown the eye comes down from behind and above to a played seat's own (`opening`), its figure whole until the eye is near, the seat's own a second before "Go!"; not in replays or watched matches, nor with the view kick at none
+
 ## Context
 
 A match began in the seat's own eyes, standing through three seconds of countdown with

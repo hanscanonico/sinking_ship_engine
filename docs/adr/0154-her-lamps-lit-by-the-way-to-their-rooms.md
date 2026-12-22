@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-15)
 
+Summary: Her lamps lit by the way to their rooms: a room is seen from the eye's by the way through her openings that let light through, out to 40 m (`RoomDaylight::seen`); unseen, a lamp or a room giving back is ranked three times as far among the 96 and the 24 (`ship_lamps::UNSEEN`), its reach unchanged; a hall 10 m down a passage among cabins no longer black by night; each room eased to seen in 1.5 s and from it in 3 s, so no lamp blinks as the eye walks
+
+Changes: revises 0073 (the nearest lamps by the way, not the straight line)
+
 ## Context
 
 Her 96 lamps nearest the eye are lit (ADR 0073), each fading in over the last quarter of the

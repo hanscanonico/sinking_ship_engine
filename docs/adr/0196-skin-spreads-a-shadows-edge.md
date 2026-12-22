@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: Skin spreads a shadow's edge: on skin alone the sun's shadow is at least 2 cm wide, in its cascade's filter and in its contact shadow averaged on the screen, so a brim's shadow fades across a cheek
+
 ## Context
 
 Close up (ADR 0163's portraits), a shadow cast across a face ended in a hard line: a hat brim's

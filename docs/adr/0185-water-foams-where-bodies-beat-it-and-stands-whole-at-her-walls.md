@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-18); revised by 0197
 
+Summary: Water foams where bodies beat it, and stands whole at her walls: a landing, a stroke or a body pushing through whitens the water about it (`water_churn`), a swimmer's at its chest and hands; her water no longer fades out before a wall, and meets it at a line
+
+Changes: revises 0179 (its rings beat foam, its splash, its spray, the ray hid by the arms) and 0172 (its line at walls)
+
 ## Context
 
 A reviewer shown ADR 0179's water still found that bodies did not disturb it: a swimmer lay in

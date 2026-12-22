@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: Her provision stores are stowed under their shelves: a service room named a vegetable or potato store, bread room, larder or cold store is stowed as a cargo hold is, no higher than the foot of the room dressing's wall shelves (1.6 m: two crates, not three); six Titanic rooms, bare tiled floors till now, hold goods; drawn only
+
+Changes: extends 0046, 0254
+
 ## Context
 
 A room named a store is a hold, and holds are stowed (ADR 0046, 0254). The stores her galleys

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: A bug report shows its frame: `report.md` puts `shot.png` as an image right under the words, links each of its files, and says "(no frame was kept)" where there is none
+
+Changes: revises 0205 item 5 (the frame only named in the files)
+
 ## Context
 
 ADR 0205's `report.md` named `shot.png` only in its list of files, as plain text. Whoever

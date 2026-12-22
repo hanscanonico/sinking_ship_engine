@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13)
 
+Summary: Undertow swims faster: a bonus kind's `swim_pace_mult` (Undertow 1.35) is a swimmer's pace, each copy adding its share over 1, times Sprint's (`SeatRules::swim_pace`), top speed and acceleration alike; the bots' swims read it; the reference's bonuses keep 1, `bonuses/undertow.json` listed as reworked
+
+Changes: revises 0109 (Undertow speeds the swim), 0117 (a bonus kind reworked)
+
 ## Context
 
 Undertow let a swimmer shove, 1.5 m higher than a shove reaches, and so pull a seat standing
