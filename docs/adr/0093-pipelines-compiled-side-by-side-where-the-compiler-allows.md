@@ -1,6 +1,6 @@
 # 0093 — Pipelines compiled side by side, where the compiler allows it
 
-Status: accepted (2026-12-11)
+Status: accepted (2026-12-11); revised by 0334
 
 ## Context
 

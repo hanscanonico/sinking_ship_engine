@@ -25,6 +25,14 @@ shoal_paths = { path = "../shoal_paths" }
 # optimiser, ported to Rust (no C++ to build on the gnullvm toolchain); its decoders' SIMD off.
 meshopt-pure = { version = "1.3", default-features = false }
 
+# DXC stood in for, its shaders kept on disk (ADR 0334): the versions wgpu has already.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Graphics_Direct3D_Dxc",
+    "Win32_System_LibraryLoader",
+] }
+windows-core = "0.62"
+
 [dev-dependencies]
 naga.workspace = true
 image.workspace = true

@@ -42,6 +42,7 @@ fn main() {
     }
     std::fs::create_dir_all(&out).expect("out dir");
 
+    last_one_dry::keep_shaders();
     let ctx = GpuContext::new(None).expect("a GPU");
     let mut r = Renderer::new(ctx, 1600, 900, pool_per_core());
     r.exposure = Exposure::Auto {

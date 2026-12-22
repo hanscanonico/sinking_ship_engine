@@ -576,7 +576,7 @@ pub(crate) fn fullscreen_pipeline(
     })
 }
 
-/// In turn on DX12, whose one DXC compiler takes a thread at a time (ADR 0093).
+/// In turn on DX12 when wgpu holds the one DXC compiler, which takes a thread at a time (ADR 0093).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Beside(pub bool);
 
@@ -585,15 +585,16 @@ impl Beside {
         let asked = std::env::var("SHOAL_COMPILE_BESIDE").ok();
         Beside(Self::chosen(
             ctx.adapter.get_info().backend,
+            crate::shaders_kept::in_use(),
             asked.as_deref(),
         ))
     }
 
-    fn chosen(backend: wgpu::Backend, asked: Option<&str>) -> bool {
+    fn chosen(backend: wgpu::Backend, a_compiler_a_call: bool, asked: Option<&str>) -> bool {
         match asked.map(str::trim) {
             Some("1") => true,
             Some("0") => false,
-            _ => backend != wgpu::Backend::Dx12,
+            _ => a_compiler_a_call || backend != wgpu::Backend::Dx12,
         }
     }
 
@@ -683,13 +684,15 @@ mod tests {
         assert!(aside.is_err());
     }
 
-    /// DX12's one DXC compiler is not called by two threads unless asked; the rest are.
+    /// DX12's compiler is not called by two threads unless each has its own, or it is asked.
     #[test]
-    fn side_by_side_by_the_backend_unless_asked() {
+    fn side_by_side_by_the_backend_and_its_compilers_unless_asked() {
         use wgpu::Backend::{Dx12, Metal, Vulkan};
-        assert!(!Beside::chosen(Dx12, None));
-        assert!(Beside::chosen(Vulkan, None) && Beside::chosen(Metal, None));
-        assert!(Beside::chosen(Dx12, Some("1")) && !Beside::chosen(Vulkan, Some("0")));
-        assert!(!Beside::chosen(Dx12, Some("yes")) && Beside::chosen(Vulkan, Some("")));
+        let one = |backend, asked| Beside::chosen(backend, false, asked);
+        assert!(!one(Dx12, None));
+        assert!(one(Vulkan, None) && one(Metal, None));
+        assert!(one(Dx12, Some("1")) && !one(Vulkan, Some("0")));
+        assert!(!one(Dx12, Some("yes")) && one(Vulkan, Some("")));
+        assert!(Beside::chosen(Dx12, true, None) && !Beside::chosen(Dx12, true, Some("0")));
     }
 }

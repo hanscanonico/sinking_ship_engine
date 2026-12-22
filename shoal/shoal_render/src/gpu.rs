@@ -81,6 +81,8 @@ fn dx12_compiler() -> wgpu::Dx12Compiler {
         ),
     );
     if dll.is_file() {
+        #[cfg(windows)]
+        let dll = crate::shaders_kept::stand_in(&dll).unwrap_or(dll);
         wgpu::Dx12Compiler::DynamicDxc {
             dxc_path: dll.to_string_lossy().into_owned(),
         }
