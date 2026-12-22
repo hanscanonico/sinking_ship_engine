@@ -41,7 +41,8 @@ code, data, ADRs and commits in them, and add a word there when a change settles
   remove NAME` from the main checkout; `git worktree remove` fails on a file rust-analyzer
   holds): each holds 4 to 9 GB of `target/`. `python tools/worktrees.py` lists them all;
   `prune --yes` removes those merged, clean and idle 2 h, but leaves one holding films or other
-  outputs over 200 MB (ADR 0125).
+  outputs over 200 MB (ADR 0125). In one kept for days, `cargo clean --profile dev --workspace`
+  frees the old dev builds (30 GB once); without `--workspace` it stops at a held file.
 - Comments (ADR 0124): one line at most, and only where the code cannot say it: why, a unit, a
   trap, a reference. Never one that restates a name or the code below it, never one on an
   obvious field, variant or function; good names first. Most items need none, and no item needs
