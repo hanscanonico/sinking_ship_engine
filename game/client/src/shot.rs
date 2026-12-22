@@ -9,6 +9,10 @@ use crate::{crash, sinking, spray, view};
 use glam::Vec3;
 use shoal_render::{Camera, OceanSettings, Renderer};
 use std::sync::Arc;
+use std::time::Duration;
+
+/// Some 5 s on an idle machine, over 30 beside builds and soaks.
+const SETTLED_WITHIN: Duration = Duration::from_secs(300);
 
 pub fn shoot(mut play: Play, args: &Args, path: &str) {
     let ctx = shoal_render::GpuContext::with_options(None, crate::dev::gpu_options())
@@ -35,7 +39,7 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
     play.fit_lens(1600.0 / 900.0);
     let (mut drawn, mut lit, mut grains) = (Vec::new(), Vec::new(), Vec::new());
     if let (Some(view), Some(game)) = (&mut play.her.sinking, &play.view.game) {
-        // Her pieces' bodies are built beside the shot: wait for them, half a minute at most.
+        // Her pieces' bodies are built beside the shot, and one without them is another picture.
         let eye = sinking::eye(play.camera.position, play.camera.forward(), None);
         let waited = std::time::Instant::now();
         loop {
@@ -54,10 +58,15 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
                 &mut lit,
                 &mut grains,
             );
-            if !view.settling() || waited.elapsed().as_secs() > 30 {
+            if !view.settling() {
                 break;
             }
-            std::thread::sleep(std::time::Duration::from_millis(20));
+            if waited.elapsed() > SETTLED_WITHIN {
+                crash::fatal(&format!(
+                    "--shot {path}: her pieces not ready in {SETTLED_WITHIN:?}, no shot taken"
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(20));
         }
         let foam: Vec<_> = view.foam().iter().map(spray::foam).collect();
         r.set_foam_patches(&foam);
