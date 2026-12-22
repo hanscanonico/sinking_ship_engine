@@ -1582,6 +1582,9 @@ msgstr "Schwere Hände"
 msgid "Finder"
 msgstr "Spürnase"
 
+msgid "Tireless"
+msgstr "Unermüdlich"
+
 # The powers' lines (ADR 0109, 0112): a slide tackle, a brace kick, an undertow's pull.
 msgid "%s slide-tackled you"
 msgstr "%s hat dich umgegrätscht"

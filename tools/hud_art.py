@@ -161,6 +161,17 @@ def arm():
     return d
 
 
+def flask():
+    """A round water flask hung by its strap, corked, a bolt on its face."""
+    d = Drawing().stroke(
+        [(32 + 18.5 * math.sin(a), 24 - 20.5 * math.cos(a)) for a in np.linspace(-1.75, 1.75, 40)],
+        4.6,
+    )
+    d.dot(32, 41.5, 23.5, cut=True).dot(32, 41.5, 20.5)
+    d.fill([(27, 14.5), (37, 14.5), (37, 24), (27, 24)])
+    return d.fill([(36, 26), (21.5, 44), (30.5, 44), (27.5, 57), (42.5, 38), (33.5, 38)], cut=True)
+
+
 def foot():
     return boot(Drawing(), at=(-6.5, -2.0))
 
@@ -287,6 +298,7 @@ ICONS = {
     for made in (
         anchor,
         arm,
+        flask,
         foot,
         heart,
         jump,

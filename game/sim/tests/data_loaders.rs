@@ -324,7 +324,7 @@ fn every_match_loads_what_it_plays() {
     assert_eq!(default.ship.as_ref().unwrap().resource_name, "steamer");
     assert!(default.rules.is_some() && default.sinking.is_some());
 
-    // TheMatchDataPlaysElevenKindsOnTheDefaultBonusRules, its data.
+    // TheMatchDataPlaysElevenKindsOnTheDefaultBonusRules, its data and Tireless (ADR 0341).
     let bonuses = default
         .bonus_rules
         .as_ref()
@@ -347,10 +347,11 @@ fn every_match_loads_what_it_plays() {
             "Brace kick",
             "Undertow",
             "Heavy hands",
-            "Finder"
+            "Finder",
+            "Tireless"
         ]
     );
-    assert_eq!(bonuses.odds, [1.0; 11], "every one as likely");
+    assert_eq!(bonuses.odds, [1.0; 12], "every one as likely");
     assert_eq!(
         [bonuses.first, bonuses.interval, bonuses.jitter],
         [8.0, 15.0, 5.0],

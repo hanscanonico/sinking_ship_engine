@@ -48,6 +48,8 @@ pub struct BonusKind {
     pub loose_share: f64,
     /// How many nearest bonuses one copy points to; a bot holding it looks farther.
     pub finds: i32,
+    /// Tireless: the stamina it holds and regains a second, each copy adding its share over 1.
+    pub stamina_mult: f64,
 }
 
 impl Default for BonusKind {
@@ -77,6 +79,7 @@ impl Default for BonusKind {
             knocks_loose: 0,
             loose_share: 1.0,
             finds: 0,
+            stamina_mult: 1.0,
         }
     }
 }
@@ -105,6 +108,7 @@ impl BonusKind {
             || self.knocks_loose > 0
             || self.loose_share != 1.0
             || self.finds > 0
+            || self.stamina_mult != 1.0
     }
 
     pub fn gives_tackle(&self) -> bool {
@@ -172,6 +176,10 @@ impl BonusKind {
 
         if self.loose_share < 0.0 || self.loose_share > 1.0 {
             found.push("bonus kind: a loose share within 0…1".into());
+        }
+
+        if self.stamina_mult < 1.0 {
+            found.push("bonus kind: a stamina multiple of 1 or more".into());
         }
 
         let Some(rules) = rules else {

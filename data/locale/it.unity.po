@@ -1582,6 +1582,9 @@ msgstr "Mani pesanti"
 msgid "Finder"
 msgstr "Fiuto"
 
+msgid "Tireless"
+msgstr "Instancabile"
+
 # The powers' lines (ADR 0109, 0112): a slide tackle, a brace kick, an undertow's pull.
 msgid "%s slide-tackled you"
 msgstr "%s ti ha preso in scivolata"
