@@ -1201,7 +1201,8 @@ impl People {
         });
         match own {
             Some((seat, was, is, camera)) => {
-                let inside = inside_at(then, now, self.indoors.as_ref(), seat, alpha);
+                let eye = camera.position;
+                let inside = eye_inside((then, now), self.indoors.as_ref(), seat, alpha, eye);
                 let sea_level = r.ocean.as_ref().map_or(0.0, |ocean| ocean.sea_level);
                 let water = self.wet.face().filter(|_| inside).unwrap_or(sea_level);
                 self.arms.show(
@@ -1523,6 +1524,21 @@ fn inside_at(then: &Seen, now: &Seen, indoors: Option<&Indoors>, seat: usize, al
     let (feet, _) = view::seat_between(then, now, seat, alpha);
     let pose = now.pose.of_piece(now.seats[seat].piece);
     stands_covered(&pose, indoors, sim::Vec3::new(feet.x, feet.y, feet.z))
+}
+
+/// Its own arms are lit where its eye is: a swimmer's feet hang in another space as she heels.
+fn eye_inside(
+    (then, now): (&Seen, &Seen),
+    indoors: Option<&Indoors>,
+    seat: usize,
+    alpha: f64,
+    eye: Vec3,
+) -> bool {
+    let piece = now.seats[seat].piece;
+    let (at, turn) = view::place(then, now, piece, alpha);
+    let in_her = turn.inverse() * (eye.as_dvec3() - at);
+    let at = sim::Vec3::new(in_her.x, in_her.y, in_her.z);
+    covered(&now.pose.of_piece(piece), indoors, at)
 }
 
 /// Her surfaces and her faces' sorting, made together off the frame.
