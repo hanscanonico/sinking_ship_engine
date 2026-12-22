@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-10); revised by 0158
 
+Summary: The clouds stood up and walked through: the layer's cover as cumulus in a 900 m slab (`cloud_volume`), walked in an 800×450 view of their own by the air step and read by the sky; the mirrors keep the flat layer
+
+Changes: revises 0035 (item 4: the sky's clouds no longer the 2.5D layer)
+
 ## Context
 
 The clouds were a flat layer (`common.wgsl: cloud_layer`, ADR 0035): the eye's ray met a plane

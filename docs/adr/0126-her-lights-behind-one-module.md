@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13)
 
+Summary: Her lights behind one module: `client/src/her_lights` takes her placing, the pose shown, the eye, the sun, her mains and the night, and gives a frame of her lights as plain values (`Lit`: local lights, the eye's fill, materials' glows, her long glow, the day's rooms), applied by `her_lights::apply`; photometry in one place, light ids from one table (the sinking view's fires and pocket among them), her lamps' swing paired with their glass inside it; a pure refactor
+
+Changes: revises 0042 (where her glow, panes, deck lamps and mains dimming live)
+
 ## Context
 
 Her lights are one thing to the player: her lamps and their glass, the lights on her open decks,

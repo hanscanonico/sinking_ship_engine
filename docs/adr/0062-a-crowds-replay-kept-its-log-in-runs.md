@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-09)
 
+Summary: A crowd's replay kept; its log in runs
+
+Changes: revises 0019 (a crowd's match saved; replay format 3)
+
 ## Context
 
 ADR 0019 recorded every match but saved only those its choices rebuild. A crowd's (ADR 0006)

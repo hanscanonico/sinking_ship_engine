@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22)
 
+Summary: What takes hold of a swimmer puts it no more than 0.1 m a tick beyond its own way, so the cap (`Movement::put_a_step`; ours only) holds for every body; seats thrown 6,410 to 3,483 over 3,840 matches, those swimming 3,199 to 542
+
+Changes: extends 0340
+
 ## Context
 
 With what holds a body putting it out a step a tick on its feet and in the air (ADR 0332,

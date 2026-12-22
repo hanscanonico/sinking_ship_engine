@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: A fall throws sheets of water that tear into drops: three to six sheets of water in flight, no two alike, thrown mostly the way the body went (`crown::Sheet`), each corner carrying its water so a sheet thins as it stretches; torn under 1.1 mm, in the shader with its grain and on the CPU by its corners (`crown::TEARS`, `Crown::torn`), drops born there (`WetBodies::shed`); a clear film with beaded cords at its holes, bending what is behind as a prism (`thrown_face`), given up to drops by 0.34 s in the air; the rags kept; preferred in a blind review 7 pairs of 8, none against
+
+Changes: supersedes 0231's thinning by age; revises 0179 item 1 (one sheet, the same all round) and 0170 (what a fall throws)
+
 ## Context
 
 The owner, of the splash round a body fallen into her flooded rooms: "flat white slashes", "no

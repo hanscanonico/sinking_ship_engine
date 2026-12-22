@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17)
 
+Summary: Her lamps taken for white, and clouds less milky within: the meter reads the frame's warmth and the film takes off a share of it, a low sun's gold spared; a cloud's later orders of scattering weaker
+
+Changes: revises 0158 (the film, the clouds' light)
+
 ## Context
 
 A room lit by her lamps came out one amber wash: the lamps' light is that warm, but an eye in such a

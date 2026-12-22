@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0044
 
+Summary: The match steps on a thread of its own
+
 ## Context
 
 The client stepped the match inside the window's fixed 30 Hz tick, between two frames. On

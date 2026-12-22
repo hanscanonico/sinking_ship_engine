@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: A logbook of the player's matches, and honours to earn: `logbook.json` beside the settings counts each match once the seat played has its place, by ship and in all (`shell::logbook`); twelve honours earned once; Main menu → Logbook on the credits' page, new honours said on the results
+
 ## Context
 
 Nothing outlasted a match but its replay. A win, a long stand on a sinking deck, fifty matches

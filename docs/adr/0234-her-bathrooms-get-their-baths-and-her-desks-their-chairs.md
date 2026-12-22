@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19); revised by 0241
 
+Summary: Her bathrooms get their baths and her desks their chairs: a bath is cut short to fit (down to a 1.2 m hip bath, 0.5 m before it), a room's own bonus spot moves out of a piece's way to the nearest open floor reached from a doorway (written back into her data), a thick full-height solid's face is a wall to stand a piece against, and a `chair` (the saloons' `dining_chair` stood fast) stands before each writing desk that has room; the Titanic refurnished, 937 → 1,128 boxes, 155 bonus spots moved; bathrooms with no bath 81 → 8, `desk_without_chair` 48 → 14, her findings 403 → 288
+
+Changes: revises 0134 (a room's own bonus moves; a solid's face is a wall; a bath cut short)
+
 ## Context
 
 The room check (ADR 0148) still found 403 things wrong in the Titanic's rooms. Two of them a

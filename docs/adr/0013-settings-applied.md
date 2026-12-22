@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0060, 0063
 
+Summary: The settings do what they say
+
 ## Context
 
 The flow (`game/client/src/flow.rs`) keeps the shell's `GameSettings` and the settings screen,

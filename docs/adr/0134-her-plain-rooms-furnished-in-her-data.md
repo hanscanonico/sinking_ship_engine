@@ -1,6 +1,10 @@
 # 0134 — Her plain rooms furnished in her data
 
-Status: accepted (2026-12-13); revised by 0149 (a berth cut short where no whole one fits), 0150 (WCs in cubicles), 0151 (a doorway's lane; what is an opening), 0198 (her halls, sitting rooms and pantries), 0201 (her gymnasium), 0248 (a room's plain cells, beside her own pieces)
+Status: accepted (2026-12-13); revised by 0149 (a berth cut short where no whole one fits), 0150 (WCs in cubicles), 0151 (a doorway's lane; what is an opening), 0198 (her halls, sitting rooms and pantries), 0201 (her gymnasium), 0248 (a room's plain cells, beside her own pieces), 0234, 0235, 0237
+
+Summary: Her plain rooms furnished in her data: `drawing::furnishing` (run by `examples/furnish.rs`) gives the Titanic's bare messes, cabins, bathrooms, lavatories, wash places, linen rooms and bakery solid boxes named for their furniture, each against a full wall with a lane a body wide before it, its room's doorways and door leaves clear and every doorway and bonus spot still meeting; a body's sizes from her rules; the Titanic listed as reworked, the reference's goldens on its own copy
+
+Changes: revises 0117 (the Titanic is reworked)
 
 ## Context
 

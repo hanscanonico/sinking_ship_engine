@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A stair's rail is drawn from where it holds: her data rails a stair's side down to 0.8 m short of its foot and her ways cross stair feet, so a body walked through the drawn rail's first post; the drawn rail now begins where her data's does (`stair_fittings::unrailed`), three steps up
+
 ## Context
 
 A dressed stair's handrail was drawn from its foot to its head. Her data rails a stair's side

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: A bun is wound in hair with no gap: the women's bun was a ball wrapped in the hair's whole sheet, 44 % of it cut away, a hollow shell in slats; the export lays it in a patch that is hair all over, its strands wound round, and `check_gltf.py` holds it
+
 ## Context
 
 The women's hair worn up (`HairUp`, on the woman, the slender and the fuller figure) is

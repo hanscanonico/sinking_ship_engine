@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A body off its feet has a round foot: in the air it meets a top its feet are under by a ball's reach (`foot_round`), so it slides off a ledge it drops past and is not thrown a radius out in a tick; the probe counts `thrown` (20 cm in a tick by no speed of its own)
+
 ## Context
 
 A body is a cylinder 0.4 m in radius, and whatever its height meets holds it by that radius. A

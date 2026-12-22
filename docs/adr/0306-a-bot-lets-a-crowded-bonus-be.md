@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-21)
 
+Summary: A bot does not choose a bonus two other bodies stand nearer to within 2 m (a third body jams a cabin), and lets one it gave up be twice as long each time; distinct bots stuck 91 to 31 over 1,920 matches, shoves landed -42% (the shoving inside those crowds)
+
 ## Context
 
 Of the 91 distinct bots stuck in 1,920 matches, 42 were on the steamer, most in two of her

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-18); revised by 0350 (in her machinery spaces), 0353 (the mirror of opaque water)
 
+Summary: Her water's murk is darker, and it mirrors less looked down on: her inner water scattering half the light (`INNER_WATER`), its mirror cut to 0.4 looked down on as through a polarising filter (`POLARISED`); the pale veil over what is drowned was its murk under her lamps; the sheet by a door hunted and not mended
+
+Changes: revises 0028 (the inner water's murk) and 0218 (what clouds a drowned body)
+
 ## Context
 
 After ADR 0218 the fault reviewers named most was a body under water: "a pale ghost overlay", a

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-11); revised by 0092, 0147
 
+Summary: The window shows the wordmark while the renderer is made: an engine's splash (`shoal_render::Splash`, a colour and a picture presented as the GPU is opened), the game's the menu's wordmark where the menu draws it, and the window opened as the settings have it, so no blank window and no jump to the whole screen four seconds in
+
 ## Context
 
 A renderer's pipelines are some three and a half seconds of shader compiling on the laptop

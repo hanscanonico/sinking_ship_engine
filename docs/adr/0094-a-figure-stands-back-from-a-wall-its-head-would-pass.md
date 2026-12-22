@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-11)
 
+Summary: A figure stands back from a wall its head would pass: a lunge carries a head past the body's radius, so the drawn figure is moved back, level, by what its crown as last posed would pass what blocks sight (`eye_hold::crown_held`, `Crowd::back`); drawn only, on its feet on her decks
+
 ## Context
 
 The sim holds a body off her walls by its radius (0.4 m), and a figure is drawn with its

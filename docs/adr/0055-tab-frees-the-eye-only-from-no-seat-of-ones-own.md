@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-09)
 
+Summary: Tab frees the eye only when there is no dry seat of one's own
+
 ## Context
 
 The owner reported, more than once, that "the camera lost my body". The replay of 2026-12-09

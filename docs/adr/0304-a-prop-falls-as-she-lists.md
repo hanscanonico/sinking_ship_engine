@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-21)
 
+Summary: Her slope lays a light, slender prop downhill once its tangent passes the prop's width over its height (a chair at 29 degrees), each a little after the last, asked of every prop each tick so a continued match goes on the same; a fallen prop rests only where it is into nothing at all
+
 ## Context
 
 ADR 0302 lets a strike send a light, slender prop over. As she lists, the same chair

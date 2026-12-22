@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-11)
 
+Summary: The finder pings on the floor underfoot: a bonus over 1.5 m over or under the seat's feet, along her up on its piece, is not sought, so a bonus on the deck above or below makes no ping
+
 ## Context
 
 The bonus finder (the Unity game's BonusSeeker) pings faster and higher the nearer the bonus

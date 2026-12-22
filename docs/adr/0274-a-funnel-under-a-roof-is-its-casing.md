@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A funnel under a roof is its casing: the steamer's funnel blocker runs 2.5 m under her boat deck through two deckhouse cabins, where it stood bare in funnel red; what of a funnel stands under a roof is drawn in white-painted plate (`ship_drawing::FUNNEL_CASING`), in her standing drawing and the sinking view's
+
 ## Context
 
 A funnel's blocker may start under the deck its funnel stands on: the steamer's runs from her

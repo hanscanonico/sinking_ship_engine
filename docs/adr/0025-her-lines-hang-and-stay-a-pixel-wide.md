@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0141
 
+Summary: Her lines hang, and are drawn no thinner than a pixel
+
 ## Context
 
 Her rigging (RigFittings, SailRig) is drawn as parts of rigging.py's model — a rope (a laid

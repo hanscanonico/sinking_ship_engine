@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-16)
 
+Summary: The eye rides a head, through the lens asked for: the settings' field of view (degrees across) really applied in a match (it was 70° up and down whatever it said); the eye dips at each step, leans into a sidestep, gives on landing, floats when swimming and opens its lens past a run (`drawing::head_motion`, on the arms' own stride), all scaled by the view kick setting; `Camera::roll`
+
+Changes: revises 0060 (what the view kick setting scales)
+
 ## Context
 
 In a match the eye slid at a fixed height, whatever the body did: only a shove moved it

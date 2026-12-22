@@ -1,6 +1,10 @@
 # 0039 — People lit as skin, hair and cloth
 
-Status: accepted (2026-12-06); amended 2026-12-06; revised by 0158, 0163
+Status: accepted (2026-12-06); amended 2026-12-06; revised by 0158, 0163, 0270
+
+Summary: People lit as skin, hair and cloth
+
+Changes: its amendment revises 0036 item 7 (contact shadows' Bayer offset)
 
 ## Context
 

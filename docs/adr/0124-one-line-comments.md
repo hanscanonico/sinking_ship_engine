@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-13)
 
+Summary: Comments one line at most, only where the code cannot say it (why, a unit, a trap); `missing_docs` dropped; every comment block held to one line by `comment_blocks.py` in CI and both hooks, blank lines parting none (`SAFETY:`, licence notices, doctests, tables exempt); the old comments cut, 29,512 lines to 13,860
+
 ## Context
 
 Since 2026-12-09 (`c7e4eff`, no ADR) every comment block is held to three lines by

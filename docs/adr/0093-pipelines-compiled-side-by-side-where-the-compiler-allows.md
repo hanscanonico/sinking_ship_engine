@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-11); revised by 0334
 
+Summary: Pipelines compiled side by side where the compiler allows it: the scene's made aside while the rest of the renderer is, each beside the others (`pipelines::Beside`); in turn on DX12, whose one DXC compiler is not to be called by two threads, unless `SHOAL_COMPILE_BESIDE=1` asks (the renderer ready at 2.4–2.8 s against 4.1–4.5 s)
+
 ## Context
 
 A renderer is 3.2 s to make on the laptop under DX12, and it is the shader compiler's time:

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18); revised by 0192
 
+Summary: Her mirrors show the room, and a named cabin is lined: a flat mirror's picture is the scene drawn again from the eye's image behind its glass (`shoal_render::mirror`, `Renderer::set_mirrors`, up to four planes of the eye's room), cropped to the glass, ended past its room and drawn one a frame; the seat looked out of is drawn in mirrors alone; a room named a stateroom or a third-class room, its door and its passage are a cabin's whatever compartment her data has them in
+
 ## Context
 
 Her 1,183 mirrors (washstands, the restaurant's and the saloons' wall glass) were a polished grey:

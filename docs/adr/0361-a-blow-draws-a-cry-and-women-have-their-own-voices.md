@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); revises 0178, 0352
 
+Summary: A blow draws a cry, and women have their own voices: `CueKind::Hurt`, made by the mix from the blow; `women` in a cue of `soundkit.json`; 20 takes cut to one loudness, none holding a word; five more men's efforts left out, worse in a match though as good alone
+
+Changes: revises 0178, 0352
+
 ## Context
 
 Four grunts of one man served every voice aboard: the shove winding up, the jump, and what a blow

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A railing's corner is round, her free end and a stair's side hold by less at first (`end_bevel`, 0.4 m; 0 in the reference's rules): where two railings' ends meet a body is held a radius off their corner; a body that comes in by a railing's free end is held by its radius times its distance from the end over the bevel, one walked into her from her side whole as before; a stair's side holds by less for the bevel from where it tops a step. The probe's thrown walks fall from 1,637 to 134, buzzes from 121 to 70; 1,920 matches of bots judge it even
+
 ## Context
 
 The probe of her contacts (ADR 0264) counts a walk as `thrown` when a tick moves the body

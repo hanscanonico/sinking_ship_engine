@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-09), revised by 0074 (item 7)
 
+Summary: Crash reports, logs and the dev build
+
 ## Context
 
 A review of the client found it ready for its developers and not for its players:

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-06); revised by 0167
 
+Summary: The sea summed by FFT in three cascades
+
+Changes: supersedes 0021's and 0024's Gerstner sea; drops 0021's gust noise
+
 ## Context
 
 The owner judges the look worse than the Unity HDRP version, whose sea is HDRP's Water System.

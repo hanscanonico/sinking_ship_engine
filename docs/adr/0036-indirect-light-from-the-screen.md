@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-06); amended 2026-12-11; revised by 0039, 0052, 0083, 0158
 
+Summary: Indirect light from the screen
+
+Changes: replaces SSAO (0001 item 6, 0018) with GTAO; revises 0004 item 4
+
 ## Context
 
 Her indirect light was the sky's SH irradiance (`sh_irradiance`) in the open air, the room

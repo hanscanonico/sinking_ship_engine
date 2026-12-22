@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22)
 
+Summary: A top just over what a swimmer swims over holds it by a share of its reach, whole 0.3 m over that (`Movement::AWASH`, `Foot::awash`; ours only), so water falling past a crate or a wall's top puts a swimmer out bit by bit and not a radius at once; lone swimmers thrown 3,717 to 3,082 over 3,840 matches, bots stuck even; a swimmer whose step falls over 0.3 m at once (leaving the water by a stair) is left
+
+Changes: extends 0271, 0275
+
 ## Context
 
 A swimmer swims over whatever of her the water covers deep enough: its step is `swim_step`,

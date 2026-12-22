@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A crate's top holds a falling body as her tops do: a stood prop's top meets a body off its feet by the round foot's reach, so walking off a crate no longer puts it 0.28 m out in a tick, and a falling body lands on a top a micron over where its feet were, a metre's fall ending a rounding under it
+
+Changes: builds on 0271, 0280
+
 ## Context
 
 A body off its feet meets her tops by a round foot (ADR 0271): past a ledge it slides off and

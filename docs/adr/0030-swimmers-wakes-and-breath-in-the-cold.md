@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0167
 
+Summary: Swimmers' wakes, their strokes' spray, and breath in the cold
+
 ## Context
 
 People in the sea rode the drawn swell (ADR 0023) but left nothing on it: a swimmer crossing

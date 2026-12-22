@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18); revised by 0233
 
+Summary: A low bulkhead top is drawn as a sill: where a bulkhead tops out 4 to 20 cm over a floor it crosses (the Titanic's G on E deck, 14.6 cm; her tops follow her sheer, her floors are flat) the kit's steel sill is stretched along it wherever the floor runs on both sides and nothing stands on the line (`drawing::sill_fittings`), so the water the sim holds there is held by something seen; higher tops (F, E, D: 42 to 106 cm) stay undrawn, and lowering them in her data fails her floatability tests
+
 ## Context
 
 Reviewers of her water inside kept naming a "slab" or "mound" of water standing across a

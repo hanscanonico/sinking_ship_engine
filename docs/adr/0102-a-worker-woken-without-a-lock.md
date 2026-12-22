@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-11)
 
+Summary: A worker woken without a lock: each of `shoal_jobs`'s workers sleeps by a flag of its own and `thread::park`, and a push unparks as many as it queued jobs; the condvar and its lock, on which one fork-join in 200 from sleeping workers took 23 to 101 ms, are gone
+
 ## Context
 
 `shoal_jobs`'s idle workers slept on one condvar under one lock (`sleep_lock`), and a push

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19); amended the same day (item 3)
 
+Summary: A mess table brings its own benches: the `mess_table` model carries a bench down each side, so the room check no longer asks it for seats (56 false findings in the Titanic's third-class saloon) and the furnisher lays it alone, not between two more benches (her crew messes: 22 tables for 15 with 30 benches); amended: a loose table is a dining room's table
+
+Changes: revises 0134 (a mess laid as tables), 0148 (the seat rule)
+
 ## Context
 
 The `mess_table` model carries a plank bench down each side, under its top and inside its box.

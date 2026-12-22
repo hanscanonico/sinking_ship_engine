@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0033
 
+Summary: Wreckage afloat on the drawn sea, on the sea's clock
+
 ## Context
 
 The planks, crates, deck chairs and lifebelts thrown from her (`drawing::flotsam`) sat at one

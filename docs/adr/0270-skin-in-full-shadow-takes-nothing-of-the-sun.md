@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-20)
 
+Summary: Skin in full shadow takes nothing of the sun: Penner's penumbra becomes a gain on the shadow share, capped at 1.6, so its floor no longer leaks the sun's red onto skin in dark rooms (the player's hands glowed red at EV 0)
+
+Changes: revises 0039
+
 ## Context
 
 Skin takes the sun's shadow by Penner's penumbra (ADR 0039): a shadow share `s` lets

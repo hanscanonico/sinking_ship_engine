@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: A room's plain cells are furnished though another cell holds her own boxes (it was the whole room or nothing: the Titanic's first-class pantry, 320 m², stood bare beside her two hot presses), and a pantry takes a counter to each 12 m², three to twelve (the Titanic: 29 boxes more)
+
+Changes: revises 0134 (cell by cell), 0198 (a pantry by its size)
+
 ## Context
 
 The furnisher took a room whole or not at all: where any cell of it held a box of her own, it

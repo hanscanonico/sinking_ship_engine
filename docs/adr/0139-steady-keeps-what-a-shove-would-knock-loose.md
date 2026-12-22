@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13); superseded by 0284
 
+Summary: Steady keeps what a shove would knock loose: a bonus kind's `keeps_held` (Steady 1) takes that many off what a shove knocks out of its holder's hands (`knocked_loose` + the shover's `knocks_loose`), copies adding up; the reference's bonuses keep 0, `bonuses/steady.json` listed as reworked
+
+Changes: revises 0105 (a landed shove knocks fewer loose from a Steady holder), 0117 (a bonus kind reworked)
+
 ## Context
 
 Steady took a quarter off a shove's knockback (`knockback_share` 0.75) and did nothing else. A

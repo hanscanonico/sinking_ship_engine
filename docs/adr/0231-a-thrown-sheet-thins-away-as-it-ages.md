@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-18); superseded in part by 0247
 
+Summary: A thrown sheet thins away as it ages: the splash's sheet (ADR 0179 item 1) was made opaque and a third white by the share of its life gone, so its last torn pieces stood round a landing as grey shards; it stays a clear film with white threads and thins away between 0.25 and 0.65 of its life (`THROWN_THINS`); drawn white, or removed for a fuller white spray, it lost (the spray read as smoke in a blind review)
+
+Changes: revises 0179 item 1 (how a thrown sheet ages)
+
 ## Context
 
 A reviewer shown 16 stills of her water without knowing the game named, as the worst thing left

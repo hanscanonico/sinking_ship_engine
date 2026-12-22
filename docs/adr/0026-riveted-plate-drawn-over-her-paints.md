@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-06); revised by 0038
 
+Summary: Riveted plate drawn over her paints, in the fragment stage
+
+Changes: revises 0009 (the shell's plate tile)
+
 ## Context
 
 Her white houses and black shell read as flat blockout next to her interiors and people. Her

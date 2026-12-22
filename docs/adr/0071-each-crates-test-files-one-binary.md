@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-10); revised by 0128 (the folders modules of `all.rs`)
 
+Summary: Each crate's test files one binary: `sim`'s and `drawing`'s `tests/all.rs`, the files where they were, a test that no file is left out
+
+Changes: revises 0059 (its rewrite command: `--test all -- whole_matches:: …`)
+
 ## Context
 
 Cargo makes every file of a crate's `tests/` its own crate: compiled, optimised and linked

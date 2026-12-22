@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-17), revised by 0336 (the dial, the gauge and six icons)
 
+Summary: The HUD's pictures, and its one look: brass clinometers and gauges rendered by a script, filled icons, words on fading ribbons with gold hairlines, the controls as keycaps along the bottom; `shoal_ui` draws images turned and mipped; plain shapes where a file is missing
+
 ## Context
 
 The match's HUD was the Unity stylesheet's: flat grey boxes, outlines for icons, a ring with a

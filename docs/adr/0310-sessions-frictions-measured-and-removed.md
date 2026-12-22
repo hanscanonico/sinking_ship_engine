@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-21); revised by 0354, 0360
 
+Summary: Sessions' frictions, measured from their transcripts: tests, soaks and checks run with `--profile play`, not `--release`; CI's tests in four parts (the bots' matches apart), its LFS copy without the looks, two flakes closed; both guards judge by the file written; `worktrees.py remove NAME`
+
+Changes: extends 0114, 0125, 0303; revises 0128 (four parts), 0135 (the LFS key)
+
 ## Context
 
 Three days of sessions (2026-12-19 to 2026-12-21, 6,550 tool calls) and CI's last 200 runs, read

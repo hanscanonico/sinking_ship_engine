@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-10)
 
+Summary: Her fittings' wear baked from their shapes: one atlas of occlusion, edge wear and grime, a second UV set, a baked map a material may carry
+
+Changes: revises 0001 item 7 (a map made here, not the port's)
+
 ## Context
 
 Her fittings (the 23 models of `assets/models`, ADR 0001 item 7) carry no picture of their

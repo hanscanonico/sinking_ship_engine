@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13)
 
+Summary: Fitting families answer for their own parts: `ship_fittings::Family` states what it `takes` from her body (a `BodyPart`, the `has(kit)` that holds it back, the blockers its models stand in), its `casting` parts and its `wires`, her doors a `Family` too; `KitSays` is a fold over the table, `fittings::casts` and `is_wire` read sets gathered from it; a pure refactor
+
+Changes: revises 0027 (the families `KitSays` and `body::says` read are the table's), 0025 (the wires are the rigging family's, not `fittings::WIRES`)
+
 ## Context
 
 A fitting family's facts were kept in four places:

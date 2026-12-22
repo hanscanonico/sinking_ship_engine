@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11)
 
+Summary: The frame's pool on the threads the bots' leaves: half the hardware threads each, so a crowd's culling no longer stalls a time slice behind a bot's thread (its worst frames 29–53 ms to 25–30 ms)
+
+Changes: revises 0044 (the frame's pool: no longer a thread a core)
+
 ## Context
 
 ADR 0044 left two pools: the frame's (the renderer's batching and recording, her fittings,

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-07), amended 2026-12-09
 
+Summary: Her shaders compiled by DXC, shipped beside the game
+
 ## Context
 
 `./play` took about 50 s from the window opening to the first frame on the RTX 5070 laptop.

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22)
 
+Summary: `worktrees.py prune` leaves a worktree holding over 200 MB of outputs git ignores (films, soaks; its build left out) and says so; `remove NAME` takes it once looked at
+
+Changes: revises 0125 (nothing lost by the sweep)
+
 ## Context
 
 `python tools/worktrees.py prune --yes` removes a worktree with nothing uncommitted whose HEAD is

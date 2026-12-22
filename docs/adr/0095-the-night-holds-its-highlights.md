@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11)
 
+Summary: The night holds its highlights: the engine's meter may put the brightest share of a frame no more than so many stops over grey, stopping down by a limited amount (`shoal_render::Highlights`); the game's night holds its brightest twentieth 3.5 stops over grey by at most a stop and a half, so lamp-lit hands, faces and rooms on a small ship are not burnt out and the seats in the dark beside them still read
+
+Changes: revises 0042 (the night's exposure also holds its highlights)
+
 ## Context
 
 The meter (ADR 0002, 0037) averages the middle of the frame's histogram and puts that

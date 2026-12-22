@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); revises 0350 (its colour), 0223 (its polarised mirror)
 
+Summary: Fouled water is darker than her walls, and opaque water mirrors whole: the mirror is cut looked down on only as far as the water is seen through (`POLARISED_CLEAR`), and fouled water scatters half as much and absorbs half as much again, so the room shows in it; 31 of 32 blind
+
+Changes: revises 0350 (its colour), 0223 (its polarised mirror)
+
 ## Context
 
 Both reviewers of ADR 0350 named the same two faults in the fouled water it had just been given: it

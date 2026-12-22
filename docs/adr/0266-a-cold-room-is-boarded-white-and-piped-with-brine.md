@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-19)
 
+Summary: A cold room is boarded white and piped with brine: her provision rooms and refrigerated holds are named by `Says::Cold`, lined in white boards with no frame or rack showing, and banded with brine pipes under their deckheads; drawn only
+
 ## Context
 
 Her provision rooms aft on G deck (mutton, beef, fish, ice, milk and butter, bacon, poultry,

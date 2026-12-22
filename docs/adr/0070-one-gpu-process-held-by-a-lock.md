@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-10); revised by 0244, 0290 (a seat and three places, not one process)
 
+Summary: One GPU process at a time, held by a lock a dev build takes before its window (exit 3 if held)
+
 ## Context
 
 `CLAUDE.md` asks for at most one GPU process at a time: two games, or a game and `looks.py`,

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17); revised by 0179, 0185
 
+Summary: Her water meets her walls, and a pour hangs only where the water steps: pours held to the drawn face on both sides (`cut_to_drawn`), water drawn to walls and legs within 5 cm (`water_touch`), looks off the frame's side kept, walls wet a little over the mark
+
+Changes: revises 0055 (where a pour hangs), 0159 (its pours, the wet line) and 0171 (its edge at walls, looks off the frame)
+
 ## Context
 
 ADR 0171's reviewer named, as the most widespread fault left, that water met walls, legs and

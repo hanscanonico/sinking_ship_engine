@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0311
 
+Summary: A side stove in throws its water at a body on dry planks (`Currents::jet_on`): falling as it flies, by the share of the body it meets, taken as a wader takes a current, a brace toward it holding most; 1.1 m in half a second 2 m before the freighter's
+
+Changes: extends 0311
+
 ## Context
 
 A burst throws who stands before it as it goes (ADR 0311), once. The water then comes out of the

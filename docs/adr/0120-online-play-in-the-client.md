@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-12); amended 2026-12-12 twice; revised by 0144 (item 5: its rules asked of `Kind`)
 
+Summary: Online play in the client: one session polled on the window's thread across the screens (Online, Room, Joining), every way out said once on the Online screen, her sinking baked on a thread of its own (amended: was a slice a frame), the host's choices on the room screen and the room's time of day, the server's match stepped by `MatchLoop` as a runner's is (same HUD, feed, plates, results), Esc pausing nothing, no skip, no replay recorded; `--server`, `--online`, `--name`, `--start-at`
+
+Changes: revises 0118 item 9 (an online match is not recorded yet)
+
 ## Context
 
 ADR 0118 ported the reference's net layer (`game/net`, the server). The game itself still

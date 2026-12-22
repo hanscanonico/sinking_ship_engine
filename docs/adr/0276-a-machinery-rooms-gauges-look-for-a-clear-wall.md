@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A machinery room's gauges look for a clear wall: the gauge board and fire buckets were tried at one place of an after bulkhead with a room behind it, so 3 boards hung in the fleet's 24 engine and boiler rooms; each now looks along the room's sides (a bulkhead between rooms first; aft, then forward, then the others) for a place a wall backs, clear of doorways, glass, stairs, set-in boilers and machines
+
 ## Context
 
 An engine or boiler room owes a gauge board and a rack of fire buckets

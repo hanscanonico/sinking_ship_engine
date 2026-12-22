@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0066, 0100, 0250
 
+Summary: The sea is held out of her houses over the deck too, each closed cell out of the hull's boxes a dry box of its own: dragged under with their air, they showed the open sea across the room; the eye's own arms are lit by the space its eye is in, not its feet
+
+Changes: extends 0066, 0100, 0250
+
 ## Context
 
 The boxes the open sea is held off in ran along her hull, from keel to sheer. A house over her

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A lamp lights from no higher than its bulb: planned with no fittings, a lamp lit from 2.12 m over its floor, so under a lower deckhead from over its own bulb (290 lamps of the fleet), and the trawler's side passages and wheelhouse from a cell the sim leaves dark; it now lights from `ship_lamps::HEIGHT` or its bulb, whichever is lower
+
+Changes: extends 0259
+
 ## Context
 
 The game plans her lamps with no fittings (`ship_lamps::plan(layout, false)`): each lights

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-19)
 
+Summary: Her offices, chart room and Marconi room have a writing desk and its chair (`Plan::Office`, for a room `service_fittings::is_office` names), two where the floor is 12 m² or more; no new model (the Titanic: 14 desks and 14 chairs in 12 rooms, one bonus spot moved 0.15 m)
+
 ## Context
 
 The Titanic's offices, her chart room and her Marconi room were dressed with a rack of pigeon

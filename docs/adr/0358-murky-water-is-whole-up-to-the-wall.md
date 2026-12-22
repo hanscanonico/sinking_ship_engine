@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0353
 
+Summary: Murky water is whole up to the wall: looked through 25 cm further than it is there (`SILT_AT_WALLS`), a little shaded and its line better lit, so that it ends on an edge and not in a blur of the paint; a wall is told by `water_touch` at any depth, never by `lies`, which is nought in deep water; 30 of 32 blind
+
+Changes: extends 0353
+
 ## Context
 
 Every reviewer of the fouled water (ADR 0350 to 0357) named its line on the walls: a soft blur, no edge.

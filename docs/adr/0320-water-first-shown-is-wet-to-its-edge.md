@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0232
 
+Summary: Water first shown is wet to its edge at once (`Pool::steep`), not a column or so further each time it is drawn: a still draws until her pieces are built, as many times as the processor is busy, so `freighter-flooding` came out in a few states (0 or 3,082 pixels off); now one picture on 20 threads or 1, and the looks can be taken beside a soak
+
+Changes: extends 0232
+
 ## Context
 
 Water laps three columns ahead of its edge over a floor (ADR 0232), a column or so further

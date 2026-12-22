@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-21)
 
+Summary: Rooms burst under pressure: a side stove in by the sea or a flooded tank, a deck torn up by squeezed air, one a room; it strains first (spurting seams, groans, a chip), then throws who and what stands before it; never the cause of a sinking; laid by the `bursts` example, counted by `pressures`
+
+Changes: adds to 0146
+
 ## Context
 
 The owner asked for a pressure that acts on how water flows: "basically some room can explode and

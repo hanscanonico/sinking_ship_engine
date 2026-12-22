@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-17)
 
+Summary: Tips taught in a new player's own matches: one at a time until done (walk, jump, shove, held shove, brace, grab), swimming and climbing as they are needed; what is learned kept in the settings, a toggle in Controls; read from the snapshots (`shell::lessons`), the sim unchanged
+
 ## Context
 
 All a new player was told was one line of every key, gone 6 s after the countdown. Nothing said

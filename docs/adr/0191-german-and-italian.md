@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: German and Italian: two more catalogue pairs of the French pair's 1058 texts, written here by the model and not yet read by a speaker, places as "1." and "1º", and the tests that held French and Spanish holding all four
+
 ## Context
 
 The game spoke English, French and Spanish: the Godot game's three. A German or an Italian

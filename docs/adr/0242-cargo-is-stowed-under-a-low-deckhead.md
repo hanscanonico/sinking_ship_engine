@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: Cargo is stowed under a low deckhead: a slot of a hold's cargo was asked clear to 1.85 m with 0.1 m under the deckhead, so the Titanic's orlop, 1.94 m high, refused every slot and her baggage rooms and cargo holds stood empty; a slot is now asked clear as high as its deckhead allows, down to the least its fill stows (0.9 m for cargo, the bosun's stores and the mail), the fills keeping under it as they did (her `HoldDressing`: 613 to 858 pieces)
+
+Changes: revises 0046 (a slot's height follows its deckhead)
+
 ## Context
 
 Her working spaces are stowed along their walls (`HoldDressing`, ADR 0046): a hold's cargo in

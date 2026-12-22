@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22)
 
+Summary: The soak's `thrown` is what a tick moves a seat beyond its own way cut short by a wall or turned along one (`checks::beyond_its_way`), so a shoved seat a wall stops is none; every seat thrown is counted by its sort (alone or by a seat; swimming, on or off its feet, into or out of a swim), not a match's first twelve; 33,077 to 19,655 over the same 3,840 matches, earlier figures not comparable
+
+Changes: revises 0278; notes 0314, 0323
+
 ## Context
 
 The soak counts a seat thrown when a tick moves it more than 20 cm in her plane beyond its

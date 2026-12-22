@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); superseded in part by 0033; revised by 0048
 
+Summary: The sea filtered as a rough surface, and foaming where it meets her
+
 ## Context
 
 From outside and above, the sea's middle and far distance showed long bright streaks running

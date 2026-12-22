@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: A body's contacts are held to what a player feels: a probe (`bots` example `contacts`) walks seats from a grid over her floors into whatever holds them and counts the walks that snag, buzz, hop or end sunk in her; furniture that gives way strikes by its own speed, not a walker's (a bench pushed onto a wall threw its pusher back); a railing holds a body of any piece of its deck (`rail_near`; a round post at its end was tried and shut the trawler's side decks); a cornered body that made no headway rests (`corner_rest`); both rules off for the reference's goldens
+
+Changes: builds on 0110, 0255
+
 ## Context
 
 Nothing measured how a body meets her. The soak holds bots to ending their matches (ADR 0020),

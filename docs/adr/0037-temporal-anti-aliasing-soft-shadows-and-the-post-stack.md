@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-06); revised by 0096
 
+Summary: Temporal anti-aliasing, soft shadows and the post stack
+
+Changes: supersedes 0022's FXAA as the default; revises 0002's exposure meter
+
 ## Context
 
 The look is held to Unity HDRP's (ADR 0022's FXAA was the stopgap). FXAA works on the tonemapped

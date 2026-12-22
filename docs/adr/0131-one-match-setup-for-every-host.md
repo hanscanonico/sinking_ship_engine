@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13)
 
+Summary: One match setup for every host (`sim::match_setup`): the config with crowd mode from seats alone, a seat plan (bots, sources given, one wrapper for every bot, a profile), the bots' floors made through `Spread::each_of` (`JobSpread`'s pool, `net`'s `SideBySide`), her shapes `Warm::Ahead` with the rest handed back, `Whole` for a host with no thread to give it (the soak, the server's bake thread), `Cold` asked for; her sinking's bake left with the hosts
+
+Changes: revises 0005 item 2 and 0010 item 4 (the setup makes the bots, through the spread), 0020 and 0084 item 6 (the soak warms as the game does, the rest at once), 0118 (the server warms, and makes its bots side by side)
+
 ## Context
 
 Seven hosts made a match ready to step, each its own way: from choices to a config, her

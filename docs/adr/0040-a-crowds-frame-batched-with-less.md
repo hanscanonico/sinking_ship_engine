@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0047, 0063
 
+Summary: A crowd's frame batched with less
+
 ## Context
 
 Crowd mode (`last_one_dry --play --seats 128`, `PROFILE=1 SHOAL_PROFILE=passes`) on the RTX 5070

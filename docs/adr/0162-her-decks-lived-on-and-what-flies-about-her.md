@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-16); revised by 0280 (her wares are loose props)
 
+Summary: Her decks lived on, and what flies about her: a trade a ship (`ships.json`) says what lies by her walls and rails (`deck_life`: barrels, nets, luggage, steamer chairs, fenders, drawn only), what she flies (`flags`: ensign, house flag, signals, bunting, washing, woven each frame), her funnels' smoke (`plumes`) and gulls that take off from who comes near (`gulls`); planks each their own tone (`MaterialDesc::planking`); a funnel never taken for a ventilator
+
 ## Context
 
 Seen from outside or from her decks, every ship was clean and still: no flag, no smoke from a

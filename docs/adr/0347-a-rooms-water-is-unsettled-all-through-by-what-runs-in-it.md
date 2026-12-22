@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0312
 
+Summary: A room's water is unsettled all through by what runs in it: columns open to one another share the root mean square of their flow and stir (`unsettle`), so calm water near a pour ripples and a shut cabin's lies still; a wave breaks white from a slope of 0.45; 51 of 64 blind; foam's relief, the whole mirror and water parted by a swimmer tried and taken back
+
+Changes: extends 0312
+
 ## Context
 
 Reviewers named, in both versions of every round since ADR 0331, water that reads as a wet or

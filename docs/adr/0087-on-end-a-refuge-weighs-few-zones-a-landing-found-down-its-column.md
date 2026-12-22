@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11); revised by 0089
 
+Summary: On end, a bot reads less for the same answers: a refuge keeps the poses it looked at and marks down only a zone that could be it (`WalkGraph::lowest_under`), a landing is found down its column of levels (`LevelColumns`, `Surfaces::highest_scanned` the plain answer), wet platforms read by height alone, her deck areas summed once
+
+Changes: revises 0084 (a think on end and a swimmer's search, its "Not done": done)
+
 ## Context
 
 ADR 0084 left two costs a bots-only Titanic match pays every time once she stands on end

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-20)
 
+Summary: Her meat hangs from rails: her beef, mutton, meat, poultry and bacon stores (`Says::Meat`, `Stowage::Meat`) take a rail under the deckhead and carcasses in muslin on its hooks where a cargo's stack would stand, both models made here; drawn only
+
+Changes: extends 0266
+
 ## Context
 
 Her cold rooms are boarded white and piped with brine (ADR 0266), and what they held was

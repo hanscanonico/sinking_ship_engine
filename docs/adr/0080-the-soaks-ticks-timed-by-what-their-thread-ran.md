@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-10)
 
+Summary: The soak's ticks timed by what their thread ran (`Ran` in `soak.rs`: the thread's cycles on Windows, the wall elsewhere); a swimmer's edge asked whether it is a way out before the wall across the swim to it (`Surfaces::first_way_out`)
+
+Changes: revises 0020 (tick times: what the thread ran, not the wall)
+
 ## Context
 
 The quick soak (ADR 0020) reported, on every ship, a tick p50 of 0.3 ms, a p99 of 1–2 ms and a

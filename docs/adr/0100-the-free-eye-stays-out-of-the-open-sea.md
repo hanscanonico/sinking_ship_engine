@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-11)
 
+Summary: The free eye stays out of the open sea: flown by the keys, it is lifted back over the waves where her hull does not hold the sea off, and left alone inside her hull however deep; an eye a script placed stays where it was put
+
 ## Context
 
 A seat that is out, a watcher and a replay's viewer may fly a free eye (Tab or C; WASD, E up,

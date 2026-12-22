@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-20)
 
+Summary: Steady lowers the chance a bonus is knocked loose: a bonus kind's `loose_share` (Steady 0.5) in place of `keeps_held`; each bonus a shove would knock out of a holder's hands goes at its `loose_chance`, the product of its copies' shares (50 %, 25 %, 12.5 %), drawn from the shove's stream only under a whole chance; the reference's bonuses keep 1
+
+Changes: supersedes 0139
+
 ## Context
 
 Since ADR 0139, Steady took a whole count (`keeps_held` 1) off what a shove knocks out of its

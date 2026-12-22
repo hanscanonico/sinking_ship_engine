@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: Her shell lets no daylight through, and her side is its room's wall: every strip of her shell stands every point its station's line holds (`hull_drawing::Seams`), so no corner lies along a neighbour's plate edge and no pixel of the open air shows through from inside; a room's light box ending within 1.5 m of her shell is taken out to it, so her side is lit as its room and its panes are that room's
+
 ## Context
 
 The Titanic's swimming bath, shot along its length by day, showed its side wall blue and dotted

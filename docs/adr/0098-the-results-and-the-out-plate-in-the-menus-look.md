@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-11)
 
+Summary: The results and the out plate in the menus' look: the gold-rimmed plate, the serif title, her fate in italic on sand, the menus' buttons with the row's first in boot red; their tables stay in the HUD's sans
+
 ## Context
 
 The game has two looks from the Unity port's two style sheets: the menus' (a dark plate

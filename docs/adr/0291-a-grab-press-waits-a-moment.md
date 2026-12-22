@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A grab press waits a moment, takes what touches, and sees to the near edge: a press that reaches nothing still stands 0.3 s (`grab_buffer`, a seat's `grab_left`) and takes the first thing that comes within reach; a thing touching the body is in reach whichever way it faces (`grab_touching`); sight runs to a thing's near edge, so one against a wall is taken by what shows on this side. Of the owner's 263 presses that did nothing in a match, 132 were a step short, 24 at a thing behind them touching, 10 at a bonus against a wall
+
 ## Context
 
 The owner found that taking a thing struggles: the press takes time though they stand where

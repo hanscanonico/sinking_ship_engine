@@ -1,10 +1,10 @@
 # CLAUDE.md
 
 **Last One Dry on Shoal** — third version of the sinking-ship brawl, on an engine written here in Rust + wgpu, specialised in parallel agents. Before changing direction, find the
-decisions on the part you change: `python tools/adr.py find WORD...` prints the rows of the ADR
-index (`docs/adr/README.md`, 110 KB: read it by `find`, not whole) holding every word, with what
-revised them; then read those ADRs. Record a new decision as the ADR numbered by `python
-tools/adr.py next` and add its line to the index.
+decisions on the part you change: `python tools/adr.py find WORD...` prints the summary
+of every ADR holding every word, with what revised it; then read those ADRs. Record a new
+decision as the ADR numbered by `python tools/adr.py next`, with its `Status:` and `Summary:`
+lines (`docs/adr/README.md`): there is no index to add it to (ADR 0364).
 
 Its words are in `GLOSSARY.md` (seat, dry, out, her, piece, cell, the soak, the looks): write
 code, data, ADRs and commits in them, and add a word there when a change settles one.

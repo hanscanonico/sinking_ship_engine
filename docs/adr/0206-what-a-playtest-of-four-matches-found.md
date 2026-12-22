@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: What a playtest of four matches found: the lurch's chip only in its last 5 s (`SinkSchedule::lurch_in`; the bots' warning unchanged), a language change makes the HUD again at once even paused, the results and logbook read the HUD's clock (`MatchStats::on_clock`: the countdown in), `--help`'s crowd is 64 to 128 seats
+
 ## Context
 
 Four matches were played by script and bot, each on a different ship and time of day (steamer,

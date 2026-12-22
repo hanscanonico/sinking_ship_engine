@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0060, 0176
 
+Summary: The match heard across its two threads
+
 ## Context
 
 The Unity game's MatchAudio plans each step's cues with CuePlanner on the step, and reads the

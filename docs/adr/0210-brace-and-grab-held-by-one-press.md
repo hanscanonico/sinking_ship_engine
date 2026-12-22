@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: Brace and grab held by one press: a Controls setting latches the two between the hands and the seat's wish (`bindings::Latch`), the sim given what a held key would give; let go at a match's start and when the eye leaves the seat; a settings title said on one line, smaller where too long; a playtest's state says the seat's `buttons`
+
 ## Context
 
 A seat braces for as long as its key is down, and hangs from a steep deck for as long as grab

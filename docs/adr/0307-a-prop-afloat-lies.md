@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-21)
 
+Summary: A slender prop the water lifts lies over the way her slope pulls it, clear of bodies as a struck one (0305), floats by the height it lies and is drawn lying afloat: a chair floats awash on its side, not upright half out of the water
+
 ## Context
 
 A chair goes over when struck (ADR 0302) and as she lists (ADR 0304). The water that

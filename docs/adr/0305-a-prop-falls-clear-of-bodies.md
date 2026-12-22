@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-21)
 
+Summary: A prop goes over where it throws no body, or stands: about its feet (the box lies ahead, what struck it never under it), else about its head; a place is taken when the box, a tick on, is over 5 cm into her, a prop or a body; held up only with a body within 2.5 m; one slowed by a strike stands; the contact probe 1,667 findings back to 476
+
 ## Context
 
 ADR 0302 and 0304 lay a light, slender prop over in the box it lies in, on the tick it

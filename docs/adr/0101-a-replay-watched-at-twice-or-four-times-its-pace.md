@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11); revised by 0132
 
+Summary: A replay watched at twice or four times its pace: the match thread's pace may change as it runs (`Ticking::set_pace`), and a replay's plate has a button that says it and steps through 1×, 2×, 4×
+
+Changes: revises 0019 (a replay was stepped at 1× only)
+
 ## Context
 
 ADR 0019 steps a replay on the match thread at 1×, with Pause and Back on its plate and

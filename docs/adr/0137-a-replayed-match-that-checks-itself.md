@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13)
 
+Summary: A replayed match that opens, steps, seeks and checks itself (`sim::replayed`): `Replay::open` (or `read`) a playable replay or why not, `play(warm)` / `play_on(setup)` through `MatchSetup::given`, a `ReplayedMatch` held to its checkpoints at every step; `of_log` for a log alone held to where it stood (the soak, the tests); `seek` forward from where it stands, back from a keyframe (the runner's own snapshot and the digest then); `ReplayTimeline` over it; the client, `replay_check`, the soak and the tests moved onto it
+
+Changes: revises 0019 item 1 (the client steps a replay through `sim::replayed`), 0057 item 2 (`ReplayCheck` inside the replayed match), 0127 item 1 (`Order::Replay` carries an opened `Replay`)
+
 ## Context
 
 A replay is the match its choices make, every seat fed its log (ADR 0019), held to the digest's

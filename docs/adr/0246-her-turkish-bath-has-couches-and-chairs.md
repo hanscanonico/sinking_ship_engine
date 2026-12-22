@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-19)
 
+Summary: Her Turkish bath's floors are furnished (`Plan::Turkish`), with no new model: couches and two armchairs in the cooling room by its size, armchairs in the hot and temperate rooms, a bench in the steam room where one fits, a couch and a basin in each shampooing room; its lobbies stay clear (the Titanic: 15 boxes more)
+
 ## Context
 
 The Titanic's Turkish bath has its walls (a Moorish dado, a frieze, niches, lanterns:

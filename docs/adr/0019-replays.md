@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0062, 0101, 0127, 0137
 
+Summary: Replays recorded, listed and watched
+
 ## Context
 
 Playtesting found the menu's Replays doing nothing and the results never offering Watch

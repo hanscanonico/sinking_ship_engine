@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-20)
 
+Summary: The splash stood in the middle: its wordmark, tagline and loader drawn as one block, at most half the window wide and half high, a little over its middle
+
+Changes: revises 0091 (the corner), 0147 (the loader's place)
+
 ## Context
 
 ADR 0091 drew the window's first picture as the menu's top left corner, cut to the wordmark,

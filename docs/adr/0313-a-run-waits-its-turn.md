@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-21)
 
+Summary: `--wait S`: a scripted run that finds no place on the GPU looks again for S seconds before exit 3, with `--alone` too; `adr.py next` counts the numbers other worktrees cite before their ADR is written; the `dev` profile keeps line tables only (a test's exe 48 MB, not 154)
+
+Changes: extends 0290 (exit 3), 0119 (`next`)
+
 ## Context
 
 Three frictions between sessions side by side, seen on 2026-12-21:

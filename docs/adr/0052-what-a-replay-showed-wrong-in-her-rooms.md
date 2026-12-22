@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-07); revised by 0138
 
+Summary: What a replay showed wrong in her rooms
+
+Changes: revises 0036 (SSR fade, the contact lamp near the eye)
+
 ## Context
 
 The owner's last match (Titanic, 8 seats, seed 1755139545, 16:48, "the sea won"), watched

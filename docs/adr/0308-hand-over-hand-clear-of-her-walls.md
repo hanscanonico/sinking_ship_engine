@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-21)
 
+Summary: A seat hand over hand on her deck takes no step that leaves its body in her wall (only its middle was held: it went in a radius and was thrown out letting go), and the eye ducks on under less than a crawl's room, to `SQUEEZED_EYE` 0.25 m; eyes in a solid 78 to 16 over 1,920 matches
+
 ## Context
 
 The soak checks every seat's eye against her solids each tick (ADR 0054, 0079). Over 1,920

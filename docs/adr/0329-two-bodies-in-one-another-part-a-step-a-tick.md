@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22)
 
+Summary: Two bodies in one another part at once by what their own speeds closed, and by 0.1 m a seat a tick (`Movement::PART_STEP`; ours only) for the rest, where the whole overlap parted in one tick; seats thrown 19,655 to 14,101 over 3,840 matches, those on their feet by a seat 6,485 to 2,496
+
+Changes: extends 0324
+
 ## Context
 
 ADR 0324 counted every seat thrown by its sort. The largest sort, a third of them all, was a

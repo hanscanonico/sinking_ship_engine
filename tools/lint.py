@@ -13,7 +13,7 @@ not installed is skipped, or fails with --strict (CI). The programs: tools/requi
   links     the Markdown's links to files here, by lychee (offline)
   layers    no engine crate (shoal/*) depends on a game crate (game/*)
   unused    no dependency a crate does not use, by cargo-machete
-  adrs      the ADRs' numbers: each once, each in the index, each one cited there (tools/adr.py)
+  adrs      the ADRs' numbers: each once, each with its status and summary, each one cited there (tools/adr.py)
 """
 
 import json

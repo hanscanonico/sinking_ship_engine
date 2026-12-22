@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17)
 
+Summary: Her loose furniture drawn, her tables laid, her pictures painted: the saloons' 590 loose tables and chairs and the fleet's cargo crates drawn where the match has them, china, silver and flowers on every table, eight seascapes painted from the game's own ships in gilt frames, a woven Axminster carpet
+
+Changes: brings back what 0156 took out (loose props)
+
 ## Context
 
 The match has 118 dining tables and 472 chairs loose in the Titanic's saloons and restaurant, and

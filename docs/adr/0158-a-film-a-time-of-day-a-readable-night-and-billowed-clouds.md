@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-16); revised by 0175 (warmth taken off before the film, the clouds' light)
 
+Summary: A film a time of day, a readable night and billowed clouds: a grade for afternoon, dusk and night; the day's eye EV 0 to 13.6; the night sky six times the true airglow and blue, less fog glow, panes of 3 nits, lamps of 3400 K; rough faces mirror no light over 3 (the blots beside her lamps); the eye's fill wraps; the clouds' faces worn by a wrapping 64³ billow picture; less light through skin, panelling less red
+
+Changes: revises 0036 (a cap on rough reflections), 0039 (light through skin), 0042 (the night's sky, panes and lamps), 0078 (the clouds' faces)
+
 ## Context
 
 Filmed across a match, by day her white paint read beige and a room with its lamps out was

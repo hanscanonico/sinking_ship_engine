@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13)
 
+Summary: The server's capacity measured on the mini PC with `crowd` (bots, not players, cost the server; 16 bot-heavy rooms take half the beat; a titanic room 6.4 ms and 120 MB): mimalloc on Linux (glibc kept closed rooms' memory and swapped), the container at 1.5 GB, `heavy_ships`/`max_heavy_rooms` (titanic, 2) refusing a START BUSY, the proxy at 8 connections an address
+
+Changes: revises 0118 (the container's memory, the per-address limit)
+
 ## Context
 
 ADR 0118 put the server on the owner's mini PC (an i5-12600H, in a container of 2 CPUs and

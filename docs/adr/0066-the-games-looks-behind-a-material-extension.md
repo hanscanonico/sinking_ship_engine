@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-09)
 
+Summary: The game's looks behind a material extension (her livery moved to the client); the sea's dry boxes and the hull afloat named as Shoal's
+
+Changes: revises 0038 (the livery the game's, its block apart from the material's uniform), 0061 (a file the caller's extension replaces), 0063 (`RendererConfig::material_extension`), 0017 (`DryHold` named `DryBox`)
+
 ## Context
 
 A review of the engine boundary found the game's concepts baked into Shoal. `shoal_render`

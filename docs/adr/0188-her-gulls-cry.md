@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: Her gulls cry: each wheeling gull now and then from where it flies, by the sea's clock alone (`gulls::Wheel::cries`), and one put up from her rail as it goes; three synthesised cries, played as the client's own cue kind
+
 ## Context
 
 ADR 0182 held that what is seen is heard. Her gulls were the exception left: up to twelve wheel

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11); revised by 0087 and 0131 (item 6: the soak warms ahead, the rest at once)
 
+Summary: A frame's first readers: a copy shares its lists whole (`SpatialIndex`, the walk graph), one map of her cells per piece and frame, a chain that looks only where the point is, her cells read ahead and brief frames met by the warmer, the soak warmed as the game is (`--cold`), a stock let go of with its match
+
+Changes: revises 0020 (the soak builds her shapes ahead; its replay stays cold), 0060 (the warmer reads each tick of a stride she changes in; a stock let go of), 0067 (her cells primed in the warmer, faster column lookups: both done)
+
 ## Context
 
 The soak reported single ticks of 0.2–0.6 s on the Titanic, "shortly after she parts". Timed

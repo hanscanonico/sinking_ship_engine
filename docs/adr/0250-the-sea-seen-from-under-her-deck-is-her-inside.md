@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: The sea seen from under her deck is her inside: a point of the sea in one of her dry boxes, seen from below by an eye in one, is not drawn whatever the sea mask says (the barque's companionway showed the sea's underside across its hatch)
+
+Changes: revises 0017 (the sea held off only where the mask says her inside)
+
 ## Context
 
 ADR 0017 holds the sea off only where two things are true: the pixel's nearest surface is her

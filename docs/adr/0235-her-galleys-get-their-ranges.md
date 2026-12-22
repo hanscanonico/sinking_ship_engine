@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: Her galleys get their ranges: the furnisher gives a galley a range (`range_bay`, 2.4 m) to each 30 m² and a counter to each 15 m² along its walls, and a galley 6 m or more across ranges standing free along its middle (up to 6 m long, rows 4 m apart, found as any piece against a wall of no thickness); a scullery and the galley's store get counters; the check asks no range of a scullery or store and no oven of the bakers' bedrooms; the Titanic refurnished, 13 ranges and 20 counters more, her findings 288 → 280
+
+Changes: revises 0134 (a galley's plan; a piece standing free), 0148 (what a galley and a bakery are)
+
 ## Context
 
 Every galley on the Titanic was an empty tiled room: her first-class galley, 190 m² of bare

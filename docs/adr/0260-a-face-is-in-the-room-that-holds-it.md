@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: A face is in the room that holds it: among her rooms' boxes one that holds a point comes before one that only reaches it by its 0.3 m margin, whatever their decks (the squash court's upper walls took the light of F deck's passages beyond them, lilac by day); and a court's line lies on the wall as it stands at the line's height, runs its whole side and takes a trunk's face for a wall (its lines lay inside its walls, its back had none)
+
+Changes: revises 0072 (the higher deck first among every box reaching the point)
+
 ## Context
 
 The Titanic's squash court is two decks high: its floor on G deck, its deckhead E deck's.

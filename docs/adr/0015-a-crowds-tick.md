@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06)
 
+Summary: A crowd's tick: the bots' work cut, never their thinking
+
 ## Context
 
 On a 128-seat Titanic (ADR 0006) the CPU benchmark gave a tick median of 12.3 ms and a p99 of

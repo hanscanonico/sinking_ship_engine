@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-19)
 
+Summary: Her galleries over her engines are machinery spaces: the Titanic's switchboard platform, CO2 evaporator room and brine pump room, a hold and two steerage rooms by their shape, are engine rooms by their name (plated, piped, grated as a gallery over machinery is), and the platform holds her main switchboard, a panel made here stood side by side down its longest clear wall; drawn only
+
 ## Context
 
 A room's kind comes from its name, and where its name says nothing, from its shape

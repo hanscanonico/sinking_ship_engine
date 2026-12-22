@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-05); revised by 0017, 0036, 0045, 0152
 
+Summary: Interiors: rendering layers and one room probe
+
 ## Context
 
 A ship's rooms are lit by her lamps and what comes down a hatch, not by the sky: the

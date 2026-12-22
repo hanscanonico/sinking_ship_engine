@@ -1,6 +1,8 @@
 # 0148 — Her rooms checked for sense
 
-Status: accepted (2026-12-14); revised by 0151 (a doorway led to a piece)
+Status: accepted (2026-12-14); revised by 0151 (a doorway led to a piece), 0235, 0236, 0237
+
+Summary: Her rooms checked for sense: `drawing::room_check` reads each room as the game draws it (the walk graph's portals, her framed doorways and leaves, her solid pieces, every family's parts filed under the floor below them) and holds it to eleven named rules (`no_way_in`, `cut_off`, `no_door`, `doorway_blocked`, `pieces_overlap`, `faces_a_wall`, `out_of_place`, `closets_side_by_side`, `desk_without_chair`, `table_without_seats`, `missing`); `examples/rooms.rs` runs it over the fleet into `rooms-out/` (`--rule`, `--room`, `--show`), ending on "rooms: CLEAN" or "N findings"; not held in CI yet: 1,000 findings, 993 on the Titanic
 
 ## Context
 

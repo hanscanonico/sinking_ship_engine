@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-07); revised by 0063, 0085, 0328
 
+Summary: Levels of detail, and a depth chain for the shadows
+
 ## Context
 
 Crowd mode (128 seats) on the owner's GPU, timed by ADR 0050: the GPU is busy 13.6 of 14.3 ms,

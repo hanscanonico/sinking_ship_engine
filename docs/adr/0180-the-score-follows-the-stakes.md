@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17); revised by 0351
 
+Summary: The score follows the stakes: three layers made in the tune's key and tempo, brought in on the bar by the strike, the seats gone out, the sea at your feet and the brawl round you (`sound::score`); what lasts grows familiar, the last two never do
+
+Changes: adds to 0008
+
 ## Context
 
 One tune looped under every match at one level, whatever happened: the last two on a sinking bow

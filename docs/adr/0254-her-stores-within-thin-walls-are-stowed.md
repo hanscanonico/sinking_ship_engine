@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-19)
 
+Summary: Her stores within thin walls are stowed: the search for doorways leaves out a side's last 10 cm (a 6 cm wall ends at its corner) and counts a wall up to 20 cm behind the side's face (a pier stands proud); the Titanic's G deck provision stores, bare till now, hold crates and sacks (rooms with goods 153 to 169, placements 858 to 1,280), the steamer's aft stores 10 pieces for 4; drawn only
+
+Changes: revises 0046 (what is a doorway)
+
 ## Context
 
 Her working spaces are stowed along their walls, clear of their doorways (ADR 0046): a

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-21)
 
+Summary: A bot walking nowhere for 3 s with a prop against it jumps at a thing low enough to land on (ADR 0300), and a bot on a hatch's or crate's top steps down heedless of its edge: the steamer's alley beside her hatch held 22 of her 52 stuck bots, now 3
+
 ## Context
 
 On the steamer, the two crates on her hatch slide off it as she heels, into the alley a

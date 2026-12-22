@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06)
 
+Summary: What hangs aboard swings with her
+
 ## Context
 
 She heaves, lists, trims and lurches as she sinks, a piece at a time once she breaks, and what

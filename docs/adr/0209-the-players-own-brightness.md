@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: The player's own brightness: a slider in Settings → Graphics, a stop either way in tenths, added to the meter's compensation with its limits and the night's hold moved alike (`applied::exposure`), read each frame; at 0 nothing changes
+
 ## Context
 
 The frame is exposed by a meter (ADR 0002), within limits each time of day sets (ADR 0042) and,

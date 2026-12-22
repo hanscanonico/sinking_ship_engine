@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0321
 
+Summary: Soaks and probes may use any core: Windows kept them to the slow cores at times (a soak's 57 s against 15.6), so `shoal_jobs::give_way` (that throttling off, priority below normal) starts the soak, `contacts` and the like; benchmarks `on_any_core` alone; the game played by hand as it was
+
+Changes: extends 0321
+
 ## Context
 
 Windows may keep a process with no window shown to the slow cores (ADR 0321). What the sessions

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-18)
 
+Summary: Sound for the night, for one ear, and none behind another window: night mode squeezes the mix before the volume (`shoal_audio::Squeeze`), mono places nothing to a side and gives both their mean, the master at nothing while unfocused
+
+Changes: adds to 0176
+
 ## Context
 
 The game had three volumes and no other say in how it is heard. Its mix runs from a quiet sea to

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-05); revised by 0037
 
+Summary: Physical light units, pre-exposure and automatic exposure
+
 ## Context
 
 The Unity version lights her rooms with 1912 filament lamps in physical units (900 lm,

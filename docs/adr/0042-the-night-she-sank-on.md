@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); amended 2026-12-07; revised by 0095, 0099, 0126, 0158, 0167, 0168
 
+Summary: The night she sank on
+
 ## Context
 
 The Titanic sank at 02:20 on a moonless, starlit, flat-calm night with her lights burning until

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A body on a stair ducks under no rail of that stair: her stairs' handrails are boxes hung a head over the deck below, and a body low on the stair leaned out under them (the deck beside it a floor to duck onto) until, a step higher, the rail threw it back 0.2 to 0.4 m; standing on a stair it now meets that stair's rail by its end; the rails lowered or lengthened in her data stuck twice the bots and closed ways
+
 ## Context
 
 An open stair's handrails are, to the sim, thin boxes stepped down its side, their undersides

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-13); revised by 0310, 0315
 
+Summary: Worktrees swept once merged: `tools/worktrees.py` lists them and `prune --yes` removes one with nothing uncommitted, its HEAD on origin/main and git idle 2 h (its `target/` and branch with it), and stray folders; a session removes its own once its PR is merged; the ADR index merges by union (`.gitattributes`), `adr.py check` finding a row kept twice
+
 ## Context
 
 Sessions and their sub-agents each work in a worktree (ADR 0115). A survey on 2026-12-13

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11); revised by 0356
 
+Summary: Scrambling up steep faces, and catching railings and deck edges: Grab held on a face between the stand limit and the brace's hold (lower in water) goes any way at 0.9 m/s easing to 0.25 m/s, spending 8 stamina a second; a Grab press falling or sliding catches a railing or open deck edge in reach and hangs by it (hand over hand 0.6 m/s, pull up onto the deck by pressing onto it or Jump, Grab lets go, 6 stamina a second, a shove knocks it off); the bots use both; `scramble_and_hang` off for the reference's goldens
+
+Changes: revises 0059 (the sim's rules part from the reference's behind a switch the Unity goldens turn off)
+
 ## Context
 
 The owner's replays (the "more items" spec, Q10) end with minutes on decks of 25–45°: under the

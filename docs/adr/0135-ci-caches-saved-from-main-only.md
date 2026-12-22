@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-13); revised by 0310, 0354
 
+Summary: CI's caches saved from main only (`save-if`, `actions/cache/restore` on every run and `save` on main), one LFS copy for both systems (`enableCrossOsArchive`); the merged pull requests' caches and main's superseded keys deleted once
+
 ## Context
 
 GitHub Actions keeps 10 GB of caches per repository. Past that it evicts the least recently

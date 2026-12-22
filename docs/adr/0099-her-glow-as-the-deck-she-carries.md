@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11)
 
+Summary: Her glow as the deck she carries: a ship's long glow at night is the Titanic's a metre times her deck a metre over the Titanic's (`dusk::GLOW_FLOOR`), so a tug or a steamer seen from outside, and in the night's menu, is a lit ship on a starlit sea and not lost in her own haze
+
+Changes: revises 0042 (the glow was the Titanic's a metre for every ship)
+
 ## Context
 
 ADR 0042 gave a lit ship a long glow at night: one line of light down her length that lights

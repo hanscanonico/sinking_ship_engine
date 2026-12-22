@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A pilothouse is a helm by its name: "pilothouse" names a helm as "wheelhouse" does, so the freighter's, too wide to be one by shape, is panelled and holds her wheel; drawn only
+
 ## Context
 
 A room named "wheelhouse" is a helm: panelled in teak, a wheel before its forward windows, a

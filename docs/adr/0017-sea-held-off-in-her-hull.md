@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-06); revised by 0066, 0250
 
+Summary: The sea held off only inside her hull
+
+Changes: revises 0004 item 3 (the sea held off only inside her hull)
+
 ## Context
 
 The depth prepass writes a mask where the nearest surface is drawn on `LAYER_NO_SEA` (her

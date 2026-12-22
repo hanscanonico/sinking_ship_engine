@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11)
 
+Summary: The first ship prepared as the window is made: the flow made before the window, her drawing's CPU half begun there (`Her::prepare_ahead`, the Titanic shown a second sooner), and one fleet, the menu's ships the flow's kept ones, so a ship's file is read once
+
+Changes: revises 0060 (her drawing's task begun before there is a renderer; the flow made before the window)
+
 ## Context
 
 The game's start is a window and its renderer (3.4 to 3.7 s on the laptop: every pipeline

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-10)
 
+Summary: A bounce ray brings back no more than a lit wall: `GI_BRIGHTEST` (four times white) caps what one ray of the screen's bounce (ADR 0036) reads, so a lamp's glass no longer blotches the wall, planks and boats round it at night
+
+Changes: revises 0036 (what one ray of the bounce may bring back)
+
 ## Context
 
 At night the Titanic's boat deck was blotched round her door lamps: blocky pale patches on

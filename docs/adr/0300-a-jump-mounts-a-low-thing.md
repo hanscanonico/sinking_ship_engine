@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-21)
 
+Summary: A jumper with no floor a step under it and one a body's radius the way its stick goes steers as on its feet (`mount_control`), so a jump at a hatch or a crate lands on it from standing against it; in the air elsewhere as before
+
 ## Context
 
 A jump rises 0.9 m, and her hatches, crates and coamings are 0.5 to 0.8 m high: the fleet

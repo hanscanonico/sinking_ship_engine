@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: Sound captions: with the setting on, each positional cue that reaches the ears is a line of words low on the right (`sound::captions`), its chevron pointing at the sound as the view turns; what the eyes tell is told only from out of sight
+
 ## Context
 
 Much of what a match tells comes by ear alone: steps closing from behind, a shove swung out of

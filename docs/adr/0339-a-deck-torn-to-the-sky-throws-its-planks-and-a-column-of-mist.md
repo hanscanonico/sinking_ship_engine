@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); revises 0311, 0322
 
+Summary: A deck torn open to the sky throws `BurstLook`'s planks and blast alone, no boxes, dots or lumps of dust; trapped air throws twice the mist of water, quicker and in a tighter cone; a bonus lost on a ship on end falls from where its seat stands
+
+Changes: revises 0311, 0322
+
 ## Context
 
 ADR 0322 gave a room bursting inside her its own planks and blast, and left a deck torn open to

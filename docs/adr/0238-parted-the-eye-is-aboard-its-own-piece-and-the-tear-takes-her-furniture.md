@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-19)
 
+Summary: Parted, the eye is aboard its own piece, and the tear takes her furniture: her far fittings, lights, mirrors and what swings are given the matrix of the piece the eye is on (`Placed::aboard`), not her whole ship's, which follows one piece alone once she parts (the bow's stairs, doors and furniture went undrawn round an eye on it); a loose prop over the tear between two pieces is lost at once, where no piece stepped it and it hung in the air; `replay_check --dump-at` tells her pieces, each seat's height over the sea and the props near a seat
+
 ## Context
 
 The owner played a Titanic match to its end on her bow (seed 797062865, 16 seats, 11:07) and

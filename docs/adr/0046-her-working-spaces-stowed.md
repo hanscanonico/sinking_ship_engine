@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-07); revised by 0242, 0254
 
+Summary: Her working spaces stowed
+
 ## Context
 
 Her working spaces were bare boxes. The trawler's fish hold (looks `trawler-hold`) was an empty

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-21)
 
+Summary: A bot walking from her low side on a lurch's warning stands once it has stayed 3 s within a body's radius of one place, where it pushed at a wall the whole warning (the steamer's pocket between a stairwell's rail and her bridge stair)
+
 ## Context
 
 Warned of a lurch, a bot within `ride_margin_m` of a drop on her low side walks straight

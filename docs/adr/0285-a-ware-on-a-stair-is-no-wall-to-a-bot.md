@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-20)
 
+Summary: What a body pushes aside is no wall to a bot when it lies on a stair: a prop that gives way, on a stair, is not stood in the bots' floors, so a ware pushed onto a stair no longer shuts it to every bot (the trawler's bots stuck 33 times against 17 before her wares); on a deck it stays a wall
+
+Changes: builds on 0280
+
 ## Context
 
 The bots' floors stand every solid prop as her cargo is stood: a top with sides, a wall to

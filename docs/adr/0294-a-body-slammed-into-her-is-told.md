@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A body slammed into her is told, heard and felt: `Slammed` for a body sent by a hit that loses `slam_speed` (4 m/s) into her walls or railings in a tick; a landing's thud, its dust, a blow on the pad and a short shake of the view; no body moves otherwise, and the reference's rules tell of none
+
 ## Context
 
 A shove sends a body at 8 m/s, a charged one at 11, and most of her is within four metres of

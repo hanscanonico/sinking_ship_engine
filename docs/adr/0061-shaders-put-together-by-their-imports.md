@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-09); revised by 0066
 
+Summary: Her shaders put together by their imports
+
 ## Context
 
 The renderer's WGSL modules were joined in Rust: `pbr_source()` concatenated 13 files, `shader()`

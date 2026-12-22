@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-12)
 
+Summary: A band a power, and the Finder's arrows and rows: a glowing band round the chest for every kind held, deeper for copies, closer and thinner for many; the seat looked through, holding N Finders, shown an arrow through walls to its N nearest bonuses, and over every other seat within 30 m a row of the badges of what it carries; the powers' feed lines where the own seat is in them; a playtest's `give`
+
+Changes: revises 0109 (what a player is shown of the Finder)
+
 ## Context
 
 The owner asked (spec "more items", Q15, Q17) for a glow on every player for each power it

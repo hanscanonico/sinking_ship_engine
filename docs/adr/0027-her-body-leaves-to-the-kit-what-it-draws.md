@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0141
 
+Summary: Her body leaves to the kit what the kit draws
+
 ## Context
 
 Her body (`ShipDrawing::body` through `Bodywork`) draws her blockers as boxes, and can leave

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); superseded in part by 0049
 
+Summary: The berg carved at load, and its ice drawn in the fragment stage
+
 ## Context
 
 The iceberg she strikes and its growlers (`iceberg`, `iceberg_planner`) are drawn from the

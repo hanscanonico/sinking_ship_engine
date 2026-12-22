@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-18); revised by 0223
 
+Summary: Her water is clearer, and a film carries no foam: murk blurring half as wide (`WATER_MURK_PX`), foam clouding the water under it less (`MILK_MOST`), no foam on water under 1.5 cm on a floor and all of it from 9 cm (`FOAM_FILM_DEEP`), the shader only; four ways of ending her water and caustics tried and taken back
+
+Changes: revises 0169 items 1 and 4 (the milk under foam, the murk's blur)
+
 ## Context
 
 After ADR 0197 four more changes to how her water ends were filmed and shown blind beside it: a

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-20)
 
+Summary: What is drawn of a seat eases after a throw: the eye and each figure keep their place as the sim moves a seat 10 cm to 1.5 m across its floor beyond its speed (`view::throw`), and ease after it in 0.15 s (`view::ThrowEase`, one with the step's). Her contacts stay whole or nothing: a deck's edge holding by less over a stair was tried and bared the next wall's corner
+
 ## Context
 
 The sim holds a body out of her solids and out of other bodies by moving it there within the

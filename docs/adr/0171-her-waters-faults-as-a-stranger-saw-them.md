@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-17); revised by 0172, 0179
 
+Summary: Her water's faults as a stranger saw them: the decks' water laid far to near, water on under open stairs, reflections without holes, clouds soft in a rough sea, a pocket lit from under, drops shaded by thickness, murk with specks, foam gathered
+
+Changes: revises 0028 (a pocket's glow; order within a mesh), 0159 (under stairs), 0161 (the murk), 0167 (the sky mirrored), 0169 (foam, small pours) and 0170 (drops; what it said of falls)
+
 ## Context
 
 Four rounds on the water (ADR 0167 to 0170) were judged by whoever had made them. Twelve stills

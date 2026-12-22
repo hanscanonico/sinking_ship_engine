@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0131 (item 4: `MatchSetup` builds the prototype before the copies)
 
+Summary: Her decks' walk graph is built once; each bot gets a copy
+
 ## Context
 
 Every bot has floors of its own (ADR 0005), and those floors start with a walk graph of her

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-09); revised by 0077, 0159, 0169, 0172
 
+Summary: Her water drawn as it flows: a flow map, the sim's currents and pours that land
+
+Changes: replaces 0028's (and 0016's) opaque pours; revises 0028 item 2's order
+
 ## Context
 
 The owner saw the water inside her as "Minecraft water". The flat sheet of each flooded cell

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06)
 
+Summary: Figures carried over their clips
+
 ## Context
 
 The other seats' figures were Unity's `SeatFigure` ported as it was: each clip's weight moved in

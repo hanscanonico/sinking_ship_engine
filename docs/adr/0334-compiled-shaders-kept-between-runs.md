@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); revises 0093, extends 0053
 
+Summary: Compiled shaders kept between runs under DX12, in `%APPDATA%\LastOneDry\shaders`, shared by every worktree: the executable stands in for `dxcompiler.dll` (`shoal_render::shaders_kept`) and calls DXC only for a shader not on disk (the tug's shot 3 to 4.5 s against 9 to 22 on a busy machine); pipelines compiled side by side on DX12 too
+
+Changes: revises 0093 (DX12 in turn), extends 0053
+
 ## Context
 
 Under DX12 every start compiles its 80 or so shaders again: wgpu keeps them in memory only, and

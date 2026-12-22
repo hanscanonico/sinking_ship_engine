@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-13); revised by 0132, 0137, 0144 (item 2: the flow's `online` folded into its match's value)
 
+Summary: One match start in the client (`match_start`): an `Order` (played or watched, a replay at a moment, a server's match) made through `MatchSetup` off the window, polled until it hands back a `Made` finished in one order and started on its thread; a match's `Kind` answers what it may do (pause, pace, skip, record, its speed); `--at` read once (`At::argued`); `MatchLoop`'s six begins and `MatchView`'s stash gone; shots and the tests start matches the same way
+
+Changes: revises 0060 item 1 (the match's start a part of its own), 0019 (a replay ordered, not begun by `MatchLoop`)
+
 ## Context
 
 ADR 0131 made every host's match through `MatchSetup`. In the client, what was left of starting

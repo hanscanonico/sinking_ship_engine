@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22)
 
+Summary: The HUD's brass made again, warm and dark-lipped; the dial's zones are the rules' angles (amber from `grip_angle_deg`, red from `stand_limit_deg`), a test holding the picture to them; the hull is its needle, the steep ring in the bezel's groove; a gauge is a sight glass whose fill is its true share, its quarters marked; six bonuses' icons redrawn to read at 14 px
+
+Changes: revises 0174
+
 ## Context
 
 The owner asked for all the art made in Blender to be made better; this is the HUD's (ADR 0174).

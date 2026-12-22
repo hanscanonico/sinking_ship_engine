@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: A photo mode under the pause: where the pause holds the match, the eye flies free with the HUD off (`State::Photo`, `client::photo`), the wheel zooms the lens, and Space saves the frame with nothing over it to `photos/` beside the settings
+
 ## Context
 
 She is worth looking at as she goes down, and the only way to keep a picture of it was the

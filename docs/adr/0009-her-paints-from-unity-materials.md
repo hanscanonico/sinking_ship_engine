@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0026, 0038
 
+Summary: Her paints as Unity's materials, baked from their pictures
+
 ## Context
 
 Her body (`body.rs`: hull, decks, houses, rooms, stairs, trim) was drawn in flat colours, one

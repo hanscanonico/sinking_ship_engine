@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-12; the owner's decisions of a grilling session the same day); amended twice 2026-12-12; revised by 0120 (item 9: an online match is not recorded yet); revised by 0129 (the container's memory, the proxy's limit per address); revised by 0130 (snapshots told against one the client holds); revised by 0131 (the server warms her shapes, its bots made side by side)
 
+Summary: Online play: the reference's server-authoritative net layer ported (`game/net`, `game/server`, `shoal_net`'s Transport): private rooms by code and quick games filled with bots, 2–8 players, a dropped seat to a bot, prediction of the own seat, same build and data required, served from the mini PC over WebSocket
+
+Changes: revises 0001 item 8 (online play comes)
+
 ## Context
 
 ADR 0001 item 8 left online play out of the first release and kept the `InputFrame` boundary

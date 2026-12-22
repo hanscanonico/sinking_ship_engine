@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-13)
 
+Summary: A debug view of the frame's buffers: `DebugView` (`scene`, `stops`, `depth`, `normals`, `roughness`, `occlusion`, `bent`, `reflections`, `bounce`, `contact`, `motion`, `reactive`, `sea_mask`, `local`, `bloom`, `grid` of them all) drawn in the tonemap's place by `debug_view.wgsl`, made on first use; `--view NAME`, a playtest's `view NAME` and F3 in a dev build, each named by the overlay with the HUD left off
+
 ## Context
 
 Finding a graphics glitch meant guessing which pass made it, then editing a shader to output

@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-19)
 
+Summary: Her crawl spaces are lit and plated: a double bottom has lamps as any room (`ship_lamps::plan` passed it by), hung under its own low deckhead (`lamp_places::CRAWL_HEADROOM`, 0.4 m, where any other room's lamps want 1.7 m of headroom) and lighting from where they hang; a tank is plated underfoot (`room_lining::TANK`), not boarded as a hold (the Titanic: 66 of her 2,838 lamps)
+
 ## Context
 
 The owner, crawling the Titanic's double bottom under boiler room 4 (report

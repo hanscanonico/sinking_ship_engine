@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-10); revised by 0308 (the floor of every duck is `SQUEEZED_EYE`)
 
+Summary: The eye ducks under what is low over it: one rule in the sim (`EyeRoom::eye_height`), a crawler's eye at `CRAWL_EYE`, the view easing it in time and never over it
+
+Changes: revises 0054 (item 3: crawl spaces held too; the check and the ratchet test the ducked eye, its list empty)
+
 ## Context
 
 ADR 0054 built the geometry of the eye against her solids as drawn, listed the 62 places of

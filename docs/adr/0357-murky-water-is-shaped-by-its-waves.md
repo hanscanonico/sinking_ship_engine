@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0353
 
+Summary: Murky water is shaped by its waves: the murk's light goes by the slope of the face over it, more on the side turned to the eye, by the cosine it is looked down on and at most 0.22 darker and 0.35 lighter (`MURK_SHAPED`), so that a wader's wake, there all along, is seen away from the lamp; 30 of 32 blind
+
+Changes: extends 0353
+
 ## Context
 
 Every reviewer of the fouled water named a wader who leaves no wake, and a brown that is a "soft smear"

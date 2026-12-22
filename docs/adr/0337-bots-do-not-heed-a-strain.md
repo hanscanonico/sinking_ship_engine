@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); extends 0311
 
+Summary: Bots do not heed a room under strain: 30 thrown in 171 bursts, 27 of them in the freighter's last dry room, swimming or scrambling already; walking clear and bracing tried, as many thrown, taken back; `strains` counts it; the chip now shows on a ship on end
+
+Changes: extends 0311
+
 ## Context
 
 ADR 0311 left bots that neither read a strain nor leave the room. Whether that costs them anything

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-22); revises 0178; revised by 0361
 
+Summary: What is heard is cut from recordings, and has room to be loud: steps, blows, water, engine, groans and the ice cut and layered from 115 CC0 recordings (`tools/make_foley.py`), many takes of what is heard often, beds for her hull and for ears under water, levels set part by part so the mix is at its limiter 1 to 2 % of the time, not 8 to 13; `listen`'s `only=`
+
+Changes: revises 0178
+
 ## Context
 
 Her engine, pours, steam, fires and bursts were shaped noise, and scored lowest of all the kit by a

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-20)
 
+Summary: A falling body lands on a stair that rose before it: run off a ledge onto a stair rising the way it goes, it came over a part of the stair higher than its feet had been, fell under the steps and was put 0.4 m back down them; it now lands on a stair that was under its feet where it came from
+
+Changes: builds on 0287
+
 ## Context
 
 A falling body lands on the highest surface at or under where its feet were, read at where it

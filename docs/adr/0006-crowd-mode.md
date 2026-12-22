@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-06); revised by 0056
 
+Summary: Crowd mode: her layout crowded, her match unchanged
+
 ## Context
 
 ADR 0001 promised Crowd mode: the Titanic played by 64 to 128 seats, the showcase of an

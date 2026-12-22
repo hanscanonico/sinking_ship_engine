@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: Her dome is glass the day comes through: the grand staircase's dome is recoated as a daylit pane, showing the sky over her, and lets the day into the stairwell as a pane of her daylit panes
+
 ## Context
 
 The dome over the Titanic's grand staircase on her boat deck was drawn in the kit's plain glass:

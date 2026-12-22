@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11)
 
+Summary: Bonus supply: steady, uncapped, stacked whole, on her open decks too: the first 8 s in, then every 15 ± 5 s; a planned bonus may come to her spawns as well as her rooms' spots; no ceiling aboard (`most_aboard` gone); every bonus held adds the whole of what one gives (`stack_share` gone), clamped only where the physics needs it (slopes to 90°, a shove's share to none); a kind checked for any count; old bonus replays refused
+
+Changes: revises 0076 (no ceiling of two aboard)
+
 ## Context
 
 Bonuses came as the reference games had them: the first 20 s in, then every 45 s give or take

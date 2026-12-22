@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-11); revised by 0147
 
+Summary: The renderer made off the window's thread: `shoal_app` makes it on a thread of its own and the window's loop takes it when made, so the window answers through the seconds of shader compiling (silent 0.25–4.8 s before, answering from 0.7 s); what is pressed meanwhile presses nothing
+
+Changes: revises 0091 (the window answers while the renderer is made)
+
 ## Context
 
 ADR 0091 put the wordmark on the window while the renderer is made, and left what it said

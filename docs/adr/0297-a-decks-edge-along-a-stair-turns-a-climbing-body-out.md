@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-21)
 
+Summary: A deck's edge along a stair's side takes hold of a body climbing under it by a share of its reach as its head comes up (`head_share`), where no floor waits to duck to; probe 740 to 477, thrown 209 to 124; narrows what ADR 0279 did not take
+
 ## Context
 
 A stair rises through an opening in the deck above, and the opening's edge runs along the

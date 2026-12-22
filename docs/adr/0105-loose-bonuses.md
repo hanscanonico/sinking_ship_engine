@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-11); revised by 0113, 0116, 0139
 
+Summary: Loose bonuses: a bonus lies at a spot or loose on a piece of her, on a deck or afloat (`BonusState` id, piece, pos, afloat); a landed shove knocks one out of the shoved seat's hands, a seat going out drops all, her funnels, parting, pouring and openings giving way and her cargo lifted spill some, a few come afloat alongside her late; afloat they drift and are lost far off; swimmers take them; bots go for them, swimming bots for those afloat
+
 ## Context
 
 A bonus lay at a bonus spot until a seat took it or the water reached it, and a seat kept every

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-20)
 
+Summary: What is drawn of a loose prop leans the way it slides: her loose furniture and wares tip about their foot by their speed (0.03 rad a m/s over 0.2, 4 degrees at most), read from the frame's two snapshots, and stand upright at rest; the sim knows nothing of it
+
+Changes: builds on 0255, 0280
+
 ## Context
 
 Her loose furniture and wares (ADR 0255, 0280) are boxes and circles that never turn or tip:

@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-21)
 
+Summary: Sessions steered by checks and pointers: the main checkout's guard reads `2>&1` and a worktree not yet made rightly; a hook refuses inline scripts and redirects writing `.rs`/`.wgsl` (`SCRIPTED_EDIT_OK=1`); `adr.py find WORD...` reads the index for one part; a playtest logs each shot written or not; each tool's reference out of CLAUDE.md into `docs/tools/`; Pillow and numpy where `python -I` finds them
+
+Changes: revises 0115 (the guard's reading of fds and new worktrees), 0119 (`adr.py find`)
+
 ## Context
 
 A look back over two days of sessions (2026-12-19 and 2026-12-20) found the same costs again

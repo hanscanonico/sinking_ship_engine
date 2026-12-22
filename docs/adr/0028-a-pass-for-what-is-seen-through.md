@@ -2,6 +2,10 @@
 
 Status: accepted (2026-12-06); revised by 0055, 0077, 0171, 0223
 
+Summary: A pass for what is seen through; her water as a refractive volume
+
+Changes: replaces 0016's opaque inner water; revises 0011 item 1 (sprites' place)
+
 ## Context
 
 Shoal drew nothing see-through but its sprites (cards, ADR 0011). Her water inside (ADR 0016)

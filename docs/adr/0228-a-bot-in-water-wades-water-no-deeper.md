@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-18)
 
+Summary: A bot in water wades water no deeper: with its own feet wet, water ahead no deeper by 0.1 m (`BotFooting::DEEPER`) is no danger, so a bot on a deck awash follows its route and no longer pushes at the shallowest wall; a bot whose bonus is gone no longer panics; the soak's trace says each bot's goal and next leg; bot changes are held to distinct bots stuck over 960 matches
+
 ## Context
 
 A bot takes water ahead for a danger and turns from it (`BotFooting::danger_toward`), unless
