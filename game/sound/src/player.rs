@@ -28,13 +28,21 @@ pub fn voice_of(seat: usize) -> f32 {
         _ if figure_look::woman_of(figure) => 1.3,
         _ => 0.97,
     };
-    // Four in a row of one build still tell apart.
-    build * [1.0, 0.94, 1.05, 0.98][seat / 3 % 4]
+    build * own_pitch(seat)
 }
 
-/// Remembers each kind's (and ground's) last file, so none plays twice running.
+/// Four in a row of one build still tell apart.
+fn own_pitch(seat: usize) -> f32 {
+    [1.0, 0.94, 1.05, 0.98][seat / 3 % 4]
+}
+
+pub fn is_woman(seat: usize) -> bool {
+    figure_look::woman_of(FigureLook::new(i32::try_from(seat).unwrap_or(0)).figure)
+}
+
+/// Remembers each kind's last file (by ground and by voice), so none plays twice running.
 pub struct CuePlayer {
-    last_pick: HashMap<(CueKind, Ground), usize>,
+    last_pick: HashMap<(CueKind, Ground, bool), usize>,
     rng: Rng,
 }
 
@@ -47,17 +55,20 @@ impl CuePlayer {
     }
 
     pub fn pick(&mut self, kit: &SoundKit, kind: CueKind, on: Ground) -> Option<String> {
-        let files = kit.files(kind, on);
+        self.pick_of((kind, on, false), kit.files(kind, on))
+    }
+
+    fn pick_of(&mut self, of: (CueKind, Ground, bool), files: &[String]) -> Option<String> {
         if files.is_empty() {
             return None;
         }
-        let last = self.last_pick.get(&(kind, on)).copied().unwrap_or(0);
+        let last = self.last_pick.get(&of).copied().unwrap_or(0);
         let pick = if files.len() < 2 {
             0
         } else {
             (last + self.rng.below(files.len() - 1) + 1) % files.len()
         };
-        self.last_pick.insert((kind, on), pick);
+        self.last_pick.insert(of, pick);
         Some(files[pick].clone())
     }
 
@@ -85,8 +96,16 @@ impl CuePlayer {
 
     /// Every cue goes on the Sfx bus, the stings too.
     pub fn voice(&mut self, kit: &SoundKit, cue: &Cue) -> Option<VoiceRequest> {
-        let name = self.pick(kit, cue.kind, cue.on)?;
         let spec = kit.cue(cue.kind);
+        let speaker = cue
+            .seat
+            .filter(|_| matches!(cue.kind, CueKind::Grunt | CueKind::Hurt));
+        let womans = !spec.women.is_empty() && speaker.is_some_and(is_woman);
+        let name = if womans {
+            self.pick_of((cue.kind, cue.on, true), &spec.women)?
+        } else {
+            self.pick(kit, cue.kind, cue.on)?
+        };
         let mut level = spec.db
             + linear_to_db(cue.gain)
             + self
@@ -94,8 +113,12 @@ impl CuePlayer {
                 .range(-kit.mix.level_give_db, kit.mix.level_give_db);
         let mut pitch =
             spec.pitch * (1.0 + self.rng.range(-kit.mix.pitch_give, kit.mix.pitch_give));
-        if let (CueKind::Grunt, Some(seat)) = (cue.kind, cue.seat) {
-            pitch *= voice_of(seat);
+        if let Some(seat) = speaker {
+            pitch *= if womans {
+                own_pitch(seat)
+            } else {
+                voice_of(seat)
+            };
         }
         if cue.heavy {
             level += kit.mix.heavy_db;

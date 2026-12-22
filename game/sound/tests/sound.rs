@@ -10,7 +10,7 @@ use sound::bonus::{BonusAboard, BonusSeeker, BonusSounds};
 use sound::kept::Kept;
 use sound::mix::*;
 use sound::music::{Music, Tune};
-use sound::player::CuePlayer;
+use sound::player::{is_woman, CuePlayer};
 use sound::{Clips, Cue, CueKind, CuePlayed, Ears, Ground, Heard, MatchSound, SoundKit};
 
 const RATE: u32 = 48_000;
@@ -152,6 +152,7 @@ fn what_is_heard_often_has_many_takes() {
         (CueKind::Whoosh, 6),
         (CueKind::Landing, 4),
         (CueKind::Grunt, 4),
+        (CueKind::Hurt, 8),
         (CueKind::Splash, 6),
         (CueKind::Creak, 10),
         (CueKind::Groan, 6),
@@ -210,6 +211,36 @@ fn a_kind_never_plays_the_same_file_twice_running() {
         "ship/horn",
         "a kind of one file repeats it"
     );
+}
+
+#[test]
+fn a_woman_has_a_womans_voice_and_a_blow_is_not_an_effort() {
+    let kit = kit();
+    let mut player = CuePlayer::new(3);
+    let mut women = 0;
+    for seat in 0..16 {
+        women += usize::from(is_woman(seat));
+        for kind in [CueKind::Grunt, CueKind::Hurt] {
+            let spec = kit.cue(kind);
+            let own = if is_woman(seat) {
+                &spec.women
+            } else {
+                &spec.files
+            };
+            let mut last = String::new();
+            for _ in 0..40 {
+                let voice = player.voice(&kit, &cue(kind, Some(seat))).unwrap();
+                assert!(own.contains(&voice.name), "{seat}: {}", voice.name);
+                assert_ne!(voice.name, last, "twice running");
+                last = voice.name;
+            }
+        }
+    }
+    assert!((3..=12).contains(&women), "men and women aboard: {women}");
+    let (effort, hurt) = (kit.cue(CueKind::Grunt), kit.cue(CueKind::Hurt));
+    assert!(effort.women.len() >= 6 && hurt.women.len() >= 6);
+    let cries = || hurt.files.iter().chain(&hurt.women);
+    assert!(cries().all(|cry| !effort.files.contains(cry) && !effort.women.contains(cry)));
 }
 
 #[test]

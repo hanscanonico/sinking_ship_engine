@@ -277,6 +277,8 @@ fn every_cue_cueplanner_makes_is_a_kind_of_the_kit_with_files() {
             kinds.insert(mapped.kind);
         }
     }
+    // A cry is drawn from the blow it answers.
+    assert!(kinds.insert(CueKind::Hurt));
     assert_eq!(kinds.len(), CueKind::ALL.len(), "one to one");
     let mut placed = SoundCue::new(DrawnKind::Groan, 1, -1);
     placed.positional = true;
