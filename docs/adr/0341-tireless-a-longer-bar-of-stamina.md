@@ -37,5 +37,8 @@ bar is full again.
   it plays bit for bit as before, and every reference golden passes unchanged.
 - With the twelfth kind every match draws other bonuses: the data hash moves (no replay recorded
   before plays), and the survival hashes, our own goldens and the quick soak's digests are retaken.
+- The bots play as they did: over 384 matches of the tug and the trawler, on this data and on main's,
+  11 and 10 of them stuck, shoves landed +0.2%, bonuses taken -2.2%, seats out equal, none of it
+  past the noise. Four looks past 8 s change, for the seats in them stand elsewhere.
 - `rules/bonuses.json` and `bots/*.json` are no longer the reference's (`reference_data.rs`).
 - Tested in `game/sim/tests/powers.rs` (`tireless`).
