@@ -47,6 +47,15 @@ pub struct Counted {
     /// Frames shown in the last second.
     pub fps: f32,
     pub shown: u64,
+    /// The run's time a film's match was made at: its loading takes no two runs as many frames.
+    pub loading: f64,
+}
+
+impl Counted {
+    /// Seconds the sea, the people and the gulls are drawn at (ADR 0319).
+    fn drawn(&self, run: f64) -> f32 {
+        (run - self.loading) as f32
+    }
 }
 
 pub struct Play {
@@ -414,6 +423,9 @@ impl Play {
             );
             self.view.ticking = Some(made.start(Arc::clone(&self.start.clock)));
             self.view.lit = -1;
+            if self.start.clock.framed() {
+                self.counted.loading = ctx.time;
+            }
         });
         let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.made(result));
         self.perform(ctx, effects);
@@ -497,7 +509,7 @@ impl Play {
             self.view.flown |= match_view::fly(&mut self.camera, look, input, dt);
         }
         if self.view.flown && game {
-            self.keep_over_sea(ctx.renderer, ctx.time as f32, dt as f32);
+            self.keep_over_sea(ctx.renderer, self.counted.drawn(ctx.time), dt as f32);
         }
         self.light_sky(nudge * 10.0 * dt as f32);
     }
@@ -865,7 +877,8 @@ impl Game for Play {
         self.view.seen_from = Some(from);
         self.expose(r);
         // The sea's time set before her sinking is shown: the wreckage afloat rides it.
-        r.time = ctx.time as f32;
+        let time = self.counted.drawn(ctx.time);
+        r.time = time;
         let (mut sunk, mut grains) = (Vec::new(), Vec::new());
         if let (Some(view), Some(game)) = (&mut self.her.sinking, &self.view.game) {
             let eye = sinking::eye(self.camera.position, self.camera.forward(), eyes);
@@ -888,7 +901,7 @@ impl Game for Play {
         her_frame::apply(r, &frame, &sunk, &mut self.light);
         let scened = clock.elapsed();
         self.wet_eye(r, dt as f32, cut);
-        self.pose_people(r, ctx.time as f32);
+        self.pose_people(r, time);
         let mut stirs = Vec::new();
         if let Some(people) = &mut self.her.people {
             people.water(r, self.camera.position, &mut frame.items);
@@ -900,7 +913,7 @@ impl Game for Play {
         }
         let stirs: Vec<_> = stirs.iter().map(spray::stir).collect();
         r.set_sea_stirs(&stirs);
-        self.fly(r, ctx.time as f32, dt as f32, &mut frame.items, &mut grains);
+        self.fly(r, time, dt as f32, &mut frame.items, &mut grains);
         if let Some(spray) = &mut self.her.spray {
             spray.show(r, &grains);
         }
