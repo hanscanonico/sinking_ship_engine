@@ -1568,6 +1568,7 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
 }
 
 fn main() {
+    shoal_jobs::give_way();
     let o = options();
     // A panic is recorded for its match's outcome, not printed over the progress.
     panic::set_hook(Box::new(|info| {

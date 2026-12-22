@@ -227,6 +227,7 @@ fn with_knobs(config: &Arc<MatchConfig>, knobs: &[(String, f64)]) -> Arc<MatchCo
 }
 
 fn main() {
+    shoal_jobs::give_way();
     let (knobs, args): (Vec<String>, Vec<String>) =
         std::env::args().skip(1).partition(|arg| arg.contains('='));
     let knobs: Vec<(String, f64)> = knobs

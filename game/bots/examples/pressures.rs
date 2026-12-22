@@ -26,6 +26,7 @@ struct Burst {
 }
 
 fn main() {
+    shoal_jobs::give_way();
     let mut ship = "freighter".to_string();
     let (mut from, mut to) = (1i64, 24i64);
     let (mut pressed, mut by_cell) = (true, false);

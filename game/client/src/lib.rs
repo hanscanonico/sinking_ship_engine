@@ -229,7 +229,7 @@ fn beside_argued(args: &args::Args) -> Option<String> {
     let wait = args.wait.unwrap_or_default();
     let beside = gpu_lock::take(scripted, args.alone, args.replay.is_some(), wait)
         .or_else(|| args.unseen.then(|| "--unseen".to_string()))?;
-    gpu_lock::give_way();
+    shoal_jobs::give_way();
     let text = format!(
         "beside {beside}: unseen, silent, giving way on the processor; its frame times are not its own"
     );
