@@ -41,6 +41,7 @@ mod rooms;
 mod screen;
 mod sea_contact;
 mod sea_foam;
+mod shaders_kept;
 mod shading;
 mod shadow;
 mod skinned;
@@ -90,6 +91,7 @@ pub use ripples::{
 pub use rooms::{Aperture, Beyond, RoomLight, MAX_APERTURES, MAX_ROOMS};
 pub use screen::{IndirectQuality, IndirectSettings};
 pub use sea_contact::{HullAfloat, LightsAlong, HULL_LIGHTS, HULL_PAST, HULL_STATIONS};
+pub use shaders_kept::keep_shaders;
 pub use shading::{Cloth, Eye, Hair, Pattern, Shading, Skin, Weave};
 pub use shoal_jobs::JobPool;
 pub use skinned::{SkinnedItem, SkinnedMeshHandle};
@@ -700,6 +702,7 @@ impl Renderer {
         let profile = config.profile;
         let timer = timing::GpuTimer::new(&ctx.device, &ctx.queue, profile.gpu);
         let pipelines = pipelines.take();
+        shaders_kept::log_counts();
         let mut r = Self {
             ctx,
             timings: FrameTimings::default(),

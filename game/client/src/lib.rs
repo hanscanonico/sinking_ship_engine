@@ -238,6 +238,11 @@ fn beside_argued(args: &args::Args) -> Option<String> {
     Some(beside)
 }
 
+/// Beside the settings, so that every checkout's runs share them.
+pub fn keep_shaders() {
+    shoal_render::keep_shaders(flow::settings_folder().join("shaders"));
+}
+
 pub fn run() {
     STARTED.get_or_init(std::time::Instant::now);
     let player_folder = flow::settings_folder();
@@ -254,6 +259,7 @@ pub fn run() {
     if args.bake {
         return bake();
     }
+    keep_shaders();
     // A recorded run's clock is its frames' from the start: the match steps to each.
     let fixed_frame =
         (cfg!(feature = "dev") && args.record.is_some()).then(|| 1.0 / args.fps.unwrap_or(30.0));

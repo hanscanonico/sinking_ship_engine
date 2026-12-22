@@ -84,6 +84,7 @@ fn main() {
     ];
     println!("ice carved in {:.0?}", start.elapsed());
 
+    last_one_dry::keep_shaders();
     let ctx = GpuContext::new(None).expect("a GPU");
     let mut r = Renderer::new(ctx, width, height, shoal_render::pool_per_core());
     println!(
