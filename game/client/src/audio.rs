@@ -79,6 +79,48 @@ struct Latest {
     struck: Option<i32>,
     /// The fires nearest the listener that burn: where, on which piece, how well (0 to 1).
     fires: Vec<(sim::Vec3, i32, f32)>,
+    /// Her rooms straining: where, on which piece, how near each is to bursting (0 to 1).
+    straining: Vec<(sim::Vec3, i32, f32)>,
+}
+
+/// Metres off a room bursting stuns the ears in full, those it fades over, and seconds it lasts.
+const STUNS_WITHIN: f32 = 3.0;
+const STUNS_FADES: f32 = 5.0;
+const STUNNED_FOR: f32 = 2.6;
+/// Seconds the blast itself is heard whole for, before they dull.
+const STUNS_AFTER: f32 = 0.22;
+
+/// A room burst beside the ears: how hard, 0 to 1, and the seconds since.
+#[derive(Clone, Copy, Default)]
+struct Stun {
+    hard: f32,
+    since: f32,
+}
+
+impl Stun {
+    fn now(&self) -> f32 {
+        let dulled = self.since - STUNS_AFTER;
+        if dulled < 0.0 {
+            return 0.0;
+        }
+        self.hard * (1.0 - dulled / STUNNED_FOR).max(0.0)
+    }
+}
+
+fn straining(schedule: &SinkSchedule, pose: &ShipPose, tick: i32) -> Vec<(sim::Vec3, i32, f32)> {
+    let strained = schedule.bursts().iter().filter(|burst| burst.strains(tick));
+    strained
+        .map(|burst| {
+            let at = burst.opening.centre;
+            let piece = if whole(pose) {
+                0
+            } else {
+                fx_pieces::along(&pose.standing, schedule, at.x)
+            };
+            let lasts = (burst.at - burst.warned_at).max(1) as f32;
+            (at, piece, (tick - burst.warned_at) as f32 / lasts)
+        })
+        .collect()
 }
 
 /// The fires told of each tick.
@@ -201,6 +243,7 @@ impl Hearing {
             running,
             struck: (hit >= 0 && current.tick >= hit).then_some(hit),
             fires,
+            straining: straining(&schedule, pose, current.tick),
         };
 
         let mut published = self.shared.published();
@@ -549,6 +592,7 @@ pub struct MatchAudio {
     sinking: Sinking,
     captions: Captions,
     cries: Vec<Vec3>,
+    stun: Stun,
     pub heard: Heard,
 }
 
@@ -572,6 +616,7 @@ impl MatchAudio {
             sinking: Sinking::default(),
             captions: Captions::default(),
             cries: Vec::new(),
+            stun: Stun::default(),
             heard: Heard::default(),
         }
     }
@@ -655,6 +700,13 @@ impl MatchAudio {
                 let heard = arriving.hear(mapped.kind, glam_of(cue.position), cue.piece);
                 let source = piece(cue.piece).transform_point3(glam_of(cue.position));
                 self.captions.hear(mapped.kind, source, eye, heard.gain);
+                if mapped.kind == sound::CueKind::Burst {
+                    let off = (source.distance(eye) - STUNS_WITHIN).max(0.0);
+                    let hard = heard.gain.min(1.0) * (-off / STUNS_FADES).exp();
+                    if hard > self.stun.now() {
+                        self.stun = Stun { hard, since: 0.0 };
+                    }
+                }
                 mapped.at = heard.at;
                 mapped.gain *= heard.gain;
                 mapped.hz = heard.hz;
@@ -776,6 +828,14 @@ impl MatchAudio {
                     .map(|plume| arriving.hear(sound::CueKind::Horn, plume.mouth, 0))
                     .min_by(loudest);
             }
+            kept.seams = latest
+                .straining
+                .iter()
+                .map(|(at, piece, near)| {
+                    let heard = arriving.hear(sound::CueKind::Strain, glam_of(*at), *piece);
+                    (heard, *near)
+                })
+                .min_by(|(a, _), (b, _)| loudest(a, b));
             kept.body = readings::body(&latest.snapshot, seat, &self.config.rules, under);
             let sinking = latest.struck.is_some();
             let heat = sound.heat();
@@ -783,6 +843,8 @@ impl MatchAudio {
                 readings::stakes(&latest.snapshot, sinking, &surroundings, heat, kept.body)
                     .map_or(0.0, |stakes| score::tension(&stakes));
         }
+        surroundings.stunned = self.stun.now();
+        self.stun.since += dt;
         sound.update(
             ctl,
             clips,
@@ -944,6 +1006,8 @@ pub struct Recorded {
     mixer: Mixer,
     game: MatchLoop,
     seat: usize,
+    /// Her space: the ears stood here, not at the seat's eyes.
+    pub stood: Option<Vec3>,
     /// Her gulls by day, on the match's clock (the window's are on the sea's).
     wheels: Vec<drawing::gulls::Wheel>,
     buffer: Vec<f32>,
@@ -972,6 +1036,7 @@ impl Recorded {
             mixer,
             game,
             seat,
+            stood: None,
             wheels: drawing::gulls::wheeling(
                 &config.ship,
                 crate::dressing::waterline(&config.ship),
@@ -1010,7 +1075,8 @@ impl Recorded {
         self.audio.gulls(&cried);
         self.audio.on_frame(
             Ticks::SECONDS_PER_TICK as f32,
-            camera.position,
+            self.stood
+                .map_or(camera.position, |at| piece(0).transform_point3(at)),
             camera.forward(),
             Some(&piece),
         );

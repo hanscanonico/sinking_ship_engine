@@ -1,6 +1,6 @@
 //! A match of bots heard by one seat, written to a WAV with no window and no sound card (ADR 0176).
 //! ```sh
-//! cargo run --release -p last_one_dry --example listen -- [OUT.wav] [--ship=titanic] [--seed=1] [--seats=8] [from=0] [to=120] [seat=0] [night] [mono]
+//! cargo run --release -p last_one_dry --example listen -- [OUT.wav] [--ship=titanic] [--seed=1] [--seats=8] [from=0] [to=120] [seat=0] [at=X,Y,Z] [night] [mono]
 //! ```
 
 use last_one_dry::Recorded;
@@ -41,6 +41,11 @@ fn main() {
     let mut heard = Recorded::new(&config, seat as usize, RATE).expect("the sound kit");
     let said = |word: &str| args.iter().any(|a| a == word);
     heard.listening(said("night"), said("mono"));
+    heard.stood = args.iter().find_map(|a| {
+        let at = a.strip_prefix("at=")?.split(',');
+        let at: Vec<f32> = at.filter_map(|v| v.parse().ok()).collect();
+        <[f32; 3]>::try_from(at).ok().map(Into::into)
+    });
 
     let mut samples: Vec<i16> = Vec::new();
     let mut lines = [0u32; 5];

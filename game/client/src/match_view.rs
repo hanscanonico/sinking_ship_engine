@@ -7,6 +7,7 @@ use crate::her_frame::Placed;
 use crate::match_loop::{self, Between, Shown, Ticking};
 use crate::match_start::MatchStart;
 use crate::{sinking, view};
+use drawing::burst_look;
 use drawing::ghost_walk::GhostWalk;
 use drawing::head_motion::{Felt, Head, HeadMotion};
 use drawing::rumble::Rumble;
@@ -348,6 +349,12 @@ impl MatchView {
                 - std::f64::consts::PI;
             (from + turn * self.alpha, -0.1)
         }
+    }
+
+    /// Her rooms' pressure as the eyes feel it; `sent` radians from the look toward starboard.
+    pub fn press(&mut self, felt: &burst_look::Felt, sent: f64) {
+        self.kick.press(felt, sent);
+        self.rumble.press(felt);
     }
 
     /// Pitch, yaw, roll in radians; follows a tick the window skipped too.

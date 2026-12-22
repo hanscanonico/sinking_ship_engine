@@ -621,6 +621,21 @@ pub(crate) fn lining(
     found
 }
 
+/// Where a side opening `toward` (±1 across her) comes out: its lining, else inside her shell.
+pub(crate) fn face(
+    structure: &ShipStructure,
+    opening: &ShipOpening,
+    walls: &[&ShipBlocker],
+    toward: f64,
+) -> f64 {
+    let lining = lining(structure, opening, walls, -toward);
+    if lining.is_nan() {
+        opening.centre.z + toward * RENT_IN
+    } else {
+        lining
+    }
+}
+
 /// 0…1 by m² let in, on a log scale from `LEAST_AREA` to `MOST_AREA`.
 pub fn size(area: f64) -> f64 {
     if area <= LEAST_AREA {
@@ -633,7 +648,7 @@ pub fn size(area: f64) -> f64 {
 /// `off` across her: in onto a room's lining, or out onto her hull, facing that way.
 pub(crate) fn rent(a: Vec3, b: Vec3, half: f64, off: f64, tick: i32) -> FxCue {
     let across = Vec3::new(0.0, 0.0, off);
-    let mut cue = FxCue::new(What::Rent, tick, a + across);
+    let mut cue = FxCue::new(What::Rent { blown: false }, tick, a + across);
     cue.end = b + across;
     cue.radius = half.max(RENT_LEAST * 0.5);
     cue.toward = Vec3::new(0.0, 0.0, sign(off));

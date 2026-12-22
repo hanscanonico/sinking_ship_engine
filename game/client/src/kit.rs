@@ -1,6 +1,6 @@
 //! The models her fittings are drawn with: meshes named PART.FINISH under their part (ADR 0003).
 
-use drawing::fittings::Kit;
+use drawing::fittings::{Faces, Kit};
 use drawing::paint::Finish;
 use glam::{Mat4, Vec2, Vec3, Vec4};
 use shoal_asset::bake::{self, AssetLibrary, BakeOptions, BakedTexture, ImageSource, TexRole};
@@ -46,6 +46,7 @@ pub struct Piece {
     /// As `fittings::stretched` reads them; `baked` is `Vertex::uv1`, 0 to 1.
     pub points: Vec<Vec3>,
     pub normals: Vec<Vec3>,
+    pub laid: Vec<Vec2>,
     pub baked: Vec<Vec2>,
 }
 
@@ -55,9 +56,20 @@ impl Piece {
             finish,
             points: vertices.iter().map(|v| Vec3::from(v.pos)).collect(),
             normals: vertices.iter().map(|v| Vec3::from(v.normal)).collect(),
+            laid: vertices.iter().map(|v| Vec2::from(v.uv)).collect(),
             baked: vertices.iter().map(|v| Vec2::from(v.uv1_f32())).collect(),
             vertices,
             indices,
+        }
+    }
+
+    pub fn faces(&self) -> Faces<'_> {
+        Faces {
+            points: &self.points,
+            normals: &self.normals,
+            laid: &self.laid,
+            baked: &self.baked,
+            corners: &self.indices,
         }
     }
 

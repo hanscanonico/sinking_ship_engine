@@ -1,11 +1,12 @@
-//! A room bursting as it is drawn (ADR 0311): seams spurt, then a side is torn and the sea is in.
+//! A room bursting as its cues have it (ADR 0311): a side torn, a deck torn up and what it throws.
 
 use crate::common;
 use crate::sinking_common::sim;
-use drawing::burst_planner::{BurstPlanner, STRAIN_TICKS};
+use drawing::burst_look;
+use drawing::burst_planner::BurstPlanner;
 use drawing::burst_sites;
-use drawing::fx_cue::{FxCue, Kind, What};
-use drawing::gash_rents;
+use drawing::fx_cue::{FxCue, Kind};
+use drawing::gash_rents::GashRents;
 use sim::room_burst::RoomBurst;
 use sim::sink_schedule::SinkSchedule;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
@@ -40,61 +41,36 @@ fn count(cues: &[FxCue], kind: Kind) -> usize {
 }
 
 #[test]
-fn a_side_spurts_as_it_strains_then_is_torn_and_the_sea_jets_in() {
+fn a_side_strains_without_a_cue_and_is_torn_once_its_water_drawn_as_bodies() {
     let (schedule, mut planner) = made("trawler", "1");
     let burst = first(&schedule, false);
-    let before = planned(
-        &mut planner,
-        &burst,
-        burst.warned_at - 2,
-        burst.warned_at - 1,
-    );
-    assert!(before.is_empty(), "nothing till it strains");
-
-    let mut spurts = Vec::new();
-    for tick in burst.warned_at..burst.at {
+    for tick in burst.warned_at - 1..burst.at {
         let cues = planned(&mut planner, &burst, tick - 1, tick);
-        assert_eq!(count(&cues, Kind::Rent), 0, "whole yet");
-        spurts.extend(cues.into_iter().filter(|cue| cue.what == Kind::Spurt));
+        assert!(cues.is_empty(), "whole yet");
     }
-    let beats = (burst.at - burst.warned_at - 1) / STRAIN_TICKS + 1;
-    assert_eq!(spurts.len() as i32, beats, "a seam at every beat");
-    let rise = |cue: &FxCue| match cue.what {
-        What::Spurt { rise } => rise,
-        _ => 0.0,
-    };
-    let (weak, hard) = (&spurts[0], &spurts[spurts.len() - 1]);
-    assert!(rise(hard) > rise(weak) * 2.0, "harder as it nears its end");
 
     let cues = planned(&mut planner, &burst, burst.at - 1, burst.at);
     assert!(count(&cues, Kind::Rent) >= 1, "torn");
-    assert_eq!(
-        count(&cues, Kind::Spray),
-        2,
-        "its white water, and the jet's"
-    );
+    assert_eq!(count(&cues, Kind::Spray) + count(&cues, Kind::Jet), 0);
     assert_eq!(count(&cues, Kind::Dust), 1);
     assert_eq!(
         count(&cues, Kind::Cloud),
         0,
         "lit as the open sky lights it"
     );
-    assert_eq!(count(&cues, Kind::Jet), 1, "and the sea jets in at once");
     let shell = burst.opening.centre.z;
     let seen = |cue: &&FxCue| cue.what == Kind::Rent && cue.inside;
     let rent = cues.iter().find(seen).expect("torn as the room sees it");
     let inside = (shell - rent.position.z) * shell.signum();
     assert!(inside > 0.25, "on the plating, {inside} m inside her shell");
-    let spray = cues.iter().find(|cue| cue.what == Kind::Spray).unwrap();
     let inward = -burst.opening.centre.z.signum();
-    assert!(spray.toward.z * inward > 0.5, "into the room");
+    assert!(rent.toward.z * inward > 0.5, "its plate into the room");
     for cue in &cues {
         assert!(cue.position.y.is_finite() && cue.strength.is_finite());
     }
 
     let after = planned(&mut planner, &burst, burst.at, burst.at + 1);
-    assert_eq!(count(&after, Kind::Rent), 0, "torn once");
-    assert_eq!(count(&after, Kind::Spray), 0);
+    assert!(after.is_empty(), "torn once");
 }
 
 #[test]
@@ -118,21 +94,39 @@ fn a_deck_tears_upward() {
     let rent = cues.iter().find(|cue| cue.what == Kind::Rent);
     let rent = rent.expect("her deck torn");
     assert_eq!(rent.toward, Vec3::UP);
-    let mesh = gash_rents::shape(
-        rent.position,
-        rent.end,
-        rent.radius,
-        rent.toward,
-        rent.inside,
-    );
-    let (vertices, _) = mesh.to_mesh();
+    let mut rents = GashRents::new();
+    rents.lay(rent);
+    let (vertices, _) = rents.torn()[0].tear.mesh().to_mesh();
     let heights: Vec<f32> = vertices.iter().map(|vertex| vertex.pos[1]).collect();
     let least = heights.iter().copied().fold(f32::INFINITY, f32::min);
     let most = heights.iter().copied().fold(f32::NEG_INFINITY, f32::max);
     assert!(
-        f64::from(most - least) < rent.radius,
-        "it lies in the deck, {least} to {most}, not across it"
+        f64::from(most - least) < rent.radius * 2.0,
+        "it lies in the deck, its plate standing {least} to {most}, not across it"
     );
+}
+
+#[test]
+fn what_flies_off_a_roof_lies_on_a_deck_of_hers_or_is_lost_to_the_sea() {
+    let (mut kept, mut lost) = (0, 0);
+    for ship in ["steamer", "titanic", "trawler"] {
+        let (config, _) = sim(ship, "1");
+        let places = burst_look::places(&config.ship);
+        for look in places.iter().filter(|look| !look.inside) {
+            for shard in look.shards(30.0) {
+                let at = shard.w_axis.truncate().as_dvec3();
+                let lies = config
+                    .ship
+                    .platforms
+                    .iter()
+                    .any(|deck| (deck.height - at.y).abs() < 0.05 && deck.contains(at.x, at.z));
+                assert!(lies || at.y < -40.0, "{ship} {}: hangs at {at}", look.name);
+                kept += i32::from(lies);
+                lost += i32::from(!lies);
+            }
+        }
+    }
+    assert!(kept > 40 && lost > 0, "{kept} kept, {lost} lost");
 }
 
 /// Laid again by `cargo run --profile play -p drawing --example bursts -- --write`.

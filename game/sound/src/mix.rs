@@ -47,6 +47,8 @@ pub const UNDER_HZ: f64 = 300.0;
 /// …the wind all but gone.
 pub const UNDER_WIND_DB: f64 = -30.0;
 pub const UNDER_CUE_HZ: f64 = 500.0;
+/// All that ears a room has burst beside still hear.
+pub const STUNNED_HZ: f64 = 800.0;
 
 fn lerp(a: f64, b: f64, t: f64) -> f64 {
     a + (b - a) * t
@@ -121,11 +123,13 @@ pub fn outside_cutoff_hz(enclosure: f64, under: bool) -> f64 {
     }
 }
 
-pub fn cue_cutoff_hz(under: bool) -> f64 {
+/// `stunned`: 0 to 1, by a blast close by.
+pub fn cue_cutoff_hz(under: bool, stunned: f64) -> f64 {
+    let dulled = sweep(OPEN_HZ, STUNNED_HZ, clamp01(stunned));
     if under {
-        UNDER_CUE_HZ
+        UNDER_CUE_HZ.min(dulled)
     } else {
-        OPEN_HZ
+        dulled
     }
 }
 

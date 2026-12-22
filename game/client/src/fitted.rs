@@ -29,6 +29,9 @@ pub const SCALE_KEPT: f32 = 1e-3;
 /// Triangles sharing must spare to earn a mesh and a draw call: 24 boilers' fronts do.
 pub const SHARE_SAVING: usize = 1000;
 
+/// Triangles of a shape drawn once that earn it a mesh: only a mesh has coarser levels (ADR 0328).
+pub const LEVELS_FROM: usize = 2500;
+
 /// How far from square a placement's axes may be and its shape still be shared.
 const SQUARE: f32 = 1e-4;
 
@@ -266,14 +269,17 @@ fn form(part: &Part, p: &Placement, fit: Option<Fit>) -> Form {
     if p.wire {
         return Form::Wire;
     }
-    let scale = p.scale();
+    let mut scale = p.scale();
     let (largest, smallest) = (scale.max_element(), scale.min_element());
     if largest <= smallest * 1.001 {
-        return if (largest - 1.0).abs() <= SCALE_KEPT {
-            Form::Plain
-        } else {
-            Form::Baked
-        };
+        if (largest - 1.0).abs() <= SCALE_KEPT {
+            return Form::Plain;
+        }
+        // A picture is laid whole at any size: only the bake keeps it so.
+        if part.pieces.iter().any(|q| q.finish == Finish::Painting) {
+            return Form::Baked;
+        }
+        scale = Vec3::splat(largest);
     }
     let x = p.place.x_axis.truncate() / scale.x;
     let y = p.place.y_axis.truncate() / scale.y;
@@ -318,9 +324,9 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
             *uses.entry((part, scale)).or_insert(0) += 1;
         }
     }
-    let shared = |part: usize, scale: [u32; 3]| {
+    let shared = |part: usize, scale: [u32; 3], moves: bool| {
         let triangles: usize = kit.at(part).pieces.iter().map(|q| q.triangles()).sum();
-        (uses[&(part, scale)] - 1) * triangles >= SHARE_SAVING
+        (uses[&(part, scale)] - 1) * triangles >= SHARE_SAVING || !moves && triangles >= LEVELS_FROM
     };
 
     let mut corners: Vec<Corner> = Vec::new();
@@ -331,7 +337,11 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
             continue;
         };
         let form = match form {
-            Form::Shaped(scale, _) if p.loose.is_none() && !shared(part, scale) => Form::Baked,
+            Form::Shaped(scale, _)
+                if p.loose.is_none() && !shared(part, scale, p.hinge.is_some()) =>
+            {
+                Form::Baked
+            }
             other => other,
         };
         // What swings or slides moves: never baked, its piece's mesh drawn at its full place.
@@ -391,10 +401,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                         corners.clear();
                         triangles.clear();
                         fittings::stretched(
-                            &piece.points,
-                            &piece.normals,
-                            &piece.baked,
-                            &piece.indices,
+                            piece.faces(),
                             Stretch::at(key.place()),
                             &mut corners,
                             &mut triangles,
@@ -417,10 +424,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                 corners.clear();
                 triangles.clear();
                 fittings::stretched(
-                    &piece.points,
-                    &piece.normals,
-                    &piece.baked,
-                    &piece.indices,
+                    piece.faces(),
                     Stretch {
                         place: p.place,
                         under: p.cut_under,
@@ -794,10 +798,10 @@ mod tests {
     fn placements_share_what_they_can_and_bake_the_rest() {
         let kit = kit();
         let layout = Arc::new(ShipLayout::default());
-        let part = "stowed_anchor";
-        let anchor = kit.at(kit.part(part).expect("an anchor"));
-        let pieces = anchor.pieces.len();
-        let triangles: usize = anchor.pieces.iter().map(|q| q.triangles()).sum();
+        let part = "pool_side";
+        let side = kit.at(kit.part(part).expect("a pool's side"));
+        let pieces = side.pieces.len();
+        let triangles: usize = side.pieces.iter().map(|q| q.triangles()).sum();
         let mut fittings = Fittings::new(&kit, &layout, None);
         let at = |x: f32, scale: Vec3| {
             stand_scaled(Vec3::new(x, 1.0, 0.0), Vec3::X, Vec3::Z, Vec3::Y, scale)
@@ -844,7 +848,7 @@ mod tests {
             .keys()
             .all(|k| !k.inside && k.along == 0 && k.up == 0));
         // The evenly scaled one, baked first, has its paint laid on at its size.
-        let first = &anchor.pieces[0];
+        let first = &side.pieces[0];
         let doubled = chunk.vertices[..first.vertices.len()]
             .iter()
             .zip(&first.vertices)
@@ -866,12 +870,9 @@ mod tests {
         let shape = &g.shapes[&key];
         let mut corners = Vec::new();
         let mut tris = Vec::new();
-        let source = &anchor.pieces[key.piece as usize];
+        let source = &side.pieces[key.piece as usize];
         fittings::stretched(
-            &source.points,
-            &source.normals,
-            &source.baked,
-            &source.indices,
+            source.faces(),
             Stretch::at(at(4.0, Vec3::new(1.0, 3.0, 1.0))),
             &mut corners,
             &mut tris,
@@ -927,15 +928,7 @@ mod tests {
         };
         let run = |place: Mat4| {
             let (mut c, mut t) = (Vec::new(), Vec::new());
-            fittings::stretched(
-                &source.points,
-                &source.normals,
-                &source.baked,
-                &source.indices,
-                Stretch::at(place),
-                &mut c,
-                &mut t,
-            );
+            fittings::stretched(source.faces(), Stretch::at(place), &mut c, &mut t);
             (c, t)
         };
         let (whole, wt) = run(place);
@@ -1157,14 +1150,14 @@ mod tests {
         }
     }
 
-    /// ADR 0038, 0043, 0046, as reworked (ADR 0117, 0149); her decks lived on (ADR 0162).
+    /// ADR 0038, 0043, 0046, as reworked (ADR 0117, 0149, 0328); her decks lived on (ADR 0162).
     const STEAMER: Counts = Counts {
         placements: 2450,
-        instances: 2270,
-        instanced_triangles: 574_124,
-        shape_triangles: 23_332,
-        chunk_items: 53,
-        baked_triangles: 60_944,
+        instances: 2813,
+        instanced_triangles: 1_921_018,
+        shape_triangles: 156_154,
+        chunk_items: 35,
+        baked_triangles: 51_436,
     };
 
     /// Timed: run with --release --nocapture.

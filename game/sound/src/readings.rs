@@ -197,6 +197,7 @@ pub fn surroundings(eye_y: f64, under: bool, shelter: f32, sinking: Sinking) -> 
         above_sea: (eye_y - EYE_HEIGHT) as f32,
         shelter,
         under,
+        stunned: 0.0,
         sink_rate: sinking.sink_rate as f32,
         cell_rise: sinking.cell_rise as f32,
         cell_depth: sinking.cell_depth as f32,

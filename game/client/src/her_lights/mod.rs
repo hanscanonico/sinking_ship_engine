@@ -19,6 +19,7 @@ pub use ports::{with_her_ports, Ports};
 use crate::kit::{KitGpu, ModelKit};
 use crate::swinging::Rolling;
 use daylight::Daylight;
+use drawing::burst_look::Bursting;
 use drawing::eye_fill::EyeFill;
 use drawing::fittings::Pane;
 use glam::{Mat4, Vec3};
@@ -102,6 +103,8 @@ pub struct Now<'a> {
     pub fade: f32,
     /// The rooms of the eye's space where a mirror hangs in it: its lamps behind the eye show.
     pub mirrored: &'a [usize],
+    /// Her lamps falter by a room under pressure.
+    pub bursting: Bursting<'a>,
 }
 
 /// A frame of her lights; her lamps' fittings, deck lamps and panes go with her items.
@@ -190,10 +193,10 @@ impl HerLights {
                 lit.glow = Some(Glow::of(line, ports * share));
             }
         }
-        let mains = now.mains.clamp(0.0, 1.0);
+        let mains = |at: Vec3| now.mains.clamp(0.0, 1.0) * now.bursting.lamp(at);
         let lamps = &self.lamps;
-        self.hanging
-            .drawn(now.rolling, |lamp| lamps.glow(lamp, mains), items);
+        let glow = |lamp| lamps.glow(lamp, mains(lamps.place(lamp)));
+        self.hanging.drawn(now.rolling, glow, items);
         let hanging = &self.hanging;
         let seen = now
             .pose
@@ -236,7 +239,7 @@ impl HerLights {
             position: eye,
             direction: Vec3::NEG_Y,
             color: drawing::eye_fill::COLOUR,
-            intensity: lumens_to_candela(self.eye_fill.lumens()),
+            intensity: lumens_to_candela(self.eye_fill.lumens() * now.bursting.lamp(local)),
             range: drawing::eye_fill::RANGE,
             radius: drawing::eye_fill::RADIUS,
             shadow: None,
@@ -377,6 +380,7 @@ pub(crate) mod tests {
             night: true,
             lit,
             fade: drawing::eye_fill::FADE,
+            bursting: Bursting::default(),
         };
         let mut items = Vec::new();
         let mut out = Lit::default();

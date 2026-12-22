@@ -1,19 +1,18 @@
 # Art sources
 
-Everything under `assets/` is the Unity port's art (`hanscanonico/sinking_ship_unity`,
-`Assets/Art`), re-exported for this engine (ADR 0001, decision 7), with one map made here from
-it, the fittings' baked wear (ADR 0068, below), and two models made here in Blender, the bonuses
-(ADR 0076) and the furnishings (ADR 0123), "Made here" under Models; the HUD's pictures are made here too (ADR 0174), and so are
-the carpet and the paintings under "Drawn here" (ADR 0173). No other texture and no move was
-painted, keyed or generated for this repo, and no model generated. The Unity repo's register, `Assets/Art/SOURCES.md`
-there, is the record of where each piece came from; this file carries it over with what was
-done here.
+Most of what is under `assets/` is the Unity port's art (`hanscanonico/sinking_ship_unity`,
+`Assets/Art`), re-exported for this engine (ADR 0001, decision 7): the textures, the people and
+their moves. Made here are her models (under Models: ADR 0076, 0123, 0328), the fittings' baked wear
+(ADR 0068, below), the HUD's pictures (ADR 0174), and the carpet and the paintings under "Drawn
+here" (ADR 0173). No other texture and no move was painted, keyed or generated for this repo, and no
+model generated. The Unity repo's register, `Assets/Art/SOURCES.md` there, is the record of where
+each piece came from; this file carries it over with what was done here.
 
 | Here | From the Unity repo | Made by |
 | --- | --- | --- |
 | `textures/SET/` | `Assets/Art/Textures/SET/`, `Assets/Art/Figures/{person,woman}/Textures/` (as `figure_SET`), `Assets/Art/Figures/HandsGlow.png` (`figure_hands_glow`), `Assets/Art/Signs/letters.png` (`letters`) | `tools/convert_textures.py`: base colour and normal copied byte for byte (both already sRGB and OpenGL +Y, glTF's convention); HDRP's mask map (R metallic, G occlusion, B detail mask, A smoothness) repacked as glTF's ORM (R occlusion, G roughness = 1 − smoothness, B metallic) |
-| `models/NAME.glb` | `Assets/Art/Models/NAME/Source~/NAME.blend` | `tools/export_gltf.py` in Blender 4.5, headless: the same meshes Unity's `NAME.fbx` held, each `PART.FINISH` in its part's space, and a second UV set for its wear |
-| `textures/fittings_wear/wear.png` | the same `.blend` files' meshes, nothing else | `tools/export_gltf.py` (Cycles, on the CPU) and `tools/export_assets.py`: see "Baked here" |
+| `models/NAME.glb` | none now: `art/models/NAME/NAME.blend` here, whose scripts were first carried over from there | `tools/export_gltf.py` in Blender 4.5, headless: each `PART.FINISH` in its part's space, and a second UV set for its wear |
+| `textures/fittings_wear/wear.png` | none: the models' own meshes, nothing else | `tools/export_gltf.py` (Cycles, on the CPU) and `tools/export_assets.py`: see "Baked here" |
 | `figures/NAME.glb` | `Assets/Art/Figures/NAME/Source~/NAME.blend`, the person's takes and `Assets/Art/Figures/moves/UAL1_Standard.fbx` | `tools/export_gltf.py`: the rig, its meshes and blend shapes, and the game's 14 moves retargeted onto each figure |
 | `manifest.json` | — | `tools/export_assets.py` |
 
@@ -120,47 +119,40 @@ text is beside the fonts and must ship with them.
 
 ## Models
 
-Made for the game in Blender 4.5 by the Unity repo's `tools/models/` scripts, with no asset
-library, generator or store asset behind them; nothing here has a licence but the project's
-own. A model carries no texture of its own: each mesh `PART.FINISH` is drawn in the finish its
-name ends on (`tools/gltf_art.py`, `MODEL_FINISHES`, the Unity port's materials), the sets above
-among them. Over its finish each carries the wear baked from its shape ("Baked here", above).
-
-| Model | Parts | Made | Placed in the Unity port by |
-| --- | --- | --- | --- |
-| `lamps` | `bulkhead_light`, `deckhead_light` | 2026-11-28 | `LampPlaces`, `LampFittings` |
-| `doors` | `steel_leaf`, `steel_hinge`, `steel_frame_corner`, `steel_frame_bar`, `steel_sill`, `wt_leaf`, `wood_leaf`, `wood_frame_bar`, `wood_frame_block`, `wood_lining`, `wood_sill`, `wood_transom` | 2026-11-28 | `DoorFittings`, `StructureView` |
-| `stairs` | `stair_tread`, `stair_plate_tread`, `stair_riser`, `stair_stringer`, `stair_stanchion`, `stair_rail` | 2026-11-28 | `StairFittings` |
-| `ports` | `porthole_outer`, `porthole_inner`, `window_frame`, `porthole_outer_broken`, `porthole_inner_broken`, `window_broken` | 2026-11-30 | `PortFittings`, `BrokenGlass` |
-| `masts` | `mast_crosstree`, `masthead_light`, `mast_cleat` | 2026-11-28 | `MastFittings` |
-| `boats` | `stowed_boat`, `boat_davit` | 2026-11-28 | `BoatFittings`, `HungBoats` |
-| `propeller` | `propeller` | 2026-11-29 | `SternGear` |
-| `vents` | `cowl_vent`, `mushroom_vent` | 2026-11-28 | `VentFittings` |
-| `anchors` | `stowed_anchor` | 2026-11-29 | `HullGear` |
-| `furniture` | `table_cloth`, `table_leg`, `card_table`, `writing_desk`, `mess_table`, `bench_seat`, `bench_end`, `settee`, `armchair`, `counter_bay`, `range_bay`, `stores_crate`, `apparatus`, `berth` | 2026-11-30 | `FurnitureFittings` |
-| `gear` | `capstan_bed`, `capstan_barrel`, `gear_bedplate`, `steam_cylinder`, `windlass_case`, `winch_frame`, `wildcat`, `electric_winch`, `crane_pedestal`, `crane_house`, `crane_jib`, `crutch_post`, `crutch_head`, `docking_wheel` | 2026-11-30 | `GearFittings` |
-| `deck` | `skylight_bay`, `skylight_end`, `locker_bay`, `deck_bench`, `hatch_cover`, `hatch_cleat`, `towing_post`, `skylight_casing` | 2026-12-01 | `DeckFittings` |
-| `mooring` | `mooring_bitts`, `rope_coil`, `deck_pipe`, `chain_cable` | 2026-11-30 | `MooringFittings` |
-| `rigging` | `rig_rope`, `rig_wire`, `derrick_boom`, `hook_block`, `gooseneck_band`, `aerial_spreader` | 2026-11-30 | `RigFittings` |
-| `sails` | `yard`, `furled_sail`, `mast_top`, `deadeyes`, `channel` | 2026-12-01 | `SailRig` |
-| `machinery` | `engine_bay`, `engine_controls`, `aux_machine`, `condenser`, `boiler_shell`, `boiler_front`, `boiler_uptake`, `side_pipe`, `pipe_flange`, `pipe_bracket`, `gauge_board`, `fire_buckets`, `coal_face`, `stoking_tools`, `lp_turbine`, `steam_pipe`, `steam_flange`, `steam_bend`, `steam_valve`, `steam_clip`, `hanger_rod`, `floor_grating` | 2026-12-01 | `MachineryFittings`, `SteamLines`, `EngineGratings` |
-| `holds` | `hold_frame`, `hold_stringer`, `cargo_rack`, `shaft_run`, `plummer_block`, `shaft_coupling`, `steering_engine`, `chain_bin`, `tank_body`, `lane_line`, `lashing_point`, `stiffener`, `hose_box`, `notice_plate` | 2026-12-01 | `HoldFittings`, `LowerFittings`, `VehicleFittings` |
-| `cabins` | `washstand`, `locker`, `curtains`, `coat`, `luggage_rack`, `picture`, `folded_berth`, `berth_chain`, `berth_post` | 2026-11-30 | `CabinFittings` |
-| `corridors` | `handrail`, `handrail_bracket`, `sign_plate`, `lifebelt` | 2026-11-30 | `CorridorFittings` |
-| `props` | `cargo_crate`, `dining_table`, `dining_chair` | 2026-12-01 | `PropModels` |
-| `service` | `pool_side`, `pool_rim`, `pool_water`, `pool_ladder`, `tile_course`, `moorish_dado`, `niche`, `frieze`, `bath_lantern`, `court_line`, `gallery_fascia`, `pan_rack`, `dresser`, `wall_bars`, `plaque`, `pigeonholes`, `mail_sack`, `wheel_stand`, `chart_case`, `voice_pipe` | 2026-12-01 | `ServiceFittings` |
-| `public` | `pilaster_base`, `pilaster_shaft`, `capital`, `sconce`, `wall_mirror`, `bookcase`, `wall_clock`, `clock_panel`, `sideboard`, `serving_hatch`, `fire_buckets`, `notice_board`, `hanging_basket`, `chandelier`, `dome` | 2026-12-01 | `PublicFittings` |
-| `icebergs` | `berg_tabular`, `berg_drydock`, `berg_wedge`, `growler_a`, `growler_b`, `growler_c` — the Godot game's own models, made in Blender for it | 2026-11-29 | `Iceberg`, `IcebergPlanner` |
-
-### Made here
-
-Built in Blender 4.5 by this repo's `tools/models/` scripts (over `kit.py`, the Unity repo's,
-carried over) into `art/models/NAME/NAME.blend`, then exported as the Unity repo's models are.
-No asset library, generator or store asset is behind them; they are the project's own, under its
-licence.
+Built in Blender 4.5 by this repo's `tools/models/` scripts, over `kit.py`, into
+`art/models/NAME/NAME.blend`, then exported by `tools/export_assets.py`. The scripts and the kit
+were first the Unity repo's (its `tools/models/`), the icebergs the Godot game's; each is carried
+over and made again here (ADR 0328). No asset library, generator or store asset is behind them;
+they are the project's own, under its licence. A model carries no texture of its own: each mesh
+`PART.FINISH` is drawn in the finish its name ends on (`tools/gltf_art.py`, `MODEL_FINISHES`), the
+sets above among them. Over its finish each carries the wear baked from its shape ("Baked here",
+above).
 
 | Model | Parts | Made | Built by | Drawn by |
 | --- | --- | --- | --- | --- |
+| `furniture` | `table_cloth`, `table_board`, `table_leg`, `card_table`, `writing_desk`, `mess_table`, `bench_seat`, `bench_end`, `settee`, `armchair`, `counter_bay`, `range_bay`, `stores_crate`, `apparatus`, `berth` | 2026-11-30 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/furniture.py` | `furniture_fittings` |
+| `cabins` | `washstand`, `locker`, `curtains`, `coat`, `luggage_rack`, `picture`, `folded_berth`, `berth_chain`, `berth_post` | 2026-11-30 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/cabins.py` | `cabin_fittings` |
+| `props` | `cargo_crate`, `dining_table`, `dining_chair` | 2026-12-01 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/props.py` | `loose_view` |
+| `doors` | `steel_leaf`, `steel_hinge`, `steel_frame_corner`, `steel_frame_bar`, `steel_sill`, `wt_leaf`, `wood_leaf`, `wood_frame_bar`, `wood_frame_block`, `wood_lining`, `wood_sill`, `wood_transom` | 2026-11-28 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/doors.py` | `door_fittings` |
+| `stairs` | `stair_tread`, `stair_plate_tread`, `stair_riser`, `stair_stringer`, `stair_stanchion`, `stair_rail` | 2026-11-28 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/stairs.py` | `stair_fittings` |
+| `corridors` | `handrail`, `handrail_bracket`, `sign_plate`, `lifebelt` | 2026-11-30 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/corridors.py` | `corridor_fittings` |
+| `ports` | `porthole_outer`, `porthole_inner`, `window_frame`, `porthole_outer_broken`, `porthole_inner_broken`, `window_broken` | 2026-11-30 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/ports.py` | `port_fittings` |
+| `lamps` | `bulkhead_light`, `deckhead_light` | 2026-11-28 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/lamps.py` | `lamp_fittings` |
+| `holds` | `hold_frame`, `hold_stringer`, `cargo_rack`, `shaft_run`, `plummer_block`, `shaft_coupling`, `steering_engine`, `chain_bin`, `tank_body`, `lane_line`, `lashing_point`, `stiffener`, `hose_box`, `notice_plate` | 2026-12-01 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/holds.py` | `hold_fittings`, `lower_fittings` |
+| `machinery` | `engine_bay`, `engine_controls`, `aux_machine`, `condenser`, `boiler_shell`, `boiler_front`, `boiler_uptake`, `side_pipe`, `pipe_flange`, `pipe_bracket`, `gauge_board`, `fire_buckets`, `coal_face`, `stoking_tools`, `lp_turbine`, `steam_pipe`, `steam_flange`, `steam_bend`, `steam_valve`, `steam_clip`, `hanger_rod`, `floor_grating` | 2026-12-01 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/machinery.py` | `machinery_fittings`, `steam_lines`, `engine_gratings` |
+| `gear` | `capstan_bed`, `capstan_barrel`, `gear_bedplate`, `steam_cylinder`, `windlass_case`, `winch_frame`, `wildcat`, `electric_winch`, `crane_pedestal`, `crane_house`, `crane_jib`, `crutch_post`, `crutch_head`, `docking_wheel` | 2026-11-30 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/gear.py` | `gear_fittings` |
+| `deck` | `skylight_bay`, `skylight_end`, `locker_bay`, `deck_bench`, `hatch_cover`, `hatch_cleat`, `towing_post`, `skylight_casing` | 2026-12-01 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/deck.py` | `deck_fittings` |
+| `vents` | `cowl_vent`, `mushroom_vent` | 2026-11-28 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/vents.py` | `vent_fittings` |
+| `masts` | `mast_crosstree`, `masthead_light`, `mast_cleat` | 2026-11-28 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/masts.py` | `mast_fittings` |
+| `boats` | `stowed_boat`, `boat_davit` | 2026-11-28 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/boats.py` | `boat_fittings`, `hung_boats` |
+| `propeller` | `propeller` | 2026-11-29 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/propeller.py` | `stern_gear` |
+| `anchors` | `stowed_anchor` | 2026-11-29 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/anchors.py` | `hull_gear` |
+| `mooring` | `mooring_bitts`, `rope_coil`, `deck_pipe`, `chain_cable` | 2026-11-30 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/mooring.py` | `mooring_fittings` |
+| `rigging` | `rig_rope`, `rig_wire`, `derrick_boom`, `hook_block`, `gooseneck_band`, `aerial_spreader` | 2026-11-30 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/rigging.py` | `rig_fittings` |
+| `sails` | `yard`, `furled_sail`, `mast_top`, `deadeyes`, `channel` | 2026-12-01 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/sails.py` | `sail_rig` |
+| `service` | `pool_side`, `pool_rim`, `pool_water`, `pool_ladder`, `tile_course`, `moorish_dado`, `niche`, `frieze`, `bath_lantern`, `court_line`, `gallery_fascia`, `pan_rack`, `dresser`, `wall_bars`, `plaque`, `pigeonholes`, `mail_sack`, `wheel_stand`, `chart_case`, `voice_pipe` | 2026-12-01 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/service.py` | `service_fittings` |
+| `public` | `pilaster_base`, `pilaster_shaft`, `capital`, `sconce`, `wall_mirror`, `bookcase`, `wall_clock`, `clock_panel`, `sideboard`, `serving_hatch`, `notice_board`, `hanging_basket`, `chandelier`, `dome` | 2026-12-01 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/public.py` | `public_fittings` |
+| `icebergs` | `berg_tabular`, `berg_drydock`, `berg_wedge`, `growler_a`, `growler_b`, `growler_c`: made anew after the Godot game's own forms | 2026-11-29 for the Godot game, again here 2026-12-22 (ADR 0328) | `tools/models/icebergs.py` | `iceberg`, `hold_dressing` |
 | `bonuses` | `bonus_heart`, `bonus_jump`, `bonus_anchor`, `bonus_arm`, `bonus_foot`: a life jacket, a spring, an anchor, a dumbbell and a boot, one to each kind's icon | 2026-12-10 | `tools/models/bonuses.py` | `sinking::gpu::bonus_looks` (ADR 0076) |
 | `furnishings` | `water_closet`, `bathtub`, `wash_basin`, `linen_shelves`, `bake_oven`, `wall_shelf`: the Titanic's washrooms, linen rooms, bakery and stores; `greatcoat`: the coat hung in her cabins, in place of the `cabins` kit's `coat` (ADR 0239); `barber_chair`: her barber's shops' chairs (ADR 0241); `switchboard`: a panel of her main switchboard (ADR 0262); `trellis`: her cafés' wall panel, ivy on its laths (ADR 0263); `wicker_chair`: her cafés' armchairs (ADR 0265); `brine_coil`: her cold rooms' pipes (ADR 0266); `hung_carcass`, `meat_rail`: her meat stores' hung meat (ADR 0267) | 2026-12-19 | `tools/models/furnishings.py` | `FurnitureFittings`, `RoomDressing` (ADR 0123), `CabinFittings`, `PublicFittings` |
 | `saloon` | `table_laid`: what stands on a dining table; `picture_0` to `picture_7`: a seascape in a gilt frame | 2026-12-17 | `tools/models/saloon.py` | `loose_view`, `pictures` (ADR 0173) |
