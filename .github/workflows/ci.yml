@@ -11,7 +11,8 @@ jobs:
   # Each system's tests in four parts side by side, about even in build and run (ADR 0128, 0310):
   # the sim, the bots' whole matches, the rest of the game's crates with the soak, and the rest
   # (the engine and the client, which builds the game's libraries but not their tests). The rest
-  # is `--exclude`d from the workspace, so a new crate's tests run there.
+  # is `--exclude`d from the workspace, so a new crate's tests run there. On Windows, where it
+  # was the last done by minutes, the client is a fifth part (ADR 0354).
   test:
     timeout-minutes: 60
     strategy:
@@ -27,7 +28,14 @@ jobs:
           - part: game
             packages: -p drawing -p shell -p sound
           - part: engine
+            os: ubuntu-latest
             packages: --workspace --exclude sim --exclude bots --exclude drawing --exclude shell --exclude sound
+          - part: engine
+            os: windows-latest
+            packages: --workspace --exclude sim --exclude bots --exclude drawing --exclude shell --exclude sound --exclude last_one_dry --exclude net --exclude server
+          - part: client
+            os: windows-latest
+            packages: -p last_one_dry -p net -p server
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -82,13 +90,14 @@ jobs:
       # client's tests bake it cold otherwise (a minute and more). The bake checks what it
       # finds against its sources, so an older copy only means less baked. Saved after the
       # tests, before rust-cache's post step empties the folder.
-      # Only the engine's half reads it (shoal_asset's and the client's tests).
-      - if: matrix.part == 'engine'
+      # Only shoal_asset's tests and the client's read it. Its key leaves the client's code out:
+      # half the merges change that, few the art, and each saved a copy of 187 MB (ADR 0354).
+      - if: matrix.part == 'engine' || matrix.part == 'client'
         id: asset-cache
         uses: actions/cache/restore@v4
         with:
           path: target/asset-cache
-          key: asset-cache-${{ runner.os }}-${{ hashFiles('.lfs-assets-id', 'shoal/shoal_asset/src/**', 'game/client/src/**') }}
+          key: asset-cache-${{ runner.os }}-${{ hashFiles('.lfs-assets-id', 'shoal/shoal_asset/src/**') }}
           restore-keys: asset-cache-${{ runner.os }}-
       - if: runner.os == 'Linux' && matrix.part == 'engine'
         run: cargo fmt --all --check
@@ -132,7 +141,7 @@ jobs:
       - run: cargo test ${{ matrix.packages }} --profile ci ${{ runner.os == 'Windows' && '--tests' || '' }}
       - if: runner.os == 'Windows'
         run: cargo test ${{ matrix.packages }} --profile ci --doc
-      - if: github.ref == 'refs/heads/main' && matrix.part == 'engine' && steps.asset-cache.outputs.cache-hit != 'true'
+      - if: github.ref == 'refs/heads/main' && matrix.part == (runner.os == 'Windows' && 'client' || 'engine') && steps.asset-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: target/asset-cache
