@@ -37,9 +37,11 @@ const BLAST_DROPS: f32 = 1100.0;
 const BLAST_CLOTS: f32 = 190.0;
 const BLAST_MISTS: f32 = 95.0;
 const BLAST_RANGE: f32 = 45.0;
-/// m/s, at the slowest and the fastest, and how far off straight out (degrees).
+/// m/s, at the slowest and the fastest.
 const BLAST_SPEEDS: [f32; 2] = [2.0, 15.0];
-const BLAST_WIDE: f32 = 42.0;
+/// The share of its drops and of its mist, of its speed the mist has, and degrees off straight out.
+const WATER: [f32; 4] = [1.0, 1.0, 0.3, 42.0];
+const AIR: [f32; 4] = [0.12, 2.2, 0.6, 24.0];
 
 /// Metres: a lower step only laps.
 const LAPS: f32 = 0.25;
@@ -328,9 +330,9 @@ impl PourSpray {
             return;
         }
         let hard = lerp(0.45, 1.0, blast.hard.clamp(0.0, 1.0));
-        let wet = if blast.air { 0.12 } else { 1.0 };
+        let [wet, misty, drifts, wide] = if blast.air { AIR } else { WATER };
         for (kind, most) in [
-            (Thrown::Mist, BLAST_MISTS),
+            (Thrown::Mist, BLAST_MISTS * misty),
             (Thrown::Clot, BLAST_CLOTS * wet),
             (Thrown::Drop, BLAST_DROPS * wet),
         ] {
@@ -347,10 +349,10 @@ impl PourSpray {
                         1.0,
                     ),
                     Thrown::Clot => (lerp(0.14, 0.55, share()), lerp(0.35, 0.95, share()), 0.9),
-                    Thrown::Mist => (lerp(0.5, 1.5, share()), lerp(1.0, 2.8, share()), 0.3),
+                    Thrown::Mist => (lerp(0.5, 1.5, share()), lerp(1.0, 2.8, share()), drifts),
                 };
                 let rotation = Some(share() * 360.0);
-                let way = sprites::spread(blast.toward, BLAST_WIDE, &mut self.random);
+                let way = sprites::spread(blast.toward, wide, &mut self.random);
                 self.grains(kind).emit_one(Grain {
                     position: at,
                     velocity: way * (quick * slowed),
@@ -508,7 +510,7 @@ mod tests {
             .chain(water.clots.particles());
         assert!(grains.clone().all(|grain| grain.velocity.z > 1.0));
         assert!(water.drops.count() > 900 && water.clots.count() > 150);
-        assert!(air.drops.count() < 200 && air.mist.count() == water.mist.count());
+        assert!(air.drops.count() < 200 && air.mist.count() > water.mist.count());
     }
 
     #[test]

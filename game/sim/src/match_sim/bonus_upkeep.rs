@@ -487,7 +487,7 @@ impl MatchSim {
 
         let mut falls: Vec<Fall> = Vec::new();
         for loose in &loosened {
-            let from = self.seat_in_her(loose.seat);
+            let from = self.state.seats[loose.seat as usize].pos;
             let to = from + (Vec3::new(loose.way.x, 0.0, loose.way.y) * rules.knock_flight);
             falls.push(Fall {
                 knocked: Some((loose.seat, loose.by)),
@@ -496,7 +496,7 @@ impl MatchSim {
         }
 
         for (seat, kinds) in &dropped {
-            let from = self.seat_in_her(*seat);
+            let from = self.state.seats[*seat as usize].pos;
             for &kind in kinds {
                 falls.push(Fall::of(from, from, kind, false));
             }
@@ -527,11 +527,6 @@ impl MatchSim {
 
             self.state.bonuses.push(bonus);
         }
-    }
-
-    fn seat_in_her(&self, seat: i32) -> Vec3 {
-        let player = &self.state.seats[seat as usize];
-        Faces::to_ship(self.up_of(player.piece)) * player.pos
     }
 
     /// A deck's for none.

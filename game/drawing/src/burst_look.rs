@@ -35,8 +35,9 @@ const GIVES: f32 = 0.16;
 const SHUDDERS: f32 = 0.006;
 const SHUDDER_HZ: f32 = 19.0;
 
-/// Metres of sea on it that throw the most.
+/// Metres of sea on it that throw the most: a side's, and a deck's, which holds less.
 const HARD_HEAD: f32 = 4.0;
+const HARD_AIR: f32 = 1.5;
 /// Its seams that spurt before it gives way.
 const NEEDLES: usize = 7;
 
@@ -291,17 +292,17 @@ impl BurstLook {
         within(along, self.half.x) && within(over, self.half.y) && within(self.toward, 0.4)
     }
 
-    /// What it throws as it gives way, in her ship space; None under the open sky.
-    pub fn blast(&self) -> Option<Blast> {
+    /// What it throws as it gives way, in her ship space.
+    pub fn blast(&self) -> Blast {
         let (along, over) = self.across();
-        self.inside.then(|| Blast {
+        Blast {
             at: self.at + self.toward * 0.1,
             toward: self.toward,
             across: along * self.half.x,
             over: over * self.half.y,
-            hard: self.head / HARD_HEAD,
+            hard: self.head / if self.up() { HARD_AIR } else { HARD_HEAD },
             air: self.up(),
-        })
+        }
     }
 
     /// Unit across it, along her and the other way.

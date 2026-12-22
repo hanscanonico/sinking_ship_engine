@@ -481,9 +481,7 @@ impl SinkingWater {
             pours.shed(&streams, eye, aged);
             for look in &self.room_bursts[index] {
                 if (seconds - step..seconds).contains(&look.bursts) {
-                    if let Some(blast) = look.blast() {
-                        pours.blast(&blast.to(matrix), eye);
-                    }
+                    pours.blast(&look.blast().to(matrix), eye);
                 }
             }
         }
