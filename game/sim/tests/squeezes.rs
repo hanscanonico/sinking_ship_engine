@@ -688,3 +688,63 @@ fn a_railing_on_her_decks_edge_keeps_the_wall_under_it_whole() {
     assert_eq!(held.len(), 1, "her wall, whole: {held:?}");
     sims::within(held[0], 0.2, 1e-9, "by its radius");
 }
+
+/// Metres a wall holds a swimmer `off` its face, its top `over` what the swimmer swims over.
+fn held_swimming(off: f64, over: f64, awash: f64) -> f64 {
+    let rules = deck::rules();
+    let wall = Rect2::from_xywh(1.0, -3.0, 0.2, 6.0);
+    let sim = sim(layout(
+        &[Rect2::from_xywh(-6.0, -3.0, 12.0, 6.0)],
+        &[0.0],
+        &[wall],
+    ));
+    let surfaces = sim.surfaces.borrow();
+    let body = ObstacleBody {
+        ship_point: Vec3::new(1.0 - off, 0.0, 0.0),
+        radius: rules.body_radius,
+        body_height: rules.body_height,
+        step: RISE - over,
+        except_prop: Surfaces::NONE,
+        crawl_height: f64::INFINITY,
+        crawl_reach: -1.0,
+        there: true,
+    };
+    let foot = Foot {
+        awash,
+        ..Foot::FLAT
+    };
+    let held = surfaces.footed_contacts(&body, foot);
+    held.iter()
+        .map(|contact| contact.depth)
+        .fold(0.0, SimMath::max)
+}
+
+#[test]
+fn a_top_just_over_what_a_swimmer_swims_over_holds_it_by_a_share() {
+    let rules = deck::rules();
+    let awash = sim::movement::Movement::AWASH;
+    let radius = rules.body_radius;
+    sims::within(
+        held_swimming(0.2, awash, awash),
+        radius - 0.2,
+        1e-9,
+        "whole",
+    );
+    sims::within(held_swimming(0.2, 2.0, awash), radius - 0.2, 1e-9, "whole");
+    let half = radius * 0.5;
+    sims::within(
+        held_swimming(0.1, awash * 0.5, awash),
+        half - 0.1,
+        1e-9,
+        "by half",
+    );
+    assert_eq!(
+        held_swimming(half + 0.01, awash * 0.5, awash),
+        0.0,
+        "past its reach"
+    );
+    assert_eq!(held_swimming(0.01, 0.0, awash), 0.0, "swum over");
+
+    // The reference's: whole from the first hair over, so a swimmer is put a radius out at once.
+    sims::within(held_swimming(0.2, 0.001, 0.0), radius - 0.2, 1e-9, "theirs");
+}

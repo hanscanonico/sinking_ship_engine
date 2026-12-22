@@ -92,6 +92,8 @@ impl Movement {
 
     /// A hair, so a deck stood on (64-bit height, 32-bit feet in Godot) is under an airborne body.
     pub const AIR_STEP: f64 = 0.001;
+    /// Metres: a top this far over what a swimmer swims over holds it whole, under it by a share.
+    pub const AWASH: f64 = 0.3;
 
     /// Metres over where its feet were that a falling body still lands on (ADR 0287).
     const LAND_HAIR: f64 = 1e-6;

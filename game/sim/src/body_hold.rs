@@ -42,6 +42,9 @@ impl BodyHold {
             }
         } else if player.body == PlayerBody::Swimming {
             step = swim_step;
+            if rules.foot_round > 0.0 {
+                foot.awash = Movement::AWASH;
+            }
         } else {
             foot.bevel = rules.end_bevel;
         }
