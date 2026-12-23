@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The ADR numbers' tool on a made-up repository: `python tools/test_adr.py`."""
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -78,8 +79,8 @@ class Adr(unittest.TestCase):
         self.assertIn("ADR 0009 does not exist", found)
         self.assertNotIn("0001 does not exist", found)
 
-    def test_a_worktree_on_disk_holds_its_numbers(self):
-        tree = self.root / ".claude" / "worktrees" / "w"
+    def worktree(self, name):
+        tree = self.root / ".claude" / "worktrees" / name
         subprocess.run(
             ["git", "-C", str(self.root), *IDENTITY, "commit", "-qm", "x", "--allow-empty"],
             check=True,
@@ -88,12 +89,45 @@ class Adr(unittest.TestCase):
             ["git", "-C", str(self.root), "worktree", "add", "-q", str(tree)], check=True
         )
         (tree / "docs" / "adr").mkdir(parents=True)
+        return tree
+
+    def in_worktree(self, tree):
+        adr.ROOT, adr.ADRS = tree, tree / "docs" / "adr"
+
+    def test_a_worktree_on_disk_holds_its_numbers(self):
+        tree = self.worktree("w")
         (tree / "docs" / "adr" / "0007-elsewhere.md").write_text("# 0007\n", encoding="utf-8")
         self.assertEqual(adr.next_number(), "0008")
+        self.release("0008")
         (tree / "code.rs").write_text(f"// ADR 0009, not written; ADR {9999}\n", encoding="utf-8")
         self.assertEqual(adr.next_number(), "0010", "cited there, its file still to come")
+        self.release("0010")
         (self.root / "code.rs").write_text("// Mine: ADR 0010.\n", encoding="utf-8")
         self.assertEqual(adr.next_number(), "0010", "this checkout's own is still its own")
+
+    def release(self, number):
+        (self.root / ".git" / "adr-held" / number).unlink()
+
+    def test_a_number_given_is_held_for_its_worktree(self):
+        tree = self.worktree("w")
+        self.assertEqual(adr.next_number(), "0003")
+        self.assertEqual(adr.next_number(), "0003", "asked again, not written yet: the same")
+        self.in_worktree(tree)
+        self.assertEqual(adr.next_number(), "0004", "the first is another's, written or not")
+        self.in_worktree(self.root)
+        self.write("0003-third.md", SECOND.replace("0002", "0003"))
+        self.assertEqual(adr.next_number(), "0005", "written: the next one")
+        with self.assertRaises(SystemExit):
+            adr.renumber("0003", "0004")
+
+    def test_a_number_never_written_is_free_again(self):
+        tree = self.worktree("w")
+        self.assertEqual(adr.next_number(), "0003")
+        held = self.root / ".git" / "adr-held" / "0003"
+        old = held.stat().st_mtime - (adr.HELD + 1) * 3600
+        os.utime(held, (old, old))
+        self.in_worktree(tree)
+        self.assertEqual(adr.next_number(), "0003")
 
     def test_renumber_moves_every_reference(self):
         adr.renumber("0002", "0005")
