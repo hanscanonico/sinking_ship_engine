@@ -163,13 +163,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # cargo metadata, for the layers: the pinned toolchain, nothing built. Before pip and the tools:
+      # pip and cargo-binstall ask rustc its version, which installs the toolchain and is cut short.
+      - run: rustup toolchain install --profile minimal
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install -r tools/requirements-lint.txt
-      # cargo metadata, for the layers: the pinned toolchain, nothing built. Before the tools:
-      # cargo-binstall asks rustc its version, which installs the toolchain and is cut short.
-      - run: rustup toolchain install --profile minimal
       - uses: taiki-e/install-action@v2
         with:
           tool: lychee,cargo-machete
