@@ -166,6 +166,26 @@ impl FallenFunnels {
         false
     }
 
+    /// The lowest underside over the point more than `clearance` over it; infinite with none.
+    pub fn over(&self, point: Vec3, clearance: f64) -> f64 {
+        let mut lowest = f64::INFINITY;
+        for (index, fall) in self.down.iter().enumerate() {
+            let fitting = &fall.fitting;
+            let at = into(fall, Vec2::new(point.x, point.z));
+            if at.x < 0.0 || at.x > fitting.height || SimMath::abs(at.y) > fitting.radius {
+                continue;
+            }
+
+            let past = SimMath::max(at.x - fitting.radius, 0.0);
+            let underside = self.feet[index].y + (past / self.runs[index]);
+            if underside > point.y + clearance {
+                lowest = SimMath::min(lowest, underside);
+            }
+        }
+
+        lowest
+    }
+
     /// From its foot: all its height lying flat; propped, to where its underside reaches `top`.
     fn lies(&self, index: usize, top: f64) -> f64 {
         let fitting = &self.down[index].fitting;

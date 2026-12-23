@@ -688,6 +688,12 @@ impl Surfaces {
         lowest
     }
 
+    /// Ours: as `ceiling`, a fallen funnel's underside too.
+    pub fn ceiling_or_funnel(&self, ship_point: Vec3, clearance: f64) -> f64 {
+        let ceiling = self.ceiling(ship_point, clearance);
+        SimMath::min(ceiling, self.fallen.over(ship_point, clearance))
+    }
+
     /// As `ceiling`, of every underside within `reach` of the point: a body's, not its middle's.
     pub fn ceiling_by(&self, ship_point: Vec3, clearance: f64, reach: f64) -> f64 {
         let around = Rect2::from_xywh(ship_point.x, ship_point.z, 0.0, 0.0).grow(reach);

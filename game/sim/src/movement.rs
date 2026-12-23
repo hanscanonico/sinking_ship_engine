@@ -1517,6 +1517,7 @@ impl Movement {
         let height = self.rules.height_at(surfaces, feet);
         let rest = SimMath::max(sea - self.rules.swim_depth_of_height(height), bottom);
         let from = Vec3::new(feet.x, feet_before, feet.z);
+        let sea = (sea, BodyHeadroom::sea_slope(&self.rules, pose_now));
         SimMath::min(
             rest,
             BodyHeadroom::swimming(surfaces, &self.rules, from, heading, sea, bottom, height),
@@ -1693,9 +1694,10 @@ impl Movement {
         let height = self.rules.height_at(&surfaces, player.pos);
         let from = Vec3::new(player.pos.x, feet_before, player.pos.z);
         let heading = Self::heading(player);
+        let afloat = SimMath::max(sea - self.rules.swim_depth_of_height(height), bottom);
+        let sea = (sea, BodyHeadroom::sea_slope(&self.rules, pose_now));
         let headroom =
             BodyHeadroom::swimming(&surfaces, &self.rules, from, heading, sea, bottom, height);
-        let afloat = SimMath::max(sea - self.rules.swim_depth_of_height(height), bottom);
         let rest = SimMath::min(afloat, headroom);
         let mut rise = player.vel.y;
         if player.pos.y < bottom {
