@@ -6,7 +6,7 @@ livery stern "GLENCOE" at -25488 foot 3410 high 280
 livery port_of "GLASGOW" at -25488 foot 3102 high 168
 livery laid 1 bands 1 port rows b766ee5d97ff4ee4
 rooms 32 Engine 5 Helm 1 Hold 6 Locker 1 Passage 5 Saloon 2 Shaft 1 Steerage 6 Steering 1 Tank 4
-rooms linings 3c8f4500c74efe5a
+rooms linings 00b3c69e2bde2e70
 lamps 38 faa2c44a1c396384
 deck lights 8 cbe2d2746ec1791d
 furniture  cbf29ce484222325

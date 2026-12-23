@@ -24,10 +24,6 @@ pub enum ShipPaint {
     HoldFloor,
     /// Engine room and stokehold: chequer plate.
     EngineFloor,
-    /// A cabin's dado, a smoking room's mahogany, a wheelhouse's teak.
-    Panelling,
-    /// Her grand staircase's landings and her entrances.
-    OakPanelling,
     /// Third class's berths.
     Pine,
     /// A bath's walls, a galley's, a pantry's, a lavatory's.
@@ -47,10 +43,59 @@ pub enum ShipPaint {
     Gilt,
     /// A liner's masts and booms: brown.
     Mast,
+    /// A grand staircase's walls, a second-class entrance's: oak in standing panels.
+    OakPanels,
+    /// A first-class stateroom's walls, a saloon's: white enamel in standing panels.
+    WhitePanels,
+    /// A cabin's dado, a restaurant's walls, a wheelhouse's: walnut in standing panels.
+    WalnutPanels,
+    /// A smoking room's walls: mahogany panels inlaid with mother-of-pearl.
+    InlaidPanels,
+    /// Oak where no panel fits: a doorway's reveal, a wall's end.
+    Oak,
+    /// Mahogany where no panel fits.
+    Mahogany,
+    /// A grand staircase's floor: cream linoleum ruled in dark lines, a star where they cross.
+    HallLino,
+    /// A smoking room's floor: blue and red linoleum tiles.
+    SmokingLino,
+    /// The second class's floor: brown linoleum in diamonds.
+    SecondLino,
+    /// A first-class dining saloon's floor: linoleum in eight-pointed stars.
+    SaloonLino,
+    /// A lounge's carpet: green, its leaves close in tone.
+    LoungeCarpet,
+    /// A reception room's carpet: dark, its palmettes red and gold.
+    ReceptionCarpet,
+    /// A stateroom's carpet, a reading room's: one colour.
+    PlainCarpet,
+    /// A lounge's deckhead: white plaster in square panels.
+    PanelledPlaster,
+    /// A reception room's deckhead: white plaster strapwork.
+    Strapwork,
+    /// A fine room's deckhead between its beams, its cornice: plain white plaster.
+    Plaster,
+    /// A verandah's floor: chequers a stride across.
+    Chequers,
+    /// A private promenade's walls: dark timbers, white plaster between.
+    Timbered,
+    /// A gymnasium's floor: white linoleum, a dark square at each tile's corners.
+    GymLino,
+}
+
+/// How a paint's picture is laid on a room's faces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lay {
+    /// By the ship's own metres: it has no figure to start or end.
+    Hers,
+    /// In bays, whole from corner to corner of a wall, standing on its floor.
+    Bays,
+    /// Outward from the middle of its room.
+    Middle,
 }
 
 impl ShipPaint {
-    pub const COUNT: usize = 27;
+    pub const COUNT: usize = 44;
 
     pub const ALL: [ShipPaint; Self::COUNT] = [
         ShipPaint::Deck,
@@ -68,8 +113,6 @@ impl ShipPaint {
         ShipPaint::HoldWall,
         ShipPaint::HoldFloor,
         ShipPaint::EngineFloor,
-        ShipPaint::Panelling,
-        ShipPaint::OakPanelling,
         ShipPaint::Pine,
         ShipPaint::WallTile,
         ShipPaint::FloorTile,
@@ -80,11 +123,65 @@ impl ShipPaint {
         ShipPaint::Joinery,
         ShipPaint::Gilt,
         ShipPaint::Mast,
+        ShipPaint::OakPanels,
+        ShipPaint::WhitePanels,
+        ShipPaint::WalnutPanels,
+        ShipPaint::InlaidPanels,
+        ShipPaint::Oak,
+        ShipPaint::Mahogany,
+        ShipPaint::HallLino,
+        ShipPaint::SmokingLino,
+        ShipPaint::SecondLino,
+        ShipPaint::SaloonLino,
+        ShipPaint::LoungeCarpet,
+        ShipPaint::ReceptionCarpet,
+        ShipPaint::PlainCarpet,
+        ShipPaint::PanelledPlaster,
+        ShipPaint::Strapwork,
+        ShipPaint::Plaster,
+        ShipPaint::Chequers,
+        ShipPaint::Timbered,
+        ShipPaint::GymLino,
     ];
 
     /// Its place in the order, as a `MeshBuilder` paint.
     pub fn index(self) -> usize {
         self as usize
+    }
+
+    pub fn lay(self) -> Lay {
+        use ShipPaint as P;
+        match self {
+            P::OakPanels | P::WhitePanels | P::WalnutPanels | P::InlaidPanels | P::Timbered => {
+                Lay::Bays
+            }
+            P::HallLino
+            | P::SmokingLino
+            | P::SecondLino
+            | P::SaloonLino
+            | P::LoungeCarpet
+            | P::ReceptionCarpet
+            | P::PanelledPlaster
+            | P::Strapwork
+            | P::Chequers
+            | P::GymLino => Lay::Middle,
+            _ => Lay::Hers,
+        }
+    }
+
+    /// What a face too narrow for one of its panels is painted in: itself for all but a panelled one.
+    pub fn unpanelled(self) -> ShipPaint {
+        match self {
+            ShipPaint::OakPanels => ShipPaint::Oak,
+            ShipPaint::WalnutPanels | ShipPaint::InlaidPanels => ShipPaint::Mahogany,
+            ShipPaint::WhitePanels | ShipPaint::Timbered => ShipPaint::Plaster,
+            other => other,
+        }
+    }
+
+    /// A deckhead worked in relief: it hides her beams.
+    pub fn moulded(self) -> bool {
+        matches!(self, ShipPaint::PanelledPlaster | ShipPaint::Strapwork)
     }
 }
 
@@ -283,14 +380,14 @@ mod tests {
             ShipPaint::CabinWall,
             ShipPaint::CabinFloor,
             ShipPaint::Ceiling,
-            Some(ShipPaint::Panelling),
+            Some(ShipPaint::WalnutPanels),
         );
-        assert_eq!(cabin.of(false, false, true), ShipPaint::Panelling);
+        assert_eq!(cabin.of(false, false, true), ShipPaint::WalnutPanels);
         assert_eq!(cabin.of(false, false, false), ShipPaint::CabinWall);
         assert_eq!(cabin.of(true, false, true), ShipPaint::CabinFloor);
         assert_eq!(
             cabin.to_string(),
-            "CabinWall over Panelling, CabinFloor underfoot, Ceiling overhead"
+            "CabinWall over WalnutPanels, CabinFloor underfoot, Ceiling overhead"
         );
     }
 }

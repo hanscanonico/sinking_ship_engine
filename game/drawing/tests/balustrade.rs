@@ -37,6 +37,21 @@ fn the_titanics_stairwells_are_balustraded_and_no_open_deck_is() {
 }
 
 #[test]
+fn no_stairwell_of_the_titanics_is_plated_as_a_bulwark() {
+    let layout = common::ship("titanic");
+    let rails = Rails::of(&layout);
+    for (index, railing) in layout.railings.iter().enumerate() {
+        if !balustrade::is_one(&layout, railing) {
+            continue;
+        }
+        let mut mesh = MeshBuilder::new(ship_drawing::PAINTS);
+        rails.standing(&mut mesh, &layout, index, 1.0);
+        let plate = painted(&mesh, ShipPaint::House);
+        assert_eq!(plate, 0, "span {index} from {:?}", railing.from);
+    }
+}
+
+#[test]
 fn no_other_ship_has_a_balustrade() {
     for name in common::FLEET {
         if name == "titanic" {

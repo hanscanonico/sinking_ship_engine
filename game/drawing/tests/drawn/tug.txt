@@ -6,7 +6,7 @@ livery stern "VIGILANT" at 1000000 foot 330 high 240
 livery port_of -
 livery laid 1 bands 1 port rows 12fcc35cbeb4540a
 rooms 5 Engine 2 Helm 1 Service 1 Steerage 1
-rooms linings 83f38b32485de59b
+rooms linings 1d52fe0ab7c83011
 lamps 6 e9934fce58afb7f5
 deck lights 6 0e1e83c3746454e5
 furniture  cbf29ce484222325

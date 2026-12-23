@@ -5,11 +5,12 @@ use crate::common;
 use drawing::axes;
 use drawing::cornices;
 use drawing::deckhead_beams::{self, Make};
-use drawing::mesh_builder::{self, MeshBuilder};
+use drawing::mesh_builder::{self, Bare, MeshBuilder};
 use drawing::paint::ShipPaint;
 use drawing::room_kind::RoomKind;
 use drawing::room_lining::{self, RoomLining};
 use drawing::room_sides;
+use drawing::set_out::SetOut;
 use drawing::ship_drawing::{self, BodyScope, PAINTS};
 use glam::{Vec2, Vec3};
 use sim::brawl_rules::BrawlRules;
@@ -111,8 +112,11 @@ fn each_room_beams_its_deckhead_as_its_kind_is_made() {
         !made.contains_key(&RoomKind::Squash),
         "a court's ceiling is plaster"
     );
-    assert!(named.contains("first-class smoking room"));
+    assert!(named.contains("grand staircase, A deck"));
     assert!(named.contains("firemen's quarters"));
+    // ADR 0402: under moulded plaster no beam shows.
+    assert!(!named.contains("first-class smoking room"));
+    assert!(!named.contains("reception room"));
 }
 
 #[test]
@@ -160,14 +164,15 @@ fn a_curved_wall_is_cut_at_its_dado_and_railed() {
     mesh.indoors = Some(Arc::new(|_| true));
     mesh.dado = Some(Arc::new(|_| 1.0));
     mesh.dado_rail = Some(Arc::new(|_, _| Some(RAIL)));
-    mesh.coat = Some(Arc::new(|_, _, paint, top| {
-        if paint == RAIL {
+    mesh.coat = Some(Arc::new(|Bare { paint, top, .. }| {
+        let coat = if paint == RAIL {
             RAIL
         } else if top <= 1.005 {
             UNDER
         } else {
             OVER
-        }
+        };
+        (coat, SetOut::HERS)
     }));
     let a = Vec3::new(0.0, 0.0, 0.0);
     let b = Vec3::new(2.0, 0.2, 0.1);
@@ -204,34 +209,37 @@ fn her_shell_is_panelled_to_the_dado_where_it_is_a_rooms_wall() {
     let (vertices, paints) = indoor.to_mesh();
     let point = |c: u32| Vec3::from(vertices[c as usize].pos);
     let mut linings = RoomLining::new(Arc::clone(&layout), None);
-    let mut shell = 0;
-    let mut railed = 0;
-    for t in paints[ShipPaint::Panelling.index()].chunks(3) {
-        // Her shell's normals lean off her axes; z is across her (Unity's x).
-        let n = Vec3::from(vertices[t[0] as usize].normal);
-        let curved = n.z.abs() > 0.05 && n.z.abs() < 0.999 && n.y.abs() < 0.5;
-        if !curved {
-            continue;
-        }
+    // Its panels, then its rail and its narrow faces in the same wood.
+    let [panelled, railed] = [ShipPaint::WalnutPanels, ShipPaint::Mahogany].map(|wood| {
+        let (mut shell, mut over) = (0, 0);
+        for t in paints[wood.index()].chunks(3) {
+            // Her shell's normals lean off her axes; z is across her (Unity's x).
+            let n = Vec3::from(vertices[t[0] as usize].normal);
+            let curved = n.z.abs() > 0.05 && n.z.abs() < 0.999 && n.y.abs() < 0.5;
+            if !curved {
+                continue;
+            }
 
-        let middle = (point(t[0]) + point(t[1]) + point(t[2])) / 3.0;
-        let room = linings.room_at(axes::to_sim(middle + n * mesh_builder::PROBE));
-        if room == -1 {
-            continue;
-        }
+            let middle = (point(t[0]) + point(t[1]) + point(t[2])) / 3.0;
+            let room = linings.room_at(axes::to_sim(middle + n * mesh_builder::PROBE));
+            if room == -1 {
+                continue;
+            }
 
-        let line = (layout.rooms[room as usize].floor_height + room_lining::DADO_HEIGHT) as f32;
-        let top = point(t[0]).y.max(point(t[1]).y).max(point(t[2]).y);
-        assert!(top <= line + 0.03, "panelled no higher than its rail");
-        shell += 1;
-        railed += usize::from(top > line + 0.005);
-    }
+            let line = (layout.rooms[room as usize].floor_height + room_lining::DADO_HEIGHT) as f32;
+            let top = point(t[0]).y.max(point(t[1]).y).max(point(t[2]).y);
+            assert!(top <= line + 0.03, "{wood:?} no higher than its rail");
+            shell += 1;
+            over += usize::from(top > line + 0.005);
+        }
+        (shell, over)
+    });
 
     assert!(
-        shell > 0,
+        panelled.0 > 0 && panelled.1 == 0,
         "her shell panelled to the dado in a cabin against it"
     );
-    assert!(railed > 0, "and railed along it");
+    assert!(railed.1 > 0, "and railed along it");
 }
 
 #[test]

@@ -602,6 +602,20 @@ The fittings of one sort, placed by one rule: her rigging, her doors, what hangs
 a room's walls.
 _Avoid_: category, type, system
 
+**Lining**:
+What a room's walls, floor and deckhead are faced with, chosen by its name and class: oak panels
+on linoleum, white panels under plaster. Drawn only.
+_Avoid_: material, texture, theme, finish (a finish is a model's)
+
+**Panels**:
+A lining's framed woodwork, set out along a wall in whole **bays** of about 0.8 m: a panel, and a
+**stile** either side of it. A pilaster or a lamp stands on a stile, a picture on a panel.
+_Avoid_: panelling, wainscot, cladding
+
+**Dado**:
+The foot of a room's wall up to its rail at 0.95 m, where it is lined otherwise than the wall over it.
+_Avoid_: wainscot, skirting (the board along a wall's foot)
+
 **Furniture**:
 What a room holds for its use: a berth, a table, a bath. It is solid, a blocker in her layout,
 so the match reads it; fixed, it stays one.

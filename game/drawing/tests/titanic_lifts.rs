@@ -48,7 +48,7 @@ fn a_shaft_is_lined_as_none_of_the_rooms_it_passes() {
             let front = shaft.front(landing).w_axis.truncate() + shaft.outward * 0.4;
             let before = axes::to_sim(front + glam::Vec3::Y);
             let wall = linings.at(before, kind).wall;
-            assert_eq!(wall, ShipPaint::OakPanelling, "before its gate at {floor}");
+            assert_eq!(wall, ShipPaint::OakPanels, "before its gate at {floor}");
         }
     }
 }

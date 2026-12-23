@@ -1,12 +1,14 @@
 //! Faces gathered into one mesh, wound here; uvs in metres along her axes, so planks run fore-aft.
 
 use crate::axes::{BOW, STARBOARD};
+use crate::set_out::SetOut;
+use crate::wall_ends::Sides;
 use glam::{Vec2, Vec3, Vec4};
 use std::sync::Arc;
 
 pub type IndoorsFn = Arc<dyn Fn(Vec3) -> bool + Send + Sync>;
-/// Paint of a face sorted indoors, by (probe point, normal, given paint, highest corner's y).
-pub(crate) type CoatFn = Arc<dyn Fn(Vec3, Vec3, usize, f32) -> usize + Send + Sync>;
+/// The paint a face sorted indoors takes, and how it is laid.
+pub(crate) type CoatFn = Arc<dyn Fn(Bare) -> (usize, SetOut) + Send + Sync>;
 /// The dado rail's height in the room a point looks into, NaN for none.
 pub(crate) type DadoFn = Arc<dyn Fn(Vec3) -> f32 + Send + Sync>;
 /// The paint of the rail on a wall cut at its dado, by probe point and wall paint.
@@ -15,6 +17,19 @@ pub(crate) type DadoRailFn = Arc<dyn Fn(Vec3, usize) -> Option<usize> + Send + S
 pub(crate) type FitFn = Arc<dyn Fn(Vec3) -> Vec3 + Send + Sync>;
 /// Cuts besides the `FIT_STEP` grid: given (corner, edge, edge), adds shares along each edge.
 pub(crate) type SeamsFn = Arc<dyn Fn(Vec3, Vec3, Vec3, &mut Vec<f32>, &mut Vec<f32>) + Send + Sync>;
+
+/// A face sorted indoors, as its room is asked what to coat it in.
+#[derive(Clone, Copy, Debug)]
+pub struct Bare {
+    /// Just before its middle.
+    pub looking: Vec3,
+    pub normal: Vec3,
+    pub paint: usize,
+    /// Its highest corner's y.
+    pub top: f32,
+    /// Too narrow for a panel: a wall's end, a doorway's reveal.
+    pub slim: bool,
+}
 
 /// One corner as Shoal's `Vertex` lays it out.
 #[repr(C)]
@@ -46,20 +61,47 @@ enum Target {
     Indoor,
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Piece {
+/// The builder a face goes into, its paint there and how that is laid.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Coated {
     into: Target,
     paint: usize,
+    laid: SetOut,
+}
+
+impl Coated {
+    /// This builder's own, in the paint given.
+    fn own(paint: usize) -> Coated {
+        Coated {
+            into: Target::Own,
+            paint,
+            laid: SetOut::HERS,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Piece {
+    coated: Coated,
     normal: Vec3,
     swapped: bool,
 }
 
 impl Piece {
     fn alike(&self, other: Option<&Piece>) -> bool {
-        other.is_some_and(|o| {
-            o.into == self.into && o.paint == self.paint && o.swapped == self.swapped
-        })
+        other.is_some_and(|o| o.coated == self.coated && o.swapped == self.swapped)
     }
+}
+
+/// A stretch of a wall with one dado: shares along the wall, its line's up it, its rail's paint.
+#[derive(Clone, Copy, Debug)]
+struct Railed {
+    from: f32,
+    to: f32,
+    line: f32,
+    rail: Option<usize>,
+    /// The face goes up from a to d, not from a to b.
+    upward: bool,
 }
 
 /// A block of a cut face's pieces drawn as one: columns `from..to`, rows from `top` down.
@@ -82,6 +124,9 @@ pub struct MeshBuilder {
     pub outdoors: bool,
     pub fit: Option<FitFn>,
     pub seams: Option<SeamsFn>,
+
+    /// The face being drawn is an upright one narrower than SLIM.
+    slim: bool,
 
     points: Vec<Vec3>,
     normals: Vec<Vec3>,
@@ -126,6 +171,8 @@ pub(crate) const FIT_STEP: f32 = 0.5;
 pub(crate) const SEAM_NEAR: f32 = 0.01;
 /// A wall no steeper off the upright than this is cut at its room's dado rail.
 pub(crate) const DADO_SLOPE: f32 = 0.3;
+/// Metres: an upright face narrower than this shows no panel whole.
+pub const SLIM: f32 = 0.45;
 /// How near a corner's height a rail is no cut, in metres.
 const DADO_SLIVER: f32 = 0.01;
 /// A rail along a dado cut is drawn on a wall at least this high over it and this deep under it.
@@ -172,6 +219,7 @@ impl MeshBuilder {
             outdoors: false,
             fit: None,
             seams: None,
+            slim: false,
             points: Vec::new(),
             normals: Vec::new(),
             places: Vec::new(),
@@ -269,19 +317,22 @@ impl MeshBuilder {
             tidy(&mut self.columns, (b - a).length());
             tidy(&mut self.rows, (d - a).length());
         }
-        let mut rail = f32::NAN;
-        let mut upward = false;
-        if self.dado.is_some() && facing.normalize_or_zero().y.abs() < DADO_SLOPE {
-            rail = self.cut_at_dado(a, b, c, d, facing, &mut upward);
-        }
+        let upright = facing.normalize_or_zero().y.abs() < DADO_SLOPE;
+        let railed = match self.dado.is_some() && upright {
+            true => self.cut_at_dado(paint, [a, b, c, d], facing),
+            false => Vec::new(),
+        };
+        let level = |p: Vec3, q: Vec3| Vec2::new(p.x - q.x, p.z - q.z).length();
+        self.slim = upright && level(a, b).max(level(a, d)).max(level(a, c)) < SLIM;
         if self.fit.is_none() && self.columns.len() == 2 && self.rows.len() == 2 {
             self.flat(paint, a, b, c, d, facing);
         } else {
             self.gridded(paint, a, b, c, d, facing);
         }
+        self.slim = false;
         // After the face: the rail is drawn in faces of its own, which cut afresh.
-        if !rail.is_nan() && self.dado_rail.is_some() {
-            self.rail_across(paint, [a, b, c, d], facing, rail, upward);
+        for rail in railed {
+            self.rail_across([a, b, c, d], facing, rail);
         }
     }
 
@@ -397,10 +448,8 @@ impl MeshBuilder {
             normal = -normal;
         }
         let top = max4(a.y, b.y, c.y, d.y);
-        let (into, paint) = self.sorted((a + b + c + d) * 0.25, normal, top, paint);
         Some(Piece {
-            into,
-            paint,
+            coated: self.sorted((a + b + c + d) * 0.25, normal, top, paint),
             normal,
             swapped,
         })
@@ -415,85 +464,76 @@ impl MeshBuilder {
         if run.piece.swapped {
             std::mem::swap(&mut b, &mut d);
         }
-        let p = run.piece;
-        self.target(p.into).square(p.paint, p.normal, a, b, c, d);
+        let Piece { coated, normal, .. } = run.piece;
+        self.target(coated.into)
+            .square(coated, normal, [a, b, c, d]);
     }
 
-    /// Cuts the wall at its room's dado: the share a to d (upward) or a to b, NaN for none.
-    fn cut_at_dado(
-        &mut self,
-        a: Vec3,
-        b: Vec3,
-        c: Vec3,
-        d: Vec3,
-        facing: Vec3,
-        upward: &mut bool,
-    ) -> f32 {
+    /// Cuts the wall at its rooms' dados, and says where along it each runs.
+    fn cut_at_dado(&mut self, paint: usize, q: [Vec3; 4], facing: Vec3) -> Vec<Railed> {
+        let [a, b, _, d] = q;
         // The rail runs along whichever pair of the face's edges is level.
-        *upward = (d - a).y.abs() >= (b - a).y.abs();
-        let dado = self.dado.clone().expect("dado");
-        let line = dado((a + b + c + d) * 0.25 + facing.normalize_or_zero() * PROBE);
-        if line.is_nan() {
-            return f32::NAN;
-        }
-        let rise = if *upward { d - a } else { b - a };
+        let upward = (d - a).y.abs() >= (b - a).y.abs();
+        let rise = if upward { d - a } else { b - a };
         if rise.y.abs() < DADO_SLIVER * 2.0 {
-            return f32::NAN;
+            return Vec::new();
         }
-        let share = (line - a.y) / rise.y;
+        let dado = self.dado.clone().expect("dado");
+        let rail_fn = self.dado_rail.clone();
+        let out = facing.normalize_or_zero() * PROBE;
         let margin = DADO_SLIVER / rise.y.abs();
-        if share <= margin || share >= 1.0 - margin {
-            return f32::NAN;
+        let along = if upward { &self.columns } else { &self.rows };
+        let mut found: Vec<Railed> = Vec::new();
+        for pair in along.windows(2) {
+            let probe = across(q, upward, (pair[0] + pair[1]) * 0.5, 0.5) + out;
+            let line = (dado(probe) - a.y) / rise.y;
+            if line.is_nan() || line <= margin || line >= 1.0 - margin {
+                continue;
+            }
+            let rail = rail_fn.as_ref().and_then(|rail| rail(probe, paint));
+            match found.last_mut() {
+                Some(last)
+                    if last.to == pair[0]
+                        && last.rail == rail
+                        && (last.line - line).abs() < margin =>
+                {
+                    last.to = pair[1];
+                }
+                _ => found.push(Railed {
+                    from: pair[0],
+                    to: pair[1],
+                    line,
+                    rail,
+                    upward,
+                }),
+            }
         }
-        let cuts = if *upward {
+        let cuts = if upward {
             &mut self.rows
         } else {
             &mut self.columns
         };
-        let at = cuts
-            .iter()
-            .position(|&x| x > share)
-            .expect("a cut past the rail");
-        if (cuts[at] - share).abs() < margin || (cuts[at - 1] - share).abs() < margin {
-            // A cut already all but on the rail: moved onto it.
-            let near = if (cuts[at] - share).abs() < (cuts[at - 1] - share).abs() {
-                at
-            } else {
-                at - 1
-            };
-            if near != 0 && near != cuts.len() - 1 {
-                cuts[near] = share;
-                return share;
-            }
+        for railed in &found {
+            cut_to(cuts, railed.line, margin);
         }
-        cuts.insert(at, share);
-        share
+        found
     }
 
-    /// The dado rail along the cut, where the room's lining has one and the wall is high enough.
-    fn rail_across(&mut self, paint: usize, q: [Vec3; 4], facing: Vec3, share: f32, upward: bool) {
+    /// The dado rail along its cut, where the lining has one and the wall is high enough.
+    fn rail_across(&mut self, q: [Vec3; 4], facing: Vec3, railed: Railed) {
+        let Some(rail) = railed.rail else {
+            return;
+        };
         let [a, b, c, d] = q;
         let top = max4(a.y, b.y, c.y, d.y);
         let bottom = a.y.min(b.y).min(c.y.min(d.y));
-        let from = if upward {
-            a.lerp(d, share)
-        } else {
-            a.lerp(b, share)
-        };
-        let to = if upward {
-            b.lerp(c, share)
-        } else {
-            d.lerp(c, share)
-        };
+        let from = across(q, railed.upward, railed.from, railed.line);
+        let to = across(q, railed.upward, railed.to, railed.line);
         let line = (from.y + to.y) * 0.5;
         if top < line + RAIL_WALL || bottom > line - RAIL_FLOOR {
             return;
         }
-        let rail_fn = self.dado_rail.clone().expect("dado rail");
-        let probe = (a + b + c + d) * 0.25 + facing.normalize_or_zero() * PROBE;
-        if let Some(rail) = rail_fn(probe, paint) {
-            self.moulding(rail, from, to, facing, RAIL, true);
-        }
+        self.moulding(rail, from, to, facing, RAIL, true);
     }
 
     /// The section swept from `from` to `to`, facets facing off its anchor; never cut at a dado.
@@ -566,8 +606,9 @@ impl MeshBuilder {
             std::mem::swap(&mut b, &mut d);
         }
         let top = max4(a.y, b.y, c.y, d.y);
-        let (into, paint) = self.sorted((a + b + c + d) * 0.25, normal, top, paint);
-        self.target(into).square(paint, normal, a, b, c, d);
+        let coated = self.sorted((a + b + c + d) * 0.25, normal, top, paint);
+        self.target(coated.into)
+            .square(coated, normal, [a, b, c, d]);
     }
 
     pub fn triangle(&mut self, paint: usize, a: Vec3, b: Vec3, c: Vec3, facing: Vec3) {
@@ -582,8 +623,8 @@ impl MeshBuilder {
             std::mem::swap(&mut b, &mut c);
         }
         let top = a.y.max(b.y).max(c.y);
-        let (into, paint) = self.sorted((a + b + c) / 3.0, normal, top, paint);
-        self.target(into).add_flat(paint, normal, a, b, c);
+        let coated = self.sorted((a + b + c) / 3.0, normal, top, paint);
+        self.target(coated.into).add_flat(coated, normal, [a, b, c]);
     }
 
     /// A curved skin's triangle, wound by its corners' normals; `u` their uvs in metres.
@@ -611,8 +652,12 @@ impl MeshBuilder {
             return;
         }
         let looking = self.looking(a, b, c, normal);
-        let (into, paint) = self.sorted(looking, normal, a.y.max(b.y).max(c.y), paint);
-        self.target(into).add(paint, p, n, u);
+        let coated = self.sorted(looking, normal, a.y.max(b.y).max(c.y), paint);
+        let u = match coated.laid == SetOut::HERS {
+            true => u,
+            false => p.map(|p| coated.laid.uv(normal, p)),
+        };
+        self.target(coated.into).add(coated.paint, p, n, u);
     }
 
     /// Sorted from its middle, or toward its top corner where only that looks into her cells.
@@ -717,6 +762,27 @@ impl MeshBuilder {
         self.box_topped(paint, paint, low, high);
     }
 
+    /// A box's top, foot and those of its upright sides that show.
+    pub(crate) fn walled(&mut self, paint: usize, low: Vec3, high: Vec3, sides: Sides) {
+        let centre = (low + high) * 0.5;
+        let half = (high - low) * 0.5;
+        let (right, up, forward) = (STARBOARD * half.z, Vec3::Y * half.y, BOW * half.x);
+        self.side(paint, centre + up, right, forward, up);
+        self.side(paint, centre - up, right, forward, -up);
+        if sides.starboard {
+            self.side(paint, centre + right, up, forward, right);
+        }
+        if sides.port {
+            self.side(paint, centre - right, up, forward, -right);
+        }
+        if sides.fore {
+            self.side(paint, centre + forward, right, up, forward);
+        }
+        if sides.aft {
+            self.side(paint, centre - forward, right, up, -forward);
+        }
+    }
+
     /// `right`, `up` and `forward` are half its extent along each edge.
     pub(crate) fn block_topped(
         &mut self,
@@ -784,7 +850,8 @@ impl MeshBuilder {
         let side = along.cross(other).normalize();
         let over = along.cross(side);
         let radius = thickness * 0.5;
-        let (into, paint) = self.sorted((from + to) * 0.5, side, from.y.max(to.y), paint);
+        let Coated { into, paint, .. } =
+            self.sorted((from + to) * 0.5, side, from.y.max(to.y), paint);
         self.target(into)
             .tube(paint, [from, to], [along, side, over], radius, sides);
     }
@@ -855,9 +922,9 @@ impl MeshBuilder {
             let b = top + Vec3::new(next.cos(), 0.0, next.sin()) * radius;
             let normal = (a - top).cross(b - top);
             if normal.y < 0.0 {
-                self.add_flat(paint, Vec3::Y, top, b, a);
+                self.add_flat(Coated::own(paint), Vec3::Y, [top, b, a]);
             } else {
-                self.add_flat(paint, Vec3::Y, top, a, b);
+                self.add_flat(Coated::own(paint), Vec3::Y, [top, a, b]);
             }
         }
     }
@@ -950,9 +1017,9 @@ impl MeshBuilder {
             let angle = |step: usize| step as f32 * std::f32::consts::TAU / sides as f32;
             let (a, b) = (ring.at(angle(step)), ring.at(angle(step + 1)));
             if over {
-                self.add_flat(paint, normal, ring.middle, b, a);
+                self.add_flat(Coated::own(paint), normal, [ring.middle, b, a]);
             } else {
-                self.add_flat(paint, normal, ring.middle, a, b);
+                self.add_flat(Coated::own(paint), normal, [ring.middle, a, b]);
             }
         }
     }
@@ -1155,60 +1222,49 @@ impl MeshBuilder {
         }
     }
 
-    /// The builder a face goes into and its paint there; `top` its highest corner's y.
-    fn sorted(&self, centre: Vec3, normal: Vec3, top: f32, paint: usize) -> (Target, usize) {
-        let probe = centre + normal * PROBE;
+    /// `top` is its highest corner's y.
+    fn sorted(&self, centre: Vec3, normal: Vec3, top: f32, paint: usize) -> Coated {
+        let looking = centre + normal * PROBE;
         if let Some(indoors) = &self.indoors {
-            if !self.outdoors && indoors(probe) {
+            if !self.outdoors && indoors(looking) {
                 let into = if self.indoor.is_some() {
                     Target::Indoor
                 } else {
                     Target::Own
                 };
-                let paint = match &self.coat {
-                    Some(coat) => coat(probe, normal, paint, top),
-                    None => paint,
+                let (paint, laid) = match &self.coat {
+                    Some(coat) => coat(Bare {
+                        looking,
+                        normal,
+                        paint,
+                        top,
+                        slim: self.slim,
+                    }),
+                    None => (paint, SetOut::HERS),
                 };
-                return (into, paint);
+                return Coated { into, paint, laid };
             }
         }
-        (Target::Own, paint)
-    }
-
-    /// A flat face's uv axes: a floor's along her and across, a wall's along it and up.
-    fn layout(normal: Vec3) -> (Vec3, Vec3) {
-        // Unity's x was starboard (the sim's z), its z her bow (the sim's x).
-        let starboard = normal.z.abs();
-        let upright = normal.y.abs();
-        let bow = normal.x.abs();
-        let mut along = BOW;
-        let mut up = Vec3::Y;
-        if upright >= starboard && upright >= bow {
-            up = STARBOARD;
-        } else if bow > starboard {
-            along = STARBOARD;
-        }
-        (along, up)
+        Coated::own(paint)
     }
 
     /// Already wound.
-    fn add_flat(&mut self, paint: usize, normal: Vec3, a: Vec3, b: Vec3, c: Vec3) {
-        let (along, up) = Self::layout(normal);
-        let uv = |p: Vec3| Vec2::new(p.dot(along), p.dot(up));
-        self.add(paint, [a, b, c], [normal; 3], [uv(a), uv(b), uv(c)]);
+    fn add_flat(&mut self, coated: Coated, normal: Vec3, p: [Vec3; 3]) {
+        let u = p.map(|p| coated.laid.uv(normal, p));
+        self.add(coated.paint, p, [normal; 3], u);
     }
 
     /// Already wound; its two triangles share the corners on their diagonal.
-    fn square(&mut self, paint: usize, normal: Vec3, a: Vec3, b: Vec3, c: Vec3, d: Vec3) {
+    fn square(&mut self, coated: Coated, normal: Vec3, corners: [Vec3; 4]) {
         let first = self.points.len() as u32;
-        self.add_flat(paint, normal, a, b, c);
-        let (along, up) = Self::layout(normal);
+        let [a, b, c, d] = corners;
+        self.add_flat(coated, normal, [a, b, c]);
         self.points.push(d);
         self.normals.push(normal);
-        self.places.push(Vec2::new(d.dot(along), d.dot(up)));
+        self.places.push(coated.laid.uv(normal, d));
         let t = self.tangents[first as usize];
         self.tangents.push(t);
-        self.triangles[paint].extend_from_slice(&[first, first + 2, first + 3]);
+        self.triangles[coated.paint].extend_from_slice(&[first, first + 2, first + 3]);
     }
 
     /// Three corners as given, the tangent worked out from their uvs.
@@ -1243,6 +1299,32 @@ impl MeshBuilder {
             facing,
         );
     }
+}
+
+/// The point of a wall this share along it and this share up it.
+fn across(q: [Vec3; 4], upward: bool, along: f32, up: f32) -> Vec3 {
+    let [a, b, c, d] = q;
+    match upward {
+        true => a.lerp(b, along).lerp(d.lerp(c, along), up),
+        false => a.lerp(d, along).lerp(b.lerp(c, along), up),
+    }
+}
+
+/// A cut at `share`, or the one within `margin` of it moved there.
+fn cut_to(cuts: &mut Vec<f32>, share: f32, margin: f32) {
+    let at = cuts
+        .iter()
+        .position(|&x| x > share)
+        .expect("a cut past the rail");
+    let near = match (cuts[at] - share).abs() < (cuts[at - 1] - share).abs() {
+        true => at,
+        false => at - 1,
+    };
+    if (cuts[near] - share).abs() < margin && near != 0 && near != cuts.len() - 1 {
+        cuts[near] = share;
+        return;
+    }
+    cuts.insert(at, share);
 }
 
 /// Sorts the cuts, dropping any within `SEAM_NEAR` of the one before or of the far end.
@@ -1353,7 +1435,7 @@ mod tests {
         let mut b = MeshBuilder::new(3);
         b.indoor = Some(Box::new(MeshBuilder::new(3)));
         b.indoors = Some(Arc::new(|p: Vec3| p.y > 0.0));
-        b.coat = Some(Arc::new(|_, _, _, _| 2));
+        b.coat = Some(Arc::new(|_| (2, SetOut::HERS)));
         // A floor at 0 looking up into the room: indoors, in its coat. Its underside: out.
         b.sheet(0, 1, [Vec3::ZERO, Vec3::X, far, Vec3::Z], Vec3::Y);
         let indoor = b.indoor.as_ref().unwrap();
@@ -1389,12 +1471,9 @@ mod tests {
         b.dado_rail = Some(Arc::new(|_, _| Some(1)));
         // A room on the wall's side: the dado (under the rail) in paint 2, the rail kept.
         b.indoors = Some(Arc::new(|_| true));
-        b.coat = Some(Arc::new(|_, _, paint, top: f32| {
-            if paint == 0 && top <= 1.0 + 1e-4 {
-                2
-            } else {
-                paint
-            }
+        b.coat = Some(Arc::new(|Bare { paint, top, .. }| {
+            let under = paint == 0 && top <= 1.0 + 1e-4;
+            (if under { 2 } else { paint }, SetOut::HERS)
         }));
         // A wall 3 m long, 2.5 m high, looking toward -z.
         b.quad(

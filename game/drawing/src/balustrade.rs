@@ -7,6 +7,7 @@ use crate::public_fittings::{self, Style};
 use glam::Vec3;
 use sim::ship_layout::ShipLayout;
 use sim::ship_railing::ShipRailing;
+use sim::ship_room::ShipRoom;
 use std::f32::consts::TAU;
 
 /// A newel's side, how far it stands over the rail, its cap and its plinth.
@@ -40,15 +41,23 @@ const ON_FLOOR: f64 = 0.3;
 const ROOM_SLACK: f64 = 0.2;
 
 pub fn is_one(layout: &ShipLayout, railing: &ShipRailing) -> bool {
+    rooms_of(layout, railing).any(|room| {
+        matches!(
+            public_fittings::style_named(&room.name),
+            Style::Landing | Style::Entrance
+        )
+    })
+}
+
+/// The rooms a railing stands in: none for one on her open decks.
+pub(crate) fn rooms_of<'a>(
+    layout: &'a ShipLayout,
+    railing: &ShipRailing,
+) -> impl Iterator<Item = &'a ShipRoom> {
     let deck = layout.platforms[railing.platform as usize].height;
     let middle = (railing.from + railing.to) * 0.5;
-    layout.rooms.iter().any(|room| {
-        (room.floor_height - deck).abs() < ON_FLOOR
-            && room.area.grow(ROOM_SLACK).has_point(middle)
-            && matches!(
-                public_fittings::style_named(&room.name),
-                Style::Landing | Style::Entrance
-            )
+    layout.rooms.iter().filter(move |room| {
+        (room.floor_height - deck).abs() < ON_FLOOR && room.area.grow(ROOM_SLACK).has_point(middle)
     })
 }
 

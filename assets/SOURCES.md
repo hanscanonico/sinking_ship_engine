@@ -43,17 +43,16 @@ Tile sizes are the Unity paints' (`SceneAuthoring.cs`), kept in each material he
 | `hold_planks` | [weathered_brown_planks](https://polyhaven.com/a/weathered_brown_planks) | Dimitrios Savva, Rico Cilliers | CC0 | 2048 | Holds' floors and lining, stair treads, crates; the models' `Tread` |
 | `chequer_plate` | [metal_plate](https://polyhaven.com/a/metal_plate) | Rob Tuytel | CC0 | 1024 | Engine room and stokehold floors, 0.5 m to a tile; the models' `Plate` |
 | `joinery` | [rosewood_veneer1](https://polyhaven.com/a/rosewood_veneer1) | Jenelle van Heerden | CC0 | 2048 | Cabin doors, casings, stairs' timber, 2.4 m to a tile; the models' `Wood` |
-| `oak` | [oak_veneer_01](https://polyhaven.com/a/oak_veneer_01) | Jenelle van Heerden | CC0 | 1024, packed here (`tools/pack_textures.py`): base colour as luminance, its figure whole (fetched 2026-12-23) | The first class's carved oak and the second's, 1.2 m to a tile; the models' `Oak` |
+| `oak` | [oak_veneer_01](https://polyhaven.com/a/oak_veneer_01) | Jenelle van Heerden | CC0 | 1024, packed here (`tools/pack_textures.py`): base colour as luminance, its figure whole (fetched 2026-12-23) | The first class's carved oak and the second's, 1.2 m to a tile; the models' `Oak`; under a mahogany tint, a panelled wall's narrow faces; the wood's figure in `panels_oak`, `panels_inlaid` and `timbered`, below |
 | `macro` | [rusty_metal_sheet](https://polyhaven.com/a/rusty_metal_sheet) (roughness only) | Amal Kumar | CC0 | 512, blurred to slow blotches, an HDRP detail map (`detail_hdrp.png`) | Laid 13.7 m to a tile over large surfaces against tiling, and 0.06 m to a tile as bare metal's tarnish |
 | `waterline_rust` | [rusty_metal_04](https://polyhaven.com/a/rusty_metal_04) (diffuse only) | Amal Kumar | CC0 | 1024, with an alpha keeping its rust to patches in a band | The decal along her waterline |
 | `canvas` | [rough_linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers | CC0 | 1024, base colour as luminance | Boat covers, falls; under other tints linen, baize, leather, tarpaulin |
 | `damask` | [quatrefoil_jacquard_fabric](https://polyhaven.com/a/quatrefoil_jacquard_fabric) | colormass, Rico Cilliers | CC0 | 1024, base colour as luminance (fetched 2026-12-01) | A laid table's white damask, 0.28 m to a tile |
 | `ice` | [snow_02](https://polyhaven.com/a/snow_02) | Rob Tuytel | CC0 | 2048, its dirt taken out, colour damped (fetched 2026-11-29) | The iceberg and growlers, under a pale blue tint, 3 m to a tile |
-| `panelling` | [wooden_panels](https://polyhaven.com/a/wooden_panels) | Dimitrios Savva | CC0 | 2048, packed here (`tools/pack_textures.py`, ADR 0069): base colour as luminance with the scan's figure kept, 0.55 of its swing (fetched 2026-12-10) | Mahogany and oak panelling, 2.1 m to a tile |
 | `wall_tile` | [long_white_tiles](https://polyhaven.com/a/long_white_tiles) | Jenelle van Heerden, Sergej Majboroda | CC0 | 2048, turned a quarter (fetched 2026-11-30) | Glazed tile, 1.27 m to a tile; the models' `Faience` and `Celadon` |
 | `floor_tile` | [checkered_pavement_tiles](https://polyhaven.com/a/checkered_pavement_tiles) | Amal Kumar | CC0 | 2048 (fetched 2026-11-30) | A bath's chequered floor, 2 m to a tile |
 | `quarry_tile` | [terracotta_floor_tiles](https://polyhaven.com/a/terracotta_floor_tiles) | Dimitrios Savva | CC0 | 2048 (fetched 2026-11-30) | Red quarry tile, 2.08 m to a tile |
-| `carpet` | [dirty_carpet](https://polyhaven.com/a/dirty_carpet) | Rohit Seervi | CC0 | 1024, base colour as luminance (fetched 2026-11-30) | The pile, normals and ORM of `axminster`, below |
+| `carpet` | [dirty_carpet](https://polyhaven.com/a/dirty_carpet) | Rohit Seervi | CC0 | 1024, base colour as luminance (fetched 2026-11-30) | The first class's plain carpets, under a rose tint; the pile, normals and ORM of `axminster`, below |
 | `tweed` | [poly_wool_herringbone](https://polyhaven.com/a/poly_wool_herringbone) | (not recorded in the Unity register; see the page) | CC0 | 1024, base colour as luminance | Caps, braces, skirts, hats, bowlers, waistcoats; the models' `Upholstery` and `Serge` |
 
 ### Not a scan
@@ -76,6 +75,12 @@ Made by this repo's own tools from this repo's own work, and the project's own, 
 - `axminster/` — her first class's carpet, drawn tuft by tuft by `tools/weave_carpet.py` (ADR 0173).
   Its normals and ORM, and the pile over its colours, are the `carpet` scan's (CC0, above). 2048,
   1.6 m to a repeat.
+- `panels_oak`, `panels_white`, `panels_inlaid`, `timbered` (walls), `lino_hall`, `lino_smoking`,
+  `lino_second`, `lino_saloon`, `lino_gym`, `chequers`, `carpet_lounge`, `carpet_reception`
+  (floors), `plaster_panels`, `plaster_straps`, `plaster_plain` (deckheads) — the linings of a
+  liner's rooms, drawn by `tools/make_linings.py` (ADR 0402) after what photographs of the
+  Olympic's rooms show; no photograph's picture is in them. The wood's figure is the `oak`
+  scan's (CC0, above).
 - `paintings/base_color.jpg` — eight seascapes, stills of the game's own ships painted over in
   strokes by `tools/paint_pictures.py` (ADR 0173). 2048 by 1024, a picture a cell.
 

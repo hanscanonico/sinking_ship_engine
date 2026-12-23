@@ -4,18 +4,22 @@ use crate::axes;
 use crate::cabin_fittings::PICTURE;
 use crate::fittings::{Fittings, Kit};
 use crate::lamp_fittings::Hung;
-use crate::paint::Finish;
+use crate::paint::{Finish, Lay, ShipPaint};
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
+use crate::room_lining;
 use crate::room_walls::{self, Wall, HEADROOM, SLIVER};
+use crate::set_out;
 use crate::survey::Survey;
 use crate::wall_dresser::{Pane, WallDresser, WallPart, BESIDE, BODY_REACH, GLASS_CLEAR};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
+use sim::sinking::flood_cell::CellKind;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
+use std::ops::Range;
 use std::sync::Arc;
 
 pub use crate::wall_dresser::{Placed, BUCKETS, BUCKETS_FOOT, BUCKETS_HALF, BUCKETS_HIGH};
@@ -132,6 +136,35 @@ const LARGE_PICTURE: WallPart = WallPart {
     scale: GVec3::splat(PICTURE_SCALE),
 };
 
+const LARGE_MIRROR: WallPart = WallPart {
+    part: MIRROR,
+    height: MIRROR_HEIGHT,
+    half: MIRROR_HALF,
+    low: MIRROR_LOW,
+    high: MIRROR_TOP,
+    scale: GVec3::ONE,
+};
+const CARVED_CLOCK: WallPart = WallPart {
+    part: CLOCK_PANEL,
+    height: 0.0,
+    half: PANEL_HALF,
+    low: 0.0,
+    high: PANEL_TOP,
+    scale: GVec3::ONE,
+};
+/// Over a door's head.
+const PLAIN_CLOCK: WallPart = WallPart {
+    part: CLOCK,
+    height: 2.05,
+    half: CLOCK_RADIUS,
+    low: 1.85,
+    high: 2.25,
+    scale: GVec3::ONE,
+};
+
+/// A hall's pilasters: a panel or two more between them than a saloon's.
+const HALL_PITCH: f64 = 3.2;
+
 /// The Godot game's pitches.
 pub(crate) const FIRST_PITCH: f64 = 3.0;
 pub(crate) const PLAIN_PITCH: f64 = 4.0;
@@ -199,13 +232,11 @@ pub fn dress(fittings: &mut Fittings) {
         let room = &layout.rooms[placed.room];
         let middle = room.area.get_center();
         let inside = fittings.inside(axes::point_of(middle.x, room.floor_height + 1.0, middle.y));
-        let mut painted = None;
-        if placed.part == CAPITAL && room_kinds::says(&room.name, Says::Dining) {
-            painted = Some(Finish::Brass);
-        } else if matches!(placed.part, BASE | SHAFT | CAPITAL) && style_of(room) == Style::Smoking
-        {
-            painted = Some(Finish::Wood);
-        }
+        let painted = match placed.part {
+            CAPITAL if room_kinds::says(&room.name, Says::Dining) => Some(Finish::Brass),
+            BASE | SHAFT | CAPITAL => wood_of(room),
+            _ => None,
+        };
         let mut recoated = Vec::new();
         if placed.part == DOME {
             recoated.push((Finish::Glass, Finish::Daylight));
@@ -228,6 +259,20 @@ pub fn dress(fittings: &mut Fittings) {
             },
         );
     }
+}
+
+/// What a pilaster in the room is made of: its panels' wood, none where they are white.
+fn wood_of(room: &ShipRoom) -> Option<Finish> {
+    match panelling_of(room)? {
+        ShipPaint::OakPanels => Some(Finish::Oak),
+        ShipPaint::WalnutPanels | ShipPaint::InlaidPanels => Some(Finish::Wood),
+        _ => None,
+    }
+}
+
+fn panelling_of(room: &ShipRoom) -> Option<ShipPaint> {
+    let kind = room_kinds::named(&room.name)?;
+    Some(room_lining::for_room(kind, &room.name, CellKind::Accommodation).wall)
 }
 
 pub fn style_of(room: &ShipRoom) -> Style {
@@ -269,6 +314,51 @@ fn spots(wall: &Wall, pitch: f64, half: f64, end: f64) -> Vec<f64> {
     (0..count)
         .map(|index| wall.middle() + (index as f64 - (count - 1) as f64 * 0.5) * pitch)
         .collect()
+}
+
+/// What of a panelled wall a fitting stands on.
+#[derive(Clone, Copy, PartialEq)]
+enum On {
+    Stile,
+    Panel,
+}
+
+/// A panelled wall's bays, as its paint is set out (`set_out`): where the first starts, how wide.
+#[derive(Clone, Copy)]
+struct Bays {
+    from: f64,
+    wide: f64,
+}
+
+impl Bays {
+    fn of(layout: &ShipLayout, wall: &Wall) -> Option<Bays> {
+        let room = &layout.rooms[wall.room];
+        let lined = panelling_of(room)?;
+        let area = room.area;
+        let (from, length) = if wall.along_x() {
+            (area.position.x, area.size.x)
+        } else {
+            (area.position.y, area.size.y)
+        };
+        let wide = length / set_out::bays(length) as f64;
+        (lined.lay() == Lay::Bays).then_some(Bays { from, wide })
+    }
+
+    fn nearest(&self, along: f64, on: On) -> f64 {
+        let into = if on == On::Stile { 0.0 } else { 0.5 };
+        let bay = ((along - self.from) / self.wide - into).round() + into;
+        self.from + bay * self.wide
+    }
+
+    /// `spots` a whole number of bays apart, all moved alike onto a stile or a panel.
+    fn spots(&self, wall: &Wall, pitch: f64, half: f64, end: f64, on: On) -> Vec<f64> {
+        let pitch = (pitch / self.wide).round().max(1.0) * self.wide;
+        let mut spots = spots(wall, pitch, half, end);
+        let off = spots.first().map_or(0.0, |&at| self.nearest(at, on) - at);
+        spots.iter_mut().for_each(|at| *at += off);
+        spots.retain(|at| at - half >= wall.from && at + half <= wall.to);
+        spots
+    }
 }
 
 /// Odd: an odd number of bays, so one is in the middle (LinerDining.pilasters).
@@ -374,9 +464,16 @@ impl Publics<'_> {
         let first = room_kinds::says(&self.layout.rooms[room].name, Says::FirstClass);
         let around = self.walls.of(room);
         for wall in &around {
-            let posts = pilasters(wall, if first { FIRST_PITCH } else { PLAIN_PITCH }, first);
+            let mut posts = pilasters(wall, if first { FIRST_PITCH } else { PLAIN_PITCH }, first);
             if posts.len() < 2 {
                 continue;
+            }
+            // One in each corner; those between them on a stile.
+            let last = posts.len() - 1;
+            if let Some(bays) = Bays::of(&self.layout, wall) {
+                posts[1..last]
+                    .iter_mut()
+                    .for_each(|post| *post = bays.nearest(*post, On::Stile));
             }
             for &along in &posts {
                 self.pilaster(wall, along, glass, first);
@@ -456,19 +553,7 @@ impl Publics<'_> {
             );
         }
         if let Some(forward) = forward {
-            self.wall_part(
-                WallPart {
-                    part: CLOCK,
-                    height: 2.05,
-                    half: CLOCK_RADIUS,
-                    low: 1.85,
-                    high: 2.25,
-                    scale: GVec3::ONE,
-                },
-                &forward,
-                bay_by_middle(&forward),
-                glass,
-            );
+            self.wall_part(PLAIN_CLOCK, &forward, bay_by_middle(&forward), glass);
         }
         if let Some(side) = side {
             self.hang_buckets(&side, bay_by_middle(&side), glass);
@@ -481,7 +566,7 @@ impl Publics<'_> {
         let around = self.walls.of(room);
         match style {
             Style::Landing | Style::Entrance => {
-                self.panelled_clock(room, glass);
+                self.hall(room, &around, glass);
                 if style == Style::Landing {
                     let domed = room_kinds::says(&self.layout.rooms[room].name, Says::BoatDeck)
                         && self.hang_dome(room);
@@ -490,43 +575,16 @@ impl Publics<'_> {
             }
             Style::Smoking => {
                 for wall in &around {
-                    let mut posts = Vec::new();
-                    for along in spots(wall, PILASTER_PITCH, PILASTER_HALF, 0.05) {
-                        if self.pilaster(wall, along, glass, true) {
-                            posts.push(along);
-                        }
-                    }
-                    if !self.outdoors_beyond(wall) {
-                        for pair in posts.windows(2) {
-                            if pair[1] - pair[0] <= PILASTER_PITCH * 1.01 {
-                                let between = (pair[0] + pair[1]) * 0.5;
-                                self.wall_part(LARGE_PICTURE, wall, between, glass);
-                            }
-                        }
-                    }
+                    let posts = self.colonnade(wall, PILASTER_PITCH, None, glass);
+                    self.pictures_between(wall, &posts, glass);
                     self.sconces(wall, SCONCE_PITCH, &posts, PILASTER_HALF + 0.25, glass);
                 }
             }
             Style::Lounge | Style::Restaurant => {
                 for wall in &around {
-                    let mut mirrors = Vec::new();
-                    for along in spots(wall, MIRROR_PITCH, MIRROR_HALF + 0.04, 0.3) {
-                        if self.wall_part(
-                            WallPart {
-                                part: MIRROR,
-                                height: MIRROR_HEIGHT,
-                                half: MIRROR_HALF,
-                                low: MIRROR_LOW,
-                                high: MIRROR_TOP,
-                                scale: GVec3::ONE,
-                            },
-                            wall,
-                            along,
-                            glass,
-                        ) {
-                            mirrors.push(along);
-                        }
-                    }
+                    let half = MIRROR_HALF + 0.04;
+                    let mut mirrors = self.places(wall, MIRROR_PITCH, half, 0.3, On::Panel);
+                    mirrors.retain(|&along| self.wall_part(LARGE_MIRROR, wall, along, glass));
                     self.sconces(wall, MIRROR_PITCH * 0.5, &mirrors, MIRROR_HALF + 0.3, glass);
                 }
                 if style == Style::Lounge {
@@ -540,34 +598,11 @@ impl Publics<'_> {
             }
             Style::Reception => {
                 for wall in &around {
-                    let mut posts = Vec::new();
-                    for along in spots(wall, PILASTER_PITCH, PILASTER_HALF, 0.05) {
-                        if self.pilaster(wall, along, glass, true) {
-                            posts.push(along);
-                        }
-                    }
-                    if wall.side != 3 && !self.outdoors_beyond(wall) {
-                        for pair in posts.windows(2) {
-                            if pair[1] - pair[0] <= PILASTER_PITCH * 1.01 {
-                                let between = (pair[0] + pair[1]) * 0.5;
-                                self.wall_part(LARGE_PICTURE, wall, between, glass);
-                            }
-                        }
-                    }
+                    let posts = self.colonnade(wall, PILASTER_PITCH, None, glass);
                     if wall.side == 3 {
-                        self.wall_part(
-                            WallPart {
-                                part: MIRROR,
-                                height: MIRROR_HEIGHT,
-                                half: MIRROR_HALF,
-                                low: MIRROR_LOW,
-                                high: MIRROR_TOP,
-                                scale: GVec3::ONE,
-                            },
-                            wall,
-                            wall.middle(),
-                            glass,
-                        );
+                        self.wall_part(LARGE_MIRROR, wall, wall.middle(), glass);
+                    } else {
+                        self.pictures_between(wall, &posts, glass);
                     }
                 }
             }
@@ -637,19 +672,7 @@ impl Publics<'_> {
                     along,
                     glass,
                 ) {
-                    self.wall_part(
-                        WallPart {
-                            part: CLOCK,
-                            height: 2.05,
-                            half: CLOCK_RADIUS,
-                            low: 1.85,
-                            high: 2.25,
-                            scale: GVec3::ONE,
-                        },
-                        wall,
-                        along,
-                        glass,
-                    );
+                    self.wall_part(PLAIN_CLOCK, wall, along, glass);
                     boarded = Some(at);
                     break 'walls;
                 }
@@ -663,28 +686,82 @@ impl Publics<'_> {
         }
     }
 
-    /// On the longest forward wall, else the longest, with room for it.
-    fn panelled_clock(&mut self, room: usize, glass: &[Pane]) {
-        let mut walls = self.walls.of(room);
+    /// A landing's carved clock or its picture, an entrance's plain clock, the first class's pilasters.
+    fn hall(&mut self, room: usize, around: &[Wall], glass: &[Pane]) {
+        let name = &self.layout.rooms[room].name;
+        let second = room_kinds::says(name, Says::SecondClass);
+        let part = if room_kinds::says(name, Says::ClockLanding) {
+            CARVED_CLOCK
+        } else if style_named(name) == Style::Landing {
+            LARGE_PICTURE
+        } else {
+            PLAIN_CLOCK
+        };
+        let hung = self.hang_foremost(part, around, glass);
+        if second {
+            return;
+        }
+        for wall in around {
+            let beside = hung.filter(|(on, _)| on == wall).map(|(_, along)| {
+                let clear = part.half + PILASTER_HALF + 0.1;
+                along - clear..along + clear
+            });
+            self.colonnade(wall, HALL_PITCH, beside, glass);
+        }
+    }
+
+    /// On the longest forward wall, else the longest, with room for it: which wall, and where.
+    fn hang_foremost(
+        &mut self,
+        part: WallPart,
+        around: &[Wall],
+        glass: &[Pane],
+    ) -> Option<(Wall, f64)> {
+        let mut walls = around.to_vec();
         walls.sort_by(|a, b| score(b).total_cmp(&score(a)));
-        for wall in &walls {
-            if wall.length() >= 2.0
-                && self.head_over(wall, wall.middle()) >= PANEL_TOP + 0.02
-                && self.wall_part(
-                    WallPart {
-                        part: CLOCK_PANEL,
-                        height: 0.0,
-                        half: PANEL_HALF,
-                        low: 0.0,
-                        high: PANEL_TOP,
-                        scale: GVec3::ONE,
-                    },
-                    wall,
-                    wall.middle(),
-                    glass,
-                )
-            {
-                return;
+        walls.into_iter().find_map(|wall| {
+            let middle = wall.middle();
+            let bays = Bays::of(&self.layout, &wall);
+            let along = bays.map_or(middle, |bays| bays.nearest(middle, On::Panel));
+            let hung = wall.length() >= 2.0
+                && self.head_over(&wall, along) >= part.high + 0.02
+                && self.wall_part(part, &wall, along, glass);
+            hung.then_some((wall, along))
+        })
+    }
+
+    /// `spots`, set out by the wall's panels where it has them.
+    fn places(&self, wall: &Wall, pitch: f64, half: f64, end: f64, on: On) -> Vec<f64> {
+        match Bays::of(&self.layout, wall) {
+            Some(bays) => bays.spots(wall, pitch, half, end, on),
+            None => spots(wall, pitch, half, end),
+        }
+    }
+
+    /// Pilasters along a wall but in `beside`: where each stands.
+    fn colonnade(
+        &mut self,
+        wall: &Wall,
+        pitch: f64,
+        beside: Option<Range<f64>>,
+        glass: &[Pane],
+    ) -> Vec<f64> {
+        let mut posts = self.places(wall, pitch, PILASTER_HALF, 0.05, On::Stile);
+        posts.retain(|along| {
+            !beside.as_ref().is_some_and(|taken| taken.contains(along))
+                && self.pilaster(wall, *along, glass, true)
+        });
+        posts
+    }
+
+    /// A large picture between each two pilasters side by side, but on a wall to the open air.
+    fn pictures_between(&mut self, wall: &Wall, posts: &[f64], glass: &[Pane]) {
+        if self.outdoors_beyond(wall) {
+            return;
+        }
+        for pair in posts.windows(2) {
+            if pair[1] - pair[0] <= PILASTER_PITCH * 1.2 {
+                self.wall_part(LARGE_PICTURE, wall, (pair[0] + pair[1]) * 0.5, glass);
             }
         }
     }
@@ -896,7 +973,7 @@ impl Publics<'_> {
     }
 
     fn sconces(&mut self, wall: &Wall, pitch: f64, beside: &[f64], keep: f64, glass: &[Pane]) {
-        for along in spots(wall, pitch, SCONCE_HALF, 0.25) {
+        for along in self.places(wall, pitch, SCONCE_HALF, 0.25, On::Stile) {
             if !beside.iter().any(|&other| (other - along).abs() < keep) {
                 self.wall_part(
                     WallPart {

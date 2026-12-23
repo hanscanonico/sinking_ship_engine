@@ -99,6 +99,8 @@ mod room_daylight;
 mod room_dressing;
 #[path = "room_lining.rs"]
 mod room_lining;
+#[path = "room_seams.rs"]
+mod room_seams;
 #[path = "room_sound.rs"]
 mod room_sound;
 #[path = "room_space.rs"]

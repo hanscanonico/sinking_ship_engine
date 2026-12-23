@@ -82,6 +82,26 @@ SHOTS = [
         "the first class's lifts on D deck: their front, a car behind its gate",
     ),
     (
+        "titanic-staircase",
+        ["--ship", "titanic", "--ticks", "200", "--eye", "28.2,7.12,5.6,34.6,6.9,-0.6"],
+        "the grand staircase on A deck: its oak, its clock, the lino",
+    ),
+    (
+        "titanic-lounge",
+        ["--ship", "titanic", "--ticks", "200", "--eye", "-14.4,7.12,-8.2,1,6.6,4"],
+        "the first-class lounge: carved oak, a panelled plaster deckhead",
+    ),
+    (
+        "titanic-reception",
+        ["--ship", "titanic", "--ticks", "200", "--eye", "17.8,-1.57,-12.6,29,-2.1,0"],
+        "the reception room on D deck: white panels, strapwork, the staircase beyond",
+    ),
+    (
+        "titanic-corridor",
+        ["--ship", "titanic", "--ticks", "200", "--eye", "-34.8,4.37,-3.7,6,4,-3.7"],
+        "a first-class corridor on B deck, from end to end",
+    ),
+    (
         "titanic-near-seat",
         ["--ship", "titanic", "--ticks", "360", "--near", "6"],
         "a person close up",

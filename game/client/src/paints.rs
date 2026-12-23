@@ -49,12 +49,20 @@ const BUFF: [f32; 3] = [0.86, 0.66, 0.36];
 const BLACK: [f32; 3] = [0.19, 0.19, 0.2];
 const RED_OXIDE: [f32; 3] = [0.36, 0.09, 0.06];
 const DARK_IRON: [f32; 3] = [0.22, 0.22, 0.235];
+const OAK: [f32; 3] = [0.62, 0.44, 0.27];
+const WALNUT: [f32; 3] = [0.42, 0.29, 0.19];
+/// `panels_inlaid`'s own wood.
+const MAHOGANY: [f32; 3] = [0.46, 0.235, 0.15];
+const ENAMEL: [f32; 3] = [1.0, 0.985, 0.94];
+const OLD_ROSE: [f32; 3] = [0.56, 0.35, 0.34];
+/// Four of `set_out::BAY` (tools/make_linings.py).
+const PANELS: f32 = 3.2;
 /// SceneAuthoring.HullBlotches.
 const HULL_BLOTCHES: f32 = 0.2;
 /// SceneAuthoring.CeilingGloss: the most smoothness her deckheads' paint takes.
 const CEILING_GLOSS: f32 = 0.35;
 
-/// Unity's `Materials/<Paint>.mat`, but for what the test's `OWN_TONES` names (ADR 0158).
+/// Unity's `Materials/<Paint>.mat`, but for those the test's `OURS` names and her rooms' linings.
 pub fn look(paint: ShipPaint) -> PaintLook {
     match paint {
         ShipPaint::Deck => surface("deck_planks", 1.4, WHITE, 1.0, 0.9),
@@ -75,8 +83,6 @@ pub fn look(paint: ShipPaint) -> PaintLook {
         ShipPaint::HoldWall => surface("worn_steel", 2.0, [0.8, 0.8, 0.8], 1.0, 0.7),
         ShipPaint::HoldFloor => surface("hold_planks", 1.8, WHITE, 1.0, 0.7),
         ShipPaint::EngineFloor => surface("chequer_plate", 0.5, [0.75, 0.75, 0.75], 1.0, 0.6),
-        ShipPaint::Panelling => surface("panelling", 2.1, [0.4, 0.27, 0.19], 1.0, 0.45),
-        ShipPaint::OakPanelling => surface("panelling", 2.1, [0.6, 0.47, 0.32], 1.0, 0.45),
         ShipPaint::Pine => surface("matchboard", 1.8, [0.86, 0.7, 0.47], 1.0, 0.3),
         ShipPaint::WallTile => surface("wall_tile", 1.27, WHITE, 1.0, 0.1),
         ShipPaint::FloorTile => surface("floor_tile", 2.0, WHITE, 1.0, 0.3),
@@ -93,6 +99,25 @@ pub fn look(paint: ShipPaint) -> PaintLook {
             ..surface("painted_iron", 1.0, [0.8, 0.6, 0.22], 0.5, 0.0)
         },
         ShipPaint::Mast => surface("painted_iron", 1.0, [0.6, 0.42, 0.25], 0.6, 0.0),
+        ShipPaint::OakPanels => surface("panels_oak", PANELS, OAK, 1.0, 0.0),
+        ShipPaint::WhitePanels => surface("panels_white", PANELS, ENAMEL, 1.0, 0.0),
+        ShipPaint::WalnutPanels => surface("panels_oak", PANELS, WALNUT, 1.0, 0.0),
+        ShipPaint::InlaidPanels => surface("panels_inlaid", PANELS, WHITE, 1.0, 0.0),
+        ShipPaint::Oak => surface("oak", 1.2, OAK, 1.0, 0.0),
+        ShipPaint::Mahogany => surface("oak", 1.2, MAHOGANY, 1.0, 0.0),
+        ShipPaint::HallLino => surface("lino_hall", 2.4, WHITE, 0.6, 0.0),
+        ShipPaint::SmokingLino => surface("lino_smoking", 0.96, WHITE, 0.6, 0.0),
+        ShipPaint::SecondLino => surface("lino_second", 0.72, WHITE, 0.6, 0.0),
+        ShipPaint::SaloonLino => surface("lino_saloon", 0.9, WHITE, 0.6, 0.0),
+        ShipPaint::LoungeCarpet => surface("carpet_lounge", 1.28, WHITE, 0.6, 0.0),
+        ShipPaint::ReceptionCarpet => surface("carpet_reception", 0.96, WHITE, 0.6, 0.0),
+        ShipPaint::PlainCarpet => surface("carpet", 1.6, OLD_ROSE, 0.6, 0.0),
+        ShipPaint::PanelledPlaster => surface("plaster_panels", 3.2, ENAMEL, 1.0, 0.0),
+        ShipPaint::Strapwork => surface("plaster_straps", 3.2, ENAMEL, 1.0, 0.0),
+        ShipPaint::Plaster => surface("plaster_plain", 1.6, ENAMEL, 1.0, 0.0),
+        ShipPaint::Chequers => surface("chequers", 0.8, WHITE, 0.6, 0.0),
+        ShipPaint::Timbered => surface("timbered", PANELS, WHITE, 1.0, 0.0),
+        ShipPaint::GymLino => surface("lino_gym", 0.9, WHITE, 0.6, 0.0),
     }
 }
 
@@ -598,8 +623,6 @@ mod tests {
         number(after(mat, &format!("- {name}: ")))
     }
 
-    const OWN_TONES: [ShipPaint; 2] = [ShipPaint::Panelling, ShipPaint::OakPanelling];
-
     #[test]
     fn every_look_matches_its_mat_file() {
         let Some(art) = unity_materials() else {
@@ -631,7 +654,11 @@ mod tests {
             ShipPaint::Gilt,
             ShipPaint::Mast,
         ];
-        for paint in ShipPaint::ALL.into_iter().filter(|p| !OURS.contains(p)) {
+        // And from the oak panels on, her rooms' linings (ADR 0402).
+        let hers = ShipPaint::ALL
+            .into_iter()
+            .take_while(|&paint| paint != ShipPaint::OakPanels);
+        for paint in hers.filter(|p| !OURS.contains(p)) {
             let mat = std::fs::read_to_string(art.join(format!("Materials/{paint:?}.mat")))
                 .unwrap_or_else(|_| panic!("{paint:?}.mat"));
             let look = look(paint);
@@ -661,9 +688,7 @@ mod tests {
                 number(after(colour, "g: ")),
                 number(after(colour, "b: ")),
             ];
-            if !OWN_TONES.contains(&paint) {
-                assert_eq!(tint, look.tint, "{paint:?}");
-            }
+            assert_eq!(tint, look.tint, "{paint:?}");
             assert_eq!(float(&mat, "_NormalScale"), look.normal, "{paint:?}");
             assert_eq!(
                 [
@@ -692,9 +717,7 @@ mod tests {
             } else {
                 0.0
             };
-            if !OWN_TONES.contains(&paint) {
-                assert_eq!(detail, look.blotches, "{paint:?}");
-            }
+            assert_eq!(detail, look.blotches, "{paint:?}");
         }
     }
 
