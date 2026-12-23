@@ -31,9 +31,9 @@ metre in two seconds.
 
 ## Consequences
 
-- Two blind reviewers took it over main in 30 of 32 pairs (realism 6.0 to 5.0 of 10), the most of any
-  round. Both named the white water at the bathroom's door as the most convincing.
-- Both lost pairs are one moment: a patch in the middle of the corridor that the watcher's own body
+- Two blind reviewers took it over main in 30 of 32 pairs (realism 6.0 to 5.0 of 10). Both named the
+  white water at the bathroom's door among the most convincing.
+- Both turned down the same pair: a patch in the middle of the corridor that the watcher's own body
   makes, wading, with nothing in the picture to say so.
 - In the tug a man wading leaves a wake. Her squash court whitens a little further from its door.
 - The foam step costs some 1.2 ms more a frame on the water's thread for a deck of 23,000 columns all
