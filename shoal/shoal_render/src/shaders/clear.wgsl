@@ -581,7 +581,7 @@ const HALO_SHAPED: f32 = 0.5;
 // Air all through beaten water: what it hides a metre, its hue, from what stir, m/s and metres.
 const AIR_HIDES: f32 = 4.5;
 const AIR_SPARES: f32 = 0.9;
-const FOAM_SPARES: f32 = 0.8;
+const FOAM_SPARES: f32 = 0.93;
 const AIR_HUE: vec3<f32> = vec3<f32>(0.032, 0.054, 0.049);
 const AIR_BEATEN: vec2<f32> = vec2<f32>(0.1, 0.6);
 const AIR_FAST: vec2<f32> = vec2<f32>(0.1, 0.9);
