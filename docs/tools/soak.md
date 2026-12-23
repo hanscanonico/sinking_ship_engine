@@ -19,6 +19,11 @@ climb and what a stair gives it left out (ADR 0375): counted by its sort under "
 `report.md`. All are swimmers set on what they swim over, about one a match; what is drawn
 eases after them, so the count is of what the sim does, not of what is seen.
 
+A seat is shaken that presses one way and is turned back along it six times in two seconds, by
+5 cm or more each time (ADR 0409): on its feet or swimming, in its own frame, so floating up while
+she lies on her side is none. Count distinct seats, and by body: on its feet it is mostly a crowd
+shouldering, and on the ferry a seat that slides back down a steep wet deck.
+
 A thrown finding says what to sort a whole run by, in `soak-out/report.json`: how far beyond
 its speed, its body before and after (`Swimming to Swimming`), the nearest seat (under 1.2 m:
 a crush, not her), how fast it goes and went, the water over its feet after and before (`but out of it` where it is not

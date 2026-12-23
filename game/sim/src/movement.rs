@@ -102,6 +102,7 @@ impl Movement {
     pub const AIR_STEP: f64 = 0.001;
     /// Metres: a top this far over what a swimmer swims over holds it whole, under it by a share.
     pub const AWASH: f64 = 0.3;
+    const FELT_OVER: f64 = 0.3;
 
     /// Metres over where its feet were that a falling body still lands on (ADR 0287).
     const LAND_HAIR: f64 = 1e-6;
@@ -730,6 +731,13 @@ impl Movement {
                 player.pos = from;
                 player.vel = Vec3::new(0.0, player.vel.y, 0.0);
             } else if self.rules.foot_round > 0.0 {
+                let back = player.body == PlayerBody::Swimming
+                    && gone.dot(wish) < 0.0
+                    && !held.borrow()[seat].is_empty();
+                // Held where it stood free, a swimmer stays there: put past it, it swims in again.
+                if back && self.held_by(player, from, pose_now).is_empty() {
+                    player.pos = Vec3::new(from.x, player.pos.y, from.z);
+                }
                 (player.pos, put[seat]) = Self::put_a_step(player.pos, from, wish);
             }
         }
@@ -1444,10 +1452,10 @@ impl Movement {
         let dt = Ticks::SECONDS_PER_TICK;
         let mut planar = Vec2::new(player.vel.x, player.vel.z);
         let wet = BodyWater::wet(&self.surfaces.borrow(), &self.rules, pose_now, player.pos);
-        let mut flowing = if wet {
-            self.current(player.pos)
-        } else {
-            Vec2::ZERO
+        let mut flowing = match (wet, self.rules.foot_round > 0.0) {
+            (true, true) => self.current_over(player.pos),
+            (true, false) => self.current(player.pos),
+            _ => Vec2::ZERO,
         };
         self.flowing[player.seat as usize] = flowing;
         let mut dive = 0.0;
@@ -1583,6 +1591,22 @@ impl Movement {
     fn wade_speed(&self, depth: f64) -> f64 {
         let deep = SimMath::clamp(depth / self.rules.wade_depth, 0.0, 1.0);
         SimMath::lerp(self.rules.wade_speed, self.rules.wade_speed_deep, deep)
+    }
+
+    /// Ours: over a swimmer's width, so a current's edge is not all of it at one step and none before.
+    fn current_over(&self, pos: Vec3) -> Vec2 {
+        // Turned by the golden angle, no two points cross a straight edge together.
+        const POINTS: usize = 12;
+        const TURN: f64 = 2.399_963_229_728_653;
+        let mut sum = Vec2::ZERO;
+        for point in 0..POINTS {
+            let angle = TURN * point as f64;
+            let out = SimMath::sqrt((point as f64 + 0.5) / POINTS as f64) * Self::FELT_OVER;
+            let off = Vec3::new(SimMath::cos(angle), 0.0, SimMath::sin(angle));
+            sum = sum + self.current(pos + (off * out));
+        }
+
+        sum * (1.0 / POINTS as f64)
     }
 
     /// x/z in the tick's frame.
