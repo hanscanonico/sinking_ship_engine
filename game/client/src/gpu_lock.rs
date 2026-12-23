@@ -106,7 +106,7 @@ pub fn take(
     };
     // Alone it is beside nothing, and a game played by hand always starts.
     let short = || match side {
-        Side::Bench { alone: false } => short_of_memory(&temp, memory_left()?, needs),
+        Side::Bench { alone: false } => short_of_memory(&temp, shoal_jobs::memory_left()?, needs),
         _ => None,
     };
     match take_waiting(&temp, side, &who, wait, AGAIN, short, waits) {
@@ -189,36 +189,6 @@ fn short_of_memory(dir: &Path, left: u64, needs: u64) -> Option<String> {
             gb(needs)
         )
     })
-}
-
-/// What the system can still give out, page file and all; None where it is not asked.
-fn memory_left() -> Option<u64> {
-    #[cfg(windows)]
-    {
-        #[repr(C)]
-        #[derive(Default)]
-        struct MemoryStatus {
-            length: u32,
-            load: u32,
-            physical: [u64; 2],
-            page_file: u64,
-            page_file_left: u64,
-            address_space: [u64; 3],
-        }
-        #[link(name = "kernel32")]
-        extern "system" {
-            fn GlobalMemoryStatusEx(status: *mut MemoryStatus) -> i32;
-        }
-        let mut status = MemoryStatus {
-            length: std::mem::size_of::<MemoryStatus>() as u32,
-            ..Default::default()
-        };
-        // SAFETY: `status` is laid out as MEMORYSTATUSEX, its length given, and outlives the call.
-        let read = unsafe { GlobalMemoryStatusEx(&raw mut status) };
-        (read != 0).then_some(status.page_file_left)
-    }
-    #[cfg(not(windows))]
-    None
 }
 
 /// `take_in`, tried again until `wait` is over; `waits` is told once whom or what it waits for.
@@ -502,13 +472,6 @@ mod tests {
         take_waiting(&dir, RUN, "next", long, tick, short, waits).expect("the memory comes");
         assert_eq!((asked.get(), told.take()), (4, vec!["1.0 GB left".into()]));
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn the_memory_left_is_read() {
-        let left = memory_left().expect("Windows says");
-        assert!((1 << 20..1 << 50).contains(&left), "{left} bytes");
     }
 
     #[test]

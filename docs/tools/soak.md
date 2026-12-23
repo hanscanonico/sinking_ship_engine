@@ -47,6 +47,10 @@ cargo run --profile play -p bots --example soak -- --quick      # ~15 s; writes 
 cargo run --profile play -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64   # the full sweep (over an hour; --memory-gb N, default 8)
 ```
 
+A match starts beside others only while the machine has memory to give it and leave ten times as
+much, 5 GB at most (ADR 0346): a soak of the Titanic, 0.3 to 0.9 GB a match, plays fewer at once
+beside the sessions' games. What it finds does not depend on how many play at once.
+
 `--tier hard` soaks another tier than the match's own, normal; its digests are held to nothing.
 A bot `hung` by its hands 6 s over a dry floor is a soft finding, as `stuck` is, which counts only
 bots on their feet. Read `panic` too: a tier's data changed under a running soak panics its matches.

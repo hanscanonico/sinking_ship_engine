@@ -1,6 +1,6 @@
 # 0346 — A run beside another needs memory for it
 
-Status: accepted (2026-12-22); revises 0290, extends 0313; extended by 0393
+Status: accepted (2026-12-22); revises 0290, extends 0313; extended by 0393; amended 2026-12-23
 
 Summary: A scripted run beside another starts only with memory left for it, 6.5 GB for the Titanic and 3.5 for any other ship, 6.5 left aside for each run started under 45 s ago; else exit 3 with the figures, or waited for under `--wait S`; the only run on, a game played by hand, a replay and `--alone` always start
 
@@ -27,6 +27,15 @@ run again.
    `--wait S`; `tools/looks.py` waits up to 15 minutes, as before.
 
 What is left is what Windows says it can commit (`GlobalMemoryStatusEx`); elsewhere it is not asked.
+
+## Amendment, 2026-12-23: a soak asks too
+
+A soak of eight Titanic matches took 3.7 GB beside two games, within the 8 it allows itself, and the
+collisions session's matches were stopped for memory. A soak now starts a match beside its others
+only while the machine can give what it needs (`memory_mb`, and that of those started under 30 s
+ago) and keep ten times as much, 5 GB at most, for the rest: 6 GB for the Titanic, under 1 for the
+other ships. Short of it, a thread looks again every 5 s; one match always plays.
+`--memory-gb` still bounds them all. `shoal_jobs::memory_left` is what both ask.
 
 ## Consequences
 
