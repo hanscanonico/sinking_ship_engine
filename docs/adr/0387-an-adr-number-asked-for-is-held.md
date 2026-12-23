@@ -11,7 +11,8 @@ Changes: extends 0119 (`next`), 0313 (numbers cited count)
 `next` read what is written or cited in every worktree, and only said the number. On 2026-12-23
 one session asked at about 06:01, in a command that ran its tests after, and wrote its ADR at
 06:06; another asked at about 06:02 and wrote at 06:04. Both had 0383. The second to merge failed
-CI's lint, seven minutes, and was numbered again. Three pairs had met so the day before.
+CI's lint, seven minutes, and was numbered again. Three sessions had
+clashed so on 2026-12-21 (ADR 0313).
 
 ## Decision
 
