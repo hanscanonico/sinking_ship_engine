@@ -884,6 +884,7 @@ fn a_stale_handle_names_nothing_once_its_slot_is_taken_again() {
         tile: Sprite::WHOLE,
         layers: LAYER_OPEN_AIR,
         wet: false,
+        froth: false,
     }]);
     let stale = [
         DrawItem::new(new, paint, at),

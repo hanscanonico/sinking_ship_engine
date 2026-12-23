@@ -40,6 +40,10 @@ const TORN_WHITE: f32 = 0.85;
 const TEARS_AT: f32 = 14.0;
 /// m/s the mark water leaves on a wall sinks at; seconds a floor takes to dry.
 const MARK_SINKS: f32 = 0.006;
+/// Metres more up a wall that beaten water slaps: its crests stand 15 cm over its level alone.
+const SLAPS: f32 = 0.3;
+/// m/s it runs at from where it slaps so to where it does whole.
+const SLAPS_FROM: [f32; 2] = [0.4, 1.2];
 pub const DRIES: f32 = 150.0;
 /// Of a floor's wetness, what each column further from the water loses: it laps ahead of its edge.
 const LAPS_LESS: f32 = 0.3;
@@ -556,7 +560,10 @@ impl Pool {
                 };
                 if self.h[c] >= SEEN {
                     // Choppy water slaps up what it stands against.
-                    let lap = 0.02 + 0.1 * self.stir[c];
+                    let stir = self.stir[c].clamp(0.0, 1.0);
+                    let [u, v] = self.flow(deck, i, j);
+                    let runs = smoothstep(SLAPS_FROM[0], SLAPS_FROM[1], u.hypot(v));
+                    let lap = 0.02 + 0.1 * stir + SLAPS * stir * stir * runs;
                     self.mark[c] = self.mark[c].max(floor + self.h[c] + lap);
                     self.damp[c] = 1.0;
                     continue;

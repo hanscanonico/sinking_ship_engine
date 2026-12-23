@@ -155,7 +155,8 @@ pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
         } else {
             LAYER_OPEN_AIR | LAYER_INSIDE
         },
-        wet: beads(g) || matches!(g.look, SpriteLook::Splash | SpriteLook::Froth),
+        wet: beads(g) || g.look == SpriteLook::Splash,
+        froth: g.look == SpriteLook::Froth,
     }
 }
 
