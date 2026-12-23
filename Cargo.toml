@@ -71,7 +71,7 @@ semicolon_if_nothing_returned = "warn"
 [workspace.dependencies]
 log = "0.4"
 glam = { version = "0.34", features = ["bytemuck"] }
-bytemuck = { version = "1", features = ["derive"] }
+bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
 wgpu = "31"
 winit = "0.30"
 pollster = "1"

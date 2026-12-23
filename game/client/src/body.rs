@@ -219,12 +219,11 @@ pub fn upload_chunked(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::{models_dir, ModelKit};
 
     #[test]
     fn her_body_leaves_to_the_kit_what_the_kit_has() {
-        let kit = ModelKit::read(&models_dir()).expect("the models");
-        let read = drawing::kit_says::KitSays::of(Some(&kit));
+        let kit = crate::kit::tests::kit();
+        let read = drawing::kit_says::KitSays::of(Some(kit));
         assert_eq!(read, says());
         assert!(!read.stairs, "her stairs are the kit's");
         assert!(read.boats && read.vents && read.furniture && read.gear);

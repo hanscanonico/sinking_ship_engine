@@ -610,24 +610,20 @@ mod tests {
     use drawing::figure_look::{self, FigureLook};
     use drawing::figure_sway::Bend;
     use glam::{Mat4, Quat};
-    use shoal_asset::figure::load_figure;
     use std::sync::OnceLock;
 
     /// The men's figures by file name: as filed, and with braces laid.
-    fn men() -> &'static [(String, Figure, Figure)] {
-        static MEN: OnceLock<Vec<(String, Figure, Figure)>> = OnceLock::new();
+    fn men() -> &'static [(&'static str, &'static Figure, Figure)] {
+        static MEN: OnceLock<Vec<(&'static str, &'static Figure, Figure)>> = OnceLock::new();
         MEN.get_or_init(|| {
-            crate::people::figure_paths()
+            crate::people::tests::filed_figures()
                 .iter()
                 .enumerate()
                 .filter(|(at, _)| !figure_look::woman_of(*at))
-                .map(|(_, path)| {
-                    let name = path.file_stem().unwrap().to_string_lossy().into_owned();
-                    let figure =
-                        load_figure(path).unwrap_or_else(|e| panic!("{}: {e:?}", path.display()));
+                .map(|(_, (name, figure))| {
                     let mut laid = figure.clone();
                     assert!(lay_braces(&mut laid), "{name}: no braces laid");
-                    (name, figure, laid)
+                    (name.as_str(), figure, laid)
                 })
                 .collect()
         })
@@ -937,7 +933,7 @@ mod tests {
     #[test]
     fn the_braces_are_laid_the_same_every_time() {
         let (_, file, laid) = &men()[0];
-        let mut again = file.clone();
+        let mut again = Figure::clone(file);
         lay_braces(&mut again);
         for name in [BRACES, FAR_BRACES] {
             let (a, b) = (part(laid, name), part(&again, name));

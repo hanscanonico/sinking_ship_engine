@@ -356,7 +356,18 @@ pub fn load_gltf_meshes(path: impl AsRef<Path>) -> Result<Model, AssetError> {
     let path = path.as_ref();
     let gltf::Gltf { document, blob } = gltf::Gltf::open(path)?;
     let buffers = gltf::import_buffers(&document, path.parent(), blob)?;
-    let materials = read_materials(&document)
+    let (parts, bounds_min, bounds_max) = read_parts(&document, &buffers)?;
+    Ok(Model {
+        parts,
+        materials: bare_materials(&document),
+        images: Vec::new(),
+        bounds_min,
+        bounds_max,
+    })
+}
+
+fn bare_materials(doc: &gltf::Document) -> Vec<ModelMaterial> {
+    read_materials(doc)
         .into_iter()
         .map(|m| ModelMaterial {
             name: m.name,
@@ -366,15 +377,7 @@ pub fn load_gltf_meshes(path: impl AsRef<Path>) -> Result<Model, AssetError> {
             orm: None,
             look: m.look,
         })
-        .collect();
-    let (parts, bounds_min, bounds_max) = read_parts(&document, &buffers)?;
-    Ok(Model {
-        parts,
-        materials,
-        images: Vec::new(),
-        bounds_min,
-        bounds_max,
-    })
+        .collect()
 }
 
 /// The default scene only, in model space.

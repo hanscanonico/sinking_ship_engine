@@ -276,11 +276,11 @@ mod tests {
     #[test]
     fn her_mirrors_are_found_in_their_rooms_and_shown_to_an_eye_before_them() {
         let config = bots::config("titanic", 1, 4);
-        let kit = crate::kit::ModelKit::read(&crate::kit::models_dir()).expect("the models");
+        let kit = crate::kit::tests::kit();
         let pool = shoal_jobs::JobPool::new(2);
         let gathered = crate::fitted::gather_ship(
             &config.ship,
-            &kit,
+            kit,
             Some(&config.rules),
             crate::fitted::spread_on(&pool),
         );

@@ -227,6 +227,21 @@ pub fn load_figure(path: impl AsRef<Path>) -> Result<Figure, AssetError> {
     })
 }
 
+/// As [`load_figure`], no image read: a figure's own are some 300 MB decoded.
+pub fn load_figure_meshes(path: impl AsRef<Path>) -> Result<Figure, AssetError> {
+    let path = path.as_ref();
+    let gltf::Gltf { document, blob } = gltf::Gltf::open(path)?;
+    let buffers = gltf::import_buffers(&document, path.parent(), blob)?;
+    let (skeleton, clips, parts) = read_figure(&document, &buffers)?;
+    Ok(Figure {
+        skeleton,
+        clips,
+        parts,
+        materials: crate::bare_materials(&document),
+        images: Vec::new(),
+    })
+}
+
 /// Baked first (default options) when missing or stale.
 pub fn load_figure_cached(
     path: impl AsRef<Path>,

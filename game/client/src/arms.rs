@@ -759,22 +759,6 @@ mod tests {
         assert!(Rig::new(&crate::people::tests::small_figure(), 0).is_none());
     }
 
-    /// `assets/figures`, each as the crowd loads it, loaded once.
-    fn real_figures() -> &'static [(String, Figure)] {
-        static FIGURES: std::sync::OnceLock<Vec<(String, Figure)>> = std::sync::OnceLock::new();
-        FIGURES.get_or_init(|| {
-            crate::people::figure_paths()
-                .iter()
-                .map(|path| {
-                    let name = path.file_stem().unwrap().to_string_lossy().into_owned();
-                    let figure = shoal_asset::figure::load_figure(path)
-                        .unwrap_or_else(|e| panic!("{}: {e:?}", path.display()));
-                    (name, figure)
-                })
-                .collect()
-        })
-    }
-
     /// Its fingers' way (f), its palm's (p) and across it (k = f × p), as posed.
     struct Hand {
         at: Vec3,
@@ -853,7 +837,7 @@ mod tests {
     /// To see: `cargo test -p last_one_dry fingertips -- --nocapture`.
     #[test]
     fn fingertips_at_each_fist_printed() {
-        for (name, figure) in real_figures() {
+        for (name, figure) in crate::people::tests::filed_figures() {
             let rig = Rig::new(figure, 0).expect("two arms");
             for fist in [0.0, 0.5, 0.8, 1.0] {
                 let hands = hands(figure, &rig, fist, 0.0);
@@ -895,7 +879,7 @@ mod tests {
     #[test]
     fn the_palm_is_the_side_a_real_hand_curls_toward() {
         // At rest the fingers curl toward the palm the rig reads off the knuckles: it is there.
-        for (name, figure) in real_figures() {
+        for (name, figure) in crate::people::tests::filed_figures() {
             let rig = Rig::new(figure, 0).expect("two arms");
             let mut globals = Vec::new();
             globals_into(&figure.skeleton, &rig.base, &mut globals);
@@ -917,7 +901,7 @@ mod tests {
 
     #[test]
     fn a_real_fist_closes_onto_its_palm() {
-        for (name, figure) in real_figures() {
+        for (name, figure) in crate::people::tests::filed_figures() {
             let rig = Rig::new(figure, 0).expect("two arms");
             let open = hands(figure, &rig, 0.0, 0.0);
             let fist = hands(figure, &rig, 1.0, 0.0);
@@ -1012,7 +996,7 @@ mod tests {
     #[test]
     fn a_real_hand_closing_keeps_its_fingers_apart() {
         // On the way to a fist (at rest 0.8) no fingertip passes another, nor the thumb them.
-        for (name, figure) in real_figures() {
+        for (name, figure) in crate::people::tests::filed_figures() {
             let rig = Rig::new(figure, 0).expect("two arms");
             for fist in [0.25, 0.5, 0.65, 0.8, 0.9] {
                 let hands = hands(figure, &rig, fist, 0.0);
@@ -1032,7 +1016,7 @@ mod tests {
 
     #[test]
     fn a_real_open_hand_stays_open() {
-        for (name, figure) in real_figures() {
+        for (name, figure) in crate::people::tests::filed_figures() {
             let rig = Rig::new(figure, 0).expect("two arms");
             for spread in [0.0, 1.0] {
                 let open = hands(figure, &rig, 0.0, spread);
@@ -1082,7 +1066,7 @@ mod tests {
             ..Camera::default()
         };
         let axes = eye_axes(&camera);
-        for (name, figure) in real_figures() {
+        for (name, figure) in crate::people::tests::filed_figures() {
             let rig = Rig::new(figure, 0).expect("two arms");
             let frame = settled(&PlayerState::new(0));
             let globals = posed(figure, &rig, &frame);

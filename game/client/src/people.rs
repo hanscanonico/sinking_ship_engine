@@ -2082,6 +2082,22 @@ pub(crate) mod tests {
     use shoal_render::{SkinnedVertex, Vertex};
     use sim::player_state::PlayerState;
 
+    /// `assets/figures` by file name, in the crowd's order, without pictures: read once.
+    pub(crate) fn filed_figures() -> &'static [(String, Figure)] {
+        static FILED: OnceLock<Vec<(String, Figure)>> = OnceLock::new();
+        FILED.get_or_init(|| {
+            figure_paths()
+                .iter()
+                .map(|path| {
+                    let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+                    let figure = shoal_asset::figure::load_figure_meshes(path)
+                        .unwrap_or_else(|e| panic!("{}: {e:?}", path.display()));
+                    (name, figure)
+                })
+                .collect()
+        })
+    }
+
     /// Hips at 0.9 m over a leg that hangs straight down to an ankle 0.1 m up, twice.
     fn legged() -> (Skeleton, Bones) {
         let names = [

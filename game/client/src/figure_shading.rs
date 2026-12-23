@@ -639,15 +639,13 @@ mod tests {
 
     #[test]
     fn the_figures_skin_and_hair_are_readied() {
-        let path = &crate::people::figure_paths()[0];
-        let before = shoal_asset::figure::load_figure(path)
-            .unwrap_or_else(|e| panic!("{}: {e:?}", path.display()));
+        let (_, before) = &crate::people::tests::filed_figures()[0];
         let mut figure = before.clone();
         let readied = ready(&mut figure);
         assert!(readied >= 4, "{readied}");
         let mut thin = 0;
         for (part, was) in figure.parts.iter().zip(&before.parts) {
-            let matter = matter_of_part(&before, was);
+            let matter = matter_of_part(before, was);
             for (v, w) in part.vertices.iter().zip(&was.vertices) {
                 match matter {
                     Matter::Skin | Matter::Hair => {
