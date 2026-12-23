@@ -20,6 +20,10 @@ const DEEP: [f32; 2] = [0.02, 0.15];
 /// Metres a crest stands over the water about it, and what still flies where none does.
 const CRESTS: [f32; 2] = [0.004, 0.035];
 const NO_CREST: f32 = 0.4;
+/// The field's foam from where a crest throws no froth to where all it throws has some.
+const WHITE: [f32; 2] = [0.3, 0.65];
+/// Metres deep, likewise: thrown off a sheet over a floor, lumps lie on it as petals.
+const FROTHS: [f32; 2] = [0.15, 0.3];
 /// Metres a second into a wall, from a lap to a blow, and the columns it is read over.
 const STRIKES: [f32; 2] = [0.6, 2.2];
 const RUN_UP: usize = 3;
@@ -27,17 +31,34 @@ const MOST: usize = 160;
 
 const BEADS_MOST: usize = 6000;
 /// Clumps a second, off one column at its hardest: a crest, and a wall struck.
-const CLUMPS: [f32; 2] = [9.0, 9.0];
-const CLUMPS_MOST: usize = 40;
+const CLUMPS: [f32; 2] = [14.0, 20.0];
+const CLUMPS_MOST: usize = 80;
 /// Seconds a clump goes on leaving the water, and metres of its ridge it leaves from.
 const LASTS: [f32; 2] = [0.1, 0.3];
 const RIDGE: [f32; 2] = [0.12, 0.5];
 /// Beads in one, from the softest to the hardest.
-const BEADS: [f32; 2] = [50.0, 260.0];
+const BEADS: [f32; 2] = [24.0, 125.0];
 /// How fast a clump leaves the water (m/s), at most: at a crest, and up a wall.
 const RISES: [f32; 2] = [2.6, 3.8];
 /// Metres a bead is wide, many small and few large.
 const BEAD: [f32; 2] = [0.0028, 0.012];
+/// Metres a lump of froth is wide, and its share of a bead's rise off the hardest blow.
+const LUMP: [f32; 2] = [0.009, 0.06];
+/// To a bead, where all is white.
+const LUMPS: usize = 8;
+const LUMPS_MOST: usize = 9000;
+const LUMP_RISES: f32 = 1.15;
+/// Metres under the field's level it leaves from: the ripples drawn may lie that far below it.
+const LUMP_FROM: f32 = 0.025;
+/// Its cover, the largest's share of it, and the share of its life it is whole for.
+const LUMP_WHITE: f32 = 0.55;
+const LUMP_LARGE: f32 = 0.7;
+const LUMP_GOES: f32 = 0.6;
+/// Seconds of its way it is drawn out over, and m/s each goes aside: all one way, they are a comb.
+const LUMP_STREAK: f32 = 0.016;
+const LUMP_ASIDE: f32 = 1.6;
+/// Metres from the eye over which it comes to its whole cover: nearer, each is a flake of its own.
+const LUMP_NEAR: [f32; 2] = [0.7, 2.1];
 /// Seconds of its way a bead is drawn out over.
 const STREAK: f32 = 0.006;
 /// Linear, strength as alpha.
@@ -50,8 +71,12 @@ pub struct Burst {
     pub up: Vec3,
     /// Where the water goes, m/s; off the wall where it struck one.
     pub way: Vec3,
+    /// Unit, level: the line it breaks along.
+    pub ridge: Vec3,
     /// 0 to 1.
     pub hard: f32,
+    /// The share of its drops that go with a lump of froth.
+    pub froth: f32,
     pub struck: bool,
 }
 
@@ -61,6 +86,7 @@ impl Burst {
             at: world.transform_point3(self.at),
             up: world.transform_vector3(self.up),
             way: world.transform_vector3(self.way),
+            ridge: world.transform_vector3(self.ridge),
             ..*self
         }
     }
@@ -134,7 +160,11 @@ fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
                     at: level,
                     up,
                     way: flow,
+                    ridge: up.cross(flow).normalize_or(Vec3::X),
                     hard: hard * lerp(NO_CREST, 1.0, crested),
+                    // Over dark water lumps hang as scraps of paper.
+                    froth: smoothstep(WHITE[0], WHITE[1], pool.foam[c])
+                        * smoothstep(FROTHS[0], FROTHS[1], pool.h[c]),
                     struck: false,
                 });
             }
@@ -159,11 +189,15 @@ fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
             for (way, off, speed) in sides.into_iter().flatten() {
                 let hard = smoothstep(STRIKES[0], STRIKES[1], speed) * deep;
                 if hard > 0.02 {
+                    // Along her water's own level, which her list leans off her decks'.
+                    let level_way = way - Vec3::Y * (up.dot(way) / up.y);
                     found.push(Burst {
-                        at: level + way * (off.clamp(0.0, half) - 0.04),
+                        at: level + level_way * (off.clamp(0.0, half) - 0.04),
                         up,
                         way: -way * speed * 0.35,
+                        ridge: up.cross(way).normalize_or(Vec3::X),
                         hard,
+                        froth: 1.0,
                         struck: true,
                     });
                 }
@@ -185,6 +219,9 @@ struct Clump {
     rises: f32,
     half: f32,
     beads: f32,
+    froth: f32,
+    /// Its froth's share of its beads' rise.
+    heaves: f32,
     age: f32,
     lasts: f32,
     seed: f32,
@@ -200,8 +237,11 @@ impl Clump {
 
 pub struct FloodSpray {
     beads: ParticleSystem,
+    /// The white of what breaks: without it the drops fly off water that never tore.
+    lumps: ParticleSystem,
     clumps: Vec<Clump>,
     random: Draws,
+    eye: Vec3,
 }
 
 impl FloodSpray {
@@ -212,25 +252,37 @@ impl FloodSpray {
             velocity_scale: STREAK,
             length_scale: 1.0,
         };
+        let mut lumps = wet_bodies::settings(seed ^ 0xF07, System::WaterInside);
+        lumps.max_particles = LUMPS_MOST;
+        // Not drawn out, they are round and all alike: snow.
+        lumps.drawn = Drawn::Stretch {
+            velocity_scale: LUMP_STREAK,
+            length_scale: 1.0,
+        };
         FloodSpray {
             beads: ParticleSystem::new(beads),
+            lumps: ParticleSystem::new(lumps),
             clumps: Vec::new(),
             random: Draws::new(seed ^ 0x9A11),
+            eye: Vec3::ZERO,
         }
     }
 
     pub fn clear(&mut self) {
         self.beads.clear();
+        self.lumps.clear();
         self.clumps.clear();
     }
 
     pub fn count(&self) -> usize {
-        self.beads.count()
+        self.beads.count() + self.lumps.count()
     }
 
     /// `bursts` in the world.
     pub fn step(&mut self, bursts: &[Burst], eye: Vec3, seconds: f32) {
+        self.eye = eye;
         self.beads.advance(seconds);
+        self.lumps.advance(seconds);
         for burst in bursts {
             let near = 1.0 - (burst.at.distance(eye) / (NEAR * 1.5)).powi(2);
             // Squared: most of a torrent only runs, and its worst places burst.
@@ -251,7 +303,7 @@ impl FloodSpray {
 
     fn break_out(&mut self, burst: &Burst) {
         let half = GRID as f32 * 0.5;
-        let aside = burst.up.cross(burst.way).normalize_or(Vec3::X);
+        let aside = burst.ridge;
         let along = aside.cross(burst.up);
         let mut share = || self.random.share();
         let hard = burst.hard * lerp(0.5, 1.0, share());
@@ -271,6 +323,8 @@ impl FloodSpray {
                 rises: RISES[usize::from(burst.struck)] * hard.sqrt() * lerp(0.6, 1.0, share()),
                 half: 0.5 * lerp(RIDGE[0], RIDGE[1], share()),
                 beads: lerp(BEADS[0], BEADS[1], hard),
+                froth: burst.froth,
+                heaves: LUMP_RISES * hard,
                 age: 0.0,
                 lasts: lerp(LASTS[0], LASTS[1], share()),
                 seed,
@@ -303,10 +357,40 @@ impl FloodSpray {
                 rotation: Some(share() * 360.0),
                 seed: None,
             });
+            for _ in 0..LUMPS {
+                if share() >= clump.froth {
+                    continue;
+                }
+                // Some barely leave: all as fast, they fly off the water as one band.
+                let up = up * clump.heaves * lerp(0.3, 1.3, share());
+                let size = lerp(LUMP[0], LUMP[1], share().powi(3));
+                let strays = clump.aside * (share() - 0.5) + clump.along * (share() - 0.5);
+                let way = clump.way * lerp(0.6, 1.1, share());
+                let velocity = clump.up * up + way + fans * 0.5 + strays * LUMP_ASIDE;
+                let from = from + strays * 0.09 - clump.up * LUMP_FROM;
+                self.lumps.emit_one(Grain {
+                    position: from + velocity * (share() * seconds),
+                    velocity,
+                    size,
+                    life: (2.0 * up / GRAVITY).max(0.12),
+                    rotation: Some(share() * 360.0),
+                    seed: None,
+                });
+            }
         }
     }
 
     pub fn sprites(&self, out: &mut Vec<Sprite>) {
+        let settings = self.lumps.settings();
+        out.extend(self.lumps.particles().iter().map(|g| {
+            // Whole to its end, or large and alone, a lump is a snowflake.
+            let left = 1.0 - smoothstep(LUMP_GOES, 1.0, g.age());
+            let large = (g.size(settings) / LUMP[1]).min(1.0);
+            let near = smoothstep(LUMP_NEAR[0], LUMP_NEAR[1], g.position.distance(self.eye));
+            let cover = LUMP_WHITE * left * near * lerp(1.0, LUMP_LARGE, large);
+            let colour = DROP.truncate().extend(cover);
+            Sprite::of(g, settings, None, None, colour, SpriteLook::Froth, true)
+        }));
         let settings = self.beads.settings();
         let beads = self.beads.particles().iter();
         out.extend(
@@ -371,6 +455,21 @@ mod tests {
     }
 
     #[test]
+    fn a_crest_throws_lumps_off_deep_white_water_and_none_off_dark_or_shallow() {
+        let (deck, mut pool) = room([2.0, 0.0]);
+        let froth = |pool: &Pool| {
+            let found = on_deck(&deck, pool, Vec3::Y, EYE);
+            let open = found.iter().filter(|b| !b.struck);
+            open.map(|b| b.froth).fold(0.0, f32::max)
+        };
+        assert_eq!(froth(&pool), 0.0);
+        pool.foam.fill(0.7);
+        assert!(froth(&pool) > 0.99);
+        pool.h.iter_mut().for_each(|h| *h *= 0.4);
+        assert_eq!(froth(&pool), 0.0);
+    }
+
+    #[test]
     fn water_strikes_the_wall_it_runs_into_and_no_other() {
         let (deck, pool) = room([2.0, 0.0]);
         let found = on_deck(&deck, &pool, Vec3::Y, EYE);
@@ -402,7 +501,9 @@ mod tests {
             at: Vec3::ZERO,
             up: Vec3::Y,
             way: Vec3::NEG_X,
+            ridge: Vec3::Z,
             hard: 1.0,
+            froth: 1.0,
             struck: true,
         };
         let eye = Vec3::new(3.0, 1.6, 0.0);

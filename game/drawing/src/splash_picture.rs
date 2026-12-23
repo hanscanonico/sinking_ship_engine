@@ -62,7 +62,7 @@ pub fn drop() -> Vec<[u8; 4]> {
     (0..DROP_SIZE * DROP_SIZE).map(pixel).collect()
 }
 
-fn wet(lean: Vec2, thick: f32, cover: f32) -> [u8; 4] {
+pub(crate) fn wet(lean: Vec2, thick: f32, cover: f32) -> [u8; 4] {
     [lean.x * 0.5 + 0.5, lean.y * 0.5 + 0.5, thick, cover]
         .map(|of| (255.0 * of.clamp(0.0, 1.0)).round() as u8)
 }
