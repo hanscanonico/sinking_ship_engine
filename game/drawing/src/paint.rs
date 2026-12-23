@@ -45,10 +45,12 @@ pub enum ShipPaint {
     Joinery,
     /// A balustrade's bosses: gilt.
     Gilt,
+    /// A liner's masts and booms: brown.
+    Mast,
 }
 
 impl ShipPaint {
-    pub const COUNT: usize = 26;
+    pub const COUNT: usize = 27;
 
     pub const ALL: [ShipPaint; Self::COUNT] = [
         ShipPaint::Deck,
@@ -77,6 +79,7 @@ impl ShipPaint {
         ShipPaint::HoldLining,
         ShipPaint::Joinery,
         ShipPaint::Gilt,
+        ShipPaint::Mast,
     ];
 
     /// Its place in the order, as a `MeshBuilder` paint.
@@ -130,7 +133,7 @@ pub enum Finish {
     Celadon,
     /// A pane seen from inside her with the open air behind it. Never a model's own.
     Daylight,
-    /// Never a model's own (nor any finish after it but Hemp, Painting and Silver).
+    /// Never a model's own (nor any finish after it but Hemp, Painting, Silver and Clear).
     RedLetters,
     Tarpaulin,
     Damask,
@@ -147,10 +150,12 @@ pub enum Finish {
     /// An oil painting's canvas, a model's own.
     Painting,
     Silver,
+    /// A pane in a hole, the one glass seen through (ADR 0385); a model's own.
+    Clear,
 }
 
 impl Finish {
-    pub const COUNT: usize = 39;
+    pub const COUNT: usize = 40;
 
     pub const ALL: [Finish; Self::COUNT] = [
         Finish::Iron,
@@ -192,6 +197,7 @@ impl Finish {
         Finish::Hemp,
         Finish::Painting,
         Finish::Silver,
+        Finish::Clear,
     ];
 
     /// By the name a model part's mesh carries after its dot (C#'s enum name).

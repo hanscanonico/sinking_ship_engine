@@ -217,7 +217,13 @@ pub fn cloths(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> V
     // Aft to fore: her house's on her main, on a liner's fore the land she is bound for's.
     let main = usize::from(masts.len() > 2);
     for (index, mast) in masts.iter().enumerate() {
-        let head = axes::point_of(mast.centre.x - mast.radius, mast.top - 0.12, mast.centre.y);
+        let head = crate::spars::mast(layout, mast).map_or(
+            axes::point_of(mast.centre.x - mast.radius, mast.top - 0.12, mast.centre.y),
+            |drawn| {
+                let at = drawn.axis.at(drawn.truck - 0.12);
+                axes::point_of(at.x - drawn.thick(at.y) * 0.5, at.y, at.z)
+            },
+        );
         if index == main {
             let long = if trade == Trade::Liner { 1.8 } else { 1.4 };
             fly(head, GVec3::Y, HOUSE * size, long, house(layout, trade));

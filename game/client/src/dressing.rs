@@ -3,7 +3,7 @@
 use crate::her_frame::{Asked, HerFrame, Placed};
 use crate::match_loop::Seen;
 use crate::{afloat, aloft, bursting, crash, dry, far, fitted, her_lights, kit};
-use crate::{paints, people, railings, sinking, spray, swinging, view};
+use crate::{paints, people, railings, rigging, sinking, spray, swinging, view};
 use drawing::burst_look::Bursting;
 use glam::{Mat4, Vec3};
 use shoal_jobs::{JobPool, Task};
@@ -18,6 +18,7 @@ pub struct Dressing {
     ship: String,
     body: Vec<DrawItem>,
     fittings: Option<far::FarFittings>,
+    rigging: Option<rigging::Rigging>,
     railings: Option<railings::Railings>,
     bursts: Option<bursting::Bursts>,
     aloft: Option<aloft::Aloft>,
@@ -65,6 +66,11 @@ impl Dressing {
         }
         if let Some(railings) = &self.railings {
             railings.drawn(|x| at.piece(x), &mut items);
+        }
+        if let Some(rigging) = &self.rigging {
+            let fallen = aloft::down(at);
+            let felled = |name: &str| fallen.iter().any(|funnel| funnel.name == name);
+            rigging.drawn(|x| at.piece(x), felled, &mut items);
         }
         let rolling = at.rolling(eye);
         let mirrors = self.mirrors.as_ref();
@@ -264,6 +270,10 @@ impl Dressing {
         let dressed = sew_fittings(r, &kit, &gathered, levels, &lights);
         her.finishes = Some(dressed.gpu.finishes(Arc::clone(&kit)));
         her.fittings = Some(far::FarFittings::of(r, dressed.still));
+        let stacks = drawing::spars::stacks(&config.ship);
+        let rigging = rigging::Rigging::new(dressed.rigging, stacks);
+        log::info!("her rigging in {} pieces", rigging.count());
+        her.rigging = Some(rigging);
         let looks = her_lights::DeckLooks::sew(r);
         let deck = her_lights::DeckLamps::new(&config.ship, config.rules.railing_height, looks);
         let shell = [drawing::ShipPaint::Hull, drawing::ShipPaint::HullBottom]
@@ -586,6 +596,7 @@ pub(crate) struct Fittings {
     pub still: Vec<DrawItem>,
     pub hinged: Vec<(drawing::hinge_swing::Hinge, DrawItem)>,
     pub loose: Vec<(u32, DrawItem)>,
+    pub rigging: Vec<(drawing::fittings::MadeFast, DrawItem)>,
     hanging: her_lights::Hanging,
     lit_with_her_ports: Vec<(MaterialHandle, Vec3)>,
     panes: her_lights::Panes,
@@ -662,6 +673,7 @@ fn sew_fittings(
         still: fitted.items,
         hinged: fitted.hinged,
         loose: fitted.loose,
+        rigging: fitted.rigging,
         hanging,
         lit_with_her_ports: gpu.lit_with_her_ports(),
         panes,

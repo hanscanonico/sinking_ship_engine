@@ -14,6 +14,7 @@ use crate::rig_fittings;
 use crate::room_walls;
 use crate::sail_rig;
 use crate::ship_looks::{self, Trade};
+use crate::spars;
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -287,9 +288,10 @@ pub fn stock(trade: Trade) -> Stock {
             hanks: true,
             fenders: false,
         },
+        // Her passengers' trunks were struck below before she sailed.
         Trade::Liner => Stock {
-            walls: &[CHAIR, CHAIR, CHAIR, FOLDED, CHAIR, CHAIR, LUGGAGE],
-            wall_pitch: 2.1,
+            walls: &[CHAIR, CHAIR, CHAIR, CHAIR, CHAIR, FOLDED],
+            wall_pitch: 1.75,
             ..NONE
         },
     }
@@ -455,10 +457,9 @@ pub fn dress(fittings: &mut Fittings) {
     if !rig_fittings::has(fittings.kit()) {
         return;
     }
+    let stacks = spars::stacks(layout);
     for line in flags::lines(layout, Some(&*indoors)) {
-        for at in rig_fittings::places(&line) {
-            fittings.add(line.part, at, false);
-        }
+        rig_fittings::set_down(fittings, &line, &stacks);
     }
 }
 
@@ -544,6 +545,21 @@ impl Laid<'_> {
             GVec3::splat(pole.size),
         );
         self.placed.push(out_of_reach(part, place));
+    }
+
+    /// Whether her looks have her trade's things stand by the walls there.
+    fn stocked(&self, at: Vec2, height: f64) -> bool {
+        let on = ship_looks::of(&self.layout.resource_name).wares_on;
+        let decks = &self.layout.platforms;
+        on.is_empty()
+            || on.iter().any(|stretch| {
+                (stretch.from..=stretch.to).contains(&at.x)
+                    && decks.iter().any(|deck| {
+                        (deck.height - height).abs() < 0.02
+                            && deck.name == stretch.deck
+                            && deck.area.grow(BESIDE).has_point(at)
+                    })
+            })
     }
 
     /// No start, ladder, loose thing of hers, mooring nor other piece within reach of it.
@@ -680,7 +696,7 @@ fn swing(roll: u32) -> f64 {
 
 fn by_walls(laid: &mut Laid, stock: &Stock, leaves: &[(Rect2, f64)]) {
     let layout = laid.layout;
-    let lights = PortLights::new(layout.structure.as_deref());
+    let lights = PortLights::new(layout);
     let mut next = 0;
     for wall in &layout.blockers {
         if !house_dressing::dressed(layout, wall) {
@@ -733,6 +749,7 @@ fn by_walls(laid: &mut Laid, stock: &Stock, leaves: &[(Rect2, f64)]) {
                     let round = ware.wide + 2.0 * BESIDE;
                     let room = footprint(on(at) + out * 0.03, out, round, ware.deep + PASSAGE);
                     if to > face.to - 0.15
+                        || !laid.stocked(on(at), before.floor)
                         || taken.iter().any(|&(a, b)| a < to && b > from)
                         || !before.clear(from, to, 0.0, ware.tall, ware.deep + PASSAGE)
                         || !laid.free(area, before.floor)

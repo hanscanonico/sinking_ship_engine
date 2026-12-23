@@ -121,6 +121,8 @@ mod steam_lines;
 mod stern_frame;
 #[path = "text.rs"]
 mod text;
+#[path = "titanic_outside.rs"]
+mod titanic_outside;
 #[path = "vehicle_fittings.rs"]
 mod vehicle_fittings;
 #[path = "wall_dresser.rs"]

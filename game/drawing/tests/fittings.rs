@@ -49,7 +49,8 @@ fn a_porthole_row_is_so_many_ports_along_it() {
         area: 0.3217,
         ..ShipOpening::default()
     };
-    let ports = drawing::port_fittings::ports(&row);
+    let layout = ShipLayout::default();
+    let ports = drawing::port_fittings::ports(&layout, &row);
     assert_eq!(ports.len(), 4);
     assert!(
         (ports[0].centre.x - (20.0 - 10.6225 * 0.375)).abs() < 1e-9,
@@ -71,8 +72,9 @@ fn a_porthole_row_is_so_many_ports_along_it() {
         area: 0.0804,
         ..ShipOpening::default()
     };
-    assert_eq!(drawing::port_fittings::ports(&one).len(), 1);
-    assert!((drawing::port_fittings::ports(&one)[0].size.x - 0.32).abs() < 1e-9);
+    let one = drawing::port_fittings::ports(&layout, &one);
+    assert_eq!(one.len(), 1);
+    assert!((one[0].size.x - 0.32).abs() < 1e-9);
 
     // One port in a long opening: a port at its middle, not a ring 3.6 m across.
     let lone = ShipOpening {
@@ -82,7 +84,7 @@ fn a_porthole_row_is_so_many_ports_along_it() {
         area: 0.0804,
         ..ShipOpening::default()
     };
-    let single = drawing::port_fittings::ports(&lone);
+    let single = drawing::port_fittings::ports(&layout, &lone);
     assert_eq!(single.len(), 1);
     assert!(
         (single[0].size.x - 0.32).abs() < 1e-9,

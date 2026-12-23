@@ -4,7 +4,7 @@ livery names "ARDMORE" "ARDMORE" "CARDIFF" in 920,910,860
 livery bow "ARDMORE" at 81900 foot 4032 high 306
 livery stern "ARDMORE" at 1000000 foot 1232 high 306
 livery port_of -
-livery laid 2 bands 0 port rows b65e62a3c33af651
+livery laid 2 bands 0 port rows f71107c0eba4c194
 rooms 8 Berths 3 Engine 1 Helm 1 Hold 1 Saloon 1 Service 1
 rooms linings 304f9cc6ea365250
 lamps 36 0f39c606b35da21d

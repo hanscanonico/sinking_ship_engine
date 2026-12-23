@@ -5,7 +5,7 @@ use crate::kit_says::{Blockers, BodyPart, Takes};
 use crate::{
     boat_fittings, cabin_fittings, deck_fittings, door_fittings, furniture_fittings, gear_fittings,
     hold_fittings, lower_fittings, machinery, machinery_fittings, public_fittings, rig_fittings,
-    service_fittings, stair_fittings, vent_fittings,
+    service_fittings, stair_fittings, titanic_fittings, vent_fittings,
 };
 
 /// What the kit, the body and the shadows read of a family is gathered from here (ADR 0141).
@@ -78,7 +78,7 @@ pub const DOORS: Family =
     family("DoorFittings", door_fittings::dress, false).with_casting(door_fittings::CASTING);
 
 /// After her doors, in the order set down; her rigging last, read off the match's rules.
-pub const FAMILIES: [Family; 26] = [
+pub const FAMILIES: [Family; 27] = [
     family("StairFittings", stair_fittings::dress, false)
         .with_casting(stair_fittings::CASTING)
         .taking(BodyPart::Stairs, stair_fittings::has),
@@ -109,6 +109,10 @@ pub const FAMILIES: [Family; 26] = [
         .with_casting(gear_fittings::CASTING)
         .taking(BodyPart::Gear, gear_fittings::has)
         .leaving_out(|at| gear_fittings::drawn(at.layout)),
+    family("TitanicFittings", titanic_fittings::dress, false)
+        .with_casting(titanic_fittings::CASTING)
+        .taking(BodyPart::Gear, titanic_fittings::has)
+        .leaving_out(|at| titanic_fittings::drawn(at.layout)),
     family("DeckFittings", deck_fittings::dress, false)
         .with_casting(deck_fittings::CASTING)
         .taking(BodyPart::Decks, deck_fittings::has)
@@ -286,6 +290,9 @@ mod tests {
             "signal_mast",
             "search_light",
             "wicker_chair",
+            "wing_cab",
+            "engine_telegraph",
+            "crows_nest",
         ];
         let mut gathered: Vec<&str> = every().flat_map(|f| f.casting.iter().copied()).collect();
         gathered.sort_unstable();

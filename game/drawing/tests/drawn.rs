@@ -5,7 +5,7 @@ use crate::common;
 use drawing::deck_light_places;
 use drawing::fittings::{EveryPart, Fittings, Placement};
 use drawing::lamp_places;
-use drawing::livery::{Lettered, Row, ShipLivery, Srgb};
+use drawing::livery::{Lettered, PortRow, ShipLivery, Srgb};
 use drawing::room_furniture;
 use drawing::room_kinds;
 use drawing::room_lining;
@@ -176,8 +176,8 @@ fn colour(colour: Option<Srgb>) -> String {
     })
 }
 
-fn row(digest: &mut Digest, row: &Row) {
-    digest.millis(&[row.v, row.from, row.to, row.pitch]);
+fn row(digest: &mut Digest, row: &PortRow) {
+    row.ports.iter().for_each(|port| digest.millis(port));
     digest.int(row.near as i64);
     digest.int(row.side as i64);
 }
@@ -251,8 +251,13 @@ fn livery(name: &str, out: &mut String) {
     if let Some(hawse) = livery.hawse {
         laid.millis(&hawse);
     }
-    if let Some(scuppers) = &livery.scuppers {
-        row(&mut laid, scuppers);
+    if let Some(row) = &livery.scuppers {
+        laid.millis(&[row.v, row.from, row.to, row.pitch]);
+    }
+    if let Some(line) = &s.white_line {
+        let ends = [line.low, line.bow, line.stern].concat();
+        ends.iter().for_each(|&at| laid.milli(at));
+        laid.milli(line.gilt);
     }
     if let Some(draft) = &livery.draft {
         laid.millis(&[draft.fore, draft.aft, draft.keel, draft.top]);

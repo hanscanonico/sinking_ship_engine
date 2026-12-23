@@ -10,11 +10,15 @@ const PORT_GLASS: vec3<f32> = vec3<f32>(0.012, 0.016, 0.02);
 const PORT_BRASS_ROUGH: f32 = 0.3;
 const PORT_GLASS_ROUGH: f32 = 0.05;
 const PORT_LIT_SHARE: f32 = 0.7;
-// livery.rs's ROWS, RUNS_AT, RUN_SIDE.
-const LIVERY_RUNS: u32 = 40u;
-const LIVERY_RUNS_AT: u32 = 16u;
-const RUN_SIDE: f32 = 4096.0;
-// A run the kit dresses near fades in as a pixel grows across these metres.
+// livery.rs's ROWS, ROWS_AT, PLACES_AT, ROW_SIDE, ROW_FAR.
+const LIVERY_ROWS: u32 = 24u;
+const LIVERY_ROWS_AT: u32 = 16u;
+const LIVERY_PLACES_AT: u32 = 40u;
+const ROW_SIDE: f32 = 4096.0;
+const ROW_FAR: f32 = 3.0;
+// Halvings that find a port among 512.
+const ROW_HALVINGS: u32 = 10u;
+// A row the kit dresses near fades in as a pixel grows across these metres.
 const PORT_FAR_FROM: f32 = 0.04;
 const PORT_FAR_TO: f32 = 0.08;
 // Run in metres, times her age and a share.
@@ -192,6 +196,31 @@ fn livery_streak(du: f32, below: f32, wide: f32, run: f32, fwu: f32) -> f32 {
     return plate_line(du, wide, fwu) * smoothstep(0.0, 0.04, below) * exp(-below / run);
 }
 
+fn port_place(i: u32) -> vec2<f32> {
+    let pair = mat_ext[LIVERY_PLACES_AT + i / 2u];
+    return select(pair.zw, pair.xy, i % 2u == 0u);
+}
+
+// The port of a row, `first` and `count` of them in order along her, nearest `u`.
+fn nearest_port(first: u32, count: u32, u: f32) -> vec2<f32> {
+    var low = first;
+    var high = first + count;
+    for (var k = 0u; k < ROW_HALVINGS; k = k + 1u) {
+        if (low >= high) {
+            break;
+        }
+        let middle = (low + high) / 2u;
+        if (port_place(middle).x < u) {
+            low = middle + 1u;
+        } else {
+            high = middle;
+        }
+    }
+    let after = port_place(min(low, first + count - 1u));
+    let before = port_place(max(low, first + 1u) - 1u);
+    return select(before, after, abs(after.x - u) < abs(before.x - u));
+}
+
 // `fw` metres a pixel; `hand` the tangent's handedness seen from outside; `own` the plate's share.
 fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own: f32, o: ptr<function, Plated>) {
     let foot = max(max(fw.x, fw.y), 1e-5);
@@ -261,29 +290,29 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own:
         let far = smoothstep(0.35 * r, 1.5 * r, foot);
         let reach = PORT_RUST_RUN * (age + 0.2) * 3.0;
         let face_side = select(2.0, 1.0, hand >= 0.0);
-        // Runs in order up `v`: stop at the first empty one or wholly over us and our rust.
-        for (var k = 0u; k < LIVERY_RUNS; k = k + 1u) {
-            let ports = mat_ext[LIVERY_RUNS_AT + k];
-            let pitch = abs(ports.z);
-            if (pitch <= 0.0 || ports.x > p.y + r + reach) {
+        // Rows in order up `v`: stop at the first empty one or wholly over us and our rust.
+        for (var k = 0u; k < LIVERY_ROWS; k = k + 1u) {
+            let row = mat_ext[LIVERY_ROWS_AT + k];
+            if (row.w <= 0.0 || row.x > p.y + r + reach) {
                 break;
             }
-            let run_side = floor(ports.w / RUN_SIDE);
-            let count = ports.w - run_side * RUN_SIDE;
-            let dv = p.y - ports.x;
-            if (dv > r + 2.0 * fw.y || (run_side != 0.0 && run_side != face_side)) {
+            let packed = floor(row.w / ROW_SIDE);
+            let far_only = packed >= ROW_FAR;
+            let row_side = packed - select(0.0, ROW_FAR, far_only);
+            if (p.y - row.y > r + 2.0 * fw.y || (row_side != 0.0 && row_side != face_side)) {
                 continue;
             }
-            // Each port exactly where a model of her data's stands.
-            let i = clamp(round((p.x - ports.y) / pitch), 0.0, count - 1.0);
-            let mid = ports.y + i * pitch;
+            // Each port exactly where its model stands.
+            let port = nearest_port(u32(row.z), u32(row.w - packed * ROW_SIDE), p.x);
+            let mid = port.x;
             let du = p.x - mid;
-            if (abs(du) > r + 2.0 * fw.x + 0.25 * r) {
+            let dv = p.y - port.y;
+            if (abs(du) > r + 2.0 * fw.x + 0.25 * r || dv > r + 2.0 * fw.y) {
                 continue;
             }
-            let id = vec2<i32>(i32(round(mid * 8.0)), i32(round(ports.x * 8.0)) * 31 + 7);
+            let id = vec2<i32>(i32(round(mid * 8.0)), i32(round(port.y * 8.0)) * 31 + 7);
             // Near, drawn only where no model stands in for it.
-            let shown = select(1.0, smoothstep(PORT_FAR_FROM, PORT_FAR_TO, foot), ports.z < 0.0);
+            let shown = select(1.0, smoothstep(PORT_FAR_FROM, PORT_FAR_TO, foot), far_only);
             let dist = length(vec2<f32>(du, dv));
             let disc_sharp = clamp((r - dist) / foot + 0.5, 0.0, 1.0);
             let glass_sharp = clamp((rg - dist) / foot + 0.5, 0.0, 1.0);

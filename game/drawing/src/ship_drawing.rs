@@ -1,24 +1,29 @@
 //! A ship's meshes from her ShipLayout alone; inward faces go to a builder's `indoor` (ADR 0004).
 
 use crate::axes::{self, BOW, STARBOARD};
-use crate::balustrade;
 use crate::body_run::{self, BodyRun};
+use crate::bulwark;
 use crate::cornices;
 use crate::deckhead_beams;
 use crate::drawn_apart::DrawnApart;
 use crate::eaves::Eaves;
+use crate::funnel_dressing;
 use crate::head_knee;
 use crate::house_trim::{self, PortLights};
 use crate::hull_drawing;
 use crate::hull_shape::HullShape;
 use crate::mesh_builder::{CoatFn, DadoFn, DadoRailFn, FitFn, IndoorsFn, MeshBuilder, SeamsFn};
 use crate::neighbourhood::Neighbourhood;
+use crate::open_beams;
 use crate::paint::ShipPaint;
 use crate::railing_remains;
+use crate::rails::Rails;
 use crate::room_lining::RoomLining;
 use crate::room_space::RoomSpace;
 use crate::room_walls;
 use crate::sail_rig;
+use crate::screens;
+use crate::spars;
 use crate::stair_fittings;
 use glam::Vec3;
 use sim::fallen_funnels::FallenFunnels;
@@ -55,8 +60,6 @@ pub(crate) const SHELL_INSET: f32 = 0.08;
 pub(crate) const STEP_RISE: f32 = 0.2;
 pub(crate) const TREAD_THICKNESS: f32 = 0.04;
 pub(crate) const STRINGER_DEPTH: f32 = sim::eye_clearance::STAIR_DEPTH as f32;
-pub(crate) const RAIL_THICKNESS: f32 = 0.045;
-pub(crate) const POST_SPACING: f32 = 1.5;
 
 /// Share of a funnel's height, from its top, that is black.
 pub const FUNNEL_TOP: f32 = 0.2;
@@ -228,6 +231,10 @@ fn body_sorted(
                 }
                 continue;
             }
+            if screens::is_one(blocker) {
+                screens::draw(mesh, layout, blocker);
+                continue;
+            }
 
             self::blocker(mesh, layout, blocker);
             house_trim::trim(
@@ -254,10 +261,16 @@ fn body_sorted(
     mesh.seams = None;
     mesh.fit = None;
     if run.ladders {
+        let indoors = mesh.indoors.clone();
+        let beams = indoors.map_or_else(Vec::new, |indoors| {
+            open_beams::of(layout, indoors.as_ref(), apart)
+        });
         mesh.with_outdoors(true, |mesh| {
             for ladder in &layout.ladders {
                 self::ladder(mesh, layout, ladder);
             }
+            bulwark::bands(mesh, layout);
+            deckhead_beams::draw(mesh, &beams);
         });
     }
 
@@ -277,6 +290,9 @@ fn body_sorted(
             mesh.with_outdoors(true, |mesh| {
                 if let Some(gear) = crate::stern_gear::SternGear::of(layout, Some(shape)) {
                     gear.draw(mesh);
+                }
+                if let Some(frame) = crate::stern_frame::SternFrame::of(layout, Some(shape)) {
+                    frame.draw(mesh);
                 }
                 if let Some(gear) = crate::hull_gear::HullGear::of(layout, Some(shape)) {
                     gear.draw(mesh);
@@ -360,7 +376,7 @@ impl BodyFrame {
         let mut all = Vec::new();
         seams_of(layout, &*indoors, 0, layout.blockers.len(), &mut all);
         frame.seams = cutting(all);
-        frame.lights = Some(PortLights::new(layout.structure.as_deref()));
+        frame.lights = Some(PortLights::new(layout));
         Some(frame)
     }
 }
@@ -732,11 +748,14 @@ fn drawn_cell_found(
         return CellMap::NONE;
     };
 
-    let breadth = shell.breadth(at.x, at.y, way_of(at.z));
     let keel = shell.keel(at.x);
-    // NaN compares false, as in C#: a NaN breadth keeps no point out, a NaN sheer every one.
     let sheer = shell.sheer(at.x);
-    if keel.is_nan() || at.y < keel || sheer.is_nan() || at.y >= sheer || at.z.abs() > breadth {
+    if keel.is_nan() || at.y < keel || sheer.is_nan() || at.y >= sheer {
+        return CellMap::NONE;
+    }
+    // Before a step down in her side her sheer is the higher, but her shell comes no further.
+    let breadth = shell.breadth(at.x, at.y, way_of(at.z));
+    if breadth.is_nan() || at.z.abs() > breadth {
         return CellMap::NONE;
     }
 
@@ -903,51 +922,14 @@ pub fn railings(
     railing_height: f64,
     gone: &HashSet<usize>,
 ) {
+    let rails = Rails::of(layout);
     for index in 0..layout.railings.len() {
         if gone.contains(&index) {
-            railing_remains::draw(
-                mesh,
-                layout,
-                index,
-                railing_remains::held(layout, index, gone),
-                railing_height,
-            );
+            let held = railing_remains::held(layout, index, gone);
+            rails.remains(mesh, layout, index, held, railing_height);
         } else {
-            railing(mesh, layout, index, railing_height);
+            rails.standing(mesh, layout, index, railing_height);
         }
-    }
-}
-
-pub fn railing(mesh: &mut MeshBuilder, layout: &ShipLayout, index: usize, railing_height: f64) {
-    let paint = paint(ShipPaint::Rail);
-    let railing = &layout.railings[index];
-    if balustrade::is_one(layout, railing) {
-        balustrade::draw(mesh, layout, index, railing_height);
-        return;
-    }
-    let deck = layout.platforms[railing.platform as usize].height;
-    let from = axes::point_of(railing.from.x, deck, railing.from.y);
-    let to = axes::point_of(railing.to.x, deck, railing.to.y);
-    let top = Vec3::Y * (railing_height as f32 - (RAIL_THICKNESS * 0.5));
-    mesh.rod(paint, from + top, to + top, RAIL_THICKNESS, 8);
-    mesh.rod(
-        paint,
-        from + (top * 0.66),
-        to + (top * 0.66),
-        RAIL_THICKNESS * 0.5,
-        8,
-    );
-    mesh.rod(
-        paint,
-        from + (top * 0.33),
-        to + (top * 0.33),
-        RAIL_THICKNESS * 0.5,
-        8,
-    );
-    let posts = (((to - from).length() / POST_SPACING).ceil() as i32).max(1);
-    for post in 0..=posts {
-        let at = from.lerp(to, post as f32 / posts as f32);
-        mesh.rod(paint, at, at + top, RAIL_THICKNESS * 0.8, 8);
     }
 }
 
@@ -1221,6 +1203,13 @@ pub fn blocker(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBlocke
         return;
     }
 
+    if spars::draw_mast(mesh, layout, blocker) {
+        return;
+    }
+    if let Some(funnel) = spars::funnel(layout, blocker) {
+        funnel_dressing::raked(mesh, &funnel, funnel_roof(layout, blocker));
+        return;
+    }
     let foot = axes::point_of(blocker.centre.x, bottom as f64, blocker.centre.y);
     if !sail_rig::is_funnel(layout, blocker) {
         mesh.cylinder(

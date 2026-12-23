@@ -56,6 +56,7 @@ WEAR_CELLS = {
     "corridors": (1536, 1024, 512),
     "rigging": (0, 1536, 512),
     "lamps": (512, 1536, 512),
+    "titanic": (1536, 1536, 512),
     "machinery": (2048, 0, 2048),
     "gear": (0, 2048, 1024),
     "furniture": (1024, 2048, 1024),
@@ -294,6 +295,8 @@ MODEL_FINISHES = {
     ),
     "Silver": dict(colour=(0.9, 0.87, 0.81), smooth=0.7, metal=0.55, unity="none", lost=[]),
     "Hemp": surface("canvas", 0.35, (0.60, 0.47, 0.31), 1.0, 0.0, "Canvas"),
+    # The one glass seen through (ADR 0385): a pane in a hole, one face thick.
+    "Clear": glass((0.82, 0.92, 0.88), 0.06, "none"),
     "Daylight": dict(
         colour=(0.012, 0.016, 0.02),
         smooth=0.96,

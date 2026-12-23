@@ -138,7 +138,7 @@ impl Coats {
     }
 
     pub fn is_glass(finish: Finish) -> bool {
-        finish == Finish::Glass || finish == Finish::Shard
+        matches!(finish, Finish::Glass | Finish::Shard | Finish::Clear)
     }
 }
 
@@ -162,6 +162,16 @@ pub struct Placement {
     pub hinge: Option<Hinge>,
     /// Loose furniture, by the prop a match has it as: drawn where the match has it.
     pub loose: Option<u32>,
+    pub made_fast: Option<MadeFast>,
+}
+
+/// What holds a piece of her rigging: once either end's hold is gone, so is it (ADR 0385).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MadeFast {
+    /// How far along her its line's ends are held.
+    pub ends: [f32; 2],
+    /// The one of her `spars::stacks` it goes with.
+    pub funnel: Option<u8>,
 }
 
 impl Placement {
@@ -535,8 +545,17 @@ impl<'a> Fittings<'a> {
             family: self.family,
             hinge: None,
             loose: None,
+            made_fast: None,
         });
         true
+    }
+
+    pub(crate) fn add_made_fast(&mut self, part: &'static str, place: Mat4, to: MadeFast) {
+        if self.place(part.into(), place, false, Coats::default(), None) {
+            if let Some(placed) = self.placements.last_mut() {
+                placed.made_fast = Some(to);
+            }
+        }
     }
 
     pub(crate) fn add_loose(

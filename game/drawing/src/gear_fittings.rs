@@ -35,6 +35,7 @@ pub(crate) const CASTING: &[&str] = &[
 
 /// Its house faces it.
 pub(crate) const JIB_NAME: &str = "electric crane jib";
+pub(crate) const WHEEL_STAND: &str = "wheel stand";
 
 const PARTS: [&str; 14] = [
     CAPSTAN_BED,
@@ -82,7 +83,7 @@ pub const NAMED: [(&str, &str, GVec3); 16] = [
         CRUTCH_POST,
         GVec3::new(0.1875, 0.1875, 1.0),
     ),
-    ("wheel stand", DOCKING_WHEEL, GVec3::new(0.75, 0.625, 1.25)),
+    (WHEEL_STAND, DOCKING_WHEEL, GVec3::new(0.75, 0.625, 1.25)),
     ("steam windlass", BEDPLATE, GVec3::new(2.0, 2.0, 0.25)),
     (
         "steam windlass cylinder",

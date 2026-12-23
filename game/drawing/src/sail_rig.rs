@@ -235,9 +235,7 @@ pub fn dress(fittings: &mut Fittings, rules: &BrawlRules) {
     let mut whole = Vec::new();
     let survey = std::sync::Arc::clone(fittings.survey());
     for line in rig(fittings.layout(), rules, survey.shell(), Some(&mut whole)) {
-        for at in rig_fittings::places(&line) {
-            fittings.add(line.part, at, false);
-        }
+        rig_fittings::set_down(fittings, &line, &[]);
     }
 
     for placed in whole {
@@ -314,6 +312,7 @@ fn make<'a>(
         spars: vec![mast],
         outside: outside.cloned(),
         sag: rig_fittings::hang(from, to, slack(kind)),
+        whole: None,
     }
 }
 

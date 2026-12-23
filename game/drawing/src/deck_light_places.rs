@@ -2,6 +2,7 @@
 
 use crate::door_fittings::{self, Doorway};
 use crate::lamp_places;
+use crate::titanic_fittings::CAB_WALL;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
@@ -55,6 +56,8 @@ pub(crate) const SIDELIGHT_UNDER: f64 = 0.1;
 /// Clear of the wall's ends and of her glass.
 pub(crate) const SIDELIGHT_MARGIN: f64 = 0.15;
 pub(crate) const SIDELIGHT_STEP: f64 = 0.1;
+/// Its middle on a wing cab, over the deck: under the window's sill.
+const CAB_LIGHT_UP: f64 = 0.72;
 
 /// With no wheelhouse aboard, a room under this area (m²) on her highest room floor is a helm.
 pub(crate) const HELM_AREA: f64 = 15.0;
@@ -207,6 +210,10 @@ fn sidelight(
     } else {
         room.area.end().y
     };
+    if let Some(light) = on_wing_cab(layout, side) {
+        found.push(light);
+        return;
+    }
     let outward = Vec3::new(0.0, 0.0, side);
     let mut walls: Vec<&ShipBlocker> = layout
         .blockers
@@ -248,27 +255,43 @@ fn sidelight(
                 continue;
             }
 
-            let glass = at
-                + Vec3::new(
-                    0.0,
-                    LANTERN_LIFT,
-                    side * (LANTERN_DEPTH - (LANTERN_GLASS.z * 0.5)),
-                );
             let behind = Vec3::new(along, room.floor_height + BEHIND_UP, edge - (side * BEHIND));
-            found.push(Light {
-                kind: if side < 0.0 {
-                    Kind::Port
-                } else {
-                    Kind::Starboard
-                },
-                mount: at,
-                out: outward,
-                glass,
-                behind,
-            });
+            found.push(lantern(at, side, behind));
             return;
         }
     }
+}
+
+fn lantern(mount: Vec3, side: f64, behind: Vec3) -> Light {
+    let out = side * (LANTERN_DEPTH - (LANTERN_GLASS.z * 0.5));
+    Light {
+        kind: if side < 0.0 {
+            Kind::Port
+        } else {
+            Kind::Starboard
+        },
+        mount,
+        out: Vec3::new(0.0, 0.0, side),
+        glass: mount + Vec3::new(0.0, LANTERN_LIFT, out),
+        behind,
+    }
+}
+
+/// Under the window in the outer wall of her bridge's cab on that side, where she has one.
+fn on_wing_cab(layout: &ShipLayout, side: f64) -> Option<Light> {
+    let wall = layout
+        .blockers
+        .iter()
+        .filter(|b| b.name == CAB_WALL && b.area.size.x > b.area.size.y)
+        .find(|b| b.area.get_center().y * side > 0.0)?;
+    let middle = wall.area.get_center();
+    let face = middle.y + side * wall.area.size.y * 0.5;
+    let mount = Vec3::new(middle.x, wall.bottom + CAB_LIGHT_UP, face);
+    // The bridge is on the mains, and the cab stands in no cell: its power is the wheelhouse's.
+    let helm = layout.rooms.iter().find(|room| is_helm(layout, room))?;
+    let inside = helm.area.get_center();
+    let behind = Vec3::new(inside.x, helm.floor_height + BEHIND_UP, inside.y);
+    Some(lantern(mount, side, behind))
 }
 
 pub fn clear_of_glass(structure: &ShipStructure, at: Vec3, _side: f64) -> bool {
