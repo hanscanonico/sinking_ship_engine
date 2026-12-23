@@ -163,8 +163,6 @@ fn rows() -> Vec<Row> {
         row!(public::BAY_WIDTH, "public", "bookcase", Long, Inside, 0.025),
         row!(public::BOOKCASE_TOP, "public", "bookcase", Top, Equal),
         row!(public::CLOCK_RADIUS, "public", "wall_clock", Half, Equal),
-        row!(public::PANEL_HALF, "public", "clock_panel", Half, Equal),
-        row!(public::PANEL_TOP, "public", "clock_panel", Top, Equal),
         row!(public::SIDEBOARD_HALF, "public", "sideboard", Half, Equal),
         row!(public::SIDEBOARD_TOP, "public", "sideboard", Top, Covers),
         row!(public::HATCH_HALF, "public", "serving_hatch", Half, Equal),
@@ -199,7 +197,6 @@ fn rows() -> Vec<Row> {
             Radius,
             Equal
         ),
-        row!(public::DOME_REACH, "public", "dome", Radius, Equal),
         // tools/models/service.py
         row!(service::NICHE_HALF, "service", "niche", Half, Equal),
         row!(service::NICHE_TOP, "service", "niche", Top, Covers),

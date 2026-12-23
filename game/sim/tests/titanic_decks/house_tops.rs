@@ -1,7 +1,7 @@
 //! Her houses roofed: no room on A deck or above stands open to the sky.
 
 use crate::common::deck;
-use sim::ship_blocker::BlockerShape;
+use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::sim_math::SimMath;
 use sim::{ShipLayout, ShipRoom, Vec2};
 
@@ -67,9 +67,10 @@ fn roofed(layout: &ShipLayout, floor: f64, point: Vec2) -> bool {
         .iter()
         .any(|platform| platform.height > floor + OVER && platform.area.has_point(point));
     let slabbed = layout.blockers.iter().any(|slab| {
+        let thin = slab.top - slab.bottom <= SLAB
+            && SimMath::min(slab.area.size.x, slab.area.size.y) > SLAB;
         slab.shape == BlockerShape::Box
-            && slab.top - slab.bottom <= SLAB
-            && SimMath::min(slab.area.size.x, slab.area.size.y) > SLAB
+            && (thin || slab.name == ShipBlocker::STAIR_DOME)
             && slab.bottom > floor
             && slab.area.grow(0.02).has_point(point)
     });

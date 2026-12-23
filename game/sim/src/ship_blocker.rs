@@ -46,6 +46,16 @@ impl Default for ShipBlocker {
 }
 
 impl ShipBlocker {
+    /// A staircase's own (ADR 0404): its balustrades, and what shuts the space under its lowest.
+    pub const STAIR_RAIL: &'static str = "stair rail";
+    pub const STAIR_SPANDREL: &'static str = "stair spandrel";
+    /// The glass over one, standing on her roof.
+    pub const STAIR_DOME: &'static str = "stair dome";
+
+    pub fn in_a_stair(&self) -> bool {
+        self.name == Self::STAIR_RAIL || self.name == Self::STAIR_SPANDREL
+    }
+
     /// What a piece of her cuts (Pieces.Cut).
     pub fn copy(&self) -> ShipBlocker {
         self.clone()

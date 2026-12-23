@@ -69,11 +69,40 @@ WEAR_CELLS = {
     "doors": (3072, 3072, 1024),
 }
 WEAR_NEUTRAL_CELL = (0, 0, 512)
+# A ramp in the middle of the neutral cell (ADR 0404): R rises to the right, B downward, both
+# from 0 to 1 between its insets. These models read it at each corner, and have no cell: they are
+# of fine carving, so their hollows lie between corners a few millimetres apart.
+WEAR_RAMP = (128, 128, 256)
+WEAR_RAMP_INSET = 8
+WEAR_BY_CORNER = frozenset(("staircase",))
 
 
 def wear_cell(model):
     """A model's cell in the wear atlas, (left, top, edge) in pixels, or None where it has none."""
     return WEAR_CELLS.get(model)
+
+
+def wear_place(model):
+    """Where a model's second UVs lie in the atlas: its cell, or the ramp; None where it has none."""
+    return WEAR_RAMP if model in WEAR_BY_CORNER else wear_cell(model)
+
+
+def wear_ramp_uv(open_, hollow):
+    """The place on the ramp that reads so open and so deep in a hollow, as the atlas's glTF UV."""
+    left, top, edge = WEAR_RAMP
+    run = edge - 1 - 2 * WEAR_RAMP_INSET
+    along, down = (
+        min(max(value, 0.0), 1.0) * run + WEAR_RAMP_INSET + 0.5 for value in (open_, hollow)
+    )
+    return (left + along) / WEAR_SIZE, (top + down) / WEAR_SIZE
+
+
+def wear_ramp():
+    """The ramp's pixels, row by row."""
+    edge = WEAR_RAMP[2]
+    run = edge - 1 - 2 * WEAR_RAMP_INSET
+    level = [round(255 * min(max((k - WEAR_RAMP_INSET) / run, 0.0), 1.0)) for k in range(edge)]
+    return [(open_, 0, hollow) for hollow in level for open_ in level]
 
 
 def wear_uv(cell, u, v):
@@ -240,7 +269,10 @@ MODEL_FINISHES = {
     "Glow": paint((0.9, 0.88, 0.8), 0.9, "Bulb"),
     "Wood": surface("joinery", 2.4, (0.62, 0.56, 0.52), 1.0, 0.2, "Wood"),
     # Our own (ADR 0392): the first class's carved oak, a mid brown as the Olympic's was found.
-    "Oak": surface("oak", 1.2, (0.757, 0.62, 0.466), 0.8, 0.15, "none"),
+    "Oak": surface("oak", 1.2, (0.665, 0.485, 0.31), 0.8, 0.15, "none"),
+    # And her grand staircases' (ADR 0404): their steps' linoleum, the bronze boy.
+    "Lino": paint((0.81, 0.765, 0.68), 0.5, "none"),
+    "Bronze": dict(paint((0.485, 0.374, 0.26), 0.62, "none"), metal=0.6),
     "Tread": surface("hold_planks", 0.9, (0.85, 0.8, 0.75), 1.0, 0.0, "Tread"),
     "Dark": paint((0.012, 0.016, 0.02), 0.96, "Pane"),
     "Plate": surface("chequer_plate", 0.5, (0.75, 0.75, 0.75), 1.0, 0.6, "EngineFloor"),

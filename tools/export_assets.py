@@ -160,8 +160,14 @@ def set_wear(models):
             atlas.paste(tile.convert("RGB"), (left, top))
         done.append(name)
     left, top, edge = gltf_art.WEAR_NEUTRAL_CELL
-    atlas.paste(gltf_art.WEAR_NEUTRAL, (left, top, left + edge, top + edge))
-    if done or not os.path.exists(WEAR_ATLAS):
+    plain = Image.new("RGB", (edge, edge), gltf_art.WEAR_NEUTRAL)
+    ramp = Image.new("RGB", (gltf_art.WEAR_RAMP[2],) * 2)
+    ramp.putdata(gltf_art.wear_ramp())
+    plain.paste(ramp, gltf_art.WEAR_RAMP[:2])
+    box = (left, top, left + edge, top + edge)
+    drawn = atlas.crop(box).tobytes() != plain.tobytes()
+    atlas.paste(plain, (left, top))
+    if done or drawn or not os.path.exists(WEAR_ATLAS):
         os.makedirs(os.path.dirname(WEAR_ATLAS), exist_ok=True)
         atlas.save(WEAR_ATLAS, optimize=True)
     return done
@@ -180,8 +186,10 @@ def manifest(unity):
             "figures": "armature Rig with its meshes (PART and PART_LOD1), rest T-pose facing +Z, animations named for each FigureMove",
             "textures": "external files, URIs relative to the GLB: ../textures/SET/{base_color,normal,orm}.*; ORM = R occlusion, G roughness, B metallic",
             "uv": "model UVs are metres; a material's KHR_texture_transform tiles its set extras.tile_metres wide",
-            "wear": "a model's TEXCOORD_1 lies in its cell of textures/fittings_wear/wear.png (wear_cells, pixels from the top left): R occlusion, G edge wear, B grime; (0, 0) reads none",
+            "wear": "a model's TEXCOORD_1 lies in its cell of textures/fittings_wear/wear.png (wear_cells, pixels from the top left): R occlusion, G edge wear, B grime; (0, 0) reads none; a model of wear_by_corner reads the ramp at wear_ramp instead, R rising to the right and B downward",
             "wear_cells": {name: list(cell) for name, cell in sorted(gltf_art.WEAR_CELLS.items())},
+            "wear_ramp": list(gltf_art.WEAR_RAMP),
+            "wear_by_corner": sorted(gltf_art.WEAR_BY_CORNER),
         },
         "models": {},
         "figures": {},

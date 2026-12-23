@@ -530,6 +530,7 @@ impl<'a> Look<'a> {
                         let box_ = &layout.blockers[blocker];
                         let plan = room_walls::plan_of(box_);
                         if room_furniture::is_wall(box_)
+                            || box_.in_a_stair()
                             || box_.top <= floor + self.shin
                             || box_.bottom >= floor + self.head
                             || !plan.intersects(door.grow(-SLIVER), false)

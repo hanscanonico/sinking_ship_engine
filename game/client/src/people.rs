@@ -13,6 +13,7 @@ use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
 use drawing::figure_sway::{self, Around, Bend};
+use drawing::grand_stair::Grand;
 use drawing::people_fx::{self, Body, Own, PeopleFx, State};
 use drawing::seat_figure::FigureClips;
 use drawing::seat_figures::{Footing, PosedParts, SeatFigures};
@@ -323,6 +324,7 @@ pub struct Stand {
 /// The whole ship's surfaces, on her decks' frame, under her pose.
 pub struct Walls<'a> {
     pub surfaces: &'a Surfaces,
+    pub stairs: &'a Grand,
     pub pose: &'a ShipPose,
 }
 
@@ -821,7 +823,8 @@ impl Crowd {
                 let feet = drawing::axes::to_sim(stand.feet);
                 let floor = |foot: Vec3| {
                     let foot = drawing::axes::to_sim(foot);
-                    drawing::foot_floor::under(walls.surfaces, feet, foot, step).map(|y| y as f32)
+                    drawing::foot_floor::under(walls.surfaces, walls.stairs, feet, foot, step)
+                        .map(|y| y as f32)
                 };
                 plant_feet(
                     &figure.skeleton,
@@ -1009,6 +1012,8 @@ pub struct People {
     /// Our own copy of her surfaces (the sim's are its thread's), made off the frame (~30 ms).
     ground: Option<(Arc<MatchConfig>, shoal_jobs::Task<Ground>)>,
     surfaces: Option<Surfaces>,
+    /// Her grand staircases, whose steps are not her ramps'.
+    stairs: Grand,
     /// Where her faces are sorted indoors; till made, a figure in any cell of hers is.
     indoors: Option<Indoors>,
     scuffs: Vec<Sprite>,
@@ -1075,6 +1080,7 @@ impl People {
             marks,
             ground: None,
             surfaces: None,
+            stairs: Grand::default(),
             indoors: None,
             scuffs: Vec::new(),
             wet: WetBodies::new(seats as u64),
@@ -1240,6 +1246,7 @@ impl People {
         self.ground(now);
         let walls = self.surfaces.as_ref().map(|surfaces| Walls {
             surfaces,
+            stairs: &self.stairs,
             pose: &now.pose,
         });
         self.crowd.pose_on(
@@ -1367,7 +1374,7 @@ impl People {
                 let grid = made.grid();
                 let deck = ShapeStock::deck_of(&stock, &made.ship, &grid);
                 let surfaces = Surfaces::new(Arc::clone(&made.ship), Some(grid), Some(&deck));
-                (surfaces, Indoors::of(&made.ship))
+                (surfaces, Grand::of(&made.ship), Indoors::of(&made.ship))
             });
             self.ground = Some((Arc::clone(config), task));
             self.surfaces = None;
@@ -1377,8 +1384,9 @@ impl People {
         if let Some((_, task)) = &self.ground {
             if let Some(made) = task.take() {
                 match made {
-                    Ok((surfaces, indoors)) => {
+                    Ok((surfaces, stairs, indoors)) => {
                         self.surfaces = Some(surfaces);
+                        self.stairs = stairs;
                         self.indoors = indoors;
                     }
                     Err(why) => log::warn!("the people's surfaces: {why}"),
@@ -1620,8 +1628,8 @@ fn eye_inside(
     covered(&now.pose.of_piece(piece), indoors, at)
 }
 
-/// Her surfaces and her faces' sorting, made together off the frame.
-type Ground = (Surfaces, Option<Indoors>);
+/// Her surfaces, her grand staircases and her faces' sorting, made together off the frame.
+type Ground = (Surfaces, Grand, Option<Indoors>);
 
 /// Lit as her inside is, by her lamps: as her faces there are sorted (`drawing::cover`).
 pub(crate) fn covered(
@@ -2378,6 +2386,7 @@ pub(crate) mod tests {
         let (surfaces, pose) = (sim.surfaces.borrow(), sim.pose());
         let walls = Walls {
             surfaces: &surfaces,
+            stairs: &Grand::default(),
             pose: &pose,
         };
         let mut crowd = Crowd::new(vec![small_figure()], 1, rules());
@@ -2441,6 +2450,7 @@ pub(crate) mod tests {
         let (surfaces, pose) = (sim.surfaces.borrow(), sim.pose());
         let walls = Walls {
             surfaces: &surfaces,
+            stairs: &Grand::default(),
             pose: &pose,
         };
         let crowd = Crowd::new(vec![small_figure()], 1, (*config.rules).clone());

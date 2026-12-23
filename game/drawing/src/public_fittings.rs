@@ -3,6 +3,7 @@
 use crate::axes;
 use crate::cabin_fittings::PICTURE;
 use crate::fittings::{Fittings, Kit};
+use crate::grand_stair::Grand;
 use crate::lamp_fittings::Hung;
 use crate::paint::{Finish, Lay, ShipPaint};
 use crate::room_kind::RoomKind;
@@ -31,34 +32,18 @@ pub const SCONCE: &str = "sconce";
 pub const MIRROR: &str = "wall_mirror";
 pub const BOOKCASE: &str = "bookcase";
 pub(crate) const CLOCK: &str = "wall_clock";
-pub const CLOCK_PANEL: &str = "clock_panel";
 pub(crate) const SIDEBOARD: &str = "sideboard";
 pub const HATCH: &str = "serving_hatch";
 pub const NOTICES: &str = "notice_board";
 pub(crate) const BASKET: &str = "hanging_basket";
 pub const CHANDELIER: &str = "chandelier";
-pub const DOME: &str = "dome";
 /// Made here (tools/models/furnishings.py): hung only where the kit holds it.
 pub const TRELLIS: &str = "trellis";
 pub(crate) const CASTING: &[&str] = &[BOOKCASE, SIDEBOARD];
 
-const PARTS: [&str; 16] = [
-    BASE,
-    SHAFT,
-    CAPITAL,
-    SCONCE,
-    MIRROR,
-    BOOKCASE,
-    CLOCK,
-    CLOCK_PANEL,
-    SIDEBOARD,
-    HATCH,
-    BUCKETS,
-    NOTICES,
-    BASKET,
-    CHANDELIER,
-    DOME,
-    PICTURE,
+const PARTS: [&str; 14] = [
+    BASE, SHAFT, CAPITAL, SCONCE, MIRROR, BOOKCASE, CLOCK, SIDEBOARD, HATCH, BUCKETS, NOTICES,
+    BASKET, CHANDELIER, PICTURE,
 ];
 
 /// LinerPublic.Style.
@@ -107,8 +92,6 @@ pub const MIRROR_TOP: f64 = 2.31;
 pub const BAY_WIDTH: f64 = 1.0;
 pub const BOOKCASE_TOP: f64 = 2.35;
 pub const CLOCK_RADIUS: f64 = 0.16;
-pub const PANEL_HALF: f64 = 0.9;
-pub const PANEL_TOP: f64 = 2.55;
 pub const SIDEBOARD_HALF: f64 = 0.9;
 pub const SIDEBOARD_TOP: f64 = 1.15;
 pub const HATCH_HALF: f64 = 0.65;
@@ -119,10 +102,6 @@ pub const BASKET_DROP: f64 = 0.67;
 pub const BASKET_REACH: f64 = 0.3;
 pub const CHANDELIER_DROP: f64 = 0.44;
 pub const CHANDELIER_REACH: f64 = 0.55;
-pub const DOME_REACH: f64 = 1.92;
-/// The square of sky her dome lets in, of its reach, and how far under her deckhead (ADR 0204).
-const DOME_GLASS: f64 = 1.4;
-const DOME_PROUD: f32 = 0.05;
 
 /// Over the cabins' picture.
 pub(crate) const PICTURE_SCALE: f32 = 3.2;
@@ -142,14 +121,6 @@ const LARGE_MIRROR: WallPart = WallPart {
     half: MIRROR_HALF,
     low: MIRROR_LOW,
     high: MIRROR_TOP,
-    scale: GVec3::ONE,
-};
-const CARVED_CLOCK: WallPart = WallPart {
-    part: CLOCK_PANEL,
-    height: 0.0,
-    half: PANEL_HALF,
-    low: 0.0,
-    high: PANEL_TOP,
     scale: GVec3::ONE,
 };
 /// Over a door's head.
@@ -237,24 +208,12 @@ pub fn dress(fittings: &mut Fittings) {
             BASE | SHAFT | CAPITAL => wood_of(room),
             _ => None,
         };
-        let mut recoated = Vec::new();
-        if placed.part == DOME {
-            recoated.push((Finish::Glass, Finish::Daylight));
-            let glass = (DOME_REACH * DOME_GLASS) as f32;
-            fittings.daylit.push(crate::fittings::Pane {
-                at: placed.place.w_axis.truncate() - GVec3::Y * DOME_PROUD,
-                inward: GVec3::NEG_Y,
-                wide: glass,
-                high: glass,
-            });
-        }
         fittings.add_coated(
             placed.part,
             placed.place,
             inside,
             crate::fittings::Coats {
                 painted,
-                recoated,
                 ..Default::default()
             },
         );
@@ -299,6 +258,7 @@ pub fn placements(
         work: WallDresser::new(survey, indoors, leaves, leaves_at),
         lamps,
         galley: None,
+        grand: Grand::of(survey.layout()),
     };
     publics.dress();
     publics.work.placed
@@ -411,6 +371,8 @@ struct Publics<'s> {
     work: WallDresser<'s>,
     lamps: Option<Lamps<'s>>,
     galley: Option<usize>,
+    /// The walls behind their landings, their clock and their dome come with them.
+    grand: Grand,
 }
 
 impl<'s> std::ops::Deref for Publics<'s> {
@@ -513,7 +475,7 @@ impl Publics<'_> {
             }
         }
         if first {
-            self.chandeliers(room, false);
+            self.chandeliers(room);
             return;
         }
 
@@ -563,14 +525,15 @@ impl Publics<'_> {
     /// LinerPublic.build.
     fn public(&mut self, room: usize, glass: &[Pane]) {
         let style = style_of(&self.layout.rooms[room]);
-        let around = self.walls.of(room);
+        let mut around = self.walls.of(room);
+        around.retain(|wall| {
+            wall.along_x() || !self.grand.backs(wall.line, wall.from..wall.to, wall.floor)
+        });
         match style {
             Style::Landing | Style::Entrance => {
                 self.hall(room, &around, glass);
                 if style == Style::Landing {
-                    let domed = room_kinds::says(&self.layout.rooms[room].name, Says::BoatDeck)
-                        && self.hang_dome(room);
-                    self.chandeliers(room, domed);
+                    self.chandeliers(room);
                 }
             }
             Style::Smoking => {
@@ -588,7 +551,7 @@ impl Publics<'_> {
                     self.sconces(wall, MIRROR_PITCH * 0.5, &mirrors, MIRROR_HALF + 0.3, glass);
                 }
                 if style == Style::Lounge {
-                    self.chandeliers(room, false);
+                    self.chandeliers(room);
                 }
             }
             Style::Reading => self.reading(room, glass),
@@ -686,18 +649,19 @@ impl Publics<'_> {
         }
     }
 
-    /// A landing's carved clock or its picture, an entrance's plain clock, the first class's pilasters.
+    /// A landing's picture, an entrance's plain clock, the first class's pilasters.
     fn hall(&mut self, room: usize, around: &[Wall], glass: &[Pane]) {
         let name = &self.layout.rooms[room].name;
         let second = room_kinds::says(name, Says::SecondClass);
-        let part = if room_kinds::says(name, Says::ClockLanding) {
-            CARVED_CLOCK
-        } else if style_named(name) == Style::Landing {
+        let part = if style_named(name) == Style::Landing {
             LARGE_PICTURE
         } else {
             PLAIN_CLOCK
         };
-        let hung = self.hang_foremost(part, around, glass);
+        let grand = self.grand.within(&self.layout.rooms[room]);
+        let hung = (!grand)
+            .then(|| self.hang_foremost(part, around, glass))
+            .flatten();
         if second {
             return;
         }
@@ -766,8 +730,8 @@ impl Publics<'_> {
         }
     }
 
-    /// Round each deckhead lamp (LampPlaces) over a head's height, clear of stairs and dome.
-    fn chandeliers(&mut self, room: usize, domed: bool) {
+    /// Round each deckhead lamp (LampPlaces) over a head's height, clear of stairs.
+    fn chandeliers(&mut self, room: usize) {
         let Some(lamps) = self.lamps else {
             return;
         };
@@ -781,8 +745,7 @@ impl Publics<'_> {
             let mount = hung.mount;
             let at = Vec2::new(mount.x, mount.z);
             if mount.y - CHANDELIER_DROP < floor + HEADROOM
-                || (domed
-                    && (at - the_room.area.get_center()).length() < DOME_REACH + CHANDELIER_REACH)
+                || self.grand.takes(at, floor)
                 || self.walls.over_a_ramp(
                     Rect2::new(at, Vec2::ZERO).grow(CHANDELIER_REACH + BESIDE),
                     floor - 0.01,
@@ -802,37 +765,6 @@ impl Publics<'_> {
                 None,
             );
         }
-    }
-
-    fn hang_dome(&mut self, room: usize) -> bool {
-        let layout = Arc::clone(&self.layout);
-        let the_room = &layout.rooms[room];
-        let middle = the_room.area.get_center();
-        if the_room.area.size.x.min(the_room.area.size.y) < DOME_REACH * 2.0 {
-            return false;
-        }
-        let top = self.deckhead(the_room, middle);
-        if top.is_nan()
-            || top - 0.1 < the_room.floor_height + HEADROOM + 0.1
-            || self.walls.over_a_ramp(
-                Rect2::new(middle, Vec2::ZERO).grow(DOME_REACH),
-                the_room.floor_height + 0.3,
-                top,
-            )
-        {
-            return false;
-        }
-        self.put(
-            DOME,
-            room,
-            Vec3::new(middle.x, top, middle.y),
-            Vec2::new(1.0, 0.0),
-            Vec2::new(0.0, -1.0),
-            GVec3::ONE,
-            true,
-            None,
-        );
-        true
     }
 
     /// Panels side by side over each clear stretch of a café's walls, drawn out to fill it.

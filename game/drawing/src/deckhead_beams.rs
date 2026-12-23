@@ -54,6 +54,9 @@ pub(crate) const SHORTEST: f64 = 0.3;
 
 pub const STEP: f64 = 0.1;
 
+/// How far short of its deck's edge a beam ends: the casing round an opening hides its end.
+const SHORT: f64 = 0.05;
+
 /// BESIDE is how much of their length a beam and a wall share to run beside each other.
 pub(crate) const WALL_CLEAR: f64 = 0.03;
 pub(crate) const BESIDE: f64 = 0.3;
@@ -248,8 +251,9 @@ pub fn of(
                 }
                 // C#'s `!(deck == height)`: true where either is NaN.
                 if !start.is_nan() && deck != height {
-                    let from = area.position.y.max(start - gap * 0.5);
-                    let to = area.end().y.min(z - gap * 0.5);
+                    let (least, most) = reach(&over, height, x, half, start, z - gap);
+                    let from = area.position.y.max(start - gap * 0.5).max(least);
+                    let to = area.end().y.min(z - gap * 0.5).min(most);
                     let beam = Rect2::from_xywh(x - half, from, half * 2.0, to - from);
                     let top = height - ship_drawing::DECK_THICKNESS as f64;
                     let bottom = height - MACHINERY_BEAMS;
@@ -290,6 +294,29 @@ fn along_a_wall(near: &ShipLayout, beam: Rect2, bottom: f64) -> bool {
         let both = overlap(grown, blocker.area);
         both.size.x > 0.0 && both.size.y > BESIDE
     })
+}
+
+/// The edges of the deck over a beam's first and last samples: none pokes out into a well.
+fn reach(
+    decks: &[(usize, ShipPlatform)],
+    height: f64,
+    x: f64,
+    half: f64,
+    first: f64,
+    last: f64,
+) -> (f64, f64) {
+    let (mut least, mut most) = (f64::NEG_INFINITY, f64::INFINITY);
+    for at in [x - half, x + half] {
+        let over = |z: f64| {
+            let decks = decks.iter().map(|(_, deck)| deck);
+            decks.filter(move |deck| deck.height == height && deck.contains(at, z))
+        };
+        let from = over(first).map(|deck| deck.area.position.y);
+        least = least.max(from.fold(f64::INFINITY, f64::min));
+        let to = over(last).map(|deck| deck.area.end().y);
+        most = most.min(to.fold(f64::NEG_INFINITY, f64::max));
+    }
+    (least + SHORT, most - SHORT)
 }
 
 /// NaN where none is, the decks over its two sides differ, or the lowest is apart or a slab.

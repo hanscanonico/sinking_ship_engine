@@ -5,6 +5,7 @@ use super::photometry;
 use crate::kit::{KitGpu, ModelKit, PieceKey};
 use crate::swinging::{Felt, Rolling, HUNG_A_FRAME, NEAR};
 use drawing::far_cull;
+use drawing::grand_stair::Flame;
 use drawing::hinge_swing::Advance;
 use drawing::lamp_hang::{self, Pendant};
 use drawing::lamp_places::GLOBE_RADIUS;
@@ -85,6 +86,7 @@ impl Hanging {
         kit: &ModelKit,
         lamps: &Lamps,
         chandeliers: &[Mat4],
+        flames: &[Flame],
     ) -> Hanging {
         let globe = kit.part(drawing::lamp_fittings::GLOBE);
         let chandelier = kit.part(drawing::public_fittings::CHANDELIER);
@@ -102,11 +104,15 @@ impl Hanging {
                 .filter(|(index, _)| !hung.contains(index))
                 .filter_map(|(index, lamp)| lamp_hang::caged(index, lamp)),
         );
-        pendants.retain(|p| match p.fitting {
-            lamp_hang::Fitting::Globe => globe.is_some(),
-            lamp_hang::Fitting::Chandelier(_) => chandelier.is_some(),
-            lamp_hang::Fitting::Caged(_) => caged.is_some(),
-        });
+        let burning = |flame| lamp_hang::burning(lamps.planned(), flame);
+        pendants.extend(flames.iter().map(burning));
+        let part_of = |fitting: lamp_hang::Fitting| match fitting {
+            lamp_hang::Fitting::Globe => globe,
+            lamp_hang::Fitting::Chandelier(_) => chandelier,
+            lamp_hang::Fitting::Caged(_) => caged,
+            lamp_hang::Fitting::Burning(part, _) => kit.part(part),
+        };
+        pendants.retain(|p| part_of(p.fitting).is_some());
         let [emergency, generator] = photometry::lamp_glass(photometry::disc(GLOBE_RADIUS as f32));
         let glows = [
             gpu.material(Finish::Opal, false),
@@ -122,12 +128,7 @@ impl Hanging {
         let layers = crate::fitted::layers(true);
         let mut items = Vec::new();
         for (at, pendant) in pendants.iter().enumerate() {
-            let part = match pendant.fitting {
-                lamp_hang::Fitting::Globe => globe,
-                lamp_hang::Fitting::Chandelier(_) => chandelier,
-                lamp_hang::Fitting::Caged(_) => caged,
-            }
-            .expect("a part the kit has");
+            let part = part_of(pendant.fitting).expect("a part the kit has");
             let place = pendant.fitting();
             let mirrored = place.determinant() < 0.0;
             for (index, piece) in kit.at(part).pieces.iter().enumerate() {

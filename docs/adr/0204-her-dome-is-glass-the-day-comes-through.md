@@ -1,6 +1,6 @@
 # 0204 — Her dome is glass the day comes through
 
-Status: accepted (2026-12-18)
+Status: accepted (2026-12-18); revised by 0404 (milk glass, a light box of its own)
 
 Summary: Her dome is glass the day comes through: the grand staircase's dome is recoated as a daylit pane, showing the sky over her, and lets the day into the stairwell as a pane of her daylit panes
 

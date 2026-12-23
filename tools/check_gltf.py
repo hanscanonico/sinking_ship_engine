@@ -14,9 +14,9 @@ Each file must be a GLB of glTF 2.0 whose
   under 150 m; a figure stands between 1.4 m and 2.2 m tall;
 - model is laid out as the Unity side knew it: nodes PART (no translation, turn or scale) over
   nodes PART.FINISH holding meshes PART.FINISH;
-- model with a cell in the wear atlas (gltf_art.WEAR_CELLS, ADR 0068) has a second UV set on
-  every mesh, every corner of it inside that cell, and the atlas is there at its size; a model
-  with no cell has no second UV set;
+- model with a cell in the wear atlas (gltf_art.WEAR_CELLS, ADR 0068), or on its ramp
+  (WEAR_BY_CORNER, ADR 0404), has a second UV set on every mesh, every corner of it inside that
+  place, and the atlas is there at its size; another model has no second UV set;
 - figure is skinned: one skin with joints, every skinned primitive with JOINTS_0 and WEIGHTS_0,
   and an animation for every FigureMove, each channel driving a joint.
 Ends on "check: PASS" or "check: FAIL" with every problem found.
@@ -111,7 +111,7 @@ def png_size(path):
 
 def check_wear(doc, binary, model, say):
     """A model's second UV set against its cell of the wear atlas."""
-    cell = gltf_art.wear_cell(model)
+    cell = gltf_art.wear_place(model)
     low = high = None
     for mesh in doc.get("meshes", []):
         for primitive in mesh.get("primitives", []):

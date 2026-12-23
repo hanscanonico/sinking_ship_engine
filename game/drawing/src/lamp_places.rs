@@ -1,5 +1,6 @@
 //! Where a room's lamp hangs, from her layout alone; held to the C# to the bit.
 
+use crate::grand_stair::Grand;
 use crate::room_kind::RoomKind;
 use crate::ship_drawing::DECK_THICKNESS;
 use sim::rect2::Rect2;
@@ -148,20 +149,40 @@ pub fn all_of_kind(
     overhead: Option<&Overhead>,
 ) -> Vec<Hung> {
     let mut lamps = all(layout, room, cells, overhead);
-    if !great(kind) {
-        return lamps;
+    if great(kind) {
+        let square = Vec2::new(
+            room.area.size.x / along(room.area.size.x) as f64,
+            room.area.size.y / along(room.area.size.y) as f64,
+        );
+        for lamp in &mut lamps {
+            let drop = lamp.light.y - room.floor_height;
+            *lamp = lamp.carrying(bulbs(square, drop), reaching(square, drop));
+        }
     }
 
-    let square = Vec2::new(
-        room.area.size.x / along(room.area.size.x) as f64,
-        room.area.size.y / along(room.area.size.y) as f64,
-    );
-    for lamp in &mut lamps {
-        let drop = lamp.light.y - room.floor_height;
-        *lamp = lamp.carrying(bulbs(square, drop), reaching(square, drop));
+    let flames = flames(layout, room, overhead);
+    if !flames.is_empty() {
+        // They light a hall its stair fills, in place of a bare light in the middle of the steps.
+        lamps.retain(|lamp| lamp.fitted);
+        lamps.extend(flames);
     }
-
     lamps
+}
+
+/// Those on the piers of the grand staircases that climb from a room's floor.
+fn flames(layout: &ShipLayout, room: &ShipRoom, overhead: Option<&Overhead>) -> Vec<Hung> {
+    let of = |stairs: &Grand| -> Vec<Hung> {
+        let here = stairs.flames().filter(|flame| {
+            (flame.floor - room.floor_height).abs() < 0.1
+                && (room.area).has_point(Vec2::new(flame.light.x, flame.light.z))
+        });
+        here.map(|flame| Hung::new(flame.light, flame.light, Vec3::DOWN, false, false))
+            .collect()
+    };
+    match overhead {
+        Some(over) => of(&over.stairs),
+        None => of(&Grand::of(layout)),
+    }
 }
 
 pub fn along(length: f64) -> i32 {
@@ -177,8 +198,9 @@ pub fn all(
 ) -> Vec<Hung> {
     let across = along(room.area.size.x);
     let down = along(room.area.size.y);
+    let floor = room.floor_height;
     let mut lamps = Vec::new();
-    if across * down == 1 {
+    if across * down == 1 && !in_a_well(layout, room.area.get_center(), floor, overhead) {
         if let Some(shaft) = shaft_at(layout, room.area.get_center(), overhead) {
             lamps = fore_and_aft_of(shaft, layout, room, cells, overhead);
         }
@@ -188,7 +210,6 @@ pub fn all(
         return lamps;
     }
 
-    let floor = room.floor_height;
     for i in 0..across {
         for j in 0..down {
             // The first point under a deckhead within reach, else the first deckhead at all.
@@ -206,7 +227,10 @@ pub fn all(
                         square.y * (j as f64 + 0.5 + sy),
                     );
                 let deckhead = deckhead_leaving(layout, at, floor, headroom(room), overhead);
-                if deckhead.is_nan() || shaft_at(layout, at, overhead).is_some() {
+                if deckhead.is_nan()
+                    || shaft_at(layout, at, overhead).is_some()
+                    || in_a_well(layout, at, floor, overhead)
+                {
                     continue;
                 }
 
@@ -254,6 +278,14 @@ fn shaft_at(layout: &ShipLayout, point: Vec2, overhead: Option<&Overhead>) -> Op
     }
 }
 
+/// Whether a grand staircase climbs there or opens over it.
+fn in_a_well(layout: &ShipLayout, at: Vec2, floor: f64, overhead: Option<&Overhead>) -> bool {
+    match overhead {
+        Some(over) => over.stairs.takes(at, floor),
+        None => Grand::of(layout).takes(at, floor),
+    }
+}
+
 /// Under the deckheads before and behind a lift's shaft that takes up a room's middle.
 fn fore_and_aft_of(
     shaft: Rect2,
@@ -269,6 +301,10 @@ fn fore_and_aft_of(
     ];
     let hung = |ends: f64| {
         let at = Vec2::new(ends * 0.5, room.area.get_center().y);
+        // A shaft against a wall of the room's leaves no place on that side.
+        if !room.area.grow(-SHAFT_WALL).has_point(at) {
+            return None;
+        }
         let deckhead = deckhead_leaving(layout, at, floor, headroom(room), overhead);
         // NaN is under no deck.
         (deckhead - floor <= REACH).then(|| {
@@ -302,7 +338,8 @@ pub fn of(
     let bare = Vec3::new(middle.x, floor + BARE, middle.y);
     let lived = lived(layout, cells, bare);
     let deckhead = deckhead_leaving(layout, middle, floor, headroom(room), overhead);
-    if !deckhead.is_nan() && deckhead - floor <= REACH {
+    let well = in_a_well(layout, middle, floor, overhead);
+    if !well && !deckhead.is_nan() && deckhead - floor <= REACH {
         return under(middle, deckhead, lived);
     }
 
@@ -310,7 +347,7 @@ pub fn of(
         return Hung::new(mount + (outward * LAMP_OUT), mount, outward, false, true);
     }
 
-    if deckhead.is_nan() {
+    if well || deckhead.is_nan() {
         Hung::new(bare, bare, Vec3::DOWN, false, false)
     } else {
         under(middle, deckhead, false)
@@ -329,6 +366,7 @@ pub struct Overhead {
     blockers: SpatialIndex,
     /// Her lifts' shafts with the walls round them.
     shafts: Vec<Rect2>,
+    stairs: Grand,
 }
 
 impl Overhead {
@@ -358,6 +396,7 @@ impl Overhead {
             platforms,
             blockers,
             shafts: shafts(layout),
+            stairs: Grand::of(layout),
         }
     }
 
@@ -402,6 +441,7 @@ fn deckhead_leaving(
         let platform = &layout.platforms[near.as_ref().map_or(at, |n| n[at] as usize)];
         let under = platform.height - DECK_THICKNESS as f64;
         if under >= floor + headroom
+            && !platform.in_a_stair()
             && platform.contains(point.x, point.y)
             && not_as_low(under, lowest)
         {
@@ -415,6 +455,7 @@ fn deckhead_leaving(
         let blocker = &layout.blockers[near.as_ref().map_or(at, |n| n[at] as usize)];
         if blocker.shape == BlockerShape::Box
             && blocker.bottom >= floor + headroom
+            && !blocker.in_a_stair()
             && blocker.area.has_point(point)
             && not_as_low(blocker.bottom, lowest)
         {
@@ -447,6 +488,9 @@ pub fn wall(
         let length = if way.x.abs() > 0.0 { half.y } else { half.x };
         for share in SHARES {
             let side = middle + (way * away(way, half)) + (runs * (length * share));
+            if in_a_well(layout, side, room.floor_height, overhead) {
+                continue;
+            }
             let about = WALL_CLEAR + Overhead::SLACK;
             let near = overhead.map(|o| {
                 o.blockers_near(Rect2::from_xywh(

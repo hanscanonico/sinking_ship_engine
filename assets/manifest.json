@@ -9,7 +9,7 @@
   "figures": "armature Rig with its meshes (PART and PART_LOD1), rest T-pose facing +Z, animations named for each FigureMove",
   "textures": "external files, URIs relative to the GLB: ../textures/SET/{base_color,normal,orm}.*; ORM = R occlusion, G roughness, B metallic",
   "uv": "model UVs are metres; a material's KHR_texture_transform tiles its set extras.tile_metres wide",
-  "wear": "a model's TEXCOORD_1 lies in its cell of textures/fittings_wear/wear.png (wear_cells, pixels from the top left): R occlusion, G edge wear, B grime; (0, 0) reads none",
+  "wear": "a model's TEXCOORD_1 lies in its cell of textures/fittings_wear/wear.png (wear_cells, pixels from the top left): R occlusion, G edge wear, B grime; (0, 0) reads none; a model of wear_by_corner reads the ramp at wear_ramp instead, R rising to the right and B downward",
   "wear_cells": {
    "anchors": [
     1024,
@@ -131,7 +131,15 @@
     512,
     512
    ]
-  }
+  },
+  "wear_ramp": [
+   128,
+   128,
+   256
+  ],
+  "wear_by_corner": [
+   "staircase"
+  ]
  },
  "models": {
   "anchors": {
@@ -14181,6 +14189,1601 @@
     ]
    }
   },
+  "staircase": {
+   "file": "models/staircase.glb",
+   "bytes": 30318712,
+   "source": "art/models/staircase/staircase.blend (tools/models/staircase.py)",
+   "nodes": [
+    "grand_bay_aft_bow.Brass",
+    "grand_bay_aft_bow.Iron",
+    "grand_bay_aft_bow.Oak",
+    "grand_bay_aft_bow",
+    "grand_bay_aft_side.Brass",
+    "grand_bay_aft_side.Iron",
+    "grand_bay_aft_side.Oak",
+    "grand_bay_aft_side",
+    "grand_bay_boat_bow.Brass",
+    "grand_bay_boat_bow.Iron",
+    "grand_bay_boat_bow.Oak",
+    "grand_bay_boat_bow",
+    "grand_bay_boat_side.Brass",
+    "grand_bay_boat_side.Iron",
+    "grand_bay_boat_side.Oak",
+    "grand_bay_boat_side",
+    "grand_bay_short.Brass",
+    "grand_bay_short.Iron",
+    "grand_bay_short.Oak",
+    "grand_bay_short",
+    "grand_bay_side.Brass",
+    "grand_bay_side.Iron",
+    "grand_bay_side.Oak",
+    "grand_bay_side",
+    "grand_candelabrum.Brass",
+    "grand_candelabrum",
+    "grand_candles.Opal",
+    "grand_candles",
+    "grand_cherub.Bronze",
+    "grand_cherub",
+    "grand_clock.Brass",
+    "grand_clock.Iron",
+    "grand_clock.Oak",
+    "grand_clock.White",
+    "grand_clock",
+    "grand_column.Oak",
+    "grand_column",
+    "grand_dome.Brass",
+    "grand_dome.Glass",
+    "grand_dome.Iron",
+    "grand_dome.White",
+    "grand_dome",
+    "grand_dome_aft.Brass",
+    "grand_dome_aft.Glass",
+    "grand_dome_aft.Iron",
+    "grand_dome_aft.White",
+    "grand_dome_aft",
+    "grand_dome_aft_roof.Dark",
+    "grand_dome_aft_roof.White",
+    "grand_dome_aft_roof",
+    "grand_dome_roof.Dark",
+    "grand_dome_roof.White",
+    "grand_dome_roof",
+    "grand_flame.Opal",
+    "grand_flame",
+    "grand_skirt_aft.Oak",
+    "grand_skirt_aft",
+    "grand_skirt_narrow.Oak",
+    "grand_skirt_narrow",
+    "grand_stair_aft.Brass",
+    "grand_stair_aft.Iron",
+    "grand_stair_aft.Lino",
+    "grand_stair_aft.Oak",
+    "grand_stair_aft",
+    "grand_stair_dining.Brass",
+    "grand_stair_dining.Iron",
+    "grand_stair_dining.Lino",
+    "grand_stair_dining.Oak",
+    "grand_stair_dining",
+    "grand_stair_main.Brass",
+    "grand_stair_main.Iron",
+    "grand_stair_main.Lino",
+    "grand_stair_main.Oak",
+    "grand_stair_main",
+    "grand_stair_narrow.Brass",
+    "grand_stair_narrow.Iron",
+    "grand_stair_narrow.Lino",
+    "grand_stair_narrow.Oak",
+    "grand_stair_narrow",
+    "grand_stair_top.Brass",
+    "grand_stair_top.Iron",
+    "grand_stair_top.Lino",
+    "grand_stair_top.Oak",
+    "grand_stair_top",
+    "grand_urn.Oak",
+    "grand_urn",
+    "grand_well_aft.Oak",
+    "grand_well_aft",
+    "grand_well_aft_top.Oak",
+    "grand_well_aft_top.White",
+    "grand_well_aft_top",
+    "grand_well_boat.Oak",
+    "grand_well_boat.White",
+    "grand_well_boat",
+    "grand_well_main.Oak",
+    "grand_well_main",
+    "grand_well_narrow.Oak",
+    "grand_well_narrow"
+   ],
+   "triangles": 379833,
+   "bbox": [
+    [
+     -7.355,
+     -0.36,
+     -3.3975
+    ],
+    [
+     4.635,
+     5.26,
+     3.3975
+    ]
+   ],
+   "materials": [
+    "Brass",
+    "Iron",
+    "Oak",
+    "Opal",
+    "Bronze",
+    "White",
+    "Glass",
+    "Dark",
+    "Lino"
+   ],
+   "texture_sets": [
+    "oak",
+    "painted_iron"
+   ],
+   "meshes": [
+    {
+     "node": "grand_bay_aft_bow.Brass",
+     "mesh": "grand_bay_aft_bow.Brass",
+     "parent": "grand_bay_aft_bow",
+     "triangles": 800,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -7.293,
+       0.1186,
+       -0.5351
+      ],
+      [
+       -7.2518,
+       0.6267,
+       0.5351
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_aft_bow.Iron",
+     "mesh": "grand_bay_aft_bow.Iron",
+     "parent": "grand_bay_aft_bow",
+     "triangles": 2080,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -7.2846,
+       0.041,
+       -0.5399
+      ],
+      [
+       -7.2488,
+       0.854,
+       0.5399
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_aft_bow.Oak",
+     "mesh": "grand_bay_aft_bow.Oak",
+     "parent": "grand_bay_aft_bow",
+     "triangles": 1020,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -7.355,
+       0.04,
+       -0.6087
+      ],
+      [
+       -7.1747,
+       1.0,
+       0.6087
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_aft_side.Brass",
+     "mesh": "grand_bay_aft_side.Brass",
+     "parent": "grand_bay_aft_side",
+     "triangles": 2400,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -1.6169,
+       0.1186,
+       -0.0164
+      ],
+      [
+       1.6169,
+       0.6267,
+       0.0164
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_aft_side.Iron",
+     "mesh": "grand_bay_aft_side.Iron",
+     "parent": "grand_bay_aft_side",
+     "triangles": 5472,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -1.6194,
+       0.041,
+       -0.008
+      ],
+      [
+       1.6194,
+       0.854,
+       0.008
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_aft_side.Oak",
+     "mesh": "grand_bay_aft_side.Oak",
+     "parent": "grand_bay_aft_side",
+     "triangles": 876,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -1.6194,
+       0.04,
+       -0.078
+      ],
+      [
+       1.6194,
+       1.0,
+       0.078
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_boat_bow.Brass",
+     "mesh": "grand_bay_boat_bow.Brass",
+     "parent": "grand_bay_boat_bow",
+     "triangles": 800,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -4.3771,
+       0.1186,
+       -0.6254
+      ],
+      [
+       -4.311,
+       0.6267,
+       0.6254
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_boat_bow.Iron",
+     "mesh": "grand_bay_boat_bow.Iron",
+     "parent": "grand_bay_boat_bow",
+     "triangles": 2112,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -4.3691,
+       0.041,
+       -0.6366
+      ],
+      [
+       -4.3062,
+       0.854,
+       0.6366
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_boat_bow.Oak",
+     "mesh": "grand_bay_boat_bow.Oak",
+     "parent": "grand_bay_boat_bow",
+     "triangles": 1084,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -4.4383,
+       0.04,
+       -0.7082
+      ],
+      [
+       -4.2285,
+       1.0,
+       0.7082
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_boat_side.Brass",
+     "mesh": "grand_bay_boat_side.Brass",
+     "parent": "grand_bay_boat_side",
+     "triangles": 2400,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -2.0301,
+       0.1186,
+       -0.0164
+      ],
+      [
+       2.0301,
+       0.6267,
+       0.0164
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_boat_side.Iron",
+     "mesh": "grand_bay_boat_side.Iron",
+     "parent": "grand_bay_boat_side",
+     "triangles": 5472,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -2.0413,
+       0.041,
+       -0.008
+      ],
+      [
+       2.0413,
+       0.854,
+       0.008
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_boat_side.Oak",
+     "mesh": "grand_bay_boat_side.Oak",
+     "parent": "grand_bay_boat_side",
+     "triangles": 964,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -2.0413,
+       0.04,
+       -0.078
+      ],
+      [
+       2.0413,
+       1.0,
+       0.078
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_short.Brass",
+     "mesh": "grand_bay_short.Brass",
+     "parent": "grand_bay_short",
+     "triangles": 252,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.041,
+       0.3578,
+       -0.016
+      ],
+      [
+       0.041,
+       0.5372,
+       0.016
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_short.Iron",
+     "mesh": "grand_bay_short.Iron",
+     "parent": "grand_bay_short",
+     "triangles": 442,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.1137,
+       0.041,
+       -0.008
+      ],
+      [
+       0.1137,
+       0.854,
+       0.008
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_short.Oak",
+     "mesh": "grand_bay_short.Oak",
+     "parent": "grand_bay_short",
+     "triangles": 100,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.1137,
+       0.855,
+       -0.078
+      ],
+      [
+       0.1137,
+       1.0,
+       0.078
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_side.Brass",
+     "mesh": "grand_bay_side.Brass",
+     "parent": "grand_bay_side",
+     "triangles": 1600,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.9491,
+       0.1186,
+       -0.0165
+      ],
+      [
+       0.9491,
+       0.6267,
+       0.0165
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_side.Iron",
+     "mesh": "grand_bay_side.Iron",
+     "parent": "grand_bay_side",
+     "triangles": 3648,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.9475,
+       0.041,
+       -0.008
+      ],
+      [
+       0.9475,
+       0.854,
+       0.008
+      ]
+     ]
+    },
+    {
+     "node": "grand_bay_side.Oak",
+     "mesh": "grand_bay_side.Oak",
+     "parent": "grand_bay_side",
+     "triangles": 504,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.9475,
+       0.04,
+       -0.078
+      ],
+      [
+       0.9475,
+       1.0,
+       0.078
+      ]
+     ]
+    },
+    {
+     "node": "grand_candelabrum.Brass",
+     "mesh": "grand_candelabrum.Brass",
+     "parent": "grand_candelabrum",
+     "triangles": 3792,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.276,
+       0.0,
+       -0.2747
+      ],
+      [
+       0.276,
+       0.84,
+       0.2747
+      ]
+     ]
+    },
+    {
+     "node": "grand_candles.Opal",
+     "mesh": "grand_candles.Opal",
+     "parent": "grand_candles",
+     "triangles": 960,
+     "materials": [
+      "Opal"
+     ],
+     "bbox": [
+      [
+       -0.269,
+       0.483,
+       -0.269
+      ],
+      [
+       0.269,
+       0.923,
+       0.269
+      ]
+     ]
+    },
+    {
+     "node": "grand_cherub.Bronze",
+     "mesh": "grand_cherub.Bronze",
+     "parent": "grand_cherub",
+     "triangles": 3882,
+     "materials": [
+      "Bronze"
+     ],
+     "bbox": [
+      [
+       -0.125,
+       0.0,
+       -0.1619
+      ],
+      [
+       0.125,
+       0.786,
+       0.1619
+      ]
+     ]
+    },
+    {
+     "node": "grand_clock.Brass",
+     "mesh": "grand_clock.Brass",
+     "parent": "grand_clock",
+     "triangles": 360,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.057,
+       1.9526,
+       -0.122
+      ],
+      [
+       -0.038,
+       2.1966,
+       0.122
+      ]
+     ]
+    },
+    {
+     "node": "grand_clock.Iron",
+     "mesh": "grand_clock.Iron",
+     "parent": "grand_clock",
+     "triangles": 464,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.052,
+       1.9756,
+       -0.099
+      ],
+      [
+       -0.044,
+       2.1736,
+       0.099
+      ]
+     ]
+    },
+    {
+     "node": "grand_clock.Oak",
+     "mesh": "grand_clock.Oak",
+     "parent": "grand_clock",
+     "triangles": 58881,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.1056,
+       0.32,
+       -0.8
+      ],
+      [
+       0.0,
+       3.6,
+       0.8
+      ]
+     ]
+    },
+    {
+     "node": "grand_clock.White",
+     "mesh": "grand_clock.White",
+     "parent": "grand_clock",
+     "triangles": 160,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.045,
+       1.9646,
+       -0.11
+      ],
+      [
+       -0.038,
+       2.1846,
+       0.11
+      ]
+     ]
+    },
+    {
+     "node": "grand_column.Oak",
+     "mesh": "grand_column.Oak",
+     "parent": "grand_column",
+     "triangles": 1328,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.108,
+       0.0,
+       -0.108
+      ],
+      [
+       0.108,
+       1.0,
+       0.108
+      ]
+     ]
+    },
+    {
+     "node": "grand_dome.Brass",
+     "mesh": "grand_dome.Brass",
+     "parent": "grand_dome",
+     "triangles": 200,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.16,
+       1.33,
+       -0.16
+      ],
+      [
+       0.16,
+       1.44,
+       0.16
+      ]
+     ]
+    },
+    {
+     "node": "grand_dome.Glass",
+     "mesh": "grand_dome.Glass",
+     "parent": "grand_dome",
+     "triangles": 816,
+     "materials": [
+      "Glass"
+     ],
+     "bbox": [
+      [
+       -2.52,
+       0.4,
+       -2.27
+      ],
+      [
+       2.52,
+       1.45,
+       2.27
+      ]
+     ]
+    },
+    {
+     "node": "grand_dome.Iron",
+     "mesh": "grand_dome.Iron",
+     "parent": "grand_dome",
+     "triangles": 10912,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -2.5188,
+       0.3984,
+       -2.2677
+      ],
+      [
+       2.5177,
+       1.4469,
+       2.2688
+      ]
+     ]
+    },
+    {
+     "node": "grand_dome.White",
+     "mesh": "grand_dome.White",
+     "parent": "grand_dome",
+     "triangles": 5988,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -3.05,
+       -0.2,
+       -2.8
+      ],
+      [
+       3.05,
+       0.42,
+       2.8
+      ]
+     ]
+    },
+    {
+     "node": "grand_dome_aft.Brass",
+     "mesh": "grand_dome_aft.Brass",
+     "parent": "grand_dome_aft",
+     "triangles": 200,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.16,
+       1.06,
+       -0.16
+      ],
+      [
+       0.16,
+       1.17,
+       0.16
+      ]
+     ]
+    },
+    {
+     "node": "grand_dome_aft.Glass",
+     "mesh": "grand_dome_aft.Glass",
+     "parent": "grand_dome_aft",
+     "triangles": 816,
+     "materials": [
+      "Glass"
+     ],
+     "bbox": [
+      [
+       -1.92,
+       0.32,
+       -1.77
+      ],
+      [
+       1.92,
+       1.18,
+       1.77
+      ]
+     ]
+    },
+    {
+     "node": "grand_dome_aft.Iron",
+     "mesh": "grand_dome_aft.Iron",
+     "parent": "grand_dome_aft",
+     "triangles": 9868,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -1.9188,
+       0.3185,
+       -1.7673
+      ],
+      [
+       1.9177,
+       1.1773,
+       1.7677
+      ]
+     ]
+    },
+    {
+     "node": "grand_dome_aft.White",
+     "mesh": "grand_dome_aft.White",
+     "parent": "grand_dome_aft",
+     "triangles": 5540,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -2.41,
+       -0.2,
+       -2.26
+      ],
+      [
+       2.41,
+       0.34,
+       2.26
+      ]
+     ]
+    },
+    {
+     "node": "grand_dome_aft_roof.Dark",
+     "mesh": "grand_dome_aft_roof.Dark",
+     "parent": "grand_dome_aft_roof",
+     "triangles": 960,
+     "materials": [
+      "Dark"
+     ],
+     "bbox": [
+      [
+       -1.95,
+       0.3,
+       -1.8
+      ],
+      [
+       1.95,
+       0.92,
+       1.8
+      ]
+     ]
+    },
+    {
+     "node": "grand_dome_aft_roof.White",
+     "mesh": "grand_dome_aft_roof.White",
+     "parent": "grand_dome_aft_roof",
+     "triangles": 5100,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -2.45,
+       -0.02,
+       -2.3
+      ],
+      [
+       2.45,
+       1.07,
+       2.3
+      ]
+     ]
+    },
+    {
+     "node": "grand_dome_roof.Dark",
+     "mesh": "grand_dome_roof.Dark",
+     "parent": "grand_dome_roof",
+     "triangles": 960,
+     "materials": [
+      "Dark"
+     ],
+     "bbox": [
+      [
+       -2.55,
+       0.5,
+       -2.3
+      ],
+      [
+       2.55,
+       1.62,
+       2.3
+      ]
+     ]
+    },
+    {
+     "node": "grand_dome_roof.White",
+     "mesh": "grand_dome_roof.White",
+     "parent": "grand_dome_roof",
+     "triangles": 5312,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -3.09,
+       -0.02,
+       -2.84
+      ],
+      [
+       3.09,
+       1.77,
+       2.84
+      ]
+     ]
+    },
+    {
+     "node": "grand_flame.Opal",
+     "mesh": "grand_flame.Opal",
+     "parent": "grand_flame",
+     "triangles": 248,
+     "materials": [
+      "Opal"
+     ],
+     "bbox": [
+      [
+       -0.1034,
+       0.7746,
+       -0.0949
+      ],
+      [
+       0.0003,
+       0.9482,
+       0.0088
+      ]
+     ]
+    },
+    {
+     "node": "grand_skirt_aft.Oak",
+     "mesh": "grand_skirt_aft.Oak",
+     "parent": "grand_skirt_aft",
+     "triangles": 856,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       0.6797,
+       -0.02,
+       -2.996
+      ],
+      [
+       2.8145,
+       2.53,
+       2.996
+      ]
+     ]
+    },
+    {
+     "node": "grand_skirt_narrow.Oak",
+     "mesh": "grand_skirt_narrow.Oak",
+     "parent": "grand_skirt_narrow",
+     "triangles": 248,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       0.31,
+       -0.02,
+       -2.871
+      ],
+      [
+       3.5,
+       2.53,
+       2.871
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_aft.Brass",
+     "mesh": "grand_stair_aft.Brass",
+     "parent": "grand_stair_aft",
+     "triangles": 8128,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       0.0282,
+       0.1721,
+       -2.9266
+      ],
+      [
+       4.613,
+       3.2186,
+       2.9266
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_aft.Iron",
+     "mesh": "grand_stair_aft.Iron",
+     "parent": "grand_stair_aft",
+     "triangles": 15616,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       0.39,
+       0.3817,
+       -2.87
+      ],
+      [
+       2.8205,
+       3.5219,
+       2.87
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_aft.Lino",
+     "mesh": "grand_stair_aft.Lino",
+     "parent": "grand_stair_aft",
+     "triangles": 1712,
+     "materials": [
+      "Lino"
+     ],
+     "bbox": [
+      [
+       0.0762,
+       0.1519,
+       -3.012
+      ],
+      [
+       4.613,
+       2.749,
+       3.012
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_aft.Oak",
+     "mesh": "grand_stair_aft.Oak",
+     "parent": "grand_stair_aft",
+     "triangles": 18780,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.0108,
+       -0.04,
+       -3.035
+      ],
+      [
+       4.635,
+       3.6679,
+       3.035
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_dining.Brass",
+     "mesh": "grand_stair_dining.Brass",
+     "parent": "grand_stair_dining",
+     "triangles": 8552,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.0069,
+       0.1752,
+       -3.1102
+      ],
+      [
+       4.613,
+       3.6449,
+       3.1102
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_dining.Iron",
+     "mesh": "grand_stair_dining.Iron",
+     "parent": "grand_stair_dining",
+     "triangles": 15616,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       0.39,
+       0.4337,
+       -3.0575
+      ],
+      [
+       2.8205,
+       3.9584,
+       3.0575
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_dining.Lino",
+     "mesh": "grand_stair_dining.Lino",
+     "parent": "grand_stair_dining",
+     "triangles": 2136,
+     "materials": [
+      "Lino"
+     ],
+     "bbox": [
+      [
+       0.0411,
+       0.155,
+       -3.1995
+      ],
+      [
+       4.613,
+       3.1865,
+       3.1995
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_dining.Oak",
+     "mesh": "grand_stair_dining.Oak",
+     "parent": "grand_stair_dining",
+     "triangles": 19984,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.0459,
+       -0.04,
+       -3.2225
+      ],
+      [
+       4.635,
+       4.1044,
+       3.2225
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_main.Brass",
+     "mesh": "grand_stair_main.Brass",
+     "parent": "grand_stair_main",
+     "triangles": 8176,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       0.0282,
+       0.1721,
+       -3.1102
+      ],
+      [
+       4.613,
+       3.2137,
+       3.1102
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_main.Iron",
+     "mesh": "grand_stair_main.Iron",
+     "parent": "grand_stair_main",
+     "triangles": 15616,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       0.39,
+       0.3817,
+       -3.0575
+      ],
+      [
+       2.8205,
+       3.5254,
+       3.0575
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_main.Lino",
+     "mesh": "grand_stair_main.Lino",
+     "parent": "grand_stair_main",
+     "triangles": 1760,
+     "materials": [
+      "Lino"
+     ],
+     "bbox": [
+      [
+       0.0762,
+       0.1519,
+       -3.1995
+      ],
+      [
+       4.613,
+       2.749,
+       3.1995
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_main.Oak",
+     "mesh": "grand_stair_main.Oak",
+     "parent": "grand_stair_main",
+     "triangles": 18848,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.0108,
+       -0.04,
+       -3.2225
+      ],
+      [
+       4.635,
+       3.6714,
+       3.2225
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_narrow.Brass",
+     "mesh": "grand_stair_narrow.Brass",
+     "parent": "grand_stair_narrow",
+     "triangles": 5408,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       0.1816,
+       0.1721,
+       -2.7938
+      ],
+      [
+       4.613,
+       3.2091,
+       2.7938
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_narrow.Iron",
+     "mesh": "grand_stair_narrow.Iron",
+     "parent": "grand_stair_narrow",
+     "triangles": 10944,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       0.43,
+       0.4012,
+       -2.745
+      ],
+      [
+       2.8205,
+       3.5287,
+       2.745
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_narrow.Lino",
+     "mesh": "grand_stair_narrow.Lino",
+     "parent": "grand_stair_narrow",
+     "triangles": 632,
+     "materials": [
+      "Lino"
+     ],
+     "bbox": [
+      [
+       0.2296,
+       0.1519,
+       -2.887
+      ],
+      [
+       4.613,
+       2.749,
+       2.887
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_narrow.Oak",
+     "mesh": "grand_stair_narrow.Oak",
+     "parent": "grand_stair_narrow",
+     "triangles": 10740,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       0.0,
+       -0.1,
+       -3.11
+      ],
+      [
+       4.635,
+       3.6747,
+       2.985
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_top.Brass",
+     "mesh": "grand_stair_top.Brass",
+     "parent": "grand_stair_top",
+     "triangles": 8176,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       0.0282,
+       0.1799,
+       -3.1102
+      ],
+      [
+       4.613,
+       3.3324,
+       3.1102
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_top.Iron",
+     "mesh": "grand_stair_top.Iron",
+     "parent": "grand_stair_top",
+     "triangles": 15616,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       0.39,
+       0.3903,
+       -3.0575
+      ],
+      [
+       2.8205,
+       3.6459,
+       3.0575
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_top.Lino",
+     "mesh": "grand_stair_top.Lino",
+     "parent": "grand_stair_top",
+     "triangles": 1760,
+     "materials": [
+      "Lino"
+     ],
+     "bbox": [
+      [
+       0.0762,
+       0.1597,
+       -3.1995
+      ],
+      [
+       4.613,
+       2.874,
+       3.1995
+      ]
+     ]
+    },
+    {
+     "node": "grand_stair_top.Oak",
+     "mesh": "grand_stair_top.Oak",
+     "parent": "grand_stair_top",
+     "triangles": 18808,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.0108,
+       -0.04,
+       -3.2225
+      ],
+      [
+       4.635,
+       5.26,
+       3.2225
+      ]
+     ]
+    },
+    {
+     "node": "grand_urn.Oak",
+     "mesh": "grand_urn.Oak",
+     "parent": "grand_urn",
+     "triangles": 612,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.1227,
+       0.0,
+       -0.1211
+      ],
+      [
+       0.12,
+       0.4288,
+       0.1196
+      ]
+     ]
+    },
+    {
+     "node": "grand_well_aft.Oak",
+     "mesh": "grand_well_aft.Oak",
+     "parent": "grand_well_aft",
+     "triangles": 3816,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       0.4975,
+       -0.36,
+       -3.21
+      ],
+      [
+       2.9635,
+       1.06,
+       3.21
+      ]
+     ]
+    },
+    {
+     "node": "grand_well_aft_top.Oak",
+     "mesh": "grand_well_aft_top.Oak",
+     "parent": "grand_well_aft_top",
+     "triangles": 5732,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -1.6525,
+       -0.36,
+       -3.21
+      ],
+      [
+       2.9635,
+       1.06,
+       3.21
+      ]
+     ]
+    },
+    {
+     "node": "grand_well_aft_top.White",
+     "mesh": "grand_well_aft_top.White",
+     "parent": "grand_well_aft_top",
+     "triangles": 260,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -1.6725,
+       -0.112,
+       -3.15
+      ],
+      [
+       -0.748,
+       -0.09,
+       3.15
+      ]
+     ]
+    },
+    {
+     "node": "grand_well_boat.Oak",
+     "mesh": "grand_well_boat.Oak",
+     "parent": "grand_well_boat",
+     "triangles": 5980,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -3.2428,
+       -0.36,
+       -3.3975
+      ],
+      [
+       2.9635,
+       1.06,
+       3.3975
+      ]
+     ]
+    },
+    {
+     "node": "grand_well_boat.White",
+     "mesh": "grand_well_boat.White",
+     "parent": "grand_well_boat",
+     "triangles": 300,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -3.2628,
+       -0.112,
+       -3.3375
+      ],
+      [
+       -1.5702,
+       -0.09,
+       3.3375
+      ]
+     ]
+    },
+    {
+     "node": "grand_well_main.Oak",
+     "mesh": "grand_well_main.Oak",
+     "parent": "grand_well_main",
+     "triangles": 3840,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       0.4975,
+       -0.36,
+       -3.3975
+      ],
+      [
+       2.9635,
+       1.06,
+       3.3975
+      ]
+     ]
+    },
+    {
+     "node": "grand_well_narrow.Oak",
+     "mesh": "grand_well_narrow.Oak",
+     "parent": "grand_well_narrow",
+     "triangles": 2408,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       0.4975,
+       -0.36,
+       -3.085
+      ],
+      [
+       2.9635,
+       1.06,
+       3.085
+      ]
+     ]
+    }
+   ],
+   "lost_in_gltf": {
+    "Brass": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Oak": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.15)"
+    ],
+    "Glass": [
+     "HDRP preserve-specular transparency (reflections kept at full strength however clear)"
+    ]
+   }
+  },
   "stairs": {
    "file": "models/stairs.glb",
    "bytes": 95188,
@@ -22257,7 +23860,7 @@
    "files": [
     "textures/fittings_wear/wear.png"
    ],
-   "bytes": 8654957
+   "bytes": 8657255
   },
   "floor_tile": {
    "files": [

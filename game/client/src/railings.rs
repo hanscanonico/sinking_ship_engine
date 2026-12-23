@@ -1,15 +1,19 @@
 //! Her railings in bins along her, each on the piece its middle is on; only changed bins rebuilt.
 
 use crate::body;
+use crate::fitted::BayPiece;
+use crate::kit::ModelKit;
+use drawing::far_cull;
+use drawing::grand_stair::{self, Grand};
 use drawing::mesh_builder::IndoorsFn;
 use drawing::rails::Rails;
 use drawing::{railing_remains, ship_drawing, MeshBuilder};
-use glam::Mat4;
-use shoal_render::{DrawItem, MaterialHandle, Renderer};
+use glam::{Mat4, Vec3};
+use shoal_render::{DrawItem, MaterialHandle, Renderer, Vertex};
 use sim::match_state::MatchState;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 /// Metres.
@@ -31,6 +35,14 @@ struct Bin {
     items: Vec<DrawItem>,
 }
 
+/// A stretch of a gallery's balustrade as the kit has it, its broken spans cut out (ADR 0404).
+struct Bay {
+    of: grand_stair::Bay,
+    pieces: Vec<BayPiece>,
+    /// What its broken spans leave of `pieces`, in meshes of its own; None while all stand.
+    left: Option<Vec<DrawItem>>,
+}
+
 pub struct Railings {
     layout: Arc<ShipLayout>,
     height: f64,
@@ -39,6 +51,10 @@ pub struct Railings {
     indoors: Option<IndoorsFn>,
     bins: Vec<Bin>,
     bin_of: Vec<usize>,
+    kit: Arc<ModelKit>,
+    bays: Vec<Bay>,
+    /// Which bays a span is part of.
+    bays_of: BTreeMap<usize, Vec<usize>>,
     drawn: Vec<Span>,
     /// What `drawn` was made from, by index.
     gone: Vec<usize>,
@@ -46,12 +62,14 @@ pub struct Railings {
 }
 
 impl Railings {
-    /// `paints` from `paints::ship_materials`.
+    /// `paints` from `paints::ship_materials`; `modelled` by `Grand::bays`' numbers.
     pub fn new(
         r: &mut Renderer,
         layout: &Arc<ShipLayout>,
         height: f64,
         paints: &[MaterialHandle],
+        kit: Arc<ModelKit>,
+        modelled: Vec<BayPiece>,
     ) -> Railings {
         let mut binned: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
         for (index, railing) in layout.railings.iter().enumerate() {
@@ -76,6 +94,26 @@ impl Railings {
                 }
             })
             .collect();
+        // A kit without the staircases leaves their spans to be drawn plain.
+        let of = match modelled.is_empty() {
+            true => Vec::new(),
+            false => Grand::of(layout).bays,
+        };
+        let mut bays_of: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        for (number, bay) in of.iter().enumerate() {
+            for &span in &bay.spans {
+                bays_of.entry(span).or_default().push(number);
+            }
+        }
+        let bay = |of| Bay {
+            of,
+            pieces: Vec::new(),
+            left: None,
+        };
+        let mut bays: Vec<Bay> = of.into_iter().map(bay).collect();
+        for piece in modelled {
+            bays[piece.bay as usize].pieces.push(piece);
+        }
         let mut railings = Railings {
             layout: Arc::clone(layout),
             height,
@@ -84,6 +122,9 @@ impl Railings {
             indoors: ship_drawing::indoors(layout),
             bins,
             bin_of,
+            kit,
+            bays,
+            bays_of,
             drawn: vec![Span::Standing; layout.railings.len()],
             gone: Vec::new(),
             collapsed: Vec::new(),
@@ -139,6 +180,7 @@ impl Railings {
         }
         let set: HashSet<usize> = gone.iter().copied().collect();
         let mut due = HashSet::new();
+        let mut cut = BTreeSet::new();
         for (index, railing) in self.layout.railings.iter().enumerate() {
             let span = if collapsed.contains(&(railing.platform as usize)) {
                 Span::Off
@@ -155,6 +197,7 @@ impl Railings {
             if self.drawn[index] != span {
                 self.drawn[index] = span;
                 due.insert(self.bin_of[index]);
+                cut.extend(self.bays_of.get(&index).into_iter().flatten().copied());
             }
         }
         self.gone = gone;
@@ -163,6 +206,9 @@ impl Railings {
         due.sort_unstable();
         for bin in due {
             self.build(r, bin, paints);
+        }
+        for bay in cut {
+            self.cut(r, bay);
         }
     }
 
@@ -176,12 +222,16 @@ impl Railings {
             mesh.indoor = Some(Box::new(MeshBuilder::new(ship_drawing::PAINTS)));
         }
         for &index in &self.bins[bin].spans {
+            let modelled = self.bays_of.contains_key(&index);
             match self.drawn[index] {
+                Span::Standing if modelled => {}
                 Span::Standing => {
                     self.rails
                         .standing(&mut mesh, &self.layout, index, self.height);
                 }
                 Span::Remains(held) => {
+                    // A bay's handrail ends in its own model.
+                    let held = if modelled { 0 } else { held };
                     self.rails
                         .remains(&mut mesh, &self.layout, index, held, self.height);
                 }
@@ -191,7 +241,33 @@ impl Railings {
         self.bins[bin].items = body::upload_painted(r, &mesh, Mat4::IDENTITY, paints);
     }
 
-    pub fn drawn(&self, piece: impl Fn(f32) -> Mat4, out: &mut Vec<DrawItem>) {
+    fn cut(&mut self, r: &mut Renderer, number: usize) {
+        for item in self.bays[number].left.take().into_iter().flatten() {
+            r.remove_mesh(item.mesh);
+        }
+        let bay = &self.bays[number];
+        if bay.of.spans.iter().all(|&span| self.stands(span)) {
+            return;
+        }
+        let mut left = Vec::new();
+        for BayPiece { key, item, .. } in &bay.pieces {
+            let (vertices, indices) = self.kit.piece_mesh(*key);
+            let broken = |at: Vec3| {
+                let at = item.transform.transform_point3(at);
+                let span = bay.of.span_at(&self.layout, at);
+                span.is_some_and(|span| !self.stands(span))
+            };
+            let (vertices, indices) = broken_out(&vertices, &indices, broken);
+            if !indices.is_empty() {
+                let mesh = r.add_mesh_slices(&vertices, &indices);
+                left.push(DrawItem { mesh, ..*item });
+            }
+        }
+        self.bays[number].left = Some(left);
+    }
+
+    /// `eye` in her ship space.
+    pub fn drawn(&self, piece: impl Fn(f32) -> Mat4, eye: Vec3, out: &mut Vec<DrawItem>) {
         for bin in &self.bins {
             if bin.items.is_empty() {
                 continue;
@@ -203,14 +279,81 @@ impl Railings {
                 ..*item
             }));
         }
+        for bay in &self.bays {
+            let middle = bay.of.place.w_axis.truncate();
+            if middle.distance(eye) > far_cull::METRES {
+                continue;
+            }
+            let at = piece(middle.x);
+            let whole = bay.pieces.iter().map(|piece| &piece.item);
+            let whole = whole.filter(|_| bay.left.is_none());
+            let items = whole.chain(bay.left.iter().flatten());
+            out.extend(items.map(|item| DrawItem {
+                transform: at * item.transform,
+                wet: crate::sinking::water::sea_wet(item.layers),
+                ..*item
+            }));
+        }
     }
 
-    /// ADR 0016.
+    /// ADR 0016; a whole bay's meshes are the kit's, freed with her fittings.
     pub fn free(mut self, r: &mut Renderer) {
-        for bin in &mut self.bins {
-            for item in bin.items.drain(..) {
-                r.remove_mesh(item.mesh);
-            }
+        let bins = self.bins.iter_mut().flat_map(|bin| bin.items.drain(..));
+        let cut = self.bays.iter_mut().filter_map(|bay| bay.left.take());
+        for item in bins.chain(cut.flatten()) {
+            r.remove_mesh(item.mesh);
         }
+    }
+}
+
+/// A mesh without its triangles whose middles are `broken`, nor the corners only they had.
+fn broken_out(
+    vertices: &[Vertex],
+    indices: &[u32],
+    broken: impl Fn(Vec3) -> bool,
+) -> (Vec<Vertex>, Vec<u32>) {
+    let (mut corners, mut left) = (Vec::new(), Vec::new());
+    let mut kept: HashMap<u32, u32> = HashMap::new();
+    for face in indices.as_chunks::<3>().0 {
+        let at = |corner: &u32| Vec3::from(vertices[*corner as usize].pos);
+        if broken(face.iter().map(at).sum::<Vec3>() / 3.0) {
+            continue;
+        }
+        for &corner in face {
+            left.push(*kept.entry(corner).or_insert_with(|| {
+                corners.push(vertices[corner as usize]);
+                corners.len() as u32 - 1
+            }));
+        }
+    }
+    (corners, left)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mesh_broken_in_the_middle_keeps_its_ends() {
+        let corner = |x: f32, y: f32| Vertex {
+            pos: [x, y, 0.0],
+            ..bytemuck::Zeroable::zeroed()
+        };
+        let vertices: Vec<Vertex> = (0..4)
+            .flat_map(|x| [corner(x as f32, 0.0), corner(x as f32, 1.0)])
+            .collect();
+        let indices: Vec<u32> = (0..3)
+            .flat_map(|x| [0, 1, 2, 2, 1, 3].map(|corner| corner + 2 * x))
+            .collect();
+        let middle = |at: Vec3| at.x > 1.0 && at.x < 2.0;
+        let (corners, left) = broken_out(&vertices, &indices, middle);
+        assert_eq!(left.len(), 12, "two squares of three");
+        assert_eq!(corners.len(), 8);
+        for face in left.as_chunks::<3>().0 {
+            let xs = face.iter().map(|&i| corners[i as usize].pos[0]);
+            assert!(!middle(Vec3::X * xs.sum::<f32>() / 3.0));
+        }
+        let (corners, left) = broken_out(&vertices, &indices, |_| true);
+        assert!(corners.is_empty() && left.is_empty());
     }
 }

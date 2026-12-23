@@ -3,6 +3,7 @@
 use crate::axes;
 use crate::door_fittings::{self, Kind};
 pub use crate::fittings::Pane;
+use crate::grand_stair::{Dome, Grand, Storey, DEEP};
 use crate::hull_shape::HullShape;
 use crate::lamp_places::Overhead;
 use crate::lift_light::LiftLight;
@@ -128,6 +129,10 @@ const SEAM_SQUARE: f64 = 2.0;
 /// Metres either side of a seam over which its two rooms' light runs together, and for a short one.
 const SEAM_BLEND: f32 = 3.0;
 const SEAM_BLEND_LEAST: f32 = 1.0;
+/// Metres each way: a stairwell this wide is a seam too, no line across the walls round it.
+const WELL_LEAST: f32 = 2.0;
+/// What of a dome's opening is its drum, seen from the hall: its glass has a pane of its own.
+const DRUM_SEEN: f32 = 0.3;
 /// Metres round the eye a room is taken for the eye's, where no room holds it.
 const EYE_NEAR: f32 = 3.0;
 /// Metres a way through a deck counts for over its length: little is seen through a stairwell.
@@ -198,7 +203,7 @@ fn deck_over(layout: &ShipLayout, overhead: &Overhead, room: &ShipRoom) -> f32 {
                 .platforms_over(at)
                 .into_iter()
                 .map(|index| &layout.platforms[index as usize])
-                .filter(|platform| platform.contains(at.x, at.y))
+                .filter(|platform| !platform.in_a_stair() && platform.contains(at.x, at.y))
                 .map(|platform| platform.height - DECK_THICKNESS as f64)
                 .filter(|&under| under >= least)
                 .fold(f64::INFINITY, f64::min);
@@ -359,6 +364,19 @@ impl RoomDaylight {
                 albedo: lining_albedo(&linings.of_room(index, &cells), min, max),
             });
         }
+        let halls = boxes.len();
+        let grand = Grand::of(layout);
+        for storey in &grand.storeys {
+            boxes.extend(past_its_hall(storey, &boxes));
+        }
+        let decks = boxes.len();
+        let mut domes = Vec::new();
+        for dome in &grand.domes {
+            if let Some((hall, under)) = under_glass(dome, &boxes) {
+                domes.push((hall, boxes.len()));
+                boxes.push(under);
+            }
+        }
 
         // A room a deck higher first, as the lit pass looks a room up; None: in her, in no room.
         let side_of = |p: Vec3| -> Option<Beyond> {
@@ -444,7 +462,22 @@ impl RoomDaylight {
             }
         }
 
-        seams(layout, &boxes, &mut openings);
+        seams(layout, &boxes[..decks], &mut openings);
+        for (hall, dome) in domes {
+            let (min, size) = (boxes[dome].min, boxes[dome].max - boxes[dome].min);
+            for (room, beyond, through) in [(hall, dome, DRUM_SEEN), (dome, hall, 1.0)] {
+                openings.push(Opening {
+                    room,
+                    corner: min,
+                    along: Vec3::X * size.x,
+                    up: Vec3::Z * size.z,
+                    beyond: Beyond::Room(beyond),
+                    through,
+                    gate: Gate::Open,
+                    blend: 0.0,
+                });
+            }
+        }
 
         for (index, pane) in panes.iter().enumerate() {
             let Some(Beyond::Room(room)) = side_of(pane.at + pane.inward * SIDE as f32) else {
@@ -506,23 +539,43 @@ impl RoomDaylight {
                 axes::point_of(c.x - opening.size.x * 0.5, c.y, c.z - opening.size.z * 0.5);
             let along = Vec3::X * opening.size.x as f32;
             let up = Vec3::Z * opening.size.z as f32;
-            for (here, there) in [(below, above), (above, below)] {
-                let Beyond::Room(room) = here else {
-                    continue;
-                };
-                if there == here {
-                    continue;
+            let open = opening.size.x.min(opening.size.z) as f32;
+            let blend = if opening.kind == OpeningKind::Stairwell && open >= WELL_LEAST {
+                open.min(SEAM_BLEND)
+            } else {
+                0.0
+            };
+            let mut shares = vec![(below, [corner, along, up])];
+            // A landing past its hall's end has its own share of the well over it.
+            let landings = boxes.iter().enumerate().skip(halls);
+            let landings: Vec<_> = landings
+                .filter(|(_, b)| blend > 0.0 && (b.max.y - corner.y).abs() < SEAM_NEAR)
+                .filter_map(|(k, b)| Some((Beyond::Room(k), share_of(b, corner, along, up)?)))
+                .collect();
+            if let (Beyond::Room(hall), false) = (below, landings.is_empty()) {
+                let own = share_of(&boxes[hall], corner, along, up);
+                shares = own.map(|own| (below, own)).into_iter().collect();
+                shares.extend(landings);
+            }
+            for (below, [corner, along, up]) in shares {
+                for (here, there) in [(below, above), (above, below)] {
+                    let Beyond::Room(room) = here else {
+                        continue;
+                    };
+                    if there == here {
+                        continue;
+                    }
+                    openings.push(Opening {
+                        room,
+                        corner,
+                        along,
+                        up,
+                        beyond: there,
+                        through: 1.0,
+                        gate: gate.clone(),
+                        blend,
+                    });
                 }
-                openings.push(Opening {
-                    room,
-                    corner,
-                    along,
-                    up,
-                    beyond: there,
-                    through: 1.0,
-                    gate: gate.clone(),
-                    blend: 0.0,
-                });
             }
         }
 
@@ -767,6 +820,50 @@ impl RoomDaylight {
     }
 }
 
+/// What of a grand staircase stands past the end of its hall, in no room: a box lit as the hall.
+fn past_its_hall(storey: &Storey, boxes: &[RoomBox]) -> Option<RoomBox> {
+    let over = storey.landing() + SIDE_HEIGHT;
+    let at = |x: f64| axes::point_of(x, over, storey.middle);
+    let hall = boxes.iter().find(|b| b.holds(at(storey.foot), 0.0))?;
+    let landing = at(storey.end() - DEEP * 0.5);
+    if boxes.iter().any(|b| b.holds(landing, 0.0)) {
+        return None;
+    }
+    let plan = storey.plan();
+    let min = Vec3::new(hall.max.x, hall.min.y, plan.position.y as f32);
+    let max = Vec3::new(storey.end() as f32, hall.max.y, plan.end().y as f32);
+    Some(RoomBox {
+        min,
+        max,
+        ..hall.clone()
+    })
+}
+
+/// A dome's own box over its hall's ceiling, and which box is the hall's.
+fn under_glass(dome: &Dome, boxes: &[RoomBox]) -> Option<(usize, RoomBox)> {
+    let (from, to) = (dome.opening.position, dome.opening.end());
+    let below = axes::point_of(dome.middle.x, dome.ceiling - SIDE, dome.middle.y);
+    let hall = boxes.iter().position(|b| b.holds(below, 0.0))?;
+    let under = RoomBox {
+        min: axes::point_of(from.x, dome.ceiling, from.y),
+        max: axes::point_of(to.x, dome.crown, to.y),
+        ..boxes[hall].clone()
+    };
+    Some((hall, under))
+}
+
+/// What of a hole in a deck lies over a box: its corner, along her and across her.
+fn share_of(under: &RoomBox, corner: Vec3, along: Vec3, up: Vec3) -> Option<[Vec3; 3]> {
+    let end = corner + along + up;
+    let min = corner.max(under.min);
+    let max = end.min(under.max);
+    let (long, wide) = (max.x - min.x, max.z - min.z);
+    (long > 0.0 && wide > 0.0).then(|| {
+        let corner = Vec3::new(min.x, corner.y, min.z);
+        [corner, Vec3::X * long, Vec3::Z * wide]
+    })
+}
+
 /// Openings both ways where two rooms meet with no wall between; a doorway's own are kept.
 fn seams(layout: &ShipLayout, boxes: &[RoomBox], openings: &mut Vec<Opening>) {
     let mut walls: PlanGrid<usize> = PlanGrid::new(SEAM_SQUARE);
@@ -859,7 +956,8 @@ fn clear(
             let blocker = &layout.blockers[index];
             let plan = room_walls::plan_of(blocker);
             let stands = blocker.top >= floor as f64 + SEAM_WALL as f64
-                && blocker.bottom <= floor as f64 + SEAM_HIGH as f64;
+                && blocker.bottom <= floor as f64 + SEAM_HIGH as f64
+                && !blocker.in_a_stair();
             if !stands || !plan.intersects(strip, true) {
                 continue;
             }

@@ -266,6 +266,16 @@ _Avoid_: floor, storey, level
 A slope between two decks that a body walks up or down.
 _Avoid_: ramp, steps, ladder
 
+**Grand staircase**:
+Her first class's stairs, laid a **storey** to each deck they climb: a middle flight up to a **half landing**,
+and a flight on from it to either side.
+_Avoid_: main stairs, atrium
+
+**Well**:
+The opening in a deck that a grand staircase comes up through. The deck round it is a **gallery**, its railings
+a **balustrade** in **bays** from one pedestal to the next.
+_Avoid_: shaft (a lift's), hole, void
+
 **Ladder**:
 A boarding ladder down her side, climbed only up, from the sea.
 _Avoid_: stairs, rope

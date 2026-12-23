@@ -185,8 +185,6 @@ pub enum Says {
     TurkishBath,
     SwimmingBath,
     Gallery,
-    BoatDeck,
-    ClockLanding,
     Fish,
     Coal,
     Sails,
@@ -230,9 +228,6 @@ impl Says {
             Says::TurkishBath => &["turkish"],
             Says::SwimmingBath => &["swimming"],
             Says::Gallery => &["gallery"],
-            Says::BoatDeck => &["boat deck"],
-            // Under the boat deck's flight, both her grand staircases' clocks hung.
-            Says::ClockLanding => &["staircase, a deck"],
             Says::Fish => &["fish"],
             Says::Coal => &["coal", "bunker"],
             Says::Sails => &["sail"],

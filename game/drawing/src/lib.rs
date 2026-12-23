@@ -91,6 +91,7 @@ pub mod gash_planner;
 pub mod gash_rents;
 pub mod gear_fittings;
 pub mod ghost_walk;
+pub mod grand_stair;
 pub mod graphics_quality;
 pub mod gulls;
 pub(crate) mod head_knee;

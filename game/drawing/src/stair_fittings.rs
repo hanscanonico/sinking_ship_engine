@@ -2,6 +2,7 @@
 
 use crate::axes;
 use crate::fittings::{stand, stand_scaled, Coats, Fittings, Kit};
+use crate::grand_stair::{self, Grand};
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::Finish;
 use crate::public_fittings::{self, Style};
@@ -60,7 +61,11 @@ pub fn dress(fittings: &mut Fittings) {
         .structure
         .as_ref()
         .map(|structure| CellMap::new(std::sync::Arc::clone(structure)));
-    for ramp in &layout.ramps {
+    let grand = Grand::of(layout);
+    for (index, ramp) in layout.ramps.iter().enumerate() {
+        if grand.ramp(index) && grand_stair::has(fittings.kit()) {
+            continue;
+        }
         let Some(steps) = StairSteps::of(ramp) else {
             continue;
         };
@@ -72,6 +77,9 @@ pub fn dress(fittings: &mut Fittings) {
             run,
             rise,
             count,
+            going,
+            step,
+            ..
         } = steps;
         let area = ramp.area;
         let low = ramp.start_height.min(ramp.end_height);
@@ -116,7 +124,6 @@ pub fn dress(fittings: &mut Fittings) {
             &[(TOP_RAIL, 1.0, iron), (MID_RAIL, 0.7, iron)]
         };
 
-        let (going, step) = (steps.going(), steps.step());
         let inner = wide - 2.0 * WEB;
         let treads = corner + across * WEB;
         let deep = Vec3::new(inner, (going + LAP) / TREAD_DEEP, 1.0);

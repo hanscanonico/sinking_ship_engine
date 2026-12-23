@@ -82,14 +82,16 @@ fn shared_surfaces(layout: &Arc<ShipLayout>) -> Shared<Surfaces> {
     Shared::new(deck::surfaces(layout))
 }
 
-/// Its walls, and the lintels over doors.
+/// Its walls, and the lintels over doors; a balustrade stands in its own stair.
 fn walls(layout: &ShipLayout) -> Vec<&ShipBlocker> {
     layout
         .blockers
         .iter()
         .filter(|blocker| {
             let size = blocker.area.size;
-            blocker.shape == BlockerShape::Box && SimMath::min(size.x, size.y) <= WALL + 0.001
+            blocker.shape == BlockerShape::Box
+                && !blocker.in_a_stair()
+                && SimMath::min(size.x, size.y) <= WALL + 0.001
         })
         .collect()
 }
@@ -426,6 +428,10 @@ fn headroom_problems(layout: &ShipLayout) -> Vec<String> {
 
                 feet = feet.with_y(surfaces.height_at(under, feet)).held();
                 let headroom = rules.headroom(&surfaces, feet);
+                if headroom < rules.body_height && in_a_blocker(layout, feet, step) {
+                    continue;
+                }
+
                 if headroom < rules.crawl_height {
                     found.push(format!(
                         "{}: {} m over {}, too low to crawl",
@@ -1357,7 +1363,7 @@ fn every_lower_deck_has_two_ways_up() {
 
         let mut floor: BTreeMap<i32, f64> = BTreeMap::new();
         for (index, platform) in layout.platforms.iter().enumerate() {
-            if platform.height < 0.0 && platform.name != LIFT_PIT {
+            if platform.height < 0.0 && platform.name != LIFT_PIT && !platform.in_a_stair() {
                 *floor.entry(graph.deck_of(index as i32)).or_default() += platform.area.get_area();
             }
         }

@@ -478,6 +478,22 @@ fn a_landing_kicks_up_dust_and_a_breaking_railing_splinters() {
 }
 
 #[test]
+fn a_railing_broken_inside_her_throws_nothing_overboard() {
+    let (config, schedule) = sim("", "1701");
+    let mut planner = SeaPlanner::new(Arc::clone(&config.ship), Arc::clone(&schedule));
+    let snapshot = sinking_common::match_sim(&config).snapshot();
+    let inside = (0..config.ship.railings.len() as i32)
+        .find(|&railing| !planner.outdoors(config.ship.railing_middle(railing, 0.5)))
+        .expect("a railing round a stair below her decks");
+    let mut broke = event(EventKind::RailingBroke, snapshot["tick"].as_i32());
+    broke.railing = inside;
+    let mut cues = Vec::new();
+    planner.plan(&snapshot, &snapshot, &[broke], &mut cues);
+    assert_eq!(of(&cues, Kind::Splinters).len(), 1);
+    assert!(of(&cues, Kind::Flotsam).is_empty());
+}
+
+#[test]
 fn spray_rains_over_her_all_through_the_plunge() {
     let (config, schedule) = sim("", "1701");
     let mut planner = SeaPlanner::new(Arc::clone(&config.ship), Arc::clone(&schedule));

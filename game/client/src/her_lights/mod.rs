@@ -24,6 +24,7 @@ use daylight::Daylight;
 use drawing::burst_look::Bursting;
 use drawing::eye_fill::EyeFill;
 use drawing::fittings::Pane;
+use drawing::grand_stair::Flame;
 use glam::{Mat4, Vec3};
 use glow::GlowLine;
 use lamps::Lamps;
@@ -70,8 +71,9 @@ impl Planned {
         gpu: &mut KitGpu,
         kit: &ModelKit,
         chandeliers: &[Mat4],
+        flames: &[Flame],
     ) -> Hanging {
-        Hanging::sew(r, gpu, kit, &self.lamps, chandeliers)
+        Hanging::sew(r, gpu, kit, &self.lamps, chandeliers, flames)
     }
 }
 

@@ -32,6 +32,14 @@ impl ShipPlatform {
     /// How far off an edge a railing's end may lie and still be on it.
     pub const EDGE: f64 = 0.001;
 
+    /// Between a staircase's flights: of its stair, as a ramp is, and no deck (ADR 0404).
+    pub const TREAD: &'static str = "stair tread";
+    pub const HALF_LANDING: &'static str = "half landing";
+
+    pub fn in_a_stair(&self) -> bool {
+        self.name == Self::TREAD || self.name == Self::HALF_LANDING
+    }
+
     pub fn contains(&self, x: f64, z: f64) -> bool {
         let end = self.area.end();
         x >= self.area.position.x && x <= end.x && z >= self.area.position.y && z <= end.y

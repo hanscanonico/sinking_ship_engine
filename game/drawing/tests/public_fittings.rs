@@ -81,20 +81,8 @@ fn the_titanics_rooms_are_dressed_in_their_manners() {
     );
     let landings = count(&layout, &placed, "grand staircase");
     assert!(
-        of(&landings, public::CLOCK_PANEL) > 0,
-        "a landing's carved clock panel"
-    );
-    assert!(
         of(&landings, public::CHANDELIER) > 0,
         "a landing's chandeliers"
-    );
-    assert_eq!(
-        of(
-            &count(&layout, &placed, "grand staircase, boat deck"),
-            public::DOME
-        ),
-        1,
-        "the boat deck landing's dome"
     );
     assert!(
         of(
