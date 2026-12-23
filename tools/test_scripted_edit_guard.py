@@ -50,6 +50,43 @@ class ScriptedEdits(unittest.TestCase):
         ):
             self.assertIsNotNone(shell(command), command)
 
+    def test_a_script_whose_paths_cannot_be_told_is_judged_by_the_source_paths_in_it(self):
+        helper = "def sub(p,a,b):\n    s=open(p).read()\n    open(p,'w').write(s.replace(a,b))\n"
+        for command in (
+            f"python - <<'EOF'\n{helper}sub('CLAUDE.md','x','kept in movement.rs, as `a.rs` is')\nEOF",
+            "python - <<'EOF'\nS='C:/x/'\nopen(S+'told.md','w').write('see lens.rs')\nEOF",
+            "python - <<'EOF'\np='tools/rework.py'; t='for p in ring: # as kit.rs has it'\n"
+            "open(p,'w').write(t)\nEOF",
+        ):
+            self.assertIsNone(shell(command), command)
+        for command in (
+            f"python - <<'EOF'\n{helper}sub('CLAUDE.md','x','y')\nsub('game/a.rs','x','y')\nEOF",
+            "python - <<'EOF'\nfor p in '''game/a.rs b.md\ngame/b.rs'''.split():\n"
+            "    open(p,'w').write('')\nEOF",
+            "python - <<'EOF'\nS='shoal/'\nopen(S+'src/a.wgsl','w').write('')\nEOF",
+            "python - <<'EOF'\nimport glob\nfor p in glob.glob('game/**/*.rs'):\n"
+            "    open(p,'w').write('')\nEOF",
+        ):
+            self.assertIsNotNone(shell(command), command)
+
+    def test_a_copy_in_a_scratch_folder_is_no_source(self):
+        show = "git show origin/main:game/sim/src/currents.rs > "
+        for command in (
+            show + "/tmp/old.rs",
+            show + "contacts-out/turn/currents_old.rs",
+            show + '"C:/Users/x/AppData/Local/Temp/claude/s/1/scratchpad/old.rs"',
+            'S="C:/x/scratchpad"; ' + show + '"$S/old.rs"',
+            "python - <<'EOF'\nopen('C:\\\\x\\\\Temp\\\\a.rs','w').write('')\nEOF",
+        ):
+            self.assertIsNone(shell(command), command)
+        for command in (
+            show + "game/sim/src/currents.rs",
+            show + '"$S/old.rs"',
+            "S=game/sim/src; " + show + "${S}/old.rs",
+            show + "/tmp/old.rs; echo 'fn a() {}' >> game/sim/src/lib.rs",
+        ):
+            self.assertIsNotNone(shell(command), command)
+
     def test_reading_and_other_files_pass(self):
         for command in (
             "python - <<'EOF'\nprint(open('game/sim/src/lib.rs').read()[:100])\nEOF",
