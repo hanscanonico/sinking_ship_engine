@@ -183,6 +183,10 @@ once. Its own way cut short or turned along a wall is not thrown. What the probe
 soak count; what is drawn eases after it.
 _Avoid_: teleport, pop, snap
 
+**Lifted**:
+Moved up or down in a tick by over a step beyond its speed: a swimmer set on the rail or deck
+it swims over. What the soak counts; what is drawn eases after it.
+
 **Mount**:
 To land on a low thing by a jump at it: a hatch, a crate, a stair's side.
 _Avoid_: mantle, vault (a vault is over a railing), climb
