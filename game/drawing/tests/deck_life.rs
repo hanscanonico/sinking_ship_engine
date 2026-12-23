@@ -2,15 +2,19 @@
 
 use crate::common;
 
+use drawing::axes;
+use drawing::cover;
 use drawing::deck_life::{self as life, Placed};
 use drawing::flag_pictures::Picture;
 use drawing::flags::{self, Hold};
+use drawing::gulls::{self, Sitting};
 use drawing::ship_drawing;
 use drawing::ship_looks::{self, Trade};
 use drawing::survey::Survey;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
+use sim::sinking::cell_map::CellMap;
 use sim::vec2::Vec2;
 use std::sync::Arc;
 
@@ -42,6 +46,30 @@ fn plan_of(blocker: &ShipBlocker) -> Rect2 {
 
 fn count(placed: &[Placed], part: &str) -> usize {
     placed.iter().filter(|p| p.part == part).count()
+}
+
+#[test]
+fn a_gull_sits_and_flies_off_outside_her_rooms() {
+    for ship in traders() {
+        let layout = common::ship(ship);
+        let cells = layout.structure.clone().map(CellMap::new);
+        let indoors = |at: glam::Vec3| cover::covered(cells.as_ref(), axes::to_sim(at));
+        let perches = gulls::perches(&layout, 1.0);
+        println!("{ship}: {} on her rails", perches.len());
+        assert!(perches.len() >= 2, "{ship}: {} on her rails", perches.len());
+        for perch in perches {
+            for tenth in 0..110 {
+                let gone = Sitting::Gone(tenth as f32 * 0.1);
+                let bird = perch.seen(glam::Mat4::IDENTITY, gone, 0.0).flying.unwrap();
+                let at = bird.body.w_axis.truncate();
+                assert!(
+                    !indoors(at),
+                    "{ship}: from {} at {at}, in a room",
+                    perch.feet
+                );
+            }
+        }
+    }
 }
 
 #[test]
