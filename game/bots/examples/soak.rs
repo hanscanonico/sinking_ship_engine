@@ -58,7 +58,7 @@ use std::panic::{self, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 struct Options {
     ships: Vec<String>,
@@ -94,9 +94,32 @@ fn memory_mb(ship: &str, seats: usize) -> u64 {
     ship_mb + bot_mb * seats as u64
 }
 
+/// A match just started may not hold its memory yet.
+const STARTING: Duration = Duration::from_secs(30);
+/// How often a match waiting for the machine's memory looks again.
+const AGAIN: Duration = Duration::from_secs(5);
+
 struct Board {
     taken: Vec<bool>,
     held_mb: u64,
+    /// Each match's start and `memory_mb`, under `STARTING` ago.
+    starting: Vec<(Instant, u64)>,
+}
+
+impl Board {
+    /// MB the machine can give a match now; the rest of what runs on it needs some too (ADR 0346).
+    fn machine_mb(&mut self) -> Option<u64> {
+        self.starting.retain(|(at, _)| at.elapsed() < STARTING);
+        let spoken_for: u64 = self.starting.iter().map(|(_, mb)| mb).sum();
+        Some((shoal_jobs::memory_left()? >> 20).saturating_sub(spoken_for))
+    }
+
+    /// Whether a match of `need` MB may start beside those playing; alone, it always may.
+    fn fits(&self, need: u64, within: u64, machine: Option<u64>) -> bool {
+        let kept = (10 * need).min(5 * 1024);
+        self.held_mb == 0
+            || (self.held_mb + need <= within && machine.is_none_or(|left| left >= need + kept))
+    }
 }
 
 /// `data/ships` less its test-only ships, such as flat_deck.
@@ -1740,6 +1763,7 @@ fn main() {
     let board = Mutex::new(Board {
         taken: vec![false; jobs.len()],
         held_mb: 0,
+        starting: Vec::new(),
     });
     let freed = Condvar::new();
     let done = AtomicUsize::new(0);
@@ -1752,25 +1776,27 @@ fn main() {
                     let mut board = board.lock().unwrap();
                     loop {
                         let mut waiting = false;
+                        let machine = board.machine_mb();
                         let fits = order.iter().copied().find(|&i| {
                             if board.taken[i] {
                                 return false;
                             }
                             waiting = true;
                             let (ship, _, seats) = &jobs[i];
-                            board.held_mb == 0
-                                || board.held_mb + memory_mb(ship, *seats) <= o.memory_mb
+                            board.fits(memory_mb(ship, *seats), o.memory_mb, machine)
                         });
                         if let Some(i) = fits {
                             let need = memory_mb(&jobs[i].0, jobs[i].2);
                             board.taken[i] = true;
                             board.held_mb += need;
+                            board.starting.push((Instant::now(), need));
                             break (Some(i), need);
                         }
                         if !waiting {
                             break (None, 0);
                         }
-                        board = freed.wait(board).unwrap();
+                        // Woken by a match's end, or to see what the rest of the machine gave back.
+                        board = freed.wait_timeout(board, AGAIN).unwrap().0;
                     }
                 };
                 let Some(job) = job else { break };
