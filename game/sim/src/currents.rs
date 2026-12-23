@@ -464,12 +464,16 @@ impl Currents {
             let r = point.distance_to(near);
             flow / (SimMath::TAU * r * r)
         } else {
-            let spread = if self.openings[self.used[used as usize] as usize].facing() == 1 {
-                SimMath::TAU
-            } else {
-                SimMath::PI
+            let opening = &self.openings[self.used[used as usize] as usize];
+            let size = opening.size;
+            let ours = self.rules.as_ref().is_some_and(|r| r.foot_round > 0.0);
+            // Ours: into a floor's hole it comes over the whole rim, not to a point at its edge.
+            let across = match (opening.facing() == 1, ours) {
+                (true, true) => (SimMath::TAU * away) + (2.0 * (size.x + size.z)),
+                (true, false) => SimMath::TAU * away,
+                _ => SimMath::PI * away,
             };
-            flow / (spread * away * depth)
+            flow / (across * depth)
         };
         toward / away * SimMath::min(speed, through)
     }
