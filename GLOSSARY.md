@@ -426,6 +426,11 @@ White lumps torn off her water and thrown into the air, where it strikes a wall 
 breaks; gone as they land.
 _Avoid_: foam (it lies on the water), spray, clots
 
+**Air**:
+What beaten, deep water in her is cloudy with all through, hiding the floor and nobody in it; gone as
+it calms.
+_Avoid_: milk (the pale water right under foam), silt (in fouled water), murk
+
 **Pour**:
 Water falling through an opening from a higher space to a lower.
 _Avoid_: waterfall, leak, stream

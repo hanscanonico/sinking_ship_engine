@@ -1113,6 +1113,11 @@ impl Renderer {
         self.wet_map_gpu.write_rings(&self.ctx.queue, rings);
     }
 
+    /// The feet of bodies seen through cloudy water: at most `WATER_BODIES`, the nearest first.
+    pub fn set_water_bodies(&mut self, feet: &[glam::Vec3]) {
+        self.wet_map_gpu.write_bodies(&self.ctx.queue, feet);
+    }
+
     /// ADR 0312: the water her ripples run on; its columns are read again only where `fresh`.
     pub fn set_ripples(&mut self, map: Option<&RippleMap>, fresh: bool) {
         self.ripples.set(map, fresh);
