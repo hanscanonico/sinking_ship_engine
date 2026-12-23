@@ -7,6 +7,9 @@ use sim::brawl_rules::BrawlRules;
 use sim::match_sim::MatchSim;
 use sim::player_state::PlayerBody;
 use sim::prop_state::PropBody;
+use sim::rect2::Rect2;
+use sim::ship_blocker::{BlockerShape, ShipBlocker};
+use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use sim::ship_prop::ShipProp;
 use sim::sim_event::{EventKind, SimEvent};
@@ -171,11 +174,15 @@ fn flow_sim(
 
 /// Flows through door, gash, sky and stair in m³/s.
 fn flowing_sim(seats: i32, depths: Vec3, flows: Vec<f64>, props: Vec<ShipProp>) -> MatchSim {
-    let mut layout = if props.is_empty() {
+    let layout = if props.is_empty() {
         deck::layout("flat_deck")
     } else {
         deck::crated(props, None)
     };
+    flowing_in(layout, seats, depths, flows)
+}
+
+fn flowing_in(mut layout: ShipLayout, seats: i32, depths: Vec3, flows: Vec<f64>) -> MatchSim {
     let built = Arc::new(structure());
     layout.structure = Some(Arc::clone(&built));
     let deck = layout.freeboard;
@@ -278,22 +285,61 @@ fn a_swimmer_leaves_a_stairs_hole_the_water_falls_through() {
     assert!(drawn > -10.2, "still drawn toward it, idle: {drawn}");
 }
 
+/// Metres seat 0 is sent back in the last of `seconds` pressing along x, by `way`.
+fn sent_back(sim: &mut MatchSim, way: f64, seconds: i32) -> f64 {
+    let press = sims::frame(0, Vec2::new(way, 0.0), 0, f64::NAN);
+    sims::step_frame(sim, press, (seconds - 1) * Ticks::RATE);
+    let mut back = 0.0;
+    for _ in 0..Ticks::RATE {
+        let was = sim.state.seats[0].pos.x;
+        sims::step_frame(sim, press, 1);
+        back += SimMath::max((was - sim.state.seats[0].pos.x) * way, 0.0);
+    }
+    assert_eq!(sim.state.seats[0].body, PlayerBody::Swimming);
+    back
+}
+
 #[test]
 fn a_swimmer_pressing_at_a_jet_it_cannot_swim_up_is_held_and_not_shaken() {
     let mut sim = flow_sim(1, Vec3::new(2.4, 1.0, 0.0), 10.0, 0.0, Vec::new(), 0.0);
     swim(&mut sim, 0, Vec3::new(8.5, 0.0, 0.0));
-    let into = sims::frame(0, Vec2::new(-1.0, 0.0), 0, f64::NAN);
-    sims::step_frame(&mut sim, into, 3 * Ticks::RATE);
-    let mut stirred = 0.0;
-    for _ in 0..Ticks::RATE {
-        let was = sim.state.seats[0].pos.x;
-        sims::step_frame(&mut sim, into, 1);
-        stirred += SimMath::max(sim.state.seats[0].pos.x - was, 0.0);
-    }
-    let player = &sim.state.seats[0];
-    assert_eq!(player.body, PlayerBody::Swimming);
-    assert!(player.pos.x > 2.0, "swum up the jet: {}", player.pos.x);
-    assert!(stirred < 0.05, "thrown back at its end: {stirred} m");
+    let back = sent_back(&mut sim, -1.0, 4);
+    let x = sim.state.seats[0].pos.x;
+    assert!(x > 2.0, "swum up the jet: {x}");
+    assert!(back < 0.05, "thrown back at its end: {back} m");
+}
+
+#[test]
+fn a_swimmer_that_cannot_leave_a_stairs_hole_is_held_at_its_edge_and_not_shaken() {
+    let drains = vec![0.0, 0.0, 0.0, 60.0];
+    let mut sim = flowing_sim(1, Vec3::new(2.4, 0.0, 1.0), drains, Vec::new());
+    swim(&mut sim, 0, Vec3::new(-7.5, 0.0, 0.0));
+    let back = sent_back(&mut sim, 1.0, 3);
+    let x = sim.state.seats[0].pos.x;
+    assert!((-7.3..-6.5).contains(&x), "at its edge: {x}");
+    assert!(back < 0.1, "thrown back over it: {back} m");
+}
+
+#[test]
+fn a_swimmer_held_by_what_lower_water_no_longer_lifts_it_over_is_not_shaken() {
+    // Over its top by the water aft, not by the water fore, a step on.
+    let mut layout = deck::layout("flat_deck");
+    let block = |from: f64, bottom: f64, top: f64| ShipBlocker {
+        shape: BlockerShape::Box,
+        area: Rect2::from_xywh(from, 1.0, 2.0, 3.0),
+        bottom,
+        top,
+        ..ShipBlocker::default()
+    };
+    // The second leaves no room to climb out onto the first.
+    layout.blockers.push(block(0.1, 0.0, 1.95));
+    layout.blockers.push(block(0.45, 2.7, 9.0));
+    let mut sim = flowing_in(layout, 1, Vec3::new(2.4, 1.0, 0.0), vec![0.0; 4]);
+    swim(&mut sim, 0, Vec3::new(-2.0, 0.0, 2.5));
+    let back = sent_back(&mut sim, 1.0, 3);
+    let x = sim.state.seats[0].pos.x;
+    assert!((-0.8..0.1).contains(&x), "come up to it: {x}");
+    assert!(back < 0.05, "thrown back from it: {back} m");
 }
 
 #[test]

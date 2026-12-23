@@ -22,7 +22,7 @@
 //! --cold                her shapes built by their first readers, on their ticks, not ahead
 //! --accept              this run's digests become the baseline's
 //! hard: non_finite left_world off_floor outside_hull knockouts unended panic leak replay
-//! soft: stuck hung eye_in_solid thrown lifted (ADR 0054, 0278, 0375). Exits 1 on a hard finding, or CHANGED unless --accept.
+//! soft: stuck hung eye_in_solid thrown lifted shaken (ADR 0054, 0278, 0375, 0409). Exits 1 on a hard finding, or CHANGED unless --accept.
 //! ```
 
 use bots::checks;
@@ -643,9 +643,55 @@ impl Outcome {
     }
 }
 
+const SHAKEN_TICKS: i32 = 60;
+/// Ways a seat turns back in `SHAKEN_TICKS`, each by `SHAKEN_BY` metres or more, that shake it.
+const SHAKEN_TURNS: i32 = 6;
+const SHAKEN_BY: f64 = 0.05;
+
+/// How a seat pressing one way goes back and forth along it.
+#[derive(Clone, Default)]
+struct Shake {
+    way: Vec2,
+    ticks: i32,
+    along: f64,
+    far: f64,
+    back: bool,
+    turns: i32,
+}
+
+impl Shake {
+    /// `moved` across its floor in a tick, pressing `wish`. True once in each window it shakes.
+    fn took(&mut self, moved: Vec2, wish: Vec2) -> bool {
+        let wish = wish.normalized();
+        if self.ticks == SHAKEN_TICKS || wish.dot(self.way) < 0.9 {
+            *self = Shake {
+                way: wish,
+                ..Shake::default()
+            };
+        }
+        if wish == Vec2::ZERO {
+            return false;
+        }
+
+        self.ticks += 1;
+        self.along += moved.dot(self.way);
+        let sign = if self.back { -1.0 } else { 1.0 };
+        self.far = sign * (self.far * sign).max(self.along * sign);
+        if (self.far - self.along).abs() < SHAKEN_BY {
+            return false;
+        }
+
+        self.back = !self.back;
+        self.far = self.along;
+        self.turns += 1;
+        self.turns == SHAKEN_TURNS
+    }
+}
+
 /// Per seat, the stuck window carried from tick to tick.
 #[derive(Clone)]
 struct Watch {
+    shake: Shake,
     /// Where the seat stood when the stuck window opened.
     anchor: Vec2,
     anchor_piece: i32,
@@ -664,6 +710,7 @@ struct Watch {
 impl Watch {
     fn new() -> Self {
         Watch {
+            shake: Shake::default(),
             anchor: Vec2::new(f64::NAN, f64::NAN),
             anchor_piece: -1,
             since: 0,
@@ -810,6 +857,28 @@ impl Checker {
                 };
                 let lifted = beyond_up(speed).min(beyond_up(p.vel)) - stair;
                 let stands = piece == p.piece && up == frame && moved && !climbs && !climbed;
+                let wish = match stands && !p.is_staggered() && !p.is_hanging() {
+                    true => p.last_move.to_vec2(),
+                    false => Vec2::ZERO,
+                };
+                if w.shake.took(across(p.pos - was), wish) {
+                    let near = nearest(p);
+                    let way = w.shake.way;
+                    out.add(Finding {
+                        kind: "shaken",
+                        hard: false,
+                        tick,
+                        seat,
+                        detail: format!(
+                            "back and forth {SHAKEN_TURNS} times in {} ticks pressing ({:.2}, {:.2}); {body:?}, \
+                             nearest seat {near:.2} m, frame {frame}; {}",
+                            w.shake.ticks,
+                            way.x,
+                            way.y,
+                            checks::place(&sim.config, p)
+                        ),
+                    });
+                }
                 if stands && lifted > rules.step_height + 0.01 {
                     let near = nearest(p);
                     let way = if rise > 0.0 { "up" } else { "down" };
