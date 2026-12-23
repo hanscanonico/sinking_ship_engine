@@ -2,7 +2,7 @@
 
 use crate::her_frame::Placed;
 use crate::match_loop::Seen;
-use drawing::far_cull;
+use drawing::{far_cull, struck_hand};
 use glam::{Mat4, Vec3};
 use shoal_render::DrawItem;
 use sim::ship_layout::ShipLayout;
@@ -26,6 +26,7 @@ pub struct LooseFurniture {
     layout: Arc<ShipLayout>,
     items: Vec<DrawItem>,
     pieces: Vec<Piece>,
+    hands: struck_hand::Hands,
 }
 
 fn props(seen: &Seen) -> Option<Arc<Vec<Arc<Snapshot>>>> {
@@ -57,6 +58,7 @@ impl LooseFurniture {
             layout: Arc::clone(layout),
             items: loose.into_iter().map(|(_, item)| item).collect(),
             pieces,
+            hands: struck_hand::Hands::default(),
         }
     }
 
@@ -73,6 +75,8 @@ impl LooseFurniture {
         let time = at.game.map_or(0.0, |game| {
             drawing::loose_view::time_of(&game.then.snapshot, &game.now.snapshot, game.alpha)
         });
+        let seats = (at.game).map_or(&[][..], |game| struck_hand::seats(&game.then.snapshot));
+        let hands = &mut self.hands;
         for piece in &mut self.pieces {
             let prop = &self.layout.props[piece.prop];
             let home = drawing::axes::point(prop.pos);
@@ -90,8 +94,10 @@ impl LooseFurniture {
                         Some(rested) => (rested.x, rested.moved),
                         None => {
                             piece.rested = None;
+                            let else_hand = struck_hand::by_index(piece.prop);
+                            let hand = hands.of(piece.prop, prop.pos, (was, is), seats, else_hand);
                             let stood = drawing::loose_view::furniture_moved(
-                                prop, piece.prop, was, is, *alpha, time,
+                                prop, hand, was, is, *alpha, time,
                             );
                             let Some((pos, moved)) = stood else {
                                 continue;
