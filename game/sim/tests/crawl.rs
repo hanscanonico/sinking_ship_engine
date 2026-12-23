@@ -8,6 +8,7 @@ use common::{bots, deck, sims};
 use indexmap::IndexMap;
 use sim::player_state::{PlayerBody, PlayerState};
 use sim::rect2::Rect2;
+use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_platform::ShipPlatform;
 use sim::sim_math::SimMath;
 use sim::surfaces::Surfaces;
@@ -184,6 +185,49 @@ fn no_body_goes_under_a_ceiling_lower_than_crawl_height() {
         rules.body_height,
         "standing outside it"
     );
+}
+
+/// A ledge 2 m over the deck, x -1…0, and what hangs 1.3 m over it and well past its edge.
+fn crawls_off_the_ledge(overhead: fn(&mut ShipLayout, Rect2)) {
+    let mut layout = deck::layout("flat_deck");
+    let ledge = Rect2::new(Vec2::new(-1.0, -2.0), Vec2::new(1.0, 4.0));
+    layout.platforms.push(roof("ledge", ledge, 2.0));
+    let over = Rect2::new(Vec2::new(-1.5, -3.0), Vec2::new(4.5, 6.0));
+    overhead(&mut layout, over);
+    let mut sim = sims::sim(1, None, Some(layout));
+    sims::place(&mut sim, 0, Vec3::new(-0.6, 2.0, 0.0), 0.0);
+    let toward_bow = sims::frame(0, Vec2::RIGHT, 0, f64::NAN);
+    let mut furthest = -0.6;
+    for _ in 0..2 * Ticks::RATE {
+        sims::step_frame(&mut sim, toward_bow, 1);
+        let at = sim.state.seats[0].pos;
+        assert!(at.x >= furthest - 0.001, "put back at {at:?}");
+        furthest = at.x;
+    }
+
+    let walker = &sim.state.seats[0];
+    assert!(walker.pos.y < 0.01, "on the deck below: {:?}", walker.pos);
+}
+
+#[test]
+fn a_body_crawling_off_a_ledge_is_not_put_back_by_the_wall_it_is_under() {
+    crawls_off_the_ledge(|layout, area| {
+        layout.blockers.push(ShipBlocker {
+            shape: BlockerShape::Box,
+            area,
+            bottom: 3.3,
+            top: 5.0,
+            ..ShipBlocker::default()
+        });
+    });
+}
+
+#[test]
+fn a_body_crawling_off_a_ledge_is_not_put_back_by_the_deck_it_is_under() {
+    crawls_off_the_ledge(|layout, area| {
+        let height = 3.3 + layout.deck_thickness;
+        layout.platforms.push(roof("over", area, height));
+    });
 }
 
 #[test]

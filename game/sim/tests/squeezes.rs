@@ -8,8 +8,11 @@ use sim::surfaces::RailBody;
 use std::sync::Arc;
 
 use common::{deck, sims};
+use sim::body_hold::BodyHold;
 use sim::match_sim::MatchSim;
+use sim::movement::Movement;
 use sim::player_state::PlayerBody;
+use sim::prop_state::PropState;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_platform::ShipPlatform;
 use sim::ship_railing::ShipRailing;
@@ -318,6 +321,33 @@ fn a_body_wedged_beside_a_stair_rests_there() {
     assert_eq!(stirred(deck::rules().corner_rest), 0.0, "still");
     let shaken = stirred(0.045);
     assert!(shaken > 0.1, "thrown back over and over: {shaken}");
+}
+
+#[test]
+fn a_wall_a_box_presses_a_body_at_puts_it_in_no_railing() {
+    let rules = Arc::new(deck::rules());
+    let sim = sim(strip_layout());
+    let start = Vec3::new(-2.0, 0.0, STRIP - rules.body_radius);
+    let mut player = sim.state.seats[0].clone();
+    player.body = PlayerBody::Grounded;
+    player.surface = 1;
+    player.pos = start;
+    let half = Vec2::new(0.3, 0.3);
+    let mut pressing = PropState::new(0);
+    pressing.pos = start - Vec3::new(0.7, 0.0, 0.0);
+    let surfaces = sim.surfaces.borrow();
+    let reach = rules.body_radius;
+    let most = Movement::PART_STEP;
+    BodyHold::walled(
+        &surfaces,
+        &rules,
+        &mut player,
+        &mut pressing,
+        (half, reach),
+        most,
+    );
+    let off = (player.pos - start).length();
+    assert!(off < PRESSED, "put {off} m off the railing it stood at");
 }
 
 /// A deck 2 m over another, ending at x = 0 over it.

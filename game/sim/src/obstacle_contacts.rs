@@ -73,6 +73,7 @@ fn gather(
         bevel,
         up,
         awash,
+        low: crawled,
     }: Foot,
     mut contacts_found: Option<&mut Vec<Contact>>,
 ) -> bool {
@@ -150,6 +151,12 @@ fn gather(
         let blocker = s.blocker_ref(surface);
         let contact;
         if blocker.shape == BlockerShape::Box {
+            // Off a ledge it crawled along, no floor is under it: what it is in under lets it fall.
+            let nearest = point.clamp(blocker.area.position, blocker.area.end());
+            if nearest == point && bottoms[index] >= feet + crawled && !rails(s, surface, stair) {
+                continue;
+            }
+
             // On a stair a box clears a top by the stair's height at the top, as its middle does.
             let hers = point.clamp(blocker.area.position, blocker.area.end());
             let stepped = along(s, stair, hers, feet) + step;
