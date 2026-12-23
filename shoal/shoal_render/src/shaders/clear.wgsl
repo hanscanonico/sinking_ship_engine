@@ -584,8 +584,9 @@ const AIR_SPARES: f32 = 0.9;
 const FOAM_SPARES: f32 = 0.8;
 const AIR_HUE: vec3<f32> = vec3<f32>(0.032, 0.054, 0.049);
 const AIR_BEATEN: vec2<f32> = vec2<f32>(0.1, 0.6);
-const AIR_FAST: vec2<f32> = vec2<f32>(0.3, 1.2);
-const AIR_DEEP: vec2<f32> = vec2<f32>(0.08, 0.35);
+const AIR_FAST: vec2<f32> = vec2<f32>(0.1, 0.9);
+const AIR_DEEP: vec2<f32> = vec2<f32>(0.02, 0.14);
+const AIR_THIN: vec2<f32> = vec2<f32>(3.0, 0.3);
 // Its hue from where it is thinnest to thickest: one all over is paint.
 const AIR_PALES: vec2<f32> = vec2<f32>(0.65, 1.35);
 // Metres its thicker drifts are across, and how far they part from its mean: more is holes.
@@ -1342,7 +1343,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let stands = dot(touch.xyz, touch.xyz) * (1.0 - smoothstep(0.5, 0.8, abs(touch.y)));
     let walled = max(murky, smoothstep(0.0, 0.5, face.air)) * stands * (1.0 - smoothstep(0.5 * TOUCH_SEEN, 0.95 * TOUCH_SEEN, distance(i.world, straight.xyz)));
     thick += SILT_AT_WALLS * walled;
-    var hides = AIR_HIDES * face.air;
+    // Thin water is beaten through to the floor: by the metre alone it is glass beside a torrent.
+    var hides = AIR_HIDES * face.air * (1.0 + AIR_THIN.x * exp(-thick / AIR_THIN.y));
     if (field) { face.milk = min(face.milk, mix(1.0, HALO_FOULED, murky)); }
     // Whoever is in it is still to be seen, whatever it hides of the floor.
     if (field && hides + face.white + face.milk > 0.0 && behind.w > 0.5) {
