@@ -11,6 +11,9 @@ follows it tick by tick (each seat's goal and next leg, her cargo, the bonuses a
 A seat is thrown by what a tick moves it beyond its own way, the way its speed gives: that
 way cut short by a wall, or turned along one, is not thrown however fast the seat went (a
 shoved seat stopped by a wall; ADR 0324).
+It is measured across the floor the seat stands by, on her side too, and a climb is allowed its
+stride at a walk (ADR 0366: counts from before it are not comparable). A move up or down is not
+counted.
 
 A thrown finding says what to sort a whole run by, in `soak-out/report.json`: how far beyond
 its speed, its body before and after (`Swimming to Swimming`), the nearest seat (under 1.2 m:
