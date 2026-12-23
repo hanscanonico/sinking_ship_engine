@@ -7,7 +7,8 @@ with the reason on stderr and exit 2: a shell command whose inline script (`pyth
 `python -c "..."`, perl, node, ruby) writes a `.rs` or `.wgsl` file, and a shell redirect (`>`,
 `>>`) into one. A script whose every write is to a path it spells out is judged by those paths; any
 other (a helper that writes, a joined path) by whether a string in it is a source's path (or a list of them), not by
-prose that mentions one. A copy under a scratch folder (`SCRATCH`) is no source. A command holding
+prose that mentions one. A copy under a scratch folder (`SCRATCH`), reached by its path or by a `cd`
+before it, is no source. A command holding
 `SCRIPTED_EDIT_OK=1` passes: for one change over many files (a rename) that Edit would take a call
 a file for.
 
@@ -34,6 +35,8 @@ PATHS = re.compile(r"['\"]\s*((?:[^\s'\"]*\.\w+\s+)*[^\s'\"]*\.\w+)\s*(?=['\"])"
 REDIRECT_INTO = re.compile(r"(?<![<\d&])>{1,2}\s*['\"]?([^\s;&|'\"]+\.(?:rs|wgsl))(?![\w.])")
 # Where copies and builds lie: the system's temporary folder, `target/`, `contacts-out/` and its like.
 SCRATCH = re.compile(r"(?:^|/)(?:tmp|temp|scratchpad|target|[\w-]+-out)/", re.I)
+CD = re.compile(r"(?:^|[;&(\n])\s*cd\s+(\"[^\"]*\"|'[^']*'|[^\s;&|()]+)")
+RELATIVE = re.compile(r"(?![/\\~$]|[A-Za-z]:)(?!.*\.\.)")
 SHELL_VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 # A write whose file is a string or a name: `open(p, 'w')`, `Path("a.md").write_text(`.
 PLACE = r"[rbuf]?(\"[^\"\n]*\"|'[^'\n]*'|[A-Za-z_]\w*)"
@@ -44,12 +47,13 @@ PLACED_WRITES = (
 
 
 def scripts(command):
-    """The inline programs a command line hands an interpreter: here-documents and -c strings."""
-    found = [m.group(1)[1:-1] for m in INLINE.finditer(command)]
+    """The inline programs a command line hands an interpreter (here-documents and -c strings),
+    each with the command before it."""
+    found = [(command[: m.start()], m.group(1)[1:-1]) for m in INLINE.finditer(command)]
     lines = command.split("\n")
     i = 0
     while i < len(lines):
-        line = lines[i]
+        line, before = lines[i], lines[:i]
         match = HEREDOC.search(line)
         i += 1
         if not match:
@@ -60,7 +64,7 @@ def scripts(command):
             i += 1
         i += 1
         if INTERPRETERS.search(line[: match.start()]):
-            found.append("\n".join(body))
+            found.append(("\n".join([*before, line[: match.start()]]), "\n".join(body)))
     return found
 
 
@@ -91,17 +95,34 @@ def written_places(script):
     return places
 
 
-def is_a_source(path):
-    return bool(SOURCE.search(path)) and not SCRATCH.search(path.replace("\\", "/"))
+def is_a_source(path, folder=""):
+    """Whether `path`, written from `folder`, is a source of the game's."""
+    whole = f"{folder}/{path}" if RELATIVE.match(path) else path
+    return bool(SOURCE.search(path)) and not SCRATCH.search(whole.replace("\\", "/"))
 
 
-def writes_a_source(script):
+def folder_after(before):
+    """Where the shell stands after the command `before`, by the `cd`s it spells out; "" untold."""
+    line, folder = without_heredoc_bodies(before), ""
+    # A closed subshell's `cd` ends with it.
+    while (shorter := re.sub(r"\([^()]*\)", "", line)) != line:
+        line = shorter
+    for target in CD.findall(line):
+        to = spelt_out(target.strip("\"'"), before)
+        folder = f"{folder}/{to}" if RELATIVE.match(to) else to
+    return "" if ".." in folder else folder
+
+
+def writes_a_source(script, folder):
     if not (WRITES.search(script) and SOURCE.search(script)):
         return False
     places = written_places(script)
     if places is None:
         places = [path for paths in PATHS.findall(script) for path in paths.split()]
-    return any(is_a_source(place) for place in places)
+        folder = ""
+    if "chdir" in script:
+        folder = ""
+    return any(is_a_source(place, folder) for place in places)
 
 
 def spelt_out(path, command):
@@ -134,12 +155,13 @@ def refusal(event):
     command = (event.get("tool_input") or {}).get("command") or ""
     if ESCAPE in command:
         return None
-    for script in scripts(command):
-        if writes_a_source(script):
+    for before, script in scripts(command):
+        if writes_a_source(script, folder_after(before)):
             return "an inline script writing a .rs or .wgsl file"
     line = without_heredoc_bodies(command)
-    for target in REDIRECT_INTO.findall(line):
-        if is_a_source(spelt_out(target, line)):
+    for match in REDIRECT_INTO.finditer(line):
+        target = match.group(1)
+        if is_a_source(spelt_out(target, line), folder_after(line[: match.start()])):
             return f"a shell redirect into `{target}`"
     return None
 

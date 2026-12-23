@@ -147,12 +147,14 @@ SHOTS = [
 # The game's exit code when another GPU process holds the lock (ADR 0070), and how long a shot
 # waits for it, looking again every GPU_AGAIN seconds: another session's shots, not a failure.
 GPU_HELD, GPU_WAIT, GPU_AGAIN = 3, 900, 5
+waits = []  # s: how long each launch waited for its place
 
 
 def launched(exe, args, timeout):
     """The game run to its end, once the GPU has a place for it."""
     started = time.time()
     while True:
+        waited = time.time() - started
         run = subprocess.run(
             [exe, *args],
             cwd=ROOT,
@@ -164,7 +166,11 @@ def launched(exe, args, timeout):
             timeout=timeout,
         )
         if run.returncode != GPU_HELD or time.time() - started > GPU_WAIT:
+            waits.append(waited)
             return run
+        if waited < GPU_AGAIN:
+            why = (run.stdout + run.stderr).strip().splitlines()[-1:]
+            print("waiting for a place on the GPU:", *why, flush=True)
         time.sleep(GPU_AGAIN)
 
 
@@ -573,6 +579,8 @@ def main():
         lines += ["", "## Changed", "", *(f"- {d.strip()}" for d in details)]
     with open(os.path.join(args.out, "report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
+    if sum(waits) >= GPU_AGAIN:
+        print(f"waited {sum(waits):.0f} s in all for a place on the GPU")
     if failed:
         print(f"looks: FAILED {failed} of {len(shots)}")
         return 1
