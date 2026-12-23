@@ -1,5 +1,6 @@
 //! A room's kind: by its name when that says, else by its machinery, else by shape and place.
 
+use crate::furniture_kind::FurnitureKind;
 use crate::room_kind::RoomKind;
 use crate::room_walls;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
@@ -109,6 +110,7 @@ const WORDS: &[(&str, RoomKind)] = &[
     ("hold", RoomKind::Hold),
     ("baggage", RoomKind::Hold),
     ("mail room", RoomKind::Hold),
+    ("specie room", RoomKind::Hold),
     ("wheelhouse", RoomKind::Helm),
     ("pilothouse", RoomKind::Helm),
     ("corridor", RoomKind::Passage),
@@ -118,6 +120,7 @@ const WORDS: &[(&str, RoomKind)] = &[
     ("boiler", RoomKind::Boiler),
     ("bath", RoomKind::Bath),
     ("court", RoomKind::Squash),
+    ("lobby", RoomKind::Passage),
 ];
 
 /// A narrow room is a passage with 2+ `doorways`, else a cuddy; with none given, a passage.
@@ -132,6 +135,7 @@ pub fn of(
             b.shape == BlockerShape::Box
                 && !room_walls::is_wall(b)
                 && b.top - b.bottom > FURNITURE_HEIGHT
+                && FurnitureKind::named(&b.name).is_none()
         })
         .collect();
 
@@ -189,6 +193,7 @@ pub enum Says {
     Coal,
     Sails,
     Mail,
+    Baggage,
     Bosun,
     Stokehold,
     Mess,
@@ -208,6 +213,13 @@ pub enum Says {
     Switchboard,
     Cold,
     Meat,
+    Bread,
+    Lamps,
+    Paint,
+    Drink,
+    Hospital,
+    Jars,
+    Carpenter,
 }
 
 impl Says {
@@ -229,9 +241,10 @@ impl Says {
             Says::SwimmingBath => &["swimming"],
             Says::Gallery => &["gallery"],
             Says::Fish => &["fish"],
-            Says::Coal => &["coal", "bunker"],
+            Says::Coal => &["coal", "coke", "bunker"],
             Says::Sails => &["sail"],
             Says::Mail => &["mail", "baggage"],
+            Says::Baggage => &["baggage"],
             Says::Bosun => &["bosun"],
             Says::Stokehold => &["stokehold"],
             Says::Mess => &["mess"],
@@ -264,7 +277,7 @@ impl Says {
             Says::Wheelhouse => &["wheelhouse", "pilothouse"],
             Says::Bridge => &["wheelhouse", "pilothouse"],
             // Where her people wash: dressed as a washroom (`room_dressing`).
-            Says::Washing => &["lavatory", "w.c.", "wash place"],
+            Says::Washing => &["lavatory", "w.c.", "wash place", "room marked l"],
             // Stores her galleys draw on, kept as service rooms: stowed as a hold is (ADR 0256).
             Says::Provisions => &[
                 "vegetable store",
@@ -305,7 +318,35 @@ impl Says {
                 "refrigerated",
             ],
             // Hung from rails on hooks, not stowed (ADR 0267).
-            Says::Meat => &["beef", "mutton", "meat", "poultry", "bacon"],
+            Says::Meat => &[
+                "beef",
+                "mutton",
+                "meat",
+                "poultry",
+                "bacon",
+                "thawing",
+                "butcher's shop",
+            ],
+            Says::Bread => &["bread", "bake"],
+            Says::Lamps => &["lamp", "electrical"],
+            // Kept in cans and drums: her paint, her engineers' oil.
+            Says::Paint => &["paint", "engineers' store"],
+            Says::Drink => &["champagne", "mineral water", "wine", "spirit"],
+            Says::Hospital => &["hospital"],
+            Says::Carpenter => &["carpenter's shop"],
+            // Food, physic or a photographer's bottles: what a shelf of jars belongs to.
+            Says::Jars => &[
+                "pantry",
+                "servery",
+                "surgery",
+                "scullery",
+                "darkroom",
+                "bake",
+                "bread",
+                "larder",
+                "vegetable",
+                "store",
+            ],
         }
     }
 }
@@ -313,6 +354,30 @@ impl Says {
 /// A parlour suite's rooms are; the captain's sitting room is not.
 pub(crate) fn is_first_class(name: &str) -> bool {
     says(name, Says::FirstClass) || says(name, Says::Parlour) || name == "sitting room"
+}
+
+/// Where she serves drink: "bar" by itself, so no barber's shop, and not where its men sleep.
+pub(crate) fn is_bar(name: &str) -> bool {
+    let named = name.to_lowercase();
+    let mut words = named.split(|letter: char| !letter.is_alphanumeric());
+    words.any(|word| word == "bar") && !says(name, Says::Crew)
+}
+
+/// A room's name without its whereabouts: "…, D deck aft of O" and "…, D deck" are one name.
+pub(crate) fn plain_name(name: &str) -> &str {
+    name.split(',').next().unwrap_or(name)
+}
+
+/// Rooms a body would shut itself into: a cabin, a bathroom, a lavatory, a dormitory.
+pub fn wants_a_door(room: &ShipRoom, kind: RoomKind) -> bool {
+    match kind {
+        RoomKind::Cabin | RoomKind::Berths => true,
+        RoomKind::Bath => {
+            !says(&room.name, Says::SwimmingBath) && !says(&room.name, Says::TurkishBath)
+        }
+        RoomKind::Service => says(&room.name, Says::Washing),
+        _ => false,
+    }
 }
 
 /// "officers' lavatory" is no office: the word is cut before the name is read.

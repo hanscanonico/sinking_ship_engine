@@ -22,6 +22,8 @@ no deeper than given; a part on a deck lies on Z = 0. Sizes beside each (L along
   plummer_block    a plummer block under the shaft, its cap round it, an oil cup on that (0.35 by
                    0.45, 0.85)
   shaft_coupling   a coupling's flanges, bolted, round the shaft (its axis at the pivot)
+  shaft_end        the plate that closes a shaft's run (0.45 wide, 0.85 high, its foot on Z = 0),
+                   flanged round, and on it, outward (+X), the box its shaft ends in, bolted
   steering_engine  the steering engine: its casing, twin cylinders lagged and banded, a handwheel on
                    its forward face (+X), and on its top the rudder's head and its toothed quadrant
                    (0.8 by 1.6, 1.25)
@@ -443,6 +445,53 @@ def shaft_coupling(at):
             nut = nut_on((0.0, 0.0, 0.0), 0.03, 0.006, "X")
             way = Matrix.Identity(4) if side > 0 else Matrix.Rotation(math.pi, 4, "Z")
             bright.append(move(nut, matrix=Matrix.Translation((side * 0.044, y, z)) @ way))
+    mesh(owner, "Bright", join(*bright), 40.0)
+    return owner
+
+
+def shaft_end(at):
+    owner = part("shaft_end", at)
+    deep, high = 0.45, 0.85
+    axis = high - SHAFT_AXIS
+    half = deep / 2
+    iron = [slab(0.0, 0.014, -half, half, 0.13, high, 0.003)]
+    # An angle round the plate's edge, riveted; the plate's foot stands on two stools.
+    for side in (-1, 1):
+        iron.append(
+            slab(0.014, 0.024, *sorted((side * half, side * (half - 0.05))), 0.13, high, 0.003)
+        )
+        iron.append(
+            slab(-0.05, 0.05, *sorted((side * half, side * (half - 0.07))), 0.0, 0.13, 0.006)
+        )
+        for z in (0.19, 0.3, 0.41):
+            iron.append(rivet((0.024, side * (half - 0.025), z), 0.009, "X"))
+    for z in (0.13, high - 0.05):
+        iron.append(slab(0.014, 0.024, -half + 0.05, half - 0.05, z, z + 0.05, 0.003))
+    # The box: a flange on the plate, its barrel, a gland run down on studs, a domed cover.
+    barrel = [
+        (0.205, 0.024),
+        (0.208, 0.028),
+        (0.208, 0.042),
+        (0.203, 0.047),
+        (0.176, 0.049),
+        (0.17, 0.056),
+        (0.17, 0.12),
+        (0.175, 0.126),
+        (0.192, 0.128),
+        (0.196, 0.133),
+        (0.196, 0.152),
+        (0.191, 0.158),
+        (0.15, 0.161),
+        (0.09, 0.172),
+        (0.0, 0.178),
+    ]
+    iron.append(move(lathe(barrel, 40, "X"), (0.0, 0.0, axis)))
+    bright = []
+    for k in range(10):
+        angle = 2 * math.pi * (k + 0.5) / 10
+        y, z = 0.173 * math.cos(angle), 0.173 * math.sin(angle)
+        bright.append(move(nut_on((0.0, 0.0, 0.0), 0.028, 0.008, "X"), (0.156, y, axis + z)))
+    mesh(owner, "Iron", join(*iron), 40.0)
     mesh(owner, "Bright", join(*bright), 40.0)
     return owner
 
@@ -984,6 +1033,7 @@ places = (
     (shaft_run, (5.0, 0.0, 0.0)),
     (plummer_block, (5.0, 0.0, 0.0)),
     (shaft_coupling, tuple(Vector((5.5, 0.0, 0.85 - SHAFT_AXIS)))),
+    (shaft_end, (6.1, 0.0, 0.0)),
     (steering_engine, (7.5, 0.0, 0.0)),
     (chain_bin, (10.0, 0.0, 0.0)),
     (tank_body, (13.0, 0.0, 0.0)),

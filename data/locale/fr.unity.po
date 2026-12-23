@@ -565,6 +565,9 @@ msgstr "chambre des troisièmes mécaniciens adjoints"
 msgid "attendant's room"
 msgstr "chambre du garçon de service"
 
+msgid "attendant's lobby"
+msgstr "antichambre du garçon de service"
+
 msgid "bacon"
 msgstr "lard"
 
@@ -847,6 +850,9 @@ msgstr "cabine du cinquième lieutenant"
 msgid "firemen's W.C.s"
 msgstr "W.-C. des chauffeurs"
 
+msgid "firemen's ladderway"
+msgstr "échelle des chauffeurs"
+
 msgid "firemen's mess"
 msgstr "réfectoire des chauffeurs"
 
@@ -1122,6 +1128,9 @@ msgstr "coursive des officiers"
 
 msgid "officers' lavatory"
 msgstr "toilettes des officiers"
+
+msgid "officers' wash place"
+msgstr "lavabos des officiers"
 
 msgid "officers' mess"
 msgstr "carré des officiers"

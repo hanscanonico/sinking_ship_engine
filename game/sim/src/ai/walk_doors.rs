@@ -291,22 +291,19 @@ impl WalkDoors {
         Self::NONE
     }
 
-    /// Per run of one zone outside (a stair splits it), from `from`: its zone, then its offsets.
+    /// Per run of one zone outside (a stair splits it) and one piece inside: its zone, its offsets.
     fn lanes(&self, graph: &WalkGraph, room: i32, door: &ship_room::Door, at: usize) -> Vec<f64> {
         let floor_height = self.layout.rooms[room as usize].floor_height;
         let steps = SimMath::floor_to_int(
             SimMath::max((door.width() * 0.5) - self.radius, 0.0) / WayThrough::STRIDE,
         );
+        let pieces = self.pieces.as_ref().expect("the graph's pieces").borrow();
         let mut onto = Vec::new();
         for index in -steps..steps + 1 {
-            onto.push(self.onto(
-                graph,
-                room,
-                door,
-                at,
-                index as f64 * WayThrough::STRIDE,
-                floor_height,
-            ));
+            let off = index as f64 * WayThrough::STRIDE;
+            let on_line = WayThrough::across(door, off, floor_height);
+            let mine = pieces.zone_in(room, Vec2::new(on_line.x, on_line.z), -door.outward);
+            onto.push((self.onto(graph, room, door, at, off, floor_height), mine));
         }
 
         let mut lanes = Vec::new();
@@ -318,8 +315,9 @@ impl WalkDoors {
                 continue;
             }
 
-            let zone = onto[first];
-            if zone != Self::ON_A_RAMP && zone != Self::NONE && graph.room_of(zone) != room {
+            let (zone, mine) = onto[first];
+            let leads = zone != Self::ON_A_RAMP && zone != Self::NONE && mine != Self::NONE;
+            if leads && graph.room_of(zone) != room {
                 let low = if first == 0 {
                     -half
                 } else {

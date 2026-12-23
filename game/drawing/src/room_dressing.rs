@@ -40,8 +40,19 @@ const PARTS: [&str; 4] = [MIRROR, PICTURE, COAT, NOTICES];
 pub(crate) const MIRROR_SCALE: f32 = 0.5;
 pub(crate) const MIRROR_MIDDLE: f64 = 1.6;
 pub(crate) const BARBERS_MIRROR: f32 = 0.6;
-/// A basin's middle is this far off its wall at most.
-const BASIN_OFF: f64 = 0.4;
+/// A basin's or a bench's middle is this far off its wall at most.
+const PIECE_OFF: f64 = 0.4;
+
+pub const TOWEL_RAIL: &str = "towel_rail";
+pub const TOOL_BOARD: &str = "tool_board";
+
+/// As made in tools/models/workrooms.py, their pivots at the foot.
+pub const TOWEL_HALF: f64 = 0.31;
+pub const TOWEL_TOP: f64 = 0.62;
+pub const TOOLS_HALF: f64 = 0.5;
+pub const TOOLS_TOP: f64 = 0.7;
+const TOWEL_FOOT: f64 = 0.7;
+const TOOLS_FOOT: f64 = 1.15;
 
 /// Its board over a head's height.
 pub(crate) const SHELF_FOOT: f64 = 1.6;
@@ -106,16 +117,21 @@ pub fn placements(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Dressed {
-    /// A mess, a bar, a sitting room.
+    /// Where her people eat: their notices and their coats.
     Mess,
+    /// A sitting room: pictures and a glass, no notice and no seaman's coat (ADR 0412).
+    Sitting,
+    Bar,
     /// A bathroom or a lavatory.
     Washroom,
-    /// A store, a pantry, a shop.
+    /// Where jars stand on a shelf: a pantry, a surgery, a store.
     Store,
     /// A crew's or an officer's cabin.
     Cabin,
     /// A barber's shop: a mirror over each basin.
     Barber,
+    /// Tools on a board over each bench.
+    Workshop,
     /// Her main switchboard's platform: its panels side by side down its longest clear wall.
     Switchboard,
 }
@@ -132,7 +148,10 @@ pub fn dressed(kind: RoomKind, room: &ShipRoom) -> Option<Dressed> {
     let name = room.name.as_str();
     let says = |what| room_kinds::says(name, what);
     match kind {
-        RoomKind::Saloon => Some(Dressed::Mess),
+        RoomKind::Saloon if room_kinds::is_bar(name) => Some(Dressed::Bar),
+        RoomKind::Saloon if says(Says::Mess) => Some(Dressed::Mess),
+        RoomKind::Saloon if says(Says::Promenade) => None,
+        RoomKind::Saloon => Some(Dressed::Sitting),
         RoomKind::Bath if !says(Says::TurkishBath) && !says(Says::SwimmingBath) => {
             Some(Dressed::Washroom)
         }
@@ -145,10 +164,14 @@ pub fn dressed(kind: RoomKind, room: &ShipRoom) -> Option<Dressed> {
                 None
             } else if says(Says::Washing) {
                 Some(Dressed::Washroom)
-            } else if name.to_lowercase().contains("barber") {
+            } else if says(Says::Barber) {
                 Some(Dressed::Barber)
-            } else {
+            } else if says(Says::Workshop) || says(Says::Carpenter) {
+                Some(Dressed::Workshop)
+            } else if says(Says::Jars) {
                 Some(Dressed::Store)
+            } else {
+                None
             }
         }
         RoomKind::Cabin if !says(Says::Stateroom) => Some(Dressed::Cabin),
@@ -190,32 +213,40 @@ fn notices() -> WallPart {
     }
 }
 
-fn mirror() -> WallPart {
-    let scale = MIRROR_SCALE as f64;
+/// Its foot over a basin's splashback.
+fn mirror(scale: f32) -> WallPart {
+    let by = f64::from(scale);
     let below = crate::public_fittings::MIRROR_HEIGHT - crate::public_fittings::MIRROR_LOW;
     let above = crate::public_fittings::MIRROR_TOP - crate::public_fittings::MIRROR_HEIGHT;
     WallPart {
         part: MIRROR,
         height: MIRROR_MIDDLE,
-        half: crate::public_fittings::MIRROR_HALF * scale,
-        low: MIRROR_MIDDLE - below * scale,
-        high: MIRROR_MIDDLE + above * scale,
-        scale: GVec3::splat(MIRROR_SCALE),
+        half: crate::public_fittings::MIRROR_HALF * by,
+        low: MIRROR_MIDDLE - below * by,
+        high: MIRROR_MIDDLE + above * by,
+        scale: GVec3::splat(scale),
     }
 }
 
-/// Its foot over a basin's splashback.
-fn barbers_mirror() -> WallPart {
-    let scale = BARBERS_MIRROR as f64;
-    let below = crate::public_fittings::MIRROR_HEIGHT - crate::public_fittings::MIRROR_LOW;
-    let above = crate::public_fittings::MIRROR_TOP - crate::public_fittings::MIRROR_HEIGHT;
+fn towels() -> WallPart {
     WallPart {
-        part: MIRROR,
-        height: MIRROR_MIDDLE,
-        half: crate::public_fittings::MIRROR_HALF * scale,
-        low: MIRROR_MIDDLE - below * scale,
-        high: MIRROR_MIDDLE + above * scale,
-        scale: GVec3::splat(BARBERS_MIRROR),
+        part: TOWEL_RAIL,
+        height: TOWEL_FOOT,
+        half: TOWEL_HALF,
+        low: TOWEL_FOOT,
+        high: TOWEL_FOOT + TOWEL_TOP,
+        scale: GVec3::ONE,
+    }
+}
+
+fn tools() -> WallPart {
+    WallPart {
+        part: TOOL_BOARD,
+        height: TOOLS_FOOT,
+        half: TOOLS_HALF,
+        low: TOOLS_FOOT,
+        high: TOOLS_FOOT + TOOLS_TOP,
+        scale: GVec3::ONE,
     }
 }
 
@@ -297,9 +328,20 @@ impl PlainRooms<'_> {
                     self.hang(room, picture(), 2, &glass);
                     self.hang(room, coat(), 1, &glass);
                 }
+                Dressed::Sitting => {
+                    self.hang(room, mirror(BARBERS_MIRROR), 1, &glass);
+                    self.hang(room, picture(), 3, &glass);
+                }
+                Dressed::Bar => {
+                    self.hang(room, shelf(), 2, &glass);
+                    self.hang(room, picture(), 1, &glass);
+                }
                 Dressed::Washroom => {
-                    self.hang(room, mirror(), 1, &glass);
-                    self.hang(room, coat(), 1, &glass);
+                    let basin = FurnitureKind::WashBasin;
+                    if self.hang_over(basin, mirror(MIRROR_SCALE), room, &glass) == 0 {
+                        self.hang(room, mirror(MIRROR_SCALE), 1, &glass);
+                    }
+                    self.hang(room, towels(), 1, &glass);
                 }
                 Dressed::Store => {
                     self.hang(room, shelf(), 2, &glass);
@@ -309,34 +351,45 @@ impl PlainRooms<'_> {
                     self.hang(room, coat(), 1, &glass);
                 }
                 Dressed::Barber => {
-                    self.mirrors_over_basins(room, &glass);
+                    let basin = FurnitureKind::WashBasin;
+                    self.hang_over(basin, mirror(BARBERS_MIRROR), room, &glass);
                     self.hang(room, shelf(), 1, &glass);
-                    self.hang(room, coat(), 1, &glass);
+                    self.hang(room, towels(), 1, &glass);
+                }
+                Dressed::Workshop => {
+                    self.hang_over(FurnitureKind::WorkBench, tools(), room, &glass);
                 }
                 Dressed::Switchboard => self.switchboard(room, &glass),
             }
         }
     }
 
-    /// A glass before each chair: over every basin that stands against one of the room's walls.
-    fn mirrors_over_basins(&mut self, room: usize, glass: &[Pane]) {
+    /// One over every piece of a kind that stands against the room's walls; how many were hung.
+    fn hang_over(
+        &mut self,
+        kind: FurnitureKind,
+        part: WallPart,
+        room: usize,
+        glass: &[Pane],
+    ) -> usize {
         let layout = Arc::clone(&self.layout);
         let within = &layout.rooms[room];
-        let basins = layout.blockers.iter().filter(|blocker| {
-            blocker.name == FurnitureKind::WashBasin.name()
+        let pieces = layout.blockers.iter().filter(|blocker| {
+            blocker.name == kind.name()
                 && (blocker.bottom - within.floor_height).abs() < 0.1
                 && within.area.grow(0.05).encloses(blocker.area)
         });
-        let part = barbers_mirror();
-        for basin in basins {
-            let middle = basin.area.get_center();
+        let mut hung = 0;
+        for piece in pieces {
+            let middle = piece.area.get_center();
             for wall in self.walls.of(room) {
                 let along = if wall.along_x() { middle.x } else { middle.y };
                 let off = (middle - wall.on_plan(along, 0.0)).dot(wall.normal());
-                if along < wall.from || along > wall.to || !(0.0..=BASIN_OFF).contains(&off) {
+                if along < wall.from || along > wall.to || !(0.0..=PIECE_OFF).contains(&off) {
                     continue;
                 }
                 if self.wall_part(part, &wall, along, glass) {
+                    hung += 1;
                     self.taken.push(Taken {
                         room,
                         side: wall.side,
@@ -347,6 +400,7 @@ impl PlainRooms<'_> {
                 }
             }
         }
+        hung
     }
 
     /// Panels side by side, a metre each, down the wall that takes the most of them.

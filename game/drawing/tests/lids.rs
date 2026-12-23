@@ -83,8 +83,11 @@ fn no_deck_is_drawn_over_her_open_decks_at_a_bodys_height() {
     }
 }
 
-/// Her body's level faces a metre or more across both ways, drawn as the game draws her.
-fn level_sheets(layout: &std::sync::Arc<sim::ship_layout::ShipLayout>) -> Vec<[Vec3; 3]> {
+/// Her body's level faces so many metres or more across both ways, drawn as the game draws her.
+fn level_sheets(
+    layout: &std::sync::Arc<sim::ship_layout::ShipLayout>,
+    least: f32,
+) -> Vec<[Vec3; 3]> {
     let says = KitSays::of(Some(&EveryPart));
     let furnished = says.furnished(layout);
     let scope = BodyScope {
@@ -103,7 +106,7 @@ fn level_sheets(layout: &std::sync::Arc<sim::ship_layout::ShipLayout>) -> Vec<[V
             let t = [0, 1, 2].map(|i| Vec3::from(vertices[triangle[i] as usize].pos));
             let (low, high) = (t[0].min(t[1]).min(t[2]), t[0].max(t[1]).max(t[2]));
             let across = high - low;
-            if across.y < 0.01 && across.x >= 1.0 && across.z >= 1.0 {
+            if across.y < 0.01 && across.x >= least && across.z >= least {
                 sheets.push(t);
             }
         }
@@ -116,7 +119,7 @@ fn level_sheets(layout: &std::sync::Arc<sim::ship_layout::ShipLayout>) -> Vec<[V
 fn no_lid_is_drawn_within_a_bulwark_over_a_deck() {
     for name in common::FLEET {
         let layout = common::ship(name);
-        for sheet in level_sheets(&layout) {
+        for sheet in level_sheets(&layout, 1.0) {
             let height = sheet[0].y as f64;
             // A deck's top, or its underside DECK_THICKNESS under it.
             let a_deck = layout.platforms.iter().any(|platform| {
@@ -160,5 +163,28 @@ fn no_slot_opens_between_her_forecastle_and_her_bow() {
             .any(|plank| over(at, *plank).is_some_and(|height| (height - 1.8).abs() < 0.05));
         assert!(closed, "no deck at her sheer at x {x:.1}");
         x += 0.1;
+    }
+}
+
+/// Her shell is lidded where no deck is by her sheer, and a climbing one is a deck (ADR 0412).
+#[test]
+fn no_lid_shows_under_her_forecastles_slope() {
+    let layout = common::ship("titanic");
+    let slope = layout
+        .ramps
+        .iter()
+        .find(|ramp| drawing::stair_steps::is_deck(ramp))
+        .expect("her slope");
+    for sheet in level_sheets(&layout, 0.1) {
+        let middle = axes::to_sim((sheet[0] + sheet[1] + sheet[2]) / 3.0);
+        let along = slope.area.position.x + 0.02..slope.area.end().x - 0.02;
+        let over = middle.y - slope.base();
+        // A lid runs from side to side of her; the tops of the walls under the slope are short.
+        let [a, b, c] = sheet.map(|corner| corner.z);
+        let broad = a.max(b).max(c) - a.min(b).min(c) > 4.0;
+        assert!(
+            !(broad && along.contains(&middle.x) && (0.01..0.7).contains(&over)),
+            "a lid at {middle:?}"
+        );
     }
 }

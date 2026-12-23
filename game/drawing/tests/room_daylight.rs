@@ -2,9 +2,10 @@
 
 use crate::common;
 
-use drawing::room_daylight::{Beyond, Gate, RoomDaylight};
+use drawing::room_daylight::{Beyond, Gate, RoomDaylight, ShownRoom};
 use glam::Vec3 as GVec3;
 use sim::ship_pose::ShipPose;
+use sim::ship_ramp::RampAxis;
 use sim::sinking::cell_map::CellMap;
 use sim::transform3d::Transform3D;
 use std::sync::Arc;
@@ -215,6 +216,81 @@ fn the_eyes_room_is_lit_first_and_the_rest_by_the_way_to_them() {
         .filter(|s| s.min.y <= IN_RECEPTION.y && IN_RECEPTION.y <= s.max.y)
         .count();
     assert!(level >= 12, "{level} rooms of the eye's deck lit");
+}
+
+/// What stands in no room's box is lit by the open sky: blue halfway up her stairs (ADR 0412).
+#[test]
+fn her_stairs_are_lit_by_her_rooms_from_foot_to_head() {
+    let (layout, found) = rooms_of("titanic");
+    let cells = CellMap::new(layout.structure.clone().expect("her structure"));
+    let (mut bare, mut tried) = (0, 0);
+    for ramp in &layout.ramps {
+        let (corner, size) = (ramp.area.position, ramp.area.size);
+        for step in 0..=20 {
+            for across in [0.15, 0.5, 0.85] {
+                let along = step as f64 / 20.0;
+                let (u, v) = match ramp.axis {
+                    RampAxis::X => (along, across),
+                    RampAxis::Z => (across, along),
+                };
+                let (x, z) = (corner.x + size.x * u, corner.y + size.y * v);
+                for over in [0.2, 1.0, 1.9] {
+                    let at = sim::vec3::Vec3::new(x, ramp.height_at(x, z) + over, z);
+                    if cells.cell_at(at) == CellMap::NONE {
+                        continue;
+                    }
+                    tried += 1;
+                    let point = drawing::axes::point(at);
+                    let held = found.boxes().iter().any(|b| b.distance(point) < 0.05);
+                    bare += usize::from(!held);
+                }
+            }
+        }
+    }
+    assert!(tried > 10_000, "{tried} points tried");
+    assert!(bare < 10, "{bare} of {tried} points in no room's box");
+}
+
+/// The room at a stair's far end was left out for cabins behind walls, and stood black (ADR 0412).
+#[test]
+fn from_either_end_of_a_stair_the_other_is_lit() {
+    let (layout, found) = rooms_of("titanic");
+    let pose = resting(&layout);
+    let (mut lit, mut dark) = (0, Vec::new());
+    for (index, ramp) in layout.ramps.iter().enumerate() {
+        let (low, high) = (ramp.base(), ramp.start_height.max(ramp.end_height));
+        // Neither a few steps nor a ladder of fifteen metres up from her boiler rooms.
+        if !(1.5..6.0).contains(&(high - low)) {
+            continue;
+        }
+        let up = ramp.end_height > ramp.start_height;
+        let end = |raised: bool| {
+            let past = if raised == up { 0.4 } else { -0.4 };
+            let edge = if raised == up { 1.0 } else { 0.0 };
+            let (corner, size) = (ramp.area.position, ramp.area.size);
+            let (x, z) = match ramp.axis {
+                RampAxis::X => (corner.x + size.x * edge + past, ramp.area.get_center().y),
+                RampAxis::Z => (ramp.area.get_center().x, corner.y + size.y * edge + past),
+            };
+            drawing::axes::point_of(x, if raised { high } else { low } + 1.6, z)
+        };
+        let held = |at: GVec3| found.boxes().iter().any(|b| b.distance(at) < 0.05);
+        let (foot, head) = (end(false), end(true));
+        if !held(foot) || !held(head) {
+            continue;
+        }
+        for (eye, far) in [(foot, head), (head, foot)] {
+            lit += 1;
+            let (shown, _) = found.show(&pose, eye);
+            let holds =
+                |s: &ShownRoom| (far + 0.05).cmpge(s.min).all() && (far - 0.05).cmple(s.max).all();
+            if !shown.iter().any(holds) {
+                dark.push((index, high - low, eye, far));
+            }
+        }
+    }
+    assert!(dark.is_empty(), "{dark:#?}");
+    assert!(lit > 120, "{lit} ends of stairs");
 }
 
 /// A seam is where two rooms meet with nothing between: never through a wall.

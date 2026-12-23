@@ -29,10 +29,12 @@ cargo run --profile play -p bots --example contacts -- titanic --trace 26.2188 0
 
 ## Her rooms checked for sense (~2 s for the fleet; ADR 0148)
 
-Each room as the game draws it, held to named rules: a way in that leads out, a door hung in a
-cabin, bathroom, lavatory or dormitory, doorways left passable, pieces apart and their fronts
-clear, each piece in a room of its use, WCs not side by side, a seat at every desk and table,
-and what the room's name promises (a lavatory's WC, a cabin's berth). Run it after changing her
+Each room as the game draws it, held to named rules: a way in that leads out, a door or a
+curtain hung in a cabin, bathroom, lavatory or dormitory, doorways left passable, pieces apart
+and their fronts clear, each piece in a room of its use, WCs not side by side, a seat at every
+desk and table, what the room's name promises (a lavatory's WC, a cabin's berth, a printer's
+press), and nothing shut away behind walls (ADR 0412). A doorway a railing crosses is not
+passable. Run it after changing her
 data, the furnisher or a family that dresses rooms. It ends on "rooms: CLEAN" or "rooms: N
 findings in M rooms" (exit 1); the fleet is not clean yet, so CI does not run it, but a test
 holds each ship's findings by rule to the counts written in `game/drawing/tests/room_check.rs`
@@ -42,6 +44,18 @@ holds each ship's findings by rule to the counts written in `game/drawing/tests/
 cargo run --profile play -p drawing --example rooms                  # the fleet; rooms-out/report.md and findings.json
 cargo run --profile play -p drawing --example rooms -- titanic --rule no_door,missing --room lavatory --limit 50
 cargo run --profile play -p drawing --example rooms -- titanic --show --room "#1793"   # what a room holds, as the rules read it (--rules lists them)
+```
+
+After a change to the Titanic's walls, doorways, stairs or rooms, lay again what stands in them, in this
+order, and once more until `data/ships/titanic.json` no longer changes (twice, mostly): a bonus or a
+ware that moves in one pass moves another room's bunk in the next, and tests hold her data to
+what each tool lays.
+
+```sh
+cargo run --profile play -p drawing --example furnish
+cargo run --profile play -p drawing --example loosen -- titanic --write
+cargo run --profile play -p drawing --example wares -- titanic --write
+cargo run --profile play -p drawing --example bursts -- titanic --write
 ```
 
 ## Her wares (ADR 0280)

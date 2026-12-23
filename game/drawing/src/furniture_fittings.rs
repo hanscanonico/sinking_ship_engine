@@ -1,9 +1,13 @@
 //! Room furniture's models dress its boxes; the box, not the model, is what holds a body off.
 
+use crate::deck_fittings::{BENCH as DECK_BENCH, BENCH_BOX as DECK_BENCH_BOX};
 use crate::fittings::{stand_scaled, Coats, Fittings, Kit};
 use crate::furniture_kind::FurnitureKind;
+use crate::lower_fittings;
+use crate::machinery_fittings;
 use crate::paint::Finish;
 use crate::room_furniture::{self, Piece};
+use crate::room_kinds::{self, Says};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -39,6 +43,31 @@ pub const BARBER_CHAIR: &str = "barber_chair";
 /// A café's armchair (furnishings.py): where the kit lacks it, the armchair is drawn.
 pub const WICKER_CHAIR: &str = "wicker_chair";
 
+/// Her workrooms' pieces (workrooms.py): drawn only where the kit holds them.
+pub const BUNK: &str = "crew_bunk";
+pub const STORE_RACK: &str = "store_rack";
+pub const TINS: &str = "rack_tins";
+pub const LOAVES: &str = "rack_loaves";
+pub const BOTTLES: &str = "rack_bottles";
+pub const LAMPS: &str = "rack_lamps";
+pub const PAINT: &str = "rack_paint";
+pub const BAR_COUNTER: &str = "bar_counter";
+pub const BAR_PUMPS: &str = "bar_pumps";
+pub const COAT_RACK: &str = "coat_rack";
+pub const WARDROBE: &str = "wardrobe";
+pub const WORK_BENCH: &str = "work_bench";
+pub const SINK: &str = "scullery_sink";
+pub const PRINTING_PRESS: &str = "printing_press";
+pub const TYPE_CABINET: &str = "type_cabinet";
+pub const DRYING_HORSE: &str = "drying_horse";
+pub const HAMPER: &str = "laundry_hamper";
+pub const ASH_HOIST: &str = "ash_hoist";
+pub const KNIFE_CLEANER: &str = "knife_cleaner";
+pub const SAFE: &str = "iron_safe";
+pub const BUTCHER_BLOCK: &str = "butcher_block";
+pub const PHOTO_BENCH: &str = "photo_bench";
+pub const DYNAMO: &str = "dynamo_set";
+
 /// Needed at all; the washroom, linen, bakery and gymnasium parts (furnishings.py) optional.
 const PARTS: [&str; 15] = [
     CLOTH, BARE, LEG, CARD_TABLE, DESK, MESS, SEAT, BENCH_END, SETTEE, ARMCHAIR, COUNTER, RANGE,
@@ -58,6 +87,23 @@ pub(crate) const CASTING: &[&str] = &[
     CRATE,
     APPARATUS,
     BERTH,
+    BUNK,
+    STORE_RACK,
+    BAR_COUNTER,
+    COAT_RACK,
+    WARDROBE,
+    WORK_BENCH,
+    SINK,
+    PRINTING_PRESS,
+    TYPE_CABINET,
+    DRYING_HORSE,
+    HAMPER,
+    ASH_HOIST,
+    KNIFE_CLEANER,
+    SAFE,
+    BUTCHER_BLOCK,
+    PHOTO_BENCH,
+    DYNAMO,
 ];
 
 /// Long (its X), deep (its Y) and high, as tools/models/furniture.py makes each part.
@@ -82,6 +128,24 @@ pub const GYM_CYCLE_BOX: GVec3 = GVec3::new(1.5, 0.5, 1.2);
 pub const GYM_HORSE_BOX: GVec3 = GVec3::new(1.2, 0.6, 1.15);
 pub const CHAIR_BOX: GVec3 = GVec3::new(0.41, 0.43, 0.91);
 pub const BARBER_CHAIR_BOX: GVec3 = GVec3::new(0.66, 0.86, 1.16);
+/// As tools/models/workrooms.py makes them.
+pub const BUNK_BOX: GVec3 = GVec3::new(1.9, 0.7, 1.6);
+pub const STORE_RACK_BOX: GVec3 = GVec3::new(1.0, 0.45, 1.9);
+pub const BAR_COUNTER_BOX: GVec3 = GVec3::new(1.0, 0.6, 1.1);
+pub const COAT_RACK_BOX: GVec3 = GVec3::new(1.2, 0.5, 1.85);
+pub const WARDROBE_BOX: GVec3 = GVec3::new(1.0, 0.55, 2.0);
+pub const WORK_BENCH_BOX: GVec3 = GVec3::new(1.8, 0.7, 0.95);
+pub const SINK_BOX: GVec3 = GVec3::new(1.4, 0.6, 1.15);
+pub const PRINTING_PRESS_BOX: GVec3 = GVec3::new(0.95, 1.0, 1.45);
+pub const TYPE_CABINET_BOX: GVec3 = GVec3::new(0.9, 0.55, 1.15);
+pub const DRYING_HORSE_BOX: GVec3 = GVec3::new(1.5, 0.5, 1.7);
+pub const HAMPER_BOX: GVec3 = GVec3::new(0.8, 0.55, 0.65);
+pub const ASH_HOIST_BOX: GVec3 = GVec3::new(1.0, 0.9, 1.6);
+pub const KNIFE_CLEANER_BOX: GVec3 = GVec3::new(0.7, 0.55, 1.3);
+pub const SAFE_BOX: GVec3 = GVec3::new(0.75, 0.7, 1.25);
+pub const BUTCHER_BLOCK_BOX: GVec3 = GVec3::new(0.9, 0.65, 0.95);
+pub const PHOTO_BENCH_BOX: GVec3 = GVec3::new(1.4, 0.6, 1.2);
+pub const DYNAMO_BOX: GVec3 = GVec3::new(2.4, 1.0, 1.5);
 pub const BERTH_BOX: GVec3 = GVec3::new(
     room_furniture::BERTH_LENGTH as f32,
     room_furniture::BERTH_WIDTH as f32,
@@ -150,7 +214,94 @@ pub fn made(kind: FurnitureKind) -> GVec3 {
         FurnitureKind::GymHorse => GYM_HORSE_BOX,
         FurnitureKind::Chair => CHAIR_BOX,
         FurnitureKind::BarberChair => BARBER_CHAIR_BOX,
+        FurnitureKind::Bunk => BUNK_BOX,
+        FurnitureKind::StoreRack => STORE_RACK_BOX,
+        FurnitureKind::BarCounter => BAR_COUNTER_BOX,
+        FurnitureKind::CoatRack => COAT_RACK_BOX,
+        FurnitureKind::Wardrobe => WARDROBE_BOX,
+        FurnitureKind::WorkBench => WORK_BENCH_BOX,
+        FurnitureKind::Sink => SINK_BOX,
+        FurnitureKind::PrintingPress => PRINTING_PRESS_BOX,
+        FurnitureKind::TypeCabinet => TYPE_CABINET_BOX,
+        FurnitureKind::DryingHorse => DRYING_HORSE_BOX,
+        FurnitureKind::Hamper => HAMPER_BOX,
+        FurnitureKind::AshHoist => ASH_HOIST_BOX,
+        FurnitureKind::KnifeCleaner => KNIFE_CLEANER_BOX,
+        FurnitureKind::Safe => SAFE_BOX,
+        FurnitureKind::ButcherBlock => BUTCHER_BLOCK_BOX,
+        FurnitureKind::PhotoBench => PHOTO_BENCH_BOX,
+        FurnitureKind::Dynamo => DYNAMO_BOX,
+        FurnitureKind::Pump => machinery_fittings::AUXILIARY_BOX,
+        FurnitureKind::Tank => lower_fittings::TANK_BOX,
     }
+}
+
+/// The one part a piece is drawn with, scaled to its box; None where it takes more to draw.
+fn part_of(kind: FurnitureKind) -> Option<&'static str> {
+    Some(match kind {
+        FurnitureKind::CardTable => CARD_TABLE,
+        FurnitureKind::WritingDesk => DESK,
+        FurnitureKind::MessTable => MESS,
+        FurnitureKind::Apparatus => APPARATUS,
+        FurnitureKind::Berth => BERTH,
+        FurnitureKind::WaterCloset => WATER_CLOSET,
+        FurnitureKind::Bathtub => BATHTUB,
+        FurnitureKind::WashBasin => WASH_BASIN,
+        FurnitureKind::BakeOven => BAKE_OVEN,
+        FurnitureKind::GymRower => GYM_ROWER,
+        FurnitureKind::GymCycle => GYM_CYCLE,
+        FurnitureKind::GymHorse => GYM_HORSE,
+        FurnitureKind::Chair => CHAIR,
+        FurnitureKind::BarberChair => BARBER_CHAIR,
+        FurnitureKind::Bunk => BUNK,
+        FurnitureKind::CoatRack => COAT_RACK,
+        FurnitureKind::Wardrobe => WARDROBE,
+        FurnitureKind::WorkBench => WORK_BENCH,
+        FurnitureKind::Sink => SINK,
+        FurnitureKind::PrintingPress => PRINTING_PRESS,
+        FurnitureKind::TypeCabinet => TYPE_CABINET,
+        FurnitureKind::DryingHorse => DRYING_HORSE,
+        FurnitureKind::Hamper => HAMPER,
+        FurnitureKind::AshHoist => ASH_HOIST,
+        FurnitureKind::KnifeCleaner => KNIFE_CLEANER,
+        FurnitureKind::Safe => SAFE,
+        FurnitureKind::ButcherBlock => BUTCHER_BLOCK,
+        FurnitureKind::PhotoBench => PHOTO_BENCH,
+        FurnitureKind::Dynamo => DYNAMO,
+        FurnitureKind::Pump => machinery_fittings::AUXILIARY,
+        FurnitureKind::Tank => lower_fittings::TANK,
+        FurnitureKind::Table
+        | FurnitureKind::Bench
+        | FurnitureKind::Settee
+        | FurnitureKind::Armchair
+        | FurnitureKind::Counter
+        | FurnitureKind::Range
+        | FurnitureKind::Stores
+        | FurnitureKind::LinenShelves
+        | FurnitureKind::StoreRack
+        | FurnitureKind::BarCounter => return None,
+    })
+}
+
+/// What stands on a store's rack, by what its room is named for.
+fn goods(room: &ShipRoom) -> &'static str {
+    let says = |what: Says| room_kinds::says(&room.name, what);
+    if says(Says::Bread) {
+        LOAVES
+    } else if says(Says::Lamps) {
+        LAMPS
+    } else if says(Says::Paint) {
+        PAINT
+    } else if says(Says::Drink) {
+        BOTTLES
+    } else {
+        TINS
+    }
+}
+
+/// Third class sits on teak, not on her saloons' red leather.
+fn plain(room: &ShipRoom) -> bool {
+    room_kinds::says(&room.name, Says::ThirdClass)
 }
 
 pub fn dress(fittings: &mut Fittings) {
@@ -264,9 +415,6 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
                 );
             }
         }
-        FurnitureKind::CardTable => put(placed, CARD_TABLE, middle, foot, whole, CARD_TABLE_BOX),
-        FurnitureKind::WritingDesk => put(placed, DESK, middle, foot, whole, DESK_BOX),
-        FurnitureKind::MessTable => put(placed, MESS, middle, foot, whole, MESS_BOX),
         FurnitureKind::Bench => {
             put(placed, SEAT, middle, foot, whole, SEAT_BOX);
             let length = length as f64;
@@ -285,7 +433,13 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
                 );
             }
         }
+        FurnitureKind::Settee if plain(piece.room) => {
+            put(placed, DECK_BENCH, middle, foot, whole, DECK_BENCH_BOX);
+        }
         FurnitureKind::Settee => put(placed, SETTEE, middle, foot, whole, SETTEE_BOX),
+        FurnitureKind::Armchair if plain(piece.room) => {
+            put(placed, CHAIR, middle, foot, CHAIR_BOX, CHAIR_BOX);
+        }
         FurnitureKind::Armchair => {
             let part = if room_furniture::wickered(piece.room) {
                 WICKER_CHAIR
@@ -294,54 +448,35 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
             };
             put(placed, part, middle, foot, whole, ARMCHAIR_BOX);
         }
-        FurnitureKind::WaterCloset => {
-            put(placed, WATER_CLOSET, middle, foot, whole, WATER_CLOSET_BOX);
-        }
-        FurnitureKind::Bathtub => put(placed, BATHTUB, middle, foot, whole, BATHTUB_BOX),
-        FurnitureKind::WashBasin => put(placed, WASH_BASIN, middle, foot, whole, WASH_BASIN_BOX),
-        FurnitureKind::BakeOven => put(placed, BAKE_OVEN, middle, foot, whole, BAKE_OVEN_BOX),
-        FurnitureKind::GymRower => put(placed, GYM_ROWER, middle, foot, whole, GYM_ROWER_BOX),
-        FurnitureKind::GymCycle => put(placed, GYM_CYCLE, middle, foot, whole, GYM_CYCLE_BOX),
-        FurnitureKind::GymHorse => put(placed, GYM_HORSE, middle, foot, whole, GYM_HORSE_BOX),
-        FurnitureKind::Chair => put(placed, CHAIR, middle, foot, whole, CHAIR_BOX),
-        FurnitureKind::BarberChair => {
-            put(placed, BARBER_CHAIR, middle, foot, whole, BARBER_CHAIR_BOX);
-        }
-        FurnitureKind::Counter | FurnitureKind::Range | FurnitureKind::LinenShelves => {
-            let (part, made, count) = if piece.kind == FurnitureKind::Counter {
-                (
-                    COUNTER,
-                    COUNTER_BOX,
-                    ((length / COUNTER_BOX.x).round() as i32).max(1),
-                )
-            } else if piece.kind == FurnitureKind::LinenShelves {
-                (
-                    LINEN_SHELVES,
-                    LINEN_SHELVES_BOX,
-                    ((length / LINEN_SHELVES_BOX.x).round() as i32).max(1),
-                )
-            } else {
-                (
-                    RANGE,
-                    RANGE_BOX,
-                    ((length / RANGE_BOX.x).floor() as i32).max(1),
-                )
+        FurnitureKind::Counter
+        | FurnitureKind::Range
+        | FurnitureKind::LinenShelves
+        | FurnitureKind::StoreRack
+        | FurnitureKind::BarCounter => {
+            let made = made(piece.kind);
+            let bays = length / made.x;
+            let (part, count) = match piece.kind {
+                FurnitureKind::Counter => (COUNTER, bays.round()),
+                FurnitureKind::LinenShelves => (LINEN_SHELVES, bays.round()),
+                FurnitureKind::StoreRack => (STORE_RACK, bays.round()),
+                FurnitureKind::BarCounter => (BAR_COUNTER, bays.round()),
+                _ => (RANGE, bays.floor()),
             };
+            let count = (count as i32).max(1);
+            let bay = GVec3::new(length / count as f32, depth, height);
             for index in 0..count {
                 let at =
                     -(length as f64 * 0.5) + (index as f64 + 0.5) * length as f64 / count as f64;
-                put(
-                    placed,
-                    part,
-                    middle + along * at,
-                    foot,
-                    GVec3::new(length / count as f32, depth, height),
-                    made,
-                );
+                let spot = middle + along * at;
+                put(placed, part, spot, foot, bay, made);
+                if piece.kind == FurnitureKind::StoreRack {
+                    put(placed, goods(piece.room), spot, foot, bay, made);
+                }
+            }
+            if piece.kind == FurnitureKind::BarCounter {
+                put(placed, BAR_PUMPS, middle, foot, made, made);
             }
         }
-        FurnitureKind::Apparatus => put(placed, APPARATUS, middle, foot, whole, APPARATUS_BOX),
-        FurnitureKind::Berth => put(placed, BERTH, middle, foot, whole, BERTH_BOX),
         FurnitureKind::Stores => {
             let across_along = ((length / CRATE_BOX.x).round() as i32).max(1);
             let across_deep = ((depth / CRATE_BOX.y).round() as i32).max(1);
@@ -367,6 +502,11 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
                         );
                     }
                 }
+            }
+        }
+        kind => {
+            if let Some(part) = part_of(kind) {
+                put(placed, part, middle, foot, whole, made(kind));
             }
         }
     }

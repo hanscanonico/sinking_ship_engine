@@ -36,6 +36,7 @@ pub mod cue_planner;
 pub mod cut_letters;
 pub mod deck_debris;
 pub mod deck_fittings;
+pub(crate) mod deck_floor;
 pub mod deck_furniture;
 pub mod deck_life;
 pub mod deck_light_places;

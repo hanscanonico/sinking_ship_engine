@@ -1,5 +1,7 @@
 //! Each of her rooms checked for sense: a way in, and furniture as a room would hold it (ADR 0148).
 
+use crate::deck_floor::DeckFloor;
+use crate::door_fittings::Doorway;
 use crate::fittings::{EveryPart, Fittings};
 use crate::furnishing;
 use crate::furniture_kind::FurnitureKind;
@@ -13,6 +15,7 @@ use sim::ai::walk_graph::WalkGraph;
 use sim::brawl_rules::BrawlRules;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
+use sim::ship_railing::ShipRailing;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
@@ -63,10 +66,11 @@ pub enum Rule {
     DeskWithoutChair,
     TableWithoutSeats,
     Missing,
+    ShutAway,
 }
 
 impl Rule {
-    pub const ALL: [Rule; 11] = [
+    pub const ALL: [Rule; 12] = [
         Rule::NoWayIn,
         Rule::CutOff,
         Rule::NoDoor,
@@ -78,6 +82,7 @@ impl Rule {
         Rule::DeskWithoutChair,
         Rule::TableWithoutSeats,
         Rule::Missing,
+        Rule::ShutAway,
     ];
 
     pub fn name(self) -> &'static str {
@@ -93,6 +98,7 @@ impl Rule {
             Rule::DeskWithoutChair => "desk_without_chair",
             Rule::TableWithoutSeats => "table_without_seats",
             Rule::Missing => "missing",
+            Rule::ShutAway => "shut_away",
         }
     }
 
@@ -105,7 +111,9 @@ impl Rule {
         match self {
             Rule::NoWayIn => "a room a body can walk into: no doorway, stair or hatch leads in",
             Rule::CutOff => "its ways in lead somewhere: none reaches a spawn, only rooms as shut",
-            Rule::NoDoor => "a cabin, bathroom, lavatory or dormitory has a door: none hangs",
+            Rule::NoDoor => {
+                "a cabin, bath, lavatory or dormitory has a door or a curtain: none hangs"
+            }
             Rule::DoorwayBlocked => "its doorways left passable: something solid stands in one",
             Rule::PiecesOverlap => "its pieces standing apart: one stands inside another or a wall",
             Rule::FacesAWall => "a piece's front kept clear to use it: a wall or a piece is there",
@@ -114,6 +122,7 @@ impl Rule {
             Rule::DeskWithoutChair => "a desk with a seat before it: none is there",
             Rule::TableWithoutSeats => "a table with seats round it: none is there",
             Rule::Missing => "what its name says is there: a lavatory with no WC, a cabin no berth",
+            Rule::ShutAway => "a way to all it holds: walls shut in a piece, a ware or a bonus",
         }
     }
 }
@@ -236,10 +245,10 @@ pub fn access(
             continue;
         }
         let at = room.area.get_center();
-        if entered[index] && doors[index] == 0 && wants_a_door(room, kinds[index]) {
+        if entered[index] && doors[index] == 0 && room_kinds::wants_a_door(room, kinds[index]) {
             let frame = match frames[index] {
                 0 => String::new(),
-                count => format!(", {count} doorway(s) framed with no leaf"),
+                count => format!(", {count} doorway(s) framed with nothing hung"),
             };
             found.push(Finding {
                 rule: Rule::NoDoor,
@@ -275,12 +284,14 @@ pub fn furniture(layout: &Arc<ShipLayout>, rules: &BrawlRules) -> Vec<Finding> {
     let mut look = Look::new(layout, rules);
     let mut found = Vec::new();
     look.doorways(&mut found);
+    look.railed(&mut found);
     look.overlaps(&mut found);
     look.fronts(&mut found);
     look.places(&mut found);
     look.closets(&mut found);
     look.seats(&mut found);
     look.missing(&mut found);
+    look.shut_away(&mut found);
     found.sort_by(|a, b| {
         (a.room, a.rule, &a.says)
             .cmp(&(b.room, b.rule, &b.says))
@@ -318,7 +329,7 @@ pub fn contents(layout: &Arc<ShipLayout>, rules: &BrawlRules) -> Vec<Contents> {
         .collect()
 }
 
-/// Per whole room, its framed doorways and those of them hung with a leaf.
+/// Per whole room, its framed doorways and those of them hung with a leaf or a curtain.
 fn doors_of(layout: &Arc<ShipLayout>, whole: &[usize]) -> (Vec<usize>, Vec<usize>) {
     let mut frames = vec![0; layout.rooms.len()];
     let mut doors = vec![0; layout.rooms.len()];
@@ -326,36 +337,28 @@ fn doors_of(layout: &Arc<ShipLayout>, whole: &[usize]) -> (Vec<usize>, Vec<usize
     let Some(laid) = door_fittings::lay(&fittings) else {
         return (frames, doors);
     };
-    for (doorway, &face) in laid.doorways.iter().zip(&laid.faces) {
-        let middle = (doorway.from + doorway.to) * 0.5;
-        let mut sides = BTreeSet::new();
-        for across in [doorway.low - DOOR_PROBE, doorway.high + DOOR_PROBE] {
-            let at = doorway.point(middle, across, doorway.sill);
-            let rooms = layout.rooms.iter().enumerate();
-            if let Some((room, _)) = rooms
-                .filter(|(_, room)| room.holds(at, SLIVER * 5.0))
-                .max_by(|a, b| a.1.floor_height.total_cmp(&b.1.floor_height))
-            {
-                sides.insert(whole[room]);
-            }
-        }
+    for (index, doorway) in laid.doorways.iter().enumerate() {
+        let sides: BTreeSet<usize> = beside(layout, doorway).map(|room| whole[room]).collect();
         for room in sides {
             frames[room] += 1;
-            doors[room] += usize::from(face >= 0);
+            doors[room] += usize::from(laid.is_hung(index));
         }
     }
     (frames, doors)
 }
 
-/// Rooms a body would shut itself into: a cabin, a bathroom, a lavatory, a dormitory.
-fn wants_a_door(room: &ShipRoom, kind: RoomKind) -> bool {
-    let says = |what: Says| room_kinds::says(&room.name, what);
-    match kind {
-        RoomKind::Cabin | RoomKind::Berths => true,
-        RoomKind::Bath => !says(Says::SwimmingBath) && !says(Says::TurkishBath),
-        RoomKind::Service => says(Says::Washing),
-        _ => false,
-    }
+/// The rooms either side of a doorway; her open deck is none.
+fn beside<'a>(layout: &'a ShipLayout, doorway: &'a Doorway) -> impl Iterator<Item = usize> + 'a {
+    let middle = (doorway.from + doorway.to) * 0.5;
+    let sides = [doorway.low - DOOR_PROBE, doorway.high + DOOR_PROBE];
+    sides.into_iter().filter_map(move |across| {
+        let at = doorway.point(middle, across, doorway.sill);
+        let rooms = layout.rooms.iter().enumerate();
+        rooms
+            .filter(|(_, room)| room.holds(at, SLIVER * 5.0))
+            .max_by(|a, b| a.1.floor_height.total_cmp(&b.1.floor_height))
+            .map(|(room, _)| room)
+    })
 }
 
 /// Each room's index of the whole room it is a piece of (its first, largest piece).
@@ -494,6 +497,16 @@ impl<'a> Look<'a> {
         }
     }
 
+    /// Whether bare deck lies past a gap into no room, and no plating or casing fills it.
+    fn leads_out(&mut self, room: &ShipRoom, side: usize, gap: (f64, f64)) -> bool {
+        let floor = room.floor_height;
+        let past = room_walls::on_side(room, side, (gap.0 + gap.1) * 0.5, -FRONT);
+        let step = Rect2::new(past, Vec2::ZERO).grow(SLIVER * 2.0);
+        self.layout.platforms.iter().any(|platform| {
+            (platform.height - floor).abs() < self.shin && platform.area.has_point(past)
+        }) && self.walls.clear(step, floor + self.shin, floor + self.head)
+    }
+
     /// A piece facing the doorway from its front's depth in or more: what the way leads to.
     fn led_to(&self, blocker: usize, room: &ShipRoom, side: usize) -> bool {
         let Some(piece) = self.pieces.iter().find(|piece| piece.index == blocker) else {
@@ -510,6 +523,50 @@ impl<'a> Look<'a> {
         piece.facing.dot(room_walls::OUTWARD[side]) > 0.5 && depth >= FRONT - SLIVER
     }
 
+    /// A framed doorway a railing runs across: one opened onto the side of a stair (ADR 0412).
+    fn railed(&self, found: &mut Vec<Finding>) {
+        let layout = self.layout;
+        for doorway in door_fittings::doorways(layout) {
+            let gap = (doorway.from, doorway.to);
+            let on_sill = |rail: &&ShipRailing| {
+                let deck = layout.platforms.get(rail.platform as usize);
+                deck.is_some_and(|deck| (deck.height - doorway.sill).abs() < self.shin)
+            };
+            let along = |at: Vec2| if doorway.along_x { at.x } else { at.y };
+            for (near, far) in [
+                (doorway.low - self.lane, doorway.low),
+                (doorway.high, doorway.high + self.lane),
+            ] {
+                let plan = |along: f64, across: f64| {
+                    let at = doorway.point(along, across, doorway.sill);
+                    Vec2::new(at.x, at.z)
+                };
+                let lane = span(plan(gap.0, near), plan(gap.1, far)).grow(-SLIVER);
+                let rails = layout.railings.iter().filter(on_sill);
+                let taken: Vec<(f64, f64)> = rails
+                    .filter(|rail| span(rail.from, rail.to).intersects(lane, true))
+                    .map(|rail| (along(rail.from), along(rail.to)))
+                    .map(|(a, b)| (a.min(b).max(gap.0), a.max(b).min(gap.1)))
+                    .collect();
+                let free = widest_free(gap, taken);
+                let Some(room) = beside(layout, &doorway).next() else {
+                    continue;
+                };
+                if free < doorway.width().min(self.lane) {
+                    found.push(Finding {
+                        rule: Rule::DoorwayBlocked,
+                        room,
+                        at: plan((gap.0 + gap.1) * 0.5, (doorway.low + doorway.high) * 0.5),
+                        says: format!(
+                            "a {:.2} m doorway opens on a railing: {free:.2} m of it is free",
+                            doorway.width()
+                        ),
+                    });
+                }
+            }
+        }
+    }
+
     /// A doorway narrower than a body, or than it was, for something standing in it.
     fn doorways(&mut self, found: &mut Vec<Finding>) {
         let layout = Arc::clone(self.layout);
@@ -519,7 +576,10 @@ impl<'a> Look<'a> {
                 for gap in self.walls.gaps(index, side) {
                     let beyond = self.walls.beyond(index, side, gap);
                     let inside = beyond >= 0 && self.whole[beyond as usize] == self.whole[index];
-                    if inside || !self.walls.opens(index, side, gap) {
+                    if inside
+                        || !self.walls.opens(index, side, gap)
+                        || beyond < 0 && !self.leads_out(room, side, gap)
+                    {
                         continue;
                     }
                     let a = room_walls::on_side(room, side, gap.0, 0.0);
@@ -549,7 +609,7 @@ impl<'a> Look<'a> {
                         continue;
                     }
                     let wide = gap.1 - gap.0;
-                    let free = widest_free(gap, &taken);
+                    let free = widest_free(gap, taken.iter().map(|t| (t.0, t.1)).collect());
                     if free < wide.min(self.lane) - NARROWED {
                         let what: BTreeSet<&str> = taken.iter().map(|t| t.2.as_str()).collect();
                         let what: Vec<&str> = what.into_iter().collect();
@@ -612,6 +672,7 @@ impl<'a> Look<'a> {
 
     /// A piece used from its front, its front against a wall, her side or another piece.
     fn fronts(&mut self, found: &mut Vec<Finding>) {
+        let layout = self.layout;
         for at in 0..self.pieces.len() {
             let piece = self.pieces[at].clone();
             if !has_a_front(piece.kind) {
@@ -620,7 +681,18 @@ impl<'a> Look<'a> {
             let room = piece.room;
             let front = before(piece.blocker.area, piece.facing, 0.0, FRONT);
             let floor = room.floor_height;
-            let what = if !room.area.grow(SLIVER).encloses(front) {
+            // A large room is traced in cells: a front may lie in the next.
+            let within = |at: Vec2| {
+                let mut cells = layout.rooms.iter().zip(&self.whole);
+                cells.any(|(cell, &whole)| {
+                    whole == self.whole[piece.room_index] && cell.area.grow(SLIVER).has_point(at)
+                })
+            };
+            let (low, high) = (front.position, front.end());
+            let turned = [Vec2::new(high.x, low.y), Vec2::new(low.x, high.y)];
+            let what = if !room.area.grow(SLIVER).encloses(front)
+                && ![low, high].into_iter().chain(turned).all(within)
+            {
                 Some("her room's side".to_owned())
             } else {
                 let fine: Vec<usize> = self
@@ -784,6 +856,42 @@ impl<'a> Look<'a> {
             }
         }
     }
+
+    /// What nobody sees and nobody takes: her lavatories' closets were walled into their blocks.
+    fn shut_away(&mut self, found: &mut Vec<Finding>) {
+        let mut floors: BTreeMap<i64, DeckFloor> = BTreeMap::new();
+        for (index, room) in self.layout.rooms.iter().enumerate() {
+            if room.crawl_space {
+                continue;
+            }
+            let height = room.floor_height;
+            let floor = floors
+                .entry((height / SLIVER).round() as i64)
+                .or_insert_with(|| DeckFloor::of(self.layout, height));
+            let pieces = self.pieces_in[index].iter().map(|&at| {
+                let piece = &self.pieces[at];
+                (piece.blocker.area.get_center(), piece.kind.name())
+            });
+            let wares = self.layout.props.iter();
+            let wares = wares
+                .filter(|ware| room.holds(ware.pos, UNDER))
+                .map(|ware| (Vec2::new(ware.pos.x, ware.pos.z), ware.kind.as_str()));
+            let bonuses = self.layout.bonus_spots.iter();
+            let bonuses = bonuses
+                .filter(|spot| spot.room == index as i32)
+                .map(|spot| (Vec2::new(spot.point.x, spot.point.z), "a bonus"));
+            for (at, what) in pieces.chain(wares).chain(bonuses) {
+                if floor.shuts_in(at) {
+                    found.push(Finding {
+                        rule: Rule::ShutAway,
+                        room: index,
+                        at,
+                        says: format!("{what} stands where walls leave no way to it"),
+                    });
+                }
+            }
+        }
+    }
 }
 
 const SIDES: [&str; 4] = ["low z", "high x", "high z", "low x"];
@@ -839,12 +947,11 @@ fn gap_between(a: Rect2, b: Rect2) -> f64 {
 }
 
 /// The widest stretch of a doorway nothing in `taken` stands across.
-fn widest_free(gap: (f64, f64), taken: &[(f64, f64, String)]) -> f64 {
-    let mut spans: Vec<(f64, f64)> = taken.iter().map(|t| (t.0, t.1)).collect();
-    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+fn widest_free(gap: (f64, f64), mut taken: Vec<(f64, f64)>) -> f64 {
+    taken.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut widest: f64 = 0.0;
     let mut from = gap.0;
-    for (start, end) in spans {
+    for (start, end) in taken {
         widest = widest.max(start - from);
         from = from.max(end);
     }
@@ -899,25 +1006,23 @@ fn belongs(piece: FurnitureKind, room: &ShipRoom, kind: RoomKind) -> bool {
         RoomKind::Cabin | RoomKind::Berths | RoomKind::Steerage
     );
     let cooking = says(Says::Galley) || name.contains("bake") || name.contains("kitchen");
+    let sick = says(Says::Hospital) || name.contains("surgery");
     match piece {
         FurnitureKind::WaterCloset | FurnitureKind::Bathtub => washing,
-        FurnitureKind::WashBasin => {
-            washing || sleeping || name.contains("barber") || name.contains("surgery")
-        }
+        FurnitureKind::WashBasin => washing || sleeping || sick || name.contains("barber"),
         FurnitureKind::BarberChair => name.contains("barber"),
-        FurnitureKind::Berth => {
-            sleeping
-                || name.contains("hospital")
-                || name.contains("surgery")
-                || name.contains("shampooing")
-        }
+        FurnitureKind::Berth => sleeping || sick || name.contains("shampooing"),
+        FurnitureKind::Bunk => sleeping,
         FurnitureKind::BakeOven => cooking,
         FurnitureKind::GymRower | FurnitureKind::GymCycle | FurnitureKind::GymHorse => {
             name.contains("gymnasium")
         }
         FurnitureKind::LinenShelves => {
-            matches!(kind, RoomKind::Service | RoomKind::Locker) || name.contains("linen")
+            matches!(kind, RoomKind::Service | RoomKind::Locker) || name.contains("linen") || sick
         }
+        FurnitureKind::BarCounter => room_kinds::is_bar(&name),
+        FurnitureKind::Dynamo | FurnitureKind::Pump => kind == RoomKind::Engine,
+        FurnitureKind::Tank => matches!(kind, RoomKind::Tank | RoomKind::Engine),
         _ => true,
     }
 }
@@ -928,6 +1033,17 @@ struct Need {
     piece: &'static str,
     kinds: &'static [FurnitureKind],
     parts: &'static [&'static str],
+}
+
+impl Need {
+    const fn of(room: &'static str, piece: &'static str, kinds: &'static [FurnitureKind]) -> Need {
+        Need {
+            room,
+            piece,
+            kinds,
+            parts: &[],
+        }
+    }
 }
 
 fn needs(room: &ShipRoom, kind: RoomKind) -> Option<Need> {
@@ -942,9 +1058,39 @@ fn needs(room: &ShipRoom, kind: RoomKind) -> Option<Need> {
     const BERTHS: Need = Need {
         room: "a sleeping room",
         piece: "berth",
-        kinds: &[FurnitureKind::Berth],
+        kinds: &[FurnitureKind::Berth, FurnitureKind::Bunk],
         parts: &["berth", "folded_berth"],
     };
+    const PROMISED: [(&str, Need); 7] = [
+        (
+            "soiled linen",
+            Need::of("a soiled linen room", "hamper", &[FurnitureKind::Hamper]),
+        ),
+        (
+            "cloak room",
+            Need::of("a cloak room", "coat rack", &[FurnitureKind::CoatRack]),
+        ),
+        (
+            "wardrobe room",
+            Need::of("a wardrobe room", "wardrobe", &[FurnitureKind::Wardrobe]),
+        ),
+        (
+            "printer's room",
+            Need::of("a printer's room", "press", &[FurnitureKind::PrintingPress]),
+        ),
+        (
+            "carpenter's shop",
+            Need::of("a workshop", "bench", &[FurnitureKind::WorkBench]),
+        ),
+        (
+            "ash place",
+            Need::of("an ash place", "hoist", &[FurnitureKind::AshHoist]),
+        ),
+        (
+            "tank room",
+            Need::of("a tank room", "tank", &[FurnitureKind::Tank]),
+        ),
+    ];
     if says(Says::Washing) {
         return Some(if name.contains("wash place") {
             BASINS
@@ -975,6 +1121,17 @@ fn needs(room: &ShipRoom, kind: RoomKind) -> Option<Need> {
             kinds: &[FurnitureKind::BakeOven],
             parts: &["bake_oven"],
         });
+    }
+    if room_kinds::is_bar(&name) && !name.contains("pantry") {
+        const SERVED: Need = Need::of(
+            "a bar",
+            "counter",
+            &[FurnitureKind::BarCounter, FurnitureKind::Counter],
+        );
+        return Some(SERVED);
+    }
+    if let Some((_, need)) = PROMISED.into_iter().find(|(word, _)| name.contains(word)) {
+        return Some(need);
     }
     let beside_a_galley = name.contains("scullery") || name.contains("galley store");
     if says(Says::Galley) && !beside_a_galley {

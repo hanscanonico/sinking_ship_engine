@@ -339,21 +339,7 @@ impl RoomWalls {
         if self.walled_between(here, past, bottom, top) {
             return false;
         }
-        let across = Rect2::new(on_side(of, side, gap.0, -PAST), Vec2::ZERO)
-            .expand(on_side(of, side, gap.1, -PAST))
-            .grow(0.001);
-        let mut solids: Vec<Rect2> = self
-            .near(across)
-            .into_iter()
-            .map(|index| &layout.blockers[index])
-            .filter(|blocker| {
-                blocker.shape == BlockerShape::Box
-                    && blocker.bottom <= bottom + SLIVER
-                    && blocker.top >= top
-            })
-            .map(|blocker| blocker.area)
-            .collect();
-        solids.retain(|area| area.intersects(across, false));
+        let solids = self.solids_past(room, side, gap);
         let mut along = gap.0 + FILLED_STEP * 0.5;
         while along < gap.1 {
             let at = on_side(of, side, along, -PAST);
@@ -363,6 +349,62 @@ impl RoomWalls {
             along += FILLED_STEP;
         }
         false
+    }
+
+    /// Her trunks and casings standing just past a gap in a room's side, floor to deckhead.
+    fn solids_past(&mut self, room: usize, side: usize, gap: (f64, f64)) -> Vec<Rect2> {
+        let layout = Arc::clone(&self.filing.layout);
+        let of = &layout.rooms[room];
+        let across = Rect2::new(on_side(of, side, gap.0, -PAST), Vec2::ZERO)
+            .expand(on_side(of, side, gap.1, -PAST))
+            .grow(0.001);
+        let (bottom, top) = (of.floor_height, of.floor_height + FULL_WALL);
+        self.near(across)
+            .into_iter()
+            .map(|index| &layout.blockers[index])
+            .filter(|blocker| {
+                blocker.shape == BlockerShape::Box
+                    && blocker.bottom <= bottom + SLIVER
+                    && blocker.top >= top
+            })
+            .map(|blocker| blocker.area)
+            .filter(|area| area.intersects(across, false))
+            .collect()
+    }
+
+    /// The parts of a gap a body could pass: a casing's face along the rest of it is a wall.
+    pub(crate) fn passable(
+        &mut self,
+        room: usize,
+        side: usize,
+        gap: (f64, f64),
+    ) -> Vec<(f64, f64)> {
+        if !self.opens(room, side, gap) {
+            return Vec::new();
+        }
+        let along_x = side.is_multiple_of(2);
+        let mut filled: Vec<(f64, f64)> = self
+            .solids_past(room, side, gap)
+            .into_iter()
+            .map(|area| match along_x {
+                true => (area.position.x, area.end().x),
+                false => (area.position.y, area.end().y),
+            })
+            .collect();
+        filled.push((gap.1, gap.1));
+        filled.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut parts = Vec::new();
+        let mut reached = gap.0;
+        for (from, to) in filled {
+            if from.min(gap.1) - reached >= DOORWAY {
+                parts.push((reached, from.min(gap.1)));
+            }
+            reached = reached.max(to);
+        }
+        if parts.is_empty() {
+            parts.push(gap);
+        }
+        parts
     }
 
     pub fn doorways(&mut self, room: usize) -> i32 {

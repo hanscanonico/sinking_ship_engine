@@ -1,4 +1,4 @@
-//! A room's low floor box as drawn (Godot's FurnitureDressing.Piece, Unity's `FurnitureKind`).
+//! A room's floor box as drawn (Godot's FurnitureDressing.Piece, Unity's `FurnitureKind`).
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum FurnitureKind {
@@ -27,10 +27,32 @@ pub enum FurnitureKind {
     Chair,
     /// A barber's: it stands before a basin and faces it.
     BarberChair,
+    /// Her crew's: two iron berths, one over the other.
+    Bunk,
+    /// Shelves to a head's height, holding what their room is named for.
+    StoreRack,
+    /// It stands a barman's lane before his bottles and faces away from them.
+    BarCounter,
+    CoatRack,
+    Wardrobe,
+    WorkBench,
+    Sink,
+    PrintingPress,
+    TypeCabinet,
+    DryingHorse,
+    Hamper,
+    AshHoist,
+    KnifeCleaner,
+    Safe,
+    ButcherBlock,
+    PhotoBench,
+    Dynamo,
+    Pump,
+    Tank,
 }
 
 impl FurnitureKind {
-    pub const ALL: [FurnitureKind; 22] = [
+    pub const ALL: [FurnitureKind; 41] = [
         FurnitureKind::Table,
         FurnitureKind::CardTable,
         FurnitureKind::WritingDesk,
@@ -53,6 +75,25 @@ impl FurnitureKind {
         FurnitureKind::GymHorse,
         FurnitureKind::Chair,
         FurnitureKind::BarberChair,
+        FurnitureKind::Bunk,
+        FurnitureKind::StoreRack,
+        FurnitureKind::BarCounter,
+        FurnitureKind::CoatRack,
+        FurnitureKind::Wardrobe,
+        FurnitureKind::WorkBench,
+        FurnitureKind::Sink,
+        FurnitureKind::PrintingPress,
+        FurnitureKind::TypeCabinet,
+        FurnitureKind::DryingHorse,
+        FurnitureKind::Hamper,
+        FurnitureKind::AshHoist,
+        FurnitureKind::KnifeCleaner,
+        FurnitureKind::Safe,
+        FurnitureKind::ButcherBlock,
+        FurnitureKind::PhotoBench,
+        FurnitureKind::Dynamo,
+        FurnitureKind::Pump,
+        FurnitureKind::Tank,
     ];
 
     /// `ShipBlocker::name`.
@@ -80,6 +121,25 @@ impl FurnitureKind {
             FurnitureKind::GymHorse => "gym_horse",
             FurnitureKind::Chair => "chair",
             FurnitureKind::BarberChair => "barber_chair",
+            FurnitureKind::Bunk => "bunk",
+            FurnitureKind::StoreRack => "store_rack",
+            FurnitureKind::BarCounter => "bar_counter",
+            FurnitureKind::CoatRack => "coat_rack",
+            FurnitureKind::Wardrobe => "wardrobe",
+            FurnitureKind::WorkBench => "work_bench",
+            FurnitureKind::Sink => "sink",
+            FurnitureKind::PrintingPress => "printing_press",
+            FurnitureKind::TypeCabinet => "type_cabinet",
+            FurnitureKind::DryingHorse => "drying_horse",
+            FurnitureKind::Hamper => "hamper",
+            FurnitureKind::AshHoist => "ash_hoist",
+            FurnitureKind::KnifeCleaner => "knife_cleaner",
+            FurnitureKind::Safe => "safe",
+            FurnitureKind::ButcherBlock => "butcher_block",
+            FurnitureKind::PhotoBench => "photo_bench",
+            FurnitureKind::Dynamo => "dynamo",
+            FurnitureKind::Pump => "pump",
+            FurnitureKind::Tank => "tank",
         }
     }
 
@@ -113,6 +173,24 @@ impl FurnitureKind {
                 | FurnitureKind::WashBasin
                 | FurnitureKind::LinenShelves
                 | FurnitureKind::BakeOven
+                | FurnitureKind::Bunk
+                | FurnitureKind::StoreRack
+                | FurnitureKind::CoatRack
+                | FurnitureKind::Wardrobe
+                | FurnitureKind::WorkBench
+                | FurnitureKind::Sink
+                | FurnitureKind::PrintingPress
+                | FurnitureKind::TypeCabinet
+                | FurnitureKind::DryingHorse
+                | FurnitureKind::Hamper
+                | FurnitureKind::AshHoist
+                | FurnitureKind::KnifeCleaner
+                | FurnitureKind::Safe
+                | FurnitureKind::ButcherBlock
+                | FurnitureKind::PhotoBench
+                | FurnitureKind::Dynamo
+                | FurnitureKind::Pump
+                | FurnitureKind::Tank
         )
     }
 }

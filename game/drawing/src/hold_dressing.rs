@@ -6,9 +6,11 @@ use crate::machinery;
 use crate::maths::fnv1a;
 use crate::paint::Finish;
 use crate::room_dressing::Dressed;
+use crate::room_furniture;
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_sides::{self, Side};
+use crate::stair_steps::{plan_between, UNDER_A_FLOOR};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_blocker::BlockerShape;
@@ -16,6 +18,7 @@ use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::sinking::ship_opening::OpeningKind;
 use sim::vec2::Vec2;
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 pub const CRATE: &str = "stores_crate";
@@ -30,6 +33,10 @@ pub const CHAIRS: &str = crate::deck_life::FOLDED.part;
 /// Made in tools/models/furnishings.py: hung only where the kit holds them.
 pub const CARCASS: &str = "hung_carcass";
 pub const MEAT_RAIL: &str = "meat_rail";
+/// Made in tools/models/workrooms.py: a sack on its side, coal shot against a wall.
+pub const GOODS: &str = "goods_sack";
+pub const COAL: &str = "coal_heap";
+pub(crate) const BAGGAGE: &str = crate::deck_life::LUGGAGE.part;
 const PARTS: [&str; 9] = [
     CRATE, SACK, COIL, CHAIN, BUNDLE, STANCHION, BOARD, HEAP, CHAIRS,
 ];
@@ -40,6 +47,11 @@ pub(crate) const SACK_SIZE: GVec3 = GVec3::new(0.26, 0.25, 0.46);
 pub(crate) const BUNDLE_SIZE: GVec3 = GVec3::new(1.0, 0.34, 0.28);
 /// Its up is over its foot, the growler's waterline.
 pub(crate) const HEAP_SIZE: GVec3 = GVec3::new(2.4, 1.78, 0.6);
+pub const COAL_SIZE: GVec3 = GVec3::new(2.0, 1.1, 0.7);
+pub const GOODS_SIZE: GVec3 = GVec3::new(0.44, 0.74, 0.22);
+/// One sack on another settles into it.
+const GOODS_RISE: f32 = 0.195;
+const GOODS_LEVELS: usize = 4;
 pub(crate) const BOARD_THICK: f32 = 0.02;
 pub(crate) const STANCHION_SIZE: GVec3 = GVec3::new(0.1, 0.06, 1.0);
 
@@ -89,6 +101,8 @@ pub(crate) const DOOR_NEAR: f64 = 0.4;
 /// A slab this far over the floor roofs the room; lower, it stands in it.
 pub(crate) const ROOF_LEAST: f64 = 1.5;
 pub(crate) const CARGO_SLOT: f64 = 1.5;
+/// Her holds are traced a frame or two at a time: their sides are as short as this.
+pub(crate) const CARGO_SHORT: f64 = 1.0;
 pub(crate) const CARGO_DEEP: f64 = 0.8;
 pub(crate) const CARGO_GAP: f64 = 0.3;
 pub(crate) const CARGO_HIGH: f64 = 1.85;
@@ -96,6 +110,8 @@ pub(crate) const CARGO_HIGH: f64 = 1.85;
 pub(crate) const CARGO_LEAST: f64 = 0.9;
 /// Taken off a stack lowered to its deckhead, so the sum is surely under it.
 const LOWERED: f64 = 0.01;
+/// Kept clear before a rack or a bench of hers: where a body stands to use it.
+const PIECE_CLEAR: f64 = 0.8;
 
 /// A rail's hangers reach this far up to the deckhead; a hook's top stands this far over its foot.
 pub const RAIL_UNDER: f64 = 0.2;
@@ -106,6 +122,7 @@ pub(crate) const CARCASS_PITCH: f64 = 0.5;
 pub(crate) const MEAT_LEAST: f64 = 2.0;
 
 pub(crate) const COAL_SLOT: f64 = 2.0;
+pub(crate) const COAL_SHORT: f64 = 1.2;
 pub(crate) const COAL_DEEP: f64 = 1.1;
 pub(crate) const COAL_LEAST: f64 = 0.45;
 pub(crate) const COAL_MOST: f64 = 0.9;
@@ -163,6 +180,7 @@ pub fn stowage(layout: &ShipLayout, room: &ShipRoom, kind: RoomKind) -> Option<S
             Stowage::Cargo
         }),
         RoomKind::Service if says(Says::Provisions) => Some(Stowage::Cargo),
+        RoomKind::Service if says(Says::Meat) => Some(Stowage::Meat),
         RoomKind::Vehicle => Some(Stowage::Cars),
         RoomKind::Engine if says(Says::Stokehold) => Some(Stowage::Coal),
         RoomKind::Steerage if says(Says::Sails) => Some(Stowage::Sails),
@@ -263,9 +281,21 @@ pub fn placements(
     } else {
         Vec::new()
     };
+    let mut fronts: BTreeMap<usize, Vec<Rect2>> = BTreeMap::new();
+    for piece in room_furniture::of(layout) {
+        if !piece.blocker.name.is_empty() {
+            let area = piece.blocker.area;
+            let before = Rect2::new(area.position + piece.facing * PIECE_CLEAR, area.size);
+            fronts
+                .entry(piece.room_index)
+                .or_default()
+                .push(area.merge(before));
+        }
+    }
     for (index, stowage) in stowed {
         let room = &layout.rooms[index];
         let mut stow = Stow::of(layout, room, index, indoors, leaves);
+        stow.taken.extend(fronts.remove(&index).unwrap_or_default());
         if crate::room_dressing::dressed(kinds[index], room) == Some(Dressed::Store) {
             stow.under = crate::room_dressing::SHELF_FOOT;
         }
@@ -290,6 +320,10 @@ struct Stow<'a> {
     stairs: Vec<Rect2>,
     rails: Vec<(Vec2, Vec2)>,
     holes: Vec<Rect2>,
+    /// The cells of the same hold beside it.
+    cells: Vec<Rect2>,
+    /// Stretches of its sides, by number, open onto one of them: no doorway, and no wall.
+    joints: Vec<(usize, f64, f64)>,
     gaps: Vec<Rect2>,
     leaves: Vec<Rect2>,
     props: Vec<(Vec2, f64)>,
@@ -338,15 +372,16 @@ impl<'a> Stow<'a> {
         let stairs = layout
             .ramps
             .iter()
-            .filter(|r| {
+            .filter_map(|r| {
                 let low = r.start_height.min(r.end_height);
                 let high = r.start_height.max(r.end_height);
+                let area = plan_between(r, floor - UNDER_A_FLOOR, floor + STAIR_OVER)?;
                 // Up from or down through this floor, not over its deckhead nor behind walls.
-                low < floor + STAIR_OVER
+                let meets = low < floor + STAIR_OVER
                     && high > floor - 0.1
-                    && r.area.intersects(room.area, false)
+                    && area.intersects(room.area, false);
+                meets.then(|| area.grow(STAIR_CLEAR))
             })
-            .map(|r| r.area.grow(STAIR_CLEAR))
             .collect();
         let on_floor = |platform: i32| {
             layout
@@ -393,6 +428,19 @@ impl<'a> Stow<'a> {
             .filter(|p| (p.pos.y - floor).abs() < 1.0)
             .map(|p| (Vec2::new(p.pos.x, p.pos.z), p.radius.max(0.3)))
             .collect();
+        let named = room_kinds::plain_name(&room.name);
+        let cells = layout
+            .rooms
+            .iter()
+            .enumerate()
+            .filter(|&(other, cell)| {
+                other != index
+                    && (cell.floor_height - floor).abs() < 0.05
+                    && cell.area.intersects(near, false)
+                    && room_kinds::plain_name(&cell.name) == named
+            })
+            .map(|(_, cell)| cell.area)
+            .collect();
         let mut stow = Stow {
             layout,
             room,
@@ -405,6 +453,8 @@ impl<'a> Stow<'a> {
             stairs,
             rails,
             holes,
+            cells,
+            joints: Vec::new(),
             gaps: Vec::new(),
             leaves,
             props,
@@ -412,41 +462,51 @@ impl<'a> Stow<'a> {
             under: f64::INFINITY,
             indoors,
         };
-        stow.gaps = stow.doorways();
+        stow.open_sides();
         stow
     }
 
-    fn doorways(&self) -> Vec<Rect2> {
+    /// Its doorways, and its joints: a hold is traced a frame or two at a time.
+    fn open_sides(&mut self) {
         let mut gaps = Vec::new();
-        for side in &self.sides {
+        let mut joints = Vec::new();
+        for (number, side) in self.sides.iter().enumerate() {
             if side.hull {
                 continue;
             }
             let count = ((side.length() / STEP).ceil() as usize).max(1);
-            let mut start = f64::NAN;
+            let mut open: Option<(f64, bool)> = None;
             for index in 0..=count {
                 let along = side.from + side.length() * index as f64 / count as f64;
                 // Off the side's ends: at a corner a wall stops where the next one takes over.
                 let from = (along - STEP * 0.5).max(side.from + CORNER);
                 let to = (along + STEP * 0.5).min(side.to - CORNER).max(from);
-                let open = !side.backed_within(from, to, 0.1, 1.8, PIER);
-                if open && start.is_nan() {
-                    start = along;
+                let here = (!side.backed_within(from, to, 0.1, 1.8, PIER)).then(|| {
+                    let past = side.plan_at((from + to) * 0.5, -PIER);
+                    self.cells.iter().any(|cell| cell.has_point(past))
+                });
+                if let Some((start, joint)) = open {
+                    if index < count && here == Some(joint) {
+                        continue;
+                    }
+                    if joint {
+                        joints.push((number, start, along));
+                    } else {
+                        let (start, end) = (start - DOORWAY_ASIDE, along + DOORWAY_ASIDE);
+                        gaps.push(plan(side, start, end, -0.2, DOORWAY_CLEAR));
+                    }
                 }
-                if (!open || index == count) && !start.is_nan() {
-                    gaps.push(plan(
-                        side,
-                        start - DOORWAY_ASIDE,
-                        along + DOORWAY_ASIDE,
-                        -0.2,
-                        DOORWAY_CLEAR,
-                    ));
-                    start = f64::NAN;
-                }
+                open = here.map(|joint| (along, joint));
             }
         }
         gaps.extend(self.doors());
-        gaps
+        self.gaps = gaps;
+        self.joints = joints;
+    }
+
+    fn joined(&self, number: usize, from: f64, to: f64) -> bool {
+        let mut joints = self.joints.iter();
+        joints.any(|&(side, start, end)| side == number && from < end && to > start)
     }
 
     /// Her doors in its walls, her shell's too: a house on deck has a door where no wall is sought.
@@ -614,33 +674,30 @@ impl<'a> Stow<'a> {
                         Stowage::Meat => Self::meat,
                         _ => Self::cargo,
                     };
-                    self.row(
-                        side,
-                        number,
-                        Slots {
-                            long: CARGO_SLOT,
-                            deep: CARGO_DEEP,
-                            high: CARGO_HIGH,
-                            gap: CARGO_GAP,
-                            least: CARGO_LEAST,
-                        },
-                        pieces,
-                        fill,
-                    );
+                    let short = if matches!(stowage, Stowage::Cargo | Stowage::Meat) {
+                        CARGO_SHORT
+                    } else {
+                        CARGO_SLOT
+                    };
+                    let slots = Slots {
+                        long: CARGO_SLOT,
+                        deep: CARGO_DEEP,
+                        high: CARGO_HIGH,
+                        gap: CARGO_GAP,
+                        least: CARGO_LEAST,
+                    };
+                    self.cut_row(side, number, slots, short, pieces, fill);
                 }
-                Stowage::Coal => self.row(
-                    side,
-                    number,
-                    Slots {
+                Stowage::Coal => {
+                    let slots = Slots {
                         long: COAL_SLOT,
                         deep: COAL_DEEP,
                         high: COAL_MOST,
                         gap: 0.4,
                         least: COAL_MOST,
-                    },
-                    pieces,
-                    Self::coal,
-                ),
+                    };
+                    self.cut_row(side, number, slots, COAL_SHORT, pieces, Self::coal);
+                }
                 Stowage::Chairs => self.row(
                     side,
                     number,
@@ -698,6 +755,24 @@ impl<'a> Stow<'a> {
         }
     }
 
+    /// A row of slots cut shorter, down to `short`, till the side takes one.
+    fn cut_row(
+        &mut self,
+        side: &Side,
+        number: usize,
+        slots: Slots,
+        short: f64,
+        pieces: &mut Vec<Piece>,
+        fill: Fill<'a>,
+    ) {
+        let before = self.taken.len();
+        let mut long = (side.length() - SIDE_END * 2.0).clamp(short, slots.long);
+        while self.taken.len() == before && long > short - STEP * 0.5 {
+            self.row(side, number, Slots { long, ..slots }, pieces, fill);
+            long -= STEP;
+        }
+    }
+
     fn row(
         &mut self,
         side: &Side,
@@ -720,7 +795,7 @@ impl<'a> Stow<'a> {
             let area = plan(side, from, from + long, off, off + deep);
             let under = self.headroom(area.get_center()) - UNDER_DECKHEAD - LOWERED;
             let high = high.min(under.max(least));
-            if self.clear(area, high) {
+            if !self.joined(number, from, from + long) && self.clear(area, high) {
                 let slot = Slot {
                     side: side.clone(),
                     from,
@@ -746,7 +821,7 @@ impl<'a> Stow<'a> {
         let mut bays: Vec<(f64, f64)> = Vec::new();
         while from + BAY <= side.to - SIDE_END + 1e-9 {
             let area = plan(side, from, from + BAY, off, off + POUND_DEEP);
-            if self.clear(area, POUND_HIGH) {
+            if !self.joined(number, from, from + BAY) && self.clear(area, POUND_HIGH) {
                 bays.push((from, from + BAY));
                 self.taken.push(area);
                 from += BAY;
@@ -912,9 +987,9 @@ impl<'a> Stow<'a> {
         match seed % 8 {
             0..=2 => crates(slot, self.index, seed, None, pieces),
             3 => crates(slot, self.index, seed, Some(Finish::Canvas), pieces),
-            4 => sacks(slot, self.index, seed, pieces),
+            4 => goods(slot, self.index, seed, pieces),
             5 => tarpaulin(slot, self.index, seed, pieces),
-            6 => {
+            6 if slot.to - slot.from > CARGO_SLOT - SIDE_END => {
                 crates(&slot.half(true), self.index, seed, None, pieces);
                 coils(
                     Spot {
@@ -929,7 +1004,7 @@ impl<'a> Stow<'a> {
                     pieces,
                 );
             }
-            _ => sacks(slot, self.index, seed, pieces),
+            _ => goods(slot, self.index, seed, pieces),
         }
     }
 
@@ -1022,10 +1097,29 @@ impl<'a> Stow<'a> {
         }
     }
 
+    /// Trunks one in three times, else mail in its sacks, or a baggage room's cases.
     fn mail(&self, slot: &Slot, seed: u32, pieces: &mut Vec<Piece>) {
-        match seed % 3 {
-            0 => crates(slot, self.index, seed, Some(Finish::Leather), pieces),
-            _ => sacks(slot, self.index, seed, pieces),
+        if seed.is_multiple_of(3) {
+            crates(slot, self.index, seed, Some(Finish::Leather), pieces);
+        } else if room_kinds::says(&self.room.name, Says::Baggage) {
+            let (across, _) = frame(&slot.side);
+            let way = rotate(across, jitter(seed >> 3, 0.05));
+            let off = slot.off + crate::deck_life::LUGGAGE.deep * 0.5 + 0.03;
+            pieces.push(Piece {
+                part: BAGGAGE,
+                place: stand_scaled(
+                    point(&slot.side, slot.middle(), off, 0.0),
+                    way,
+                    way.cross(GVec3::Y),
+                    GVec3::Y,
+                    GVec3::ONE,
+                ),
+                coats: Coats::default(),
+                room: self.index,
+                cut_under: f32::NAN,
+            });
+        } else {
+            sacks(slot, self.index, seed, pieces);
         }
     }
 
@@ -1033,20 +1127,22 @@ impl<'a> Stow<'a> {
         let share = ((seed >> 4) % 1000) as f64 / 1000.0;
         let high =
             (COAL_LEAST + (COAL_MOST - COAL_LEAST) * share).min(slot.headroom - UNDER_DECKHEAD);
-        pieces.push(heap(
-            Spot {
-                side: &slot.side,
-                room: self.index,
-                middle: slot.middle(),
-                off: slot.off,
-            },
-            slot.to - slot.from,
-            slot.deep,
-            high,
-            self.floor,
-            seed,
-            Finish::Coal,
-        ));
+        let (across, inward) = frame(&slot.side);
+        let flip = if seed & 1 == 0 { 1.0 } else { -1.0 };
+        let size = GVec3::new((slot.to - slot.from) as f32, slot.deep as f32, high as f32);
+        pieces.push(Piece {
+            part: COAL,
+            place: stand_scaled(
+                point(&slot.side, slot.middle(), slot.off, 0.0),
+                across * flip,
+                inward,
+                GVec3::Y,
+                size / COAL_SIZE,
+            ),
+            coats: Coats::default(),
+            room: self.index,
+            cut_under: f32::NAN,
+        });
     }
 
     fn sails(&self, slot: &Slot, seed: u32, pieces: &mut Vec<Piece>) {
@@ -1428,6 +1524,43 @@ fn crates(slot: &Slot, room: usize, seed: u32, painted: Option<Finish>, pieces: 
                 part: CRATE,
                 place: stand_scaled(at, way, way.cross(GVec3::Y), GVec3::Y, GVec3::ONE),
                 coats: painted.map_or_else(Coats::default, Coats::painted),
+                room,
+                cut_under: f32::NAN,
+            });
+        }
+    }
+}
+
+/// Sacks of flour or roots in stacks, each turned end for end on the one under it.
+fn goods(slot: &Slot, room: usize, seed: u32, pieces: &mut Vec<Piece>) {
+    let side = &slot.side;
+    let (across, _) = frame(side);
+    let long = slot.to - slot.from;
+    let columns = ((long / f64::from(GOODS_SIZE.x + 0.02)).floor() as usize).max(1);
+    let under = (slot.headroom - UNDER_DECKHEAD) as f32 - GOODS_SIZE.z;
+    let most = ((under / GOODS_RISE).floor().max(0.0) as usize + 1).min(GOODS_LEVELS);
+    let coats = if (seed >> 5).is_multiple_of(3) {
+        Coats::recoated(&[(Finish::Canvas, Finish::Hemp)])
+    } else {
+        Coats::default()
+    };
+    for column in 0..columns {
+        let middle = slot.from + long * (column as f64 + 0.5) / columns as f64;
+        let levels = 2 + (seed >> (2 * column + 4)) as usize % (GOODS_LEVELS - 1);
+        for level in 0..levels.min(most) {
+            let wobble = seed.rotate_left((column * GOODS_LEVELS + level) as u32 * 5 + 3);
+            let turned = if level % 2 == 0 { across } else { -across };
+            let way = rotate(turned, jitter(wobble, 0.06));
+            let at = point(
+                side,
+                middle + f64::from(jitter(wobble >> 7, 0.015)),
+                slot.off + f64::from(GOODS_SIZE.y) * 0.5 + 0.01,
+                f64::from(level as f32 * GOODS_RISE),
+            );
+            pieces.push(Piece {
+                part: GOODS,
+                place: stand_scaled(at, way, way.cross(GVec3::Y), GVec3::Y, GVec3::ONE),
+                coats: coats.clone(),
                 room,
                 cut_under: f32::NAN,
             });

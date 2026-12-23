@@ -90,7 +90,7 @@ fn her_working_spaces_are_stowed() {
         "the ferry's lashing chains"
     );
     assert!(
-        of(&tally("titanic"), Stowage::Coal, hold_dressing::HEAP) > 0,
+        of(&tally("titanic"), Stowage::Coal, hold_dressing::COAL) > 0,
         "the Titanic's bunkers"
     );
     // Her middle hold is opened as a room of hers (ADR 0117).
@@ -98,6 +98,20 @@ fn her_working_spaces_are_stowed() {
         of(get("freighter"), Stowage::Cargo, hold_dressing::CRATE) > 0,
         "the freighter's hold"
     );
+}
+
+/// Traced a frame at a time, no strip's own sides were long enough to stow against (ADR 0412).
+#[test]
+fn a_hold_traced_in_strips_is_stowed() {
+    let layout = common::ship("titanic");
+    let pieces = pieces(&layout);
+    for hold in ["No. 2 hold, tank top", "No. 3 hold, tank top"] {
+        let of_it = |room: usize| layout.rooms[room].name.starts_with(hold);
+        let strips = (0..layout.rooms.len()).filter(|&room| of_it(room));
+        assert!(strips.count() > 4, "{hold} is one room");
+        let stowed: Vec<&Piece> = pieces.iter().filter(|piece| of_it(piece.room)).collect();
+        assert!(stowed.len() >= 30, "{hold}: {} pieces", stowed.len());
+    }
 }
 
 /// The middle of each piece's foot is what is kept out of them.
@@ -122,17 +136,17 @@ fn every_piece_keeps_clear_of_her_ways() {
                 room.name
             );
             for ramp in &layout.ramps {
-                let low = ramp.start_height.min(ramp.end_height);
-                let high = ramp.start_height.max(ramp.end_height);
-                if low < room.floor_height + hold_dressing::STAIR_OVER
-                    && high > room.floor_height - 0.1
-                    && ramp.area.intersects(room.area, false)
+                // Where it stands a man's height over them, crates are stowed under a stair.
+                let (area, end) = (ramp.area, ramp.area.end());
+                let over = ramp.height_at(
+                    foot.x.clamp(area.position.x, end.x),
+                    foot.y.clamp(area.position.y, end.y),
+                ) - room.floor_height;
+                if (-0.1..hold_dressing::STAIR_OVER).contains(&over)
+                    && area.intersects(room.area, false)
                 {
                     assert!(
-                        !ramp
-                            .area
-                            .grow(hold_dressing::STAIR_CLEAR - 0.1)
-                            .has_point(foot),
+                        !area.grow(hold_dressing::STAIR_CLEAR - 0.1).has_point(foot),
                         "{name}: {} on a stair in {}",
                         piece.part,
                         room.name

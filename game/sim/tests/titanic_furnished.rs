@@ -42,16 +42,23 @@ fn reached(layout: &Arc<ShipLayout>) -> BTreeSet<i32> {
         .collect()
 }
 
-/// Of one name and floor, over much the same plan: their numbers are not the same.
+/// Of one floor, over much the same plan: their numbers are not the same.
 fn is_the_same(a: &ShipRoom, b: &ShipRoom) -> bool {
     let (low, high) = (a.area.position, a.area.end());
     let (other_low, other_high) = (b.area.position, b.area.end());
     let along = SimMath::min(high.x, other_high.x) - SimMath::max(low.x, other_low.x);
     let across = SimMath::min(high.y, other_high.y) - SimMath::max(low.y, other_low.y);
-    a.name == b.name
-        && a.floor_height == b.floor_height
+    a.floor_height == b.floor_height
         && along > 0.0
         && along * across > 0.2 * a.area.size.x * a.area.size.y
+}
+
+/// The room of its name, else what a renamed one is now (ADR 0412).
+fn now(layout: &ShipLayout, theirs: &ShipRoom) -> Option<usize> {
+    let mut same = (0..layout.rooms.len()).filter(|&r| is_the_same(theirs, &layout.rooms[r]));
+    let first = same.clone().next();
+    same.find(|&r| layout.rooms[r].name == theirs.name)
+        .or(first)
 }
 
 #[test]
@@ -67,7 +74,7 @@ fn every_room_she_had_in_reach_is_in_reach_furnished() {
     let (mut lost, mut gone) = (Vec::new(), Vec::new());
     for &room in &theirs {
         let theirs = &reference.rooms[room as usize];
-        match layout.rooms.iter().position(|r| is_the_same(theirs, r)) {
+        match now(&layout, theirs) {
             Some(room) if !ours.contains(&(room as i32)) => lost.push(&theirs.name),
             Some(_) => {}
             None => gone.push(format!("{} at {:?}", theirs.name, theirs.area)),

@@ -4,7 +4,9 @@ use crate::common;
 
 use drawing::cabin_fittings::{COAT, PICTURE};
 use drawing::public_fittings::{MIRROR, NOTICES};
-use drawing::room_dressing::{self, Dressed, Placed, BRINE_COIL, SWITCHBOARD, WALL_SHELF};
+use drawing::room_dressing::{
+    self, Dressed, Placed, BRINE_COIL, SWITCHBOARD, TOOL_BOARD, TOWEL_RAIL, WALL_SHELF,
+};
 use drawing::room_kind::RoomKind;
 use drawing::room_kinds;
 use drawing::survey::Survey;
@@ -44,10 +46,13 @@ fn the_titanics_plain_rooms_wear_what_their_kind_says() {
             .unwrap_or_else(|| panic!("{} dressed, but no room of this family's", room.name));
         let allowed: &[&str] = match dressed {
             Dressed::Mess => &[NOTICES, PICTURE, COAT],
-            Dressed::Washroom => &[MIRROR, COAT],
+            Dressed::Sitting => &[MIRROR, PICTURE],
+            Dressed::Bar => &[WALL_SHELF, PICTURE],
+            Dressed::Washroom => &[MIRROR, TOWEL_RAIL],
             Dressed::Store => &[WALL_SHELF],
             Dressed::Cabin => &[PICTURE, COAT],
-            Dressed::Barber => &[MIRROR, WALL_SHELF, COAT],
+            Dressed::Barber => &[MIRROR, WALL_SHELF, TOWEL_RAIL],
+            Dressed::Workshop => &[TOOL_BOARD],
             Dressed::Switchboard => &[SWITCHBOARD],
         };
         assert!(
@@ -63,6 +68,7 @@ fn the_titanics_plain_rooms_wear_what_their_kind_says() {
         (Dressed::Mess, NOTICES),
         (Dressed::Mess, PICTURE),
         (Dressed::Washroom, MIRROR),
+        (Dressed::Washroom, TOWEL_RAIL),
         (Dressed::Store, WALL_SHELF),
         (Dressed::Cabin, PICTURE),
         (Dressed::Cabin, COAT),

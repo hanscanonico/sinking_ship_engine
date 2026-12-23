@@ -176,8 +176,10 @@ fn has_a_way_up(layout: &Arc<ShipLayout>, spaces: &Spaces) {
             WalkGraph::NONE,
             "{space} is one of her rooms"
         );
+        // A propeller shaft parts its tunnel's floor in two pieces of one room.
+        let zone = graph.borrow().zone_at(start, on);
         assert_eq!(
-            graph.borrow().zone_at(start, on),
+            graph.borrow().room_of(zone),
             room(layout, space),
             "it starts in the {space}"
         );
@@ -406,6 +408,39 @@ fn every_way_through_a_doorway_by_a_stair_is_walked() {
             dead.join(", ")
         );
     }
+}
+
+/// Metres: her double bottom's tanks and her forecastle's head, that may have a single way in.
+const ONE_WAY_IN: [f64; 2] = [-19.8125, 4.9375];
+
+/// Eight of her stairs ended, at their head or foot, on a landing with no way on (ADR 0412).
+#[test]
+fn every_stair_leads_at_either_end_to_where_a_body_walks_on() {
+    let layout = Arc::new(deck::layout("titanic"));
+    let graph = graph_of(&layout);
+    let graph = graph.borrow();
+    let on = |way: &Portal| {
+        let mut portals = graph.portals().iter();
+        portals.any(|other| other.from_zone == way.from_zone && other.ramp != way.ramp)
+    };
+    let (mut climbed, mut ends) = (0, Vec::new());
+    for way in graph.portals() {
+        if way.ramp == WalkGraph::NONE {
+            continue;
+        }
+
+        climbed += 1;
+        if !ONE_WAY_IN.contains(&way.entry.y) && !on(way) {
+            ends.push(format!("stair {} at {:?}", way.ramp, way.entry));
+        }
+    }
+
+    assert_eq!(
+        climbed,
+        layout.ramps.len() * 2,
+        "each climbed and descended"
+    );
+    assert!(ends.is_empty(), "stairs to nowhere: {}", ends.join(", "));
 }
 
 fn doorway_sim(layout: &Arc<ShipLayout>) -> MatchSim {

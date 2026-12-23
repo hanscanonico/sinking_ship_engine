@@ -1,6 +1,6 @@
 # 0286 — A newel stands in the slot by the Titanic's railed stair head
 
-Status: accepted (2026-12-20)
+Status: accepted (2026-12-20); superseded by 0412
 
 Summary: A newel stands in the slot by the Titanic's railed stair head: a round post between the railing's end and the doorway's jamb on B deck, where a body let in by the free end stopped dead (seven of her ten snags); the doorway could not move for its flood opening's golden
 

@@ -138,7 +138,8 @@
    256
   ],
   "wear_by_corner": [
-   "staircase"
+   "staircase",
+   "workrooms"
   ]
  },
  "models": {
@@ -871,7 +872,7 @@
   },
   "cabins": {
    "file": "models/cabins.glb",
-   "bytes": 1750444,
+   "bytes": 2211156,
    "source": "art/models/cabins/cabins.blend (tools/models/cabins.py)",
    "nodes": [
     "berth_chain.Iron",
@@ -884,6 +885,9 @@
     "curtains.Brass",
     "curtains.Upholstery",
     "curtains",
+    "door_curtain.Brass",
+    "door_curtain.Upholstery",
+    "door_curtain",
     "folded_berth.Brass",
     "folded_berth.Canvas",
     "folded_berth.Iron",
@@ -912,15 +916,15 @@
     "washstand.Wood",
     "washstand"
    ],
-   "triangles": 22434,
+   "triangles": 29614,
    "bbox": [
     [
      -0.95,
      -0.3001,
-     -0.025
+     -0.0433
     ],
     [
-     0.95,
+     1.1,
      2.245,
      0.279
     ]
@@ -1067,6 +1071,48 @@
        0.3782,
        0.2873,
        0.0503
+      ]
+     ]
+    },
+    {
+     "node": "door_curtain.Brass",
+     "mesh": "door_curtain.Brass",
+     "parent": "door_curtain",
+     "triangles": 1292,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.0003,
+       1.0192,
+       -0.0253
+      ],
+      [
+       1.1,
+       2.051,
+       0.0253
+      ]
+     ]
+    },
+    {
+     "node": "door_curtain.Upholstery",
+     "mesh": "door_curtain.Upholstery",
+     "parent": "door_curtain",
+     "triangles": 5888,
+     "materials": [
+      "Upholstery"
+     ],
+     "bbox": [
+      [
+       0.002,
+       0.0447,
+       -0.0433
+      ],
+      [
+       0.274,
+       2.0072,
+       0.0432
       ]
      ]
     },
@@ -6887,7 +6933,7 @@
   },
   "holds": {
    "file": "models/holds.glb",
-   "bytes": 4362940,
+   "bytes": 4554272,
    "source": "art/models/holds/holds.blend (tools/models/holds.py)",
    "nodes": [
     "cargo_rack.Canvas",
@@ -6917,6 +6963,9 @@
     "plummer_block",
     "shaft_coupling.Bright",
     "shaft_coupling",
+    "shaft_end.Bright",
+    "shaft_end.Iron",
+    "shaft_end",
     "shaft_run.Bright",
     "shaft_run.Iron",
     "shaft_run",
@@ -6930,7 +6979,7 @@
     "tank_body.Iron",
     "tank_body"
    ],
-   "triangles": 50290,
+   "triangles": 52766,
    "bbox": [
     [
      -1.3,
@@ -7313,6 +7362,48 @@
        0.0716,
        0.2,
        0.2
+      ]
+     ]
+    },
+    {
+     "node": "shaft_end.Bright",
+     "mesh": "shaft_end.Bright",
+     "parent": "shaft_end",
+     "triangles": 980,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       0.156,
+       0.4408,
+       -0.1785
+      ],
+      [
+       0.1842,
+       0.8192,
+       0.1785
+      ]
+     ]
+    },
+    {
+     "node": "shaft_end.Iron",
+     "mesh": "shaft_end.Iron",
+     "parent": "shaft_end",
+     "triangles": 1496,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.05,
+       0.0,
+       -0.225
+      ],
+      [
+       0.178,
+       0.85,
+       0.225
       ]
      ]
     },
@@ -17059,6 +17150,2471 @@
     }
    ],
    "lost_in_gltf": {}
+  },
+  "workrooms": {
+   "file": "models/workrooms.glb",
+   "bytes": 13344916,
+   "source": "art/models/workrooms/workrooms.blend (tools/models/workrooms.py)",
+   "nodes": [
+    "ash_hoist.Bright",
+    "ash_hoist.Coal",
+    "ash_hoist.Iron",
+    "ash_hoist.Plate",
+    "ash_hoist",
+    "bar_counter.Brass",
+    "bar_counter.Clear",
+    "bar_counter.Dark",
+    "bar_counter.Wood",
+    "bar_counter",
+    "bar_pumps.Brass",
+    "bar_pumps.White",
+    "bar_pumps.Wood",
+    "bar_pumps",
+    "butcher_block.Bright",
+    "butcher_block.Iron",
+    "butcher_block.Tread",
+    "butcher_block.Wood",
+    "butcher_block",
+    "coal_heap.Coal",
+    "coal_heap",
+    "coat_rack.Brass",
+    "coat_rack.Canvas",
+    "coat_rack.Dark",
+    "coat_rack.Hemp",
+    "coat_rack.Leather",
+    "coat_rack.Serge",
+    "coat_rack.Upholstery",
+    "coat_rack.Wood",
+    "coat_rack",
+    "crew_bunk.Canvas",
+    "crew_bunk.Iron",
+    "crew_bunk.Linen",
+    "crew_bunk.Serge",
+    "crew_bunk.Tread",
+    "crew_bunk",
+    "drying_horse.Iron",
+    "drying_horse.Linen",
+    "drying_horse",
+    "dynamo_set.Brass",
+    "dynamo_set.Bright",
+    "dynamo_set.Iron",
+    "dynamo_set.Plate",
+    "dynamo_set",
+    "goods_sack.Canvas",
+    "goods_sack.Hemp",
+    "goods_sack",
+    "iron_safe.Brass",
+    "iron_safe.Iron",
+    "iron_safe",
+    "knife_cleaner.Brass",
+    "knife_cleaner.Bright",
+    "knife_cleaner.Iron",
+    "knife_cleaner.White",
+    "knife_cleaner.Wood",
+    "knife_cleaner",
+    "laundry_hamper.Brass",
+    "laundry_hamper.Hemp",
+    "laundry_hamper.Leather",
+    "laundry_hamper.Tread",
+    "laundry_hamper",
+    "photo_bench.Brass",
+    "photo_bench.Dark",
+    "photo_bench.Signal",
+    "photo_bench.White",
+    "photo_bench.Wood",
+    "photo_bench",
+    "printing_press.Bright",
+    "printing_press.Dark",
+    "printing_press.Iron",
+    "printing_press.Linen",
+    "printing_press.Wood",
+    "printing_press",
+    "rack_bottles.Brass",
+    "rack_bottles.Celadon",
+    "rack_bottles.Dark",
+    "rack_bottles.Linen",
+    "rack_bottles.White",
+    "rack_bottles",
+    "rack_lamps.Brass",
+    "rack_lamps.Clear",
+    "rack_lamps.Iron",
+    "rack_lamps.Signal",
+    "rack_lamps",
+    "rack_loaves.Hemp",
+    "rack_loaves.Linen",
+    "rack_loaves",
+    "rack_paint.Baize",
+    "rack_paint.Canvas",
+    "rack_paint.Iron",
+    "rack_paint.Lane",
+    "rack_paint.Plate",
+    "rack_paint.Signal",
+    "rack_paint.Tread",
+    "rack_paint.White",
+    "rack_paint",
+    "rack_tins.Baize",
+    "rack_tins.Brass",
+    "rack_tins.Iron",
+    "rack_tins.Linen",
+    "rack_tins.Signal",
+    "rack_tins.Tread",
+    "rack_tins.White",
+    "rack_tins",
+    "scullery_sink.Brass",
+    "scullery_sink.Bright",
+    "scullery_sink.Iron",
+    "scullery_sink.Tread",
+    "scullery_sink.White",
+    "scullery_sink",
+    "store_rack.Tread",
+    "store_rack",
+    "tool_board.Bright",
+    "tool_board.Iron",
+    "tool_board.Tread",
+    "tool_board.Wood",
+    "tool_board",
+    "towel_rail.Bright",
+    "towel_rail.Linen",
+    "towel_rail",
+    "type_cabinet.Brass",
+    "type_cabinet.Linen",
+    "type_cabinet.Plate",
+    "type_cabinet.Wood",
+    "type_cabinet",
+    "wardrobe.Brass",
+    "wardrobe.Mirror",
+    "wardrobe.Wood",
+    "wardrobe",
+    "work_bench.Bright",
+    "work_bench.Iron",
+    "work_bench.Tread",
+    "work_bench.Wood",
+    "work_bench"
+   ],
+   "triangles": 165784,
+   "bbox": [
+    [
+     -1.2,
+     -0.0015,
+     -0.52
+    ],
+    [
+     1.2,
+     2.0,
+     1.1
+    ]
+   ],
+   "materials": [
+    "Bright",
+    "Coal",
+    "Iron",
+    "Plate",
+    "Brass",
+    "Clear",
+    "Dark",
+    "Wood",
+    "White",
+    "Tread",
+    "Canvas",
+    "Hemp",
+    "Leather",
+    "Serge",
+    "Upholstery",
+    "Linen",
+    "Signal",
+    "Celadon",
+    "Baize",
+    "Lane",
+    "Mirror"
+   ],
+   "texture_sets": [
+    "canvas",
+    "chequer_plate",
+    "hold_planks",
+    "joinery",
+    "painted_iron",
+    "tweed",
+    "wall_tile"
+   ],
+   "meshes": [
+    {
+     "node": "ash_hoist.Bright",
+     "mesh": "ash_hoist.Bright",
+     "parent": "ash_hoist",
+     "triangles": 680,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       0.1622,
+       0.3024,
+       -0.128
+      ],
+      [
+       0.358,
+       0.4979,
+       -0.087
+      ]
+     ]
+    },
+    {
+     "node": "ash_hoist.Coal",
+     "mesh": "ash_hoist.Coal",
+     "parent": "ash_hoist",
+     "triangles": 1224,
+     "materials": [
+      "Coal"
+     ],
+     "bbox": [
+      [
+       -0.382,
+       0.31,
+       0.128
+      ],
+      [
+       -0.098,
+       0.381,
+       0.412
+      ]
+     ]
+    },
+    {
+     "node": "ash_hoist.Iron",
+     "mesh": "ash_hoist.Iron",
+     "parent": "ash_hoist",
+     "triangles": 3616,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.485,
+       0.0,
+       -0.4478
+      ],
+      [
+       0.485,
+       1.464,
+       0.4285
+      ]
+     ]
+    },
+    {
+     "node": "ash_hoist.Plate",
+     "mesh": "ash_hoist.Plate",
+     "parent": "ash_hoist",
+     "triangles": 664,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.45,
+       0.0,
+       -0.42
+      ],
+      [
+       0.45,
+       1.5448,
+       0.434
+      ]
+     ]
+    },
+    {
+     "node": "bar_counter.Brass",
+     "mesh": "bar_counter.Brass",
+     "parent": "bar_counter",
+     "triangles": 1624,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.093,
+       -0.1851
+      ],
+      [
+       0.5,
+       0.661,
+       0.31
+      ]
+     ]
+    },
+    {
+     "node": "bar_counter.Clear",
+     "mesh": "bar_counter.Clear",
+     "parent": "bar_counter",
+     "triangles": 1440,
+     "materials": [
+      "Clear"
+     ],
+     "bbox": [
+      [
+       -0.4791,
+       0.742,
+       -0.2005
+      ],
+      [
+       0.481,
+       0.842,
+       -0.0495
+      ]
+     ]
+    },
+    {
+     "node": "bar_counter.Dark",
+     "mesh": "bar_counter.Dark",
+     "parent": "bar_counter",
+     "triangles": 2880,
+     "materials": [
+      "Dark"
+     ],
+     "bbox": [
+      [
+       -0.466,
+       0.075,
+       -0.2042
+      ],
+      [
+       0.466,
+       0.6169,
+       -0.0458
+      ]
+     ]
+    },
+    {
+     "node": "bar_counter.Wood",
+     "mesh": "bar_counter.Wood",
+     "parent": "bar_counter",
+     "triangles": 556,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.0,
+       -0.3
+      ],
+      [
+       0.5,
+       1.1,
+       0.3
+      ]
+     ]
+    },
+    {
+     "node": "bar_pumps.Brass",
+     "mesh": "bar_pumps.Brass",
+     "parent": "bar_pumps",
+     "triangles": 1772,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.2,
+       1.1,
+       -0.2
+      ],
+      [
+       0.2,
+       1.4118,
+       0.045
+      ]
+     ]
+    },
+    {
+     "node": "bar_pumps.White",
+     "mesh": "bar_pumps.White",
+     "parent": "bar_pumps",
+     "triangles": 1596,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.16,
+       1.405,
+       -0.0315
+      ],
+      [
+       0.16,
+       1.555,
+       0.0075
+      ]
+     ]
+    },
+    {
+     "node": "bar_pumps.Wood",
+     "mesh": "bar_pumps.Wood",
+     "parent": "bar_pumps",
+     "triangles": 164,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.24,
+       1.1,
+       -0.09
+      ],
+      [
+       0.24,
+       1.296,
+       0.09
+      ]
+     ]
+    },
+    {
+     "node": "butcher_block.Bright",
+     "mesh": "butcher_block.Bright",
+     "parent": "butcher_block",
+     "triangles": 176,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.3107,
+       0.8553,
+       -0.0856
+      ],
+      [
+       0.2129,
+       1.0026,
+       0.2459
+      ]
+     ]
+    },
+    {
+     "node": "butcher_block.Iron",
+     "mesh": "butcher_block.Iron",
+     "parent": "butcher_block",
+     "triangles": 460,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.456,
+       0.63,
+       -0.33
+      ],
+      [
+       0.456,
+       0.835,
+       0.3346
+      ]
+     ]
+    },
+    {
+     "node": "butcher_block.Tread",
+     "mesh": "butcher_block.Tread",
+     "parent": "butcher_block",
+     "triangles": 1168,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.4494,
+       0.0,
+       -0.3244
+      ],
+      [
+       0.4494,
+       0.8799,
+       0.3244
+      ]
+     ]
+    },
+    {
+     "node": "butcher_block.Wood",
+     "mesh": "butcher_block.Wood",
+     "parent": "butcher_block",
+     "triangles": 164,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.4278,
+       0.88,
+       -0.1468
+      ],
+      [
+       0.3266,
+       0.9434,
+       0.2569
+      ]
+     ]
+    },
+    {
+     "node": "coal_heap.Coal",
+     "mesh": "coal_heap.Coal",
+     "parent": "coal_heap",
+     "triangles": 8228,
+     "materials": [
+      "Coal"
+     ],
+     "bbox": [
+      [
+       -1.0,
+       0.0,
+       0.0
+      ],
+      [
+       1.0,
+       0.6749,
+       1.1
+      ]
+     ]
+    },
+    {
+     "node": "coat_rack.Brass",
+     "mesh": "coat_rack.Brass",
+     "parent": "coat_rack",
+     "triangles": 1108,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.56,
+       1.5199,
+       -0.0147
+      ],
+      [
+       0.56,
+       1.6214,
+       0.0164
+      ]
+     ]
+    },
+    {
+     "node": "coat_rack.Canvas",
+     "mesh": "coat_rack.Canvas",
+     "parent": "coat_rack",
+     "triangles": 2316,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -0.4053,
+       0.34,
+       -0.2629
+      ],
+      [
+       0.3767,
+       1.587,
+       0.263
+      ]
+     ]
+    },
+    {
+     "node": "coat_rack.Dark",
+     "mesh": "coat_rack.Dark",
+     "parent": "coat_rack",
+     "triangles": 672,
+     "materials": [
+      "Dark"
+     ],
+     "bbox": [
+      [
+       -0.5456,
+       1.704,
+       -0.156
+      ],
+      [
+       0.0221,
+       1.853,
+       0.136
+      ]
+     ]
+    },
+    {
+     "node": "coat_rack.Hemp",
+     "mesh": "coat_rack.Hemp",
+     "parent": "coat_rack",
+     "triangles": 240,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       0.1127,
+       1.702,
+       -0.128
+      ],
+      [
+       0.3673,
+       1.774,
+       0.168
+      ]
+     ]
+    },
+    {
+     "node": "coat_rack.Leather",
+     "mesh": "coat_rack.Leather",
+     "parent": "coat_rack",
+     "triangles": 1158,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.0869,
+       0.52,
+       -0.2629
+      ],
+      [
+       0.0862,
+       1.587,
+       0.263
+      ]
+     ]
+    },
+    {
+     "node": "coat_rack.Serge",
+     "mesh": "coat_rack.Serge",
+     "parent": "coat_rack",
+     "triangles": 4632,
+     "materials": [
+      "Serge"
+     ],
+     "bbox": [
+      [
+       -0.556,
+       0.34,
+       -0.2629
+      ],
+      [
+       0.5561,
+       1.587,
+       0.263
+      ]
+     ]
+    },
+    {
+     "node": "coat_rack.Upholstery",
+     "mesh": "coat_rack.Upholstery",
+     "parent": "coat_rack",
+     "triangles": 144,
+     "materials": [
+      "Upholstery"
+     ],
+     "bbox": [
+      [
+       0.1613,
+       1.712,
+       -0.0715
+      ],
+      [
+       0.3187,
+       1.74,
+       0.1115
+      ]
+     ]
+    },
+    {
+     "node": "coat_rack.Wood",
+     "mesh": "coat_rack.Wood",
+     "parent": "coat_rack",
+     "triangles": 572,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.6,
+       0.0,
+       -0.25
+      ],
+      [
+       0.6,
+       1.73,
+       0.25
+      ]
+     ]
+    },
+    {
+     "node": "crew_bunk.Canvas",
+     "mesh": "crew_bunk.Canvas",
+     "parent": "crew_bunk",
+     "triangles": 800,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -0.9,
+       0.3,
+       -0.31
+      ],
+      [
+       0.9,
+       1.15,
+       0.31
+      ]
+     ]
+    },
+    {
+     "node": "crew_bunk.Iron",
+     "mesh": "crew_bunk.Iron",
+     "parent": "crew_bunk",
+     "triangles": 2564,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.964,
+       0.0,
+       -0.3631
+      ],
+      [
+       0.964,
+       1.6,
+       0.3631
+      ]
+     ]
+    },
+    {
+     "node": "crew_bunk.Linen",
+     "mesh": "crew_bunk.Linen",
+     "parent": "crew_bunk",
+     "triangles": 920,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.87,
+       0.297,
+       -0.3335
+      ],
+      [
+       -0.35,
+       1.225,
+       0.3335
+      ]
+     ]
+    },
+    {
+     "node": "crew_bunk.Serge",
+     "mesh": "crew_bunk.Serge",
+     "parent": "crew_bunk",
+     "triangles": 560,
+     "materials": [
+      "Serge"
+     ],
+     "bbox": [
+      [
+       -0.39,
+       0.29,
+       -0.3323
+      ],
+      [
+       0.89,
+       1.1759,
+       0.3323
+      ]
+     ]
+    },
+    {
+     "node": "crew_bunk.Tread",
+     "mesh": "crew_bunk.Tread",
+     "parent": "crew_bunk",
+     "triangles": 44,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       1.07,
+       0.328
+      ],
+      [
+       0.62,
+       1.23,
+       0.346
+      ]
+     ]
+    },
+    {
+     "node": "drying_horse.Iron",
+     "mesh": "drying_horse.Iron",
+     "parent": "drying_horse",
+     "triangles": 620,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.75,
+       0.0,
+       -0.25
+      ],
+      [
+       0.75,
+       1.68,
+       0.25
+      ]
+     ]
+    },
+    {
+     "node": "drying_horse.Linen",
+     "mesh": "drying_horse.Linen",
+     "parent": "drying_horse",
+     "triangles": 6576,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.7,
+       0.338,
+       -0.203
+      ],
+      [
+       0.7,
+       1.678,
+       0.203
+      ]
+     ]
+    },
+    {
+     "node": "dynamo_set.Brass",
+     "mesh": "dynamo_set.Brass",
+     "parent": "dynamo_set",
+     "triangles": 3512,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -1.1068,
+       0.4127,
+       -0.2073
+      ],
+      [
+       0.9754,
+       1.287,
+       0.321
+      ]
+     ]
+    },
+    {
+     "node": "dynamo_set.Bright",
+     "mesh": "dynamo_set.Bright",
+     "parent": "dynamo_set",
+     "triangles": 2164,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -1.1031,
+       0.05,
+       -0.42
+      ],
+      [
+       1.1031,
+       1.259,
+       0.42
+      ]
+     ]
+    },
+    {
+     "node": "dynamo_set.Iron",
+     "mesh": "dynamo_set.Iron",
+     "parent": "dynamo_set",
+     "triangles": 5868,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -1.2,
+       0.0,
+       -0.46
+      ],
+      [
+       1.2,
+       1.5004,
+       0.46
+      ]
+     ]
+    },
+    {
+     "node": "dynamo_set.Plate",
+     "mesh": "dynamo_set.Plate",
+     "parent": "dynamo_set",
+     "triangles": 560,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.803,
+       0.3018,
+       -0.3182
+      ],
+      [
+       0.47,
+       0.973,
+       0.3182
+      ]
+     ]
+    },
+    {
+     "node": "goods_sack.Canvas",
+     "mesh": "goods_sack.Canvas",
+     "parent": "goods_sack",
+     "triangles": 688,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -0.2229,
+       0.0,
+       -0.3848
+      ],
+      [
+       0.2151,
+       0.2222,
+       0.3848
+      ]
+     ]
+    },
+    {
+     "node": "goods_sack.Hemp",
+     "mesh": "goods_sack.Hemp",
+     "parent": "goods_sack",
+     "triangles": 166,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.1714,
+       0.1002,
+       0.3494
+      ],
+      [
+       0.1713,
+       0.1175,
+       0.3548
+      ]
+     ]
+    },
+    {
+     "node": "iron_safe.Brass",
+     "mesh": "iron_safe.Brass",
+     "parent": "iron_safe",
+     "triangles": 1200,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.351,
+       0.2,
+       0.3195
+      ],
+      [
+       0.265,
+       1.122,
+       0.387
+      ]
+     ]
+    },
+    {
+     "node": "iron_safe.Iron",
+     "mesh": "iron_safe.Iron",
+     "parent": "iron_safe",
+     "triangles": 412,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.375,
+       0.0,
+       -0.35
+      ],
+      [
+       0.375,
+       1.25,
+       0.348
+      ]
+     ]
+    },
+    {
+     "node": "knife_cleaner.Brass",
+     "mesh": "knife_cleaner.Brass",
+     "parent": "knife_cleaner",
+     "triangles": 1004,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.13,
+       0.685,
+       -0.275
+      ],
+      [
+       0.13,
+       1.195,
+       0.264
+      ]
+     ]
+    },
+    {
+     "node": "knife_cleaner.Bright",
+     "mesh": "knife_cleaner.Bright",
+     "parent": "knife_cleaner",
+     "triangles": 84,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.011,
+       1.0737,
+       -0.2892
+      ],
+      [
+       0.011,
+       1.25,
+       0.2492
+      ]
+     ]
+    },
+    {
+     "node": "knife_cleaner.Iron",
+     "mesh": "knife_cleaner.Iron",
+     "parent": "knife_cleaner",
+     "triangles": 406,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.26,
+       0.0,
+       -0.28
+      ],
+      [
+       0.3048,
+       0.98,
+       0.27
+      ]
+     ]
+    },
+    {
+     "node": "knife_cleaner.White",
+     "mesh": "knife_cleaner.White",
+     "parent": "knife_cleaner",
+     "triangles": 308,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.013,
+       1.0918,
+       -0.3631
+      ],
+      [
+       0.013,
+       1.335,
+       0.3231
+      ]
+     ]
+    },
+    {
+     "node": "knife_cleaner.Wood",
+     "mesh": "knife_cleaner.Wood",
+     "parent": "knife_cleaner",
+     "triangles": 792,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.1,
+       0.66,
+       -0.3
+      ],
+      [
+       0.35,
+       1.22,
+       0.26
+      ]
+     ]
+    },
+    {
+     "node": "laundry_hamper.Brass",
+     "mesh": "laundry_hamper.Brass",
+     "parent": "laundry_hamper",
+     "triangles": 216,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.222,
+       0.465,
+       0.2845
+      ],
+      [
+       0.222,
+       0.495,
+       0.2915
+      ]
+     ]
+    },
+    {
+     "node": "laundry_hamper.Hemp",
+     "mesh": "laundry_hamper.Hemp",
+     "parent": "laundry_hamper",
+     "triangles": 536,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.452,
+       0.338,
+       -0.1012
+      ],
+      [
+       0.4511,
+       0.4286,
+       0.1013
+      ]
+     ]
+    },
+    {
+     "node": "laundry_hamper.Leather",
+     "mesh": "laundry_hamper.Leather",
+     "parent": "laundry_hamper",
+     "triangles": 120,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.216,
+       0.36,
+       -0.28
+      ],
+      [
+       0.216,
+       0.664,
+       0.292
+      ]
+     ]
+    },
+    {
+     "node": "laundry_hamper.Tread",
+     "mesh": "laundry_hamper.Tread",
+     "parent": "laundry_hamper",
+     "triangles": 10776,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.4136,
+       -0.0015,
+       -0.2875
+      ],
+      [
+       0.4152,
+       0.6557,
+       0.2887
+      ]
+     ]
+    },
+    {
+     "node": "photo_bench.Brass",
+     "mesh": "photo_bench.Brass",
+     "parent": "photo_bench",
+     "triangles": 970,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.5951,
+       0.86,
+       -0.2051
+      ],
+      [
+       0.6,
+       1.2,
+       0.0
+      ]
+     ]
+    },
+    {
+     "node": "photo_bench.Dark",
+     "mesh": "photo_bench.Dark",
+     "parent": "photo_bench",
+     "triangles": 660,
+     "materials": [
+      "Dark"
+     ],
+     "bbox": [
+      [
+       -0.62,
+       0.86,
+       -0.2242
+      ],
+      [
+       0.6398,
+       1.081,
+       0.23
+      ]
+     ]
+    },
+    {
+     "node": "photo_bench.Signal",
+     "mesh": "photo_bench.Signal",
+     "parent": "photo_bench",
+     "triangles": 44,
+     "materials": [
+      "Signal"
+     ],
+     "bbox": [
+      [
+       0.455,
+       0.95,
+       -0.145
+      ],
+      [
+       0.585,
+       1.1,
+       -0.015
+      ]
+     ]
+    },
+    {
+     "node": "photo_bench.White",
+     "mesh": "photo_bench.White",
+     "parent": "photo_bench",
+     "triangles": 204,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.644,
+       0.86,
+       -0.1728
+      ],
+      [
+       0.304,
+       0.97,
+       0.254
+      ]
+     ]
+    },
+    {
+     "node": "photo_bench.Wood",
+     "mesh": "photo_bench.Wood",
+     "parent": "photo_bench",
+     "triangles": 748,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.7,
+       0.0,
+       -0.3
+      ],
+      [
+       0.7,
+       0.93,
+       0.3
+      ]
+     ]
+    },
+    {
+     "node": "printing_press.Bright",
+     "mesh": "printing_press.Bright",
+     "parent": "printing_press",
+     "triangles": 172,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.32,
+       0.4426,
+       -0.1774
+      ],
+      [
+       0.44,
+       1.107,
+       0.097
+      ]
+     ]
+    },
+    {
+     "node": "printing_press.Dark",
+     "mesh": "printing_press.Dark",
+     "parent": "printing_press",
+     "triangles": 488,
+     "materials": [
+      "Dark"
+     ],
+     "bbox": [
+      [
+       -0.2,
+       0.7788,
+       -0.266
+      ],
+      [
+       0.2,
+       1.3645,
+       0.1079
+      ]
+     ]
+    },
+    {
+     "node": "printing_press.Iron",
+     "mesh": "printing_press.Iron",
+     "parent": "printing_press",
+     "triangles": 3288,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.3692,
+       0.0,
+       -0.52
+      ],
+      [
+       0.4,
+       1.2508,
+       0.5
+      ]
+     ]
+    },
+    {
+     "node": "printing_press.Linen",
+     "mesh": "printing_press.Linen",
+     "parent": "printing_press",
+     "triangles": 100,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.44,
+       0.6776,
+       0.1168
+      ],
+      [
+       0.15,
+       1.032,
+       0.48
+      ]
+     ]
+    },
+    {
+     "node": "printing_press.Wood",
+     "mesh": "printing_press.Wood",
+     "parent": "printing_press",
+     "triangles": 88,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.47,
+       0.94,
+       0.1209
+      ],
+      [
+       0.16,
+       1.0041,
+       0.5
+      ]
+     ]
+    },
+    {
+     "node": "rack_bottles.Brass",
+     "mesh": "rack_bottles.Brass",
+     "parent": "rack_bottles",
+     "triangles": 1896,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.4422,
+       0.1502,
+       0.0197
+      ],
+      [
+       0.4382,
+       1.806,
+       0.17
+      ]
+     ]
+    },
+    {
+     "node": "rack_bottles.Celadon",
+     "mesh": "rack_bottles.Celadon",
+     "parent": "rack_bottles",
+     "triangles": 1980,
+     "materials": [
+      "Celadon"
+     ],
+     "bbox": [
+      [
+       -0.459,
+       1.026,
+       0.0041
+      ],
+      [
+       0.409,
+       1.268,
+       0.1721
+      ]
+     ]
+    },
+    {
+     "node": "rack_bottles.Dark",
+     "mesh": "rack_bottles.Dark",
+     "parent": "rack_bottles",
+     "triangles": 4410,
+     "materials": [
+      "Dark"
+     ],
+     "bbox": [
+      [
+       -0.466,
+       0.129,
+       -0.13
+      ],
+      [
+       0.44,
+       1.76,
+       0.1789
+      ]
+     ]
+    },
+    {
+     "node": "rack_bottles.Linen",
+     "mesh": "rack_bottles.Linen",
+     "parent": "rack_bottles",
+     "triangles": 496,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.4617,
+       0.634,
+       0.1529
+      ],
+      [
+       0.4577,
+       1.6146,
+       0.1816
+      ]
+     ]
+    },
+    {
+     "node": "rack_bottles.White",
+     "mesh": "rack_bottles.White",
+     "parent": "rack_bottles",
+     "triangles": 720,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       0.098,
+       1.476,
+       -0.0008
+      ],
+      [
+       0.462,
+       1.76,
+       0.1787
+      ]
+     ]
+    },
+    {
+     "node": "rack_lamps.Brass",
+     "mesh": "rack_lamps.Brass",
+     "parent": "rack_lamps",
+     "triangles": 6240,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.4471,
+       0.576,
+       -0.093
+      ],
+      [
+       0.4465,
+       1.7631,
+       0.153
+      ]
+     ]
+    },
+    {
+     "node": "rack_lamps.Clear",
+     "mesh": "rack_lamps.Clear",
+     "parent": "rack_lamps",
+     "triangles": 1440,
+     "materials": [
+      "Clear"
+     ],
+     "bbox": [
+      [
+       -0.419,
+       0.656,
+       -0.079
+      ],
+      [
+       0.419,
+       1.673,
+       0.139
+      ]
+     ]
+    },
+    {
+     "node": "rack_lamps.Iron",
+     "mesh": "rack_lamps.Iron",
+     "parent": "rack_lamps",
+     "triangles": 1266,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.433,
+       0.126,
+       -0.083
+      ],
+      [
+       0.3774,
+       0.466,
+       0.123
+      ]
+     ]
+    },
+    {
+     "node": "rack_lamps.Signal",
+     "mesh": "rack_lamps.Signal",
+     "parent": "rack_lamps",
+     "triangles": 960,
+     "materials": [
+      "Signal"
+     ],
+     "bbox": [
+      [
+       -0.4471,
+       1.476,
+       -0.093
+      ],
+      [
+       -0.1085,
+       1.7631,
+       0.153
+      ]
+     ]
+    },
+    {
+     "node": "rack_loaves.Hemp",
+     "mesh": "rack_loaves.Hemp",
+     "parent": "rack_loaves",
+     "triangles": 7440,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.459,
+       0.5769,
+       -0.1169
+      ],
+      [
+       0.459,
+       1.591,
+       0.1647
+      ]
+     ]
+    },
+    {
+     "node": "rack_loaves.Linen",
+     "mesh": "rack_loaves.Linen",
+     "parent": "rack_loaves",
+     "triangles": 768,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.4,
+       0.126,
+       -0.11
+      ],
+      [
+       0.42,
+       0.498,
+       0.15
+      ]
+     ]
+    },
+    {
+     "node": "rack_paint.Baize",
+     "mesh": "rack_paint.Baize",
+     "parent": "rack_paint",
+     "triangles": 1152,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.4756,
+       0.222,
+       -0.1237
+      ],
+      [
+       0.2556,
+       1.5899,
+       0.1731
+      ]
+     ]
+    },
+    {
+     "node": "rack_paint.Canvas",
+     "mesh": "rack_paint.Canvas",
+     "parent": "rack_paint",
+     "triangles": 1464,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -0.456,
+       0.621,
+       -0.1237
+      ],
+      [
+       0.3556,
+       1.5899,
+       0.1837
+      ]
+     ]
+    },
+    {
+     "node": "rack_paint.Iron",
+     "mesh": "rack_paint.Iron",
+     "parent": "rack_paint",
+     "triangles": 6324,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.477,
+       0.4414,
+       -0.1124
+      ],
+      [
+       0.472,
+       1.7027,
+       0.1851
+      ]
+     ]
+    },
+    {
+     "node": "rack_paint.Lane",
+     "mesh": "rack_paint.Lane",
+     "parent": "rack_paint",
+     "triangles": 564,
+     "materials": [
+      "Lane"
+     ],
+     "bbox": [
+      [
+       -0.4706,
+       0.621,
+       -0.1188
+      ],
+      [
+       0.4706,
+       1.156,
+       0.1788
+      ]
+     ]
+    },
+    {
+     "node": "rack_paint.Plate",
+     "mesh": "rack_paint.Plate",
+     "parent": "rack_paint",
+     "triangles": 4568,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.477,
+       0.126,
+       -0.1251
+      ],
+      [
+       0.472,
+       1.646,
+       0.2
+      ]
+     ]
+    },
+    {
+     "node": "rack_paint.Signal",
+     "mesh": "rack_paint.Signal",
+     "parent": "rack_paint",
+     "triangles": 900,
+     "materials": [
+      "Signal"
+     ],
+     "bbox": [
+      [
+       -0.4756,
+       0.222,
+       -0.1188
+      ],
+      [
+       0.3556,
+       1.5899,
+       0.1837
+      ]
+     ]
+    },
+    {
+     "node": "rack_paint.Tread",
+     "mesh": "rack_paint.Tread",
+     "parent": "rack_paint",
+     "triangles": 48,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.2875,
+       1.1555,
+       -0.0212
+      ],
+      [
+       0.1378,
+       1.176,
+       0.1712
+      ]
+     ]
+    },
+    {
+     "node": "rack_paint.White",
+     "mesh": "rack_paint.White",
+     "parent": "rack_paint",
+     "triangles": 900,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.3186,
+       0.621,
+       -0.1188
+      ],
+      [
+       0.4706,
+       1.5899,
+       0.1837
+      ]
+     ]
+    },
+    {
+     "node": "rack_tins.Baize",
+     "mesh": "rack_tins.Baize",
+     "parent": "rack_tins",
+     "triangles": 968,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.326,
+       0.576,
+       -0.14
+      ],
+      [
+       0.4995,
+       1.618,
+       0.17
+      ]
+     ]
+    },
+    {
+     "node": "rack_tins.Brass",
+     "mesh": "rack_tins.Brass",
+     "parent": "rack_tins",
+     "triangles": 720,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.3875,
+       0.706,
+       -0.0352
+      ],
+      [
+       0.4555,
+       1.201,
+       0.1252
+      ]
+     ]
+    },
+    {
+     "node": "rack_tins.Iron",
+     "mesh": "rack_tins.Iron",
+     "parent": "rack_tins",
+     "triangles": 3456,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.441,
+       0.576,
+       -0.089
+      ],
+      [
+       0.501,
+       1.183,
+       0.1791
+      ]
+     ]
+    },
+    {
+     "node": "rack_tins.Linen",
+     "mesh": "rack_tins.Linen",
+     "parent": "rack_tins",
+     "triangles": 1740,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.4376,
+       0.2765,
+       -0.14
+      ],
+      [
+       0.4944,
+       1.69,
+       0.1806
+      ]
+     ]
+    },
+    {
+     "node": "rack_tins.Signal",
+     "mesh": "rack_tins.Signal",
+     "parent": "rack_tins",
+     "triangles": 36,
+     "materials": [
+      "Signal"
+     ],
+     "bbox": [
+      [
+       -0.385,
+       0.194,
+       0.1795
+      ],
+      [
+       0.325,
+       1.592,
+       0.1806
+      ]
+     ]
+    },
+    {
+     "node": "rack_tins.Tread",
+     "mesh": "rack_tins.Tread",
+     "parent": "rack_tins",
+     "triangles": 440,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.442,
+       0.126,
+       -0.16
+      ],
+      [
+       0.392,
+       1.676,
+       0.187
+      ]
+     ]
+    },
+    {
+     "node": "rack_tins.White",
+     "mesh": "rack_tins.White",
+     "parent": "rack_tins",
+     "triangles": 2352,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.44,
+       0.126,
+       -0.095
+      ],
+      [
+       0.458,
+       1.2516,
+       0.18
+      ]
+     ]
+    },
+    {
+     "node": "scullery_sink.Brass",
+     "mesh": "scullery_sink.Brass",
+     "parent": "scullery_sink",
+     "triangles": 1984,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.62,
+       0.9896,
+       -0.271
+      ],
+      [
+       0.16,
+       1.107,
+       -0.1555
+      ]
+     ]
+    },
+    {
+     "node": "scullery_sink.Bright",
+     "mesh": "scullery_sink.Bright",
+     "parent": "scullery_sink",
+     "triangles": 416,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       0.326,
+       0.243,
+       -0.1227
+      ],
+      [
+       0.574,
+       0.6049,
+       0.1227
+      ]
+     ]
+    },
+    {
+     "node": "scullery_sink.Iron",
+     "mesh": "scullery_sink.Iron",
+     "parent": "scullery_sink",
+     "triangles": 1448,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.678,
+       0.0,
+       -0.2804
+      ],
+      [
+       0.678,
+       0.88,
+       0.258
+      ]
+     ]
+    },
+    {
+     "node": "scullery_sink.Tread",
+     "mesh": "scullery_sink.Tread",
+     "parent": "scullery_sink",
+     "triangles": 468,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.64,
+       0.225,
+       -0.26
+      ],
+      [
+       0.695,
+       0.918,
+       0.29
+      ]
+     ]
+    },
+    {
+     "node": "scullery_sink.White",
+     "mesh": "scullery_sink.White",
+     "parent": "scullery_sink",
+     "triangles": 1716,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.7,
+       0.56,
+       -0.3
+      ],
+      [
+       0.7,
+       1.15,
+       0.286
+      ]
+     ]
+    },
+    {
+     "node": "store_rack.Tread",
+     "mesh": "store_rack.Tread",
+     "parent": "store_rack",
+     "triangles": 1276,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.0,
+       -0.225
+      ],
+      [
+       0.5,
+       1.9,
+       0.225
+      ]
+     ]
+    },
+    {
+     "node": "tool_board.Bright",
+     "mesh": "tool_board.Bright",
+     "parent": "tool_board",
+     "triangles": 404,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.405,
+       0.06,
+       0.023
+      ],
+      [
+       0.453,
+       0.62,
+       0.042
+      ]
+     ]
+    },
+    {
+     "node": "tool_board.Iron",
+     "mesh": "tool_board.Iron",
+     "parent": "tool_board",
+     "triangles": 600,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.3348,
+       0.529,
+       0.0
+      ],
+      [
+       0.47,
+       0.6248,
+       0.05
+      ]
+     ]
+    },
+    {
+     "node": "tool_board.Tread",
+     "mesh": "tool_board.Tread",
+     "parent": "tool_board",
+     "triangles": 220,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.0,
+       0.0
+      ],
+      [
+       0.5,
+       0.7,
+       0.05
+      ]
+     ]
+    },
+    {
+     "node": "tool_board.Wood",
+     "mesh": "tool_board.Wood",
+     "parent": "tool_board",
+     "triangles": 2856,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.4,
+       0.222,
+       0.0047
+      ],
+      [
+       0.455,
+       0.651,
+       0.0653
+      ]
+     ]
+    },
+    {
+     "node": "towel_rail.Bright",
+     "mesh": "towel_rail.Bright",
+     "parent": "towel_rail",
+     "triangles": 404,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.312,
+       0.5583,
+       -0.0
+      ],
+      [
+       0.312,
+       0.6017,
+       0.0712
+      ]
+     ]
+    },
+    {
+     "node": "towel_rail.Linen",
+     "mesh": "towel_rail.Linen",
+     "parent": "towel_rail",
+     "triangles": 576,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.25,
+       0.0682,
+       0.0293
+      ],
+      [
+       0.25,
+       0.598,
+       0.0948
+      ]
+     ]
+    },
+    {
+     "node": "type_cabinet.Brass",
+     "mesh": "type_cabinet.Brass",
+     "parent": "type_cabinet",
+     "triangles": 3040,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.29,
+       0.0782,
+       0.2689
+      ],
+      [
+       0.29,
+       0.871,
+       0.2928
+      ]
+     ]
+    },
+    {
+     "node": "type_cabinet.Linen",
+     "mesh": "type_cabinet.Linen",
+     "parent": "type_cabinet",
+     "triangles": 240,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.28,
+       0.096,
+       0.273
+      ],
+      [
+       0.28,
+       0.864,
+       0.2745
+      ]
+     ]
+    },
+    {
+     "node": "type_cabinet.Plate",
+     "mesh": "type_cabinet.Plate",
+     "parent": "type_cabinet",
+     "triangles": 3168,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.401,
+       0.9479,
+       -0.2337
+      ],
+      [
+       0.4043,
+       1.1404,
+       0.2357
+      ]
+     ]
+    },
+    {
+     "node": "type_cabinet.Wood",
+     "mesh": "type_cabinet.Wood",
+     "parent": "type_cabinet",
+     "triangles": 1156,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.45,
+       0.0,
+       -0.275
+      ],
+      [
+       0.45,
+       1.1554,
+       0.275
+      ]
+     ]
+    },
+    {
+     "node": "wardrobe.Brass",
+     "mesh": "wardrobe.Brass",
+     "parent": "wardrobe",
+     "triangles": 1912,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.457,
+       0.2278,
+       0.255
+      ],
+      [
+       0.457,
+       1.75,
+       0.302
+      ]
+     ]
+    },
+    {
+     "node": "wardrobe.Mirror",
+     "mesh": "wardrobe.Mirror",
+     "parent": "wardrobe",
+     "triangles": 18,
+     "materials": [
+      "Mirror"
+     ],
+     "bbox": [
+      [
+       -0.384,
+       0.466,
+       0.251
+      ],
+      [
+       -0.074,
+       1.794,
+       0.2545
+      ]
+     ]
+    },
+    {
+     "node": "wardrobe.Wood",
+     "mesh": "wardrobe.Wood",
+     "parent": "wardrobe",
+     "triangles": 366,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.0,
+       -0.275
+      ],
+      [
+       0.5,
+       2.0,
+       0.275
+      ]
+     ]
+    },
+    {
+     "node": "work_bench.Bright",
+     "mesh": "work_bench.Bright",
+     "parent": "work_bench",
+     "triangles": 548,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.75,
+       0.788,
+       -0.246
+      ],
+      [
+       0.682,
+       0.972,
+       0.2525
+      ]
+     ]
+    },
+    {
+     "node": "work_bench.Iron",
+     "mesh": "work_bench.Iron",
+     "parent": "work_bench",
+     "triangles": 1136,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.7622,
+       0.6434,
+       -0.3
+      ],
+      [
+       0.7358,
+       0.97,
+       0.475
+      ]
+     ]
+    },
+    {
+     "node": "work_bench.Tread",
+     "mesh": "work_bench.Tread",
+     "parent": "work_bench",
+     "triangles": 1192,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.9,
+       0.0,
+       -0.35
+      ],
+      [
+       0.9,
+       0.8744,
+       0.4416
+      ]
+     ]
+    },
+    {
+     "node": "work_bench.Wood",
+     "mesh": "work_bench.Wood",
+     "parent": "work_bench",
+     "triangles": 2480,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.62,
+       0.785,
+       -0.2543
+      ],
+      [
+       0.62,
+       0.9725,
+       0.29
+      ]
+     ]
+    }
+   ],
+   "lost_in_gltf": {
+    "Bright": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Plate": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.60)"
+    ],
+    "Brass": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Clear": [
+     "HDRP preserve-specular transparency (reflections kept at full strength however clear)"
+    ],
+    "Wood": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
+    ],
+    "Canvas": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.30)"
+    ],
+    "Leather": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.40)"
+    ],
+    "Celadon": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.10)"
+    ],
+    "Mirror": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)",
+     "no screen-space reflection on it (Silvered): mirrors the room's probe"
+    ]
+   }
   }
  },
  "figures": {
@@ -23860,7 +26416,7 @@
    "files": [
     "textures/fittings_wear/wear.png"
    ],
-   "bytes": 8657255
+   "bytes": 8638532
   },
   "floor_tile": {
    "files": [

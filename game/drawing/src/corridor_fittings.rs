@@ -141,7 +141,7 @@ pub fn placements(
     placed
 }
 
-/// Rails on long walls, a lifebelt on the longest clear of a stair, buckets across (RoomDressing).
+/// Rails on long walls, a lifebelt on the longest clear of a stair, buckets across.
 fn passage(
     walls: &mut RoomWalls,
     index: usize,
@@ -174,7 +174,9 @@ fn passage(
         0.0,
         0.15,
     );
-    if longest.length() >= 2.0 * LIFEBELT_RADIUS + 0.2
+    // A liner carries her lifebuoys on her rails outside, none in her passengers' passages.
+    if !crate::ship_looks::of(&layout.resource_name).liner
+        && longest.length() >= 2.0 * LIFEBELT_RADIUS + 0.2
         && walls.clear(
             spot,
             room.floor_height + 0.05,

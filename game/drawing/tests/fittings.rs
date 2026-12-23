@@ -4,6 +4,7 @@ use crate::common;
 
 use drawing::fittings::{EveryPart, Fittings, Indoors, Placement};
 use drawing::furniture_kind::FurnitureKind;
+use drawing::lower_fittings::{self, SHAFT_END};
 use drawing::machinery::{self, Piece};
 use drawing::room_furniture;
 use drawing::room_kind::RoomKind;
@@ -133,7 +134,10 @@ fn a_wall_or_her_gear_is_never_furniture() {
                 piece.blocker.name,
                 piece.room.name
             );
-            assert!(piece.blocker.top - piece.blocker.bottom <= room_furniture::FURNITURE_HEIGHT);
+            assert!(
+                !piece.blocker.name.is_empty()
+                    || piece.blocker.top - piece.blocker.bottom <= room_furniture::FURNITURE_HEIGHT
+            );
         }
     }
 }
@@ -179,7 +183,7 @@ fn every_named_piece_is_drawn() {
     let mut layout = ShipLayout::default();
     layout.rooms.push(ShipRoom {
         name: "bakery".to_owned(),
-        area: Rect2::from_xywh(0.0, 0.0, 15.0, 4.0),
+        area: Rect2::from_xywh(0.0, 0.0, 30.0, 4.0),
         floor_height: 0.0,
         ..ShipRoom::default()
     });
@@ -198,9 +202,9 @@ fn every_named_piece_is_drawn() {
     }
 }
 
-/// ADR 0265: her cafés' chairs were the lounge's red armchairs.
+/// ADR 0265 and 0412: her cafés' and her private promenades', once the lounge's red armchairs.
 #[test]
-fn a_cafes_armchairs_are_wicker_and_no_other_rooms() {
+fn a_cafes_armchairs_are_wicker_and_a_private_promenades_and_no_other_rooms() {
     use drawing::furniture_fittings::{self, WICKER_CHAIR};
     let layout = common::ship("titanic");
     let mut wicker = 0;
@@ -209,7 +213,8 @@ fn a_cafes_armchairs_are_wicker_and_no_other_rooms() {
             assert_ne!(placed.part, WICKER_CHAIR);
             continue;
         }
-        let cafe = placed.piece.room.name.to_lowercase().contains("café");
+        let named = placed.piece.room.name.to_lowercase();
+        let cafe = named.contains("café") || named.contains("private promenade");
         assert_eq!(
             placed.part == WICKER_CHAIR,
             cafe,
@@ -399,4 +404,25 @@ fn every_ships_fittings_stand_whole_on_her() {
             family.name
         );
     }
+}
+
+/// A shaft's run ended in a hollow tube where her tunnel's wall did not take it (ADR 0412).
+#[test]
+fn a_shafts_run_is_closed_where_it_ends_short_of_a_wall() {
+    let mut layout = common::load_ship("titanic");
+    let survey = drawing::survey::Survey::new(&Arc::new(layout.clone()));
+    let kinds = survey.kinds().to_vec();
+    let closed = |layout: &ShipLayout| {
+        let placed = lower_fittings::placements(layout, &kinds);
+        let ends = placed.iter().filter(|p| p.part == SHAFT_END);
+        ends.map(|p| p.place.w_axis.x).collect::<Vec<f32>>()
+    };
+    let ends = closed(&layout);
+    assert!(ends.iter().any(|x| (x + 90.875).abs() < 0.01), "{ends:?}");
+    assert!(ends.iter().all(|x| (x + 101.7).abs() > 0.5), "{ends:?}");
+
+    let mut wall = boxed(Rect2::from_xywh(-90.875, -4.0, 0.1, 8.0), -13.0, "");
+    wall.bottom = -18.1875;
+    layout.blockers.push(wall);
+    assert_eq!(closed(&layout).len(), ends.len() - 1);
 }

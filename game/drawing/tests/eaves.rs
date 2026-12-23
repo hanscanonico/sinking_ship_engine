@@ -596,3 +596,22 @@ fn an_alcove_no_room_holds_off_her_deck_is_the_open_air() {
         "in her wheelhouse"
     );
 }
+
+/// Her forecastle's slope climbs from 4.3125 at x 110.3125: under it her windlass room is.
+#[test]
+fn under_her_forecastles_slope_is_indoors_and_over_it_the_open_air() {
+    let layout = common::ship("titanic");
+    let indoors = ship_drawing::indoors(&layout).unwrap();
+    let slope = layout
+        .ramps
+        .iter()
+        .find(|ramp| drawing::stair_steps::is_deck(ramp))
+        .expect("her slope");
+    for (x, z) in [(110.8, -6.0), (111.6, -6.0), (111.6, 0.5), (111.2, 7.0)] {
+        let deck = slope.height_at(x, z);
+        let under = deck - f64::from(ship_drawing::DECK_THICKNESS) - PROBE_F;
+        assert!(indoors(axes::point_of(x, under, z)), "under it at {x}, {z}");
+        let over = deck + PROBE_F;
+        assert!(!indoors(axes::point_of(x, over, z)), "on it at {x}, {z}");
+    }
+}

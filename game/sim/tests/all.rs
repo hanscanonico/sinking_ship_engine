@@ -175,6 +175,8 @@ mod shape_stock;
 mod shared_poses;
 #[path = "shove_resolver_golden.rs"]
 mod shove_resolver_golden;
+#[path = "shut_off_floor.rs"]
+mod shut_off_floor;
 #[path = "sink_bake_golden.rs"]
 mod sink_bake_golden;
 #[path = "sink_data.rs"]

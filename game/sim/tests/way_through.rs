@@ -74,7 +74,7 @@ fn off_the_flights() -> Vec<Vec3> {
         p(-88.5, F_DECK, -4.6875),
         p(-114.375, F_DECK, 2.875),
         p(-65.0, E_DECK, -10.875),
-        p(100.8125, E_DECK, 3.375),
+        p(101.0925, E_DECK, 3.375),
         p(92.25, F_DECK, 6.625),
         p(-94.0275, ORLOP_AFT, -2.75),
         p(110.0, DOUBLE_BOTTOM, 0.0),
@@ -91,16 +91,16 @@ fn against_solids() -> Vec<Vec3> {
     ]
 }
 
-/// The third-class women's lavatory on D deck, its W.C.s over P's line (#514).
-fn inside_the_wcs() -> Vec3 {
-    p(-118.9688, D_AFT_P, 8.48)
+/// The third-class women's lavatory on D deck, over P's line, once parted by walls (ADR 0412).
+fn across_the_lavatory() -> Vec3 {
+    p(-118.9688, D_AFT_P, 7.19375)
 }
 
-fn beside_the_wcs() -> Vec3 {
-    p(-118.9688, D_AFT_P, 5.8)
+/// The after second-class entrance's port doorway on B deck, and where the reference has it.
+fn clear_of_the_stair() -> Vec3 {
+    p(-92.05, B_DECK, -2.875)
 }
 
-/// The after second-class entrance's port doorway on B deck, over its stair's railed head.
 fn onto_the_railed_hole() -> Vec3 {
     p(-90.375, B_DECK, -2.875)
 }
@@ -197,7 +197,11 @@ struct Titanic {
 
 impl Titanic {
     fn new() -> Self {
-        let layout = Arc::new(deck::layout("titanic"));
+        Titanic::of(deck::layout("titanic"))
+    }
+
+    fn of(layout: ShipLayout) -> Self {
+        let layout = Arc::new(layout);
         let (surfaces, graph) = bots::graph_over(&layout);
         let dry = dry(&layout);
         Titanic {
@@ -515,30 +519,19 @@ fn a_rooms_edge_a_solid_stands_flush_against_is_walled() {
     }
 }
 
-/// Its stretch to port of the W.C.s lets a body through both ways (#514).
+/// Four walls once shut a box of nothing in the middle of it.
 #[test]
-fn the_womens_lavatorys_join_inside_its_wcs_is_walled() {
+fn the_womens_lavatory_is_one_room_across_ps_line() {
     let her = Titanic::new();
-    assert!(
-        her.door_at(inside_the_wcs()).is_none(),
-        "no doorway inside the W.C.s"
-    );
-    let door = her
-        .door_at(beside_the_wcs())
-        .expect("the join beside the W.C.s");
+    let at = across_the_lavatory();
+    let door = her.door_at(at).expect("the join of its two parts");
+    assert!(door.width() > 3.9, "{} m of it open", door.width());
     for way in both_ways(&door) {
         let off = her.doorway(&door, D_AFT_P, way);
-        assert!(
-            !off.is_nan(),
-            "a body goes through the join beside the W.C.s, {way:?}"
-        );
+        assert!(!off.is_nan(), "a body goes across, {way:?}");
     }
 
-    assert_eq!(
-        her.doorways_at(beside_the_wcs()),
-        2,
-        "a portal through it either way"
-    );
+    assert_eq!(her.doorways_at(at), 2, "a portal through it either way");
 }
 
 #[test]
@@ -577,10 +570,27 @@ fn a_body_at_rest_walks_into_e_decks_rooms_aft_of_c_and_back_out() {
     }
 }
 
+/// The one to port opened onto its stair's railing till it was moved (ADR 0412).
+#[test]
+fn the_after_entrances_doorways_on_b_deck_let_a_body_through_both_ways() {
+    let her = Titanic::new();
+    for at in [clear_of_the_stair(), the_way_to_starboard()] {
+        let door = her
+            .door_at(at)
+            .unwrap_or_else(|| panic!("a doorway at {at:?}"));
+        for way in both_ways(&door) {
+            let off = her.doorway(&door, B_DECK, way);
+            assert!(!off.is_nan(), "a body goes through at {at:?}, {way:?}");
+        }
+
+        assert_eq!(her.doorways_at(at), 2, "a portal through it either way");
+    }
+}
+
 /// The starboard one lets a body through both ways; the deck to port is reached round by it.
 #[test]
 fn a_doorway_over_a_railed_stairs_head_lets_no_body_through() {
-    let her = Titanic::new();
+    let her = Titanic::of(common::on_reference(|| deck::layout("titanic")));
     let door = her
         .door_at(onto_the_railed_hole())
         .expect("the entrance's doorway to port");
