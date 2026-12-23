@@ -1,6 +1,6 @@
 # 0378 — Beaten water is cloudy with air, and hides nobody
 
-Status: accepted (2026-12-23); revises 0350 (its clear rooms, while their water is beaten)
+Status: accepted (2026-12-23); revises 0350 (its clear rooms, while their water is beaten); revised by 0394 (what water is cloudy, how much it hides, its hue)
 
 Summary: Her water is cloudy with air all through where it is deep, fast and beaten (`AIR_HIDES`, `clear.wgsl`): dark sea green, thickest under foam, whole up to a wall, so the floor is not seen through a flood; clear again as it calms; whoever is in it is still seen (`water_body`, `set_water_bodies`); pale plumes of it lost, 15 of 32; 29 of 32 blind, in the Titanic's corridor
 

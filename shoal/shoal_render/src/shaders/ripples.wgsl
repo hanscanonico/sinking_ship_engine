@@ -43,6 +43,14 @@ const RAPID_STIRS: f32 = 2.2;
 const RAPID_CHOPS: f32 = 9.0;
 const RAPID_WIDE: f32 = 0.3;
 const RAPID_QUICK: f32 = 3.5;
+// Fast water climbs a wall this near (m) and falls from it: its tongues' width, pace, m/s, white.
+const CLIMB_NEAR: f32 = 0.1;
+const CLIMB_WIDE: f32 = 0.12;
+const CLIMB_QUICK: f32 = 5.0;
+const CLIMBS: f32 = 1.0;
+const CLIMB_WHITE: f32 = 6.0;
+// The most a tongue whitens water: more, carried off the wall, hides who swims by it.
+const CLIMB_MOST: f32 = 0.42;
 
 // Share of a body's own way that heaps the water before it.
 const PUSHES: f32 = 0.24;
@@ -254,6 +262,16 @@ fn front_at(at: vec2<f32>, flow: vec2<f32>, speed: f32) -> f32 {
     return smoothstep(FRONT_RUNS.x, FRONT_RUNS.y, speed) * (1.0 - smoothstep(0.0, FRONT_THIN, ahead.depth));
 }
 
+// The share of the four ways a wall stands close by, 1 from two on.
+fn by_a_wall(at: vec2<f32>) -> f32 {
+    var walls = 0.0;
+    for (var k = 0; k < 4; k = k + 1) {
+        let on = select(vec2<f32>(0.0, f32(k * 2 - 5)), vec2<f32>(f32(k * 2 - 1), 0.0), k < 2);
+        walls += select(0.0, 0.7, water_at(at + on * CLIMB_NEAR).depth < 0.0);
+    }
+    return min(walls, 1.0);
+}
+
 // Carried on by the current and its eddies, pushed about by what is in it, and whitened.
 @compute @workgroup_size(8, 8, 1)
 fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -295,6 +313,13 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 
     var made = 0.0;
+    var climbed = 0.0;
+    if (rapid > 0.0) {
+        // In tongues, white as they rise: level along a wall its edge is a pane's, and bare it is glass.
+        let climbs = rapid * by_a_wall(at) * (2.0 * boiling(at / CLIMB_WIDE + 29.3, t * CLIMB_QUICK) - 1.0);
+        s.x += dt * CLIMBS * climbs;
+        climbed = CLIMB_WHITE * max(climbs, 0.0);
+    }
     for (var k = 0u; k < u32(ripples.step.z); k = k + 1u) {
         let stir = ripples.stirs[k];
         let off = (at - stir.at.xy) / stir.at.z;
@@ -318,6 +343,7 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     let lasts = mix(FOAM_LACE, FOAM_WHITE, smoothstep(0.2, 0.75, s.z)) * mix(FOAM_BURSTS, 1.0, holds) * (0.5 + 1.2 * whitens.x);
     var foam = s.z * exp(-dt / lasts);
     foam += max(white - foam, 0.0) * min(dt * FOAM_COMES, 1.0);
+    foam += climbed * dt * max(CLIMB_MOST * smoothstep(0.15, 0.7, whitens.y) - foam, 0.0);
     // A film has little water to beat white: a foot in it leaves a print, not a mat of foam.
     foam += made * dt * max(mix(FOAM_STAMPED, 1.0, holds) - foam, 0.0);
 
