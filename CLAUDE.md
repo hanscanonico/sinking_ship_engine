@@ -70,6 +70,10 @@ from the same optimisation, without the shipped build's one-unit LTO link (a cha
 rebuilds its tests in seconds, not minutes; ADR 0114, 0310). `--release` is for benchmarks:
 `looks.py` and `flicker.py` build `play` themselves (ADR 0360). A CI run takes about ten minutes, as
 long as a foreground command may: wait for it with `gh pr checks N --watch` in the background.
+Shell commands sent in one message run one after another: slow checks that leave the processor
+room (looks beside clippy or lint) go in one command, `(a > a.log 2>&1) & (b > b.log 2>&1) & wait`.
+One at a time stay a soak or a batch of matches (each fills every core), what is timed, and two
+`cargo` commands of one profile in one worktree (the second waits for the first's lock).
 
 CI (`.github/workflows/ci.yml`, Windows and Linux) runs `cargo fmt --all --check`, clippy as
 above, `cargo test --workspace --profile ci` (optimised, debug assertions and overflow checks

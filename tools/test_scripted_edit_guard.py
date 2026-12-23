@@ -87,6 +87,28 @@ class ScriptedEdits(unittest.TestCase):
         ):
             self.assertIsNotNone(shell(command), command)
 
+    def test_a_cd_into_a_scratch_folder_is_followed(self):
+        write = "python - <<'EOF'\np='src/bin/a.rs'\nopen(p,'w').write('')\nEOF"
+        for command in (
+            f"cd /c/Temp/claude/s/1/scratchpad/ask && {write}\ncd /c/game; ls",
+            f'S="C:/x/scratchpad"; cd "$S"; cd ask; {write}',
+            "cd /tmp/ask && cat > src/main.rs <<'EOF'\nfn main() {}\nEOF",
+            "(cd /tmp/ask && echo 'fn a() {}' >> src/lib.rs)",
+        ):
+            self.assertIsNone(shell(command), command)
+        for command in (
+            f"cd /c/game && {write}",
+            f"cd /tmp/ask; ls; cd /c/game; {write}",
+            f"(cd /tmp/ask && ls); {write}",
+            f"cd /tmp/../game; {write}",
+            f"{write}\ncd /tmp/ask",
+            "cd /tmp/ask && echo 'fn a() {}' >> /c/game/src/lib.rs",
+            "cd /tmp/ask && python - <<'EOF'\nopen('../../game/a.rs','w').write('')\nEOF",
+            "cd /tmp/ask && python - <<'EOF'\nopen(R+'game/a.rs','w').write('')\nEOF",
+            "cd /tmp/ask && python - <<'EOF'\nimport os\nos.chdir(R)\nopen('a.rs','w').write('')\nEOF",
+        ):
+            self.assertIsNotNone(shell(command), command)
+
     def test_reading_and_other_files_pass(self):
         for command in (
             "python - <<'EOF'\nprint(open('game/sim/src/lib.rs').read()[:100])\nEOF",

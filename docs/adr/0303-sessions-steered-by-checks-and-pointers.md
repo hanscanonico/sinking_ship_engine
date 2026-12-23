@@ -59,6 +59,10 @@ one, `target/`, `*-out/`) is no source. Played over the 15,382 commands of those
 through those 13 and two older ones, none of them a change to a source, and refuses nothing it
 did not before.
 
+The hook follows a `cd` into a scratch folder too: a session's own scratch crate, edited from
+inside it by a path it spells out, was refused as a source. Played over five days' 16,026
+commands, that one alone passes that did not.
+
 ## Consequences
 
 - The guard's tests and the new hook's run in CI with the other hooks' (`ci.yml`).
