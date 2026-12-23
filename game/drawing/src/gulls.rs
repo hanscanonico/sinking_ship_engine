@@ -6,6 +6,7 @@ use crate::maths::unit;
 use crate::ship_looks::{self, Trade};
 use glam::{Mat3, Mat4, Quat, Vec3};
 use sim::ship_layout::ShipLayout;
+use sim::vec2::Vec2;
 use std::f32::consts::TAU;
 
 pub const BODY: &str = "gull_body";
@@ -203,6 +204,19 @@ pub struct Perch {
 const PERCHES_APART: f64 = 2.2;
 const FROM_STARTS: f64 = 4.5;
 
+/// Metres out from a rail a gull must find clear of her decks above: a stair's well is not.
+const CLEAR_OUT: [f64; 5] = [0.3, 1.0, 2.5, 5.0, 10.0];
+
+fn open_out(layout: &ShipLayout, at: Vec2, inward: Vec2, deck: f64) -> bool {
+    CLEAR_OUT.iter().all(|&out| {
+        let past = at - inward * out;
+        !layout
+            .platforms
+            .iter()
+            .any(|p| p.height > deck + 0.02 && p.area.has_point(past))
+    })
+}
+
 pub fn perches(layout: &ShipLayout, railing_height: f64) -> Vec<Perch> {
     let (_, count) = birds(ship_looks::of(&layout.resource_name).trade);
     let mut found: Vec<(f64, Perch)> = Vec::new();
@@ -220,7 +234,7 @@ pub fn perches(layout: &ShipLayout, railing_height: f64) -> Vec<Perch> {
                 .filter(|s| (s.y - deck).abs() < 3.0)
                 .map(|s| (s.x - at.x).hypot(s.z - at.y))
                 .fold(40.0, f64::min);
-            if quiet < FROM_STARTS {
+            if quiet < FROM_STARTS || !open_out(layout, at, inward, deck) {
                 continue;
             }
             let drawn = quiet.min(12.0) * (0.4 + unit(22, (index * 3 + third) as i64));
