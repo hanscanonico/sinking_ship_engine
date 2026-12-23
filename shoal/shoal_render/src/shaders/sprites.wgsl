@@ -12,7 +12,7 @@ struct SpriteU {
     colour: vec4<f32>,
     glow: vec4<f32>,
     tile: vec4<f32>,
-    kind: vec4<u32>,     // x shape (0 facing, 1 stretched, 2 lying), y layers, z 1 water
+    kind: vec4<u32>,     // x shape (0 facing, 1 stretched, 2 lying), y layers, z 1 water, 2 froth
 };
 @group(1) @binding(0) var<storage, read> sprites: array<SpriteU>;
 @group(1) @binding(1) var t_sprite: texture_2d<f32>;
@@ -90,7 +90,8 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VsOut
     o.room = vec4<f32>(0.0);
     // The sea's spray too, once it is thrown in at a hatch.
     if ((s.kind.y & 2u) != 0u) {
-        let room = room_lit(at, n, n, -to_eye);
+        let over = select(n, normalize(n + vec3<f32>(0.0, 1.5, 0.0)), s.kind.z == 2u);
+        let room = room_lit(at, over, over, -to_eye);
         o.room = vec4<f32>(room.irr, room.w);
     }
     return o;
@@ -188,12 +189,36 @@ fn water_color(i: VsOut, tex: vec4<f32>, a: f32) -> vec4<f32> {
     return vec4<f32>(shown * a, a * clamp(WET_CLEAR + rim + white + lens, 0.0, 1.0)) * (near * round_off);
 }
 
+// Light goes about in froth: it is lit as from over it, however its lump leans.
+const FROTH_WHITE: vec2<f32> = vec2<f32>(0.5, 0.75);
+const FROTH_UP: f32 = 1.0;
+
+fn froth_color(i: VsOut, tex: vec4<f32>, a: f32) -> vec4<f32> {
+    let s = sprites[i.index];
+    let layers = s.kind.y;
+    let v = normalize(g.camera_pos.xyz - i.world);
+    let right = vec3<f32>(g.view[0][0], g.view[1][0], g.view[2][0]);
+    let up = vec3<f32>(g.view[0][1], g.view[1][1], g.view[2][1]);
+    let lean = turned(tex.rg * 2.0 - 1.0, s.axis_rotation.w);
+    let n = normalize(right * lean.x + up * lean.y + 0.6 * v + vec3<f32>(0.0, FROTH_UP, 0.0));
+    let albedo = vec3<f32>(mix(FROTH_WHITE.x, FROTH_WHITE.y, tex.b));
+    let sky = select(1.0, g.sky_params.w, under_deck(layers));
+    let l = normalize(g.sun_dir.xyz);
+    let sun = g.sun_color.rgb * sun_shadow(i.world, v, i.view_z) * (0.5 + 0.5 * dot(n, l));
+    var lit = albedo / PI * (mix(sh_irradiance(n) * sky, i.room.rgb, i.room.w) + sun);
+    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, n, n, v, vec3<f32>(0.02), albedo, 0.9, layers);
+    lit = apply_fog_lit(lit, i.world, sky);
+    let shown = min(lit * pre_exposure(), vec3<f32>(60000.0));
+    return vec4<f32>(shown, 1.0) * (a * smoothstep(0.5, 1.7, i.view_z));
+}
+
 fn sprite_color(i: VsOut) -> vec4<f32> {
     let s = sprites[i.index];
     let tex = textureSample(t_sprite, s_sprite, i.uv);
     let a = clamp(tex.a * s.colour.a, 0.0, 1.0);
     if (a < 1.0 / 512.0) { discard; }
     if (s.kind.z == 1u) { return water_color(i, tex, a); }
+    if (s.kind.z == 2u) { return froth_color(i, tex, a); }
     let albedo = tex.rgb * s.colour.rgb;
     let layers = s.kind.y;
     let n = normalize(i.normal);

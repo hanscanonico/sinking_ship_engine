@@ -31,6 +31,8 @@ const RUN_UP: usize = 3;
 const SLAPS: f32 = 0.7;
 /// Its froth, to a blow's 1: a slap is of drops, and its lumps lie on the water as confetti.
 const SLAPS_WHITE: f32 = 0.45;
+/// Metres off the eye from where a wall throws only drops to all its froth: near, lumps are flakes.
+const WHITE_OFF: [f32; 2] = [1.6, 4.0];
 const MOST: usize = 160;
 
 const BEADS_MOST: usize = 6000;
@@ -62,7 +64,7 @@ const LUMP_GOES: f32 = 0.6;
 const LUMP_STREAK: f32 = 0.016;
 const LUMP_ASIDE: f32 = 1.6;
 /// Metres from the eye over which it comes to its whole cover: nearer, each is a flake of its own.
-const LUMP_NEAR: [f32; 2] = [0.7, 2.1];
+const LUMP_NEAR: [f32; 2] = [1.2, 3.6];
 /// Torn sheets and puffs of mist to a bead, where all is white, and metres each is wide.
 const SHEETS: f32 = 0.3;
 const SHEET: [f32; 2] = [0.07, 0.26];
@@ -165,6 +167,9 @@ fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
             let [u, v] = pool.flow(deck, i, j);
             let flow = Vec3::new(u, 0.0, v);
             let beaten = smoothstep(BEATEN[0], BEATEN[1], pool.stir[c]);
+            // Over dark water lumps hang as scraps of paper.
+            let white = smoothstep(WHITE[0], WHITE[1], pool.foam[c])
+                * smoothstep(FROTHS[0], FROTHS[1], pool.h[c]);
             let hard = beaten * smoothstep(RUNS[0], RUNS[1], flow.length()) * deep;
             if hard > 0.02 {
                 let crested = smoothstep(CRESTS[0], CRESTS[1], crest(deck, pool, i, j));
@@ -174,9 +179,7 @@ fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
                     way: flow,
                     ridge: up.cross(flow).normalize_or(Vec3::X),
                     hard: hard * lerp(NO_CREST, 1.0, crested),
-                    // Over dark water lumps hang as scraps of paper.
-                    froth: smoothstep(WHITE[0], WHITE[1], pool.foam[c])
-                        * smoothstep(FROTHS[0], FROTHS[1], pool.h[c]),
+                    froth: white,
                     struck: false,
                 });
             }
@@ -212,7 +215,8 @@ fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
                         way: by * (slaps / struck) - way * struck * 0.35,
                         ridge: up.cross(way).normalize_or(Vec3::X),
                         hard,
-                        froth: lerp(SLAPS_WHITE, 1.0, (speed / struck).clamp(0.0, 1.0)),
+                        froth: lerp(SLAPS_WHITE * white, 1.0, (speed / struck).clamp(0.0, 1.0))
+                            * smoothstep(WHITE_OFF[0], WHITE_OFF[1], level.distance(eye)),
                         struck: true,
                     });
                 }
@@ -531,7 +535,7 @@ mod tests {
     #[test]
     fn water_strikes_the_wall_it_runs_into_and_slaps_those_it_runs_by() {
         let (deck, mut pool) = room([2.0, 0.0]);
-        let found = on_deck(&deck, &pool, Vec3::Y, EYE);
+        let found = on_deck(&deck, &pool, Vec3::Y, EYE + Vec3::X * 5.0);
         let wall = (SIDE - 1) as f32 * GRID as f32;
         let (into, by): (Vec<&Burst>, Vec<&Burst>) = found
             .iter()
@@ -552,7 +556,12 @@ mod tests {
         }
         pool.stir.fill(0.0);
         let smooth = on_deck(&deck, &pool, Vec3::Y, EYE);
-        assert_eq!(smooth.iter().filter(|b| b.struck).count(), SIDE - 2);
+        let mut near = smooth.iter().filter(|b| b.struck);
+        assert!(
+            near.clone().all(|b| b.froth < 0.7),
+            "drops alone by the eye"
+        );
+        assert_eq!(near.by_ref().count(), SIDE - 2);
     }
 
     #[test]

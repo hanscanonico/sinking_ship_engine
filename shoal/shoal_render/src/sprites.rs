@@ -31,6 +31,8 @@ pub struct Sprite {
     pub layers: u32,
     /// Clear water: its picture, linear, holds a normal (r, g), a thickness (b) and its cover.
     pub wet: bool,
+    /// White water, of a picture as `wet`'s: lit as foam is, not seen through.
+    pub froth: bool,
 }
 
 impl Sprite {
@@ -52,7 +54,7 @@ pub(crate) struct SpriteU {
     colour: [f32; 4],
     glow: [f32; 4],
     tile: [f32; 4],
-    /// Shape (0 facing, 1 stretched, 2 lying), layers, whether water.
+    /// Shape (0 facing, 1 stretched, 2 lying), layers, 1 water or 2 froth.
     kind: [u32; 4],
 }
 
@@ -69,7 +71,12 @@ impl SpriteU {
             colour: s.colour.into(),
             glow: s.glow.extend(0.0).into(),
             tile: s.tile.into(),
-            kind: [shape, s.layers, u32::from(s.wet), 0],
+            kind: [
+                shape,
+                s.layers,
+                if s.froth { 2 } else { u32::from(s.wet) },
+                0,
+            ],
         }
     }
 }
@@ -331,6 +338,7 @@ mod tests {
             tile: Sprite::WHOLE,
             layers: 1,
             wet: false,
+            froth: false,
         }
     }
 
