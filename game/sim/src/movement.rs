@@ -715,6 +715,7 @@ impl Movement {
             }
         }
 
+        let mut put = vec![0.0; count];
         for &seat in &live {
             let Some(&(from, wish)) = began.get(seat) else {
                 break;
@@ -729,8 +730,11 @@ impl Movement {
                 player.pos = from;
                 player.vel = Vec3::new(0.0, player.vel.y, 0.0);
             } else if self.rules.foot_round > 0.0 {
-                player.pos = Self::put_a_step(player.pos, from, wish);
+                (player.pos, put[seat]) = Self::put_a_step(player.pos, from, wish);
             }
+        }
+        if let (Some(hazards), false) = (&self.hazards, self.ghost) {
+            hazards.borrow_mut().eased = put;
         }
 
         self.ceilings(&mut state.seats, &live, &feet_before);
@@ -738,17 +742,18 @@ impl Movement {
     }
 
     /// Ours: no more than `PART_STEP` beyond its own way, cut short or turned: the rest next tick.
-    fn put_a_step(at: Vec3, from: Vec3, vel: Vec2) -> Vec3 {
+    fn put_a_step(at: Vec3, from: Vec3, vel: Vec2) -> (Vec3, f64) {
         // Every way a wall could cut or turn its own lies in the disc across it.
         let middle = vel * (Ticks::SECONDS_PER_TICK * 0.5);
         let off = Vec2::new(at.x - from.x, at.z - from.z) - middle;
         let most = middle.length() + Self::PART_STEP;
         if off.length() <= most {
-            return at;
+            return (at, SimMath::max(off.length() - middle.length(), 0.0));
         }
 
         let kept = middle + (off.normalized() * most);
-        Vec3::new(from.x + kept.x, at.y, from.z + kept.y)
+        let put = Vec3::new(from.x + kept.x, at.y, from.z + kept.y);
+        (put, Self::PART_STEP)
     }
 
     /// Held, with no way along what held it: every slide along one is into another (ADR 0264).
