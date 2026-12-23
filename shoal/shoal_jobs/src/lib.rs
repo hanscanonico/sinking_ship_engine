@@ -10,12 +10,14 @@
 //! ```
 
 mod cores;
+mod memory;
 mod par;
 mod pool;
 mod scope;
 mod task;
 
 pub use cores::{behind_others, give_way, on_any_core};
+pub use memory::memory_left;
 pub use pool::{JobPool, Priority};
 pub use scope::Scope;
 pub use task::Task;
