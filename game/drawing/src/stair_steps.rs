@@ -1,8 +1,10 @@
 //! Where a stair's treads lie: what draws them and the water that runs down them read it here.
 
 use crate::axes;
+use crate::grand_stair::Grand;
 use crate::stair_fittings::{GOING, STEP_RISE, WEB};
 use glam::Vec3;
+use sim::ship_layout::ShipLayout;
 use sim::ship_ramp::{RampAxis, ShipRamp};
 
 #[derive(Clone, Copy, Debug)]
@@ -15,6 +17,13 @@ pub struct StairSteps {
     pub run: f32,
     pub rise: f32,
     pub count: usize,
+    /// How deep a step is, and how high.
+    pub going: f32,
+    pub step: f32,
+    /// Where its first front is from its foot, and how high over it the first tread's top lies.
+    pub first: [f32; 2],
+    /// The radius its fronts are bowed to and how far across the bow's middle is; None if straight.
+    pub bow: Option<[f32; 2]>,
 }
 
 impl StairSteps {
@@ -44,6 +53,7 @@ impl StairSteps {
         let count = 2
             .max((rise / STEP_RISE as f32).ceil() as i32)
             .max((run / GOING as f32).round_ties_even() as i32);
+        let step = rise / count as f32;
         Some(StairSteps {
             corner,
             uphill: uphill * if climbs { 1.0 } else { -1.0 },
@@ -52,19 +62,31 @@ impl StairSteps {
             run,
             rise,
             count: count as usize,
+            going: run / count as f32,
+            step,
+            first: [0.0, step * 0.5],
+            bow: None,
         })
     }
 
-    pub fn going(&self) -> f32 {
-        self.run / self.count as f32
+    /// Every ramp's as they are drawn, by its number.
+    pub fn drawn(layout: &ShipLayout) -> Vec<Option<StairSteps>> {
+        let grand = Grand::of(layout);
+        (layout.ramps.iter().enumerate())
+            .map(|(index, ramp)| (grand.steps(layout, index)).or_else(|| StairSteps::of(ramp)))
+            .collect()
     }
 
-    pub fn step(&self) -> f32 {
-        self.rise / self.count as f32
+    /// Metres from its foot a step's front is, so far across it.
+    pub fn front(&self, index: usize, across: f32) -> f32 {
+        let bowed = self.bow.map_or(0.0, |[radius, middle]| {
+            (across - middle).powi(2) / (2.0 * radius)
+        });
+        self.first[0] + self.going * index as f32 + bowed
     }
 
     /// Metres over its foot a tread's top lies.
     pub fn top(&self, index: usize) -> f32 {
-        self.step() * (index as f32 + 0.5)
+        self.first[1] + self.step * index as f32
     }
 }

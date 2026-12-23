@@ -1,6 +1,6 @@
 # 0402 — Every room of hers wears its own lining
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); revised by 0404 (where the clock hangs)
 
 Summary: Every room of hers wears its own lining: fifteen sets of panels, linoleum, carpet and plaster drawn here after photographs of the Olympic's rooms (`tools/make_linings.py`), chosen by a room's name and class; a wall's panels are set out whole from corner to corner on its floor (`set_out.rs`), faces are cut where one lining ends (`room_seams.rs`), a face too narrow for a panel takes its plain wood, what hangs keeps to the panels, and a wall's side that another wall holds is not drawn (`wall_ends.rs`)
 

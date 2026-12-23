@@ -420,6 +420,14 @@ pub const DARK_PANE: Window = Window {
     ..PANE
 };
 
+/// Milk glass: it scatters half the day on it into her, warmed so a blue sky leaves it white.
+pub const MILK_PANE: Window = Window {
+    through: Vec3::new(0.078, 0.057, 0.041),
+    knee: 0.5,
+    haze: 10.0,
+    ..PANE
+};
+
 /// Panes are opaque (no hole behind them for ADR 0028's glass): drawn as dark polished glass.
 pub const GLASS_SHOWS: f32 = 0.08;
 /// How much of what is behind a pane in a hole its salt and dust cover.
@@ -474,7 +482,11 @@ fn plain(finish: Finish) -> ([f32; 3], f32, f32, [f32; 3]) {
         Finish::Blind => (BLIND, 0.0, 0.7, NONE),
         Finish::DeckLamp => ([0.86, 0.84, 0.78], 0.0, 0.15, NONE),
         Finish::Clear => ([0.82, 0.92, 0.88], 0.0, 0.03, NONE),
-        Finish::Oak => ([0.53, 0.34, 0.18], 0.0, 0.4, NONE),
+        Finish::Oak => ([0.4, 0.2, 0.08], 0.0, 0.4, NONE),
+        Finish::Lino => ([0.62, 0.55, 0.42], 0.0, 0.5, NONE),
+        // Not all metal, as silver is not.
+        Finish::Bronze => ([0.2, 0.115, 0.055], 0.6, 0.38, NONE),
+        Finish::Milk => ([0.7, 0.69, 0.65], 0.0, 0.35, NONE),
     }
 }
 
@@ -523,6 +535,7 @@ pub fn finish_desc(kit: &ModelKit, finish: Finish, casts: bool) -> MaterialDesc 
     desc.surface = match finish {
         Finish::Daylight => Surface::Window(PANE),
         Finish::Dark | Finish::Lamplit | Finish::Curtained => Surface::Window(DARK_PANE),
+        Finish::Milk => Surface::Window(MILK_PANE),
         Finish::Clear => Surface::Glass,
         _ => desc.surface,
     };
@@ -633,7 +646,9 @@ pub fn finish_wear(finish: Finish) -> Option<FinishWear> {
         Finish::Wood       => worn(1.0, 0.4, [0.45, 0.33, 0.22], 0.0, 0.75, [0.50, 0.45, 0.40], 0.9),
         Finish::Tread      => worn(1.0, 0.4, [0.45, 0.33, 0.22], 0.0, 0.75, [0.50, 0.45, 0.40], 0.9),
         Finish::Oak        => worn(1.0, 0.3, [0.62, 0.45, 0.28], 0.0, 0.7, [0.42, 0.34, 0.27], 0.85),
-        Finish::Canvas     => soft(1.0, [0.80, 0.76, 0.70], 0.9),
+        Finish::Bronze     => worn(1.0, 0.6, [0.62, 0.40, 0.20], 0.8, 0.30, [0.30, 0.33, 0.26], 0.8),
+        Finish::Lino       => soft(1.0, [0.74, 0.68, 0.60], 0.75),
+        Finish::Canvas    => soft(1.0, [0.80, 0.76, 0.70], 0.9),
         Finish::Linen      => soft(1.0, [0.80, 0.76, 0.70], 0.9),
         Finish::Baize      => soft(1.0, [0.80, 0.76, 0.70], 0.9),
         Finish::Upholstery => soft(1.0, [0.80, 0.76, 0.70], 0.9),
@@ -649,7 +664,7 @@ pub fn finish_wear(finish: Finish) -> Option<FinishWear> {
         Finish::Bore       => soft(1.0, [0.80, 0.76, 0.70], 0.9),
         Finish::Glass | Finish::Shard | Finish::Dark | Finish::Daylight => None,
         Finish::Lamplit | Finish::Curtained | Finish::Blind | Finish::DeckLamp => None,
-        Finish::Glow | Finish::Fire | Finish::Mirror | Finish::Clear => None,
+        Finish::Glow | Finish::Fire | Finish::Mirror | Finish::Clear | Finish::Milk => None,
         Finish::Letters | Finish::RedLetters | Finish::Ice | Finish::Painting | Finish::Silver => None,
     }
 }
@@ -992,14 +1007,14 @@ pub(crate) mod tests {
         use Finish::*;
         let none = [
             Glass, Shard, Dark, Daylight, Lamplit, Curtained, Blind, DeckLamp, Glow, Fire, Mirror,
-            Letters, RedLetters, Ice, Painting, Silver, Clear,
+            Milk, Letters, RedLetters, Ice, Painting, Silver, Clear,
         ];
         let soft = [
             Canvas, Linen, Baize, Upholstery, Leather, Serge, Tarpaulin, Damask, Coal, Opal,
-            Faience, Celadon, Hemp, Bore,
+            Faience, Celadon, Hemp, Bore, Lino,
         ];
         let edged = [
-            Iron, White, Signal, Lane, Brass, Bright, Plate, Wood, Oak, Tread,
+            Iron, White, Signal, Lane, Brass, Bright, Plate, Wood, Oak, Tread, Bronze,
         ];
         assert_eq!(none.len() + soft.len() + edged.len(), Finish::COUNT);
         let unit = |v: f32| (0.0..=1.0).contains(&v);

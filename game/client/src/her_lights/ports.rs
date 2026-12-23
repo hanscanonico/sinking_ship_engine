@@ -16,14 +16,18 @@ pub const BLIND_GLOW: f32 = 0.9;
 /// A filament lamp in a well glass, lit.
 pub const DECK_LAMP_NITS: f32 = 2500.0;
 
+/// A dome's milk glass, the lamps over it lit.
+pub const DOME_NITS: f32 = 60.0;
+
 /// Glow lit (linear RGB, nits); emission is `ports_lit` times it.
-pub fn with_her_ports() -> [(Finish, Vec3); 3] {
+pub fn with_her_ports() -> [(Finish, Vec3); 4] {
     let port = photometry::port_glow();
     let filament = photometry::lamp_colour();
     [
         (Finish::Curtained, port * CURTAINED_GLOW),
         (Finish::Blind, port * BLIND_GLOW),
         (Finish::DeckLamp, filament * DECK_LAMP_NITS),
+        (Finish::Milk, filament * DOME_NITS),
     ]
 }
 

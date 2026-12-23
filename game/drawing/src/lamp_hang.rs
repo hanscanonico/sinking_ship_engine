@@ -1,6 +1,7 @@
 //! Her hanging lamps, each a pendulum about its mount pulled by what is felt there.
 
 use crate::axes;
+use crate::grand_stair::Flame;
 use crate::lamp_places::GLOBE_DROP;
 use crate::lamp_swing::LampSwing;
 use crate::rig_fittings;
@@ -31,6 +32,8 @@ pub enum Fitting {
     Chandelier(Mat4),
     /// On a wall or flat to a deckhead: it does not swing.
     Caged(Mat4),
+    /// The part that burns on a grand staircase's pier: nor does it.
+    Burning(&'static str, Mat4),
 }
 
 /// In her ship space as it hangs plumb to her deckhead.
@@ -86,6 +89,20 @@ pub fn caged(index: usize, lamp: &Lamp) -> Option<Pendant> {
         cord: 0.0,
         length: 0.0,
     })
+}
+
+/// Lit as the lamp planned in it is.
+pub fn burning(lamps: &[Lamp], flame: &Flame) -> Pendant {
+    let light = axes::point(flame.light);
+    let lit = |lamp: &Lamp| axes::point(lamp.hung.light).distance(light) < SAME_MOUNT;
+    Pendant {
+        lamp: lamps.iter().position(lit),
+        fitting: Fitting::Burning(flame.part, flame.place),
+        pivot: flame.place.w_axis.truncate(),
+        light,
+        cord: 0.0,
+        length: 0.0,
+    }
 }
 
 pub fn chandelier(place: Mat4, lamp: Option<usize>) -> Pendant {
@@ -146,7 +163,7 @@ pub fn turn(hang: Vec3) -> Quat {
 
 impl Pendant {
     pub fn swings(&self) -> bool {
-        !matches!(self.fitting, Fitting::Caged(_))
+        !matches!(self.fitting, Fitting::Caged(_) | Fitting::Burning(..))
     }
 
     pub fn swing(&self) -> LampSwing {
@@ -174,7 +191,9 @@ impl Pendant {
     pub fn fitting(&self) -> Mat4 {
         match self.fitting {
             Fitting::Globe => Mat4::from_translation(self.light + Vec3::Y * GLOBE_DROP as f32),
-            Fitting::Chandelier(place) | Fitting::Caged(place) => place,
+            Fitting::Chandelier(place) | Fitting::Caged(place) | Fitting::Burning(_, place) => {
+                place
+            }
         }
     }
 

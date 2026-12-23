@@ -107,9 +107,10 @@ impl Deck {
     }
 }
 
-/// Each cell's decks from the lowest up.
+/// Each cell's decks from the lowest up; `stepped` is `StairSteps::drawn` of the layout.
 pub fn decks(
     layout: &ShipLayout,
+    stepped: &[Option<StairSteps>],
     structure: &ShipStructure,
     shell: Option<&HullShape>,
     cell: usize,
@@ -160,6 +161,7 @@ pub fn decks(
             let top = nominal.get(at + 1).copied().unwrap_or(high.y);
             deck_of(
                 layout,
+                stepped,
                 structure,
                 shell,
                 cell,
@@ -175,6 +177,7 @@ pub fn decks(
 #[expect(clippy::too_many_arguments, reason = "one caller, each named there")]
 fn deck_of(
     layout: &ShipLayout,
+    stepped: &[Option<StairSteps>],
     structure: &ShipStructure,
     shell: Option<&HullShape>,
     cell: usize,
@@ -308,12 +311,11 @@ fn deck_of(
 
     // Stairs that stand on this deck are its floor, up to the next.
     let mut stairs = Vec::new();
-    for ramp in &layout.ramps {
+    for (ramp, stepped) in layout.ramps.iter().zip(stepped) {
         let base = ramp.base();
         if base < band.0 - 0.4 || base > band.1 + 0.4 {
             continue;
         }
-        let stepped = StairSteps::of(ramp);
         let mut steps = Vec::new();
         each_column(&mut deck, &ramp.area, |deck, at, x, z| {
             let height = ramp.height_at(x, z).min(top - 0.02) as f32;

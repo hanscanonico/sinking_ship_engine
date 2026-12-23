@@ -41,7 +41,7 @@ pub fn lay(deck: &Deck, pool: &Pool, eye: Vec3, stands: impl Stands, out: &mut F
         let mut order: Vec<usize> = (0..stair.count).collect();
         // Water writes no depth: the far steps first.
         order.sort_by(|a, b| {
-            let off = |index: &usize| (stair.going() * (*index as f32 + 0.5) - at).abs();
+            let off = |index: &usize| (stair.front(*index, stair.wide * 0.5) - at).abs();
             off(b).total_cmp(&off(a))
         });
         for index in order {
@@ -79,7 +79,7 @@ fn step(
     stands: &impl Stands,
     out: &mut FloodMesh,
 ) {
-    let going = stair.going();
+    let going = stair.going;
     let top = stair.top(index);
     let under = if index == 0 {
         0.0
@@ -97,7 +97,9 @@ fn step(
     let mut treads = Vec::with_capacity(lines + 1);
     let mut falls = Vec::with_capacity(lines + 1);
     for line in 0..=lines {
-        let middle = going * (index as f32 + 0.5);
+        let nose = stair.front(index, WEB + inner * line as f32 / lines as f32);
+        // A bowed or a set-on step may reach past its ramp: its water is the ramp's by it.
+        let middle = (nose + going * 0.5).clamp(0.05, stair.run - 0.05);
         let deep = [-1.0, 0.0, 1.0].map(|off: f32| {
             let on = (line as f32 + off).clamp(0.25, lines as f32 - 0.25);
             runs_at(deck, pool, point(middle, on, top))
@@ -112,8 +114,7 @@ fn step(
             (deep * 0.5).clamp(FILM[0], FILM[1]) * (0.5 + strand(index, line))
         };
         let thick = film.max(0.0);
-        let back = going * (index as f32 + 1.0);
-        let nose = going * index as f32;
+        let back = nose + going;
         let foot = nose - 0.03 - 1.6 * thick;
         let landing = point(foot, line as f32, under + film);
         let landing = stands(landing.x, landing.z).map_or(under + film, |y| {

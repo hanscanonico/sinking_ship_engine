@@ -2,6 +2,7 @@
 
 use crate::kit::{KitGpu, MeshKey, ModelKit, Part, PieceKey, ShapeKey};
 use drawing::fittings::{self, Coats, Corner, Fittings, MadeFast, Placement, Quad, Stretch};
+use drawing::grand_stair::{self, Flame, Grand};
 use drawing::hinge_swing::Hinge;
 use drawing::hull_shape::HullShape;
 use drawing::mesh_share::{Hasher, Key};
@@ -60,6 +61,8 @@ pub struct Instance {
     /// `Placement::loose`.
     pub loose: Option<u32>,
     pub made_fast: Option<MadeFast>,
+    /// `Placement::bay`.
+    pub bay: Option<u32>,
 }
 
 /// Unity's gathering key.
@@ -172,6 +175,8 @@ pub struct Gathered {
     pub panes: Vec<drawing::fittings::Pane>,
     /// They swing from her deckheads (`lamp_hang`), not drawn still.
     pub chandeliers: Vec<Mat4>,
+    /// What burns on her grand staircases, lit as its lamps are.
+    pub flames: Vec<Flame>,
     /// Her mirrors' faces, in her ship space (ADR 0189).
     pub glass: Vec<crate::kit::Glass>,
 }
@@ -346,7 +351,8 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
             other => other,
         };
         // What swings, slides or is let go: never baked, its piece's mesh drawn at its full place.
-        let alone = p.hinge.is_some() || p.loose.is_some() || p.made_fast.is_some();
+        let held = p.made_fast.is_some() || p.bay.is_some();
+        let alone = p.hinge.is_some() || p.loose.is_some() || held;
         let form = match form {
             Form::Baked if alone => Form::Plain,
             other => other,
@@ -383,6 +389,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                 hinge: p.hinge,
                 loose: p.loose,
                 made_fast: p.made_fast,
+                bay: p.bay,
             };
             match form {
                 Form::Plain | Form::Wire => {
@@ -521,6 +528,16 @@ pub struct Fitted {
     pub loose: Vec<(u32, DrawItem)>,
     /// Her rigging, each piece drawn while what holds it stands.
     pub rigging: Vec<(MadeFast, DrawItem)>,
+    /// Her galleries' balustrades, drawn by `railings`.
+    pub bays: Vec<BayPiece>,
+}
+
+/// One finish of a balustrade's bay, by the bay's number and where the kit has it.
+#[derive(Clone, Copy, Debug)]
+pub struct BayPiece {
+    pub bay: u32,
+    pub key: PieceKey,
+    pub item: DrawItem,
 }
 
 #[derive(Default)]
@@ -528,6 +545,7 @@ struct Moving {
     hinged: Vec<(Hinge, DrawItem)>,
     loose: Vec<(u32, DrawItem)>,
     rigging: Vec<(MadeFast, DrawItem)>,
+    bays: Vec<BayPiece>,
 }
 
 /// On the render thread; a stretch's mesh shared with an alike one already made.
@@ -550,6 +568,7 @@ pub fn upload(r: &mut Renderer, gpu: &mut KitGpu, kit: &ModelKit, gathered: &Gat
         hinged: moving.hinged,
         loose: moving.loose,
         rigging: moving.rigging,
+        bays: moving.bays,
     }
 }
 
@@ -590,10 +609,11 @@ fn upload_into(
             items.push(item);
             continue;
         };
-        match (i.hinge, i.loose, i.made_fast) {
+        match (i.hinge, i.loose, i.made_fast, i.bay, i.mesh) {
             (Some(hinge), ..) => moving.hinged.push((hinge, item)),
-            (_, Some(loose), _) => moving.loose.push((loose, item)),
-            (.., Some(to)) => moving.rigging.push((to, item)),
+            (_, Some(loose), ..) => moving.loose.push((loose, item)),
+            (_, _, Some(to), ..) => moving.rigging.push((to, item)),
+            (.., Some(bay), MeshKey::Piece(key)) => moving.bays.push(BayPiece { bay, key, item }),
             _ => items.push(item),
         }
     }
@@ -741,6 +761,9 @@ pub fn gather_ship<'a>(
     let mut gathered = gather(kit, &fittings, fit.as_ref().map(|f| f as Fit));
     gathered.panes = fittings.daylit.clone();
     gathered.chandeliers = chandeliers;
+    if grand_stair::has(kit) {
+        gathered.flames = Grand::of(layout).flames().collect();
+    }
     gathered
 }
 
@@ -925,6 +948,7 @@ mod tests {
             hinge: None,
             loose: None,
             made_fast: None,
+            bay: None,
         };
         assert!(p.mirrored());
         let Form::Shaped(scale, rigid) = form(anchor, &p, None) else {

@@ -1,6 +1,6 @@
 # 0068 — Her fittings' wear baked from their shapes
 
-Status: accepted (2026-12-10)
+Status: accepted (2026-12-10); revised by 0404 (a model of fine carving is shaded at its corners)
 
 Summary: Her fittings' wear baked from their shapes: one atlas of occlusion, edge wear and grime, a second UV set, a baked map a material may carry
 

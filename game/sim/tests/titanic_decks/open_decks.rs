@@ -257,11 +257,13 @@ fn the_rules_bite() {
     assert!(ways[1].contains("a doorway onto the open deck"), "{ways:?}");
 }
 
-/// Each portal into a zone no room is, whose platforms stand below her main deck.
+/// Each portal into a zone no room is, whose platforms stand below her main deck, on no stair.
 fn ways_onto_open_decks(layout: &ShipLayout, graph: &WalkGraph) -> Vec<String> {
     let mut height_of: IndexMap<i32, f64> = IndexMap::new();
     for (platform, data) in layout.platforms.iter().enumerate() {
-        height_of.insert(graph.deck_of(platform as i32), data.height);
+        if !data.in_a_stair() {
+            height_of.insert(graph.deck_of(platform as i32), data.height);
+        }
     }
 
     let mut found = Vec::new();
@@ -292,13 +294,18 @@ fn opened_onto_open_decks(layout: &ShipLayout, graph: &WalkGraph) -> Vec<String>
     let surfaces = graph.surfaces();
     let mut found = Vec::new();
     for (ramp, data) in layout.ramps.iter().enumerate() {
+        let joined = {
+            let deck = surfaces.borrow();
+            deck.joins(deck.ramp_surface(ramp as i32))
+        };
         for end in 0..2 {
             let height = if end == 0 {
                 data.start_height
             } else {
                 data.end_height
             };
-            if height >= 0.0 {
+            let onto = layout.platforms.get(joined[end as usize] as usize);
+            if height >= 0.0 || onto.is_some_and(ShipPlatform::in_a_stair) {
                 continue;
             }
 

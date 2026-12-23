@@ -8,6 +8,7 @@ use crate::deckhead_beams;
 use crate::drawn_apart::DrawnApart;
 use crate::eaves::Eaves;
 use crate::funnel_dressing;
+use crate::grand_stair::{Grand, SUNK};
 use crate::head_knee;
 use crate::house_trim::{self, PortLights};
 use crate::hull_drawing;
@@ -173,8 +174,13 @@ fn body_sorted(
 
     mesh.seams = frame.and_then(|frame| frame.seams.clone());
     tell("rooms' linings");
+    let grand = if stairs {
+        Grand::default()
+    } else {
+        Grand::of(layout)
+    };
     for index in run.platforms_from..run.platforms_to.min(layout.platforms.len()) {
-        if apart.is_none_or(|apart| !apart.platforms.contains(&index)) {
+        if apart.is_none_or(|apart| !apart.platforms.contains(&index)) && !grand.platform(index) {
             platform(mesh, &layout.platforms[index]);
         }
     }
@@ -257,6 +263,12 @@ fn body_sorted(
             let sides = near.as_deref().map_or(Sides::ALL, |near| {
                 wall_ends::shown(layout, near, index, &plain)
             });
+            if grand.sunk(index) {
+                let mut under = blocker.clone();
+                under.top -= SUNK;
+                blocker_sides(mesh, layout, &under, sides);
+                continue;
+            }
             blocker_sides(mesh, layout, blocker, sides);
             house_trim::trim(
                 mesh,

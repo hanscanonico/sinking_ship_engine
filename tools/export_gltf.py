@@ -36,6 +36,10 @@ where no hollow is), B how deep in a hollow (occlusion a few centimetres out). E
 alone, as it is drawn alone. The second UVs are then written as the whole atlas's
 (tools/export_assets.py puts the tiles together), TEXCOORD_1 in the GLB.
 
+Wear by the corner (ADR 0404, the models of gltf_art.WEAR_BY_CORNER, which have no cell): R and B
+are worked out at each corner of every narrow face by rays cast off it, and the corner's second UV
+is the place on the atlas's ramp that reads so.
+
 Materials: every material is replaced by the game's (tools/gltf_art.py: the Unity materials of
 each finish or figure slot), metallic-roughness over the converted sets, referenced as files
 next to the GLB (../textures/SET/MAP), not embedded: the 23 models and 7 figures share 40-odd
@@ -51,6 +55,7 @@ import sys
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -446,6 +451,131 @@ def bake_wear(made, cell, path, samples):
     )
 
 
+# How far a corner looks about it, metres: for what shuts it in, and for the hollow it lies in.
+CORNER_REACH = 0.30
+CORNER_HOLLOW = 0.035
+CORNER_RAYS = 36
+# A face broader than the first is shaded less, one broader than the second not at all.
+CORNER_BROAD = (0.10, 0.30)
+# A corner of a long face looks from so far in from its end, and one of a face between so broad
+# from nearer its middle: it shades the whole face, not its crease alone.
+CORNER_LONG, CORNER_IN = 0.15, 0.10
+CORNER_MIDDLE = (0.03, 0.10)
+CORNER_STEPS = 24
+# Too dark, or lit, for a hollow to show.
+CORNER_PLAIN = (".Iron", ".Glow", ".Clear", ".Glass")
+# Kept clean: plaster, a dial, a swept floor.
+CORNER_CLEAN = (".White", ".Lino")
+
+
+def rays(count):
+    """Ways out of a face, as many the way it looks as light falls on it."""
+    found = []
+    for k in range(count):
+        share = (k + 0.5) / count
+        turn = math.pi * (3.0 - math.sqrt(5.0)) * k
+        flat = math.sqrt(share)
+        found.append((flat * math.cos(turn), flat * math.sin(turn), math.sqrt(1.0 - share)))
+    return found
+
+
+def between(value, low, high):
+    """0 at the first, 1 at the second, held there."""
+    return min(max((value - low) / (high - low), 0.0), 1.0)
+
+
+class Shut:
+    """How shut in the places of a part are."""
+
+    ways = rays(CORNER_RAYS)
+
+    def __init__(self, objs):
+        points, faces = [], []
+        for obj in objs:
+            if gltf_art.MODEL_FINISHES[obj.name.split(".")[1]].get("blend", False):
+                continue
+            base = len(points)
+            points += [vert.co.copy() for vert in obj.data.vertices]
+            faces += [[base + index for index in polygon.vertices] for polygon in obj.data.polygons]
+        self.tree = BVHTree.FromPolygons(points, faces) if faces else None
+        self.seen = {}
+
+    def at(self, place, normal):
+        """How shut in, and how deep in a hollow, 0 to 1; None inside another piece."""
+        key = tuple(round(value, 4) for value in (*place, *normal))
+        if key not in self.seen:
+            self.seen[key] = self.look(place, normal)
+        return self.seen[key]
+
+    def look(self, place, normal):
+        across = normal.orthogonal().normalized()
+        over = normal.cross(across)
+        start = place + normal * 0.0015
+        far = near = 0.0
+        buried = 0
+        for x, y, z in self.ways:
+            way = across * x + over * y + normal * z
+            _, faces, _, off = self.tree.ray_cast(start, way, CORNER_REACH)
+            if off is None:
+                continue
+            if faces.dot(way) > 0.0:
+                buried += 1
+                continue
+            far += 1.0 - (off / CORNER_REACH) ** 2
+            near += max(1.0 - off / CORNER_HOLLOW, 0.0)
+        clear = len(self.ways) - buried
+        return (far / clear, near / clear) if clear * 3 >= len(self.ways) else None
+
+
+def shade_corners(made):
+    """A second UV set on every mesh, each corner's on the ramp by how open it is and how deep in a hollow."""
+    parts = {}
+    for obj in made:
+        if obj.type == "MESH":
+            parts.setdefault(obj.parent.name, []).append(obj)
+    count = 0
+    for objs in parts.values():
+        shut = Shut(objs)
+        for obj in objs:
+            data = obj.data
+            plain = shut.tree is None or obj.name.endswith(CORNER_PLAIN)
+            layer = data.uv_layers.new(name=WEAR_UV)
+            data.uv_layers[0].active_render = True
+            flat = [0.0] * (2 * len(data.loops))
+            for polygon in data.polygons:
+                corners = [data.vertices[index].co for index in polygon.vertices]
+                edges = [b - a for a, b in zip(corners, corners[1:] + corners[:1])]
+                # The faces are triangles by now: a quad's half runs along its longer leg.
+                leg = sorted(edges, key=lambda edge: edge.length)[-2]
+                long, ahead = leg.length, leg.normalized()
+                broad = 2.0 * polygon.area / max(long, 1e-6)
+                share = 0.0 if plain else 1.0 - between(broad, *CORNER_BROAD)
+                middle = 0.5 * between(broad, *CORNER_MIDDLE)
+                for loop, co in zip(polygon.loop_indices, corners):
+                    dark = None
+                    if share > 0.0:
+                        normal = data.corner_normals[loop].vector
+                        way_in = polygon.center - co
+                        along = way_in.dot(ahead)
+                        place = co + (way_in - ahead * along) * middle
+                        if long > CORNER_LONG:
+                            place = place + ahead * min(max(0.4 * along, -CORNER_IN), CORNER_IN)
+                        dark = shut.at(place, normal) or shut.at(polygon.center, normal)
+                    if dark and obj.name.endswith(CORNER_CLEAN):
+                        dark = (dark[0], 0.0)
+                    # In steps, so faces that meet at a corner mostly share it.
+                    far, near = (
+                        round(CORNER_STEPS * share * value) / CORNER_STEPS
+                        for value in dark or (0.0, 0.0)
+                    )
+                    u, v = gltf_art.wear_ramp_uv(1.0 - far, near)
+                    flat[2 * loop], flat[2 * loop + 1] = u, 1.0 - v
+            layer.data.foreach_set("uv", flat)
+            data.uv_layers.active = data.uv_layers[0]
+        count += len(shut.seen)
+    print("export: wear by the corner - %d places in %d parts" % (count, len(parts)))
+
+
 # ---------------------------------------------------------------------------- figures
 
 
@@ -827,6 +957,8 @@ def main():
         cell = gltf_art.wear_cell(name)
         if args.wear and cell:
             bake_wear(made, cell, args.wear, args.wear_samples)
+        elif name in gltf_art.WEAR_BY_CORNER:
+            shade_corners(made)
         export(args.out, made, made[0], False)
 
         def recipe_of(material):

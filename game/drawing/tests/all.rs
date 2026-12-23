@@ -59,6 +59,8 @@ mod gash_fx;
 mod gash_rents;
 #[path = "ghost.rs"]
 mod ghost;
+#[path = "grand_stair.rs"]
+mod grand_stair;
 #[path = "hold_dressing.rs"]
 mod hold_dressing;
 #[path = "house_dressing.rs"]

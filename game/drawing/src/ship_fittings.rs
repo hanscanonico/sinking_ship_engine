@@ -4,8 +4,9 @@ use crate::fittings::{Fittings, Kit};
 use crate::kit_says::{Blockers, BodyPart, Takes};
 use crate::{
     boat_fittings, cabin_fittings, deck_fittings, door_fittings, furniture_fittings, gear_fittings,
-    hold_fittings, lift_fittings, lower_fittings, machinery, machinery_fittings, public_fittings,
-    rig_fittings, service_fittings, stair_fittings, titanic_fittings, vent_fittings,
+    grand_stair, hold_fittings, lift_fittings, lower_fittings, machinery, machinery_fittings,
+    public_fittings, rig_fittings, service_fittings, stair_fittings, titanic_fittings,
+    vent_fittings,
 };
 
 /// What the kit, the body and the shadows read of a family is gathered from here (ADR 0141).
@@ -78,10 +79,14 @@ pub const DOORS: Family =
     family("DoorFittings", door_fittings::dress, false).with_casting(door_fittings::CASTING);
 
 /// After her doors, in the order set down; her rigging last, read off the match's rules.
-pub const FAMILIES: [Family; 28] = [
+pub const FAMILIES: [Family; 29] = [
     family("StairFittings", stair_fittings::dress, false)
         .with_casting(stair_fittings::CASTING)
         .taking(BodyPart::Stairs, stair_fittings::has),
+    family("GrandStair", grand_stair::dress, false)
+        .with_casting(grand_stair::CASTING)
+        .taking(BodyPart::Stairs, grand_stair::has)
+        .leaving_out(|at| grand_stair::drawn(at.layout)),
     family("PortFittings", crate::port_fittings::dress, true),
     family("HullGear", crate::hull_gear::dress, false),
     family("MastFittings", crate::mast_fittings::dress, false),
@@ -301,6 +306,22 @@ mod tests {
             "lift_bay_middle",
             "second_lift_front",
             "lift_gear",
+            "grand_cherub",
+            "grand_column",
+            "grand_dome_roof",
+            "grand_dome_aft_roof",
+            "grand_skirt_narrow",
+            "grand_skirt_aft",
+            "grand_stair_main",
+            "grand_stair_top",
+            "grand_stair_dining",
+            "grand_stair_narrow",
+            "grand_stair_aft",
+            "grand_well_main",
+            "grand_well_boat",
+            "grand_well_narrow",
+            "grand_well_aft",
+            "grand_well_aft_top",
         ];
         let mut gathered: Vec<&str> = every().flat_map(|f| f.casting.iter().copied()).collect();
         gathered.sort_unstable();

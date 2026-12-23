@@ -1011,7 +1011,9 @@ pub(crate) fn lidded(layout: &ShipLayout, x: f64, sheer: f64, rise: f64) -> bool
 fn plating(mesh: &mut MeshBuilder, layout: &ShipLayout, shape: &HullShape) {
     let aft_end = shape.stations[0];
     let fore_end = shape.stations[shape.stations.len() - 1];
-    let mut heights: Vec<f64> = layout.platforms.iter().map(|p| p.height).collect();
+    // A staircase's landing is no deck: a plate at its height would cross the halls beside it.
+    let decks = || layout.platforms.iter().filter(|p| !p.in_a_stair());
+    let mut heights: Vec<f64> = decks().map(|p| p.height).collect();
     heights.sort_by(f64::total_cmp);
     heights.dedup();
 
@@ -1027,13 +1029,7 @@ fn plating(mesh: &mut MeshBuilder, layout: &ShipLayout, shape: &HullShape) {
     let mut level: Vec<Rect2> = Vec::new();
     for height in heights {
         level.clear();
-        level.extend(
-            layout
-                .platforms
-                .iter()
-                .filter(|p| p.height == height)
-                .map(|p| p.area),
-        );
+        level.extend(decks().filter(|p| p.height == height).map(|p| p.area));
 
         let y = height - PLATE_DROP;
         for step in 0..ends.len().saturating_sub(1) {

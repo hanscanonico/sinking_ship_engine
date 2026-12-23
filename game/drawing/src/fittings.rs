@@ -163,6 +163,8 @@ pub struct Placement {
     /// Loose furniture, by the prop a match has it as: drawn where the match has it.
     pub loose: Option<u32>,
     pub made_fast: Option<MadeFast>,
+    /// A gallery's balustrade, by its place in `Grand::bays`: drawn while its railings stand.
+    pub bay: Option<u32>,
 }
 
 /// What holds a piece of her rigging: once either end's hold is gone, so is it (ADR 0385).
@@ -546,8 +548,17 @@ impl<'a> Fittings<'a> {
             hinge: None,
             loose: None,
             made_fast: None,
+            bay: None,
         });
         true
+    }
+
+    pub(crate) fn add_bay(&mut self, part: &'static str, place: Mat4, inside: bool, bay: usize) {
+        if self.place(part.into(), place, inside, Coats::default(), None) {
+            if let Some(placed) = self.placements.last_mut() {
+                placed.bay = Some(bay as u32);
+            }
+        }
     }
 
     pub(crate) fn add_made_fast(&mut self, part: &'static str, place: Mat4, to: MadeFast) {

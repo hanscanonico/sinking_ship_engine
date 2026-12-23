@@ -2,6 +2,7 @@
 
 use crate::common;
 
+use drawing::grand_stair::Grand;
 use drawing::lamp_places::{self, Hung, Overhead};
 use drawing::room_kind::RoomKind;
 use drawing::room_kinds;
@@ -257,6 +258,7 @@ fn holds(area: Rect2, lamp: &Hung) -> bool {
 fn a_big_room_is_lit_all_over() {
     let layout = common::load_ship("titanic");
     let cells = CellMap::new(layout.structure.clone().unwrap());
+    let stairs = Grand::of(&layout);
     let mut big = 0;
     for room in &layout.rooms {
         if room.crawl_space
@@ -281,7 +283,7 @@ fn a_big_room_is_lit_all_over() {
             );
         }
 
-        // Every square of the grid with a deckhead over its middle has a lamp of its own.
+        // Every square of the grid with a deckhead over its middle, and no well, has its own lamp.
         let across = lamp_places::along(room.area.size.x);
         let down = lamp_places::along(room.area.size.y);
         let square = Vec2::new(
@@ -292,7 +294,9 @@ fn a_big_room_is_lit_all_over() {
             for j in 0..down {
                 let low = room.area.position + Vec2::new(square.x * i as f64, square.y * j as f64);
                 let middle = low + (square * 0.5);
-                if lamp_places::deckhead(&layout, middle, room.floor_height, None).is_nan() {
+                if lamp_places::deckhead(&layout, middle, room.floor_height, None).is_nan()
+                    || stairs.takes(middle, room.floor_height)
+                {
                     continue;
                 }
 
@@ -348,6 +352,7 @@ fn her_great_rooms_are_lit_by_electroliers() {
     let layout = common::load_ship("titanic");
     let cells = CellMap::new(layout.structure.clone().unwrap());
     let kinds = room_kinds::of(&layout, None);
+    let stairs = Grand::of(&layout);
     let mut great = 0;
     for (index, room) in layout.rooms.iter().enumerate() {
         if room.crawl_space {
@@ -374,6 +379,10 @@ fn her_great_rooms_are_lit_by_electroliers() {
             room.area.size.y / lamp_places::along(room.area.size.y) as f64,
         );
         for lamp in &lamps {
+            if stairs.flames().any(|flame| flame.light == lamp.light) {
+                assert_eq!(lamp.bulbs, 1, "{}: a stair's flame", room.name);
+                continue;
+            }
             let drop = lamp.light.y - room.floor_height;
             let corner =
                 ((square.x * square.x * 0.25) + (square.y * square.y * 0.25) + (drop * drop))

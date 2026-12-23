@@ -65,7 +65,8 @@ impl Dressing {
             fittings.drawn(aboard, |x| at.piece(x), eye, &mut items, asked.pool);
         }
         if let Some(railings) = &self.railings {
-            railings.drawn(|x| at.piece(x), &mut items);
+            let within = aboard.inverse().transform_point3(eye);
+            railings.drawn(|x| at.piece(x), within, &mut items);
         }
         if let Some(rigging) = &self.rigging {
             let fallen = aloft::down(at);
@@ -305,8 +306,8 @@ impl Dressing {
         her.afloat = afloat;
         her.ship_added = Some(r.take_added());
         // After `ship_added`: their bins are rebuilt as spans break, freed by `Railings::free`.
-        let railings =
-            railings::Railings::new(r, &config.ship, config.rules.railing_height, &paints);
+        let height = config.rules.railing_height;
+        let railings = railings::Railings::new(r, &config.ship, height, &paints, kit, dressed.bays);
         log::info!("{} railing spans", railings.count());
         her.railings = Some(railings);
         her.bursts = Some(bursting::Bursts::new(r, walls));
@@ -597,6 +598,7 @@ pub(crate) struct Fittings {
     pub hinged: Vec<(drawing::hinge_swing::Hinge, DrawItem)>,
     pub loose: Vec<(u32, DrawItem)>,
     pub rigging: Vec<(drawing::fittings::MadeFast, DrawItem)>,
+    bays: Vec<fitted::BayPiece>,
     hanging: her_lights::Hanging,
     lit_with_her_ports: Vec<(MaterialHandle, Vec3)>,
     panes: her_lights::Panes,
@@ -658,7 +660,7 @@ fn sew_fittings(
     let mut gpu = kit::KitGpu::new(r, kit);
     gpu.made = levels;
     let fitted = fitted::upload(r, &mut gpu, kit, gathered);
-    let hanging = lights.hanging(r, &mut gpu, kit, &gathered.chandeliers);
+    let hanging = lights.hanging(r, &mut gpu, kit, &gathered.chandeliers, &gathered.flames);
     log::info!(
         "fittings: {} meshes, {} sets apart, {} items swinging, {} lamps hanging, uploaded in {:?}",
         gpu.meshes(),
@@ -674,6 +676,7 @@ fn sew_fittings(
         hinged: fitted.hinged,
         loose: fitted.loose,
         rigging: fitted.rigging,
+        bays: fitted.bays,
         hanging,
         lit_with_her_ports: gpu.lit_with_her_ports(),
         panes,

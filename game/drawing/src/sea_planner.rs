@@ -183,6 +183,10 @@ impl SeaPlanner {
                 let mut splinters = FxCue::new(What::Splinters, told.tick, middle);
                 splinters.strength = LANDING_SPLINTERS;
                 cues.push(splinters);
+                // From a gallery in her nothing falls overboard.
+                if !self.outdoors(middle) {
+                    continue;
+                }
                 let span = &self.layout.railings[told.railing as usize];
                 let outward =
                     edge_outward(self.layout.platforms[span.platform as usize].area, middle);

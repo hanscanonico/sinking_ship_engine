@@ -1,6 +1,6 @@
 # 0203 — A railing in an oak-lined hall is a balustrade
 
-Status: accepted (2026-12-18)
+Status: accepted (2026-12-18); revised by 0404 (her grand staircases' are the kit's)
 
 Summary: A railing in an oak-lined hall is a balustrade: a span standing in a landing or an entrance (her grand staircases, her first- and second-class entrances) is drawn as an oak handrail on newels over iron grilles with gilt bosses (`drawing::balustrade`), in two paints of our own, its remains dark iron
 
