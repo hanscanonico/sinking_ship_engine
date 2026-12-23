@@ -1,6 +1,6 @@
 # 0346 — A run beside another needs memory for it
 
-Status: accepted (2026-12-22); revises 0290, extends 0313
+Status: accepted (2026-12-22); revises 0290, extends 0313; extended by 0393
 
 Summary: A scripted run beside another starts only with memory left for it, 6.5 GB for the Titanic and 3.5 for any other ship, 6.5 left aside for each run started under 45 s ago; else exit 3 with the figures, or waited for under `--wait S`; the only run on, a game played by hand, a replay and `--alone` always start
 

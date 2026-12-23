@@ -142,6 +142,8 @@ impl GpuContext {
             label: Some("shoal"),
             required_features: features,
             required_limits: required_limits(&adapter.limits()),
+            // Blocks of 4 to 64 MB: those of 128 and 256 kept 0.6 GB unused, and drew no faster.
+            memory_hints: wgpu::MemoryHints::MemoryUsage,
             ..Default::default()
         }))
         .map_err(GpuError::Device)?;
