@@ -13,6 +13,8 @@ pub const SWAY_REDRAW: f32 = 0.02;
 pub const SWAYED_A_FRAME: usize = 2;
 /// Lamps a frame whose kept shadows are drawn again for what was moved in their light.
 pub const STIRRED_A_FRAME: usize = 2;
+/// Metres a lamp hangs at most over what stands on its own deck.
+const STOREY: f32 = 3.0;
 
 pub struct Lamps {
     lamps: ShipLamps,
@@ -21,6 +23,8 @@ pub struct Lamps {
     drawn_version: Vec<u64>,
     /// Per lamp, frames its shadow has waited since something moved in its light; 0 for none.
     waits: Vec<u32>,
+    /// Per lamp that waits, whether what moved is on its own deck: a floor keeps most others' light.
+    overhead: Vec<bool>,
 }
 
 fn sim(v: Vec3) -> sim::Vec3 {
@@ -42,6 +46,7 @@ impl Lamps {
             drawn_from: vec![Vec3::ZERO; count],
             drawn_version: vec![0; count],
             waits: vec![0; count],
+            overhead: vec![false; count],
         }
     }
 
@@ -72,13 +77,14 @@ impl Lamps {
             return;
         }
         for index in 0..self.lamps.count() {
-            if self.waits[index] > 0 {
-                continue;
-            }
             let (at, reach) = (self.place(index), self.lamps.lamp(index).range);
-            if places.iter().any(|place| place.distance(at) < reach) {
+            let mut lit = places.iter().filter(|place| place.distance(at) < reach);
+            let waited = self.waits[index] > 0;
+            if !waited && lit.clone().next().is_some() {
                 self.waits[index] = 1;
+                self.overhead[index] = false;
             }
+            self.overhead[index] |= lit.any(|place| (0.0..STOREY).contains(&(at.y - place.y)));
         }
     }
 
@@ -182,7 +188,7 @@ impl Lamps {
         self.waits[index] = 0;
     }
 
-    /// Redraws the shadows swung furthest, SWAY_REDRAW at least, and those stirred longest ago.
+    /// Redraws the shadows swung furthest, and those stirred: overhead first, then longest ago.
     fn sway(&mut self, lit: &[(usize, Vec3, Quat, Mat4)]) {
         let mut swayed: Vec<(f32, usize, Vec3)> = Vec::new();
         let mut stirred: Vec<(u32, usize, Vec3)> = Vec::new();
@@ -211,7 +217,10 @@ impl Lamps {
         for &(_, index, local) in swayed.iter().take(SWAYED_A_FRAME) {
             self.redraw(index, local);
         }
-        stirred.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        let last = |&(waited, index, _): &(u32, usize, Vec3)| {
+            (!self.overhead[index], std::cmp::Reverse(waited), index)
+        };
+        stirred.sort_by_key(last);
         for &(_, index, local) in stirred.iter().take(STIRRED_A_FRAME) {
             self.redraw(index, local);
         }
@@ -320,8 +329,8 @@ mod tests {
         let untouched = light(&lamps.lights(Mat4::IDENTITY, still, &camera, full, hung));
         assert_eq!(untouched.shadow, again.shadow);
         lamps.stirred(&[pendant.pivot - Vec3::Y * 2.0]);
-        // Every lamp that lights the place waits its turn.
-        for _ in 0..16 {
+        // Lamps on its own deck go first: those above and below it reach it too.
+        for _ in 0..3 {
             lamps.lights(Mat4::IDENTITY, still, &camera, full, hung);
         }
         let again = light(&lamps.lights(Mat4::IDENTITY, still, &camera, full, hung));
