@@ -5,6 +5,7 @@ use crate::fittings::{cross, stand_scaled, Coats, Fittings, Pane};
 use crate::house_trim;
 use crate::hull_shape::HullShape;
 use crate::paint::Finish;
+use crate::traced_lights;
 use glam::{Mat4, Vec3 as GVec3};
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -28,13 +29,19 @@ pub(crate) const WINDOW_BROKEN: &str = "window_broken";
 pub(crate) const GLASS: f32 = 0.32;
 pub const WIDE: f32 = 0.55;
 pub const HIGH: f32 = 0.60;
+/// How far over the inner porthole's middle its deadlight is hooked up.
+pub const DEADLIGHT: f32 = 0.666;
 
 /// Off its surface, so the two are never one face.
 pub(crate) const PROUD: f32 = 0.003;
 
 /// How far from an opening's plane the wall it is in may stand.
 pub const REACH: f64 = 0.26;
+/// From her shell itself, where a traced light stands, to the lining inside it.
+const TRACED_REACH: f64 = 0.6;
 pub(crate) const WALL_THICK: f64 = 0.3;
+/// How near a light's edge a bulkhead across it leaves its inside undrawn.
+const BULKHEAD_CLEAR: f64 = 0.06;
 const STEP: f64 = 0.05;
 
 /// Unity's `LitPanes.Proud`.
@@ -72,12 +79,12 @@ pub fn dress(fittings: &mut Fittings) {
         }
         let along_x = axis == 2;
         let each = if porthole {
-            ports(opening)
+            ports(layout, opening)
         } else {
             vec![opening.clone()]
         };
         for port in &each {
-            let wall = wall(layout, port, along_x);
+            let wall = wall(layout, port, along_x, REACH);
             match &shell {
                 Some(shell)
                     if porthole && along_x && port.joins.iter().any(|j| j == ShipOpening::SEA) =>
@@ -90,6 +97,12 @@ pub fn dress(fittings: &mut Fittings) {
                     }
                 }
             }
+        }
+    }
+    if let Some(shell) = &shell {
+        for light in traced_lights::others(layout) {
+            let wall = wall(layout, &light, true, TRACED_REACH);
+            on_her_side(fittings, shell, &cells, &light, wall);
         }
     }
     house_windows(fittings, &cells);
@@ -142,10 +155,21 @@ fn on_her_side(
     let mut up = (GVec3::Y - outward * outward.dot(GVec3::Y)).normalize();
     let across = cross(outward, up);
     let on_shell = axes::point_of(centre.x, centre.y, side as f64 * breadth);
-    let scale = opening.size.x.max(opening.size.y) as f32 / GLASS;
-    let sized = GVec3::ONE * scale;
+    let window = opening.kind == OpeningKind::Window;
+    let (wide, high) = (opening.size.x as f32, opening.size.y as f32);
+    let scale = wide.max(high) / GLASS;
+    let sized = if window {
+        GVec3::new(wide / WIDE, 1.0, high / HIGH)
+    } else {
+        GVec3::ONE * scale
+    };
+    let [outer_part, inner_part] = if window {
+        [WINDOW, WINDOW]
+    } else {
+        [OUTER, INNER]
+    };
     let outer = stand_scaled(on_shell + outward * PROUD, across, outward, up, sized);
-    fittings.add(OUTER, outer, false);
+    fittings.add(outer_part, outer, false);
     broken(fittings, opening, OUTER_BROKEN, outer, false);
 
     // Inside: on the lining wall where clear of her plating, else on her plating's inside.
@@ -162,7 +186,16 @@ fn on_her_side(
     } else if wall.is_some() {
         within = on_shell + inward * inset;
     }
-    if fittings.kit().has(INNER) && fittings.inside(within + inward * 0.1) {
+    // Where her side bows in over a port, the deadlight hooked up there stays inside her.
+    let hooked = axes::to_sim(within + up * DEADLIGHT * scale);
+    let out = (hooked.z.abs() - shell.breadth(hooked.x, hooked.y, side)) as f32;
+    if !window && out > 0.0 {
+        within += inward * (out + inset);
+    }
+    if fittings.kit().has(inner_part)
+        && fittings.inside(within + inward * 0.1)
+        && !behind_a_bulkhead(fittings.layout(), opening, side as f64 * breadth)
+    {
         let inner = stand_scaled(
             within + inward * PROUD,
             cross(inward, up),
@@ -171,7 +204,7 @@ fn on_her_side(
             sized,
         );
         fittings.add_coated(
-            INNER,
+            inner_part,
             inner,
             true,
             Coats {
@@ -182,14 +215,14 @@ fn on_her_side(
         fittings.daylit.push(Pane {
             at: within + inward * PROUD,
             inward,
-            wide: GLASS * scale,
-            high: GLASS * scale,
+            wide: if window { wide } else { GLASS * scale },
+            high: if window { high } else { GLASS * scale },
         });
         broken(fittings, opening, INNER_BROKEN, inner, true);
         lit(
             fittings,
             cells,
-            OUTER,
+            outer_part,
             outer,
             outward,
             axes::to_sim(within + inward * 0.1),
@@ -368,11 +401,30 @@ fn behind(fittings: &Fittings, point: Vec3) -> bool {
     })
 }
 
-/// A box no thicker than a wall, within REACH of the opening's plane, behind all of it.
+/// A bulkhead standing out to her side at `z` across the light: half of it would show either way.
+fn behind_a_bulkhead(layout: &ShipLayout, opening: &ShipOpening, z: f64) -> bool {
+    let centre = opening.centre;
+    let reach = opening.size.x * 0.5 + BULKHEAD_CLEAR;
+    layout.blockers.iter().any(|wall| {
+        let area = wall.area;
+        wall.shape == BlockerShape::Box
+            && area.size.x <= WALL_THICK
+            && area.size.y > area.size.x
+            && wall.bottom < centre.y
+            && wall.top > centre.y
+            && area.position.x < centre.x + reach
+            && area.end().x > centre.x - reach
+            && area.position.y < z + TRACED_REACH
+            && area.end().y > z - TRACED_REACH
+    })
+}
+
+/// A box no thicker than a wall, within `reach` of the opening's plane, behind all of it.
 fn wall<'l>(
     layout: &'l ShipLayout,
     opening: &ShipOpening,
     along_x: bool,
+    reach: f64,
 ) -> Option<&'l ShipBlocker> {
     let centre = opening.centre;
     let half = if along_x {
@@ -413,7 +465,7 @@ fn wall<'l>(
         if thick > WALL_THICK
             || from > middle - half
             || to < middle + half
-            || away > REACH
+            || away > reach
             || away >= off
         {
             continue;

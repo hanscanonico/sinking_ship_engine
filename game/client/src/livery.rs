@@ -1,16 +1,19 @@
 //! Her livery as Shoal's material extension (ADR 0038, 0066); Shoal binds the block, reads none.
 
-use drawing::livery::{Lettered, Row, ShipLivery, DRAFT_WHITE, ROWS};
+use drawing::livery::{Lettered, PortRow, ShipLivery, DRAFT_WHITE, PLACES, ROWS};
 use glam::Vec3;
 use shoal_render::MaterialExtension;
 
 const LETTERS: usize = 16;
 
-const RUNS_AT: usize = 16;
-pub const VEC4S: usize = RUNS_AT + ROWS;
+const ROWS_AT: usize = 16;
+/// Two ports to a vec4.
+const PLACES_AT: usize = ROWS_AT + ROWS;
+pub const VEC4S: usize = PLACES_AT + PLACES / 2;
 
-/// A run's side is packed this many times over its count (livery.wgsl's RUN_SIDE).
-const RUN_SIDE: f32 = 4096.0;
+/// A row's side, 3 more if drawn far only, packed so many times over its count (livery.wgsl).
+const ROW_SIDE: f32 = 4096.0;
+const ROW_FAR: f32 = 3.0;
 
 /// No end up `v`: an infinity would make NaNs on the GPU.
 const UP_TO_THE_SKY: f32 = 1.0e6;
@@ -92,28 +95,20 @@ fn placed(l: Option<&Lettered>, count: usize) -> [f32; 4] {
     l.map_or([0.0; 4], |l| [l.at, l.foot, l.height, count as f32])
 }
 
-/// As `Row::middles` counts them.
-fn count(r: &Row) -> u32 {
-    if r.pitch <= 0.0 {
-        return 0;
-    }
-    let first = r.from + 0.5 * r.pitch;
-    (((r.to - first) / r.pitch + 1e-3).floor() + 1.0).max(0.0) as u32
-}
-
-/// Pitch negative if not drawn near; side 0 both, 1 starboard (tangents' hand positive), 2 port.
-fn run(r: &Row) -> [f32; 4] {
-    let pitch = if r.near { r.pitch } else { -r.pitch };
-    let side = match r.side.signum() {
+/// Its span up `v` and its first port's place; side 0 both, 1 starboard (hand positive), 2 port.
+fn header(row: &PortRow, first: usize) -> [f32; 4] {
+    let side = match row.side.signum() {
         1 => 1.0,
         -1 => 2.0,
         _ => 0.0,
     };
+    let far = if row.near { 0.0 } else { ROW_FAR };
+    let [low, high] = row.span();
     [
-        r.v,
-        r.from + 0.5 * r.pitch,
-        pitch,
-        count(r) as f32 + RUN_SIDE * side,
+        low,
+        high,
+        first as f32,
+        row.ports.len() as f32 + ROW_SIDE * (side + far),
     ]
 }
 
@@ -155,10 +150,18 @@ pub fn block(l: &ShipLivery, rust: Vec3, glow: Vec3) -> Vec<[f32; 4]> {
     out[14] = linear(l.scheme.lettering).extend(draft[3]).into();
     out[15] = colour.extend(hawse[2]).into();
     // In order up `v`, empty ones after: livery.wgsl stops at the first over it or empty.
-    let mut runs: Vec<&Row> = l.ports.iter().take(ROWS).filter(|r| count(r) > 0).collect();
-    runs.sort_by(|a, b| a.v.total_cmp(&b.v));
-    for (k, r) in runs.into_iter().enumerate() {
-        out[RUNS_AT + k] = run(r);
+    let mut rows: Vec<&PortRow> = l.ports.iter().filter(|r| !r.ports.is_empty()).collect();
+    rows.sort_by(|a, b| a.span()[0].total_cmp(&b.span()[0]));
+    let mut first = 0;
+    for (k, row) in rows.into_iter().take(ROWS).enumerate() {
+        assert!(first + row.ports.len() <= PLACES, "her ports' places");
+        out[ROWS_AT + k] = header(row, first);
+        for (at, &[u, v]) in row.ports.iter().enumerate() {
+            let (word, slot) = ((first + at) / 2, (first + at) % 2 * 2);
+            out[PLACES_AT + word][slot] = u;
+            out[PLACES_AT + word][slot + 1] = v;
+        }
+        first += row.ports.len();
     }
     out
 }
@@ -207,12 +210,9 @@ mod tests {
         }
     }
 
-    fn row(v: f32, from: f32, to: f32, pitch: f32, near: bool, side: i32) -> Row {
-        Row {
-            v,
-            from,
-            to,
-            pitch,
+    fn row(ports: &[[f32; 2]], near: bool, side: i32) -> PortRow {
+        PortRow {
+            ports: ports.to_vec(),
             near,
             side,
         }
@@ -244,18 +244,21 @@ mod tests {
             colour: [1.0; 3],
         }];
         l.ports = vec![
-            row(3.0, -10.0, 20.0, 2.5, false, -1),
-            row(1.0, 0.0, 3.0, 1.0, true, 0),
+            row(&[[-10.0, 3.0], [-7.5, 3.1], [2.0, 3.5]], false, -1),
+            row(&[[0.5, 1.0], [1.5, 1.0], [2.5, 1.0]], true, 0),
         ];
         l.bow = Some(lettered("Titanic", 120.0, 4.0, 0.45));
         let p = block(&l, Vec3::ZERO, Vec3::ONE);
         assert_eq!(p.len(), VEC4S);
         assert_eq!(p[0], [12.0, UP_TO_THE_SKY, 0.0, 0.0], "no infinity sent");
         assert_eq!(p[1], [0.0, 0.0, 0.5, 0.0]);
-        assert_eq!(p[RUNS_AT], [1.0, 0.5, 1.0, 3.0]);
-        // -8.75 to 18.75 every 2.5 is twelve, drawn far only, on her port side's faces.
-        assert_eq!(p[RUNS_AT + 1], [3.0, -8.75, -2.5, 12.0 + 2.0 * RUN_SIDE]);
-        assert_eq!(p[RUNS_AT + 2], [0.0; 4], "no more");
+        assert_eq!(p[ROWS_AT], [1.0, 1.0, 0.0, 3.0], "the lower row first");
+        // Drawn far only, on her port side's faces.
+        assert_eq!(p[ROWS_AT + 1], [3.0, 3.5, 3.0, 3.0 + 5.0 * ROW_SIDE]);
+        assert_eq!(p[ROWS_AT + 2], [0.0; 4], "no more");
+        assert_eq!(p[PLACES_AT], [0.5, 1.0, 1.5, 1.0]);
+        assert_eq!(p[PLACES_AT + 1], [2.5, 1.0, -10.0, 3.0]);
+        assert_eq!(p[PLACES_AT + 2], [-7.5, 3.1, 2.0, 3.5]);
         assert_eq!(p[11], [120.0, 4.0, 0.45, 7.0]);
         // T I T A: 20, 9, 20, 1 six bits apart.
         assert_eq!(p[8][0], (20 | 9 << 6 | 20 << 12 | 1 << 18) as f32);
@@ -314,11 +317,15 @@ mod tests {
     }
 
     #[test]
-    fn the_shaders_runs_are_where_they_are_packed() {
+    fn the_shaders_rows_are_where_they_are_packed() {
         let wgsl = include_str!("livery.wgsl");
-        assert!(wgsl.contains(&format!("const LIVERY_RUNS: u32 = {ROWS}u;")));
-        assert!(wgsl.contains(&format!("const LIVERY_RUNS_AT: u32 = {RUNS_AT}u;")));
-        assert!(wgsl.contains(&format!("const RUN_SIDE: f32 = {RUN_SIDE:.1};")));
+        assert!(wgsl.contains(&format!("const LIVERY_ROWS: u32 = {ROWS}u;")));
+        assert!(wgsl.contains(&format!("const LIVERY_ROWS_AT: u32 = {ROWS_AT}u;")));
+        assert!(wgsl.contains(&format!("const LIVERY_PLACES_AT: u32 = {PLACES_AT}u;")));
+        assert!(wgsl.contains(&format!("const ROW_SIDE: f32 = {ROW_SIDE:.1};")));
+        assert!(wgsl.contains(&format!("const ROW_FAR: f32 = {ROW_FAR:.1};")));
+        let halvings = usize::BITS - PLACES.leading_zeros();
+        assert!(wgsl.contains(&format!("const ROW_HALVINGS: u32 = {halvings}u;")));
         assert!(wgsl.contains("if (count == 0u || high <= 0.0"));
         assert!(wgsl.contains("let wide = (f32(count) * 6.0 - 1.0) * cell;"));
         let w = drawing::livery::lettered_width("LIVERPOOL", 0.7);
@@ -363,7 +370,7 @@ mod tests {
         let mut r = crate::lod_counts::noop_renderer(160, 90);
         let mut l = bare();
         l.bow = Some(lettered("SHOAL", 0.0, 1.5, 0.4));
-        l.ports = vec![row(1.0, -3.0, 3.0, 1.5, true, 0)];
+        l.ports = vec![row(&[[-1.5, 1.0], [0.0, 1.0], [1.5, 1.0]], true, 0)];
         let mut desc = MaterialDesc {
             extension: Some(block(&l, Vec3::splat(0.2), Vec3::splat(50.0))),
             ..crate::paints::desc(drawing::ShipPaint::Hull)

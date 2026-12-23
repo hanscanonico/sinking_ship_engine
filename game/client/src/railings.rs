@@ -2,6 +2,7 @@
 
 use crate::body;
 use drawing::mesh_builder::IndoorsFn;
+use drawing::rails::Rails;
 use drawing::{railing_remains, ship_drawing, MeshBuilder};
 use glam::Mat4;
 use shoal_render::{DrawItem, MaterialHandle, Renderer};
@@ -34,6 +35,7 @@ pub struct Railings {
     layout: Arc<ShipLayout>,
     height: f64,
     filed: railing_remains::Filed,
+    rails: Rails,
     indoors: Option<IndoorsFn>,
     bins: Vec<Bin>,
     bin_of: Vec<usize>,
@@ -78,6 +80,7 @@ impl Railings {
             layout: Arc::clone(layout),
             height,
             filed: railing_remains::filed(layout),
+            rails: Rails::of(layout),
             indoors: ship_drawing::indoors(layout),
             bins,
             bin_of,
@@ -175,10 +178,12 @@ impl Railings {
         for &index in &self.bins[bin].spans {
             match self.drawn[index] {
                 Span::Standing => {
-                    ship_drawing::railing(&mut mesh, &self.layout, index, self.height);
+                    self.rails
+                        .standing(&mut mesh, &self.layout, index, self.height);
                 }
                 Span::Remains(held) => {
-                    railing_remains::draw(&mut mesh, &self.layout, index, held, self.height);
+                    self.rails
+                        .remains(&mut mesh, &self.layout, index, held, self.height);
                 }
                 Span::Off => {}
             }

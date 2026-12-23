@@ -655,7 +655,7 @@ pub fn dress(fittings: &mut Fittings) {
         return;
     };
     let layout = fittings.layout();
-    let lights = PortLights::new(layout.structure.as_deref());
+    let lights = PortLights::new(layout);
     let leaves: Vec<(Rect2, f64)> = fittings
         .leaves()
         .iter()

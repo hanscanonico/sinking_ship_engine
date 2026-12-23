@@ -66,11 +66,13 @@ fn dress(r: &mut Renderer, config: &MatchConfig) -> Dressed {
     let dressed = fittings(r, config, &pool);
     let (fittings, hinged) = (dressed.still, dressed.hinged);
     let loose = dressed.loose.into_iter().map(|(_, item)| item);
+    let rigging = dressed.rigging.into_iter().map(|(_, item)| item);
     Dressed {
         body,
         fittings: far::FarFittings::of(r, fittings),
         hinged: (hinged.into_iter().map(|(_, item)| item))
             .chain(loose)
+            .chain(rigging)
             .collect(),
         ship: Mat4::from_translation(Vec3::new(0.0, -waterline(&config.ship), 0.0)),
     }

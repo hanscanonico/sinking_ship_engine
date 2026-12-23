@@ -153,46 +153,44 @@ fn top(shape: &HullShape, station: usize) -> f64 {
     line[line.len() - 1].y
 }
 
+fn widest(shape: &HullShape, station: usize) -> f64 {
+    let line = &shape.lines[0][station];
+    line.iter().fold(0.0, |w, p| w.max(p.x.abs()))
+}
+
 /// ADR 0041; a stern her data keeps square (the freighter's) is left square.
 #[test]
-fn the_titanics_counter_closes_round_in_plan() {
-    let widest = |shape: &HullShape, station: usize| {
-        shape.lines[0][station]
-            .iter()
-            .fold(0.0f64, |w, p| w.max(p.x.abs()))
-    };
+fn the_steamers_paint_runs_round_her_counter() {
+    let shape = HullShape::of(&common::load_ship("steamer"));
+    assert!(widest(&shape, 0) < 1e-6, "her end on her centreline");
+    let at = shape.stern_u().expect("her stern closes");
+    assert!(at < shape.stations[0] - 0.5, "{at}");
+    assert!(shape.round_reach() > 2.0, "{}", shape.round_reach());
+
+    let freighter = HullShape::of(&common::load_ship("freighter"));
+    assert!(widest(&freighter, 0) > 2.0, "the freighter's square across");
+    assert!(freighter.stern_u().is_none());
+}
+
+/// As her builders drew it (ADR 0385).
+#[test]
+fn the_titanics_counter_rounds_in_to_a_narrow_plate() {
     let layout = common::load_ship("titanic");
     let shape = HullShape::of(&layout);
-    let data = plain(&layout);
-    assert!(widest(&shape, 0) < 1e-6, "her end on her centreline");
-    let last = shape
-        .stations
-        .iter()
-        .position(|&x| (x - data.stations[1]).abs() < 1e-9)
-        .expect("her data's last section a station still");
-    assert!(last > 5, "the round in stations of its own: {last}");
-    assert!((widest(&shape, last) - widest(&data, 1)).abs() < 1e-6);
-    let mut slope = f64::INFINITY;
-    for station in 1..=last {
-        let run = shape.stations[station] - shape.stations[station - 1];
-        let rise = widest(&shape, station) - widest(&shape, station - 1);
-        assert!(rise > 0.0, "out from her centreline at station {station}");
-        // A curve, not a flat across: leaning out the less the further from her end.
-        assert!(
-            rise / run <= slope + 1e-6,
-            "rounding in at station {station}"
-        );
-        slope = rise / run;
+    let aft = shape.stations[0];
+    assert!((1.0..2.0).contains(&widest(&shape, 0)), "her end's plate");
+    let round = shape.stations.iter().take_while(|&&x| x < aft + 5.0);
+    let round = round.count();
+    assert!(round > 12, "{round} stations round it");
+    let breadth = |station: usize| widest(&shape, station);
+    for station in 1..round {
+        let rise = breadth(station) - breadth(station - 1);
+        assert!(rise > -1e-6, "in again at station {station}");
     }
-    // Her paint runs round it: her sternpost the furthest aft of her `u`.
-    let at = shape.stern_u().expect("her stern closes");
-    assert!(at < shape.stations[0] - 2.0, "{at}");
-    assert!(shape.round_reach() > 8.0, "{}", shape.round_reach());
-
-    let name = "freighter";
-    let layout = common::load_ship(name);
-    let shape = HullShape::of(&layout);
-    assert!(widest(&shape, 0) > 1.0, "{name}: square across");
-    assert!(shape.stern_u().is_none(), "{name}");
-    assert_eq!(shape.paint_u(shape.stations[0]), shape.stations[0]);
+    // A curve: it leans out as much in its first metre as in the four after it.
+    let out = |x: f64| shape.breadth(aft + x, 3.0, 1);
+    let (first, rest) = (out(1.0) - out(0.05), out(5.0) - out(1.0));
+    assert!(first > 0.6 * rest, "{first} then {rest}");
+    // Her paint runs round it, not squeezed into her length.
+    assert!(shape.paint_u(aft) < aft - 2.0, "{}", shape.paint_u(aft));
 }

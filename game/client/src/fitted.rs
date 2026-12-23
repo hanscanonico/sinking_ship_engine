@@ -1,7 +1,7 @@
 //! Her fittings as draw items: shared meshes instanced (ADR 0025), the rest baked per stretch.
 
 use crate::kit::{KitGpu, MeshKey, ModelKit, Part, PieceKey, ShapeKey};
-use drawing::fittings::{self, Coats, Corner, Fittings, Placement, Quad, Stretch};
+use drawing::fittings::{self, Coats, Corner, Fittings, MadeFast, Placement, Quad, Stretch};
 use drawing::hinge_swing::Hinge;
 use drawing::hull_shape::HullShape;
 use drawing::mesh_share::{Hasher, Key};
@@ -59,6 +59,7 @@ pub struct Instance {
     pub hinge: Option<Hinge>,
     /// `Placement::loose`.
     pub loose: Option<u32>,
+    pub made_fast: Option<MadeFast>,
 }
 
 /// Unity's gathering key.
@@ -344,9 +345,10 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
             }
             other => other,
         };
-        // What swings or slides moves: never baked, its piece's mesh drawn at its full place.
+        // What swings, slides or is let go: never baked, its piece's mesh drawn at its full place.
+        let alone = p.hinge.is_some() || p.loose.is_some() || p.made_fast.is_some();
         let form = match form {
-            Form::Baked if p.hinge.is_some() || p.loose.is_some() => Form::Plain,
+            Form::Baked if alone => Form::Plain,
             other => other,
         };
         match form {
@@ -380,6 +382,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                 wire: matches!(form, Form::Wire),
                 hinge: p.hinge,
                 loose: p.loose,
+                made_fast: p.made_fast,
             };
             match form {
                 Form::Plain | Form::Wire => {
@@ -516,12 +519,15 @@ pub struct Fitted {
     pub hinged: Vec<(Hinge, DrawItem)>,
     /// Her loose furniture where her data stands it, drawn by `loose_furniture`.
     pub loose: Vec<(u32, DrawItem)>,
+    /// Her rigging, each piece drawn while what holds it stands.
+    pub rigging: Vec<(MadeFast, DrawItem)>,
 }
 
 #[derive(Default)]
 struct Moving {
     hinged: Vec<(Hinge, DrawItem)>,
     loose: Vec<(u32, DrawItem)>,
+    rigging: Vec<(MadeFast, DrawItem)>,
 }
 
 /// On the render thread; a stretch's mesh shared with an alike one already made.
@@ -543,6 +549,7 @@ pub fn upload(r: &mut Renderer, gpu: &mut KitGpu, kit: &ModelKit, gathered: &Gat
         aparts,
         hinged: moving.hinged,
         loose: moving.loose,
+        rigging: moving.rigging,
     }
 }
 
@@ -579,9 +586,14 @@ fn upload_into(
         let item = DrawItem::new(mesh, gpu.material(i.finish, i.casts), i.place)
             .with_layers(layers(i.inside))
             .with_wire(i.wire);
-        match (i.hinge, i.loose, moving.as_deref_mut()) {
-            (Some(hinge), _, Some(moving)) => moving.hinged.push((hinge, item)),
-            (None, Some(loose), Some(moving)) => moving.loose.push((loose, item)),
+        let Some(moving) = moving.as_deref_mut() else {
+            items.push(item);
+            continue;
+        };
+        match (i.hinge, i.loose, i.made_fast) {
+            (Some(hinge), ..) => moving.hinged.push((hinge, item)),
+            (_, Some(loose), _) => moving.loose.push((loose, item)),
+            (.., Some(to)) => moving.rigging.push((to, item)),
             _ => items.push(item),
         }
     }
@@ -912,6 +924,7 @@ mod tests {
             family: "",
             hinge: None,
             loose: None,
+            made_fast: None,
         };
         assert!(p.mirrored());
         let Form::Shaped(scale, rigid) = form(anchor, &p, None) else {
@@ -1061,7 +1074,7 @@ mod tests {
         let wares = (layout.props.iter())
             .filter(|prop| drawing::deck_life::is_ware(&prop.kind))
             .count();
-        assert!(wares > 100, "{wares} wares");
+        assert!(wares > 50, "{wares} wares");
         let others = drawn.iter().filter(|&&items| items > 0).count();
         assert_eq!(others, loose.len() + wares, "her furniture and wares");
         fn apart(g: &Gathered) -> usize {

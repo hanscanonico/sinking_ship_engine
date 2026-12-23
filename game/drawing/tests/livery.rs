@@ -42,35 +42,59 @@ fn corners_of(name: &str, paint: ShipPaint) -> Vec<([f32; 3], [f32; 2])> {
 
 /// Laid out up from her waterline's datum, as her houses' walls are.
 #[test]
-fn the_titanics_upper_decks_sides_are_white() {
+fn the_titanics_white_comes_down_to_a_sheered_line_over_a_gilt_one() {
     let layout = common::load_ship("titanic");
-    let white = layout.white_above as f32;
+    let line = livery::scheme("titanic").white_line.expect("her line");
+    let waterline = layout.structure.as_ref().unwrap().waterline_y;
+    let foot = |x: f32| (waterline + line.over_water(x as f64)) as f32;
+    let near = 1e-3;
     let white_side = corners_of("titanic", ShipPaint::House);
     assert!(
         white_side.len() > 1000,
-        "her B and A decks' sides: {}",
+        "her decks' sides over it: {}",
         white_side.len()
     );
+    let shape = HullShape::of(&layout);
+    let top = |station: usize| {
+        let line = &shape.lines[0][station];
+        line[line.len() - 1].y
+    };
+    // Where her side steps a deck, the return in to the house's wall is white from that deck up.
+    let steps: Vec<f32> = (1..shape.stations.len())
+        .filter(|&at| (top(at) - top(at - 1)).abs() > 1.0)
+        .map(|at| ((shape.stations[at - 1] + shape.stations[at]) * 0.5) as f32)
+        .collect();
+    assert_eq!(steps.len(), 6, "a step a deck: {steps:?}");
     for (pos, uv) in &white_side {
-        assert!(pos[1] >= white - 1e-3, "white under her B deck at {pos:?}");
-        // Upright there: its v is its height.
-        assert!((uv[1] - pos[1]).abs() < 0.6, "{pos:?} {uv:?}");
+        if steps.iter().any(|step| (step - pos[0]).abs() < 0.2) {
+            continue;
+        }
+        assert!(pos[1] >= foot(pos[0]) - near, "white under it at {pos:?}");
+        // Upright amidships: its v is its height.
+        if pos[0].abs() < 60.0 {
+            assert!((uv[1] - pos[1]).abs() < 0.6, "{pos:?} {uv:?}");
+        }
     }
-    let black = corners_of("titanic", ShipPaint::Hull);
-    // Amidships her black stops at her B deck; at her forecastle it runs to her sheer.
-    let amidships = black
-        .iter()
-        .filter(|(p, _)| p[0].abs() < 10.0)
-        .map(|(p, _)| p[1])
-        .fold(f32::MIN, f32::max);
-    assert!((amidships - white).abs() < 1e-3, "{amidships}");
-    let forecastle = black
-        .iter()
-        .filter(|(p, _)| p[0] > 115.0)
-        .map(|(p, _)| p[1])
-        .fold(f32::MIN, f32::max);
-    assert!(forecastle > white + 1.5, "{forecastle}");
-    // A ship with no white_above keeps her shell black to its top.
+    let gilt = line.gilt as f32;
+    for (pos, _) in &corners_of("titanic", ShipPaint::Hull) {
+        assert!(
+            pos[1] <= foot(pos[0]) - gilt + near,
+            "black over it at {pos:?}"
+        );
+    }
+    let between = corners_of("titanic", ShipPaint::Gilt);
+    assert!(between.len() > 500, "{}", between.len());
+    for (pos, _) in &between {
+        let under = foot(pos[0]) - pos[1];
+        // It runs out at her forward well's edge, a hair under it.
+        assert!(
+            (-near..=gilt + 6.0 * near).contains(&under),
+            "gilt at {pos:?}"
+        );
+    }
+    // Lowest amidships, highest at her stem.
+    assert!(foot(0.0) + 2.0 < foot(125.0) && foot(0.0) + 1.0 < foot(-139.0));
+    // A ship with no white of her own keeps her shell black to its top.
     assert!(corners_of("steamer", ShipPaint::House).is_empty());
 }
 
@@ -94,25 +118,22 @@ fn her_flat_stern_is_laid_out_apart() {
 fn the_titanic_wears_a_white_star_liners_livery() {
     let layout = common::load_ship("titanic");
     let l = ShipLivery::of(&layout);
-    let boot = (layout.structure.as_ref().unwrap().waterline_y + BOOT_ABOVE) as f32;
-    let line = l.bands.last().expect("her sheer line");
-    assert_eq!(line.colour, paint("gold"));
-    let top = layout.white_above as f32 - boot;
-    assert!(line.to < top && line.to > top - 0.5, "{line:?}");
-    assert!((line.to - line.from - 0.12).abs() < 1e-4);
+    assert!(
+        l.bands.is_empty(),
+        "her gilt is on her plates: {:?}",
+        l.bands
+    );
     assert!(l.scheme.age < 0.5);
     // Drawn far only (the kit's near).
     assert!(l.ports.len() >= 3, "{:?}", l.ports);
     for row in &l.ports {
         assert!(!row.near);
-        assert!(row.v > 0.5 && row.v < top, "{row:?}");
-        assert!(row.pitch > 0.0, "{row:?}");
+        assert!(row.span()[0] > 0.5, "{row:?}");
+        assert!(row.ports.windows(2).all(|two| two[0][0] < two[1][0]));
     }
     assert!((2.0 * l.port_radius - 0.4).abs() < 0.01);
-    let bow = l.bow.as_ref().expect("her name on her bow");
-    assert_eq!(bow.words, "TITANIC");
-    assert!(bow.at > 90.0 && bow.foot > line.to, "{bow:?}");
-    assert!((bow.height - 0.455).abs() < 0.01);
+    // Her names stand on her plates, letter by letter (ADR 0385).
+    assert!(l.bow.is_none() && l.stern.is_none() && l.port_of.is_none());
     let hawse = l.hawse.expect("her hawse");
     assert!(hawse[0] > 110.0 && hawse[1] > 0.0, "{hawse:?}");
     let draft = l.draft.expect("her draft marks");
@@ -132,8 +153,10 @@ fn every_ship_wears_her_types_livery() {
         for band in &l.bands {
             assert!(band.to > band.from, "{name}: {band:?}");
         }
-        let bow = l.bow.as_ref().unwrap_or_else(|| panic!("{name}: no name"));
-        assert!(bow.foot > 0.0, "{name}: {bow:?}");
+        if name != "titanic" {
+            let bow = l.bow.as_ref().unwrap_or_else(|| panic!("{name}: no name"));
+            assert!(bow.foot > 0.0, "{name}: {bow:?}");
+        }
         if let Some(stern) = &l.stern {
             // Across her flat stern, or round her counter centred on her sternpost.
             let shape = HullShape::of(&layout);
@@ -152,7 +175,7 @@ fn every_ship_wears_her_types_livery() {
     assert_eq!(livery::scheme("barque").bottom, Some(paint("copper")));
     assert!(livery::scheme("ferry").upper.is_some());
     assert_eq!(livery::scheme("tug").funnel, Some(paint("funnel_red")));
-    for name in ["freighter", "titanic", "tug"] {
+    for name in ["freighter", "steamer", "tug"] {
         let l = ShipLivery::of(&common::load_ship(name));
         assert!(l.stern.is_some(), "{name}: her stern name");
     }
@@ -165,48 +188,51 @@ fn her_ports_drawn_far_are_her_models_places() {
         let layout = common::load_ship(name);
         let l = ShipLivery::of(&layout);
         let structure = layout.structure.as_ref().unwrap();
-        let boot = (structure.waterline_y + BOOT_ABOVE) as f32;
-        let black = livery::black_top(&layout) as f32;
+        let boot = structure.waterline_y + BOOT_ABOVE;
         let shape = HullShape::of(&layout);
-        // Each side's (v, u), `u` as her shell's paint has it there.
-        let mut models: [Vec<(f32, f32)>; 2] = [Vec::new(), Vec::new()];
-        for opening in &structure.openings {
-            let y = opening.centre.y as f32;
-            if opening.kind == OpeningKind::Porthole
+        let hers = structure.openings.iter().filter(|opening| {
+            opening.kind == OpeningKind::Porthole
                 && opening.facing() == 2
                 && opening.joins.iter().any(|j| j == ShipOpening::SEA)
-                && y >= boot + livery::PORT_CLEAR as f32
-                && y <= black - livery::PORT_CLEAR as f32
-            {
-                for port in drawing::house_trim::ports(opening) {
-                    let side = usize::from(opening.centre.z > 0.0);
-                    models[side].push((y - boot, shape.paint_u(port.centre.x) as f32));
-                }
+        });
+        let hers = hers.flat_map(|opening| drawing::house_trim::ports(&layout, opening));
+        let traced = drawing::traced_lights::others(&layout).into_iter();
+        let traced = traced.filter(|light| light.kind == OpeningKind::Porthole);
+        // Each side's (u, v), as her shell's paint has them there.
+        let mut models: [Vec<[f32; 2]>; 2] = [Vec::new(), Vec::new()];
+        for port in hers.chain(traced) {
+            let (x, y, side) = (port.centre.x, port.centre.y, port.centre.z > 0.0);
+            let high = livery::black_at(&layout, x) - livery::PORT_CLEAR;
+            if (boot + livery::PORT_CLEAR..=high).contains(&y) {
+                let way = if side { 1 } else { -1 };
+                let v = hull_drawing::paint_v(&shape, x, y, way, boot);
+                models[usize::from(side)].push([shape.paint_u(x) as f32, v as f32]);
             }
         }
         assert!(models.iter().all(|m| !m.is_empty()), "{name}");
         assert!(l.ports.len() <= livery::ROWS, "{name}: {}", l.ports.len());
         for (side, models) in models.iter().enumerate() {
             let way = if side == 1 { 1 } else { -1 };
-            let drawn: Vec<(f32, f32)> = l
+            let drawn: Vec<[f32; 2]> = l
                 .ports
                 .iter()
                 .filter(|r| r.side == 0 || r.side == way)
-                .flat_map(|r| r.middles().into_iter().map(move |u| (r.v, u)))
+                .flat_map(|r| r.ports.iter().copied())
                 .collect();
-            assert_eq!(drawn.len(), models.len(), "{name} side {way}");
-            let near = |a: &(f32, f32), b: &(f32, f32)| {
-                (a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 2e-3
+            let near = |a: &[f32; 2], b: &[f32; 2], within: f32| {
+                (a[0] - b[0]).abs() < within && (a[1] - b[1]).abs() < within
             };
+            // Two of her builders' ports a rim apart are one so far off.
+            let rim = 2.0 * l.port_radius;
             for model in models {
                 assert!(
-                    drawn.iter().any(|d| near(d, model)),
+                    drawn.iter().any(|d| near(d, model, rim)),
                     "{name}: a model at {model:?} with no port drawn far on it"
                 );
             }
             for port in &drawn {
                 assert!(
-                    models.iter().any(|m| near(m, port)),
+                    models.iter().any(|m| near(m, port, 2e-3)),
                     "{name}: a port drawn far at {port:?} with no model under it"
                 );
             }

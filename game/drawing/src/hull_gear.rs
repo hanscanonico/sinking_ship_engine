@@ -1,10 +1,13 @@
 //! Her bower anchors, keel bar and bilge keels, fitted to her drawn shell (ADR 0038).
 
 use crate::axes;
+use crate::cut_letters;
 use crate::fittings::{cross, stand_scaled, Fittings};
 use crate::hull_shape::HullShape;
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::ShipPaint;
+use crate::ship_looks;
+use crate::stern_frame;
 use crate::stern_gear::{self, SCALE_DRAFT};
 use glam::Vec3 as GVec3;
 use sim::ship_layout::ShipLayout;
@@ -13,6 +16,8 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
 pub const ANCHOR: &str = "stowed_anchor";
+/// Made to her size: only its crown and flukes stand out of her hawse.
+pub const HOVE_UP: &str = "bower_anchor";
 
 /// Sizes here are at the steamer's scale, scaled up with her draft.
 pub(crate) const HAWSE_DOWN: f64 = 1.6;
@@ -42,6 +47,8 @@ pub struct HullGear<'s> {
     structure: &'s ShipStructure,
     scale: f64,
     bottoms: Vec<Vec2>,
+    /// As her builders drew it (x, y).
+    hawse: Option<[f64; 2]>,
 }
 
 impl<'s> HullGear<'s> {
@@ -51,11 +58,14 @@ impl<'s> HullGear<'s> {
             structure,
             scale: 1.0f64.max((structure.waterline_y - structure.keel_y) / SCALE_DRAFT),
             bottoms: stern_gear::bottoms(shape),
+            hawse: None,
         }
     }
 
     pub fn of(layout: &'s ShipLayout, shape: Option<&'s HullShape>) -> Option<HullGear<'s>> {
-        Some(HullGear::new(layout.structure.as_deref()?, shape?))
+        let mut gear = HullGear::new(layout.structure.as_deref()?, shape?);
+        gear.hawse = ship_looks::of(&layout.resource_name).hawse;
+        Some(gear)
     }
 
     /// The keel bar and bilge keels, only where she is whole at both ends.
@@ -129,6 +139,10 @@ impl<'s> HullGear<'s> {
 
     /// (x, y, breadth) for `way` 1 starboard, -1 port: the foremost section with room for it.
     fn hawse_at(&self, way: i32) -> Option<(f64, f64, f64)> {
+        if let Some([x, y]) = self.hawse {
+            let breadth = self.shape.breadth(x, y, way);
+            return (!breadth.is_nan()).then_some((x, y, breadth));
+        }
         let radius = HAWSE_RADIUS * self.scale;
         let low = self.structure.waterline_y + 2.0 * radius;
         let sections = self.structure.sections.iter().rev().take(HAWSE_SECTIONS);
@@ -159,7 +173,11 @@ impl<'s> HullGear<'s> {
     }
 
     pub fn dress(&self, fittings: &mut Fittings) {
-        if self.shape.torn_fore || !fittings.kit().has(ANCHOR) {
+        let (part, scale) = match self.hawse {
+            Some(_) => (HOVE_UP, 1.0),
+            None => (ANCHOR, self.scale as f32),
+        };
+        if self.shape.torn_fore || !fittings.kit().has(part) {
             return;
         }
         for way in [-1, 1] {
@@ -181,8 +199,8 @@ impl<'s> HullGear<'s> {
             let across = cross(outward, up);
             let at = axes::point_of(x, y, way as f64 * breadth);
             fittings.add(
-                ANCHOR,
-                stand_scaled(at, across, outward, up, GVec3::ONE * self.scale as f32),
+                part,
+                stand_scaled(at, across, outward, up, GVec3::splat(scale)),
                 false,
             );
         }
@@ -233,7 +251,11 @@ pub fn dress(fittings: &mut Fittings) {
     if let Some(gear) = stern_gear::SternGear::of(layout, shell) {
         gear.dress(fittings);
     }
+    if let Some(frame) = stern_frame::SternFrame::of(layout, shell) {
+        frame.dress(fittings);
+    }
     if let Some(gear) = HullGear::of(layout, shell) {
         gear.dress(fittings);
     }
+    cut_letters::dress(layout, shell, fittings);
 }

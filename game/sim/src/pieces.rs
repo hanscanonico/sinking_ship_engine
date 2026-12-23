@@ -445,6 +445,7 @@ impl Pieces {
             f64::INFINITY
         };
         let mut made = ShipLayout {
+            resource_name: layout.resource_name.clone(),
             freeboard: layout.freeboard,
             deck_thickness: layout.deck_thickness,
             min_seats: layout.min_seats,

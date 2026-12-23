@@ -28,7 +28,7 @@ fn every_line_clears_a_body_and_her_masts_are_rigged() {
         ("trawler", 1),
         ("barque", 0),
         ("tug", 0),
-        ("titanic", 3),
+        ("titanic", 1),
     ] {
         let layout = common::ship(ship);
         let rules = rules();
@@ -367,5 +367,6 @@ fn her_aerial_hangs_slack_and_her_stays_taut() {
         .into_iter()
         .filter(|line| line.kind == "aerial")
         .count();
-    assert_eq!(aerials, rig::AERIAL_WIRES.len(), "the Titanic's aerial");
+    let to_masts = 2;
+    assert_eq!(aerials, rig::AERIAL_WIRES.len() + to_masts);
 }

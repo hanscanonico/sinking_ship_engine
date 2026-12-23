@@ -114,8 +114,11 @@ fn the_steamer_as_loaded_answers_to_the_last_bit() {
 
 #[test]
 fn the_titanic_as_loaded_answers_to_the_last_bit() {
-    let mut asked = Asked::new("titanic", structure("titanic"));
-    assert_eq!(asked.run(), 43, "the lines were read");
+    // Her own lines are finer aft since ADR 0385.
+    crate::common::on_reference(|| {
+        let mut asked = Asked::new("titanic", structure("titanic"));
+        assert_eq!(asked.run(), 43, "the lines were read");
+    });
 }
 
 #[test]

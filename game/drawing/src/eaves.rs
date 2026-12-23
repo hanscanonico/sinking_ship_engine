@@ -20,6 +20,8 @@ pub const REACH: f64 = 0.5;
 /// As REACH, before a promenade open to the sea, whose open side is looked for PROMENADE_OUT out.
 pub(crate) const PROMENADE_REACH: f64 = 1.0;
 pub(crate) const PROMENADE_OUT: f64 = 6.0;
+/// How deep between her sides a recess may run in from the open deck before it.
+const ALCOVE_REACH: f64 = 7.5;
 pub const STEP: f64 = 0.25;
 
 pub(crate) const PAST: f64 = 0.02;
@@ -91,7 +93,7 @@ impl Eaves {
             return false;
         }
 
-        if far > PROMENADE_REACH && !over_sheer(&self.shell, point) {
+        if far > PROMENADE_REACH && !alcove(way, far) && !over_sheer(&self.shell, point) {
             return false;
         }
 
@@ -148,9 +150,10 @@ impl Eaves {
         backed || far > PROMENADE_REACH || self.roomless(point, way, far)
     }
 
-    /// Open deck inside a cell's box, as her promenade forward of her lounge is.
+    /// Open deck inside a cell's box, as her promenade forward of her lounge is, or an alcove.
     fn roomless(&mut self, point: Vec3, way: Vec3, far: f64) -> bool {
-        if !over_sheer(&self.shell, point) {
+        let within = alcove(way, far);
+        if !within && !over_sheer(&self.shell, point) {
             return false;
         }
         let rooms = self
@@ -159,7 +162,7 @@ impl Eaves {
         let mut onward = PAST;
         while onward < far + STEP {
             let at = point + way * onward.min(far);
-            if !over_sheer(&self.shell, at) || rooms.holds(at) {
+            if (!within && !over_sheer(&self.shell, at)) || rooms.holds(at) {
                 return false;
             }
             onward += STEP;
@@ -285,6 +288,11 @@ impl Eaves {
         self.round.insert(cell, Arc::clone(&kept));
         kept
     }
+}
+
+/// Fore or aft out of the mouth of a recess between her sides, as under her poop's front.
+fn alcove(way: Vec3, far: f64) -> bool {
+    way.x != 0.0 && far <= ALCOVE_REACH
 }
 
 /// In no cell and clear of her shell, so not the sliver between a cell and her side.

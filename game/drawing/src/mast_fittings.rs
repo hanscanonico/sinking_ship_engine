@@ -2,6 +2,7 @@
 
 use crate::fittings::{stand, stand_scaled, Fittings};
 use crate::sail_rig::{is_mast, under_sail};
+use crate::spars;
 use glam::Vec3;
 
 pub(crate) const CROSSTREE: &str = "mast_crosstree";
@@ -27,6 +28,13 @@ pub fn dress(fittings: &mut Fittings) {
 
     // A ship under sail shows no steaming light (SailRig).
     let steaming = !under_sail(layout);
+    if let Some(fore) = spars::masts(layout).last() {
+        let light = fore.light();
+        let shelf = light - Vec3::Y * LENS_UP as f32;
+        let (across, bow) = (crate::axes::STARBOARD, crate::axes::BOW);
+        fittings.add(LIGHT, stand(shelf, across, bow, Vec3::Y), false);
+        return;
+    }
     for blocker in &layout.blockers {
         if !is_mast(layout, blocker) {
             continue;

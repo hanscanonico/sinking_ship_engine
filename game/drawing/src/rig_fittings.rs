@@ -1,7 +1,8 @@
 //! Her rigging, each line drawn only where it clears a body's height and jump (ADR 0025).
 
-use crate::fittings::{cross, Fittings, Kit};
-use crate::{deck_furniture, mast_fittings, sail_rig, stair_fittings};
+use crate::fittings::{cross, Fittings, Kit, MadeFast};
+use crate::spars::{self, Stack};
+use crate::{deck_furniture, mast_fittings, sail_rig, stair_fittings, titanic_rig};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::brawl_rules::BrawlRules;
 use sim::rect2::Rect2;
@@ -91,6 +92,8 @@ pub struct Line<'a> {
     pub outside: Option<Outside<'a>>,
     /// Metres under the straight run at its middle.
     pub sag: f64,
+    /// Both ends of the whole it is a piece of (an aerial, a derrick); None for a line by itself.
+    pub whole: Option<[Vec3; 2]>,
 }
 
 impl<'a> Line<'a> {
@@ -104,7 +107,21 @@ impl<'a> Line<'a> {
             spars: Vec::new(),
             outside: None,
             sag: 0.0,
+            whole: None,
         }
+    }
+
+    /// None for a spar standing by itself.
+    pub fn made_fast(&self, stacks: &[Stack]) -> Option<MadeFast> {
+        if self.whole.is_none() && !WIRES.contains(&self.part) {
+            return None;
+        }
+        let ends = self.whole.unwrap_or([self.from, self.to]);
+        let holds = |stack: &Stack| ends.iter().any(|&end| stack.holds(crate::axes::point(end)));
+        Some(MadeFast {
+            ends: ends.map(|end| end.x as f32),
+            funnel: stacks.iter().position(holds).map(|at| at as u8),
+        })
     }
 
     /// As it hangs: a parabola, `sag` under the straight run at its middle.
@@ -158,9 +175,18 @@ pub fn dress(fittings: &mut Fittings, rules: &BrawlRules) {
         return;
     }
 
+    let stacks = spars::stacks(fittings.layout());
     for line in lines(fittings.shared(), rules) {
-        for at in places(&line) {
-            fittings.add(line.part, at, false);
+        set_down(fittings, &line, &stacks);
+    }
+}
+
+pub(crate) fn set_down(fittings: &mut Fittings, line: &Line, stacks: &[Stack]) {
+    let fast = line.made_fast(stacks);
+    for at in places(line) {
+        match fast {
+            Some(to) => fittings.add_made_fast(line.part, at, to),
+            None => fittings.add(line.part, at, false),
         }
     }
 }
@@ -294,6 +320,9 @@ pub fn lines<'a>(shared: &'a Arc<ShipLayout>, rules: &BrawlRules) -> Vec<Line<'a
     if sail_rig::under_sail(layout) {
         return sail_rig::lines(layout, rules);
     }
+    if let Some(lines) = titanic_rig::lines(shared, rules) {
+        return lines;
+    }
 
     let mut spars: Vec<&ShipBlocker> = layout
         .blockers
@@ -403,6 +432,7 @@ fn make<'a>(
         spars: spars.to_vec(),
         outside: None,
         sag: hang(from, to, slack(kind)),
+        whole: None,
     }
 }
 
@@ -512,6 +542,13 @@ fn aerial<'a>(aft: &'a ShipBlocker, fore: &'a ShipBlocker) -> Vec<Line<'a>> {
         ));
     }
 
+    whole(lines, ends)
+}
+
+fn whole(mut lines: Vec<Line>, ends: [Vec3; 2]) -> Vec<Line> {
+    for line in &mut lines {
+        line.whole = Some(ends);
+    }
     lines
 }
 
@@ -593,7 +630,7 @@ fn derrick_over<'a>(
         }
     }
 
-    settled_lines
+    whole(settled_lines, [axis, axis])
 }
 
 fn exact_tan(degrees: f64) -> f64 {

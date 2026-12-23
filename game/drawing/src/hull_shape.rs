@@ -1,6 +1,9 @@
 //! Her shell as drawn, in the sim's (z, y) section plane: nothing here goes through `axes`.
 
+use crate::livery::WhiteLine;
 use crate::sail_rig;
+use crate::ship_looks::{self, ShipLooks};
+use crate::stern_frame::FrameLooks;
 use sim::ship_layout::ShipLayout;
 use sim::ship_platform::ShipPlatform;
 use sim::sinking::ship_opening::OpeningKind;
@@ -61,9 +64,6 @@ pub const SAIL_BULWARK: f64 = 0.9;
 /// Her stern's round in plan ends where her breadth leans out no more than this a metre.
 pub(crate) const ROUND_FLAT: f64 = 0.25;
 
-/// A stern narrower than this share of her counter's fore breadth is rounded in plan.
-pub(crate) const PLAN_ROUND: f64 = 0.5;
-
 /// Her counter's run in from her transom, and her taffrail's depth under her sheer there.
 pub(crate) const COUNTER_RUN: f64 = 3.5;
 pub(crate) const TAFFRAIL: f64 = 1.0;
@@ -121,6 +121,18 @@ impl HullShape {
         plain: bool,
         decks: Option<&[ShipPlatform]>,
     ) -> HullShape {
+        HullShape::framed(structure, sail, plain, decks, None)
+    }
+
+    fn framed(
+        structure: &ShipStructure,
+        sail: bool,
+        plain: bool,
+        decks: Option<&[ShipPlatform]>,
+        looks: Option<&ShipLooks>,
+    ) -> HullShape {
+        let frame = looks.and_then(|looks| looks.stern_frame.as_ref());
+        let white = looks.and_then(|looks| looks.scheme.white_line);
         let mut shape = HullShape {
             stations: Vec::new(),
             lines: [Vec::new(), Vec::new()],
@@ -194,9 +206,11 @@ impl HullShape {
         if !plain && sail {
             shape.sail();
         } else if !plain {
-            shape.faired();
-            if shape.counter {
-                shape.counter();
+            shape.faired(frame.is_some());
+            match frame.filter(|_| !shape.torn_aft) {
+                Some(frame) => shape.own_counter(frame, white),
+                None if shape.counter => shape.counter(),
+                None => {}
             }
         }
 
@@ -216,22 +230,27 @@ impl HullShape {
                 shape.highest[side].push(highest);
             }
         }
-        shape.round_u = shape.rounds_in();
+        shape.round_u = shape.rounds_in(frame.is_some());
         shape
     }
 
-    /// Round her sheer, so her stern name is not squeezed to a sliver across her sternpost.
-    fn rounds_in(&self) -> Vec<(f64, f64)> {
+    /// Round her sheer, so what is painted across her counter is as broad as along her side.
+    fn rounds_in(&self, framed: bool) -> Vec<(f64, f64)> {
         if self.torn_aft || self.stations.len() < 2 {
             return Vec::new();
         }
         let breadth = |station: usize| {
             0.5 * (widest(&self.lines[0][station]) + widest(&self.lines[1][station]))
         };
-        if breadth(0) > LEVEL {
+        let mut last = 0;
+        if framed {
+            // Past the flat across her very end, where two stations are as broad.
+            while last + 1 < self.stations.len() && breadth(last + 1) - breadth(0) < LEVEL {
+                last += 1;
+            }
+        } else if breadth(0) > LEVEL {
             return Vec::new();
         }
-        let mut last = 0;
         while last + 1 < self.stations.len() {
             let run = self.stations[last + 1] - self.stations[last];
             let rise = breadth(last + 1) - breadth(last);
@@ -291,7 +310,7 @@ impl HullShape {
     }
 
     pub fn of(layout: &ShipLayout) -> HullShape {
-        HullShape::new(
+        HullShape::framed(
             layout
                 .structure
                 .as_ref()
@@ -299,6 +318,7 @@ impl HullShape {
             sail_rig::under_sail(layout),
             false,
             Some(&layout.platforms),
+            Some(ship_looks::of(&layout.resource_name)),
         )
     }
 
@@ -310,8 +330,8 @@ impl HullShape {
         Self::at(&self.lines[side][station], y, way as f64)
     }
 
-    /// On a monotone cubic: curves never further out than the two stations about them.
-    fn faired(&mut self) {
+    /// Never further out than the stations about them; `drawn`: her after lines stand as they are.
+    fn faired(&mut self, drawn: bool) {
         let length = self.stations[self.stations.len() - 1] - self.stations[0];
         let run = FAIR_RUN.max(FAIR_SHARE * length);
         if !self.torn_fore {
@@ -323,7 +343,7 @@ impl HullShape {
             self.refine(start, last, true);
         }
 
-        if !self.torn_aft {
+        if !self.torn_aft && !drawn {
             let mut end = 0;
             while end + 1 < self.stations.len() && self.stations[end + 1] <= self.stations[0] + run
             {
@@ -475,38 +495,56 @@ impl HullShape {
                 self.lines[side][station] = counter;
             }
         }
-        self.rounded_in_plan(end);
     }
 
-    /// Where her data rounds her stern in short of her centreline (a Titanic's): on a parabola.
-    fn rounded_in_plan(&mut self, end: usize) {
-        if end < 1 || self.stations[1] - self.stations[0] <= LEVEL {
-            return;
+    /// Her counter as her data closes it, with stations where its paint and her aperture need them.
+    fn own_counter(&mut self, frame: &FrameLooks, white: Option<WhiteLine>) {
+        let gilt = white.map_or_else(Vec::new, |line| self.gilt_under(line));
+        for x in frame.arch_stations().chain(gilt) {
+            self.station_at(x);
         }
-        for side in &self.lines {
-            if widest(&side[0]) >= PLAN_ROUND * widest(&side[end]) || widest(&side[1]) <= LEVEL {
-                return;
-            }
-        }
-
-        let (from, next) = (self.stations[0], self.stations[1]);
-        let ends = [0, 1].map(|station| [0, 1].map(|side| self.lines[side][station].clone()));
-        for step in (0..ROUND_STEPS).rev() {
-            let share = (step as f64 / ROUND_STEPS as f64).powi(2);
-            for side in 0..2 {
-                let line = blend(&ends[0][side], &ends[1][side], share);
-                let reach = widest(&ends[1][side]) * share.sqrt();
-                let line = narrowed(&line, (reach / widest(&line).max(LEVEL)).min(1.0));
-                if step == 0 {
-                    self.lines[side][0] = line;
-                } else {
-                    self.lines[side].insert(1, line);
+        for station in 0..self.stations.len() {
+            if let Some(head) = frame.arch(self.stations[station]) {
+                for side in &mut self.lines {
+                    side[station] = cut(&side[station], head);
                 }
             }
-            if step > 0 {
-                self.stations.insert(1, from + (next - from) * share);
+        }
+    }
+
+    /// Where her counter's underside and her stem come up through the gilt's edges under her white.
+    fn gilt_under(&self, white: WhiteLine) -> Vec<f64> {
+        let stations = &self.stations;
+        let over = |station: usize, down: f64| {
+            let edge = self.waterline + white.over_water(stations[station]) - down;
+            self.lines[0][station][0].y - edge
+        };
+        let mut crossed = Vec::new();
+        for down in [0.0, white.gilt] {
+            for fore in 1..stations.len() {
+                let (aft_over, fore_over) = (over(fore - 1, down), over(fore, down));
+                if (aft_over > 0.0) != (fore_over > 0.0) {
+                    let run = stations[fore] - stations[fore - 1];
+                    crossed.push(stations[fore - 1] + run * aft_over / (aft_over - fore_over));
+                }
             }
         }
+        crossed
+    }
+
+    /// A station put in there between its neighbours, if none stands there.
+    fn station_at(&mut self, x: f64) {
+        let fore = self.fore(x);
+        let (before, after) = (self.stations[fore - 1], self.stations[fore]);
+        if x - before < LEVEL || after - x < LEVEL {
+            return;
+        }
+        let share = (x - before) / (after - before);
+        for side in &mut self.lines {
+            let line = drawn_between(&side[fore - 1], &side[fore], share);
+            side.insert(fore, line);
+        }
+        self.stations.insert(fore, x);
     }
 
     pub(crate) fn clipper(&self) -> bool {
@@ -721,7 +759,7 @@ impl HullShape {
     }
 
     /// From the second on, by halves: a long ship has hundreds, asked at every point sorted.
-    fn fore(&self, x: f64) -> usize {
+    pub(crate) fn fore(&self, x: f64) -> usize {
         let stations = &self.stations;
         let mut low = 1;
         let mut high = stations.len() - 1;
@@ -734,6 +772,15 @@ impl HullShape {
             }
         }
         low
+    }
+
+    /// The height a line up from her keel first comes so far out; None where it never does.
+    pub(crate) fn under(line: &[Vec2], reach: f64) -> Option<f64> {
+        line.windows(2).find_map(|pair| {
+            let (from, to) = (pair[0].x.abs(), pair[1].x.abs());
+            let share = (reach - from) / (to - from).max(BEYOND);
+            (from <= reach && reach <= to).then(|| pair[0].y + (pair[1].y - pair[0].y) * share)
+        })
     }
 
     /// NaN where the line does not reach the height.
@@ -821,6 +868,75 @@ fn blend(one: &[Vec2], other: &[Vec2], share: f64) -> Vec<Vec2> {
         blended.push(Vec2::new(z.max(0.0) * side, y));
     }
     blended
+}
+
+/// As her shell is drawn there: the knuckles both lines share, and the rest as far up either.
+fn drawn_between(one: &[Vec2], other: &[Vec2], share: f64) -> Vec<Vec2> {
+    let mut line = vec![one[0] + (other[0] - one[0]) * share];
+    let mut feet = (0, 0);
+    for head in 1..one.len() {
+        let same = |at: &usize| (other[*at].y - one[head].y).abs() < LEVEL;
+        let meets = if head + 1 == one.len() {
+            Some(other.len() - 1)
+        } else {
+            (feet.1 + 1..other.len() - 1).find(same)
+        };
+        let Some(meets) = meets else {
+            continue;
+        };
+        let (one, other) = (&one[feet.0..=head], &other[feet.1..=meets]);
+        let ups = shares(one, other).into_iter().skip(1);
+        line.extend(ups.map(|up| {
+            let (from, to) = (along(one, up), along(other, up));
+            from + (to - from) * share
+        }));
+        feet = (head, meets);
+    }
+    line
+}
+
+/// How far up either line each point of both is, 0 to 1.
+pub(crate) fn shares(one: &[Vec2], other: &[Vec2]) -> Vec<f64> {
+    let mut found = vec![0.0, 1.0];
+    for line in [one, other] {
+        let total = length(line);
+        let mut reach = 0.0;
+        let mut index = 1;
+        while index + 1 < line.len() && total > 0.0 {
+            reach += line[index].distance_to(line[index - 1]);
+            found.push(reach / total);
+            index += 1;
+        }
+    }
+    found.sort_by(f64::total_cmp);
+    let mut shares = vec![0.0];
+    for share in found {
+        if share - shares[shares.len() - 1] > 1e-6 && share < 1.0 - 1e-6 {
+            shares.push(share);
+        }
+    }
+    shares.push(1.0);
+    shares
+}
+
+pub(crate) fn length(line: &[Vec2]) -> f64 {
+    line.windows(2).map(|w| w[1].distance_to(w[0])).sum()
+}
+
+pub(crate) fn along(line: &[Vec2], share: f64) -> Vec2 {
+    let mut reach = length(line) * share;
+    for index in 1..line.len() {
+        let span = line[index].distance_to(line[index - 1]);
+        if reach <= span || index == line.len() - 1 {
+            return if span > 0.0 {
+                line[index - 1] + (line[index] - line[index - 1]) * (reach / span).min(1.0)
+            } else {
+                line[index]
+            };
+        }
+        reach -= span;
+    }
+    line[0]
 }
 
 /// As `blend`, each breadth on a monotone cubic (Fritsch and Carlson) through all four.

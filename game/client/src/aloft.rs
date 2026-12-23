@@ -303,7 +303,7 @@ impl Aloft {
 }
 
 /// Her funnels that fall or lie, not those only warned of.
-fn down<'a>(at: &Placed<'a>) -> Vec<&'a ShipFitting> {
+pub fn down<'a>(at: &Placed<'a>) -> Vec<&'a ShipFitting> {
     at.game.map_or(Vec::new(), |game| {
         let tick = game.now.tick;
         let falls = game.now.pose.falls.iter();

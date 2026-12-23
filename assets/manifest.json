@@ -116,6 +116,11 @@
     512,
     512
    ],
+   "titanic": [
+    1536,
+    1536,
+    512
+   ],
    "vents": [
     0,
     512,
@@ -9686,22 +9691,26 @@
   },
   "propeller": {
    "file": "models/propeller.glb",
-   "bytes": 388868,
+   "bytes": 875344,
    "source": "art/models/propeller/propeller.blend (tools/models/propeller.py)",
    "nodes": [
+    "middle_propeller.Brass",
+    "middle_propeller",
     "propeller.Brass",
-    "propeller"
+    "propeller",
+    "wing_propeller.Brass",
+    "wing_propeller"
    ],
-   "triangles": 6432,
+   "triangles": 15252,
    "bbox": [
     [
-     -0.6812,
+     -0.7849,
      -0.6812,
      -0.195
     ],
     [
-     0.6812,
-     0.6812,
+     0.8141,
+     0.879,
      0.2574
     ]
    ],
@@ -9710,6 +9719,27 @@
    ],
    "texture_sets": [],
    "meshes": [
+    {
+     "node": "middle_propeller.Brass",
+     "mesh": "middle_propeller.Brass",
+     "parent": "middle_propeller",
+     "triangles": 3684,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.7849,
+       -0.607,
+       -0.195
+      ],
+      [
+       0.8141,
+       0.879,
+       0.2574
+      ]
+     ]
+    },
     {
      "node": "propeller.Brass",
      "mesh": "propeller.Brass",
@@ -9727,6 +9757,27 @@
       [
        0.6812,
        0.6812,
+       0.2574
+      ]
+     ]
+    },
+    {
+     "node": "wing_propeller.Brass",
+     "mesh": "wing_propeller.Brass",
+     "parent": "wing_propeller",
+     "triangles": 5136,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.7664,
+       -0.5588,
+       -0.195
+      ],
+      [
+       0.8015,
+       0.8788,
        0.2574
       ]
      ]
@@ -13317,6 +13368,938 @@
     ],
     "Brass": [
      "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ]
+   }
+  },
+  "titanic": {
+   "file": "models/titanic.glb",
+   "bytes": 1975912,
+   "source": "art/models/titanic/titanic.blend (tools/models/titanic.py)",
+   "nodes": [
+    "bower_anchor.Dark",
+    "bower_anchor.Iron",
+    "bower_anchor",
+    "bridge_window.Brass",
+    "bridge_window.Clear",
+    "bridge_window.White",
+    "bridge_window.Wood",
+    "bridge_window",
+    "crows_nest.Brass",
+    "crows_nest.Canvas",
+    "crows_nest.Iron",
+    "crows_nest.White",
+    "crows_nest.Wood",
+    "crows_nest",
+    "engine_telegraph.Brass",
+    "engine_telegraph.Iron",
+    "engine_telegraph.Linen",
+    "engine_telegraph.White",
+    "engine_telegraph.Wood",
+    "engine_telegraph",
+    "letter_a.Lane",
+    "letter_a",
+    "letter_c.Lane",
+    "letter_c",
+    "letter_e.Lane",
+    "letter_e",
+    "letter_i.Lane",
+    "letter_i",
+    "letter_l.Lane",
+    "letter_l",
+    "letter_n.Lane",
+    "letter_n",
+    "letter_o.Lane",
+    "letter_o",
+    "letter_p.Lane",
+    "letter_p",
+    "letter_r.Lane",
+    "letter_r",
+    "letter_t.Lane",
+    "letter_t",
+    "letter_v.Lane",
+    "letter_v",
+    "screen_window.Brass",
+    "screen_window.Clear",
+    "screen_window.White",
+    "screen_window.Wood",
+    "screen_window",
+    "ships_bell.Brass",
+    "ships_bell.Canvas",
+    "ships_bell.Iron",
+    "ships_bell",
+    "wing_cab.Brass",
+    "wing_cab.Clear",
+    "wing_cab.Glass",
+    "wing_cab.White",
+    "wing_cab.Wood",
+    "wing_cab"
+   ],
+   "triangles": 24497,
+   "bbox": [
+    [
+     -1.194,
+     -0.86,
+     -1.024
+    ],
+    [
+     1.194,
+     2.882,
+     1.255
+    ]
+   ],
+   "materials": [
+    "Dark",
+    "Iron",
+    "Brass",
+    "Clear",
+    "White",
+    "Wood",
+    "Canvas",
+    "Linen",
+    "Lane",
+    "Glass"
+   ],
+   "texture_sets": [
+    "canvas",
+    "joinery",
+    "painted_iron"
+   ],
+   "meshes": [
+    {
+     "node": "bower_anchor.Dark",
+     "mesh": "bower_anchor.Dark",
+     "parent": "bower_anchor",
+     "triangles": 140,
+     "materials": [
+      "Dark"
+     ],
+     "bbox": [
+      [
+       -0.62,
+       -0.52,
+       -0.03
+      ],
+      [
+       0.62,
+       0.52,
+       -0.02
+      ]
+     ]
+    },
+    {
+     "node": "bower_anchor.Iron",
+     "mesh": "bower_anchor.Iron",
+     "parent": "bower_anchor",
+     "triangles": 1220,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -1.11,
+       -0.86,
+       -0.02
+      ],
+      [
+       1.11,
+       0.72,
+       0.52
+      ]
+     ]
+    },
+    {
+     "node": "bridge_window.Brass",
+     "mesh": "bridge_window.Brass",
+     "parent": "bridge_window",
+     "triangles": 248,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.1927,
+       -0.5086,
+       -0.132
+      ],
+      [
+       0.1924,
+       -0.3435,
+       -0.034
+      ]
+     ]
+    },
+    {
+     "node": "bridge_window.Clear",
+     "mesh": "bridge_window.Clear",
+     "parent": "bridge_window",
+     "triangles": 2,
+     "materials": [
+      "Clear"
+     ],
+     "bbox": [
+      [
+       -0.26,
+       -0.33,
+       0.0
+      ],
+      [
+       0.26,
+       0.33,
+       0.0
+      ]
+     ]
+    },
+    {
+     "node": "bridge_window.White",
+     "mesh": "bridge_window.White",
+     "parent": "bridge_window",
+     "triangles": 480,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.38,
+       -0.45,
+       -0.112
+      ],
+      [
+       0.38,
+       0.45,
+       0.114
+      ]
+     ]
+    },
+    {
+     "node": "bridge_window.Wood",
+     "mesh": "bridge_window.Wood",
+     "parent": "bridge_window",
+     "triangles": 364,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.31,
+       -0.38,
+       -0.034
+      ],
+      [
+       0.31,
+       0.38,
+       0.03
+      ]
+     ]
+    },
+    {
+     "node": "crows_nest.Brass",
+     "mesh": "crows_nest.Brass",
+     "parent": "crows_nest",
+     "triangles": 1472,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.13,
+       2.0,
+       0.11
+      ],
+      [
+       0.13,
+       2.2525,
+       0.37
+      ]
+     ]
+    },
+    {
+     "node": "crows_nest.Canvas",
+     "mesh": "crows_nest.Canvas",
+     "parent": "crows_nest",
+     "triangles": 348,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -0.0071,
+       1.7996,
+       0.2303
+      ],
+      [
+       0.0096,
+       1.9804,
+       0.2448
+      ]
+     ]
+    },
+    {
+     "node": "crows_nest.Iron",
+     "mesh": "crows_nest.Iron",
+     "parent": "crows_nest",
+     "triangles": 1502,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.455,
+       -0.75,
+       -0.6917
+      ],
+      [
+       0.455,
+       2.3457,
+       0.97
+      ]
+     ]
+    },
+    {
+     "node": "crows_nest.White",
+     "mesh": "crows_nest.White",
+     "parent": "crows_nest",
+     "triangles": 852,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.934,
+       0.0,
+       -0.45
+      ],
+      [
+       0.934,
+       1.28,
+       1.234
+      ]
+     ]
+    },
+    {
+     "node": "crows_nest.Wood",
+     "mesh": "crows_nest.Wood",
+     "parent": "crows_nest",
+     "triangles": 576,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.955,
+       0.022,
+       -0.45
+      ],
+      [
+       0.955,
+       1.315,
+       1.255
+      ]
+     ]
+    },
+    {
+     "node": "engine_telegraph.Brass",
+     "mesh": "engine_telegraph.Brass",
+     "parent": "engine_telegraph",
+     "triangles": 2400,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.152,
+       0.0,
+       -0.17
+      ],
+      [
+       0.152,
+       1.2162,
+       0.17
+      ]
+     ]
+    },
+    {
+     "node": "engine_telegraph.Iron",
+     "mesh": "engine_telegraph.Iron",
+     "parent": "engine_telegraph",
+     "triangles": 1312,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.0788,
+       0.8714,
+       -0.1453
+      ],
+      [
+       0.0788,
+       1.1421,
+       0.1453
+      ]
+     ]
+    },
+    {
+     "node": "engine_telegraph.Linen",
+     "mesh": "engine_telegraph.Linen",
+     "parent": "engine_telegraph",
+     "triangles": 480,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.076,
+       0.85,
+       -0.15
+      ],
+      [
+       0.076,
+       1.15,
+       0.15
+      ]
+     ]
+    },
+    {
+     "node": "engine_telegraph.White",
+     "mesh": "engine_telegraph.White",
+     "parent": "engine_telegraph",
+     "triangles": 240,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.092,
+       0.05,
+       -0.092
+      ],
+      [
+       0.092,
+       0.76,
+       0.092
+      ]
+     ]
+    },
+    {
+     "node": "engine_telegraph.Wood",
+     "mesh": "engine_telegraph.Wood",
+     "parent": "engine_telegraph",
+     "triangles": 224,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.111,
+       1.1932,
+       -0.0688
+      ],
+      [
+       0.111,
+       1.2295,
+       0.0836
+      ]
+     ]
+    },
+    {
+     "node": "letter_a.Lane",
+     "mesh": "letter_a.Lane",
+     "parent": "letter_a",
+     "triangles": 62,
+     "materials": [
+      "Lane"
+     ],
+     "bbox": [
+      [
+       -0.5025,
+       0.0,
+       0.0
+      ],
+      [
+       0.5025,
+       1.0,
+       0.07
+      ]
+     ]
+    },
+    {
+     "node": "letter_c.Lane",
+     "mesh": "letter_c.Lane",
+     "parent": "letter_c",
+     "triangles": 248,
+     "materials": [
+      "Lane"
+     ],
+     "bbox": [
+      [
+       -0.405,
+       -0.0095,
+       0.0
+      ],
+      [
+       0.405,
+       1.0095,
+       0.07
+      ]
+     ]
+    },
+    {
+     "node": "letter_e.Lane",
+     "mesh": "letter_e.Lane",
+     "parent": "letter_e",
+     "triangles": 70,
+     "materials": [
+      "Lane"
+     ],
+     "bbox": [
+      [
+       -0.3575,
+       0.0,
+       0.0
+      ],
+      [
+       0.3575,
+       1.0,
+       0.07
+      ]
+     ]
+    },
+    {
+     "node": "letter_i.Lane",
+     "mesh": "letter_i.Lane",
+     "parent": "letter_i",
+     "triangles": 42,
+     "materials": [
+      "Lane"
+     ],
+     "bbox": [
+      [
+       -0.165,
+       0.0,
+       0.0
+      ],
+      [
+       0.165,
+       1.0,
+       0.07
+      ]
+     ]
+    },
+    {
+     "node": "letter_l.Lane",
+     "mesh": "letter_l.Lane",
+     "parent": "letter_l",
+     "triangles": 46,
+     "materials": [
+      "Lane"
+     ],
+     "bbox": [
+      [
+       -0.3575,
+       0.0,
+       0.0
+      ],
+      [
+       0.3575,
+       1.0,
+       0.07
+      ]
+     ]
+    },
+    {
+     "node": "letter_n.Lane",
+     "mesh": "letter_n.Lane",
+     "parent": "letter_n",
+     "triangles": 81,
+     "materials": [
+      "Lane"
+     ],
+     "bbox": [
+      [
+       -0.445,
+       0.0,
+       0.0
+      ],
+      [
+       0.445,
+       1.0,
+       0.07
+      ]
+     ]
+    },
+    {
+     "node": "letter_o.Lane",
+     "mesh": "letter_o.Lane",
+     "parent": "letter_o",
+     "triangles": 320,
+     "materials": [
+      "Lane"
+     ],
+     "bbox": [
+      [
+       -0.47,
+       -0.01,
+       0.0
+      ],
+      [
+       0.47,
+       1.01,
+       0.07
+      ]
+     ]
+    },
+    {
+     "node": "letter_p.Lane",
+     "mesh": "letter_p.Lane",
+     "parent": "letter_p",
+     "triangles": 194,
+     "materials": [
+      "Lane"
+     ],
+     "bbox": [
+      [
+       -0.3525,
+       0.0,
+       0.0
+      ],
+      [
+       0.3525,
+       1.0,
+       0.07
+      ]
+     ]
+    },
+    {
+     "node": "letter_r.Lane",
+     "mesh": "letter_r.Lane",
+     "parent": "letter_r",
+     "triangles": 220,
+     "materials": [
+      "Lane"
+     ],
+     "bbox": [
+      [
+       -0.475,
+       0.0,
+       0.0
+      ],
+      [
+       0.475,
+       1.0,
+       0.07
+      ]
+     ]
+    },
+    {
+     "node": "letter_t.Lane",
+     "mesh": "letter_t.Lane",
+     "parent": "letter_t",
+     "triangles": 56,
+     "materials": [
+      "Lane"
+     ],
+     "bbox": [
+      [
+       -0.42,
+       0.0,
+       0.0
+      ],
+      [
+       0.42,
+       1.0,
+       0.07
+      ]
+     ]
+    },
+    {
+     "node": "letter_v.Lane",
+     "mesh": "letter_v.Lane",
+     "parent": "letter_v",
+     "triangles": 52,
+     "materials": [
+      "Lane"
+     ],
+     "bbox": [
+      [
+       -0.5025,
+       0.0,
+       0.0
+      ],
+      [
+       0.5025,
+       1.0,
+       0.07
+      ]
+     ]
+    },
+    {
+     "node": "screen_window.Brass",
+     "mesh": "screen_window.Brass",
+     "parent": "screen_window",
+     "triangles": 340,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.337,
+       -0.544,
+       -0.188
+      ],
+      [
+       0.337,
+       0.12,
+       -0.012
+      ]
+     ]
+    },
+    {
+     "node": "screen_window.Clear",
+     "mesh": "screen_window.Clear",
+     "parent": "screen_window",
+     "triangles": 2,
+     "materials": [
+      "Clear"
+     ],
+     "bbox": [
+      [
+       -0.3,
+       -0.42,
+       0.0
+      ],
+      [
+       0.3,
+       0.42,
+       0.0
+      ]
+     ]
+    },
+    {
+     "node": "screen_window.White",
+     "mesh": "screen_window.White",
+     "parent": "screen_window",
+     "triangles": 480,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.42,
+       -0.54,
+       -0.112
+      ],
+      [
+       0.42,
+       0.54,
+       0.114
+      ]
+     ]
+    },
+    {
+     "node": "screen_window.Wood",
+     "mesh": "screen_window.Wood",
+     "parent": "screen_window",
+     "triangles": 364,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.35,
+       -0.47,
+       -0.034
+      ],
+      [
+       0.35,
+       0.47,
+       0.03
+      ]
+     ]
+    },
+    {
+     "node": "ships_bell.Brass",
+     "mesh": "ships_bell.Brass",
+     "parent": "ships_bell",
+     "triangles": 1472,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.17,
+       -0.42,
+       0.1
+      ],
+      [
+       0.17,
+       -0.0898,
+       0.44
+      ]
+     ]
+    },
+    {
+     "node": "ships_bell.Canvas",
+     "mesh": "ships_bell.Canvas",
+     "parent": "ships_bell",
+     "triangles": 348,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -0.0071,
+       -0.6204,
+       0.2603
+      ],
+      [
+       0.0096,
+       -0.4396,
+       0.2748
+      ]
+     ]
+    },
+    {
+     "node": "ships_bell.Iron",
+     "mesh": "ships_bell.Iron",
+     "parent": "ships_bell",
+     "triangles": 510,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.03,
+       -0.4503,
+       0.0
+      ],
+      [
+       0.03,
+       0.0013,
+       0.2965
+      ]
+     ]
+    },
+    {
+     "node": "wing_cab.Brass",
+     "mesh": "wing_cab.Brass",
+     "parent": "wing_cab",
+     "triangles": 600,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.102,
+       2.537,
+       -0.202
+      ],
+      [
+       0.102,
+       2.882,
+       0.002
+      ]
+     ]
+    },
+    {
+     "node": "wing_cab.Clear",
+     "mesh": "wing_cab.Clear",
+     "parent": "wing_cab",
+     "triangles": 6,
+     "materials": [
+      "Clear"
+     ],
+     "bbox": [
+      [
+       -1.025,
+       1.185,
+       -0.34
+      ],
+      [
+       1.025,
+       1.855,
+       0.925
+      ]
+     ]
+    },
+    {
+     "node": "wing_cab.Glass",
+     "mesh": "wing_cab.Glass",
+     "parent": "wing_cab",
+     "triangles": 192,
+     "materials": [
+      "Glass"
+     ],
+     "bbox": [
+      [
+       -0.078,
+       2.57,
+       -0.178
+      ],
+      [
+       0.078,
+       2.77,
+       -0.022
+      ]
+     ]
+    },
+    {
+     "node": "wing_cab.White",
+     "mesh": "wing_cab.White",
+     "parent": "wing_cab",
+     "triangles": 5052,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -1.194,
+       0.0,
+       -1.024
+      ],
+      [
+       1.194,
+       2.537,
+       1.094
+      ]
+     ]
+    },
+    {
+     "node": "wing_cab.Wood",
+     "mesh": "wing_cab.Wood",
+     "parent": "wing_cab",
+     "triangles": 1880,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -1.065,
+       0.0,
+       -0.75
+      ],
+      [
+       1.065,
+       1.95,
+       0.965
+      ]
+     ]
+    }
+   ],
+   "lost_in_gltf": {
+    "Brass": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Clear": [
+     "HDRP preserve-specular transparency (reflections kept at full strength however clear)"
+    ],
+    "Wood": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
+    ],
+    "Canvas": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.30)"
+    ],
+    "Glass": [
+     "HDRP preserve-specular transparency (reflections kept at full strength however clear)"
     ]
    }
   },
@@ -20216,7 +21199,7 @@
    "files": [
     "textures/fittings_wear/wear.png"
    ],
-   "bytes": 8492002
+   "bytes": 8612503
   },
   "floor_tile": {
    "files": [

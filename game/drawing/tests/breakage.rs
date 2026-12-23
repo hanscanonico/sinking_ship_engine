@@ -78,7 +78,8 @@ fn a_railings_remains_keep_out_of_the_gap() {
     for (index, railing) in layout.railings.iter().enumerate() {
         for held in [0, 3] {
             let mut mesh = MeshBuilder::new(ship_drawing::PAINTS);
-            railing_remains::draw(&mut mesh, &layout, index, held, 1.0);
+            let ends = [railing.from, railing.to];
+            railing_remains::draw(&mut mesh, &layout, index, ends, held, 1.0);
             let span = railing.to - railing.from;
             let length = span.length();
             let along = span / length;
@@ -116,7 +117,8 @@ fn a_broken_span_leaves_remains() {
     );
     let mut only = MeshBuilder::new(ship_drawing::PAINTS);
     let held = railing_remains::held(&layout, 0, &HashSet::from([0]));
-    railing_remains::draw(&mut only, &layout, 0, held, 1.0);
+    let ends = [layout.railings[0].from, layout.railings[0].to];
+    railing_remains::draw(&mut only, &layout, 0, ends, held, 1.0);
     assert!(!only.is_empty(), "and something of it is left");
 }
 

@@ -4,11 +4,11 @@ use crate::axes;
 use crate::mesh_builder::MeshBuilder;
 use crate::room_walls;
 use crate::ship_drawing;
+use crate::traced_lights;
 use glam::Vec3 as GVec3;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
-use sim::sinking::ship_structure::ShipStructure;
 use sim::vec3::Vec3;
 use std::ops::Range;
 
@@ -228,10 +228,13 @@ pub(crate) fn house_windows(
     layout: &ShipLayout,
     indoors: &dyn Fn(GVec3) -> bool,
 ) -> Vec<(ShipOpening, usize, bool)> {
-    let lights = PortLights::new(layout.structure.as_deref());
+    let lights = PortLights::new(layout);
     let mut made = Vec::new();
     for (index, wall) in layout.blockers.iter().enumerate() {
         for face in faces(wall, Some(indoors)) {
+            if traced_lights::lines_her_side(layout, &face) {
+                continue;
+            }
             let lit = ports_in(&face, &lights);
             for (count, along) in windows(&face, &lit).into_iter().enumerate() {
                 let name = format!("house window {index} {} {count}", face.side);
@@ -261,11 +264,14 @@ pub fn ports_in(face: &Face, lights: &PortLights) -> Vec<f64> {
         .collect()
 }
 
-/// Unity's `PortFittings.Ports`: as many as its flow area holds; one facing up or down whole.
-pub fn ports(opening: &ShipOpening) -> Vec<ShipOpening> {
+/// Where her builders drew them, else as many as its flow area holds; one facing up or down whole.
+pub fn ports(layout: &ShipLayout, opening: &ShipOpening) -> Vec<ShipOpening> {
     let across = opening.facing();
     if across != 0 && across != 2 {
         return vec![opening.clone()];
+    }
+    if let Some(traced) = traced_lights::ports_of(layout, opening) {
+        return traced;
     }
     let along = (2 - across) as usize;
     let glass = PORT_GLASS as f64;
@@ -298,9 +304,9 @@ pub struct PortLights {
 }
 
 impl PortLights {
-    pub fn new(structure: Option<&ShipStructure>) -> PortLights {
+    pub fn new(layout: &ShipLayout) -> PortLights {
         let mut lights = PortLights::default();
-        for opening in structure.map_or(&[][..], |s| &s.openings[..]) {
+        for opening in layout.structure.iter().flat_map(|s| &s.openings) {
             let porthole = opening.kind == OpeningKind::Porthole;
             if !porthole && opening.kind != OpeningKind::Window {
                 continue;
@@ -316,7 +322,7 @@ impl PortLights {
                 &mut lights.across_z
             };
             if porthole {
-                into.extend(ports(opening).iter().map(|port| port.centre));
+                into.extend(ports(layout, opening).iter().map(|port| port.centre));
             } else {
                 into.push(opening.centre);
             }
@@ -369,7 +375,7 @@ pub fn trim(
     let lights = match lights {
         Some(lights) => lights,
         None => {
-            made = PortLights::new(layout.structure.as_deref());
+            made = PortLights::new(layout);
             &made
         }
     };

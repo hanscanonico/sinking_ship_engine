@@ -92,6 +92,7 @@ pub fn look(paint: ShipPaint) -> PaintLook {
             smoothness: [0.6, 0.9],
             ..surface("painted_iron", 1.0, [0.8, 0.6, 0.22], 0.5, 0.0)
         },
+        ShipPaint::Mast => surface("painted_iron", 1.0, [0.6, 0.42, 0.25], 0.6, 0.0),
     }
 }
 
@@ -623,8 +624,13 @@ mod tests {
                 }
             }
         }
-        // Her carpet is a drawing of our own (ADR 0173), her balustrades' paints too (ADR 0203).
-        const OURS: [ShipPaint; 3] = [ShipPaint::Carpet, ShipPaint::Joinery, ShipPaint::Gilt];
+        // Our own: her carpet (ADR 0173), her balustrades' (ADR 0203) and a liner's masts (ADR 0385).
+        const OURS: [ShipPaint; 4] = [
+            ShipPaint::Carpet,
+            ShipPaint::Joinery,
+            ShipPaint::Gilt,
+            ShipPaint::Mast,
+        ];
         for paint in ShipPaint::ALL.into_iter().filter(|p| !OURS.contains(p)) {
             let mat = std::fs::read_to_string(art.join(format!("Materials/{paint:?}.mat")))
                 .unwrap_or_else(|_| panic!("{paint:?}.mat"));
@@ -710,8 +716,7 @@ mod tests {
         let titanic = ship("titanic");
         let hull = dressed(ShipPaint::Hull, desc(ShipPaint::Hull), Some(&titanic));
         let l = hull.extension.expect("her shell's livery");
-        assert_eq!(l[11][3], "TITANIC".len() as f32, "her bow's name's count");
-        assert!(l[0][1] > l[0][0] || l[0][3] > l[0][2] || l[1][1] > l[1][0]);
+        assert_eq!(l[11][3], 0.0, "her name is cut letters (ADR 0385)");
         assert!(
             l[16..].iter().filter(|r| r[2] != 0.0).count() >= 3,
             "her runs"
@@ -725,6 +730,11 @@ mod tests {
         );
         assert_eq!(hull.base_color, desc(ShipPaint::Hull).base_color);
         let steamer = ship("steamer");
+        let hers = dressed(ShipPaint::Hull, desc(ShipPaint::Hull), Some(&steamer));
+        let name = drawing::livery::scheme("steamer").bow;
+        let l = hers.extension.expect("her shell's livery");
+        assert_eq!(l[11][3], name.len() as f32, "her bow's name's count");
+        assert!(l[0][1] > l[0][0] || l[0][3] > l[0][2] || l[1][1] > l[1][0]);
         let funnel = dressed(ShipPaint::Funnel, desc(ShipPaint::Funnel), Some(&steamer));
         assert!(funnel.base_color.x > 4.0 * funnel.base_color.y);
         let weather = |name: &str| {

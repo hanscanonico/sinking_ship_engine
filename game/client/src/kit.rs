@@ -422,6 +422,8 @@ pub const DARK_PANE: Window = Window {
 
 /// Panes are opaque (no hole behind them for ADR 0028's glass): drawn as dark polished glass.
 pub const GLASS_SHOWS: f32 = 0.08;
+/// How much of what is behind a pane in a hole its salt and dust cover.
+const CLEAR_COVERS: f32 = 0.05;
 
 /// A house's pane with no room behind it (ADR 0043), and its buff holland blind. Linear.
 pub const CURTAINED: [f32; 3] = [0.028, 0.022, 0.016];
@@ -471,6 +473,7 @@ fn plain(finish: Finish) -> ([f32; 3], f32, f32, [f32; 3]) {
         Finish::Curtained => (CURTAINED, 0.0, 0.04, NONE),
         Finish::Blind => (BLIND, 0.0, 0.7, NONE),
         Finish::DeckLamp => ([0.86, 0.84, 0.78], 0.0, 0.15, NONE),
+        Finish::Clear => ([0.82, 0.92, 0.88], 0.0, 0.03, NONE),
     }
 }
 
@@ -504,10 +507,13 @@ pub fn finish_desc(kit: &ModelKit, finish: Finish, casts: bool) -> MaterialDesc 
     if emissive != [0.0; 3] {
         desc.emissive = Vec3::from(emissive);
     }
-    let glass = finish == Finish::Glass || finish == Finish::Shard;
+    let glass = drawing::fittings::Coats::is_glass(finish);
     if glass {
-        let tint = desc.base_color.truncate() * GLASS_SHOWS;
-        desc.base_color = tint.extend(1.0);
+        let tint = desc.base_color.truncate();
+        desc.base_color = match finish {
+            Finish::Clear => tint.extend(CLEAR_COVERS),
+            _ => (tint * GLASS_SHOWS).extend(1.0),
+        };
         desc.metallic = 0.0;
         desc.roughness = 0.03;
         desc.alpha_cutoff = 0.0;
@@ -516,6 +522,7 @@ pub fn finish_desc(kit: &ModelKit, finish: Finish, casts: bool) -> MaterialDesc 
     desc.surface = match finish {
         Finish::Daylight => Surface::Window(PANE),
         Finish::Dark | Finish::Lamplit | Finish::Curtained => Surface::Window(DARK_PANE),
+        Finish::Clear => Surface::Glass,
         _ => desc.surface,
     };
     desc
@@ -527,9 +534,7 @@ pub fn textures_of(kit: &ModelKit, finish: Finish) -> [Option<u64>; 3] {
         .finish_look(finish)
         .or_else(|| borrows(finish).and_then(|f| kit.finish_look(f)))
     {
-        Some(l) if finish != Finish::Glass && finish != Finish::Shard => {
-            [l.base_color, l.normal, l.orm]
-        }
+        Some(l) if !drawing::fittings::Coats::is_glass(finish) => [l.base_color, l.normal, l.orm],
         _ => [None; 3],
     }
 }
@@ -642,7 +647,7 @@ pub fn finish_wear(finish: Finish) -> Option<FinishWear> {
         Finish::Bore       => soft(1.0, [0.80, 0.76, 0.70], 0.9),
         Finish::Glass | Finish::Shard | Finish::Dark | Finish::Daylight => None,
         Finish::Lamplit | Finish::Curtained | Finish::Blind | Finish::DeckLamp => None,
-        Finish::Glow | Finish::Fire | Finish::Mirror => None,
+        Finish::Glow | Finish::Fire | Finish::Mirror | Finish::Clear => None,
         Finish::Letters | Finish::RedLetters | Finish::Ice | Finish::Painting | Finish::Silver => None,
     }
 }
@@ -985,7 +990,7 @@ pub(crate) mod tests {
         use Finish::*;
         let none = [
             Glass, Shard, Dark, Daylight, Lamplit, Curtained, Blind, DeckLamp, Glow, Fire, Mirror,
-            Letters, RedLetters, Ice, Painting, Silver,
+            Letters, RedLetters, Ice, Painting, Silver, Clear,
         ];
         let soft = [
             Canvas, Linen, Baize, Upholstery, Leather, Serge, Tarpaulin, Damask, Coal, Opal,
@@ -1082,8 +1087,9 @@ pub(crate) mod tests {
             assert!(desc.base_color.is_finite(), "{finish:?}");
             assert!((0.0..=1.0).contains(&desc.roughness), "{finish:?}");
             assert!((0.0..=1.0).contains(&desc.metallic), "{finish:?}");
-            let glass = finish == Finish::Glass || finish == Finish::Shard;
+            let glass = matches!(finish, Finish::Glass | Finish::Shard | Finish::Clear);
             assert_eq!(desc.casts_shadow, !glass, "{finish:?}");
+            assert_eq!(desc.surface.see_through(), finish == Finish::Clear);
             assert!(!finish_desc(kit, finish, false).casts_shadow);
         }
         assert!(finish_desc(kit, Finish::Lamplit, false).emissive.x > 1.0);

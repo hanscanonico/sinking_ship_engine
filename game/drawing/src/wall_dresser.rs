@@ -75,7 +75,8 @@ pub fn glass(
         crate::house_trim::house_windows(layout, indoors)
     });
     let hung = hung.iter().map(|(window, _, _)| window);
-    for opening in structure.openings.iter().chain(hung) {
+    let traced = crate::traced_lights::others(layout);
+    for opening in structure.openings.iter().chain(&traced).chain(hung) {
         let porthole = opening.kind == OpeningKind::Porthole;
         let axis = opening.facing();
         if (!porthole && opening.kind != OpeningKind::Window) || (axis != 0 && axis != 2) {
@@ -83,7 +84,7 @@ pub fn glass(
         }
         let along_x = axis == 2;
         let ports = if porthole {
-            crate::house_trim::ports(opening)
+            crate::house_trim::ports(layout, opening)
         } else {
             vec![opening.clone()]
         };

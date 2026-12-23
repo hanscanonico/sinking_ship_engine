@@ -4,7 +4,7 @@ livery names "PRINCESS MAY" "PRINCESS MAY" "STRANRAER" in 920,910,860
 livery bow "PRINCESS MAY" at 27300 foot 5010 high 280
 livery stern "PRINCESS MAY" at 1000000 foot 5010 high 280
 livery port_of "STRANRAER" at 1000000 foot 4702 high 168
-livery laid 1 bands 0 port rows 458e9875cb11d1e2
+livery laid 1 bands 0 port rows fe19cafd45c3bc27
 rooms 7 Berths 1 Engine 1 Helm 1 Public 1 Saloon 1 Service 1 Vehicle 1
 rooms linings aea75247fd941a24
 lamps 33 67867c7a7b363f38

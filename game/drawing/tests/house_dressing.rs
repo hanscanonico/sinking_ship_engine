@@ -20,7 +20,7 @@ fn indoors(layout: &ShipLayout) -> Indoors<'static> {
 /// (casing faces, house faces, made windows, roofs) of a ship.
 fn tally(layout: &ShipLayout) -> (usize, usize, usize, usize) {
     let inside = indoors(layout);
-    let lights = PortLights::new(layout.structure.as_deref());
+    let lights = PortLights::new(layout);
     let (mut casings, mut houses, mut windows, mut roofs) = (0, 0, 0, 0);
     for wall in &layout.blockers {
         if house_trim::is_roof(layout, wall, &*inside) {
@@ -112,15 +112,15 @@ fn a_room_knows_the_windows_made_for_its_house() {
     let all = wall_dresser::glass(&layout, &mut walls, Some(&*inside));
     assert_eq!(&all[..hers.len()], &hers[..], "her data's lights first");
     let made = &all[hers.len()..];
-    assert!(made.len() > 200, "{}", made.len());
+    assert!(made.len() > 20, "{}", made.len());
     assert!(made.iter().all(|pane| !pane.porthole));
+    // Those her builders drew are told first (ADR 0385), so what is made keeps clear of them.
     let office = layout
         .rooms
         .iter()
         .position(|room| room.name == "purser's office")
         .expect("her purser's office");
-    assert!(hers.iter().all(|pane| pane.room != office));
-    assert!(made.iter().any(|pane| pane.room == office));
+    assert!(hers.iter().any(|pane| pane.room == office));
 }
 
 /// Her doors' leaves laid out first, as ShipFittings lays them.
@@ -193,7 +193,7 @@ fn the_dressing_keeps_clear_of_what_stands_before_it() {
     for name in ["titanic", "steamer", "ferry", "freighter", "tug"] {
         let layout = common::load_ship(name);
         let inside = indoors(&layout);
-        let lights = PortLights::new(layout.structure.as_deref());
+        let lights = PortLights::new(&layout);
         for wall in &layout.blockers {
             for face in house_trim::faces(wall, Some(&*inside)) {
                 let mut lit = house_trim::ports_in(&face, &lights);
