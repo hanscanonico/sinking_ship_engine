@@ -502,6 +502,10 @@ const STREAK_LOST: f32 = 0.003;
 const FAST_FLATTER: f32 = 0.4;
 const FAST_FINER: f32 = 1.2;
 const FAST_LOST: f32 = 0.0002;
+// Deep fast water breaks smaller yet, by its depth (m); over a floor that is a comb's lines.
+const DEEP_FINER: f32 = 1.6;
+const DEEP_LOST: f32 = 0.0028;
+const DEEP_FROM: vec2<f32> = vec2<f32>(0.2, 0.45);
 // The share of its bending left out: what is seen through fine fast ripples would be torn apart.
 const FAST_STEADY: f32 = 0.6;
 const FIELD_CALM: f32 = 0.35;
@@ -567,6 +571,13 @@ const MILK: vec3<f32> = vec3<f32>(0.34, 0.46, 0.42);
 const MILK_MOST: f32 = 0.24;
 const MILK_DEEP: f32 = 0.04;
 const MILK_SOFT: f32 = 3.0;
+// Pale water round foam: its share, in fouled water, by how much foam, read at what level.
+const HALO_MOST: f32 = 0.38;
+const HALO_FOULED: f32 = 0.03;
+const HALO_FOAM: vec2<f32> = vec2<f32>(0.15, 0.7);
+const HALO_LEVEL: f32 = 2.0;
+const HALO_BARE: f32 = 0.2;
+const HALO_SHAPED: f32 = 0.5;
 // Air all through beaten water: what it hides a metre, its hue, from what stir, m/s and metres.
 const AIR_HIDES: f32 = 4.5;
 const AIR_SPARES: f32 = 0.9;
@@ -770,7 +781,9 @@ fn unfolded(at: vec2<f32>, deck: i32) -> vec2<f32> {
 // Foam near the eye rides the water its waves run on, picture and all (ADR 0312).
 fn lace_carried(own: Ripple, world: vec3<f32>, foot: f32, body: f32) -> Lace {
     var amount = min(own.foam * smoothstep(RIPPLE_FOAM.x, RIPPLE_FOAM.y, own.foam), RIPPLE_WHITEST);
-    if (amount <= 0.01) { return Lace(0.0, 1.0, 0.0, vec3<f32>(0.0)); }
+    let about = textureSampleLevel(ripple_face, scene_sampler, own.at.xy, i32(own.at.z), HALO_LEVEL).w;
+    var halo = HALO_MOST * smoothstep(HALO_FOAM.x, HALO_FOAM.y, about) * (1.0 - clamp(foot * 10.0 - 0.25, 0.0, 1.0));
+    if (amount <= 0.01 && halo <= 0.0) { return Lace(0.0, 1.0, 0.0, vec3<f32>(0.0)); }
     let crest = clamp(ripple_height(vec4<f32>(own.at, 1.0)) * FOAM_CRESTS, -FOAM_CRESTS_MOST, FOAM_CRESTS_MOST);
     let turn = ripple_turn();
     // The picture lies on her deck: so do the pixel's sides while it is read.
@@ -789,6 +802,8 @@ fn lace_carried(own: Ripple, world: vec3<f32>, foot: f32, body: f32) -> Lace {
     // Bare water a metre across between its rafts: one density all over is a hide, not foam.
     let raft = vec2<f32>(smoothstep(0.32, 0.62, cloud_noise(q0 / RAFTS_WIDE)), smoothstep(0.32, 0.62, cloud_noise(q1 / RAFTS_WIDE))) - 0.5;
     let rafts = saturate(0.5 + (raft.x * w0 + raft.y * w1) / sqrt(w0 * w0 + w1 * w1));
+    // Pale where no foam is drawn, it is fog.
+    halo *= mix(HALO_BARE, 1.0, rafts);
     amount = max(amount * mix(RAFTS_BARE, 1.2, rafts) + crest * smoothstep(0.0, 0.3, amount), 0.0);
     let core = FOAM_CORE * smoothstep(0.5, 0.85, amount);
     let none = vec2<f32>(0.0);
@@ -815,7 +830,7 @@ fn lace_carried(own: Ripple, world: vec3<f32>, foot: f32, body: f32) -> Lace {
     return Lace(
         mix(lies.x, FAR_COVERS * saturate(amount) * sqrt(saturate(amount)), far),
         mix(lies.y, 0.85, far),
-        milk_under(q0 - under, amount, foot) * w0 + milk_under(q1 - under, amount, foot) * w1,
+        max(milk_under(q0 - under, amount, foot) * w0 + milk_under(q1 - under, amount, foot) * w1, halo),
         -vec3<f32>(rise.x, 0.0, rise.y) * turn,
     );
 }
@@ -1030,9 +1045,10 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
         // Beaten water is rough all over: without it, waves near the eye are poured glass.
         let rough = 1.0 + own.holds * (RIPPLE_ROUGH + RIPPLE_ROUGHER * clamp(i.uv.y, 0.0, 1.0));
         let short = len * FINE_LENGTH * finer;
-        let fine = water_ripples(wandered(p, t, short), t, short, finer * rough * FINE_STEEP * (0.25 + patches + FAST_FINER * fast), FINE_SOFTER, foot);
+        let deeply = own.holds * smoothstep(DEEP_FROM.x, DEEP_FROM.y, i.uv1.y * RIPPLE_DEEP);
+        let fine = water_ripples(wandered(p, t, short), t, short, finer * rough * FINE_STEEP * (0.25 + patches + (FAST_FINER + DEEP_FINER * deeply) * fast), FINE_SOFTER, foot);
         slope += fine.slope;
-        f.lost += fine.lost + FAST_LOST * fast;
+        f.lost += fine.lost + (FAST_LOST + DEEP_LOST * deeply) * fast;
         f.steady = FAST_STEADY * fast;
         if (fast > 0.01) {
             let way = flow / max(speed, 1e-4);
@@ -1327,10 +1343,12 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let walled = max(murky, smoothstep(0.0, 0.5, face.air)) * stands * (1.0 - smoothstep(0.5 * TOUCH_SEEN, 0.95 * TOUCH_SEEN, distance(i.world, straight.xyz)));
     thick += SILT_AT_WALLS * walled;
     var hides = AIR_HIDES * face.air;
+    if (field) { face.milk = min(face.milk, mix(1.0, HALO_FOULED, murky)); }
     // Whoever is in it is still to be seen, whatever it hides of the floor.
-    if (field && hides + face.white > 0.0 && behind.w > 0.5) {
+    if (field && hides + face.white + face.milk > 0.0 && behind.w > 0.5) {
         let someone = water_body(behind.xyz);
         hides *= 1.0 - AIR_SPARES * someone;
+        face.milk *= 1.0 - FOAM_SPARES * someone;
         face.white *= 1.0 - FOAM_SPARES * someone;
     }
     let through = exp(-(absorb + hides) * thick);
@@ -1389,9 +1407,10 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let hugs = walled * exp(-max(dot(i.world - straight.xyz, touch.xyz), 0.0) / SHADE_AT_WALLS.x);
     let shaped = (1.0 - SHADE_AT_WALLS.y * hugs) * (1.0 + murky * clamp(MURK_SHAPES * nv * dot(n - geo, eyeward), -MURK_SHAPED.x, MURK_SHAPED.y));
     let airy = hides / (hides + absorb.g + 1e-4);
-    let leant = 1.0 + airy * clamp(MURK_SHAPES * nv * dot(n - geo, eyeward), -AIR_SHAPED, AIR_SHAPED);
+    let leans = clamp(MURK_SHAPES * nv * dot(n - geo, eyeward), -AIR_SHAPED, AIR_SHAPED);
+    let leant = 1.0 + airy * leans;
     let paled = AIR_HUE * mix(AIR_PALES.x, AIR_PALES.y, saturate(face.air));
-    let body = mix(scatter, paled, airy) * (shaped * leant) * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief) + MILK * milk) * stain;
+    let body = mix(scatter, paled, airy) * (shaped * leant) * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief) + MILK * (milk * (1.0 + HALO_SHAPED * leans))) * stain;
     let sun = clear_sun(i.world, geo, i.view_z);
     let l = normalize(g.sun_dir.xyz);
     let room = clear_room(i.world, geo, r, inside);

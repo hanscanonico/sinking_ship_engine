@@ -146,6 +146,13 @@ fn structure() -> ShipStructure {
             Vec3::new(-5.0, -4.0, 4.0),
             Vec3::new(2.0, 1.0, 0.0),
         ),
+        opening(
+            "stair",
+            OpeningKind::Stairwell,
+            &["hold", "aft"],
+            Vec3::new(-8.0, 0.0, 0.0),
+            Vec3::new(2.0, 0.0, 2.0),
+        ),
     ];
     made
 }
@@ -159,6 +166,11 @@ fn flow_sim(
     props: Vec<ShipProp>,
     sky: f64,
 ) -> MatchSim {
+    flowing_sim(seats, depths, vec![door, gash, sky, 0.0], props)
+}
+
+/// Flows through door, gash, sky and stair in m³/s.
+fn flowing_sim(seats: i32, depths: Vec3, flows: Vec<f64>, props: Vec<ShipProp>) -> MatchSim {
     let mut layout = if props.is_empty() {
         deck::layout("flat_deck")
     } else {
@@ -186,8 +198,10 @@ fn flow_sim(
                 base: schedule(),
                 cells: Arc::new(CellMap::new(Arc::clone(&built))),
                 levels: levels.clone(),
-                names: vec!["door".into(), "gash".into(), "sky_door".into()],
-                flows: vec![door, gash, sky],
+                names: ["door", "gash", "sky_door", "stair"]
+                    .map(String::from)
+                    .into(),
+                flows: flows.clone(),
             }))
         },
     ));
@@ -239,6 +253,29 @@ fn an_idle_swimmer_upstream_of_a_doorway_drifts_toward_it_faster_nearer() {
         Vec2::new(-1.5, 0.0),
         "with no flow it stays put"
     );
+}
+
+#[test]
+fn a_swimmer_leaves_a_stairs_hole_the_water_falls_through() {
+    let depths = Vec3::new(2.4, 0.0, 1.0);
+    let drains = vec![0.0, 0.0, 0.0, 16.0];
+    let mut sim = flowing_sim(2, depths, drains, Vec::new());
+    swim(&mut sim, 0, Vec3::new(-7.05, 0.0, 0.0));
+    swim(&mut sim, 1, Vec3::new(-10.5, 0.0, 0.0));
+    let away = sims::frame(0, Vec2::new(1.0, 0.0), 0, f64::NAN);
+    let mut farthest = -7.05;
+    for _ in 0..Ticks::RATE {
+        sims::step(&mut sim, Some(&sims::frames(&[away, idle(1)])), 1);
+        let x = sim.state.seats[0].pos.x;
+        assert!(
+            x >= farthest,
+            "thrown back over its edge: {farthest} to {x}"
+        );
+        farthest = x;
+    }
+    assert!(farthest > -6.3, "held at its edge: {farthest}");
+    let drawn = sim.state.seats[1].pos.x;
+    assert!(drawn > -10.2, "still drawn toward it, idle: {drawn}");
 }
 
 #[test]

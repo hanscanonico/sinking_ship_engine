@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use common::golden_text::{self, number, numbers, same, words};
-use common::{deck, flooding, sha256};
+use common::{deck, flooding, matches, sha256};
 use sim::shared::Shared;
 use sim::sim_math::SimMath;
 use sim::sinking::must_sink::{Choice, MustSink};
@@ -87,7 +87,7 @@ impl Ran {
             .or_else(|| scenario_name.strip_suffix("_open_sea"))
             .expect("a ship's scenario");
         let sea = Arc::new(flooding::sea());
-        let rules = Arc::new(deck::rules());
+        let rules = Arc::new(matches::reference_rules());
         let layout = Arc::new(deck::layout(ship));
         let structure = Arc::clone(layout.structure.as_ref().expect("her structure"));
         let scenario = Arc::new(common::sinking::scenario(scenario_name));

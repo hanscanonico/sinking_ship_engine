@@ -22,7 +22,7 @@ code, data, ADRs and commits in them, and add a word there when a change settles
   films; ADR 0290), and a `--replay` takes no place (ADR 0244): a run that finds the owner
   playing, or another run on, goes unseen (no window shown, no sound, no pad or cursor taken,
   low priority while the owner plays, ADR 0349) and says `beside …` on its first line and in its log; a fourth, or one
-  there is no memory for (6.5 GB on the Titanic, 3.5 on another ship, ADR 0346), ends with exit 3,
+  there is no memory for (6.5 GB on the Titanic, 3.5 on another ship, and 3 to spare, ADR 0346), ends with exit 3,
   saying why (`--wait S` looks again for S seconds first, ADR 0313). A run beside another proves what happens and what is drawn, never how long
   a frame took: what is timed (frame times, `PROFILE=1`, slow frames, a bench) is run with
   `--alone`, which ends with exit 3 unless the GPU is its own. `--unseen` hides any run.
