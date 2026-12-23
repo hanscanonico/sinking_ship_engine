@@ -415,7 +415,12 @@ _Avoid_: wakes (the sea's own), waves (the sea's), water simulation
 **Veil**:
 The foam on her water: a sheet full of bubbles, torn by holes, whole on crests and gone where her
 water is calm.
-_Avoid_: froth, suds, scum (the line at a still edge)
+_Avoid_: froth (it flies), suds, scum (the line at a still edge)
+
+**Froth**:
+White lumps torn off her water and thrown into the air, where it strikes a wall or a white crest
+breaks; gone as they land.
+_Avoid_: foam (it lies on the water), spray, clots
 
 **Pour**:
 Water falling through an opening from a higher space to a lower.
