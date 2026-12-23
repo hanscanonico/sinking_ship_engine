@@ -502,6 +502,10 @@ const STREAK_LOST: f32 = 0.003;
 const FAST_FLATTER: f32 = 0.4;
 const FAST_FINER: f32 = 1.2;
 const FAST_LOST: f32 = 0.0002;
+// Deep fast water breaks smaller yet, by its depth (m); over a floor that is a comb's lines.
+const DEEP_FINER: f32 = 1.6;
+const DEEP_LOST: f32 = 0.0028;
+const DEEP_FROM: vec2<f32> = vec2<f32>(0.2, 0.45);
 // The share of its bending left out: what is seen through fine fast ripples would be torn apart.
 const FAST_STEADY: f32 = 0.6;
 const FIELD_CALM: f32 = 0.35;
@@ -1041,9 +1045,10 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
         // Beaten water is rough all over: without it, waves near the eye are poured glass.
         let rough = 1.0 + own.holds * (RIPPLE_ROUGH + RIPPLE_ROUGHER * clamp(i.uv.y, 0.0, 1.0));
         let short = len * FINE_LENGTH * finer;
-        let fine = water_ripples(wandered(p, t, short), t, short, finer * rough * FINE_STEEP * (0.25 + patches + FAST_FINER * fast), FINE_SOFTER, foot);
+        let deeply = own.holds * smoothstep(DEEP_FROM.x, DEEP_FROM.y, i.uv1.y * RIPPLE_DEEP);
+        let fine = water_ripples(wandered(p, t, short), t, short, finer * rough * FINE_STEEP * (0.25 + patches + (FAST_FINER + DEEP_FINER * deeply) * fast), FINE_SOFTER, foot);
         slope += fine.slope;
-        f.lost += fine.lost + FAST_LOST * fast;
+        f.lost += fine.lost + (FAST_LOST + DEEP_LOST * deeply) * fast;
         f.steady = FAST_STEADY * fast;
         if (fast > 0.01) {
             let way = flow / max(speed, 1e-4);
