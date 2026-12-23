@@ -564,6 +564,19 @@ const MILK: vec3<f32> = vec3<f32>(0.34, 0.46, 0.42);
 const MILK_MOST: f32 = 0.24;
 const MILK_DEEP: f32 = 0.04;
 const MILK_SOFT: f32 = 3.0;
+// Air all through beaten water: what it hides a metre, its hue, from what stir, m/s and metres.
+const AIR_HIDES: f32 = 2.6;
+const AIR_SPARES: f32 = 0.9;
+const AIR_HUE: vec3<f32> = vec3<f32>(0.032, 0.054, 0.049);
+const AIR_BEATEN: vec2<f32> = vec2<f32>(0.2, 0.9);
+const AIR_FAST: vec2<f32> = vec2<f32>(0.4, 2.0);
+const AIR_DEEP: vec2<f32> = vec2<f32>(0.06, 0.2);
+// Metres its thicker drifts are across, and how far they part from its mean: more is holes.
+const AIR_DRIFTS: f32 = 0.6;
+const AIR_UNEVEN: f32 = 0.45;
+// Its share where no foam lies over it, and how far a wave's lean shades it.
+const AIR_BARE: f32 = 0.45;
+const AIR_SHAPED: f32 = 0.7;
 // Its leading edge: how deep it is whole (m), how ragged, and the scum left of still water's.
 const FIELD_EDGE: f32 = 0.012;
 const LIP_LIGHT: f32 = 0.08;
@@ -620,6 +633,8 @@ struct Face {
     // Its foam's tone, and the share of air in the water under it.
     tone: f32,
     milk: f32,
+    // How full of air all of it is, 0 to 1.
+    air: f32,
     // What its foam's relief adds to its normal: light on it, not the view through the water.
     bump: vec3<f32>,
     // The share of its bending the view through it is spared, 0 unless set.
@@ -1055,6 +1070,13 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
             f.milk = mix(f.milk, lace.milk, own.holds);
             f.bump = mix(f.bump, lace.bump, own.holds);
         }
+        let deep = smoothstep(AIR_DEEP.x, AIR_DEEP.y, i.uv1.y * RIPPLE_DEEP);
+        // Its foam as the mesh has it, smooth: by the foam's picture it has holes, as smoke has.
+        f.air = deep * smoothstep(AIR_BEATEN.x, AIR_BEATEN.y, i.uv.y) * smoothstep(AIR_FAST.x, AIR_FAST.y, speed) * mix(AIR_BARE, 1.0, saturate(i.uv.x));
+        if (f.air > 0.0) {
+            let drifts = cloud_noise(q0 / AIR_DRIFTS) * w0 + cloud_noise(q1 / AIR_DRIFTS) * w1;
+            f.air *= mix(1.0 - AIR_UNEVEN, 1.0 + AIR_UNEVEN, smoothstep(0.25, 0.75, drifts));
+        }
         return f;
     }
 
@@ -1296,9 +1318,12 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     // Silt lies up to the wall itself: by the few centimetres looked through there it fades into it.
     let murky = smoothstep(STAINS.x, STAINS.y, absorb.g);
     let stands = dot(touch.xyz, touch.xyz) * (1.0 - smoothstep(0.5, 0.8, abs(touch.y)));
-    let walled = murky * stands * (1.0 - smoothstep(0.5 * TOUCH_SEEN, 0.95 * TOUCH_SEEN, distance(i.world, straight.xyz)));
+    let walled = max(murky, smoothstep(0.0, 0.5, face.air)) * stands * (1.0 - smoothstep(0.5 * TOUCH_SEEN, 0.95 * TOUCH_SEEN, distance(i.world, straight.xyz)));
     thick += SILT_AT_WALLS * walled;
-    let through = exp(-absorb * thick);
+    var hides = AIR_HIDES * face.air;
+    // Whoever is in it is still to be seen, whatever it hides of the floor.
+    if (hides > 0.0 && behind.w > 0.5) { hides *= 1.0 - AIR_SPARES * water_body(behind.xyz); }
+    let through = exp(-(absorb + hides) * thick);
 
     // Murk blur over the metres the water scatters, at its distance (focal length as pbr.wgsl's).
     let focal = length(vec3<f32>(g.view_proj[0].y, g.view_proj[1].y, g.view_proj[2].y));
@@ -1353,7 +1378,9 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let eyeward = normalize(cross(geo, across) + across * MURK_ASIDE + vec3<f32>(1e-6, 0.0, 0.0));
     let hugs = walled * exp(-max(dot(i.world - straight.xyz, touch.xyz), 0.0) / SHADE_AT_WALLS.x);
     let shaped = (1.0 - SHADE_AT_WALLS.y * hugs) * (1.0 + murky * clamp(MURK_SHAPES * nv * dot(n - geo, eyeward), -MURK_SHAPED.x, MURK_SHAPED.y));
-    let body = scatter * shaped * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief) + MILK * milk) * stain;
+    let airy = hides / (hides + absorb.g + 1e-4);
+    let leant = 1.0 + airy * clamp(MURK_SHAPES * nv * dot(n - geo, eyeward), -AIR_SHAPED, AIR_SHAPED);
+    let body = mix(scatter, AIR_HUE, airy) * (shaped * leant) * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief) + MILK * milk) * stain;
     let sun = clear_sun(i.world, geo, i.view_z);
     let l = normalize(g.sun_dir.xyz);
     let room = clear_room(i.world, geo, r, inside);

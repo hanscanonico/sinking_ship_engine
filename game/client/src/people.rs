@@ -1077,6 +1077,11 @@ impl People {
             })
             .collect();
         r.set_water_rings(&rings);
+        let others = self.walkers.iter().filter(|w| !w.own && w.depth > 0.0);
+        let mut others: Vec<&Walker> = others.collect();
+        others.sort_by(|a, b| a.distance.total_cmp(&b.distance));
+        let feet: Vec<Vec3> = others.iter().map(|walker| walker.feet).collect();
+        r.set_water_bodies(&feet);
         let off = |at: Vec3| at.distance_squared(eye);
         let mut stirs = self.wet.stirs(&self.walkers);
         stirs.sort_by(|a, b| off(a.at).total_cmp(&off(b.at)));

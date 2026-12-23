@@ -1,6 +1,6 @@
 # 0350 — The water in her machinery spaces is fouled, and a wader's legs push it harder
 
-Status: accepted (2026-12-22); revised by 0353 (its colour); revises 0223 in those rooms, extends 0312
+Status: accepted (2026-12-22); revised by 0353 (its colour), revised by 0378 (its clear rooms, while their water is beaten); revises 0223 in those rooms, extends 0312
 
 Summary: The water in her machinery spaces is fouled, and a wader's legs push it harder: brown with oil and rust in cells of kind `Machinery` (`inner_water::fouled`), in the running water, the sheets and round an eye under it, thinner there so a man is still seen; all other rooms stay clear, as a swimmer was lost in a fouled corridor; legs 16 cm wide pushing 1.6 times as hard; 27 of 32 blind
 
