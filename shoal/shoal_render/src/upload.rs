@@ -12,6 +12,16 @@ use crate::{
 /// Every mesh buffer can be written again (`update_mesh`).
 const MESH_USAGE: wgpu::BufferUsages = wgpu::BufferUsages::COPY_DST;
 
+/// The queue keeps a copy of all it is given till the GPU has it: a ship at once was 1.4 GB.
+const STAGED_MOST: u64 = 64 << 20;
+
+/// What the queue was given since its copies were last sent off.
+#[derive(Default)]
+pub(crate) struct Staged {
+    bytes: u64,
+    sent: Option<wgpu::SubmissionIndex>,
+}
+
 /// Added between `record_added` and `take_added`, to free together as a ship's dressing is.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Added {
@@ -210,6 +220,7 @@ impl Renderer {
             }
         }
         let (gpu, pooled) = self.mesh_buffers(vertices, &all, parts.len() as u32);
+        self.staged(std::mem::size_of_val(vertices) + all.len() * 4);
         let mut handles = Vec::with_capacity(parts.len());
         for (k, (part, (camera, depth))) in parts.iter().zip(made).enumerate() {
             let chain = camera.chain(|l| gpu.first_index + at[k][0][l]);
@@ -244,6 +255,23 @@ impl Renderer {
             handles.push(MeshHandle::of(slot));
         }
         handles
+    }
+
+    /// Past `STAGED_MOST` the copies go to the GPU now, once it has those sent before.
+    fn staged(&mut self, bytes: usize) {
+        self.staged.bytes += bytes as u64;
+        if self.staged.bytes < STAGED_MOST {
+            return;
+        }
+        if let Some(sent) = self.staged.sent.take() {
+            // An error is the device's, told by its own callbacks (`gpu::watch`).
+            let _ = self.ctx.device.poll(wgpu::PollType::Wait {
+                submission_index: Some(sent),
+                timeout: None,
+            });
+        }
+        self.staged.sent = self.ctx.queue.submit([]);
+        self.staged.bytes = 0;
     }
 
     /// A place in the pool when it is on and they are not empty, else buffers of their own.
@@ -542,6 +570,7 @@ impl Renderer {
                 },
             );
         }
+        self.staged(mips.iter().map(|level| level.len()).sum());
         let view = texture.create_view(&Default::default());
         TextureHandle::of(self.tables.textures.insert(GpuTexture { view }))
     }
@@ -602,6 +631,7 @@ impl Renderer {
                 },
             );
         }
+        self.staged(mips.iter().map(|(_, _, level)| level.len()).sum());
         let view = texture.create_view(&Default::default());
         TextureHandle::of(self.tables.textures.insert(GpuTexture { view }))
     }

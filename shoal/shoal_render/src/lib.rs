@@ -422,6 +422,7 @@ pub struct Renderer {
     /// For meshes added from now on.
     lod_levels: bool,
     lod_reorder: bool,
+    staged: upload::Staged,
     /// A frame drawing the same (material, mesh) items in the same order reuses the order.
     order_cache: (u64, Vec<u32>),
     scratch: batch::Scratch,
@@ -782,6 +783,7 @@ impl Renderer {
             lod: config.lod,
             lod_levels: config.lod_levels,
             lod_reorder: config.lod_reorder,
+            staged: upload::Staged::default(),
             jobs,
             air,
             ocean_gpu,
