@@ -36,7 +36,8 @@ pub fn picture() -> Vec<[u8; 4]> {
             let lean = Vec2::new(-rise.x, rise.y) * 2.0;
             let lean = lean / (1.0 + lean.length());
             let thick = lerp(0.3, 0.95, smoothstep(0.1, 0.9, here));
-            pixels.push(wet(lean, thick, smoothstep(0.0, 0.8, here)));
+            // Soft to its edge: white is many of them, not one cut out.
+            pixels.push(wet(lean, thick, smoothstep(0.0, 1.5, here)));
         }
     }
     pixels

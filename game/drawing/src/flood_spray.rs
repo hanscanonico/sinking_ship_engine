@@ -43,15 +43,15 @@ const RISES: [f32; 2] = [2.6, 3.8];
 /// Metres a bead is wide, many small and few large.
 const BEAD: [f32; 2] = [0.0028, 0.012];
 /// Metres a lump of froth is wide, and its share of a bead's rise off the hardest blow.
-const LUMP: [f32; 2] = [0.009, 0.06];
+const LUMP: [f32; 2] = [0.006, 0.07];
 /// To a bead, where all is white.
-const LUMPS: usize = 8;
-const LUMPS_MOST: usize = 9000;
+const LUMPS: usize = 12;
+const LUMPS_MOST: usize = 12000;
 const LUMP_RISES: f32 = 1.15;
 /// Metres under the field's level it leaves from: the ripples drawn may lie that far below it.
 const LUMP_FROM: f32 = 0.025;
 /// Its cover, the largest's share of it, and the share of its life it is whole for.
-const LUMP_WHITE: f32 = 0.55;
+const LUMP_WHITE: f32 = 0.7;
 const LUMP_LARGE: f32 = 0.7;
 const LUMP_GOES: f32 = 0.6;
 /// Seconds of its way it is drawn out over, and m/s each goes aside: all one way, they are a comb.
@@ -59,10 +59,18 @@ const LUMP_STREAK: f32 = 0.016;
 const LUMP_ASIDE: f32 = 1.6;
 /// Metres from the eye over which it comes to its whole cover: nearer, each is a flake of its own.
 const LUMP_NEAR: [f32; 2] = [0.7, 2.1];
+/// Torn sheets and puffs of mist to a bead, where all is white, and metres each is wide.
+const SHEETS: f32 = 0.3;
+const SHEET: [f32; 2] = [0.07, 0.26];
+const SHEETS_MOST: usize = 400;
+const PUFFS: f32 = 0.09;
+const PUFF: [f32; 2] = [0.14, 0.42];
+const PUFFS_MOST: usize = 300;
 /// Seconds of its way a bead is drawn out over.
 const STREAK: f32 = 0.006;
 /// Linear, strength as alpha.
 const DROP: Vec4 = Vec4::new(0.93, 0.96, 0.98, 1.0);
+const HAZE: Vec4 = Vec4::new(0.9, 0.94, 0.96, 0.17);
 
 /// A column throwing water, in whichever space `to` took it to.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -239,6 +247,9 @@ pub struct FloodSpray {
     beads: ParticleSystem,
     /// The white of what breaks: without it the drops fly off water that never tore.
     lumps: ParticleSystem,
+    /// What the lumps tear from, and what hangs after them.
+    sheets: ParticleSystem,
+    puffs: ParticleSystem,
     clumps: Vec<Clump>,
     random: Draws,
     eye: Vec3,
@@ -259,9 +270,17 @@ impl FloodSpray {
             velocity_scale: LUMP_STREAK,
             length_scale: 1.0,
         };
+        let mut sheets = wet_bodies::settings(seed ^ 0x5EE7, System::WaterInside);
+        sheets.max_particles = SHEETS_MOST;
+        let mut puffs = System::MistInside.settings(seed ^ 0x3157);
+        puffs.max_particles = PUFFS_MOST;
+        // No wind blows in her rooms.
+        puffs.force_over_lifetime = None;
         FloodSpray {
             beads: ParticleSystem::new(beads),
             lumps: ParticleSystem::new(lumps),
+            sheets: ParticleSystem::new(sheets),
+            puffs: ParticleSystem::new(puffs),
             clumps: Vec::new(),
             random: Draws::new(seed ^ 0x9A11),
             eye: Vec3::ZERO,
@@ -271,11 +290,14 @@ impl FloodSpray {
     pub fn clear(&mut self) {
         self.beads.clear();
         self.lumps.clear();
+        self.sheets.clear();
+        self.puffs.clear();
         self.clumps.clear();
     }
 
     pub fn count(&self) -> usize {
-        self.beads.count() + self.lumps.count()
+        let grains = [&self.beads, &self.lumps, &self.sheets, &self.puffs];
+        grains.into_iter().map(ParticleSystem::count).sum()
     }
 
     /// `bursts` in the world.
@@ -283,6 +305,8 @@ impl FloodSpray {
         self.eye = eye;
         self.beads.advance(seconds);
         self.lumps.advance(seconds);
+        self.sheets.advance(seconds);
+        self.puffs.advance(seconds);
         for burst in bursts {
             let near = 1.0 - (burst.at.distance(eye) / (NEAR * 1.5)).powi(2);
             // Squared: most of a torrent only runs, and its worst places burst.
@@ -357,6 +381,25 @@ impl FloodSpray {
                 rotation: Some(share() * 360.0),
                 seed: None,
             });
+            let thrown = Grain {
+                position: from - clump.up * LUMP_FROM,
+                velocity: clump.up * (up * clump.heaves * 0.9) + clump.way + fans * 0.5 + strays,
+                size: lerp(SHEET[0], SHEET[1], share().powi(2)),
+                life: (2.0 * up * clump.heaves / GRAVITY).clamp(0.12, 0.7),
+                rotation: Some(share() * 360.0),
+                seed: None,
+            };
+            if share() < SHEETS * clump.froth {
+                self.sheets.emit_one(thrown);
+            }
+            if share() < PUFFS * clump.froth {
+                self.puffs.emit_one(Grain {
+                    velocity: thrown.velocity * 0.45,
+                    size: lerp(PUFF[0], PUFF[1], share()),
+                    life: lerp(0.35, 0.8, share()),
+                    ..thrown
+                });
+            }
             for _ in 0..LUMPS {
                 if share() >= clump.froth {
                     continue;
@@ -381,6 +424,14 @@ impl FloodSpray {
     }
 
     pub fn sprites(&self, out: &mut Vec<Sprite>) {
+        for (grains, look, colour) in [
+            (&self.puffs, SpriteLook::Mist, HAZE),
+            (&self.sheets, SpriteLook::Splash, DROP),
+        ] {
+            let settings = grains.settings();
+            let grains = grains.particles().iter();
+            out.extend(grains.map(|g| Sprite::of(g, settings, None, None, colour, look, true)));
+        }
         let settings = self.lumps.settings();
         out.extend(self.lumps.particles().iter().map(|g| {
             // Whole to its end, or large and alone, a lump is a snowflake.
