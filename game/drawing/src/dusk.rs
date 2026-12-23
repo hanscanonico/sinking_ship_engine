@@ -84,7 +84,7 @@ pub(crate) const NIGHT_PURKINJE: f32 = 0.5;
 /// Lumens a metre of her length: the Titanic's 16 cp lamps, a tenth out through her glass.
 pub const GLOW_LUMENS: f32 = 600.0;
 /// Square metres of deck a metre of the Titanic carries: less floor glows less (ADR 0099).
-pub const GLOW_FLOOR: f32 = 187.4;
+pub const GLOW_FLOOR: f32 = 187.3;
 /// Metres, about half her beam.
 pub const GLOW_REACH: f32 = 8.0;
 

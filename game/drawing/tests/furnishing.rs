@@ -3,6 +3,7 @@
 use crate::common;
 
 use drawing::furnishing;
+use drawing::furniture_fittings;
 use drawing::furniture_kind::FurnitureKind;
 use drawing::room_furniture::{self, FURNITURE_HEIGHT};
 use sim::brawl_rules::BrawlRules;
@@ -71,6 +72,25 @@ fn every_plan_finds_room_for_its_pieces() {
         (FurnitureKind::GymCycle, 2),
         (FurnitureKind::GymHorse, 2),
         (FurnitureKind::BarberChair, 4),
+        (FurnitureKind::Bunk, 200),
+        (FurnitureKind::StoreRack, 80),
+        (FurnitureKind::BarCounter, 5),
+        (FurnitureKind::CoatRack, 6),
+        (FurnitureKind::Wardrobe, 15),
+        (FurnitureKind::WorkBench, 8),
+        (FurnitureKind::Sink, 30),
+        (FurnitureKind::PrintingPress, 1),
+        (FurnitureKind::TypeCabinet, 1),
+        (FurnitureKind::DryingHorse, 10),
+        (FurnitureKind::Hamper, 6),
+        (FurnitureKind::AshHoist, 3),
+        (FurnitureKind::KnifeCleaner, 2),
+        (FurnitureKind::Safe, 3),
+        (FurnitureKind::ButcherBlock, 1),
+        (FurnitureKind::PhotoBench, 1),
+        (FurnitureKind::Dynamo, 2),
+        (FurnitureKind::Pump, 4),
+        (FurnitureKind::Tank, 5),
     ] {
         let found = counts.get(kind.name()).copied().unwrap_or(0);
         assert!(
@@ -113,7 +133,65 @@ fn her_surgery_and_her_butchers_shop_are_furnished() {
             "writing_desk"
         ]
     );
-    assert_eq!(held(&layout, "butcher's shop"), ["counter"; 3]);
+    let butchers = ["butcher_block", "counter", "counter", "sink"];
+    assert_eq!(held(&layout, "butcher's shop"), butchers);
+}
+
+/// ADR 0412: each was four walls and a lamp, or three counters whatever its name.
+#[test]
+fn her_working_rooms_hold_what_they_are_named_for() {
+    let layout = common::ship("titanic");
+    for (room, wants) in [
+        ("saloon bar", &["bar_counter", "store_rack"][..]),
+        ("second-class smoking room bar", &["bar_counter"]),
+        ("cloak room", &["coat_rack", "counter"]),
+        ("printer's room", &["printing_press", "type_cabinet"]),
+        ("carpenter's shop", &["store_rack", "work_bench"]),
+        ("darkroom", &["photo_bench"]),
+        ("linen room, F deck aft of M", &["linen_shelves"]),
+        ("bar men's quarters, E deck", &["bunk"]),
+        ("knives", &["knife_cleaner"]),
+        ("lamp room", &["store_rack"]),
+    ] {
+        let holds = held(&layout, room);
+        for want in wants {
+            assert!(holds.contains(want), "{room} without a {want}: {holds:?}");
+        }
+    }
+}
+
+/// ADR 0412: 176 square metres of her firemen's quarters held six bunks along its walls.
+#[test]
+fn her_dormitories_are_filled_with_bunks_a_body_may_walk_between() {
+    let layout = common::ship("titanic");
+    let floor = -1.25;
+    let quarters = || {
+        layout
+            .rooms
+            .iter()
+            .filter(|room| room.name == "firemen's quarters" && room.floor_height == floor)
+    };
+    let bunks: Vec<&ShipBlocker> = furnished(&layout)
+        .into_iter()
+        .map(|(_, piece)| piece)
+        .filter(|piece| piece.name == "bunk" && piece.bottom == floor)
+        .filter(|piece| quarters().any(|room| room.area.encloses(piece.area)))
+        .collect();
+    assert!(bunks.len() >= 30, "{} bunks", bunks.len());
+    let aisle = rules().body_radius * 2.0;
+    for (at, bunk) in bunks.iter().enumerate() {
+        for other in &bunks[at + 1..] {
+            let gap = |low: f64, high: f64, from: f64, to: f64| (from - high).max(low - to);
+            let (a, b) = (bunk.area, other.area);
+            let x = gap(a.position.x, a.end().x, b.position.x, b.end().x);
+            let z = gap(a.position.y, a.end().y, b.position.y, b.end().y);
+            let apart = x.max(z);
+            assert!(
+                apart < 0.06 || apart > aisle,
+                "{a:?} and {b:?} are {apart:.2} m apart: no aisle"
+            );
+        }
+    }
 }
 
 /// ADR 0245.
@@ -121,9 +199,11 @@ fn her_surgery_and_her_butchers_shop_are_furnished() {
 fn her_offices_have_a_desk_and_its_chair() {
     let layout = common::ship("titanic");
     let one = ["chair", "writing_desk"];
-    for office in ["purser's office", "chart room", "Marconi room"] {
+    for office in ["chart room", "Marconi room"] {
         assert_eq!(held(&layout, office), one, "{office}");
     }
+    let pursers = held(&layout, "purser's office");
+    assert_eq!(pursers, ["chair", "safe", "writing_desk"]);
     let two = ["chair", "chair", "writing_desk", "writing_desk"];
     assert_eq!(held(&layout, "enquiry office"), two);
     assert!(held(&layout, "officers' mess")
@@ -184,9 +264,12 @@ fn each_piece_stands_on_a_floor_clear_of_every_other_box() {
     let layout = common::ship("titanic");
     let pieces = furnished(&layout);
     for &(index, piece) in &pieces {
+        let kind = FurnitureKind::named(&piece.name);
+        let made = kind.map_or(0.0, |kind| f64::from(furniture_fittings::made(kind).z));
         assert!(
-            piece.name == furnishing::PARTITION || piece.top - piece.bottom <= FURNITURE_HEIGHT,
-            "{index}: too tall"
+            kind.is_none() || piece.top - piece.bottom <= made.max(FURNITURE_HEIGHT) + 0.001,
+            "{index} ({}): taller than it is made",
+            piece.name
         );
         assert!(
             layout.rooms.iter().any(|room| {

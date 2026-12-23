@@ -6,7 +6,7 @@ use crate::room_kinds::{self, Says};
 use crate::room_sides::{self, Side};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
-use sim::ship_blocker::{BlockerShape, ShipBlocker};
+use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
@@ -208,10 +208,8 @@ pub fn deckhead(layout: &ShipLayout, point: Vec2, floor: f64) -> f64 {
 fn machines_in(layout: &ShipLayout, room: &ShipRoom, taken: &mut [bool]) -> Vec<usize> {
     let mut found = Vec::new();
     for (index, blocker) in layout.blockers.iter().enumerate() {
-        if blocker.shape == BlockerShape::Box
-            && !room_furniture::is_wall(blocker)
-            && !taken[index]
-            && blocker.top - blocker.bottom > FURNITURE_HEIGHT
+        if !taken[index]
+            && room_furniture::is_machine(blocker)
             && (blocker.bottom - room.floor_height).abs() < room_furniture::ON_FLOOR
             && room.area.has_point(blocker.area.get_center())
         {

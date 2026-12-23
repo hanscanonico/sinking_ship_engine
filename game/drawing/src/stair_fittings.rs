@@ -124,8 +124,10 @@ pub fn dress(fittings: &mut Fittings) {
             &[(TOP_RAIL, 1.0, iron), (MID_RAIL, 0.7, iron)]
         };
 
-        let inner = wide - 2.0 * WEB;
-        let treads = corner + across * WEB;
+        // Two flights side by side meet tread to tread: no stringer stands between them.
+        let webs = [false, true].map(|far| if shared(layout, ramp, far) { 0.0 } else { WEB });
+        let inner = wide - webs[0] - webs[1];
+        let treads = corner + across * webs[0];
         let deep = Vec3::new(inner, (going + LAP) / TREAD_DEEP, 1.0);
         for index in 0..count {
             let top = steps.top(index);
@@ -295,6 +297,12 @@ pub(crate) const RAIL_NEAR: f64 = 0.15;
 pub(crate) const RAIL_OVER_LEAST: f64 = 0.6;
 pub(crate) const RAIL_OVER_MOST: f64 = 1.6;
 
+/// A side rail cut off by the deck over it: how far its foot and its top hang over the slope.
+const HUNG_UNDER: std::ops::RangeInclusive<f64> = 0.3..=1.3;
+const HUNG_OVER_MOST: f64 = 2.2;
+/// Its rail stands as high as those beside it, which no deck cuts.
+const HUNG_RAIL: f64 = 1.4;
+
 /// Metres of rail under which a side is drawn none.
 pub(crate) const RAIL_LEAST: f32 = 0.4;
 
@@ -374,9 +382,15 @@ pub fn rail_ramp<'a>(layout: &'a ShipLayout, blocker: &ShipBlocker) -> Option<(&
         }
 
         let middle = area.get_center();
-        let over = blocker.top - ramp.height_at(middle.x, middle.y);
+        let slope = ramp.height_at(middle.x, middle.y);
+        let over = blocker.top - slope;
         if (RAIL_OVER_LEAST..=RAIL_OVER_MOST).contains(&over) {
             return Some((ramp, over));
+        }
+        // What her data names is drawn as that: a grand staircase's rails and spandrels.
+        let hung = over <= HUNG_OVER_MOST && HUNG_UNDER.contains(&(blocker.bottom - slope));
+        if hung && blocker.name.is_empty() {
+            return Some((ramp, HUNG_RAIL));
         }
     }
 

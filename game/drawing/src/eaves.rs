@@ -6,8 +6,10 @@ use crate::plan_grid::PlanGrid;
 use crate::room_space::RoomSpace;
 use crate::room_walls;
 use crate::room_walls::plan_of;
+use crate::stair_steps::is_deck;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
+use sim::ship_ramp::{RampAxis, ShipRamp};
 use sim::sinking::cell_map::CellMap;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
@@ -49,6 +51,8 @@ pub struct Eaves {
     round: HashMap<i32, Arc<Round>>,
     blockers: Option<PlanGrid<usize>>,
     decks: Option<PlanGrid<usize>>,
+    /// Her decks that climb: a level way out from under one comes up against it.
+    climbing: Vec<ShipRamp>,
 }
 
 impl Eaves {
@@ -58,7 +62,9 @@ impl Eaves {
         shell: Arc<HullShape>,
         rooms: Option<Arc<RoomSpace>>,
     ) -> Eaves {
+        let climbing = layout.ramps.iter().filter(|ramp| is_deck(ramp));
         Eaves {
+            climbing: climbing.cloned().collect(),
             layout,
             cells,
             shell,
@@ -104,6 +110,9 @@ impl Eaves {
             round.across_x(point.x)
         };
         if far > REACH && walled(&round, across, point, past) {
+            return false;
+        }
+        if self.climbing.iter().any(|deck| meets(deck, point, past)) {
             return false;
         }
         if far > PROMENADE_REACH && !self.roomless(point, way, far) {
@@ -309,6 +318,35 @@ pub fn over_sheer(shell: &HullShape, at: Vec3) -> bool {
         at.x.min(shell.stations[shell.stations.len() - 1])
             .max(shell.stations[0]);
     !shell.reaches(x, at.y, if at.z >= 0.0 { 1 } else { -1 })
+}
+
+/// Whether a level way passes through a climbing deck, where the deck is at its height.
+fn meets(deck: &ShipRamp, from: Vec3, to: Vec3) -> bool {
+    let (start, end) = (deck.start_height, deck.end_height);
+    let share = (from.y - start) / (end - start);
+    if !(0.0..=1.0).contains(&share) {
+        return false;
+    }
+    let (low, high) = (deck.area.position, deck.area.end());
+    let (at, a, b, aside, near, far) = match deck.axis {
+        RampAxis::X => (
+            low.x + (high.x - low.x) * share,
+            from.x,
+            to.x,
+            from.z,
+            low.y,
+            high.y,
+        ),
+        RampAxis::Z => (
+            low.y + (high.y - low.y) * share,
+            from.z,
+            to.z,
+            from.x,
+            low.x,
+            high.x,
+        ),
+    };
+    aside > near && aside < far && (a - at) * (b - at) < 0.0
 }
 
 /// Only the boxes across the way's line are asked: no other can stand on the way.

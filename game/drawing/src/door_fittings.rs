@@ -7,6 +7,7 @@ use crate::hinge_swing::{self, Hinge};
 use crate::paint::Finish;
 use crate::plan_grid::PlanGrid;
 use crate::room_kind::RoomKind;
+use crate::room_kinds::{self, Says};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
@@ -29,6 +30,7 @@ pub(crate) const WOOD_PIN_OUT: f32 = 0.012;
 pub(crate) const STEEL_LEAF: &str = "steel_leaf";
 pub(crate) const WOOD_LEAF: &str = "wood_leaf";
 pub(crate) const CASTING: &[&str] = &[STEEL_LEAF, WOOD_LEAF];
+pub const CURTAIN: &str = "door_curtain";
 
 pub const BAR: f32 = 0.15;
 pub const CORNER: f32 = 0.26;
@@ -49,6 +51,9 @@ pub const LOWEST: f64 = 1.7;
 pub(crate) const TALLEST: f64 = 2.2;
 
 const NEAR: f64 = 0.011;
+
+/// This far in from either jamb a doorway is open: the walls either side of it overlap by less.
+const IN_A_JAMB: f64 = 0.1;
 
 /// Furthest a side wall's face may stand back from the jamb for a leaf to rest on it.
 const SIDE_GAP: f64 = SWING_OFF;
@@ -73,6 +78,9 @@ const WINDOW_CLEAR: f64 = 0.35;
 
 /// Past where port_fittings sees a window's face as behind a leaf, its wall REACH off its middle.
 const WINDOW_WIDE: f64 = crate::port_fittings::REACH + WALL_THICK + 0.3;
+
+/// A ladder falling further than this, metres, goes down past the next deck.
+const TRUNK_DEEP: f64 = 5.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Kind {
@@ -190,7 +198,7 @@ pub fn doorways(layout: &ShipLayout) -> Vec<Doorway> {
             for &(_, over) in &fellows {
                 if same_line(first, over, along_x)
                     && over.bottom >= doorway.sill + LOWEST
-                    && over.bottom <= jambs_top + NEAR
+                    && over.bottom < jambs_top - NEAR
                     && start(over, along_x) < to - NEAR
                     && end(over, along_x) > from + NEAR
                 {
@@ -198,7 +206,7 @@ pub fn doorways(layout: &ShipLayout) -> Vec<Doorway> {
                 }
             }
             doorway.head = head;
-            if head.is_infinite() || head - doorway.sill < LOWEST {
+            if head.is_infinite() || head - doorway.sill < LOWEST || filled(layout, &doorway) {
                 continue;
             }
             doorway.kind = kind_of(layout, cells.as_ref(), &doorway);
@@ -206,6 +214,22 @@ pub fn doorways(layout: &ShipLayout) -> Vec<Doorway> {
         }
     }
     found
+}
+
+/// Whether a third wall or a casing stands in the gap between two: a leaf hung on plain panels.
+fn filled(layout: &ShipLayout, doorway: &Doorway) -> bool {
+    let breast = doorway.sill + LOWEST * 0.5;
+    let across = (doorway.low + doorway.high) * 0.5;
+    let middle = (doorway.from + doorway.to) * 0.5;
+    let along = [doorway.from + IN_A_JAMB, middle, doorway.to - IN_A_JAMB];
+    let points = along.map(|along| doorway.point(along, across, doorway.sill));
+    layout.blockers.iter().any(|b| {
+        b.shape == BlockerShape::Box
+            && b.name.is_empty()
+            && b.bottom < breast
+            && b.top > breast
+            && (points.iter()).any(|at| b.area.grow(NEAR).has_point(Vec2::new(at.x, at.z)))
+    })
 }
 
 /// How far a leaf stands open: folded back flat on its own wall, or square to it on a side wall.
@@ -249,8 +273,19 @@ pub struct Laid {
     pub open: Vec<Open>,
     /// Radians past square, for a leaf leant.
     pub lean: Vec<f32>,
+    /// The cloth of the curtain hung where no leaf has a wall to lie against (ADR 0412).
+    pub curtains: Vec<Option<Finish>>,
     pub leaves: Vec<Rect2>,
     pub leaves_at: Vec<f64>,
+}
+
+impl Laid {
+    /// With a leaf, a curtain, or her own watertight door.
+    pub fn is_hung(&self, at: usize) -> bool {
+        self.faces[at] >= 0
+            || self.curtains[at].is_some()
+            || self.doorways[at].kind == Kind::Watertight
+    }
 }
 
 /// None where the kit has no frames.
@@ -277,6 +312,7 @@ fn lay_as(fittings: &Fittings, leaning: bool) -> Option<Laid> {
         at_from: vec![false; count],
         open: vec![Open::Back; count],
         lean: vec![0.0; count],
+        curtains: vec![None; count],
         ..Laid::default()
     };
     let standing = Standing::new(layout);
@@ -308,7 +344,46 @@ fn lay_as(fittings: &Fittings, leaning: bool) -> Option<Laid> {
             give_way(fittings, &mut laid, first, &leant);
         }
     }
+    if kit.has(CURTAIN) {
+        for at in 0..count {
+            if laid.faces[at] < 0 {
+                laid.curtains[at] = curtain(fittings, &laid.doorways[at]);
+            }
+        }
+    }
     Some(laid)
+}
+
+/// What a leafless doorway is curtained with, if a body shuts itself into a room beside it.
+fn curtain(fittings: &Fittings, doorway: &Doorway) -> Option<Finish> {
+    if doorway.kind != Kind::Wood {
+        return None;
+    }
+    let layout = fittings.layout();
+    let kinds = fittings.survey().kinds();
+    let beside = [doorway.low - 0.3, doorway.high + 0.3];
+    let shut: Vec<usize> = beside
+        .iter()
+        .filter_map(|&across| room_at(layout, doorway, across))
+        .filter(|&room| room_kinds::wants_a_door(&layout.rooms[room], kinds[room]))
+        .collect();
+    let says = |what: Says| {
+        let mut rooms = shut.iter().map(|&room| &layout.rooms[room]);
+        rooms.any(|room| room_kinds::says(&room.name, what))
+    };
+    if shut.is_empty() {
+        return None;
+    }
+    let washed = |&room: &usize| matches!(kinds[room], RoomKind::Bath | RoomKind::Service);
+    Some(if shut.iter().any(washed) {
+        Finish::Linen
+    } else if says(Says::FirstClass) || says(Says::Parlour) {
+        Finish::Upholstery
+    } else if says(Says::SecondClass) || says(Says::Officers) {
+        Finish::Baize
+    } else {
+        Finish::Serge
+    })
 }
 
 pub fn dress(fittings: &mut Fittings) {
@@ -409,7 +484,33 @@ pub(crate) fn dress_run(fittings: &mut Fittings, laid: &Laid, first: usize, end:
             let open = (laid.open[at], laid.lean[at]);
             set_leaves(fittings, doorway, door, side, at_from, open);
         }
+        if let Some(cloth) = laid.curtains[at] {
+            hang_curtain(fittings, doorway, door, cloth);
+        }
     }
+}
+
+/// Drawn back to the jamb with the less wall beside it, in the wall's own thickness.
+fn hang_curtain(fittings: &mut Fittings, doorway: &Doorway, door: f32, cloth: Finish) {
+    let (jamb, into) = if doorway.before <= doorway.after {
+        (doorway.from, 1.0)
+    } else {
+        (doorway.to, -1.0)
+    };
+    let across = (doorway.low + doorway.high) * 0.5;
+    let foot = axes::point(doorway.point(jamb, across, doorway.sill));
+    let along = axes::point(doorway.point(into, 0.0, 0.0));
+    let scale = GVec3::new(doorway.width() as f32 / WIDE, 1.0, door / HIGH);
+    let inside = fittings.inside(foot + along * (WIDE * 0.5) + GVec3::Y);
+    fittings.add_coated(
+        CURTAIN,
+        stand_scaled(foot, along, along.cross(GVec3::Y), GVec3::Y, scale),
+        inside,
+        Coats {
+            covered: Some(cloth),
+            ..Coats::default()
+        },
+    );
 }
 
 /// The steel frame: `ways` is from, to, along, outward and up.
@@ -653,25 +754,27 @@ fn leans_into(fittings: &Fittings, doorway: &Doorway, side: i32) -> bool {
     } else {
         doorway.high + 0.3
     };
-    let at = doorway.point((doorway.from + doorway.to) * 0.5, across, doorway.sill);
     let kinds = fittings.survey().kinds();
-    let mut rooms = fittings.layout().rooms.iter();
-    rooms
-        .position(|room| {
-            (room.floor_height - doorway.sill).abs() < 0.05
-                && room.area.has_point(Vec2::new(at.x, at.z))
-        })
-        .is_some_and(|room| {
-            matches!(
-                kinds[room],
-                RoomKind::Cabin
-                    | RoomKind::Bath
-                    | RoomKind::Berths
-                    | RoomKind::Service
-                    | RoomKind::Steerage
-                    | RoomKind::Hold
-            )
-        })
+    room_at(fittings.layout(), doorway, across).is_some_and(|room| {
+        matches!(
+            kinds[room],
+            RoomKind::Cabin
+                | RoomKind::Bath
+                | RoomKind::Berths
+                | RoomKind::Service
+                | RoomKind::Steerage
+                | RoomKind::Hold
+        )
+    })
+}
+
+/// The room on a doorway's sill, `across` its wall's plan from the doorway's middle.
+fn room_at(layout: &ShipLayout, doorway: &Doorway, across: f64) -> Option<usize> {
+    let at = doorway.point((doorway.from + doorway.to) * 0.5, across, doorway.sill);
+    layout.rooms.iter().position(|room| {
+        (room.floor_height - doorway.sill).abs() < 0.05
+            && room.area.has_point(Vec2::new(at.x, at.z))
+    })
 }
 
 /// Where a leaf leant would lie and how far past square; None with no side wall it may rest on.
@@ -788,19 +891,12 @@ fn inward_first(fittings: &Fittings, doorway: &Doorway) -> [i32; 2] {
     let layout = fittings.layout();
     let kinds = fittings.survey().kinds();
     let passage = |across: f64| {
-        let at = doorway.point((doorway.from + doorway.to) * 0.5, across, doorway.sill);
-        let mut rooms = layout.rooms.iter();
-        rooms
-            .position(|room| {
-                (room.floor_height - doorway.sill).abs() < 0.05
-                    && room.area.has_point(Vec2::new(at.x, at.z))
-            })
-            .is_some_and(|room| {
-                matches!(
-                    kinds[room],
-                    RoomKind::Passage | RoomKind::FirstCorridor | RoomKind::Staircase
-                )
-            })
+        room_at(layout, doorway, across).is_some_and(|room| {
+            matches!(
+                kinds[room],
+                RoomKind::Passage | RoomKind::FirstCorridor | RoomKind::Staircase
+            )
+        })
     };
     if passage(doorway.low - 0.3) && !passage(doorway.high + 0.3) {
         [1, 0]
@@ -1184,7 +1280,16 @@ fn kind_of(layout: &ShipLayout, cells: Option<&CellMap>, doorway: &Doorway) -> K
                 && crate::room_kinds::says(&room.name, crate::room_kinds::Says::Stateroom)
         })
     };
-    if lived || sides.iter().any(cabin) {
+    // A casing's, at the head of a ladder up from her boiler rooms (ADR 0412).
+    let trunk = sides.iter().any(|&side| {
+        let at = doorway.point(middle, side, doorway.sill);
+        layout.ramps.iter().any(|ramp| {
+            ramp.area.has_point(Vec2::new(at.x, at.z))
+                && (doorway.sill - ramp.height_at(at.x, at.z)).abs() < 0.5
+                && doorway.sill - ramp.base() > TRUNK_DEEP
+        })
+    });
+    if !trunk && (lived || sides.iter().any(cabin)) {
         Kind::Wood
     } else {
         Kind::Steel
@@ -1330,11 +1435,25 @@ mod tests {
         let found = doorways(&gap_with(vec![lintel]));
         assert_eq!(found.len(), 1, "a doorway under its lintel");
         assert!((found[0].head - 2.1).abs() < 1e-9);
-        let above = wall(0.0, 5.1, 5.5, 8.25);
-        assert!(
-            doorways(&gap_with(vec![above])).is_empty(),
-            "a gap open to its deckhead is a passage, whatever stands in line over the deck"
-        );
+        for from in [2.75, 5.5] {
+            let above = wall(0.0, 5.1, from, from + 2.75);
+            assert!(
+                doorways(&gap_with(vec![above])).is_empty(),
+                "a gap open to its deckhead is a passage, whatever stands in line over the deck"
+            );
+        }
+    }
+
+    /// Forty-five of the Titanic's frames stood about a wall, some with a leaf (ADR 0412).
+    #[test]
+    fn a_gap_a_third_wall_fills_is_no_doorway_and_one_it_fills_in_part_is() {
+        let behind = |from: f64, long: f64| {
+            let mut third = wall(from, long, 0.0, 2.75);
+            third.area.position.y += third.area.size.y * 0.5;
+            gap_with(vec![wall(2.0, 1.1, 2.1, 2.75), third])
+        };
+        assert!(doorways(&behind(1.5, 2.1)).is_empty(), "plain wall");
+        assert_eq!(doorways(&behind(1.0, 1.0)).len(), 1, "a wall beside it");
     }
 
     /// The gap's doorway (x 2.0 to 3.1) with a side wall so far past its To jamb, into +z.

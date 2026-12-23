@@ -2,13 +2,17 @@
 
 use crate::common;
 
+use drawing::door_fittings::{self, Doorway};
 use drawing::room_check::{self, Finding, Rule};
 use sim::brawl_rules::BrawlRules;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
+use sim::ship_platform::ShipPlatform;
 use sim::ship_prop::ShipProp;
+use sim::ship_railing::ShipRailing;
 use sim::ship_room::ShipRoom;
+use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use sim::IndexRules;
 use std::sync::Arc;
@@ -90,16 +94,10 @@ fn the_steamer_holds_to_every_rule() {
 }
 
 /// What her rooms still break, by ship and rule (ADR 0236): put a room right, lower its count.
-const STILL_WRONG: [(&str, Rule, usize); 11] = [
+const STILL_WRONG: [(&str, Rule, usize); 5] = [
     ("barque", Rule::Missing, 2),
-    ("ferry", Rule::NoDoor, 1),
     ("ferry", Rule::Missing, 1),
     ("freighter", Rule::Missing, 1),
-    ("titanic", Rule::NoDoor, 128),
-    ("titanic", Rule::DoorwayBlocked, 9),
-    ("titanic", Rule::FacesAWall, 6),
-    ("titanic", Rule::DeskWithoutChair, 14),
-    ("titanic", Rule::Missing, 37),
     ("trawler", Rule::Missing, 1),
     ("tug", Rule::Missing, 1),
 ];
@@ -253,6 +251,62 @@ fn a_shampooing_room_may_hold_a_couch() {
     assert!(!found(&fitted, Rule::OutOfPlace, room), "{fitted:?}");
 }
 
+/// ADR 0412: three tables of her dining saloon stood sealed in a trunk with their chairs.
+#[test]
+fn a_piece_walled_in_on_every_side_is_shut_away_and_one_gap_lets_a_body_in() {
+    let mut layout = common::load_ship("steamer");
+    let saloon = room_named(&layout, "saloon");
+    let middle = layout.rooms[saloon].area.get_center();
+    let table = Rect2::new(middle, Vec2::ZERO).grow(0.5);
+    piece(&mut layout, saloon, "mess_table", table, 0.75);
+    let open = furniture(layout.clone());
+    assert!(!found(&open, Rule::ShutAway, saloon), "{open:?}");
+
+    let trunk = table.grow(0.2);
+    let (low, high) = (trunk.position, trunk.end());
+    let long = trunk.size.x + 0.1;
+    let walls = [
+        Rect2::from_xywh(low.x, low.y, long, 0.1),
+        Rect2::from_xywh(low.x, high.y, long, 0.1),
+        Rect2::from_xywh(low.x, low.y, 0.1, long),
+        Rect2::from_xywh(high.x, low.y, 0.1, long),
+    ];
+    for wall in walls {
+        piece(&mut layout, saloon, "", wall, 2.5);
+    }
+    let shut = furniture(layout.clone());
+    assert!(found(&shut, Rule::ShutAway, saloon), "{shut:?}");
+
+    layout.blockers.pop();
+    let open = furniture(layout);
+    assert!(!found(&open, Rule::ShutAway, saloon), "{open:?}");
+}
+
+/// ADR 0412: her firemen's quarters are traced in cells, and a bunk may look into the next.
+#[test]
+fn a_bunk_may_face_the_next_cell_of_its_room_and_not_a_wall() {
+    let mut layout = common::load_ship("steamer");
+    for x in [100.0, 102.0] {
+        layout.rooms.push(ShipRoom {
+            name: "firemen's quarters".to_owned(),
+            area: Rect2::from_xywh(x, 0.0, 2.0, 6.0),
+            ..ShipRoom::default()
+        });
+    }
+    let near = layout.rooms.len() - 2;
+    let back = Rect2::from_xywh(100.6, 2.0, 0.7, 1.9);
+    piece(&mut layout, near, "bunk", back, 1.6);
+    let front = Rect2::from_xywh(101.3, 2.0, 0.7, 1.9);
+    piece(&mut layout, near, "bunk", front, 1.6);
+    let clear = furniture(layout.clone());
+    assert!(!found(&clear, Rule::FacesAWall, near), "{clear:?}");
+
+    let wall = Rect2::from_xywh(102.02, 0.0, 0.1, 6.0);
+    piece(&mut layout, near, "", wall, 2.5);
+    let faced = furniture(layout);
+    assert!(found(&faced, Rule::FacesAWall, near), "{faced:?}");
+}
+
 #[test]
 fn closets_side_by_side_in_a_saloon_are_found() {
     let mut layout = common::load_ship("steamer");
@@ -267,6 +321,42 @@ fn closets_side_by_side_in_a_saloon_are_found() {
         "{findings:?}"
     );
     assert!(found(&findings, Rule::OutOfPlace, saloon), "{findings:?}");
+}
+
+/// ADR 0412: a doorway on her B deck gave onto the railing round the head of a stair.
+#[test]
+fn a_doorway_that_opens_on_a_railing_is_found_and_one_with_a_bodys_width_free_is_not() {
+    let layout = common::load_ship("steamer");
+    let on = |doorway: &Doorway| {
+        let middle = (doorway.from + doorway.to) * 0.5;
+        let past = doorway.point(middle, doorway.high + 0.4, doorway.sill);
+        let deck = |deck: &ShipPlatform| {
+            deck.height == doorway.sill && deck.area.has_point(Vec2::new(past.x, past.z))
+        };
+        layout.platforms.iter().position(deck)
+    };
+    let doorways = door_fittings::doorways(&layout);
+    let (doorway, deck) = doorways
+        .iter()
+        .find_map(|doorway| Some((doorway, on(doorway)?)))
+        .expect("a doorway onto a deck");
+    let railed = |from: f64| {
+        let mut layout = layout.clone();
+        let end = |along: f64| {
+            let at = doorway.point(along, doorway.high + 0.4, doorway.sill);
+            Vec2::new(at.x, at.z)
+        };
+        layout.railings.push(ShipRailing {
+            platform: deck as i32,
+            from: end(from),
+            to: end(doorway.to),
+        });
+        let findings = furniture(layout);
+        findings.iter().any(|f| f.says.contains("on a railing"))
+    };
+    assert!(railed(doorway.from), "a railing right across it");
+    assert!(railed(doorway.to - 0.5), "and half across it");
+    assert!(!railed(doorway.to), "a railing's end by its jamb");
 }
 
 #[test]

@@ -1,6 +1,8 @@
 //! Each part is scaled to the box it dresses, the box being what a body is held off.
 
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
+use crate::furniture_kind::FurnitureKind;
+use crate::machinery_fittings::{AUXILIARY, AUXILIARY_BOX};
 use crate::room_furniture;
 use crate::room_kind::RoomKind;
 use glam::{Mat4, Vec3 as GVec3};
@@ -12,11 +14,12 @@ use sim::vec2::Vec2;
 pub const SHAFT: &str = "shaft_run";
 pub(crate) const PLUMMER: &str = "plummer_block";
 pub(crate) const COUPLING: &str = "shaft_coupling";
+pub const SHAFT_END: &str = "shaft_end";
 pub(crate) const STEERING: &str = "steering_engine";
 pub const BIN: &str = "chain_bin";
 pub(crate) const TANK: &str = "tank_body";
-const PARTS: [&str; 6] = [SHAFT, PLUMMER, COUPLING, STEERING, BIN, TANK];
-pub(crate) const CASTING: &[&str] = &[PLUMMER, STEERING, BIN, TANK];
+const PARTS: [&str; 7] = [SHAFT, PLUMMER, COUPLING, SHAFT_END, STEERING, BIN, TANK];
+pub(crate) const CASTING: &[&str] = &[PLUMMER, SHAFT_END, STEERING, BIN, TANK];
 
 /// Long (its X), deep (its Y) and high, as tools/models/holds.py makes them.
 pub const SHAFT_BOX: GVec3 = GVec3::new(1.0, 0.45, 0.85);
@@ -25,10 +28,15 @@ pub const STEERING_BOX: GVec3 = GVec3::new(0.8, 1.6, 1.25);
 pub const BIN_BOX: GVec3 = GVec3::new(2.6, 0.45, 3.0);
 pub const TANK_BOX: GVec3 = GVec3::new(2.0, 2.0, 1.5);
 
+/// Metres of a low box in her steering gear room to each machine it is drawn as.
+const STEERING_BAY: f32 = 1.2;
+
 /// Under the box's top.
 pub(crate) const SHAFT_AXIS: f64 = 0.22;
 pub(crate) const PLUMMER_SPACING: f64 = 2.4;
 pub(crate) const COUPLING_SPACING: f64 = 4.0;
+/// Metres from a shaft's end to the bulkhead it goes on through.
+const SHAFT_WALL: f64 = 0.2;
 
 #[derive(Clone, Debug)]
 pub struct Placed<'a> {
@@ -79,14 +87,19 @@ pub fn boxes<'a>(
             if blocker.shape != BlockerShape::Box
                 || room_furniture::is_wall(blocker)
                 || taken[at]
+                || FurnitureKind::named(&blocker.name).is_some()
                 || (blocker.bottom - room.floor_height).abs() >= room_furniture::ON_FLOOR
                 || !room.area.has_point(blocker.area.get_center())
             {
                 continue;
             }
-            // Her shaft is low, as furniture; the rest is machinery.
-            let tall = blocker.top - blocker.bottom > crate::machinery::FURNITURE_HEIGHT;
-            if if kind == RoomKind::Shaft { tall } else { !tall } {
+            // Her shaft is low, as furniture; the rest is machinery, her steering gear low or tall.
+            let left = match kind {
+                RoomKind::Shaft => is_tall(blocker),
+                RoomKind::Steering => false,
+                _ => !is_tall(blocker),
+            };
+            if left {
                 continue;
             }
             taken[at] = true;
@@ -94,6 +107,17 @@ pub fn boxes<'a>(
         }
     }
     found
+}
+
+/// Whether a point past a shaft's end is in a bulkhead: the shaft goes on through it.
+fn behind_a_wall(layout: &ShipLayout, past: Vec2, shaft: &ShipBlocker) -> bool {
+    let over = |wall: &&ShipBlocker| wall.bottom < shaft.top && wall.top > shaft.top;
+    let mut walls = layout.blockers.iter().filter(over);
+    walls.any(|wall| room_furniture::is_wall(wall) && wall.area.grow(SHAFT_WALL).has_point(past))
+}
+
+fn is_tall(blocker: &ShipBlocker) -> bool {
+    blocker.top - blocker.bottom > crate::machinery::FURNITURE_HEIGHT
 }
 
 pub fn placements<'a>(layout: &'a ShipLayout, kinds: &[RoomKind]) -> Vec<Placed<'a>> {
@@ -162,6 +186,36 @@ pub fn placements<'a>(layout: &'a ShipLayout, kinds: &[RoomKind]) -> Vec<Placed<
                         GVec3::ONE * 1.0f32.min(breadth / SHAFT_BOX.y),
                     );
                     at += COUPLING_SPACING;
+                }
+                for out in [-1.0, 1.0] {
+                    let end = middle + along * (out * length as f64 * 0.5);
+                    if behind_a_wall(layout, end + along * (out * SHAFT_WALL), held) {
+                        continue;
+                    }
+                    put(
+                        SHAFT_END,
+                        end,
+                        held.bottom,
+                        facing * out,
+                        GVec3::new(1.0, breadth / SHAFT_BOX.y, height / SHAFT_BOX.z),
+                    );
+                }
+            }
+            RoomKind::Steering if !is_tall(held) => {
+                // The pumps and winches about her steering engines, side by side.
+                let bays = (length / STEERING_BAY).round().max(1.0);
+                let bay = length / bays;
+                let facing = Vec2::new(-along.y, along.x);
+                for index in 0..bays as usize {
+                    let off = (index as f32 + 0.5) * bay - length * 0.5;
+                    let size = GVec3::new(bay, breadth, height);
+                    put(
+                        AUXILIARY,
+                        middle + along * off as f64,
+                        held.bottom,
+                        facing,
+                        size / AUXILIARY_BOX,
+                    );
                 }
             }
             RoomKind::Steering => {

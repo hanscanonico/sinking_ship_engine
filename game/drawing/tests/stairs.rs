@@ -5,8 +5,11 @@ use drawing::mesh_builder::MeshBuilder;
 use drawing::paint::Finish;
 use drawing::ship_drawing::{self, BodyScope, PAINTS};
 use drawing::stair_fittings::{self, SideRail, OAK_RAIL, STRINGER_DEEP};
+use drawing::stair_steps::{is_deck, plan_between, StairSteps};
 use glam::Vec3;
-use sim::ship_ramp::RampAxis;
+use sim::rect2::Rect2;
+use sim::ship_ramp::{RampAxis, ShipRamp};
+use sim::vec2::Vec2;
 
 #[test]
 fn a_stringer_is_a_plate_not_a_wall() {
@@ -285,4 +288,113 @@ fn a_stairs_rail_begins_where_her_data_rails_its_side() {
         .expect("a stair with no side rail in her data");
     assert_eq!(stair_fittings::unrailed(&layout, bare, false), 0.0);
     assert_eq!(stair_fittings::unrailed(&layout, bare, true), 0.0);
+}
+
+/// Cut off by the deck over it, a stair's short rail was a slab of panelling in the air (ADR 0412).
+#[test]
+fn a_side_rail_a_deck_cuts_off_is_a_rail_and_a_wall_over_a_stair_is_a_wall() {
+    let layout = common::ship("titanic");
+    let at = |x: f64, z: f64| {
+        let corner = |b: &&sim::ship_blocker::ShipBlocker| {
+            (b.area.position.x - x).abs() < 1e-3 && (b.area.position.y - z).abs() < 1e-3
+        };
+        layout.blockers.iter().find(corner).expect("her box")
+    };
+    // By her second-class stair from D deck, and the wall along a ladder down to E deck.
+    let hung = at(-93.45, 0.7125);
+    assert!(hung.bottom > -1.3 && hung.top == 0.0, "{hung:?}");
+    let (ramp, over) = stair_fittings::rail_ramp(&layout, hung).expect("a rail");
+    assert_eq!(ramp.start_height, -2.9375);
+    assert!((1.0..1.6).contains(&over), "drawn {over} m over the slope");
+    assert!(!stair_fittings::is_side_rail(&layout, at(78.22, -5.53)));
+
+    let mut cut_off = 0;
+    for name in common::FLEET {
+        let layout = common::ship(name);
+        for blocker in &layout.blockers {
+            let Some((ramp, _)) = stair_fittings::rail_ramp(&layout, blocker) else {
+                continue;
+            };
+            let middle = blocker.area.get_center();
+            let over = blocker.top - ramp.height_at(middle.x, middle.y);
+            assert!(over < 2.3, "{name}: {blocker:?} is a wall");
+            cut_off += usize::from(over > 1.6);
+        }
+    }
+    assert!(cut_off > 40, "{cut_off} rails cut off by a deck");
+}
+
+/// Drawn as thirteen metre-wide steps, her forecastle's slope was a flight of stairs (ADR 0412).
+#[test]
+fn a_ramp_far_broader_than_long_is_a_deck_climbing_and_has_no_steps() {
+    for name in common::FLEET {
+        let layout = common::ship(name);
+        let climbing: Vec<_> = layout.ramps.iter().filter(|r| is_deck(r)).collect();
+        assert_eq!(climbing.len(), usize::from(name == "titanic"), "{name}");
+        let mut fittings = Fittings::new(&EveryPart, &layout, ship_drawing::indoors(&layout));
+        stair_fittings::dress(&mut fittings);
+        for ramp in climbing {
+            assert!(StairSteps::of(ramp).is_none());
+            let on_it = |at: Vec3| ramp.area.has_point(Vec2::new(at.x as f64, at.z as f64));
+            let near = |at: Vec3| (ramp.base() - 0.2..ramp.base() + 1.5).contains(&(at.y as f64));
+            let steps = fittings.placements.iter().filter(|p| {
+                let at = p.place.w_axis.truncate();
+                p.family == "StairFittings" && on_it(at) && near(at)
+            });
+            assert_eq!(steps.count(), 0, "{name}");
+        }
+    }
+}
+
+/// Each kept its own stringer's width off their common side: a dark slot up the middle (ADR 0412).
+#[test]
+fn two_flights_side_by_side_meet_tread_to_tread() {
+    let layout = common::ship("titanic");
+    let (port, starboard) = (&layout.ramps[23], &layout.ramps[24]);
+    let side = port.area.end().y;
+    assert_eq!(side, starboard.area.position.y);
+    let mut fittings = Fittings::new(&EveryPart, &layout, ship_drawing::indoors(&layout));
+    stair_fittings::dress(&mut fittings);
+    for ramp in [port, starboard] {
+        let mut treads = 0;
+        for tread in fittings
+            .placements
+            .iter()
+            .filter(|p| p.part == "stair_tread")
+        {
+            let ends = [0.0, 1.0].map(|x| tread.place.transform_point3(Vec3::X * x));
+            let middle = (ends[0] + ends[1]) * 0.5;
+            let at = Vec2::new(middle.x as f64, middle.z as f64);
+            let over = middle.y as f64 - ramp.base();
+            if !ramp.area.has_point(at) || !(0.0..2.4).contains(&over) {
+                continue;
+            }
+            treads += 1;
+            let near = ends.map(|end| (end.z as f64 - side).abs());
+            assert!(near[0].min(near[1]) < 0.005, "{ends:?} off {side}");
+        }
+        assert!(treads >= 8, "{treads} treads");
+    }
+}
+
+#[test]
+fn what_of_a_stair_lies_between_two_heights_is_cut_from_its_plan() {
+    let up = ShipRamp {
+        area: Rect2::from_xywh(10.0, 0.0, 8.0, 1.0),
+        axis: RampAxis::X,
+        start_height: 0.0,
+        end_height: 4.0,
+        fitted: false,
+    };
+    let part = plan_between(&up, 1.0, 2.0).expect("part of it");
+    assert_eq!(part, Rect2::from_xywh(12.0, 0.0, 2.0, 1.0));
+    assert_eq!(plan_between(&up, -3.0, 9.0), Some(up.area));
+    assert_eq!(plan_between(&up, 4.5, 9.0), None);
+    let down = ShipRamp {
+        start_height: 4.0,
+        end_height: 0.0,
+        ..up
+    };
+    let part = plan_between(&down, 1.0, 2.0).expect("part of it");
+    assert_eq!(part, Rect2::from_xywh(14.0, 0.0, 2.0, 1.0));
 }

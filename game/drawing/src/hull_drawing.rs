@@ -9,10 +9,12 @@ use crate::mesh_builder::MeshBuilder;
 use crate::paint::ShipPaint;
 use crate::ship_drawing;
 use crate::ship_looks;
+use crate::stair_steps::is_deck;
 use glam::{Vec2 as GVec2, Vec3};
 use sim::rect2::Rect2;
 use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
+use sim::ship_ramp::{RampAxis, ShipRamp};
 use sim::vec2::Vec2;
 use sim::vec3::Vec3 as SimVec3;
 
@@ -957,13 +959,20 @@ fn lid(mesh: &mut MeshBuilder, layout: &ShipLayout, x: f64, corners: [Vec3; 4]) 
     }
 }
 
+/// Her decks where they cross a station's x: each one's plan and height, a climbing one's there.
+fn decks_at(layout: &ShipLayout, x: f64) -> impl Iterator<Item = (Rect2, f64)> + '_ {
+    let flat = layout.platforms.iter().map(|p| (p.area, p.height));
+    let climbing = layout.ramps.iter().filter(|ramp| is_deck(ramp));
+    flat.chain(climbing.map(move |ramp| {
+        let middle = ramp.area.get_center();
+        (ramp.area, ramp.height_at(x, middle.y))
+    }))
+}
+
 fn gaps(layout: &ShipLayout, aft: f64, fore: f64, sheer: f64, rise: f64) -> Vec<Vec2> {
     let mut covered = Vec::new();
-    for platform in &layout.platforms {
-        let area = platform.area;
-        if (platform.height - sheer).abs() < LID_SLACK + rise
-            && area.end().x > aft
-            && area.position.x < fore
+    for (area, height) in decks_at(layout, (aft + fore) * 0.5) {
+        if (height - sheer).abs() < LID_SLACK + rise && area.end().x > aft && area.position.x < fore
         {
             covered.push(Vec2::new(aft.max(area.position.x), fore.min(area.end().x)));
         }
@@ -984,27 +993,71 @@ fn gaps(layout: &ShipLayout, aft: f64, fore: f64, sheer: f64, rise: f64) -> Vec<
 }
 
 fn open(layout: &ShipLayout, x: f64) -> bool {
-    !layout
-        .platforms
-        .iter()
-        .any(|p| p.area.position.x <= x && p.area.end().x >= x)
+    !decks_at(layout, x).any(|(area, _)| area.position.x <= x && area.end().x >= x)
 }
 
 /// Over a bulwark only: else a lid is a second deck at chest height over the one people stand on.
 pub(crate) fn lidded(layout: &ShipLayout, x: f64, sheer: f64, rise: f64) -> bool {
     let mut highest = f64::NEG_INFINITY;
-    for platform in &layout.platforms {
-        if platform.area.position.x > x || platform.area.end().x < x {
+    for (area, height) in decks_at(layout, x) {
+        if area.position.x > x || area.end().x < x {
             continue;
         }
-        if (platform.height - sheer).abs() < LID_SLACK + rise {
+        if (height - sheer).abs() < LID_SLACK + rise {
             return false;
         }
-        if platform.height < sheer {
-            highest = highest.max(platform.height);
+        if height < sheer {
+            highest = highest.max(height);
         }
     }
     sheer - highest > BULWARK
+}
+
+/// A deck climbing fore or aft, plated out to her shell as the level ones are.
+fn climbing_plate(mesh: &mut MeshBuilder, shape: &HullShape, ramp: &ShipRamp, ends: &[f64]) {
+    let area = ramp.area;
+    if ramp.axis != RampAxis::X {
+        return;
+    }
+    // Her side is asked under the slope's foot, where every station of it still stands.
+    let below = ramp.base() - PLATE_DROP;
+    for pair in ends.windows(2) {
+        let from = pair[0].max(area.position.x);
+        let to = pair[1].min(area.end().x);
+        if to - from < GAP_LEAST {
+            continue;
+        }
+        for way in [-1i32, 1] {
+            let w = way as f64;
+            let edge = if way > 0 {
+                area.end().y
+            } else {
+                -area.position.y
+            };
+            let point = |x: f64, z: f64| {
+                let y = ramp.height_at(x, area.get_center().y) - PLATE_DROP;
+                axes::point_of(x, y, z * w)
+            };
+            let (aft, fore) = (
+                shape.breadth(from, below, way),
+                shape.breadth(to, below, way),
+            );
+            if aft.is_nan() || fore.is_nan() {
+                continue;
+            }
+            mesh.sheet(
+                ShipPaint::Deck.index(),
+                ShipPaint::Ceiling.index(),
+                [
+                    point(from, edge.min(aft - SEAM)),
+                    point(to, edge.min(fore - SEAM)),
+                    point(to, edge.min(fore - SEAM).max(fore)),
+                    point(from, edge.min(aft - SEAM).max(aft)),
+                ],
+                Vec3::Y,
+            );
+        }
+    }
 }
 
 /// Out to her shell, and across the seam where a deck reaches it: planks over, white under.
@@ -1026,6 +1079,9 @@ fn plating(mesh: &mut MeshBuilder, layout: &ShipLayout, shape: &HullShape) {
     ends.sort_by(f64::total_cmp);
     ends.dedup();
 
+    for ramp in layout.ramps.iter().filter(|ramp| is_deck(ramp)) {
+        climbing_plate(mesh, shape, ramp, &ends);
+    }
     let mut level: Vec<Rect2> = Vec::new();
     for height in heights {
         level.clear();

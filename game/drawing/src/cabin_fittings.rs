@@ -4,6 +4,7 @@ use crate::axes;
 use crate::fittings::{Fittings, Kit};
 use crate::furnishing;
 use crate::furniture_fittings::{BERTH, BERTH_BOX};
+use crate::furniture_kind::FurnitureKind;
 use crate::room_furniture::{BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH, SHORT_BERTH};
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
@@ -17,6 +18,7 @@ use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 pub use crate::wall_dresser::Placed;
@@ -298,6 +300,7 @@ impl Cabins<'_> {
         }
         let layout = Arc::clone(&self.layout);
         self.find_glass();
+        let bunked = self.bunked();
         let mut cabins = 0;
         let mut cuddies = 0;
         let mut staterooms = 0;
@@ -318,11 +321,38 @@ impl Cabins<'_> {
                         staterooms += 1;
                     }
                 }
+                RoomKind::Berths if bunked.contains(&index) => self.bunk_room(index, &glass),
                 RoomKind::Berths => self.block(index, &glass),
                 _ => {}
             }
         }
         self.sling_where_none();
+    }
+
+    /// The dormitories whose bunks or cots stand on the deck: none is slung over heads there.
+    fn bunked(&mut self) -> BTreeSet<usize> {
+        let layout = Arc::clone(&self.layout);
+        let slept_in = |index: usize| {
+            let name = &layout.blockers[index].name;
+            matches!(
+                FurnitureKind::named(name),
+                Some(FurnitureKind::Bunk | FurnitureKind::Berth)
+            )
+        };
+        if !(0..layout.blockers.len()).any(slept_in) {
+            return BTreeSet::new();
+        }
+        let mut bunked = BTreeSet::new();
+        for cells in furnishing::whole_rooms(&layout, &mut self.walls) {
+            let stands = cells.iter().any(|&cell| {
+                let boxes = self.walls.boxes_at(&layout.rooms[cell], 0.0);
+                boxes.into_iter().any(slept_in)
+            });
+            if stands {
+                bunked.extend(cells);
+            }
+        }
+        bunked
     }
 
     /// A cabin with no floor for a berth (furnishing) given berths slung over heads instead.
@@ -523,11 +553,7 @@ impl Cabins<'_> {
         self.curtained(glass);
         let mut standing = self.walls.boxes_at(the_room, 0.0);
         standing.extend_from_slice(&uppers);
-        let mut left: Vec<(Wall, Vec<(f64, f64)>)> = Vec::new();
-        for wall in self.walls.of(room) {
-            let open = self.open(&wall, glass, Some(&standing));
-            left.push((wall, open));
-        }
+        let mut left = self.open_walls(room, glass, &standing);
         let folds = (berths_named(the_room) - lowers.len() as i32 - uppers.len() as i32).max(0);
         for _ in 0..folds {
             let Some((which, at)) = best(&left) else {
@@ -561,6 +587,48 @@ impl Cabins<'_> {
                 } else {
                     (middle + before.max(after) + 0.05, to)
                 };
+            }
+        }
+    }
+
+    /// Each of a room's walls and its stretches free of `standing`, windows and leaves.
+    fn open_walls(
+        &mut self,
+        room: usize,
+        glass: &[Pane],
+        standing: &[usize],
+    ) -> Vec<(Wall, Vec<(f64, f64)>)> {
+        let walls = self.walls.of(room);
+        walls
+            .into_iter()
+            .map(|wall| (wall, self.open(&wall, glass, Some(standing))))
+            .collect()
+    }
+
+    /// Between bunks standing on the deck, a washstand and a locker to each.
+    fn bunk_room(&mut self, room: usize, glass: &[Pane]) {
+        self.curtained(glass);
+        let layout = Arc::clone(&self.layout);
+        let standing = self.walls.boxes_at(&layout.rooms[room], 0.0);
+        let count = |kind: FurnitureKind| {
+            let named = |index: &&usize| layout.blockers[**index].name == kind.name();
+            standing.iter().filter(named).count()
+        };
+        let bunks = count(FurnitureKind::Bunk) + count(FurnitureKind::Berth);
+        let washed = usize::from(bunks > 0 && count(FurnitureKind::WashBasin) == 0);
+        let mut left = self.open_walls(room, glass, &standing);
+        for (flat, most) in [(WASHSTAND_FLAT, washed), (LOCKER_FLAT, bunks)] {
+            for _ in 0..most {
+                let Some((which, at)) = best(&left) else {
+                    return;
+                };
+                let (wall, (from, to)) = (left[which].0, left[which].1[at]);
+                if to - from < flat.before + flat.after + 0.1 {
+                    break;
+                }
+                let middle = fit(&wall, from + 0.05, to, flat.before, flat.after, -1);
+                self.flat(flat, &wall, middle, 0.0);
+                left[which].1[at] = (from + 0.05 + flat.before + flat.after, to);
             }
         }
     }

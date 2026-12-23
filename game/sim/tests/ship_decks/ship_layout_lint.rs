@@ -28,6 +28,9 @@ const SHIPS: &str = "ships";
 /// §5: doors are openings about 1.1 m wide.
 const MIN_DOOR: f64 = 1.0;
 
+/// What is lower is no jamb: her propeller shafts run on from room to room of their tunnel.
+const JAMB: f64 = 1.0;
+
 /// §5: walls are 0.2 m.
 const WALL: f64 = 0.2;
 
@@ -391,7 +394,10 @@ fn every_room_has_a_door() {
 fn doors_are_at_least_a_metre_wide() {
     let rules = deck::rules();
     for (path, layout) in layouts() {
-        let mut surfaces = surfaces_of(layout);
+        let mut walled = (**layout).clone();
+        let is_wall = |size: Vec2| SimMath::min(size.x, size.y) <= WALL + 0.001;
+        (walled.blockers).retain(|b| b.top - b.bottom > JAMB || is_wall(b.area.size));
+        let mut surfaces = surfaces_of(&walled);
         for room in &layout.rooms {
             for door in room.doors(&mut surfaces, rules.crawl_height, rules.step_height) {
                 assert!(

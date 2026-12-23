@@ -1,6 +1,6 @@
 # 0152 — What stands on her is sorted as her faces are, and the day reaches a room by the way in
 
-Status: accepted (2026-12-15); revised by 0153
+Status: accepted (2026-12-15); revised by 0153; extended by 0412 (a stair lit from its foot and its head)
 
 Summary: What stands on her is sorted as her faces are, and the day reaches a room by the way in: figures, arms, rings and bonuses lit as `ship_drawing::indoors` sorts the faces round them (`cover::Indoors`), so not black on a roofed promenade; an alcove no room holds, off a deck, is the open air; rooms meeting with no wall between open onto each other (`room_daylight::seams`); the rooms lit are the nearest by the way through her openings, a deck counting 6 m, not in a straight line; 64 rooms and 256 openings (32, 128)
 

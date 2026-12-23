@@ -3,7 +3,7 @@
 use drawing::{
     cabin_fittings as cabin, corridor_fittings as corridor, deck_fittings as deck,
     deck_life as life, door_fittings as door, engine_gratings, furniture_fittings as furniture,
-    gear_fittings as gear, hold_fittings as hold, lower_fittings as lower,
+    gear_fittings as gear, hold_dressing, hold_fittings as hold, lower_fittings as lower,
     machinery_fittings as machinery, mast_fittings as mast, mooring_fittings as mooring,
     port_fittings as port, public_fittings as public, rig_fittings as rig, room_dressing,
     sail_rig as sail, service_fittings as service, stair_fittings as stair, steam_lines,
@@ -973,6 +973,106 @@ fn rows() -> Vec<Row> {
         "lp_turbine",
         Equal
     );
+
+    // tools/models/workrooms.py: a knob, a handle or a post's foot may stand a little proud.
+    const PROUD: f64 = 0.055;
+    for (value, part) in [
+        (furniture::BUNK_BOX, "crew_bunk"),
+        (furniture::STORE_RACK_BOX, "store_rack"),
+        (furniture::STORE_RACK_BOX, "rack_tins"),
+        (furniture::STORE_RACK_BOX, "rack_loaves"),
+        (furniture::STORE_RACK_BOX, "rack_bottles"),
+        (furniture::STORE_RACK_BOX, "rack_lamps"),
+        (furniture::STORE_RACK_BOX, "rack_paint"),
+        (furniture::BAR_COUNTER_BOX, "bar_counter"),
+        (furniture::COAT_RACK_BOX, "coat_rack"),
+        (furniture::WARDROBE_BOX, "wardrobe"),
+        (furniture::SINK_BOX, "scullery_sink"),
+        (furniture::PRINTING_PRESS_BOX, "printing_press"),
+        (furniture::TYPE_CABINET_BOX, "type_cabinet"),
+        (furniture::DRYING_HORSE_BOX, "drying_horse"),
+        (furniture::ASH_HOIST_BOX, "ash_hoist"),
+        (furniture::SAFE_BOX, "iron_safe"),
+        (furniture::BUTCHER_BLOCK_BOX, "butcher_block"),
+        (furniture::PHOTO_BENCH_BOX, "photo_bench"),
+        (furniture::DYNAMO_BOX, "dynamo_set"),
+        (hold_dressing::COAL_SIZE, "coal_heap"),
+        (hold_dressing::GOODS_SIZE, "goods_sack"),
+    ] {
+        for (axis, value, measure) in [
+            ("x", value.x, Measure::Long),
+            ("y", value.y, Measure::Deep),
+            ("z", value.z, Measure::Top),
+        ] {
+            rows.push(Row {
+                name: format!("{part}'s box.{axis}"),
+                value: value as f64,
+                file: "workrooms",
+                part,
+                measure,
+                fit: Fit::Inside,
+                tolerance: PROUD,
+            });
+        }
+    }
+    // A vice stands out of the bench, a crank out of the cleaner, and the hamper has two handles.
+    boxed!(
+        rows,
+        furniture::WORK_BENCH_BOX,
+        "workrooms",
+        "work_bench",
+        Inside,
+        0.13
+    );
+    boxed!(
+        rows,
+        furniture::KNIFE_CLEANER_BOX,
+        "workrooms",
+        "knife_cleaner",
+        Inside,
+        0.14
+    );
+    boxed!(
+        rows,
+        furniture::HAMPER_BOX,
+        "workrooms",
+        "laundry_hamper",
+        Inside,
+        0.11
+    );
+    rows.extend([
+        row!(
+            room_dressing::TOWEL_HALF,
+            "workrooms",
+            "towel_rail",
+            Half,
+            Equal
+        ),
+        row!(
+            room_dressing::TOWEL_TOP,
+            "workrooms",
+            "towel_rail",
+            Top,
+            Inside
+        ),
+        row!(
+            room_dressing::TOOLS_HALF,
+            "workrooms",
+            "tool_board",
+            Half,
+            Equal
+        ),
+        row!(
+            room_dressing::TOOLS_TOP,
+            "workrooms",
+            "tool_board",
+            Top,
+            Equal
+        ),
+        // A shaft's run is closed by a plate its own height, narrower than its casing.
+        row!(lower::SHAFT_BOX.y, "holds", "shaft_end", Deep, Inside),
+        row!(lower::SHAFT_BOX.z, "holds", "shaft_end", Top, Equal),
+    ]);
 
     // tools/models/gear.py: each part made to its blocker's box, which it is scaled to.
     for &(name, part, made) in &gear::NAMED {

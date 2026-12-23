@@ -655,7 +655,7 @@ impl Work<'_> {
             if Some(*wall) == buckets && self.hang_buckets(wall, wall.from + 0.55, glass) {
                 start = wall.from + 1.2;
             }
-            self.pan_racks(wall, start, wall.to - 0.2);
+            self.pan_racks(wall, start, wall.to - 0.2, glass);
             if !self.outdoors_beyond(wall) {
                 let (from, to) = self.widest(wall, glass, 0.95, DRESSER_TOP);
                 let room_for = 1.8f64.min(to - from - 0.2);
@@ -676,7 +676,8 @@ impl Work<'_> {
         }
     }
 
-    fn pan_racks(&mut self, wall: &Wall, from: f64, to: f64) {
+    /// None before a port: her sculleries' ports had pans hung over them.
+    fn pan_racks(&mut self, wall: &Wall, from: f64, to: f64, glass: &[Pane]) {
         if to - from < RACK_BAY * 0.5 {
             return;
         }
@@ -685,7 +686,13 @@ impl Work<'_> {
         for index in 0..bays {
             let along = from + bay * (index as f64 + 0.5);
             let bar = (HEADROOM + 0.4).min(self.head_over(wall, along) - 0.12);
+            let before_glass = glass.iter().any(|pane| {
+                pane.side == wall.side
+                    && (pane.along - along).abs() < (pane.wide + bay) * 0.5
+                    && pane.centre.y + pane.high * 0.5 > wall.floor + bar - RACK_DROP
+            });
             if bar.is_nan()
+                || before_glass
                 || bar - RACK_DROP < HEADROOM
                 || self.walls.over_a_ramp(
                     wall.rect(along - bay * 0.5, along + bay * 0.5, 0.0, 0.6),

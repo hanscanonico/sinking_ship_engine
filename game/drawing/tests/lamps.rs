@@ -907,15 +907,34 @@ fn a_hall_down_the_passage_is_lit_before_the_cabins_round_the_eye() {
     assert_eq!(on_her_deck(&lamps), straight);
 }
 
-/// On her stairs down to F deck one step of the owner's left 281 rooms unseen at once.
+/// On her stairs down to F deck one step of the owner's left 281 rooms unseen at once (ADR 0412).
+#[test]
+fn a_step_on_a_stair_leaves_the_rooms_seen_as_they_were() {
+    let (layout, _, pose, _) = titanic_lit();
+    let day = drawing::room_daylight::RoomDaylight::new(&layout, Vec::new());
+    let seen = |x: f32, y: f32| day.seen(&pose, glam::Vec3::new(x, y, -6.412));
+    let (above, below) = (seen(73.824, -6.013), seen(73.66, -6.143));
+    assert!(above.iter().filter(|&&share| share > 0.0).count() > 50);
+    for (room, (a, b)) in above.iter().zip(&below).enumerate() {
+        assert!(
+            (a - b).abs() < 0.1,
+            "{}: {a} to {b}",
+            layout.rooms[room].name
+        );
+    }
+}
+
 #[test]
 fn a_lamp_fades_and_never_blinks_as_the_rooms_seen_change() {
     let (layout, mut lamps, pose, _) = titanic_lit();
     lamps.show(&pose, Some(1.0));
-    let day = drawing::room_daylight::RoomDaylight::new(&layout, Vec::new());
-    let seen = |x: f32, y: f32| day.seen(&pose, glam::Vec3::new(x, y, -6.412));
-    let (above, below) = (seen(73.824, -6.013), seen(73.66, -6.143));
     let eye = Vec3::new(73.66, -6.143, -6.412);
+    let on = |floor: f64| {
+        let rooms = layout.rooms.iter();
+        let seen = rooms.map(|room| f32::from((room.floor_height - floor).abs() < 0.1));
+        seen.collect::<Vec<f32>>()
+    };
+    let (above, below) = (on(-5.9375), on(-8.5625));
     let mut shares = |seen: &[f32], seconds: f32| -> Vec<f32> {
         lamps.see(seen.to_vec(), seconds);
         lamps.shade(eye, Vec3::ZERO, Quat::IDENTITY);

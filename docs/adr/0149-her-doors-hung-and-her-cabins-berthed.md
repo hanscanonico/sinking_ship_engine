@@ -1,6 +1,6 @@
 # 0149 — Her doors hung and her cabins berthed
 
-Status: accepted (2026-12-14)
+Status: accepted (2026-12-14); extended by 0412 (a curtain where no leaf has a wall)
 
 Summary: Her doors hung and her cabins berthed: a leaf with no wall beside to fold back on opens square against a wall meeting its jamb (wood only) or as a pair sharing the doorway, laid only once every folded-back leaf has its wall, into the room before its passage, clear of windows; a berth cut short to fit (down to 1.5 m, 0.5 m before it) where no whole one does, else slung over heads in the cabin, from its corners in small quarters, lower under a low deckhead (not under 1.75 m); the Titanic refurnished; `no_door` 491 → 161, rooms with no berth 126 → 26
 

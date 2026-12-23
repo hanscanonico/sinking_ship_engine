@@ -1,6 +1,6 @@
 # 0258 — A leaf leans on a side wall
 
-Status: accepted (2026-12-19)
+Status: accepted (2026-12-19); extended by 0412 (a curtain where no leaf has a wall)
 
 Summary: A leaf leans on a side wall: a wooden leaf with no wall to fold back on or stand square to is swung past square till its edge rests on a side wall 0.3 to 0.6 m off its jamb, only where it passes 0.1 m short of anywhere a body's centre comes, only into a cabin, bath, berths, service room or hold, laid last, and never at the cost of a berth or washstand; 38 leaves on the Titanic, rooms with no door 157 to 128; drawn only
 

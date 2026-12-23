@@ -30,6 +30,7 @@ use crate::screens;
 use crate::set_out::SetOut;
 use crate::spars;
 use crate::stair_fittings;
+use crate::stair_steps::is_deck;
 use crate::wall_ends::{self, Sides};
 use glam::Vec3;
 use sim::fallen_funnels::FallenFunnels;
@@ -220,9 +221,13 @@ fn body_sorted(
         }
     }
 
-    if stairs && run.stairs {
+    if run.stairs {
         for ramp in &layout.ramps {
-            stair(mesh, ramp);
+            if is_deck(ramp) {
+                climbing_deck(mesh, ramp);
+            } else if stairs {
+                stair(mesh, ramp);
+            }
         }
     }
 
@@ -406,7 +411,8 @@ impl BodyFrame {
 
         // One sorting's eaves, the seams in her layout's order: as one sorting finds them.
         let indoors = indoors_over(layout, None, Some(&frame))?;
-        frame.seams = cutting(all_seams(layout, &*indoors, &frame.cells));
+        let seams = all_seams(layout, &*indoors, &frame.cells);
+        frame.seams = cutting(seams, levels_of(layout));
         frame.lights = Some(PortLights::new(layout));
         Some(frame)
     }
@@ -496,7 +502,7 @@ pub fn seams(layout: &Arc<ShipLayout>, indoors: Option<&dyn Fn(Vec3) -> bool>) -
     let indoors = indoors?;
     let structure = Arc::clone(layout.structure.as_ref()?);
     let cells = CellMap::new_standing(structure, true);
-    cutting(all_seams(layout, indoors, &cells))
+    cutting(all_seams(layout, indoors, &cells), levels_of(layout))
 }
 
 fn all_seams(
@@ -592,8 +598,70 @@ fn seams_of(
     }
 }
 
-fn cutting(seams: Vec<Seam>) -> Option<SeamsFn> {
-    if seams.is_empty() {
+/// A deck meeting a wall part of the way up: from there its face looks into another room.
+#[derive(Clone, Copy, Debug)]
+struct Level {
+    /// In the deck's thickness, which hides the cut.
+    at: f32,
+    low: Vec2,
+    high: Vec2,
+}
+
+/// Nearer a wall's foot or top than this, metres, a deck is the one it stands on or carries.
+const LEVEL_OFF: f64 = 0.15;
+
+fn levels_of(layout: &ShipLayout) -> Vec<Level> {
+    let decks = layout.platforms.iter().map(|p| (p.height, p.area));
+    let mut decks: Vec<(f64, Rect2)> = decks.collect();
+    decks.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut levels: Vec<Level> = Vec::new();
+    for wall in &layout.blockers {
+        if wall.shape != BlockerShape::Box || wall.top - wall.bottom < SEAM_HIGH {
+            continue;
+        }
+        let near = wall.area.grow(SEAM_PROBE);
+        let from = decks.partition_point(|deck| deck.0 <= wall.bottom + LEVEL_OFF);
+        let mut met = f64::NAN;
+        for &(height, area) in &decks[from..] {
+            if height >= wall.top - LEVEL_OFF {
+                break;
+            }
+            if height == met || !area.intersects(near, false) {
+                continue;
+            }
+            met = height;
+            levels.push(Level {
+                at: height as f32 - DECK_THICKNESS * 0.5,
+                low: near.position,
+                high: near.end(),
+            });
+        }
+    }
+    levels.sort_by(|a, b| a.at.total_cmp(&b.at));
+    levels
+}
+
+/// Shares up an upright edge where decks meet the wall the face it spans with `side` is of.
+fn level_cuts(levels: &[Level], corner: Vec3, edge: Vec3, side: Vec3, cuts: &mut Vec<f32>) {
+    let run = edge.y;
+    if run.abs() < 1e-4 || edge.x.abs().max(edge.z.abs()) > run.abs() * 0.01 {
+        return;
+    }
+    let (low, high) = (corner.y.min(corner.y + run), corner.y.max(corner.y + run));
+    let first = levels.partition_point(|level| level.at <= low);
+    for level in levels[first..].iter().take_while(|level| level.at < high) {
+        let holds = |p: Vec3| {
+            let p = axes::to_sim(p);
+            p.x >= level.low.x && p.x <= level.high.x && p.z >= level.low.y && p.z <= level.high.y
+        };
+        if holds(corner) && holds(corner + side) {
+            cuts.push((level.at - corner.y) / run);
+        }
+    }
+}
+
+fn cutting(seams: Vec<Seam>, levels: Vec<Level>) -> Option<SeamsFn> {
+    if seams.is_empty() && levels.is_empty() {
         return None;
     }
 
@@ -608,6 +676,8 @@ fn cutting(seams: Vec<Seam>) -> Option<SeamsFn> {
     Some(Arc::new(move |corner, across, up, columns, rows| {
         cuts(&by_axis, corner, across, up, columns);
         cuts(&by_axis, corner, up, across, rows);
+        level_cuts(&levels, corner, across, up, columns);
+        level_cuts(&levels, corner, up, across, rows);
     }))
 }
 
@@ -976,6 +1046,43 @@ pub fn railings(
     }
 }
 
+/// Planked over and plated under as `platform` is, a deck at either end of it.
+fn climbing_deck(mesh: &mut MeshBuilder, ramp: &ShipRamp) {
+    let (low, high) = (ramp.area.position, ramp.area.end());
+    let corner =
+        |x: f64, z: f64, down: f32| axes::point_of(x, ramp.height_at(x, z), z) + Vec3::NEG_Y * down;
+    let slab = |down: f32| {
+        [
+            corner(low.x, low.y, down),
+            corner(high.x, low.y, down),
+            corner(high.x, high.y, down),
+            corner(low.x, high.y, down),
+        ]
+    };
+    let (top, under) = (slab(0.0), slab(DECK_THICKNESS));
+    let across = (top[1] - top[0]).cross(top[3] - top[0]);
+    let up = across * across.y.signum();
+    let middle = (top[0] + top[2]) * 0.5;
+    let ceiling = paint(ShipPaint::Ceiling);
+    let [a, b, c, d] = top;
+    mesh.quad(paint(ShipPaint::Deck), a, b, c, d, up);
+    let [e, f, g, h] = under;
+    mesh.quad(ceiling, e, f, g, h, -up);
+    let beside = usize::from(ramp.axis == RampAxis::Z);
+    for side in [beside, beside + 2] {
+        let next = (side + 1) % 4;
+        let out = (top[side] + top[next]) * 0.5 - middle;
+        mesh.quad(
+            ceiling,
+            top[side],
+            top[next],
+            under[next],
+            under[side],
+            Vec3::new(out.x, 0.0, out.z),
+        );
+    }
+}
+
 fn stair(mesh: &mut MeshBuilder, ramp: &ShipRamp) {
     let along_x = ramp.axis == RampAxis::X;
     let area = ramp.area;
@@ -1337,5 +1444,50 @@ fn ladder(mesh: &mut MeshBuilder, layout: &ShipLayout, ladder: &ShipLadder) {
             LADDER_THICKNESS * 0.6,
             8,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::ship_platform::ShipPlatform;
+
+    /// Under her well deck its bulkhead was lit by the open sky, as it is over it (ADR 0412).
+    #[test]
+    fn a_wall_is_cut_where_a_deck_meets_it_partway_up() {
+        let deck = |height: f64, x: f64| ShipPlatform {
+            height,
+            area: Rect2::from_xywh(x, 0.0, 4.0, 3.0),
+            ..ShipPlatform::default()
+        };
+        let layout = ShipLayout {
+            platforms: vec![
+                deck(0.0, 0.0),
+                deck(1.5, 0.0),
+                deck(2.0, 9.0),
+                deck(3.0, 0.0),
+            ],
+            blockers: vec![ShipBlocker {
+                shape: BlockerShape::Box,
+                area: Rect2::from_xywh(0.0, -0.1, 4.0, 0.1),
+                top: 3.0,
+                ..ShipBlocker::default()
+            }],
+            ..ShipLayout::default()
+        };
+        let levels = levels_of(&layout);
+        let along = axes::point_of(0.5, 0.0, 0.0);
+        let cut = |starboard: f64| {
+            let mut shares = Vec::new();
+            let foot = axes::point_of(1.0, 0.0, starboard);
+            level_cuts(&levels, foot, Vec3::Y * 3.0, along, &mut shares);
+            shares
+        };
+        assert_eq!(
+            cut(0.0),
+            [(1.5 - DECK_THICKNESS * 0.5) / 3.0],
+            "at the deck partway up"
+        );
+        assert!(cut(1.0).is_empty(), "a face a metre off the wall");
     }
 }

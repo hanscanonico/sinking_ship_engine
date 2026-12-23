@@ -1,6 +1,6 @@
 # 0295 — A stair's rail is drawn from where it holds
 
-Status: accepted (2026-12-20)
+Status: accepted (2026-12-20); extended by 0412 (a side rail a deck cuts off)
 
 Summary: A stair's rail is drawn from where it holds: her data rails a stair's side down to 0.8 m short of its foot and her ways cross stair feet, so a body walked through the drawn rail's first post; the drawn rail now begins where her data's does (`stair_fittings::unrailed`), three steps up
 

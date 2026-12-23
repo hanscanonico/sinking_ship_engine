@@ -18,6 +18,9 @@ across X, H up Z, D out of the wall.
                  knobs (0.62 wide, 1.9 high, 0.12 out)
   curtains       curtains drawn back either side of a porthole on rings along a brass rod, its pivot at
                  the glass's middle: made for a port GLASS across (0.76 wide, 0.05 out)
+  door_curtain   a curtain on rings along a brass rod under a doorway's head, drawn to the jamb at X = 0
+                 and tied back; it hangs in the wall's thickness, seen from both sides, its pivot on the
+                 sill at that jamb: made for a doorway DOOR wide and DOOR_HIGH high
   coat           a greatcoat on a brass hook (0.5 wide, 0.98 to 1.78 high, 0.1 out); the game hangs the
                  furnishings' `greatcoat` in its place (ADR 0239)
   luggage_rack   a shelf on brass brackets over a head's height, a strapped suitcase and a rolled
@@ -70,6 +73,8 @@ from kit import (  # noqa: E402
 GLASS = 0.32
 FLAT = 0.12
 POST = 0.05
+# The doorway a door curtain is made for (door_fittings).
+DOOR, DOOR_HIGH = 1.1, 2.1
 
 
 def framed_door(x0, x1, z0, z1, back, face, stile, lights):
@@ -349,6 +354,74 @@ def curtains(at):
                 6,
             )
         )
+    mesh(owner, "Brass", join(*brass))
+    mesh(owner, "Upholstery", join(*cloth), 65.0)
+    return owner
+
+
+def door_curtain(at):
+    owner = part("door_curtain", at)
+    rod = DOOR_HIGH - 0.075
+    brass = [tube([(0.0, 0.0, rod), (DOOR, 0.0, rod)], 0.01, 10)]
+    for x, way in ((0.0, 1), (DOOR, -1)):
+        socket = [(0.026, 0.0), (0.026, 0.004), (0.017, 0.007), (0.0155, 0.018), (0.01, 0.02)]
+        cup = lathe(socket, 14, "X")
+        if way < 0:
+            move(cup, matrix=Matrix.Rotation(math.pi, 4, "Z"))
+        brass.append(move(cup, (x, 0.0, rod)))
+    # Its rings, crowded where it is drawn back, the last left behind.
+    for x in [0.034 + k * 0.024 for k in range(9)] + [0.285]:
+        ring = [
+            (
+                x,
+                0.0165 * math.cos(a * math.pi / 5),
+                rod - 0.0035 + 0.0165 * math.sin(a * math.pi / 5),
+            )
+            for a in range(10)
+        ]
+        brass.append(tube(ring, 0.002, 5, closed=True))
+    folds, steps, tie = 5, 26, 1.02
+    top, hem = rod - 0.018, 0.045
+    count = folds * 10
+    bm = bmesh.new()
+    rows = []
+    for step in range(steps + 1):
+        z = top + (hem - top) * step / steps
+        near = math.exp(-(((z - tie) / 0.16) ** 2))
+        # Slack from the rod down to its tie, and falling open again under it.
+        fall = min(1.0, (top - z) / (top - tie))
+        wide = 0.262 - 0.07 * fall**1.5 - 0.055 * near + 0.05 * max(0.0, (tie - z) / tie)
+        row = []
+        for k in range(count + 1):
+            share = k / count
+            sway = 0.16 * math.sin(z * 3.1 + share * 6.0) * min(1.0, (top - z) * 4.0)
+            wave = math.sin(2 * math.pi * (folds * share + sway))
+            deep = 0.034 * (1.0 - 0.45 * near) * (0.75 + 0.25 * math.sin(share * 17.0 + z * 2.0))
+            row.append(bm.verts.new((0.012 + wide * share, deep * wave, z)))
+        rows.append(row)
+    for upper, lower in zip(rows, rows[1:]):
+        for k in range(count):
+            bm.faces.new((upper[k], lower[k], lower[k + 1], upper[k + 1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.004)
+    cloth = [bm]
+    # The band that ties it back, round it and to a hook in the jamb.
+    around = [(0.0, 0.0)]
+    for a in range(9):
+        turn = -math.pi * 0.5 + math.pi * a / 8
+        around.append((0.1 + 0.1 * math.cos(turn), 0.037 * math.sin(turn)))
+    around = [(0.004, -0.012), *around[1:], (0.004, 0.012)]
+    for lift in (-0.012, 0.0, 0.012):
+        cloth.append(
+            tube(
+                [(x, y, tie - 0.03 * min(1.0, x / 0.15) + lift) for x, y in around],
+                0.0065,
+                6,
+            )
+        )
+    brass.append(
+        tube([(0.0, 0.0, tie + 0.02), (0.02, 0.0, tie + 0.018), (0.024, 0.0, tie)], 0.0035, 6)
+    )
     mesh(owner, "Brass", join(*brass))
     mesh(owner, "Upholstery", join(*cloth), 65.0)
     return owner
@@ -637,6 +710,7 @@ stage()
 washstand((0.0, 0.0, 0.0))
 locker((1.0, 0.0, 0.0))
 curtains((1.9, 0.0, 1.4))
+door_curtain((8.2, 0.0, 0.0))
 coat((2.6, 0.0, 0.0))
 luggage_rack((3.6, 0.0, 0.0))
 picture((3.6, 0.0, 1.45))

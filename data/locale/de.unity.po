@@ -566,6 +566,9 @@ msgstr "Kammer der Dritten Hilfsingenieure"
 msgid "attendant's room"
 msgstr "Kammer des Wärters"
 
+msgid "attendant's lobby"
+msgstr "Vorraum des Wärters"
+
 msgid "bacon"
 msgstr "Speck"
 
@@ -848,6 +851,9 @@ msgstr "Kabine des Fünften Offiziers"
 msgid "firemen's W.C.s"
 msgstr "WCs der Heizer"
 
+msgid "firemen's ladderway"
+msgstr "Heizer-Niedergang"
+
 msgid "firemen's mess"
 msgstr "Heizermesse"
 
@@ -1123,6 +1129,9 @@ msgstr "Offiziersgang"
 
 msgid "officers' lavatory"
 msgstr "Offizierstoilette"
+
+msgid "officers' wash place"
+msgstr "Waschraum der Offiziere"
 
 msgid "officers' mess"
 msgstr "Offiziersmesse"

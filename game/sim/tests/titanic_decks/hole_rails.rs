@@ -222,17 +222,9 @@ fn lerp(a: Vec2, b: Vec2, weight: f64) -> Vec2 {
     )
 }
 
-/// Walled in on its other sides, reached only by a jump over the well: its way out is the drop.
-const LEFT_OPEN: [&str; 1] = ["76.88, 3.41 at -8.5625"];
-
 #[test]
 fn every_hole_a_flight_leaves_is_railed_round() {
-    let unrailed: Vec<String> = layout()
-        .ramps
-        .iter()
-        .flat_map(unrailed)
-        .filter(|edge| !LEFT_OPEN.contains(&edge.as_str()))
-        .collect();
+    let unrailed: Vec<String> = layout().ramps.iter().flat_map(unrailed).collect();
     assert!(
         unrailed.is_empty(),
         "every flight's hole railed round: {unrailed:#?}"

@@ -4,6 +4,7 @@ use crate::axes;
 use crate::grand_stair::Grand;
 use crate::stair_fittings::{GOING, STEP_RISE, WEB};
 use glam::Vec3;
+use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::ship_ramp::{RampAxis, ShipRamp};
 
@@ -26,15 +27,55 @@ pub struct StairSteps {
     pub bow: Option<[f32; 2]>,
 }
 
+/// A ramp this many metres broad, and times as broad as long, is her deck climbing (ADR 0412).
+const DECK_BROAD: f64 = 4.0;
+
+pub fn is_deck(ramp: &ShipRamp) -> bool {
+    let (run, wide) = run_and_width(ramp);
+    wide >= DECK_BROAD && wide >= run * DECK_BROAD
+}
+
+/// A ladder this far under a floor, metres, takes nothing from it: a body's height and its deck's.
+pub(crate) const UNDER_A_FLOOR: f64 = 2.5;
+
+/// The plan of what of a ramp lies between two heights.
+pub fn plan_between(ramp: &ShipRamp, low: f64, high: f64) -> Option<Rect2> {
+    let (start, end) = (ramp.start_height, ramp.end_height);
+    if start.max(end) < low || start.min(end) > high {
+        return None;
+    }
+    let mut area = ramp.area;
+    if (end - start).abs() < 1e-6 {
+        return Some(area);
+    }
+    let share = |height: f64| ((height - start) / (end - start)).clamp(0.0, 1.0);
+    let (from, to) = (share(low).min(share(high)), share(low).max(share(high)));
+    let (at, long) = match ramp.axis {
+        RampAxis::X => (&mut area.position.x, &mut area.size.x),
+        RampAxis::Z => (&mut area.position.y, &mut area.size.y),
+    };
+    *at += *long * from;
+    *long *= to - from;
+    Some(area)
+}
+
+fn run_and_width(ramp: &ShipRamp) -> (f64, f64) {
+    let size = ramp.area.size;
+    match ramp.axis {
+        RampAxis::X => (size.x, size.y),
+        RampAxis::Z => (size.y, size.x),
+    }
+}
+
 impl StairSteps {
-    /// `None` if it is too small to be given steps.
+    /// `None` if it is too small to be given steps, or her deck.
     pub fn of(ramp: &ShipRamp) -> Option<StairSteps> {
         let along_x = ramp.axis == RampAxis::X;
         let area = ramp.area;
-        let run = (if along_x { area.size.x } else { area.size.y }) as f32;
-        let wide = (if along_x { area.size.y } else { area.size.x }) as f32;
+        let (run, wide) = run_and_width(ramp);
+        let (run, wide) = (run as f32, wide as f32);
         let rise = (ramp.end_height - ramp.start_height).abs() as f32;
-        if run < 0.3 || rise < 0.05 || wide < 2.0 * WEB + 0.3 {
+        if run < 0.3 || rise < 0.05 || wide < 2.0 * WEB + 0.3 || is_deck(ramp) {
             return None;
         }
         let climbs = ramp.end_height > ramp.start_height;

@@ -28,7 +28,7 @@ pub const STRETCH_UP: f32 = 6.0;
 pub const SCALE_KEPT: f32 = 1e-3;
 
 /// Triangles sharing must spare to earn a mesh and a draw call: 24 boilers' fronts do.
-pub const SHARE_SAVING: usize = 1000;
+pub const SHARE_SAVING: usize = 2000;
 
 /// Triangles of a shape drawn once that earn it a mesh: only a mesh has coarser levels (ADR 0328).
 pub const LEVELS_FROM: usize = 2500;
@@ -1184,14 +1184,14 @@ mod tests {
         }
     }
 
-    /// ADR 0038, 0043, 0046, as reworked (ADR 0117, 0149, 0328); her decks lived on (ADR 0162).
+    /// ADR 0038, 0043, 0046, reworked (0117, 0149, 0328, 0412); her decks lived on (0162).
     const STEAMER: Counts = Counts {
-        placements: 2450,
-        instances: 2813,
-        instanced_triangles: 1_921_018,
-        shape_triangles: 156_154,
-        chunk_items: 35,
-        baked_triangles: 51_436,
+        placements: 2502,
+        instances: 2726,
+        instanced_triangles: 1_939_320,
+        shape_triangles: 162_036,
+        chunk_items: 45,
+        baked_triangles: 61_948,
     };
 
     /// Timed: run with --release --nocapture.
@@ -1261,6 +1261,17 @@ mod tests {
             g.aparts.len(),
             frame.as_secs_f64() * 1e3,
         );
+        let mut by_part: BTreeMap<&str, usize> = BTreeMap::new();
+        for (mesh, _, _) in &batches {
+            let part = match mesh {
+                MeshKey::Piece(piece) => piece.part,
+                MeshKey::Shape(shape) => shape.part,
+            };
+            *by_part.entry(&kit.at(part as usize).name).or_default() += 1;
+        }
+        let mut by_part: Vec<(&str, usize)> = by_part.into_iter().collect();
+        by_part.sort_by_key(|&(_, batches)| std::cmp::Reverse(batches));
+        println!("  the most batches: {:?}", &by_part[..12]);
         assert!(fittings.placements.len() > 40_000, "her whole set");
         assert!(g.missing.is_empty());
         assert!(

@@ -566,6 +566,9 @@ msgstr "cabina dei terzi macchinisti assistenti"
 msgid "attendant's room"
 msgstr "cabina dell'inserviente"
 
+msgid "attendant's lobby"
+msgstr "anticamera dell'inserviente"
+
 msgid "bacon"
 msgstr "pancetta"
 
@@ -848,6 +851,9 @@ msgstr "cabina del quinto ufficiale"
 msgid "firemen's W.C.s"
 msgstr "W.C. dei fuochisti"
 
+msgid "firemen's ladderway"
+msgstr "scaletta dei fuochisti"
+
 msgid "firemen's mess"
 msgstr "mensa dei fuochisti"
 
@@ -1123,6 +1129,9 @@ msgstr "corridoio degli ufficiali"
 
 msgid "officers' lavatory"
 msgstr "toilette degli ufficiali"
+
+msgid "officers' wash place"
+msgstr "lavatoio degli ufficiali"
 
 msgid "officers' mess"
 msgstr "quadrato degli ufficiali"

@@ -271,6 +271,15 @@ Her first class's stairs, laid a **storey** to each deck they climb: a middle fl
 and a flight on from it to either side.
 _Avoid_: main stairs, atrium
 
+**Ladderway**:
+A steep stair her crew climb between their rooms and the boiler rooms, in a room or a **casing** of its own:
+four walls round its hole in a deck, a steel doorway at its head.
+_Avoid_: escape, ladder (a boarding ladder), shaft (a lift's), trunk
+
+**Climbing deck**:
+A deck that slopes, as her forecastle's does: far broader than long, planked over and plated under.
+_Avoid_: ramp, stairs (it has no steps)
+
 **Well**:
 The opening in a deck that a grand staircase comes up through. The deck round it is a **gallery**, its railings
 a **balustrade** in **bays** from one pedestal to the next.
@@ -356,6 +365,11 @@ _Avoid_: door, panel
 **Leant**:
 Said of a leaf swung past square, its edge resting on a side wall.
 _Avoid_: ajar, propped
+
+**Door curtain**:
+The cloth drawn back to one jamb of a doorway with no leaf, where a body shuts itself in: a cabin, a bath,
+a lavatory, a dormitory. Drawn only.
+_Avoid_: drape, curtain alone (a berth or a window has one)
 
 ### Her sinking
 
@@ -630,6 +644,15 @@ _Avoid_: wainscot, skirting (the board along a wall's foot)
 What a room holds for its use: a berth, a table, a bath. It is solid, a blocker in her layout,
 so the match reads it; fixed, it stays one.
 _Avoid_: fitting (a fitting is drawn only), piece
+
+**Bunk**:
+One of her crew's berths, two high on a frame of iron: along the walls of their quarters, and in a
+**dormitory** in rows about its floor.
+_Avoid_: berth (a passenger's, or one man's), bed
+
+**Shut away**:
+Said of furniture, a ware or a bonus that walls leave no way to.
+_Avoid_: blocked, unreachable, sealed
 
 **Loose**:
 Said of furniture that stands free (a table, a chair, a settee, a bench, a desk): marked so in

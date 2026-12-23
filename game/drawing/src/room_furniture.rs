@@ -79,7 +79,11 @@ enum Use {
 /// RoomDressing.NAMED.
 fn use_for(kind: RoomKind) -> Use {
     match kind {
-        RoomKind::Engine | RoomKind::Hold | RoomKind::Shaft | RoomKind::Locker => Use::Own,
+        RoomKind::Engine
+        | RoomKind::Hold
+        | RoomKind::Shaft
+        | RoomKind::Locker
+        | RoomKind::Steering => Use::Own,
         RoomKind::Dining => Use::Dining,
         RoomKind::Bath => Use::Bath,
         _ => Use::Furnished,
@@ -98,16 +102,13 @@ pub fn of(layout: &ShipLayout) -> Vec<Piece<'_>> {
     let mut taken = vec![false; layout.blockers.len()];
     for (room_index, room) in layout.rooms.iter().enumerate() {
         let use_ = use_of(layout, room, &boxes);
-        if use_ == Use::Own {
-            continue;
-        }
         let mut pieces = Vec::new();
         for &index in &boxes {
             let blocker = &layout.blockers[index];
             let named = FurnitureKind::named(&blocker.name);
+            let plain = use_ != Use::Own && blocker.name.is_empty() && !is_machine(blocker);
             if taken[index]
-                || blocker.top - blocker.bottom > FURNITURE_HEIGHT
-                || (named.is_none() && !blocker.name.is_empty())
+                || (named.is_none() && !plain)
                 || !stands(blocker, room)
                 || is_hatch_cover(layout, blocker)
                 || (use_ == Use::Bath && blocker.area.size.x.min(blocker.area.size.y) >= POOL_WIDTH)
@@ -136,6 +137,14 @@ pub fn of(layout: &ShipLayout) -> Vec<Piece<'_>> {
 
 pub fn is_wall(blocker: &ShipBlocker) -> bool {
     blocker.shape == BlockerShape::Box && blocker.area.size.x.min(blocker.area.size.y) <= WALL_MAX
+}
+
+/// Too tall for a room's furniture, unless her data names it for a piece of it.
+pub(crate) fn is_machine(blocker: &ShipBlocker) -> bool {
+    blocker.shape == BlockerShape::Box
+        && !is_wall(blocker)
+        && blocker.top - blocker.bottom > FURNITURE_HEIGHT
+        && FurnitureKind::named(&blocker.name).is_none()
 }
 
 /// By its height and footprint, and a table by its room.
@@ -173,8 +182,10 @@ pub(crate) fn kind_of(blocker: &ShipBlocker, room: &ShipRoom, dining: bool) -> F
     if longer <= APPARATUS_LENGTH {
         return if room_kinds::says(&room.name, Says::Working) {
             FurnitureKind::Stores
-        } else {
+        } else if room_kinds::says(&room.name, Says::Gymnasium) {
             FurnitureKind::Apparatus
+        } else {
+            FurnitureKind::Counter
         };
     }
     if shorter >= RANGE_DEPTH {
@@ -197,7 +208,7 @@ fn use_of(layout: &ShipLayout, room: &ShipRoom, boxes: &[usize]) -> Use {
     // Unnamed: an engine room by its machinery, a hold by its size below her main deck.
     for &index in boxes {
         let blocker = &layout.blockers[index];
-        if blocker.top - blocker.bottom > FURNITURE_HEIGHT && stands(blocker, room) {
+        if is_machine(blocker) && stands(blocker, room) {
             return Use::Own;
         }
     }
@@ -217,12 +228,13 @@ pub(crate) fn leathered(room: &ShipRoom) -> bool {
     public_fittings::style_named(&room.name) == Style::Smoking
 }
 
-/// A café's armchairs are of cane (ADR 0265).
+/// A café's armchairs are of cane (ADR 0265), and a parlour suite's promenade's (ADR 0412).
 pub(crate) fn wickered(room: &ShipRoom) -> bool {
     public_fittings::style_named(&room.name) == Style::Cafe
+        || room_kinds::says(&room.name, Says::Promenade)
 }
 
-fn is_hatch_cover(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
+pub(crate) fn is_hatch_cover(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     let Some(structure) = &layout.structure else {
         return false;
     };
@@ -261,8 +273,14 @@ fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
         let behind = side_off(sides, middle - across * half, -across);
         return if ahead >= behind { across } else { -across };
     }
+    if piece.kind == FurnitureKind::Bunk {
+        return out_of_a_bunk(piece, across, pieces);
+    }
     if piece.kind.against_a_wall() {
         return out_of_its_wall(piece);
+    }
+    if piece.kind == FurnitureKind::BarCounter {
+        return away_from_its_bottles(middle, across, pieces);
     }
     let seat = [
         FurnitureKind::Settee,
@@ -332,11 +350,48 @@ fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
     away
 }
 
-/// Out of the side nearest its back; of sides tied within WALL_TIE, the depth its model was made.
+/// Over a long side: the one another bunk is not at the back of, else the farther from the wall.
+fn out_of_a_bunk(piece: &Piece, across: Vec2, pieces: &[Piece]) -> Vec2 {
+    let area = piece.blocker.area;
+    let backed = |way: Vec2| {
+        let beside = Rect2::new(area.position - way * BACK_REACH, area.size);
+        pieces.iter().any(|other| {
+            other.kind == FurnitureKind::Bunk
+                && other.index != piece.index
+                && other.blocker.area.intersects(beside, false)
+        })
+    };
+    let behind = |way: Vec2| {
+        let back = area.get_center() - way * (way.dot(area.size).abs() * 0.5);
+        side_off(piece.room.area, back, -way)
+    };
+    if backed(across) {
+        across
+    } else if backed(-across) || behind(-across) < behind(across) {
+        -across
+    } else {
+        across
+    }
+}
+
+/// A bar's customers stand on the side of it its nearest rack is not.
+fn away_from_its_bottles(middle: Vec2, across: Vec2, pieces: &[Piece]) -> Vec2 {
+    let racks = pieces.iter().filter(|p| p.kind == FurnitureKind::StoreRack);
+    let nearest = racks
+        .map(|rack| rack.blocker.area.get_center() - middle)
+        .min_by(|a, b| a.length().total_cmp(&b.length()));
+    match nearest {
+        Some(rack) if across.dot(rack) > 0.0 => -across,
+        _ => across,
+    }
+}
+
+/// Out of the side nearest its back; of sides tied within WALL_TIE, the likest its model's shape.
 fn out_of_its_wall(piece: &Piece) -> Vec2 {
     let area = piece.blocker.area;
     let middle = area.get_center();
-    let made = crate::furniture_fittings::made(piece.kind).y as f64;
+    let made = crate::furniture_fittings::made(piece.kind);
+    let shape = (made.x / made.y) as f64;
     let ways = [
         Vec2::new(1.0, 0.0),
         Vec2::new(-1.0, 0.0),
@@ -354,9 +409,11 @@ fn out_of_its_wall(piece: &Piece) -> Vec2 {
     let mut best = ways[0];
     let mut misfit = f64::INFINITY;
     for way in ways {
-        let depth = way.dot(area.size).abs();
-        if off(way) <= nearest + WALL_TIE && (depth - made).abs() < misfit {
-            misfit = (depth - made).abs();
+        let deep = way.dot(area.size).abs();
+        let long = area.size.x + area.size.y - deep;
+        let unlike = (long / deep / shape).ln().abs();
+        if off(way) <= nearest + WALL_TIE && unlike < misfit {
+            misfit = unlike;
             best = way;
         }
     }

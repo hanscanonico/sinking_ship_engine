@@ -565,6 +565,9 @@ msgstr "camarote de los terceros maquinistas ayudantes"
 msgid "attendant's room"
 msgstr "cuarto del asistente"
 
+msgid "attendant's lobby"
+msgstr "antesala del asistente"
+
 msgid "bacon"
 msgstr "tocino"
 
@@ -847,6 +850,9 @@ msgstr "camarote del quinto oficial"
 msgid "firemen's W.C.s"
 msgstr "retretes de los fogoneros"
 
+msgid "firemen's ladderway"
+msgstr "escala de los fogoneros"
+
 msgid "firemen's mess"
 msgstr "comedor de los fogoneros"
 
@@ -1122,6 +1128,9 @@ msgstr "pasillo de los oficiales"
 
 msgid "officers' lavatory"
 msgstr "aseo de los oficiales"
+
+msgid "officers' wash place"
+msgstr "lavadero de los oficiales"
 
 msgid "officers' mess"
 msgstr "comedor de oficiales"

@@ -13,14 +13,16 @@ use crate::plan_grid::PlanGrid;
 use crate::room_lining::{self, RoomLining};
 use crate::room_walls;
 use crate::ship_drawing::DECK_THICKNESS;
+use crate::stair_steps::{plan_between, UNDER_A_FLOOR};
 use crate::window_daylight;
 use glam::Vec3;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
+use sim::ship_ramp::{RampAxis, ShipRamp};
 use sim::ship_room::ShipRoom;
 use sim::sinking::cell_map::CellMap;
-use sim::sinking::flood_cell::CellKind;
+use sim::sinking::flood_cell::{CellKind, FloodCell};
 use sim::sinking::ship_opening::{OpeningKind, OpeningStart};
 use sim::vec2::Vec2;
 use std::cmp::{Ordering, Reverse};
@@ -35,10 +37,19 @@ fn box_of(room: &ShipRoom, cells: &CellMap) -> (Vec3, Vec3) {
     let middle = room.area.get_center();
     let floor = room.floor_height;
     let mut top = floor + HEADROOM as f64;
-    let inside = sim::vec3::Vec3::new(middle.x, floor + 1.0, middle.y);
-    let cell = cells.cell_at(inside);
-    if cell != CellMap::NONE {
-        top = f64::max(top, cells.structure().cells[cell as usize].high.y);
+    let structure = cells.structure();
+    let at = |y: f64| {
+        let cell = cells.cell_at(sim::vec3::Vec3::new(middle.x, y, middle.y));
+        (cell != CellMap::NONE).then(|| &structure.cells[cell as usize])
+    };
+    let mut over = at(floor + 1.0);
+    while let Some(cell) = over {
+        top = f64::max(top, cell.high.y);
+        // Where her deck steps up, the space under the step is a cell of its own, with no rooms.
+        let bare = |cell: &&FloodCell| {
+            cell.kind == CellKind::Accommodation && cell.rooms.is_empty() && cell.high.y > top
+        };
+        over = at(top + 0.1).filter(bare);
     }
 
     let low = axes::point_of(room.area.position.x, floor, room.area.position.y);
@@ -120,7 +131,7 @@ pub(crate) const COVER_NEAR: f64 = 0.1;
 const SEAM_NEAR: f32 = 0.25;
 const SEAM_LEAST: f32 = 0.6;
 /// How far their floors may differ, and the least height they share.
-const SEAM_STEP: f32 = 0.3;
+const SEAM_STEP: f32 = 0.6;
 const SEAM_HIGH: f32 = 1.0;
 /// Over the floor: what ends lower lets the light over it, what starts higher is a lintel.
 const SEAM_WALL: f32 = 1.5;
@@ -137,6 +148,10 @@ const DRUM_SEEN: f32 = 0.3;
 const EYE_NEAR: f32 = 3.0;
 /// Metres a way through a deck counts for over its length: little is seen through a stairwell.
 const DECK_WAY: f32 = 6.0;
+/// Nearer the eye than this, metres, a stairwell counts for less: from beside it much is seen.
+const DECK_NEAR: f32 = 6.0;
+/// The same through a stair's own hole for whose lamps are lit: of the deck past it little shows.
+const STAIR_WAY: f32 = 20.0;
 /// Metres by the way a room is seen from the eye's (her lamps' reach), fading over its last share.
 const SEEN_REACH: f32 = 40.0;
 const SEEN_FADE: f32 = 0.25;
@@ -280,6 +295,10 @@ impl Opening {
     pub fn area(&self) -> f32 {
         self.along.cross(self.up).length()
     }
+
+    fn narrowest(&self) -> f32 {
+        self.along.length().min(self.up.length())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -368,6 +387,16 @@ impl RoomDaylight {
         let grand = Grand::of(layout);
         for storey in &grand.storeys {
             boxes.extend(past_its_hall(storey, &boxes));
+        }
+        let landed = boxes.len();
+        let in_her = |p: Vec3| {
+            let cell = cells.cell_at(axes::to_sim(p));
+            cell != CellMap::NONE && structure.cells[cell as usize].kind != CellKind::OpenWell
+        };
+        for (index, ramp) in layout.ramps.iter().enumerate() {
+            if !grand.ramp(index) {
+                boxes.extend(trunks(layout, ramp, &boxes[..landed], &in_her));
+            }
         }
         let decks = boxes.len();
         let mut domes = Vec::new();
@@ -547,7 +576,7 @@ impl RoomDaylight {
             };
             let mut shares = vec![(below, [corner, along, up])];
             // A landing past its hall's end has its own share of the well over it.
-            let landings = boxes.iter().enumerate().skip(halls);
+            let landings = boxes.iter().enumerate().take(landed).skip(halls);
             let landings: Vec<_> = landings
                 .filter(|(_, b)| blend > 0.0 && (b.max.y - corner.y).abs() < SEAM_NEAR)
                 .filter_map(|(k, b)| Some((Beyond::Room(k), share_of(b, corner, along, up)?)))
@@ -579,6 +608,38 @@ impl RoomDaylight {
             }
         }
 
+        // Her data names a stairwell between two cells only: one within a cell is found by its stair.
+        for ramp in &layout.ramps {
+            let head = ramp.start_height.max(ramp.end_height);
+            let Some(hole) = plan_between(ramp, head - UNDER_A_FLOOR, head) else {
+                continue;
+            };
+            let middle = hole.get_center();
+            let centre = axes::point_of(middle.x, head, middle.y);
+            let below = side_of(centre - Vec3::Y * SIDE as f32);
+            let above = side_of(centre + Vec3::Y * SIDE as f32);
+            let (Some(Beyond::Room(below)), Some(Beyond::Room(above))) = (below, above) else {
+                continue;
+            };
+            let known =
+                |opening: &Opening| opening.room == below && opening.beyond == Beyond::Room(above);
+            if below == above || openings.iter().any(known) {
+                continue;
+            }
+            for (room, beyond) in [(below, above), (above, below)] {
+                openings.push(Opening {
+                    room,
+                    corner: axes::point_of(hole.position.x, head, hole.position.y),
+                    along: Vec3::X * hole.size.x as f32,
+                    up: Vec3::Z * hole.size.y as f32,
+                    beyond: Beyond::Room(beyond),
+                    through: 1.0,
+                    gate: Gate::Open,
+                    blend: 0.0,
+                });
+            }
+        }
+
         let mut of_box = vec![Vec::new(); boxes.len()];
         for (index, opening) in openings.iter().enumerate() {
             of_box[opening.room].push(index);
@@ -590,7 +651,6 @@ impl RoomDaylight {
                     .total_cmp(&openings[a].area())
                     .then(a.cmp(&b))
             });
-            list.truncate(MOST_OPENINGS);
         }
         RoomDaylight {
             boxes,
@@ -625,9 +685,10 @@ impl RoomDaylight {
         &self.lifts
     }
 
-    /// The openings of a box, the largest first.
+    /// The openings that light a box, the largest first.
     pub(crate) fn of(&self, at: usize) -> impl Iterator<Item = &Opening> {
-        self.of_box[at].iter().map(|&index| &self.openings[index])
+        let largest = self.of_box[at].iter().take(MOST_OPENINGS);
+        largest.map(|&index| &self.openings[index])
     }
 
     /// Each box's, as its room is lined.
@@ -696,8 +757,7 @@ impl RoomDaylight {
         }));
         let mut lit = Vec::new();
         for (shown, &k) in (first..).zip(&near) {
-            for &index in &self.of_box[k] {
-                let opening = &self.openings[index];
+            for opening in self.of(k) {
                 let beyond = match opening.beyond {
                     Beyond::Open => None,
                     Beyond::Room(other) => match shown_as(other) {
@@ -726,8 +786,15 @@ impl RoomDaylight {
         (rooms, lit)
     }
 
-    /// Boxes by the shortest way to them from the eye's through her openings, the nearest first.
-    fn ways(&self, pose: &ShipPose, eye: Vec3, most: usize, reach: f32) -> Vec<Way> {
+    /// Boxes by the shortest way to them from the eye's, the nearest first; `deck` adds a deck's.
+    fn ways(
+        &self,
+        pose: &ShipPose,
+        eye: Vec3,
+        most: usize,
+        reach: f32,
+        deck: impl Fn(&Opening, f32) -> f32,
+    ) -> Vec<Way> {
         let mut least = vec![f32::INFINITY; self.boxes.len()];
         let mut done = vec![false; self.boxes.len()];
         let mut next: BinaryHeap<Reverse<Way>> = BinaryHeap::new();
@@ -767,8 +834,11 @@ impl RoomDaylight {
                     continue;
                 }
                 let through = opening.middle();
-                let deck = if opening.up.y == 0.0 { DECK_WAY } else { 0.0 };
-                let far = way.far + way.from.distance(through) + deck;
+                let to = way.far + way.from.distance(through);
+                let far = match opening.up.y == 0.0 {
+                    true => to + deck(opening, to),
+                    false => to,
+                };
                 if far < least[other] {
                     least[other] = far;
                     next.push(Reverse(Way {
@@ -786,7 +856,11 @@ impl RoomDaylight {
 
     /// Per room of her layout, 0 to 1: how open the way to it from the eye's room; empty in none.
     pub fn seen(&self, pose: &ShipPose, eye: Vec3) -> Vec<f32> {
-        let ways = self.ways(pose, eye, usize::MAX, SEEN_REACH);
+        let deck = |hole: &Opening, _: f32| match hole.narrowest() < WELL_LEAST {
+            true => STAIR_WAY,
+            false => DECK_WAY,
+        };
+        let ways = self.ways(pose, eye, usize::MAX, SEEN_REACH, deck);
         if ways.is_empty() {
             return Vec::new();
         }
@@ -801,7 +875,8 @@ impl RoomDaylight {
 
     /// `most` boxes, first those the eye's room opens onto by the shortest way through her openings.
     fn nearest(&self, pose: &ShipPose, eye: Vec3, most: usize) -> Vec<usize> {
-        let ways = self.ways(pose, eye, most, REACH);
+        let deck = |_: &Opening, to: f32| (to / DECK_NEAR).min(1.0) * DECK_WAY;
+        let ways = self.ways(pose, eye, most, REACH, deck);
         let mut near: Vec<usize> = ways.iter().map(|way| way.at).collect();
         // What is left, to the nearest in a straight line: rooms past a pane or a wall.
         let mut rest: Vec<(f32, usize)> = self
@@ -837,6 +912,114 @@ fn past_its_hall(storey: &Storey, boxes: &[RoomBox]) -> Option<RoomBox> {
         max,
         ..hall.clone()
     })
+}
+
+/// A stair is looked along by steps this long; less than TRUNK_LEAST of it in no room is a wall's.
+const TRUNK_STEP: f64 = 0.1;
+const TRUNK_LEAST: f64 = 0.4;
+/// Off a stair's end, on the floor it leads to.
+const LANDING: f64 = 0.45;
+
+/// What of a stair stands in none of her rooms, on its foot's floor and on its head's (ADR 0412).
+fn trunks(
+    layout: &ShipLayout,
+    ramp: &ShipRamp,
+    boxes: &[RoomBox],
+    in_her: &dyn Fn(Vec3) -> bool,
+) -> Vec<RoomBox> {
+    let along_x = ramp.axis == RampAxis::X;
+    let run = |area: Rect2| match along_x {
+        true => (area.position.x, area.end().x),
+        false => (area.position.y, area.end().y),
+    };
+    let (near, far) = match along_x {
+        true => (ramp.area.position.y, ramp.area.end().y),
+        false => (ramp.area.position.x, ramp.area.end().x),
+    };
+    let place = |along: f64, aside: f64, y: f64| match along_x {
+        true => axes::point_of(along, y, aside),
+        false => axes::point_of(aside, y, along),
+    };
+    let (low, high) = (ramp.base(), ramp.start_height.max(ramp.end_height));
+    let (first, last) = run(ramp.area);
+    let ends = [
+        (ramp.start_height, first - LANDING),
+        (ramp.end_height, last + LANDING),
+    ];
+    // Of that floor alone: a room under a stairwell reaches up through it.
+    let of_floor = |floor: f64| move |b: &&RoomBox| (b.min.y - floor as f32).abs() < FLOOR_OVER;
+    let led_to = |(floor, along): (f64, f64)| {
+        let off = place(along, (near + far) * 0.5, floor + SIDE_HEIGHT);
+        let mut level = boxes.iter().filter(of_floor(floor));
+        level.find(|b| b.holds(off, 0.0))
+    };
+    let lower = usize::from(ramp.end_height < ramp.start_height);
+    let mut found = Vec::new();
+    for (end, over) in [(lower, low), (1 - lower, high - UNDER_A_FLOOR)] {
+        let floor = ends[end].0;
+        let Some((from, to)) = plan_between(ramp, over, high).map(run) else {
+            continue;
+        };
+        let middle = |along: f64| place(along, (near + far) * 0.5, floor + SIDE_HEIGHT);
+        let mut room = led_to(ends[end]);
+        if room.is_none() {
+            // A half landing is lit as the room at the other end of the flight.
+            let off = axes::to_sim(middle(ends[end].1));
+            let mut decks = layout.platforms.iter();
+            let landing =
+                decks.find(|p| (p.height - floor).abs() < 0.05 && p.contains(off.x, off.z));
+            room = landing.and_then(|_| led_to(ends[1 - end]));
+            if let (Some(landing), Some(room), true) = (landing, room, floor < high) {
+                let (from, to) = (landing.area.position, landing.area.end());
+                if in_her(middle(ends[end].1)) {
+                    found.push(RoomBox {
+                        min: axes::point_of(from.x, floor, from.y),
+                        max: axes::point_of(to.x, high, to.y),
+                        ..room.clone()
+                    });
+                }
+            }
+        }
+        let Some(room) = room else {
+            continue;
+        };
+        let reach = (to - from) as f32;
+        let level: Vec<&RoomBox> = boxes
+            .iter()
+            .filter(of_floor(floor))
+            .filter(|b| b.distance(middle((from + to) * 0.5)) < reach)
+            .collect();
+        let held = |p: Vec3| level.iter().find(|b| b.holds(p, 0.0));
+        let steps = ((to - from) / TRUNK_STEP).ceil().max(1.0) as usize;
+        let at = |index: f64| from + (to - from) * index / steps as f64;
+        let mut longest = 0..0;
+        let mut start = 0;
+        for index in 0..=steps {
+            let p = middle(at(index as f64 + 0.5));
+            if index < steps && in_her(p) && held(p).is_none() {
+                continue;
+            }
+            if index - start > longest.len() {
+                longest = start..index;
+            }
+            start = index + 1;
+        }
+        let (from, to) = (at(longest.start as f64), at(longest.end as f64));
+        if to - from < TRUNK_LEAST {
+            continue;
+        }
+        let top = if floor < high {
+            high
+        } else {
+            room.max.y as f64
+        };
+        found.push(RoomBox {
+            min: place(from, near, floor),
+            max: place(to, far, top),
+            ..room.clone()
+        });
+    }
+    found
 }
 
 /// A dome's own box over its hall's ceiling, and which box is the hall's.

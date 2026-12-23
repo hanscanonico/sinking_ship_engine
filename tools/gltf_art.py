@@ -74,7 +74,7 @@ WEAR_NEUTRAL_CELL = (0, 0, 512)
 # of fine carving, so their hollows lie between corners a few millimetres apart.
 WEAR_RAMP = (128, 128, 256)
 WEAR_RAMP_INSET = 8
-WEAR_BY_CORNER = frozenset(("staircase",))
+WEAR_BY_CORNER = frozenset(("staircase", "workrooms"))
 
 
 def wear_cell(model):
