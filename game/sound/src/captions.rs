@@ -52,6 +52,7 @@ pub fn words(kind: CueKind) -> Option<&'static str> {
         | CueKind::WinSting
         | CueKind::LossSting
         | CueKind::Grab
+        | CueKind::Gate
         | CueKind::Hum => return None,
     })
 }

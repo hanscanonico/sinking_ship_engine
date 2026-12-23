@@ -30,6 +30,7 @@ sound names) merged with the levels, distances, pitches and file lists of its
 | `beds/rush.ogg` (60–103 s) | AugustSandberg, [Sailboat Sailing Interior 2](https://freesound.org/people/AugustSandberg/sounds/252670/) | CC0 1.0 |
 | `bonus/hum.wav`, `bonus/double_life.wav`, `bonus/seek.wav` | The Godot game's own, synthesised by its `tools/bonus_sounds.py` (2026-10-25, 2026-11-08) | CC0 1.0 (the project's own, dedicated) |
 | `ship/glass_0`–`2.wav`, `ship/gull_0`–`2.wav`, `ship/power_down.wav`, `ship/power_up.wav`, `ship/strain_0`–`2.wav`, `body/heart.wav` | This repo's own, made by `tools/make_sounds.py` (2026-12-17, ADR 0178, 0180, 0182, 0311, 0322): synthesised | the repo's (MIT) |
+| `ship/lift.wav`, `ship/gate_0`–`2.wav`, `ship/lift_door_0`–`1.wav` | This repo's own, made by `tools/make_sounds.py` (2026-12-23, ADR 0392): synthesised | the repo's (MIT) |
 | `voice/iceberg.wav` | Made for this repo on 2026-12-22 (ADR 0344): the words "Iceberg!! Right ahead!!" said by [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) (Resemble AI, MIT) in its built-in voice (seed 104, exaggeration 1.3, CFG 0.3, temperature 0.9), then lowered by a tenth, driven and given a faint echo with numpy. It carries the model's inaudible Perth watermark, which marks speech as generated | the repo's (MIT) |
 
 ## The score

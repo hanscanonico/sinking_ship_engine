@@ -85,7 +85,8 @@ fn each_platform_clears_the_rest_as_trying_them_all() {
 
     let first_ramp = platforms;
     let first_top = platforms + ramps;
-    let index = FloorClearances::new(&grid, &tops, &bottoms, first_ramp, first_top, SLACK);
+    let slopes = |surface: i32| surface >= first_ramp && surface < first_top;
+    let index = FloorClearances::new(&grid, &tops, &bottoms, slopes, first_ramp, SLACK);
     let expected = all_against_all(&grid, &tops, &bottoms, first_ramp, first_top);
     let mut crowded = 0;
     for cell in 0..grid.cell_count() {
@@ -115,7 +116,7 @@ fn each_platform_clears_the_rest_as_trying_them_all() {
 fn a_platform_alone_has_its_cell_clear() {
     let mut grid = grid(Rect2::from_xywh(0.0, 0.0, 4.0, 4.0), 2.0);
     grid.insert(0, Rect2::from_xywh(0.5, 0.5, 1.0, 1.0), 0.0, 1.0);
-    let index = FloorClearances::new(&grid, &[1.0], &[0.0], 1, 1, SLACK);
+    let index = FloorClearances::new(&grid, &[1.0], &[0.0], |_| false, 1, SLACK);
     assert_eq!(
         index.clearances[0],
         vec![f64::INFINITY],

@@ -12,6 +12,7 @@ use crate::ship_blocker::{BlockerShape, ShipBlocker};
 use crate::ship_bonus_spot::ShipBonusSpot;
 use crate::ship_ladder::ShipLadder;
 use crate::ship_layout::ShipLayout;
+use crate::ship_lift::ShipLift;
 use crate::ship_platform::ShipPlatform;
 use crate::ship_prop::ShipProp;
 use crate::ship_railing::ShipRailing;
@@ -109,6 +110,20 @@ impl ShipLoaders {
         Ok(spot)
     }
 
+    pub fn read_ship_lift(value: &JsonValue, where_: &str) -> Result<ShipLift, DataError> {
+        let mut reader = DataReader::new(value, "ShipLift", where_)?;
+        let lift = ShipLift {
+            name: reader.read_string("name")?,
+            landings: reader.read_double_array("landings")?,
+            from: reader.read_vec2("from")?,
+            to: reader.read_vec2("to")?,
+            gate_height: reader.read_double("gate_height")?,
+            ahead: reader.read_double("ahead")?,
+        };
+        reader.end()?;
+        Ok(lift)
+    }
+
     /// Her structure is `None` on a ship the physics does not float.
     pub fn read_ship_layout(
         value: &JsonValue,
@@ -136,6 +151,10 @@ impl ShipLoaders {
 
         layout.rooms = reader.read_list("rooms", Self::read_ship_room)?;
         layout.bonus_spots = reader.read_list("bonus_spots", Self::read_ship_bonus_spot)?;
+        if reader.has("lifts") {
+            layout.lifts = reader.read_list("lifts", Self::read_ship_lift)?;
+        }
+
         layout.dressed = reader.read_bool("dressed")?;
         layout.white_above = reader.read_double("white_above")?;
         if let Some(structure) = reader.read_object("structure")? {

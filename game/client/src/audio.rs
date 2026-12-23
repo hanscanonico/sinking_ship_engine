@@ -2,7 +2,7 @@
 
 use crate::match_loop::{MatchLoop, Seen, Wish};
 use crate::view;
-use drawing::cue_planner::{CuePlanner, RunningWater};
+use drawing::cue_planner::{CuePlanner, RunningWater, WindingLift};
 use drawing::fx_pieces;
 use drawing::plumes::{self, Plume};
 use drawing::room_sound::{Carried, Listening, RoomSound};
@@ -83,6 +83,7 @@ struct Latest {
     fires: Vec<(sim::Vec3, i32, f32)>,
     /// Her rooms straining: where, on which piece, how near each is to bursting (0 to 1).
     straining: Vec<(sim::Vec3, i32, f32)>,
+    winding: Vec<WindingLift>,
 }
 
 /// Metres off a room bursting stuns the ears in full, those it fades over, and seconds it lasts.
@@ -223,6 +224,7 @@ impl Hearing {
         planner.listener_seat = seat;
         let mut cues = planner.plan(&previous.snapshot, &current.snapshot, events);
         let running = planner.running(&current.pose);
+        let winding = planner.winding(&previous.pose, &current.pose);
         let fires = self.fires(current, &schedule, seat, &mut cues);
         let hit = schedule.hit_tick();
 
@@ -248,6 +250,7 @@ impl Hearing {
             hit: (hit >= 0).then_some(hit),
             fires,
             straining: straining(&schedule, pose, current.tick),
+            winding,
         };
 
         let mut published = self.shared.published();
@@ -934,6 +937,14 @@ impl MatchAudio {
                 .map(|(at, piece, near)| {
                     let heard = arriving.hear(sound::CueKind::Strain, glam_of(*at), *piece);
                     (heard, *near)
+                })
+                .min_by(|(a, _), (b, _)| loudest(a, b));
+            kept.lift = latest
+                .winding
+                .iter()
+                .map(|lift| {
+                    let heard = arriving.hear(sound::CueKind::Gate, glam_of(lift.at), lift.piece);
+                    (heard, lift.pace as f32)
                 })
                 .min_by(|(a, _), (b, _)| loudest(a, b));
             kept.body = readings::body(

@@ -4,6 +4,7 @@ use crate::broken_glass;
 use crate::figure_move::FigureMove;
 use crate::figure_moves;
 use crate::fx_pieces;
+use crate::lift_look::{self, Shaft};
 use crate::sea_planner::{records, sign};
 use crate::seat_figure::{RUN_SECONDS, RUN_STRIDE, WALK_SECONDS, WALK_STRIDE};
 use crate::sinking_fx::whole;
@@ -14,6 +15,7 @@ use sim::match_state::MatchPhase;
 use sim::player_state::{PlayerAction, PlayerBody};
 use sim::prop_state::PropBody;
 use sim::ship_layout::ShipLayout;
+use sim::ship_lift::ShipLift;
 use sim::ship_pose::ShipPose;
 use sim::sim_event::{EventKind, SimEvent};
 use sim::sim_math::SimMath;
@@ -112,6 +114,18 @@ pub struct RunningWater {
 /// Where no flow is told of an opening that pours: a door's worth an ankle deep.
 const FLOW_UNTOLD: f64 = 0.3;
 
+/// A lift's car under way, in the space of `piece`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WindingLift {
+    pub at: Vec3,
+    pub piece: i32,
+    /// The share of its best pace it is at.
+    pub pace: f64,
+}
+
+/// Metres over a landing's floor its gate is heard from, and over its own a car.
+const GATE_HEARD: f64 = 1.0;
+
 pub struct CuePlanner {
     platform_count: i32,
     schedule: Arc<SinkSchedule>,
@@ -149,6 +163,7 @@ pub struct CuePlanner {
     next_reading: usize,
     creak_strain: f64,
     groan_strain: f64,
+    lifts: Vec<Option<Shaft>>,
     /// Her pose at the step's tick, on whose pieces every cue not a seat's is placed.
     now: Option<Arc<ShipPose>>,
     /// The seat whose ears the view is in: its own sounds are in the head; -1 for none.
@@ -208,6 +223,7 @@ impl CuePlanner {
             next_reading: 0,
             creak_strain: 0.0,
             groan_strain: 0.0,
+            lifts: lift_look::shafts(&layout),
             now: None,
             listener_seat: -1,
             local_seat,
@@ -298,6 +314,7 @@ impl CuePlanner {
         }
 
         self.bursts(field(previous, "tick").as_i32(), tick, &mut cues);
+        self.gates(&pose_then, &pose_now, tick, &mut cues);
 
         self.water(&pose_then, &pose_now, now, tick, &mut cues);
         cues
@@ -916,6 +933,40 @@ impl CuePlanner {
         }
     }
 
+    /// A lift's gate as it starts open, and as it starts shut again.
+    fn gates(&self, then: &ShipPose, now: &ShipPose, tick: i32, cues: &mut Vec<SoundCue>) {
+        for (shaft, (was, is)) in self.lifts.iter().zip(then.lifts.iter().zip(&now.lifts)) {
+            let (Some(shaft), Some(landing)) = (shaft, is.landing) else {
+                continue;
+            };
+            let (was, is) = (was.gate_shut(landing), is.gate_shut(landing));
+            if (was >= 1.0 && is < 1.0) || (was <= 0.0 && is > 0.0) {
+                let floor = shaft.landings[landing];
+                let at = Vec3::new(shaft.gate.x, floor + GATE_HEARD, shaft.gate.y);
+                let mut gate = self.placed(CueKind::Gate, tick, at);
+                gate.on = shaft.make.rings;
+                cues.push(gate);
+            }
+        }
+    }
+
+    /// Each lift under way from one pose to the next, a tick on.
+    pub fn winding(&self, then: &ShipPose, now: &ShipPose) -> Vec<WindingLift> {
+        let best = ShipLift::BEST * Ticks::SECONDS_PER_TICK;
+        let cars = then.lifts.iter().zip(&now.lifts);
+        (self.lifts.iter().zip(cars))
+            .filter_map(|(shaft, (was, is))| {
+                let went = (is.floor - was.floor).abs();
+                let middle = shaft.as_ref()?.cell.get_center();
+                (went > 0.0).then(|| WindingLift {
+                    at: Vec3::new(middle.x, is.floor + GATE_HEARD, middle.y),
+                    piece: self.piece_of(now, middle.x),
+                    pace: (went / best).min(1.0),
+                })
+            })
+            .collect()
+    }
+
     /// The sea breaking into cells, open decks and openings; WATER_CUES at most, nearest first.
     fn water(
         &mut self,
@@ -1246,11 +1297,7 @@ impl CuePlanner {
             .map(|(index, opening)| RunningWater {
                 opening: index,
                 at: opening.centre,
-                piece: if whole(pose) {
-                    0
-                } else {
-                    fx_pieces::along(&pose.standing, &self.schedule, opening.centre.x)
-                },
+                piece: self.piece_of(pose, opening.centre.x),
                 flow: told
                     .get(opening.name.as_str())
                     .copied()
@@ -1308,15 +1355,20 @@ impl CuePlanner {
     }
 
     fn placed(&self, kind: CueKind, tick: i32, at: Vec3) -> SoundCue {
-        let piece = match &self.now {
-            Some(now) if !whole(now) => fx_pieces::along(&now.standing, &self.schedule, at.x),
-            _ => 0,
-        };
         let mut cue = SoundCue::new(kind, tick, -1);
         cue.position = at;
         cue.positional = true;
-        cue.piece = piece;
+        cue.piece = (self.now.as_ref()).map_or(0, |now| self.piece_of(now, at.x));
         cue
+    }
+
+    /// The piece of her that what stands this far along her is on.
+    fn piece_of(&self, pose: &ShipPose, along: f64) -> i32 {
+        if whole(pose) {
+            0
+        } else {
+            fx_pieces::along(&pose.standing, &self.schedule, along)
+        }
     }
 
     fn ground_of(&self, surface: i32, feet: Vec3, pose: &ShipPose) -> Ground {

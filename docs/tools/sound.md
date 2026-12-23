@@ -20,7 +20,7 @@ time. The files are made by three tools, each the same sound on every run; chang
 | --- | --- | --- |
 | `tools/make_score.py` (ADR 0351) | `music/`: the theme, the match's layers, the menu, the cues, the film's acts | [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) cloned (2.3 GB), `soundfile` |
 | `tools/make_foley.py` (ADR 0352) | steps, blows, water, her engine, groans, the ice, two beds | the same, and a folder it fetches FSD50K's clips into, `soundfile` |
-| `tools/make_sounds.py` (ADR 0178) | the heart, glass, gulls, dynamos, straining plates | numpy |
+| `tools/make_sounds.py` (ADR 0178) | the heart, glass, gulls, dynamos, straining plates, her lifts | numpy |
 
 ```sh
 uv run --with numpy --with soundfile tools/make_score.py ORCHESTRA [NAME...]

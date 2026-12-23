@@ -52,10 +52,12 @@ pub enum CueKind {
     /// A room under pressure, before it bursts.
     Strain,
     Burst,
+    /// A lift's, running open or shut: iron on metal, oak on wood.
+    Gate,
 }
 
 impl CueKind {
-    pub const ALL: [CueKind; 34] = [
+    pub const ALL: [CueKind; 35] = [
         CueKind::Footstep,
         CueKind::Grunt,
         CueKind::Hurt,
@@ -90,6 +92,7 @@ impl CueKind {
         CueKind::Gull,
         CueKind::Strain,
         CueKind::Burst,
+        CueKind::Gate,
     ];
 
     pub fn key(self) -> &'static str {
@@ -128,6 +131,7 @@ impl CueKind {
             CueKind::Gull => "gull",
             CueKind::Strain => "strain",
             CueKind::Burst => "burst",
+            CueKind::Gate => "gate",
         }
     }
 
@@ -328,10 +332,12 @@ pub struct KeptSpecs {
     pub steam: KeptSpec,
     /// Water hissing through the seams of a room about to burst.
     pub seams: KeptSpec,
+    /// A lift's winding engine and its car on its rails.
+    pub lift: KeptSpec,
 }
 
 impl KeptSpecs {
-    fn each_mut(&mut self) -> [(&'static str, &mut KeptSpec); 10] {
+    fn each_mut(&mut self) -> [(&'static str, &mut KeptSpec); 11] {
         [
             ("engine", &mut self.engine),
             ("pour_loop", &mut self.pour),
@@ -343,10 +349,11 @@ impl KeptSpecs {
             ("fire", &mut self.fire),
             ("steam", &mut self.steam),
             ("seams", &mut self.seams),
+            ("lift", &mut self.lift),
         ]
     }
 
-    fn all(&self) -> [&KeptSpec; 10] {
+    fn all(&self) -> [&KeptSpec; 11] {
         [
             &self.engine,
             &self.pour,
@@ -358,6 +365,7 @@ impl KeptSpecs {
             &self.fire,
             &self.steam,
             &self.seams,
+            &self.lift,
         ]
     }
 }

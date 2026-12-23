@@ -884,6 +884,9 @@ msgstr "Eingang erster Klasse"
 msgid "first-class galley scullery"
 msgstr "Spülküche der Kombüse erster Klasse"
 
+msgid "first-class lift"
+msgstr "Aufzug erster Klasse"
+
 msgid "first-class lounge"
 msgstr "Salon erster Klasse"
 
@@ -1279,6 +1282,9 @@ msgstr "Eingang zweiter Klasse"
 
 msgid "second-class library"
 msgstr "Bibliothek zweiter Klasse"
+
+msgid "second-class lift"
+msgstr "Aufzug zweiter Klasse"
 
 msgid "second-class pantry"
 msgstr "Anrichte zweiter Klasse"

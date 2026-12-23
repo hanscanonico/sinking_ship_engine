@@ -114,6 +114,9 @@
     "ship/flood_2": "ship/flood_2.wav",
     "ship/flood_3": "ship/flood_3.wav",
     "ship/furnace": "ship/furnace.wav",
+    "ship/gate_0": "ship/gate_0.wav",
+    "ship/gate_1": "ship/gate_1.wav",
+    "ship/gate_2": "ship/gate_2.wav",
     "ship/glass_0": "ship/glass_0.wav",
     "ship/glass_1": "ship/glass_1.wav",
     "ship/glass_2": "ship/glass_2.wav",
@@ -127,6 +130,9 @@
     "ship/gull_1": "ship/gull_1.wav",
     "ship/gull_2": "ship/gull_2.wav",
     "ship/horn": "ship/horn.wav",
+    "ship/lift": "ship/lift.wav",
+    "ship/lift_door_0": "ship/lift_door_0.wav",
+    "ship/lift_door_1": "ship/lift_door_1.wav",
     "ship/pour_loop": "ship/pour_loop.wav",
     "ship/power_down": "ship/power_down.wav",
     "ship/power_up": "ship/power_up.wav",
@@ -240,6 +246,12 @@
     "quench": { "db": -2.0, "near": 6.0, "far": 50.0, "priority": 160, "files": ["ship/quench_0", "ship/quench_1"] },
     "strain": { "db": -4.0, "near": 4.0, "far": 32.0, "priority": 165, "files": ["ship/strain_0", "ship/strain_1", "ship/strain_2"] },
     "burst": { "db": 3.0, "near": 12.0, "far": 140.0, "priority": 235, "duck": 0.9, "files": ["ship/burst_0", "ship/burst_1"] },
+    "gate": { "db": -16.0, "near": 2.5, "far": 26.0, "priority": 55,
+      "by_ground": {
+        "wood": ["ship/lift_door_0", "ship/lift_door_1"],
+        "metal": ["ship/gate_0", "ship/gate_1", "ship/gate_2"],
+        "wet": ["ship/gate_0", "ship/gate_1", "ship/gate_2"]
+      } },
     "crack": { "db": -3.0, "near": 6.0, "far": 60.0, "priority": 170, "duck": 0.5, "files": ["ship/crack_0", "ship/crack_1", "ship/crack_2", "ship/crack_3"] },
     "holed": { "db": 3.0, "near": 40.0, "far": 250.0, "priority": 240, "duck": 1.0, "files": ["ship/strike"] },
     "pour": { "db": -8.0, "near": 6.0, "far": 50.0, "pitch": 1.3, "priority": 140, "files": ["ship/flood_0", "ship/flood_1", "ship/flood_2", "ship/flood_3"] },
@@ -281,7 +293,8 @@
     "breath_out": { "files": ["body/out_0", "body/out_1", "body/out_2", "body/out_3"], "db": -16.0, "priority": 120, "send": 0.5 },
     "fire": { "files": ["ship/furnace"], "db": -8.0, "near": 3.0, "far": 30.0, "priority": 225 },
     "steam": { "files": ["ship/steam"], "db": -4.0, "near": 25.0, "far": 300.0, "priority": 230, "send": 0.3 },
-    "seams": { "files": ["ship/seams"], "db": -7.0, "near": 2.5, "far": 26.0, "priority": 228 }
+    "seams": { "files": ["ship/seams"], "db": -7.0, "near": 2.5, "far": 26.0, "priority": 228 },
+    "lift": { "files": ["ship/lift"], "db": -17.0, "near": 2.5, "far": 24.0, "priority": 140 }
   },
   "film": {
     "bell": { "files": ["ship/bell"], "db": -4.0, "near": 12.0, "far": 200.0, "pitch": 0.9, "priority": 250, "send": 0.3 },

@@ -69,8 +69,8 @@ fn stage(play: &mut Play, r: &mut Renderer, args: &Args, last: Option<&Args>) {
     }
     play.light_lamps();
     // A camera not at the seat's eyes draws the seat whole, not its arms.
-    play.view.free =
-        args.ticks.is_none() || args.outside || args.room.is_some() || args.near.is_some();
+    let placed = args.room.is_some() || args.eye.is_some() || args.near.is_some();
+    play.view.free = args.ticks.is_none() || args.outside || placed;
     play.camera = crate::dressing::outside_camera(&play.config.ship);
     play.sun = args.sun.unwrap_or(applied::PLAIN_SUN);
     play.light = applied::plain_day(play.sun);
@@ -214,6 +214,10 @@ fn place_eye(play: &mut Play, args: &Args) {
     }
     if let Some(named) = &args.room {
         play.camera = crate::dressing::room_camera(&play.config.ship, named, play.ship_matrix());
+    }
+    if let Some([x, y, z, to_x, to_y, to_z]) = args.eye {
+        let (eye, to) = (Vec3::new(x, y, z), Vec3::new(to_x, to_y, to_z));
+        play.camera = crate::dressing::camera_aboard(play.ship_matrix(), eye, to);
     }
 }
 

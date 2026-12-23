@@ -83,6 +83,8 @@ pub struct Kept<'a> {
     pub funnel: Option<Arrival>,
     /// The room straining heard loudest, and how near it is to bursting, 0 to 1.
     pub seams: Option<(Arrival, f32)>,
+    /// The lift under way heard loudest, and the share of its best pace it is at.
+    pub lift: Option<(Arrival, f32)>,
 }
 
 #[derive(Default)]
@@ -99,6 +101,7 @@ pub struct KeptSounds {
     fire: Option<VoiceId>,
     steam: Option<VoiceId>,
     seams: Option<VoiceId>,
+    lift: Option<VoiceId>,
     /// Seconds since her engine stopped; none while it turns or before it has.
     stopped: Option<f32>,
 }
@@ -174,6 +177,12 @@ impl KeptSounds {
         if let Some(voice) = self.seams {
             // It climbs as she is pressed harder: a warning by itself, to a back turned on it.
             ctl.set_pitch(voice, kit.kept.seams.pitch * lerp(0.8, 1.35, near));
+        }
+        let pace = kept.lift.map_or(0.0, |(_, pace)| pace);
+        let winding = kept.lift.map(|(heard, pace)| (heard, pace.sqrt()));
+        hold(&mut self.lift, ctl, clips, &kit.kept.lift, winding);
+        if let Some(voice) = self.lift {
+            ctl.set_pitch(voice, kit.kept.lift.pitch * lerp(0.6, 1.0, pace));
         }
     }
 
@@ -376,8 +385,13 @@ impl KeptSounds {
         if let Some(voice) = self.engine.take() {
             ctl.stop(voice, 0.5);
         }
-        let held = [self.fire.take(), self.steam.take(), self.seams.take()];
-        for voice in held.into_iter().flatten() {
+        let held = [
+            &mut self.fire,
+            &mut self.steam,
+            &mut self.seams,
+            &mut self.lift,
+        ];
+        for voice in held.into_iter().filter_map(Option::take) {
             ctl.stop(voice, 0.5);
         }
         #[expect(clippy::iter_over_hash_type, reason = "every pour stops, in any order")]

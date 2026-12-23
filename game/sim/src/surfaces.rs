@@ -5,6 +5,7 @@ use crate::floor_clearances::FloorClearances;
 use crate::geometry2d::Geometry2D;
 use crate::index_rules::IndexRules;
 use crate::level_columns::{Column, Level, LevelColumns, Sloped};
+use crate::lift_cars::LiftCars;
 use crate::obstacle_contacts::ObstacleContacts;
 use crate::plane_shapes::PlaneShapes;
 use crate::prop_stands::PropStands;
@@ -226,6 +227,7 @@ pub struct Surfaces {
     pub(crate) floors: Arc<Vec<Vec<i32>>>,
     pub(crate) floor_clearances: Arc<Vec<Vec<f64>>>,
     pub(crate) fallen: FallenFunnels,
+    lifts: LiftCars,
     /// Read off the layout per column on first ask, shared with every copy.
     levels: Arc<LevelColumns>,
 }
@@ -327,16 +329,21 @@ impl Surfaces {
             );
         }
 
+        let lifts = LiftCars::new(&layout);
         let floors = FloorClearances::new(
             &surface_grid,
             &tops,
             &bottoms,
+            // A lift's car may stand at any height of its shaft, as a stair's step.
+            |surface| match surface >= first_top {
+                true => lifts.lift_of(surface - first_top).is_some(),
+                false => surface >= first_ramp,
+            },
             first_ramp,
-            first_top,
             Self::CLEARANCE_SLACK,
         );
         let stands = PropStands::new(&layout, bounds);
-        let doors = DoorLeaves::new(layout.structure.clone());
+        let doors = DoorLeaves::new(&layout);
         let fallen = FallenFunnels::new(Arc::clone(&layout));
         let levels = Arc::new(LevelColumns::new(surface_grid.cell_count()));
         Surfaces {
@@ -373,6 +380,7 @@ impl Surfaces {
             floors: Arc::new(floors.floors),
             floor_clearances: Arc::new(floors.clearances),
             fallen,
+            lifts,
         }
     }
 
@@ -390,7 +398,7 @@ impl Surfaces {
             rules: Arc::clone(&like.rules),
             stands: PropStands::new(&layout, bounds),
             shapes: 0,
-            doors: Shared::new(DoorLeaves::new(layout.structure.clone())),
+            doors: Shared::new(DoorLeaves::new(&layout)),
             first_ramp: like.first_ramp,
             first_top: like.first_top,
             first_lid: like.first_lid,
@@ -411,6 +419,7 @@ impl Surfaces {
             floors: Arc::clone(&like.floors),
             floor_clearances: Arc::clone(&like.floor_clearances),
             fallen: FallenFunnels::new(Arc::clone(&layout)),
+            lifts: LiftCars::new(&layout),
             levels: Arc::clone(&like.levels),
             layout,
         }
@@ -441,6 +450,13 @@ impl Surfaces {
                 for surface in self.first_top..self.first_lid {
                     let top = self.blocker_ref(surface).top;
                     self.tops[surface as usize] = self.fallen.top_of(surface - self.first_top, top);
+                }
+            }
+
+            // `shapes` keeps still: only what stands on a car rides it, and that never rests.
+            if self.lifts.honour(pose) || fell {
+                for (car, floor) in self.lifts.floors() {
+                    self.tops[(self.first_top + car) as usize] = floor;
                 }
             }
 
@@ -653,7 +669,7 @@ impl Surfaces {
 
     /// Lowest underside more than `clearance` over the feet; anything nearer is underfoot.
     pub fn ceiling(&self, ship_point: Vec3, clearance: f64) -> f64 {
-        let mut lowest = f64::INFINITY;
+        let mut lowest = self.lifts.roof_over(ship_point);
         let near = self.at(ship_point, ship_point.y + clearance, f64::INFINITY);
         for &surface in near.iter() {
             if self.gone[surface as usize] == 1 || !self.contains(surface, ship_point) {
@@ -674,7 +690,7 @@ impl Surfaces {
         let around = Rect2::from_xywh(ship_point.x, ship_point.z, 0.0, 0.0).grow(reach);
         let floor = ship_point.y + clearance;
         let near = self.grid.near_shared(around, floor, f64::INFINITY);
-        let mut lowest = f64::INFINITY;
+        let mut lowest = self.lifts.roof_over(ship_point);
         for &surface in near.iter() {
             let underside = self.underside(surface);
             let there =
@@ -703,7 +719,7 @@ impl Surfaces {
         point.distance_to(closest) <= reach
     }
 
-    /// A blocker top's: the highest deck under it (None: the sea). Tops from the layout, not f32.
+    /// A blocker top's: the highest deck under it (None: the sea); a lift's car's, its landing.
     pub fn footing(&self, surface: i32) -> i32 {
         if surface >= self.first_lid {
             let prop = surface - self.first_lid;
@@ -720,6 +736,10 @@ impl Surfaces {
 
         if !self.is_blocker_top(surface) {
             return surface;
+        }
+
+        if let Some(before) = self.before_lift(surface) {
+            return self.platform_at(Vec2::new(before.x, before.z), before.y);
         }
 
         let area = self.area(surface);
@@ -1029,11 +1049,12 @@ impl Surfaces {
         }
 
         let blocker = self.blocker_ref(surface);
-        if !PlaneShapes::overlaps(from_point.y, body_height, step, blocker.bottom, blocker.top) {
+        let top = self.rises_to(surface);
+        if !PlaneShapes::overlaps(from_point.y, body_height, step, blocker.bottom, top) {
             return false;
         }
 
-        if !PlaneShapes::overlaps(to_point.y, body_height, step, blocker.bottom, blocker.top) {
+        if !PlaneShapes::overlaps(to_point.y, body_height, step, blocker.bottom, top) {
             return false;
         }
 
@@ -1072,8 +1093,8 @@ impl Surfaces {
             }
 
             let blocker = self.blocker_ref(surface);
-            if !PlaneShapes::overlaps(from_point.y, body_height, step, blocker.bottom, blocker.top)
-            {
+            let top = self.rises_to(surface);
+            if !PlaneShapes::overlaps(from_point.y, body_height, step, blocker.bottom, top) {
                 continue;
             }
 
@@ -1105,13 +1126,28 @@ impl Surfaces {
         clear
     }
 
-    /// Who sees whom, for bots and HUD alike: doorways, crates and railings are seen through.
+    /// Who sees whom: doorways, crates, railings and the bars of a lift's gate are seen through.
+    pub fn sees(&self, from_point: Vec3, to_point: Vec3, pose: &ShipPose) -> bool {
+        self.in_sight(from_point, to_point, pose, DoorLeaves::hides)
+    }
+
+    /// `sees`, but for a lift's gate: nothing passes through its bars.
     pub fn line_of_sight(&self, from_point: Vec3, to_point: Vec3, pose: &ShipPose) -> bool {
+        self.in_sight(from_point, to_point, pose, DoorLeaves::crossed)
+    }
+
+    fn in_sight(
+        &self,
+        from_point: Vec3,
+        to_point: Vec3,
+        pose: &ShipPose,
+        shut: impl FnOnce(&DoorLeaves, Vec2, Vec2, f64, f64) -> bool,
+    ) -> bool {
         let start = Vec2::new(from_point.x, from_point.z);
         let end = Vec2::new(to_point.x, to_point.z);
         let low = SimMath::min(from_point.y, to_point.y);
         let high = SimMath::max(from_point.y, to_point.y);
-        if self.doors.borrow().crossed(start, end, low, high)
+        if shut(&self.doors.borrow(), start, end, low, high)
             || self.fallen.crossed(start, end, low, high)
         {
             return false;
@@ -1570,7 +1606,7 @@ impl Surfaces {
                 let band = self.grid.first_band(self.bottoms[surface as usize], top);
                 let bears =
                     surface >= self.first_top && self.fallen.bears(surface - self.first_top);
-                if bears || self.is_ramp(surface) {
+                if bears || self.is_car(surface) || self.is_ramp(surface) {
                     others.push(Sloped { surface, band });
                 } else {
                     levels.push(Level { top, surface, band });
@@ -1715,9 +1751,37 @@ impl Surfaces {
         self.is_blocker_top(surface) && self.blocker_ref(surface).shape != BlockerShape::Box
     }
 
-    /// A fallen funnel's where it broke off (`FallenFunnels::top_of`).
+    /// A fallen funnel's where it broke off (`FallenFunnels::top_of`); a lift's car's, its floor.
     pub fn blocker_top(&self, blocker: usize) -> f64 {
         self.tops[self.first_top as usize + blocker]
+    }
+
+    /// Whose car's floor it is, numbered in ShipLayout.lifts.
+    pub fn lift_of(&self, surface: i32) -> Option<usize> {
+        self.is_blocker_top(surface)
+            .then(|| self.lifts.lift_of(surface - self.first_top))
+            .flatten()
+    }
+
+    /// Whether it is the floor of a lift's car: it may move at any tick.
+    pub fn is_car(&self, surface: i32) -> bool {
+        self.lift_of(surface).is_some()
+    }
+
+    /// Where the way out of a lift leads: before its gate, at the landing its car is nearest.
+    pub fn before_lift(&self, surface: i32) -> Option<Vec3> {
+        self.is_blocker_top(surface)
+            .then(|| self.lifts.landing_of(surface - self.first_top))
+            .flatten()
+    }
+
+    /// A blocker as built, but for a lift's car.
+    fn rises_to(&self, surface: i32) -> f64 {
+        if self.is_car(surface) {
+            self.tops[surface as usize]
+        } else {
+            self.blocker_ref(surface).top
+        }
     }
 
     pub fn layout(&self) -> &Arc<ShipLayout> {

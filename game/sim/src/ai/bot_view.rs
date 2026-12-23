@@ -305,7 +305,7 @@ impl BotView {
         }
 
         let surfaces = self.floors.borrow_mut().surfaces(piece);
-        let seen = surfaces.borrow().line_of_sight(mine, theirs, &own);
+        let seen = surfaces.borrow().sees(mine, theirs, &own);
         seen
     }
 }

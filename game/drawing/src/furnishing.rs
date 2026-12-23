@@ -4,6 +4,7 @@ use crate::cabin_fittings;
 use crate::door_fittings;
 use crate::fittings::{EveryPart, Fittings};
 use crate::furniture_kind::FurnitureKind;
+use crate::lift_look;
 use crate::room_furniture::{
     self, BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH, FURNITURE_HEIGHT, ON_FLOOR, SHORT_BERTH,
 };
@@ -396,6 +397,7 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
     let mut walls = survey.walls();
     let mut leaves = door_leaves(layout);
     leaves.extend(wall_bars(&survey, layout, body));
+    leaves.extend(lift_landings(layout, body));
     let mut made = Vec::new();
     let mut moved = Vec::new();
     for cells in whole_rooms(layout, &mut walls) {
@@ -404,7 +406,10 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
         };
         let not_plain = |walls: &mut RoomWalls, cell: usize| {
             let room = &layout.rooms[cell];
-            room.crawl_space || !walls.boxes_at(room, 0.0).is_empty()
+            let boxes = walls.boxes_at(room, 0.0).into_iter();
+            let mut highs = boxes.map(|index| &layout.blockers[index]);
+            // Higher, it is a trunk or a lift's thick wall and no piece of hers.
+            room.crawl_space || highs.any(|piece| piece.top - piece.bottom < HEADROOM)
         };
         // Her own pieces in one cell leave its others to be furnished (ADR 0248).
         let cells: Vec<usize> = cells
@@ -549,6 +554,20 @@ fn wall_bars(survey: &Survey, layout: &ShipLayout, body: Body) -> Vec<(Rect2, f6
             (kept, layout.rooms[placed.room].floor_height)
         })
         .collect()
+}
+
+/// Before each gate of her lifts, a body's lane, as into any doorway.
+fn lift_landings(layout: &ShipLayout, body: Body) -> Vec<(Rect2, f64)> {
+    let mut lanes = Vec::new();
+    for (lift, shaft) in layout.lifts.iter().zip(lift_look::shafts(layout)) {
+        let Some(shaft) = shaft else {
+            continue;
+        };
+        let out = Vec2::new(shaft.outward.x as f64, shaft.outward.z as f64) * body.lane;
+        let lane = span(lift.from, lift.to + out);
+        lanes.extend(shaft.landings.iter().map(|&floor| (lane, floor)));
+    }
+    lanes
 }
 
 /// The longest berth that fits, cut a step at a time, where no whole one does.

@@ -5,6 +5,7 @@ use crate::prop_kinds::PropKinds;
 use crate::ship_blocker::{BlockerShape, ShipBlocker};
 use crate::ship_bonus_spot::ShipBonusSpot;
 use crate::ship_ladder::ShipLadder;
+use crate::ship_lift::ShipLift;
 use crate::ship_platform::ShipPlatform;
 use crate::ship_prop::ShipProp;
 use crate::ship_railing::ShipRailing;
@@ -42,6 +43,7 @@ pub struct ShipLayout {
     pub rooms: Vec<ShipRoom>,
     /// One a room below her main deck (BonusPlan).
     pub bonus_spots: Vec<ShipBonusSpot>,
+    pub lifts: Vec<ShipLift>,
     /// Whether ShipArt lofts her hull as ShipHull does; else her sections' shell. No rule reads it.
     pub dressed: bool,
     /// Metres where her paint turns white where a deck stands over (SectionHull). No rule reads it.
@@ -67,6 +69,7 @@ impl Default for ShipLayout {
             props: Default::default(),
             rooms: Default::default(),
             bonus_spots: Default::default(),
+            lifts: Default::default(),
             dressed: true,
             white_above: f64::INFINITY,
             structure: Default::default(),
@@ -115,6 +118,29 @@ impl ShipLayout {
                 friction: made.friction,
             });
         }
+    }
+
+    /// The blocker a lift's car stands on; none on a piece of her without that lift.
+    pub fn car_of(&self, lift: &ShipLift) -> Option<usize> {
+        self.blockers
+            .iter()
+            .position(|blocker| blocker.name == lift.name)
+    }
+
+    /// Every lift's car, numbered in `blockers`: no solid from pit to top landing, as the rest are.
+    pub fn cars(&self) -> Vec<usize> {
+        self.lifts
+            .iter()
+            .filter_map(|lift| self.car_of(lift))
+            .collect()
+    }
+
+    /// The lift whose car a surface is, as Surfaces numbers them.
+    pub fn lift_under(&self, surface: i32) -> Option<&ShipLift> {
+        let first_top = self.platforms.len() + self.ramps.len();
+        let car = usize::try_from(surface).ok()?.checked_sub(first_top)?;
+        let car = &self.blockers.get(car)?.name;
+        self.lifts.iter().find(|lift| lift.name == *car)
     }
 
     /// The first room holding feet there (ShipRoom.Holds), or -1.
@@ -341,6 +367,34 @@ impl ShipLayout {
                     &mut found,
                     &format!("a bonus spot names room {}", spot.room),
                 );
+            }
+        }
+
+        for lift in &self.lifts {
+            for problem in lift.problems() {
+                add(&mut found, &problem);
+            }
+
+            let car = self.car_of(lift).map(|car| &self.blockers[car]);
+            if car.is_none() || car.map(|car| car.top) != lift.landings.last().copied() {
+                add(
+                    &mut found,
+                    &format!("no car rises to {}'s highest landing", lift.name),
+                );
+            }
+
+            // What stood on it there would stay behind as the car goes.
+            for platform in &self.platforms {
+                let stops = lift.landings.contains(&platform.height);
+                if stops && car.is_some_and(|car| car.area.intersects(platform.area, false)) {
+                    add(
+                        &mut found,
+                        &format!(
+                            "{}'s car stops level with {} in its shaft",
+                            lift.name, platform.name
+                        ),
+                    );
+                }
             }
         }
 

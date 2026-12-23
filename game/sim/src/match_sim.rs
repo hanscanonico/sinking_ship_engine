@@ -451,6 +451,7 @@ impl MatchSim {
         }
 
         self.bonuses_loosed(&pose_now, tick, &mut events);
+        self.ride_the_lifts(&pose_now, tick);
         self.ride_with_holders();
         self.state.tick += 1;
         if self.state.phase == MatchPhase::Countdown
@@ -462,6 +463,34 @@ impl MatchSim {
         // C# hands the state the very list it fills; nothing reads it before the step is done.
         self.state.events = events.clone();
         events
+    }
+
+    /// What stands in a moving car ends the tick on its floor as the next tick has it.
+    fn ride_the_lifts(&mut self, pose_now: &Arc<ShipPose>, tick: i32) {
+        if !self.whole || pose_now.lifts.is_empty() {
+            return;
+        }
+
+        let next = self.schedule.pose_at(tick + 1);
+        let surfaces = self.surfaces.borrow();
+        let floor = |surface: i32| {
+            let lift = surfaces.lift_of(surface)?;
+            let to = next.lifts.get(lift)?.floor;
+            (to != pose_now.lifts[lift].floor).then_some(to)
+        };
+        let seats = &mut self.state.seats;
+        for player in seats.iter_mut().filter(|p| p.body == PlayerBody::Grounded) {
+            if let Some(floor) = floor(player.surface) {
+                player.pos = player.pos.with_y(floor).held();
+            }
+        }
+
+        let props = &mut self.state.props;
+        for prop in props.iter_mut().filter(|p| p.body == PropBody::Grounded) {
+            if let Some(floor) = floor(prop.surface) {
+                prop.pos = prop.pos.with_y(floor).held();
+            }
+        }
     }
 
     fn sinking_events(&mut self, pose_now: &Arc<ShipPose>, tick: i32, events: &mut Vec<SimEvent>) {

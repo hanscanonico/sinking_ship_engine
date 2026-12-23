@@ -127,6 +127,7 @@ fn main() {
         place: Mat4::from_translation(Vec3::new(3.0, top * 0.5, 0.0)),
         half: Vec3::new(3.0, top * 0.5, 2.0),
         albedo: 0.55,
+        apart: false,
     };
     let door = Aperture {
         room: 0,

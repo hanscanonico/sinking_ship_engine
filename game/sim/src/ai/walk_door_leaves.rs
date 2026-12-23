@@ -82,7 +82,7 @@ impl WalkDoorLeaves {
         {
             let leaves = self.leaves.borrow();
             for door in 0..self.shut.len() {
-                let now = DoorLeaves::shut_in(pose, &leaves.name_of(door as i32));
+                let now = leaves.shut_at(pose, door);
                 if now == self.shut[door] {
                     continue;
                 }

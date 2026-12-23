@@ -3,6 +3,7 @@
 pub mod bodies;
 pub mod gpu;
 pub mod ice_look;
+pub mod lifts;
 pub mod plan;
 pub mod scene;
 pub mod tick;
@@ -18,6 +19,7 @@ use drawing::fx_cue::FxCue;
 use drawing::sprites::{FoamPatch, Sprite};
 use drawing::swell::{Swell, Wave};
 use glam::{Mat4, Vec3};
+use lifts::{LiftLooks, Lifts};
 use plan::{Bergs, SinkingPlan};
 use scene::{Eye, SinkingScene};
 use shoal_jobs::Task;
@@ -67,6 +69,7 @@ pub struct SinkingShow {
     shared: Arc<Shared>,
     bergs: Option<Arc<Bergs>>,
     pub scene: SinkingScene,
+    pub lifts: Lifts,
     steps: Vec<Step>,
 }
 
@@ -77,6 +80,7 @@ impl SinkingShow {
             shared: Arc::default(),
             bergs: bergs.map(Arc::new),
             scene: SinkingScene::new(config.match_seed as u64),
+            lifts: Lifts::new(&config.ship),
             steps: Vec::new(),
         }
     }
@@ -112,6 +116,8 @@ impl SinkingShow {
         self.scene.place_props(&self.config, then, now, alpha);
         self.scene.place_bonuses(&self.config, then, now, alpha);
         self.scene.place_leaves(&self.config, then, now, alpha);
+        let plan = self.scene.plan().map(Arc::as_ref);
+        self.lifts.place(plan, then, now, alpha, &eye);
         fresh
     }
 
@@ -177,6 +183,7 @@ impl SinkingShow {
 pub struct SinkingView {
     pub show: SinkingShow,
     gpu: gpu::SinkingGpu,
+    lifts: LiftLooks,
     building: Option<JoinHandle<Bodies>>,
     /// Carved and its levels made on a thread of its own, uploaded once done.
     berg: Option<Task<gpu::BergMade>>,
@@ -206,6 +213,7 @@ impl SinkingView {
                     .map_or(&[], |rules| &rules.kinds[..]),
                 finishes,
             ),
+            lifts: LiftLooks::new(r, finishes),
             building: None,
             berg: None,
         }
@@ -300,6 +308,8 @@ impl SinkingView {
         let t4 = t0.elapsed();
         let frame = &self.show.scene.frame;
         self.gpu.items(frame, out, lights);
+        self.lifts.items(&self.show.lifts, out);
+        lights.extend(self.show.lifts.lights());
         sprites.extend_from_slice(&frame.sprites);
         let water = &self.show.scene.water;
         self.gpu.water.draw(r, water, out);
@@ -320,6 +330,7 @@ impl SinkingView {
         if let Some(building) = self.building.take() {
             let _ = building.join();
         }
+        self.lifts.free(r);
         self.gpu.free(r);
     }
 

@@ -720,8 +720,13 @@ pub fn room_camera(layout: &ShipLayout, named: &str, ship: Mat4) -> Camera {
     let middle = room.area.get_center();
     let floor = room.floor_height as f32;
     let eye = Vec3::new(middle.x as f32, floor + 1.6, middle.y as f32);
-    let ahead = eye + Vec3::new(4.0, -0.3, 0.0);
     log::info!("in {}: {:?}", room.name, eye);
+    camera_aboard(ship, eye, eye + Vec3::new(4.0, -0.3, 0.0))
+}
+
+/// From one place of hers to another, as her data has them.
+#[cfg(any(test, feature = "dev"))]
+pub fn camera_aboard(ship: Mat4, eye: Vec3, ahead: Vec3) -> Camera {
     let mut camera = Camera::look_at(ship.transform_point3(eye), ship.transform_point3(ahead));
     camera.near = 0.05;
     camera

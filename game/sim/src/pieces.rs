@@ -290,6 +290,7 @@ impl Pieces {
         made.lit = pose.lit.clone();
         made.doors_shut = pose.doors_shut.clone();
         made.opened = pose.opened.clone();
+        made.lifts = pose.lifts.clone();
         made.falls = pose.falls.clone();
         made.felled = pose.felled.clone();
         made.collapsed = pose.collapsed.clone();
@@ -454,6 +455,7 @@ impl Pieces {
             white_above: layout.white_above,
             spawns: layout.spawns.clone(),
             props: layout.props.clone(),
+            lifts: layout.lifts.clone(),
             structure: structure.cloned(),
             ..ShipLayout::default()
         };

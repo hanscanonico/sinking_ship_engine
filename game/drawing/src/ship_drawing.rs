@@ -218,9 +218,11 @@ fn body_sorted(
     tell("stairs");
 
     let lights = frame.and_then(|frame| frame.lights.as_ref());
+    let cars = layout.cars();
     for index in run.blockers_from..run.blockers_to.min(layout.blockers.len()) {
         let blocker = &layout.blockers[index];
-        if apart.is_none_or(|apart| !apart.blockers.contains(&index))
+        if !cars.contains(&index)
+            && apart.is_none_or(|apart| !apart.blockers.contains(&index))
             && !(boats && crate::boat_fittings::is_boat(layout, blocker))
             && !(vents && sail_rig::is_vent(layout, blocker))
             && furnished.is_none_or(|furnished| !furnished.contains(&index))

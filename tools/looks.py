@@ -77,6 +77,11 @@ SHOTS = [
         "the restaurant: its wall mirrors showing the room",
     ),
     (
+        "titanic-lifts",
+        ["--ship", "titanic", "--ticks", "330", "--eye", "40.6,-1.6,1.3,37.6,-1.9,0"],
+        "the first class's lifts on D deck: their front, a car behind its gate",
+    ),
+    (
         "titanic-near-seat",
         ["--ship", "titanic", "--ticks", "360", "--near", "6"],
         "a person close up",

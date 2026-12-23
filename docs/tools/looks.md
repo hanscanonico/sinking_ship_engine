@@ -1,6 +1,6 @@
 # The looks and the people close up
 
-The look held to a baseline (GPU): 19 fixed shots across the fleet (`--list`) compared pixel
+The look held to a baseline (GPU): 20 fixed shots across the fleet (`--list`) compared pixel
 by pixel with the accepted ones in `looks/baseline` (tracked, in LFS). They are deterministic,
 so a single pixel off by more than the tolerance marks a shot. Run it before and after any
 change to what is drawn; look at `looks-out/sheet.png` and `looks-out/diff/`, and commit the
@@ -9,10 +9,12 @@ max delta, regions) and a close-up, `looks-out/close/NAME.png`: baseline | new |
 1200 px wide; look at that first, not the full frames. It builds the game first (`play`: the
 pictures are `release`'s to the pixel, ADR 0360) and runs a copy, so you may build on meanwhile;
 `--exe PATH` takes the shots with a game already built, such as `main`'s. A ship's shots come from
-one launch (`--shots`, ADR 0365), some three minutes for all 19; one that changed is taken again
+one launch (`--shots`, ADR 0365), some three minutes for all 20; one that changed is taken again
 alone, and that is the picture compared and accepted. `changed only after its ship's other shots`
 says something new is kept from frame to frame: have `Renderer::forget_frames`,
 `Dressing::forget` or `People::forget` forget it.
+A new one goes in `SHOTS` (`tools/looks.py`): `--eye X,Y,Z,X,Y,Z` aims it from one place aboard
+her to another, in her data's metres, where `--room` looks to her bow from a room's middle.
 
 ```sh
 python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m" (a shot waits while the GPU has no place left)

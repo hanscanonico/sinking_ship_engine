@@ -13,13 +13,13 @@ pub struct FloorClearances {
 }
 
 impl FloorClearances {
-    /// Platforms number below the first ramp, ramps up to the first top, each down to its bottom.
+    /// Platforms number below the first ramp; `slopes`: stood on at any height from its bottom up.
     pub fn new(
         grid: &SpatialIndex,
         tops: &[f64],
         bottoms: &[f64],
+        slopes: impl Fn(i32) -> bool,
         first_ramp: i32,
-        first_top: i32,
         slack: f64,
     ) -> Self {
         let mut floors = Vec::new();
@@ -29,7 +29,7 @@ impl FloorClearances {
             let mut levels = Vec::new();
             let mut ramps = Vec::new();
             for &surface in near {
-                if surface >= first_ramp && surface < first_top {
+                if slopes(surface) {
                     ramps.push(surface);
                 } else {
                     levels.push(tops[surface as usize]);

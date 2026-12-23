@@ -5,6 +5,7 @@ use crate::door_fittings::{self, Kind};
 pub use crate::fittings::Pane;
 use crate::hull_shape::HullShape;
 use crate::lamp_places::Overhead;
+use crate::lift_light::LiftLight;
 use crate::maths::first_of;
 use crate::paint::{Lining, ShipPaint};
 use crate::plan_grid::PlanGrid;
@@ -275,6 +276,8 @@ pub struct ShownRoom {
     pub min: Vec3,
     pub max: Vec3,
     pub albedo: f32,
+    /// A lift's car or shaft: what it holds is in none of the rooms it passes.
+    pub apart: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -297,6 +300,7 @@ pub struct RoomDaylight {
     of_box: Vec<Vec<usize>>,
     /// Her layout's rooms, counted.
     rooms: usize,
+    lifts: Vec<LiftLight>,
 }
 
 /// A box reached: the metres to it, where the way comes into it, the least let through on it.
@@ -460,6 +464,11 @@ impl RoomDaylight {
             });
         }
 
+        let lifts = LiftLight::all(layout, |at| match side_of(at)? {
+            Beyond::Room(room) => Some(room),
+            Beyond::Open => None,
+        });
+        let in_shaft = |at| lifts.iter().any(|lift| lift.holds(at));
         // Holes in her decks with nothing drawn over them.
         for opening in &structure.openings {
             let deck_hole = matches!(
@@ -474,7 +483,7 @@ impl RoomDaylight {
                 continue;
             }
             let c = opening.centre;
-            if covered(layout, c.x, c.y, c.z) {
+            if in_shaft(c) || covered(layout, c.x, c.y, c.z) {
                 continue;
             }
             let gate = match opening.starts {
@@ -530,6 +539,7 @@ impl RoomDaylight {
             panes,
             of_box,
             rooms: layout.rooms.len(),
+            lifts,
         }
     }
 
@@ -540,6 +550,7 @@ impl RoomDaylight {
             panes,
             of_box: Vec::new(),
             rooms: 0,
+            lifts: Vec::new(),
         }
     }
 
@@ -549,6 +560,10 @@ impl RoomDaylight {
 
     pub fn openings(&self) -> &[Opening] {
         &self.openings
+    }
+
+    pub(crate) fn lifts(&self) -> &[LiftLight] {
+        &self.lifts
     }
 
     /// The openings of a box, the largest first.
@@ -601,22 +616,27 @@ impl RoomDaylight {
 
     /// For `Renderer::set_rooms`; `eye` in her ship space.
     pub fn show(&self, pose: &ShipPose, eye: Vec3) -> (Vec<ShownRoom>, Vec<ShownOpening>) {
-        let near = self.nearest(pose, eye);
+        let lifts = self.lifts.iter().filter(|lift| lift.distance(eye) < REACH);
+        let lifts: Vec<&LiftLight> = lifts.collect();
+        let mut rooms: Vec<ShownRoom> = lifts.iter().flat_map(|lift| lift.boxes(pose)).collect();
+        let first = rooms.len();
+        let near = self.nearest(pose, eye, MOST - first);
         // MOST rooms at most: walking them is cheap.
-        let shown_as = |box_index: usize| near.iter().position(|&k| k == box_index);
-        let rooms = near
-            .iter()
-            .map(|&k| {
-                let b = &self.boxes[k];
-                ShownRoom {
-                    min: b.min,
-                    max: b.max,
-                    albedo: b.albedo,
-                }
-            })
-            .collect();
+        let shown_as = |box_index: usize| {
+            let at = near.iter().position(|&k| k == box_index)?;
+            Some(first + at)
+        };
+        rooms.extend(near.iter().map(|&k| {
+            let b = &self.boxes[k];
+            ShownRoom {
+                min: b.min,
+                max: b.max,
+                albedo: b.albedo,
+                apart: false,
+            }
+        }));
         let mut lit = Vec::new();
-        for (shown, &k) in near.iter().enumerate() {
+        for (shown, &k) in (first..).zip(&near) {
             for &index in &self.of_box[k] {
                 let opening = &self.openings[index];
                 let beyond = match opening.beyond {
@@ -640,6 +660,9 @@ impl RoomDaylight {
                     blend: opening.blend,
                 });
             }
+        }
+        for (k, lift) in lifts.iter().enumerate() {
+            lit.extend(lift.gates(pose, 2 * k, shown_as));
         }
         (rooms, lit)
     }
@@ -717,11 +740,11 @@ impl RoomDaylight {
         seen
     }
 
-    /// MOST boxes, first those the eye's room opens onto by the shortest way through her openings.
-    fn nearest(&self, pose: &ShipPose, eye: Vec3) -> Vec<usize> {
-        let ways = self.ways(pose, eye, MOST, REACH);
+    /// `most` boxes, first those the eye's room opens onto by the shortest way through her openings.
+    fn nearest(&self, pose: &ShipPose, eye: Vec3, most: usize) -> Vec<usize> {
+        let ways = self.ways(pose, eye, most, REACH);
         let mut near: Vec<usize> = ways.iter().map(|way| way.at).collect();
-        // What is left of MOST, to the nearest in a straight line: rooms past a pane or a wall.
+        // What is left, to the nearest in a straight line: rooms past a pane or a wall.
         let mut rest: Vec<(f32, usize)> = self
             .boxes
             .iter()
@@ -730,7 +753,7 @@ impl RoomDaylight {
             .map(|(k, b)| (b.distance(eye), k))
             .filter(|(d, _)| *d < REACH)
             .collect();
-        let rest = first_of(&mut rest, MOST - near.len(), |a, b| {
+        let rest = first_of(&mut rest, most - near.len(), |a, b| {
             a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))
         });
         near.extend(rest.iter().map(|&(_, k)| k));

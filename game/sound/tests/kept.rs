@@ -232,6 +232,20 @@ fn a_straining_rooms_seams_hiss_until_it_bursts() {
 }
 
 #[test]
+fn a_lift_is_heard_while_its_car_is_under_way() {
+    let mut rig = Rig::new();
+    let winding = |pace| Kept {
+        lift: Some((here(), pace)),
+        ..Kept::default()
+    };
+    assert_eq!(rig.run(1.0, &winding(0.2)), 1, "from its first tick");
+    rig.run(1.0, &winding(1.0));
+    assert_eq!(rig.ctl.playing_count(), 1, "the same voice, faster");
+    rig.run(2.0, &Kept::default());
+    assert_eq!(rig.ctl.playing_count(), 0, "at its landing");
+}
+
+#[test]
 fn voices_tell_the_seats_apart() {
     let voices: Vec<f32> = (0..16).map(voice_of).collect();
     assert!(voices.iter().all(|v| (0.75..1.5).contains(v)), "{voices:?}");

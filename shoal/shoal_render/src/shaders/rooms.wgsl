@@ -5,6 +5,7 @@
 struct RoomU {
     // World to the box's own space (centred), by rows.
     rows: array<vec4<f32>, 3>,
+    // w: 1 where it is apart from the boxes it stands in.
     half: vec4<f32>,
     // First opening, how many.
     span: vec4<u32>,
@@ -185,6 +186,14 @@ fn room_lit(world: vec3<f32>, geo: vec3<f32>, n: vec3<f32>, r: vec3<f32>) -> Roo
         let q = vec3<f32>(dot(rooms.room[k].rows[0], p), dot(rooms.room[k].rows[1], p), dot(rooms.room[k].rows[2], p));
         let d = rooms.room[k].half.xyz + vec3<f32>(ROOM_MARGIN) - abs(q);
         let e = min(min(d.x, d.y), d.z);
+        if (rooms.room[k].half.w > 0.5) {
+            if (e > ROOM_MARGIN - ROOM_IN_BY) {
+                best = e;
+                at = k;
+                break;
+            }
+            continue;
+        }
         if (e <= 0.0) {
             continue;
         }

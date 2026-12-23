@@ -588,20 +588,21 @@ impl WalkGraph {
         &self.portals
     }
 
-    /// On a ramp, its end nearer in height; None there till its ends are found (FindDepths).
+    /// On a ramp, its end nearer in height (None till FindDepths); in a lift, what its gate is on.
     pub fn zone_at(&self, ship_point: Vec3, surface: i32) -> i32 {
         if surface == Surfaces::NONE {
             return Self::NONE;
         }
 
-        let (footing, ramp, platforms) = {
+        let (footing, ramp, platforms, at) = {
             let deck = self.surfaces.borrow();
             let footing = deck.footing(surface);
             if footing == Surfaces::NONE {
                 return Self::NONE;
             }
 
-            (footing, deck.is_ramp(footing), deck.platform_count())
+            let at = deck.before_lift(surface).unwrap_or(ship_point);
+            (footing, deck.is_ramp(footing), deck.platform_count(), at)
         };
 
         if ramp {
@@ -620,7 +621,7 @@ impl WalkGraph {
             return self.ramp_zones[index][nearer];
         }
 
-        self.zone_on(footing, Vec2::new(ship_point.x, ship_point.z))
+        self.zone_on(footing, Vec2::new(at.x, at.z))
     }
 
     /// A room by its floor's middle, an open deck by every platform's middle.
@@ -1348,7 +1349,7 @@ impl WalkGraph {
                 found.reach(zone, WalkSearch::apart(from_pos, exit), exit, portal);
             }
         } else {
-            let zone = self.zone_at(from_pos, footing);
+            let zone = self.zone_at(from_pos, from_surface);
             found.reach(zone, 0.0, from_pos, WalkSearch::NONE);
         }
 
