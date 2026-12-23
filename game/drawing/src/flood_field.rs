@@ -23,8 +23,10 @@ const GAP: f64 = 1.0;
 pub const REACH: f64 = 26.0;
 const DOWN: f64 = 7.0;
 const ABOVE: f64 = 0.6;
-/// Decks worked out at once at most, the nearest the eye's feet first.
-pub const DECKS_MOST: usize = 4;
+/// Rooms worked out at once at most, every floor of each: one left out has no water drawn.
+const ROOMS_MOST: usize = 4;
+/// Metres up or down that a metre along her counts for: the eye's own floor first, all it sees.
+const ALONG: f64 = 0.1;
 /// Tipped past this (her up's share of the world's), her water keeps its level sheets.
 pub const STEEPEST: f64 = 0.5;
 /// Seconds over which the volume is held to the sim's: by its openings, and where none lets it in.
@@ -300,15 +302,10 @@ impl FloodField {
                 pool.is_some_and(|pool| pool.h.iter().any(|&h| h > SEEN))
             };
             if level < high && (level > low + flood_plan::DRY || left()) {
-                let apart = (now.eye.y - 1.6 - deck.floor).abs() + off.max(0.0) * 0.2;
-                found.push((apart, index));
+                found.push((apart(now.eye.y, deck.floor, off), index));
             }
         }
-        found.sort_by(|a, b| a.0.total_cmp(&b.0));
-        found.truncate(DECKS_MOST);
-        let mut decks: Vec<usize> = found.into_iter().map(|(_, deck)| deck).collect();
-        decks.sort_unstable();
-        decks
+        in_nearest_rooms(found, |deck| self.decks[deck].cell)
     }
 
     /// Her tilt read into a deck's elevations, the sim's level into what each column should hold.
@@ -892,10 +889,46 @@ fn holes_of(structure: &ShipStructure, decks: &[Deck], index: usize) -> Vec<Hole
     found
 }
 
+/// How far a deck is from the eye's feet, `off` metres along her.
+fn apart(eye: f64, floor: f64, off: f64) -> f64 {
+    (eye - 1.6 - floor).abs() + off.max(0.0) * ALONG
+}
+
+/// Of decks and how far each is, those of the `ROOMS_MOST` nearest rooms, in their own order.
+fn in_nearest_rooms(mut found: Vec<(f64, usize)>, room_of: impl Fn(usize) -> usize) -> Vec<usize> {
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut rooms: Vec<usize> = Vec::with_capacity(ROOMS_MOST);
+    for &(_, deck) in &found {
+        let room = room_of(deck);
+        if rooms.len() < ROOMS_MOST && !rooms.contains(&room) {
+            rooms.push(room);
+        }
+    }
+    let mut decks: Vec<usize> = found.into_iter().map(|(_, deck)| deck).collect();
+    decks.retain(|&deck| rooms.contains(&room_of(deck)));
+    decks.sort_unstable();
+    decks
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::flood_plan::Column;
+
+    #[test]
+    fn a_corridor_is_worked_out_as_far_as_it_is_seen_before_the_floors_under_it() {
+        let ahead = apart(-4.3, -5.9, REACH);
+        assert!(ahead < apart(-4.3, -8.6, 0.0), "{ahead}");
+    }
+
+    #[test]
+    fn a_rooms_floors_take_one_place_and_come_together() {
+        // The Titanic's F deck at 23.4 m, her grand stair's room 56 on two floors (ADR 0404).
+        let rooms = [57, 64, 56, 56, 50, 63, 49];
+        let found = [0.0, 0.4, 1.3, 2.6, 1.3, 2.9, 3.9];
+        let found = found.into_iter().zip(0..).collect();
+        assert_eq!(in_nearest_rooms(found, |deck| rooms[deck]), [0, 1, 2, 3, 4]);
+    }
 
     #[test]
     fn a_doorway_runs_no_faster_than_the_drop_over_it_pays_for() {
