@@ -31,6 +31,9 @@ pub(crate) const RECOIL_PEAK: f32 = 0.08;
 pub(crate) const HEAD_PEAK: f32 = 0.13;
 pub(crate) const HEAD_RECOIL: f32 = 0.7;
 pub(crate) const RECOIL_FOR: f32 = 1.0;
+/// How far back a back goes as thrown, and at most past that: clip and recoil together.
+pub(crate) const BENDS_EASY: f32 = 14.0 * PI / 180.0;
+pub(crate) const BENDS_MORE: f32 = 14.0 * PI / 180.0;
 
 /// Metres.
 pub(crate) const REGARD_RANGE: f32 = 7.0;
@@ -326,6 +329,17 @@ pub(crate) fn upright_turn(body_up: Vec3, world_up: Vec3, share: f32) -> Quat {
     Quat::from_axis_angle(axis / sine, angle)
 }
 
+/// Radians a back (hips to neck, its model's space) is thrown behind it.
+pub fn thrown_back(back: Vec3) -> f32 {
+    (-back.z).atan2(back.y)
+}
+
+/// How far of `thrown` a back bends.
+pub fn bends_back(thrown: f32) -> f32 {
+    let over = (thrown - BENDS_EASY).max(0.0);
+    thrown.min(BENDS_EASY) + BENDS_MORE * (1.0 - (-over / BENDS_MORE).exp())
+}
+
 fn tip_toward(way: Vec3, angle: f32) -> Quat {
     let axis = Vec3::Y.cross(way);
     let length = axis.length();
@@ -405,6 +419,23 @@ mod tests {
 
     fn up_of(swayed: &Swayed) -> Vec3 {
         swayed.tilt * Vec3::Y
+    }
+
+    #[test]
+    fn a_back_is_thrown_no_further_than_one_bends() {
+        let held = |degrees: f32| {
+            let back = Quat::from_rotation_x(-degrees.to_radians()) * Vec3::Y;
+            bends_back(thrown_back(back)).to_degrees()
+        };
+        for ahead in [-90.0, -40.0, 0.0, 13.0] {
+            assert!((held(ahead) - ahead).abs() < 1e-3, "as thrown: {ahead}");
+        }
+        let (some, more, most) = (held(37.0), held(55.0), held(90.0));
+        assert!(
+            14.0 < some && some < more && more < most,
+            "further, less and less"
+        );
+        assert!(most < 28.0, "{most}");
     }
 
     #[test]
