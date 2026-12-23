@@ -244,7 +244,7 @@ fn laid(prop: &ShipProp, at: Vec3, share: f32, fell: i32) -> Mat4 {
 /// Where it stands in her ship space, and a unit box's matrix there; None gone, hung or held.
 pub fn prop_stood(
     prop: &ShipProp,
-    index: usize,
+    hand: f64,
     then: &Snapshot,
     now: &Snapshot,
     alpha: f64,
@@ -258,7 +258,8 @@ pub fn prop_stood(
         .as_vec3()
         .lerp(field(now, "pos").as_vec3(), alpha);
     let moved = (pos.x - prop.pos.x).hypot(pos.z - prop.pos.z);
-    let hand = if index.is_multiple_of(2) { 1.0 } else { -1.0 };
+    // Her data's facings go round from +X to +Z, against the right hand.
+    let hand = -hand;
     let over = fallen(now, time);
     // Going over it turns square to her, where its box lies.
     let drift = moved * DRIFT_TURN * hand;
@@ -336,7 +337,7 @@ fn slide_lean(then: &Snapshot, now: &Snapshot, alpha: f64) -> Mat4 {
 /// Where her loose furniture stands, and its move from where her data stood it; None gone.
 pub fn furniture_moved(
     prop: &ShipProp,
-    index: usize,
+    hand: f64,
     then: &Snapshot,
     now: &Snapshot,
     alpha: f64,
@@ -350,7 +351,6 @@ pub fn furniture_moved(
         .as_vec3()
         .lerp(field(now, "pos").as_vec3(), alpha);
     let moved = (pos.x - prop.pos.x).hypot(pos.z - prop.pos.z);
-    let hand = if index.is_multiple_of(2) { 1.0 } else { -1.0 };
     let over = fallen(now, time);
     // Going over it turns back square to her, where its box lies, and afloat leans no more.
     let upright = over.map_or(1.0, |(share, _)| f64::from(1.0 - share));
@@ -511,7 +511,8 @@ mod tests {
     fn a_loose_chair_stands_its_box_where_it_is_and_faces_its_way() {
         let at = SimVec3::new(10.0, 4.0, -2.0);
         let (prop, entry) = chair_at(at, PropBody::Grounded);
-        let (_, place) = prop_stood(&prop, 0, &entry, &entry, 0.5, f64::INFINITY).expect("stood");
+        let (_, place) =
+            prop_stood(&prop, -1.0, &entry, &entry, 0.5, f64::INFINITY).expect("stood");
         let fit = place * prop_fit(Vec3::new(-0.2, 0.0, -0.25), Vec3::new(0.2, 0.8, 0.25));
         let top = fit.transform_point3(Vec3::new(0.0, 0.8, 0.0));
         assert!((top - Vec3::new(10.0, 4.9, -2.0)).length() < 1e-4, "{top}");
@@ -526,21 +527,21 @@ mod tests {
         let (mut prop, mut entry) = chair_at(at, PropBody::Grounded);
         prop.radius = 0.25;
         entry.insert("tick".into(), SnapValue::Int(100));
-        let upright = prop_stood(&prop, 0, &entry, &entry, 0.0, 100.0)
+        let upright = prop_stood(&prop, -1.0, &entry, &entry, 0.0, 100.0)
             .expect("stood")
             .1;
         // Fallen toward her x at tick 100, half a metre from where her data stood it.
         entry.insert("fell".into(), SnapValue::Int(1));
         entry.insert("fell_at".into(), SnapValue::Int(100));
         assert!(!settled(&entry, 100.0) && settled(&entry, 100.0 + FALLS_IN));
-        let at_once = prop_stood(&prop, 0, &entry, &entry, 0.0, 100.0)
+        let at_once = prop_stood(&prop, -1.0, &entry, &entry, 0.0, 100.0)
             .expect("stood")
             .1;
         assert!(
             at_once.abs_diff_eq(upright, 1e-5),
             "upright as it is struck"
         );
-        let lies = prop_stood(&prop, 0, &entry, &entry, 0.0, f64::INFINITY)
+        let lies = prop_stood(&prop, -1.0, &entry, &entry, 0.0, f64::INFINITY)
             .expect("stood")
             .1;
         let (foot, top) = (
@@ -561,12 +562,12 @@ mod tests {
         assert!(
             (middle - Vec3::new(middle.x, 0.0, middle.z)).y > 0.0 && (middle.x - 10.0).abs() < 1e-4
         );
-        let half = prop_stood(&prop, 0, &entry, &entry, 0.0, 100.0 + FALLS_IN * 0.7)
+        let half = prop_stood(&prop, -1.0, &entry, &entry, 0.0, 100.0 + FALLS_IN * 0.7)
             .expect("stood")
             .1;
         let up = half.transform_vector3(Vec3::Y).normalize();
         assert!(up.y > 0.1 && up.y < 0.95, "part of the way over: {up}");
-        let moved = furniture_moved(&prop, 0, &entry, &entry, 0.0, f64::INFINITY)
+        let moved = furniture_moved(&prop, 1.0, &entry, &entry, 0.0, f64::INFINITY)
             .expect("stood")
             .1;
         let home = crate::axes::point(prop.pos);
@@ -578,22 +579,28 @@ mod tests {
     }
 
     #[test]
-    fn a_slid_prop_turns_by_its_index_and_one_lost_or_held_is_not_stood() {
+    fn a_slid_prop_turns_by_its_hand_and_one_lost_or_held_is_not_stood() {
         let at = SimVec3::new(12.0, 4.0, -2.0);
         let (prop, slid) = chair_at(at, PropBody::Grounded);
-        let faces = |index: usize| {
+        let faces = |hand: f64| {
             let (_, place) =
-                prop_stood(&prop, index, &slid, &slid, 0.0, f64::INFINITY).expect("stood");
+                prop_stood(&prop, hand, &slid, &slid, 0.0, f64::INFINITY).expect("stood");
             let front = place.transform_vector3(Vec3::Z);
             front.z.atan2(front.x) - std::f32::consts::FRAC_PI_2
         };
-        assert!((faces(0) - 0.6).abs() < 1e-4 && (faces(1) + 0.6).abs() < 1e-4);
+        assert!((faces(-1.0) - 0.6).abs() < 1e-4 && (faces(1.0) + 0.6).abs() < 1e-4);
+        let (_, moved) =
+            furniture_moved(&prop, 1.0, &slid, &slid, 0.0, f64::INFINITY).expect("stood");
+        let front = moved.transform_vector3(Vec3::Z);
+        let round = front.z.atan2(front.x) - std::f32::consts::FRAC_PI_2;
+        assert!(round < 0.0, "furniture goes round the same way: {round}");
         for state in [PropBody::Lost, PropBody::Held, PropBody::Hung] {
             let (prop, entry) = chair_at(at, state);
-            assert!(prop_stood(&prop, 0, &entry, &entry, 0.0, f64::INFINITY).is_none());
+            assert!(prop_stood(&prop, -1.0, &entry, &entry, 0.0, f64::INFINITY).is_none());
         }
         let (prop, afloat) = chair_at(at, PropBody::Floating);
-        let (_, place) = prop_stood(&prop, 0, &afloat, &afloat, 0.0, f64::INFINITY).expect("stood");
+        let (_, place) =
+            prop_stood(&prop, -1.0, &afloat, &afloat, 0.0, f64::INFINITY).expect("stood");
         let up = place.transform_vector3(Vec3::Y).normalize();
         assert!(up.y < 0.95 && up.y > 0.8, "afloat it leans: {up}");
 
@@ -603,7 +610,7 @@ mod tests {
         lying.insert("fell".into(), SnapValue::Int(1));
         lying.insert("fell_at".into(), SnapValue::Int(100));
         for placed in [prop_stood, furniture_moved] {
-            let (_, place) = placed(&prop, 0, &lying, &lying, 0.0, f64::INFINITY).expect("stood");
+            let (_, place) = placed(&prop, 1.0, &lying, &lying, 0.0, f64::INFINITY).expect("stood");
             let up = place.transform_vector3(Vec3::Y).normalize();
             assert!(up.y.abs() < 1e-4, "afloat it lies: {up}");
         }
@@ -616,7 +623,7 @@ mod tests {
             let (prop, mut entry) = chair_at(at, state);
             entry.insert("vel".into(), SnapValue::Vec3(SimVec3::new(speed, 0.0, 0.0)));
             let (_, moved) =
-                furniture_moved(&prop, 0, &entry, &entry, 0.5, f64::INFINITY).expect("stood");
+                furniture_moved(&prop, 1.0, &entry, &entry, 0.5, f64::INFINITY).expect("stood");
             if state == PropBody::Grounded {
                 let foot = moved.transform_point3(crate::axes::point(prop.pos));
                 assert!(
@@ -659,7 +666,7 @@ mod tests {
             let at = prop.pos + SimVec3::new(slid, 0.0, 0.0);
             entry.insert("pos".into(), SnapValue::Vec3(at));
             let (_, moved) =
-                furniture_moved(&prop, 0, &entry, &entry, 0.0, f64::INFINITY).expect("stood");
+                furniture_moved(&prop, 1.0, &entry, &entry, 0.0, f64::INFINITY).expect("stood");
             let front = moved.transform_vector3(Vec3::X);
             f64::from(front.z.atan2(front.x).abs())
         };
@@ -680,7 +687,7 @@ mod tests {
             let (prop, mut entry) = chair_at(SimVec3::new(12.0, 4.0, -2.0), PropBody::Grounded);
             entry.insert("vel".into(), SnapValue::Vec3(SimVec3::new(speed, 0.0, 0.0)));
             let (_, place) =
-                prop_stood(&prop, 0, &entry, &entry, 0.5, f64::INFINITY).expect("stood");
+                prop_stood(&prop, -1.0, &entry, &entry, 0.5, f64::INFINITY).expect("stood");
             place.transform_vector3(Vec3::Y).normalize()
         };
         assert!(up_of(0.0).distance(Vec3::Y) < 1e-6, "at rest");

@@ -15,6 +15,7 @@ use drawing::gash_rents::GashRents;
 use drawing::sea_stir::Stir;
 use drawing::sinking_fx::{self, RAIN_HOLD, RAIN_SEEN};
 use drawing::sprites::{FoamPatch, Sprite};
+use drawing::struck_hand;
 use drawing::swell::Swell;
 use glam::{Affine3A, DMat3, DVec3, Mat4, Quat, Vec3};
 use sim::basis::Basis;
@@ -141,6 +142,7 @@ pub struct SinkingScene {
     fires: FurnaceFires,
     lit_fires: Vec<(bool, f32)>,
     rested: Vec<Option<Rested>>,
+    hands: struck_hand::Hands,
     runnels_on: Option<i32>,
     /// Seconds; below nothing before the first frame.
     at: f64,
@@ -165,6 +167,7 @@ impl SinkingScene {
             fires: FurnaceFires::new(Vec::new()),
             lit_fires: Vec::new(),
             rested: Vec::new(),
+            hands: struck_hand::Hands::default(),
             runnels_on: None,
             at: -1.0,
             played: i32::MIN,
@@ -417,7 +420,10 @@ impl SinkingScene {
                 continue;
             }
             self.rested[index] = None;
-            let stood = drawing::loose_view::prop_stood(prop, index, was, is, alpha, time);
+            let seats = struck_hand::seats(&then.snapshot);
+            let else_hand = -struck_hand::by_index(index);
+            let hand = (self.hands).of(index, prop.pos, (was, is), seats, else_hand);
+            let stood = drawing::loose_view::prop_stood(prop, hand, was, is, alpha, time);
             let Some((pos, at)) = stood else {
                 continue;
             };

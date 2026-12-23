@@ -181,6 +181,7 @@ pub mod stair_steps;
 pub mod steam_lines;
 pub mod stern_gear;
 pub(crate) mod stride;
+pub mod struck_hand;
 pub mod survey;
 pub mod swell;
 pub mod vehicle_fittings;
