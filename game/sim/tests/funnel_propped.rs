@@ -6,6 +6,7 @@ use sim::surfaces::ObstacleBody;
 use std::sync::Arc;
 
 use common::deck;
+use sim::body_headroom::BodyHeadroom;
 use sim::sinking::ship_fitting::FittingKind;
 use sim::sinking::{ShipFitting, ShipStructure};
 use sim::surfaces::Contact;
@@ -147,6 +148,57 @@ fn a_funnel_propped_on_a_deckhouse_still_holds_a_body_at_its_foot() {
         !contacts(&surfaces, at_its_foot(), &rules).is_empty(),
         "where it leans low"
     );
+}
+
+/// Broken off the steamer's boat deck, it lies out over the water beside her house.
+const LIES: f64 = 2.5;
+
+fn felled_high() -> Surfaces {
+    let mut layout = layout(false);
+    let mut structure = (**layout.structure.as_ref().unwrap()).clone();
+    structure.fittings[0].base.y = LIES;
+    layout.structure = Some(Arc::new(structure));
+    felled(layout)
+}
+
+#[test]
+fn a_swimmer_ducks_or_not_by_the_sea_over_what_it_comes_to() {
+    // She heels: the sea is 3 cm lower for each 10 cm the swimmer is put back from it.
+    let rules = Arc::new(deck::rules());
+    let surfaces = felled_high();
+    let ducks = |deep: f64, back: f64| {
+        let feet = MIDDLE + Vec3::new(0.0, 0.7, RADIUS + back);
+        let sea = (
+            LIES + rules.stand_depth + deep - (0.3 * back),
+            Vec2::new(0.0, -0.3),
+        );
+        let heading = Vec2::new(0.0, -1.0);
+        let tall = rules.body_height;
+        BodyHeadroom::swimming(&surfaces, &rules, feet, heading, sea, -9.0, tall) < 9.0
+    };
+    for back in [0.1, 0.2, 0.3, 0.4] {
+        assert!(!ducks(0.03, back), "too deep to duck, {back} m back");
+        assert!(ducks(-0.06, back), "near the surface, {back} m back");
+    }
+}
+
+#[test]
+fn a_swimmers_head_stops_under_a_fallen_funnel() {
+    let rules = Arc::new(deck::rules());
+    let surfaces = felled_high();
+    let room = |feet: Vec3, heading: Vec2| {
+        let sea = (feet.y + 1.4, Vec2::ZERO);
+        let tall = rules.body_height;
+        BodyHeadroom::swimming(&surfaces, &rules, feet, heading, sea, -9.0, tall)
+    };
+    let under = MIDDLE + Vec3::new(0.0, 0.7, 0.0);
+    let off = (room(under, Vec2::ZERO) + rules.body_height - LIES).abs();
+    assert!(off < 0.001, "{off} m off its underside");
+
+    let beside = under + Vec3::new(0.0, 0.0, RADIUS + rules.body_radius);
+    assert!(room(beside, Vec2::ZERO) > 9.0, "nothing over it beside");
+    let off = (room(beside, Vec2::new(0.0, -1.0)) + rules.body_height - LIES).abs();
+    assert!(off < 0.001, "it ducks as it comes to it: {off}");
 }
 
 #[test]
