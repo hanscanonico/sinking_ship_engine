@@ -37,7 +37,7 @@ const CHOP_QUICK: f32 = 5.0;
 // What still water is never without, of the same.
 const NEVER_STILL: f32 = 0.012;
 // Deep fast water is rough with no help: from which m/s and metres it begins and is wholly so.
-const RAPID_RUNS: vec2<f32> = vec2<f32>(1.0, 3.0);
+const RAPID_RUNS: vec2<f32> = vec2<f32>(0.6, 1.8);
 const RAPID_DEEP: vec2<f32> = vec2<f32>(0.12, 0.45);
 const RAPID_STIRS: f32 = 2.2;
 const RAPID_CHOPS: f32 = 9.0;
