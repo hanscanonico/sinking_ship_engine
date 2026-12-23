@@ -31,7 +31,7 @@ use sound::readings::{self, Aboard, Sinking};
 use sound::score::{self, Moment};
 use sound::ui::UiEvent;
 use sound::{Clips, CuePlayed, Ears, MatchSound, SoundKit};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -149,8 +149,31 @@ impl Shared {
     }
 }
 
+/// Her poses of the last second: the schedule keeps fewer, and would make one anew each tick.
+#[derive(Default)]
+struct Past(VecDeque<(i32, Arc<ShipPose>)>);
+
+impl Past {
+    /// The schedule's pose a second before `tick`, whose own is `now`.
+    fn second_before(
+        &mut self,
+        tick: i32,
+        now: &Arc<ShipPose>,
+        schedule: &SinkSchedule,
+    ) -> Arc<ShipPose> {
+        let wanted = (tick - Ticks::RATE).max(0);
+        self.0.retain(|(kept, _)| (wanted..tick).contains(kept));
+        self.0.push_back((tick, Arc::clone(now)));
+        match self.0.iter().find(|(kept, _)| *kept == wanted) {
+            Some((_, pose)) => Arc::clone(pose),
+            None => schedule.pose_at(wanted),
+        }
+    }
+}
+
 /// The match thread's half (CuePlanner works from one thread only).
 pub struct Hearing {
+    past: Past,
     config: Arc<MatchConfig>,
     local_seat: i32,
     /// Made at the first step: on the window thread, asking for her schedule would bake her.
@@ -237,7 +260,7 @@ impl Hearing {
             .collect();
         let sought = readings::sought(&current.snapshot, layout, seat)
             .map(|(aboard, distance)| (aboard, piece_of(&aboard), distance));
-        let before = schedule.pose_at((current.tick - Ticks::RATE).max(0));
+        let before = self.past.second_before(current.tick, pose, &schedule);
         let latest = Latest {
             tick: current.tick,
             snapshot: Arc::clone(&current.snapshot),
@@ -717,6 +740,7 @@ impl MatchAudio {
     /// For `MatchLoop::hearing` before the match ticks; one per match.
     fn hearing(&self) -> Hearing {
         Hearing {
+            past: Past::default(),
             config: Arc::clone(&self.config),
             local_seat: self.local_seat,
             planner: None,
@@ -1555,6 +1579,26 @@ mod tests {
             loudest = buffer.iter().fold(loudest, |m, s| m.max(s.abs()));
         }
         loudest
+    }
+
+    /// Kept from its own tick or, after a jump, made: the schedule's pose a second before.
+    #[test]
+    fn her_pose_a_second_before_is_the_schedules_and_made_once() {
+        let schedule = trawler().schedule();
+        let told = |pose: &ShipPose| (pose.sink, pose.trim_deg, pose.heel_deg, pose.levels.clone());
+        let mut past = Past::default();
+        let mut kept = BTreeMap::new();
+        for tick in (0..80).chain(3000..3080).chain(40..60) {
+            let now = schedule.pose_at(tick);
+            kept.insert(tick, Arc::clone(&now));
+            let before = past.second_before(tick, &now, &schedule);
+            let wanted = (tick - Ticks::RATE).max(0);
+            assert_eq!(told(&before), told(&schedule.posed(wanted)), "at {tick}");
+            if tick >= 30 && !kept.contains_key(&3000) {
+                assert!(Arc::ptr_eq(&before, &kept[&wanted]), "made anew at {tick}");
+            }
+        }
+        assert!(past.0.len() <= Ticks::RATE as usize + 1);
     }
 
     /// The menu's tune carries on after a match, never started over.
