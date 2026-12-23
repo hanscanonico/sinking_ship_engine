@@ -26,8 +26,9 @@ use shoal_asset::bake::{
 use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
 use shoal_jobs::JobPool;
 use shoal_render::{
-    Camera, MaterialHandle, Renderer, RippleStir, Shading, SkinnedItem, SkinnedMeshHandle,
-    SkinnedVertex, Wet, LAYER_INSIDE, LAYER_MIRRORED_ONLY, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    BodyShape, Camera, Limb, MaterialHandle, Renderer, RippleStir, Shading, SkinnedItem,
+    SkinnedMeshHandle, SkinnedVertex, Wet, LAYER_INSIDE, LAYER_MIRRORED_ONLY, LAYER_NO_SEA,
+    LAYER_OPEN_AIR,
 };
 use shoal_render::{DrawItem, MeshData, MeshHandle, WaterRing, Wave, WATER_RINGS};
 use sim::brawl_rules::BrawlRules;
@@ -72,6 +73,41 @@ struct Marks {
     shoulders: [Vec3; 2],
     chest: Vec3,
     hips: Vec3,
+    feet: [Vec3; 2],
+}
+
+/// Metres round about a body's bones, as it shades her lamps.
+const HEAD_ROUND: f32 = 0.115;
+const TRUNK_ROUND: f32 = 0.16;
+const ARM_ROUND: f32 = 0.045;
+const LEG_ROUND: f32 = 0.085;
+const SKIRT_ROUND: f32 = 0.15;
+/// From an ankle down to the sole, less the edge's blur, metres.
+const SOLE: f32 = 0.05;
+
+impl Marks {
+    /// What it shades her lamps with, `to` the world.
+    fn shape(&self, to: Mat4, skirted: bool) -> BodyShape {
+        let limb = |from: Vec3, end: Vec3, radius: f32| Limb {
+            from: to.transform_point3(from),
+            to: to.transform_point3(end),
+            radius,
+        };
+        let crown = self.head + self.head_turn * (Vec3::Y * (CROWN * 0.6));
+        let leg = if skirted { SKIRT_ROUND } else { LEG_ROUND };
+        // Its round end no lower than her sole: through a deck it would shade the ceiling below.
+        let end = |foot: Vec3| foot + (self.hips - foot).normalize_or_zero() * (leg - SOLE);
+        BodyShape {
+            limbs: [
+                limb(self.head, crown, HEAD_ROUND),
+                limb(self.neck, self.hips, TRUNK_ROUND),
+                limb(self.shoulders[0], self.hands[0], ARM_ROUND),
+                limb(self.shoulders[1], self.hands[1], ARM_ROUND),
+                limb(self.hips, end(self.feet[0]), leg),
+                limb(self.hips, end(self.feet[1]), leg),
+            ],
+        }
+    }
 }
 
 /// Any mark the figure lacks is guessed from its neck.
@@ -93,6 +129,7 @@ fn marks_of(globals: &[Mat4], bones: &Bones, rest_head: Quat) -> Marks {
     let shoulders = [0, 1].map(|arm| at(bones.arms[arm]).unwrap_or(neck + side[arm]));
     let chest = at(bones.spine.last().copied()).unwrap_or(neck - Vec3::Y * 0.2);
     let hips = at(bones.spine.first().copied()).unwrap_or(neck - Vec3::Y * 0.5);
+    let feet = [0, 1].map(|foot| at(bones.feet[foot]).unwrap_or(hips * Vec3::new(1.0, 0.0, 1.0)));
     Marks {
         neck,
         head,
@@ -101,6 +138,7 @@ fn marks_of(globals: &[Mat4], bones: &Bones, rest_head: Quat) -> Marks {
         shoulders,
         chest,
         hips,
+        feet,
     }
 }
 
@@ -396,6 +434,7 @@ pub struct Crowd {
     /// World, in the order of `SeatCharge::bands`.
     bands: Vec<Vec<Mat4>>,
     bodies: Vec<Body>,
+    shapes: Vec<BodyShape>,
 }
 
 /// Metres: clear of the planks' own depth.
@@ -562,6 +601,7 @@ impl Crowd {
             holders: vec![Mat4::IDENTITY; seats],
             bands: vec![Vec::new(); seats],
             bodies: Vec::new(),
+            shapes: Vec::new(),
             bones,
             figures,
             looks,
@@ -700,6 +740,7 @@ impl Crowd {
         self.placed.clear();
         self.palette.clear();
         self.bodies.clear();
+        self.shapes.clear();
         self.posed = 0;
         self.standing.fill(false);
         for stand in stands {
@@ -820,6 +861,10 @@ impl Crowd {
                 inside: stand.inside,
                 own: stand.own,
             });
+            if let Some(marks) = self.marks[seat] {
+                let skirted = self.bones[self.figure_of(seat)].skirt.is_some();
+                self.shapes.push(marks.shape(transform, skirted));
+            }
             // Its charge, bands and breath are its arms' (`arms::Arms`), before the eye.
             if stand.own {
                 self.bands[seat].clear();
@@ -1258,6 +1303,7 @@ impl People {
         self.wet.hands(self.arms.hands(), seconds);
         self.wear_bands(r, now);
         r.set_skinned(&self.items, &self.palette);
+        r.set_bodies(&self.crowd.shapes);
     }
 
     /// The figures the crowd placed, as items dressed and wet.
@@ -1762,7 +1808,7 @@ fn hang_skirt(
     let at = |node: usize| world.transform_point3(globals[node].w_axis.truncate());
     let hems: Vec<Vec3> = skirt.iter().map(|&(_, hem)| at(hem)).collect();
     let first = skirt[0].0;
-    let posed = drawing::skirt_hang::Posed {
+    let mut posed = drawing::skirt_hang::Posed {
         origin: at(first),
         hems: &hems,
         legs: legs.map(at),
@@ -1770,6 +1816,18 @@ fn hang_skirt(
     };
     let (_, turn, _) = world.to_scale_rotation_translation();
     let back = turn.inverse();
+    let tucked = match afloat {
+        true => [[Quat::IDENTITY; 2]; 2],
+        false => drawing::skirt_hang::tuck(&posed),
+    };
+    if tucked != [[Quat::IDENTITY; 2]; 2] {
+        for (leg, by) in legs.chunks(3).zip(tucked) {
+            turn_at(skeleton, pose, leg[0], back * by[0] * turn);
+            turn_at(skeleton, pose, leg[1], back * by[1] * turn);
+        }
+        globals_into(skeleton, pose, globals);
+        posed.legs = legs.map(|node| world.transform_point3(globals[node].w_axis.truncate()));
+    }
     for (&(bone, _), by) in skirt.iter().zip(drawing::skirt_hang::hang(&posed, afloat)) {
         turn_at(skeleton, pose, bone, back * by * turn);
     }
@@ -2307,6 +2365,7 @@ pub(crate) mod tests {
             shoulders: [Vec3::ZERO; 2],
             chest: Vec3::ZERO,
             hips: Vec3::ZERO,
+            feet: [Vec3::ZERO; 2],
         };
         crowd.marks[0] = Some(lunging);
         let figure = Mat4::from_translation(stands[0].feet);
@@ -2909,6 +2968,73 @@ pub(crate) mod tests {
             let world = was[seat].piece.transform_vector3(lift);
             let head = heads[seat].at - heads_were[seat].at;
             assert!((head - world).length() < 1e-5, "seat {seat}'s head: {head}");
+        }
+    }
+
+    #[test]
+    fn no_womans_boot_is_kicked_out_through_her_skirt() {
+        let (library, _) = load_or_bake_figures(
+            &figure_paths(),
+            &default_cache_dir(),
+            BakeOptions::default(),
+        )
+        .unwrap();
+        for figure in library.figures.iter().map(|f| &f.figure) {
+            let skeleton = &figure.skeleton;
+            let bones = Bones::of(skeleton);
+            let Some((skirt, legs)) = &bones.skirt else {
+                continue;
+            };
+            let mut globals = Vec::new();
+            for figure_move in FigureMove::ALL {
+                // Lying along the water or the floor, her skirt hangs along her.
+                let lies = matches!(
+                    figure_move,
+                    FigureMove::Swim | FigureMove::Tread | FigureMove::Crawl
+                );
+                let Some(clip) = figure.clip(figure_move.name()).filter(|_| !lies) else {
+                    continue;
+                };
+                let mut worst = 0.0f32;
+                for step in 0..16 {
+                    let mut pose = skeleton.rest.clone();
+                    clip.sample(clip.duration * step as f32 / 16.0, true, &mut pose);
+                    let world = Mat4::IDENTITY;
+                    hang_skirt(skeleton, &bones, world, false, &mut pose, &mut globals);
+                    globals_into(skeleton, &pose, &mut globals);
+                    let at = |node: usize| globals[node].w_axis.truncate();
+                    let origin = at(skirt[0].0);
+                    let hems: Vec<Vec3> = skirt.iter().map(|&(_, hem)| at(hem) - origin).collect();
+                    let low = hems.iter().map(|hem| -hem.y).sum::<f32>() / hems.len() as f32;
+                    let calf = |leg: usize, share: f32| {
+                        at(legs[leg * 3 + 1]).lerp(at(legs[leg * 3 + 2]), share) - origin
+                    };
+                    for step in 0..10 {
+                        let point = calf(step % 2, 0.4 + (step / 2) as f32 * 0.15);
+                        let down = -point.y / low;
+                        if !(0.2..1.0).contains(&down) {
+                            continue;
+                        }
+                        // The cloth between two hems is straight: the least of what they hold it to.
+                        let off = Vec2::new(point.x, point.z);
+                        let cloth = (0..hems.len())
+                            .map(|k| {
+                                let ends = [k, (k + 1) % hems.len()].map(|k| hems[k]);
+                                let [a, b] = ends.map(|hem| Vec2::new(hem.x, hem.z));
+                                let side = (b - a).perp().normalize_or_zero();
+                                let side = side * side.dot(a).signum();
+                                side.dot(off) - (0.16 + (side.dot(a) - 0.16) * down)
+                            })
+                            .fold(f32::MIN, f32::max);
+                        worst = worst.max(cloth + 0.05);
+                    }
+                }
+                assert!(
+                    worst < 0.05,
+                    "{}: a calf's middle {worst:.3} m by her skirt's cloth",
+                    figure_move.name()
+                );
+            }
         }
     }
 

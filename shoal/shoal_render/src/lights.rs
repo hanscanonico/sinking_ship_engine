@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3, Vec4};
 
+use crate::bodies::{self, BodyShape};
 use crate::cull::Frustum;
 
 pub const MAX_LIGHTS: usize = 1024;
@@ -207,6 +208,7 @@ pub(crate) struct LightsGpu {
     pub face_layout: wgpu::BindGroupLayout,
     slots: Vec<Option<SlotState>>,
     pub lights: Vec<LocalLight>,
+    pub bodies: Vec<BodyShape>,
     frame_no: u64,
     /// Faces drawn into the atlas at most per frame (six per light).
     pub face_budget: usize,
@@ -267,7 +269,7 @@ impl LightsGpu {
         );
         let slots_buf = storage(
             "shadow slots",
-            (SHADOW_SLOTS * 48) as u64,
+            ((SHADOW_SLOTS + bodies::MAX_BODIES * bodies::BODY_SLOTS) * 48) as u64,
             wgpu::BufferUsages::empty(),
         );
         let uniform = |label, size| {
@@ -392,6 +394,7 @@ impl LightsGpu {
             face_layout,
             slots: vec![None; SHADOW_SLOTS],
             lights: Vec::new(),
+            bodies: Vec::new(),
             frame_no: 0,
             face_budget: 36,
             max_shadowed: 32,
@@ -545,6 +548,13 @@ impl LightsGpu {
         let mut gpu = Vec::with_capacity(visible.len());
         let mut spheres = Vec::with_capacity(visible.len());
         let mut slot_data = vec![ShadowSlotU::default(); SHADOW_SLOTS];
+        let shading = bodies::rows(&self.bodies, cam_pos);
+        let bodies_shading = shading.len() / bodies::BODY_SLOTS;
+        slot_data.extend((shading.into_iter()).map(|[rot0, rot1, rot2]| ShadowSlotU {
+            rot0,
+            rot1,
+            rot2,
+        }));
         let mut shadowed = 0;
         for &(_, i) in &visible {
             let l = &self.lights[i];
@@ -623,7 +633,12 @@ impl LightsGpu {
                     1.0 / ATLAS_SIZE as f32,
                     0.0,
                 ],
-                origin: [origin.0, origin.1, 0.0, 0.0],
+                origin: [
+                    origin.0,
+                    origin.1,
+                    bodies_shading as f32,
+                    SHADOW_SLOTS as f32,
+                ],
             }),
         );
         // Every face's matrix at its stride, in one write.

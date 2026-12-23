@@ -283,6 +283,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     }
     lamp_contact = scr.contact.y;
     lamp_contact_at = ss.lamp;
+    under_bodies = i.wet.z > -0.5;
     col += local_light_radiance(i.clip.xy, i.view_z, i.world, n, geo, v, f0, diffuse_col, rough, i.layers);
     col += plated.glow;
     // Ambient: SH irradiance for diffuse, the sky along the reflection, blurred as roughness grows.
