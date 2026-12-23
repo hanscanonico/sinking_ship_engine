@@ -5,7 +5,7 @@ use crate::balustrade;
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::ShipPaint;
 use crate::plan_grid::PlanGrid;
-use crate::ship_drawing;
+use crate::rails;
 use sim::basis::Basis;
 use sim::ship_layout::ShipLayout;
 use sim::ship_railing::ShipRailing;
@@ -112,17 +112,18 @@ pub fn reach(railing: &ShipRailing) -> f64 {
     STUB.min((railing.to - railing.from).length() * STUB_SHARE)
 }
 
-/// `held` is the bits `held()` gives.
+/// From one of `ends`, where the span was drawn from, to the other; `held` as `held()` gives.
 pub fn draw(
     mesh: &mut MeshBuilder,
     layout: &ShipLayout,
     index: usize,
+    ends: [Vec2; 2],
     held: i32,
     railing_height: f64,
 ) {
     let railing = &layout.railings[index];
     let deck = layout.platforms[railing.platform as usize].height;
-    let span = railing.to - railing.from;
+    let span = ends[1] - ends[0];
     if span.length_squared() < 1e-8 {
         return;
     }
@@ -140,8 +141,7 @@ pub fn draw(
     let outward = self::outward(layout, railing);
     let reach = self::reach(railing);
     let outwards = Vec3::new(outward.x, 0.0, outward.y);
-    for end in 0..2 {
-        let at = if end == 0 { railing.from } else { railing.to };
+    for (end, &at) in ends.iter().enumerate() {
         let inward = if end == 0 { along } else { along * -1.0 };
         let into = Vec3::new(inward.x, 0.0, inward.y);
         let foot = Vec3::new(at.x, deck, at.y);
@@ -155,7 +155,7 @@ pub fn draw(
         }
     }
 
-    let bent = railing.from + (along * reach);
+    let bent = ends[0] + (along * reach);
     self::bent(
         mesh,
         Vec3::new(bent.x, deck, bent.y),
@@ -189,7 +189,7 @@ fn stubs(
     twist: f64,
     height: f64,
 ) {
-    let thickness = ship_drawing::RAIL_THICKNESS;
+    let thickness = rails::RAIL_THICKNESS;
     let droop = Basis::from_axis_angle(
         into.cross(Vec3::UP).normalized(),
         -DROOP * (1.0 + (twist * 0.3)),
@@ -225,14 +225,14 @@ fn stubs(
 
 fn snapped(mesh: &mut Torn, foot: Vec3, into: Vec3, twist: f64) {
     let top = foot + (Vec3::UP * (STUMP * (1.0 + (twist * 0.2))));
-    rod(mesh, foot, top, ship_drawing::RAIL_THICKNESS * 0.8, 8);
+    rod(mesh, foot, top, rails::RAIL_THICKNESS * 0.8, 8);
     torn(mesh, top, (Vec3::UP + (into * 0.3)).normalized(), twist);
 }
 
 fn bent(mesh: &mut Torn, foot: Vec3, outward: Vec3, height: f64) {
     let knee = foot + (Vec3::UP * 0.12);
     let lean = ((Vec3::UP * BENT_LEAN.cos()) + (outward * BENT_LEAN.sin())).normalized();
-    let thickness = ship_drawing::RAIL_THICKNESS * 0.8;
+    let thickness = rails::RAIL_THICKNESS * 0.8;
     rod(mesh, foot, knee, thickness, 8);
     rod(
         mesh,

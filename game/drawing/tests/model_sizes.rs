@@ -7,7 +7,7 @@ use drawing::{
     machinery_fittings as machinery, mast_fittings as mast, mooring_fittings as mooring,
     port_fittings as port, public_fittings as public, rig_fittings as rig, room_dressing,
     sail_rig as sail, service_fittings as service, stair_fittings as stair, steam_lines,
-    vent_fittings as vent, wall_dresser,
+    stern_gear as stern, titanic_fittings as titanic, vent_fittings as vent, wall_dresser,
 };
 use glam::{Mat4, Vec3};
 use std::collections::HashMap;
@@ -474,7 +474,46 @@ fn rows() -> Vec<Row> {
             Tall,
             Equal
         ),
+        // tools/models/titanic.py: a window's frame laps its hole by 5 cm all round.
+        row!(
+            titanic::SCREEN_MADE.x + 0.1,
+            "titanic",
+            "screen_window",
+            Long,
+            Equal
+        ),
+        row!(
+            titanic::BRIDGE_MADE.x + 0.1,
+            "titanic",
+            "bridge_window",
+            Long,
+            Equal
+        ),
+        // tools/models/propeller.py, ports.py
+        row!(
+            stern::BLADE_REACH + stern::HUB,
+            "propeller",
+            "wing_propeller",
+            Top,
+            Equal
+        ),
+        row!(
+            stern::BLADE_REACH + stern::HUB,
+            "propeller",
+            "middle_propeller",
+            Top,
+            Equal
+        ),
+        row!(port::DEADLIGHT, "ports", "porthole_inner", Top, Equal),
     ];
+
+    boxed!(
+        rows,
+        titanic::TELEGRAPH_MADE,
+        "titanic",
+        "engine_telegraph",
+        Inside
+    );
 
     rows.push(row!(
         life::BARREL.wide,

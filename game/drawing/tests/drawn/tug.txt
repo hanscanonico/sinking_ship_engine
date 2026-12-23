@@ -4,7 +4,7 @@ livery names "VIGILANT" "VIGILANT" "LIVERPOOL" in 920,910,860
 livery bow "VIGILANT" at 10060 foot 1910 high 280
 livery stern "VIGILANT" at 1000000 foot 330 high 240
 livery port_of -
-livery laid 1 bands 1 port rows a5b6c2b55c2c8f1b
+livery laid 1 bands 1 port rows 12fcc35cbeb4540a
 rooms 5 Engine 2 Helm 1 Service 1 Steerage 1
 rooms linings 83f38b32485de59b
 lamps 6 e9934fce58afb7f5

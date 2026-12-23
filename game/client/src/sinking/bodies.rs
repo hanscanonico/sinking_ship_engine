@@ -140,7 +140,9 @@ pub fn funnel_meshes(
         bare(mesh)
     });
     let mut standing = MeshBuilder::new(ship_drawing::PAINTS);
-    if top > foot_at {
+    if let Some(funnel) = drawing::spars::funnel(layout, blocker) {
+        funnel_dressing::raked(&mut standing, &funnel, foot);
+    } else if top > foot_at {
         // Buff up to the black top her drawing gives a funnel.
         let band = foot_at.max(bottom + (top - bottom) * (1.0 - ship_drawing::FUNNEL_TOP));
         if band > foot_at {

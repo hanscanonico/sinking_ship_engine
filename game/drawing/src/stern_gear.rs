@@ -6,6 +6,7 @@ use crate::hull_shape::HullShape;
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::ShipPaint;
 use crate::sail_rig;
+use crate::ship_looks;
 use glam::Vec3 as GVec3;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_structure::ShipStructure;
@@ -186,8 +187,11 @@ impl SternGear {
         gear
     }
 
-    /// None for a piece torn at her stern; a ship under sail turns no screw.
+    /// None for a piece torn at her stern or a frame of her own; none turns a screw under sail.
     pub fn of(layout: &ShipLayout, shape: Option<&HullShape>) -> Option<SternGear> {
+        if ship_looks::of(&layout.resource_name).stern_frame.is_some() {
+            return None;
+        }
         let structure = layout.structure.as_ref()?;
         let shape = shape.filter(|shape| !shape.torn_aft)?;
         Some(SternGear::new(
@@ -422,34 +426,8 @@ impl SternGear {
         });
     }
 
-    /// Painted by height as her shell is, cut at her boot line.
     fn by_height(&self, mesh: &mut MeshBuilder, corners: &[(GVec3, GVec3)]) {
-        let boot = self.boot as f32;
-        let place = |p: GVec3| glam::Vec2::new(p.x + RUDDER_U, p.y - boot);
-        for (paint, under) in [(ShipPaint::HullBottom, true), (ShipPaint::Hull, false)] {
-            let keeps = |p: GVec3| if under { p.y <= boot } else { p.y >= boot };
-            let mut kept: Vec<(GVec3, GVec3)> = Vec::new();
-            for index in 0..corners.len() {
-                let (p, np) = corners[index];
-                let (q, nq) = corners[(index + 1) % corners.len()];
-                if keeps(p) {
-                    kept.push((p, np));
-                }
-                if keeps(p) != keeps(q) && (q.y - p.y).abs() > 1e-6 {
-                    let t = (boot - p.y) / (q.y - p.y);
-                    kept.push((p.lerp(q, t), np.lerp(nq, t).normalize()));
-                }
-            }
-            for index in 1..kept.len().saturating_sub(1) {
-                let [a, b, c] = [kept[0], kept[index], kept[index + 1]];
-                mesh.curved(
-                    paint.index(),
-                    [a.0, b.0, c.0],
-                    [a.1, b.1, c.1],
-                    [place(a.0), place(b.0), place(c.0)],
-                );
-            }
-        }
+        by_height(mesh, self.boot, corners);
     }
 
     fn clear_to(&self, top: f64) -> f64 {
@@ -465,6 +443,36 @@ impl SternGear {
             }
         }
         self.bottoms[self.bottoms.len() - 1].y
+    }
+}
+
+/// Painted by height as her shell is, cut at her boot line.
+pub(crate) fn by_height(mesh: &mut MeshBuilder, boot: f64, corners: &[(GVec3, GVec3)]) {
+    let boot = boot as f32;
+    let place = |p: GVec3| glam::Vec2::new(p.x + RUDDER_U, p.y - boot);
+    for (paint, under) in [(ShipPaint::HullBottom, true), (ShipPaint::Hull, false)] {
+        let keeps = |p: GVec3| if under { p.y <= boot } else { p.y >= boot };
+        let mut kept: Vec<(GVec3, GVec3)> = Vec::new();
+        for index in 0..corners.len() {
+            let (p, np) = corners[index];
+            let (q, nq) = corners[(index + 1) % corners.len()];
+            if keeps(p) {
+                kept.push((p, np));
+            }
+            if keeps(p) != keeps(q) && (q.y - p.y).abs() > 1e-6 {
+                let t = (boot - p.y) / (q.y - p.y);
+                kept.push((p.lerp(q, t), np.lerp(nq, t).normalize()));
+            }
+        }
+        for index in 1..kept.len().saturating_sub(1) {
+            let [a, b, c] = [kept[0], kept[index], kept[index + 1]];
+            mesh.curved(
+                paint.index(),
+                [a.0, b.0, c.0],
+                [a.1, b.1, c.1],
+                [place(a.0), place(b.0), place(c.0)],
+            );
+        }
     }
 }
 

@@ -145,8 +145,9 @@ above).
 | `deck` | `skylight_bay`, `skylight_end`, `locker_bay`, `deck_bench`, `hatch_cover`, `hatch_cleat`, `towing_post`, `skylight_casing` | 2026-12-01 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/deck.py` | `deck_fittings` |
 | `vents` | `cowl_vent`, `mushroom_vent` | 2026-11-28 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/vents.py` | `vent_fittings` |
 | `masts` | `mast_crosstree`, `masthead_light`, `mast_cleat` | 2026-11-28 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/masts.py` | `mast_fittings` |
+| `titanic` | `screen_window`, `bridge_window`: her A deck screen's and her bridge's, in clear glass; `wing_cab`, `engine_telegraph`, `ships_bell`, `crows_nest`, `bower_anchor`: an anchor hove up in its hawse; `letter_a` to `letter_v`: the cut letters of her name and port, drawn in the script (ADR 0385) | 2026-12-23 | `tools/models/titanic.py` | `titanic_fittings`, `hull_gear`, `cut_letters` |
 | `boats` | `stowed_boat`, `boat_davit` | 2026-11-28 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/boats.py` | `boat_fittings`, `hung_boats` |
-| `propeller` | `propeller` | 2026-11-29 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/propeller.py` | `stern_gear` |
+| `propeller` | `propeller`; `wing_propeller`, `middle_propeller`: the Titanic's three-bladed ones (ADR 0385) | 2026-11-29 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/propeller.py` | `stern_gear`, `stern_frame` |
 | `anchors` | `stowed_anchor` | 2026-11-29 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/anchors.py` | `hull_gear` |
 | `mooring` | `mooring_bitts`, `rope_coil`, `deck_pipe`, `chain_cable` | 2026-11-30 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/mooring.py` | `mooring_fittings` |
 | `rigging` | `rig_rope`, `rig_wire`, `derrick_boom`, `hook_block`, `gooseneck_band`, `aerial_spreader` | 2026-11-30 in the Unity repo, again here 2026-12-22 (ADR 0328) | `tools/models/rigging.py` | `rig_fittings` |

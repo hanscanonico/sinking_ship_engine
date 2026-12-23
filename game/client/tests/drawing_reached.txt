@@ -39,6 +39,7 @@ ghost_walk::GhostWalk::body — tooling: Unity reads walk.Body only in CaptureRu
 her_motion::HerMotion::spin_rate — tooling: Rust-only test accessor (no Unity file). The client uses felt(), which already includes the spin rate.
 hinge_swing::Swing::still — tooling: Rust-only test predicate (rate == 0). No Unity counterpart.
 hull_drawing::draw — tooling: Stands in for C# HullDrawing.Into's default arguments. ship_drawing calls hull_drawing::into with its shares (as Unity's ShipDrawing does).
+hull_shape::HullShape::new — tooling: her data's sections with no looks of hers, which the tests hold her drawn shell and her pieces to. The game draws HullShape::of.
 inner_pours::InnerPours::pouring — tooling: Test accessor. Unity keeps _pouring private.
 machinery_planner::MachineryPlanner::rooms — tooling: test accessor. Unity's MachineryPlanner.Rooms is also read only by MachineryPlannerTests.
 machinery_planner::MachineryPlanner::vents_of — tooling: test accessor. Unity's VentsOf has no non-test caller either.

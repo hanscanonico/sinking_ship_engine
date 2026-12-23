@@ -284,6 +284,20 @@ A span along a deck's edge that stops a body until it breaks or the body vaults 
 that comes to no other railing is a **free end**; where two ends meet is a **corner**.
 _Avoid_: rail, fence, barrier
 
+**Bulwark**:
+A railing drawn as solid plating with a teak cap: in her side's own colours where it stands on her
+shell, white elsewhere. The curved plate that carries its line up to a higher deck is a **sweep**.
+_Avoid_: parapet, wall, solid rail
+
+**Screen**:
+A wall of windows along the open side of a promenade or a bridge.
+_Avoid_: glazing, window wall
+
+**White line**:
+The sheered line on her side where her white ends and her black begins, a gilt line under it. Only
+the Titanic's is drawn from it so far.
+_Avoid_: sheer line (a coloured band some ships wear under their black's top), paint line
+
 **Prop**:
 A thing of hers that moves during a match: a cargo crate, loose furniture, a lifebuoy. Round,
 or a box that never turns.

@@ -53,6 +53,7 @@ FINISHES = {
     "Painting": dict(color=(0.3, 0.28, 0.24), metallic=0.0, roughness=0.8),
     "Silver": dict(color=(0.9, 0.87, 0.81), metallic=0.55, roughness=0.3),
     "Hemp": dict(color=(0.32, 0.19, 0.08), metallic=0.0, roughness=0.9),
+    "Clear": dict(color=(0.9, 0.95, 0.93), metallic=0.0, roughness=0.03, transmission=1.0),
 }
 
 

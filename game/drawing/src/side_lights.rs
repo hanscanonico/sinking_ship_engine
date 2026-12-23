@@ -33,7 +33,8 @@ pub fn of(layout: &ShipLayout) -> Vec<SideLight> {
     for opening in structure.openings.iter().filter(outside) {
         match opening.kind {
             OpeningKind::Porthole => {
-                lights.extend(house_trim::ports(opening).iter().map(|port| SideLight {
+                let ports = house_trim::ports(layout, opening);
+                lights.extend(ports.iter().map(|port| SideLight {
                     at: axes::point(port.centre),
                     area: port_area,
                 }));
@@ -45,14 +46,22 @@ pub fn of(layout: &ShipLayout) -> Vec<SideLight> {
             _ => {}
         }
     }
+    let traced = crate::traced_lights::others(layout);
+    lights.extend(traced.iter().map(|light| SideLight {
+        at: axes::point(light.centre),
+        area: match light.kind {
+            OpeningKind::Porthole => port_area,
+            _ => (light.size.x * light.size.y) as f32,
+        },
+    }));
     let told = |o: &ShipOpening| o.kind == OpeningKind::Porthole;
     if !structure.openings.iter().any(told) {
         let boot = (structure.waterline_y + BOOT_ABOVE) as f32;
         for row in &ShipLivery::of(layout).ports {
             for side in [-1, 1] {
                 if row.side == 0 || row.side == side {
-                    lights.extend(row.middles().into_iter().map(|x| SideLight {
-                        at: Vec3::new(x, boot + row.v, side as f32),
+                    lights.extend(row.ports.iter().map(|&[u, v]| SideLight {
+                        at: Vec3::new(u, boot + v, side as f32),
                         area: port_area,
                     }));
                 }

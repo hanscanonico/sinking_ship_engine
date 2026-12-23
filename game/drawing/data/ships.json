@@ -61,15 +61,71 @@
     },
     "titanic": {
       "age": 0.25,
-      "sheer_line": { "paint": "gold", "wide": 0.12, "under": 0.22 },
+      "white_line": { "low": [-10, 10.62], "bow": [129.8, 13.2], "stern": [-138.6, 11.8], "gilt": 0.12 },
       "bow": "TITANIC",
       "stern": "TITANIC",
       "port_of": "LIVERPOOL",
       "lettering": "gold",
       "benches": true,
       "trade": "liner",
+      "wares_on": [
+        { "deck": "A deck", "from": -75, "to": 60 },
+        { "deck": "boat deck", "from": -5, "to": 34 },
+        { "deck": "boat deck", "from": -80, "to": -58 }
+      ],
       "liner": true,
-      "room_dressing": true
+      "room_dressing": true,
+      "traced_lights": true,
+      "funnels": { "rake": 0.164, "long": 7.47, "wide": 5.79, "black": 0.28 },
+      "masts": { "rake": 0.17, "truck": 62.2, "foot": 0.9, "head": 0.26, "nest": 25.9, "light": 45.6 },
+      "cut_letters": {
+        "bows": { "high": 0.46, "under": 0.32, "apart": 0.743 },
+        "bow_middle": 115.43,
+        "stern": { "high": 0.46, "under": 0.3, "apart": 0.72 },
+        "port_of": { "high": 0.32, "under": 0.95, "apart": 0.5 }
+      },
+      "hawse": [125.0, 1.75],
+      "stern_frame": {
+        "rudder": [
+          [-130.24, -19.72], [-131.29, -18.93], [-132.28, -18.07], [-133.2, -16.95],
+          [-133.92, -15.5], [-134.32, -14.06], [-134.42, -12.61], [-134.32, -11.29],
+          [-134.1, -10.15], [-133.73, -9.55], [-133.0, -8.45], [-132.21, -7.3],
+          [-131.35, -6.1], [-130.89, -5.0], [-130.5, -3.9], [-130.3, -2.6]
+        ],
+        "arms": [-17.1, -14.4, -12.0, -9.6, -7.3],
+        "hinges": [-19.0, -16.8, -14.9, -12.6, -10.35, -8.1, -5.9],
+        "post": [-129.57, -129.05],
+        "aperture": [-125.35, -19.5, -13.1],
+        "screws": [
+          { "at": [-126.75, -16.5, 0], "reach": 2.59 },
+          { "at": [-120.4, -16.25, 5.5], "reach": 3.58 },
+          { "at": [-120.4, -16.25, -5.5], "reach": 3.58 }
+        ]
+      },
+      "bulwarks": {
+        "plated": [
+          { "deck": "A deck", "from": -81.4, "to": 72.7 },
+          { "deck": "B deck", "from": -90.6, "to": -68 },
+          { "deck": "B deck", "from": 64.8, "to": 75.3 },
+          { "deck": "boat deck", "from": -32.7, "to": 24.2 },
+          { "deck": "boat deck", "from": 63.2, "to": 72.7 },
+          { "deck": "forward well deck", "from": 75.2, "to": 91.8 },
+          { "deck": "after well deck", "from": -106.7, "to": -90.5 }
+        ],
+        "sweeps": [
+          { "deck": "A deck", "from": -1.2, "to": 0.6 },
+          { "deck": "A deck", "from": 62.66, "to": 60.9 },
+          { "deck": "B deck", "from": -69.7, "to": -68.125 },
+          { "deck": "B deck", "from": 66.4, "to": 64.875 },
+          { "deck": "forward well deck", "from": 76.8, "to": 75.25, "up": 2.13 },
+          { "deck": "forward well deck", "from": 90.6, "to": 91.78, "up": 2.75 },
+          { "deck": "after well deck", "from": -105.3, "to": -106.62, "up": 3.31 },
+          { "deck": "after well deck", "from": -92.2, "to": -90.57, "up": 2.75 }
+        ],
+        "banded": [
+          { "deck": "boat deck", "from": -81.4, "to": 72.7 }
+        ]
+      }
     },
     "trawler": {
       "age": 1.7,

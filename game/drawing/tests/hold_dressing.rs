@@ -170,7 +170,7 @@ fn every_piece_keeps_clear_of_her_ways() {
 fn a_hold_under_a_low_deckhead_is_stowed_as_high_as_it_allows() {
     let layout = common::ship("titanic");
     let stowed = pieces(&layout);
-    let mut low = 0;
+    let (mut low, mut crates) = (0, 0);
     for (index, room) in layout.rooms.iter().enumerate() {
         if !room.name.contains("baggage room") || room.area.size.x.min(room.area.size.y) < 3.0 {
             continue;
@@ -178,18 +178,19 @@ fn a_hold_under_a_low_deckhead_is_stowed_as_high_as_it_allows() {
         let middle = room.area.get_center();
         let deckhead = drawing::machinery::deckhead(&layout, middle, room.floor_height);
         assert!(deckhead - room.floor_height < 1.95, "{}", room.name);
-        let crates: Vec<&Piece> = stowed
-            .iter()
-            .filter(|piece| piece.room == index && piece.part == hold_dressing::CRATE)
-            .collect();
-        assert!(!crates.is_empty(), "{} is empty", room.name);
-        for piece in crates {
-            let top = piece.place.w_axis.y + piece.place.y_axis.length() * 0.6;
-            assert!((top as f64) < deckhead - 0.05, "{}: {top}", room.name);
+        let goods: Vec<&Piece> = stowed.iter().filter(|piece| piece.room == index).collect();
+        assert!(!goods.is_empty(), "{} is empty", room.name);
+        for piece in goods {
+            if piece.part == hold_dressing::CRATE {
+                let top = piece.place.w_axis.y + piece.place.y_axis.length() * 0.6;
+                assert!((top as f64) < deckhead - 0.05, "{}: {top}", room.name);
+                crates += 1;
+            }
         }
         low += 1;
     }
     assert!(low >= 2, "{low} baggage rooms");
+    assert!(crates >= 2, "{crates} crates in them");
 }
 
 /// Clear before her door aft, and under her hatch.
@@ -286,7 +287,7 @@ fn a_provision_store_is_stowed_under_its_shelves() {
             .into_iter()
             .filter(|placed| placed.part == drawing::room_dressing::WALL_SHELF)
             .collect();
-    let mut stores = 0;
+    let (mut stores, mut held) = (0, 0);
     let mut near = 0;
     for (index, room) in layout.rooms.iter().enumerate() {
         if !room_kinds::says(&room.name, room_kinds::Says::Provisions) {
@@ -294,7 +295,9 @@ fn a_provision_store_is_stowed_under_its_shelves() {
         }
         let goods: Vec<&Piece> = stowed.iter().filter(|piece| piece.room == index).collect();
         if room.area.size.x.min(room.area.size.y) > 2.5 {
-            assert!(goods.len() >= 3, "{} holds {}", room.name, goods.len());
+            // One may be a whole stack under a tarpaulin.
+            assert!(!goods.is_empty(), "{} is empty", room.name);
+            held += goods.len();
             stores += 1;
         }
         for shelf in shelves.iter().filter(|shelf| shelf.room == index) {
@@ -317,6 +320,7 @@ fn a_provision_store_is_stowed_under_its_shelves() {
     }
     println!("{stores} provision stores, {near} pieces by a shelf");
     assert!(stores >= 4, "{stores} provision stores");
+    assert!(held >= 3 * stores, "{held} pieces in {stores} stores");
 }
 
 /// Her house on the boat deck: roofed by a slab, its door in a side with the open deck beyond.

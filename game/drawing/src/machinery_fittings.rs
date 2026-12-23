@@ -297,11 +297,12 @@ fn glass(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec<Sh
     let mut panes = Vec::new();
     for opening in layout.structure.iter().flat_map(|s| &s.openings) {
         match opening.kind {
-            OpeningKind::Porthole => panes.extend(house_trim::ports(opening)),
+            OpeningKind::Porthole => panes.extend(house_trim::ports(layout, opening)),
             OpeningKind::Window => panes.push(opening.clone()),
             _ => {}
         }
     }
+    panes.extend(crate::traced_lights::others(layout));
     if let Some(indoors) = indoors {
         let hung = house_trim::house_windows(layout, indoors);
         panes.extend(hung.into_iter().map(|(window, _, _)| window));

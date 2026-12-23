@@ -3,6 +3,7 @@
 use crate::axes;
 use crate::sail_rig;
 use crate::ship_looks::{self, Trade};
+use crate::spars;
 use crate::sprites::{wind, Sprite, SpriteLook};
 use glam::{Vec2, Vec3};
 use sim::ship_blocker::BlockerShape;
@@ -46,7 +47,10 @@ pub fn plumes(layout: &ShipLayout) -> Vec<Plume> {
         .iter()
         .filter(|b| b.shape == BlockerShape::Cylinder && sail_rig::is_funnel(layout, b))
         .map(|funnel| Plume {
-            mouth: axes::point_of(funnel.centre.x, funnel.top, funnel.centre.y),
+            mouth: spars::funnel(layout, funnel).map_or(
+                axes::point_of(funnel.centre.x, funnel.top, funnel.centre.y),
+                |drawn| axes::point(drawn.axis.at(drawn.top)),
+            ),
             radius: funnel.radius as f32,
             funnel: fittings
                 .unwrap_or_default()

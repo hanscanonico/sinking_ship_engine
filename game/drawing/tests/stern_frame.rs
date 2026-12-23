@@ -8,13 +8,15 @@ use drawing::hull_gear::{self, HullGear};
 use drawing::hull_shape::HullShape;
 use drawing::paint::ShipPaint;
 use drawing::ship_drawing;
+use drawing::stern_frame::SternFrame;
 use drawing::stern_gear::SternGear;
+use sim::ship_layout::ShipLayout;
 use sim::sinking::piece_structure::PieceStructure;
 
 /// ADR 0041: not a box, and her frame closes up over the screw's aperture, no open slot.
 #[test]
 fn her_rudder_is_a_blade_hung_under_her_counter() {
-    for name in ["titanic", "steamer"] {
+    for name in ["freighter", "steamer"] {
         let layout = common::ship(name);
         let shape = HullShape::of(&layout);
         let gear = SternGear::of(&layout, Some(&shape)).expect("her stern gear");
@@ -63,10 +65,10 @@ fn her_rudder_is_a_blade_hung_under_her_counter() {
     }
 }
 
-/// As her shell is (ADR 0043): no red over the sea on the Titanic's, nothing laid along her.
+/// As her shell is (ADR 0043): no red over the sea, nothing laid along her.
 #[test]
 fn her_rudder_is_painted_by_height() {
-    for name in ["titanic", "steamer", "freighter"] {
+    for name in ["steamer", "freighter"] {
         let layout = common::ship(name);
         let shape = HullShape::of(&layout);
         let gear = SternGear::of(&layout, Some(&shape)).expect("her stern gear");
@@ -158,13 +160,21 @@ fn her_rudder_hangs_on_a_frame_down_to_her_keel() {
     }
 }
 
-/// Once she breaks, her aft piece keeps her stern whole: rudder and screw where hers are.
+/// Once she breaks, her aft piece keeps her stern whole: rudder and screws where hers are.
 #[test]
 fn her_aft_piece_keeps_her_stern_gear() {
     let (config, schedule) = crate::sinking_common::sim("titanic", "1701");
     let layout = &config.ship;
     assert!(schedule.piece_count() > 1, "the Titanic breaks");
-    let whole = SternGear::of(layout, Some(&HullShape::of(layout))).expect("her stern gear");
+    let drawn = |layout: &ShipLayout| {
+        let shape = HullShape::of(layout);
+        let frame = SternFrame::of(layout, Some(&shape)).expect("her stern frame");
+        let mut mesh = drawing::MeshBuilder::new(ship_drawing::PAINTS);
+        frame.draw(&mut mesh);
+        let corners = mesh.to_mesh().0;
+        corners.iter().map(|c| c.pos).collect::<Vec<[f32; 3]>>()
+    };
+    let whole = drawn(layout);
     let ends = PieceStructure::span_of(layout.structure.as_ref().expect("her structure"));
     let mut aft = None;
     for piece in 1..schedule.piece_count() {
@@ -181,31 +191,19 @@ fn her_aft_piece_keeps_her_stern_gear() {
             &mut Vec::new(),
             true,
         );
-        let shape = HullShape::of(&part);
-        assert!(!shape.torn_aft, "piece {piece}: torn at her stern");
-        let gear = SternGear::of(&part, Some(&shape)).expect("the aft piece's stern gear");
-        assert!(
-            (gear.screw - whole.screw).abs() < 1e-3,
-            "piece {piece}: her screw"
-        );
-        assert!(
-            (gear.hub_at - whole.hub_at).length() < 1e-2,
-            "piece {piece}: her screw's hub"
-        );
-        let fore = |gear: &SternGear| gear.rudder_head[gear.rudder_head.len() - 1].x;
-        assert!(
-            (fore(&gear) - fore(&whole)).abs() < 1e-2,
-            "piece {piece}: her rudder"
-        );
+        assert!(!HullShape::of(&part).torn_aft, "piece {piece}: torn aft");
+        let hers = drawn(&part);
+        assert_eq!(hers.len(), whole.len(), "piece {piece}");
+        let off = |(a, b): (&[f32; 3], &[f32; 3])| (0..3).any(|at| (a[at] - b[at]).abs() > 1e-2);
+        assert!(!hers.iter().zip(&whole).any(off), "piece {piece}");
         aft = Some(piece);
     }
     assert!(aft.is_some(), "a piece runs to her stern");
 }
 
-/// The Titanic's stem is too fine at her last section for a hawse: her anchors aren't counted.
 #[test]
 fn her_screw_and_her_anchors_are_dressed() {
-    for (name, screwed) in [("steamer", true), ("barque", false), ("titanic", true)] {
+    for (name, screwed) in [("steamer", true), ("barque", false)] {
         let layout = common::ship(name);
         let shape = HullShape::of(&layout);
         let gear = SternGear::of(&layout, Some(&shape)).expect("her stern gear");
@@ -227,9 +225,7 @@ fn her_screw_and_her_anchors_are_dressed() {
             .filter(|p| p.part == drawing::stern_gear::PROPELLER)
             .count();
         println!("{name}: {anchors} anchors, {propellers} propellers");
-        if name != "titanic" {
-            assert_eq!(anchors, 2, "{name}'s anchors");
-        }
+        assert_eq!(anchors, 2, "{name}'s anchors");
         assert_eq!(propellers, usize::from(screwed), "{name}'s propeller");
         let waterline = layout.structure.as_ref().expect("structure").waterline_y;
         for anchor in placed.iter().filter(|p| p.part == hull_gear::ANCHOR) {

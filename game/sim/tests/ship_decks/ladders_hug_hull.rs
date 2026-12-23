@@ -70,8 +70,8 @@ fn every_ladder_down_her_side_lies_on_her_shell() {
 }
 
 #[test]
-fn the_titanic_ladders_flare_out_and_come_in_under_the_sea() {
-    // Her ladders reach out over her flare at the top and in to her side at the foot.
+fn the_titanic_ladders_hang_from_her_side_and_come_in_with_it() {
+    // From the edge of a well deck that runs out to her side (ADR 0385), in to it at the foot.
     let layout = fleet_layout("titanic");
     assert_eq!(layout.ladders.len(), 4);
     for ladder in &layout.ladders {
@@ -80,10 +80,8 @@ fn the_titanic_ladders_flare_out_and_come_in_under_the_sea() {
         let top = layout.ladder_at(ladder, deck.height);
         let foot = layout.ladder_at(ladder, -layout.freeboard);
         for end in 0..2 {
-            assert!(
-                SimMath::abs(top[end].y) > edge + 0.5,
-                "out over her flare at the deck"
-            );
+            let out = SimMath::abs(top[end].y) - edge;
+            assert!((-0.05..0.6).contains(&out), "{out} m off the deck's edge");
             assert!(
                 SimMath::abs(foot[end].y) < edge - 1.5,
                 "in to her side at the sea"

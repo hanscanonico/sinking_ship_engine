@@ -1,6 +1,10 @@
 //! What each ship looks like that is hers alone (ADR 0065), from `data/ships.json`.
 
-use crate::livery::{Scheme, Srgb};
+use crate::bulwark::{BulwarkLooks, Stretch, Sweep};
+use crate::cut_letters::{CutLine, CutLooks};
+use crate::livery::{Scheme, Srgb, WhiteLine};
+use crate::spars::{FunnelLooks, MastLooks};
+use crate::stern_frame::{FrameLooks, Screw};
 use sim::data::{Json, JsonKind, JsonValue};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -30,7 +34,22 @@ pub struct ShipLooks {
     pub liner: bool,
     /// The walls of the rooms no other family dresses dressed (`room_dressing`).
     pub room_dressing: bool,
+    /// Her ports and windows stand where her builders drew them (`traced_lights`).
+    pub traced_lights: bool,
+    /// None: upright and round, as her data has them.
+    pub funnels: Option<FunnelLooks>,
+    pub masts: Option<MastLooks>,
+    /// None: every deck of hers has open rails.
+    pub bulwarks: Option<BulwarkLooks>,
     pub trade: Trade,
+    /// Where her trade's things stand by her walls; none said, on every deck.
+    pub wares_on: &'static [Stretch],
+    /// None: a rudder and a screw to her draft, and a counter shaped for her.
+    pub stern_frame: Option<FrameLooks>,
+    /// Her hawse (x, y); none said, to her draft under her forecastle.
+    pub hawse: Option<[f64; 2]>,
+    /// None: her name is painted on her side (`livery`).
+    pub cut_letters: Option<CutLooks>,
 }
 
 #[derive(Clone, Debug)]
@@ -152,6 +171,167 @@ fn painted<const N: usize>(
     Ok((paint(field(value, "paint")?, at, paints)?, read))
 }
 
+fn white_line(value: &JsonValue, at: &str) -> Result<WhiteLine, String> {
+    known(object(value, at)?, at, &["low", "bow", "stern", "gilt"])?;
+    let place = |name: &str| {
+        let place = field(value, name)?;
+        match (&place.kind, place.items.as_slice()) {
+            (JsonKind::Array, [along, over])
+                if along.kind == JsonKind::Number && over.kind == JsonKind::Number =>
+            {
+                Ok([along.number, over.number])
+            }
+            _ => Err(format!("{at}.{name}: not two numbers")),
+        }
+    };
+    let line = WhiteLine {
+        low: place("low")?,
+        bow: place("bow")?,
+        stern: place("stern")?,
+        gilt: number(field(value, "gilt")?, &format!("{at}.gilt"))? as f64,
+    };
+    if line.stern[0] < line.low[0] && line.low[0] < line.bow[0] {
+        Ok(line)
+    } else {
+        Err(format!("{at}: its lowest is not between her ends"))
+    }
+}
+
+fn measures<const N: usize>(
+    value: &JsonValue,
+    at: &str,
+    names: [&str; N],
+) -> Result<[f64; N], String> {
+    known(object(value, at)?, at, &names)?;
+    let mut read = [0.0; N];
+    for (slot, name) in read.iter_mut().zip(names) {
+        *slot = measure(value, name, at)?;
+    }
+    Ok(read)
+}
+
+fn measure(value: &JsonValue, name: &str, at: &str) -> Result<f64, String> {
+    let value = field(value, name)?;
+    match value.kind {
+        JsonKind::Number => Ok(value.number),
+        _ => Err(format!("{at}.{name}: not a number")),
+    }
+}
+
+fn rows<T>(
+    value: &JsonValue,
+    at: &str,
+    names: &[&str],
+    row: impl Fn(&JsonValue, &str) -> Result<T, String>,
+) -> Result<&'static [T], String> {
+    let mut read = Vec::new();
+    for (index, item) in value.items.iter().enumerate() {
+        let at = format!("{at}[{index}]");
+        known(object(item, &at)?, &at, names)?;
+        read.push(row(item, &at)?);
+    }
+    Ok(Box::leak(read.into_boxed_slice()))
+}
+
+fn stretch(value: &JsonValue, at: &str) -> Result<Stretch, String> {
+    Ok(Stretch {
+        deck: words(value.field("deck"), &format!("{at}.deck"))?,
+        from: measure(value, "from", at)?,
+        to: measure(value, "to", at)?,
+    })
+}
+
+fn stretches(value: &JsonValue, at: &str) -> Result<&'static [Stretch], String> {
+    rows(value, at, &["deck", "from", "to"], stretch)
+}
+
+fn bulwarks(value: &JsonValue, at: &str) -> Result<BulwarkLooks, String> {
+    known(object(value, at)?, at, &["plated", "sweeps", "banded"])?;
+    let stretches = |name: &str| stretches(field(value, name)?, &format!("{at}.{name}"));
+    let (sweeps, over) = (field(value, "sweeps")?, format!("{at}.sweeps"));
+    Ok(BulwarkLooks {
+        plated: stretches("plated")?,
+        sweeps: rows(sweeps, &over, &["deck", "from", "to", "up"], |row, at| {
+            Ok(Sweep {
+                on: stretch(row, at)?,
+                up: row
+                    .field("up")
+                    .map(|_| measure(row, "up", at))
+                    .transpose()?,
+            })
+        })?,
+        banded: stretches("banded")?,
+    })
+}
+
+fn numbers<const N: usize>(value: &JsonValue, at: &str) -> Result<[f64; N], String> {
+    let read: Vec<f64> = value
+        .items
+        .iter()
+        .filter(|item| item.kind == JsonKind::Number)
+        .map(|item| item.number)
+        .collect();
+    let all = read.len() == value.items.len();
+    <[f64; N]>::try_from(read)
+        .ok()
+        .filter(|_| all)
+        .ok_or_else(|| format!("{at}: not {N} numbers"))
+}
+
+fn stern_frame(value: &JsonValue, at: &str) -> Result<FrameLooks, String> {
+    const FIELDS: [&str; 6] = ["rudder", "arms", "hinges", "post", "aperture", "screws"];
+    known(object(value, at)?, at, &FIELDS)?;
+    let list = |name: &str| Ok::<_, String>((field(value, name)?, format!("{at}.{name}")));
+    let heights = |name: &str| {
+        let (list, at) = list(name)?;
+        let read: Result<Vec<f64>, String> = list
+            .items
+            .iter()
+            .map(|item| number(item, &at).map(f64::from))
+            .collect();
+        Ok::<&'static [f64], String>(Box::leak(read?.into_boxed_slice()))
+    };
+    let (edge, over) = list("rudder")?;
+    let edge: Result<Vec<[f64; 2]>, String> =
+        edge.items.iter().map(|item| numbers(item, &over)).collect();
+    let edge = edge?;
+    if edge.len() < 2 || edge.windows(2).any(|pair| pair[1][1] <= pair[0][1]) {
+        return Err(format!("{over}: not from its heel up to its head"));
+    }
+    let (post, over_post) = list("post")?;
+    let (aperture, over_aperture) = list("aperture")?;
+    let (screws, over_screws) = list("screws")?;
+    Ok(FrameLooks {
+        rudder: Box::leak(edge.into_boxed_slice()),
+        arms: heights("arms")?,
+        hinges: heights("hinges")?,
+        post: numbers(post, &over_post)?,
+        aperture: numbers(aperture, &over_aperture)?,
+        screws: rows(screws, &over_screws, &["at", "reach"], |row, at| {
+            Ok(Screw {
+                at: numbers(field(row, "at")?, &format!("{at}.at"))?,
+                reach: measure(row, "reach", at)?,
+            })
+        })?,
+    })
+}
+
+fn cut_letters(value: &JsonValue, at: &str) -> Result<CutLooks, String> {
+    const FIELDS: [&str; 4] = ["bows", "bow_middle", "stern", "port_of"];
+    known(object(value, at)?, at, &FIELDS)?;
+    let line = |name: &str| {
+        let at = format!("{at}.{name}");
+        let [high, under, apart] = measures(field(value, name)?, &at, ["high", "under", "apart"])?;
+        Ok::<_, String>(CutLine { high, under, apart })
+    };
+    Ok(CutLooks {
+        bows: line("bows")?,
+        bow_middle: measure(value, "bow_middle", at)?,
+        stern: line("stern")?,
+        port_of: line("port_of")?,
+    })
+}
+
 fn words(value: Option<&JsonValue>, at: &str) -> Result<&'static str, String> {
     match value {
         None => Ok(""),
@@ -182,7 +362,7 @@ fn trade(value: Option<&JsonValue>, at: &str) -> Result<Trade, String> {
 }
 
 fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<ShipLooks, String> {
-    const FIELDS: [&str; 17] = [
+    const FIELDS: [&str; 26] = [
         "age",
         "hull",
         "bottom",
@@ -190,6 +370,7 @@ fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<
         "funnel",
         "funnel_top",
         "sheer_line",
+        "white_line",
         "boot_top",
         "upper",
         "bow",
@@ -199,7 +380,15 @@ fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<
         "benches",
         "liner",
         "room_dressing",
+        "traced_lights",
+        "funnels",
+        "masts",
+        "bulwarks",
         "trade",
+        "wares_on",
+        "stern_frame",
+        "hawse",
+        "cut_letters",
     ];
     known(object(value, at)?, at, &FIELDS)?;
     let tint = |name: &str| {
@@ -213,6 +402,10 @@ fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<
         .map(|v| painted(v, &format!("{at}.sheer_line"), ["wide", "under"], paints))
         .transpose()?
         .map(|(c, [wide, under])| (c, wide, under));
+    let white_line = value
+        .field("white_line")
+        .map(|v| white_line(v, &format!("{at}.white_line")))
+        .transpose()?;
     let boot_top = value
         .field("boot_top")
         .map(|v| painted(v, &format!("{at}.boot_top"), ["up"], paints))
@@ -223,6 +416,34 @@ fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<
         .map(|v| painted(v, &format!("{at}.upper"), ["over"], paints))
         .transpose()?
         .map(|(c, [over])| (c, over));
+    let funnels = value
+        .field("funnels")
+        .map(|v| {
+            let names = ["rake", "long", "wide", "black"];
+            measures(v, &format!("{at}.funnels"), names)
+        })
+        .transpose()?
+        .map(|[rake, long, wide, black]| FunnelLooks {
+            rake,
+            long,
+            wide,
+            black,
+        });
+    let masts = value
+        .field("masts")
+        .map(|v| {
+            let names = ["rake", "truck", "foot", "head", "nest", "light"];
+            measures(v, &format!("{at}.masts"), names)
+        })
+        .transpose()?
+        .map(|[rake, truck, foot, head, nest, light]| MastLooks {
+            rake,
+            truck,
+            foot,
+            head,
+            nest,
+            light,
+        });
     let lettering = match tint("lettering")? {
         Some(c) => c,
         None => *paints
@@ -237,6 +458,7 @@ fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<
             funnel: tint("funnel")?,
             funnel_top: tint("funnel_top")?,
             sheer_line,
+            white_line,
             boot_top,
             upper,
             age: number(field(value, "age")?, &format!("{at}.age"))?,
@@ -248,6 +470,30 @@ fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<
         benches: flag(value.field("benches"), &format!("{at}.benches"))?,
         liner: flag(value.field("liner"), &format!("{at}.liner"))?,
         room_dressing: flag(value.field("room_dressing"), &format!("{at}.room_dressing"))?,
+        traced_lights: flag(value.field("traced_lights"), &format!("{at}.traced_lights"))?,
+        funnels,
+        masts,
+        bulwarks: value
+            .field("bulwarks")
+            .map(|v| bulwarks(v, &format!("{at}.bulwarks")))
+            .transpose()?,
         trade: trade(value.field("trade"), &format!("{at}.trade"))?,
+        wares_on: value
+            .field("wares_on")
+            .map(|v| stretches(v, &format!("{at}.wares_on")))
+            .transpose()?
+            .unwrap_or_default(),
+        stern_frame: value
+            .field("stern_frame")
+            .map(|v| stern_frame(v, &format!("{at}.stern_frame")))
+            .transpose()?,
+        hawse: value
+            .field("hawse")
+            .map(|v| numbers(v, &format!("{at}.hawse")))
+            .transpose()?,
+        cut_letters: value
+            .field("cut_letters")
+            .map(|v| cut_letters(v, &format!("{at}.cut_letters")))
+            .transpose()?,
     })
 }

@@ -397,7 +397,7 @@ impl Outside {
     fn in_one_cell(&self, on: Vec3, normal: Vec3, reach: f64) -> bool {
         let first = on + (normal * STEP);
         let cell = self.cells.cell_at(first);
-        if cell == CellMap::NONE || !self.covered(first) {
+        if cell == CellMap::NONE || !self.covered(first) || self.in_a_recess(first) {
             return false;
         }
 
@@ -419,6 +419,26 @@ impl Outside {
         }
 
         true
+    }
+
+    /// In no room, and under the sky fore or aft of there with nothing between (ADR 0385).
+    fn in_a_recess(&self, at: Vec3) -> bool {
+        const DEEPEST: f64 = 7.5;
+        let opens = |way: f64| {
+            let mut far = 0.1;
+            while far <= DEEPEST {
+                let on = at + Vec3::new(way * far, 0.0, 0.0);
+                if self.in_blocker(on, false) {
+                    return false;
+                }
+                if !self.covered(on) {
+                    return true;
+                }
+                far += 0.1;
+            }
+            false
+        };
+        !self.rooms.holds(at) && (opens(1.0) || opens(-1.0))
     }
 
     /// ShipDrawing::within(shell, at, 0) asked as it asks it, her keel and breadth kept.

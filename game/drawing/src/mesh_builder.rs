@@ -99,6 +99,25 @@ pub struct MeshBuilder {
     runs: Vec<Run>,
 }
 
+/// An oval round a spar: its middle, and its two halves, square to each other.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ring {
+    pub middle: Vec3,
+    pub long: Vec3,
+    pub wide: Vec3,
+}
+
+impl Ring {
+    fn at(&self, angle: f32) -> Vec3 {
+        self.middle + self.long * angle.cos() + self.wide * angle.sin()
+    }
+
+    fn outward(&self, angle: f32) -> Vec3 {
+        let (long, wide) = (self.long.length_squared(), self.wide.length_squared());
+        (self.long * (angle.cos() / long) + self.wide * (angle.sin() / wide)).normalize_or_zero()
+    }
+}
+
 /// How far in front of a face the point `indoors` is asked about lies.
 pub const PROBE: f32 = 0.05;
 /// The longest edge of a piece a face is cut in where its corners are fitted.
@@ -852,8 +871,14 @@ impl MeshBuilder {
         height: f32,
         sides: usize,
     ) {
+        let into = self.air_round(foot + Vec3::Y * (height * 0.5), radius);
+        self.target(into)
+            .cylinder(paint, foot, radius, height, sides, true);
+    }
+
+    /// Whose air stands round an upright: the room's it stands in, or the open.
+    fn air_round(&self, middle: Vec3, radius: f32) -> Target {
         const ROUND: usize = 8;
-        let middle = foot + Vec3::Y * (height * 0.5);
         let indoors = !self.outdoors
             && self.indoor.is_some()
             && self.indoors.as_ref().is_some_and(|indoors| {
@@ -863,9 +888,73 @@ impl MeshBuilder {
                 };
                 (0..ROUND).filter(|&step| indoors(beside(step))).count() * 2 > ROUND
             });
-        let into = if indoors { Target::Indoor } else { Target::Own };
-        self.target(into)
-            .cylinder(paint, foot, radius, height, sides, true);
+        if indoors {
+            Target::Indoor
+        } else {
+            Target::Own
+        }
+    }
+
+    /// As `skin`, into `indoor` where most of the air round its middle is indoors.
+    pub fn skin_where_it_stands(&mut self, paint: usize, low: Ring, high: Ring, sides: usize) {
+        let into = self.air_round((low.middle + high.middle) * 0.5, low.long.length());
+        self.target(into).skin(paint, low, high, sides);
+    }
+
+    /// The smooth skin from one ring up to another, always this builder's own.
+    pub fn skin(&mut self, paint: usize, low: Ring, high: Ring, sides: usize) {
+        self.skinned(paint, low, high, sides, 1.0);
+    }
+
+    /// The same seen from within, as down a funnel.
+    pub fn bore(&mut self, paint: usize, low: Ring, high: Ring, sides: usize) {
+        self.skinned(paint, low, high, sides, -1.0);
+    }
+
+    fn skinned(&mut self, paint: usize, low: Ring, high: Ring, sides: usize, way: f32) {
+        let first = self.points.len() as u32;
+        let up = (high.middle - low.middle).normalize_or_zero();
+        let mut round = 0.0;
+        for step in 0..=sides {
+            let angle = step as f32 * std::f32::consts::TAU / sides as f32;
+            if step > 0 {
+                let before = (step - 1) as f32 * std::f32::consts::TAU / sides as f32;
+                round += low.at(angle).distance(low.at(before));
+            }
+            let outward = high.outward(angle);
+            let along = outward.cross(up).normalize_or_zero();
+            for ring in [&low, &high] {
+                self.points.push(ring.at(angle));
+                self.normals.push(outward * way);
+                self.places.push(Vec2::new(round, ring.middle.y));
+                self.tangents.push(along.extend(-way));
+            }
+        }
+        let tris = &mut self.triangles[paint];
+        for step in 0..sides as u32 {
+            let at = first + step * 2;
+            let [a, b, c, d] = [at, at + 1, at + 3, at + 2];
+            if way > 0.0 {
+                tris.extend_from_slice(&[a, b, c, a, c, d]);
+            } else {
+                tris.extend_from_slice(&[a, c, b, a, d, c]);
+            }
+        }
+    }
+
+    /// A ring's flat face, seen from over it or from under.
+    pub fn disc(&mut self, paint: usize, ring: Ring, sides: usize, over: bool) {
+        let up = ring.wide.cross(ring.long).normalize_or_zero();
+        let normal = if over { up } else { -up };
+        for step in 0..sides {
+            let angle = |step: usize| step as f32 * std::f32::consts::TAU / sides as f32;
+            let (a, b) = (ring.at(angle(step)), ring.at(angle(step + 1)));
+            if over {
+                self.add_flat(paint, normal, ring.middle, b, a);
+            } else {
+                self.add_flat(paint, normal, ring.middle, a, b);
+            }
+        }
     }
 
     pub fn is_empty(&self) -> bool {

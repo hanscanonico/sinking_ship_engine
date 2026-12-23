@@ -5,7 +5,7 @@ use crate::common;
 use drawing::balustrade;
 use drawing::mesh_builder::MeshBuilder;
 use drawing::paint::ShipPaint;
-use drawing::railing_remains;
+use drawing::rails::Rails;
 use drawing::ship_drawing;
 
 fn painted(mesh: &MeshBuilder, paint: ShipPaint) -> usize {
@@ -60,7 +60,8 @@ fn a_balustrade_is_oak_iron_and_gilt_and_its_remains_iron() {
         .position(|r| balustrade::is_one(&layout, r) && (r.to - r.from).length() > 1.5)
         .expect("a balustraded span");
     let mut whole = MeshBuilder::new(ship_drawing::PAINTS);
-    ship_drawing::railing(&mut whole, &layout, index, 1.0);
+    let rails = Rails::of(&layout);
+    rails.standing(&mut whole, &layout, index, 1.0);
     for paint in [ShipPaint::Joinery, ShipPaint::Steel, ShipPaint::Gilt] {
         assert!(painted(&whole, paint) > 0, "{paint:?}");
     }
@@ -82,7 +83,7 @@ fn a_balustrade_is_oak_iron_and_gilt_and_its_remains_iron() {
     }
 
     let mut broken = MeshBuilder::new(ship_drawing::PAINTS);
-    railing_remains::draw(&mut broken, &layout, index, 3, 1.0);
+    rails.remains(&mut broken, &layout, index, 3, 1.0);
     assert!(painted(&broken, ShipPaint::Steel) > 0, "its remains");
     assert_eq!(painted(&broken, ShipPaint::Rail), 0, "none of them white");
 }
