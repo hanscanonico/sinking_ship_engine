@@ -365,3 +365,54 @@ fn a_prop_struck_over_is_heard_meeting_her_floor_once_as_it_is_drawn_to() {
     }
     assert_eq!(thuds, vec![(105 + FALL_TICKS, FALLEN_GAIN)]);
 }
+
+/// A match hands a resting prop's record out again; one struck over or slid is heard all the same.
+#[test]
+fn props_whose_records_are_handed_out_again_are_heard_as_those_made_anew() {
+    use sim::prop_state::PropState;
+    let (config, _) = sinking_common::sim_on("trawler", "7", true);
+    let schedule = RunMatch::bots_only(&config).sim.schedule;
+    let platforms = config.ship.platforms.len() as i32;
+    let heard = |kept: bool| {
+        let mut planner = CuePlanner::new(&config, platforms, Arc::clone(&schedule), -1);
+        let mut states: Vec<PropState> = (config.ship.props.iter().enumerate())
+            .map(|(index, prop)| {
+                let mut state = PropState::new(index as i32);
+                state.pos = prop.pos;
+                state
+            })
+            .collect();
+        let mut step = |tick: i32| {
+            if tick == 105 {
+                (states[0].fell, states[0].fell_at) = (1, tick);
+            }
+            states[1].vel.x = if (112..118).contains(&tick) { 3.0 } else { 0.0 };
+            states[1].pos.x += states[1].vel.x / 30.0;
+            let entries = states.iter_mut().map(|state| match kept {
+                true => state.to_dict(),
+                false => Arc::new((*state.to_dict()).clone()),
+            });
+            let props = Arc::new(entries.collect::<Vec<Arc<Snapshot>>>());
+            let mut made = snapshot(tick);
+            made.insert("props".into(), SnapValue::Records(props));
+            made
+        };
+        let mut before = step(100);
+        let mut cues = Vec::new();
+        for tick in 101..=130 {
+            let now = step(tick);
+            let planned = planner.plan(&before, &now, &[]);
+            cues.extend(planned.iter().map(|cue| format!("{tick} {cue:?}")));
+            before = now;
+        }
+        cues
+    };
+    let (kept, anew) = (heard(true), heard(false));
+    assert_eq!(kept, anew);
+    let of = |kind: &str| kept.iter().filter(|cue| cue.contains(kind)).count();
+    assert_eq!(
+        of("Thud"),
+        2,
+        "one struck over, one stopped short: {kept:?}"
+    );
+}

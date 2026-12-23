@@ -140,6 +140,8 @@ pub struct CuePlanner {
     keel: f64,
     stride: Vec<f64>,
     scrape: Vec<f64>,
+    /// Each crate's record last found at rest, and the tick it was struck over (-1: never).
+    at_rest: Vec<Option<(Arc<Snapshot>, i32)>>,
     cells: Vec<FloodCell>,
     openings: Vec<ShipOpening>,
     sides: Vec<i32>,
@@ -203,6 +205,7 @@ impl CuePlanner {
             keel,
             stride: vec![0.5; config.seats.max(0) as usize],
             scrape: vec![0.0; layout.props.len()],
+            at_rest: vec![None; layout.props.len()],
             cells: Vec::new(),
             openings: Vec::new(),
             sides: Vec::new(),
@@ -423,12 +426,19 @@ impl CuePlanner {
         while index < now.len() && index < then.len() && index < self.scrape.len() {
             let before = &then[index];
             let entry = &now[index];
+            let landing =
+                |lands: i32| lands >= 0 && (since + 1..=tick).contains(&(lands + FALL_TICKS));
+            // One record handed out again is a crate that stays so, as most do: known without a look.
+            let unmoved = Arc::ptr_eq(before, entry);
+            if let Some((kept, lands)) = &self.at_rest[index] {
+                if unmoved && Arc::ptr_eq(kept, entry) && !landing(*lands) {
+                    index += 1;
+                    continue;
+                }
+            }
             // Struck over, it meets her floor as it is drawn to (ADR 0302).
             let lands = entry.get("fell_at").map_or(-1, SnapValue::as_i32);
-            if lands >= 0
-                && (since + 1..=tick).contains(&(lands + FALL_TICKS))
-                && fallen < FALLEN_AT_ONCE
-            {
+            if landing(lands) && fallen < FALLEN_AT_ONCE {
                 let mut thud = self.at_crate(CueKind::Thud, tick, entry);
                 thud.gain = FALLEN_GAIN;
                 cues.push(thud);
@@ -441,6 +451,9 @@ impl CuePlanner {
                 && field(entry, "pos").as_vec3() == field(before, "pos").as_vec3()
                 && field(entry, "state").as_i32() == field(before, "state").as_i32()
             {
+                if unmoved {
+                    self.at_rest[index] = Some((Arc::clone(entry), lands));
+                }
                 index += 1;
                 continue;
             }
