@@ -71,6 +71,8 @@ pub struct Foot {
     pub up: f64,
     /// Metres over what it swims over across which a top comes to hold a swimmer whole (ADR 0314).
     pub awash: f64,
+    /// Metres over its feet from which a wall it is wholly in under holds it no more (ADR 0414).
+    pub low: f64,
 }
 
 impl Foot {
@@ -79,6 +81,7 @@ impl Foot {
         bevel: 0.0,
         up: 0.0,
         awash: 0.0,
+        low: f64::INFINITY,
     };
 }
 

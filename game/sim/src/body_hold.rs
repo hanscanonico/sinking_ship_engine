@@ -9,6 +9,7 @@ use crate::sim_math::SimMath;
 use crate::surfaces;
 use crate::surfaces::Foot;
 use crate::surfaces::ObstacleBody;
+use crate::surfaces::RailBody;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
@@ -48,6 +49,9 @@ impl BodyHold {
         } else {
             foot.bevel = rules.end_bevel;
         }
+        if rules.foot_round > 0.0 && player.body != PlayerBody::Swimming {
+            foot.low = rules.crawl_height;
+        }
 
         surfaces.footed_contacts(
             &ObstacleBody {
@@ -61,6 +65,29 @@ impl BodyHold {
                 there: true,
             },
             foot,
+        )
+    }
+
+    /// The railings that hold a body on its feet.
+    pub fn railed(
+        surfaces: &Surfaces,
+        rules: &BrawlRules,
+        player: &PlayerState,
+        at: Vec3,
+        came_from: Vec2,
+    ) -> Vec<surfaces::Contact> {
+        surfaces.rail_contacts(
+            &RailBody {
+                ship_point: at,
+                radius: rules.body_radius,
+                surface: player.surface,
+                step: rules.step_height,
+                railing_height: rules.railing_height,
+                near: rules.rail_near,
+                bevel: rules.end_bevel,
+            },
+            Some(came_from),
+            None,
         )
     }
 
@@ -80,6 +107,7 @@ impl BodyHold {
         };
         let mut kept = Vec2::new(moving.x, moving.z);
         let mut held = false;
+        let stood = Vec2::new(player.pos.x, player.pos.z);
         for contact in Self::contacts(surfaces, rules, player, player.pos, 0.0) {
             if contact.prop != -1 {
                 continue;
@@ -96,6 +124,14 @@ impl BodyHold {
 
         if !held {
             return;
+        }
+
+        // The rail has the last word, as when it walks: else each puts it back at the other a tick.
+        if rules.foot_round > 0.0 && player.body == PlayerBody::Grounded {
+            for contact in Self::railed(surfaces, rules, player, player.pos, stood) {
+                let off = Vec3::new(contact.normal.x, 0.0, contact.normal.y);
+                player.pos = player.pos + (off * contact.depth);
+            }
         }
 
         let offset = Vec2::new(player.pos.x - crate_.pos.x, player.pos.z - crate_.pos.z);
