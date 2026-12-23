@@ -11,12 +11,16 @@ use std::sync::Arc;
 /// Metres a hanging lamp swings off its kept shadow's eye before that shadow is drawn again.
 pub const SWAY_REDRAW: f32 = 0.02;
 pub const SWAYED_A_FRAME: usize = 2;
+/// Lamps a frame whose kept shadows are drawn again for what was moved in their light.
+pub const STIRRED_A_FRAME: usize = 2;
 
 pub struct Lamps {
     lamps: ShipLamps,
     /// Per lamp, its light's place in its piece's space when its kept shadow was last drawn.
     drawn_from: Vec<Vec3>,
     drawn_version: Vec<u64>,
+    /// Per lamp, frames its shadow has waited since something moved in its light; 0 for none.
+    waits: Vec<u32>,
 }
 
 fn sim(v: Vec3) -> sim::Vec3 {
@@ -37,6 +41,7 @@ impl Lamps {
             lamps,
             drawn_from: vec![Vec3::ZERO; count],
             drawn_version: vec![0; count],
+            waits: vec![0; count],
         }
     }
 
@@ -58,6 +63,23 @@ impl Lamps {
         self.lamps.forget();
         self.drawn_from.fill(Vec3::ZERO);
         self.drawn_version.fill(0);
+        self.waits.fill(0);
+    }
+
+    /// Before `lights`: places in her ship space where a loose thing moved.
+    pub fn stirred(&mut self, places: &[Vec3]) {
+        if places.is_empty() {
+            return;
+        }
+        for index in 0..self.lamps.count() {
+            if self.waits[index] > 0 {
+                continue;
+            }
+            let (at, reach) = (self.place(index), self.lamps.lamp(index).range);
+            if places.iter().any(|place| place.distance(at) < reach) {
+                self.waits[index] = 1;
+            }
+        }
     }
 
     pub fn tick(&mut self, pose: &ShipPose, seconds: f64) {
@@ -153,9 +175,17 @@ impl Lamps {
         lights
     }
 
-    /// Redraws the SWAYED_A_FRAME shadows swung furthest, SWAY_REDRAW at least.
+    fn redraw(&mut self, index: usize, local: Vec3) {
+        self.lamps.redraw(index);
+        self.drawn_version[index] = self.lamps.shadow_version(index);
+        self.drawn_from[index] = local;
+        self.waits[index] = 0;
+    }
+
+    /// Redraws the shadows swung furthest, SWAY_REDRAW at least, and those stirred longest ago.
     fn sway(&mut self, lit: &[(usize, Vec3, Quat, Mat4)]) {
         let mut swayed: Vec<(f32, usize, Vec3)> = Vec::new();
+        let mut stirred: Vec<(u32, usize, Vec3)> = Vec::new();
         for &(index, local, _, _) in lit {
             if !self.lamps.casts_shadow(index) {
                 continue;
@@ -164,6 +194,12 @@ impl Lamps {
             if self.drawn_version[index] != version {
                 self.drawn_version[index] = version;
                 self.drawn_from[index] = local;
+                self.waits[index] = 0;
+                continue;
+            }
+            if self.waits[index] > 0 {
+                self.waits[index] += 1;
+                stirred.push((self.waits[index], index, local));
                 continue;
             }
             let off = local.distance(self.drawn_from[index]);
@@ -173,9 +209,11 @@ impl Lamps {
         }
         swayed.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         for &(_, index, local) in swayed.iter().take(SWAYED_A_FRAME) {
-            self.lamps.redraw(index);
-            self.drawn_version[index] = self.lamps.shadow_version(index);
-            self.drawn_from[index] = local;
+            self.redraw(index, local);
+        }
+        stirred.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        for &(_, index, local) in stirred.iter().take(STIRRED_A_FRAME) {
+            self.redraw(index, local);
         }
     }
 
@@ -276,6 +314,22 @@ mod tests {
         // Still there: not drawn again.
         let again = light(&lamps.lights(Mat4::IDENTITY, still, &camera, full, hung));
         assert_eq!(again.shadow, moved.shadow);
+        // A chair pushed under it: drawn again, once; one pushed out of its light is no matter.
+        let far = pendant.pivot + Vec3::X * 500.0;
+        lamps.stirred(&[far]);
+        let untouched = light(&lamps.lights(Mat4::IDENTITY, still, &camera, full, hung));
+        assert_eq!(untouched.shadow, again.shadow);
+        lamps.stirred(&[pendant.pivot - Vec3::Y * 2.0]);
+        // Every lamp that lights the place waits its turn.
+        for _ in 0..16 {
+            lamps.lights(Mat4::IDENTITY, still, &camera, full, hung);
+        }
+        let again = light(&lamps.lights(Mat4::IDENTITY, still, &camera, full, hung));
+        let (was, is) = (untouched.shadow, again.shadow);
+        assert_eq!(
+            is.expect("shadowed").version,
+            was.expect("shadowed").version + 1
+        );
         // A room bursting takes its light and leaves its shadow.
         let dimmed = light(&lamps.lights(Mat4::IDENTITY, still, &camera, |_| 0.25, hung));
         assert!((dimmed.intensity * 4.0 / again.intensity - 1.0).abs() < 1e-4);

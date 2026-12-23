@@ -9,6 +9,7 @@ mod lamps;
 mod panes;
 pub mod photometry;
 mod ports;
+mod stirred;
 
 pub use deck::{DeckLamps, DeckLooks};
 pub use glow::Glow;
@@ -17,6 +18,7 @@ pub use panes::Panes;
 pub use ports::{with_her_ports, Ports};
 
 use crate::kit::{KitGpu, ModelKit};
+use crate::match_loop::Between;
 use crate::swinging::Rolling;
 use daylight::Daylight;
 use drawing::burst_look::Bursting;
@@ -131,6 +133,7 @@ pub struct HerLights {
     glow: Option<GlowLine>,
     eye_fill: EyeFill,
     resting: ShipPose,
+    stirred: stirred::Stirred,
 }
 
 impl HerLights {
@@ -155,6 +158,7 @@ impl HerLights {
             glow: planned.glow,
             eye_fill: EyeFill::default(),
             resting,
+            stirred: stirred::Stirred::default(),
         }
     }
 
@@ -184,6 +188,13 @@ impl HerLights {
     pub fn tick(&mut self, pose: &ShipPose, seconds: f64) {
         self.lamps.tick(pose, seconds);
         self.deck.tick(pose, seconds);
+    }
+
+    /// Before `frame`: her lamps' shadows drawn again where her loose things move.
+    pub fn stirred(&mut self, game: Between) {
+        let (then, now) = (&game.then.snapshot, &game.now.snapshot);
+        let places = self.stirred.places(then, now, game.alpha);
+        self.lamps.stirred(&places);
     }
 
     /// Her lamps' fittings swung, her deck lamps and panes into `items`.

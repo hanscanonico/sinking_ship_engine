@@ -276,10 +276,14 @@ pub fn prop_stood(
     let size = Vec3::new(side, side, prop.height as f32);
     let at = crate::axes::point(pos);
     let upright = over.map_or(1.0, |(share, _)| 1.0 - share);
+    let slid = match state == PropBody::Grounded && over.is_none() {
+        true => slide_lean(then, now, alpha),
+        false => Mat4::IDENTITY,
+    };
     let over = over.map_or(Mat4::IDENTITY, |(share, fell)| laid(prop, at, share, fell));
     if state != PropBody::Floating {
-        let stood = stand_scaled(at, across, front, Vec3::Y, size);
-        return Some((pos, over * stood));
+        let stood = stand_scaled(Vec3::ZERO, across, front, Vec3::Y, size);
+        return Some((pos, over * Mat4::from_translation(at) * slid * stood));
     }
     // Lying afloat it leans no more: the lean goes as it goes over.
     let lean = (AFLOAT_LEAN * (moved / LEANS_IN).min(1.0) * hand) as f32 * upright;
@@ -288,9 +292,22 @@ pub fn prop_stood(
     Some((pos, over * Mat4::from_translation(at) * turned * stood))
 }
 
-/// Radians a metre slid and at most: its box never turns, so its look turns little.
-const FURNITURE_TURN: f64 = 0.12;
-const FURNITURE_TURNS: f64 = 0.16;
+/// Metres a corner of what is drawn may stand out of its box, which never turns (ADR 0376).
+const POKES_OUT: f64 = 0.12;
+
+/// Radians a prop may be drawn turned from its box: a barrel or a chair any way, a table a little.
+fn most_turned(half: SimVec2) -> f64 {
+    let reach = half.x.hypot(half.y);
+    let within = |along: f64, across: f64| {
+        let room = along + POKES_OUT;
+        if room >= reach {
+            f64::INFINITY
+        } else {
+            across.atan2(along) - (room / reach).acos()
+        }
+    };
+    within(half.x, half.y).min(within(half.y, half.x))
+}
 
 /// Radians a metre a second it leans the way it slides, over `LEAN_FROM` m/s, and at most.
 const SLIDE_LEAN: f64 = 0.03;
@@ -337,7 +354,7 @@ pub fn furniture_moved(
     let over = fallen(now, time);
     // Going over it turns back square to her, where its box lies, and afloat leans no more.
     let upright = over.map_or(1.0, |(share, _)| f64::from(1.0 - share));
-    let yaw = (moved * FURNITURE_TURN).min(FURNITURE_TURNS) * hand * upright;
+    let yaw = (moved * DRIFT_TURN).min(most_turned(prop.half)) * hand * upright;
     let mut turn = Mat4::from_rotation_y(yaw as f32);
     let mut slid = Mat4::IDENTITY;
     if state == PropBody::Floating {
@@ -632,6 +649,42 @@ mod tests {
             afloat.distance(up_of(PropBody::Floating, 0.0)) < 1e-6,
             "afloat as it was"
         );
+    }
+
+    #[test]
+    fn furniture_turns_as_far_as_its_corners_keep_by_its_box() {
+        let turned = |half: SimVec2, slid: f64| {
+            let (mut prop, mut entry) = chair_at(SimVec3::ZERO, PropBody::Grounded);
+            (prop.half, prop.radius) = (half, 0.05);
+            let at = prop.pos + SimVec3::new(slid, 0.0, 0.0);
+            entry.insert("pos".into(), SnapValue::Vec3(at));
+            let (_, moved) =
+                furniture_moved(&prop, 0, &entry, &entry, 0.0, f64::INFINITY).expect("stood");
+            let front = moved.transform_vector3(Vec3::X);
+            f64::from(front.z.atan2(front.x).abs())
+        };
+        let (chair, table) = (SimVec2::new(0.2, 0.2), SimVec2::new(0.8, 0.35));
+        assert!(turned(chair, 0.0) < 1e-6, "where her data stood it");
+        assert!((turned(chair, 3.0) - 0.9).abs() < 1e-4, "a chair any way");
+        assert!((turned(table, 0.2) - 0.06).abs() < 1e-4);
+        let most = turned(table, 3.0);
+        assert!((0.1..0.2).contains(&most), "a table a little: {most}");
+        let out = table.y * most.cos() + table.x * most.sin() - table.y;
+        assert!((out - POKES_OUT).abs() < 1e-4, "{out}");
+        assert_eq!(most_turned(SimVec2::ZERO), f64::INFINITY, "a barrel");
+    }
+
+    #[test]
+    fn a_crate_leans_the_way_it_slides_as_furniture_does() {
+        let up_of = |speed: f64| {
+            let (prop, mut entry) = chair_at(SimVec3::new(12.0, 4.0, -2.0), PropBody::Grounded);
+            entry.insert("vel".into(), SnapValue::Vec3(SimVec3::new(speed, 0.0, 0.0)));
+            let (_, place) =
+                prop_stood(&prop, 0, &entry, &entry, 0.5, f64::INFINITY).expect("stood");
+            place.transform_vector3(Vec3::Y).normalize()
+        };
+        assert!(up_of(0.0).distance(Vec3::Y) < 1e-6, "at rest");
+        assert!((up_of(2.0).x - 0.054f32.sin()).abs() < 1e-4);
     }
 
     #[test]

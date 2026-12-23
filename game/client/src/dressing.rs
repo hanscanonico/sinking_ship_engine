@@ -85,7 +85,12 @@ impl Dressing {
             bursting: at.bursting(),
         };
         let lit = match &mut self.lights {
-            Some(lights) => lights.frame(&now, &mut items),
+            Some(lights) => {
+                if let Some(game) = at.game {
+                    lights.stirred(game);
+                }
+                lights.frame(&now, &mut items)
+            }
             None => her_lights::Lit::default(),
         };
         if let (Some(bursts), Some(paints)) = (&self.bursts, &self.paints) {
