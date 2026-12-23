@@ -15,7 +15,7 @@ const NEAR: f32 = 8.0;
 const LEAST: f32 = 0.015;
 /// How beaten the water is, how fast (m/s) and how deep (m) it runs, from none thrown to most.
 const BEATEN: [f32; 2] = [0.35, 0.9];
-const RUNS: [f32; 2] = [0.8, 2.6];
+const RUNS: [f32; 2] = [0.6, 1.8];
 const DEEP: [f32; 2] = [0.02, 0.15];
 /// Metres a crest stands over the water about it, and what still flies where none does.
 const CRESTS: [f32; 2] = [0.004, 0.035];
@@ -25,7 +25,7 @@ const WHITE: [f32; 2] = [0.3, 0.65];
 /// Metres deep, likewise: thrown off a sheet over a floor, lumps lie on it as petals.
 const FROTHS: [f32; 2] = [0.15, 0.3];
 /// Metres a second into a wall, from a lap to a blow, and the columns it is read over.
-const STRIKES: [f32; 2] = [0.6, 2.2];
+const STRIKES: [f32; 2] = [0.45, 1.5];
 const RUN_UP: usize = 3;
 const MOST: usize = 160;
 
@@ -392,7 +392,8 @@ impl FloodSpray {
             if share() < SHEETS * clump.froth {
                 self.sheets.emit_one(thrown);
             }
-            if share() < PUFFS * clump.froth {
+            // Only a hard blow makes mist: off a soft one it hangs there as smoke.
+            if share() < PUFFS * clump.froth * clump.heaves.powi(2) {
                 self.puffs.emit_one(Grain {
                     velocity: thrown.velocity * 0.45,
                     size: lerp(PUFF[0], PUFF[1], share()),

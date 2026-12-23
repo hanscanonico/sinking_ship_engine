@@ -567,6 +567,7 @@ const MILK_SOFT: f32 = 3.0;
 // Air all through beaten water: what it hides a metre, its hue, from what stir, m/s and metres.
 const AIR_HIDES: f32 = 2.6;
 const AIR_SPARES: f32 = 0.9;
+const FOAM_SPARES: f32 = 0.8;
 const AIR_HUE: vec3<f32> = vec3<f32>(0.032, 0.054, 0.049);
 const AIR_BEATEN: vec2<f32> = vec2<f32>(0.2, 0.9);
 const AIR_FAST: vec2<f32> = vec2<f32>(0.4, 2.0);
@@ -1322,7 +1323,11 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     thick += SILT_AT_WALLS * walled;
     var hides = AIR_HIDES * face.air;
     // Whoever is in it is still to be seen, whatever it hides of the floor.
-    if (hides > 0.0 && behind.w > 0.5) { hides *= 1.0 - AIR_SPARES * water_body(behind.xyz); }
+    if (field && hides + face.white > 0.0 && behind.w > 0.5) {
+        let someone = water_body(behind.xyz);
+        hides *= 1.0 - AIR_SPARES * someone;
+        face.white *= 1.0 - FOAM_SPARES * someone;
+    }
     let through = exp(-(absorb + hides) * thick);
 
     // Murk blur over the metres the water scatters, at its distance (focal length as pbr.wgsl's).
