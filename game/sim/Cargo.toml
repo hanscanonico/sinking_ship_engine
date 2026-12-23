@@ -8,8 +8,14 @@ description = "Deterministic 30 Hz match simulation ported from the Godot game's
 # The integration tests are one binary, its folders included (tests/all.rs, ADR 0071, 0128).
 autotests = false
 
+# hashbrown is here for its features alone.
+[package.metadata.cargo-machete]
+ignored = ["hashbrown"]
+
 [dependencies]
 indexmap.workspace = true
+# Not used here: indexmap's own, with the features the game has it with, so the sim is built once (ADR 0380).
+hashbrown = { version = "0.17", default-features = false, features = ["default-hasher", "inline-more"] }
 
 [[test]]
 name = "all"

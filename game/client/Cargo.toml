@@ -39,11 +39,11 @@ shoal_audio = { path = "../../shoal/shoal_audio" }
 serde.workspace = true
 serde_json.workspace = true
 # What the game says as it runs, to its log file (src/logs.rs).
-log = { workspace = true, features = ["std"] }
+log.workspace = true
 
 [dev-dependencies]
-# The noop backend: src/lod_counts.rs counts what her passes draw without a GPU (ADR 0051).
-wgpu = { workspace = true, features = ["noop"] }
+# Its noop backend: src/lod_counts.rs counts what her passes draw without a GPU (ADR 0051).
+wgpu.workspace = true
 pollster.workspace = true
 
 [[example]]

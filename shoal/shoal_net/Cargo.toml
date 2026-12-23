@@ -6,7 +6,13 @@ license.workspace = true
 rust-version.workspace = true
 description = "A wire between a host and its peers: packets out to a peer, packets in from any, connections that open and close."
 
+# log is here for its features alone.
+[package.metadata.cargo-machete]
+ignored = ["log"]
+
 [dependencies]
+# Not used here: rustls's and tungstenite's own, with the features the game has it with (ADR 0380).
+log.workspace = true
 # The frames only: the handshake is written here, as the Unity port's was.
 tungstenite = { version = "0.30", default-features = false }
 # A client's TLS (the tunnel's wss://), in Rust alone: ring and aws-lc-rs need a C compiler.
