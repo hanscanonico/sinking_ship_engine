@@ -1,6 +1,6 @@
 # 0119 — Shell edits held to what Edit is held to; ADR numbers taken from every branch
 
-Status: accepted (2026-12-12); revised by 0303, 0313
+Status: accepted (2026-12-12); revised by 0303, 0313; extended by 0387
 
 Summary: Shell edits held to what Edit is held to: `claude_after_edit.py` runs after Bash and PowerShell too, on each `.rs` and `.wgsl` file git sees changed in the checkouts the command touched, once per change; ADR numbers from `python tools/adr.py next` (one past any ref's or worktree's), held by `adr.py check` (in `tools/lint.py`), moved by `adr.py renumber`
 

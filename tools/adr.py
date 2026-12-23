@@ -6,7 +6,9 @@ find      the ADRs whose name, status, summary or changes hold every WORD (any c
 list      every ADR so: the index, read from the ADRs themselves (ADR 0364)
 next      the number for a new ADR: one past the highest any branch, remote or worktree of
           this repository holds, committed or not, or another worktree cites with its ADR
-          still to be written, so sessions side by side do not collide
+          still to be written, so sessions side by side do not collide. It is held for this
+          worktree till its ADR is written, HELD hours at most: asked again, the same number,
+          and the next one to every other worktree (ADR 0387)
 check     each number once (0055's pair excepted), each title its number, each ADR with one
           dated `Status:` line and one `Summary:` line, each `ADR NNNN` in the repository an ADR
 renumber  an ADR of this branch moved to NEW (by default `next`): its file, its title and
@@ -18,6 +20,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,6 +31,8 @@ FILE = re.compile(r"^(\d{4})-[^/\\]+\.md$")
 SHARED = {"0055": 2}
 # A number cited further than this past the last ADR is an example, not one a session took.
 AHEAD = 20
+# How long a number asked for and not written is kept from the others.
+HELD = 12
 MENTION = re.compile(r"\bADRs? \d{4}(?:(?:,| and| or|, and) \d{4})*")
 
 
@@ -47,21 +52,50 @@ def adrs(folder=None):
     return found
 
 
-def taken():
-    """Every ADR number in use: committed on any ref, or on disk or cited in any worktree."""
+def worktrees():
+    listed = git("worktree", "list", "--porcelain").splitlines()
+    return [Path(line[len("worktree ") :]) for line in listed if line.startswith("worktree ")]
+
+
+def written():
+    """Every number with an ADR: committed on any ref, or on disk in any worktree."""
     numbers = set(adrs())
     log = git("log", "--all", "--name-only", "--format=", "--", "docs/adr/")
     numbers.update(m.group(1) for m in re.finditer(r"docs/adr/(\d{4})-", log))
-    listed = git("worktree", "list", "--porcelain").splitlines()
-    trees = [Path(line[len("worktree ") :]) for line in listed if line.startswith("worktree ")]
-    for tree in trees:
+    for tree in worktrees():
         numbers.update(adrs(tree / "docs" / "adr"))
+    return numbers
+
+
+def taken():
+    """Every ADR number in use: written, or cited in another worktree or held for it."""
+    numbers = written()
     last = max(map(int, numbers), default=0)
-    for tree in trees:
+    for tree in worktrees():
         # This checkout's own citations are of the ADR it is about to write.
         if tree.resolve() != ROOT.resolve():
             numbers.update(n for n in cited(tree) if last < int(n) <= last + AHEAD)
-    return numbers
+    return numbers | {n for n, tree in claims().items() if tree != str(ROOT)}
+
+
+def claims_folder():
+    """One for the repository, all its worktrees together: a file a number, its worktree in it."""
+    return Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()) / "adr-held"
+
+
+def claims():
+    """{number: worktree} of the numbers given out, neither written nor too old since."""
+    folder, found = claims_folder(), {}
+    done = written() if folder.is_dir() else set()
+    for file in sorted(folder.glob("[0-9]" * 4)):
+        try:
+            if file.name in done or time.time() - file.stat().st_mtime > HELD * 3600:
+                file.unlink()
+            else:
+                found[file.name] = file.read_text(encoding="utf-8")
+        except OSError:
+            continue
+    return found
 
 
 def cited(tree):
@@ -71,7 +105,22 @@ def cited(tree):
 
 
 def next_number():
-    return "%04d" % (max(int(n) for n in taken()) + 1)
+    """The number held for this worktree, or the first free one, held from now."""
+    mine = [number for number, tree in claims().items() if tree == str(ROOT)]
+    if mine:
+        return mine[0]
+    folder = claims_folder()
+    folder.mkdir(exist_ok=True)
+    number = max(map(int, taken()), default=0)
+    while True:
+        number += 1
+        try:
+            # Made only if it is not there: two asking at once cannot both have it.
+            with open(folder / f"{number:04d}", "x", encoding="utf-8") as file:
+                file.write(str(ROOT))
+        except FileExistsError:
+            continue
+        return f"{number:04d}"
 
 
 def text_files(pattern):

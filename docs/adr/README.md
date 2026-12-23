@@ -4,8 +4,8 @@ A file each, `NNNN-its-name.md`. `python tools/adr.py find WORD...` prints those
 word, `python tools/adr.py list` them all: number, date, status, summary. Read the ones that touch
 what you change, and the later ones that revised them.
 
-A new ADR takes the number `python tools/adr.py next` gives (no branch or worktree here holds it)
-and starts so, each on one line however long:
+A new ADR takes the number `python tools/adr.py next` gives (no branch or worktree here has it, and
+it is held for yours till you write it: ask for a second only then) and starts so, each on one line however long:
 
 ```
 # NNNN — Its title
