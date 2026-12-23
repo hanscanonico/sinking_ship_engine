@@ -251,6 +251,29 @@ fn wandered(p: vec2<f32>, t: f32, len: f32) -> vec2<f32> {
     return p + off * (len * FINE_WANDERS.x);
 }
 
+// As steep as `water_ripples`, but of noise: straight waves on torn water line up as a comb.
+fn torn_ripples(p: vec2<f32>, t: f32, longest: f32, steep: f32, foot: f32) -> Ripples {
+    var r = Ripples(vec2<f32>(0.0), 0.0);
+    var cell = longest * 0.5;
+    var s = steep * TORN_STEEP;
+    let e = 0.25;
+    for (var k = 0u; k < 3u; k = k + 1u) {
+        let runs = t * 0.35 / cell;
+        let a = p / cell + vec2<f32>(0.6 * runs, 11.3 * f32(k) - 0.8 * runs);
+        let b = p.yx / (cell * 1.19) + vec2<f32>(5.7 - 0.7 * runs, 0.5 * runs + 3.1);
+        let ha = cloud_noise(a);
+        let hb = cloud_noise(b);
+        let ga = vec2<f32>(cloud_noise(a + vec2<f32>(e, 0.0)) - ha, cloud_noise(a + vec2<f32>(0.0, e)) - ha) / e;
+        let gb = vec2<f32>(cloud_noise(b + vec2<f32>(0.0, e)) - hb, cloud_noise(b + vec2<f32>(e, 0.0)) - hb) / e;
+        let keep = 1.0 - smoothstep(0.1, 0.25, foot / (2.0 * cell));
+        r.slope += (ga + gb) * (s * keep);
+        r.lost += 0.5 * s * s * (1.0 - keep);
+        cell *= 0.54;
+        s *= 0.75;
+    }
+    return r;
+}
+
 // The sky (dimmed inside her), and inside her the room lit through its openings and its probe.
 fn clear_mirrored(world: vec3<f32>, r: vec3<f32>, geo: vec3<f32>, rough: f32, layers: u32, room: RoomLit) -> vec3<f32> {
     let inside = (layers & 2u) != 0u;
@@ -307,6 +330,8 @@ const MIRROR_TAPS: i32 = 9;
 const MIRROR_ASIDE: i32 = 4;
 const MIRROR_BRIGHT: f32 = 12.0;
 const MIRROR_MOST: f32 = 0.03;
+const AIRY_MIRROR: f32 = 0.85;
+const AIRY_DOWN: vec2<f32> = vec2<f32>(0.3, 0.6);
 // Steps of this share of the screen out from behind what stands nearer than these metres.
 const NEAR_STEPS: u32 = 40u;
 const NEAR_STEP: f32 = 0.012;
@@ -508,6 +533,7 @@ const DEEP_LOST: f32 = 0.0028;
 const DEEP_FROM: vec2<f32> = vec2<f32>(0.2, 0.45);
 // The share of its bending left out: what is seen through fine fast ripples would be torn apart.
 const FAST_STEADY: f32 = 0.6;
+const BODY_STEADY: f32 = 0.85;
 const FIELD_CALM: f32 = 0.35;
 const FIELD_CHOPPY: f32 = 2.6;
 // Its ripples run longer than still water's, and each next one is this much less steep.
@@ -515,6 +541,7 @@ const FIELD_LONGER: f32 = 1.5;
 const FIELD_SOFTER: f32 = 0.6;
 const FINE_LENGTH: f32 = 0.17;
 const FINE_STEEP: f32 = 0.065;
+const TORN_STEEP: f32 = 0.3;
 const FINE_SOFTER: f32 = 0.75;
 // How far their crests wander, and over what, in their lengths: straight, glints lie in rows.
 const FINE_WANDERS: vec2<f32> = vec2<f32>(1.1, 1.7);
@@ -1047,7 +1074,14 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
         let rough = 1.0 + own.holds * (RIPPLE_ROUGH + RIPPLE_ROUGHER * clamp(i.uv.y, 0.0, 1.0));
         let short = len * FINE_LENGTH * finer;
         let deeply = own.holds * smoothstep(DEEP_FROM.x, DEEP_FROM.y, i.uv1.y * RIPPLE_DEEP);
-        let fine = water_ripples(wandered(p, t, short), t, short, finer * rough * FINE_STEEP * (0.25 + patches + (FAST_FINER + DEEP_FINER * deeply) * fast), FINE_SOFTER, foot);
+        let steeply = finer * rough * FINE_STEEP * (0.25 + patches + (FAST_FINER + DEEP_FINER * deeply) * fast);
+        let torn = own.holds * fast;
+        var fine = Ripples(vec2<f32>(0.0), 0.0);
+        if (torn < 1.0) { fine = water_ripples(wandered(p, t, short), t, short, steeply, FINE_SOFTER, foot); }
+        if (torn > 0.0) {
+            let own_way = torn_ripples(q0, t, short, steeply, foot);
+            fine = Ripples(mix(fine.slope, own_way.slope, torn), mix(fine.lost, own_way.lost, torn));
+        }
         slope += fine.slope;
         f.lost += fine.lost + (FAST_LOST + DEEP_LOST * deeply) * fast;
         f.steady = FAST_STEADY * fast;
@@ -1308,6 +1342,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
         }
     }
     let thick0 = select(WATER_DEEPEST, min(distance(i.world, straight.xyz), WATER_DEEPEST), straight.w > 0.5);
+    // Steep chop would tear whoever is under it to pieces.
+    if (field && straight.w > 0.5) { face.steady = max(face.steady, BODY_STEADY * water_body(straight.xyz)); }
     // Less what a level face would bend it: that steady shift throws the view off the screen.
     var bend = (refract(-v, n, 1.0 / WATER_IOR) - refract(-v, geo, 1.0 / WATER_IOR)) * (shape.x * (1.0 - face.steady));
     // A sheet with two faces bends as a prism does, toward where it is thicker.
@@ -1421,7 +1457,9 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let turn = shadow_turn(i.clip.xy);
     let aside = vec3<f32>(cos(turn), 0.0, sin(turn)) * (MIRROR_WIDE * fract(turn * 7.31));
     let on_screen = water_screen_mirror(i.world, reflect(-v, normalize(n + aside)), face.lost, i.clip.xy);
-    var lit = mix(clear_mirrored(i.world, r, geo, rough, i.layers, room), on_screen.rgb, on_screen.a) * fv;
+    // Looked down on, torn water's looks are met or not from one ripple to the next: hard flakes.
+    let flakes = AIRY_MIRROR * smoothstep(0.0, 0.4, face.air) * smoothstep(AIRY_DOWN.x, AIRY_DOWN.y, nv);
+    var lit = mix(clear_mirrored(i.world, r, geo, rough, i.layers, room), on_screen.rgb, on_screen.a * (1.0 - flakes)) * fv;
     // A crest's lip, thin against the light behind it.
     lit += falling * ((LIP_LIGHT * pow(saturate(1.0 - nv), 6.0) + THROWN_GATHERS * lens) * (1.0 - face.white));
     lit += clear_glint(n, v, vec3<f32>(f0), rough) * sun * (1.0 - face.white);
