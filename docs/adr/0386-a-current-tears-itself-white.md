@@ -1,4 +1,4 @@
-# 0383 — A current tears itself white
+# 0386 — A current tears itself white
 
 Status: accepted (2026-12-23)
 
