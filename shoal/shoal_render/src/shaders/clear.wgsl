@@ -622,6 +622,10 @@ const AIR_UNEVEN: f32 = 0.45;
 // Its share where no foam lies over it, and how far a wave's lean shades it.
 const AIR_BARE: f32 = 0.45;
 const AIR_SHAPED: f32 = 0.7;
+const AIR_FOILS: f32 = 0.35;
+const AIR_LOW: vec2<f32> = vec2<f32>(0.2, 0.5);
+const AIR_LOST: f32 = 0.05;
+const AIR_DIMS: f32 = 0.65;
 // Its leading edge: how deep it is whole (m), how ragged, and the scum left of still water's.
 const FIELD_EDGE: f32 = 0.012;
 const LIP_LIGHT: f32 = 0.08;
@@ -1324,6 +1328,9 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
         let rings = water_rings(i.world, foot) * ((1.0 - 0.7 * face.white) * face.ringed);
         n = normalize(n - vec3<f32>(rings.x, 0.0, rings.y));
     }
+    // Torn small, its face hides behind itself at a low look: mirrored whole, a room is foil on it.
+    let grazed = smoothstep(0.0, AIR_FOILS, face.air) * (1.0 - smoothstep(AIR_LOW.x, AIR_LOW.y, abs(dot(geo, v))));
+    face.lost += AIR_LOST * grazed;
     let still = clamp(mat.params.y, 0.02, 1.0);
     let wet = clamp(sqrt(sqrt(still * still * still * still + 2.0 * face.lost)), 0.02, 1.0);
     let rough = mix(wet, max(wet, FOAM_ROUGH), face.white);
@@ -1428,7 +1435,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let f0 = max(select(WATER_F0, THROWN_F0, thrown), lens);
     let left = smoothstep(POLARISED_CLEAR.x, POLARISED_CLEAR.y, dot(through, vec3<f32>(0.2126, 0.7152, 0.0722)));
     let polarised = select(mix(1.0, POLARISED, left), 1.0, thrown);
-    let fv = clear_fresnel(f0, nv, rough) * (1.0 - face.white) * mix(1.0, polarised, smoothstep(POLARISED_FROM, POLARISED_FULL, nv));
+    let dimmed = 1.0 - AIR_DIMS * grazed;
+    let fv = clear_fresnel(f0, nv, rough) * (1.0 - face.white) * mix(1.0, polarised, smoothstep(POLARISED_FROM, POLARISED_FULL, nv)) * dimmed;
     let r = reflect(-v, n);
     // No more air than there is water to hold it.
     let milk = face.milk * max(1.0 - exp(-8.0 * max(under, 0.0)), 0.4 * film) * (1.0 - cover);
