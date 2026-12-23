@@ -26,7 +26,7 @@ const STEP_OFF: f32 = 0.5;
 /// Metres a sheet runs into the wall it meets.
 pub const TUCK: f32 = 0.02;
 /// Heights her shell's breadth is kept at, from a deck's floor to its ceiling.
-const RIBS: usize = 6;
+pub(crate) const RIBS: usize = 6;
 
 /// One column: where its floor is, and where its water's face ends on each side.
 #[derive(Clone, Copy, Debug, PartialEq)]
