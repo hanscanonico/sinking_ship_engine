@@ -29,6 +29,7 @@ const SMOOTHS: f32 = 0.014;
 // The most of its depth, and the most metres, a wave stands or dips.
 const HIGHEST_SHARE: f32 = 0.4;
 const HIGHEST: f32 = 0.11;
+const PEAKS: f32 = 0.25;
 
 // Broken water pushes its face about: m/s², across so many metres, so many times a second.
 const CHOPS: f32 = 5.5;
@@ -39,9 +40,9 @@ const NEVER_STILL: f32 = 0.012;
 // Deep fast water is rough with no help: from which m/s and metres it begins and is wholly so.
 const RAPID_RUNS: vec2<f32> = vec2<f32>(0.6, 1.8);
 const RAPID_DEEP: vec2<f32> = vec2<f32>(0.12, 0.45);
-const RAPID_STIRS: f32 = 2.2;
+const RAPID_STIRS: f32 = 3.0;
 const RAPID_CHOPS: f32 = 9.0;
-const RAPID_WIDE: f32 = 0.3;
+const RAPID_WIDE: f32 = 0.22;
 const RAPID_QUICK: f32 = 3.5;
 // Fast water climbs a wall this near (m) and falls from it: its tongues' width, pace, m/s, white.
 const CLIMB_NEAR: f32 = 0.1;
@@ -472,10 +473,15 @@ fn advance(
     next[at] = vec4<f32>(clamp(h, -high, high), own.x, foam, own.w);
 }
 
+// Crests are drawn up and troughs laid flat: as high as they are deep, waves are gel.
+fn peaked(h: f32) -> f32 {
+    return PEAKS * (exp(h / PEAKS) - 1.0);
+}
+
 fn stands(p: vec2<i32>) -> vec4<f32> {
     let q = clamp(p, vec2<i32>(0), vec2<i32>(RIPPLE_SIZE - 1));
     let s = was[q.y * RIPPLE_SIZE + q.x];
-    return vec4<f32>(mix(s.y, s.x, ripples.step.y), s.z, s.w, 0.0);
+    return vec4<f32>(peaked(mix(s.y, s.x, ripples.step.y)), s.z, s.w, 0.0);
 }
 
 fn drifts_at(p: vec2<i32>) -> vec4<f32> {
