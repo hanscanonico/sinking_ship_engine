@@ -865,6 +865,31 @@ impl Renderer {
         self.reset = true;
     }
 
+    /// As before its first frame, what it holds kept: a still after others is the one it is alone.
+    pub fn forget_frames(&mut self) {
+        self.reset_history();
+        self.exposure_gpu.forget(&self.ctx.queue);
+        self.ocean_gpu.forget();
+        self.ripples.forget();
+        self.lights_gpu.forget();
+        self.mirror_gpu.forget(&self.ctx.queue);
+        // The first mirror is drawn before the first sky, and glass in glass keeps what it showed.
+        self.air = atmosphere::AirGpu::new(
+            &self.ctx.device,
+            &self.ctx.queue,
+            &self.globals,
+            &self.targets.depth_view,
+            &self.shadow.array_view,
+            &self.shadow.sampler,
+            &self.exposure_gpu.state,
+            &self.lights_gpu,
+        );
+        self.remake_targets();
+        self.view = frame::ViewState::default();
+        self.frame = 0;
+        self.last_frame = None;
+    }
+
     /// A film's cut: exposed for the new view from the frame after it, not adapted to.
     pub fn cut(&mut self) {
         self.reset_history();

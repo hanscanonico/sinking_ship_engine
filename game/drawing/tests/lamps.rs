@@ -500,6 +500,29 @@ fn a_lamp_is_written_only_when_it_changes() {
     assert_eq!(lamps.written, 0, "nothing changed, nothing written");
 }
 
+#[test]
+fn lamps_that_forget_are_shown_as_new_ones_are() {
+    let layout = common::ship("steamer");
+    let (lit, failing) = (
+        afloat(&layout, Power::Main, 0.0),
+        afloat(&layout, Power::Emergency, 0.0),
+    );
+    let at = 300.0;
+    let powers = |lamps: &mut ShipLamps| {
+        lamps.show(&failing, Some(at));
+        (0..lamps.count())
+            .map(|index| lamps.power(index))
+            .collect::<Vec<_>>()
+    };
+    let new = powers(&mut lamps_of(&layout));
+    let mut lamps = lamps_of(&layout);
+    lamps.show(&lit, Some(7.0));
+    assert_ne!(powers(&mut lamps), new, "her power's drop flickers");
+    lamps.show(&lit, Some(7.0));
+    lamps.forget();
+    assert_eq!(powers(&mut lamps), new);
+}
+
 /// The eye of capture 702, in the Titanic's first-class smoking room, she lit throughout.
 fn titanic_lit() -> (Arc<ShipLayout>, ShipLamps, ShipPose, Vec3) {
     let layout = common::ship("titanic");

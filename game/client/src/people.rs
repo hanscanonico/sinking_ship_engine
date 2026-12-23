@@ -1035,6 +1035,28 @@ impl People {
         }
     }
 
+    /// As just made, nothing on the GPU made anew: a shot after another starts from no pose.
+    #[cfg(feature = "dev")]
+    pub fn forget(&mut self) {
+        let seats = self.crowd.count();
+        let figures = std::mem::take(&mut self.crowd.figures);
+        self.crowd = Crowd::new(figures, seats, self.rules.clone());
+        self.arms = Arms::new(Some(self.rules.clone()));
+        self.clock = None;
+        self.fx = PeopleFx::new(seats as u64);
+        self.match_clock = None;
+        self.match_step = 0.0;
+        self.marks = BrawlMarks::new(seats, &self.rules);
+        self.ground = None;
+        self.surfaces = None;
+        self.indoors = None;
+        self.scuffs.clear();
+        self.wet = WetBodies::new(seats as u64);
+        self.walkers.clear();
+        self.steps.clear();
+        self.ship = Mat4::IDENTITY;
+    }
+
     pub fn grains(&self, out: &mut Vec<Sprite>) {
         self.fx.sprites(out);
         self.crowd.charge_grains(out);

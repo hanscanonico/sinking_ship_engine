@@ -292,6 +292,11 @@ impl OceanSim {
         kept.spectrum = Some(spectrum);
     }
 
+    /// Its foam, with the clock it was left by.
+    pub fn forget(&self) {
+        self.kept.lock().unwrap_or_else(|e| e.into_inner()).last = None;
+    }
+
     /// Nothing before the first `prepare`.
     pub fn simulate(
         &self,

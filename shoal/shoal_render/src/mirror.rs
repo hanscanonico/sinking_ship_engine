@@ -478,6 +478,12 @@ impl MirrorGpu {
         }
     }
 
+    /// Its pictures too, at the next `resize`: glass seen in glass shows the last one drawn.
+    pub fn forget(&mut self, queue: &wgpu::Queue) {
+        self.size = (0, 0);
+        queue.write_buffer(&self.uniform, 0, &[0; NOW as usize + 16]);
+    }
+
     /// The frame's bind group is to be remade after it.
     pub fn resize(&mut self, device: &wgpu::Device, scene: (u32, u32)) {
         let size = picture_size(scene);

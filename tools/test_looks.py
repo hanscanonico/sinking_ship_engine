@@ -217,6 +217,78 @@ class Take(unittest.TestCase):
         self.assertTrue(said.startswith(f"failed ({looks.GPU_HELD})"), said)
 
 
+class Together(unittest.TestCase):
+    """One launch for a ship's shots, and what differs taken again alone."""
+
+    SHOTS = (
+        ("late", ["--ship", "tug", "--ticks", "900"], ""),
+        ("crowd", ["--ship", "tug", "--seats", "128", "--ticks", "9"], ""),
+        ("menu", ["--ship", "tug"], ""),
+        ("deck", ["--ship", "tug", "--ticks", "200", "--room", "engine room"], ""),
+    )
+
+    def looked(self, draws, knows=True):
+        """`looks.py` over SHOTS on a game drawing `draws(name, alone)`; what it said and ran."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = os.path.join(tmp.name, "baseline")
+        os.makedirs(base)
+        for name, _, _ in self.SHOTS:
+            scene().save(os.path.join(base, name + ".png"))
+        runs = []
+
+        def run(command, **_):
+            alone = "--shot" in command
+            if alone:
+                paths = [command[command.index("--shot") + 1]]
+            else:
+                listed = Path(command[command.index("--shots") + 1]).read_text(encoding="utf-8")
+                rows = [line.split("\t") for line in listed.splitlines()]
+                paths = [row[row.index("--shot") + 1] for row in rows]
+            runs.append([Path(path).stem for path in paths])
+            if not alone and not knows:
+                return mock.Mock(returncode=2, stdout="", stderr="--shots is no flag")
+            for path in paths:
+                draws(Path(path).stem, alone).save(path)
+            return mock.Mock(returncode=0, stdout="", stderr="")
+
+        said = io.StringIO()
+        with (
+            mock.patch.object(looks, "SHOTS", self.SHOTS),
+            mock.patch.object(looks, "BASELINE", base),
+            mock.patch.object(looks.subprocess, "run", run),
+            mock.patch.object(sys, "argv", ["looks.py", "--exe", __file__, "--out", tmp.name]),
+            contextlib.redirect_stdout(said),
+        ):
+            code = looks.main()
+        return code, said.getvalue(), runs
+
+    def test_one_launch_her_moments_in_order(self):
+        code, said, runs = self.looked(lambda _name, _alone: scene())
+        self.assertEqual(code, 0, said)
+        self.assertEqual(runs, [["menu", "deck", "late"], ["crowd"]])
+
+    def test_a_changed_shot_is_taken_again_alone(self):
+        moved = changed(scene(), (100, 100, 140, 120))
+        code, said, runs = self.looked(lambda name, _alone: moved if name == "deck" else scene())
+        self.assertEqual(code, 1)
+        self.assertIn(["deck"], runs)
+        self.assertIn("looks: CHANGED 1 of 4", said)
+
+    def test_a_shot_changed_only_among_others_is_the_same(self):
+        moved = changed(scene(), (100, 100, 140, 120))
+        code, said, _ = self.looked(
+            lambda name, alone: moved if name == "deck" and not alone else scene()
+        )
+        self.assertEqual(code, 0, said)
+        self.assertIn("deck: changed only after", said)
+
+    def test_a_game_from_before_takes_them_one_by_one(self):
+        code, said, runs = self.looked(lambda _name, _alone: scene(), knows=False)
+        self.assertEqual(code, 0, said)
+        self.assertEqual(sorted(runs[1:]), [["crowd"], ["deck"], ["late"], ["menu"]])
+
+
 class CompareOnly(unittest.TestCase):
     """`--compare-only`: the shots kept in OUT/now against the baseline, no game started."""
 

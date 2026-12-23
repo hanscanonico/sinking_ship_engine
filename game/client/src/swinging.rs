@@ -132,6 +132,18 @@ impl Swinging {
         }
     }
 
+    /// Hung still, her motion so far unfelt.
+    #[cfg(feature = "dev")]
+    pub fn forget(&mut self) {
+        for hung in &mut self.hung {
+            hung.swing = Swing::default();
+            hung.near = false;
+            hung.turned = Mat4::IDENTITY;
+        }
+        self.felt = Felt::default();
+        self.cursor = 0;
+    }
+
     #[cfg(any(test, feature = "dev"))]
     pub fn counts(&self) -> (usize, usize) {
         (self.hung.len(), self.hung.iter().filter(|h| h.near).count())

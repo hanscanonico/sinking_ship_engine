@@ -244,6 +244,18 @@ pub fn local_exposure(local: Option<[(f32, f32, f32); 2]>) -> Option<LocalExposu
     })
 }
 
+/// Degrees: a shot's sun unless argued; the window's is the settings' time of day.
+pub const PLAIN_SUN: f32 = 20.0;
+
+/// The day's light until a sky is put on it (`Play::light_sky`), exposed as the day's.
+pub fn plain_day(sun_deg: f32) -> Lighting {
+    Lighting {
+        local_exposure: local_exposure(Some(dusk::DAY_LOCAL_EXPOSURE)),
+        white_balance: Some(white_balance(sun_deg)),
+        ..Lighting::from_sun_elevation(sun_deg, 200.0)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sun {
     pub time: TimeOfDay,

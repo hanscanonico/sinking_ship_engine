@@ -185,6 +185,17 @@ impl Aloft {
         aloft
     }
 
+    #[cfg(feature = "dev")]
+    pub fn forget(&mut self) {
+        self.lift = 0.0;
+        for (_, draught) in &mut self.plumes {
+            *draught = Draught::default();
+        }
+        for (_, sitting) in &mut self.perches {
+            *sitting = Sitting::default();
+        }
+    }
+
     /// `stands` tells whether a span of her railings does.
     pub fn frame(
         &mut self,

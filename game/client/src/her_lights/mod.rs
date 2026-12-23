@@ -170,6 +170,16 @@ impl HerLights {
         self.hanging.counts()
     }
 
+    /// As before any match.
+    #[cfg(feature = "dev")]
+    pub fn forget(&mut self) {
+        self.lamps.forget();
+        self.hanging.forget();
+        self.deck.forget();
+        self.deck.tick(&self.resting, 0.0);
+        self.eye_fill = EyeFill::default();
+    }
+
     /// Which her power lights, at each tick shown.
     pub fn tick(&mut self, pose: &ShipPose, seconds: f64) {
         self.lamps.tick(pose, seconds);
