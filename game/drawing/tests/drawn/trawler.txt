@@ -6,7 +6,7 @@ livery stern -
 livery port_of -
 livery laid 0 bands 1 port rows 157522a4e880645f
 rooms 11 Engine 1 Helm 1 Hold 2 Saloon 1 Service 1 Steering 1 Tank 4
-rooms linings 261674445afc2ec6
+rooms linings 37241996d05e97a6
 lamps 16 cbef9cdb1404e5d8
 deck lights 4 009796d28e9c72d2
 furniture Bench 1 Table 1 c5e9ab60429fe4ee

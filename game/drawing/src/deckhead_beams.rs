@@ -85,10 +85,10 @@ pub(crate) fn for_kind(kind: RoomKind) -> Make {
 
 /// White under matchboard, whose boards would stand on end up a beam's sides.
 pub fn paint(overhead: ShipPaint) -> ShipPaint {
-    if overhead == ShipPaint::CabinWall || overhead == ShipPaint::Pine {
-        ShipPaint::Ceiling
-    } else {
-        overhead
+    match overhead {
+        ShipPaint::CabinWall | ShipPaint::Pine => ShipPaint::Ceiling,
+        moulded if moulded.moulded() => ShipPaint::Plaster,
+        other => other,
     }
 }
 
@@ -194,8 +194,12 @@ pub fn of(
         if make == Make::None {
             continue;
         }
+        let overhead = linings.of_room(index, cells).overhead;
+        if overhead.moulded() {
+            continue;
+        }
         let room = &layout.rooms[index];
-        let paint = paint(linings.of_room(index, cells).overhead);
+        let paint = paint(overhead);
         let half = width(make) * 0.5;
         let (local, indices) = neighbourhood.near_with_indices(room.area, 1.0);
         lamps.clear();

@@ -21,18 +21,21 @@ const SLACK: f32 = 0.05;
 fn swallows(paint: ShipPaint) -> f32 {
     use ShipPaint as P;
     match paint {
-        P::WallTile | P::FloorTile | P::QuarryTile => 0.03,
+        P::WallTile | P::FloorTile | P::QuarryTile | P::Chequers => 0.03,
+        P::HallLino | P::SmokingLino | P::SecondLino | P::SaloonLino | P::GymLino => 0.04,
         P::Steel | P::Hull | P::FunnelTop | P::HoldWall | P::HoldFloor => 0.05,
+        P::Plaster | P::PanelledPlaster | P::Strapwork | P::Timbered => 0.05,
         P::EngineWall | P::EngineFloor | P::Tread => 0.06,
-        P::Carpet => 0.35,
-        P::Panelling | P::OakPanelling | P::Pine | P::HoldLining => 0.11,
+        P::Carpet | P::LoungeCarpet | P::ReceptionCarpet | P::PlainCarpet => 0.35,
+        P::Pine | P::HoldLining => 0.11,
+        P::OakPanels | P::WhitePanels | P::WalnutPanels | P::InlaidPanels => 0.11,
         _ => 0.09,
     }
 }
 
 /// A lift's car.
 const CAR: Lining = Lining::new(
-    ShipPaint::Panelling,
+    ShipPaint::WalnutPanels,
     ShipPaint::CabinFloor,
     ShipPaint::Ceiling,
     None,

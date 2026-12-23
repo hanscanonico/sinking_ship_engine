@@ -1,6 +1,7 @@
 //! Her bulwarks: a deck's side plated under a teak cap, pillars to the deck over (ADR 0385).
 
 use crate::axes;
+use crate::balustrade;
 use crate::hull_drawing;
 use crate::hull_shape::HullShape;
 use crate::livery;
@@ -332,6 +333,7 @@ fn holds(stretches: &[Stretch], layout: &ShipLayout, railing: &ShipRailing) -> b
     stretches
         .iter()
         .any(|s| s.deck == deck && (s.from..=s.to).contains(&along))
+        && balustrade::rooms_of(layout, railing).next().is_none()
 }
 
 /// Her side where a bulwark stands on it.

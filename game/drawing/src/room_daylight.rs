@@ -141,17 +141,23 @@ pub fn albedo(paint: ShipPaint) -> f32 {
     use ShipPaint as P;
     match paint {
         P::Ceiling | P::House | P::Rail => 0.7,
+        P::WhitePanels | P::Plaster | P::PanelledPlaster | P::Strapwork => 0.7,
         P::CabinWall => 0.65,
         P::WallTile => 0.75,
-        P::FloorTile => 0.45,
+        P::HallLino | P::GymLino => 0.55,
+        P::Timbered => 0.5,
+        P::FloorTile | P::Chequers => 0.45,
         P::Pine => 0.45,
         P::EngineWall => 0.4,
         P::Deck | P::Tread => 0.35,
-        P::HoldWall | P::EngineFloor | P::OakPanelling => 0.3,
-        P::HoldFloor => 0.25,
+        P::HoldWall | P::EngineFloor => 0.3,
+        P::HoldFloor | P::OakPanels | P::Oak | P::SaloonLino => 0.25,
         P::CabinFloor | P::QuarryTile | P::HoldLining => 0.2,
-        P::Panelling => 0.12,
+        P::SmokingLino | P::SecondLino | P::LoungeCarpet => 0.2,
+        P::PlainCarpet => 0.15,
+        P::WalnutPanels | P::InlaidPanels | P::Mahogany => 0.12,
         P::Steel | P::Hull | P::FunnelTop | P::Carpet => 0.08,
+        P::ReceptionCarpet => 0.08,
         _ => 0.3,
     }
 }

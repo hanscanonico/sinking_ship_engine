@@ -22073,6 +22073,22 @@
    ],
    "bytes": 2435077
   },
+  "carpet_lounge": {
+   "files": [
+    "textures/carpet_lounge/base_color.jpg",
+    "textures/carpet_lounge/normal.jpg",
+    "textures/carpet_lounge/orm.png"
+   ],
+   "bytes": 1656885
+  },
+  "carpet_reception": {
+   "files": [
+    "textures/carpet_reception/base_color.jpg",
+    "textures/carpet_reception/normal.jpg",
+    "textures/carpet_reception/orm.png"
+   ],
+   "bytes": 1549330
+  },
   "chequer_plate": {
    "files": [
     "textures/chequer_plate/base_color.jpg",
@@ -22080,6 +22096,14 @@
     "textures/chequer_plate/orm.png"
    ],
    "bytes": 2249206
+  },
+  "chequers": {
+   "files": [
+    "textures/chequers/base_color.jpg",
+    "textures/chequers/normal.jpg",
+    "textures/chequers/orm.png"
+   ],
+   "bytes": 739143
   },
   "damask": {
    "files": [
@@ -22279,6 +22303,46 @@
    ],
    "bytes": 164106
   },
+  "lino_gym": {
+   "files": [
+    "textures/lino_gym/base_color.jpg",
+    "textures/lino_gym/normal.jpg",
+    "textures/lino_gym/orm.png"
+   ],
+   "bytes": 785235
+  },
+  "lino_hall": {
+   "files": [
+    "textures/lino_hall/base_color.jpg",
+    "textures/lino_hall/normal.jpg",
+    "textures/lino_hall/orm.png"
+   ],
+   "bytes": 2861641
+  },
+  "lino_saloon": {
+   "files": [
+    "textures/lino_saloon/base_color.jpg",
+    "textures/lino_saloon/normal.jpg",
+    "textures/lino_saloon/orm.png"
+   ],
+   "bytes": 839189
+  },
+  "lino_second": {
+   "files": [
+    "textures/lino_second/base_color.jpg",
+    "textures/lino_second/normal.jpg",
+    "textures/lino_second/orm.png"
+   ],
+   "bytes": 916273
+  },
+  "lino_smoking": {
+   "files": [
+    "textures/lino_smoking/base_color.jpg",
+    "textures/lino_smoking/normal.jpg",
+    "textures/lino_smoking/orm.png"
+   ],
+   "bytes": 815133
+  },
   "macro": {
    "files": [
     "textures/macro/detail_hdrp.png"
@@ -22323,13 +22387,53 @@
    ],
    "bytes": 608888
   },
-  "panelling": {
+  "panels_inlaid": {
    "files": [
-    "textures/panelling/base_color.jpg",
-    "textures/panelling/normal.jpg",
-    "textures/panelling/orm.png"
+    "textures/panels_inlaid/base_color.jpg",
+    "textures/panels_inlaid/normal.jpg",
+    "textures/panels_inlaid/orm.png"
    ],
-   "bytes": 4669575
+   "bytes": 2581228
+  },
+  "panels_oak": {
+   "files": [
+    "textures/panels_oak/base_color.jpg",
+    "textures/panels_oak/normal.jpg",
+    "textures/panels_oak/orm.png"
+   ],
+   "bytes": 2879273
+  },
+  "panels_white": {
+   "files": [
+    "textures/panels_white/base_color.jpg",
+    "textures/panels_white/normal.jpg",
+    "textures/panels_white/orm.png"
+   ],
+   "bytes": 1214691
+  },
+  "plaster_panels": {
+   "files": [
+    "textures/plaster_panels/base_color.jpg",
+    "textures/plaster_panels/normal.jpg",
+    "textures/plaster_panels/orm.png"
+   ],
+   "bytes": 1353458
+  },
+  "plaster_plain": {
+   "files": [
+    "textures/plaster_plain/base_color.jpg",
+    "textures/plaster_plain/normal.jpg",
+    "textures/plaster_plain/orm.png"
+   ],
+   "bytes": 24060
+  },
+  "plaster_straps": {
+   "files": [
+    "textures/plaster_straps/base_color.jpg",
+    "textures/plaster_straps/normal.jpg",
+    "textures/plaster_straps/orm.png"
+   ],
+   "bytes": 1720300
   },
   "quarry_tile": {
    "files": [
@@ -22352,6 +22456,14 @@
     "textures/smoke/trail.png"
    ],
    "bytes": 31762
+  },
+  "timbered": {
+   "files": [
+    "textures/timbered/base_color.jpg",
+    "textures/timbered/normal.jpg",
+    "textures/timbered/orm.png"
+   ],
+   "bytes": 1468736
   },
   "tweed": {
    "files": [

@@ -6,7 +6,7 @@ livery stern "ARDMORE" at 1000000 foot 1232 high 306
 livery port_of -
 livery laid 2 bands 0 port rows f71107c0eba4c194
 rooms 8 Berths 3 Engine 1 Helm 1 Hold 1 Saloon 1 Service 1
-rooms linings 304f9cc6ea365250
+rooms linings 7a035fdffbc16808
 lamps 36 0f39c606b35da21d
 deck lights 17 15d051addd4ce63c
 furniture Bench 24 Table 12 27c46c764bc6ede9

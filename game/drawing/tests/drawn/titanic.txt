@@ -6,7 +6,7 @@ livery stern -
 livery port_of -
 livery laid 0 bands 16 port rows a4bb8996849f9b50
 rooms 2300 Bath 160 Berths 87 Boiler 6 Cabin 944 Dining 21 Engine 7 FirstCorridor 19 Helm 1 Hold 146 Passage 493 Public 82 Saloon 28 Service 248 Shaft 6 Squash 1 Staircase 17 Steerage 3 Steering 5 Tank 26
-rooms linings 8f18116e797d923c
+rooms linings 49235dc2142ab425
 lamps 2833 f37633a440ebb94d
 deck lights 32 c2a60053454cf415
 furniture Apparatus 2 Armchair 267 BakeOven 5 BarberChair 4 Bathtub 139 Bench 8 Berth 1220 CardTable 15 Chair 42 Counter 112 GymCycle 2 GymHorse 2 GymRower 2 LinenShelves 29 MessTable 81 Range 20 Settee 145 Table 78 WashBasin 176 WaterCloset 171 WritingDesk 72 deecdea2345d93bf
@@ -29,7 +29,7 @@ fittings MachineryFittings placements 776 quads 0 signs 0 panes 0 87a233b66f95fd
 fittings MastFittings placements 1 quads 0 signs 0 panes 0 9ad1645d4645fe76
 fittings MooringFittings placements 28 quads 0 signs 0 panes 0 b29d4176f2b62741
 fittings PortFittings placements 3171 quads 0 signs 0 panes 0 bbe9b24fab4a6c11
-fittings PublicFittings placements 787 quads 0 signs 0 panes 0 1066ace8f6ac6a9b
+fittings PublicFittings placements 1106 quads 0 signs 0 panes 0 da1d322cdf92eb2f
 fittings RigFittings placements 487 quads 0 signs 0 panes 0 c17d6b0f889dd6f8
 fittings RoomDressing placements 1152 quads 0 signs 0 panes 0 0a5e18133b4c5882
 fittings ServiceFittings placements 463 quads 0 signs 0 panes 0 848da868295a2ea3

@@ -146,31 +146,105 @@ fn the_titanics_rooms_are_lined_by_their_kind_and_name() {
     let layout = common::load_ship("titanic");
     let kinds = kinds_by_name(&layout);
     let of = |name: &str| room_lining::for_room(kinds[name], name, CellKind::Accommodation);
-    let dining = of("first-class dining saloon");
-    assert_eq!(dining.wall, ShipPaint::CabinWall, "white enamel");
-    assert_eq!(
-        dining.dado,
-        Some(ShipPaint::Panelling),
-        "over a panelled dado"
-    );
-    assert_eq!(
-        dining.floor,
-        ShipPaint::Carpet,
-        "the first class's wall to wall"
-    );
-    assert_eq!(of("third-class dining saloon").floor, ShipPaint::CabinFloor);
-    assert_eq!(
-        of("first-class smoking room").wall,
-        ShipPaint::Panelling,
-        "mahogany"
-    );
-    assert_eq!(of("grand staircase, A deck").wall, ShipPaint::OakPanelling);
-    assert_eq!(
-        of("verandah café and palm court").floor,
-        ShipPaint::FloorTile,
-        "chequered tiles under a café's trellis (ADR 0263)"
-    );
-    assert_eq!(of("C deck corridor").floor, ShipPaint::Carpet);
+    // ADR 0402, after photographs of her sister's rooms.
+    use ShipPaint as P;
+    for (name, wall, floor, overhead) in [
+        (
+            "grand staircase, A deck",
+            P::OakPanels,
+            P::HallLino,
+            P::Plaster,
+        ),
+        (
+            "first-class entrance, D deck",
+            P::OakPanels,
+            P::HallLino,
+            P::Plaster,
+        ),
+        (
+            "second-class entrance, C deck",
+            P::OakPanels,
+            P::SecondLino,
+            P::Plaster,
+        ),
+        (
+            "first-class lounge",
+            P::OakPanels,
+            P::LoungeCarpet,
+            P::PanelledPlaster,
+        ),
+        (
+            "first-class smoking room",
+            P::InlaidPanels,
+            P::SmokingLino,
+            P::PanelledPlaster,
+        ),
+        (
+            "second-class smoking room",
+            P::OakPanels,
+            P::SecondLino,
+            P::Plaster,
+        ),
+        (
+            "third-class smoking room",
+            P::OakPanels,
+            P::CabinFloor,
+            P::CabinWall,
+        ),
+        (
+            "reception room",
+            P::WhitePanels,
+            P::ReceptionCarpet,
+            P::Strapwork,
+        ),
+        (
+            "first-class dining saloon",
+            P::WhitePanels,
+            P::SaloonLino,
+            P::Strapwork,
+        ),
+        (
+            "second-class dining saloon",
+            P::OakPanels,
+            P::SecondLino,
+            P::Plaster,
+        ),
+        (
+            "à la carte restaurant",
+            P::WalnutPanels,
+            P::PlainCarpet,
+            P::PanelledPlaster,
+        ),
+        ("private promenade", P::Timbered, P::CabinFloor, P::Plaster),
+        ("C deck corridor", P::WhitePanels, P::Carpet, P::Plaster),
+        (
+            "verandah café and palm court",
+            P::CabinWall,
+            P::Chequers,
+            P::Plaster,
+        ),
+    ] {
+        let lined = of(name);
+        assert_eq!(
+            (lined.wall, lined.floor, lined.overhead, lined.dado),
+            (wall, floor, overhead, None),
+            "{name}"
+        );
+    }
+    for (name, lined) in [
+        ("third-class dining saloon", room_lining::CABIN),
+        ("third-class general room", room_lining::THIRD),
+        ("two-berth first-class stateroom", room_lining::FIRST),
+        ("parlour suite stateroom", room_lining::FIRST),
+        ("sitting room", room_lining::FIRST),
+        ("captain's sitting room", room_lining::CABIN),
+        (
+            "two-berth second-class stateroom, F deck",
+            room_lining::SECOND,
+        ),
+    ] {
+        assert_eq!(of(name), lined, "{name}");
+    }
     let bath = of("Turkish bath, hot room");
     assert_eq!(
         (bath.wall, bath.floor, bath.dado),
@@ -184,12 +258,8 @@ fn the_titanics_rooms_are_lined_by_their_kind_and_name() {
     let gymnasium = of("gymnasium");
     assert_eq!(
         (gymnasium.wall, gymnasium.floor, gymnasium.dado),
-        (
-            ShipPaint::CabinWall,
-            ShipPaint::FloorTile,
-            Some(ShipPaint::OakPanelling)
-        ),
-        "a chequer of linoleum tiles, not the galley's red (#279), under painted pine and oak"
+        (P::CabinWall, P::GymLino, Some(P::OakPanels)),
+        "linoleum, not the galley's red tile (#279), under painted pine and oak"
     );
     assert_eq!(of("boiler room 1"), room_lining::MACHINERY);
     assert_eq!(of("reciprocating engine room"), room_lining::MACHINERY);
@@ -240,13 +310,13 @@ fn only_a_room_worked_in_wet_is_tiled() {
         "first-class pantry",
         "officers' lavatory",
         "butcher's shop",
-        "barber's shop",
         "surgery",
         "linen drying room",
         "larder",
     ] {
         assert_eq!(of(wet).wall, ShipPaint::WallTile, "{wet}");
     }
+    assert_eq!(of("barber's shop").wall, ShipPaint::WhitePanels);
     assert_eq!(
         room_lining::for_room(RoomKind::Service, "workshop", CellKind::Machinery),
         room_lining::MACHINERY,
@@ -271,7 +341,7 @@ fn a_room_of_no_kind_of_its_own_takes_its_cells_lining() {
     );
     assert_eq!(
         for_room(RoomKind::Dining, "dining saloon", CellKind::Machinery).dado,
-        Some(ShipPaint::Panelling)
+        Some(ShipPaint::WalnutPanels)
     );
 }
 
@@ -281,7 +351,7 @@ fn a_lining_paints_a_face_by_what_it_is_to_its_room() {
     assert_eq!(cabin.of(true, false, false), ShipPaint::CabinFloor);
     assert_eq!(cabin.of(false, true, false), ShipPaint::CabinWall);
     assert_eq!(cabin.of(false, false, false), ShipPaint::CabinWall);
-    assert_eq!(cabin.of(false, false, true), ShipPaint::Panelling);
+    assert_eq!(cabin.of(false, false, true), ShipPaint::WalnutPanels);
     assert_eq!(
         room_lining::MACHINERY.of(false, false, true),
         ShipPaint::EngineWall,
@@ -339,7 +409,7 @@ fn her_walls_are_cut_at_the_dado_rail_and_panelled_under_it() {
     let indoor = open.indoor.take().expect("an indoor builder");
     let (vertices, paints) = indoor.to_mesh();
     for paint in [
-        ShipPaint::Panelling,
+        ShipPaint::WalnutPanels,
         ShipPaint::EngineWall,
         ShipPaint::HoldLining,
         ShipPaint::CabinWall,
@@ -351,7 +421,7 @@ fn her_walls_are_cut_at_the_dado_rail_and_panelled_under_it() {
     let mut linings = RoomLining::new(Arc::clone(&layout), None);
     let point = |c: u32| glam::Vec3::from(vertices[c as usize].pos);
     let mut held = 0;
-    for t in paints[ShipPaint::Panelling.index()].chunks(3) {
+    for t in paints[ShipPaint::WalnutPanels.index()].chunks(3) {
         let (a, b, c) = (point(t[0]), point(t[1]), point(t[2]));
         // Wound counter-clockwise to its front.
         let normal = (b - a).cross(c - a).normalize();
@@ -372,7 +442,7 @@ fn her_walls_are_cut_at_the_dado_rail_and_panelled_under_it() {
 
         held += 1;
         let rail = (layout.rooms[room].floor_height + room_lining::DADO_HEIGHT) as f32;
-        // The rail, in the dado's paint, stands its moulding's half height over the line.
+        // A rail of the dado's wood stands its moulding's half height over the line.
         let top = a.y.max(b.y).max(c.y);
         let proud = mesh_builder::RAIL_PROFILE[mesh_builder::RAIL_PROFILE.len() - 1].y;
         assert!(
@@ -403,9 +473,9 @@ fn a_named_cabin_and_its_passage_are_lined_in_whatever_compartment() {
         let kind = linings.kinds()[index];
         let lining = linings.in_room(index as i32, CellKind::Stores);
         if room.name.contains("third-class room") {
-            assert_eq!(lining, room_lining::CABIN, "{}", room.name);
+            assert_eq!(lining, room_lining::THIRD, "{}", room.name);
             cabins += 1;
-        } else if kind == RoomKind::Passage && lining == room_lining::CABIN {
+        } else if kind == RoomKind::Passage && lining == room_lining::THIRD {
             passages += 1;
         } else if kind == RoomKind::Hold {
             let cold = drawing::room_kinds::says(&room.name, drawing::room_kinds::Says::Cold);
@@ -420,7 +490,7 @@ fn a_named_cabin_and_its_passage_are_lined_in_whatever_compartment() {
     assert!(cabins >= 10 && passages >= 1, "{cabins} {passages}");
     for cell in [CellKind::Stores, CellKind::Cargo] {
         let stateroom = for_room(RoomKind::Cabin, "two-berth first-class stateroom", cell);
-        assert_eq!(stateroom, room_lining::CABIN);
+        assert_eq!(stateroom, room_lining::FIRST);
         assert_eq!(for_room(RoomKind::Cabin, "", cell), room_lining::BARE);
         assert_eq!(
             for_room(RoomKind::Passage, "passage", cell),

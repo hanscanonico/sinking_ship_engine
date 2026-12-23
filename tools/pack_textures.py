@@ -3,7 +3,7 @@
 assets/textures/SET/ (ADR 0069).
 
     python tools/pack_textures.py              # every set of SETS
-    python tools/pack_textures.py panelling    # some
+    python tools/pack_textures.py oak          # some
     python tools/pack_textures.py --list       # the sets it packs, one a line
 
 Most of the ship's sets are the Unity port's, packed there (its tools/fetch_textures.py) and
@@ -46,9 +46,6 @@ SOURCE = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/{res}/{name}/{nam
 
 # set in assets/textures: (Poly Haven asset, size, options)
 SETS = {
-    # The Unity port packed it plain at a fifth of its swing: a wash with no figure under the
-    # mahogany and oak tints. Here the scan's grain and its mouldings' shade are kept.
-    "panelling": ("wooden_panels", 2048, {"plain": (0.86, 0.55, 1.0), "matte": True}),
     # Carved oak's figure, up the picture, whole: its wood's colour is the material's tint.
     "oak": ("oak_veneer_01", 1024, {"plain": (0.8, 1.0, 1.0), "matte": True}),
 }

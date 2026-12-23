@@ -18,6 +18,7 @@ pub(crate) const COAMING_PROUD: f32 = 0.03;
 
 pub(crate) const CAPPING_DEEP: f32 = 0.09;
 pub(crate) const CAPPING_PROUD: f32 = 0.045;
+const CAPPING_UNDER: f32 = 0.02;
 
 /// STRAP_CLEAR: how far a strap keeps from a port's middle.
 pub(crate) const STRAP_PITCH: f32 = 1.6;
@@ -381,6 +382,12 @@ pub fn trim(
     };
     let bottom = wall.bottom as f32;
     let top = wall.top as f32;
+    // Level with the deck on it, a capping would show through the floor above.
+    let under = if ship_drawing::decked(layout, wall) {
+        CAPPING_UNDER
+    } else {
+        0.0
+    };
     let half = STRAP_WIDE as f64 * 0.5;
     for face in &faces {
         let along = face.from..face.to;
@@ -397,7 +404,7 @@ pub fn trim(
             capping,
             face,
             along,
-            top - CAPPING_DEEP..top,
+            top - CAPPING_DEEP..top - under,
             CAPPING_PROUD,
         );
         let mut lit = ports_in(face, lights);

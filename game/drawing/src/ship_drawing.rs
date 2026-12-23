@@ -12,19 +12,24 @@ use crate::head_knee;
 use crate::house_trim::{self, PortLights};
 use crate::hull_drawing;
 use crate::hull_shape::HullShape;
-use crate::mesh_builder::{CoatFn, DadoFn, DadoRailFn, FitFn, IndoorsFn, MeshBuilder, SeamsFn};
+use crate::mesh_builder::{
+    Bare, CoatFn, DadoFn, DadoRailFn, FitFn, IndoorsFn, MeshBuilder, SeamsFn,
+};
 use crate::neighbourhood::Neighbourhood;
 use crate::open_beams;
 use crate::paint::ShipPaint;
 use crate::railing_remains;
 use crate::rails::Rails;
 use crate::room_lining::RoomLining;
+use crate::room_seams;
 use crate::room_space::RoomSpace;
 use crate::room_walls;
 use crate::sail_rig;
 use crate::screens;
+use crate::set_out::SetOut;
 use crate::spars;
 use crate::stair_fittings;
+use crate::wall_ends::{self, Sides};
 use glam::Vec3;
 use sim::fallen_funnels::FallenFunnels;
 use sim::funnel_rest::FunnelRest;
@@ -154,7 +159,7 @@ fn body_sorted(
     };
     tell("shell, cells and seams");
     let mut made_sorting;
-    let sorting = match sorting {
+    let mut sorting = match sorting {
         Some(sorting) => Some(sorting),
         None => {
             made_sorting = frame.and_then(|frame| Sorting::of(layout, frame));
@@ -176,7 +181,7 @@ fn body_sorted(
 
     tell("decks");
     let rooms = layout.rooms.len();
-    if let Some(sorting) = sorting {
+    if let Some(sorting) = sorting.as_deref_mut() {
         if run.beams_from < run.beams_to.min(rooms) {
             let (linings, cells, neighbourhood) = sorting.parts();
             let beams = deckhead_beams::of(
@@ -219,14 +224,25 @@ fn body_sorted(
 
     let lights = frame.and_then(|frame| frame.lights.as_ref());
     let cars = layout.cars();
-    for index in run.blockers_from..run.blockers_to.min(layout.blockers.len()) {
+    let drawn = |index: usize| {
         let blocker = &layout.blockers[index];
-        if !cars.contains(&index)
+        !cars.contains(&index)
             && apart.is_none_or(|apart| !apart.blockers.contains(&index))
             && !(boats && crate::boat_fittings::is_boat(layout, blocker))
             && !(vents && sail_rig::is_vent(layout, blocker))
             && furnished.is_none_or(|furnished| !furnished.contains(&index))
-        {
+    };
+    let plain = |index: usize| {
+        let blocker = &layout.blockers[index];
+        drawn(index)
+            && stair_fittings::SideRail::of(layout, blocker).is_none()
+            && !screens::is_one(blocker)
+            && !rim(layout, blocker)
+    };
+    let near = sorting.map(|sorting| sorting.parts().2);
+    for index in run.blockers_from..run.blockers_to.min(layout.blockers.len()) {
+        let blocker = &layout.blockers[index];
+        if drawn(index) {
             if let Some(rail) = stair_fittings::SideRail::of(layout, blocker) {
                 if stairs {
                     rail.draw(mesh, paint(ShipPaint::Rail));
@@ -238,7 +254,10 @@ fn body_sorted(
                 continue;
             }
 
-            self::blocker(mesh, layout, blocker);
+            let sides = near.as_deref().map_or(Sides::ALL, |near| {
+                wall_ends::shown(layout, near, index, &plain)
+            });
+            blocker_sides(mesh, layout, blocker, sides);
             house_trim::trim(
                 mesh,
                 layout,
@@ -375,9 +394,7 @@ impl BodyFrame {
 
         // One sorting's eaves, the seams in her layout's order: as one sorting finds them.
         let indoors = indoors_over(layout, None, Some(&frame))?;
-        let mut all = Vec::new();
-        seams_of(layout, &*indoors, 0, layout.blockers.len(), &mut all);
-        frame.seams = cutting(all);
+        frame.seams = cutting(all_seams(layout, &*indoors, &frame.cells));
         frame.lights = Some(PortLights::new(layout));
         Some(frame)
     }
@@ -448,26 +465,38 @@ pub(crate) const SEAM_EVERY: f64 = 2.0;
 /// How far past a wall's top or foot faces are cut at its seam: the deck on it, the deckhead over.
 pub(crate) const SEAM_REACH: f32 = DECK_THICKNESS + 0.05;
 
-/// A face of a wall of hers that parts what is indoors from the open air.
+/// A plane where what a face looks into changes: indoors to the open air, a room to the next.
 #[derive(Clone, Copy, Debug)]
-struct Seam {
+pub(crate) struct Seam {
     /// The axis the plane stands across (0 x, 2 z).
-    axis: usize,
-    at: f32,
+    pub(crate) axis: usize,
+    pub(crate) at: f32,
 
     /// Span along the other level axis.
-    from: f32,
-    to: f32,
-    low: f32,
-    high: f32,
+    pub(crate) from: f32,
+    pub(crate) to: f32,
+    pub(crate) low: f32,
+    pub(crate) high: f32,
 }
 
-/// Faces cut along each wall face parting a cell from the open air (its outside face).
-pub fn seams(layout: &ShipLayout, indoors: Option<&dyn Fn(Vec3) -> bool>) -> Option<SeamsFn> {
+/// Faces cut along each wall face parting a cell from the open air, and between her rooms.
+pub fn seams(layout: &Arc<ShipLayout>, indoors: Option<&dyn Fn(Vec3) -> bool>) -> Option<SeamsFn> {
     let indoors = indoors?;
+    let structure = Arc::clone(layout.structure.as_ref()?);
+    let cells = CellMap::new_standing(structure, true);
+    cutting(all_seams(layout, indoors, &cells))
+}
+
+fn all_seams(
+    layout: &Arc<ShipLayout>,
+    indoors: &dyn Fn(Vec3) -> bool,
+    cells: &CellMap,
+) -> Vec<Seam> {
     let mut seams = Vec::new();
     seams_of(layout, indoors, 0, layout.blockers.len(), &mut seams);
-    cutting(seams)
+    let mut linings = RoomLining::new(Arc::clone(layout), None);
+    seams.extend(room_seams::of(layout, &mut linings, cells));
+    seams
 }
 
 fn seams_of(
@@ -830,18 +859,19 @@ fn line_over(
             Arc::clone(&shell),
             Arc::clone(&linings),
         );
-        Arc::new(move |point: Vec3, normal: Vec3, paint: usize, top: f32| {
+        Arc::new(move |face: Bare| {
+            let Bare { normal, paint, .. } = face;
             if !lined_paint(paint) {
-                return paint;
+                return (paint, SetOut::HERS);
             }
 
-            let at = axes::to_sim(point);
+            let at = axes::to_sim(face.looking);
             let cell = match &last {
-                Some(last) => LastDrawn::of(last, &layout, &cells, &shell, point, at),
+                Some(last) => LastDrawn::of(last, &layout, &cells, &shell, face.looking, at),
                 None => drawn_cell_at(&layout, &cells, &shell, at),
             };
             if cell == CellMap::NONE || structure.cells[cell as usize].kind == CellKind::OpenWell {
-                return paint;
+                return (paint, SetOut::HERS);
             }
 
             let kind = structure.cells[cell as usize].kind;
@@ -852,13 +882,12 @@ fn line_over(
             let mut under = false;
             if !floor && !overhead {
                 let rail = linings.dado_in(room, kind);
-                under = !rail.is_nan() && top as f64 <= rail + 0.005;
+                under = !rail.is_nan() && face.top as f64 <= rail + 0.005;
             }
 
-            linings
-                .in_room(room, kind)
-                .of(floor, overhead, under)
-                .index()
+            let lined = linings.in_room(room, kind).of(floor, overhead, under);
+            let lined = if face.slim { lined.unpanelled() } else { lined };
+            (lined.index(), linings.set_out(room, lined))
         })
     };
     let dado: DadoFn = {
@@ -906,7 +935,7 @@ fn line_over(
                 .expect("linings")
                 .at(at, structure.cells[cell as usize].kind)
                 .dado
-                .map(ShipPaint::index)
+                .map(|dado| dado.unpanelled().index())
         })
     };
     Some(Lined {
@@ -1175,13 +1204,22 @@ pub fn funnel_roof(layout: &ShipLayout, blocker: &ShipBlocker) -> f64 {
         .fold(blocker.bottom, f64::max)
 }
 
-pub fn blocker(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBlocker) {
+/// Where it is drawn up to: short of a deck or a roof on it.
+pub(crate) fn top_of(layout: &ShipLayout, blocker: &ShipBlocker) -> f32 {
     let short = if decked(layout, blocker) || roofed(layout, blocker) {
         BLOCKER_SHORT
     } else {
         0.0
     };
-    let top = blocker.top as f32 - short;
+    blocker.top as f32 - short
+}
+
+pub fn blocker(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBlocker) {
+    blocker_sides(mesh, layout, blocker, Sides::ALL);
+}
+
+fn blocker_sides(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBlocker, sides: Sides) {
+    let top = top_of(layout, blocker);
     let bottom = blocker.bottom as f32;
     if top <= bottom {
         return;
@@ -1201,7 +1239,7 @@ pub fn blocker(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBlocke
         let area: Rect2 = blocker.area;
         let low = axes::point_of(area.position.x, bottom as f64, area.position.y);
         let high = axes::point_of(area.end().x, top as f64, area.end().y);
-        mesh.cuboid(paint, low.min(high), low.max(high));
+        mesh.walled(paint, low.min(high), low.max(high), sides);
         return;
     }
 

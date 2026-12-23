@@ -80,6 +80,18 @@ impl Neighbourhood {
         made
     }
 
+    /// Those whose plan meets this area, in her layout's order.
+    pub(crate) fn blockers_by(&self, area: Rect2) -> Vec<usize> {
+        let (from, to) = (area.position, area.end());
+        let (first, last) = self.span_of(from.x, to.x);
+        let mut by = found(&self.blockers, first, last);
+        by.retain(|&index| {
+            let plan = crate::room_walls::plan_of(&self.layout.blockers[index]);
+            meets(plan, from.x, from.y, to.x, to.y)
+        });
+        by
+    }
+
     pub(crate) fn near_with_indices(
         &mut self,
         area: Rect2,

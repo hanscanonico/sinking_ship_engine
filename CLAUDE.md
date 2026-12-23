@@ -94,7 +94,7 @@ in a change of its own that CI has passed.
 - Playing the game by a script or a bot, shots, films, buffers, reading its log:
   `docs/tools/playtest.md`. Run it with `SHOAL_AUDIO=silent` unless sound is tested; read a
   shot only once its `shot` line says it was written.
-- A change to what is drawn: `docs/tools/looks.md` (the 20 shots held to `looks/baseline`,
+- A change to what is drawn: `docs/tools/looks.md` (the 24 shots held to `looks/baseline`,
   before and after; the people close up).
 - A bug the owner saw, filed (F8) or saw blink: `docs/tools/replays.md` (`replay_check`,
   `--replay --at`, their reports, `tools/flicker.py`).

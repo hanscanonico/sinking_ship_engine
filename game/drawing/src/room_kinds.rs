@@ -50,6 +50,7 @@ const WORDS: &[(&str, RoomKind)] = &[
     ("chart room", RoomKind::Service),
     ("navigating room", RoomKind::Service),
     ("vestibule", RoomKind::Passage),
+    ("promenade", RoomKind::Saloon),
     ("tank room", RoomKind::Tank),
     ("machinery room", RoomKind::Tank),
     ("galley", RoomKind::Service),
@@ -170,9 +171,14 @@ pub fn named(name: &str) -> Option<RoomKind> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Says {
     FirstClass,
+    SecondClass,
     ThirdClass,
     Officers,
+    Parlour,
+    Promenade,
     Dining,
+    Smoking,
+    Barber,
     Galley,
     Gymnasium,
     Post,
@@ -180,6 +186,7 @@ pub enum Says {
     SwimmingBath,
     Gallery,
     BoatDeck,
+    ClockLanding,
     Fish,
     Coal,
     Sails,
@@ -209,9 +216,14 @@ impl Says {
     fn words(self) -> &'static [&'static str] {
         match self {
             Says::FirstClass => &["first"],
+            Says::SecondClass => &["second-class"],
             Says::ThirdClass => &["third"],
             Says::Officers => &["officers"],
+            Says::Parlour => &["parlour"],
+            Says::Promenade => &["private promenade"],
             Says::Dining => &["dining"],
+            Says::Smoking => &["smoking"],
+            Says::Barber => &["barber"],
             Says::Galley => &["galley"],
             Says::Gymnasium => &["gymnasium"],
             Says::Post => &["post"],
@@ -219,6 +231,8 @@ impl Says {
             Says::SwimmingBath => &["swimming"],
             Says::Gallery => &["gallery"],
             Says::BoatDeck => &["boat deck"],
+            // Under the boat deck's flight, both her grand staircases' clocks hung.
+            Says::ClockLanding => &["staircase, a deck"],
             Says::Fish => &["fish"],
             Says::Coal => &["coal", "bunker"],
             Says::Sails => &["sail"],
@@ -299,6 +313,11 @@ impl Says {
             Says::Meat => &["beef", "mutton", "meat", "poultry", "bacon"],
         }
     }
+}
+
+/// A parlour suite's rooms are; the captain's sitting room is not.
+pub(crate) fn is_first_class(name: &str) -> bool {
+    says(name, Says::FirstClass) || says(name, Says::Parlour) || name == "sitting room"
 }
 
 /// "officers' lavatory" is no office: the word is cut before the name is read.
