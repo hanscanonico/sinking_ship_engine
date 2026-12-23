@@ -1,6 +1,6 @@
 # 0075 — What is not Rust is linted, and a silenced lint says why
 
-Status: accepted (2026-12-10)
+Status: accepted (2026-12-10); extended by 0380
 
 Summary: What is not Rust linted by one script (`tools/lint.py`: ruff, typos, actionlint, shellcheck, PSScriptAnalyzer, lychee, the layers, cargo-machete); a silenced lint says why (`#[expect(…, reason)]`); the docs build with no warning
 

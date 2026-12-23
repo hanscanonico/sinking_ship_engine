@@ -2358,6 +2358,7 @@ name = "shoal_net"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.4.3",
+ "log",
  "rustls",
  "rustls-graviola",
  "rustls-native-certs",
@@ -2376,13 +2377,16 @@ dependencies = [
  "bytemuck",
  "glam",
  "image",
+ "indexmap",
  "log",
  "meshopt-pure",
  "naga",
+ "num-traits",
  "pollster",
  "shoal_jobs",
  "shoal_mesh",
  "shoal_paths",
+ "thiserror 2.0.21",
  "wgpu",
  "windows 0.62.2",
  "windows-core 0.62.2",
@@ -2407,6 +2411,7 @@ dependencies = [
 name = "sim"
 version = "0.1.0"
 dependencies = [
+ "hashbrown 0.17.2",
  "indexmap",
 ]
 

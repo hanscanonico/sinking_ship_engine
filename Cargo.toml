@@ -68,11 +68,14 @@ ignored_unit_patterns = "warn"
 redundant_clone = "warn"
 semicolon_if_nothing_returned = "warn"
 
+# Each with every feature the whole game asks of it, so that what is built for one choice of `-p`
+# serves the next (ADR 0380, held by tools/feature_sets.py).
 [workspace.dependencies]
-log = "0.4"
+log = { version = "0.4", features = ["std"] }
 glam = { version = "0.34", features = ["bytemuck"] }
-bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
-wgpu = "31"
+bytemuck = { version = "1", features = ["derive", "min_const_generics", "extern_crate_alloc"] }
+# The noop backend draws nothing, for the tests: only a renderer that asks for it by name gets it.
+wgpu = { version = "31", features = ["noop"] }
 winit = "0.30"
 pollster = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }

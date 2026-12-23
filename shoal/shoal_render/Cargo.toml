@@ -8,7 +8,7 @@ description = "wgpu renderer: PBR, HDR, cascaded shadows, IBL, GTAO, SSR, SSGI, 
 
 # meshopt-pure's crate is named `meshoptimizer`: used, whatever cargo-machete reads.
 [package.metadata.cargo-machete]
-ignored = ["meshopt-pure"]
+ignored = ["meshopt-pure", "indexmap", "num-traits", "thiserror"]
 
 [dependencies]
 wgpu.workspace = true
@@ -24,20 +24,27 @@ shoal_paths = { path = "../shoal_paths" }
 # Levels of detail made at load (ADR 0051): meshoptimizer's simplifier and vertex cache
 # optimiser, ported to Rust (no C++ to build on the gnullvm toolchain); its decoders' SIMD off.
 meshopt-pure = { version = "1.3", default-features = false }
+# Not used here: wgpu's own, with the features the game has them with, so wgpu is built once (ADR 0380).
+indexmap.workspace = true
+num-traits = "0.2"
+thiserror = "2"
 
 # DXC stood in for, its shaders kept on disk (ADR 0334): the versions wgpu has already.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
     "Win32_Graphics_Direct3D_Dxc",
     "Win32_System_LibraryLoader",
+    # Not used here: the pads' (gilrs), as above.
+    "Devices_Power",
+    "Foundation_Collections",
+    "Gaming_Input_ForceFeedback",
+    "System_Power",
 ] }
 windows-core = "0.62"
 
 [dev-dependencies]
 naga.workspace = true
 image.workspace = true
-# The noop backend: tests/noop_frame.rs checks the layouts without a GPU.
-wgpu = { workspace = true, features = ["noop"] }
 
 [lints]
 workspace = true

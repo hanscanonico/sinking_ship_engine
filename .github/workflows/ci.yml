@@ -156,7 +156,8 @@ jobs:
 
   # What is not Rust (ADR 0075): the Python tools (ruff), spelling (typos), this file
   # (actionlint), the sh and PowerShell scripts (shellcheck, PSScriptAnalyzer), the Markdown's
-  # links (lychee), the engine free of the game, no unused dependency (cargo-machete).
+  # links (lychee), the engine free of the game, no unused dependency (cargo-machete), one
+  # set of features for each library (tools/feature_sets.py).
   lint:
     timeout-minutes: 15
     runs-on: ubuntu-latest
