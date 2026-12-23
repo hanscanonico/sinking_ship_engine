@@ -1,6 +1,6 @@
 # 0394 — Fast water is cloudy up to the eye, and its mirror fades past the frame's sides
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); revised by 0406 (how deep and how fast water is cloudy, how much it hides where thin)
 
 Summary: Deep beaten water is cloudy with air from 0.3 m/s and wholly so at 1.2 (`AIR_FAST` in `clear.wgsl`), hides 4.5 a metre for 2.6, comes in from 8 to 35 cm deep and is paler where it is thicker, so no clear floor lies beside opaque green; a mirrored look out of the frame's side is believed less the further out it points, as one over its top was, where it drew hard-edged pale patches; 31 of 32 blind, in the Titanic's corridor
 
