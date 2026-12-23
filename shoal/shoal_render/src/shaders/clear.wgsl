@@ -297,9 +297,10 @@ fn clear_fresnel(f0: f32, nv: f32, rough: f32) -> f32 {
 
 const WATER_MIRROR_STEPS: u32 = 48u;
 const MIRROR_BEHIND: f32 = 0.85;
-// How fast a look over the frame's top is trusted less, and the share of the frame it eases over.
+// How fast a look out of the frame is trusted less, and the shares of it that eases over.
 const MIRROR_OVER: f32 = 1.5;
 const MIRROR_UNDER_TOP: f32 = 0.25;
+const MIRROR_IN_SIDE: f32 = 0.15;
 // Least slopes a look is spread by (rad), taps up and down, most of the screen's height.
 const MIRROR_WIDE: f32 = 0.008;
 const MIRROR_TAPS: i32 = 9;
@@ -373,10 +374,12 @@ fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>, lost: f32, frag: vec2<f32
     // Gone behind something, or out of steps along its edge, it is given what stands beside that.
     let border = smoothstep(0.0, 0.08, 1.0 - hit.y);
     let focal = length(vec3<f32>(g.view_proj[0].y, g.view_proj[1].y, g.view_proj[2].y));
-    // How far over the frame it points, in its heights: just under the top it eases to the same.
+    // How far over or beside the frame it points, in its heights: just within, it eases to the same.
     let way = (g.view * vec4<f32>(r, 0.0)).xyz;
-    let over = max(0.5 * focal * way.y / max(-way.z, 1e-4) - 0.5, 0.0);
-    let rises = mix(exp(-MIRROR_OVER * over), 1.0, smoothstep(0.0, MIRROR_UNDER_TOP, hit.y));
+    let points = 0.5 * focal * vec2<f32>(abs(way.x), way.y) / max(-way.z, 1e-4);
+    let past = max(points - 0.5 * vec2<f32>(g.screen.x / g.screen.y, 1.0), vec2<f32>(0.0));
+    let within = smoothstep(0.0, MIRROR_UNDER_TOP, hit.y) * smoothstep(0.0, MIRROR_IN_SIDE, min(hit.x, 1.0 - hit.x));
+    let rises = mix(exp(-MIRROR_OVER * length(past)), 1.0, within);
     let sure = max(met, MIRROR_BEHIND * border * exp(-8.0 * gone_off)) * rises;
     if (sure <= 0.0) {
         return vec4<f32>(0.0);
@@ -565,13 +568,15 @@ const MILK_MOST: f32 = 0.24;
 const MILK_DEEP: f32 = 0.04;
 const MILK_SOFT: f32 = 3.0;
 // Air all through beaten water: what it hides a metre, its hue, from what stir, m/s and metres.
-const AIR_HIDES: f32 = 2.6;
+const AIR_HIDES: f32 = 4.5;
 const AIR_SPARES: f32 = 0.9;
 const FOAM_SPARES: f32 = 0.8;
 const AIR_HUE: vec3<f32> = vec3<f32>(0.032, 0.054, 0.049);
-const AIR_BEATEN: vec2<f32> = vec2<f32>(0.2, 0.9);
-const AIR_FAST: vec2<f32> = vec2<f32>(0.4, 2.0);
-const AIR_DEEP: vec2<f32> = vec2<f32>(0.06, 0.2);
+const AIR_BEATEN: vec2<f32> = vec2<f32>(0.1, 0.6);
+const AIR_FAST: vec2<f32> = vec2<f32>(0.3, 1.2);
+const AIR_DEEP: vec2<f32> = vec2<f32>(0.08, 0.35);
+// Its hue from where it is thinnest to thickest: one all over is paint.
+const AIR_PALES: vec2<f32> = vec2<f32>(0.65, 1.35);
 // Metres its thicker drifts are across, and how far they part from its mean: more is holes.
 const AIR_DRIFTS: f32 = 0.6;
 const AIR_UNEVEN: f32 = 0.45;
@@ -1385,7 +1390,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let shaped = (1.0 - SHADE_AT_WALLS.y * hugs) * (1.0 + murky * clamp(MURK_SHAPES * nv * dot(n - geo, eyeward), -MURK_SHAPED.x, MURK_SHAPED.y));
     let airy = hides / (hides + absorb.g + 1e-4);
     let leant = 1.0 + airy * clamp(MURK_SHAPES * nv * dot(n - geo, eyeward), -AIR_SHAPED, AIR_SHAPED);
-    let body = mix(scatter, AIR_HUE, airy) * (shaped * leant) * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief) + MILK * milk) * stain;
+    let paled = AIR_HUE * mix(AIR_PALES.x, AIR_PALES.y, saturate(face.air));
+    let body = mix(scatter, paled, airy) * (shaped * leant) * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief) + MILK * milk) * stain;
     let sun = clear_sun(i.world, geo, i.view_z);
     let l = normalize(g.sun_dir.xyz);
     let room = clear_room(i.world, geo, r, inside);
