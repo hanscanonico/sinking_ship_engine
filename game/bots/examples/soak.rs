@@ -22,7 +22,7 @@
 //! --cold                her shapes built by their first readers, on their ticks, not ahead
 //! --accept              this run's digests become the baseline's
 //! hard: non_finite left_world off_floor outside_hull knockouts unended panic leak replay
-//! soft: stuck hung eye_in_solid thrown (ADR 0054, 0278). Exits 1 on a hard finding, or CHANGED unless --accept.
+//! soft: stuck hung eye_in_solid thrown lifted (ADR 0054, 0278, 0375). Exits 1 on a hard finding, or CHANGED unless --accept.
 //! ```
 
 use bots::checks;
@@ -463,6 +463,8 @@ struct Findings {
     kept: Vec<Finding>,
     /// Every seat thrown by its sort, the kept and the rest: the kept are a match's first twelve.
     thrown: BTreeMap<&'static str, usize>,
+    /// The same, of those moved up or down in a tick by more than a step.
+    lifted: BTreeMap<String, usize>,
 }
 
 /// Metres from the nearest seat under which a seat thrown may be a crush's doing, not hers.
@@ -733,6 +735,13 @@ impl Checker {
 
         let pose = sim.pose();
         let rules = &sim.config.rules;
+        let nearest = |p: &PlayerState| {
+            let others = state.seats.iter();
+            others
+                .filter(|o| o.seat != p.seat && o.piece == p.piece)
+                .map(|o| o.pos.distance_to(p.pos))
+                .fold(f64::INFINITY, f64::min)
+        };
         for (i, p) in state.seats.iter().enumerate() {
             if !self.watcher.in_play(sim, p) {
                 self.watch[i].last = None;
@@ -766,13 +775,44 @@ impl Checker {
                 let thrown = beyond(speed).min(beyond(p.vel)) - stride;
                 // A hit-stop holds it with its speed kept.
                 let moved = !p.is_frozen();
+                let rise = (turn * (p.pos - was)).y;
+                let beyond_up = |speed: Vec3| {
+                    let way = (turn * speed).y * Ticks::SECONDS_PER_TICK;
+                    (rise - rise.clamp(way.min(0.0), way.max(0.0))).abs()
+                };
+                // Shoved up or down a stair, its feet rise as far as they go across, with no rise said.
+                let stair = match grounded && body == PlayerBody::Grounded {
+                    true => across(p.pos - was).length(),
+                    false => 0.0,
+                };
+                let lifted = beyond_up(speed).min(beyond_up(p.vel)) - stair;
+                let stands = piece == p.piece && up == frame && moved && !climbs && !climbed;
+                if stands && lifted > rules.step_height + 0.01 {
+                    let near = nearest(p);
+                    let way = if rise > 0.0 { "up" } else { "down" };
+                    *out.lifted
+                        .entry(format!("{way}, {}", thrown_sort(near, body, p.body)))
+                        .or_default() += 1;
+                    out.add(Finding {
+                        kind: "lifted",
+                        hard: false,
+                        tick,
+                        seat,
+                        detail: format!(
+                            "{lifted:.2} m {way} beyond its speed; {body:?} to {:?}, nearest seat {near:.2} m; \
+                             rising {:.1} m/s, {:.1} m/s before; from ({:.2},{:.2},{:.2}); {}",
+                            p.body,
+                            (turn * p.vel).y,
+                            (turn * speed).y,
+                            was.x,
+                            was.y,
+                            was.z,
+                            checks::place(&sim.config, p)
+                        ),
+                    });
+                }
                 if piece == p.piece && up == frame && moved && thrown > THROWN {
-                    let near = state
-                        .seats
-                        .iter()
-                        .filter(|o| o.seat != seat && o.piece == p.piece)
-                        .map(|o| o.pos.distance_to(p.pos))
-                        .fold(f64::INFINITY, f64::min);
+                    let near = nearest(p);
                     *out.thrown
                         .entry(thrown_sort(near, body, p.body))
                         .or_default() += 1;
@@ -1574,6 +1614,20 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
     if !thrown.is_empty() {
         let _ = writeln!(r, "## Seats thrown, every one by its sort\n");
         for (sort, n) in &thrown {
+            let _ = writeln!(r, "- {sort}: {n}");
+        }
+        r.push('\n');
+    }
+
+    let mut lifted: BTreeMap<&str, usize> = BTreeMap::new();
+    for m in &played {
+        for (sort, n) in &m.findings.lifted {
+            *lifted.entry(sort).or_default() += n;
+        }
+    }
+    if !lifted.is_empty() {
+        let _ = writeln!(r, "## Seats lifted, every one by its sort\n");
+        for (sort, n) in &lifted {
             let _ = writeln!(r, "- {sort}: {n}");
         }
         r.push('\n');

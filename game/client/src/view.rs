@@ -125,7 +125,7 @@ const THROW_LEAST: f64 = 0.1;
 /// Metres over which it is a seat put elsewhere: a cut.
 const THROW_MOST: f64 = 1.5;
 
-/// A tick's move of a seat across its floor beyond its speed, in her piece's space (ADR 0279).
+/// A tick's move of a seat beyond its speed, in her piece's space (ADR 0279).
 pub fn throw(then: &Seen, now: &Seen, seat: usize) -> DVec3 {
     let (a, b) = (&then.seats[seat], &now.seats[seat]);
     let out = a.body == PlayerBody::Out || b.body == PlayerBody::Out;
@@ -133,10 +133,12 @@ pub fn throw(then: &Seen, now: &Seen, seat: usize) -> DVec3 {
         return DVec3::ZERO;
     }
     let moved = b.feet - a.feet;
+    // Afloat over a rail or a deck's edge it is set on top at once, up to a metre higher (ADR 0375).
+    let swims = a.body == PlayerBody::Swimming || b.body == PlayerBody::Swimming;
     // Beyond the speed it had or the speed it has: a shove gives its own after the tick's move.
     let beyond = |speed: sim::Vec3| {
         let off = Faces::to_frame(b.up) * (moved - speed * sim::ticks::Ticks::SECONDS_PER_TICK);
-        sim::Vec3::new(off.x, 0.0, off.z)
+        sim::Vec3::new(off.x, if swims { off.y } else { 0.0 }, off.z)
     };
     let (had, has) = (beyond(a.vel), beyond(b.vel));
     let off = if had.length() < has.length() {
@@ -655,6 +657,16 @@ mod tests {
         assert_eq!(throw(&stood, &moved(far, sim::Vec3::ZERO), 0), DVec3::ZERO);
         let up = sim::Vec3::new(0.0, 0.3, 0.0);
         assert_eq!(throw(&stood, &moved(up, sim::Vec3::ZERO), 0), DVec3::ZERO);
+        // Afloat, it is set on what it swims over: up and down count, but for its own rise.
+        let mut afloat = moved(up, sim::Vec3::ZERO);
+        afloat.seats[0].body = PlayerBody::Swimming;
+        let lifted = throw(&stood, &afloat, 0);
+        assert!(
+            (lifted - DVec3::new(0.0, 0.3, 0.0)).length() < 1e-9,
+            "{lifted}"
+        );
+        afloat.seats[0].vel = sim::Vec3::new(0.0, 9.0, 0.0);
+        assert_eq!(throw(&stood, &afloat, 0), DVec3::ZERO);
         let mut carried = moved(side, sim::Vec3::ZERO);
         carried.seats[0].carried = true;
         assert_eq!(throw(&stood, &carried, 0), DVec3::ZERO);

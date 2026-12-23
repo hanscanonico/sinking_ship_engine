@@ -12,8 +12,12 @@ A seat is thrown by what a tick moves it beyond its own way, the way its speed g
 way cut short by a wall, or turned along one, is not thrown however fast the seat went (a
 shoved seat stopped by a wall; ADR 0324).
 It is measured across the floor the seat stands by, on her side too, and a climb is allowed its
-stride at a walk (ADR 0366: counts from before it are not comparable). A move up or down is not
-counted.
+stride at a walk (ADR 0366: counts from before it are not comparable).
+
+A seat is lifted by a tick that moves it up or down by over a step (0.35 m) beyond its speed, a
+climb and what a stair gives it left out (ADR 0375): counted by its sort under "Seats lifted" in
+`report.md`. All are swimmers set on what they swim over, about one a match; what is drawn
+eases after them, so the count is of what the sim does, not of what is seen.
 
 A thrown finding says what to sort a whole run by, in `soak-out/report.json`: how far beyond
 its speed, its body before and after (`Swimming to Swimming`), the nearest seat (under 1.2 m:
