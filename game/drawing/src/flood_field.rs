@@ -441,8 +441,16 @@ impl FloodField {
                 let share = want * flow(mouth) / flows / open.len().max(1) as f64;
                 let each = share.min(RISE_MOST * spent);
                 left -= each * open.len() as f64;
-                let foot = (now.level(mouth.other) - now.up.y * mouth.foot) as f32;
-                pour_in(pool, &open, mouth.way, each as f32, foot, spent as f32);
+                let foot = (now.up.y * mouth.foot) as f32;
+                let level = now.level(mouth.other) as f32;
+                pour_in(
+                    pool,
+                    &open,
+                    mouth.way,
+                    each as f32,
+                    [level, foot],
+                    spent as f32,
+                );
             }
         }
 
@@ -465,7 +473,7 @@ impl FloodField {
                 .collect();
             let share = flow * spent / (open.len().max(1) as f64 * GRID * GRID);
             let each = share.clamp(STEPS_WET * spent, STEPS_SOAK * spent);
-            pour_in(pool, &open, [0.0; 2], each as f32, 0.1, spent as f32);
+            pour_in(pool, &open, [0.0; 2], each as f32, [0.0; 2], spent as f32);
         }
 
         for mouth in self.mouths.iter().filter(|mouth| mouth.deck == index) {
@@ -596,9 +604,21 @@ impl FloodField {
             if deep <= FILM {
                 continue;
             }
-            let pushed = was - G * dt * (there.max(foot) - here.max(foot)) / DX;
-            let drag = dt * G * ROUGHNESS * ROUGHNESS * pushed.abs() / (deep * deep.cbrt());
-            let mut u = (pushed / (1.0 + drag)).clamp(-FASTEST, FASTEST);
+            // West and north of a column are its neighbour's faces.
+            let before = |deck: &Deck, at: usize| {
+                at.checked_sub(if link.axis == 0 { 1 } else { deck.along })
+            };
+            let ways = |pool: &Pool, face: Option<usize>| {
+                let speeds = if link.axis == 0 { &pool.u } else { &pool.v };
+                face.and_then(|face| speeds.get(face)).copied()
+            };
+            let came = if was > 0.0 {
+                ways(pa, before(da, from))
+            } else {
+                ways(pb, Some(to))
+            };
+            let slope = (there.max(foot) - here.max(foot)) / DX;
+            let mut u = through(was, came.unwrap_or(0.0), slope, deep, dt);
             let give = if u > 0.0 { pa.h[from] } else { pb.h[to] };
             let mut moved = u * deep * dt / DX;
             if moved.abs() > give * 0.8 {
@@ -619,13 +639,7 @@ impl FloodField {
                 (pa, da, from)
             };
             let hold = (moved.abs() * 6.0 / pool.h[at].max(0.02)).min(0.5);
-            let on = if link.axis == 0 { 1 } else { deck.along };
-            // West and north of a column are its neighbour's faces.
-            let face = if u > 0.0 {
-                Some(at)
-            } else {
-                at.checked_sub(on)
-            };
+            let face = if u > 0.0 { Some(at) } else { before(deck, at) };
             let speeds = if link.axis == 0 {
                 &mut pool.u
             } else {
@@ -726,6 +740,15 @@ impl FloodField {
     }
 }
 
+/// A doorway's next speed: `came`, the speed of what comes up to it, `slope`, its face's.
+fn through(was: f32, came: f32, slope: f32, deep: f32, dt: f32) -> f32 {
+    // Slower water taken along slows it: without this a doorway is a pump.
+    let taken = was.abs() * (was - came) / DX;
+    let pushed = was - dt * (G * slope + taken);
+    let drag = dt * G * ROUGHNESS * ROUGHNESS * pushed.abs() / (deep * deep.cbrt());
+    (pushed / (1.0 + drag)).clamp(-FASTEST, FASTEST)
+}
+
 /// Water down a stairwell comes in at the stair's head and runs down its steps.
 fn from_the_head(deck: &Deck, columns: &mut Vec<usize>) -> bool {
     let step = |at: &usize| deck.stair(*at).then(|| deck.columns[*at].bed);
@@ -789,14 +812,23 @@ fn draw_off(pool: &mut Pool, deck: &Deck, mouth: &Mouth, spent: f32) {
     }
 }
 
-/// `head`: metres of water over the opening's foot outside it.
-fn pour_in(pool: &mut Pool, open: &[usize], way: [f32; 2], each: f32, head: f32, spent: f32) {
+/// From water standing at `level` outside, over an opening's `foot`: elevations.
+fn pour_in(
+    pool: &mut Pool,
+    open: &[usize],
+    way: [f32; 2],
+    each: f32,
+    [level, foot]: [f32; 2],
+    spent: f32,
+) {
     if each <= 0.0 {
         return;
     }
     let white = (each / (spent * 0.25)).min(1.0);
     for &at in open {
         pool.h[at] += each;
+        // Water already standing there holds it back: only the drop onto its face drives it.
+        let head = level - foot.max(pool.face(at));
         let speed = (2.0 * G * head.clamp(0.05, 1.5)).sqrt().min(4.0);
         let hold = (each / pool.h[at].max(0.01)).clamp(0.0, 0.6);
         if way[0] != 0.0 {
@@ -862,6 +894,20 @@ fn holes_of(structure: &ShipStructure, decks: &[Deck], index: usize) -> Vec<Hole
 mod tests {
     use super::*;
     use crate::flood_plan::Column;
+
+    #[test]
+    fn a_doorway_runs_no_faster_than_the_drop_over_it_pays_for() {
+        for way in [1.0, -1.0] {
+            let (came, drop) = (0.8, 0.1);
+            let mut speed = 0.0;
+            for _ in 0..1200 {
+                speed = through(speed, way * came, -way * drop / DX, 1.0, 1.0 / 120.0);
+            }
+            let paid = (came * came + 2.0 * G * drop).sqrt();
+            assert!(speed * way > came, "{speed} from {came}");
+            assert!(speed * way < paid * 1.05, "{speed} over {paid}");
+        }
+    }
 
     #[test]
     fn a_fall_whitens_the_water_it_lands_in_and_no_dry_floor() {
