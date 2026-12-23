@@ -954,7 +954,18 @@ describe_fields!(crate::ship_layout::ShipLayout {
     ",Spawns=" => spawns,
     ",Structure=" => structure,
     ",WhiteAbove=" => white_above,
+} newer: {
+    ",Lifts=" => lifts,
 } unhashed: resource_name);
+
+describe_fields!(crate::ship_lift::ShipLift {
+    "Ahead=" => ahead,
+    ",From=" => from,
+    ",GateHeight=" => gate_height,
+    ",Landings=" => landings,
+    ",Name=" => name,
+    ",To=" => to,
+});
 
 describe_fields!(crate::sink_scenario::SinkScenario {
     "BakeCap=" => bake_cap,

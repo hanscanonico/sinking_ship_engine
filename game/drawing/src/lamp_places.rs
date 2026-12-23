@@ -31,6 +31,8 @@ pub const REACH: f64 = 3.2;
 pub const ON_WALL: f64 = 2.0;
 pub(crate) const WALL_CLEAR: f64 = 0.12;
 pub(crate) const WALL_THICK: f64 = 0.5;
+/// Metres of wall round a lift's shaft, its front's the thickest.
+const SHAFT_WALL: f64 = 0.25;
 
 const SHARES: [f64; 5] = [0.0, 0.5, -0.5, 0.8, -0.8];
 
@@ -177,7 +179,12 @@ pub fn all(
     let down = along(room.area.size.y);
     let mut lamps = Vec::new();
     if across * down == 1 {
-        lamps.push(of(layout, room, cells, overhead));
+        if let Some(shaft) = shaft_at(layout, room.area.get_center(), overhead) {
+            lamps = fore_and_aft_of(shaft, layout, room, cells, overhead);
+        }
+        if lamps.is_empty() {
+            lamps.push(of(layout, room, cells, overhead));
+        }
         return lamps;
     }
 
@@ -199,7 +206,7 @@ pub fn all(
                         square.y * (j as f64 + 0.5 + sy),
                     );
                 let deckhead = deckhead_leaving(layout, at, floor, headroom(room), overhead);
-                if deckhead.is_nan() {
+                if deckhead.is_nan() || shaft_at(layout, at, overhead).is_some() {
                     continue;
                 }
 
@@ -232,6 +239,44 @@ pub fn all(
     }
 
     lamps
+}
+
+fn shafts(layout: &ShipLayout) -> Vec<Rect2> {
+    let walled = |car: usize| layout.blockers[car].area.grow(SHAFT_WALL);
+    layout.cars().into_iter().map(walled).collect()
+}
+
+fn shaft_at(layout: &ShipLayout, point: Vec2, overhead: Option<&Overhead>) -> Option<Rect2> {
+    let holds = |shaft: &Rect2| shaft.has_point(point);
+    match overhead {
+        Some(over) => over.shafts.iter().copied().find(holds),
+        None => shafts(layout).into_iter().find(holds),
+    }
+}
+
+/// Under the deckheads before and behind a lift's shaft that takes up a room's middle.
+fn fore_and_aft_of(
+    shaft: Rect2,
+    layout: &ShipLayout,
+    room: &ShipRoom,
+    cells: Option<&CellMap>,
+    overhead: Option<&Overhead>,
+) -> Vec<Hung> {
+    let floor = room.floor_height;
+    let ways = [
+        room.area.position.x + shaft.position.x,
+        shaft.end().x + room.area.end().x,
+    ];
+    let hung = |ends: f64| {
+        let at = Vec2::new(ends * 0.5, room.area.get_center().y);
+        let deckhead = deckhead_leaving(layout, at, floor, headroom(room), overhead);
+        // NaN is under no deck.
+        (deckhead - floor <= REACH).then(|| {
+            let globe = lived(layout, cells, Vec3::new(at.x, floor + BARE, at.y));
+            under(at, deckhead, globe)
+        })
+    };
+    ways.into_iter().filter_map(hung).collect()
 }
 
 fn lived(layout: &ShipLayout, cells: Option<&CellMap>, point: Vec3) -> bool {
@@ -282,6 +327,8 @@ fn under(middle: Vec2, deckhead: f64, globe: bool) -> Hung {
 pub struct Overhead {
     platforms: SpatialIndex,
     blockers: SpatialIndex,
+    /// Her lifts' shafts with the walls round them.
+    shafts: Vec<Rect2>,
 }
 
 impl Overhead {
@@ -310,6 +357,7 @@ impl Overhead {
         Overhead {
             platforms,
             blockers,
+            shafts: shafts(layout),
         }
     }
 

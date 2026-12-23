@@ -8,6 +8,7 @@ use crate::match_config::MatchConfig;
 use crate::room_burst::RoomBurst;
 use crate::seed_streams::SeedStreams;
 use crate::ship_layout::ShipLayout;
+use crate::ship_lift::{LiftPose, ShipLift};
 use crate::ship_pose::ShipPose;
 use crate::sim_event::SimEvent;
 use crate::sim_math::SimMath;
@@ -120,6 +121,8 @@ pub struct SinkSchedule {
     /// In the timeline's order.
     bursts: Vec<RoomBurst>,
     aground_tick: i32,
+    /// Each with the tick its power is gone for good.
+    lifts: Vec<(ShipLift, i32)>,
     /// The C# subclasses' overrides; None for the match's own.
     hooks: Option<Arc<dyn SinkScheduleHooks>>,
     /// Never match state; a `Mutex` so poses are asked through the shared `&self`, by the sim alone.
@@ -287,6 +290,7 @@ impl SinkSchedule {
             falls: Vec::new(),
             bursts: Vec::new(),
             aground_tick: -1,
+            lifts: Vec::new(),
             hooks: None,
             cache: Mutex::new(PoseCache::default()),
         };
@@ -543,6 +547,7 @@ impl SinkSchedule {
             ),
         };
         schedule.place_falls(&config.ship, config.rules.railing_height, &config.grid());
+        schedule.place_lifts(&config.ship);
         schedule
     }
 
@@ -583,6 +588,39 @@ impl SinkSchedule {
                 self.events.push(Scheduled::new(&failing, fall.lands_at));
             }
         }
+    }
+
+    /// When each lift stops for good, looked for a second at a time.
+    fn place_lifts(&mut self, layout: &ShipLayout) {
+        let mut placed: Vec<(ShipLift, i32)> = Vec::new();
+        let mut shafts = Vec::new();
+        for lift in &layout.lifts {
+            let car = layout.car_of(lift);
+            shafts.push(car.map(|car| layout.blockers[car].area.get_center()));
+            placed.push((lift.clone(), ShipLift::NEVER));
+        }
+
+        let mut tick = SimMath::max_i32(self.hit_tick, 0);
+        while tick <= self.end_tick() && placed.iter().any(|lift| lift.1 == ShipLift::NEVER) {
+            let pose = self.posed(tick);
+            for ((lift, fails), shaft) in placed.iter_mut().zip(&shafts) {
+                let runs = shaft.is_some_and(|shaft| lift.runs(&pose, shaft));
+                if *fails == ShipLift::NEVER && !runs {
+                    *fails = tick;
+                }
+            }
+
+            tick += Ticks::RATE;
+        }
+
+        self.lifts = placed;
+    }
+
+    fn lifts_at(&self, tick: i32) -> Vec<LiftPose> {
+        self.lifts
+            .iter()
+            .map(|(lift, fails)| lift.pose_at(tick, *fails))
+            .collect()
     }
 
     fn fall_of(
@@ -716,11 +754,13 @@ impl SinkSchedule {
         if let Some(baked) = &self.baked {
             let mut physical = self.physical(&baked.timeline, tick);
             self.happened(&mut physical, tick);
+            physical.lifts = self.lifts_at(tick);
             physical.share_with_pieces();
             return physical;
         }
 
         let mut pose = self.keyframed(tick);
+        pose.lifts = self.lifts_at(tick);
         if self.dry_cells.is_some() {
             self.dry(&mut pose);
         }

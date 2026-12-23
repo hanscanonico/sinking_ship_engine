@@ -45,6 +45,8 @@ pub enum CueKind {
     /// A room under pressure, before it bursts.
     Strain,
     Burst,
+    /// A lift's gate starting open or shut, on metal; its doors of oak, on wood.
+    Gate,
 }
 
 impl CueKind {
@@ -84,6 +86,7 @@ impl CueKind {
             CueKind::Gull => "Gull",
             CueKind::Strain => "Strain",
             CueKind::Burst => "Burst",
+            CueKind::Gate => "Gate",
         }
     }
 }

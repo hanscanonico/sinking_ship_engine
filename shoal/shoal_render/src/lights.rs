@@ -166,6 +166,27 @@ pub(crate) fn face_rect(slot: usize, face: usize) -> (u32, u32, u32) {
     )
 }
 
+/// The `near` lights that keep a shadow, each with the first lit from its place: they share one.
+fn shadow_casters(
+    lights: &[LocalLight],
+    near: impl Iterator<Item = usize>,
+    most: usize,
+) -> Vec<(usize, usize)> {
+    let mut first = HashMap::new();
+    let mut casting = Vec::new();
+    for i in near.filter(|&i| lights[i].shadow.is_some()) {
+        let place = lights[i].position.extend(lights[i].range);
+        let place = place.to_array().map(f32::to_bits);
+        if first.len() < most {
+            first.entry(place).or_insert(i);
+        }
+        if let Some(&caster) = first.get(&place) {
+            casting.push((i, caster));
+        }
+    }
+    casting
+}
+
 #[derive(Clone, Copy, Debug)]
 struct SlotState {
     id: u64,
@@ -397,7 +418,7 @@ impl LightsGpu {
             bodies: Vec::new(),
             frame_no: 0,
             face_budget: 36,
-            max_shadowed: 32,
+            max_shadowed: SHADOW_SLOTS,
             shadow_distance: 14.0,
         }
     }
@@ -455,12 +476,14 @@ impl LightsGpu {
 
         // Shadow slots: the nearest shadowed lights within reach keep or get one.
         let reach2 = self.shadow_distance * self.shadow_distance;
-        let wanted: Vec<usize> = visible
-            .iter()
-            .filter(|(d2, i)| allots && *d2 <= reach2 && self.lights[*i].shadow.is_some())
-            .map(|(_, i)| *i)
-            .take(self.max_shadowed.min(SHADOW_SLOTS))
-            .collect();
+        let casting = |most: usize, reach2: f32| {
+            let near = (visible.iter()).filter(|(d2, _)| *d2 <= reach2);
+            shadow_casters(&self.lights, near.map(|(_, i)| *i), most)
+        };
+        let wanted = match allots {
+            true => casting(self.max_shadowed.min(SHADOW_SLOTS), reach2),
+            false => Vec::new(),
+        };
         let by_id: HashMap<u64, usize> = self
             .slots
             .iter()
@@ -469,7 +492,7 @@ impl LightsGpu {
             .collect();
         let mut slot_of: HashMap<usize, usize> = HashMap::new();
         let mut needs_slot = Vec::new();
-        for &i in &wanted {
+        for &(i, _) in wanted.iter().filter(|(i, caster)| i == caster) {
             match by_id.get(&self.lights[i].id) {
                 Some(&s) => {
                     slot_of.insert(i, s);
@@ -478,9 +501,8 @@ impl LightsGpu {
             }
         }
         if !allots {
-            for &(_, i) in &visible {
-                let slot = by_id.get(&self.lights[i].id);
-                if let Some(&s) = slot.filter(|_| self.lights[i].shadow.is_some()) {
+            for (i, caster) in casting(usize::MAX, f32::INFINITY) {
+                if let Some(&s) = by_id.get(&self.lights[caster].id) {
                     slot_of.insert(i, s);
                 }
             }
@@ -512,8 +534,14 @@ impl LightsGpu {
         let mut faces = Vec::new();
         let budget = self.face_budget.min(MAX_FACES_PER_FRAME) / 6;
         let mut drawn_now = 0;
-        for &i in &wanted {
-            let Some(&s) = slot_of.get(&i) else { continue };
+        for &(i, caster) in &wanted {
+            let Some(&s) = slot_of.get(&caster) else {
+                continue;
+            };
+            if i != caster {
+                slot_of.insert(i, s);
+                continue;
+            }
             let l = self.lights[i];
             let sh = l.shadow.expect("shadowed");
             let st = self.slots[s].as_mut().expect("slot");
@@ -734,6 +762,40 @@ mod tests {
             let depth = fr / (fr - n) - n * fr / ((fr - n) * dist);
             assert!((depth - ndc.z).abs() < 1e-4);
         }
+    }
+
+    #[test]
+    fn two_lights_of_one_lamp_share_its_shadow() {
+        let light = |id, x: f32, shadowed: bool| LocalLight {
+            id,
+            kind: LightKind::Point,
+            position: Vec3::X * x,
+            direction: Vec3::NEG_Y,
+            color: Vec3::ONE,
+            intensity: 1.0,
+            range: 6.0,
+            radius: 0.1,
+            shadow: shadowed.then_some(LightShadow {
+                frame: Quat::IDENTITY,
+                version: 1,
+            }),
+            layers: 1,
+            bounces: true,
+        };
+        let lights = [
+            light(0, 1.0, true),
+            light(1, 1.0, true),
+            light(2, 2.0, false),
+            light(3, 3.0, true),
+            light(4, 4.0, true),
+            light(5, 3.0, true),
+        ];
+        assert_eq!(
+            shadow_casters(&lights, 0..lights.len(), 2),
+            [(0, 0), (1, 0), (3, 3), (5, 3)],
+            "two places' shadows, each for every light there"
+        );
+        assert!(shadow_casters(&lights, 0..lights.len(), 0).is_empty());
     }
 
     #[test]

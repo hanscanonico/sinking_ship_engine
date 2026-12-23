@@ -117,6 +117,8 @@ mod intents;
 mod jump;
 #[path = "lifebuoys.rs"]
 mod lifebuoys;
+#[path = "lifts.rs"]
+mod lifts;
 #[path = "loose_furniture.rs"]
 mod loose_furniture;
 #[path = "match_choices.rs"]

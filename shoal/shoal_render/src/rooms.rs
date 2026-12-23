@@ -26,6 +26,8 @@ pub struct RoomLight {
     pub half: Vec3,
     /// Walls, floor and deckhead by their areas.
     pub albedo: f32,
+    /// Shut off from the boxes it stands in: what it holds is in it, the first given winning.
+    pub apart: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -177,6 +179,12 @@ fn room_of(to_box: &[Mat4], rooms: &[RoomLight], p: Vec3, margin: f32) -> Option
     let mut best: Option<(usize, (f32, f32))> = None;
     for (index, room) in rooms.iter().enumerate() {
         let (depth, over) = depth_in(&to_box[index], room.half, p);
+        if room.apart {
+            if depth > -IN_BY {
+                return Some(index);
+            }
+            continue;
+        }
         let held = (depth + margin, over);
         if held.0 > 0.0 && best.is_none_or(|(_, b)| before(held, b, margin)) {
             best = Some((index, held));
@@ -221,7 +229,7 @@ pub(crate) fn pack(
                 to_box.row(1).into(),
                 to_box.row(2).into(),
             ],
-            half: room.half.extend(0.0).into(),
+            half: room.half.extend(f32::from(room.apart)).into(),
             span: [first as u32, (next - first) as u32, 0, 0],
             bounce: lins.rooms[index].packed(),
         };
@@ -402,6 +410,7 @@ mod tests {
             place: Mat4::from_translation(at),
             half,
             albedo: 0.5,
+            apart: false,
         }
     }
 
@@ -709,6 +718,30 @@ mod tests {
         let to_box: Vec<Mat4> = rooms.iter().map(|r| r.place.inverse()).collect();
         let at = |p: Vec3| room_of(&to_box, &rooms, p, 0.3);
         assert_eq!(at(Vec3::new(2.9, 2.7, 0.0)), Some(1));
+    }
+
+    /// A lift's shaft up through a hall, its car in it (ADR 0392).
+    #[test]
+    fn what_stands_in_a_box_apart_is_in_no_other_and_nothing_outside_it_is() {
+        let apart = |at, half| RoomLight {
+            apart: true,
+            ..room(at, half)
+        };
+        let car = apart(Vec3::new(0.0, 3.0, 0.0), Vec3::new(0.9, 1.1, 0.9));
+        let shaft = apart(Vec3::new(0.0, 5.0, 0.0), Vec3::new(1.0, 5.0, 1.0));
+        let hall = room(Vec3::new(0.0, 5.2, 0.0), Vec3::new(6.0, 1.2, 6.0));
+        let rooms = [car, shaft, hall];
+        let to_box: Vec<Mat4> = rooms.iter().map(|r| r.place.inverse()).collect();
+        let at = |p: Vec3| room_of(&to_box, &rooms, p, 0.3);
+        assert_eq!(at(Vec3::new(0.0, 5.0, 0.0)), Some(1), "over its car");
+        assert_eq!(at(Vec3::new(0.0, 3.9, 0.0)), Some(0), "in its car");
+        assert_eq!(at(Vec3::new(0.96, 3.0, 0.0)), Some(1), "beside its car");
+        assert_eq!(at(Vec3::new(1.2, 5.0, 0.0)), Some(2), "its wall's far face");
+        assert_eq!(at(Vec3::new(1.2, 2.0, 0.0)), None, "under the hall");
+        assert_eq!(
+            pack(&rooms, &[], &[], &noon()).rooms.map(|r| r.half[3])[..3],
+            [1.0, 1.0, 0.0]
+        );
     }
 
     /// Else float noise hands a wall lamp's light to one room, then the other: a wall blinking.

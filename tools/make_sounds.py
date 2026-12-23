@@ -1,4 +1,4 @@
-"""A heart, glass, gulls, her dynamos and her straining plates: synthesised, the same bytes on every run.
+"""A heart, glass, gulls, dynamos, straining plates and her lifts: synthesised, the same bytes on every run.
 
     python tools/make_sounds.py          # writes them into assets/audio (numpy)
 
@@ -165,6 +165,75 @@ def strain(at):
     write(f"ship/strain_{at}", np.tanh(out) * np.clip((1.5 - t) / 0.05, 0, 1))
 
 
+def ring(rng, length, modes, decay):
+    """Iron struck: its modes, the higher the sooner gone."""
+    t = seconds(length)
+    return sum(
+        np.sin(2 * np.pi * hz * t + rng.uniform(0, 6.28))
+        * np.exp(-t * decay * (hz / modes[0]) ** 0.5)
+        for hz in modes
+    ) / len(modes)
+
+
+def gate(at):
+    """A lift's iron gate run along its track, its bars rattling, and home against its post."""
+    rng = np.random.default_rng(1912 + at)
+    length, home = 1.35, 0.93
+    t = seconds(length)
+    run = np.clip(t / 0.12, 0, 1) * np.clip((home - t) / 0.06, 0, 1)
+    wheels = 0.6 + 0.4 * np.sin(2 * np.pi * (21 + 3 * at) * t + 1.5 * np.sin(2 * np.pi * 3 * t))
+    out = 0.42 * round_noise(rng, len(t), 140, 900, -3) * run * wheels
+    for when in np.sort(rng.uniform(0.04, home - 0.05, 26)):
+        bars = rng.uniform(1_100, 3_000) * np.array([1.0, 1.62, 2.41])
+        strike(out, when, rng.uniform(0.1, 0.38) * ring(rng, 0.09, bars, 55))
+    post = np.array([410, 1_040, 1_870, 2_950, 4_300]) * (1 + 0.04 * at)
+    strike(out, home, 1.5 * ring(rng, 0.4, post, 16))
+    knock = seconds(0.12)
+    strike(out, home, 1.1 * np.sin(2 * np.pi * 118 * knock) * np.exp(-knock * 42))
+    write(f"ship/gate_{at}", np.tanh(1.2 * out) * np.clip((length - t) / 0.06, 0, 1))
+
+
+def lift_door(at):
+    """A lift's oak doors: the latch, the hinges, and the leaf fetching up softly."""
+    rng = np.random.default_rng(1911 + at)
+    t = seconds(1.2)
+    out = np.zeros(len(t))
+    strike(out, 0.02, 0.5 * ring(rng, 0.06, np.array([1_650, 2_900, 4_700]), 90))
+    turn = np.cumsum((210 + 40 * at) * (1 + 0.12 * np.sin(2 * np.pi * 1.7 * t))) / RATE
+    hinge = sum(np.sin(2 * np.pi * n * turn) / n for n in range(1, 9))
+    grip = np.interp(t, t[::1_600], rng.uniform(0, 1, len(t[::1_600]))) ** 3
+    out += 0.12 * hinge * grip * np.sin(np.pi * np.clip(t / 0.9, 0, 1))
+    knock = seconds(0.2)
+    leaf = sum(np.sin(2 * np.pi * hz * knock) * np.exp(-knock * hz / 5) for hz in (92, 171, 260))
+    strike(
+        out, 0.9, 0.7 * leaf + 0.15 * round_noise(rng, len(knock), 90, 1_200) * np.exp(-knock * 60)
+    )
+    write(f"ship/lift_door_{at}", out * np.clip((1.2 - t) / 0.05, 0, 1))
+
+
+def lift():
+    """A car under way: its winding engine's whine, its worm's grumble, its shoes on their rails."""
+    rng = np.random.default_rng(1910)
+    length = 4.0
+    t = seconds(length)
+    # Whole turns in the loop, so that it meets itself.
+    turns, slots = 13.25, 371.0
+    whine = sum(
+        k**-1.6 * np.sin(2 * np.pi * k * slots * t + rng.uniform(0, 6.28)) for k in range(1, 6)
+    )
+    whine *= 1 + 0.3 * np.sin(2 * np.pi * turns * t)
+    worm = sum(
+        np.sin(2 * np.pi * k * 2 * turns * t + rng.uniform(0, 6.28)) / k for k in range(1, 9)
+    )
+    out = 0.13 * whine + 0.24 * worm + 0.34 * round_noise(rng, len(t), 45, 260, -3)
+    shoes = 1 + 0.5 * np.sin(2 * np.pi * 0.75 * t)
+    out += 0.06 * round_noise(rng, len(t), 900, 4_200, -4) * shoes
+    for joint in (0.85, 2.9):
+        knock = seconds(0.09)
+        strike(out, joint, 0.35 * np.sin(2 * np.pi * 96 * knock) * np.exp(-knock * 50))
+    write("ship/lift", out)
+
+
 if __name__ == "__main__":
     heart()
     for pane in range(3):
@@ -174,3 +243,8 @@ if __name__ == "__main__":
     power()
     for plate in range(3):
         strain(plate)
+    for run in range(3):
+        gate(run)
+    for leaf in range(2):
+        lift_door(leaf)
+    lift()

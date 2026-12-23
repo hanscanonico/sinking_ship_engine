@@ -49,6 +49,8 @@ SETS = {
     # The Unity port packed it plain at a fifth of its swing: a wash with no figure under the
     # mahogany and oak tints. Here the scan's grain and its mouldings' shade are kept.
     "panelling": ("wooden_panels", 2048, {"plain": (0.86, 0.55, 1.0), "matte": True}),
+    # Carved oak's figure, up the picture, whole: its wood's colour is the material's tint.
+    "oak": ("oak_veneer_01", 1024, {"plain": (0.8, 1.0, 1.0), "matte": True}),
 }
 
 

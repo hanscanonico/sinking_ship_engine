@@ -50,6 +50,7 @@ impl Daylight {
                 place: *on * Mat4::from_translation((room.min + room.max) * 0.5),
                 half: (room.max - room.min) * 0.5,
                 albedo: room.albedo,
+                apart: room.apart,
             })
             .collect();
         let apertures = openings

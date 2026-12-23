@@ -177,7 +177,10 @@ pub fn doorways(layout: &ShipLayout) -> Vec<Doorway> {
             let middle = (from + to) * 0.5;
             let across = (doorway.low + doorway.high) * 0.5;
             let centre = doorway.point(middle, across, doorway.sill);
-            if !floored(layout, Vec2::new(centre.x, centre.z), doorway.sill) {
+            let at = Vec2::new(centre.x, centre.z);
+            if !floored(layout, at, doorway.sill)
+                || crate::lift_look::is_gate(layout, at, doorway.sill)
+            {
                 continue;
             }
 

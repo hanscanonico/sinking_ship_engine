@@ -5,6 +5,7 @@ use crate::ai::bot_floor_way::BotFloorWay;
 use crate::ai::bot_floors::BotFloors;
 use crate::ai::bot_footing::{BotFooting, Margin};
 use crate::ai::bot_headway::BotHeadway;
+use crate::ai::bot_lifts::BotLifts;
 use crate::ai::bot_pacing::BotPacing;
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::bot_props::BotProps;
@@ -657,7 +658,9 @@ impl BotBrain {
             steer.heedless = self.lapse_heedless;
         }
 
-        if self.mounts(&mut steer, seen, me, now_pos, pose) {
+        if self.leaves_a_lift(&mut steer, me, mark, now_pos, pose)
+            || self.mounts(&mut steer, seen, me, now_pos, pose)
+        {
             return steer;
         }
 
@@ -691,6 +694,28 @@ impl BotBrain {
         let edge_from = self.edge_from;
         self.keep_off_edges(&mut steer, me, mark, edge_from, pose);
         steer
+    }
+
+    /// Not while its target is in the car with it: there it fights.
+    fn leaves_a_lift(
+        &self,
+        steer: &mut Steer,
+        me: &Snapshot,
+        mark: Option<&Snapshot>,
+        now_pos: Vec3,
+        pose: &Arc<ShipPose>,
+    ) -> bool {
+        let surfaces = self.surfaces.borrow();
+        let on = snap::int(me, "surface");
+        let Some(way) = BotLifts::way_out(&surfaces, pose, on, now_pos) else {
+            return false;
+        };
+        if mark.is_some_and(|mark| snap::surface_on(mark, self.piece()) == on) {
+            return false;
+        }
+
+        steer.move_ = way;
+        true
     }
 
     /// Of its way, tried in turn when it does not move: to either side, then back.
@@ -2170,6 +2195,25 @@ impl BotBrain {
             let mark_vel = snap::vec3(seen_mark, "vel");
             let ahead = self.lead * self.profile.reaction_ticks as f64 * Ticks::SECONDS_PER_TICK;
             mark_pos = mark_pos + (Vec3::new(mark_vel.x, 0.0, mark_vel.z) * ahead);
+        }
+
+        let waits_at = BotLifts::waits_at(
+            &self.surfaces.borrow(),
+            pose,
+            (
+                snap::int(me, "surface"),
+                snap::surface_on(seen_mark, self.piece()),
+            ),
+            my_pos,
+            self.rules.body_radius * 2.0,
+        );
+        if let Some(gate) = waits_at {
+            if flat(my_pos, gate) < self.rules.body_radius {
+                steer.watch = Vec2::new(mark_pos.x - my_pos.x, mark_pos.z - my_pos.z);
+                return;
+            }
+
+            mark_pos = gate;
         }
 
         let at = self.footing.borrow().approach(my_pos, mark_pos, pose);

@@ -157,7 +157,13 @@ impl Faces {
             ));
         }
 
-        for blocker in layout.blockers.iter().filter(|b| b.is_solid()) {
+        // Rolled over, a lift's shaft is an empty one: its car stands wherever her power left it.
+        let cars = layout.cars();
+        for (index, blocker) in layout.blockers.iter().enumerate() {
+            if !blocker.is_solid() || cars.contains(&index) {
+                continue;
+            }
+
             let mut area = blocker.area;
             if blocker.shape == BlockerShape::Cylinder {
                 area = Rect2::new(

@@ -1,5 +1,6 @@
 //! Each room's lining, kept once worked out: a builder's closures hold it behind a mutex.
 
+use crate::lift_look::{self, Shaft};
 use crate::paint::{Lining, ShipPaint};
 use crate::public_fittings::{self, Style};
 use crate::room_kind::RoomKind;
@@ -69,6 +70,9 @@ pub const TANK: Lining = Lining::new(
     None,
 );
 
+/// A lift's shaft, seen through its gates.
+pub const SHAFT: Lining = BARE;
+
 const fn plain(wall: ShipPaint, floor: ShipPaint, overhead: ShipPaint) -> Lining {
     Lining::new(wall, floor, overhead, None)
 }
@@ -81,7 +85,11 @@ pub struct RoomLining {
     heads: Vec<f64>,
     /// Per room and kind of cell: her drawing asks it of every face it paints inside her.
     linings: Vec<Option<Lining>>,
+    shafts: Vec<Shaft>,
 }
+
+/// `room_at`'s answer in a lift's shaft, whatever rooms it passes.
+const IN_SHAFT: i32 = -2;
 
 impl RoomLining {
     /// Doorways, given, tell a narrow room a passage or a cuddy.
@@ -95,6 +103,7 @@ impl RoomLining {
             kinds: room_kinds::of(&layout, doorways),
             heads: vec![f64::NAN; rooms],
             linings: vec![None; rooms * CellKind::COUNT as usize],
+            shafts: lift_look::shafts(&layout).into_iter().flatten().collect(),
             layout,
         }
     }
@@ -105,6 +114,9 @@ impl RoomLining {
 
     /// Of the rooms holding it under their deckhead, the one with the highest floor; else -1.
     pub fn room_at(&mut self, ship_point: Vec3) -> i32 {
+        if self.shafts.iter().any(|shaft| shaft.holds(ship_point)) {
+            return IN_SHAFT;
+        }
         let room = self.index.room_around(ship_point, REACH);
         if room == -1 || ship_point.y > self.head(room as usize) + REACH {
             return -1;
@@ -119,6 +131,9 @@ impl RoomLining {
 
     /// The cell's own for -1, no room (Unity's `In`).
     pub fn in_room(&mut self, room: i32, cell: CellKind) -> Lining {
+        if room == IN_SHAFT {
+            return SHAFT;
+        }
         if room == -1 {
             return of_cell(cell);
         }
@@ -159,7 +174,7 @@ impl RoomLining {
 
     /// NaN where there is no dado, or for -1, no room.
     pub(crate) fn dado_in(&mut self, room: i32, cell: CellKind) -> f64 {
-        if room == -1 || self.in_room(room, cell).dado.is_none() {
+        if room < 0 || self.in_room(room, cell).dado.is_none() {
             return f64::NAN;
         }
         self.layout.rooms[room as usize].floor_height + DADO_HEIGHT

@@ -29,6 +29,7 @@ FINISHES = {
     "Opal": dict(color=(0.92, 0.90, 0.84), metallic=0.0, roughness=0.25),
     "Glow": dict(color=(1.0, 0.75, 0.4), metallic=0.0, roughness=0.3, emission=4.0),
     "Wood": dict(color=(0.23, 0.10, 0.045), metallic=0.0, roughness=0.35),
+    "Oak": dict(color=(0.32, 0.205, 0.11), metallic=0.0, roughness=0.4),
     "Tread": dict(color=(0.42, 0.30, 0.18), metallic=0.0, roughness=0.7),
     "Dark": dict(color=(0.01, 0.012, 0.015), metallic=0.0, roughness=0.05),
     "Plate": dict(color=(0.09, 0.09, 0.10), metallic=0.6, roughness=0.5),
@@ -105,7 +106,7 @@ def part(name, at=(0.0, 0.0, 0.0)):
 
 # The way a wood's figure runs in its texture set (joinery up its picture, hold_planks across it):
 # each timber is laid out with it along its length.
-GRAIN = {"Wood": "v", "Tread": "u"}
+GRAIN = {"Wood": "v", "Oak": "v", "Tread": "u"}
 # How wide a board is in the hold_planks picture at its size, metres: a timber is laid inside one.
 BOARD = 0.9 / 13.0
 

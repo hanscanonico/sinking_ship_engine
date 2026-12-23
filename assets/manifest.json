@@ -61,6 +61,11 @@
     1536,
     512
    ],
+   "lifts": [
+    1024,
+    1536,
+    512
+   ],
    "machinery": [
     2048,
     0,
@@ -7825,6 +7830,1035 @@
      "HDRP detail map (tarnish, macro set at 0.06 m)"
     ],
     "Glass": [
+     "HDRP preserve-specular transparency (reflections kept at full strength however clear)"
+    ]
+   }
+  },
+  "lifts": {
+   "file": "models/lifts.glb",
+   "bytes": 2711880,
+   "source": "art/models/lifts/lifts.blend (tools/models/lifts.py)",
+   "nodes": [
+    "lift_bay.Bore",
+    "lift_bay.Brass",
+    "lift_bay.Oak",
+    "lift_bay.Plate",
+    "lift_bay.White",
+    "lift_bay",
+    "lift_bay_middle.Bore",
+    "lift_bay_middle.Brass",
+    "lift_bay_middle.Oak",
+    "lift_bay_middle.Plate",
+    "lift_bay_middle.White",
+    "lift_bay_middle",
+    "lift_cables.Iron",
+    "lift_cables",
+    "lift_car.Brass",
+    "lift_car.Iron",
+    "lift_car.Leather",
+    "lift_car.Opal",
+    "lift_car.Tread",
+    "lift_car.Upholstery",
+    "lift_car.White",
+    "lift_car.Wood",
+    "lift_car",
+    "lift_gear.Brass",
+    "lift_gear.Bright",
+    "lift_gear.Iron",
+    "lift_gear.Signal",
+    "lift_gear",
+    "lift_guide.Bright",
+    "lift_guide",
+    "lift_leaf.Brass",
+    "lift_leaf.Coal",
+    "lift_leaf",
+    "lift_pointer.Brass",
+    "lift_pointer",
+    "second_lift_car.Brass",
+    "second_lift_car.Iron",
+    "second_lift_car.Oak",
+    "second_lift_car.Opal",
+    "second_lift_car.Serge",
+    "second_lift_car.Tread",
+    "second_lift_car.Wood",
+    "second_lift_car",
+    "second_lift_front.Bore",
+    "second_lift_front.Brass",
+    "second_lift_front.Oak",
+    "second_lift_front.Plate",
+    "second_lift_front.White",
+    "second_lift_front",
+    "second_lift_leaf.Brass",
+    "second_lift_leaf.Clear",
+    "second_lift_leaf.Oak",
+    "second_lift_leaf.White",
+    "second_lift_leaf"
+   ],
+   "triangles": 32924,
+   "bbox": [
+    [
+     -0.9375,
+     -0.126,
+     -1.0
+    ],
+    [
+     0.9375,
+     2.55,
+     1.0133
+    ]
+   ],
+   "materials": [
+    "Bore",
+    "Brass",
+    "Oak",
+    "Plate",
+    "White",
+    "Iron",
+    "Leather",
+    "Opal",
+    "Tread",
+    "Upholstery",
+    "Wood",
+    "Bright",
+    "Signal",
+    "Coal",
+    "Serge",
+    "Clear"
+   ],
+   "texture_sets": [
+    "canvas",
+    "chequer_plate",
+    "hold_planks",
+    "joinery",
+    "oak",
+    "painted_iron",
+    "tweed"
+   ],
+   "meshes": [
+    {
+     "node": "lift_bay.Bore",
+     "mesh": "lift_bay.Bore",
+     "parent": "lift_bay",
+     "triangles": 268,
+     "materials": [
+      "Bore"
+     ],
+     "bbox": [
+      [
+       -0.7495,
+       0.0,
+       -0.1344
+      ],
+      [
+       0.5353,
+       2.104,
+       0.0448
+      ]
+     ]
+    },
+    {
+     "node": "lift_bay.Brass",
+     "mesh": "lift_bay.Brass",
+     "parent": "lift_bay",
+     "triangles": 136,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.777,
+       0.0,
+       -0.012
+      ],
+      [
+       0.5312,
+       1.94,
+       0.06
+      ]
+     ]
+    },
+    {
+     "node": "lift_bay.Oak",
+     "mesh": "lift_bay.Oak",
+     "parent": "lift_bay",
+     "triangles": 2760,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.9375,
+       0.0,
+       -0.2188
+      ],
+      [
+       0.9375,
+       2.55,
+       0.084
+      ]
+     ]
+    },
+    {
+     "node": "lift_bay.Plate",
+     "mesh": "lift_bay.Plate",
+     "parent": "lift_bay",
+     "triangles": 88,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.5312,
+       0.0,
+       -0.2227
+      ],
+      [
+       0.5312,
+       0.008,
+       -0.012
+      ]
+     ]
+    },
+    {
+     "node": "lift_bay.White",
+     "mesh": "lift_bay.White",
+     "parent": "lift_bay",
+     "triangles": 96,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.765,
+       1.2718,
+       0.04
+      ],
+      [
+       -0.685,
+       1.928,
+       0.053
+      ]
+     ]
+    },
+    {
+     "node": "lift_bay_middle.Bore",
+     "mesh": "lift_bay_middle.Bore",
+     "parent": "lift_bay_middle",
+     "triangles": 268,
+     "materials": [
+      "Bore"
+     ],
+     "bbox": [
+      [
+       -0.7495,
+       0.0,
+       -0.1344
+      ],
+      [
+       0.5353,
+       2.104,
+       0.0448
+      ]
+     ]
+    },
+    {
+     "node": "lift_bay_middle.Brass",
+     "mesh": "lift_bay_middle.Brass",
+     "parent": "lift_bay_middle",
+     "triangles": 136,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.777,
+       0.0,
+       -0.012
+      ],
+      [
+       0.5312,
+       1.94,
+       0.06
+      ]
+     ]
+    },
+    {
+     "node": "lift_bay_middle.Oak",
+     "mesh": "lift_bay_middle.Oak",
+     "parent": "lift_bay_middle",
+     "triangles": 5194,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.9375,
+       0.0,
+       -0.2188
+      ],
+      [
+       0.9375,
+       2.55,
+       0.126
+      ]
+     ]
+    },
+    {
+     "node": "lift_bay_middle.Plate",
+     "mesh": "lift_bay_middle.Plate",
+     "parent": "lift_bay_middle",
+     "triangles": 88,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.5312,
+       0.0,
+       -0.2227
+      ],
+      [
+       0.5312,
+       0.008,
+       -0.012
+      ]
+     ]
+    },
+    {
+     "node": "lift_bay_middle.White",
+     "mesh": "lift_bay_middle.White",
+     "parent": "lift_bay_middle",
+     "triangles": 96,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.765,
+       1.2718,
+       0.04
+      ],
+      [
+       -0.685,
+       1.928,
+       0.053
+      ]
+     ]
+    },
+    {
+     "node": "lift_cables.Iron",
+     "mesh": "lift_cables.Iron",
+     "parent": "lift_cables",
+     "triangles": 40,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.0374,
+       0.0,
+       -0.0247
+      ],
+      [
+       0.0367,
+       1.0,
+       0.0254
+      ]
+     ]
+    },
+    {
+     "node": "lift_car.Brass",
+     "mesh": "lift_car.Brass",
+     "parent": "lift_car",
+     "triangles": 1350,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.86,
+       -0.02,
+       -0.826
+      ],
+      [
+       0.86,
+       2.3,
+       1.0132
+      ]
+     ]
+    },
+    {
+     "node": "lift_car.Iron",
+     "mesh": "lift_car.Iron",
+     "parent": "lift_car",
+     "triangles": 376,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.86,
+       -0.126,
+       -1.0
+      ],
+      [
+       0.86,
+       2.505,
+       0.9633
+      ]
+     ]
+    },
+    {
+     "node": "lift_car.Leather",
+     "mesh": "lift_car.Leather",
+     "parent": "lift_car",
+     "triangles": 2400,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.814,
+       0.415,
+       -0.97
+      ],
+      [
+       0.814,
+       0.875,
+       -0.68
+      ]
+     ]
+    },
+    {
+     "node": "lift_car.Opal",
+     "mesh": "lift_car.Opal",
+     "parent": "lift_car",
+     "triangles": 252,
+     "materials": [
+      "Opal"
+     ],
+     "bbox": [
+      [
+       -0.137,
+       2.195,
+       -0.1444
+      ],
+      [
+       0.137,
+       2.274,
+       0.1296
+      ]
+     ]
+    },
+    {
+     "node": "lift_car.Tread",
+     "mesh": "lift_car.Tread",
+     "parent": "lift_car",
+     "triangles": 12,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.86,
+       -0.05,
+       -1.0
+      ],
+      [
+       0.86,
+       -0.0205,
+       1.0092
+      ]
+     ]
+    },
+    {
+     "node": "lift_car.Upholstery",
+     "mesh": "lift_car.Upholstery",
+     "parent": "lift_car",
+     "triangles": 12,
+     "materials": [
+      "Upholstery"
+     ],
+     "bbox": [
+      [
+       -0.83,
+       -0.02,
+       -0.97
+      ],
+      [
+       0.83,
+       0.0,
+       0.9433
+      ]
+     ]
+    },
+    {
+     "node": "lift_car.White",
+     "mesh": "lift_car.White",
+     "parent": "lift_car",
+     "triangles": 1322,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.86,
+       0.0,
+       -1.0
+      ],
+      [
+       0.86,
+       2.32,
+       1.0133
+      ]
+     ]
+    },
+    {
+     "node": "lift_car.Wood",
+     "mesh": "lift_car.Wood",
+     "parent": "lift_car",
+     "triangles": 236,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.86,
+       0.0,
+       -1.0
+      ],
+      [
+       0.86,
+       2.35,
+       1.0133
+      ]
+     ]
+    },
+    {
+     "node": "lift_gear.Brass",
+     "mesh": "lift_gear.Brass",
+     "parent": "lift_gear",
+     "triangles": 984,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.1094,
+       0.4913,
+       -0.246
+      ],
+      [
+       0.6,
+       0.95,
+       0.055
+      ]
+     ]
+    },
+    {
+     "node": "lift_gear.Bright",
+     "mesh": "lift_gear.Bright",
+     "parent": "lift_gear",
+     "triangles": 796,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.3194,
+       -0.02,
+       -0.2491
+      ],
+      [
+       0.5,
+       0.9593,
+       0.1455
+      ]
+     ]
+    },
+    {
+     "node": "lift_gear.Iron",
+     "mesh": "lift_gear.Iron",
+     "parent": "lift_gear",
+     "triangles": 4040,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.8,
+       0.0,
+       -0.36
+      ],
+      [
+       0.8,
+       0.965,
+       0.36
+      ]
+     ]
+    },
+    {
+     "node": "lift_gear.Signal",
+     "mesh": "lift_gear.Signal",
+     "parent": "lift_gear",
+     "triangles": 432,
+     "materials": [
+      "Signal"
+     ],
+     "bbox": [
+      [
+       0.25,
+       0.16,
+       -0.3242
+      ],
+      [
+       0.735,
+       0.705,
+       0.013
+      ]
+     ]
+    },
+    {
+     "node": "lift_guide.Bright",
+     "mesh": "lift_guide.Bright",
+     "parent": "lift_guide",
+     "triangles": 24,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.03,
+       0.0,
+       0.0
+      ],
+      [
+       0.03,
+       1.0,
+       0.034
+      ]
+     ]
+    },
+    {
+     "node": "lift_leaf.Brass",
+     "mesh": "lift_leaf.Brass",
+     "parent": "lift_leaf",
+     "triangles": 628,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       0.004,
+       0.81,
+       -0.0469
+      ],
+      [
+       0.4231,
+       1.928,
+       0.0469
+      ]
+     ]
+    },
+    {
+     "node": "lift_leaf.Coal",
+     "mesh": "lift_leaf.Coal",
+     "parent": "lift_leaf",
+     "triangles": 3744,
+     "materials": [
+      "Coal"
+     ],
+     "bbox": [
+      [
+       0.004,
+       0.012,
+       -0.011
+      ],
+      [
+       0.5433,
+       2.112,
+       0.011
+      ]
+     ]
+    },
+    {
+     "node": "lift_pointer.Brass",
+     "mesh": "lift_pointer.Brass",
+     "parent": "lift_pointer",
+     "triangles": 58,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.0245,
+       -0.0085,
+       0.001
+      ],
+      [
+       0.0,
+       0.0085,
+       0.007
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_car.Brass",
+     "mesh": "second_lift_car.Brass",
+     "parent": "second_lift_car",
+     "triangles": 1350,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.675,
+       -0.02,
+       -0.751
+      ],
+      [
+       0.675,
+       2.3,
+       0.9351
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_car.Iron",
+     "mesh": "second_lift_car.Iron",
+     "parent": "second_lift_car",
+     "triangles": 376,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.675,
+       -0.126,
+       -0.925
+      ],
+      [
+       0.675,
+       2.505,
+       0.8851
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_car.Oak",
+     "mesh": "second_lift_car.Oak",
+     "parent": "second_lift_car",
+     "triangles": 1808,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.675,
+       0.0,
+       -0.925
+      ],
+      [
+       0.675,
+       2.32,
+       0.9351
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_car.Opal",
+     "mesh": "second_lift_car.Opal",
+     "parent": "second_lift_car",
+     "triangles": 252,
+     "materials": [
+      "Opal"
+     ],
+     "bbox": [
+      [
+       -0.137,
+       2.195,
+       -0.1459
+      ],
+      [
+       0.137,
+       2.274,
+       0.1281
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_car.Serge",
+     "mesh": "second_lift_car.Serge",
+     "parent": "second_lift_car",
+     "triangles": 12,
+     "materials": [
+      "Serge"
+     ],
+     "bbox": [
+      [
+       -0.645,
+       -0.02,
+       -0.895
+      ],
+      [
+       0.645,
+       0.0,
+       0.8651
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_car.Tread",
+     "mesh": "second_lift_car.Tread",
+     "parent": "second_lift_car",
+     "triangles": 12,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.675,
+       -0.05,
+       -0.925
+      ],
+      [
+       0.675,
+       -0.0205,
+       0.9311
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_car.Wood",
+     "mesh": "second_lift_car.Wood",
+     "parent": "second_lift_car",
+     "triangles": 84,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.675,
+       1.201,
+       -0.925
+      ],
+      [
+       0.675,
+       2.35,
+       0.9351
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_front.Bore",
+     "mesh": "second_lift_front.Bore",
+     "parent": "second_lift_front",
+     "triangles": 234,
+     "materials": [
+      "Bore"
+     ],
+     "bbox": [
+      [
+       -0.713,
+       1.507,
+       0.014
+      ],
+      [
+       -0.6504,
+       1.847,
+       0.0188
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_front.Brass",
+     "mesh": "second_lift_front.Brass",
+     "parent": "second_lift_front",
+     "triangles": 136,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.7405,
+       0.0,
+       -0.02
+      ],
+      [
+       0.5,
+       1.885,
+       0.034
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_front.Oak",
+     "mesh": "second_lift_front.Oak",
+     "parent": "second_lift_front",
+     "triangles": 972,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.91,
+       0.0,
+       -0.249
+      ],
+      [
+       0.91,
+       2.42,
+       0.144
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_front.Plate",
+     "mesh": "second_lift_front.Plate",
+     "parent": "second_lift_front",
+     "triangles": 44,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.0,
+       -0.254
+      ],
+      [
+       0.5,
+       0.008,
+       -0.02
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_front.White",
+     "mesh": "second_lift_front.White",
+     "parent": "second_lift_front",
+     "triangles": 96,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.7285,
+       1.1918,
+       0.014
+      ],
+      [
+       -0.6485,
+       1.873,
+       0.027
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_leaf.Brass",
+     "mesh": "second_lift_leaf.Brass",
+     "parent": "second_lift_leaf",
+     "triangles": 544,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.0085,
+       0.205,
+       -0.079
+      ],
+      [
+       0.466,
+       1.895,
+       0.079
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_leaf.Clear",
+     "mesh": "second_lift_leaf.Clear",
+     "parent": "second_lift_leaf",
+     "triangles": 28,
+     "materials": [
+      "Clear"
+     ],
+     "bbox": [
+      [
+       0.129,
+       1.2064,
+       0.0
+      ],
+      [
+       0.359,
+       1.7136,
+       0.0
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_leaf.Oak",
+     "mesh": "second_lift_leaf.Oak",
+     "parent": "second_lift_leaf",
+     "triangles": 860,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       0.004,
+       0.012,
+       -0.03
+      ],
+      [
+       0.484,
+       2.084,
+       0.03
+      ]
+     ]
+    },
+    {
+     "node": "second_lift_leaf.White",
+     "mesh": "second_lift_leaf.White",
+     "parent": "second_lift_leaf",
+     "triangles": 280,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       0.1506,
+       1.2352,
+       -0.0015
+      ],
+      [
+       0.3371,
+       1.6846,
+       0.0015
+      ]
+     ]
+    }
+   ],
+   "lost_in_gltf": {
+    "Brass": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Oak": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.15)"
+    ],
+    "Plate": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.60)"
+    ],
+    "Leather": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.40)"
+    ],
+    "Wood": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
+    ],
+    "Bright": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Clear": [
      "HDRP preserve-specular transparency (reflections kept at full strength however clear)"
     ]
    }
@@ -21199,7 +22233,7 @@
    "files": [
     "textures/fittings_wear/wear.png"
    ],
-   "bytes": 8612503
+   "bytes": 8654957
   },
   "floor_tile": {
    "files": [
@@ -21258,6 +22292,14 @@
     "textures/matchboard/orm.png"
    ],
    "bytes": 3980552
+  },
+  "oak": {
+   "files": [
+    "textures/oak/base_color.jpg",
+    "textures/oak/normal.jpg",
+    "textures/oak/orm.png"
+   ],
+   "bytes": 1394366
   },
   "painted_iron": {
    "files": [

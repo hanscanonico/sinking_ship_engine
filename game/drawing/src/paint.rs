@@ -133,7 +133,7 @@ pub enum Finish {
     Celadon,
     /// A pane seen from inside her with the open air behind it. Never a model's own.
     Daylight,
-    /// Never a model's own (nor any finish after it but Hemp, Painting, Silver and Clear).
+    /// Never a model's own (nor any finish after it but Hemp, Painting, Silver, Clear and Oak).
     RedLetters,
     Tarpaulin,
     Damask,
@@ -152,10 +152,12 @@ pub enum Finish {
     Silver,
     /// A pane in a hole, the one glass seen through (ADR 0385); a model's own.
     Clear,
+    /// The first class's carved oak, a model's own; Wood is mahogany.
+    Oak,
 }
 
 impl Finish {
-    pub const COUNT: usize = 40;
+    pub const COUNT: usize = 41;
 
     pub const ALL: [Finish; Self::COUNT] = [
         Finish::Iron,
@@ -198,6 +200,7 @@ impl Finish {
         Finish::Painting,
         Finish::Silver,
         Finish::Clear,
+        Finish::Oak,
     ];
 
     /// By the name a model part's mesh carries after its dot (C#'s enum name).

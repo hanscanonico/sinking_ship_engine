@@ -57,6 +57,7 @@ WEAR_CELLS = {
     "rigging": (0, 1536, 512),
     "lamps": (512, 1536, 512),
     "titanic": (1536, 1536, 512),
+    "lifts": (1024, 1536, 512),
     "machinery": (2048, 0, 2048),
     "gear": (0, 2048, 1024),
     "furniture": (1024, 2048, 1024),
@@ -238,6 +239,8 @@ MODEL_FINISHES = {
     "Opal": paint((0.86, 0.84, 0.78), 0.85, "Opal"),
     "Glow": paint((0.9, 0.88, 0.8), 0.9, "Bulb"),
     "Wood": surface("joinery", 2.4, (0.62, 0.56, 0.52), 1.0, 0.2, "Wood"),
+    # Our own (ADR 0392): the first class's carved oak, a mid brown as the Olympic's was found.
+    "Oak": surface("oak", 1.2, (0.757, 0.62, 0.466), 0.8, 0.15, "none"),
     "Tread": surface("hold_planks", 0.9, (0.85, 0.8, 0.75), 1.0, 0.0, "Tread"),
     "Dark": paint((0.012, 0.016, 0.02), 0.96, "Pane"),
     "Plate": surface("chequer_plate", 0.5, (0.75, 0.75, 0.75), 1.0, 0.6, "EngineFloor"),

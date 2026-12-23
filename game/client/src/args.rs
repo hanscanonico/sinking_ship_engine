@@ -169,6 +169,13 @@ const FLAGS: &[Flag] = &[
         true,
         "the shot inside the first room named like NAME",
     ),
+    flag(
+        "--eye",
+        One,
+        "X,Y,Z,X,Y,Z",
+        true,
+        "the shot from one place aboard her to another, in her data's metres",
+    ),
     flag("--near", One, "SEAT", true, "the shot close to a seat"),
     flag(
         "--spray",
@@ -309,6 +316,8 @@ pub struct Args {
     pub ticks: Option<i32>,
     pub outside: bool,
     pub room: Option<String>,
+    /// From the first three to the last three.
+    pub eye: Option<[f32; 6]>,
     pub near: Option<usize>,
     pub spray: bool,
     pub grab: Option<(u64, String)>,
@@ -349,6 +358,16 @@ fn clock(value: &str) -> Result<f64, String> {
         return Err(format!("--at takes a moment as MM:SS[.s], not \"{value}\""));
     }
     Ok(sim::match_args::MatchArgs::clock_seconds(value))
+}
+
+fn eye(value: &str) -> Result<[f32; 6], String> {
+    let numbers: Vec<f32> = value
+        .split(',')
+        .map(|part| read("--eye", part, "six numbers parted by commas"))
+        .collect::<Result<_, _>>()?;
+    numbers
+        .try_into()
+        .map_err(|_| format!("--eye takes six numbers parted by commas, not \"{value}\""))
 }
 
 impl Args {
@@ -467,6 +486,7 @@ impl Args {
                 .transpose()?,
             outside: on("--outside"),
             room: one("--room"),
+            eye: one("--eye").map(|v| eye(&v)).transpose()?,
             near: whole("--near").transpose()?.map(|n| n as usize),
             spray: on("--spray"),
             grab,
@@ -570,6 +590,8 @@ mod tests {
         assert!(wrong("--at 1:00").contains("--replay"));
         assert!(wrong("--replay a.replay --at 1:x").contains("MM:SS"));
         assert!(wrong("--view up").contains("one of off, scene"));
+        assert!(wrong("--eye 1,2,3").contains("six numbers"));
+        assert!(wrong("--eye 1,2,3,4,5,up").contains("six numbers"));
     }
 
     #[test]
@@ -601,6 +623,7 @@ mod tests {
             "--drive scripts/playtests/skip.txt --ship tug --seats 6 --speed 2",
             "--replay F.replay --at 01:01.5 --seat 0 --drive wait",
             "--shot a.png --ship titanic --ticks 200 --room engine --near 3 --outside",
+            "--shot a.png --ship titanic --ticks 200 --eye -40.5,1.6,2,37.5,1.2,0",
             "--shot a.png --ticks 9000 --outside --time=night --sun 4 --spray",
             "--play --frames 600 --seats 128",
             "--play --frames 600 --alone --wait 600",

@@ -7,6 +7,7 @@ pub mod bot_floors;
 pub mod bot_footing;
 pub mod bot_headway;
 pub mod bot_input_source;
+mod bot_lifts;
 pub mod bot_pacing;
 pub mod bot_pockets;
 pub mod bot_profile;

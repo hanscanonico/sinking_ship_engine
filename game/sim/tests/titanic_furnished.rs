@@ -9,8 +9,8 @@ use sim::{ShipLayout, ShipRoom, Surfaces};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-/// Stores her finer lines aft leave no room for (ADR 0385).
-const GONE: usize = 4;
+/// Stores her finer lines aft have no room for, and the hall by her lifts, renamed (ADR 0392).
+const GONE: usize = 5;
 
 /// Every room a body walking dry from her first spawn can reach.
 fn reached(layout: &Arc<ShipLayout>) -> BTreeSet<i32> {

@@ -270,6 +270,11 @@ _Avoid_: ramp, steps, ladder
 A boarding ladder down her side, climbed only up, from the sea.
 _Avoid_: stairs, rope
 
+**Lift**:
+A **car** in a **shaft** that goes its round from **landing** to landing by the clock, each with its
+**gate**. Its **front** is the wall the gate is in, with a **dial** that tells where the car is.
+_Avoid_: elevator, cab, cage, doors (for its gate), floor (for a landing)
+
 **Blocker**:
 A solid of her layout that no body and no shove passes: a house, a funnel, a hatch, a fixed
 piece of furniture.

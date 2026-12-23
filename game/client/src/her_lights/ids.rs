@@ -6,6 +6,7 @@ pub const LAMPS: Range<u64> = 0..1 << 36;
 pub const DECK: Range<u64> = 1 << 36..1 << 41;
 pub const FIRES: Range<u64> = 1 << 41..1 << 42;
 pub const POCKET: Range<u64> = 1 << 42..(1 << 42) + 1;
+pub const CARS: Range<u64> = 1 << 43..1 << 44;
 pub const EYE_FILL: Range<u64> = 1 << 44..(1 << 44) + 1;
 pub const FILM: Range<u64> = 1 << 45..1 << 46;
 
@@ -33,6 +34,11 @@ pub fn pocket() -> u64 {
     within(POCKET, 0)
 }
 
+/// A lift's car's lamp.
+pub fn car(lift: usize) -> u64 {
+    within(CARS, lift as u64)
+}
+
 pub fn eye_fill() -> u64 {
     within(EYE_FILL, 0)
 }
@@ -48,7 +54,7 @@ mod tests {
 
     #[test]
     fn the_ranges_are_apart_and_every_ship_fits_hers() {
-        let all = [LAMPS, DECK, FIRES, POCKET, EYE_FILL, FILM];
+        let all = [LAMPS, DECK, FIRES, POCKET, CARS, EYE_FILL, FILM];
         for (i, a) in all.iter().enumerate() {
             assert!(!a.is_empty());
             for b in &all[i + 1..] {

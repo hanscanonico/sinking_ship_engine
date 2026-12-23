@@ -207,7 +207,8 @@ fn the_eyes_room_is_lit_first_and_the_rest_by_the_way_to_them() {
     let held = |s: &drawing::room_daylight::ShownRoom| {
         IN_RECEPTION.cmpge(s.min).all() && IN_RECEPTION.cmple(s.max).all()
     };
-    assert!(held(&shown[0]), "the eye's own room first");
+    let own = shown.iter().find(|s| !s.apart).expect("a room");
+    assert!(held(own), "the eye's own room first, after her lifts");
     // Cabins a deck over or under the eye are nearer in a straight line than her saloon.
     let level = shown
         .iter()

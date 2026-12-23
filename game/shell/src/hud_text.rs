@@ -326,8 +326,13 @@ impl<'a> Words<'a> {
         }
     }
 
-    /// The room a seat is in, else the deck it stands on; "" for neither.
+    /// The lift a seat rides, else the room it is in, else the deck it stands on; "" for none.
     pub fn place(&self, layout: &ShipLayout, room: i32, surface: i32) -> String {
+        if let Some(lift) = layout.lift_under(surface) {
+            // Not which of those abreast: "first-class lift, port".
+            let kind = lift.name.split(", ").next().unwrap_or_default();
+            return self.lang.titled(kind);
+        }
         if room >= 0 && (room as usize) < layout.rooms.len() {
             return self.lang.titled(&layout.rooms[room as usize].name);
         }

@@ -2,6 +2,7 @@
 
 use crate::basis::Basis;
 use crate::funnel_fall::FunnelFall;
+use crate::ship_lift::LiftPose;
 use crate::sim_math::SimMath;
 use crate::sinking::cell_map::CellMap;
 use crate::sinking::flood_cell::CellKind;
@@ -34,6 +35,8 @@ pub struct ShipPose {
     pub doors_shut: IndexMap<String, f64>,
     /// SinkFailures: 1 leaking, 2 given way, for good; one not here holds as built.
     pub opened: IndexMap<String, i32>,
+    /// As ShipLayout.Lifts, never stored; empty, every car stands at its top behind a shut gate.
+    pub lifts: Vec<LiftPose>,
     /// Those warned of, never one still to come; `felled` those landed (FallenFunnels).
     pub falls: Vec<FunnelFall>,
     pub felled: Vec<FunnelFall>,
@@ -78,6 +81,7 @@ impl ShipPose {
             flows: Vec::new(),
             doors_shut: IndexMap::new(),
             opened: IndexMap::new(),
+            lifts: Vec::new(),
             falls: Vec::new(),
             felled: Vec::new(),
             collapsed: Vec::new(),
@@ -111,6 +115,7 @@ impl ShipPose {
                 .expect("a piece's pose is held by the whole ship's alone while it is built");
             piece.doors_shut = self.doors_shut.clone();
             piece.opened = self.opened.clone();
+            piece.lifts = self.lifts.clone();
             piece.falls = self.falls.clone();
             piece.felled = self.felled.clone();
             piece.collapsed = self.collapsed.clone();

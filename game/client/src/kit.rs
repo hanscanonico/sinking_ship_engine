@@ -474,6 +474,7 @@ fn plain(finish: Finish) -> ([f32; 3], f32, f32, [f32; 3]) {
         Finish::Blind => (BLIND, 0.0, 0.7, NONE),
         Finish::DeckLamp => ([0.86, 0.84, 0.78], 0.0, 0.15, NONE),
         Finish::Clear => ([0.82, 0.92, 0.88], 0.0, 0.03, NONE),
+        Finish::Oak => ([0.53, 0.34, 0.18], 0.0, 0.4, NONE),
     }
 }
 
@@ -631,6 +632,7 @@ pub fn finish_wear(finish: Finish) -> Option<FinishWear> {
         // Varnished: wears little, to the pale wood under it.
         Finish::Wood       => worn(1.0, 0.4, [0.45, 0.33, 0.22], 0.0, 0.75, [0.50, 0.45, 0.40], 0.9),
         Finish::Tread      => worn(1.0, 0.4, [0.45, 0.33, 0.22], 0.0, 0.75, [0.50, 0.45, 0.40], 0.9),
+        Finish::Oak        => worn(1.0, 0.3, [0.62, 0.45, 0.28], 0.0, 0.7, [0.42, 0.34, 0.27], 0.85),
         Finish::Canvas     => soft(1.0, [0.80, 0.76, 0.70], 0.9),
         Finish::Linen      => soft(1.0, [0.80, 0.76, 0.70], 0.9),
         Finish::Baize      => soft(1.0, [0.80, 0.76, 0.70], 0.9),
@@ -996,7 +998,9 @@ pub(crate) mod tests {
             Canvas, Linen, Baize, Upholstery, Leather, Serge, Tarpaulin, Damask, Coal, Opal,
             Faience, Celadon, Hemp, Bore,
         ];
-        let edged = [Iron, White, Signal, Lane, Brass, Bright, Plate, Wood, Tread];
+        let edged = [
+            Iron, White, Signal, Lane, Brass, Bright, Plate, Wood, Oak, Tread,
+        ];
         assert_eq!(none.len() + soft.len() + edged.len(), Finish::COUNT);
         let unit = |v: f32| (0.0..=1.0).contains(&v);
         for finish in Finish::ALL {

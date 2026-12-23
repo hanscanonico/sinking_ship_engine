@@ -11,6 +11,11 @@ use shell::language::{self, Language};
 use shell::{dial_text, hud_text, menu_text, results_text, KeyWords, PoCatalog, Seats, Words};
 use sim::match_stats::MatchStats;
 use sim::player_state::Cause;
+use sim::ship_blocker::ShipBlocker;
+use sim::ship_layout::ShipLayout;
+use sim::ship_lift::ShipLift;
+use sim::ship_platform::ShipPlatform;
+use sim::ship_room::ShipRoom;
 use sim::snapshot_field::{SnapValue, Snapshot};
 use sim::ticks::Ticks;
 use std::sync::Arc;
@@ -246,6 +251,40 @@ fn english_is_as_the_code_writes_it() {
         en.titled("forward hold, main deck"),
         "Forward Hold, Main Deck"
     );
+}
+
+#[test]
+fn a_rider_is_told_the_lift_and_not_the_room_it_passes() {
+    let mut layout = ShipLayout {
+        platforms: vec![ShipPlatform::default(); 2],
+        rooms: vec![ShipRoom {
+            name: "hall".into(),
+            ..ShipRoom::default()
+        }],
+        ..ShipLayout::default()
+    };
+    let car = "first-class lift, port";
+    for name in ["", car] {
+        layout.blockers.push(ShipBlocker {
+            name: name.into(),
+            ..ShipBlocker::default()
+        });
+    }
+    layout.lifts.push(ShipLift {
+        name: car.into(),
+        ..ShipLift::default()
+    });
+    let (crate_top, floor) = (2, 3);
+    for (lang, lift, hall) in [
+        (Language::english(), "First-class Lift", "Hall"),
+        (french(), "Ascenseur de première classe", "Hall"),
+    ] {
+        say(&lang, |words| {
+            assert_eq!(words.place(&layout, 0, floor), lift);
+            assert_eq!(words.place(&layout, 0, crate_top), hall);
+            assert_eq!(words.place(&layout, 0, 0), hall);
+        });
+    }
 }
 
 fn specs(text: &str) -> Vec<String> {

@@ -30,6 +30,14 @@ fn swallows(paint: ShipPaint) -> f32 {
     }
 }
 
+/// A lift's car.
+const CAR: Lining = Lining::new(
+    ShipPaint::Panelling,
+    ShipPaint::CabinFloor,
+    ShipPaint::Ceiling,
+    None,
+);
+
 /// What stands in a room and hangs on its walls, by its floor's area.
 const CONTENTS: f32 = 0.12;
 /// Of what goes out by an opening, the share that never comes back.
@@ -131,7 +139,28 @@ impl PartialOrd for Way {
 
 pub struct RoomSound {
     rooms: RoomDaylight,
+    /// Her rooms' boxes', then her lifts' shafts', each its car's.
     shapes: Vec<RoomShape>,
+    /// Per shape, the lifts' gates out of it.
+    gates: Vec<Vec<LiftGate>>,
+}
+
+/// A lift's gate, out of the room before it or out of its shaft.
+#[derive(Clone, Copy, Debug)]
+struct LiftGate {
+    lift: usize,
+    landing: usize,
+    middle: Vec3,
+    /// The shape it opens on.
+    onto: usize,
+}
+
+/// A way out of a room or a shaft: `deck`, the metres it counts for over its length.
+struct WayOut {
+    middle: Vec3,
+    deck: f32,
+    open: f32,
+    beyond: Beyond,
 }
 
 /// Where the ears are, with every way open to them; made again as they or she move.
@@ -149,7 +178,7 @@ impl RoomSound {
         // Her windows are shut: the sea and the wind through their glass are the beds' to say.
         let rooms = RoomDaylight::new(layout, Vec::new());
         let linings = rooms.linings(layout);
-        let shapes = rooms
+        let mut shapes: Vec<RoomShape> = rooms
             .boxes()
             .iter()
             .enumerate()
@@ -158,10 +187,53 @@ impl RoomSound {
                 RoomShape::new(room.max - room.min, &linings[at], openings)
             })
             .collect();
-        RoomSound { rooms, shapes }
+        let boxes = shapes.len();
+        let mut gates = vec![Vec::new(); boxes + rooms.lifts().len()];
+        for (lift, light) in rooms.lifts().iter().enumerate() {
+            let shaft = boxes + lift;
+            shapes.push(RoomShape::new(light.size(), &CAR, light.gate_area()));
+            for (before, landing, middle) in light.ways() {
+                let gate = |onto| LiftGate {
+                    lift,
+                    landing,
+                    middle,
+                    onto,
+                };
+                gates[shaft].push(gate(before));
+                gates[before].push(gate(shaft));
+            }
+        }
+        RoomSound {
+            rooms,
+            shapes,
+            gates,
+        }
     }
 
+    fn ways_out<'a>(&'a self, pose: &'a ShipPose, at: usize) -> impl Iterator<Item = WayOut> + 'a {
+        let boxed = at < self.rooms.boxes().len();
+        let openings = boxed.then(|| self.rooms.of(at)).into_iter().flatten();
+        let openings = openings.map(|opening| WayOut {
+            middle: opening.middle(),
+            deck: if opening.up.y == 0.0 { DECK_WAY } else { 0.0 },
+            open: self.rooms.letting(pose, opening),
+            beyond: opening.beyond,
+        });
+        openings.chain(self.gates[at].iter().map(|gate| WayOut {
+            middle: gate.middle,
+            deck: 0.0,
+            open: self.rooms.lifts()[gate.lift].lets(pose, gate.landing),
+            beyond: Beyond::Room(gate.onto),
+        }))
+    }
+
+    /// A room's box, or a lift's shaft past them all.
     fn room_at(&self, p: Vec3) -> Option<usize> {
+        let point = axes::to_sim(p);
+        let lifts = self.rooms.lifts();
+        if let Some(lift) = lifts.iter().position(|lift| lift.holds(point)) {
+            return Some(self.rooms.boxes().len() + lift);
+        }
         self.rooms
             .boxes()
             .iter()
@@ -212,11 +284,9 @@ impl RoomSound {
                 continue;
             }
             reached[way.at] = Some(way);
-            for opening in self.rooms.of(way.at) {
-                let middle = opening.middle();
-                let deck = if opening.up.y == 0.0 { DECK_WAY } else { 0.0 };
-                let far = way.far + way.from.distance(middle) + deck;
-                let open = self.rooms.letting(pose, opening);
+            for out_by in self.ways_out(pose, way.at) {
+                let WayOut { middle, open, .. } = out_by;
+                let far = way.far + way.from.distance(middle) + out_by.deck;
                 if far >= REACH || open <= 0.0 {
                     continue;
                 }
@@ -228,7 +298,7 @@ impl RoomSound {
                     openings: way.openings + 1,
                     open: way.open.min(open),
                 };
-                match opening.beyond {
+                match out_by.beyond {
                     Beyond::Open => out.push(on),
                     Beyond::Room(at) if reached[at].is_none() => {
                         next.push(Reverse(Way { at, ..on }));
@@ -256,7 +326,11 @@ impl Listening<'_> {
         let Some(at) = self.room else {
             return 0.0;
         };
-        let floor = self.of.rooms.boxes()[at].min.y;
+        let rooms = &self.of.rooms;
+        let floor = match rooms.boxes().get(at) {
+            Some(room) => room.min.y,
+            None => rooms.lifts()[at - rooms.boxes().len()].foot(),
+        };
         let foot = axes::to_sim(Vec3::new(ears.x, floor, ears.z));
         (pose.water_level(axes::to_sim(ears)) - pose.world_height(foot)).max(0.0) as f32
     }

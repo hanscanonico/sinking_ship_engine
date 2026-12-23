@@ -27,8 +27,8 @@ pub const GLOBE: f32 = 0.12;
 
 pub(crate) const SHADOW_REACH: f32 = 14.0;
 
-/// Lamps casting shadows at once, the nearest the eye within SHADOW_REACH.
-pub const SHADOWED: usize = 32;
+/// Lamps casting shadows at once, the nearest the eye: Shoal's 42, less one for each lift's car.
+pub const SHADOWED: usize = 38;
 
 pub const REACH: f32 = 40.0;
 

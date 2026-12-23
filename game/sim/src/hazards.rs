@@ -572,7 +572,7 @@ impl Hazards {
         looked
     }
 
-    /// Still, on her own floor (not a lid, which may move), touching nothing: rests from next tick.
+    /// Still, on a floor that keeps still (no lid, no lift), touching nothing: rests from next tick.
     fn settle(&mut self, state: &mut MatchState, crates: &[i32]) {
         for &index in crates {
             let crate_ = &mut state.props[index as usize];
@@ -589,6 +589,7 @@ impl Hazards {
                 || crate_.vel != Vec3::ZERO
                 || crate_.surface < 0
                 || crate_.surface >= self.surfaces.borrow().count()
+                || self.surfaces.borrow().is_car(crate_.surface)
                 || (!pinned && self.touches(crate_))
             {
                 continue;

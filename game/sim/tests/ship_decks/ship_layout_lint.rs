@@ -36,6 +36,9 @@ const HEADROOM_STEP: f64 = 0.25;
 /// A Vec3 holds a point's height in single precision.
 const LEVEL: f64 = 0.0001;
 
+/// The floor of a lift's shaft: nobody walks there, its car stands over it at its lowest.
+const LIFT_PIT: &str = "lift pit";
+
 /// Loaded once: no test here changes one.
 fn layouts() -> &'static [(String, Arc<ShipLayout>)] {
     static LOADED: OnceLock<Vec<(String, Arc<ShipLayout>)>> = OnceLock::new();
@@ -1024,7 +1027,7 @@ fn every_elevated_platform_has_a_ramp() {
         }
 
         for (index, platform) in layout.platforms.iter().enumerate() {
-            if platform.height > lowest {
+            if platform.height > lowest && platform.name != LIFT_PIT {
                 assert!(
                     routes[graph.deck_of(index as i32) as usize] > 0,
                     "{path}: platform {index} has no ramp"
@@ -1161,7 +1164,8 @@ fn no_sealed_room() {
         }
 
         for (index, platform) in layout.platforms.iter().enumerate() {
-            let mut walkable = reached[graph.deck_of(index as i32) as usize];
+            let mut walkable =
+                platform.name == LIFT_PIT || reached[graph.deck_of(index as i32) as usize];
             for (room, on_it) in layout.rooms.iter().enumerate() {
                 if SimMath::is_equal_approx(on_it.floor_height, platform.height) {
                     walkable =
@@ -1353,7 +1357,7 @@ fn every_lower_deck_has_two_ways_up() {
 
         let mut floor: BTreeMap<i32, f64> = BTreeMap::new();
         for (index, platform) in layout.platforms.iter().enumerate() {
-            if platform.height < 0.0 {
+            if platform.height < 0.0 && platform.name != LIFT_PIT {
                 *floor.entry(graph.deck_of(index as i32)).or_default() += platform.area.get_area();
             }
         }
