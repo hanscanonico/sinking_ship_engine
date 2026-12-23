@@ -196,12 +196,12 @@ mod tests {
 
     #[test]
     fn her_hanging_lamps_are_her_globes_and_her_chandeliers() {
-        let kit = crate::kit::ModelKit::read(&crate::kit::models_dir()).expect("the models");
+        let kit = crate::kit::tests::kit();
         for name in crate::her_lights::tests::FLEET {
             let layout = Arc::clone(&bots::config(name, 1, 4).ship);
             let lamps = Lamps::new(&layout);
             let gathered =
-                crate::fitted::gather_ship(&layout, &kit, None, drawing::ship_fittings::in_turn);
+                crate::fitted::gather_ship(&layout, kit, None, drawing::ship_fittings::in_turn);
             let hung = lamp_hang::pendants(lamps.planned(), &gathered.chandeliers);
             let chandeliers = hung
                 .iter()

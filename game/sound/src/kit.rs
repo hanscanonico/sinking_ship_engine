@@ -519,7 +519,8 @@ impl SoundKit {
 /// Threads the kit is decoded on at most: a match may be loading beside it.
 const DECODERS: usize = 6;
 
-/// Clips decoded on first use and kept, by name.
+/// Clips decoded on first use and kept, by name; a clone shares what is decoded.
+#[derive(Clone)]
 pub struct Clips {
     kit_root: PathBuf,
     files: BTreeMap<String, String>,

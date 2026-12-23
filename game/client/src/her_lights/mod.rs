@@ -290,7 +290,8 @@ pub(crate) mod tests {
     use drawing::lamp_hang;
     use hanging::LampItem;
     use shoal_render::MeshHandle;
-    use std::collections::HashSet;
+    use std::collections::{BTreeMap, HashSet};
+    use std::sync::Mutex;
 
     pub const FLEET: [&str; 7] = [
         "barque",
@@ -327,13 +328,22 @@ pub(crate) mod tests {
         }
     }
 
+    /// Gathered once a ship: the Titanic's whole gather, some 700 MB, is let go for its panes.
+    fn panes_of(layout: &Arc<ShipLayout>) -> Vec<Pane> {
+        static PANES: Mutex<BTreeMap<String, Vec<Pane>>> = Mutex::new(BTreeMap::new());
+        let mut panes = PANES.lock().unwrap_or_else(|e| e.into_inner());
+        let hers = panes.entry(layout.resource_name.clone());
+        let gather = || {
+            let kit = crate::kit::tests::kit();
+            crate::fitted::gather_ship(layout, kit, None, drawing::ship_fittings::in_turn).panes
+        };
+        hers.or_insert_with(gather).clone()
+    }
+
     /// Her lamps' globes 10, 11, 12 by power, other parts 9; her shell 30, 31.
     pub(crate) fn lights_of(config: &sim::match_config::MatchConfig) -> HerLights {
         let layout = &config.ship;
-        let kit = crate::kit::ModelKit::read(&crate::kit::models_dir()).expect("the models");
-        let gathered =
-            crate::fitted::gather_ship(layout, &kit, None, drawing::ship_fittings::in_turn);
-        let planned = Planned::of(layout, gathered.panes);
+        let planned = Planned::of(layout, panes_of(layout));
         let pendants = lamp_hang::pendants(planned.lamps.planned(), &[]);
         let items = (0..pendants.len())
             .map(|index| {

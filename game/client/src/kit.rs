@@ -824,11 +824,13 @@ impl Finishes {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    pub(crate) fn kit() -> ModelKit {
-        ModelKit::read(&models_dir()).expect("the models")
+    /// Read once: a kit is some 150 MB, and the tests run side by side.
+    pub(crate) fn kit() -> &'static ModelKit {
+        static KIT: std::sync::OnceLock<ModelKit> = std::sync::OnceLock::new();
+        KIT.get_or_init(|| ModelKit::read(&models_dir()).expect("the models"))
     }
 
     #[test]
@@ -1031,11 +1033,11 @@ mod tests {
         let map = TextureHandle::placeholder(5);
         for finish in Finish::ALL {
             for casts in [false, true] {
-                let bare = textured(&kit, &textures, None, finish, casts);
+                let bare = textured(kit, &textures, None, finish, casts);
                 assert_eq!(bare.wear, None, "{finish:?}");
-                let plain = finish_desc(&kit, finish, casts);
+                let plain = finish_desc(kit, finish, casts);
                 assert_eq!(format!("{bare:?}"), format!("{plain:?}"), "{finish:?}");
-                let worn = textured(&kit, &textures, Some(map), finish, casts);
+                let worn = textured(kit, &textures, Some(map), finish, casts);
                 assert_eq!(worn.wear, finish_wear(finish).map(|w| w.on(map)));
                 assert_eq!(worn.casts_shadow, plain.casts_shadow);
             }
@@ -1076,43 +1078,43 @@ mod tests {
     fn every_finish_has_a_sensible_material() {
         let kit = kit();
         for finish in Finish::ALL {
-            let desc = finish_desc(&kit, finish, true);
+            let desc = finish_desc(kit, finish, true);
             assert!(desc.base_color.is_finite(), "{finish:?}");
             assert!((0.0..=1.0).contains(&desc.roughness), "{finish:?}");
             assert!((0.0..=1.0).contains(&desc.metallic), "{finish:?}");
             let glass = finish == Finish::Glass || finish == Finish::Shard;
             assert_eq!(desc.casts_shadow, !glass, "{finish:?}");
-            assert!(!finish_desc(&kit, finish, false).casts_shadow);
+            assert!(!finish_desc(kit, finish, false).casts_shadow);
         }
-        assert!(finish_desc(&kit, Finish::Lamplit, false).emissive.x > 1.0);
+        assert!(finish_desc(kit, Finish::Lamplit, false).emissive.x > 1.0);
         assert_eq!(
-            finish_desc(&kit, Finish::Daylight, false).surface,
+            finish_desc(kit, Finish::Daylight, false).surface,
             Surface::Window(PANE)
         );
         assert_eq!(
-            finish_desc(&kit, Finish::Daylight, false).emissive,
+            finish_desc(kit, Finish::Daylight, false).emissive,
             Vec3::ZERO
         );
         for dark in [Finish::Dark, Finish::Lamplit, Finish::Curtained] {
             assert_eq!(
-                finish_desc(&kit, dark, false).surface,
+                finish_desc(kit, dark, false).surface,
                 Surface::Window(DARK_PANE)
             );
         }
-        assert!(!finish_desc(&kit, Finish::Daylight, false)
+        assert!(!finish_desc(kit, Finish::Daylight, false)
             .surface
             .see_through());
-        assert!(finish_desc(&kit, Finish::Glass, false).base_color.x < 0.1);
+        assert!(finish_desc(kit, Finish::Glass, false).base_color.x < 0.1);
         // Dark till her ports are lit, and warm lit.
         for (finish, glow) in crate::her_lights::with_her_ports() {
-            assert_eq!(finish_desc(&kit, finish, false).emissive, Vec3::ZERO);
+            assert_eq!(finish_desc(kit, finish, false).emissive, Vec3::ZERO);
             assert!(glow.x > glow.z && glow.z > 0.0, "{finish:?}");
         }
         // Read without textures; a tarpaulin borrows canvas's factors.
         assert!(Finish::ALL
             .iter()
-            .all(|&f| textures_of(&kit, f) == [None; 3]));
-        let tarpaulin = finish_desc(&kit, Finish::Tarpaulin, false);
+            .all(|&f| textures_of(kit, f) == [None; 3]));
+        let tarpaulin = finish_desc(kit, Finish::Tarpaulin, false);
         assert_eq!(tarpaulin.base_color, Vec4::new(0.3, 0.3, 0.25, 1.0));
         assert_eq!(
             tarpaulin.uv_scale,

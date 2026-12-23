@@ -298,9 +298,23 @@ impl Output {
     }
 }
 
+#[derive(Clone)]
 pub struct Loaded {
     kit: SoundKit,
     clips: Clips,
+}
+
+impl Loaded {
+    fn read(rate: u32) -> Result<Loaded, String> {
+        let started = std::time::Instant::now();
+        let kit = SoundKit::load(kit_dir())?;
+        let mut clips = Clips::new(&kit, rate);
+        for failed in clips.preload() {
+            log::warn!("audio: {failed}");
+        }
+        log::info!("audio: the kit decoded in {:?}", started.elapsed());
+        Ok(Loaded { kit, clips })
+    }
 }
 
 /// For a log line and the tests.
@@ -348,7 +362,7 @@ impl Audio {
             AudioEngine::new(config)
         };
         log::info!("audio: {}", engine.backend());
-        Audio::with_output(Output::Engine(engine), kit_dir())
+        Audio::with_output(Output::Engine(engine))
     }
 
     /// No device: the caller pulls the mixer ([`Mixer::render`]).
@@ -358,23 +372,18 @@ impl Audio {
             max_voices: VOICES,
             command_capacity: 1024,
         });
-        (Audio::with_output(Output::Offline(ctl), kit_dir()), mixer)
+        (Audio::with_output(Output::Offline(ctl)), mixer)
     }
 
-    fn with_output(out: Output, dir: PathBuf) -> Self {
+    fn with_output(out: Output) -> Self {
         let rate = out.sample_rate();
+        #[cfg(not(test))]
+        let read = Loaded::read;
+        #[cfg(test)]
+        let read = tests::read_once;
         let loading = std::thread::Builder::new()
             .name("audio load".into())
-            .spawn(move || {
-                let started = std::time::Instant::now();
-                let kit = SoundKit::load(&dir)?;
-                let mut clips = Clips::new(&kit, rate);
-                for failed in clips.preload() {
-                    log::warn!("audio: {failed}");
-                }
-                log::info!("audio: the kit decoded in {:?}", started.elapsed());
-                Ok(Loaded { kit, clips })
-            })
+            .spawn(move || read(rate))
             .map_err(|why| log::warn!("audio: no thread to load the kit on: {why}"))
             .ok();
         Audio {
@@ -1300,6 +1309,18 @@ mod tests {
     use sim::match_args::{MatchArgs, RunMatch};
 
     const RATE: u32 = 48_000;
+
+    /// A kit decoded is some 200 MB, twice that while it is read, and the tests run side by side.
+    pub fn read_once(rate: u32) -> Result<Loaded, String> {
+        static READ: Mutex<Vec<(u32, Loaded)>> = Mutex::new(Vec::new());
+        let mut read = READ.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, loaded)) = read.iter().find(|(at, _)| *at == rate) {
+            return Ok(loaded.clone());
+        }
+        let loaded = Loaded::read(rate)?;
+        read.push((rate, loaded.clone()));
+        Ok(loaded)
+    }
 
     /// Her sinking on the fast clock.
     fn trawler() -> Arc<MatchConfig> {

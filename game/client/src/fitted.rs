@@ -735,13 +735,10 @@ pub fn gather_ship<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::{models_dir, ModelKit};
+    use crate::kit::tests::kit;
+    use crate::kit::ModelKit;
     use drawing::fittings::{stand_scaled, EveryPart};
     use std::time::Instant;
-
-    fn kit() -> ModelKit {
-        ModelKit::read(&models_dir()).expect("the models")
-    }
 
     fn ship(name: &str) -> Arc<ShipLayout> {
         Arc::clone(&bots::config(name, 1, 4).ship)
@@ -775,7 +772,7 @@ mod tests {
         let mut all: BTreeMap<String, usize> = BTreeMap::new();
         for name in ["steamer", "titanic"] {
             let layout = ship(name);
-            let (placed, missing) = missing(&kit, &layout);
+            let (placed, missing) = missing(kit, &layout);
             let lost: usize = missing.values().sum();
             println!("{name}: {placed} placed, {lost} of parts no model has: {missing:?}");
             for (part, n) in missing {
@@ -802,7 +799,7 @@ mod tests {
         let side = kit.at(kit.part(part).expect("a pool's side"));
         let pieces = side.pieces.len();
         let triangles: usize = side.pieces.iter().map(|q| q.triangles()).sum();
-        let mut fittings = Fittings::new(&kit, &layout, None);
+        let mut fittings = Fittings::new(kit, &layout, None);
         let at = |x: f32, scale: Vec3| {
             stand_scaled(Vec3::new(x, 1.0, 0.0), Vec3::X, Vec3::Z, Vec3::Y, scale)
         };
@@ -820,7 +817,7 @@ mod tests {
         // A cut that takes nothing off: drawn as modelled.
         fittings.cut_over = 50.0;
         fittings.add(part, at(6.0, Vec3::ONE), false);
-        let g = gather(&kit, &fittings, None);
+        let g = gather(kit, &fittings, None);
         assert_eq!((g.plain, g.shaped, g.baked), (3, often, 3));
         assert_eq!(g.instances.len(), (3 + often) * pieces);
         let piece = |i: &Instance| match i.mesh {
@@ -884,7 +881,7 @@ mod tests {
             assert!((Vec2::from(v.uv) - c.place).length() < 1e-5);
             assert_eq!(v.uv1, Vertex::uv1_from(c.baked.into()));
         }
-        assert_eq!(gather(&kit, &fittings, None), g);
+        assert_eq!(gather(kit, &fittings, None), g);
     }
 
     use glam::Vec2;
@@ -952,8 +949,8 @@ mod tests {
     fn the_steamers_fittings_gather_to_a_stable_count() {
         let kit = kit();
         let layout = ship("steamer");
-        let g = gather_ship(&layout, &kit, None, ship_fittings::in_turn);
-        let c = g.counts(&kit);
+        let g = gather_ship(&layout, kit, None, ship_fittings::in_turn);
+        let c = g.counts(kit);
         println!(
             "steamer: {} plain, {} shaped, {} baked, {} quads; {c:?}; {} shapes, {} chunks, \
              {} aparts",
@@ -967,10 +964,10 @@ mod tests {
         );
         assert!(g.missing.is_empty(), "the kit places only what it has");
         assert_eq!(c, STEAMER, "the steamer's fittings gathered");
-        let again = gather_ship(&layout, &kit, None, ship_fittings::in_turn);
+        let again = gather_ship(&layout, kit, None, ship_fittings::in_turn);
         assert_eq!(again, g, "gathered alike");
         let pool = JobPool::new(4);
-        assert_eq!(gather_ship(&layout, &kit, None, spread_on(&pool)), g);
+        assert_eq!(gather_ship(&layout, kit, None, spread_on(&pool)), g);
     }
 
     /// ADR 0085.
@@ -985,12 +982,12 @@ mod tests {
             }
         }
         let kit = kit();
-        let g = gather_ship(&ship("steamer"), &kit, None, ship_fittings::in_turn);
+        let g = gather_ship(&ship("steamer"), kit, None, ship_fittings::in_turn);
         let making = LodMaking {
             levels: true,
             reorder: false,
         };
-        let made = levels(&g, &kit, making, &JobPool::new(3));
+        let made = levels(&g, kit, making, &JobPool::new(3));
         let (mut meshes, mut chunks) = (BTreeSet::new(), Vec::new());
         asked(&g, &mut meshes, &mut chunks);
         assert!(
@@ -1009,7 +1006,7 @@ mod tests {
         }
         let shared: std::collections::HashSet<Key> = chunks.into_iter().collect();
         assert_eq!(made.len(), meshes.len() + shared.len(), "and no other's");
-        assert_eq!(levels(&g, &kit, making, &JobPool::new(1)), made);
+        assert_eq!(levels(&g, kit, making, &JobPool::new(1)), made);
     }
 
     #[test]
@@ -1018,8 +1015,8 @@ mod tests {
         let rules = BrawlRules::default();
         for name in ["steamer", "barque"] {
             let layout = ship(name);
-            let bare = gather_ship(&layout, &kit, None, ship_fittings::in_turn);
-            let rigged = gather_ship(&layout, &kit, Some(&rules), ship_fittings::in_turn);
+            let bare = gather_ship(&layout, kit, None, ship_fittings::in_turn);
+            let rigged = gather_ship(&layout, kit, Some(&rules), ship_fittings::in_turn);
             // Bunting and washing hang whatever the rules say of her rigging.
             let (strung, wires) = (bare.wires, rigged.wires);
             assert!(wires > strung + 4, "{name}: {wires} wires, {strung} strung");
@@ -1051,7 +1048,7 @@ mod tests {
             .filter_map(|blocker| usize::try_from(blocker.prop).ok())
             .collect();
         assert!(loose.len() > 600, "{} loose", loose.len());
-        let g = gather_ship(&layout, &kit, None, ship_fittings::in_turn);
+        let g = gather_ship(&layout, kit, None, ship_fittings::in_turn);
         let mut drawn = vec![0; layout.props.len()];
         for i in &g.instances {
             if let Some(prop) = i.loose {
@@ -1079,7 +1076,7 @@ mod tests {
         let kit = kit();
         for name in ["steamer", "titanic"] {
             let layout = ship(name);
-            let g = gather_ship(&layout, &kit, None, ship_fittings::in_turn);
+            let g = gather_ship(&layout, kit, None, ship_fittings::in_turn);
             let part_of = |i: &Instance| match i.mesh {
                 MeshKey::Piece(p) => p.part,
                 MeshKey::Shape(s) => s.part,
@@ -1099,7 +1096,7 @@ mod tests {
                 .collect();
             assert!(!hinged.is_empty(), "{name}'s doors swing");
             // But her casings' doors (ADR 0043), shut in walls no body goes through.
-            let mut shut = Fittings::new(&kit, &layout, ship_drawing::indoors(&layout));
+            let mut shut = Fittings::new(kit, &layout, ship_drawing::indoors(&layout));
             drawing::house_dressing::dress(&mut shut);
             let pieces = kit
                 .part(drawing::house_dressing::LEAF)
@@ -1169,7 +1166,7 @@ mod tests {
         let layout = ship("titanic");
         let pool = JobPool::new(std::thread::available_parallelism().map_or(4, |n| n.get()));
         let started = Instant::now();
-        let mut fittings = Fittings::new(&kit, &layout, ship_drawing::indoors(&layout));
+        let mut fittings = Fittings::new(kit, &layout, ship_drawing::indoors(&layout));
         ship_fittings::dress_beside(&mut fittings, spread_on(&pool));
         let dressed = started.elapsed();
         let started = Instant::now();
@@ -1177,9 +1174,9 @@ mod tests {
         let fit = shell
             .as_ref()
             .map(|s| move |p: Vec3| ship_drawing::fitted(s, p));
-        let g = gather(&kit, &fittings, fit.as_ref().map(|f| f as Fit));
+        let g = gather(kit, &fittings, fit.as_ref().map(|f| f as Fit));
         let gathered = started.elapsed();
-        let c = g.counts(&kit);
+        let c = g.counts(kit);
         let mut meshes: Vec<MeshKey> = g.instances.iter().map(|i| i.mesh).collect();
         meshes.sort_unstable();
         meshes.dedup();
