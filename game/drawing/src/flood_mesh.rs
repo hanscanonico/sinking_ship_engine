@@ -2,7 +2,7 @@
 
 use crate::flood_calm::{self, Calm};
 use crate::flood_field::FloodField;
-use crate::flood_plan::{Deck, GRID};
+use crate::flood_plan::{Deck, Link, GRID};
 use crate::flood_pool::{Pool, DX, SEEN};
 use crate::flood_stairs;
 use crate::maths::smoothstep;
@@ -55,9 +55,94 @@ pub struct FloodMesher {
     /// Faces as they stood, and as the last pass left them.
     stood: Vec<f32>,
     before: Vec<f32>,
+    /// Every awake deck's, read before any is laid: two rooms' water meets at one height.
+    read: Vec<Read>,
+    /// By deck, column and side (low x, high x, low z, high z): what stands past an open passage.
+    beyond: Vec<([usize; 3], Beyond)>,
+    laying: usize,
+}
+
+#[derive(Default)]
+struct Read {
+    deck: usize,
+    runs: bool,
+    face: Vec<f32>,
+    flow: Vec<[f32; 2]>,
+    broken: Vec<[f32; 2]>,
+}
+
+#[derive(Clone, Copy)]
+struct Beyond {
+    face: f32,
+    deep: f32,
+    broken: Vec2,
+    flow: Vec2,
 }
 
 impl FloodMesher {
+    /// Where every awake deck's water stands; before the `add`s of a frame.
+    pub fn read(&mut self, field: &FloodField, eye: sim::vec3::Vec3) {
+        let up = Vec3::new(field.up.x as f32, field.up.y as f32, field.up.z as f32);
+        let near: Vec<_> = field.awake().collect();
+        self.read.resize_with(near.len(), Read::default);
+        for (at, &(index, deck, pool)) in near.iter().enumerate() {
+            self.stand(deck, pool, up, eye);
+            self.read[at].deck = index;
+            self.read[at].runs = self.under_stairs(deck, pool);
+            self.swap(at);
+        }
+        self.meet(&near, field.passing());
+    }
+
+    fn swap(&mut self, at: usize) {
+        let read = &mut self.read[at];
+        std::mem::swap(&mut self.face, &mut read.face);
+        std::mem::swap(&mut self.flow, &mut read.flow);
+        std::mem::swap(&mut self.broken, &mut read.broken);
+    }
+
+    fn meet<'a>(
+        &mut self,
+        near: &[(usize, &Deck, &Pool)],
+        passing: impl Iterator<Item = &'a Link>,
+    ) {
+        self.beyond.clear();
+        let place = |deck: usize| near.iter().position(|near| near.0 == deck);
+        for link in passing {
+            let ((a, from), (b, to)) = (link.from, link.to);
+            let (Some(one), Some(other)) = (place(a), place(b)) else {
+                continue;
+            };
+            let stands = |at: usize, column: usize| {
+                let (_, deck, pool) = near[at];
+                let read = &self.read[at];
+                (pool.within(deck, column) && !read.face[column].is_nan()).then(|| Beyond {
+                    face: read.face[column],
+                    deep: pool.h[column],
+                    broken: read.broken[column].into(),
+                    flow: read.flow[column].into(),
+                })
+            };
+            let (Some(here), Some(there)) = (stands(one, from), stands(other, to)) else {
+                continue;
+            };
+            let (_, deck, pool) = near[one];
+            let sill = pool.bed[from] + pool.uy * (link.sill - deck.columns[from].bed);
+            if here.face.max(there.face) > sill {
+                self.beyond.push(([a, from, link.axis + 1], there));
+                self.beyond.push(([b, to, link.axis], here));
+            }
+        }
+        self.beyond.sort_by_key(|beyond| beyond.0);
+        self.beyond.dedup_by_key(|beyond| beyond.0);
+    }
+
+    fn past(&self, column: usize, side: usize) -> Option<Beyond> {
+        let key = [self.laying, column, side];
+        let at = self.beyond.binary_search_by_key(&key, |beyond| beyond.0);
+        at.ok().map(|at| self.beyond[at].1)
+    }
+
     /// Every awake deck's water whose cell `takes` holds, added to `out`.
     pub fn add(
         &mut self,
@@ -69,12 +154,16 @@ impl FloodMesher {
         let up = Vec3::new(field.up.x as f32, field.up.y as f32, field.up.z as f32);
         let mut decks: Vec<_> = field
             .awake()
-            .filter(|(_, deck, _)| takes(deck.cell))
-            .map(|(_, deck, pool)| (away(deck, eye), deck, pool))
+            .enumerate()
+            .filter(|(_, (_, deck, _))| takes(deck.cell))
+            .map(|(at, (_, deck, pool))| (away(deck, eye), at, deck, pool))
             .collect();
         decks.sort_by(|a, b| b.0.total_cmp(&a.0));
-        for (_, deck, pool) in decks {
-            self.deck(deck, pool, up, eye, out);
+        for (_, at, deck, pool) in decks {
+            self.swap(at);
+            self.laying = self.read[at].deck;
+            self.deck(deck, pool, (up, eye), self.read[at].runs, out);
+            self.swap(at);
         }
     }
 
@@ -82,10 +171,23 @@ impl FloodMesher {
         &mut self,
         deck: &Deck,
         pool: &Pool,
-        up: Vec3,
-        eye: sim::vec3::Vec3,
+        (up, eye): (Vec3, sim::vec3::Vec3),
+        runs: bool,
         out: &mut FloodMesh,
     ) {
+        self.lay(deck, pool, up, eye, out);
+        if runs {
+            let seen = Vec3::new(eye.x as f32, eye.y as f32, eye.z as f32);
+            let stands = |x: f32, z: f32| {
+                let at = deck.column_of(x as f64, z as f64)?;
+                let face = self.face[at];
+                (!face.is_nan()).then(|| (face - up.x * x - up.z * z) / up.y)
+            };
+            flood_stairs::lay(deck, pool, seen, stands, out);
+        }
+    }
+
+    fn stand(&mut self, deck: &Deck, pool: &Pool, up: Vec3, eye: sim::vec3::Vec3) {
         let (from, to) = pool.window;
         let (nx, nz) = (deck.along, deck.wide);
         let seen = Vec3::new(eye.x as f32, eye.y as f32, eye.z as f32);
@@ -104,16 +206,6 @@ impl FloodMesher {
         let broken = pool.foam.iter().zip(&pool.stir);
         self.broken
             .extend(broken.map(|(&foam, &stir)| [foam, stir]));
-        let runs = self.under_stairs(deck, pool);
-        self.lay(deck, pool, up, eye, out);
-        if runs {
-            let stands = |x: f32, z: f32| {
-                let at = deck.column_of(x as f64, z as f64)?;
-                let face = self.face[at];
-                (!face.is_nan()).then(|| (face - up.x * x - up.z * z) / up.y)
-            };
-            flood_stairs::lay(deck, pool, seen, stands, out);
-        }
     }
 
     /// What lies on a deck's floor.
@@ -387,18 +479,34 @@ impl FloodMesher {
             edges[2 + dj]
         };
 
+        // At her rooms' edges, what stands past an open passage is round it as well.
+        let (mut by_x, mut by_z) = ([None; 2], [None; 2]);
+        if aside.is_none() {
+            by_x = [self.past(c, di), below.and_then(|b| self.past(b.0, di))];
+        }
+        if below.is_none() {
+            by_z = [
+                self.past(c, 2 + dj),
+                aside.and_then(|a| self.past(a.0, 2 + dj)),
+            ];
+        }
+
         let (mut sum, mut deep) = (0.0, 0.0);
-        let (mut foam, mut stir, mut flow) = (0.0, 0.0, Vec2::ZERO);
+        let (mut broken, mut flow) = (Vec2::ZERO, Vec2::ZERO);
         let mut count = 0.0;
-        for at in [Some(c), aside.map(|a| a.0), below.map(|b| b.0), across]
-            .into_iter()
-            .flatten()
-        {
-            sum += self.face[at];
-            deep += pool.h[at];
-            foam += self.broken[at][0];
-            stir += self.broken[at][1];
-            flow += Vec2::from(self.flow[at]);
+        let own = [Some(c), aside.map(|a| a.0), below.map(|b| b.0), across].map(|at| {
+            at.map(|at| Beyond {
+                face: self.face[at],
+                deep: pool.h[at],
+                broken: self.broken[at].into(),
+                flow: self.flow[at].into(),
+            })
+        });
+        for round in own.into_iter().chain(by_x).chain(by_z).flatten() {
+            sum += round.face;
+            deep += round.deep;
+            broken += round.broken;
+            flow += round.flow;
             count += 1.0;
         }
         let face = sum / count;
@@ -408,23 +516,27 @@ impl FloodMesher {
         z = deck.inside(i + di, height(x, z).min(roof), z);
         let y = height(x, z).min(roof);
 
-        let slope = |a: Option<usize>, b: Option<usize>, sign: f32| match (a, b) {
-            (Some(a), Some(b)) => (self.face[b] - self.face[a]) * sign / DX,
+        let slope = |a: Option<f32>, b: Option<f32>, sign: f32| match (a, b) {
+            (Some(a), Some(b)) => (b - a) * sign / DX,
             _ => 0.0,
         };
         let (sx, sz) = (
             if di == 1 { 1.0 } else { -1.0 },
             if dj == 1 { 1.0 } else { -1.0 },
         );
-        let (side, low) = (aside.map(|a| a.0), below.map(|b| b.0));
+        let [here, side, low, across] = own.map(|own| own.map(|own| own.face));
+        let past = |past: Option<Beyond>| past.map(|past| past.face);
+        let side = side.or(past(by_x[0]));
+        let low = low.or(past(by_z[0]));
+        let across = across.or(past(by_x[1])).or(past(by_z[1]));
         let mean = |one: f32, two: f32, both: bool| if both { (one + two) * 0.5 } else { one };
         let along = mean(
-            slope(Some(c), side, sx),
+            slope(here, side, sx),
             slope(low, across, sx),
             low.is_some() && across.is_some(),
         );
         let over = mean(
-            slope(Some(c), low, sz),
+            slope(here, low, sz),
             slope(side, across, sz),
             side.is_some() && across.is_some(),
         );
@@ -442,7 +554,7 @@ impl FloodMesher {
             pos: [x, y, z],
             normal: normal.into(),
             tangent: [way.x, 0.0, way.y, if speed > 1e-3 { speed } else { 0.0 }],
-            uv: [foam / count, stir / count],
+            uv: (broken / count).into(),
             uv1: [0, (deep / count / DEEP * f32::from(u16::MAX)) as u16],
         });
         if whole {
@@ -693,6 +805,90 @@ mod tests {
         mesher.broken.resize(along * wide, [0.0; 2]);
         mesher.under_stairs(&deck, &pool);
         mesher
+    }
+
+    /// Two rooms 2 m long and 4 columns wide, meeting at x 2 with water at 0.3 and 0.8 m.
+    fn edges_where_they_meet(sill: f32) -> [Vec<[f32; 3]>; 2] {
+        let (along, wide) = (8, 4);
+        let column = crate::flood_plan::Column {
+            bed: 0.0,
+            roof: 3.0,
+            hole: false,
+            edges: [0.0; 4],
+        };
+        let rooms = [(0, 0.3), (1, 0.8)].map(|(room, deep)| {
+            let mut deck = Deck {
+                cell: room,
+                low: [(room * along) as i32, 0],
+                along,
+                wide,
+                floor: 0.0,
+                top: 3.0,
+                columns: vec![column; along * wide],
+                under_stairs: Vec::new(),
+                stairs: Vec::new(),
+                east: vec![f32::NEG_INFINITY; along * wide],
+                south: vec![f32::NEG_INFINITY; along * wide],
+                strung: Vec::new(),
+                ribs: vec![[9.0; 2]; (along + 1) * crate::flood_plan::RIBS],
+            };
+            for at in 0..along * wide {
+                let (x, z) = ((room * along + at % along) as f32, (at / along) as f32);
+                deck.columns[at].edges = [x, x + 1.0, z, z + 1.0].map(|k| k * GRID as f32);
+            }
+            let mut pool = Pool::new(along * wide);
+            pool.bed.fill(0.0);
+            pool.h.fill(deep);
+            pool.window = (0, along);
+            pool.uy = 1.0;
+            pool.awake = true;
+            (deck, pool)
+        });
+        let near: Vec<_> = (0..2).map(|k| (k, &rooms[k].0, &rooms[k].1)).collect();
+        let links: Vec<Link> = (0..wide)
+            .map(|row| Link {
+                opening: 0,
+                from: (0, row * along + along - 1),
+                to: (1, row * along),
+                axis: 0,
+                sill,
+                head: 3.0,
+            })
+            .collect();
+        let eye = sim::vec3::Vec3::new(40.0, 1.6, 0.0);
+        let mut mesher = FloodMesher::default();
+        mesher.read.resize_with(2, Read::default);
+        for (at, &(_, deck, pool)) in near.iter().enumerate() {
+            mesher.stand(deck, pool, Vec3::Y, eye);
+            mesher.read[at].deck = at;
+            mesher.swap(at);
+        }
+        mesher.meet(&near, links.iter());
+        [0, 1].map(|at| {
+            let mut out = FloodMesh::default();
+            mesher.swap(at);
+            mesher.laying = at;
+            mesher.deck(near[at].1, near[at].2, (Vec3::Y, eye), false, &mut out);
+            mesher.swap(at);
+            let meets = out
+                .vertices
+                .iter()
+                .filter(|v| (v.pos[0] - 2.0).abs() < 1e-4);
+            let mut edge: Vec<[f32; 3]> = meets.map(|v| v.pos).collect();
+            edge.sort_by(|a, b| a[2].total_cmp(&b[2]));
+            edge
+        })
+    }
+
+    #[test]
+    fn two_rooms_water_meets_at_one_height_through_an_open_passage() {
+        let [one, other] = edges_where_they_meet(0.0);
+        assert_eq!(one.len(), 8, "two corners a row");
+        assert_eq!(one, other);
+        assert!(one.iter().all(|at| (at[1] - 0.55).abs() < 1e-4), "{one:?}");
+        let [low, high] = edges_where_they_meet(1.0);
+        assert!(low.iter().all(|at| (at[1] - 0.3).abs() < 1e-4), "{low:?}");
+        assert!(high.iter().all(|at| (at[1] - 0.8).abs() < 1e-4), "{high:?}");
     }
 
     #[test]

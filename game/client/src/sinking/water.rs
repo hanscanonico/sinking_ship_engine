@@ -237,6 +237,7 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
                     0
                 }
             };
+            water.mesher.read(flood, piece.seen);
             meshes.flood = [0, 1, 2].map(|look| {
                 let mut made = FloodMesh::default();
                 let takes = |cell| look_of(cell) == look;
