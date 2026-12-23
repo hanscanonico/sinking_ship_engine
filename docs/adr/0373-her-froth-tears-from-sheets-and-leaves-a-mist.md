@@ -1,6 +1,6 @@
 # 0373 — Her froth tears from sheets and leaves a mist
 
-Status: accepted (2026-12-23); extends 0372
+Status: accepted (2026-12-23); extends 0372; revised by 0390 (what throws a mist)
 
 Summary: What breaks throws torn sheets of water and a thin mist with its froth (`flood_spray`), as a pour's foot does, and the froth's lumps are soft at their edge, half as many again and more unlike in size: seen together as white water, not each as a flake; 29 of 32 blind, in the Titanic's corridor
 
