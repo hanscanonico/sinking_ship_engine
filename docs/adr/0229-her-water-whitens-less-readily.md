@@ -1,6 +1,6 @@
 # 0229 — Her water whitens less readily
 
-Status: accepted (2026-12-18)
+Status: accepted (2026-12-18); revised by 0386
 
 Summary: Her water whitens less readily: the field's own foam (`Pool::froth`) laid a carpet over all the water a swimmer or a surge had set moving, found by drawing each source alone in half a frame; it now runs white from 1.6 m/s, breaks at 0.28 m a metre, piles from 1.0 a second, shows 0.6 of what breaks (`WHITE_SHARE`) and lasts 2 s; falls, pours and mouths whiten it as before
 
