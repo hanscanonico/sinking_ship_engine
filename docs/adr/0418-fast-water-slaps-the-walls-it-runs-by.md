@@ -39,7 +39,7 @@ Blind against main's water, two new reviewers a round:
 What is merged is the fourth but for that patch: slaps now follow the crests' own rule, no froth over
 dark or shallow water. That last change was filmed and looked at, not reviewed.
 
-In rounds 2 to 4 the two reviewers chose the same letter for every pair. They are two runs of one
+In every round the two reviewers chose the same letter for every pair. They are two runs of one
 model: take them as less than two opinions.
 
 Taken back, not reviewed: runs of water down the wet wood. They were as fine as grain, and the film
