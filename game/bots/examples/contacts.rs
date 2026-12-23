@@ -312,6 +312,9 @@ struct Walk {
     grounded: Vec<bool>,
     /// The deepest it lay in her solids after a tick.
     deepest: f64,
+    /// Ticks in a row it lies over `SUNK_IN` deep, now and at the most.
+    sunk: usize,
+    sunk_most: usize,
     /// The furthest a tick moved it beyond its own speed, in her plane.
     thrown: f64,
     hops: usize,
@@ -382,11 +385,15 @@ fn walk(
             }
             walk.track.push(state.pos);
             walk.grounded.push(grounded);
+            let mut deep: f64 = 0.0;
             for contact in pressed(sim, state, 0.0, Vec2::ZERO) {
                 if !walk.swam {
-                    walk.deepest = walk.deepest.max(contact.depth);
+                    deep = deep.max(contact.depth);
                 }
             }
+            walk.deepest = walk.deepest.max(deep);
+            walk.sunk = if deep > SUNK_IN { walk.sunk + 1 } else { 0 };
+            walk.sunk_most = walk.sunk_most.max(walk.sunk);
             let rules = &sim.config.rules;
             let low = rules.height_at(&sim.surfaces.borrow(), state.pos) < rules.body_height;
             walk.cap.push(if low {
@@ -498,7 +505,10 @@ fn judge(
             start,
             dir,
             worth: walk.deepest,
-            said: format!("{:.3} m into her after a tick", walk.deepest),
+            said: format!(
+                "{:.3} m into her after a tick, over 10 cm {} in a row",
+                walk.deepest, walk.sunk_most
+            ),
         });
     }
     if walk.thrown > THROWN {

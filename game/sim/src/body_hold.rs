@@ -71,6 +71,7 @@ impl BodyHold {
         player: &mut PlayerState,
         crate_: &mut PropState,
         (half, reach): (Vec2, f64),
+        most: f64,
     ) {
         let moving = if player.is_frozen() {
             player.held_vel
@@ -85,8 +86,8 @@ impl BodyHold {
             }
 
             held = true;
-            player.pos =
-                player.pos + (Vec3::new(contact.normal.x, 0.0, contact.normal.y) * contact.depth);
+            let depth = SimMath::min(contact.depth, most);
+            player.pos = player.pos + (Vec3::new(contact.normal.x, 0.0, contact.normal.y) * depth);
             let into = -kept.dot(contact.normal);
             if into > 0.0 {
                 kept = kept + (contact.normal * into);

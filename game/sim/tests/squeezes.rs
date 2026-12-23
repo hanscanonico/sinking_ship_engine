@@ -872,6 +872,31 @@ fn what_takes_hold_of_a_body_puts_it_out_a_step_a_tick() {
 }
 
 #[test]
+fn a_crate_a_body_falls_within_reach_of_puts_it_out_a_step_a_tick() {
+    let fallen = |rules: BrawlRules| {
+        let open = layout(&[Rect2::from_xywh(-6.0, -3.0, 12.0, 6.0)], &[0.0], &[]);
+        let cargo = vec![deck::crate_at(Vec3::ZERO)];
+        let mut sim = sim_under(deck::crated(cargo, Some(open)), rules);
+        sims::fly(&mut sim, 0, Vec3::new(0.0, 0.5, 0.5), Vec3::ZERO);
+        let mut most: f64 = 0.0;
+        for _ in 0..Ticks::RATE {
+            let was = sim.state.seats[0].pos;
+            sims::step_ticks(&mut sim, 1);
+            most = SimMath::max(most, (sim.state.seats[0].pos.z - was.z).abs());
+        }
+        let apart = sim.state.seats[0].pos - sim.state.props[0].pos;
+        (most, Vec2::new(apart.x, apart.z).length())
+    };
+    let (theirs, _) = fallen(held_at_once());
+    assert!(theirs > 0.2, "the reference's: at once, {theirs}");
+    let (ours, apart) = fallen(deck::rules());
+    let step = sim::movement::Movement::PART_STEP;
+    assert!(ours < step + 1e-6, "a step a tick: {ours}");
+    let clear = deck::rules().body_radius + deck::crate_at(Vec3::ZERO).radius;
+    assert!(apart > clear - 0.01, "then clear of it: {apart} of {clear}");
+}
+
+#[test]
 fn two_bodies_stood_in_one_another_part_a_step_a_tick() {
     let step = sim::movement::Movement::PART_STEP;
     let whole = parted(0.2, 0.0);

@@ -17,7 +17,8 @@ is a finding when it snags (stopped where a wall owes a slide; under a low deck,
 speed), buzzes (walks and gets nowhere), hops off a level floor, ends a tick sunk 10 cm in her,
 or is thrown (moved 20 cm in a tick by no speed of its own). Run it before and after changing
 how a body meets her (movement, surfaces, railings, props) or her layout, and compare the
-counts: the fleet is not clean (`thrown` among her cargo and under a deck's edge over a stair),
+counts: the fleet is not clean (`sunk_in` under a deck's edge over a stair or past a rim, for a
+tick or two as the body is put out: each says how many ticks on end, ADR 0374),
 so CI does not run it. It ends on "contacts: CLEAN" or "contacts: N findings" (exit 1).
 
 ```sh

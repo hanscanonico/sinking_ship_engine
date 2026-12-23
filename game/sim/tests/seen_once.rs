@@ -75,8 +75,7 @@ impl Lobby {
         let mut sim = MatchSim::create(&config);
         let mut bots = Vec::new();
         for seat in 0..seats {
-            // From the second tier: a match in which some ride the half she turns (ADR 0332).
-            let mut profile = bots::tier(TIERS[(seat as usize + 1) % TIERS.len()]);
+            let mut profile = bots::tier(TIERS[seat as usize % TIERS.len()]);
             profile.spar_until = 1.0;
             let profile = Arc::new(profile);
             let floors = BotInputSource::floors_of(&config);
@@ -113,7 +112,7 @@ impl Lobby {
 /// The seats it sees come from the framing all share; those it remembers are framed here.
 #[test]
 fn every_bot_is_shown_what_it_would_have_framed_alone() {
-    // Seven: a match of these bots in which some ride the half she turns (ADR 0311 moved 8's).
+    // Seven, from the first tier: a match in which some ride the half she turns (ADR 0374).
     let mut lobby = Lobby::new(7);
     let once = SeenOnce::of(&lobby.sim.config);
     let (mut turned, mut partly, mut remembered, mut ticks) = (0u64, 0u64, 0u64, 0u64);

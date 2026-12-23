@@ -124,6 +124,8 @@ pub struct Hazards {
     turn: Vec<u8>,
     feet_before: Vec<f64>,
     came_from: Vec<Vec2>,
+    /// By seat, metres of `Movement::PART_STEP` its body has been put out this tick.
+    pub eased: Vec<f64>,
 }
 
 impl Hazards {
@@ -247,6 +249,7 @@ impl Hazards {
             turn: vec![0; count],
             feet_before: vec![0.0; count],
             came_from: vec![Vec2::ZERO; count],
+            eased: vec![0.0; config.seats as usize],
         }
     }
 
@@ -1703,12 +1706,19 @@ impl Hazards {
                     tick,
                     events,
                 );
+                // Ours: a wall gives back the crate's push, and what is left of the body's step.
+                let mut most = f64::INFINITY;
+                if self.rules.foot_round > 0.0 {
+                    let left = SimMath::max(Movement::PART_STEP - self.eased[seat], 0.0);
+                    most = (state.seats[seat].pos - player_pos).length() + left;
+                }
                 BodyHold::walled(
                     &self.surfaces.borrow(),
                     &self.rules,
                     &mut state.seats[seat],
                     &mut state.props[crate_at],
                     (half, reach),
+                    most,
                 );
                 box_ = Self::box_of(&state.seats, &bodies);
                 // The body moved: a later crate it now reaches is asked in its turn.
@@ -1783,7 +1793,7 @@ impl Hazards {
 
     /// `normal` from crate to body; a hit credits whoever shoved the crate within credit_window.
     fn collide(
-        &self,
+        &mut self,
         crate_: &mut PropState,
         player: &mut PlayerState,
         normal: Vec2,
@@ -1793,11 +1803,6 @@ impl Hazards {
     ) {
         let mass = self.props[crate_.prop as usize].mass;
         let total = mass + self.rules.body_mass;
-        let apart = Vec3::new(normal.x, 0.0, normal.y) * overlap;
-        player.pos = player.pos + (apart * (mass / total));
-
-        // Held as Godot's Vector3, or a body leaning on it makes doubles creep (test_cargo_momentum).
-        crate_.pos = (crate_.pos - (apart * (self.rules.body_mass / total))).held();
         let moving = if player.is_frozen() {
             player.held_vel
         } else {
@@ -1806,6 +1811,23 @@ impl Hazards {
         let mut body_planar = Vec2::new(moving.x, moving.z);
         let mut crate_planar = Vec2::new(crate_.vel.x, crate_.vel.z);
         let closing = (crate_planar - body_planar).dot(normal);
+        let share = mass / total;
+        let (mut body_out, mut crate_out) = (overlap, overlap);
+        if self.rules.foot_round > 0.0 {
+            // Ours: what their speeds closed parts at once, the rest of an overlap a step a tick.
+            let closed = SimMath::max(closing, 0.0) * Ticks::SECONDS_PER_TICK;
+            let eased = &mut self.eased[player.seat as usize];
+            let left = SimMath::max(Movement::PART_STEP - *eased, 0.0);
+            body_out = SimMath::min(overlap, closed + (left / share));
+            crate_out = SimMath::min(overlap, closed + Movement::PART_STEP);
+            *eased += SimMath::max(body_out - closed, 0.0) * share;
+        }
+
+        let apart = Vec3::new(normal.x, 0.0, normal.y);
+        player.pos = player.pos + (apart * body_out * share);
+
+        // Held as Godot's Vector3, or a body leaning on it makes doubles creep (test_cargo_momentum).
+        crate_.pos = (crate_.pos - (apart * crate_out * (self.rules.body_mass / total))).held();
         if closing <= 0.0 {
             return;
         }
