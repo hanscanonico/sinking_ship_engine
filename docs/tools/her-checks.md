@@ -27,6 +27,18 @@ cargo run --profile play -p bots --example contacts -- titanic --room saloon --f
 cargo run --profile play -p bots --example contacts -- titanic --trace 26.2188 0.0 -2.9375 0   # one walk tick by tick: what it presses on, what stands near its end
 ```
 
+## Swimmers that shake (~2 min for three ships; ADR 0396, 0405)
+
+Swimmers put all over her cells at any second of her sinking, clear of her walls, press one way for
+two seconds; one that turns back six times by 5 cm or more shook. Each is told by its cause: a
+current's edge (it changed by 0.8 m/s in a tick), a fall's edge, or no water. Run it before and after
+changing her currents or how a swimmer is held, on 14,000 tries or more: at 3,000 a few either way
+say nothing. "No water" may count some put where no body gets (among the ferry's cars).
+
+```sh
+cargo run --profile play -p bots --example swims -- steamer,ferry,titanic 1 14000   # ships, seed, tries
+```
+
 ## Her rooms checked for sense (~2 s for the fleet; ADR 0148)
 
 Each room as the game draws it, held to named rules: a way in that leads out, a door hung in a

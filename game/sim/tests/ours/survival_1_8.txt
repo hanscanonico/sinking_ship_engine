@@ -113,8 +113,8 @@ must 0 thrown · 1 bakes · drawn
 02:32.7 seat 1 takes Undertow · loose
 02:32.9 prop 2 afloat
 02:32.9 seat 1 takes Sprint · loose
-02:33.7 prop 8 lost
-02:34.1 prop 7 lost
+02:33.9 prop 8 lost
+02:34.3 prop 7 lost
 02:34.7 Strong arms aboard · loose
 02:34.9 seat 1 takes Slide tackle · loose
 02:35.1 prop 1 lost
@@ -126,7 +126,7 @@ must 0 thrown · 1 bakes · drawn
 02:36.7 seat 1 drops Undertow
 02:36.7 seat 1 out · cold · place 7
 02:37.0 water through stair_engine_room_deckhouse_hall
-02:37.0 seat 6 out · cold · place 6
+02:37.1 seat 6 out · cold · place 6
 02:40.5 door_hold_fwd_top_s gave way
 02:41.9 hold lamps drowned
 02:42.4 engine_room lamps drowned
@@ -160,34 +160,36 @@ must 0 thrown · 1 bakes · drawn
 02:52.3 air trapped in engine_bilge_s
 02:52.3 air trapped in engine_room
 02:52.3 air trapped in hold_wing_p
+02:53.2 seat 4 grabs prop 4
+02:53.3 seat 4 lets go of prop 4
+02:53.7 seat 4 grabs prop 4
 02:54.7 seat 2 takes Double life · loose
 02:55.6 Sprint aboard · loose
 02:57.7 water through stair_aft_cabins_sky
 02:57.9 panel_bulkhead_engine_aft_bilge_s_engine_bilge_s leaking
-02:59.2 seat 4 takes Sure footing · loose
 03:00.2 seat 2's Double life knocked loose by seat 5
 03:00.2 saloon lamps drowned
 03:02.0 seat 5 out · cold · place 4
 03:02.2 wheelhouse flooding
+03:02.5 Slide tackle lost · loose
 03:02.5 panel_hold_side_p_hold_wing_p_hold leaking
-03:02.6 Slide tackle lost · loose
 03:04.2 Finder aboard · loose
-03:04.6 seat 4 takes Finder · loose
 03:04.7 funnel creaking
 03:04.7 port_aft_cabins_s4 leaking
 03:04.7 port_aft_cabins_s5 leaking
 03:04.7 port_aft_cabins_s6 leaking
 03:04.7 port_aft_cabins_s7 leaking
 03:04.9 deckhouse_hall lamps drowned
-03:05.3 Strong arms lost · loose
 03:05.5 poop_space flooding
+03:06.6 seat 4 takes Sure footing · loose
+03:07.0 Strong arms lost · loose
 03:07.8 engine_bilge_s lamps drowned
 03:08.3 port_aft_cabins_s3 leaking
 03:08.8 wtd_engine gave way
 03:08.8 panel_bulkhead_hold_engine_bilge_s_hold_bilge gave way
 03:08.8 Double life aboard · loose
 03:08.8 Undertow aboard · loose
-03:09.9 Undertow lost · loose
+03:09.4 Undertow lost · loose
 03:10.6 saloon full
 03:10.6 forepeak lamps drowned
 03:11.1 funnel falling
@@ -210,10 +212,12 @@ must 0 thrown · 1 bakes · drawn
 03:20.0 wheelhouse lamps drowned
 03:21.4 aft_peak lamps drowned
 03:21.7 Double life aboard · loose
-03:24.3 seat 2 out · cold · place 3
+03:24.0 seat 2 out · cold · place 3
 03:24.4 seat 7's Double life spent
 03:25.5 wheelhouse full
 03:26.7 Finder lost · spot 4
+03:28.4 seat 4 lets go of prop 4
+03:28.9 prop 4 lost
 03:29.7 Double life aboard · loose
 03:29.8 aft_cabins lamps drowned
 03:30.5 engine_bilge_s full
@@ -225,8 +229,6 @@ must 0 thrown · 1 bakes · drawn
 03:35.6 window_deckhouse_hall_p1 gave way
 03:35.6 window_deckhouse_hall_s1 gave way
 03:35.6 Heavy hands aboard · loose
-03:37.1 seat 4 takes Undertow · loose
-03:38.3 prop 4 lost
 03:38.3 prop 5 lost
 03:38.3 prop 6 lost
 03:38.3 Sprint lost · spot 18
@@ -234,11 +236,15 @@ must 0 thrown · 1 bakes · drawn
 03:38.3 High jump lost · loose
 03:38.4 lurch coming · heel -38°
 03:39.8 air trapped in aft_cabins
-03:40.1 seat 4 drops Sure footing
-03:40.1 seat 4 drops Undertow
-03:40.1 seat 4 drops Finder
-03:40.1 seat 4 out · cold · place 1
-winner seat 4 at 03:32.4 · played on to 03:40.1 · digest 7671c2cc0a082cf1
+03:40.4 lurched · heel -38°
+03:42.4 air let out of aft_cabins
+03:42.5 air trapped in aft_cabins
+03:43.7 panel_centre_girder_stokehold_engine_bilge_p_engine_bilge_s gave way
+03:44.3 air let out of aft_cabins
+03:44.4 air trapped in aft_cabins
+03:44.6 seat 4 drops Sure footing
+03:44.6 seat 4 out · cold · place 1
+winner seat 4 at 03:32.4 · played on to 03:44.6 · digest ea1189bc2a441e6f
 7 of 8 seats in at the plunge 02:29.1
 sinking at the end of the match: physics 0:02:29 (on the paced clock × 2.0, Q20) · seen 92% · sea 10.78 m up her · trim +25.4° · list +44.1° · aft_peak 8.61 m · poop_space 4.32 m · aft_bilge_p full · aft_bilge_s full · aft_cabins 7.35 m · engine_bilge_p 3.10 m · engine_bilge_s full · engine_room 10.31 m · hold_bilge full · hold full · hold_wing_p 4.59 m · hold_wing_s full · hold_fwd_top 5.20 m · forepeak 10.59 m · deckhouse_cabins 5.29 m · deckhouse_hall 6.75 m · saloon full · wheelhouse full
 not played: gone at 0:02:42 · trim +59.5° · list -12.3° · founders by the head · fast · port boats useless · lights out · funnel fell
