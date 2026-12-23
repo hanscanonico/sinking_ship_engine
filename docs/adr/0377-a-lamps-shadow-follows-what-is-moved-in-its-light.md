@@ -19,7 +19,9 @@ lounge and their shadows stayed behind on bare carpet.
   drawn going over, and of those that stand otherwise than last shown, which is once as one
   comes to rest and once after a seek.
 - **A lamp with such a place in its range waits to be drawn again**; `Lamps::sway` serves two a
-  frame, the longest waiting first, beside the two it gives the lamps that swing.
+  frame, beside the two it gives the lamps that swing: first those on the deck of what moved
+  (within 3 m over it), then the longest waiting. A lamp's range goes through her decks, and in
+  the Titanic's lounge some 30 lamps wait at once, most of them over or under it.
 
 ## Consequences
 
