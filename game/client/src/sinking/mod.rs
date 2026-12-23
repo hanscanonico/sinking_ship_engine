@@ -251,6 +251,22 @@ impl SinkingView {
         }
     }
 
+    /// What was made off this thread, some of it uploaded a frame; the berg is drawn once carved.
+    pub fn take_made(&mut self, r: &mut Renderer) {
+        if let Some(Some(made)) = self.berg.take_if(|berg| berg.is_done()).map(|b| b.take()) {
+            match made {
+                Ok(made) => self.gpu.take_iceberg(r, &made),
+                Err(why) => log::error!("sinking: no iceberg drawn, its carving failed: {why}"),
+            }
+        }
+        if self.building.as_ref().is_some_and(JoinHandle::is_finished) {
+            if let Some(Ok(bodies)) = self.building.take().map(JoinHandle::join) {
+                self.gpu.take_bodies(bodies);
+            }
+        }
+        self.gpu.upload_some(r);
+    }
+
     /// Once this holds, the client stops drawing the body it drew at load.
     pub fn draws_body(&self) -> bool {
         self.gpu.bodies_ready()
@@ -277,21 +293,8 @@ impl SinkingView {
         if let Some(plan) = shown {
             self.build_for(r, &plan);
         }
-        // The berg is carved off the match's and the window's threads; drawn once it is.
-        if let Some(Some(made)) = self.berg.take_if(|berg| berg.is_done()).map(|b| b.take()) {
-            match made {
-                Ok(made) => self.gpu.take_iceberg(r, &made),
-                Err(why) => log::error!("sinking: no iceberg drawn, its carving failed: {why}"),
-            }
-        }
-        if self.building.as_ref().is_some_and(JoinHandle::is_finished) {
-            if let Some(Ok(bodies)) = self.building.take().map(JoinHandle::join) {
-                self.gpu.take_bodies(bodies);
-            }
-        }
+        self.take_made(r);
         let t2 = t0.elapsed();
-        self.gpu.upload_some(r);
-        let t3 = t0.elapsed();
         let laid = self.show.scene.take_laid();
         self.gpu.lay_rents(r, &self.show.scene.rents, &laid);
         let t4 = t0.elapsed();
@@ -304,10 +307,9 @@ impl SinkingView {
         let t5 = t0.elapsed();
         if t5.as_secs_f64() > 0.02 && std::env::var_os("PROFILE").is_some() {
             log::info!(
-                "sinking frame: show {t1:?}, plan {:?}, upload {:?}, rents {:?}, items+water {:?}",
+                "sinking frame: show {t1:?}, plan and upload {:?}, rents {:?}, items+water {:?}",
                 t2 - t1,
-                t3 - t2,
-                t4 - t3,
+                t4 - t2,
                 t5 - t4
             );
         }

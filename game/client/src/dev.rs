@@ -55,6 +55,8 @@ pub struct Dev {
     pub track_look: Option<glam::Vec3>,
     /// The HUD, the feed and the menus not drawn (`hud off`).
     pub hud_off: bool,
+    /// The last frame was not drawn (`Play::skips_ahead`).
+    pub skipped: bool,
     /// A script's `fov`, over the settings' (radians, top to bottom).
     pub lens: Option<f32>,
     /// `--view`, `view NAME` and F3's (ADR 0136).
@@ -138,6 +140,13 @@ impl Dev {
 }
 
 #[cfg(not(feature = "dev"))]
+impl Play {
+    pub fn skips_ahead(&self, _shots: &[String]) -> bool {
+        false
+    }
+}
+
+#[cfg(not(feature = "dev"))]
 impl Dev {
     pub fn grabs(&self, _shown: u64, _shots: &mut Vec<String>) {}
 
@@ -160,8 +169,24 @@ impl Dev {
     pub fn listen(&mut self, _seconds: f64) {}
 }
 
+/// From this pace a film's script is on its way to a moment, not showing one.
+#[cfg(feature = "dev")]
+const SKIPS_FROM: f64 = 4.0;
+
 #[cfg(feature = "dev")]
 impl Play {
+    /// A draft's frame neither kept nor pressed on, its match sped up: heard, not drawn (ADR 0371).
+    pub fn skips_ahead(&self, shots: &[String]) -> bool {
+        let sped = (self.view.ticking.as_ref()).is_some_and(|t| t.pace() >= SKIPS_FROM);
+        sped && self.dev.draft
+            && self.dev.recorder.is_some()
+            && !self.dev.recording()
+            && self.dev.hud_off
+            && self.dev.grab.is_none()
+            && self.view.game.is_some()
+            && shots.is_empty()
+    }
+
     pub fn drive(&mut self, ctx: &mut Ctx, dt: f64) -> Driven {
         use crate::playtest;
         use glam::Vec3;

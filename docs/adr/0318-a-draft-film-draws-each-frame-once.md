@@ -1,6 +1,6 @@
 # 0318 — A draft film draws each frame once
 
-Status: accepted (2026-12-22); extends 0121
+Status: accepted (2026-12-22); extends 0121; extended by 0371
 
 Summary: A draft film draws each frame once: `--draft` beside `--record DIR` (`Renderer::capture_live`, the history kept, as the window draws), not metered and averaged over 16 samples; clips in a fifth of the time, for seeing a change move; trailers and `flicker.py` stay on the averaged frames
 
