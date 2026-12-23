@@ -5,9 +5,11 @@ The Rust and WGSL sources are changed with Edit or Write: rust-analyzer's diagno
 after them, and an edit whose old text is not there says so before anything is written. Refused,
 with the reason on stderr and exit 2: a shell command whose inline script (`python - <<EOF`,
 `python -c "..."`, perl, node, ruby) writes a `.rs` or `.wgsl` file, and a shell redirect (`>`,
-`>>`) into one. A script whose every write is to a path it spells out is judged by those paths
-(notes that mention a source pass); any other, by whether it names a source at all. A command holding `SCRIPTED_EDIT_OK=1` passes: for one change
-over many files (a rename) that Edit would take a call a file for.
+`>>`) into one. A script whose every write is to a path it spells out is judged by those paths; any
+other (a helper that writes, a joined path) by whether a string in it is a source's path (or a list of them), not by
+prose that mentions one. A copy under a scratch folder (`SCRATCH`) is no source. A command holding
+`SCRIPTED_EDIT_OK=1` passes: for one change over many files (a rename) that Edit would take a call
+a file for.
 
 The command is read as text, not run: a script kept in a file (`python tools/x.py`) is not seen.
 """
@@ -27,7 +29,12 @@ WRITES = re.compile(
     r"\.write\(|\bwrite_(?:text|bytes)\(|\bopen\([^)]*['\"][wax]b?\+?['\"]|writeFileSync|File\.write"
 )
 SOURCE = re.compile(r"[\w*/\\.}-]\.(?:rs|wgsl)(?![\w.])")
+# A string of nothing but paths, or the end of one: 'game/a.rs', S+"/b.wgsl", f"{n}.rs", 'a.rs b.rs'.
+PATHS = re.compile(r"['\"]\s*((?:[^\s'\"]*\.\w+\s+)*[^\s'\"]*\.\w+)\s*(?=['\"])")
 REDIRECT_INTO = re.compile(r"(?<![<\d&])>{1,2}\s*['\"]?([^\s;&|'\"]+\.(?:rs|wgsl))(?![\w.])")
+# Where copies and builds lie: the system's temporary folder, `target/`, `contacts-out/` and its like.
+SCRATCH = re.compile(r"(?:^|/)(?:tmp|temp|scratchpad|target|[\w-]+-out)/", re.I)
+SHELL_VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 # A write whose file is a string or a name: `open(p, 'w')`, `Path("a.md").write_text(`.
 PLACE = r"[rbuf]?(\"[^\"\n]*\"|'[^'\n]*'|[A-Za-z_]\w*)"
 PLACED_WRITES = (
@@ -84,11 +91,28 @@ def written_places(script):
     return places
 
 
+def is_a_source(path):
+    return bool(SOURCE.search(path)) and not SCRATCH.search(path.replace("\\", "/"))
+
+
 def writes_a_source(script):
     if not (WRITES.search(script) and SOURCE.search(script)):
         return False
     places = written_places(script)
-    return places is None or any(SOURCE.search(place) for place in places)
+    if places is None:
+        places = [path for paths in PATHS.findall(script) for path in paths.split()]
+    return any(is_a_source(place) for place in places)
+
+
+def spelt_out(path, command):
+    """`path` with the shell variables that `command` itself sets put in."""
+
+    def value(match):
+        name = match.group(1) or match.group(2)
+        given = re.findall(rf"(?:^|[\s;&]){name}=(\"[^\"]*\"|'[^']*'|[^\s;&|]*)", command)
+        return given[-1].strip("\"'") if given else match.group(0)
+
+    return SHELL_VARIABLE.sub(value, path)
 
 
 def without_heredoc_bodies(command):
@@ -113,9 +137,10 @@ def refusal(event):
     for script in scripts(command):
         if writes_a_source(script):
             return "an inline script writing a .rs or .wgsl file"
-    target = REDIRECT_INTO.search(without_heredoc_bodies(command))
-    if target:
-        return f"a shell redirect into `{target.group(1)}`"
+    line = without_heredoc_bodies(command)
+    for target in REDIRECT_INTO.findall(line):
+        if is_a_source(spelt_out(target, line)):
+            return f"a shell redirect into `{target}`"
     return None
 
 

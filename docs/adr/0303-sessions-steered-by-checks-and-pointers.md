@@ -1,6 +1,6 @@
 # 0303 — Sessions steered by checks and pointers, not by a long CLAUDE.md
 
-Status: accepted (2026-12-21); revised by 0364
+Status: accepted (2026-12-21); revised by 0364; amended 2026-12-23
 
 Summary: Sessions steered by checks and pointers: the main checkout's guard reads `2>&1` and a worktree not yet made rightly; a hook refuses inline scripts and redirects writing `.rs`/`.wgsl` (`SCRIPTED_EDIT_OK=1`); `adr.py find WORD...` reads the index for one part; a playtest logs each shot written or not; each tool's reference out of CLAUDE.md into `docs/tools/`; Pillow and numpy where `python -I` finds them
 
@@ -48,6 +48,16 @@ and again:
 6. On Windows, `scripts/setup.ps1` installs the Python tools' packages into Python's own
    folder (`python -s -m pip`), and the user's only if that is refused; numpy joins Pillow in
    `tools/requirements.txt`, as `tools/make_sounds.py` and the art tools need it.
+
+## Amendment, 2026-12-23: the hook goes by the path written, not by a mention
+
+Of 32 commands refused in five days, 13 changed no source: an old copy put beside a build to
+compare (`git show ... > contacts-out/old.rs`), or notes and Python written through a helper or a
+joined path, whose text mentions a `.rs` file. A script whose paths cannot be told is now refused
+only if a string in it is a source's path or a list of them, and a file in a scratch folder (the system's temporary
+one, `target/`, `*-out/`) is no source. Played over the 15,382 commands of those days, it lets
+through those 13 and two older ones, none of them a change to a source, and refuses nothing it
+did not before.
 
 ## Consequences
 
