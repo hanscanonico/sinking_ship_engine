@@ -707,7 +707,7 @@ struct Face {
     milk: f32,
     // How full of air all of it is, 0 to 1.
     air: f32,
-    // How it glints, about 1, wherever it holds air.
+    // How it glints, about 1, where it holds air and is seen low; elsewhere unset, and unread.
     glints: f32,
     // What its foam's relief adds to its normal: light on it, not the view through the water.
     bump: vec3<f32>,
@@ -1162,7 +1162,11 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
         if (f.air > 0.0) {
             let drifts = cloud_noise(q0 / AIR_DRIFTS) * w0 + cloud_noise(q1 / AIR_DRIFTS) * w1;
             f.air *= mix(1.0 - AIR_UNEVEN, 1.0 + AIR_UNEVEN, smoothstep(0.25, 0.75, drifts));
-            f.glints = broken_glints(q0, t, foot) * w0 + broken_glints(q1, t, foot) * w1;
+            let to_eye = g.camera_pos.xyz - i.world;
+            let dist = length(to_eye);
+            if (dist < AIR_FAR.y && abs(dot(geo, to_eye)) < AIR_LOW.y * dist) {
+                f.glints = broken_glints(q0, t, foot) * w0 + broken_glints(q1, t, foot) * w1;
+            }
         }
         return f;
     }
