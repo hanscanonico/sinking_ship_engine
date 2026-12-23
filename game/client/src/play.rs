@@ -793,6 +793,34 @@ impl Play {
     }
 }
 
+impl Play {
+    fn hear(&mut self, dt: f64) {
+        let eyes = self.view.eyes();
+        let Some(audio) = &mut self.audio else {
+            return;
+        };
+        let alpha = self.view.alpha;
+        let piece = self.view.game.as_ref().map(|game| {
+            move |piece| {
+                let (at, turn) = crate::view::place(&game.then, &game.now, piece, alpha);
+                crate::view::matrix(at, turn)
+            }
+        });
+        if let Some(heard) = &mut audio.game {
+            heard.set_listener_seat(eyes);
+            let ticking = self.view.ticking.as_ref();
+            heard.pace = ticking.map_or(1.0, |ticking| ticking.pace() as f32);
+        }
+        let piece = piece.as_ref().map(|p| p as &dyn Fn(i32) -> glam::Mat4);
+        audio.on_frame(
+            dt as f32,
+            self.camera.position,
+            self.camera.forward(),
+            piece,
+        );
+    }
+}
+
 impl Game for Play {
     fn init(&mut self, ctx: &mut Ctx) {
         ctx.renderer.ocean = Some(OceanSettings::default());
@@ -892,41 +920,32 @@ impl Game for Play {
         if let (Some(view), Some(_)) = (&mut self.her.sinking, &self.view.game) {
             view.take_plan(ctx.renderer);
         }
+        if self.skips_ahead(&shots) {
+            // Unseen: only what is made off the frame is taken in, so it is there once she is drawn.
+            if let Some(view) = &mut self.her.sinking {
+                view.take_made(ctx.renderer);
+            }
+            self.hear(dt);
+            self.dev.listen(dt);
+            self.dev.skipped = true;
+            return;
+        }
+        let skipped = std::mem::take(&mut self.dev.skipped);
         let her = &mut self.her;
         let at = self.view.placed(&self.config.ship, her.sinking.as_ref());
         her.worn.bow_walls(ctx.renderer, &at.bursting());
         let pool = Arc::clone(ctx.renderer.job_pool());
         let mut frame = self.her_frame(Moment::Window(dt as f32), Some(&pool));
         let drawn_at = clock.elapsed();
+        self.hear(dt);
         let eyes = self.view.eyes();
-        if let Some(audio) = &mut self.audio {
-            let alpha = self.view.alpha;
-            let piece = self.view.game.as_ref().map(|game| {
-                move |piece| {
-                    let (at, turn) = crate::view::place(&game.then, &game.now, piece, alpha);
-                    crate::view::matrix(at, turn)
-                }
-            });
-            if let Some(heard) = &mut audio.game {
-                heard.set_listener_seat(eyes);
-                let ticking = self.view.ticking.as_ref();
-                heard.pace = ticking.map_or(1.0, |ticking| ticking.pace() as f32);
-            }
-            let piece = piece.as_ref().map(|p| p as &dyn Fn(i32) -> glam::Mat4);
-            audio.on_frame(
-                dt as f32,
-                self.camera.position,
-                self.camera.forward(),
-                piece,
-            );
-        }
         let heard_at = clock.elapsed();
         let r = &mut *ctx.renderer;
         // A cut: TAA's history and the motion start afresh rather than smear.
         let from = (self.view.game.is_some(), eyes, self.view.ghost_walks());
         let filmed = self.intro.as_ref().is_some_and(|intro| intro.cut);
-        let cut = placed || filmed || self.view.seen_from != Some(from);
-        if filmed {
+        let cut = placed || filmed || skipped || self.view.seen_from != Some(from);
+        if filmed || skipped {
             r.cut();
         } else if cut {
             r.reset_history();
