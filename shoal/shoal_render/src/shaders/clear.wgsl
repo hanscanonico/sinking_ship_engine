@@ -274,6 +274,21 @@ fn torn_ripples(p: vec2<f32>, t: f32, longest: f32, steep: f32, foot: f32) -> Ri
     return r;
 }
 
+fn glints_of(q: vec2<f32>, t: f32, cell: f32) -> f32 {
+    let runs = t * GLINT_RUNS / cell;
+    let a = cloud_noise(q / cell + vec2<f32>(runs, 17.3 - 0.6 * runs));
+    let b = cloud_noise(q.yx / (cell * 1.3) + vec2<f32>(3.9 - 0.8 * runs, 0.7 * runs));
+    return smoothstep(0.3, 0.6, a * b);
+}
+
+// What a broken face throws back, bright bits and dull between: it averages 1, and adds no light.
+fn broken_glints(q: vec2<f32>, t: f32, foot: f32) -> f32 {
+    let level = max(log2(max(foot * GLINT_FEET / GLINT_CELL, 1e-3)), 0.0);
+    let cell = GLINT_CELL * exp2(floor(level));
+    let bits = mix(glints_of(q, t, cell), glints_of(q + vec2<f32>(7.1, 2.3), t, 2.0 * cell), fract(level));
+    return 1.0 + GLINT_PARTS * (bits / GLINT_MEAN - 1.0);
+}
+
 // The sky (dimmed inside her), and inside her the room lit through its openings and its probe.
 fn clear_mirrored(world: vec3<f32>, r: vec3<f32>, geo: vec3<f32>, rough: f32, layers: u32, room: RoomLit) -> vec3<f32> {
     let inside = (layers & 2u) != 0u;
@@ -626,6 +641,14 @@ const AIR_FOILS: f32 = 0.35;
 const AIR_LOW: vec2<f32> = vec2<f32>(0.2, 0.5);
 const AIR_LOST: f32 = 0.05;
 const AIR_DIMS: f32 = 0.65;
+// Past these metres it is whole again: a far reach mirrors the lit end of the room.
+const AIR_FAR: vec2<f32> = vec2<f32>(9.0, 15.0);
+// Its glints: how wide (m, and in pixels' footprints), how fast they turn (m/s), their share of it.
+const GLINT_CELL: f32 = 0.04;
+const GLINT_FEET: f32 = 1.5;
+const GLINT_RUNS: f32 = 0.25;
+const GLINT_PARTS: f32 = 0.45;
+const GLINT_MEAN: f32 = 0.144;
 // Its leading edge: how deep it is whole (m), how ragged, and the scum left of still water's.
 const FIELD_EDGE: f32 = 0.012;
 const LIP_LIGHT: f32 = 0.08;
@@ -684,6 +707,8 @@ struct Face {
     milk: f32,
     // How full of air all of it is, 0 to 1.
     air: f32,
+    // How it glints, about 1, where it holds air and is seen low; elsewhere unset, and unread.
+    glints: f32,
     // What its foam's relief adds to its normal: light on it, not the view through the water.
     bump: vec3<f32>,
     // The share of its bending the view through it is spared, 0 unless set.
@@ -1137,6 +1162,11 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
         if (f.air > 0.0) {
             let drifts = cloud_noise(q0 / AIR_DRIFTS) * w0 + cloud_noise(q1 / AIR_DRIFTS) * w1;
             f.air *= mix(1.0 - AIR_UNEVEN, 1.0 + AIR_UNEVEN, smoothstep(0.25, 0.75, drifts));
+            let to_eye = g.camera_pos.xyz - i.world;
+            let dist = length(to_eye);
+            if (dist < AIR_FAR.y && abs(dot(geo, to_eye)) < AIR_LOW.y * dist) {
+                f.glints = broken_glints(q0, t, foot) * w0 + broken_glints(q1, t, foot) * w1;
+            }
         }
         return f;
     }
@@ -1329,7 +1359,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
         n = normalize(n - vec3<f32>(rings.x, 0.0, rings.y));
     }
     // Torn small, its face hides behind itself at a low look: mirrored whole, a room is foil on it.
-    let grazed = smoothstep(0.0, AIR_FOILS, face.air) * (1.0 - smoothstep(AIR_LOW.x, AIR_LOW.y, abs(dot(geo, v))));
+    let nearer = 1.0 - smoothstep(AIR_FAR.x, AIR_FAR.y, dist);
+    let grazed = nearer * smoothstep(0.0, AIR_FOILS, face.air) * (1.0 - smoothstep(AIR_LOW.x, AIR_LOW.y, abs(dot(geo, v))));
     face.lost += AIR_LOST * grazed;
     let still = clamp(mat.params.y, 0.02, 1.0);
     let wet = clamp(sqrt(sqrt(still * still * still * still + 2.0 * face.lost)), 0.02, 1.0);
@@ -1436,6 +1467,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let left = smoothstep(POLARISED_CLEAR.x, POLARISED_CLEAR.y, dot(through, vec3<f32>(0.2126, 0.7152, 0.0722)));
     let polarised = select(mix(1.0, POLARISED, left), 1.0, thrown);
     let dimmed = 1.0 - AIR_DIMS * grazed;
+    let glinting = mix(1.0, face.glints, grazed);
     let fv = clear_fresnel(f0, nv, rough) * (1.0 - face.white) * mix(1.0, polarised, smoothstep(POLARISED_FROM, POLARISED_FULL, nv)) * dimmed;
     let r = reflect(-v, n);
     // No more air than there is water to hold it.
@@ -1467,12 +1499,12 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let on_screen = water_screen_mirror(i.world, reflect(-v, normalize(n + aside)), face.lost, i.clip.xy);
     // Looked down on, torn water's looks are met or not from one ripple to the next: hard flakes.
     let flakes = AIRY_MIRROR * smoothstep(0.0, 0.4, face.air) * smoothstep(AIRY_DOWN.x, AIRY_DOWN.y, nv);
-    var lit = mix(clear_mirrored(i.world, r, geo, rough, i.layers, room), on_screen.rgb, on_screen.a * (1.0 - flakes)) * fv;
+    var lit = mix(clear_mirrored(i.world, r, geo, rough, i.layers, room), on_screen.rgb, on_screen.a * (1.0 - flakes)) * (fv * glinting);
     // A crest's lip, thin against the light behind it.
     lit += falling * ((LIP_LIGHT * pow(saturate(1.0 - nv), 6.0) + THROWN_GATHERS * lens) * (1.0 - face.white));
     lit += clear_glint(n, v, vec3<f32>(f0), rough) * sun * (1.0 - face.white);
     lit += (body * (1.0 - fv) + (TOUCH_LIGHT + TOUCH_MURKY * murky) * (1.0 - TOUCH_BROKEN * beats) * touch.w * touch.w * (1.0 - face.white) * (0.5 + broken)) * falling;
-    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, foamed, geo, v, vec3<f32>(f0), body, rough, i.layers);
+    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, foamed, geo, v, vec3<f32>(f0 * glinting), body, rough, i.layers);
     if (mat.emissive.g > 0.0) {
         lit += mat.emissive.rgb * ((1.0 - fv) * risen(i.world, refract(-v, n, 1.0 / WATER_IOR)));
     }
