@@ -1,6 +1,6 @@
 # 0363 — Deep fast water is rough
 
-Status: accepted (2026-12-22); extends 0312
+Status: accepted (2026-12-22); extends 0312; revised by 0388
 
 Summary: Deep fast water is rough: near the eye, water from 1 to 3 m/s and 12 to 45 cm deep pushes its own face about in short chop that breaks white (`rapid` in `ripples.wgsl`), where only the field's stir did; short, as a broad push made larger smooth humps; 24 of 32 blind, in the Titanic's corridor
 
