@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-22); revises 0290, extends 0313; extended by 0393; amended 2026-12-23
 
-Summary: A scripted run beside another starts only with memory left for it, 6.5 GB for the Titanic and 3.5 for any other ship, 6.5 left aside for each run started under 45 s ago; else exit 3 with the figures, or waited for under `--wait S`; the only run on, a game played by hand, a replay and `--alone` always start
+Summary: A scripted run beside another starts only with memory left for it, 6.5 GB for the Titanic and 3.5 for any other ship, and 3 GB more kept for all else, 6.5 left aside for each run started under 45 s ago; else exit 3 with the figures, or waited for under `--wait S`; the only run on, a game played by hand, a replay and `--alone` always start
 
 Changes: revises 0290 (three runs whatever they take), extends 0313
 
@@ -36,6 +36,14 @@ only while the machine can give what it needs (`memory_mb`, and that of those st
 ago) and keep ten times as much, 5 GB at most, for the rest: 6 GB for the Titanic, under 1 for the
 other ships. Short of it, a thread looks again every 5 s; one match always plays.
 `--memory-gb` still bounds them all. `shoal_jobs::memory_left` is what both ask.
+
+## Amendment, 2026-12-23: 3 GB are kept for all else
+
+What a run takes was all it asked for, so the last one in left nothing: three runs of the Titanic,
+the third let in at 13:40, had the laptop at 2.5 GB for five sessions' builds and tests, and two
+that morning at 0.3. A run beside another now starts only with 3 GB (`gpu_lock::KEPT`) more than it
+takes: 9.5 for the Titanic, 6.5 for another ship. The third run of the Titanic mostly waits; three of
+them share one GPU, and each then takes the longer.
 
 ## Consequences
 

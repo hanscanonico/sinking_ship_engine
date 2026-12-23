@@ -36,7 +36,7 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
   motion, reactive, sea_mask, local, bloom; `--view NAME` / `view NAME` one alone, `view off`
   the frame. `last_one_dry --shot a.png --view grid --outside` needs no match.
 - No place left, or no memory for another run (exit 3; a Titanic takes 6.5 GB, any other ship
-  3.5, ADR 0346)? `--wait 300` looks again for up to 300 s, `--alone` or not
+  3.5, and 3 more are kept for all else, ADR 0346)? `--wait 300` looks again for up to 300 s, `--alone` or not
   (ADR 0313): no loop around the game is needed.
 - `PROFILE=1` adds the cause of any frame over 40 ms (and the sinking view's parts over 20 ms).
 - Filming (ADR 0121): `--record DIR` gives every frame the same length of the run's own clock

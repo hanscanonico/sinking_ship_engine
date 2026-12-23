@@ -16,6 +16,8 @@ const RUNS: usize = 3;
 /// What a run takes of memory at most: the Titanic's, and any other ship's.
 const TITANIC_NEEDS: u64 = 6_500_000_000;
 const SHIP_NEEDS: u64 = 3_500_000_000;
+/// Left to all else on the machine: builds, tests, soaks, stopped when memory is out.
+const KEPT: u64 = 3_000_000_000;
 /// A run younger than this may not have taken its memory yet.
 const STARTING: Duration = Duration::from_secs(45);
 /// How a run that wants the GPU to itself starts what it writes of itself.
@@ -180,13 +182,14 @@ fn short_of_memory(dir: &Path, left: u64, needs: u64) -> Option<String> {
         written.is_ok_and(|at| at.elapsed().is_ok_and(|age| age < STARTING))
     });
     let spoken_for = starting.count() as u64 * TITANIC_NEEDS;
-    (left.saturating_sub(spoken_for) < needs).then(|| {
+    (left.saturating_sub(spoken_for) < needs + KEPT).then(|| {
         let gb = |bytes: u64| bytes as f64 / 1e9;
         format!(
-            "{:.1} GB of memory left, {:.1} of it for runs just started, and this one takes up to {:.1}",
+            "{:.1} GB of memory left, {:.1} of it for runs just started, and this one takes up to {:.1}, {:.1} kept for all else",
             gb(left),
             gb(spoken_for.min(left)),
-            gb(needs)
+            gb(needs),
+            gb(KEPT)
         )
     })
 }
@@ -434,7 +437,7 @@ mod tests {
         let short = |left, needs| short_of_memory(&dir, left, needs).is_some();
         assert!(!short(0, TITANIC_NEEDS), "nothing else is on");
         let (first, _) = take_in(&dir, RUN, "first").unwrap();
-        let plenty = TITANIC_NEEDS + SHIP_NEEDS;
+        let plenty = TITANIC_NEEDS + SHIP_NEEDS + KEPT;
         assert!(!short(plenty, SHIP_NEEDS), "room for both");
         assert!(
             short(plenty, TITANIC_NEEDS),
@@ -444,12 +447,16 @@ mod tests {
         let written = File::options().write(true).open(&holder).unwrap();
         let before = std::time::SystemTime::now() - STARTING * 2;
         written.set_modified(before).unwrap();
-        assert!(!short(TITANIC_NEEDS, TITANIC_NEEDS), "it has taken it");
-        assert!(short(TITANIC_NEEDS - 1, TITANIC_NEEDS));
-        assert!(!short(TITANIC_NEEDS - 1, SHIP_NEEDS), "a smaller ship");
+        let just = TITANIC_NEEDS + KEPT;
+        assert!(!short(just, TITANIC_NEEDS), "it has taken it");
+        assert!(short(just - 1, TITANIC_NEEDS), "some is kept for all else");
+        assert!(!short(just - 1, SHIP_NEEDS), "a smaller ship");
         drop(first);
         let (_played, _) = take_in(&dir, Side::Seat, "the owner").unwrap();
-        assert!(short(SHIP_NEEDS, SHIP_NEEDS), "beside the owner's game too");
+        assert!(
+            short(SHIP_NEEDS + KEPT, SHIP_NEEDS),
+            "beside the owner's game too"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
