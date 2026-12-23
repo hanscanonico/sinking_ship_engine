@@ -1,6 +1,6 @@
 # 0382 — A doorway is no pump
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); extended by 0383
 
 Summary: Water passing from one cell's field into the next takes the slower water behind it along (`flood_field::through`), so a doorway runs no faster than its drop pays for, and an opening lets water in at the speed of its drop onto the water already standing there (`pour_in`): the hill of water that stood metres over the level in the Titanic's corridor is gone; 26 of 32 blind
 

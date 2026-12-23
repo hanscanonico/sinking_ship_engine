@@ -14,7 +14,7 @@ pub const SEEN: f32 = 0.004;
 /// m/s.
 pub(crate) const FASTEST: f32 = 5.0;
 /// Seconds foam and choppiness last.
-const FOAM_LASTS: f32 = 2.0;
+const FOAM_LASTS: f32 = 3.0;
 const STIR_LASTS: f32 = 6.0;
 /// m/s over which running water breaks white, where it runs faster than its waves.
 const WHITENS: f32 = 1.6;
@@ -30,6 +30,14 @@ const WHITE_MOST: f32 = 0.85;
 const WHITE_SHARE: f32 = 0.6;
 const SPILLS_UNDER: f32 = 0.4;
 const SPILLS_DEEP: f32 = 0.6;
+/// How fast a current turns on itself, per second, from smooth to torn white; the depth it takes.
+const TEARS: [f32; 2] = [0.6, 2.2];
+const TEARS_DEEP: [f32; 2] = [0.05, 0.2];
+/// m/s of water along a wall, from smooth to white.
+const RUBS: [f32; 2] = [0.7, 1.9];
+const TORN_WHITE: f32 = 0.85;
+/// Per second: water is past what tears it in a fifth of one.
+const TEARS_AT: f32 = 14.0;
 /// m/s the mark water leaves on a wall sinks at; seconds a floor takes to dry.
 const MARK_SINKS: f32 = 0.006;
 pub const DRIES: f32 = 150.0;
@@ -63,6 +71,10 @@ pub struct Pool {
     qz: Vec<f32>,
     next_u: Vec<f32>,
     next_v: Vec<f32>,
+    /// `froth`'s own: each column's `flow`, its foam carried once, the least and most of its source.
+    ways: Vec<[f32; 2]>,
+    carried: Vec<f32>,
+    between: Vec<[f32; 2]>,
     /// Columns along her worked out: from, to.
     pub window: (usize, usize),
     pub awake: bool,
@@ -91,6 +103,9 @@ impl Pool {
             qz: zeros(),
             next_u: zeros(),
             next_v: zeros(),
+            ways: vec![[0.0; 2]; count],
+            carried: zeros(),
+            between: vec![[0.0; 2]; count],
             window: (0, 0),
             awake: false,
             uy: 1.0,
@@ -312,37 +327,49 @@ impl Pool {
         for j in 0..nz {
             for i in from..to {
                 let c = j * nx + i;
+                if self.h[c] < FILM {
+                    self.carried[c] = 0.0;
+                    continue;
+                }
+                let [u, v] = self.flow(deck, i, j);
+                let (mut foam, mut stir, mut weight) = (0.0, 0.0, 0.0);
+                let (mut least, mut most) = (f32::MAX, 0.0f32);
+                for (at, share) in self.corners(deck, i, j, [-u * dt, -v * dt]) {
+                    // Never through a wall: a column with none of this water lends none.
+                    if share > 0.0 && (self.h[at] >= FILM || at == c) {
+                        foam += self.foam[at] * share;
+                        stir += self.stir[at] * share;
+                        weight += share;
+                        least = least.min(self.foam[at]);
+                        most = most.max(self.foam[at]);
+                    }
+                }
+                let weight = weight.max(1e-3);
+                self.ways[c] = [u, v];
+                self.carried[c] = foam / weight;
+                self.between[c] = [least.min(most), most];
+                self.next_v[c] = stir / weight;
+            }
+        }
+        for j in 0..nz {
+            for i in from..to {
+                let c = j * nx + i;
                 let h = self.h[c];
                 if h < FILM {
                     self.next_u[c] = 0.0;
                     self.next_v[c] = 0.0;
                     continue;
                 }
-                let [u, v] = self.flow(deck, i, j);
-                let (x, z) = (
-                    (i as f32 - u * dt / DX).clamp(from as f32, (to - 1) as f32),
-                    (j as f32 - v * dt / DX).clamp(0.0, (nz - 1) as f32),
-                );
-                let (i0, j0) = ((x as usize).min(to - 1), (z as usize).min(nz - 1));
-                let (i1, j1) = ((i0 + 1).min(to - 1), (j0 + 1).min(nz - 1));
-                let (fx, fz) = (x - i0 as f32, z - j0 as f32);
-                let corners = [
-                    (j0 * nx + i0, (1.0 - fx) * (1.0 - fz)),
-                    (j0 * nx + i1, fx * (1.0 - fz)),
-                    (j1 * nx + i0, (1.0 - fx) * fz),
-                    (j1 * nx + i1, fx * fz),
-                ];
-                // Never through a wall: a column with none of this water lends none.
-                let (mut foam, mut stir, mut weight) = (0.0, 0.0, 0.0);
-                for (at, share) in corners {
-                    if self.h[at] >= FILM || at == c {
-                        foam += self.foam[at] * share;
-                        stir += self.stir[at] * share;
-                        weight += share;
-                    }
-                }
-                let weight = weight.max(1e-3);
-                let (foam, stir) = (foam / weight, stir / weight);
+                let [u, v] = self.ways[c];
+                let stir = self.next_v[c];
+                let [least, most] = self.between[c];
+                // Carried on and back again, its error taken off: else a streak smears to a haze.
+                let foam = if most > least {
+                    let back = self.back(c, self.corners(deck, i, j, [u * dt, v * dt]));
+                    (self.carried[c] + 0.5 * (self.foam[c] - back)).clamp(least, most)
+                } else {
+                    most
+                };
 
                 let fast = u.hypot(v);
                 let waves = (G * h.max(0.01)).sqrt();
@@ -389,12 +416,17 @@ impl Pool {
                 let body = (h / 0.03).min(1.0);
                 // White as it breaks hard, not long; heaped up deep it rolls on and does not spill.
                 let spills = (SPILLS_UNDER / h).clamp(SPILLS_DEEP, 1.0);
+                let torn = self.torn(deck, i, j)
+                    * smoothstep(TEARS_DEEP[0], TEARS_DEEP[1], h)
+                    * TORN_WHITE;
                 let white = ((breaks * 0.55 + (piles * 0.45 + steep * 0.8) * spills) * WHITE_SHARE)
                     .max(falls * WHITE_MOST)
                     .min(WHITE_MOST)
                     * body;
                 let left = foam * foam_left;
-                self.next_u[c] = left + (white - left).max(0.0) * (dt * WHITENS_AT).min(1.0);
+                let grown = left + (white - left).max(0.0) * (dt * WHITENS_AT).min(1.0);
+                let tears = left + (torn * body - left).max(0.0) * (dt * TEARS_AT).min(1.0);
+                self.next_u[c] = grown.max(tears);
                 let chop =
                     (fast - 0.25).clamp(0.0, 2.0) * 0.5 + piles * 0.4 + steep * 0.8 + falls * 2.0;
                 // Fast water is choppy at once, not after it has run a while.
@@ -408,6 +440,69 @@ impl Pool {
                 self.stir[c] = self.next_v[c];
             }
         }
+    }
+
+    /// The four columns round a place `off` metres from a column's middle, and each one's share.
+    fn corners(&self, deck: &Deck, i: usize, j: usize, off: [f32; 2]) -> [(usize, f32); 4] {
+        let (from, to) = self.window;
+        let (nx, nz) = (deck.along, deck.wide);
+        let x = (i as f32 + off[0] / DX).clamp(from as f32, (to - 1) as f32);
+        let z = (j as f32 + off[1] / DX).clamp(0.0, (nz - 1) as f32);
+        let (i0, j0) = ((x as usize).min(to - 1), (z as usize).min(nz - 1));
+        let (i1, j1) = ((i0 + 1).min(to - 1), (j0 + 1).min(nz - 1));
+        let (fx, fz) = (x - i0 as f32, z - j0 as f32);
+        [
+            (j0 * nx + i0, (1.0 - fx) * (1.0 - fz)),
+            (j0 * nx + i1, fx * (1.0 - fz)),
+            (j1 * nx + i0, (1.0 - fx) * fz),
+            (j1 * nx + i1, fx * fz),
+        ]
+    }
+
+    /// The foam `carried` to a column, carried back to it from the columns it went on to.
+    fn back(&self, c: usize, ahead: [(usize, f32); 4]) -> f32 {
+        let (mut foam, mut weight) = (0.0, 0.0);
+        for (at, share) in ahead {
+            if self.h[at] >= FILM || at == c {
+                foam += self.carried[at] * share;
+                weight += share;
+            }
+        }
+        foam / weight.max(1e-3)
+    }
+
+    /// How white a current tears itself, 0 to 1: past slacker water, and along a wall.
+    fn torn(&self, deck: &Deck, i: usize, j: usize) -> f32 {
+        let (from, to) = self.window;
+        let (nx, nz) = (deck.along, deck.wide);
+        let c = j * nx + i;
+        if self.h[c] <= TEARS_DEEP[0] {
+            return 0.0;
+        }
+        let own = self.face(c);
+        let [u, v] = self.ways[c];
+        let open = |at: usize, sill: f32| {
+            let wet = self.h[at] >= FILM && self.bed[at].is_finite();
+            (wet && self.face(at).max(own) > sill).then(|| self.ways[at])
+        };
+        let when = |there: bool, way: &dyn Fn() -> Option<[f32; 2]>| there.then(way).flatten();
+        let east = when(i + 1 < to, &|| open(c + 1, self.east[c]));
+        let west = when(i > from, &|| open(c - 1, self.east[c - 1]));
+        let south = when(j + 1 < nz, &|| open(c + nx, self.south[c]));
+        let north = when(j > 0, &|| open(c - nx, self.south[c - nx]));
+        // Beside a wall the difference over it is the wall's to make, not a turn of the water's.
+        let across = |a: Option<[f32; 2]>, b: Option<[f32; 2]>, axis: usize, own: f32| {
+            let (a, b) = (
+                a.map_or(own, |way| way[axis]),
+                b.map_or(own, |way| way[axis]),
+            );
+            (a - b) / (2.0 * DX)
+        };
+        let turns = (across(east, west, 1, v) - across(south, north, 0, u)).abs();
+        let walled = |a: Option<[f32; 2]>, b: Option<[f32; 2]>| a.is_none() || b.is_none();
+        let along = |walled: bool, speed: f32| if walled { speed.abs() } else { 0.0 };
+        let rubs = along(walled(east, west), v).max(along(walled(south, north), u));
+        smoothstep(TEARS[0], TEARS[1], turns).max(smoothstep(RUBS[0], RUBS[1], rubs))
     }
 
     /// At a column's middle, x and z, m/s.
@@ -621,6 +716,46 @@ mod tests {
         assert_eq!(whitened(0.0, 1.5), 0.0);
         assert!(whitened(0.2, 1.5) > 0.2, "{}", whitened(0.2, 1.5));
         assert_eq!(whitened(0.2, -1.5), 0.0, "a wave run up is not beaten");
+    }
+
+    #[test]
+    fn a_current_tears_white_past_slack_water_and_along_a_wall_and_not_between() {
+        let (deck, mut pool) = flat(20, 12);
+        pool.h.fill(1.0);
+        for i in 0..20 {
+            for j in 0..6 {
+                pool.u[deck.at(i, j)] = 1.7;
+            }
+        }
+        for _ in 0..60 {
+            pool.froth(&deck, 1.0 / 60.0);
+        }
+        let foam = |j: usize| pool.foam[deck.at(10, j)];
+        assert!(foam(0) > 0.4, "along the wall: {}", foam(0));
+        assert!(foam(5) > 0.4, "past slack water: {}", foam(5));
+        assert!(foam(3) < 0.02, "within the current: {}", foam(3));
+        assert!(foam(10) < 0.02, "in slack water: {}", foam(10));
+    }
+
+    #[test]
+    fn foam_is_carried_without_smearing() {
+        let (deck, mut pool) = flat(60, 9);
+        pool.h.fill(1.0);
+        pool.u.fill(1.0);
+        for (i, j) in (9..12).flat_map(|i| (3..6).map(move |j| (i, j))) {
+            pool.foam[deck.at(i, j)] = 1.0;
+        }
+        for _ in 0..90 {
+            pool.froth(&deck, 1.0 / 60.0);
+        }
+        let row = |i: usize| pool.foam[deck.at(i, 4)];
+        let most = (0..60).map(row).fold(0.0, f32::max);
+        let held = most / (-1.5 / FOAM_LASTS).exp();
+        assert!(held > 0.75, "of what time leaves: {held}");
+        let middle =
+            (0..60).map(|i| i as f32 * row(i)).sum::<f32>() / (0..60).map(row).sum::<f32>();
+        // Held between its neighbours, a hard front lags: a column in six, no more.
+        assert!((middle - 16.0).abs() < 1.0, "1.5 m on, column 16: {middle}");
     }
 
     #[test]
