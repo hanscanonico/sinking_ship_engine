@@ -31,6 +31,7 @@ const WET_RUNS: f32 = 0.06;
 // Metres over that line drops are flung, and under it a wall is soaked through.
 const WET_FLUNG: f32 = 0.22;
 const WET_SOAKS: f32 = 0.35;
+const WET_FADES: f32 = 0.2;
 // How wet a floor is before water stands on it.
 const WET_STANDS: f32 = 0.55;
 // Metres a floor is read aside by, so its edge does not show the map's columns.
@@ -158,7 +159,9 @@ fn soaked_at(world: vec3<f32>, geo: vec3<f32>, foot: f32, clamped: sampler) -> S
         // Spots flung over the line, thickest just over it.
         let flung = (1.0 - level) * (1.0 - calm) * (1.0 - smoothstep(0.0, WET_FLUNG, p.y - line)) * smoothstep(0.3, 0.7, cloud_noise(vec2<f32>(along * 1.9 + 3.3, 6.1)));
         let spots = smoothstep(0.72 - 0.16 * flung, 0.8 - 0.16 * flung, cloud_noise(vec2<f32>(along, 0.7 * p.y) * 75.0)) * flung;
-        let under = max(1.0 - smoothstep(line - 0.06 * soft, line + 0.03 * soft, p.y), 0.8 * spots);
+        // A wall's top is only splashed: with a sharp edge there it is a shadow.
+        let fades = mix(WET_FADES, 0.06, level);
+        let under = max(1.0 - smoothstep(line - fades * soft, line + 0.03 * soft, p.y), 0.8 * spots);
         if (under <= 0.0) { continue; }
         // A floor dries in patches, a wall evenly but for its runs.
         let patches = 0.65 * cloud_noise(p.xz * 1.3) + 0.35 * mix(cloud_noise(p.xz * 6.1 + 7.7), 0.5, calm);

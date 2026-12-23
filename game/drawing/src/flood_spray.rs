@@ -27,6 +27,10 @@ const FROTHS: [f32; 2] = [0.15, 0.3];
 /// Metres a second into a wall, from a lap to a blow, and the columns it is read over.
 const STRIKES: [f32; 2] = [0.45, 1.5];
 const RUN_UP: usize = 3;
+/// Of its speed along a wall, what beaten water slaps into it with.
+const SLAPS: f32 = 0.7;
+/// Its froth, to a blow's 1: a slap is of drops, and its lumps lie on the water as confetti.
+const SLAPS_WHITE: f32 = 0.45;
 const MOST: usize = 160;
 
 const BEADS_MOST: usize = 6000;
@@ -195,17 +199,20 @@ fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
                     .then(|| (Vec3::NEG_Z, north, comes_on(away))),
             ];
             for (way, off, speed) in sides.into_iter().flatten() {
-                let hard = smoothstep(STRIKES[0], STRIKES[1], speed) * deep;
+                let by = flow - way * flow.dot(way);
+                let slaps = SLAPS * beaten * by.length();
+                let struck = speed.max(slaps);
+                let hard = smoothstep(STRIKES[0], STRIKES[1], struck) * deep;
                 if hard > 0.02 {
                     // Along her water's own level, which her list leans off her decks'.
                     let level_way = way - Vec3::Y * (up.dot(way) / up.y);
                     found.push(Burst {
                         at: level + level_way * (off.clamp(0.0, half) - 0.04),
                         up,
-                        way: -way * speed * 0.35,
+                        way: by * (slaps / struck) - way * struck * 0.35,
                         ridge: up.cross(way).normalize_or(Vec3::X),
                         hard,
-                        froth: 1.0,
+                        froth: lerp(SLAPS_WHITE, 1.0, (speed / struck).clamp(0.0, 1.0)),
                         struck: true,
                     });
                 }
@@ -522,16 +529,30 @@ mod tests {
     }
 
     #[test]
-    fn water_strikes_the_wall_it_runs_into_and_no_other() {
-        let (deck, pool) = room([2.0, 0.0]);
+    fn water_strikes_the_wall_it_runs_into_and_slaps_those_it_runs_by() {
+        let (deck, mut pool) = room([2.0, 0.0]);
         let found = on_deck(&deck, &pool, Vec3::Y, EYE);
-        let struck: Vec<&Burst> = found.iter().filter(|b| b.struck).collect();
-        assert_eq!(struck.len(), SIDE - 2, "one a column along it");
         let wall = (SIDE - 1) as f32 * GRID as f32;
-        for burst in struck {
+        let (into, by): (Vec<&Burst>, Vec<&Burst>) = found
+            .iter()
+            .filter(|b| b.struck)
+            .partition(|b| b.ridge.x.abs() < 0.5);
+        assert_eq!(into.len(), SIDE - 2, "one a column along it");
+        for burst in &into {
             assert!((burst.at.x - wall).abs() < 0.06, "{}", burst.at);
             assert!(burst.way.x < 0.0, "thrown back off it: {}", burst.way);
+            assert_eq!(burst.froth, 1.0);
         }
+        assert!(!by.is_empty());
+        for burst in by {
+            let off = burst.at.z - wall * 0.5;
+            assert!(burst.way.x > 0.0, "on with the water: {}", burst.way);
+            assert!(burst.way.z * off < 0.0, "and off it: {}", burst.way);
+            assert!(burst.hard < into[0].hard && burst.froth < 1.0);
+        }
+        pool.stir.fill(0.0);
+        let smooth = on_deck(&deck, &pool, Vec3::Y, EYE);
+        assert_eq!(smooth.iter().filter(|b| b.struck).count(), SIDE - 2);
     }
 
     #[test]
