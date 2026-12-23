@@ -3,6 +3,7 @@
 mod antialias;
 mod atmosphere;
 mod batch;
+mod bodies;
 mod camera;
 mod capture;
 mod cloud_billow;
@@ -63,6 +64,7 @@ mod wgsl;
 
 pub use antialias::Antialias;
 pub use atmosphere::Atmosphere;
+pub use bodies::{BodyShape, Limb, BODY_LIMBS};
 pub use camera::Camera;
 pub use config::RendererConfig;
 pub use debug_view::DebugView;
@@ -1136,6 +1138,12 @@ impl Renderer {
         self.rooms_gpu.rooms.extend_from_slice(rooms);
         self.rooms_gpu.apertures.clear();
         self.rooms_gpu.apertures.extend_from_slice(apertures);
+    }
+
+    /// What shades her lamps' light as it moves, in the world; kept until replaced.
+    pub fn set_bodies(&mut self, bodies: &[BodyShape]) {
+        self.lights_gpu.bodies.clear();
+        self.lights_gpu.bodies.extend_from_slice(bodies);
     }
 
     /// Kept until replaced.

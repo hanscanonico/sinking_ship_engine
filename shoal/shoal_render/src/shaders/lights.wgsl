@@ -19,7 +19,7 @@ struct LightGrid {
     grid: vec4<u32>,        // tiles x, tiles y, slices, max lights per cluster
     depth: vec4<f32>,       // near, far, slices / log(far / near), atlas tiles per row
     tile: vec4<f32>,        // tile size in pixels x, y, atlas texel size, -
-    origin: vec4<f32>,      // where the picture starts in the eye's whole sight, pixels x, y
+    origin: vec4<f32>,      // where the picture starts in the eye's whole sight, pixels x, y; bodies shading, the slot of the first
 };
 @group(0) @binding(7) var<storage, read> local_lights: array<LocalLightU>;
 @group(0) @binding(8) var<storage, read> cluster_items: array<u32>;
@@ -98,6 +98,74 @@ fn point_shadow_turned(slot: u32, to_frag_world: vec3<f32>, turn: f32) -> f32 {
 var<private> lamp_contact: f32 = 1.0;
 var<private> lamp_contact_at: vec4<f32> = vec4<f32>(0.0);
 
+// False on a body's own faces, whose limbs would black them out (ADR 0379).
+var<private> under_bodies: bool = true;
+
+const BODY_LIMBS: u32 = 6u;
+// Metres from a body's middle its shadow fades over.
+const BODY_FADES: vec2<f32> = vec2<f32>(2.2, 3.6);
+// Metres to a lamp its bodies' shadows fade over: past it others outshine it.
+const LAMP_FADES: vec2<f32> = vec2<f32>(5.0, 7.5);
+// The least a lamp is wide for a body's shadow, metres, and the edge's least half width.
+const BODY_SOURCE: f32 = 0.1;
+const BODY_EDGE: f32 = 0.02;
+
+// Bodies near enough to shade this point, a bit each.
+fn bodies_about(world: vec3<f32>) -> u32 {
+    var near = 0u;
+    if (!under_bodies) { return near; }
+    let first = u32(lgrid.origin.w);
+    for (var b = 0u; b < u32(lgrid.origin.z); b = b + 1u) {
+        let off = shadow_slots[first + b * (BODY_LIMBS + 1u)].rot0.xyz - world;
+        if (dot(off, off) < BODY_FADES.y * BODY_FADES.y) { near |= 1u << b; }
+    }
+    return near;
+}
+
+// How far along `l`, `dist` at most, it passes nearest the line `a` to `b`, and how near.
+fn passes(world: vec3<f32>, l: vec3<f32>, dist: f32, a: vec3<f32>, b: vec3<f32>) -> vec2<f32> {
+    let v = b - a;
+    let w = world - a;
+    let lv = dot(l, v);
+    let vv = max(dot(v, v), 1e-6);
+    let lw = dot(l, w);
+    let vw = dot(v, w);
+    let first = clamp((lv * vw - vv * lw) / max(vv - lv * lv, 1e-5), 0.0, dist);
+    let t = clamp((vw + first * lv) / vv, 0.0, 1.0);
+    let along = clamp(lv * t - lw, 0.0, dist);
+    return vec2<f32>(along, distance(w + l * along, v * t));
+}
+
+// How much of a lamp `dist` along `l` is seen past the limbs of the bodies in `near`.
+fn past_bodies(near: u32, world: vec3<f32>, l: vec3<f32>, dist: f32, src: f32) -> f32 {
+    var seen = 1.0;
+    var left = near;
+    let wide = max(src, BODY_SOURCE);
+    while (left != 0u) {
+        let b = firstTrailingBit(left);
+        left &= left - 1u;
+        let first = u32(lgrid.origin.w) + b * (BODY_LIMBS + 1u);
+        let body = shadow_slots[first];
+        let by = passes(world, l, dist, body.rot1.xyz, body.rot2.xyz);
+        // The widest a limb's edge blurs, half a metre further on than the body's own middle line.
+        let further = min(by.x + 0.5, dist);
+        if (by.y > body.rot1.w + BODY_EDGE + wide * further / max(dist - further, 0.2)) { continue; }
+        var open = 1.0;
+        for (var k = 1u; k <= BODY_LIMBS; k = k + 1u) {
+            let limb = shadow_slots[first + k];
+            let at = passes(world, l, dist, limb.rot0.xyz, limb.rot1.xyz);
+            let r = limb.rot0.w;
+            let edge = BODY_EDGE + wide * at.x / max(dist - at.x, 0.2);
+            // Narrower than the lamp's own blur, it hides but its share of it.
+            let whole = min(1.0, 2.0 * r / (r + edge));
+            open *= 1.0 - whole * (1.0 - smoothstep(max(r - edge, 0.0), r + edge, at.y));
+        }
+        let fades = smoothstep(BODY_FADES.x, BODY_FADES.y, distance(body.rot0.xyz, world));
+        seen *= mix(open, 1.0, fades);
+    }
+    return seen;
+}
+
 // A source so wide (m) is seen past a face's edge: Lambert's cosine wrapped by its half angle.
 const WIDE_SOURCE: f32 = 1.0;
 
@@ -120,6 +188,7 @@ fn local_light_radiance(
     let base = cluster * (lgrid.grid.w + 1u);
     let count = cluster_items[base];
     let nv = max(dot(n, v), 1e-4);
+    let near = bodies_about(world);
     var col = vec3<f32>(0.0);
     for (var k = 0u; k < count; k = k + 1u) {
         let li = local_lights[cluster_items[base + 1u + k]];
@@ -154,6 +223,11 @@ fn local_light_radiance(
             let texel = 2.0 * dist * s.rot2.w / (1.0 / lgrid.tile.z / lgrid.depth.w);
             let p = shade_shadow_from(world, geo_n, l)
                 + shade_shadow_normal(geo_n, l) * texel * (1.5 + POINT_PCF_TEXELS * 0.5);
+            if (near != 0u && dist < LAMP_FADES.y) {
+                let seen = past_bodies(near, world, l, dist, src);
+                atten *= mix(seen, 1.0, smoothstep(LAMP_FADES.x, LAMP_FADES.y, dist));
+                if (atten <= 0.0) { continue; }
+            }
             atten *= point_shadow(u32(li.params.z), p - li.pos_range.xyz, frag_xy);
         }
         if (lamp_contact_at.w > 0.5 && all(li.pos_range.xyz == lamp_contact_at.xyz)) {
