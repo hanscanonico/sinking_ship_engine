@@ -304,6 +304,22 @@ fn a_body_walked_into_a_corner_rests_there() {
     );
 }
 
+#[test]
+fn a_body_wedged_beside_a_stair_rests_there() {
+    // Between two of the Titanic's stairs on D deck: `contacts -- titanic --trace` (ADR 0389).
+    let start = Vec3::new(97.0312, -1.25, 5.25);
+    let way = Vec2::new(-0.3827, 0.9239);
+    let stirred = |rest: f64| {
+        let mut rules = deck::rules();
+        rules.corner_rest = rest;
+        let mut sim = sim_under(deck::layout("titanic"), rules);
+        stir(&walked(&mut sim, start, way, 3))
+    };
+    assert_eq!(stirred(deck::rules().corner_rest), 0.0, "still");
+    let shaken = stirred(0.045);
+    assert!(shaken > 0.1, "thrown back over and over: {shaken}");
+}
+
 /// A deck 2 m over another, ending at x = 0 over it.
 fn ledge_layout() -> ShipLayout {
     layout(
