@@ -279,6 +279,24 @@ fn a_swimmer_leaves_a_stairs_hole_the_water_falls_through() {
 }
 
 #[test]
+fn a_swimmer_pressing_at_a_jet_it_cannot_swim_up_is_held_and_not_shaken() {
+    let mut sim = flow_sim(1, Vec3::new(2.4, 1.0, 0.0), 10.0, 0.0, Vec::new(), 0.0);
+    swim(&mut sim, 0, Vec3::new(8.5, 0.0, 0.0));
+    let into = sims::frame(0, Vec2::new(-1.0, 0.0), 0, f64::NAN);
+    sims::step_frame(&mut sim, into, 3 * Ticks::RATE);
+    let mut stirred = 0.0;
+    for _ in 0..Ticks::RATE {
+        let was = sim.state.seats[0].pos.x;
+        sims::step_frame(&mut sim, into, 1);
+        stirred += SimMath::max(sim.state.seats[0].pos.x - was, 0.0);
+    }
+    let player = &sim.state.seats[0];
+    assert_eq!(player.body, PlayerBody::Swimming);
+    assert!(player.pos.x > 2.0, "swum up the jet: {}", player.pos.x);
+    assert!(stirred < 0.05, "thrown back at its end: {stirred} m");
+}
+
+#[test]
 fn a_swimmer_in_the_jet_is_carried_along_its_normal_and_one_beside_it_is_not() {
     let mut sim = flow_sim(2, Vec3::new(1.2, 0.6, 0.0), 2.4, 0.0, Vec::new(), 0.0);
     swim(&mut sim, 0, Vec3::new(2.0, 0.0, 0.0));

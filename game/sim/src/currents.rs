@@ -92,6 +92,10 @@ impl Currents {
     /// In current_reach.
     pub const GRID_SHARE: f64 = 0.5;
 
+    /// Metres a jet slackens over, half in and half out at its sides, and at the end of its reach.
+    pub const SLACKENS: f64 = 0.8;
+    pub const SPENT: f64 = 3.0;
+
     /// They move no water a body feels.
     pub const SEEPS: &'static [ship_opening::OpeningKind] = &[
         ship_opening::OpeningKind::Leak,
@@ -652,11 +656,22 @@ fn jet(
 
     let along = if axis == 0 { 2 } else { 0 };
     let wide = opening.size[along];
-    if SimMath::abs(point[along] - opening.centre[along]) > (wide * 0.5) + (0.1 * out) {
+    let beside = SimMath::abs(point[along] - opening.centre[along]) - ((wide * 0.5) + (0.1 * out));
+    // Ours: it slackens over its sides and its end, where the reference's stops at once.
+    let share = if rules.foot_round > 0.0 {
+        let side = SimMath::clamp(0.5 - (beside / Currents::SLACKENS), 0.0, 1.0);
+        let end = (rules.current_reach - out) / Currents::SPENT;
+        side * SimMath::min(end, 1.0)
+    } else if beside > 0.0 {
+        0.0
+    } else {
+        1.0
+    };
+    if share <= 0.0 {
         return Vec2::ZERO;
     }
 
-    let speed = through * SimMath::min(1.0, SimMath::sqrt(5.0 * wide / out));
+    let speed = share * through * SimMath::min(1.0, SimMath::sqrt(5.0 * wide / out));
     let normal = if axis == 0 {
         Vec2::new(onward, 0.0)
     } else {
