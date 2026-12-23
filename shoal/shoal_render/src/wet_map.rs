@@ -53,6 +53,17 @@ pub const WATER_RINGS: usize = 24;
 /// Past the map itself in its uniform: written on its own.
 const RINGS_AT: u64 = std::mem::size_of::<WetMapU>() as u64;
 const RINGS_SIZE: u64 = (WATER_RINGS * 32) as u64;
+pub const WATER_BODIES: usize = 8;
+const BODIES_AT: u64 = RINGS_AT + RINGS_SIZE;
+const BODIES_SIZE: u64 = (WATER_BODIES * 16) as u64;
+
+fn stood(feet: &[Vec3]) -> [[f32; 4]; WATER_BODIES] {
+    let mut out = [[0.0; 4]; WATER_BODIES];
+    for (slot, feet) in out.iter_mut().zip(feet) {
+        *slot = feet.extend(1.0).into();
+    }
+    out
+}
 
 fn packed(rings: &[WaterRing]) -> [[f32; 4]; WATER_RINGS * 2] {
     let mut out = [[0.0; 4]; WATER_RINGS * 2];
@@ -107,7 +118,7 @@ impl WetMapGpu {
         Self {
             uniform: device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("wet map"),
-                size: RINGS_AT + RINGS_SIZE,
+                size: BODIES_AT + BODIES_SIZE,
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             }),
@@ -123,6 +134,10 @@ impl WetMapGpu {
     pub fn write_rings(&self, queue: &wgpu::Queue, rings: &[WaterRing]) {
         let packed = packed(rings);
         queue.write_buffer(&self.uniform, RINGS_AT, bytemuck::cast_slice(&packed));
+    }
+
+    pub fn write_bodies(&self, queue: &wgpu::Queue, feet: &[Vec3]) {
+        queue.write_buffer(&self.uniform, BODIES_AT, bytemuck::cast_slice(&stood(feet)));
     }
 
     pub fn write_texels(&self, queue: &wgpu::Queue, map: &WetMap) {
@@ -165,6 +180,14 @@ mod tests {
     }
 
     #[test]
+    fn bodies_past_the_last_are_left_out_and_the_rest_are_none() {
+        let feet = Vec3::new(1.0, 2.0, 3.0);
+        let full = stood(&[feet; WATER_BODIES + 3]);
+        assert_eq!(full[WATER_BODIES - 1], [1.0, 2.0, 3.0, 1.0]);
+        assert_eq!(stood(&[feet])[1], [0.0; 4]);
+    }
+
+    #[test]
     fn a_map_is_packed_and_its_layers_capped() {
         let layer = WetLayer {
             low: Vec2::new(3.0, -4.0),
@@ -195,9 +218,10 @@ mod tests {
             .find(|(_, t)| t.name.as_deref() == Some("WetMap"))
             .expect("struct WetMap");
         let size = ty.inner.size(module.to_ctx()) as usize;
-        assert_eq!(size, (RINGS_AT + RINGS_SIZE) as usize);
+        assert_eq!(size, (BODIES_AT + BODIES_SIZE) as usize);
         for line in [
             format!("const WET_LAYERS: u32 = {WET_LAYERS}u;"),
+            format!("const WATER_BODIES: u32 = {WATER_BODIES}u;"),
             format!("= vec2<f32>({WET_WIDE}.0, {WET_HIGH}.0);"),
         ] {
             assert!(src.contains(&line), "{line}");

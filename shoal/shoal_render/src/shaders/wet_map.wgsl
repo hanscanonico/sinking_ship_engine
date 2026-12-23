@@ -4,6 +4,7 @@
 
 const WET_LAYERS: u32 = 4u;
 const WATER_RINGS: u32 = 48u;
+const WATER_BODIES: u32 = 8u;
 const WET_SIZE: vec2<f32> = vec2<f32>(224.0, 128.0);
 
 struct WetMap {
@@ -14,6 +15,8 @@ struct WetMap {
     layers: array<vec4<f32>, WET_LAYERS>,
     // Two a ring: xyz where, w seconds since; then x how hard, 0 past the last.
     rings: array<vec4<f32>, WATER_RINGS>,
+    // xyz the feet of others in the water, w 0 past the last.
+    bodies: array<vec4<f32>, WATER_BODIES>,
 };
 @group(0) @binding(16) var wet_texels: texture_2d_array<f32>;
 @group(0) @binding(29) var<uniform> wet_map: WetMap;
@@ -81,6 +84,24 @@ fn water_churn(world: vec3<f32>) -> f32 {
         churn = max(churn, beaten * (1.0 - smoothstep(0.25 * wide, wide, length(off.xz))));
     }
     return churn;
+}
+
+// Metres round a body it lies within, swimming too, and over its feet from which it is no floor.
+const BODY_WIDE: vec2<f32> = vec2<f32>(0.8, 1.2);
+const BODY_OFF_FLOOR: vec2<f32> = vec2<f32>(0.05, 0.25);
+const BODY_HIGH: f32 = 2.1;
+
+// Whether what stands at `world` is somebody in the water, 0 to 1.
+fn water_body(world: vec3<f32>) -> f32 {
+    var there = 0.0;
+    for (var k = 0u; k < WATER_BODIES; k = k + 1u) {
+        let feet = wet_map.bodies[k];
+        if (feet.w <= 0.0) { break; }
+        let off = world - feet.xyz;
+        if (off.y > BODY_HIGH) { continue; }
+        there = max(there, (1.0 - smoothstep(BODY_WIDE.x, BODY_WIDE.y, length(off.xz))) * smoothstep(BODY_OFF_FLOOR.x, BODY_OFF_FLOOR.y, off.y));
+    }
+    return there;
 }
 
 // Texels a floor is read round by: a column is wet or dry, and an edge aslant of them is all steps.
