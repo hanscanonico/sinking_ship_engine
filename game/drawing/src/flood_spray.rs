@@ -63,6 +63,9 @@ const RISES: [f32; 2] = [2.6, 3.8];
 const BEAD: [f32; 2] = [0.0028, 0.012];
 /// Metres a lump of froth is wide, and its share of a bead's rise off the hardest blow.
 const LUMP: [f32; 2] = [0.006, 0.045];
+/// Of its width, a lump's near the eye, so many more of them, and metres off to where it is whole.
+const LUMP_FINE: f32 = 0.5;
+const FINE_OFF: [f32; 2] = [2.0, 4.5];
 /// To a bead, where all is white.
 const LUMPS: usize = 18;
 const LUMPS_MOST: usize = 60000;
@@ -527,7 +530,8 @@ impl FloodSpray {
             if off < LUMP_NEAR[0] {
                 continue;
             }
-            for _ in 0..LUMPS {
+            let fine = lerp(LUMP_FINE, 1.0, smoothstep(FINE_OFF[0], FINE_OFF[1], off));
+            for _ in 0..(LUMPS as f32 / fine) as usize {
                 if share() >= clump.froth {
                     continue;
                 }
@@ -535,7 +539,7 @@ impl FloodSpray {
                 let large = share();
                 let flies = lerp(1.0, LUMP_HEAVY, large.powi(2));
                 let up = up * clump.heaves * lerp(0.08, 1.6, share().powf(1.3)) * flies;
-                let size = far * lerp(LUMP[0], LUMP[1], large.powi(3));
+                let size = far * fine * lerp(LUMP[0], LUMP[1], large.powi(3));
                 let strays = clump.aside * (share() - 0.5) + clump.along * (share() - 0.5);
                 let way = clump.way * lerp(0.6, 1.1, share());
                 let velocity = clump.up * up + way + (fans * 0.5 + strays * LUMP_ASIDE) * flies;

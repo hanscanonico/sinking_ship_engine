@@ -274,8 +274,11 @@ fn water_color(i: VsOut, tex: vec4<f32>, a: f32, step: f32) -> vec4<f32> {
 }
 
 // Light goes about in froth: it is lit as from over it, however its lump leans.
-const FROTH_WHITE: vec2<f32> = vec2<f32>(0.5, 0.75);
-const FROTH_UP: f32 = 1.0;
+const FROTH_WHITE: vec2<f32> = vec2<f32>(0.42, 0.9);
+const FROTH_UP: f32 = 0.7;
+// Wet: a lamp glints on it as on the water it is made of.
+const FROTH_ROUGH: f32 = 0.3;
+const FROTH_F0: f32 = 0.04;
 
 fn froth_color(i: VsOut, tex: vec4<f32>, a: f32) -> vec4<f32> {
     let s = sprites[i.index];
@@ -285,12 +288,15 @@ fn froth_color(i: VsOut, tex: vec4<f32>, a: f32) -> vec4<f32> {
     let up = vec3<f32>(g.view[0][1], g.view[1][1], g.view[2][1]);
     let lean = turned(tex.rg * 2.0 - 1.0, s.axis_rotation.w);
     let n = normalize(right * lean.x + up * lean.y + 0.6 * v + vec3<f32>(0.0, FROTH_UP, 0.0));
-    let albedo = vec3<f32>(mix(FROTH_WHITE.x, FROTH_WHITE.y, tex.b));
+    // No two lumps hold as much air, and each is darker under than over.
+    let airy = fract(sin(s.axis_rotation.w * 43.7) * 917.3);
+    let under = 0.75 + 0.25 * smoothstep(-0.6, 0.5, lean.y);
+    let albedo = vec3<f32>(mix(FROTH_WHITE.x, FROTH_WHITE.y, tex.b) * mix(0.8, 1.15, airy) * under);
     let sky = select(1.0, g.sky_params.w, under_deck(layers));
     let l = normalize(g.sun_dir.xyz);
     let sun = g.sun_color.rgb * sun_shadow(i.world, v, i.view_z) * (0.5 + 0.5 * dot(n, l));
     var lit = albedo / PI * (mix(sh_irradiance(n) * sky, i.room.rgb, i.room.w) + sun);
-    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, n, n, v, vec3<f32>(0.02), albedo, 0.9, layers);
+    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, n, n, v, vec3<f32>(FROTH_F0), albedo, FROTH_ROUGH, layers);
     lit = apply_fog_lit(lit, i.world, sky);
     let shown = min(lit * pre_exposure(), vec3<f32>(60000.0));
     return vec4<f32>(shown, 1.0) * (a * smoothstep(0.5, 1.7, i.view_z));

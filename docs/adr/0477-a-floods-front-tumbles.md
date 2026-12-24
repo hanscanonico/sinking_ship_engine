@@ -1,6 +1,6 @@
 # 0477 — A flood's front tumbles
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0482 (finer near the eye)
 
 Summary: Where a flood runs fast over a dry floor its edge throws low drops and froth that go on with it, in places a pace apart (`front`, `lobe`, `FRONT_*` in `flood_spray.rs`), and heaves its ripples up (`FRONT_HEAVES` in `ripples.wgsl`); 29 of 32 blind, in two places
 
