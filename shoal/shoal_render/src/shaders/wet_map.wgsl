@@ -135,11 +135,17 @@ struct Soaked {
     film: f32,
     // How far its colour goes toward its square.
     dark: f32,
+    // 1 where water stands deep over it: it has no face to the air to mirror by.
+    drowned: f32,
 };
+
+// How damp it is where water stands now; metres under a mark that slaps leave 0.42 over the water.
+const DROWNED_NOW: vec2<f32> = vec2<f32>(0.975, 0.994);
+const DROWNED_UNDER: vec2<f32> = vec2<f32>(0.42, 0.57);
 
 // `geo` its face's normal in the world, `foot` metres a pixel.
 fn soaked_at(world: vec3<f32>, geo: vec3<f32>, foot: f32, clamped: sampler) -> Soaked {
-    var out = Soaked(0.0, 0.0, 0.0);
+    var out = Soaked(0.0, 0.0, 0.0, 0.0);
     let count = u32(wet_map.scale.x);
     if (count == 0u) { return out; }
     let p = (wet_map.to_local * vec4<f32>(world, 1.0)).xyz;
@@ -183,6 +189,8 @@ fn soaked_at(world: vec3<f32>, geo: vec3<f32>, foot: f32, clamped: sampler) -> S
         out.wet = max(out.wet, under * mix(wall, floor_, level));
         let stands = smoothstep(WET_STANDS, WET_STANDS + 0.2, held.y * 0.75 + 0.5 * (1.0 - patches) - 0.12);
         out.film = max(out.film, under * level * stands);
+        let deep = smoothstep(DROWNED_UNDER.x, DROWNED_UNDER.y, mark - p.y);
+        out.drowned = max(out.drowned, smoothstep(DROWNED_NOW.x, DROWNED_NOW.y, held.y) * deep);
     }
     return out;
 }
