@@ -19,7 +19,7 @@ fittings HoldDressing placements 291 quads 0 signs 0 panes 0 ded8f29d856fd5c2
 fittings HoldFittings placements 193 quads 0 signs 0 panes 0 5aaa0a193d20ca05
 fittings HouseDressing placements 50 quads 0 signs 0 panes 0 c99fbabef81aa813
 fittings HullGear placements 3 quads 0 signs 0 panes 0 aeda5d99556847ad
-fittings MachineryFittings placements 99 quads 0 signs 0 panes 0 99ad3c28a3aa6ea2
+fittings MachineryFittings placements 99 quads 0 signs 0 panes 0 8e3943060fce9099
 fittings MooringFittings placements 20 quads 0 signs 0 panes 0 2b8cfd5aaca63b25
 fittings PortFittings placements 246 quads 0 signs 0 panes 0 64d81f8951a3a70f
 fittings ServiceFittings placements 103 quads 0 signs 0 panes 0 8ff094903c3cbffe

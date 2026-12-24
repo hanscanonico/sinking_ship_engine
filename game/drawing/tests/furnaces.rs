@@ -83,7 +83,8 @@ fn every_boiler_front_has_its_fire_before_it() {
         let fires = furnaces::of(&layout);
         let fired = |fire: &&furnaces::Fire| fire.part == machinery_fittings::FIRED_FRONT;
         let open = fires.iter().filter(fired).count();
-        assert_eq!(open, (fronts + 3) / 5, "{ship}: of {fronts}, stand open");
+        let expected = fronts / 10 * 2 + (fronts % 10).min(2);
+        assert_eq!(open, expected, "{ship}: of {fronts}, stand open");
         assert_eq!(fires.len(), fronts, "{ship} has a fire to each front");
         assert!(!fires.is_empty(), "{ship} has fires");
         for fire in &fires {

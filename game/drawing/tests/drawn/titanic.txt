@@ -26,7 +26,7 @@ fittings HouseDressing placements 835 quads 26 signs 0 panes 0 e55c93dcd19bf80b
 fittings HullGear placements 35 quads 0 signs 0 panes 0 621c3289074d84e0
 fittings LiftFittings placements 33 quads 0 signs 0 panes 0 597b7876e0787da5
 fittings LowerFittings placements 39 quads 0 signs 0 panes 0 63543c77e1a543b4
-fittings MachineryFittings placements 772 quads 0 signs 0 panes 0 0975d507c0af894a
+fittings MachineryFittings placements 772 quads 0 signs 0 panes 0 b16bf3b86d952368
 fittings MastFittings placements 1 quads 0 signs 0 panes 0 9ad1645d4645fe76
 fittings MooringFittings placements 26 quads 0 signs 0 panes 0 b1ba27d4b8a20ab5
 fittings PortFittings placements 3099 quads 0 signs 0 panes 0 5a5f4ed1f8b43da3

@@ -20,8 +20,8 @@ pub(crate) const SHELL: &str = "boiler_shell";
 pub const FRONT: &str = "boiler_front";
 /// Its middle furnace's firing door open on the coals.
 pub const FIRED_FRONT: &str = "boiler_front_fired";
-/// One front in so many, the second first: none of them is behind the film's stokehold.
-const FIRED_IN: usize = 5;
+/// Of so many fronts the first two are fired: a boiler's two ends share their meshes (ADR 0469).
+const FIRED_IN: usize = 10;
 pub(crate) const UPTAKE: &str = "boiler_uptake";
 pub(crate) const SIDE_PIPE: &str = "side_pipe";
 pub(crate) const BRACKET: &str = "pipe_bracket";
@@ -176,7 +176,7 @@ pub fn placements<'a>(
         walls(layout, &space, panes, &mut placed);
     }
     let fronts = placed.iter_mut().filter(|placed| placed.part == FRONT);
-    for front in fronts.skip(1).step_by(FIRED_IN) {
+    for (_, front) in fronts.enumerate().filter(|(at, _)| at % FIRED_IN < 2) {
         front.part = FIRED_FRONT;
     }
     placed
