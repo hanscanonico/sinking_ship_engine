@@ -1,5 +1,6 @@
 {
   "env": {
+    "OPENBLAS_NUM_THREADS": "1",
     "PYTHON_BASIC_REPL": "1"
   },
   "permissions": {
