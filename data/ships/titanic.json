@@ -174135,7 +174135,9 @@
     { "class": "ShipStow", "area": [114.84, -0.1, 0.75, 1.4], "bottom": -14.88, "top": -13.37 },
     { "class": "ShipStow", "area": [111.57, -1.87, 0.96, 0.74], "bottom": -14.88, "top": -14.27 },
     { "class": "ShipStow", "area": [112.58, -1.87, 0.45, 0.74], "bottom": -14.88, "top": -14.46 },
-    { "class": "ShipStow", "area": [113.58, 1.13, 0.95, 0.74], "bottom": -14.88, "top": -14.27 }
+    { "class": "ShipStow", "area": [113.58, 1.13, 0.95, 0.74], "bottom": -14.88, "top": -14.27 },
+    { "class": "ShipStow", "area": [120.78, -1.67, 1.8, 0.54], "bottom": -4.07, "top": -3.63 },
+    { "class": "ShipStow", "area": [120.78, 1.3, 1.8, 0.55], "bottom": -4.07, "top": -3.63 }
   ],
   "props": [
     {

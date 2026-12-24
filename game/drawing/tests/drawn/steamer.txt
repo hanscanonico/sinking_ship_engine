@@ -17,7 +17,7 @@ fittings DeckLife placements 21 quads 0 signs 0 panes 0 db317092212cf839
 fittings DoorFittings placements 849 quads 0 signs 0 panes 0 f2feb84cbd1247af
 fittings EngineGratings placements 44 quads 0 signs 0 panes 0 d205d2c604080459
 fittings HoldDressing placements 172 quads 0 signs 0 panes 0 8472aeba3066e401
-fittings HoldFittings placements 121 quads 0 signs 0 panes 0 e6b6ba7af80bab3c
+fittings HoldFittings placements 127 quads 0 signs 0 panes 0 4c3c294a31e6d9b0
 fittings HouseDressing placements 10 quads 0 signs 0 panes 0 cebea1b0ed950d19
 fittings HullGear placements 3 quads 0 signs 0 panes 0 4d356041f00cb691
 fittings LowerFittings placements 10 quads 0 signs 0 panes 0 c0b2d73955e59edd
@@ -27,7 +27,7 @@ fittings MooringFittings placements 20 quads 0 signs 0 panes 0 188cc9008d4195a9
 fittings PortFittings placements 101 quads 0 signs 0 panes 0 a7c0ab7bf229438a
 fittings RigFittings placements 15 quads 0 signs 0 panes 0 dad4b9936382fcf1
 fittings ServiceFittings placements 3 quads 0 signs 0 panes 0 8041dcc5bb6a4739
-fittings StairFittings placements 824 quads 0 signs 0 panes 0 a2d4b09848b6644d
+fittings StairFittings placements 824 quads 0 signs 0 panes 0 9702780dbb0b7a11
 fittings lit panes of cell 0004/PortFittings placements 14 quads 0 signs 0 panes 0 589dc0458bd3cbcf
 fittings lit panes of cell 0007/PortFittings placements 10 quads 0 signs 0 panes 0 d52c15381878a1df
 fittings lit panes of cell 0009/PortFittings placements 4 quads 0 signs 0 panes 0 37d4d527a757b3a1

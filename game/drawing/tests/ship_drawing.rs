@@ -592,7 +592,7 @@ fn a_flights_stepped_side_rails_are_not_drawn_with_her_stairs() {
         let beside = area.size.y < 0.11
             && area.position.x >= 2.99
             && area.end().x <= 8.17
-            && [-3.5, -2.0, 1.9, 3.4]
+            && [-3.15, -2.0, 1.9, 3.05]
                 .iter()
                 .any(|z| (area.position.y - z).abs() < 1e-6);
         if beside {
