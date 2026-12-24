@@ -100,6 +100,16 @@ fn chop_at(p: vec2<f32>) -> f32 {
     return 0.6 * ridge * ridge + 0.4 * lumps - 0.48;
 }
 
+// How high a tumbling front heaps over its own slope (m), in lumps a hand and an arm wide.
+const NOSE_HIGH: f32 = 0.11;
+const NOSE_STEP: f32 = 0.06;
+fn nose_at(p: vec2<f32>) -> f32 {
+    let t = g.clock.x;
+    let wide = cloud_noise(p / 0.42 + vec2<f32>(1.9 * t, 0.7 * t));
+    let hand = cloud_noise(p / 0.17 + vec2<f32>(5.1 - 2.3 * t, 2.9 * t));
+    return 0.3 + 0.8 * wide + 0.35 * hand;
+}
+
 // Running water's corner stands as high as its waves; uv1.x how much its mesh can show.
 fn clear_corner(v: VsIn, ii: u32) -> VsOut {
     var o = placed(v, ii);
@@ -120,8 +130,17 @@ fn clear_corner(v: VsIn, ii: u32) -> VsOut {
             let here = rippled_at(o.world);
             if (here.w > 0.0) { up += ripple_height(here) * here.w * v.uv1.x; }
         }
+        up = clamp(up, most.x, most.y);
+        let nose = NOSE_HIGH * saturate(v.uv.y - 1.0) * v.uv1.x;
+        if (nose > 0.0) {
+            let p = o.world.xz;
+            let high = nose_at(p);
+            let lean = vec2<f32>(nose_at(p + vec2<f32>(NOSE_STEP, 0.0)), nose_at(p + vec2<f32>(0.0, NOSE_STEP))) - high;
+            up += nose * high;
+            o.normal -= vec3<f32>(lean.x, 0.0, lean.y) * (nose / NOSE_STEP * o.normal.y);
+        }
         if (up != 0.0) {
-            o.world.y += clamp(up, most.x, most.y);
+            o.world.y += up;
             o.clip = g.view_proj * vec4<f32>(o.world, 1.0);
             o.view_z = -(g.view * vec4<f32>(o.world, 1.0)).z;
         }
@@ -1606,6 +1625,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     var n = face.n;
     var deep = max(under, 0.0);
     var undercut = 0.0;
+    var fronts = 0.0;
     if (field) {
         // Torn along the floor: a front that comes on steep is torn as far back as a shallow one.
         let rolls = lies * saturate(i.uv.y - 1.0);
@@ -1623,7 +1643,9 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
         // Against a wall it breaks up unevenly: whole to the last pixel, it is a slab sawn off there.
         let ragged = cloud_noise(i.world.xz * 11.0 + vec2<f32>(g.clock.x * 0.9, 3.0));
         let off = distance(i.world, straight.xyz) + WALL_FRAYED * (1.0 - 1.6 * ragged);
-        face.white *= 1.0 - select(0.0, (1.0 - lies) * (1.0 - smoothstep(0.0, WALL_FRAYED, off)), edged);
+        // Not a tumbling front, which ends there as if sliced.
+        fronts = smoothstep(0.0, 0.5, i.uv.y - 1.0);
+        face.white *= 1.0 - select(0.0, (1.0 - lies) * (1.0 - fronts) * (1.0 - smoothstep(0.0, WALL_FRAYED, off)), edged);
     }
     if (!sheet && face.ringed > 0.0) {
         let rings = water_rings(i.world, foot) * ((1.0 - 0.7 * face.white) * face.ringed);
@@ -1800,7 +1822,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     // A crest's lip, thin against the light behind it.
     lit += falling * ((LIP_LIGHT * pow(saturate(1.0 - nv), 6.0) + THROWN_GATHERS * lens) * (1.0 - face.white));
     lit += clear_glint(n, v, vec3<f32>(f0), rough) * sun * (1.0 - face.white);
-    lit += (body * (1.0 - fv) + (TOUCH_LIGHT + TOUCH_MURKY * murky) * (1.0 - TOUCH_BROKEN * max(beats, rushes)) * touch.w * touch.w * (1.0 - face.white) * (0.5 + broken)) * falling;
+    lit += (body * (1.0 - fv) + (TOUCH_LIGHT + TOUCH_MURKY * murky) * (1.0 - TOUCH_BROKEN * max(beats, rushes)) * (1.0 - fronts) * touch.w * touch.w * (1.0 - face.white) * (0.5 + broken)) * falling;
     // A lamp is seen in every ripple of a rapid at once: each alone, they are chips strewn on it.
     let sheen = mix(rough, max(rough, RUSH_SHEEN), rushes);
     lit += local_light_radiance(i.clip.xy, i.view_z, i.world, foamed, geo, v, vec3<f32>(f0 * glinting), body, sheen, i.layers);

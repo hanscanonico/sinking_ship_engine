@@ -1,6 +1,6 @@
 # 0484 — A flood's front is foam to its edge
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0487 (it heaps up behind its edge)
 
 Summary: The mesh marks a tumbling front's columns by a stir past 1 (`flood_spray::front`), and there the foam near the eye is as thick as it gets, in its own picture, to within `ROLLS_FOOT` of the edge, which lies in its own shade (`ROLLS_*` in `clear.wgsl`); 32 of 32 blind, on two fast fronts
 
