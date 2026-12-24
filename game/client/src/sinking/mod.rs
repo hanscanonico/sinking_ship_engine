@@ -1,6 +1,7 @@
 //! Her sinking drawn: [`SinkingTick`] on the match thread, [`SinkingView`] on the window's.
 
 pub mod bodies;
+pub mod broken_ice;
 pub mod gpu;
 pub mod ice_look;
 pub mod lifts;
@@ -284,7 +285,7 @@ impl SinkingView {
     pub fn take_made(&mut self, r: &mut Renderer) {
         if let Some(Some(made)) = self.berg.take_if(|berg| berg.is_done()).map(|b| b.take()) {
             match made {
-                Ok(made) => self.gpu.take_iceberg(r, &made),
+                Ok(made) => self.gpu.take_iceberg(made),
                 Err(why) => log::error!("sinking: no iceberg drawn, its carving failed: {why}"),
             }
         }

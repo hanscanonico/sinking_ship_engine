@@ -1,11 +1,11 @@
 //! What a shot needs that no ship carries (ADR 0369): parts of the models set down, held or shed.
 
-use super::ice;
 use super::reel::{placed, Hers, On, Reel, Shot};
 use crate::extras::Grip;
 #[cfg(test)]
 use crate::grasp::Palm;
 use crate::kit::{Finishes, PieceKey};
+use crate::sinking::broken_ice as ice;
 use crate::sinking::ice_look::ice_look;
 use drawing::maths::Draws;
 use drawing::paint::Finish;
