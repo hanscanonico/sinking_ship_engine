@@ -1,6 +1,6 @@
 # 0452 — Churned water hides the wall it stands against
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0463 (a rail too)
 
 Summary: Water cloudy with air counts as 0.8 m thicker where a wall stands behind it (`AIR_AT_WALLS` in `clear.wgsl`), for the 0.25 it shared with silt: a wave heaped against panelling by the eye was looked through for a few centimetres only, and with no foam on it read as a hump of gel; a repair, not held to the 24 of 32
 
