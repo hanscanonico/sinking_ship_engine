@@ -505,6 +505,18 @@ fn resolve(@builtin(global_invocation_id) id: vec3<u32>) {
                 drifts += drifts_at(c);
             }
         }
+        // Water is drawn up to 12.5 cm past its column, to a wall thinner than one (ADR 0429).
+        for (var k = 0; k < 8 && own.z < 0.0 && sum.z == 0.0; k = k + 4) {
+            for (var way = 0; way < 4; way = way + 1) {
+                let far = (3 + k / 4) * (1 - 2 * (way & 1));
+                let c = p + select(vec2<i32>(0, far), vec2<i32>(far, 0), way < 2);
+                let s = stands(c);
+                if (s.z >= DRY) {
+                    sum += vec3<f32>(s.xy, 1.0);
+                    drifts += drifts_at(c);
+                }
+            }
+        }
         textureStore(drift_out, p, drifts / max(sum.z, 1.0));
         let lent = sum.xy / max(sum.z, 1.0) * select(0.0, 1.0, own.z < 0.0);
         textureStore(face_out, p, vec4<f32>(lent.x, 0.0, 0.0, lent.y));
