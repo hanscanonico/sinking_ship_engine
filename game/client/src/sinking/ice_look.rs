@@ -1,7 +1,17 @@
 //! Ice paint (ADR 0031, 0049), apart from `gpu` so `examples/ice_shots.rs` paints it the same.
 
 use glam::{Vec3, Vec4};
-use shoal_render::{Ice, MaterialDesc};
+use shoal_render::{Ice, MaterialDesc, TextureHandle};
+
+/// Times as fine as the film's is the picture on a berg, whose faces are broad, and on a growler.
+const BERG_FINER: f32 = 0.4;
+const GROWLER_FINER: f32 = 1.5;
+
+/// The match's ice under its picture (`broken_ice::pictures`, uploaded); without, its paint alone.
+pub fn pictured(growler: bool, on: &[TextureHandle]) -> MaterialDesc {
+    let finer = if growler { GROWLER_FINER } else { BERG_FINER };
+    super::broken_ice::painted(ice_look(growler), on, finer)
+}
 
 pub fn ice_look(growler: bool) -> MaterialDesc {
     use drawing::ice_carving::*;

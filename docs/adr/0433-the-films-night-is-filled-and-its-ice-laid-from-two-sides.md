@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-24)
 
-Summary: intro film's looks have a `fill` (`Lighting.fill`), a soft light from everywhere so no shadow is a hole; a modelled berg's corner tells two sides of its picture and their shares (`Ice::ACROSS`, `Ice::SIDES`, `intro/ice.rs`), mixed in `ice.wgsl`, so no straight seam is left where the ice turns; its creases are painted by less than half
+Summary: intro film's looks have a `fill` (`Lighting.fill`), a soft light from everywhere so no shadow is a hole; a modelled berg's corner tells two sides of its picture and their shares (`Ice::ACROSS`, `Ice::SIDES`, `sinking/broken_ice.rs`), mixed in `ice.wgsl`, so no straight seam is left where the ice turns; its creases are painted by less than half
 
 Changes: extends 0368 (the film's light), revises 0407 (how the berg's picture is laid), revises 0049 (what an ice's `uv1` and tangent carry)
 

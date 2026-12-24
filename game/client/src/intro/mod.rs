@@ -11,7 +11,6 @@ pub mod gape;
 pub mod glare;
 pub mod gush;
 pub mod heard;
-pub mod ice;
 pub mod looks;
 pub mod pace;
 pub mod plate;
