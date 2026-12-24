@@ -571,6 +571,27 @@ fn a_swimmer_crosses_a_submerged_deck_edge() {
     }
 }
 
+/// Seed 68: her forecastle's edge under the sea, the hold beneath it still dry (ADR 0427).
+#[test]
+fn a_swimmer_crosses_an_edge_over_a_dry_room() {
+    let steamer = deck::layout("steamer");
+    let mut sim = sims::sim(2, None, Some(steamer.clone()));
+    bots::hold(&mut sim, &bots::flooded(&steamer, 2.5, &IndexMap::new()));
+    sims::place(&mut sim, 1, Vec3::new(-2.5, 4.7, 0.0), 0.0);
+    sims::swim(&mut sim, 0, Vec3::new(11.4, 0.0, 1.8), 0.0);
+    let forward = sims::frame(0, Vec2::new(1.0, 0.0), 0, f64::NAN);
+    for tick in 0..Ticks::RATE {
+        let before = seat(&sim, 0).pos.x;
+        sims::step_frame(&mut sim, forward, 1);
+        let on = seat(&sim, 0).pos.x;
+        assert!(on >= before, "tick {tick}: put back from {before} to {on}");
+    }
+
+    let swimmer = seat(&sim, 0);
+    assert!(swimmer.pos.x > 12.4, "over the edge: {}", swimmer.pos.x);
+    assert!(swimmer.pos.y >= 1.8 - 0.0001, "on her forecastle");
+}
+
 #[test]
 fn a_swimmer_under_a_flooding_deck_stays_inside_the_hull() {
     // A swimmer in a port cabin pressed against the hull while her lower deck fills.

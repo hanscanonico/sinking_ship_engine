@@ -77,6 +77,8 @@ pub struct Movement {
     up: i32,
     /// Per seat, x/z in the tick's frame: none out of the water, in the air, climbing or frozen.
     flowing: Vec<Vec2>,
+    /// Per seat, how high its water stood as the tick began: minus infinity out of the water.
+    swam_in: Vec<f64>,
     falls: Option<Shared<Falls>>,
     tick: i32,
     /// Per seat, 1 where a pour knocked it off its feet this tick.
@@ -139,6 +141,7 @@ impl Movement {
             piece_pose: None,
             up: Up::Deck as i32,
             flowing: Vec::new(),
+            swam_in: Vec::new(),
             falls,
             tick: 0,
             knocked: Vec::new(),
@@ -334,10 +337,12 @@ impl Movement {
             let seat = player.seat as usize;
             while seat >= self.flowing.len() {
                 self.flowing.push(Vec2::ZERO);
+                self.swam_in.push(f64::NEG_INFINITY);
                 self.knocked.push(0);
             }
 
             self.flowing[seat] = Vec2::ZERO;
+            self.swam_in[seat] = f64::NEG_INFINITY;
             self.knocked[seat] = 0;
             player.scrambling = false;
             if player.is_frozen() || player.is_hanging() {
@@ -948,14 +953,24 @@ impl Movement {
 
     fn held_by(&self, player: &PlayerState, feet: Vec3, pose_now: &Arc<ShipPose>) -> Vec<Contact> {
         let swim_step = match player.body == PlayerBody::Swimming {
-            true => self.swum_over(feet, pose_now),
+            true => self.swum_from(feet, pose_now, self.came_in(player)),
             false => 0.0,
         };
         let surfaces = self.surfaces.borrow();
         BodyHold::contacts(&surfaces, &self.rules, player, feet, swim_step)
     }
 
+    /// Ours: what bore a swimmer up to an edge bears it over, whatever lies in the room past it.
+    fn came_in(&self, player: &PlayerState) -> f64 {
+        let came = self.swam_in.get(player.seat as usize);
+        came.copied().unwrap_or(f64::NEG_INFINITY)
+    }
+
     pub fn swum_over(&self, feet: Vec3, pose_now: &Arc<ShipPose>) -> f64 {
+        self.swum_from(feet, pose_now, f64::NEG_INFINITY)
+    }
+
+    fn swum_from(&self, feet: Vec3, pose_now: &Arc<ShipPose>, came: f64) -> f64 {
         let mut surfaces = self.surfaces.borrow_mut();
         let sea = BodyWater::height(&surfaces, &self.rules, pose_now, feet);
         if self.rules.foot_round <= 0.0 {
@@ -966,10 +981,22 @@ impl Movement {
         let height = self.rules.height_at(&surfaces, feet);
         let clearance = height - self.rules.step_height;
         let overhead = surfaces.ceiling_by(feet, clearance, self.rules.body_radius) - height;
-        SimMath::max(
-            self.rules.step_height,
-            SimMath::min(sea - self.rules.stand_depth, overhead) - feet.y,
-        )
+        let step_in = |sea: f64| {
+            SimMath::max(
+                self.rules.step_height,
+                SimMath::min(sea - self.rules.stand_depth, overhead) - feet.y,
+            )
+        };
+        let mut step = step_in(sea);
+        if came > sea {
+            // Only in over what it bears it onto: short of that it is in the lower water.
+            let borne = step_in(came);
+            let on = surfaces.landing(feet.with_y(feet.y + borne), Surfaces::NONE);
+            if on != Surfaces::NONE && surfaces.height_at(on, feet) > feet.y + step {
+                step = borne;
+            }
+        }
+        step
     }
 
     /// A vaulter is never pulled back. True when it moved anyone.
@@ -1446,6 +1473,10 @@ impl Movement {
             _ => Vec2::ZERO,
         };
         self.flowing[player.seat as usize] = flowing;
+        if wet && self.rules.foot_round > 0.0 {
+            let sea = BodyWater::height(&self.surfaces.borrow(), &self.rules, pose_now, player.pos);
+            self.swam_in[player.seat as usize] = sea;
+        }
         let mut dive = 0.0;
         let mut blast = Vec3::ZERO;
         if wet && self.falls.is_some() {
@@ -1690,7 +1721,8 @@ impl Movement {
         let mut surfaces = self.surfaces.borrow_mut();
         let over = BodyWater::over_floor(&surfaces, player.pos, feet_before);
         let sea = BodyWater::height(&surfaces, &self.rules, pose_now, over);
-        let bottom = self.bottom(&mut surfaces, player.pos, feet_before, sea);
+        let bore = SimMath::max(sea, self.came_in(player));
+        let bottom = self.bottom(&mut surfaces, player.pos, feet_before, bore);
         let height = self.rules.height_at(&surfaces, player.pos);
         let from = Vec3::new(player.pos.x, feet_before, player.pos.z);
         let heading = Self::heading(player);
