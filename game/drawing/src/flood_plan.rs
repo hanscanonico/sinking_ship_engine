@@ -462,7 +462,8 @@ fn wall(deck: &mut Deck, blocker: &ShipBlocker) {
         blocker.top as f32
     };
     let whole = height.is_infinite();
-    let low = |at: f64, from: i32| ((at / GRID - 0.5).floor() as i32 - from).max(0) as usize;
+    // The column before it, also where its face is on the next one's middle.
+    let low = |at: f64, from: i32| ((at / GRID - 0.5).ceil() as i32 - 1 - from).max(0) as usize;
     let (i0, j0) = (low(from.x, deck.low[0]), low(from.y, deck.low[1]));
     for j in j0..deck.wide {
         let z = deck.z(j);
@@ -669,5 +670,23 @@ mod tests {
         reaches(edges(4, 6)[1], 1.35 + TUCK);
         reaches(edges(6, 6)[0], 1.41 - TUCK);
         reaches(edges(2, 6)[1], 0.75);
+    }
+
+    #[test]
+    fn water_reaches_a_wall_whose_face_is_on_a_columns_middle() {
+        let mut deck = floor(8);
+        wall(
+            &mut deck,
+            &standing(Rect2::from_xywh(0.875, 0.875, 0.5, 0.5)),
+        );
+        let edges = |i: usize, j: usize| deck.columns[deck.at(i, j)].edges;
+        for (edge, face) in [
+            (edges(4, 2)[3], 0.875 + TUCK),
+            (edges(4, 6)[2], 1.375 - TUCK),
+            (edges(2, 4)[1], 0.875 + TUCK),
+            (edges(6, 4)[0], 1.375 - TUCK),
+        ] {
+            assert!((edge - face).abs() < 1e-5, "{edge}, {face}");
+        }
     }
 }

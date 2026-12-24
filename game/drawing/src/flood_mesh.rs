@@ -249,7 +249,7 @@ impl FloodMesher {
                         face_up(quad, &mut out.indices);
                     }
                 };
-                let aprons = aprons(deck, (i, j), quad, up, out);
+                let aprons = self.aprons((deck, pool, up), (i, j), quad, out);
                 for (apron, cuts) in aprons.into_iter().zip(APRON_CUTS) {
                     if let Some(apron) = apron {
                         laid(apron, cuts, out);
@@ -578,10 +578,142 @@ impl FloodMesher {
         }
         made
     }
+
+    /// The column over the corner from this one, met round the end of the wall beside or before it.
+    fn round_end(
+        &self,
+        (deck, pool, _): On,
+        (i, j): (usize, usize),
+        (di, dj): (usize, usize),
+        wall_beside: bool,
+    ) -> Option<(usize, usize)> {
+        let step = |at: usize, on: usize, most: usize| {
+            let next = if on == 1 { at + 1 } else { at.checked_sub(1)? };
+            (next < most).then_some(next)
+        };
+        let (x, z) = (step(i, di, deck.along)?, step(j, dj, deck.wide)?);
+        let own = deck.at(i, j);
+        let by = deck.at(
+            if wall_beside { i } else { x },
+            if wall_beside { z } else { j },
+        );
+        let round = deck.at(x, z);
+        let meets = |a: usize, b: usize, in_z: bool| {
+            let sill = if in_z { south } else { east };
+            !self.face[b].is_nan() && self.one(a, b, sill(deck, pool, a.min(b)))
+        };
+        (meets(own, by, wall_beside) && meets(by, round, !wall_beside)).then_some((x, z))
+    }
+
+    /// Where an apron before a wall ends: level, or on the face of the water round the wall's end.
+    fn run_in_z(
+        &mut self,
+        on: On,
+        column: (usize, usize),
+        (di, dj): (usize, usize),
+        (from, run): (u32, f32),
+        out: &mut FloodMesh,
+    ) -> u32 {
+        let Some(round) = self.round_end(on, column, (di, dj), false) else {
+            return moved(from, 0.0, run, on.2, out);
+        };
+        let far = self.corner(on.0, on.1, on.2, round, (1 - di, dj), out);
+        on_edge(from, far, run.abs() / GRID as f32, out)
+    }
+
+    /// As `run_in_z`, beside a wall, and from where the apron round its end leaves off: near, far.
+    fn run_in_x(
+        &mut self,
+        on: On,
+        column: (usize, usize),
+        (di, dj): (usize, usize),
+        (from, beside, run): (u32, u32, f32),
+        out: &mut FloodMesh,
+    ) -> [u32; 2] {
+        let Some(round) = self.round_end(on, column, (di, dj), true) else {
+            return [from, moved(from, run, 0.0, on.2, out)];
+        };
+        let grid = GRID as f32;
+        let cut = runs_on(on.0, round)[3 - dj];
+        let over = self.corner(on.0, on.1, on.2, round, (di, 1 - dj), out);
+        if cut == 0.0 {
+            return [from, on_edge(from, over, run.abs() / grid, out)];
+        }
+        let near = on_edge(from, beside, cut.abs() / grid, out);
+        let over = self.run_in_z(on, round, (di, 1 - dj), (over, cut), out);
+        [near, on_edge(near, over, run.abs() / grid, out)]
+    }
+
+    /// What lies between a column's `quad` and the walls it runs on to: its sides, then its corners.
+    fn aprons(
+        &mut self,
+        on: On,
+        column: (usize, usize),
+        [a, b, c, d]: [u32; 4],
+        out: &mut FloodMesh,
+    ) -> [Option<[u32; 4]>; 8] {
+        let past = runs_on(on.0, column);
+        if past == [0.0; 4] {
+            return [None; 8];
+        }
+        let [west, east, north, south] = past;
+        let mut sides = [None; 8];
+        for (di, near, far, run) in [(0, a, d, west), (1, b, c, east)] {
+            if run == 0.0 {
+                continue;
+            }
+            let [low, low_out] = self.run_in_x(on, column, (di, 0), (near, far, run), out);
+            let [high, high_out] = self.run_in_x(on, column, (di, 1), (far, near, run), out);
+            let z = |at: u32| out.vertices[at as usize].pos[2];
+            // Else those round both its ends meet before it.
+            if z(low) < z(high) {
+                sides[di] = Some(if di == 0 {
+                    [low_out, low, high, high_out]
+                } else {
+                    [low, low_out, high_out, high]
+                });
+            }
+        }
+        if north != 0.0 {
+            let west = self.run_in_z(on, column, (0, 0), (a, north), out);
+            let east = self.run_in_z(on, column, (1, 0), (b, north), out);
+            sides[2] = Some([west, east, b, a]);
+        }
+        if south != 0.0 {
+            let east = self.run_in_z(on, column, (1, 1), (c, south), out);
+            let west = self.run_in_z(on, column, (0, 1), (d, south), out);
+            sides[3] = Some([d, c, east, west]);
+        }
+        let mut into = |of: u32, x: f32, z: f32| {
+            let [by_x, both, by_z] =
+                [(x, 0.0), (x, z), (0.0, z)].map(|(x, z)| moved(of, x, z, on.2, out));
+            match (x < 0.0, z < 0.0) {
+                (true, true) => [both, by_z, of, by_x],
+                (false, true) => [by_z, both, by_x, of],
+                (false, false) => [of, by_x, both, by_z],
+                (true, false) => [by_x, of, by_z, both],
+            }
+        };
+        let corners = [
+            (a, west, north),
+            (b, east, north),
+            (c, east, south),
+            (d, west, south),
+        ];
+        for (slot, (of, x, z)) in corners.into_iter().enumerate() {
+            if x != 0.0 && z != 0.0 {
+                sides[4 + slot] = Some(into(of, x, z));
+            }
+        }
+        sides
+    }
 }
 
+/// A deck, its water and the way up.
+type On<'a> = (&'a Deck, &'a Pool, Vec3);
+
 /// Metres a column's water runs past its lattice lines, to a wall thinner than the column it fills.
-fn runs_on(deck: &Deck, (i, j): (usize, usize)) -> [f32; 4] {
+pub(crate) fn runs_on(deck: &Deck, (i, j): (usize, usize)) -> [f32; 4] {
     let (at, half) = (deck.at(i, j), GRID * 0.5);
     let filled = |there: bool, beside: usize| there && deck.columns[beside].bed.is_nan();
     let edges = &deck.columns[at].edges;
@@ -595,63 +727,31 @@ fn runs_on(deck: &Deck, (i, j): (usize, usize)) -> [f32; 4] {
     .map(|past| past.unwrap_or(0.0))
 }
 
-/// What lies between a column's `quad` and the walls it runs on to: its sides, then its corners.
-fn aprons(
-    deck: &Deck,
-    column: (usize, usize),
-    [a, b, c, d]: [u32; 4],
-    up: Vec3,
-    out: &mut FloodMesh,
-) -> [Option<[u32; 4]>; 8] {
-    let past = runs_on(deck, column);
-    if past == [0.0; 4] {
-        return [None; 8];
-    }
-    let [west, east, north, south] = past;
-    let mut moved = |from: u32, x: f32, z: f32| {
-        let mut corner = out.vertices[from as usize];
-        corner.pos[0] += x;
-        corner.pos[1] -= (up.x * x + up.z * z) / up.y;
-        corner.pos[2] += z;
-        out.vertices.push(corner);
-        out.vertices.len() as u32 - 1
+/// A corner again, so far off in x and z on level water.
+fn moved(from: u32, x: f32, z: f32, up: Vec3, out: &mut FloodMesh) -> u32 {
+    let mut corner = out.vertices[from as usize];
+    corner.pos[0] += x;
+    corner.pos[1] -= (up.x * x + up.z * z) / up.y;
+    corner.pos[2] += z;
+    out.vertices.push(corner);
+    out.vertices.len() as u32 - 1
+}
+
+/// The share `t` of the way along the edge between two corners, as `fine` rounds it.
+fn on_edge(from: u32, to: u32, t: f32, out: &mut FloodMesh) -> u32 {
+    let [one, two] = [from, to].map(|at| out.vertices[at as usize]);
+    let (a, b) = (Vec3::from(one.pos), Vec3::from(two.pos));
+    let rise = |corner: &DrawVertex| {
+        let normal = Vec3::from(corner.normal);
+        -(normal.x * (b.x - a.x) + normal.z * (b.z - a.z)) / normal.y
     };
-    let mut sides = [None; 8];
-    if west != 0.0 {
-        sides[0] = Some([moved(a, west, 0.0), a, d, moved(d, west, 0.0)]);
-    }
-    if east != 0.0 {
-        sides[1] = Some([b, moved(b, east, 0.0), moved(c, east, 0.0), c]);
-    }
-    if north != 0.0 {
-        sides[2] = Some([moved(a, 0.0, north), moved(b, 0.0, north), b, a]);
-    }
-    if south != 0.0 {
-        sides[3] = Some([d, c, moved(c, 0.0, south), moved(d, 0.0, south)]);
-    }
-    let mut into = |of: u32, x: f32, z: f32| {
-        let (by_x, both, by_z) = (moved(of, x, 0.0), moved(of, x, z), moved(of, 0.0, z));
-        match (x < 0.0, z < 0.0) {
-            (true, true) => [both, by_z, of, by_x],
-            (false, true) => [by_z, both, by_x, of],
-            (false, false) => [of, by_x, both, by_z],
-            (true, false) => [by_x, of, by_z, both],
-        }
-    };
-    for (slot, (of, x, z)) in [
-        (a, west, north),
-        (b, east, north),
-        (c, east, south),
-        (d, west, south),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        if x != 0.0 && z != 0.0 {
-            sides[4 + slot] = Some(into(of, x, z));
-        }
-    }
-    sides
+    let mut made = if t < 0.5 { one } else { two };
+    made.pos = a.lerp(b, t).into();
+    made.pos[1] = eased(a.y, b.y, [rise(&one), rise(&two)], t);
+    let normal = Vec3::from(one.normal).lerp(two.normal.into(), t);
+    made.normal = normal.normalize_or(Vec3::Y).into();
+    out.vertices.push(made);
+    out.vertices.len() as u32 - 1
 }
 
 /// Cuts an apron has in x and in z: as its column's along the wall, none across.
@@ -994,8 +1094,8 @@ mod tests {
         assert!(high.iter().all(|at| (at[1] - 0.8).abs() < 1e-4), "{high:?}");
     }
 
-    #[test]
-    fn no_floor_is_bare_between_water_and_a_wall_thinner_than_a_column() {
+    /// Water so deep by column about two thin walls: x 1.06 on at z 0.84 to 0.90, z 0.90 on at x 1.85.
+    fn about_thin_walls(depth: impl Fn(usize, usize) -> f32) -> FloodMesh {
         let (side, grid) = (8, GRID as f32);
         let column = crate::flood_plan::Column {
             bed: 0.0,
@@ -1026,10 +1126,8 @@ mod tests {
         for (i, j) in (0..side).flat_map(|i| (0..side).map(move |j| (i, j))) {
             let (at, x, z) = (deck.at(i, j), i as f32, j as f32);
             deck.columns[at].edges = [x, x + 1.0, z, z + 1.0].map(|k| k * grid);
-            // Deeper to one side, so a corner two columns do not share would part them.
-            pool.h[at] = 0.3 + 0.05 * i as f32 + 0.02 * j as f32;
+            pool.h[at] = depth(i, j);
         }
-        // A wall from x 1.06 on, z 0.84 to 0.90, and another from it along x 1.85 to 1.90.
         for i in 4..side {
             let (own, north, south) = (deck.at(i, 3), deck.at(i, 2), deck.at(i, 4));
             deck.columns[own].bed = f32::NAN;
@@ -1058,22 +1156,55 @@ mod tests {
         let (eye, mut out) = (sim::vec3::Vec3::new(40.0, 1.6, 0.0), FloodMesh::default());
         mesher.stand(&deck, &pool, Vec3::Y, eye);
         mesher.deck(&deck, &pool, (Vec3::Y, eye), false, &mut out);
-        let flat = |at: u32| {
-            let [x, _, z] = out.vertices[at as usize].pos;
-            Vec2::new(x, z)
-        };
-        let lies_under_water = |at: Vec2| {
-            out.indices.chunks(3).any(|of| {
-                let [a, b, c] = [flat(of[0]), flat(of[1]), flat(of[2])];
-                let turns = [(a, b), (b, c), (c, a)].map(|(p, q)| (q - p).perp_dot(at - p));
-                turns.iter().all(|t| *t <= 1e-6) || turns.iter().all(|t| *t >= -1e-6)
-            })
-        };
+        out
+    }
+
+    /// Ship y of each face over or under a place.
+    fn faces_at(mesh: &FloodMesh, at: Vec2) -> Vec<f32> {
+        let place = |of: u32| Vec3::from(mesh.vertices[of as usize].pos);
+        let found = mesh.indices.chunks(3).filter_map(|of| {
+            let [a, b, c] = [place(of[0]), place(of[1]), place(of[2])];
+            let turn = |p: Vec3, q: Vec3| {
+                Vec2::new(q.x - p.x, q.z - p.z).perp_dot(at - Vec2::new(p.x, p.z))
+            };
+            let turns = [turn(b, c), turn(c, a), turn(a, b)];
+            let whole: f32 = turns.iter().sum();
+            let shares = turns.map(|turn| turn / whole);
+            let holds = whole != 0.0 && shares.iter().all(|share| *share >= -1e-4);
+            holds.then(|| a.y * shares[0] + b.y * shares[1] + c.y * shares[2])
+        });
+        found.collect()
+    }
+
+    #[test]
+    fn no_floor_is_bare_between_water_and_a_wall_thinner_than_a_column() {
+        // Deeper to one side, so a corner two columns do not share would part them.
+        let mesh = about_thin_walls(|i, j| 0.3 + 0.05 * i as f32 + 0.02 * j as f32);
         for (i, j) in (0..95).flat_map(|i| (0..95).map(move |j| (i, j))) {
             let at = Vec2::new(0.01 + 0.02 * i as f32, 0.01 + 0.02 * j as f32);
             let walled = at.x > 1.06 && (0.84..0.90).contains(&at.y);
             let past = at.x > 1.85 && at.y > 0.84;
-            assert!(walled || past || lies_under_water(at), "bare at {at}");
+            let bare = faces_at(&mesh, at).is_empty();
+            assert!(walled || past || !bare, "bare at {at}");
+        }
+    }
+
+    #[test]
+    fn water_round_a_thin_walls_end_is_one_face_from_the_high_side_to_the_low() {
+        let mesh = about_thin_walls(|_, j| [1.0, 0.65, 0.3][(j.max(2) - 2).min(2)]);
+        for (i, j) in (0..14).flat_map(|i| (0..19).map(move |j| (i, j))) {
+            let at = Vec2::new(0.785 + 0.02 * i as f32, 0.695 + 0.02 * j as f32);
+            // As far as the wall's own thickness off its end, where nothing hides the water.
+            let beside = Vec2::new(at.x.min(0.995), at.y);
+            let (here, low) = (faces_at(&mesh, at), faces_at(&mesh, beside));
+            let walled = at.x > 1.06 && (0.84..0.90).contains(&at.y);
+            let apart = |faces: &[f32]| {
+                let most = faces.iter().fold(f32::MIN, |a, b| a.max(*b));
+                most - faces.iter().fold(f32::MAX, |a, b| a.min(*b))
+            };
+            assert!(walled || apart(&here) < 0.02, "at {at}: {here:?}");
+            let steps = if at.x < 1.02 { here[0] - low[0] } else { 0.0 };
+            assert!(steps.abs() < 0.06, "a step at {at}: {here:?} by {low:?}");
         }
     }
 

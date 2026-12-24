@@ -1532,7 +1532,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     // A crest's lip, thin against the light behind it.
     lit += falling * ((LIP_LIGHT * pow(saturate(1.0 - nv), 6.0) + THROWN_GATHERS * lens) * (1.0 - face.white));
     lit += clear_glint(n, v, vec3<f32>(f0), rough) * sun * (1.0 - face.white);
-    lit += (body * (1.0 - fv) + (TOUCH_LIGHT + TOUCH_MURKY * murky) * (1.0 - TOUCH_BROKEN * beats) * touch.w * touch.w * (1.0 - face.white) * (0.5 + broken)) * falling;
+    lit += (body * (1.0 - fv) + (TOUCH_LIGHT + TOUCH_MURKY * murky) * (1.0 - TOUCH_BROKEN * max(beats, rushes)) * touch.w * touch.w * (1.0 - face.white) * (0.5 + broken)) * falling;
     // A lamp is seen in every ripple of a rapid at once: each alone, they are chips strewn on it.
     let sheen = mix(rough, max(rough, RUSH_SHEEN), rushes);
     lit += local_light_radiance(i.clip.xy, i.view_z, i.world, foamed, geo, v, vec3<f32>(f0 * glinting), body, sheen, i.layers);

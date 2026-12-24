@@ -1,6 +1,7 @@
 //! What her water's ripples run on: each level's current, depth and walls (ADR 0312).
 
 use crate::flood_field::FloodField;
+use crate::flood_mesh::runs_on;
 use crate::flood_plan::{Deck, Link, GRID};
 use crate::flood_pool::{Pool, SEEN};
 use crate::maths::smoothstep;
@@ -116,6 +117,11 @@ fn of_level(
     for (_, deck, pool) in near.iter().filter(|(_, deck, _)| tall(deck)) {
         lay(&mut out, deck, pool, floor - ONE_LEVEL);
     }
+    for (_, deck, _) in near {
+        if on_level(deck, floor) || tall(deck) {
+            run_on(&mut out, deck);
+        }
+    }
     for link in passing {
         join(&mut out, near, link);
     }
@@ -187,6 +193,49 @@ fn lay(out: &mut RippleDeck, deck: &Deck, pool: &Pool, least: f32) {
             if slot.is_none() && pool.face(deck.at(i, j)) > least {
                 *slot = column(deck, pool, i, j);
             }
+        }
+    }
+}
+
+/// Water runs on into a column a thin wall fills, up to its face; of two sides, the deeper's.
+fn run_on(out: &mut RippleDeck, deck: &Deck) {
+    let side = COLUMNS as i32;
+    let place = |x: i32, z: i32| {
+        let inside = (0..side).contains(&x) && (0..side).contains(&z);
+        inside.then_some((z * side + x) as usize)
+    };
+    let mut runs = Vec::new();
+    for (i, j) in (0..deck.wide).flat_map(|j| (0..deck.along).map(move |i| (i, j))) {
+        let x = deck.low[0] + i as i32 - out.low[0];
+        let z = deck.low[1] + j as i32 - out.low[1];
+        let Some(from) = place(x, z) else { continue };
+        let Some(water) = out.columns[from] else {
+            continue;
+        };
+        let to = [(x - 1, z), (x + 1, z), (x, z - 1), (x, z + 1)];
+        for (way, (past, (x, z))) in runs_on(deck, (i, j)).into_iter().zip(to).enumerate() {
+            let into = place(x, z).filter(|&at| out.columns[at].is_none());
+            if let Some(into) = into.filter(|_| past.abs() >= WALL_LEAST) {
+                runs.push((into, way, past.abs(), from, water));
+            }
+        }
+    }
+    runs.sort_by(|a, b| a.0.cmp(&b.0).then(b.4.depth.total_cmp(&a.4.depth)));
+    runs.dedup_by_key(|run| run.0);
+    let goes = |at: Option<usize>, way: usize| {
+        let found = at.and_then(|at| runs.binary_search_by_key(&at, |run| run.0).ok());
+        found.is_some_and(|run| runs[run].1 == way)
+    };
+    let shut = WALL_LEAST / GRID as f32;
+    for &(into, way, past, from, water) in &runs {
+        let (x, z) = ((into % COLUMNS) as i32, (into / COLUMNS) as i32);
+        let beside = [(x - 1, z), (x + 1, z), (x, z - 1), (x, z + 1)];
+        let mut insets = beside.map(|(x, z)| if goes(place(x, z), way) { 0.0 } else { shut });
+        insets[way] = 1.0 - past / GRID as f32;
+        insets[way ^ 1] = 0.0;
+        out.columns[into] = Some(RippleColumn { insets, ..water });
+        if let Some(from) = &mut out.columns[from] {
+            from.insets[way] = 0.0;
         }
     }
 }
@@ -325,6 +374,27 @@ mod tests {
         assert!((near(4).insets[0] - 0.2).abs() < 1e-3 && near(4).insets[1] == 0.0);
         assert!(near(0).insets[0] > 0.0, "the deck's own end");
         assert!(column(&deck, &pool, 8, 4).is_none(), "off it");
+    }
+
+    #[test]
+    fn water_runs_on_to_a_wall_thinner_than_the_column_it_fills_from_its_deeper_side() {
+        let (mut deck, mut pool) = walled();
+        pool.east.fill(f32::NEG_INFINITY);
+        for j in 0..8 {
+            let own = deck.at(3, j);
+            (deck.columns[own].bed, pool.bed[own]) = (f32::NAN, f32::INFINITY);
+            pool.h[own] = 0.0;
+            deck.columns[own - 1].edges[1] = 0.75 + 0.11;
+            deck.columns[own + 1].edges[0] = 1.0 - 0.09;
+            pool.h[own + 1] = 0.3;
+        }
+        let given = of_level(0, 0.0, &[(0, &deck, &pool)], &[], [0, 0]);
+        let at = |x: usize| given.columns[4 * COLUMNS + x].expect("water");
+        assert_eq!((at(3).depth, at(2).insets[1]), (0.5, 0.0));
+        let apart = Vec2::from_slice(&at(3).insets) - Vec2::new(0.0, 0.56);
+        assert!(apart.length() < 1e-3, "{:?}", at(3).insets);
+        assert_eq!(at(3).insets[2..], [0.0; 2], "on along the wall");
+        assert!(at(4).insets[0] > 0.0, "the shallower side");
     }
 
     #[test]
