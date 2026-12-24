@@ -257,10 +257,20 @@ pub enum Finish {
     Bronze,
     /// A dome's milk glass, the sky over it by day and her lamps behind it by night (ADR 0404).
     Milk,
+    /// Her halls' figured cloth, a model's own.
+    Brocade,
+    /// Stained glass in lead, a model's own; lit as Milk is.
+    PaleGlass,
+    AmberGlass,
+    SeaGlass,
+    /// Her reception room's hunt in wools, a model's own.
+    Tapestry,
+    /// Her restaurant's lamp shades, a model's own; lit as Milk is.
+    RoseSilk,
 }
 
 impl Finish {
-    pub const COUNT: usize = 44;
+    pub const COUNT: usize = 50;
 
     pub const ALL: [Finish; Self::COUNT] = [
         Finish::Iron,
@@ -307,7 +317,18 @@ impl Finish {
         Finish::Lino,
         Finish::Bronze,
         Finish::Milk,
+        Finish::Brocade,
+        Finish::PaleGlass,
+        Finish::AmberGlass,
+        Finish::SeaGlass,
+        Finish::Tapestry,
+        Finish::RoseSilk,
     ];
+
+    /// One picture laid whole over its mesh, whatever size it is drawn at.
+    pub fn pictured(self) -> bool {
+        matches!(self, Finish::Painting | Finish::Tapestry)
+    }
 
     /// By the name a model part's mesh carries after its dot (C#'s enum name).
     pub fn named(name: &str) -> Option<Finish> {

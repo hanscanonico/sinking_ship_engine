@@ -668,7 +668,7 @@ pub fn dress(fittings: &mut Fittings) {
         }
         for face in house_trim::faces(wall, Some(&*indoors)) {
             let mut lit = house_trim::ports_in(&face, &lights);
-            lit.extend(house_trim::windows(&face, &lit));
+            lit.extend(house_trim::windows(&face, &lit, &lights));
             let dressing = dressing(layout, &face, &lit, &*indoors, &leaves);
             set_face(fittings, &face, &dressing, index);
         }

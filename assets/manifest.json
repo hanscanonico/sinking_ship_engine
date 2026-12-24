@@ -138,6 +138,7 @@
    256
   ],
   "wear_by_corner": [
+   "salons",
    "staircase",
    "workrooms"
   ]
@@ -12646,6 +12647,2410 @@
     ],
     "Wood": [
      "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
+    ]
+   }
+  },
+  "salons": {
+   "file": "models/salons.glb",
+   "bytes": 17711224,
+   "source": "art/models/salons/salons.blend (tools/models/salons.py)",
+   "nodes": [
+    "arched_casement.Dark",
+    "arched_casement.Wood",
+    "arched_casement",
+    "bowl_light.Brass",
+    "bowl_light.Opal",
+    "bowl_light.White",
+    "bowl_light",
+    "cane_chair.Baize",
+    "cane_chair.Canvas",
+    "cane_chair.Hemp",
+    "cane_chair",
+    "cane_settee.Baize",
+    "cane_settee.Canvas",
+    "cane_settee.Hemp",
+    "cane_settee",
+    "casement.Brass",
+    "casement.Dark",
+    "casement.Wood",
+    "casement",
+    "casement_curtains.Brass",
+    "casement_curtains.Brocade",
+    "casement_curtains.Hemp",
+    "casement_curtains",
+    "club_chair.Brass",
+    "club_chair.Leather",
+    "club_chair.Wood",
+    "club_chair",
+    "covers_four.Baize",
+    "covers_four.Brass",
+    "covers_four.Celadon",
+    "covers_four.Clear",
+    "covers_four.Linen",
+    "covers_four.RoseSilk",
+    "covers_four.Silver",
+    "covers_four.White",
+    "covers_four",
+    "covers_two.Baize",
+    "covers_two.Brass",
+    "covers_two.Celadon",
+    "covers_two.Clear",
+    "covers_two.Linen",
+    "covers_two.RoseSilk",
+    "covers_two.Silver",
+    "covers_two.White",
+    "covers_two",
+    "fireplace.Bore",
+    "fireplace.Brass",
+    "fireplace.Celadon",
+    "fireplace.Coal",
+    "fireplace.Iron",
+    "fireplace.Linen",
+    "fireplace.Mirror",
+    "fireplace.Signal",
+    "fireplace.White",
+    "fireplace.Wood",
+    "fireplace",
+    "grand_piano.Brass",
+    "grand_piano.Coal",
+    "grand_piano.Linen",
+    "grand_piano.Oak",
+    "grand_piano",
+    "holder_light.Brass",
+    "holder_light.Opal",
+    "holder_light.White",
+    "holder_light",
+    "leaded_casement.Dark",
+    "leaded_casement.Iron",
+    "leaded_casement.Wood",
+    "leaded_casement",
+    "lounge_settee.Baize",
+    "lounge_settee.Brocade",
+    "lounge_settee.Wood",
+    "lounge_settee",
+    "lounge_table.Wood",
+    "lounge_table",
+    "palm_stand.Baize",
+    "palm_stand.Celadon",
+    "palm_stand.Tread",
+    "palm_stand.Wood",
+    "palm_stand",
+    "pedestal_table.Baize",
+    "pedestal_table.Wood",
+    "pedestal_table",
+    "round_table.Canvas",
+    "round_table.Hemp",
+    "round_table.White",
+    "round_table",
+    "salon_chair.Brocade",
+    "salon_chair.Wood",
+    "salon_chair",
+    "smoking_fireplace.Bore",
+    "smoking_fireplace.Brass",
+    "smoking_fireplace.Celadon",
+    "smoking_fireplace.Coal",
+    "smoking_fireplace.Iron",
+    "smoking_fireplace.Painting",
+    "smoking_fireplace.Signal",
+    "smoking_fireplace.White",
+    "smoking_fireplace.Wood",
+    "smoking_fireplace",
+    "stained_casement.AmberGlass",
+    "stained_casement.Iron",
+    "stained_casement.PaleGlass",
+    "stained_casement.SeaGlass",
+    "stained_casement.Wood",
+    "stained_casement",
+    "stained_landfall.AmberGlass",
+    "stained_landfall.Iron",
+    "stained_landfall.PaleGlass",
+    "stained_landfall.SeaGlass",
+    "stained_landfall.Wood",
+    "stained_landfall",
+    "tapestry.Brass",
+    "tapestry.Tapestry",
+    "tapestry.White",
+    "tapestry",
+    "tub_chair.Brocade",
+    "tub_chair.Wood",
+    "tub_chair",
+    "tulip_cluster.Brass",
+    "tulip_cluster.Opal",
+    "tulip_cluster",
+    "upright_piano.Brass",
+    "upright_piano.Coal",
+    "upright_piano.Linen",
+    "upright_piano.Oak",
+    "upright_piano",
+    "wing_chair.Brass",
+    "wing_chair.Leather",
+    "wing_chair.Wood",
+    "wing_chair"
+   ],
+   "triangles": 223564,
+   "bbox": [
+    [
+     -1.9045,
+     -1.0045,
+     -1.052
+    ],
+    [
+     1.9045,
+     2.44,
+     1.05
+    ]
+   ],
+   "materials": [
+    "Dark",
+    "Wood",
+    "Brass",
+    "Opal",
+    "White",
+    "Baize",
+    "Canvas",
+    "Hemp",
+    "Brocade",
+    "Leather",
+    "Celadon",
+    "Clear",
+    "Linen",
+    "RoseSilk",
+    "Silver",
+    "Bore",
+    "Coal",
+    "Iron",
+    "Mirror",
+    "Signal",
+    "Oak",
+    "Tread",
+    "Painting",
+    "AmberGlass",
+    "PaleGlass",
+    "SeaGlass",
+    "Tapestry"
+   ],
+   "texture_sets": [
+    "brocade",
+    "canvas",
+    "hold_planks",
+    "joinery",
+    "oak",
+    "painted_iron",
+    "paintings",
+    "tapestry",
+    "wall_tile"
+   ],
+   "meshes": [
+    {
+     "node": "arched_casement.Dark",
+     "mesh": "arched_casement.Dark",
+     "parent": "arched_casement",
+     "triangles": 96,
+     "materials": [
+      "Dark"
+     ],
+     "bbox": [
+      [
+       -0.4,
+       -0.68,
+       0.004
+      ],
+      [
+       0.4,
+       0.82,
+       0.006
+      ]
+     ]
+    },
+    {
+     "node": "arched_casement.Wood",
+     "mesh": "arched_casement.Wood",
+     "parent": "arched_casement",
+     "triangles": 1318,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.512,
+       -0.78,
+       -0.027
+      ],
+      [
+       0.512,
+       0.948,
+       0.056
+      ]
+     ]
+    },
+    {
+     "node": "bowl_light.Brass",
+     "mesh": "bowl_light.Brass",
+     "parent": "bowl_light",
+     "triangles": 1668,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.249,
+       -0.348,
+       -0.249
+      ],
+      [
+       0.249,
+       -0.0224,
+       0.249
+      ]
+     ]
+    },
+    {
+     "node": "bowl_light.Opal",
+     "mesh": "bowl_light.Opal",
+     "parent": "bowl_light",
+     "triangles": 892,
+     "materials": [
+      "Opal"
+     ],
+     "bbox": [
+      [
+       -0.228,
+       -0.31,
+       -0.228
+      ],
+      [
+       0.228,
+       -0.154,
+       0.228
+      ]
+     ]
+    },
+    {
+     "node": "bowl_light.White",
+     "mesh": "bowl_light.White",
+     "parent": "bowl_light",
+     "triangles": 1352,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.335,
+       -0.0338,
+       -0.335
+      ],
+      [
+       0.335,
+       0.0,
+       0.335
+      ]
+     ]
+    },
+    {
+     "node": "cane_chair.Baize",
+     "mesh": "cane_chair.Baize",
+     "parent": "cane_chair",
+     "triangles": 476,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.312,
+       0.396,
+       -0.295
+      ],
+      [
+       0.3484,
+       0.471,
+       0.3578
+      ]
+     ]
+    },
+    {
+     "node": "cane_chair.Canvas",
+     "mesh": "cane_chair.Canvas",
+     "parent": "cane_chair",
+     "triangles": 9580,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -0.3948,
+       -0.0033,
+       -0.3839
+      ],
+      [
+       0.3948,
+       0.8979,
+       0.3824
+      ]
+     ]
+    },
+    {
+     "node": "cane_chair.Hemp",
+     "mesh": "cane_chair.Hemp",
+     "parent": "cane_chair",
+     "triangles": 4234,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.3971,
+       0.2678,
+       -0.3867
+      ],
+      [
+       0.397,
+       0.9008,
+       0.3834
+      ]
+     ]
+    },
+    {
+     "node": "cane_settee.Baize",
+     "mesh": "cane_settee.Baize",
+     "parent": "cane_settee",
+     "triangles": 1680,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.898,
+       0.396,
+       -0.292
+      ],
+      [
+       0.898,
+       0.472,
+       0.352
+      ]
+     ]
+    },
+    {
+     "node": "cane_settee.Canvas",
+     "mesh": "cane_settee.Canvas",
+     "parent": "cane_settee",
+     "triangles": 14672,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -0.9932,
+       -0.0033,
+       -0.385
+      ],
+      [
+       0.9933,
+       0.9,
+       0.4112
+      ]
+     ]
+    },
+    {
+     "node": "cane_settee.Hemp",
+     "mesh": "cane_settee.Hemp",
+     "parent": "cane_settee",
+     "triangles": 5402,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.9951,
+       0.2678,
+       -0.3878
+      ],
+      [
+       0.9951,
+       0.9016,
+       0.3833
+      ]
+     ]
+    },
+    {
+     "node": "casement.Brass",
+     "mesh": "casement.Brass",
+     "parent": "casement",
+     "triangles": 160,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       0.1213,
+       -0.009,
+       0.014
+      ],
+      [
+       0.1813,
+       0.009,
+       0.0315
+      ]
+     ]
+    },
+    {
+     "node": "casement.Dark",
+     "mesh": "casement.Dark",
+     "parent": "casement",
+     "triangles": 12,
+     "materials": [
+      "Dark"
+     ],
+     "bbox": [
+      [
+       -0.4,
+       -0.68,
+       0.004
+      ],
+      [
+       0.4,
+       0.68,
+       0.006
+      ]
+     ]
+    },
+    {
+     "node": "casement.Wood",
+     "mesh": "casement.Wood",
+     "parent": "casement",
+     "triangles": 480,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.513,
+       -0.802,
+       0.0
+      ],
+      [
+       0.513,
+       0.862,
+       0.054
+      ]
+     ]
+    },
+    {
+     "node": "casement_curtains.Brass",
+     "mesh": "casement_curtains.Brass",
+     "parent": "casement_curtains",
+     "triangles": 360,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.556,
+       -0.0955,
+       0.026
+      ],
+      [
+       0.556,
+       0.7845,
+       0.0805
+      ]
+     ]
+    },
+    {
+     "node": "casement_curtains.Brocade",
+     "mesh": "casement_curtains.Brocade",
+     "parent": "casement_curtains",
+     "triangles": 5320,
+     "materials": [
+      "Brocade"
+     ],
+     "bbox": [
+      [
+       -0.4955,
+       -0.756,
+       0.0289
+      ],
+      [
+       0.4954,
+       0.76,
+       0.0951
+      ]
+     ]
+    },
+    {
+     "node": "casement_curtains.Hemp",
+     "mesh": "casement_curtains.Hemp",
+     "parent": "casement_curtains",
+     "triangles": 488,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.4982,
+       0.5872,
+       0.062
+      ],
+      [
+       0.4988,
+       0.6558,
+       0.087
+      ]
+     ]
+    },
+    {
+     "node": "club_chair.Brass",
+     "mesh": "club_chair.Brass",
+     "parent": "club_chair",
+     "triangles": 1758,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.3817,
+       0.0,
+       -0.3095
+      ],
+      [
+       0.3816,
+       0.6065,
+       0.3567
+      ]
+     ]
+    },
+    {
+     "node": "club_chair.Leather",
+     "mesh": "club_chair.Leather",
+     "parent": "club_chair",
+     "triangles": 1200,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.3865,
+       0.165,
+       -0.3878
+      ],
+      [
+       0.3865,
+       0.8577,
+       0.382
+      ]
+     ]
+    },
+    {
+     "node": "club_chair.Wood",
+     "mesh": "club_chair.Wood",
+     "parent": "club_chair",
+     "triangles": 112,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.318,
+       0.034,
+       -0.316
+      ],
+      [
+       0.318,
+       0.17,
+       0.326
+      ]
+     ]
+    },
+    {
+     "node": "covers_four.Baize",
+     "mesh": "covers_four.Baize",
+     "parent": "covers_four",
+     "triangles": 512,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.1052,
+       0.7545,
+       -0.1052
+      ],
+      [
+       0.1052,
+       0.7707,
+       0.1052
+      ]
+     ]
+    },
+    {
+     "node": "covers_four.Brass",
+     "mesh": "covers_four.Brass",
+     "parent": "covers_four",
+     "triangles": 1258,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.4483,
+       0.7641,
+       -0.4483
+      ],
+      [
+       0.4483,
+       1.096,
+       0.4483
+      ]
+     ]
+    },
+    {
+     "node": "covers_four.Celadon",
+     "mesh": "covers_four.Celadon",
+     "parent": "covers_four",
+     "triangles": 448,
+     "materials": [
+      "Celadon"
+     ],
+     "bbox": [
+      [
+       -0.4328,
+       0.7626,
+       -0.4328
+      ],
+      [
+       0.4328,
+       0.7692,
+       0.4328
+      ]
+     ]
+    },
+    {
+     "node": "covers_four.Clear",
+     "mesh": "covers_four.Clear",
+     "parent": "covers_four",
+     "triangles": 3036,
+     "materials": [
+      "Clear"
+     ],
+     "bbox": [
+      [
+       -0.249,
+       0.751,
+       -0.249
+      ],
+      [
+       0.249,
+       0.919,
+       0.249
+      ]
+     ]
+    },
+    {
+     "node": "covers_four.Linen",
+     "mesh": "covers_four.Linen",
+     "parent": "covers_four",
+     "triangles": 2832,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.362,
+       0.7572,
+       -0.362
+      ],
+      [
+       0.362,
+       0.8732,
+       0.362
+      ]
+     ]
+    },
+    {
+     "node": "covers_four.RoseSilk",
+     "mesh": "covers_four.RoseSilk",
+     "parent": "covers_four",
+     "triangles": 1840,
+     "materials": [
+      "RoseSilk"
+     ],
+     "bbox": [
+      [
+       -0.1049,
+       0.9652,
+       -0.1049
+      ],
+      [
+       0.1049,
+       1.0942,
+       0.1049
+      ]
+     ]
+    },
+    {
+     "node": "covers_four.Silver",
+     "mesh": "covers_four.Silver",
+     "parent": "covers_four",
+     "triangles": 1184,
+     "materials": [
+      "Silver"
+     ],
+     "bbox": [
+      [
+       -0.43,
+       0.7467,
+       -0.43
+      ],
+      [
+       0.43,
+       0.7626,
+       0.43
+      ]
+     ]
+    },
+    {
+     "node": "covers_four.White",
+     "mesh": "covers_four.White",
+     "parent": "covers_four",
+     "triangles": 3136,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.45,
+       0.751,
+       -0.45
+      ],
+      [
+       0.45,
+       0.7708,
+       0.45
+      ]
+     ]
+    },
+    {
+     "node": "covers_two.Baize",
+     "mesh": "covers_two.Baize",
+     "parent": "covers_two",
+     "triangles": 512,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.1052,
+       0.7545,
+       -0.1052
+      ],
+      [
+       0.1052,
+       0.7707,
+       0.1052
+      ]
+     ]
+    },
+    {
+     "node": "covers_two.Brass",
+     "mesh": "covers_two.Brass",
+     "parent": "covers_two",
+     "triangles": 1034,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.2611,
+       0.7641,
+       -0.4483
+      ],
+      [
+       0.2611,
+       1.096,
+       0.4483
+      ]
+     ]
+    },
+    {
+     "node": "covers_two.Celadon",
+     "mesh": "covers_two.Celadon",
+     "parent": "covers_two",
+     "triangles": 224,
+     "materials": [
+      "Celadon"
+     ],
+     "bbox": [
+      [
+       -0.2527,
+       0.7626,
+       -0.4328
+      ],
+      [
+       0.2527,
+       0.7692,
+       0.4328
+      ]
+     ]
+    },
+    {
+     "node": "covers_two.Clear",
+     "mesh": "covers_two.Clear",
+     "parent": "covers_two",
+     "triangles": 1628,
+     "materials": [
+      "Clear"
+     ],
+     "bbox": [
+      [
+       -0.212,
+       0.751,
+       -0.249
+      ],
+      [
+       0.212,
+       0.919,
+       0.249
+      ]
+     ]
+    },
+    {
+     "node": "covers_two.Linen",
+     "mesh": "covers_two.Linen",
+     "parent": "covers_two",
+     "triangles": 2360,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.091,
+       0.7572,
+       -0.362
+      ],
+      [
+       0.0942,
+       0.8732,
+       0.362
+      ]
+     ]
+    },
+    {
+     "node": "covers_two.RoseSilk",
+     "mesh": "covers_two.RoseSilk",
+     "parent": "covers_two",
+     "triangles": 1840,
+     "materials": [
+      "RoseSilk"
+     ],
+     "bbox": [
+      [
+       -0.1049,
+       0.9652,
+       -0.1049
+      ],
+      [
+       0.1049,
+       1.0942,
+       0.1049
+      ]
+     ]
+    },
+    {
+     "node": "covers_two.Silver",
+     "mesh": "covers_two.Silver",
+     "parent": "covers_two",
+     "triangles": 592,
+     "materials": [
+      "Silver"
+     ],
+     "bbox": [
+      [
+       -0.1479,
+       0.7467,
+       -0.43
+      ],
+      [
+       0.1479,
+       0.7626,
+       0.43
+      ]
+     ]
+    },
+    {
+     "node": "covers_two.White",
+     "mesh": "covers_two.White",
+     "parent": "covers_two",
+     "triangles": 1568,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.262,
+       0.751,
+       -0.45
+      ],
+      [
+       0.262,
+       0.7708,
+       0.45
+      ]
+     ]
+    },
+    {
+     "node": "fireplace.Bore",
+     "mesh": "fireplace.Bore",
+     "parent": "fireplace",
+     "triangles": 12,
+     "materials": [
+      "Bore"
+     ],
+     "bbox": [
+      [
+       -0.306,
+       0.0,
+       -0.2
+      ],
+      [
+       0.306,
+       0.7,
+       -0.18
+      ]
+     ]
+    },
+    {
+     "node": "fireplace.Brass",
+     "mesh": "fireplace.Brass",
+     "parent": "fireplace",
+     "triangles": 4316,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.875,
+       0.0,
+       -0.16
+      ],
+      [
+       0.875,
+       2.117,
+       0.2103
+      ]
+     ]
+    },
+    {
+     "node": "fireplace.Celadon",
+     "mesh": "fireplace.Celadon",
+     "parent": "fireplace",
+     "triangles": 80,
+     "materials": [
+      "Celadon"
+     ],
+     "bbox": [
+      [
+       -0.88,
+       0.0,
+       -0.21
+      ],
+      [
+       0.88,
+       0.935,
+       0.18
+      ]
+     ]
+    },
+    {
+     "node": "fireplace.Coal",
+     "mesh": "fireplace.Coal",
+     "parent": "fireplace",
+     "triangles": 1296,
+     "materials": [
+      "Coal"
+     ],
+     "bbox": [
+      [
+       -0.2559,
+       0.0926,
+       -0.1476
+      ],
+      [
+       0.2164,
+       0.3103,
+       0.0523
+      ]
+     ]
+    },
+    {
+     "node": "fireplace.Iron",
+     "mesh": "fireplace.Iron",
+     "parent": "fireplace",
+     "triangles": 692,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.305,
+       0.0,
+       -0.198
+      ],
+      [
+       0.305,
+       1.412,
+       0.0562
+      ]
+     ]
+    },
+    {
+     "node": "fireplace.Linen",
+     "mesh": "fireplace.Linen",
+     "parent": "fireplace",
+     "triangles": 96,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.058,
+       1.31,
+       -0.031
+      ],
+      [
+       0.058,
+       1.426,
+       -0.027
+      ]
+     ]
+    },
+    {
+     "node": "fireplace.Mirror",
+     "mesh": "fireplace.Mirror",
+     "parent": "fireplace",
+     "triangles": 156,
+     "materials": [
+      "Mirror"
+     ],
+     "bbox": [
+      [
+       -0.385,
+       1.505,
+       -0.154
+      ],
+      [
+       0.385,
+       2.055,
+       -0.152
+      ]
+     ]
+    },
+    {
+     "node": "fireplace.Signal",
+     "mesh": "fireplace.Signal",
+     "parent": "fireplace",
+     "triangles": 288,
+     "materials": [
+      "Signal"
+     ],
+     "bbox": [
+      [
+       -0.1631,
+       0.1122,
+       -0.1116
+      ],
+      [
+       0.2178,
+       0.2616,
+       0.0389
+      ]
+     ]
+    },
+    {
+     "node": "fireplace.White",
+     "mesh": "fireplace.White",
+     "parent": "fireplace",
+     "triangles": 6013,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.95,
+       0.0,
+       -0.21
+      ],
+      [
+       0.95,
+       2.44,
+       0.142
+      ]
+     ]
+    },
+    {
+     "node": "fireplace.Wood",
+     "mesh": "fireplace.Wood",
+     "parent": "fireplace",
+     "triangles": 148,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.118,
+       1.21,
+       -0.142
+      ],
+      [
+       0.118,
+       1.4594,
+       -0.018
+      ]
+     ]
+    },
+    {
+     "node": "grand_piano.Brass",
+     "mesh": "grand_piano.Brass",
+     "parent": "grand_piano",
+     "triangles": 864,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.63,
+       0.0,
+       -0.7492
+      ],
+      [
+       0.63,
+       0.648,
+       0.83
+      ]
+     ]
+    },
+    {
+     "node": "grand_piano.Coal",
+     "mesh": "grand_piano.Coal",
+     "parent": "grand_piano",
+     "triangles": 1584,
+     "materials": [
+      "Coal"
+     ],
+     "bbox": [
+      [
+       -0.594,
+       0.72,
+       0.868
+      ],
+      [
+       0.5704,
+       0.735,
+       0.954
+      ]
+     ]
+    },
+    {
+     "node": "grand_piano.Linen",
+     "mesh": "grand_piano.Linen",
+     "parent": "grand_piano",
+     "triangles": 2312,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.6114,
+       0.704,
+       0.4777
+      ],
+      [
+       0.6114,
+       1.2761,
+       1.006
+      ]
+     ]
+    },
+    {
+     "node": "grand_piano.Oak",
+     "mesh": "grand_piano.Oak",
+     "parent": "grand_piano",
+     "triangles": 5054,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.749,
+       0.045,
+       -1.052
+      ],
+      [
+       0.7516,
+       1.2234,
+       1.05
+      ]
+     ]
+    },
+    {
+     "node": "holder_light.Brass",
+     "mesh": "holder_light.Brass",
+     "parent": "holder_light",
+     "triangles": 180,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.034,
+       -0.092,
+       -0.0335
+      ],
+      [
+       0.034,
+       -0.048,
+       0.0335
+      ]
+     ]
+    },
+    {
+     "node": "holder_light.Opal",
+     "mesh": "holder_light.Opal",
+     "parent": "holder_light",
+     "triangles": 280,
+     "materials": [
+      "Opal"
+     ],
+     "bbox": [
+      [
+       -0.06,
+       -0.22,
+       -0.06
+      ],
+      [
+       0.06,
+       -0.088,
+       0.06
+      ]
+     ]
+    },
+    {
+     "node": "holder_light.White",
+     "mesh": "holder_light.White",
+     "parent": "holder_light",
+     "triangles": 364,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.095,
+       -0.052,
+       -0.0943
+      ],
+      [
+       0.095,
+       0.0,
+       0.0943
+      ]
+     ]
+    },
+    {
+     "node": "leaded_casement.Dark",
+     "mesh": "leaded_casement.Dark",
+     "parent": "leaded_casement",
+     "triangles": 96,
+     "materials": [
+      "Dark"
+     ],
+     "bbox": [
+      [
+       -0.4,
+       -0.68,
+       0.004
+      ],
+      [
+       0.4,
+       0.82,
+       0.006
+      ]
+     ]
+    },
+    {
+     "node": "leaded_casement.Iron",
+     "mesh": "leaded_casement.Iron",
+     "parent": "leaded_casement",
+     "triangles": 1324,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.4,
+       -0.68,
+       0.0042
+      ],
+      [
+       0.4,
+       0.8155,
+       0.0128
+      ]
+     ]
+    },
+    {
+     "node": "leaded_casement.Wood",
+     "mesh": "leaded_casement.Wood",
+     "parent": "leaded_casement",
+     "triangles": 842,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.512,
+       -0.78,
+       -0.027
+      ],
+      [
+       0.512,
+       0.948,
+       0.056
+      ]
+     ]
+    },
+    {
+     "node": "lounge_settee.Baize",
+     "mesh": "lounge_settee.Baize",
+     "parent": "lounge_settee",
+     "triangles": 504,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.7735,
+       0.4418,
+       -0.2543
+      ],
+      [
+       0.7771,
+       0.8622,
+       0.0583
+      ]
+     ]
+    },
+    {
+     "node": "lounge_settee.Brocade",
+     "mesh": "lounge_settee.Brocade",
+     "parent": "lounge_settee",
+     "triangles": 2992,
+     "materials": [
+      "Brocade"
+     ],
+     "bbox": [
+      [
+       -0.9718,
+       0.165,
+       -0.3805
+      ],
+      [
+       0.9718,
+       0.88,
+       0.385
+      ]
+     ]
+    },
+    {
+     "node": "lounge_settee.Wood",
+     "mesh": "lounge_settee.Wood",
+     "parent": "lounge_settee",
+     "triangles": 3750,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.925,
+       0.0,
+       -0.352
+      ],
+      [
+       0.925,
+       0.175,
+       0.3866
+      ]
+     ]
+    },
+    {
+     "node": "lounge_table.Wood",
+     "mesh": "lounge_table.Wood",
+     "parent": "lounge_table",
+     "triangles": 4700,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.35,
+       0.0,
+       -0.35
+      ],
+      [
+       0.35,
+       0.7,
+       0.35
+      ]
+     ]
+    },
+    {
+     "node": "palm_stand.Baize",
+     "mesh": "palm_stand.Baize",
+     "parent": "palm_stand",
+     "triangles": 12672,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.5943,
+       1.3036,
+       -0.6415
+      ],
+      [
+       0.6605,
+       2.0978,
+       0.6619
+      ]
+     ]
+    },
+    {
+     "node": "palm_stand.Celadon",
+     "mesh": "palm_stand.Celadon",
+     "parent": "palm_stand",
+     "triangles": 728,
+     "materials": [
+      "Celadon"
+     ],
+     "bbox": [
+      [
+       -0.158,
+       0.5,
+       -0.158
+      ],
+      [
+       0.158,
+       0.712,
+       0.158
+      ]
+     ]
+    },
+    {
+     "node": "palm_stand.Tread",
+     "mesh": "palm_stand.Tread",
+     "parent": "palm_stand",
+     "triangles": 3300,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.3862,
+       0.67,
+       -0.4085
+      ],
+      [
+       0.4301,
+       2.0045,
+       0.4436
+      ]
+     ]
+    },
+    {
+     "node": "palm_stand.Wood",
+     "mesh": "palm_stand.Wood",
+     "parent": "palm_stand",
+     "triangles": 4382,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.225,
+       0.0,
+       -0.225
+      ],
+      [
+       0.225,
+       0.5,
+       0.225
+      ]
+     ]
+    },
+    {
+     "node": "pedestal_table.Baize",
+     "mesh": "pedestal_table.Baize",
+     "parent": "pedestal_table",
+     "triangles": 28,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.414,
+       0.734,
+       -0.414
+      ],
+      [
+       0.414,
+       0.7388,
+       0.414
+      ]
+     ]
+    },
+    {
+     "node": "pedestal_table.Wood",
+     "mesh": "pedestal_table.Wood",
+     "parent": "pedestal_table",
+     "triangles": 5452,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.45,
+       0.0,
+       -0.45
+      ],
+      [
+       0.45,
+       0.75,
+       0.45
+      ]
+     ]
+    },
+    {
+     "node": "round_table.Canvas",
+     "mesh": "round_table.Canvas",
+     "parent": "round_table",
+     "triangles": 3488,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -0.3187,
+       -0.0044,
+       -0.321
+      ],
+      [
+       0.321,
+       0.667,
+       0.3187
+      ]
+     ]
+    },
+    {
+     "node": "round_table.Hemp",
+     "mesh": "round_table.Hemp",
+     "parent": "round_table",
+     "triangles": 1680,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.345,
+       0.1965,
+       -0.345
+      ],
+      [
+       0.3449,
+       0.6769,
+       0.345
+      ]
+     ]
+    },
+    {
+     "node": "round_table.White",
+     "mesh": "round_table.White",
+     "parent": "round_table",
+     "triangles": 400,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.346,
+       0.672,
+       -0.346
+      ],
+      [
+       0.346,
+       0.7005,
+       0.346
+      ]
+     ]
+    },
+    {
+     "node": "salon_chair.Brocade",
+     "mesh": "salon_chair.Brocade",
+     "parent": "salon_chair",
+     "triangles": 1052,
+     "materials": [
+      "Brocade"
+     ],
+     "bbox": [
+      [
+       -0.3535,
+       0.396,
+       -0.3849
+      ],
+      [
+       0.3535,
+       0.9037,
+       0.367
+      ]
+     ]
+    },
+    {
+     "node": "salon_chair.Wood",
+     "mesh": "salon_chair.Wood",
+     "parent": "salon_chair",
+     "triangles": 3992,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.354,
+       -0.0047,
+       -0.3884
+      ],
+      [
+       0.3541,
+       0.966,
+       0.3665
+      ]
+     ]
+    },
+    {
+     "node": "smoking_fireplace.Bore",
+     "mesh": "smoking_fireplace.Bore",
+     "parent": "smoking_fireplace",
+     "triangles": 12,
+     "materials": [
+      "Bore"
+     ],
+     "bbox": [
+      [
+       -0.306,
+       0.0,
+       -0.2
+      ],
+      [
+       0.306,
+       0.7,
+       -0.18
+      ]
+     ]
+    },
+    {
+     "node": "smoking_fireplace.Brass",
+     "mesh": "smoking_fireplace.Brass",
+     "parent": "smoking_fireplace",
+     "triangles": 3400,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.875,
+       0.0,
+       -0.16
+      ],
+      [
+       0.875,
+       2.1565,
+       0.2103
+      ]
+     ]
+    },
+    {
+     "node": "smoking_fireplace.Celadon",
+     "mesh": "smoking_fireplace.Celadon",
+     "parent": "smoking_fireplace",
+     "triangles": 80,
+     "materials": [
+      "Celadon"
+     ],
+     "bbox": [
+      [
+       -0.88,
+       0.0,
+       -0.21
+      ],
+      [
+       0.88,
+       0.935,
+       0.18
+      ]
+     ]
+    },
+    {
+     "node": "smoking_fireplace.Coal",
+     "mesh": "smoking_fireplace.Coal",
+     "parent": "smoking_fireplace",
+     "triangles": 1296,
+     "materials": [
+      "Coal"
+     ],
+     "bbox": [
+      [
+       -0.2559,
+       0.0926,
+       -0.1476
+      ],
+      [
+       0.2164,
+       0.3103,
+       0.0523
+      ]
+     ]
+    },
+    {
+     "node": "smoking_fireplace.Iron",
+     "mesh": "smoking_fireplace.Iron",
+     "parent": "smoking_fireplace",
+     "triangles": 668,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.305,
+       0.0,
+       -0.198
+      ],
+      [
+       0.305,
+       0.69,
+       0.0562
+      ]
+     ]
+    },
+    {
+     "node": "smoking_fireplace.Painting",
+     "mesh": "smoking_fireplace.Painting",
+     "parent": "smoking_fireplace",
+     "triangles": 2,
+     "materials": [
+      "Painting"
+     ],
+     "bbox": [
+      [
+       -0.66,
+       1.33,
+       -0.154
+      ],
+      [
+       0.66,
+       2.08,
+       -0.154
+      ]
+     ]
+    },
+    {
+     "node": "smoking_fireplace.Signal",
+     "mesh": "smoking_fireplace.Signal",
+     "parent": "smoking_fireplace",
+     "triangles": 288,
+     "materials": [
+      "Signal"
+     ],
+     "bbox": [
+      [
+       -0.1631,
+       0.1122,
+       -0.1116
+      ],
+      [
+       0.2178,
+       0.2616,
+       0.0389
+      ]
+     ]
+    },
+    {
+     "node": "smoking_fireplace.White",
+     "mesh": "smoking_fireplace.White",
+     "parent": "smoking_fireplace",
+     "triangles": 2807,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.95,
+       0.0,
+       -0.21
+      ],
+      [
+       0.95,
+       1.2,
+       0.142
+      ]
+     ]
+    },
+    {
+     "node": "smoking_fireplace.Wood",
+     "mesh": "smoking_fireplace.Wood",
+     "parent": "smoking_fireplace",
+     "triangles": 2403,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -1.0,
+       1.198,
+       -0.21
+      ],
+      [
+       1.0,
+       2.44,
+       -0.11
+      ]
+     ]
+    },
+    {
+     "node": "stained_casement.AmberGlass",
+     "mesh": "stained_casement.AmberGlass",
+     "parent": "stained_casement",
+     "triangles": 1632,
+     "materials": [
+      "AmberGlass"
+     ],
+     "bbox": [
+      [
+       -0.372,
+       -0.6504,
+       0.0055
+      ],
+      [
+       0.372,
+       0.7902,
+       0.0067
+      ]
+     ]
+    },
+    {
+     "node": "stained_casement.Iron",
+     "mesh": "stained_casement.Iron",
+     "parent": "stained_casement",
+     "triangles": 9520,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.3928,
+       -0.6713,
+       0.0038
+      ],
+      [
+       0.3921,
+       0.8109,
+       0.0146
+      ]
+     ]
+    },
+    {
+     "node": "stained_casement.PaleGlass",
+     "mesh": "stained_casement.PaleGlass",
+     "parent": "stained_casement",
+     "triangles": 364,
+     "materials": [
+      "PaleGlass"
+     ],
+     "bbox": [
+      [
+       -0.4,
+       -0.68,
+       0.0046
+      ],
+      [
+       0.4,
+       0.82,
+       0.0085
+      ]
+     ]
+    },
+    {
+     "node": "stained_casement.SeaGlass",
+     "mesh": "stained_casement.SeaGlass",
+     "parent": "stained_casement",
+     "triangles": 740,
+     "materials": [
+      "SeaGlass"
+     ],
+     "bbox": [
+      [
+       -0.2528,
+       -0.5625,
+       0.0055
+      ],
+      [
+       0.2528,
+       0.6825,
+       0.0076
+      ]
+     ]
+    },
+    {
+     "node": "stained_casement.Wood",
+     "mesh": "stained_casement.Wood",
+     "parent": "stained_casement",
+     "triangles": 842,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.512,
+       -0.78,
+       -0.027
+      ],
+      [
+       0.512,
+       0.948,
+       0.056
+      ]
+     ]
+    },
+    {
+     "node": "stained_landfall.AmberGlass",
+     "mesh": "stained_landfall.AmberGlass",
+     "parent": "stained_landfall",
+     "triangles": 1632,
+     "materials": [
+      "AmberGlass"
+     ],
+     "bbox": [
+      [
+       -0.372,
+       -0.6504,
+       0.0055
+      ],
+      [
+       0.372,
+       0.7902,
+       0.0067
+      ]
+     ]
+    },
+    {
+     "node": "stained_landfall.Iron",
+     "mesh": "stained_landfall.Iron",
+     "parent": "stained_landfall",
+     "triangles": 9392,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.3928,
+       -0.6713,
+       0.0038
+      ],
+      [
+       0.3921,
+       0.8109,
+       0.0146
+      ]
+     ]
+    },
+    {
+     "node": "stained_landfall.PaleGlass",
+     "mesh": "stained_landfall.PaleGlass",
+     "parent": "stained_landfall",
+     "triangles": 212,
+     "materials": [
+      "PaleGlass"
+     ],
+     "bbox": [
+      [
+       -0.4,
+       -0.68,
+       0.0046
+      ],
+      [
+       0.4,
+       0.82,
+       0.0094
+      ]
+     ]
+    },
+    {
+     "node": "stained_landfall.SeaGlass",
+     "mesh": "stained_landfall.SeaGlass",
+     "parent": "stained_landfall",
+     "triangles": 756,
+     "materials": [
+      "SeaGlass"
+     ],
+     "bbox": [
+      [
+       -0.2528,
+       -0.5625,
+       0.0055
+      ],
+      [
+       0.2528,
+       0.6825,
+       0.0094
+      ]
+     ]
+    },
+    {
+     "node": "stained_landfall.Wood",
+     "mesh": "stained_landfall.Wood",
+     "parent": "stained_landfall",
+     "triangles": 842,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.512,
+       -0.78,
+       -0.027
+      ],
+      [
+       0.512,
+       0.948,
+       0.056
+      ]
+     ]
+    },
+    {
+     "node": "tapestry.Brass",
+     "mesh": "tapestry.Brass",
+     "parent": "tapestry",
+     "triangles": 40,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -1.822,
+       -0.922,
+       0.0
+      ],
+      [
+       1.822,
+       0.922,
+       0.023
+      ]
+     ]
+    },
+    {
+     "node": "tapestry.Tapestry",
+     "mesh": "tapestry.Tapestry",
+     "parent": "tapestry",
+     "triangles": 864,
+     "materials": [
+      "Tapestry"
+     ],
+     "bbox": [
+      [
+       -1.8,
+       -0.9,
+       0.0055
+      ],
+      [
+       1.8,
+       0.9,
+       0.0125
+      ]
+     ]
+    },
+    {
+     "node": "tapestry.White",
+     "mesh": "tapestry.White",
+     "parent": "tapestry",
+     "triangles": 1088,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -1.9045,
+       -1.0045,
+       0.0
+      ],
+      [
+       1.9045,
+       1.0045,
+       0.044
+      ]
+     ]
+    },
+    {
+     "node": "tub_chair.Brocade",
+     "mesh": "tub_chair.Brocade",
+     "parent": "tub_chair",
+     "triangles": 2224,
+     "materials": [
+      "Brocade"
+     ],
+     "bbox": [
+      [
+       -0.3974,
+       0.292,
+       -0.397
+      ],
+      [
+       0.3974,
+       0.83,
+       0.3942
+      ]
+     ]
+    },
+    {
+     "node": "tub_chair.Wood",
+     "mesh": "tub_chair.Wood",
+     "parent": "tub_chair",
+     "triangles": 2708,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.3754,
+       0.0,
+       -0.375
+      ],
+      [
+       0.3754,
+       0.302,
+       0.3775
+      ]
+     ]
+    },
+    {
+     "node": "tulip_cluster.Brass",
+     "mesh": "tulip_cluster.Brass",
+     "parent": "tulip_cluster",
+     "triangles": 4296,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.3776,
+       -0.216,
+       -0.3776
+      ],
+      [
+       0.3776,
+       0.0,
+       0.3776
+      ]
+     ]
+    },
+    {
+     "node": "tulip_cluster.Opal",
+     "mesh": "tulip_cluster.Opal",
+     "parent": "tulip_cluster",
+     "triangles": 12288,
+     "materials": [
+      "Opal"
+     ],
+     "bbox": [
+      [
+       -0.421,
+       -0.3066,
+       -0.421
+      ],
+      [
+       0.421,
+       -0.1282,
+       0.421
+      ]
+     ]
+    },
+    {
+     "node": "upright_piano.Brass",
+     "mesh": "upright_piano.Brass",
+     "parent": "upright_piano",
+     "triangles": 988,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.7,
+       0.0,
+       -0.268
+      ],
+      [
+       0.7,
+       1.084,
+       0.278
+      ]
+     ]
+    },
+    {
+     "node": "upright_piano.Coal",
+     "mesh": "upright_piano.Coal",
+     "parent": "upright_piano",
+     "triangles": 1584,
+     "materials": [
+      "Coal"
+     ],
+     "bbox": [
+      [
+       -0.594,
+       0.66,
+       0.118
+      ],
+      [
+       0.5704,
+       0.675,
+       0.218
+      ]
+     ]
+    },
+    {
+     "node": "upright_piano.Linen",
+     "mesh": "upright_piano.Linen",
+     "parent": "upright_piano",
+     "triangles": 2472,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.6114,
+       0.644,
+       -0.0209
+      ],
+      [
+       0.6114,
+       1.1777,
+       0.27
+      ]
+     ]
+    },
+    {
+     "node": "upright_piano.Oak",
+     "mesh": "upright_piano.Oak",
+     "parent": "upright_piano",
+     "triangles": 2747,
+     "materials": [
+      "Oak"
+     ],
+     "bbox": [
+      [
+       -0.75,
+       0.022,
+       -0.31
+      ],
+      [
+       0.75,
+       1.3,
+       0.31
+      ]
+     ]
+    },
+    {
+     "node": "wing_chair.Brass",
+     "mesh": "wing_chair.Brass",
+     "parent": "wing_chair",
+     "triangles": 1008,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.3677,
+       0.1778,
+       -0.3174
+      ],
+      [
+       0.3677,
+       0.1902,
+       0.3347
+      ]
+     ]
+    },
+    {
+     "node": "wing_chair.Leather",
+     "mesh": "wing_chair.Leather",
+     "parent": "wing_chair",
+     "triangles": 3004,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.376,
+       0.152,
+       -0.366
+      ],
+      [
+       0.376,
+       1.0838,
+       0.372
+      ]
+     ]
+    },
+    {
+     "node": "wing_chair.Wood",
+     "mesh": "wing_chair.Wood",
+     "parent": "wing_chair",
+     "triangles": 984,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.3637,
+       0.0,
+       -0.364
+      ],
+      [
+       0.3639,
+       0.1934,
+       0.34
+      ]
+     ]
+    }
+   ],
+   "lost_in_gltf": {
+    "Wood": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
+    ],
+    "Brass": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Canvas": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.30)"
+    ],
+    "Leather": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.40)"
+    ],
+    "Celadon": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.10)"
+    ],
+    "Clear": [
+     "HDRP preserve-specular transparency (reflections kept at full strength however clear)"
+    ],
+    "Mirror": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)",
+     "no screen-space reflection on it (Silvered): mirrors the room's probe"
+    ],
+    "Oak": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.15)"
     ]
    }
   },
@@ -26208,6 +28613,14 @@
    ],
    "bytes": 4652828
   },
+  "brocade": {
+   "files": [
+    "textures/brocade/base_color.jpg",
+    "textures/brocade/normal.jpg",
+    "textures/brocade/orm.png"
+   ],
+   "bytes": 1226682
+  },
   "cabin_floor": {
    "files": [
     "textures/cabin_floor/base_color.jpg",
@@ -26615,6 +29028,12 @@
     "textures/smoke/trail.png"
    ],
    "bytes": 31762
+  },
+  "tapestry": {
+   "files": [
+    "textures/tapestry/base_color.jpg"
+   ],
+   "bytes": 717768
   },
   "timbered": {
    "files": [

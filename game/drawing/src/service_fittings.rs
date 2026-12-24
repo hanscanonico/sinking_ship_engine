@@ -7,7 +7,7 @@ use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_walls::{RoomWalls, Wall, HEADROOM, OUTWARD};
 use crate::survey::Survey;
-use crate::wall_dresser::{Pane, WallDresser, WallPart, BESIDE, GLASS_CLEAR};
+use crate::wall_dresser::{stepped, Pane, WallDresser, WallPart, BESIDE, GLASS_CLEAR};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_room::ShipRoom;
@@ -681,10 +681,10 @@ impl Work<'_> {
         if to - from < RACK_BAY * 0.5 {
             return;
         }
-        let bays = (((to - from) / RACK_BAY).floor() as i32).max(1);
-        let bay = (to - from) / bays as f64;
-        for index in 0..bays {
-            let along = from + bay * (index as f64 + 0.5);
+        let bays = ((to - from) / RACK_BAY).floor().max(1.0);
+        let bay = stepped((to - from) / bays);
+        for index in 0..bays as i32 {
+            let along = (from + to) * 0.5 + bay * (index as f64 + 0.5 - bays * 0.5);
             let bar = (HEADROOM + 0.4).min(self.head_over(wall, along) - 0.12);
             let before_glass = glass.iter().any(|pane| {
                 pane.side == wall.side
@@ -715,7 +715,27 @@ impl Work<'_> {
         }
     }
 
-    /// LinerService._gymnasium: wall bars on the long wall with the most glass.
+    /// Where a set of wall bars may hang along a wall (LinerService._wall_bars), from its middle out.
+    fn bar_bays(&mut self, wall: &Wall, glass: &[Pane]) -> Vec<f64> {
+        let mut spots = Vec::new();
+        let half = BAR_BAY * 0.5;
+        let mut at = wall.from + half;
+        while at <= wall.to - half + 1e-9 {
+            if self.head_over(wall, at) > 2.36
+                && self.clear(wall, at - half..at + half, 0.0..2.28, glass, BAR_GLASS)
+            {
+                spots.push(at);
+                at += BAR_BAY + 0.02;
+            } else {
+                at += 0.05;
+            }
+        }
+        let middle = wall.middle();
+        spots.sort_by(|a: &f64, b: &f64| (a - middle).abs().total_cmp(&(b - middle).abs()));
+        spots
+    }
+
+    /// LinerService._gymnasium: wall bars on the long wall with the most glass, or on a short one.
     fn gymnasium(&mut self, room: usize, glass: &[Pane]) {
         let area = self.layout.rooms[room].area;
         let along = if area.size.x >= area.size.y { 0 } else { 1 };
@@ -728,24 +748,16 @@ impl Work<'_> {
         } else {
             along + 2
         };
-        for wall in self.walls.of(room) {
+        let walls = self.walls.of(room).into_iter();
+        let bays: Vec<(Wall, Vec<f64>)> = walls
+            .map(|wall| (wall, self.bar_bays(&wall, glass)))
+            .collect();
+        let has_room = |(wall, spots): &(Wall, Vec<f64>)| wall.side == bars && !spots.is_empty();
+        let most = bays.iter().max_by_key(|(_, spots)| spots.len());
+        let elsewhere = most.filter(|_| !bays.iter().any(has_room));
+        let bars = elsewhere.map_or(bars, |(wall, _)| wall.side);
+        for (wall, spots) in bays {
             if wall.side == bars {
-                // Clear bays (LinerService._wall_bars), those nearest its middle hung.
-                let mut spots = Vec::new();
-                let half = BAR_BAY * 0.5;
-                let mut at = wall.from + half;
-                while at <= wall.to - half + 1e-9 {
-                    if self.head_over(&wall, at) > 2.36
-                        && self.clear(&wall, at - half..at + half, 0.0..2.28, glass, BAR_GLASS)
-                    {
-                        spots.push(at);
-                        at += BAR_BAY + 0.02;
-                    } else {
-                        at += 0.05;
-                    }
-                }
-                let middle = wall.middle();
-                spots.sort_by(|a: &f64, b: &f64| (a - middle).abs().total_cmp(&(b - middle).abs()));
                 for &spot in spots.iter().take(BAR_BAYS) {
                     self.put(
                         WALL_BARS,

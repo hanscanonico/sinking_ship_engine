@@ -3,6 +3,7 @@
 use crate::deck_fittings::{BENCH as DECK_BENCH, BENCH_BOX as DECK_BENCH_BOX};
 use crate::fittings::{stand_scaled, Coats, Fittings, Kit};
 use crate::furniture_kind::FurnitureKind;
+use crate::hall_suites;
 use crate::lower_fittings;
 use crate::machinery_fittings;
 use crate::paint::Finish;
@@ -104,6 +105,21 @@ pub(crate) const CASTING: &[&str] = &[
     BUTCHER_BLOCK,
     PHOTO_BENCH,
     DYNAMO,
+    hall_suites::TUB_CHAIR,
+    hall_suites::LOUNGE_SETTEE,
+    hall_suites::LOUNGE_TABLE,
+    hall_suites::WING_CHAIR,
+    hall_suites::CLUB_CHAIR,
+    hall_suites::PEDESTAL_TABLE,
+    hall_suites::SALON_CHAIR,
+    hall_suites::CANE_CHAIR,
+    hall_suites::CANE_SETTEE,
+    hall_suites::ROUND_TABLE,
+    hall_suites::FIREPLACE,
+    hall_suites::SMOKING_FIREPLACE,
+    hall_suites::UPRIGHT_PIANO,
+    hall_suites::GRAND_PIANO,
+    hall_suites::PALM,
 ];
 
 /// Long (its X), deep (its Y) and high, as tools/models/furniture.py makes each part.
@@ -233,6 +249,10 @@ pub fn made(kind: FurnitureKind) -> GVec3 {
         FurnitureKind::Dynamo => DYNAMO_BOX,
         FurnitureKind::Pump => machinery_fittings::AUXILIARY_BOX,
         FurnitureKind::Tank => lower_fittings::TANK_BOX,
+        FurnitureKind::Fireplace => hall_suites::FIREPLACE_BOX,
+        FurnitureKind::UprightPiano => hall_suites::UPRIGHT_PIANO_BOX,
+        FurnitureKind::GrandPiano => hall_suites::GRAND_PIANO_BOX,
+        FurnitureKind::Palm => hall_suites::PALM_BOX,
     }
 }
 
@@ -270,6 +290,10 @@ fn part_of(kind: FurnitureKind) -> Option<&'static str> {
         FurnitureKind::Dynamo => DYNAMO,
         FurnitureKind::Pump => machinery_fittings::AUXILIARY,
         FurnitureKind::Tank => lower_fittings::TANK,
+        FurnitureKind::Fireplace => hall_suites::FIREPLACE,
+        FurnitureKind::UprightPiano => hall_suites::UPRIGHT_PIANO,
+        FurnitureKind::GrandPiano => hall_suites::GRAND_PIANO,
+        FurnitureKind::Palm => hall_suites::PALM,
         FurnitureKind::Table
         | FurnitureKind::Bench
         | FurnitureKind::Settee
@@ -384,6 +408,10 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
         });
     };
     let whole = GVec3::new(length, depth, height);
+    if let Some((part, made)) = hall_suites::part(piece) {
+        put(placed, part, middle, foot, whole, made);
+        return;
+    }
     match piece.kind {
         FurnitureKind::Table => {
             // The cloth as made from its hem up, or a bare board made BOARD thick under its top.

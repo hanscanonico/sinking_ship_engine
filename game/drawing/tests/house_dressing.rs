@@ -30,17 +30,17 @@ fn tally(layout: &ShipLayout) -> (usize, usize, usize, usize) {
             if !face.room {
                 casings += 1;
                 assert!(
-                    house_trim::windows(&face, &[]).is_empty(),
+                    house_trim::windows(&face, &[], &lights).is_empty(),
                     "a casing has none"
                 );
                 continue;
             }
             houses += 1;
             let lit = house_trim::ports_in(&face, &lights);
-            let made = house_trim::windows(&face, &lit);
+            let made = house_trim::windows(&face, &lit, &lights);
             for &along in &made {
-                assert!(along >= face.from + house_trim::WINDOW_END - 1e-9);
-                assert!(along <= face.to - house_trim::WINDOW_END + 1e-9);
+                assert!(along >= face.from + house_trim::PIER - 1e-9);
+                assert!(along <= face.to - house_trim::PIER + 1e-9);
             }
             if !lit.is_empty() {
                 assert!(made.is_empty(), "her data's lights stand alone");
@@ -100,6 +100,34 @@ fn made_windows_are_dressed_as_hers() {
         frames >= data + windows,
         "{frames} frames, {data} + {windows} windows"
     );
+}
+
+/// Her ports stand one over another on D deck: the lower one's hooks to a side.
+#[test]
+fn a_ports_deadlight_hooks_clear_of_every_other_port() {
+    let layout = Arc::new(common::load_ship("titanic"));
+    let mut fittings = Fittings::new(&EveryPart, &layout, Some(indoors(&layout)));
+    port_fittings::dress(&mut fittings);
+    let inner = fittings.placements.iter();
+    let ports: Vec<glam::Mat4> = inner
+        .filter(|placed| placed.part == port_fittings::INNER)
+        .map(|placed| placed.place)
+        .collect();
+    let (mut aside, frame) = (0, 0.236);
+    for port in &ports {
+        let up = port.y_axis.truncate();
+        let lid = port.w_axis.truncate() + up * (port_fittings::DEADLIGHT - 0.18);
+        aside += usize::from(up.normalize().y < 0.5);
+        for other in &ports {
+            let off = (other.w_axis.truncate() - lid).length();
+            assert!(
+                off > 0.18 + frame - 0.01,
+                "a deadlight over a port at {lid}"
+            );
+        }
+    }
+    println!("{} ports, {aside} hooked to a side", ports.len());
+    assert!(ports.len() > 300 && aside > 0);
 }
 
 /// Else a rack or a coat is hung across a window her data never set (ADR 0240).
@@ -197,7 +225,7 @@ fn the_dressing_keeps_clear_of_what_stands_before_it() {
         for wall in &layout.blockers {
             for face in house_trim::faces(wall, Some(&*inside)) {
                 let mut lit = house_trim::ports_in(&face, &lights);
-                lit.extend(house_trim::windows(&face, &lit));
+                lit.extend(house_trim::windows(&face, &lit, &lights));
                 let d = house_dressing::dressing(&layout, &face, &lit, &*inside, &[]);
                 if face.room {
                     assert!(d.windows.is_empty() && d.doors.is_empty(), "{name}");

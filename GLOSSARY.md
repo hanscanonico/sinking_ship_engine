@@ -371,6 +371,16 @@ The cloth drawn back to one jamb of a doorway with no leaf, where a body shuts i
 a lavatory, a dormitory. Drawn only.
 _Avoid_: drape, curtain alone (a berth or a window has one)
 
+**Hall**:
+A public room of hers furnished, lit and glazed as photographs show it: her lounge, her smoking rooms, her
+receptions, her entrances. One hall may be several rooms of one name.
+_Avoid_: salon (the kit's file alone), saloon (where they dine), lobby
+
+**Casement**:
+The framed window hung on a hall's wall before a light of her side or her house: curtained, arched, leaded or
+stained. Drawn only: the light behind it is what breaks.
+_Avoid_: window alone (the light itself), sash
+
 ### Her sinking
 
 **Sinking**:

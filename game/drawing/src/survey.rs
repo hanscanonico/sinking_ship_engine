@@ -1,5 +1,6 @@
 //! What every family of her fittings reads of one layout, worked out once and shared.
 
+use crate::casements::{self, Casement};
 use crate::hull_shape::HullShape;
 use crate::room_kind::RoomKind;
 use crate::room_walls::RoomWalls;
@@ -12,7 +13,7 @@ pub struct Survey {
     layout: Arc<ShipLayout>,
     walls: OnceLock<RoomWalls>,
     shell: OnceLock<Option<HullShape>>,
-    panes: OnceLock<Vec<Pane>>,
+    windows: OnceLock<(Vec<Pane>, Vec<Casement>)>,
 }
 
 impl Survey {
@@ -21,7 +22,7 @@ impl Survey {
             layout: Arc::clone(layout),
             walls: OnceLock::new(),
             shell: OnceLock::new(),
-            panes: OnceLock::new(),
+            windows: OnceLock::new(),
         }
     }
 
@@ -59,8 +60,20 @@ impl Survey {
     }
 
     /// `indoors` is the layout's own, so the first asker's answer holds for all.
+    fn windows(&self, indoors: Option<&dyn Fn(GVec3) -> bool>) -> &(Vec<Pane>, Vec<Casement>) {
+        self.windows.get_or_init(|| {
+            let mut walls = self.walls();
+            let lights = wall_dresser::glass(&self.layout, &mut walls, indoors);
+            casements::hang(&self.layout, &mut walls, lights)
+        })
+    }
+
+    /// What of her rooms' walls is glass, a hall's lights as the windows hung before them.
     pub fn panes(&self, indoors: Option<&dyn Fn(GVec3) -> bool>) -> &[Pane] {
-        self.panes
-            .get_or_init(|| wall_dresser::glass(&self.layout, &mut self.walls(), indoors))
+        &self.windows(indoors).0
+    }
+
+    pub fn casements(&self, indoors: Option<&dyn Fn(GVec3) -> bool>) -> &[Casement] {
+        &self.windows(indoors).1
     }
 }

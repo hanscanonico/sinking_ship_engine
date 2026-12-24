@@ -4,15 +4,16 @@ use crate::axes;
 use crate::cabin_fittings::PICTURE;
 use crate::fittings::{Fittings, Kit};
 use crate::grand_stair::Grand;
+use crate::hall_suites::{self, HallLamp};
 use crate::lamp_fittings::Hung;
 use crate::paint::{Finish, Lay, ShipPaint};
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_lining;
-use crate::room_walls::{self, Wall, HEADROOM, SLIVER};
+use crate::room_walls::{self, Wall, HEADROOM, SLIVER, WALL_MAX};
 use crate::set_out;
 use crate::survey::Survey;
-use crate::wall_dresser::{Pane, WallDresser, WallPart, BESIDE, BODY_REACH, GLASS_CLEAR};
+use crate::wall_dresser::{stepped, Pane, WallDresser, WallPart, BESIDE, BODY_REACH, GLASS_CLEAR};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -123,6 +124,20 @@ const LARGE_MIRROR: WallPart = WallPart {
     high: MIRROR_TOP,
     scale: GVec3::ONE,
 };
+/// Facing the foot of the grand staircase, from the dado's rail up (tools/models/salons.py).
+pub const TAPESTRY: &str = "tapestry";
+pub const TAPESTRY_HALF: f64 = 1.905;
+pub const TAPESTRY_TALL: f64 = 1.005;
+const TAPESTRY_HEIGHT: f64 = 1.99;
+const HUNG_TAPESTRY: WallPart = WallPart {
+    part: TAPESTRY,
+    height: TAPESTRY_HEIGHT,
+    half: TAPESTRY_HALF,
+    low: TAPESTRY_HEIGHT - TAPESTRY_TALL,
+    high: TAPESTRY_HEIGHT + TAPESTRY_TALL,
+    scale: GVec3::ONE,
+};
+
 /// Over a door's head.
 const PLAIN_CLOCK: WallPart = WallPart {
     part: CLOCK,
@@ -156,6 +171,8 @@ const TRELLIS_STEP: f64 = 0.1;
 pub(crate) const SIDEBOARD_RUN: f64 = 3.0;
 /// The widest bookcase bay.
 pub(crate) const BAY: f64 = 1.3;
+/// The lounge's bookcase, either side of its middle.
+const LOUNGE_BOOKS: f64 = 1.3;
 
 /// By room index (C3's `LampPlaces.All`).
 pub type Lamps<'l> = &'l dyn Fn(usize) -> Vec<Hung>;
@@ -221,7 +238,7 @@ pub fn dress(fittings: &mut Fittings) {
 }
 
 /// What a pilaster in the room is made of: its panels' wood, none where they are white.
-fn wood_of(room: &ShipRoom) -> Option<Finish> {
+pub(crate) fn wood_of(room: &ShipRoom) -> Option<Finish> {
     match panelling_of(room)? {
         ShipPaint::OakPanels => Some(Finish::Oak),
         ShipPaint::WalnutPanels | ShipPaint::InlaidPanels => Some(Finish::Wood),
@@ -274,6 +291,12 @@ fn spots(wall: &Wall, pitch: f64, half: f64, end: f64) -> Vec<f64> {
     (0..count)
         .map(|index| wall.middle() + (index as f64 - (count - 1) as f64 * 0.5) * pitch)
         .collect()
+}
+
+/// The stretch each of `places` takes of its wall, `reach` either side.
+fn about(places: &[f64], reach: f64) -> Vec<Range<f64>> {
+    let taken = places.iter().map(|at| at - reach..at + reach);
+    taken.collect()
 }
 
 /// What of a panelled wall a fitting stands on.
@@ -475,7 +498,7 @@ impl Publics<'_> {
             }
         }
         if first {
-            self.chandeliers(room);
+            self.overhead(room, &hall_suites::ELECTROLIER);
             return;
         }
 
@@ -529,29 +552,30 @@ impl Publics<'_> {
         around.retain(|wall| {
             wall.along_x() || !self.grand.backs(wall.line, wall.from..wall.to, wall.floor)
         });
+        if let Some(kind) = hall_suites::overhead(style, &self.layout.rooms[room].name) {
+            self.overhead(room, kind);
+        }
         match style {
-            Style::Landing | Style::Entrance => {
-                self.hall(room, &around, glass);
-                if style == Style::Landing {
-                    self.chandeliers(room);
-                }
-            }
+            Style::Landing | Style::Entrance => self.hall(room, &around, glass),
             Style::Smoking => {
                 for wall in &around {
                     let posts = self.colonnade(wall, PILASTER_PITCH, None, glass);
-                    self.pictures_between(wall, &posts, glass);
-                    self.sconces(wall, SCONCE_PITCH, &posts, PILASTER_HALF + 0.25, glass);
+                    let pictures = self.pictures_between(wall, &posts, glass);
+                    let mut taken = about(&posts, PILASTER_HALF + 0.25);
+                    taken.extend(about(&pictures, LARGE_PICTURE.half + SCONCE_HALF + 0.05));
+                    self.sconces(wall, SCONCE_PITCH, &taken, glass);
                 }
             }
             Style::Lounge | Style::Restaurant => {
+                if style == Style::Lounge {
+                    self.lounge_books(room, glass);
+                }
                 for wall in &around {
                     let half = MIRROR_HALF + 0.04;
                     let mut mirrors = self.places(wall, MIRROR_PITCH, half, 0.3, On::Panel);
                     mirrors.retain(|&along| self.wall_part(LARGE_MIRROR, wall, along, glass));
-                    self.sconces(wall, MIRROR_PITCH * 0.5, &mirrors, MIRROR_HALF + 0.3, glass);
-                }
-                if style == Style::Lounge {
-                    self.chandeliers(room);
+                    let taken = about(&mirrors, MIRROR_HALF + 0.3);
+                    self.sconces(wall, MIRROR_PITCH * 0.5, &taken, glass);
                 }
             }
             Style::Reading => self.reading(room, glass),
@@ -560,17 +584,54 @@ impl Publics<'_> {
                 self.trellises(room, glass);
             }
             Style::Reception => {
+                self.tapestry(room, glass);
                 for wall in &around {
-                    let posts = self.colonnade(wall, PILASTER_PITCH, None, glass);
                     if wall.side == 3 {
-                        self.wall_part(LARGE_MIRROR, wall, wall.middle(), glass);
+                        let hung = self.mirror_amid(wall, glass);
+                        let clear = MIRROR_HALF + PILASTER_HALF + 0.1;
+                        let beside = hung.map(|along| along - clear..along + clear);
+                        self.colonnade(wall, PILASTER_PITCH, beside, glass);
                     } else {
+                        let posts = self.colonnade(wall, PILASTER_PITCH, None, glass);
                         self.pictures_between(wall, &posts, glass);
                     }
                 }
             }
             Style::Third => self.third(room, glass),
             Style::Saloon => {}
+        }
+    }
+
+    /// On the wall that faces one who comes down to dinner by the grand staircase.
+    fn tapestry(&mut self, room: usize, glass: &[Pane]) {
+        let the_room = &self.layout.rooms[room];
+        let foot = self.grand.dinner_foot(the_room.floor_height);
+        let faced = foot.and_then(|foot| self.walls.faced_aft(room, foot));
+        if let Some(wall) = faced {
+            self.wall_part(HUNG_TAPESTRY, &wall, wall.middle(), glass);
+        }
+    }
+
+    /// On the panel nearest the wall's middle, or in its middle where that has no room: where.
+    fn mirror_amid(&mut self, wall: &Wall, glass: &[Pane]) -> Option<f64> {
+        let middle = wall.middle();
+        let bays = Bays::of(&self.layout, wall);
+        let panel = bays.map(|bays| bays.nearest(middle, On::Panel));
+        let mut places = panel.into_iter().chain([middle]);
+        places.find(|&along| self.wall_part(LARGE_MIRROR, wall, along, glass))
+    }
+
+    /// The first class's, against the casing that stands into its lounge.
+    fn lounge_books(&mut self, room: usize, glass: &[Pane]) {
+        let of = &self.layout.rooms[room];
+        let (first, middle) = (
+            room_kinds::says(&of.name, Says::FirstClass),
+            of.area.get_center(),
+        );
+        let faced = self.walls.faced_aft(room, middle).filter(|_| first);
+        if let Some(casing) = faced.filter(|wall| wall.half * 2.0 > WALL_MAX) {
+            let at = casing.middle();
+            self.bookcases(&casing, at - LOUNGE_BOOKS, at + LOUNGE_BOOKS, glass);
         }
     }
 
@@ -719,19 +780,21 @@ impl Publics<'_> {
     }
 
     /// A large picture between each two pilasters side by side, but on a wall to the open air.
-    fn pictures_between(&mut self, wall: &Wall, posts: &[f64], glass: &[Pane]) {
+    fn pictures_between(&mut self, wall: &Wall, posts: &[f64], glass: &[Pane]) -> Vec<f64> {
         if self.outdoors_beyond(wall) {
-            return;
+            return Vec::new();
         }
-        for pair in posts.windows(2) {
-            if pair[1] - pair[0] <= PILASTER_PITCH * 1.2 {
-                self.wall_part(LARGE_PICTURE, wall, (pair[0] + pair[1]) * 0.5, glass);
-            }
-        }
+        let beside = posts.windows(2);
+        let mut middles: Vec<f64> = beside
+            .filter(|pair| pair[1] - pair[0] <= PILASTER_PITCH * 1.2)
+            .map(|pair| (pair[0] + pair[1]) * 0.5)
+            .collect();
+        middles.retain(|&along| self.wall_part(LARGE_PICTURE, wall, along, glass));
+        middles
     }
 
     /// Round each deckhead lamp (LampPlaces) over a head's height, clear of stairs.
-    fn chandeliers(&mut self, room: usize) {
+    fn overhead(&mut self, room: usize, kind: &'static HallLamp) {
         let Some(lamps) = self.lamps else {
             return;
         };
@@ -744,10 +807,10 @@ impl Publics<'_> {
             }
             let mount = hung.mount;
             let at = Vec2::new(mount.x, mount.z);
-            if mount.y - CHANDELIER_DROP < floor + HEADROOM
+            if mount.y - kind.drop < floor + HEADROOM
                 || self.grand.takes(at, floor)
                 || self.walls.over_a_ramp(
-                    Rect2::new(at, Vec2::ZERO).grow(CHANDELIER_REACH + BESIDE),
+                    Rect2::new(at, Vec2::ZERO).grow(kind.reach + BESIDE),
                     floor - 0.01,
                     mount.y,
                 )
@@ -755,7 +818,7 @@ impl Publics<'_> {
                 continue;
             }
             self.put(
-                CHANDELIER,
+                kind.part,
                 room,
                 mount,
                 Vec2::new(1.0, 0.0),
@@ -882,10 +945,10 @@ impl Publics<'_> {
         if b - a < 0.6 {
             return;
         }
-        let bays = (((b - a) / BAY).ceil() as i32).max(1);
-        let width = (b - a) / bays as f64;
-        for bay in 0..bays {
-            let middle = a + width * (bay as f64 + 0.5);
+        let bays = ((b - a) / BAY).ceil().max(1.0);
+        let width = stepped((b - a) / bays);
+        for bay in 0..bays as i32 {
+            let middle = (a + b) * 0.5 + width * (bay as f64 + 0.5 - bays * 0.5);
             if self.head_over(wall, middle) >= BOOKCASE_TOP + 0.02 {
                 self.wall_part(
                     WallPart {
@@ -904,9 +967,9 @@ impl Publics<'_> {
         }
     }
 
-    fn sconces(&mut self, wall: &Wall, pitch: f64, beside: &[f64], keep: f64, glass: &[Pane]) {
+    fn sconces(&mut self, wall: &Wall, pitch: f64, taken: &[Range<f64>], glass: &[Pane]) {
         for along in self.places(wall, pitch, SCONCE_HALF, 0.25, On::Stile) {
-            if !beside.iter().any(|&other| (other - along).abs() < keep) {
+            if !taken.iter().any(|taken| taken.contains(&along)) {
                 self.wall_part(
                     WallPart {
                         part: SCONCE,

@@ -3,7 +3,8 @@
 use crate::cabin_fittings;
 use crate::door_fittings;
 use crate::fittings::{EveryPart, Fittings};
-use crate::furniture_kind::FurnitureKind;
+use crate::furniture_kind::{FurnitureKind, OVERMANTEL};
+use crate::hall_suites::PALM_REACH;
 use crate::lift_look;
 use crate::room_furniture::{
     self, BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH, FURNITURE_HEIGHT, ON_FLOOR, SHORT_BERTH,
@@ -15,6 +16,8 @@ use crate::service_fittings;
 use crate::ship_drawing;
 use crate::stair_steps::{self, UNDER_A_FLOOR};
 use crate::survey::Survey;
+use crate::wall_dresser::Pane;
+use glam::Vec3 as GVec3;
 use sim::ai::bot_floor_way::BotFloorWay;
 use sim::brawl_rules::BrawlRules;
 use sim::rect2::Rect2;
@@ -213,25 +216,64 @@ struct Group {
     table: Spec,
     seat: Seat,
     seats: usize,
+    /// Its seats face each other across its room's length where there is room for them to.
+    across: bool,
+    /// Kept between all of it and her own low pieces, and between it and her walls.
+    off_pieces: f64,
+    off_walls: f64,
 }
 
 impl Group {
-    /// The table about `at`, its length along x or z, then its seats: at its ends, then its sides.
-    fn laid(&self, at: Vec2, along_x: bool) -> Vec<Rect2> {
-        let along = if along_x {
-            Vec2::new(1.0, 0.0)
+    const fn new(table: Spec, seat: Seat, seats: usize) -> Group {
+        Group {
+            table,
+            seat,
+            seats,
+            across: false,
+            off_pieces: 0.0,
+            off_walls: 0.0,
+        }
+    }
+
+    const fn across(self) -> Group {
+        Group {
+            across: true,
+            ..self
+        }
+    }
+
+    const fn off(self, off_pieces: f64, off_walls: f64) -> Group {
+        Group {
+            off_pieces,
+            off_walls,
+            ..self
+        }
+    }
+
+    /// The ways it may lie, the likeliest first; one with a seat at one end may lie either way round.
+    fn ways(&self, along_x: bool) -> Vec<Vec2> {
+        let (x, z) = (Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0));
+        let ways = if along_x != self.across {
+            [x, z]
         } else {
-            Vec2::new(0.0, 1.0)
+            [z, x]
         };
+        let round = if self.seats == 1 { 2 } else { 1 };
+        let turned = [1.0, -1.0].into_iter().take(round);
+        turned
+            .flat_map(|end| ways.into_iter().map(move |way| way * end))
+            .collect()
+    }
+
+    /// The table about `at`, its length `along` x or z, then its seats: at its ends, then its sides.
+    fn laid(&self, at: Vec2, along: Vec2) -> Vec<Rect2> {
         let across = Vec2::new(along.y, along.x);
         let about = |middle: Vec2, size: Vec2| Rect2::new(middle - size * 0.5, size);
+        let table = along * self.table.long + across * self.table.deep;
         let Seat {
             wide, deep, off, ..
         } = self.seat;
-        let mut laid = vec![about(
-            at,
-            along * self.table.long + across * self.table.deep,
-        )];
+        let mut laid = vec![about(at, Vec2::new(table.x.abs(), table.y.abs()))];
         let sides = [
             (along, self.table.long),
             (along * -1.0, self.table.long),
@@ -291,6 +333,7 @@ const SHELVES: Spec = Spec::new(FurnitureKind::LinenShelves, 1.0, 0.5, 1.15, 4).
 const OVEN: Spec = Spec::new(FurnitureKind::BakeOven, 1.6, 1.2, 1.2, 2).apart(0.3);
 const COUNTER: Spec = Spec::new(FurnitureKind::Counter, 1.5, 0.7, 1.0, 2).cut_to(0.9);
 const SETTEE: Spec = Spec::new(FurnitureKind::Settee, 2.0, 0.8, 0.45, 1).apart(0.3);
+const SHORT_SETTEE: f64 = 1.7;
 const ARMCHAIR: Spec = Spec::new(FurnitureKind::Armchair, 0.8, 0.8, 0.45, 2).apart(0.3);
 const WALL_BENCH: Spec = Spec::new(FurnitureKind::Bench, 2.0, 0.45, 0.45, 1);
 const ROWER: Spec = Spec::new(FurnitureKind::GymRower, 2.0, 0.7, 0.6, 1).apart(MACHINES_APART);
@@ -439,33 +482,188 @@ const EASY_CHAIR: Seat = Seat {
     off: 0.08,
     clear: 0.0,
 };
-const TEA_TABLE: Group = Group {
-    table: Spec::new(FurnitureKind::Table, 0.7, 0.7, 0.7, 1).apart(1.0),
-    seat: EASY_CHAIR,
-    seats: 2,
-};
-const CARD_PARTY: Group = Group {
-    table: Spec::new(FurnitureKind::CardTable, 0.9, 0.9, 0.75, 1).apart(0.8),
-    seat: EASY_CHAIR,
-    seats: 2,
-};
-const SUPPER_TABLE: Group = Group {
-    table: Spec::new(FurnitureKind::Table, 0.9, 0.9, 0.75, 1).apart(0.8),
-    seat: CHAIR,
-    seats: 4,
-};
+const TEA_TABLE: Group = Group::new(
+    Spec::new(FurnitureKind::Table, 0.7, 0.7, 0.7, 1).apart(1.0),
+    EASY_CHAIR,
+    2,
+);
+const CARD_PARTY: Group = Group::new(
+    Spec::new(FurnitureKind::CardTable, 0.9, 0.9, 0.75, 1).apart(0.8),
+    EASY_CHAIR,
+    2,
+);
+const SUPPER_TABLE: Group = Group::new(
+    Spec::new(FurnitureKind::Table, 0.9, 0.9, 0.75, 1).apart(0.8),
+    CHAIR,
+    4,
+);
 /// Third class's long table, a bench down each side its model carries.
-const LONG_TABLE: Group = Group {
-    table: Spec::new(FurnitureKind::MessTable, 2.5, MESS_DEPTH, TABLE_HEIGHT, 1).apart(1.6),
-    seat: CHAIR,
-    seats: 0,
+const LONG_TABLE: Group = Group::new(
+    Spec::new(FurnitureKind::MessTable, 2.5, MESS_DEPTH, TABLE_HEIGHT, 1).apart(1.6),
+    CHAIR,
+    0,
+);
+
+const FIREPLACE: Spec = Spec::new(FurnitureKind::Fireplace, 1.9, 0.42, 1.2, 1);
+/// Its player's knees go under its keys.
+const STOOL: Seat = Seat { off: 0.05, ..CHAIR };
+const UPRIGHT_PIANO: Spec = Spec::new(FurnitureKind::UprightPiano, 1.5, 0.62, 1.3, 1).seated(STOOL);
+const GRAND_PIANO: Group = Group::new(
+    Spec::new(FurnitureKind::GrandPiano, 2.1, 1.5, 1.0, 1).apart(0.5),
+    STOOL,
+    1,
+)
+.off(0.5, 0.0);
+/// Its leaves hang over a chair beside it, but not through a wall.
+const PALM: Group = Group::new(
+    Spec::new(FurnitureKind::Palm, 0.45, 0.45, 1.0, 1).apart(0.1),
+    CHAIR,
+    0,
+)
+.off(0.1, PALM_REACH - 0.225);
+/// A hall's tables among those she has.
+const TEA_PARTY: Group = TEA_TABLE.off(0.4, 0.1);
+const CARDS_FOR_TWO: Group = CARD_PARTY.off(0.4, 0.1);
+const CARDS_FOR_FOUR: Group = Group {
+    seats: 4,
+    ..CARDS_FOR_TWO
 };
+
+/// A piece a hall has besides her own.
+#[derive(Clone, Copy, Debug)]
+enum Stand {
+    /// On the nearest wall, off its windows.
+    Wall(Spec),
+    Free(Group),
+}
+use Stand::{Free, Wall as OnWall};
+
+/// Shares of a hall's length, from aft, and of its breadth, from port, a piece stands nearest to.
+type About = (f64, f64);
+
+/// What her halls had, by their names, as they were photographed.
+const HALLS: [(&str, &[(Stand, About)]); 13] = [
+    (
+        "first-class lounge",
+        &[
+            (OnWall(FIREPLACE), (1.0, 0.517)),
+            (Free(PALM), (0.31, 0.42)),
+            (Free(PALM), (0.31, 0.615)),
+            (Free(TEA_PARTY), (0.43, 0.43)),
+            (Free(TEA_PARTY), (0.71, 0.41)),
+        ],
+    ),
+    (
+        "reading and writing room",
+        &[
+            (OnWall(FIREPLACE), (0.75, 0.47)),
+            (OnWall(DESK), (0.19, 0.02)),
+            (OnWall(DESK), (0.51, 0.02)),
+            (Free(TEA_PARTY), (0.72, 0.27)),
+            (Free(TEA_PARTY), (0.42, 0.32)),
+            (Free(TEA_PARTY), (0.28, 0.78)),
+            (Free(PALM), (0.07, 0.08)),
+            (Free(PALM), (0.57, 0.92)),
+        ],
+    ),
+    (
+        "first-class smoking room",
+        &[
+            (OnWall(FIREPLACE), (0.074, 0.5185)),
+            (Free(CARDS_FOR_TWO), (0.22, 0.42)),
+            (Free(CARDS_FOR_TWO), (0.22, 0.615)),
+            (Free(CARDS_FOR_TWO), (0.78, 0.07)),
+            (Free(CARDS_FOR_TWO.across()), (0.54, 0.86)),
+            (Free(CARDS_FOR_FOUR), (0.85, 0.91)),
+        ],
+    ),
+    (
+        "verandah café and palm court",
+        &[
+            (Free(PALM), (0.09, 0.13)),
+            (Free(PALM), (0.91, 0.13)),
+            (Free(PALM), (0.09, 0.87)),
+            (Free(PALM), (0.91, 0.87)),
+            (Free(TEA_PARTY), (0.25, 0.2)),
+            (Free(TEA_PARTY), (0.5, 0.2)),
+            (Free(TEA_PARTY), (0.75, 0.2)),
+            (Free(TEA_PARTY), (0.7, 0.75)),
+        ],
+    ),
+    (
+        "café parisien",
+        &[
+            (Free(TEA_PARTY.across()), (0.1265, 0.68)),
+            (Free(TEA_PARTY.across()), (0.534, 0.68)),
+            (Free(TEA_PARTY.across()), (0.84, 0.68)),
+            (Free(PALM), (0.036, 0.19)),
+            (Free(PALM), (0.966, 0.19)),
+        ],
+    ),
+    (
+        "reception room, b deck",
+        &[
+            (Free(PALM), (0.09, 0.39)),
+            (Free(PALM), (0.09, 0.61)),
+            (Free(PALM), (0.91, 0.05)),
+            (Free(TEA_PARTY), (0.25, 0.1)),
+            (Free(TEA_PARTY), (0.69, 0.09)),
+            (Free(TEA_PARTY), (0.25, 0.9)),
+        ],
+    ),
+    (
+        "reception room",
+        &[
+            (Free(GRAND_PIANO), (0.62, 0.271)),
+            (Free(PALM), (0.55, 0.42)),
+            (Free(PALM), (0.55, 0.58)),
+            (Free(PALM), (0.05, 0.27)),
+            (Free(PALM), (0.05, 0.71)),
+            (Free(PALM), (0.94, 0.26)),
+            (Free(PALM), (0.95, 0.75)),
+        ],
+    ),
+    (
+        "parlour suite sitting room",
+        &[(OnWall(FIREPLACE), (0.5, 0.5))],
+    ),
+    (
+        "grand staircase, boat deck",
+        &[(OnWall(UPRIGHT_PIANO), (0.98, 0.15))],
+    ),
+    (
+        "first-class dining saloon",
+        &[(OnWall(UPRIGHT_PIANO), (0.0, 0.265))],
+    ),
+    (
+        "second-class entrance, c deck",
+        &[(OnWall(UPRIGHT_PIANO), (0.69, 0.17))],
+    ),
+    (
+        "second-class dining saloon",
+        &[(OnWall(UPRIGHT_PIANO), (0.57, 0.505))],
+    ),
+    (
+        "third-class general room",
+        &[(OnWall(UPRIGHT_PIANO), (0.0, 0.8))],
+    ),
+];
+
+fn stands_of(room: &ShipRoom) -> &'static [(Stand, About)] {
+    let name = room.name.to_lowercase();
+    HALLS
+        .iter()
+        .find(|(hall, _)| *hall == name)
+        .map_or(&[], |(_, stands)| stands)
+}
 /// Metres of a private promenade to each tea table, and square metres of open space to a table.
 const DECK_TO_A_TABLE: f64 = 4.5;
 const SPACE_TO_A_TABLE: f64 = 30.0;
 /// Metres between the places tried for a table standing free, and how far off it is moved.
 const GROUP_STEP: f64 = 0.25;
 const GROUP_REACH: f64 = 2.5;
+/// How far off its place in a hall a piece against a wall is moved.
+const HALL_REACH: f64 = 3.0;
 
 /// What a plain room is furnished with, by its name and kind.
 #[derive(Clone, Copy, Debug)]
@@ -654,6 +852,11 @@ pub fn is_furnished(blocker: &ShipBlocker) -> bool {
     FurnitureKind::named(&blocker.name).is_some() || blocker.name == PARTITION
 }
 
+/// One of those that leaves what hangs on the wall behind it seen: any but a fireplace.
+pub(crate) fn stands_before(blocker: &ShipBlocker) -> bool {
+    is_furnished(blocker) && blocker.name != FurnitureKind::Fireplace.name()
+}
+
 /// Her data's text furnished afresh, and the boxes it now holds.
 pub fn refurnished(
     text: &str,
@@ -691,12 +894,17 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
     let mut leaves = door_leaves(layout);
     leaves.extend(wall_bars(&survey, layout, body));
     leaves.extend(lift_landings(layout, body));
+    let indoors = ship_drawing::indoors(layout);
+    let indoors = indoors.as_ref().map(|i| &**i as &dyn Fn(GVec3) -> bool);
+    let panes = survey.panes(indoors);
     let mut made = Vec::new();
     let mut moved = Vec::new();
     for cells in whole_rooms(layout, &mut walls) {
-        let Some(plan) = plan_of(&layout.rooms[cells[0]], kinds[cells[0]]) else {
+        let plan = plan_of(&layout.rooms[cells[0]], kinds[cells[0]]);
+        let stands = stands_of(&layout.rooms[cells[0]]);
+        if plan.is_none() && stands.is_empty() {
             continue;
-        };
+        }
         let not_plain = |walls: &mut RoomWalls, cell: usize| {
             let room = &layout.rooms[cell];
             let boxes = walls.boxes_at(room, 0.0).into_iter();
@@ -709,175 +917,29 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
                 })
         };
         // Her own pieces in one cell leave its others to be furnished (ADR 0248).
-        let cells: Vec<usize> = cells
-            .into_iter()
-            .filter(|&cell| !not_plain(&mut walls, cell))
+        let plain: Vec<usize> = cells
+            .iter()
+            .copied()
+            .filter(|&cell| plan.is_some() && !not_plain(&mut walls, cell))
             .collect();
-        if cells.is_empty() {
-            continue;
-        }
+        let cells = if stands.is_empty() { &plain } else { &cells };
         let mut fitters: Vec<Fitter> = cells
             .iter()
             .map(|&cell| Fitter::new(layout, &mut walls, cell, body, &leaves))
             .collect();
-        let areas = cells.iter().map(|&cell| layout.rooms[cell].area.get_area());
-        let floor: f64 = areas.sum();
-        let mut in_the_middle = None;
-        let specs: Vec<Spec> = match plan {
-            Plan::Along(specs) => specs.to_vec(),
-            Plan::Store => vec![RACK.to_each(STORE_TO_A_RACK, STORE_RACKS)],
-            Plan::Bar { pantry } => {
-                let served = fitters.iter_mut().any(|fitter| fitter.bar(&mut walls));
-                let mut specs = Vec::new();
-                if !served {
-                    specs.extend([COUNTER.up_to(1), RACK]);
-                }
-                if pantry {
-                    let counters = COUNTER.to_each(BAR_TO_A_COUNTER, LARGE_PANTRY_COUNTERS);
-                    for fitter in &mut fitters {
-                        let most = counters.share_of(fitter.room.area.get_area());
-                        fitter.place_up_to(&mut walls, COUNTER.up_to(most));
-                    }
-                    specs.extend([SINK, RACK.up_to(PANTRY_RACKS)]);
-                }
-                specs
-            }
-            Plan::Quarters => {
-                let mut left = Vec::new();
-                for fitter in &mut fitters {
-                    let most = BUNK.share_of(fitter.room.area.get_area());
-                    left.push(most - fitter.place_up_to(&mut walls, BUNK.up_to(most)));
-                }
-                for (index, left) in left.into_iter().enumerate() {
-                    if floor >= DORMITORY {
-                        let others = standing_but(&fitters, index);
-                        fitters[index].rows(&mut walls, left, &others);
-                    }
-                }
-                if fitters.iter().all(|fitter| fitter.placed.is_empty()) {
-                    cut_short(&mut fitters, &mut walls, BUNK);
-                }
-                Vec::new()
-            }
-            Plan::Hospital => vec![COT, BASIN, SHELVES.up_to(1)],
-            Plan::Promenade => {
-                for fitter in &mut fitters {
-                    let long = fitter.room.area.size.x.max(fitter.room.area.size.y);
-                    fitter.groups(&mut walls, TEA_TABLE, (long / DECK_TO_A_TABLE) as usize);
-                }
-                Vec::new()
-            }
-            Plan::Mess => {
-                for fitter in &mut fitters {
-                    fitter.messes(&mut walls);
-                }
-                Vec::new()
-            }
-            Plan::Sleeping { berths, desk } => {
-                let mut specs = vec![Spec {
-                    most: berths,
-                    ..BERTH
-                }];
-                specs.extend(desk.then_some(DESK));
-                specs
-            }
-            Plan::Bathroom => {
-                let bathed = fitters.iter_mut().any(|fitter| fitter.bathroom(&mut walls));
-                if !bathed {
-                    let _ = fitters
-                        .iter_mut()
-                        .any(|fitter| fitter.place_up_to(&mut walls, BASIN) == 1);
-                }
-                Vec::new()
-            }
-            Plan::Lavatory => {
-                let closets = (floor / LAVATORY_TO_A_CLOSET) as usize;
-                let basins = (floor / LAVATORY_TO_A_BASIN) as usize;
-                vec![
-                    CLOSET.up_to(closets.clamp(CLOSET.most, 10)),
-                    BASIN.up_to(basins.clamp(2, 5)),
-                ]
-            }
-            Plan::WashPlace => vec![BASIN.up_to(6)],
-            Plan::Linen => vec![SHELVES],
-            Plan::Hall { plain, tables } => {
-                let seat = if plain { WALL_BENCH } else { SETTEE };
-                for fitter in &mut fitters {
-                    let most = fitter.hall_seats();
-                    fitter.place_up_to(&mut walls, seat.up_to(most).apart(HALL_APART));
-                    if tables {
-                        let count = fitter.room.area.get_area() / SPACE_TO_A_TABLE;
-                        fitter.groups(&mut walls, LONG_TABLE, count as usize);
-                    }
-                }
-                Vec::new()
-            }
-            Plan::Sitting(group) => {
-                in_the_middle = Some(group);
-                vec![SETTEE, DESK]
-            }
-            Plan::Pantry => {
-                let by_floor = (floor / PANTRY_TO_A_COUNTER) as usize;
-                let most = by_floor.clamp(PANTRY_COUNTERS, LARGE_PANTRY_COUNTERS);
-                vec![COUNTER.up_to(most), SINK]
-            }
-            Plan::Bakery => vec![OVEN, COUNTER],
-            Plan::Galley => {
-                for fitter in &mut fitters {
-                    fitter.islands(&mut walls);
-                }
-                vec![
-                    RANGE.to_each(GALLEY_TO_A_RANGE, GALLEY_RANGES),
-                    COUNTER.to_each(GALLEY_TO_A_COUNTER, GALLEY_COUNTERS),
-                    SINK,
-                ]
-            }
-            Plan::Gymnasium => {
-                for fitter in &mut fitters {
-                    fitter.machines(&mut walls);
-                }
-                Vec::new()
-            }
-            Plan::Barber => vec![BARBERS_BASIN, SETTEE],
-            Plan::Surgery => vec![BERTH, DESK, BASIN, SHELVES.up_to(1)],
-            Plan::Office { money } => {
-                let most = if floor >= LARGE_OFFICE { 2 } else { 1 };
-                let mut specs = vec![DESK.up_to(most).apart(OFFICE_APART)];
-                specs.extend(money.then_some(SAFE));
-                specs
-            }
-            Plan::Turkish(Turkish::Cooling) => {
-                let couches = SETTEE.to_each(COOLING_TO_A_COUCH, COUCHES);
-                vec![couches.apart(BATHERS_APART), ARMCHAIR]
-            }
-            Plan::Turkish(Turkish::Hot) => {
-                let chairs = ARMCHAIR.to_each(HOT_TO_A_CHAIR, HOT_CHAIRS);
-                vec![chairs.apart(BATHERS_APART)]
-            }
-            Plan::Turkish(Turkish::Steam) => vec![WALL_BENCH],
-            Plan::Turkish(Turkish::Shampooing) => vec![BERTH, BASIN],
-        };
-        for spec in specs {
-            let most = spec.share_of(floor);
-            let closets = spec.kind == FurnitureKind::WaterCloset;
-            let mut left = most;
-            for fitter in &mut fitters {
-                left -= if closets {
-                    fitter.closets(&mut walls, left)
-                } else {
-                    fitter.place_up_to(&mut walls, spec.up_to(left))
-                };
-            }
-            if left == most && !closets {
-                cut_short(&mut fitters, &mut walls, spec);
-            }
+        if plan.is_none() {
+            as_one_floor(&mut fitters, &mut walls);
         }
-        if let Some(group) = in_the_middle {
-            let _ = fitters
-                .iter_mut()
-                .any(|fitter| fitter.groups(&mut walls, group, 1) == 1);
+        for &(stand, about) in stands {
+            stand_in(&mut fitters, &mut walls, panes, stand, about);
         }
-        for fitter in fitters {
+        let (mut fitters, others): (Vec<Fitter>, Vec<Fitter>) = fitters
+            .into_iter()
+            .partition(|fitter| plain.contains(&fitter.index));
+        if let Some(plan) = plan.filter(|_| !fitters.is_empty()) {
+            follow(plan, &mut fitters, &mut walls);
+        }
+        for fitter in others.into_iter().chain(fitters) {
             let settled = fitter
                 .settled(&[])
                 .expect("each piece left its bonus a place");
@@ -892,6 +954,216 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
         }
     }
     (made, moved)
+}
+
+/// A hall's cells reckoned together: the way round a piece in one may lead through the next.
+fn as_one_floor(fitters: &mut [Fitter], walls: &mut RoomWalls) {
+    let cells = fitters.iter().map(|fitter| fitter.room.area);
+    let Some(hall) = cells.reduce(|all, cell| all.merge(cell)) else {
+        return;
+    };
+    let stairs = fitters.iter().flat_map(|fitter| fitter.stairs.clone());
+    let stairs: Vec<Rect2> = stairs.collect();
+    let seeds: Vec<Vec<Vec2>> = fitters.iter().map(|fitter| fitter.seeds.clone()).collect();
+    for (cell, fitter) in fitters.iter_mut().enumerate() {
+        // Its own come first: a way's seed is found by the way's place among them.
+        let mut all = seeds[cell].clone();
+        let others = seeds.iter().enumerate().filter(|&(at, _)| at != cell);
+        all.extend(others.flat_map(|(_, seeds)| seeds));
+        let floor = fitter.room.floor_height;
+        fitter.grid = Grid::new(
+            fitter.layout,
+            walls,
+            (hall, floor),
+            fitter.body,
+            &stairs,
+            &all,
+        );
+    }
+}
+
+/// A hall's piece, in the cell of it nearest to where it stands that has room for it.
+fn stand_in(
+    fitters: &mut [Fitter],
+    walls: &mut RoomWalls,
+    panes: &[Pane],
+    stand: Stand,
+    about: About,
+) -> bool {
+    let cells: Vec<Rect2> = fitters.iter().map(|fitter| fitter.room.area).collect();
+    let hall = cells.iter().fold(cells[0], |all, &cell| all.merge(cell));
+    let at = hall.position + Vec2::new(hall.size.x * about.0, hall.size.y * about.1);
+    let off = |cell: usize| (at.clamp(cells[cell].position, cells[cell].end()) - at).length();
+    let mut nearest: Vec<usize> = (0..cells.len()).collect();
+    nearest.sort_by(|&a, &b| off(a).total_cmp(&off(b)));
+    nearest.into_iter().any(|cell| {
+        fitters[cell].beside = standing_but(fitters, cell);
+        match stand {
+            Stand::Wall(spec) => fitters[cell].stand_by(walls, panes, &spec, at),
+            Stand::Free(group) => fitters[cell].group(walls, &group, at),
+        }
+    })
+}
+
+/// A plain room furnished to its plan.
+fn follow(plan: Plan, fitters: &mut [Fitter], walls: &mut RoomWalls) {
+    let areas = fitters.iter().map(|fitter| fitter.room.area.get_area());
+    let floor: f64 = areas.sum();
+    let mut in_the_middle = None;
+    let specs: Vec<Spec> = match plan {
+        Plan::Along(specs) => specs.to_vec(),
+        Plan::Store => vec![RACK.to_each(STORE_TO_A_RACK, STORE_RACKS)],
+        Plan::Bar { pantry } => {
+            let served = fitters.iter_mut().any(|fitter| fitter.bar(walls));
+            let mut specs = Vec::new();
+            if !served {
+                specs.extend([COUNTER.up_to(1), RACK]);
+            }
+            if pantry {
+                let counters = COUNTER.to_each(BAR_TO_A_COUNTER, LARGE_PANTRY_COUNTERS);
+                for fitter in fitters.iter_mut() {
+                    let most = counters.share_of(fitter.room.area.get_area());
+                    fitter.place_up_to(walls, COUNTER.up_to(most));
+                }
+                specs.extend([SINK, RACK.up_to(PANTRY_RACKS)]);
+            }
+            specs
+        }
+        Plan::Quarters => {
+            let mut left = Vec::new();
+            for fitter in fitters.iter_mut() {
+                let most = BUNK.share_of(fitter.room.area.get_area());
+                left.push(most - fitter.place_up_to(walls, BUNK.up_to(most)));
+            }
+            for (index, left) in left.into_iter().enumerate() {
+                if floor >= DORMITORY {
+                    let others = standing_but(fitters, index);
+                    fitters[index].rows(walls, left, &others);
+                }
+            }
+            if fitters.iter().all(|fitter| fitter.placed.is_empty()) {
+                cut_short(fitters, walls, BUNK);
+            }
+            Vec::new()
+        }
+        Plan::Hospital => vec![COT, BASIN, SHELVES.up_to(1)],
+        Plan::Promenade => {
+            for fitter in fitters.iter_mut() {
+                let long = fitter.room.area.size.x.max(fitter.room.area.size.y);
+                fitter.groups(walls, TEA_TABLE, (long / DECK_TO_A_TABLE) as usize);
+            }
+            Vec::new()
+        }
+        Plan::Mess => {
+            for fitter in fitters.iter_mut() {
+                fitter.messes(walls);
+            }
+            Vec::new()
+        }
+        Plan::Sleeping { berths, desk } => {
+            let mut specs = vec![Spec {
+                most: berths,
+                ..BERTH
+            }];
+            specs.extend(desk.then_some(DESK));
+            specs
+        }
+        Plan::Bathroom => {
+            let bathed = fitters.iter_mut().any(|fitter| fitter.bathroom(walls));
+            if !bathed {
+                let _ = fitters
+                    .iter_mut()
+                    .any(|fitter| fitter.place_up_to(walls, BASIN) == 1);
+            }
+            Vec::new()
+        }
+        Plan::Lavatory => {
+            let closets = (floor / LAVATORY_TO_A_CLOSET) as usize;
+            let basins = (floor / LAVATORY_TO_A_BASIN) as usize;
+            vec![
+                CLOSET.up_to(closets.clamp(CLOSET.most, 10)),
+                BASIN.up_to(basins.clamp(2, 5)),
+            ]
+        }
+        Plan::WashPlace => vec![BASIN.up_to(6)],
+        Plan::Linen => vec![SHELVES],
+        Plan::Hall { plain, tables } => {
+            let seat = if plain { WALL_BENCH } else { SETTEE };
+            for fitter in fitters.iter_mut() {
+                let most = fitter.hall_seats();
+                fitter.place_up_to(walls, seat.up_to(most).apart(HALL_APART));
+                if tables {
+                    let count = fitter.room.area.get_area() / SPACE_TO_A_TABLE;
+                    fitter.groups(walls, LONG_TABLE, count as usize);
+                }
+            }
+            Vec::new()
+        }
+        Plan::Sitting(group) => {
+            in_the_middle = Some(group);
+            vec![SETTEE.cut_to(SHORT_SETTEE), DESK]
+        }
+        Plan::Pantry => {
+            let by_floor = (floor / PANTRY_TO_A_COUNTER) as usize;
+            let most = by_floor.clamp(PANTRY_COUNTERS, LARGE_PANTRY_COUNTERS);
+            vec![COUNTER.up_to(most), SINK]
+        }
+        Plan::Bakery => vec![OVEN, COUNTER],
+        Plan::Galley => {
+            for fitter in fitters.iter_mut() {
+                fitter.islands(walls);
+            }
+            vec![
+                RANGE.to_each(GALLEY_TO_A_RANGE, GALLEY_RANGES),
+                COUNTER.to_each(GALLEY_TO_A_COUNTER, GALLEY_COUNTERS),
+                SINK,
+            ]
+        }
+        Plan::Gymnasium => {
+            for fitter in fitters.iter_mut() {
+                fitter.machines(walls);
+            }
+            Vec::new()
+        }
+        Plan::Barber => vec![BARBERS_BASIN, SETTEE],
+        Plan::Surgery => vec![BERTH, DESK, BASIN, SHELVES.up_to(1)],
+        Plan::Office { money } => {
+            let most = if floor >= LARGE_OFFICE { 2 } else { 1 };
+            let mut specs = vec![DESK.up_to(most).apart(OFFICE_APART)];
+            specs.extend(money.then_some(SAFE));
+            specs
+        }
+        Plan::Turkish(Turkish::Cooling) => {
+            let couches = SETTEE.to_each(COOLING_TO_A_COUCH, COUCHES);
+            vec![couches.apart(BATHERS_APART), ARMCHAIR]
+        }
+        Plan::Turkish(Turkish::Hot) => {
+            let chairs = ARMCHAIR.to_each(HOT_TO_A_CHAIR, HOT_CHAIRS);
+            vec![chairs.apart(BATHERS_APART)]
+        }
+        Plan::Turkish(Turkish::Steam) => vec![WALL_BENCH],
+        Plan::Turkish(Turkish::Shampooing) => vec![BERTH, BASIN],
+    };
+    for spec in specs {
+        let most = spec.share_of(floor);
+        let closets = spec.kind == FurnitureKind::WaterCloset;
+        let mut left = most;
+        for fitter in fitters.iter_mut() {
+            left -= if closets {
+                fitter.closets(walls, left)
+            } else {
+                fitter.place_up_to(walls, spec.up_to(left))
+            };
+        }
+        if left == most && !closets {
+            cut_short(fitters, walls, spec);
+        }
+    }
+    if let Some(group) = in_the_middle {
+        let _ = fitters
+            .iter_mut()
+            .any(|fitter| fitter.groups(walls, group, 1) == 1);
+    }
 }
 
 /// What stands in a room's other cells.
@@ -1197,6 +1469,8 @@ impl Way {
 struct Fitter<'a> {
     layout: &'a Arc<ShipLayout>,
     room: &'a ShipRoom,
+    /// Of its room in her layout.
+    index: usize,
     body: Body,
     runs: Vec<Wall>,
     ways: Vec<Way>,
@@ -1208,8 +1482,14 @@ struct Fitter<'a> {
     bonuses: Vec<(usize, Vec2)>,
     /// Her stairs up from its floor or down through it.
     stairs: Vec<Rect2>,
+    /// Her props on its floor: a saloon's tables and chairs.
+    props: Vec<Rect2>,
+    /// Where a body comes in, spawns or steps off a stair, its ways first.
+    seeds: Vec<Vec2>,
     grid: Grid,
     placed: Vec<Placed>,
+    /// What stands in its hall's other cells.
+    beside: Vec<Rect2>,
 }
 
 impl<'a> Fitter<'a> {
@@ -1287,30 +1567,44 @@ impl<'a> Fitter<'a> {
         seeds.extend(spots.iter().copied().filter(|&at| room.area.has_point(at)));
         let stairs = stairs_on(layout, room, body);
         seeds.extend(stairs.iter().flat_map(|stair| stair.ends.iter().copied()));
-        let grid = Grid::new(layout, walls, room, body, &stairs, &seeds);
+        let stairs: Vec<Rect2> = stairs.into_iter().map(|stair| stair.area).collect();
+        let floor = (room.area, room.floor_height);
+        let grid = Grid::new(layout, walls, floor, body, &stairs, &seeds);
+        let standing = layout.props.iter().filter(|prop| on_floor(prop.pos.y));
+        let props = standing
+            .map(|prop| {
+                let half = prop.half + Vec2::new(prop.radius, prop.radius);
+                Rect2::new(plan(&prop.pos) - half, half * 2.0)
+            })
+            .filter(|prop| prop.intersects(room.area, false))
+            .collect();
         Fitter {
             layout,
             room,
+            index,
             body,
             runs,
             ways,
             doors,
             spots,
             bonuses,
-            stairs: stairs.into_iter().map(|stair| stair.area).collect(),
+            stairs,
+            props,
+            seeds,
             grid,
             placed: Vec::new(),
+            beside: Vec::new(),
         }
+    }
+
+    fn standing(&self) -> impl Iterator<Item = Rect2> + '_ {
+        let placed = self.placed.iter().map(|piece| piece.blocker.area);
+        placed.chain(self.beside.iter().copied())
     }
 
     /// Where each of its bonuses lies with its pieces and `more` standing; None with no floor left.
     fn settled(&self, more: &[Rect2]) -> Option<Vec<(usize, Vec2)>> {
-        let pieces: Vec<Rect2> = self
-            .placed
-            .iter()
-            .map(|piece| piece.blocker.area)
-            .chain(more.iter().copied())
-            .collect();
+        let pieces: Vec<Rect2> = self.standing().chain(more.iter().copied()).collect();
         let covers = |at: Vec2, by: f64| pieces.iter().any(|piece| piece.grow(by).has_point(at));
         let radius = self.body.radius;
         if !self.bonuses.iter().any(|&(_, at)| covers(at, radius)) {
@@ -1483,7 +1777,7 @@ impl<'a> Fitter<'a> {
         let beyond = desk.wall.rect(low, high, far, far + seat.clear);
         let room = self.room.area.grow(room_walls::SLIVER);
         let floor = self.room.floor_height;
-        let kept = self.bare(walls, area, STEP)
+        let kept = self.bare(walls, area, STEP, false)
             && (seat.clear == 0.0
                 || room.encloses(beyond)
                     && walls.clear(beyond, floor + self.body.shin, floor + self.body.head))
@@ -1491,9 +1785,10 @@ impl<'a> Fitter<'a> {
         kept.then_some(area)
     }
 
-    /// Whether an area is bare floor: off her ways, doors, spawns and stairs, `apart` from its pieces.
-    fn bare(&self, walls: &mut RoomWalls, area: Rect2, apart: f64) -> bool {
+    /// Whether an area is bare floor; to a hall's piece, where its cells meet is no way through it.
+    fn bare(&self, walls: &mut RoomWalls, area: Rect2, apart: f64, hall: bool) -> bool {
         let floor = self.room.floor_height;
+        let mut ways = self.ways.iter().filter(|way| way.door || !hall);
         let hair = area.grow(AS_WRITTEN);
         let round = area.grow(self.body.radius);
         let taken = |other: &Placed| {
@@ -1506,11 +1801,12 @@ impl<'a> Fitter<'a> {
         };
         let crosses = |other: &Rect2| other.intersects(area, false);
         self.room.area.encloses(area)
-            && !self.ways.iter().any(|way| way.lane.intersects(hair, false))
+            && !ways.any(|way| way.lane.intersects(hair, false))
             && !self.doors.iter().any(|door| door.intersects(hair, false))
             && !self.spots.iter().any(|&at| round.has_point(at))
             && !self.placed.iter().any(taken)
             && !self.stairs.iter().any(crosses)
+            && !self.props.iter().any(crosses)
             && walls.clear(area, floor, floor + HEADROOM)
             && floored(self.layout, area, floor)
     }
@@ -1518,11 +1814,8 @@ impl<'a> Fitter<'a> {
     /// Whether its ways still lead through and its bonuses have a place, `pieces` standing too.
     fn leaves_ways(&self, pieces: &[Rect2]) -> bool {
         let walker = self.body.walker;
-        let placed = self.placed.iter().map(|other| other.blocker.area);
-        let grown: Vec<Rect2> = placed
-            .chain(pieces.iter().copied())
-            .map(|at| at.grow(walker))
-            .collect();
+        let standing = self.standing().chain(pieces.iter().copied());
+        let grown: Vec<Rect2> = standing.map(|at| at.grow(walker)).collect();
         self.grid.keeps_ways(&grown, &[], &self.stood_at()) && self.settled(pieces).is_some()
     }
 
@@ -1615,6 +1908,7 @@ impl<'a> Fitter<'a> {
 
     /// A table and its seats as near a place as they stand clear of all else.
     fn group(&mut self, walls: &mut RoomWalls, group: &Group, near: Vec2) -> bool {
+        let hall = group.off_pieces > 0.0;
         let steps = (GROUP_REACH / GROUP_STEP) as i32;
         let mut offs: Vec<Vec2> = (-steps..=steps)
             .flat_map(|x| (-steps..=steps).map(move |z| Vec2::new(x as f64, z as f64) * GROUP_STEP))
@@ -1626,12 +1920,13 @@ impl<'a> Fitter<'a> {
                 .then(a.x.total_cmp(&b.x))
                 .then(a.y.total_cmp(&b.y))
         });
-        let along_x = self.room.area.size.x >= self.room.area.size.y;
+        let ways = group.ways(self.room.area.size.x >= self.room.area.size.y);
         for off in offs {
-            for along_x in [along_x, !along_x] {
-                let laid = group.laid(near + off, along_x);
+            for &way in &ways {
+                let laid = group.laid(near + off, way);
                 let apart = group.table.apart;
-                if !laid.iter().all(|&area| self.bare(walls, area, apart))
+                if !laid.iter().all(|&area| self.bare(walls, area, apart, hall))
+                    || !self.stands_off(walls, group, &laid)
                     || !self.leaves_ways(&laid)
                 {
                     continue;
@@ -1639,6 +1934,72 @@ impl<'a> Fitter<'a> {
                 self.place(group.table.kind, laid[0], group.table.high, apart, None);
                 for &seat in &laid[1..] {
                     self.place(group.seat.kind, seat, group.seat.high, STEP, None);
+                }
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Whether all of a group keeps as far off her own pieces and her walls as it is to.
+    fn stands_off(&self, walls: &mut RoomWalls, group: &Group, laid: &[Rect2]) -> bool {
+        let floor = self.room.floor_height;
+        let whole = laid.iter().fold(laid[0], |all, &area| all.merge(area));
+        let tall = |blocker: &ShipBlocker| blocker.top > floor + HEADROOM - room_walls::SLIVER;
+        let low = |blocker: &ShipBlocker| !tall(blocker);
+        let (near, round) = (whole.grow(group.off_pieces), whole.grow(group.off_walls));
+        let beside = |other: &Rect2| other.intersects(near, false);
+        let to = floor + HEADROOM;
+        (group.off_pieces == 0.0
+            || (!self.props.iter().chain(&self.beside).any(beside)
+                && walls.clear_but(near, floor, to, &tall)))
+            && (group.off_walls == 0.0 || walls.clear_but(round, floor, to, &low))
+    }
+
+    /// A piece on the nearest wall to `at` with room for it there, clear of its windows.
+    fn stand_by(&mut self, walls: &mut RoomWalls, panes: &[Pane], spec: &Spec, at: Vec2) -> bool {
+        let floor = self.room.floor_height;
+        let fireplace = spec.kind == FurnitureKind::Fireplace;
+        let tall = if fireplace { OVERMANTEL } else { spec.high };
+        let steps = (HALL_REACH / STEP) as i32;
+        let mut spots: Vec<Spot> = Vec::new();
+        for wall in self.runs.clone() {
+            let middle = if wall.along_x() { at.x } else { at.y };
+            let first = middle - spec.long * 0.5;
+            let spot = |step: i32| self.spot(wall, first + f64::from(step) * STEP, spec);
+            let fits = |spot: &Spot| {
+                spot.from >= wall.from && spot.from + spec.long <= wall.to + room_walls::SLIVER
+            };
+            spots.extend((-steps..=steps).map(spot).filter(fits));
+        }
+        let off = |spot: &Spot| spot.area.get_center().distance_to(at);
+        spots.retain(|spot| off(spot) < HALL_REACH);
+        spots.sort_by(|a, b| off(a).total_cmp(&off(b)));
+        let glazed = |spot: &Spot| {
+            let middle = spot.from + spec.long * 0.5;
+            panes.iter().any(|pane| {
+                (pane.room, pane.side) == (self.index, spot.wall.side)
+                    && (pane.along - middle).abs() < (pane.wide + spec.long) * 0.5 + STEP
+                    && pane.centre.y - pane.high * 0.5 < floor + tall
+            })
+        };
+        spots.retain(|spot| !glazed(spot));
+        for spot in spots {
+            let headed = !fireplace || {
+                let middle = spot.area.get_center();
+                walls.deckhead(self.room, middle.x, middle.y) > floor + OVERMANTEL
+                    && walls.clear(spot.area, floor, floor + OVERMANTEL)
+            };
+            if headed && self.room_at(walls, &spot, spec) {
+                let seat = spec
+                    .seat
+                    .map(|seat| (seat, self.seat(walls, &spot, spec, seat)));
+                if matches!(seat, Some((_, None))) {
+                    continue;
+                }
+                self.place(spec.kind, spot.area, spec.high, spec.apart, Some(spot.lane));
+                if let Some((seat, Some(area))) = seat {
+                    self.place(seat.kind, area, seat.high, STEP, None);
                 }
                 return true;
             }
@@ -1749,18 +2110,7 @@ impl<'a> Fitter<'a> {
         for wall in runs {
             let mut from = wall.from;
             while from + spec.long <= wall.to + room_walls::SLIVER {
-                let to = from + spec.long;
-                let spot = Spot {
-                    area: wall.rect(from, to, 0.0, spec.deep),
-                    lane: wall.rect(
-                        from,
-                        to,
-                        spec.deep,
-                        spec.deep + spec.front.unwrap_or(self.body.lane),
-                    ),
-                    wall,
-                    from,
-                };
+                let spot = self.spot(wall, from, spec);
                 let sat = |fitter: &mut Self, walls: &mut RoomWalls| {
                     spec.seat
                         .is_some_and(|seat| fitter.seat(walls, &spot, spec, seat).is_some())
@@ -1772,6 +2122,17 @@ impl<'a> Fitter<'a> {
             }
         }
         None
+    }
+
+    fn spot(&self, wall: Wall, from: f64, spec: &Spec) -> Spot {
+        let to = from + spec.long;
+        let lane = spec.deep + spec.front.unwrap_or(self.body.lane);
+        Spot {
+            area: wall.rect(from, to, 0.0, spec.deep),
+            lane: wall.rect(from, to, spec.deep, lane),
+            wall,
+            from,
+        }
     }
 
     fn room_at(&mut self, walls: &mut RoomWalls, spot: &Spot, spec: &Spec) -> bool {
@@ -1799,6 +2160,10 @@ impl<'a> Fitter<'a> {
                 .spots
                 .iter()
                 .any(|&at| area.grow(self.body.radius).has_point(at))
+            || self
+                .props
+                .iter()
+                .any(|prop| prop.intersects(area, false) || prop.intersects(ahead, false))
         {
             return false;
         }
@@ -1834,12 +2199,8 @@ impl<'a> Fitter<'a> {
             return false;
         }
         let walker = self.body.walker;
-        let mut grown: Vec<Rect2> = self
-            .placed
-            .iter()
-            .map(|other| other.blocker.area.grow(walker))
-            .collect();
-        grown.push(area.grow(walker));
+        let standing = self.standing().chain([area]);
+        let grown: Vec<Rect2> = standing.map(|at| at.grow(walker)).collect();
         let faced: Vec<(usize, usize)> = self
             .ways
             .iter()
@@ -2016,22 +2377,20 @@ impl Grid {
     fn new(
         layout: &ShipLayout,
         walls: &mut RoomWalls,
-        room: &ShipRoom,
+        (area, floor): (Rect2, f64),
         body: Body,
-        stairs: &[Stair],
+        stairs: &[Rect2],
         seeds: &[Vec2],
     ) -> Grid {
-        let area = room.area;
         let columns = ((area.size.x / CELL).ceil() as usize).max(1);
         let rows = ((area.size.y / CELL).ceil() as usize).max(1);
-        let floor = room.floor_height;
         let standing: Vec<Rect2> = walls
             .near(area)
             .into_iter()
             .map(|index| &layout.blockers[index])
             .filter(|blocker| blocker.bottom < floor + body.head && blocker.top > floor + body.shin)
             .map(|blocker| room_walls::plan_of(blocker).grow(body.walker))
-            .chain(stairs.iter().map(|stair| stair.area.grow(body.walker)))
+            .chain(stairs.iter().map(|stair| stair.grow(body.walker)))
             .collect();
         let mut grid = Grid {
             origin: area.position,

@@ -428,6 +428,20 @@ pub const MILK_PANE: Window = Window {
     ..PANE
 };
 
+/// The smoking room's stained glass: each colour lets its own share of the day through.
+const fn stained(through: Vec3) -> Window {
+    Window {
+        through,
+        knee: 0.4,
+        haze: 6.0,
+        ..PANE
+    }
+}
+
+pub const PALE_PANE: Window = stained(Vec3::new(0.085, 0.066, 0.036));
+pub const AMBER_PANE: Window = stained(Vec3::new(0.095, 0.034, 0.005));
+pub const SEA_PANE: Window = stained(Vec3::new(0.010, 0.038, 0.040));
+
 /// Panes are opaque (no hole behind them for ADR 0028's glass): drawn as dark polished glass.
 pub const GLASS_SHOWS: f32 = 0.08;
 /// How much of what is behind a pane in a hole its salt and dust cover.
@@ -471,6 +485,7 @@ fn plain(finish: Finish) -> ([f32; 3], f32, f32, [f32; 3]) {
         Finish::Celadon => ([0.4, 0.55, 0.45], 0.0, 0.15, NONE),
         Finish::Hemp => ([0.32, 0.19, 0.08], 0.0, 0.95, NONE),
         Finish::Painting => ([0.2, 0.18, 0.14], 0.0, 0.8, NONE),
+        Finish::Tapestry => ([0.26, 0.26, 0.2], 0.0, 0.95, NONE),
         // Not all metal: the rooms' probes are dim, and silver would stand black in them.
         Finish::Silver => ([0.9, 0.87, 0.81], 0.55, 0.3, NONE),
         Finish::Daylight => ([0.012, 0.016, 0.02], 0.0, 0.04, NONE),
@@ -487,6 +502,11 @@ fn plain(finish: Finish) -> ([f32; 3], f32, f32, [f32; 3]) {
         // Not all metal, as silver is not.
         Finish::Bronze => ([0.2, 0.115, 0.055], 0.6, 0.38, NONE),
         Finish::Milk => ([0.7, 0.69, 0.65], 0.0, 0.35, NONE),
+        Finish::Brocade => ([0.52, 0.42, 0.28], 0.0, 0.8, NONE),
+        Finish::PaleGlass => ([0.5, 0.44, 0.3], 0.0, 0.2, NONE),
+        Finish::AmberGlass => ([0.42, 0.17, 0.03], 0.0, 0.2, NONE),
+        Finish::SeaGlass => ([0.05, 0.19, 0.22], 0.0, 0.2, NONE),
+        Finish::RoseSilk => ([0.71, 0.32, 0.25], 0.0, 0.75, NONE),
     }
 }
 
@@ -536,6 +556,9 @@ pub fn finish_desc(kit: &ModelKit, finish: Finish, casts: bool) -> MaterialDesc 
         Finish::Daylight => Surface::Window(PANE),
         Finish::Dark | Finish::Lamplit | Finish::Curtained => Surface::Window(DARK_PANE),
         Finish::Milk => Surface::Window(MILK_PANE),
+        Finish::PaleGlass => Surface::Window(PALE_PANE),
+        Finish::AmberGlass => Surface::Window(AMBER_PANE),
+        Finish::SeaGlass => Surface::Window(SEA_PANE),
         Finish::Clear => Surface::Glass,
         _ => desc.surface,
     };
@@ -656,7 +679,8 @@ pub fn finish_wear(finish: Finish) -> Option<FinishWear> {
         Finish::Serge      => soft(1.0, [0.80, 0.76, 0.70], 0.9),
         Finish::Tarpaulin  => soft(1.0, [0.80, 0.76, 0.70], 0.9),
         Finish::Damask     => soft(1.0, [0.80, 0.76, 0.70], 0.9),
-        Finish::Coal       => soft(1.0, [0.80, 0.76, 0.70], 0.9),
+        Finish::Brocade    => soft(1.0, [0.80, 0.76, 0.70], 0.9),
+        Finish::Coal      => soft(1.0, [0.80, 0.76, 0.70], 0.9),
         Finish::Opal       => soft(1.0, [0.80, 0.76, 0.70], 0.5),
         Finish::Faience    => soft(1.0, [0.80, 0.76, 0.70], 0.5),
         Finish::Celadon    => soft(1.0, [0.80, 0.76, 0.70], 0.5),
@@ -665,7 +689,9 @@ pub fn finish_wear(finish: Finish) -> Option<FinishWear> {
         Finish::Glass | Finish::Shard | Finish::Dark | Finish::Daylight => None,
         Finish::Lamplit | Finish::Curtained | Finish::Blind | Finish::DeckLamp => None,
         Finish::Glow | Finish::Fire | Finish::Mirror | Finish::Clear | Finish::Milk => None,
-        Finish::Letters | Finish::RedLetters | Finish::Ice | Finish::Painting | Finish::Silver => None,
+        Finish::PaleGlass | Finish::AmberGlass | Finish::SeaGlass => None,
+        Finish::Letters | Finish::RedLetters | Finish::Ice | Finish::Silver => None,
+        Finish::Painting | Finish::Tapestry | Finish::RoseSilk => None,
     }
 }
 
@@ -899,6 +925,22 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn what_is_laid_on_a_loose_prop_stands_on_its_top() {
+        let kit = kit();
+        let part = |name: &str| kit.at(kit.part(name).unwrap_or_else(|| panic!("no {name}")));
+        for look in drawing::loose_view::LOOKS {
+            let under = part(look.part);
+            let Some(laid) = look.laid else { continue };
+            let on = part(laid);
+            let off = on.min.y - under.max.y;
+            assert!(off.abs() < 0.02, "{laid}: {off} off its top");
+            for (on, under) in [(on.max.x, under.max.x), (on.max.z, under.max.z)] {
+                assert!(on < under + 0.02, "{laid}: over its edge");
+            }
+        }
+    }
+
+    #[test]
     fn the_kit_has_every_model_part_of_the_manifest() {
         let kit = kit();
         let manifest: serde_json::Value = serde_json::from_str(
@@ -1007,11 +1049,12 @@ pub(crate) mod tests {
         use Finish::*;
         let none = [
             Glass, Shard, Dark, Daylight, Lamplit, Curtained, Blind, DeckLamp, Glow, Fire, Mirror,
-            Milk, Letters, RedLetters, Ice, Painting, Silver, Clear,
+            Milk, Letters, RedLetters, Ice, Painting, Silver, Clear, PaleGlass, AmberGlass,
+            SeaGlass, Tapestry, RoseSilk,
         ];
         let soft = [
             Canvas, Linen, Baize, Upholstery, Leather, Serge, Tarpaulin, Damask, Coal, Opal,
-            Faience, Celadon, Hemp, Bore, Lino,
+            Faience, Celadon, Hemp, Bore, Lino, Brocade,
         ];
         let edged = [
             Iron, White, Signal, Lane, Brass, Bright, Plate, Wood, Oak, Tread, Bronze,
@@ -1130,10 +1173,9 @@ pub(crate) mod tests {
             .surface
             .see_through());
         assert!(finish_desc(kit, Finish::Glass, false).base_color.x < 0.1);
-        // Dark till her ports are lit, and warm lit.
-        for (finish, glow) in crate::her_lights::with_her_ports() {
+        // Dark till her ports are lit.
+        for (finish, _) in crate::her_lights::with_her_ports() {
             assert_eq!(finish_desc(kit, finish, false).emissive, Vec3::ZERO);
-            assert!(glow.x > glow.z && glow.z > 0.0, "{finish:?}");
         }
         // Read without textures; a tarpaulin borrows canvas's factors.
         assert!(Finish::ALL

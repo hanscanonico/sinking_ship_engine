@@ -22,7 +22,7 @@ fittings HullGear placements 3 quads 0 signs 0 panes 0 aeda5d99556847ad
 fittings MachineryFittings placements 99 quads 0 signs 0 panes 0 db8fff0bb6dd92ad
 fittings MooringFittings placements 20 quads 0 signs 0 panes 0 2b8cfd5aaca63b25
 fittings PortFittings placements 246 quads 0 signs 0 panes 0 64d81f8951a3a70f
-fittings ServiceFittings placements 32 quads 0 signs 0 panes 0 879000c9075b7ab0
+fittings ServiceFittings placements 32 quads 0 signs 0 panes 0 934f2e0126e6e324
 fittings StairFittings placements 340 quads 0 signs 0 panes 0 b0d733da061f9bfc
 fittings lit panes of cell 0016/PortFittings placements 41 quads 0 signs 0 panes 0 6264282d0ffe0eeb
 fittings lit panes of cell 0017/PortFittings placements 32 quads 0 signs 0 panes 0 1b4296c846f64c6d

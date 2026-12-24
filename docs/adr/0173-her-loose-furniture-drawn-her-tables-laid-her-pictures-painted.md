@@ -1,6 +1,6 @@
 # 0173 — Her loose furniture drawn, her tables laid, her pictures painted
 
-Status: accepted (2026-12-17)
+Status: accepted (2026-12-17); revised by 0428 (the restaurant's tables)
 
 Summary: Her loose furniture drawn, her tables laid, her pictures painted: the saloons' 590 loose tables and chairs and the fleet's cargo crates drawn where the match has them, china, silver and flowers on every table, eight seascapes painted from the game's own ships in gilt frames, a woven Axminster carpet
 

@@ -6,6 +6,7 @@ use crate::room_walls;
 use crate::ship_drawing;
 use crate::traced_lights;
 use glam::Vec3 as GVec3;
+use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
@@ -29,8 +30,14 @@ pub(crate) const STRAP_CLEAR: f32 = 0.45;
 /// For faces with no light of her data's; the window is the kit's frame at its own size.
 pub(crate) const WINDOW_UP: f64 = 1.44;
 pub(crate) const WINDOW_PITCH: f64 = 1.6;
-pub const WINDOW_END: f64 = 0.75;
+pub(crate) const WINDOW_END: f64 = 0.75;
+/// From a partition to the middle of the window beside it, at least.
+pub const PIER: f64 = 0.6;
 pub(crate) const WINDOW_WALL: f64 = 2.0;
+/// The room whose plates a window would spoil.
+const WINDOWLESS: &str = "darkroom";
+/// From a wall's outer face to the edge of the room it stands round, at most.
+const BACKED: f64 = 0.45;
 
 pub const ROOF_THICK: f32 = 0.05;
 pub(crate) const ROOF_OVER: f32 = 0.07;
@@ -180,20 +187,21 @@ pub fn straps(face: &Face, ports: &[f64]) -> Vec<f64> {
         .collect()
 }
 
-/// Only where her data sets no light (`lights`, `ports_in`'s); none on a casing or a low wall.
-pub fn windows(face: &Face, lights: &[f64]) -> Vec<f64> {
-    if !face.room || !lights.is_empty() || face.wall.top - face.wall.bottom < WINDOW_WALL {
+/// Where her data sets no light (`lit`, `ports_in`'s), each room's own: no partition cuts one.
+pub fn windows(face: &Face, lit: &[f64], lights: &PortLights) -> Vec<f64> {
+    if !face.room || !lit.is_empty() || face.wall.top - face.wall.bottom < WINDOW_WALL {
         return Vec::new();
     }
-    let room = face.to - face.from - 2.0 * WINDOW_END;
-    if room < 0.0 {
-        return Vec::new();
-    }
-    let count = (room / WINDOW_PITCH).floor() as usize + 1;
-    let first = (face.from + face.to) * 0.5 - (count - 1) as f64 * WINDOW_PITCH * 0.5;
-    (0..count)
-        .map(|index| first + index as f64 * WINDOW_PITCH)
-        .collect()
+    let rooms = lights.rooms_behind(face).into_iter();
+    rooms.flat_map(evenly).collect()
+}
+
+/// As many as stand `WINDOW_PITCH` apart, in the middle of a room's stretch of wall.
+fn evenly(stretch: Range<f64>) -> impl Iterator<Item = f64> {
+    let room = stretch.end - stretch.start - 2.0 * PIER;
+    let count = (room / WINDOW_PITCH).floor() + 1.0;
+    let first = (stretch.start + stretch.end - (count - 1.0) * WINDOW_PITCH) * 0.5;
+    (0..count as usize).map(move |index| first + index as f64 * WINDOW_PITCH)
 }
 
 /// Joins nothing, so the sinking never breaks it.
@@ -237,7 +245,7 @@ pub(crate) fn house_windows(
                 continue;
             }
             let lit = ports_in(&face, &lights);
-            for (count, along) in windows(&face, &lit).into_iter().enumerate() {
+            for (count, along) in windows(&face, &lit, &lights).into_iter().enumerate() {
                 let name = format!("house window {index} {} {count}", face.side);
                 made.push((window_opening(&face, along, name), index, face.along_x));
             }
@@ -302,11 +310,17 @@ pub fn ports(layout: &ShipLayout, opening: &ShipOpening) -> Vec<ShipOpening> {
 pub struct PortLights {
     across_x: Vec<Vec3>,
     across_z: Vec<Vec3>,
+    /// Every room's plan and floor: what a wall's windows are set out by.
+    rooms: Vec<(Rect2, f64)>,
 }
 
 impl PortLights {
     pub fn new(layout: &ShipLayout) -> PortLights {
-        let mut lights = PortLights::default();
+        let rooms = layout.rooms.iter().filter(|room| room.name != WINDOWLESS);
+        let mut lights = PortLights {
+            rooms: rooms.map(|room| (room.area, room.floor_height)).collect(),
+            ..PortLights::default()
+        };
         for opening in layout.structure.iter().flat_map(|s| &s.openings) {
             let porthole = opening.kind == OpeningKind::Porthole;
             if !porthole && opening.kind != OpeningKind::Window {
@@ -329,6 +343,27 @@ impl PortLights {
             }
         }
         lights
+    }
+
+    /// What of a face each room behind it takes, from its low end.
+    fn rooms_behind(&self, face: &Face) -> Vec<Range<f64>> {
+        let mut behind: Vec<Range<f64>> = (self.rooms.iter())
+            .filter(|(_, floor)| (floor - face.wall.bottom).abs() < 0.3)
+            .filter_map(|(area, _)| {
+                let (low, high) = (area.position, area.end());
+                let (across, along) = if face.along_x {
+                    ([low.y, high.y], low.x..high.x)
+                } else {
+                    ([low.x, high.x], low.y..high.y)
+                };
+                let side = across[usize::from(face.side > 0)];
+                let into = (face.plane - side) * f64::from(face.side);
+                let taken = along.start.max(face.from)..along.end.min(face.to);
+                ((-0.1..BACKED).contains(&into) && !taken.is_empty()).then_some(taken)
+            })
+            .collect();
+        behind.sort_by(|a, b| a.start.total_cmp(&b.start));
+        behind
     }
 
     /// `axis`: 0 her length's, 2 her breadth's.
@@ -408,7 +443,7 @@ pub fn trim(
             CAPPING_PROUD,
         );
         let mut lit = ports_in(face, lights);
-        lit.extend(windows(face, &lit));
+        lit.extend(windows(face, &lit, lights));
         if let (false, Some(indoors)) = (face.room, indoors) {
             // A casing's own windows and doors (house_dressing, ADR 0043): no strap across them.
             let dressed = crate::house_dressing::dressing(layout, face, &lit, indoors, &[]);

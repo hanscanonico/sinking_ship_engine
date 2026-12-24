@@ -24,21 +24,21 @@ fn of(kind: &str) -> Vec<usize> {
 }
 
 #[test]
-fn every_laid_table_has_a_chair_at_each_quarter_facing_it() {
+fn every_laid_table_has_a_chair_at_each_quarter_or_two_across_it() {
     let tables = of("dining_table");
     let chairs = of("dining_chair");
     assert!(
         tables.len() > 90,
         "her dining saloons and restaurant are laid"
     );
-    assert_eq!(chairs.len(), tables.len() * 4);
     let kinds = PropKinds::new(&deck::root());
     let reach =
         kinds.named("dining_table").unwrap().radius + kinds.named("dining_chair").unwrap().radius;
     let mut seated = IndexSet::new();
+    let mut for_two = 0;
     for &table in &tables {
         let at = layout().props[table].pos;
-        let mut around = 0;
+        let mut around = Vec::new();
         for &chair in &chairs {
             let pos = layout().props[chair].pos;
             let off = Vec2::new(at.x - pos.x, at.z - pos.z).held();
@@ -48,7 +48,7 @@ fn every_laid_table_has_a_chair_at_each_quarter_facing_it() {
                 continue;
             }
 
-            around += 1;
+            around.push(off);
             seated.insert(chair);
             let facing = SimMath::deg_to_rad(layout().props[chair].facing_deg);
             assert!(
@@ -57,9 +57,15 @@ fn every_laid_table_has_a_chair_at_each_quarter_facing_it() {
             );
         }
 
-        assert_eq!(around, 4, "four chairs at table {table}");
+        if let [one, other] = around[..] {
+            assert!((one + other).length() < 0.01, "table {table}: face to face");
+            for_two += 1;
+        } else {
+            assert_eq!(around.len(), 4, "four chairs at table {table}");
+        }
     }
 
+    assert_eq!(for_two, 4, "her restaurant's by its walls");
     assert_eq!(seated.len(), chairs.len(), "every chair is at a table");
 }
 

@@ -1,13 +1,14 @@
 //! The drawing's model sizes held to assets/models/*.glb, each part in its own glTF space.
 
 use drawing::{
-    cabin_fittings as cabin, corridor_fittings as corridor, deck_fittings as deck,
+    cabin_fittings as cabin, casements, corridor_fittings as corridor, deck_fittings as deck,
     deck_life as life, door_fittings as door, engine_gratings, furniture_fittings as furniture,
-    gear_fittings as gear, hold_dressing, hold_fittings as hold, lower_fittings as lower,
-    machinery_fittings as machinery, mast_fittings as mast, mooring_fittings as mooring,
-    port_fittings as port, public_fittings as public, rig_fittings as rig, room_dressing,
-    sail_rig as sail, service_fittings as service, stair_fittings as stair, steam_lines,
-    stern_gear as stern, titanic_fittings as titanic, vent_fittings as vent, wall_dresser,
+    furniture_kind::OVERMANTEL, gear_fittings as gear, hall_suites as halls, hold_dressing,
+    hold_fittings as hold, lower_fittings as lower, machinery_fittings as machinery,
+    mast_fittings as mast, mooring_fittings as mooring, port_fittings as port,
+    public_fittings as public, rig_fittings as rig, room_dressing, sail_rig as sail,
+    service_fittings as service, stair_fittings as stair, steam_lines, stern_gear as stern,
+    titanic_fittings as titanic, vent_fittings as vent, wall_dresser,
 };
 use glam::{Mat4, Vec3};
 use std::collections::HashMap;
@@ -1073,6 +1074,103 @@ fn rows() -> Vec<Row> {
         row!(lower::SHAFT_BOX.y, "holds", "shaft_end", Deep, Inside),
         row!(lower::SHAFT_BOX.z, "holds", "shaft_end", Top, Equal),
     ]);
+
+    // tools/models/salons.py: a seat's box is only as high as its seat.
+    for (value, part, tall) in [
+        (furniture::ARMCHAIR_BOX, halls::TUB_CHAIR, false),
+        (furniture::ARMCHAIR_BOX, halls::WING_CHAIR, false),
+        (furniture::ARMCHAIR_BOX, halls::CLUB_CHAIR, false),
+        (furniture::ARMCHAIR_BOX, halls::SALON_CHAIR, false),
+        (furniture::ARMCHAIR_BOX, halls::CANE_CHAIR, false),
+        (furniture::SETTEE_BOX, halls::LOUNGE_SETTEE, false),
+        (furniture::SETTEE_BOX, halls::CANE_SETTEE, false),
+        (halls::SMALL_TABLE_BOX, halls::LOUNGE_TABLE, true),
+        (halls::SMALL_TABLE_BOX, halls::ROUND_TABLE, true),
+        (furniture::CARD_TABLE_BOX, halls::PEDESTAL_TABLE, true),
+        (halls::FIREPLACE_BOX, halls::FIREPLACE, false),
+        (halls::UPRIGHT_PIANO_BOX, halls::UPRIGHT_PIANO, true),
+        (halls::GRAND_PIANO_BOX, halls::GRAND_PIANO, false),
+    ] {
+        let mut sizes = vec![("x", value.x, Measure::Long), ("y", value.y, Measure::Deep)];
+        if tall {
+            sizes.push(("z", value.z, Measure::Top));
+        }
+        rows.extend(sizes.into_iter().map(|(axis, value, measure)| Row {
+            name: format!("{part}'s box.{axis}"),
+            value: value as f64,
+            file: "salons",
+            part,
+            measure,
+            fit: Fit::Inside,
+            tolerance: DEFAULT,
+        }));
+    }
+    for (lamp, file) in [
+        (halls::ELECTROLIER, "public"),
+        (halls::BOWL, "salons"),
+        (halls::CLUSTER, "salons"),
+        (halls::HOLDER, "salons"),
+    ] {
+        for (what, value, measure) in [
+            ("drop", lamp.drop, Measure::Drop),
+            ("reach", lamp.reach, Measure::Radius),
+        ] {
+            rows.push(Row {
+                name: format!("{}'s {what}", lamp.part),
+                value,
+                file,
+                part: lamp.part,
+                measure,
+                fit: Fit::Covers,
+                tolerance: DEFAULT,
+            });
+        }
+    }
+    rows.extend([
+        row!(OVERMANTEL, "salons", "fireplace", Top, Covers),
+        row!(OVERMANTEL, "salons", "smoking_fireplace", Top, Covers),
+        row!(public::TAPESTRY_HALF, "salons", "tapestry", Half, Covers),
+        row!(public::TAPESTRY_TALL, "salons", "tapestry", Top, Covers),
+        // Its longest leaf points between the axes a part is measured along.
+        row!(
+            halls::PALM_REACH,
+            "salons",
+            "palm_stand",
+            Radius,
+            Covers,
+            0.03
+        ),
+    ]);
+    rows.push(row!(
+        casements::CURTAINED_REACH.half,
+        "salons",
+        "casement_curtains",
+        Half,
+        Covers
+    ));
+    for (part, reach) in [
+        (casements::CASEMENT, casements::SQUARE_REACH),
+        (casements::ARCHED, casements::ARCHED_REACH),
+        (casements::LEADED, casements::ARCHED_REACH),
+        (casements::STAINED[0], casements::ARCHED_REACH),
+        (casements::STAINED[1], casements::ARCHED_REACH),
+    ] {
+        for (what, value, measure) in [
+            ("half", reach.half, Measure::Half),
+            ("under", reach.under, Measure::Drop),
+            ("over", reach.over, Measure::Top),
+        ] {
+            rows.push(Row {
+                name: format!("{part}'s {what}"),
+                value,
+                file: "salons",
+                part,
+                measure,
+                fit: Fit::Covers,
+                tolerance: DEFAULT,
+            });
+        }
+    }
 
     // tools/models/gear.py: each part made to its blocker's box, which it is scaled to.
     for &(name, part, made) in &gear::NAMED {

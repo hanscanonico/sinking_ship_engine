@@ -52,11 +52,17 @@ FINISHES = {
     "Faience": dict(color=(0.12, 0.25, 0.45), metallic=0.0, roughness=0.1),
     "Celadon": dict(color=(0.14, 0.36, 0.28), metallic=0.0, roughness=0.1),
     "Painting": dict(color=(0.3, 0.28, 0.24), metallic=0.0, roughness=0.8),
+    "Tapestry": dict(color=(0.33, 0.33, 0.27), metallic=0.0, roughness=0.95),
     "Silver": dict(color=(0.9, 0.87, 0.81), metallic=0.55, roughness=0.3),
     "Hemp": dict(color=(0.32, 0.19, 0.08), metallic=0.0, roughness=0.9),
     "Clear": dict(color=(0.9, 0.95, 0.93), metallic=0.0, roughness=0.03, transmission=1.0),
     "Lino": dict(color=(0.66, 0.6, 0.48), metallic=0.0, roughness=0.45),
     "Bronze": dict(color=(0.16, 0.10, 0.055), metallic=0.9, roughness=0.4),
+    "Brocade": dict(color=(0.62, 0.55, 0.40), metallic=0.0, roughness=0.8),
+    "PaleGlass": dict(color=(0.85, 0.80, 0.62), metallic=0.0, roughness=0.3, emission=1.0),
+    "AmberGlass": dict(color=(0.85, 0.42, 0.08), metallic=0.0, roughness=0.3, emission=0.8),
+    "SeaGlass": dict(color=(0.10, 0.38, 0.45), metallic=0.0, roughness=0.3, emission=0.8),
+    "RoseSilk": dict(color=(0.80, 0.42, 0.34), metallic=0.0, roughness=0.8, emission=0.5),
 }
 
 

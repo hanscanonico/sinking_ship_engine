@@ -27,6 +27,11 @@ pub(crate) const BODY_REACH: f64 = 0.4;
 /// A body's height open this far before a wall, or a fitting on it is screened from view.
 pub(crate) const SCREENED: f64 = 1.2;
 
+/// A bay's width in whole tenths of a metre: of few sizes, a part is drawn in few calls.
+pub(crate) fn stepped(width: f64) -> f64 {
+    (width * 10.0 + 1e-6).floor() / 10.0
+}
+
 /// MachineryFittings' model.
 pub const BUCKETS: &str = crate::machinery_fittings::BUCKETS;
 pub const BUCKETS_HALF: f64 = 0.45;
@@ -262,8 +267,8 @@ impl<'s> WallDresser<'s> {
         glass: &[Pane],
         margin: f64,
     ) -> bool {
-        let furnished = &crate::furnishing::is_furnished;
-        self.clear_but(wall, along, rise, glass, margin, furnished)
+        let low = &crate::furnishing::stands_before;
+        self.clear_but(wall, along, rise, glass, margin, low)
     }
 
     fn clear_but(

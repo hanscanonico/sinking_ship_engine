@@ -710,7 +710,7 @@ fn by_walls(laid: &mut Laid, stock: &Stock, leaves: &[(Rect2, f64)]) {
                 continue;
             };
             let mut lit = house_trim::ports_in(&face, &lights);
-            lit.extend(house_trim::windows(&face, &lit));
+            lit.extend(house_trim::windows(&face, &lit, &lights));
             let dressed = house_dressing::dressing_on(layout, &before, &lit);
             let door = house_dressing::DOOR_WIDE * 0.5 + DOOR_CLEAR;
             let mut taken: Vec<(f64, f64)> = Vec::new();

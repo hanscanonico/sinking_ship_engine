@@ -115,6 +115,9 @@ const SQUARE: Well = Well {
     bow: None,
 };
 
+/// The storey that comes down into the reception room before the dining saloon.
+const DINING: &str = "grand_stair_dining";
+
 pub static KINDS: [Kind; 5] = [
     Kind {
         part: "grand_stair_main",
@@ -150,7 +153,7 @@ pub static KINDS: [Kind; 5] = [
         last: None,
     },
     Kind {
-        part: "grand_stair_dining",
+        part: DINING,
         rise: 3.1875,
         side: 1.4375,
         inner: 1.375,
@@ -817,6 +820,13 @@ impl Grand {
 
     pub fn takes(&self, point: Vec2, floor: f64) -> bool {
         self.storeys.iter().any(|storey| storey.takes(point, floor))
+    }
+
+    /// Where the flight one comes down to dinner by begins, on the deck at `floor`.
+    pub(crate) fn dinner_foot(&self, floor: f64) -> Option<Vec2> {
+        let mut storeys = self.storeys.iter();
+        let storey = storeys.find(|s| s.kind.part == DINING && near(s.deck, floor))?;
+        Some(Vec2::new(storey.foot, storey.middle))
     }
 
     pub fn flames(&self) -> impl Iterator<Item = Flame> + '_ {

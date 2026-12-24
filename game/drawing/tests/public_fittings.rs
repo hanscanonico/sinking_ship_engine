@@ -3,6 +3,7 @@
 use crate::common;
 
 use drawing::cabin_fittings::PICTURE;
+use drawing::hall_suites::BOWL;
 use drawing::public_fittings::{self as public, Placed, Style};
 use drawing::ship_drawing;
 use drawing::survey::Survey;
@@ -81,9 +82,11 @@ fn the_titanics_rooms_are_dressed_in_their_manners() {
     );
     let landings = count(&layout, &placed, "grand staircase");
     assert!(
-        of(&landings, public::CHANDELIER) > 0,
-        "a landing's chandeliers"
+        of(&landings, BOWL.part) > 0,
+        "a grand landing's cut-glass bowls"
     );
+    let plain = count(&layout, &placed, "second-class staircase");
+    assert_eq!(of(&plain, BOWL.part), 0, "a plain one has bare holders");
     assert!(
         of(
             &count(&layout, &placed, "third-class general room"),

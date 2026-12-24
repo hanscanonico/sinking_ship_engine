@@ -3,6 +3,7 @@
 use crate::kit::{KitGpu, MeshKey, ModelKit, Part, PieceKey, ShapeKey};
 use drawing::fittings::{self, Coats, Corner, Fittings, MadeFast, Placement, Quad, Stretch};
 use drawing::grand_stair::{self, Flame, Grand};
+use drawing::hall_suites::{self, HallLamp};
 use drawing::hinge_swing::Hinge;
 use drawing::hull_shape::HullShape;
 use drawing::mesh_share::{Hasher, Key};
@@ -173,8 +174,8 @@ pub struct Gathered {
     pub quads: usize,
     /// WindowDaylight's, when gathered from a whole ship.
     pub panes: Vec<drawing::fittings::Pane>,
-    /// They swing from her deckheads (`lamp_hang`), not drawn still.
-    pub chandeliers: Vec<Mat4>,
+    /// Her halls' own, drawn with her hanging lamps (`lamp_hang`), not still.
+    pub hall_lamps: Vec<(&'static HallLamp, Mat4)>,
     /// What burns on her grand staircases, lit as its lamps are.
     pub flames: Vec<Flame>,
     /// Her mirrors' faces, in her ship space (ADR 0189).
@@ -282,7 +283,7 @@ fn form(part: &Part, p: &Placement, fit: Option<Fit>) -> Form {
             return Form::Plain;
         }
         // A picture is laid whole at any size: only the bake keeps it so.
-        if part.pieces.iter().any(|q| q.finish == Finish::Painting) {
+        if part.pieces.iter().any(|q| q.finish.pictured()) {
             return Form::Baked;
         }
         scale = Vec3::splat(largest);
@@ -448,11 +449,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                 continue;
             }
             // Its own corners placed, its paint laid on as modelled at its size (Unity's Add).
-            let tiled = if finish == Finish::Painting {
-                1.0
-            } else {
-                largest
-            };
+            let tiled = if finish.pictured() { 1.0 } else { largest };
             let placed = piece.vertices.iter().map(|v| {
                 let point = p.place.transform_point3(Vec3::from(v.pos));
                 let along = p
@@ -745,14 +742,12 @@ pub fn gather_ship<'a>(
     ship_fittings::dress_beside(&mut fittings, spread);
     fittings.family = "HungBoats";
     drawing::hung_boats::dress(&mut fittings);
-    // Her chandeliers swing with her lamps (`lamp_hang`): taken out of what is drawn still.
-    let mut chandeliers = Vec::new();
+    // Her halls' lamps glow and swing with her others (`lamp_hang`): taken out of what is still.
+    let mut hall_lamps = Vec::new();
     fittings.placements.retain(|p| {
-        let hangs = p.part == drawing::public_fittings::CHANDELIER;
-        if hangs {
-            chandeliers.push(p.place);
-        }
-        !hangs
+        let kind = hall_suites::lamp(&p.part);
+        hall_lamps.extend(kind.map(|kind| (kind, p.place)));
+        kind.is_none()
     });
     let shell = shell_of(layout);
     let fit = shell
@@ -760,7 +755,7 @@ pub fn gather_ship<'a>(
         .map(|shell| move |point: Vec3| ship_drawing::fitted(shell, point));
     let mut gathered = gather(kit, &fittings, fit.as_ref().map(|f| f as Fit));
     gathered.panes = fittings.daylit.clone();
-    gathered.chandeliers = chandeliers;
+    gathered.hall_lamps = hall_lamps;
     if grand_stair::has(kit) {
         gathered.flames = Grand::of(layout).flames().collect();
     }
