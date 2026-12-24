@@ -431,6 +431,15 @@ fn each_column(
     }
 }
 
+/// A column's edge at a wall's `face`; past its own `line` where the wall `fills` the next one.
+fn up_to(edge: f32, line: f32, face: f32, fills: bool) -> f32 {
+    if fills && edge == line {
+        face
+    } else {
+        edge.min(face)
+    }
+}
+
 /// Faces between columns a blocker stands across are sills as high as it.
 fn wall(deck: &mut Deck, blocker: &ShipBlocker) {
     if blocker.bottom >= deck.top || blocker.top <= deck.floor - DECKS_APART {
@@ -452,6 +461,7 @@ fn wall(deck: &mut Deck, blocker: &ShipBlocker) {
     } else {
         blocker.top as f32
     };
+    let whole = height.is_infinite();
     let low = |at: f64, from: i32| ((at / GRID - 0.5).floor() as i32 - from).max(0) as usize;
     let (i0, j0) = (low(from.x, deck.low[0]), low(from.y, deck.low[1]));
     for j in j0..deck.wide {
@@ -480,18 +490,24 @@ fn wall(deck: &mut Deck, blocker: &ShipBlocker) {
             }
             if inside_z && i + 1 < deck.along && x <= to.x && x + GRID >= from.x {
                 deck.east[at] = deck.east[at].max(height);
+                let line = (x + GRID * 0.5) as f32;
+                let fills = [inside_x, x + GRID >= from.x && x + GRID <= to.x].map(|f| f && whole);
                 let edge = &mut deck.columns[at].edges[1];
-                *edge = edge.min(from.x as f32 + TUCK).max(x as f32);
+                *edge = up_to(*edge, line, from.x as f32 + TUCK, fills[1]).max(x as f32);
                 let next = &mut deck.columns[at + 1].edges[0];
-                *next = next.max(to.x as f32 - TUCK).min((x + GRID) as f32);
+                *next = -up_to(-*next, -line, TUCK - to.x as f32, fills[0]);
+                *next = next.min((x + GRID) as f32);
             }
             if inside_x && j + 1 < deck.wide && z <= to.y && z + GRID >= from.y {
                 deck.south[at] = deck.south[at].max(height);
                 let under = deck.at(i, j + 1);
+                let line = (z + GRID * 0.5) as f32;
+                let fills = [inside_z, z + GRID >= from.y && z + GRID <= to.y].map(|f| f && whole);
                 let edge = &mut deck.columns[at].edges[3];
-                *edge = edge.min(from.y as f32 + TUCK).max(z as f32);
+                *edge = up_to(*edge, line, from.y as f32 + TUCK, fills[1]).max(z as f32);
                 let next = &mut deck.columns[under].edges[2];
-                *next = next.max(to.y as f32 - TUCK).min((z + GRID) as f32);
+                *next = -up_to(-*next, -line, TUCK - to.y as f32, fills[0]);
+                *next = next.min((z + GRID) as f32);
             }
         }
     }
@@ -595,3 +611,63 @@ pub fn links(structure: &ShipStructure, decks: &[Deck]) -> Vec<Link> {
 
 /// Dry over its floor by less than this, as the sim reads it.
 pub const DRY: f64 = CellMap::DRY;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::rect2::Rect2;
+
+    fn floor(side: usize) -> Deck {
+        let count = side * side;
+        let mut deck = Deck {
+            cell: 0,
+            low: [0, 0],
+            along: side,
+            wide: side,
+            floor: 0.0,
+            top: 3.0,
+            under_stairs: Vec::new(),
+            stairs: Vec::new(),
+            strung: Vec::new(),
+            columns: Vec::new(),
+            east: vec![f32::NEG_INFINITY; count],
+            south: vec![f32::NEG_INFINITY; count],
+            ribs: Vec::new(),
+        };
+        for at in 0..count {
+            let (x, z) = (deck.x(at % side), deck.z(at / side));
+            let half = GRID * 0.5;
+            deck.columns.push(Column {
+                bed: 0.0,
+                roof: 3.0,
+                hole: false,
+                edges: [x - half, x + half, z - half, z + half].map(|edge| edge as f32),
+            });
+        }
+        deck
+    }
+
+    fn standing(area: Rect2) -> ShipBlocker {
+        ShipBlocker {
+            area,
+            bottom: 0.0,
+            top: 3.0,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn water_reaches_a_wall_thinner_than_the_columns_it_stands_in() {
+        let mut deck = floor(8);
+        wall(&mut deck, &standing(Rect2::from_xywh(0.0, 0.84, 2.0, 0.06)));
+        wall(&mut deck, &standing(Rect2::from_xywh(1.35, 0.9, 0.06, 1.1)));
+        let edges = |i: usize, j: usize| deck.columns[deck.at(i, j)].edges;
+        assert!(deck.columns[deck.at(2, 3)].bed.is_nan(), "the wall's own");
+        let reaches = |edge: f32, face: f32| assert!((edge - face).abs() < 1e-5, "{edge}, {face}");
+        reaches(edges(2, 2)[3], 0.84 + TUCK);
+        reaches(edges(2, 4)[2], 0.90 - TUCK);
+        reaches(edges(4, 6)[1], 1.35 + TUCK);
+        reaches(edges(6, 6)[0], 1.41 - TUCK);
+        reaches(edges(2, 6)[1], 0.75);
+    }
+}

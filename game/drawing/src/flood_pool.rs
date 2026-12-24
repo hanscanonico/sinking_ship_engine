@@ -230,16 +230,19 @@ impl Pool {
                 turn -= after * (speeds[c - on] - old);
             }
         }
+        // A film beside deep water carries little of its rush: all of it holds that up as a wall.
+        let (least, most) = (self.h[c].min(self.h[e]), self.h[c].max(self.h[e]));
+        let even = (2.0 * least / most.max(FILM)).min(1.0);
         if left {
             let in_ = 0.5 * (crossing[c - aside] + crossing[e - aside]);
             if in_ > 0.0 {
-                turn -= in_ * (speeds[c - aside] - old);
+                turn -= even * in_ * (speeds[c - aside] - old);
             }
         }
         if right {
             let in_ = 0.5 * (crossing[c] + crossing[e]);
             if in_ < 0.0 {
-                turn += in_ * (speeds[c + aside] - old);
+                turn += even * in_ * (speeds[c + aside] - old);
             }
         }
         let slope = (there.max(foot) - here.max(foot)) / DX;
@@ -785,6 +788,28 @@ mod tests {
             pool.step(&deck, 1.0 / 120.0);
         }
         assert!(pool.h[deck.at(30, 10)] > 0.15, "then behind it");
+    }
+
+    #[test]
+    fn a_current_past_a_door_leaves_no_dry_floor_beside_its_post() {
+        let (deck, mut pool) = flat(40, 16);
+        for i in (0..16).chain(20..40) {
+            pool.south[deck.at(i, 7)] = f32::INFINITY;
+        }
+        for _ in 0..180 {
+            for (i, j) in (0..40).flat_map(|i| (0..8).map(move |j| (i, j))) {
+                pool.h[deck.at(i, j)] = 0.5;
+                pool.u[deck.at(i, j)] = 2.0;
+            }
+            pool.step(&deck, 1.0 / 120.0);
+        }
+        let past = pool.h[deck.at(17, 9)];
+        let beside = pool.h[deck.at(15, 9)];
+        assert!(past > 0.05, "in by the door: {past}");
+        assert!(
+            beside > 0.02,
+            "behind the post it comes from: {beside} by {past}"
+        );
     }
 
     #[test]
