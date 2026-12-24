@@ -1820,11 +1820,12 @@ fn climbed_over(now: &Seen, surfaces: &Surfaces, seat: usize, is: &Snapshot) -> 
     Some(bulwark.unwrap_or(0.0) as f32)
 }
 
-/// The wall or shut door a seat on its feet walks at, on her first piece, whose surfaces these are.
+/// The wall, shut door or her side that a seat walks or swims at, on her first piece.
 fn walked_at(between: Between, surfaces: &Surfaces, seat: usize, is: &Snapshot) -> Option<Wall> {
     let Between { then, now, alpha } = between;
     let shown = &now.seats[seat];
-    let on_her = shown.body == PlayerBody::Grounded && shown.piece == 0 && shown.up == 0;
+    let swims = shown.body == PlayerBody::Swimming;
+    let on_her = (swims || shown.body == PlayerBody::Grounded) && shown.piece == 0 && shown.up == 0;
     if !on_her || shown.vel.length() > STOPPED {
         return None;
     }
@@ -1844,7 +1845,10 @@ fn walked_at(between: Between, surfaces: &Surfaces, seat: usize, is: &Snapshot) 
         there: true,
     };
     let into = |contact: &Contact| -contact.normal.dot(stick);
-    let met = surfaces.obstacle_contacts(&body, None);
+    let mut met = surfaces.obstacle_contacts(&body, None);
+    if swims {
+        met.extend(surfaces.her_side(body.ship_point, radius, CHEST, body.body_height));
+    }
     let met = met.iter().max_by(|a, b| into(a).total_cmp(&into(b)))?;
     let (_, turn) = view::place(then, now, shown.piece, alpha);
     (into(met) > PRESSED).then(|| Wall {
@@ -2650,6 +2654,36 @@ pub(crate) mod tests {
         assert_eq!(met(-7.5, [127, 0], 0.0), None, "it walks off");
         assert_eq!(met(-7.5, [-90, 90], 2.0), None, "it goes along it");
         assert_eq!(met(-7.2, [-127, 0], 0.0), None, "it is not there yet");
+    }
+
+    #[test]
+    fn a_swimmer_that_her_side_stops_is_at_it_and_a_seat_in_the_air_is_not() {
+        let sim = aboard("tug");
+        let surfaces = sim.surfaces.borrow();
+        let met = |z: f64, body: PlayerBody| {
+            let mut seen = view::tests::seen(0, 0, view::EYE_HEIGHT, view::EYE_HEIGHT);
+            seen.rules = Arc::clone(&sim.config.rules);
+            seen.seats[0].feet = sim::Vec3::new(-7.0, -2.0, z);
+            seen.seats[0].vel = sim::Vec3::ZERO;
+            seen.seats[0].body = body;
+            let mut seat = PlayerState::new(0);
+            seat.last_move = sim::vec2i::Vec2i::new(0, 127);
+            let between = Between {
+                then: &seen,
+                now: &seen,
+                alpha: 1.0,
+            };
+            walked_at(between, &surfaces, 0, &seat.to_dict())
+        };
+        // In from the open sea, to where her side first is in reach.
+        let reached = (0..400)
+            .map(|step| -8.0 + (f64::from(step) * 0.01))
+            .find_map(|z| met(z, PlayerBody::Swimming).map(|wall| (z, wall)));
+        let (z, wall) = reached.expect("her side");
+        assert!(wall.toward.z < -0.8, "{wall:?}");
+        assert!((wall.away - 0.55).abs() < 0.03, "{wall:?}");
+        assert_eq!(met(z - 0.5, PlayerBody::Swimming), None, "open water");
+        assert_eq!(met(z, PlayerBody::Airborne), None, "in the air");
     }
 
     /// The tug's bulwark stands 0.7 m over her towing deck, whose ladders are at x -9.5.
