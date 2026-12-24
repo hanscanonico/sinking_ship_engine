@@ -7,6 +7,7 @@ use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use sim::bonus_kind::BonusKind;
 use sim::brawl_rules::BrawlRules;
 use sim::match_state::MatchState;
+use sim::player_state::PlayerBody;
 use sim::prop_state::PropBody;
 use sim::ship_bonus_spot::ShipBonusSpot;
 use sim::ship_layout::ShipLayout;
@@ -25,6 +26,11 @@ pub(crate) const HELD_AHEAD: f64 = 0.32;
 const RUN: f64 = 4.0;
 const RUN_AHEAD: f64 = 0.22;
 const RUN_LOWER: f64 = 0.1;
+/// Before another who swims at this m/s it lies over by these degrees, up and ahead by metres.
+const LYING_AT: f64 = 1.5;
+const LYING: f64 = 62.0;
+const LYING_UP: f64 = 0.3;
+const LYING_AHEAD: f64 = 0.5;
 
 /// A hung ring's top under the cap rail, and its face outboard of the rail's line.
 pub(crate) const UNDER_CAP: f64 = 0.03;
@@ -55,6 +61,8 @@ pub struct RingPlace {
     pub middle: SimVec3,
     pub facing: SimVec3,
     pub hang: Hang,
+    /// The seat holding it.
+    pub holder: Option<usize>,
 }
 
 impl RingPlace {
@@ -83,6 +91,21 @@ pub struct BonusPlace {
     pub height: f32,
     pub mark: Vec4,
     pub badge: SimVec3,
+}
+
+/// Where a held ring's middle is from its holder's feet, and its facing.
+fn before_a_chest(facing: SimVec3, speed: f64, swims: bool) -> (SimVec3, SimVec3) {
+    if swims {
+        let lies = (speed / LYING_AT).clamp(0.0, 1.0);
+        let (up, ahead) = (LYING.to_radians() * lies).sin_cos();
+        let middle = SimVec3::new(0.0, HELD_HEIGHT + (LYING_UP * lies), 0.0)
+            + (facing * (HELD_AHEAD + (LYING_AHEAD * lies)));
+        return (middle, (facing * ahead) + (SimVec3::UP * up));
+    }
+    let leant = (speed / RUN).clamp(0.0, 1.0);
+    let middle = SimVec3::new(0.0, HELD_HEIGHT - (RUN_LOWER * leant), 0.0)
+        + (facing * (HELD_AHEAD + (RUN_AHEAD * leant)));
+    (middle, facing)
 }
 
 /// A held ring follows `local`'s yaw for the local seat, the snapshots' eased facing for others.
@@ -126,6 +149,7 @@ pub fn rings(
             field(now, "pos").as_vec3()
         };
         let mut hang = Hang::Along;
+        let mut held_by = None;
         let (middle, facing) = match state {
             Some(PropBody::Hung) => {
                 let outward = layout.railing_outward(prop.railing);
@@ -147,6 +171,7 @@ pub fn rings(
                             .filter(|then| field(then, "piece").as_i32() == on)
                             .unwrap_or_else(|| Arc::clone(&holder_now));
                         hang = Hang::Piece(on);
+                        held_by = usize::try_from(holder).ok();
                         let feet = field(&holder_then, "pos")
                             .as_vec3()
                             .lerp(field(&holder_now, "pos").as_vec3(), alpha);
@@ -166,13 +191,10 @@ pub fn rings(
                             .as_vec3()
                             .lerp(field(&holder_now, "vel").as_vec3(), alpha)
                             .dot(facing);
-                        let leant = if own {
-                            0.0
-                        } else {
-                            (speed / RUN).clamp(0.0, 1.0)
-                        };
-                        let middle = SimVec3::new(0.0, HELD_HEIGHT - (RUN_LOWER * leant), 0.0)
-                            + (facing * (HELD_AHEAD + (RUN_AHEAD * leant)));
+                        let swims =
+                            field(&holder_now, "state").as_i32() == PlayerBody::Swimming as i32;
+                        let speed = if own { 0.0 } else { speed };
+                        let (middle, facing) = before_a_chest(facing, speed, swims);
                         (feet + middle, facing)
                     }
                 }
@@ -185,6 +207,7 @@ pub fn rings(
             middle,
             facing,
             hang,
+            holder: held_by,
         }));
     }
 
@@ -773,6 +796,7 @@ mod tests {
             middle: SimVec3::ZERO,
             facing: SimVec3::new(0.0, 0.0, 1.0),
             hang: Hang::Along,
+            holder: None,
         };
         assert!((hung.turn() * Vec3::Z - Vec3::Z).length() < 1e-5);
         assert!((hung.turn() * Vec3::Y - Vec3::Y).length() < 1e-5, "upright");
@@ -784,6 +808,19 @@ mod tests {
             (lying.turn() * Vec3::Z - Vec3::Y).length() < 1e-5,
             "flat on the deck"
         );
+    }
+
+    #[test]
+    fn a_ring_lies_on_the_water_before_a_swimmer_and_stands_before_a_runner() {
+        let ahead = SimVec3::new(1.0, 0.0, 0.0);
+        let (stood, upright) = before_a_chest(ahead, 0.0, true);
+        assert_eq!((stood, upright), before_a_chest(ahead, 0.0, false));
+        let (_, running) = before_a_chest(ahead, RUN, false);
+        assert_eq!(running, ahead);
+        let (swum, lying) = before_a_chest(ahead, 2.2, true);
+        assert!(lying.y > 0.8 && lying.x > 0.0, "{lying:?}");
+        assert!(lying.y < 0.9, "or `turn` takes another up: {lying:?}");
+        assert!(swum.x > stood.x + 0.3 && swum.y > stood.y, "{swum:?}");
     }
 
     #[test]

@@ -39,8 +39,12 @@ pub(crate) const SWIM_FOAM: f32 = 0.75;
 pub(crate) const TREAD_FOAM: f32 = 0.12;
 pub(crate) const TREAD_BOB: f32 = 0.22;
 pub(crate) const STRUGGLE_STIRS_FOAM: f32 = 1.4;
-/// The eye's own body stirs less: its waves would lap over the eye.
+/// The share of its speed a body heaps the sea with: all of it stood a hill over the swimmer.
+pub(crate) const BODY_HEAPS: f32 = 0.1;
+/// The eye's own body: its foam's share, its heap's, which laps over the eye, and metres behind.
 pub(crate) const OWN_STIRS: f32 = 0.4;
+pub(crate) const OWN_HEAPS: f32 = 0.05;
+pub(crate) const OWN_TRAILS: f32 = 0.8;
 /// A hand come down in it.
 pub(crate) const STROKE_RADIUS: f32 = 0.2;
 pub(crate) const STROKE_PLUNGE: f32 = 1.1;
@@ -292,6 +296,7 @@ impl Body {
 pub struct Own {
     pub eye: Vec3,
     pub looking: Vec3,
+    pub velocity: Vec3,
     pub inside: bool,
     pub state: State,
 }
@@ -574,7 +579,7 @@ impl PeopleFx {
         self.stirs.push(Stir {
             at: Vec3::new(body.collar.x, body.surface(), body.collar.z),
             radius: BODY_RADIUS,
-            going: body.velocity,
+            going: body.velocity * BODY_HEAPS,
             plunge: if treading { TREAD_BOB * bob } else { 0.0 },
             foam: if treading {
                 TREAD_FOAM
@@ -588,11 +593,11 @@ impl PeopleFx {
         if !own.state.swimming || own.inside {
             return;
         }
-        let way = Vec3::new(own.looking.x, 0.0, own.looking.z).normalize_or_zero();
+        let way = Vec3::new(own.velocity.x, 0.0, own.velocity.z).normalize_or_zero();
         self.stirs.push(Stir {
-            at: own.eye,
+            at: own.eye - (way * OWN_TRAILS),
             radius: BODY_RADIUS,
-            going: way * (own.state.speed * OWN_STIRS),
+            going: way * (own.state.speed * OWN_HEAPS),
             plunge: 0.0,
             foam: SWIM_FOAM * OWN_STIRS * (own.state.speed / SWIM_SPEED).clamp(0.0, 1.0),
         });
@@ -901,7 +906,7 @@ mod tests {
                 fx.step(&swim(speed)(t), None, step, step);
                 let mut stirs = Vec::new();
                 fx.stirs(&mut stirs);
-                assert_eq!(stirs[0].going.x, speed, "{stirs:?}");
+                assert_eq!(stirs[0].going.x, speed * BODY_HEAPS, "{stirs:?}");
                 most = most.max(stirs[0].foam);
                 blows = blows.max(stirs.len() - 1);
             }
@@ -917,6 +922,7 @@ mod tests {
         let mut own = Own {
             eye: Vec3::new(1.0, 0.2, 2.0),
             looking: Vec3::X,
+            velocity: Vec3::NEG_Z * 2.0,
             inside: false,
             state: State {
                 swimming: true,
@@ -931,7 +937,11 @@ mod tests {
             fx.stirs(&mut out);
             out
         };
-        assert_eq!(stirs(&own).len(), 1);
+        let made = stirs(&own);
+        assert_eq!(made.len(), 1);
+        assert!(made[0].going.z < 0.0, "the way it swims, not looks");
+        let trails = made[0].at - own.eye;
+        assert!(trails.z > 1.5 * BODY_RADIUS, "heaped behind its eye");
         own.inside = true;
         assert!(stirs(&own).is_empty());
     }
@@ -1115,6 +1125,7 @@ mod tests {
         let own = |speed: f32, inside: bool, warmth: f32| Own {
             eye: Vec3::new(0.0, 1.6, 0.0),
             looking: Vec3::X,
+            velocity: Vec3::X * speed,
             inside,
             state: State {
                 speed,
