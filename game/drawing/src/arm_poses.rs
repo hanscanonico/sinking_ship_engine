@@ -2,6 +2,8 @@
 
 use crate::arm_move::ArmMove;
 use crate::arm_pose::{mirror, normalized, ArmPose};
+use crate::eye::EYE_HEIGHT;
+use crate::loose_view::{HELD_AHEAD, HELD_HEIGHT};
 use crate::ship_drawing::RUNG_SPACING;
 use glam::{Vec2, Vec3};
 use sim::player_state::{PlayerAction, PlayerBody};
@@ -272,6 +274,35 @@ pub(crate) fn pressing(toward: Vec2, away: f32, pitch: Vec2) -> ArmPose {
     .normalized()
 }
 
+/// Metres from a held ring's middle to the knuckles over its outer edge, and wrist to knuckles.
+const RING_GRIP: f32 = 0.3;
+const TO_KNUCKLES: f32 = 0.09;
+
+/// Hands laid over a ring's top, either side of it: its middle, up and facing in the eye's axes.
+pub(crate) fn carrying(middle: Vec3, up: Vec3, facing: Vec3) -> ArmPose {
+    let across = up.cross(facing);
+    let hand = |side: f32| {
+        let out = (up * 0.8) + (across * 0.6 * side);
+        let fingers = (facing - (out * 0.4)).normalize();
+        let wrist = middle + (out * RING_GRIP) - (fingers * TO_KNUCKLES);
+        (wrist, fingers, -out)
+    };
+    let (left_hand, left_fingers, left_palm) = hand(-1.0);
+    let (right_hand, right_fingers, right_palm) = hand(1.0);
+    ArmPose {
+        left_hand,
+        right_hand,
+        left_fingers,
+        right_fingers,
+        left_palm,
+        right_palm,
+        left_fist: 0.4,
+        right_fist: 0.45,
+        spread: 0.1,
+    }
+    .normalized()
+}
+
 /// What is level ahead, in the axes of an eye pitched by a turn of this cosine and sine.
 fn pitched(level: Vec3, pitch: Vec2) -> Vec3 {
     let (cos, sin) = (pitch.x, pitch.y);
@@ -352,6 +383,10 @@ pub fn pose(arm_move: ArmMove, stroke: f32) -> ArmPose {
         ),
         ArmMove::Climb => hauling(),
         ArmMove::Press => pressing(Vec2::NEG_Y, 0.4, Vec2::X),
+        ArmMove::Carry => {
+            let below = HELD_HEIGHT as f32 - EYE_HEIGHT;
+            carrying(Vec3::new(0.0, below, HELD_AHEAD as f32), Vec3::Y, Vec3::Z)
+        }
         ArmMove::AtRest => rest(),
     }
 }

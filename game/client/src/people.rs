@@ -3,6 +3,7 @@
 use crate::arms::Arms;
 use crate::extras::{self, Acted, Extras};
 use crate::figure_shading;
+use crate::grasp::{self, Reach, Toward};
 use crate::match_loop::{Between, Seen};
 use crate::sinking::water_look::crown_look;
 use crate::sinking::SinkingView;
@@ -14,7 +15,7 @@ use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
 use drawing::figure_sway::{self, Around, Bend};
-use drawing::first_person_arms::Wall;
+use drawing::first_person_arms::{HeldRing, Wall};
 use drawing::grand_stair::Grand;
 use drawing::people_fx::{self, Body, Own, PeopleFx, State};
 use drawing::seat_figure::FigureClips;
@@ -40,6 +41,7 @@ use sim::her_side::HerSide;
 use sim::match_config::MatchConfig;
 use sim::match_state::MatchState;
 use sim::player_state::{PlayerAction, PlayerBody};
+use sim::prop_state::PropBody;
 use sim::shape_stock::ShapeStock;
 use sim::ship_pose::ShipPose;
 use sim::snapshot_field::{field, Snapshot};
@@ -355,6 +357,8 @@ pub struct Stand {
     pub held: bool,
     /// The seat looked out of: drawn in her mirrors alone (ADR 0189).
     pub own: bool,
+    /// The lifebuoy it holds, in the world.
+    pub ring: Option<HeldRing>,
 }
 
 /// The whole ship's surfaces, on her decks' frame, under her pose.
@@ -925,6 +929,16 @@ impl Crowd {
                     &mut globals,
                 );
             }
+            let strikes = matches!(frame.figure_move, FigureMove::Windup | FigureMove::Shove);
+            if let Some(ring) = stand.ring.as_ref().filter(|_| !strikes) {
+                grasp::bring(
+                    (figure, &self.bones[which]),
+                    (*transform, (Vec3::Y * HEAD, Quat::IDENTITY)),
+                    &on_ring(ring),
+                    &[],
+                    &mut blended,
+                );
+            }
             hang_skirt(
                 &figure.skeleton,
                 &self.bones[which],
@@ -1338,6 +1352,16 @@ impl People {
         });
         let pool = Arc::clone(r.job_pool());
         self.ground(now);
+        let local = hidden.zip(camera.map(|camera| camera.forward()));
+        let rings = self
+            .surfaces
+            .as_ref()
+            .map_or_else(Vec::new, |surfaces| carried(between, surfaces, local));
+        for (seat, ring) in &rings {
+            for stand in stands.iter_mut().filter(|stand| stand.seat == *seat) {
+                stand.ring = Some(*ring);
+            }
+        }
         let walls = self.surfaces.as_ref().map(|surfaces| Walls {
             surfaces,
             stairs: &self.stairs,
@@ -1404,6 +1428,13 @@ impl People {
                             .surfaces
                             .as_ref()
                             .and_then(|surfaces| climbed_over(now, surfaces, seat, &is)),
+                        ring: rings
+                            .iter()
+                            .find(|held| held.0 == seat)
+                            .map(|held| HeldRing {
+                                middle: held.1.middle - camera.position,
+                                ..held.1
+                            }),
                         camera,
                         dress: &self.dress[seat],
                         damp: self.wet.damp(seat),
@@ -1820,6 +1851,69 @@ fn climbed_over(now: &Seen, surfaces: &Surfaces, seat: usize, is: &Snapshot) -> 
     Some(bulwark.unwrap_or(0.0) as f32)
 }
 
+/// Each seat's lifebuoy held, where `place_rings` draws it; `local`: whose eyes, and ahead.
+fn carried(
+    between: Between,
+    surfaces: &Surfaces,
+    local: Option<(usize, Vec3)>,
+) -> Vec<(usize, HeldRing)> {
+    let Between { then, now, alpha } = between;
+    if then.snapshot.get("props").is_none() || now.snapshot.get("props").is_none() {
+        return Vec::new();
+    }
+    let props = field(&now.snapshot, "props").as_records();
+    let holder = |prop: usize| {
+        let entry = props.get(prop)?;
+        let held = field(entry, "state").as_i32() == PropBody::Held as i32;
+        let seat = usize::try_from(field(entry, "holder").as_i32()).ok()?;
+        (held && seat < now.seats.len()).then_some(seat)
+    };
+    if !(0..props.len()).any(|prop| holder(prop).is_some()) {
+        return Vec::new();
+    }
+    let local = local.map(|(seat, ahead)| {
+        let (_, turn) = view::place(then, now, now.seats[seat].piece, alpha);
+        let ahead = turn.inverse() * ahead.as_dvec3();
+        (seat as i32, ahead.z.atan2(ahead.x))
+    });
+    let rings = drawing::loose_view::rings(
+        surfaces.layout(),
+        &now.rules,
+        &then.snapshot,
+        &now.snapshot,
+        alpha,
+        local,
+    );
+    let held = rings.into_iter().flatten().filter_map(|ring| {
+        let seat = holder(ring.prop)?;
+        let (at, turn) = view::place(then, now, now.seats[seat].piece, alpha);
+        let held = HeldRing {
+            middle: (at + (turn * view::dvec(ring.middle))).as_vec3(),
+            up: (turn * glam::DVec3::Y).as_vec3(),
+            facing: (turn * view::dvec(ring.facing)).as_vec3(),
+        };
+        Some((seat, held))
+    });
+    held.collect()
+}
+
+/// Metres from a held ring's middle to a palm on its outer edge.
+const RING_EDGE: f32 = 0.34;
+
+/// A figure's hands on the ring it holds, left then right, one either side of it.
+fn on_ring(ring: &HeldRing) -> [Vec<Reach>; 2] {
+    let right = ring.facing.cross(ring.up);
+    [-1.0, 1.0].map(|side| {
+        let out = (right * side * 0.95) + (ring.up * 0.31);
+        vec![Reach {
+            to: Toward::Point(ring.middle + (out * RING_EDGE)),
+            share: 1.0,
+            ways: Some([ring.facing - (out * 0.3), -out]),
+            shape: Some("Hang".into()),
+        }]
+    })
+}
+
 /// The wall, shut door or her side that a seat walks or swims at, on her first piece.
 fn walked_at(between: Between, surfaces: &Surfaces, seat: usize, is: &Snapshot) -> Option<Wall> {
     let Between { then, now, alpha } = between;
@@ -1998,6 +2092,7 @@ fn stands(
                 && shown.up == Up::Deck as i32
                 && shown.body == PlayerBody::Grounded,
             own,
+            ring: None,
         });
     }
     (stands, heads)
@@ -2608,9 +2703,39 @@ pub(crate) mod tests {
                     up: Vec3::Y,
                     held: false,
                     own: false,
+                    ring: None,
                 }
             })
             .collect()
+    }
+
+    #[test]
+    fn a_rings_holder_has_a_palm_on_either_side_of_it() {
+        let ring = HeldRing {
+            middle: Vec3::new(0.0, 1.12, 0.32),
+            up: Vec3::Y,
+            facing: Vec3::Z,
+        };
+        for figure in readied_figures().iter() {
+            let bones = Bones::of(&figure.skeleton);
+            let mut pose = figure.skeleton.rest.clone();
+            let head = (Vec3::Y * HEAD, Quat::IDENTITY);
+            let reaches = on_ring(&ring);
+            grasp::bring(
+                (figure, &bones),
+                (Mat4::IDENTITY, head),
+                &reaches,
+                &[],
+                &mut pose,
+            );
+            let mut globals = Vec::new();
+            globals_into(&figure.skeleton, &pose, &mut globals);
+            let [left, right] = grasp::palms(&bones, &globals).map(|palm| palm.at - ring.middle);
+            assert!(left.x > 0.3 && right.x < -0.3, "{left} {right}");
+            for palm in [left, right] {
+                assert!((palm.length() - RING_EDGE).abs() < 0.01, "{palm}");
+            }
+        }
     }
 
     fn eye() -> Eye {
@@ -3172,6 +3297,7 @@ pub(crate) mod tests {
                 up: Vec3::Y,
                 held: false,
                 own: false,
+                ring: None,
             });
         }
         let frames = 240;
