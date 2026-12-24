@@ -187,17 +187,23 @@ fn no_body_goes_under_a_ceiling_lower_than_crawl_height() {
     );
 }
 
-/// A ledge 2 m over the deck, x -1…0, and what hangs 1.3 m over it and well past its edge.
-fn crawls_off_the_ledge(overhead: fn(&mut ShipLayout, Rect2)) {
+fn crawls_off_ledges(overhead: fn(&mut ShipLayout, Rect2)) {
+    crawls_off_the_ledge(1.0, 0.5, overhead);
+    crawls_off_the_ledge(0.2, 0.0, overhead);
+}
+
+/// A ledge 2 m over the deck, `wide` along x to 0; 1.3 m over it what starts `before` it hangs on.
+fn crawls_off_the_ledge(wide: f64, before: f64, overhead: fn(&mut ShipLayout, Rect2)) {
     let mut layout = deck::layout("flat_deck");
-    let ledge = Rect2::new(Vec2::new(-1.0, -2.0), Vec2::new(1.0, 4.0));
+    let ledge = Rect2::new(Vec2::new(-wide, -2.0), Vec2::new(wide, 4.0));
     layout.platforms.push(roof("ledge", ledge, 2.0));
-    let over = Rect2::new(Vec2::new(-1.5, -3.0), Vec2::new(4.5, 6.0));
+    let from = -wide - before;
+    let over = Rect2::new(Vec2::new(from, -3.0), Vec2::new(3.0 - from, 6.0));
     overhead(&mut layout, over);
     let mut sim = sims::sim(1, None, Some(layout));
-    sims::place(&mut sim, 0, Vec3::new(-0.6, 2.0, 0.0), 0.0);
+    let mut furthest = -wide * 0.6;
+    sims::place(&mut sim, 0, Vec3::new(furthest, 2.0, 0.0), 0.0);
     let toward_bow = sims::frame(0, Vec2::RIGHT, 0, f64::NAN);
-    let mut furthest = -0.6;
     for _ in 0..2 * Ticks::RATE {
         sims::step_frame(&mut sim, toward_bow, 1);
         let at = sim.state.seats[0].pos;
@@ -211,7 +217,7 @@ fn crawls_off_the_ledge(overhead: fn(&mut ShipLayout, Rect2)) {
 
 #[test]
 fn a_body_crawling_off_a_ledge_is_not_put_back_by_the_wall_it_is_under() {
-    crawls_off_the_ledge(|layout, area| {
+    crawls_off_ledges(|layout, area| {
         layout.blockers.push(ShipBlocker {
             shape: BlockerShape::Box,
             area,
@@ -224,7 +230,7 @@ fn a_body_crawling_off_a_ledge_is_not_put_back_by_the_wall_it_is_under() {
 
 #[test]
 fn a_body_crawling_off_a_ledge_is_not_put_back_by_the_deck_it_is_under() {
-    crawls_off_the_ledge(|layout, area| {
+    crawls_off_ledges(|layout, area| {
         let height = 3.3 + layout.deck_thickness;
         layout.platforms.push(roof("over", area, height));
     });
