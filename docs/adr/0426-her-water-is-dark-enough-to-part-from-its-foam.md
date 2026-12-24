@@ -1,6 +1,6 @@
 # 0426 — Her water is dark enough to part from its foam
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0446 (`AIR_HUE`)
 
 Summary: Her cloudy water is a darker grey-green, between ADR 0424's and the green before it (`AIR_HUE` 0.035, 0.050, 0.045; `MILK` 0.34, 0.42, 0.38; `INNER_WATER`'s scatter 0.018, 0.029, 0.026): 0424's was judged on a shallower flood than the Titanic's rooms now give (#440), and where water is deep and foam lies thick it was as pale as its foam; 31 of 32 blind against 0424's, 31 of 32 against the green before it; a merge of main asks for new films before a review counts
 
