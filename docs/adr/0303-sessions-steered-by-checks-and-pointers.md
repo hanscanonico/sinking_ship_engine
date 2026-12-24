@@ -72,6 +72,16 @@ limit of 2 or 10 minutes, went on in the background, and three left 3.3 GB of lo
 `.claude/settings.json` sets `PYTHON_BASIC_REPL=1` for every command: the plain prompt reads the
 end of the file and leaves, in 0.2 s.
 
+## Amendment, 2026-12-24: numpy keeps to one thread
+
+numpy's OpenBLAS reserves memory for a thread a core as it is imported, used or not: a script
+held 627 MB (1,264 MB with scipy beside it), against 16 MB (42 MB) on one thread. With games,
+soaks and rust-analyzers on, memory is what runs out first: that morning Claude Code stopped a
+3,840-match run at a moment when 1.5 GB was left. `.claude/settings.json` sets
+`OPENBLAS_NUM_THREADS=1` for every command. OpenBLAS shares only large matrix products among
+threads, and no tool here makes one; Fourier transforms over 100 MB took the same time and gave
+the same bytes. A script that needs large products sets its own number.
+
 ## Consequences
 
 - The guard's tests and the new hook's run in CI with the other hooks' (`ci.yml`).
