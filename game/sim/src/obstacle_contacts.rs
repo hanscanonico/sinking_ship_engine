@@ -203,6 +203,7 @@ fn gather(
 
     let gone = &s.gone;
     let areas = &s.areas;
+    let mut roof: Option<Option<usize>> = None;
     for &surface in near.iter() {
         if surface >= first_top {
             break;
@@ -256,6 +257,27 @@ fn gather(
 
         if stair == Surfaces::UNASKED {
             stair = stair_under(s, point, feet, step);
+        }
+
+        // Off a ledge, the deck it is in under and those that carry it on let it fall, as a wall.
+        let spare = |index: usize| bottoms[index] >= feet + crawled;
+        if surface < first_ramp && stair == Surfaces::NONE && spare(index) {
+            let over = *roof.get_or_insert_with(|| {
+                let decks = near.iter().map(|&deck| deck as usize);
+                let mut decks = decks.take_while(|&deck| deck < first_ramp as usize);
+                decks.find(|&deck| {
+                    let area = areas[deck];
+                    gone[deck] != 1
+                        && spare(deck)
+                        && point == point.clamp(area.position, area.end())
+                        && SimMath::min(area.size.x, area.size.y) >= 2.0 * radius
+                })
+            });
+            let carried =
+                |deck: usize| closest == closest.clamp(areas[deck].position, areas[deck].end());
+            if over.is_some_and(carried) {
+                continue;
+            }
         }
 
         let mut low = 1.0;
