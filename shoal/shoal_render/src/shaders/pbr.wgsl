@@ -59,6 +59,7 @@ const WET_CLOTH: f32 = 0.55;
 const WET_FILM: f32 = 0.05;
 // Under her lamps soaked planks are still read: less than plating by the sea.
 const WET_DARKENS: f32 = 0.6;
+const WET_WALL_DARKENS: f32 = 0.88;
 // How much of a floor's grain a standing film hides.
 const FILM_LEVELS: f32 = 0.85;
 
@@ -74,13 +75,13 @@ fn wet_roughness(own: f32, all: Soaked) -> f32 {
 
 // Her own wetness and what the water inside her left, where it ran (ADR 0159).
 fn soaked_by_all(i: VsOut, front: bool, live: bool) -> Soaked {
-    var all = Soaked(0.0, 0.0, 0.0, 0.0);
+    var all = Soaked(0.0, 0.0, 0.0, 0.0, 0.0);
     let body = i.wet.z < -0.5;
     if ((i.layers & 2u) != 0u && !body) {
         let geo = normalize(i.normal);
         all = soaked_at(i.world, select(-geo, geo, front), i.view_z * 2.0 * g.screen.w, linear_clamp);
     }
-    all.dark = all.wet * WET_DARKENS;
+    all.dark = all.wet * mix(WET_WALL_DARKENS, WET_DARKENS, smoothstep(0.5, 0.9, abs(i.normal.y)));
     let own = wetness(i.wet, i.world, i.view_z, live);
     all.wet = max(all.wet, own);
     all.dark = max(all.dark, own * select(1.0, BODY_DARKENS, body));
@@ -245,6 +246,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let tn = vec3<f32>(nxy * mat.params.z - plated.slope * tz, tz);
     n = normalize(t * tn.x + b * tn.y + n * tn.z);
     n = normalize(mix(n, geo, soaked.film * FILM_LEVELS));
+    n = normalize(n + cross(vec3<f32>(0.0, 1.0, 0.0), geo) * soaked.sheds);
     let own = figure_detail(n, i.world, i.uv, i.uv1, painted);
     n = own.n;
     painted = own.albedo;

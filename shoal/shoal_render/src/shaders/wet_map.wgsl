@@ -137,7 +137,21 @@ struct Soaked {
     dark: f32,
     // 1 where water stands deep over it: it has no face to the air to mirror by.
     drowned: f32,
+    // How the water running down a wall leans its face along it, a slope.
+    sheds: f32,
 };
+
+// Threads of clear water down a wall: m/s they run at, their breadth and length (m), their relief.
+const SHEDS_RUN: f32 = 0.45;
+const SHEDS_WIDE: f32 = 0.03;
+const SHEDS_LONG: f32 = 0.34;
+const SHEDS_HIGH: f32 = 0.005;
+
+fn shed_at(along: f32, down: f32) -> f32 {
+    let bent = along + 0.02 * cloud_noise(vec2<f32>(along * 5.0, down * 3.0));
+    let thread = smoothstep(0.5, 0.85, cloud_noise(vec2<f32>(bent / SHEDS_WIDE, down / SHEDS_LONG)));
+    return SHEDS_HIGH * thread;
+}
 
 // How damp it is where water stands now; metres under a mark that slaps leave 0.42 over the water.
 const DROWNED_NOW: vec2<f32> = vec2<f32>(0.975, 0.994);
@@ -145,7 +159,7 @@ const DROWNED_UNDER: vec2<f32> = vec2<f32>(0.42, 0.57);
 
 // `geo` its face's normal in the world, `foot` metres a pixel.
 fn soaked_at(world: vec3<f32>, geo: vec3<f32>, foot: f32, clamped: sampler) -> Soaked {
-    var out = Soaked(0.0, 0.0, 0.0, 0.0);
+    var out = Soaked(0.0, 0.0, 0.0, 0.0, 0.0);
     let count = u32(wet_map.scale.x);
     if (count == 0u) { return out; }
     let p = (wet_map.to_local * vec4<f32>(world, 1.0)).xyz;
@@ -174,7 +188,7 @@ fn soaked_at(world: vec3<f32>, geo: vec3<f32>, foot: f32, clamped: sampler) -> S
         let level = smoothstep(0.75, 0.95, n.y);
         // Spots flung over the line, thickest just over it.
         let flung = (1.0 - level) * (1.0 - calm) * (1.0 - smoothstep(0.0, WET_FLUNG, p.y - line)) * smoothstep(0.3, 0.7, cloud_noise(vec2<f32>(along * 1.9 + 3.3, 6.1)));
-        let spots = smoothstep(0.72 - 0.16 * flung, 0.8 - 0.16 * flung, cloud_noise(vec2<f32>(along, 0.7 * p.y) * 75.0)) * flung;
+        let spots = 0.5 * smoothstep(0.7 - 0.12 * flung, 0.95 - 0.12 * flung, cloud_noise(vec2<f32>(along, 0.6 * p.y) * 190.0)) * flung;
         // A wall's top is only splashed: with a sharp edge there it is a shadow.
         let fades = mix(WET_FADES, 0.06, level);
         let under = max(1.0 - smoothstep(line - fades * soft, line + 0.03 * soft, p.y), 0.8 * spots);
@@ -190,7 +204,16 @@ fn soaked_at(world: vec3<f32>, geo: vec3<f32>, foot: f32, clamped: sampler) -> S
         let stands = smoothstep(WET_STANDS, WET_STANDS + 0.2, held.y * 0.75 + 0.5 * (1.0 - patches) - 0.12);
         out.film = max(out.film, under * level * stands);
         let deep = smoothstep(DROWNED_UNDER.x, DROWNED_UNDER.y, mark - p.y);
-        out.drowned = max(out.drowned, smoothstep(DROWNED_NOW.x, DROWNED_NOW.y, held.y) * deep);
+        let now = smoothstep(DROWNED_NOW.x, DROWNED_NOW.y, held.y);
+        out.drowned = max(out.drowned, now * deep);
+        // Down flat walls only: over a rail's round each thread is a bright dash.
+        let shed = now * under * (1.0 - smoothstep(0.04, 0.2, abs(n.y))) * (1.0 - clamp(foot / (0.4 * SHEDS_WIDE), 0.0, 1.0));
+        if (shed > 0.0) {
+            // A door stands open at any angle: measured along her, its threads are a comb.
+            let by_it = dot(p.xz, vec2<f32>(-n.z, n.x)) / max(length(n.xz), 1e-3);
+            let down = p.y + g.clock.x * SHEDS_RUN;
+            out.sheds = shed * (shed_at(by_it + 0.003, down) - shed_at(by_it - 0.003, down)) / 0.006;
+        }
     }
     return out;
 }
