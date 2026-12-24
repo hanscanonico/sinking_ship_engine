@@ -99,6 +99,11 @@ ASIDE = [(ahead, up) for ahead in (-0.2, 0.0, 0.2, 0.45) for up in (-0.4, -0.15,
 ALL_ROUND = [(ahead, up) for ahead in (-0.2, 0.0, 0.5, 1.0, 2.0, 9.0) for up in (-1.0, 0.0, 1.0)]
 LIPS, DRAWN_IN = 2, 10
 
+# The base mesh's own vertices at a mouth's left corner, over it and under it; metres in from there
+# over which the lips come to part, out from there and from their seam over which they are held.
+CORNER = (11942, 7122)
+PARTS_OVER, HELD_OUT, HELD_UP = 0.0085, 0.0070, (0.005, 0.014)
+
 # Metres: a vertex this near another in the two builds is the same one.
 SAME = 4e-4
 # Metres under which a way moves nothing worth keeping.
@@ -411,6 +416,35 @@ def bite(human):
     print("faces: %d of %d of the teeth go with the jaw" % ((low > 0.5).sum(), len(low)))
 
 
+def seal(human):
+    """The lips' corners kept shut in every way of the mouth, and less and less from there in.
+
+    MakeHuman parts them right up to the corner, and a mouth ajar showed a red slit at its far end.
+    """
+    at = human.rest["skin"]
+    corner = np.abs(at[list(CORNER), 0]).mean() - 0.0008
+    seam, front = at[list(CORNER), 2].mean(), human.rest["teeth"][:, 1].min() + 0.008
+    aside, up = np.abs(at[:, 0]), np.abs(at[:, 2] - seam)
+    inward = np.clip((corner - aside) / PARTS_OVER, 0.0, 1.0)
+    outward = np.clip((aside - corner) / HELD_OUT, 0.0, 1.0)
+    share = (1.0 - inward * inward * (3.0 - 2.0 * inward)) * (1.0 - outward)
+    share *= 1.0 - np.clip((up - HELD_UP[0]) / (HELD_UP[1] - HELD_UP[0]), 0.0, 1.0)
+    share *= human.body & (at[:, 1] < front)
+    held = np.nonzero(share)[0]
+    lips = human.body & (up < 0.0035) & (at[:, 1] < front) & (aside < corner + HELD_OUT)
+    for moved in human.moved.values():
+        by = moved.get("skin")
+        if by is None or np.abs(by[held]).max(initial=0.0) < STILL:
+            continue
+        goes = by.copy()
+        for index in held:
+            near = lips & (np.abs(at[:, 0] - at[index, 0]) < 0.0015)
+            if near.any():
+                goes[index] += (by[near].mean(0) - by[index]) * share[index]
+        moved["skin"] = goes
+    print("faces: lips held shut %.1f mm from the middle out" % (1000.0 * (corner - PARTS_OVER)))
+
+
 def line(human):
     """The mouth's lining kept out of sight in every way of the face: a jaw dropped sends it through a cheek."""
     at = human.rest["skin"]
@@ -497,6 +531,7 @@ def mouth(name, part, human, rig):
 def move_faces(figure, rig):
     human = Human(figure)
     bite(human)
+    seal(human)
     line(human)
     parts = ["skin", "eyes", "brows", "lashes"]
     places = np.concatenate([human.rest[part] for part in parts])

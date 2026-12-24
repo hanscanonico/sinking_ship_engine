@@ -43,11 +43,17 @@ const VARNISH: Vec4 = Vec4::new(0.92, 1.55, 4.0, 1.0);
 const WINE: Vec4 = Vec4::new(0.045, 0.0012, 0.004, 1.0);
 const CLEAR: Vec4 = Vec4::new(0.90, 0.97, 0.94, 0.008);
 const FLOWER: &str = "white_flower";
+/// The same after an hour in the sea.
+const SPENT: &str = "spent_flower";
+/// A carnation's petals at their rims, and down in it where the others shade them.
 const PETALS: Vec4 = Vec4::new(0.88, 0.85, 0.79, 1.0);
-/// Petals are so thin that light goes round and through them: none is dark for its neighbour.
+const THROATS: Vec4 = Vec4::new(0.40, 0.41, 0.27, 1.0);
+/// Linear, times those: what the sea bruised.
+const BRUISED: Vec4 = Vec4::new(0.84, 0.77, 0.66, 1.0);
+/// Petals are so thin that some light goes through them.
 const LIT_THROUGH: Cloth = Cloth {
-    sheen: 0.12,
-    wrap: 0.85,
+    sheen: 0.10,
+    wrap: 0.45,
     specular: 0.3,
     ..Cloth::LINEN
 };
@@ -273,10 +279,15 @@ fn paint_of(part: &str, finish: Finish, own: &Finishes) -> Option<MaterialDesc> 
         (FURNACE, Finish::Glow) => Some(glows(BRICK)),
         (FURNACE, Finish::Coal) => Some(glows(CLINKER)),
         (_, Finish::Ice) => Some(ice_look(LUMPS.contains(&part))),
-        (FLOWER, Finish::Linen) => Some(MaterialDesc {
-            shading: Shading::Cloth(LIT_THROUGH),
-            ..looks(PETALS, 0.6, Surface::Opaque)
-        }),
+        (FLOWER | SPENT, Finish::Linen | Finish::Canvas) => {
+            let rim = finish == Finish::Linen;
+            let colour = if rim { PETALS } else { THROATS };
+            let bruised = if part == SPENT { BRUISED } else { Vec4::ONE };
+            Some(MaterialDesc {
+                shading: Shading::Cloth(LIT_THROUGH),
+                ..looks(colour * bruised, 0.6, Surface::Opaque)
+            })
+        }
         // Against its glass nothing shines: only its face does.
         (CLARET, Finish::Upholstery) => Some(looks(WINE, 1.0, Surface::Opaque)),
         (CLARET, Finish::Leather) => Some(looks(WINE, 0.03, Surface::Opaque)),

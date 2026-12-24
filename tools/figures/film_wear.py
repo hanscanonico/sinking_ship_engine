@@ -14,6 +14,7 @@ import numpy as np
 from gltf_art import BUN_HAIR
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 from rework import (
     BAND_GAP,
     BAND_Z,
@@ -69,6 +70,25 @@ CANVAS, CORK, EDGE = 0.018, 0.034, 0.045
 # Half how wide it is at its foot and, cut away for the arms, at its top before and behind; the
 # heights that is done between. Further out the cloth goes with the arm, and came through it.
 BELT_WIDE, BELT_TOP, BELT_ARMS = 0.162, (0.098, 0.110), (1.19, 1.33)
+# Its blocks of cork, across and up; half how wide the gap for a neck is; and on its map, metres of
+# canvas, where its back begins and where its hem and its tapes lie.
+COLUMNS = ((-0.150, -0.008), (0.008, 0.150))
+ROWS = ((1.035, 1.145), (1.157, 1.267), (1.279, 1.389))
+NECK_HALF, BEHIND, HEMMED = 0.070, 2.0, -1.5
+# Metres in from its edge over which a garment under it comes to go as it goes, and to be pressed in;
+# and what of a man's is starched.
+GOES_WITH_IT, PRESSED_BY_IT = (-0.034, 0.010), (-0.014, 0.012)
+STARCHED = ("Front", "Tie", "Collar", "Waistcoat")
+# Metres each lies under it, by how a garment's name ends: at one depth, linen came through a coat.
+LIES_UNDER = {"Waistcoat": 0.0190, "Front": 0.0175, "Tie": 0.0155, "Collar": 0.0140}
+# Metres a strap sinks into a shoulder: those are lower with the arms down than straight out.
+SINKS = 0.016
+# What a lifebelt is worn over: of each a second, for under one.
+WORN_UNDER = tuple(
+    outfit + piece
+    for outfit in ("Suit", "Jacket", "Greatcoat", "Blouse")
+    for piece in ("", "Front", "Tie", "Collar", "Waistcoat")
+)
 # Where its tape is drawn round it, in the seam between two rows of cork, and half how wide it is.
 TIED, TAPE = 1.151, 0.0105
 # Metres a woman's hair is put up off her scalp over the brow, at the sides and behind; those from
@@ -1266,7 +1286,31 @@ def under_hat(mesh):
 
 def block(share):
     """How full a cork block stands at a place across it, -1 to 1."""
-    return max(1.0 - abs(share) ** 8, 0.0) ** 0.32
+    return max(1.0 - abs(share) ** 6, 0.0) ** 0.42
+
+
+def filled(value, spans):
+    for low, high in spans:
+        if low <= value <= high:
+            return block((value - low) / (high - low) * 2.0 - 1.0)
+    return 0.0
+
+
+def places(spans, low, high):
+    """Where its canvas has a row or a column: closest where a block's side turns up from a seam."""
+    half = (0.0, 0.012, 0.03, 0.06, 0.11, 0.20, 0.34)
+    shares = (*half, 0.5, *[1.0 - share for share in reversed(half)])
+    return [low, *[a + (b - a) * share for a, b in spans for share in shares], high]
+
+
+def laid_out(values, spans):
+    """Metres of canvas from its first place to each: over the blocks, not through them."""
+    highs = [CORK * filled(value, spans) for value in values]
+    steps = [
+        math.hypot(b - a, high - low)
+        for a, b, low, high in zip(values, values[1:], highs, highs[1:])
+    ]
+    return np.concatenate([[0.0], np.cumsum(steps)])
 
 
 def spanned(across, lies):
@@ -1282,72 +1326,188 @@ def spanned(across, lies):
     return np.interp(across, *zip(*hull))
 
 
+def four(told):
+    """Four bones to a vertex, as the game reads it."""
+    kept = sorted(told.items(), key=lambda one: -one[1])[:4]
+    whole = sum(weight for _, weight in kept)
+    return [(name, weight / whole) for name, weight in kept]
+
+
 class Belt(Skin):
     """A lifebelt's weights: the trunk's alone, but for a strap's over a shoulder, which rises as it does."""
 
+    ROUND = tuple(
+        (far * math.cos(turn), far * math.sin(turn))
+        for far, count in ((0.0, 1), (0.018, 6), (0.034, 9))
+        for turn in (2.0 * math.pi * step / count for step in range(count))
+    )
+
     def __init__(self, names):
         super().__init__(names)
-        self.middles = {}
+        # Of its hem and its straps: whose place's weights they take, and how far they go with an arm.
+        self.told = {}
 
     def at(self, point):
-        middle = self.middles.get(point.to_tuple(5))
-        told = super().at(point if middle is None else middle)
-        borne = {name: weight for name, weight in told if name in TRUNK}
+        place, free = self.told.get(point.to_tuple(5), (point, 0.0))
+        borne = {name: weight for name, weight in super().at(place) if name in TRUNK}
         whole = sum(borne.values())
         borne = {name: w / whole for name, w in borne.items()} if whole > 0.05 else {TRUNK[-1]: 1.0}
-        # Sewn to the canvas at its ends: let go of there, a raised arm tears it off.
-        free = 0.0 if middle is None else smoothstep(1.395, 1.455, middle.z)
         if free > 0.0:
+            # The mean about it: a lapel's and a collar's edges go each their own way.
             borne = {name: weight * (1.0 - free) for name, weight in borne.items()}
-            for name, weight in told:
-                borne[name] = borne.get(name, 0.0) + weight * free
-        kept = sorted(borne.items(), key=lambda one: -one[1])[:4]
-        whole = sum(weight for _, weight in kept)
-        return [(name, weight / whole) for name, weight in kept]
+            for x, y in self.ROUND:
+                for name, weight in super().at(place + Vector((x, y, 0.0))):
+                    borne[name] = borne.get(name, 0.0) + weight * free / len(self.ROUND)
+        return four(borne)
 
 
-def strap(mesh, layer, side, middle, trees, skin):
-    """Canvas over a shoulder, close by the neck, its ends behind the slabs before and behind."""
+def panel(under, sign, xs, zs):
+    """A side of it, before (-1) or behind: where its canvas would lie without cork, and with it."""
+    narrow = BELT_TOP[0 if sign < 0.0 else 1] / BELT_WIDE
+    lies, wide = np.zeros((len(zs), len(xs))), np.zeros((len(zs), len(xs)))
+    for row, z in enumerate(zs):
+        for at, x in enumerate(xs):
+            wide[row, at] = x * (1.0 - (1.0 - narrow) * smoothstep(*BELT_ARMS, z))
+            hit = first(under, Vector((wide[row, at], sign * 0.6, z)), Vector((0.0, -sign, 0.0)))
+            lies[row, at] = hit.y * sign if hit is not None else 0.02
+        lies[row] = spanned(wide[row], lies[row])
+    # Stiff: it spans what it lies on, and nothing under it comes through.
+    deep = np.maximum(smoothed(lies, 16, 16, False), lies)
+    deep = np.maximum(smoothed(deep, 12, 12, False), lies) + CANVAS
+    flat, full = np.zeros((*deep.shape, 3)), np.zeros((*deep.shape, 3))
+    for row, z in enumerate(zs):
+        for at, x in enumerate(xs):
+            # No two blocks of cork were cut alike.
+            own = math.sin(12.9 * (row // 15) + 78.2 * (at // 15) + 3.0 * sign)
+            cork = CORK * (1.0 + 0.07 * own) * filled(x, COLUMNS) * filled(z, ROWS)
+            flat[row, at] = (wide[row, at], sign * deep[row, at], z)
+            full[row, at] = (wide[row, at], sign * (deep[row, at] + cork), z)
+    return flat, full
+
+
+def over_shoulder(front, back, middle, trees):
+    """A strap's rows from one panel's top to the other's, close on the shoulder and stiff across."""
     cloth, plain = trees
-    count = 28
-    laid = ((-1.0, -0.007), (-0.86, 0.0), (0.0, 0.001), (0.86, 0.0), (1.0, -0.007))
-    # Its two edges before and behind: as far out as the slabs' own tops.
-    before, behind = (0.046, BELT_TOP[0] - 0.001), (0.050, BELT_TOP[1] - 0.004)
-    reach, places = np.zeros((count + 1, len(laid))), np.zeros((count + 1, len(laid)))
-    ways = []
-    for step in range(count + 1):
-        turn = math.pi * step / count
-        away = Vector((0.0, -math.cos(turn), math.sin(turn)))
-        ways.append(away)
-        back = smoothstep(0.2, 0.8, step / count)
-        inner, outer = (a + (b - a) * back for a, b in zip(before, behind))
-        for at, (across, _) in enumerate(laid):
-            places[step, at] = side * ((inner + outer) * 0.5 + (outer - inner) * 0.5 * across)
-            foot = Vector((places[step, at], middle, 1.385))
-            hits = [first(tree, foot + away * 0.5, -away) for tree in (cloth, plain)]
-            far = [(hit - foot).length if hit is not None else 0.05 for hit in hits]
+    fine, count = 48, 24
+    turns, reach, offs = (np.zeros((fine + 1, len(front))) for _ in range(3))
+    ends = []
+    for at, (a, b) in enumerate(zip(front, back)):
+        ends.append(
+            [
+                (
+                    math.atan2(p[2] - 1.385, -(p[1] - middle)),
+                    math.hypot(p[2] - 1.385, p[1] - middle),
+                )
+                for p in (a, b)
+            ]
+        )
+        for step in range(fine + 1):
+            share = step / fine
+            turns[step, at] = ends[at][0][0] + (ends[at][1][0] - ends[at][0][0]) * share
+            offs[step, at] = a[0] + (b[0] - a[0]) * smoothstep(0.15, 0.85, share)
+            away = Vector((0.0, -math.cos(turns[step, at]), math.sin(turns[step, at])))
+            foot = Vector((offs[step, at], middle, 1.385))
+            far = [
+                (hit - foot).length if hit is not None else 0.05
+                for hit in (first(tree, foot + away * 0.5, -away) for tree in (cloth, plain))
+            ]
             # A collar turned up is not what it lies on.
             reach[step, at] = min(far[0], far[1] + 0.013)
-    # Stiff across: it lies on the shoulder's slope, and a collar or a neck comes up through it.
-    wides = np.abs(places) - np.abs(places[:, 2:3])
-    slope = (reach[:, 3:4] - reach[:, 2:3]) / wides[:, 3:4]
-    slope = smoothed(np.clip(slope, -0.42, 0.10), 0, 6, False)
-    middles = np.maximum(smoothed(reach[:, 2:3], 0, 5, False), reach[:, 2:3])
-    reach = middles + slope * wides
-    band = [
-        [
-            mesh.verts.new(
-                Vector((places[step, at], middle, 1.385)) + away * (reach[step, at] + 0.010 + rise)
-            )
-            for at, (_, rise) in enumerate(laid)
-        ]
-        for step, away in enumerate(ways)
-    ]
-    for row in band:
-        for vert in row:
-            skin.middles[vert.co.to_tuple(5)] = row[len(row) // 2].co.copy()
-    faces = sheet(mesh, layer, band, lambda row, at: (at * 0.014, row * 0.015))
-    faced(mesh, faces, Vector((side * 0.075, middle, 1.2)))
+    # A collar or a neck comes up through it: it keeps to the shoulder's own slope.
+    half = len(front) // 2
+    wides = np.abs(offs) - np.abs(offs[:, half : half + 1])
+    slope = (reach[:, -2:-1] - reach[:, half : half + 1]) / wides[:, -2:-1]
+    slope = smoothed(np.clip(slope, -0.42, 0.10), 0, 14, False)
+    middles = reach[:, half : half + 1]
+    lies = np.maximum(smoothed(middles, 0, 14, False), middles) + slope * wides + 0.009
+    lies -= SINKS * np.sin(np.linspace(0.0, math.pi, fine + 1))[:, None] ** 2
+    # Its canvas is doubled there, and a little full.
+    across = np.linspace(-1.0, 1.0, len(front))
+    lies += 0.004 * (1.0 - across**4)
+    out = lies.copy()
+    for at in range(len(front)):
+        out[0, at], out[-1, at] = ends[at][0][1], ends[at][1][1]
+    for _ in range(40):
+        out[1:-1] = (out[:-2] + 2.0 * out[1:-1] + out[2:]) / 4.0
+        out[3:-3] = np.maximum(out[3:-3], lies[3:-3])
+    ys, zs = middle - np.cos(turns) * out, 1.385 + np.sin(turns) * out
+    line = np.stack([offs, ys, zs], 2)
+    rows = np.zeros((count + 1, len(front), 3))
+    long = np.concatenate(
+        [[0.0], np.cumsum(np.linalg.norm(np.diff(line[:, half], axis=0), axis=1))]
+    )
+    for at in range(len(front)):
+        far = np.concatenate(
+            [[0.0], np.cumsum(np.linalg.norm(np.diff(line[:, at], axis=0), axis=1))]
+        )
+        even = np.linspace(0.0, far[-1], count + 1)
+        rows[:, at] = np.stack([np.interp(even, far, line[:, at, k]) for k in range(3)], 1)
+    return rows, np.linspace(0.0, long[-1], count + 1)
+
+
+def rims_of(faces):
+    """The open edges of a sheet, in loops, and at each corner of one its way out and its face's."""
+    edges = {}
+    for face in faces:
+        for edge in face.edges:
+            edges.setdefault(edge, []).append(face)
+    beside = {}
+    for edge, sides in edges.items():
+        if len(sides) == 1:
+            a, b = edge.verts
+            out = (b.co - a.co).cross(sides[0].normal).normalized()
+            if out.dot((a.co + b.co) * 0.5 - sides[0].calc_center_median()) < 0.0:
+                out = -out
+            for vert, other in ((a, b), (b, a)):
+                beside.setdefault(vert, []).append((other, out, sides[0].normal.copy()))
+    loops, left = [], set(beside)
+    while left:
+        here = min(left, key=lambda vert: vert.co.to_tuple())
+        loop = []
+        while here in left:
+            left.discard(here)
+            told = beside[here]
+            out = sum((one[1] for one in told), Vector()).normalized()
+            normal = sum((one[2] for one in told), Vector()).normalized()
+            loop.append((here, out, normal))
+            nexts = [one[0] for one in told if one[0] in left]
+            here = nexts[0] if nexts else here
+        loops.append(loop)
+    return loops
+
+
+def hemmed(mesh, layer, faces, skin):
+    """Its edges turned in and sewn down: round as a cord, and tucked away toward the body."""
+    made = []
+    for loop in rims_of(faces):
+        far = 0.0
+        rows, along = [[one[0] for one in loop]], [0.0]
+        for (a, _, _), (b, _, _) in zip(loop, [*loop[1:], loop[0]]):
+            far += (b.co - a.co).length
+            along.append(far)
+        for off, deep, tucks in (
+            (0.0032, 0.0012, 0),
+            (0.0042, 0.0045, 0),
+            (0.0026, 0.0085, 0),
+            (-0.003, 0.0105, 0),
+            (-0.006, 0.014, 1),
+        ):
+            row = []
+            for vert, out, normal in loop:
+                inward = deep + tucks * (EDGE - deep) * smoothstep(1.405, 1.385, vert.co.z)
+                turned = mesh.verts.new(vert.co + out * off - normal * inward)
+                if vert.co.to_tuple(5) in skin.told:
+                    skin.told[turned.co.to_tuple(5)] = skin.told[vert.co.to_tuple(5)]
+                row.append(turned)
+            rows.append(row)
+        made += sheet(
+            mesh,
+            layer,
+            rows,
+            lambda row, at, along=along: (along[at], HEMMED + row * 0.004),
+            closed=True,
+        )
+    return made
 
 
 def taut(points, count):
@@ -1386,7 +1546,7 @@ def ribbon(mesh, layer, path, across, half, thick=0.0007):
                 ]
             )
     for face, kept in rows.items():
-        made = sheet(mesh, layer, kept, lambda row, at: (at * 0.010, 0.5 + row * 0.011))
+        made = sheet(mesh, layer, kept, lambda row, at: (at * 0.010, HEMMED + row * 0.011))
         if face < 0.0:
             bmesh.ops.reverse_faces(mesh, faces=made)
 
@@ -1431,86 +1591,67 @@ def bow(mesh, layer, at):
                 for k in range(10)
             ]
         )
-    faces = sheet(mesh, layer, rows, lambda row, at: (at * 0.005, 0.5 + row * 0.004), closed=True)
+    faces = sheet(
+        mesh, layer, rows, lambda row, at: (at * 0.005, HEMMED + row * 0.004), closed=True
+    )
     faced(mesh, faces, off(0.0, 0.0, 0.013))
 
 
 def lifebelt(rig, over):
-    """Canvas over cork: three blocks to a side before and as many behind, a tape tied round it."""
-    under = tree_of(*over)
+    """One sheet of canvas from its hem before, over the shoulders, to its hem behind, sewn over six
+    blocks of cork before and six behind; a tape tied round it."""
+    trees = (tree_of(*over), tree_of(*[name for name in over if name != "Greatcoat"]))
     mesh = bmesh.new()
     layer = mesh.loops.layers.uv.verify()
-    columns, rows = (
-        ((-0.150, -0.008), (0.008, 0.150)),
-        ((1.035, 1.145), (1.157, 1.267), (1.279, 1.389)),
-    )
-
-    def filled(value, spans):
-        for low, high in spans:
-            if low <= value <= high:
-                return block((value - low) / (high - low) * 2.0 - 1.0)
-        return 0.0
-
-    def places(spans, low, high):
-        out = [low]
-        for a, b in spans:
-            out += [
-                a + (b - a) * share for share in (0.0, 0.03, 0.09, 0.22, 0.5, 0.78, 0.91, 0.97, 1.0)
-            ]
-        return [*out, high]
-
-    xs = places(columns, -BELT_WIDE, BELT_WIDE)
-    zs = places(rows, 1.022, 1.402)
-    top, round_it = {}, []
-    for sign in (-1.0, 1.0):
-        narrow = BELT_TOP[0 if sign < 0.0 else 1] / BELT_WIDE
-        lies, wide = np.zeros((len(zs), len(xs))), np.zeros((len(zs), len(xs)))
-        for row, z in enumerate(zs):
-            for at, x in enumerate(xs):
-                wide[row, at] = x * (1.0 - (1.0 - narrow) * smoothstep(*BELT_ARMS, z))
-                hit = first(
-                    under, Vector((wide[row, at], sign * 0.6, z)), Vector((0.0, -sign, 0.0))
-                )
-                lies[row, at] = hit.y * sign if hit is not None else 0.02
-            lies[row] = spanned(wide[row], lies[row])
-        # Stiff: it spans what it lies on, and nothing under it comes through.
-        deep = np.maximum(smoothed(lies, 10, 10, False), lies)
-        deep = np.maximum(smoothed(deep, 8, 8, False), lies)
-        grid = []
-        for row, z in enumerate(zs):
-            line = []
-            for at, x in enumerate(xs):
-                stands = CANVAS + CORK * filled(x, columns) * filled(z, rows)
-                line.append(mesh.verts.new((wide[row, at], sign * (deep[row, at] + stands), z)))
-            grid.append(line)
-        faces = sheet(mesh, layer, grid, lambda row, at, xs=xs, zs=zs: (xs[at], zs[row]))
-        rim = grid[0] + [line[-1] for line in grid[1:]]
-        rim += grid[-1][-2::-1] + [line[0] for line in grid[-2:0:-1]]
-        turned = [
-            mesh.verts.new(
-                (vert.co.x * 0.985, vert.co.y - sign * EDGE, vert.co.z + (1.2 - vert.co.z) * 0.02)
-            )
-            for vert in rim
-        ]
-        faces += sheet(
-            mesh, layer, [rim, turned], lambda row, at: (at * 0.012, row * EDGE), closed=True
-        )
-        faced(mesh, faces, Vector((0.0, 0.0, 1.2)))
-        top[sign] = sign * float(deep[-1, len(xs) // 2])
-        # The tape spans the seam it lies in, pressed a little into the cork to either side.
-        seam = min(range(len(zs)), key=lambda row: abs(zs[row] - TIED))
-        round_it += [
-            (wide[seam, at], sign * (deep[seam, at] + CANVAS + 0.85 * CORK * filled(x, columns)))
-            for at, x in enumerate(xs)
-        ]
+    xs = places(COLUMNS, -BELT_WIDE, BELT_WIDE)
+    zs = places(ROWS, 1.022, 1.402)
+    across, up = laid_out(xs, COLUMNS), laid_out(zs, ROWS)
+    across -= across[-1] / 2.0
     skin = Belt([name for name in ("Jacket", *over) if there(name) is not None][:1])
-    trees = (under, tree_of(*[name for name in over if name != "Greatcoat"]))
+    flats, grids, faces, hides = {}, {}, [], ([], [])
+    for sign in (-1.0, 1.0):
+        flats[sign], full = panel(trees[0], sign, xs, zs)
+        grids[sign] = [[mesh.verts.new(place) for place in row] for row in full]
+        foot = 0.0 if sign < 0.0 else BEHIND
+        faces += sheet(
+            mesh, layer, grids[sign], lambda row, at, foot=foot: (across[at], foot + up[row])
+        )
+        cover(hides, flats[sign])
+    middle = float(flats[-1.0][-1, len(xs) // 2, 1] + flats[1.0][-1, len(xs) // 2, 1]) * 0.5
     for side in (-1.0, 1.0):
-        strap(mesh, layer, side, (top[1.0] + top[-1.0]) * 0.5, trees, skin)
+        borne = [at for at, x in enumerate(xs) if x * side > NECK_HALF]
+        borne = borne if side > 0.0 else borne[::-1]
+        tops = [[flats[sign][-1, at] for at in borne] for sign in (-1.0, 1.0)]
+        rows, far = over_shoulder(*tops, middle, trees)
+        cover(hides, rows)
+        band = [[grids[-1.0][-1][at] for at in borne]]
+        band += [[mesh.verts.new(place) for place in row] for row in rows[1:-1]]
+        band += [[grids[1.0][-1][at] for at in borne]]
+        for row in band[1:-1]:
+            for vert in row:
+                skin.told[vert.co.to_tuple(5)] = (
+                    vert.co.copy(),
+                    smoothstep(1.395, 1.450, vert.co.z),
+                )
+        half, over_block = len(band) // 2, [across[at] for at in borne]
+        up_to = [up[-1] + one for one in far]
+        up_from = [BEHIND + up[-1] + far[-1] - one for one in far[half:]]
+        for part, ups in ((band[: half + 1], up_to), (band[half:], up_from)):
+            faces += sheet(mesh, layer, part, lambda row, at, u=over_block, v=ups: (u[at], v[row]))
+    faced(mesh, faces, Vector((0.0, 0.0, 1.2)))
+    rims = [[vert.co.copy() for vert, _, _ in loop] for loop in rims_of(faces)]
+    hem = hemmed(mesh, layer, faces, skin)
+    bmesh.ops.recalc_face_normals(mesh, faces=[*faces, *hem])
+    faced(mesh, [*faces, *hem], Vector((0.0, 0.0, 1.2)))
+    # The tape spans the seam it lies in, pressed a little into the cork to either side.
+    seam, round_it = min(range(len(zs)), key=lambda row: abs(zs[row] - TIED)), []
+    for sign in (-1.0, 1.0):
+        for at, x in enumerate(xs):
+            here = flats[sign][seam, at]
+            round_it.append((here[0], here[1] + sign * 0.85 * CORK * filled(x, COLUMNS)))
     for step in range(40):
         out = way(2.0 * math.pi * step / 40)
-        foot = Vector((0.0, -0.022, TIED))
-        hit = first(trees[1], foot + out * 0.6, -out)
+        hit = first(trees[1], Vector((0.0, -0.022, TIED)) + out * 0.6, -out)
         if hit is not None and abs(hit.x) < 0.2:
             round_it.append((hit.x + out.x * 0.006, hit.y + out.y * 0.006))
     line, apart = taut(round_it, 64)
@@ -1523,11 +1664,122 @@ def lifebelt(rig, over):
         ]
         for rise, out in ((-1.0, -0.002), (-0.94, 0.0014), (0.94, 0.0014), (1.0, -0.002))
     ]
-    faces = sheet(mesh, layer, band, lambda row, at: (at * apart, 0.5 + row * 0.007), closed=True)
-    faced(mesh, faces, Vector((0.0, -0.022, TIED)))
+    tape = sheet(mesh, layer, band, lambda row, at: (at * apart, HEMMED + row * 0.007), closed=True)
+    faced(mesh, tape, Vector((0.0, -0.022, TIED)))
     bow(mesh, layer, Vector((0.0, min(line[:, 1]), TIED)))
     crisp(mesh, 62.0)
-    return put("Lifebelt", mesh, [material("Lifebelt")], rig, skin=skin)
+    put("Lifebelt", mesh, [material("Lifebelt")], rig, skin=skin)
+    for name in WORN_UNDER:
+        belted(name, skin, BVHTree.FromPolygons(*hides), rims)
+
+
+def cover(hides, grid):
+    """Its canvas without the cork, put to what tells what it hides."""
+    verts, faces = hides
+    first_ = len(verts)
+    rows, count = len(grid), len(grid[0])
+    verts += [Vector(place) for row in grid for place in row]
+    for row in range(rows - 1):
+        for at in range(count - 1):
+            here = first_ + row * count + at
+            faces.append((here, here + 1, here + count + 1, here + count))
+
+
+def belted(name, skin, tree, rims):
+    """A garment as it is worn under a lifebelt: what that hides goes as it goes, and is pressed in.
+
+    Borne as in the open, a coat's shoulder and breast came through canvas and cork with every arm
+    that was raised. A shirt's front, its collar and its tie are starched, and go as one.
+    """
+    worn = there(name)
+    if worn is None:
+        return
+    old = there(name + "Belted")
+    if old is not None:
+        bpy.data.objects.remove(old, do_unlink=True)
+    under = worn.copy()
+    under.data = worn.data.copy()
+    under.name = under.data.name = name + "Belted"
+    bpy.context.scene.collection.objects.link(under)
+    ends = [np.array(loop) for loop in rims]
+    starched = name.endswith(STARCHED)
+    deep = next((deep for end, deep in LIES_UNDER.items() if name.endswith(end)), 0.0105)
+    passing = {}
+    mesh = bmesh.new()
+    mesh.from_mesh(under.data)
+    unlined(mesh)
+    mesh.to_mesh(under.data)
+    mesh.free()
+    for vertex in under.data.vertices:
+        where, normal, _, _ = tree.find_nearest(vertex.co, 0.10)
+        hidden = 0.0
+        if where is not None:
+            if normal.dot(where - Vector((0.0, -0.02, 1.25))) < 0.0:
+                normal = -normal
+            off = vertex.co - where
+            aside = (off - normal * off.dot(normal)).length
+            # Metres in from its edge, under nought outside it.
+            into = min(to_line(loop, np.array(where)) for loop in ends) - aside
+            hidden = smoothstep(*GOES_WITH_IT, into)
+            inward = (deep + off.dot(normal)) * smoothstep(*PRESSED_BY_IT, into)
+            if inward > 0.0:
+                vertex.co -= normal * inward
+        passing[vertex.index] = 4.0 * hidden * (1.0 - hidden)
+        if hidden == 0.0 and not starched:
+            continue
+        if starched:
+            told = dict(skin.at(vertex.co))
+            nods = 0.45 * smoothstep(1.395, 1.455, vertex.co.z)
+            told = {bone: weight * (1.0 - nods) for bone, weight in told.items()}
+            told["neck_01"] = told.get("neck_01", 0.0) + nods
+        else:
+            told = {
+                under.vertex_groups[group.group].name: group.weight * (1.0 - hidden)
+                for group in vertex.groups
+            }
+            place = where.to_tuple(5)
+            skin.told[place] = (where, smoothstep(1.395, 1.450, where.z))
+            for bone, weight in skin.at(where):
+                told[bone] = told.get(bone, 0.0) + weight * hidden
+        for group in under.vertex_groups:
+            group.remove([vertex.index])
+        for bone, weight in four(told):
+            group = under.vertex_groups.get(bone) or under.vertex_groups.new(name=bone)
+            group.add([vertex.index], weight, "REPLACE")
+    if name.endswith("Waistcoat"):
+        showing(under)
+    if name in ("Blouse", "Suit", "Jacket", "Greatcoat"):
+        relaxed(under.data, lambda vert: passing.get(vert.index, 0.0), 5)
+        # Seen into past a lifebelt's side, with no inside it was a hole through her.
+        lined(
+            under.name,
+            lambda vert: max(abs(vert.co.x) - 0.20, 0.0) + max(1.0 - vert.co.z, 0.0),
+            0.05,
+        )
+
+
+def showing(under):
+    """What a lifebelt and a coat leave to be seen of a waistcoat: a little of it at the neck."""
+    mesh = bmesh.new()
+    mesh.from_mesh(under.data)
+    away = [
+        face
+        for face in mesh.faces
+        if (at := face.calc_center_median()).z < 1.30 or abs(at.x) > 0.085 or at.y > -0.02
+    ]
+    bmesh.ops.delete(mesh, geom=away, context="FACES")
+    mesh.to_mesh(under.data)
+    mesh.free()
+
+
+def to_line(loop, point):
+    """Metres from a place to a closed line of places."""
+    ahead = np.roll(loop, -1, 0) - loop
+    along = np.einsum("ij,ij->i", point - loop, ahead) / np.maximum(
+        np.einsum("ij,ij->i", ahead, ahead), 1e-12
+    )
+    near = loop + ahead * np.clip(along, 0.0, 1.0)[:, None]
+    return float(np.sqrt(((near - point) ** 2).sum(1).min()))
 
 
 # Under an arm, at rest straight out: where, and how far round it a bodice is eased and wholly so.
@@ -1543,54 +1795,58 @@ def off_a_crook(vert):
     return (Vector((abs(vert.co.x), vert.co.y, vert.co.z)) - Vector((ELBOW, -0.022, 1.402))).length
 
 
+def unlined(mesh):
+    """What `lined` put in it before, taken out: of two faces back to back, the later made."""
+    mesh.faces.ensure_lookup_table()
+    middles = KDTree(len(mesh.faces))
+    for face in mesh.faces:
+        middles.insert(face.calc_center_median(), face.index)
+    middles.balance()
+    inside = [
+        face
+        for face in mesh.faces
+        if any(
+            index < face.index and mesh.faces[index].normal.dot(face.normal) < -0.97
+            for _, index, _ in middles.find_range(face.calc_center_median(), 0.0015)
+        )
+    ]
+    bmesh.ops.delete(mesh, geom=inside, context="FACES")
+
+
 def lined(name, off, far):
     """The inside of its cloth about an armpit or a crook: folded over itself there, it was a black
     tear, for the game draws no back of a face."""
     obj = there(name)
-    if obj is None or obj.data.get("lined"):
+    if obj is None:
         return
     mesh = bmesh.new()
     mesh.from_mesh(obj.data)
+    unlined(mesh)
     faces = [face for face in mesh.faces if max(map(off, face.verts)) < far]
     edges = {edge for face in faces for edge in face.edges}
     verts = {vert for face in faces for vert in face.verts}
     made = bmesh.ops.duplicate(mesh, geom=[*verts, *edges, *faces])["geom"]
+    # In the very place of its outside: each is seen from its own side alone.
     inside = [one for one in made if isinstance(one, bmesh.types.BMFace)]
-    for vert in {vert for face in inside for vert in face.verts}:
-        vert.co -= vert.normal * 0.0012
     bmesh.ops.reverse_faces(mesh, faces=inside)
     mesh.to_mesh(obj.data)
     mesh.free()
-    obj.data["lined"] = True
     print("wear: %s lined with %d faces" % (name, len(inside)))
 
 
-def armpits(name, rounds=14):
-    """A bodice's cloth finer under the arms and led from the trunk's bones to an arm's by degrees.
-
-    Its own is in triangles as long as a hand there: one turned inside out as an arm was raised
-    ahead, and a slit was seen through.
-    """
-    obj = there(name)
-    if obj is None or obj.data.get("armpits"):
-        return
+def relaxed(data, share_of, rounds):
+    """Its bones' weights evened out, each place's by its share."""
     mesh = bmesh.new()
-    mesh.from_mesh(obj.data)
-    weights = mesh.verts.layers.deform.verify()
-
-    long = [
-        edge
-        for edge in mesh.edges
-        if min(map(off_an_armpit, edge.verts)) < UNDER_ARM_ROUND and edge.calc_length() > 0.032
-    ]
-    bmesh.ops.subdivide_edges(mesh, edges=long, cuts=1)
-    bmesh.ops.triangulate(mesh, faces=[face for face in mesh.faces if len(face.verts) > 3])
+    mesh.from_mesh(data)
     mesh.verts.ensure_lookup_table()
-    eased = {
-        vert: smoothstep(UNDER_ARM_ROUND, UNDER_ARM_WHOLE, off_an_armpit(vert))
-        for vert in mesh.verts
-        if off_an_armpit(vert) < UNDER_ARM_ROUND
-    }
+    ease(mesh, share_of, rounds)
+    mesh.to_mesh(data)
+    mesh.free()
+
+
+def ease(mesh, share_of, rounds):
+    weights = mesh.verts.layers.deform.verify()
+    eased = {vert: share for vert in mesh.verts if (share := share_of(vert)) > 0.0}
     for _ in range(rounds):
         now = {}
         for vert, share in eased.items():
@@ -1609,9 +1865,35 @@ def armpits(name, rounds=14):
             # Four bones to a vertex, as the game reads it.
             kept = sorted(told.items(), key=lambda one: -one[1])[:4]
             whole = sum(weight for _, weight in kept)
+            if whole <= 0.0:
+                continue
             vert[weights].clear()
             for group, weight in kept:
                 vert[weights][group] = weight / whole
+
+
+def armpits(name, rounds=14):
+    """A bodice's cloth finer under the arms and led from the trunk's bones to an arm's by degrees.
+
+    Its own is in triangles as long as a hand there: one turned inside out as an arm was raised
+    ahead, and a slit was seen through.
+    """
+    obj = there(name)
+    if obj is None or obj.data.get("armpits"):
+        return
+    mesh = bmesh.new()
+    mesh.from_mesh(obj.data)
+    long = [
+        edge
+        for edge in mesh.edges
+        if min(map(off_an_armpit, edge.verts)) < UNDER_ARM_ROUND and edge.calc_length() > 0.032
+    ]
+    bmesh.ops.subdivide_edges(mesh, edges=long, cuts=1)
+    bmesh.ops.triangulate(mesh, faces=[face for face in mesh.faces if len(face.verts) > 3])
+    mesh.verts.ensure_lookup_table()
+    ease(
+        mesh, lambda vert: smoothstep(UNDER_ARM_ROUND, UNDER_ARM_WHOLE, off_an_armpit(vert)), rounds
+    )
     mesh.to_mesh(obj.data)
     mesh.free()
     obj.data["armpits"] = True
@@ -1633,8 +1915,8 @@ def dress(rig):
     else:
         armpits("Blouse")
         elbows("Blouse", 0.034)
-        lined("Blouse", off_an_armpit, 0.125)
         lifebelt(rig, ("Blouse", "Skirt"))
+        lined("Blouse", off_an_armpit, 0.125)
         pompadour(rig)
     made = ("Greatcoat", "Peaked", "Knitted", "Muffler", "Lifebelt", "Pompadour", "PompadourCapped")
     print(

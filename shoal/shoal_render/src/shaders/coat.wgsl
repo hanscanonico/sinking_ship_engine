@@ -19,12 +19,16 @@ const COAT_NAP_HIGH: vec2<f32> = vec2<f32>(0.00007, 0.00016);
 // A fold's height over which its hollow is a shade darker than its back.
 const COAT_DEEP: f32 = 0.011;
 
-// A lifebelt's blocks of cork: the middle of one to a side and up, a row to the next, half of one.
-const BELT_BLOCK: vec2<f32> = vec2<f32>(0.079, 1.212);
-const BELT_ROW: f32 = 0.122;
-const BELT_HALF: vec2<f32> = vec2<f32>(0.071, 0.055);
-// Its blocks lie over this on its map, its straps and ties under.
-const BELT_FROM: f32 = 1.0;
+// A lifebelt's map is its canvas laid out from its hem (film_wear.py), its back from here on.
+const BELT_BEHIND: f32 = 2.0;
+// Its blocks of cork: the middle of one to a side and up, a row to the next, half of one.
+const BELT_BLOCK: vec2<f32> = vec2<f32>(0.1003, 0.2584);
+const BELT_ROW: f32 = 0.1676;
+const BELT_HALF: vec2<f32> = vec2<f32>(0.0923, 0.0778);
+// Its canvas's edge to a side, the inner one of a strap, and the top of its breast.
+const BELT_EDGE: vec3<f32> = vec3<f32>(0.2046, 0.1003, 0.5168);
+// Metres in from an edge it is sewn down, from a stitch to the next, half how wide one is.
+const BELT_SEWN: vec3<f32> = vec3<f32>(0.0075, 0.0060, 0.0008);
 
 struct CoatLie {
     // Of its surface, along its map.
@@ -135,38 +139,77 @@ fn coat_lie(at: vec2<f32>, sleeve: bool, span: f32) -> CoatLie {
     return CoatLie(slope, deep * (1.0 + 0.07 * swell(at / COAT_NAP.y + 5.0) * shown.y));
 }
 
-// Metres in from a block's edges, to its side and up.
+// Metres in from a block's edges, to its side and up; past its breast's top there is no block.
 fn belt_in(at: vec2<f32>) -> vec2<f32> {
     let row = BELT_ROW * clamp(round((at.y - BELT_BLOCK.y) / BELT_ROW), -1.0, 1.0);
     return BELT_HALF - abs(vec2<f32>(abs(at.x) - BELT_BLOCK.x, at.y - BELT_BLOCK.y - row));
 }
 
-fn belt_folds(at: vec2<f32>) -> f32 {
-    var high = 0.0014 * swell(at / 0.034 + 5.0);
-    if (at.y > BELT_FROM) {
-        let inward = belt_in(at);
-        // Gathered at its seams, a pucker across each.
-        let near = exp(-max(inward, vec2<f32>(0.0)) / 0.013);
-        high += 0.0012 * near.y * swell(vec2<f32>(at.x / 0.0078, at.y / 0.045 + 3.0));
-        high += 0.0012 * near.x * swell(vec2<f32>(at.y / 0.0078 + 11.0, at.x / 0.045));
-        high += 0.0009 * (stitched(inward.x + 0.003, 0.0011) + stitched(inward.y + 0.003, 0.0011));
+// Metres to the nearest line it is sewn along, and how far along that it is.
+fn belt_sewn(at: vec2<f32>) -> vec2<f32> {
+    let m = abs(at.x);
+    let strap = at.y > BELT_EDGE.z;
+    var line = vec2<f32>(BELT_EDGE.x - BELT_SEWN.x - m, at.y);
+    if (strap) {
+        let inner = m - BELT_EDGE.y - BELT_SEWN.x;
+        return select(line, vec2<f32>(inner, at.y), abs(inner) < abs(line.x));
     }
-    return high;
+    let row = (at.y - BELT_BLOCK.y) / BELT_ROW;
+    let seam = BELT_BLOCK.y + BELT_ROW * (clamp(floor(row), -1.0, 0.0) + 0.5);
+    for (var k = 0u; k < 4u; k = k + 1u) {
+        var other = vec2<f32>(at.x, at.y);
+        if (k == 1u) { other = vec2<f32>(at.y - seam, at.x); }
+        if (k == 2u) { other = vec2<f32>(at.y - BELT_SEWN.x, at.x); }
+        if (k == 3u) { other = vec2<f32>(select(1.0, BELT_EDGE.z - BELT_SEWN.x - at.y, m < BELT_EDGE.y), at.x); }
+        if (abs(other.x) < abs(line.x)) { line = other; }
+    }
+    return line;
+}
+
+fn belt_folds(at: vec2<f32>) -> f32 {
+    var high = 0.0012 * swell(at / 0.034 + 5.0);
+    if (at.y < 0.0) { return high; }
+    let sewn = belt_sewn(at);
+    high += 0.0011 * stitched(sewn.x, 0.0016);
+    if (at.y > BELT_EDGE.z) {
+        // Creased where it is bent over a shoulder.
+        return high + 0.0030 * fold(vec2<f32>(at.y / 0.026 + 0.7 * swell(at / 0.05), at.x / 0.07 + 7.0));
+    }
+    let inward = belt_in(at);
+    // Gathered at its seams, a pucker across each; slack between them.
+    let near = exp(-max(inward, vec2<f32>(0.0)) / 0.017);
+    high += 0.0017 * near.y * swell(vec2<f32>(at.x / 0.0095, at.y / 0.060 + 3.0));
+    high += 0.0017 * near.x * swell(vec2<f32>(at.y / 0.0095 + 11.0, at.x / 0.060));
+    return high + 0.0022 * fold(vec2<f32>(at.x + 0.6 * at.y, at.y - 0.6 * at.x) / vec2<f32>(0.055, 0.13) + 19.0);
 }
 
 // Canvas handled and stowed for years: grey in its seams, marked where it was carried.
-fn belt_lie(at: vec2<f32>, span: f32) -> CoatLie {
+fn belt_lie(map: vec2<f32>, span: f32) -> CoatLie {
+    // Its back is its breast over again, but not its marks.
+    let behind = map.y > 0.5 * BELT_BEHIND;
+    let at = map - vec2<f32>(0.0, select(0.0, BELT_BEHIND, behind));
+    let own = at + select(0.0, 3.7, behind);
     let step = max(0.0012, 0.75 * span);
     let here = belt_folds(at);
     let slope = vec2<f32>(
         belt_folds(at + vec2<f32>(step, 0.0)) - here,
         belt_folds(at + vec2<f32>(0.0, step)) - here,
     ) / step;
-    var shade = 1.0 - 0.20 * smoothstep(0.10, 0.75, swell(at / 0.057 + 2.0));
-    shade *= 1.0 - 0.10 * smoothstep(0.0, 0.8, swell(vec2<f32>(at.x / 0.016, at.y / 0.11) + 23.0));
-    if (at.y > BELT_FROM) {
-        let inward = belt_in(at);
-        shade *= mix(0.64, 1.0, smoothstep(-0.007, 0.012, min(inward.x, inward.y)));
+    var shade = 1.0 - 0.22 * smoothstep(0.10, 0.75, swell(own / 0.057 + 2.0));
+    shade *= 1.0 - 0.12 * smoothstep(0.0, 0.8, swell(vec2<f32>(own.x / 0.016, own.y / 0.11) + 23.0));
+    if (at.y > 0.0) {
+        if (at.y < BELT_EDGE.z) {
+            let inward = belt_in(at);
+            shade *= mix(0.62, 1.0, smoothstep(-0.007, 0.016, min(inward.x, inward.y)));
+        }
+        let sewn = belt_sewn(at);
+        let off = sewn.x / BELT_SEWN.z;
+        let along = fract(sewn.y / BELT_SEWN.y);
+        let thread = smoothstep(0.12, 0.24, along) * (1.0 - smoothstep(0.70, 0.82, along)) * exp(-off * off);
+        let seen = 1.0 - smoothstep(0.0008, 0.0022, span);
+        let sunk = off / 2.6;
+        shade *= 1.0 - 0.30 * exp(-sunk * sunk);
+        shade *= 1.0 + 0.85 * thread * seen;
     }
     return CoatLie(slope, shade);
 }

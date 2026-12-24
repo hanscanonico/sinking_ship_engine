@@ -220,12 +220,23 @@ fn past_focus(px: vec2<i32>) -> f32 {
     return max(least, smoothstep(0.45, 1.0, sum / 9.0));
 }
 
+// Of what lies before the focus, there or a pixel off: under its blur shows what is behind it.
+fn before_focus(px: vec2<i32>) -> f32 {
+    let most = vec2<i32>(textureDimensions(depth)) - 1;
+    var blurs = 0.0;
+    for (var k = 0; k < 9; k = k + 1) {
+        let at = clamp(px + vec2<i32>(k % 3 - 1, k / 3 - 1), vec2<i32>(0), most);
+        blurs = max(blurs, smoothstep(1.4, 3.6, -2.0 * radius_of(textureLoad(depth, at, 0))));
+    }
+    return blurs;
+}
+
 @fragment
 fn laid(i: FullOut) -> @location(0) vec4<f32> {
     let px = vec2<i32>(i.clip.xy);
     let sharp = textureLoad(first, px, 0).rgb;
     let far = textureSampleLevel(second, smooth_samp, i.uv, 0.0).rgb;
     let near = textureSampleLevel(third, smooth_samp, i.uv, 0.0);
-    let col = mix(sharp, far, past_focus(px));
+    let col = mix(sharp, far, max(past_focus(px), before_focus(px)));
     return vec4<f32>(col * (1.0 - near.a) + near.rgb, 1.0);
 }

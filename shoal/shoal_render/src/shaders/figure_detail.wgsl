@@ -41,6 +41,11 @@ const LID_SHADE: vec3<f32> = vec3<f32>(0.66, 0.3, 0.45);
 const LID_EDGE: vec4<f32> = vec4<f32>(0.8405, 0.5186, 0.0308, 0.0095);
 const LID_EDGE_WIDE: f32 = 0.0015;
 const LID_EDGE_SHADE: vec3<f32> = vec3<f32>(0.55, 0.36, 0.34);
+const LID_EDGE_WET: f32 = 0.85;
+// Cold drives the blood out of wet skin and leaves it in blotches: cells across the map, two sizes.
+const SKIN_COLD: vec3<f32> = vec3<f32>(0.90, 0.95, 0.99);
+const SKIN_MOTTLED: vec3<f32> = vec3<f32>(1.03, 0.80, 0.76);
+const MOTTLES: vec2<f32> = vec2<f32>(27.0, 71.0);
 const FUR_FADE: vec2<f32> = vec2<f32>(0.35, 0.9);
 // Hairs along and across a lock, and a streak within it: u runs down a face on its map.
 const FUR_LOCK: vec2<f32> = vec2<f32>(16.0, 5.0);
@@ -272,7 +277,8 @@ fn figure_detail(
         o.wet = max(o.wet, SKIN_SHEEN * smoothstep(0.35, 0.95, fur_locks(uv0 * SKIN_PATCHES.z + 11.7)));
         let lid = (uv0.x - LID_EDGE.x) / LID_EDGE_WIDE;
         let along = abs(abs(uv0.y - LID_EDGE.y) - LID_EDGE.z);
-        o.albedo *= mix(vec3<f32>(1.0), LID_EDGE_SHADE, exp(-lid * lid) * (1.0 - smoothstep(LID_EDGE.w, 1.3 * LID_EDGE.w, along)));
+        let on_lid = exp(-lid * lid) * (1.0 - smoothstep(LID_EDGE.w, 1.3 * LID_EDGE.w, along));
+        o.albedo *= mix(vec3<f32>(1.0), LID_EDGE_SHADE, on_lid);
         let bristle = uv1.x * mat.shading.w;
         if (bristle > 0.0) {
             let at = uv0 * STUBBLE_CELLS;
@@ -283,6 +289,8 @@ fn figure_detail(
             o.albedo *= mix(vec3<f32>(1.0), STUBBLE_SHADE, bristle * mix(0.5, 0.2 + 0.8 * hair, near));
         }
         if (wet > 0.0) {
+            let blood = smoothstep(0.35, 0.75, 0.65 * fur_locks(uv0 * MOTTLES.x + 3.1) + 0.35 * fur_locks(uv0 * MOTTLES.y));
+            o.albedo *= mix(vec3<f32>(1.0), mix(SKIN_COLD, SKIN_MOTTLED, blood), wet);
             // More in some places than others, as it splashed there.
             let holds = DROP_HOLDS * wet * smoothstep(0.25, 0.85, fur_locks(uv0 * DROP_SPLASHES));
             var off = drop_off(uv0 * DROP_CELLS.x, holds.x, 0);
@@ -300,6 +308,7 @@ fn figure_detail(
             }
             o.wet = mix(wet * DROP_FILM, 1.0, there);
         }
+        o.wet = max(o.wet, LID_EDGE_WET * on_lid);
         return o;
     }
     if (kind == SHADE_HAIR && mat.shading.w > 0.0) {

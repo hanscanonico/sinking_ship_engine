@@ -4742,7 +4742,7 @@
   },
   "film": {
    "file": "models/film.glb",
-   "bytes": 32003440,
+   "bytes": 32862780,
    "source": "art/models/film/film.blend (tools/models/film.py)",
    "nodes": [
     "bell_arm.Iron",
@@ -4825,6 +4825,10 @@
     "rowed_boat.White",
     "rowed_boat.Wood",
     "rowed_boat",
+    "spent_flower.Baize",
+    "spent_flower.Canvas",
+    "spent_flower.Linen",
+    "spent_flower",
     "stokehold.Iron",
     "stokehold.Plate",
     "stokehold",
@@ -4864,10 +4868,11 @@
     "violin_bow.Wood",
     "violin_bow",
     "white_flower.Baize",
+    "white_flower.Canvas",
     "white_flower.Linen",
     "white_flower"
    ],
-   "triangles": 507065,
+   "triangles": 520595,
    "bbox": [
     [
      -34.2401,
@@ -4897,10 +4902,10 @@
     "Plate",
     "Ice",
     "Glow",
+    "Baize",
     "Canvas",
-    "Dark",
     "Linen",
-    "Baize"
+    "Dark"
    ],
    "texture_sets": [
     "canvas",
@@ -6047,6 +6052,69 @@
      ]
     },
     {
+     "node": "spent_flower.Baize",
+     "mesh": "spent_flower.Baize",
+     "parent": "spent_flower",
+     "triangles": 884,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.0242,
+       -0.0702,
+       -0.0049
+      ],
+      [
+       0.0242,
+       0.0294,
+       0.0241
+      ]
+     ]
+    },
+    {
+     "node": "spent_flower.Canvas",
+     "mesh": "spent_flower.Canvas",
+     "parent": "spent_flower",
+     "triangles": 7056,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -0.0117,
+       0.0111,
+       0.0038
+      ],
+      [
+       0.0121,
+       0.0304,
+       0.0251
+      ]
+     ]
+    },
+    {
+     "node": "spent_flower.Linen",
+     "mesh": "spent_flower.Linen",
+     "parent": "spent_flower",
+     "triangles": 9280,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.0202,
+       -0.001,
+       -0.009
+      ],
+      [
+       0.0207,
+       0.0366,
+       0.0317
+      ]
+     ]
+    },
+    {
      "node": "stokehold.Iron",
      "mesh": "stokehold.Iron",
      "parent": "stokehold",
@@ -6680,20 +6748,41 @@
      "node": "white_flower.Baize",
      "mesh": "white_flower.Baize",
      "parent": "white_flower",
-     "triangles": 366,
+     "triangles": 884,
      "materials": [
       "Baize"
      ],
      "bbox": [
       [
-       -0.0211,
+       -0.0241,
        -0.0702,
-       -0.0046
+       -0.0049
       ],
       [
-       0.0211,
-       0.0262,
-       0.0196
+       0.0241,
+       0.0294,
+       0.0241
+      ]
+     ]
+    },
+    {
+     "node": "white_flower.Canvas",
+     "mesh": "white_flower.Canvas",
+     "parent": "white_flower",
+     "triangles": 9216,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -0.0134,
+       0.009,
+       0.0044
+      ],
+      [
+       0.0127,
+       0.0339,
+       0.0266
       ]
      ]
     },
@@ -6701,20 +6790,20 @@
      "node": "white_flower.Linen",
      "mesh": "white_flower.Linen",
      "parent": "white_flower",
-     "triangles": 25584,
+     "triangles": 12160,
      "materials": [
       "Linen"
      ],
      "bbox": [
       [
-       -0.0275,
-       -0.0074,
-       -0.0088
+       -0.0256,
+       -0.0027,
+       -0.0065
       ],
       [
-       0.0281,
-       0.0448,
-       0.0366
+       0.0248,
+       0.0443,
+       0.0348
       ]
      ]
     }
@@ -24918,7 +25007,7 @@
  "figures": {
   "broad": {
    "file": "figures/broad.glb",
-   "bytes": 25387532,
+   "bytes": 28321524,
    "source": "art/figures/broad/broad.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -24972,6 +25061,7 @@
     "Cap",
     "Cap_LOD1",
     "Greatcoat",
+    "GreatcoatBelted",
     "Hair",
     "Hair_LOD1",
     "HairCapped",
@@ -24998,12 +25088,17 @@
     "HandWaistcoat_LOD1",
     "Jacket",
     "Jacket_LOD1",
+    "JacketBelted",
     "JacketCollar",
+    "JacketCollarBelted",
     "JacketCuffs",
     "JacketFront",
+    "JacketFrontBelted",
     "JacketTie",
+    "JacketTieBelted",
     "JacketWaistcoat",
     "JacketWaistcoat_LOD1",
+    "JacketWaistcoatBelted",
     "Knitted",
     "Lifebelt",
     "Moustache",
@@ -25014,26 +25109,31 @@
     "Shoes_LOD1",
     "Suit",
     "Suit_LOD1",
+    "SuitBelted",
     "SuitCollar",
+    "SuitCollarBelted",
     "SuitFront",
+    "SuitFrontBelted",
     "SuitTie",
+    "SuitTieBelted",
     "SuitWaistcoat",
     "SuitWaistcoat_LOD1",
+    "SuitWaistcoatBelted",
     "Teeth",
     "Tongue",
     "Rig"
    ],
-   "triangles": 362319,
+   "triangles": 432418,
    "bbox": [
     [
      -0.8735,
      -0.0275,
-     -0.196
+     -0.195
     ],
     [
      0.8735,
      1.7399,
-     0.2624
+     0.2619
     ]
    ],
    "materials": [
@@ -25249,20 +25349,20 @@
      "node": "BrowLocks",
      "mesh": "BrowLocks",
      "parent": "Rig",
-     "triangles": 3600,
+     "triangles": 4080,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0596,
+       -0.0599,
        1.5985,
        0.1202
       ],
       [
-       0.0589,
-       1.6102,
-       0.153
+       0.0593,
+       1.611,
+       0.1529
       ]
      ]
     },
@@ -25312,7 +25412,7 @@
      "node": "Greatcoat",
      "mesh": "Greatcoat",
      "parent": "Rig",
-     "triangles": 14219,
+     "triangles": 14179,
      "materials": [
       "Greatcoat.Coat",
       "Jacket.Trousers",
@@ -25329,6 +25429,30 @@
        0.682,
        1.5559,
        0.2036
+      ]
+     ]
+    },
+    {
+     "node": "GreatcoatBelted",
+     "mesh": "GreatcoatBelted",
+     "parent": "Rig",
+     "triangles": 14866,
+     "materials": [
+      "Greatcoat.Coat",
+      "Jacket.Trousers",
+      "Gilt",
+      "Jacket.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.682,
+       0.0598,
+       -0.1665
+      ],
+      [
+       0.682,
+       1.5559,
+       0.1993
       ]
      ]
     },
@@ -25594,12 +25718,12 @@
      ],
      "bbox": [
       [
-       -0.0761,
-       1.4753,
-       -0.0507
+       -0.0762,
+       1.4785,
+       -0.05
       ],
       [
-       0.0772,
+       0.0763,
        1.6486,
        0.1095
       ]
@@ -25609,20 +25733,20 @@
      "node": "HairSlickLocks",
      "mesh": "HairSlickLocks",
      "parent": "Rig",
-     "triangles": 68494,
+     "triangles": 68322,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0795,
-       1.4888,
-       -0.0535
+       -0.0807,
+       1.4898,
+       -0.0541
       ],
       [
-       0.0765,
-       1.7088,
-       0.1381
+       0.0796,
+       1.7081,
+       0.1379
       ]
      ]
     },
@@ -25891,10 +26015,54 @@
      ]
     },
     {
+     "node": "JacketBelted",
+     "mesh": "JacketBelted",
+     "parent": "Rig",
+     "triangles": 12829,
+     "materials": [
+      "Jacket.Coat",
+      "Jacket.Trousers",
+      "Jacket.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.7138,
+       0.0598,
+       -0.1368
+      ],
+      [
+       0.7138,
+       1.5024,
+       0.1882
+      ]
+     ]
+    },
+    {
      "node": "JacketCollar",
      "mesh": "JacketCollar",
      "parent": "Rig",
      "triangles": 425,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.081,
+       1.4314,
+       -0.0447
+      ],
+      [
+       0.081,
+       1.5,
+       0.0949
+      ]
+     ]
+    },
+    {
+     "node": "JacketCollarBelted",
+     "mesh": "JacketCollarBelted",
+     "parent": "Rig",
+     "triangles": 314,
      "materials": [
       "Collar"
      ],
@@ -25954,8 +26122,50 @@
      ]
     },
     {
+     "node": "JacketFrontBelted",
+     "mesh": "JacketFrontBelted",
+     "parent": "Rig",
+     "triangles": 1600,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0852,
+       1.2,
+       -0.0571
+      ],
+      [
+       0.0852,
+       1.4506,
+       0.176
+      ]
+     ]
+    },
+    {
      "node": "JacketTie",
      "mesh": "JacketTie",
+     "parent": "Rig",
+     "triangles": 484,
+     "materials": [
+      "Tie"
+     ],
+     "bbox": [
+      [
+       -0.0232,
+       1.28,
+       0.1005
+      ],
+      [
+       0.0232,
+       1.4542,
+       0.1809
+      ]
+     ]
+    },
+    {
+     "node": "JacketTieBelted",
+     "mesh": "JacketTieBelted",
      "parent": "Rig",
      "triangles": 484,
      "materials": [
@@ -26017,6 +26227,27 @@
      ]
     },
     {
+     "node": "JacketWaistcoatBelted",
+     "mesh": "JacketWaistcoatBelted",
+     "parent": "Rig",
+     "triangles": 526,
+     "materials": [
+      "Jacket.Coat"
+     ],
+     "bbox": [
+      [
+       -0.081,
+       1.2865,
+       0.0537
+      ],
+      [
+       0.0825,
+       1.4633,
+       0.187
+      ]
+     ]
+    },
+    {
      "node": "Knitted",
      "mesh": "Knitted",
      "parent": "Rig",
@@ -26041,20 +26272,20 @@
      "node": "Lifebelt",
      "mesh": "Lifebelt",
      "parent": "Rig",
-     "triangles": 3680,
+     "triangles": 10920,
      "materials": [
       "Lifebelt"
      ],
      "bbox": [
       [
        -0.1924,
-       1.022,
-       -0.196
+       1.0178,
+       -0.195
       ],
       [
        0.1917,
-       1.5298,
-       0.2624
+       1.5193,
+       0.2619
       ]
      ]
     },
@@ -26234,10 +26465,54 @@
      ]
     },
     {
+     "node": "SuitBelted",
+     "mesh": "SuitBelted",
+     "parent": "Rig",
+     "triangles": 29119,
+     "materials": [
+      "Suit.Coat",
+      "Suit.Trousers",
+      "Suit.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.6972,
+       0.0569,
+       -0.1213
+      ],
+      [
+       0.7015,
+       1.497,
+       0.1762
+      ]
+     ]
+    },
+    {
      "node": "SuitCollar",
      "mesh": "SuitCollar",
      "parent": "Rig",
      "triangles": 398,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0808,
+       1.4315,
+       -0.0456
+      ],
+      [
+       0.0808,
+       1.508,
+       0.1046
+      ]
+     ]
+    },
+    {
+     "node": "SuitCollarBelted",
+     "mesh": "SuitCollarBelted",
+     "parent": "Rig",
+     "triangles": 315,
      "materials": [
       "Collar"
      ],
@@ -26276,8 +26551,50 @@
      ]
     },
     {
+     "node": "SuitFrontBelted",
+     "mesh": "SuitFrontBelted",
+     "parent": "Rig",
+     "triangles": 1415,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0852,
+       1.1742,
+       -0.0571
+      ],
+      [
+       0.0852,
+       1.4554,
+       0.17
+      ]
+     ]
+    },
+    {
      "node": "SuitTie",
      "mesh": "SuitTie",
+     "parent": "Rig",
+     "triangles": 484,
+     "materials": [
+      "Tie"
+     ],
+     "bbox": [
+      [
+       -0.0235,
+       1.27,
+       0.123
+      ],
+      [
+       0.0235,
+       1.4542,
+       0.1689
+      ]
+     ]
+    },
+    {
+     "node": "SuitTieBelted",
+     "mesh": "SuitTieBelted",
      "parent": "Rig",
      "triangles": 484,
      "materials": [
@@ -26335,6 +26652,27 @@
        0.0874,
        1.466,
        0.1808
+      ]
+     ]
+    },
+    {
+     "node": "SuitWaistcoatBelted",
+     "mesh": "SuitWaistcoatBelted",
+     "parent": "Rig",
+     "triangles": 639,
+     "materials": [
+      "Suit.Coat"
+     ],
+     "bbox": [
+      [
+       -0.0834,
+       1.3051,
+       0.0354
+      ],
+      [
+       0.0854,
+       1.466,
+       0.1752
       ]
      ]
     },
@@ -26676,7 +27014,7 @@
   },
   "fuller": {
    "file": "figures/fuller.glb",
-   "bytes": 16425172,
+   "bytes": 17289276,
    "source": "art/figures/fuller/fuller.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -26729,6 +27067,7 @@
     "Root",
     "Blouse",
     "Blouse_LOD1",
+    "BlouseBelted",
     "Body",
     "Body_LOD1",
     "Boots",
@@ -26750,7 +27089,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 189326,
+   "triangles": 208417,
    "bbox": [
     [
      -0.8107,
@@ -26759,7 +27098,7 @@
     ],
     [
      0.8107,
-     1.7634,
+     1.7599,
      0.2546
     ]
    ],
@@ -26796,7 +27135,7 @@
      "node": "Blouse",
      "mesh": "Blouse",
      "parent": "Rig",
-     "triangles": 8236,
+     "triangles": 8078,
      "materials": [
       "Blouse.Bodice"
      ],
@@ -26830,6 +27169,27 @@
       [
        0.6292,
        1.4708,
+       0.1992
+      ]
+     ]
+    },
+    {
+     "node": "BlouseBelted",
+     "mesh": "BlouseBelted",
+     "parent": "Rig",
+     "triangles": 10869,
+     "materials": [
+      "Blouse.Bodice"
+     ],
+     "bbox": [
+      [
+       -0.6289,
+       0.9524,
+       -0.1042
+      ],
+      [
+       0.6331,
+       1.4684,
        0.1992
       ]
      ]
@@ -26928,19 +27288,19 @@
      "node": "BrowLocks",
      "mesh": "BrowLocks",
      "parent": "Rig",
-     "triangles": 1620,
+     "triangles": 2760,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0611,
-       1.5904,
-       0.1294
+       -0.0608,
+       1.5892,
+       0.1293
       ],
       [
-       0.0614,
-       1.6042,
+       0.0613,
+       1.6034,
        0.1672
       ]
      ]
@@ -27077,20 +27437,20 @@
      "node": "Lifebelt",
      "mesh": "Lifebelt",
      "parent": "Rig",
-     "triangles": 3680,
+     "triangles": 10920,
      "materials": [
       "Lifebelt"
      ],
      "bbox": [
       [
-       -0.1634,
-       1.022,
-       -0.123
+       -0.1645,
+       1.0097,
+       -0.1239
       ],
       [
-       0.1634,
-       1.4781,
-       0.2388
+       0.1645,
+       1.4491,
+       0.2374
       ]
      ]
     },
@@ -27146,14 +27506,14 @@
      ],
      "bbox": [
       [
-       -0.1252,
-       1.4687,
-       -0.0639
+       -0.122,
+       1.4758,
+       -0.0622
       ],
       [
-       0.1236,
-       1.7634,
-       0.1588
+       0.1242,
+       1.7599,
+       0.1579
       ]
      ]
     },
@@ -27528,7 +27888,7 @@
   },
   "person": {
    "file": "figures/person.glb",
-   "bytes": 29781604,
+   "bytes": 32635328,
    "source": "art/figures/person/person.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -27582,6 +27942,7 @@
     "Cap",
     "Cap_LOD1",
     "Greatcoat",
+    "GreatcoatBelted",
     "Hair",
     "Hair_LOD1",
     "HairCapped",
@@ -27609,12 +27970,17 @@
     "HandWaistcoat_LOD1",
     "Jacket",
     "Jacket_LOD1",
+    "JacketBelted",
     "JacketCollar",
+    "JacketCollarBelted",
     "JacketCuffs",
     "JacketFront",
+    "JacketFrontBelted",
     "JacketTie",
+    "JacketTieBelted",
     "JacketWaistcoat",
     "JacketWaistcoat_LOD1",
+    "JacketWaistcoatBelted",
     "Knitted",
     "Lifebelt",
     "Moustache",
@@ -27625,26 +27991,31 @@
     "Shoes_LOD1",
     "Suit",
     "Suit_LOD1",
+    "SuitBelted",
     "SuitCollar",
+    "SuitCollarBelted",
     "SuitFront",
+    "SuitFrontBelted",
     "SuitTie",
+    "SuitTieBelted",
     "SuitWaistcoat",
     "SuitWaistcoat_LOD1",
+    "SuitWaistcoatBelted",
     "Teeth",
     "Tongue",
     "Rig"
    ],
-   "triangles": 425045,
+   "triangles": 494005,
    "bbox": [
     [
      -0.867,
      -0.0287,
-     -0.1864
+     -0.1863
     ],
     [
      0.867,
      1.7397,
-     0.256
+     0.2568
     ]
    ],
    "materials": [
@@ -27860,20 +28231,20 @@
      "node": "BrowLocks",
      "mesh": "BrowLocks",
      "parent": "Rig",
-     "triangles": 3600,
+     "triangles": 4080,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0599,
-       1.5981,
+       -0.0596,
+       1.5983,
        0.1188
       ],
       [
-       0.0593,
-       1.6102,
-       0.1522
+       0.0596,
+       1.6091,
+       0.1525
       ]
      ]
     },
@@ -27923,7 +28294,31 @@
      "node": "Greatcoat",
      "mesh": "Greatcoat",
      "parent": "Rig",
-     "triangles": 14218,
+     "triangles": 14178,
+     "materials": [
+      "Greatcoat.Coat",
+      "Jacket.Trousers",
+      "Gilt",
+      "Jacket.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.682,
+       0.0601,
+       -0.1683
+      ],
+      [
+       0.682,
+       1.5559,
+       0.1966
+      ]
+     ]
+    },
+    {
+     "node": "GreatcoatBelted",
+     "mesh": "GreatcoatBelted",
+     "parent": "Rig",
+     "triangles": 14778,
      "materials": [
       "Greatcoat.Coat",
       "Jacket.Trousers",
@@ -28205,12 +28600,12 @@
      ],
      "bbox": [
       [
-       -0.0757,
-       1.4789,
-       -0.0517
+       -0.0758,
+       1.4816,
+       -0.052
       ],
       [
-       0.076,
+       0.0765,
        1.6484,
        0.109
       ]
@@ -28220,20 +28615,20 @@
      "node": "HairSlickLocks",
      "mesh": "HairSlickLocks",
      "parent": "Rig",
-     "triangles": 68210,
+     "triangles": 67648,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0788,
-       1.4916,
-       -0.0549
+       -0.0793,
+       1.4918,
+       -0.0554
       ],
       [
-       0.0798,
-       1.7096,
-       0.1377
+       0.0792,
+       1.7065,
+       0.138
       ]
      ]
     },
@@ -28241,20 +28636,20 @@
      "node": "HairSlickSoakedLocks",
      "mesh": "HairSlickSoakedLocks",
      "parent": "Rig",
-     "triangles": 64790,
+     "triangles": 64584,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0755,
-       1.4959,
-       -0.0531
+       -0.0765,
+       1.4904,
+       -0.0522
       ],
       [
-       0.076,
-       1.7066,
-       0.1542
+       0.0759,
+       1.7046,
+       0.1543
       ]
      ]
     },
@@ -28523,10 +28918,54 @@
      ]
     },
     {
+     "node": "JacketBelted",
+     "mesh": "JacketBelted",
+     "parent": "Rig",
+     "triangles": 12845,
+     "materials": [
+      "Jacket.Coat",
+      "Jacket.Trousers",
+      "Jacket.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.7112,
+       0.0601,
+       -0.1271
+      ],
+      [
+       0.7112,
+       1.4971,
+       0.186
+      ]
+     ]
+    },
+    {
      "node": "JacketCollar",
      "mesh": "JacketCollar",
      "parent": "Rig",
      "triangles": 382,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0707,
+       1.4314,
+       -0.0379
+      ],
+      [
+       0.0707,
+       1.5,
+       0.0949
+      ]
+     ]
+    },
+    {
+     "node": "JacketCollarBelted",
+     "mesh": "JacketCollarBelted",
+     "parent": "Rig",
+     "triangles": 300,
      "materials": [
       "Collar"
      ],
@@ -28586,8 +29025,50 @@
      ]
     },
     {
+     "node": "JacketFrontBelted",
+     "mesh": "JacketFrontBelted",
+     "parent": "Rig",
+     "triangles": 1679,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0847,
+       1.2,
+       0.0586
+      ],
+      [
+       0.0847,
+       1.4499,
+       0.1646
+      ]
+     ]
+    },
+    {
      "node": "JacketTie",
      "mesh": "JacketTie",
+     "parent": "Rig",
+     "triangles": 484,
+     "materials": [
+      "Tie"
+     ],
+     "bbox": [
+      [
+       -0.0232,
+       1.28,
+       0.0944
+      ],
+      [
+       0.0232,
+       1.4542,
+       0.1682
+      ]
+     ]
+    },
+    {
+     "node": "JacketTieBelted",
+     "mesh": "JacketTieBelted",
      "parent": "Rig",
      "triangles": 484,
      "materials": [
@@ -28649,6 +29130,27 @@
      ]
     },
     {
+     "node": "JacketWaistcoatBelted",
+     "mesh": "JacketWaistcoatBelted",
+     "parent": "Rig",
+     "triangles": 528,
+     "materials": [
+      "Jacket.Coat"
+     ],
+     "bbox": [
+      [
+       -0.0778,
+       1.2863,
+       0.0468
+      ],
+      [
+       0.0791,
+       1.4609,
+       0.1742
+      ]
+     ]
+    },
+    {
      "node": "Knitted",
      "mesh": "Knitted",
      "parent": "Rig",
@@ -28673,20 +29175,20 @@
      "node": "Lifebelt",
      "mesh": "Lifebelt",
      "parent": "Rig",
-     "triangles": 3680,
+     "triangles": 10920,
      "materials": [
       "Lifebelt"
      ],
      "bbox": [
       [
        -0.1941,
-       1.022,
-       -0.1864
+       1.0178,
+       -0.1863
       ],
       [
        0.1937,
-       1.5181,
-       0.256
+       1.499,
+       0.2568
       ]
      ]
     },
@@ -28866,10 +29368,54 @@
      ]
     },
     {
+     "node": "SuitBelted",
+     "mesh": "SuitBelted",
+     "parent": "Rig",
+     "triangles": 28391,
+     "materials": [
+      "Suit.Coat",
+      "Suit.Trousers",
+      "Suit.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.6962,
+       0.0557,
+       -0.1185
+      ],
+      [
+       0.6998,
+       1.4871,
+       0.1684
+      ]
+     ]
+    },
+    {
      "node": "SuitCollar",
      "mesh": "SuitCollar",
      "parent": "Rig",
      "triangles": 346,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0684,
+       1.4315,
+       -0.0394
+      ],
+      [
+       0.0684,
+       1.508,
+       0.1046
+      ]
+     ]
+    },
+    {
+     "node": "SuitCollarBelted",
+     "mesh": "SuitCollarBelted",
+     "parent": "Rig",
+     "triangles": 294,
      "materials": [
       "Collar"
      ],
@@ -28908,8 +29454,50 @@
      ]
     },
     {
+     "node": "SuitFrontBelted",
+     "mesh": "SuitFrontBelted",
+     "parent": "Rig",
+     "triangles": 1617,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0847,
+       1.1742,
+       0.0312
+      ],
+      [
+       0.0847,
+       1.4582,
+       0.1577
+      ]
+     ]
+    },
+    {
      "node": "SuitTie",
      "mesh": "SuitTie",
+     "parent": "Rig",
+     "triangles": 484,
+     "materials": [
+      "Tie"
+     ],
+     "bbox": [
+      [
+       -0.0235,
+       1.27,
+       0.1152
+      ],
+      [
+       0.0235,
+       1.4542,
+       0.1564
+      ]
+     ]
+    },
+    {
+     "node": "SuitTieBelted",
+     "mesh": "SuitTieBelted",
      "parent": "Rig",
      "triangles": 484,
      "materials": [
@@ -28967,6 +29555,27 @@
        0.0852,
        1.466,
        0.1668
+      ]
+     ]
+    },
+    {
+     "node": "SuitWaistcoatBelted",
+     "mesh": "SuitWaistcoatBelted",
+     "parent": "Rig",
+     "triangles": 648,
+     "materials": [
+      "Suit.Coat"
+     ],
+     "bbox": [
+      [
+       -0.0799,
+       1.305,
+       0.0344
+      ],
+      [
+       0.0806,
+       1.466,
+       0.1614
       ]
      ]
     },
@@ -29308,7 +29917,7 @@
   },
   "slender": {
    "file": "figures/slender.glb",
-   "bytes": 22574380,
+   "bytes": 25648396,
    "source": "art/figures/slender/slender.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -29361,6 +29970,7 @@
     "Root",
     "Blouse",
     "Blouse_LOD1",
+    "BlouseBelted",
     "Body",
     "Body_LOD1",
     "Boots",
@@ -29383,7 +29993,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 286019,
+   "triangles": 340312,
    "bbox": [
     [
      -0.8081,
@@ -29392,7 +30002,7 @@
     ],
     [
      0.8082,
-     1.7573,
+     1.7621,
      0.238
     ]
    ],
@@ -29429,7 +30039,7 @@
      "node": "Blouse",
      "mesh": "Blouse",
      "parent": "Rig",
-     "triangles": 7942,
+     "triangles": 7763,
      "materials": [
       "Blouse.Bodice"
      ],
@@ -29464,6 +30074,27 @@
        0.6399,
        1.4539,
        0.151
+      ]
+     ]
+    },
+    {
+     "node": "BlouseBelted",
+     "mesh": "BlouseBelted",
+     "parent": "Rig",
+     "triangles": 10432,
+     "materials": [
+      "Blouse.Bodice"
+     ],
+     "bbox": [
+      [
+       -0.6419,
+       0.9559,
+       -0.0771
+      ],
+      [
+       0.6437,
+       1.4463,
+       0.1512
       ]
      ]
     },
@@ -29561,20 +30192,20 @@
      "node": "BrowLocks",
      "mesh": "BrowLocks",
      "parent": "Rig",
-     "triangles": 1620,
+     "triangles": 2760,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
        -0.0639,
-       1.5858,
-       0.1107
+       1.5853,
+       0.11
       ],
       [
-       0.0637,
-       1.5999,
-       0.1501
+       0.0646,
+       1.6002,
+       0.1497
       ]
      ]
     },
@@ -29710,20 +30341,20 @@
      "node": "Lifebelt",
      "mesh": "Lifebelt",
      "parent": "Rig",
-     "triangles": 3680,
+     "triangles": 10920,
      "materials": [
       "Lifebelt"
      ],
      "bbox": [
       [
-       -0.1634,
-       1.022,
-       -0.1232
+       -0.1657,
+       1.0129,
+       -0.1247
       ],
       [
-       0.1634,
-       1.4547,
-       0.2116
+       0.1657,
+       1.426,
+       0.2104
       ]
      ]
     },
@@ -29779,14 +30410,14 @@
      ],
      "bbox": [
       [
-       -0.1303,
-       1.4896,
-       -0.0874
+       -0.1298,
+       1.4892,
+       -0.0888
       ],
       [
-       0.1288,
-       1.7573,
-       0.1404
+       0.1279,
+       1.7621,
+       0.1391
       ]
      ]
     },
@@ -29794,20 +30425,20 @@
      "node": "PompadourSoakedLocks",
      "mesh": "PompadourSoakedLocks",
      "parent": "Rig",
-     "triangles": 97012,
+     "triangles": 132672,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.1003,
-       1.4321,
-       -0.0693
+       -0.1507,
+       1.142,
+       -0.1399
       ],
       [
-       0.0975,
-       1.7403,
-       0.1424
+       0.151,
+       1.7082,
+       0.1488
       ]
      ]
     },
@@ -30182,7 +30813,7 @@
   },
   "slight": {
    "file": "figures/slight.glb",
-   "bytes": 25346188,
+   "bytes": 28239392,
    "source": "art/figures/slight/slight.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -30236,6 +30867,7 @@
     "Cap",
     "Cap_LOD1",
     "Greatcoat",
+    "GreatcoatBelted",
     "Hair",
     "Hair_LOD1",
     "HairCapped",
@@ -30262,12 +30894,17 @@
     "HandWaistcoat_LOD1",
     "Jacket",
     "Jacket_LOD1",
+    "JacketBelted",
     "JacketCollar",
+    "JacketCollarBelted",
     "JacketCuffs",
     "JacketFront",
+    "JacketFrontBelted",
     "JacketTie",
+    "JacketTieBelted",
     "JacketWaistcoat",
     "JacketWaistcoat_LOD1",
+    "JacketWaistcoatBelted",
     "Knitted",
     "Lifebelt",
     "Moustache",
@@ -30278,26 +30915,31 @@
     "Shoes_LOD1",
     "Suit",
     "Suit_LOD1",
+    "SuitBelted",
     "SuitCollar",
+    "SuitCollarBelted",
     "SuitFront",
+    "SuitFrontBelted",
     "SuitTie",
+    "SuitTieBelted",
     "SuitWaistcoat",
     "SuitWaistcoat_LOD1",
+    "SuitWaistcoatBelted",
     "Teeth",
     "Tongue",
     "Rig"
    ],
-   "triangles": 361691,
+   "triangles": 431571,
    "bbox": [
     [
      -0.8693,
      -0.0297,
-     -0.181
+     -0.1806
     ],
     [
      0.8693,
      1.74,
-     0.2536
+     0.2543
     ]
    ],
    "materials": [
@@ -30513,20 +31155,20 @@
      "node": "BrowLocks",
      "mesh": "BrowLocks",
      "parent": "Rig",
-     "triangles": 3600,
+     "triangles": 4080,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0616,
-       1.5931,
-       0.1244
+       -0.0615,
+       1.5935,
+       0.1232
       ],
       [
-       0.0617,
-       1.6072,
-       0.1589
+       0.0626,
+       1.6055,
+       0.1586
       ]
      ]
     },
@@ -30593,6 +31235,30 @@
        0.682,
        1.5559,
        0.1941
+      ]
+     ]
+    },
+    {
+     "node": "GreatcoatBelted",
+     "mesh": "GreatcoatBelted",
+     "parent": "Rig",
+     "triangles": 14818,
+     "materials": [
+      "Greatcoat.Coat",
+      "Jacket.Trousers",
+      "Gilt",
+      "Jacket.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.682,
+       0.0609,
+       -0.1637
+      ],
+      [
+       0.682,
+       1.5559,
+       0.1907
       ]
      ]
     },
@@ -30858,14 +31524,14 @@
      ],
      "bbox": [
       [
-       -0.0808,
-       1.4742,
-       -0.0506
+       -0.0799,
+       1.4733,
+       -0.0505
       ],
       [
        0.0797,
-       1.6502,
-       0.1147
+       1.6491,
+       0.1143
       ]
      ]
     },
@@ -30873,20 +31539,20 @@
      "node": "HairSlickLocks",
      "mesh": "HairSlickLocks",
      "parent": "Rig",
-     "triangles": 67949,
+     "triangles": 67939,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0814,
-       1.4798,
-       -0.056
+       -0.0834,
+       1.4814,
+       -0.0558
       ],
       [
-       0.0814,
-       1.7082,
-       0.1438
+       0.0837,
+       1.7091,
+       0.1439
       ]
      ]
     },
@@ -31155,10 +31821,54 @@
      ]
     },
     {
+     "node": "JacketBelted",
+     "mesh": "JacketBelted",
+     "parent": "Rig",
+     "triangles": 12781,
+     "materials": [
+      "Jacket.Coat",
+      "Jacket.Trousers",
+      "Jacket.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.7116,
+       0.0609,
+       -0.131
+      ],
+      [
+       0.7116,
+       1.4906,
+       0.1846
+      ]
+     ]
+    },
+    {
      "node": "JacketCollar",
      "mesh": "JacketCollar",
      "parent": "Rig",
      "triangles": 385,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0601,
+       1.4314,
+       -0.0327
+      ],
+      [
+       0.0601,
+       1.5,
+       0.0949
+      ]
+     ]
+    },
+    {
+     "node": "JacketCollarBelted",
+     "mesh": "JacketCollarBelted",
+     "parent": "Rig",
+     "triangles": 298,
      "materials": [
       "Collar"
      ],
@@ -31218,8 +31928,50 @@
      ]
     },
     {
+     "node": "JacketFrontBelted",
+     "mesh": "JacketFrontBelted",
+     "parent": "Rig",
+     "triangles": 1853,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0846,
+       1.2,
+       0.0093
+      ],
+      [
+       0.0846,
+       1.464,
+       0.168
+      ]
+     ]
+    },
+    {
      "node": "JacketTie",
      "mesh": "JacketTie",
+     "parent": "Rig",
+     "triangles": 484,
+     "materials": [
+      "Tie"
+     ],
+     "bbox": [
+      [
+       -0.0232,
+       1.28,
+       0.0914
+      ],
+      [
+       0.0232,
+       1.4542,
+       0.1715
+      ]
+     ]
+    },
+    {
+     "node": "JacketTieBelted",
+     "mesh": "JacketTieBelted",
      "parent": "Rig",
      "triangles": 484,
      "materials": [
@@ -31281,6 +32033,27 @@
      ]
     },
     {
+     "node": "JacketWaistcoatBelted",
+     "mesh": "JacketWaistcoatBelted",
+     "parent": "Rig",
+     "triangles": 536,
+     "materials": [
+      "Jacket.Coat"
+     ],
+     "bbox": [
+      [
+       -0.0775,
+       1.2863,
+       0.0373
+      ],
+      [
+       0.0809,
+       1.4595,
+       0.1769
+      ]
+     ]
+    },
+    {
      "node": "Knitted",
      "mesh": "Knitted",
      "parent": "Rig",
@@ -31305,20 +32078,20 @@
      "node": "Lifebelt",
      "mesh": "Lifebelt",
      "parent": "Rig",
-     "triangles": 3680,
+     "triangles": 10920,
      "materials": [
       "Lifebelt"
      ],
      "bbox": [
       [
        -0.1955,
-       1.022,
-       -0.181
+       1.0177,
+       -0.1806
       ],
       [
        0.1954,
-       1.5127,
-       0.2536
+       1.4886,
+       0.2543
       ]
      ]
     },
@@ -31498,8 +32271,52 @@
      ]
     },
     {
+     "node": "SuitBelted",
+     "mesh": "SuitBelted",
+     "parent": "Rig",
+     "triangles": 28365,
+     "materials": [
+      "Suit.Coat",
+      "Suit.Trousers",
+      "Suit.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.697,
+       0.0577,
+       -0.1154
+      ],
+      [
+       0.7003,
+       1.4811,
+       0.1682
+      ]
+     ]
+    },
+    {
      "node": "SuitCollar",
      "mesh": "SuitCollar",
+     "parent": "Rig",
+     "triangles": 260,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0585,
+       1.432,
+       -0.034
+      ],
+      [
+       0.0585,
+       1.508,
+       0.1046
+      ]
+     ]
+    },
+    {
+     "node": "SuitCollarBelted",
+     "mesh": "SuitCollarBelted",
      "parent": "Rig",
      "triangles": 260,
      "materials": [
@@ -31540,8 +32357,50 @@
      ]
     },
     {
+     "node": "SuitFrontBelted",
+     "mesh": "SuitFrontBelted",
+     "parent": "Rig",
+     "triangles": 1635,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0846,
+       1.1742,
+       0.019
+      ],
+      [
+       0.0846,
+       1.4606,
+       0.1603
+      ]
+     ]
+    },
+    {
      "node": "SuitTie",
      "mesh": "SuitTie",
+     "parent": "Rig",
+     "triangles": 484,
+     "materials": [
+      "Tie"
+     ],
+     "bbox": [
+      [
+       -0.0235,
+       1.27,
+       0.1145
+      ],
+      [
+       0.0235,
+       1.4542,
+       0.1611
+      ]
+     ]
+    },
+    {
+     "node": "SuitTieBelted",
+     "mesh": "SuitTieBelted",
      "parent": "Rig",
      "triangles": 484,
      "materials": [
@@ -31599,6 +32458,27 @@
        0.0855,
        1.4653,
        0.1706
+      ]
+     ]
+    },
+    {
+     "node": "SuitWaistcoatBelted",
+     "mesh": "SuitWaistcoatBelted",
+     "parent": "Rig",
+     "triangles": 656,
+     "materials": [
+      "Suit.Coat"
+     ],
+     "bbox": [
+      [
+       -0.0837,
+       1.2882,
+       0.0342
+      ],
+      [
+       0.0806,
+       1.4612,
+       0.1662
       ]
      ]
     },
@@ -31940,7 +32820,7 @@
   },
   "stout": {
    "file": "figures/stout.glb",
-   "bytes": 25466692,
+   "bytes": 28332220,
    "source": "art/figures/stout/stout.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -31994,6 +32874,7 @@
     "Cap",
     "Cap_LOD1",
     "Greatcoat",
+    "GreatcoatBelted",
     "Hair",
     "Hair_LOD1",
     "HairCapped",
@@ -32020,12 +32901,17 @@
     "HandWaistcoat_LOD1",
     "Jacket",
     "Jacket_LOD1",
+    "JacketBelted",
     "JacketCollar",
+    "JacketCollarBelted",
     "JacketCuffs",
     "JacketFront",
+    "JacketFrontBelted",
     "JacketTie",
+    "JacketTieBelted",
     "JacketWaistcoat",
     "JacketWaistcoat_LOD1",
+    "JacketWaistcoatBelted",
     "Knitted",
     "Lifebelt",
     "Moustache",
@@ -32036,16 +32922,21 @@
     "Shoes_LOD1",
     "Suit",
     "Suit_LOD1",
+    "SuitBelted",
     "SuitCollar",
+    "SuitCollarBelted",
     "SuitFront",
+    "SuitFrontBelted",
     "SuitTie",
+    "SuitTieBelted",
     "SuitWaistcoat",
     "SuitWaistcoat_LOD1",
+    "SuitWaistcoatBelted",
     "Teeth",
     "Tongue",
     "Rig"
    ],
-   "triangles": 364785,
+   "triangles": 433800,
    "bbox": [
     [
      -0.8319,
@@ -32055,7 +32946,7 @@
     [
      0.8319,
      1.7396,
-     0.2837
+     0.2834
     ]
    ],
    "materials": [
@@ -32271,20 +33162,20 @@
      "node": "BrowLocks",
      "mesh": "BrowLocks",
      "parent": "Rig",
-     "triangles": 3600,
+     "triangles": 4080,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0599,
-       1.595,
-       0.1144
+       -0.0597,
+       1.5959,
+       0.1146
       ],
       [
-       0.0602,
-       1.6074,
-       0.1502
+       0.0592,
+       1.6065,
+       0.1501
       ]
      ]
     },
@@ -32334,7 +33225,31 @@
      "node": "Greatcoat",
      "mesh": "Greatcoat",
      "parent": "Rig",
-     "triangles": 14212,
+     "triangles": 14158,
+     "materials": [
+      "Greatcoat.Coat",
+      "Jacket.Trousers",
+      "Gilt",
+      "Jacket.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.682,
+       0.062,
+       -0.1889
+      ],
+      [
+       0.682,
+       1.5559,
+       0.2285
+      ]
+     ]
+    },
+    {
+     "node": "GreatcoatBelted",
+     "mesh": "GreatcoatBelted",
+     "parent": "Rig",
+     "triangles": 14787,
      "materials": [
       "Greatcoat.Coat",
       "Jacket.Trousers",
@@ -32617,13 +33532,13 @@
      "bbox": [
       [
        -0.0757,
-       1.4773,
-       -0.0555
+       1.4789,
+       -0.056
       ],
       [
-       0.0758,
+       0.0769,
        1.6486,
-       0.1086
+       0.1085
       ]
      ]
     },
@@ -32631,20 +33546,20 @@
      "node": "HairSlickLocks",
      "mesh": "HairSlickLocks",
      "parent": "Rig",
-     "triangles": 69052,
+     "triangles": 68484,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0794,
-       1.4916,
-       -0.0589
+       -0.0784,
+       1.4907,
+       -0.059
       ],
       [
-       0.0789,
-       1.709,
-       0.1374
+       0.0802,
+       1.7087,
+       0.1369
       ]
      ]
     },
@@ -32913,10 +33828,54 @@
      ]
     },
     {
+     "node": "JacketBelted",
+     "mesh": "JacketBelted",
+     "parent": "Rig",
+     "triangles": 12663,
+     "materials": [
+      "Jacket.Coat",
+      "Jacket.Trousers",
+      "Jacket.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.6907,
+       0.062,
+       -0.1577
+      ],
+      [
+       0.6907,
+       1.5034,
+       0.2146
+      ]
+     ]
+    },
+    {
      "node": "JacketCollar",
      "mesh": "JacketCollar",
      "parent": "Rig",
      "triangles": 322,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0795,
+       1.4314,
+       -0.048
+      ],
+      [
+       0.0795,
+       1.5,
+       0.0949
+      ]
+     ]
+    },
+    {
+     "node": "JacketCollarBelted",
+     "mesh": "JacketCollarBelted",
+     "parent": "Rig",
+     "triangles": 276,
      "materials": [
       "Collar"
      ],
@@ -32976,8 +33935,50 @@
      ]
     },
     {
+     "node": "JacketFrontBelted",
+     "mesh": "JacketFrontBelted",
+     "parent": "Rig",
+     "triangles": 1761,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0838,
+       1.2,
+       0.0422
+      ],
+      [
+       0.0838,
+       1.4593,
+       0.1883
+      ]
+     ]
+    },
+    {
      "node": "JacketTie",
      "mesh": "JacketTie",
+     "parent": "Rig",
+     "triangles": 484,
+     "materials": [
+      "Tie"
+     ],
+     "bbox": [
+      [
+       -0.0232,
+       1.28,
+       0.1056
+      ],
+      [
+       0.0232,
+       1.4542,
+       0.187
+      ]
+     ]
+    },
+    {
+     "node": "JacketTieBelted",
+     "mesh": "JacketTieBelted",
      "parent": "Rig",
      "triangles": 484,
      "materials": [
@@ -33039,6 +34040,27 @@
      ]
     },
     {
+     "node": "JacketWaistcoatBelted",
+     "mesh": "JacketWaistcoatBelted",
+     "parent": "Rig",
+     "triangles": 517,
+     "materials": [
+      "Jacket.Coat"
+     ],
+     "bbox": [
+      [
+       -0.0826,
+       1.2863,
+       0.0632
+      ],
+      [
+       0.0858,
+       1.4638,
+       0.1926
+      ]
+     ]
+    },
+    {
      "node": "Knitted",
      "mesh": "Knitted",
      "parent": "Rig",
@@ -33063,20 +34085,20 @@
      "node": "Lifebelt",
      "mesh": "Lifebelt",
      "parent": "Rig",
-     "triangles": 3680,
+     "triangles": 10920,
      "materials": [
       "Lifebelt"
      ],
      "bbox": [
       [
        -0.2023,
-       1.022,
+       1.0178,
        -0.2176
       ],
       [
        0.2022,
-       1.5262,
-       0.2837
+       1.5177,
+       0.2834
       ]
      ]
     },
@@ -33256,10 +34278,54 @@
      ]
     },
     {
+     "node": "SuitBelted",
+     "mesh": "SuitBelted",
+     "parent": "Rig",
+     "triangles": 28439,
+     "materials": [
+      "Suit.Coat",
+      "Suit.Trousers",
+      "Suit.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.6764,
+       0.058,
+       -0.1317
+      ],
+      [
+       0.6793,
+       1.4959,
+       0.2068
+      ]
+     ]
+    },
+    {
      "node": "SuitCollar",
      "mesh": "SuitCollar",
      "parent": "Rig",
      "triangles": 326,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0752,
+       1.4318,
+       -0.0485
+      ],
+      [
+       0.0752,
+       1.508,
+       0.1046
+      ]
+     ]
+    },
+    {
+     "node": "SuitCollarBelted",
+     "mesh": "SuitCollarBelted",
+     "parent": "Rig",
+     "triangles": 280,
      "materials": [
       "Collar"
      ],
@@ -33298,8 +34364,50 @@
      ]
     },
     {
+     "node": "SuitFrontBelted",
+     "mesh": "SuitFrontBelted",
+     "parent": "Rig",
+     "triangles": 1592,
+     "materials": [
+      "Collar"
+     ],
+     "bbox": [
+      [
+       -0.0838,
+       1.1742,
+       0.0422
+      ],
+      [
+       0.0838,
+       1.4593,
+       0.1792
+      ]
+     ]
+    },
+    {
      "node": "SuitTie",
      "mesh": "SuitTie",
+     "parent": "Rig",
+     "triangles": 484,
+     "materials": [
+      "Tie"
+     ],
+     "bbox": [
+      [
+       -0.0235,
+       1.27,
+       0.1256
+      ],
+      [
+       0.0235,
+       1.4542,
+       0.1756
+      ]
+     ]
+    },
+    {
+     "node": "SuitTieBelted",
+     "mesh": "SuitTieBelted",
      "parent": "Rig",
      "triangles": 484,
      "materials": [
@@ -33357,6 +34465,27 @@
        0.088,
        1.4659,
        0.1858
+      ]
+     ]
+    },
+    {
+     "node": "SuitWaistcoatBelted",
+     "mesh": "SuitWaistcoatBelted",
+     "parent": "Rig",
+     "triangles": 634,
+     "materials": [
+      "Suit.Coat"
+     ],
+     "bbox": [
+      [
+       -0.0853,
+       1.3049,
+       0.0417
+      ],
+      [
+       0.0868,
+       1.4659,
+       0.1812
       ]
      ]
     },
@@ -33698,7 +34827,7 @@
   },
   "woman": {
    "file": "figures/woman.glb",
-   "bytes": 16412184,
+   "bytes": 17268120,
    "source": "art/figures/woman/woman.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -33751,6 +34880,7 @@
     "Root",
     "Blouse",
     "Blouse_LOD1",
+    "BlouseBelted",
     "Body",
     "Body_LOD1",
     "Boots",
@@ -33772,7 +34902,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 188990,
+   "triangles": 207646,
    "bbox": [
     [
      -0.8066,
@@ -33781,7 +34911,7 @@
     ],
     [
      0.8066,
-     1.759,
+     1.7576,
      0.238
     ]
    ],
@@ -33818,7 +34948,7 @@
      "node": "Blouse",
      "mesh": "Blouse",
      "parent": "Rig",
-     "triangles": 7812,
+     "triangles": 7626,
      "materials": [
       "Blouse.Bodice"
      ],
@@ -33853,6 +34983,27 @@
        0.6395,
        1.4629,
        0.1679
+      ]
+     ]
+    },
+    {
+     "node": "BlouseBelted",
+     "mesh": "BlouseBelted",
+     "parent": "Rig",
+     "triangles": 10462,
+     "materials": [
+      "Blouse.Bodice"
+     ],
+     "bbox": [
+      [
+       -0.6414,
+       0.9567,
+       -0.0819
+      ],
+      [
+       0.6445,
+       1.4586,
+       0.1682
       ]
      ]
     },
@@ -33950,20 +35101,20 @@
      "node": "BrowLocks",
      "mesh": "BrowLocks",
      "parent": "Rig",
-     "triangles": 1620,
+     "triangles": 2760,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0607,
-       1.5912,
-       0.1127
+       -0.0606,
+       1.5911,
+       0.1125
       ],
       [
-       0.0588,
-       1.6059,
-       0.1504
+       0.0606,
+       1.6043,
+       0.151
       ]
      ]
     },
@@ -34099,20 +35250,20 @@
      "node": "Lifebelt",
      "mesh": "Lifebelt",
      "parent": "Rig",
-     "triangles": 3680,
+     "triangles": 10920,
      "materials": [
       "Lifebelt"
      ],
      "bbox": [
       [
-       -0.1634,
-       1.022,
-       -0.1199
+       -0.1659,
+       1.0126,
+       -0.1214
       ],
       [
-       0.1634,
-       1.4536,
-       0.2279
+       0.1659,
+       1.4334,
+       0.2264
       ]
      ]
     },
@@ -34168,14 +35319,14 @@
      ],
      "bbox": [
       [
-       -0.1219,
-       1.4864,
-       -0.0791
+       -0.1228,
+       1.4916,
+       -0.0773
       ],
       [
-       0.1227,
-       1.759,
-       0.1397
+       0.1224,
+       1.7576,
+       0.14
       ]
      ]
     },
@@ -34672,7 +35823,7 @@
    "files": [
     "textures/figure_brows/base_color.png"
    ],
-   "bytes": 207578
+   "bytes": 161467
   },
   "figure_eyes": {
    "files": [

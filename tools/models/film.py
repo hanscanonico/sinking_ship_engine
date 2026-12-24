@@ -25,6 +25,7 @@ bowler      - a man's hat, its brim at the pivot's height, its crown up
 claret      - a glass of it, 0.18 tall, its foot at the pivot
 white_flower - a carnation for a buttonhole, 0.05 across: the pivot where its stem goes through the
               cloth, the stem 0.07 down from there, the flower over it and looking ahead (-Y)
+spent_flower - the same after an hour in the sea
 suitcase    - of leather, its corners and lock of brass, its middle at the pivot, its lid ahead (-Y)
 open_furnace - one of a boiler's three furnaces standing open (machinery.py's boiler_front has them
               shut): its middle at the pivot on the front's plate, looking ahead (-Y), its coals
@@ -45,6 +46,7 @@ broken_board, broken_board_short, torn_leaf - what flies out of the break: deck 
               both ends along X, and a curled leaf of her plate, their middles at the pivot
 """
 
+import itertools
 import math
 import os
 import random
@@ -540,36 +542,60 @@ def claret(at):
     return owner
 
 
-def petal(draw, long, wide, rises, turn, fringe=9):
-    """One of a carnation's: a narrow claw that opens to a ruffled edge, cut in teeth. Both its sides."""
-    rows, columns = 6, 2 * fringe
-    ruffle, phase = draw.uniform(1.6, 2.6), draw.uniform(0.0, 6.28)
-    deep, curls = draw.uniform(0.0016, 0.0030), draw.uniform(0.2, 0.7)
+# How far along a carnation's petal its rows lie; from the fourth on it is its pale rim.
+PETAL_ROWS, PETAL_RIM = (0.0, 0.18, 0.36, 0.54, 0.70, 0.84, 0.94, 1.0), 3
+
+
+def petal(draw, long, wide, rises, turn, limp=0.0, teeth=10):
+    """One of a carnation's: a narrow claw that opens to a ruffled fan, its edge cut in teeth.
+
+    Both its sides, as its throat and its rim. `limp`, 0 to 1, is how far water has taken it down.
+    """
+    columns = 2 * teeth
+    waves, phase = draw.uniform(1.5, 2.6), draw.uniform(0.0, 6.28)
+    deep = draw.uniform(0.0024, 0.0044) * (1.0 - 0.45 * limp)
+    curls = draw.uniform(0.5, 1.5)
+    hangs = limp * draw.uniform(0.9, 2.3)
+    narrows = 1.0 - 0.42 * limp * draw.uniform(0.5, 1.0)
+    cuts = [draw.uniform(0.55, 1.25) for _ in range(columns + 1)]
     around = Matrix.Rotation(turn, 3, "Z")
     above = around @ Vector((0.0, math.sin(rises), math.cos(rises)))
-    sides = []
-    for way, under in ((1.0, 0.0), (-1.0, 0.00022)):
-        bm = bmesh.new()
-        grid = []
-        for row in range(rows + 1):
-            share = row / rows
-            line = []
-            for column in range(columns + 1):
-                across = column / columns * 2.0 - 1.0
-                tooth = (0.048 if column % 2 else 0.0) + 0.03 * math.sin(column * 2.1 + phase)
-                reach = long * share * (1.0 - share * (0.14 * across**2 + tooth))
-                half = wide * (0.10 + 0.90 * share**0.8)
-                lifts = rises + curls * (0.35 - share) * share
-                wave = deep * share**2 * math.sin(across * math.pi * ruffle + phase) - under
-                out = reach * math.cos(lifts) - wave * math.sin(lifts)
-                up = reach * math.sin(lifts) + wave * math.cos(lifts)
-                line.append(bm.verts.new(around @ Vector((across * half, -out, up))))
-            grid.append(line)
-        for low, high in zip(grid, grid[1:]):
-            for corners in zip(low, low[1:], high[1:], high):
-                bm.faces.new(corners)
-        sides.append(faced(bm, lambda _, way=way: above * way))
-    return join(*sides)
+    lines, at, tilt = [], Vector((0.0, 0.0)), rises
+    for row, share in enumerate(PETAL_ROWS):
+        if row:
+            step = long * (share - PETAL_ROWS[row - 1])
+            tilt = rises + curls * (0.30 - share) * share * 1.6 - hangs * share**1.4
+            at = at + Vector((math.cos(tilt), math.sin(tilt))) * step
+        line = []
+        for column in range(columns + 1):
+            across = column / columns * 2.0 - 1.0
+            half = wide * narrows * (0.10 + 0.90 * share**1.05)
+            # A fan's edge is round, and only its last rows are cut.
+            short = long * share * 0.26 * across**2
+            if row >= len(PETAL_ROWS) - 2:
+                cut = 0.058 if row == len(PETAL_ROWS) - 1 else 0.012
+                short += long * cut * cuts[column] * (column % 2)
+            wave = deep * share**1.7 * math.sin(across * math.pi * waves + phase)
+            wave += 0.30 * deep * share**4 * math.sin(across * math.pi * 5.6 + 2.0 * phase)
+            out = at.x - short * math.cos(tilt) - wave * math.sin(tilt)
+            up = at.y - short * math.sin(tilt) + wave * math.cos(tilt)
+            line.append(Vector((across * half, -out, up)))
+        lines.append(line)
+    made = []
+    for rows in (range(PETAL_RIM + 1), range(PETAL_RIM, len(PETAL_ROWS))):
+        sides = []
+        for way, under in ((1.0, 0.0), (-1.0, 0.00022)):
+            bm = bmesh.new()
+            grid = [
+                [bm.verts.new(around @ (place - Vector((0.0, 0.0, under)))) for place in lines[row]]
+                for row in rows
+            ]
+            for low, high in itertools.pairwise(grid):
+                for corners in zip(low, low[1:], high[1:], high, strict=False):
+                    bm.faces.new(corners)
+            sides.append(faced(bm, lambda _, way=way: above * way))
+        made.append(join(*sides))
+    return made
 
 
 def rounded(made, heart, share):
@@ -584,51 +610,119 @@ def rounded(made, heart, share):
     )
 
 
-def white_flower(at):
-    owner = part("white_flower", at)
-    draw = random.Random(1912)
-    bloom = []
+def carnation(owner, seed, rows, limp=0.0, lost=0.0):
+    """A bloom over the cup it grows from, its stem through a buttonhole, looking up at whoever is by."""
+    draw = random.Random(seed)
+    throats, rims = [], []
     # From the outermost row in: fewer, shorter, more upright, till they crowd its heart.
-    for count, long, wide, rises in (
-        (10, 0.0270, 0.0125, 0.10),
-        (10, 0.0260, 0.0125, 0.34),
-        (10, 0.0245, 0.0120, 0.58),
-        (9, 0.0230, 0.0110, 0.82),
-        (8, 0.0215, 0.0100, 1.04),
-        (7, 0.0200, 0.0090, 1.24),
-        (5, 0.0185, 0.0075, 1.42),
-    ):
+    for count, long, wide, rises in rows:
         first = draw.uniform(0.0, 6.28)
         for index in range(count):
-            turn = first + 2.0 * math.pi * (index + draw.uniform(-0.2, 0.2)) / count
-            grown = draw.uniform(0.90, 1.08)
-            bloom.append(
-                petal(draw, long * grown, wide * grown, rises + draw.uniform(-0.09, 0.09), turn)
-            )
+            turn = first + 2.0 * math.pi * (index + draw.uniform(-0.22, 0.22)) / count
+            grown, lifts = draw.uniform(0.88, 1.08), draw.uniform(-0.12, 0.12)
+            if draw.random() < lost:
+                continue
+            throat, rim = petal(draw, long * grown, wide * grown, rises + lifts, turn, limp)
+            throats.append(throat)
+            rims.append(rim)
     # So full that no gap between its petals is seen to the bottom of.
-    heart = [(0.0, -0.002), (0.0070, 0.001), (0.0112, 0.0052), (0.0100, 0.0104), (0.0, 0.0140)]
-    bloom.append(lathe(heart, 16))
-    # It looks up at whoever it is worn before, over the cup it grows from.
-    looks = Matrix.Translation((0.0, -0.013, 0.019)) @ Matrix.Rotation(math.radians(52.0), 4, "X")
-    flower = move(join(*bloom), matrix=looks)
-    cup = [(0.0, -0.021), (0.0030, -0.020), (0.0046, -0.012), (0.0052, -0.002), (0.0070, 0.003)]
-    cup = move(lathe(cup, 14), matrix=looks)
+    heart = [(0.0, -0.003), (0.0046, -0.001), (0.0060, 0.0016), (0.0044, 0.0040), (0.0, 0.0050)]
+    throats.append(lathe(heart, 16))
+    looks = Matrix.Translation((0.0, -0.015, 0.021)) @ Matrix.Rotation(math.radians(50.0), 4, "X")
+    # Its cup: a tube that splits into five points, two scales about its foot.
+    cup = lathe(
+        [(0.0, -0.0225), (0.0026, -0.0222), (0.0041, -0.0195), (0.0047, -0.012), (0.0053, -0.003)],
+        20,
+    )
+    points = [
+        move(
+            loft(
+                [
+                    [
+                        (-0.0030, 0.0, 0.0),
+                        (0.0030, 0.0, 0.0),
+                        (0.0030, 0.0006, 0.0),
+                        (-0.0030, 0.0006, 0.0),
+                    ],
+                    [
+                        (-0.0019, -0.0014, 0.0045),
+                        (0.0019, -0.0014, 0.0045),
+                        (0.0019, -0.0008, 0.0045),
+                        (-0.0019, -0.0008, 0.0045),
+                    ],
+                    [
+                        (-0.0002, -0.0036, 0.0082),
+                        (0.0002, -0.0036, 0.0082),
+                        (0.0002, -0.0033, 0.0082),
+                        (-0.0002, -0.0033, 0.0082),
+                    ],
+                ]
+            ),
+            matrix=Matrix.Rotation(2.0 * math.pi * k / 5.0, 4, "Z")
+            @ Matrix.Translation((0.0, -0.0050, -0.0035)),
+        )
+        for k in range(5)
+    ]
+    scales = lathe([(0.0030, -0.0235), (0.0050, -0.0205), (0.0054, -0.0170), (0.0044, -0.0160)], 16)
     stem = [
-        (0.0, -0.0010, 0.004),
-        (0.0, 0.001, -0.012),
+        (0.0, -0.0005, 0.0065),
+        (0.0, 0.0015, -0.012),
         (0.0015, 0.002, -0.040),
         (0.004, 0.0, -0.070),
     ]
     leaves = [
         swept(
-            [(0.0005, 0.001, -0.010), (way * 0.010, -0.006, 0.000), (way * 0.021, -0.009, -0.004)],
-            [0.0010, 0.0016, 0.0002],
+            spline(
+                [
+                    (0.0005, 0.001, -0.016),
+                    (way * 0.006, -0.004, -0.007),
+                    (way * 0.014, -0.010, -0.001),
+                    (way * 0.024, -0.012, -0.006 - 0.010 * limp),
+                ],
+                3,
+            ),
+            [0.0008, 0.0012, 0.0015, 0.0016, 0.0016, 0.0015, 0.0013, 0.0010, 0.0006, 0.0002],
             6,
         )
         for way in (-1.0, 1.0)
     ]
-    rounded(mesh(owner, "Linen", flower, 180.0), looks @ Vector((0.0, 0.0, -0.006)), 0.6)
-    mesh(owner, "Baize", join(cup, tube(spline(stem, 4), 0.0013, 8), *leaves), 60.0)
+    middle = looks @ Vector((0.0, 0.0, -0.004))
+    rounded(mesh(owner, "Linen", move(join(*rims), matrix=looks), 180.0), middle, 0.28)
+    rounded(mesh(owner, "Canvas", move(join(*throats), matrix=looks), 180.0), middle, 0.28)
+    green = join(
+        move(join(cup, scales, *points), matrix=looks), tube(spline(stem, 5), 0.0015, 10), *leaves
+    )
+    mesh(owner, "Baize", green, 50.0)
+
+
+def white_flower(at):
+    owner = part("white_flower", at)
+    rows = (
+        (7, 0.0246, 0.0172, 0.02),
+        (7, 0.0236, 0.0170, 0.30),
+        (6, 0.0218, 0.0160, 0.60),
+        (6, 0.0196, 0.0140, 0.90),
+        (5, 0.0176, 0.0116, 1.16),
+        (4, 0.0160, 0.0092, 1.36),
+        (3, 0.0146, 0.0070, 1.52),
+    )
+    carnation(owner, 1912, rows)
+    return owner
+
+
+def spent_flower(at):
+    """The same after an hour in the sea: petals gone from it, the others limp and stuck together."""
+    owner = part("spent_flower", at)
+    rows = (
+        (6, 0.0240, 0.0158, -0.24),
+        (6, 0.0230, 0.0156, 0.14),
+        (6, 0.0212, 0.0146, 0.50),
+        (5, 0.0190, 0.0128, 0.86),
+        (5, 0.0172, 0.0106, 1.14),
+        (4, 0.0154, 0.0084, 1.36),
+        (3, 0.0140, 0.0064, 1.52),
+    )
+    carnation(owner, 1913, rows, limp=0.5, lost=0.16)
     return owner
 
 
@@ -1263,6 +1357,7 @@ places = (
     (boat_lantern, (5.2, 0.0, 1.0)),
     (claret, (5.6, 0.0, 1.0)),
     (white_flower, (5.9, 0.0, 1.0)),
+    (spent_flower, (5.9, 0.4, 1.0)),
     (torn_seam, (6.0, 0.0, 1.5)),
     (open_furnace, (8.5, 0.0, 1.5)),
     (furnace_embers, (8.5, 0.0, 3.5)),

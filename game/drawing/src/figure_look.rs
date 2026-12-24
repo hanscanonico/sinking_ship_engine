@@ -74,6 +74,8 @@ pub const PEAKED: &str = "Peaked";
 pub const KNITTED: &str = "Knitted";
 pub const MUFFLER: &str = "Muffler";
 pub const LIFEBELT: &str = "Lifebelt";
+/// After a garment's name: the same as it lies under a lifebelt, borne by it where that hides it.
+pub const BELTED: &str = "Belted";
 pub const TEETH: &str = "Teeth";
 pub const TONGUE: &str = "Tongue";
 /// A woman's hair as 1912 wore it, in her own's place: a style, so it is cut for her hat.
@@ -97,7 +99,18 @@ const GILT: &str = "Gilt";
 /// Of no use to a seat: let go of once no film is to play.
 pub fn filmed_only(part: &str) -> bool {
     let costume = [GREATCOAT, PEAKED, KNITTED, MUFFLER, LIFEBELT, TEETH, TONGUE];
-    costume.contains(&part) || part.starts_with(POMPADOUR) || part.ends_with(LOCKS)
+    costume.contains(&part)
+        || part.starts_with(POMPADOUR)
+        || part.ends_with(LOCKS)
+        || part.ends_with(BELTED)
+}
+
+/// Whether a lifebelt goes on over it, as film_wear.py's `WORN_UNDER` has it.
+pub fn lies_under_a_belt(part: &str) -> bool {
+    let garments = ["Suit", "Jacket", GREATCOAT, BLOUSE];
+    let pieces = ["", "Front", "Tie", "Collar", "Waistcoat"];
+    let piece = garments.iter().find_map(|on| part.strip_prefix(on));
+    piece.is_some_and(|piece| pieces.contains(&piece))
 }
 
 /// Blend shapes on the body, in groups of which a seat takes one or none.
@@ -619,6 +632,14 @@ impl FigureLook {
 
     /// By the mesh's name less any _LOD1.
     pub fn wears(&self, part: &str) -> bool {
+        let belted = self.costume.is_some_and(|costume| costume.lifebelt);
+        match part.strip_suffix(BELTED) {
+            Some(garment) => belted && self.has_on(garment),
+            None => !(belted && lies_under_a_belt(part)) && self.has_on(part),
+        }
+    }
+
+    fn has_on(&self, part: &str) -> bool {
         if let Some(worn) = self.costumed(part) {
             return worn;
         }
@@ -849,6 +870,16 @@ mod tests {
         assert!(look.wears("JacketFront"), "seen between its lapels");
         assert_eq!(look.tint("Collar"), look.shirt, "a jersey");
         assert!(["Jacket", "Cap", "JacketTie", PEAKED, LIFEBELT]
+            .iter()
+            .all(|part| !look.wears(part)));
+        look.costume = look.costume.map(|costume| Costume {
+            lifebelt: true,
+            ..costume
+        });
+        assert!([LIFEBELT, "GreatcoatBelted", "JacketFrontBelted", MUFFLER]
+            .iter()
+            .all(|part| look.wears(part)));
+        assert!([GREATCOAT, "JacketFront", "JacketBelted", "SuitBelted"]
             .iter()
             .all(|part| !look.wears(part)));
         for moustached in [false, true] {
