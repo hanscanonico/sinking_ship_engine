@@ -141,6 +141,45 @@ fn a_climber_inside_her_shell_is_left_where_it_is() {
 }
 
 #[test]
+fn a_climber_with_its_body_in_her_flare_comes_out_of_it_bit_by_bit() {
+    let layout = fleet_layout("steamer");
+    let ladder = layout.ladders[0].clone();
+    let structure = std::sync::Arc::clone(layout.structure.as_ref().expect("a structure"));
+    let mut sim = sims::sim(2, Some(sinking::calm()), Some(layout.clone()));
+    sims::place(&mut sim, 1, Vec3::new(10.0, 0.0, 0.0), 0.0);
+    let reach = deck::rules().climb_reach;
+    let hold = layout.ladder_at(&ladder, -layout.freeboard + reach);
+    let middle = (hold[0].x + hold[1].x) * 0.5;
+    sims::swim(&mut sim, 0, Vec3::new(middle, 0.0, hold[0].y - 0.05), 0.0);
+    let in_to_her = sims::frame(0, Vec2::new(0.0, 1.0), 0, f64::NAN);
+    while !sim.state.seats[0].is_climbing() {
+        assert!(sim.state.tick < 60, "it takes hold of the ladder");
+        sims::step_frame(&mut sim, in_to_her, 1);
+    }
+    let climber = &mut sim.state.seats[0];
+    let shell = structure.half_breadth(climber.pos.x, climber.pos.y, -1);
+    climber.pos = climber.pos.with_z(-shell - 0.05).held();
+    let mut hung = 0;
+    let mut most: f64 = 0.0;
+    let mut off = 0.0;
+    for _ in 0..60 {
+        let before = sim.state.seats[0].pos;
+        sims::step_frame(&mut sim, in_to_her, 1);
+        let climber = &sim.state.seats[0];
+        if climber.is_climbing() && climber.pos.y < climber.climb_to.y - 1.0 {
+            hung += 1;
+            most = SimMath::max(most, SimMath::abs(climber.pos.z - before.z));
+            let shell = structure.half_breadth(climber.pos.x, climber.pos.y, -1);
+            off = -climber.pos.z - shell;
+        }
+    }
+    assert!(hung > 5, "it hung on her side for {hung} ticks");
+    assert!(most < 0.11, "put {most} m out in a tick");
+    let radius = deck::rules().body_radius;
+    assert!(off > radius - 0.01, "clear of her at last: {off} m off");
+}
+
+#[test]
 fn a_climber_up_the_titanic_hangs_outside_her_shell() {
     // A swimmer at the after well's port ladder, pressing in to her side.
     let layout = fleet_layout("titanic");
