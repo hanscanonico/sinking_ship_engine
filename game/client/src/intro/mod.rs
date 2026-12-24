@@ -1255,7 +1255,7 @@ mod tests {
             }
         }
         let seconds = reel.seconds();
-        assert!((60.0..155.0).contains(&seconds), "{seconds} s");
+        assert!((60.0..170.0).contains(&seconds), "{seconds} s");
     }
 
     #[test]

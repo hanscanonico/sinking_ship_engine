@@ -43,6 +43,8 @@ pub struct Looks {
     pub grain: Option<f32>,
     /// An f-number; none and all is sharp.
     pub stop: Option<f32>,
+    /// Parts of a second its shutter is open for, `SHUTTER` where untold.
+    pub shutter: Option<f32>,
     /// A disc's width over its height.
     pub squeeze: Option<f32>,
     /// What it is focused on, one after another.
@@ -190,6 +192,7 @@ impl Looks {
             vignette: either(&self.vignette, &film.vignette),
             grain: either(&self.grain, &film.grain),
             stop: either(&self.stop, &film.stop),
+            shutter: either(&self.shutter, &film.shutter),
             squeeze: either(&self.squeeze, &film.squeeze),
             focus: self.focus.clone().or_else(|| film.focus.clone()),
         }
@@ -266,9 +269,10 @@ impl Looks {
             Some(Lens::of_stop(metres, stop, camera.fov_y, squeeze))
         });
         let plain = PostFx::default();
+        let shutter = self.shutter.unwrap_or(SHUTTER);
         PostFx {
             lens,
-            motion_blur: (1.0 / (SHUTTER * dt.max(1e-3))).min(MOST_STREAKED),
+            motion_blur: (1.0 / (shutter * dt.max(1e-3))).min(MOST_STREAKED),
             grain: self.grain.unwrap_or(plain.grain),
             ..plain
         }

@@ -708,6 +708,62 @@ def dangle(share):
     )
 
 
+def hooked(share):
+    """Both arms hooked over the rail at his breast, his boots after a hold below."""
+    pull, tread = 0.5 + 0.5 * wave(share, 2.0), wave(share)
+    legs = []
+    for side, out, by in (("l", 1.0, 0.0), ("r", -1.0, 0.5)):
+        up = 0.5 + 0.5 * wave(share, 1.0, by)
+        legs += [
+            ("aim", "thigh_" + side, (out * 0.26, 0.35 + 0.95 * up, -1.0 + 0.55 * up)),
+            ("aim", "calf_" + side, (out * 0.04, -0.20 - 0.25 * up, -1.0)),
+            ("aim", "foot_" + side, (out * 0.25, 1.0, -0.55 + 0.45 * up)),
+        ]
+    return (
+        *(("curl", side, 58.0, 0.0) for side in "lr"),
+        ("hips", (0.02 * tread, -0.10, 0.02 * pull)),
+        *legs,
+        ("lean", "pelvis", 8.0),
+        ("lean", "spine_01", 5.0),
+        ("lean", "spine_02", 5.0 - 3.0 * pull),
+        ("tilt", "spine_02", 3.0 * tread),
+        ("lean", "neck_01", 4.0),
+        ("lean", "head", -6.0 - 5.0 * pull),
+        ("turn", "head", -16.0 + 9.0 * wave(share, 1.0, 0.3)),
+        ("aim", "clavicle_l", (0.80, 0.30, 0.55 + 0.08 * pull)),
+        ("aim", "clavicle_r", (-0.80, 0.30, 0.55 + 0.08 * pull)),
+        ("hand", "l", (0.12, 0.42, 1.16), (0.75, 0.55, 0.65), (-0.75, 0.15, -0.60)),
+        ("hand", "r", (-0.10, 0.44, 1.22), (-0.75, 0.55, 0.65), (0.80, 0.15, -0.50)),
+    )
+
+
+def clutches(share):
+    """Curled about a stanchion, both arms round it and his face hidden against them."""
+    shake, breath = wave(share, 5.0), wave(share, 2.0)
+    return (
+        *(("curl", side, 66.0, 0.0) for side in "lr"),
+        ("hips", (0.004 * shake, -0.04, -0.30 + 0.01 * breath)),
+        ("aim", "thigh_l", (0.24, 1.0, 0.10)),
+        ("aim", "calf_l", (-0.10, -0.55, -0.90)),
+        ("aim", "foot_l", (0.1, 0.7, -0.9)),
+        ("aim", "thigh_r", (-0.22, 1.0, -0.22)),
+        ("aim", "calf_r", (0.12, -0.75, -0.80)),
+        ("aim", "foot_r", (-0.1, 0.6, -0.9)),
+        ("lean", "pelvis", 10.0),
+        ("lean", "spine_01", 9.0),
+        ("lean", "spine_02", 9.0 + 1.5 * breath),
+        ("lean", "spine_03", 5.0),
+        ("lean", "neck_01", 12.0),
+        ("lean", "head", 12.0 + 0.8 * shake),
+        ("turn", "head", 26.0),
+        ("tilt", "head", 7.0),
+        ("aim", "clavicle_l", (0.70, 0.55, 0.30)),
+        ("aim", "clavicle_r", (-0.70, 0.55, 0.30)),
+        ("hand", "l", (-0.10, 0.46, 1.10), (0.90, 0.15, -0.25), (-0.90, 0.10, 0.10)),
+        ("hand", "r", (0.10, 0.42, 1.00), (-0.90, 0.15, -0.25), (0.90, 0.20, 0.05)),
+    )
+
+
 # Its pose at a share of the way round, how many are keyed, and the seconds a round takes.
 ROUNDS = {
     "Peer": (peer, 24, 6.0),
@@ -734,6 +790,8 @@ ROUNDS = {
     "Watch": (watch, 36, 4.2),
     "Hang": (hang, 24, 2.6),
     "Dangle": (dangle, 24, 1.5),
+    "Hooked": (hooked, 24, 1.9),
+    "Clutches": (clutches, 24, 2.4),
 }
 
 

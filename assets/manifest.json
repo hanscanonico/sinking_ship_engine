@@ -25007,7 +25007,7 @@
  "figures": {
   "broad": {
    "file": "figures/broad.glb",
-   "bytes": 28321524,
+   "bytes": 28549456,
    "source": "art/figures/broad/broad.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -25123,7 +25123,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 432418,
+   "triangles": 432368,
    "bbox": [
     [
      -0.8735,
@@ -25718,14 +25718,14 @@
      ],
      "bbox": [
       [
-       -0.0762,
-       1.4785,
-       -0.05
+       -0.0759,
+       1.4776,
+       -0.0506
       ],
       [
-       0.0763,
+       0.0761,
        1.6486,
-       0.1095
+       0.11
       ]
      ]
     },
@@ -25733,20 +25733,20 @@
      "node": "HairSlickLocks",
      "mesh": "HairSlickLocks",
      "parent": "Rig",
-     "triangles": 68322,
+     "triangles": 68272,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0807,
-       1.4898,
-       -0.0541
+       -0.0782,
+       1.4906,
+       -0.0543
       ],
       [
-       0.0796,
-       1.7081,
-       0.1379
+       0.0779,
+       1.7091,
+       0.1391
       ]
      ]
     },
@@ -26754,6 +26754,10 @@
      "seconds": 3.6
     },
     {
+     "name": "Clutches",
+     "seconds": 2.4
+    },
+    {
      "name": "Cower",
      "seconds": 2.4
     },
@@ -26832,6 +26836,10 @@
     {
      "name": "Hold",
      "seconds": 5
+    },
+    {
+     "name": "Hooked",
+     "seconds": 1.9
     },
     {
      "name": "Huddle",
@@ -26922,6 +26930,10 @@
      "seconds": 0.9
     },
     {
+     "name": "Shelters",
+     "seconds": 3.4
+    },
+    {
      "name": "Shield",
      "seconds": 1.2
     },
@@ -26944,6 +26956,10 @@
     {
      "name": "SitTalk",
      "seconds": 2.9333
+    },
+    {
+     "name": "Spent",
+     "seconds": 3.4
     },
     {
      "name": "Sprint",
@@ -27014,7 +27030,7 @@
   },
   "fuller": {
    "file": "figures/fuller.glb",
-   "bytes": 17289276,
+   "bytes": 17555488,
    "source": "art/figures/fuller/fuller.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -27098,7 +27114,7 @@
     ],
     [
      0.8107,
-     1.7599,
+     1.7605,
      0.2546
     ]
    ],
@@ -27506,14 +27522,14 @@
      ],
      "bbox": [
       [
-       -0.122,
-       1.4758,
-       -0.0622
+       -0.1257,
+       1.4792,
+       -0.062
       ],
       [
-       0.1242,
-       1.7599,
-       0.1579
+       0.1223,
+       1.7605,
+       0.1578
       ]
      ]
     },
@@ -27637,6 +27653,10 @@
      "seconds": 3.6
     },
     {
+     "name": "Clutches",
+     "seconds": 2.4
+    },
+    {
      "name": "Cower",
      "seconds": 2.4
     },
@@ -27715,6 +27735,10 @@
     {
      "name": "Hold",
      "seconds": 5
+    },
+    {
+     "name": "Hooked",
+     "seconds": 1.9
     },
     {
      "name": "Huddle",
@@ -27805,6 +27829,10 @@
      "seconds": 0.9
     },
     {
+     "name": "Shelters",
+     "seconds": 3.4
+    },
+    {
      "name": "Shield",
      "seconds": 1.2
     },
@@ -27827,6 +27855,10 @@
     {
      "name": "SitTalk",
      "seconds": 2.9333
+    },
+    {
+     "name": "Spent",
+     "seconds": 3.4
     },
     {
      "name": "Sprint",
@@ -27888,7 +27920,7 @@
   },
   "person": {
    "file": "figures/person.glb",
-   "bytes": 32635328,
+   "bytes": 32902500,
    "source": "art/figures/person/person.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -28005,7 +28037,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 494005,
+   "triangles": 494549,
    "bbox": [
     [
      -0.867,
@@ -28600,12 +28632,12 @@
      ],
      "bbox": [
       [
-       -0.0758,
-       1.4816,
-       -0.052
+       -0.0762,
+       1.4792,
+       -0.0522
       ],
       [
-       0.0765,
+       0.0769,
        1.6484,
        0.109
       ]
@@ -28615,20 +28647,20 @@
      "node": "HairSlickLocks",
      "mesh": "HairSlickLocks",
      "parent": "Rig",
-     "triangles": 67648,
+     "triangles": 68258,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0793,
-       1.4918,
-       -0.0554
+       -0.0787,
+       1.4946,
+       -0.0561
       ],
       [
-       0.0792,
-       1.7065,
-       0.138
+       0.0782,
+       1.7093,
+       0.1375
       ]
      ]
     },
@@ -28636,20 +28668,20 @@
      "node": "HairSlickSoakedLocks",
      "mesh": "HairSlickSoakedLocks",
      "parent": "Rig",
-     "triangles": 64584,
+     "triangles": 64518,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0765,
-       1.4904,
-       -0.0522
+       -0.0755,
+       1.4929,
+       -0.0521
       ],
       [
-       0.0759,
-       1.7046,
-       0.1543
+       0.0763,
+       1.7054,
+       0.1542
       ]
      ]
     },
@@ -29657,6 +29689,10 @@
      "seconds": 3.6
     },
     {
+     "name": "Clutches",
+     "seconds": 2.4
+    },
+    {
      "name": "Cower",
      "seconds": 2.4
     },
@@ -29735,6 +29771,10 @@
     {
      "name": "Hold",
      "seconds": 5
+    },
+    {
+     "name": "Hooked",
+     "seconds": 1.9
     },
     {
      "name": "Huddle",
@@ -29825,6 +29865,10 @@
      "seconds": 0.9
     },
     {
+     "name": "Shelters",
+     "seconds": 3.4
+    },
+    {
      "name": "Shield",
      "seconds": 1.2
     },
@@ -29847,6 +29891,10 @@
     {
      "name": "SitTalk",
      "seconds": 2.9333
+    },
+    {
+     "name": "Spent",
+     "seconds": 3.4
     },
     {
      "name": "Sprint",
@@ -29917,7 +29965,7 @@
   },
   "slender": {
    "file": "figures/slender.glb",
-   "bytes": 25648396,
+   "bytes": 25915168,
    "source": "art/figures/slender/slender.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -30002,7 +30050,7 @@
     ],
     [
      0.8082,
-     1.7621,
+     1.757,
      0.238
     ]
    ],
@@ -30410,14 +30458,14 @@
      ],
      "bbox": [
       [
-       -0.1298,
-       1.4892,
-       -0.0888
+       -0.1264,
+       1.4899,
+       -0.0892
       ],
       [
-       0.1279,
-       1.7621,
-       0.1391
+       0.1298,
+       1.7565,
+       0.1403
       ]
      ]
     },
@@ -30562,6 +30610,10 @@
      "seconds": 3.6
     },
     {
+     "name": "Clutches",
+     "seconds": 2.4
+    },
+    {
      "name": "Cower",
      "seconds": 2.4
     },
@@ -30640,6 +30692,10 @@
     {
      "name": "Hold",
      "seconds": 5
+    },
+    {
+     "name": "Hooked",
+     "seconds": 1.9
     },
     {
      "name": "Huddle",
@@ -30730,6 +30786,10 @@
      "seconds": 0.9
     },
     {
+     "name": "Shelters",
+     "seconds": 3.4
+    },
+    {
      "name": "Shield",
      "seconds": 1.2
     },
@@ -30752,6 +30812,10 @@
     {
      "name": "SitTalk",
      "seconds": 2.9333
+    },
+    {
+     "name": "Spent",
+     "seconds": 3.4
     },
     {
      "name": "Sprint",
@@ -30813,7 +30877,7 @@
   },
   "slight": {
    "file": "figures/slight.glb",
-   "bytes": 28239392,
+   "bytes": 28451848,
    "source": "art/figures/slight/slight.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -30929,7 +30993,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 431571,
+   "triangles": 431283,
    "bbox": [
     [
      -0.8693,
@@ -31524,13 +31588,13 @@
      ],
      "bbox": [
       [
-       -0.0799,
-       1.4733,
+       -0.08,
+       1.473,
        -0.0505
       ],
       [
-       0.0797,
-       1.6491,
+       0.0795,
+       1.6498,
        0.1143
       ]
      ]
@@ -31539,19 +31603,19 @@
      "node": "HairSlickLocks",
      "mesh": "HairSlickLocks",
      "parent": "Rig",
-     "triangles": 67939,
+     "triangles": 67651,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0834,
-       1.4814,
-       -0.0558
+       -0.0828,
+       1.482,
+       -0.0555
       ],
       [
-       0.0837,
-       1.7091,
+       0.084,
+       1.7092,
        0.1439
       ]
      ]
@@ -32560,6 +32624,10 @@
      "seconds": 3.6
     },
     {
+     "name": "Clutches",
+     "seconds": 2.4
+    },
+    {
      "name": "Cower",
      "seconds": 2.4
     },
@@ -32638,6 +32706,10 @@
     {
      "name": "Hold",
      "seconds": 5
+    },
+    {
+     "name": "Hooked",
+     "seconds": 1.9
     },
     {
      "name": "Huddle",
@@ -32728,6 +32800,10 @@
      "seconds": 0.9
     },
     {
+     "name": "Shelters",
+     "seconds": 3.4
+    },
+    {
      "name": "Shield",
      "seconds": 1.2
     },
@@ -32750,6 +32826,10 @@
     {
      "name": "SitTalk",
      "seconds": 2.9333
+    },
+    {
+     "name": "Spent",
+     "seconds": 3.4
     },
     {
      "name": "Sprint",
@@ -32820,7 +32900,7 @@
   },
   "stout": {
    "file": "figures/stout.glb",
-   "bytes": 28332220,
+   "bytes": 28614220,
    "source": "art/figures/stout/stout.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -32936,7 +33016,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 433800,
+   "triangles": 434572,
    "bbox": [
     [
      -0.8319,
@@ -33531,14 +33611,14 @@
      ],
      "bbox": [
       [
-       -0.0757,
-       1.4789,
-       -0.056
+       -0.0759,
+       1.4785,
+       -0.0548
       ],
       [
-       0.0769,
+       0.0763,
        1.6486,
-       0.1085
+       0.1086
       ]
      ]
     },
@@ -33546,20 +33626,20 @@
      "node": "HairSlickLocks",
      "mesh": "HairSlickLocks",
      "parent": "Rig",
-     "triangles": 68484,
+     "triangles": 69256,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0784,
-       1.4907,
-       -0.059
+       -0.0796,
+       1.4888,
+       -0.0588
       ],
       [
-       0.0802,
-       1.7087,
-       0.1369
+       0.0797,
+       1.7069,
+       0.1374
       ]
      ]
     },
@@ -34567,6 +34647,10 @@
      "seconds": 3.6
     },
     {
+     "name": "Clutches",
+     "seconds": 2.4
+    },
+    {
      "name": "Cower",
      "seconds": 2.4
     },
@@ -34645,6 +34729,10 @@
     {
      "name": "Hold",
      "seconds": 5
+    },
+    {
+     "name": "Hooked",
+     "seconds": 1.9
     },
     {
      "name": "Huddle",
@@ -34735,6 +34823,10 @@
      "seconds": 0.9
     },
     {
+     "name": "Shelters",
+     "seconds": 3.4
+    },
+    {
      "name": "Shield",
      "seconds": 1.2
     },
@@ -34757,6 +34849,10 @@
     {
      "name": "SitTalk",
      "seconds": 2.9333
+    },
+    {
+     "name": "Spent",
+     "seconds": 3.4
     },
     {
      "name": "Sprint",
@@ -34827,7 +34923,7 @@
   },
   "woman": {
    "file": "figures/woman.glb",
-   "bytes": 17268120,
+   "bytes": 17533004,
    "source": "art/figures/woman/woman.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -34911,7 +35007,7 @@
     ],
     [
      0.8066,
-     1.7576,
+     1.7599,
      0.238
     ]
    ],
@@ -35319,14 +35415,14 @@
      ],
      "bbox": [
       [
-       -0.1228,
-       1.4916,
-       -0.0773
+       -0.1223,
+       1.4944,
+       -0.0788
       ],
       [
-       0.1224,
-       1.7576,
-       0.14
+       0.1202,
+       1.7599,
+       0.1431
       ]
      ]
     },
@@ -35450,6 +35546,10 @@
      "seconds": 3.6
     },
     {
+     "name": "Clutches",
+     "seconds": 2.4
+    },
+    {
      "name": "Cower",
      "seconds": 2.4
     },
@@ -35528,6 +35628,10 @@
     {
      "name": "Hold",
      "seconds": 5
+    },
+    {
+     "name": "Hooked",
+     "seconds": 1.9
     },
     {
      "name": "Huddle",
@@ -35618,6 +35722,10 @@
      "seconds": 0.9
     },
     {
+     "name": "Shelters",
+     "seconds": 3.4
+    },
+    {
      "name": "Shield",
      "seconds": 1.2
     },
@@ -35640,6 +35748,10 @@
     {
      "name": "SitTalk",
      "seconds": 2.9333
+    },
+    {
+     "name": "Spent",
+     "seconds": 3.4
     },
     {
      "name": "Sprint",

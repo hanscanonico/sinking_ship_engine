@@ -264,6 +264,95 @@ def hauled():
     )
 
 
+def spent():
+    """On a stair against her who has him out of the water: he coughs, gasps, and lifts his eyes."""
+
+    def sunk(back, chin, aside, chest, brace=0.0):
+        return (
+            ("curl", "l", 12.0, 0.0),
+            ("curl", "r", 40.0, 0.0),
+            ("hips", (0.0, -0.05, -0.47)),
+            ("aim", "thigh_l", (0.30, 0.86, -0.30)),
+            ("aim", "calf_l", (0.05, 0.30, -1.0)),
+            ("aim", "foot_l", (0.3, 1.0, -0.50)),
+            ("aim", "thigh_r", (-0.20, 0.92, 0.12)),
+            ("aim", "calf_r", (-0.06, 0.02, -1.0)),
+            ("aim", "foot_r", (-0.2, 1.0, -0.40)),
+            ("lean", "pelvis", -back * 0.45),
+            *bent(-back * 0.55, 5.0, 3.0),
+            *headed(chin, 4.0, aside),
+            ("aim", "clavicle_l", (0.95, 0.02, 0.10 + chest)),
+            ("aim", "clavicle_r", (-0.95, 0.04, 0.06 + chest)),
+            ("hand", "l", (0.38, -0.02 + brace, 0.36), (0.75, -0.55, 0.0), (0.35, 0.90, -0.20)),
+            ("palm", "l", (0.0, 0.1, -1.0)),
+            ("hand", "r", (-0.06, 0.13, 0.86), (-0.75, 0.05, -0.65), (0.80, 0.15, 0.45)),
+            ("palm", "r", (0.1, -1.0, 0.1)),
+        )
+
+    return 3.4, (
+        (0.00, sunk(4.0, 22.0, 2.0, 0.16)),
+        (0.16, sunk(0.0, 30.0, 0.0, 0.04, 0.02)),
+        (0.46, sunk(17.0, -4.0, 8.0, 0.30)),
+        (0.86, sunk(13.0, 2.0, 12.0, 0.08)),
+        (1.22, sunk(19.0, -7.0, 13.0, 0.28)),
+        (1.62, sunk(15.0, -2.0, 13.0, 0.09)),
+        (2.05, sunk(18.0, -17.0, 9.0, 0.24)),
+        (2.55, sunk(15.0, -20.0, 7.0, 0.08)),
+        (3.00, sunk(17.0, -21.0, 7.0, 0.20)),
+        (3.40, sunk(15.0, -20.0, 7.0, 0.09)),
+    )
+
+
+def shelters():
+    """On the stair above him, him in her arms and her cheek to his hair; then she looks up too."""
+
+    def over(lean, chin, turn, aside, chest, tight=0.0):
+        return (
+            ("curl", "l", 16.0, 0.0),
+            ("curl", "r", 20.0, 0.0),
+            ("hips", (0.0, -0.05, -0.47)),
+            ("aim", "thigh_l", (0.46, 0.84, -0.06)),
+            ("aim", "calf_l", (0.02, 0.10, -1.0)),
+            ("aim", "foot_l", (0.4, 1.0, -0.45)),
+            ("aim", "thigh_r", (-0.46, 0.84, -0.06)),
+            ("aim", "calf_r", (-0.02, 0.10, -1.0)),
+            ("aim", "foot_r", (-0.4, 1.0, -0.45)),
+            ("lean", "pelvis", lean * 0.35),
+            *bent(lean * 0.65, turn * 0.4, aside * 0.35),
+            *headed(chin, turn * 0.6, aside),
+            ("aim", "clavicle_l", (0.80, 0.45, 0.06 + chest)),
+            ("aim", "clavicle_r", (-0.80, 0.45, 0.02 + chest)),
+            (
+                "hand",
+                "l",
+                (0.10, 0.40 - tight, 0.80 + tight),
+                (0.85, 0.05, -0.50),
+                (-0.80, 0.10, -0.55),
+            ),
+            ("palm", "l", (-0.1, -1.0, -0.1)),
+            (
+                "hand",
+                "r",
+                (-0.04, 0.42 - tight, 0.68 + tight),
+                (-0.80, 0.05, -0.60),
+                (0.90, 0.10, 0.10),
+            ),
+            ("palm", "r", (0.1, -1.0, 0.0)),
+        )
+
+    return 3.4, (
+        (0.00, over(17.0, 17.0, 6.0, -12.0, 0.10, 0.02)),
+        (0.40, over(20.0, 14.0, 7.0, -14.0, 0.02, 0.03)),
+        (0.85, over(16.0, 16.0, 7.0, -13.0, 0.14, 0.01)),
+        (1.30, over(18.0, 13.0, 6.0, -13.0, 0.03, 0.02)),
+        (1.62, over(17.0, 10.0, 5.0, -11.0, 0.05, 0.02)),
+        (1.95, over(11.0, -13.0, 0.0, -5.0, 0.18, 0.0)),
+        (2.40, over(9.0, -18.0, -2.0, -4.0, 0.08, 0.01)),
+        (2.90, over(10.0, -19.0, -2.0, -4.0, 0.15, 0.02)),
+        (3.40, over(11.0, -18.0, -1.0, -5.0, 0.05, 0.02)),
+    )
+
+
 def in_the_boat():
     """Her hand up in his as the boat goes; torn from it; then what it holds brought to her breast."""
 
@@ -711,6 +800,8 @@ ACTS = {
     "Proud": proud,
     "Hauls": hauls,
     "Hauled": hauled,
+    "Spent": spent,
+    "Shelters": shelters,
     "InTheBoat": in_the_boat,
     "OverTheRail": over_the_rail,
     "Bereft": bereft,
