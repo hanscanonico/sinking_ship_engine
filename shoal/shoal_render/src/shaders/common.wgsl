@@ -725,6 +725,9 @@ const AURORA_HIGH: vec3<f32> = vec3<f32>(0.52, 0.50, 1.0);
 const AURORA_SHEETS: i32 = 3;
 const AURORA_STRAYS: f32 = 1.9;
 const AURORA_HEM: vec3<f32> = vec3<f32>(0.020, 0.026, 0.018);
+// Rays stand up in fans, where a slow noise is over these; between them a curtain hangs even.
+const AURORA_FANS: vec2<f32> = vec2<f32>(0.40, 0.74);
+const AURORA_EVEN: f32 = 0.36;
 
 // A curtain turns back on itself: bright where one looks along it. A sharp hem reads as hills.
 fn aurora_sheets(turn: f32, high: f32, t: f32) -> f32 {
@@ -739,8 +742,11 @@ fn aurora_sheets(turn: f32, high: f32, t: f32) -> f32 {
         let along = abs(1.0 + AURORA_STRAYS * (beside - bends) / 0.05);
         let sways = cloud_noise(vec2<f32>(s * 1.9, lane + 2.0));
         let hem = AURORA_HEM.x + AURORA_HEM.y * n + AURORA_HEM.z * sways;
-        let rays = 0.55 * cloud_noise(vec2<f32>(s * 11.0 + t * 0.05, lane + 4.0))
-            + 0.45 * cloud_noise(vec2<f32>(s * 31.0 - t * 0.11, lane + 6.0));
+        let drawn = 0.42 * cloud_noise(vec2<f32>(s * 5.0 + t * 0.03, lane + 4.0))
+            + 0.34 * cloud_noise(vec2<f32>(s * 13.0 - t * 0.05, lane + 5.0))
+            + 0.24 * cloud_noise(vec2<f32>(s * 33.0 - t * 0.11, lane + 6.0));
+        let fans = smoothstep(AURORA_FANS.x, AURORA_FANS.y, cloud_noise(vec2<f32>(s * 1.5 + t * 0.02, lane + 8.0)));
+        let rays = mix(AURORA_EVEN, drawn, fans);
         let over = high - hem;
         let tall = 0.022 + 0.17 * rays * rays;
         let falls = smoothstep(-0.035, 0.035, over) * exp(-max(over, 0.0) / tall);

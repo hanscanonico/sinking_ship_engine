@@ -441,12 +441,15 @@ pub(crate) fn read_parts(
                 .unwrap_or_else(|| (0..positions.len() as u32).collect());
             let mut md = MeshData {
                 vertices: (0..positions.len())
-                    .map(|i| Vertex {
-                        pos: positions[i],
-                        normal: normals.get(i).copied().unwrap_or([0.0, 1.0, 0.0]),
-                        tangent: tangents.get(i).copied().unwrap_or([1.0, 0.0, 0.0, 1.0]),
-                        uv: uvs.get(i).copied().unwrap_or([0.0, 0.0]),
-                        uv1: uv1s.get(i).copied().map_or([0, 0], Vertex::uv1_from),
+                    .map(|i| {
+                        let normal = normals.get(i).copied().unwrap_or([0.0, 1.0, 0.0]);
+                        Vertex {
+                            pos: positions[i],
+                            normal,
+                            tangent: tangent_along(tangents.get(i).copied(), normal),
+                            uv: uvs.get(i).copied().unwrap_or([0.0, 0.0]),
+                            uv1: uv1s.get(i).copied().map_or([0, 0], Vertex::uv1_from),
+                        }
                     })
                     .collect(),
                 indices,
@@ -478,6 +481,16 @@ pub(crate) fn read_parts(
     Ok((parts, bmin, bmax))
 }
 
+/// Of faces too thin to have one it is told as nought, which lights a pixel to no number.
+pub(crate) fn tangent_along(told: Option<[f32; 4]>, normal: [f32; 3]) -> [f32; 4] {
+    let told = told.unwrap_or([1.0, 0.0, 0.0, 1.0]);
+    if Vec3::from_slice(&told).length_squared() > 1e-6 {
+        return told;
+    }
+    let along = Vec3::from(normal).any_orthogonal_vector();
+    along.normalize_or(Vec3::X).extend(told[3]).to_array()
+}
+
 fn flat_normals(m: &mut MeshData) {
     let mut acc = vec![Vec3::ZERO; m.vertices.len()];
     for t in m.indices.as_chunks::<3>().0 {
@@ -505,6 +518,20 @@ mod tests {
         };
         let o = make_orm(None, Some(&mr));
         assert_eq!(o.rgba, vec![255, 128, 64, 255]);
+    }
+
+    #[test]
+    fn no_tangent_is_nought() {
+        for normal in [Vec3::X, Vec3::Y, -Vec3::Z, Vec3::ONE.normalize()] {
+            let found = tangent_along(Some([0.0, 0.0, 0.0, -1.0]), normal.to_array());
+            let along = Vec3::from_slice(&found);
+            assert!(along.is_normalized() && along.dot(normal).abs() < 1e-5);
+            assert_eq!(found[3], -1.0, "the way its picture is turned is kept");
+        }
+        // A strand's, which carries more than a way in its last.
+        let told = [0.0, 0.6, 0.0, 2.4];
+        assert_eq!(tangent_along(Some(told), [0.0, 0.0, 1.0]), told);
+        assert_eq!(tangent_along(None, [0.0; 3]), [1.0, 0.0, 0.0, 1.0]);
     }
 
     #[test]

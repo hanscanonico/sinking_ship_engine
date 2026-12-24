@@ -139,7 +139,7 @@ fn take(play: &mut Play, r: &mut Renderer, args: &Args) {
     let seconds = r.time;
     play.fly(r, seconds, 0.0, &mut frame.items, &mut grains);
     if let Some(spray) = &mut play.her.spray {
-        spray.show(r, &grains);
+        spray.show(r, &grains, 1.0);
     }
     play.her.worn.log_counts();
     her_frame::apply(r, &frame, &lit, &mut play.light);
@@ -151,7 +151,7 @@ fn take(play: &mut Play, r: &mut Renderer, args: &Args) {
     play.pose_people(r, seconds);
     if args.spray {
         let spray = play.her.spray.as_mut().expect("the spray");
-        spray.show(r, &spray::sampler(&play.camera));
+        spray.show(r, &spray::sampler(&play.camera), 1.0);
         r.set_foam_patches(&[spray::foam_sampler(&play.camera)]);
     }
     let mut overlay = crate::overlay::Overlay::new();

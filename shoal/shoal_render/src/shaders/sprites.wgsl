@@ -4,6 +4,8 @@
 
 #import rooms
 
+#import screen
+
 #import shadow_map
 
 struct SpriteU {
@@ -296,12 +298,24 @@ fn froth_color(i: VsOut, tex: vec4<f32>, a: f32) -> vec4<f32> {
     return vec4<f32>(shown, 1.0) * (a * smoothstep(0.5, 1.7, i.view_z));
 }
 
+// How far before what stands behind it a card thins, of its width, and at most in metres.
+const THINS: vec2<f32> = vec2<f32>(0.22, 0.7);
+
+// Smoke and dust are deep, their cards flat: one that ran into a wall would be cut along it.
+fn thinned(i: VsOut, s: SpriteU) -> f32 {
+    if (s.kind.x != 0u || s.kind.z != 0u || capturing()) { return 1.0; }
+    let behind = ss_depth(vec2<i32>(i.clip.xy));
+    if (behind <= 0.0) { return 1.0; }
+    let gap = ss_view_depth(behind) - i.view_z;
+    return smoothstep(0.0, min(THINS.x * s.at_size.w, THINS.y), gap);
+}
+
 fn sprite_color(i: VsOut) -> vec4<f32> {
     let s = sprites[i.index];
     let dx = dpdx(i.uv);
     let dy = dpdy(i.uv);
     let tex = picture(s.kind.w, i.uv, dx, dy);
-    let a = clamp(tex.a * s.colour.a, 0.0, 1.0);
+    let a = clamp(tex.a * s.colour.a, 0.0, 1.0) * thinned(i, s);
     if (a < 1.0 / 512.0) { discard; }
     if (s.kind.z == 1u) { return water_color(i, tex, a, max(length(dx), length(dy))); }
     if (s.kind.z == 2u) { return froth_color(i, tex, a); }

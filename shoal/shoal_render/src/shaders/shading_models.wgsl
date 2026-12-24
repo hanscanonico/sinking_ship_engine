@@ -60,9 +60,11 @@ const HAIR_ENV_ROUGH: f32 = 0.55;
 const HAIR_F0: f32 = 0.046;
 const HAIR_DITHER: f32 = 0.2;
 // Soaked: times its white highlight's light, times how narrow both are, and its sky's roughness.
-const HAIR_WET_SHINES: f32 = 3.0;
+const HAIR_WET_SHINES: f32 = 2.0;
 const HAIR_WET_NARROWS: f32 = 3.2;
 const HAIR_WET_ROUGH: f32 = 0.34;
+// The tones between which a soaked strand glints: were they all to, red hair in a flash was grey.
+const HAIR_WET_GLINTS: vec2<f32> = vec2<f32>(0.45, 0.95);
 // The gloss a soaked cloth keeps at least: dry wool has none.
 const CLOTH_WET: f32 = 0.55;
 
@@ -319,9 +321,13 @@ fn shade_shadow_normal(geo: vec3<f32>, l: vec3<f32>) -> vec3<f32> {
     return select(geo, -geo, shade_thin_through(geo, l));
 }
 
-// None for a turned face: the part itself would cast it.
+// The cosine to a light at which a face the light wraps round takes the whole of a contact shadow.
+const CONTACT_FACES: f32 = 0.2;
+
+// None for a turned face: the part itself would cast it, wherever its folds lean to the light.
 fn shade_contact(contact: f32, geo: vec3<f32>, l: vec3<f32>) -> f32 {
-    return select(contact, 1.0, shade_turned(geo, l));
+    if (!shade_wraps()) { return contact; }
+    return mix(1.0, contact, smoothstep(0.0, CONTACT_FACES, dot(geo, l)));
 }
 
 // Skin's wrap is its own edge (none); hair's and cloth's moved out to where their wrap ends.
@@ -387,14 +393,25 @@ fn sheen_colour(albedo: vec3<f32>, nv: f32) -> vec3<f32> {
     return shade.p.y * kept * stands * mix(vec3<f32>(1.0), hue, shade.p.w);
 }
 
+// Of a fold's lean, what a light along the cloth finds, and the cosine from which one finds it all.
+const FOLDS_GRAZED: vec2<f32> = vec2<f32>(0.38, 0.75);
+
+// Lit from low aside, a fold is lit by the next one too: its far side is no black hole.
+fn shade_folds(n: vec3<f32>, geo: vec3<f32>, l: vec3<f32>) -> vec3<f32> {
+    if (shade.kind != SHADE_CLOTH) { return n; }
+    let found = mix(FOLDS_GRAZED.x, 1.0, smoothstep(0.0, FOLDS_GRAZED.y, dot(geo, l)));
+    return normalize(mix(geo, n, found));
+}
+
 // BRDF times cosine for unit irradiance along `l`; `standard` the standard model's, kept for it.
 fn shade_direct(
-    standard: vec3<f32>, n: vec3<f32>, geo: vec3<f32>, v: vec3<f32>, l: vec3<f32>,
+    standard: vec3<f32>, leans: vec3<f32>, geo: vec3<f32>, v: vec3<f32>, l: vec3<f32>,
     f0: vec3<f32>, diffuse_col: vec3<f32>, rough: f32,
 ) -> vec3<f32> {
     if (shade.kind == SHADE_STANDARD) {
         return standard;
     }
+    let n = shade_folds(leans, geo, l);
     let nl = dot(n, l);
     let nv = max(dot(n, v), 1e-4);
     let h = normalize(v + l);
@@ -420,7 +437,9 @@ fn shade_direct(
     if (shade.kind == SHADE_HAIR) {
         let t = shade.strand;
         let aside = (shade.strand_tone - 0.5) * HAIR_STRAND_SHIFT;
-        let gloss = 0.35 + 1.3 * shade.strand_tone * shade.strand_tone;
+        let glints = smoothstep(HAIR_WET_GLINTS.x, HAIR_WET_GLINTS.y, shade.strand_tone);
+        let takes = mix(shade.strand_tone, glints, shade.wet);
+        let gloss = mix(0.35, 0.12, shade.wet) + 1.3 * takes * takes;
         let narrow = mix(1.0, HAIR_WET_NARROWS, shade.wet);
         let white = HAIR_PRIMARY * mix(1.0, HAIR_WET_SHINES, shade.wet);
         let r = white * gloss * strand_lobe(normalize(t + n * (HAIR_PRIMARY_SHIFT + aside)), h, HAIR_PRIMARY_EXP * narrow);

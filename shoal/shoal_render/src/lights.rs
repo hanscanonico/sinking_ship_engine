@@ -15,11 +15,12 @@ pub const CLUSTER_NEAR: f32 = 0.5;
 pub const CLUSTER_FAR: f32 = 400.0;
 pub const ATLAS_SIZE: u32 = 4096;
 pub const FACE_SIZE: u32 = 256;
-const PER_ROW: u32 = ATLAS_SIZE / FACE_SIZE;
-/// Six faces each.
-pub const SHADOW_SLOTS: usize = ((PER_ROW * PER_ROW) / 6) as usize;
-/// A face's half field of view, widened so PCF taps at its edge stay in its tile.
-pub(crate) const FACE_TAN: f32 = 1.0 + 3.0 / FACE_SIZE as f32;
+/// Two lamps' twelve faces still fit the atlas.
+const FINEST_FACE: u32 = 1024;
+/// Of faces finer than `FACE_SIZE`: wider, a tap leaves what it is to find.
+const SOFTEST: f32 = 7.0;
+/// Six faces each, the most any `Tiles` holds.
+pub const SHADOW_SLOTS: usize = ((ATLAS_SIZE / FACE_SIZE).pow(2) / 6) as usize;
 pub(crate) const SHADOW_NEAR: f32 = 0.05;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -143,10 +144,10 @@ pub(crate) const FACES: [(Vec3, Vec3); 6] = [
     (Vec3::NEG_Z, Vec3::Y),
 ];
 
-pub(crate) fn face_matrix(pos: Vec3, frame: Quat, face: usize, range: f32) -> Mat4 {
+fn face_matrix(tiles: Tiles, pos: Vec3, frame: Quat, face: usize, range: f32) -> Mat4 {
     let (f, u) = FACES[face];
     let view = glam::camera::rh::view::look_to_mat4(pos, frame * f, frame * u);
-    let fov = 2.0 * FACE_TAN.atan();
+    let fov = 2.0 * tiles.tan().atan();
     let proj = glam::camera::rh::proj::directx::perspective(
         fov,
         1.0,
@@ -156,14 +157,50 @@ pub(crate) fn face_matrix(pos: Vec3, frame: Quat, face: usize, range: f32) -> Ma
     proj * view
 }
 
-/// (x, y, size) in the atlas, in texels.
-pub(crate) fn face_rect(slot: usize, face: usize) -> (u32, u32, u32) {
-    let tile = slot as u32 * 6 + face as u32;
-    (
-        (tile % PER_ROW) * FACE_SIZE,
-        (tile / PER_ROW) * FACE_SIZE,
-        FACE_SIZE,
-    )
+/// How the atlas is shared out: finer faces, fewer lamps that cast.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Tiles {
+    /// Texels a side of a face.
+    size: u32,
+    /// Texels at most a lamp's own width blurs its shadow's edge by.
+    softest: f32,
+}
+
+impl Tiles {
+    const PLAIN: Self = Self {
+        size: FACE_SIZE,
+        softest: 0.0,
+    };
+
+    pub fn of(size: u32) -> Self {
+        match size.clamp(FACE_SIZE, FINEST_FACE).next_power_of_two() {
+            FACE_SIZE => Self::PLAIN,
+            size => Self {
+                size,
+                softest: SOFTEST,
+            },
+        }
+    }
+
+    fn per_row(self) -> u32 {
+        ATLAS_SIZE / self.size
+    }
+
+    pub fn slots(self) -> usize {
+        ((self.per_row() * self.per_row()) / 6) as usize
+    }
+
+    /// A face's half field of view, widened so PCF taps at its edge stay in its tile.
+    fn tan(self) -> f32 {
+        1.0 + 3.0 / self.size as f32
+    }
+
+    /// (x, y, size) in the atlas, in texels.
+    pub fn rect(self, slot: usize, face: usize) -> (u32, u32, u32) {
+        let tile = slot as u32 * 6 + face as u32;
+        let (x, y) = (tile % self.per_row(), tile / self.per_row());
+        (x * self.size, y * self.size, self.size)
+    }
 }
 
 /// The `near` lights that keep a shadow, each with the first lit from its place: they share one.
@@ -227,6 +264,7 @@ pub(crate) struct LightsGpu {
     pub face_uniforms: wgpu::Buffer,
     pub face_group: wgpu::BindGroup,
     pub face_layout: wgpu::BindGroupLayout,
+    pub tiles: Tiles,
     slots: Vec<Option<SlotState>>,
     pub lights: Vec<LocalLight>,
     pub bodies: Vec<BodyShape>,
@@ -261,6 +299,13 @@ impl LightsGpu {
     pub fn forget(&mut self) {
         self.slots.fill(None);
         self.frame_no = 0;
+    }
+
+    pub fn share_out(&mut self, tiles: Tiles) {
+        if self.tiles != tiles {
+            self.tiles = tiles;
+            self.slots.fill(None);
+        }
     }
 
     pub fn new(device: &wgpu::Device, instances: &wgpu::Buffer) -> Self {
@@ -413,6 +458,7 @@ impl LightsGpu {
             face_uniforms,
             face_group,
             face_layout,
+            tiles: Tiles::PLAIN,
             slots: vec![None; SHADOW_SLOTS],
             lights: Vec::new(),
             bodies: Vec::new(),
@@ -481,7 +527,7 @@ impl LightsGpu {
             shadow_casters(&self.lights, near.map(|(_, i)| *i), most)
         };
         let wanted = match allots {
-            true => casting(self.max_shadowed.min(SHADOW_SLOTS), reach2),
+            true => casting(self.max_shadowed.min(self.tiles.slots()), reach2),
             false => Vec::new(),
         };
         let by_id: HashMap<u64, usize> = self
@@ -509,7 +555,9 @@ impl LightsGpu {
         }
         let in_use: std::collections::HashSet<usize> = slot_of.values().copied().collect();
         // Free slots first, then the ones unused longest.
-        let mut spare: Vec<usize> = (0..SHADOW_SLOTS).filter(|s| !in_use.contains(s)).collect();
+        let mut spare: Vec<usize> = (0..self.tiles.slots())
+            .filter(|s| !in_use.contains(s))
+            .collect();
         spare.sort_by_key(|&s| {
             (
                 self.slots[s].is_some(),
@@ -564,7 +612,7 @@ impl LightsGpu {
                     faces.push(FaceJob {
                         slot: s,
                         face,
-                        view_proj: face_matrix(l.position, sh.frame, face, l.range),
+                        view_proj: face_matrix(self.tiles, l.position, sh.frame, face, l.range),
                         light_pos: l.position,
                         range: l.range,
                     });
@@ -597,7 +645,7 @@ impl LightsGpu {
                 slot_data[s] = ShadowSlotU {
                     rot0: [r0.x, r0.y, r0.z, SHADOW_NEAR],
                     rot1: [r1.x, r1.y, r1.z, l.range.max(SHADOW_NEAR * 2.0)],
-                    rot2: [r2.x, r2.y, r2.z, FACE_TAN],
+                    rot2: [r2.x, r2.y, r2.z, self.tiles.tan()],
                 };
             }
             let (kind, dir_w, inner) = match l.kind {
@@ -653,13 +701,13 @@ impl LightsGpu {
                     CLUSTER_NEAR,
                     CLUSTER_FAR,
                     CLUSTERS.2 as f32 / (CLUSTER_FAR / CLUSTER_NEAR).ln(),
-                    PER_ROW as f32,
+                    self.tiles.per_row() as f32,
                 ],
                 tile: [
                     (width as f32 / CLUSTERS.0 as f32).ceil(),
                     (height as f32 / CLUSTERS.1 as f32).ceil(),
                     1.0 / ATLAS_SIZE as f32,
-                    0.0,
+                    self.tiles.softest,
                 ],
                 origin: [
                     origin.0,
@@ -741,7 +789,7 @@ mod tests {
             } else {
                 5
             };
-            let m = face_matrix(Vec3::ZERO, Quat::IDENTITY, face, 10.0);
+            let m = face_matrix(Tiles::PLAIN, Vec3::ZERO, Quat::IDENTITY, face, 10.0);
             let c = m * (d * 3.0).extend(1.0);
             let ndc = c.truncate() / c.w;
             assert!(
@@ -752,8 +800,9 @@ mod tests {
             let (f, u) = FACES[face];
             let r = f.cross(u);
             let dist = (d * 3.0).dot(f);
-            let sx = (d * 3.0).dot(r) / (dist * FACE_TAN);
-            let sy = (d * 3.0).dot(u) / (dist * FACE_TAN);
+            let tan = Tiles::PLAIN.tan();
+            let sx = (d * 3.0).dot(r) / (dist * tan);
+            let sy = (d * 3.0).dot(u) / (dist * tan);
             assert!(
                 (sx - ndc.x).abs() < 1e-4 && (sy - ndc.y).abs() < 1e-4,
                 "{d:?}"
@@ -800,7 +849,12 @@ mod tests {
 
     #[test]
     fn slots_fit_the_atlas() {
-        let (x, y, s) = face_rect(SHADOW_SLOTS - 1, 5);
-        assert!(x + s <= ATLAS_SIZE && y + s <= ATLAS_SIZE);
+        assert_eq!(Tiles::PLAIN.slots(), SHADOW_SLOTS);
+        for (size, slots) in [(0, 42), (256, 42), (512, 10), (1024, 2), (4096, 2)] {
+            let tiles = Tiles::of(size);
+            assert_eq!(tiles.slots(), slots, "{size}");
+            let (x, y, s) = tiles.rect(slots - 1, 5);
+            assert!(x + s <= ATLAS_SIZE && y + s <= ATLAS_SIZE, "{size}");
+        }
     }
 }

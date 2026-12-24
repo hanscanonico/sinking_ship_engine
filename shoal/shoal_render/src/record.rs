@@ -455,7 +455,7 @@ impl Renderer {
         let mut bound = Bound::default();
         for k in steps {
             let job = &faces[k];
-            let (x, y, size) = lights::face_rect(job.slot, job.face);
+            let (x, y, size) = self.lights_gpu.tiles.rect(job.slot, job.face);
             pass.set_viewport(x as f32, y as f32, size as f32, size as f32, 0.0, 1.0);
             pass.set_scissor_rect(x, y, size, size);
             pass.set_pipeline(&self.pipelines.tile_clear);

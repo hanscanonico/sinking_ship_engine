@@ -1,6 +1,6 @@
 # 0448 — A film's people have a soft light by the lens
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0481
 
 Summary: a look's `soft` (`Lighting::soft`): a wide screen's light beside the camera that falls on bodies alone, so no face is black where the lamps miss it; contact shadows on skin spread as light in it does; the lens takes an edge's anti-aliased texel for the near thing's, so no head wears a halo; a mouth is dark by its depth (`film_teeth.py`)
 

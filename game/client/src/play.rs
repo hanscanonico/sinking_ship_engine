@@ -905,6 +905,7 @@ impl Game for Play {
         } else {
             self.steer(ctx, input, dt, was_free, placed);
         }
+        self.show_buffers(ctx);
 
         let clock = std::time::Instant::now();
         let (w, h) = ctx.renderer.size();
@@ -1018,8 +1019,9 @@ impl Game for Play {
         let stirs: Vec<_> = stirs.iter().map(spray::stir).collect();
         r.set_sea_stirs(&stirs);
         self.fly(r, time, dt as f32, &mut frame.items, &mut grains);
+        let day = self.film_day();
         if let Some(spray) = &mut self.her.spray {
-            spray.show(r, &grains);
+            spray.show(r, &grains, day);
         }
         let posed = clock.elapsed();
         let finder = self.finder_seen();

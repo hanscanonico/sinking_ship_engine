@@ -1199,6 +1199,11 @@ impl Renderer {
         self.lights_gpu.face_budget = faces_per_frame.min(lights::MAX_FACES_PER_FRAME);
     }
 
+    /// Texels a side of a lamp's shadow, 256 to 1024: 42 lamps cast at the coarsest, two at the finest.
+    pub fn set_light_shadow_size(&mut self, texels: u32) {
+        self.lights_gpu.share_out(lights::Tiles::of(texels));
+    }
+
     /// Idle between frames, so a game may make its frame's items on it too (ADR 0044).
     pub fn job_pool(&self) -> &std::sync::Arc<shoal_jobs::JobPool> {
         &self.jobs

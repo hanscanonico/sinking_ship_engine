@@ -32,8 +32,12 @@ pub struct Looks {
     pub mains: Option<Vec<[f32; 2]>>,
     /// Of her furnaces' light, told the same way.
     pub fires: Option<Vec<[f32; 2]>>,
+    /// Texels a side of a lamp's shadow, 256 where untold: of 512 ten lamps cast, of 1024 two.
+    pub shadows: Option<u32>,
     /// Times her long glow over the sea.
     pub glow: Option<f32>,
+    /// The share of day a match's spray and steam shine of (`SpriteLook::glow`): none where untold.
+    pub day: Option<f32>,
     /// Times how thick her water lies before an eye in it.
     pub murk: Option<f32>,
     /// `Immersion::silt`.
@@ -185,7 +189,9 @@ impl Looks {
             mist: either(&self.mist, &film.mist),
             mains: self.mains.clone().or_else(|| film.mains.clone()),
             fires: self.fires.clone().or_else(|| film.fires.clone()),
+            shadows: self.shadows.or(film.shadows),
             glow: either(&self.glow, &film.glow),
+            day: either(&self.day, &film.day),
             murk: either(&self.murk, &film.murk),
             silt: either(&self.silt, &film.silt),
             bloom: either(&self.bloom, &film.bloom),

@@ -180,7 +180,8 @@ fn main() {
         };
         for (frame, at) in [("a", 10.0), ("b", 10.0 + GAP)] {
             r.clock = at;
-            cards.show(&mut r, &throw(if frame == "a" { 2.0 } else { GAP }));
+            let thrown = throw(if frame == "a" { 2.0 } else { GAP });
+            cards.show(&mut r, &thrown, 1.0);
             let (w, h, px, _) = r.capture(&items, &cam, &day);
             let path = format!("{out}/{name}_{frame}.png");
             image::save_buffer(&path, &px, w, h, image::ExtendedColorType::Rgba8)

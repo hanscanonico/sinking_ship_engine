@@ -28,6 +28,8 @@ const WEAVE_LEAN: f32 = 0.45;
 const WEAVE_FLECK: f32 = 0.22;
 // Threads to a pixel between which the weave settles to its mean.
 const WEAVE_FADE: vec2<f32> = vec2<f32>(0.2, 0.6);
+// Metres to a unit of a coat's own map between which it shows none: it is drawn out there.
+const MAP_DRAWN: vec2<f32> = vec2<f32>(1.25, 1.9);
 // What a pattern's pale and dark yarns draw the cloth toward.
 const PALE_YARN: vec3<f32> = vec3<f32>(0.52, 0.49, 0.43);
 const DARK_YARN: f32 = 0.22;
@@ -365,7 +367,11 @@ fn figure_detail(
         let pattern = u32(mat.shading_extra.y + 0.5);
         if (threads > 0.0) {
             let t = uv0 * threads;
-            let fade = 1.0 - smoothstep(WEAVE_FADE.x, WEAVE_FADE.y, span * threads);
+            var fade = 1.0 - smoothstep(WEAVE_FADE.x, WEAVE_FADE.y, span * threads);
+            // Drawn out over a shoulder, a map in metres makes ropes of its threads.
+            if (fade > 0.0 && (pattern == PATTERN_TAILORED || pattern == PATTERN_QUILTED)) {
+                fade *= 1.0 - smoothstep(MAP_DRAWN.x, MAP_DRAWN.y, most_a_unit(dpx, dpy, dux, duy));
+            }
             if (fade > 0.0) {
                 var lie: vec2<f32>;
                 if (pattern == PATTERN_KNIT) {
@@ -429,6 +435,17 @@ fn figure_detail(
 // Metres to a unit of uv here: makes a slope given per metre one per unit of uv.
 fn metres_a_unit(dpx: vec3<f32>, dpy: vec3<f32>, dux: vec2<f32>, duy: vec2<f32>) -> f32 {
     return (length(dpx) + length(dpy)) / max(length(dux) + length(duy), 1e-9);
+}
+
+// The most metres a unit of uv lies over here, whichever way.
+fn most_a_unit(dpx: vec3<f32>, dpy: vec3<f32>, dux: vec2<f32>, duy: vec2<f32>) -> f32 {
+    let det = dux.x * duy.y - dux.y * duy.x;
+    let u = (dpx * duy.y - dpy * dux.y) / select(det, 1e-16, abs(det) < 1e-16);
+    let v = (dpy * dux.x - dpx * duy.x) / select(det, 1e-16, abs(det) < 1e-16);
+    let uu = dot(u, u);
+    let vv = dot(v, v);
+    let uv = dot(u, v);
+    return sqrt(0.5 * (uu + vv + sqrt((uu - vv) * (uu - vv) + 4.0 * uv * uv)));
 }
 
 fn fur_locks(p: vec2<f32>) -> f32 {

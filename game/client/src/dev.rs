@@ -360,9 +360,13 @@ impl Play {
             self.dev.view = self.dev.view.next();
             log::info!("debug view: {}", self.dev.view.name());
         }
-        ctx.renderer.debug_view = self.dev.view;
         f32::from(u8::from(held(KeyCode::BracketRight)))
             - f32::from(u8::from(held(KeyCode::BracketLeft)))
+    }
+
+    /// The film's frames too, which no key steers.
+    pub fn show_buffers(&self, ctx: &mut Ctx) {
+        ctx.renderer.debug_view = self.dev.view;
     }
 
     /// Once a second.
@@ -397,6 +401,8 @@ impl Play {
     pub fn dev_keys(&mut self, _ctx: &mut Ctx, _input: &Input) -> f32 {
         0.0
     }
+
+    pub fn show_buffers(&self, _ctx: &mut Ctx) {}
 
     pub fn title(&self, _ctx: &mut Ctx, _stats: Option<shoal_render::FrameStats>) {}
 }

@@ -15,6 +15,8 @@ know leaves the game without its film (`WARN no intro: …`), so run
   each line written to FILE, `SHOT FOLDER [S | S..S]...`, to `DIR/FOLDER`, the reel read anew: a
   still in a few seconds, a shot whole when no second is named. `quit` closes it, and so do 150 s
   with nothing asked. End it before a build or `cargo test -p last_one_dry`: it holds the exe.
+  With `--view grid`, or one buffer's name, it films what the shot is drawn from (`playtest.md`): a
+  black patch is found there to be shut in, or only turned from every light.
 - At which second she floods, breaks and drops her funnels: `cargo test --profile play -p
   last_one_dry -- the_films_sinking_is_told --nocapture`. A shot named `after` one of those keeps
   its time when she sinks otherwise (ADR 0399). A told flood may not cross her breaking.
@@ -52,9 +54,11 @@ know leaves the game without its film (`WARN no intro: …`), so run
   in the shot's own axes, whichever way that one faces), `shape` a clip whose fingers
   it has. A palm comes no further than 62 cm from its shoulder. A pointing arm is foreshortened to
   nothing toward what stands behind it: put what it points at to a side of the head, and swing the
-  arm across the picture to end on it. A clip of `film_acts.py` is played
+  arm across the picture to end on it. `ways` with no `on` turns a hand where its clip has it, told in
+  its own breast's space, and with neither it lets go (ADR 0479). A clip of `film_acts.py` is played
   `once`; `shivers` is 0 to 1; `holds` hands a thing over by `during`,
-  and with `drops`, the floor's height, lets it fall there when that ends.
+  and with `drops`, the floor's height, lets it fall there when that ends. A bow held `to` the `bridge`
+  lies on the strings of the fiddle that extra has at the `chin`.
 - An extra's walk that begins as its last one ends goes on from it without a stop; up a stair give it
   a `rate`, for a gait goes by the ground it covers. `soaked` is for a `person` with slicked hair and a
   `slender` woman's pompadour only: another keeps their dry hair (ADR 0421).
@@ -64,10 +68,16 @@ know leaves the game without its film (`WARN no intro: …`), so run
 - A boat with `afloat` (metres across it) lies on every wave the sea is drawn with and leans as that does
   (ADR 0437): for a small thing give it `rocks: [0, degrees]` too, or it heaves as a lifeboat does. What an
   oar is held `to` is `{"hung": [x, y, z]}`, a point of the boat it rides.
+- `shutter` in a look is how short a frame is, in parts of a second: 96 unless told; 250 to 300 where water is
+  flung hard, or its drops are drawn out to fur.
+- `shadows` in a look is how many texels a side a lamp's shadow face has: 256 unless told, 512 for at most ten lamps
+  that cast, 1024 for two. Over 256 the shadow's edge is as soft as the lamp's `globe` is wide (ADR 0481).
 - `silt` 0 to 1 in a look: flakes, and a glow about the lamp, for an eye in her water (ADR 0439).
 - A part, hat or head of hair for the film alone goes in `figure_look::filmed_only`, or every match loads it;
   one of those worn in a match comes out of it (ADR 0438). A new act is named in `tools/export_gltf.py` too.
 - `fill {lux, kelvin, tint}` lifts a night's shadows; 0.01 to 0.02 lux, or black goes grey (ADR 0433).
+- `day` 0 to 1 in a look: the share of a match's day-white its spray, steam and smoke shine of. None where untold:
+  give a far splash some if it is lost in the dark (ADR 0481).
 - Keep who looks at what on one side: from port her bow is to the left of the picture, from
   starboard to the right, and a cut that crosses over turns her round.
 
@@ -96,10 +106,15 @@ as soon as it is written: do not pack while it does.
   loops, `film_acts.py` for what is done once) run in Blender on a figure's file, then `python
   tools/export_assets.py` (ADR 0400, 0431), then `python tools/figures/film_teeth.py TEETH.png TONGUE.png`,
   MakeHuman's own two pictures, for the dark of their mouths.
+- The folds of their clothes are one picture, draped by `tools/figures/film_folds.py`, a piece at a time
+  (two minutes each, its docstring says how; ADR 0473); collars, shirt fronts, ties and waistcoats are laid on each man by `film_wear.py`
+  (`starched`, `armpits`), which leave alone what they have done: to lay it otherwise, begin from the `.blend` before.
 - Props, its iceberg and her torn ends: `blender -b --factory-startup -P tools/models/film.py`, then
   `python tools/export_assets.py film`. The iceberg's shape is `film_berg.py`'s `HORNS` and `SEED`;
   its broken ice is a picture, `tools/break_ice.py` (90 s; given a path, it draws the ice lit there
   too; ADR 0407).
+- The band's fiddles are built by `film_fiddle.py` on the lines in `fiddle.py`, and `tools/varnish_violin.py` paints
+  their picture by the same (18 s; ADR 0479).
 - What shines in a shot is laid with `glare` (`intro/glare.rs`), never a bright drop: that has an edge.
 - A track a shot and the music's four acts are laid to the reel (ADR 0370): `docs/tools/sound.md`.
   A shot made longer, or something in it moved, needs its track and its act made again.

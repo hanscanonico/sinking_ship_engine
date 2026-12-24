@@ -837,9 +837,17 @@ impl Play {
         }
     }
 
+    /// The share of day its spray shines of: all of it in a match.
+    pub fn film_day(&self) -> f32 {
+        let seen = self.intro.as_ref().and_then(Intro::seen);
+        seen.map_or(1.0, |(looks, _)| looks.day.unwrap_or(0.0))
+    }
+
     /// The shot's exposure, grade and lens over the night's.
     pub fn film_glass(&self, r: &mut Renderer, dt: f32) {
-        let Some((looks, on)) = self.intro.as_ref().and_then(Intro::seen) else {
+        let seen = self.intro.as_ref().and_then(Intro::seen);
+        r.set_light_shadow_size(seen.and_then(|(looks, _)| looks.shadows).unwrap_or(0));
+        let Some((looks, on)) = seen else {
             return;
         };
         let brightness = self.flow.as_ref().map_or(0.0, |f| f.settings().brightness);
