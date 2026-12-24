@@ -739,6 +739,13 @@ const FILM_DEEP: vec3<f32> = vec3<f32>(0.012, 0.03, 0.12);
 const FILM_BENDS: f32 = 5.0;
 // Metres off a wall foam is frayed.
 const WALL_FRAYED: f32 = 0.16;
+// Metres of look before a wall over which rough water's own edge is torn, from what m/s and stir.
+const EDGE_TORN: f32 = 0.09;
+const EDGE_RUNS: vec2<f32> = vec2<f32>(0.7, 1.4);
+const EDGE_TORN_BY: vec2<f32> = vec2<f32>(0.35, 0.8);
+// Pixels round it a face is looked at to be called flat, and metres it may stray.
+const EDGE_FLAT_PX: f32 = 16.0;
+const EDGE_FLAT: vec2<f32> = vec2<f32>(0.02, 0.05);
 // Metres off a wall beaten water froths, and how much of its bright line that breaks.
 const WALL_LAPS: f32 = 0.13;
 const WALL_FROTH: f32 = 0.7;
@@ -1805,6 +1812,24 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let hidden = 1.0 - dot(passed, vec3<f32>(0.2126, 0.7152, 0.0722));
     let own = lit * (1.0 - fog.a) + fog.rgb * fog.a * hidden;
     var keep = face.keep * thin;
+    if (field && edged) {
+        // A door's frame is built in steps: met to the pixel, rough water has their outline.
+        let rough_there = (1.0 - lies) * smoothstep(EDGE_TORN_BY.x, EDGE_TORN_BY.y, i.uv.y) * smoothstep(EDGE_RUNS.x, EDGE_RUNS.y, i.tangent.w) * (1.0 - water_body(straight.xyz));
+        let gap = distance(i.world, straight.xyz);
+        if (rough_there > 0.0 && gap < EDGE_TORN) {
+            let q = i.world.xz + vec2<f32>(0.7, 0.4) * i.world.y;
+            let laps = 0.6 * cloud_noise(q * 13.0 + vec2<f32>(g.clock.x * 1.3, 5.0)) + 0.4 * cloud_noise(q * 41.0 - vec2<f32>(3.0, g.clock.x * 2.1));
+            let torn_to = EDGE_TORN * smoothstep(0.3, 0.75, laps);
+            // On a flat face alone: over a post's edge and a hinge's gap it leaves holes and loose bits.
+            var stray = 0.0;
+            for (var k = 0; k < 4; k = k + 1) {
+                let on = select(vec2<f32>(0.0, f32(k * 2 - 5)), vec2<f32>(f32(k * 2 - 1), 0.0), k < 2) * EDGE_FLAT_PX;
+                stray = max(stray, abs(dot(scene_at(uv0 + on * g.screen.zw).xyz - straight.xyz, touch.xyz)));
+            }
+            let flat_there = 1.0 - smoothstep(EDGE_FLAT.x, EDGE_FLAT.y, stray);
+            keep *= mix(1.0, smoothstep(0.5 * torn_to, torn_to + 0.004, gap), rough_there * flat_there);
+        }
+    }
     if (sheet && straight.w > 0.5) {
         // Soft where it strikes what stands across it, whole where it hangs down a wall.
         let gap = distance(i.world, straight.xyz);
