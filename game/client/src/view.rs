@@ -124,6 +124,8 @@ pub fn step_rise(then: &Seen, now: &Seen, seat: usize) -> f64 {
 const THROW_LEAST: f64 = 0.1;
 /// Metres over which it is a seat put elsewhere: a cut.
 const THROW_MOST: f64 = 1.5;
+/// Metres a second at most by which what is drawn nears its seat: what the sim puts a body out by.
+const THROW_SPEED: f64 = sim::movement::Movement::PART_STEP / sim::ticks::Ticks::SECONDS_PER_TICK;
 
 /// A tick's move of a seat beyond its speed, in her piece's space (ADR 0279).
 pub fn throw(then: &Seen, now: &Seen, seat: usize) -> DVec3 {
@@ -166,7 +168,8 @@ impl<T> Ride<T>
 where
     T: Copy + Default + Add<Output = T> + Sub<Output = T> + Mul<f64, Output = T>,
 {
-    fn step(&mut self, at: (usize, i32), moved: T, alpha: f64, dt: f64) -> T {
+    /// What it is off by with this frame's share of the move, before and after its ease.
+    fn step(&mut self, at: (usize, i32), moved: T, alpha: f64, dt: f64) -> (T, T) {
         let (seat, tick) = at;
         let taken = match self.at {
             Some((last, then, drawn, _)) if last == seat && then == tick => {
@@ -184,13 +187,14 @@ where
         };
         self.at = Some((seat, tick, alpha, moved));
         // The move taken evenly over the frame, easing as it is taken: alike at any frame rate.
+        let owed = self.off - taken;
         self.off = if dt > 0.0 {
             let kept = (-dt / STEP_TIME).exp();
             self.off * kept - taken * ((STEP_TIME / dt) * (1.0 - kept))
         } else {
-            self.off - taken
+            owed
         };
-        self.off
+        (owed, self.off)
     }
 }
 
@@ -212,7 +216,7 @@ impl StepEase {
         room: (f64, f64),
     ) -> f64 {
         let (over, under) = room;
-        let eased = self.ride.step(at, rise, alpha, dt);
+        let (_, eased) = self.ride.step(at, rise, alpha, dt);
         self.ride.off = eased.clamp(-under.max(0.0), over.max(0.0));
         self.ride.off
     }
@@ -227,8 +231,9 @@ pub struct ThrowEase {
 
 impl ThrowEase {
     pub fn step(&mut self, at: (usize, i32), throw: DVec3, alpha: f64, dt: f64) -> DVec3 {
-        let eased = self.ride.step(at, throw, alpha, dt);
-        self.ride.off = eased.clamp_length_max(THROW_MOST);
+        let (owed, eased) = self.ride.step(at, throw, alpha, dt);
+        let nearer = (eased - owed).clamp_length_max(THROW_SPEED * dt.max(0.0));
+        self.ride.off = (owed + nearer).clamp_length_max(THROW_MOST);
         self.ride.off
     }
 }
@@ -678,31 +683,52 @@ mod tests {
     #[test]
     fn what_is_drawn_eases_after_a_throw_and_ends_where_its_seat_is() {
         let throw = DVec3::new(0.3, 0.0, -0.2);
-        let drawn = |fps: f64, seconds: f64| -> Vec<DVec3> {
-            let mut ease = ThrowEase::default();
-            let frames = (seconds * fps).round() as usize;
-            (0..=frames)
-                .map(|frame| {
-                    let ticks = frame as f64 / fps * 30.0;
-                    let (tick, alpha) = (ticks.floor(), ticks.fract());
-                    let thrown = if tick == 5.0 { throw } else { DVec3::ZERO };
-                    let seat = if tick > 5.0 { throw } else { thrown * alpha };
-                    let dt = if frame == 0 { 0.0 } else { 1.0 / fps };
-                    seat + ease.step((0, tick as i32), thrown, alpha, dt)
-                })
-                .collect()
-        };
+        let drawn = |fps: f64, seconds: f64| drawn_after(throw, fps, seconds);
         let places = drawn(60.0, 1.0);
-        let most = places
-            .windows(2)
-            .map(|pair| (pair[1] - pair[0]).length())
-            .fold(0.0, f64::max);
+        let most = farthest(&places);
         // The seat goes 0.18 m a frame; what is drawn a fifth of it.
         assert!(most < 0.037, "{most}");
         let last = places[places.len() - 1];
         assert!((last - throw).length() < 2e-3, "{last}");
         let at = |fps: f64| drawn(fps, 0.3)[(0.3 * fps).round() as usize];
         assert!((at(30.0) - at(240.0)).length() < 2e-3);
+    }
+
+    #[test]
+    fn a_swimmer_set_a_metre_up_is_drawn_no_faster_than_a_body_is_put() {
+        let lift = DVec3::new(0.0, 1.05, 0.0);
+        for fps in [30.0, 60.0, 240.0] {
+            let places = drawn_after(lift, fps, 1.2);
+            let fastest = farthest(&places) * fps;
+            assert!(fastest < THROW_SPEED + 1e-6, "{fastest} m/s at {fps}");
+            let last = places[places.len() - 1];
+            assert!((last - lift).length() < 0.01, "{last} at {fps}");
+        }
+        let at = |fps: f64| drawn_after(lift, fps, 0.5)[(0.5 * fps).round() as usize];
+        assert!((at(30.0) - at(240.0)).length() < 0.02);
+    }
+
+    fn farthest(places: &[DVec3]) -> f64 {
+        places
+            .windows(2)
+            .map(|pair| (pair[1] - pair[0]).length())
+            .fold(0.0, f64::max)
+    }
+
+    /// Where a seat is drawn, frame by frame, that is thrown in the fifth tick.
+    fn drawn_after(throw: DVec3, fps: f64, seconds: f64) -> Vec<DVec3> {
+        let mut ease = ThrowEase::default();
+        let frames = (seconds * fps).round() as usize;
+        (0..=frames)
+            .map(|frame| {
+                let ticks = frame as f64 / fps * 30.0;
+                let (tick, alpha) = (ticks.floor(), ticks.fract());
+                let thrown = if tick == 5.0 { throw } else { DVec3::ZERO };
+                let seat = if tick > 5.0 { throw } else { thrown * alpha };
+                let dt = if frame == 0 { 0.0 } else { 1.0 / fps };
+                seat + ease.step((0, tick as i32), thrown, alpha, dt)
+            })
+            .collect()
     }
 
     #[test]
