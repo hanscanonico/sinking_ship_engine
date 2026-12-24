@@ -738,7 +738,7 @@ impl Renderer {
         stats.draw_calls += stats.sprite_runs;
     }
 
-    /// ADR 0028: depth tested against the prepass and the sea, never written.
+    /// ADR 0028: tested against the prepass and the sea; her water's depth is laid for the sprites.
     fn record_clear(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -808,6 +808,12 @@ impl Renderer {
             self.count_drawn(mine, stats);
         }
         if steps.end > batches.len() + 1 && t.sprites {
+            if prep.refracts && !self.sprites_gpu.runs.is_empty() {
+                pass.set_pipeline(&self.pipelines.hides);
+                pass.set_bind_group(0, &self.frame_bind_group, &[]);
+                pass.set_bind_group(2, &self.clear_group, &[]);
+                commands += self.draw_batches(&mut pass, &mut Bound::default(), batches, true);
+            }
             self.record_sprites(&mut pass, stats, true);
         }
         commands
