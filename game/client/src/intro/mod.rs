@@ -1013,6 +1013,7 @@ impl Play {
             steam: shot.is_some(),
             thrown: shot.is_some(),
             torn: shot.is_some(),
+            coals: shot.is_some(),
             bell: shot.is_some_and(|shot| shot.props.iter().any(|prop| prop.part == NEST_BELL)),
         }
     }

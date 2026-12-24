@@ -78,14 +78,21 @@ fn every_boiler_front_has_its_fire_before_it() {
         let layout = common::load_ship(ship);
         let fronts = machinery_fittings::placements(&layout, None)
             .iter()
-            .filter(|placed| placed.part == machinery_fittings::FRONT)
+            .filter(|placed| machinery_fittings::is_front(placed.part))
             .count();
         let fires = furnaces::of(&layout);
+        let fired = |fire: &&furnaces::Fire| fire.part == machinery_fittings::FIRED_FRONT;
+        let open = fires.iter().filter(fired).count();
+        assert_eq!(open, (fronts + 3) / 5, "{ship}: of {fronts}, stand open");
         assert_eq!(fires.len(), fronts, "{ship} has a fire to each front");
         assert!(!fires.is_empty(), "{ship} has fires");
         for fire in &fires {
             let named = &fire.room.name;
             let floor = fire.room.floor_height;
+            assert!(
+                fire.place.determinant() < 0.0,
+                "{named}: stood mirrored, as its coals are drawn"
+            );
             assert!(
                 fire.grate.y > floor + 0.15 && fire.grate.y < floor + 1.2,
                 "{named}: its grate low in the front, over its foot"

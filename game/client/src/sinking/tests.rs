@@ -389,11 +389,19 @@ fn her_fires_burn_near_the_eye_and_go_out_as_she_floods() {
         "lit before the eye"
     );
     let lights: Vec<_> = gpu::fire_lights(frame).collect();
+    let open = |fire: &&scene::FireShown| {
+        let front = fire.front.expect("a front, but in a film");
+        front.1 == drawing::machinery_fittings::FIRED_FRONT
+    };
+    let open = frame.fires.iter().filter(open).count();
+    assert!(open > 0, "a firing door open");
     assert_eq!(
         lights.len(),
-        frame.fires.len() * 2,
-        "a spot and a wash each"
+        frame.fires.len() * 2 + open,
+        "a spot and a wash each, and a beam out of each open door"
     );
+    let ids: std::collections::HashSet<u64> = lights.iter().map(|light| light.id).collect();
+    assert_eq!(ids.len(), lights.len(), "each its own");
     assert!(lights
         .iter()
         .all(|light| light.layers == shoal_render::LAYER_INSIDE));

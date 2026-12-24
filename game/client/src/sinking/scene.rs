@@ -87,6 +87,8 @@ pub struct FireShown {
     pub out: Vec3,
     /// Thrown back onto its front from before it, along `-out`.
     pub wash: Vec3,
+    /// Its front and which of the kit's that is; none where a film has coals of its own.
+    pub front: Option<(Mat4, &'static str)>,
 }
 
 #[derive(Default)]
@@ -872,6 +874,7 @@ impl SinkingScene {
                         .transform_vector3(glam_of(fire.out))
                         .normalize_or_zero(),
                     wash: ship.transform_point3(glam_of(furnace_fires::washes(fire))),
+                    front: Some((ship * fire.front, fire.part)),
                 });
             }
 

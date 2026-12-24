@@ -2,6 +2,7 @@
 
 pub mod bodies;
 pub mod broken_ice;
+pub mod coals;
 pub mod gpu;
 pub mod ice_look;
 pub mod lifts;
@@ -205,6 +206,8 @@ pub struct LeftOut {
     pub thrown: bool,
     /// What hangs at her torn ends: a film has its own, made for one break (`film_tear.py`).
     pub torn: bool,
+    /// What glows in her boiler fronts: a film's stokehold has its own.
+    pub coals: bool,
 }
 
 impl LeftOut {
@@ -333,6 +336,7 @@ impl SinkingView {
         let swell = r.ocean.as_ref().map(swell_of);
         self.show.scene.set_sea(swell, r.time);
         self.show.scene.throws_unseen = self.left_out.thrown;
+        let seen_from = eye.at;
         let shown = self.show.show(then, now, alpha, eye);
         let t1 = t0.elapsed();
         if let Some(plan) = shown {
@@ -350,11 +354,15 @@ impl SinkingView {
         if self.left_out.bonuses {
             frame.bonuses.clear();
         }
+        if self.left_out.coals {
+            frame.fires.iter_mut().for_each(|fire| fire.front = None);
+        }
         self.gpu.items(frame, out, lights);
         self.lifts.items(&self.show.lifts, out);
         lights.extend(self.show.lifts.lights());
         let left_out = self.left_out;
         sprites.extend(frame.sprites.iter().filter(|sprite| left_out.keeps(sprite)));
+        coals::flames(&frame.fires, seen_from, f64::from(r.clock), sprites);
         let water = &self.show.scene.water;
         self.gpu.water.draw(r, water, out);
         lights.extend(water.pocket_light());

@@ -30,6 +30,11 @@ pub fn fire(fire: usize, wash: bool) -> u64 {
     within(FIRES, fire as u64 * 2 + wash as u64)
 }
 
+/// Out of its open door, past all of `fire`'s.
+pub fn fire_beam(fire: usize) -> u64 {
+    within(FIRES, (1 << 40) + fire as u64)
+}
+
 pub fn pocket() -> u64 {
     within(POCKET, 0)
 }

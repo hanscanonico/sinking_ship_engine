@@ -25,6 +25,7 @@ pub const RATE: f64 = 7.0;
 #[derive(Clone, Debug)]
 pub struct Fire<'a> {
     pub place: Mat4,
+    pub part: &'static str,
     /// Ship space, the sim's axes; `out` level.
     pub grate: Vec3,
     pub mouth: Vec3,
@@ -38,6 +39,8 @@ impl Fire<'_> {
             grate: self.grate,
             mouth: self.mouth,
             out: self.out,
+            front: self.place,
+            part: self.part,
         }
     }
 }
@@ -46,7 +49,7 @@ impl Fire<'_> {
 pub fn of(layout: &sim::ship_layout::ShipLayout) -> Vec<Fire<'_>> {
     let mut fires = Vec::new();
     for placed in machinery_fittings::placements(layout, None) {
-        if placed.part != machinery_fittings::FRONT {
+        if !machinery_fittings::is_front(placed.part) {
             continue;
         }
 
@@ -59,6 +62,7 @@ pub fn of(layout: &sim::ship_layout::ShipLayout) -> Vec<Fire<'_>> {
         let mouth = place.transform_point3(GVec3::new(0.0, MOUTH, 0.0));
         fires.push(Fire {
             place,
+            part: placed.part,
             grate: crate::axes::to_sim(grate),
             mouth: crate::axes::to_sim(mouth + (outward * PROUD)),
             out: crate::axes::to_sim(outward),
