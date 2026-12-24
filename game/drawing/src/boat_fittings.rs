@@ -1,6 +1,7 @@
 //! Her boats under davits, dressing the blocker box at a station; the box is what holds bodies off.
 
 use crate::fittings::{stand, stand_scaled, Fittings, Kit};
+use crate::quadrant_davits::{self, Stowed};
 use glam::Vec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
@@ -9,7 +10,7 @@ use sim::sinking::ship_fitting::FittingKind;
 
 pub const BOAT: &str = "stowed_boat";
 pub const DAVIT: &str = "boat_davit";
-pub(crate) const CASTING: &[&str] = &[BOAT, DAVIT];
+pub(crate) const CASTING: &[&str] = &[BOAT, DAVIT, quadrant_davits::DAVIT];
 
 pub fn has(kit: &dyn Kit) -> bool {
     kit.has(BOAT) && kit.has(DAVIT)
@@ -40,39 +41,52 @@ pub fn dress(fittings: &mut Fittings) {
     if !fittings.kit().has(BOAT) || !fittings.kit().has(DAVIT) {
         return;
     }
-    for blocker in &layout.blockers {
-        if !is_boat(layout, blocker) {
-            continue;
-        }
-        let area = blocker.area;
-        let side = sign(area.get_center().y);
-        let edge = if side > 0.0 {
-            area.end().y
-        } else {
-            area.position.y
-        };
-        let middle = area.get_center().x;
-        let scale = scale(area, (blocker.top - blocker.bottom) as f32);
-
+    let quadrants = quadrant_davits::has(fittings.kit()) && quadrant_davits::hers(layout);
+    for (boat, scale) in stowed(layout) {
         // A part's -Y is its way in.
         let along = crate::axes::BOW;
         let up = Vec3::Y;
-        let inward = crate::axes::point_of(0.0, 0.0, -side);
-        let keel = crate::axes::point_of(
-            middle,
-            blocker.bottom,
-            edge - side * (BOAT_OFF as f64 + BOAT_BEAM as f64 * scale.y as f64 * 0.5),
-        );
+        let inward = crate::axes::point_of(0.0, 0.0, -boat.side);
+        let across = boat.edge - boat.side * boat.keel_in;
+        let keel = crate::axes::point_of(boat.middle, boat.deck, across);
         fittings.add(BOAT, stand_scaled(keel, along, inward, up, scale), false);
+        if quadrants {
+            quadrant_davits::dress(fittings, &boat);
+            continue;
+        }
         for end in [-1.0, 1.0] {
-            let foot = crate::axes::point_of(
-                middle + end * (area.size.x * 0.5 - DAVIT_IN as f64),
-                blocker.bottom,
-                edge,
-            );
+            let x = boat.middle + end * (boat.half - DAVIT_IN as f64);
+            let foot = crate::axes::point_of(x, boat.deck, boat.edge);
             fittings.add(DAVIT, stand(foot, along, inward, up), false);
         }
     }
+}
+
+/// Her boats on their chocks, each with its model's scale.
+pub fn stowed(layout: &ShipLayout) -> Vec<(Stowed, Vec3)> {
+    let boats = layout.blockers.iter().filter(|box_| is_boat(layout, box_));
+    boats
+        .map(|blocker| {
+            let area = blocker.area;
+            let side = sign(area.get_center().y);
+            let tall = blocker.top - blocker.bottom;
+            let scale = scale(area, tall as f32);
+            let boat = Stowed {
+                middle: area.get_center().x,
+                half: area.size.x * 0.5,
+                deck: blocker.bottom,
+                edge: if side > 0.0 {
+                    area.end().y
+                } else {
+                    area.position.y
+                },
+                side,
+                keel_in: BOAT_OFF as f64 + BOAT_BEAM as f64 * scale.y as f64 * 0.5,
+                tall,
+            };
+            (boat, scale)
+        })
+        .collect()
 }
 
 /// In the part's own X, Y, Z: its box against STOWED, the beam what is left past BOAT_OFF.

@@ -4,11 +4,12 @@ use drawing::{
     cabin_fittings as cabin, casements, corridor_fittings as corridor, deck_fittings as deck,
     deck_life as life, door_fittings as door, engine_gratings, furniture_fittings as furniture,
     furniture_kind::OVERMANTEL, gear_fittings as gear, hall_suites as halls, hold_dressing,
-    hold_fittings as hold, lower_fittings as lower, machinery_fittings as machinery,
-    mast_fittings as mast, mooring_fittings as mooring, port_fittings as port,
-    public_fittings as public, rig_fittings as rig, room_dressing, sail_rig as sail,
-    service_fittings as service, stair_fittings as stair, steam_lines, stern_gear as stern,
-    titanic_fittings as titanic, vent_fittings as vent, wall_dresser,
+    hold_fittings as hold, house_dressing as houses, lower_fittings as lower,
+    machinery_fittings as machinery, mast_fittings as mast, mooring_fittings as mooring,
+    port_fittings as port, public_fittings as public, quadrant_davits as davits,
+    rig_fittings as rig, room_dressing, sail_rig as sail, service_fittings as service,
+    stair_fittings as stair, steam_lines, stern_gear as stern, titanic_fittings as titanic,
+    vent_fittings as vent, wall_dresser,
 };
 use glam::{Mat4, Vec3};
 use std::collections::HashMap;
@@ -1148,12 +1149,14 @@ fn rows() -> Vec<Row> {
         Half,
         Covers
     ));
-    for (part, reach) in [
-        (casements::CASEMENT, casements::SQUARE_REACH),
-        (casements::ARCHED, casements::ARCHED_REACH),
-        (casements::LEADED, casements::ARCHED_REACH),
-        (casements::STAINED[0], casements::ARCHED_REACH),
-        (casements::STAINED[1], casements::ARCHED_REACH),
+    for (file, part, reach) in [
+        ("salons", casements::CASEMENT, casements::SQUARE_REACH),
+        ("salons", casements::ARCHED, casements::ARCHED_REACH),
+        ("salons", casements::LEADED, casements::ARCHED_REACH),
+        ("salons", casements::STAINED[0], casements::ARCHED_REACH),
+        ("salons", casements::STAINED[1], casements::ARCHED_REACH),
+        ("boatdeck", port::ARCH, port::HALL_REACH),
+        ("boatdeck", port::TALL, port::HALL_REACH),
     ] {
         for (what, value, measure) in [
             ("half", reach.half, Measure::Half),
@@ -1163,7 +1166,7 @@ fn rows() -> Vec<Row> {
             rows.push(Row {
                 name: format!("{part}'s {what}"),
                 value,
-                file: "salons",
+                file,
                 part,
                 measure,
                 fit: Fit::Covers,
@@ -1171,6 +1174,28 @@ fn rows() -> Vec<Row> {
             });
         }
     }
+    // tools/models/boatdeck.py: a davit's head and toe are read at their middles.
+    rows.extend([
+        row!(
+            houses::RAIL_BAY / 2.0,
+            "boatdeck",
+            "storm_rail",
+            Half,
+            Equal
+        ),
+        row!(houses::RAIL_OUT, "boatdeck", "storm_rail", Out, Covers),
+        row!(houses::RAIL_OUT, "boatdeck", "storm_rail_end", Out, Covers),
+        row!(davits::HEAD[2], "boatdeck", "welin_davit", Top, Equal, 0.03),
+        row!(davits::TOE, "boatdeck", "welin_davit", Out, Equal, 0.03),
+        row!(
+            davits::BLOCK_TALL,
+            "boatdeck",
+            "fall_block",
+            Top,
+            Equal,
+            0.03
+        ),
+    ]);
 
     // tools/models/gear.py: each part made to its blocker's box, which it is scaled to.
     for &(name, part, made) in &gear::NAMED {
@@ -1308,4 +1333,38 @@ fn every_size_as_made_is_its_models() {
         rows.len(),
         wrong.join("\n")
     );
+}
+
+/// Drawn unscaled: a body meets the box her data has there.
+#[test]
+fn her_hoods_and_spare_boats_are_as_big_as_their_boxes() {
+    let layout = crate::common::ship("titanic");
+    let models = parts("boatdeck");
+    for (name, part, count) in [
+        (titanic::FAN_HOOD, titanic::HOOD, 8),
+        (titanic::COLLAPSIBLE, titanic::FLOAT, 2),
+    ] {
+        let model = models[part];
+        let size = (model.hi - model.lo).as_dvec3();
+        // A hood looks along her, a boat's side to her side.
+        let (long, wide) = if part == titanic::HOOD {
+            (size.z, size.x)
+        } else {
+            (size.x, size.z)
+        };
+        let boxes: Vec<_> = (layout.blockers.iter())
+            .filter(|b| b.name == name)
+            .collect();
+        assert_eq!(boxes.len(), count, "{name}");
+        for held in boxes {
+            let plan = held.area.size;
+            for (held, drawn) in [
+                (plan.x, long),
+                (plan.y, wide),
+                (held.top - held.bottom, f64::from(model.hi.y)),
+            ] {
+                assert!((held - drawn).abs() < 0.13, "{name}: {held}, {drawn} drawn");
+            }
+        }
+    }
 }

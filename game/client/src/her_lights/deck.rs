@@ -12,8 +12,10 @@ use shoal_render::{
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 
-/// Metres: a door lamp's well glass, what glows of it.
-pub const GLASS_RADIUS: f32 = 0.07;
+/// Half a door lamp's well glass in its cage (`bulkhead_light`), out of its wall last.
+const WELL_GLASS: Vec3 = Vec3::new(0.054, 0.054, 0.08);
+/// Its middle, off its wall.
+const WELL_OUT: f64 = 0.127;
 
 /// In the order their materials are kept.
 const KINDS: [Kind; 4] = [Kind::Door, Kind::Port, Kind::Starboard, Kind::Stern];
@@ -75,7 +77,7 @@ fn plain(colour: Vec3, roughness: f32, glow: Vec3) -> MaterialDesc {
 /// Nits a glass of `kind` glows on her emergency power, then on her generator.
 pub fn glass_glow(kind: Kind) -> [Vec3; 2] {
     let area = if kind == Kind::Door {
-        photometry::disc(GLASS_RADIUS)
+        photometry::disc((WELL_GLASS.y * WELL_GLASS.z).sqrt())
     } else {
         (deck_light_places::LANTERN_GLASS.x * deck_light_places::LANTERN_GLASS.y) as f32
     };
@@ -142,12 +144,12 @@ impl DeckLamps {
         for (index, light) in placed.iter().enumerate() {
             let boxes = deck_lights::lantern(light);
             if boxes.is_empty() {
-                // A door's lamp: its well glass at its glass.
+                // A door's lamp: its glass alone, its cage among her fittings.
+                let middle = light.mount + light.out * WELL_OUT;
                 bodies.push(Body {
                     light: index,
                     kind: light.kind,
-                    place: Mat4::from_translation(glam(light.glass))
-                        * Mat4::from_scale(Vec3::splat(GLASS_RADIUS)),
+                    place: boxed(glam(middle), glam(light.out), WELL_GLASS),
                     glows: true,
                     finish: Finish::Glow,
                     tint: None,

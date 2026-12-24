@@ -1,6 +1,6 @@
 # 0042 — The night she sank on
 
-Status: accepted (2026-12-06); amended 2026-12-07; revised by 0095, 0099, 0126, 0158, 0167, 0168
+Status: accepted (2026-12-06); amended 2026-12-07; revised by 0095, 0099, 0126, 0158, 0167, 0168, 0434 (a door's lamp in its cage)
 
 Summary: The night she sank on
 

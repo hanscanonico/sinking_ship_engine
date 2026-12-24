@@ -66,6 +66,16 @@ pub fn is_one(blocker: &ShipBlocker) -> bool {
     wall(blocker).is_some() || blocker.name == BRIDGE_ROOF
 }
 
+/// Whether her bridge's roof lies over a wall up to its planks, which the wall's top would show in.
+pub fn roofs_over(layout: &ShipLayout, wall: &ShipBlocker) -> bool {
+    layout.blockers.iter().any(|roof| {
+        roof.name == BRIDGE_ROOF
+            && !std::ptr::eq(roof, wall)
+            && (roof.top - wall.top).abs() < 0.01
+            && roof.area.grow(0.01).encloses(wall.area)
+    })
+}
+
 /// Down the middle of the wall, from its foot; and half its thickness.
 fn line(blocker: &ShipBlocker) -> (Line, f32) {
     let area = blocker.area;

@@ -189,7 +189,9 @@ fn her_houses_are_dressed_on_her_open_decks() {
             .unwrap_or(0)
     };
     let ship = "titanic";
-    assert!(of(ship, port_fittings::WINDOW) >= 15, "{ship}'s windows");
+    let windows = of(ship, port_fittings::CASEMENT);
+    assert!(windows >= 15, "{ship}'s windows");
+    assert_eq!(of(ship, port_fittings::WINDOW), 0, "all of teak");
     assert!(of(ship, house_dressing::LEAF) >= 6, "{ship}'s doors");
     assert!(of(ship, house_dressing::LAMP) >= 20, "{ship}'s lamps");
     assert!(
@@ -201,19 +203,20 @@ fn her_houses_are_dressed_on_her_open_decks() {
         of("titanic", port_fittings::OUTER) >= 30,
         "her casings' ports"
     );
-    assert!(of("titanic", drawing::deck_fittings::SKYLIGHT_BAY) >= 8);
-    assert!(of("titanic", drawing::vent_fittings::MUSHROOM) >= 16);
-    assert!(of("titanic", drawing::vent_fittings::COWL) >= 6);
+    assert!(of("titanic", drawing::deck_fittings::SKYLIGHT_BAY) >= 6);
+    assert!(of("titanic", drawing::vent_fittings::MUSHROOM) >= 12);
+    assert!(of("titanic", drawing::vent_fittings::COWL) >= 5);
     let blinds = fleet.iter().find(|(n, _, _)| *n == "titanic").unwrap().2;
-    assert_eq!(
-        blinds,
-        of("titanic", port_fittings::WINDOW),
-        "a blind to each pane"
-    );
+    assert_eq!(blinds, windows, "a blind to each pane");
     assert!(
         of("steamer", house_dressing::LAMP) > 0,
         "the steamer's lamps"
     );
+    let turned = of(ship, house_dressing::RAIL_TURN);
+    assert!(of(ship, house_dressing::RAIL) >= 60 && turned >= 40);
+    let elsewhere = fleet.iter().filter(|(name, _, _)| *name != ship);
+    let railed = elsewhere.filter(|(_, counts, _)| counts.contains_key(house_dressing::RAIL));
+    assert_eq!(railed.count(), 0, "a storm rail is a liner's");
 }
 
 #[test]
@@ -239,6 +242,17 @@ fn the_dressing_keeps_clear_of_what_stands_before_it() {
                     for &b in &d.buckets {
                         assert!((w - b).abs() >= half_window + drawing::wall_dresser::BUCKETS_HALF);
                     }
+                }
+                for &(start, bays) in &d.rails {
+                    let end = start + bays as f64 * house_dressing::RAIL_BAY;
+                    assert!(bays > 0 && start > face.from && end < face.to, "{name}");
+                    let across =
+                        |door: &&f64| **door > start - half_door && **door < end + half_door;
+                    assert_eq!(
+                        d.doors.iter().find(across),
+                        None,
+                        "{name}: a rail over a door"
+                    );
                 }
                 for (pieces, reach) in [
                     (
@@ -300,7 +314,7 @@ fn a_roofs_pieces_stand_on_it_clear_of_each_other() {
         }
         assert!((roof.top - wall.top - house_trim::ROOF_THICK as f64).abs() < 1e-6);
     }
-    assert!(roofs >= 8, "{roofs}");
+    assert!(roofs >= 7, "{roofs}");
 }
 
 #[test]

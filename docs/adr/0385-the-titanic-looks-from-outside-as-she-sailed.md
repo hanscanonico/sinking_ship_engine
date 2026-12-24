@@ -1,6 +1,6 @@
 # 0385 — The Titanic looks from outside as she sailed
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); revised by 0434 (her davits, her forestays' feet)
 
 Summary: The Titanic's outside held to *The Shipbuilder*'s plates and the photographs of 1912: her white down to a sheered line over a gilt one (`white_line`), each port and window where her builders drew it (`titanic_lights.json`), bulwarks, screens and rails along her side's curve (`bulwark`, `screens`, `rail_paths`), funnels, masts and rigging raked (`spars`, `titanic_rig`), her own counter, rudder and three screws (`stern_frame`), her name in cut letters (`cut_letters`), her anchors hove up; no stairs down her front, but a ladderway a side from A deck to B in the shade of the promenade
 

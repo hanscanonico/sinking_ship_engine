@@ -5,6 +5,8 @@ mod sinking_common;
 
 #[path = "balustrade.rs"]
 mod balustrade;
+#[path = "boat_deck.rs"]
+mod boat_deck;
 #[path = "body.rs"]
 mod body;
 #[path = "bodywork.rs"]

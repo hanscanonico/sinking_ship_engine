@@ -36,6 +36,10 @@ pub struct ShipLooks {
     pub room_dressing: bool,
     /// Her ports and windows stand where her builders drew them (`traced_lights`).
     pub traced_lights: bool,
+    /// Her boats stand under Welin's davits (`quadrant_davits`), not round-bar ones.
+    pub quadrant_davits: bool,
+    /// Her houses are white from deck to roof, their windows of teak, a rail along their walls.
+    pub white_houses: bool,
     /// None: upright and round, as her data has them.
     pub funnels: Option<FunnelLooks>,
     pub masts: Option<MastLooks>,
@@ -362,7 +366,7 @@ fn trade(value: Option<&JsonValue>, at: &str) -> Result<Trade, String> {
 }
 
 fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<ShipLooks, String> {
-    const FIELDS: [&str; 26] = [
+    const FIELDS: [&str; 28] = [
         "age",
         "hull",
         "bottom",
@@ -381,6 +385,8 @@ fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<
         "liner",
         "room_dressing",
         "traced_lights",
+        "quadrant_davits",
+        "white_houses",
         "funnels",
         "masts",
         "bulwarks",
@@ -471,6 +477,11 @@ fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<
         liner: flag(value.field("liner"), &format!("{at}.liner"))?,
         room_dressing: flag(value.field("room_dressing"), &format!("{at}.room_dressing"))?,
         traced_lights: flag(value.field("traced_lights"), &format!("{at}.traced_lights"))?,
+        quadrant_davits: flag(
+            value.field("quadrant_davits"),
+            &format!("{at}.quadrant_davits"),
+        )?,
+        white_houses: flag(value.field("white_houses"), &format!("{at}.white_houses"))?,
         funnels,
         masts,
         bulwarks: value

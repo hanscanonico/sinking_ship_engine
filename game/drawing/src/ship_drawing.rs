@@ -20,7 +20,7 @@ use crate::neighbourhood::Neighbourhood;
 use crate::open_beams;
 use crate::paint::ShipPaint;
 use crate::railing_remains;
-use crate::rails::Rails;
+use crate::rails::{self, Rails};
 use crate::room_lining::RoomLining;
 use crate::room_seams;
 use crate::room_space::RoomSpace;
@@ -67,6 +67,8 @@ pub const BLOCKER_SHORT: f32 = 0.06;
 pub const GEAR_HEIGHT: f32 = 1.2;
 
 pub const LIFEBUOY: &str = "lifebuoy";
+/// A post under a bridge or a roof, by its name in her data: white, not dark as her gear is.
+const STANCHION: &str = "stanchion";
 
 /// How far inside her shell a corner that stood past it is drawn.
 pub(crate) const SHELL_INSET: f32 = 0.08;
@@ -264,9 +266,11 @@ fn body_sorted(
         drawn(index)
             && stair_fittings::SideRail::of(layout, blocker).is_none()
             && !screens::is_one(blocker)
+            && !rails::on_a_roof(blocker)
             && !rim(layout, blocker)
     };
     let near = sorting.map(|sorting| sorting.parts().2);
+    let trim = house_trim::TrimPaints::of(layout);
     for index in run.blockers_from..run.blockers_to.min(layout.blockers.len()) {
         let blocker = &layout.blockers[index];
         if drawn(index) {
@@ -280,6 +284,10 @@ fn body_sorted(
                 screens::draw(mesh, layout, blocker);
                 continue;
             }
+            if rails::on_a_roof(blocker) {
+                rails::draw_on_a_roof(mesh, blocker);
+                continue;
+            }
 
             let sides = near.as_deref().map_or(Sides::ALL, |near| {
                 wall_ends::shown(layout, near, index, &plain)
@@ -291,18 +299,7 @@ fn body_sorted(
                 continue;
             }
             blocker_sides(mesh, layout, blocker, sides);
-            house_trim::trim(
-                mesh,
-                layout,
-                blocker,
-                house_trim::TrimPaints {
-                    coaming: paint(ShipPaint::Tread),
-                    capping: paint(ShipPaint::Tread),
-                    plating: paint(ShipPaint::House),
-                    roofing: paint(ShipPaint::Deck),
-                },
-                lights,
-            );
+            house_trim::trim(mesh, layout, blocker, trim, lights);
         }
     }
 
@@ -1387,11 +1384,9 @@ pub fn funnel_roof(layout: &ShipLayout, blocker: &ShipBlocker) -> f64 {
 
 /// Where it is drawn up to: short of a deck or a roof on it.
 pub(crate) fn top_of(layout: &ShipLayout, blocker: &ShipBlocker) -> f32 {
-    let short = if decked(layout, blocker) || roofed(layout, blocker) {
-        BLOCKER_SHORT
-    } else {
-        0.0
-    };
+    let under =
+        decked(layout, blocker) || roofed(layout, blocker) || screens::roofs_over(layout, blocker);
+    let short = if under { BLOCKER_SHORT } else { 0.0 };
     blocker.top as f32 - short
 }
 
@@ -1433,14 +1428,12 @@ fn blocker_sides(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBloc
     }
     let foot = axes::point_of(blocker.centre.x, bottom as f64, blocker.centre.y);
     if !sail_rig::is_funnel(layout, blocker) {
-        mesh.cylinder(
-            paint(ShipPaint::Steel),
-            foot,
-            blocker.radius as f32,
-            top - bottom,
-            16,
-            false,
-        );
+        let paint = if blocker.name == STANCHION {
+            paint(ShipPaint::House)
+        } else {
+            paint(ShipPaint::Steel)
+        };
+        mesh.cylinder(paint, foot, blocker.radius as f32, top - bottom, 16, false);
         return;
     }
 

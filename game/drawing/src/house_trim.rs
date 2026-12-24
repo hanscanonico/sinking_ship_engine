@@ -2,14 +2,18 @@
 
 use crate::axes;
 use crate::mesh_builder::MeshBuilder;
+use crate::paint::ShipPaint;
 use crate::room_walls;
+use crate::screens;
 use crate::ship_drawing;
+use crate::ship_looks;
 use crate::traced_lights;
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
+use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::ops::Range;
 
@@ -193,7 +197,8 @@ pub fn windows(face: &Face, lit: &[f64], lights: &PortLights) -> Vec<f64> {
         return Vec::new();
     }
     let rooms = lights.rooms_behind(face).into_iter();
-    rooms.flat_map(evenly).collect()
+    let places = rooms.flat_map(evenly);
+    places.filter(|&at| !lights.walled_up(face, at)).collect()
 }
 
 /// As many as stand `WINDOW_PITCH` apart, in the middle of a room's stretch of wall.
@@ -312,13 +317,19 @@ pub struct PortLights {
     across_z: Vec<Vec3>,
     /// Every room's plan and floor: what a wall's windows are set out by.
     rooms: Vec<(Rect2, f64)>,
+    /// The plan, foot and top of every wall and casing as high as one with windows.
+    walls: Vec<(Rect2, f64, f64)>,
 }
 
 impl PortLights {
     pub fn new(layout: &ShipLayout) -> PortLights {
         let rooms = layout.rooms.iter().filter(|room| room.name != WINDOWLESS);
+        let walls = layout.blockers.iter().filter(|b| {
+            b.shape == BlockerShape::Box && b.top - b.bottom >= WINDOW_WALL && b.name.is_empty()
+        });
         let mut lights = PortLights {
             rooms: rooms.map(|room| (room.area, room.floor_height)).collect(),
+            walls: walls.map(|b| (b.area, b.bottom, b.top)).collect(),
             ..PortLights::default()
         };
         for opening in layout.structure.iter().flat_map(|s| &s.openings) {
@@ -366,6 +377,19 @@ impl PortLights {
         behind
     }
 
+    /// Whether a window there would look at bare plate, a wall's thickness off.
+    fn walled_up(&self, face: &Face, along: f64) -> bool {
+        let before = face.plane + f64::from(face.side) * f64::from(PROBE);
+        let before = if face.along_x {
+            Vec2::new(along, before)
+        } else {
+            Vec2::new(before, along)
+        };
+        let up = face.wall.bottom + WINDOW_UP;
+        let mut walls = self.walls.iter();
+        walls.any(|&(plan, foot, top)| foot < up && top > up && plan.has_point(before))
+    }
+
     /// `axis`: 0 her length's, 2 her breadth's.
     pub fn across(&self, axis: usize) -> &[Vec3] {
         if axis == 0 {
@@ -382,6 +406,25 @@ pub struct TrimPaints {
     pub capping: usize,
     pub plating: usize,
     pub roofing: usize,
+    /// The roofing's edge, seen from the deck.
+    pub edging: usize,
+}
+
+impl TrimPaints {
+    /// Trimmed in teak, or white from deck to roof as a liner's photographs show them.
+    pub fn of(layout: &ShipLayout) -> TrimPaints {
+        let [house, teak, deck] =
+            [ShipPaint::House, ShipPaint::Tread, ShipPaint::Deck].map(ShipPaint::index);
+        let white = ship_looks::of(&layout.resource_name).white_houses;
+        let trim = if white { house } else { teak };
+        TrimPaints {
+            coaming: trim,
+            capping: trim,
+            plating: house,
+            roofing: deck,
+            edging: if white { house } else { deck },
+        }
+    }
 }
 
 /// Port lights worked out here where none are given.
@@ -397,11 +440,12 @@ pub fn trim(
         capping,
         plating,
         roofing,
+        edging,
     } = paints;
     let indoors = mesh.indoors.clone();
     let indoors = indoors.as_deref().map(|f| f as &dyn Fn(GVec3) -> bool);
     if let Some(indoors) = indoors {
-        covering(mesh, layout, wall, roofing, indoors);
+        covering(mesh, layout, wall, [edging, roofing], indoors);
     }
     let faces = faces(wall, indoors);
     if faces.is_empty() {
@@ -418,7 +462,7 @@ pub fn trim(
     let bottom = wall.bottom as f32;
     let top = wall.top as f32;
     // Level with the deck on it, a capping would show through the floor above.
-    let under = if ship_drawing::decked(layout, wall) {
+    let under = if ship_drawing::decked(layout, wall) || screens::roofs_over(layout, wall) {
         CAPPING_UNDER
     } else {
         0.0
@@ -491,7 +535,7 @@ fn covering(
     mesh: &mut MeshBuilder,
     layout: &ShipLayout,
     wall: &ShipBlocker,
-    paint: usize,
+    [edging, roofing]: [usize; 2],
     indoors: &dyn Fn(GVec3) -> bool,
 ) {
     if !is_roof(layout, wall, indoors) {
@@ -506,7 +550,7 @@ fn covering(
         (top + ROOF_THICK) as f64,
         area.end().y + over,
     );
-    mesh.cuboid(paint, a.min(b), a.max(b));
+    mesh.box_topped(edging, roofing, a.min(b), a.max(b));
 }
 
 fn strip(

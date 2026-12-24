@@ -3,18 +3,21 @@
 use crate::axes;
 use crate::boat_fittings;
 use crate::deck_fittings;
+use crate::deck_light_places;
 use crate::door_fittings;
 use crate::fittings::{facing, stand, stand_scaled, way, Coats, Fittings, Kit};
 use crate::house_trim::{self, Face, PortLights};
 use crate::maths::fnv1a;
 use crate::paint::Finish;
 use crate::port_fittings;
+use crate::rails;
 use crate::vent_fittings;
 use crate::wall_dresser::BUCKETS_HALF;
 use glam::{Vec2 as GVec2, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
+use sim::sinking::cell_map::CellMap;
 use sim::vec2::Vec2;
 
 pub const LEAF: &str = "wood_leaf";
@@ -65,6 +68,10 @@ pub(crate) const LAMP_UNDER_TOP: f64 = 0.3;
 pub(crate) const LAMP_LOWEST: f64 = 1.95;
 pub(crate) const LAMP_PITCH: f64 = 5.0;
 pub(crate) const LAMP_FACE: f64 = 2.0;
+/// From a lamp to the middle of a window as high as it, and how one is moved for that.
+pub const LAMP_ASIDE: f64 = port_fittings::HALL_REACH.half + 0.09;
+const LAMP_STEP: f64 = 0.05;
+const LAMP_STEPS: usize = 16;
 
 /// CLEAR_WAY: kept before a bench for a body to pass (its radius is 0.4).
 pub(crate) const BENCH_LONG: f64 = 1.8;
@@ -97,6 +104,19 @@ pub(crate) const RAISED_MOST: f64 = 1.5;
 
 pub(crate) const FACE_END: f64 = 0.4;
 
+/// A rail along the wall and the turn its ends are made fast by (tools/models/boatdeck.py).
+pub const RAIL: &str = "storm_rail";
+pub const RAIL_TURN: &str = "storm_rail_end";
+pub const RAIL_BAY: f64 = 1.2;
+pub const RAIL_UP: f64 = 0.92;
+/// What of the wall it and its brackets take, over the floor; and how far out of it.
+const RAIL_RISE: [f64; 2] = [0.82, 0.96];
+pub const RAIL_OUT: f64 = 0.11;
+/// Its turn's length, and how far that keeps from a corner or a door.
+const RAIL_END: f64 = 0.1;
+const RAIL_GAP: f64 = 0.15;
+const RAIL_STEP: f64 = 0.1;
+
 pub(crate) const ROOF_NARROWEST: f64 = 1.8;
 pub const ROOF_EDGE: f64 = 0.35;
 pub(crate) const ROOF_CLEAR: f64 = 0.3;
@@ -122,6 +142,8 @@ pub struct Dressing {
     pub benches: Vec<f64>,
     pub buckets: Vec<f64>,
     pub ports: Vec<f64>,
+    /// Each run by where it starts and its bays.
+    pub rails: Vec<(f64, usize)>,
     /// Her deck the wall stands on, or a raised roof's round a casing standing up through it.
     pub floor: f64,
     /// Over the floor.
@@ -258,12 +280,18 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
     }
 
     // A lamp every LAMP_PITCH, over a head's height: over a door or a window as it comes.
+    let looks = crate::ship_looks::of(&layout.resource_name);
     let lamp_up = LAMP_UP.min(high - LAMP_UNDER_TOP);
     dressing.lamp_up = lamp_up;
     if lamp_up >= LAMP_LOWEST && length >= LAMP_FACE {
         let count = ((length / LAMP_PITCH).round() as usize).max(1);
         for index in 0..count {
-            let at = face.from + length * (index as f64 + 0.5) / count as f64;
+            let wanted = face.from + length * (index as f64 + 0.5) / count as f64;
+            let at = if looks.white_houses {
+                between(lights, wanted)
+            } else {
+                wanted
+            };
             if before.clear(
                 at - 0.12,
                 at + 0.12,
@@ -276,9 +304,19 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
         }
     }
 
+    if looks.white_houses && face.along_x && high >= house_trim::WINDOW_WALL {
+        let half = DOOR_WIDE * 0.5 + 0.1;
+        let doors: Vec<(f64, f64)> = (dressing.doors.iter())
+            .map(|&at| (at - half, at + half))
+            .collect();
+        let [low, high] = RAIL_RISE;
+        dressing.rails = runs(face, |from, to| {
+            free(&doors, from, to) && before.clear(from, to, low, high, RAIL_OUT)
+        });
+    }
+
     // Clear of its doors and leaves, under its windows as they come.
-    let benched = crate::ship_looks::of(&layout.resource_name).benches;
-    if benched && face.along_x && length >= BENCH_FACE {
+    if looks.benches && face.along_x && length >= BENCH_FACE {
         let doors: Vec<(f64, f64)> = dressing
             .doors
             .iter()
@@ -300,6 +338,36 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
         }
     }
     dressing
+}
+
+/// The place nearest `wanted` where a lamp clears her tallest windows, or that itself.
+fn between(lights: &[f64], wanted: f64) -> f64 {
+    let steps = 0..=LAMP_STEPS;
+    let shifts = steps.flat_map(|step| [1.0, -1.0].map(|way| way * step as f64 * LAMP_STEP));
+    let clear = |at: &f64| lights.iter().all(|light| (light - at).abs() >= LAMP_ASIDE);
+    let mut places = shifts.map(|shift| wanted + shift);
+    places.find(clear).unwrap_or(wanted)
+}
+
+/// Whole bays of rail in the middle of each stretch of the wall that is clear.
+fn runs(face: &Face, clear: impl Fn(f64, f64) -> bool) -> Vec<(f64, usize)> {
+    let low = face.from + RAIL_GAP;
+    let steps = ((face.to - RAIL_GAP - low) / RAIL_STEP).floor().max(0.0) as usize;
+    let place = |step: usize| low + step as f64 * RAIL_STEP;
+    let mut runs = Vec::new();
+    let mut from = 0;
+    for step in 0..=steps {
+        if step < steps && clear(place(step), place(step + 1)) {
+            continue;
+        }
+        let bays = ((place(step) - place(from) - 2.0 * RAIL_END) / RAIL_BAY).floor();
+        if step > from && bays >= 1.0 {
+            let start = (place(from) + place(step) - bays * RAIL_BAY) * 0.5;
+            runs.push((start, bays as usize));
+        }
+        from = step + 1;
+    }
+    runs
 }
 
 fn pitched(face: &Face) -> Vec<f64> {
@@ -556,6 +624,8 @@ pub fn roof(
         .blockers
         .iter()
         .filter(|b| !std::ptr::eq(*b, wall) && b.top > top && b.bottom < top + 2.0)
+        // They run along ROOF_EDGE's margin.
+        .filter(|b| !rails::on_a_roof(b))
         .map(crate::room_walls::plan_of)
         .filter(|p| p.intersects(area, false))
         .map(|p| p.grow(ROOF_CLEAR))
@@ -676,6 +746,19 @@ pub fn dress(fittings: &mut Fittings) {
             set_roof(fittings, &roof);
         }
     }
+    hang_door_lamps(fittings, layout);
+}
+
+/// All but their glass, which the game draws as the cell behind each is lit.
+fn hang_door_lamps(fittings: &mut Fittings, layout: &ShipLayout) {
+    let Some(structure) = layout.structure.clone() else {
+        return;
+    };
+    for lamp in deck_light_places::over_doors(layout, &CellMap::new(structure)) {
+        let (at, out) = (axes::point(lamp.mount), axes::point(lamp.out));
+        let bare = Coats::only(Finish::Iron);
+        fittings.add_coated(LAMP, facing(at, out, GVec3::Y), false, bare);
+    }
 }
 
 fn set_face(fittings: &mut Fittings, face: &Face, dressing: &Dressing, index: usize) {
@@ -727,11 +810,26 @@ fn set_face(fittings: &mut Fittings, face: &Face, dressing: &Dressing, index: us
         );
     }
 
+    if fittings.kit().has(RAIL) && fittings.kit().has(RAIL_TURN) {
+        for &(start, bays) in &dressing.rails {
+            for bay in 0..bays {
+                let at = on(start + (bay as f64 + 0.5) * RAIL_BAY, RAIL_UP);
+                fittings.add(RAIL, stand(at, across, outward, GVec3::Y), false);
+            }
+            for (at, end) in [(start, -1.0), (start + bays as f64 * RAIL_BAY, 1.0)] {
+                let away = axes::BOW * end;
+                let turn = stand(on(at, RAIL_UP), away, outward, GVec3::Y);
+                fittings.add(RAIL_TURN, turn, false);
+            }
+        }
+    }
+
     let up = house_trim::WINDOW_UP;
+    let window = port_fittings::window_parts(fittings)[0];
     for (count, &at) in dressing.windows.iter().enumerate() {
         let middle = on(at, up) + outward * proud;
         fittings.add_coated(
-            port_fittings::WINDOW,
+            window,
             stand(middle, across, outward, GVec3::Y),
             false,
             Coats {
@@ -772,20 +870,13 @@ fn set_face(fittings: &mut Fittings, face: &Face, dressing: &Dressing, index: us
     }
 
     for &at in &dressing.ports {
-        fittings.add_coated(
-            port_fittings::OUTER,
-            stand(
-                on(at, dressing.port_up) + outward * proud,
-                across,
-                outward,
-                GVec3::Y,
-            ),
-            false,
-            Coats {
-                glazed: Some(Finish::Curtained),
-                ..Coats::default()
-            },
-        );
+        let middle = on(at, dressing.port_up) + outward * proud;
+        let coats = Coats {
+            glazed: Some(Finish::Curtained),
+            ..port_fittings::rim(fittings, axes::to_sim(middle))
+        };
+        let place = stand(middle, across, outward, GVec3::Y);
+        fittings.add_coated(port_fittings::OUTER, place, false, coats);
     }
 
     for &at in &dressing.lamps {
