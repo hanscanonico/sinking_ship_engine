@@ -24,6 +24,8 @@ const NO_CREST: f32 = 0.4;
 const WHITE: [f32; 2] = [0.3, 0.65];
 /// Metres deep, likewise: thrown off a sheet over a floor, lumps lie on it as petals.
 const FROTHS: [f32; 2] = [0.15, 0.3];
+/// The same off a wall struck: off a film it is a snowball on a dry floor.
+const BLOWS: [f32; 2] = [0.06, 0.2];
 /// Metres a second into a wall, from a lap to a blow, and the columns it is read over.
 const STRIKES: [f32; 2] = [0.45, 1.5];
 const RUN_UP: usize = 3;
@@ -33,14 +35,16 @@ const SLAPS: f32 = 0.7;
 const SLAPS_WHITE: f32 = 0.45;
 /// Metres off the eye from where a wall throws only drops to all its froth: near, lumps are flakes.
 const WHITE_OFF: [f32; 2] = [1.6, 4.0];
-const MOST: usize = 160;
+const MOST: usize = 320;
 
-const BEADS_MOST: usize = 6000;
+/// Of the room left, what a step may fill: asked for more, every splash thins and none goes bare.
+const FILLS: f32 = 0.25;
+const BEADS_MOST: usize = 12000;
 /// Clumps a second, off one column at its hardest: a crest, and a wall struck.
-const CLUMPS: [f32; 2] = [14.0, 20.0];
-const CLUMPS_MOST: usize = 80;
+const CLUMPS: [f32; 2] = [5.0, 20.0];
+const CLUMPS_MOST: usize = 1200;
 /// Seconds a clump goes on leaving the water, and metres of its ridge it leaves from.
-const LASTS: [f32; 2] = [0.1, 0.3];
+const LASTS: [f32; 2] = [0.18, 0.45];
 const RIDGE: [f32; 2] = [0.12, 0.5];
 /// Beads in one, from the softest to the hardest.
 const BEADS: [f32; 2] = [24.0, 125.0];
@@ -49,10 +53,10 @@ const RISES: [f32; 2] = [2.6, 3.8];
 /// Metres a bead is wide, many small and few large.
 const BEAD: [f32; 2] = [0.0028, 0.012];
 /// Metres a lump of froth is wide, and its share of a bead's rise off the hardest blow.
-const LUMP: [f32; 2] = [0.006, 0.07];
+const LUMP: [f32; 2] = [0.006, 0.045];
 /// To a bead, where all is white.
-const LUMPS: usize = 12;
-const LUMPS_MOST: usize = 12000;
+const LUMPS: usize = 18;
+const LUMPS_MOST: usize = 60000;
 const LUMP_RISES: f32 = 1.15;
 /// Metres under the field's level it leaves from: the ripples drawn may lie that far below it.
 const LUMP_FROM: f32 = 0.025;
@@ -63,6 +67,8 @@ const LUMP_GOES: f32 = 0.6;
 /// Seconds of its way it is drawn out over, and m/s each goes aside: all one way, they are a comb.
 const LUMP_STREAK: f32 = 0.016;
 const LUMP_ASIDE: f32 = 1.6;
+/// Of the smallest's speed, the largest's: as fast, clots fly clear of the rest, each a disc.
+const LUMP_HEAVY: f32 = 0.25;
 /// Metres from the eye over which it comes to its whole cover: nearer, each is a flake of its own.
 const LUMP_NEAR: [f32; 2] = [1.2, 3.6];
 /// Torn sheets and puffs of mist to a bead, where all is white, and metres each is wide.
@@ -72,6 +78,9 @@ const SHEETS_MOST: usize = 400;
 const PUFFS: f32 = 0.09;
 const PUFF: [f32; 2] = [0.14, 0.42];
 const PUFFS_MOST: usize = 300;
+/// Metres to where its grains are as fine as they come: past it fewer, wider ones cover as much.
+const FINE_TO: f32 = 2.5;
+const COARSEST: f32 = 2.5;
 /// Seconds of its way a bead is drawn out over.
 const STREAK: f32 = 0.006;
 /// Linear, strength as alpha.
@@ -216,6 +225,7 @@ fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
                         ridge: up.cross(way).normalize_or(Vec3::X),
                         hard,
                         froth: lerp(SLAPS_WHITE * white, 1.0, (speed / struck).clamp(0.0, 1.0))
+                            * smoothstep(BLOWS[0], BLOWS[1], pool.h[c])
                             * smoothstep(WHITE_OFF[0], WHITE_OFF[1], level.distance(eye)),
                         struck: true,
                     });
@@ -252,6 +262,17 @@ impl Clump {
         let wave = |count: f32, off: f32| (across * count + self.seed * off).sin();
         (1.0 - 0.7 * across * across) * (0.75 + 0.2 * wave(3.1, 1.0) + 0.25 * wave(7.3, 2.7))
     }
+
+    /// How much wider than the finest its grains are, seen from `eye`.
+    fn coarse(&self, eye: Vec3) -> f32 {
+        (self.at.distance(eye) / FINE_TO).clamp(1.0, COARSEST)
+    }
+
+    /// Beads it asks to throw in `seconds`, most of them early.
+    fn due(&self, eye: Vec3, seconds: f32) -> f32 {
+        let pace = lerp(1.6, 0.4, self.age / self.lasts);
+        self.beads / self.coarse(eye).powi(2) * seconds / self.lasts * pace
+    }
 }
 
 pub struct FloodSpray {
@@ -263,6 +284,8 @@ pub struct FloodSpray {
     puffs: ParticleSystem,
     clumps: Vec<Clump>,
     random: Draws,
+    /// Its grains' own: drawn with the clumps', a grain more moves every splash after it.
+    strewn: Draws,
     eye: Vec3,
 }
 
@@ -294,6 +317,7 @@ impl FloodSpray {
             puffs: ParticleSystem::new(puffs),
             clumps: Vec::new(),
             random: Draws::new(seed ^ 0x9A11),
+            strewn: Draws::new(seed ^ 0x57E3),
             eye: Vec3::ZERO,
         }
     }
@@ -327,8 +351,18 @@ impl FloodSpray {
             }
         }
         let mut clumps = std::mem::take(&mut self.clumps);
+        let (mut beads, mut lumps) = (0.0, 0.0);
+        for clump in &clumps {
+            let due = clump.due(eye, seconds);
+            beads += due;
+            lumps += due * clump.froth * LUMPS as f32;
+        }
+        let holds = |grains: &ParticleSystem, asked: f32| {
+            (FILLS * grains.room() as f32 / asked.max(1.0)).min(1.0)
+        };
+        let thins = holds(&self.beads, beads).min(holds(&self.lumps, lumps));
         for clump in &mut clumps {
-            self.pour_out(clump, seconds);
+            self.pour_out(clump, thins, seconds);
             clump.age += seconds;
             clump.at += clump.way * seconds;
         }
@@ -367,11 +401,11 @@ impl FloodSpray {
         }
     }
 
-    fn pour_out(&mut self, clump: &Clump, seconds: f32) {
-        let mut share = || self.random.share();
+    fn pour_out(&mut self, clump: &Clump, thins: f32, seconds: f32) {
+        let mut share = || self.strewn.share();
         let through = clump.age / clump.lasts;
-        // Most of it leaves early.
-        let due = clump.beads * seconds / clump.lasts * lerp(1.6, 0.4, through);
+        let far = clump.coarse(self.eye);
+        let due = thins * clump.due(self.eye, seconds);
         let count = due.floor() as usize + usize::from(share() < due.fract());
         for _ in 0..count {
             let across = share() * 2.0 - 1.0;
@@ -387,7 +421,7 @@ impl FloodSpray {
             self.beads.emit_one(Grain {
                 position: from + velocity * (share() * seconds),
                 velocity,
-                size: lerp(BEAD[0], BEAD[1], share().powi(3)),
+                size: far * lerp(BEAD[0], BEAD[1], share().powi(3)),
                 life: (2.0 * up / GRAVITY).max(0.08),
                 rotation: Some(share() * 360.0),
                 seed: None,
@@ -400,11 +434,11 @@ impl FloodSpray {
                 rotation: Some(share() * 360.0),
                 seed: None,
             };
-            if share() < SHEETS * clump.froth {
+            if share() < SHEETS * far * far * clump.froth {
                 self.sheets.emit_one(thrown);
             }
             // Only a hard blow makes mist: off a soft one it hangs there as smoke.
-            if share() < PUFFS * clump.froth * clump.heaves.powi(2) {
+            if share() < PUFFS * far * far * clump.froth * clump.heaves.powi(2) {
                 self.puffs.emit_one(Grain {
                     velocity: thrown.velocity * 0.45,
                     size: lerp(PUFF[0], PUFF[1], share()),
@@ -412,16 +446,21 @@ impl FloodSpray {
                     ..thrown
                 });
             }
+            if from.distance(self.eye) < LUMP_NEAR[0] {
+                continue;
+            }
             for _ in 0..LUMPS {
                 if share() >= clump.froth {
                     continue;
                 }
-                // Some barely leave: all as fast, they fly off the water as one band.
-                let up = up * clump.heaves * lerp(0.3, 1.3, share());
-                let size = lerp(LUMP[0], LUMP[1], share().powi(3));
+                // Most barely leave: all as fast, they fly off the water as one flat cloud.
+                let large = share();
+                let flies = lerp(1.0, LUMP_HEAVY, large.powi(2));
+                let up = up * clump.heaves * lerp(0.08, 1.6, share().powf(1.3)) * flies;
+                let size = far * lerp(LUMP[0], LUMP[1], large.powi(3));
                 let strays = clump.aside * (share() - 0.5) + clump.along * (share() - 0.5);
                 let way = clump.way * lerp(0.6, 1.1, share());
-                let velocity = clump.up * up + way + fans * 0.5 + strays * LUMP_ASIDE;
+                let velocity = clump.up * up + way + (fans * 0.5 + strays * LUMP_ASIDE) * flies;
                 let from = from + strays * 0.09 - clump.up * LUMP_FROM;
                 self.lumps.emit_one(Grain {
                     position: from + velocity * (share() * seconds),
@@ -562,6 +601,10 @@ mod tests {
             "drops alone by the eye"
         );
         assert_eq!(near.by_ref().count(), SIDE - 2);
+        pool.h.iter_mut().for_each(|h| *h = h.min(0.05));
+        let film = on_deck(&deck, &pool, Vec3::Y, EYE + Vec3::X * 5.0);
+        assert!(film.iter().any(|b| b.struck));
+        assert!(film.iter().all(|b| b.froth == 0.0), "drops alone off it");
     }
 
     #[test]
@@ -600,5 +643,46 @@ mod tests {
             spray.step(&[], eye, 1.0 / 60.0);
         }
         assert_eq!(spray.count(), 0);
+    }
+
+    fn a_corridor_struck() -> Vec<Burst> {
+        let walls = (0..120).map(|k| Burst {
+            at: Vec3::new(k as f32 * 0.05, 0.0, if k % 2 == 0 { 1.0 } else { -1.0 }),
+            up: Vec3::Y,
+            way: Vec3::X,
+            ridge: Vec3::X,
+            hard: 0.8,
+            froth: 0.7,
+            struck: true,
+        });
+        walls.collect()
+    }
+
+    #[test]
+    fn a_corridor_struck_all_along_leaves_no_wall_bare() {
+        let mut spray = FloodSpray::new(1);
+        for step in 0..240 {
+            spray.step(&a_corridor_struck(), Vec3::new(0.0, 1.0, 0.0), 1.0 / 60.0);
+            assert!(spray.clumps.len() < CLUMPS_MOST, "step {step}");
+            assert!(spray.lumps.room() > 0 && spray.beads.room() > 0, "{step}");
+        }
+    }
+
+    #[test]
+    fn far_spray_is_fewer_grains_and_wider() {
+        let thrown = |off: f32| {
+            let mut spray = FloodSpray::new(1);
+            let eye = Vec3::new(0.0, 0.0, off);
+            for _ in 0..240 {
+                spray.step(&a_corridor_struck()[..1], eye, 1.0 / 60.0);
+            }
+            let settings = spray.lumps.settings();
+            let lumps = spray.lumps.particles();
+            let wide = lumps.iter().map(|g| g.size(settings)).sum::<f32>();
+            (lumps.len(), wide / lumps.len() as f32)
+        };
+        let (near, far) = (thrown(3.4), thrown(6.5));
+        assert!(near.0 > 2 * far.0, "{near:?} {far:?}");
+        assert!(far.1 > 1.8 * near.1, "{near:?} {far:?}");
     }
 }
