@@ -1,6 +1,6 @@
 # 0061 — Her shaders put together by their imports
 
-Status: accepted (2026-12-09); revised by 0066
+Status: accepted (2026-12-09); revised by 0066; extended by 0444
 
 Summary: Her shaders put together by their imports
 

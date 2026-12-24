@@ -237,6 +237,10 @@ fn beside_argued(args: &args::Args) -> Option<String> {
         || args.grab.is_some()
         || args.stills()
         || args.record.is_some();
+    // Before any wait for a place: the renderer finds it minutes later, and names no line (ADR 0444).
+    if let Some(wrong) = scripted.then(shoal_render::broken_shaders).flatten() {
+        crash::fatal(&format!("a shader is broken:\n{wrong}"));
+    }
     let wait = args.wait.unwrap_or_default();
     let needs = gpu_lock::needs(args.ship.as_deref());
     let beside = gpu_lock::take(scripted, args.alone, args.replay.is_some(), needs, wait)

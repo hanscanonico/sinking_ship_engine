@@ -16,6 +16,8 @@ glam.workspace = true
 bytemuck.workspace = true
 pollster.workspace = true
 log.workspace = true
+# Reads the shaders before the GPU does, to name the line at fault (ADR 0444): wgpu has it already.
+naga.workspace = true
 shoal_jobs = { path = "../shoal_jobs" }
 # The vertex layouts, CPU meshes and material factors, as plain data shared with shoal_asset.
 shoal_mesh = { path = "../shoal_mesh" }
@@ -43,7 +45,6 @@ windows = { version = "0.62", features = [
 windows-core = "0.62"
 
 [dev-dependencies]
-naga.workspace = true
 image.workspace = true
 
 [lints]

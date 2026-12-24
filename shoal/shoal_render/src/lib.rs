@@ -106,6 +106,7 @@ pub use upload::{Added, BcFormat, MeshLevels};
 pub use upscale::LEAST_RENDER_SCALE;
 pub use wakes::{SeaStir, MAX_STIRS};
 pub use wet_map::{WaterRing, WetLayer, WetMap, WATER_RINGS, WET_HIGH, WET_LAYERS, WET_WIDE};
+pub use wgsl::broken_shaders;
 
 use std::time::Duration;
 

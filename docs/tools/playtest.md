@@ -35,6 +35,7 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
   middle grey), depth, normals, roughness, occlusion, bent, reflections, bounce, contact,
   motion, reactive, sea_mask, local, bloom; `--view NAME` / `view NAME` one alone, `view off`
   the frame. `last_one_dry --shot a.png --view grid --outside` needs no match.
+- Exit 1 at once, `a shader is broken`: the file, line and word at fault follow (ADR 0444).
 - No place left, or no memory for another run (exit 3; a Titanic takes 6.5 GB, any other ship
   3.5, and 3 more are kept for all else, ADR 0346)? `--wait 300` looks again for up to 300 s, `--alone` or not
   (ADR 0313): no loop around the game is needed.
