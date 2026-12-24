@@ -33,7 +33,7 @@ fittings PortFittings placements 3099 quads 0 signs 0 panes 0 5a5f4ed1f8b43da3
 fittings PublicFittings placements 1199 quads 0 signs 0 panes 0 a1dbe06edf4c392a
 fittings RigFittings placements 484 quads 0 signs 0 panes 0 4648927bc0146543
 fittings RoomDressing placements 1115 quads 0 signs 0 panes 0 e331f579665ab996
-fittings ServiceFittings placements 755 quads 0 signs 0 panes 0 b2052c5964ca4c95
+fittings ServiceFittings placements 981 quads 0 signs 0 panes 0 8997e6c86b286865
 fittings SillFittings placements 20 quads 0 signs 0 panes 0 fa9c731b27addfcd
 fittings StairFittings placements 5403 quads 0 signs 0 panes 0 a4a41a2beefd9f45
 fittings SteamLines placements 463 quads 0 signs 0 panes 0 6d7f2d510876dea2

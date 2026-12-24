@@ -23,6 +23,7 @@ pub const POOL_SIDE: &str = "pool_side";
 pub(crate) const POOL_RIM: &str = "pool_rim";
 pub const POOL_WATER: &str = "pool_water";
 pub const POOL_LADDER: &str = "pool_ladder";
+pub const SKIRTING: &str = "tile_skirting";
 pub const COURSE: &str = "tile_course";
 pub const DADO: &str = "moorish_dado";
 pub const NICHE: &str = "niche";
@@ -198,21 +199,33 @@ struct Band {
     step: f64,
 }
 
-const COURSES: Band = Band {
-    part: COURSE,
-    rise: 0.0..1.29,
-    step: BAY,
-};
-const DADOES: Band = Band {
-    part: DADO,
-    rise: 0.0..DADO_HEIGHT,
-    step: 0.05,
-};
-const FRIEZES: Band = Band {
-    part: FRIEZE,
-    rise: FRIEZE_FOOT..FRIEZE_FOOT + FRIEZE_DEPTH,
-    step: 0.05,
-};
+const COURSES: [Band; 2] = [
+    Band {
+        part: SKIRTING,
+        rise: 0.0..0.15,
+        step: BAY,
+    },
+    Band {
+        part: COURSE,
+        rise: 1.21..1.29,
+        step: BAY,
+    },
+];
+const MOORISH: [Band; 2] = [
+    Band {
+        part: DADO,
+        rise: 0.0..DADO_HEIGHT,
+        step: 0.05,
+    },
+    Band {
+        part: FRIEZE,
+        rise: FRIEZE_FOOT..FRIEZE_FOOT + FRIEZE_DEPTH,
+        step: 0.05,
+    },
+];
+
+/// Of a band's height, less under a stair is left bare.
+const BAND_LEAST: f64 = 0.3;
 
 /// Metres every other bay stands proud, so two that lap do not flicker.
 const PROUD: f64 = 0.0005;
@@ -221,9 +234,10 @@ const PROUD: f64 = 0.0005;
 fn lapped(from: f64, to: f64, step: f64) -> impl Iterator<Item = (f64, f64)> {
     let long = to - from;
     let count = (long / BAY).ceil().max(1.0);
-    let wide = match count > 1.0 {
-        true => (long / count / step).ceil() * step,
-        false => long,
+    let wide = if count > 1.0 {
+        (long / count / step).ceil() * step
+    } else {
+        long
     };
     let pitch = (long - wide) / (count - 1.0).max(1.0);
     (0..count as i32).map(move |index| {
@@ -313,30 +327,36 @@ impl Work<'_> {
         faces
     }
 
-    /// Broken by panes alone: it is thinner than whatever else stands at the wall.
-    fn band(&mut self, room: usize, band: &Band, glass: &[Pane]) {
-        let (foot, high) = (band.rise.start, band.rise.end - band.rise.start);
+    fn tile(&mut self, room: usize, bands: &[Band], glass: &[Pane]) {
         for wall in self.tiled(room) {
-            let bare = unglazed(&wall, band.rise.clone(), glass).into_iter();
-            let bays = bare.flat_map(|(from, to)| lapped(from, to, band.step).enumerate());
-            for (index, (a, b)) in bays {
-                let along = (a + b) * 0.5;
-                let deep = high.min(self.head_over(&wall, along) - foot);
-                if deep < 0.1 {
-                    continue;
-                }
-                let off = if index % 2 == 0 { 0.0 } else { PROUD };
-                self.put(
-                    band.part,
-                    room,
-                    wall.at(along, foot, off),
-                    wall.right(),
-                    wall.normal(),
-                    GVec3::new((b - a) as f32, 1.0, (deep / high) as f32),
-                    foot > HEADROOM,
-                    None,
-                );
+            for band in bands {
+                self.band(&wall, band, glass);
             }
+        }
+    }
+
+    /// Broken by panes alone: it is thinner than whatever else stands at the wall.
+    fn band(&mut self, wall: &Wall, band: &Band, glass: &[Pane]) {
+        let (foot, high) = (band.rise.start, band.rise.end - band.rise.start);
+        let bare = unglazed(wall, band.rise.clone(), glass).into_iter();
+        let bays = bare.flat_map(|(from, to)| lapped(from, to, band.step).enumerate());
+        for (index, (a, b)) in bays {
+            let along = (a + b) * 0.5;
+            let deep = high.min(self.head_over(wall, along) - foot);
+            if deep < high * BAND_LEAST {
+                continue;
+            }
+            let off = if index % 2 == 0 { 0.0 } else { PROUD };
+            self.put(
+                band.part,
+                wall.room,
+                wall.at(along, foot, off),
+                wall.right(),
+                wall.normal(),
+                GVec3::new((b - a) as f32, 1.0, (deep / high) as f32),
+                foot > HEADROOM,
+                None,
+            );
         }
     }
 
@@ -345,7 +365,7 @@ impl Work<'_> {
         for pool in pools(&mut self.walls, &layout.rooms[room]) {
             self.pool(room, pool);
         }
-        self.band(room, &COURSES, glass);
+        self.tile(room, &COURSES, glass);
         let mut longest: Option<Wall> = None;
         for wall in self.walls.of(room) {
             if self.clear(
@@ -445,8 +465,7 @@ impl Work<'_> {
     }
 
     fn turkish(&mut self, room: usize, glass: &[Pane]) {
-        self.band(room, &DADOES, glass);
-        self.band(room, &FRIEZES, glass);
+        self.tile(room, &MOORISH, glass);
         for wall in self.tiled(room) {
             if self.outdoors_beyond(&wall) {
                 continue;
@@ -667,7 +686,7 @@ impl Work<'_> {
                 buckets = Some(*wall);
             }
         }
-        self.band(room, &COURSES, glass);
+        self.tile(room, &COURSES, glass);
         for wall in &around {
             let mut start = wall.from + 0.2;
             if Some(*wall) == buckets && self.hang_buckets(wall, wall.from + 0.55, glass) {

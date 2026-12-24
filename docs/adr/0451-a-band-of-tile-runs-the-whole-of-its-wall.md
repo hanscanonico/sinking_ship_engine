@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-24)
 
-Summary: The Titanic's last odd rooms, found on a walk through sixty of them: a band of tile (dado, frieze, course) runs behind whatever stands at its wall and onto the faces of casings (`RoomWalls::cased`), its bays of few widths and lapped so they are drawn in few calls; a seam's blend ends at the seam across the room, so no line crosses the galley's deckhead; two cabins on D deck are parted where bulkhead O steps her floor; and no railing indoors stands 0.40 to 0.45 m from a wall, where a body thrown over it was held with its eye in the wall
+Summary: The Titanic's last odd rooms, found on a walk through sixty of them: a band of tile (dado, frieze, skirting, course) runs behind whatever stands at its wall, up to under the windows' frames and onto the faces of casings (`RoomWalls::cased`), its bays of few widths and lapped so they are drawn in few calls; a seam's blend ends at the seam across the room, so no line crosses the galley's deckhead; two cabins on D deck are parted where bulkhead O steps her floor; and no railing indoors stands 0.40 to 0.45 m from a wall, where a body thrown over it was held with its eye in the wall
 
 Changes: revises 0153 (how far a seam's blend reaches), extends 0412 (two cabins parted, railings by a wall)
 
@@ -23,8 +23,11 @@ by one, from a player's eye.
 
 ## Decision
 
-- **A band is broken by panes alone.** It is thinner than whatever else stands at a wall, and goes behind it. It is
-  laid on `RoomWalls::of` and on `RoomWalls::cased`: the faces along a room's sides of solids too thick to be walls.
+- **A band is broken by panes alone**, and ends 5 cm past the glass, under the frame. It is thinner than whatever else
+  stands at a wall, and goes behind it. It is laid on `RoomWalls::of` and on `RoomWalls::cased`: the faces along a
+  room's sides of solids too thick to be walls.
+- **A galley's blue skirting and the course at 1.21 m are two parts** (`tile_skirting`, `tile_course`). In one, a small
+  ship's low windows broke both, and left dashes of blue between them.
 - **Its bays are of few widths.** Every width is a mesh and a draw call of its own, and she had 18 left of 2,000. A
   bay's width goes up in steps (5 cm; the plain course's is always 1.2 m), and each laps the next, every other one half
   a millimetre proud.
@@ -37,8 +40,8 @@ by one, from a player's eye.
 
 ## Consequences
 
-- She is drawn in 1,976 instanced batches, 6 fewer than before, with more tiles.
-- Five other ships' galleys gain the tiles they lacked, and their drawn snapshots change; the walk graph changes on the
-  Titanic alone. Older replays aboard her play out otherwise.
+- She is drawn in 1,977 instanced batches, 5 fewer than before, with more tiles.
+- Five other ships' galleys gain the tiles they lacked (the barque's had none), and their drawn snapshots change; the
+  walk graph changes on the Titanic alone. Older replays aboard her play out otherwise.
 - The room check finds nothing in her 2,303 rooms; her contacts stay at 226.
 - Not seen by the owner.

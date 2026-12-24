@@ -20,6 +20,9 @@ use std::sync::Arc;
 pub(crate) const FITTING_OUT: f64 = 0.15;
 pub(crate) const GLASS_CLEAR: f64 = 0.15;
 
+/// Metres past a pane's edge where its frame still hides what ends there.
+const UNDER_FRAME: f64 = 0.05;
+
 /// How far a stair keeps clear what is set beside it.
 pub(crate) const BESIDE: f64 = 0.5;
 pub(crate) const BODY_REACH: f64 = 0.4;
@@ -149,39 +152,39 @@ pub fn glass(
     panes
 }
 
-/// Where along a wall its panes are at those heights, each with a margin either side.
+/// Where along a wall its panes are at those heights, each with a margin beside it and over it.
 fn glazed<'g>(
     wall: &Wall,
     rise: Range<f64>,
     glass: &'g [Pane],
-    margin: f64,
+    (beside, over): (f64, f64),
 ) -> impl Iterator<Item = (f64, f64)> + 'g {
     let side = wall.side;
     let (low, high) = (wall.floor + rise.start, wall.floor + rise.end);
     let at_height = move |pane: &&Pane| {
-        let half = pane.high * 0.5 + GLASS_CLEAR;
+        let half = pane.high * 0.5 + over;
         pane.side == side && pane.centre.y - half < high && pane.centre.y + half > low
     };
     glass.iter().filter(at_height).map(move |pane| {
-        let reach = pane.wide * 0.5 + margin;
+        let reach = pane.wide * 0.5 + beside;
         (pane.along - reach, pane.along + reach)
     })
 }
 
-/// What its panes leave of a wall at those heights.
+/// What its panes leave of a wall at those heights, up to under their frames.
 pub(crate) fn unglazed(wall: &Wall, rise: Range<f64>, glass: &[Pane]) -> Vec<(f64, f64)> {
-    let mut panes: Vec<(f64, f64)> = glazed(wall, rise, glass, GLASS_CLEAR).collect();
+    let mut panes: Vec<(f64, f64)> =
+        glazed(wall, rise, glass, (UNDER_FRAME, UNDER_FRAME)).collect();
     panes.sort_by(|a, b| a.0.total_cmp(&b.0));
+    panes.push((wall.to, wall.to));
     let mut free = Vec::new();
     let mut from = wall.from;
     for (low, high) in panes {
-        if low > from {
-            free.push((from, low.min(wall.to)));
+        let to = low.min(wall.to);
+        if to > from {
+            free.push((from, to));
         }
         from = from.max(high);
-    }
-    if wall.to > from {
-        free.push((from, wall.to));
     }
     free
 }
@@ -318,7 +321,8 @@ impl<'s> WallDresser<'s> {
         but: &dyn Fn(&sim::ship_blocker::ShipBlocker) -> bool,
     ) -> bool {
         let (a, b, low, high) = (along.start, along.end, rise.start, rise.end);
-        if glazed(wall, rise, glass, margin).any(|(from, to)| b > from && a < to) {
+        let mut panes = glazed(wall, rise, glass, (margin, GLASS_CLEAR));
+        if panes.any(|(from, to)| b > from && a < to) {
             return false;
         }
         let strip = wall.rect(a, b, 0.0, FITTING_OUT);

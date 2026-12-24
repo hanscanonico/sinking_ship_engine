@@ -16470,7 +16470,7 @@
   },
   "service": {
    "file": "models/service.glb",
-   "bytes": 6031168,
+   "bytes": 6032388,
    "source": "art/models/service/service.blend (tools/models/service.py)",
    "nodes": [
     "bath_lantern.Brass",
@@ -16529,6 +16529,8 @@
     "pool_water",
     "tile_course.Faience",
     "tile_course",
+    "tile_skirting.Faience",
+    "tile_skirting",
     "voice_pipe.Brass",
     "voice_pipe",
     "wall_bars.Iron",
@@ -17378,7 +17380,7 @@
      "node": "tile_course.Faience",
      "mesh": "tile_course.Faience",
      "parent": "tile_course",
-     "triangles": 56,
+     "triangles": 36,
      "materials": [
       "Faience"
      ],
@@ -17390,7 +17392,28 @@
       ],
       [
        0.5,
-       1.29,
+       0.08,
+       0.006
+      ]
+     ]
+    },
+    {
+     "node": "tile_skirting.Faience",
+     "mesh": "tile_skirting.Faience",
+     "parent": "tile_skirting",
+     "triangles": 20,
+     "materials": [
+      "Faience"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.0,
+       0.0
+      ],
+      [
+       0.5,
+       0.15,
        0.006
       ]
      ]
@@ -29708,7 +29731,7 @@
    "files": [
     "textures/fittings_wear/wear.png"
    ],
-   "bytes": 8599766
+   "bytes": 8608398
   },
   "floor_tile": {
    "files": [

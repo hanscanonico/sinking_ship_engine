@@ -53,7 +53,12 @@ fn the_turkish_baths_tiles_stay_behind_its_couches() {
 /// A casing's corner 7 cm into the hot room left a metre of its wall without tiles.
 #[test]
 fn a_band_of_tile_runs_the_whole_of_its_wall() {
-    let layout = common::ship("titanic");
+    let runs: usize = common::FLEET.into_iter().map(runs_tiled).sum();
+    assert!(runs > 40, "{runs} walls tiled");
+}
+
+fn runs_tiled(ship: &str) -> usize {
+    let layout = common::ship(ship);
     let placed = placements(&layout);
     let survey = Survey::new(&layout);
     let indoors = ship_drawing::indoors(&layout);
@@ -63,9 +68,10 @@ fn a_band_of_tile_runs_the_whole_of_its_wall() {
     let panes = survey.panes(sorting);
     let mut walls = survey.walls();
     let mut runs = 0;
-    for part in [service::DADO, service::COURSE] {
+    for part in [service::DADO, "frieze", service::SKIRTING, service::COURSE] {
         let bands: Vec<&Placed> = placed.iter().filter(|each| each.part == part).collect();
         let tiled: BTreeSet<usize> = bands.iter().map(|band| band.room).collect();
+        let mut on_walls = 0;
         let faces: Vec<_> = tiled
             .into_iter()
             .flat_map(|room| [walls.of(room), walls.cased(room)].concat())
@@ -83,12 +89,13 @@ fn a_band_of_tile_runs_the_whole_of_its_wall() {
                 on.then_some((along - half, along + half))
             };
             let mut laid: Vec<(f64, f64)> = bands.iter().filter_map(bay).collect();
+            on_walls += laid.len();
             laid.sort_by(|a, b| a.0.total_cmp(&b.0));
             let (mut bare, mut reached) = (0.0, wall.from);
             for (from, to) in laid {
                 assert!(
                     from > wall.from - 1e-3 && to < wall.to + 1e-3,
-                    "past its ends"
+                    "{ship}: {part} past the ends of {wall:?}"
                 );
                 bare += (from - reached).max(0.0);
                 reached = reached.max(to);
@@ -101,12 +108,13 @@ fn a_band_of_tile_runs_the_whole_of_its_wall() {
             let name = &layout.rooms[room].name;
             assert!(
                 bare < glass + 0.01,
-                "{name}: {bare} m without {part} on {wall:?}"
+                "{ship}, {name}: {bare} m without {part} on {wall:?}"
             );
             runs += 1;
         }
+        assert_eq!(on_walls, bands.len(), "{ship}: {part} laid off her walls");
     }
-    assert!(runs > 40, "{runs} walls tiled");
+    runs
 }
 
 #[test]
