@@ -37,7 +37,7 @@ through every other way inside one triangle.
 - A match holds three more pictures of 2048 (BC7 and BC5, 17 MB on the GPU), freed with it.
 - A lit pixel of a match's ice reads three textures twice, as the film's does: with a berg over some
   two fifths of a frame of 1920x1080 her drawn things take 1.31 ms of an RTX 5070 laptop's GPU where
-  they took 1.04 (`ice_shots frames=190 only=berg_fills`, three runs each in turn, 1 % apart; other
+  they took 1.04 (`ice_shots frames=190 only=berg_fills`, three runs each in turn, 0.99 to 1.08 against 1.30 to 1.32; other
   sessions were open on the machine).
 - `examples/ice_shots.rs` draws any of the three bergs (`berg=`), near and far, and `plain` without
   the picture, to hold the two side by side.
