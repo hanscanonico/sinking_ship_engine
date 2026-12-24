@@ -18,11 +18,22 @@ pub(crate) struct Targets {
     pub velocity_view: wgpu::TextureView,
     /// Cover of the transparent pass and sprites: where TAA keeps little history.
     pub reactive_view: wgpu::TextureView,
+    /// The depth with simulated water's nearest faces in it; none till any is drawn.
+    pub front_depth_view: Option<wgpu::TextureView>,
 }
 
 impl Targets {
     pub fn copy_depth(&self, enc: &mut wgpu::CommandEncoder) {
         copy_whole(enc, &self.depth_view, &self.scene_depth_view);
+    }
+
+    pub fn hold_front(&mut self, device: &wgpu::Device) {
+        let size = self.depth_view.texture().size();
+        let usage = wgpu::TextureUsages::COPY_DST
+            | wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::TEXTURE_BINDING;
+        self.front_depth_view
+            .get_or_insert_with(|| target(device, "front depth", size, DEPTH_FORMAT, usage));
     }
 
     pub fn before_sea<'a>(&'a self, sampler: &'a wgpu::Sampler) -> crate::ocean::SceneViews<'a> {
@@ -39,25 +50,12 @@ impl Targets {
     }
 
     pub fn new(device: &wgpu::Device, w: u32, h: u32) -> Self {
-        let make = |label, format, usage| {
-            device
-                .create_texture(&wgpu::TextureDescriptor {
-                    label: Some(label),
-                    size: wgpu::Extent3d {
-                        width: w,
-                        height: h,
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format,
-                    usage,
-                    view_formats: &[],
-                    texture_binding_view_dimension: None,
-                })
-                .create_view(&Default::default())
+        let size = wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
         };
+        let make = |label, format, usage| target(device, label, size, format, usage);
         let rt = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
         let copy = wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING;
         Self {
@@ -69,11 +67,38 @@ impl Targets {
             scene_color_view: make("scene colour", HDR_FORMAT, copy),
             velocity_view: make("velocity", crate::taa::VELOCITY_FORMAT, rt),
             reactive_view: make("reactive", crate::taa::REACTIVE_FORMAT, rt),
+            front_depth_view: None,
         }
     }
 }
 
-fn copy_whole(enc: &mut wgpu::CommandEncoder, from: &wgpu::TextureView, to: &wgpu::TextureView) {
+pub(crate) fn target(
+    device: &wgpu::Device,
+    label: &str,
+    size: wgpu::Extent3d,
+    format: wgpu::TextureFormat,
+    usage: wgpu::TextureUsages,
+) -> wgpu::TextureView {
+    device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        })
+        .create_view(&Default::default())
+}
+
+pub(crate) fn copy_whole(
+    enc: &mut wgpu::CommandEncoder,
+    from: &wgpu::TextureView,
+    to: &wgpu::TextureView,
+) {
     let (source, dest) = (from.texture(), to.texture());
     enc.copy_texture_to_texture(source.as_image_copy(), dest.as_image_copy(), source.size());
 }

@@ -1,5 +1,6 @@
-//! TAA (ADR 0037): Halton jitter, motion vectors, YCoCg clipping, then CAS, motion blur and DoF.
+//! TAA (ADR 0037): Halton jitter, motion vectors, YCoCg clipping, then CAS.
 
+use crate::shutter;
 use bytemuck::{Pod, Zeroable};
 #[cfg(test)]
 use glam::Vec3;
@@ -36,8 +37,8 @@ pub const NO_VELOCITY: f32 = 30000.0;
 /// Motion since the last frame in UV: where it was minus where it is.
 pub const VELOCITY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 
-/// How much of each pixel the see-through pass and sprites cover.
-pub const REACTIVE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
+/// How much of each pixel the see-through pass and sprites cover, and what tells its own motion.
+pub const REACTIVE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg8Unorm;
 
 /// The radical inverse of `index` in `base`, in [0, 1).
 pub fn halton(mut index: u32, base: u32) -> f32 {
@@ -97,21 +98,20 @@ pub(crate) struct TaaU {
     pub screen: [f32; 4],
     /// x history kept, y a sea pixel's, z the reactive drop, w a moving pixel's.
     pub blend: [f32; 4],
-    /// x sharpen, y shutter (0 off), z focus m (0 no DoF), w widest out-of-focus blur px.
+    /// x sharpen; of the shutter: y its share, z a tile's side and w the longest streak, px.
     pub finish: [f32; 4],
     /// x 1 with the sea, y clip sigma, z motion (px) of least history, w near plane (m).
     pub flags: [f32; 4],
 }
 
-/// Motion blur and depth of field are off unless set (ADR 0037).
+/// Motion blur and the lens are off unless set (ADR 0037, 0368).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PostFx {
     pub sharpen: f32,
     /// Shutter as a share of the frame's motion (0.5 a 180 degree shutter); 0 off; TAA only.
     pub motion_blur: f32,
-    /// Metres from the eye; the furthest out of focus blurred `dof_blur_px`; TAA only.
-    pub focus: Option<f32>,
-    pub dof_blur_px: f32,
+    /// A film's depth of field; none, all is sharp.
+    pub lens: Option<crate::Lens>,
     /// In the tonemap, a share of the pixel's light.
     pub grain: f32,
 }
@@ -123,8 +123,7 @@ impl Default for PostFx {
         PostFx {
             sharpen: SHARPEN,
             motion_blur: 0.0,
-            focus: None,
-            dof_blur_px: 8.0,
+            lens: None,
             grain: GRAIN,
         }
     }
@@ -172,23 +171,13 @@ impl Taa {
     pub fn new(device: &wgpu::Device, inputs: &TaaInputs, w: u32, h: u32) -> Self {
         let frag = wgpu::ShaderStages::FRAGMENT;
         let float = |binding| crate::texture_entry(binding, wgpu::TextureViewDimension::D2);
-        let depth = |binding| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: frag,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Depth,
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        };
         let resolve_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("taa resolve"),
             entries: &[
                 float(0),
                 float(1),
-                depth(2),
-                depth(3),
+                crate::depth_entry(2),
+                crate::depth_entry(3),
                 float(4),
                 float(5),
                 crate::sampler_entry(6, wgpu::SamplerBindingType::Filtering),
@@ -198,14 +187,7 @@ impl Taa {
         });
         let finish_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("taa finish"),
-            entries: &[
-                float(0),
-                depth(1),
-                depth(2),
-                float(3),
-                crate::sampler_entry(4, wgpu::SamplerBindingType::Filtering),
-                crate::uniform_entry(5, frag),
-            ],
+            entries: &[float(0), crate::uniform_entry(1, frag)],
         });
         let resolve_module = crate::shader(device, "taa resolve", "taa");
         let finish_module = crate::shader(device, "taa finish", "taa_finish");
@@ -331,20 +313,17 @@ impl Taa {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("taa finish"),
                 layout: finish_layout,
-                entries: &[
-                    entry(0, view(read)),
-                    entry(1, view(inputs.depth)),
-                    entry(2, view(inputs.scene_depth)),
-                    entry(3, view(inputs.velocity)),
-                    entry(4, wgpu::BindingResource::Sampler(inputs.sampler)),
-                    entry(5, params.as_entire_binding()),
-                ],
+                entries: &[entry(0, view(read)), entry(1, params.as_entire_binding())],
             })
         };
         // Writing history 0 reads history 1, and the other way round.
         let resolve_groups = [resolve_group(&history[1]), resolve_group(&history[0])];
         let finish_groups = [finish_group(&history[0]), finish_group(&history[1])];
         (history, resolve_groups, finish_groups)
+    }
+
+    pub fn params(&self) -> &wgpu::Buffer {
+        &self.params
     }
 
     pub fn write(&self, queue: &wgpu::Queue, f: &TaaFrame, fx: &PostFx, size: (u32, u32)) {
@@ -364,8 +343,8 @@ impl Taa {
             finish: [
                 fx.sharpen.clamp(0.0, 1.0),
                 fx.motion_blur.max(0.0),
-                fx.focus.unwrap_or(0.0).max(0.0),
-                fx.dof_blur_px.max(0.0),
+                shutter::tile(size.1) as f32,
+                shutter::LONGEST * h,
             ],
             flags: [
                 if f.sea { 1.0 } else { 0.0 },

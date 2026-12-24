@@ -90,12 +90,17 @@ const SEA_IOR: f32 = 1.333;
 // The bent view is followed this far under the face, metres.
 const BEND_REACH: f32 = 3.0;
 const MIRROR_STEPS: u32 = 48u;
-// Share of the slopes lost to the pixel that its one mirrored ray is thrown by.
+// How thick a thing under 5 m from the eye is taken for, a share of that: a flower, not a pillar.
+const MIRROR_CLOSE: f32 = 0.06;
+// Share of the slopes lost to the pixel that its one mirrored ray is thrown by; a film throws more.
 const MIRROR_THROWN: f32 = 0.18;
+const FILMED_RAYS: u32 = 4u;
 // Her side where the screen does not show it: dark paint.
 const HULL_PAINT: f32 = 0.06;
 // Radians the sky is blurred by in the sea, at least: facet by facet its clouds break into flecks.
 const SKY_BLURRED: f32 = 0.3;
+// A film's key is no moon: this share of the glitter it would lay on the sea.
+const FILMED_GLITTER: f32 = 0.008;
 // The most her lights are drawn over their mean along her, where they crowd.
 const PORTS_MOST: f32 = 5.0;
 // A thin broken line where the face meets what stands in it, metres.
@@ -104,6 +109,9 @@ const CONTACT_FOAM: f32 = 0.4;
 // Metres of wash about what stands in the sea: ice, a boat, wreckage.
 const WASH: f32 = 2.8;
 const WASH_FOAM: f32 = 0.8;
+// The sea's significant heights (m) up to which it hardly slaps at it, and from which all it can.
+const WASH_NONE: f32 = 0.1;
+const WASH_WHOLE: f32 = 0.55;
 // Metres a side of the foam's picture, its finer bubbles', and its texels.
 const FOAM_TILE: f32 = 7.0;
 const FOAM_FINE_TILE: f32 = 2.3;
@@ -156,6 +164,7 @@ fn vs(@location(0) local: vec2<f32>) -> VsOut {
     // Snap the grid's centre to 1 m so far vertices do not swim as the camera moves.
     let centre = floor(cam.xz);
     let xz = centre + local;
+    let water = xz - sea_contact.stream.xy;
     let dist = length(local);
     let fade = 1.0 - smoothstep(ocean.params.y, ocean.params.z, dist);
     var pos = vec3<f32>(xz.x, ocean.params.x, xz.y);
@@ -164,14 +173,14 @@ fn vs(@location(0) local: vec2<f32>) -> VsOut {
         let foot = 0.04 * dist + 0.1;
         var d = vec3<f32>(0.0);
         for (var c = 0u; c < 3u; c = c + 1u) {
-            d += textureSampleLevel(cascade_disp, cascade_sampler, cascade_uv(xz, c), i32(c), cascade_mip(foot, c)).xyz;
+            d += textureSampleLevel(cascade_disp, cascade_sampler, cascade_uv(water, c), i32(c), cascade_mip(foot, c)).xyz;
         }
         pos += d * fade;
-        pos.y += wakes_at(xz, foot).x;
+        pos.y += wakes_at(water, foot).x;
     }
     var o: VsOut;
     o.world = pos;
-    o.rest = xz;
+    o.rest = water;
     o.clip = g.view_proj * vec4<f32>(pos, 1.0);
     return o;
 }
@@ -194,7 +203,7 @@ struct Through {
 // The sun gathered by the ripples over a point `sunk` metres down, about 1.
 fn caustic(p: vec3<f32>, sunk: f32, foot: f32) -> f32 {
     let l = g.sun_dir.xyz;
-    let at = p.xz + l.xz / max(l.y, 0.25) * (0.75 * sunk);
+    let at = p.xz - sea_contact.stream.xy + l.xz / max(l.y, 0.25) * (0.75 * sunk);
     let e = max(0.06 + 0.05 * sunk, foot);
     let x = vec2<f32>(e, 0.0);
     let z = vec2<f32>(0.0, e);
@@ -304,7 +313,8 @@ fn screen_mirrored(p: vec3<f32>, r: vec3<f32>, dist: f32, lost: f32) -> vec4<f32
     if (start.w < 0.5 || to.w < 0.5) { return vec4<f32>(0.0); }
     let hit = ss_trace(start.xyz, to.xyz - start.xyz, 0, MIRROR_STEPS, 1e30);
     if (hit.w < 0.5) { return vec4<f32>(0.0); }
-    let met = ss_hit(hit.xyz, start.xy, 2.0 * (ss.ssr.x + ss.ssr.y * ss_view_depth(hit.z)));
+    let depth = ss_view_depth(hit.z);
+    let met = ss_hit(hit.xyz, start.xy, min(2.0 * (ss.ssr.x + ss.ssr.y * depth), MIRROR_CLOSE * depth));
     if (met.w <= 0.0 || met.y < p.y - 0.1) { return vec4<f32>(0.0); }
     // Drawn out up and down as the lost slopes smear it, a glint held to its neighbours' light.
     let step = vec2<f32>(0.0, clamp(0.05 * sqrt(lost), 1.5 * g.screen.w, 0.02));
@@ -316,10 +326,10 @@ fn screen_mirrored(p: vec3<f32>, r: vec3<f32>, dist: f32, lost: f32) -> vec4<f32
     return vec4<f32>(sum.rgb / (sum.a * pre_exposure()), met.w);
 }
 
-// The normal leant by one of the slopes the pixel lost, another each frame.
-fn thrown(n: vec3<f32>, lost: f32, frag: vec2<f32>) -> vec3<f32> {
-    let turn = shadow_turn(frag);
-    let far = fract(shadow_turn(frag + vec2<f32>(29.0, 43.0)) / 6.2831853);
+// The normal leant by the k-th of the slopes the pixel lost, another each frame.
+fn thrown(n: vec3<f32>, lost: f32, frag: vec2<f32>, k: u32) -> vec3<f32> {
+    let turn = shadow_turn(frag) + 2.3999632 * f32(k);
+    let far = fract(shadow_turn(frag + vec2<f32>(29.0, 43.0)) / 6.2831853 + 0.618034 * f32(k));
     let lean = min(sqrt(-lost * log(max(1.0 - far, 0.02))), 0.5) * MIRROR_THROWN;
     return normalize(vec3<f32>(n.x + cos(turn) * lean * n.y, n.y, n.z + sin(turn) * lean * n.y));
 }
@@ -405,14 +415,18 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     var reflection = sky_with_clouds_rough(normalize(r), max(alpha, SKY_BLURRED));
     var ports = 1.0;
     if (drawn) {
-        var ray = reflect(-v, thrown(n, lost, i.clip.xy));
-        ray.y = abs(ray.y) + 0.01;
-        ray = normalize(ray);
         let side = hull_mirrored(i.world, normalize(r), lost);
         reflection = mix(reflection, side.light, side.within);
         ports = side.ports;
-        let screen = screen_mirrored(i.world, ray, dist, lost);
-        reflection = mix(reflection, screen.rgb, screen.a);
+        let rays = select(1u, FILMED_RAYS, air.eye.w > 0.5);
+        var seen = vec4<f32>(0.0);
+        for (var k = 0u; k < rays; k = k + 1u) {
+            var ray = reflect(-v, thrown(n, lost, i.clip.xy, k));
+            ray.y = abs(ray.y) + 0.01;
+            let screen = screen_mirrored(i.world, normalize(ray), dist, lost);
+            seen += vec4<f32>(screen.rgb * screen.a, screen.a) / f32(rays);
+        }
+        reflection = reflection * (1.0 - seen.a) + seen.rgb;
     }
 
     // The deep colour lit from under, turning to the scatter colour grazing.
@@ -432,7 +446,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     body += ocean.shallow.rgb * sky_irr / PI * (0.15 * through);
 
     // Foam lying, breaking, thrown up by what moves in the sea; water full of air glows under it.
-    let lying = patch_foam(i.rest);
+    let lying = patch_foam(i.rest + sea_contact.stream.xy, i.rest);
     let breaking = clamp(folds, 0.0, 1.0) * ocean.shallow.w;
     var line = 0.0;
     if (drawn) {
@@ -449,8 +463,10 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
             let hers = hull_local(i.world);
             let ends = sea_contact.ends;
             let by_her = hull_given() && hers.x > ends.x - 8.0 && hers.x < ends.y + 8.0 && abs(hers.z) < hull_section(hers.x).x + 8.0;
-            let wash = (1.0 - smoothstep(0.1, 1.0, off / (WASH * laps + 0.5 * foot))) * mix(0.35, 1.0, torn);
-            line = max(line, select(wash, 0.0, by_her) * WASH_FOAM * (1.0 - smoothstep(350.0, 900.0, dist)));
+            let slaps = smoothstep(WASH_NONE, WASH_WHOLE, ocean.wind.z);
+            let reach = WASH * mix(0.12, 1.0, slaps) * laps + 0.5 * foot;
+            let wash = (1.0 - smoothstep(0.1, 1.0, off / reach)) * mix(0.35, 1.0, torn);
+            line = max(line, select(wash, 0.0, by_her) * (WASH_FOAM * mix(0.3, 1.0, slaps)) * (1.0 - smoothstep(350.0, 900.0, dist)));
         }
         let seen = seen_through(i.world, v, n, uv, dist, foot, sun);
         body = mix(seen.light, body, seen.veil);
@@ -470,7 +486,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2_sun) + a2_sun) + nv * sqrt(nl * nl * (1.0 - a2_sun) + a2_sun) + 1e-5);
     let f_sun = 0.02 + 0.98 * pow(saturate(1.0 - dot(v, hv)), 5.0);
 
-    var col = mix(body, reflection, fresnel) + g.sun_color.rgb * (ggx * vis * f_sun * nl * sun);
+    let glitter = ggx * vis * f_sun * nl * sun * mix(1.0, FILMED_GLITTER, air.eye.w);
+    var col = mix(body, reflection, fresnel) + g.sun_color.rgb * glitter;
     // A lit ship's long glow (ADR 0042).
     if (glow_on()) {
         col += sea_glow(i.world, n, v, alpha, tint, fresnel, ports);
@@ -509,6 +526,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
 
 const SEA_GLOW_BODY: f32 = 0.35;
 const SEA_GLOW_GLINT: f32 = 0.3;
+// Shares of its length over which a film's fades out at each end.
+const GLOW_TAPERS: f32 = 0.3;
 
 // The long glow's light out of the water and its glitter (Karis's tube light, ADR 0042).
 fn sea_glow(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, alpha: f32, tint: vec3<f32>, fresnel: f32, ports: f32) -> vec3<f32> {
@@ -545,7 +564,9 @@ fn sea_glow(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, alpha: f32, tint: vec3<f32
     let s2 = alpha * alpha;
     let vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - s2) + s2) + nv * sqrt(nl * nl * (1.0 - s2) + s2) + 1e-5);
     let f = 0.02 + 0.98 * pow(saturate(1.0 - vh), 5.0);
-    let candela = air.glow_light.rgb * len;
+    // A film sees it from the water, where a line cut short would end in a wall of light.
+    let ends = smoothstep(0.0, GLOW_TAPERS, t) * (1.0 - smoothstep(1.0 - GLOW_TAPERS, 1.0, t));
+    let candela = air.glow_light.rgb * (len * mix(1.0, ends, air.eye.w));
     return body + candela * (ggx * norm * vis * f * nl / d2 * SEA_GLOW_GLINT * ports);
 }
 
@@ -559,6 +580,10 @@ const RISE_SHARE: f32 = 0.5;
 const SKIRT_PALE: f32 = 0.8;
 const SKIRT_FLOW: f32 = 0.5;
 const SKIRT_FLOW_PERIOD: f32 = 4.0;
+// Under way: how wide it is at her stem (m), and how much wider for each metre aft.
+const SKIRT_STEM: f32 = 0.7;
+const SKIRT_OPENS: f32 = 0.14;
+const SKIRT_TONGUES: f32 = 1.7;
 const OVER_REACH: f32 = 1.5;
 const CROSSING: f32 = 0.6;
 
@@ -594,11 +619,23 @@ fn hull_skirt(p: vec3<f32>, t: f32) -> Skirt {
     let out_w = hull_to_world_dir(out_local).xz;
     let outward = out_w / max(length(out_w), 1e-4);
     let v = hull_velocity(p);
-    let push = max(-v.y, 0.0) + RISE_SHARE * max(v.y, 0.0) + max(dot(v.xz, outward), 0.0);
+    let push = max(-v.y, 0.0) + RISE_SHARE * max(v.y, 0.0) + max(dot(v.xz, outward), 0.0) + hull_meets(q);
     let churn = 1.0 - exp(-push / CHURN_SPEED);
     let rag = contact_noise(q.x * 0.21 + 0.05 * t) * 0.6 + contact_noise(q.x * 0.9 - 0.11 * t + 31.0) * 0.4;
     let width = mix(SKIRT_WIDTH, SKIRT_MOST, churn) * (1.0 - SKIRT_RAGGED + 2.0 * SKIRT_RAGGED * rag);
     var band = 1.0 - smoothstep(0.0, width, max(d, 0.0));
+    if (dot(sea_contact.stream.zw, sea_contact.stream.zw) > 1e-2) {
+        // Under way it opens aft of her stem: none lies ahead of it.
+        let aft = ends.y - q.x;
+        let opened = clamp(SKIRT_STEM + SKIRT_OPENS * aft, SKIRT_STEM, width);
+        // Torn into tongues that run by her with the water: whole, it is a shelf along her side.
+        let by = hull_local(vec3<f32>(p.x - sea_contact.stream.x, p.y, p.z - sea_contact.stream.y)).x;
+        let torn = contact_noise(by * 0.16) * 0.5 + contact_noise(by * 0.61 + 17.0) * 0.32 + contact_noise(by * 2.3 + 5.0) * 0.18;
+        let tongue = opened * mix(1.0, SKIRT_TONGUES * torn, smoothstep(4.0, 30.0, aft));
+        band = 1.0 - smoothstep(0.25 * tongue, tongue, max(d, 0.0));
+        band *= mix(1.0, smoothstep(0.22, 0.62, torn), smoothstep(4.0, 30.0, aft) * 0.75);
+        band *= smoothstep(-0.6, 0.8, aft) * smoothstep(sea_contact.told.x - 8.0, sea_contact.told.x + 0.1, aft + 0.1);
+    }
     // Where her sheer is under the sea (it closes over her deck), and where her keel is out of it.
     let over = q.y - section.y;
     let drowned = 1.0 - smoothstep(0.0, OVER_REACH * (1.0 + 2.0 * churn), over);
@@ -616,8 +653,8 @@ const PATCH_ROUND: f32 = 3.0;
 // How far in from its rim a lying patch fades in, as a share of its reach.
 const PATCH_FADE: f32 = 0.45;
 
-// Surface (x) and deep (y).
-fn patch_foam(p: vec2<f32>) -> vec2<f32> {
+// Surface (x) and deep (y); `water` the same place in the water, which may stream by.
+fn patch_foam(p: vec2<f32>, water: vec2<f32>) -> vec2<f32> {
     var out = vec2<f32>(0.0);
     let count = u32(ocean.patch_count.x);
     for (var k = 0u; k < count; k = k + 1u) {
@@ -630,8 +667,8 @@ fn patch_foam(p: vec2<f32>) -> vec2<f32> {
         // A superellipse (1 at the rectangle's edges), its rim wandering by a fifth of its reach.
         let q = local / half;
         let r = pow(pow(q.x, PATCH_ROUND) + pow(q.y, PATCH_ROUND) + 1e-6, 1.0 / PATCH_ROUND);
-        let rag = value_noise(p * 0.9 + f.middle_along.xy) * 0.6
-            + value_noise(p * 2.3 + vec2<f32>(5.2, 1.3)) * 0.4;
+        let rag = value_noise(water * 0.9 + f.middle_along.xy) * 0.6
+            + value_noise(water * 2.3 + vec2<f32>(5.2, 1.3)) * 0.4;
         let reach = 0.8 + 0.2 * rag;
         let inside = 1.0 - smoothstep(reach - PATCH_FADE, reach, r);
         out = max(out, f.size_strength.zw * inside);

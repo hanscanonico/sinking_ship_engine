@@ -494,6 +494,10 @@ What beaten, deep water in her is cloudy with all through, hiding the floor and 
 it calms.
 _Avoid_: milk (the pale water right under foam), silt (in fouled water), murk
 
+**Silt**:
+Flakes that hang in her water and catch a lamp, seen by an eye within it: the film's only.
+_Avoid_: dust, motes, murk (what any water clouds by)
+
 **Pour**:
 Water falling through an opening from a higher space to a lower.
 _Avoid_: waterfall, leak, stream
@@ -752,7 +756,48 @@ _Avoid_: script, timeline, storyboard
 
 **Cast**:
 The seats a shot puts on their marks and walks; every other seat is out in it.
-_Avoid_: actors, extras, NPCs
+_Avoid_: actors, NPCs
+
+**Extra**:
+One of the intro's people whom no seat stands behind: a lookout, a bandsman, a passenger. Drawn,
+never simulated.
+_Avoid_: NPC, crowd, bot
+
+**Told flood**:
+Her water as a shot of the intro has it, how high by the second, in place of the match's own.
+_Avoid_: fake water, scripted water
+
+**Torrent**:
+A great water of the intro's, simulated ahead and played back by its shot's second.
+_Avoid_: cached fluid, fluid sim, VDB
+
+**Froth**:
+White lumps that ride a torrent's face; a _clot_ is one thrown off it with its drops.
+_Avoid_: foam particles (foam is what lies in the water's own face)
+
+**Gape**:
+How far apart a shot of the intro swings her halves about her keel, more than a match has them.
+_Avoid_: break animation, split
+
+**Shear**:
+What is torn off along a line in the intro: the ice's powder and chips, a deck's dust and splinters.
+_Avoid_: debris emitter
+
+**Glare**:
+What a light in the intro spreads about itself in the lens: cards that add light and hide nothing.
+_Avoid_: flare, halo, bloom (bloom is the whole picture's)
+
+**Serac**:
+One of the split blocks the intro's iceberg is heaped from.
+_Avoid_: chunk, rock
+
+**Lock**:
+A strip of hair laid over the head of one of the intro's people, drawn as the hairs in it.
+_Avoid_: hair card, strand
+
+**Studio**:
+The game kept open to film the intro's shots one at a time, as they are asked for.
+_Avoid_: preview, editor
 
 ### Holding the game to its word
 

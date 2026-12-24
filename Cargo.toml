@@ -79,6 +79,7 @@ wgpu = { version = "31", features = ["noop"] }
 winit = "0.30"
 pollster = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+flate2 = "1"
 gltf = { version = "1.4", default-features = false, features = ["import", "utils", "names", "KHR_materials_emissive_strength", "KHR_texture_transform", "extras"] }
 indexmap = "2"
 serde = { version = "1", features = ["derive"] }

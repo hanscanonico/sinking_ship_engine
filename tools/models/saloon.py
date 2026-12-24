@@ -97,7 +97,7 @@ def bands(radius, rise, segments=28):
 
 
 def goblet():
-    """A silver goblet: its stepped foot, its knopped stem, its bowl, hollow."""
+    """A crystal goblet: its stepped foot, its knopped stem, its bowl, hollow."""
     outline = [
         (0.0, 0.0),
         (0.033, 0.0),
@@ -114,23 +114,27 @@ def goblet():
         (0.0048, 0.059),
         (0.0046, 0.068),
         (0.012, 0.0765),
-        (0.0235, 0.088),
-        (0.0315, 0.103),
-        (0.0348, 0.12),
-        (0.0342, 0.136),
-        (0.0315, 0.15),
+        (0.0186, 0.0822),
+        (0.0243, 0.089),
+        (0.0288, 0.0968),
+        (0.032, 0.1055),
+        (0.0338, 0.1145),
+        (0.0346, 0.1235),
+        (0.0345, 0.1325),
+        (0.0335, 0.1415),
+        (0.0318, 0.15),
     ]
     return lathe(
         [
             *outline,
-            (0.0302, 0.1504),
-            (0.0328, 0.135),
-            (0.0332, 0.12),
-            (0.03, 0.104),
+            (0.0305, 0.1504),
+            (0.033, 0.135),
+            (0.0331, 0.12),
+            (0.0303, 0.104),
             (0.022, 0.09),
             (0.0, 0.0805),
         ],
-        16,
+        22,
     )
 
 
@@ -338,7 +342,7 @@ def carnation(place, size, turn_, lean):
 def table_laid(at):
     """Four covers, a cruet and a vase of carnations on a dining table's cloth."""
     owner = part("table_laid", at)
-    china, gilt, silver, linen = [], [], [], []
+    china, gilt, silver, linen, crystal = [], [], [], [], []
     for side in range(4):
         turn_ = side * 90
 
@@ -353,7 +357,7 @@ def table_laid(at):
         put(fork(-0.143), 0.0, -PLATE_OFF, silver)
         put(knife(0.139), 0.0, -PLATE_OFF, silver)
         put(spoon(0.166), 0.0, -PLATE_OFF, silver)
-        put(goblet(), 0.15, -PLATE_OFF + 0.16, silver)
+        put(goblet(), 0.15, -PLATE_OFF + 0.16, crystal)
     vase = [
         (0.0, 0.0),
         (0.0345, 0.0),
@@ -441,6 +445,7 @@ def table_laid(at):
     mesh(owner, "White", join(*china), 42.0)
     mesh(owner, "Brass", join(*gilt), 40.0)
     mesh(owner, "Silver", join(*silver), 42.0)
+    mesh(owner, "Clear", join(*crystal), 42.0)
     mesh(owner, "Linen", join(*linen, *whites), 40.0)
     mesh(owner, "Baize", join(*stems), 45.0)
     mesh(owner, "Upholstery", join(*reds), 40.0)

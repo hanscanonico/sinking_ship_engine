@@ -25,14 +25,16 @@ pub(crate) struct SkinGpu {
     pub pbr: wgpu::RenderPipeline,
     pub depth: wgpu::RenderPipeline,
     pub shadow: wgpu::RenderPipeline,
+    /// Hair's edges, blended (ADR 0447); its targets are the see-through pass's.
+    pub fringe: wgpu::RenderPipeline,
     pub palette_layout: wgpu::BindGroupLayout,
     pub palette: wgpu::Buffer,
     pub palette_capacity: u64,
     pub palette_group: wgpu::BindGroup,
     /// Last frame's, for the prepass's motion (ADR 0037).
     prev_palette: wgpu::Buffer,
-    pub meshes: Vec<crate::GpuMesh>,
-    pub triangles: Vec<u32>,
+    /// None once removed: a number is never given again.
+    meshes: Vec<Option<crate::GpuMesh>>,
     pub pending: Vec<SkinnedItem>,
     pub pending_palette: Vec<[[f32; 4]; 4]>,
     last: SkinFrame,
@@ -154,6 +156,48 @@ impl SkinGpu {
             multiview_mask: None,
             cache: None,
         });
+        let blended = |format, write_mask| {
+            Some(wgpu::ColorTargetState {
+                format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask,
+            })
+        };
+        let fringe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("hair's fringe"),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_skinned"),
+                compilation_options: Default::default(),
+                buffers: &[Some(SkinnedVertex::LAYOUT)],
+            },
+            primitive: wgpu::PrimitiveState {
+                cull_mode: Some(wgpu::Face::Back),
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: crate::DEPTH_FORMAT,
+                depth_write_enabled: Some(false),
+                // Not where the prepass drew the same strand whole.
+                depth_compare: Some(wgpu::CompareFunction::Greater),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_fringe"),
+                compilation_options: Default::default(),
+                targets: &[
+                    blended(crate::HDR_FORMAT, wgpu::ColorWrites::ALL),
+                    blended(crate::taa::REACTIVE_FORMAT, wgpu::ColorWrites::empty()),
+                    blended(crate::taa::VELOCITY_FORMAT, wgpu::ColorWrites::ALL),
+                ],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
         let smod = crate::shader(device, "shadow skinned", "skin_shadow");
         let spl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("shadow skinned"),
@@ -196,13 +240,13 @@ impl SkinGpu {
             pbr,
             depth,
             shadow,
+            fringe,
             palette_layout,
             palette,
             palette_capacity,
             palette_group,
             prev_palette,
             meshes: Vec::new(),
-            triangles: Vec::new(),
             pending: Vec::new(),
             pending_palette: Vec::new(),
             last: SkinFrame::default(),
@@ -240,31 +284,72 @@ impl SkinGpu {
         (buf, prev, group)
     }
 
+    /// Of no triangles, only its handle: nothing is held for it, or drawn.
     pub fn add_mesh(
         &mut self,
         device: &wgpu::Device,
         v: &[SkinnedVertex],
         idx: &[u32],
     ) -> SkinnedMeshHandle {
+        if idx.is_empty() {
+            self.meshes.push(None);
+            return SkinnedMeshHandle(self.meshes.len() as u32 - 1);
+        }
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("skinned vertices"),
             contents: bytemuck::cast_slice(v),
-            usage: wgpu::BufferUsages::VERTEX,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         });
         let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("skinned indices"),
             contents: bytemuck::cast_slice(idx),
             usage: wgpu::BufferUsages::INDEX,
         });
-        self.meshes.push(crate::GpuMesh {
+        self.meshes.push(Some(crate::GpuMesh {
             vertices,
             indices,
             first_index: 0,
             index_count: idx.len() as u32,
             base_vertex: 0,
-        });
-        self.triangles.push(idx.len() as u32 / 3);
+        }));
         SkinnedMeshHandle(self.meshes.len() as u32 - 1)
+    }
+
+    pub fn mesh(&self, mesh: SkinnedMeshHandle) -> Option<&crate::GpuMesh> {
+        self.meshes.get(mesh.0 as usize)?.as_ref()
+    }
+
+    pub fn remove_mesh(&mut self, mesh: SkinnedMeshHandle) {
+        if let Some(held) = self.meshes.get_mut(mesh.0 as usize) {
+            *held = None;
+        }
+        self.pending.retain(|item| item.mesh != mesh);
+    }
+
+    pub fn forget_material(&mut self, material: MaterialHandle) {
+        self.pending.retain(|item| item.material != material);
+    }
+
+    pub fn held(&self) -> usize {
+        self.meshes.iter().flatten().count()
+    }
+
+    /// As many vertices as it was made of.
+    pub fn move_vertices(
+        &self,
+        queue: &wgpu::Queue,
+        mesh: SkinnedMeshHandle,
+        vertices: &[SkinnedVertex],
+    ) {
+        let Some(mesh) = self.mesh(mesh) else {
+            return;
+        };
+        let bytes: &[u8] = bytemuck::cast_slice(vertices);
+        if bytes.len() as u64 == mesh.vertices.size() {
+            queue.write_buffer(&mesh.vertices, 0, bytes);
+        } else {
+            log::error!("a skinned mesh moved with another number of vertices");
+        }
     }
 
     pub fn forget_motion(&mut self) {

@@ -25,6 +25,9 @@ pub(crate) const SMOKE_PICTURE: &str = "baked:billows";
 /// Baked as well (`splash_picture`).
 pub(crate) const SPLASH_PICTURE: &str = "baked:splash";
 const FROTH_PICTURE: &str = "baked:froth";
+const GLOW_PICTURE: &str = "baked:glow";
+/// Pixels along a side of `glow_picture`.
+pub const GLOW_SIZE: usize = 64;
 
 /// An acceleration, sim axes (Unity's `StructureView.SmokeWind`, taken unit).
 pub(crate) const SMOKE_WIND: Vec3 = Vec3::new(-0.45, 0.1, 0.12);
@@ -61,6 +64,8 @@ pub enum SpriteLook {
     Splash,
     /// A white lump of broken water.
     Froth,
+    /// Light itself, its colour as bright as it is told, softly to nothing at its edge.
+    Glow,
 }
 
 impl SpriteLook {
@@ -78,6 +83,7 @@ impl SpriteLook {
             SpriteLook::PrintRight => PRINT_PICTURES[1],
             SpriteLook::Splash => SPLASH_PICTURE,
             SpriteLook::Froth => FROTH_PICTURE,
+            SpriteLook::Glow => GLOW_PICTURE,
             SpriteLook::Mist
             | SpriteLook::Churn
             | SpriteLook::Steam
@@ -127,9 +133,21 @@ impl SpriteLook {
             | SpriteLook::PrintLeft
             | SpriteLook::PrintRight
             | SpriteLook::Splash
-            | SpriteLook::Froth => Vec3::ZERO,
+            | SpriteLook::Froth
+            | SpriteLook::Glow => Vec3::ZERO,
         }
     }
+}
+
+/// White, its cover falling from its middle to nothing at its edge.
+pub fn glow_picture() -> Vec<[u8; 4]> {
+    let across = |at: usize| (at as f32 + 0.5) / GLOW_SIZE as f32 * 2.0 - 1.0;
+    let pixel = |at: usize| {
+        let from = Vec2::new(across(at % GLOW_SIZE), across(at / GLOW_SIZE));
+        let covers = (1.0 - from.length_squared()).max(0.0).powi(3);
+        [255, 255, 255, (covers * 255.0).round() as u8]
+    };
+    (0..GLOW_SIZE * GLOW_SIZE).map(pixel).collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

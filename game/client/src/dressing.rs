@@ -19,6 +19,9 @@ pub struct Dressing {
     body: Vec<DrawItem>,
     fittings: Option<far::FarFittings>,
     rigging: Option<rigging::Rigging>,
+    /// The lookouts', and whether a shot of the film rings one of its own instead.
+    bell: Vec<DrawItem>,
+    pub bell_left_out: bool,
     railings: Option<railings::Railings>,
     bursts: Option<bursting::Bursts>,
     aloft: Option<aloft::Aloft>,
@@ -72,6 +75,12 @@ impl Dressing {
             let fallen = aloft::down(at);
             let felled = |name: &str| fallen.iter().any(|funnel| funnel.name == name);
             rigging.drawn(|x| at.piece(x), felled, &mut items);
+        }
+        if !self.bell_left_out {
+            items.extend(self.bell.iter().map(|item| DrawItem {
+                transform: at.piece(item.transform.w_axis.x) * item.transform,
+                ..*item
+            }));
         }
         let rolling = at.rolling(eye);
         let mirrors = self.mirrors.as_ref();
@@ -165,6 +174,10 @@ impl Dressing {
             (&*now.pose, hp)
         });
         railings.show(r, seen, paints);
+    }
+
+    pub fn finishes(&self) -> Option<&kit::Finishes> {
+        self.finishes.as_ref()
     }
 
     pub fn gulls_cried(&self) -> &[glam::Vec3] {
@@ -275,6 +288,7 @@ impl Dressing {
         let rigging = rigging::Rigging::new(dressed.rigging, stacks);
         log::info!("her rigging in {} pieces", rigging.count());
         her.rigging = Some(rigging);
+        her.bell = dressed.bell;
         let looks = her_lights::DeckLooks::sew(r);
         let deck = her_lights::DeckLamps::new(&config.ship, config.rules.railing_height, looks);
         let shell = [drawing::ShipPaint::Hull, drawing::ShipPaint::HullBottom]
@@ -542,6 +556,10 @@ impl Her {
         self.fresh_sinking(r, config);
         if seats_too {
             let seats = config.seats as usize;
+            // The film's own people, if any, go with those they stood among.
+            if let Some(people) = &mut self.people {
+                people.hire(r, Vec::new());
+            }
             self.figures = Some(view::Figures::new(r, seats));
             self.people = Some(people::People::new(r, seats, (*config.rules).clone()));
         }
@@ -599,6 +617,7 @@ pub(crate) struct Fittings {
     pub loose: Vec<(u32, DrawItem)>,
     pub rigging: Vec<(drawing::fittings::MadeFast, DrawItem)>,
     bays: Vec<fitted::BayPiece>,
+    bell: Vec<DrawItem>,
     hanging: her_lights::Hanging,
     lit_with_her_ports: Vec<(MaterialHandle, Vec3)>,
     panes: her_lights::Panes,
@@ -659,7 +678,10 @@ fn sew_fittings(
     let t = std::time::Instant::now();
     let mut gpu = kit::KitGpu::new(r, kit);
     gpu.made = levels;
-    let fitted = fitted::upload(r, &mut gpu, kit, gathered);
+    let mut fitted = fitted::upload(r, &mut gpu, kit, gathered);
+    let bell = fitted
+        .aparts
+        .remove(drawing::titanic_fittings::LOOKOUTS_BELL);
     let hanging = lights.hanging(r, &mut gpu, kit, &gathered.hall_lamps, &gathered.flames);
     log::info!(
         "fittings: {} meshes, {} sets apart, {} items swinging, {} lamps hanging, uploaded in {:?}",
@@ -677,6 +699,7 @@ fn sew_fittings(
         loose: fitted.loose,
         rigging: fitted.rigging,
         bays: fitted.bays,
+        bell: bell.unwrap_or_default(),
         hanging,
         lit_with_her_ports: gpu.lit_with_her_ports(),
         panes,

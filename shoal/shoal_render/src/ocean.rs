@@ -95,6 +95,11 @@ pub struct OceanSettings {
     /// Metres from the camera wave height fades out over (anti-aliasing).
     pub fade_start: f32,
     pub fade_end: f32,
+    /// How far its water has gone by in XZ (m), and how fast it goes (m/s): a ship held still sails.
+    pub gone: Vec2,
+    pub going: Vec2,
+    /// Metres aft of a hull's stem that another water has its foam: the sea lays none there.
+    pub told: f32,
 }
 
 impl Default for OceanSettings {
@@ -116,6 +121,9 @@ impl Default for OceanSettings {
             roughness: 0.05,
             fade_start: 400.0,
             fade_end: 2500.0,
+            gone: Vec2::ZERO,
+            going: Vec2::ZERO,
+            told: 0.0,
         }
     }
 }
@@ -168,18 +176,24 @@ impl OceanSettings {
 
     /// Every wave the GPU draws over ~6 m, exactly; the rest is `Spectrum::unshared_rms`.
     pub fn waves(&self) -> Vec<Wave> {
-        self.spectrum()
-            .shared
-            .iter()
-            .map(|c| Wave {
-                dir: c.dir,
-                k: c.k,
-                omega: c.omega,
-                amplitude: c.amplitude,
-                steepness: self.choppiness,
-                phase: c.phase,
-            })
-            .collect()
+        self.choppy(&self.spectrum().shared)
+    }
+
+    /// The highest of its waves under ~6 m, for what floats close to the eye.
+    pub fn fine_waves(&self) -> Vec<Wave> {
+        self.choppy(&self.spectrum().fine)
+    }
+
+    fn choppy(&self, waves: &[spec::Component]) -> Vec<Wave> {
+        let choppy = |c: &spec::Component| Wave {
+            dir: c.dir,
+            k: c.k,
+            omega: c.omega,
+            amplitude: c.amplitude,
+            steepness: self.choppiness,
+            phase: c.phase,
+        };
+        waves.iter().map(choppy).collect()
     }
 
     /// Approximate: the first cascade alone, without its sideways shift.
@@ -480,6 +494,8 @@ impl OceanGpu {
         self.wakes.eye = eye;
         self.wakes.wind = settings.wind_dir;
         self.wakes.level = settings.sea_level;
+        self.wakes.gone = settings.gone;
+        self.wakes.going = settings.going;
         self.wakes.hull = hull;
     }
 

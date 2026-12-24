@@ -351,6 +351,38 @@ impl Clothes {
         best.map(|(_, found)| found)
     }
 
+    /// `cast(from, way, length, None).is_some()`, cell by cell along the ray: ten times as quick.
+    pub fn meets(&self, from: Vec3, way: Vec3, length: f32) -> bool {
+        let mut cell = cell_of(from);
+        let along = |axis: usize| way[axis] > 0.0;
+        // Metres along the ray to its next cell on each axis, and from one to the one after.
+        let mut next: [f32; 3] = std::array::from_fn(|axis| {
+            let edge = (cell[axis] + i32::from(along(axis))) as f32 * CELL;
+            let metres = (edge - from[axis]) / way[axis];
+            if way[axis] == 0.0 {
+                f32::INFINITY
+            } else {
+                metres
+            }
+        });
+        loop {
+            let held = self.cells.get(&cell).into_iter().flatten();
+            for &at in held {
+                let [a, b, c] = self.triangles[at as usize].map(|i| self.corners[i as usize].pos);
+                let met = ray_triangle(from, way, a, b, c);
+                if met.is_some_and(|(t, ..)| (0.0..=length).contains(&t)) {
+                    return true;
+                }
+            }
+            let soonest = (0..3).min_by(|&a, &b| next[a].total_cmp(&next[b]));
+            let Some(axis) = soonest.filter(|&axis| next[axis] <= length) else {
+                return false;
+            };
+            cell[axis] += if along(axis) { 1 } else { -1 };
+            next[axis] += CELL / way[axis].abs();
+        }
+    }
+
     pub fn outside(&self, found: &Found, way: Vec3) -> bool {
         self.point(found).1.dot(way) < 0.0
     }
@@ -627,6 +659,26 @@ mod tests {
                 })
                 .collect()
         })
+    }
+
+    #[test]
+    fn a_ray_meets_what_a_cast_finds() {
+        let body = part(men()[0].1, "Body");
+        let flesh = Clothes::new(&[body]);
+        let mut met = [0, 0];
+        for (at, v) in body.vertices.iter().enumerate().step_by(7) {
+            let turn = at as f32 * 2.399_963;
+            let up = (at as f32 * 0.618_034).fract() * 2.0 - 1.0;
+            let round = (1.0 - up * up).sqrt();
+            let way = Vec3::new(turn.cos() * round, up, turn.sin() * round);
+            for way in [way, Vec3::X, Vec3::NEG_Y] {
+                let from = Vec3::from(v.base.pos) + way * 0.0007;
+                let found = flesh.cast(from, way, 0.1, None).is_some();
+                assert_eq!(flesh.meets(from, way, 0.1), found, "{from} {way}");
+                met[usize::from(found)] += 1;
+            }
+        }
+        assert!(met.iter().all(|&rays| rays > 200), "{met:?}");
     }
 
     fn part<'a>(figure: &'a Figure, name: &str) -> &'a FigurePart {

@@ -156,6 +156,100 @@ def write_glb(path, doc, binary):
     os.replace(temporary, path)
 
 
+# ---------------------------------------------------------------------------- a figure's weight
+# Slots whose strands the game combs itself (`figure_shading.rs`): it never reads their tangents.
+COMBED = frozenset(("Locks",))
+FLOAT, BYTE = 5126, 5121
+
+
+def in_bytes(weights):
+    """Rows of joints' weights as bytes that add up to 255, the largest taking what rounding left."""
+    import numpy as np
+
+    share = weights / np.maximum(weights.sum(axis=1, keepdims=True), 1e-9)
+    made = np.rint(share * 255.0).astype(np.int32)
+    rows = np.arange(len(made))
+    made[rows, made.argmax(axis=1)] += 255 - made.sum(axis=1)
+    return made.astype(np.uint8)
+
+
+def slim(doc, binary):
+    """A figure's document less what no one reads, its weights in bytes. Gives back its new binary."""
+    import numpy as np
+
+    accessors, views = doc["accessors"], doc["bufferViews"]
+    slots = [m.get("name") for m in doc.get("materials", [])]
+    fresh = {}
+
+    def read(view):
+        return binary[view.get("byteOffset", 0) :][: view["byteLength"]]
+
+    for mesh in doc["meshes"]:
+        for part in mesh["primitives"]:
+            if slots[part["material"]] in COMBED:
+                part["attributes"].pop("TANGENT", None)
+                for target in part.get("targets", []):
+                    target.pop("NORMAL", None)
+            at = part["attributes"].get("WEIGHTS_0")
+            if at is None or accessors[at]["componentType"] != FLOAT:
+                continue
+            told = accessors[at]
+            data = read(views[told["bufferView"]])[told.get("byteOffset", 0) :]
+            rows = np.frombuffer(data, "<f4", told["count"] * 4).reshape(-1, 4)
+            fresh[at] = in_bytes(rows).tobytes()
+            told.update(componentType=BYTE, normalized=True)
+            for key in ("min", "max", "byteOffset"):
+                told.pop(key, None)
+
+    kept, made, whole = {}, [], bytearray()
+
+    def view_of(index, data=None):
+        view = {k: v for k, v in views[index].items() if k != "byteOffset"}
+        data = read(views[index]) if data is None else data
+        whole.extend(b"\0" * (-len(whole) % 4))
+        made.append({**view, "byteOffset": len(whole), "byteLength": len(data)})
+        whole.extend(data)
+        return len(made) - 1
+
+    seen = {}
+
+    def moved(at):
+        if at not in kept:
+            told = dict(accessors[at])
+            if "bufferView" in told:
+                own = told["bufferView"]
+                if at in fresh:
+                    told["bufferView"] = view_of(own, fresh[at])
+                else:
+                    if own not in seen:
+                        seen[own] = view_of(own)
+                    told["bufferView"] = seen[own]
+            if "sparse" in told:
+                sparse = json.loads(json.dumps(told["sparse"]))
+                for half in ("indices", "values"):
+                    sparse[half]["bufferView"] = view_of(sparse[half]["bufferView"])
+                told["sparse"] = sparse
+            kept[at] = (len(kept), told)
+        return kept[at][0]
+
+    for mesh in doc["meshes"]:
+        for part in mesh["primitives"]:
+            part["attributes"] = {k: moved(v) for k, v in part["attributes"].items()}
+            if "indices" in part:
+                part["indices"] = moved(part["indices"])
+            if "targets" in part:
+                part["targets"] = [{k: moved(v) for k, v in t.items()} for t in part["targets"]]
+    for skin in doc.get("skins", []):
+        skin["inverseBindMatrices"] = moved(skin["inverseBindMatrices"])
+    for clip in doc.get("animations", []):
+        for sampler in clip["samplers"]:
+            sampler.update(input=moved(sampler["input"]), output=moved(sampler["output"]))
+    doc["accessors"] = [told for _, told in kept.values()]
+    doc["bufferViews"] = made
+    doc["buffers"] = [{"byteLength": len(whole)}]
+    return bytes(whole)
+
+
 # ---------------------------------------------------------------------------- colours
 
 
@@ -467,6 +561,18 @@ FIGURE_SLOTS = {
     "Collar": plain(0.45, "FigureCollar", two_sided=True),
     "Tie": plain(0.6, "FigureTie"),
     "Buttons": plain(0.5, "FigureButtons"),
+    # The film's alone (ADR 0369).
+    "Greatcoat": tweed(0.16, "FigureGreatcoat"),
+    "Peaked": tweed(0.10, "FigurePeaked"),
+    "PeakedBand": tweed(0.03, "FigurePeakedBand"),
+    "Knitted": tweed(0.05, "FigureKnitted"),
+    "Muffler": tweed(0.06, "FigureMuffler", two_sided=True),
+    "Lifebelt": tweed(0.03, "FigureLifebelt", two_sided=True),
+    "Patent": plain(0.86, "FigurePatent"),
+    "Gilt": dict(plain(0.66, "FigureGilt"), metal=1.0),
+    "Locks": plain(0.45, "FigureLocks", two_sided=True),
+    "Teeth": dict(flat("figure_teeth", 0.66, False, "FigureTeeth"), colour=(0.80, 0.77, 0.73)),
+    "Tongue": flat("figure_tongue", 0.6, False, "FigureTongue"),
 }
 # The six skins a body may wear (FigureLook.Skin's order) and the Unity material of each.
 SKINS = [

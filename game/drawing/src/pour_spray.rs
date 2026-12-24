@@ -160,11 +160,12 @@ pub fn feet(pours: &Pours) -> Vec<Foot> {
         .filter(|patch| patch.shape == Shape::Patch && patch.opening >= 0 && !patch.outdoor);
     // A needle leaves no patch: it strikes where it lands.
     let needles = pours.bodies.iter().filter(|body| body.opening < 0);
+    let half = |across: f64| (across as f32 * 0.5).max(NEEDLE_WIDE);
     let struck = needles.map(|body| Foot {
         at: glam(body.foot()),
         up: glam(body.up),
-        across: glam(body.up).cross(glam(body.forward)) * NEEDLE_WIDE,
-        along: glam(body.forward) * NEEDLE_WIDE,
+        across: glam(body.up).cross(glam(body.forward)) * half(body.width),
+        along: glam(body.forward) * half(body.deep),
         tall: body.as_tall().min(HARDEST) as f32,
         strength: 1.0,
     });

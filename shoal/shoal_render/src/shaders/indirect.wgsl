@@ -85,15 +85,15 @@ fn screen_indirect(frag: vec2<f32>, n: vec3<f32>) -> Indirect {
 const SPREAD_TAPS: u32 = 8u;
 const SPREAD_MOST_PX: f32 = 24.0;
 
-// The sun's contact shadow averaged `metres` round the pixel on its own surface, `turn` in radians.
-fn contact_spread(frag: vec2<f32>, metres: f32, turn: f32) -> f32 {
+// The contact shadows averaged `metres` round the pixel on its own surface, `turn` in radians.
+fn contact_spread(frag: vec2<f32>, metres: f32, turn: f32) -> vec2<f32> {
     if (capturing()) {
-        return 1.0;
+        return vec2<f32>(1.0);
     }
     let p = vec2<i32>(frag);
     let zp = ss_view_depth(ss_depth(p));
     let px = min(metres * ss.size.y / (2.0 * ss.lens.y * zp), SPREAD_MOST_PX);
-    var sum = textureLoad(contact_tex, p, 0).r;
+    var sum = textureLoad(contact_tex, p, 0).rg;
     if (px < 1.0) {
         return sum;
     }
@@ -104,7 +104,7 @@ fn contact_spread(frag: vec2<f32>, metres: f32, turn: f32) -> f32 {
         let r = sqrt((f32(k) + 0.5) / f32(SPREAD_TAPS)) * px;
         let q = clamp(p + vec2<i32>(vec2<f32>(cos(a), sin(a)) * r), vec2<i32>(0), last);
         let w = max(0.0, 1.0 - abs(ss_view_depth(ss_depth(q)) - zp) / (4.0 * metres));
-        sum += textureLoad(contact_tex, q, 0).r * w;
+        sum += textureLoad(contact_tex, q, 0).rg * w;
         wsum += w;
     }
     return sum / wsum;
@@ -169,11 +169,11 @@ fn probe_irradiance(world: vec3<f32>, n: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(max(r, vec3<f32>(0.0)), clamp(edge / probe.capture.w, 0.0, 1.0));
 }
 
-// The screen's bounce and reflection where they met something, else irradiance and `env`.
+// The screen's bounce and reflection where they met something, else irradiance, `more` and `env`.
 fn indirect_light(
     s: Indirect, world: vec3<f32>, n: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>,
     diffuse_col: vec3<f32>, env: vec3<f32>, spec: vec3<f32>, rough: f32, inside: bool, sky: f32,
-    occlusion: f32, room: vec4<f32>,
+    occlusion: f32, room: vec4<f32>, more: vec3<f32>,
 ) -> vec3<f32> {
     var irr = sh_irradiance(s.bent) * sky;
     if (inside) {
@@ -181,6 +181,7 @@ fn indirect_light(
         let pr = probe_irradiance(world, s.bent);
         irr = mix(irr, pr.rgb * ss.gi.w, pr.a);
     }
+    irr += more;
     let ao = mix(1.0, s.ao, ss.on.x);
     let open = 1.0 - s.gi.a * ss.on.z;
     let vis = min(gtao_multi_bounce(ao * occlusion, albedo), vec3<f32>(open));

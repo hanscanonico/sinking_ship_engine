@@ -73,6 +73,8 @@ picture of anything — the project's own, released with it:
 Made by this repo's own tools from this repo's own work, and the project's own, under its licence:
 
 - `axminster/` — her first class's carpet, drawn tuft by tuft by `tools/weave_carpet.py` (ADR 0173).
+- `broken_ice/` — the skin of the film's iceberg close to: scars, cups, cracks and frost, drawn from
+  one height by `tools/break_ice.py`.
   Its normals and ORM, and the pile over its colours, are the `carpet` scan's (CC0, above). 2048,
   1.6 m to a repeat.
 - `panels_oak`, `panels_white`, `panels_inlaid`, `timbered` (walls), `lino_hall`, `lino_smoking`,
@@ -176,6 +178,7 @@ above).
 | `salons` | `tub_chair`, `lounge_settee`, `lounge_table`; `wing_chair`, `club_chair`, `pedestal_table`; `salon_chair`; `cane_chair`, `cane_settee`, `round_table`; `palm_stand`; `fireplace`, `smoking_fireplace`; `upright_piano`, `grand_piano`; `tapestry`; `covers_four`, `covers_two`: a restaurant table's covers about its lamp; `bowl_light`, `tulip_cluster`, `holder_light`; `casement`, `casement_curtains`, `arched_casement`, `leaded_casement`, `stained_casement`, `stained_landfall`: what her halls are furnished, lit and glazed with, drawn in the script after photographs of the Olympic's rooms (ADR 0428) | 2026-12-24 | `tools/models/salons.py` | `hall_suites`, `casements`, `furniture_fittings`, `public_fittings`, `loose_view` |
 | `saloon` | `table_laid`: what stands on a dining table; `picture_0` to `picture_7`: a seascape in a gilt frame | 2026-12-17 | `tools/models/saloon.py` | `loose_view`, `pictures` (ADR 0173) |
 | `deck_life` | `barrel`, `fish_boxes`, `luggage`, `folded_chairs`, `steamer_chair`, `mop_bucket`, `trawl_net`, `coal_sacks`, `creels`, `rope_hank`, `rope_fender`, `ensign_staff`, `signal_mast`, `search_light`: what lies about and stands on her decks; `gull_body`, `gull_wing`, `gull_wing_tip`, `gull_perched`: a gull in flight, its parts, and one at rest | 2026-12-16 | `tools/models/deck_life.py` | `DeckLife`, `aloft` (ADR 0162) |
+| `film` | `nest_bell`, `bell_rope`, `bell_arm`, `coal_shovel`, `violin`, `violin_bow`, `cello`, `lifeboat`, `lowered_boat`, `boat_lantern`, `clock_1140`, `suitcase`, `claret`, `hero_berg`, `torn_seam`, `torn_fore`, `torn_aft`, `torn_leaf`, `broken_board`, `broken_board_short`, `ice_shard_a` to `ice_shard_d`, `stokehold`, `open_furnace`, `furnace_embers`, `coal_heap`, `white_flower`, `oar`, `rowed_boat`, `bowler`, `page_a` to `page_c`: what the intro's shots need and no ship carries | 2026-12-23 | `tools/models/film.py`, with `film_berg.py` and `film_tear.py` | `intro/props` (ADR 0369) |
 
 `manifest.json` lists every part of every file (`meshes`), its triangles, box and materials.
 
@@ -189,8 +192,8 @@ library's clips and the game's own keyed takes. Each source was read for its lic
 | What | Source | Licence, as read | Used for |
 | --- | --- | --- | --- |
 | MPFB 2.0.18 (MakeHuman Plugin For Blender), the tool | [extensions.blender.org/add-ons/mpfb](https://extensions.blender.org/add-ons/mpfb/), `add-on-mpfb-v2.0.18.zip`, sha256 `c075b3e9…28a2dad` | Code GPL-3.0-or-later; a tool run in Blender, no part of the game. Of what it makes, [static.makehumancommunity.org/about/license.html](http://static.makehumancommunity.org/about/license.html): "All core assets are shared under Creative Commons, CC0 … You do not need to pay anything, include any copyright notices nor give attribution." | The base mesh shaped by MakeHuman's targets, the `game_engine` rig and its weights, its T-pose, the nine face blend shapes |
-| MakeHuman system assets | [makehuman_system_assets](http://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), `makehuman_system_assets_cc0.zip`, sha256 `b542127a…28a0107` | CC0: "This asset was explicitly released as CC0 in september 2020." (Data Collection AB, Joel Palmius, Jonas Hauquier) | Skins `young_`, `middleage_`, `old_caucasian_male` and `_female` (`figure_skin_*`); eyes `low-poly` `brown`; `eyebrow001`; `eyelashes01`; hair `short01`, `short02`, `short04`, `ponytail01`; clothes `male_casualsuit01`, `male_casualsuit05`, `male_elegantsuit01`, `female_elegantsuit01`; `shoes03`, `shoes04` (`figure_*` sets) |
-| Universal Animation Library, Standard, v3.0 (2026-06-16), by Quaternius | [quaternius.itch.io/universal-animation-library](https://quaternius.itch.io/universal-animation-library), `UAL1_Standard.fbx`, sha256 `21b32d91…f1dcc2` | CC0 1.0 Universal (its `License.txt`) | `Walk_Loop`, `Jog_Fwd_Loop`, `Jump_Start`, `Jump_Loop`, `Jump_Land`, `Swim_Idle_Loop`, `Swim_Fwd_Loop`: the figures' `Walk`, `Run`, `Jump`, `Fall`, `Land`, `Tread`, `Swim`, retargeted onto each rig by `tools/export_gltf.py` (Unity's humanoid rig did it at run time) |
+| MakeHuman system assets | [makehuman_system_assets](http://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), `makehuman_system_assets_cc0.zip`, sha256 `b542127a…28a0107` | CC0: "This asset was explicitly released as CC0 in september 2020." (Data Collection AB, Joel Palmius, Jonas Hauquier) | Skins `young_`, `middleage_`, `old_caucasian_male` and `_female` (`figure_skin_*`); eyes `low-poly` `brown`; `eyebrow001`; `eyelashes01`; hair `short01`, `short02`, `short04`, `ponytail01`; clothes `male_casualsuit01`, `male_casualsuit05`, `male_elegantsuit01`, `female_elegantsuit01`; `shoes03`, `shoes04` (`figure_*` sets); for the intro's people, `teeth_base` and `tongue01` |
+| Universal Animation Library, Standard, v3.0 (2026-06-16), by Quaternius | [quaternius.itch.io/universal-animation-library](https://quaternius.itch.io/universal-animation-library), `UAL1_Standard.fbx`, sha256 `21b32d91…f1dcc2` | CC0 1.0 Universal (its `License.txt`) | `Walk_Loop`, `Jog_Fwd_Loop`, `Jump_Start`, `Jump_Loop`, `Jump_Land`, `Swim_Idle_Loop`, `Swim_Fwd_Loop`: the figures' `Walk`, `Run`, `Jump`, `Fall`, `Land`, `Tread`, `Swim`, retargeted onto each rig by `tools/export_gltf.py` (Unity's humanoid rig did it at run time). For the intro's people, `Idle_Talking_Loop`, `Walk_Formal_Loop`, `Sitting_Idle_Loop`, `Sitting_Talking_Loop`, `Sprint_Loop`, `Crouch_Idle_Loop` |
 | The game's own takes | the Unity repo's `tools/figures/moves.py`, keyed on the person's rig | the project's own | `Idle`, `Stagger`, `Windup`, `Shove`, `Brace`, `Crawl`, `Climb`: the person's as keyed, retargeted onto the six other figures |
 
 Made in the Unity repo, by `tools/figures/` and nothing new: the body cut to what shows; clothes
@@ -203,6 +206,15 @@ Made again here, by `tools/figures/rework.py` (ADR 0333), from nothing but those
 the bowler and the ladies' hat; the ties; the working shirt's front, neckband and yoke; the
 waistcoat's straps; the starched fronts behind their collars; and an inside to every garment where
 one is seen.
+
+Made here for the intro's people, by `tools/figures/film.py` (ADR 0369, 0400), over the same meshes: a
+bridge coat, an officer's cap and a seaman's knitted one, a muffler, the cork lifebelt, hair in locks
+as 1912 wore it; the ways their faces move, from the expression targets MPFB carries, and their teeth
+and tongues, from its system assets (MakeHuman's, CC0; the shade painted on the teeth taken out,
+and both darkened by how deep they lie, by `film_teeth.py`); and their moves, keyed on the person (`film_moves.py`).
+
+`assets/film/water/*.pour`, the intro's great waters, are simulated here by `tools/film_water`
+(ADR 0398): nobody else's work is in them.
 
 Not verified beyond what is quoted: that MakeHuman's own textures were themselves made from
 sources its authors had the right to release; the project's statement is taken as it stands.

@@ -80,8 +80,8 @@ impl Recorder {
     }
 
     /// Mixed whether it is kept or not: what sounds on goes on.
-    pub fn listen(&mut self, seconds: f64) {
-        let on = self.on();
+    pub fn listen(&mut self, seconds: f64, kept: bool) {
+        let on = self.on() && kept;
         if let Some(tape) = &mut self.tape {
             let samples = (seconds * f64::from(TAPE_RATE)).round() as usize * 2;
             tape.frame.resize(samples, 0.0);

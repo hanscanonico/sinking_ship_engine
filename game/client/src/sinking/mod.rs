@@ -16,7 +16,7 @@ pub(crate) mod tests;
 use crate::match_loop::{Between, Seen};
 use bodies::Bodies;
 use drawing::fx_cue::FxCue;
-use drawing::sprites::{FoamPatch, Sprite};
+use drawing::sprites::{FoamPatch, Sprite, SpriteLook};
 use drawing::swell::{Swell, Wave};
 use glam::{Mat4, Vec3};
 use lifts::{LiftLooks, Lifts};
@@ -187,6 +187,26 @@ pub struct SinkingView {
     building: Option<JoinHandle<Bodies>>,
     /// Carved and its levels made on a thread of its own, uploaded once done.
     berg: Option<Task<gpu::BergMade>>,
+    pub left_out: LeftOut,
+}
+
+/// What a film leaves out of the match its shot is played in.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LeftOut {
+    pub berg: bool,
+    pub bonuses: bool,
+    /// The lookouts', where the shot has one of its own.
+    pub bell: bool,
+    /// Her vents': puffs of a small ship's, from afar balls on the Titanic.
+    pub steam: bool,
+    /// What she throws as she breaks, a plank or a crate at a time: a toy's, of a ship so large.
+    pub thrown: bool,
+}
+
+impl LeftOut {
+    fn keeps(&self, sprite: &Sprite) -> bool {
+        !self.steam || sprite.inside || sprite.look != SpriteLook::Steam
+    }
 }
 
 impl SinkingView {
@@ -216,6 +236,7 @@ impl SinkingView {
             lifts: LiftLooks::new(r, finishes),
             building: None,
             berg: None,
+            left_out: LeftOut::default(),
         }
     }
 
@@ -296,6 +317,7 @@ impl SinkingView {
         r.clock = (tick * sim::ticks::Ticks::SECONDS_PER_TICK) as f32;
         let swell = r.ocean.as_ref().map(swell_of);
         self.show.scene.set_sea(swell, r.time);
+        self.show.scene.throws_unseen = self.left_out.thrown;
         let shown = self.show.show(then, now, alpha, eye);
         let t1 = t0.elapsed();
         if let Some(plan) = shown {
@@ -306,11 +328,18 @@ impl SinkingView {
         let laid = self.show.scene.take_laid();
         self.gpu.lay_rents(r, &self.show.scene.rents, &laid);
         let t4 = t0.elapsed();
-        let frame = &self.show.scene.frame;
+        let frame = &mut self.show.scene.frame;
+        if self.left_out.berg {
+            frame.iceberg = None;
+        }
+        if self.left_out.bonuses {
+            frame.bonuses.clear();
+        }
         self.gpu.items(frame, out, lights);
         self.lifts.items(&self.show.lifts, out);
         lights.extend(self.show.lifts.lights());
-        sprites.extend_from_slice(&frame.sprites);
+        let left_out = self.left_out;
+        sprites.extend(frame.sprites.iter().filter(|sprite| left_out.keeps(sprite)));
         let water = &self.show.scene.water;
         self.gpu.water.draw(r, water, out);
         lights.extend(water.pocket_light());
@@ -353,21 +382,27 @@ pub fn swell_of(ocean: &OceanSettings) -> Swell {
     Swell {
         level: ocean.sea_level,
         wind: ocean.wind_dir.normalize_or(glam::Vec2::X),
-        waves: ocean
-            .waves()
-            .iter()
-            .map(|w| Wave {
-                dir: w.dir,
-                k: w.k,
-                omega: w.omega,
-                amplitude: w.amplitude,
-                steepness: w.steepness,
-                phase: w.phase,
-            })
-            .collect(),
+        waves: gone_by(ocean, &ocean.waves()),
         fade_start: ocean.fade_start,
         fade_end: ocean.fade_end,
     }
+}
+
+/// `Swell::height_with`'s.
+pub fn fine_swell_of(ocean: &OceanSettings) -> Vec<Wave> {
+    gone_by(ocean, &ocean.fine_waves())
+}
+
+fn gone_by(ocean: &OceanSettings, waves: &[shoal_render::Wave]) -> Vec<Wave> {
+    let gone = |w: &shoal_render::Wave| Wave {
+        dir: w.dir,
+        k: w.k,
+        omega: w.omega,
+        amplitude: w.amplitude,
+        steepness: w.steepness,
+        phase: w.phase - w.k * w.dir.dot(ocean.gone),
+    };
+    waves.iter().map(gone).collect()
 }
 
 /// `seat`: none for the free camera.

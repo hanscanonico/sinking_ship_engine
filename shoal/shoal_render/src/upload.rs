@@ -390,9 +390,10 @@ impl Renderer {
         }
     }
 
-    /// Its textures stay.
+    /// Its textures stay; a figure still set in it is drawn no more.
     pub fn remove_material(&mut self, material: MaterialHandle) {
         self.tables.materials.remove(material.key());
+        self.skin.forget_material(material);
     }
 
     /// Materials made with it keep it until removed too; the renderer's defaults cannot go.

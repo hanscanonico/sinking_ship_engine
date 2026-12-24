@@ -98,6 +98,7 @@ pub fn immersion(over: Over, height: f32, foul: bool) -> Option<Immersion> {
         lean,
         absorb,
         scatter,
+        silt: 0.0,
     })
 }
 

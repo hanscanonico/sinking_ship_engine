@@ -132,9 +132,17 @@ impl Dev {
         Some(audio)
     }
 
-    pub fn listen(&mut self, seconds: f64) {
+    /// `kept`: a studio's frames between those asked for are heard by nobody.
+    pub fn listen(&mut self, seconds: f64, kept: bool) {
         if let Some(recorder) = &mut self.recorder {
-            recorder.listen(seconds);
+            recorder.listen(seconds, kept);
+        }
+    }
+
+    /// Frames to come go into `folder`, under `--record`'s.
+    pub fn record_into(&mut self, folder: &str) {
+        if let Some(recorder) = &mut self.recorder {
+            recorder.start(Some(folder));
         }
     }
 }
@@ -166,7 +174,9 @@ impl Dev {
         None
     }
 
-    pub fn listen(&mut self, _seconds: f64) {}
+    pub fn listen(&mut self, _seconds: f64, _kept: bool) {}
+
+    pub fn record_into(&mut self, _folder: &str) {}
 }
 
 /// From this pace a film's script is on its way to a moment, not showing one.

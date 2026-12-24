@@ -140,6 +140,9 @@ pub(crate) struct Wakes {
     pub eye: Vec3,
     pub wind: Vec2,
     pub level: f32,
+    /// `OceanSettings::gone` and `going`: the window keeps to the water, not to the world.
+    pub gone: Vec2,
+    pub going: Vec2,
     pub hull: bool,
 }
 
@@ -343,6 +346,8 @@ impl Wakes {
             eye: Vec3::ZERO,
             wind: Vec2::X,
             level: 0.0,
+            gone: Vec2::ZERO,
+            going: Vec2::ZERO,
             hull: false,
         }
     }
@@ -370,8 +375,9 @@ impl Wakes {
         let mut count = 0;
         let near = |s: &&SeaStir| (s.at - middle).abs().max_element() < reach;
         for (slot, s) in stirs.iter_mut().zip(self.stirs.iter().filter(near)) {
-            slot.at = [s.at.x, s.at.y, s.radius.max(0.1), s.plunge];
-            slot.going = [s.going.x, s.going.y, s.foam.max(0.0), 0.0];
+            let (at, going) = (s.at - self.gone, s.going - self.going);
+            slot.at = [at.x, at.y, s.radius.max(0.1), s.plunge];
+            slot.going = [going.x, going.y, s.foam.max(0.0), 0.0];
             count += 1;
         }
         let mut kernel = [[0.0; 4]; 7];
@@ -421,7 +427,7 @@ impl Wakes {
         }
 
         let shown = turn.owed / STEP;
-        let texels = Vec2::new(self.eye.x, self.eye.z) / TEXEL;
+        let texels = (Vec2::new(self.eye.x, self.eye.z) - self.gone) / TEXEL;
         let corner = if steps > 0 {
             texels.floor().as_ivec2() - IVec2::splat(SIZE / 2)
         } else {

@@ -1484,8 +1484,17 @@ msgstr "Nord Atlantico"
 msgid "14 April 1912, 11:40 pm"
 msgstr "14 aprile 1912, ore 23:40"
 
+msgid "1:30 am"
+msgstr "ore 1:30"
+
+msgid "2:20 am"
+msgstr "ore 2:20"
+
 msgid "Iceberg! Right ahead!"
 msgstr "Iceberg dritto di prua!"
+
+msgid "Hard a-starboard!"
+msgstr "Tutta a dritta!"
 
 msgid "Any key to skip"
 msgstr "Un tasto qualsiasi per saltare"

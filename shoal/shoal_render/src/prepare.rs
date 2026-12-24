@@ -81,7 +81,6 @@ impl Renderer {
         mark("sorted");
         // Kept from frame to frame: a frame like the last allocates none (ADR 0040).
         let mut scratch = std::mem::take(&mut self.scratch);
-        let n = order.len();
         cull_items(
             &self.jobs,
             items,
@@ -181,7 +180,8 @@ impl Renderer {
         );
         mark("uploaded");
         if motion {
-            self.write_motion(hash, items.len(), n, &mut scratch, placed, &skin_prev);
+            let list = (hash, items.len());
+            self.write_motion(list, &order, &mut scratch, placed, &skin_prev);
         }
         self.scratch = scratch;
         self.order_cache.1 = order;
@@ -191,6 +191,7 @@ impl Renderer {
         }
         self.timings.prepare_marks = marks;
         self.scratch.lookups = lookups;
+        let fringed = skin_batches.iter().any(|b| self.fringes(b));
         Prepared {
             main,
             shadow,
@@ -198,6 +199,7 @@ impl Renderer {
             skin: skin_batches,
             clear,
             refracts,
+            fringed,
         }
     }
 
@@ -491,27 +493,43 @@ impl Renderer {
     /// The same list sorts to the same order: last frame's model at the same place (ADR 0037).
     fn write_motion(
         &mut self,
-        hash: u64,
-        items: usize,
-        n: usize,
+        (hash, items): (u64, usize),
+        order: &[u32],
         scratch: &mut Scratch,
         placed: usize,
         skin_prev: &[[[f32; 4]; 4]],
     ) {
+        let s = scratch;
+        let known = !self.reset && self.motion.knows_items();
         let same =
-            !self.reset && self.motion.same_items(hash, items) && scratch.last_models.len() == n;
-        let (main_slots, models, last) =
-            (&scratch.passes[0].0, &scratch.models, &scratch.last_models);
-        scratch.prev.clear();
-        scratch.prev.extend(
-            main_slots
-                .iter()
-                .map(|&k| motion::prev_model(same, last, models[k as usize], k as usize)),
-        );
-        self.motion.write_models(&self.ctx.queue, 0, &scratch.prev);
+            known && self.motion.same_items(hash, items) && s.last_models.len() == order.len();
+        if !same {
+            s.names.clear();
+            let pairs = &s.pairs;
+            s.names
+                .extend(order.iter().map(|&item| pairs[item as usize]));
+            s.before.clear();
+            if known {
+                let last = (&s.last_names[..], &s.last_models[..]);
+                motion::places_before((&s.names, &s.models), last, &mut s.before);
+            }
+            std::mem::swap(&mut s.names, &mut s.last_names);
+        }
+        let (main_slots, models, last) = (&s.passes[0].0, &s.models, &s.last_models);
+        let before = &s.before;
+        s.prev.clear();
+        s.prev.extend(main_slots.iter().map(|&k| {
+            let place = if same {
+                k
+            } else {
+                before.get(k as usize).copied().unwrap_or(motion::NEW)
+            };
+            motion::prev_model(last, models[k as usize], place)
+        }));
+        self.motion.write_models(&self.ctx.queue, 0, &s.prev);
         self.motion.write_models(&self.ctx.queue, placed, skin_prev);
         self.motion.keep_items(hash, items);
-        std::mem::swap(&mut scratch.models, &mut scratch.last_models);
+        std::mem::swap(&mut s.models, &mut s.last_models);
     }
 
     fn write_draw_args(

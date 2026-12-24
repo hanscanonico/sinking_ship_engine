@@ -212,6 +212,8 @@ pub enum Flow {
     Froth { round: bool },
     /// A `Body` whose corners' uv say how much foam lies on it and how choppy it is, 0 to 1.
     Field,
+    /// Simulated whole, `grows` times a room's: corners as a `Field`'s, uv1 its hollow and its fade.
+    Torrent { grows: f32 },
 }
 
 impl Flow {
@@ -224,7 +226,7 @@ impl Flow {
         }
     }
 
-    /// clear.wgsl's `see_flow`: kind (0 still to 4 field), foam, thick or tears, round or thrown.
+    /// clear.wgsl's `see_flow`: kind (0 still to 5 torrent), foam, thick or tears, round or thrown.
     fn packed(&self) -> [f32; 4] {
         match *self {
             Flow::Still => [0.0; 4],
@@ -233,6 +235,7 @@ impl Flow {
             Flow::Thrown { tears } => [2.0, 0.0, tears.max(1e-5), 1.0],
             Flow::Froth { round } => [3.0, 0.0, 0.0, if round { 1.0 } else { 0.0 }],
             Flow::Field => [4.0, 0.0, 0.0, 0.0],
+            Flow::Torrent { grows } => [5.0, grows.max(1.0), 0.0, 0.0],
         }
     }
 }
@@ -375,6 +378,11 @@ pub struct Ice {
 }
 
 impl Ice {
+    /// Metres `uv1` x tells apart, from half of them on: a corner's along the way it is laid from.
+    pub const ACROSS: f32 = 128.0;
+    /// Over the curve in tangent w, times which way round the other side's picture has it (ice.wgsl).
+    pub const SIDES: f32 = 8.0;
+
     /// In plating's place, its grain negated, which no plating's strake is.
     fn packed(&self) -> [[f32; 4]; 3] {
         [
@@ -617,6 +625,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_corner_of_ice_is_told_as_its_shader_reads_it() {
+        let src = crate::wgsl::source("pbr");
+        for (name, value) in [("ACROSS", Ice::ACROSS), ("SIDES", Ice::SIDES)] {
+            let told = format!("const ICE_{name}: f32 = {value:?};");
+            assert!(src.contains(&told), "{told}");
+        }
+    }
+
+    #[test]
     fn a_materials_uniform_matches_the_wgsl_layout() {
         use std::mem::offset_of;
         let src = crate::wgsl::source("clear");
@@ -699,6 +716,11 @@ mod tests {
         assert_eq!(Flow::Body { foam: 1.5 }.packed(), [1.0, 1.5, 0.0, 0.0]);
         assert_eq!(Flow::Froth { round: true }.packed(), [3.0, 0.0, 0.0, 1.0]);
         assert_eq!(Flow::Thrown { tears: 0.01 }.packed(), [2.0, 0.0, 0.01, 1.0]);
+        assert_eq!(
+            Flow::Torrent { grows: 0.2 }.packed(),
+            [5.0, 1.0, 0.0, 0.0],
+            "a torrent is never finer than a room's"
+        );
         let wgsl = include_str!("shaders/clear.wgsl");
         assert!(wgsl.contains("const SEE_WATER: f32 = 2.0;"));
         assert!(Surface::Water(Water::MURKY).see_through() && Surface::Glass.see_through());

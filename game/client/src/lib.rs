@@ -15,6 +15,7 @@ mod crash;
 mod dev;
 mod dressing;
 mod dry;
+mod extras;
 mod far;
 mod figure_bind;
 mod figure_shading;
@@ -23,6 +24,7 @@ mod fitted;
 mod flow;
 #[cfg(feature = "dev")]
 mod gpu_lock;
+mod grasp;
 mod her_frame;
 mod her_lights;
 pub mod hud;
@@ -72,6 +74,7 @@ mod view;
 mod wet_eye;
 
 pub use audio::Recorded;
+pub use intro::heard::film_heard;
 
 use play::Play;
 use shoal_app::AppConfig;
@@ -99,6 +102,8 @@ fn bake() {
         .unwrap_or_else(|e| crash::fatal(&format!("her fittings' models: {e:?}")));
     paints::PaintTextures::load()
         .unwrap_or_else(|e| crash::fatal(&format!("her paints' textures: {e}")));
+    intro::ice::pictures()
+        .unwrap_or_else(|e| crash::fatal(&format!("the film's ice's pictures: {e}")));
     shoal_asset::bake::load_or_bake_figures(
         &people::figure_paths(),
         &shoal_asset::bake::default_cache_dir(),
@@ -143,6 +148,11 @@ fn config_argued(args: &args::Args, flow: Option<&flow::Flow>) -> Arc<MatchConfi
     config_of(seats)
 }
 
+fn opens_on_the_film(args: &args::Args, start: &play::Start) -> bool {
+    let elsewhere = args.replay.is_some() || start.play_now || args.online.is_some();
+    !elsewhere && (args.intro || !start.scripted)
+}
+
 /// Made before the window is.
 fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
     let seed = std::time::SystemTime::now()
@@ -175,7 +185,7 @@ fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
         let ask = shell::online_link::Ask::named(ask);
         first.extend(flow.go_online(ask, args.name.as_deref()));
         first
-    } else if args.intro || !start.scripted {
+    } else if opens_on_the_film(args, start) {
         match intro::Film::load(&flow) {
             Ok(film) => flow.play_intro(film),
             Err(why) => {
@@ -295,8 +305,6 @@ pub fn run() {
     // Half the threads at the frame's priority: more held frames back, lower slowed ticks (ADR 0044).
     let bots = (threads / 2).max(1);
     let pool = Arc::new(JobPool::with_priority(bots, Priority::Normal));
-    // Readied while the window and its renderer are made: half a second no match waits for.
-    people::ready_figures_ahead();
     #[cfg(feature = "dev")]
     let playtest = playtest_argued(&args, &run_clock).map(|p| match &beside {
         Some(who) => p.beside(who),
@@ -323,12 +331,15 @@ pub fn run() {
             }
         }),
         first: Vec::new(),
+        studio: args.studio.clone(),
         speed: args.speed.unwrap_or(1.0),
         clock: run_clock,
     };
     // The flow first, so the first ship is prepared while the window is made; a shot has none.
     let made = std::time::Instant::now();
     let shot = cfg!(feature = "dev") && args.stills();
+    // Readied while the window and its renderer are made: half a second no match waits for.
+    people::ready_figures_ahead(!shot && opens_on_the_film(&args, &start));
     #[cfg(feature = "dev")]
     let shots = shot.then(|| shot::argued(&args));
     let flow = (!shot).then(|| flow_begun(&args, &mut start));

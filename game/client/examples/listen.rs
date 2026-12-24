@@ -1,6 +1,7 @@
-//! A match of bots heard by one seat, written to a WAV with no window and no sound card (ADR 0176).
+//! A match of bots heard by one seat, or the intro, written to a WAV with no window (ADR 0176).
 //! ```sh
 //! cargo run --release -p last_one_dry --example listen -- [OUT.wav] [--ship=titanic] [--seed=1] [--seats=8] [from=0] [to=120] [seat=0] [at=X,Y,Z] [night] [mono] [only=NAME,NAME]
+//! cargo run --release -p last_one_dry --example listen -- [OUT.wav] film [night] [mono]
 //! ```
 
 use last_one_dry::Recorded;
@@ -27,6 +28,12 @@ fn main() {
         .find(|a| a.ends_with(".wav"))
         .cloned()
         .unwrap_or_else(|| "listen-out/match.wav".to_owned());
+    let said = |word: &str| args.iter().any(|a| a == word);
+    if said("film") {
+        let heard = last_one_dry::film_heard(RATE, said("night"), said("mono"));
+        write_wav(&out, &sampled(&heard.expect("the intro"))).expect("the WAV");
+        return;
+    }
     let mut asked: Vec<String> = args
         .iter()
         .filter(|a| a.starts_with("--"))
@@ -39,7 +46,6 @@ fn main() {
         std::process::exit(2);
     };
     let mut heard = Recorded::new(&config, seat as usize, RATE).expect("the sound kit");
-    let said = |word: &str| args.iter().any(|a| a == word);
     heard.listening(said("night"), said("mono"));
     if let Some(names) = args.iter().find_map(|a| a.strip_prefix("only=")) {
         heard.only(&names.split(',').collect::<Vec<_>>());
@@ -79,7 +85,7 @@ fn main() {
         if seconds < from {
             continue;
         }
-        samples.extend(sound.iter().map(|s| (s * f32::from(i16::MAX)) as i16));
+        samples.extend(sampled(&sound));
         sum += sound.iter().map(|s| f64::from(s * s)).sum::<f64>();
         peak = sound.iter().fold(peak, |m, s| m.max(s.abs()));
         count += sound.len();
@@ -106,14 +112,7 @@ fn main() {
             (sum, peak, voices, count) = (0.0, 0.0, 0, 0);
         }
     }
-    if let Some(folder) = std::path::Path::new(&out).parent() {
-        std::fs::create_dir_all(folder).expect("the folder");
-    }
     write_wav(&out, &samples).expect("the WAV");
-    println!(
-        "{out}: {:.1} s",
-        samples.len() as f64 / 2.0 / f64::from(RATE)
-    );
     println!("{:?}", heard.heard());
     let ticks = lines.iter().sum::<u32>().max(1) as f32;
     let share: Vec<String> = lines
@@ -133,8 +132,20 @@ fn main() {
     }
 }
 
+fn sampled(sound: &[f32]) -> Vec<i16> {
+    let samples = sound.iter().map(|s| (s * f32::from(i16::MAX)) as i16);
+    samples.collect()
+}
+
 /// Two channels of 16 bits.
 fn write_wav(path: &str, samples: &[i16]) -> std::io::Result<()> {
+    if let Some(folder) = std::path::Path::new(path).parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    println!(
+        "{path}: {:.1} s",
+        samples.len() as f64 / 2.0 / f64::from(RATE)
+    );
     let mut file = std::io::BufWriter::new(std::fs::File::create(path)?);
     let bytes = samples.len() as u32 * 2;
     file.write_all(b"RIFF")?;

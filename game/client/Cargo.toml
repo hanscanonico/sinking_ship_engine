@@ -19,6 +19,8 @@ shoal_render = { path = "../../shoal/shoal_render" }
 glam.workspace = true
 bytemuck.workspace = true
 image.workspace = true
+# The film's simulated waters (src/intro/torrent.rs), deflated a frame at a time.
+flate2.workspace = true
 sim = { path = "../sim" }
 bots = { path = "../bots" }
 shoal_jobs = { path = "../../shoal/shoal_jobs" }

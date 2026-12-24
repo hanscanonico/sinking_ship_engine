@@ -20,6 +20,7 @@ use drawing::titanic_fittings;
 use drawing::traced_lights;
 use sim::brawl_rules::BrawlRules;
 use sim::ship_layout::ShipLayout;
+use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
@@ -210,6 +211,49 @@ fn her_rails_run_on_from_one_another() {
         }
     }
     assert!(met > 50, "{met}");
+}
+
+#[test]
+fn her_poops_rail_is_one_curve_with_its_posts_evenly_along_it() {
+    let layout = her();
+    let eased = RailPaths::of(&layout).eased(|_| true);
+    let after = |index: &usize| {
+        let railing = &layout.railings[*index];
+        let deck = layout.platforms[railing.platform as usize].height;
+        railing.from.x.min(railing.to.x) < -120.0 && (3.0..3.6).contains(&deck)
+    };
+    let spans: Vec<usize> = (0..eased.len()).filter(after).collect();
+    let line = |span: usize| eased[span].as_ref().expect("an open rail");
+    let ends = |span: usize| [line(span).points[0], *line(span).points.last().unwrap()];
+    let turned = |a: Vec2, b: Vec2, c: Vec2| ((b - a).angle_to(c - b)).abs();
+    let (mut joints, mut posts, mut length) = (0, 0, 0.0);
+    for &span in &spans {
+        let points = &line(span).points;
+        for run in points.windows(3) {
+            let kink = turned(run[0], run[1], run[2]);
+            assert!(kink < 0.2, "a kink of {kink} in rail {span}");
+        }
+        for (end, at) in ends(span).into_iter().enumerate() {
+            let inner = points[if end == 0 { 1 } else { points.len() - 2 }];
+            for &other in spans.iter().filter(|&&other| other > span) {
+                for theirs in (0..2).filter(|&theirs| ends(other)[theirs].distance_to(at) < 1e-6) {
+                    let on = &line(other).points;
+                    let next = on[if theirs == 0 { 1 } else { on.len() - 2 }];
+                    let kink = turned(inner, at, next);
+                    assert!(kink < 0.2, "a kink of {kink} from {span} to {other}");
+                    joints += 1;
+                }
+            }
+        }
+        posts += line(span).posts.len();
+        length += points
+            .windows(2)
+            .map(|run| run[0].distance_to(run[1]))
+            .sum::<f64>();
+    }
+    assert_eq!(joints, spans.len() - 1, "one line round her stern");
+    let apart = length / posts as f64;
+    assert!((1.4..1.6).contains(&apart), "a post every {apart} m");
 }
 
 #[test]

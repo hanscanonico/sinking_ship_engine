@@ -487,7 +487,7 @@ fn plain(finish: Finish) -> ([f32; 3], f32, f32, [f32; 3]) {
         Finish::Painting => ([0.2, 0.18, 0.14], 0.0, 0.8, NONE),
         Finish::Tapestry => ([0.26, 0.26, 0.2], 0.0, 0.95, NONE),
         // Not all metal: the rooms' probes are dim, and silver would stand black in them.
-        Finish::Silver => ([0.9, 0.87, 0.81], 0.55, 0.3, NONE),
+        Finish::Silver => ([0.9, 0.87, 0.81], 0.85, 0.16, NONE),
         Finish::Daylight => ([0.012, 0.016, 0.02], 0.0, 0.04, NONE),
         Finish::RedLetters => ([0.5, 0.04, 0.035], 0.0, 0.45, NONE),
         Finish::Tarpaulin => ([0.3, 0.3, 0.25], 0.0, 0.8, NONE),
@@ -852,6 +852,8 @@ impl KitGpu {
     /// What draws a part apart from her fittings (a bonus aboard).
     pub fn finishes(&self, kit: Arc<ModelKit>) -> Finishes {
         Finishes {
+            wood: textured(&kit, &self.textures, self.wear, Finish::Wood, true),
+            iron: textured(&kit, &self.textures, self.wear, Finish::Iron, true),
             kit,
             materials: self.materials.clone(),
         }
@@ -863,6 +865,10 @@ impl KitGpu {
 pub struct Finishes {
     pub kit: Arc<ModelKit>,
     materials: Vec<[MaterialHandle; 2]>,
+    /// Its grain, to be varnished.
+    pub wood: MaterialDesc,
+    /// Its paint, to be blackened.
+    pub iron: MaterialDesc,
 }
 
 impl Finishes {

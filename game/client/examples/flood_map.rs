@@ -57,6 +57,7 @@ fn main() {
             eye,
             waders: &[],
             landings: &[],
+            heads: &[],
         });
         let took = started.elapsed().as_secs_f64() * 1e3;
         spent += took;

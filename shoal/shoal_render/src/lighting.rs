@@ -43,6 +43,8 @@ pub struct Lighting {
     /// Lux when full; none by default: the night she sank on had no moon.
     pub moon_lux: f32,
     pub stars: f32,
+    /// 0 as an eye sees them, 1 as a film does: fine, white, the faint ones up (ADR 0368).
+    pub stars_filmed: f32,
     /// A lit ship's lights as one line to `glow_to`, lighting fog, sea and clouds (ADR 0042).
     pub glow_from: Vec3,
     pub glow_to: Vec3,
@@ -58,6 +60,42 @@ pub struct Lighting {
     pub white_balance: Option<crate::WhiteBalance>,
     pub bloom_strength: f32,
     pub vignette: f32,
+    /// A film's, in the sun's place on all but the sky (ADR 0368).
+    pub key: Option<Key>,
+    /// A film's, from all round over the sky's own: lux, linear RGB. None of it reaches a room.
+    pub fill: Vec3,
+    pub soft: Option<Soft>,
+    pub aurora: Option<Aurora>,
+}
+
+/// A film's wide screen beside the eye: it lights people alone, in a room as out of doors.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Soft {
+    /// To its middle.
+    pub toward: Vec3,
+    /// Lux on what faces it, linear RGB.
+    pub color: Vec3,
+    /// The share of it on what faces straight away from it.
+    pub round: f32,
+}
+
+/// The northern lights, low over the horizon: the sky and the sea's mirror show them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Aurora {
+    /// To the middle of their arc; how high it stands is their own.
+    pub toward: Vec3,
+    /// Times a fair night's.
+    pub light: f32,
+}
+
+/// A light from one way over everything, casting the sun's shadows; the sky shows none of it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Key {
+    pub toward: Vec3,
+    /// Lux, linear RGB.
+    pub color: Vec3,
+    /// Radians: how soft its shadows are.
+    pub angular_radius: f32,
 }
 
 impl Default for Lighting {
@@ -99,6 +137,7 @@ impl Lighting {
             moon_dir: Vec3::new(-0.6, 0.25, 0.75),
             moon_lux: 0.0,
             stars: 1.0,
+            stars_filmed: 0.0,
             glow_from: Vec3::ZERO,
             glow_to: Vec3::ZERO,
             glow: Vec3::ZERO,
@@ -109,7 +148,20 @@ impl Lighting {
             inside_sky: 0.0003,
             bloom_strength: 0.06,
             vignette: 0.25,
+            key: None,
+            fill: Vec3::ZERO,
+            soft: None,
+            aurora: None,
         }
+    }
+
+    /// What lights her from one way: the film's key, else the sun as it reaches the sea.
+    pub(crate) fn falling(&self) -> Key {
+        self.key.unwrap_or(Key {
+            toward: self.sun_dir,
+            color: self.sun_color,
+            angular_radius: self.sun_angular_radius,
+        })
     }
 
     pub fn air(&self) -> Atmosphere {

@@ -1,7 +1,7 @@
 //! A frame's globals, batches, passes recorded in runs (ADR 0018), tail and submission.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec2, Vec3};
+use glam::{Mat4, Vec2, Vec3, Vec4};
 
 use crate::{
     camera, mirror, post, probe, record, taa, Antialias, Camera, DrawItem, Dropped, FrameStats,
@@ -61,13 +61,15 @@ pub(crate) struct GlobalsU {
     sun_color: [f32; 4],
     sky_params: [f32; 4],
     fog: [f32; 4],
-    sh: [[f32; 4]; 9],
+    fill: [f32; 4],
+    soft: [f32; 4],
+    soft_to: [f32; 4],
     cascade_vp: [[[f32; 4]; 4]; CASCADES],
     cascade_splits: [f32; 4],
     shadow_params: [f32; 4],
     screen: [f32; 4],
     clouds: [f32; 4],
-    /// x `Renderer::clock`; y the frame's place in the TAA sequence (0 without), for blue noise.
+    /// x `Renderer::clock`; y the place in TAA's sequence, for blue noise; z since the last frame.
     clock: [f32; 4],
 }
 
@@ -120,7 +122,7 @@ impl Renderer {
         let ndc = taa::jitter_ndc(jitter, self.scene.0, self.scene.1);
         let aspect = self.width as f32 / self.height as f32;
         let splits = camera::cascade_splits(cam.near, SHADOW_DISTANCE, CASCADES, 0.75);
-        let sun = light.sun_dir.normalize();
+        let sun = light.falling().toward.normalize();
         let mut mats = [Mat4::IDENTITY; CASCADES];
         let mut near = cam.near;
         for (i, &far) in splits.iter().enumerate() {
@@ -158,7 +160,8 @@ impl Renderer {
     }
 
     fn write_globals_raw(&mut self, setup: &GlobalsSetup, light: &Lighting) {
-        self.view.sun_casts = light.sun_color.max_element() > 1e-3;
+        let falling = light.falling();
+        self.view.sun_casts = falling.color.max_element() > 1e-3;
         self.view.far = None;
         self.view.windows.clear();
         self.view.least_pixels = 0.0;
@@ -177,7 +180,7 @@ impl Renderer {
         );
         let jvp = taa::jittered(vp, setup.jitter);
         self.view.eye = setup.position;
-        let sun = light.sun_dir.normalize();
+        let sun = falling.toward.normalize();
         let mut cascade_vp = [[[0.0; 4]; 4]; CASCADES];
         for (i, m) in setup.cascades.iter().enumerate() {
             cascade_vp[i] = m.to_cols_array_2d();
@@ -194,10 +197,9 @@ impl Renderer {
             inv_view_proj: jvp.inverse().to_cols_array_2d(),
             view: setup.view.to_cols_array_2d(),
             camera_pos: setup.position.extend(self.time).into(),
-            sun_dir: sun.extend(light.sun_angular_radius).into(),
+            sun_dir: sun.extend(falling.angular_radius).into(),
             // w: 1 for a frame, 0 while a room probe is captured.
-            sun_color: light
-                .sun_color
+            sun_color: (falling.color)
                 .extend(if setup.capture { 0.0 } else { 1.0 })
                 .into(),
             sky_params: [
@@ -212,8 +214,13 @@ impl Renderer {
                 light.fog_base_height,
                 light.fog_max_opacity,
             ],
-            // The sky's SH is worked out on the GPU from the atmosphere (ADR 0035, `air_sh`).
-            sh: [[0.0; 4]; 9],
+            fill: light.fill.extend(0.0).into(),
+            soft: (light.soft)
+                .map_or(Vec4::ZERO, |soft| soft.color.extend(soft.round))
+                .into(),
+            soft_to: (light.soft)
+                .map_or(Vec4::ZERO, |soft| soft.toward.extend(0.0))
+                .into(),
             cascade_vp,
             cascade_splits: setup.splits,
             shadow_params: [1.0 / SHADOW_SIZE as f32, 0.02, CASCADES as f32, 0.0],
@@ -224,7 +231,7 @@ impl Renderer {
                 light.cloud_height,
                 light.cloud_wind,
             ],
-            clock: [self.clock, setup.noise_frame, 0.0, 0.0],
+            clock: [self.clock, setup.noise_frame, self.since, 0.0],
         };
         self.ctx
             .queue
@@ -289,7 +296,7 @@ impl Renderer {
         let sun_m = camera::sphere_shadow_matrix(
             (p.box_min + p.box_max) * 0.5,
             radius,
-            light.sun_dir.normalize(),
+            light.falling().toward.normalize(),
             SHADOW_SIZE,
         );
         let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(
@@ -441,8 +448,8 @@ impl Renderer {
     ) {
         let size = eye.size;
         let (middle, radius) = eye.shadowed;
-        let sun_m =
-            camera::sphere_shadow_matrix(middle, radius, light.sun_dir.normalize(), SHADOW_SIZE);
+        let toward = light.falling().toward.normalize();
+        let sun_m = camera::sphere_shadow_matrix(middle, radius, toward, SHADOW_SIZE);
         // Jittered as the frame is, so the frame's TAA takes its edges' steps away too.
         let (jitter, noise_frame) = self.jitter();
         self.timer.open(&self.ctx.device);
@@ -562,6 +569,11 @@ impl Renderer {
             self.skin.forget_motion();
             self.screen_gpu.forget();
         }
+        self.since = match self.reset {
+            true => 0.0,
+            false => (self.clock - self.last_clock).clamp(0.0, 0.25),
+        };
+        self.last_clock = self.clock;
         self.draw_mirrors(items, cam, light);
         let taa_frame = self.write_globals(cam, light);
         self.air.prepare(&self.ctx.queue, light, cam.position);
@@ -610,14 +622,19 @@ impl Renderer {
         let preparing = std::time::Instant::now();
         let prep = self.prepare_instances(items, &lf.faces, &mut stats, true);
         self.timings.prepared_in = preparing.elapsed();
+        if self.simulated(&prep).next().is_some() {
+            self.targets.hold_front(&self.ctx.device);
+        }
         self.reset = false;
         mark("prepared");
         let textures = &self.tables.textures;
-        let stale_sprites =
-            self.sprites_gpu
-                .prepare(&self.ctx.device, &self.ctx.queue, cam.position, |h| {
-                    textures.get(h.key()).map(|t| &t.view)
-                });
+        let stale_sprites = self.sprites_gpu.prepare(
+            &self.ctx.device,
+            &self.ctx.queue,
+            &self.jobs,
+            cam.position,
+            |h| textures.get(h.key()).map(|t| &t.view),
+        );
         debug_assert!(stale_sprites == 0, "a sprite of a removed texture");
         stats.stale += stale_sprites;
         mark("sprites");
@@ -852,7 +869,9 @@ mod tests {
             ("sun_color", offset_of!(GlobalsU, sun_color)),
             ("sky_params", offset_of!(GlobalsU, sky_params)),
             ("fog", offset_of!(GlobalsU, fog)),
-            ("sh", offset_of!(GlobalsU, sh)),
+            ("fill", offset_of!(GlobalsU, fill)),
+            ("soft", offset_of!(GlobalsU, soft)),
+            ("soft_to", offset_of!(GlobalsU, soft_to)),
             ("cascade_vp", offset_of!(GlobalsU, cascade_vp)),
             ("cascade_splits", offset_of!(GlobalsU, cascade_splits)),
             ("shadow_params", offset_of!(GlobalsU, shadow_params)),

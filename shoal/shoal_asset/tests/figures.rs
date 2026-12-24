@@ -6,7 +6,7 @@ use shoal_asset::bake::{
     bake_all, find_models, load_figures, load_or_bake_figures, BakeOptions, TexRole,
 };
 use shoal_asset::bc::Quality;
-use shoal_asset::figure::{load_figure, Figure};
+use shoal_asset::figure::{load_figure, Clip, Figure};
 use shoal_asset::AssetError;
 
 fn assets() -> Option<PathBuf> {
@@ -29,7 +29,8 @@ const RGBA8: BakeOptions = BakeOptions {
     quality: Quality::Fast,
 };
 
-const FACES: [&str; 9] = [
+/// Nine features, seventeen a film's face moves (ADR 0369).
+const FACES: [&str; 26] = [
     "JawWide",
     "JawNarrow",
     "ChinOut",
@@ -39,6 +40,23 @@ const FACES: [&str; 9] = [
     "CheekBones",
     "Gaunt",
     "Jowls",
+    "MouthOpen",
+    "MouthWide",
+    "MouthRound",
+    "LipsPressed",
+    "MouthDown",
+    "Smile",
+    "Grimace",
+    "EyesWide",
+    "EyesShut",
+    "EyesSlit",
+    "BrowsUp",
+    "BrowsGrieved",
+    "BrowsDown",
+    "LookLeft",
+    "LookRight",
+    "LookUp",
+    "LookDown",
 ];
 
 fn assert_same_figure(name: &str, baked: &Figure, gltf: &Figure) {
@@ -94,8 +112,8 @@ fn baked_figures_match_load_figure() {
     let cache = scratch("figures_round_trip");
     let report = bake_all(&glbs, &cache, RGBA8).unwrap();
     for m in &report.models {
-        assert!(m.figure.joints > 0 && m.figure.clips == 14, "{m:?}");
-        assert!(m.figure.morph_targets >= 9, "{m:?}");
+        assert!(m.figure.joints > 0 && m.figure.clips == 67, "{m:?}");
+        assert!(m.figure.morph_targets >= FACES.len(), "{m:?}");
     }
     let lib = load_figures(&glbs, &cache).unwrap();
     assert_eq!(lib.figures.len(), glbs.len());
@@ -123,7 +141,7 @@ fn baked_figures_match_load_figure() {
         // The faces are on the body, and the tint and skin hooks came through.
         assert_eq!(fig.morph_names(), FACES, "{name}");
         let body = fig.parts.iter().find(|p| p.name == "Body").unwrap();
-        assert_eq!(body.morphs.len(), 9);
+        assert_eq!(body.morphs.len(), FACES.len(), "{name}");
         assert!(body.morphs.iter().all(|m| !m.vertices.is_empty()
             && m.normals.len() == m.vertices.len()
             && m.vertices.len() < body.vertices.len()));
@@ -136,6 +154,26 @@ fn baked_figures_match_load_figure() {
             .find(|m| m.name == "Boots.Leather")
             .unwrap();
         assert_eq!(leather.look.tint_slot.as_deref(), Some("Boots.Leather"));
+    }
+}
+
+/// Acts once laid down over the one before had their first keys metres under the deck.
+#[test]
+fn no_move_has_its_hips_through_the_floor() {
+    let Some(root) = assets() else { return };
+    for glb in find_models(&root.join("figures")) {
+        let figure = load_figure(&glb).unwrap();
+        let mut pose = figure.skeleton.rest_pose();
+        let afloat = |clip: &&Clip| !matches!(clip.name.as_str(), "Swim" | "Tread");
+        for clip in figure.clips.iter().filter(afloat) {
+            for share in [0.0, 0.05, 0.3, 0.6, 1.0] {
+                clip.sample(share * clip.duration, false, &mut pose);
+                let hips = figure.skeleton.global_of(&pose, "pelvis").unwrap();
+                let high = hips.w_axis.y;
+                let named = format!("{} {} at {share}", glb.display(), clip.name);
+                assert!((0.05..1.6).contains(&high), "{named}: {high} m");
+            }
+        }
     }
 }
 

@@ -1,10 +1,11 @@
 //! How a figure's materials are lit (ADR 0039); skin and hair carry their terms in the tangent.
 
 use drawing::figure_look::{self, FigureLook, Figured, Matter};
-use glam::{Vec2, Vec3};
+use drawing::maths::linear;
+use glam::{IVec3, Vec2, Vec3};
 use shoal_asset::figure::{Figure, FigurePart};
 use shoal_render::{Cloth, Eye, Hair, Pattern, Shading, Skin, Vertex, Weave};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use crate::straps::Clothes;
 
@@ -16,6 +17,12 @@ const THIN_REACH: f32 = 0.04;
 
 /// Metres inside the corner, so the ray does not meet the corner's own faces.
 const THIN_START: f32 = 0.0005;
+
+/// Ways looked along from a thin part's far face, and metres each must be free of flesh.
+const OPEN_WAYS: usize = 20;
+const OPEN_REACH: f32 = 0.10;
+/// Shares of them free: a hollow of the head (a mouth, a socket), and an ear's back.
+const OPENS: [f32; 2] = [0.12, 0.45];
 
 /// Metres over a moustache's top (under the nose).
 const MOUSTACHE_ROOT: f32 = 0.02;
@@ -34,9 +41,21 @@ const NOSE: Vec2 = Vec2::new(0.8794, 0.5186);
 
 /// Hairs to a metre of a beard: coarser than life, as a head's drawn strands are.
 const FUR: f32 = 950.0;
+/// Across a lock, about a centimetre of them.
+const LOCK_HAIRS: f32 = 18.0;
 
 /// How much of what its texture shows is raised.
 const RELIEF: f32 = 1.0;
+
+/// Metres about a hair's foot the skin is darkened, and how many feet leave none of it bare.
+const ROOTED: f32 = 0.005;
+const ROOTS_WHOLE: f32 = 42.0;
+/// What locks lie on: how much of it hides the skin; and each corner's feet, and how far about it.
+const SHEET_THERE: f32 = 0.2;
+const SHEET_ROOTS: f32 = 9.0;
+const SHEET_ROOTED: f32 = 0.012;
+/// Of the hair's own colour, the skin's under it.
+const ROOTS_DARK: f32 = 0.55;
 
 /// Metres down the face from the nose's tip (x), and to either side of it (y, never negative).
 pub fn face_at(uv: [f32; 2]) -> Vec2 {
@@ -123,8 +142,7 @@ pub fn shading_of(matter: Matter) -> Shading {
     match matter {
         Matter::Skin => Shading::Skin(Skin {
             relief: RELIEF,
-            flush: 0.0,
-            stubble: 0.0,
+            ..Skin::default()
         }),
         Matter::Hair => Shading::Hair(Hair::default()),
         Matter::Eye => Shading::Eye(EYES),
@@ -144,14 +162,25 @@ pub fn dressed(look: &FigureLook, slot: &str, metres: Option<f32>) -> Shading {
         (Shading::Skin(skin), _) => Shading::Skin(Skin {
             flush: look.flush,
             stubble: look.stubble(),
+            roots: (look.in_locks()).then(|| linear(look.hair).truncate() * ROOTS_DARK),
             ..skin
         }),
         (Shading::Eye(eye), _) => Shading::Eye(Eye {
             iris: Some(look.iris.truncate()),
             ..eye
         }),
-        (Shading::Hair(_), _) if slot == figure_look::BEARD => Shading::Hair(Hair {
+        (Shading::Hair(hair), _) if slot == figure_look::BEARD => Shading::Hair(Hair {
             fur: FUR * FACE_SCALE,
+            ..hair
+        }),
+        (Shading::Hair(hair), _) if slot == figure_look::LOCKS => Shading::Hair(Hair {
+            locks: LOCK_HAIRS,
+            ..hair
+        }),
+        // Lashes too: cut out, they are ticks, and a brow is its darkest line alone.
+        (Shading::Hair(hair), _) if slot == "Brows" => Shading::Hair(Hair {
+            sheer: true,
+            ..hair
         }),
         (Shading::Cloth(cloth), Some(metres)) => Shading::Cloth(Cloth {
             weave: weave_of(look, slot, matter, metres),
@@ -163,8 +192,10 @@ pub fn dressed(look: &FigureLook, slot: &str, metres: Option<f32>) -> Shading {
 
 fn weave_of(look: &FigureLook, slot: &str, matter: Matter, metres: f32) -> Weave {
     let woven = look.woven(slot);
+    let knitted = matches!(slot, figure_look::KNITTED | figure_look::MUFFLER);
     // Metres a thread, whether twilled, how coarse.
     let (thread, twill, relief) = match matter {
+        Matter::Wool if knitted => (0.0062, false, 1.0),
         Matter::Wool => (0.0011, true, 0.6),
         Matter::Cotton => (0.0011, false, 0.6),
         Matter::Linen => (0.0010, false, 0.5),
@@ -176,6 +207,9 @@ fn weave_of(look: &FigureLook, slot: &str, matter: Matter, metres: f32) -> Weave
         twill,
         relief,
         pattern: match woven.figured {
+            _ if knitted => Pattern::Knit,
+            _ if slot.starts_with(figure_look::GREATCOAT) => Pattern::Tailored,
+            _ if slot == figure_look::LIFEBELT => Pattern::Quilted,
             Figured::Plain => Pattern::Plain,
             Figured::Pinstripe => Pattern::Pinstripe,
             Figured::Stripe => Pattern::Stripe,
@@ -226,6 +260,72 @@ fn matter_of_part(figure: &Figure, part: &FigurePart) -> Matter {
         .map_or(Matter::Plain, |m| figure_look::matter_of(&m.name))
 }
 
+/// Where hair stands in the skin: each lock's foot, and for many of them what they all lie on.
+struct Roots(HashMap<IVec3, Vec<Foot>>);
+
+#[derive(Clone, Copy)]
+struct Foot {
+    at: Vec3,
+    many: f32,
+    /// Metres about it.
+    rooted: f32,
+}
+
+impl Roots {
+    fn cell(at: Vec3) -> IVec3 {
+        (at / (2.0 * SHEET_ROOTED)).floor().as_ivec3()
+    }
+
+    /// Of heads whose hair is in locks, once `along_locks` has turned their v the right way up.
+    fn of(figure: &Figure) -> Roots {
+        let mut cells: HashMap<IVec3, Vec<Foot>> = HashMap::new();
+        let mut stands = |foot: Foot| cells.entry(Roots::cell(foot.at)).or_default().push(foot);
+        for part in &figure.parts {
+            if !figure_look::is_head_in_locks(&part.name) {
+                continue;
+            }
+            // In the locks' own order: in a hash's, what they sum to would differ in its last bits.
+            let mut feet: BTreeMap<i32, (f32, Vec3)> = BTreeMap::new();
+            for v in &part.vertices {
+                let ([u, along], at) = (v.base.uv, Vec3::from(v.base.pos));
+                if along >= 0.0 {
+                    let foot = feet.entry(u.floor() as i32).or_insert((along, at));
+                    if along < foot.0 {
+                        *foot = (along, at);
+                    }
+                } else if u.fract() > SHEET_THERE {
+                    stands(Foot {
+                        at,
+                        many: SHEET_ROOTS,
+                        rooted: SHEET_ROOTED,
+                    });
+                }
+            }
+            for (_, at) in feet.into_values() {
+                stands(Foot {
+                    at,
+                    many: 1.0,
+                    rooted: ROOTED,
+                });
+            }
+        }
+        Roots(cells)
+    }
+
+    /// 0 bare, 1 all hair.
+    fn at(&self, at: Vec3) -> f32 {
+        let middle = Roots::cell(at);
+        let mut many = 0.0;
+        for k in 0..27 {
+            let beside = IVec3::new(k % 3, k / 3 % 3, k / 9) - 1;
+            for foot in self.0.get(&(middle + beside)).into_iter().flatten() {
+                many += foot.many * (-(foot.at.distance(at) / foot.rooted).powi(2)).exp();
+            }
+        }
+        (many / ROOTS_WHOLE).min(1.0)
+    }
+}
+
 /// Skin given its thinness and hair combed; how many parts were readied.
 pub fn ready(figure: &mut Figure) -> usize {
     let matters: Vec<Matter> = figure
@@ -234,20 +334,19 @@ pub fn ready(figure: &mut Figure) -> usize {
         .map(|part| matter_of_part(figure, part))
         .collect();
     let mut readied = 0;
-    for (part, matter) in figure.parts.iter_mut().zip(matters) {
+    for (part, matter) in figure.parts.iter_mut().zip(&matters) {
         match matter {
-            Matter::Skin => {
-                thin_skin(part);
-                for v in &mut part.vertices {
-                    v.base.uv1 = Vertex::uv1_from([bristles(v.base.uv), flushes(v.base.uv)]);
-                }
-            }
+            Matter::Skin => thin_skin(part),
             Matter::Hair => {
                 let slot = part
                     .material
                     .and_then(|m| figure.materials.get(m))
                     .map_or("", |m| m.name.as_str());
-                comb(part, root_of(slot, part));
+                if slot == figure_look::LOCKS {
+                    along_locks(part);
+                } else {
+                    comb(part, root_of(slot, part));
+                }
             }
             Matter::Wool | Matter::Cotton | Matter::Linen | Matter::Silk => {
                 grain(part);
@@ -256,6 +355,16 @@ pub fn ready(figure: &mut Figure) -> usize {
             _ => continue,
         }
         readied += 1;
+    }
+    let roots = Roots::of(figure);
+    for (part, matter) in figure.parts.iter_mut().zip(&matters) {
+        if *matter != Matter::Skin {
+            continue;
+        }
+        for v in &mut part.vertices {
+            let blood = flushes(v.base.uv) - roots.at(v.base.pos.into());
+            v.base.uv1 = Vertex::uv1_from([bristles(v.base.uv), 0.5 + 0.5 * blood]);
+        }
     }
     readied
 }
@@ -423,7 +532,24 @@ pub fn grain(part: &mut FigurePart) {
     }
 }
 
-/// Tangent w = 2 + exp(-thickness / THIN_METRES): no normal map to carry it otherwise.
+/// Of the ways out from here, how many meet no flesh: 0 as few as in a hollow, 1 enough.
+fn opens(flesh: &Clothes, at: Vec3, out: Vec3) -> f32 {
+    let (aside, along) = out.any_orthonormal_pair();
+    let from = at + out * THIN_START;
+    // The straightest first, no more of them than it takes: most skin has air behind it.
+    let mut free = (0..OPEN_WAYS).rev().filter(|&k| {
+        let turn = k as f32 * 2.399_963;
+        let ahead = (k as f32 + 0.5) / OPEN_WAYS as f32;
+        let round = aside * turn.cos() + along * turn.sin();
+        let way = out * ahead + round * (1.0 - ahead * ahead).sqrt();
+        !flesh.meets(from, way, OPEN_REACH)
+    });
+    let enough = (OPENS[1] * OPEN_WAYS as f32).ceil() as usize;
+    let open = free.by_ref().take(enough).count() as f32 / OPEN_WAYS as f32;
+    ((open - OPENS[0]) / (OPENS[1] - OPENS[0])).clamp(0.0, 1.0)
+}
+
+/// Tangent w = 2 + exp(-thickness / THIN_METRES), less where what is behind it is a hollow.
 pub fn thin_skin(part: &mut FigurePart) {
     let flesh = Clothes::new(&[&*part]);
     let thin: Vec<f32> = part
@@ -438,8 +564,8 @@ pub fn thin_skin(part: &mut FigurePart) {
             flesh
                 .cast(from, -normal, THIN_REACH, Some(false))
                 .map_or(0.0, |found| {
-                    let thickness = flesh.point(&found).0.distance(at);
-                    (-thickness / THIN_METRES).exp()
+                    let far = flesh.point(&found).0;
+                    (-far.distance(at) / THIN_METRES).exp() * opens(&flesh, far, -normal)
                 })
         })
         .collect();
@@ -462,6 +588,31 @@ fn root_of(slot: &str, part: &FigurePart) -> Vec3 {
         figure_look::MOUSTACHE => Vec3::new(middle.x, high.y + MOUSTACHE_ROOT, middle.z),
         "Brows" => middle,
         _ => Vec3::new(middle.x, high.y, middle.z),
+    }
+}
+
+/// As `comb`, the way each lock's v grows, turned back from the file's upside-down.
+fn along_locks(part: &mut FigurePart) {
+    for v in &mut part.vertices {
+        v.base.uv[1] = 1.0 - v.base.uv[1];
+    }
+    let mut ways = vec![Vec3::ZERO; part.vertices.len()];
+    for face in part.indices.as_chunks::<3>().0 {
+        let [a, b, c] = face.map(|at| &part.vertices[at as usize].base);
+        let [p, q, r] = [a, b, c].map(|v| Vec3::from(v.pos));
+        let out = (q - p).cross(r - p).normalize_or_zero();
+        let grows = (r - q) * a.uv[1] + (p - r) * b.uv[1] + (q - p) * c.uv[1];
+        for at in face {
+            ways[*at as usize] += out.cross(grows);
+        }
+    }
+    for (v, way) in part.vertices.iter_mut().zip(ways) {
+        let normal = Vec3::from(v.base.normal).normalize_or(Vec3::Y);
+        let strand = (way - normal * way.dot(normal)).try_normalize();
+        let strand = strand.unwrap_or_else(|| normal.any_orthonormal_vector());
+        // Under the locks v runs from -2 at the line to -1.
+        let gone = v.base.uv[1] + if v.base.uv[1] < 0.0 { 2.0 } else { 0.0 };
+        v.base.tangent = [strand.x, strand.y, strand.z, 3.0 - gone.clamp(0.0, 1.0)];
     }
 }
 
@@ -580,6 +731,30 @@ mod tests {
     }
 
     #[test]
+    fn a_lip_over_a_mouth_lets_no_light_through() {
+        let mut lip = slab(0.005);
+        let half = 0.04;
+        let floor = |x: f32, y: f32| Vec3::new(x * half, y * half, -0.05);
+        let round = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+        let mut wall = |corners: [Vec3; 4]| {
+            let base = lip.vertices.len() as u32;
+            let normal = (corners[1] - corners[0]).cross(corners[2] - corners[0]);
+            lip.vertices
+                .extend(corners.map(|at| corner(at, normal.normalize())));
+            lip.indices
+                .extend([0, 1, 2, 0, 2, 3].map(|index| base + index));
+        };
+        wall(round.map(|(x, y)| floor(x, y)));
+        for k in 0..4 {
+            let (a, b) = (round[k], round[(k + 1) % 4]);
+            let (a, b) = (floor(a.0, a.1), floor(b.0, b.1));
+            wall([a, b, b.with_z(-0.005), a.with_z(-0.005)]);
+        }
+        thin_skin(&mut lip);
+        assert_eq!(lip.vertices[0].base.tangent[3], 2.0);
+    }
+
+    #[test]
     fn hair_is_combed_out_from_its_root_over_its_surface() {
         // A cap of corners on a 10 cm ball, its crown at the top.
         let mut vertices = Vec::new();
@@ -606,6 +781,30 @@ mod tests {
         // Nearer the crown, nearer the root.
         assert!(hair.vertices[0].base.tangent[3] > hair.vertices[39].base.tangent[3]);
         assert!((hair.vertices[39].base.tangent[3] - 2.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_lock_lies_from_its_root_to_its_tip() {
+        // A strip 10 cm up a wall, its file's v upside down.
+        let at = |x: f32, y: f32| {
+            let mut v = corner(Vec3::new(x, y, 0.0), Vec3::Z);
+            v.base.uv = [7.0 + x * 100.0, 1.0 - y * 10.0];
+            v
+        };
+        let strip = vec![
+            at(0.002, 0.0),
+            at(0.008, 0.0),
+            at(0.002, 0.1),
+            at(0.008, 0.1),
+        ];
+        let mut lock = part(strip, vec![0, 1, 3, 0, 3, 2]);
+        along_locks(&mut lock);
+        for v in &lock.vertices {
+            let [x, y, z, near] = v.base.tangent;
+            assert!(Vec3::new(x, y, z).distance(Vec3::Y) < 1e-4);
+            assert!((near - (3.0 - v.base.pos[1] * 10.0)).abs() < 1e-4);
+            assert!((v.base.uv[1] - v.base.pos[1] * 10.0).abs() < 1e-5);
+        }
     }
 
     #[test]
@@ -658,5 +857,24 @@ mod tests {
         }
         // Ears, fingers, the nose's wings and eyelids are thin.
         assert!(thin > 100, "{thin}");
+    }
+
+    #[test]
+    fn skin_is_dark_where_hair_stands_in_it_and_nowhere_on_the_face() {
+        for (name, filed) in crate::people::tests::filed_figures() {
+            let mut figure = filed.clone();
+            ready(&mut figure);
+            let body = figure.parts.iter().find(|part| part.name == "Body");
+            let mut dark = 0;
+            for v in &body.expect("a body").vertices {
+                let blood = v.base.uv1_f32()[1];
+                dark += usize::from(blood < 0.15);
+                if v.base.uv[0] > 0.6 && face_at(v.base.uv).length() < 0.045 {
+                    assert!(blood > 0.499, "{name}: {blood} by the nose");
+                }
+                assert!(blood > 0.499 || v.base.pos[1] > 1.40, "{name}: {v:?}");
+            }
+            assert!(dark > 150, "{name}: {dark}");
+        }
     }
 }

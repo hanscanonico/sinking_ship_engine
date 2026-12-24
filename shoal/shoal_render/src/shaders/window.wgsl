@@ -20,6 +20,15 @@ const WINDOW_UNDER_FADE: f32 = 0.12;
 // Metres.
 const WINDOW_WAVE_LENGTH: f32 = 0.09;
 const WINDOW_F0: f32 = 0.04;
+// The room behind a lit pane, metres from the pane's middle; its panels' and its lamps' pitch.
+const ROOM_DEEP: f32 = 3.6;
+const ROOM_HIGH: f32 = 1.05;
+const ROOM_LOW: f32 = -1.45;
+const ROOM_DADO: f32 = -0.42;
+const ROOM_PANEL: f32 = 1.3;
+const ROOM_LAMPS: f32 = 2.6;
+// Of all it shows of itself, so that a pane gives the light it is told to.
+const ROOM_MEAN: vec3<f32> = vec3<f32>(0.96, 0.85, 0.71);
 
 fn window_kind() -> bool {
     return mat.see_absorb.w > SEE_WINDOW - 0.5;
@@ -85,6 +94,48 @@ fn window_through(world: vec3<f32>, v: vec3<f32>, n: vec3<f32>, uv: vec2<f32>) -
     let nv = clamp(dot(n, v), 0.0, 1.0);
     let mirrored = WINDOW_F0 + (1.0 - WINDOW_F0) * pow(saturate(1.0 - nv), 5.0);
     return seen * through * (1.0 - mirrored);
+}
+
+// What is on a room's far wall: panelled to the dado, a pilaster and a lamp at their pitch over it.
+fn room_wall(at: vec2<f32>) -> vec3<f32> {
+    let along = abs(fract(at.x / ROOM_PANEL) - 0.5);
+    let edge = 1.0 - 0.28 * smoothstep(0.44, 0.47, along) * (1.0 - smoothstep(0.49, 0.50, along));
+    let plaster = vec3<f32>(1.0, 0.93, 0.82);
+    let panels = vec3<f32>(0.27, 0.16, 0.11);
+    let bare = mix(panels, plaster, smoothstep(ROOM_DADO - 0.02, ROOM_DADO + 0.02, at.y)) * edge;
+    let to_lamp = vec2<f32>((fract(at.x / ROOM_LAMPS + 0.25) - 0.5) * ROOM_LAMPS, at.y - 0.30);
+    let r2 = dot(to_lamp, to_lamp);
+    return bare + vec3<f32>(1.0, 0.86, 0.66) * (5.5 * exp(-r2 / 0.0072) + 0.8 * exp(-r2 / 0.36));
+}
+
+// The share of a pane's glow at a place on it; `uv` metres from its middle, v down from 1.
+fn window_lit(v: vec3<f32>, n: vec3<f32>, t: vec3<f32>, uv: vec2<f32>, texel: vec2<f32>) -> vec3<f32> {
+    let coarse = smoothstep(0.015, 0.06, max(texel.x, texel.y));
+    if (coarse >= 1.0) { return vec3<f32>(1.0); }
+    let up = cross(n, t);
+    let across = vec2<f32>(dot(v, t), dot(v, up)) / -max(dot(v, n), 0.05);
+    let at = vec2<f32>(uv.x, 1.0 - uv.y);
+
+    var seen = room_wall(at + across * ROOM_DEEP);
+    let high = (ROOM_HIGH - at.y) / max(across.y, 1e-4);
+    let low = (ROOM_LOW - at.y) / min(across.y, -1e-4);
+    if (across.y > 0.0 && high < ROOM_DEEP) {
+        let beam = abs(fract(high / ROOM_PANEL) - 0.5);
+        seen = vec3<f32>(1.1, 1.02, 0.9) * (1.0 - 0.3 * smoothstep(0.42, 0.46, beam));
+    } else if (across.y < 0.0 && low < ROOM_DEEP) {
+        seen = vec3<f32>(0.20, 0.08, 0.06);
+    }
+
+    // Tied back a little under the middle, they meet over it.
+    let hung = at + across * 0.06;
+    let over = clamp((hung.y + 0.05) / 0.35, 0.0, 1.0);
+    let under = clamp((-0.05 - hung.y) / 0.25, 0.0, 1.0);
+    let open = 0.205 - 0.115 * pow(over, 1.4) - 0.03 * under;
+    let soft = 0.005 + texel.x;
+    let drawn = smoothstep(open - soft, open + soft, abs(hung.x));
+    let fold = 0.5 + 0.5 * sin(abs(hung.x) * 150.0 + 6.0 * hung.y);
+    let cloth = vec3<f32>(0.76, 0.50, 0.30) * mix(0.55, 1.0, mix(fold, 0.5, coarse));
+    return mix(mix(seen, cloth, drawn) / ROOM_MEAN, vec3<f32>(1.0), coarse);
 }
 
 // Kept to the knee, over it `keep` of its stops; probes too, so mirrored windows match.

@@ -1183,8 +1183,8 @@ mod tests {
     const STEAMER: Counts = Counts {
         placements: 2507,
         instances: 2731,
-        instanced_triangles: 1_957_320,
-        shape_triangles: 162_036,
+        instanced_triangles: 1_978_776,
+        shape_triangles: 183_492,
         chunk_items: 45,
         baked_triangles: 61_948,
     };

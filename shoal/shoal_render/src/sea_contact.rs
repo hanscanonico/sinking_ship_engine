@@ -37,6 +37,8 @@ pub struct HullAfloat {
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct SeaContactU {
     sea: [f32; 4],
+    stream: [f32; 4],
+    told: [f32; 4],
     cascades: [[f32; 4]; CASCADES],
     to_hull: [[f32; 4]; 4],
     ends: [f32; 4],
@@ -69,6 +71,8 @@ pub(crate) fn uniform(sea: Option<&OceanSettings>, hull: Option<&HullAfloat>) ->
     };
     let mut u = SeaContactU {
         sea: [level, drawn, height, 0.0],
+        stream: sea.map_or([0.0; 4], |o| [o.gone.x, o.gone.y, o.going.x, o.going.y]),
+        told: [sea.map_or(0.0, |o| o.told), 0.0, 0.0, 0.0],
         cascades: PATCHES.map(|p| [1.0 / p, p / SIZE as f32, 0.0, 0.0]),
         to_hull: Mat4::IDENTITY.to_cols_array_2d(),
         ends: [0.0, 1.0, 0.0, 0.0],
@@ -206,6 +210,8 @@ mod tests {
         };
         let rust = [
             ("sea", offset_of!(SeaContactU, sea)),
+            ("stream", offset_of!(SeaContactU, stream)),
+            ("told", offset_of!(SeaContactU, told)),
             ("cascades", offset_of!(SeaContactU, cascades)),
             ("to_hull", offset_of!(SeaContactU, to_hull)),
             ("ends", offset_of!(SeaContactU, ends)),

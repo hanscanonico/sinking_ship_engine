@@ -459,6 +459,10 @@ impl Bulwarks {
         self.spans.get(index).and_then(Option::as_ref)
     }
 
+    pub fn stands(&self, index: usize) -> bool {
+        self.span(index).is_some()
+    }
+
     /// False: an open rail, left to `Rails`.
     pub fn draw(&self, mesh: &mut MeshBuilder, index: usize, railing_height: f64) -> bool {
         let Some(span) = self.span(index) else {

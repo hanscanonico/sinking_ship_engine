@@ -1,6 +1,6 @@
 # 0039 — People lit as skin, hair and cloth
 
-Status: accepted (2026-12-06); amended 2026-12-06; revised by 0158, 0163, 0270
+Status: accepted (2026-12-06); amended 2026-12-06; revised by 0158, 0163, 0270, 0400, 0407, 0421, 0447
 
 Summary: People lit as skin, hair and cloth
 

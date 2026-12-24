@@ -233,6 +233,54 @@ fn the_dear_parts_switch_off_and_on() {
     }
 }
 
+/// ADR 0401: drawn once more, in depth, whatever the runs; other water is not.
+#[test]
+fn simulated_water_is_laid_in_depth_before_it_is_shaded() {
+    let mut r = Renderer::new(noop_context(), 320, 180, frame_pool());
+    let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
+    let picture = r.add_texture_rgba8(1, 1, &[255; 4], false);
+    let mut water = |flow| {
+        r.add_material(&MaterialDesc {
+            surface: Surface::Water(Water {
+                flow,
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+    };
+    let (still, torrent) = (water(Flow::Still), water(Flow::Torrent { grows: 1.0 }));
+    let (cam, light) = (Camera::default(), Lighting::from_sun_elevation(30.0, 200.0));
+    let mut draws = |material: MaterialHandle, jobs: usize, spray: bool| {
+        r.record_jobs = jobs;
+        let cards = r.sprites_mut();
+        cards.clear();
+        cards.extend(spray.then_some(Sprite {
+            at: Vec3::new(0.0, 1.0, -5.0),
+            size: 1.0,
+            rotation: 0.0,
+            colour: Vec4::ONE,
+            glow: Vec3::ZERO,
+            shape: SpriteShape::Facing,
+            texture: picture,
+            tile: Sprite::WHOLE,
+            layers: LAYER_OPEN_AIR,
+            wet: false,
+            froth: false,
+        }));
+        let at = |x| Mat4::from_translation(Vec3::new(x, 1.0, -6.0));
+        let items = [-1.0, 1.0].map(|x| DrawItem::new(ball, material, at(x)));
+        r.bench_frame(&items, &cam, &light);
+        r.timings().recorded_draws
+    };
+    for jobs in [1, 8] {
+        for spray in [false, true] {
+            let once = draws(still, jobs, spray);
+            let twice = draws(torrent, jobs, spray);
+            assert!(twice > once, "{twice} after {once}, {jobs} runs");
+        }
+    }
+}
+
 /// ADR 0050; the runs cut finely so passes split (the noop stamps read 0).
 #[test]
 fn the_gpu_is_timed_round_every_pass_or_not_at_all() {
@@ -852,6 +900,44 @@ fn what_the_tables_cannot_hold_is_counted() {
     assert_eq!(stats.dropped, Dropped::default());
 }
 
+#[test]
+fn a_skinned_mesh_removed_is_drawn_no_more_and_the_others_still_are() {
+    let mut r = Renderer::new(noop_context(), 64, 64, frame_pool());
+    let paint = r.add_material(&MaterialDesc::default());
+    let corner = |x: f32, y: f32| SkinnedVertex {
+        base: Vertex {
+            pos: [x, y, 0.0],
+            normal: [0.0, 0.0, 1.0],
+            ..Vertex::default()
+        },
+        joints: [0; 4],
+        weights: [1.0, 0.0, 0.0, 0.0],
+    };
+    let corners = [corner(-1.0, 0.0), corner(1.0, 0.0), corner(0.0, 1.0)];
+    let [first, second] = [(); 2].map(|()| r.add_skinned_mesh(&corners, &[0, 1, 2]));
+    let item = |mesh| SkinnedItem {
+        mesh,
+        material: paint,
+        transform: Mat4::from_translation(Vec3::new(0.0, 1.0, -5.0)),
+        palette_offset: 0,
+        layers: LAYER_OPEN_AIR,
+        wet: Wet::DRY,
+    };
+    let (cam, light) = (Camera::default(), Lighting::from_sun_elevation(30.0, 200.0));
+    r.set_skinned(&[item(first), item(second)], &[Mat4::IDENTITY]);
+    let (_, _, _, both) = r.capture(&[], &cam, &light);
+    r.remove_skinned_mesh(first);
+    assert_eq!(r.skinned_held(), 1);
+    // Set or still set, the one removed is left out.
+    let (_, _, _, kept) = r.capture(&[], &cam, &light);
+    r.set_skinned(&[item(first), item(second)], &[Mat4::IDENTITY]);
+    let (_, _, _, asked) = r.capture(&[], &cam, &light);
+    let drawn = [both, kept, asked].map(|stats| stats.triangles);
+    assert_eq!(drawn[0] - drawn[1], 1, "{drawn:?}");
+    assert_eq!(drawn[1], drawn[2]);
+    assert_ne!(r.add_skinned_mesh(&corners, &[0, 1, 2]), first);
+}
+
 /// ADR 0063: drawing with a stale handle is skipped and counted (a panic in a debug build).
 #[test]
 fn a_stale_handle_names_nothing_once_its_slot_is_taken_again() {
@@ -873,7 +959,7 @@ fn a_stale_handle_names_nothing_once_its_slot_is_taken_again() {
     let light = Lighting::from_sun_elevation(30.0, 200.0);
     let (_, _, _, stats) = r.capture(&[DrawItem::new(new, paint, at)], &cam, &light);
     assert_eq!((stats.stale, stats.camera.instances), (0, 1));
-    r.set_sprites(&[Sprite {
+    r.sprites_mut().push(Sprite {
         at: Vec3::new(0.0, 1.0, -5.0),
         size: 1.0,
         rotation: 0.0,
@@ -885,7 +971,7 @@ fn a_stale_handle_names_nothing_once_its_slot_is_taken_again() {
         layers: LAYER_OPEN_AIR,
         wet: false,
         froth: false,
-    }]);
+    });
     let stale = [
         DrawItem::new(new, paint, at),
         DrawItem::new(old, paint, at),

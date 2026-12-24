@@ -212,7 +212,12 @@ impl Mast {
 
     /// Where the floor of her crow's nest meets her foremast.
     pub fn nest(&self) -> GVec3 {
-        self.fore_face(self.over_water(self.looks.nest))
+        self.over_nest(0.0)
+    }
+
+    /// Its fore face so far over that floor.
+    pub fn over_nest(&self, up: f64) -> GVec3 {
+        self.fore_face(self.over_water(self.looks.nest + up))
     }
 
     /// Its fore face so far over the deck it stands on.

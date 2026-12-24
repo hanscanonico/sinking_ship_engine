@@ -601,6 +601,11 @@ impl Clips {
         Ok(clip)
     }
 
+    /// Decoded again if it is asked for again; a voice playing it goes on.
+    pub fn let_go(&mut self, name: &str) {
+        self.loaded.remove(name);
+    }
+
     /// For tests, or sounds made in code.
     pub fn insert(&mut self, name: &str, clip: Clip) {
         self.loaded.insert(name.to_owned(), clip);

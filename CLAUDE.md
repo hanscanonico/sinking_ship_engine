@@ -108,6 +108,7 @@ in a change of its own that CI has passed.
   inside: `docs/tools/her-checks.md` (contacts, rooms, wares, bursts, flood_map).
 - A change to her sound or the score: `docs/tools/sound.md` (`listen`, `tools/make_score.py`,
   `tools/make_foley.py`).
+- A change to the intro film (a shot, its people, light, water or sound): `docs/tools/film.md`.
 
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.
 Once per clone, `pwsh scripts/setup.ps1` (or `sh scripts/setup.sh` on Linux): Git LFS's art,

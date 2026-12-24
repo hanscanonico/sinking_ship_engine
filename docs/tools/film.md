@@ -1,0 +1,105 @@
+# The intro film
+
+The game opens on it (ADR 0344): shots of one sinking of the Titanic, staged live. What a shot holds
+is told in `assets/film/intro.json`, the reel, read at each start: change it and film again, no
+build. `Shot` in `game/client/src/intro/reel.rs` lists what may stand in one, and a field it does not
+know leaves the game without its film (`WARN no intro: …`), so run
+`cargo test --profile play -p last_one_dry --lib -- intro::` after a change.
+
+## Filming it
+
+- **Whole**: `last_one_dry --unseen --intro --drive "rec intro; wait 160; quit" --record DIR --draft
+  --size 1280x720`, six minutes or so. Without `--record`, `--intro` opens a playtest on it; any key
+  leaves it (`key space`).
+- **A shot at a time**: `--unseen --intro --studio FILE --record DIR` keeps one game open and films
+  each line written to FILE, `SHOT FOLDER [S | S..S]...`, to `DIR/FOLDER`, the reel read anew: a
+  still in a few seconds, a shot whole when no second is named. `quit` closes it, and so do 150 s
+  with nothing asked. End it before a build or `cargo test -p last_one_dry`: it holds the exe.
+- At which second she floods, breaks and drops her funnels: `cargo test --profile play -p
+  last_one_dry -- the_films_sinking_is_told --nocapture`. A shot named `after` one of those keeps
+  its time when she sinks otherwise (ADR 0399). A told flood may not cross her breaking.
+
+## What to know of a shot
+
+- Points on `sea` are metres over its face; `on: her`, metres of her own space. `faces` 0 looks to
+  her bow, 90 to starboard. Seat 100 + n is the shot's nth extra.
+- `looks` is how it is lit, exposed, graded and focused (ADR 0368): `ev` lower is brighter; a
+  `key` 60 to 80° off the lens gives a face its form, one beside it flattens it; spray wants its
+  light from the side or behind. Judge a light by its frames in a row. A lamp that does not
+  `casts` shines through all in its way, a head of hair onto its forehead too.
+- People are lit by a `soft` too, a wide screen's light by the lens that falls on bodies alone (ADR
+  0448): its lux a share of 2.5·2^ev, 0.2 for a face to stay in the dark, 0.7 for one to read. A room of
+  white boards glows in every lamp: there make each a spot (`toward`, `spread`) on whom it is for.
+- `pace` is how many times the match's own the shot goes at, or that by its second, `[[0, 1.5], [6, 20]]`
+  (ADR 0449): her extras, sounds and lamps go by the shot's seconds all the same. Over three times the
+  match's nothing loose is in her, so such a shot may not look inside.
+- Play it through in real time after a change (`--alone`): the log says which shot was up longer than its
+  seconds, and `cargo test --profile play -p last_one_dry --lib -- --ignored --nocapture
+  the_films_matches_are_timed` how much of the time there is each shot's match takes.
+- `says` is `speech`, `title`, or `hour` for how late it is: a word there wants its line in `data/locale`.
+- A look straight down a deck, or along one stood on end, reads as a floor: keep the sea or the
+  horizon in it. What is under a metre from the lens is blurred till it is half seen through.
+- `extras`, `props`, `boats`, `floods`, `gushes`, `boils`, `blazes`, `billows`, `sparks`, `shears`,
+  `plunges`, `rockets` and `sheds` go by the shot's own seconds (ADR 0369), `gape` too (ADR 0399).
+- Only the lamp strongest at the eye darkens what its light grazes, over 25 cm and hard-edged: a soft
+  lamp by the lens that is the strongest there, and `casts` on the others, keep it off a face.
+- `steams` (m/s) sends the sea, her smoke and her flags by her, who stays where she is (ADR 0420).
+  `cleared` strikes what is drawn of her with its middle in a box (ADR 0422): the way to have an
+  armchair of hers out of a picture. The shot's own `piece` says which half `on: her` is once she parts.
+- An extra's hand holds by `grasps` (ADR 0431): `on` a point, `{"extra": n, "hand": "left", "off":
+  [thumb, fingers, palm]}`, `{"extra": n, "breast": [left, up, ahead]}`, its own `{"breast": …}` or
+  `{"mouth": …}`; `ways` are the way its fingers go and its palm looks, told as `on` is (for a point
+  in the shot's own axes, whichever way that one faces), `shape` a clip whose fingers
+  it has. A palm comes no further than 62 cm from its shoulder. A pointing arm is foreshortened to
+  nothing toward what stands behind it: put what it points at to a side of the head, and swing the
+  arm across the picture to end on it. A clip of `film_acts.py` is played
+  `once`; `shivers` is 0 to 1; `holds` hands a thing over by `during`,
+  and with `drops`, the floor's height, lets it fall there when that ends.
+- An extra's walk that begins as its last one ends goes on from it without a stop; up a stair give it
+  a `rate`, for a gait goes by the ground it covers. `soaked` is for a `person` with slicked hair and a
+  `slender` woman's pompadour only: another keeps their dry hair (ADR 0421).
+- `billows` are `soot`, `steam` or `dust` out of a wound (ADR 0449): dark ones are seen only before a light or
+  the sky, so give those off in the night a `lit`, times their colour as they leave what burns in there.
+- `aurora` is `[light, bearing]`; let the `key` come from there, with a `tint` (ADR 0422).
+- A boat with `afloat` (metres across it) lies on every wave the sea is drawn with and leans as that does
+  (ADR 0437): for a small thing give it `rocks: [0, degrees]` too, or it heaves as a lifeboat does. What an
+  oar is held `to` is `{"hung": [x, y, z]}`, a point of the boat it rides.
+- `silt` 0 to 1 in a look: flakes, and a glow about the lamp, for an eye in her water (ADR 0439).
+- A part, hat or head of hair for the film alone goes in `figure_look::filmed_only`, or every match loads it;
+  one of those worn in a match comes out of it (ADR 0438). A new act is named in `tools/export_gltf.py` too.
+- `fill {lux, kelvin, tint}` lifts a night's shadows; 0.01 to 0.02 lux, or black goes grey (ADR 0433).
+- Keep who looks at what on one side: from port her bow is to the left of the picture, from
+  starboard to the right, and a cut that crosses over turns her round.
+
+## Its water
+
+Water that curls over or is flung up is simulated ahead (ADR 0398), told in
+`tools/film_water/waters.py`, on an NVIDIA GPU that nothing else is using:
+
+```sh
+python tools/film_water/paths.py LOG after,fore SHOT...                                        # her own path, from a studio's log
+uv run --python 3.12 --with warp-lang --with numpy tools/film_water/flip.py NAME OUT [CELL]     # simulate: 1 to 10 minutes
+uv run --python 3.12 --with numpy --with scipy --with fast-simplification tools/film_water/pack.py NAME OUT
+```
+
+Pack again when a shot's eye moves; simulate again when its walls, people or hull do. A larger CELL
+gives a rough one in seconds. A sea seen from far wants its foam torn finer than its cells: `frays`
+(ADR 0407). One water serves several shots by `then` (they go on with it) and `also` (they see it
+from its start); `streams` has it go by, `warms` runs it before its first frame, `calms` brings it
+level with the game's sea at the box's edge (ADR 0420). In the reel a torrent's `clouds`, 0 to 1, is the
+air and silt in it, so a floor is not seen through a flood. A game that is filming takes a packed water up
+as soon as it is written: do not pack while it does.
+
+## Its people, things and sound
+
+- Figures: `tools/figures/film.py` (clothes, `film_hair.py`, `film_faces.py`, `film_moves.py` for what
+  loops, `film_acts.py` for what is done once) run in Blender on a figure's file, then `python
+  tools/export_assets.py` (ADR 0400, 0431), then `python tools/figures/film_teeth.py TEETH.png TONGUE.png`,
+  MakeHuman's own two pictures, for the dark of their mouths.
+- Props, its iceberg and her torn ends: `blender -b --factory-startup -P tools/models/film.py`, then
+  `python tools/export_assets.py film`. The iceberg's shape is `film_berg.py`'s `HORNS` and `SEED`;
+  its broken ice is a picture, `tools/break_ice.py` (90 s; given a path, it draws the ice lit there
+  too; ADR 0407).
+- What shines in a shot is laid with `glare` (`intro/glare.rs`), never a bright drop: that has an edge.
+- A track a shot and the music's four acts are laid to the reel (ADR 0370): `docs/tools/sound.md`.
+  A shot made longer, or something in it moved, needs its track and its act made again.

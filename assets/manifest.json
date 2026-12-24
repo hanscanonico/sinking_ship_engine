@@ -4740,6 +4740,2015 @@
     ]
    }
   },
+  "film": {
+   "file": "models/film.glb",
+   "bytes": 32003440,
+   "source": "art/models/film/film.blend (tools/models/film.py)",
+   "nodes": [
+    "bell_arm.Iron",
+    "bell_arm",
+    "bell_rope.Hemp",
+    "bell_rope.Iron",
+    "bell_rope",
+    "boat_lantern.Fire",
+    "boat_lantern.Glass",
+    "boat_lantern.Iron",
+    "boat_lantern",
+    "bowler.Iron",
+    "bowler.Leather",
+    "bowler",
+    "broken_board.Tread",
+    "broken_board",
+    "broken_board_short.Tread",
+    "broken_board_short",
+    "cello.Bright",
+    "cello.Iron",
+    "cello.Tread",
+    "cello.Wood",
+    "cello",
+    "claret.Brass",
+    "claret.Glass",
+    "claret.Leather",
+    "claret.Silver",
+    "claret.Upholstery",
+    "claret",
+    "clock_1140.Brass",
+    "clock_1140.Iron",
+    "clock_1140.White",
+    "clock_1140",
+    "coal_heap.Coal",
+    "coal_heap",
+    "coal_shovel.Plate",
+    "coal_shovel.Tread",
+    "coal_shovel",
+    "furnace_embers.Fire",
+    "furnace_embers",
+    "hero_berg.Ice",
+    "hero_berg",
+    "ice_shard_a.Ice",
+    "ice_shard_a",
+    "ice_shard_b.Ice",
+    "ice_shard_b",
+    "ice_shard_c.Ice",
+    "ice_shard_c",
+    "ice_shard_d.Ice",
+    "ice_shard_d",
+    "lifeboat.Hemp",
+    "lifeboat.Tread",
+    "lifeboat.White",
+    "lifeboat.Wood",
+    "lifeboat",
+    "lowered_boat.Hemp",
+    "lowered_boat.Iron",
+    "lowered_boat.Tread",
+    "lowered_boat.White",
+    "lowered_boat.Wood",
+    "lowered_boat",
+    "nest_bell.Brass",
+    "nest_bell",
+    "oar.Wood",
+    "oar",
+    "open_furnace.Bright",
+    "open_furnace.Coal",
+    "open_furnace.Fire",
+    "open_furnace.Glow",
+    "open_furnace.Plate",
+    "open_furnace",
+    "page_a.White",
+    "page_a",
+    "page_b.White",
+    "page_b",
+    "page_c.White",
+    "page_c",
+    "rowed_boat.Hemp",
+    "rowed_boat.Tread",
+    "rowed_boat.White",
+    "rowed_boat.Wood",
+    "rowed_boat",
+    "stokehold.Iron",
+    "stokehold.Plate",
+    "stokehold",
+    "suitcase.Brass",
+    "suitcase.Leather",
+    "suitcase",
+    "torn_aft.Bright",
+    "torn_aft.Canvas",
+    "torn_aft.Iron",
+    "torn_aft.Plate",
+    "torn_aft.Tread",
+    "torn_aft.White",
+    "torn_aft.Wood",
+    "torn_aft",
+    "torn_fore.Bright",
+    "torn_fore.Canvas",
+    "torn_fore.Iron",
+    "torn_fore.Plate",
+    "torn_fore.Tread",
+    "torn_fore.White",
+    "torn_fore.Wood",
+    "torn_fore",
+    "torn_leaf.Bright",
+    "torn_leaf.White",
+    "torn_leaf",
+    "torn_seam.Bright",
+    "torn_seam.Dark",
+    "torn_seam.Plate",
+    "torn_seam",
+    "violin.Bright",
+    "violin.Iron",
+    "violin.Tread",
+    "violin.Wood",
+    "violin",
+    "violin_bow.Iron",
+    "violin_bow.Linen",
+    "violin_bow.Wood",
+    "violin_bow",
+    "white_flower.Baize",
+    "white_flower.Linen",
+    "white_flower"
+   ],
+   "triangles": 507065,
+   "bbox": [
+    [
+     -34.2401,
+     -14.45,
+     -26.1974
+    ],
+    [
+     36.0331,
+     27.0,
+     15.5472
+    ]
+   ],
+   "materials": [
+    "Iron",
+    "Hemp",
+    "Fire",
+    "Glass",
+    "Leather",
+    "Tread",
+    "Bright",
+    "Wood",
+    "Brass",
+    "Silver",
+    "Upholstery",
+    "White",
+    "Coal",
+    "Plate",
+    "Ice",
+    "Glow",
+    "Canvas",
+    "Dark",
+    "Linen",
+    "Baize"
+   ],
+   "texture_sets": [
+    "canvas",
+    "chequer_plate",
+    "hold_planks",
+    "ice",
+    "joinery",
+    "painted_iron",
+    "tweed"
+   ],
+   "meshes": [
+    {
+     "node": "bell_arm.Iron",
+     "mesh": "bell_arm.Iron",
+     "parent": "bell_arm",
+     "triangles": 544,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.05,
+       -0.31,
+       -0.75
+      ],
+      [
+       0.05,
+       0.11,
+       0.011
+      ]
+     ]
+    },
+    {
+     "node": "bell_rope.Hemp",
+     "mesh": "bell_rope.Hemp",
+     "parent": "bell_rope",
+     "triangles": 340,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.018,
+       -0.742,
+       -0.0171
+      ],
+      [
+       0.018,
+       -0.3097,
+       0.0171
+      ]
+     ]
+    },
+    {
+     "node": "bell_rope.Iron",
+     "mesh": "bell_rope.Iron",
+     "parent": "bell_rope",
+     "triangles": 104,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.026,
+       -0.311,
+       -0.0253
+      ],
+      [
+       0.026,
+       -0.06,
+       0.0253
+      ]
+     ]
+    },
+    {
+     "node": "boat_lantern.Fire",
+     "mesh": "boat_lantern.Fire",
+     "parent": "boat_lantern",
+     "triangles": 96,
+     "materials": [
+      "Fire"
+     ],
+     "bbox": [
+      [
+       -0.0095,
+       0.074,
+       -0.0095
+      ],
+      [
+       0.0095,
+       0.132,
+       0.0095
+      ]
+     ]
+    },
+    {
+     "node": "boat_lantern.Glass",
+     "mesh": "boat_lantern.Glass",
+     "parent": "boat_lantern",
+     "triangles": 504,
+     "materials": [
+      "Glass"
+     ],
+     "bbox": [
+      [
+       -0.0475,
+       0.06,
+       -0.0475
+      ],
+      [
+       0.0475,
+       0.197,
+       0.0475
+      ]
+     ]
+    },
+    {
+     "node": "boat_lantern.Iron",
+     "mesh": "boat_lantern.Iron",
+     "parent": "boat_lantern",
+     "triangles": 1808,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.0915,
+       0.0,
+       -0.071
+      ],
+      [
+       0.0915,
+       0.3422,
+       0.071
+      ]
+     ]
+    },
+    {
+     "node": "bowler.Iron",
+     "mesh": "bowler.Iron",
+     "parent": "bowler",
+     "triangles": 240,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.0851,
+       0.012,
+       -0.1036
+      ],
+      [
+       0.0851,
+       0.041,
+       0.1036
+      ]
+     ]
+    },
+    {
+     "node": "bowler.Leather",
+     "mesh": "bowler.Leather",
+     "parent": "bowler",
+     "triangles": 1440,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.1343,
+       0.002,
+       -0.1635
+      ],
+      [
+       0.1343,
+       0.118,
+       0.1635
+      ]
+     ]
+    },
+    {
+     "node": "broken_board.Tread",
+     "mesh": "broken_board.Tread",
+     "parent": "broken_board",
+     "triangles": 32,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.95,
+       -0.0771,
+       -0.07
+      ],
+      [
+       0.95,
+       0.0803,
+       0.07
+      ]
+     ]
+    },
+    {
+     "node": "broken_board_short.Tread",
+     "mesh": "broken_board_short.Tread",
+     "parent": "broken_board_short",
+     "triangles": 32,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.0,
+       -0.07
+      ],
+      [
+       0.5,
+       0.0649,
+       0.07
+      ]
+     ]
+    },
+    {
+     "node": "cello.Bright",
+     "mesh": "cello.Bright",
+     "parent": "cello",
+     "triangles": 108,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.0356,
+       0.0,
+       -0.05
+      ],
+      [
+       0.0356,
+       1.1641,
+       0.1245
+      ]
+     ]
+    },
+    {
+     "node": "cello.Iron",
+     "mesh": "cello.Iron",
+     "parent": "cello",
+     "triangles": 438,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.0961,
+       0.224,
+       -0.0693
+      ],
+      [
+       0.0961,
+       1.2942,
+       0.087
+      ]
+     ]
+    },
+    {
+     "node": "cello.Tread",
+     "mesh": "cello.Tread",
+     "parent": "cello",
+     "triangles": 44,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.04,
+       0.576,
+       0.048
+      ],
+      [
+       0.04,
+       0.584,
+       0.12
+      ]
+     ]
+    },
+    {
+     "node": "cello.Wood",
+     "mesh": "cello.Wood",
+     "parent": "cello",
+     "triangles": 2266,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.213,
+       0.2,
+       -0.144
+      ],
+      [
+       0.213,
+       1.388,
+       0.054
+      ]
+     ]
+    },
+    {
+     "node": "claret.Brass",
+     "mesh": "claret.Brass",
+     "parent": "claret",
+     "triangles": 384,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.0309,
+       0.1772,
+       -0.0309
+      ],
+      [
+       0.0309,
+       0.1808,
+       0.0309
+      ]
+     ]
+    },
+    {
+     "node": "claret.Glass",
+     "mesh": "claret.Glass",
+     "parent": "claret",
+     "triangles": 1824,
+     "materials": [
+      "Glass"
+     ],
+     "bbox": [
+      [
+       -0.0362,
+       0.0,
+       -0.0362
+      ],
+      [
+       0.0362,
+       0.1803,
+       0.0362
+      ]
+     ]
+    },
+    {
+     "node": "claret.Leather",
+     "mesh": "claret.Leather",
+     "parent": "claret",
+     "triangles": 144,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.0342,
+       0.149,
+       -0.0342
+      ],
+      [
+       0.0342,
+       0.1497,
+       0.0342
+      ]
+     ]
+    },
+    {
+     "node": "claret.Silver",
+     "mesh": "claret.Silver",
+     "parent": "claret",
+     "triangles": 696,
+     "materials": [
+      "Silver"
+     ],
+     "bbox": [
+      [
+       -0.0365,
+       0.05,
+       -0.0002
+      ],
+      [
+       0.0365,
+       0.1801,
+       0.0029
+      ]
+     ]
+    },
+    {
+     "node": "claret.Upholstery",
+     "mesh": "claret.Upholstery",
+     "parent": "claret",
+     "triangles": 528,
+     "materials": [
+      "Upholstery"
+     ],
+     "bbox": [
+      [
+       -0.035,
+       0.0862,
+       -0.035
+      ],
+      [
+       0.035,
+       0.1497,
+       0.035
+      ]
+     ]
+    },
+    {
+     "node": "clock_1140.Brass",
+     "mesh": "clock_1140.Brass",
+     "parent": "clock_1140",
+     "triangles": 1344,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.165,
+       -0.165,
+       0.012
+      ],
+      [
+       0.165,
+       0.165,
+       0.057
+      ]
+     ]
+    },
+    {
+     "node": "clock_1140.Iron",
+     "mesh": "clock_1140.Iron",
+     "parent": "clock_1140",
+     "triangles": 1268,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.1327,
+       -0.1327,
+       0.0419
+      ],
+      [
+       0.1327,
+       0.1327,
+       0.052
+      ]
+     ]
+    },
+    {
+     "node": "clock_1140.White",
+     "mesh": "clock_1140.White",
+     "parent": "clock_1140",
+     "triangles": 144,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.1385,
+       -0.1385,
+       0.0415
+      ],
+      [
+       0.1385,
+       0.1385,
+       0.044
+      ]
+     ]
+    },
+    {
+     "node": "coal_heap.Coal",
+     "mesh": "coal_heap.Coal",
+     "parent": "coal_heap",
+     "triangles": 10728,
+     "materials": [
+      "Coal"
+     ],
+     "bbox": [
+      [
+       -0.8935,
+       -0.0428,
+       -0.6664
+      ],
+      [
+       0.9023,
+       0.5214,
+       0.6726
+      ]
+     ]
+    },
+    {
+     "node": "coal_shovel.Plate",
+     "mesh": "coal_shovel.Plate",
+     "parent": "coal_shovel",
+     "triangles": 596,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.14,
+       -1.1,
+       -0.0437
+      ],
+      [
+       0.14,
+       -0.0117,
+       0.0085
+      ]
+     ]
+    },
+    {
+     "node": "coal_shovel.Tread",
+     "mesh": "coal_shovel.Tread",
+     "parent": "coal_shovel",
+     "triangles": 92,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.056,
+       -0.781,
+       -0.0373
+      ],
+      [
+       0.056,
+       0.0053,
+       0.0173
+      ]
+     ]
+    },
+    {
+     "node": "furnace_embers.Fire",
+     "mesh": "furnace_embers.Fire",
+     "parent": "furnace_embers",
+     "triangles": 72,
+     "materials": [
+      "Fire"
+     ],
+     "bbox": [
+      [
+       -0.3,
+       -0.78,
+       0.011
+      ],
+      [
+       0.3,
+       -0.02,
+       0.0635
+      ]
+     ]
+    },
+    {
+     "node": "hero_berg.Ice",
+     "mesh": "hero_berg.Ice",
+     "parent": "hero_berg",
+     "triangles": 149719,
+     "materials": [
+      "Ice"
+     ],
+     "bbox": [
+      [
+       -34.2401,
+       -4.7845,
+       -26.1974
+      ],
+      [
+       36.0331,
+       27.0,
+       14.4961
+      ]
+     ]
+    },
+    {
+     "node": "ice_shard_a.Ice",
+     "mesh": "ice_shard_a.Ice",
+     "parent": "ice_shard_a",
+     "triangles": 1800,
+     "materials": [
+      "Ice"
+     ],
+     "bbox": [
+      [
+       -0.5004,
+       -0.3446,
+       -0.3873
+      ],
+      [
+       0.5004,
+       0.3446,
+       0.3872
+      ]
+     ]
+    },
+    {
+     "node": "ice_shard_b.Ice",
+     "mesh": "ice_shard_b.Ice",
+     "parent": "ice_shard_b",
+     "triangles": 1800,
+     "materials": [
+      "Ice"
+     ],
+     "bbox": [
+      [
+       -0.5001,
+       -0.1581,
+       -0.4676
+      ],
+      [
+       0.5004,
+       0.1581,
+       0.4671
+      ]
+     ]
+    },
+    {
+     "node": "ice_shard_c.Ice",
+     "mesh": "ice_shard_c.Ice",
+     "parent": "ice_shard_c",
+     "triangles": 1796,
+     "materials": [
+      "Ice"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       -0.2018,
+       -0.293
+      ],
+      [
+       0.5001,
+       0.2021,
+       0.2936
+      ]
+     ]
+    },
+    {
+     "node": "ice_shard_d.Ice",
+     "mesh": "ice_shard_d.Ice",
+     "parent": "ice_shard_d",
+     "triangles": 1800,
+     "materials": [
+      "Ice"
+     ],
+     "bbox": [
+      [
+       -0.4996,
+       -0.2663,
+       -0.3329
+      ],
+      [
+       0.5014,
+       0.267,
+       0.3336
+      ]
+     ]
+    },
+    {
+     "node": "lifeboat.Hemp",
+     "mesh": "lifeboat.Hemp",
+     "parent": "lifeboat",
+     "triangles": 5200,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -3.5176,
+       0.3744,
+       -1.3732
+      ],
+      [
+       3.5176,
+       0.6944,
+       1.373
+      ]
+     ]
+    },
+    {
+     "node": "lifeboat.Tread",
+     "mesh": "lifeboat.Tread",
+     "parent": "lifeboat",
+     "triangles": 616,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -3.3,
+       0.055,
+       -1.3798
+      ],
+      [
+       3.3,
+       0.8437,
+       1.3621
+      ]
+     ]
+    },
+    {
+     "node": "lifeboat.White",
+     "mesh": "lifeboat.White",
+     "parent": "lifeboat",
+     "triangles": 7296,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -4.5,
+       -0.18,
+       -1.3571
+      ],
+      [
+       4.5,
+       1.02,
+       1.3571
+      ]
+     ]
+    },
+    {
+     "node": "lifeboat.Wood",
+     "mesh": "lifeboat.Wood",
+     "parent": "lifeboat",
+     "triangles": 3448,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -4.5134,
+       -0.2155,
+       -3.4353
+      ],
+      [
+       4.5134,
+       1.0253,
+       3.4353
+      ]
+     ]
+    },
+    {
+     "node": "lowered_boat.Hemp",
+     "mesh": "lowered_boat.Hemp",
+     "parent": "lowered_boat",
+     "triangles": 5344,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -3.7332,
+       0.3744,
+       -1.3732
+      ],
+      [
+       3.7339,
+       16.52,
+       1.373
+      ]
+     ]
+    },
+    {
+     "node": "lowered_boat.Iron",
+     "mesh": "lowered_boat.Iron",
+     "parent": "lowered_boat",
+     "triangles": 56,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -3.742,
+       0.36,
+       -0.022
+      ],
+      [
+       3.742,
+       0.86,
+       0.022
+      ]
+     ]
+    },
+    {
+     "node": "lowered_boat.Tread",
+     "mesh": "lowered_boat.Tread",
+     "parent": "lowered_boat",
+     "triangles": 440,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -3.3,
+       0.055,
+       -1.2962
+      ],
+      [
+       3.3,
+       0.5,
+       1.2962
+      ]
+     ]
+    },
+    {
+     "node": "lowered_boat.White",
+     "mesh": "lowered_boat.White",
+     "parent": "lowered_boat",
+     "triangles": 7296,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -4.5,
+       -0.18,
+       -1.3571
+      ],
+      [
+       4.5,
+       1.02,
+       1.3571
+      ]
+     ]
+    },
+    {
+     "node": "lowered_boat.Wood",
+     "mesh": "lowered_boat.Wood",
+     "parent": "lowered_boat",
+     "triangles": 3360,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -4.5134,
+       -0.2155,
+       -1.3878
+      ],
+      [
+       4.5134,
+       1.14,
+       1.3878
+      ]
+     ]
+    },
+    {
+     "node": "nest_bell.Brass",
+     "mesh": "nest_bell.Brass",
+     "parent": "nest_bell",
+     "triangles": 1196,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.15,
+       -0.3,
+       -0.15
+      ],
+      [
+       0.15,
+       0.0124,
+       0.15
+      ]
+     ]
+    },
+    {
+     "node": "oar.Wood",
+     "mesh": "oar.Wood",
+     "parent": "oar",
+     "triangles": 196,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.03,
+       -4.24,
+       -0.078
+      ],
+      [
+       0.03,
+       0.13,
+       0.078
+      ]
+     ]
+    },
+    {
+     "node": "open_furnace.Bright",
+     "mesh": "open_furnace.Bright",
+     "parent": "open_furnace",
+     "triangles": 348,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.5378,
+       -0.535,
+       0.115
+      ],
+      [
+       0.9073,
+       0.535,
+       0.9481
+      ]
+     ]
+    },
+    {
+     "node": "open_furnace.Coal",
+     "mesh": "open_furnace.Coal",
+     "parent": "open_furnace",
+     "triangles": 3078,
+     "materials": [
+      "Coal"
+     ],
+     "bbox": [
+      [
+       -0.3724,
+       -0.364,
+       0.0918
+      ],
+      [
+       0.3551,
+       0.027,
+       0.2507
+      ]
+     ]
+    },
+    {
+     "node": "open_furnace.Fire",
+     "mesh": "open_furnace.Fire",
+     "parent": "open_furnace",
+     "triangles": 88,
+     "materials": [
+      "Fire"
+     ],
+     "bbox": [
+      [
+       -0.3658,
+       -0.275,
+       0.121
+      ],
+      [
+       0.3658,
+       0.275,
+       0.22
+      ]
+     ]
+    },
+    {
+     "node": "open_furnace.Glow",
+     "mesh": "open_furnace.Glow",
+     "parent": "open_furnace",
+     "triangles": 1158,
+     "materials": [
+      "Glow"
+     ],
+     "bbox": [
+      [
+       -0.374,
+       -0.374,
+       0.1011
+      ],
+      [
+       0.374,
+       0.374,
+       0.2487
+      ]
+     ]
+    },
+    {
+     "node": "open_furnace.Plate",
+     "mesh": "open_furnace.Plate",
+     "parent": "open_furnace",
+     "triangles": 1912,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.592,
+       -0.592,
+       -0.0
+      ],
+      [
+       0.8437,
+       0.592,
+       1.0399
+      ]
+     ]
+    },
+    {
+     "node": "page_a.White",
+     "mesh": "page_a.White",
+     "parent": "page_a",
+     "triangles": 320,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.1,
+       -0.0206,
+       -0.135
+      ],
+      [
+       0.1,
+       0.0656,
+       0.135
+      ]
+     ]
+    },
+    {
+     "node": "page_b.White",
+     "mesh": "page_b.White",
+     "parent": "page_b",
+     "triangles": 320,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.1,
+       -0.0271,
+       -0.135
+      ],
+      [
+       0.1,
+       0.0786,
+       0.135
+      ]
+     ]
+    },
+    {
+     "node": "page_c.White",
+     "mesh": "page_c.White",
+     "parent": "page_c",
+     "triangles": 320,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.1,
+       -0.0041,
+       -0.135
+      ],
+      [
+       0.1,
+       0.1269,
+       0.135
+      ]
+     ]
+    },
+    {
+     "node": "rowed_boat.Hemp",
+     "mesh": "rowed_boat.Hemp",
+     "parent": "rowed_boat",
+     "triangles": 5200,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -3.5176,
+       0.3744,
+       -1.3732
+      ],
+      [
+       3.5176,
+       0.6944,
+       1.373
+      ]
+     ]
+    },
+    {
+     "node": "rowed_boat.Tread",
+     "mesh": "rowed_boat.Tread",
+     "parent": "rowed_boat",
+     "triangles": 616,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -3.3,
+       0.055,
+       -1.3635
+      ],
+      [
+       3.3,
+       0.8424,
+       1.3797
+      ]
+     ]
+    },
+    {
+     "node": "rowed_boat.White",
+     "mesh": "rowed_boat.White",
+     "parent": "rowed_boat",
+     "triangles": 7296,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -4.5,
+       -0.18,
+       -1.3571
+      ],
+      [
+       4.5,
+       1.02,
+       1.3571
+      ]
+     ]
+    },
+    {
+     "node": "rowed_boat.Wood",
+     "mesh": "rowed_boat.Wood",
+     "parent": "rowed_boat",
+     "triangles": 3160,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -4.5134,
+       -0.2155,
+       -1.3878
+      ],
+      [
+       4.5134,
+       1.0253,
+       1.3878
+      ]
+     ]
+    },
+    {
+     "node": "stokehold.Iron",
+     "mesh": "stokehold.Iron",
+     "parent": "stokehold",
+     "triangles": 13400,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       0.004,
+       0.0,
+       -10.4
+      ],
+      [
+       3.782,
+       4.6,
+       0.0
+      ]
+     ]
+    },
+    {
+     "node": "stokehold.Plate",
+     "mesh": "stokehold.Plate",
+     "parent": "stokehold",
+     "triangles": 24996,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.03,
+       -0.05,
+       -10.4
+      ],
+      [
+       4.2,
+       4.65,
+       0.03
+      ]
+     ]
+    },
+    {
+     "node": "suitcase.Brass",
+     "mesh": "suitcase.Brass",
+     "parent": "suitcase",
+     "triangles": 952,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.335,
+       -0.22,
+       -0.11
+      ],
+      [
+       0.335,
+       0.22,
+       0.114
+      ]
+     ]
+    },
+    {
+     "node": "suitcase.Leather",
+     "mesh": "suitcase.Leather",
+     "parent": "suitcase",
+     "triangles": 528,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.33,
+       -0.22,
+       -0.11
+      ],
+      [
+       0.33,
+       0.2652,
+       0.11
+      ]
+     ]
+    },
+    {
+     "node": "torn_aft.Bright",
+     "mesh": "torn_aft.Bright",
+     "parent": "torn_aft",
+     "triangles": 7848,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -2.2171,
+       -14.3059,
+       -15.3269
+      ],
+      [
+       -0.0876,
+       8.2993,
+       15.5472
+      ]
+     ]
+    },
+    {
+     "node": "torn_aft.Canvas",
+     "mesh": "torn_aft.Canvas",
+     "parent": "torn_aft",
+     "triangles": 9704,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -2.4989,
+       -9.2714,
+       -13.7546
+      ],
+      [
+       -0.0176,
+       9.2571,
+       13.8355
+      ]
+     ]
+    },
+    {
+     "node": "torn_aft.Iron",
+     "mesh": "torn_aft.Iron",
+     "parent": "torn_aft",
+     "triangles": 22550,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -1.9317,
+       -14.45,
+       -15.0085
+      ],
+      [
+       0.6,
+       8.1535,
+       15.1932
+      ]
+     ]
+    },
+    {
+     "node": "torn_aft.Plate",
+     "mesh": "torn_aft.Plate",
+     "parent": "torn_aft",
+     "triangles": 25428,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -1.0809,
+       -9.0776,
+       -14.9048
+      ],
+      [
+       0.45,
+       8.303,
+       13.8501
+      ]
+     ]
+    },
+    {
+     "node": "torn_aft.Tread",
+     "mesh": "torn_aft.Tread",
+     "parent": "torn_aft",
+     "triangles": 5072,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -2.2833,
+       4.2919,
+       -13.59
+      ],
+      [
+       0.5,
+       9.1612,
+       13.85
+      ]
+     ]
+    },
+    {
+     "node": "torn_aft.White",
+     "mesh": "torn_aft.White",
+     "parent": "torn_aft",
+     "triangles": 10816,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -2.1318,
+       -0.9376,
+       -15.0124
+      ],
+      [
+       0.6,
+       8.589,
+       14.9473
+      ]
+     ]
+    },
+    {
+     "node": "torn_aft.Wood",
+     "mesh": "torn_aft.Wood",
+     "parent": "torn_aft",
+     "triangles": 12560,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -2.2967,
+       -9.532,
+       -13.74
+      ],
+      [
+       0.5,
+       3.3179,
+       13.85
+      ]
+     ]
+    },
+    {
+     "node": "torn_fore.Bright",
+     "mesh": "torn_fore.Bright",
+     "parent": "torn_fore",
+     "triangles": 8136,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       0.0845,
+       -14.2137,
+       -15.2566
+      ],
+      [
+       2.1569,
+       8.3363,
+       15.3982
+      ]
+     ]
+    },
+    {
+     "node": "torn_fore.Canvas",
+     "mesh": "torn_fore.Canvas",
+     "parent": "torn_fore",
+     "triangles": 9752,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       0.0161,
+       -9.702,
+       -13.7232
+      ],
+      [
+       2.4928,
+       9.616,
+       13.8422
+      ]
+     ]
+    },
+    {
+     "node": "torn_fore.Iron",
+     "mesh": "torn_fore.Iron",
+     "parent": "torn_fore",
+     "triangles": 23070,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.6,
+       -14.45,
+       -14.9579
+      ],
+      [
+       2.1129,
+       8.1379,
+       15.1034
+      ]
+     ]
+    },
+    {
+     "node": "torn_fore.Plate",
+     "mesh": "torn_fore.Plate",
+     "parent": "torn_fore",
+     "triangles": 26364,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.45,
+       -9.1719,
+       -14.4402
+      ],
+      [
+       1.0862,
+       8.303,
+       13.8563
+      ]
+     ]
+    },
+    {
+     "node": "torn_fore.Tread",
+     "mesh": "torn_fore.Tread",
+     "parent": "torn_fore",
+     "triangles": 5056,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       3.8255,
+       -13.74
+      ],
+      [
+       2.2764,
+       9.4827,
+       13.85
+      ]
+     ]
+    },
+    {
+     "node": "torn_fore.White",
+     "mesh": "torn_fore.White",
+     "parent": "torn_fore",
+     "triangles": 11440,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.6,
+       -1.1647,
+       -14.0901
+      ],
+      [
+       2.1989,
+       8.425,
+       14.256
+      ]
+     ]
+    },
+    {
+     "node": "torn_fore.Wood",
+     "mesh": "torn_fore.Wood",
+     "parent": "torn_fore",
+     "triangles": 12752,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       -10.0375,
+       -13.74
+      ],
+      [
+       2.281,
+       3.1616,
+       13.85
+      ]
+     ]
+    },
+    {
+     "node": "torn_leaf.Bright",
+     "mesh": "torn_leaf.Bright",
+     "parent": "torn_leaf",
+     "triangles": 36,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       0.7542,
+       0.3062,
+       -0.7075
+      ],
+      [
+       1.1343,
+       0.7579,
+       -0.3665
+      ]
+     ]
+    },
+    {
+     "node": "torn_leaf.White",
+     "mesh": "torn_leaf.White",
+     "parent": "torn_leaf",
+     "triangles": 156,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.45,
+       0.0,
+       -0.5317
+      ],
+      [
+       1.0195,
+       0.808,
+       0.018
+      ]
+     ]
+    },
+    {
+     "node": "torn_seam.Bright",
+     "mesh": "torn_seam.Bright",
+     "parent": "torn_seam",
+     "triangles": 776,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -1.6576,
+       -0.3762,
+       0.0616
+      ],
+      [
+       1.6523,
+       0.4538,
+       0.3457
+      ]
+     ]
+    },
+    {
+     "node": "torn_seam.Dark",
+     "mesh": "torn_seam.Dark",
+     "parent": "torn_seam",
+     "triangles": 492,
+     "materials": [
+      "Dark"
+     ],
+     "bbox": [
+      [
+       -2.3415,
+       -0.216,
+       -0.02
+      ],
+      [
+       2.2601,
+       0.319,
+       0.004
+      ]
+     ]
+    },
+    {
+     "node": "torn_seam.Plate",
+     "mesh": "torn_seam.Plate",
+     "parent": "torn_seam",
+     "triangles": 4694,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -1.7325,
+       -0.4308,
+       -0.005
+      ],
+      [
+       1.7325,
+       0.5008,
+       0.2548
+      ]
+     ]
+    },
+    {
+     "node": "violin.Bright",
+     "mesh": "violin.Bright",
+     "parent": "violin",
+     "triangles": 80,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.0178,
+       -0.482,
+       0.0275
+      ],
+      [
+       0.0178,
+       -0.1119,
+       0.0415
+      ]
+     ]
+    },
+    {
+     "node": "violin.Iron",
+     "mesh": "violin.Iron",
+     "parent": "violin",
+     "triangles": 546,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.048,
+       -0.5471,
+       -0.0231
+      ],
+      [
+       0.086,
+       0.0005,
+       0.029
+      ]
+     ]
+    },
+    {
+     "node": "violin.Tread",
+     "mesh": "violin.Tread",
+     "parent": "violin",
+     "triangles": 44,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.02,
+       -0.192,
+       0.016
+      ],
+      [
+       0.02,
+       -0.188,
+       0.04
+      ]
+     ]
+    },
+    {
+     "node": "violin.Wood",
+     "mesh": "violin.Wood",
+     "parent": "violin",
+     "triangles": 2266,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.1065,
+       -0.594,
+       -0.048
+      ],
+      [
+       0.1065,
+       0.0,
+       0.018
+      ]
+     ]
+    },
+    {
+     "node": "violin_bow.Iron",
+     "mesh": "violin_bow.Iron",
+     "parent": "violin_bow",
+     "triangles": 108,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.006,
+       -0.04,
+       -0.011
+      ],
+      [
+       0.006,
+       0.01,
+       0.011
+      ]
+     ]
+    },
+    {
+     "node": "violin_bow.Linen",
+     "mesh": "violin_bow.Linen",
+     "parent": "violin_bow",
+     "triangles": 44,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.005,
+       -0.69,
+       0.0125
+      ],
+      [
+       0.005,
+       -0.03,
+       0.0135
+      ]
+     ]
+    },
+    {
+     "node": "violin_bow.Wood",
+     "mesh": "violin_bow.Wood",
+     "parent": "violin_bow",
+     "triangles": 454,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.005,
+       -0.703,
+       -0.0197
+      ],
+      [
+       0.005,
+       0.0301,
+       0.011
+      ]
+     ]
+    },
+    {
+     "node": "white_flower.Baize",
+     "mesh": "white_flower.Baize",
+     "parent": "white_flower",
+     "triangles": 366,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.0211,
+       -0.0702,
+       -0.0046
+      ],
+      [
+       0.0211,
+       0.0262,
+       0.0196
+      ]
+     ]
+    },
+    {
+     "node": "white_flower.Linen",
+     "mesh": "white_flower.Linen",
+     "parent": "white_flower",
+     "triangles": 25584,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.0275,
+       -0.0074,
+       -0.0088
+      ],
+      [
+       0.0281,
+       0.0448,
+       0.0366
+      ]
+     ]
+    }
+   ],
+   "lost_in_gltf": {
+    "Fire": [
+     "emission in physical nits (FurnaceFires wavers it at run time)"
+    ],
+    "Glass": [
+     "HDRP preserve-specular transparency (reflections kept at full strength however clear)"
+    ],
+    "Leather": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.40)"
+    ],
+    "Bright": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Wood": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
+    ],
+    "Brass": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Plate": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.60)"
+    ],
+    "Ice": [
+     "HDRP triplanar object-space mapping (3 m to a tile): mapped on the mesh's metre UVs instead"
+    ],
+    "Canvas": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.30)"
+    ]
+   }
+  },
   "furnishings": {
    "file": "models/furnishings.glb",
    "bytes": 6657720,
@@ -15935,7 +17944,7 @@
   },
   "saloon": {
    "file": "models/saloon.glb",
-   "bytes": 2655332,
+   "bytes": 2734952,
    "source": "art/models/saloon/saloon.blend (tools/models/saloon.py)",
    "nodes": [
     "picture_0.Brass",
@@ -15964,13 +17973,14 @@
     "picture_7",
     "table_laid.Baize",
     "table_laid.Brass",
+    "table_laid.Clear",
     "table_laid.Linen",
     "table_laid.Silver",
     "table_laid.Upholstery",
     "table_laid.White",
     "table_laid"
    ],
-   "triangles": 43008,
+   "triangles": 44864,
    "bbox": [
     [
      -0.48,
@@ -15987,6 +17997,7 @@
     "Brass",
     "Painting",
     "Baize",
+    "Clear",
     "Linen",
     "Silver",
     "Upholstery",
@@ -16378,6 +18389,27 @@
      ]
     },
     {
+     "node": "table_laid.Clear",
+     "mesh": "table_laid.Clear",
+     "parent": "table_laid",
+     "triangles": 4928,
+     "materials": [
+      "Clear"
+     ],
+     "bbox": [
+      [
+       -0.2342,
+       0.751,
+       -0.2342
+      ],
+      [
+       0.2342,
+       0.9014,
+       0.2342
+      ]
+     ]
+    },
+    {
      "node": "table_laid.Linen",
      "mesh": "table_laid.Linen",
      "parent": "table_laid",
@@ -16402,7 +18434,7 @@
      "node": "table_laid.Silver",
      "mesh": "table_laid.Silver",
      "parent": "table_laid",
-     "triangles": 7512,
+     "triangles": 4440,
      "materials": [
       "Silver"
      ],
@@ -16414,7 +18446,7 @@
       ],
       [
        0.455,
-       0.9014,
+       0.891,
        0.455
       ]
      ]
@@ -16465,6 +18497,9 @@
    "lost_in_gltf": {
     "Brass": [
      "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Clear": [
+     "HDRP preserve-specular transparency (reflections kept at full strength however clear)"
     ]
    }
   },
@@ -19408,7 +21443,7 @@
   },
   "titanic": {
    "file": "models/titanic.glb",
-   "bytes": 1975912,
+   "bytes": 1797112,
    "source": "art/models/titanic/titanic.blend (tools/models/titanic.py)",
    "nodes": [
     "bower_anchor.Dark",
@@ -19419,8 +21454,6 @@
     "bridge_window.White",
     "bridge_window.Wood",
     "bridge_window",
-    "crows_nest.Brass",
-    "crows_nest.Canvas",
     "crows_nest.Iron",
     "crows_nest.White",
     "crows_nest.Wood",
@@ -19469,7 +21502,7 @@
     "wing_cab.Wood",
     "wing_cab"
    ],
-   "triangles": 24497,
+   "triangles": 22167,
    "bbox": [
     [
      -1.194,
@@ -19489,9 +21522,9 @@
     "Clear",
     "White",
     "Wood",
-    "Canvas",
     "Linen",
     "Lane",
+    "Canvas",
     "Glass"
    ],
    "texture_sets": [
@@ -19627,52 +21660,10 @@
      ]
     },
     {
-     "node": "crows_nest.Brass",
-     "mesh": "crows_nest.Brass",
-     "parent": "crows_nest",
-     "triangles": 1472,
-     "materials": [
-      "Brass"
-     ],
-     "bbox": [
-      [
-       -0.13,
-       2.0,
-       0.11
-      ],
-      [
-       0.13,
-       2.2525,
-       0.37
-      ]
-     ]
-    },
-    {
-     "node": "crows_nest.Canvas",
-     "mesh": "crows_nest.Canvas",
-     "parent": "crows_nest",
-     "triangles": 348,
-     "materials": [
-      "Canvas"
-     ],
-     "bbox": [
-      [
-       -0.0071,
-       1.7996,
-       0.2303
-      ],
-      [
-       0.0096,
-       1.9804,
-       0.2448
-      ]
-     ]
-    },
-    {
      "node": "crows_nest.Iron",
      "mesh": "crows_nest.Iron",
      "parent": "crows_nest",
-     "triangles": 1502,
+     "triangles": 992,
      "materials": [
       "Iron"
      ],
@@ -19684,7 +21675,7 @@
       ],
       [
        0.455,
-       2.3457,
+       0.0,
        0.97
       ]
      ]
@@ -22927,7 +24918,7 @@
  "figures": {
   "broad": {
    "file": "figures/broad.glb",
-   "bytes": 10002064,
+   "bytes": 25387532,
    "source": "art/figures/broad/broad.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -22977,8 +24968,10 @@
     "Bowler",
     "Bowler_LOD1",
     "Braces",
+    "BrowLocks",
     "Cap",
     "Cap_LOD1",
+    "Greatcoat",
     "Hair",
     "Hair_LOD1",
     "HairCapped",
@@ -22991,6 +24984,8 @@
     "HairSlick_LOD1",
     "HairSlickCapped",
     "HairSlickCapped_LOD1",
+    "HairSlickCappedLocks",
+    "HairSlickLocks",
     "Hand",
     "Hand_LOD1",
     "HandBand",
@@ -23009,7 +25004,12 @@
     "JacketTie",
     "JacketWaistcoat",
     "JacketWaistcoat_LOD1",
+    "Knitted",
+    "Lifebelt",
     "Moustache",
+    "MoustacheLocks",
+    "Muffler",
+    "Peaked",
     "Shoes",
     "Shoes_LOD1",
     "Suit",
@@ -23019,19 +25019,21 @@
     "SuitTie",
     "SuitWaistcoat",
     "SuitWaistcoat_LOD1",
+    "Teeth",
+    "Tongue",
     "Rig"
    ],
-   "triangles": 186336,
+   "triangles": 362319,
    "bbox": [
     [
      -0.8735,
      -0.0275,
-     -0.1451
+     -0.196
     ],
     [
      0.8735,
      1.7399,
-     0.2149
+     0.2624
     ]
    ],
    "materials": [
@@ -23042,7 +25044,12 @@
     "Bowler",
     "Hatband",
     "Braces",
+    "Locks",
     "Cap",
+    "Greatcoat.Coat",
+    "Jacket.Trousers",
+    "Gilt",
+    "Jacket.Shirt",
     "Hair",
     "HairCrop",
     "HairSlick",
@@ -23051,15 +25058,21 @@
     "Buttons",
     "Waistcoat",
     "Jacket.Coat",
-    "Jacket.Trousers",
-    "Jacket.Shirt",
     "Collar",
     "Tie",
+    "Knitted",
+    "Lifebelt",
     "Moustache",
+    "Muffler",
+    "Peaked",
+    "PeakedBand",
+    "Patent",
     "Shoes.Leather",
     "Suit.Coat",
     "Suit.Trousers",
-    "Suit.Shirt"
+    "Suit.Shirt",
+    "Teeth",
+    "Tongue"
    ],
    "texture_sets": [
     "figure_boots",
@@ -23074,6 +25087,8 @@
     "figure_shoes",
     "figure_skin_middle",
     "figure_suit",
+    "figure_teeth",
+    "figure_tongue",
     "tweed"
    ],
    "meshes": [
@@ -23231,6 +25246,27 @@
      ]
     },
     {
+     "node": "BrowLocks",
+     "mesh": "BrowLocks",
+     "parent": "Rig",
+     "triangles": 3600,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0596,
+       1.5985,
+       0.1202
+      ],
+      [
+       0.0589,
+       1.6102,
+       0.153
+      ]
+     ]
+    },
+    {
      "node": "Cap",
      "mesh": "Cap",
      "parent": "Rig",
@@ -23269,6 +25305,30 @@
        0.0955,
        1.7248,
        0.2078
+      ]
+     ]
+    },
+    {
+     "node": "Greatcoat",
+     "mesh": "Greatcoat",
+     "parent": "Rig",
+     "triangles": 14219,
+     "materials": [
+      "Greatcoat.Coat",
+      "Jacket.Trousers",
+      "Gilt",
+      "Jacket.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.682,
+       0.0598,
+       -0.1665
+      ],
+      [
+       0.682,
+       1.5559,
+       0.2036
       ]
      ]
     },
@@ -23521,6 +25581,48 @@
        0.0762,
        1.6502,
        0.1322
+      ]
+     ]
+    },
+    {
+     "node": "HairSlickCappedLocks",
+     "mesh": "HairSlickCappedLocks",
+     "parent": "Rig",
+     "triangles": 57776,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0761,
+       1.4753,
+       -0.0507
+      ],
+      [
+       0.0772,
+       1.6486,
+       0.1095
+      ]
+     ]
+    },
+    {
+     "node": "HairSlickLocks",
+     "mesh": "HairSlickLocks",
+     "parent": "Rig",
+     "triangles": 68494,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0795,
+       1.4888,
+       -0.0535
+      ],
+      [
+       0.0765,
+       1.7088,
+       0.1381
       ]
      ]
     },
@@ -23915,6 +26017,48 @@
      ]
     },
     {
+     "node": "Knitted",
+     "mesh": "Knitted",
+     "parent": "Rig",
+     "triangles": 1984,
+     "materials": [
+      "Knitted"
+     ],
+     "bbox": [
+      [
+       -0.088,
+       1.595,
+       -0.0605
+      ],
+      [
+       0.088,
+       1.7235,
+       0.1703
+      ]
+     ]
+    },
+    {
+     "node": "Lifebelt",
+     "mesh": "Lifebelt",
+     "parent": "Rig",
+     "triangles": 3680,
+     "materials": [
+      "Lifebelt"
+     ],
+     "bbox": [
+      [
+       -0.1924,
+       1.022,
+       -0.196
+      ],
+      [
+       0.1917,
+       1.5298,
+       0.2624
+      ]
+     ]
+    },
+    {
      "node": "Moustache",
      "mesh": "Moustache",
      "parent": "Rig",
@@ -23932,6 +26076,72 @@
        0.0416,
        1.5477,
        0.1634
+      ]
+     ]
+    },
+    {
+     "node": "MoustacheLocks",
+     "mesh": "MoustacheLocks",
+     "parent": "Rig",
+     "triangles": 14400,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0431,
+       1.5177,
+       0.1268
+      ],
+      [
+       0.0429,
+       1.5527,
+       0.1625
+      ]
+     ]
+    },
+    {
+     "node": "Muffler",
+     "mesh": "Muffler",
+     "parent": "Rig",
+     "triangles": 1664,
+     "materials": [
+      "Muffler"
+     ],
+     "bbox": [
+      [
+       -0.1143,
+       1.27,
+       -0.065
+      ],
+      [
+       0.1102,
+       1.536,
+       0.1272
+      ]
+     ]
+    },
+    {
+     "node": "Peaked",
+     "mesh": "Peaked",
+     "parent": "Rig",
+     "triangles": 2598,
+     "materials": [
+      "Peaked",
+      "PeakedBand",
+      "Patent",
+      "Gilt"
+     ],
+     "bbox": [
+      [
+       -0.1023,
+       1.6139,
+       -0.0756
+      ],
+      [
+       0.1023,
+       1.7361,
+       0.2039
       ]
      ]
     },
@@ -24127,61 +26337,315 @@
        0.1808
       ]
      ]
+    },
+    {
+     "node": "Teeth",
+     "mesh": "Teeth",
+     "parent": "Rig",
+     "triangles": 7120,
+     "materials": [
+      "Teeth"
+     ],
+     "bbox": [
+      [
+       -0.0255,
+       1.4946,
+       0.075
+      ],
+      [
+       0.0255,
+       1.5432,
+       0.1471
+      ]
+     ]
+    },
+    {
+     "node": "Tongue",
+     "mesh": "Tongue",
+     "parent": "Rig",
+     "triangles": 448,
+     "materials": [
+      "Tongue"
+     ],
+     "bbox": [
+      [
+       -0.0185,
+       1.507,
+       0.0601
+      ],
+      [
+       0.0185,
+       1.5224,
+       0.1285
+      ]
+     ]
     }
    ],
    "joints": 53,
    "animations": [
     {
+     "name": "Beckons",
+     "seconds": 1.2667
+    },
+    {
+     "name": "Bereft",
+     "seconds": 3.6
+    },
+    {
+     "name": "Bows",
+     "seconds": 3
+    },
+    {
      "name": "Brace",
      "seconds": 1
+    },
+    {
+     "name": "Cello",
+     "seconds": 3
+    },
+    {
+     "name": "Clasp",
+     "seconds": 5.6
     },
     {
      "name": "Climb",
      "seconds": 1.2
     },
     {
+     "name": "Cling",
+     "seconds": 3.6
+    },
+    {
+     "name": "Cower",
+     "seconds": 2.4
+    },
+    {
      "name": "Crawl",
      "seconds": 1
+    },
+    {
+     "name": "Crouch",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Dangle",
+     "seconds": 1.5
     },
     {
      "name": "Fall",
      "seconds": 2.5
     },
     {
+     "name": "Fiddle",
+     "seconds": 2.2
+    },
+    {
+     "name": "Flee",
+     "seconds": 0.7333
+    },
+    {
+     "name": "Flinches",
+     "seconds": 1.2
+    },
+    {
+     "name": "Formal",
+     "seconds": 1.3333
+    },
+    {
+     "name": "Give",
+     "seconds": 3
+    },
+    {
+     "name": "Hails",
+     "seconds": 3.2
+    },
+    {
+     "name": "HandFist",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandFlat",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandPinches",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandWraps",
+     "seconds": 0.1
+    },
+    {
+     "name": "Hang",
+     "seconds": 2.6
+    },
+    {
+     "name": "Hasten",
+     "seconds": 0.8667
+    },
+    {
+     "name": "Hauled",
+     "seconds": 2.7
+    },
+    {
+     "name": "Hauls",
+     "seconds": 2.7
+    },
+    {
+     "name": "Hold",
+     "seconds": 5
+    },
+    {
+     "name": "Huddle",
+     "seconds": 4.6
+    },
+    {
      "name": "Idle",
      "seconds": 4.8
+    },
+    {
+     "name": "InTheBoat",
+     "seconds": 6.2
     },
     {
      "name": "Jump",
      "seconds": 1.3333
     },
     {
+     "name": "Keeps",
+     "seconds": 4.2
+    },
+    {
+     "name": "Kneel",
+     "seconds": 5.2
+    },
+    {
      "name": "Land",
      "seconds": 1.2667
+    },
+    {
+     "name": "Lantern",
+     "seconds": 1.2667
+    },
+    {
+     "name": "Lays",
+     "seconds": 6
+    },
+    {
+     "name": "Lend",
+     "seconds": 5
+    },
+    {
+     "name": "LetGo",
+     "seconds": 3
+    },
+    {
+     "name": "Orders",
+     "seconds": 2.6
+    },
+    {
+     "name": "OverTheRail",
+     "seconds": 6.2
+    },
+    {
+     "name": "Peer",
+     "seconds": 6
+    },
+    {
+     "name": "Pins",
+     "seconds": 3.4
+    },
+    {
+     "name": "Point",
+     "seconds": 2.4
+    },
+    {
+     "name": "Proud",
+     "seconds": 3.4
+    },
+    {
+     "name": "Ring",
+     "seconds": 0.6
+    },
+    {
+     "name": "Rises",
+     "seconds": 3.6
+    },
+    {
+     "name": "Rows",
+     "seconds": 3
     },
     {
      "name": "Run",
      "seconds": 0.9333
     },
     {
+     "name": "Scramble",
+     "seconds": 0.9
+    },
+    {
+     "name": "Shield",
+     "seconds": 1.2
+    },
+    {
+     "name": "Shout",
+     "seconds": 2
+    },
+    {
      "name": "Shove",
      "seconds": 1
+    },
+    {
+     "name": "Shovel",
+     "seconds": 2.7
+    },
+    {
+     "name": "Sit",
+     "seconds": 1.6667
+    },
+    {
+     "name": "SitTalk",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Sprint",
+     "seconds": 0.6667
     },
     {
      "name": "Stagger",
      "seconds": 1
     },
     {
+     "name": "Steer",
+     "seconds": 2.6
+    },
+    {
      "name": "Swim",
      "seconds": 1.3333
+    },
+    {
+     "name": "Talk",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Topple",
+     "seconds": 2.4
     },
     {
      "name": "Tread",
      "seconds": 3.3333
     },
     {
+     "name": "Wade",
+     "seconds": 1.5
+    },
+    {
      "name": "Walk",
      "seconds": 1.3333
+    },
+    {
+     "name": "Watch",
+     "seconds": 4.2
     },
     {
      "name": "Windup",
@@ -24212,7 +26676,7 @@
   },
   "fuller": {
    "file": "figures/fuller.glb",
-   "bytes": 3692340,
+   "bytes": 16425172,
    "source": "art/figures/fuller/fuller.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -24269,17 +26733,24 @@
     "Body_LOD1",
     "Boots",
     "Boots_LOD1",
+    "BrowLocks",
     "Hair",
     "Hair_LOD1",
     "HairCapped",
     "HairCapped_LOD1",
     "Hat",
     "Hat_LOD1",
+    "Lifebelt",
+    "Pompadour",
+    "PompadourCapped",
+    "PompadourLocks",
     "Skirt",
     "Skirt_LOD1",
+    "Teeth",
+    "Tongue",
     "Rig"
    ],
-   "triangles": 49902,
+   "triangles": 189326,
    "bbox": [
     [
      -0.8107,
@@ -24288,7 +26759,7 @@
     ],
     [
      0.8107,
-     1.7583,
+     1.7634,
      0.2546
     ]
    ],
@@ -24299,10 +26770,14 @@
     "Brows",
     "Stockings",
     "Boots.Leather",
+    "Locks",
     "HairUp",
     "Hat",
     "Ribbon",
-    "Skirt"
+    "Lifebelt",
+    "Skirt",
+    "Teeth",
+    "Tongue"
    ],
    "texture_sets": [
     "figure_blouse",
@@ -24312,6 +26787,8 @@
     "figure_hair_up",
     "figure_hands_glow",
     "figure_skin_middle",
+    "figure_teeth",
+    "figure_tongue",
     "tweed"
    ],
    "meshes": [
@@ -24319,7 +26796,7 @@
      "node": "Blouse",
      "mesh": "Blouse",
      "parent": "Rig",
-     "triangles": 6396,
+     "triangles": 8236,
      "materials": [
       "Blouse.Bodice"
      ],
@@ -24444,6 +26921,27 @@
        0.1617,
        0.2257,
        0.2177
+      ]
+     ]
+    },
+    {
+     "node": "BrowLocks",
+     "mesh": "BrowLocks",
+     "parent": "Rig",
+     "triangles": 1620,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0611,
+       1.5904,
+       0.1294
+      ],
+      [
+       0.0614,
+       1.6042,
+       0.1672
       ]
      ]
     },
@@ -24576,6 +27074,90 @@
      ]
     },
     {
+     "node": "Lifebelt",
+     "mesh": "Lifebelt",
+     "parent": "Rig",
+     "triangles": 3680,
+     "materials": [
+      "Lifebelt"
+     ],
+     "bbox": [
+      [
+       -0.1634,
+       1.022,
+       -0.123
+      ],
+      [
+       0.1634,
+       1.4781,
+       0.2388
+      ]
+     ]
+    },
+    {
+     "node": "Pompadour",
+     "mesh": "Pompadour",
+     "parent": "Rig",
+     "triangles": 7620,
+     "materials": [
+      "HairUp"
+     ],
+     "bbox": [
+      [
+       -0.1163,
+       1.4927,
+       -0.0658
+      ],
+      [
+       0.1136,
+       1.751,
+       0.16
+      ]
+     ]
+    },
+    {
+     "node": "PompadourCapped",
+     "mesh": "PompadourCapped",
+     "parent": "Rig",
+     "triangles": 4608,
+     "materials": [
+      "HairUp"
+     ],
+     "bbox": [
+      [
+       -0.109,
+       1.4927,
+       -0.0618
+      ],
+      [
+       0.1066,
+       1.6915,
+       0.1501
+      ]
+     ]
+    },
+    {
+     "node": "PompadourLocks",
+     "mesh": "PompadourLocks",
+     "parent": "Rig",
+     "triangles": 112488,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.1252,
+       1.4687,
+       -0.0639
+      ],
+      [
+       0.1236,
+       1.7634,
+       0.1588
+      ]
+     ]
+    },
+    {
      "node": "Skirt",
      "mesh": "Skirt",
      "parent": "Rig",
@@ -24616,61 +27198,315 @@
        0.2295
       ]
      ]
+    },
+    {
+     "node": "Teeth",
+     "mesh": "Teeth",
+     "parent": "Rig",
+     "triangles": 7120,
+     "materials": [
+      "Teeth"
+     ],
+     "bbox": [
+      [
+       -0.0262,
+       1.4877,
+       0.0829
+      ],
+      [
+       0.0262,
+       1.5386,
+       0.1585
+      ]
+     ]
+    },
+    {
+     "node": "Tongue",
+     "mesh": "Tongue",
+     "parent": "Rig",
+     "triangles": 448,
+     "materials": [
+      "Tongue"
+     ],
+     "bbox": [
+      [
+       -0.0203,
+       1.4992,
+       0.0663
+      ],
+      [
+       0.0203,
+       1.5165,
+       0.1408
+      ]
+     ]
     }
    ],
    "joints": 69,
    "animations": [
     {
+     "name": "Beckons",
+     "seconds": 1.2667
+    },
+    {
+     "name": "Bereft",
+     "seconds": 3.6
+    },
+    {
+     "name": "Bows",
+     "seconds": 3
+    },
+    {
      "name": "Brace",
      "seconds": 1
+    },
+    {
+     "name": "Cello",
+     "seconds": 3
+    },
+    {
+     "name": "Clasp",
+     "seconds": 5.6
     },
     {
      "name": "Climb",
      "seconds": 1.2
     },
     {
+     "name": "Cling",
+     "seconds": 3.6
+    },
+    {
+     "name": "Cower",
+     "seconds": 2.4
+    },
+    {
      "name": "Crawl",
      "seconds": 1
+    },
+    {
+     "name": "Crouch",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Dangle",
+     "seconds": 1.5
     },
     {
      "name": "Fall",
      "seconds": 2.5
     },
     {
+     "name": "Fiddle",
+     "seconds": 2.2
+    },
+    {
+     "name": "Flee",
+     "seconds": 0.7333
+    },
+    {
+     "name": "Flinches",
+     "seconds": 1.2
+    },
+    {
+     "name": "Formal",
+     "seconds": 1.3333
+    },
+    {
+     "name": "Give",
+     "seconds": 3
+    },
+    {
+     "name": "Hails",
+     "seconds": 3.2
+    },
+    {
+     "name": "HandFist",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandFlat",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandPinches",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandWraps",
+     "seconds": 0.1
+    },
+    {
+     "name": "Hang",
+     "seconds": 2.6
+    },
+    {
+     "name": "Hasten",
+     "seconds": 0.8667
+    },
+    {
+     "name": "Hauled",
+     "seconds": 2.7
+    },
+    {
+     "name": "Hauls",
+     "seconds": 2.7
+    },
+    {
+     "name": "Hold",
+     "seconds": 5
+    },
+    {
+     "name": "Huddle",
+     "seconds": 4.6
+    },
+    {
      "name": "Idle",
      "seconds": 4.8
+    },
+    {
+     "name": "InTheBoat",
+     "seconds": 6.2
     },
     {
      "name": "Jump",
      "seconds": 1.3333
     },
     {
+     "name": "Keeps",
+     "seconds": 4.2
+    },
+    {
+     "name": "Kneel",
+     "seconds": 5.2
+    },
+    {
      "name": "Land",
      "seconds": 1.2667
+    },
+    {
+     "name": "Lantern",
+     "seconds": 1.2667
+    },
+    {
+     "name": "Lays",
+     "seconds": 6
+    },
+    {
+     "name": "Lend",
+     "seconds": 5
+    },
+    {
+     "name": "LetGo",
+     "seconds": 3
+    },
+    {
+     "name": "Orders",
+     "seconds": 2.6
+    },
+    {
+     "name": "OverTheRail",
+     "seconds": 6.2
+    },
+    {
+     "name": "Peer",
+     "seconds": 6
+    },
+    {
+     "name": "Pins",
+     "seconds": 3.4
+    },
+    {
+     "name": "Point",
+     "seconds": 2.4
+    },
+    {
+     "name": "Proud",
+     "seconds": 3.4
+    },
+    {
+     "name": "Ring",
+     "seconds": 0.6
+    },
+    {
+     "name": "Rises",
+     "seconds": 3.6
+    },
+    {
+     "name": "Rows",
+     "seconds": 3
     },
     {
      "name": "Run",
      "seconds": 0.9333
     },
     {
+     "name": "Scramble",
+     "seconds": 0.9
+    },
+    {
+     "name": "Shield",
+     "seconds": 1.2
+    },
+    {
+     "name": "Shout",
+     "seconds": 2
+    },
+    {
      "name": "Shove",
      "seconds": 1
+    },
+    {
+     "name": "Shovel",
+     "seconds": 2.7
+    },
+    {
+     "name": "Sit",
+     "seconds": 1.6667
+    },
+    {
+     "name": "SitTalk",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Sprint",
+     "seconds": 0.6667
     },
     {
      "name": "Stagger",
      "seconds": 1
     },
     {
+     "name": "Steer",
+     "seconds": 2.6
+    },
+    {
      "name": "Swim",
      "seconds": 1.3333
+    },
+    {
+     "name": "Talk",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Topple",
+     "seconds": 2.4
     },
     {
      "name": "Tread",
      "seconds": 3.3333
     },
     {
+     "name": "Wade",
+     "seconds": 1.5
+    },
+    {
      "name": "Walk",
      "seconds": 1.3333
+    },
+    {
+     "name": "Watch",
+     "seconds": 4.2
     },
     {
      "name": "Windup",
@@ -24692,7 +27528,7 @@
   },
   "person": {
    "file": "figures/person.glb",
-   "bytes": 9884432,
+   "bytes": 29781604,
    "source": "art/figures/person/person.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -24742,8 +27578,10 @@
     "Bowler",
     "Bowler_LOD1",
     "Braces",
+    "BrowLocks",
     "Cap",
     "Cap_LOD1",
+    "Greatcoat",
     "Hair",
     "Hair_LOD1",
     "HairCapped",
@@ -24756,6 +27594,9 @@
     "HairSlick_LOD1",
     "HairSlickCapped",
     "HairSlickCapped_LOD1",
+    "HairSlickCappedLocks",
+    "HairSlickLocks",
+    "HairSlickSoakedLocks",
     "Hand",
     "Hand_LOD1",
     "HandBand",
@@ -24774,7 +27615,12 @@
     "JacketTie",
     "JacketWaistcoat",
     "JacketWaistcoat_LOD1",
+    "Knitted",
+    "Lifebelt",
     "Moustache",
+    "MoustacheLocks",
+    "Muffler",
+    "Peaked",
     "Shoes",
     "Shoes_LOD1",
     "Suit",
@@ -24784,19 +27630,21 @@
     "SuitTie",
     "SuitWaistcoat",
     "SuitWaistcoat_LOD1",
+    "Teeth",
+    "Tongue",
     "Rig"
    ],
-   "triangles": 184557,
+   "triangles": 425045,
    "bbox": [
     [
      -0.867,
      -0.0287,
-     -0.1317
+     -0.1864
     ],
     [
      0.867,
      1.7397,
-     0.2165
+     0.256
     ]
    ],
    "materials": [
@@ -24807,7 +27655,12 @@
     "Bowler",
     "Hatband",
     "Braces",
+    "Locks",
     "Cap",
+    "Greatcoat.Coat",
+    "Jacket.Trousers",
+    "Gilt",
+    "Jacket.Shirt",
     "Hair",
     "HairCrop",
     "HairSlick",
@@ -24816,15 +27669,21 @@
     "Buttons",
     "Waistcoat",
     "Jacket.Coat",
-    "Jacket.Trousers",
-    "Jacket.Shirt",
     "Collar",
     "Tie",
+    "Knitted",
+    "Lifebelt",
     "Moustache",
+    "Muffler",
+    "Peaked",
+    "PeakedBand",
+    "Patent",
     "Shoes.Leather",
     "Suit.Coat",
     "Suit.Trousers",
-    "Suit.Shirt"
+    "Suit.Shirt",
+    "Teeth",
+    "Tongue"
    ],
    "texture_sets": [
     "figure_boots",
@@ -24839,6 +27698,8 @@
     "figure_shoes",
     "figure_skin_middle",
     "figure_suit",
+    "figure_teeth",
+    "figure_tongue",
     "tweed"
    ],
    "meshes": [
@@ -24996,6 +27857,27 @@
      ]
     },
     {
+     "node": "BrowLocks",
+     "mesh": "BrowLocks",
+     "parent": "Rig",
+     "triangles": 3600,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0599,
+       1.5981,
+       0.1188
+      ],
+      [
+       0.0593,
+       1.6102,
+       0.1522
+      ]
+     ]
+    },
+    {
      "node": "Cap",
      "mesh": "Cap",
      "parent": "Rig",
@@ -25034,6 +27916,30 @@
        0.0956,
        1.7247,
        0.2071
+      ]
+     ]
+    },
+    {
+     "node": "Greatcoat",
+     "mesh": "Greatcoat",
+     "parent": "Rig",
+     "triangles": 14218,
+     "materials": [
+      "Greatcoat.Coat",
+      "Jacket.Trousers",
+      "Gilt",
+      "Jacket.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.682,
+       0.0601,
+       -0.1683
+      ],
+      [
+       0.682,
+       1.5559,
+       0.1966
       ]
      ]
     },
@@ -25286,6 +28192,69 @@
        0.0763,
        1.6502,
        0.1316
+      ]
+     ]
+    },
+    {
+     "node": "HairSlickCappedLocks",
+     "mesh": "HairSlickCappedLocks",
+     "parent": "Rig",
+     "triangles": 57776,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0757,
+       1.4789,
+       -0.0517
+      ],
+      [
+       0.076,
+       1.6484,
+       0.109
+      ]
+     ]
+    },
+    {
+     "node": "HairSlickLocks",
+     "mesh": "HairSlickLocks",
+     "parent": "Rig",
+     "triangles": 68210,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0788,
+       1.4916,
+       -0.0549
+      ],
+      [
+       0.0798,
+       1.7096,
+       0.1377
+      ]
+     ]
+    },
+    {
+     "node": "HairSlickSoakedLocks",
+     "mesh": "HairSlickSoakedLocks",
+     "parent": "Rig",
+     "triangles": 64790,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0755,
+       1.4959,
+       -0.0531
+      ],
+      [
+       0.076,
+       1.7066,
+       0.1542
       ]
      ]
     },
@@ -25680,6 +28649,48 @@
      ]
     },
     {
+     "node": "Knitted",
+     "mesh": "Knitted",
+     "parent": "Rig",
+     "triangles": 1984,
+     "materials": [
+      "Knitted"
+     ],
+     "bbox": [
+      [
+       -0.088,
+       1.5949,
+       -0.0614
+      ],
+      [
+       0.088,
+       1.7234,
+       0.1697
+      ]
+     ]
+    },
+    {
+     "node": "Lifebelt",
+     "mesh": "Lifebelt",
+     "parent": "Rig",
+     "triangles": 3680,
+     "materials": [
+      "Lifebelt"
+     ],
+     "bbox": [
+      [
+       -0.1941,
+       1.022,
+       -0.1864
+      ],
+      [
+       0.1937,
+       1.5181,
+       0.256
+      ]
+     ]
+    },
+    {
      "node": "Moustache",
      "mesh": "Moustache",
      "parent": "Rig",
@@ -25697,6 +28708,72 @@
        0.0418,
        1.5467,
        0.1619
+      ]
+     ]
+    },
+    {
+     "node": "MoustacheLocks",
+     "mesh": "MoustacheLocks",
+     "parent": "Rig",
+     "triangles": 14400,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0343,
+       1.5232,
+       0.1373
+      ],
+      [
+       0.0341,
+       1.5515,
+       0.1612
+      ]
+     ]
+    },
+    {
+     "node": "Muffler",
+     "mesh": "Muffler",
+     "parent": "Rig",
+     "triangles": 1664,
+     "materials": [
+      "Muffler"
+     ],
+     "bbox": [
+      [
+       -0.1039,
+       1.27,
+       -0.0584
+      ],
+      [
+       0.0996,
+       1.536,
+       0.1272
+      ]
+     ]
+    },
+    {
+     "node": "Peaked",
+     "mesh": "Peaked",
+     "parent": "Rig",
+     "triangles": 2598,
+     "materials": [
+      "Peaked",
+      "PeakedBand",
+      "Patent",
+      "Gilt"
+     ],
+     "bbox": [
+      [
+       -0.1024,
+       1.6138,
+       -0.0765
+      ],
+      [
+       0.1024,
+       1.736,
+       0.2032
       ]
      ]
     },
@@ -25892,61 +28969,315 @@
        0.1668
       ]
      ]
+    },
+    {
+     "node": "Teeth",
+     "mesh": "Teeth",
+     "parent": "Rig",
+     "triangles": 7120,
+     "materials": [
+      "Teeth"
+     ],
+     "bbox": [
+      [
+       -0.0257,
+       1.4932,
+       0.0726
+      ],
+      [
+       0.0257,
+       1.5423,
+       0.1456
+      ]
+     ]
+    },
+    {
+     "node": "Tongue",
+     "mesh": "Tongue",
+     "parent": "Rig",
+     "triangles": 448,
+     "materials": [
+      "Tongue"
+     ],
+     "bbox": [
+      [
+       -0.0186,
+       1.5054,
+       0.0587
+      ],
+      [
+       0.0186,
+       1.521,
+       0.1272
+      ]
+     ]
     }
    ],
    "joints": 53,
    "animations": [
     {
+     "name": "Beckons",
+     "seconds": 1.2667
+    },
+    {
+     "name": "Bereft",
+     "seconds": 3.6
+    },
+    {
+     "name": "Bows",
+     "seconds": 3
+    },
+    {
      "name": "Brace",
      "seconds": 1
+    },
+    {
+     "name": "Cello",
+     "seconds": 3
+    },
+    {
+     "name": "Clasp",
+     "seconds": 5.6
     },
     {
      "name": "Climb",
      "seconds": 1.2
     },
     {
+     "name": "Cling",
+     "seconds": 3.6
+    },
+    {
+     "name": "Cower",
+     "seconds": 2.4
+    },
+    {
      "name": "Crawl",
      "seconds": 1
+    },
+    {
+     "name": "Crouch",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Dangle",
+     "seconds": 1.5
     },
     {
      "name": "Fall",
      "seconds": 2.5
     },
     {
+     "name": "Fiddle",
+     "seconds": 2.2
+    },
+    {
+     "name": "Flee",
+     "seconds": 0.7
+    },
+    {
+     "name": "Flinches",
+     "seconds": 1.2
+    },
+    {
+     "name": "Formal",
+     "seconds": 1.3333
+    },
+    {
+     "name": "Give",
+     "seconds": 3
+    },
+    {
+     "name": "Hails",
+     "seconds": 3.2
+    },
+    {
+     "name": "HandFist",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandFlat",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandPinches",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandWraps",
+     "seconds": 0.1
+    },
+    {
+     "name": "Hang",
+     "seconds": 2.6
+    },
+    {
+     "name": "Hasten",
+     "seconds": 0.8333
+    },
+    {
+     "name": "Hauled",
+     "seconds": 2.7
+    },
+    {
+     "name": "Hauls",
+     "seconds": 2.7
+    },
+    {
+     "name": "Hold",
+     "seconds": 5
+    },
+    {
+     "name": "Huddle",
+     "seconds": 4.6
+    },
+    {
      "name": "Idle",
      "seconds": 4.8
+    },
+    {
+     "name": "InTheBoat",
+     "seconds": 6.2
     },
     {
      "name": "Jump",
      "seconds": 1.3333
     },
     {
+     "name": "Keeps",
+     "seconds": 4.2
+    },
+    {
+     "name": "Kneel",
+     "seconds": 5.2
+    },
+    {
      "name": "Land",
      "seconds": 1.2667
+    },
+    {
+     "name": "Lantern",
+     "seconds": 1.2667
+    },
+    {
+     "name": "Lays",
+     "seconds": 6
+    },
+    {
+     "name": "Lend",
+     "seconds": 5
+    },
+    {
+     "name": "LetGo",
+     "seconds": 3
+    },
+    {
+     "name": "Orders",
+     "seconds": 2.6
+    },
+    {
+     "name": "OverTheRail",
+     "seconds": 6.2
+    },
+    {
+     "name": "Peer",
+     "seconds": 6
+    },
+    {
+     "name": "Pins",
+     "seconds": 3.4
+    },
+    {
+     "name": "Point",
+     "seconds": 2.4
+    },
+    {
+     "name": "Proud",
+     "seconds": 3.4
+    },
+    {
+     "name": "Ring",
+     "seconds": 0.6
+    },
+    {
+     "name": "Rises",
+     "seconds": 3.6
+    },
+    {
+     "name": "Rows",
+     "seconds": 3
     },
     {
      "name": "Run",
      "seconds": 0.9333
     },
     {
+     "name": "Scramble",
+     "seconds": 0.9
+    },
+    {
+     "name": "Shield",
+     "seconds": 1.2
+    },
+    {
+     "name": "Shout",
+     "seconds": 2
+    },
+    {
      "name": "Shove",
      "seconds": 1
+    },
+    {
+     "name": "Shovel",
+     "seconds": 2.7
+    },
+    {
+     "name": "Sit",
+     "seconds": 1.6667
+    },
+    {
+     "name": "SitTalk",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Sprint",
+     "seconds": 0.6667
     },
     {
      "name": "Stagger",
      "seconds": 1
     },
     {
+     "name": "Steer",
+     "seconds": 2.6
+    },
+    {
      "name": "Swim",
      "seconds": 1.3333
+    },
+    {
+     "name": "Talk",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Topple",
+     "seconds": 2.4
     },
     {
      "name": "Tread",
      "seconds": 3.3333
     },
     {
+     "name": "Wade",
+     "seconds": 1.5
+    },
+    {
      "name": "Walk",
      "seconds": 1.3333
+    },
+    {
+     "name": "Watch",
+     "seconds": 4.2
     },
     {
      "name": "Windup",
@@ -25977,7 +29308,7 @@
   },
   "slender": {
    "file": "figures/slender.glb",
-   "bytes": 3678996,
+   "bytes": 22574380,
    "source": "art/figures/slender/slender.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -26034,17 +29365,25 @@
     "Body_LOD1",
     "Boots",
     "Boots_LOD1",
+    "BrowLocks",
     "Hair",
     "Hair_LOD1",
     "HairCapped",
     "HairCapped_LOD1",
     "Hat",
     "Hat_LOD1",
+    "Lifebelt",
+    "Pompadour",
+    "PompadourCapped",
+    "PompadourLocks",
+    "PompadourSoakedLocks",
     "Skirt",
     "Skirt_LOD1",
+    "Teeth",
+    "Tongue",
     "Rig"
    ],
-   "triangles": 49605,
+   "triangles": 286019,
    "bbox": [
     [
      -0.8081,
@@ -26053,7 +29392,7 @@
     ],
     [
      0.8082,
-     1.757,
+     1.7573,
      0.238
     ]
    ],
@@ -26064,10 +29403,14 @@
     "Brows",
     "Stockings",
     "Boots.Leather",
+    "Locks",
     "HairUp",
     "Hat",
     "Ribbon",
-    "Skirt"
+    "Lifebelt",
+    "Skirt",
+    "Teeth",
+    "Tongue"
    ],
    "texture_sets": [
     "figure_blouse",
@@ -26077,6 +29420,8 @@
     "figure_hair_up",
     "figure_hands_glow",
     "figure_skin_middle",
+    "figure_teeth",
+    "figure_tongue",
     "tweed"
    ],
    "meshes": [
@@ -26084,7 +29429,7 @@
      "node": "Blouse",
      "mesh": "Blouse",
      "parent": "Rig",
-     "triangles": 6156,
+     "triangles": 7942,
      "materials": [
       "Blouse.Bodice"
      ],
@@ -26209,6 +29554,27 @@
        0.1538,
        0.2315,
        0.2056
+      ]
+     ]
+    },
+    {
+     "node": "BrowLocks",
+     "mesh": "BrowLocks",
+     "parent": "Rig",
+     "triangles": 1620,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0639,
+       1.5858,
+       0.1107
+      ],
+      [
+       0.0637,
+       1.5999,
+       0.1501
       ]
      ]
     },
@@ -26341,6 +29707,111 @@
      ]
     },
     {
+     "node": "Lifebelt",
+     "mesh": "Lifebelt",
+     "parent": "Rig",
+     "triangles": 3680,
+     "materials": [
+      "Lifebelt"
+     ],
+     "bbox": [
+      [
+       -0.1634,
+       1.022,
+       -0.1232
+      ],
+      [
+       0.1634,
+       1.4547,
+       0.2116
+      ]
+     ]
+    },
+    {
+     "node": "Pompadour",
+     "mesh": "Pompadour",
+     "parent": "Rig",
+     "triangles": 7580,
+     "materials": [
+      "HairUp"
+     ],
+     "bbox": [
+      [
+       -0.1216,
+       1.4819,
+       -0.0929
+      ],
+      [
+       0.118,
+       1.7509,
+       0.14
+      ]
+     ]
+    },
+    {
+     "node": "PompadourCapped",
+     "mesh": "PompadourCapped",
+     "parent": "Rig",
+     "triangles": 4760,
+     "materials": [
+      "HairUp"
+     ],
+     "bbox": [
+      [
+       -0.1142,
+       1.4819,
+       -0.0889
+      ],
+      [
+       0.1102,
+       1.693,
+       0.1336
+      ]
+     ]
+    },
+    {
+     "node": "PompadourLocks",
+     "mesh": "PompadourLocks",
+     "parent": "Rig",
+     "triangles": 112408,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.1303,
+       1.4896,
+       -0.0874
+      ],
+      [
+       0.1288,
+       1.7573,
+       0.1404
+      ]
+     ]
+    },
+    {
+     "node": "PompadourSoakedLocks",
+     "mesh": "PompadourSoakedLocks",
+     "parent": "Rig",
+     "triangles": 97012,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.1003,
+       1.4321,
+       -0.0693
+      ],
+      [
+       0.0975,
+       1.7403,
+       0.1424
+      ]
+     ]
+    },
+    {
      "node": "Skirt",
      "mesh": "Skirt",
      "parent": "Rig",
@@ -26381,61 +29852,315 @@
        0.222
       ]
      ]
+    },
+    {
+     "node": "Teeth",
+     "mesh": "Teeth",
+     "parent": "Rig",
+     "triangles": 7120,
+     "materials": [
+      "Teeth"
+     ],
+     "bbox": [
+      [
+       -0.0272,
+       1.4804,
+       0.0628
+      ],
+      [
+       0.0272,
+       1.5331,
+       0.1408
+      ]
+     ]
+    },
+    {
+     "node": "Tongue",
+     "mesh": "Tongue",
+     "parent": "Rig",
+     "triangles": 448,
+     "materials": [
+      "Tongue"
+     ],
+     "bbox": [
+      [
+       -0.0204,
+       1.495,
+       0.0485
+      ],
+      [
+       0.0204,
+       1.5119,
+       0.1234
+      ]
+     ]
     }
    ],
    "joints": 69,
    "animations": [
     {
+     "name": "Beckons",
+     "seconds": 1.2667
+    },
+    {
+     "name": "Bereft",
+     "seconds": 3.6
+    },
+    {
+     "name": "Bows",
+     "seconds": 3
+    },
+    {
      "name": "Brace",
      "seconds": 1
+    },
+    {
+     "name": "Cello",
+     "seconds": 3
+    },
+    {
+     "name": "Clasp",
+     "seconds": 5.6
     },
     {
      "name": "Climb",
      "seconds": 1.2
     },
     {
+     "name": "Cling",
+     "seconds": 3.6
+    },
+    {
+     "name": "Cower",
+     "seconds": 2.4
+    },
+    {
      "name": "Crawl",
      "seconds": 1
+    },
+    {
+     "name": "Crouch",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Dangle",
+     "seconds": 1.5
     },
     {
      "name": "Fall",
      "seconds": 2.5
     },
     {
+     "name": "Fiddle",
+     "seconds": 2.2
+    },
+    {
+     "name": "Flee",
+     "seconds": 0.7333
+    },
+    {
+     "name": "Flinches",
+     "seconds": 1.2
+    },
+    {
+     "name": "Formal",
+     "seconds": 1.3333
+    },
+    {
+     "name": "Give",
+     "seconds": 3
+    },
+    {
+     "name": "Hails",
+     "seconds": 3.2
+    },
+    {
+     "name": "HandFist",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandFlat",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandPinches",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandWraps",
+     "seconds": 0.1
+    },
+    {
+     "name": "Hang",
+     "seconds": 2.6
+    },
+    {
+     "name": "Hasten",
+     "seconds": 0.8667
+    },
+    {
+     "name": "Hauled",
+     "seconds": 2.7
+    },
+    {
+     "name": "Hauls",
+     "seconds": 2.7
+    },
+    {
+     "name": "Hold",
+     "seconds": 5
+    },
+    {
+     "name": "Huddle",
+     "seconds": 4.6
+    },
+    {
      "name": "Idle",
      "seconds": 4.8
+    },
+    {
+     "name": "InTheBoat",
+     "seconds": 6.2
     },
     {
      "name": "Jump",
      "seconds": 1.3333
     },
     {
+     "name": "Keeps",
+     "seconds": 4.2
+    },
+    {
+     "name": "Kneel",
+     "seconds": 5.2
+    },
+    {
      "name": "Land",
      "seconds": 1.2667
+    },
+    {
+     "name": "Lantern",
+     "seconds": 1.2667
+    },
+    {
+     "name": "Lays",
+     "seconds": 6
+    },
+    {
+     "name": "Lend",
+     "seconds": 5
+    },
+    {
+     "name": "LetGo",
+     "seconds": 3
+    },
+    {
+     "name": "Orders",
+     "seconds": 2.6
+    },
+    {
+     "name": "OverTheRail",
+     "seconds": 6.2
+    },
+    {
+     "name": "Peer",
+     "seconds": 6
+    },
+    {
+     "name": "Pins",
+     "seconds": 3.4
+    },
+    {
+     "name": "Point",
+     "seconds": 2.4
+    },
+    {
+     "name": "Proud",
+     "seconds": 3.4
+    },
+    {
+     "name": "Ring",
+     "seconds": 0.6
+    },
+    {
+     "name": "Rises",
+     "seconds": 3.6
+    },
+    {
+     "name": "Rows",
+     "seconds": 3
     },
     {
      "name": "Run",
      "seconds": 0.9333
     },
     {
+     "name": "Scramble",
+     "seconds": 0.9
+    },
+    {
+     "name": "Shield",
+     "seconds": 1.2
+    },
+    {
+     "name": "Shout",
+     "seconds": 2
+    },
+    {
      "name": "Shove",
      "seconds": 1
+    },
+    {
+     "name": "Shovel",
+     "seconds": 2.7
+    },
+    {
+     "name": "Sit",
+     "seconds": 1.6667
+    },
+    {
+     "name": "SitTalk",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Sprint",
+     "seconds": 0.6667
     },
     {
      "name": "Stagger",
      "seconds": 1
     },
     {
+     "name": "Steer",
+     "seconds": 2.6
+    },
+    {
      "name": "Swim",
      "seconds": 1.3333
+    },
+    {
+     "name": "Talk",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Topple",
+     "seconds": 2.4
     },
     {
      "name": "Tread",
      "seconds": 3.3333
     },
     {
+     "name": "Wade",
+     "seconds": 1.5
+    },
+    {
      "name": "Walk",
      "seconds": 1.3333
+    },
+    {
+     "name": "Watch",
+     "seconds": 4.2
     },
     {
      "name": "Windup",
@@ -26457,7 +30182,7 @@
   },
   "slight": {
    "file": "figures/slight.glb",
-   "bytes": 9978240,
+   "bytes": 25346188,
    "source": "art/figures/slight/slight.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -26507,8 +30232,10 @@
     "Bowler",
     "Bowler_LOD1",
     "Braces",
+    "BrowLocks",
     "Cap",
     "Cap_LOD1",
+    "Greatcoat",
     "Hair",
     "Hair_LOD1",
     "HairCapped",
@@ -26521,6 +30248,8 @@
     "HairSlick_LOD1",
     "HairSlickCapped",
     "HairSlickCapped_LOD1",
+    "HairSlickCappedLocks",
+    "HairSlickLocks",
     "Hand",
     "Hand_LOD1",
     "HandBand",
@@ -26539,7 +30268,12 @@
     "JacketTie",
     "JacketWaistcoat",
     "JacketWaistcoat_LOD1",
+    "Knitted",
+    "Lifebelt",
     "Moustache",
+    "MoustacheLocks",
+    "Muffler",
+    "Peaked",
     "Shoes",
     "Shoes_LOD1",
     "Suit",
@@ -26549,19 +30283,21 @@
     "SuitTie",
     "SuitWaistcoat",
     "SuitWaistcoat_LOD1",
+    "Teeth",
+    "Tongue",
     "Rig"
    ],
-   "triangles": 186132,
+   "triangles": 361691,
    "bbox": [
     [
      -0.8693,
      -0.0297,
-     -0.131
+     -0.181
     ],
     [
      0.8693,
      1.74,
-     0.2147
+     0.2536
     ]
    ],
    "materials": [
@@ -26572,7 +30308,12 @@
     "Bowler",
     "Hatband",
     "Braces",
+    "Locks",
     "Cap",
+    "Greatcoat.Coat",
+    "Jacket.Trousers",
+    "Gilt",
+    "Jacket.Shirt",
     "Hair",
     "HairCrop",
     "HairSlick",
@@ -26581,15 +30322,21 @@
     "Buttons",
     "Waistcoat",
     "Jacket.Coat",
-    "Jacket.Trousers",
-    "Jacket.Shirt",
     "Collar",
     "Tie",
+    "Knitted",
+    "Lifebelt",
     "Moustache",
+    "Muffler",
+    "Peaked",
+    "PeakedBand",
+    "Patent",
     "Shoes.Leather",
     "Suit.Coat",
     "Suit.Trousers",
-    "Suit.Shirt"
+    "Suit.Shirt",
+    "Teeth",
+    "Tongue"
    ],
    "texture_sets": [
     "figure_boots",
@@ -26604,6 +30351,8 @@
     "figure_shoes",
     "figure_skin_middle",
     "figure_suit",
+    "figure_teeth",
+    "figure_tongue",
     "tweed"
    ],
    "meshes": [
@@ -26761,6 +30510,27 @@
      ]
     },
     {
+     "node": "BrowLocks",
+     "mesh": "BrowLocks",
+     "parent": "Rig",
+     "triangles": 3600,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0616,
+       1.5931,
+       0.1244
+      ],
+      [
+       0.0617,
+       1.6072,
+       0.1589
+      ]
+     ]
+    },
+    {
      "node": "Cap",
      "mesh": "Cap",
      "parent": "Rig",
@@ -26799,6 +30569,30 @@
        0.0989,
        1.7249,
        0.2131
+      ]
+     ]
+    },
+    {
+     "node": "Greatcoat",
+     "mesh": "Greatcoat",
+     "parent": "Rig",
+     "triangles": 14273,
+     "materials": [
+      "Greatcoat.Coat",
+      "Jacket.Trousers",
+      "Gilt",
+      "Jacket.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.682,
+       0.0609,
+       -0.1637
+      ],
+      [
+       0.682,
+       1.5559,
+       0.1941
       ]
      ]
     },
@@ -27051,6 +30845,48 @@
        0.0804,
        1.6511,
        0.1378
+      ]
+     ]
+    },
+    {
+     "node": "HairSlickCappedLocks",
+     "mesh": "HairSlickCappedLocks",
+     "parent": "Rig",
+     "triangles": 57843,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0808,
+       1.4742,
+       -0.0506
+      ],
+      [
+       0.0797,
+       1.6502,
+       0.1147
+      ]
+     ]
+    },
+    {
+     "node": "HairSlickLocks",
+     "mesh": "HairSlickLocks",
+     "parent": "Rig",
+     "triangles": 67949,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0814,
+       1.4798,
+       -0.056
+      ],
+      [
+       0.0814,
+       1.7082,
+       0.1438
       ]
      ]
     },
@@ -27445,6 +31281,48 @@
      ]
     },
     {
+     "node": "Knitted",
+     "mesh": "Knitted",
+     "parent": "Rig",
+     "triangles": 1984,
+     "materials": [
+      "Knitted"
+     ],
+     "bbox": [
+      [
+       -0.0914,
+       1.5949,
+       -0.0609
+      ],
+      [
+       0.0914,
+       1.7237,
+       0.1755
+      ]
+     ]
+    },
+    {
+     "node": "Lifebelt",
+     "mesh": "Lifebelt",
+     "parent": "Rig",
+     "triangles": 3680,
+     "materials": [
+      "Lifebelt"
+     ],
+     "bbox": [
+      [
+       -0.1955,
+       1.022,
+       -0.181
+      ],
+      [
+       0.1954,
+       1.5127,
+       0.2536
+      ]
+     ]
+    },
+    {
      "node": "Moustache",
      "mesh": "Moustache",
      "parent": "Rig",
@@ -27462,6 +31340,72 @@
        0.0415,
        1.5409,
        0.1695
+      ]
+     ]
+    },
+    {
+     "node": "MoustacheLocks",
+     "mesh": "MoustacheLocks",
+     "parent": "Rig",
+     "triangles": 14400,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0395,
+       1.5138,
+       0.1392
+      ],
+      [
+       0.0395,
+       1.5428,
+       0.1682
+      ]
+     ]
+    },
+    {
+     "node": "Muffler",
+     "mesh": "Muffler",
+     "parent": "Rig",
+     "triangles": 1664,
+     "materials": [
+      "Muffler"
+     ],
+     "bbox": [
+      [
+       -0.0935,
+       1.27,
+       -0.0529
+      ],
+      [
+       0.0895,
+       1.536,
+       0.1272
+      ]
+     ]
+    },
+    {
+     "node": "Peaked",
+     "mesh": "Peaked",
+     "parent": "Rig",
+     "triangles": 2598,
+     "materials": [
+      "Peaked",
+      "PeakedBand",
+      "Patent",
+      "Gilt"
+     ],
+     "bbox": [
+      [
+       -0.1058,
+       1.6139,
+       -0.076
+      ],
+      [
+       0.1058,
+       1.7367,
+       0.2092
       ]
      ]
     },
@@ -27657,61 +31601,315 @@
        0.1706
       ]
      ]
+    },
+    {
+     "node": "Teeth",
+     "mesh": "Teeth",
+     "parent": "Rig",
+     "triangles": 7120,
+     "materials": [
+      "Teeth"
+     ],
+     "bbox": [
+      [
+       -0.0254,
+       1.4868,
+       0.0804
+      ],
+      [
+       0.0254,
+       1.5355,
+       0.1522
+      ]
+     ]
+    },
+    {
+     "node": "Tongue",
+     "mesh": "Tongue",
+     "parent": "Rig",
+     "triangles": 448,
+     "materials": [
+      "Tongue"
+     ],
+     "bbox": [
+      [
+       -0.0189,
+       1.4999,
+       0.0646
+      ],
+      [
+       0.0189,
+       1.5152,
+       0.134
+      ]
+     ]
     }
    ],
    "joints": 53,
    "animations": [
     {
+     "name": "Beckons",
+     "seconds": 1.2667
+    },
+    {
+     "name": "Bereft",
+     "seconds": 3.6
+    },
+    {
+     "name": "Bows",
+     "seconds": 3
+    },
+    {
      "name": "Brace",
      "seconds": 1
+    },
+    {
+     "name": "Cello",
+     "seconds": 3
+    },
+    {
+     "name": "Clasp",
+     "seconds": 5.6
     },
     {
      "name": "Climb",
      "seconds": 1.2
     },
     {
+     "name": "Cling",
+     "seconds": 3.6
+    },
+    {
+     "name": "Cower",
+     "seconds": 2.4
+    },
+    {
      "name": "Crawl",
      "seconds": 1
+    },
+    {
+     "name": "Crouch",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Dangle",
+     "seconds": 1.5
     },
     {
      "name": "Fall",
      "seconds": 2.5
     },
     {
+     "name": "Fiddle",
+     "seconds": 2.2
+    },
+    {
+     "name": "Flee",
+     "seconds": 0.7333
+    },
+    {
+     "name": "Flinches",
+     "seconds": 1.2
+    },
+    {
+     "name": "Formal",
+     "seconds": 1.3333
+    },
+    {
+     "name": "Give",
+     "seconds": 3
+    },
+    {
+     "name": "Hails",
+     "seconds": 3.2
+    },
+    {
+     "name": "HandFist",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandFlat",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandPinches",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandWraps",
+     "seconds": 0.1
+    },
+    {
+     "name": "Hang",
+     "seconds": 2.6
+    },
+    {
+     "name": "Hasten",
+     "seconds": 0.8667
+    },
+    {
+     "name": "Hauled",
+     "seconds": 2.7
+    },
+    {
+     "name": "Hauls",
+     "seconds": 2.7
+    },
+    {
+     "name": "Hold",
+     "seconds": 5
+    },
+    {
+     "name": "Huddle",
+     "seconds": 4.6
+    },
+    {
      "name": "Idle",
      "seconds": 4.8
+    },
+    {
+     "name": "InTheBoat",
+     "seconds": 6.2
     },
     {
      "name": "Jump",
      "seconds": 1.3333
     },
     {
+     "name": "Keeps",
+     "seconds": 4.2
+    },
+    {
+     "name": "Kneel",
+     "seconds": 5.2
+    },
+    {
      "name": "Land",
      "seconds": 1.2667
+    },
+    {
+     "name": "Lantern",
+     "seconds": 1.2667
+    },
+    {
+     "name": "Lays",
+     "seconds": 6
+    },
+    {
+     "name": "Lend",
+     "seconds": 5
+    },
+    {
+     "name": "LetGo",
+     "seconds": 3
+    },
+    {
+     "name": "Orders",
+     "seconds": 2.6
+    },
+    {
+     "name": "OverTheRail",
+     "seconds": 6.2
+    },
+    {
+     "name": "Peer",
+     "seconds": 6
+    },
+    {
+     "name": "Pins",
+     "seconds": 3.4
+    },
+    {
+     "name": "Point",
+     "seconds": 2.4
+    },
+    {
+     "name": "Proud",
+     "seconds": 3.4
+    },
+    {
+     "name": "Ring",
+     "seconds": 0.6
+    },
+    {
+     "name": "Rises",
+     "seconds": 3.6
+    },
+    {
+     "name": "Rows",
+     "seconds": 3
     },
     {
      "name": "Run",
      "seconds": 0.9333
     },
     {
+     "name": "Scramble",
+     "seconds": 0.9
+    },
+    {
+     "name": "Shield",
+     "seconds": 1.2
+    },
+    {
+     "name": "Shout",
+     "seconds": 2
+    },
+    {
      "name": "Shove",
      "seconds": 1
+    },
+    {
+     "name": "Shovel",
+     "seconds": 2.7
+    },
+    {
+     "name": "Sit",
+     "seconds": 1.6667
+    },
+    {
+     "name": "SitTalk",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Sprint",
+     "seconds": 0.6667
     },
     {
      "name": "Stagger",
      "seconds": 1
     },
     {
+     "name": "Steer",
+     "seconds": 2.6
+    },
+    {
      "name": "Swim",
      "seconds": 1.3333
+    },
+    {
+     "name": "Talk",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Topple",
+     "seconds": 2.4
     },
     {
      "name": "Tread",
      "seconds": 3.3333
     },
     {
+     "name": "Wade",
+     "seconds": 1.5
+    },
+    {
      "name": "Walk",
      "seconds": 1.3333
+    },
+    {
+     "name": "Watch",
+     "seconds": 4.2
     },
     {
      "name": "Windup",
@@ -27742,7 +31940,7 @@
   },
   "stout": {
    "file": "figures/stout.glb",
-   "bytes": 10066716,
+   "bytes": 25466692,
    "source": "art/figures/stout/stout.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -27792,8 +31990,10 @@
     "Bowler",
     "Bowler_LOD1",
     "Braces",
+    "BrowLocks",
     "Cap",
     "Cap_LOD1",
+    "Greatcoat",
     "Hair",
     "Hair_LOD1",
     "HairCapped",
@@ -27806,6 +32006,8 @@
     "HairSlick_LOD1",
     "HairSlickCapped",
     "HairSlickCapped_LOD1",
+    "HairSlickCappedLocks",
+    "HairSlickLocks",
     "Hand",
     "Hand_LOD1",
     "HandBand",
@@ -27824,7 +32026,12 @@
     "JacketTie",
     "JacketWaistcoat",
     "JacketWaistcoat_LOD1",
+    "Knitted",
+    "Lifebelt",
     "Moustache",
+    "MoustacheLocks",
+    "Muffler",
+    "Peaked",
     "Shoes",
     "Shoes_LOD1",
     "Suit",
@@ -27834,19 +32041,21 @@
     "SuitTie",
     "SuitWaistcoat",
     "SuitWaistcoat_LOD1",
+    "Teeth",
+    "Tongue",
     "Rig"
    ],
-   "triangles": 188233,
+   "triangles": 364785,
    "bbox": [
     [
      -0.8319,
      -0.0258,
-     -0.1577
+     -0.2176
     ],
     [
      0.8319,
      1.7396,
-     0.2148
+     0.2837
     ]
    ],
    "materials": [
@@ -27857,7 +32066,12 @@
     "Bowler",
     "Hatband",
     "Braces",
+    "Locks",
     "Cap",
+    "Greatcoat.Coat",
+    "Jacket.Trousers",
+    "Gilt",
+    "Jacket.Shirt",
     "Hair",
     "HairCrop",
     "HairSlick",
@@ -27866,15 +32080,21 @@
     "Buttons",
     "Waistcoat",
     "Jacket.Coat",
-    "Jacket.Trousers",
-    "Jacket.Shirt",
     "Collar",
     "Tie",
+    "Knitted",
+    "Lifebelt",
     "Moustache",
+    "Muffler",
+    "Peaked",
+    "PeakedBand",
+    "Patent",
     "Shoes.Leather",
     "Suit.Coat",
     "Suit.Trousers",
-    "Suit.Shirt"
+    "Suit.Shirt",
+    "Teeth",
+    "Tongue"
    ],
    "texture_sets": [
     "figure_boots",
@@ -27889,6 +32109,8 @@
     "figure_shoes",
     "figure_skin_middle",
     "figure_suit",
+    "figure_teeth",
+    "figure_tongue",
     "tweed"
    ],
    "meshes": [
@@ -28046,6 +32268,27 @@
      ]
     },
     {
+     "node": "BrowLocks",
+     "mesh": "BrowLocks",
+     "parent": "Rig",
+     "triangles": 3600,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0599,
+       1.595,
+       0.1144
+      ],
+      [
+       0.0602,
+       1.6074,
+       0.1502
+      ]
+     ]
+    },
+    {
      "node": "Cap",
      "mesh": "Cap",
      "parent": "Rig",
@@ -28084,6 +32327,30 @@
        0.0957,
        1.7247,
        0.205
+      ]
+     ]
+    },
+    {
+     "node": "Greatcoat",
+     "mesh": "Greatcoat",
+     "parent": "Rig",
+     "triangles": 14212,
+     "materials": [
+      "Greatcoat.Coat",
+      "Jacket.Trousers",
+      "Gilt",
+      "Jacket.Shirt"
+     ],
+     "bbox": [
+      [
+       -0.682,
+       0.062,
+       -0.1889
+      ],
+      [
+       0.682,
+       1.5559,
+       0.2285
       ]
      ]
     },
@@ -28336,6 +32603,48 @@
        0.0766,
        1.6504,
        0.1308
+      ]
+     ]
+    },
+    {
+     "node": "HairSlickCappedLocks",
+     "mesh": "HairSlickCappedLocks",
+     "parent": "Rig",
+     "triangles": 57794,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0757,
+       1.4773,
+       -0.0555
+      ],
+      [
+       0.0758,
+       1.6486,
+       0.1086
+      ]
+     ]
+    },
+    {
+     "node": "HairSlickLocks",
+     "mesh": "HairSlickLocks",
+     "parent": "Rig",
+     "triangles": 69052,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0794,
+       1.4916,
+       -0.0589
+      ],
+      [
+       0.0789,
+       1.709,
+       0.1374
       ]
      ]
     },
@@ -28730,6 +33039,48 @@
      ]
     },
     {
+     "node": "Knitted",
+     "mesh": "Knitted",
+     "parent": "Rig",
+     "triangles": 1984,
+     "materials": [
+      "Knitted"
+     ],
+     "bbox": [
+      [
+       -0.088,
+       1.5945,
+       -0.0641
+      ],
+      [
+       0.088,
+       1.7234,
+       0.1674
+      ]
+     ]
+    },
+    {
+     "node": "Lifebelt",
+     "mesh": "Lifebelt",
+     "parent": "Rig",
+     "triangles": 3680,
+     "materials": [
+      "Lifebelt"
+     ],
+     "bbox": [
+      [
+       -0.2023,
+       1.022,
+       -0.2176
+      ],
+      [
+       0.2022,
+       1.5262,
+       0.2837
+      ]
+     ]
+    },
+    {
      "node": "Moustache",
      "mesh": "Moustache",
      "parent": "Rig",
@@ -28747,6 +33098,72 @@
        0.0424,
        1.5438,
        0.1583
+      ]
+     ]
+    },
+    {
+     "node": "MoustacheLocks",
+     "mesh": "MoustacheLocks",
+     "parent": "Rig",
+     "triangles": 14400,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0453,
+       1.5114,
+       0.1192
+      ],
+      [
+       0.0442,
+       1.549,
+       0.158
+      ]
+     ]
+    },
+    {
+     "node": "Muffler",
+     "mesh": "Muffler",
+     "parent": "Rig",
+     "triangles": 1664,
+     "materials": [
+      "Muffler"
+     ],
+     "bbox": [
+      [
+       -0.1128,
+       1.27,
+       -0.0682
+      ],
+      [
+       0.1133,
+       1.536,
+       0.1272
+      ]
+     ]
+    },
+    {
+     "node": "Peaked",
+     "mesh": "Peaked",
+     "parent": "Rig",
+     "triangles": 2598,
+     "materials": [
+      "Peaked",
+      "PeakedBand",
+      "Patent",
+      "Gilt"
+     ],
+     "bbox": [
+      [
+       -0.1024,
+       1.6134,
+       -0.0793
+      ],
+      [
+       0.1024,
+       1.7357,
+       0.2009
       ]
      ]
     },
@@ -28942,61 +33359,315 @@
        0.1858
       ]
      ]
+    },
+    {
+     "node": "Teeth",
+     "mesh": "Teeth",
+     "parent": "Rig",
+     "triangles": 7120,
+     "materials": [
+      "Teeth"
+     ],
+     "bbox": [
+      [
+       -0.0265,
+       1.4888,
+       0.0649
+      ],
+      [
+       0.0265,
+       1.5393,
+       0.1408
+      ]
+     ]
+    },
+    {
+     "node": "Tongue",
+     "mesh": "Tongue",
+     "parent": "Rig",
+     "triangles": 448,
+     "materials": [
+      "Tongue"
+     ],
+     "bbox": [
+      [
+       -0.0187,
+       1.5003,
+       0.0541
+      ],
+      [
+       0.0187,
+       1.5162,
+       0.1229
+      ]
+     ]
     }
    ],
    "joints": 53,
    "animations": [
     {
+     "name": "Beckons",
+     "seconds": 1.2667
+    },
+    {
+     "name": "Bereft",
+     "seconds": 3.6
+    },
+    {
+     "name": "Bows",
+     "seconds": 3
+    },
+    {
      "name": "Brace",
      "seconds": 1
+    },
+    {
+     "name": "Cello",
+     "seconds": 3
+    },
+    {
+     "name": "Clasp",
+     "seconds": 5.6
     },
     {
      "name": "Climb",
      "seconds": 1.2
     },
     {
+     "name": "Cling",
+     "seconds": 3.6
+    },
+    {
+     "name": "Cower",
+     "seconds": 2.4
+    },
+    {
      "name": "Crawl",
      "seconds": 1
+    },
+    {
+     "name": "Crouch",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Dangle",
+     "seconds": 1.5
     },
     {
      "name": "Fall",
      "seconds": 2.5
     },
     {
+     "name": "Fiddle",
+     "seconds": 2.2
+    },
+    {
+     "name": "Flee",
+     "seconds": 0.7333
+    },
+    {
+     "name": "Flinches",
+     "seconds": 1.2
+    },
+    {
+     "name": "Formal",
+     "seconds": 1.3333
+    },
+    {
+     "name": "Give",
+     "seconds": 3
+    },
+    {
+     "name": "Hails",
+     "seconds": 3.2
+    },
+    {
+     "name": "HandFist",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandFlat",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandPinches",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandWraps",
+     "seconds": 0.1
+    },
+    {
+     "name": "Hang",
+     "seconds": 2.6
+    },
+    {
+     "name": "Hasten",
+     "seconds": 0.8667
+    },
+    {
+     "name": "Hauled",
+     "seconds": 2.7
+    },
+    {
+     "name": "Hauls",
+     "seconds": 2.7
+    },
+    {
+     "name": "Hold",
+     "seconds": 5
+    },
+    {
+     "name": "Huddle",
+     "seconds": 4.6
+    },
+    {
      "name": "Idle",
      "seconds": 4.8
+    },
+    {
+     "name": "InTheBoat",
+     "seconds": 6.2
     },
     {
      "name": "Jump",
      "seconds": 1.3333
     },
     {
+     "name": "Keeps",
+     "seconds": 4.2
+    },
+    {
+     "name": "Kneel",
+     "seconds": 5.2
+    },
+    {
      "name": "Land",
      "seconds": 1.2667
+    },
+    {
+     "name": "Lantern",
+     "seconds": 1.2667
+    },
+    {
+     "name": "Lays",
+     "seconds": 6
+    },
+    {
+     "name": "Lend",
+     "seconds": 5
+    },
+    {
+     "name": "LetGo",
+     "seconds": 3
+    },
+    {
+     "name": "Orders",
+     "seconds": 2.6
+    },
+    {
+     "name": "OverTheRail",
+     "seconds": 6.2
+    },
+    {
+     "name": "Peer",
+     "seconds": 6
+    },
+    {
+     "name": "Pins",
+     "seconds": 3.4
+    },
+    {
+     "name": "Point",
+     "seconds": 2.4
+    },
+    {
+     "name": "Proud",
+     "seconds": 3.4
+    },
+    {
+     "name": "Ring",
+     "seconds": 0.6
+    },
+    {
+     "name": "Rises",
+     "seconds": 3.6
+    },
+    {
+     "name": "Rows",
+     "seconds": 3
     },
     {
      "name": "Run",
      "seconds": 0.9333
     },
     {
+     "name": "Scramble",
+     "seconds": 0.9
+    },
+    {
+     "name": "Shield",
+     "seconds": 1.2
+    },
+    {
+     "name": "Shout",
+     "seconds": 2
+    },
+    {
      "name": "Shove",
      "seconds": 1
+    },
+    {
+     "name": "Shovel",
+     "seconds": 2.7
+    },
+    {
+     "name": "Sit",
+     "seconds": 1.6667
+    },
+    {
+     "name": "SitTalk",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Sprint",
+     "seconds": 0.6667
     },
     {
      "name": "Stagger",
      "seconds": 1
     },
     {
+     "name": "Steer",
+     "seconds": 2.6
+    },
+    {
      "name": "Swim",
      "seconds": 1.3333
+    },
+    {
+     "name": "Talk",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Topple",
+     "seconds": 2.4
     },
     {
      "name": "Tread",
      "seconds": 3.3333
     },
     {
+     "name": "Wade",
+     "seconds": 1.5
+    },
+    {
      "name": "Walk",
      "seconds": 1.3333
+    },
+    {
+     "name": "Watch",
+     "seconds": 4.2
     },
     {
      "name": "Windup",
@@ -29027,7 +33698,7 @@
   },
   "woman": {
    "file": "figures/woman.glb",
-   "bytes": 3678764,
+   "bytes": 16412184,
    "source": "art/figures/woman/woman.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -29084,17 +33755,24 @@
     "Body_LOD1",
     "Boots",
     "Boots_LOD1",
+    "BrowLocks",
     "Hair",
     "Hair_LOD1",
     "HairCapped",
     "HairCapped_LOD1",
     "Hat",
     "Hat_LOD1",
+    "Lifebelt",
+    "Pompadour",
+    "PompadourCapped",
+    "PompadourLocks",
     "Skirt",
     "Skirt_LOD1",
+    "Teeth",
+    "Tongue",
     "Rig"
    ],
-   "triangles": 49561,
+   "triangles": 188990,
    "bbox": [
     [
      -0.8066,
@@ -29103,7 +33781,7 @@
     ],
     [
      0.8066,
-     1.757,
+     1.759,
      0.238
     ]
    ],
@@ -29114,10 +33792,14 @@
     "Brows",
     "Stockings",
     "Boots.Leather",
+    "Locks",
     "HairUp",
     "Hat",
     "Ribbon",
-    "Skirt"
+    "Lifebelt",
+    "Skirt",
+    "Teeth",
+    "Tongue"
    ],
    "texture_sets": [
     "figure_blouse",
@@ -29127,6 +33809,8 @@
     "figure_hair_up",
     "figure_hands_glow",
     "figure_skin_woman_young",
+    "figure_teeth",
+    "figure_tongue",
     "tweed"
    ],
    "meshes": [
@@ -29134,7 +33818,7 @@
      "node": "Blouse",
      "mesh": "Blouse",
      "parent": "Rig",
-     "triangles": 6097,
+     "triangles": 7812,
      "materials": [
       "Blouse.Bodice"
      ],
@@ -29259,6 +33943,27 @@
        0.1561,
        0.2234,
        0.2201
+      ]
+     ]
+    },
+    {
+     "node": "BrowLocks",
+     "mesh": "BrowLocks",
+     "parent": "Rig",
+     "triangles": 1620,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.0607,
+       1.5912,
+       0.1127
+      ],
+      [
+       0.0588,
+       1.6059,
+       0.1504
       ]
      ]
     },
@@ -29391,6 +34096,90 @@
      ]
     },
     {
+     "node": "Lifebelt",
+     "mesh": "Lifebelt",
+     "parent": "Rig",
+     "triangles": 3680,
+     "materials": [
+      "Lifebelt"
+     ],
+     "bbox": [
+      [
+       -0.1634,
+       1.022,
+       -0.1199
+      ],
+      [
+       0.1634,
+       1.4536,
+       0.2279
+      ]
+     ]
+    },
+    {
+     "node": "Pompadour",
+     "mesh": "Pompadour",
+     "parent": "Rig",
+     "triangles": 7628,
+     "materials": [
+      "HairUp"
+     ],
+     "bbox": [
+      [
+       -0.1167,
+       1.4901,
+       -0.0828
+      ],
+      [
+       0.1118,
+       1.7508,
+       0.1413
+      ]
+     ]
+    },
+    {
+     "node": "PompadourCapped",
+     "mesh": "PompadourCapped",
+     "parent": "Rig",
+     "triangles": 4714,
+     "materials": [
+      "HairUp"
+     ],
+     "bbox": [
+      [
+       -0.1095,
+       1.4901,
+       -0.0788
+      ],
+      [
+       0.1048,
+       1.6934,
+       0.1339
+      ]
+     ]
+    },
+    {
+     "node": "PompadourLocks",
+     "mesh": "PompadourLocks",
+     "parent": "Rig",
+     "triangles": 112504,
+     "materials": [
+      "Locks"
+     ],
+     "bbox": [
+      [
+       -0.1219,
+       1.4864,
+       -0.0791
+      ],
+      [
+       0.1227,
+       1.759,
+       0.1397
+      ]
+     ]
+    },
+    {
      "node": "Skirt",
      "mesh": "Skirt",
      "parent": "Rig",
@@ -29431,61 +34220,315 @@
        0.2129
       ]
      ]
+    },
+    {
+     "node": "Teeth",
+     "mesh": "Teeth",
+     "parent": "Rig",
+     "triangles": 7120,
+     "materials": [
+      "Teeth"
+     ],
+     "bbox": [
+      [
+       -0.0258,
+       1.4901,
+       0.0681
+      ],
+      [
+       0.0258,
+       1.5395,
+       0.1422
+      ]
+     ]
+    },
+    {
+     "node": "Tongue",
+     "mesh": "Tongue",
+     "parent": "Rig",
+     "triangles": 448,
+     "materials": [
+      "Tongue"
+     ],
+     "bbox": [
+      [
+       -0.0202,
+       1.5029,
+       0.0501
+      ],
+      [
+       0.0202,
+       1.5198,
+       0.1245
+      ]
+     ]
     }
    ],
    "joints": 69,
    "animations": [
     {
+     "name": "Beckons",
+     "seconds": 1.2667
+    },
+    {
+     "name": "Bereft",
+     "seconds": 3.6
+    },
+    {
+     "name": "Bows",
+     "seconds": 3
+    },
+    {
      "name": "Brace",
      "seconds": 1
+    },
+    {
+     "name": "Cello",
+     "seconds": 3
+    },
+    {
+     "name": "Clasp",
+     "seconds": 5.6
     },
     {
      "name": "Climb",
      "seconds": 1.2
     },
     {
+     "name": "Cling",
+     "seconds": 3.6
+    },
+    {
+     "name": "Cower",
+     "seconds": 2.4
+    },
+    {
      "name": "Crawl",
      "seconds": 1
+    },
+    {
+     "name": "Crouch",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Dangle",
+     "seconds": 1.5
     },
     {
      "name": "Fall",
      "seconds": 2.5
     },
     {
+     "name": "Fiddle",
+     "seconds": 2.2
+    },
+    {
+     "name": "Flee",
+     "seconds": 0.7333
+    },
+    {
+     "name": "Flinches",
+     "seconds": 1.2
+    },
+    {
+     "name": "Formal",
+     "seconds": 1.3333
+    },
+    {
+     "name": "Give",
+     "seconds": 3
+    },
+    {
+     "name": "Hails",
+     "seconds": 3.2
+    },
+    {
+     "name": "HandFist",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandFlat",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandPinches",
+     "seconds": 0.1
+    },
+    {
+     "name": "HandWraps",
+     "seconds": 0.1
+    },
+    {
+     "name": "Hang",
+     "seconds": 2.6
+    },
+    {
+     "name": "Hasten",
+     "seconds": 0.8667
+    },
+    {
+     "name": "Hauled",
+     "seconds": 2.7
+    },
+    {
+     "name": "Hauls",
+     "seconds": 2.7
+    },
+    {
+     "name": "Hold",
+     "seconds": 5
+    },
+    {
+     "name": "Huddle",
+     "seconds": 4.6
+    },
+    {
      "name": "Idle",
      "seconds": 4.8
+    },
+    {
+     "name": "InTheBoat",
+     "seconds": 6.2
     },
     {
      "name": "Jump",
      "seconds": 1.3333
     },
     {
+     "name": "Keeps",
+     "seconds": 4.2
+    },
+    {
+     "name": "Kneel",
+     "seconds": 5.2
+    },
+    {
      "name": "Land",
      "seconds": 1.2667
+    },
+    {
+     "name": "Lantern",
+     "seconds": 1.2667
+    },
+    {
+     "name": "Lays",
+     "seconds": 6
+    },
+    {
+     "name": "Lend",
+     "seconds": 5
+    },
+    {
+     "name": "LetGo",
+     "seconds": 3
+    },
+    {
+     "name": "Orders",
+     "seconds": 2.6
+    },
+    {
+     "name": "OverTheRail",
+     "seconds": 6.2
+    },
+    {
+     "name": "Peer",
+     "seconds": 6
+    },
+    {
+     "name": "Pins",
+     "seconds": 3.4
+    },
+    {
+     "name": "Point",
+     "seconds": 2.4
+    },
+    {
+     "name": "Proud",
+     "seconds": 3.4
+    },
+    {
+     "name": "Ring",
+     "seconds": 0.6
+    },
+    {
+     "name": "Rises",
+     "seconds": 3.6
+    },
+    {
+     "name": "Rows",
+     "seconds": 3
     },
     {
      "name": "Run",
      "seconds": 0.9333
     },
     {
+     "name": "Scramble",
+     "seconds": 0.9
+    },
+    {
+     "name": "Shield",
+     "seconds": 1.2
+    },
+    {
+     "name": "Shout",
+     "seconds": 2
+    },
+    {
      "name": "Shove",
      "seconds": 1
+    },
+    {
+     "name": "Shovel",
+     "seconds": 2.7
+    },
+    {
+     "name": "Sit",
+     "seconds": 1.6667
+    },
+    {
+     "name": "SitTalk",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Sprint",
+     "seconds": 0.6667
     },
     {
      "name": "Stagger",
      "seconds": 1
     },
     {
+     "name": "Steer",
+     "seconds": 2.6
+    },
+    {
      "name": "Swim",
      "seconds": 1.3333
+    },
+    {
+     "name": "Talk",
+     "seconds": 2.9333
+    },
+    {
+     "name": "Topple",
+     "seconds": 2.4
     },
     {
      "name": "Tread",
      "seconds": 3.3333
     },
     {
+     "name": "Wade",
+     "seconds": 1.5
+    },
+    {
      "name": "Walk",
      "seconds": 1.3333
+    },
+    {
+     "name": "Watch",
+     "seconds": 4.2
     },
     {
      "name": "Windup",
@@ -29522,6 +34565,14 @@
     "textures/brocade/orm.png"
    ],
    "bytes": 1226682
+  },
+  "broken_ice": {
+   "files": [
+    "textures/broken_ice/base_color.png",
+    "textures/broken_ice/normal.png",
+    "textures/broken_ice/orm.png"
+   ],
+   "bytes": 11427211
   },
   "cabin_floor": {
    "files": [
@@ -29627,7 +34678,7 @@
    "files": [
     "textures/figure_eyes/base_color.png"
    ],
-   "bytes": 59333
+   "bytes": 257316
   },
   "figure_hair": {
    "files": [
@@ -29727,11 +34778,23 @@
    ],
    "bytes": 2847759
   },
+  "figure_teeth": {
+   "files": [
+    "textures/figure_teeth/base_color.png"
+   ],
+   "bytes": 98104
+  },
+  "figure_tongue": {
+   "files": [
+    "textures/figure_tongue/base_color.png"
+   ],
+   "bytes": 26146
+  },
   "fittings_wear": {
    "files": [
     "textures/fittings_wear/wear.png"
    ],
-   "bytes": 8608398
+   "bytes": 8608302
   },
   "floor_tile": {
    "files": [

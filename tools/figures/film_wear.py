@@ -1,0 +1,1642 @@
+"""What only the film's people wear (ADR 0369): run by tools/figures/film.py on a figure of ours.
+
+A bridge coat to the knee, double-breasted, its lapels folded back off the throat and its collar up,
+over the jacket's own trousers; an officer's peaked cap; a seaman's knitted one; a muffler; and the cork
+lifebelt every soul aboard was given, six blocks before and six behind. Modelled here over each
+figure's own clothes, in Blender's axes: a figure faces -Y, +X is its left, Z up, metres.
+"""
+
+import math
+
+import bmesh
+import bpy
+import numpy as np
+from gltf_art import BUN_HAIR
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+from rework import (
+    BAND_GAP,
+    BAND_Z,
+    UP,
+    Head,
+    Skin,
+    crisp,
+    faced,
+    fan,
+    inside_band,
+    lay_uv,
+    neck_axis,
+    put,
+    rings_joined,
+    smoothstep,
+    there,
+    tree_of,
+)
+
+# Columns round the coat, and how many of them an armhole takes on either side of straight out.
+AROUND = 64
+ARM = 5
+SIDE = AROUND // 4
+# Metres up: the hem, the armpits, and rows between.
+HEM = 0.41
+ARMPIT = 1.235
+RISES = 7
+# Columns to either side of the throat that are neck, not shoulder.
+NECK = 5
+# Metres the coat stands off what it is worn over.
+OFF = 0.012
+# Metres its shoulders are off the skin at least.
+CLEARS = 0.017
+WRIST = 0.672
+ELBOW = 0.429
+# Its lapels, seen from before: where a front folds back by the neck and at its foot, a hand past
+# the middle, and the lapel's own edge from there up to its point.
+FOLDS, FOOT = (0.060, 1.458), (-0.075, 1.200)
+LAPEL = (
+    FOOT,
+    (-0.045, 1.206),
+    (0.000, 1.224),
+    (0.050, 1.262),
+    (0.078, 1.296),
+    (0.104, 1.332),
+    (0.125, 1.367),
+    (0.143, 1.404),
+)
+# Metres of its shirt's cuff within a sleeve: longer, it comes through one that bends.
+LINEN = 0.016
+# A lifebelt: metres its canvas stands off the cloth, its cork off that, and its edge is turned in.
+CANVAS, CORK, EDGE = 0.018, 0.034, 0.045
+# Half how wide it is at its foot and, cut away for the arms, at its top before and behind; the
+# heights that is done between. Further out the cloth goes with the arm, and came through it.
+BELT_WIDE, BELT_TOP, BELT_ARMS = 0.162, (0.098, 0.110), (1.19, 1.33)
+# Where its tape is drawn round it, in the seam between two rows of cork, and half how wide it is.
+TIED, TAPE = 1.151, 0.0105
+# Metres a woman's hair is put up off her scalp over the brow, at the sides and behind; those from
+# the hairline its strands still lie on her skin for, thin there; and those it then swells over.
+ROLL, PARTS, SWELL = (0.036, 0.036, 0.020), 0.014, 0.034
+# Of that roll, what a hat leaves.
+PRESSED = 0.8
+# The bones that bear a lifebelt: stiff, it goes with no arm.
+TRUNK = ("pelvis", "spine_01", "spine_02", "spine_03")
+
+
+def material(name):
+    return bpy.data.materials.get(name) or bpy.data.materials.new(name)
+
+
+def way(phi):
+    return Vector((math.sin(phi), -math.cos(phi), 0.0))
+
+
+def shared(obj, vertex, among, shares):
+    """What bones bear a vertex between them, borne by each of them as told."""
+    groups = [obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name) for name in among]
+    had = {group.group: group.weight for group in vertex.groups}
+    whole = sum(had.get(group.index, 0.0) for group in groups)
+    for group, share in zip(groups, shares):
+        if group.index in had or share > 0.0:
+            group.add([vertex.index], whole * share, "REPLACE")
+
+
+def elbows(name, half=0.042):
+    """A sleeve led from the upper arm's bone to the lower's by degrees over an elbow's length."""
+    obj = there(name)
+    if obj is None:
+        return
+    for vertex in obj.data.vertices:
+        off = abs(vertex.co.x) - ELBOW
+        if abs(off) < 2.0 * half:
+            side = "l" if vertex.co.x > 0.0 else "r"
+            low = smoothstep(-half, half, off)
+            shared(obj, vertex, ("upperarm_" + side, "lowerarm_" + side), (1.0 - low, low))
+
+
+def ends(obj):
+    """A sleeve's end and the cuff in it go as one, more with the arm than with the hand."""
+    for vertex in obj.data.vertices:
+        x = abs(vertex.co.x)
+        if x > WRIST - 0.09 and vertex.co.z > 1.2:
+            side = "l" if vertex.co.x > 0.0 else "r"
+            hand = 0.18 * smoothstep(WRIST - 0.05, WRIST, x)
+            shared(obj, vertex, ("lowerarm_" + side, "hand_" + side), (1.0 - hand, hand))
+
+
+def sheet(mesh, layer, rows, uv, slot=0, closed=False):
+    """Quads between rows of vertices, `uv` told by row and column; a closed row's last meets its first."""
+    faces = []
+    count = len(rows[0])
+    for low in range(len(rows) - 1):
+        for step in range(count if closed else count - 1):
+            after = (step + 1) % count
+            corners = (
+                (rows[low][step], (low, step)),
+                (rows[low][after], (low, step + 1)),
+                (rows[low + 1][after], (low + 1, step + 1)),
+                (rows[low + 1][step], (low + 1, step)),
+            )
+            verts = [vert for vert, _ in corners]
+            if len(set(verts)) < 3:
+                continue
+            seen, kept = set(), []
+            for vert, at in corners:
+                if vert not in seen:
+                    seen.add(vert)
+                    kept.append((vert, at))
+            face = mesh.faces.new([vert for vert, _ in kept])
+            face.material_index = slot
+            for loop, (_, at) in zip(face.loops, kept):
+                loop[layer].uv = uv(*at)
+            faces.append(face)
+    return faces
+
+
+def smoothed(field, across, along, closed):
+    """A table of metres with its bumps taken out: so many passes of its neighbours' mean each way."""
+    field = field.copy()
+    for _ in range(across):
+        if closed:
+            field = (np.roll(field, 1, 1) + 2 * field + np.roll(field, -1, 1)) / 4
+        else:
+            field[:, 1:-1] = (field[:, :-2] + 2 * field[:, 1:-1] + field[:, 2:]) / 4
+    for _ in range(along):
+        field[1:-1] = (field[:-2] + 2 * field[1:-1] + field[2:]) / 4
+    return field
+
+
+def first(tree, origin, toward, far=0.8):
+    hit = tree.ray_cast(origin, toward, far)
+    return hit[0]
+
+
+class Evened(Skin):
+    """The mean about a place over the breast and the throat: a jacket's own lapels, whose edges go
+    each its own way, are not to be felt through a coat's."""
+
+    ABOUT = tuple(
+        (far * math.cos(turn), far * math.sin(turn))
+        for far, count in ((0.018, 6), (0.036, 10))
+        for turn in (2.0 * math.pi * step / count for step in range(count))
+    )
+
+    def at(self, point):
+        own = dict(super().at(point))
+        breast = smoothstep(0.185, 0.140, abs(point.x)) * smoothstep(1.16, 1.24, point.z)
+        if breast == 0.0:
+            return list(own.items())
+        mean = {}
+        for x, z in [(0.0, 0.0), *self.ABOUT]:
+            for group, weight in super().at(point + Vector((x, 0.0, z))):
+                mean[group] = mean.get(group, 0.0) + weight / (len(self.ABOUT) + 1)
+        told = {
+            group: own.get(group, 0.0) * (1.0 - breast) + mean.get(group, 0.0) * breast
+            for group in {*own, *mean}
+        }
+        # Four bones to a vertex, as the game reads it.
+        kept = sorted(told.items(), key=lambda one: -one[1])[:4]
+        whole = sum(weight for _, weight in kept)
+        return [(group, weight / whole) for group, weight in kept]
+
+
+def folds_at(z):
+    """How far to its left the left front is folded back, so high; mirrored, the right one."""
+    return FOLDS[0] + (FOOT[0] - FOLDS[0]) * (FOLDS[1] - z) / (FOLDS[1] - FOOT[1])
+
+
+def along(line, share):
+    """A place on a line of places, so much of its length on."""
+    far = [0.0]
+    for (x, z), (nx, nz) in zip(line, line[1:]):
+        far.append(far[-1] + math.hypot(nx - x, nz - z))
+    at = far[-1] * min(max(share, 0.0), 1.0)
+    index = max(i for i, d in enumerate(far[:-1]) if d <= at)
+    on = (at - far[index]) / (far[index + 1] - far[index])
+    (x, z), (nx, nz) = line[index], line[index + 1]
+    return x + (nx - x) * on, z + (nz - z) * on
+
+
+class Coat:
+    """The coat's own surface, which its flap, its pockets and its buttons are laid on."""
+
+    MIDDLE = Vector((0.0, -0.022, 0.0))
+
+    def __init__(self):
+        self.under = tree_of("Jacket", "JacketWaistcoat", "JacketFront", "Suit")
+        self.mesh = bmesh.new()
+        self.layer = self.mesh.loops.layers.uv.verify()
+        self.body()
+        self.panels()
+        self.sleeves()
+        self.cleared()
+        self.mesh.faces.ensure_lookup_table()
+        bmesh.ops.recalc_face_normals(self.mesh, faces=self.mesh.faces)
+        out = sum(
+            face.normal.dot(face.calc_center_median() - Vector((0.0, -0.02, 1.1)))
+            for face in self.mesh.faces
+            if face.calc_center_median().z < 1.2
+        )
+        if out < 0.0:
+            bmesh.ops.reverse_faces(self.mesh, faces=self.mesh.faces)
+        self.mesh.normal_update()
+        self.tree = BVHTree.FromBMesh(self.mesh)
+
+    def phi(self, step):
+        return 2.0 * math.pi * step / AROUND
+
+    def body(self):
+        """From the hem to the armpits."""
+        self.heights = [
+            HEM,
+            0.47,
+            0.54,
+            0.61,
+            0.68,
+            0.75,
+            0.82,
+            0.89,
+            0.96,
+            1.03,
+            1.10,
+            1.17,
+            ARMPIT,
+        ]
+        far = np.zeros((len(self.heights), AROUND))
+        for row, z in enumerate(self.heights):
+            for step in range(AROUND):
+                # Its skirts hang from the hips: nothing under them shapes it.
+                foot = self.MIDDLE + UP * max(z, 0.90)
+                out = way(self.phi(step))
+                hit = first(self.under, foot + out * 0.6, -out)
+                far[row, step] = (hit - foot).length if hit is not None else 0.13
+        far = smoothed(far, 4, 3, True)
+        # Both sides alike, and the waist drawn in a little.
+        far = (far + far[:, (-np.arange(AROUND)) % AROUND]) / 2
+        self.rows = []
+        for row, z in enumerate(self.heights):
+            flare = max(0.90 - z, 0.0) / (0.90 - HEM)
+            ring = []
+            for step in range(AROUND):
+                phi = self.phi(step)
+                fold = 0.006 * flare * math.sin(phi * 9.0 + 0.8) * abs(math.sin(phi * 0.5)) ** 0.5
+                reach = far[row, step] * (1.0 + 0.17 * flare) + OFF + fold
+                ring.append(self.mesh.verts.new(self.MIDDLE + UP * z + way(phi) * reach))
+            self.rows.append(ring)
+        girth = 0.165
+        sheet(
+            self.mesh,
+            self.layer,
+            self.rows,
+            lambda row, step: (self.phi(step) * girth, self.heights[row]),
+            closed=True,
+        )
+        # The hem, turned up inside, since the game draws no back of a face.
+        inner = [self.rows[0]]
+        for rise, less in ((0.002, 0.006), (0.07, 0.008)):
+            inner.append(
+                [
+                    self.mesh.verts.new(vert.co - way(self.phi(step)) * less + UP * rise)
+                    for step, vert in enumerate(self.rows[0])
+                ]
+            )
+        sheet(
+            self.mesh,
+            self.layer,
+            inner,
+            lambda row, step: (self.phi(step) * girth, HEM - 0.03 * row),
+            closed=True,
+        )
+
+    def seam(self, share):
+        """On the shoulder's own top, 0 at the arm and 1 at the neck."""
+        x = 0.176 + (0.078 - 0.176) * share
+        hit = first(self.under, Vector((x, -0.014, 1.9)), -UP, 1.0)
+        z = 1.452 + 0.034 * share if hit is None else hit.z + OFF * 0.8
+        return Vector((x, -0.014 + 0.004 * share, z))
+
+    def panels(self):
+        """Its two fronts and its back, from the armpits over the shoulders to the neck."""
+        arm = SIDE - ARM
+        self.front, self.back = {}, {}
+        for side in (-1, 1):
+            for step in range(arm + 1):
+                if step >= NECK:
+                    top = self.seam((arm - step) / (arm - NECK))
+                    top.x *= side
+                    self.front[side * step] = self.back[side * step] = self.mesh.verts.new(top)
+        throat = {}
+        for step in range(-NECK + 1, NECK):
+            turn = step / NECK
+            wide = 0.078 * math.sin(turn * math.pi / 2)
+            deep = math.cos(turn * math.pi / 2)
+            throat[step] = (
+                Vector((wide, -0.010 - 0.074 * deep, 1.486 - 0.040 * deep)),
+                Vector((wide, -0.010 + 0.054 * deep, 1.486 + 0.004 * deep)),
+            )
+        for front in (True, False):
+            tops = self.front if front else self.back
+            for step, (ahead, behind) in throat.items():
+                tops[step] = self.mesh.verts.new(ahead if front else behind)
+            steps = list(range(-arm, arm + 1))
+            foot = [self.column(step, front) for step in steps]
+            sign = -1.0 if front else 1.0
+            deep = np.zeros((RISES + 1, len(steps)))
+            wide, high = np.zeros_like(deep), np.zeros_like(deep)
+            for at, step in enumerate(steps):
+                low, top = foot[at].co, tops[step].co
+                for rise in range(RISES + 1):
+                    share = rise / RISES
+                    # An armhole runs up before it runs in.
+                    edge = abs(step) / arm
+                    lean = share ** (1.0 + 1.2 * edge)
+                    x = low.x + (top.x - low.x) * lean
+                    z = low.z + (top.z - low.z) * share
+                    wide[rise, at], high[rise, at] = x, z
+                    hit = first(self.under, Vector((x, sign * 0.6, z)), Vector((0.0, -sign, 0.0)))
+                    deep[rise, at] = (hit.y if hit is not None else top.y) + sign * OFF
+                deep[0, at], deep[RISES, at] = low.y, top.y
+            deep = smoothed(deep, 3, 2, False)
+            rows = [foot]
+            for rise in range(1, RISES):
+                rows.append(
+                    [
+                        self.mesh.verts.new((wide[rise, at], deep[rise, at], high[rise, at]))
+                        for at in range(len(steps))
+                    ]
+                )
+            rows.append([tops[step] for step in steps])
+            sheet(
+                self.mesh,
+                self.layer,
+                rows,
+                lambda row, at, high=high, steps=steps, front=front: (
+                    self.phi(steps[at] if front else AROUND / 2 - steps[at]) * 0.165,
+                    high[row, at],
+                ),
+            )
+            if front:
+                self.front_rows = rows
+            else:
+                self.back_rows = rows
+        self.neckline = [self.front[step].co.copy() for step in range(-NECK, NECK + 1)]
+        self.nape = [self.back[step].co.copy() for step in range(-NECK, NECK + 1)]
+
+    def column(self, step, front):
+        """The body's top row's vertex under a panel's column."""
+        return self.rows[-1][(step if front else AROUND // 2 - step) % AROUND]
+
+    def sleeves(self):
+        self.ends, self.cuff = {}, {}
+        arm = SIDE - ARM
+        for side in (-1, 1):
+            edge = 2 * arm if side > 0 else 0
+            loop = [self.front[side * arm]]
+            loop += [self.front_rows[rise][edge] for rise in range(RISES - 1, 0, -1)]
+            loop += [self.rows[-1][(side * step) % AROUND] for step in range(arm, SIDE + ARM + 1)]
+            loop += [self.back_rows[rise][edge] for rise in range(1, RISES)]
+            count = len(loop)
+            # Rows a thumb apart where it bends: a hand apart, an elbow is a corner.
+            along = [0.212, 0.25, 0.29, *np.arange(0.32, 0.55, 0.0125), 0.575, 0.60, 0.603, WRIST]
+            foot = Vector((0.0, -0.022, 1.402))
+            far = np.zeros((len(along), count))
+            for row, x in enumerate(along):
+                for at in range(count):
+                    turn = 2.0 * math.pi * at / count
+                    out = Vector((0.0, -math.sin(turn), math.cos(turn)))
+                    middle = Vector((side * x, foot.y, foot.z))
+                    hit = first(self.under, middle + out * 0.16, -out, 0.16)
+                    far[row, at] = (hit - middle).length if hit is not None else 0.05
+            # Narrower and narrower from the elbow: as wide at the wrist it is a pipe one looks into.
+            low = np.interp(along, [0.42, 0.60], [0.045, 0.030])[:, None]
+            high = np.interp(along, [0.21, 0.36, 0.60], [0.090, 0.076, 0.036])[:, None]
+            far = np.clip(smoothed(far, 3, 2, True), low, high)
+            rings = [loop]
+            for row, x in enumerate(along):
+                cuff = 0.0045 if x > 0.602 else 0.0
+                bends = max(1.0 - abs(x - ELBOW) / 0.125, 0.0)
+                ring = []
+                for at in range(count):
+                    turn = 2.0 * math.pi * at / count
+                    # Cut wide, roomy behind the elbow, and creased aslant before it, where it bends.
+                    ahead = 0.5 + 0.5 * math.sin(turn)
+                    crease = math.sin(x * 118.0 + 1.6 * math.cos(turn) + 0.9 * math.sin(2.0 * turn))
+                    ease = 0.010 + bends * (
+                        0.0085 * (1.0 - ahead) ** 2 + (0.0012 + 0.0042 * ahead) * crease
+                    )
+                    out = Vector((0.0, -math.sin(turn), math.cos(turn)))
+                    middle = Vector((side * x, foot.y, foot.z))
+                    ring.append(self.mesh.verts.new(middle + out * (far[row, at] + ease + cuff)))
+                rings.append(ring)
+            heads = ([], [])
+            for one, two in zip(loop, rings[1]):
+                out = Vector((0.0, one.co.y - foot.y, one.co.z - foot.z)).normalized()
+                top = smoothstep(0.05, 0.75, out.z)
+                for head, share, rise in zip(heads, (0.16 - 0.14 * top, 0.34), (0.0044, 0.0058)):
+                    at = one.co.lerp(two.co, share) + out * (rise * top)
+                    head.append(self.mesh.verts.new(at))
+            rings[1:1] = heads
+            xs = [0.176, 0.178, 0.187, *along, WRIST - 0.003, WRIST - 0.07]
+            last = rings[-1]
+            for less, back in ((0.007, 0.002), (0.010, 0.07)):
+                rings.append(
+                    [
+                        self.mesh.verts.new(
+                            vert.co
+                            - (vert.co - Vector((vert.co.x, foot.y, foot.z))).normalized() * less
+                            - Vector((side * back, 0.0, 0.0))
+                        )
+                        for vert in last
+                    ]
+                )
+            self.ends[side] = rings[-1]
+            # Between the turned-back cuff's two ends, for its braid.
+            self.cuff[side] = (rings[-4], rings[-3])
+            sheet(
+                self.mesh,
+                self.layer,
+                rings,
+                lambda row, at, xs=xs: (at / 24 * 0.36, xs[min(row, len(xs) - 1)]),
+                closed=True,
+            )
+
+    def cuffs(self, slot):
+        """A shirt's, a finger's breadth past the sleeve, and the sleeve closed round it within."""
+        skin = there("Body").data.vertices
+        around = 28
+        deep = WRIST - LINEN
+        for side in (-1, 1):
+            near = [v.co for v in skin if abs(v.co.x * side - WRIST + 0.02) < 0.02 and v.co.z > 1.2]
+            middle = sum(near, Vector()) / len(near)
+
+            def ring(x, wide, side=side, middle=middle):
+                made = []
+                for at in range(around):
+                    turn = 2.0 * math.pi * at / around
+                    out = Vector((0.0, -math.sin(turn) * 1.12, math.cos(turn) * 0.94))
+                    made.append(self.mesh.verts.new(Vector((side * x, *middle.yz)) + out * wide))
+                return made
+
+            past = WRIST + 0.010
+            linen = (
+                (deep, 0.0318),
+                (past - 0.002, 0.0322),
+                (past, 0.0312),
+                (past - 0.018, 0.0295),
+                (past - 0.020, 0.0150),
+            )
+            faces = sheet(
+                self.mesh,
+                self.layer,
+                [ring(x, wide) for x, wide in linen],
+                lambda row, at, linen=linen: (at / around * 0.22, linen[row][0]),
+                slot,
+                closed=True,
+            )
+            stop = [
+                self.mesh.verts.new(
+                    Vector((side * deep, *middle.yz))
+                    + (Vector((0.0, *(vert.co - middle).yz))).normalized() * 0.030
+                )
+                for vert in self.ends[side]
+            ]
+            within = sheet(
+                self.mesh,
+                self.layer,
+                [self.ends[side], stop],
+                lambda row, at: (at * 0.015, row * 0.04),
+                closed=True,
+            )
+            for face in faces[:around] + within:
+                face.normal_update()
+                out = face.calc_center_median() - Vector((side * deep, *middle.yz))
+                if face in within:
+                    out = Vector((side, 0.0, 0.0))
+                if face.normal.dot(out) < 0.0:
+                    face.normal_flip()
+            for face in faces[around:]:
+                face.normal_update()
+                back = Vector((side * past, *middle.yz)) - face.calc_center_median()
+                if face.normal.dot(Vector((side * 0.2, back.y, back.z))) < 0.0:
+                    face.normal_flip()
+
+    def braid(self, slot):
+        """An officer's rank round his cuffs; on a man with none, the coat's own dark binding."""
+        for side in (-1, 1):
+            low, high = ([vert.co.copy() for vert in ring] for ring in self.cuff[side])
+            middle = sum(high, Vector()) / len(high)
+            for ring in range(3):
+                rows = []
+                for share, rise in (
+                    (0.0, -0.0004),
+                    (0.008, 0.0013),
+                    (0.085, 0.0013),
+                    (0.093, -0.0004),
+                ):
+                    on = 0.20 + 0.19 * ring + share
+                    row = []
+                    for one, two in zip(low, high):
+                        at = one.lerp(two, on)
+                        away = Vector((0.0, at.y - middle.y, at.z - middle.z)).normalized()
+                        row.append(self.mesh.verts.new(at + away * rise))
+                    rows.append(row)
+                faces = rings_joined(self.mesh, rows, slot)
+                faced(self.mesh, faces, Vector((rows[0][0].co.x, middle.y, middle.z)))
+
+    def cleared(self):
+        """Its shoulders kept off the body in it, whose own skin comes through where an arm is up."""
+        body = tree_of("Body")
+        for vert in self.mesh.verts:
+            top = smoothstep(1.375, 1.425, vert.co.z) * smoothstep(0.215, 0.180, abs(vert.co.x))
+            if top > 0.0 and abs(vert.co.x) > 0.04 and vert.co.z < 1.52:
+                at, normal, _, _ = body.find_nearest(vert.co)
+                off = (vert.co - at).dot(normal)
+                if off < CLEARS:
+                    vert.co += normal * ((CLEARS - off) * top)
+
+    def on(self, x, z, off=0.0):
+        """On its front there, so far off it."""
+        hit = self.tree.ray_cast(Vector((x, -0.6, z)), Vector((0.0, 1.0, 0.0)), 0.8)
+        if hit[0] is None:
+            return Vector((x, -0.12, z))
+        return hit[0] + hit[1] * off
+
+    def flap(self, lapels):
+        """The left front laid over the right, its edge a hand to the right of the middle."""
+        heights = [HEM + 0.001] + [0.45 + 0.05 * step for step in range(20)] + [1.425]
+        if lapels:
+            heights = [z for z in heights if z < 1.19] + [1.19, 1.215, 1.24, 1.27, 1.30, 1.335]
+        rows = []
+        for z in heights:
+            wide = min(0.082, 0.082 if not lapels else -folds_at(z) - 0.004)
+            if not lapels:
+                wide -= 0.05 * smoothstep(1.30, 1.43, z)
+            row = [self.on(-wide, z, 0.0)]
+            for step in range(9):
+                share = step / 8
+                x = -wide + 0.004 + share * 0.13
+                row.append(self.on(x, z, 0.0055 * (1.0 - share) ** 1.5 + 0.0003))
+            rows.append([self.mesh.verts.new(at) for at in row])
+        faces = sheet(
+            self.mesh, self.layer, rows, lambda row, step: (0.4 + step * 0.016, heights[row])
+        )
+        faced(self.mesh, faces, Vector((0.0, 0.0, 1.0)))
+
+    def pockets(self):
+        for side in (-1, 1):
+            rows = []
+            for low in range(5):
+                row = []
+                for step in range(9):
+                    share = step / 8
+                    x = side * (0.092 + 0.085 * share)
+                    z = 0.945 - 0.016 * low + 0.012 * share - (0.004 if step in (0, 8) else 0.0)
+                    rim = low in (0, 4) or step in (0, 8)
+                    row.append(self.mesh.verts.new(self.on(x, z, 0.0 if rim else 0.0055)))
+                rows.append(row)
+            faces = sheet(
+                self.mesh, self.layer, rows, lambda row, step: (0.7 + step * 0.011, row * 0.016)
+            )
+            faced(self.mesh, faces, Vector((0.0, 0.0, 1.0)))
+
+    def opened(self):
+        """Its fronts cut away between where they fold back, a finger's breadth wider than that."""
+
+        def within(face):
+            at = face.calc_center_median()
+            return at.y < -0.03 and at.z > 1.30 and abs(at.x) < folds_at(at.z) + 0.014
+
+        cut = [face for face in self.mesh.faces if within(face)]
+        bmesh.ops.delete(self.mesh, geom=cut, context="FACES")
+
+    def lapels(self):
+        """Each front folded back on the breast: the left one down over the edge of the right."""
+        for side in (1, -1):
+            if side > 0:
+                fold = (FOOT, FOLDS)
+                edge = LAPEL
+            else:
+                # It goes in under the left front, along that one's fold.
+                low = next(
+                    z for z in (1.24 + 0.001 * step for step in range(60)) if self.crosses(z)
+                )
+                cross = FOLDS[1] - (FOLDS[1] - FOOT[1]) * FOLDS[0] / (FOLDS[0] - FOOT[0])
+                foot = (-folds_at(low), low)
+                fold = (foot, (0.010, cross), FOLDS)
+                edge = (foot, *[place for place in LAPEL if place[1] > low + 0.008])
+            self.lapel(side, fold, edge)
+
+    def crosses(self, z):
+        """Whether a lapel's own edge is out past the other front's fold, so high."""
+        spans = zip(LAPEL, LAPEL[1:])
+        out = next(x + (nx - x) * (z - low) / (up - low) for (x, low), (nx, up) in spans if z <= up)
+        return out >= -folds_at(z)
+
+    def lapel(self, side, fold, edge):
+        # Across it from inside the fold and round that to its edge, and in under it: of its width,
+        # metres more, and metres it stands off the breast.
+        across = [(0.0, 0.016, 0.0005), (0.0, -0.002, 0.0010), (0.0, -0.0050, 0.0050)]
+        across += [(0.0, -0.0030, 0.0088), (0.0, 0.0030, 0.0108), (0.10, 0.0, 0.0108)]
+        across += [(share / 8, 0.0, 0.0098) for share in range(2, 8)]
+        across += [(1.0, -0.0030, 0.0104), (1.0, 0.0, 0.0092), (1.0, -0.0004, 0.0062)]
+        across += [(1.0, -0.010, 0.0046), (0.80, 0.0, 0.0030)]
+        lies, spans = [], []
+        steps = 22
+        for step in range(steps + 1):
+            (x, z), (ox, oz) = along(fold, step / steps), along(edge, step / steps)
+            wide = max(math.hypot(ox - x, oz - z), 1e-5)
+            way_x, way_z = (ox - x) / wide, (oz - z) / wide
+            if step == 0:
+                way_x, way_z = 1.0, 0.0
+            row = []
+            for share, more, off in across:
+                # Drawn thinner where it comes to nothing at its foot.
+                near = min(1.0, wide / 0.04)
+                far = share * wide + more * near
+                at = self.on(side * (x + way_x * far), z + way_z * far)
+                row.append((at, off * (0.45 + 0.55 * near)))
+            lies.append(row)
+            spans.append(wide)
+        # The breast it lies on, without the corners of what that is made of.
+        deep = np.array([[at.y for at, _ in row] for row in lies])
+        for _ in range(4):
+            deep[1:-1] = (deep[:-2] + 2 * deep[1:-1] + deep[2:]) / 4
+            deep[-1] = 0.5 * deep[-1] + 0.5 * (2 * deep[-2] - deep[-3])
+        out = Vector((side * 0.16, -0.95, 0.26)).normalized()
+        rows = [
+            [
+                self.mesh.verts.new(Vector((at.x, y, at.z)) + out * off)
+                for (at, off), y in zip(row, line)
+            ]
+            for row, line in zip(lies, deep)
+        ]
+        # Its map: up it, and in from its edge, by which it is stitched (coat.wgsl).
+        faces = sheet(
+            self.mesh,
+            self.layer,
+            rows,
+            lambda row, at: (
+                0.9 + 0.013 * row,
+                0.105 + min(0.085, (1.0 - across[at][0]) * spans[row] - across[at][1]),
+            ),
+        )
+        # Its top, closed where the collar is sewn on.
+        faces.append(self.mesh.faces.new(rows[-1]))
+        faced(self.mesh, faces, Vector((0.0, 0.0, 1.30)))
+
+    def buttons(self, slot, lapels):
+        rows = ((0.072, 1.30), (0.064, 1.195), (0.062, 1.09), (0.062, 0.985))
+        if lapels:
+            rows = ((0.066, 1.165), (0.063, 1.08), (0.062, 0.995), (0.062, 0.91))
+        for wide, z in rows:
+            for side in (-1, 1):
+                at = self.on(side * wide, z, 0.005)
+                out = (at - self.on(side * wide, z, 0.0)).normalized()
+                across = out.cross(UP).normalized()
+                upward = across.cross(out)
+                rings = []
+                for radius, rise in ((0.0125, -0.003), (0.0125, 0.0015), (0.0095, 0.0045)):
+                    rings.append(
+                        [
+                            self.mesh.verts.new(
+                                at
+                                + out * rise
+                                + (across * math.cos(turn) + upward * math.sin(turn)) * radius
+                            )
+                            for turn in (2.0 * math.pi * step / 10 for step in range(10))
+                        ]
+                    )
+                faces = rings_joined(self.mesh, rings, slot)
+                faces += fan(self.mesh, rings[-1], self.mesh.verts.new(at + out * 0.0055), slot)
+                faced(self.mesh, faces, at - out * 0.05)
+
+    def collar(self):
+        """Turned up against the cold, open at the throat."""
+        front = self.neckline
+        line = [*front[NECK + 2 :], *reversed(self.nape[1:-1]), *front[: NECK - 1]]
+        # Evenly along the line, so its corners lie where its ends do.
+        far = [0.0]
+        for one, two in zip(line, line[1:]):
+            far.append(far[-1] + (two - one).length)
+        count = 84
+        foot = []
+        for step in range(count + 1):
+            at = far[-1] * step / count
+            index = max(i for i, d in enumerate(far[:-1]) if d <= at)
+            share = (at - far[index]) / max(far[index + 1] - far[index], 1e-6)
+            foot.append(line[index].lerp(line[index + 1], share))
+        for _ in range(18):
+            foot = [
+                foot[0],
+                *[(a + b * 2.0 + c) / 4.0 for a, b, c in zip(foot, foot[1:], foot[2:])],
+                foot[-1],
+            ]
+        rows = []
+        middle = Vector((0.0, -0.016, 1.47))
+        for out, up in (
+            (0.006, -0.012),
+            (0.010, 0.012),
+            (0.015, 0.036),
+            (0.022, 0.058),
+            (0.025, 0.066),
+            (0.019, 0.066),
+            (0.013, 0.050),
+            (0.006, 0.020),
+            (0.001, -0.010),
+        ):
+            row = []
+            for step, at in enumerate(foot):
+                away = at - middle
+                away.z = 0.0
+                away.normalize()
+                # Its points stand away from the throat, and are rounded off.
+                end = abs(step / count * 2.0 - 1.0)
+                point = smoothstep(0.72, 1.0, end)
+                corner = max(0.0, 1.0 - (1.0 - end) * far[-1] / 2.0 / 0.030)
+                round_ = 1.0 - 0.45 * (1.0 - math.sqrt(max(0.0, 1.0 - corner * corner)))
+                rise = up * (1.0 - 0.10 * point) * round_ if up > 0.0 else up
+                row.append(
+                    self.mesh.verts.new(
+                        at + away * (out + 0.022 * point * max(up, 0.0) / 0.066) + UP * rise
+                    )
+                )
+            rows.append(row)
+        wide = far[-1] / count
+        faces = sheet(self.mesh, self.layer, rows, lambda row, step: (step * wide, 0.012 * row))
+        ends = []
+        for step in (0, count):
+            ring = [row[step] for row in rows]
+            ends.append(self.mesh.faces.new(ring))
+        bmesh.ops.recalc_face_normals(self.mesh, faces=faces + ends)
+        probe = faces[count * 2 + count // 2]
+        probe.normal_update()
+        if probe.normal.dot(probe.calc_center_median() - middle) < 0.0:
+            bmesh.ops.reverse_faces(self.mesh, faces=faces + ends)
+
+
+def trousers(mesh, layer, slot):
+    """The jacket's own, with their weave's place on their picture."""
+    old = there("Jacket").data
+    of = next(i for i, one in enumerate(old.materials) if one.name == "Jacket.Trousers")
+    uvs = old.uv_layers.active.data
+    made = {}
+    for face in old.polygons:
+        if face.material_index != of:
+            continue
+        for index in face.vertices:
+            if index not in made:
+                made[index] = mesh.verts.new(old.vertices[index].co)
+        one = mesh.faces.new([made[index] for index in face.vertices])
+        one.material_index = slot
+        for loop, index in zip(one.loops, face.loop_indices):
+            loop[layer].uv = uvs[index].uv
+
+
+def hang(obj):
+    """Its skirts go with the leg under them, a little of each at the middle."""
+    groups = {}
+    for name in ("pelvis", "thigh_l", "thigh_r"):
+        groups[name] = obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)
+    cloth = {
+        index for face in obj.data.polygons if face.material_index != 1 for index in face.vertices
+    }
+    for vertex in obj.data.vertices:
+        z = vertex.co.z
+        if vertex.index not in cloth or z > 1.0:
+            continue
+        ours = smoothstep(1.0, 0.86, z) if z < 0.86 else 1.0 - smoothstep(0.86, 1.0, z)
+        ours = min(max(ours, 0.0), 1.0) if z >= 0.86 else 1.0
+        low = smoothstep(0.0, 1.0, (0.90 - z) / 0.32)
+        left = smoothstep(-0.07, 0.07, vertex.co.x)
+        wanted = {
+            "pelvis": 1.0 - low * 0.92,
+            "thigh_l": low * 0.92 * left,
+            "thigh_r": low * 0.92 * (1.0 - left),
+        }
+        had = {group.group: group.weight for group in vertex.groups}
+        for index, weight in had.items():
+            obj.vertex_groups[index].add([vertex.index], weight * (1.0 - ours), "REPLACE")
+        for name, weight in wanted.items():
+            group = groups[name]
+            before = had.get(group.index, 0.0) * (1.0 - ours)
+            group.add([vertex.index], before + weight * ours, "REPLACE")
+
+
+def greatcoat(rig, lapels=True):
+    coat = Coat()
+    if lapels:
+        coat.opened()
+        coat.lapels()
+    coat.flap(lapels)
+    coat.pockets()
+    coat.collar()
+    coat.buttons(2, lapels)
+    coat.braid(2)
+    coat.cuffs(3)
+    trousers(coat.mesh, coat.layer, 1)
+    crisp(coat.mesh, 58.0)
+    names = ("Greatcoat.Coat", "Jacket.Trousers", "Gilt", "Jacket.Shirt")
+    materials = [material(name) for name in names]
+    obj = put("Greatcoat", coat.mesh, materials, rig, skin=Evened(("Jacket",)))
+    hang(obj)
+    elbows("Greatcoat")
+    ends(obj)
+    for vertex in obj.data.vertices:
+        if abs(vertex.co.x) < 0.13:
+            turns_with_neck(obj, vertex, smoothstep(1.445, 1.480, vertex.co.z))
+    return obj
+
+
+def peaked_cap(rig, head):
+    """An officer's: a flat crown wider than its band, higher ahead, over a short steep patent peak."""
+    around = 56
+    mesh = bmesh.new()
+    layer = mesh.loops.layers.uv.verify()
+    phis = [2.0 * math.pi * step / around for step in range(around)]
+    core = head.middle + UP * (BAND_Z + 0.03)
+    band = [
+        [mesh.verts.new(head.at(phi, BAND_GAP + out, rise)) for phi in phis]
+        for out, rise in ((0.0, 0.0), (0.0022, 0.0015), (0.0024, 0.0370), (0.0010, 0.0385))
+    ]
+    faced(mesh, rings_joined(mesh, band, 1), core)
+    rings = []
+    profile = (
+        (0.0375, 0.0000, 0.00),
+        (0.0405, 0.0060, 0.00),
+        (0.0520, 0.0170, 0.00),
+        (0.0660, 0.0250, 0.00),
+        (0.0750, 0.0268, 0.00),
+        (0.0805, 0.0235, 0.04),
+        (0.0835, 0.0170, 0.12),
+        (0.0850, 0.0100, 0.35),
+        (0.0855, 0.0050, 0.65),
+        (0.0855, 0.0000, 0.90),
+    )
+    for rise, out, share in profile:
+        ring = []
+        for phi in phis:
+            ahead = math.cos(phi)
+            # Held up by its stiffener ahead, fallen a little behind.
+            lift = 0.014 * smoothstep(-0.2, 1.0, ahead) - 0.004 * smoothstep(0.2, 1.0, -ahead)
+            up = rise + lift * smoothstep(0.038, 0.075, rise) * (1.0 - share)
+            point = head.at(phi, BAND_GAP + out, up)
+            middle = head.middle + UP * (BAND_Z + up)
+            ring.append(mesh.verts.new(point.lerp(middle, share)))
+        rings.append(ring)
+    top = mesh.verts.new(head.middle + UP * (BAND_Z + 0.0855))
+    faced(mesh, rings_joined(mesh, rings) + fan(mesh, rings[-1], top), core)
+    inside_band(mesh, head, around)
+
+    across, along = 24, 5
+    wide = math.radians(66.0)
+    sheets = []
+    for under in (False, True):
+        rows = []
+        for row in range(along + 1):
+            out = row / along
+            line = []
+            for step in range(across + 1):
+                side = step / across * 2.0 - 1.0
+                far = 0.043 * max(1.0 - abs(side) ** 2.4, 0.0) * out
+                drop = 0.026 * out**1.15 * (1.0 - 0.35 * side * side)
+                thick = 0.0030 * math.sqrt(max(1.0 - (out * 0.96) ** 6, 0.0))
+                line.append(
+                    mesh.verts.new(
+                        head.at(
+                            side * wide,
+                            BAND_GAP + 0.002 + far,
+                            0.005 - drop - (thick if under else 0.0),
+                        )
+                    )
+                )
+            rows.append(line)
+        sheets.append(rows)
+    upper, lower = sheets
+    peak = rings_joined(mesh, upper, 2, closed=False)
+    peak += rings_joined(mesh, [upper[-1]] + list(reversed(lower)), 2, closed=False)
+    bmesh.ops.recalc_face_normals(mesh, faces=peak)
+    probe = peak[across * 2 + across // 2]
+    probe.normal_update()
+    if probe.normal.z < 0.0:
+        bmesh.ops.reverse_faces(mesh, faces=peak)
+    # The strap over the peak, its two buttons, and the line's star.
+    strap = [
+        [
+            mesh.verts.new(head.at(phi, BAND_GAP + out, 0.0085 + rise))
+            for phi in (math.radians(-72.0 + 144.0 * step / 30) for step in range(31))
+        ]
+        for out, rise in ((0.002, 0.0), (0.0052, 0.0012), (0.0052, 0.0068), (0.002, 0.008))
+    ]
+    faced(mesh, rings_joined(mesh, strap, 3, closed=False), core)
+    for phi in (math.radians(-73.0), math.radians(73.0)):
+        knob(mesh, head.at(phi, BAND_GAP + 0.003, 0.0125), head.way(phi), 0.0062, 0.004, 3, core)
+    star(mesh, head, core, 3)
+    crisp(mesh, 50.0)
+    lay_uv(mesh, layer, head.middle)
+    names = ("Peaked", "PeakedBand", "Patent", "Gilt")
+    return put("Peaked", mesh, [material(name) for name in names], rig, "head")
+
+
+def knob(mesh, at, out, radius, rise, slot, core):
+    across = out.cross(UP).normalized()
+    upward = across.cross(out)
+    rings = [
+        [
+            mesh.verts.new(at + out * off + (across * math.cos(t) + upward * math.sin(t)) * wide)
+            for t in (2.0 * math.pi * step / 10 for step in range(10))
+        ]
+        for wide, off in ((radius, -0.001), (radius, rise * 0.4), (radius * 0.7, rise * 0.85))
+    ]
+    faces = rings_joined(mesh, rings, slot)
+    faces += fan(mesh, rings[-1], mesh.verts.new(at + out * rise), slot)
+    faced(mesh, faces, core)
+
+
+def star(mesh, head, core, slot):
+    """The badge: a five-pointed star in a wreath, on the band and over it."""
+    at = head.at(0.0, BAND_GAP + 0.0035, 0.034)
+    out = Vector((0.0, -1.0, 0.12)).normalized()
+    across = out.cross(UP).normalized()
+    upward = across.cross(out)
+    points = []
+    for step in range(10):
+        turn = math.pi / 2 + math.pi * step / 5
+        wide = 0.0105 if step % 2 == 0 else 0.0045
+        points.append(
+            mesh.verts.new(at + (across * math.cos(turn) + upward * math.sin(turn)) * wide)
+        )
+    faces = fan(mesh, points, mesh.verts.new(at + out * 0.0035), slot)
+    faced(mesh, faces, core)
+    wreath = []
+    for radius, off in ((0.0135, -0.001), (0.0150, 0.0022), (0.0170, 0.0022), (0.0185, -0.001)):
+        wreath.append(
+            [
+                mesh.verts.new(
+                    at + out * off + (across * math.cos(t) * 1.15 + upward * math.sin(t)) * radius
+                )
+                for t in (math.radians(-240.0 + 300.0 * step / 26) for step in range(27))
+            ]
+        )
+    faced(mesh, rings_joined(mesh, wreath, slot, closed=False), core)
+
+
+def knitted_cap(rig, head):
+    """A seaman's: wool drawn down over the brow and the tops of the ears, its edge rolled."""
+    around = 64
+    mesh = bmesh.new()
+    layer = mesh.loops.layers.uv.verify()
+    phis = [2.0 * math.pi * step / around for step in range(around)]
+    core = head.middle + UP * (BAND_Z + 0.03)
+    profile = (
+        (-0.0060, 0.0010, 0.00),
+        (-0.0085, 0.0060, 0.00),
+        (-0.0070, 0.0110, 0.00),
+        (0.0050, 0.0140, 0.00),
+        (0.0220, 0.0135, 0.00),
+        (0.0300, 0.0105, 0.00),
+        (0.0310, 0.0070, 0.00),
+        (0.0385, 0.0065, 0.01),
+        (0.0510, 0.0060, 0.06),
+        (0.0650, 0.0050, 0.16),
+        (0.0780, 0.0040, 0.31),
+        (0.0875, 0.0030, 0.50),
+        (0.0930, 0.0020, 0.70),
+        (0.0955, 0.0010, 0.89),
+    )
+    rings = []
+    for number, (rise, out, share) in enumerate(profile):
+        ring = []
+        for step, phi in enumerate(phis):
+            # Its ribs, deepest on the roll.
+            rib = 0.0011 * (1.0 if step % 2 else -1.0) * (1.0 - share)
+            behind = max(-math.cos(phi), 0.0)
+            point = head.at(phi, BAND_GAP * 0.4 + out + rib, rise - 0.010 * behind * (1.0 - share))
+            middle = head.middle + UP * (BAND_Z + rise)
+            point = point.lerp(middle, share)
+            if number > 6:
+                point = head.clear(point, 0.010)
+            ring.append(mesh.verts.new(point))
+        rings.append(ring)
+    top = mesh.verts.new(head.middle + UP * (BAND_Z + 0.0962))
+    faced(mesh, rings_joined(mesh, rings) + fan(mesh, rings[-1], top), core)
+    inside_band(mesh, head, around, 0.03, (0.0010 + BAND_GAP * 0.4, -0.0060))
+    crisp(mesh, 70.0)
+    lay_uv(mesh, layer, head.middle)
+    return put("Knitted", mesh, [material("Knitted")], rig, "head")
+
+
+def turns_with_neck(obj, vertex, wholly=1.0):
+    """What is round the throat turns by half as the neck does, its top the most: a collar and what is
+    wound inside it alike, so neither comes through the other."""
+    if wholly <= 0.0:
+        return
+    rise = 0.5 * smoothstep(1.46, 1.54, vertex.co.z)
+    told = {group.group: group.weight * (1.0 - wholly) for group in vertex.groups}
+    for name, weight in (("spine_03", 1.0 - rise), ("neck_01", rise)):
+        into = obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)
+        told[into.index] = told.get(into.index, 0.0) + weight * wholly
+    for group, weight in told.items():
+        obj.vertex_groups[group].add([vertex.index], weight, "REPLACE")
+
+
+def muffler(rig):
+    """Wound round the throat, one end down the breast under the coat, the other tucked in behind."""
+    mesh = bmesh.new()
+    layer = mesh.loops.layers.uv.verify()
+    body = tree_of("Body", "JacketCollar", "HandBand")
+    turns, along, round_it = 1.42, 80, 10
+    rows = []
+    for step in range(along + 1):
+        share = step / along
+        phi = math.radians(28.0) + 2.0 * math.pi * turns * share
+        # Low before, so an open jaw stays clear of it.
+        z = (
+            1.472
+            + 0.030 * share
+            - 0.034 * max(math.cos(phi), 0.0)
+            + 0.010 * max(-math.cos(phi), 0.0)
+        )
+        foot = neck_axis(z)
+        out = way(phi)
+        hit = first(body, foot + out * 0.3, -out, 0.3)
+        reach = min((hit - foot).length if hit is not None else 0.06, 0.082)
+        middle = foot + out * (reach + 0.013 + 0.012 * math.sin(math.pi * share) - 0.012 * share**6)
+        ring = []
+        for turn in range(round_it):
+            angle = 2.0 * math.pi * turn / round_it
+            fold = 1.0 + 0.10 * math.sin(phi * 5.0 + angle * 3.0)
+            ring.append(
+                mesh.verts.new(
+                    middle
+                    + out * math.cos(angle) * 0.0125 * fold
+                    + UP * math.sin(angle) * 0.0235 * fold
+                )
+            )
+        rows.append(ring)
+    sheet(mesh, layer, rows, lambda row, step: (row * 0.006, step * 0.012), closed=True)
+    # The end that hangs.
+    fall = []
+    for step in range(9):
+        z = 1.446 - 0.022 * step
+        y = -0.103 - 0.010 * math.sin(step / 8 * math.pi / 2)
+        fall.append(
+            [
+                mesh.verts.new((0.012 + x, y + bulge, z))
+                for x, bulge in (
+                    (-0.034, 0.010),
+                    (-0.024, -0.006),
+                    (0.000, -0.010),
+                    (0.024, -0.006),
+                    (0.034, 0.010),
+                )
+            ]
+        )
+    sheet(mesh, layer, fall, lambda row, step: (row * 0.022, step * 0.015))
+    bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces)
+    outward = sum(
+        face.normal.dot(face.calc_center_median() - neck_axis(face.calc_center_median().z))
+        for face in mesh.faces
+    )
+    if outward < 0.0:
+        bmesh.ops.reverse_faces(mesh, faces=mesh.faces)
+    crisp(mesh, 70.0)
+    obj = put("Muffler", mesh, [material("Muffler")], rig, skin=Skin(("Body",)))
+    for vertex in obj.data.vertices:
+        turns_with_neck(obj, vertex)
+    return obj
+
+
+def islands(mesh):
+    seen, out = set(), []
+    for vert in mesh.verts:
+        if vert in seen:
+            continue
+        found, stack = [], [vert]
+        seen.add(vert)
+        while stack:
+            one = stack.pop()
+            found.append(one)
+            for edge in one.link_edges:
+                other = edge.other_vert(one)
+                if other not in seen:
+                    seen.add(other)
+                    stack.append(other)
+        out.append(found)
+    return sorted(out, key=len, reverse=True)
+
+
+def rims(verts):
+    """The open edges of a sheet, a list to each way round, the tallest first."""
+    edges, out = {edge for vert in verts for edge in vert.link_edges if edge.is_boundary}, []
+    while edges:
+        found = [edges.pop()]
+        ends = list(found[0].verts)
+        while ends:
+            vert = ends.pop()
+            for edge in vert.link_edges:
+                if edge in edges:
+                    edges.discard(edge)
+                    found.append(edge)
+                    ends.append(edge.other_vert(vert))
+        out.append(found)
+
+    def tall(rim):
+        high = [vert.co.z for edge in rim for vert in edge.verts]
+        return max(high) - min(high)
+
+    return sorted(out, key=tall, reverse=True)
+
+
+def closed_over(mesh, rim):
+    """Where a knot sat, hair with no gap in its sheet."""
+    layer = mesh.loops.layers.uv.verify()
+    faces = bmesh.ops.edgeloop_fill(mesh, edges=rim)["faces"]
+    made = bmesh.ops.poke(mesh, faces=faces)
+    middle = made["verts"][0]
+    middle.co.y += 0.003
+    left, top, right, bottom = BUN_HAIR
+    for face in made["faces"]:
+        for loop in face.loops:
+            off = loop.vert.co - middle.co
+            share = 0.5 + 0.5 * math.sin(math.atan2(off.z, off.x))
+            down = bottom if loop.vert is middle else top
+            loop[layer].uv = (left + (right - left) * share, 1.0 - down)
+    return middle.co.copy()
+
+
+def off_line(at, start, end):
+    along = end - start
+    share = (at - start).dot(along) / max(along.length_squared, 1e-12)
+    return (start + along * min(max(share, 0.0), 1.0) - at).length
+
+
+def put_up(at, high, crown, rolled=1.0):
+    """A place on hair combed close, `high` metres from its line, carried out onto its roll."""
+    middle = Vector((0.0, -0.035, 1.615))
+    off = at - middle
+    phi = math.atan2(off.x, -off.y)
+    ahead, behind = max(math.cos(phi), 0.0) ** 2, max(-math.cos(phi), 0.0) ** 2
+    room = ROLL[0] * ahead + ROLL[2] * behind + ROLL[1] * (1.0 - ahead - behind)
+    room *= rolled
+    share = min(max(high - PARTS, 0.0) / SWELL, 1.0)
+    swells = math.sqrt(1.0 - (1.0 - share) ** 2)
+    # Drawn tight up the nape, and in again to the knot.
+    room *= smoothstep(1.53, 1.61, at.z) * (1.0 - 0.45 * smoothstep(crown - 0.035, crown, at.z))
+    combed = (
+        1.0 + 0.055 * math.sin(phi * 17.0 + 2.2 * math.sin(phi * 3.0)) + 0.03 * math.sin(phi * 41.0)
+    )
+    out = Vector((off.x, off.y, off.z * 0.55 + 0.022)).normalized()
+    return at + out * (room * swells * combed)
+
+
+def pompadour(rig):
+    """A woman's hair as it was worn in 1912: rolled up off her brow all round, a knot on her crown."""
+    hair = there("Hair")
+    for name, rolled in (("Pompadour", 1.0), ("PompadourCapped", PRESSED)):
+        mesh = bmesh.new()
+        mesh.from_mesh(hair.data)
+        # What each vertex is of: her knot, or the rest.
+        of = mesh.verts.layers.int.new("of")
+        shell, *rest = islands(mesh)
+        knot = next(
+            part for part in rest if len(part) > 120 and max(abs(v.co.x) for v in part) > 0.03
+        )
+        for vert in knot:
+            vert[of] = 1
+        nape = max(vert.co.y for vert in shell) - 0.032
+        curls = [
+            vert
+            for part in rest
+            if part is not knot and min(v.co.y for v in part) > nape
+            for vert in part
+        ]
+        line, *holes = rims(shell)
+        line = [(edge.verts[0].co.copy(), edge.verts[1].co.copy()) for edge in line]
+        crown = max(vert.co.z for vert in shell)
+        middle = sum((vert.co for vert in knot), Vector()) / len(knot)
+        bmesh.ops.delete(mesh, geom=curls, context="VERTS")
+        seats = [put_up(closed_over(mesh, hole), PARTS + SWELL, crown, rolled) for hole in holes]
+        bmesh.ops.subdivide_edges(mesh, edges=mesh.edges[:], cuts=1, use_grid_fill=True)
+        top = put_up(Vector((0.0, 0.0, crown)), PARTS + SWELL, crown).z
+        for vert in mesh.verts:
+            if vert[of] == 1:
+                off = vert.co - middle
+                # Wound round itself: its turns rise as they go.
+                coil = 1.0 + 0.085 * math.sin(math.atan2(off.y, off.x) + off.z * 210.0)
+                wide, deep, high = off.x * 1.08 * coil, off.y * 1.5 * coil, off.z * 0.72
+                vert.co = Vector((wide, 0.002 + deep, top + 0.005 + high))
+            else:
+                high = min(off_line(vert.co, *ends) for ends in line)
+                vert.co = put_up(vert.co, high, crown, rolled)
+        for sat in seats:
+            near = [vert for vert in mesh.verts if (vert.co - sat).length < 0.045 and not vert[of]]
+            for _ in range(12):
+                bmesh.ops.smooth_vert(
+                    mesh, verts=near, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True
+                )
+        if name == "PompadourCapped":
+            under_hat(mesh)
+        crisp(mesh, 75.0)
+        put(name, mesh, list(hair.data.materials), rig, "head")
+
+
+def under_hat(mesh):
+    """What a hat covers is pressed inside its crown, or left out."""
+    hat = there("Hat")
+    centre, slope = Vector((0.0, -0.018, 1.655)), 0.13
+    fit = (max(abs(vert.co.x) for vert in hat.data.vertices) - 0.090) / 0.104
+    wide, deep = 0.104 * fit - 0.006, 0.130 * fit - 0.006
+
+    def over(vert):
+        return vert.co.z - (centre.z + slope * (vert.co.y - centre.y))
+
+    gone = [face for face in mesh.faces if min(over(vert) for vert in face.verts) > 0.020]
+    bmesh.ops.delete(mesh, geom=gone, context="FACES")
+    bmesh.ops.delete(
+        mesh, geom=[vert for vert in mesh.verts if not vert.link_faces], context="VERTS"
+    )
+    for vert in mesh.verts:
+        high = over(vert)
+        if high < -0.022:
+            continue
+        off = Vector((vert.co.x / wide, (vert.co.y - centre.y) / deep, 0.0))
+        # Under the brim it may stand out past the band; at it and over, not.
+        most = 1.0 + 0.16 * smoothstep(-0.002, -0.022, high)
+        if off.length > most:
+            off *= most / off.length
+            vert.co.x, vert.co.y = off.x * wide, centre.y + off.y * deep
+
+
+def block(share):
+    """How full a cork block stands at a place across it, -1 to 1."""
+    return max(1.0 - abs(share) ** 8, 0.0) ** 0.32
+
+
+def spanned(across, lies):
+    """A board over a row of heights: it goes straight across what dips between two of them."""
+    hull = []
+    for here in zip(across, lies):
+        while len(hull) > 1:
+            (ax, ay), (bx, by) = hull[-2:]
+            if (bx - ax) * (here[1] - ay) - (by - ay) * (here[0] - ax) < 0.0:
+                break
+            hull.pop()
+        hull.append(here)
+    return np.interp(across, *zip(*hull))
+
+
+class Belt(Skin):
+    """A lifebelt's weights: the trunk's alone, but for a strap's over a shoulder, which rises as it does."""
+
+    def __init__(self, names):
+        super().__init__(names)
+        self.middles = {}
+
+    def at(self, point):
+        middle = self.middles.get(point.to_tuple(5))
+        told = super().at(point if middle is None else middle)
+        borne = {name: weight for name, weight in told if name in TRUNK}
+        whole = sum(borne.values())
+        borne = {name: w / whole for name, w in borne.items()} if whole > 0.05 else {TRUNK[-1]: 1.0}
+        # Sewn to the canvas at its ends: let go of there, a raised arm tears it off.
+        free = 0.0 if middle is None else smoothstep(1.395, 1.455, middle.z)
+        if free > 0.0:
+            borne = {name: weight * (1.0 - free) for name, weight in borne.items()}
+            for name, weight in told:
+                borne[name] = borne.get(name, 0.0) + weight * free
+        kept = sorted(borne.items(), key=lambda one: -one[1])[:4]
+        whole = sum(weight for _, weight in kept)
+        return [(name, weight / whole) for name, weight in kept]
+
+
+def strap(mesh, layer, side, middle, trees, skin):
+    """Canvas over a shoulder, close by the neck, its ends behind the slabs before and behind."""
+    cloth, plain = trees
+    count = 28
+    laid = ((-1.0, -0.007), (-0.86, 0.0), (0.0, 0.001), (0.86, 0.0), (1.0, -0.007))
+    # Its two edges before and behind: as far out as the slabs' own tops.
+    before, behind = (0.046, BELT_TOP[0] - 0.001), (0.050, BELT_TOP[1] - 0.004)
+    reach, places = np.zeros((count + 1, len(laid))), np.zeros((count + 1, len(laid)))
+    ways = []
+    for step in range(count + 1):
+        turn = math.pi * step / count
+        away = Vector((0.0, -math.cos(turn), math.sin(turn)))
+        ways.append(away)
+        back = smoothstep(0.2, 0.8, step / count)
+        inner, outer = (a + (b - a) * back for a, b in zip(before, behind))
+        for at, (across, _) in enumerate(laid):
+            places[step, at] = side * ((inner + outer) * 0.5 + (outer - inner) * 0.5 * across)
+            foot = Vector((places[step, at], middle, 1.385))
+            hits = [first(tree, foot + away * 0.5, -away) for tree in (cloth, plain)]
+            far = [(hit - foot).length if hit is not None else 0.05 for hit in hits]
+            # A collar turned up is not what it lies on.
+            reach[step, at] = min(far[0], far[1] + 0.013)
+    # Stiff across: it lies on the shoulder's slope, and a collar or a neck comes up through it.
+    wides = np.abs(places) - np.abs(places[:, 2:3])
+    slope = (reach[:, 3:4] - reach[:, 2:3]) / wides[:, 3:4]
+    slope = smoothed(np.clip(slope, -0.42, 0.10), 0, 6, False)
+    middles = np.maximum(smoothed(reach[:, 2:3], 0, 5, False), reach[:, 2:3])
+    reach = middles + slope * wides
+    band = [
+        [
+            mesh.verts.new(
+                Vector((places[step, at], middle, 1.385)) + away * (reach[step, at] + 0.010 + rise)
+            )
+            for at, (_, rise) in enumerate(laid)
+        ]
+        for step, away in enumerate(ways)
+    ]
+    for row in band:
+        for vert in row:
+            skin.middles[vert.co.to_tuple(5)] = row[len(row) // 2].co.copy()
+    faces = sheet(mesh, layer, band, lambda row, at: (at * 0.014, row * 0.015))
+    faced(mesh, faces, Vector((side * 0.075, middle, 1.2)))
+
+
+def taut(points, count):
+    """The line a tape drawn tight takes round points on a level, in `count` equal steps."""
+    points = sorted({(round(x, 5), round(y, 5)) for x, y in points})
+    halves = []
+    for row in (points, points[::-1]):
+        half = []
+        for here in row:
+            while len(half) > 1:
+                (ax, ay), (bx, by) = half[-2:]
+                if (bx - ax) * (here[1] - ay) - (by - ay) * (here[0] - ax) > 0.0:
+                    break
+                half.pop()
+            half.append(here)
+        halves += half[:-1]
+    line = np.array([*halves, halves[0]])
+    along = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    at = np.linspace(0.0, along[-1], count, endpoint=False)
+    return np.stack([np.interp(at, along, line[:, k]) for k in (0, 1)], 1), along[-1] / count
+
+
+def ribbon(mesh, layer, path, across, half, thick=0.0007):
+    """Tape along a path, both its faces: `across` its way over at each place, and half how wide."""
+    path = [Vector(place) for place in path]
+    rows = {1.0: [], -1.0: []}
+    for step, (place, over, wide) in enumerate(zip(path, across, half)):
+        ahead = path[min(step + 1, len(path) - 1)] - path[max(step - 1, 0)]
+        over = Vector(over).normalized()
+        out = ahead.cross(over).normalized()
+        for face, kept in rows.items():
+            kept.append(
+                [
+                    mesh.verts.new(place + over * wide * share + out * face * thick)
+                    for share in (-1, 0, 1)
+                ]
+            )
+    for face, kept in rows.items():
+        made = sheet(mesh, layer, kept, lambda row, at: (at * 0.010, 0.5 + row * 0.011))
+        if face < 0.0:
+            bmesh.ops.reverse_faces(mesh, faces=made)
+
+
+def bow(mesh, layer, at):
+    """The tape's ends tied before her: two loops laid flat, a knot over them and what hangs of it."""
+
+    def off(x, z, out):
+        return at + Vector((x, -out, z))
+
+    for side, long, droops in ((1.0, 1.0, 0.30), (-1.0, 0.88, 0.42)):
+        loop = ((0.0, 0.006), (0.018, 0.007), (0.038, 0.009), (0.050, 0.013), (0.053, 0.017))
+        loop += ((0.047, 0.021), (0.030, 0.021), (0.013, 0.017), (0.0, 0.012))
+        path = [off(side * x * long, -droops * x * long, out) for x, out in loop]
+        half = [0.0045, 0.0080, 0.0098, 0.0102, 0.0102, 0.0102, 0.0098, 0.0080, 0.0045]
+        ribbon(mesh, layer, path, [(side * droops, 0.0, 1.0)] * len(path), half)
+    for side, long in ((1.0, 0.118), (-1.0, 0.092)):
+        path, over = [], []
+        for step in range(7):
+            down = step / 6
+            sways = side * (0.004 + 0.020 * down - 0.007 * down * down) + 0.003 * math.sin(
+                5.0 * down
+            )
+            path.append(
+                off(sways, -0.004 - long * down, 0.011 + 0.003 * math.sin(3.0 * down + side))
+            )
+            over.append((1.0, 0.25 * math.sin(4.0 * down + side), 0.22 * side))
+        ribbon(mesh, layer, path, over, [0.0048, 0.0082, 0.0100, 0.0105, 0.0105, 0.0105, 0.0105])
+    rows = []
+    for step in range(7):
+        turn = math.pi * step / 6
+        wide = 0.0002 + 0.0085 * math.sin(turn) ** 0.7
+        rows.append(
+            [
+                mesh.verts.new(
+                    off(
+                        -0.0085 * math.cos(turn),
+                        wide * math.sin(2.0 * math.pi * k / 10),
+                        0.013 + 0.75 * wide * math.cos(2.0 * math.pi * k / 10),
+                    )
+                )
+                for k in range(10)
+            ]
+        )
+    faces = sheet(mesh, layer, rows, lambda row, at: (at * 0.005, 0.5 + row * 0.004), closed=True)
+    faced(mesh, faces, off(0.0, 0.0, 0.013))
+
+
+def lifebelt(rig, over):
+    """Canvas over cork: three blocks to a side before and as many behind, a tape tied round it."""
+    under = tree_of(*over)
+    mesh = bmesh.new()
+    layer = mesh.loops.layers.uv.verify()
+    columns, rows = (
+        ((-0.150, -0.008), (0.008, 0.150)),
+        ((1.035, 1.145), (1.157, 1.267), (1.279, 1.389)),
+    )
+
+    def filled(value, spans):
+        for low, high in spans:
+            if low <= value <= high:
+                return block((value - low) / (high - low) * 2.0 - 1.0)
+        return 0.0
+
+    def places(spans, low, high):
+        out = [low]
+        for a, b in spans:
+            out += [
+                a + (b - a) * share for share in (0.0, 0.03, 0.09, 0.22, 0.5, 0.78, 0.91, 0.97, 1.0)
+            ]
+        return [*out, high]
+
+    xs = places(columns, -BELT_WIDE, BELT_WIDE)
+    zs = places(rows, 1.022, 1.402)
+    top, round_it = {}, []
+    for sign in (-1.0, 1.0):
+        narrow = BELT_TOP[0 if sign < 0.0 else 1] / BELT_WIDE
+        lies, wide = np.zeros((len(zs), len(xs))), np.zeros((len(zs), len(xs)))
+        for row, z in enumerate(zs):
+            for at, x in enumerate(xs):
+                wide[row, at] = x * (1.0 - (1.0 - narrow) * smoothstep(*BELT_ARMS, z))
+                hit = first(
+                    under, Vector((wide[row, at], sign * 0.6, z)), Vector((0.0, -sign, 0.0))
+                )
+                lies[row, at] = hit.y * sign if hit is not None else 0.02
+            lies[row] = spanned(wide[row], lies[row])
+        # Stiff: it spans what it lies on, and nothing under it comes through.
+        deep = np.maximum(smoothed(lies, 10, 10, False), lies)
+        deep = np.maximum(smoothed(deep, 8, 8, False), lies)
+        grid = []
+        for row, z in enumerate(zs):
+            line = []
+            for at, x in enumerate(xs):
+                stands = CANVAS + CORK * filled(x, columns) * filled(z, rows)
+                line.append(mesh.verts.new((wide[row, at], sign * (deep[row, at] + stands), z)))
+            grid.append(line)
+        faces = sheet(mesh, layer, grid, lambda row, at, xs=xs, zs=zs: (xs[at], zs[row]))
+        rim = grid[0] + [line[-1] for line in grid[1:]]
+        rim += grid[-1][-2::-1] + [line[0] for line in grid[-2:0:-1]]
+        turned = [
+            mesh.verts.new(
+                (vert.co.x * 0.985, vert.co.y - sign * EDGE, vert.co.z + (1.2 - vert.co.z) * 0.02)
+            )
+            for vert in rim
+        ]
+        faces += sheet(
+            mesh, layer, [rim, turned], lambda row, at: (at * 0.012, row * EDGE), closed=True
+        )
+        faced(mesh, faces, Vector((0.0, 0.0, 1.2)))
+        top[sign] = sign * float(deep[-1, len(xs) // 2])
+        # The tape spans the seam it lies in, pressed a little into the cork to either side.
+        seam = min(range(len(zs)), key=lambda row: abs(zs[row] - TIED))
+        round_it += [
+            (wide[seam, at], sign * (deep[seam, at] + CANVAS + 0.85 * CORK * filled(x, columns)))
+            for at, x in enumerate(xs)
+        ]
+    skin = Belt([name for name in ("Jacket", *over) if there(name) is not None][:1])
+    trees = (under, tree_of(*[name for name in over if name != "Greatcoat"]))
+    for side in (-1.0, 1.0):
+        strap(mesh, layer, side, (top[1.0] + top[-1.0]) * 0.5, trees, skin)
+    for step in range(40):
+        out = way(2.0 * math.pi * step / 40)
+        foot = Vector((0.0, -0.022, TIED))
+        hit = first(trees[1], foot + out * 0.6, -out)
+        if hit is not None and abs(hit.x) < 0.2:
+            round_it.append((hit.x + out.x * 0.006, hit.y + out.y * 0.006))
+    line, apart = taut(round_it, 64)
+    ways = np.roll(line, -1, 0) - np.roll(line, 1, 0)
+    ways /= np.linalg.norm(ways, axis=1, keepdims=True)
+    band = [
+        [
+            mesh.verts.new((x + ahead[1] * out, y - ahead[0] * out, TIED + rise * TAPE))
+            for (x, y), ahead in zip(line, ways)
+        ]
+        for rise, out in ((-1.0, -0.002), (-0.94, 0.0014), (0.94, 0.0014), (1.0, -0.002))
+    ]
+    faces = sheet(mesh, layer, band, lambda row, at: (at * apart, 0.5 + row * 0.007), closed=True)
+    faced(mesh, faces, Vector((0.0, -0.022, TIED)))
+    bow(mesh, layer, Vector((0.0, min(line[:, 1]), TIED)))
+    crisp(mesh, 62.0)
+    return put("Lifebelt", mesh, [material("Lifebelt")], rig, skin=skin)
+
+
+# Under an arm, at rest straight out: where, and how far round it a bodice is eased and wholly so.
+UNDER_ARM = Vector((0.200, -0.015, 1.295))
+UNDER_ARM_ROUND, UNDER_ARM_WHOLE = 0.135, 0.075
+
+
+def off_an_armpit(vert):
+    return (Vector((abs(vert.co.x), vert.co.y, vert.co.z)) - UNDER_ARM).length
+
+
+def off_a_crook(vert):
+    return (Vector((abs(vert.co.x), vert.co.y, vert.co.z)) - Vector((ELBOW, -0.022, 1.402))).length
+
+
+def lined(name, off, far):
+    """The inside of its cloth about an armpit or a crook: folded over itself there, it was a black
+    tear, for the game draws no back of a face."""
+    obj = there(name)
+    if obj is None or obj.data.get("lined"):
+        return
+    mesh = bmesh.new()
+    mesh.from_mesh(obj.data)
+    faces = [face for face in mesh.faces if max(map(off, face.verts)) < far]
+    edges = {edge for face in faces for edge in face.edges}
+    verts = {vert for face in faces for vert in face.verts}
+    made = bmesh.ops.duplicate(mesh, geom=[*verts, *edges, *faces])["geom"]
+    inside = [one for one in made if isinstance(one, bmesh.types.BMFace)]
+    for vert in {vert for face in inside for vert in face.verts}:
+        vert.co -= vert.normal * 0.0012
+    bmesh.ops.reverse_faces(mesh, faces=inside)
+    mesh.to_mesh(obj.data)
+    mesh.free()
+    obj.data["lined"] = True
+    print("wear: %s lined with %d faces" % (name, len(inside)))
+
+
+def armpits(name, rounds=14):
+    """A bodice's cloth finer under the arms and led from the trunk's bones to an arm's by degrees.
+
+    Its own is in triangles as long as a hand there: one turned inside out as an arm was raised
+    ahead, and a slit was seen through.
+    """
+    obj = there(name)
+    if obj is None or obj.data.get("armpits"):
+        return
+    mesh = bmesh.new()
+    mesh.from_mesh(obj.data)
+    weights = mesh.verts.layers.deform.verify()
+
+    long = [
+        edge
+        for edge in mesh.edges
+        if min(map(off_an_armpit, edge.verts)) < UNDER_ARM_ROUND and edge.calc_length() > 0.032
+    ]
+    bmesh.ops.subdivide_edges(mesh, edges=long, cuts=1)
+    bmesh.ops.triangulate(mesh, faces=[face for face in mesh.faces if len(face.verts) > 3])
+    mesh.verts.ensure_lookup_table()
+    eased = {
+        vert: smoothstep(UNDER_ARM_ROUND, UNDER_ARM_WHOLE, off_an_armpit(vert))
+        for vert in mesh.verts
+        if off_an_armpit(vert) < UNDER_ARM_ROUND
+    }
+    for _ in range(rounds):
+        now = {}
+        for vert, share in eased.items():
+            beside = [edge.other_vert(vert) for edge in vert.link_edges]
+            mean = {}
+            for other in beside:
+                for group, weight in other[weights].items():
+                    mean[group] = mean.get(group, 0.0) + weight / len(beside)
+            own = dict(vert[weights].items())
+            now[vert] = {
+                group: own.get(group, 0.0) * (1.0 - 0.6 * share)
+                + mean.get(group, 0.0) * 0.6 * share
+                for group in {*own, *mean}
+            }
+        for vert, told in now.items():
+            # Four bones to a vertex, as the game reads it.
+            kept = sorted(told.items(), key=lambda one: -one[1])[:4]
+            whole = sum(weight for _, weight in kept)
+            vert[weights].clear()
+            for group, weight in kept:
+                vert[weights][group] = weight / whole
+    mesh.to_mesh(obj.data)
+    mesh.free()
+    obj.data["armpits"] = True
+
+
+def dress(rig):
+    if there("Skirt") is None:
+        head = Head()
+        # A lifebelt goes on over a coat's breast, not over its lapels: others wear it too.
+        greatcoat(rig, lapels=False)
+        lifebelt(rig, ("Suit", "Jacket", "Greatcoat"))
+        greatcoat(rig)
+        lined("Greatcoat", off_a_crook, 0.115)
+        peaked_cap(rig, head)
+        knitted_cap(rig, head)
+        muffler(rig)
+        for name in ("Suit", "Jacket", "Hand", "HandVested"):
+            elbows(name, 0.034)
+    else:
+        armpits("Blouse")
+        elbows("Blouse", 0.034)
+        lined("Blouse", off_an_armpit, 0.125)
+        lifebelt(rig, ("Blouse", "Skirt"))
+        pompadour(rig)
+    made = ("Greatcoat", "Peaked", "Knitted", "Muffler", "Lifebelt", "Pompadour", "PompadourCapped")
+    print(
+        "wear: " + ", ".join("%s %d" % (n, len(there(n).data.polygons)) for n in made if there(n))
+    )

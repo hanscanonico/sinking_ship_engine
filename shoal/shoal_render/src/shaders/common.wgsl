@@ -9,13 +9,15 @@ struct Globals {
     sun_color: vec4<f32>,       // rgb sun radiance scale, w = 1 (0 while capturing a room probe)
     sky_params: vec4<f32>,      // x haze, y sky intensity, z ground albedo, w sky in LAYER_INSIDE
     fog: vec4<f32>,             // x density, y height falloff, z base height, w max opacity
-    sh: array<vec4<f32>, 9>,    // unused: the sky's irradiance is air_sh's
+    fill: vec4<f32>,            // rgb a film's light from all round, over the sky's (lux)
+    soft: vec4<f32>,            // rgb a film's on people alone (lux), w its share on what faces away
+    soft_to: vec4<f32>,         // xyz to its middle
     cascade_vp: array<mat4x4<f32>, 4>,
     cascade_splits: vec4<f32>,  // view-space far distance of each cascade
     shadow_params: vec4<f32>,   // x 1 / map size, y normal bias (m), z cascade count, w debug
     screen: vec4<f32>,          // x = width, y = height, z = 1/width, w = 1/height
     clouds: vec4<f32>,          // x cover 0..1, y thickest optical depth, z height, w wind (m/s)
-    clock: vec4<f32>,           // x = seconds of the match shown (its ticks' clock, not the wall's)
+    clock: vec4<f32>,           // x = seconds of the match shown (its ticks' clock), z of them since last frame
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -258,8 +260,9 @@ fn cloud_seen(uv: vec2<f32>) -> vec4<f32> {
 // Stars kept within STAR_MOST_WIDE, so a rippled mirror breaks one into glints, not a smear.
 fn sky_with_clouds_rough(dir: vec3<f32>, spread: f32) -> vec3<f32> {
     let c = cloud_layer(dir, 3.0 * cloud_pixel() + spread);
-    let stars = night_stars(dir, cloud_pixel() + spread) * STAR_MIRRORED;
-    return (sky_radiance(dir) + stars) * c.a + c.rgb;
+    let mirrored = mix(STAR_MIRRORED, STAR_FILMED_MIRRORED, air.eye.w);
+    let stars = night_stars(dir, cloud_pixel() + spread) * mirrored;
+    return (sky_radiance(dir) + stars + aurora(dir)) * c.a + c.rgb;
 }
 
 // The clouds' shadow on `p`, large and soft, from the layer's coarse octaves.
@@ -283,7 +286,7 @@ fn sh_irradiance(n: vec3<f32>) -> vec3<f32> {
     r += c[6].rgb * 0.315392 * (3.0 * n.z * n.z - 1.0);
     r += c[7].rgb * 1.092548 * n.x * n.z;
     r += c[8].rgb * 0.546274 * (n.x * n.x - n.y * n.y);
-    return max(r, vec3<f32>(0.0));
+    return max(r, vec3<f32>(0.0)) + g.fill.rgb * (0.7 + 0.3 * n.y);
 }
 
 // Over absolute luminance, before pre-exposure: aerial perspective and fog (ADR 0035).
@@ -337,9 +340,9 @@ struct Air {
     planet: vec4<f32>,      // x ground radius, y top radius, z ozone half-width (km), w sea albedo
     sun: vec4<f32>,         // rgb the sun outside the air, w what the sky tables are over (lux)
     sun_dir: vec4<f32>,     // xyz towards the sun, w = its disc's angular radius
-    eye: vec4<f32>,         // x eye height (km), y sky intensity, z star brightness, w -
+    eye: vec4<f32>,         // x eye height (km), y sky intensity, z star brightness, w 1 as filmed
     moon: vec4<f32>,        // xyz towards the moon, w = its light when full (lux)
-    moon_look: vec4<f32>,   // x = its angular radius
+    moon_look: vec4<f32>,   // x its angular radius; y how bright the northern lights, z round to them
     volume: vec4<f32>,      // x fog near, y fog far, z aerial perspective far (m), w fog slices
     fog_light: vec4<f32>,   // x fog phase g, y its albedo, z sun gain in it, w the lamps'
     glow_from: vec4<f32>,   // the long glow (ADR 0042): xyz one end, w how near it lights (m)
@@ -365,6 +368,8 @@ const AIR_REFRACTION: f32 = 0.0099;
 // Airglow and starlight, nits straight up, six times the true sky's so a deck reads by it.
 const NIGHT_SKY_NITS: f32 = 0.0012;
 const NIGHT_SKY_REDDENED: f32 = 0.15;
+const NIGHT_SKY_FILMED_LOW: f32 = 0.18;
+const NIGHT_SKY_FILMED_PAST: f32 = 0.03;
 const NIGHT_SKY_TINT: vec3<f32> = vec3<f32>(0.5, 0.86, 1.5);
 const AIRGLOW_KM: f32 = 90.0;
 // The tables' sizes (atmosphere.rs).
@@ -471,13 +476,18 @@ fn air_sky(dir: vec3<f32>) -> vec3<f32> {
 
 // The glow's layer seen through longer the lower the look (van Rhijn), dimmed by the air under it.
 fn air_night(dir: vec3<f32>) -> vec3<f32> {
-    if (dir.y <= 0.0) { return vec3<f32>(0.0); }
+    // Past the sea's far edge a film sees the horizon's own sky, no black line.
+    let past = air.eye.w > 0.5 && dir.y > -NIGHT_SKY_FILMED_PAST;
+    if (dir.y <= 0.0 && !past) { return vec3<f32>(0.0); }
+    let up = max(dir.y, 1e-3);
     let k = air.planet.x / (air.planet.x + AIRGLOW_KM);
-    let path = inverseSqrt(max(1.0 - k * k * (1.0 - dir.y * dir.y), 1e-4));
-    let through = air_t(air_eye_r(), dir.y);
+    let path = inverseSqrt(max(1.0 - k * k * (1.0 - up * up), 1e-4));
+    let through = air_t(air_eye_r(), up);
     // Mostly grey: the air's own reddening would lay a dusk along the night's horizon.
     let even = mix(vec3<f32>(through.g), through, NIGHT_SKY_REDDENED);
-    return NIGHT_SKY_TINT * (NIGHT_SKY_NITS * path) * even;
+    // A film's keeps some of its glow down to the sea: no black band lies on the horizon.
+    let low = vec3<f32>(pow(max(through.g, 0.0), NIGHT_SKY_FILMED_LOW));
+    return NIGHT_SKY_TINT * (NIGHT_SKY_NITS * path) * mix(even, low, air.eye.w);
 }
 
 // What the sea under the horizon sends back, diffusely, of the sun and the sky falling on it.
@@ -568,6 +578,12 @@ const STAR_TWINKLE: f32 = 0.35;
 const STAR_MOST_WIDE: f32 = 0.002;
 // How much of the stars a mirror shows (the sea's and the panes', with their Fresnel).
 const STAR_MIRRORED: f32 = 1.0;
+// On a film (ADR 0368) the faint stars come up nearer the bright, whiter, unreddened by the air.
+const STAR_FILMED_SPAN: f32 = 0.9;
+const STAR_FILMED_FINE: f32 = 0.7;
+const STAR_FILMED_TINT: vec3<f32> = vec3<f32>(0.88, 1.0, 1.25);
+const STAR_FILMED_WAY: f32 = 4.0;
+const STAR_FILMED_MIRRORED: f32 = 0.2;
 // The Milky Way at its brightest away from its bulge, nits; and its pole, in the world.
 const MILKY_WAY_NITS: f32 = 0.0003;
 const MILKY_WAY_POLE: vec3<f32> = vec3<f32>(0.36, 0.55, -0.75);
@@ -604,8 +620,46 @@ fn milky_way(dir: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(0.96, 0.96, 1.0) * (MILKY_WAY_NITS * light);
 }
 
+// Faint stars, of sizes fixed on the sky: grain that follows a zoom smears to lines.
+fn milky_specks(at: vec2<f32>, pixel: f32) -> f32 {
+    let size = log2(max(pixel * 1.4, 1e-4));
+    let fine = cloud_hash(vec2<i32>(floor(at / exp2(floor(size)))));
+    let coarse = cloud_hash(vec2<i32>(floor(at / exp2(floor(size) + 1.0))));
+    return mix(pow(fine, 9.0), pow(coarse, 9.0), fract(size));
+}
+
+// The same as a long exposure has it: a warm heart, dust drawn out, stars too faint to tell apart.
+fn milky_way_filmed(dir: vec3<f32>, pixel: f32) -> vec3<f32> {
+    let pole = normalize(MILKY_WAY_POLE);
+    let east = normalize(cross(pole, vec3<f32>(0.0, 1.0, 0.0)));
+    let north = cross(east, pole);
+    let b = asin(clamp(dot(dir, pole), -1.0, 1.0));
+    let l = atan2(dot(dir, north), dot(dir, east));
+    let still = vec2<f32>(0.0);
+    let warp = cloud_fbm(vec2<f32>(l * 3.0, b * 5.0) + vec2<f32>(1.7, 9.2), 3u, 0.0, still) - 0.5;
+    let frays = cloud_fbm(vec2<f32>(l * 9.0, b * 15.0) + vec2<f32>(7.3, 2.9), 4u, pixel * 15.0, still) - 0.5;
+    let clouds = cloud_fbm(vec2<f32>(l * 7.0 + warp * 2.4, b * 15.0 - warp) + vec2<f32>(3.1, 0.7), 7u, pixel * 15.0, still);
+    // Its dust lies in lanes along it, frayed to threads: cut out by a noise alone it is holes in it.
+    let drawn = vec2<f32>(l * 4.5 - warp * 1.2 + frays * 0.9, b * 19.0 + warp * 5.0 + frays * 1.6);
+    let lane = cloud_fbm(drawn + vec2<f32>(11.7, 5.3), 7u, pixel * 19.0, still);
+    let spun = vec2<f32>(l * 13.0 + warp * 3.0 + frays * 2.2, b * 46.0 + warp * 6.0 + frays * 3.0);
+    let threads = 1.0 - abs(2.0 * cloud_fbm(spun + vec2<f32>(4.1, 8.8), 6u, pixel * 46.0, still) - 1.0);
+    let off = b - 0.018 * sin(l * 2.3 + 0.6) - 0.05 * warp;
+    let rift = exp(-off * off / (2.0 * 0.05 * 0.05));
+    let wide = exp(-b * b / (2.0 * 0.21 * 0.21));
+    let core = exp(-b * b / (2.0 * 0.085 * 0.085));
+    let heart = exp(-l * l / 0.7) * exp(-b * b / (2.0 * 0.16 * 0.16));
+    let dust = smoothstep(0.45, 0.72, 0.72 * lane + 0.28 * threads + 0.10 * rift);
+    let lanes = dust * (0.06 * wide + 0.34 * core + 0.60 * rift);
+    let lit = (0.42 * wide + 0.58 * core) * (1.0 + 2.2 * heart) * (0.26 + 2.6 * clouds * clouds);
+    let speck = milky_specks(vec2<f32>(l, b), pixel);
+    let tint = mix(vec3<f32>(0.74, 0.9, 1.22), vec3<f32>(1.06, 0.96, 0.88), clamp(heart + 0.5 * lanes, 0.0, 1.0));
+    return tint * (MILKY_WAY_NITS * lit * (1.0 - 0.80 * lanes) * (0.75 + 2.5 * speck));
+}
+
 fn night_stars(dir_in: vec3<f32>, pixel: f32) -> vec3<f32> {
     let shown = air.eye.z;
+    let filmed = air.eye.w;
     let dir = normalize(dir_in);
     if (shown <= 0.0 || dir.y < -0.02) { return vec3<f32>(0.0); }
     let a = abs(dir);
@@ -622,7 +676,7 @@ fn night_stars(dir_in: vec3<f32>, pixel: f32) -> vec3<f32> {
         uv = dir.xy / a.z;
     }
     let base = floor((uv * 0.5 + 0.5) * STAR_CELLS);
-    let sigma = clamp(pixel * STAR_PX, 1e-5, STAR_MOST_WIDE);
+    let sigma = clamp(pixel * STAR_PX * mix(1.0, STAR_FILMED_FINE, filmed), 1e-5, STAR_MOST_WIDE);
     let cells = 6.0 * STAR_CELLS * STAR_CELLS;
     var light = vec3<f32>(0.0);
     for (var dy = -1; dy <= 1; dy = dy + 1) {
@@ -641,12 +695,78 @@ fn night_stars(dir_in: vec3<f32>, pixel: f32) -> vec3<f32> {
             let kind = cloud_hash(id + vec2<i32>(4099, 4099));
             let twinkle = 1.0 + STAR_TWINKLE * (1.0 - max(s.y, 0.0))
                 * (cloud_noise(vec2<f32>(g.clock.x * 6.0, kind * 997.0)) * 2.0 - 1.0);
-            let e = STAR_LUX_MAG0 * pow(10.0, -0.4 * m) * twinkle;
-            light += star_tint(kind) * (e * exp(-d * d / (2.0 * sigma * sigma)) / (2.0 * PI * sigma * sigma));
+            let e = STAR_LUX_MAG0 * pow(10.0, -0.4 * m * mix(1.0, STAR_FILMED_SPAN, filmed)) * twinkle;
+            let tint = mix(star_tint(kind), STAR_FILMED_TINT, 0.65 * filmed);
+            light += tint * (e * exp(-d * d / (2.0 * sigma * sigma)) / (2.0 * PI * sigma * sigma));
         }
     }
     let r = air_eye_r();
-    return (light + milky_way(dir)) * shown * air_t(r, max(dir.y, air_horizon_mu(r) + 1e-4));
+    let through = air_t(r, max(dir.y, air_horizon_mu(r) + 1e-4));
+    if (filmed > 0.0) {
+        let clear = vec3<f32>(pow(max(through.g, 0.0), 0.7));
+        // Under the northern lights the Milky Way is all but drowned.
+        let way = STAR_FILMED_WAY * (1.0 - 0.8 * min(air.moon_look.y, 1.0));
+        return (light + milky_way_filmed(dir, pixel) * way) * shown * mix(through, clear, filmed);
+    }
+    return (light + milky_way(dir)) * shown * through;
+}
+
+// Northern lights whose arc stands under the horizon: how far round they reach, radians.
+const AURORA_WIDE: f32 = 1.15;
+// How high their glow and its veil fall by e, radians; and how bright at the sea's edge, nits.
+const AURORA_GLOW: f32 = 0.055;
+const AURORA_VEIL: f32 = 0.16;
+const AURORA_NITS: f32 = 0.0060;
+// Oxygen's green, paled as the eye sees it, and nitrogen's violet over it.
+const AURORA_LOW: vec3<f32> = vec3<f32>(0.42, 1.0, 0.80);
+const AURORA_HIGH: vec3<f32> = vec3<f32>(0.52, 0.50, 1.0);
+
+// Its curtains: how many, how far each strays along itself, its hem's height in radians.
+const AURORA_SHEETS: i32 = 3;
+const AURORA_STRAYS: f32 = 1.9;
+const AURORA_HEM: vec3<f32> = vec3<f32>(0.020, 0.026, 0.018);
+
+// A curtain turns back on itself: bright where one looks along it. A sharp hem reads as hills.
+fn aurora_sheets(turn: f32, high: f32, t: f32) -> f32 {
+    var light = 0.0;
+    for (var k = 0; k < AURORA_SHEETS; k++) {
+        let n = f32(k);
+        let lane = 17.3 * n + 4.7;
+        let at = turn * (2.3 + 0.8 * n) * (1.0 + 0.3 * high) + t * (0.016 - 0.011 * n);
+        let bends = cloud_noise(vec2<f32>(at, lane));
+        let beside = cloud_noise(vec2<f32>(at + 0.05, lane));
+        let s = at + AURORA_STRAYS * bends;
+        let along = abs(1.0 + AURORA_STRAYS * (beside - bends) / 0.05);
+        let sways = cloud_noise(vec2<f32>(s * 1.9, lane + 2.0));
+        let hem = AURORA_HEM.x + AURORA_HEM.y * n + AURORA_HEM.z * sways;
+        let rays = 0.55 * cloud_noise(vec2<f32>(s * 11.0 + t * 0.05, lane + 4.0))
+            + 0.45 * cloud_noise(vec2<f32>(s * 31.0 - t * 0.11, lane + 6.0));
+        let over = high - hem;
+        let tall = 0.022 + 0.17 * rays * rays;
+        let falls = smoothstep(-0.035, 0.035, over) * exp(-max(over, 0.0) / tall);
+        light += falls * (0.25 + 0.95 * rays) / (0.45 + along);
+    }
+    return light;
+}
+
+fn aurora(dir_in: vec3<f32>) -> vec3<f32> {
+    let much = air.moon_look.y;
+    let dir = normalize(dir_in);
+    if (much <= 0.0 || dir.y < -0.02) { return vec3<f32>(0.0); }
+    let t = g.clock.x;
+    var turn = atan2(dir.z, dir.x) - air.moon_look.z;
+    turn -= 2.0 * PI * round(turn / (2.0 * PI));
+    let side = turn / AURORA_WIDE;
+    let span = exp(-side * side * side * side) * exp(-0.8 * side * side);
+    let high = asin(clamp(dir.y, 0.0, 1.0));
+    let patches = 0.35 + 0.65 * cloud_noise(vec2<f32>(turn * 3.1 + t * 0.017, 6.6));
+    let folds = cloud_noise(vec2<f32>(turn * 11.0 + t * 0.03, 1.3));
+    let glow = exp(-high / AURORA_GLOW) * (0.75 + 0.25 * folds) + 0.3 * exp(-high / AURORA_VEIL);
+    let streamer = 0.62 * aurora_sheets(turn, high, t);
+    let tint = mix(AURORA_LOW, AURORA_HIGH, smoothstep(0.07, 0.30, high));
+    let r = air_eye_r();
+    let through = air_t(r, max(dir.y, air_horizon_mu(r) + 1e-4));
+    return tint * (AURORA_NITS * (glow + streamer) * patches * span * much * pow(max(through.g, 0.0), 0.25));
 }
 
 // The long glow (ADR 0042): a line of light, candela a metre every way; off where its w is 0.

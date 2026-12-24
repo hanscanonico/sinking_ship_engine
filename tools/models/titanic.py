@@ -22,8 +22,9 @@ ships_bell: a brass bell under an iron bracket, its lanyard hanging. Its pivot i
 bracket's foot, standing out toward -Y; the bell's mouth is BELL_DROP under it.
 
 crows_nest: the lookouts' iron tub on the mast's fore side, NEST high, round its front and open to the
-mast behind, on two brackets, a bell over it. Its pivot is on the mast's fore face at the tub's floor;
-it stands out toward -Y, its sides coming back NEST_BACK past the pivot, for a mast MAST round.
+mast behind, on two brackets. Its pivot is on the mast's fore face at the tub's floor; it stands out
+toward -Y, its sides coming back NEST_BACK past the pivot, for a mast MAST round. The bell over it is
+film.py's, which the intro rings.
 
 bower_anchor: a stockless anchor hove right up into its hawse, as she carried hers at sea: the crown
 across the foot of the hawse's bolster and a fluke up either side of it, ANCHOR wide and high, the shank
@@ -602,17 +603,12 @@ def crows_nest(at):
         iron.append(tube(hoop, 0.02, 6, closed=True))
         for x in (-1.0, 1.0):
             iron.append(tube([(x * 0.42, 0.03, z), (x * MAST * 0.8, MAST * 0.4, z)], 0.016, 6))
-    # The lookouts' bell on the mast over it, and the telephone in its box.
-    brass, bracket, rope = hung_bell(0.13, 0.24, 0.0)
-    lift = (0.0, 0.0, NEST + 0.72)
-    iron.append(move(bracket, lift))
+    # The telephone in its box.
     box = slab(0.36, 0.6, 0.05, 0.22, 0.75, 1.08, 0.01)
     white.append(box)
     mesh(owner, "White", join(*white), 40.0)
     mesh(owner, "Wood", join(*wood), 40.0)
     mesh(owner, "Iron", join(*iron), 40.0)
-    mesh(owner, "Brass", move(brass, lift), 40.0)
-    mesh(owner, "Canvas", move(rope, lift), 65.0)
     return owner
 
 

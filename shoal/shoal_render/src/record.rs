@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use crate::{lights, FrameStats, MaterialHandle, MeshHandle, Prepared, Renderer};
+use crate::{lights, Flow, FrameStats, MaterialHandle, MeshHandle, Prepared, Renderer, Surface};
 
 /// Below this cost a run is not worth another thread and command buffer.
 pub(crate) const MIN_RUN_COST: u64 = 3000;
@@ -85,7 +85,7 @@ impl PassTargets<'_> {
 
     /// When so, the sprites are drawn there, after the see-through items, not in the lit pass.
     pub fn draws_clear(&self, prep: &Prepared) -> bool {
-        self.clear.is_some() && (self.always_clear || !prep.clear.is_empty())
+        self.clear.is_some() && (self.always_clear || !prep.clear.is_empty() || prep.fringed)
     }
 
     pub fn shape(&self, prep: &Prepared, history: bool) -> Shape {
@@ -182,10 +182,12 @@ impl Plan {
             costs(&prep.main, 9, true).into_iter().chain([tail]),
         );
         if clear {
-            // The copy and the pass begun, each see-through batch, then the sprites.
+            // The copy, the pass begun and hair's edges, each see-through batch, then the sprites.
+            let fringe = if prep.fringed { 22 * skin } else { 0 };
             plan.push(
                 Pass::Clear,
-                [10].into_iter()
+                [10 + fringe]
+                    .into_iter()
                     .chain(costs(&prep.clear, 9, true))
                     .chain([2 + sprites]),
             );
@@ -508,10 +510,10 @@ impl Renderer {
             pass.set_bind_group(0, &self.shadow.bind_groups[c], &[]);
             pass.set_bind_group(1, &self.skin.palette_group, &[]);
             for b in &prep.skin {
-                if !self.material_gpu(b.material).casts_shadow {
+                let casts = self.material_gpu(b.material).casts_shadow;
+                let Some(m) = self.skin.mesh(b.mesh).filter(|_| casts) else {
                     continue;
-                }
-                let m = &self.skin.meshes[b.mesh.0 as usize];
+                };
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(
@@ -598,8 +600,10 @@ impl Renderer {
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
             pass.set_bind_group(2, &self.skin.palette_group, &[]);
             for b in &prep.skin {
+                let Some(m) = self.skin.mesh(b.mesh) else {
+                    continue;
+                };
                 pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
-                let m = &self.skin.meshes[b.mesh.0 as usize];
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(
@@ -678,8 +682,10 @@ impl Renderer {
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
             pass.set_bind_group(2, &self.skin.palette_group, &[]);
             for b in &prep.skin {
+                let Some(m) = self.skin.mesh(b.mesh) else {
+                    continue;
+                };
                 pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
-                let m = &self.skin.meshes[b.mesh.0 as usize];
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(
@@ -689,7 +695,7 @@ impl Renderer {
                 );
                 stats.draw_calls += 1;
                 stats.instances += b.count;
-                stats.triangles += self.skin.triangles[b.mesh.0 as usize] as u64 * b.count as u64;
+                stats.triangles += u64::from(m.index_count / 3) * u64::from(b.count);
                 commands += 1;
             }
             laps.lap(&mut pass, "main: people");
@@ -738,23 +744,72 @@ impl Renderer {
         stats.draw_calls += stats.sprite_runs;
     }
 
-    /// ADR 0028: tested against the prepass and the sea; her water's depth is laid for the sprites.
-    fn record_clear(
+    /// Of what is see-through, `Flow::Torrent`'s: many faces deep, and whole for the most part.
+    pub(crate) fn simulated<'a>(
+        &'a self,
+        prep: &'a Prepared,
+    ) -> impl Iterator<Item = &'a crate::Batch> {
+        (prep.clear.iter()).filter(|b| match self.material_gpu(b.material).desc.surface {
+            Surface::Water(water) => matches!(water.flow, Flow::Torrent { .. }),
+            _ => false,
+        })
+    }
+
+    pub(crate) fn fringes(&self, b: &crate::batch::SkinBatch) -> bool {
+        self.material_gpu(b.material).desc.shading.fringed()
+    }
+
+    /// Hair's edges (ADR 0447), before what is see-through is laid over them.
+    fn record_fringe(
         &self,
-        enc: &mut wgpu::CommandEncoder,
+        pass: &mut wgpu::RenderPass<'_>,
         prep: &Prepared,
-        t: &PassTargets,
-        steps: Range<usize>,
         stats: &mut FrameStats,
     ) -> u32 {
+        pass.set_pipeline(&self.skin.fringe);
+        pass.set_bind_group(0, &self.frame_bind_group, &[]);
+        pass.set_bind_group(2, &self.skin.palette_group, &[]);
         let mut commands = 0;
-        if steps.start == 0 && prep.refracts {
-            self.targets.copy_color(enc);
+        for b in prep.skin.iter().filter(|b| self.fringes(b)) {
+            let Some(m) = self.skin.mesh(b.mesh) else {
+                continue;
+            };
+            pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
+            pass.set_vertex_buffer(0, m.vertices.slice(..));
+            pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(
+                m.first_index..m.first_index + m.index_count,
+                0,
+                b.start..b.start + b.count,
+            );
+            stats.draw_calls += 1;
+            commands += 1;
         }
+        commands
+    }
+
+    /// Its nearest faces' depth, that none behind them is shaded.
+    fn record_fronts(&self, pass: &mut wgpu::RenderPass<'_>, prep: &Prepared) -> u32 {
+        pass.set_pipeline(&self.pipelines.clear_front);
+        pass.set_bind_group(0, &self.frame_bind_group, &[]);
+        pass.set_bind_group(2, &self.clear_group, &[]);
+        self.simulated(prep)
+            .map(|b| self.draw_batches(pass, &mut Bound::default(), std::slice::from_ref(b), true))
+            .sum()
+    }
+
+    /// ADR 0028: tested against `depth`, `first` of the frame's to clear the reactive mask.
+    fn begin_clear<'a>(
+        &self,
+        enc: &'a mut wgpu::CommandEncoder,
+        t: &PassTargets,
+        depth: &wgpu::TextureView,
+        first: bool,
+    ) -> wgpu::RenderPass<'a> {
         let reactive = t
             .clear
             .expect("the transparent pass is drawn with its reactive mask");
-        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+        enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("clear"),
             color_attachments: &[
                 Some(wgpu::RenderPassColorAttachment {
@@ -771,17 +826,25 @@ impl Renderer {
                     resolve_target: None,
                     depth_slice: None,
                     ops: wgpu::Operations {
-                        load: if steps.start == 0 {
-                            wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
-                        } else {
-                            wgpu::LoadOp::Load
+                        load: match first {
+                            true => wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            false => wgpu::LoadOp::Load,
                         },
+                        store: wgpu::StoreOp::Store,
+                    },
+                }),
+                Some(wgpu::RenderPassColorAttachment {
+                    view: t.velocity,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
                         store: wgpu::StoreOp::Store,
                     },
                 }),
             ],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: t.depth,
+                view: depth,
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Load,
                     store: wgpu::StoreOp::Store,
@@ -790,13 +853,44 @@ impl Renderer {
             }),
             timestamp_writes: self.timer.render("clear"),
             ..Default::default()
-        });
+        })
+    }
+
+    /// ADR 0028: tested against the prepass and the sea; her water's depth is laid for the sprites.
+    fn record_clear(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        prep: &Prepared,
+        t: &PassTargets,
+        steps: Range<usize>,
+        stats: &mut FrameStats,
+    ) -> u32 {
+        let mut commands = 0;
+        let first = steps.start == 0;
+        if first && prep.refracts {
+            self.targets.copy_color(enc);
+        }
         // Step 0 is the copy; step 1 + b batch b; the last the sprites.
         let batches = &prep.clear;
         let (from, to) = (
             steps.start.saturating_sub(1).min(batches.len()),
             steps.end.saturating_sub(1).min(batches.len()),
         );
+        // Mist hangs over water and through it: the sprites are not tested against its faces.
+        let front = (self.targets.front_depth_view.as_ref())
+            .filter(|_| (first || from < to) && self.simulated(prep).next().is_some());
+        if let (true, Some(front)) = (first, front) {
+            crate::targets::copy_whole(enc, t.depth, front);
+        }
+        let mut pass = self.begin_clear(enc, t, front.unwrap_or(t.depth), first);
+        let mut laps = self.timer.laps(&mut pass);
+        if first && prep.fringed {
+            commands += self.record_fringe(&mut pass, prep, stats);
+            laps.lap(&mut pass, "clear: hair");
+        }
+        if first && front.is_some() {
+            commands += self.record_fronts(&mut pass, prep);
+        }
         if from < to {
             pass.set_pipeline(&self.pipelines.clear);
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
@@ -806,8 +900,14 @@ impl Renderer {
             // Back to front: a multi-draw keeps its draws' order.
             commands += self.draw_batches(&mut pass, &mut bound, mine, true);
             self.count_drawn(mine, stats);
+            laps.lap(&mut pass, "clear: items");
         }
         if steps.end > batches.len() + 1 && t.sprites {
+            if front.is_some() {
+                drop(pass);
+                pass = self.begin_clear(enc, t, t.depth, false);
+                laps = self.timer.laps(&mut pass);
+            }
             if prep.refracts && !self.sprites_gpu.runs.is_empty() {
                 pass.set_pipeline(&self.pipelines.hides);
                 pass.set_bind_group(0, &self.frame_bind_group, &[]);
@@ -815,6 +915,7 @@ impl Renderer {
                 commands += self.draw_batches(&mut pass, &mut Bound::default(), batches, true);
             }
             self.record_sprites(&mut pass, stats, true);
+            laps.lap(&mut pass, "clear: sprites");
         }
         commands
     }
@@ -894,6 +995,7 @@ mod tests {
             skin: Vec::new(),
             clear: (0..clear).map(batch).collect(),
             refracts: false,
+            fringed: false,
         }
     }
 
