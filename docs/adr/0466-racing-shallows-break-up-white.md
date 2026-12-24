@@ -1,6 +1,6 @@
 # 0466 — Racing shallows break up white
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0470 (white to a front's edge)
 
 Summary: Beaten water that runs faster than its own waves is white and cloudy however thin it is: it makes foam of its own (`RACES` in `flood_pool.rs`, from 1.1 times their pace, 0.5 m/s), the ripples near the eye no longer hold its foam back for being under 9 cm deep (`RACES` in `ripples.wgsl`), and it is full of air from 1 to 4.5 cm (`AIR_RACES` in `clear.wgsl`); cloudy water hides more where little of it is looked through (`AIR_THIN`); 30 of 32 blind, over the flood's first rush and a door it pours through
 
