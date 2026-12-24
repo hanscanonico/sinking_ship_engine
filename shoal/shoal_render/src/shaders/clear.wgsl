@@ -346,7 +346,10 @@ const MIRROR_ASIDE: i32 = 4;
 const MIRROR_BRIGHT: f32 = 12.0;
 const MIRROR_MOST: f32 = 0.03;
 const AIRY_MIRROR: f32 = 0.85;
-const AIRY_DOWN: vec2<f32> = vec2<f32>(0.3, 0.6);
+const AIRY_DOWN: vec2<f32> = vec2<f32>(0.15, 0.45);
+// From which m/s water rushes, and how rough it is then to a lamp.
+const RUSHES: vec2<f32> = vec2<f32>(0.3, 1.0);
+const RUSH_SHEEN: f32 = 0.42;
 // Steps of this share of the screen out from behind what stands nearer than these metres.
 const NEAR_STEPS: u32 = 40u;
 const NEAR_STEP: f32 = 0.012;
@@ -1397,7 +1400,9 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
         let lap = beats * wall_laps(i.world, max(dot(i.world - straight.xyz, touch.xyz), 0.0)) * (1.0 - smoothstep(0.5, 0.8, abs(touch.y)));
         if (lap > 0.0) {
             let p = i.world.xz;
-            let froth = foam_lies(foam_at(p, vec2<f32>(0.0)) + 0.5 * lap - 0.15, bubbles_at(p, p, 0.5, 0.5), 1.0);
+            // Finer than its picture's lumps: between a post and a door one of them is all there is.
+            let crumbs = 0.8 * (cloud_noise(p * 45.0) + cloud_noise(p * 97.0 + 3.1) - 1.0);
+            let froth = foam_lies(foam_at(p, vec2<f32>(0.0)) + 0.5 * lap - 0.2 + crumbs, bubbles_at(p, p, 0.5, 0.5), 1.0);
             face.tone = mix(froth.y, face.tone, saturate(face.white));
             face.white = max(face.white, WALL_FROTH * froth.x * smoothstep(0.0, 0.5, lap));
         }
@@ -1521,13 +1526,16 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let aside = vec3<f32>(cos(turn), 0.0, sin(turn)) * (MIRROR_WIDE * fract(turn * 7.31));
     let on_screen = water_screen_mirror(i.world, reflect(-v, normalize(n + aside)), face.lost, i.clip.xy);
     // Looked down on, torn water's looks are met or not from one ripple to the next: hard flakes.
-    let flakes = AIRY_MIRROR * smoothstep(0.0, 0.4, face.air) * smoothstep(AIRY_DOWN.x, AIRY_DOWN.y, nv);
+    let rushes = select(0.0, smoothstep(RUSHES.x, RUSHES.y, i.tangent.w) * smoothstep(AIR_DEEP.x, AIR_DEEP.y, i.uv1.y * RIPPLE_DEEP), field);
+    let flakes = AIRY_MIRROR * max(smoothstep(0.0, 0.4, face.air), rushes) * smoothstep(AIRY_DOWN.x, AIRY_DOWN.y, nv);
     var lit = mix(clear_mirrored(i.world, r, geo, rough, i.layers, room), on_screen.rgb, on_screen.a * (1.0 - flakes)) * (fv * glinting);
     // A crest's lip, thin against the light behind it.
     lit += falling * ((LIP_LIGHT * pow(saturate(1.0 - nv), 6.0) + THROWN_GATHERS * lens) * (1.0 - face.white));
     lit += clear_glint(n, v, vec3<f32>(f0), rough) * sun * (1.0 - face.white);
     lit += (body * (1.0 - fv) + (TOUCH_LIGHT + TOUCH_MURKY * murky) * (1.0 - TOUCH_BROKEN * beats) * touch.w * touch.w * (1.0 - face.white) * (0.5 + broken)) * falling;
-    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, foamed, geo, v, vec3<f32>(f0 * glinting), body, rough, i.layers);
+    // A lamp is seen in every ripple of a rapid at once: each alone, they are chips strewn on it.
+    let sheen = mix(rough, max(rough, RUSH_SHEEN), rushes);
+    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, foamed, geo, v, vec3<f32>(f0 * glinting), body, sheen, i.layers);
     if (mat.emissive.g > 0.0) {
         lit += mat.emissive.rgb * ((1.0 - fv) * risen(i.world, refract(-v, n, 1.0 / WATER_IOR)));
     }
