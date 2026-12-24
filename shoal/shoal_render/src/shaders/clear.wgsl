@@ -614,6 +614,8 @@ const FOAM_TEXELS: f32 = 512.0;
 // Metres the water's point moves to the next pixel across and down, on the pattern's plane.
 var<private> pixel_x: vec2<f32>;
 var<private> pixel_y: vec2<f32>;
+// How far this pixel is froth near the eye that faces it.
+var<private> froth_faces: f32 = 0.0;
 const FIELD_DRAWN: f32 = 0.07;
 const FIELD_RELIEF: f32 = 0.045;
 const FIELD_BUMP: f32 = 0.012;
@@ -1515,6 +1517,9 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let inside = (i.layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);
     let nv = max(dot(n, v), 1e-4);
+    if (field) {
+        froth_faces = smoothstep(CRISP_FOAM.x, CRISP_FOAM.y, face.white) * smoothstep(CRISP_FACES.x, CRISP_FACES.y, dot(geo, v)) * (1.0 - smoothstep(CRISP_FAR.x, CRISP_FAR.y, dist));
+    }
     let lens = select(0.0, THROWN_LENS * smoothstep(THROWN_LENSED.x, THROWN_LENSED.y, length(face.wedge)), thrown);
     let f0 = max(select(WATER_F0, THROWN_F0, thrown), lens);
     let left = smoothstep(POLARISED_CLEAR.x, POLARISED_CLEAR.y, dot(through, vec3<f32>(0.2126, 0.7152, 0.0722)));
@@ -1632,6 +1637,15 @@ struct ClearOut {
     @location(1) reactive: vec4<f32>,
 };
 
+// By what stir and pace (m/s) water counts as churned, and how reactive all else is.
+const CHURNED: vec2<f32> = vec2<f32>(0.25, 0.6);
+const CHURNED_RUNS: vec2<f32> = vec2<f32>(0.5, 1.4);
+const CALM_REACTIVE: f32 = 0.88;
+// Froth drawn anew: its cover, how far it faces the eye, metres off. A crest so drawn is stairs.
+const CRISP_FOAM: vec2<f32> = vec2<f32>(0.15, 0.45);
+const CRISP_FACES: vec2<f32> = vec2<f32>(0.25, 0.45);
+const CRISP_FAR: vec2<f32> = vec2<f32>(2.5, 5.0);
+
 @fragment
 fn fs_hides() -> ClearOut {
     return ClearOut(vec4<f32>(0.0), vec4<f32>(0.0));
@@ -1653,5 +1667,7 @@ fn fs_clear(i: VsOut, @builtin(front_facing) front: bool) -> ClearOut {
     } else {
         c = glass_out(i, front, base, aa_rough);
     }
-    return ClearOut(c, vec4<f32>(c.a));
+    // Churned froth is drawn anew each frame; calm, it would tremble with the frame's jitter.
+    let churned = max(smoothstep(CHURNED.x, CHURNED.y, i.uv.y), smoothstep(CHURNED_RUNS.x, CHURNED_RUNS.y, i.tangent.w));
+    return ClearOut(c, vec4<f32>(c.a * mix(CALM_REACTIVE, 1.0, churned * froth_faces)));
 }
