@@ -5,6 +5,7 @@ use crate::common;
 use common::{bots, deck, matches, sims};
 use indexmap::IndexMap;
 use sim::match_sim::MatchSim;
+use sim::movement::Movement;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use sim::sim_math::SimMath;
@@ -143,17 +144,30 @@ fn a_swimmer_at_the_tug_s_awash_towing_deck_comes_aboard() {
     assert_eq!(on, towing, "on her towing deck");
 }
 
-/// What #792 took out stays out.
+/// What #792 took out stays out; in her side, no room of hers, it is eased off it (HerSide).
 #[test]
 fn a_swimmer_under_or_sunk_through_the_awash_deck_is_not_thrown_sideways() {
     let rules = matches::rules();
     let places = [
-        ("deep under the deck", Vec3::new(LADDER_X, -2.0, 3.4)),
-        ("its head through the deck", Vec3::new(LADDER_X, -1.0, 3.4)),
-        ("sunk half through the deck", Vec3::new(-10.5, -0.5, 1.0)),
+        ("deep under the deck", Vec3::new(LADDER_X, -2.0, 3.4), true),
+        (
+            "its head through the deck",
+            Vec3::new(LADDER_X, -1.0, 3.4),
+            true,
+        ),
+        (
+            "sunk half through the deck",
+            Vec3::new(-10.5, -0.5, 1.0),
+            false,
+        ),
     ];
-    let stride = (rules.swim_speed * Ticks::SECONDS_PER_TICK) + 0.001;
-    for (name, at) in places {
+    let swum = (rules.swim_speed * Ticks::SECONDS_PER_TICK) + 0.001;
+    for (name, at, in_her_side) in places {
+        let stride = if in_her_side {
+            swum + Movement::PART_STEP
+        } else {
+            swum
+        };
         for press in [Vec2::ZERO, TOWARD_PORT] {
             let (_, mut sim) = tug_sim();
             sims::swim(&mut sim, 0, at, 0.0);
@@ -176,10 +190,18 @@ fn a_swimmer_under_or_sunk_through_the_awash_deck_is_not_thrown_sideways() {
                 );
             }
 
-            assert!(
-                sim.state.seats[0].pos.z.abs() < EDGE_Z,
-                "{place}: inside her deck's edges still"
-            );
+            let end = sim.state.seats[0].pos;
+            if in_her_side {
+                assert!(
+                    end.z > EDGE_Z || end.y >= 0.0,
+                    "{place}: out of her side, or in again over the deck: {end:?}"
+                );
+            } else {
+                assert!(
+                    end.z.abs() < EDGE_Z,
+                    "{place}: inside her deck's edges still"
+                );
+            }
         }
     }
 }

@@ -31,6 +31,25 @@ fn a_crown_through_a_wall_is_brought_back_this_side_of_it() {
     assert_eq!(back(crown(0.15)), Vec3::ZERO);
 }
 
+/// Beside her, in the water: her side is as solid to the eye as her walls (HerSide).
+#[test]
+fn a_swimmers_eye_leant_at_her_side_stays_this_side_of_it() {
+    let (config, _) = sinking_common::sim("trawler", "1701");
+    let sim = sinking_common::match_sim(&config);
+    let (surfaces, pose) = (sim.surfaces.borrow(), sim.pose());
+    let structure = config.ship.structure.as_ref().expect("the trawler's");
+    let feet = Vec3::new(0.0, -2.6, 0.0);
+    let side = structure.half_breadth(feet.x, feet.y + 1.6, 1);
+    let feet = Vec3::new(feet.x, feet.y, side + 0.4);
+    let leant = |lean: f64| Vec3::new(feet.x, feet.y + 1.6, feet.z - lean);
+    for lean in [0.3, 0.5, 0.8] {
+        let held = eye_hold::held(&surfaces, &pose, feet, leant(lean));
+        assert!(held.z > side + 0.1, "{held:?} past {side} at {lean}");
+    }
+    let off = Vec3::new(feet.x, feet.y + 1.6, feet.z + 0.5);
+    assert_eq!(eye_hold::held(&surfaces, &pose, feet, off), off);
+}
+
 #[test]
 fn the_move_back_comes_on_from_nothing_as_the_lean_grows() {
     let (config, _) = sinking_common::sim("trawler", "1701");

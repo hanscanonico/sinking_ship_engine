@@ -48,8 +48,10 @@ pub struct ShipLayout {
     pub dressed: bool,
     /// Metres where her paint turns white where a deck stands over (SectionHull). No rule reads it.
     pub white_above: f64,
-    /// None on a ship the physics does not float. No rule reads it yet.
+    /// None on a ship the physics does not float. Its outline holds swimmers (HerSide).
     pub structure: Option<Arc<ShipStructure>>,
+    /// Whether her after and her fore end are where she parted, open: a piece's only.
+    pub torn: [bool; 2],
 }
 
 impl Default for ShipLayout {
@@ -73,6 +75,7 @@ impl Default for ShipLayout {
             dressed: true,
             white_above: f64::INFINITY,
             structure: Default::default(),
+            torn: [false; 2],
         }
     }
 }
