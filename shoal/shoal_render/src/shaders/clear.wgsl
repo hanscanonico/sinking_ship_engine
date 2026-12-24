@@ -971,7 +971,9 @@ fn lace_carried(own: Ripple, world: vec3<f32>, foot: f32, body: f32, front: f32)
     let q1 = p + drifts.zw + vec2<f32>(31.7, 11.3);
     // Bare water a metre across between its rafts: one density all over is a hide, not foam.
     let raft = vec2<f32>(smoothstep(0.32, 0.62, cloud_noise(q0 / RAFTS_WIDE)), smoothstep(0.32, 0.62, cloud_noise(q1 / RAFTS_WIDE))) - 0.5;
-    let rafts = saturate(0.5 + (raft.x * w0 + raft.y * w1) / sqrt(w0 * w0 + w1 * w1));
+    let parted = saturate(0.5 + (raft.x * w0 + raft.y * w1) / sqrt(w0 * w0 + w1 * w1));
+    // But none over a front, which is all broken water.
+    let rafts = mix(parted, 1.0, smoothstep(0.0, 0.4, front));
     // Pale where no foam is drawn, it is fog.
     halo *= mix(HALO_BARE, 1.0, rafts);
     amount = max(amount * mix(RAFTS_BARE, 1.2, rafts) + crest * smoothstep(0.0, 0.3, amount), 0.0);
