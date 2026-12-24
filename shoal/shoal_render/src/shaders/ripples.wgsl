@@ -91,6 +91,9 @@ const FRONT_WIDE: f32 = 0.16;
 const FRONT_THIN: f32 = 0.012;
 const FRONT_RUNS: vec2<f32> = vec2<f32>(0.1, 0.45);
 const FRONT_WHITE: f32 = 0.95;
+// Per second it froths where it comes fast (m/s): it is past a place in a twentieth of one.
+const FRONT_COMES: f32 = 30.0;
+const FRONT_FAST: vec2<f32> = vec2<f32>(0.5, 1.2);
 // A wave this steep begins to break, then is broken: it whitens, and tumbles down.
 const BREAKS: vec2<f32> = vec2<f32>(0.45, 0.9);
 const BREAK_FOAM: f32 = 2.2;
@@ -352,10 +355,13 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     let holds = mix(FOAM_SHOAL, 1.0, max(smoothstep(FOAM_DEEP.x, FOAM_DEEP.y, water.depth), races));
     // Water that breaks hard is white all the time: in patches there, it surges in from nowhere.
     let ragged = (0.35 + 1.3 * whitens.y) * mix(0.2 + 1.1 * whitens.x, 1.0, smoothstep(0.25, 0.8, water.foam));
-    let white = max(min(water.foam * ragged * holds, 1.0), FRONT_WHITE * front_at(at, water.flow, speed));
+    let front = FRONT_WHITE * front_at(at, water.flow, speed);
+    let white = max(min(water.foam * ragged * holds, 1.0), front);
     let lasts = mix(FOAM_LACE, FOAM_WHITE, smoothstep(0.2, 0.75, s.z)) * mix(FOAM_BURSTS, 1.0, holds) * (0.5 + 1.2 * whitens.x);
     var foam = s.z * exp(-dt / lasts);
     foam += max(white - foam, 0.0) * min(dt * FOAM_COMES, 1.0);
+    let rolls = smoothstep(FRONT_FAST.x, FRONT_FAST.y, speed) * (0.3 + 0.9 * whitens.y);
+    foam += max(front * rolls - foam, 0.0) * min(dt * FRONT_COMES, 1.0);
     foam += climbed * dt * max(CLIMB_MOST * smoothstep(0.15, 0.7, whitens.y) - foam, 0.0);
     // Past the field's rim no wall whitens: whole up to there, its white ends in a lump.
     let rubs = smoothstep(RUBS_RUNS.x, RUBS_RUNS.y, speed) * smoothstep(RAPID_DEEP.x, RAPID_DEEP.y, water.depth) * smoothstep(RUBS_RIM.x, RUBS_RIM.y, off_rim(p));
