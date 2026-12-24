@@ -8,7 +8,7 @@ use crate::maths::{lerp, smoothstep, Draws, GRAVITY};
 use crate::particles::{Drawn, Grain, ParticleSystem};
 use crate::sprites::{Sprite, SpriteLook};
 use crate::wet_bodies;
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Vec2, Vec3, Vec4};
 
 /// Metres from the eye to where it is looked for.
 const NEAR: f32 = 8.0;
@@ -48,6 +48,8 @@ const FRONT_FROTH: f32 = 0.3;
 const FRONT_CLUMPS: f32 = 16.0;
 const FRONT_RISES: f32 = 1.5;
 const FRONT_LEAST: f32 = 0.25;
+/// Metres its tongues run ahead of its bays.
+const FRONT_TONGUES: f32 = 0.26;
 /// Of its speed, what it slaps a wall it runs by with, and how hard: softer, it is gone first.
 const FRONT_SLAPS: f32 = 1.2;
 const FRONT_PILES: f32 = 1.0;
@@ -173,10 +175,16 @@ fn crest(deck: &Deck, pool: &Pool, i: usize, j: usize) -> f32 {
     }
 }
 
-/// A front tumbles in places a pace apart, others as it runs on: even, it is a roll of snow.
-fn lobe(at: Vec3) -> f32 {
-    let wave = (5.3 * at.x + 2.1 * at.z).sin() * (4.7 * at.z - 1.9 * at.x + 0.8).sin();
-    lerp(FRONT_LEAST, 1.0, smoothstep(-0.2, 0.7, wave))
+/// Metres a front's edge runs on there: in tongues, each going on as it runs, or it is a hem.
+pub(crate) fn tongue(at: Vec2, flow: Vec2) -> f32 {
+    let ragged = |along: f32, across: f32| {
+        let wide = (8.1 * across + 1.5 * (0.9 * along).sin()).sin();
+        let some = (4.3 * across - 1.1 * along + 2.0).sin();
+        let small = (19.0 * across + 2.0 * (1.7 * along + 1.0).sin()).sin();
+        smoothstep(-0.9, 1.1, 0.6 * wide + 0.4 * some + 0.3 * small)
+    };
+    let share = flow.x * flow.x / flow.length_squared().max(1e-6);
+    FRONT_TONGUES * lerp(ragged(at.y, at.x + 5.0), ragged(at.x, at.y), share)
 }
 
 /// The speed a flow mostly runs at along her lattice (m/s), and its step from column to column.
@@ -275,13 +283,14 @@ fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
             }
             let leads = front(deck, pool, i, j);
             if let Some(tumbles) = leads {
+                let runs = tongue(Vec2::new(level.x, level.z), Vec2::new(u, v));
                 found.push(Burst {
-                    at: level,
+                    at: level + flow.normalize_or_zero() * runs,
                     up,
                     // Its edge outruns its water, and what it throws goes with the edge.
                     way: flow * FRONT_OUTRUNS,
                     ridge: up.cross(flow).normalize_or(Vec3::X),
-                    hard: tumbles * beaten * lobe(level),
+                    hard: tumbles * beaten * lerp(FRONT_LEAST, 1.0, runs / FRONT_TONGUES),
                     froth: FRONT_FROTH
                         * smoothstep(WHITE[0], WHITE[1], pool.foam[c])
                         * smoothstep(WHITE_OFF[0], WHITE_OFF[1], level.distance(eye)).max(0.3),
@@ -756,8 +765,9 @@ pub(crate) mod tests {
         assert!(!at.is_empty());
         let edge = 6.0 * GRID as f32;
         assert!(
-            at.iter().all(|x| (edge - 0.5..edge).contains(x)),
-            "at its edge: {at:?}"
+            at.iter()
+                .all(|x| (edge - 0.5..edge + FRONT_TONGUES).contains(x)),
+            "at its edge, or its tongues': {at:?}"
         );
         for j in 0..SIDE {
             pool.east[deck.at(5, j)] = f32::INFINITY;
