@@ -92,8 +92,7 @@ fn chop_at(p: vec2<f32>) -> f32 {
 }
 
 // Running water's corner stands as high as its waves; uv1.x how much its mesh can show.
-@vertex
-fn vs_clear(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
+fn clear_corner(v: VsIn, ii: u32) -> VsOut {
     var o = placed(v, ii);
     if (mat.see_absorb.w > SEE_WATER - 0.5 && mat.see_flow.x > 3.5) {
         let most = RIPPLE_SHOALS * (v.uv1.y * RIPPLE_DEEP);
@@ -118,6 +117,25 @@ fn vs_clear(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
             o.view_z = -(g.view * vec4<f32>(o.world, 1.0)).z;
         }
     }
+    return o;
+}
+
+@vertex
+fn vs_clear(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
+    return clear_corner(v, ii);
+}
+
+// Metres past her water's face that spray is hidden from: less, and each drop leaving it is cut.
+const HIDES_PAST: f32 = 0.15;
+
+// Her water's depth alone, for what is drawn after it; all else is put off the screen.
+@vertex
+fn vs_hides(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
+    var o = clear_corner(v, ii);
+    let to = o.world - g.camera_pos.xyz;
+    let past = g.view_proj * vec4<f32>(o.world + to * (HIDES_PAST / max(length(to), 1e-3)), 1.0);
+    let field = mat.see_absorb.w > SEE_WATER - 0.5 && mat.see_flow.x > 3.5;
+    o.clip = select(vec4<f32>(2.0, 2.0, 0.0, 1.0), past, field);
     return o;
 }
 
@@ -1613,6 +1631,11 @@ struct ClearOut {
     @location(0) color: vec4<f32>,
     @location(1) reactive: vec4<f32>,
 };
+
+@fragment
+fn fs_hides() -> ClearOut {
+    return ClearOut(vec4<f32>(0.0), vec4<f32>(0.0));
+}
 
 @fragment
 fn fs_clear(i: VsOut, @builtin(front_facing) front: bool) -> ClearOut {
