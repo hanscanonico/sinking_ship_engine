@@ -1,6 +1,6 @@
 # 0406 — Fast shallows are cloudy too
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); revised by 0441 (slow water that was beaten is cloudy too)
 
 Summary: Fast beaten water is cloudy with air from 2 cm deep and wholly so at 14 (`AIR_DEEP` in `clear.wgsl`), from 0.1 m/s, and hides up to four times as much a metre where little of it is looked through (`AIR_THIN`), so a flood is green up to the feet and not glass over planks beside a torrent; two ways to part foam by water welling up lost, 6 and 17 of 32; 29 of 32 blind, in the Titanic's corridor
 
