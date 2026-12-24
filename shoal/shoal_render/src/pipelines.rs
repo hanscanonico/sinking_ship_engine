@@ -5,6 +5,9 @@ use crate::{
     frame_group, screen, taa, Vertex, VertexLayout, DEPTH_FORMAT, HDR_FORMAT, SEA_MASK_FORMAT,
 };
 
+/// Of a cascade's depth, 430 to 870 m: 5 to 10 cm, a deck being no thicker.
+pub(crate) const SUN_CASTER_MOST: f32 = 1.1e-4;
+
 /// The bind group layouts the scene's passes share (frame: group 0, material: group 1).
 #[derive(Clone)]
 pub(crate) struct Layouts {
@@ -367,7 +370,7 @@ impl Pipelines {
                     bias: wgpu::DepthBiasState {
                         constant: 2,
                         slope_scale: 2.0,
-                        clamp: 0.0,
+                        clamp: SUN_CASTER_MOST,
                     },
                 }),
                 multisample: Default::default(),

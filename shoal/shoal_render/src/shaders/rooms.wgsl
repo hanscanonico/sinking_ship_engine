@@ -47,6 +47,10 @@ const ROOM_DAYLIGHT: f32 = 1.0;
 const ROOM_BOUNCE: f32 = 0.5;
 // Past a seam's ends a metre counts this many: a wall in its line keeps its room's light.
 const SEAM_ASIDE: f32 = 3.0;
+// From beside it: metres it stands before a face, and its slant, at which it is wholly seen.
+const SEAM_SEEN: f32 = 0.3;
+// Metres a deck round a well is thick, and more.
+const SEAM_THICK: f32 = 0.12;
 
 struct RoomLit {
     // Irradiance on the face, and the radiance a rough mirror of it sees.
@@ -101,8 +105,8 @@ fn room_rect(p: vec3<f32>, corner: vec3<f32>, along: vec3<f32>, up: vec3<f32>, c
     return f;
 }
 
-// 1 on a seam, falling to 0 at its blend from it.
-fn room_seam(p: vec3<f32>, a: u32) -> f32 {
+// 1 on a seam, falling to 0 at its blend from it, and beside it on a face it stands nowhere before.
+fn room_seam(p: vec3<f32>, geo: vec3<f32>, a: u32) -> f32 {
     let reach = rooms.aperture[a].corner.w;
     if (reach <= 0.0) {
         return 0.0;
@@ -115,8 +119,15 @@ fn room_seam(p: vec3<f32>, a: u32) -> f32 {
     let x = dot(d, along) / la;
     let y = dot(d, up) / lu;
     let off = dot(d, normalize(cross(along, up)));
-    let aside = vec2<f32>(max(max(-x, x - la), 0.0), max(max(-y, y - lu), 0.0)) * SEAM_ASIDE;
-    return 1.0 - smoothstep(0.0, reach, length(vec3<f32>(aside, off)));
+    let aside = vec2<f32>(max(max(-x, x - la), 0.0), max(max(-y, y - lu), 0.0));
+    let share = 1.0 - smoothstep(0.0, reach, length(vec3<f32>(aside * SEAM_ASIDE, off)));
+    // Its farthest corner before the face: a deckhead round a well sees nothing up it.
+    let before = max(dot(along, geo), 0.0) + max(dot(up, geo), 0.0) - dot(d, geo);
+    // Edge on, as from a beam's side beside a well, it shows no more.
+    let beside = length(aside);
+    let clear_of = max(abs(off) - SEAM_THICK, 0.0) / max(beside, 1e-3);
+    let seen = smoothstep(0.0, SEAM_SEEN, before) * smoothstep(0.0, SEAM_SEEN, clear_of);
+    return share * mix(1.0, seen, smoothstep(0.0, SEAM_THICK, beside));
 }
 
 // A room's middle in the world (the rows of a rigid motion's inverse).
@@ -220,7 +231,7 @@ fn room_lit(world: vec3<f32>, geo: vec3<f32>, n: vec3<f32>, r: vec3<f32>) -> Roo
     var past = count;
     var left = 1.0;
     for (var a = first; a < last; a = a + 1u) {
-        let on = room_seam(world, a);
+        let on = room_seam(world, geo, a);
         let own = room_through(world, n, r, a, centre);
         irr += own.irr * (1.0 - on);
         env += own.env * (1.0 - on);
