@@ -624,6 +624,9 @@ const HALO_SHAPED: f32 = 0.5;
 const AIR_HIDES: f32 = 4.5;
 const AIR_SPARES: f32 = 0.9;
 const FOAM_SPARES: f32 = 0.93;
+// Metres past a limb over which that eases, and from its feet a body's middle may be.
+const BODY_SOFT: f32 = 0.16;
+const BODY_SPAN: f32 = 1.1;
 const AIR_HUE: vec3<f32> = vec3<f32>(0.035, 0.050, 0.045);
 const AIR_BEATEN: vec2<f32> = vec2<f32>(0.1, 0.6);
 const AIR_FAST: vec2<f32> = vec2<f32>(0.1, 0.9);
@@ -1216,6 +1219,26 @@ fn froth_out(i: VsOut, face: Face) -> vec4<f32> {
     return vec4<f32>(min(own * pre_exposure(), vec3<f32>(60000.0)) * cover, cover);
 }
 
+// How near a look on to `to` passes somebody's limbs, 0 to 1: soft, or foam has their outline cut.
+fn somebody_seen(at: vec3<f32>, to: vec3<f32>) -> f32 {
+    let look = to - at;
+    let far = max(length(look), 1e-4);
+    let way = look / far;
+    var there = 0.0;
+    for (var b = 0u; b < u32(lgrid.origin.z); b = b + 1u) {
+        let first = u32(lgrid.origin.w) + b * (BODY_LIMBS + 1u);
+        let ball = shadow_slots[first].rot0;
+        let along = clamp(dot(ball.xyz - at, way), 0.0, far);
+        if (distance(at + way * along, ball.xyz) > ball.w + BODY_SOFT || !water_body_near(ball.xyz, BODY_SPAN)) { continue; }
+        for (var k = 1u; k <= BODY_LIMBS; k = k + 1u) {
+            let limb = shadow_slots[first + k];
+            let off = passes(at, way, far + BODY_SOFT, limb.rot0.xyz, limb.rot1.xyz).y - limb.rot0.w;
+            there = max(there, 1.0 - smoothstep(0.0, BODY_SOFT, off));
+        }
+    }
+    return there;
+}
+
 // `mid` where what is drawn stands in front of the face: a hand out of it is not smeared in.
 fn murk_tap(uv: vec2<f32>, face_z: f32, mid: vec3<f32>) -> vec3<f32> {
     let size = vec2<i32>(textureDimensions(scene_depth));
@@ -1422,7 +1445,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     if (field) { face.milk = min(face.milk, mix(1.0, HALO_FOULED, murky)); }
     // Whoever is in it is still to be seen, whatever it hides of the floor.
     if (field && hides + face.white + face.milk > 0.0 && behind.w > 0.5) {
-        let someone = water_body(behind.xyz);
+        let someone = somebody_seen(i.world, behind.xyz);
         hides *= 1.0 - AIR_SPARES * someone;
         face.milk *= 1.0 - FOAM_SPARES * someone;
         face.white *= 1.0 - FOAM_SPARES * someone;

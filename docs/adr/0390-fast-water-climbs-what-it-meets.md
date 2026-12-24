@@ -1,6 +1,6 @@
 # 0390 — Fast water climbs what it meets
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); revised by 0432
 
 Summary: Deep fast water climbs a wall it runs by in white tongues and falls from it (`CLIMBS` in `ripples.wgsl`), and throws its spray from the speeds it runs at (`RUNS`, `STRIKES` in `flood_spray`), mist off hard blows only; foam thins over whoever is seen through it (`FOAM_SPARES` in `clear.wgsl`); 30 of 32 blind, in the Titanic's corridor
 
