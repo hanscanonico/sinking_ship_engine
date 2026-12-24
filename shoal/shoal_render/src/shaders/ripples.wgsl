@@ -94,6 +94,8 @@ const FRONT_WHITE: f32 = 0.95;
 // Per second it froths where it comes fast (m/s): it is past a place in a twentieth of one.
 const FRONT_COMES: f32 = 30.0;
 const FRONT_FAST: vec2<f32> = vec2<f32>(0.5, 1.2);
+// m/s its edge heaps itself up at.
+const FRONT_HEAVES: f32 = 0.5;
 // A wave this steep begins to break, then is broken: it whitens, and tumbles down.
 const BREAKS: vec2<f32> = vec2<f32>(0.45, 0.9);
 const BREAK_FOAM: f32 = 2.2;
@@ -361,6 +363,7 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     var foam = s.z * exp(-dt / lasts);
     foam += max(white - foam, 0.0) * min(dt * FOAM_COMES, 1.0);
     let rolls = smoothstep(FRONT_FAST.x, FRONT_FAST.y, speed) * (0.3 + 0.9 * whitens.y);
+    s.x += dt * FRONT_HEAVES * front * rolls;
     foam += max(front * rolls - foam, 0.0) * min(dt * FRONT_COMES, 1.0);
     foam += climbed * dt * max(CLIMB_MOST * smoothstep(0.15, 0.7, whitens.y) - foam, 0.0);
     // Past the field's rim no wall whitens: whole up to there, its white ends in a lump.
