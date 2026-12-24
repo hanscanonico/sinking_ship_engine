@@ -5,6 +5,7 @@ use crate::common;
 use drawing::fittings::{EveryPart, Fittings, Indoors};
 use drawing::hold_dressing::{self, Piece, Stowage};
 use drawing::room_kinds;
+use drawing::stowed;
 use drawing::survey::Survey;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -247,6 +248,49 @@ fn the_same_every_time() {
                 placement.place.determinant() > 0.0,
                 "{} mirrored",
                 placement.part
+            );
+        }
+    }
+}
+
+/// ADR 0486: laid again by `cargo run -p drawing --example stows -- --write`.
+#[test]
+fn her_data_holds_her_goods_where_they_are_drawn() {
+    for name in common::FLEET {
+        let layout = common::ship(name);
+        let laid = stowed::laid(&layout);
+        assert_eq!(laid.len(), layout.stows.len(), "{name}: goods laid, held");
+        for (laid, held) in laid.iter().zip(&layout.stows) {
+            let same = laid.area.position.distance_to(held.area.position) < 1e-3
+                && laid.area.size.distance_to(held.area.size) < 1e-3
+                && laid.bottom == held.bottom
+                && laid.top == held.top;
+            assert!(same, "{name}: {laid:?} laid, {held:?} held");
+        }
+    }
+}
+
+/// Every crate drawn is within a solid, or low enough to step over.
+#[test]
+fn a_body_walks_into_no_crate() {
+    for name in ["steamer", "titanic", "trawler", "tug"] {
+        let layout = common::ship(name);
+        for piece in stowed::drawn(&layout) {
+            let at = piece.place.transform_point3(glam::Vec3::new(0.0, 0.3, 0.0));
+            let floor = layout.rooms[piece.room].floor_height;
+            if piece.part != hold_dressing::CRATE || f64::from(at.y) < floor + stowed::LEAST {
+                continue;
+            }
+            let middle = Vec2::new(f64::from(at.x), f64::from(at.z));
+            let held = layout.stows.iter().any(|stow| {
+                stow.area.has_point(middle)
+                    && stow.bottom < floor + 0.1
+                    && f64::from(at.y) < stow.top
+            });
+            assert!(
+                held,
+                "{name}: a crate at {at} in {}",
+                layout.rooms[piece.room].name
             );
         }
     }

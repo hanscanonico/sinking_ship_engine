@@ -506,6 +506,15 @@ impl Pieces {
             }
         }
 
+        for stow in &layout.stows {
+            let area = Self::cut_area(stow.area, low, high, exact);
+            if area.size.x > Self::SLIVER {
+                let mut piece = stow.copy();
+                piece.area = area;
+                made.stows.push(piece);
+            }
+        }
+
         for (index, railing) in layout.railings.iter().enumerate() {
             if let Some((on, from, to)) =
                 Self::cut_edge(railing.platform, railing.from, railing.to, &kept, low, high)

@@ -11,7 +11,9 @@ use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_sides::{self, Side};
 use crate::stair_steps::{plan_between, UNDER_A_FLOOR};
+use crate::way_left::{away, WayLeft};
 use glam::{Mat4, Vec3 as GVec3};
+use sim::geometry2d::Geometry2D;
 use sim::rect2::Rect2;
 use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
@@ -22,7 +24,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 pub const CRATE: &str = "stores_crate";
-pub(crate) const SACK: &str = "mail_sack";
+pub const SACK: &str = "mail_sack";
 pub const COIL: &str = "rope_coil";
 pub const CHAIN: &str = "chain_cable";
 pub const BUNDLE: &str = "furled_sail";
@@ -112,6 +114,13 @@ pub(crate) const CARGO_LEAST: f64 = 0.9;
 const LOWERED: f64 = 0.01;
 /// Kept clear before a rack or a bench of hers: where a body stands to use it.
 const PIECE_CLEAR: f64 = 0.8;
+/// A body's radius, its head and its step over the floor; what it keeps off goods (ADR 0486).
+const BODY: f64 = 0.4;
+const HEAD: f64 = 1.7;
+const KNEE: f64 = 0.35;
+const STOW_CLEAR: f64 = 0.5;
+/// How far past its room's sides the floor is looked at: through its walls' doorways.
+const PAST_DOORWAYS: f64 = 1.0;
 
 /// A rail's hangers reach this far up to the deckhead; a hook's top stands this far over its foot.
 pub const RAIL_UNDER: f64 = 0.2;
@@ -292,9 +301,16 @@ pub fn placements(
                 .push(area.merge(before));
         }
     }
+    let mut laid: Vec<(f64, Rect2)> = Vec::new();
     for (index, stowage) in stowed {
         let room = &layout.rooms[index];
         let mut stow = Stow::of(layout, room, index, indoors, leaves);
+        let near = room.area.grow(PAST_DOORWAYS + STOW_CLEAR);
+        let beside = laid.iter().filter(|(floor, area)| {
+            (floor - room.floor_height).abs() < KNEE && area.intersects(near, false)
+        });
+        stow.laid.extend(beside);
+        let others = stow.laid.len();
         stow.taken.extend(fronts.remove(&index).unwrap_or_default());
         if crate::room_dressing::dressed(kinds[index], room) == Some(Dressed::Store) {
             stow.under = crate::room_dressing::SHELF_FOOT;
@@ -303,6 +319,7 @@ pub fn placements(
             stow.taken.push(Rect2::new(at, Vec2::ZERO).grow(0.6));
         }
         stow.stow(stowage, &mut pieces);
+        laid.extend_from_slice(&stow.laid[others..]);
     }
     pieces
 }
@@ -328,6 +345,9 @@ struct Stow<'a> {
     leaves: Vec<Rect2>,
     props: Vec<(Vec2, f64)>,
     taken: Vec<Rect2>,
+    /// This room's stows and those of the rooms beside it, each over its floor.
+    laid: Vec<(f64, Rect2)>,
+    left: Option<WayLeft>,
     /// Goods are stowed no higher than this over the floor: under her wall shelves (ADR 0256).
     under: f64,
     indoors: &'a dyn Fn(GVec3) -> bool,
@@ -459,6 +479,8 @@ impl<'a> Stow<'a> {
             leaves,
             props,
             taken: Vec::new(),
+            laid: Vec::new(),
+            left: None,
             under: f64::INFINITY,
             indoors,
         };
@@ -551,6 +573,42 @@ impl<'a> Stow<'a> {
         self.why_not(area, high).is_none()
     }
 
+    /// The floor a body stands on in the room and just past its doorways, `laid` stowed on it.
+    fn floor_left(&self) -> WayLeft {
+        let (knee, head) = (self.floor + KNEE, self.floor + HEAD);
+        let stood = self.laid.iter().map(|&(_, area)| (area, STOW_CLEAR));
+        let solids = self.solids.iter();
+        let blocks = solids.filter(|(_, bottom, top)| *bottom < head && *top > knee);
+        let ramps = self.layout.ramps.iter().filter_map(|ramp| {
+            // Its foot is walked onto; under an open one's head a body walks (ADR 0485).
+            let over = if ramp.open { head } else { f64::INFINITY };
+            let solid = ramp.base() < head;
+            let area = solid.then(|| plan_between(ramp, knee, over)).flatten()?;
+            Some((Rect2::new(area.position, area.size), BODY))
+        });
+        let shut: Vec<(Rect2, f64)> = blocks
+            .map(|&(area, ..)| (area, BODY))
+            .chain(stood)
+            .chain(ramps)
+            .collect();
+        WayLeft::over(self.room.area.grow(PAST_DOORWAYS), |at| {
+            self.decks.iter().any(|deck| deck.has_point(at))
+                && !shut.iter().any(|&(area, clear)| away(area, at) < clear)
+                && !self.rails.iter().any(|&(a, b)| off_line(a, b, at) < BODY)
+        })
+    }
+
+    /// Whether goods on `area` leave the floor in one part, where it was; they stand if so.
+    fn leaves_way(&mut self, area: Rect2) -> bool {
+        let mut left = self.left.take().unwrap_or_else(|| self.floor_left());
+        let stands = left.take(area, STOW_CLEAR, self.room.area);
+        self.left = Some(left);
+        if stands {
+            self.laid.push((self.floor, area));
+        }
+        stands
+    }
+
     /// The name of what of hers is in the way, or None.
     fn why_not(&self, area: Rect2, high: f64) -> Option<&'static str> {
         if !self.room.area.grow(0.05).encloses(area) {
@@ -606,7 +664,7 @@ impl<'a> Stow<'a> {
         if self
             .props
             .iter()
-            .any(|&(at, radius)| distance(area, at) < radius + PROP_CLEAR)
+            .any(|&(at, radius)| away(area, at) < radius + PROP_CLEAR)
         {
             return Some("prop");
         }
@@ -795,7 +853,10 @@ impl<'a> Stow<'a> {
             let area = plan(side, from, from + long, off, off + deep);
             let under = self.headroom(area.get_center()) - UNDER_DECKHEAD - LOWERED;
             let high = high.min(under.max(least));
-            if !self.joined(number, from, from + long) && self.clear(area, high) {
+            if !self.joined(number, from, from + long)
+                && self.clear(area, high)
+                && self.leaves_way(area)
+            {
                 let slot = Slot {
                     side: side.clone(),
                     from,
@@ -821,7 +882,10 @@ impl<'a> Stow<'a> {
         let mut bays: Vec<(f64, f64)> = Vec::new();
         while from + BAY <= side.to - SIDE_END + 1e-9 {
             let area = plan(side, from, from + BAY, off, off + POUND_DEEP);
-            if !self.joined(number, from, from + BAY) && self.clear(area, POUND_HIGH) {
+            if !self.joined(number, from, from + BAY)
+                && self.clear(area, POUND_HIGH)
+                && self.leaves_way(area)
+            {
                 bays.push((from, from + BAY));
                 self.taken.push(area);
                 from += BAY;
@@ -1629,8 +1693,6 @@ fn crosses(area: Rect2, a: Vec2, b: Vec2) -> bool {
     (0..=steps).any(|step| area.has_point(a.lerp(b, step as f64 / steps as f64)))
 }
 
-fn distance(area: Rect2, at: Vec2) -> f64 {
-    let dx = (area.position.x - at.x).max(at.x - area.end().x).max(0.0);
-    let dy = (area.position.y - at.y).max(at.y - area.end().y).max(0.0);
-    (dx * dx + dy * dy).sqrt()
+fn off_line(a: Vec2, b: Vec2, at: Vec2) -> f64 {
+    Geometry2D::get_closest_point_to_segment(at, a, b).distance_to(at)
 }

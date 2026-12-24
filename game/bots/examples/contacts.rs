@@ -798,7 +798,7 @@ fn near(config: &MatchConfig, at: Vec3, reach: f64) {
             area.position.x, end.x, area.position.y, end.y
         )
     };
-    for (index, blocker) in layout.blockers.iter().enumerate() {
+    for (index, blocker) in layout.standing().enumerate() {
         if blocker.top < low || blocker.bottom > high {
             continue;
         }

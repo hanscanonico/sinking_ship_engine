@@ -124,7 +124,7 @@ fn reaches(layout: &ShipLayout, solid: Solid) -> (f64, f64, f64) {
             )
         }
         Solid::Blocker(i) => {
-            let b = &layout.blockers[i];
+            let b = layout.stands(i).expect("a solid of hers");
             (b.bottom, b.bottom, b.top)
         }
     }
@@ -140,7 +140,7 @@ fn top_at(layout: &ShipLayout, solid: Solid, x: f64, z: f64) -> f64 {
 /// 0 within the footprint.
 fn distance_to(layout: &ShipLayout, solid: Solid, x: f64, z: f64) -> f64 {
     if let Solid::Blocker(i) = solid {
-        let b = &layout.blockers[i];
+        let b = layout.stands(i).expect("a solid of hers");
         if b.shape == BlockerShape::Cylinder {
             return SimMath::max(sim::Vec2::new(x, z).distance_to(b.centre) - b.radius, 0.0);
         }

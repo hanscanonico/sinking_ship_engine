@@ -148,7 +148,7 @@ impl SpatialIndex {
             reach(ramp.area);
         }
 
-        for blocker in &layout.blockers {
+        for blocker in layout.standing() {
             if blocker.shape == BlockerShape::Box {
                 reach(blocker.area);
             } else {
@@ -175,7 +175,7 @@ impl SpatialIndex {
             heights.push(ramp.end_height);
         }
 
-        for blocker in &layout.blockers {
+        for blocker in layout.standing() {
             heights.push(blocker.bottom);
             heights.push(blocker.top);
         }
