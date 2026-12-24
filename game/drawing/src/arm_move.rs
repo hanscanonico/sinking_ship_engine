@@ -23,10 +23,13 @@ pub enum ArmMove {
 
     /// Hauled up out of the sea.
     Climb,
+
+    /// Open hands on a wall it walks at.
+    Press,
 }
 
 impl ArmMove {
-    pub const ALL: [ArmMove; 9] = [
+    pub const ALL: [ArmMove; 10] = [
         ArmMove::AtRest,
         ArmMove::Spread,
         ArmMove::Windup,
@@ -36,5 +39,6 @@ impl ArmMove {
         ArmMove::Stagger,
         ArmMove::Swim,
         ArmMove::Climb,
+        ArmMove::Press,
     ];
 }

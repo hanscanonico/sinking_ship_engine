@@ -214,6 +214,34 @@ fn on_rungs(top: f32, odd: f32) -> (f32, f32) {
     (wrist.max(LEFT_BEHIND), 1.0 - (0.7 * open))
 }
 
+/// Metres a wrist stays off the wall its palm is on, and how near and far one is drawn.
+const PALM: f32 = 0.05;
+const PRESSED: std::ops::RangeInclusive<f32> = 0.2..=0.46;
+
+/// Open hands on a wall `away` metres off that faces `toward` the eye (x right, y ahead).
+pub(crate) fn pressing(toward: Vec2, away: f32, pitch: Vec2) -> ArmPose {
+    let hand = |x: f32, y: f32| {
+        let ahead = (away - PALM + (x * toward.x)) / -toward.y;
+        pitched(
+            Vec3::new(x, y, ahead.clamp(*PRESSED.start(), *PRESSED.end())),
+            pitch,
+        )
+    };
+    let palm = pitched(Vec3::new(-toward.x, 0.0, -toward.y), pitch);
+    ArmPose {
+        left_hand: hand(-0.13, -0.08),
+        right_hand: hand(0.14, -0.05),
+        left_fingers: pitched(Vec3::new(0.12, 1.0, 0.0), pitch),
+        right_fingers: pitched(Vec3::new(-0.08, 1.0, 0.0), pitch),
+        left_palm: palm,
+        right_palm: palm,
+        left_fist: 0.05,
+        right_fist: 0.08,
+        spread: 0.3,
+    }
+    .normalized()
+}
+
 /// What is level ahead, in the axes of an eye pitched by a turn of this cosine and sine.
 fn pitched(level: Vec3, pitch: Vec2) -> Vec3 {
     let (cos, sin) = (pitch.x, pitch.y);
@@ -293,6 +321,7 @@ pub fn pose(arm_move: ArmMove, stroke: f32) -> ArmPose {
             0.5 - (0.5 * (stroke * 2.0 * PI).cos()),
         ),
         ArmMove::Climb => hauling(),
+        ArmMove::Press => pressing(Vec2::NEG_Y, 0.4, Vec2::X),
         ArmMove::AtRest => rest(),
     }
 }

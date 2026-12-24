@@ -427,7 +427,7 @@ fn hue_rgb(h: f32) -> Vec3 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use sim::ship_pose::ShipPose;
     use std::sync::Arc;
@@ -512,7 +512,7 @@ mod tests {
     }
 
     /// One seat on a piece of her floating level.
-    fn seen(eyes: i32, piece: i32, room: f64, wanted: f64) -> Seen {
+    pub(crate) fn seen(eyes: i32, piece: i32, room: f64, wanted: f64) -> Seen {
         Seen {
             tick: 0,
             end_tick: -1,

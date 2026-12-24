@@ -13,6 +13,7 @@ use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
 use drawing::figure_sway::{self, Around, Bend};
+use drawing::first_person_arms::Wall;
 use drawing::grand_stair::Grand;
 use drawing::people_fx::{self, Body, Own, PeopleFx, State};
 use drawing::seat_figure::FigureClips;
@@ -40,7 +41,7 @@ use sim::player_state::{PlayerAction, PlayerBody};
 use sim::shape_stock::ShapeStock;
 use sim::ship_pose::ShipPose;
 use sim::snapshot_field::{field, Snapshot};
-use sim::surfaces::Surfaces;
+use sim::surfaces::{Contact, ObstacleBody, Surfaces};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
@@ -1301,6 +1302,10 @@ impl People {
                         seconds,
                         over_water: camera.position.y - water,
                         deck_up: view::deck_up(then, now, seat, alpha),
+                        wall: self
+                            .surfaces
+                            .as_ref()
+                            .and_then(|surfaces| walked_at(between, surfaces, seat, &is)),
                         camera,
                         dress: &self.dress[seat],
                         damp: self.wet.damp(seat),
@@ -1611,6 +1616,47 @@ fn inside_at(then: &Seen, now: &Seen, indoors: Option<&Indoors>, seat: usize, al
     let (feet, _) = view::seat_between(then, now, seat, alpha);
     let pose = now.pose.of_piece(now.seats[seat].piece);
     stands_covered(&pose, indoors, sim::Vec3::new(feet.x, feet.y, feet.z))
+}
+
+/// Metres over its feet a wall must rise to be met by hands, and past its body it is felt.
+const CHEST: f64 = 1.3;
+const FELT: f64 = 0.15;
+/// The share of its stick a seat must press into a wall to walk at it.
+const PRESSED: f64 = 0.5;
+/// Metres a second over which it is not stopped but going by, along a wall or round a doorpost.
+const STOPPED: f64 = 0.8;
+
+/// The wall or shut door a seat on its feet walks at, on her first piece, whose surfaces these are.
+fn walked_at(between: Between, surfaces: &Surfaces, seat: usize, is: &Snapshot) -> Option<Wall> {
+    let Between { then, now, alpha } = between;
+    let shown = &now.seats[seat];
+    let on_her = shown.body == PlayerBody::Grounded && shown.piece == 0 && shown.up == 0;
+    if !on_her || shown.vel.length() > STOPPED {
+        return None;
+    }
+    let stick = field(is, "last_input").as_ints();
+    let most = f64::from(sim::input_frame::InputFrame::AXIS_MAX);
+    let stick = sim::Vec2::new(f64::from(stick[0]) / most, f64::from(stick[1]) / most);
+    let (feet, _) = view::seat_between(then, now, seat, alpha);
+    let radius = now.rules.body_radius + FELT;
+    let body = ObstacleBody {
+        ship_point: sim::Vec3::new(feet.x, feet.y, feet.z),
+        radius,
+        body_height: now.rules.body_height,
+        step: CHEST,
+        except_prop: Surfaces::NONE,
+        crawl_height: now.rules.crawl_height,
+        crawl_reach: -1.0,
+        there: true,
+    };
+    let into = |contact: &Contact| -contact.normal.dot(stick);
+    let met = surfaces.obstacle_contacts(&body, None);
+    let met = met.iter().max_by(|a, b| into(a).total_cmp(&into(b)))?;
+    let (_, turn) = view::place(then, now, shown.piece, alpha);
+    (into(met) > PRESSED).then(|| Wall {
+        toward: (turn * glam::DVec3::new(met.normal.x, 0.0, met.normal.y)).as_vec3(),
+        away: (radius - met.depth) as f32,
+    })
 }
 
 /// Its own arms are lit where its eye is: a swimmer's feet hang in another space as she heels.
@@ -2371,9 +2417,7 @@ pub(crate) mod tests {
         )
     }
 
-    /// The trawler's wheelhouse's after wall is at x -8.
-    #[test]
-    fn a_figure_whose_head_would_pass_a_wall_stands_back_from_it() {
+    fn on_the_trawler() -> sim::match_sim::MatchSim {
         let args = sim::match_args::MatchArgs::parse(&[
             "--ship=trawler".to_owned(),
             "--seed=1".to_owned(),
@@ -2382,7 +2426,41 @@ pub(crate) mod tests {
         ]);
         let config = sim::match_args::RunMatch::chosen_config(&args, &mut Vec::new())
             .expect("a match on the trawler");
-        let sim = sim::match_sim::MatchSim::create(&config);
+        sim::match_sim::MatchSim::create(&config)
+    }
+
+    #[test]
+    fn a_seat_walks_at_the_wall_that_stops_it_and_at_nothing_it_passes() {
+        let sim = on_the_trawler();
+        let surfaces = sim.surfaces.borrow();
+        let met = |x: f64, stick: [i32; 2], speed: f64| {
+            let mut seen = view::tests::seen(0, 0, view::EYE_HEIGHT, view::EYE_HEIGHT);
+            seen.rules = Arc::clone(&sim.config.rules);
+            seen.seats[0].feet = sim::Vec3::new(x, 2.3, 0.0);
+            seen.seats[0].vel = sim::Vec3::new(0.0, 0.0, speed);
+            let mut seat = PlayerState::new(0);
+            seat.last_move = sim::vec2i::Vec2i::new(stick[0], stick[1]);
+            let between = Between {
+                then: &seen,
+                now: &seen,
+                alpha: 1.0,
+            };
+            walked_at(between, &surfaces, 0, &seat.to_dict())
+        };
+        // The wheelhouse's after wall faces forward at x -7.9.
+        let wall = met(-7.5, [-127, 0], 0.0).expect("the wall it walks at");
+        assert!(wall.toward.distance(Vec3::X) < 1e-3, "{wall:?}");
+        assert!((wall.away - 0.4).abs() < 1e-3, "{wall:?}");
+        assert_eq!(met(-7.5, [0, 0], 0.0), None, "it stands by it");
+        assert_eq!(met(-7.5, [127, 0], 0.0), None, "it walks off");
+        assert_eq!(met(-7.5, [-90, 90], 2.0), None, "it goes along it");
+        assert_eq!(met(-7.2, [-127, 0], 0.0), None, "it is not there yet");
+    }
+
+    /// The trawler's wheelhouse's after wall is at x -8.
+    #[test]
+    fn a_figure_whose_head_would_pass_a_wall_stands_back_from_it() {
+        let sim = on_the_trawler();
         let (surfaces, pose) = (sim.surfaces.borrow(), sim.pose());
         let walls = Walls {
             surfaces: &surfaces,
