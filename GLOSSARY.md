@@ -698,6 +698,12 @@ luggage, a deck chair, a mop and bucket, a net, sacks, creels. Each a loose prop
 laid there by `drawing`'s `wares` example.
 _Avoid_: clutter, deck prop, decoration
 
+**Stow**:
+Goods stacked along a wall of her hold or store: crates, sacks, bales, coal, sea chests, sails,
+hung meat. Lashed, so no prop: each stack a solid of her data (`stows`), laid there by
+`drawing`'s `stows` example, never where it would shut a way (ADR 0486).
+_Avoid_: cargo (the crates that slide about her deck), pile, clutter
+
 **Fallen**:
 Said of a light, slender prop a strike sent over (a chair, a stack of luggage, folded chairs, a
 mop and bucket): it lies along her x or her z in the box it lies in, lower and longer, for the

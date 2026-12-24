@@ -258,7 +258,7 @@ impl Surfaces {
         let grid = grid.expect("a Surfaces is built on a grid's rules, or shares another's shape");
         let platforms = layout.platforms.clone();
         let ramps = layout.ramps.clone();
-        let blockers = layout.blockers.clone();
+        let blockers: Vec<ShipBlocker> = layout.standing().cloned().collect();
         let railings = layout.railings.clone();
         let mut platform_rails = vec![Vec::new(); platforms.len()];
         let mut rail_normals = Vec::with_capacity(railings.len());

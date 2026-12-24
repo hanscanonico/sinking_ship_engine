@@ -198,6 +198,7 @@ pub mod stair_steps;
 pub mod steam_lines;
 pub mod stern_frame;
 pub mod stern_gear;
+pub mod stowed;
 pub(crate) mod stride;
 pub mod struck_hand;
 pub mod survey;
@@ -212,6 +213,7 @@ pub mod view_kick;
 pub mod wall_dresser;
 pub mod wall_ends;
 pub mod water_flow;
+pub(crate) mod way_left;
 pub mod wet_bodies;
 pub mod window_daylight;
 

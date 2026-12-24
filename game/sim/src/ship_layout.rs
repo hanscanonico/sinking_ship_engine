@@ -44,6 +44,8 @@ pub struct ShipLayout {
     /// One a room below her main deck (BonusPlan).
     pub bonus_spots: Vec<ShipBonusSpot>,
     pub lifts: Vec<ShipLift>,
+    /// Her stowed goods, solid as blockers are; the art draws them by its own rules (ADR 0486).
+    pub stows: Vec<ShipBlocker>,
     /// Whether ShipArt lofts her hull as ShipHull does; else her sections' shell. No rule reads it.
     pub dressed: bool,
     /// Metres where her paint turns white where a deck stands over (SectionHull). No rule reads it.
@@ -72,6 +74,7 @@ impl Default for ShipLayout {
             rooms: Default::default(),
             bonus_spots: Default::default(),
             lifts: Default::default(),
+            stows: Default::default(),
             dressed: true,
             white_above: f64::INFINITY,
             structure: Default::default(),
@@ -86,6 +89,17 @@ impl ShipLayout {
 
     /// The kind of prop a loose blocker becomes: data/props/furniture.json.
     pub const FURNITURE: &str = "furniture";
+
+    /// Her blockers, then her stowed goods: as Surfaces numbers their tops.
+    pub fn standing(&self) -> impl Iterator<Item = &ShipBlocker> {
+        self.blockers.iter().chain(&self.stows)
+    }
+
+    /// The one numbered so in `standing`.
+    pub fn stands(&self, index: usize) -> Option<&ShipBlocker> {
+        let stow = index.checked_sub(self.blockers.len());
+        stow.map_or_else(|| self.blockers.get(index), |stow| self.stows.get(stow))
+    }
 
     /// A prop made for each loose box, the last of her props; nothing without the kind.
     pub fn loosen(&mut self, kinds: &Arc<PropKinds>) {
@@ -298,7 +312,7 @@ impl ShipLayout {
             }
         }
 
-        for blocker in &self.blockers {
+        for blocker in self.standing() {
             if blocker.top <= blocker.bottom {
                 add(&mut found, "a blocker has no height");
             } else if blocker.shape == BlockerShape::Box

@@ -1,6 +1,6 @@
 # 0046 — Her working spaces stowed
 
-Status: accepted (2026-12-07); revised by 0242, 0254, 0412 (a hold traced in strips stowed as one)
+Status: accepted (2026-12-07); revised by 0242, 0254, 0412 (a hold traced in strips stowed as one), 0486 (her goods are solid)
 
 Summary: Her working spaces stowed
 

@@ -61,3 +61,4 @@ sea_planner::crossing_platform — dead: SeaPlanner uses crossing(area, height, 
 ship_drawing::body_builder — dead: Rust-only convenience with no Unity counterpart; client body.rs calls Bodywork::of(..).builder() itself
 sound_cue::SoundCue::sound — dead: Rust-only alias of kind.name(); sound/readings.rs and client audio.rs call cue.kind.name() directly
 fittings::Coats::but — dead: no family leaves a finish out, but the field is in the fittings' golden digests
+stowed::stowed_text — tooling: Rust-only (ADR 0486). The stows example writes her data's stows with it; the game reads them from her data.

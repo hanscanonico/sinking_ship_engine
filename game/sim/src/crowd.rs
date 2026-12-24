@@ -101,7 +101,7 @@ fn stands(layout: &ShipLayout, place: Vec3, clear: f64, body: f64, step: f64) ->
     if !on_deck {
         return false;
     }
-    layout.blockers.iter().all(|blocker| {
+    layout.standing().all(|blocker| {
         if blocker.top <= place.y + step || blocker.bottom >= place.y + body {
             return true;
         }

@@ -64,6 +64,13 @@ The barrels, sacks, luggage and deck chairs about her decks are loose props of h
 by `cargo run --profile play -p drawing --example wares -- --write`. Run it after changing her
 layout or `deck_life`: a test holds her data to what it lays.
 
+## Her stowed goods (ADR 0486)
+
+The crates, sacks and coal along her holds' walls are solids of her data (`stows`), laid by
+`cargo run --profile play -p drawing --example stows -- --write` (`--show` lists them). Run it
+after changing `hold_dressing`, her rooms, her doors or what stands in a hold: a test holds her
+data to what is drawn.
+
 ## Her bursts (ADR 0311)
 
 Where her rooms can burst under pressure is laid in her data by a tool, never by hand: run it
