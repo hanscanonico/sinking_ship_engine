@@ -62,14 +62,19 @@ const WET_DARKENS: f32 = 0.6;
 // How much of a floor's grain a standing film hides.
 const FILM_LEVELS: f32 = 0.85;
 
-fn wet_roughness(own: f32, soaked: f32, film: f32) -> f32 {
-    let soft = smoothstep(0.82, 0.97, own) * (1.0 - film);
-    return mix(own, mix(mix(WET_ROUGHNESS, WET_FILM, film), WET_CLOTH, soft), soaked);
+// Water on varnish mirrors a tenth of what air on it does, and a lamp in it is spread this wide.
+const DROWNED_ROUGH: f32 = 0.6;
+const DROWNED_MIRRORS: f32 = 0.1;
+
+fn wet_roughness(own: f32, all: Soaked) -> f32 {
+    let soft = smoothstep(0.82, 0.97, own) * (1.0 - all.film);
+    let aired = mix(own, mix(mix(WET_ROUGHNESS, WET_FILM, all.film), WET_CLOTH, soft), all.wet);
+    return mix(aired, max(own, DROWNED_ROUGH), all.drowned);
 }
 
 // Her own wetness and what the water inside her left, where it ran (ADR 0159).
 fn soaked_by_all(i: VsOut, front: bool, live: bool) -> Soaked {
-    var all = Soaked(0.0, 0.0, 0.0);
+    var all = Soaked(0.0, 0.0, 0.0, 0.0);
     let body = i.wet.z < -0.5;
     if ((i.layers & 2u) != 0u && !body) {
         let geo = normalize(i.normal);
@@ -198,7 +203,7 @@ fn prepass_normal(i: VsOut, front: bool) -> vec4<f32> {
     if (mat.wear.x > 0.0) {
         rough_own = wear_roughness(rough_own, wear_at(i.uv1, i.uv));
     }
-    let rough = clamp(wet_roughness(rough_own, soaked.wet, soaked.film), 0.045, 1.0);
+    let rough = clamp(wet_roughness(rough_own, soaked), 0.045, 1.0);
     return vec4<f32>(oct_encode(sn), rough, select(0.0, 1.0, (i.layers & 2u) != 0u));
 }
 
@@ -225,7 +230,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         metal_own = wear_metal(metal_own, worn);
         painted = wear_paint(painted, worn);
     }
-    let rough_surface = clamp(wet_roughness(rough_own, soaked.wet, soaked.film), 0.045, 1.0);
+    let rough_surface = clamp(wet_roughness(rough_own, soaked), 0.045, 1.0);
     let metal = clamp(metal_own, 0.0, 1.0);
 
     var n = normalize(i.normal);
@@ -260,7 +265,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
 
     // Wet: darker, as water fills the surface's pores (its albedo toward its square).
     let albedo = shade_albedo(mix(painted, painted * painted, soaked.dark));
-    let f0 = shade_f0(mix(vec3<f32>(0.04), albedo, metal));
+    let aired = mix(1.0, DROWNED_MIRRORS, soaked.drowned * (1.0 - metal));
+    let f0 = shade_f0(mix(vec3<f32>(0.04 * aired), albedo, metal));
     let diffuse_col = albedo * (1.0 - metal);
 
     var col = vec3<f32>(0.0);
@@ -313,7 +319,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let glass = mirror_seen(i.world, geo, reflect(-v, geo), rough);
     env = mix(env, glass.rgb, glass.a);
     scr.ssr *= 1.0 - glass.a;
-    let spec = shade_env(env_brdf(f0, rough, nv) * horizon * horizon, nv, albedo);
+    let spec = shade_env(env_brdf(f0, rough, nv) * (horizon * horizon * aired), nv, albedo);
     col += indirect_light(scr, i.world, n, v, albedo, diffuse_col, env, spec, rough, inside, sky, ao, vec4<f32>(room.irr, room.w));
     col += mat.emissive.rgb;
     // Inside her it shows the open air beyond it, as the eye adapted to it sees it.
