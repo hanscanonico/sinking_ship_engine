@@ -148,7 +148,7 @@ pub fn coming(arm_move: ArmMove) -> (Ease, f32) {
         ArmMove::Brace => (Ease::Out, 0.14),
         ArmMove::Spread => (Ease::Out, 0.18),
         ArmMove::Climb => (Ease::InOut, 0.25),
-        ArmMove::Press => (Ease::Out, 0.22),
+        ArmMove::Press | ArmMove::Carry => (Ease::Out, 0.22),
         ArmMove::Swim => (Ease::InOut, 0.3),
         ArmMove::AtRest => (Ease::InOut, 0.32),
     }

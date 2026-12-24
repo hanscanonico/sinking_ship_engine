@@ -17,9 +17,14 @@ use sim::vec2::Vec2 as SimVec2;
 use sim::vec3::Vec3 as SimVec3;
 use std::sync::Arc;
 
-/// A held ring's middle over its holder's feet, and ahead.
-pub(crate) const HELD_HEIGHT: f64 = 1.05;
-pub(crate) const HELD_AHEAD: f64 = 0.45;
+/// A held ring's middle over its holder's feet, and ahead: its tube within a body's radius.
+pub(crate) const HELD_HEIGHT: f64 = 1.12;
+pub(crate) const HELD_AHEAD: f64 = 0.32;
+
+/// At a run's m/s another's chest leans over its feet: its ring is as far ahead of it, and lower.
+const RUN: f64 = 4.0;
+const RUN_AHEAD: f64 = 0.22;
+const RUN_LOWER: f64 = 0.1;
 
 /// A hung ring's top under the cap rail, and its face outboard of the rail's line.
 pub(crate) const UNDER_CAP: f64 = 0.03;
@@ -156,10 +161,19 @@ pub fn rings(
                             }
                         };
                         let facing = SimVec3::new(yaw.cos(), 0.0, yaw.sin());
-                        (
-                            feet + SimVec3::new(0.0, HELD_HEIGHT, 0.0) + (facing * HELD_AHEAD),
-                            facing,
-                        )
+                        let own = local.is_some_and(|(seat, _)| seat == holder);
+                        let speed = field(&holder_then, "vel")
+                            .as_vec3()
+                            .lerp(field(&holder_now, "vel").as_vec3(), alpha)
+                            .dot(facing);
+                        let leant = if own {
+                            0.0
+                        } else {
+                            (speed / RUN).clamp(0.0, 1.0)
+                        };
+                        let middle = SimVec3::new(0.0, HELD_HEIGHT - (RUN_LOWER * leant), 0.0)
+                            + (facing * (HELD_AHEAD + (RUN_AHEAD * leant)));
+                        (feet + middle, facing)
                     }
                 }
             }

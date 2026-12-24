@@ -41,6 +41,17 @@ impl Wall {
     }
 }
 
+/// The lifebuoy a seat holds: its middle from the eye, its up and its facing, in the world.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HeldRing {
+    pub middle: Vec3,
+    pub up: Vec3,
+    pub facing: Vec3,
+}
+
+/// Seconds the hands take to stop trailing the eye once on a ring, which does not trail it.
+const HOLD_TIME: f32 = 0.08;
+
 /// A head's scale: none drawn.
 pub const NO_HEAD: f32 = 1e-4;
 
@@ -90,6 +101,9 @@ pub struct FirstPersonArms {
     deck_up: Vec3,
     wall: Option<Wall>,
     edge: Option<f32>,
+    ring: Option<HeldRing>,
+    /// Share of the way to hands that go with the ring they hold.
+    holding: f32,
     eye_was: Mat3,
     eye_seen: bool,
     shown_now: bool,
@@ -115,6 +129,8 @@ impl FirstPersonArms {
             deck_up: Vec3::Y,
             wall: None,
             edge: None,
+            ring: None,
+            holding: 0.0,
             eye_was: Mat3::IDENTITY,
             eye_seen: false,
             shown_now: false,
@@ -153,6 +169,11 @@ impl FirstPersonArms {
         self.edge = edge;
     }
 
+    /// The lifebuoy it holds, if any: its hands stay on it whatever else they would do but strike.
+    pub fn feel_ring(&mut self, ring: Option<HeldRing>) {
+        self.ring = ring;
+    }
+
     /// `alpha` of the way from `then` to `now`; `seconds` since the last frame.
     pub fn show(
         &mut self,
@@ -177,6 +198,11 @@ impl FirstPersonArms {
             .wall
             .and_then(|wall| Some((wall.ahead(eye)?, wall.away)));
         let arm_move = match (arm_poses::of(now), wall) {
+            (ArmMove::AtRest | ArmMove::Swim | ArmMove::Spread | ArmMove::Stagger, _)
+                if self.ring.is_some() =>
+            {
+                ArmMove::Carry
+            }
             (ArmMove::AtRest | ArmMove::Swim, Some(_)) => ArmMove::Press,
             (arm_move, _) => arm_move,
         };
@@ -219,6 +245,17 @@ impl FirstPersonArms {
         if let (ArmMove::Press, Some((toward, away))) = (arm_move, wall) {
             wanted = arm_poses::pressing(toward, away, pitch);
         }
+        if let (ArmMove::Carry, Some(ring)) = (arm_move, self.ring) {
+            let to_eye = eye.transpose();
+            wanted =
+                arm_poses::carrying(to_eye * ring.middle, to_eye * ring.up, to_eye * ring.facing);
+        }
+        let holds = if arm_move == ArmMove::Carry { 1.0 } else { 0.0 };
+        self.holding = if self.posed {
+            holds + ((self.holding - holds) * (-seconds.max(0.0) / HOLD_TIME).exp())
+        } else {
+            holds
+        };
         if matches!(arm_move, ArmMove::AtRest | ArmMove::Brace) {
             let [left, right] = self.life.drifted(self.stride.pace);
             wanted = wanted.swung(left, right);
@@ -289,9 +326,10 @@ impl FirstPersonArms {
         self.eye_was = eye;
         self.eye_seen = true;
         let (offset, roll) = arm_poses::ride(self.stride.at, self.stride.pace, self.breathing);
+        let turn = self.life.turn() * Quat::from_rotation_z((roll + self.life.roll()).to_radians());
         self.holder = Mat4::from_rotation_translation(
-            self.life.turn() * Quat::from_rotation_z((roll + self.life.roll()).to_radians()),
-            offset + self.life.offset(),
+            turn.slerp(Quat::IDENTITY, self.holding),
+            (offset + self.life.offset()) * (1.0 - self.holding),
         );
     }
 
@@ -695,6 +733,57 @@ mod tests {
         assert_eq!(beside.arm_move, ArmMove::AtRest, "a wall beside it");
         let behind = look(Mat3::IDENTITY, Vec3::Z);
         assert_eq!(behind.arm_move, ArmMove::AtRest, "a wall behind it");
+    }
+
+    #[test]
+    fn hands_on_a_ring_stay_on_it_at_a_wall_in_the_air_and_as_the_eye_turns() {
+        let ring = HeldRing {
+            middle: Vec3::new(0.0, -0.48, 0.32),
+            up: Vec3::Y,
+            facing: Vec3::Z,
+        };
+        let mut aloft = PlayerState::new(0);
+        aloft.body = sim::player_state::PlayerBody::Airborne;
+        let mut arms = FirstPersonArms::new(None);
+        arms.feel_wall(Some(Wall {
+            toward: Vec3::NEG_Z,
+            away: 0.4,
+        }));
+        arms.feel_ring(Some(ring));
+        for (seat, turned) in [(PlayerState::new(0), 0.0), (aloft, 0.3)] {
+            let entry = seat.to_dict();
+            for frame in 0..60 {
+                let eye = Mat3::from_rotation_x(turned * frame as f32 / 60.0);
+                let view = ArmsView {
+                    inside: false,
+                    over_water: 0.0,
+                    eye,
+                };
+                let shown = arms.show(0, &entry, &entry, 1.0, 1.0 / 60.0, view);
+                assert_eq!(shown.arm_move, ArmMove::Carry);
+                if frame < 40 {
+                    continue;
+                }
+                let unsquashed = shown.holder * Mat4::from_scale(Vec3::splat(1.0 / shown.squash));
+                for (wrist, fingers) in [
+                    (shown.pose.left_hand, shown.pose.left_fingers),
+                    (shown.pose.right_hand, shown.pose.right_fingers),
+                ] {
+                    let knuckles = eye * unsquashed.transform_point3(wrist + fingers * 0.09);
+                    let off = knuckles.distance(ring.middle);
+                    assert!((off - 0.3).abs() < 5e-3, "{off} from its middle");
+                }
+            }
+        }
+        arms.feel_ring(None);
+        let entry = PlayerState::new(0).to_dict();
+        let view = ArmsView {
+            inside: false,
+            over_water: 0.0,
+            eye: Mat3::IDENTITY,
+        };
+        let let_go = arms.show(0, &entry, &entry, 1.0, 1.0 / 60.0, view);
+        assert_eq!(let_go.arm_move, ArmMove::Press, "let go: the wall's again");
     }
 
     #[test]
