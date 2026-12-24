@@ -16,7 +16,7 @@ fittings DoorFittings placements 556 quads 0 signs 0 panes 0 b13635b3f7e06a64
 fittings FurnitureFittings placements 11 quads 0 signs 0 panes 0 adb63b31c32ea7aa
 fittings HoldDressing placements 69 quads 0 signs 0 panes 0 e2c8ccb67f453e04
 fittings HoldFittings placements 65 quads 0 signs 0 panes 0 dca469d70feab678
-fittings HouseDressing placements 2 quads 0 signs 0 panes 0 6c7761c92fabd197
+fittings HouseDressing placements 5 quads 0 signs 0 panes 0 f650d3d1ff51935e
 fittings HullGear placements 3 quads 0 signs 0 panes 0 b5fe9c6ff7473f19
 fittings LowerFittings placements 1 quads 0 signs 0 panes 0 75e49775acbfd3e8
 fittings MachineryFittings placements 14 quads 0 signs 0 panes 0 1ceaa69b28d6af4e

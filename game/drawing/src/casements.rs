@@ -195,6 +195,15 @@ fn look_of(room: &ShipRoom, kind: RoomKind, porthole: bool) -> Option<Look> {
     }
 }
 
+/// What the open air sees of a hall's window, as her builders' profile draws each room's.
+fn outer_of(room: &ShipRoom, look: Look) -> Option<&'static str> {
+    match (look, public_fittings::style_of(room)) {
+        (Look::Arched, _) | (_, Style::Reading) => Some(port_fittings::ARCH),
+        (Look::Stained, _) | (Look::Curtained, Style::Lounge) => Some(port_fittings::TALL),
+        _ => None,
+    }
+}
+
 /// Her halls' lights by column along a wall, the look they stand behind with each.
 fn columns(
     layout: &ShipLayout,
@@ -388,6 +397,20 @@ impl Hung {
             behind.lights.push(light.clone());
         }
         true
+    }
+
+    /// What stands outside before a light one hangs behind, by a point of the wall's inner face.
+    pub(crate) fn outer(
+        &self,
+        layout: &ShipLayout,
+        face: Vec3,
+        looks: Vec3,
+    ) -> Option<&'static str> {
+        let each = self
+            .casements
+            .iter()
+            .find(|each| each.covers(face, looks))?;
+        outer_of(&layout.rooms[each.room], each.look)
     }
 
     pub(crate) fn draw(self, fittings: &mut Fittings) {

@@ -1,6 +1,6 @@
 # The looks and the people close up
 
-The look held to a baseline (GPU): 24 fixed shots across the fleet (`--list`) compared pixel
+The look held to a baseline (GPU): 25 fixed shots across the fleet (`--list`) compared pixel
 by pixel with the accepted ones in `looks/baseline` (tracked, in LFS). They are deterministic,
 so a single pixel off by more than the tolerance marks a shot. Run it before and after any
 change to what is drawn; look at `looks-out/sheet.png` and `looks-out/diff/`, and commit the

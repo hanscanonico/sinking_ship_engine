@@ -150,6 +150,7 @@ pub mod pour_body;
 pub mod pour_plan;
 pub mod pour_spray;
 pub mod public_fittings;
+pub mod quadrant_davits;
 pub mod rail_paths;
 pub mod railing_remains;
 pub mod rails;

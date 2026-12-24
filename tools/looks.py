@@ -57,6 +57,11 @@ SHOTS = [
         "her down by the head, from outside",
     ),
     (
+        "titanic-boats",
+        ["--ship", "titanic", "--ticks", "200", "--eye", "46.5,10.6,8.2,30,9.4,12.2"],
+        "her boats under their davits, the houses beside them",
+    ),
+    (
         "titanic-engine-room",
         ["--ship", "titanic", "--ticks", "200", "--room", "engine room"],
         "an engine room: lamps, fittings",

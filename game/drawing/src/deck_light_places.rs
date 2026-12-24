@@ -77,15 +77,12 @@ pub(crate) const COVERED_OUT: f64 = 6.0;
 pub(crate) const COVERED_STEP: f64 = 0.25;
 
 pub fn all(layout: &ShipLayout, railing_height: f64) -> Vec<Light> {
-    let mut found = Vec::new();
     let Some(structure) = layout.structure.clone() else {
-        return found;
+        return Vec::new();
     };
 
     let cells = CellMap::new(structure);
-    for doorway in door_fittings::doorways(layout) {
-        door_lamp(layout, &cells, &doorway, &mut found);
-    }
+    let mut found = over_doors(layout, &cells);
 
     for room in &layout.rooms {
         if is_helm(layout, room) {
@@ -95,6 +92,14 @@ pub fn all(layout: &ShipLayout, railing_height: f64) -> Vec<Light> {
     }
 
     stern(layout, railing_height, &mut found);
+    found
+}
+
+pub fn over_doors(layout: &ShipLayout, cells: &CellMap) -> Vec<Light> {
+    let mut found = Vec::new();
+    for doorway in door_fittings::doorways(layout) {
+        door_lamp(layout, cells, &doorway, &mut found);
+    }
     found
 }
 

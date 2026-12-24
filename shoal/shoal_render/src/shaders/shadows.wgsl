@@ -19,6 +19,8 @@ const SUN_CONSTANT_BIAS: f32 = 0.5;
 const SUN_SLOPE_BIAS: f32 = 1.0;
 const SUN_FILTER_BIAS: f32 = 0.25;
 const SUN_MOST_SLOPE: f32 = 4.0;
+// Metres off for the slope at most: more, in a far cascade, lit what stands under a thin deck.
+const SUN_MOST_LEAN: f32 = 0.02;
 // Share of a cascade's range, at its far end, blended into the next.
 const CASCADE_BLEND: f32 = 0.12;
 
@@ -49,8 +51,8 @@ fn sun_through(world: vec3<f32>, geo: vec3<f32>, c: i32, turn: f32, least: f32) 
     if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) || ndc.z > 1.0) { return 1.0; }
     let ts = g.shadow_params.x;
     let size = vec2<i32>(textureDimensions(shadow_map));
-    let base_bias = (SUN_CONSTANT_BIAS + SUN_SLOPE_BIAS * slope) * texel / depth_m;
-    let z = ndc.z - base_bias;
+    let lean = min(SUN_SLOPE_BIAS * slope * texel, SUN_MOST_LEAN);
+    let z = ndc.z - (SUN_CONSTANT_BIAS * texel + lean) / depth_m;
 
     let tan_sun = tan(g.sun_dir.w * SUN_SOFTNESS);
     let search = clamp(SUN_BLOCKER_REACH * tan_sun / texel, SUN_MIN_TEXELS, SUN_MAX_TEXELS);
@@ -69,7 +71,7 @@ fn sun_through(world: vec3<f32>, geo: vec3<f32>, c: i32, turn: f32, least: f32) 
     let height = max(z - blocker / found, 0.0) * depth_m;
     let radius = clamp(max(height * tan_sun, least) / texel, SUN_MIN_TEXELS, SUN_MAX_TEXELS);
     // A wide filter on a slope reaches its own face: held off by the slope across the filter.
-    let zf = z - SUN_FILTER_BIAS * slope * radius * texel / depth_m;
+    let zf = z - SUN_FILTER_BIAS * slope * (radius - SUN_MIN_TEXELS) * texel / depth_m;
     var lit = 0.0;
     for (var k = 0u; k < SUN_FILTER_TAPS; k = k + 1u) {
         let q = uv + vogel(k, SUN_FILTER_TAPS, turn) * radius * ts;

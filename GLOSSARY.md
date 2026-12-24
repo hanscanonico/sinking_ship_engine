@@ -381,6 +381,16 @@ The framed window hung on a hall's wall before a light of her side or her house:
 stained. Drawn only: the light behind it is what breaks.
 _Avoid_: window alone (the light itself), sash
 
+**Quadrant davit**:
+One of the pair a boat of the Titanic's hangs by, its arm rocked out over her side on a toothed quarter wheel. Other
+ships' davits are of round bar, and turn.
+_Avoid_: Welin alone (its maker), crane, boat davit (the kit's round one)
+
+**Storm rail**:
+The teak rail along the outside of a liner's house, between its doors, that people hold by in a sea. No body is
+held by it.
+_Avoid_: railing (at a deck's edge), handrail (along a corridor)
+
 ### Her sinking
 
 **Sinking**:

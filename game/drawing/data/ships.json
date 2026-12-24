@@ -76,6 +76,8 @@
       "liner": true,
       "room_dressing": true,
       "traced_lights": true,
+      "quadrant_davits": true,
+      "white_houses": true,
       "funnels": { "rake": 0.164, "long": 7.47, "wide": 5.79, "black": 0.28 },
       "masts": { "rake": 0.17, "truck": 62.2, "foot": 0.9, "head": 0.26, "nest": 25.9, "light": 45.6 },
       "cut_letters": {

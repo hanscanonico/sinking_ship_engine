@@ -17,8 +17,8 @@ const MAIN: usize = 0;
 
 /// From a mast at a height to her deck on her middle line: metres over her datum, along her.
 const STAYS: [(usize, f64, [f64; 2]); 7] = [
-    (FORE, 47.2, [126.0, 5.15]),
-    (FORE, 37.9, [126.0, 5.15]),
+    (FORE, 47.2, [129.9, 5.15]),
+    (FORE, 37.9, [129.9, 5.15]),
     (FORE, 28.7, [116.9, 5.15]),
     (MAIN, 47.6, [-59.35, 11.05]),
     (MAIN, 38.3, [-59.35, 11.05]),

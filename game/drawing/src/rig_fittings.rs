@@ -1,6 +1,6 @@
 //! Her rigging, each line drawn only where it clears a body's height and jump (ADR 0025).
 
-use crate::fittings::{cross, Fittings, Kit, MadeFast};
+use crate::fittings::{cross, Coats, Fittings, Kit, MadeFast};
 use crate::spars::{self, Stack};
 use crate::{deck_furniture, mast_fittings, sail_rig, stair_fittings, titanic_rig};
 use glam::{Mat4, Vec3 as GVec3};
@@ -14,7 +14,7 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-pub(crate) const ROPE: &str = "rig_rope";
+pub const ROPE: &str = "rig_rope";
 pub const WIRE: &str = "rig_wire";
 pub const BOOM: &str = "derrick_boom";
 pub(crate) const HOOK: &str = "hook_block";
@@ -185,7 +185,7 @@ pub(crate) fn set_down(fittings: &mut Fittings, line: &Line, stacks: &[Stack]) {
     let fast = line.made_fast(stacks);
     for at in places(line) {
         match fast {
-            Some(to) => fittings.add_made_fast(line.part, at, to),
+            Some(to) => fittings.add_made_fast(line.part, at, to, Coats::default()),
             None => fittings.add(line.part, at, false),
         }
     }

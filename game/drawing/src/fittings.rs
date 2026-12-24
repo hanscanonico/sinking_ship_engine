@@ -561,8 +561,14 @@ impl<'a> Fittings<'a> {
         }
     }
 
-    pub(crate) fn add_made_fast(&mut self, part: &'static str, place: Mat4, to: MadeFast) {
-        if self.place(part.into(), place, false, Coats::default(), None) {
+    pub(crate) fn add_made_fast(
+        &mut self,
+        part: &'static str,
+        place: Mat4,
+        to: MadeFast,
+        coats: Coats,
+    ) {
+        if self.place(part.into(), place, false, coats, None) {
             if let Some(placed) = self.placements.last_mut() {
                 placed.made_fast = Some(to);
             }

@@ -1179,11 +1179,11 @@ mod tests {
         }
     }
 
-    /// ADR 0038, 0043, 0046, reworked (0117, 0149, 0328, 0412); her decks lived on (0162).
+    /// ADR 0038, 0043, 0046, reworked (0117, 0149, 0328, 0412, 0434); her decks lived on (0162).
     const STEAMER: Counts = Counts {
-        placements: 2502,
-        instances: 2726,
-        instanced_triangles: 1_939_320,
+        placements: 2507,
+        instances: 2731,
+        instanced_triangles: 1_957_320,
         shape_triangles: 162_036,
         chunk_items: 45,
         baked_triangles: 61_948,

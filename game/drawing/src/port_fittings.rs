@@ -1,11 +1,14 @@
 //! Fittings on a surface, no hole cut; a house's face with no light gets windows (ADR 0038).
 
 use crate::axes;
-use crate::casements::Hung;
-use crate::fittings::{cross, stand_scaled, Coats, Fittings, Pane};
+use crate::casements::{Hung, Reach};
+use crate::fittings::{cross, stand, stand_scaled, Coats, Fittings, Pane};
+use crate::house_dressing::RAISED_MOST;
 use crate::house_trim;
 use crate::hull_shape::HullShape;
+use crate::livery;
 use crate::paint::Finish;
+use crate::ship_looks;
 use crate::traced_lights;
 use glam::{Mat4, Vec3 as GVec3};
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
@@ -20,6 +23,24 @@ pub use crate::house_trim::ports;
 pub const OUTER: &str = "porthole_outer";
 pub const INNER: &str = "porthole_inner";
 pub const WINDOW: &str = "window_frame";
+/// A liner's houses' own, in teak: from outside, and from the room behind it.
+pub const CASEMENT: &str = "house_window";
+pub const SASH: &str = "house_sash";
+/// A public room's from outside, arched, or square over a transom (tools/models/boatdeck.py).
+pub const ARCH: &str = "house_arch";
+pub const TALL: &str = "house_tall";
+/// The foot of its glass over the deck before it, over the storm rail; all of it from there.
+pub const HALL_UP: f64 = 1.125;
+pub const HALL_REACH: Reach = Reach {
+    half: 0.485,
+    under: 0.112,
+    over: 1.27,
+};
+/// What of its glass breaks, under its head: how wide and high.
+const HALL_BREAKS: [f32; 2] = [0.78, 0.80];
+/// From a small one's middle to under its sill, and what is bare between that and the deck.
+const CASEMENT_UNDER: f64 = 0.44;
+const OFF_DECK: f64 = 0.06;
 
 /// Set over the whole pane at its place (tools/models/ports.py).
 pub(crate) const OUTER_BROKEN: &str = "porthole_outer_broken";
@@ -59,6 +80,32 @@ pub fn lit_key(cell: i32) -> String {
 /// Unity's `BrokenGlass.Breaks`.
 pub fn breaks(opening: &ShipOpening) -> bool {
     crate::broken_glass::breaks(opening)
+}
+
+/// What a window is drawn as from the open air, and from a room.
+pub(crate) fn window_parts(fittings: &Fittings) -> [&'static str; 2] {
+    let teak = ship_looks::of(&fittings.layout().resource_name).white_houses
+        && fittings.kit().has(CASEMENT)
+        && fittings.kit().has(SASH);
+    if teak {
+        [CASEMENT, SASH]
+    } else {
+        [WINDOW, WINDOW]
+    }
+}
+
+/// Where teak windows are, what lights her side itself is rimmed in her plating's paint.
+pub(crate) fn rim(fittings: &Fittings, at: Vec3) -> Coats {
+    let layout = fittings.layout();
+    if window_parts(fittings)[0] == WINDOW {
+        return Coats::default();
+    }
+    let paint = if at.y < livery::black_at(layout, at.x) {
+        Finish::Iron
+    } else {
+        Finish::White
+    };
+    Coats::recoated(&[(Finish::Brass, paint)])
 }
 
 pub fn dress(fittings: &mut Fittings) {
@@ -203,12 +250,13 @@ fn on_her_side(
         GVec3::ONE * scale
     };
     let [outer_part, inner_part] = if window {
-        [WINDOW, WINDOW]
+        [WINDOW, window_parts(fittings)[1]]
     } else {
         [OUTER, INNER]
     };
     let outer = stand_scaled(on_shell + outward * PROUD, across, outward, up, sized);
-    fittings.add(outer_part, outer, false);
+    let rim = rim(fittings, centre);
+    fittings.add_coated(outer_part, outer, false, rim);
     broken(fittings, opening, OUTER_BROKEN, outer, false);
 
     // Inside: on the lining wall where clear of her plating, else on her plating's inside.
@@ -305,7 +353,7 @@ fn on_a_wall(
             Vec3::new(away, 0.0, 0.0)
         };
         let before = on + looks * 0.06;
-        if behind(fittings, before) {
+        if behind(fittings, before, 0.2) {
             continue;
         }
         let outward = axes::point(looks);
@@ -339,18 +387,38 @@ fn on_a_wall(
                 high: if porthole { glass } else { high },
             });
         }
+        if lamplit && !porthole {
+            let within = face(opening, wall, along_x, 1 - which, 0.0);
+            let hall = hung.outer(fittings.layout(), within, -looks);
+            let hall = hall.and_then(|part| hall_window(fittings, part, wall, on, looks));
+            if let Some((part, foot)) = hall {
+                let place = stand(foot, across, outward, GVec3::Y);
+                fittings.add_coated(part, place, false, coats);
+                let breaks = GVec3::new(HALL_BREAKS[0] / WIDE, 1.0, HALL_BREAKS[1] / HIGH);
+                let middle = foot + GVec3::Y * (HALL_BREAKS[1] * 0.5);
+                let shards = stand_scaled(middle, across, outward, GVec3::Y, breaks);
+                broken(fittings, opening, WINDOW_BROKEN, shards, false);
+                lit(fittings, cells, part, place, outward, room);
+                continue;
+            }
+        }
         if !porthole {
+            // Its sill clear of a raised roof's planks.
+            let sill = on.y - CASEMENT_UNDER * f64::from(high / HIGH);
+            let deck = deck_before(fittings.layout(), wall, on + looks * WALL_THICK);
+            let sunk = if inside { 0.0 } else { deck + OFF_DECK - sill };
             let frame = stand_scaled(
-                at,
+                at + GVec3::Y * sunk.max(0.0) as f32,
                 across,
                 outward,
                 GVec3::Y,
                 GVec3::new(wide / WIDE, 1.0, high / HIGH),
             );
-            fittings.add_coated(WINDOW, frame, inside, coats);
+            let part = window_parts(fittings)[usize::from(inside)];
+            fittings.add_coated(part, frame, inside, coats);
             broken(fittings, opening, WINDOW_BROKEN, frame, inside);
             if lamplit {
-                lit(fittings, cells, WINDOW, frame, outward, room);
+                lit(fittings, cells, part, frame, outward, room);
             }
             continue;
         }
@@ -440,8 +508,35 @@ fn lit(
     );
 }
 
-/// Where a door's leaf lies open against the wall.
-fn behind(fittings: &Fittings, point: Vec3) -> bool {
+/// The deck a body before a wall stands on: the wall's own, or a raised roof's round it.
+fn deck_before(layout: &ShipLayout, wall: &ShipBlocker, before: Vec3) -> f64 {
+    let at = Vec2::new(before.x, before.z);
+    let raised = wall.bottom..wall.bottom + RAISED_MOST;
+    let decks = layout.platforms.iter();
+    decks
+        .filter(|deck| raised.contains(&deck.height) && deck.area.has_point(at))
+        .map(|deck| deck.height)
+        .fold(wall.bottom, f64::max)
+}
+
+/// A public room's window and the foot of its glass, where the wall has room for all of it.
+fn hall_window(
+    fittings: &Fittings,
+    part: &'static str,
+    wall: &ShipBlocker,
+    on: Vec3,
+    looks: Vec3,
+) -> Option<(&'static str, GVec3)> {
+    let teak = window_parts(fittings)[0] == CASEMENT && fittings.kit().has(part);
+    let deck = deck_before(fittings.layout(), wall, on + looks * WALL_THICK);
+    let foot = Vec3::new(on.x, deck + HALL_UP, on.z);
+    let fits = foot.y + HALL_REACH.over + f64::from(house_trim::CAPPING_DEEP) < wall.top;
+    let covered = behind(fittings, foot + looks * 0.06, HALL_REACH.half);
+    (teak && fits && !covered).then(|| (part, axes::point(foot) + axes::point(looks) * PROUD))
+}
+
+/// Where a door's leaf lies open against the wall, or within `reach` of it.
+fn behind(fittings: &Fittings, point: Vec3, reach: f64) -> bool {
     let leaves = fittings.leaves();
     let at = fittings.leaves_at();
     (0..leaves.len()).any(|index| {
@@ -449,7 +544,7 @@ fn behind(fittings: &Fittings, point: Vec3) -> bool {
         point.y > sill
             && point.y < sill + crate::door_fittings::TALLEST
             && leaves[index]
-                .grow(0.2)
+                .grow(reach)
                 .has_point(Vec2::new(point.x, point.z))
     })
 }

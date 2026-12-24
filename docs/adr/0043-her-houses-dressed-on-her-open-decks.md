@@ -1,6 +1,6 @@
 # 0043 — Her houses dressed on her open decks
 
-Status: accepted (2026-12-06); revised by 0065, 0428 (a house's own windows, room by room)
+Status: accepted (2026-12-06); revised by 0065, 0428 (a house's own windows, room by room), 0434 (the Titanic's windows and trim)
 
 Summary: Her houses dressed on her open decks
 

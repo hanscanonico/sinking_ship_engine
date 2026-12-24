@@ -142,6 +142,11 @@ pub struct MeshBuilder {
     cells: Vec<Option<Piece>>,
     row: Vec<Run>,
     runs: Vec<Run>,
+    /// Runs closed, each with its last row.
+    blocks: Vec<(Run, usize)>,
+    /// Of the grid's points, those a drawn piece or block has a corner on.
+    corners: Vec<bool>,
+    round: Vec<Vec3>,
 }
 
 /// An oval round a spar: its middle, and its two halves, square to each other.
@@ -232,6 +237,9 @@ impl MeshBuilder {
             cells: Vec::new(),
             row: Vec::new(),
             runs: Vec::new(),
+            blocks: Vec::new(),
+            corners: Vec::new(),
+            round: Vec::new(),
         }
     }
 
@@ -354,8 +362,11 @@ impl MeshBuilder {
                 self.moved.push(fitted != corner);
             }
         }
-        // Pieces the fit left unmoved, side by side and sorted alike, are drawn as one quad.
+        self.corners.clear();
+        self.corners.resize(wide * high, false);
+        // Pieces the fit left unmoved, side by side and sorted alike, are drawn as one block.
         self.runs.clear();
+        self.blocks.clear();
         for r in 0..high - 1 {
             self.cells.clear();
             for col in 0..wide - 1 {
@@ -363,12 +374,11 @@ impl MeshBuilder {
                 let piece = self.plain(at, wide, paint, facing);
                 self.cells.push(piece);
                 if piece.is_none() {
-                    let (p, q, s, t) = (
-                        self.grid[at],
-                        self.grid[at + 1],
-                        self.grid[at + wide + 1],
-                        self.grid[at + wide],
-                    );
+                    let of = [at, at + 1, at + wide + 1, at + wide];
+                    for corner in of {
+                        self.corners[corner] = true;
+                    }
+                    let [p, q, s, t] = of.map(|corner| self.grid[corner]);
                     self.flat(paint, p, q, s, t, facing);
                 }
             }
@@ -403,21 +413,25 @@ impl MeshBuilder {
                         self.row.remove(i);
                     }
                     None => {
-                        self.merged(run, r, wide);
+                        self.blocks.push((run, r));
                         self.runs.remove(open);
                     }
                 }
             }
-            let row = std::mem::take(&mut self.row);
-            self.runs.extend_from_slice(&row);
-            self.row = row;
+            self.runs.append(&mut self.row);
         }
-        let runs = std::mem::take(&mut self.runs);
-        for run in &runs {
-            self.merged(*run, high - 1, wide);
+        let mut blocks = std::mem::take(&mut self.blocks);
+        blocks.extend(self.runs.drain(..).map(|run| (run, high - 1)));
+        for (run, last) in &blocks {
+            for row in [run.top, *last] {
+                self.corners[row * wide + run.from] = true;
+                self.corners[row * wide + run.to] = true;
+            }
         }
-        self.runs = runs;
-        self.runs.clear();
+        for (run, last) in &blocks {
+            self.merged(run, *last, wide);
+        }
+        self.blocks = blocks;
     }
 
     /// The piece at a grid corner as `flat` would draw it, if the fit moved none of its corners.
@@ -455,18 +469,32 @@ impl MeshBuilder {
         })
     }
 
-    /// A block of pieces drawn as one quad, from its top row down to the row before last.
-    fn merged(&mut self, run: Run, last: usize, wide: usize) {
-        let a = self.grid[run.top * wide + run.from];
-        let mut b = self.grid[run.top * wide + run.to];
-        let c = self.grid[last * wide + run.to];
-        let mut d = self.grid[last * wide + run.from];
+    /// Drawn through every other's corner along its edges: daylight pricked in beside one left out.
+    fn merged(&mut self, run: &Run, last: usize, wide: usize) {
+        let (across, down) = (run.to - run.from, last - run.top);
+        let sides = [
+            (run.top * wide + run.from, 1, across),
+            (run.top * wide + run.to, wide as isize, down),
+            (last * wide + run.to, -1, across),
+            (last * wide + run.from, -(wide as isize), down),
+        ];
+        let mut round = std::mem::take(&mut self.round);
+        round.clear();
+        let mut turns = sides.map(|(from, step, count)| {
+            let turn = round.len();
+            let along = (0..count as isize).map(|k| from.wrapping_add_signed(k * step));
+            round.extend(along.filter(|&at| self.corners[at]).map(|at| self.grid[at]));
+            turn
+        });
         if run.piece.swapped {
-            std::mem::swap(&mut b, &mut d);
+            round.reverse();
+            turns = turns.map(|turn| round.len() - 1 - turn);
+            turns.reverse();
         }
         let Piece { coated, normal, .. } = run.piece;
         self.target(coated.into)
-            .square(coated, normal, [a, b, c, d]);
+            .patch(coated, normal, &round, turns);
+        self.round = round;
     }
 
     /// Cuts the wall at its rooms' dados, and says where along it each runs.
@@ -608,7 +636,7 @@ impl MeshBuilder {
         let top = max4(a.y, b.y, c.y, d.y);
         let coated = self.sorted((a + b + c + d) * 0.25, normal, top, paint);
         self.target(coated.into)
-            .square(coated, normal, [a, b, c, d]);
+            .patch(coated, normal, &[a, b, c, d], [0, 1, 2, 3]);
     }
 
     pub fn triangle(&mut self, paint: usize, a: Vec3, b: Vec3, c: Vec3, facing: Vec3) {
@@ -1254,31 +1282,40 @@ impl MeshBuilder {
         self.add(coated.paint, p, [normal; 3], u);
     }
 
-    /// Already wound; its two triangles share the corners on their diagonal.
-    fn square(&mut self, coated: Coated, normal: Vec3, corners: [Vec3; 4]) {
+    /// Already wound: a flat face through every point `round` it, its four corners at `turns`.
+    fn patch(&mut self, coated: Coated, normal: Vec3, round: &[Vec3], turns: [usize; 4]) {
         let first = self.points.len() as u32;
-        let [a, b, c, d] = corners;
-        self.add_flat(coated, normal, [a, b, c]);
-        self.points.push(d);
-        self.normals.push(normal);
-        self.places.push(coated.laid.uv(normal, d));
-        let t = self.tangents[first as usize];
-        self.tangents.push(t);
-        self.triangles[coated.paint].extend_from_slice(&[first, first + 2, first + 3]);
+        let [a, b, c, d] = turns;
+        let corners = [a, b, c].map(|turn| round[turn]);
+        let (along_u, along_v) = laid_along(corners, corners.map(|p| coated.laid.uv(normal, p)));
+        let tangent = tangent(normal, along_u, along_v);
+        for &point in round {
+            self.points.push(point);
+            self.normals.push(normal);
+            self.places.push(coated.laid.uv(normal, point));
+            self.tangents.push(tangent);
+        }
+        let triangles = &mut self.triangles[coated.paint];
+        let mut triangle = |p, q, r| triangles.extend([p, q, r].map(|at| first + at as u32));
+        // Each edge's points go to one off it: a triangle all along an edge would be no triangle.
+        let (before_b, after_d) = (b - 1, (d + 1) % round.len());
+        for at in b..c {
+            triangle(before_b, at, at + 1);
+        }
+        for at in c..d {
+            triangle(after_d, at, at + 1);
+        }
+        let mut at = after_d;
+        while at != before_b {
+            let next = (at + 1) % round.len();
+            triangle(c, at, next);
+            at = next;
+        }
     }
 
     /// Three corners as given, the tangent worked out from their uvs.
     fn add(&mut self, paint: usize, p: [Vec3; 3], n: [Vec3; 3], u: [Vec2; 3]) {
-        let one = p[1] - p[0];
-        let other = p[2] - p[0];
-        let place_one = u[1] - u[0];
-        let place_other = u[2] - u[0];
-        let area = place_one.x * place_other.y - place_other.x * place_one.y;
-        let (mut along_u, mut along_v) = (BOW, Vec3::Y);
-        if area.abs() > 1e-12 {
-            along_u = (one * place_other.y - other * place_one.y) / area;
-            along_v = (other * place_one.x - one * place_other.x) / area;
-        }
+        let (along_u, along_v) = laid_along(p, u);
         let first = self.points.len() as u32;
         self.points.extend_from_slice(&p);
         self.normals.extend_from_slice(&n);
@@ -1299,6 +1336,20 @@ impl MeshBuilder {
             facing,
         );
     }
+}
+
+/// Which way u and v run over a triangle.
+fn laid_along(p: [Vec3; 3], u: [Vec2; 3]) -> (Vec3, Vec3) {
+    let (one, other) = (p[1] - p[0], p[2] - p[0]);
+    let (place_one, place_other) = (u[1] - u[0], u[2] - u[0]);
+    let area = place_one.x * place_other.y - place_other.x * place_one.y;
+    if area.abs() <= 1e-12 {
+        return (BOW, Vec3::Y);
+    }
+    (
+        (one * place_other.y - other * place_one.y) / area,
+        (other * place_one.x - one * place_other.x) / area,
+    )
 }
 
 /// The point of a wall this share along it and this share up it.
@@ -1458,10 +1509,63 @@ mod tests {
             Vec3::new(2.0, 0.0, 0.0),
             Vec3::Y,
         );
-        // 4 x 4 pieces: three unmoved columns merge into one quad, the last column's four not.
-        assert_eq!(b.counts().1, 2 + 4 * 2);
+        // 4 x 4 pieces: three unmoved columns merge, drawn through the last column's four's corners.
+        assert_eq!(b.counts().1, 2 + 3 + 4 * 2);
         assert!(wound_toward(&b, 0, Vec3::Y));
         assert!(b.points.iter().all(|p| p.z <= 1.6 + 1e-6));
+        assert_eq!(corners_on_edges(&b), 0);
+    }
+
+    /// Corners along another triangle's edge and none of its own: daylight pricks in beside each.
+    fn corners_on_edges(b: &MeshBuilder) -> usize {
+        let mut found = 0;
+        for t in b.triangles.iter().flat_map(|t| t.as_chunks::<3>().0) {
+            let (p, q, r) = tri(b, t);
+            for (from, to) in [(p, q), (q, r), (r, p)] {
+                let along = to - from;
+                let between = b.points.iter().filter(|&&point| {
+                    let share = (point - from).dot(along) / along.length_squared();
+                    let off = (from + along * share).distance(point);
+                    off < 1e-4 && share > 1e-3 && share < 1.0 - 1e-3
+                });
+                found += between.count();
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn a_cut_faces_blocks_are_drawn_through_each_others_corners() {
+        let courses = [[0, 0, 1, 1], [0, 1, 1, 1], [1, 1, 1, 0], [0, 0, 0, 0]];
+        for turned in [false, true] {
+            let mut b = MeshBuilder::new(2);
+            b.seams = Some(Arc::new(
+                |_: Vec3, _: Vec3, _: Vec3, columns: &mut Vec<f32>, rows: &mut Vec<f32>| {
+                    for cuts in [columns, rows] {
+                        cuts.extend([0.25, 0.5, 0.75]);
+                    }
+                },
+            ));
+            b.indoors = Some(Arc::new(|_| true));
+            b.coat = Some(Arc::new(move |bare| {
+                let at = bare.looking;
+                (courses[at.z as usize][at.x as usize], SetOut::HERS)
+            }));
+            let (bow, side) = (Vec3::X * 4.0, Vec3::Z * 4.0);
+            let (b_at, d_at) = if turned { (side, bow) } else { (bow, side) };
+            b.quad(0, Vec3::ZERO, b_at, bow + side, d_at, Vec3::Y);
+            assert_eq!(corners_on_edges(&b), 0);
+            let area = |paint: usize| {
+                assert!(wound_toward(&b, paint, Vec3::Y));
+                let each = b.triangles[paint].as_chunks::<3>().0.iter();
+                each.map(|t| {
+                    let (p, q, r) = tri(&b, t);
+                    (q - p).cross(r - p).length() * 0.5
+                })
+                .sum::<f32>()
+            };
+            assert!((area(0) - 8.0).abs() < 1e-4 && (area(1) - 8.0).abs() < 1e-4);
+        }
     }
 
     #[test]

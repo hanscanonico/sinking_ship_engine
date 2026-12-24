@@ -20,7 +20,7 @@ use crate::neighbourhood::Neighbourhood;
 use crate::open_beams;
 use crate::paint::ShipPaint;
 use crate::railing_remains;
-use crate::rails::Rails;
+use crate::rails::{self, Rails};
 use crate::room_lining::RoomLining;
 use crate::room_seams;
 use crate::room_space::RoomSpace;
@@ -39,6 +39,7 @@ use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_ladder::ShipLadder;
 use sim::ship_layout::ShipLayout;
+use sim::ship_platform::ShipPlatform;
 use sim::ship_ramp::{RampAxis, ShipRamp};
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::flood_cell::CellKind;
@@ -53,6 +54,12 @@ pub const PAINTS: usize = ShipPaint::COUNT;
 /// A deck's planks and the plating under them, together.
 pub const DECK_THICKNESS: f32 = 0.1;
 
+/// Metres: slabs whose edges are this near are butted.
+const BUTTED: f64 = 0.001;
+/// Of the strip behind a joint, to either side of it: a flat look goes this far in before it.
+const JOINT_WIDE: f64 = 0.02;
+const JOINT_DEEP: f64 = 0.0002;
+
 /// A blocker with a deck standing on it stops this far short of its top, so the deck shows.
 pub const BLOCKER_SHORT: f32 = 0.06;
 
@@ -60,6 +67,8 @@ pub const BLOCKER_SHORT: f32 = 0.06;
 pub const GEAR_HEIGHT: f32 = 1.2;
 
 pub const LIFEBUOY: &str = "lifebuoy";
+/// A post under a bridge or a roof, by its name in her data: white, not dark as her gear is.
+const STANCHION: &str = "stanchion";
 
 /// How far inside her shell a corner that stood past it is drawn.
 pub(crate) const SHELL_INSET: f32 = 0.08;
@@ -180,9 +189,18 @@ fn body_sorted(
     } else {
         Grand::of(layout)
     };
+    let here = |index: usize| {
+        apart.is_none_or(|apart| !apart.platforms.contains(&index)) && !grand.platform(index)
+    };
     for index in run.platforms_from..run.platforms_to.min(layout.platforms.len()) {
-        if apart.is_none_or(|apart| !apart.platforms.contains(&index)) && !grand.platform(index) {
-            platform(mesh, &layout.platforms[index]);
+        if !here(index) {
+            continue;
+        }
+        let slab = &layout.platforms[index];
+        platform(mesh, slab);
+        let after = layout.platforms.iter().enumerate().skip(index + 1);
+        for (_, next) in after.filter(|(next, _)| here(*next)) {
+            joined(mesh, slab, next);
         }
     }
 
@@ -248,9 +266,11 @@ fn body_sorted(
         drawn(index)
             && stair_fittings::SideRail::of(layout, blocker).is_none()
             && !screens::is_one(blocker)
+            && !rails::on_a_roof(blocker)
             && !rim(layout, blocker)
     };
     let near = sorting.map(|sorting| sorting.parts().2);
+    let trim = house_trim::TrimPaints::of(layout);
     for index in run.blockers_from..run.blockers_to.min(layout.blockers.len()) {
         let blocker = &layout.blockers[index];
         if drawn(index) {
@@ -264,6 +284,10 @@ fn body_sorted(
                 screens::draw(mesh, layout, blocker);
                 continue;
             }
+            if rails::on_a_roof(blocker) {
+                rails::draw_on_a_roof(mesh, blocker);
+                continue;
+            }
 
             let sides = near.as_deref().map_or(Sides::ALL, |near| {
                 wall_ends::shown(layout, near, index, &plain)
@@ -275,18 +299,7 @@ fn body_sorted(
                 continue;
             }
             blocker_sides(mesh, layout, blocker, sides);
-            house_trim::trim(
-                mesh,
-                layout,
-                blocker,
-                house_trim::TrimPaints {
-                    coaming: paint(ShipPaint::Tread),
-                    capping: paint(ShipPaint::Tread),
-                    plating: paint(ShipPaint::House),
-                    roofing: paint(ShipPaint::Deck),
-                },
-                lights,
-            );
+            house_trim::trim(mesh, layout, blocker, trim, lights);
         }
     }
 
@@ -351,7 +364,7 @@ pub fn body_builder(layout: &Arc<ShipLayout>, spread: crate::bodywork::Spread) -
     crate::bodywork::Bodywork::of(layout, BodyScope::NO_KIT, None, spread).builder()
 }
 
-pub fn platform(mesh: &mut MeshBuilder, platform: &sim::ship_platform::ShipPlatform) {
+pub fn platform(mesh: &mut MeshBuilder, platform: &ShipPlatform) {
     let area = platform.area;
     mesh.box_topped(
         paint(ShipPaint::Ceiling),
@@ -363,6 +376,52 @@ pub fn platform(mesh: &mut MeshBuilder, platform: &sim::ship_platform::ShipPlatf
         ),
         axes::point_of(area.end().x, platform.height, area.end().y),
     );
+}
+
+/// A strip behind a slab's joint with the next, above and below: butted, light pricks between.
+fn joined(mesh: &mut MeshBuilder, slab: &ShipPlatform, next: &ShipPlatform) {
+    if (next.height - slab.height).abs() > BUTTED {
+        return;
+    }
+    let Some(strip) = joint(slab.area, next.area) else {
+        return;
+    };
+    let foot = slab.height - DECK_THICKNESS as f64;
+    let (low, high) = (strip.position, strip.end());
+    for (painted, height, facing) in [
+        (ShipPaint::Deck, slab.height - JOINT_DEEP, Vec3::Y),
+        (ShipPaint::Ceiling, foot + JOINT_DEEP, -Vec3::Y),
+    ] {
+        let [a, b, c, d] = [
+            (low.x, low.y),
+            (high.x, low.y),
+            (high.x, high.y),
+            (low.x, high.y),
+        ]
+        .map(|(x, z)| axes::point_of(x, height, z));
+        mesh.quad(paint(painted), a, b, c, d, facing);
+    }
+}
+
+/// Where two slabs butt: `JOINT_WIDE` to either side of the line they share.
+fn joint(one: Rect2, other: Rect2) -> Option<Rect2> {
+    let low = Vec2::new(
+        one.position.x.max(other.position.x),
+        one.position.y.max(other.position.y),
+    );
+    let high = Vec2::new(
+        one.end().x.min(other.end().x),
+        one.end().y.min(other.end().y),
+    );
+    let shared = high - low;
+    let wide = if shared.x.abs() < BUTTED && shared.y > BUTTED {
+        Vec2::new(JOINT_WIDE, 0.0)
+    } else if shared.y.abs() < BUTTED && shared.x > BUTTED {
+        Vec2::new(0.0, JOINT_WIDE)
+    } else {
+        return None;
+    };
+    Some(Rect2::new(low - wide, shared + wide * 2.0))
 }
 
 /// Sets a part drawn apart to sort its faces as `body` does and fit its corners onto her shell.
@@ -1325,11 +1384,9 @@ pub fn funnel_roof(layout: &ShipLayout, blocker: &ShipBlocker) -> f64 {
 
 /// Where it is drawn up to: short of a deck or a roof on it.
 pub(crate) fn top_of(layout: &ShipLayout, blocker: &ShipBlocker) -> f32 {
-    let short = if decked(layout, blocker) || roofed(layout, blocker) {
-        BLOCKER_SHORT
-    } else {
-        0.0
-    };
+    let under =
+        decked(layout, blocker) || roofed(layout, blocker) || screens::roofs_over(layout, blocker);
+    let short = if under { BLOCKER_SHORT } else { 0.0 };
     blocker.top as f32 - short
 }
 
@@ -1371,14 +1428,12 @@ fn blocker_sides(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBloc
     }
     let foot = axes::point_of(blocker.centre.x, bottom as f64, blocker.centre.y);
     if !sail_rig::is_funnel(layout, blocker) {
-        mesh.cylinder(
-            paint(ShipPaint::Steel),
-            foot,
-            blocker.radius as f32,
-            top - bottom,
-            16,
-            false,
-        );
+        let paint = if blocker.name == STANCHION {
+            paint(ShipPaint::House)
+        } else {
+            paint(ShipPaint::Steel)
+        };
+        mesh.cylinder(paint, foot, blocker.radius as f32, top - bottom, 16, false);
         return;
     }
 
@@ -1450,7 +1505,46 @@ fn ladder(mesh: &mut MeshBuilder, layout: &ShipLayout, ladder: &ShipLadder) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sim::ship_platform::ShipPlatform;
+
+    #[test]
+    fn butted_slabs_have_a_strip_behind_their_joint_and_nothing_past_a_free_edge() {
+        let deck = |x: f64, z: f64, long: f64, wide: f64| ShipPlatform {
+            height: 2.0,
+            area: Rect2::from_xywh(x, z, long, wide),
+            ..ShipPlatform::default()
+        };
+        // A well 1 m long opens off the first slab's edge, beside the second.
+        let slab = deck(0.0, 0.0, 4.0, 3.0);
+        let beside = deck(4.0, 1.0, 2.0, 5.0);
+        let mut mesh = MeshBuilder::new(PAINTS);
+        joined(&mut mesh, &slab, &beside);
+        let strips = |mesh: MeshBuilder| {
+            let chunks = mesh.to_chunks(100.0, 100.0);
+            let corners = chunks.iter().flat_map(|chunk| &chunk.vertices);
+            corners.map(|v| Vec3::from(v.pos)).collect::<Vec<_>>()
+        };
+        let corners = strips(mesh);
+        assert_eq!(corners.len(), 8, "one above, one below");
+        for at in corners {
+            let (bow, starboard) = (at.dot(BOW), at.dot(STARBOARD));
+            assert!((bow - 4.0).abs() < 0.021 && (0.999..3.001).contains(&starboard));
+            let deep = (2.0 - at.y).min(at.y - (2.0 - DECK_THICKNESS));
+            assert!((1e-4..1e-3).contains(&deep), "{deep} m behind the face");
+        }
+        let apart = [
+            deck(4.1, 0.0, 2.0, 3.0),
+            deck(4.0, 3.0, 2.0, 3.0),
+            ShipPlatform {
+                height: 2.5,
+                ..beside
+            },
+        ];
+        for next in &apart {
+            let mut mesh = MeshBuilder::new(PAINTS);
+            joined(&mut mesh, &slab, next);
+            assert!(strips(mesh).is_empty(), "no joint with {next:?}");
+        }
+    }
 
     /// Under her well deck its bulkhead was lit by the open sky, as it is over it (ADR 0412).
     #[test]

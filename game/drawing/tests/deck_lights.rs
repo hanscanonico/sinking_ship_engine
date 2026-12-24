@@ -2,10 +2,14 @@
 
 use crate::common;
 
+use drawing::axes;
 use drawing::deck_light_places::{self, Kind, Light};
 use drawing::deck_lights::{self, DeckLights};
+use drawing::fittings::{EveryPart, Fittings, Placement};
+use drawing::house_dressing;
 use drawing::hull_shape::HullShape;
 use drawing::lamp_places;
+use drawing::paint::Finish;
 use sim::brawl_rules::BrawlRules;
 use sim::match_choices::MatchChoices;
 use sim::match_rules::MatchRules;
@@ -123,6 +127,29 @@ fn a_door_lamp_hangs_over_every_door_out_onto_an_open_deck() {
                 ),
                 "no deck over the deck before it, or one open to the sky or the sea"
             );
+        }
+    }
+}
+
+/// The game draws the glass alone, once a bare ball on the wall.
+#[test]
+fn each_door_lamps_glass_is_in_a_cage() {
+    for ship in ["steamer", "trawler", "freighter", "titanic"] {
+        let (_, lights) = lights_of(ship);
+        let layout = common::ship(ship);
+        let indoors = drawing::ship_drawing::indoors(&layout);
+        let mut fittings = Fittings::new(&EveryPart, &layout, indoors);
+        house_dressing::dress(&mut fittings);
+        let cages: Vec<&Placement> = (fittings.placements.iter())
+            .filter(|p| p.part == house_dressing::LAMP && p.coats.only == Some(Finish::Iron))
+            .collect();
+        let doors = of(&lights, Kind::Door);
+        assert_eq!(cages.len(), doors.len(), "{ship}");
+        for (cage, lamp) in cages.iter().zip(&doors) {
+            let at = axes::to_sim(cage.place.w_axis.truncate());
+            let out = axes::to_sim(cage.place.z_axis.truncate());
+            assert!((at - lamp.mount).length() < 1e-4, "{ship}: {at:?}");
+            assert!((out - lamp.out).length() < 1e-4, "{ship}: {out:?}");
         }
     }
 }

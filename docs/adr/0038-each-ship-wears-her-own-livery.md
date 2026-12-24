@@ -1,6 +1,6 @@
 # 0038 — Each ship wears her own livery
 
-Status: accepted (2026-12-06); amended 2026-12-06; revised by 0065, 0066, 0385 (the Titanic's)
+Status: accepted (2026-12-06); amended 2026-12-06; revised by 0065, 0066, 0385 (the Titanic's), 0434 (her houses white, not edged in teak)
 
 Summary: Each ship wears her own livery
 

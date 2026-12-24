@@ -129,6 +129,47 @@ pub fn sphere_shadow_matrix(centre: Vec3, radius: f32, sun_dir: Vec3, size: u32)
 mod tests {
     use super::*;
 
+    /// A number of `shaders/shadows.wgsl`'s.
+    fn shadows(name: &str) -> f32 {
+        let src = crate::wgsl::source("shadows");
+        let from = src
+            .split_once(&format!("const {name}: f32 = "))
+            .expect(name);
+        let value = from.1.split_once(';').expect(name).0;
+        value.parse().expect(name)
+    }
+
+    /// An afternoon's sun on a wall under a deck 10 cm thick; the last cascade's texels are 23 cm.
+    #[test]
+    fn the_sun_lights_no_line_under_a_thin_deck() {
+        let up = 38f32.to_radians();
+        let sun = Vec3::new(0.0, up.sin(), up.cos());
+        let through = 0.1 / sun.y;
+        let cam = Camera::default();
+        let splits = cascade_splits(cam.near, crate::SHADOW_DISTANCE, crate::CASCADES, 0.75);
+        let mut near = cam.near;
+        for &far in &splits[..crate::CASCADES - 1] {
+            let m = cascade_matrix(&cam, 16.0 / 9.0, near, far, sun, crate::SHADOW_SIZE);
+            let texel = crate::lod::cascade_texel(&m, crate::SHADOW_SIZE);
+            let depth = 1.0 / m.row(2).truncate().length();
+            let held_off = |turned: f32| {
+                let cos = (up.cos() * turned.cos()).max(0.05);
+                let sin = (1.0 - cos * cos).sqrt();
+                let slope = (sin / cos).min(shadows("SUN_MOST_SLOPE"));
+                let lean =
+                    (shadows("SUN_SLOPE_BIAS") * slope * texel).min(shadows("SUN_MOST_LEAN"));
+                let out = shadows("SUN_NORMAL_OFFSET") * sin * cos * texel;
+                shadows("SUN_CONSTANT_BIAS") * texel + lean + out
+            };
+            let caster = crate::pipelines::SUN_CASTER_MOST * depth;
+            let angles = (0..=8).map(|step| held_off(step as f32 * 10f32.to_radians()));
+            let lit = (angles.fold(0.0, f32::max) + caster - through) * sun.y;
+            // The sun is bright enough for a line a third of a pixel high to be drawn in dots.
+            assert!(lit < 0.0, "{lit} m lit from {near} m on");
+            near = far;
+        }
+    }
+
     #[test]
     fn splits_increase_to_far() {
         let s = cascade_splits(0.1, 150.0, 4, 0.8);

@@ -7,6 +7,7 @@ use crate::public_fittings::{self, Style};
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::set_out::{self, SetOut};
+use crate::ship_looks;
 use sim::rect2::Rect2;
 use sim::room_index::RoomIndex;
 use sim::ship_layout::ShipLayout;
@@ -110,6 +111,13 @@ pub const THIRD: Lining = plain(
     ShipPaint::CabinWall,
 );
 
+/// A liner's wheelhouse: white boards, as the bridge before it; a small ship's is of walnut.
+pub const LINERS_HELM: Lining = plain(
+    ShipPaint::CabinWall,
+    ShipPaint::CabinFloor,
+    ShipPaint::CabinWall,
+);
+
 /// A face is painted in the lining of the room it looks into.
 pub struct RoomLining {
     layout: Arc<ShipLayout>,
@@ -207,6 +215,10 @@ impl RoomLining {
     }
 
     fn lined(&self, room: usize, cell: CellKind) -> Lining {
+        let helm = self.kinds[room] == RoomKind::Helm;
+        if helm && ship_looks::of(&self.layout.resource_name).liner {
+            return LINERS_HELM;
+        }
         let passage = self.kinds[room] == RoomKind::Passage;
         passage
             .then(|| between_cabins(&self.layout, room))
