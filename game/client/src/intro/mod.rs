@@ -45,7 +45,7 @@ use drawing::swell::{Swell, Wave};
 use glam::{Mat4, Vec2, Vec3};
 use looks::Looks;
 use plate::{Line, Plate};
-use props::Props;
+use props::{Holder, Props};
 use reel::{placed, Hers, How, Lamp, On, Reel, Set, Shot, EXTRAS};
 use rocket::Shines;
 use shoal_app::Ctx;
@@ -931,18 +931,17 @@ impl Play {
                 }
             }
             let grips = (self.her.people.as_ref()).map_or(&[][..], |people| people.grips());
-            let held = shot.extras.iter().zip(grips);
             let seconds = intro.seconds;
-            let held: Vec<_> = held
-                .flat_map(|(extra, grip)| {
-                    let space = hers.matrix(shot.on, extra.piece, extra.rides);
-                    extra.holds.iter().map(move |held| (held, *grip, space))
-                })
-                .collect();
+            let holders = shot.extras.iter().zip(grips).map(|(extra, grip)| Holder {
+                holds: &extra.holds,
+                grip: *grip,
+                space: hers.matrix(shot.on, extra.piece, extra.rides),
+            });
+            let holders: Vec<_> = holders.collect();
             let fires = intro.looks.fires(seconds);
             props.burn(r, fires);
             let first = grains.len();
-            props.draw(r, finishes, shot, &held, &hers, seconds, items, grains);
+            props.draw(r, finishes, shot, &holders, &hers, seconds, items, grains);
             let place = |point: Vec3| placed(shot.on, point.to_array(), hers.her);
             for blaze in &shot.blazes {
                 blaze.grains((seconds, fires), place, grains);

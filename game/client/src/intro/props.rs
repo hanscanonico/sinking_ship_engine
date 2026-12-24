@@ -25,8 +25,8 @@ const LUMPS: [&str; 4] = ["ice_shard_a", "ice_shard_b", "ice_shard_c", "ice_shar
 const FINER: f32 = 3.2;
 const CLARET: &str = "claret";
 const LANTERN: &str = "boat_lantern";
-const VIOLIN: &str = "violin";
-const CELLO: &str = "cello";
+/// On a fiddle's strings from its bridge toward its board, half a bow's height over them.
+const BOWED: Vec3 = Vec3::new(0.0, -0.187, 0.059);
 const FURNACE: &str = "open_furnace";
 const EMBERS: &str = "furnace_embers";
 /// What an open furnace's coals, its bricks and the clinker on its coals give off.
@@ -37,14 +37,13 @@ const STOKEHOLD: &str = "stokehold";
 /// Times her iron's dark paint: a furnace's casting, and plates years of coal dust lie on.
 const SOOT: Vec4 = Vec4::new(1.1, 1.0, 0.9, 1.0);
 const GRIMED: Vec4 = Vec4::new(1.9, 1.7, 1.45, 1.0);
-/// Times her mahogany's red grain, for a fiddle's brown one.
-const VARNISH: Vec4 = Vec4::new(0.92, 1.55, 4.0, 1.0);
 /// Linear; clear glass covers this little of what is behind it.
 const WINE: Vec4 = Vec4::new(0.045, 0.0012, 0.004, 1.0);
 const CLEAR: Vec4 = Vec4::new(0.90, 0.97, 0.94, 0.008);
 const FLOWER: &str = "white_flower";
-/// The same after an hour in the sea.
+/// The same after an hour in the sea, and that one put away in a coat.
 const SPENT: &str = "spent_flower";
+const TUCKED: &str = "tucked_flower";
 /// A carnation's petals at their rims, and down in it where the others shade them.
 const PETALS: Vec4 = Vec4::new(0.88, 0.85, 0.79, 1.0);
 const THROATS: Vec4 = Vec4::new(0.40, 0.41, 0.27, 1.0);
@@ -183,6 +182,14 @@ pub struct Held {
     pub drops: Option<f32>,
 }
 
+/// One who holds things at a moment, and all it holds.
+pub struct Holder<'a> {
+    pub holds: &'a [Held],
+    pub grip: Grip,
+    /// Its shot's, or its boat's.
+    pub space: Mat4,
+}
+
 /// Where a thing was as it was let go of, in its shot's space, and how it went (m/s).
 #[derive(Clone, Copy, Debug)]
 struct LetGo {
@@ -220,7 +227,7 @@ pub enum By {
     Lapel,
     /// The hollow of its left shoulder, where a fiddle sits.
     Chin,
-    /// A fiddle's bridge, held at the chin and the left hand.
+    /// The strings by the bridge of the fiddle at its chin.
     Bridge,
     /// A cello's, stood before one who sits.
     Strings,
@@ -251,7 +258,7 @@ pub struct Props {
     let_go: BTreeMap<usize, LetGo>,
 }
 
-/// What a close view needs other than her own fittings are: ice, glass seen through, varnish.
+/// What a close view needs other than her own fittings are: ice, glass seen through, soot.
 fn paint_of(part: &str, finish: Finish, own: &Finishes) -> Option<MaterialDesc> {
     let looks = |colour: Vec4, roughness, surface| MaterialDesc {
         base_color: colour,
@@ -279,10 +286,10 @@ fn paint_of(part: &str, finish: Finish, own: &Finishes) -> Option<MaterialDesc> 
         (FURNACE, Finish::Glow) => Some(glows(BRICK)),
         (FURNACE, Finish::Coal) => Some(glows(CLINKER)),
         (_, Finish::Ice) => Some(ice_look(LUMPS.contains(&part))),
-        (FLOWER | SPENT, Finish::Linen | Finish::Canvas) => {
+        (FLOWER | SPENT | TUCKED, Finish::Linen | Finish::Canvas) => {
             let rim = finish == Finish::Linen;
             let colour = if rim { PETALS } else { THROATS };
-            let bruised = if part == SPENT { BRUISED } else { Vec4::ONE };
+            let bruised = if part == FLOWER { Vec4::ONE } else { BRUISED };
             Some(MaterialDesc {
                 shading: Shading::Cloth(LIT_THROUGH),
                 ..looks(colour * bruised, 0.6, Surface::Opaque)
@@ -292,12 +299,6 @@ fn paint_of(part: &str, finish: Finish, own: &Finishes) -> Option<MaterialDesc> 
         (CLARET, Finish::Upholstery) => Some(looks(WINE, 1.0, Surface::Opaque)),
         (CLARET, Finish::Leather) => Some(looks(WINE, 0.03, Surface::Opaque)),
         (CLARET | LANTERN, Finish::Glass) => Some(looks(CLEAR, 0.03, Surface::Glass)),
-        (VIOLIN | CELLO, Finish::Wood) => Some(MaterialDesc {
-            base_color: VARNISH,
-            roughness: 0.75,
-            wear: None,
-            ..own.wood.clone()
-        }),
         _ => None,
     }
 }
@@ -543,7 +544,8 @@ impl Held {
     }
 
     /// Its pivot in one hand, its length down its -Y to another point, its front +Z.
-    fn place(&self, grip: &Grip, space: Mat4) -> Mat4 {
+    fn place(&self, holder: &Holder) -> Mat4 {
+        let Holder { holds, grip, space } = holder;
         let (breast, turned) = grip.breast;
         let body = match self.by {
             By::Lapel => Mat3::from_quat(turned),
@@ -556,9 +558,9 @@ impl Held {
             By::Lapel => breast + turned * LAPEL,
             By::Chin => grip.head + body * Vec3::new(0.075, -0.075, 0.075),
             By::Bridge => {
-                let chin = grip.head + body * Vec3::new(0.075, -0.075, 0.075);
-                let neck = (grip.palms[0].at - chin).normalize_or(Vec3::X);
-                chin + neck * 0.21 + body * Vec3::Y * 0.045
+                let mut fiddles = holds.iter().filter(|held| held.by == By::Chin);
+                let fiddle = fiddles.find(|held| held.to != By::Bridge);
+                fiddle.map_or(grip.head, |held| held.place(holder).transform_point3(BOWED))
             }
             By::Strings => grip.head + body * Vec3::new(0.06, -0.46, 0.29),
             By::Under => Vec3::ZERO,
@@ -687,16 +689,10 @@ impl Props {
     }
 
     /// In its hand, or on its way to the floor from where that let it go.
-    fn held(
-        &mut self,
-        index: usize,
-        held: &Held,
-        grip: &Grip,
-        space: Mat4,
-        seconds: f64,
-    ) -> Option<Mat4> {
+    fn held(&mut self, index: usize, held: &Held, holder: &Holder, seconds: f64) -> Option<Mat4> {
+        let space = holder.space;
         if held.held_at(seconds) {
-            let place = held.place(grip, space);
+            let place = held.place(holder);
             if held.drops.is_some() {
                 let place = space.inverse() * place;
                 let last = self.let_go.get(&index);
@@ -726,7 +722,7 @@ impl Props {
         r: &mut Renderer,
         finishes: &Finishes,
         shot: &Shot,
-        held: &[(&Held, Grip, Mat4)],
+        holders: &[Holder],
         hers: &Hers,
         seconds: f64,
         items: &mut Vec<DrawItem>,
@@ -737,9 +733,11 @@ impl Props {
             let place = prop.place(space, shot.steams, seconds);
             self.put(r, finishes, (&prop.part, prop.inside), place, items);
         }
-        for (index, (held, grip, space)) in held.iter().enumerate() {
-            if let Some(place) = self.held(index, held, grip, *space, seconds) {
-                self.put(r, finishes, (&held.part, grip.inside), place, items);
+        let all = holders.iter();
+        let all = all.flat_map(|holder| holder.holds.iter().map(move |held| (held, holder)));
+        for (index, (held, holder)) in all.enumerate() {
+            if let Some(place) = self.held(index, held, holder, seconds) {
+                self.put(r, finishes, (&held.part, holder.grip.inside), place, items);
             }
         }
         for shed in &shot.sheds {
@@ -897,30 +895,21 @@ mod tests {
         )
         .expect("a shovel");
         let hands = [Vec3::new(0.2, 0.8, 0.6), Vec3::new(-0.2, 1.1, 0.2)];
-        let grip = Grip {
-            palms: hands.map(|at| Palm {
-                at,
-                ..Palm::default()
-            }),
-            breast: (Vec3::new(0.0, 1.3, 0.0), Quat::from_rotation_x(0.3)),
-            head: Vec3::new(0.0, 1.55, 0.0),
-            mouth: Vec3::new(0.0, 1.6, 0.1),
-            breathes: Vec3::Z,
-            up: Vec3::Y,
-            ahead: Vec3::Z,
-            inside: true,
+        let holder = Holder {
+            holds: &[],
+            grip: gripping(hands),
+            space: Mat4::from_translation(Vec3::new(0.0, 2.0, 1.0)),
         };
-        let her = Mat4::from_translation(Vec3::new(0.0, 2.0, 1.0));
         let rope: Held = serde_json::from_str(
             r#"{"part": "bell_rope", "by": {"hung": [0, 1, 0]}, "to": "right", "looks": [0, 0, 1]}"#,
         )
         .expect("a bell's rope");
-        let place = rope.place(&grip, her);
+        let place = rope.place(&holder);
         let down = place.transform_vector3(Vec3::NEG_Y);
         let crown = Vec3::new(0.0, 3.0, 1.0);
         assert!(place.w_axis.truncate().distance(crown) < 1e-5);
         assert!(down.dot((hands[1] - crown).normalize()) > 0.9999);
-        let place = held.place(&grip, her);
+        let place = held.place(&holder);
         assert!(place.transform_point3(Vec3::ZERO).distance(hands[1]) < 1e-5);
         let long = hands[1].distance(hands[0]);
         assert!(
@@ -934,9 +923,49 @@ mod tests {
             r#"{"part": "white_flower", "by": "lapel", "to": "under", "looks": [0, 0, 1]}"#,
         )
         .expect("a buttonhole");
-        let place = worn.place(&grip, her);
-        let (breast, leant) = grip.breast;
+        let place = worn.place(&holder);
+        let (breast, leant) = holder.grip.breast;
         assert!(place.transform_vector3(Vec3::Y).distance(leant * Vec3::Y) < 1e-5);
         assert!(place.w_axis.truncate().distance(breast + leant * LAPEL) < 1e-5);
+    }
+
+    #[test]
+    fn a_bow_goes_from_its_hand_over_the_strings_of_the_fiddle_at_the_chin() {
+        let holds: Vec<Held> = serde_json::from_str(
+            r#"[{"part": "violin_bow", "by": "right", "to": "bridge", "looks": [0, -1, 0]},
+                {"part": "violin", "by": "chin", "to": "left", "looks": [-0.5, 1, 0], "shift": [-0.05, 0, 0]}]"#,
+        )
+        .expect("a fiddler's");
+        let holder = Holder {
+            holds: &holds,
+            grip: gripping([Vec3::new(0.3, 1.45, 0.5), Vec3::new(-0.3, 1.3, 0.4)]),
+            space: Mat4::IDENTITY,
+        };
+        let [bow, fiddle] = [0, 1].map(|index: usize| holds[index].place(&holder));
+        let crossed = bow.inverse() * fiddle.transform_point3(BOWED).extend(1.0);
+        assert!(
+            crossed.x.abs() < 1e-4 && crossed.z.abs() < 1e-4,
+            "{crossed}"
+        );
+        assert!(
+            (-0.7..-0.1).contains(&crossed.y),
+            "past its hair: {crossed}"
+        );
+    }
+
+    fn gripping(hands: [Vec3; 2]) -> Grip {
+        Grip {
+            palms: hands.map(|at| Palm {
+                at,
+                ..Palm::default()
+            }),
+            breast: (Vec3::new(0.0, 1.3, 0.0), Quat::from_rotation_x(0.3)),
+            head: Vec3::new(0.0, 1.55, 0.0),
+            mouth: Vec3::new(0.0, 1.6, 0.1),
+            breathes: Vec3::Z,
+            up: Vec3::Y,
+            ahead: Vec3::Z,
+            inside: true,
+        }
     }
 }

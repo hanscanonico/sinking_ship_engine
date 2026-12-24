@@ -267,10 +267,12 @@ pub enum Finish {
     Tapestry,
     /// Her restaurant's lamp shades, a model's own; lit as Milk is.
     RoseSilk,
+    /// A fiddle's spruce, maple and ebony, each part laid on its place in one picture; a model's own.
+    Varnish,
 }
 
 impl Finish {
-    pub const COUNT: usize = 50;
+    pub const COUNT: usize = 51;
 
     pub const ALL: [Finish; Self::COUNT] = [
         Finish::Iron,
@@ -323,11 +325,12 @@ impl Finish {
         Finish::SeaGlass,
         Finish::Tapestry,
         Finish::RoseSilk,
+        Finish::Varnish,
     ];
 
     /// One picture laid whole over its mesh, whatever size it is drawn at.
     pub fn pictured(self) -> bool {
-        matches!(self, Finish::Painting | Finish::Tapestry)
+        matches!(self, Finish::Painting | Finish::Tapestry | Finish::Varnish)
     }
 
     /// By the name a model part's mesh carries after its dot (C#'s enum name).

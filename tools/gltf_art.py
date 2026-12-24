@@ -440,6 +440,16 @@ MODEL_FINISHES = {
         unity="none",
         lost=[],
     ),
+    # Our own (tools/varnish_violin.py): the film's fiddles, each part laid on its place in it.
+    "Varnish": dict(
+        set="varnish",
+        colour=(1.0, 1.0, 1.0),
+        smooth=0.68,
+        metal=0.0,
+        clamp=True,
+        unity="none",
+        lost=[],
+    ),
     "Silver": dict(colour=(0.9, 0.87, 0.81), smooth=0.7, metal=0.55, unity="none", lost=[]),
     "Hemp": surface("canvas", 0.35, (0.60, 0.47, 0.31), 1.0, 0.0, "Canvas"),
     # The one glass seen through (ADR 0385): a pane in a hole, one face thick.

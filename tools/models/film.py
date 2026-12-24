@@ -7,7 +7,7 @@ nest_bell   - the lookouts' bell over the Titanic's nest, hung at the pivot, swu
 bell_rope   - its clapper and the lanyard under that, hung at the same pivot, 0.72 to its last knot
 bell_arm    - what the bell hangs from: an arm out of the mast's face to the pivot of the bell, 0.72
 coal_shovel - its grip at the pivot, its shaft and blade below, the blade's hollow looking ahead (-Y)
-violin      - its button at the pivot, its neck below, its strings looking ahead (-Y)
+violin      - (film_fiddle.py) its button at the pivot, its neck below, its strings ahead (-Y)
 cello       - stood up on its spike, 1.36 tall, its strings looking ahead (-Y)
 violin_bow  - its frog at the pivot, its stick below, its hair looking ahead (-Y)
 lifeboat    - one of her boats afloat, open, along X, its oars out: the water at its pivot's height,
@@ -26,6 +26,7 @@ claret      - a glass of it, 0.18 tall, its foot at the pivot
 white_flower - a carnation for a buttonhole, 0.05 across: the pivot where its stem goes through the
               cloth, the stem 0.07 down from there, the flower over it and looking ahead (-Y)
 spent_flower - the same after an hour in the sea
+tucked_flower - that one put away in a coat: its bloom, and no more of its stem than shows
 suitcase    - of leather, its corners and lock of brass, its middle at the pivot, its lid ahead (-Y)
 open_furnace - one of a boiler's three furnaces standing open (machinery.py's boiler_front has them
               shut): its middle at the pivot on the front's plate, looking ahead (-Y), its coals
@@ -59,6 +60,7 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else KIT_DIR  # noqa: F821
 sys.path.insert(0, HERE)
 import film_berg  # noqa: E402
+import film_fiddle  # noqa: E402
 import film_tear  # noqa: E402
 from boat_hull import LENGTH, half_breadth, hull_point, planked, stations  # noqa: E402
 from clock import clock_face  # noqa: E402
@@ -196,207 +198,6 @@ def coal_shovel(at):
         join(loft(blade), grip, other, tube([(0, 0.016, -0.70), (0, 0.022, -0.80)], 0.022, 10)),
         40.0,
     )
-    return owner
-
-
-def outline(swell):
-    """Half the violin's width by how far down it is, 0 at its button."""
-    points = [
-        (0.0, 0.020),
-        (0.008, 0.055),
-        (0.030, 0.088),
-        (0.072, 0.103),
-        (0.112, 0.094),
-        (0.142, 0.066),
-        (0.176, 0.054),
-        (0.208, 0.058),
-        (0.236, 0.074),
-        (0.272, 0.083),
-        (0.318, 0.074),
-        (0.346, 0.044),
-        (0.355, 0.014),
-    ]
-    line = spline([(wide + swell, 0, -down) for down, wide in points], 3)
-    return [(max(point.x, 0.004), point.z) for point in line]
-
-
-def strung(owner, chinned=1, grown=lambda bm: bm, metal=()):
-    """A violin, or what is grown from one, its strings and what more of it is metal in one."""
-    half = outline(0.0)
-    edge = outline(0.0035)
-
-    def ring(line, y):
-        return [Vector((x, y, z)) for x, z in line] + [
-            Vector((-x, y, z)) for x, z in reversed(line)
-        ]
-
-    ribs = [ring(half, 0.0), ring(half, 0.030)]
-
-    def plate(y0, out):
-        rows = [ring(edge, y0), ring(edge, y0 + out * 0.004)]
-        for share, rise in ((0.86, 0.008), (0.62, 0.013), (0.34, 0.0165), (0.08, 0.018)):
-            rows.append(
-                [
-                    Vector(
-                        (p.x * share, y0 + out * rise, -0.18 + (p.z + 0.18) * (0.25 + 0.75 * share))
-                    )
-                    for p in ring(edge, 0.0)
-                ]
-            )
-        return loft(rows)
-
-    neck = loft(
-        [
-            [
-                Vector((x * w, y + d, z))
-                for x, y in ((-1, 0.0), (-0.7, 0.012), (0, 0.018), (0.7, 0.012), (1, 0.0))
-            ]
-            for z, w, d in (
-                (-0.345, 0.0160, -0.006),
-                (-0.42, 0.0135, -0.004),
-                (-0.485, 0.0120, 0.000),
-            )
-        ]
-    )
-    box_ = loft(
-        [
-            [Vector((x * w, y, z)) for x, y in ((-1, -0.004), (-1, d), (1, d), (1, -0.004))]
-            for z, w, d in ((-0.482, 0.012, 0.018), (-0.53, 0.0115, 0.026), (-0.565, 0.009, 0.030))
-        ]
-    )
-    scroll = move(
-        lathe(
-            [
-                (0, 0.019),
-                (0.009, 0.017),
-                (0.013, 0.010),
-                (0.016, 0.0),
-                (0.013, -0.010),
-                (0.009, -0.017),
-                (0, -0.019),
-            ],
-            16,
-            "X",
-        ),
-        (0, 0.020, -0.578),
-    )
-    mesh(
-        owner,
-        "Wood",
-        grown(join(loft(ribs), plate(0.0, -1.0), plate(0.030, 1.0), neck, box_, scroll)),
-        45.0,
-    )
-    board = loft(
-        [
-            [
-                Vector((x * w, y - 0.006 * (1 - x * x), z))
-                for x, y in (
-                    (-1, -0.022),
-                    (-0.5, -0.022),
-                    (0, -0.022),
-                    (0.5, -0.022),
-                    (1, -0.022),
-                    (1, -0.015),
-                    (-1, -0.015),
-                )
-            ]
-            for z, w in ((-0.215, 0.021), (-0.35, 0.016), (-0.485, 0.012))
-        ]
-    )
-    tail = loft(
-        [
-            [Vector((x * w, -0.026 - 0.003 * (1 - x * x), z)) for x in (-1, 0, 1)]
-            + [Vector((x * w, -0.021, z)) for x in (1, -1)]
-            for z, w in ((-0.012, 0.010), (-0.115, 0.021))
-        ]
-    )
-    rest = [
-        move(
-            lathe(
-                [(0.0, 0.004), (0.026, 0.004), (0.031, 0.0), (0.026, -0.004), (0.0, -0.004)],
-                18,
-                "Y",
-            ),
-            (0.055, -0.022, -0.030),
-        )
-    ] * chinned
-    pegs = [
-        tube(
-            [
-                (-0.030, 0.008 + 0.004 * i, -0.496 - 0.016 * i),
-                (0.030, 0.008 + 0.004 * i, -0.496 - 0.016 * i),
-            ],
-            0.0032,
-            6,
-        )
-        for i in range(4)
-    ]
-    holes = [
-        tube(
-            spline(
-                [
-                    (side * 0.028, -0.0135, -0.165),
-                    (side * 0.040, -0.0125, -0.180),
-                    (side * 0.036, -0.0135, -0.200),
-                    (side * 0.046, -0.0115, -0.222),
-                ],
-                4,
-            ),
-            0.0024,
-            6,
-        )
-        for side in (-1, 1)
-    ]
-    mesh(owner, "Iron", grown(join(board, tail, *rest, *pegs, *holes)), 50.0)
-    bridge = slab(-0.020, 0.020, -0.040, -0.016, -0.192, -0.188, 0.001)
-    strings = [
-        tube(
-            [(x, -0.028, -0.112), (x * 1.05, -0.041, -0.190), (x * 0.55, -0.0285, -0.482)],
-            0.0007,
-            4,
-        )
-        for x in (-0.0165, -0.0055, 0.0055, 0.0165)
-    ]
-    mesh(owner, "Bright", join(grown(join(*strings)), *metal), 60.0)
-    mesh(owner, "Tread", grown(bridge), 40.0)
-    return owner
-
-
-def violin(at):
-    return strung(part("violin", at))
-
-
-def cello(at):
-    """The violin's shape grown, its ribs the deeper, stood on its spike."""
-    owner = part("cello", at)
-    way = (
-        Matrix.Translation((0.0, 0.0, 0.20))
-        @ Matrix.Rotation(math.pi, 4, "Y")
-        @ Matrix.Diagonal((2.0, 3.0, 2.0, 1.0))
-    )
-    spike = tube([(0.0, 0.045, 0.0), (0.0, 0.045, 0.22)], 0.005, 8)
-    return strung(owner, 0, lambda bm: move(bm, matrix=way), [spike])
-
-
-def violin_bow(at):
-    owner = part("violin_bow", at)
-    stick = tube(
-        spline(
-            [
-                (0, 0.012, 0.03),
-                (0, 0.010, -0.10),
-                (0, 0.004, -0.38),
-                (0, 0.010, -0.66),
-                (0, 0.016, -0.70),
-            ],
-            6,
-        ),
-        0.0042,
-        7,
-    )
-    mesh(owner, "Wood", join(stick, box((0.010, 0.026, 0.016), (0, 0.002, -0.695), 0.002)), 45.0)
-    mesh(owner, "Iron", box((0.012, 0.022, 0.050), (0, 0.000, -0.015), 0.003), 40.0)
-    mesh(owner, "Linen", slab(-0.005, 0.005, -0.0135, -0.0125, -0.69, -0.03, 0.0002), 60.0)
     return owner
 
 
@@ -610,8 +411,11 @@ def rounded(made, heart, share):
     )
 
 
-def carnation(owner, seed, rows, limp=0.0, lost=0.0):
-    """A bloom over the cup it grows from, its stem through a buttonhole, looking up at whoever is by."""
+def carnation(owner, seed, rows, limp=0.0, lost=0.0, cut=False):
+    """A bloom over the cup it grows from, its stem through a buttonhole, looking up at whoever is by.
+
+    `cut`: no more of its stem and leaves than what a coat it is put away in would show.
+    """
     draw = random.Random(seed)
     throats, rims = [], []
     # From the outermost row in: fewer, shorter, more upright, till they crowd its heart.
@@ -686,6 +490,8 @@ def carnation(owner, seed, rows, limp=0.0, lost=0.0):
         )
         for way in (-1.0, 1.0)
     ]
+    if cut:
+        stem, leaves = stem[:2], []
     middle = looks @ Vector((0.0, 0.0, -0.004))
     rounded(mesh(owner, "Linen", move(join(*rims), matrix=looks), 180.0), middle, 0.28)
     rounded(mesh(owner, "Canvas", move(join(*throats), matrix=looks), 180.0), middle, 0.28)
@@ -710,9 +516,9 @@ def white_flower(at):
     return owner
 
 
-def spent_flower(at):
+def spent_flower(at, name="spent_flower", cut=False):
     """The same after an hour in the sea: petals gone from it, the others limp and stuck together."""
-    owner = part("spent_flower", at)
+    owner = part(name, at)
     rows = (
         (6, 0.0240, 0.0158, -0.24),
         (6, 0.0230, 0.0156, 0.14),
@@ -722,8 +528,13 @@ def spent_flower(at):
         (4, 0.0154, 0.0084, 1.36),
         (3, 0.0140, 0.0064, 1.52),
     )
-    carnation(owner, 1913, rows, limp=0.5, lost=0.16)
+    carnation(owner, 1913, rows, limp=0.5, lost=0.16, cut=cut)
     return owner
+
+
+def tucked_flower(at):
+    """The spent one put away in his coat, under a lifebelt: its bloom looks out, its stem does not."""
+    return spent_flower(at, "tucked_flower", cut=True)
 
 
 def suitcase(at):
@@ -1263,7 +1074,7 @@ def lifeboat(at, name="lifeboat", hung=False, oars=True):
         ropes += lines
     for finished, pieces, sharp in (
         ("White", [planked(-1.0), planked(1.0), *lining], 40.0),
-        ("Wood", wood, 40.0),
+        ("Oak", wood, 40.0),
         ("Tread", boards, 40.0),
         ("Hemp", ropes, 55.0),
         ("Iron", irons, 40.0),
@@ -1341,9 +1152,9 @@ places = (
     (nest_bell, (0.0, -1.12, 2.42)),
     (bell_rope, (0.0, -1.12, 2.42)),
     (coal_shovel, (2.0, 0.0, 1.2)),
-    (violin, (2.6, 0.0, 1.2)),
-    (violin_bow, (3.0, 0.0, 1.2)),
-    (cello, (3.4, 0.0, 0.0)),
+    (film_fiddle.violin, (2.6, 0.0, 1.2)),
+    (film_fiddle.violin_bow, (3.0, 0.0, 1.2)),
+    (film_fiddle.cello, (3.4, 0.0, 0.0)),
     (lifeboat, (0.0, 8.0, 0.0)),
     (lambda at: lifeboat(at, "lowered_boat", hung=True), (0.0, 16.0, 0.0)),
     (lambda at: lifeboat(at, "rowed_boat", oars=False), (0.0, 24.0, 0.0)),
@@ -1358,6 +1169,7 @@ places = (
     (claret, (5.6, 0.0, 1.0)),
     (white_flower, (5.9, 0.0, 1.0)),
     (spent_flower, (5.9, 0.4, 1.0)),
+    (tucked_flower, (5.9, 0.8, 1.0)),
     (torn_seam, (6.0, 0.0, 1.5)),
     (open_furnace, (8.5, 0.0, 1.5)),
     (furnace_embers, (8.5, 0.0, 3.5)),

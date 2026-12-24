@@ -30,7 +30,7 @@ pub struct Reach {
 
 #[derive(Clone, Copy, Debug)]
 pub enum Toward {
-    /// Where its clip has it.
+    /// Where its clip has it, its ways told in its breast's own space.
     Own,
     /// In the world.
     Point(Vec3),
@@ -54,7 +54,7 @@ impl Toward {
     /// The place, and the turn of what is there.
     fn place(self, own: Own, stood: &[Grip]) -> Option<(Vec3, Quat)> {
         Some(match self {
-            Toward::Own => (own.palm.at, own.palm.turn),
+            Toward::Own => (own.palm.at, own.breast.1),
             Toward::Point(at) => (at, Quat::IDENTITY),
             Toward::Mouth(off) => (own.mouth.0 + own.mouth.1 * off, own.mouth.1),
             Toward::Hand { of, side, off } => {
@@ -130,10 +130,9 @@ pub fn bring(
             let Some((at, there)) = reach.to.place(own, stood) else {
                 continue;
             };
-            let turn = match (reach.to, reach.ways) {
-                (Toward::Own, _) | (_, None) => held.turn,
-                (_, Some([fingers, palm])) => facing(there * fingers, there * palm),
-            };
+            let turn = reach.ways.map_or(held.turn, |[fingers, palm]| {
+                facing(there * fingers, there * palm)
+            });
             goal.at = goal.at.lerp(at, reach.share);
             goal.turn = goal.turn.slerp(turn, reach.share);
         }
@@ -229,12 +228,35 @@ mod tests {
             let tip = bones.fingers(1)[0];
             assert!(pose[tip].r.angle_between(figure.skeleton.rest[tip].r) > 0.2);
             let mut pose = figure.skeleton.rest.clone();
-            let gone = [
-                vec![],
-                vec![reach(Toward::Point(to), 1.0), reach(Toward::Own, 1.0)],
-            ];
+            let lets_go = Reach {
+                ways: None,
+                ..reach(Toward::Own, 1.0)
+            };
+            let gone = [vec![], vec![reach(Toward::Point(to), 1.0), lets_go]];
             bring((figure, &bones), told, &gone, &[], &mut pose);
             assert!(stood(figure, &pose, transform)[1].at.distance(was[1].at) < 2e-3);
+        }
+    }
+
+    #[test]
+    fn a_hand_left_where_its_clip_has_it_may_yet_be_turned() {
+        let figures = people::readied_figures();
+        for figure in figures.iter() {
+            let bones = Bones::of(&figure.skeleton);
+            let mut pose = figure.skeleton.rest.clone();
+            let clip = figure.clip("Fiddle").expect("a fiddler");
+            clip.sample(0.0, true, &mut pose);
+            let mut globals = Vec::new();
+            people::globals_into(&figure.skeleton, &pose, &mut globals);
+            let (_, leant) = bones.breast(&globals).expect("a breast");
+            let was = stood(figure, &pose, Mat4::IDENTITY);
+            let told = (Mat4::IDENTITY, (Vec3::Y * 1.55, Quat::IDENTITY));
+            let turned = [vec![], vec![reach(Toward::Own, 1.0)]];
+            bring((figure, &bones), told, &turned, &[], &mut pose);
+            let now = stood(figure, &pose, Mat4::IDENTITY);
+            assert!(now[1].at.distance(was[1].at) < 2e-3);
+            assert!((now[1].turn * Vec3::Y).distance(leant * Vec3::NEG_Y) < 1e-3);
+            assert!((now[1].turn * Vec3::Z).distance(leant * Vec3::NEG_Z) < 1e-3);
         }
     }
 

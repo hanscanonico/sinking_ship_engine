@@ -1,6 +1,6 @@
 # 0439 — The film ends on the flower, and its dead are seen
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0479
 
 Summary: intro film's end: people hang and fall from her stern as it rises, the last boat carries Clara, a seaman's lantern, one who stands bareheaded and one who bows (`Rises`, `Bows`); then she lays the carnation on the water (`lays`, `Lays`), and the boat is rowed off from it under the title (`Rows`, `rowed_boat`, `oar`); her passage under water holds silt (a look's `silt`, `Immersion.silt`): flakes in the light, a glow about the lamp, the view hardly stirred
 

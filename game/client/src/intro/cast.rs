@@ -289,10 +289,10 @@ pub struct Grasp {
     #[serde(default = "takes_over")]
     pub over: f64,
     pub by: Side,
-    /// None lets go: its clip has it again.
+    /// None lets go: its clip has it again, turned if `ways` are told.
     #[serde(default)]
     pub on: Option<Hold>,
-    /// The way its fingers go and the way its palm looks, in the space `on` is told in.
+    /// The way its fingers go and its palm looks, in `on`'s space; with none in its breast's own.
     #[serde(default)]
     pub ways: Option<[[f32; 3]; 2]>,
     /// The clip whose fingers it has.
