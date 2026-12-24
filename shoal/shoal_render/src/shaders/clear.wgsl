@@ -463,6 +463,7 @@ const MURK_SHAPED: vec2<f32> = vec2<f32>(0.22, 0.35);
 const MURK_ASIDE: f32 = 0.6;
 // Metres of murky water seen as before a wall, its shade there (m, share), its line's more light.
 const SILT_AT_WALLS: f32 = 0.25;
+const AIR_AT_WALLS: f32 = 0.8;
 const SHADE_AT_WALLS: vec2<f32> = vec2<f32>(0.05, 0.4);
 const TOUCH_MURKY: f32 = 0.5;
 // A fall's strands: the picture's tile across (m) and down (s of falling), then the finer ones'.
@@ -1447,8 +1448,10 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     // Silt lies up to the wall itself: by the few centimetres looked through there it fades into it.
     let murky = smoothstep(STAINS.x, STAINS.y, absorb.g);
     let stands = dot(touch.xyz, touch.xyz) * (1.0 - smoothstep(0.5, 0.8, abs(touch.y)));
-    let walled = max(murky, smoothstep(0.0, 0.5, face.air)) * stands * (1.0 - smoothstep(0.5 * TOUCH_SEEN, 0.95 * TOUCH_SEEN, distance(i.world, straight.xyz)));
-    thick += SILT_AT_WALLS * walled;
+    let by_wall = stands * (1.0 - smoothstep(0.5 * TOUCH_SEEN, 0.95 * TOUCH_SEEN, distance(i.world, straight.xyz)));
+    let aired = smoothstep(0.0, 0.5, face.air);
+    let walled = max(murky, aired) * by_wall;
+    thick += max(SILT_AT_WALLS * murky, AIR_AT_WALLS * aired) * by_wall;
     // Thin water is beaten through to the floor: by the metre alone it is glass beside a torrent.
     var hides = AIR_HIDES * face.air * (1.0 + AIR_THIN.x * exp(-thick / AIR_THIN.y));
     if (field) { face.milk = min(face.milk, mix(1.0, HALO_FOULED, murky)); }
