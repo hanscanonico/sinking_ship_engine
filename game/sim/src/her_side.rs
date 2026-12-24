@@ -1,5 +1,6 @@
 //! Her side as drawn, her sections' outline, solid to a swimmer beside her. Ours only (ADR 0461).
 
+use crate::faces::Faces;
 use crate::geometry2d::Geometry2D;
 use crate::ship_layout::ShipLayout;
 use crate::sim_math::SimMath;
@@ -62,6 +63,13 @@ impl HerSide {
         }
 
         deepest
+    }
+
+    /// How high her side stands abreast of a point; none past her ends.
+    pub fn top(layout: &ShipLayout, at: Vec3) -> Option<f64> {
+        let section = layout.structure.as_deref()?.section_at(at.x)?;
+        let top = Faces::deck_edge(&section, if at.z >= 0.0 { 1 } else { -1 });
+        top.is_finite().then_some(top)
     }
 
     /// Whether a point lies within her outline.

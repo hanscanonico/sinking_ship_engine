@@ -36,6 +36,7 @@ use shoal_render::{
 use shoal_render::{DrawItem, MeshData, MeshHandle, WaterRing, Wave, WATER_RINGS};
 use sim::brawl_rules::BrawlRules;
 use sim::faces::Up;
+use sim::her_side::HerSide;
 use sim::match_config::MatchConfig;
 use sim::match_state::MatchState;
 use sim::player_state::{PlayerAction, PlayerBody};
@@ -1399,6 +1400,10 @@ impl People {
                             .surfaces
                             .as_ref()
                             .and_then(|surfaces| walked_at(between, surfaces, seat, &is)),
+                        edge: self
+                            .surfaces
+                            .as_ref()
+                            .and_then(|surfaces| climbed_over(now, surfaces, seat, &is)),
                         camera,
                         dress: &self.dress[seat],
                         damp: self.wet.damp(seat),
@@ -1784,6 +1789,36 @@ const FELT: f64 = 0.15;
 const PRESSED: f64 = 0.5;
 /// Metres a second over which it is not stopped but going by, along a wall or round a doorpost.
 const STOPPED: f64 = 0.8;
+
+/// Metres a climb stands in from the foot of the ladder it is by: two radii and a railing's give.
+const BY_LADDER: f64 = 0.9;
+/// Metres her side may stand over the deck climbed to and still be what is climbed over.
+const BULWARK: f64 = 1.2;
+
+/// Climbing by no ladder, on her first piece: how high the edge stands over the floor climbed to.
+fn climbed_over(now: &Seen, surfaces: &Surfaces, seat: usize, is: &Snapshot) -> Option<f32> {
+    let shown = &now.seats[seat];
+    if field(is, "climb").as_i32() <= 0 || shown.piece != 0 || shown.up != 0 {
+        return None;
+    }
+    let layout = surfaces.layout();
+    let to = field(is, "climb_to").as_vec3();
+    let stand = sim::Vec2::new(to.x, to.z);
+    let by_ladder = layout.ladders.iter().any(|ladder| {
+        let foot = sim::Geometry2D::get_closest_point_to_segment(stand, ladder.from, ladder.to);
+        let deck = layout.platforms[ladder.platform as usize].height;
+        foot.distance_to(stand) <= BY_LADDER && (deck - to.y).abs() < 0.1
+    });
+    if by_ladder {
+        return None;
+    }
+    // Within her it is a ledge in a drowned room, no bulwark over it.
+    let from_the_sea = !HerSide::holds(layout, shown.feet);
+    let bulwark = HerSide::top(layout, shown.feet)
+        .map(|top| top - to.y)
+        .filter(|over| from_the_sea && (0.0..BULWARK).contains(over));
+    Some(bulwark.unwrap_or(0.0) as f32)
+}
 
 /// The wall or shut door a seat on its feet walks at, on her first piece, whose surfaces these are.
 fn walked_at(between: Between, surfaces: &Surfaces, seat: usize, is: &Snapshot) -> Option<Wall> {
@@ -2577,21 +2612,21 @@ pub(crate) mod tests {
         )
     }
 
-    fn on_the_trawler() -> sim::match_sim::MatchSim {
+    fn aboard(ship: &str) -> sim::match_sim::MatchSim {
         let args = sim::match_args::MatchArgs::parse(&[
-            "--ship=trawler".to_owned(),
+            format!("--ship={ship}"),
             "--seed=1".to_owned(),
-            "--seats=8".to_owned(),
+            "--seats=6".to_owned(),
             format!("--data={}", bots::data_root()),
         ]);
         let config = sim::match_args::RunMatch::chosen_config(&args, &mut Vec::new())
-            .expect("a match on the trawler");
+            .expect("a match aboard her");
         sim::match_sim::MatchSim::create(&config)
     }
 
     #[test]
     fn a_seat_walks_at_the_wall_that_stops_it_and_at_nothing_it_passes() {
-        let sim = on_the_trawler();
+        let sim = aboard("trawler");
         let surfaces = sim.surfaces.borrow();
         let met = |x: f64, stick: [i32; 2], speed: f64| {
             let mut seen = view::tests::seen(0, 0, view::EYE_HEIGHT, view::EYE_HEIGHT);
@@ -2617,10 +2652,32 @@ pub(crate) mod tests {
         assert_eq!(met(-7.2, [-127, 0], 0.0), None, "it is not there yet");
     }
 
+    /// The tug's bulwark stands 0.7 m over her towing deck, whose ladders are at x -9.5.
+    #[test]
+    fn what_is_climbed_over_is_her_bulwark_from_the_sea_and_a_ledge_in_a_room() {
+        let sim = aboard("tug");
+        let surfaces = sim.surfaces.borrow();
+        let over = |feet: sim::Vec3, to: sim::Vec3, climbing: i32| {
+            let mut seen = view::tests::seen(0, 0, view::EYE_HEIGHT, view::EYE_HEIGHT);
+            seen.seats[0].feet = feet;
+            let mut seat = PlayerState::new(0);
+            (seat.climb_left, seat.climb_to) = (climbing, to);
+            climbed_over(&seen, &surfaces, 0, &seat.to_dict())
+        };
+        let beside = |x: f64| sim::Vec3::new(x, -1.0, -4.65);
+        let deck = |x: f64| sim::Vec3::new(x, 0.0, -3.6);
+        let bulwark = over(beside(-7.0), deck(-7.0), 9).expect("an edge");
+        assert!((bulwark - 0.7).abs() < 0.05, "{bulwark}");
+        let within = sim::Vec3::new(-7.0, -1.0, -3.0);
+        assert_eq!(over(within, deck(-7.0), 9), Some(0.0), "in a room of hers");
+        assert_eq!(over(beside(-7.0), deck(-7.0), 0), None, "not climbing");
+        assert_eq!(over(beside(-9.5), deck(-9.5), 9), None, "by a ladder");
+    }
+
     /// The trawler's wheelhouse's after wall is at x -8.
     #[test]
     fn a_figure_whose_head_would_pass_a_wall_stands_back_from_it() {
-        let sim = on_the_trawler();
+        let sim = aboard("trawler");
         let (surfaces, pose) = (sim.surfaces.borrow(), sim.pose());
         let walls = Walls {
             surfaces: &surfaces,

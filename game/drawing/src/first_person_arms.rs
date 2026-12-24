@@ -89,6 +89,7 @@ pub struct FirstPersonArms {
     since: f32,
     deck_up: Vec3,
     wall: Option<Wall>,
+    edge: Option<f32>,
     eye_was: Mat3,
     eye_seen: bool,
     shown_now: bool,
@@ -113,6 +114,7 @@ impl FirstPersonArms {
             since: 0.0,
             deck_up: Vec3::Y,
             wall: None,
+            edge: None,
             eye_was: Mat3::IDENTITY,
             eye_seen: false,
             shown_now: false,
@@ -144,6 +146,11 @@ impl FirstPersonArms {
     /// The wall it walks at, if any: hands at rest come up onto it.
     pub fn feel_wall(&mut self, wall: Option<Wall>) {
         self.wall = wall;
+    }
+
+    /// Climbing over an edge and by no ladder: metres it stands over the floor climbed to.
+    pub fn feel_edge(&mut self, edge: Option<f32>) {
+        self.edge = edge;
     }
 
     /// `alpha` of the way from `then` to `now`; `seconds` since the last frame.
@@ -204,7 +211,10 @@ impl FirstPersonArms {
             let feet = [then, now].map(|entry| field(entry, "pos").as_vec3().y);
             let feet = feet[0] + ((feet[1] - feet[0]) * alpha as f64);
             let top = (field(now, "climb_to").as_vec3().y - feet) as f32 - EYE_HEIGHT;
-            wanted = arm_poses::climbing(top, pitch);
+            wanted = match self.edge {
+                Some(over) => arm_poses::mounting(top + over, pitch),
+                None => arm_poses::climbing(top, pitch),
+            };
         }
         if let (ArmMove::Press, Some((toward, away))) = (arm_move, wall) {
             wanted = arm_poses::pressing(toward, away, pitch);
@@ -626,6 +636,29 @@ mod tests {
         let back = Quat::from_rotation_x(-0.5) * up.left_hand;
         assert!((back - level.left_hand).length() < 1e-5, "{back}");
         assert!(up.left_hand.y < level.left_hand.y);
+    }
+
+    #[test]
+    fn hands_climbing_over_an_edge_go_up_to_it_and_stay_on_it() {
+        let level = glam::Vec2::X;
+        let mut last = arm_poses::mounting(1.0, level);
+        for rise in 1..150 {
+            let top = 1.0 - (rise as f32 * 0.01);
+            let pose = arm_poses::mounting(top, level);
+            for (hand, before) in [
+                (pose.left_hand, last.left_hand),
+                (pose.right_hand, last.right_hand),
+            ] {
+                assert!((hand - before).length() < 0.03, "a jump at {top}: {hand}");
+                // On it from where it is in reach to where it leaves the picture.
+                if (-0.4..=0.1).contains(&top) {
+                    assert!((hand.y - top - 0.06).abs() < 1e-4, "{hand} at {top}");
+                }
+                assert!(top < 0.24 || hand.y <= 0.12, "{hand} at {top}");
+            }
+            last = pose;
+        }
+        assert!(last.left_palm.y < -0.9, "palms down on it");
     }
 
     #[test]

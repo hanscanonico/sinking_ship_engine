@@ -214,6 +214,36 @@ fn on_rungs(top: f32, odd: f32) -> (f32, f32) {
     (wrist.max(LEFT_BEHIND), 1.0 - (0.7 * open))
 }
 
+/// Metres over the eye hands lie flat under an edge out of reach, and over which they close.
+const FLAT_AT: f32 = 0.12;
+const CLOSES: f32 = 0.12;
+/// Metres a wrist stands over the edge its palm is on.
+const OVER_EDGE: f32 = 0.06;
+
+/// Both hands up a side to its edge `top` metres over the eye, then on it as the eye goes by.
+pub(crate) fn mounting(top: f32, pitch: Vec2) -> ArmPose {
+    let on = 1.0 - ((top - FLAT_AT) / CLOSES).clamp(0.0, 1.0);
+    let hand = |x: f32, below: f32| {
+        let wrist = top.min(FLAT_AT) + (OVER_EDGE * on) - (below * (1.0 - on));
+        pitched(Vec3::new(x, wrist.max(LEFT_BEHIND), RUNGS_AHEAD), pitch)
+    };
+    // Up her side, then over the edge: fingers ahead, palms down on it.
+    let fingers = Vec3::new(0.0, 1.0 - on, 0.15 + on);
+    let palm = Vec3::new(0.0, -on, 1.0 - on);
+    ArmPose {
+        left_hand: hand(-0.16, 0.1),
+        right_hand: hand(0.17, 0.02),
+        left_fingers: pitched(fingers + Vec3::new(0.12, 0.0, 0.0), pitch),
+        right_fingers: pitched(fingers - Vec3::new(0.08, 0.0, 0.0), pitch),
+        left_palm: pitched(palm, pitch),
+        right_palm: pitched(palm, pitch),
+        left_fist: 0.1 + (0.25 * on),
+        right_fist: 0.1 + (0.25 * on),
+        spread: 0.25,
+    }
+    .normalized()
+}
+
 /// Metres a wrist stays off the wall its palm is on, and how near and far one is drawn.
 const PALM: f32 = 0.05;
 const PRESSED: std::ops::RangeInclusive<f32> = 0.2..=0.46;
