@@ -282,6 +282,9 @@ fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
     if piece.kind == FurnitureKind::BarCounter {
         return away_from_its_bottles(middle, across, pieces);
     }
+    if piece.kind == FurnitureKind::GrandPiano {
+        return toward_its_stool(middle, Vec2::new(across.y, across.x), pieces);
+    }
     let seat = [
         FurnitureKind::Settee,
         FurnitureKind::Armchair,
@@ -317,7 +320,7 @@ fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
         let faced = if barbers {
             other.kind == FurnitureKind::WashBasin
         } else {
-            is_table(other.kind)
+            is_table(other.kind) || (piece.kind == FurnitureKind::Chair && other.kind.played())
         };
         if !faced {
             continue;
@@ -383,6 +386,18 @@ fn away_from_its_bottles(middle: Vec2, across: Vec2, pieces: &[Piece]) -> Vec2 {
     match nearest {
         Some(rack) if across.dot(rack) > 0.0 => -across,
         _ => across,
+    }
+}
+
+/// A grand piano's keys are at the end its nearest chair is off, one or other way `along` it.
+fn toward_its_stool(middle: Vec2, along: Vec2, pieces: &[Piece]) -> Vec2 {
+    let chairs = pieces.iter().filter(|p| p.kind == FurnitureKind::Chair);
+    let nearest = chairs
+        .map(|chair| chair.blocker.area.get_center() - middle)
+        .min_by(|a, b| a.length().total_cmp(&b.length()));
+    match nearest {
+        Some(chair) if along.dot(chair) < 0.0 => -along,
+        _ => along,
     }
 }
 

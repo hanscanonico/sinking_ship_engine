@@ -242,26 +242,26 @@ mod tests {
     }
 
     #[test]
-    fn her_hanging_lamps_are_her_globes_and_her_chandeliers() {
+    fn her_hanging_lamps_are_her_globes_and_her_halls_own() {
         let kit = crate::kit::tests::kit();
         for name in crate::her_lights::tests::FLEET {
             let layout = Arc::clone(&bots::config(name, 1, 4).ship);
             let lamps = Lamps::new(&layout);
             let gathered =
                 crate::fitted::gather_ship(&layout, kit, None, drawing::ship_fittings::in_turn);
-            let hung = lamp_hang::pendants(lamps.planned(), &gathered.chandeliers);
-            let chandeliers = hung
+            let hung = lamp_hang::pendants(lamps.planned(), &gathered.hall_lamps);
+            let halls = hung
                 .iter()
-                .filter(|p| matches!(p.fitting, lamp_hang::Fitting::Chandelier(_)))
+                .filter(|p| p.fitting != lamp_hang::Fitting::Globe)
                 .count();
             let corded = hung.iter().filter(|p| p.cord > 0.0).count();
             println!(
-                "{name}: {} lamps, {} hang: {} globes ({corded} on cords), {chandeliers} chandeliers",
+                "{name}: {} lamps, {} hang: {} globes ({corded} on cords), {halls} halls' own",
                 lamps.count(),
                 hung.len(),
-                hung.len() - chandeliers,
+                hung.len() - halls,
             );
-            assert_eq!(chandeliers, gathered.chandeliers.len());
+            assert_eq!(halls, gathered.hall_lamps.len());
             assert!(
                 hung.iter().all(|p| p.lamp.is_some()),
                 "{name}: each the fitting of a lamp of hers"

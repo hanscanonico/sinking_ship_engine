@@ -660,7 +660,7 @@ fn sew_fittings(
     let mut gpu = kit::KitGpu::new(r, kit);
     gpu.made = levels;
     let fitted = fitted::upload(r, &mut gpu, kit, gathered);
-    let hanging = lights.hanging(r, &mut gpu, kit, &gathered.chandeliers, &gathered.flames);
+    let hanging = lights.hanging(r, &mut gpu, kit, &gathered.hall_lamps, &gathered.flames);
     log::info!(
         "fittings: {} meshes, {} sets apart, {} items swinging, {} lamps hanging, uploaded in {:?}",
         gpu.meshes(),

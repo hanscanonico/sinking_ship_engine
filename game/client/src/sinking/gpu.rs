@@ -96,7 +96,7 @@ pub struct SinkingGpu {
     ring: Parts,
     bonuses: Vec<LooseLook>,
     bonus_meshes: Vec<MeshHandle>,
-    /// In `loose_view::MODELLED`'s order.
+    /// In `loose_view::LOOKS`' order.
     props: Vec<LooseLook>,
     prop_meshes: Vec<MeshHandle>,
     /// A watertight door's leaf: a unit box (Unity's StructureView; the kit has no sliding leaf).
@@ -730,22 +730,21 @@ fn bonus_looks(
     (looks, meshes)
 }
 
-/// `loose_view::MODELLED`'s parts in their finishes; a part the kit has not is not drawn.
+/// `loose_view::LOOKS`' parts in their finishes; a part the kit has not is not drawn.
 fn prop_looks(r: &mut Renderer, finishes: Option<&Finishes>) -> (Vec<LooseLook>, Vec<MeshHandle>) {
     let mut meshes = Vec::new();
-    let looks = drawing::loose_view::MODELLED
+    let looks = drawing::loose_view::LOOKS
         .iter()
-        .map(|&(kind, name)| {
-            let found = finishes.and_then(|f| Some((f, f.kit.at(f.kit.part(name)?))));
+        .map(|look| {
+            let found = finishes.and_then(|f| Some((f, f.kit.at(f.kit.part(look.part)?))));
             let Some((finishes, part)) = found else {
-                log::warn!("sinking: no {name} in the kit, no {kind} drawn");
+                log::warn!("sinking: no {} in the kit to draw", look.part);
                 return LooseLook {
                     parts: Vec::new(),
                     fit: Mat4::IDENTITY,
                 };
             };
-            let (table, laid) = drawing::loose_view::TABLE_LAID;
-            let laid = (finishes.kit.part(laid)).filter(|_| kind == table);
+            let laid = look.laid.and_then(|laid| finishes.kit.part(laid));
             let parts: Parts = (part.pieces.iter())
                 .chain(laid.into_iter().flat_map(|at| &finishes.kit.at(at).pieces))
                 .map(|piece| {

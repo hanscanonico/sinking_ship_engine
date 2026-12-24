@@ -19,15 +19,29 @@ pub const DECK_LAMP_NITS: f32 = 2500.0;
 /// A dome's milk glass, the lamps over it lit.
 pub const DOME_NITS: f32 = 60.0;
 
+/// Stained glass, the lamps behind it lit: the smoking room's glowed after dark.
+pub const STAINED_NITS: f32 = 45.0;
+
+/// A small lamp's silk shade, its bulb lit under it.
+pub const SHADE_NITS: f32 = 70.0;
+
 /// Glow lit (linear RGB, nits); emission is `ports_lit` times it.
-pub fn with_her_ports() -> [(Finish, Vec3); 4] {
+pub fn with_her_ports() -> [(Finish, Vec3); 8] {
     let port = photometry::port_glow();
     let filament = photometry::lamp_colour();
+    let stained = |tint: Vec3| filament * tint * STAINED_NITS;
     [
         (Finish::Curtained, port * CURTAINED_GLOW),
         (Finish::Blind, port * BLIND_GLOW),
         (Finish::DeckLamp, filament * DECK_LAMP_NITS),
         (Finish::Milk, filament * DOME_NITS),
+        (Finish::PaleGlass, stained(Vec3::new(1.0, 0.86, 0.58))),
+        (Finish::AmberGlass, stained(Vec3::new(1.0, 0.36, 0.06))),
+        (Finish::SeaGlass, stained(Vec3::new(0.10, 0.42, 0.52))),
+        (
+            Finish::RoseSilk,
+            filament * Vec3::new(1.0, 0.42, 0.4) * SHADE_NITS,
+        ),
     ]
 }
 
@@ -101,7 +115,8 @@ mod tests {
     #[test]
     fn what_glows_behind_her_ports_is_dark_by_day_and_warm_lit() {
         for (finish, glow) in with_her_ports() {
-            assert!(glow.x > glow.z && glow.z > 0.0, "{finish:?}");
+            assert!(glow.min_element() > 0.0, "{finish:?}");
+            assert_eq!(glow.x > glow.z, finish != Finish::SeaGlass, "{finish:?}");
         }
         let mut ports = Ports::new(
             [

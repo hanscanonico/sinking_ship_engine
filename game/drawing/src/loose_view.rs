@@ -1,6 +1,7 @@
 //! Her lifebuoys, loose furniture, cargo and bonuses, placed from two snapshots; decides nothing.
 
 use crate::fittings::{stand_scaled, way};
+use crate::public_fittings::{style_of, Style};
 use crate::{rails, ship_drawing};
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use sim::bonus_kind::BonusKind;
@@ -176,15 +177,37 @@ pub fn rings(
     placed
 }
 
-/// A loose prop's kind in her data, and the part of `props.glb` it is drawn as.
-pub const MODELLED: [(&str, &str); 3] = [
-    ("cargo", "cargo_crate"),
-    ("dining_table", "dining_table"),
-    ("dining_chair", "dining_chair"),
-];
+pub const TABLE: &str = "dining_table";
+pub const CHAIR: &str = "dining_chair";
 
-/// What stands on every dining table, in its part's own space (tools/models/saloon.py).
-pub const TABLE_LAID: (&str, &str) = ("dining_table", "table_laid");
+/// How a loose prop of a kind is drawn: a part of the kit, and what is laid in that part's space.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PropLook {
+    pub kind: &'static str,
+    pub part: &'static str,
+    pub laid: Option<&'static str>,
+}
+
+const fn look(kind: &'static str, part: &'static str, laid: Option<&'static str>) -> PropLook {
+    PropLook { kind, part, laid }
+}
+
+/// A kind's first is its look all over her; the restaurant's tables have their own.
+pub const LOOKS: [PropLook; 5] = [
+    look("cargo", "cargo_crate", None),
+    look(TABLE, "dining_table", Some("table_laid")),
+    look(CHAIR, "dining_chair", None),
+    look(TABLE, "dining_table", Some("covers_two")),
+    look(TABLE, "dining_table", Some("covers_four")),
+];
+const COVERS_TWO: usize = 3;
+const COVERS_FOUR: usize = 4;
+
+/// Nearer than this to a table's middle, a chair is drawn up to it.
+const DRAWN_UP: f64 = 1.0;
+
+/// How far its room's floor may be from a prop's foot.
+const OFF_FLOOR: f64 = 0.35;
 
 /// Share of a prop's radius to a side: a square within its circle.
 const PROP_SIDE: f64 = 0.85;
@@ -196,8 +219,26 @@ const DRIFT_TURN: f64 = 0.3;
 const AFLOAT_LEAN: f64 = 0.45;
 const LEANS_IN: f64 = 0.8;
 
-pub fn modelled(kind: &str) -> Option<usize> {
-    MODELLED.iter().position(|&(named, _)| named == kind)
+/// Each loose prop's place in LOOKS, in her data's order; None for what is not drawn here.
+pub fn looks_of(layout: &ShipLayout) -> Vec<Option<usize>> {
+    let in_restaurant = |prop: &ShipProp| {
+        let room = usize::try_from(layout.room_at(prop.pos, OFF_FLOOR)).ok();
+        room.is_some_and(|room| style_of(&layout.rooms[room]) == Style::Restaurant)
+    };
+    let drawn_up = |table: &ShipProp| {
+        let near = |prop: &&ShipProp| prop.pos.distance_to(table.pos) < DRAWN_UP;
+        let chairs = layout.props.iter().filter(|prop| prop.kind == CHAIR);
+        chairs.filter(near).count()
+    };
+    let look_of = |prop: &ShipProp| {
+        let look = LOOKS.iter().position(|look| look.kind == prop.kind)?;
+        Some(match prop.kind.as_str() {
+            TABLE if in_restaurant(prop) && drawn_up(prop) > 2 => COVERS_FOUR,
+            TABLE if in_restaurant(prop) => COVERS_TWO,
+            _ => look,
+        })
+    };
+    layout.props.iter().map(look_of).collect()
 }
 
 /// Ticks a struck prop is drawn going over in (ADR 0302).

@@ -202,7 +202,7 @@ fn every_named_piece_is_drawn() {
     }
 }
 
-/// ADR 0265 and 0412: her cafés' and her private promenades', once the lounge's red armchairs.
+/// ADR 0265 and 0412: her café's and her private promenades', once the lounge's red armchairs.
 #[test]
 fn a_cafes_armchairs_are_wicker_and_a_private_promenades_and_no_other_rooms() {
     use drawing::furniture_fittings::{self, WICKER_CHAIR};
@@ -214,7 +214,7 @@ fn a_cafes_armchairs_are_wicker_and_a_private_promenades_and_no_other_rooms() {
             continue;
         }
         let named = placed.piece.room.name.to_lowercase();
-        let cafe = named.contains("café") || named.contains("private promenade");
+        let cafe = named.contains("café parisien") || named.contains("private promenade");
         assert_eq!(
             placed.part == WICKER_CHAIR,
             cafe,

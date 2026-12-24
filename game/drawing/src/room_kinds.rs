@@ -220,6 +220,8 @@ pub enum Says {
     Hospital,
     Jars,
     Carpenter,
+    Sitting,
+    PalmCourt,
 }
 
 impl Says {
@@ -334,6 +336,8 @@ impl Says {
             Says::Drink => &["champagne", "mineral water", "wine", "spirit"],
             Says::Hospital => &["hospital"],
             Says::Carpenter => &["carpenter's shop"],
+            Says::Sitting => &["sitting room"],
+            Says::PalmCourt => &["palm court"],
             // Food, physic or a photographer's bottles: what a shelf of jars belongs to.
             Says::Jars => &[
                 "pantry",

@@ -63,8 +63,8 @@ SHOTS = [
     ),
     (
         "titanic-smoking",
-        ["--ship", "titanic", "--ticks", "200", "--room", "smoking"],
-        "the smoking room: panelling, lamps",
+        ["--ship", "titanic", "--ticks", "200", "--eye", "-46.5,7.12,-8.6,-62,6.4,0"],
+        "the first-class smoking room: leather, stained glass, its hearth far off",
     ),
     (
         "titanic-dining",

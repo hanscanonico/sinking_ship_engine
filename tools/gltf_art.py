@@ -74,7 +74,7 @@ WEAR_NEUTRAL_CELL = (0, 0, 512)
 # of fine carving, so their hollows lie between corners a few millimetres apart.
 WEAR_RAMP = (128, 128, 256)
 WEAR_RAMP_INSET = 8
-WEAR_BY_CORNER = frozenset(("staircase", "workrooms"))
+WEAR_BY_CORNER = frozenset(("salons", "staircase", "workrooms"))
 
 
 def wear_cell(model):
@@ -273,6 +273,14 @@ MODEL_FINISHES = {
     # And her grand staircases' (ADR 0404): their steps' linoleum, the bronze boy.
     "Lino": paint((0.81, 0.765, 0.68), 0.5, "none"),
     "Bronze": dict(paint((0.485, 0.374, 0.26), 0.62, "none"), metal=0.6),
+    # And her halls' figured cloth (tools/weave_brocade.py).
+    "Brocade": surface("brocade", 0.46, (1.0, 1.0, 1.0), 1.0, 0.0, "none"),
+    # And the smoking room's stained glass, lit by the day or the lamps behind it (kit.rs).
+    "PaleGlass": paint((0.735, 0.695, 0.585), 0.8, "none"),
+    "AmberGlass": paint((0.68, 0.45, 0.19), 0.8, "none"),
+    "SeaGlass": paint((0.25, 0.47, 0.505), 0.8, "none"),
+    # And her restaurant's lamp shades, lit as they are.
+    "RoseSilk": paint((0.86, 0.6, 0.54), 0.25, "none"),
     "Tread": surface("hold_planks", 0.9, (0.85, 0.8, 0.75), 1.0, 0.0, "Tread"),
     "Dark": paint((0.012, 0.016, 0.02), 0.96, "Pane"),
     "Plate": surface("chequer_plate", 0.5, (0.75, 0.75, 0.75), 1.0, 0.6, "EngineFloor"),
@@ -323,6 +331,16 @@ MODEL_FINISHES = {
         set="paintings",
         colour=(1.0, 1.0, 1.0),
         smooth=0.2,
+        metal=0.0,
+        clamp=True,
+        unity="none",
+        lost=[],
+    ),
+    # Our own (tools/weave_tapestry.py): the reception room's, laid once over its mesh's UVs.
+    "Tapestry": dict(
+        set="tapestry",
+        colour=(1.0, 1.0, 1.0),
+        smooth=0.05,
         metal=0.0,
         clamp=True,
         unity="none",

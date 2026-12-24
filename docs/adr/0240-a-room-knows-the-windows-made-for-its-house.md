@@ -1,6 +1,6 @@
 # 0240 — A room knows the windows made for its house
 
-Status: accepted (2026-12-19)
+Status: accepted (2026-12-19); revised by 0428 (windows set room by room)
 
 Summary: A room knows the windows made for its house: the windows made where her data sets no light (`house_trim::house_windows`, one list read by `PortFittings` and by `wall_dresser::glass`) are glass to the families that dress a room's walls, so nothing is hung across them and a cabin curtains them (the Titanic: 221 more windows curtained, some 60 parts that stood across one set elsewhere or left out; her purser's racks hung across his window)
 

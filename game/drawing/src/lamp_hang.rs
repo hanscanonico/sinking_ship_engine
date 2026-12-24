@@ -2,8 +2,10 @@
 
 use crate::axes;
 use crate::grand_stair::Flame;
+use crate::hall_suites::HallLamp;
 use crate::lamp_places::GLOBE_DROP;
 use crate::lamp_swing::LampSwing;
+use crate::public_fittings::CHANDELIER;
 use crate::rig_fittings;
 use crate::ship_lamps::Lamp;
 use glam::{Mat4, Quat, Vec3};
@@ -32,7 +34,7 @@ pub enum Fitting {
     Chandelier(Mat4),
     /// On a wall or flat to a deckhead: it does not swing.
     Caged(Mat4),
-    /// The part that burns on a grand staircase's pier: nor does it.
+    /// A part that burns on a grand staircase's pier or close under a hall's deckhead: nor does it.
     Burning(&'static str, Mat4),
 }
 
@@ -117,11 +119,25 @@ pub fn chandelier(place: Mat4, lamp: Option<usize>) -> Pendant {
     }
 }
 
-/// The chandeliers, each with the first lamp at its mount, then the other globes.
-pub fn pendants(lamps: &[Lamp], chandeliers: &[Mat4]) -> Vec<Pendant> {
+/// A hall's lamp (`hall_suites`): its chandelier swings, what is close under its deckhead does not.
+fn of_a_hall(kind: &HallLamp, place: Mat4, lamp: Option<usize>) -> Pendant {
+    let hung = chandelier(place, lamp);
+    if kind.part == CHANDELIER {
+        return hung;
+    }
+    Pendant {
+        fitting: Fitting::Burning(kind.part, place),
+        light: hung.pivot - Vec3::Y * kind.light as f32,
+        length: 0.0,
+        ..hung
+    }
+}
+
+/// Her halls' lamps, each with the first lamp planned at its mount, then the other globes.
+pub fn pendants(lamps: &[Lamp], halls: &[(&'static HallLamp, Mat4)]) -> Vec<Pendant> {
     let mut taken = vec![false; lamps.len()];
     let mut out = Vec::new();
-    for &place in chandeliers {
+    for &(kind, place) in halls {
         let at = place.w_axis.truncate();
         let lamp = lamps.iter().enumerate().position(|(index, lamp)| {
             !taken[index]
@@ -131,7 +147,7 @@ pub fn pendants(lamps: &[Lamp], chandeliers: &[Mat4]) -> Vec<Pendant> {
         if let Some(index) = lamp {
             taken[index] = true;
         }
-        out.push(chandelier(place, lamp));
+        out.push(of_a_hall(kind, place, lamp));
     }
     for (index, lamp) in lamps.iter().enumerate() {
         if !taken[index] {
@@ -215,6 +231,7 @@ impl Pendant {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hall_suites;
     use crate::lamp_places::Hung;
     use crate::maths::GRAVITY;
     use crate::ship_lamps::RoomBox;
@@ -289,13 +306,25 @@ mod tests {
     fn a_chandelier_is_the_fitting_of_the_lamp_at_its_mount() {
         let lamps = [cabin(2.7), cabin(3.0)];
         let place = Mat4::from_translation(Vec3::new(4.0, 3.0, 1.0));
-        let hung = pendants(&lamps, &[place]);
+        let hung = pendants(&lamps, &[(&hall_suites::ELECTROLIER, place)]);
         assert_eq!(hung.len(), 2, "the chandelier and the other globe");
         assert_eq!(hung[0].lamp, Some(1));
         assert_eq!(hung[0].fitting, Fitting::Chandelier(place));
         assert!((hung[0].light - Vec3::new(4.0, 2.8, 1.0)).length() < 1e-5);
         assert_eq!(hung[1].lamp, Some(0));
         assert_eq!(hung[1].fitting, Fitting::Globe);
+    }
+
+    #[test]
+    fn a_bowl_close_under_its_deckhead_is_lit_there_and_never_swings() {
+        let lamps = [cabin(3.0)];
+        let place = Mat4::from_translation(Vec3::new(4.0, 3.0, 1.0));
+        let hung = pendants(&lamps, &[(&hall_suites::BOWL, place)]);
+        assert_eq!(hung.len(), 1);
+        assert_eq!(hung[0].lamp, Some(0));
+        assert!(!hung[0].swings() && hung[0].cord().is_none());
+        let under = hung[0].pivot.y - hung[0].light.y;
+        assert!((under - hall_suites::BOWL.light as f32).abs() < 1e-5);
     }
 
     #[test]

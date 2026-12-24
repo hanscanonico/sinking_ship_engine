@@ -1,6 +1,7 @@
 //! Fittings on a surface, no hole cut; a house's face with no light gets windows (ADR 0038).
 
 use crate::axes;
+use crate::casements::Hung;
 use crate::fittings::{cross, stand_scaled, Coats, Fittings, Pane};
 use crate::house_trim;
 use crate::hull_shape::HullShape;
@@ -17,7 +18,7 @@ use sim::vec3::Vec3;
 pub use crate::house_trim::ports;
 
 pub const OUTER: &str = "porthole_outer";
-pub(crate) const INNER: &str = "porthole_inner";
+pub const INNER: &str = "porthole_inner";
 pub const WINDOW: &str = "window_frame";
 
 /// Set over the whole pane at its place (tools/models/ports.py).
@@ -31,6 +32,9 @@ pub const WIDE: f32 = 0.55;
 pub const HIGH: f32 = 0.60;
 /// How far over the inner porthole's middle its deadlight is hooked up.
 pub const DEADLIGHT: f32 = 0.666;
+/// To the middle of the deadlight there, and from that to a frame's it does not cover.
+const HOOKED: f64 = DEADLIGHT as f64 - 0.18;
+const COVERS: f64 = 0.42;
 
 /// Off its surface, so the two are never one face.
 pub(crate) const PROUD: f32 = 0.003;
@@ -68,6 +72,16 @@ pub fn dress(fittings: &mut Fittings) {
     let survey = std::sync::Arc::clone(fittings.survey());
     let shell = survey.shell();
     let cells = CellMap::new(structure.clone());
+    let mut hung = Hung::of(fittings);
+    let others = match shell {
+        Some(_) => traced_lights::others(layout),
+        None => Vec::new(),
+    };
+    let hers = house_trim::PortLights::new(layout);
+    let hers = hers.across(2).iter().copied();
+    let lights: Vec<Vec3> = hers
+        .chain(others.iter().map(|light| light.centre))
+        .collect();
     for opening in &structure.openings {
         let porthole = opening.kind == OpeningKind::Porthole;
         if !porthole && opening.kind != OpeningKind::Window {
@@ -89,27 +103,28 @@ pub fn dress(fittings: &mut Fittings) {
                 Some(shell)
                     if porthole && along_x && port.joins.iter().any(|j| j == ShipOpening::SEA) =>
                 {
-                    on_her_side(fittings, shell, &cells, port, wall);
+                    on_her_side(fittings, &mut hung, shell, &cells, &lights, port, wall);
                 }
                 _ => {
                     if let Some(wall) = wall {
-                        on_a_wall(fittings, &cells, port, wall, along_x, porthole);
+                        on_a_wall(fittings, &mut hung, &cells, port, wall, along_x, porthole);
                     }
                 }
             }
         }
     }
     if let Some(shell) = &shell {
-        for light in traced_lights::others(layout) {
-            let wall = wall(layout, &light, true, TRACED_REACH);
-            on_her_side(fittings, shell, &cells, &light, wall);
+        for light in &others {
+            let wall = wall(layout, light, true, TRACED_REACH);
+            on_her_side(fittings, &mut hung, shell, &cells, &lights, light, wall);
         }
     }
-    house_windows(fittings, &cells);
+    house_windows(fittings, &mut hung, &cells);
+    hung.draw(fittings);
 }
 
 /// `house_trim::windows`, ADR 0038.
-fn house_windows(fittings: &mut Fittings, cells: &CellMap) {
+fn house_windows(fittings: &mut Fittings, hung: &mut Hung, cells: &CellMap) {
     let Some(indoors) = fittings.indoors() else {
         return;
     };
@@ -117,6 +132,7 @@ fn house_windows(fittings: &mut Fittings, cells: &CellMap) {
     for (opening, index, along_x) in house_trim::house_windows(layout, &*indoors) {
         on_a_wall(
             fittings,
+            hung,
             cells,
             &opening,
             &layout.blockers[index],
@@ -126,10 +142,33 @@ fn house_windows(fittings: &mut Fittings, cells: &CellMap) {
     }
 }
 
+/// The first way a port's deadlight hooks with no other port under it and no bulkhead across it.
+fn deadlight_way(
+    layout: &ShipLayout,
+    port: &ShipOpening,
+    lights: &[Vec3],
+    ways: [GVec3; 3],
+    z: f64,
+) -> GVec3 {
+    let scale = port.size.x.max(port.size.y) / GLASS as f64;
+    let mut lid = port.copy();
+    let mut clear = |way: &GVec3| {
+        lid.centre = port.centre + axes::to_sim(*way) * (HOOKED * scale);
+        let covered = |light: &Vec3| {
+            let (x, y) = (light.x - lid.centre.x, light.y - lid.centre.y);
+            light.z * z > 0.0 && x.hypot(y) < COVERS * scale
+        };
+        !lights.iter().any(covered) && (*way == ways[0] || !behind_a_bulkhead(layout, &lid, z))
+    };
+    ways.into_iter().find(|way| clear(way)).unwrap_or(ways[0])
+}
+
 fn on_her_side(
     fittings: &mut Fittings,
+    hung: &mut Hung,
     shell: &HullShape,
     cells: &CellMap,
+    lights: &[Vec3],
     opening: &ShipOpening,
     wall: Option<&ShipBlocker>,
 ) {
@@ -186,8 +225,15 @@ fn on_her_side(
     } else if wall.is_some() {
         within = on_shell + inward * inset;
     }
+    let hook = if window {
+        up
+    } else {
+        let aside = cross(inward, up);
+        let z = side as f64 * breadth;
+        deadlight_way(fittings.layout(), opening, lights, [up, aside, -aside], z)
+    };
     // Where her side bows in over a port, the deadlight hooked up there stays inside her.
-    let hooked = axes::to_sim(within + up * DEADLIGHT * scale);
+    let hooked = axes::to_sim(within + hook * DEADLIGHT * scale);
     let out = (hooked.z.abs() - shell.breadth(hooked.x, hooked.y, side)) as f32;
     if !window && out > 0.0 {
         within += inward * (out + inset);
@@ -196,29 +242,32 @@ fn on_her_side(
         && fittings.inside(within + inward * 0.1)
         && !behind_a_bulkhead(fittings.layout(), opening, side as f64 * breadth)
     {
-        let inner = stand_scaled(
-            within + inward * PROUD,
-            cross(inward, up),
-            inward,
-            up,
-            sized,
-        );
-        fittings.add_coated(
-            inner_part,
-            inner,
-            true,
-            Coats {
-                glazed: Some(Finish::Daylight),
-                ..Coats::default()
-            },
-        );
-        fittings.daylit.push(Pane {
-            at: within + inward * PROUD,
-            inward,
-            wide: if window { wide } else { GLASS * scale },
-            high: if window { high } else { GLASS * scale },
-        });
-        broken(fittings, opening, INNER_BROKEN, inner, true);
+        let day = Some(Finish::Daylight);
+        if !hung.takes(opening, axes::to_sim(within), axes::to_sim(inward), day) {
+            let inner = stand_scaled(
+                within + inward * PROUD,
+                cross(inward, hook),
+                inward,
+                hook,
+                sized,
+            );
+            fittings.add_coated(
+                inner_part,
+                inner,
+                true,
+                Coats {
+                    glazed: day,
+                    ..Coats::default()
+                },
+            );
+            fittings.daylit.push(Pane {
+                at: within + inward * PROUD,
+                inward,
+                wide: if window { wide } else { GLASS * scale },
+                high: if window { high } else { GLASS * scale },
+            });
+            broken(fittings, opening, INNER_BROKEN, inner, true);
+        }
         lit(
             fittings,
             cells,
@@ -232,6 +281,7 @@ fn on_her_side(
 
 fn on_a_wall(
     fittings: &mut Fittings,
+    hung: &mut Hung,
     cells: &CellMap,
     opening: &ShipOpening,
     wall: &ShipBlocker,
@@ -273,6 +323,13 @@ fn on_a_wall(
         // From the open air with a room beyond, it glows as that room is lit.
         let lamplit = !inside && indoors[1 - which];
         let room = face(opening, wall, along_x, 1 - which, 0.2);
+        let coats = Coats {
+            glazed,
+            ..Coats::default()
+        };
+        if inside && hung.takes(opening, on, looks, glazed) {
+            continue;
+        }
         if glazed.is_some() {
             let glass = if porthole { wide.max(high) } else { 0.0 };
             fittings.daylit.push(Pane {
@@ -282,10 +339,6 @@ fn on_a_wall(
                 high: if porthole { glass } else { high },
             });
         }
-        let coats = Coats {
-            glazed,
-            ..Coats::default()
-        };
         if !porthole {
             let frame = stand_scaled(
                 at,
@@ -349,7 +402,7 @@ fn face(opening: &ShipOpening, wall: &ShipBlocker, along_x: bool, which: usize, 
 }
 
 /// Set down apart under its opening's name, for BrokenGlass.
-fn broken(
+pub(crate) fn broken(
     fittings: &mut Fittings,
     opening: &ShipOpening,
     part: &'static str,

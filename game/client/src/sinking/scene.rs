@@ -105,7 +105,7 @@ pub struct Frame {
     pub flotsam: Vec<(Piece, Mat4)>,
     /// Inside one of her cells: drawn indoors, the sea kept off it.
     pub rings: Vec<(Mat4, bool)>,
-    /// Loose furniture and cargo: a unit box's matrix, its `loose_view::MODELLED`, if in a cell.
+    /// Loose furniture and cargo: a unit box's matrix, its `loose_view::LOOKS`, if in a cell.
     pub props: Vec<(Mat4, usize, bool)>,
     /// Matrix at its foot, its kind, and whether inside one of her cells.
     pub bonuses: Vec<(Mat4, usize, bool)>,
@@ -141,6 +141,8 @@ pub struct SinkingScene {
     wrecks: Vec<DeckWreck>,
     fires: FurnaceFires,
     lit_fires: Vec<(bool, f32)>,
+    /// `loose_view::looks_of` her layout; none before the first frame.
+    looks: Vec<Option<usize>>,
     rested: Vec<Option<Rested>>,
     hands: struck_hand::Hands,
     runnels_on: Option<i32>,
@@ -166,6 +168,7 @@ impl SinkingScene {
             wrecks: Vec::new(),
             fires: FurnaceFires::new(Vec::new()),
             lit_fires: Vec::new(),
+            looks: Vec::new(),
             rested: Vec::new(),
             hands: struck_hand::Hands::default(),
             runnels_on: None,
@@ -391,15 +394,16 @@ impl SinkingScene {
         let layout = &config.ship;
         let time = drawing::loose_view::time_of(&then.snapshot, &now.snapshot, alpha);
         self.rested.resize_with(layout.props.len(), || None);
+        if self.looks.len() != layout.props.len() {
+            self.looks = drawing::loose_view::looks_of(layout);
+        }
         let standing = standing(now);
         let count = self.plan.as_ref().map_or(1, |plan| plan.pieces()).max(1);
         let pieces: Vec<Mat4> = (0..count)
             .map(|piece| piece_matrix(then, now, piece as i32, alpha))
             .collect();
         for (index, prop) in layout.props.iter().enumerate() {
-            let (Some(kind), Some(is)) =
-                (drawing::loose_view::modelled(&prop.kind), are.get(index))
-            else {
+            let (Some(kind), Some(is)) = (self.looks[index], are.get(index)) else {
                 continue;
             };
             let was = were.get(index).unwrap_or(is);

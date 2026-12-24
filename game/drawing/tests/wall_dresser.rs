@@ -79,7 +79,16 @@ fn nothing_under_a_heads_height_stands_out_of_a_wall() {
                     .min(area.end().x - x)
                     .min(z - area.position.y)
                     .min(area.end().y - z);
-                assert!(off <= WALL_FITTING, "{what} stands {off} out");
+                // A funnel's casing stands in the midst of a hall, its faces walls of it as well.
+                let casing = || {
+                    layout.blockers.iter().any(|solid| {
+                        solid.name.is_empty()
+                            && (solid.bottom - room.floor_height).abs() < 0.05
+                            && solid.top - solid.bottom > HEADROOM
+                            && solid.area.grow(TOLERANCE).has_point(Vec2::new(x, z))
+                    })
+                };
+                assert!(off <= WALL_FITTING || casing(), "{what} stands {off} out");
                 assert!(y >= room.floor_height - TOLERANCE, "{what} under its floor");
             }
         }

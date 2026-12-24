@@ -1,5 +1,6 @@
 //! The full walls round her rooms; rooms, blockers and platforms named by layout index.
 
+use crate::furniture_kind::{FurnitureKind, OVERMANTEL};
 use crate::plan_grid::PlanGrid;
 use crate::room_kind::RoomKind;
 use crate::room_kinds;
@@ -25,6 +26,9 @@ pub const HEADROOM: f64 = 1.85;
 
 pub(crate) const DOORWAY: f64 = 0.6;
 pub(crate) const PAST: f64 = 0.3;
+
+/// Of a wall, a shorter stretch than this is a post or a notch in it and not its face.
+const NOTCH: f64 = 0.3;
 
 /// Along a gap, how often it is looked at for a solid past it.
 const FILLED_STEP: f64 = 0.1;
@@ -118,6 +122,65 @@ impl Wall {
             self.to
         }
     }
+}
+
+/// Of a room's side, how far its walls run as thick as each other.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Stretch {
+    from: f64,
+    to: f64,
+    half: f64,
+}
+
+impl Stretch {
+    fn length(&self) -> f64 {
+        self.to - self.from
+    }
+
+    fn as_thick_as(&self, other: &Stretch) -> bool {
+        (self.half - other.half).abs() < SLIVER
+    }
+
+    fn notched_by(&self, other: &Stretch) -> bool {
+        self.length().min(other.length()) < NOTCH
+    }
+}
+
+/// The walls along a side by the thickest at each place, a post or a notch gone with what it is in.
+fn stretches(walls: &[Stretch]) -> Vec<Stretch> {
+    let mut edges: Vec<f64> = walls.iter().flat_map(|wall| [wall.from, wall.to]).collect();
+    edges.sort_by(f64::total_cmp);
+    let between = edges.windows(2).filter_map(|edge| {
+        let (from, to) = (edge[0], edge[1]);
+        let middle = (from + to) * 0.5;
+        let here = walls
+            .iter()
+            .filter(|wall| wall.from <= middle && middle <= wall.to);
+        let half = here.map(|wall| wall.half).reduce(f64::max)?;
+        Some(Stretch { from, to, half })
+    });
+    let even = joined(between, Stretch::as_thick_as);
+    joined(even, |a, b| a.as_thick_as(b) || a.notched_by(b))
+}
+
+/// Stretches end to end made one where `alike` says so, as thick as the longer.
+fn joined(
+    each: impl IntoIterator<Item = Stretch>,
+    alike: impl Fn(&Stretch, &Stretch) -> bool,
+) -> Vec<Stretch> {
+    let mut whole: Vec<Stretch> = Vec::new();
+    for next in each {
+        match whole.last_mut() {
+            Some(last) if next.from - last.to < SLIVER && alike(last, &next) => {
+                if next.length() > last.length() {
+                    last.half = next.half;
+                }
+                last.to = next.to;
+            }
+            _ => whole.push(next),
+        }
+    }
+    whole
 }
 
 /// A copy shares what any copy works out, with a search of its own (`Survey`).
@@ -224,7 +287,7 @@ impl RoomWalls {
                 area.position.y
             };
             let high = if along_x { area.end().x } else { area.end().y };
-            let mut pieces: Vec<(f64, f64, f64)> = Vec::new();
+            let mut pieces = Vec::new();
             for blocker in &walls {
                 let bx = blocker.area;
                 let across_low = if along_x {
@@ -245,26 +308,14 @@ impl RoomWalls {
                     bx.position.y
                 };
                 let to = if along_x { bx.end().x } else { bx.end().y };
-                pieces.push((
-                    from.max(low),
-                    to.min(high),
-                    (across_high - across_low) * 0.5,
-                ));
+                pieces.push(Stretch {
+                    from: from.max(low),
+                    to: to.min(high),
+                    half: (across_high - across_low) * 0.5,
+                });
             }
-            pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
-            let mut merged: Vec<(f64, f64, f64)> = Vec::new();
-            for (from, to, half) in pieces {
-                if to - from < SLIVER {
-                    continue;
-                }
-                match merged.last_mut() {
-                    Some(last) if from <= last.1 + SLIVER => {
-                        *last = (last.0, last.1.max(to), last.2.min(half));
-                    }
-                    _ => merged.push((from, to, half)),
-                }
-            }
-            for (from, to, half) in merged {
+            pieces.retain(|piece| piece.length() >= SLIVER);
+            for Stretch { from, to, half } in stretches(&pieces) {
                 let start = from.max(low + half);
                 let end = to.min(high - half);
                 if end - start > SLIVER {
@@ -281,6 +332,39 @@ impl RoomWalls {
             }
         }
         self.filing.runs[room].get_or_init(|| runs).clone()
+    }
+
+    /// The full height's face first met going aft from `at`: a casing's in the room's midst too.
+    pub(crate) fn faced_aft(&mut self, room: usize, at: Vec2) -> Option<Wall> {
+        let layout = Arc::clone(&self.filing.layout);
+        let of = &layout.rooms[room];
+        let abreast = of.area.position.y..of.area.end().y;
+        if !abreast.contains(&at.y) || at.x < of.area.position.x {
+            return None;
+        }
+        let edge = Vec2::new(of.area.position.x - INSIDE_BY, at.y);
+        let way = Rect2::new(edge, Vec2::ZERO).expand(at);
+        let met = self.near(way).into_iter();
+        let area = met
+            .map(|index| &layout.blockers[index])
+            .filter(|solid| {
+                solid.shape == BlockerShape::Box
+                    && solid.name.is_empty()
+                    && (solid.bottom - of.floor_height).abs() < 0.05
+                    && solid.top - solid.bottom > FULL_WALL
+            })
+            .map(|solid| solid.area)
+            .filter(|area| area.end().x < at.x)
+            .max_by(|a, b| a.end().x.total_cmp(&b.end().x))?;
+        Some(Wall {
+            room,
+            floor: of.floor_height,
+            side: 3,
+            from: area.position.y,
+            to: area.end().y,
+            half: area.size.x * 0.5,
+            line: area.get_center().x,
+        })
     }
 
     /// A doorway wide at least (RoomDressing._gaps).
@@ -526,7 +610,8 @@ impl RoomWalls {
         let layout = Arc::clone(&self.filing.layout);
         for index in self.near(area) {
             let blocker = &layout.blockers[index];
-            if blocker.top <= bottom + SLIVER || blocker.bottom >= top - SLIVER || but(blocker) {
+            let past = drawn_top(blocker) <= bottom + SLIVER || blocker.bottom >= top - SLIVER;
+            if past || but(blocker) {
                 continue;
             }
             if blocker.shape == BlockerShape::Box {
@@ -602,6 +687,15 @@ pub fn is_wall(blocker: &ShipBlocker) -> bool {
     blocker.shape == BlockerShape::Box && blocker.area.size.x.min(blocker.area.size.y) <= WALL_MAX
 }
 
+/// A box's own but for a fireplace's, whose overmantel is over it.
+pub(crate) fn drawn_top(blocker: &ShipBlocker) -> f64 {
+    if blocker.name == FurnitureKind::Fireplace.name() {
+        blocker.bottom + OVERMANTEL
+    } else {
+        blocker.top
+    }
+}
+
 /// `ceiling` from what `roofing` found, no lookups: RoomSpace asks it millions of times.
 pub(crate) fn ceiling_among(
     layout: &ShipLayout,
@@ -666,4 +760,41 @@ pub(crate) fn plan_of(blocker: &ShipBlocker) -> Rect2 {
         blocker.centre - Vec2::new(blocker.radius, blocker.radius),
         Vec2::new(blocker.radius * 2.0, blocker.radius * 2.0),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wall(from: f64, to: f64, half: f64) -> Stretch {
+        Stretch { from, to, half }
+    }
+
+    #[test]
+    fn a_stub_inside_a_wall_and_a_notch_in_it_leave_its_face() {
+        let side = [
+            wall(-18.0, -6.15, 0.1),
+            wall(-6.25, -6.0, 0.03),
+            wall(-6.16, 4.79, 0.1),
+            wall(4.66, 4.97, 0.03),
+            wall(4.84, 17.0, 0.1),
+        ];
+        assert_eq!(stretches(&side), [wall(-18.0, 17.0, 0.1)]);
+    }
+
+    #[test]
+    fn a_wall_that_steps_is_a_run_for_each_face_and_a_post_is_none() {
+        let side = [
+            wall(0.0, 3.0, 0.03),
+            wall(1.0, 1.2, 0.1),
+            wall(3.0, 5.0, 0.1),
+            wall(6.0, 7.0, 0.1),
+        ];
+        let faces = [
+            wall(0.0, 3.0, 0.03),
+            wall(3.0, 5.0, 0.1),
+            wall(6.0, 7.0, 0.1),
+        ];
+        assert_eq!(stretches(&side), faces);
+    }
 }

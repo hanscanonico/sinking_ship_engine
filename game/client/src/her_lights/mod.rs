@@ -25,6 +25,7 @@ use drawing::burst_look::Bursting;
 use drawing::eye_fill::EyeFill;
 use drawing::fittings::Pane;
 use drawing::grand_stair::Flame;
+use drawing::hall_suites::HallLamp;
 use glam::{Mat4, Vec3};
 use glow::GlowLine;
 use lamps::Lamps;
@@ -70,10 +71,10 @@ impl Planned {
         r: &mut Renderer,
         gpu: &mut KitGpu,
         kit: &ModelKit,
-        chandeliers: &[Mat4],
+        halls: &[(&'static HallLamp, Mat4)],
         flames: &[Flame],
     ) -> Hanging {
-        Hanging::sew(r, gpu, kit, &self.lamps, chandeliers, flames)
+        Hanging::sew(r, gpu, kit, &self.lamps, halls, flames)
     }
 }
 

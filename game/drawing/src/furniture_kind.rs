@@ -49,10 +49,20 @@ pub enum FurnitureKind {
     Dynamo,
     Pump,
     Tank,
+    /// Its box is as high as its shelf; its overmantel is drawn over it (`OVERMANTEL`).
+    Fireplace,
+    UprightPiano,
+    /// Its keys are at the end of it its stool stands before.
+    GrandPiano,
+    /// On its stand, in its pot; its leaves reach out over its box.
+    Palm,
 }
 
+/// How high over its floor a fireplace's overmantel is drawn: nothing hangs there.
+pub const OVERMANTEL: f64 = 2.44;
+
 impl FurnitureKind {
-    pub const ALL: [FurnitureKind; 41] = [
+    pub const ALL: [FurnitureKind; 45] = [
         FurnitureKind::Table,
         FurnitureKind::CardTable,
         FurnitureKind::WritingDesk,
@@ -94,6 +104,10 @@ impl FurnitureKind {
         FurnitureKind::Dynamo,
         FurnitureKind::Pump,
         FurnitureKind::Tank,
+        FurnitureKind::Fireplace,
+        FurnitureKind::UprightPiano,
+        FurnitureKind::GrandPiano,
+        FurnitureKind::Palm,
     ];
 
     /// `ShipBlocker::name`.
@@ -140,6 +154,10 @@ impl FurnitureKind {
             FurnitureKind::Dynamo => "dynamo",
             FurnitureKind::Pump => "pump",
             FurnitureKind::Tank => "tank",
+            FurnitureKind::Fireplace => "fireplace",
+            FurnitureKind::UprightPiano => "upright_piano",
+            FurnitureKind::GrandPiano => "grand_piano",
+            FurnitureKind::Palm => "palm",
         }
     }
 
@@ -191,6 +209,16 @@ impl FurnitureKind {
                 | FurnitureKind::Dynamo
                 | FurnitureKind::Pump
                 | FurnitureKind::Tank
+                | FurnitureKind::Fireplace
+                | FurnitureKind::UprightPiano
+        )
+    }
+
+    /// Played sitting: its stool faces it.
+    pub fn played(self) -> bool {
+        matches!(
+            self,
+            FurnitureKind::UprightPiano | FurnitureKind::GrandPiano
         )
     }
 }

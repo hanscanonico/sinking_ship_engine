@@ -6,6 +6,7 @@ use crate::kit::{KitGpu, ModelKit, PieceKey};
 use crate::swinging::{Felt, Rolling, HUNG_A_FRAME, NEAR};
 use drawing::far_cull;
 use drawing::grand_stair::Flame;
+use drawing::hall_suites::HallLamp;
 use drawing::hinge_swing::Advance;
 use drawing::lamp_hang::{self, Pendant};
 use drawing::lamp_places::GLOBE_RADIUS;
@@ -85,14 +86,14 @@ impl Hanging {
         gpu: &mut KitGpu,
         kit: &ModelKit,
         lamps: &Lamps,
-        chandeliers: &[Mat4],
+        halls: &[(&'static HallLamp, Mat4)],
         flames: &[Flame],
     ) -> Hanging {
         let globe = kit.part(drawing::lamp_fittings::GLOBE);
         let chandelier = kit.part(drawing::public_fittings::CHANDELIER);
         let caged = kit.part(drawing::lamp_fittings::CAGED);
         let cord = kit.part(lamp_hang::CORD_PART);
-        let mut pendants = lamp_hang::pendants(lamps.planned(), chandeliers);
+        let mut pendants = lamp_hang::pendants(lamps.planned(), halls);
         // Her caged fittings drawn with them, still, their bulbs lit as their lamps are.
         let hung: std::collections::HashSet<usize> =
             pendants.iter().filter_map(|p| p.lamp).collect();
