@@ -2,6 +2,7 @@
 
 use super::bodies::{Bodies, DeckMeshes};
 use super::broken_ice;
+use super::coals::Coals;
 use super::ice_look::pictured;
 use super::scene::Frame;
 use super::water::{self, WaterGpu};
@@ -137,6 +138,7 @@ pub struct SinkingGpu {
     prop_meshes: Vec<MeshHandle>,
     /// A watertight door's leaf: a unit box (Unity's StructureView; the kit has no sliding leaf).
     leaf: Parts,
+    coals: Coals,
     lip: MaterialHandle,
     hole: MaterialHandle,
     blown: MaterialHandle,
@@ -270,8 +272,10 @@ impl SinkingGpu {
             );
             upload(r, &built, &paints)
         };
+        let coals = Coals::new(r, finishes);
         let mut own = vec![tread, deck, white, red, ring_white, ring_band, blown];
         own.extend_from_slice(&bonus_coats);
+        own.extend_from_slice(coals.materials());
         SinkingGpu {
             paints,
             flash,
@@ -284,6 +288,7 @@ impl SinkingGpu {
             props,
             prop_meshes,
             leaf,
+            coals,
             lip,
             hole,
             blown,
@@ -321,6 +326,7 @@ impl SinkingGpu {
         }
         parts(&mut meshes, &self.ring);
         parts(&mut meshes, &self.leaf);
+        meshes.extend(self.coals.take_meshes());
         meshes.append(&mut self.bonus_meshes);
         meshes.append(&mut self.prop_meshes);
         self.props.clear();
@@ -663,14 +669,17 @@ impl SinkingGpu {
             }
         }
 
+        self.coals.items(&frame.fires, out);
         lights.extend(fire_lights(frame));
     }
 }
 
-/// Her fires as spots (FurnaceFires): one out of the mouth, a wash back onto its front.
+/// Spots: one out of each mouth, a wash back onto its front, and a beam where a door is open.
 pub fn fire_lights(frame: &Frame) -> impl Iterator<Item = LocalLight> + '_ {
     use drawing::furnace_fires::*;
+    use drawing::machinery_fittings::FIRED_FRONT;
     frame.fires.iter().flat_map(|fire| {
+        let open = fire.front.filter(|&(_, part)| part == FIRED_FRONT);
         let spot = |outer_deg: f32| {
             let outer = (outer_deg * 0.5).to_radians();
             LightKind::Spot {
@@ -678,6 +687,20 @@ pub fn fire_lights(frame: &Frame) -> impl Iterator<Item = LocalLight> + '_ {
                 outer_cos: outer.cos(),
             }
         };
+        let beam = open.map(|(front, _)| LocalLight {
+            id: crate::her_lights::ids::fire_beam(fire.fire),
+            kind: spot(BEAM_ANGLE),
+            position: fire.mouth,
+            direction: (fire.out - front.y_axis.truncate().normalize_or(Vec3::Y) * BEAM_DOWN)
+                .normalize_or(fire.out),
+            color: COLOUR,
+            intensity: lumens_to_candela(BEAM_LUMENS * fire.level),
+            range: BEAM_RANGE,
+            radius: 0.3,
+            shadow: None,
+            layers: LAYER_INSIDE,
+            bounces: true,
+        });
         [
             LocalLight {
                 id: crate::her_lights::ids::fire(fire.fire, false),
@@ -706,6 +729,8 @@ pub fn fire_lights(frame: &Frame) -> impl Iterator<Item = LocalLight> + '_ {
                 bounces: true,
             },
         ]
+        .into_iter()
+        .chain(beam)
     })
 }
 
