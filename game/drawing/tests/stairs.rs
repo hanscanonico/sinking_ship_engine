@@ -1,6 +1,7 @@
 use crate::common;
 
 use drawing::fittings::{EveryPart, Fittings};
+use drawing::grand_stair::Grand;
 use drawing::mesh_builder::MeshBuilder;
 use drawing::paint::Finish;
 use drawing::ship_drawing::{self, BodyScope, PAINTS};
@@ -377,6 +378,43 @@ fn two_flights_side_by_side_meet_tread_to_tread() {
     }
 }
 
+/// Walled in beneath: one's head in a nook off No. 2 hold, one by her engine room's pumps.
+const SHUT_IN: [(&str, usize); 2] = [("titanic", 84), ("titanic", 113)];
+
+/// Head room under its head for a body's whole width: under less, one is wedged by her walls.
+fn room_beneath(ramp: &ShipRamp) -> bool {
+    let whole = ShipRamp {
+        open: true,
+        ..ramp.clone()
+    };
+    let low = whole.too_low_for(ramp.base() + 1.7).size;
+    let clear = ramp.area.size - low;
+    clear.x.max(clear.y) >= 0.79
+}
+
+/// Drawn as treads on stringers, a stair is `open` in her data; a grand one, a climbing deck not.
+#[test]
+fn a_stair_is_open_beneath_where_it_is_drawn_so() {
+    let mut wrong = Vec::new();
+    for name in common::FLEET {
+        let layout = common::ship(name);
+        let grand = Grand::of(&layout);
+        let drawn: Vec<usize> = (0..layout.ramps.len())
+            .filter(|&index| StairSteps::of(&layout.ramps[index]).is_some() && !grand.ramp(index))
+            .filter(|&index| {
+                !SHUT_IN.contains(&(name, index)) && room_beneath(&layout.ramps[index])
+            })
+            .collect();
+        let told: Vec<usize> = (0..layout.ramps.len())
+            .filter(|&index| layout.ramps[index].open)
+            .collect();
+        if drawn != told {
+            wrong.push(format!("{name}: open {drawn:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 #[test]
 fn what_of_a_stair_lies_between_two_heights_is_cut_from_its_plan() {
     let up = ShipRamp {
@@ -384,7 +422,7 @@ fn what_of_a_stair_lies_between_two_heights_is_cut_from_its_plan() {
         axis: RampAxis::X,
         start_height: 0.0,
         end_height: 4.0,
-        fitted: false,
+        ..ShipRamp::default()
     };
     let part = plan_between(&up, 1.0, 2.0).expect("part of it");
     assert_eq!(part, Rect2::from_xywh(12.0, 0.0, 2.0, 1.0));

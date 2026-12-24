@@ -89,6 +89,7 @@ pub struct FirstPersonArms {
     since: f32,
     deck_up: Vec3,
     wall: Option<Wall>,
+    edge: Option<f32>,
     eye_was: Mat3,
     eye_seen: bool,
     shown_now: bool,
@@ -113,6 +114,7 @@ impl FirstPersonArms {
             since: 0.0,
             deck_up: Vec3::Y,
             wall: None,
+            edge: None,
             eye_was: Mat3::IDENTITY,
             eye_seen: false,
             shown_now: false,
@@ -146,6 +148,11 @@ impl FirstPersonArms {
         self.wall = wall;
     }
 
+    /// Climbing over an edge and by no ladder: metres it stands over the floor climbed to.
+    pub fn feel_edge(&mut self, edge: Option<f32>) {
+        self.edge = edge;
+    }
+
     /// `alpha` of the way from `then` to `now`; `seconds` since the last frame.
     pub fn show(
         &mut self,
@@ -170,7 +177,7 @@ impl FirstPersonArms {
             .wall
             .and_then(|wall| Some((wall.ahead(eye)?, wall.away)));
         let arm_move = match (arm_poses::of(now), wall) {
-            (ArmMove::AtRest, Some(_)) => ArmMove::Press,
+            (ArmMove::AtRest | ArmMove::Swim, Some(_)) => ArmMove::Press,
             (arm_move, _) => arm_move,
         };
         let stroke = if speed >= figure_moves::SWIM_FROM as f32 {
@@ -204,7 +211,10 @@ impl FirstPersonArms {
             let feet = [then, now].map(|entry| field(entry, "pos").as_vec3().y);
             let feet = feet[0] + ((feet[1] - feet[0]) * alpha as f64);
             let top = (field(now, "climb_to").as_vec3().y - feet) as f32 - EYE_HEIGHT;
-            wanted = arm_poses::climbing(top, pitch);
+            wanted = match self.edge {
+                Some(over) => arm_poses::mounting(top + over, pitch),
+                None => arm_poses::climbing(top, pitch),
+            };
         }
         if let (ArmMove::Press, Some((toward, away))) = (arm_move, wall) {
             wanted = arm_poses::pressing(toward, away, pitch);
@@ -629,6 +639,29 @@ mod tests {
     }
 
     #[test]
+    fn hands_climbing_over_an_edge_go_up_to_it_and_stay_on_it() {
+        let level = glam::Vec2::X;
+        let mut last = arm_poses::mounting(1.0, level);
+        for rise in 1..150 {
+            let top = 1.0 - (rise as f32 * 0.01);
+            let pose = arm_poses::mounting(top, level);
+            for (hand, before) in [
+                (pose.left_hand, last.left_hand),
+                (pose.right_hand, last.right_hand),
+            ] {
+                assert!((hand - before).length() < 0.03, "a jump at {top}: {hand}");
+                // On it from where it is in reach to where it leaves the picture.
+                if (-0.4..=0.1).contains(&top) {
+                    assert!((hand.y - top - 0.06).abs() < 1e-4, "{hand} at {top}");
+                }
+                assert!(top < 0.24 || hand.y <= 0.12, "{hand} at {top}");
+            }
+            last = pose;
+        }
+        assert!(last.left_palm.y < -0.9, "palms down on it");
+    }
+
+    #[test]
     fn hands_at_rest_come_up_flat_onto_the_wall_ahead() {
         let entry = PlayerState::new(0).to_dict();
         let look = |eye: Mat3, toward: Vec3| {
@@ -662,6 +695,28 @@ mod tests {
         assert_eq!(beside.arm_move, ArmMove::AtRest, "a wall beside it");
         let behind = look(Mat3::IDENTITY, Vec3::Z);
         assert_eq!(behind.arm_move, ArmMove::AtRest, "a wall behind it");
+    }
+
+    #[test]
+    fn a_swimmers_hands_leave_the_stroke_for_the_wall_that_stops_it() {
+        let mut seat = PlayerState::new(0);
+        seat.body = sim::player_state::PlayerBody::Swimming;
+        let entry = seat.to_dict();
+        let mut arms = FirstPersonArms::new(None);
+        let mut at = |wall: Option<Vec3>| {
+            arms.feel_wall(wall.map(|toward| Wall { toward, away: 0.4 }));
+            let view = ArmsView {
+                inside: true,
+                over_water: 0.2,
+                eye: Mat3::IDENTITY,
+            };
+            arms.show(0, &entry, &entry, 1.0, 1.0, view)
+        };
+        assert_eq!(at(None).arm_move, ArmMove::Swim);
+        let stopped = at(Some(Vec3::NEG_Z));
+        assert_eq!(stopped.arm_move, ArmMove::Press);
+        assert!((stopped.pose.left_hand.z - 0.35).abs() < 1e-3);
+        assert_eq!(at(Some(Vec3::Z)).arm_move, ArmMove::Swim, "one behind it");
     }
 
     #[test]

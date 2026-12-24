@@ -2,7 +2,7 @@
 
 use crate::flood_field::FloodField;
 use crate::flood_plan::{Deck, GRID};
-use crate::flood_pool::Pool;
+use crate::flood_pool::{Pool, SEEN};
 use crate::gash_fx::System;
 use crate::maths::{lerp, smoothstep, Draws, GRAVITY};
 use crate::particles::{Drawn, Grain, ParticleSystem};
@@ -36,6 +36,15 @@ const SLAPS_WHITE: f32 = 0.45;
 /// Metres off the eye from where a wall throws only drops to all its froth: near, lumps are flakes.
 const WHITE_OFF: [f32; 2] = [1.6, 4.0];
 const MOST: usize = 320;
+/// A flood's front over a dry floor tumbles: from what m/s, and before how deep a bank (m).
+const FRONT_RUNS: [f32; 2] = [0.5, 1.2];
+const FRONT_BANKS: [f32; 2] = [0.02, 0.06];
+/// How much faster its edge goes than its water; its froth, clumps a second and rise (m/s).
+const FRONT_OUTRUNS: f32 = 1.8;
+const FRONT_FROTH: f32 = 0.3;
+const FRONT_CLUMPS: f32 = 16.0;
+const FRONT_RISES: f32 = 1.5;
+const FRONT_LEAST: f32 = 0.25;
 
 /// Of the room left, what a step may fill: asked for more, every splash thins and none goes bare.
 const FILLS: f32 = 0.25;
@@ -54,6 +63,9 @@ const RISES: [f32; 2] = [2.6, 3.8];
 const BEAD: [f32; 2] = [0.0028, 0.012];
 /// Metres a lump of froth is wide, and its share of a bead's rise off the hardest blow.
 const LUMP: [f32; 2] = [0.006, 0.045];
+/// Of its width, a lump's near the eye, so many more of them, and metres off to where it is whole.
+const LUMP_FINE: f32 = 0.5;
+const FINE_OFF: [f32; 2] = [2.0, 4.5];
 /// To a bead, where all is white.
 const LUMPS: usize = 18;
 const LUMPS_MOST: usize = 60000;
@@ -103,6 +115,8 @@ pub struct Burst {
     /// The share of its drops that go with a lump of froth.
     pub froth: f32,
     pub struck: bool,
+    /// Off the front of a flood running over a dry floor.
+    pub leads: bool,
 }
 
 impl Burst {
@@ -153,6 +167,46 @@ fn crest(deck: &Deck, pool: &Pool, i: usize, j: usize) -> f32 {
     }
 }
 
+/// A front tumbles in places a pace apart, others as it runs on: even, it is a roll of snow.
+fn lobe(at: Vec3) -> f32 {
+    let wave = (5.3 * at.x + 2.1 * at.z).sin() * (4.7 * at.z - 1.9 * at.x + 0.8).sin();
+    lerp(FRONT_LEAST, 1.0, smoothstep(-0.2, 0.7, wave))
+}
+
+/// How hard a column tumbles as a flood's front: dry floor before it, a bank of water behind.
+pub(crate) fn front(deck: &Deck, pool: &Pool, i: usize, j: usize) -> Option<f32> {
+    let [u, v] = pool.flow(deck, i, j);
+    if u.abs().max(v.abs()) < FRONT_RUNS[0] {
+        return None;
+    }
+    let (along, step) = if u.abs() > v.abs() {
+        (u, (u.signum() as isize, 0))
+    } else {
+        (v, (0, v.signum() as isize))
+    };
+    let there = |k: isize| {
+        let (i, j) = (
+            i.checked_add_signed(k * step.0)?,
+            j.checked_add_signed(k * step.1)?,
+        );
+        let c = (i < deck.along && j < deck.wide).then(|| deck.at(i, j))?;
+        pool.bed[c].is_finite().then_some(c)
+    };
+    // A dry room beyond a wall is no floor before it.
+    let level = pool.bed[deck.at(i, j)] + pool.h[deck.at(i, j)];
+    let runs_to = |from: usize, to: usize| {
+        let sills = if step.0 == 0 { &pool.south } else { &pool.east };
+        sills[from.min(to)] < level
+    };
+    let next = there(1).filter(|&c| runs_to(deck.at(i, j), c))?;
+    let after = there(2).filter(|&c| runs_to(next, c));
+    let dry = pool.h[next] < SEEN || after.is_some_and(|c| pool.h[c] < SEEN);
+    let bank = pool.h[there(-1)?];
+    let hard = smoothstep(FRONT_RUNS[0], FRONT_RUNS[1], along.abs())
+        * smoothstep(FRONT_BANKS[0], FRONT_BANKS[1], bank);
+    (dry && hard > 0.02).then_some(hard)
+}
+
 fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
     let mut found = Vec::new();
     if !(deck.floor as f32 - 0.5..deck.top as f32 + 0.5).contains(&eye.y) {
@@ -192,6 +246,22 @@ fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
                     hard: hard * lerp(NO_CREST, 1.0, crested),
                     froth: white,
                     struck: false,
+                    leads: false,
+                });
+            }
+            if let Some(tumbles) = front(deck, pool, i, j) {
+                found.push(Burst {
+                    at: level,
+                    up,
+                    // Its edge outruns its water, and what it throws goes with the edge.
+                    way: flow * FRONT_OUTRUNS,
+                    ridge: up.cross(flow).normalize_or(Vec3::X),
+                    hard: tumbles * beaten * lobe(level),
+                    froth: FRONT_FROTH
+                        * smoothstep(WHITE[0], WHITE[1], pool.foam[c])
+                        * smoothstep(WHITE_OFF[0], WHITE_OFF[1], level.distance(eye)).max(0.3),
+                    struck: false,
+                    leads: true,
                 });
             }
             // The field slows it in the last column: how it comes on is read over its run up.
@@ -230,6 +300,7 @@ fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
                             * smoothstep(BLOWS[0], BLOWS[1], pool.h[c])
                             * smoothstep(WHITE_OFF[0], WHITE_OFF[1], level.distance(eye)),
                         struck: true,
+                        leads: false,
                     });
                 }
             }
@@ -348,7 +419,12 @@ impl FloodSpray {
             let near = 1.0 - (burst.at.distance(eye) / (NEAR * 1.5)).powi(2);
             // Squared: most of a torrent only runs, and its worst places burst.
             let due = burst.hard * burst.hard * near.max(0.0) * seconds;
-            if self.random.share() < due * CLUMPS[usize::from(burst.struck)] {
+            let clumps = if burst.leads {
+                FRONT_CLUMPS
+            } else {
+                CLUMPS[usize::from(burst.struck)]
+            };
+            if self.random.share() < due * clumps {
                 self.break_out(burst);
             }
         }
@@ -391,7 +467,12 @@ impl FloodSpray {
                 aside,
                 along,
                 way,
-                rises: RISES[usize::from(burst.struck)] * hard.sqrt() * lerp(0.6, 1.0, share()),
+                rises: if burst.leads {
+                    FRONT_RISES
+                } else {
+                    RISES[usize::from(burst.struck)]
+                } * hard.sqrt()
+                    * lerp(0.6, 1.0, share()),
                 half: 0.5 * lerp(RIDGE[0], RIDGE[1], share()),
                 beads: lerp(BEADS[0], BEADS[1], hard),
                 froth: burst.froth,
@@ -452,7 +533,8 @@ impl FloodSpray {
             if off < LUMP_NEAR[0] {
                 continue;
             }
-            for _ in 0..LUMPS {
+            let fine = lerp(LUMP_FINE, 1.0, smoothstep(FINE_OFF[0], FINE_OFF[1], off));
+            for _ in 0..(LUMPS as f32 / fine) as usize {
                 if share() >= clump.froth {
                     continue;
                 }
@@ -460,7 +542,7 @@ impl FloodSpray {
                 let large = share();
                 let flies = lerp(1.0, LUMP_HEAVY, large.powi(2));
                 let up = up * clump.heaves * lerp(0.08, 1.6, share().powf(1.3)) * flies;
-                let size = far * lerp(LUMP[0], LUMP[1], large.powi(3));
+                let size = far * fine * lerp(LUMP[0], LUMP[1], large.powi(3));
                 let strays = clump.aside * (share() - 0.5) + clump.along * (share() - 0.5);
                 let way = clump.way * lerp(0.6, 1.1, share());
                 let velocity = clump.up * up + way + (fans * 0.5 + strays * LUMP_ASIDE) * flies;
@@ -512,15 +594,15 @@ impl FloodSpray {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::flood_plan::Column;
 
-    const SIDE: usize = 12;
+    pub(crate) const SIDE: usize = 12;
     const EYE: Vec3 = Vec3::new(1.5, 1.6, 1.5);
 
     /// A walled room of water running at `flow` (m/s), as beaten as can be.
-    fn room(flow: [f32; 2]) -> (Deck, Pool) {
+    pub(crate) fn room(flow: [f32; 2]) -> (Deck, Pool) {
         let grid = GRID as f32;
         let columns = (0..SIDE * SIDE).map(|at| {
             let (x, z) = ((at % SIDE) as f32 * grid, (at / SIDE) as f32 * grid);
@@ -631,6 +713,35 @@ mod tests {
     }
 
     #[test]
+    fn a_fast_front_tumbles_over_a_dry_floor_and_not_against_a_wall_with_one_beyond() {
+        let leads = |deck: &Deck, pool: &Pool| -> Vec<f32> {
+            let found = on_deck(deck, pool, Vec3::Y, EYE).into_iter();
+            found.filter(|b| b.leads).map(|b| b.at.x).collect()
+        };
+        let (deck, mut pool) = room([1.5, 0.0]);
+        assert!(leads(&deck, &pool).is_empty(), "no floor is dry");
+        for (i, j) in (6..SIDE).flat_map(|i| (0..SIDE).map(move |j| (i, j))) {
+            pool.h[deck.at(i, j)] = 0.0;
+        }
+        let at = leads(&deck, &pool);
+        assert!(!at.is_empty());
+        let edge = 6.0 * GRID as f32;
+        assert!(
+            at.iter().all(|x| (edge - 0.5..edge).contains(x)),
+            "at its edge: {at:?}"
+        );
+        for j in 0..SIDE {
+            pool.east[deck.at(5, j)] = f32::INFINITY;
+        }
+        assert!(leads(&deck, &pool).is_empty(), "a wall stands there");
+        let (deck, mut creeping) = room([0.3, 0.0]);
+        for (i, j) in (6..SIDE).flat_map(|i| (0..SIDE).map(move |j| (i, j))) {
+            creeping.h[deck.at(i, j)] = 0.0;
+        }
+        assert!(leads(&deck, &creeping).is_empty(), "it only creeps");
+    }
+
+    #[test]
     fn a_wall_struck_throws_drops_up_that_all_fall_back() {
         let burst = Burst {
             at: Vec3::ZERO,
@@ -640,6 +751,7 @@ mod tests {
             hard: 1.0,
             froth: 1.0,
             struck: true,
+            leads: false,
         };
         let eye = Vec3::new(3.0, 1.6, 0.0);
         let mut spray = FloodSpray::new(1);
@@ -664,6 +776,7 @@ mod tests {
             hard: 0.8,
             froth: 0.7,
             struck: true,
+            leads: false,
         });
         walls.collect()
     }

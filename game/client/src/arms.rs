@@ -34,6 +34,7 @@ pub struct Own<'a> {
     /// `view::deck_up`: what the arms heave with as she heels.
     pub deck_up: Vec3,
     pub wall: Option<first_person_arms::Wall>,
+    pub edge: Option<f32>,
     pub camera: &'a Camera,
     /// A material for each part of its figure.
     pub dress: &'a [MaterialHandle],
@@ -379,6 +380,7 @@ impl Arms {
         let axes = eye_axes(own.camera);
         self.arms.feel_deck(own.deck_up);
         self.arms.feel_wall(own.wall);
+        self.arms.feel_edge(own.edge);
         let frame = self.arms.show(
             own.seat as i32,
             own.then,

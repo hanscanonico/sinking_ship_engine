@@ -3,6 +3,7 @@ use crate::door_leaves::DoorLeaves;
 use crate::fallen_funnels::FallenFunnels;
 use crate::floor_clearances::FloorClearances;
 use crate::geometry2d::Geometry2D;
+use crate::her_side::HerSide;
 use crate::index_rules::IndexRules;
 use crate::level_columns::{Column, Level, LevelColumns, Sloped};
 use crate::lift_cars::LiftCars;
@@ -679,7 +680,7 @@ impl Surfaces {
                 continue;
             }
 
-            let underside = self.underside(surface);
+            let underside = self.underside(surface, ship_point, 0.0);
             if underside > ship_point.y + clearance {
                 lowest = SimMath::min(lowest, underside);
             }
@@ -701,7 +702,7 @@ impl Surfaces {
         let near = self.grid.near_shared(around, floor, f64::INFINITY);
         let mut lowest = self.lifts.roof_over(ship_point);
         for &surface in near.iter() {
-            let underside = self.underside(surface);
+            let underside = self.underside(surface, ship_point, reach);
             let there =
                 self.gone[surface as usize] != 1 && self.reaches(surface, ship_point, reach);
             if there && underside > floor {
@@ -710,6 +711,24 @@ impl Surfaces {
         }
 
         lowest
+    }
+
+    /// Within `reach` of where a stair open beneath comes down too low for a body on its feet.
+    pub fn by_stairs_foot(&self, feet: Vec3, reach: f64, rules: &BrawlRules) -> bool {
+        let point = Vec2::new(feet.x, feet.z);
+        let around = Rect2::new(point, Vec2::ZERO).grow(reach);
+        let (step, head) = (feet.y + rules.step_height, feet.y + rules.body_height);
+        let near = self.grid.near_shared(around, step, head);
+        near.iter().any(|&surface| {
+            let Some(ramp) = self.ramp(surface).filter(|ramp| ramp.open) else {
+                return false;
+            };
+            let low = ramp.too_low_for(head);
+            let closest = point.clamp(low.position, low.end());
+            point.distance_to(closest) < reach
+                && ramp.height_at(closest.x, closest.y) > step
+                && ramp.base() < head
+        })
     }
 
     fn reaches(&self, surface: i32, ship_point: Vec3, reach: f64) -> bool {
@@ -1216,11 +1235,17 @@ impl Surfaces {
 
         let first = from_point.lerp(to_point, span.x);
         let last = from_point.lerp(to_point, span.y);
-        if self.is_ramp(surface) {
-            // A stair is a solid wedge: hidden where the line runs under its slope.
-            return [first, last]
-                .into_iter()
-                .any(|at| at.y < self.height_at(surface, at) && at.y > self.bottoms[index]);
+        if let Some(ramp) = self.ramp(surface) {
+            let below = |at: Vec3| {
+                at.y < self.height_at(surface, at) && at.y > ramp.underside(at.x, at.z, 0.0)
+            };
+            if below(first) || below(last) {
+                return true;
+            }
+
+            // Open beneath, its treads are crossed from over them to under them.
+            let over = |at: Vec3| at.y >= self.height_at(surface, at);
+            return ramp.open && over(first) != over(last);
         }
 
         SimMath::min(first.y, last.y) < self.tops[index]
@@ -1393,9 +1418,27 @@ impl Surfaces {
             }
         }
 
-        let probe = point + (toward * radius * 2.0);
         let limit = pose.water_height(feet) + climb_reach;
-        let ledge = self.landing(Vec3::new(probe.x, limit, probe.y), Self::NONE);
+        let ledge_by = |over: f64| {
+            let probe = point + (toward * ((radius * 2.0) + over));
+            let ledge = self.landing(Vec3::new(probe.x, limit, probe.y), Self::NONE);
+            (probe, ledge)
+        };
+        // None, or a floor of hers under it: no ledge to climb onto yet.
+        let short = |(probe, ledge): (Vec2, i32)| {
+            ledge == Self::NONE
+                || self.height_at(ledge, Vec3::new(probe.x, 0.0, probe.y)) <= feet.y + step
+        };
+        let mut over = 0.0;
+        let (mut probe, mut ledge) = ledge_by(over);
+        // Ours: her side stands out past her deck's edge, and it is her side a swimmer is held at.
+        let beside = || self.her_side(feet, radius + Self::BESIDE, step, rules.body_height);
+        if short((probe, ledge)) && rules.foot_round > 0.0 && beside().is_some() {
+            while short((probe, ledge)) && over < Self::FLARE {
+                over += radius * 0.5;
+                (probe, ledge) = ledge_by(over);
+            }
+        }
         if ledge == Self::NONE || self.contains(ledge, feet) {
             return None;
         }
@@ -1405,7 +1448,39 @@ impl Surfaces {
             return None;
         }
 
-        self.standing(feet, point + (toward * radius * 3.0), top, pose, rules)
+        let stand = point + (toward * ((radius * 3.0) + over));
+        self.standing(feet, stand, top, pose, rules)
+    }
+
+    /// Metres off her side a swimmer still climbs from, and the most it stands past a deck's edge.
+    const BESIDE: f64 = 0.15;
+    const FLARE: f64 = 1.2;
+
+    /// Her side off a body in the water that no floor of hers is under: over one, it is in her.
+    pub fn her_side(&self, feet: Vec3, radius: f64, step: f64, height: f64) -> Option<Contact> {
+        let low = feet.y + step;
+        let held = HerSide::contact(&self.layout, feet, radius, [low, feet.y + height])?;
+        let aboard = self.landing(feet.with_y(low), Self::NONE) != Self::NONE;
+        (!aboard && !self.awash_past(feet, held.normal, radius, low)).then_some(held)
+    }
+
+    /// An open deck just past her side that a swimmer comes in over: her bulwark holds none off it.
+    fn awash_past(&self, feet: Vec3, off: Vec2, radius: f64, low: f64) -> bool {
+        let step = low - feet.y;
+        let mut inboard = radius;
+        while inboard <= radius + Self::FLARE {
+            let over = Vec3::new(feet.x - (off.x * inboard), low, feet.z - (off.y * inboard));
+            let deck = self.landing(over, Self::NONE);
+            if deck != Self::NONE && self.height_at(deck, over) >= feet.y {
+                let on = over.with_y(self.height_at(deck, over));
+                let open = self.ceiling(on, 0.0) > HerSide::sheer(&self.layout, feet.x);
+                return open && !self.blocked(feet, on, step, step);
+            }
+
+            inboard += radius * 0.5;
+        }
+
+        false
     }
 
     /// `tried`: a distance already searched in vain from these feet, so nothing nearer is redone.
@@ -1985,8 +2060,12 @@ impl Surfaces {
             && ship_point.z <= end.y
     }
 
-    /// A deck is a slab at its height, a ramp a solid wedge down to its base.
-    fn underside(&self, surface: i32) -> f64 {
+    /// A deck is a slab at its height, a ramp a solid wedge down to its base or open beneath.
+    fn underside(&self, surface: i32, at: Vec3, reach: f64) -> f64 {
+        if let Some(ramp) = self.ramp(surface) {
+            return ramp.underside(at.x, at.z, reach);
+        }
+
         if surface >= self.first_ramp {
             return self.bottoms[surface as usize];
         }

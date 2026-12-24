@@ -123,6 +123,8 @@ fn take(play: &mut Play, r: &mut Renderer, args: &Args) {
             }
             std::thread::sleep(Duration::from_millis(20));
         }
+        let cuts = view.cuts(&game.now);
+        play.her.worn.break_railings(r, Some(&game.now), cuts);
         let foam: Vec<_> = view.foam().iter().map(spray::foam).collect();
         r.set_foam_patches(&foam);
         if std::env::var_os("SPRAY_DEBUG").is_some() {

@@ -956,7 +956,7 @@ describe_fields!(crate::ship_layout::ShipLayout {
     ",WhiteAbove=" => white_above,
 } newer: {
     ",Lifts=" => lifts,
-} unhashed: resource_name);
+} unhashed: resource_name, torn);
 
 describe_fields!(crate::ship_lift::ShipLift {
     "Ahead=" => ahead,
@@ -1067,6 +1067,8 @@ describe_fields!(crate::ship_ramp::ShipRamp {
     ",EndHeight=" => end_height,
     ",Fitted=" => fitted,
     ",StartHeight=" => start_height,
+} newer: {
+    ",Open=" => open,
 });
 
 describe_fields!(crate::ship_blocker::ShipBlocker {

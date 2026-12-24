@@ -109,6 +109,8 @@ mod funnel_strike;
 mod furniture;
 #[path = "grab.rs"]
 mod grab;
+#[path = "her_side.rs"]
+mod her_side;
 #[path = "hitstop.rs"]
 mod hitstop;
 #[path = "intents.rs"]
@@ -139,6 +141,8 @@ mod movement;
 mod movement_golden;
 #[path = "on_end.rs"]
 mod on_end;
+#[path = "open_stairs.rs"]
+mod open_stairs;
 #[path = "outcome_classifier.rs"]
 mod outcome_classifier;
 #[path = "pieces_cut.rs"]

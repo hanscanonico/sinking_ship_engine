@@ -1,13 +1,23 @@
 //! Her boiler fronts' glow and unshadowed lights, dimmed as the water reaches the grate.
 
-use glam::Vec3 as GVec3;
+use glam::{Mat4, Vec3 as GVec3};
 use sim::vec3::Vec3;
+
+/// What her coals give off at their hottest, orange still to an eye used to her lamps.
+pub const COALS: GVec3 = GVec3::new(9.0, 1.8, 0.13);
 
 /// Three furnaces' fire.
 pub const LUMENS: f32 = 2400.0;
 pub const COLOUR: GVec3 = GVec3::new(1.0, 0.549, 0.235);
 pub const ANGLE: f32 = 130.0;
 pub const RANGE: f32 = 9.0;
+
+/// Out of an open firing door onto the plates; unshadowed, so it must not reach the deck over it.
+pub const BEAM_LUMENS: f32 = 14_000.0;
+pub const BEAM_ANGLE: f32 = 96.0;
+pub const BEAM_RANGE: f32 = 6.0;
+/// Metres down to each one out.
+pub const BEAM_DOWN: f32 = 0.7;
 
 /// The light a fire throws back onto its own front.
 pub const WASH_LUMENS: f32 = 450.0;
@@ -24,6 +34,9 @@ pub struct Fire {
     pub grate: Vec3,
     pub mouth: Vec3,
     pub out: Vec3,
+    /// Where its front stands, in the drawing's axes, and which of the kit's it is.
+    pub front: Mat4,
+    pub part: &'static str,
 }
 
 pub fn washes(fire: &Fire) -> Vec3 {
@@ -103,6 +116,8 @@ mod tests {
             grate: Vec3::new(10.0, 1.0, 0.0),
             mouth: Vec3::new(10.25, 1.5, 0.0),
             out: Vec3::new(1.0, 0.0, 0.0),
+            front: Mat4::IDENTITY,
+            part: crate::machinery_fittings::FRONT,
         }
     }
 

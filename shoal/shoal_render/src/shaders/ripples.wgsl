@@ -79,6 +79,10 @@ const SHEAR_EVENS: f32 = 0.5;
 const FOAM_PATCH: f32 = 0.8;
 const FOAM_DEEP: vec2<f32> = vec2<f32>(0.01, 0.09);
 const FOAM_SHOAL: f32 = 0.18;
+// Racing water: how many times faster than its waves, from what stir, and how deep (m).
+const RACES: vec2<f32> = vec2<f32>(1.1, 1.7);
+const RACES_BEATEN: vec2<f32> = vec2<f32>(0.4, 0.8);
+const RACES_DEEP: vec2<f32> = vec2<f32>(0.012, 0.03);
 // Of how long it lasts on deep water, how long a film's does; the most a foot beats into a film.
 const FOAM_BURSTS: f32 = 0.3;
 const FOAM_STAMPED: f32 = 0.1;
@@ -87,6 +91,11 @@ const FRONT_WIDE: f32 = 0.16;
 const FRONT_THIN: f32 = 0.012;
 const FRONT_RUNS: vec2<f32> = vec2<f32>(0.1, 0.45);
 const FRONT_WHITE: f32 = 0.95;
+// Per second it froths where it comes fast (m/s): it is past a place in a twentieth of one.
+const FRONT_COMES: f32 = 30.0;
+const FRONT_FAST: vec2<f32> = vec2<f32>(0.5, 1.2);
+// m/s its edge heaps itself up at.
+const FRONT_HEAVES: f32 = 0.5;
 // A wave this steep begins to break, then is broken: it whitens, and tumbles down.
 const BREAKS: vec2<f32> = vec2<f32>(0.45, 0.9);
 const BREAK_FOAM: f32 = 2.2;
@@ -342,13 +351,20 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     let whitened = mix(whitens_at(at + drift.zw + 7.0, t), whitens_at(at + drift.xy, t), first) - 0.5;
     // Two patterns' mean is flatter than either: left so, foam swells and thins at each half period.
     let whitens = saturate(0.5 + whitened / sqrt(first * first + (1.0 - first) * (1.0 - first)));
-    let holds = mix(FOAM_SHOAL, 1.0, smoothstep(FOAM_DEEP.x, FOAM_DEEP.y, water.depth));
+    // However thin, water faster than its own waves is beaten full of air.
+    let waves = sqrt(9.81 * max(water.depth, 0.01));
+    let races = smoothstep(RACES.x, RACES.y, speed / waves) * smoothstep(RACES_BEATEN.x, RACES_BEATEN.y, water.stir) * smoothstep(RACES_DEEP.x, RACES_DEEP.y, water.depth);
+    let holds = mix(FOAM_SHOAL, 1.0, max(smoothstep(FOAM_DEEP.x, FOAM_DEEP.y, water.depth), races));
     // Water that breaks hard is white all the time: in patches there, it surges in from nowhere.
     let ragged = (0.35 + 1.3 * whitens.y) * mix(0.2 + 1.1 * whitens.x, 1.0, smoothstep(0.25, 0.8, water.foam));
-    let white = max(min(water.foam * ragged * holds, 1.0), FRONT_WHITE * front_at(at, water.flow, speed));
+    let front = FRONT_WHITE * front_at(at, water.flow, speed);
+    let white = max(min(water.foam * ragged * holds, 1.0), front);
     let lasts = mix(FOAM_LACE, FOAM_WHITE, smoothstep(0.2, 0.75, s.z)) * mix(FOAM_BURSTS, 1.0, holds) * (0.5 + 1.2 * whitens.x);
     var foam = s.z * exp(-dt / lasts);
     foam += max(white - foam, 0.0) * min(dt * FOAM_COMES, 1.0);
+    let rolls = smoothstep(FRONT_FAST.x, FRONT_FAST.y, speed) * (0.3 + 0.9 * whitens.y);
+    s.x += dt * FRONT_HEAVES * front * rolls;
+    foam += max(front * rolls - foam, 0.0) * min(dt * FRONT_COMES, 1.0);
     foam += climbed * dt * max(CLIMB_MOST * smoothstep(0.15, 0.7, whitens.y) - foam, 0.0);
     // Past the field's rim no wall whitens: whole up to there, its white ends in a lump.
     let rubs = smoothstep(RUBS_RUNS.x, RUBS_RUNS.y, speed) * smoothstep(RAPID_DEEP.x, RAPID_DEEP.y, water.depth) * smoothstep(RUBS_RIM.x, RUBS_RIM.y, off_rim(p));

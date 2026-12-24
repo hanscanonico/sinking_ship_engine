@@ -401,7 +401,7 @@ fn a_bot_beside_a_stairs_head_never_walks_across_its_railing() {
     }
 }
 
-/// Further than Narrow off the stair's foot none is found; nearing it, round by the saloon.
+/// Further than Narrow off the stair's foot none is found; nearing it, in under its head (z 2).
 #[test]
 fn a_bot_looks_again_for_a_way_round_once_near_its_legs_end() {
     let ship = ship_of(deck::layout("steamer"));
@@ -431,17 +431,14 @@ fn a_bot_looks_again_for_a_way_round_once_near_its_legs_end() {
         on = ship.under(at);
         to = ship.toward(&leg, at, on);
         aim = way.toward(at, on, Some(&leg), to);
-        if aim.x < at.x || at.x >= forward.x {
+        if aim.z < 2.0 || at.x >= forward.x + 1.0 {
             break;
         }
 
         at = move_toward(at, Vec3::new(aim.x, at.y, aim.z), 0.5);
     }
 
-    assert!(
-        aim.x < at.x,
-        "back aft, round by the saloon: at {at} for {aim}"
-    );
+    assert!(aim.z < 2.0, "in under the stair: at {at} for {aim}");
     assert!(way.holds(Some(&leg), at), "on its way round");
 }
 

@@ -204,6 +204,7 @@ pub mod survey;
 pub mod swell;
 pub mod titanic_fittings;
 pub mod titanic_rig;
+pub mod torn_end;
 pub mod traced_lights;
 pub mod vehicle_fittings;
 pub mod vent_fittings;

@@ -2,6 +2,7 @@
 
 pub mod bodies;
 pub mod broken_ice;
+pub mod coals;
 pub mod gpu;
 pub mod ice_look;
 pub mod lifts;
@@ -19,6 +20,7 @@ use bodies::Bodies;
 use drawing::fx_cue::FxCue;
 use drawing::sprites::{FoamPatch, Sprite, SpriteLook};
 use drawing::swell::{Swell, Wave};
+use drawing::torn_end::Cut;
 use glam::{Mat4, Vec3};
 use lifts::{LiftLooks, Lifts};
 use plan::{Bergs, SinkingPlan};
@@ -202,6 +204,10 @@ pub struct LeftOut {
     pub steam: bool,
     /// What she throws as she breaks, a plank or a crate at a time: a toy's, of a ship so large.
     pub thrown: bool,
+    /// What hangs at her torn ends: a film has its own, made for one break (`film_tear.py`).
+    pub torn: bool,
+    /// What glows in her boiler fronts: a film's stokehold has its own.
+    pub coals: bool,
 }
 
 impl LeftOut {
@@ -274,9 +280,10 @@ impl SinkingView {
             .map(|berg| Task::spawn("berg levels", move || gpu::BergMade::of(berg, making)));
         if plan.redraws_body() {
             let (plan, making) = (Arc::clone(plan), Some(r.lod_making()));
+            let torn = !self.left_out.torn;
             self.building = std::thread::Builder::new()
                 .name("sinking bodies".into())
-                .spawn(move || Bodies::of(&plan, &bodies::half_threads, making))
+                .spawn(move || Bodies::of(&plan, torn, &bodies::half_threads, making))
                 .ok();
         }
     }
@@ -295,6 +302,16 @@ impl SinkingView {
             }
         }
         self.gpu.upload_some(r);
+    }
+
+    /// Where the pieces standing are cut; none while she is whole.
+    pub fn cuts(&self, now: &Seen) -> Vec<Cut> {
+        let Some(plan) = self.show.scene.plan().filter(|_| !self.left_out.torn) else {
+            return Vec::new();
+        };
+        let standing = scene::standing(now).into_iter();
+        let cuts = standing.filter_map(|piece| plan.cuts.get(piece as usize));
+        cuts.flatten().copied().collect()
     }
 
     /// Once this holds, the client stops drawing the body it drew at load.
@@ -319,6 +336,7 @@ impl SinkingView {
         let swell = r.ocean.as_ref().map(swell_of);
         self.show.scene.set_sea(swell, r.time);
         self.show.scene.throws_unseen = self.left_out.thrown;
+        let seen_from = eye.at;
         let shown = self.show.show(then, now, alpha, eye);
         let t1 = t0.elapsed();
         if let Some(plan) = shown {
@@ -336,11 +354,15 @@ impl SinkingView {
         if self.left_out.bonuses {
             frame.bonuses.clear();
         }
+        if self.left_out.coals {
+            frame.fires.iter_mut().for_each(|fire| fire.front = None);
+        }
         self.gpu.items(frame, out, lights);
         self.lifts.items(&self.show.lifts, out);
         lights.extend(self.show.lifts.lights());
         let left_out = self.left_out;
         sprites.extend(frame.sprites.iter().filter(|sprite| left_out.keeps(sprite)));
+        coals::flames(&frame.fires, seen_from, f64::from(r.clock), sprites);
         let water = &self.show.scene.water;
         self.gpu.water.draw(r, water, out);
         lights.extend(water.pocket_light());

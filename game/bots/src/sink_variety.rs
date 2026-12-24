@@ -36,6 +36,8 @@ pub struct Sinking {
     /// How she lay halfway from her main deck under to gone (ADR 0166).
     pub way: Way,
     pub broke: bool,
+    /// The weak spots she parted at, and the seconds.
+    pub parted: Vec<(String, f64)>,
     /// Physics seconds; infinite when she never went.
     pub gone_at: f64,
     /// Degrees, the most until her main deck went under.
@@ -123,6 +125,10 @@ impl Sinking {
         Sinking {
             way,
             broke: has(Outcome::BrokeInTwo) || has(Outcome::BrokeInThree),
+            parted: (timeline.events.iter())
+                .filter(|happened| happened.kind == EventKind::Parted)
+                .map(|happened| (happened.name.clone(), happened.seconds))
+                .collect(),
             gone_at,
             most_trim,
             most_heel,

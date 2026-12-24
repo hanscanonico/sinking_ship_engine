@@ -30,6 +30,7 @@ the wall's face as Y = 0 and stands out of it toward -Y no deeper than given.
                   their ashpits glowing with the fire, the smoke box doors over them, two
                   water gauge glasses and the pressure gauge (4.8 across, 4.8 high, FRONT_DEPTH
                   out); on a bulkhead it is a boiler set in it, drawn smaller
+  boiler_front_fired the same, the firing door of its middle furnace up on its stay
   boiler_uptake   the uptake over a boiler into the casing under the deck (6.0 by 4.8, 1.0)
   side_pipe       a bare pipe along X, its centre PIPE_OUT off a wall (1.0 long, radius 0.05)
   pipe_flange     a pipe's bolted flange across X (radius 0.12)
@@ -71,14 +72,17 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else KIT_DIR  # noqa: F821
 sys.path.insert(0, HERE)
 from kit import (  # noqa: E402
+    band,
     bolt,
     bolted,
     clear,
     cylinder,
+    faced,
     handwheel,
     hexagon,
     join,
     lathe,
+    loft,
     mesh,
     move,
     nut_on,
@@ -1098,10 +1102,106 @@ def boiler_shell(at):
     return owner
 
 
-def boiler_front(at):
-    owner = part("boiler_front", at)
+def shut_door(x, furnace):
+    iron, bright = [], []
+    # The door proper over the register: dished, on two straps, a latch and a lifted handle.
+    iron.append(
+        move(
+            prism(rounded(-0.29, 0.04, 0.29, 0.27, 0.07), 0.018, "-Y", 0.006, 1),
+            (x, -0.069, furnace),
+        )
+    )
+    for z in (0.09, 0.22):
+        strap = [(-0.45, -0.024), (0.2, -0.018), (0.235, 0.0), (0.2, 0.018), (-0.45, 0.024)]
+        iron.append(move(prism(strap, 0.012, "-Y", 0.003, 1), (x, -0.084, furnace + z)))
+        for a in (-0.22, -0.06, 0.1):
+            iron.append(rivet((x + a, -0.09, furnace + z), 0.012))
+    bright.append(move(cylinder(0.02, 0.24, 12, "Z", 0.003, 0.035), (x - 0.45, -0.082, furnace)))
+    bright.append(
+        tube(
+            [
+                (x + 0.12, -0.078, furnace + 0.155),
+                (x + 0.14, -0.1, furnace + 0.155),
+                (x + 0.36, -0.102, furnace + 0.15),
+                (x + 0.4, -0.106, furnace + 0.15),
+            ],
+            0.011,
+            8,
+        )
+    )
+    iron.append(slab(x + 0.33, x + 0.37, -0.1, -0.05, furnace + 0.1, furnace + 0.142, 0.004))
+    return iron, bright
+
+
+# A firing door's opening from its furnace's middle, (x, z), and how far out its frame stands.
+OPENING = [(-0.27, 0.03), (0.27, 0.03)] + [
+    (0.27 * math.cos(a), 0.155 + 0.115 * math.sin(a))
+    for a in (math.pi * step / 14 for step in range(15))
+]
+FRAME = 0.112
+
+
+def fired_door(x, furnace):
+    """The firing door up on its stay, the coals seen in the opening it left: no deeper than a front
+    stands out, for a body comes that near."""
+    draw = random.Random(24)
+    iron, bright, fire, coal = [], [], [], []
+    place = (x, 0.0, furnace)
+    wider = [(a * 1.14, 0.15 + (b - 0.15) * 1.25) for a, b in OPENING]
+    iron.append(move(band(OPENING, wider, -FRAME, -0.058, closed=True), place))
+    fire.append(
+        move(
+            faced(
+                loft([[Vector((a, -0.074, b)) for a, b in OPENING]], last=False),
+                lambda face: (0.0, -1.0, 0.0),
+            ),
+            place,
+        )
+    )
+    # Clinker banked on the sill, dark against the white heat behind it.
+    for _ in range(120):
+        across, share = draw.uniform(-0.25, 0.25), draw.random() ** 1.7
+        size = draw.uniform(0.012, 0.03)
+        lump = bmesh.new()
+        for _ in range(9):
+            way = Vector((draw.gauss(0, 1), draw.gauss(0, 1), draw.gauss(0, 1))).normalized() * size
+            lump.verts.new((way.x, way.y * 0.6, way.z))
+        bmesh.ops.convex_hull(lump, input=lump.verts)
+        loose = [vert for vert in lump.verts if not vert.link_faces]
+        bmesh.ops.delete(lump, geom=loose, context="VERTS")
+        bank = 0.10 * (1.0 - 0.7 * abs(across) / 0.27)
+        out = -0.078 - 0.022 * (1.0 - share)
+        coal.append(move(lump, (x + across, out, furnace + 0.035 + bank * share)))
+    # Its leaf turned up on a hinge along its top, the plate that shields it outward, the stay beside.
+    hinge = 0.315
+    leaf = rounded(-0.27, hinge + 0.012, 0.27, hinge + 0.235, 0.05)
+    iron.append(move(prism(leaf, 0.018, "-Y", 0.005, 1), (x, -0.074, furnace)))
+    shield = rounded(-0.22, hinge + 0.045, 0.22, hinge + 0.2, 0.03)
+    iron.append(move(prism(shield, 0.010, "-Y", 0.003, 1), (x, -0.094, furnace)))
+    for a, b in ((-0.18, 0.075), (0.18, 0.075), (-0.18, 0.17), (0.18, 0.17)):
+        iron.append(rivet((x + a, -0.104, furnace + hinge + b), 0.011))
+    iron.append(move(cylinder(0.013, 0.5, 12, "X", 0.002, -0.25), (x, -0.084, furnace + hinge)))
+    for a in (-0.2, 0.2):
+        iron.append(
+            slab(
+                x + a - 0.03,
+                x + a + 0.03,
+                -0.09,
+                -0.055,
+                furnace + hinge - 0.022,
+                furnace + hinge + 0.022,
+                0.004,
+            )
+        )
+    stay = [(0.31, -0.062, 0.12), (0.31, -0.098, 0.13), (0.29, -0.1, 0.47), (0.25, -0.1, 0.5)]
+    bright.append(tube([(x + a, y, furnace + b) for a, y, b in stay], 0.009, 8))
+    return iron, bright, fire, coal
+
+
+def boiler_front(at, name="boiler_front", fired=None):
+    owner = part(name, at)
     deep, high = 4.8, 4.8
-    iron, bright, brass, white, glass, fire = [], [], [], [], [], []
+    iron, bright, brass, white, glass, fire, coal = [], [], [], [], [], [], []
     radius, middle = deep / 2 - 0.05, high / 2
     # The end plate flanged into the shell, two rows of rivets round it.
     ring = [
@@ -1149,7 +1249,7 @@ def boiler_front(at):
         for k in range(5):
             slot = x - 0.24 + 0.12 * k
             fire.append(
-                slab(slot - 0.03, slot + 0.03, -0.061, -0.058, furnace - 0.2, furnace - 0.02, 0.0)
+                slab(slot - 0.03, slot + 0.03, -0.072, -0.058, furnace - 0.2, furnace - 0.02, 0.0)
             )
             for side in (-1.0, 1.0):
                 iron.append(
@@ -1165,36 +1265,14 @@ def boiler_front(at):
                 )
         iron.append(slab(x - 0.3, x + 0.3, -0.09, -0.06, furnace - 0.02, furnace + 0.012, 0.003))
         iron.append(slab(x - 0.3, x + 0.3, -0.09, -0.06, furnace - 0.232, furnace - 0.2, 0.003))
-        # The door proper over the register: dished, on two straps, a latch and a lifted handle.
-        iron.append(
-            move(
-                prism(rounded(-0.29, 0.04, 0.29, 0.27, 0.07), 0.018, "-Y", 0.006, 1),
-                (x, -0.069, furnace),
-            )
-        )
-        for z in (0.09, 0.22):
-            strap = [(-0.45, -0.024), (0.2, -0.018), (0.235, 0.0), (0.2, 0.018), (-0.45, 0.024)]
-            iron.append(move(prism(strap, 0.012, "-Y", 0.003, 1), (x, -0.084, furnace + z)))
-            for a in (-0.22, -0.06, 0.1):
-                iron.append(rivet((x + a, -0.09, furnace + z), 0.012))
-        bright.append(
-            move(cylinder(0.02, 0.24, 12, "Z", 0.003, 0.035), (x - 0.45, -0.082, furnace))
-        )
-        bright.append(
-            tube(
-                [
-                    (x + 0.12, -0.078, furnace + 0.155),
-                    (x + 0.14, -0.1, furnace + 0.155),
-                    (x + 0.36, -0.102, furnace + 0.15),
-                    (x + 0.4, -0.106, furnace + 0.15),
-                ],
-                0.011,
-                8,
-            )
-        )
-        iron.append(slab(x + 0.33, x + 0.37, -0.1, -0.05, furnace + 0.1, furnace + 0.142, 0.004))
+        if x == fired:
+            for finish, made in zip((iron, bright, fire, coal), fired_door(x, furnace)):
+                finish.extend(made)
+        else:
+            for finish, made in zip((iron, bright), shut_door(x, furnace)):
+                finish.extend(made)
         # The ashpit under it, its door a grate the embers glow through.
-        fire.append(slab(x - 0.3, x + 0.3, -0.01, -0.005, 0.72, 0.88, 0.0))
+        fire.append(slab(x - 0.3, x + 0.3, -0.02, -0.005, 0.72, 0.88, 0.0))
         for k in range(7):
             bar = x - 0.27 + 0.09 * k
             iron.append(slab(bar - 0.016, bar + 0.016, -0.04, -0.01, 0.72, 0.88, 0.004))
@@ -1361,7 +1439,13 @@ def boiler_front(at):
     mesh(owner, "White", join(*white), 35.0)
     mesh(owner, "Glass", join(*glass), 45.0)
     mesh(owner, "Fire", join(*fire), 35.0)
+    if coal:
+        mesh(owner, "Coal", join(*coal), 15.0)
     return owner
+
+
+def fired_front(at):
+    return boiler_front(at, "boiler_front_fired", 0.0)
 
 
 def boiler_uptake(at):
@@ -2201,6 +2285,7 @@ places = (
     (condenser, (10.5, 0.0, 0.0)),
     (boiler_shell, (0.0, 8.0, 0.0)),
     (boiler_front, (0.0, 14.0, 0.0)),
+    (fired_front, (6.0, 14.0, 0.0)),
     (boiler_uptake, (0.0, 8.0, 4.8)),
     (side_pipe, (2.0, -4.0, 2.0)),
     (pipe_flange, (4.0, -4.0, 2.0)),

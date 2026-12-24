@@ -235,7 +235,8 @@
       "axis": 0,
       "start_height": 0.0,
       "end_height": 4.8,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -243,7 +244,8 @@
       "axis": 0,
       "start_height": 0.0,
       "end_height": 4.8,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -251,7 +253,8 @@
       "axis": 0,
       "start_height": 4.8,
       "end_height": 7.6,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -259,7 +262,8 @@
       "axis": 0,
       "start_height": 4.8,
       "end_height": 7.6,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -267,7 +271,8 @@
       "axis": 0,
       "start_height": 4.8,
       "end_height": 7.6,
-      "fitted": false
+      "fitted": false,
+      "open": true
     }
   ],
   "blockers": [

@@ -11972,7 +11972,7 @@
   },
   "machinery": {
    "file": "models/machinery.glb",
-   "bytes": 13098532,
+   "bytes": 15630528,
    "source": "art/models/machinery/machinery.blend (tools/models/machinery.py)",
    "nodes": [
     "aux_machine.Brass",
@@ -11987,6 +11987,14 @@
     "boiler_front.Iron",
     "boiler_front.White",
     "boiler_front",
+    "boiler_front_fired.Brass",
+    "boiler_front_fired.Bright",
+    "boiler_front_fired.Coal",
+    "boiler_front_fired.Fire",
+    "boiler_front_fired.Glass",
+    "boiler_front_fired.Iron",
+    "boiler_front_fired.White",
+    "boiler_front_fired",
     "boiler_shell.Iron",
     "boiler_shell",
     "boiler_uptake.Bright",
@@ -12048,7 +12056,7 @@
     "stoking_tools.Wood",
     "stoking_tools"
    ],
-   "triangles": 149760,
+   "triangles": 177499,
    "bbox": [
     [
      -3.0,
@@ -12220,7 +12228,7 @@
       [
        1.55,
        1.48,
-       0.061
+       0.072
       ]
      ]
     },
@@ -12270,6 +12278,153 @@
      "node": "boiler_front.White",
      "mesh": "boiler_front.White",
      "parent": "boiler_front",
+     "triangles": 28,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.1973,
+       3.8227,
+       0.047
+      ],
+      [
+       0.1973,
+       4.2173,
+       0.047
+      ]
+     ]
+    },
+    {
+     "node": "boiler_front_fired.Brass",
+     "mesh": "boiler_front_fired.Brass",
+     "parent": "boiler_front_fired",
+     "triangles": 2224,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -1.295,
+       3.4557,
+       0.0091
+      ],
+      [
+       1.387,
+       4.25,
+       0.104
+      ]
+     ]
+    },
+    {
+     "node": "boiler_front_fired.Bright",
+     "mesh": "boiler_front_fired.Bright",
+     "parent": "boiler_front_fired",
+     "triangles": 6056,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -1.8094,
+       0.84,
+       0.026
+      ],
+      [
+       1.8094,
+       3.2699,
+       0.1169
+      ]
+     ]
+    },
+    {
+     "node": "boiler_front_fired.Coal",
+     "mesh": "boiler_front_fired.Coal",
+     "parent": "boiler_front_fired",
+     "triangles": 1680,
+     "materials": [
+      "Coal"
+     ],
+     "bbox": [
+      [
+       -0.2658,
+       1.5095,
+       0.0645
+      ],
+      [
+       0.2516,
+       1.6352,
+       0.1155
+      ]
+     ]
+    },
+    {
+     "node": "boiler_front_fired.Fire",
+     "mesh": "boiler_front_fired.Fire",
+     "parent": "boiler_front_fired",
+     "triangles": 231,
+     "materials": [
+      "Fire"
+     ],
+     "bbox": [
+      [
+       -1.55,
+       0.72,
+       0.005
+      ],
+      [
+       1.55,
+       1.77,
+       0.074
+      ]
+     ]
+    },
+    {
+     "node": "boiler_front_fired.Glass",
+     "mesh": "boiler_front_fired.Glass",
+     "parent": "boiler_front_fired",
+     "triangles": 112,
+     "materials": [
+      "Glass"
+     ],
+     "bbox": [
+      [
+       -1.268,
+       3.55,
+       0.0565
+      ],
+      [
+       1.268,
+       4.05,
+       0.0915
+      ]
+     ]
+    },
+    {
+     "node": "boiler_front_fired.Iron",
+     "mesh": "boiler_front_fired.Iron",
+     "parent": "boiler_front_fired",
+     "triangles": 17408,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -2.35,
+       0.05,
+       -0.0
+      ],
+      [
+       2.35,
+       4.75,
+       0.112
+      ]
+     ]
+    },
+    {
+     "node": "boiler_front_fired.White",
+     "mesh": "boiler_front_fired.White",
+     "parent": "boiler_front_fired",
      "triangles": 28,
      "materials": [
       "White"
@@ -36075,7 +36230,7 @@
    "files": [
     "textures/fittings_wear/wear.png"
    ],
-   "bytes": 8608302
+   "bytes": 8599447
   },
   "floor_tile": {
    "files": [

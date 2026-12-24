@@ -33,6 +33,7 @@ pub mod godot_hash;
 pub mod grab_reach;
 pub mod hang_holds;
 pub mod hazards;
+pub mod her_side;
 pub mod index_rules;
 pub mod input_frame;
 pub mod input_log;

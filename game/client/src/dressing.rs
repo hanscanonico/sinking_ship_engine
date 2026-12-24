@@ -5,6 +5,7 @@ use crate::match_loop::Seen;
 use crate::{afloat, aloft, bursting, crash, dry, far, fitted, her_lights, kit};
 use crate::{paints, people, railings, rigging, sinking, spray, swinging, view};
 use drawing::burst_look::Bursting;
+use drawing::torn_end::Cut;
 use glam::{Mat4, Vec3};
 use shoal_jobs::{JobPool, Task};
 use shoal_render::{Camera, DrawItem, MaterialHandle, Renderer};
@@ -161,8 +162,8 @@ impl Dressing {
         }
     }
 
-    /// Spans broken by hits, failed by her sinking or on decks collapsed.
-    pub fn break_railings(&mut self, r: &mut Renderer, now: Option<&Seen>) {
+    /// Spans broken by hits, failed by her sinking, on decks collapsed or cut where she parted.
+    pub fn break_railings(&mut self, r: &mut Renderer, now: Option<&Seen>, cuts: Vec<Cut>) {
         let (Some(railings), Some(paints)) = (&mut self.railings, &self.paints) else {
             return;
         };
@@ -173,7 +174,7 @@ impl Dressing {
             };
             (&*now.pose, hp)
         });
-        railings.show(r, seen, paints);
+        railings.show(r, seen, cuts, paints);
     }
 
     pub fn finishes(&self) -> Option<&kit::Finishes> {

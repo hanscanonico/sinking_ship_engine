@@ -28,6 +28,13 @@ const WHITENS_AT: f32 = 4.0;
 const WHITE_MOST: f32 = 0.85;
 /// Of what breaks, how much shows white: more, and one swimmer lays a carpet down a corridor.
 const WHITE_SHARE: f32 = 0.6;
+/// Water faster than its own waves breaks up white: by how many times, m/s, stir, and how white.
+const RACES: [f32; 2] = [1.1, 1.7];
+const RACES_FAST: [f32; 2] = [0.5, 1.0];
+const RACES_BEATEN: [f32; 2] = [0.4, 0.8];
+const RACES_WHITE: f32 = 0.8;
+/// Of a column's water, the share come within a frame from which it is a front's.
+const FILLED: f32 = 0.15;
 const SPILLS_UNDER: f32 = 0.4;
 const SPILLS_DEEP: f32 = 0.6;
 /// How fast a current turns on itself, per second, from smooth to torn white; the depth it takes.
@@ -356,6 +363,28 @@ impl Pool {
                 self.carried[c] = foam / weight;
                 self.between[c] = [least.min(most), most];
                 self.next_v[c] = stir / weight;
+
+                // A front outruns the water in it: what fills a column brings its own white along.
+                let beside = [
+                    (i > from).then(|| (c - 1, self.u[c - 1])),
+                    (i + 1 < to).then(|| (c + 1, -self.u[c])),
+                    (j > 0).then(|| (c - nx, self.v[c - nx])),
+                    (j + 1 < nz).then(|| (c + nx, -self.v[c])),
+                ];
+                let (mut came, mut white, mut beaten) = (0.0, 0.0, 0.0);
+                for (at, speed) in beside.into_iter().flatten() {
+                    let depth = speed.max(0.0) * self.h[at] * dt / DX;
+                    came += depth;
+                    white += self.foam[at] * depth;
+                    beaten += self.stir[at] * depth;
+                }
+                let filled = (came / self.h[c]).min(1.0);
+                if filled > FILLED {
+                    let foam = self.foam[c] + (white / came - self.foam[c]) * filled;
+                    self.carried[c] = foam;
+                    self.between[c] = [foam, foam];
+                    self.next_v[c] = self.stir[c] + (beaten / came - self.stir[c]) * filled;
+                }
             }
         }
         for j in 0..nz {
@@ -426,8 +455,12 @@ impl Pool {
                 let torn = self.torn(deck, i, j)
                     * smoothstep(TEARS_DEEP[0], TEARS_DEEP[1], h)
                     * TORN_WHITE;
+                let races = smoothstep(RACES[0], RACES[1], fast / waves)
+                    * smoothstep(RACES_FAST[0], RACES_FAST[1], fast)
+                    * smoothstep(RACES_BEATEN[0], RACES_BEATEN[1], stir);
                 let white = ((breaks * 0.55 + (piles * 0.45 + steep * 0.8) * spills) * WHITE_SHARE)
                     .max(falls * WHITE_MOST)
+                    .max(races * RACES_WHITE)
                     .min(WHITE_MOST)
                     * body;
                 let left = foam * foam_left;
@@ -766,6 +799,29 @@ mod tests {
             (0..60).map(|i| i as f32 * row(i)).sum::<f32>() / (0..60).map(row).sum::<f32>();
         // Held between its neighbours, a hard front lags: a column in six, no more.
         assert!((middle - 16.0).abs() < 1.0, "1.5 m on, column 16: {middle}");
+    }
+
+    #[test]
+    fn a_front_brings_the_white_of_the_water_that_fills_it() {
+        let (deck, mut pool) = flat(80, 3);
+        for (i, j) in (0..40).flat_map(|i| (0..3).map(move |j| (i, j))) {
+            let c = deck.at(i, j);
+            pool.h[c] = 0.12;
+            pool.foam[c] = 0.8;
+            pool.stir[c] = 0.8;
+        }
+        for frame in 0..40 {
+            for _ in 0..2 {
+                pool.step(&deck, 1.0 / 120.0);
+            }
+            pool.froth(&deck, 1.0 / 60.0);
+            let front = (0..80)
+                .rfind(|&i| pool.h[deck.at(i, 1)] > SEEN)
+                .unwrap_or(0);
+            let c = deck.at(front, 1);
+            assert!(pool.foam[c] > 0.35, "frame {frame}: foam {}", pool.foam[c]);
+            assert!(pool.stir[c] > 0.35, "frame {frame}: stir {}", pool.stir[c]);
+        }
     }
 
     #[test]

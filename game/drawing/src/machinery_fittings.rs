@@ -18,6 +18,10 @@ pub(crate) const AUXILIARY: &str = "aux_machine";
 pub(crate) const CONDENSER: &str = "condenser";
 pub(crate) const SHELL: &str = "boiler_shell";
 pub const FRONT: &str = "boiler_front";
+/// Its middle furnace's firing door open on the coals.
+pub const FIRED_FRONT: &str = "boiler_front_fired";
+/// Of so many fronts the first two are fired: a boiler's two ends share their meshes (ADR 0469).
+const FIRED_IN: usize = 10;
 pub(crate) const UPTAKE: &str = "boiler_uptake";
 pub(crate) const SIDE_PIPE: &str = "side_pipe";
 pub(crate) const BRACKET: &str = "pipe_bracket";
@@ -28,13 +32,14 @@ pub(crate) const COAL: &str = "coal_face";
 pub(crate) const TOOLS: &str = "stoking_tools";
 pub(crate) const TURBINE: &str = "lp_turbine";
 pub(crate) const CASTING: &[&str] = &[ENGINE_BAY, AUXILIARY, CONDENSER, SHELL, UPTAKE];
-const PARTS: [&str; 15] = [
+const PARTS: [&str; 16] = [
     ENGINE_BAY,
     CONTROLS,
     AUXILIARY,
     CONDENSER,
     SHELL,
     FRONT,
+    FIRED_FRONT,
     UPTAKE,
     SIDE_PIPE,
     BRACKET,
@@ -93,6 +98,10 @@ pub struct Placed<'a> {
     pub blocker: Option<usize>,
 }
 
+pub fn is_front(part: &str) -> bool {
+    part == FRONT || part == FIRED_FRONT
+}
+
 pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
 }
@@ -119,11 +128,7 @@ pub fn dress(fittings: &mut Fittings) {
             let middle = placed.room.area.get_center();
             let probe = crate::axes::point_of(middle.x, placed.room.floor_height + 1.0, middle.y);
             // A front's fire is FurnaceFires', to burn and to go out.
-            let but = if placed.part == FRONT {
-                Some(Finish::Fire)
-            } else {
-                None
-            };
+            let but = is_front(placed.part).then_some(Finish::Fire);
             fittings.add_probed(placed.part, placed.place, probe, but);
         }
     });
@@ -169,6 +174,10 @@ pub fn placements<'a>(
         }
         let panes = panes.get_or_insert_with(|| glass(layout, indoors));
         walls(layout, &space, panes, &mut placed);
+    }
+    let fronts = placed.iter_mut().filter(|placed| placed.part == FRONT);
+    for (_, front) in fronts.enumerate().filter(|(at, _)| at % FIRED_IN < 2) {
+        front.part = FIRED_FRONT;
     }
     placed
 }

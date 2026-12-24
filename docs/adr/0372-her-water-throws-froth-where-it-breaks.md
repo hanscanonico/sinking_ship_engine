@@ -1,6 +1,6 @@
 # 0372 — Her water throws froth where it breaks
 
-Status: accepted (2026-12-23); extends 0331; revised by 0443 (the lumps' size and rise, and room for them)
+Status: accepted (2026-12-23); extends 0331; revised by 0443 (the lumps' size and rise, and room for them), 0482 (finer near the eye)
 
 Summary: Her water throws froth, white lumps torn off it, where it strikes a wall and where a crest already white breaks (`flood_spray`, `froth_picture`), beside the clear drops it threw; its rise goes with the blow, it fades near the eye and as it lands; none over dark or shallow water, along a wall it only runs by, or all drawn out one way; 27 of 32 blind, in the Titanic's corridor
 

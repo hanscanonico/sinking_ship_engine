@@ -589,7 +589,7 @@ impl Faces {
         ));
     }
 
-    fn deck_edge(section: &HullSection, side: i32) -> f64 {
+    pub(crate) fn deck_edge(section: &HullSection, side: i32) -> f64 {
         let side = side as f64;
         let mut widest: f64 = 0.0;
         for point in &section.outline {

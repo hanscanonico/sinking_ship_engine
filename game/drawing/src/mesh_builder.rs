@@ -1068,6 +1068,48 @@ impl MeshBuilder {
         }
     }
 
+    /// What of it lies aft of `at` along her (`toward` 1) or forward of it (-1), cut there.
+    pub fn cut_off(&self, at: f32, toward: f32) -> MeshBuilder {
+        let mut kept = MeshBuilder::new(self.paints());
+        kept.indoor = self.indoor.as_ref().map(|indoor| {
+            let indoor = indoor.cut_off(at, toward);
+            Box::new(indoor)
+        });
+        for (paint, triangles) in self.triangles.iter().enumerate() {
+            for face in triangles.as_chunks::<3>().0 {
+                let corners = face.map(|corner| corner as usize);
+                let within = |corner: usize| (at - self.points[corner].x) * toward;
+                let first = kept.points.len() as u32;
+                for k in 0..3 {
+                    let (from, to) = (corners[k], corners[(k + 1) % 3]);
+                    let (near, far) = (within(from), within(to));
+                    if near >= 0.0 {
+                        kept.push_between(self, from, from, 0.0);
+                    }
+                    if (near > 0.0 && far < 0.0) || (near < 0.0 && far > 0.0) {
+                        kept.push_between(self, from, to, near / (near - far));
+                    }
+                }
+                let round = kept.points.len() as u32 - first;
+                for k in 2..round {
+                    kept.triangles[paint].extend([first, first + k - 1, first + k]);
+                }
+            }
+        }
+        kept
+    }
+
+    /// A corner `share` of the way between two of another's.
+    fn push_between(&mut self, other: &MeshBuilder, from: usize, to: usize, share: f32) {
+        self.points
+            .push(other.points[from].lerp(other.points[to], share));
+        let normal = other.normals[from].lerp(other.normals[to], share);
+        self.normals.push(normal.normalize_or_zero());
+        self.places
+            .push(other.places[from].lerp(other.places[to], share));
+        self.tangents.push(other.tangents[from]);
+    }
+
     pub(crate) fn reserve(&mut self, others: &[&MeshBuilder]) {
         let points: usize = others.iter().map(|o| o.points.len()).sum();
         self.points.reserve(points);
