@@ -84,6 +84,11 @@ fn clip_to_box(h: vec3<f32>, lo: vec3<f32>, hi: vec3<f32>) -> vec3<f32> {
     return h;
 }
 
+// Past so reactive a pixel is drawn anew each frame: churned water, softened by filter and history.
+const ANEW: vec2<f32> = vec2<f32>(0.9, 0.98);
+// Unless an edge crosses it: how many times as far off as its nearest neighbour its farthest is.
+const ANEW_EDGE: vec2<f32> = vec2<f32>(1.03, 1.1);
+
 @fragment
 fn resolve(i: FullOut) -> @location(0) vec4<f32> {
     let px = vec2<i32>(i.clip.xy);
@@ -100,6 +105,7 @@ fn resolve(i: FullOut) -> @location(0) vec4<f32> {
     var weights = 0.0;
     var nearest = textureLoad(depth_tex, px, 0);
     var nearest_px = px;
+    var farthest = nearest;
     for (var y = -1; y <= 1; y = y + 1) {
         for (var x = -1; x <= 1; x = x + 1) {
             let q = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - 1);
@@ -113,6 +119,7 @@ fn resolve(i: FullOut) -> @location(0) vec4<f32> {
             weights += w;
             if (x == 0 || y == 0) {
                 let dq = textureLoad(depth_tex, q, 0);
+                farthest = min(farthest, dq);
                 if (dq > nearest) {
                     nearest = dq;
                     nearest_px = q;
@@ -156,5 +163,7 @@ fn resolve(i: FullOut) -> @location(0) vec4<f32> {
     let h = to_ycocg(compress(hist.rgb));
     let clipped = from_ycocg(clip_to_box(h, mean - spread * sigma, mean + spread * sigma));
     let blended = mix(clipped, now, 1.0 - keep);
-    return vec4<f32>(expand(blended), level);
+    let edge = smoothstep(ANEW_EDGE.x, ANEW_EDGE.y, nearest / max(farthest, 1e-9));
+    let anew = smoothstep(ANEW.x, ANEW.y, reactive) * (1.0 - edge);
+    return vec4<f32>(expand(mix(blended, compress(centre), anew)), level);
 }

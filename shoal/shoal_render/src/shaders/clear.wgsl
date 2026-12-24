@@ -635,6 +635,8 @@ var<private> curved: f32;
 var<private> uneven: f32;
 var<private> pixel_x: vec2<f32>;
 var<private> pixel_y: vec2<f32>;
+// How far this pixel is froth near the eye that faces it.
+var<private> froth_faces: f32 = 0.0;
 const FIELD_DRAWN: f32 = 0.07;
 const FIELD_RELIEF: f32 = 0.045;
 const FIELD_BUMP: f32 = 0.012;
@@ -1056,10 +1058,10 @@ const TORRENT_SHEET: f32 = 0.42;
 const TORRENT_FRAYS: f32 = 0.42;
 const TORRENT_ROUND: vec2<f32> = vec2<f32>(2.0, 9.0);
 // A sea's froth is streaked with water, darker and thinner there: all one white, it is cotton wool.
-const CHURNED: f32 = 5.0;
-const CHURNS: vec2<f32> = vec2<f32>(0.34, 0.62);
-const CHURNED_DARK: f32 = 0.45;
-const CHURNED_THIN: f32 = 0.55;
+const STREAKS: f32 = 5.0;
+const STREAKED: vec2<f32> = vec2<f32>(0.34, 0.62);
+const STREAKS_DARK: f32 = 0.45;
+const STREAKS_THIN: f32 = 0.55;
 // Metres off between which its lumps come to be lit as one, and how much of their lean is kept.
 const LUMPED: vec2<f32> = vec2<f32>(60.0, 190.0);
 const LUMPED_LEANS: f32 = 0.4;
@@ -1127,7 +1129,7 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
             rise += stood(here.yz, k) * share;
             if (grows > 1.5) {
                 // Drawn long down a heap's sides, as what runs off it is.
-                let long = select(vec2<f32>(CHURNED, 0.4 * CHURNED), vec2<f32>(CHURNED), k == 1u);
+                let long = select(vec2<f32>(STREAKS, 0.4 * STREAKS), vec2<f32>(STREAKS), k == 1u);
                 let great = cloud_noise(q0 * long) * w0 + cloud_noise(q1 * long) * w1;
                 let small = cloud_noise(q0 * long * 2.7) * w0 + cloud_noise(q1 * long * 2.7) * w1;
                 streaks += (0.6 * great + 0.4 * small) * share;
@@ -1151,9 +1153,9 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
         f.soft = TORRENT_SOFT * f.white;
         if (grows > 1.5) {
             let lumped = smoothstep(LUMPED.x, LUMPED.y, off);
-            let airy = mix(smoothstep(CHURNS.x, CHURNS.y, streaks / all), 0.8, lumped);
-            f.tone *= mix(CHURNED_DARK, 1.0, airy);
-            f.white *= mix(CHURNED_THIN, 1.0, airy);
+            let airy = mix(smoothstep(STREAKED.x, STREAKED.y, streaks / all), 0.8, lumped);
+            f.tone *= mix(STREAKS_DARK, 1.0, airy);
+            f.white *= mix(STREAKS_THIN, 1.0, airy);
             f.n = normalize(mix(f.n, vec3<f32>(0.0, 1.0, 0.0), (1.0 - LUMPED_LEANS) * lumped * f.white));
         }
         // A sea's heaps are thick to their edges: frayed as a sheet is, each is ringed in black.
@@ -1703,6 +1705,9 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let inside = (i.layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);
     let nv = max(dot(n, v), 1e-4);
+    if (field) {
+        froth_faces = smoothstep(CRISP_FOAM.x, CRISP_FOAM.y, face.white) * smoothstep(CRISP_FACES.x, CRISP_FACES.y, dot(geo, v)) * (1.0 - smoothstep(CRISP_FAR.x, CRISP_FAR.y, dist));
+    }
     let lens = select(0.0, THROWN_LENS * smoothstep(THROWN_LENSED.x, THROWN_LENSED.y, length(face.wedge)), thrown);
     let f0 = max(select(WATER_F0, THROWN_F0, thrown), lens);
     let left = smoothstep(POLARISED_CLEAR.x, POLARISED_CLEAR.y, dot(through, vec3<f32>(0.2126, 0.7152, 0.0722)));
@@ -1833,6 +1838,15 @@ struct ClearOut {
     @location(2) velocity: vec4<f32>,
 };
 
+// By what stir and pace (m/s) water counts as churned, and how reactive all else is.
+const CHURNED: vec2<f32> = vec2<f32>(0.25, 0.6);
+const CHURNED_RUNS: vec2<f32> = vec2<f32>(0.5, 1.4);
+const CALM_REACTIVE: f32 = 0.88;
+// Froth drawn anew: its cover, how far it faces the eye, metres off. A crest so drawn is stairs.
+const CRISP_FOAM: vec2<f32> = vec2<f32>(0.15, 0.45);
+const CRISP_FACES: vec2<f32> = vec2<f32>(0.25, 0.45);
+const CRISP_FAR: vec2<f32> = vec2<f32>(2.5, 5.0);
+
 // Simulated water's depth where its face is surely whole, so none behind it is shaded.
 @fragment
 fn fs_front(i: VsOut, @builtin(front_facing) front: bool) {
@@ -1868,10 +1882,13 @@ fn fs_clear(i: VsOut, @builtin(front_facing) front: bool) -> ClearOut {
     } else {
         c = glass_out(i, front, base, aa_rough);
     }
-    var out = ClearOut(c, vec4<f32>(c.a, 0.0, 0.0, c.a), vec4<f32>(0.0));
-    if (mat.see_absorb.w > SEE_WATER - 0.5 && flows_whole() && c.a > 0.5) {
-        out.reactive.y = c.a;
-        out.velocity = vec4<f32>(velocity_of(i.now, i.was), 0.0, 1.0);
+    if (mat.see_absorb.w > SEE_WATER - 0.5 && flows_whole()) {
+        let runs = step(0.5, c.a);
+        let went = vec4<f32>(velocity_of(i.now, i.was), 0.0, 1.0) * runs;
+        return ClearOut(c, vec4<f32>(c.a, c.a * runs, 0.0, c.a), went);
     }
-    return out;
+    // Churned froth is drawn anew each frame; calm, it would tremble with the frame's jitter.
+    let churned = max(smoothstep(CHURNED.x, CHURNED.y, i.uv.y), smoothstep(CHURNED_RUNS.x, CHURNED_RUNS.y, i.tangent.w));
+    let covers = c.a * mix(CALM_REACTIVE, 1.0, churned * froth_faces);
+    return ClearOut(c, vec4<f32>(covers, 0.0, 0.0, covers), vec4<f32>(0.0));
 }
