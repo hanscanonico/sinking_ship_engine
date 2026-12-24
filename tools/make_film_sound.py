@@ -609,8 +609,9 @@ def boilers():
     draught = level(runs(407014, t.all, at=2, apart=5, pitch=0.55, low=60, high=1400))
     t.bed(draught, (0, -29), (bursts, -27), (drowns - 0.4, -30), (drowns, -50), (5, -70))
     t.bed(ours("ship/engine")[: int(t.all * RATE)], (0, -32), (bursts, -32), (bursts + 0.3, -32))
-    t.put(0.1, take(386145, 0.0, 0.78, pitch=0.85, fall=0.2), -14, -0.15)
-    t.put(0.72, wet(struck(386374, 1, 0.4, pitch=0.7, low=150), 1.4, -9, seed=1), -14, -0.1)
+    t.put(bursts - 0.9, take(386145, 0.0, 0.78, pitch=0.85, fall=0.2), -14, -0.15)
+    coals = struck(386374, 1, 0.4, pitch=0.7, low=150)
+    t.put(bursts - 0.28, wet(coals, 1.4, -9, seed=1), -14, -0.1)
     # The seam goes.
     for x, db, pan in (
         (take(430977, 0.0, 4.0, pitch=1.15, fall=1.6), -5, 0.0),
@@ -625,18 +626,17 @@ def boilers():
     t.bed(torrent(t.all, 2), *pours)
     t.bed(runs(395105, t.all, apart=8, low=1500), *[(at, db - 13) for at, db in pours])
     for at, name, db, pan in (
-        (1.55, 398038, -6, 0.3),
-        (2.25, 398039, -4, -0.2),
-        (3.0, 398038, -3, 0.1),
+        (0.42, 398038, -6, 0.3),
+        (0.85, 398039, -4, -0.2),
     ):
-        t.put(at, take(name, 0.0, 1.2, pitch=0.5, fall=0.7), db, pan)
+        t.put(bursts + at, take(name, 0.0, 1.2, pitch=0.5, fall=0.7), db, pan)
     t.put(bursts + 0.14, wet(cry(6), 1.7, -7, dark=3500, seed=5), -7, -0.05)
     t.put(bursts + 0.62, wet(cry(3, pitch=0.92), 1.7, -5, dark=3500, seed=6), -9, 0.2)
     t.put(drowns - 0.35, wet(ours("ship/quench_0"), 1.2, -14, seed=7), -9, -0.35)
-    for n in range(7):
+    for n in range(4):
         ring = take(353233, 0.105, 0.44, pitch=1.6, low=400, fall=0.2)
-        t.put(1.9 + 0.44 * n, wet(ring, 1.2, -3, dark=3500, seed=n), -20, 0.6)
-    groans(t, 2.3, 1, -14)
+        t.put(bursts + 0.5 + 0.44 * n, wet(ring, 1.2, -3, dark=3500, seed=n), -20, 0.6)
+    groans(t, bursts + 0.6, 1, -14)
     return t.done()
 
 

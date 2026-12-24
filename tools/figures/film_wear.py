@@ -78,6 +78,8 @@ NECK_HALF, BEHIND, HEMMED = 0.070, 2.0, -1.5
 # Metres in from its edge over which a garment under it comes to go as it goes, and to be pressed in;
 # and what of a man's is starched.
 GOES_WITH_IT, PRESSED_BY_IT = (-0.034, 0.010), (-0.014, 0.012)
+# And what is starched: it goes with his neck right up to a strap.
+HELD_BY_IT = (0.0, 0.010)
 STARCHED = ("Front", "Tie", "Collar", "Waistcoat")
 # Metres each lies under it, by how a garment's name ends: at one depth, linen came through a coat.
 LIES_UNDER = {"Waistcoat": 0.0190, "Front": 0.0175, "Tie": 0.0155, "Collar": 0.0140}
@@ -2323,7 +2325,8 @@ def belted(name, skin, tree, rims):
     """A garment as it is worn under a lifebelt: what that hides goes as it goes, and is pressed in.
 
     Borne as in the open, a coat's shoulder and breast came through canvas and cork with every arm
-    that was raised. A shirt's front, its collar and its tie are starched, and go as one.
+    that was raised. A shirt's front, its collar and its tie are starched, and go as one, but for
+    what of them is under a strap: that went with his neck, and came through it at every nod.
     """
     worn = there(name)
     if worn is None:
@@ -2349,7 +2352,7 @@ def belted(name, skin, tree, rims):
     lists = together(under.data)
     for vertex in under.data.vertices:
         where, normal, _, _ = tree.find_nearest(vertex.co, 0.10)
-        hidden = 0.0
+        hidden = held = 0.0
         if where is not None:
             if normal.dot(where - Vector((0.0, -0.02, 1.25))) < 0.0:
                 normal = -normal
@@ -2357,7 +2360,7 @@ def belted(name, skin, tree, rims):
             aside = (off - normal * off.dot(normal)).length
             # Metres in from its edge, under nought outside it.
             into = min(to_line(loop, np.array(where)) for loop in ends) - aside
-            hidden = smoothstep(*GOES_WITH_IT, into)
+            hidden, held = smoothstep(*GOES_WITH_IT, into), smoothstep(*HELD_BY_IT, into)
             inward = (deep + off.dot(normal)) * smoothstep(*pressed, into)
             if inward > 0.0:
                 vertex.co -= normal * inward
@@ -2371,14 +2374,13 @@ def belted(name, skin, tree, rims):
             told = {bone: weight * (1.0 - nods) for bone, weight in told.items()}
             told["neck_01"] = told.get("neck_01", 0.0) + nods
         else:
-            told = {
-                under.vertex_groups[group.group].name: group.weight * (1.0 - hidden)
-                for group in vertex.groups
-            }
-            place = where.to_tuple(5)
-            skin.told[place] = (where, smoothstep(1.395, 1.450, where.z))
+            held = hidden
+            told = {under.vertex_groups[group.group].name: group.weight for group in vertex.groups}
+        if held > 0.0:
+            told = {bone: weight * (1.0 - held) for bone, weight in told.items()}
+            skin.told[where.to_tuple(5)] = (where, smoothstep(1.395, 1.450, where.z))
             for bone, weight in skin.at(where):
-                told[bone] = told.get(bone, 0.0) + weight * hidden
+                told[bone] = told.get(bone, 0.0) + weight * held
         for group in under.vertex_groups:
             group.remove([vertex.index])
         for bone, weight in four(told):

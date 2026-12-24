@@ -70,7 +70,7 @@ def surge(x, z, goes, begins, ends, high):
         dict(
             box=((x[0], C_DECK + high * low, z[0]), (x[1], C_DECK + high * top, z[1])),
             goes=tuple(way * quick for way in goes),
-            open=[(0, begins + late == 0.0), (begins + late, True), (ends, False)],
+            open=[(-9, False), (begins + late, True), (ends, False)],
         )
         for low, top, late, quick in layers
     ]
@@ -136,50 +136,57 @@ WATERS = {
         shot="staircase",
         starts=0.0,
         then=(("climbs", -2.9),),
-        level=0.3,
+        level=0.65,
         waded=True,
-        within=((25.34, -0.6, -6.2), (39.4, 3.5, 6.9)),
+        # They come wading: their wakes are there before the shot is.
+        warms=1.0,
+        within=((23.24, -0.6, -8.4), (39.4, 3.5, 9.6)),
         whitens=0.42,
         seconds=5.8,
         cell=0.05,
-        most=26e6,
+        most=30e6,
         faces=26000,
+        # Each by the slab of it that lies in the water's face: the chairs' seats, the table's top.
         floats=[
-            dict(at=(28.6, 0.45, 1.5), size=(0.42, 0.9, 0.44), faces=40, weighs=0.55),
-            dict(at=(27.4, 0.40, 2.6), size=(0.8, 0.78, 0.8), faces=150, weighs=0.35),
-            dict(at=(29.4, 0.40, 3.9), size=(0.8, 0.78, 0.8), faces=250, weighs=0.35),
-            dict(at=(28.4, 0.45, -3.6), size=(0.42, 0.9, 0.44), faces=200, weighs=0.55),
-            dict(at=(29.7, 0.40, 0.7), size=(0.66, 0.42, 0.22), faces=110, weighs=0.45),
-            dict(at=(33.0, 0.45, 4.6), size=(0.42, 0.9, 0.44), faces=300, weighs=0.55),
+            dict(at=(28.6, 0.72, 1.5), size=(0.42, 0.24, 0.44), faces=40, weighs=0.45),
+            dict(at=(27.4, 0.74, 2.6), size=(0.8, 0.24, 0.8), faces=150, weighs=0.45),
+            dict(at=(29.4, 0.74, 3.9), size=(0.8, 0.24, 0.8), faces=250, weighs=0.45),
+            dict(at=(28.9, 0.71, -4.4), size=(0.42, 0.9, 0.16), faces=200, leans=82, weighs=0.45),
+            dict(at=(29.7, 0.725, 0.7), size=(0.9, 0.2, 0.9), faces=110, weighs=0.45),
+            dict(at=(33.0, 0.72, 4.6), size=(0.42, 0.24, 0.44), faces=300, weighs=0.45),
         ],
         solids=[
             # C deck and B deck, but for the wells the staircase comes up through: the lower is full.
-            ((25.3, -0.7, -6.3), (31.5, C_DECK, 7.0)),
-            ((31.4, -0.7, -6.3), (39.5, C_DECK, -3.19)),
-            ((31.4, -0.7, 3.19), (39.5, C_DECK, 7.0)),
-            ((25.3, 2.55, -6.3), (31.5, 2.75, 7.0)),
-            ((31.4, 2.55, -6.3), (39.5, 2.75, -3.19)),
-            ((31.4, 2.55, 3.19), (39.5, 2.75, 7.0)),
+            ((23.1, -0.7, -8.5), (31.5, C_DECK, 9.7)),
+            ((31.4, -0.7, -8.5), (39.5, C_DECK, -3.19)),
+            ((31.4, -0.7, 3.19), (39.5, C_DECK, 9.7)),
+            ((23.1, 2.55, -8.5), (31.5, 2.75, 9.7)),
+            ((31.4, 2.55, -8.5), (39.5, 2.75, -3.19)),
+            ((31.4, 2.55, 3.19), (39.5, 2.75, 9.7)),
+            # The staterooms aft of the hall, one corridor of two let in between them; her bathrooms.
+            ((23.1, -0.7, -6.94), (25.34, 3.6, 9.7)),
+            ((34.62, -0.7, -8.5), (39.5, 3.6, -6.94)),
+            ((34.62, -0.7, 6.94), (39.5, 3.6, 9.7)),
             # The wall behind the half landing, and the lifts behind that.
             ((35.44, -0.7, -3.0), (37.84, 3.6, 3.03)),
         ]
         + grand_stair(30.8125, C_DECK),
         pools=[
-            dict(box=((25.34, -0.6, -6.2), (37.9, 0.3, 6.9))),
+            dict(box=((23.24, -0.6, -8.4), (38.2, 0.65, 9.6))),
         ],
         # A surge from either side, the starboard one first, and what comes after it.
         mouths=[
-            *surge((38.2, 39.4), (3.1, 6.9), (-6.0, 0.0, -1.2), 0.0, 1.5, 1.3),
+            *surge((38.2, 39.4), (3.1, 6.9), (-4.8, 0.0, -0.9), -0.45, 1.0, 1.3),
             dict(
-                box=((38.2, 0.0, 3.1), (39.4, 0.8, 6.9)),
-                goes=(-4.2, 0.0, -0.6),
-                open=[(0, False), (1.5, True)],
+                box=((38.2, 0.0, 3.1), (39.4, 0.5, 6.9)),
+                goes=(-0.8, 0.0, 0.0),
+                open=[(-9, False), (1.0, True)],
             ),
-            *surge((38.2, 39.4), (-6.2, -3.1), (-5.4, 0.0, 0.7), 0.35, 2.0, 1.1),
+            *surge((38.2, 39.4), (-6.9, -3.1), (-4.4, 0.0, 0.55), -0.1, 1.4, 1.15),
             dict(
-                box=((38.2, 0.0, -6.2), (39.4, 0.7, -3.1)),
-                goes=(-4.2, 0.0, 0.4),
-                open=[(0, False), (2.0, True)],
+                box=((38.2, 0.0, -6.9), (39.4, 0.45, -3.1)),
+                goes=(-0.8, 0.0, 0.0),
+                open=[(-9, False), (1.4, True)],
             ),
         ],
     ),
@@ -379,7 +386,7 @@ WATERS = {
     # The sea through her side into the stokehold: thin through the seam, then the plate gives.
     "boilers": dict(
         shot="boilers",
-        starts=1.0,
+        starts=1.54,
         waded=True,
         within=((56.62, TANK_TOP, -5.0), (59.06, -14.2, 9.1)),
         seconds=2.45,

@@ -25192,7 +25192,7 @@
  "figures": {
   "broad": {
    "file": "figures/broad.glb",
-   "bytes": 31579572,
+   "bytes": 31565752,
    "source": "art/figures/broad/broad.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -25308,7 +25308,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 516947,
+   "triangles": 516691,
    "bbox": [
     [
      -0.8735,
@@ -25897,18 +25897,18 @@
      "node": "HairSlickCappedLocks",
      "mesh": "HairSlickCappedLocks",
      "parent": "Rig",
-     "triangles": 56570,
+     "triangles": 56290,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0753,
-       1.48,
-       -0.0509
+       -0.0764,
+       1.4759,
+       -0.0493
       ],
       [
-       0.0761,
+       0.0757,
        1.6486,
        0.1095
       ]
@@ -25918,20 +25918,20 @@
      "node": "HairSlickLocks",
      "mesh": "HairSlickLocks",
      "parent": "Rig",
-     "triangles": 66386,
+     "triangles": 66410,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.077,
-       1.4902,
-       -0.0541
+       -0.0788,
+       1.4898,
+       -0.0529
       ],
       [
-       0.0798,
-       1.7094,
-       0.1379
+       0.0799,
+       1.7076,
+       0.1378
       ]
      ]
     },
@@ -27212,7 +27212,7 @@
   },
   "fuller": {
    "file": "figures/fuller.glb",
-   "bytes": 18866952,
+   "bytes": 18867000,
    "source": "art/figures/fuller/fuller.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -27296,7 +27296,7 @@
     ],
     [
      0.8107,
-     1.7599,
+     1.7628,
      0.2546
     ]
    ],
@@ -27704,14 +27704,14 @@
      ],
      "bbox": [
       [
-       -0.1238,
-       1.4761,
-       -0.0611
+       -0.1277,
+       1.4751,
+       -0.0616
       ],
       [
-       0.1224,
-       1.7599,
-       0.1598
+       0.1206,
+       1.7628,
+       0.1585
       ]
      ]
     },
@@ -28102,7 +28102,7 @@
   },
   "person": {
    "file": "figures/person.glb",
-   "bytes": 35548156,
+   "bytes": 35621756,
    "source": "art/figures/person/person.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -28219,7 +28219,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 571646,
+   "triangles": 572802,
    "bbox": [
     [
      -0.867,
@@ -28808,18 +28808,18 @@
      "node": "HairSlickCappedLocks",
      "mesh": "HairSlickCappedLocks",
      "parent": "Rig",
-     "triangles": 56292,
+     "triangles": 56612,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0759,
-       1.479,
-       -0.0518
+       -0.0761,
+       1.4812,
+       -0.0511
       ],
       [
-       0.0772,
+       0.0764,
        1.6484,
        0.109
       ]
@@ -28829,20 +28829,20 @@
      "node": "HairSlickLocks",
      "mesh": "HairSlickLocks",
      "parent": "Rig",
-     "triangles": 65284,
+     "triangles": 66044,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0781,
-       1.492,
-       -0.0553
+       -0.0788,
+       1.495,
+       -0.0556
       ],
       [
-       0.0798,
-       1.7077,
-       0.1379
+       0.0772,
+       1.7091,
+       0.1378
       ]
      ]
     },
@@ -28850,20 +28850,20 @@
      "node": "HairSlickSoakedLocks",
      "mesh": "HairSlickSoakedLocks",
      "parent": "Rig",
-     "triangles": 62884,
+     "triangles": 62960,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0759,
-       1.4953,
-       -0.0515
+       -0.0758,
+       1.4958,
+       -0.0525
       ],
       [
-       0.0763,
-       1.7053,
-       0.1539
+       0.0769,
+       1.7058,
+       0.1542
       ]
      ]
     },
@@ -30144,7 +30144,7 @@
   },
   "slender": {
    "file": "figures/slender.glb",
-   "bytes": 27072116,
+   "bytes": 27072976,
    "source": "art/figures/slender/slender.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -30229,7 +30229,7 @@
     ],
     [
      0.8082,
-     1.7607,
+     1.757,
      0.238
     ]
    ],
@@ -30637,14 +30637,14 @@
      ],
      "bbox": [
       [
-       -0.1284,
-       1.4901,
-       -0.0883
+       -0.1288,
+       1.4888,
+       -0.0871
       ],
       [
-       0.1307,
-       1.7607,
-       0.14
+       0.1287,
+       1.7567,
+       0.1391
       ]
      ]
     },
@@ -31056,7 +31056,7 @@
   },
   "slight": {
    "file": "figures/slight.glb",
-   "bytes": 31502672,
+   "bytes": 31506108,
    "source": "art/figures/slight/slight.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -31172,7 +31172,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 517926,
+   "triangles": 517960,
    "bbox": [
     [
      -0.8693,
@@ -31761,20 +31761,20 @@
      "node": "HairSlickCappedLocks",
      "mesh": "HairSlickCappedLocks",
      "parent": "Rig",
-     "triangles": 56923,
+     "triangles": 56735,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0805,
-       1.4755,
-       -0.0507
+       -0.0796,
+       1.4754,
+       -0.0515
       ],
       [
-       0.08,
+       0.0798,
        1.6491,
-       0.1143
+       0.1157
       ]
      ]
     },
@@ -31782,20 +31782,20 @@
      "node": "HairSlickLocks",
      "mesh": "HairSlickLocks",
      "parent": "Rig",
-     "triangles": 65069,
+     "triangles": 65291,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0827,
-       1.4826,
-       -0.0547
+       -0.0822,
+       1.484,
+       -0.054
       ],
       [
-       0.0848,
-       1.707,
-       0.1441
+       0.0824,
+       1.7068,
+       0.1439
       ]
      ]
     },
@@ -33076,7 +33076,7 @@
   },
   "stout": {
    "file": "figures/stout.glb",
-   "bytes": 31201120,
+   "bytes": 31168332,
    "source": "art/figures/stout/stout.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -33192,7 +33192,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 507110,
+   "triangles": 506588,
    "bbox": [
     [
      -0.8319,
@@ -33781,20 +33781,20 @@
      "node": "HairSlickCappedLocks",
      "mesh": "HairSlickCappedLocks",
      "parent": "Rig",
-     "triangles": 56474,
+     "triangles": 56370,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0762,
-       1.4763,
-       -0.0552
+       -0.0764,
+       1.4793,
+       -0.0559
       ],
       [
-       0.0763,
-       1.6494,
-       0.1096
+       0.0769,
+       1.6486,
+       0.1089
       ]
      ]
     },
@@ -33802,20 +33802,20 @@
      "node": "HairSlickLocks",
      "mesh": "HairSlickLocks",
      "parent": "Rig",
-     "triangles": 66996,
+     "triangles": 66578,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0777,
-       1.4915,
-       -0.059
+       -0.0799,
+       1.4905,
+       -0.0592
       ],
       [
-       0.0792,
-       1.7087,
-       0.1372
+       0.0789,
+       1.7081,
+       0.1368
       ]
      ]
     },
@@ -35096,7 +35096,7 @@
   },
   "woman": {
    "file": "figures/woman.glb",
-   "bytes": 18834760,
+   "bytes": 18833852,
    "source": "art/figures/woman/woman.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -35180,7 +35180,7 @@
     ],
     [
      0.8066,
-     1.7607,
+     1.7618,
      0.238
     ]
    ],
@@ -35588,14 +35588,14 @@
      ],
      "bbox": [
       [
-       -0.1237,
-       1.4861,
-       -0.0793
+       -0.1251,
+       1.4883,
+       -0.0782
       ],
       [
-       0.1216,
-       1.7607,
-       0.1408
+       0.123,
+       1.7618,
+       0.1412
       ]
      ]
     },

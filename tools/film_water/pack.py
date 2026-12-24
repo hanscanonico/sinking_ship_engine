@@ -281,6 +281,10 @@ def frame_of(name, folder, index, faces_most):
     turn = normals[nearest[:, :4]].mean(1)
     turn /= np.maximum(np.linalg.norm(turn, axis=1, keepdims=True), 1e-9)
     shares = shares[nearest[:, :4]].mean(1)
+    # Thinned, a face in a fold may come out turned about: drawn from its front alone, it is a hole.
+    a, b, c = (thin[faces[:, k]] for k in range(3))
+    about = np.sum(np.cross(b - a, c - a) * turn[faces].sum(1), 1) < 0.0
+    faces[about] = faces[about][:, ::-1]
     made = packed(water, thin, turn, speeds[nearest].mean(1), shares, faces)
     return made, len(thin), len(faces), drops
 

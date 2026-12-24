@@ -1414,9 +1414,10 @@ class Water:
         for told in self.told.get("floats", ()):
             thing = Afloat()
             thing.at = wp.vec3(*(np.array(told["at"]) - self.low))
+            faces, leans = (float(np.radians(told.get(key, 0.0))) for key in ("faces", "leans"))
             thing.turn = wp.quat_from_axis_angle(
-                wp.vec3(0.0, 1.0, 0.0), -float(np.radians(told.get("faces", 0.0)))
-            )
+                wp.vec3(0.0, 1.0, 0.0), -faces
+            ) * wp.quat_from_axis_angle(wp.vec3(1.0, 0.0, 0.0), leans)
             thing.half = wp.vec3(*(0.5 * np.array(told["size"])))
             thing.weighs = told.get("weighs", 0.4)
             made.append(thing)
