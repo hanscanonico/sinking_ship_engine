@@ -609,7 +609,7 @@ const FOAM_DIPS: f32 = 0.62;
 // How much higher old foam must stand to lie whole.
 const FOAM_THINS: f32 = 0.35;
 // Air beaten into the water under foam: what it scatters, its share at most, how deep it seems (m).
-const MILK: vec3<f32> = vec3<f32>(0.40, 0.46, 0.41);
+const MILK: vec3<f32> = vec3<f32>(0.34, 0.42, 0.38);
 const MILK_MOST: f32 = 0.24;
 const MILK_DEEP: f32 = 0.04;
 const MILK_SOFT: f32 = 3.0;
@@ -624,7 +624,7 @@ const HALO_SHAPED: f32 = 0.5;
 const AIR_HIDES: f32 = 4.5;
 const AIR_SPARES: f32 = 0.9;
 const FOAM_SPARES: f32 = 0.93;
-const AIR_HUE: vec3<f32> = vec3<f32>(0.056, 0.072, 0.064);
+const AIR_HUE: vec3<f32> = vec3<f32>(0.035, 0.050, 0.045);
 const AIR_BEATEN: vec2<f32> = vec2<f32>(0.1, 0.6);
 const AIR_FAST: vec2<f32> = vec2<f32>(0.1, 0.9);
 const AIR_DEEP: vec2<f32> = vec2<f32>(0.02, 0.14);
