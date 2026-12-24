@@ -1,6 +1,6 @@
 # 0153 — Two rooms' light runs together across a seam
 
-Status: accepted (2026-12-15); revised by 0442 (which faces a seam lights)
+Status: accepted (2026-12-15); revised by 0442 (which faces a seam lights), 0451 (how far its blend reaches)
 
 Summary: Two rooms' light runs together across a seam: a seam carries a blend (its length, 1 to 3 m); within it a face takes the mean of the two rooms' bounce by its nearness to the seam and the far room's openings onto the open air, so no line crosses floor, deckhead and walls where a lit part of a room meets a dark one; `pbr` validated in a test
 

@@ -7,13 +7,14 @@ use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_walls::{RoomWalls, Wall, HEADROOM, OUTWARD};
 use crate::survey::Survey;
-use crate::wall_dresser::{stepped, Pane, WallDresser, WallPart, BESIDE, GLASS_CLEAR};
+use crate::wall_dresser::{stepped, unglazed, Pane, WallDresser, WallPart, BESIDE, GLASS_CLEAR};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_room::ShipRoom;
 use sim::sim_math::SimMath;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
+use std::ops::Range;
 use std::sync::Arc;
 
 pub use crate::wall_dresser::Placed;
@@ -22,6 +23,7 @@ pub const POOL_SIDE: &str = "pool_side";
 pub(crate) const POOL_RIM: &str = "pool_rim";
 pub const POOL_WATER: &str = "pool_water";
 pub const POOL_LADDER: &str = "pool_ladder";
+pub const SKIRTING: &str = "tile_skirting";
 pub const COURSE: &str = "tile_course";
 pub const DADO: &str = "moorish_dado";
 pub const NICHE: &str = "niche";
@@ -189,8 +191,59 @@ pub fn placements(
     work.work.placed
 }
 
-fn bays(wall: &Wall) -> Vec<(f64, f64)> {
-    spans(wall.from, wall.to)
+/// Tile laid along a wall, from its foot to its top over the floor.
+struct Band {
+    part: &'static str,
+    rise: Range<f64>,
+    /// Its bays' widths go up by this: of few widths, they are drawn in few calls.
+    step: f64,
+}
+
+const COURSES: [Band; 2] = [
+    Band {
+        part: SKIRTING,
+        rise: 0.0..0.15,
+        step: BAY,
+    },
+    Band {
+        part: COURSE,
+        rise: 1.21..1.29,
+        step: BAY,
+    },
+];
+const MOORISH: [Band; 2] = [
+    Band {
+        part: DADO,
+        rise: 0.0..DADO_HEIGHT,
+        step: 0.05,
+    },
+    Band {
+        part: FRIEZE,
+        rise: FRIEZE_FOOT..FRIEZE_FOOT + FRIEZE_DEPTH,
+        step: 0.05,
+    },
+];
+
+/// Of a band's height, less under a stair is left bare.
+const BAND_LEAST: f64 = 0.3;
+
+/// Metres every other bay stands proud, so two that lap do not flicker.
+const PROUD: f64 = 0.0005;
+
+/// Bays from end to end of a stretch, each lapping the next where their width is stepped up.
+fn lapped(from: f64, to: f64, step: f64) -> impl Iterator<Item = (f64, f64)> {
+    let long = to - from;
+    let count = (long / BAY).ceil().max(1.0);
+    let wide = if count > 1.0 {
+        (long / count / step).ceil() * step
+    } else {
+        long
+    };
+    let pitch = (long - wide) / (count - 1.0).max(1.0);
+    (0..count as i32).map(move |index| {
+        let start = from + pitch * f64::from(index);
+        (start, start + wide)
+    })
 }
 
 fn spans(from: f64, to: f64) -> Vec<(f64, f64)> {
@@ -268,27 +321,53 @@ impl Work<'_> {
         }
     }
 
+    fn tiled(&mut self, room: usize) -> Vec<Wall> {
+        let mut faces = self.walls.of(room);
+        faces.extend(self.walls.cased(room));
+        faces
+    }
+
+    fn tile(&mut self, room: usize, bands: &[Band], glass: &[Pane]) {
+        for wall in self.tiled(room) {
+            for band in bands {
+                self.band(&wall, band, glass);
+            }
+        }
+    }
+
+    /// Broken by panes alone: it is thinner than whatever else stands at the wall.
+    fn band(&mut self, wall: &Wall, band: &Band, glass: &[Pane]) {
+        let (foot, high) = (band.rise.start, band.rise.end - band.rise.start);
+        let bare = unglazed(wall, band.rise.clone(), glass).into_iter();
+        let bays = bare.flat_map(|(from, to)| lapped(from, to, band.step).enumerate());
+        for (index, (a, b)) in bays {
+            let along = (a + b) * 0.5;
+            let deep = high.min(self.head_over(wall, along) - foot);
+            if deep < high * BAND_LEAST {
+                continue;
+            }
+            let off = if index % 2 == 0 { 0.0 } else { PROUD };
+            self.put(
+                band.part,
+                wall.room,
+                wall.at(along, foot, off),
+                wall.right(),
+                wall.normal(),
+                GVec3::new((b - a) as f32, 1.0, (deep / high) as f32),
+                foot > HEADROOM,
+                None,
+            );
+        }
+    }
+
     fn swimming(&mut self, room: usize, glass: &[Pane]) {
         let layout = Arc::clone(&self.layout);
         for pool in pools(&mut self.walls, &layout.rooms[room]) {
             self.pool(room, pool);
         }
+        self.tile(room, &COURSES, glass);
         let mut longest: Option<Wall> = None;
         for wall in self.walls.of(room) {
-            for (a, b) in bays(&wall) {
-                if self.clear(&wall, a..b, 0.0..1.3, glass, GLASS_CLEAR) {
-                    self.put(
-                        COURSE,
-                        room,
-                        wall.at((a + b) * 0.5, 0.0, 0.0),
-                        wall.right(),
-                        wall.normal(),
-                        GVec3::new((b - a) as f32, 1.0, 1.0),
-                        false,
-                        None,
-                    );
-                }
-            }
             if self.clear(
                 &wall,
                 wall.middle() - 0.16..wall.middle() + 0.16,
@@ -386,37 +465,8 @@ impl Work<'_> {
     }
 
     fn turkish(&mut self, room: usize, glass: &[Pane]) {
-        for wall in self.walls.of(room) {
-            for (a, b) in bays(&wall) {
-                let along = (a + b) * 0.5;
-                if !self.clear_behind_furniture(&wall, a..b, 0.0..DADO_HEIGHT, glass, GLASS_CLEAR) {
-                    continue;
-                }
-                self.put(
-                    DADO,
-                    room,
-                    wall.at(along, 0.0, 0.0),
-                    wall.right(),
-                    wall.normal(),
-                    GVec3::new((b - a) as f32, 1.0, 1.0),
-                    false,
-                    None,
-                );
-                let head = self.head_over(&wall, along);
-                let deep = FRIEZE_DEPTH.min(head - FRIEZE_FOOT);
-                if deep >= 0.1 {
-                    self.put(
-                        FRIEZE,
-                        room,
-                        wall.at(along, FRIEZE_FOOT, 0.0),
-                        wall.right(),
-                        wall.normal(),
-                        GVec3::new((b - a) as f32, 1.0, (deep / FRIEZE_DEPTH) as f32),
-                        true,
-                        None,
-                    );
-                }
-            }
+        self.tile(room, &MOORISH, glass);
+        for wall in self.tiled(room) {
             if self.outdoors_beyond(&wall) {
                 continue;
             }
@@ -636,21 +686,8 @@ impl Work<'_> {
                 buckets = Some(*wall);
             }
         }
+        self.tile(room, &COURSES, glass);
         for wall in &around {
-            for (a, b) in bays(wall) {
-                if self.clear(wall, a..b, 0.0..1.3, glass, GLASS_CLEAR) {
-                    self.put(
-                        COURSE,
-                        room,
-                        wall.at((a + b) * 0.5, 0.0, 0.0),
-                        wall.right(),
-                        wall.normal(),
-                        GVec3::new((b - a) as f32, 1.0, 1.0),
-                        false,
-                        None,
-                    );
-                }
-            }
             let mut start = wall.from + 0.2;
             if Some(*wall) == buckets && self.hang_buckets(wall, wall.from + 0.55, glass) {
                 start = wall.from + 1.2;

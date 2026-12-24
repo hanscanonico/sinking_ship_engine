@@ -24,7 +24,7 @@ fittings MastFittings placements 9 quads 0 signs 0 panes 0 99966ca2b3a2ccca
 fittings MooringFittings placements 18 quads 0 signs 0 panes 0 2ed01919eb03dbab
 fittings PortFittings placements 42 quads 0 signs 0 panes 0 cce665fe0f885df1
 fittings RigFittings placements 568 quads 0 signs 0 panes 0 09496daea0ee7a2f
-fittings ServiceFittings placements 2 quads 0 signs 0 panes 0 d9ed208d0be89a41
+fittings ServiceFittings placements 37 quads 0 signs 0 panes 0 545a878a42cf1bee
 fittings StairFittings placements 326 quads 0 signs 0 panes 0 560fdacc8f645928
 fittings lit panes of cell 0008/PortFittings placements 1 quads 0 signs 0 panes 0 0feb8550dd0eed63
 fittings lit panes of cell 0009/PortFittings placements 1 quads 0 signs 0 panes 0 35238c0e43ad0b03

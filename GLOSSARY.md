@@ -660,6 +660,11 @@ _Avoid_: panelling, wainscot, cladding
 The foot of a room's wall up to its rail at 0.95 m, where it is lined otherwise than the wall over it.
 _Avoid_: wainscot, skirting (the board along a wall's foot)
 
+**Band of tile**:
+Coloured tiles in a row along a tiled room's walls: in a galley and the swimming bath a skirting and
+a **course** at elbow height, in the Turkish bath a dado and a frieze. Doors and panes alone break it.
+_Avoid_: stripe, border, trim (her trim is how she lies)
+
 **Furniture**:
 What a room holds for its use: a berth, a table, a bath. It is solid, a blocker in her layout,
 so the match reads it; fixed, it stays one.

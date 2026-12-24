@@ -201,6 +201,44 @@ fn her_reception_room_is_lit_from_side_to_side() {
     assert!(onto_air.clone().all(|o| o.blend == 0.0));
 }
 
+/// Past it a third room lit one side of a seam alone: a hard line across the galley's deckhead.
+#[test]
+fn a_seams_light_ends_at_the_seam_across_the_room() {
+    let mut narrow = 0;
+    for name in common::FLEET {
+        let (layout, found) = rooms_of(name);
+        for room in 0..found.boxes().len() {
+            let own = found.openings().iter().filter(|o| o.room == room);
+            let seams: Vec<_> = own.filter(|o| o.blend > 0.0 && o.up.y > 0.5).collect();
+            for (a, b) in seams.iter().flat_map(|a| seams.iter().map(move |b| (a, b))) {
+                let along = if a.along.x > a.along.z { 0 } else { 2 };
+                let deep = (a.corner[2 - along] - b.corner[2 - along]).abs();
+                let from = a.corner[along].max(b.corner[along]);
+                let to = (a.corner + a.along)[along].min((b.corner + b.along)[along]);
+                if b.along[along] <= 0.0 || deep < 0.3 || to <= from {
+                    continue;
+                }
+                let of = &layout.rooms[found.boxes()[room].room].name;
+                assert!(
+                    a.blend <= deep + 1e-3,
+                    "{name}'s {of}: {} m deep, blent over {}",
+                    deep,
+                    a.blend
+                );
+                narrow += usize::from(deep < 3.0);
+            }
+        }
+    }
+    assert!(narrow > 0, "no part of a room narrower than a blend");
+    let (layout, found) = rooms_of("titanic");
+    let (named, whole) = (
+        |room: usize| layout.rooms[found.boxes()[room].room].name == "galley",
+        |o: &&drawing::room_daylight::Opening| o.blend == 3.0,
+    );
+    let hers = found.openings().iter().filter(|o| named(o.room));
+    assert!(hers.filter(whole).count() > 0, "a deep room's side whole");
+}
+
 #[test]
 fn the_eyes_room_is_lit_first_and_the_rest_by_the_way_to_them() {
     let (layout, found) = rooms_of("titanic");

@@ -20,7 +20,8 @@ const SLACK: f64 = 0.01;
 
 /// A wall at least this tall over a deck, standing within LINES of a hole's edge, lines it.
 const WALL: f64 = 1.0;
-const LINES: f64 = 0.1;
+/// Ours (0.1 there): no body stands between, and a railing would pin one to the wall (ADR 0451).
+const LINES: f64 = 0.45;
 
 fn layout() -> &'static ShipLayout {
     static LAYOUT: OnceLock<ShipLayout> = OnceLock::new();

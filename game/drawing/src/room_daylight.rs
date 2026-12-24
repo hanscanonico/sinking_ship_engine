@@ -26,7 +26,7 @@ use sim::sinking::flood_cell::{CellKind, FloodCell};
 use sim::sinking::ship_opening::{OpeningKind, OpeningStart};
 use sim::vec2::Vec2;
 use std::cmp::{Ordering, Reverse};
-use std::collections::BinaryHeap;
+use std::collections::{BTreeMap, BinaryHeap};
 use std::sync::Arc;
 
 /// Where no cell of hers says how tall a room is.
@@ -140,6 +140,8 @@ const SEAM_SQUARE: f64 = 2.0;
 /// Metres either side of a seam over which its two rooms' light runs together, and for a short one.
 const SEAM_BLEND: f32 = 3.0;
 const SEAM_BLEND_LEAST: f32 = 1.0;
+/// Metres past its ends a seam still lights: SEAM_BLEND over `rooms.wgsl`'s SEAM_ASIDE.
+const SEAM_BESIDE: f32 = 1.0;
 /// Metres each way: a stairwell this wide is a seam too, no line across the walls round it.
 const WELL_LEAST: f32 = 2.0;
 /// What of a dome's opening is its drum, seen from the hall: its glass has a pane of its own.
@@ -1115,6 +1117,36 @@ fn seams(layout: &ShipLayout, boxes: &[RoomBox], openings: &mut Vec<Opening>) {
             }
         }
     }
+    end_at_facing_seams(&mut openings[doorways..]);
+}
+
+/// Past the seam across the room its light would fall on one side of that seam alone.
+fn end_at_facing_seams(seams: &mut [Opening]) {
+    let mut of_room: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (index, seam) in seams.iter().enumerate() {
+        of_room.entry(seam.room).or_default().push(index);
+    }
+    for own in of_room.values() {
+        for (i, &first) in own.iter().enumerate() {
+            for &second in &own[i + 1..] {
+                if let Some(deep) = between(&seams[first], &seams[second]) {
+                    for seam in [first, second] {
+                        seams[seam].blend = seams[seam].blend.min(deep);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Metres between two seams on opposite sides of a room, one before the other.
+fn between(a: &Opening, b: &Opening) -> Option<f32> {
+    let along = if a.along.x > a.along.z { 0 } else { 2 };
+    let deep = (a.corner[2 - along] - b.corner[2 - along]).abs();
+    let from = a.corner[along].max(b.corner[along]);
+    let to = (a.corner + a.along)[along].min((b.corner + b.along)[along]);
+    let faces = b.along[along] > 0.0 && deep > SEAM_NEAR && to - from > -SEAM_BESIDE;
+    faces.then_some(deep)
 }
 
 /// The stretches of a seam no wall stands on, SEAM_LEAST long at least.

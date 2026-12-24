@@ -12,7 +12,8 @@ body can reach it; one hung from a deckhead has the deckhead as Z = 0 and hangs 
   pool_rim        a metre square of its rim, laid on its side; drawn out
   pool_water      a metre square of its water, its basin under it; drawn out
   pool_ladder     a brass ladder over the rim, two rungs under the water (0.52 wide, 0.22 over the rim)
-  tile_course     a metre of a blue course of tile at 1.25 m and a blue skirting, flat
+  tile_skirting   a metre of a blue skirting of tile, flat (0.15 high)
+  tile_course     a metre of a blue course of tile, flat, from its pivot up 0.08
   moorish_dado    a metre of the Turkish bath's dado: stars and crosses of green let into a field of blue
                   tile in a green border, a metre high
   niche           an arched niche of the Turkish bath, its back in shadow behind a pierced screen under a
@@ -202,9 +203,9 @@ def pool_ladder(at):
     return owner
 
 
-def tile_course(at):
-    owner = part("tile_course", at)
-    skirting = [
+def tile_skirting(at):
+    owner = part("tile_skirting", at)
+    section = [
         (0.0, 0.0),
         (-0.006, 0.0),
         (-0.006, 0.137),
@@ -212,19 +213,25 @@ def tile_course(at):
         (-0.003, 0.148),
         (0.0, 0.15),
     ]
-    border = [
-        (0.0, 1.21),
-        (-0.0035, 1.21),
-        (-0.006, 1.2125),
-        (-0.006, 1.2215),
-        (-0.0035, 1.2235),
-        (-0.0035, 1.2765),
-        (-0.006, 1.2785),
-        (-0.006, 1.2875),
-        (-0.0035, 1.29),
-        (0.0, 1.29),
+    mesh(owner, "Faience", drawn(section, -0.5, 0.5), 35.0)
+    return owner
+
+
+def tile_course(at):
+    owner = part("tile_course", at)
+    section = [
+        (0.0, 0.0),
+        (-0.0035, 0.0),
+        (-0.006, 0.0025),
+        (-0.006, 0.0115),
+        (-0.0035, 0.0135),
+        (-0.0035, 0.0665),
+        (-0.006, 0.0685),
+        (-0.006, 0.0775),
+        (-0.0035, 0.08),
+        (0.0, 0.08),
     ]
-    mesh(owner, "Faience", join(drawn(skirting, -0.5, 0.5), drawn(border, -0.5, 0.5)), 35.0)
+    mesh(owner, "Faience", drawn(section, -0.5, 0.5), 35.0)
     return owner
 
 
@@ -1959,7 +1966,8 @@ places = (
     (pool_rim, (0.5, -1.15, 1.0)),
     (pool_water, (0.5, -2.0, 1.0)),
     (pool_ladder, (0.5, -1.3, 1.0)),
-    (tile_course, (-0.4, 0.0, 0.0)),
+    (tile_skirting, (-0.4, 0.0, 0.0)),
+    (tile_course, (-0.4, 0.0, 1.21)),
     (moorish_dado, (1.4, 0.0, 0.0)),
     (niche, (1.4, 0.0, 0.0)),
     (frieze, (1.4, 0.0, 1.95)),
