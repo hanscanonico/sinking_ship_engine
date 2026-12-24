@@ -1,7 +1,7 @@
 //! GashFx's grains as Shoal's sprites (ADR 0011).
 
 use drawing::sprites::{Sprite as Grain, SpriteLook};
-use glam::{Vec3, Vec4};
+use glam::Vec3;
 use shoal_render::{Renderer, Sprite, SpriteShape, TextureHandle, LAYER_INSIDE, LAYER_OPEN_AIR};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -207,7 +207,7 @@ pub fn sampler(camera: &shoal_render::Camera) -> Vec<Grain> {
                 at,
                 size: 0.7,
                 rotation: k as f32 * 0.7,
-                colour: Vec4::new(1.0, 1.0, 1.0, 0.9),
+                colour: glam::Vec4::new(1.0, 1.0, 1.0, 0.9),
                 fade: 1.0,
                 look,
                 stretch: (look == SpriteLook::Stream || look == SpriteLook::Rain)
@@ -245,7 +245,7 @@ mod tests {
             at: Vec3::new(1.0, 2.0, 3.0),
             size: 0.5,
             rotation: 0.25,
-            colour: Vec4::new(1.0, 1.0, 1.0, 0.8),
+            colour: glam::Vec4::new(1.0, 1.0, 1.0, 0.8),
             fade: 0.5,
             look,
             stretch: None,
