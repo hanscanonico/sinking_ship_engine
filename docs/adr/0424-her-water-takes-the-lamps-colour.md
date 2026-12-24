@@ -1,6 +1,6 @@
 # 0424 — Her water takes the lamps' colour
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0426 (its hues)
 
 Summary: Her cloudy water is a paler grey-green (`AIR_HUE` 0.056, 0.072, 0.064 for 0.032, 0.054, 0.049, its thickest less pale, `MILK` nearer grey) and her clear water inside is drawn to it (`INNER_WATER`'s scatter 0.021, 0.030, 0.026 for 0.013, 0.031, 0.029): a saturated green in rooms lit warm read as dye; 32 of 32 blind, in the Titanic's corridor; a blind round is now even, the new version above in 8 pairs of 16 and the second reviewer shown each the other way up
 
