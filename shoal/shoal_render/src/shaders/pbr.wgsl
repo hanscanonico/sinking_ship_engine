@@ -40,6 +40,8 @@ const WET_EDGE: f32 = 0.05;
 // Cloth draws the water up this far (m); a body's colour darkens less than her planks.
 const WICKS: f32 = 0.09;
 const BODY_DARKENS: f32 = 0.6;
+// Skin soaks up next to no water: wet, it shines more than it darkens.
+const SKIN_DARKENS: f32 = 0.12;
 const WET_ROUGHNESS: f32 = 0.12;
 
 // A hand-made smoothstep, as the height may be 1e30; the live sea read only where `live`.
@@ -84,7 +86,9 @@ fn soaked_by_all(i: VsOut, front: bool, live: bool) -> Soaked {
     all.dark = all.wet * mix(WET_WALL_DARKENS, WET_DARKENS, smoothstep(0.5, 0.9, abs(i.normal.y)));
     let own = wetness(i.wet, i.world, i.view_z, live);
     all.wet = max(all.wet, own);
-    all.dark = max(all.dark, own * select(1.0, BODY_DARKENS, body));
+    let skin = u32(mat.shading.x + 0.5) == SHADE_SKIN;
+    let darkens = select(1.0, select(BODY_DARKENS, SKIN_DARKENS, skin), body);
+    all.dark = max(all.dark, own * darkens);
     return all;
 }
 
