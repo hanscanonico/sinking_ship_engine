@@ -2,6 +2,7 @@
 
 use crate::fittings::{EveryPart, Fittings};
 use crate::hold_dressing::{self, Piece};
+use crate::hold_fittings;
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::ShipBlocker;
@@ -17,6 +18,10 @@ const SHARED: f64 = 0.03;
 const SLIT: f64 = 0.12;
 const LEVEL: f64 = 0.15;
 const IN_LINE: f64 = 0.1;
+/// A netted shelf as modelled: out from the side, its board's thickness, its goods over it.
+const RACK_DEEP: f32 = 0.55;
+const RACK_BOARD: f64 = 0.03;
+const RACK_HIGH: f64 = 0.41;
 
 /// A part's middle over its foot and its size, across, up and outward, as modelled.
 fn modelled(part: &str) -> Option<(GVec3, GVec3)> {
@@ -194,7 +199,43 @@ pub fn stowed_text(text: &str, stows: &[ShipBlocker]) -> String {
 
 /// Her goods laid afresh, as her data is to hold them.
 pub fn laid(layout: &Arc<ShipLayout>) -> Vec<ShipBlocker> {
-    solids(layout, &drawn(layout))
+    let mut made = solids(layout, &drawn(layout));
+    made.extend(racks(layout));
+    made
+}
+
+/// The netted shelves over her holds' goods, each with what it holds (ADR 0493).
+fn racks(layout: &Arc<ShipLayout>) -> Vec<ShipBlocker> {
+    let indoors = crate::ship_drawing::indoors(layout);
+    let survey = crate::survey::Survey::new(layout);
+    let indoors = indoors.as_ref().map(|i| &**i as &dyn Fn(GVec3) -> bool);
+    let placed = hold_fittings::placements(layout, survey.kinds(), indoors);
+    let racks = placed.iter().filter(|p| p.part == hold_fittings::RACK);
+    let solid = racks.map(|rack| {
+        let half = hold_fittings::RACK_LENGTH as f32 * 0.5;
+        let ends = [
+            GVec3::new(-half, 0.0, 0.0),
+            GVec3::new(half, 0.0, RACK_DEEP),
+        ];
+        let [a, b] = ends.map(|end| rack.place.transform_point3(end));
+        let low = Vec2::new(
+            centimetres(f64::from(a.x.min(b.x))),
+            centimetres(f64::from(a.z.min(b.z))),
+        );
+        let high = Vec2::new(
+            centimetres(f64::from(a.x.max(b.x))),
+            centimetres(f64::from(a.z.max(b.z))),
+        );
+        let shelf = f64::from(rack.place.w_axis.y);
+        ShipBlocker {
+            area: Rect2::new(low, high - low),
+            bottom: centimetres(shelf - RACK_BOARD),
+            top: centimetres(shelf + RACK_HIGH),
+            fitted: true,
+            ..ShipBlocker::default()
+        }
+    });
+    solid.collect()
 }
 
 /// Her goods, piece by piece, as they are drawn.

@@ -14,12 +14,12 @@ use sim::player_state::Cause;
 use sim::sim_event::EventKind;
 use sim::{MatchConfig, MatchSim, Vec3};
 
-/// Format-1 logs' hash, retaken at each change of her rules (ADR 0486 the last): none older plays.
-const DEFAULT_HASH: &str = "53a5a3cffea8f167ea5ed7472f88ef72296237c4b86f8ad2ecfcfbde2ede79a0";
+/// Format-1 logs' hash, retaken at each change of her rules (ADR 0493 the last): none older plays.
+const DEFAULT_HASH: &str = "4007bff901f95c9590fef838a8ee6895f5c504fe66a309430e4faf10c3a69db1";
 
 /// The same, with her sea and grid taken in (ADR 0057): what a log is held to now.
 const DEFAULT_HASH_WITH_SEA: &str =
-    "5786d1a9818030ace6d32e73780b25f2d047f5aef08019175db979955ccc3581";
+    "c5101f439727981a72a5993c572da9a91960c62c79c192f9f960a8628ca8d5c0";
 
 /// Before the win at one seat left (ADR 0107): with the sea, without the rule.
 const HASH_BEFORE_THE_WIN: &str =

@@ -353,14 +353,14 @@ fn paths_cross_walls_only_through_doors() {
 fn a_body_at_a_stairs_head_within_its_width_walks_on_onto_it() {
     let layout = steamer();
     let (surfaces, graph) = graph_over(&layout);
-    let head = Vec3::new(3.0, 2.5, -2.7).held();
+    let head = Vec3::new(-1.0, 4.7, -0.8).held();
     let leg = graph
         .borrow()
         .portals()
         .iter()
         .rfind(|portal| portal.ramp != WalkGraph::NONE && approx(portal.entry, head))
         .cloned()
-        .expect("the stair down from the boat deck's head there");
+        .expect("the stair down to her boat deck, its head there");
     let step = step();
     let at = (head + Vec3::new(-0.05, 0.0, 0.31).held()).held();
     let lined_up = leg.half_width - deck::rules().body_radius;
