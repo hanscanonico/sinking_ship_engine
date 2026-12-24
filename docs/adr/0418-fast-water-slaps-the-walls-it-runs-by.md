@@ -1,6 +1,6 @@
 # 0418 — Fast water slaps the walls it runs by
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); revised by 0467 (its edge torn there)
 
 Summary: Beaten water that runs along a wall slaps it: bursts at 0.7 of its speed along, mostly drops with at most 0.45 of a blow's froth, none over dark or shallow water (`SLAPS`, `SLAPS_WHITE` in `flood_spray.rs`), where only a wall it ran into threw any; it wets the wall up to 30 cm higher where it runs at 0.4 to 1.2 m/s (`SLAPS` in `flood_pool.rs`), as the crests drawn since ADR 0410 hid the wet band; a wall's wet top fades over 20 cm; froth is a sprite of its own, lit as foam is and not as clear drops (`Sprite::froth`), and faint within 1.2 to 3.6 m of the eye; 32 of 32 blind, in the Titanic's corridor
 
