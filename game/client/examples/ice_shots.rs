@@ -1,6 +1,6 @@
 //! The berg's and a growler's ice alone over the sea (ADR 0031, 0042, 0049); WARP may never end.
 //! ```sh
-//! cargo run --release -p last_one_dry --example ice_shots -- [out_dir [width height]] [fast] [plain] [only=terms,berg] [berg=berg_wedge] [ev=14.5]
+//! cargo run --release -p last_one_dry --example ice_shots -- [out_dir [width height]] [fast] [plain] [only=terms,berg] [berg=berg_wedge] [ev=14.5] [frames=300]
 //! ```
 
 use glam::{Mat4, Vec3};
@@ -75,6 +75,11 @@ fn main() {
         (vertices, indices, over as f32)
     };
 
+    // Drawn so many times over before each picture: `SHOAL_PROFILE=gpu` times every 60th.
+    let frames: usize = args
+        .iter()
+        .find_map(|a| a.strip_prefix("frames=")?.parse().ok())
+        .unwrap_or(0);
     let shape = args.iter().find_map(|a| a.strip_prefix("berg="));
     let shape = shape.unwrap_or("berg_tabular");
     // Carved first, on the CPU, as a match does on its own thread.
@@ -87,8 +92,9 @@ fn main() {
     println!("ice carved in {:.0?}", start.elapsed());
 
     last_one_dry::keep_shaders();
-    let ctx = GpuContext::new(None).expect("a GPU");
-    let mut r = Renderer::new(ctx, width, height, shoal_render::pool_per_core());
+    let ctx = GpuContext::with_options(None, GpuOptions::from_env()).expect("a GPU");
+    let (jobs, config) = (shoal_render::pool_per_core(), RendererConfig::from_env());
+    let mut r = Renderer::with_config(ctx, width, height, jobs, &config);
     println!(
         "{} ({}): renderer made at {:.0?}",
         r.ctx.info.name,
@@ -186,6 +192,11 @@ fn main() {
             &day,
         ),
         (
+            "berg_fills",
+            Camera::look_at(Vec3::new(27.0, 14.0, -135.0), Vec3::new(38.0, 12.0, -170.0)),
+            &day,
+        ),
+        (
             "berg_lit",
             Camera::look_at(Vec3::new(75.0, 16.0, -230.0), Vec3::new(40.0, 13.0, -170.0)),
             &day,
@@ -238,6 +249,9 @@ fn main() {
     for (name, cam, light) in shots {
         if !wanted(name) {
             continue;
+        }
+        for _ in 0..frames {
+            r.bench_frame(&items, &cam, light);
         }
         let (w, h, px, _) = r.capture(&items, &cam, light);
         let path = format!("{out}/{name}.png");
