@@ -5,10 +5,11 @@ use crate::arm_move::ArmMove;
 use crate::arm_pose::{mirror, ArmPose};
 use crate::arm_poses;
 use crate::charge_look;
+use crate::eye::EYE_HEIGHT;
 use crate::figure_moves;
 use crate::seat_charge::{Charging, SeatCharge};
 use crate::stride::Stride;
-use glam::{Mat3, Mat4, Quat, Vec3};
+use glam::{Mat3, Mat4, Quat, Vec2, Vec3};
 use sim::brawl_rules::BrawlRules;
 use sim::snapshot_field::{field, Snapshot};
 
@@ -164,6 +165,12 @@ impl FirstPersonArms {
         let mut wanted = arm_poses::pose(arm_move, self.stroke);
         if arm_move == ArmMove::AtRest {
             wanted = arm_poses::swung(&wanted, self.stride.at, self.stride.pace);
+        }
+        if arm_move == ArmMove::Climb && field(now, "climb").as_i32() > 0 {
+            let feet = [then, now].map(|entry| field(entry, "pos").as_vec3().y);
+            let feet = feet[0] + ((feet[1] - feet[0]) * alpha as f64);
+            let top = (field(now, "climb_to").as_vec3().y - feet) as f32 - EYE_HEIGHT;
+            wanted = arm_poses::climbing(top, Vec2::new(eye.y_axis.y, eye.z_axis.y));
         }
         if matches!(arm_move, ArmMove::AtRest | ArmMove::Brace) {
             let [left, right] = self.life.drifted(self.stride.pace);
@@ -542,6 +549,46 @@ mod tests {
             },
         );
         assert!(inside.squash < frame.squash, "a wall within reach");
+    }
+
+    #[test]
+    fn a_climbers_hands_hold_their_rungs_by_turns_as_it_rises() {
+        use crate::ship_drawing::RUNG_SPACING;
+        let level = glam::Vec2::X;
+        let step = 0.01;
+        let mut held = [0, 0];
+        let mut neither = 0;
+        let rises = 300;
+        for rise in 0..rises {
+            // From 4 m under the deck's edge to 1 m under it.
+            let top = 4.0 - (rise as f32 * step);
+            let [a, b] = [top, top - step].map(|top| arm_poses::climbing(top, level));
+            let still = [
+                b.left_hand.y - a.left_hand.y,
+                b.right_hand.y - a.right_hand.y,
+            ]
+            .map(|moved| (moved + step).abs() < 1e-4);
+            for (count, still) in held.iter_mut().zip(still) {
+                *count += i32::from(still);
+            }
+            neither += i32::from(!still[0] && !still[1]);
+            for (hand, still) in [a.left_hand, a.right_hand].iter().zip(still) {
+                let rungs = (top - hand.y - 0.07) / RUNG_SPACING;
+                assert!(!still || (rungs - rungs.round()).abs() < 0.01, "{rungs}");
+                assert!((-0.4..0.2).contains(&hand.y), "within the arm's reach");
+            }
+        }
+        assert!(held.iter().all(|&count| count > rises / 2), "{held:?}");
+        assert_eq!(neither, 0, "a hand is always on a rung");
+    }
+
+    #[test]
+    fn a_climbers_hands_stay_on_the_rungs_as_the_eye_looks_up() {
+        let [level, up] = [0.0f32, 0.5]
+            .map(|pitch| arm_poses::climbing(2.0, glam::Vec2::new(pitch.cos(), pitch.sin())));
+        let back = Quat::from_rotation_x(-0.5) * up.left_hand;
+        assert!((back - level.left_hand).length() < 1e-5, "{back}");
+        assert!(up.left_hand.y < level.left_hand.y);
     }
 
     #[test]
