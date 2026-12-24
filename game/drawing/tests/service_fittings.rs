@@ -6,7 +6,7 @@ use drawing::service_fittings::{self as service, Placed};
 use drawing::ship_drawing;
 use drawing::survey::Survey;
 use sim::ship_layout::ShipLayout;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
@@ -48,6 +48,65 @@ fn the_turkish_baths_tiles_stay_behind_its_couches() {
         assert!(of(&with, part) > 0, "{part}");
         assert_eq!(of(&with, part), of(&without, part), "{part}");
     }
+}
+
+/// A casing's corner 7 cm into the hot room left a metre of its wall without tiles.
+#[test]
+fn a_band_of_tile_runs_the_whole_of_its_wall() {
+    let layout = common::ship("titanic");
+    let placed = placements(&layout);
+    let survey = Survey::new(&layout);
+    let indoors = ship_drawing::indoors(&layout);
+    let sorting = indoors
+        .as_ref()
+        .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
+    let panes = survey.panes(sorting);
+    let mut walls = survey.walls();
+    let mut runs = 0;
+    for part in [service::DADO, service::COURSE] {
+        let bands: Vec<&Placed> = placed.iter().filter(|each| each.part == part).collect();
+        let tiled: BTreeSet<usize> = bands.iter().map(|band| band.room).collect();
+        let faces: Vec<_> = tiled
+            .into_iter()
+            .flat_map(|room| [walls.of(room), walls.cased(room)].concat())
+            .collect();
+        for wall in faces {
+            let room = wall.room;
+            let bay = |band: &&Placed| {
+                let at = drawing::axes::to_sim(band.place.w_axis.truncate());
+                let along = if wall.along_x() { at.x } else { at.z };
+                let face = wall.at(along, 0.0, 0.0);
+                let half = f64::from(band.place.x_axis.length()) * 0.5;
+                let on = band.room == room
+                    && (wall.from..wall.to).contains(&along)
+                    && (at.x - face.x).abs() + (at.z - face.z).abs() < 1e-3;
+                on.then_some((along - half, along + half))
+            };
+            let mut laid: Vec<(f64, f64)> = bands.iter().filter_map(bay).collect();
+            laid.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let (mut bare, mut reached) = (0.0, wall.from);
+            for (from, to) in laid {
+                assert!(
+                    from > wall.from - 1e-3 && to < wall.to + 1e-3,
+                    "past its ends"
+                );
+                bare += (from - reached).max(0.0);
+                reached = reached.max(to);
+            }
+            bare += wall.to - reached;
+            let before = panes.iter().filter(|pane| {
+                pane.room == room && pane.side == wall.side && wall.from < pane.along
+            });
+            let glass: f64 = before.map(|pane| pane.wide + 0.3).sum();
+            let name = &layout.rooms[room].name;
+            assert!(
+                bare < glass + 0.01,
+                "{name}: {bare} m without {part} on {wall:?}"
+            );
+            runs += 1;
+        }
+    }
+    assert!(runs > 40, "{runs} walls tiled");
 }
 
 #[test]

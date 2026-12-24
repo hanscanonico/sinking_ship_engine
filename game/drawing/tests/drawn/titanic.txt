@@ -7,17 +7,17 @@ livery port_of -
 livery laid 0 bands 16 port rows a4bb8996849f9b50
 rooms 2303 Bath 158 Berths 87 Boiler 6 Cabin 933 Dining 21 Engine 7 FirstCorridor 19 Helm 1 Hold 152 Passage 498 Public 82 Saloon 28 Service 256 Shaft 6 Squash 1 Staircase 16 Steerage 1 Steering 5 Tank 26
 rooms linings b14bfdb822c569d6
-lamps 2834 bc980154fe312b40
+lamps 2834 b5816cdbaa9fb928
 deck lights 34 9440e300f64a1355
-furniture Armchair 311 AshHoist 3 BakeOven 5 BarCounter 5 BarberChair 4 Bathtub 145 Bench 13 Berth 1244 Bunk 230 ButcherBlock 2 CardTable 23 Chair 62 CoatRack 8 Counter 115 DryingHorse 14 Dynamo 2 Fireplace 5 GrandPiano 1 GymCycle 2 GymHorse 2 GymRower 2 Hamper 8 KnifeCleaner 2 LinenShelves 28 MessTable 102 Palm 23 PhotoBench 1 PrintingPress 1 Pump 4 Range 15 Safe 3 Settee 145 Sink 38 StoreRack 105 Table 98 Tank 7 TypeCabinet 1 UprightPiano 5 Wardrobe 17 WashBasin 222 WaterCloset 205 WorkBench 9 WritingDesk 72 102b627c242d8f7f
+furniture Armchair 311 AshHoist 3 BakeOven 5 BarCounter 5 BarberChair 4 Bathtub 145 Bench 13 Berth 1246 Bunk 230 ButcherBlock 2 CardTable 23 Chair 62 CoatRack 8 Counter 115 DryingHorse 14 Dynamo 2 Fireplace 5 GrandPiano 1 GymCycle 2 GymHorse 2 GymRower 2 Hamper 8 KnifeCleaner 2 LinenShelves 28 MessTable 102 Palm 23 PhotoBench 1 PrintingPress 1 Pump 4 Range 15 Safe 3 Settee 145 Sink 38 StoreRack 105 Table 98 Tank 7 TypeCabinet 1 UprightPiano 5 Wardrobe 17 WashBasin 222 WaterCloset 205 WorkBench 9 WritingDesk 72 fbe6c14103f7fe24
 fittings BoatFittings placements 384 quads 0 signs 0 panes 0 84af5ef0f5b64af7
-fittings CabinFittings placements 4167 quads 0 signs 0 panes 0 88afc1141ed69b92
+fittings CabinFittings placements 4172 quads 0 signs 0 panes 0 213780d2e86a70cd
 fittings CorridorFittings placements 6009 quads 0 signs 0 panes 0 c4bd0a0a29c18494
 fittings DeckFittings placements 188 quads 0 signs 0 panes 0 99417cf2436721d1
 fittings DeckLife placements 68 quads 0 signs 0 panes 0 91164b572af513f8
-fittings DoorFittings placements 31456 quads 0 signs 0 panes 0 4990344fa068c16d
+fittings DoorFittings placements 31456 quads 0 signs 0 panes 0 6b791a4799e723ee
 fittings EngineGratings placements 77 quads 0 signs 0 panes 0 309bc65404eff708
-fittings FurnitureFittings placements 3654 quads 0 signs 0 panes 0 7a7bb5c97141ecba
+fittings FurnitureFittings placements 3656 quads 0 signs 0 panes 0 c8272c16f79f4c0e
 fittings GearFittings placements 79 quads 0 signs 0 panes 0 0ae6294250808680
 fittings GrandStair placements 83 quads 0 signs 0 panes 0 b0fde25fff8e2073
 fittings HoldDressing placements 2075 quads 0 signs 0 panes 0 6323c97d7be8a944
@@ -33,7 +33,7 @@ fittings PortFittings placements 3099 quads 0 signs 0 panes 0 5a5f4ed1f8b43da3
 fittings PublicFittings placements 1199 quads 0 signs 0 panes 0 a1dbe06edf4c392a
 fittings RigFittings placements 484 quads 0 signs 0 panes 0 4648927bc0146543
 fittings RoomDressing placements 1115 quads 0 signs 0 panes 0 e331f579665ab996
-fittings ServiceFittings placements 461 quads 0 signs 0 panes 0 0f25532327ca7a2a
+fittings ServiceFittings placements 755 quads 0 signs 0 panes 0 b2052c5964ca4c95
 fittings SillFittings placements 20 quads 0 signs 0 panes 0 fa9c731b27addfcd
 fittings StairFittings placements 5403 quads 0 signs 0 panes 0 a4a41a2beefd9f45
 fittings SteamLines placements 463 quads 0 signs 0 panes 0 6d7f2d510876dea2

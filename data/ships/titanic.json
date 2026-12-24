@@ -49121,10 +49121,10 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-102.8425, -6.655, 0.06, 2.6225],
+      "area": [-101.7175, -6.655, 0.06, 2.6225],
       "centre": [0, 0],
       "radius": 0.0,
-      "bottom": -2.6875,
+      "bottom": -2.9375,
       "top": 0.0,
       "fitted": false,
       "name": ""
@@ -49209,10 +49209,10 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-102.5925, 4.47, 0.06, 2.56],
+      "area": [-101.7175, 4.47, 0.06, 2.56],
       "centre": [0, 0],
       "radius": 0.0,
-      "bottom": -2.6875,
+      "bottom": -2.9375,
       "top": 0.0,
       "fitted": false,
       "name": ""
@@ -49341,7 +49341,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-100.53, -6.655, 0.06, 2.6225],
+      "area": [-100.03, -6.655, 0.06, 2.6225],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.9375,
@@ -49352,7 +49352,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-100.28, 4.47, 0.06, 2.56],
+      "area": [-99.8425, 4.47, 0.06, 2.56],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.9375,
@@ -124496,7 +124496,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-103.5425, -6.025, 0.7, 1.9],
+      "area": [-102.4175, -6.025, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.6875,
@@ -124507,7 +124507,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-103.5425, -6.025, 0.7, 1.9],
+      "area": [-102.4175, -6.025, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -0.9675,
@@ -124518,7 +124518,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-100.47, -6.025, 0.7, 1.9],
+      "area": [-99.97, -6.025, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.9375,
@@ -124529,7 +124529,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-100.47, -6.025, 0.7, 1.9],
+      "area": [-99.97, -6.025, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -1.2175,
@@ -124826,7 +124826,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-103.2925, 5.05, 0.7, 1.9],
+      "area": [-102.4175, 5.05, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.6875,
@@ -124837,7 +124837,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-103.2925, 5.05, 0.7, 1.9],
+      "area": [-102.4175, 5.05, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -0.9675,
@@ -124848,7 +124848,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-100.22, 5.05, 0.7, 1.9],
+      "area": [-99.7825, 5.05, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.9375,
@@ -124859,7 +124859,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-100.22, 5.05, 0.7, 1.9],
+      "area": [-99.7825, 5.05, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -1.2175,
@@ -142589,6 +142589,50 @@
       "top": 12,
       "fitted": false,
       "name": "roof rail"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-100.73, -6.595, 0.7, 1.9],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.9375,
+      "top": -2.4975,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-100.73, -6.595, 0.7, 1.9],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.2175,
+      "top": -0.7775,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-100.5425, 5.02, 0.7, 1.9],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.9375,
+      "top": -2.4975,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-100.5425, 5.02, 0.7, 1.9],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.2175,
+      "top": -0.7775,
+      "fitted": false,
+      "name": ""
     },
     {
       "class": "ShipBlocker",
@@ -169497,18 +169541,6 @@
     },
     {
       "class": "ShipRailing",
-      "platform": 176,
-      "from": [99.375, -5],
-      "to": [100.8125, -5]
-    },
-    {
-      "class": "ShipRailing",
-      "platform": 179,
-      "from": [100.8125, -5],
-      "to": [101.85, -5]
-    },
-    {
-      "class": "ShipRailing",
       "platform": 177,
       "from": [99.375, -4],
       "to": [100.8125, -4]
@@ -169806,18 +169838,6 @@
       "platform": 323,
       "from": [102.5, 1.25],
       "to": [102.5, 3.75]
-    },
-    {
-      "class": "ShipRailing",
-      "platform": 328,
-      "from": [103.5, -1.75],
-      "to": [103.5, 1.25]
-    },
-    {
-      "class": "ShipRailing",
-      "platform": 328,
-      "from": [103.5, 1.25],
-      "to": [103.5, 3.75]
     },
     {
       "class": "ShipRailing",
@@ -171561,12 +171581,6 @@
     },
     {
       "class": "ShipRailing",
-      "platform": 1334,
-      "from": [-45.875, -13.125],
-      "to": [-43.625, -13.125]
-    },
-    {
-      "class": "ShipRailing",
       "platform": 1335,
       "from": [-45.875, -12.125],
       "to": [-43.625, -12.125]
@@ -173280,12 +173294,6 @@
       "platform": 405,
       "from": [-91.6875, 1.25],
       "to": [-89.9375, 1.25]
-    },
-    {
-      "class": "ShipRailing",
-      "platform": 1520,
-      "from": [100.5, -3.9375],
-      "to": [100.5, 1.5625]
     },
     {
       "class": "ShipRailing",
@@ -186962,14 +186970,14 @@
     {
       "class": "ShipRoom",
       "name": "two-berth second-class stateroom, D deck",
-      "area": [-101.6875, -6.625, 1.1875, 2.5625],
+      "area": [-101.6875, -6.625, 1.6875, 2.5625],
       "floor_height": -2.9375,
       "crawl_space": false
     },
     {
       "class": "ShipRoom",
       "name": "two-berth second-class stateroom, D deck",
-      "area": [-100.5, -6.625, 2.125, 2.5625],
+      "area": [-100, -6.625, 1.625, 2.5625],
       "floor_height": -2.9375,
       "crawl_space": false
     },
@@ -187123,14 +187131,14 @@
     {
       "class": "ShipRoom",
       "name": "two-berth second-class stateroom, D deck",
-      "area": [-101.6875, 4.5, 1.4375, 2.5],
+      "area": [-101.6875, 4.5, 1.875, 2.5],
       "floor_height": -2.9375,
       "crawl_space": false
     },
     {
       "class": "ShipRoom",
       "name": "two-berth second-class stateroom, D deck",
-      "area": [-100.25, 4.5, 2.3125, 2.5],
+      "area": [-99.8125, 4.5, 1.875, 2.5],
       "floor_height": -2.9375,
       "crawl_space": false
     },
@@ -198077,17 +198085,17 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-102.25, -2.6875, -5.3438],
+      "point": [-102.9375, -2.6875, -5.3438],
       "room": 750
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-101.0938, -2.9375, -5.3438],
+      "point": [-101.1875, -2.9375, -5.3438],
       "room": 751
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-99.3375, -2.9375, -5.3438],
+      "point": [-98.84375, -2.9375, -5.3438],
       "room": 752
     },
     {
@@ -198192,17 +198200,17 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-102.125, -2.6875, 5.75],
+      "point": [-102.9375, -2.6875, 5.75],
       "room": 773
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-100.9688, -2.9375, 5.75],
+      "point": [-101.0938, -2.9375, 5.75],
       "room": 774
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-99.0938, -2.9375, 5.75],
+      "point": [-98.53125, -2.9375, 5.75],
       "room": 775
     },
     {

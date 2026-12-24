@@ -1,6 +1,6 @@
 # 0412 — Her rooms in order: each reached, shut and fitted for its use
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); extended by 0451 (two cabins parted, railings by a wall)
 
 Summary: The Titanic's odd arrangements put right in her data and held by checks: nothing is **shut away** behind walls (a twelfth rule of the room check, `shut_away`), every stair leads on at its head and at its foot, a doorway is drawn only where a body goes through and opens on no railing, one with no leaf is hung with a **door curtain** where a body shuts itself in, and her crew's rooms hold their trade (kit `workrooms`, dormitories of **bunks** in rows, bars, stores by size); her boiler rooms' ladders climb in casings or **ladderways** of their own, her forecastle's slope is a **climbing deck**, holds traced in strips are stowed as one, a stair is lit by the rooms at both its ends; a wide join leads the bots out of each piece of a room (`WalkDoors::lanes`)
 

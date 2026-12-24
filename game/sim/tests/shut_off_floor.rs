@@ -5,6 +5,7 @@ use crate::common;
 use common::bots::graph_of;
 use common::deck;
 use sim::ai::WalkGraph;
+use sim::eye_clearance::EYE_HEIGHT;
 use sim::ship_blocker::BlockerShape;
 use sim::sim_math::SimMath;
 use sim::surfaces::ObstacleBody;
@@ -24,6 +25,19 @@ const ROUNDED: f64 = 0.05;
 
 /// How much less than a body's radius a snug one's is.
 const SNUG: f64 = 0.95;
+
+/// Metres past a body's radius that leave its eye at the wall's face.
+const PINNED: f64 = 0.05;
+
+const FLEET: [&str; 7] = [
+    "barque",
+    "ferry",
+    "freighter",
+    "steamer",
+    "titanic",
+    "trawler",
+    "tug",
+];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Point {
@@ -240,4 +254,41 @@ fn the_only_floor_no_way_leads_to_is_in_her_casings() {
 
     assert!(cased > 0, "her funnels' casings stand on her decks");
     assert!(shown.is_empty(), "shut off: {}", shown.join(", "));
+}
+
+/// A railing outdoes a wall (ADR 0415): thrown over one, a body was held with its eye in the wall.
+#[test]
+fn no_railing_indoors_holds_a_body_into_a_wall() {
+    let rules = deck::rules();
+    let held = rules.body_radius + 1e-6;
+    let mut pinned = Vec::new();
+    for name in FLEET {
+        let layout = deck::layout(name);
+        for railing in &layout.railings {
+            let deck = &layout.platforms[railing.platform as usize];
+            let eye = deck.height + EYE_HEIGHT;
+            let boxes = layout.blockers.iter();
+            let boxes = boxes.filter(|b| b.shape == BlockerShape::Box && b.prop < 0);
+            let walls: Vec<Rect2> = boxes
+                .filter(|wall| wall.bottom < eye && wall.top > eye)
+                .map(|wall| wall.area)
+                .collect();
+            let walled = |at: Vec2| walls.iter().any(|wall| wall.has_point(at));
+            let along = (railing.to - railing.from).normalized();
+            let middle = (railing.from + railing.to) * 0.5;
+            for out in [Vec2::new(-along.y, along.x), Vec2::new(along.y, -along.x)] {
+                let strip = middle + out * (held * 0.5);
+                let foot = Vec3::new(strip.x, deck.height, strip.y);
+                if deck.contains(strip.x, strip.y)
+                    && layout.room_at(foot, rules.step_height) >= 0
+                    && !walled(middle + out * held)
+                    && walled(middle + out * (held + PINNED))
+                {
+                    pinned.push(format!("{name} at {foot:?}"));
+                }
+            }
+        }
+    }
+
+    assert!(pinned.is_empty(), "pinned: {}", pinned.join(", "));
 }

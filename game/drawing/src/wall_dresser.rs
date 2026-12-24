@@ -149,6 +149,43 @@ pub fn glass(
     panes
 }
 
+/// Where along a wall its panes are at those heights, each with a margin either side.
+fn glazed<'g>(
+    wall: &Wall,
+    rise: Range<f64>,
+    glass: &'g [Pane],
+    margin: f64,
+) -> impl Iterator<Item = (f64, f64)> + 'g {
+    let side = wall.side;
+    let (low, high) = (wall.floor + rise.start, wall.floor + rise.end);
+    let at_height = move |pane: &&Pane| {
+        let half = pane.high * 0.5 + GLASS_CLEAR;
+        pane.side == side && pane.centre.y - half < high && pane.centre.y + half > low
+    };
+    glass.iter().filter(at_height).map(move |pane| {
+        let reach = pane.wide * 0.5 + margin;
+        (pane.along - reach, pane.along + reach)
+    })
+}
+
+/// What its panes leave of a wall at those heights.
+pub(crate) fn unglazed(wall: &Wall, rise: Range<f64>, glass: &[Pane]) -> Vec<(f64, f64)> {
+    let mut panes: Vec<(f64, f64)> = glazed(wall, rise, glass, GLASS_CLEAR).collect();
+    panes.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut free = Vec::new();
+    let mut from = wall.from;
+    for (low, high) in panes {
+        if low > from {
+            free.push((from, low.min(wall.to)));
+        }
+        from = from.max(high);
+    }
+    if wall.to > from {
+        free.push((from, wall.to));
+    }
+    free
+}
+
 /// Flat on a wall, reaching `half` either side of its pivot; heights over the floor.
 #[derive(Clone, Copy)]
 pub(crate) struct WallPart {
@@ -281,16 +318,8 @@ impl<'s> WallDresser<'s> {
         but: &dyn Fn(&sim::ship_blocker::ShipBlocker) -> bool,
     ) -> bool {
         let (a, b, low, high) = (along.start, along.end, rise.start, rise.end);
-        for pane in glass {
-            let reach = pane.wide * 0.5 + margin;
-            if pane.side == wall.side
-                && b > pane.along - reach
-                && a < pane.along + reach
-                && pane.centre.y - pane.high * 0.5 - GLASS_CLEAR < wall.floor + high
-                && pane.centre.y + pane.high * 0.5 + GLASS_CLEAR > wall.floor + low
-            {
-                return false;
-            }
+        if glazed(wall, rise, glass, margin).any(|(from, to)| b > from && a < to) {
+            return false;
         }
         let strip = wall.rect(a, b, 0.0, FITTING_OUT);
         let top = wall.floor + high.max(low + 0.1);

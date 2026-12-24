@@ -30,6 +30,9 @@ pub(crate) const PAST: f64 = 0.3;
 /// Of a wall, a shorter stretch than this is a post or a notch in it and not its face.
 const NOTCH: f64 = 0.3;
 
+/// How far off a room's side the face of a casing along it may be.
+const CASED: f64 = 0.1;
+
 /// Along a gap, how often it is looked at for a solid past it.
 const FILLED_STEP: f64 = 0.1;
 
@@ -332,6 +335,59 @@ impl RoomWalls {
             }
         }
         self.filing.runs[room].get_or_init(|| runs).clone()
+    }
+
+    /// The faces of casings along a room's sides, past its walls: too thick to be among them.
+    pub fn cased(&mut self, room: usize) -> Vec<Wall> {
+        let layout = Arc::clone(&self.filing.layout);
+        let of = &layout.rooms[room];
+        let walls = self.of(room);
+        let mut faces = Vec::new();
+        for index in self.near(of.area.grow(CASED)) {
+            let solid = &layout.blockers[index];
+            let floor = of.floor_height;
+            if solid.shape != BlockerShape::Box
+                || is_wall(solid)
+                || !solid.name.is_empty()
+                || solid.bottom > floor + 0.05
+                || solid.top < floor + FULL_WALL
+            {
+                continue;
+            }
+            for side in 0..4usize {
+                let along_x = side.is_multiple_of(2);
+                let [along, across] = spans(solid.area, along_x);
+                let face = if side == 1 || side == 2 {
+                    across.0
+                } else {
+                    across.1
+                };
+                if (face - line_of(of, side)).abs() > CASED {
+                    continue;
+                }
+                let [held, _] = spans(of.area, along_x);
+                let mut from = along.0.max(held.0);
+                let to = along.1.min(held.1);
+                let mut free = Vec::new();
+                // In the order of their stretches, as `of` gives them.
+                for wall in walls.iter().filter(|wall| wall.side == side) {
+                    free.push((from, to.min(wall.from - wall.half)));
+                    from = from.max(wall.to + wall.half);
+                }
+                free.push((from, to));
+                free.retain(|(from, to)| to - from > NOTCH);
+                faces.extend(free.into_iter().map(|(from, to)| Wall {
+                    room,
+                    floor,
+                    side,
+                    from,
+                    to,
+                    half: (across.1 - across.0) * 0.5,
+                    line: (across.0 + across.1) * 0.5,
+                }));
+            }
+        }
+        faces
     }
 
     /// The full height's face first met going aft from `at`: a casing's in the room's midst too.
@@ -749,6 +805,17 @@ pub(crate) fn line_of(room: &ShipRoom, side: usize) -> f64 {
         1 => area.end().x,
         2 => area.end().y,
         _ => area.position.x,
+    }
+}
+
+/// From and to along a side, then across it.
+fn spans(area: Rect2, along_x: bool) -> [(f64, f64); 2] {
+    let x = (area.position.x, area.end().x);
+    let z = (area.position.y, area.end().y);
+    if along_x {
+        [x, z]
+    } else {
+        [z, x]
     }
 }
 
