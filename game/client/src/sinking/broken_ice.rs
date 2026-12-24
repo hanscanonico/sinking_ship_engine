@@ -1,4 +1,4 @@
-//! A modelled iceberg painted as the carved ones are (ADR 0369): its creases blue, its edges pale.
+//! Broken ice's picture laid over a berg, the film's modelled one or the match's carved (ADR 0433).
 
 use crate::paints::textures_dir;
 use drawing::ice_carving::CARRIER;
@@ -6,7 +6,7 @@ use glam::Vec3;
 use shoal_asset::bake::{self, BakeOptions, BakedTexture, ImageSource, TexRole};
 use shoal_asset::AssetError;
 use shoal_jobs::Task;
-use shoal_render::{Ice, MaterialDesc, Renderer, TextureHandle, Vertex};
+use shoal_render::{Ice, LodMaking, MaterialDesc, MeshLevels, Renderer, TextureHandle, Vertex};
 use std::collections::HashMap;
 
 /// Metres across its pictures, `ACROSS` of tools/break_ice.py.
@@ -24,6 +24,10 @@ const DEEPEST: f32 = 0.42;
 /// Rounds the way its skin looks is smoothed by, and the least of a way that shows its side at all.
 const LOOKS_ROUNDS: usize = 3;
 const LEAST_SEEN: f32 = 0.3;
+
+/// Metres a carved berg's picture strays from where it would lie, and over how many it bends.
+const STRAYS: f32 = 1.6;
+const BENDS: f32 = 7.0;
 
 /// Its corners by where they are, whatever their normals and uvs.
 struct Skin {
@@ -96,8 +100,8 @@ impl Skin {
         found.iter().map(|curve| curve.clamp(-1.0, 1.0)).collect()
     }
 
-    /// How much each place shows of what is laid on it from her length, from over it and across.
-    fn seen_from(&self) -> Vec<Vec3> {
+    /// The way each place looks, smoothed over those about it.
+    fn looks(&self) -> Vec<Vec3> {
         let mut looks = vec![Vec3::ZERO; self.places.len()];
         for face in &self.faces {
             let [a, b, c] = face.map(|place| self.places[place]);
@@ -109,9 +113,14 @@ impl Skin {
             *look = look.normalize_or_zero();
         }
         self.smooth(&mut looks, LOOKS_ROUNDS);
-        let seen = |look: Vec3| (look.normalize_or_zero().abs() - LEAST_SEEN).max(Vec3::ZERO);
-        looks.iter().map(|&look| seen(look).powf(3.0)).collect()
+        looks
     }
+}
+
+/// How much of what is laid on it along each axis shows on a place that looks one way.
+fn seen_from(look: Vec3) -> Vec3 {
+    let shows = (look.normalize_or_zero().abs() - LEAST_SEEN).max(Vec3::ZERO);
+    shows.powf(3.0)
 }
 
 /// The two sides three corners show most of, the most first.
@@ -123,8 +132,9 @@ fn two_sides(seen: [Vec3; 3]) -> [usize; 2] {
 }
 
 /// A corner with its picture laid from one side, and where the other's is and its share.
-fn laid(vertex: &Vertex, [own, other]: [usize; 2], seen: Vec3, curve: f32) -> Vertex {
-    let (at, normal) = (Vec3::from(vertex.pos), Vec3::from(vertex.normal));
+fn laid(vertex: &Vertex, lies: &Lies, [own, other]: [usize; 2], turned: bool) -> Vertex {
+    let &Lies { at, seen, curve } = lies;
+    let normal = Vec3::from(vertex.normal);
     let (uv, third, right, up) = match own {
         0 => ([at.z, -at.y], at.x, Vec3::Z, Vec3::Y),
         1 => ([at.x, at.z], -at.y, Vec3::X, Vec3::NEG_Z),
@@ -138,11 +148,12 @@ fn laid(vertex: &Vertex, [own, other]: [usize; 2], seen: Vec3, curve: f32) -> Ve
         _ => 3.0,
     };
     let along = (right - normal * normal.dot(right)).normalize_or(normal.any_orthonormal_vector());
-    let carrier = CARRIER + curve + Ice::SIDES * lies;
+    let facing = Vec3::AXES[own] * if turned { -1.0 } else { 1.0 };
+    let carrier = CARRIER + curve.max(-DEEPEST) + Ice::SIDES * lies;
     let share = seen[other] / (seen[own] + seen[other]).max(1e-6);
     Vertex {
         tangent: along
-            .extend(carrier.copysign(normal.cross(along).dot(up)))
+            .extend(carrier.copysign(facing.cross(right).dot(up)))
             .into(),
         uv,
         uv1: Vertex::uv1_from([third / Ice::ACROSS + 0.5, share]),
@@ -153,16 +164,63 @@ fn laid(vertex: &Vertex, [own, other]: [usize; 2], seen: Vec3, curve: f32) -> Ve
 /// Its corners as the ice's paint reads them: the crease or edge each lies on, its two pictures.
 pub fn creased(vertices: &[Vertex], indices: &[u32]) -> (Vec<Vertex>, Vec<u32>) {
     let skin = Skin::of(vertices, indices);
-    let (curves, seen) = (skin.curves(vertices), skin.seen_from());
+    let (curves, looks) = (skin.curves(vertices), skin.looks());
+    pictured(vertices, indices, |corner| Lies {
+        at: vertices[corner].pos.into(),
+        seen: seen_from(looks[skin.of[corner]]),
+        curve: curves[skin.of[corner]],
+    })
+}
+
+/// As `creased`, of faceted ice whose carving has told its corners' curves (`ice_carving`).
+pub fn carved(vertices: &[Vertex], indices: &[u32]) -> (Vec<Vertex>, Vec<u32>) {
+    pictured(vertices, indices, |corner| Lies {
+        at: strayed(vertices[corner].pos.into()),
+        // Never smoothed: across a ridge that would lay a facet from a side it hardly shows.
+        seen: seen_from(vertices[corner].normal.into()),
+        curve: vertices[corner].tangent[3] - CARRIER,
+    })
+}
+
+/// `carved`, every level laid by itself: a level's faces join corners laid from other sides.
+pub fn levelled(
+    vertices: &[Vertex],
+    indices: &[u32],
+    making: LodMaking,
+) -> (Vec<Vertex>, Vec<u32>, MeshLevels) {
+    MeshLevels::of(vertices, &[indices], making).dressed(vertices, carved)
+}
+
+/// Where a place is laid from: bent, or its broad flat faces show the picture's rows.
+fn strayed(at: Vec3) -> Vec3 {
+    let wave = |a: f32, b: f32| (a / BENDS).sin() + 0.6 * (b / (0.55 * BENDS) + 1.7).sin();
+    at + STRAYS * Vec3::new(wave(at.y, at.z), wave(at.z, at.x), wave(at.x, at.y))
+}
+
+/// Where a corner is laid from, how much it shows of each side, and the crease or edge it lies on.
+struct Lies {
+    at: Vec3,
+    seen: Vec3,
+    curve: f32,
+}
+
+fn pictured(
+    vertices: &[Vertex],
+    indices: &[u32],
+    lies: impl Fn(usize) -> Lies,
+) -> (Vec<Vertex>, Vec<u32>) {
     let (mut known, mut made) = (HashMap::new(), Vec::new());
-    let faces = indices.as_chunks::<3>().0.iter().zip(&skin.faces);
-    let order = faces.flat_map(|(face, places)| {
-        let sides = two_sides(places.map(|place| seen[place]));
-        let corners = face.iter().zip(places).map(|(&corner, &place)| {
-            *known.entry((corner, sides)).or_insert_with(|| {
+    let faces = indices.as_chunks::<3>().0.iter();
+    let order = faces.flat_map(|&face| {
+        let all = face.map(|corner| lies(corner as usize));
+        let sides = two_sides(all.each_ref().map(|lies| lies.seen));
+        // Told of the whole face: a corner's own normal may look past the side it is laid from.
+        let looks = face.map(|corner| vertices[corner as usize].normal[sides[0]]);
+        let turned = looks.iter().sum::<f32>() < 0.0;
+        let corners = face.into_iter().zip(all).map(|(corner, lies)| {
+            *known.entry((corner, sides, turned)).or_insert_with(|| {
                 let vertex = &vertices[corner as usize];
-                let curve = curves[place].max(-DEEPEST);
-                made.push(laid(vertex, sides, seen[place], curve));
+                made.push(laid(vertex, &lies, sides, turned));
                 made.len() as u32 - 1
             })
         });
@@ -170,6 +228,26 @@ pub fn creased(vertices: &[Vertex], indices: &[u32]) -> (Vec<Vertex>, Vec<u32>) 
     });
     let order = order.collect();
     (made, order)
+}
+
+/// `look` under the pictures `on` (its colour, normals and roughness), `finer` times as small.
+pub fn painted(look: MaterialDesc, on: &[TextureHandle], finer: f32) -> MaterialDesc {
+    let &[base_color, normal, orm] = on else {
+        return look;
+    };
+    MaterialDesc {
+        base_color_tex: Some(base_color),
+        normal_tex: Some(normal),
+        orm_tex: Some(orm),
+        normal_scale: 1.0,
+        uv_scale: [finer / TILE, finer / TILE],
+        ice: look.ice.map(|ice| Ice {
+            relief: 0.4,
+            glaze: 0.35,
+            ..ice
+        }),
+        ..look
+    }
 }
 
 /// Its colour, normals, and how open it lies and how rough (tools/break_ice.py), of broken ice.
@@ -214,16 +292,9 @@ impl Broken {
                 Err(why) => log::error!("the ice's pictures: {why}"),
             }
         }
-        let on = |index: usize| self.on.get(index).copied();
+        let look = painted(look, &self.on, finer);
         MaterialDesc {
-            base_color_tex: on(0),
-            normal_tex: on(1),
-            orm_tex: on(2),
-            normal_scale: 1.0,
-            uv_scale: [finer / TILE, finer / TILE],
             ice: look.ice.map(|ice| Ice {
-                relief: 0.4,
-                glaze: 0.35,
                 // A whole berg's: more, and its shaded side is spotted by how thick it is there.
                 through: 0.22,
                 ..ice
@@ -313,8 +384,13 @@ mod tests {
             let mut seen = Vec3::ZERO;
             (seen[own], seen[next]) = (0.3, 0.1);
             let vertex = corner([3.0, -7.0, 11.0], normal.into());
-            let mine = laid(&vertex, [own, next], seen, 0.4);
-            let its = laid(&vertex, [next, own], seen, 0.4);
+            let lies = Lies {
+                at: strayed(vertex.pos.into()),
+                seen,
+                curve: 0.4,
+            };
+            let mine = laid(&vertex, &lies, [own, next], false);
+            let its = laid(&vertex, &lies, [next, own], true);
             for (one, two) in [(&mine, &its), (&its, &mine)] {
                 let (uv, share) = other(one);
                 assert!(
@@ -326,6 +402,54 @@ mod tests {
             assert!((other(&mine).1 - 0.25).abs() < 1e-4);
             let [x, y, z, _] = mine.tangent;
             assert!(Vec3::new(x, y, z).dot(normal).abs() < 1e-5);
+        }
+    }
+
+    /// A sign or a way that changed inside a face would sweep the carrier over every other one.
+    #[test]
+    fn a_carved_face_has_one_way_round_and_lies_one_way() {
+        use drawing::ice_carving::{carve, Carving};
+        let models = super::super::plan::read_bergs(&crate::kit::models_dir()).expect("the bergs");
+        for name in drawing::iceberg_planner::BERGS {
+            let model = &models[name];
+            let carving = Carving {
+                sea: 0.0,
+                height: 10.0,
+                above: 10.0,
+                blade: None,
+                growler: false,
+            };
+            let mut rng = sim::seed_streams::SeedStreams::derive(1701, name);
+            let (vertices, order) = carve(&model.corners, &model.normals, &carving, &mut rng);
+            let making = LodMaking {
+                levels: true,
+                reorder: true,
+            };
+            let (made, _, levels) = levelled(bytemuck::cast_slice(&vertices), &order, making);
+            assert!(levels.seen().count() > 2, "{name}: coarser levels");
+            for face in levels.seen().flat_map(|level| level.as_chunks::<3>().0) {
+                let ways = face.map(|corner| made[corner as usize].tangent[3]);
+                let way = |w: f32| (w.is_sign_positive(), (w.abs() / Ice::SIDES) as u32);
+                assert!(
+                    ways.iter().all(|&w| way(w) == way(ways[0])),
+                    "{name}: {ways:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn carved_ice_keeps_the_curve_its_carving_told_and_its_faces() {
+        let (mut ridge, order) = sheet(0.6);
+        for (index, corner) in ridge.iter_mut().enumerate() {
+            corner.tangent[3] = CARRIER + (index % 7) as f32 / 7.0 - 0.3;
+        }
+        let (made, anew) = carved(&ridge, &order);
+        for (&was, &is) in order.iter().zip(&anew) {
+            let (was, is) = (&ridge[was as usize], &made[is as usize]);
+            assert_eq!(was.pos, is.pos);
+            let carried = is.tangent[3].abs() % Ice::SIDES;
+            assert!((carried - was.tangent[3]).abs() < 1e-5, "{carried}");
         }
     }
 

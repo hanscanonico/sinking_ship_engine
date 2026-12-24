@@ -71,6 +71,44 @@ impl MeshLevels {
         levels(vertices, &[indices], making, false, None)
     }
 
+    /// Every part's faces as a camera may see them, the whole mesh's first.
+    pub fn seen(&self) -> impl Iterator<Item = &[u32]> {
+        let camera = self.made.iter().map(|(camera, _)| camera);
+        camera.flat_map(|camera| camera.indices.iter().map(Vec::as_slice))
+    }
+
+    /// Of one part: corners made again by `anew` for the faces of every level, where they stood.
+    pub fn dressed(
+        mut self,
+        vertices: &[Vertex],
+        anew: impl FnOnce(&[Vertex], &[u32]) -> (Vec<Vertex>, Vec<u32>),
+    ) -> (Vec<Vertex>, Vec<u32>, MeshLevels) {
+        let [(camera, depth)] = self.made.as_mut_slice() else {
+            panic!("dressed: a mesh of one part");
+        };
+        let (made, order) = anew(vertices, &camera.indices.concat());
+        let mut left = order.as_slice();
+        for (level, used) in camera.indices.iter_mut().zip(&mut camera.vertices) {
+            let (own, rest) = left.split_at(level.len());
+            level.copy_from_slice(own);
+            *used = lod::corners_used(own, made.len());
+            left = rest;
+        }
+        let place = |vertex: &Vertex| vertex.pos.map(|c| (c + 0.0).to_bits());
+        let mut at = std::collections::HashMap::new();
+        for (index, vertex) in made.iter().enumerate() {
+            at.entry(place(vertex)).or_insert(index as u32);
+        }
+        for index in depth.iter_mut().flat_map(|depth| &mut depth.indices) {
+            for corner in index {
+                *corner = at[&place(&vertices[*corner as usize])];
+            }
+        }
+        self.corners = made.len();
+        let whole = self.made[0].0.indices[0].clone();
+        (made, whole, self)
+    }
+
     /// As far as the counts tell.
     fn fits(
         &self,

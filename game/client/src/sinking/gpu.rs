@@ -1,7 +1,8 @@
 //! The GPU side of her sinking: `scene` and `bodies` uploaded, a `Frame` drawn (layers: ADR 0004).
 
 use super::bodies::{Bodies, DeckMeshes};
-use super::ice_look::ice_look;
+use super::broken_ice;
+use super::ice_look::pictured;
 use super::scene::Frame;
 use super::water::{self, WaterGpu};
 use crate::kit::Finishes;
@@ -10,10 +11,12 @@ use drawing::fx_cue::Piece;
 use drawing::paint::Finish;
 use drawing::{gash_rents, MeshBuilder, ShipPaint};
 use glam::{Mat4, Vec3, Vec4};
+use shoal_asset::bake::{upload_texture, BakedTexture};
 use shoal_jobs::Task;
 use shoal_render::{
     lumens_to_candela, DrawItem, LightKind, LocalLight, LodMaking, MaterialDesc, MaterialHandle,
-    MeshHandle, MeshLevels, Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    MeshHandle, MeshLevels, Renderer, TextureHandle, Vertex, LAYER_INSIDE, LAYER_NO_SEA,
+    LAYER_OPEN_AIR,
 };
 use sim::bonus_kind::BonusKind;
 use std::collections::HashMap;
@@ -38,24 +41,57 @@ struct RentMade {
     levels: MeshLevels,
 }
 
-/// A berg carved with its meshes' levels (none for an empty growler), made off-thread (ADR 0085).
+/// A carved berg and its growlers with their picture, made off-thread (ADR 0085).
 pub struct BergMade {
-    berg: Arc<drawing::iceberg::Iceberg>,
-    levels: Vec<Option<MeshLevels>>,
+    berg: Option<IceMesh>,
+    /// None for an empty one.
+    growlers: Vec<Option<IceMesh>>,
+    /// Empty where they could not be read: its paint alone.
+    pictures: Vec<BakedTexture>,
+}
+
+struct IceMesh {
+    vertices: Vec<Vertex>,
+    order: Vec<u32>,
+    levels: MeshLevels,
+}
+
+impl IceMesh {
+    fn of((vertices, order): (&[drawing::DrawVertex], &[u32]), making: LodMaking) -> Option<Self> {
+        if order.is_empty() {
+            return None;
+        }
+        let (vertices, order, levels) =
+            broken_ice::levelled(bytemuck::cast_slice(vertices), order, making);
+        Some(IceMesh {
+            vertices,
+            order,
+            levels,
+        })
+    }
+
+    fn uploaded(&self, r: &mut Renderer, look: MaterialHandle) -> Parts {
+        r.add_mesh_parts_made(&self.vertices, &[&self.order], &self.levels)
+            .into_iter()
+            .map(|mesh| (mesh, look))
+            .collect()
+    }
 }
 
 impl BergMade {
     /// Blocks on `berg`'s carving: for a thread of its own.
     pub fn of(berg: Arc<drawing::iceberg::Iceberg>, making: LodMaking) -> Self {
-        let levels = |(vertices, indices): (&[drawing::DrawVertex], &[u32])| {
-            (!indices.is_empty())
-                .then(|| MeshLevels::of(bytemuck::cast_slice(vertices), &[indices], making))
-        };
         let growlers = 0..berg.planner().floating().len();
-        let levels = std::iter::once(levels(berg.berg_mesh()))
-            .chain(growlers.map(|index| levels(berg.growler_mesh(index))))
-            .collect();
-        BergMade { berg, levels }
+        BergMade {
+            berg: IceMesh::of(berg.berg_mesh(), making),
+            growlers: growlers
+                .map(|index| IceMesh::of(berg.growler_mesh(index), making))
+                .collect(),
+            pictures: broken_ice::pictures().unwrap_or_else(|why| {
+                log::error!("the ice's pictures: {why}");
+                Vec::new()
+            }),
+        }
     }
 }
 
@@ -117,9 +153,9 @@ pub struct SinkingGpu {
     /// One a frame; they become `funnels` and `decks` once every one is up.
     funnels_up: Vec<(Vec<DrawItem>, Vec<DrawItem>)>,
     decks_up: Vec<DeckItems>,
-    ice: MaterialHandle,
-    growler_ice: MaterialHandle,
     berg: Option<(Parts, Vec<Parts>)>,
+    berg_up: Option<BergMade>,
+    ice_pictures: Vec<TextureHandle>,
     pub water: WaterGpu,
     own: Vec<MaterialHandle>,
 }
@@ -186,8 +222,6 @@ impl SinkingGpu {
             emissive: FLASH * FLASH_GLOW,
             ..Default::default()
         });
-        let ice = r.add_material(&ice_look(false));
-        let growler_ice = r.add_material(&ice_look(true));
         let splinter = upload(r, &drawing::deck_debris::DeckDebris::piece_mesh(), &[tread]);
         let chunk = upload(r, &drawing::deck_debris::DeckDebris::chunk_mesh(), &[deck]);
         let [plank, crate_, chair, belt] = drawing::flotsam::meshes();
@@ -263,9 +297,9 @@ impl SinkingGpu {
             funnels_up: Vec::new(),
             decks_up: Vec::new(),
             stale: Vec::new(),
-            ice,
-            growler_ice,
             berg: None,
+            berg_up: None,
+            ice_pictures: Vec::new(),
             water: WaterGpu::new(r),
             own,
         }
@@ -323,11 +357,15 @@ impl SinkingGpu {
         self.chunk.clear();
         self.flotsam.iter_mut().for_each(Vec::clear);
         self.waiting = None;
-        for material in [self.flash, self.lip, self.hole, self.ice, self.growler_ice]
+        for material in [self.flash, self.lip, self.hole]
             .into_iter()
             .chain(self.own.drain(..))
         {
             r.remove_material(material);
+        }
+        self.berg_up = None;
+        for picture in self.ice_pictures.drain(..) {
+            r.remove_texture(picture);
         }
         self.water.free(r);
     }
@@ -352,43 +390,44 @@ impl SinkingGpu {
             && self.bodies.iter().all(Option::is_some)
     }
 
-    pub fn take_iceberg(&mut self, r: &mut Renderer, made: &BergMade) {
-        let parts = |r: &mut Renderer,
-                     (vertices, indices): (&[drawing::DrawVertex], &[u32]),
-                     levels: &Option<MeshLevels>,
-                     look: MaterialHandle| {
-            let Some(levels) = levels else {
-                return Vec::new();
-            };
-            let vertices: &[Vertex] = bytemuck::cast_slice(vertices);
-            r.add_mesh_parts_made(vertices, &[indices], levels)
-                .into_iter()
-                .map(|mesh| (mesh, look))
-                .collect::<Parts>()
+    /// Uploaded from the next frame on, a picture a frame and then its meshes.
+    pub fn take_iceberg(&mut self, made: BergMade) {
+        self.berg_up = Some(made);
+    }
+
+    fn upload_iceberg(&mut self, r: &mut Renderer, made: BergMade) {
+        if let Some(picture) = made.pictures.get(self.ice_pictures.len()) {
+            self.ice_pictures.push(upload_texture(picture, r));
+            self.berg_up = Some(made);
+            return;
+        }
+        let [ice, growler_ice] = [false, true].map(|growler| {
+            let look = r.add_material(&pictured(growler, &self.ice_pictures));
+            self.own.push(look);
+            look
+        });
+        let up = |r: &mut Renderer, mesh: &Option<IceMesh>, look| {
+            (mesh.as_ref()).map_or_else(Vec::new, |mesh| mesh.uploaded(r, look))
         };
-        let BergMade { berg, levels } = made;
-        let main = parts(r, berg.berg_mesh(), &levels[0], self.ice);
-        let growlers = (0..berg.planner().floating().len())
-            .map(|index| {
-                parts(
-                    r,
-                    berg.growler_mesh(index),
-                    &levels[index + 1],
-                    self.growler_ice,
-                )
-            })
-            .collect();
-        self.berg = Some((main, growlers));
+        let berg = up(r, &made.berg, ice);
+        let growlers = made.growlers.iter().map(|each| up(r, each, growler_ice));
+        self.berg = Some((berg, growlers.collect()));
     }
 
     pub fn uploading(&self) -> bool {
-        self.waiting.is_some() || self.piece_up.is_some() || !self.rents_making.is_empty()
+        self.waiting.is_some()
+            || self.piece_up.is_some()
+            || self.berg_up.is_some()
+            || !self.rents_making.is_empty()
     }
 
     /// About [`UPLOAD_BUDGET`] of a body piece; once all are up, one funnel, then one deck.
     pub fn upload_some(&mut self, r: &mut Renderer) {
         for mesh in self.stale.drain(..) {
             r.remove_mesh(mesh);
+        }
+        if let Some(made) = self.berg_up.take() {
+            return self.upload_iceberg(r, made);
         }
         if let Some((piece, up)) = &mut self.piece_up {
             if up.step(r, Mat4::IDENTITY, &self.paints, UPLOAD_BUDGET) {

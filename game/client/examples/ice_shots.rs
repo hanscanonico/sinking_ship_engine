@@ -1,10 +1,10 @@
 //! The berg's and a growler's ice alone over the sea (ADR 0031, 0042, 0049); WARP may never end.
 //! ```sh
-//! cargo run --release -p last_one_dry --example ice_shots -- [out_dir [width height]] [fast] [only=terms,berg] [ev=14.5]
+//! cargo run --release -p last_one_dry --example ice_shots -- [out_dir [width height]] [fast] [plain] [only=terms,berg] [berg=berg_wedge] [ev=14.5]
 //! ```
 
 use glam::{Mat4, Vec3};
-use last_one_dry::sinking::ice_look;
+use last_one_dry::sinking::{broken_ice, ice_look};
 use shoal_render::*;
 
 /// Corners and normals, three a face, in its own frame.
@@ -75,12 +75,14 @@ fn main() {
         (vertices, indices, over as f32)
     };
 
+    let shape = args.iter().find_map(|a| a.strip_prefix("berg="));
+    let shape = shape.unwrap_or("berg_tabular");
     // Carved first, on the CPU, as a match does on its own thread.
     let start = std::time::Instant::now();
     let carved = [
         carve("growler_b", scale, true),
         carve("growler_a", scale * 0.7, true),
-        carve("berg_tabular", scale, false),
+        carve(shape, scale, false),
     ];
     println!("ice carved in {:.0?}", start.elapsed());
 
@@ -106,11 +108,31 @@ fn main() {
         r.indirect.reflections = false;
         r.indirect.bounce = false;
     }
-    let berg_ice = r.add_material(&ice_look::ice_look(false));
-    let growler_ice = r.add_material(&ice_look::ice_look(true));
-    let [growler, growler2, berg] = carved.map(|(vertices, indices, over)| {
+    let mut on = Vec::new();
+    if !args.iter().any(|a| a == "plain") {
+        let read = broken_ice::pictures().expect("the ice's pictures");
+        on.extend(
+            read.iter()
+                .map(|t| shoal_asset::bake::upload_texture(t, &mut r)),
+        );
+    }
+    let [berg_ice, growler_ice] =
+        [false, true].map(|growler| r.add_material(&ice_look::pictured(growler, &on)));
+    let laying = std::time::Instant::now();
+    let laid = carved.map(|(vertices, indices, over)| {
         let vertices: &[Vertex] = bytemuck::cast_slice(&vertices);
-        (r.add_mesh_parts(vertices, &[&indices])[0], over)
+        let made = if on.is_empty() {
+            let levels = MeshLevels::of(vertices, &[&indices], r.lod_making());
+            (vertices.to_vec(), indices, levels)
+        } else {
+            broken_ice::levelled(vertices, &indices, r.lod_making())
+        };
+        (made, over)
+    });
+    println!("ice laid in {:.0?}", laying.elapsed());
+    let [growler, growler2, berg] = laid.map(|((vertices, indices, levels), over)| {
+        let mesh = r.add_mesh_parts_made(&vertices, &[&indices], &levels)[0];
+        (mesh, over)
     });
     let ((growler, g_over), (growler2, g2_over), (berg, _)) = (growler, growler2, berg);
 
@@ -157,6 +179,16 @@ fn main() {
             "berg_against_sun",
             Camera::look_at(Vec3::new(0.0, 6.0, 20.0), Vec3::new(40.0, 14.0, -170.0)),
             &against,
+        ),
+        (
+            "berg_near",
+            Camera::look_at(Vec3::new(10.0, 16.0, -110.0), Vec3::new(40.0, 13.0, -170.0)),
+            &day,
+        ),
+        (
+            "berg_lit",
+            Camera::look_at(Vec3::new(75.0, 16.0, -230.0), Vec3::new(40.0, 13.0, -170.0)),
+            &day,
         ),
     ];
     // Drawn, without light through, without sparkle, without either, plain white.

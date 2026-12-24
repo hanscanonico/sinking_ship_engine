@@ -102,8 +102,8 @@ fn bake() {
         .unwrap_or_else(|e| crash::fatal(&format!("her fittings' models: {e:?}")));
     paints::PaintTextures::load()
         .unwrap_or_else(|e| crash::fatal(&format!("her paints' textures: {e}")));
-    intro::ice::pictures()
-        .unwrap_or_else(|e| crash::fatal(&format!("the film's ice's pictures: {e}")));
+    sinking::broken_ice::pictures()
+        .unwrap_or_else(|e| crash::fatal(&format!("the ice's pictures: {e}")));
     shoal_asset::bake::load_or_bake_figures(
         &people::figure_paths(),
         &shoal_asset::bake::default_cache_dir(),
