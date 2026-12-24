@@ -864,8 +864,22 @@ impl Movement {
                 feet_before[player.seat as usize],
                 player.pos.z,
             );
-            let ceiling = self.surfaces.borrow().ceiling(feet, self.rules.step_height);
-            let highest = ceiling - self.height_of(player);
+            let surfaces = self.surfaces.borrow();
+            let tall = self.height_of(player);
+            let highest = if self.rules.foot_round > 0.0 {
+                // Under a deck too low for it standing, it rises no further and is not put down.
+                let planked = surfaces.planked_ceiling(feet, self.rules.step_height);
+                SimMath::max(
+                    planked - tall,
+                    SimMath::min(
+                        feet.y,
+                        surfaces.ceiling(feet, self.rules.step_height) - tall,
+                    ),
+                )
+            } else {
+                surfaces.ceiling(feet, self.rules.step_height) - tall
+            };
+            drop(surfaces);
             if player.pos.y > highest {
                 player.pos = player.pos.with_y(highest).held();
                 while player.pos.y > highest {

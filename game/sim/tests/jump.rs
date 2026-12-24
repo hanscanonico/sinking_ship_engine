@@ -259,10 +259,11 @@ fn a_jump_under_a_low_deck_stops_at_the_ceiling() {
     let mut sim = steamer_sim(1);
     sims::place(&mut sim, 0, Vec3::new(-2.5, 2.5, 0.0), 0.0);
     let (apex, _) = fly(&mut sim, 0, idle(0));
-    let ceiling = 4.7 - rules.body_height;
+    let planks = deck::layout("steamer").deck_thickness;
+    let ceiling = 4.7 - planks - rules.body_height;
     assert!(
         (apex - ceiling).abs() <= 0.0001,
-        "the head stops at the bridge"
+        "the head stops at the bridge's planks as drawn (ADR 0495): {apex}"
     );
     assert!(apex - 2.5 < rules.jump_height, "short of a full jump");
     let player = &sim.state.seats[0];
@@ -270,24 +271,29 @@ fn a_jump_under_a_low_deck_stops_at_the_ceiling() {
     assert_eq!(player.pos.y, 2.5, "back on the wheelhouse floor");
     assert_eq!(player.stagger_ticks, 0);
 
-    // Under the main deck, the lower deck's 2.6 m leaves a full jump its room.
+    // Under the main deck, the lower deck's 2.6 m less her planks stops a full jump short.
     let mut below = steamer_sim(1);
     sims::place(&mut below, 0, Vec3::new(-9.0, -2.6, 0.0), 0.0);
     let (low, _) = fly(&mut below, 0, idle(0));
     assert!(
-        low <= -rules.body_height,
-        "the head never through the main deck"
+        low <= -planks - rules.body_height + 0.0001,
+        "the head never into the main deck's planks: {low}"
     );
     assert!((below.state.seats[0].pos.y + 2.6).abs() <= 0.0001);
 
-    // In a doorway the lintel, 2.1 m up, is the ceiling.
+    // In a doorway the lintel, 2.1 m up, is over the planks: they stop it there too.
     let mut doorway = steamer_sim(1);
     sims::place(&mut doorway, 0, Vec3::new(-2.5, 2.5, 1.4), 0.0);
     let (door, _) = fly(&mut doorway, 0, idle(0));
-    assert!(
-        (door - (2.5 + 2.1 - rules.body_height)).abs() <= 0.0001,
-        "under the lintel"
-    );
+    let lintel = 2.5 + 2.1 - rules.body_height;
+    assert!(ceiling < lintel);
+    assert!((door - ceiling).abs() <= 0.0001, "in a doorway: {door}");
+
+    // Under the reference's rules, her planks are not there and the lintel is the ceiling.
+    let mut theirs = sims::sim_with(deck::layout("steamer"), |rules| rules.foot_round = 0.0);
+    sims::place(&mut theirs, 0, Vec3::new(-2.5, 2.5, 1.4), 0.0);
+    let (door, _) = fly(&mut theirs, 0, idle(0));
+    assert!((door - lintel).abs() <= 0.0001, "under the lintel: {door}");
 }
 
 /// A head a hair inside a slab is a body in it, thrown out past its nearest edge, metres off.
