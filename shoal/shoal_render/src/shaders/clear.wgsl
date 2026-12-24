@@ -630,7 +630,7 @@ const FOAM_SPARES: f32 = 0.93;
 // Metres past a limb over which that eases, and from its feet a body's middle may be.
 const BODY_SOFT: f32 = 0.16;
 const BODY_SPAN: f32 = 1.1;
-const AIR_HUE: vec3<f32> = vec3<f32>(0.035, 0.050, 0.045);
+const AIR_HUE: vec3<f32> = vec3<f32>(0.021, 0.031, 0.028);
 const AIR_BEATEN: vec2<f32> = vec2<f32>(0.1, 0.6);
 const AIR_FAST: vec2<f32> = vec2<f32>(0.1, 0.9);
 // So stirred, slow water has its air still.
@@ -648,7 +648,7 @@ const AIR_SHAPED: f32 = 0.7;
 const AIR_FOILS: f32 = 0.35;
 const AIR_LOW: vec2<f32> = vec2<f32>(0.2, 0.5);
 const AIR_LOST: f32 = 0.05;
-const AIR_DIMS: f32 = 0.65;
+const AIR_DIMS: f32 = 0.3;
 // Past these metres it is whole again: a far reach mirrors the lit end of the room.
 const AIR_FAR: vec2<f32> = vec2<f32>(9.0, 15.0);
 // Its glints: how wide (m, and in pixels' footprints), how fast they turn (m/s), their share of it.
