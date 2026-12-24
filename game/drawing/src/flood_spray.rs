@@ -75,6 +75,8 @@ const LUMP_NEAR: [f32; 2] = [1.2, 3.6];
 const SHEETS: f32 = 0.3;
 const SHEET: [f32; 2] = [0.07, 0.26];
 const SHEETS_MOST: usize = 400;
+/// Metres from the eye over which one comes to its whole cover: nearer, it is a comb of scratches.
+const SHEET_NEAR: [f32; 2] = [1.8, 3.6];
 const PUFFS: f32 = 0.09;
 const PUFF: [f32; 2] = [0.14, 0.42];
 const PUFFS_MOST: usize = 300;
@@ -434,7 +436,8 @@ impl FloodSpray {
                 rotation: Some(share() * 360.0),
                 seed: None,
             };
-            if share() < SHEETS * far * far * clump.froth {
+            let off = from.distance(self.eye);
+            if share() < SHEETS * far * far * clump.froth && off > SHEET_NEAR[0] {
                 self.sheets.emit_one(thrown);
             }
             // Only a hard blow makes mist: off a soft one it hangs there as smoke.
@@ -446,7 +449,7 @@ impl FloodSpray {
                     ..thrown
                 });
             }
-            if from.distance(self.eye) < LUMP_NEAR[0] {
+            if off < LUMP_NEAR[0] {
                 continue;
             }
             for _ in 0..LUMPS {
@@ -480,8 +483,15 @@ impl FloodSpray {
             (&self.sheets, SpriteLook::Splash, DROP),
         ] {
             let settings = grains.settings();
-            let grains = grains.particles().iter();
-            out.extend(grains.map(|g| Sprite::of(g, settings, None, None, colour, look, true)));
+            out.extend(grains.particles().iter().filter_map(|g| {
+                let off = g.position.distance(self.eye);
+                let near = match look {
+                    SpriteLook::Splash => smoothstep(SHEET_NEAR[0], SHEET_NEAR[1], off),
+                    _ => 1.0,
+                };
+                let colour = colour.truncate().extend(colour.w * near);
+                (near > 0.0).then(|| Sprite::of(g, settings, None, None, colour, look, true))
+            }));
         }
         let settings = self.lumps.settings();
         out.extend(self.lumps.particles().iter().map(|g| {
@@ -666,6 +676,23 @@ mod tests {
             assert!(spray.clumps.len() < CLUMPS_MOST, "step {step}");
             assert!(spray.lumps.room() > 0 && spray.beads.room() > 0, "{step}");
         }
+    }
+
+    #[test]
+    fn no_torn_sheet_is_drawn_by_the_eye() {
+        let sheets = |off: f32| {
+            let mut spray = FloodSpray::new(1);
+            let eye = Vec3::new(0.0, 0.5, 1.0 + off);
+            for _ in 0..60 {
+                spray.step(&a_corridor_struck()[..1], eye, 1.0 / 60.0);
+            }
+            let mut drawn = Vec::new();
+            spray.sprites(&mut drawn);
+            drawn.retain(|sprite| sprite.look == SpriteLook::Splash);
+            drawn.len()
+        };
+        assert_eq!(sheets(0.8), 0);
+        assert!(sheets(5.0) > 0);
     }
 
     #[test]
