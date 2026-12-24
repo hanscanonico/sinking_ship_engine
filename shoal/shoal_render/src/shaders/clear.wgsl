@@ -736,6 +736,8 @@ const LIP_LIGHT: f32 = 0.08;
 // Metres water is drawn to by what it meets.
 const TOUCH: f32 = 0.025;
 const TOUCH_LEAN: f32 = 0.55;
+// Metres of water that climb nothing, and that climb all they meet.
+const TOUCH_DEEP: vec2<f32> = vec2<f32>(0.015, 0.06);
 const TOUCH_LIGHT: f32 = 0.9;
 // What is left of the line where it is a pixel's width or less.
 const TOUCH_FAR: f32 = 0.45;
@@ -1665,7 +1667,9 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let wet = clamp(sqrt(sqrt(still * still * still * still + 2.0 * face.lost)), 0.02, 1.0);
     let rough = mix(wet, max(wet, select(FOAM_ROUGH, TORRENT_SHINES, torrent)), face.white);
 
-    let touch = water_touch(i.world, uv0, straight, field || torrent, dist * g.screen.w);
+    var touch = water_touch(i.world, uv0, straight, field || torrent, dist * g.screen.w);
+    // Too thin to climb: lit there, the film before a front is a wire along the skirting.
+    if (field) { touch.w *= smoothstep(TOUCH_DEEP.x, TOUCH_DEEP.y, i.uv1.y * RIPPLE_DEEP); }
     // It climbs what it meets, so its face leans off the wall there and mirrors another way.
     n = normalize(n + touch.xyz * (TOUCH_LEAN * touch.w));
     let beats = select(0.0, wall_beaten(i), field);
