@@ -109,6 +109,8 @@ mod funnel_strike;
 mod furniture;
 #[path = "grab.rs"]
 mod grab;
+#[path = "her_side.rs"]
+mod her_side;
 #[path = "hitstop.rs"]
 mod hitstop;
 #[path = "intents.rs"]

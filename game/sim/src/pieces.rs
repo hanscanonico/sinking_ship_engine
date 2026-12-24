@@ -457,6 +457,7 @@ impl Pieces {
             props: layout.props.clone(),
             lifts: layout.lifts.clone(),
             structure: structure.cloned(),
+            torn: [low.is_finite(), high.is_finite()],
             ..ShipLayout::default()
         };
         let mut kept = Vec::with_capacity(layout.platforms.len());

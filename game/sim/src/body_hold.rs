@@ -53,7 +53,7 @@ impl BodyHold {
             foot.low = rules.crawl_height;
         }
 
-        surfaces.footed_contacts(
+        let mut held = surfaces.footed_contacts(
             &ObstacleBody {
                 ship_point: feet,
                 radius: rules.body_radius,
@@ -65,7 +65,11 @@ impl BodyHold {
                 there: true,
             },
             foot,
-        )
+        );
+        if player.body == PlayerBody::Swimming && rules.foot_round > 0.0 {
+            held.extend(surfaces.her_side(feet, rules.body_radius, step, height));
+        }
+        held
     }
 
     /// The railings that hold a body on its feet.

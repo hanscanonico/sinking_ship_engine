@@ -1,5 +1,6 @@
 //! On a listing ship the eye leans past the body's radius: held short of what blocks sight.
 
+use sim::her_side::HerSide;
 use sim::ship_pose::ShipPose;
 use sim::surfaces::Surfaces;
 use sim::vec3::Vec3;
@@ -40,14 +41,22 @@ fn held_short(here: &Surfaces, pose: &ShipPose, feet: Vec3, eye: Vec3, clearance
 
     let way = (eye - upright) / lean;
     let mut blocked = lean + clearance;
-    if here.line_of_sight(upright, upright + (way * blocked), pose) {
+    // Beside her, over no floor of hers, her side blocks it as well as her walls.
+    let layout = here.layout();
+    let beside =
+        !HerSide::holds(layout, upright) && here.landing(upright, Surfaces::NONE) == Surfaces::NONE;
+    let clear_to = |far: f64| {
+        let to = upright + (way * far);
+        here.line_of_sight(upright, to, pose) && !(beside && HerSide::holds(layout, to))
+    };
+    if clear_to(blocked) {
         return eye;
     }
 
     let mut clear = 0.0;
     for _ in 0..STEPS {
         let middle = (clear + blocked) * 0.5;
-        if here.line_of_sight(upright, upright + (way * middle), pose) {
+        if clear_to(middle) {
             clear = middle;
         } else {
             blocked = middle;
