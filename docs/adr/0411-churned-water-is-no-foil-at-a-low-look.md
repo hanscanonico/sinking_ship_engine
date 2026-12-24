@@ -1,6 +1,6 @@
 # 0411 — Churned water is no foil at a low look
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); revised by 0446 (`AIR_DIMS`)
 
 Summary: Seen along its face, fast water cloudy with air mirrors the room 0.65 less and blurred (`AIR_DIMS`, `AIR_LOST`, `AIR_LOW` in `clear.wgsl`), where cream walls and dark panels lay on it as hard ribbons, "crumpled foil"; looked down on it keeps its lamp's glints; 25 of 32 blind, in the Titanic's corridor; it may look out of focus in the middle distance and leaves the corridor's far end darker
 
