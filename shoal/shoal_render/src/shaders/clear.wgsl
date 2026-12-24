@@ -1525,11 +1525,13 @@ fn field_torn(at: vec2<f32>) -> f32 {
     return 1.35 * cloud_noise(at / (FIELD_RAGGED * 1.6)) + 0.12 * cloud_noise(at / (FIELD_RAGGED * 0.3));
 }
 
-// A running front's: round tongues with sharp bays between, as a wave leaves on a beach.
+// A running front's: round tongues, as a wave leaves on a beach, and how round the bays between.
+const LOBES_MEET: f32 = 0.04;
 fn field_lobes(at: vec2<f32>) -> f32 {
     let a = abs(2.0 * cloud_noise(at / 0.34 + vec2<f32>(0.0, g.clock.x * 0.4)) - 1.0);
     let b = abs(2.0 * cloud_noise(at / 0.13 + vec2<f32>(4.1, g.clock.x * 0.7)) - 1.0);
-    return 1.3 - 1.1 * sqrt(a) - 0.3 * sqrt(b);
+    // Rounded where two lobes meet: a root's crease there bites a spike into the edge.
+    return 1.3 - 1.1 * sqrt(sqrt(a * a + LOBES_MEET)) - 0.3 * sqrt(sqrt(b * b + LOBES_MEET));
 }
 
 // xyz the way out of the wall, leg or post the water meets here, w 1 at it to 0 TOUCH metres off.
