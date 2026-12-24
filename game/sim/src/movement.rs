@@ -1862,7 +1862,16 @@ impl Movement {
             .clone();
         if stride == Vec2::ZERO {
             if let Some(structure) = structure {
-                player.pos = structure.off_hull(before, player.pos, self.rules.body_radius);
+                let clear = structure.off_hull(before, player.pos, self.rules.body_radius);
+                let out = clear.z - player.pos.z;
+                // Ours: it takes hold with its body in her side, and comes out of it bit by bit.
+                let eased = self.rules.foot_round > 0.0 && SimMath::abs(out) > Self::PART_STEP;
+                player.pos = match eased {
+                    true => player
+                        .pos
+                        .with_z(player.pos.z + Self::PART_STEP.copysign(out)),
+                    false => clear,
+                };
             }
         }
 
