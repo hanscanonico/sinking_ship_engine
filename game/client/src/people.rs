@@ -1785,7 +1785,7 @@ fn inside_at(then: &Seen, now: &Seen, indoors: Option<&Indoors>, seat: usize, al
 /// Metres over its feet a wall must rise to be met by hands, and past its body it is felt.
 const CHEST: f64 = 1.3;
 const FELT: f64 = 0.15;
-/// The share of its stick a seat must press into a wall to walk at it.
+/// The share of its stick, or of a swimmer's look, that must be into a wall for hands on it.
 const PRESSED: f64 = 0.5;
 /// Metres a second over which it is not stopped but going by, along a wall or round a doorpost.
 const STOPPED: f64 = 0.8;
@@ -1832,6 +1832,12 @@ fn walked_at(between: Between, surfaces: &Surfaces, seat: usize, is: &Snapshot) 
     let stick = field(is, "last_input").as_ints();
     let most = f64::from(sim::input_frame::InputFrame::AXIS_MAX);
     let stick = sim::Vec2::new(f64::from(stick[0]) / most, f64::from(stick[1]) / most);
+    // Treading water, or held there by a current, it keeps itself off the wall it looks at.
+    let way = if swims && stick == sim::Vec2::ZERO {
+        sim::Vec2::new(shown.facing.cos(), shown.facing.sin())
+    } else {
+        stick
+    };
     let (feet, _) = view::seat_between(then, now, seat, alpha);
     let radius = now.rules.body_radius + FELT;
     let body = ObstacleBody {
@@ -1844,7 +1850,7 @@ fn walked_at(between: Between, surfaces: &Surfaces, seat: usize, is: &Snapshot) 
         crawl_reach: -1.0,
         there: true,
     };
-    let into = |contact: &Contact| -contact.normal.dot(stick);
+    let into = |contact: &Contact| -contact.normal.dot(way);
     let mut met = surfaces.obstacle_contacts(&body, None);
     if swims {
         met.extend(surfaces.her_side(body.ship_point, radius, CHEST, body.body_height));
@@ -2660,14 +2666,15 @@ pub(crate) mod tests {
     fn a_swimmer_that_her_side_stops_is_at_it_and_a_seat_in_the_air_is_not() {
         let sim = aboard("tug");
         let surfaces = sim.surfaces.borrow();
-        let met = |z: f64, body: PlayerBody| {
+        let looking = |z: f64, body: PlayerBody, stick: i32, facing: f64| {
             let mut seen = view::tests::seen(0, 0, view::EYE_HEIGHT, view::EYE_HEIGHT);
             seen.rules = Arc::clone(&sim.config.rules);
             seen.seats[0].feet = sim::Vec3::new(-7.0, -2.0, z);
             seen.seats[0].vel = sim::Vec3::ZERO;
             seen.seats[0].body = body;
+            seen.seats[0].facing = facing;
             let mut seat = PlayerState::new(0);
-            seat.last_move = sim::vec2i::Vec2i::new(0, 127);
+            seat.last_move = sim::vec2i::Vec2i::new(0, stick);
             let between = Between {
                 then: &seen,
                 now: &seen,
@@ -2675,6 +2682,7 @@ pub(crate) mod tests {
             };
             walked_at(between, &surfaces, 0, &seat.to_dict())
         };
+        let met = |z: f64, body: PlayerBody| looking(z, body, 127, 0.0);
         // In from the open sea, to where her side first is in reach.
         let reached = (0..400)
             .map(|step| -8.0 + (f64::from(step) * 0.01))
@@ -2684,6 +2692,14 @@ pub(crate) mod tests {
         assert!((wall.away - 0.55).abs() < 0.03, "{wall:?}");
         assert_eq!(met(z - 0.5, PlayerBody::Swimming), None, "open water");
         assert_eq!(met(z, PlayerBody::Airborne), None, "in the air");
+        let at_it = std::f64::consts::FRAC_PI_2;
+        let off_it = -at_it;
+        let held = |stick, facing| looking(z, PlayerBody::Swimming, stick, facing);
+        assert!(held(0, at_it).is_some(), "treading water, its face to her");
+        assert_eq!(held(0, off_it), None, "its back to her");
+        assert_eq!(held(-127, at_it), None, "it swims off");
+        let stood = looking(z, PlayerBody::Grounded, 0, at_it);
+        assert_eq!(stood, None, "a seat on its feet stands by a wall");
     }
 
     /// The tug's bulwark stands 0.7 m over her towing deck, whose ladders are at x -9.5.
