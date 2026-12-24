@@ -633,6 +633,8 @@ const BODY_SPAN: f32 = 1.1;
 const AIR_HUE: vec3<f32> = vec3<f32>(0.035, 0.050, 0.045);
 const AIR_BEATEN: vec2<f32> = vec2<f32>(0.1, 0.6);
 const AIR_FAST: vec2<f32> = vec2<f32>(0.1, 0.9);
+// So stirred, slow water has its air still.
+const AIR_KEPT: vec2<f32> = vec2<f32>(0.35, 0.75);
 const AIR_DEEP: vec2<f32> = vec2<f32>(0.02, 0.14);
 const AIR_THIN: vec2<f32> = vec2<f32>(3.0, 0.3);
 // Its hue from where it is thinnest to thickest: one all over is paint.
@@ -1163,8 +1165,10 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
             f.bump = mix(f.bump, lace.bump, own.holds);
         }
         let deep = smoothstep(AIR_DEEP.x, AIR_DEEP.y, i.uv1.y * RIPPLE_DEEP);
+        // A slow pocket beside a torrent is full of its air: by its own pace alone it is glass.
+        let holds_air = max(smoothstep(AIR_FAST.x, AIR_FAST.y, speed), smoothstep(AIR_KEPT.x, AIR_KEPT.y, i.uv.y));
         // Its foam as the mesh has it, smooth: by the foam's picture it has holes, as smoke has.
-        f.air = deep * smoothstep(AIR_BEATEN.x, AIR_BEATEN.y, i.uv.y) * smoothstep(AIR_FAST.x, AIR_FAST.y, speed) * mix(AIR_BARE, 1.0, saturate(i.uv.x));
+        f.air = deep * smoothstep(AIR_BEATEN.x, AIR_BEATEN.y, i.uv.y) * holds_air * mix(AIR_BARE, 1.0, saturate(i.uv.x));
         if (f.air > 0.0) {
             let drifts = cloud_noise(q0 / AIR_DRIFTS) * w0 + cloud_noise(q1 / AIR_DRIFTS) * w1;
             f.air *= mix(1.0 - AIR_UNEVEN, 1.0 + AIR_UNEVEN, smoothstep(0.25, 0.75, drifts));
