@@ -8,7 +8,7 @@ use crate::charge_look;
 use crate::figure_moves;
 use crate::seat_charge::{Charging, SeatCharge};
 use crate::stride::Stride;
-use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
+use glam::{Mat3, Mat4, Quat, Vec3};
 use sim::brawl_rules::BrawlRules;
 use sim::snapshot_field::{field, Snapshot};
 
@@ -22,9 +22,6 @@ pub struct ArmsView {
 
 /// A head's scale: none drawn.
 pub const NO_HEAD: f32 = 1e-4;
-
-/// Multiplies each slot's tint under the open sea's face.
-pub const UNDER_SEA: Vec4 = Vec4::new(0.25, 0.3, 0.32, 1.0);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ArmsFrame {
@@ -40,9 +37,6 @@ pub struct ArmsFrame {
 
     /// Elbow targets in the holder's space: left, right.
     pub hints: [Vec3; 2],
-
-    /// 0 to 1.
-    pub soaked: f32,
 
     /// The arms go on her indoor layers and keep the sea off.
     pub inside: bool,
@@ -62,7 +56,6 @@ pub struct FirstPersonArms {
     rules: Option<BrawlRules>,
     charge: SeatCharge,
     squash: f32,
-    soaked: f32,
     lowered: f32,
     shown: ArmPose,
     posed: bool,
@@ -86,7 +79,6 @@ impl FirstPersonArms {
             rules,
             charge: SeatCharge::new(true, 0),
             squash: arm_poses::SQUASH,
-            soaked: 0.0,
             lowered: 0.0,
             shown: arm_poses::pose(ArmMove::AtRest, 0.0),
             posed: false,
@@ -185,12 +177,6 @@ impl FirstPersonArms {
         let easing = 1.0 - (-seconds / arm_poses::blend(arm_move)).exp();
         let size = arm_poses::size_of(arm_move, inside, over_water);
         let lowered = arm_poses::short_of(arm_move, inside, over_water, size);
-        // The sea is not seen into from its arms' side; her water tints them itself.
-        let soaked = if size > arm_poses::SQUASH && !inside {
-            1.0
-        } else {
-            0.0
-        };
         if self.posed {
             if arm_move != self.moving {
                 self.moving = arm_move;
@@ -206,14 +192,12 @@ impl FirstPersonArms {
             };
             self.squash += (size - self.squash) * easing.clamp(0.0, 1.0);
             self.lowered += (lowered - self.lowered) * easing.clamp(0.0, 1.0);
-            self.soaked += (soaked - self.soaked) * easing.clamp(0.0, 1.0);
         } else {
             self.moving = arm_move;
             self.since = f32::INFINITY;
             self.shown = wanted;
             self.squash = size;
             self.lowered = lowered;
-            self.soaked = soaked;
         }
 
         self.posed = true;
@@ -274,7 +258,6 @@ impl FirstPersonArms {
                 hint(true, self.shown.left_hand),
                 hint(false, self.shown.right_hand),
             ],
-            soaked: self.soaked,
             inside,
         }
     }
@@ -527,7 +510,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stroke_in_the_open_sea_is_drawn_large_and_soaked() {
+    fn a_stroke_in_the_open_sea_is_drawn_large() {
         let mut seat = PlayerState::new(0);
         seat.body = sim::player_state::PlayerBody::Swimming;
         let entry = seat.to_dict();
@@ -546,7 +529,6 @@ mod tests {
         );
         assert_eq!(frame.arm_move, ArmMove::Swim);
         assert!(frame.squash > arm_poses::SQUASH);
-        assert_eq!(frame.soaked, 1.0);
         let inside = arms.show(
             0,
             &entry,
@@ -560,7 +542,6 @@ mod tests {
             },
         );
         assert!(inside.squash < frame.squash, "a wall within reach");
-        assert!(inside.soaked < 1e-3, "her water tints them itself");
     }
 
     #[test]

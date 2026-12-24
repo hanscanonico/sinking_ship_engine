@@ -325,8 +325,7 @@ const HAND: f32 = 0.09;
 pub struct Arms {
     arms: FirstPersonArms,
     rig: Option<Rig>,
-    /// Dry and under the sea, made once.
-    dressed: HashMap<usize, [Vec<(usize, MaterialHandle)>; 2]>,
+    dressed: HashMap<usize, Vec<(usize, MaterialHandle)>>,
     pose: Vec<Trs>,
     globals: Vec<Mat4>,
     joints: Vec<Mat4>,
@@ -427,30 +426,16 @@ impl Arms {
         let look = crowd.look(own.seat);
         let parts = &gpu[which].parts;
         let dressed = self.dressed.entry(own.seat).or_insert_with(|| {
-            let worn: Vec<usize> = (0..parts.len())
+            (0..parts.len())
                 .filter(|&part| look.on_arms(&parts[part].0))
-                .collect();
-            let made = |soaked: bool, r: &mut Renderer| -> Vec<(usize, MaterialHandle)> {
-                worn.iter()
-                    .map(|&part| {
-                        let mut desc = r.material_desc(own.dress[part]).clone();
-                        desc.casts_shadow = false;
-                        if soaked {
-                            let under = first_person_arms::UNDER_SEA;
-                            desc.base_color = glam::Vec4::new(
-                                desc.base_color.x * under.x,
-                                desc.base_color.y * under.y,
-                                desc.base_color.z * under.z,
-                                desc.base_color.w,
-                            );
-                        }
-                        (part, r.add_material(&desc))
-                    })
-                    .collect()
-            };
-            [made(false, r), made(true, r)]
+                .map(|part| {
+                    let mut desc = r.material_desc(own.dress[part]).clone();
+                    desc.casts_shadow = false;
+                    (part, r.add_material(&desc))
+                })
+                .collect()
         });
-        for &(part, material) in &dressed[usize::from(frame.soaked > 0.5)] {
+        for &(part, material) in dressed.iter() {
             items.push(SkinnedItem {
                 mesh: parts[part].1,
                 material,
