@@ -8,6 +8,7 @@ use drawing::furnace_fires::Fire;
 use drawing::hull_shape::HullShape;
 use drawing::iceberg::Iceberg;
 use drawing::iceberg_planner::{self, Model};
+use drawing::torn_end::Cut;
 use glam::{DQuat, DVec3};
 use sim::air_vents::AirVents;
 use sim::brawl_rules::BrawlRules;
@@ -46,6 +47,8 @@ pub struct SinkingPlan {
     pub seed: u64,
     /// Per piece, the whole ship first: x from, x to.
     pub spans: Vec<Vec2>,
+    /// Per piece, its ends that are cuts.
+    pub cuts: Vec<Vec<Cut>>,
     pub layouts: Vec<Arc<ShipLayout>>,
     /// Per piece, the collapsing decks and falling funnels left out of its body.
     pub apart: Vec<DrawnApart>,
@@ -162,13 +165,26 @@ impl SinkingPlan {
                 }
             })
             .collect();
-        let spans = (0..count)
+        let spans: Vec<Vec2> = (0..count)
             .map(|piece| {
                 if count > 1 {
                     schedule.span_of(piece)
                 } else {
                     Vec2::new(f64::NEG_INFINITY, f64::INFINITY)
                 }
+            })
+            .collect();
+        let cuts = (spans.iter())
+            .map(|span| {
+                let sides = [(span.x, -1.0), (span.y, 1.0)].into_iter();
+                sides
+                    .filter(|&(at, _)| count > 1 && PieceStructure::cuts(at, ends))
+                    .map(|(at, toward)| Cut {
+                        at: at as f32,
+                        toward,
+                        tear: tear as f32,
+                    })
+                    .collect()
             })
             .collect();
         // Felled funnels are drawn apart (StructureView); the rest stay in her body.
@@ -262,6 +278,7 @@ impl SinkingPlan {
         });
         SinkingPlan {
             seed: config.match_seed as u64,
+            cuts,
             spans,
             layouts,
             apart,

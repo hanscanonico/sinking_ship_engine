@@ -19,6 +19,7 @@ use bodies::Bodies;
 use drawing::fx_cue::FxCue;
 use drawing::sprites::{FoamPatch, Sprite, SpriteLook};
 use drawing::swell::{Swell, Wave};
+use drawing::torn_end::Cut;
 use glam::{Mat4, Vec3};
 use lifts::{LiftLooks, Lifts};
 use plan::{Bergs, SinkingPlan};
@@ -202,6 +203,8 @@ pub struct LeftOut {
     pub steam: bool,
     /// What she throws as she breaks, a plank or a crate at a time: a toy's, of a ship so large.
     pub thrown: bool,
+    /// What hangs at her torn ends: a film has its own, made for one break (`film_tear.py`).
+    pub torn: bool,
 }
 
 impl LeftOut {
@@ -274,9 +277,10 @@ impl SinkingView {
             .map(|berg| Task::spawn("berg levels", move || gpu::BergMade::of(berg, making)));
         if plan.redraws_body() {
             let (plan, making) = (Arc::clone(plan), Some(r.lod_making()));
+            let torn = !self.left_out.torn;
             self.building = std::thread::Builder::new()
                 .name("sinking bodies".into())
-                .spawn(move || Bodies::of(&plan, &bodies::half_threads, making))
+                .spawn(move || Bodies::of(&plan, torn, &bodies::half_threads, making))
                 .ok();
         }
     }
@@ -295,6 +299,16 @@ impl SinkingView {
             }
         }
         self.gpu.upload_some(r);
+    }
+
+    /// Where the pieces standing are cut; none while she is whole.
+    pub fn cuts(&self, now: &Seen) -> Vec<Cut> {
+        let Some(plan) = self.show.scene.plan().filter(|_| !self.left_out.torn) else {
+            return Vec::new();
+        };
+        let standing = scene::standing(now).into_iter();
+        let cuts = standing.filter_map(|piece| plan.cuts.get(piece as usize));
+        cuts.flatten().copied().collect()
     }
 
     /// Once this holds, the client stops drawing the body it drew at load.

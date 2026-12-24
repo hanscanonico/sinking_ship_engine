@@ -43,6 +43,7 @@ impl Bodies {
     /// With `making`, the levels of detail too, so the upload is the upload alone (ADR 0085).
     pub fn of(
         plan: &SinkingPlan,
+        torn: bool,
         spread: Spread,
         making: Option<shoal_render::LodMaking>,
     ) -> Bodies {
@@ -69,7 +70,10 @@ impl Bodies {
                 if piece == 0 {
                     frame = work.frame.clone();
                 }
-                let built = work.builder();
+                let mut built = work.builder();
+                for cut in plan.cuts[piece].iter().filter(|_| torn) {
+                    cut.tear(&mut built);
+                }
                 PieceBody {
                     piece: piece as i32,
                     chunked: match making {

@@ -30,17 +30,25 @@ fn main() {
     let seeds: Vec<i64> = seeds.collect();
     let found = census(&ship, setting.as_deref(), &seeds, &JobPool::new(threads));
     for (seed, sinking) in seeds.iter().zip(&found) {
-        println!("seed {seed:>4}: {}", sinking.line());
+        let parted = sinking.parted.iter();
+        let parted: String = parted
+            .map(|(spot, at)| format!("  {spot} {at:.0} s"))
+            .collect();
+        println!("seed {seed:>4}: {}{parted}", sinking.line());
     }
 
     let total = found.len() as f64;
     let mut ways: BTreeMap<String, usize> = BTreeMap::new();
     let mut paces: BTreeMap<&str, usize> = BTreeMap::new();
     let mut fallbacks: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut spots: BTreeMap<&str, usize> = BTreeMap::new();
     for sinking in &found {
         *ways.entry(sinking.told()).or_default() += 1;
         *paces.entry(sinking.pace()).or_default() += 1;
         *fallbacks.entry(sinking.origin()).or_default() += 1;
+        for (spot, _) in &sinking.parted {
+            *spots.entry(spot).or_default() += 1;
+        }
     }
 
     let mut gones: Vec<f64> = found.iter().map(|sinking| sinking.gone_at).collect();
@@ -60,7 +68,11 @@ fn main() {
             100.0 * *count as f64 / total
         );
     }
-    for (title, counts) in [("pace", &paces), ("chosen by", &fallbacks)] {
+    for (title, counts) in [
+        ("pace", &paces),
+        ("chosen by", &fallbacks),
+        ("parted at", &spots),
+    ] {
         println!("{title}:");
         for (name, count) in counts {
             println!(

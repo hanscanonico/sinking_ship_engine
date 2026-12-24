@@ -7,6 +7,7 @@ use drawing::far_cull;
 use drawing::grand_stair::{self, Grand};
 use drawing::mesh_builder::IndoorsFn;
 use drawing::rails::Rails;
+use drawing::torn_end::Cut;
 use drawing::{railing_remains, ship_drawing, MeshBuilder};
 use glam::{Mat4, Vec3};
 use shoal_render::{DrawItem, MaterialHandle, Renderer, Vertex};
@@ -32,7 +33,8 @@ struct Bin {
     /// The sim's x of its middle.
     x: f32,
     spans: Vec<usize>,
-    items: Vec<DrawItem>,
+    /// Each with an x of the piece it is on.
+    items: Vec<(f32, DrawItem)>,
 }
 
 /// A stretch of a gallery's balustrade as the kit has it, its broken spans cut out (ADR 0404).
@@ -59,6 +61,8 @@ pub struct Railings {
     /// What `drawn` was made from, by index.
     gone: Vec<usize>,
     collapsed: Vec<usize>,
+    /// Of the pieces standing.
+    cuts: Vec<Cut>,
 }
 
 impl Railings {
@@ -128,6 +132,7 @@ impl Railings {
             drawn: vec![Span::Standing; layout.railings.len()],
             gone: Vec::new(),
             collapsed: Vec::new(),
+            cuts: Vec::new(),
         };
         for bin in 0..railings.bins.len() {
             railings.build(r, bin, paints);
@@ -148,6 +153,7 @@ impl Railings {
         &mut self,
         r: &mut Renderer,
         seen: Option<(&ShipPose, &[f64])>,
+        cuts: Vec<Cut>,
         paints: &[MaterialHandle],
     ) {
         let (mut gone, mut collapsed) = (Vec::new(), Vec::new());
@@ -175,11 +181,20 @@ impl Railings {
                     .map(|(i, _)| i),
             );
         }
-        if gone == self.gone && collapsed == self.collapsed {
+        if gone == self.gone && collapsed == self.collapsed && cuts == self.cuts {
             return;
         }
         let set: HashSet<usize> = gone.iter().copied().collect();
         let mut due = HashSet::new();
+        if cuts != self.cuts {
+            let mut through = |railings: &Railings| {
+                let bins = 0..railings.bins.len();
+                due.extend(bins.filter(|&bin| !railings.cuts_through(bin).is_empty()));
+            };
+            through(self);
+            self.cuts = cuts;
+            through(self);
+        }
         let mut cut = BTreeSet::new();
         for (index, railing) in self.layout.railings.iter().enumerate() {
             let span = if collapsed.contains(&(railing.platform as usize)) {
@@ -213,7 +228,7 @@ impl Railings {
     }
 
     fn build(&mut self, r: &mut Renderer, bin: usize, paints: &[MaterialHandle]) {
-        for item in self.bins[bin].items.drain(..) {
+        for (_, item) in self.bins[bin].items.drain(..) {
             r.remove_mesh(item.mesh);
         }
         let mut mesh = MeshBuilder::new(ship_drawing::PAINTS);
@@ -238,7 +253,29 @@ impl Railings {
                 Span::Off => {}
             }
         }
-        self.bins[bin].items = body::upload_painted(r, &mesh, Mat4::IDENTITY, paints);
+        let x = self.bins[bin].x;
+        let halves = match self.cuts_through(bin) {
+            cuts if cuts.is_empty() => vec![(x, mesh)],
+            cuts => cuts.iter().map(|cut| torn_off(&mesh, cut)).collect(),
+        };
+        for (x, half) in halves {
+            let items = body::upload_painted(r, &half, Mat4::IDENTITY, paints);
+            let items = items.into_iter().map(|item| (x, item));
+            self.bins[bin].items.extend(items);
+        }
+    }
+
+    /// The cuts any of a bin's spans reaches, or ends just short of.
+    fn cuts_through(&self, bin: usize) -> Vec<Cut> {
+        let reached = |cut: &&Cut| {
+            self.bins[bin].spans.iter().any(|&span| {
+                let railing = &self.layout.railings[span];
+                let ends = [railing.from.x as f32, railing.to.x as f32];
+                let (low, high) = (ends[0].min(ends[1]), ends[0].max(ends[1]));
+                (low - cut.tear..=high + cut.tear).contains(&cut.at)
+            })
+        };
+        self.cuts.iter().filter(reached).copied().collect()
     }
 
     fn cut(&mut self, r: &mut Renderer, number: usize) {
@@ -269,12 +306,12 @@ impl Railings {
     /// `eye` in her ship space.
     pub fn drawn(&self, piece: impl Fn(f32) -> Mat4, eye: Vec3, out: &mut Vec<DrawItem>) {
         for bin in &self.bins {
-            if bin.items.is_empty() {
-                continue;
-            }
-            let at = piece(bin.x);
-            out.extend(bin.items.iter().map(|item| DrawItem {
-                transform: at,
+            let mut last = None;
+            out.extend(bin.items.iter().map(|(x, item)| DrawItem {
+                transform: match last {
+                    Some((of, at)) if of == *x => at,
+                    _ => last.insert((*x, piece(*x))).1,
+                },
                 wet: crate::sinking::water::sea_wet(item.layers),
                 ..*item
             }));
@@ -299,11 +336,25 @@ impl Railings {
     /// ADR 0016; a whole bay's meshes are the kit's, freed with her fittings.
     pub fn free(mut self, r: &mut Renderer) {
         let bins = self.bins.iter_mut().flat_map(|bin| bin.items.drain(..));
+        let bins = bins.map(|(_, item)| item);
         let cut = self.bays.iter_mut().filter_map(|bay| bay.left.take());
         for item in bins.chain(cut.flatten()) {
             r.remove_mesh(item.mesh);
         }
     }
+}
+
+/// What a piece keeps of a bin, ending where the rules end its rails, and an x that is on it.
+fn torn_off(mesh: &MeshBuilder, cut: &Cut) -> (f32, MeshBuilder) {
+    let at = cut.at - cut.toward * cut.tear;
+    let mut half = mesh.cut_off(at, cut.toward);
+    let end = Cut {
+        at,
+        tear: 0.0,
+        ..*cut
+    };
+    end.tear(&mut half);
+    (at, half)
 }
 
 /// A mesh without its triangles whose middles are `broken`, nor the corners only they had.

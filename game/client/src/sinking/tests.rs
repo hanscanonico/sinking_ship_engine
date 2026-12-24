@@ -218,7 +218,7 @@ fn her_body_is_drawn_piece_by_piece_once_she_parts() {
     let plan = alone.plan();
     assert_eq!(plan.pieces(), schedule.piece_count() as usize);
     assert!(plan.redraws_body());
-    let bodies = Bodies::of(&plan, &drawing::bodywork::threads, None);
+    let bodies = Bodies::of(&plan, true, &drawing::bodywork::threads, None);
     let built: Vec<i32> = bodies.pieces.iter().map(|body| body.piece).collect();
     assert_eq!(
         built,
@@ -244,11 +244,41 @@ fn her_body_is_drawn_piece_by_piece_once_she_parts() {
         let cut_aft = span.x > aft + 0.01;
         let cut_fore = span.y < fore - 0.01;
         assert!(cut_aft || cut_fore, "piece {} is cut", body.piece);
+        // Her torn plate hangs out past the cut.
         assert!(
-            (!cut_aft || low >= span.x as f32 - 1.0) && (!cut_fore || high <= span.y as f32 + 1.0),
+            (!cut_aft || low >= span.x as f32 - 3.0) && (!cut_fore || high <= span.y as f32 + 3.0),
             "piece {} from {low} to {high} within {span:?}",
             body.piece
         );
+        for cut in &plan.cuts[body.piece as usize] {
+            let ends = [cut.at + 0.05 * cut.toward, cut.at + 9.0 * cut.toward];
+            let far = Vec3::new(0.0, 1e3, 1e3);
+            let low = Vec3::X * ends[0].min(ends[1]) - far;
+            let high = Vec3::X * ends[0].max(ends[1]) + far;
+            let torn = body.built.near(low, high).len();
+            assert!(torn > 1000, "piece {}: {torn} torn faces", body.piece);
+        }
+    }
+}
+
+#[test]
+#[ignore = "times the Titanic's torn ends, optimised: --ignored --nocapture"]
+fn the_titanics_torn_ends_are_timed() {
+    let config = config("titanic", 1701, true);
+    let mut plan = SinkingPlan::of(&config, &config.schedule(), None);
+    let cuts: Vec<Vec<_>> = plan.cuts.iter_mut().map(std::mem::take).collect();
+    let bodies = Bodies::of(&plan, true, &drawing::bodywork::threads, None);
+    for (mut body, cuts) in bodies.pieces.into_iter().zip(cuts) {
+        let counts = |body: &bodies::PieceBody| {
+            let indoor = body.built.indoor.as_ref();
+            (body.built.counts(), indoor.map(|indoor| indoor.counts()))
+        };
+        println!("piece {}, cut: {:?}", body.piece, counts(&body));
+        for cut in cuts {
+            let begun = std::time::Instant::now();
+            cut.tear(&mut body.built);
+            println!("  torn in {:?}: {:?}", begun.elapsed(), counts(&body));
+        }
     }
 }
 
@@ -305,7 +335,7 @@ fn a_collapsing_deck_falls_breaks_up_and_rains_its_planks() {
     }
 
     // Her body without it, the deck drawn apart.
-    let bodies = Bodies::of(&plan, &drawing::bodywork::threads, None);
+    let bodies = Bodies::of(&plan, true, &drawing::bodywork::threads, None);
     assert_eq!(bodies.decks.len(), plan.decks.len());
     for deck in &bodies.decks {
         let indoor = deck.rim.indoor.as_ref().is_some_and(|b| !b.is_empty());
