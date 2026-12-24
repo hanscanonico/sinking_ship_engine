@@ -44,8 +44,12 @@ DEEP = (0.0, 0.004, 0.009, 0.016, 0.030)
 LEFT = (0.92, 0.80, 0.42, 0.16, 0.05)
 # The same of the tongue, and times its picture's own colour.
 TONGUE_DEEP = (0.004, 0.012, 0.022, 0.038, 0.055)
-TONGUE_LEFT = (0.62, 0.46, 0.22, 0.07, 0.02)
+TONGUE_LEFT = (0.32, 0.26, 0.15, 0.06, 0.02)
 FLESH = np.array([0.88, 0.62, 0.62])
+# Of a lower tooth's light, what the lip and the teeth over it leave; and the line between the rows:
+# its height at the foremost tooth, and how much higher for each metre in.
+UNDER_LIP = 0.36
+BITE, BITE_RISES = 1.5232, 0.17
 
 
 def spread(colour, known):
@@ -151,11 +155,36 @@ def told(glb, name):
     return read(parts["POSITION"]), read(parts["TEXCOORD_0"]), read(mesh["indices"]).reshape(-1, 3)
 
 
+def lower(places, faces, front):
+    """Which of the teeth's corners are the lower jaw's: a tooth by its middle, a gum by its own place."""
+    names = {}
+    one = [names.setdefault(tuple(np.round(at * 2e4).astype(int)), len(names)) for at in places]
+    piece = list(range(len(names)))
+
+    def of(corner):
+        while piece[corner] != corner:
+            piece[corner] = piece[piece[corner]]
+            corner = piece[corner]
+        return corner
+
+    for face in faces:
+        for corner in face[1:]:
+            piece[of(one[corner])] = of(one[face[0]])
+    pieces_ = np.array([of(corner) for corner in one])
+    middles = places.copy()
+    for each in set(pieces_):
+        if (pieces_ == each).sum() < 500:
+            middles[pieces_ == each] = places[pieces_ == each].mean(0)
+    return middles[:, 1] < BITE + BITE_RISES * (front - middles[:, 2])
+
+
 def lips(size, name="Teeth", deep=DEEP, light_left=LEFT):
     """The light left on each texel of the teeth, or the tongue, by the lips before it, 0 to 1."""
     front = told(PERSON, "Teeth")[0][:, 2].max()
     places, uvs, faces = told(PERSON, name)
     light = np.interp(front - places[:, 2], deep, light_left)
+    if name == "Teeth":
+        light = np.where(lower(places, faces, front), light * UNDER_LIP, light)
     left, known = np.zeros((size, size)), np.zeros((size, size), bool)
     for face in faces:
         corners, lit = uvs[face] * size, light[face]

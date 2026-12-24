@@ -23,6 +23,8 @@ their pixels away from the light and read as blots, and the contact shadow of th
   past their edge, and a ray marched from there into the arm itself always meets it.
 - **A fold's lean is lessened where the light grazes the cloth under it**, by how steeply it falls: a painted fold has no
   height to be lit by, and at that angle a real one is mostly lit crest.
+- **A skirt takes none of the painted folds.** Its pleats are modelled; on a pleat's wall the folds' map, rolled round
+  the body, is crushed to a line, and they stood there as rows of hooks from waist to hem.
 - **Wet hair**: a strand glints or it does not (tones 0.45 to 0.95), and the white highlight's light is twice a dry
   one's, not three times. All of them glinting at once turned red hair grey under a rocket.
 - **A coat's weave is felt where its map is drawn out.** That map is rolled round the body like a barrel: over the

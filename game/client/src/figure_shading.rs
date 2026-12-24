@@ -453,13 +453,13 @@ impl Limb {
 enum Worn {
     Body,
     Legs,
-    /// Nothing that folds: a cap, a tie, a starched front.
+    /// None that is painted: a cap, a tie, a starched front, a skirt whose pleats are its own.
     Plain,
 }
 
 fn worn_as(slot: &str) -> Worn {
     match slot.split_once('.').map_or(slot, |(_, part)| part) {
-        "Coat" | "Bodice" | "Shirt" | "Waistcoat" | "Skirt" => Worn::Body,
+        "Coat" | "Bodice" | "Shirt" | "Waistcoat" => Worn::Body,
         "Trousers" => Worn::Legs,
         _ => Worn::Plain,
     }

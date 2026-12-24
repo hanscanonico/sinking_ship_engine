@@ -88,6 +88,9 @@ TEETH_IN = 0.15
 SQUARE = 5.0
 # Metres over which the gums part, upper from lower.
 GUMS_PART = 0.004
+# Of how a tooth takes the light, what is its row's and not its own, and metres from the foremost back
+# to the middle that row bends round: each lit as a ball of its own, a smile was a string of beads.
+ROWS, ROWS_BEHIND = 0.7, 0.028
 # Metres under where the lips meet that the upper front teeth bite, and the lower: MakeHuman hangs
 # both so high that a parted mouth shows the lower ones alone.
 BITES = (0.0024, 0.0004)
@@ -504,6 +507,18 @@ def line(human):
         draw_in({"MouthOpen": 1.0, other: 0.5})
 
 
+def lit_in_rows(mesh):
+    """Its teeth's normals led toward their row's: what looks into the mouth keeps its own."""
+    at = points(mesh)
+    out = at - (at[:, 0].mean(), at[:, 1].min() + ROWS_BEHIND, 0.0)
+    out[:, 2] = 0.0
+    out /= np.linalg.norm(out, axis=1, keepdims=True)
+    own = np.array([normal.vector for normal in mesh.vertex_normals])
+    share = ROWS * np.clip(((own * out).sum(1, keepdims=True) + 0.35) * 2.2, 0.0, 1.0)
+    led = own * (1.0 - share) + out * share
+    mesh.normals_split_custom_set_from_vertices(led / np.linalg.norm(led, axis=1, keepdims=True))
+
+
 def mouth(name, part, human, rig):
     """Teeth or a tongue, hung on the head."""
     old = bpy.data.objects.get(name)
@@ -515,6 +530,8 @@ def mouth(name, part, human, rig):
     for loop, uv in zip(layer.data, human.uvs[part]):
         loop.uv = uv
     mesh.shade_smooth()
+    if name == "Teeth":
+        lit_in_rows(mesh)
     mesh.materials.append(material(name))
     obj = bpy.data.objects.new(name, mesh)
     mesh.name = name

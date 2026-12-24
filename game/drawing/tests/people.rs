@@ -195,6 +195,22 @@ fn every_seat_wears_what_its_figure_has() {
     );
 }
 
+/// Without it one in a lifebelt goes without that garment, and nothing says so.
+#[test]
+fn whatever_a_lifebelt_goes_over_is_cut_for_it() {
+    for (figure, name) in figure_look::FIGURES.iter().enumerate() {
+        let meshes = meshes(figure);
+        let under: Vec<&String> = (meshes.iter())
+            .filter(|mesh| figure_look::lies_under_a_belt(mesh))
+            .collect();
+        assert!(!under.is_empty(), "{name} has no garment");
+        for garment in under {
+            let belted = format!("{garment}{}", figure_look::BELTED);
+            assert!(meshes.contains(&belted), "{name} has no {belted}");
+        }
+    }
+}
+
 #[test]
 fn no_two_seats_of_a_build_have_one_face() {
     let mut seen = HashSet::new();

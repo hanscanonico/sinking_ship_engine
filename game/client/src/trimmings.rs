@@ -12,8 +12,11 @@ use std::f32::consts::{PI, TAU};
 
 /// Of skin under every outfit, so none comes through a shirt as a shoulder turns.
 const TUCK: f32 = 0.012;
-/// Metres either side of the skin cloth is looked for.
+/// Under a lifebelt's straps too, which go with the breast while a shoulder goes with its arm.
+const BELT_TUCK: f32 = 0.032;
+/// Metres either side of the skin cloth is looked for, and a lifebelt over it.
 const TUCK_REACH: f32 = 0.04;
+const BELT_REACH: f32 = 0.09;
 
 /// What a man may wear over his shoulders, each outfit whole.
 const OUTFITS: [&[&str]; 4] = [
@@ -226,6 +229,7 @@ fn tuck(figure: &mut Figure) {
     if covers.is_empty() {
         return;
     }
+    let belt = worn(figure, &[figure_look::LIFEBELT]);
     for name in ["Body", "Body_LOD1"] {
         let Some(at) = skin_of(figure, name) else {
             continue;
@@ -243,7 +247,9 @@ fn tuck(figure: &mut Figure) {
                     .is_some()
             });
             if covered {
-                v.base.pos = (p - n * TUCK).into();
+                let belted = belt.cast(p + n * BELT_REACH, -n, BELT_REACH, Some(true));
+                let deep = if belted.is_some() { BELT_TUCK } else { TUCK };
+                v.base.pos = (p - n * deep).into();
             }
         }
     }

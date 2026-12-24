@@ -81,7 +81,7 @@
    "height": 0.99
   },
   "lee": {
-   "like": 12,
+   "like": 2,
    "features": [
     0,
     1,
@@ -4203,15 +4203,15 @@
        "start": 0.8
       },
       {
-       "from": 0.42,
+       "from": 0.4,
        "clip": "Flinches",
-       "over": 0.12,
+       "over": 0.3,
        "once": true
       },
       {
-       "from": 1.7,
+       "from": 0.58,
        "clip": "Peer",
-       "over": 0.4,
+       "over": 0.5,
        "start": 1.0
       }
      ],
@@ -10675,21 +10675,21 @@
       {
        "at": 1.55,
        "BrowsGrieved": 0.6,
-       "MouthOpen": 0.3
+       "MouthOpen": 0.18
       },
       {
        "at": 1.95,
        "EyesWide": 0.35,
        "BrowsUp": 0.35,
        "BrowsGrieved": 0.5,
-       "MouthOpen": 0.35
+       "MouthOpen": 0.1
       },
       {
        "at": 3.0,
        "EyesWide": 0.2,
        "BrowsUp": 0.3,
        "BrowsGrieved": 0.7,
-       "MouthOpen": 0.2
+       "MouthOpen": 0.04
       }
      ],
      "plays": [
@@ -10748,21 +10748,21 @@
       {
        "at": 1.55,
        "BrowsGrieved": 0.7,
-       "MouthOpen": 0.25
+       "MouthOpen": 0.14
       },
       {
        "at": 1.85,
        "EyesWide": 0.55,
        "BrowsUp": 0.5,
        "BrowsGrieved": 0.6,
-       "MouthOpen": 0.4
+       "MouthOpen": 0.1
       },
       {
        "at": 3.0,
        "EyesWide": 0.35,
        "BrowsUp": 0.4,
        "BrowsGrieved": 0.8,
-       "MouthOpen": 0.25
+       "MouthOpen": 0.03
       }
      ],
      "plays": [

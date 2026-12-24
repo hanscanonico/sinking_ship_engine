@@ -8,7 +8,7 @@ know leaves the game without its film (`WARN no intro: …`), so run
 
 ## Filming it
 
-- **Whole**: `last_one_dry --unseen --intro --drive "rec intro; wait 160; quit" --record DIR --draft
+- **Whole**: `last_one_dry --unseen --intro --drive "rec intro; wait 172; quit" --record DIR --draft
   --size 1280x720`, six minutes or so. Without `--record`, `--intro` opens a playtest on it; any key
   leaves it (`key space`).
 - **A shot at a time**: `--unseen --intro --studio FILE --record DIR` keeps one game open and films
