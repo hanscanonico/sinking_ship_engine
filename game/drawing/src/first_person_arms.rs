@@ -177,7 +177,7 @@ impl FirstPersonArms {
             .wall
             .and_then(|wall| Some((wall.ahead(eye)?, wall.away)));
         let arm_move = match (arm_poses::of(now), wall) {
-            (ArmMove::AtRest, Some(_)) => ArmMove::Press,
+            (ArmMove::AtRest | ArmMove::Swim, Some(_)) => ArmMove::Press,
             (arm_move, _) => arm_move,
         };
         let stroke = if speed >= figure_moves::SWIM_FROM as f32 {
@@ -695,6 +695,28 @@ mod tests {
         assert_eq!(beside.arm_move, ArmMove::AtRest, "a wall beside it");
         let behind = look(Mat3::IDENTITY, Vec3::Z);
         assert_eq!(behind.arm_move, ArmMove::AtRest, "a wall behind it");
+    }
+
+    #[test]
+    fn a_swimmers_hands_leave_the_stroke_for_the_wall_that_stops_it() {
+        let mut seat = PlayerState::new(0);
+        seat.body = sim::player_state::PlayerBody::Swimming;
+        let entry = seat.to_dict();
+        let mut arms = FirstPersonArms::new(None);
+        let mut at = |wall: Option<Vec3>| {
+            arms.feel_wall(wall.map(|toward| Wall { toward, away: 0.4 }));
+            let view = ArmsView {
+                inside: true,
+                over_water: 0.2,
+                eye: Mat3::IDENTITY,
+            };
+            arms.show(0, &entry, &entry, 1.0, 1.0, view)
+        };
+        assert_eq!(at(None).arm_move, ArmMove::Swim);
+        let stopped = at(Some(Vec3::NEG_Z));
+        assert_eq!(stopped.arm_move, ArmMove::Press);
+        assert!((stopped.pose.left_hand.z - 0.35).abs() < 1e-3);
+        assert_eq!(at(Some(Vec3::Z)).arm_move, ArmMove::Swim, "one behind it");
     }
 
     #[test]
