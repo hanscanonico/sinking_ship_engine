@@ -30,6 +30,8 @@ struct LightGrid {
 // Taps on a disc this many atlas texels wide (ADR 0037).
 const POINT_PCF_TAPS: u32 = 8u;
 const POINT_PCF_TEXELS: f32 = 1.5;
+// How many of them are taken: spray, small and many deep, asks for fewer.
+var<private> lamp_taps: u32 = POINT_PCF_TAPS;
 
 // Blue noise stepped by the golden ratio each TAA frame, so averaged frames spread the turns.
 fn shadow_turn(frag: vec2<f32>) -> f32 {
@@ -86,11 +88,11 @@ fn point_shadow_turned(slot: u32, to_frag_world: vec3<f32>, turn: f32) -> f32 {
     let ts = lgrid.tile.z;
     // The face's guard band keeps the disc inside its tile.
     var sum = 0.0;
-    for (var k = 0u; k < POINT_PCF_TAPS; k = k + 1u) {
-        let o = vogel(k, POINT_PCF_TAPS, turn) * POINT_PCF_TEXELS * ts;
+    for (var k = 0u; k < lamp_taps; k = k + 1u) {
+        let o = vogel(k, lamp_taps, turn) * POINT_PCF_TEXELS * ts;
         sum += textureSampleCompareLevel(point_atlas, shadow_sampler, uv + o, depth);
     }
-    return sum / f32(POINT_PCF_TAPS);
+    return sum / f32(lamp_taps);
 }
 
 
@@ -174,10 +176,8 @@ fn wide_cosine(nl: f32, src: f32, d2: f32) -> f32 {
     return pow(max(nl + half_angle, 0.0) / (1.0 + half_angle), 1.0 + half_angle);
 }
 
-fn local_light_radiance(
-    frag_xy: vec2<f32>, view_z: f32, world: vec3<f32>, n: vec3<f32>, geo_n: vec3<f32>,
-    v: vec3<f32>, f0: vec3<f32>, diffuse_col: vec3<f32>, rough: f32, layers: u32,
-) -> vec3<f32> {
+// Where in `cluster_items` a pixel's lamps are told: how many, and then each.
+fn lamps_near(frag_xy: vec2<f32>, view_z: f32) -> u32 {
     let tx = min(u32(max(frag_xy.x + lgrid.origin.x, 0.0) / lgrid.tile.x), lgrid.grid.x - 1u);
     let ty = min(u32(max(frag_xy.y + lgrid.origin.y, 0.0) / lgrid.tile.y), lgrid.grid.y - 1u);
     var sl = 0u;
@@ -185,7 +185,103 @@ fn local_light_radiance(
         sl = min(u32(log(view_z / lgrid.depth.x) * lgrid.depth.z), lgrid.grid.z - 1u);
     }
     let cluster = (sl * lgrid.grid.y + ty) * lgrid.grid.x + tx;
-    let base = cluster * (lgrid.grid.w + 1u);
+    return cluster * (lgrid.grid.w + 1u);
+}
+
+// Windowed inverse square (Karis), no nearer than the bulb's own radius, and a spot's cone.
+fn lamp_reaches(li: LocalLightU, l: vec3<f32>, d2: f32) -> f32 {
+    let r = li.pos_range.w;
+    let w = clamp(1.0 - (d2 * d2) / (r * r * r * r), 0.0, 1.0);
+    let atten = w * w / max(d2, li.params.y * li.params.y);
+    if (li.color.w <= 0.5) { return atten; }
+    return atten * smoothstep(li.dir.w, li.params.x, dot(-l, li.dir.xyz));
+}
+
+// The pixel a point falls on, the nearest on the picture: a vertex stage's `frag_xy`.
+fn pixel_under(clip: vec4<f32>) -> vec2<f32> {
+    let at = clip.xy / max(clip.w, 1e-3) * vec2<f32>(0.5, -0.5) + 0.5;
+    return clamp(at, vec2<f32>(0.0), vec2<f32>(1.0)) * g.screen.xy;
+}
+
+// What lights a thing too small for its lamps to differ over it, their shadows taken once.
+struct FewLamps {
+    // Towards each of the two that light it the most, w how much its width widens a gloss.
+    to_first: vec4<f32>,
+    first: vec3<f32>,
+    to_second: vec4<f32>,
+    second: vec3<f32>,
+    // The others' light together.
+    rest: vec3<f32>,
+};
+
+fn few_lamps(frag_xy: vec2<f32>, view_z: f32, world: vec3<f32>, layers: u32) -> FewLamps {
+    let base = lamps_near(frag_xy, view_z);
+    let count = cluster_items[base];
+    var few = FewLamps(vec4<f32>(0.0), vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
+    var most = vec2<f32>(0.0);
+    for (var k = 0u; k < count; k = k + 1u) {
+        let li = local_lights[cluster_items[base + 1u + k]];
+        if ((u32(li.params.w) & layers) == 0u) { continue; }
+        let to_light = li.pos_range.xyz - world;
+        let d2 = dot(to_light, to_light);
+        if (d2 >= li.pos_range.w * li.pos_range.w) { continue; }
+        let l = to_light * inverseSqrt(max(d2, 1e-8));
+        var light = li.color.rgb * lamp_reaches(li, l, d2);
+        if (li.params.z >= 0.0) { light *= point_shadow_turned(u32(li.params.z), -to_light, 0.0); }
+        let tells = max(light.r, max(light.g, light.b));
+        let to = vec4<f32>(l, li.params.y / (2.0 * sqrt(max(d2, 1e-8))));
+        if (tells > most.x) {
+            few.rest += few.second;
+            few.to_second = few.to_first;
+            few.second = few.first;
+            few.to_first = to;
+            few.first = light;
+            most = vec2<f32>(tells, most.x);
+        } else if (tells > most.y) {
+            few.rest += few.second;
+            few.to_second = to;
+            few.second = light;
+            most.y = tells;
+        } else {
+            few.rest += light;
+        }
+    }
+    return few;
+}
+
+// The lamps on what has no gloss, mist or spray, were it white: shares of those either side of `n`.
+fn local_light_on_air(
+    frag_xy: vec2<f32>, view_z: f32, world: vec3<f32>, n: vec3<f32>, before: f32, behind: f32, turn: f32, layers: u32,
+) -> vec3<f32> {
+    let base = lamps_near(frag_xy, view_z);
+    let count = cluster_items[base];
+    var col = vec3<f32>(0.0);
+    for (var k = 0u; k < count; k = k + 1u) {
+        let li = local_lights[cluster_items[base + 1u + k]];
+        if ((u32(li.params.w) & layers) == 0u) { continue; }
+        let to_light = li.pos_range.xyz - world;
+        let d2 = dot(to_light, to_light);
+        if (d2 >= li.pos_range.w * li.pos_range.w) { continue; }
+        let l = to_light * inverseSqrt(max(d2, 1e-8));
+        let nl = dot(n, l);
+        var share = select(behind, before, nl > 0.0) * abs(nl) * terminator(abs(nl));
+        if (li.params.z >= 0.0) {
+            if (share <= 0.0) { continue; }
+            share *= point_shadow_turned(u32(li.params.z), -to_light, turn);
+        } else if (li.params.y >= WIDE_SOURCE) {
+            share = before * max(wide_cosine(nl, li.params.y, d2), nl)
+                + behind * max(wide_cosine(-nl, li.params.y, d2), -nl);
+        }
+        col += li.color.rgb * (share * lamp_reaches(li, l, d2));
+    }
+    return col / PI;
+}
+
+fn local_light_radiance(
+    frag_xy: vec2<f32>, view_z: f32, world: vec3<f32>, n: vec3<f32>, geo_n: vec3<f32>,
+    v: vec3<f32>, f0: vec3<f32>, diffuse_col: vec3<f32>, rough: f32, layers: u32,
+) -> vec3<f32> {
+    let base = lamps_near(frag_xy, view_z);
     let count = cluster_items[base];
     let nv = max(dot(n, v), 1e-4);
     let near = bodies_about(world);
@@ -202,13 +298,7 @@ fn local_light_radiance(
         let src = li.params.y;
         let wide = src >= WIDE_SOURCE && li.params.z < 0.0;
         if (nl <= shade_reach() && !wide) { continue; }
-        // Windowed inverse square (Karis), no nearer than the bulb's own radius.
-        let w = clamp(1.0 - (d2 * d2) / (r * r * r * r), 0.0, 1.0);
-        var atten = w * w / max(d2, src * src);
-        if (li.color.w > 0.5) {
-            let cd = dot(-l, li.dir.xyz);
-            atten *= smoothstep(li.dir.w, li.params.x, cd);
-        }
+        var atten = lamp_reaches(li, l, d2);
         if (wide) {
             col += diffuse_col / PI * max(wide_cosine(nl, src, d2) - max(nl, 0.0), 0.0) * li.color.rgb * atten;
             if (nl <= shade_reach()) { continue; }

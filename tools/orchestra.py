@@ -214,6 +214,15 @@ class Hall:
         self.early, self.tail = early, tail
 
 
+def through_water(x, when, over, corner):
+    """Dull from `when` on, over `over` seconds: little above `corner` Hz comes through."""
+    hz = np.fft.rfftfreq(len(x), 1 / RATE)
+    gain = 1 / np.sqrt(1 + (hz / corner) ** 4)
+    dull = np.fft.irfft(np.fft.rfft(x, axis=0) * gain[:, None], len(x), axis=0)
+    share = np.clip((np.arange(len(x)) / RATE - when) / over, 0, 1)[:, None]
+    return x * (1 - share) + dull * share
+
+
 class Mix:
     """A stereo canvas `beats` long. `loop`: what rings past the end goes round to the start."""
 
@@ -224,6 +233,8 @@ class Mix:
         self.count = self.frames if loop else self.frames + int(tail * RATE)
         self.seats = {}
         self.scenes = []
+        self.sinks = None
+        self.rides = [(0, 0)]  # the hand on its fader: (second, dB)
         self.rng = np.random.default_rng(seed)
 
     def add(self, seat, when, sound, level):
@@ -312,25 +323,32 @@ class Mix:
         gain = decibels(-20 * (1 - hard) + kit.trim + level)
         self.add(seat, when, sound / take.level, gain * 0.5)
 
+    def drowned(self, when, over, corner):
+        """What is written so far, until it is silenced, is heard from `when` on as through water."""
+        self.sinks = (when, over, corner)
+
     def silence(self, when, over, hall=0.45):
         """All that is written so far stops at `when`, over `over` seconds, and the hall after `hall`."""
         first, fade = int(when * RATE), int(over * RATE)
         for canvas in self.seats.values():
             canvas[first : first + fade] *= np.linspace(1, 0, fade, dtype="float32")[:, None]
             canvas[first + fade :] = 0
-        self.scenes.append((self.seats, first, int(hall * RATE)))
-        self.seats = {}
+        self.scenes.append((self.seats, first, int(hall * RATE), self.sinks))
+        self.seats, self.sinks = {}, None
 
     def rendered(self, hall, wet=0.0):
         """Everyone in their seats, and the hall's answer; `wet` dB over the usual."""
         out = self.in_the_hall(self.seats, hall, wet)
-        for seats, first, fade in self.scenes:
+        for seats, first, fade, sinks in self.scenes:
             scene = self.in_the_hall(seats, hall, wet)
+            if sinks:
+                scene = through_water(scene, *sinks)
             fade = min(fade, len(scene) - first)
             scene[first : first + fade] *= (np.linspace(1, 0, fade) ** 2)[:, None]
             scene[first + fade :] = 0
             out += scene
-        return out
+        fader = np.interp(np.arange(len(out)) / RATE, *zip(*self.rides, strict=True))
+        return out * decibels(fader)[:, None]
 
     def in_the_hall(self, seats, hall, wet):
         out = np.zeros((self.count, 2))

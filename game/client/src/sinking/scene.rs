@@ -9,7 +9,7 @@ use drawing::deck_debris::DeckDebris;
 use drawing::deck_wreck::{self, DeckWreck};
 use drawing::flotsam::{self, Flot, Flotsam};
 use drawing::furnace_fires::{self, FurnaceFires};
-use drawing::fx_cue::{Piece, What};
+use drawing::fx_cue::{FxCue, Piece, What};
 use drawing::gash_fx::{GashFx, Holder};
 use drawing::gash_rents::GashRents;
 use drawing::sea_stir::Stir;
@@ -128,6 +128,8 @@ struct Rested {
 pub struct SinkingScene {
     /// Filmed (ADR 0121): each frame waits for its own water, so a run films twice alike.
     pub framed: bool,
+    /// What she throws as she breaks is not drawn till it is afloat.
+    pub throws_unseen: bool,
     plan: Option<Arc<SinkingPlan>>,
     fx: GashFx,
     pub rents: GashRents,
@@ -157,6 +159,7 @@ impl SinkingScene {
     pub fn new(seed: u64) -> Self {
         SinkingScene {
             framed: false,
+            throws_unseen: false,
             plan: None,
             fx: GashFx::new(seed, None),
             rents: GashRents::new(),
@@ -246,6 +249,11 @@ impl SinkingScene {
                 foam: FLOT_FOAM,
             }
         }));
+    }
+
+    /// A film's own water, thrown as the match's is.
+    pub fn throw(&mut self, cue: &FxCue, ship: Mat4, eye: Vec3) {
+        (self.fx).play(cue, &Affine3A::from_mat4(ship), Some(eye));
     }
 
     /// Their meshes are to be uploaded again.
@@ -738,7 +746,8 @@ impl SinkingScene {
                     ),
                 );
             }
-            for drawn in debris.chunks() {
+            let falling = (!self.throws_unseen).then(|| debris.chunks());
+            for drawn in falling.into_iter().flatten() {
                 frame.chunks.push(
                     ship * Mat4::from_scale_rotation_translation(
                         Vec3::splat(drawn.scale),
@@ -762,8 +771,13 @@ impl SinkingScene {
         }
 
         frame.flotsam.clear();
+        let unseen = |state: flotsam::State| match state {
+            flotsam::State::Idle => true,
+            flotsam::State::Flying => self.throws_unseen,
+            flotsam::State::Afloat => false,
+        };
         for flot in self.flotsam.pieces() {
-            if flot.state != drawing::flotsam::State::Idle {
+            if !unseen(flot.state) {
                 frame.flotsam.push((
                     flot.piece,
                     Mat4::from_rotation_translation(flot.turn, flot.at),

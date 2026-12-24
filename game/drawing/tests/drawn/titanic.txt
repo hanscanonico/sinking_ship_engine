@@ -91,6 +91,7 @@ fittings lit panes of cell 0117/PortFittings placements 10 quads 0 signs 0 panes
 fittings lit panes of cell 0118/PortFittings placements 20 quads 0 signs 0 panes 0 8f4c560b98c6c88f
 fittings lit panes of cell 0119/PortFittings placements 4 quads 0 signs 0 panes 0 5ce2151919d52a59
 fittings lit panes of cell 0120/PortFittings placements 4 quads 0 signs 0 panes 0 23b54a39785cb3af
+fittings lookouts' bell/TitanicFittings placements 3 quads 0 signs 0 panes 0 3be30ef92b23662d
 fittings panes placements 0 quads 0 signs 0 panes 1429 1154b806d6cd3df7
 fittings port_after_hold_aft_d_p/PortFittings placements 9 quads 0 signs 0 panes 0 21f4095943b2e3f2
 fittings port_after_hold_aft_d_s/PortFittings placements 9 quads 0 signs 0 panes 0 a23a98d730732e37

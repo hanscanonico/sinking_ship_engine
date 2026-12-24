@@ -16,19 +16,25 @@ pub enum Shading {
     Eye(Eye),
 }
 
-/// Strengths 0 to 1. Where it flushes and bristles is each corner's uv1: x stubble, y flush.
+/// Strengths 0 to 1. Each corner's uv1 says where: x stubble, y flush over 0.5 and roots under it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Skin {
     /// Creases and pores raised from its base colour's own darks (1 as deep as they look).
     pub relief: f32,
     pub flush: f32,
     pub stubble: f32,
+    /// What it is where hair stands in it, linear, and how much; none where that is not drawn.
+    pub roots: Option<Vec3>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Hair {
     /// Strands to a unit of uv on shells (uv1 x how far out, y how thick); 0 for textured hair.
     pub fur: f32,
+    /// As thin as its picture's alpha, not cut out where that passes the material's cutoff.
+    pub sheer: bool,
+    /// Hairs across a lock: u its number and how far across, v from root to tip; under 0 whole.
+    pub locks: f32,
 }
 
 /// Laid out on the mesh's own uv, before `uv_scale`.
@@ -67,6 +73,12 @@ pub enum Pattern {
     Herringbone,
     Check,
     Spots,
+    /// No threads but stitches, a thread's width each: u across the ribs, v along them.
+    Knit,
+    /// None, but a heavy coat's folds, seams and nap: its map is in metres (coat.wgsl).
+    Tailored,
+    /// A lifebelt's canvas gathered over its blocks, its map in metres too.
+    Quilted,
 }
 
 /// Strengths 0 to 1.
@@ -147,6 +159,11 @@ const CLOTH: f32 = 3.0;
 const EYE: f32 = 4.0;
 
 impl Shading {
+    /// Hair whose edges are blended over the picture, on a skinned mesh (`hair_fringed`, ADR 0447).
+    pub(crate) fn fringed(&self) -> bool {
+        matches!(self, Shading::Hair(h) if h.sheer || h.locks > 0.0)
+    }
+
     /// As material.wgsl's `Material.shading`, `_more` and `_extra`; Standard is zeros.
     pub(crate) fn packed(&self) -> [[f32; 4]; 3] {
         let unit = |x: f32| x.clamp(0.0, 1.0);
@@ -155,9 +172,19 @@ impl Shading {
             Shading::Skin(s) => [
                 [SKIN, s.relief.max(0.0), unit(s.flush), unit(s.stubble)],
                 [0.0; 4],
+                s.roots
+                    .map_or([0.0; 4], |hair| hair.max(Vec3::ZERO).extend(1.0).into()),
+            ],
+            Shading::Hair(h) => [
+                [
+                    HAIR,
+                    h.fur.max(0.0),
+                    f32::from(u8::from(h.sheer)),
+                    h.locks.max(0.0),
+                ],
+                [0.0; 4],
                 [0.0; 4],
             ],
-            Shading::Hair(h) => [[HAIR, h.fur.max(0.0), 0.0, 0.0], [0.0; 4], [0.0; 4]],
             Shading::Cloth(c) => [
                 [
                     CLOTH,
@@ -218,6 +245,24 @@ mod tests {
                 "a penumbra's red at {sh}"
             );
             assert!((green - sh.powf(power[1])).abs() < 1e-6 && (blue - sh).abs() < 1e-6);
+        }
+    }
+
+    /// ADR 0369: a dark coat facing both its lamp and the eye had a black hole in its sheen.
+    #[test]
+    fn a_cloth_facing_lamp_and_eye_keeps_its_sheen() {
+        let wgsl = include_str!("shaders/shading_models.wgsl");
+        let told = wgsl.split("const SHEEN_FILL: f32 = ").nth(1).expect("told");
+        let fill: f32 = told.split(';').next().unwrap().parse().expect("a number");
+        assert!(wgsl.contains("mix(SHEEN_FILL, 1.0, clamp(1.0 - nh * nh, 0.0, 1.0))"));
+        let sheen = |off: f32, rough: f32| {
+            let sin2 = fill + (1.0 - fill) * off.to_radians().sin().powi(2);
+            (2.0 + 1.0 / rough) * sin2.powf(0.5 / rough)
+        };
+        for rough in [Cloth::WOOL, Cloth::FELT, Cloth::COTTON].map(|c| c.sheen_roughness) {
+            let kept = sheen(0.0, rough) / sheen(30.0, rough);
+            assert!(kept > 0.35 && kept < 0.8, "{rough}: {kept}");
+            assert!(sheen(80.0, rough) > 1.5 * sheen(30.0, rough), "{rough}");
         }
     }
 
@@ -321,6 +366,9 @@ mod tests {
             (Pattern::Herringbone, "HERRINGBONE"),
             (Pattern::Check, "CHECK"),
             (Pattern::Spots, "SPOTS"),
+            (Pattern::Knit, "KNIT"),
+            (Pattern::Tailored, "TAILORED"),
+            (Pattern::Quilted, "QUILTED"),
         ] {
             let line = format!("const PATTERN_{name}: u32 = {}u;", pattern as u8);
             assert!(wgsl.contains(&line), "{line}");

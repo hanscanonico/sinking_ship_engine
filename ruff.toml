@@ -12,3 +12,7 @@ ignore = [
     "RUF005", # list + list
     "RUF007", # zip(a, a[1:])
 ]
+
+[lint.per-file-ignores]
+# In a Warp kernel float(0.0) makes a variable a loop may change, where 0.0 is a constant.
+"tools/film_water/flip.py" = ["UP018", "RUF046"]

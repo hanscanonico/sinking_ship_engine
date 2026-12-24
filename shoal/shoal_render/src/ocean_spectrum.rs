@@ -16,6 +16,8 @@ const BAND_STEPS: f64 = 6.0;
 pub const SEA_PERIOD: f64 = 400.0;
 /// The first cascade's largest waves, which the CPU sums too, for what floats.
 pub const SHARED_WAVES: usize = 160;
+/// The finer cascades' largest, for what floats close to an eye.
+pub const FINE_WAVES: usize = 4800;
 pub const SLOPE_BINS: usize = 32;
 /// Metres; each next entry is `1/√2` as long.
 pub const SLOPE_LONGEST: f64 = 512.0;
@@ -112,6 +114,8 @@ pub struct Spectrum {
     pub cascades: Vec<Cascade>,
     /// Largest first, `SHARED_WAVES` at most.
     pub shared: Vec<Component>,
+    /// Largest first, `FINE_WAVES` at most.
+    pub fine: Vec<Component>,
     /// Entry `j`: slope variance (both ways) of every wave shorter than `SLOPE_LONGEST / √2^j`.
     pub slope_table: [f32; SLOPE_BINS],
     /// Four standard deviations, metres.
@@ -279,6 +283,7 @@ pub fn build(state: &SeaState) -> Spectrum {
     let mut cascades = Vec::with_capacity(CASCADES);
     let mut all: Vec<(f64, f64)> = Vec::new(); // (k, variance) of every wave kept
     let mut shared = Vec::new();
+    let mut fine = Vec::new();
     let mut unshared = 0.0f64;
     for (c, &patch) in PATCHES.iter().enumerate() {
         let step = TAU / patch as f64;
@@ -328,27 +333,35 @@ pub fn build(state: &SeaState) -> Spectrum {
             let (re, im) = (d.re as f32 as f64, d.im as f32 as f64);
             let var = 2.0 * (re * re + im * im);
             all.push((k, var));
+            let wave = Component {
+                dir: Vec2::new((d.kx / k) as f32, (d.kz / k) as f32),
+                k: k as f32,
+                omega: (tn * TAU / SEA_PERIOD) as f32,
+                amplitude: (2.0 * (re * re + im * im).sqrt()) as f32,
+                phase: (im.atan2(re) + 0.5 * PI).rem_euclid(TAU) as f32,
+            };
             if c == 0 {
-                shared.push(Component {
-                    dir: Vec2::new((d.kx / k) as f32, (d.kz / k) as f32),
-                    k: k as f32,
-                    omega: (tn * TAU / SEA_PERIOD) as f32,
-                    amplitude: (2.0 * (re * re + im * im).sqrt()) as f32,
-                    phase: (im.atan2(re) + 0.5 * PI).rem_euclid(TAU) as f32,
-                });
+                shared.push(wave);
             } else {
+                fine.push(wave);
                 unshared += var;
             }
         }
         cascades.push(Cascade { patch, h0, turns });
     }
     // A tie to the wave's place, so the order never depends on the sort.
-    shared.sort_by(|a, b| {
+    let largest_first = |a: &Component, b: &Component| {
         b.amplitude
             .total_cmp(&a.amplitude)
             .then(a.k.total_cmp(&b.k))
             .then(a.dir.x.total_cmp(&b.dir.x))
-    });
+    };
+    shared.sort_by(largest_first);
+    if fine.len() > FINE_WAVES {
+        fine.select_nth_unstable_by(FINE_WAVES, largest_first);
+        fine.truncate(FINE_WAVES);
+    }
+    fine.sort_by(largest_first);
 
     let total: f64 = all.iter().map(|a| a.1).sum();
     let mut slope_table = [0.0f32; SLOPE_BINS];
@@ -363,6 +376,7 @@ pub fn build(state: &SeaState) -> Spectrum {
     Spectrum {
         cascades,
         shared,
+        fine,
         slope_table,
         significant_height: (4.0 * total.sqrt()) as f32,
         unshared_rms: unshared.sqrt() as f32,
@@ -572,8 +586,8 @@ mod tests {
     }
 
     /// By the shader's steps: the spectrum turned on, then the FFT along rows and columns.
-    fn heights_by_fft(s: &Spectrum, cycle: f32) -> Vec<f32> {
-        let texels = s.cascades[0].gpu_texels();
+    fn heights_by_fft(cascade: &Cascade, cycle: f32) -> Vec<f32> {
+        let texels = cascade.gpu_texels();
         let mut grid: Vec<[f32; 2]> = texels.iter().map(|t| evolve(t, cycle)).collect();
         for y in 0..SIZE {
             fft_like_shader(&mut grid[y * SIZE..(y + 1) * SIZE]);
@@ -611,7 +625,7 @@ mod tests {
     fn the_fft_draws_the_sum_of_the_waves_and_the_cpu_shares_them() {
         let s = build(&state());
         let t = 1234.5f32;
-        let grid = heights_by_fft(&s, cycle_of(t));
+        let grid = heights_by_fft(&s.cascades[0], cycle_of(t));
         let patch = s.cascades[0].patch;
         let mut worst = 0.0f64;
         for (i, h) in grid.iter().enumerate().step_by(37) {
@@ -649,6 +663,44 @@ mod tests {
             .sum();
         let total = (s.significant_height as f64 / 4.0).powi(2);
         assert!((var0 + (s.unshared_rms as f64).powi(2) - total).abs() < 1e-6 * total.max(1.0));
+    }
+
+    #[test]
+    fn what_floats_in_a_calm_lies_within_millimetres_of_the_sea_drawn() {
+        let calm = SeaState {
+            wind_speed: 1.6,
+            swell_height: 0.12,
+            ..crate::OceanSettings::default().sea_state()
+        };
+        let s = build(&calm);
+        let t = 321.25f32;
+        let finer: Vec<Vec<f32>> = (s.cascades[1..].iter())
+            .map(|cascade| heights_by_fft(cascade, cycle_of(t)))
+            .collect();
+        let bilinear = |c: usize, p: Vec2| {
+            let at = p / PATCHES[c + 1] * SIZE as f32;
+            let (low, part) = (at.floor(), at - at.floor());
+            let texel = |x: f32, y: f32| {
+                let wrap = |v: f32| (v as i64).rem_euclid(SIZE as i64) as usize;
+                finer[c][wrap(low.y + y) * SIZE + wrap(low.x + x)]
+            };
+            let along = |y: f32| texel(0.0, y) + (texel(1.0, y) - texel(0.0, y)) * part.x;
+            along(0.0) + (along(1.0) - along(0.0)) * part.y
+        };
+        let mut off = 0.0f32;
+        for i in 0..400 {
+            let p = Vec2::new(-57.0 + 0.31 * i as f32, 212.0 - 0.23 * i as f32);
+            let stands =
+                |w: &Component| w.amplitude * (w.k * w.dir.dot(p) - w.omega * t + w.phase).sin();
+            let fine: f32 = s.fine.iter().map(stands).sum();
+            off += (fine - bilinear(0, p) - bilinear(1, p)).powi(2) / 400.0;
+        }
+        assert!(off.sqrt() < 0.002, "{} m rms", off.sqrt());
+        assert!(
+            s.unshared_rms > 4.0 * off.sqrt(),
+            "{} m rms",
+            s.unshared_rms
+        );
     }
 
     #[test]

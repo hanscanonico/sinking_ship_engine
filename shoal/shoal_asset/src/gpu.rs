@@ -10,7 +10,7 @@ use shoal_render::{
 
 use crate::bake::{AssetLibrary, BakedFigure, BakedModel, BakedTexture, FigureLibrary};
 use crate::bc::TexFormat;
-use crate::figure::Figure;
+use crate::figure::{Figure, FigurePart};
 use crate::{Image, Model, ModelMaterial};
 
 fn material(
@@ -171,7 +171,7 @@ impl FigureLibrary {
         let mut out = Vec::with_capacity(self.figures.len());
         for (i, f) in self.figures.iter().enumerate() {
             for p in f.figure.parts.iter().filter(|p| keep(i, &p.name)) {
-                let Some(m) = p.material.map(|m| &f.figure.materials[m]) else {
+                let Some(m) = drawn_in(p).map(|m| &f.figure.materials[m]) else {
                     continue;
                 };
                 for t in [m.base_color, m.normal, m.orm].into_iter().flatten() {
@@ -185,6 +185,11 @@ impl FigureLibrary {
         }
         out
     }
+}
+
+/// None for a part emptied of its triangles: it keeps its place, and no more.
+fn drawn_in(part: &FigurePart) -> Option<usize> {
+    part.material.filter(|_| !part.indices.is_empty())
 }
 
 #[derive(Clone, Debug)]
@@ -222,7 +227,7 @@ impl GpuFigure {
         let mut fallback = None;
         let mut parts = Vec::new();
         for p in f.parts.iter().filter(|p| keep(&p.name)) {
-            let material = match p.material {
+            let material = match drawn_in(p) {
                 Some(i) => match materials[i] {
                     Some(h) => h,
                     None => {

@@ -70,9 +70,22 @@ const DROWNED_ROUGH: f32 = 0.6;
 const DROWNED_MIRRORS: f32 = 0.1;
 
 fn wet_roughness(own: f32, all: Soaked) -> f32 {
-    let soft = smoothstep(0.82, 0.97, own) * (1.0 - all.film);
-    let aired = mix(own, mix(mix(WET_ROUGHNESS, WET_FILM, all.film), WET_CLOTH, soft), all.wet);
+    let worn = select(0.0, 1.0, u32(mat.shading.x + 0.5) == SHADE_CLOTH);
+    let soft = max(worn, smoothstep(0.82, 0.97, own)) * (1.0 - all.film);
+    let aired = mix(own, mix(mix(WET_ROUGHNESS, WET_FILM, all.film), max(WET_CLOTH, own * worn * 0.8), soft), all.wet);
     return mix(aired, max(own, DROWNED_ROUGH), all.drowned);
+}
+
+// How wet a body is here, its hair in both passes alike.
+fn body_wet(i: VsOut) -> f32 {
+    if (i.wet.z > -0.5) { return 0.0; }
+    return wetness(i.wet, i.world, i.view_z, false);
+}
+
+// Lux of a film's soft light on what faces `way`: a hemisphere's round its middle, on bodies alone.
+fn soft_light(i: VsOut, way: vec3<f32>) -> vec3<f32> {
+    if (i.wet.z > -0.5) { return vec3<f32>(0.0); }
+    return g.soft.rgb * mix(g.soft.w, 1.0, 0.5 + 0.5 * dot(way, g.soft_to.xyz));
 }
 
 // Her own wetness and what the water inside her left, where it ran (ADR 0159).
@@ -177,12 +190,21 @@ struct PrepassOut {
 };
 
 
+// Whether the opaque passes leave this out, both alike; `alpha` its picture's.
+fn parted(i: VsOut, alpha: f32) -> bool {
+    if (hair_fringed()) {
+        return hair_cover(i.uv, alpha, body_wet(i)) < HAIR_CORE;
+    }
+    if (mat.emissive.w > 0.0 && alpha < shade_cutoff(mat.emissive.w, mat.shading, i.clip.xy)) {
+        return true;
+    }
+    return fur_parted(i.uv, i.uv1, i.clip.xy);
+}
+
 // Depth prepass: alpha-tested materials discard here; every pixel's normal and motion are written.
 @fragment
 fn fs_depth(i: VsOut, @builtin(front_facing) front: bool) -> PrepassOut {
-    let a = textureSample(t_base, s_mat, i.uv).a * mat.base_color.a;
-    if (mat.emissive.w > 0.0 && a < shade_cutoff(mat.emissive.w, mat.shading.x, i.clip.xy)) { discard; }
-    if (fur_parted(i.uv, i.uv1, i.clip.xy)) { discard; }
+    if (parted(i, textureSample(t_base, s_mat, i.uv).a * mat.base_color.a)) { discard; }
     var o: PrepassOut;
     o.mask = vec4<f32>(select(0.0, 1.0, (i.layers & 4u) != 0u), 0.0, 0.0, 0.0);
     o.normal = prepass_normal(i, front);
@@ -195,7 +217,7 @@ fn prepass_normal(i: VsOut, front: bool) -> vec4<f32> {
     var n = normalize(i.normal);
     if (!front) { n = -n; }
     let t = normalize(i.tangent.xyz - n * dot(n, i.tangent.xyz));
-    let b = cross(n, t) * i.tangent.w;
+    let b = cross(n, t) * handed(i.tangent.w);
     let nxy = textureSample(t_normal, s_mat, i.uv).xy * 2.0 - 1.0;
     let tz = sqrt(max(1.0 - dot(nxy, nxy), 0.0));
     let tn = vec3<f32>(nxy * mat.params.z, tz);
@@ -215,15 +237,45 @@ fn prepass_normal(i: VsOut, front: bool) -> vec4<f32> {
 
 @fragment
 fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    let base_s = textureSample(t_base, s_mat, i.uv);
+    let base = textureSample(t_base, s_mat, i.uv);
+    if (parted(i, base.a * mat.base_color.a)) { discard; }
+    return lit_at(i, front, base);
+}
+
+// As the see-through pass has them (record.rs's `begin_clear`).
+struct FringeOut {
+    @location(0) color: vec4<f32>,
+    @location(1) reactive: vec4<f32>,
+    @location(2) velocity: vec4<f32>,
+};
+
+// What `parted` left out of hair, blended over the finished picture by how much it covers.
+@fragment
+fn fs_fringe(i: VsOut, @builtin(front_facing) front: bool) -> FringeOut {
+    let base = textureSample(t_base, s_mat, i.uv);
+    let share = hair_cover(i.uv, base.a * mat.base_color.a, body_wet(i));
+    if (share < 0.004) { discard; }
+    var o: FringeOut;
+    o.color = vec4<f32>(lit_at(i, front, base).rgb, share);
+    o.velocity = vec4<f32>(velocity_of(i.now, i.was), 0.0, select(0.0, 1.0, share > HAIR_MOVES));
+    return o;
+}
+
+fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
+    var base_s = picture;
+    var orm = textureSample(t_orm, s_mat, i.uv);
+    var other: OtherSide;
+    if (is_ice()) {
+        other = other_side(i.uv, i.uv1, i.tangent.w, i.world, normalize(i.normal));
+        base_s = mix(base_s, textureSampleGrad(t_base, s_mat, other.uv, other.dx, other.dy), other.share);
+        orm = mix(orm, textureSampleGrad(t_orm, s_mat, other.uv, other.dx, other.dy), other.share);
+    }
     let base = base_s * mat.base_color;
-    if (mat.emissive.w > 0.0 && base.a < shade_cutoff(mat.emissive.w, mat.shading.x, i.clip.xy)) { discard; }
-    if (fur_parted(i.uv, i.uv1, i.clip.xy)) { discard; }
-    let orm = textureSample(t_orm, s_mat, i.uv);
-    let plated = detail_at(i.uv, i.world, normalize(i.normal), i.tangent.w);
+    let plated = detail_at(i.uv, i.world, normalize(i.normal), i.tangent.w, other.share);
     var ao = mix(1.0, orm.r, mat.params.w) * plated.ao;
     let soaked = soaked_by_all(i, front, true);
-    var rough_own = mix(orm.g * mat.params.y + plated.rough, plated.finish.x, plated.finish.z);
+    let finished = plated.finish.x * select(1.0, orm.g, is_ice());
+    var rough_own = mix(orm.g * mat.params.y + plated.rough, finished, plated.finish.z);
     var metal_own = mix(orm.b * mat.params.x, plated.finish.y, plated.finish.z);
     let tinted = mix(base.rgb, base_s.rgb * plated.paint.rgb, plated.paint.a);
     var painted = mix(tinted * plated.tone, mat.grime.rgb, plated.grime);
@@ -243,18 +295,19 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     // The face's own normal, on the eye's side: what the sun and the lamps are held to.
     let geo = n;
     let t = normalize(i.tangent.xyz - n * dot(n, i.tangent.xyz));
-    let b = cross(n, t) * i.tangent.w;
+    let b = cross(n, t) * handed(i.tangent.w);
     // Z rebuilt from XY, so two-channel (BC5) normal maps work as well as RGB ones.
-    let nxy = textureSample(t_normal, s_mat, i.uv).xy * 2.0 - 1.0;
+    var nxy = textureSample(t_normal, s_mat, i.uv).xy * 2.0 - 1.0;
+    if (is_ice()) { nxy = other_leans(other, nxy, t, b); }
     let tz = sqrt(max(1.0 - dot(nxy, nxy), 0.0));
     let tn = vec3<f32>(nxy * mat.params.z - plated.slope * tz, tz);
     n = normalize(t * tn.x + b * tn.y + n * tn.z);
     n = normalize(mix(n, geo, soaked.film * FILM_LEVELS));
     n = normalize(n + cross(vec3<f32>(0.0, 1.0, 0.0), geo) * soaked.sheds);
-    let own = figure_detail(n, i.world, i.uv, i.uv1, painted);
+    let own = figure_detail(n, i.world, i.uv, i.uv1, painted, soaked.wet);
     n = own.n;
     painted = own.albedo;
-    n = shade_begin(mat.shading, mat.shading_more, mat.uv_xform, n, geo, i.tangent, i.world, i.uv);
+    n = shade_begin(mat.shading, mat.shading_more, mat.uv_xform, n, geo, i.tangent, i.world, i.uv, own.wet);
     shade_strand(base_s.rgb * own.tone);
     let rough = shade_roughness(spec_aa_roughness(n, rough_surface));
     // GTAO, the screen's reflections and bounced light, the contact shadows (ADR 0036).
@@ -275,6 +328,9 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let f0 = shade_f0(mix(vec3<f32>(0.04 * aired), albedo, metal));
     let diffuse_col = albedo * (1.0 - metal);
 
+    var touched = scr.contact;
+    let least = shade_shadow_least();
+    if (least > 0.0) { touched = contact_spread(i.clip.xy, least, shadow_turn(i.clip.xy)); }
     var col = vec3<f32>(0.0);
     if (nl > 0.0 || shade_wraps()) {
         // A face turned from the sun gets none however its normal map leans; wrapping moves that.
@@ -282,10 +338,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
             * shade_terminator(dot(geo, l));
         // Under a cloud the sun is dimmed as on the sea round her (cloud_sun_shadow).
         if (sh > 0.0) { sh *= cloud_sun_shadow(i.world); }
-        var touched = scr.contact.x;
-        let least = shade_shadow_least();
-        if (least > 0.0) { touched = contact_spread(i.clip.xy, least, shadow_turn(i.clip.xy)); }
-        sh = min(sh, shade_contact(touched, geo, l));
+        sh = min(sh, shade_contact(touched.x, geo, l));
         let f = f_schlick(f0, vh);
         let spec = d_ggx(nh, a) * v_smith(nv, nl, a) * f;
         let kd = (vec3<f32>(1.0) - f) * diffuse_col / PI;
@@ -293,7 +346,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         // Ice's sparkle (ice.wgsl): its flakes caught by the sun.
         col += plated.glint * g.sun_color.rgb * sh;
     }
-    lamp_contact = scr.contact.y;
+    lamp_contact = touched.y;
     lamp_contact_at = ss.lamp;
     under_bodies = i.wet.z > -0.5;
     col += local_light_radiance(i.clip.xy, i.view_z, i.world, n, geo, v, f0, diffuse_col, rough, i.layers);
@@ -326,8 +379,11 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     env = mix(env, glass.rgb, glass.a);
     scr.ssr *= 1.0 - glass.a;
     let spec = shade_env(env_brdf(f0, rough, nv) * (horizon * horizon * aired), nv, albedo);
-    col += indirect_light(scr, i.world, n, v, albedo, diffuse_col, env, spec, rough, inside, sky, ao, vec4<f32>(room.irr, room.w));
-    col += mat.emissive.rgb;
+    env += soft_light(i, r) / PI;
+    col += indirect_light(scr, i.world, n, v, albedo, diffuse_col, env, spec, rough, inside, sky, ao, vec4<f32>(room.irr, room.w), soft_light(i, n));
+    var glow = mat.emissive.rgb;
+    if (window) { glow *= window_lit(v, geo, t, i.uv, fwidth(i.uv)); }
+    col += glow;
     // Inside her it shows the open air beyond it, as the eye adapted to it sees it.
     if (window && inside) {
         col += window_kept(window_through(i.world, v, normalize(i.normal), i.uv));

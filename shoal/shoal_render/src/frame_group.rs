@@ -25,7 +25,10 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
                 },
                 count: None,
             },
-            sampler_entry(3, wgpu::SamplerBindingType::Comparison),
+            wgpu::BindGroupLayoutEntry {
+                visibility: vs_fs,
+                ..sampler_entry(3, wgpu::SamplerBindingType::Comparison)
+            },
             texture_entry(4, wgpu::TextureViewDimension::D2),
             sampler_entry(5, wgpu::SamplerBindingType::Filtering),
             wgpu::BindGroupLayoutEntry {
@@ -38,13 +41,14 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
                 },
                 count: None,
             },
-            storage_entry(7, wgpu::ShaderStages::FRAGMENT),
-            storage_entry(8, wgpu::ShaderStages::FRAGMENT),
-            storage_entry(9, wgpu::ShaderStages::FRAGMENT),
-            uniform_entry(10, wgpu::ShaderStages::FRAGMENT),
+            // The lamps and their shadows, which light a sprite at its corners.
+            storage_entry(7, vs_fs),
+            storage_entry(8, vs_fs),
+            storage_entry(9, vs_fs),
+            uniform_entry(10, vs_fs),
             wgpu::BindGroupLayoutEntry {
                 binding: 11,
-                visibility: wgpu::ShaderStages::FRAGMENT,
+                visibility: vs_fs,
                 ty: wgpu::BindingType::Texture {
                     sample_type: wgpu::TextureSampleType::Depth,
                     view_dimension: wgpu::TextureViewDimension::D2,
@@ -86,7 +90,7 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             // Her rooms lit through their openings (ADR 0045): binding 33.
             uniform_entry(33, vs_fs),
             // Where the sea meets her (ADR 0048): bindings 34 to 36.
-            uniform_entry(34, wgpu::ShaderStages::FRAGMENT),
+            uniform_entry(34, wgpu::ShaderStages::VERTEX_FRAGMENT),
             texture_entry(35, wgpu::TextureViewDimension::D2Array),
             sampler_entry(36, wgpu::SamplerBindingType::Filtering),
             // The clouds' view (ADR 0078): binding 37.

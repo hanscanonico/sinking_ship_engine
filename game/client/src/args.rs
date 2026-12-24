@@ -208,6 +208,13 @@ const FLAGS: &[Flag] = &[
         "a playtest starts at the intro, as a game played by hand does",
     ),
     flag(
+        "--studio",
+        One,
+        "FILE",
+        true,
+        "the intro's shots filmed one at a time as FILE asks, read again as it is written",
+    ),
+    flag(
         "--alone",
         Nothing,
         "",
@@ -325,6 +332,7 @@ pub struct Args {
     pub autopilot: bool,
     pub menu: bool,
     pub intro: bool,
+    pub studio: Option<String>,
     pub unseen: bool,
     pub alone: bool,
     pub wait: Option<Duration>,
@@ -493,7 +501,8 @@ impl Args {
             drive: one("--drive"),
             autopilot: on("--autopilot"),
             menu: on("--menu"),
-            intro: on("--intro"),
+            intro: on("--intro") || on("--studio"),
+            studio: one("--studio"),
             unseen: on("--unseen"),
             alone: on("--alone"),
             wait: whole("--wait").transpose()?.map(Duration::from_secs),
@@ -517,6 +526,9 @@ impl Args {
         }
         if parsed.draft && parsed.record.is_none() {
             return Err("--draft is how a run is recorded: give --record DIR too".into());
+        }
+        if parsed.studio.is_some() && parsed.record.is_none() {
+            return Err("--studio films into --record DIR: give it too".into());
         }
         Ok(parsed)
     }
@@ -550,7 +562,7 @@ impl Args {
     }
 
     pub fn playtest(&self) -> bool {
-        self.drive.is_some() || self.autopilot
+        self.drive.is_some() || self.autopilot || self.studio.is_some()
     }
 }
 
@@ -631,6 +643,7 @@ mod tests {
             "--bake",
             "--autopilot --drive scripts/trailers/announce.txt --record trailers-out/announce --fps 30 --size 1920x1080",
             "--drive playtest-out/court.txt --record playtest-out/court --draft",
+            "--studio playtest-out/asked.txt --record playtest-out/studio --draft",
         ];
         for line in lines {
             parsed(line).unwrap_or_else(|why| panic!("{line}: {why}"));

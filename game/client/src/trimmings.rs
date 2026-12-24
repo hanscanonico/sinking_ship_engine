@@ -94,9 +94,10 @@ pub fn lay(figure: &mut Figure) {
                 beard(&far_skin, length, FAR_SHELLS),
             );
         }
+        // Not the film's own, in single hairs, whose name begins with it.
         figure
             .parts
-            .retain(|p| !p.name.starts_with(figure_look::MOUSTACHE));
+            .retain(|p| p.name.strip_suffix(FAR).unwrap_or(&p.name) != figure_look::MOUSTACHE);
         let (length, shells) = MOUSTACHE;
         let far = format!("{}{FAR}", figure_look::MOUSTACHE);
         for (name, shells, on) in [

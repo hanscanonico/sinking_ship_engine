@@ -5,7 +5,7 @@ use crate::clock::Clock;
 use crate::dev::{Dev, Driven};
 use crate::dressing::{outside_camera, Dressed, Her};
 use crate::her_frame::{self, Asked, HerFrame, Moment};
-use crate::match_loop::{Between, Ticking};
+use crate::match_loop::{Between, Seen, Ticking};
 use crate::match_start::{self, Hookup, MatchStart, Order};
 use crate::match_view::{self, MatchView};
 use crate::{aloft, applied, audio, bursting, flow, menu_view, opening};
@@ -14,7 +14,7 @@ use glam::Vec3;
 use shell::GameSettings;
 use shoal_app::{Ctx, Game, Input, KeyCode};
 use shoal_jobs::JobPool;
-use shoal_render::{Camera, DrawItem, Lighting, OceanSettings, Renderer};
+use shoal_render::{Camera, DrawItem, Lighting, OceanSettings, PostFx, Renderer};
 use sim::ai::bot_profile::BotProfile;
 use sim::match_config::MatchConfig;
 use sim::ticks::Ticks;
@@ -34,6 +34,8 @@ pub struct Start {
     pub silent: bool,
     /// A playtest's own (`playtest-out/settings`), so a script never changes the player's.
     pub settings_folder: std::path::PathBuf,
+    /// `--studio FILE`: the intro's shots are filmed as it asks (ADR 0368).
+    pub studio: Option<String>,
     /// `--speed`, for every match made.
     pub speed: f64,
     /// The wall's, or `--record`'s frames' (ADR 0121): every match steps by it.
@@ -257,6 +259,7 @@ impl Play {
             seconds,
             dt,
             night: self.sky.time == drawing::dusk::TimeOfDay::Night,
+            past: self.film_wind(),
         };
         self.her.worn.fly(r, &at, &when, items, grains);
         if let Some(audio) = &mut self.audio {
@@ -291,15 +294,24 @@ impl Play {
         }
         r.lens_wet = self.wet_eye.lens();
         let foul = self.eye_in_foul().unwrap_or(false);
-        r.set_immersion(wet_eye::immersion(over, self.camera.position.y, foul));
+        let mut water = wet_eye::immersion(over, self.camera.position.y, foul);
+        if let Some(water) = &mut water {
+            let (murk, silt) = self.film_water();
+            water.absorb *= murk;
+            water.silt = silt;
+        }
+        r.set_immersion(water);
+    }
+
+    /// The piece of her the eye is on: its seat's, or a film's.
+    fn piece_seen(&self, now: &Seen) -> i32 {
+        let seated = self.view.eyes().map(|seat| now.seats[seat].piece);
+        seated.unwrap_or_else(|| self.film_piece())
     }
 
     fn eye_in_foul(&self) -> Option<bool> {
         let game = self.view.game.as_ref()?;
-        let piece = self
-            .view
-            .eyes()
-            .map_or(0, |seat| game.now.seats[seat].piece);
+        let piece = self.piece_seen(&game.now);
         let (at, turn) = crate::view::place(&game.then, &game.now, piece, self.view.alpha);
         let to_ship = crate::view::matrix(at, turn).inverse();
         let held = drawing::axes::to_sim(to_ship.transform_point3(self.camera.position));
@@ -310,10 +322,7 @@ impl Play {
     /// Metres: as drawn on the decks near it, else as the sim holds it, else the sea's.
     fn water_over_eye(&self, r: &Renderer) -> Option<wet_eye::Over> {
         let game = self.view.game.as_ref()?;
-        let piece = self
-            .view
-            .eyes()
-            .map_or(0, |seat| game.now.seats[seat].piece);
+        let piece = self.piece_seen(&game.now);
         let (at, turn) = crate::view::place(&game.then, &game.now, piece, self.view.alpha);
         let eye = self.camera.position;
         let to_ship = crate::view::matrix(at, turn).inverse();
@@ -383,6 +392,7 @@ impl Play {
         let brightness = self.flow.as_ref().map_or(0.0, |f| f.settings().brightness);
         r.exposure = applied::exposure(self.sky.time, brightness);
         r.grade = applied::grade(drawing::dusk::film(self.sky.time));
+        r.post_fx = PostFx::default();
     }
 
     pub fn dress(&mut self, r: &mut Renderer, config: Arc<MatchConfig>) {
@@ -665,10 +675,12 @@ impl Play {
                     self.view.stop();
                     if let Some(intro) = &mut self.intro {
                         intro.over();
+                        // The film's sea was its own.
+                        ctx.renderer.ocean = Some(OceanSettings::default());
                     }
                     if let Some(audio) = &mut self.audio {
                         audio.end_match();
-                        audio.direct(None);
+                        audio.end_film();
                     }
                     self.her.fresh_sinking(ctx.renderer, &self.config);
                     // The player's own time of day again, after a room's (only then).
@@ -753,7 +765,7 @@ impl Play {
                     self.view.stop();
                     self.play_online(ctx);
                 }
-                Effect::PlayIntro(film) => self.play_intro(ctx, film),
+                Effect::PlayIntro(film) => self.play_intro(ctx, *film),
                 Effect::Quit => ctx.exit(),
             }
         }
@@ -856,6 +868,7 @@ impl Game for Play {
         self.take_made(ctx);
         self.roll(ctx, dt);
         self.take_shown(ctx);
+        self.film_gape();
         let ending = self.view.game.as_ref().map(|g| g.now.ending.clone());
         let night = self.sky.time == drawing::dusk::TimeOfDay::Night;
         let effects = self.flow.as_mut().map_or(Vec::new(), |flow| {
@@ -888,6 +901,7 @@ impl Game for Play {
         if self.filming() {
             self.view.free = true;
             self.light_sky(0.0);
+            self.film_light();
         } else {
             self.steer(ctx, input, dt, was_free, placed);
         }
@@ -914,7 +928,10 @@ impl Game for Play {
                 aspect,
             );
         }
-        self.film_eye();
+        // The sea's time set before what floats on it is placed: a film's boats, the wreckage.
+        let time = self.counted.drawn(ctx.time);
+        ctx.renderer.time = time;
+        self.film_eye(ctx.renderer);
         let now = self.view.game.as_ref().map(|game| &game.now);
         self.her.worn.break_railings(ctx.renderer, now);
         if let (Some(view), Some(_)) = (&mut self.her.sinking, &self.view.game) {
@@ -926,7 +943,7 @@ impl Game for Play {
                 view.take_made(ctx.renderer);
             }
             self.hear(dt);
-            self.dev.listen(dt);
+            self.dev.listen(dt, true);
             self.dev.skipped = true;
             return;
         }
@@ -935,6 +952,8 @@ impl Game for Play {
         let at = self.view.placed(&self.config.ship, her.sinking.as_ref());
         her.worn.bow_walls(ctx.renderer, &at.bursting());
         let pool = Arc::clone(ctx.renderer.job_pool());
+        let left_out = self.film_leaves_out();
+        self.her.worn.bell_left_out = left_out.bell;
         let mut frame = self.her_frame(Moment::Window(dt as f32), Some(&pool));
         let drawn_at = clock.elapsed();
         self.hear(dt);
@@ -952,12 +971,16 @@ impl Game for Play {
         }
         self.view.seen_from = Some(from);
         self.expose(r);
-        // The sea's time set before her sinking is shown: the wreckage afloat rides it.
-        let time = self.counted.drawn(ctx.time);
-        r.time = time;
-        let (mut sunk, mut grains) = (Vec::new(), Vec::new());
+        self.film_glass(r, dt as f32);
+        let (mut sunk, mut grains, mut foam) = (Vec::new(), Vec::new(), Vec::new());
+        let (gushes, told) = (self.film_gushes(), self.film_floods());
         if let (Some(view), Some(game)) = (&mut self.her.sinking, &self.view.game) {
             let eye = sinking::eye(self.camera.position, self.camera.forward(), eyes);
+            view.left_out = left_out;
+            view.show.scene.water.told = told;
+            for (cue, on) in &gushes {
+                view.show.scene.throw(cue, *on, self.camera.position);
+            }
             view.frame(
                 r,
                 Between {
@@ -970,14 +993,18 @@ impl Game for Play {
                 &mut sunk,
                 &mut grains,
             );
-            let foam: Vec<_> = view.foam().iter().map(spray::foam).collect();
-            r.set_foam_patches(&foam);
+            foam.extend(view.foam().iter().map(spray::foam));
         }
+        self.film_wake(r, &mut frame, &mut foam, &mut grains);
+        r.set_foam_patches(&foam);
         self.film_lamps(&mut sunk);
         let sunk_at = clock.elapsed();
         her_frame::apply(r, &frame, &sunk, &mut self.light);
+        self.film_glow();
         let scened = clock.elapsed();
         self.wet_eye(r, dt as f32, cut);
+        self.film_people(r);
+        self.film_props(r, &mut frame.items, &mut grains);
         self.pose_people(r, time);
         let mut stirs = Vec::new();
         if let Some(people) = &mut self.her.people {
@@ -1023,6 +1050,7 @@ impl Game for Play {
         let hud = (!self.dev.hud_off || report.is_some()) && picture.is_none();
         let report_shot = self.report.shot_due();
         let recording = self.dev.recording();
+        let kept = self.intro.as_ref().is_none_or(crate::intro::Intro::kept);
         let stats = match shots.split_first() {
             _ if recording => {
                 let screens = |target: &mut shoal_render::OverlayTarget| {
@@ -1046,7 +1074,9 @@ impl Game for Play {
                 if report_shot {
                     self.report.took(px.clone(), w, h);
                 }
-                self.dev.record(px, w, h);
+                if kept {
+                    self.dev.record(px, w, h);
+                }
                 Some(stats)
             }
             Some((path, more)) => {
@@ -1111,7 +1141,7 @@ impl Game for Play {
                 audio.ui(sound);
             }
         }
-        self.dev.listen(dt);
+        self.dev.listen(dt, kept);
         for press in presses {
             let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.press(press));
             self.perform(ctx, effects);

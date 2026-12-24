@@ -4,6 +4,7 @@ use crate::flood_plan::{self, Deck, Link, GRID};
 use crate::flood_pool::{Pool, DX, FASTEST, FILM, G, ROUGHNESS, SEEN};
 use crate::hull_shape::HullShape;
 use crate::inner_water;
+use crate::maths::smoothstep;
 use crate::stair_steps::StairSteps;
 use crate::water_flow::Landing;
 use sim::currents::{Currents, Joining};
@@ -69,6 +70,44 @@ pub struct Wader {
     pub height: f64,
 }
 
+/// Of a wave's depth: how high its foot stands, and its crest; metres from the one to the other.
+const WAVE_FOOT: f32 = 0.35;
+const WAVE_CREST: f32 = 1.12;
+const WAVE_STEEP: f32 = 0.9;
+/// Metres it is broken white over behind its front, and its lumps stand.
+const WAVE_WHITE: f64 = 3.2;
+const WAVE_LUMPS: f32 = 0.09;
+
+/// A film's head of water: the columns in its box held to a face, the sea as if behind them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Head {
+    /// Ship space: its lowest corner and its highest, and a point its face goes through.
+    pub within: [Vec3; 2],
+    pub face: Vec3,
+    /// m/s its box grows, zero for a head that stands: that side of it is a wave's front.
+    pub comes: Vec3,
+}
+
+impl Head {
+    fn on(&self, deck: &Deck) -> bool {
+        (self.within[0].y..=self.within[1].y).contains(&deck.floor)
+    }
+
+    fn holds(&self, x: f64, z: f64) -> bool {
+        let [low, high] = self.within;
+        (low.x..=high.x).contains(&x) && (low.z..=high.z).contains(&z)
+    }
+
+    /// Metres a place is behind its front; none for a head that stands.
+    fn behind(&self, x: f64, z: f64) -> Option<f64> {
+        let fast = self.comes.x.hypot(self.comes.z);
+        let (way_x, way_z) = (self.comes.x / fast, self.comes.z / fast);
+        let [low, high] = self.within;
+        let lead = (low.x * way_x).max(high.x * way_x) + (low.z * way_z).max(high.z * way_z);
+        (fast > 0.1).then_some(lead - x * way_x - z * way_z)
+    }
+}
+
 /// What a frame's water is worked out from; `levels` at world heights, `eye` in ship space.
 pub struct Flooding<'a> {
     pub levels: &'a [f64],
@@ -80,6 +119,7 @@ pub struct Flooding<'a> {
     pub waders: &'a [Wader],
     /// Where water falling into her lands.
     pub landings: &'a [Landing],
+    pub heads: &'a [Head],
 }
 
 impl Flooding<'_> {
@@ -397,6 +437,9 @@ impl FloodField {
                 pool.h[hole.at] = 0.0;
             }
         }
+        for head in now.heads.iter().filter(|head| head.on(deck)) {
+            dam(pool, deck, head, now.up, now.seconds);
+        }
     }
 
     /// The sim's water let in where it says it comes in, the rest eased toward its level.
@@ -482,6 +525,10 @@ impl FloodField {
             }
         }
 
+        // What a head sends down a deck is its own: evened out, it would run nowhere.
+        if now.heads.iter().any(|head| head.on(deck)) {
+            return;
+        }
         let seep = (spent / SEEP).min(1.0);
         let share = |part: f64, of: f64| {
             if part > 0.0 && of > 0.0 {
@@ -768,6 +815,38 @@ fn by_a_stair(deck: &Deck, at: Vec3) -> bool {
     })
 }
 
+fn dam(pool: &mut Pool, deck: &Deck, head: &Head, up: Vec3, seconds: f64) {
+    let (from, to) = pool.window;
+    let face = up.dot(head.face) as f32;
+    for at in (0..deck.wide).flat_map(|j| deck.at(from, j)..deck.at(to - 1, j) + 1) {
+        let (x, z) = (deck.x(at % deck.along), deck.z(at / deck.along));
+        let deep = face - pool.bed[at];
+        // Not what stands out of it, a boiler's top or a table's: wetted, it ran down their faces.
+        if deep.is_nan() || deep <= 0.0 || !head.holds(x, z) {
+            continue;
+        }
+        let Some(behind) = head.behind(x, z) else {
+            pool.held[at] = pool.bed[at] + deep;
+            continue;
+        };
+        let broken = (1.0 - behind / WAVE_WHITE).clamp(0.0, 1.0) as f32;
+        let lumps = (x * 2.9 + seconds * 3.0).sin() * (z * 3.7 - seconds * 5.1).sin()
+            + 0.6 * (x * 6.1 - z * 4.3 + seconds * 8.0).sin();
+        let rears = WAVE_FOOT
+            + (WAVE_CREST - WAVE_FOOT) * smoothstep(0.0, WAVE_STEEP, behind as f32)
+            - (WAVE_CREST - 1.0) * smoothstep(WAVE_STEEP, 3.0 * WAVE_STEEP, behind as f32);
+        let lumpy = WAVE_LUMPS * lumps as f32 * (0.3 + 0.7 * broken);
+        pool.held[at] = pool.bed[at] + (deep * rears + lumpy).max(0.0);
+        pool.foam[at] = pool.foam[at].max(broken.sqrt() * ragged(at));
+        pool.stir[at] = pool.stir[at].max(broken);
+    }
+}
+
+/// How white a broken column is of what it may be, unlike the next one's.
+fn ragged(at: usize) -> f32 {
+    0.5 + 0.5 * ((at * 7919 % 97) as f32 / 97.0)
+}
+
 /// The water a fall lands in, broken and full of air round where it strikes.
 fn beat_white(pool: &mut Pool, deck: &Deck, landing: &Landing, spent: f32) {
     let wide = (LANDS_WIDE * landing.flow.max(0.0).sqrt()).clamp(LANDS_LEAST, LANDS_MOST);
@@ -804,8 +883,7 @@ fn draw_off(pool: &mut Pool, deck: &Deck, mouth: &Mouth, spent: f32) {
             if !pool.within(deck, here) || !pool.free(here) || pool.h[here] < SEEN {
                 break;
             }
-            let ragged = 0.5 + 0.5 * ((here * 7919 % 97) as f32 / 97.0);
-            let white = POURED_WHITE * ragged * (1.0 - back as f32 / DRAWN_FROM as f32);
+            let white = POURED_WHITE * ragged(here) * (1.0 - back as f32 / DRAWN_FROM as f32);
             pool.foam[here] += (white - pool.foam[here]).max(0.0) * soon;
         }
     }
@@ -944,9 +1022,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_fall_whitens_the_water_it_lands_in_and_no_dry_floor() {
-        let (along, wide) = (40, 40);
+    /// A level floor with nothing on it, and its water, awake and dry.
+    fn bare(along: usize, wide: usize) -> (Deck, Pool) {
         let column = Column {
             bed: 0.0,
             roof: 3.0,
@@ -968,6 +1045,71 @@ mod tests {
             south: vec![f32::NEG_INFINITY; along * wide],
             ribs: Vec::new(),
         };
+        let mut pool = Pool::new(along * wide);
+        pool.bed.fill(0.0);
+        pool.east.fill(f32::NEG_INFINITY);
+        pool.south.fill(f32::NEG_INFINITY);
+        pool.window = (0, along);
+        pool.awake = true;
+        (deck, pool)
+    }
+
+    #[test]
+    fn a_head_of_water_runs_down_a_deck_as_a_wave_on_a_floor_still_dry() {
+        let (deck, mut pool) = bare(100, 6);
+        let head = Head {
+            within: [Vec3::new(-1.0, -1.0, -1.0), Vec3::new(1.5, 1.0, 9.0)],
+            face: Vec3::new(0.0, 1.8, 0.0),
+            comes: Vec3::ZERO,
+        };
+        assert!(head.on(&deck));
+        let mut reached = Vec::new();
+        for _ in 0..3 {
+            for _ in 0..(1.0 / STEP) as usize {
+                dam(&mut pool, &deck, &head, Vec3::UP, 0.0);
+                pool.step(&deck, STEP as f32);
+            }
+            let wet = (0..deck.along).filter(|&i| pool.h[deck.at(i, 3)] > 0.15);
+            reached.push(deck.x(wet.max().expect("water")));
+        }
+        // Between a long wave's pace over that depth and a broken dam's front, twice it.
+        let wave = (G as f64 * 1.8).sqrt();
+        let pace = (reached[2] - reached[0]) / 2.0;
+        assert!(
+            (wave..2.0 * wave).contains(&pace),
+            "{pace} m/s, {reached:?}"
+        );
+        assert!((pool.h[deck.at(2, 3)] - 1.8).abs() < 1e-3, "it is not held");
+        assert!(pool.h[deck.at(99, 3)] < SEEN, "wet before the wave");
+    }
+
+    #[test]
+    fn a_wave_that_comes_on_rears_white_behind_its_front_and_runs_clear_after() {
+        let (deck, mut pool) = bare(100, 6);
+        for seconds in [0.0, 0.7, 1.9] {
+            let head = Head {
+                within: [Vec3::new(12.0, -1.0, -1.0), Vec3::new(30.0, 1.0, 9.0)],
+                face: Vec3::new(20.0, 2.0, 0.0),
+                comes: Vec3::new(-6.0, 0.0, 0.0),
+            };
+            let at = |x: f64| deck.column_of(x, 0.6).expect("a column");
+            pool.held.fill(f32::NAN);
+            pool.foam.fill(0.0);
+            pool.bed[at(18.0)] = 4.0;
+            dam(&mut pool, &deck, &head, Vec3::UP, seconds);
+            assert!(pool.held[at(11.5)].is_nan(), "held before its front");
+            assert!(pool.held[at(18.0)].is_nan(), "a boiler's top is wet");
+            let [foot, crest, after] = [12.1, 13.1, 24.0].map(|x| pool.held[at(x)]);
+            assert!((0.4..1.3).contains(&foot), "{foot}");
+            assert!((1.9..2.6).contains(&crest), "{crest}");
+            assert!((1.8..2.2).contains(&after), "{after}");
+            assert!(pool.foam[at(12.3)] > 0.45 && pool.foam[at(24.0)] == 0.0);
+        }
+    }
+
+    #[test]
+    fn a_fall_whitens_the_water_it_lands_in_and_no_dry_floor() {
+        let (deck, _) = bare(40, 40);
         let landing = Landing {
             cell: 0,
             at: Vec3::new(deck.x(20), 0.2, deck.z(20)),
@@ -975,11 +1117,8 @@ mod tests {
             speed: 6.0,
         };
         let whitened = |depth: f32| {
-            let mut pool = Pool::new(along * wide);
-            pool.bed.fill(0.0);
+            let (_, mut pool) = bare(40, 40);
             pool.h.fill(depth);
-            pool.window = (0, along);
-            pool.awake = true;
             for _ in 0..60 {
                 beat_white(&mut pool, &deck, &landing, 1.0 / 60.0);
             }

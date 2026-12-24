@@ -105,6 +105,8 @@ pub struct When {
     /// Since the last frame; 0 for a still.
     pub dt: f32,
     pub night: bool,
+    /// The wind her own way makes, m/s.
+    pub past: Vec3,
 }
 
 pub struct Aloft {
@@ -221,7 +223,7 @@ impl Aloft {
                 .iter()
                 .any(|funnel| (funnel.base.x as f32 - x).abs() < FAST_TO)
         };
-        let wind = flags::wind();
+        let wind = (flags::wind() * plumes::DRIFT + when.past).normalize_or(Vec3::X);
         self.weave.clear();
         for cloth in &self.cloths {
             let [from, to] = cloth.held;
@@ -247,7 +249,7 @@ impl Aloft {
                 .any(|funnel| plume.funnel.as_ref() == Some(&funnel.name));
             let mouth = at.piece(plume.mouth.x).transform_point3(plume.mouth);
             let strength = draught.step(when.dt, powered && mouth.y > 0.5, felled);
-            plume.puffs(mouth, when.seconds, strength, grains);
+            plume.puffs(mouth, when.past, (when.seconds, strength), grains);
         }
     }
 

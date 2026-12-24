@@ -1,0 +1,424 @@
+"""The film's great waters as flip.py runs them, in metres and seconds from each one's start.
+
+`shot` is the one it is seen in and `starts` that shot's second its own first frame is, `then` those
+cut to after it, told the same, and `also` others it is seen in at the same seconds; `level` its still
+water's; `whitens` the least foam where it runs. One is told in her own space, or if it is a `sea` in
+the sea's: open on every side but its top to a still one, with what of hers `moves` through it as
+paths.json has them. A sea that `streams` goes by what stands in it, and is run some seconds before
+its first frame that it `warms`.
+"""
+
+D_DECK, C_DECK, TANK_TOP = -3.1875, 0.0, -18.1875
+CORRIDOR = (5.4675, 6.9075)
+# The way out of it on its starboard side: from and to along her, and how far in it is told.
+PASSAGE, PASSED = (54.78, 55.91), 9.9
+
+
+def across(x, low, high, deep, side):
+    """A door's frame standing out of the corridor's wall."""
+    wall = CORRIDOR[side]
+    z = (wall, wall + deep) if side == 0 else (wall - deep, wall)
+    return ((x, low, z[0]), (x + 0.12, high, z[1]))
+
+
+def grand_stair(foot, deck):
+    """A storey of her grand staircase (drawing::grand_stair): water breaks on its steps' noses."""
+    going, rise = 2.8125 / 8, 1.375 / 8
+    half = [
+        1.375 + 1.375 * max(1.0 - max(going * k - 0.6875, 0.0) / 2.125, 0.0) ** 1.8
+        for k in range(8)
+    ]
+    steps = [
+        (
+            (foot + going * k, deck - 0.6, -half[k]),
+            (foot + going * (k + 1), deck + rise * (k + 1), half[k]),
+        )
+        for k in range(8)
+    ]
+    landing = foot + 2.8125
+    sides = []
+    for k in range(8):
+        near, far = 1.375 + 1.8125 / 8 * k, 1.375 + 1.8125 / 8 * (k + 1)
+        low, high = deck + 1.05 + rise * k, deck + 1.375 + rise * (k + 1)
+        for z in ((near, far), (-far, -near)):
+            sides.append(((landing, low, z[0]), (landing + 1.8125, high, z[1])))
+    # Its middle pier, the newels at the fan's foot and a pedestal with its column at each corner.
+    posts = [((foot + 0.08, deck, -0.14), (foot + 0.36, deck + 1.7, 0.14))]
+    for z in (-3.19, -2.75, 2.75, 3.19):
+        posts.append(((foot + 0.56, deck, z - 0.13), (foot + 0.82, deck + 1.06, z + 0.13)))
+    for z in (-3.19, 3.19):
+        posts.append(((foot + 0.62, deck, z - 0.08), (foot + 0.78, deck + 2.6, z + 0.08)))
+        posts.append(((foot + 0.69, deck + 0.9, z - 0.05), (landing, deck + 1.03, z + 0.05)))
+        posts.append(((foot + 0.69, deck - 0.1, z - 0.05), (landing, deck + 0.18, z + 0.05)))
+    return (
+        steps
+        + [((landing, deck + 1.05, -1.375), (landing + 1.8125, deck + 1.375, 1.375))]
+        + sides
+        + posts
+    )
+
+
+def surge(x, z, goes, begins, ends, high):
+    """Water let in over a deck by layers, the lowest first: whole at once it is a slab."""
+    layers = (
+        (0.0, 0.3, 0.0, 0.8),
+        (0.3, 0.55, 0.10, 1.05),
+        (0.55, 0.8, 0.22, 0.95),
+        (0.8, 1.0, 0.36, 1.1),
+    )
+    return [
+        dict(
+            box=((x[0], C_DECK + high * low, z[0]), (x[1], C_DECK + high * top, z[1])),
+            goes=tuple(way * quick for way in goes),
+            open=[(0, begins + late == 0.0), (begins + late, True), (ends, False)],
+        )
+        for low, top, late, quick in layers
+    ]
+
+
+def seam(low, high, goes, opens):
+    """So much of the stokehold's torn seam, from x to x, open from that second."""
+    box = ((low, -16.3, 8.75), (high, -16.05, 9.08))
+    return [
+        dict(box=box, goes=goes, white=0.7, rough=0.24, open=[(0, opens == 0.0), (opens, True)])
+    ]
+
+
+WATERS = {
+    # The flood that comes down D deck's corridor after them: a bore into waist-deep water.
+    "corridor": dict(
+        shot="corridor",
+        starts=1.0,
+        level=D_DECK + 0.9,
+        waded=True,
+        within=((45.0, D_DECK, CORRIDOR[0]), (73.6, -0.2, PASSED)),
+        seconds=3.0,
+        cell=0.035,
+        most=20e6,
+        froths=320,
+        clots=(40, 30),
+        # As the reel's torrent `bears` them.
+        floats=[
+            dict(at=(68.6, -2.3, 6.45), size=(0.66, 0.42, 0.22), faces=30, weighs=0.45),
+            dict(at=(66.6, -2.32, 5.85), size=(0.68, 0.10, 0.68), faces=0, weighs=0.18),
+            dict(at=(69.4, -2.2, 5.95), size=(0.42, 0.9, 0.44), faces=70, weighs=0.55),
+            dict(at=(70.4, -2.0, 6.3), size=(0.8, 0.78, 0.8), faces=200, weighs=0.35),
+            dict(at=(64.2, -2.3, 6.6), size=(0.66, 0.42, 0.22), faces=110, weighs=0.5),
+        ],
+        # The cabins either side of the way out; her deck beams and the door frames break it.
+        solids=[
+            ((45.0, D_DECK, CORRIDOR[1]), (PASSAGE[0], -0.2, PASSED)),
+            ((PASSAGE[1], D_DECK, CORRIDOR[1]), (73.6, -0.2, PASSED)),
+        ]
+        + [((x, -0.34, CORRIDOR[0]), (x + 0.12, -0.2, CORRIDOR[1])) for x in range(45, 73)]
+        + [across(x, D_DECK, -0.2, 0.06, 0) for x in (48.5, 50.1, 53.2, 56.4, 59.4, 68.1)]
+        + [across(x, D_DECK, -0.2, 0.06, 1) for x in (46.4, 47.5, 54.7, 55.9, 63.1, 64.3)],
+        pools=[dict(box=((45.0, D_DECK, CORRIDOR[0]), (71.6, D_DECK + 0.9, PASSED)))],
+        mouths=[
+            dict(
+                box=((71.6, D_DECK, CORRIDOR[0]), (73.6, D_DECK + 1.2, CORRIDOR[1])),
+                goes=(-2.8, 0.0, 0.0),
+            ),
+            # Harder down one wall than the other: a front square across it is a piston's.
+            dict(
+                box=((71.6, D_DECK + 1.2, CORRIDOR[0]), (73.6, D_DECK + 2.5, 6.12)),
+                goes=(-5.6, 0.0, 0.3),
+            ),
+            dict(
+                box=((71.6, D_DECK + 1.2, 6.12), (73.6, D_DECK + 1.9, CORRIDOR[1])),
+                goes=(-3.7, 0.0, 0.0),
+            ),
+        ],
+    ),
+    # The sea coming aft round the lifts to the grand staircase's foot, from either side of them:
+    # the shot from the hall and the one down from the half landing.
+    "staircase": dict(
+        shot="staircase",
+        starts=0.0,
+        then=(("climbs", -2.9),),
+        level=0.3,
+        waded=True,
+        within=((25.34, -0.6, -6.2), (39.4, 3.5, 6.9)),
+        whitens=0.42,
+        seconds=5.8,
+        cell=0.05,
+        most=26e6,
+        faces=26000,
+        floats=[
+            dict(at=(28.6, 0.45, 1.5), size=(0.42, 0.9, 0.44), faces=40, weighs=0.55),
+            dict(at=(27.4, 0.40, 2.6), size=(0.8, 0.78, 0.8), faces=150, weighs=0.35),
+            dict(at=(29.4, 0.40, 3.9), size=(0.8, 0.78, 0.8), faces=250, weighs=0.35),
+            dict(at=(28.4, 0.45, -3.6), size=(0.42, 0.9, 0.44), faces=200, weighs=0.55),
+            dict(at=(29.7, 0.40, 0.7), size=(0.66, 0.42, 0.22), faces=110, weighs=0.45),
+            dict(at=(33.0, 0.45, 4.6), size=(0.42, 0.9, 0.44), faces=300, weighs=0.55),
+        ],
+        solids=[
+            # C deck and B deck, but for the wells the staircase comes up through: the lower is full.
+            ((25.3, -0.7, -6.3), (31.5, C_DECK, 7.0)),
+            ((31.4, -0.7, -6.3), (39.5, C_DECK, -3.19)),
+            ((31.4, -0.7, 3.19), (39.5, C_DECK, 7.0)),
+            ((25.3, 2.55, -6.3), (31.5, 2.75, 7.0)),
+            ((31.4, 2.55, -6.3), (39.5, 2.75, -3.19)),
+            ((31.4, 2.55, 3.19), (39.5, 2.75, 7.0)),
+            # The wall behind the half landing, and the lifts behind that.
+            ((35.44, -0.7, -3.0), (37.84, 3.6, 3.03)),
+        ]
+        + grand_stair(30.8125, C_DECK),
+        pools=[
+            dict(box=((25.34, -0.6, -6.2), (37.9, 0.3, 6.9))),
+        ],
+        # A surge from either side, the starboard one first, and what comes after it.
+        mouths=[
+            *surge((38.2, 39.4), (3.1, 6.9), (-6.0, 0.0, -1.2), 0.0, 1.5, 1.3),
+            dict(
+                box=((38.2, 0.0, 3.1), (39.4, 0.8, 6.9)),
+                goes=(-4.2, 0.0, -0.6),
+                open=[(0, False), (1.5, True)],
+            ),
+            *surge((38.2, 39.4), (-6.2, -3.1), (-5.4, 0.0, 0.7), 0.35, 2.0, 1.1),
+            dict(
+                box=((38.2, 0.0, -6.2), (39.4, 0.7, -3.1)),
+                goes=(-4.2, 0.0, 0.4),
+                open=[(0, False), (2.0, True)],
+            ),
+        ],
+    ),
+    # The sea her stem throws aside at her full way, as it streams by her: it is seen in two shots.
+    "stem": dict(
+        shot="bow",
+        starts=0.0,
+        also=("looms",),
+        sea=True,
+        moves=("stem",),
+        streams=(-11.4, 0.0, 0.0),
+        warms=5.0,
+        within=((72.0, -8.0, -14.0), (136.0, 5.0, 5.0)),
+        open=("x-", "x+", "y-", "z-", "z+"),
+        calms=("x+", "z-"),
+        seconds=6.4,
+        cell=0.13,
+        most=30e6,
+        pools=[dict(box=((72.0, -8.0, -14.0), (136.0, 0.0, 5.0)))],
+        fastest=30.0,
+        torn=(1.2, 6.0),
+        quick=(1.2, 4.0),
+        beats=5.0,
+        halves=4.0,
+        deep=4,
+        rises=1.4,
+        hollows=0.5,
+        grows=2.4,
+        told_to=24.0,
+        faces=9000,
+        frays=0.6,
+        stands=(0.35, 0.9),
+        lies=(0.08, 0.35),
+        drops_most=220,
+        froths=420,
+        froths_dense=40000,
+        froths_wide=0.4,
+        sprays=(60.0, 500),
+        clots=(10.0, 160),
+    ),
+    # Her foremost funnel into the sea, its deck under it already awash.
+    "funnel": dict(
+        shot="falls",
+        starts=2.7,
+        sea=True,
+        moves=("fore", "funnel_1"),
+        ends=((82.5, 0.0, 0.0),),
+        hits=1.7,
+        within=((50.0, -6.0, -23.0), (100.0, 18.0, 23.0)),
+        seconds=3.7,
+        cell=0.2,
+        most=16e6,
+        pools=[dict(box=((50.0, -6.0, -23.0), (100.0, 0.0, 23.0)))],
+        fastest=45.0,
+        torn=(0.8, 4.0),
+        quick=(0.8, 3.0),
+        beats=10.0,
+        halves=6.0,
+        deep=5,
+        rises=2.5,
+        hollows=0.8,
+        # As pack.py has it: times a room's water its drops are large, m/s its bytes hold, a frame's
+        # drops and those its crests throw (a second and a square metre, and at most).
+        grows=6.0,
+        told_to=30.0,
+        drops_most=350,
+        froths=300,
+        froths_dense=400,
+        froths_wide=1.1,
+        sprays=(10.0, 300),
+        clots=(5.0, 150),
+    ),
+    # Her stern half, let go as she parts, back into the sea it hung over.
+    "crash": dict(
+        shot="crashes",
+        starts=0.0,
+        sea=True,
+        moves=("after",),
+        within=((-158.0, -12.0, -44.0), (-66.0, 22.0, 20.0)),
+        seconds=5.7,
+        cell=0.28,
+        most=34e6,
+        pools=[dict(box=((-158.0, -12.0, -44.0), (-66.0, 0.0, 20.0)))],
+        fastest=30.0,
+        torn=(0.7, 3.5),
+        quick=(0.8, 3.2),
+        beats=6.0,
+        halves=5.0,
+        deep=5,
+        rises=2.0,
+        hollows=0.8,
+        sheds=dict(near=2.0, low=-8.0, high=0.4, rate=2.0, lifts=80.0, steady=0.05),
+        grows=5.0,
+        told_to=30.0,
+        faces=20000,
+        drops_most=200,
+        froths=520,
+        froths_dense=40000,
+        froths_wide=0.7,
+        froths_from=(14.0, 34.0),
+        sprays=(16.0, 520),
+        clots=(16.0, 560),
+    ),
+    # The sea at her foot as her stern rears out of it.
+    "rears": dict(
+        shot="rears",
+        starts=-1.4,
+        sea=True,
+        moves=("after",),
+        within=((-124.0, -9.0, -32.0), (-38.0, 15.0, 32.0)),
+        seconds=5.9,
+        cell=0.32,
+        most=15e6,
+        pools=[dict(box=((-124.0, -9.0, -32.0), (-38.0, 0.0, 32.0)))],
+        fastest=25.0,
+        torn=(0.6, 3.0),
+        quick=(0.9, 3.4),
+        beats=4.0,
+        halves=4.0,
+        deep=4,
+        rises=1.4,
+        hollows=0.8,
+        sheds=dict(near=1.8, low=-7.0, high=0.4, rate=1.6, lifts=80.0, steady=0.05),
+        grows=4.0,
+        told_to=24.0,
+        faces=16000,
+        frays=0.85,
+        highest=1.1,
+        drops_most=260,
+        froths=900,
+        froths_dense=64000,
+        froths_wide=0.32,
+        sprays=(60.0, 1500),
+        clots=(10.0, 360),
+    ),
+    # Her stern's last plunge, the air it sheds and what comes up where it went: two shots' water.
+    "stern": dict(
+        shot="gone",
+        starts=0.0,
+        sea=True,
+        moves=("after",),
+        goes_on=9.9,
+        within=((-114.0, -10.0, -38.0), (-26.0, 28.0, 38.0)),
+        seconds=13.4,
+        every=2,
+        cell=0.35,
+        most=15e6,
+        pools=[dict(box=((-114.0, -10.0, -38.0), (-26.0, 0.0, 38.0)))],
+        fastest=30.0,
+        torn=(0.5, 2.6),
+        quick=(1.0, 3.6),
+        beats=3.0,
+        halves=5.0,
+        deep=4,
+        rises=1.6,
+        hollows=1.0,
+        sheds=dict(near=2.0, low=-8.0, high=0.4, rate=2.4, lifts=90.0, steady=0.05),
+        # The sea falls in on the hole she leaves, and all the air she still held comes up in it.
+        wells=[
+            dict(
+                at=(-53.0, -2.0, 0.5),
+                round=6.0,
+                goes=24.0,
+                hard=14.0,
+                open=(9.9, 10.05, 10.5, 11.0),
+            ),
+            dict(at=(-61.0, -2.0, 0.0), round=15.0, goes=7.0, open=(10.2, 10.9, 12.4, 16.5)),
+            dict(
+                at=(-68.0, -2.0, 5.0),
+                round=4.5,
+                goes=17.0,
+                hard=12.0,
+                open=(10.7, 10.8, 11.1, 11.6),
+            ),
+            dict(
+                at=(-58.0, -2.0, -6.0),
+                round=4.5,
+                goes=19.0,
+                hard=12.0,
+                open=(11.4, 11.5, 11.8, 12.4),
+            ),
+        ],
+        grows=4.0,
+        told_to=24.0,
+        faces=12000,
+        frays=1.0,
+        highest=1.1,
+        stands=(0.5, 1.3),
+        lies=(0.04, 0.3),
+        drops_most=260,
+        froths=700,
+        froths_dense=230000,
+        froths_wide=0.45,
+        sprays=(40.0, 1200),
+        clots=(14.0, 420),
+    ),
+    # The sea through her side into the stokehold: thin through the seam, then the plate gives.
+    "boilers": dict(
+        shot="boilers",
+        starts=1.0,
+        waded=True,
+        within=((56.62, TANK_TOP, -5.0), (59.06, -14.2, 9.1)),
+        seconds=2.45,
+        cell=0.03,
+        most=18e6,
+        faces=20000,
+        open=("z-",),
+        solids=[
+            # The guard of the well in the plates, and the fire buckets' shelf.
+            ((56.74, TANK_TOP + 0.95, 0.97), (57.68, TANK_TOP + 1.03, 1.05)),
+            ((57.62, TANK_TOP, 0.96), (57.7, TANK_TOP + 1.03, 1.04)),
+            ((56.62, -17.25, 3.9), (56.9, -17.2, 4.7)),
+        ],
+        pools=[dict(box=((56.62, TANK_TOP, -5.0), (59.06, TANK_TOP + 0.05, 9.1)))],
+        mouths=[
+            # It spits aside first, at the wall and the boiler's front, and then all along.
+            *seam(57.0, 57.06, (0.0, 0.3, -8.6), 0.5),
+            *seam(57.06, 57.3, (-0.9, 0.9, -9.5), 0.0),
+            *seam(57.3, 57.6, (0.0, 0.2, -9.0), 0.38),
+            *seam(57.6, 57.84, (0.2, 0.8, -10.4), 0.2),
+            *seam(57.84, 58.2, (0.0, -0.3, -9.2), 0.46),
+            *seam(58.2, 58.38, (-0.3, 0.5, -10.2), 0.13),
+            *seam(58.38, 58.62, (0.0, 0.1, -9.4), 0.33),
+            *seam(58.62, 58.86, (0.6, -0.4, -9.4), 0.06),
+            *seam(58.86, 58.95, (0.0, 0.3, -9.0), 0.42),
+            dict(
+                box=((57.3, -17.3, 8.8), (57.55, -16.3, 9.08)),
+                goes=(0.9, 0.2, -8.6),
+                white=0.6,
+                rough=0.16,
+                open=[(0, False), (0.3, True), (1.35, False)],
+            ),
+            dict(
+                box=((57.25, -17.8, 8.75), (58.85, -16.3, 9.08)),
+                goes=(0.0, 0.2, -7.4),
+                white=0.5,
+                rough=0.1,
+                open=[(0, False), (1.35, True)],
+            ),
+        ],
+    ),
+}

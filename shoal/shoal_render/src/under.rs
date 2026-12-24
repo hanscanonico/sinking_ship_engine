@@ -19,6 +19,8 @@ pub struct Immersion {
     /// Lost a metre, and sent back, linear.
     pub absorb: Vec3,
     pub scatter: Vec3,
+    /// 0 to 1, her water inside only: how full of silt it hangs, and how little it stirs the view.
+    pub silt: f32,
 }
 
 #[repr(C)]
@@ -148,7 +150,7 @@ impl UnderGpu {
             absorb: water.absorb.extend(water.face).into(),
             scatter: water.scatter.extend(seconds).into(),
             waves: match water.lean {
-                Some(lean) => [lean.x, lean.y, 0.0, 0.0],
+                Some(lean) => [lean.x, lean.y, water.silt.clamp(0.0, 1.0), 0.0],
                 None => Vec3::from(PATCHES.map(|patch| 1.0 / patch))
                     .extend(1.0)
                     .into(),

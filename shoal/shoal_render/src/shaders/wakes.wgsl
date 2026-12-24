@@ -27,6 +27,7 @@ const SLAPS: f32 = 0.22;
 const SLAP_FOAM: f32 = 1.6;
 const PUSH_FOAM: f32 = 2.2;
 const PUSH_FULL: f32 = 0.06;
+const BOW_HEAPS: f32 = 2.6;
 // Seconds white water lasts, and the lace it leaves.
 const FOAM_WHITE: f32 = 2.6;
 const FOAM_LACE: f32 = 11.0;
@@ -173,14 +174,17 @@ fn advance(
     }
 
     if (hull_given()) {
-        let hull = off_hull(stood.xy);
+        let there = stood.xy + sea_contact.stream.xy;
+        let hull = off_hull(there);
         if (hull.x < 4.0) {
             // Her side throws the sea's chop back: it stands twice as high against her.
             let within = smoothstep(0.0, -0.3, hull.x) * smoothstep(-2.0 * WALL, -WALL, hull.x);
             h = mix(h, stood.z * THROWN_BACK, within);
             h *= mix(1.0, 0.8, smoothstep(-WALL, -3.0 * WALL, hull.x));
-            let v = hull_velocity(vec3<f32>(stood.x, sea_contact.sea.x, stood.y));
-            let push = max(-v.y, 0.0) + 0.5 * max(v.y, 0.0) + max(dot(v.xz, hull.yz), 0.0);
+            let at_her = vec3<f32>(there.x, sea_contact.sea.x, there.y);
+            let v = hull_velocity(at_her);
+            let meets = hull_meets(hull_local(at_her));
+            let push = max(-v.y, 0.0) + 0.5 * max(v.y, 0.0) + max(dot(v.xz, hull.yz), 0.0) + meets;
             let churn = 1.0 - exp(-push / PUSH_FULL);
             let close = exp(-max(hull.x, 0.0) * 1.4) * step(-0.6, hull.x);
             let slap = max(abs(h - here.x) / dt - SLAPS, 0.0);
@@ -189,6 +193,8 @@ fn advance(
             let wide = exp(-max(hull.x, 0.0) * mix(1.2, 0.45, churn)) * step(-0.6, hull.x);
             made += wide * churn * PUSH_FOAM * (0.4 + 1.2 * ragged);
             h += dt * push * close * (ragged - 0.5) * 3.0;
+            // Under way, her bow heaps the sea up along her.
+            h += dt * meets * close * BOW_HEAPS;
             flow += (hull.yz * (0.15 + 1.6 * churn) - flow) * wide * min(dt * 2.0, 1.0);
         }
     }

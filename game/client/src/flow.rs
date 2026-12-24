@@ -330,7 +330,7 @@ pub enum Effect {
     /// `OnlineSession::take_begun`.
     PlayOnline,
     /// In the menu's place until `StopMatch`.
-    PlayIntro(Film),
+    PlayIntro(Box<Film>),
     Quit,
 }
 
@@ -658,7 +658,7 @@ impl Flow {
     /// The film before the menu, which the end of it or any key comes to (ADR 0344).
     pub fn play_intro(&mut self, film: Film) -> Vec<Effect> {
         self.state = State::Intro;
-        vec![Effect::PlayIntro(film), Effect::GrabCursor(true)]
+        vec![Effect::PlayIntro(Box::new(film)), Effect::GrabCursor(true)]
     }
 
     /// Over the ships read already (`Flow::fleet`).

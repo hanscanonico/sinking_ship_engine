@@ -3,6 +3,10 @@
 struct SeaContact {
     // x mean level, y 1 while the sea is drawn, z significant height (m), w 1 while a hull given.
     sea: vec4<f32>,
+    // How far its water has gone by (xy, m) and how fast it goes (zw, m/s), world x and z.
+    stream: vec4<f32>,
+    // x metres aft of a hull's stem that another water has its foam.
+    told: vec4<f32>,
     // Per cascade: x 1 / its patch (m), y its texel (m).
     cascades: array<vec4<f32>, 3>,
     // To the hull's space: x along it, y up, z across.
@@ -49,7 +53,8 @@ fn hull_given() -> bool {
 }
 
 // Mip by `foot` (m); the water there came from a step back along the waves' sideways shift.
-fn sea_height_at(xz: vec2<f32>, foot: f32) -> f32 {
+fn sea_height_at(at: vec2<f32>, foot: f32) -> f32 {
+    let xz = at - sea_contact.stream.xy;
     var shift = vec2<f32>(0.0);
     for (var c = 0u; c < 3u; c = c + 1u) {
         let cas = sea_contact.cascades[c];
@@ -104,6 +109,15 @@ fn hull_section(x: f32) -> vec3<f32> {
         sea_contact.keel[j / 4u][j % 4u],
     );
     return mix(a, b, f);
+}
+
+// How fast the water going by runs into her side there (m/s): her bow's flare, none amidships.
+fn hull_meets(q: vec3<f32>) -> f32 {
+    let going = sea_contact.stream.zw;
+    if (dot(going, going) < 1e-4) { return 0.0; }
+    let flare = (hull_section(q.x + 3.0).x - hull_section(q.x - 3.0).x) / 6.0;
+    let out = normalize(vec3<f32>(-flare, 0.0, select(-1.0, 1.0, q.z >= 0.0)));
+    return max(-dot(going, hull_to_world_dir(out).xz), 0.0);
 }
 
 // m/s.

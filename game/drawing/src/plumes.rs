@@ -22,8 +22,12 @@ pub struct Plume {
 /// Seconds a puff lasts, and between two from one funnel.
 pub const LIFE: f32 = 8.0;
 const PITCH: f32 = 0.22;
+/// How much longer it is seen for each m/s she steams at, laid out behind her.
+const TRAILS: f32 = 0.09;
+/// Metres it climbs for each it is laid behind her.
+const LOFTS: f32 = 0.11;
 /// Metres a second the wind carries it at, once it has it.
-const DRIFT: f32 = 3.6;
+pub const DRIFT: f32 = 3.6;
 const CARRIED_IN: f32 = 1.4;
 const RISEN_IN: f32 = 2.4;
 const THICKEST: f32 = 0.62;
@@ -120,28 +124,32 @@ fn share(puff: i64, stream: u32) -> f32 {
 }
 
 impl Plume {
-    /// Its puffs in the air at `seconds`, from its `mouth` in the world; `strength` 0…1.
-    pub fn puffs(&self, mouth: Vec3, seconds: f32, strength: f32, out: &mut Vec<Sprite>) {
+    /// Its puffs from its `mouth` in the world; `past` is the wind her own way makes, m/s.
+    pub fn puffs(
+        &self,
+        mouth: Vec3,
+        past: Vec3,
+        (seconds, strength): (f32, f32),
+        out: &mut Vec<Sprite>,
+    ) {
         if strength <= 0.01 {
             return;
         }
         let latest = (seconds / PITCH).floor() as i64;
-        let blown = wind() * DRIFT;
+        let blown = wind() * DRIFT + past;
+        let life = LIFE * (1.0 + past.length() * TRAILS);
         let draught = 1.3 + 0.9 * self.radius;
-        // Oldest first, so what is nearest the mouth is drawn over it.
-        for puff in (latest - (LIFE / PITCH) as i64..=latest)
-            .rev()
-            .collect::<Vec<_>>()
-        {
+        for puff in latest - (life / PITCH) as i64..=latest {
             let age = seconds - puff as f32 * PITCH;
-            if !(0.0..LIFE).contains(&age) {
+            if !(0.0..life).contains(&age) {
                 continue;
             }
             let part = |stream: u32| share(puff, stream) * 2.0 - 1.0;
             let lively = 1.0 + 0.25 * part(1);
-            let rise = draught * lively * RISEN_IN * (1.0 - (-age / RISEN_IN).exp());
+            let rise = draught * lively * RISEN_IN * (1.0 - (-age / RISEN_IN).exp())
+                + LOFTS * past.length() * age;
             let strays = Vec3::new(part(2), 0.6 * part(3), part(4)) * self.radius.max(0.5);
-            let gone = age / LIFE;
+            let gone = age / life;
             let at = mouth
                 + Vec3::Y * rise
                 + blown * (1.0 + 0.07 * part(1)) * eased(age, CARRIED_IN)
@@ -208,7 +216,7 @@ mod tests {
     #[test]
     fn a_plume_rises_and_goes_down_the_wind_growing() {
         let mut puffs = Vec::new();
-        plume().puffs(Vec3::ZERO, 100.0, 1.0, &mut puffs);
+        plume().puffs(Vec3::ZERO, Vec3::ZERO, (100.0, 1.0), &mut puffs);
         assert!(puffs.len() > 20 && puffs.len() < 45, "{}", puffs.len());
         let far = |s: &Sprite| s.at.dot(wind());
         let (young, old) = puffs.iter().fold((&puffs[0], &puffs[0]), |(a, b), s| {
@@ -225,10 +233,22 @@ mod tests {
     }
 
     #[test]
+    fn at_her_full_way_it_is_laid_out_far_astern() {
+        let past = Vec3::NEG_X * 11.4;
+        let mut puffs = Vec::new();
+        plume().puffs(Vec3::ZERO, past, (100.0, 1.0), &mut puffs);
+        let oldest = puffs.first().expect("puffs in the air");
+        assert!(oldest.at.x < -100.0, "{}", oldest.at);
+        // One may drift past the next, never past the eighth after it.
+        let leads = |run: &[Sprite]| run[0].at.x < run[8].at.x;
+        assert!(puffs.windows(9).all(leads), "in their order astern");
+    }
+
+    #[test]
     fn a_puff_moves_smoothly_from_frame_to_frame() {
         let (mut then, mut now) = (Vec::new(), Vec::new());
-        plume().puffs(Vec3::ZERO, 50.0, 1.0, &mut then);
-        plume().puffs(Vec3::ZERO, 50.016, 1.0, &mut now);
+        plume().puffs(Vec3::ZERO, Vec3::ZERO, (50.0, 1.0), &mut then);
+        plume().puffs(Vec3::ZERO, Vec3::ZERO, (50.016, 1.0), &mut now);
         let moved = then
             .iter()
             .filter(|s| now.iter().any(|n| n.at.distance(s.at) < 0.15))
@@ -262,7 +282,7 @@ mod tests {
         draught.step(1.0, true, true);
         assert_eq!(draught.step(1.0, true, true), 0.0, "its funnel down");
         let mut puffs = Vec::new();
-        plume().puffs(Vec3::ZERO, 9.0, 0.0, &mut puffs);
+        plume().puffs(Vec3::ZERO, Vec3::ZERO, (9.0, 0.0), &mut puffs);
         assert!(puffs.is_empty());
     }
 }

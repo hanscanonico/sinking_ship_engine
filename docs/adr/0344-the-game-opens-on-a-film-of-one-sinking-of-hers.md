@@ -1,6 +1,6 @@
 # 0344 — The game opens on a film of one sinking of hers
 
-Status: accepted (2026-12-22); revises 0121
+Status: accepted (2026-12-22); revises 0121; revised by 0368, 0369, 0370, 0449
 
 Summary: The game opens on a film the engine plays, not a video: a reel of shots (`assets/film/intro.json`) over one sinking of the Titanic, each a staged match (`Order::Staged`) put at its moment with a cast that walks by input frames, made ahead of its cut; any key leaves it for the menu; its loading is its opening card; a recorded run keeps its sound (`sound.wav`)
 

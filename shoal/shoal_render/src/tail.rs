@@ -2,7 +2,9 @@
 
 use crate::debug_view::{DebugGpu, DebugView, Sources};
 use crate::frame::PostU;
+use crate::lens::LensGpu;
 use crate::local::LocalGpu;
+use crate::shutter::{self, ShutterGpu};
 use crate::targets::{BloomChain, Targets};
 use crate::{
     fullscreen_pipeline, post, sampler_entry, storage_entry, taa, texture_entry, uniform_entry,
@@ -249,6 +251,27 @@ impl Renderer {
             self.taa
                 .write(&self.ctx.queue, taa_frame, &self.post_fx, self.scene);
             self.taa.encode(enc, &self.targets.hdr_view, &self.timer);
+            if self.post_fx.motion_blur > 0.0 {
+                let (device, targets) = (&self.ctx.device, &self.targets);
+                let over = shutter::Over {
+                    device,
+                    taa: self.taa.params(),
+                    inputs: Self::taa_inputs(targets, &self.linear_clamp, &self.exposure_gpu),
+                    targets,
+                    scene: self.scene,
+                };
+                self.shutter_gpu
+                    .get_or_insert_with(|| ShutterGpu::new(device))
+                    .encode(enc, &over, &self.timer);
+            }
+        }
+        if let Some(lens) = &self.post_fx.lens {
+            let (device, targets) = (&self.ctx.device, &self.targets);
+            let gpu = self.lens_gpu.get_or_insert_with(|| {
+                LensGpu::new(device, targets, &self.linear_clamp, self.scene)
+            });
+            let looks = (lens, taa_frame.near);
+            gpu.encode(&self.ctx.queue, enc, targets, looks, &self.timer);
         }
         self.exposure_gpu
             .meter(&self.ctx.queue, enc, &self.exposure, dt, &self.timer);

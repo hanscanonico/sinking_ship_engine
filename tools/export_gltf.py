@@ -23,7 +23,7 @@ A figure (a rigged MakeHuman person, the Unity repo's tools/figures) - the armat
 every mesh under it (the LOD1 meshes too, each its own node, and the face's shape keys as morph
 targets), skinned with up to 4 joints a vertex as Unity's import took them, at rest in its
 T-pose, looking along glTF's +Z; and the 14 moves the game plays (FigureMove,
-FigureAuthoring.Clips), each an animation named for its move: the person's own keyed takes, and
+FigureAuthoring.Clips) and the film's 15, each an animation named for its move: the person's own keyed takes, and
 for the rest the Quaternius Universal Animation Library's, retargeted onto this figure's rig
 here (Unity did it at run time through its humanoid rig).
 
@@ -78,6 +78,61 @@ MOVES = [
     ("Climb", None),
     ("Tread", "Swim_Idle_Loop"),
     ("Swim", "Swim_Fwd_Loop"),
+    # The film's alone (ADR 0369): the library's, then the person's own (tools/figures/film_moves.py).
+    ("Talk", "Idle_Talking_Loop"),
+    ("Formal", "Walk_Formal_Loop"),
+    ("Sit", "Sitting_Idle_Loop"),
+    ("SitTalk", "Sitting_Talking_Loop"),
+    ("Sprint", "Sprint_Loop"),
+    ("Crouch", "Crouch_Idle_Loop"),
+    ("Peer", None),
+    ("Ring", None),
+    ("Shout", None),
+    ("Point", None),
+    ("Steer", None),
+    ("Shield", None),
+    ("Cling", None),
+    ("Shovel", None),
+    ("Fiddle", None),
+    ("Cello", None),
+    ("Wade", None),
+    ("Hasten", None),
+    ("Flee", None),
+    ("Scramble", None),
+    ("Hold", None),
+    ("Clasp", None),
+    ("Huddle", None),
+    ("Lend", None),
+    ("Give", None),
+    ("LetGo", None),
+    ("Cower", None),
+    ("Watch", None),
+    ("Hang", None),
+    ("Dangle", None),
+    ("Topple", "Death01"),
+    ("Kneel", "Fixing_Kneeling"),
+    ("Lantern", "Idle_Torch_Loop"),
+    # Done once (tools/figures/film_acts.py).
+    ("Hails", None),
+    ("Pins", None),
+    ("Proud", None),
+    ("Hauls", None),
+    ("Hauled", None),
+    ("InTheBoat", None),
+    ("OverTheRail", None),
+    ("Bereft", None),
+    ("Keeps", None),
+    ("Flinches", None),
+    ("Orders", None),
+    ("Beckons", None),
+    ("Rises", None),
+    ("Bows", None),
+    ("Lays", None),
+    ("Rows", None),
+    ("HandFlat", None),
+    ("HandWraps", None),
+    ("HandFist", None),
+    ("HandPinches", None),
 ]
 
 
@@ -754,6 +809,9 @@ def load_library(path):
     return rig, objects, actions
 
 
+KNOT_HIDDEN = "PompadourCapped"  # worn up, its knot all under the hat
+
+
 def wind_bun(mesh):
     """A bun's ball laid in hair with no gap, its strands wound round it (ADR 0211): its triangles."""
     slot = mesh.materials.find(gltf_art.BUN_MATERIAL)
@@ -809,7 +867,8 @@ def prepare_figure(args):
             obj.data = obj.data.copy()
         obj.data.name = obj.name
         triangulate(obj.data)
-        if gltf_art.BUN_MATERIAL in obj.data.materials and not wind_bun(obj.data):
+        up = gltf_art.BUN_MATERIAL in obj.data.materials and obj.name != KNOT_HIDDEN
+        if up and not wind_bun(obj.data):
             raise RuntimeError("%s has hair worn up and no bun found to wind" % obj.name)
 
     own = {action.name: action for action in bpy.data.actions}
@@ -973,6 +1032,8 @@ def main():
         "exporter": "tools/export_gltf.py (Blender %s)" % bpy.app.version_string,
         "units": "metres, +Y up",
     }
+    if figure:
+        binary = gltf_art.slim(doc, binary)
     gltf_art.write_glb(args.out, doc, binary)
     summary = gltf_art.stats(doc)
     print(

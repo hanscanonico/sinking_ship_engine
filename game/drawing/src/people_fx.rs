@@ -92,7 +92,7 @@ pub(crate) const BREATH_INSIDE: f32 = 0.1;
 
 /// The mouth's offset from the head bone, turned with the head.
 pub(crate) const MOUTH_AHEAD: f32 = 0.11;
-pub(crate) const MOUTH_UP: f32 = 0.04;
+pub(crate) const MOUTH_UP: f32 = -0.03;
 
 /// How cold it is inside her, of the open air's 1.
 pub(crate) const INSIDE_CHILL: f32 = 0.5;

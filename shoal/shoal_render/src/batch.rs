@@ -52,6 +52,8 @@ pub(crate) struct Prepared {
     pub(crate) clear: Vec<Batch>,
     /// Some of them is water, which reads the scene behind it (the colour copy).
     pub(crate) refracts: bool,
+    /// Someone's hair has edges to blend (`Shading::fringed`).
+    pub(crate) fringed: bool,
 }
 
 pub(crate) struct SkinBatch {
@@ -185,9 +187,13 @@ impl Seen {
 pub(crate) struct Scratch {
     pub(crate) seen: Vec<Seen>,
     pub(crate) masks: Vec<u8>,
-    /// By place in the batch order; last frame's are the motion's when the list is the same.
+    /// By place in the batch order; last frame's are the motion's.
     pub(crate) models: Vec<[[f32; 4]; 4]>,
     pub(crate) last_models: Vec<[[f32; 4]; 4]>,
+    /// By place too, each one's pair, and where it was in last frame's order (`motion`).
+    pub(crate) names: Vec<u32>,
+    pub(crate) last_names: Vec<u32>,
+    pub(crate) before: Vec<u32>,
     /// The camera's pass and each cascade's: their places and batches.
     pub(crate) passes: Vec<(Vec<u32>, Vec<Batch>)>,
     pub(crate) casters: Vec<u32>,

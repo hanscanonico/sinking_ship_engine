@@ -7,7 +7,7 @@
 #import plating
 #import shadows
 
-// `ice_carving::CARRIER` in tangent w, ±1 crease to edge; pbr.wgsl scales the bitangent by w.
+// `ice_carving::CARRIER` in tangent w, ±1 crease to edge; its sign the bitangent's way, as ever.
 const ICE_CARRIER: f32 = 2.0;
 // Per metre, red first: cyan through a thin edge, blue through a thick one.
 const ICE_EXTINCTION: vec3<f32> = vec3<f32>(1.6, 0.42, 0.22);
@@ -53,12 +53,66 @@ fn ice_noise(p: vec2<f32>) -> vec3<f32> {
     return vec3<f32>(value, ds * vec2<f32>(b - a + k * s.y, d - a + k * s.x));
 }
 
-// Ice when `mat.plate.x` is negative, else plating.
-fn detail_at(uv: vec2<f32>, world: vec3<f32>, normal: vec3<f32>, carrier: f32) -> Plated {
+fn is_ice() -> bool {
+    return mat.plate.x < 0.0;
+}
+
+// The bitangent's way from tangent w.
+fn handed(w: f32) -> f32 {
+    return select(w, sign(w), is_ice());
+}
+
+// `Ice::ACROSS` and `Ice::SIDES`, which tell a corner where its other side's picture is.
+const ICE_ACROSS: f32 = 128.0;
+const ICE_SIDES: f32 = 8.0;
+
+// Laid from one side alone, a picture is cut off sharp where the ice turns to the next.
+struct OtherSide {
+    uv: vec2<f32>,
+    dx: vec2<f32>,
+    dy: vec2<f32>,
+    // The ways its picture's right and its head lie in the world.
+    right: vec3<f32>,
+    up: vec3<f32>,
+    share: f32,
+};
+
+// Needs uniform control flow (screen-space derivatives).
+fn other_side(own: vec2<f32>, uv1: vec2<f32>, w: f32, world: vec3<f32>, n: vec3<f32>) -> OtherSide {
+    let lies = u32(abs(w) / ICE_SIDES);
+    let third = (uv1.x - 0.5) * ICE_ACROSS * mat.uv_xform.x;
+    var o: OtherSide;
+    o.uv = vec2<f32>(third, own.y);
+    if (lies == 2u) { o.uv = vec2<f32>(third, own.x); }
+    if (lies == 3u) { o.uv = vec2<f32>(own.x, third); }
+    if (lies == 4u) { o.uv = vec2<f32>(own.y, third); }
+    o.dx = dpdx(o.uv);
+    o.dy = dpdy(o.uv);
+    let ahead = dpdx(world);
+    let down = dpdy(world);
+    // The face's own frame (Schüler), the way round the screen has it.
+    let turned = sign(dot(n, cross(ahead, down)));
+    let across = cross(down, n) * turned;
+    let along = cross(n, ahead) * turned;
+    o.right = normalize(across * o.dx.x + along * o.dy.x + vec3<f32>(1e-9, 0.0, 0.0));
+    o.up = -normalize(across * o.dx.y + along * o.dy.y + vec3<f32>(1e-9, 0.0, 0.0));
+    o.share = select(0.0, uv1.y, lies > 0u);
+    return o;
+}
+
+// `nxy` along `t` and `b`, with the other side's normals leant in by its share.
+fn other_leans(o: OtherSide, nxy: vec2<f32>, t: vec3<f32>, b: vec3<f32>) -> vec2<f32> {
+    let there = textureSampleGrad(t_normal, s_mat, o.uv, o.dx, o.dy).xy * 2.0 - 1.0;
+    let leant = o.right * there.x + o.up * there.y;
+    return mix(nxy, vec2<f32>(dot(leant, t), dot(leant, b)), o.share);
+}
+
+// `other`: the share of its other side's picture, 0 where it has none.
+fn detail_at(uv: vec2<f32>, world: vec3<f32>, normal: vec3<f32>, carrier: f32, other: f32) -> Plated {
     // Derivatives before any branch.
     let fw = fwidth(uv);
-    if (mat.plate.x < 0.0) {
-        return ice_at(uv, fw, world, normal, carrier);
+    if (is_ice()) {
+        return ice_at(uv, fw, world, normal, carrier, other);
     }
     return plating_at(uv, normal, carrier);
 }
@@ -113,7 +167,7 @@ fn ice_glint(p: vec2<f32>, foot: f32, cell: f32, n: vec3<f32>, t: vec3<f32>, b: 
     return caught * disc * fade;
 }
 
-fn ice_at(uv: vec2<f32>, fw: vec2<f32>, world: vec3<f32>, n: vec3<f32>, carrier: f32) -> Plated {
+fn ice_at(uv: vec2<f32>, fw: vec2<f32>, world: vec3<f32>, n: vec3<f32>, carrier: f32, other: f32) -> Plated {
     var o = plated_none();
     let grain = max(-mat.plate.x, 1e-4);
     let relief = mat.plate.y;
@@ -129,11 +183,13 @@ fn ice_at(uv: vec2<f32>, fw: vec2<f32>, world: vec3<f32>, n: vec3<f32>, carrier:
     // Metres a pixel spans.
     let foot = max(max(fw.x / scale.x, fw.y / scale.y), 1e-6);
 
-    let c = clamp(carrier - ICE_CARRIER, -1.0, 1.0);
+    // Its own noise breaks off where the sides meet: it is let go there.
+    let settled = 1.0 - 2.0 * min(other, 0.5);
+    let c = clamp(abs(carrier) % ICE_SIDES - ICE_CARRIER, -1.0, 1.0);
     let crease = smoothstep(0.05, 0.8, -c);
     let edge = smoothstep(0.05, 0.8, c);
     let snow = snowy * smoothstep(0.3, 0.8, n.y) * (1.0 - 0.7 * crease);
-    let rag = plate_noise(p * 0.8) - 0.5;
+    let rag = (plate_noise(p * 0.8) - 0.5) * settled;
     let wet = 1.0 - smoothstep(0.35 * band, band, world.y + 0.4 * band * rag);
 
     // Grain at three sizes, each faded as a pixel outgrows it; a·s·noise(p / s) leans by a·noise'.
@@ -143,12 +199,12 @@ fn ice_at(uv: vec2<f32>, fw: vec2<f32>, world: vec3<f32>, n: vec3<f32>, carrier:
     let k0 = 1.0 - smoothstep(1.5 * grain, 6.0 * grain, foot);
     let k1 = 1.0 - smoothstep(0.25 * grain, grain, foot);
     let k2 = 1.0 - smoothstep(0.1 * grain, 0.4 * grain, foot);
-    let ruffle = relief * (1.0 - wet) * mix(0.35, 1.0, snow);
+    let ruffle = relief * (1.0 - wet) * mix(0.35, 1.0, snow) * settled;
     let slope = ruffle * (0.2 * k0 * g0.yz + 0.15 * k1 * g1.yz + 0.12 * k2 * g2.yz);
-    o.slope = vec2<f32>(slope.x, slope.y / max(abs(carrier), 1e-3));
+    o.slope = slope;
 
-    let speck = mix(0.5, g1.x, k1);
-    let streak = plate_noise(p * vec2<f32>(0.35, 1.6));
+    let speck = mix(0.5, g1.x, k1 * settled);
+    let streak = mix(0.5, plate_noise(p * vec2<f32>(0.35, 1.6)), settled);
     let snow_col = mat.base_color.rgb * (1.0 + 0.1 * (speck - 0.5));
     let bare_col = mix(mat.base_color.rgb, ICE_BARE * (0.9 + 0.2 * streak), glaze);
     var albedo = mix(bare_col, snow_col, snow);

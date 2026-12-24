@@ -7,7 +7,7 @@ struct Taa {
     jitter: vec4<f32>,      // xy jitter (px, y down), z still sample+1 (0 live), w 1 = no history
     screen: vec4<f32>,      // w, h, 1/w, 1/h
     blend: vec4<f32>,       // x history kept, y a sea pixel's, z reactive drop, w a moving pixel's
-    finish: vec4<f32>,      // x sharpen, y blur shutter, z focus (m, 0 off), w most blur (px)
+    finish: vec4<f32>,      // x sharpen, y the shutter's share, z its tile's side, w its longest streak (px)
     flags: vec4<f32>,       // x sea on, y clip sigma, z least-history motion (px), w near plane (m)
 };
 

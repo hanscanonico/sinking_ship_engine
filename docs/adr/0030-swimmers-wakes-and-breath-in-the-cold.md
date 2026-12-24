@@ -1,6 +1,6 @@
 # 0030 — Swimmers' wakes, their strokes' spray, and breath in the cold
 
-Status: accepted (2026-12-06); revised by 0167
+Status: accepted (2026-12-06); revised by 0167, 0431
 
 Summary: Swimmers' wakes, their strokes' spray, and breath in the cold
 

@@ -55,10 +55,7 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
   `python tools/trailer.py scripts/trailers/NAME.json` cuts a trailer from the shots (Pillow,
   ffmpeg from imageio-ffmpeg); the shots' scripts are beside it (`epic/shoot.sh` films the
   trailer's).
-- The intro (ADR 0344): `last_one_dry --intro --drive "rec intro; wait 75; quit" --record DIR --draft`
-  films it from its card to the menu; without `--record`, `--intro` opens a playtest on it. Its
-  shots are `assets/film/intro.json`, read at each start: change one and film again, no build.
-  Any key leaves it (`key space`).
+- The intro film, whole or a shot at a time: `docs/tools/film.md`.
 - Read the log with `python tools/log.py [--log FILE]`: a summary (kinds, banners, body, results,
   slow frames, shots, problems); `--kind feed,banner --seat N --from 1:30 --to 2:00 --grep TEXT`
   list records, `--fields a,b`, `--json`, `--limit N` (50; `--last` the latest).

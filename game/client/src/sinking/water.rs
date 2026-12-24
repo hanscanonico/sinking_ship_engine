@@ -4,7 +4,7 @@ use super::plan::{SinkingPlan, WaterOf};
 use super::water_look::*;
 use crate::match_loop::Seen;
 use drawing::burst_look::BurstLook;
-use drawing::flood_field::{FloodField, Flooding, Wader};
+use drawing::flood_field::{FloodField, Flooding, Head, Wader};
 use drawing::flood_mesh::{self, FloodMesh, FloodMesher, WetDecks};
 use drawing::flood_ripples;
 use drawing::flood_soundings::Soundings;
@@ -15,7 +15,7 @@ use drawing::pocket_plan::PocketPlan;
 use drawing::pour_body::Body;
 use drawing::pour_plan::PourPlan;
 use drawing::pour_spray::{self, Foot, PourSpray, Stream};
-use drawing::water_flow::WaterFlow;
+use drawing::water_flow::{Landing, WaterFlow};
 use glam::{Mat4, Vec2, Vec3};
 use shoal_render::{
     lumens_to_candela, ripple_column, DrawItem, LightKind, LocalLight, MaterialHandle, MeshData,
@@ -86,6 +86,99 @@ struct PieceJob {
     /// The eye in the piece's ship space.
     seen: sim::Vec3,
     waders: Vec<Wader>,
+    /// Over those of its own pours.
+    landings: Vec<Landing>,
+    heads: Vec<Head>,
+    pours: Vec<Body>,
+}
+
+/// What a film says of her water, over the match's own (ADR 0369); ship space.
+#[derive(Clone, Debug, Default)]
+pub struct Told {
+    pub stands: Vec<Stands>,
+    /// Where water falls, how much (m³/s) and how fast (m/s).
+    pub falls: Vec<(sim::Vec3, f64, f64)>,
+    pub waders: Vec<Wader>,
+    pub heads: Vec<Head>,
+    pub pours: Vec<Pour>,
+}
+
+/// Water thrown in through a hole in her.
+#[derive(Clone, Copy, Debug)]
+pub struct Pour {
+    pub mouth: sim::Vec3,
+    /// Into her.
+    pub forward: sim::Vec3,
+    pub width: f64,
+    pub deep: f64,
+    /// Metres it carries by when it has fallen to the floor.
+    pub thrown: f64,
+    /// Seconds since it burst in.
+    pub since: f64,
+}
+
+/// A film's pours' openings, and under: a room's needles are over it.
+const TOLD: i32 = -100;
+
+/// The cells reaching into a box, their water's face through a point.
+#[derive(Clone, Copy, Debug)]
+pub struct Stands {
+    /// Its lowest corner and its highest.
+    pub within: [sim::Vec3; 2],
+    pub face: sim::Vec3,
+}
+
+impl Stands {
+    fn holds(&self, (low, high): (sim::Vec3, sim::Vec3)) -> bool {
+        let [from, to] = self.within;
+        (low.x < to.x && high.x > from.x)
+            && (low.y < to.y && high.y > from.y)
+            && (low.z < to.z && high.z > from.z)
+    }
+}
+
+fn within_cell(at: sim::Vec3, (low, high): &(sim::Vec3, sim::Vec3)) -> bool {
+    (low.x..=high.x).contains(&at.x)
+        && (low.y - 0.5..=high.y).contains(&at.y)
+        && (low.z..=high.z).contains(&at.z)
+}
+
+impl Told {
+    /// Its pours into a piece's cells, each cut to its own.
+    fn pours(&self, cells: &[(sim::Vec3, sim::Vec3)]) -> Vec<Body> {
+        let body = |(pour, opening): (&Pour, i32)| {
+            let out = pour.mouth + pour.forward * 0.3;
+            let &(low, high) = cells.iter().find(|cell| within_cell(out, cell))?;
+            Some(Body {
+                opening,
+                mouth: pour.mouth,
+                up: sim::Vec3::UP,
+                forward: pour.forward,
+                width: pour.width,
+                deep: pour.deep,
+                tall: (pour.mouth.y - low.y).max(0.05),
+                thrown: pour.thrown,
+                lands: 1.0,
+                room: sim::aabb::Aabb::new(low, high - low),
+                clock: pour.since as f32,
+            })
+        };
+        let openings = (0..).map(|at| TOLD - at);
+        self.pours.iter().zip(openings).filter_map(body).collect()
+    }
+
+    fn landings(&self, cells: &[(sim::Vec3, sim::Vec3)]) -> Vec<Landing> {
+        let landing = |&(at, flow, speed): &(sim::Vec3, f64, f64)| {
+            let cell = cells.iter().position(|cell| within_cell(at, cell))? as i32;
+            Some(Landing {
+                cell,
+                at,
+                flow,
+                speed,
+            })
+        };
+        self.falls.iter().filter_map(landing).collect()
+    }
 }
 
 struct Job {
@@ -188,8 +281,9 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
             piece.rise,
             job.poured,
         );
+        let landings = [&water.pours.pours().landings[..], &piece.landings].concat();
         if let Some(flow) = water.water.flow_mut() {
-            flow.under(Arc::clone(&piece.now), &water.pours.pours().landings);
+            flow.under(Arc::clone(&piece.now), &landings);
         }
         if let Some(flood) = &mut water.flood {
             flood.show(&Flooding {
@@ -200,7 +294,8 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
                 seconds: job.seconds,
                 eye: piece.seen,
                 waders: &piece.waders,
-                landings: &water.pours.pours().landings,
+                landings: &landings,
+                heads: &piece.heads,
             });
             let cells = 0..piece.levels.len();
             water
@@ -225,7 +320,7 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
         let mut poured = water.pours.pours().clone();
         let straining = water.bursts.iter();
         let needles = straining.flat_map(|look| look.needles(job.seconds));
-        poured.bodies.extend(needles);
+        poured.bodies.extend(needles.chain(piece.pours));
         let mut stepped = (Vec::new(), Vec::new());
         if let Some(flood) = &water.flood {
             let look_of = |cell: usize| {
@@ -269,6 +364,9 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
             for body in burst.filter(|_| since > 0.0) {
                 body.run_for(since);
             }
+        }
+        for body in poured.bodies.iter_mut().filter(|body| body.opening <= TOLD) {
+            body.run_for(f64::from(body.clock));
         }
         meshes.feet = pour_spray::feet(&poured);
         meshes.streams = pour_spray::streams(&poured);
@@ -316,6 +414,9 @@ pub struct SinkingWater {
     flooding: bool,
     /// Each frame waits for its own build.
     pub framed: bool,
+    /// Per piece, its cells' lowest and highest corners.
+    cells: Vec<Vec<(sim::Vec3, sim::Vec3)>>,
+    pub told: Option<Told>,
 }
 
 impl SinkingWater {
@@ -339,8 +440,14 @@ impl SinkingWater {
         } else {
             Builder::aside(pieces, plan.waters.clone())
         };
+        let cells = plan.waters.iter().map(|of| {
+            let structure = of.as_ref().and_then(|of| of.layout.structure.as_ref());
+            let cells = structure.map_or(&[][..], |structure| &structure.cells);
+            cells.iter().map(|cell| (cell.low, cell.high)).collect()
+        });
         SinkingWater {
             builder: Some(builder),
+            cells: cells.collect(),
             has,
             meshes,
             spray: Some((PourSpray::new(0x5EA), FloodSpray::new(0xF10))),
@@ -390,7 +497,7 @@ impl SinkingWater {
             if piece_now.levels.is_empty() {
                 continue;
             }
-            let levels: Vec<f64> = piece_now
+            let mut levels: Vec<f64> = piece_now
                 .levels
                 .iter()
                 .enumerate()
@@ -400,16 +507,34 @@ impl SinkingWater {
                 })
                 .collect();
             let to_ship = matrix.inverse();
+            let up = sim_of(to_ship.transform_vector3(Vec3::Y).normalize_or(Vec3::Y));
+            let rise = matrix.w_axis.y as f64;
+            let mut waders = waders(then, now, alpha, piece);
+            let (mut landings, mut heads, mut pours) = (Vec::new(), Vec::new(), Vec::new());
+            if let Some(told) = &self.told {
+                pours = told.pours(&self.cells[index]);
+                heads.clone_from(&told.heads);
+                let cells = &self.cells[index];
+                for (level, &cell) in levels.iter_mut().zip(cells) {
+                    let says = told.stands.iter().rfind(|stands| stands.holds(cell));
+                    *level = says.map_or(*level, |stands| up.dot(stands.face) + rise);
+                }
+                waders.extend(&told.waders);
+                landings = told.landings(cells);
+            }
             job.pieces.push(PieceJob {
                 index,
                 levels,
-                up: sim_of(to_ship.transform_vector3(Vec3::Y).normalize_or(Vec3::Y)),
-                rise: matrix.w_axis.y as f64,
+                up,
+                rise,
                 then: piece_then,
                 now: piece_now,
                 alpha,
                 seen: sim_of(to_ship.transform_point3(eye)),
-                waders: waders(then, now, alpha, piece),
+                waders,
+                landings,
+                heads,
+                pours,
             });
             self.drawn.push((index, matrix));
         }
@@ -526,8 +651,8 @@ impl SinkingWater {
 }
 
 /// Metres; a body's legs.
-const WADER_RADIUS: f64 = 0.4;
-const WADER_HEIGHT: f64 = 1.8;
+pub const WADER_RADIUS: f64 = 0.4;
+pub const WADER_HEIGHT: f64 = 1.8;
 
 /// The seats on a piece as they move between two ticks.
 fn waders(then: &Seen, now: &Seen, alpha: f64, piece: i32) -> Vec<Wader> {

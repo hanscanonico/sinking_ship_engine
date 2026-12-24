@@ -3,7 +3,7 @@
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
-use crate::lighting::{smoothstep, Lighting};
+use crate::lighting::{smoothstep, Aurora, Lighting};
 
 /// Hillaire's Earth by default (his paper's table 1); scattering and absorption per km.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -226,11 +226,11 @@ pub(crate) struct AirU {
     pub sun: [f32; 4],
     /// xyz toward the sun, w its disc's angular radius.
     pub sun_dir: [f32; 4],
-    /// Eye height (km), sky intensity, stars (0 by day), -.
+    /// Eye height (km), sky intensity, stars (0 by day), 1 for a film's.
     pub eye: [f32; 4],
     /// xyz toward the moon, w its light when full (lux).
     pub moon: [f32; 4],
-    /// Moon angular radius, -, -, -.
+    /// Moon angular radius, the aurora's light and radians round to it from +X, -.
     pub moon_look: [f32; 4],
     /// Fog near, fog far, aerial perspective far (m), fog slices.
     pub volume: [f32; 4],
@@ -285,10 +285,15 @@ pub(crate) fn air_uniform(light: &Lighting, eye_height: f32) -> AirU {
             eye_height.clamp(0.001, 2000.0) * 0.001,
             light.sky_intensity,
             stars,
-            0.0,
+            light.stars_filmed.clamp(0.0, 1.0),
         ],
         moon: moon.extend(light.moon_lux.max(0.0)).into(),
-        moon_look: [MOON_RADIUS, 0.0, 0.0, 0.0],
+        moon_look: match light.aurora {
+            Some(Aurora { toward, light }) => {
+                [MOON_RADIUS, light.max(0.0), toward.z.atan2(toward.x), 0.0]
+            }
+            None => [MOON_RADIUS, 0.0, 0.0, 0.0],
+        },
         volume: [FOG_NEAR, FOG_FAR, AERIAL_FAR, FOG_SIZE.2 as f32],
         fog_light: [FOG_PHASE_G, FOG_ALBEDO, FOG_SUN_GAIN, FOG_LAMP_GAIN],
         glow_from,
@@ -1040,6 +1045,17 @@ mod tests {
         let h = air_uniform(&hazy, 12.0);
         assert!((h.mie[0] - 2.0 * Atmosphere::EARTH.mie_scattering).abs() < 1e-9);
         assert_eq!(h.rayleigh, u.rayleigh);
+        assert_eq!(u.moon_look, [MOON_RADIUS, 0.0, 0.0, 0.0], "no aurora");
+        let mut lit = hazy;
+        lit.aurora = Some(Aurora {
+            toward: Vec3::new(0.0, 0.3, 2.0),
+            light: 0.5,
+        });
+        let round = std::f32::consts::FRAC_PI_2;
+        assert_eq!(
+            air_uniform(&lit, 12.0).moon_look,
+            [MOON_RADIUS, 0.5, round, 0.0]
+        );
     }
 
     #[test]

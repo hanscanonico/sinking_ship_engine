@@ -94,7 +94,7 @@ pub(crate) fn picture() -> Vec<[u8; 2]> {
 }
 
 /// Each level half the last, its texels' means, down to one.
-fn levels(picture: Vec<[u8; 2]>) -> Vec<Vec<u8>> {
+fn levels<const N: usize>(picture: Vec<[u8; N]>) -> Vec<Vec<u8>> {
     let mut levels = vec![picture];
     let mut side = SIZE;
     while side > 1 {
@@ -105,7 +105,7 @@ fn levels(picture: Vec<[u8; 2]>) -> Vec<Vec<u8>> {
             ((at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1) + 2) / 4) as u8
         };
         let next = (0..half * half)
-            .map(|k| [mean(k % half, k / half, 0), mean(k % half, k / half, 1)])
+            .map(|k| std::array::from_fn(|c| mean(k % half, k / half, c)))
             .collect();
         levels.push(next);
         side = half;
@@ -113,14 +113,19 @@ fn levels(picture: Vec<[u8; 2]>) -> Vec<Vec<u8>> {
     levels.into_iter().map(|l| l.concat()).collect()
 }
 
-pub(crate) fn texture(
+/// Of two bytes a texel, or of four.
+pub(crate) fn texture<const N: usize>(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     label: &str,
-    picture: Vec<[u8; 2]>,
+    picture: Vec<[u8; N]>,
 ) -> wgpu::TextureView {
     use wgpu::util::DeviceExt;
     let levels = levels(picture);
+    let format = match N {
+        2 => wgpu::TextureFormat::Rg8Unorm,
+        _ => wgpu::TextureFormat::Rgba8Unorm,
+    };
     device
         .create_texture_with_data(
             queue,
@@ -134,7 +139,7 @@ pub(crate) fn texture(
                 mip_level_count: levels.len() as u32,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rg8Unorm,
+                format,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
                 texture_binding_view_dimension: None,

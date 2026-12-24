@@ -1,6 +1,7 @@
 //! The seats as people (C5's SeatFigures). Braces ADR 0032, shading ADR 0039, wakes ADR 0030.
 
 use crate::arms::Arms;
+use crate::extras::{self, Acted, Extras};
 use crate::figure_shading;
 use crate::match_loop::{Between, Seen};
 use crate::sinking::water_look::crown_look;
@@ -42,7 +43,8 @@ use sim::ship_pose::ShipPose;
 use sim::snapshot_field::{field, Snapshot};
 use sim::surfaces::Surfaces;
 use std::collections::HashMap;
-use std::sync::{Arc, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// Metres over the feet, for a figure whose file has no neck.
 const COLLAR: f32 = 1.45;
@@ -217,16 +219,24 @@ fn figure_library() -> FigureLibrary {
         .0
 }
 
+static FIGURES: Mutex<Option<Arc<Vec<Figure>>>> = Mutex::new(None);
+/// Whether a film may yet play: what only its people wear is kept that long.
+static FILM_AHEAD: AtomicBool = AtomicBool::new(true);
+
 /// Once for the process, every match's people made of them; textures not kept.
 pub fn readied_figures() -> Arc<Vec<Figure>> {
-    static FIGURES: OnceLock<Arc<Vec<Figure>>> = OnceLock::new();
-    Arc::clone(FIGURES.get_or_init(|| {
+    let mut held = FIGURES.lock().unwrap_or_else(PoisonError::into_inner);
+    Arc::clone(held.get_or_insert_with(|| {
         let made = std::time::Instant::now();
         let mut figures: Vec<Figure> = figure_library()
             .figures
             .into_iter()
             .map(|baked| baked.figure)
             .collect();
+        let read = made.elapsed();
+        if !FILM_AHEAD.load(Ordering::Relaxed) {
+            shed(&mut figures);
+        }
         std::thread::scope(|scope| {
             for figure in &mut figures {
                 scope.spawn(|| {
@@ -235,12 +245,35 @@ pub fn readied_figures() -> Arc<Vec<Figure>> {
             }
         });
         log::info!(
-            "the people's {} figures read and readied in {:?}",
+            "the people's {} figures read in {read:?}, and readied in {:?}",
             figures.len(),
-            made.elapsed()
+            made.elapsed() - read
         );
         Arc::new(figures)
     }))
+}
+
+/// `readied_figures` from now on, for matches alone.
+fn shed_figures() -> Arc<Vec<Figure>> {
+    FILM_AHEAD.store(false, Ordering::Relaxed);
+    let mut figures = readied_figures();
+    let mut held = FIGURES.lock().unwrap_or_else(PoisonError::into_inner);
+    // Let go first, or they are copied whole to be emptied.
+    *held = None;
+    let own: &mut Vec<Figure> = Arc::make_mut(&mut figures);
+    shed(own);
+    *held = Some(Arc::clone(&figures));
+    figures
+}
+
+/// Emptied, not taken out: the parts on the GPU are told by their place.
+fn shed(figures: &mut [Figure]) {
+    let parts = figures.iter_mut().flat_map(|figure| &mut figure.parts);
+    for part in parts.filter(|part| figure_look::filmed_only(&part.name)) {
+        part.vertices = Vec::new();
+        part.indices = Vec::new();
+        part.morphs = Vec::new();
+    }
 }
 
 fn ready_figure(figure: &mut Figure) {
@@ -267,7 +300,8 @@ pub fn readied_unbound() -> Vec<Figure> {
 }
 
 /// Begun ahead of the first match's `People::new`, which waits for what is left.
-pub fn ready_figures_ahead() {
+pub fn ready_figures_ahead(film: bool) {
+    FILM_AHEAD.store(film, Ordering::Relaxed);
     let spawned = std::thread::Builder::new()
         .name("the people's figures".into())
         .spawn(|| drop(readied_figures()));
@@ -343,10 +377,16 @@ pub struct Bones {
     neck: Option<usize>,
     head: Option<usize>,
     arms: [Option<usize>; 2],
+    forearms: [Option<usize>; 2],
     legs: [Option<usize>; 2],
     shins: [Option<usize>; 2],
     feet: [Option<usize>; 2],
     hands: [Option<usize>; 2],
+    /// And back from how it is turned at rest.
+    breast: Option<(usize, Quat)>,
+    /// Out of each palm, in its hand's own space.
+    palms: [Vec3; 2],
+    fingers: [Vec<usize>; 2],
     skirt: Option<Skirt>,
 }
 
@@ -361,6 +401,10 @@ impl Bones {
                 .iter()
                 .position(|n| n.eq_ignore_ascii_case(name))
         };
+        let hands = [node("hand_l"), node("hand_r")];
+        let mut rest = Vec::new();
+        globals_into(skeleton, &skeleton.rest, &mut rest);
+        let turned = |node: usize| rest[node].to_scale_rotation_translation().1;
         Bones {
             spine: ["spine_01", "spine_02", "spine_03"]
                 .iter()
@@ -369,12 +413,55 @@ impl Bones {
             neck: node("neck_01"),
             head: node("head"),
             arms: [node("upperarm_l"), node("upperarm_r")],
+            forearms: [node("lowerarm_l"), node("lowerarm_r")],
             legs: [node("thigh_l"), node("thigh_r")],
             shins: [node("calf_l"), node("calf_r")],
             feet: [node("foot_l"), node("foot_r")],
-            hands: [node("hand_l"), node("hand_r")],
+            hands,
+            breast: node("spine_03").map(|breast| (breast, turned(breast).inverse())),
+            // At rest they look down.
+            palms: hands
+                .map(|hand| hand.map_or(Vec3::Z, |hand| turned(hand).inverse() * Vec3::NEG_Y)),
+            fingers: ["_l", "_r"].map(|side| {
+                let of_it = |name: &str| {
+                    let mut names = ["thumb", "index", "middle", "ring", "pinky"].iter();
+                    name.ends_with(side) && names.any(|finger| name.starts_with(finger))
+                };
+                let nodes = skeleton.names.iter().enumerate();
+                let nodes = nodes.filter(|(_, name)| of_it(&name.to_ascii_lowercase()));
+                nodes.map(|(node, _)| node).collect()
+            }),
             skirt: skirt_of(&node),
         }
+    }
+
+    /// Its breast's joint, and how it is turned from rest.
+    pub fn breast(&self, globals: &[Mat4]) -> Option<(Vec3, Quat)> {
+        let (breast, back) = self.breast?;
+        let (_, turn, at) = globals[breast].to_scale_rotation_translation();
+        Some((at, (turn * back).normalize()))
+    }
+
+    /// Upper arm, forearm and hand.
+    pub fn arm(&self, side: usize) -> Option<[usize; 3]> {
+        Some([self.arms[side]?, self.forearms[side]?, self.hands[side]?])
+    }
+
+    /// And the way out of its palm, in its own space.
+    pub fn wrist(&self, side: usize) -> Option<(usize, Vec3)> {
+        Some((self.hands[side]?, self.palms[side]))
+    }
+
+    pub fn fingers(&self, side: usize) -> &[usize] {
+        &self.fingers[side]
+    }
+
+    pub fn head(&self) -> Option<usize> {
+        self.head
+    }
+
+    pub fn feet(&self) -> [Option<usize>; 2] {
+        self.feet
     }
 }
 
@@ -1026,6 +1113,9 @@ pub struct People {
     steps: Vec<(view::StepEase, view::ThrowEase)>,
     /// Her first piece's place in the world this frame.
     ship: Mat4,
+    skins: Skins,
+    /// None but in the film (ADR 0369).
+    extras: Extras,
 }
 
 impl People {
@@ -1089,6 +1179,8 @@ impl People {
             walkers: Vec::new(),
             steps: Vec::new(),
             ship: Mat4::IDENTITY,
+            skins,
+            extras: Extras::default(),
         }
     }
 
@@ -1270,6 +1362,7 @@ impl People {
         }
 
         self.dress_placed();
+        self.extras.draw(&mut self.items, &mut self.palette);
 
         let own = hidden.zip(camera).and_then(|(seat, camera)| {
             let entry = |seen: &Seen| {
@@ -1590,6 +1683,72 @@ impl People {
         self.fx
             .step(self.crowd.bodies(), own.as_ref(), seconds, match_seconds);
     }
+
+    /// The film's own people, whom no seat stands behind; those of before let go.
+    pub fn hire(&mut self, r: &mut Renderer, looks: Vec<FigureLook>) {
+        let figures = Arc::clone(&self.crowd.figures);
+        let (gpu, skins, mut made) = (&self.gpu, &self.skins, HashMap::new());
+        let mut hired = Extras::hire(r, looks, (&figures, gpu), |r, look| {
+            dress(r, look, &figures, gpu, skins, &mut made)
+        });
+        hired.paints = made.into_values().collect();
+        std::mem::replace(&mut self.extras, hired).free(r);
+    }
+
+    /// The film over: they go, and what no seat wears goes with them.
+    pub fn dismiss(&mut self, r: &mut Renderer) {
+        self.hire(r, Vec::new());
+        for (figure, gpu) in self.crowd.figures().iter().zip(&self.gpu) {
+            for (part, (_, mesh, _)) in figure.parts.iter().zip(&gpu.parts) {
+                if figure_look::filmed_only(&part.name) {
+                    r.remove_skinned_mesh(*mesh);
+                }
+            }
+        }
+        self.crowd.figures = Arc::default();
+        self.crowd.figures = shed_figures();
+    }
+
+    /// Where each of those last acted holds a thing, in their order.
+    pub fn grips(&self) -> &[extras::Grip] {
+        self.extras.grips()
+    }
+
+    /// Where each of these would have its eyes.
+    pub fn eyes_of(&self, acted: &[Acted], camera: &Camera) -> Vec<Vec3> {
+        let set = self.extras_set(camera);
+        self.extras.eyes(acted, &set)
+    }
+
+    fn extras_set(&self, camera: &Camera) -> extras::Set<'_> {
+        extras::Set {
+            figures: &self.crowd.figures,
+            bones: &self.crowd.bones,
+            rest_heads: &self.crowd.rest_heads,
+            soles: &self.crowd.soles,
+            floors: self.surfaces.as_ref().map(|on| (on, &self.stairs)),
+            step: self.rules.step_height,
+            eye: camera.position,
+            tan: (camera.fov_y * 0.5).tan(),
+        }
+    }
+
+    /// Before `draw_seen`: who of them the frame shows.
+    pub fn act(&mut self, r: &Renderer, acted: &[Acted], now: &Seen, camera: &Camera) {
+        let mut extras = std::mem::take(&mut self.extras);
+        let set = self.extras_set(camera);
+        let pose = now.pose.of_piece(0);
+        let back = self.ship.inverse();
+        let indoors = self.indoors.as_ref();
+        extras.stand(r, acted, &set, |feet| {
+            stands_covered(
+                &pose,
+                indoors,
+                drawing::axes::to_sim(back.transform_point3(feet)),
+            )
+        });
+        self.extras = extras;
+    }
 }
 
 /// Up to where the water reached on it; all of it once it was nearly under.
@@ -1826,7 +1985,7 @@ pub fn bend_into(skeleton: &Skeleton, bones: &Bones, bend: &Bend, pose: &mut [Tr
 }
 
 /// Unity's `SkirtHang.Hang`: hems down the world on her feet, down her legs afloat.
-fn hang_skirt(
+pub(crate) fn hang_skirt(
     skeleton: &Skeleton,
     bones: &Bones,
     world: Mat4,
@@ -1877,7 +2036,7 @@ const SOLE_MOST: f32 = 0.15;
 const FOOT_SLACK: f32 = 0.005;
 
 /// Each foot under her floor lifted onto it, its knee bent ahead and its sole turned as it was.
-fn plant_feet(
+pub(crate) fn plant_feet(
     skeleton: &Skeleton,
     bones: &Bones,
     (on_her, ahead): (Mat4, Vec3),
@@ -1918,7 +2077,7 @@ fn plant_feet(
 }
 
 /// `by` is in the figure's own space; all under the node turns with it.
-fn turn_at(skeleton: &Skeleton, pose: &mut [Trs], node: usize, by: Quat) {
+pub(crate) fn turn_at(skeleton: &Skeleton, pose: &mut [Trs], node: usize, by: Quat) {
     if by == Quat::IDENTITY {
         return;
     }
@@ -2180,6 +2339,7 @@ pub(crate) mod tests {
     use shoal_asset::figure::{Channel, Clip, FigurePart, Track};
     use shoal_render::{SkinnedVertex, Vertex};
     use sim::player_state::PlayerState;
+    use std::sync::OnceLock;
 
     /// `assets/figures` by file name, in the crowd's order, without pictures: read once.
     pub(crate) fn filed_figures() -> &'static [(String, Figure)] {

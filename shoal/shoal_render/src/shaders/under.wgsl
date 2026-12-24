@@ -9,7 +9,7 @@ struct Under {
     absorb: vec4<f32>,
     // rgb what the water sends back of its light, w seconds.
     scatter: vec4<f32>,
-    // w 1: the sea's waves stand on the face, xyz 1 / each cascade's patch (m); w 0: xy its lean.
+    // w 1: the sea's waves on the face, xyz 1 / each cascade's patch (m); w 0: xy its lean, z silt.
     waves: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> under: Under;
@@ -42,6 +42,17 @@ const MENISCUS_DARK: f32 = 0.5;
 const LAP: f32 = 0.0035;
 const MOTES: u32 = 5u;
 const MOTE_LIGHT: f32 = 0.35;
+// Silt: shares of the sway and of the net it leaves; its flakes' depths, light, and drift (m/s).
+const SILT_SWAY: f32 = 0.12;
+const SILT_NET: f32 = 0.2;
+const FLAKES: u32 = 7u;
+const FLAKE_LIGHT: f32 = 0.55;
+const FLAKE_DRIFT: vec3<f32> = vec3<f32>(0.035, -0.012, 0.02);
+// The light a lamp in the view gives the murk about it: rings of taps, screen heights out.
+const HALO_RINGS: u32 = 5u;
+const HALO_TAPS: u32 = 12u;
+const HALO_REACH: f32 = 0.42;
+const HALO_LIGHT: f32 = 0.5;
 // Metres between the light's threads on the underside, and how bright they are.
 const SHIMMER: f32 = 0.55;
 const SHIMMER_LIGHT: f32 = 0.26;
@@ -153,6 +164,56 @@ fn motes(eye: vec3<f32>, dir: vec3<f32>, path: f32, t: f32) -> f32 {
         lit += (1.0 - smoothstep(size * 0.3, size, aside)) * step(0.45, rnd(seed + 1.3)) * step(d, path) * exp(-0.35 * d);
     }
     return lit;
+}
+
+fn inside_silt() -> f32 {
+    return under.waves.z * (1.0 - under.waves.w);
+}
+
+// Flakes of paint and dust, none round, each turning: brightest flat on, all but gone edge on.
+fn flakes(eye: vec3<f32>, dir: vec3<f32>, path: f32, t: f32) -> f32 {
+    var lit = 0.0;
+    for (var k = 0u; k < FLAKES; k = k + 1u) {
+        let d = 0.30 * pow(1.42, f32(k));
+        let wide = 0.11 * d;
+        let p = (eye + dir * d + FLAKE_DRIFT * t) / wide + f32(k) * vec3<f32>(3.1, 7.7, 1.9);
+        let cell = floor(p);
+        let seed = cell.xy + cell.z * vec2<f32>(37.0, 17.0) + f32(k) * 11.0;
+        let turn = t * (0.4 + 0.9 * rnd(seed + 6.6)) + 6.28 * rnd(seed + 2.2);
+        let at = 0.5 + 0.26 * sin(vec3<f32>(rnd(seed), rnd(seed + 3.7), rnd(seed + 9.2)) * 6.28 + t * 0.35);
+        let off = (p - cell) - at;
+        let flat_off = off - dir * dot(off, dir);
+        let long = normalize(vec3<f32>(rnd(seed + 4.1), rnd(seed + 8.3), rnd(seed + 1.7)) - 0.5);
+        let along = dot(flat_off, long);
+        let aside = length(vec2<f32>(along, length(flat_off - long * along) * 1.9));
+        let size = mix(0.012, 0.055, pow(rnd(seed + 5.1), 3.0));
+        let shines = 0.25 + 0.75 * abs(sin(turn));
+        lit += (1.0 - smoothstep(size * 0.45, size, aside)) * shines * step(0.30, rnd(seed + 1.3))
+            * step(d, path) * exp(-0.45 * d);
+    }
+    return lit;
+}
+
+// What a lamp in the view lends the murk before it: the bright of the view, gathered from about it.
+fn halo(uv: vec2<f32>) -> vec3<f32> {
+    let size = vec2<f32>(textureDimensions(scene));
+    let shape = vec2<f32>(size.y / size.x, 1.0);
+    let first = rnd(uv * size) * 6.28;
+    var sum = vec3<f32>(0.0);
+    var weight = 0.0;
+    for (var ring = 0u; ring < HALO_RINGS; ring = ring + 1u) {
+        let far = (f32(ring) + 0.35 + 0.5 * rnd(uv * size + f32(ring) * 7.0)) / f32(HALO_RINGS);
+        for (var k = 0u; k < HALO_TAPS; k = k + 1u) {
+            let turn = first + 6.28 * (f32(k) + 0.5 * f32(ring)) / f32(HALO_TAPS);
+            let at = uv + vec2<f32>(cos(turn), sin(turn)) * shape * (far * far * HALO_REACH);
+            let c = textureSampleLevel(scene, samp, clamp(at, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+            let by = 1.0 / (0.15 + far);
+            // A lamp is a few texels: capped, one tap on it does not sparkle.
+            sum += c / (1.0 + max(c.r, max(c.g, c.b)) * 0.12) * by;
+            weight += by;
+        }
+    }
+    return sum / weight;
 }
 
 fn ripple(p: vec2<f32>, t: f32) -> vec2<f32> {
@@ -283,9 +344,10 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
     if (over > MENISCUS) { return clear; }
     let line = smoothstep(-MENISCUS, 0.0, over) * (1.0 - smoothstep(0.0, MENISCUS, over));
 
+    let silt = inside_silt();
     let sway = vec2<f32>(
         sin(i.uv.y * 11.0 + t * 1.3) + 0.6 * sin(i.uv.y * 23.0 - t * 2.1),
-        sin(i.uv.x * 9.0 - t * 1.1) + 0.6 * sin(i.uv.x * 19.0 + t * 1.7)) * SWAY;
+        sin(i.uv.x * 9.0 - t * 1.1) + 0.6 * sin(i.uv.x * 19.0 + t * 1.7)) * (SWAY * mix(1.0, SILT_SWAY, silt));
     let uv = clamp(i.uv + sway + vec2<f32>(0.0, line * 0.05), vec2<f32>(0.001), vec2<f32>(0.999));
     let dir = normalize(world_at(uv, 0.5) - eye);
     let z = depth_at(uv);
@@ -337,14 +399,21 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
             let at = eye + dir * far;
             let sunk = max(face - at.y, 0.0);
             let dapple = net(at.xz / NET + at.y * 0.6, t) * exp(-sunk / NET_DEPTH) * smoothstep(0.0, 0.1, sunk);
-            light *= (1.0 + NET_LIGHT * (dapple - 0.2)) * exp(-under.absorb.rgb * (1.4 * sunk + ASLANT * smoothstep(0.0, 0.2, sunk)));
+            light *= (1.0 + NET_LIGHT * mix(1.0, SILT_NET, silt) * (dapple - 0.2)) * exp(-under.absorb.rgb * (1.4 * sunk + ASLANT * smoothstep(0.0, 0.2, sunk)));
         }
     }
     let passed = exp(-under.absorb.rgb * path);
-    var seen = light * passed + murk * (1.0 - passed);
+    var hangs = murk;
+    if (silt > 0.0) {
+        let lent = halo(uv);
+        hangs = mix(murk, lent * under.scatter.rgb * (MURK_GAIN * HALO_LIGHT) + murk * 0.35, silt);
+        // What hangs there is lit by what is about it.
+        light += lent * (silt * FLAKE_LIGHT * flakes(eye, dir, path, t)) / max(passed, vec3<f32>(0.05));
+    }
+    var seen = light * passed + hangs * (1.0 - passed);
     // Shafts: the murk brighter toward the light over it.
     let shaft = net(dir.xz / max(abs(dir.y) + 0.35, 0.1) * 2.2, t * 0.7) * smoothstep(-0.2, 0.7, dir.y);
-    seen += murk * shaft * 1.8 * (1.0 - passed.g);
+    seen += murk * shaft * (1.8 * (1.0 - silt)) * (1.0 - passed.g);
     seen += i.round * MOTE_LIGHT * motes(eye, dir, path, t);
     let wet = smoothstep(0.0, -MENISCUS, over);
     let c = mix(clear.rgb, seen, max(wet, line * 0.8));

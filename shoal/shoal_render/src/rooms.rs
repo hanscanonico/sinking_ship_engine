@@ -274,8 +274,9 @@ pub(crate) fn work_out(
     let to_box: Vec<Mat4> = rooms.iter().map(|r| r.place.inverse()).collect();
     let kept: Vec<Aperture> = apertures.iter().filter(|a| lit(a, n)).copied().collect();
 
-    let sun_to = light.sun_dir.normalize_or_zero();
-    let sun = light.sun_color * SUN_IN * (1.0 - SUN_CLOUD_DIM * light.cloud_cover.clamp(0.0, 1.0));
+    let falling = light.falling();
+    let sun_to = falling.toward.normalize_or_zero();
+    let sun = falling.color * SUN_IN * (1.0 - SUN_CLOUD_DIM * light.cloud_cover.clamp(0.0, 1.0));
     let mut own = vec![Lin::default(); n];
     let out_of: Vec<Vec3> = kept
         .iter()

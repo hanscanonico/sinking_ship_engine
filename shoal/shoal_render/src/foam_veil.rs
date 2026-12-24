@@ -112,8 +112,11 @@ fn clouds(u: f32, v: f32, cells: usize, seed: u32, octaves: u32, gain: f32) -> f
     sum / whole
 }
 
-/// Two bytes a texel: how late the veil tears there, and how deep in a bubble it is.
-pub(crate) fn picture() -> Vec<[u8; 2]> {
+/// Texels the veil's climbs are told over, the texel in their middle.
+const CLIMB: usize = 8;
+
+/// How late the veil tears there, how deep in a bubble it is, and how it climbs across and down.
+pub(crate) fn picture() -> Vec<[u8; 4]> {
     let holes = HOLES.painted(2.2, |far| (-1.3 * far * far).exp());
     let bubbles = BUBBLES.painted(1.05, |far| {
         let t = ((1.05 - far) / 0.5).clamp(0.0, 1.0);
@@ -137,11 +140,20 @@ pub(crate) fn picture() -> Vec<[u8; 2]> {
             );
         }
     }
-    let bubbles = bubbles.iter().map(|b| (b * 255.0).round() as u8);
-    ranked(&veil)
-        .into_iter()
-        .zip(bubbles)
-        .map(|(v, b)| [v, b])
+    let veil = ranked(&veil);
+    let at = |x: usize, y: usize| i32::from(veil[y % SIZE * SIZE + x % SIZE]);
+    let climbs = |from: i32, to: i32| (128 + (to - from)).clamp(0, 255) as u8;
+    let (on, back) = (CLIMB / 2, SIZE - CLIMB / 2);
+    (0..SIZE * SIZE)
+        .map(|k| {
+            let (x, y) = (k % SIZE, k / SIZE);
+            [
+                veil[k],
+                (bubbles[k] * 255.0).round() as u8,
+                climbs(at(x + back, y), at(x + on, y)),
+                climbs(at(x, y + back), at(x, y + on)),
+            ]
+        })
         .collect()
 }
 
@@ -165,6 +177,18 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn its_climbs_are_told_over_what_the_shader_takes_them_for() {
+        let src = include_str!("shaders/clear.wgsl");
+        let told = format!("const VEIL_CLIMB: f32 = {};", CLIMB as f32 / SIZE as f32);
+        assert!(src.contains(&told), "{told}");
+        let mean = |c: usize| {
+            let sum: u64 = picture().iter().map(|texel| u64::from(texel[c])).sum();
+            sum as f32 / (SIZE * SIZE) as f32
+        };
+        assert!((mean(2) - 128.0).abs() < 0.5 && (mean(3) - 128.0).abs() < 0.5);
     }
 
     #[test]

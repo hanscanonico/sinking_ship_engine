@@ -1,6 +1,6 @@
 # 0179 — Water has a body where it is thrown, where it is touched, and where it steps down
 
-Status: accepted (2026-12-17); revised by 0185, 0197, 0231, 0247
+Status: accepted (2026-12-17); revised by 0185, 0197, 0231, 0247, 0437
 
 Summary: Water has a body where it is thrown, where it is touched, and where it steps down: a sheet flung up round a landing (`crown`, `Flow::Thrown`), rings from every touch (`water_rings`), a stairwell's water run down its treads (`flood_stairs`, `stair_steps`), spray at a pour's foot (`pour_spray`), one shimmering mirror from under, wet edges without teeth; a filmed run waits for its water
 

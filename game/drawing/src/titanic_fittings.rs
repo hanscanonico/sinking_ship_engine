@@ -76,6 +76,13 @@ pub const TELEGRAPH_MADE: Vec3 = Vec3::new(0.34, 0.34, 1.25);
 /// The bell on her foremast, over the deck it stands on.
 const MAST_BELL: f64 = 2.2;
 
+/// Over her nest and set apart: the film rings one of its own in its place (ADR 0369).
+pub const LOOKOUTS_BELL: &str = "lookouts' bell";
+const LOOKOUTS_BELL_PARTS: [&str; 3] = ["bell_arm", "nest_bell", "bell_rope"];
+/// Its crown over the nest's floor, and out of the mast as far as film.py's arm is long.
+const BELL_OVER_NEST: f64 = 2.6;
+const BELL_OUT: f32 = 0.72;
+
 /// From the wheel's box to the binnacle's middle: against it, short of the front's boards.
 const BINNACLE_AHEAD: f64 = 0.21;
 
@@ -133,6 +140,20 @@ pub fn dress(fittings: &mut Fittings) {
         };
         fittings.add_coated(part, place, false, coats);
     }
+    let kit = fittings.kit();
+    let place = lookouts_bell(layout).filter(|_| LOOKOUTS_BELL_PARTS.iter().all(|p| kit.has(p)));
+    if let Some(place) = place {
+        let bell = fittings.apart(LOOKOUTS_BELL);
+        for part in LOOKOUTS_BELL_PARTS {
+            bell.add(part, place, false);
+        }
+    }
+}
+
+pub fn lookouts_bell(layout: &ShipLayout) -> Option<Mat4> {
+    let masts = spars::masts(layout);
+    let at = masts.last()?.over_nest(BELL_OVER_NEST) + BOW * BELL_OUT;
+    Some(facing(at, BOW, Vec3::Y))
 }
 
 /// The lift house's ports, and `window` in the engines' skylight.

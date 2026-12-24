@@ -17,6 +17,7 @@ mod frame;
 mod frame_group;
 mod gpu;
 mod gtao;
+mod lens;
 mod lighting;
 mod lights;
 mod local;
@@ -45,6 +46,7 @@ mod sea_foam;
 mod shaders_kept;
 mod shading;
 mod shadow;
+mod shutter;
 mod skinned;
 mod slots;
 mod splash;
@@ -70,7 +72,8 @@ pub use config::RendererConfig;
 pub use debug_view::DebugView;
 pub use exposure::{ev100_to_exposure, Exposure, Highlights, WhiteBalance, EXPOSURE_CENTRE_WEIGHT};
 pub use gpu::{required_limits, wanted_features, GpuContext, GpuError, GpuInfo, GpuOptions};
-pub use lighting::{Lighting, SUN_LUX};
+pub use lens::Lens;
+pub use lighting::{Aurora, Key, Lighting, Soft, SUN_LUX};
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use local::{LocalExposure, LocalSide};
 pub use lod::{LodSettings, Making as LodMaking};
@@ -115,7 +118,8 @@ use glam::{Mat4, Vec4};
 pub(crate) use batch::{Batch, Prepared, DRAW_ARGS_SIZE};
 pub(crate) use material::GpuMaterial;
 pub(crate) use pipelines::{
-    fullscreen_pipeline, sampler_entry, shader, storage_entry, texture_entry, uniform_entry,
+    depth_entry, fullscreen_pipeline, sampler_entry, shader, storage_entry, texture_entry,
+    uniform_entry,
 };
 use targets::Targets;
 
@@ -487,6 +491,8 @@ pub struct Renderer {
     wet_map_gpu: wet_map::WetMapGpu,
     ripples: ripples::Ripples,
     under_gpu: under::UnderGpu,
+    lens_gpu: Option<lens::LensGpu>,
+    shutter_gpu: Option<shutter::ShutterGpu>,
     immersion: Option<Immersion>,
     /// Water left on the lens, 0 to 1 (ADR 0161).
     pub lens_wet: f32,
@@ -500,6 +506,9 @@ pub struct Renderer {
     pub time: f32,
     /// Seconds of the match shown (its ticks' clock, not the wall's), for ripples (ADR 0028).
     pub clock: f32,
+    last_clock: f32,
+    /// By `clock`, since the last frame: 0 after a cut.
+    since: f32,
 }
 
 impl Renderer {
@@ -792,6 +801,8 @@ impl Renderer {
             wet_map_gpu,
             ripples,
             under_gpu,
+            lens_gpu: None,
+            shutter_gpu: None,
             immersion: None,
             lens_wet: 0.0,
             hull_afloat: None,
@@ -802,6 +813,8 @@ impl Renderer {
             ocean: None,
             time: 0.0,
             clock: 0.0,
+            last_clock: 0.0,
+            since: 0.0,
         };
         r.tables.default_white = r.add_texture_rgba8(1, 1, &[255, 255, 255, 255], false);
         r.tables.default_normal = r.add_texture_rgba8(1, 1, &[128, 128, 255, 255], false);
@@ -1025,6 +1038,12 @@ impl Renderer {
         );
         self.under_gpu
             .resize(device, &self.targets, &self.linear_clamp);
+        if let Some(lens) = &mut self.lens_gpu {
+            lens.resize(device, &self.targets, &self.linear_clamp, scene);
+        }
+        if let Some(shutter) = &mut self.shutter_gpu {
+            shutter.forget();
+        }
         self.fxaa.resize(device, width, height);
         self.air.set_depth(device, &self.targets.depth_view);
         self.exposure_gpu
@@ -1058,6 +1077,20 @@ impl Renderer {
         self.skin.add_mesh(&self.ctx.device, vertices, indices)
     }
 
+    /// Its vertices put elsewhere before the next frame, as a face's that speaks (ADR 0369).
+    pub fn move_skinned_mesh(&self, mesh: SkinnedMeshHandle, vertices: &[SkinnedVertex]) {
+        self.skin.move_vertices(&self.ctx.queue, mesh, vertices);
+    }
+
+    /// Drawn no more, though it is still in the figures set.
+    pub fn remove_skinned_mesh(&mut self, mesh: SkinnedMeshHandle) {
+        self.skin.remove_mesh(mesh);
+    }
+
+    pub fn skinned_held(&self) -> usize {
+        self.skin.held()
+    }
+
     /// Drawn every frame until replaced.
     pub fn set_skinned(&mut self, items: &[SkinnedItem], palette: &[Mat4]) {
         self.skin.pending.clear();
@@ -1069,9 +1102,8 @@ impl Renderer {
     }
 
     /// Lit transparent cards, drawn back to front after the sky and the sea; kept until replaced.
-    pub fn set_sprites(&mut self, sprites: &[Sprite]) {
-        self.sprites_gpu.pending.clear();
-        self.sprites_gpu.pending.extend_from_slice(sprites);
+    pub fn sprites_mut(&mut self) -> &mut Vec<Sprite> {
+        &mut self.sprites_gpu.pending
     }
 
     /// The first MAX_FOAM_PATCHES, the rest counted in `FrameStats::dropped`; kept until replaced.

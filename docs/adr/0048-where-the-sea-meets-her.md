@@ -1,6 +1,6 @@
 # 0048 — Where the sea meets her
 
-Status: accepted (2026-12-07); revised by 0167
+Status: accepted (2026-12-07); revised by 0167, 0420
 
 Summary: Where the sea meets her
 

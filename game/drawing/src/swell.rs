@@ -73,7 +73,8 @@ impl Swell {
         shares
     }
 
-    pub fn face(&self, xz: Vec2, t: f32, shares: &[f32; MAX_WAVES]) -> Face {
+    /// Where the water now over `xz` rests, its orbit's sideways shift taken back off.
+    fn rest(&self, xz: Vec2, t: f32, shares: &[f32; MAX_WAVES]) -> Vec2 {
         let mut rest = xz;
         for _ in 0..SHIFTS {
             let mut shift = Vec2::ZERO;
@@ -85,7 +86,11 @@ impl Swell {
             }
             rest = xz - shift;
         }
+        rest
+    }
 
+    pub fn face(&self, xz: Vec2, t: f32, shares: &[f32; MAX_WAVES]) -> Face {
+        let rest = self.rest(xz, t, shares);
         let mut height = self.level;
         let mut flow = Vec2::ZERO;
         for (wave, &share) in self.waves.iter().zip(shares) {
@@ -102,6 +107,13 @@ impl Swell {
 
     pub fn height(&self, xz: Vec2, t: f32) -> f32 {
         self.face(xz, t, &[1.0; MAX_WAVES]).height
+    }
+
+    /// With the sea's `fine` waves on it, which only what is small and near the eye shows.
+    pub fn height_with(&self, fine: &[Wave], xz: Vec2, t: f32) -> f32 {
+        let rest = self.rest(xz, t, &[1.0; MAX_WAVES]);
+        let stands = |wave: &Wave| wave.amplitude * sin_cos(theta(wave, rest, t)).0;
+        self.height(xz, t) + fine.iter().map(stands).sum::<f32>()
     }
 }
 

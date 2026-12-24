@@ -165,7 +165,7 @@ fn main() {
             Camera::look_at(Vec3::new(-0.9, 1.9, 1.5), BLOCKED.with_y(1.2)),
         ),
     ];
-    let mut cards = last_one_dry::spray::Spray::new(&mut r).expect("the spray's pictures");
+    let cards = last_one_dry::spray::Spray::new(&mut r).expect("the spray's pictures");
     for (name, cam) in shots {
         let mut spray = PourSpray::new(3);
         let mut throw = |seconds: f32| {

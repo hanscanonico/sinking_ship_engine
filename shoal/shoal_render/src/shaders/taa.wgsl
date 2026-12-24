@@ -13,9 +13,17 @@ fn camera_motion(uv: vec2<f32>, d: f32) -> vec2<f32> {
     return (b - a) * vec2<f32>(0.5, -0.5);
 }
 
+// Of the reactive drop, what is left where simulated water's own motion is followed.
+const FOLLOWED: f32 = 0.45;
+
+// Simulated water over what the prepass drew, its motion written over that one's.
+fn runs_by_itself(px: vec2<i32>) -> bool {
+    return textureLoad(reactive_tex, px, 0).g > 0.5;
+}
+
 // The sea, or anything else the lit pass alone drew, nearer than the prepass's depth.
 fn over_prepass(px: vec2<i32>) -> bool {
-    if (t.flags.x < 0.5) { return false; }
+    if (t.flags.x < 0.5 || runs_by_itself(px)) { return false; }
     let d = textureLoad(depth_tex, px, 0);
     let s = textureLoad(scene_depth_tex, px, 0);
     return d > s * 1.00001 + 1e-9;
@@ -142,7 +150,7 @@ fn resolve(i: FullOut) -> @location(0) vec4<f32> {
         keep = min(keep, t.blend.y);
         spread = spread * 0.75;
     }
-    let reactive = textureLoad(reactive_tex, px, 0).r;
+    let reactive = textureLoad(reactive_tex, px, 0).r * select(1.0, FOLLOWED, runs_by_itself(px));
     keep = keep * (1.0 - reactive * t.blend.z);
 
     let h = to_ycocg(compress(hist.rgb));

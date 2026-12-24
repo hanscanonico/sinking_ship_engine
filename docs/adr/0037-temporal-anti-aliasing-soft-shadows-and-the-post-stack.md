@@ -1,6 +1,6 @@
 # 0037 — Temporal anti-aliasing, soft shadows and the post stack
 
-Status: accepted (2026-12-06); revised by 0096, 0442 (the sun's bias, bounded)
+Status: accepted (2026-12-06); revised by 0096, 0401 (the reactive mask, water's own motion), 0420, 0430, 0442 (the sun's bias, bounded)
 
 Summary: Temporal anti-aliasing, soft shadows and the post stack
 

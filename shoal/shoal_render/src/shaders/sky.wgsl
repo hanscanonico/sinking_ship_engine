@@ -21,8 +21,11 @@ fn fs(i: SkyOut) -> @location(0) vec4<f32> {
     let far = g.inv_view_proj * vec4<f32>(i.ndc, 1e-6, 1.0);
     let dir = normalize(far.xyz / far.w - g.camera_pos.xyz);
     var col = sky_radiance(dir);
+    // A film's lens may be long: its stars are as fine as its own pixels.
+    let finest = max(length(dpdx(dir)), length(dpdy(dir)));
     if (dir.y > -0.01) {
-        col += sun_disk(dir) + moon_disk(dir) + night_stars(dir, cloud_pixel());
+        let pixel = mix(cloud_pixel(), finest, air.eye.w);
+        col += sun_disk(dir) + moon_disk(dir) + night_stars(dir, pixel) + aurora(dir);
     }
     // The air step walked the clouds for the screen only: a probe's faces see the flat layer.
     let uv = i.ndc * vec2<f32>(0.5, -0.5) + 0.5;

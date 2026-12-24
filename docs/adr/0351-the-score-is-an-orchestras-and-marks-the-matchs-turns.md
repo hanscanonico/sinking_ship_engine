@@ -1,6 +1,6 @@
 # 0351 — The score is an orchestra's, and marks the match's turns
 
-Status: accepted (2026-12-22); revises 0180
+Status: accepted (2026-12-22); revises 0180; revised by 0370
 
 Summary: The score is an orchestra's, and marks the match's turns: one theme written for the game and rendered from VSCO 2 CE's recorded instruments (`tools/make_score.py`), five layers over spans of tension, pieces for the ice, the last two, your own going out, the match won and lost (`score::Moment`), timed by the sound made (`Controller::clock`, `VoiceParams::begins`), dulled under water; a film's own acts (`Audio::film_score`); clips held as 16-bit
 

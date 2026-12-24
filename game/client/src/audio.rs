@@ -25,6 +25,7 @@ use sound::acoustics::{self, Arrival};
 use sound::ambience::Surroundings;
 use sound::bonus::BonusAboard;
 use sound::captions::{Caption, Captions};
+use sound::film::Film;
 use sound::kept::{self, Kept, Pour};
 use sound::music::{Music, Tune};
 use sound::readings::{self, Aboard, Sinking};
@@ -367,10 +368,8 @@ pub struct Audio {
     behind: bool,
     /// Where the ears were last frame, and the way they faced.
     ears: (Vec3, Vec3),
-    /// The score's tension as a film has it, over the match's.
-    directed: Option<f32>,
-    /// A film's acts are its music, not the match's layers.
-    scored: bool,
+    /// While a film is on, it alone is heard.
+    film: Option<Film>,
     /// The settings have the music at none.
     musicless: bool,
 }
@@ -421,28 +420,19 @@ impl Audio {
             game: None,
             behind: false,
             ears: (Vec3::ZERO, Vec3::NEG_Z),
-            directed: None,
-            scored: false,
+            film: None,
             musicless: false,
         }
     }
 
-    /// The match's own again with `None`.
-    pub fn direct(&mut self, tension: Option<f32>) {
-        self.directed = tension;
-        self.scored &= tension.is_some();
+    /// From here nothing is heard but [`Audio::film`] and [`Audio::film_score`].
+    pub fn begin_film(&mut self) {
+        self.hush();
+        self.film = Some(Film::default());
     }
 
-    /// An act of the kit's `music.film` over the one before; from the first, no layers. `None` cuts.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the acts are written; the film's next cut asks for them"
-        )
-    )]
+    /// An act of the kit's `music.film` over the one before; `None` cuts it dead.
     pub fn film_score(&mut self, act: Option<&str>) {
-        self.scored = true;
         if let Some(loaded) = &mut self.loaded {
             let (kit, clips) = (&loaded.kit, &mut loaded.clips);
             if let Err(why) = self.music.act(self.out.ctl(), clips, kit, act) {
@@ -451,30 +441,41 @@ impl Audio {
         }
     }
 
-    /// One of the kit's `film` sounds, in the world or in the head.
-    pub fn film(&mut self, name: &str, at: Option<Vec3>) {
-        if let Some(loaded) = &mut self.loaded {
-            if let Err(why) =
-                sound::film::play(self.out.ctl(), &mut loaded.clips, &loaded.kit, name, at)
-            {
+    /// One of the kit's `film` sounds.
+    pub fn film(&mut self, name: &str) {
+        if let (Some(film), Some(loaded)) = (&mut self.film, &mut self.loaded) {
+            let (kit, clips) = (&loaded.kit, &mut loaded.clips);
+            if let Err(why) = film.play(self.out.ctl(), clips, kit, name) {
                 log::warn!("audio: the film's {name}: {why}");
             }
         }
     }
 
-    /// `local_seat` is the player's own; -1 for a match watched, which follows the seat listened to.
-    pub fn begin_match(&mut self, config: &Arc<MatchConfig>, local_seat: i32) {
+    /// Over or skipped: what still sounds of it fades under the menu's.
+    pub fn end_film(&mut self) {
+        let Some(film) = self.film.take() else {
+            return;
+        };
+        film.stop(self.out.ctl());
+        if let Some(loaded) = &mut self.loaded {
+            sound::film::let_go(&mut loaded.clips, &loaded.kit);
+        }
+    }
+
+    /// Neither a match nor the menu.
+    fn hush(&mut self) {
         self.end_match();
         let ctl = self.out.ctl();
-        if let Some(menu) = &mut self.menu {
+        if let Some(mut menu) = self.menu.take() {
             menu.stop(ctl);
         }
         ctl.set_space(Space::OPEN, acoustics::SPACE_RAMP);
-        self.menu = None;
-        // A film's shots are matches too, under one score.
-        if self.directed.is_none() {
-            self.music.leave_match(ctl);
-        }
+        self.music.leave_match(ctl);
+    }
+
+    /// `local_seat` is the player's own; -1 for a match watched, which follows the seat listened to.
+    pub fn begin_match(&mut self, config: &Arc<MatchConfig>, local_seat: i32) {
+        self.hush();
         self.game = Some(MatchAudio::new(config, local_seat));
     }
 
@@ -510,8 +511,14 @@ impl Audio {
             };
             ctl.set_bus_volume(bus, gain, VOLUME_RAMP);
         }
-        ctl.set_mono(settings.mono);
-        ctl.set_squeeze(settings.night_sound.then_some(Squeeze::NIGHT));
+        self.listening(settings.night_sound, settings.mono);
+    }
+
+    /// As the settings' night mode and mono sound have it.
+    pub fn listening(&mut self, night: bool, mono: bool) {
+        let ctl = self.out.ctl();
+        ctl.set_mono(mono);
+        ctl.set_squeeze(night.then_some(Squeeze::NIGHT));
     }
 
     /// Behind another window it falls silent, where the settings say so, and comes back in front.
@@ -525,6 +532,11 @@ impl Audio {
         if let Some(loaded) = &mut self.loaded {
             sound::ui::play(self.out.ctl(), &mut loaded.clips, &loaded.kit, event);
         }
+    }
+
+    /// Its kit is on the way still; one that failed is not.
+    pub fn loads(&mut self) -> bool {
+        !self.is_loaded() && self.loading.is_some()
     }
 
     pub fn is_loaded(&mut self) -> bool {
@@ -544,7 +556,12 @@ impl Audio {
             return;
         };
         match loading.join() {
-            Ok(Ok(loaded)) => self.loaded = Some(loaded),
+            Ok(Ok(mut loaded)) => {
+                if self.film.is_none() {
+                    sound::film::let_go(&mut loaded.clips, &loaded.kit);
+                }
+                self.loaded = Some(loaded);
+            }
             Ok(Err(why)) => log::warn!("audio: no sound kit: {why}"),
             Err(_) => log::warn!("audio: the kit's loading panicked"),
         }
@@ -574,12 +591,14 @@ impl Audio {
             self.out.update();
             return;
         };
-        let directed = self.directed.is_some();
+        if self.film.is_some() {
+            self.out.update();
+            return;
+        }
         let tune = match &self.game {
-            _ if self.scored => None,
             None => Some(Tune::Menu),
             // The menu's piece plays on while a match is made.
-            Some(game) => (directed || game.begun()).then_some(Tune::Match),
+            Some(game) => game.begun().then_some(Tune::Match),
         };
         if let Some(tune) = tune {
             self.music.play(ctl, &mut loaded.clips, &loaded.kit, tune);
@@ -588,18 +607,15 @@ impl Audio {
             (Some(game), Some(piece)) => {
                 game.musicless = self.musicless;
                 game.on_frame(ctl, loaded, dt, eye, piece);
-                if std::mem::take(&mut game.sought_back) && !directed {
+                if std::mem::take(&mut game.sought_back) {
                     self.music.leave_match(ctl);
                 }
                 let score = &mut self.music.score;
                 let (kit, clips) = (&loaded.kit, &mut loaded.clips);
                 for (moment, within) in game.moments.drain(..) {
-                    if !directed {
-                        score.moment(ctl, clips, kit, moment, within);
-                    }
+                    score.moment(ctl, clips, kit, moment, within);
                 }
-                let tension = self.directed.unwrap_or(game.tension);
-                score.update(ctl, clips, kit, dt, tension);
+                score.update(ctl, clips, kit, dt, game.tension);
                 score.dull(ctl, game.dulled);
             }
             (Some(_), None) => {}
@@ -1244,11 +1260,8 @@ impl Recorded {
         })
     }
 
-    /// As the settings' night mode and mono sound have it.
     pub fn listening(&mut self, night: bool, mono: bool) {
-        let ctl = self.audio.out.ctl();
-        ctl.set_squeeze(night.then_some(Squeeze::NIGHT));
-        ctl.set_mono(mono);
+        self.audio.listening(night, mono);
     }
 
     /// Only the cues and kept sounds named are heard, `music` the score and `beds` the sea and wind.
@@ -1740,20 +1753,31 @@ mod tests {
         assert_eq!(ends(0.0), None, "an effect of its own");
     }
 
-    /// The last act fades under the menu's piece once the film is over.
+    /// Its track and its act, and neither the menu's tune nor its sea; skipped, both are back.
     #[test]
-    fn a_film_with_acts_is_heard_without_the_matchs_layers() {
+    fn a_film_alone_is_heard_and_the_menu_after_it() {
         let (mut audio, mut mixer) = Audio::offline(RATE);
+        audio.begin_film();
         assert!(audio.wait_loaded());
-        audio.begin_match(&trawler(), 0);
-        audio.direct(Some(0.9));
-        audio.film_score(None);
-        audio.on_frame(0.016, Vec3::Y, Vec3::NEG_Z, Some(&|_| Mat4::IDENTITY));
-        assert_eq!(audio.music.current(), None);
-        audio.end_match();
-        audio.direct(None);
         menu_frames(&mut audio, &mut mixer, 2);
+        assert_eq!((audio.music.current(), mixer.active_voices()), (None, 0));
+        let (track, act) = {
+            let kit = &audio.loaded.as_ref().unwrap().kit;
+            let track = kit.film.keys().next().unwrap().clone();
+            (track, kit.music.film.keys().next().unwrap().clone())
+        };
+        audio.film_score(Some(&act));
+        audio.film(&track);
+        menu_frames(&mut audio, &mut mixer, 2);
+        assert_eq!((audio.music.current(), mixer.active_voices()), (None, 2));
+        audio.end_film();
+        menu_frames(&mut audio, &mut mixer, 180);
         assert_eq!(audio.music.current(), Some(Tune::Menu));
+        assert!(audio.menu.is_some());
+        audio.film(&track);
+        let before = mixer.active_voices();
+        menu_frames(&mut audio, &mut mixer, 1);
+        assert_eq!(mixer.active_voices(), before, "no film, no track of it");
     }
 
     #[test]

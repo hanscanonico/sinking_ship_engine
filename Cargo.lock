@@ -1051,6 +1051,7 @@ dependencies = [
  "bots",
  "bytemuck",
  "drawing",
+ "flate2",
  "glam",
  "image",
  "log",

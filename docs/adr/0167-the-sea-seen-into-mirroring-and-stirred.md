@@ -1,6 +1,6 @@
 # 0167 — The sea seen into, mirroring, and stirred by what moves in it
 
-Status: accepted (2026-12-17); revised by 0168, 0171
+Status: accepted (2026-12-17); revised by 0168, 0171, 0420
 
 Summary: The sea seen into, mirroring, and stirred by what moves in it: a pass of its own after a copy of the frame (refraction, light lost by the metre, the screen and her side mirrored); waves solved on the GPU round the eye from bodies, wreckage and splashes (`SeaStir`, `wakes.wgsl`); one foam picture for the sea and her water inside; her glow in a streak a port
 

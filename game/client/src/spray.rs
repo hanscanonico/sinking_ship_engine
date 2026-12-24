@@ -1,20 +1,22 @@
 //! GashFx's grains as Shoal's sprites (ADR 0011).
 
 use drawing::sprites::{Sprite as Grain, SpriteLook};
-#[cfg(any(test, feature = "dev"))]
-use glam::Vec3;
-use glam::Vec4;
+use glam::{Vec3, Vec4};
 use shoal_render::{Renderer, Sprite, SpriteShape, TextureHandle, LAYER_INSIDE, LAYER_OPEN_AIR};
 use std::collections::HashMap;
+use std::sync::Arc;
 
-/// Every look's picture on the GPU, by its path under `assets/`.
 pub struct Spray {
-    pictures: HashMap<&'static str, TextureHandle>,
+    /// In `LOOKS`' order.
+    pictures: Vec<TextureHandle>,
     drop: TextureHandle,
-    cards: Vec<Sprite>,
 }
 
-const LOOKS: [SpriteLook; 19] = [
+/// Grains a job makes cards of.
+const CARDS_PER_JOB: usize = 4096;
+
+/// In the order `SpriteLook` tells them.
+const LOOKS: [SpriteLook; 20] = [
     SpriteLook::Water,
     SpriteLook::Stream,
     SpriteLook::Rain,
@@ -34,6 +36,7 @@ const LOOKS: [SpriteLook; 19] = [
     SpriteLook::PrintRight,
     SpriteLook::Splash,
     SpriteLook::Froth,
+    SpriteLook::Glow,
 ];
 
 const SOLE_SIZE: usize = 64;
@@ -63,6 +66,11 @@ impl Spray {
                     let lumps = drawing::froth_picture::picture().concat();
                     Some(r.add_texture_rgba8(size, size, &lumps, false))
                 }
+                SpriteLook::Glow => {
+                    let size = drawing::sprites::GLOW_SIZE as u32;
+                    let glow = drawing::sprites::glow_picture().concat();
+                    Some(r.add_texture_rgba8(size, size, &glow, true))
+                }
                 SpriteLook::PrintLeft | SpriteLook::PrintRight => {
                     let sole = drawing::wet_bodies::sole(SOLE_SIZE, look == SpriteLook::PrintLeft);
                     let size = SOLE_SIZE as u32;
@@ -84,25 +92,24 @@ impl Spray {
         let drop = drawing::splash_picture::drop().concat();
         let drop = r.add_texture_rgba8(size, size, &drop, false);
         Ok(Spray {
-            pictures,
+            pictures: LOOKS.map(|look| pictures[look.texture()]).to_vec(),
             drop,
-            cards: Vec::new(),
         })
     }
 
-    pub fn show(&mut self, r: &mut Renderer, grains: &[Grain]) {
-        self.cards.clear();
-        self.cards.extend(grains.iter().map(|g| {
-            card(
-                g,
-                if beads(g) {
-                    self.drop
-                } else {
-                    self.pictures[g.look.texture()]
-                },
-            )
-        }));
-        r.set_sprites(&self.cards);
+    pub fn show(&self, r: &mut Renderer, grains: &[Grain]) {
+        let pool = Arc::clone(r.job_pool());
+        let cards = r.sprites_mut();
+        cards.clear();
+        pool.par_extend(cards, grains.len(), CARDS_PER_JOB, |range| {
+            grains[range].iter().map(|g| {
+                let picture = match beads(g) {
+                    true => self.drop,
+                    false => self.pictures[g.look as usize],
+                };
+                card(g, picture)
+            })
+        });
     }
 }
 
@@ -137,23 +144,28 @@ pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
         (Some((across, down)), Some(frame)) => Sprite::sheet_tile(frame, across, down),
         _ => Sprite::WHOLE,
     };
+    let own = g.colour.truncate();
+    let covers = g.colour.w * g.fade;
+    let shines = g.look == SpriteLook::Glow;
     Sprite {
         at: g.at,
         size: g.size,
         rotation: g.rotation,
-        colour: Vec4::new(g.colour.x, g.colour.y, g.colour.z, g.colour.w * g.fade),
+        colour: if shines { Vec3::ZERO } else { own }.extend(covers),
         // A spark glows in its own colour, inside her too: it is its own light.
         glow: match g.look {
-            SpriteLook::Spark => g.colour.truncate() * (g.colour.w * g.fade),
+            SpriteLook::Spark => own * covers,
+            SpriteLook::Glow => own,
             look => look.glow(g.inside),
         },
         shape,
         texture: picture,
         tile,
-        layers: if g.inside {
-            LAYER_INSIDE
-        } else {
-            LAYER_OPEN_AIR | LAYER_INSIDE
+        // No lamp lights a light.
+        layers: match g.inside {
+            _ if shines => 0,
+            true => LAYER_INSIDE,
+            false => LAYER_OPEN_AIR | LAYER_INSIDE,
         },
         wet: beads(g) || g.look == SpriteLook::Splash,
         froth: g.look == SpriteLook::Froth,
@@ -268,7 +280,8 @@ mod tests {
     #[test]
     fn every_look_has_its_picture() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
-        for look in LOOKS {
+        for (i, look) in LOOKS.into_iter().enumerate() {
+            assert_eq!(look as usize, i, "{look:?} finds another's picture");
             if look.texture().starts_with("baked:") {
                 continue;
             }
