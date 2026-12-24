@@ -2,6 +2,7 @@
 
 use crate::arm_move::ArmMove;
 use crate::arm_pose::{mirror, normalized, ArmPose};
+use crate::ship_drawing::RUNG_SPACING;
 use glam::{Vec2, Vec3};
 use sim::player_state::{PlayerAction, PlayerBody};
 use sim::snapshot_field::{field, Snapshot};
@@ -171,6 +172,58 @@ fn hauling() -> ArmPose {
     .normalized()
 }
 
+/// Metres ahead of the eye a climber's wrists are, and a wrist hangs under the rung its fist is on.
+const RUNGS_AHEAD: f32 = 0.35;
+const UNDER_RUNG: f32 = 0.07;
+/// Metres over the eye a hand takes hold; the share of the climb each hand spends reaching.
+const HOLDS_AT: f32 = 0.2;
+const REACHING: f32 = 0.4;
+/// Metres under the eye a hand is drawn at most: out of the picture.
+const LEFT_BEHIND: f32 = -0.45;
+
+/// Hand over hand up the rungs under a deck's edge `top` metres over the eye, the eye pitched so.
+pub(crate) fn climbing(top: f32, pitch: Vec2) -> ArmPose {
+    let hauling = hauling();
+    let (left, left_fist) = on_rungs(top, 0.0);
+    let (right, right_fist) = on_rungs(top, 1.0);
+    let hand = |x: f32, y: f32| pitched(Vec3::new(x, y, RUNGS_AHEAD), pitch);
+    ArmPose {
+        left_hand: hand(hauling.left_hand.x, left),
+        right_hand: hand(hauling.right_hand.x, right),
+        left_fingers: pitched(hauling.left_fingers, pitch),
+        right_fingers: pitched(hauling.right_fingers, pitch),
+        left_palm: pitched(hauling.left_palm, pitch),
+        right_palm: pitched(hauling.right_palm, pitch),
+        left_fist,
+        right_fist,
+        spread: 0.0,
+    }
+}
+
+/// A wrist's height over the eye and how closed its fist is; `odd` 1 for the hand on odd rungs.
+fn on_rungs(top: f32, odd: f32) -> (f32, f32) {
+    // Rungs from the deck's edge down, the edge being 0 and the last a hand can hold.
+    let reach = (HOLDS_AT - top) / RUNG_SPACING;
+    let turn = (reach - odd) * 0.5;
+    let held = (turn.floor() * 2.0) + odd;
+    let going = ((turn - turn.floor() - (1.0 - REACHING)) / REACHING).max(0.0);
+    let (from, to) = (held.min(0.0), (held + 2.0).min(0.0));
+    let rung = from + ((to - from) * going * going * (3.0 - (2.0 * going)));
+    let open = if to > from { (going * PI).sin() } else { 0.0 };
+    let wrist = top + (rung * RUNG_SPACING) - UNDER_RUNG;
+    (wrist.max(LEFT_BEHIND), 1.0 - (0.7 * open))
+}
+
+/// What is level ahead, in the axes of an eye pitched by a turn of this cosine and sine.
+fn pitched(level: Vec3, pitch: Vec2) -> Vec3 {
+    let (cos, sin) = (pitch.x, pitch.y);
+    Vec3::new(
+        level.x,
+        (level.y * cos) - (level.z * sin),
+        (level.y * sin) + (level.z * cos),
+    )
+}
+
 /// SQUASH, but a stroke is as large as puts its hands under the water's face.
 pub(crate) fn size_of(arm_move: ArmMove, inside: bool, over_water: f32) -> f32 {
     if arm_move != ArmMove::Swim || over_water <= 0.0 {
@@ -244,7 +297,7 @@ pub fn pose(arm_move: ArmMove, stroke: f32) -> ArmPose {
     }
 }
 
-/// Seconds the arms' size and soaking take to come in (the pose has its own: `arm_life::coming`).
+/// Seconds the arms' size takes to come in (the pose has its own: `arm_life::coming`).
 pub fn blend(arm_move: ArmMove) -> f32 {
     match arm_move {
         ArmMove::Shove | ArmMove::Stagger => 0.04,
