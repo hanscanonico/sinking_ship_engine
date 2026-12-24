@@ -1,6 +1,6 @@
 # 0420 — The film's sea goes by her, and her stem tears it open
 
-Status: accepted (2026-12-24); revised by 0437
+Status: accepted (2026-12-24); revised by 0437, 0478
 
 Summary: intro film's water, second round: a shot `steams` and the whole sea, its foam, her smoke and her flags go by a hull held still (`OceanSettings.gone`, `going`); her bow wave simulated round her own moving stem (`stem.pour`), the meshed one gone; a water seen by several shots and eyes (`then`, `also`), its lone blobs told as spray; froth streaked, pressed low and mirrored; a film's sea mirrors by four rays; a thing keeps its own motion while others of its frame's list come and go
 

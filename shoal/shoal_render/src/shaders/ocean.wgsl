@@ -118,6 +118,16 @@ const FOAM_FINE_TILE: f32 = 2.3;
 const FOAM_TEXELS: f32 = 512.0;
 const FOAM_ALBEDO: f32 = 0.72;
 const FOAM_DRIFT: f32 = 0.4;
+// A film's bow wave, metres: how high, where aft of her stem that is, out for each metre aft.
+const BOW_HIGH: f32 = 1.2;
+const BOW_FULL: f32 = 13.0;
+const BOW_RUNS: f32 = 0.17;
+// Aft of one crest the next begins, each this much lower.
+const BOW_CRESTS: f32 = 26.0;
+const BOW_LOWER: f32 = 0.6;
+// Metres aft between which it no longer breaks, and between which it has sunk into the sea.
+const BOW_BREAKS: vec2<f32> = vec2<f32>(28.0, 90.0);
+const BOW_GONE: vec2<f32> = vec2<f32>(100.0, 190.0);
 
 struct VsOut {
     @builtin(position) clip: vec4<f32>,
@@ -158,6 +168,52 @@ fn wakes_known(rest: vec2<f32>) -> f32 {
     return wakes_window.w * smoothstep(0.02, 0.12, rim);
 }
 
+struct BowWave {
+    high: f32,
+    foam: f32,
+};
+
+// The crests that peel off her bow where a film tells her stem's water; `fine` its least width.
+fn bow_wave(p: vec2<f32>, fine: f32) -> BowWave {
+    var out = BowWave(0.0, 0.0);
+    if (sea_contact.told.x <= 0.0 || !hull_given()) { return out; }
+    let q = hull_local(vec3<f32>(p.x, sea_contact.sea.x, p.y));
+    let aft = sea_contact.ends.y - q.x;
+    if (aft < 3.0 || aft > BOW_GONE.y) { return out; }
+    // It stands still beside her; only where it is torn goes by with the water, drawn out along her.
+    let water = hull_local(vec3<f32>(p.x - sea_contact.stream.x, sea_contact.sea.x, p.y - sea_contact.stream.y)).xz;
+    let off = abs(q.z) - hull_section(q.x).x;
+    let torn = value_noise(water * vec2<f32>(0.24, 0.45) + 7.0);
+    let streaks = 0.6 * value_noise(water * vec2<f32>(0.4, 1.9)) + 0.4 * value_noise(water * vec2<f32>(1.3, 4.3) + 5.0);
+    let line = off + 2.2 * (value_noise(water * 0.12) - 0.5);
+    let lasts = 1.0 - smoothstep(BOW_GONE.x, BOW_GONE.y, aft);
+    var lower = 1.0;
+    for (var k = 0u; k < 3u; k = k + 1u) {
+        let own = aft - BOW_CRESTS * f32(k);
+        if (own < 3.0) { break; }
+        let high = BOW_HIGH * lower * lasts * smoothstep(3.0, BOW_FULL, own)
+            * pow(max(own, BOW_FULL) / BOW_FULL, -0.62) * (0.7 + 0.6 * torn);
+        let u = line - 1.6 - BOW_RUNS * own;
+        // Steep to the sea she has not yet crossed, long behind.
+        let behind = max(2.4 + 0.05 * own, fine);
+        let wide = select(behind, max(0.9 + 0.02 * own, fine), u > 0.0);
+        let at = u / wide;
+        let trough = (u + 2.6 * behind) / (1.4 * behind);
+        out.high += high * (exp(-at * at) - 0.3 * exp(-trough * trough));
+        // White from its lip back, in tongues; its face stays dark.
+        let spilt = (u + 0.8 * behind + 1.6 * (0.5 - streaks)) / (0.75 * behind);
+        let breaks = lower * smoothstep(6.0, 16.0, own) * (1.0 - smoothstep(BOW_BREAKS.x, BOW_BREAKS.y, own));
+        out.foam = max(out.foam, breaks * exp(-spilt * spilt) * (0.4 + 0.7 * torn + 0.5 * streaks));
+        lower *= BOW_LOWER;
+    }
+    // Between it and her the sea is laced with what it left.
+    let within = 1.0 - smoothstep(-2.0, 0.0, line - 1.6 - BOW_RUNS * aft);
+    let left = smoothstep(0.32, 0.72, 0.6 * streaks + 0.4 * value_noise(water * vec2<f32>(0.1, 0.3) + 3.0));
+    let laced = within * smoothstep(8.0, 20.0, aft) * (1.0 - smoothstep(60.0, 170.0, aft)) * (0.12 + 0.68 * left);
+    out.foam = clamp(max(out.foam, laced), 0.0, 1.0) * lasts;
+    return out;
+}
+
 @vertex
 fn vs(@location(0) local: vec2<f32>) -> VsOut {
     let cam = g.camera_pos.xyz;
@@ -176,7 +232,7 @@ fn vs(@location(0) local: vec2<f32>) -> VsOut {
             d += textureSampleLevel(cascade_disp, cascade_sampler, cascade_uv(water, c), i32(c), cascade_mip(foot, c)).xyz;
         }
         pos += d * fade;
-        pos.y += wakes_at(water, foot).x;
+        pos.y += wakes_at(water, foot).x + bow_wave(xz, foot).high;
     }
     var o: VsOut;
     o.world = pos;
@@ -385,7 +441,13 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     stretch *= fade;
     // The shifted surface's normal: the slopes over how much the shift stretched it.
     let squeeze = max(vec2<f32>(1.0) + stretch, vec2<f32>(0.2));
-    let lean = slope / squeeze + wake.yz;
+    var lean = slope / squeeze + wake.yz;
+    let at = i.rest + sea_contact.stream.xy;
+    let bow = bow_wave(at, foot);
+    if (abs(bow.high) > 0.0005) {
+        let e = max(0.12, foot);
+        lean += vec2<f32>(bow_wave(at + vec2<f32>(e, 0.0), foot).high - bow.high, bow_wave(at + vec2<f32>(0.0, e), foot).high - bow.high) / e;
+    }
     let n = normalize(vec3<f32>(-lean.x, 1.0, -lean.y));
     if (!front && drawn) { return from_under(i, v, n); }
 
@@ -471,9 +533,10 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         let seen = seen_through(i.world, v, n, uv, dist, foot, sun);
         body = mix(seen.light, body, seen.veil);
     }
-    let cover = max(max(max(breaking, lying.x), max(line, wake.w)), skirt.cover);
+    let cover = max(max(max(breaking, lying.x), max(line, wake.w)), max(skirt.cover, bow.foam));
     let clouded = 0.35 + 0.65 * value_noise(i.rest * 1.7 + t * 0.2) * value_noise(i.rest * 0.6 - t * 0.1) * 2.0;
-    let airy = max(max(lying.y, breaking * 0.5), max(skirt.churn * SKIRT_PALE, wake.w * 0.75)) * min(clouded, 1.0);
+    let stirred = max(wake.w, bow.foam) * 0.75;
+    let airy = max(max(lying.y, breaking * 0.5), max(skirt.churn * SKIRT_PALE, stirred)) * min(clouded, 1.0);
     let pale = ocean.shallow.rgb * (sky_irr / PI + g.sun_color.rgb * (sun_up * 0.3 * sun_in)) + body * 0.6;
     body = mix(body, pale, airy * 0.6);
 
