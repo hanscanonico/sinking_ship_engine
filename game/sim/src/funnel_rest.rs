@@ -50,7 +50,11 @@ impl FunnelRest {
         let path = Rect2::new(from, Vec2::ZERO)
             .expand(tip_at)
             .grow(fitting.radius);
-        let found = over(layout, fitting, foot, path);
+        let mut found = over(layout, fitting, foot, path);
+        found.retain(|thing| match thing {
+            Over::Blocker(blocker) => !gives_way(blocker, fitting),
+            Over::Platform(_) => true,
+        });
         let mut best = SimMath::deg_to_rad(Self::DOWN_DEG);
         let count = SimMath::ceil_to_int(length / Self::SAMPLE);
         let sides = [-1.0, 0.0, 1.0];
@@ -92,6 +96,15 @@ impl FunnelRest {
         let along = Vec2::new(fitting.base.x, fitting.base.z) + (fall.along * fitting.radius);
         Vec3::new(along.x, foot, along.y)
     }
+}
+
+/// Crushed under it: what is not half as wide as it either way, as a ventilator's hood (ADR 0455).
+fn gives_way(blocker: &ShipBlocker, fitting: &ShipFitting) -> bool {
+    let longest = match blocker.shape {
+        BlockerShape::Cylinder => blocker.radius * 2.0,
+        BlockerShape::Box => SimMath::max(blocker.area.size.x, blocker.area.size.y),
+    };
+    longest < fitting.radius
 }
 
 /// In the layout's order, blockers first; none the funnel stands on.
