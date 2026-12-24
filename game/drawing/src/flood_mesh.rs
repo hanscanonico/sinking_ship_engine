@@ -4,6 +4,7 @@ use crate::flood_calm::{self, Calm};
 use crate::flood_field::FloodField;
 use crate::flood_plan::{Deck, Link, GRID};
 use crate::flood_pool::{Pool, DX, SEEN};
+use crate::flood_spray;
 use crate::flood_stairs;
 use crate::maths::smoothstep;
 use crate::mesh_builder::DrawVertex;
@@ -33,7 +34,7 @@ const EYE_CLEAR: (f32, f32) = (0.25, 1.4);
 /// Metres of water that uv1.y tells apart; `RIPPLE_DEEP` in `clear.wgsl`.
 const DEEP: f32 = 0.5;
 
-/// Tangents are the flow (way, m/s), uv foam and choppiness, uv1 how far its waves stand, depth.
+/// Tangents are the flow (way, m/s), uv foam and choppiness (1 to 2: a front), uv1 waves, depth.
 #[derive(Clone, Debug, Default)]
 pub struct FloodMesh {
     pub vertices: Vec<DrawVertex>,
@@ -205,7 +206,17 @@ impl FloodMesher {
         self.broken.clear();
         let broken = pool.foam.iter().zip(&pool.stir);
         self.broken
-            .extend(broken.map(|(&foam, &stir)| [foam, stir]));
+            .extend(broken.map(|(&foam, &stir)| [foam, stir.min(1.0)]));
+        for j in 0..nz {
+            for i in from..to {
+                let c = j * nx + i;
+                if pool.h[c] >= SEEN {
+                    if let Some(tumbles) = flood_spray::front(deck, pool, i, j) {
+                        self.broken[c][1] = 1.0 + tumbles;
+                    }
+                }
+            }
+        }
     }
 
     /// What lies on a deck's floor.
@@ -1263,6 +1274,28 @@ mod tests {
             (edge[0][2].pos[1] - 0.025).abs() < 1e-3,
             "nor rounded there"
         );
+    }
+
+    #[test]
+    fn only_a_floods_front_is_marked_past_whole_stir() {
+        use crate::flood_spray::tests::{room, SIDE};
+        let marked = |deck: &Deck, pool: &Pool| -> Vec<usize> {
+            let mut mesher = FloodMesher::default();
+            let eye = sim::vec3::Vec3::new(1.5, 1.6, 1.5);
+            mesher.stand(deck, pool, Vec3::Y, eye);
+            let past = |&at: &usize| mesher.broken[at][1] > 1.0;
+            (0..SIDE * SIDE).filter(past).map(|at| at % SIDE).collect()
+        };
+        let (deck, mut pool) = room([1.5, 0.0]);
+        pool.stir.fill(1.4);
+        assert!(marked(&deck, &pool).is_empty(), "no floor is dry");
+        for at in (0..SIDE * SIDE).filter(|at| at % SIDE > 5) {
+            pool.h[at] = 0.0;
+        }
+        let at = marked(&deck, &pool);
+        assert!(!at.is_empty() && at.iter().all(|i| (4..=5).contains(i)));
+        pool.u.fill(0.2);
+        assert!(marked(&deck, &pool).is_empty(), "it only creeps");
     }
 
     #[test]
