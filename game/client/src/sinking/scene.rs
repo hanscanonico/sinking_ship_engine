@@ -155,6 +155,8 @@ pub struct SinkingScene {
     played: i32,
     pub frame: Frame,
     pub water: SinkingWater,
+    /// `People::borne`: metres the swell bears each seat up, and the ring it holds.
+    pub borne: Vec<f32>,
 }
 
 impl SinkingScene {
@@ -181,6 +183,7 @@ impl SinkingScene {
             played: i32::MIN,
             frame: Frame::default(),
             water: SinkingWater::default(),
+            borne: Vec::new(),
         }
     }
 
@@ -381,7 +384,9 @@ impl SinkingScene {
             };
             let (on, ship) = matrix(on);
             let inside = self.inside(on, ring.middle);
-            let at = ship
+            let borne = ring.holder.and_then(|seat| self.borne.get(seat));
+            let at = Mat4::from_translation(Vec3::Y * borne.copied().unwrap_or(0.0))
+                * ship
                 * Mat4::from_rotation_translation(ring.turn(), drawing::axes::point(ring.middle));
             self.frame.rings.push((at, inside));
         }

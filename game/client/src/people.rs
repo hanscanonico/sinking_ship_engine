@@ -1132,9 +1132,59 @@ pub struct People {
     skins: Skins,
     /// None but in the film (ADR 0369).
     extras: Extras,
+    /// Each seat's metres borne up by the swell, and its share of them: none before a first frame.
+    borne: (Vec<f32>, Vec<Option<f32>>),
 }
 
+/// Seconds a body takes to ride the swell once it swims, and to leave it.
+const BORNE_TIME: f32 = 0.2;
+
 impl People {
+    /// How high the open sea's swell bears each swimmer this frame: read before the eye is placed.
+    pub fn bear(
+        &mut self,
+        between: Between,
+        ocean: Option<&shoal_render::OceanSettings>,
+        clock: f32,
+        seconds: f32,
+    ) {
+        let Between { then, now, alpha } = between;
+        let (borne, shares) = &mut self.borne;
+        borne.clear();
+        shares.resize(now.seats.len(), None);
+        let mut waves = None;
+        for (seat, shown) in now.seats.iter().enumerate() {
+            if shown.body == PlayerBody::Out || seat >= then.seats.len() {
+                shares[seat] = None;
+                borne.push(0.0);
+                continue;
+            }
+            let (feet, _) = view::seat_between(then, now, seat, alpha);
+            let swims = shown.body == PlayerBody::Swimming && {
+                let at = sim::Vec3::new(feet.x, feet.y, feet.z);
+                !stands_covered(&now.pose.of_piece(shown.piece), self.indoors.as_ref(), at)
+            };
+            let wants = if swims { 1.0 } else { 0.0 };
+            let share = shares[seat].map_or(wants, |was| {
+                wants + ((was - wants) * (-seconds.max(0.0) / BORNE_TIME).exp())
+            });
+            shares[seat] = Some(share);
+            let Some(ocean) = ocean.filter(|_| share > 1e-3) else {
+                borne.push(0.0);
+                continue;
+            };
+            let (at, turn) = view::place(then, now, shown.piece, alpha);
+            let world = view::matrix(at, turn).transform_point3(feet.as_vec3());
+            let waves = waves.get_or_insert_with(|| ocean.waves());
+            borne.push(share * swell(waves, Vec2::new(world.x, world.z), clock));
+        }
+    }
+
+    /// Metres each seat is borne up by the swell this frame (`bear`).
+    pub fn borne(&self) -> &[f32] {
+        &self.borne.0
+    }
+
     pub fn new(r: &mut Renderer, seats: usize, rules: BrawlRules) -> Self {
         let made = std::time::Instant::now();
         let figures = readied_figures();
@@ -1197,6 +1247,7 @@ impl People {
             ship: Mat4::IDENTITY,
             skins,
             extras: Extras::default(),
+            borne: (Vec::new(), Vec::new()),
         }
     }
 
@@ -1328,14 +1379,12 @@ impl People {
             None => clock.max(0.0),
         };
         self.clock = Some(clock);
-        let waves = r.ocean.as_ref().map(|ocean| ocean.waves());
-        let swell = waves.as_deref().map(|waves| (waves, clock));
         let (mut stands, mut heads) = stands(
             Between { then, now, alpha },
             &self.rules,
             self.crowd.count(),
             hidden,
-            swell,
+            &self.borne.0,
             camera.map(|camera| camera.position),
             self.indoors.as_ref(),
         );
@@ -1353,10 +1402,9 @@ impl People {
         let pool = Arc::clone(r.job_pool());
         self.ground(now);
         let local = hidden.zip(camera.map(|camera| camera.forward()));
-        let rings = self
-            .surfaces
-            .as_ref()
-            .map_or_else(Vec::new, |surfaces| carried(between, surfaces, local));
+        let rings = self.surfaces.as_ref().map_or_else(Vec::new, |surfaces| {
+            carried(between, surfaces, local, &self.borne.0)
+        });
         for (seat, ring) in &rings {
             for stand in stands.iter_mut().filter(|stand| stand.seat == *seat) {
                 stand.ring = Some(*ring);
@@ -1408,7 +1456,8 @@ impl People {
                 let eye = camera.position;
                 let inside = eye_inside((then, now), self.indoors.as_ref(), seat, alpha, eye);
                 let sea_level = r.ocean.as_ref().map_or(0.0, |ocean| ocean.sea_level);
-                let water = self.wet.face().filter(|_| inside).unwrap_or(sea_level);
+                let open = sea_level + self.borne.0.get(seat).copied().unwrap_or(0.0);
+                let water = self.wet.face().filter(|_| inside).unwrap_or(open);
                 self.arms.show(
                     r,
                     &crate::arms::Own {
@@ -1717,6 +1766,7 @@ impl People {
             Some(Own {
                 eye: camera.position,
                 looking: camera.forward(),
+                velocity: drawing::axes::point(field(&entry, "vel").as_vec3()),
                 inside: inside_at(then, now, self.indoors.as_ref(), seat, alpha),
                 state: State::of(&entry, &self.rules),
             })
@@ -1856,19 +1906,15 @@ fn carried(
     between: Between,
     surfaces: &Surfaces,
     local: Option<(usize, Vec3)>,
+    borne: &[f32],
 ) -> Vec<(usize, HeldRing)> {
     let Between { then, now, alpha } = between;
     if then.snapshot.get("props").is_none() || now.snapshot.get("props").is_none() {
         return Vec::new();
     }
     let props = field(&now.snapshot, "props").as_records();
-    let holder = |prop: usize| {
-        let entry = props.get(prop)?;
-        let held = field(entry, "state").as_i32() == PropBody::Held as i32;
-        let seat = usize::try_from(field(entry, "holder").as_i32()).ok()?;
-        (held && seat < now.seats.len()).then_some(seat)
-    };
-    if !(0..props.len()).any(|prop| holder(prop).is_some()) {
+    let held = PropBody::Held as i32;
+    if !(props.iter()).any(|prop| field(prop, "state").as_i32() == held) {
         return Vec::new();
     }
     let local = local.map(|(seat, ahead)| {
@@ -1885,11 +1931,12 @@ fn carried(
         local,
     );
     let held = rings.into_iter().flatten().filter_map(|ring| {
-        let seat = holder(ring.prop)?;
+        let seat = ring.holder.filter(|&seat| seat < now.seats.len())?;
         let (at, turn) = view::place(then, now, now.seats[seat].piece, alpha);
+        let up = Vec3::Y * borne.get(seat).copied().unwrap_or(0.0);
         let held = HeldRing {
-            middle: (at + (turn * view::dvec(ring.middle))).as_vec3(),
-            up: (turn * glam::DVec3::Y).as_vec3(),
+            middle: (at + (turn * view::dvec(ring.middle))).as_vec3() + up,
+            up: turn.as_quat() * (ring.turn() * Vec3::Y),
             facing: (turn * view::dvec(ring.facing)).as_vec3(),
         };
         Some((seat, held))
@@ -1903,12 +1950,15 @@ const RING_EDGE: f32 = 0.34;
 /// A figure's hands on the ring it holds, left then right, one either side of it.
 fn on_ring(ring: &HeldRing) -> [Vec<Reach>; 2] {
     let right = ring.facing.cross(ring.up);
+    // Lying on the water before a swimmer it faces up: the fingers still go ahead.
+    let lies = ring.facing.y.clamp(0.0, 1.0);
+    let ahead = ring.facing.lerp(-ring.up, lies);
     [-1.0, 1.0].map(|side| {
         let out = (right * side * 0.95) + (ring.up * 0.31);
         vec![Reach {
             to: Toward::Point(ring.middle + (out * RING_EDGE)),
             share: 1.0,
-            ways: Some([ring.facing - (out * 0.3), -out]),
+            ways: Some([ahead - (out * 0.3), -out]),
             shape: Some("Hang".into()),
         }]
     })
@@ -2020,7 +2070,7 @@ fn stands(
     rules: &BrawlRules,
     count: usize,
     hidden: Option<usize>,
-    swell: Option<(&[Wave], f32)>,
+    borne: &[f32],
     eye: Option<Vec3>,
     indoors: Option<&Indoors>,
 ) -> (Vec<Stand>, Vec<Head>) {
@@ -2076,8 +2126,8 @@ fn stands(
             rules.swim_depth,
             rules.body_height,
         );
-        if let (Some((waves, clock)), false, PlayerBody::Swimming) = (swell, inside, shown.body) {
-            sea += self::swell(waves, Vec2::new(world.x, world.z), clock);
+        if shown.body == PlayerBody::Swimming {
+            sea += borne.get(seat).copied().unwrap_or(0.0);
         }
         stands.push(Stand {
             seat,
@@ -3421,7 +3471,7 @@ pub(crate) mod tests {
                 &config.rules,
                 4,
                 Some(0),
-                None,
+                &[],
                 eye,
                 None,
             );
@@ -3466,8 +3516,8 @@ pub(crate) mod tests {
             now: &game.now,
             alpha: 1.0,
         };
-        let (was, heads_were) = stands(between, &config.rules, 4, None, None, None, None);
-        let (mut now, mut heads) = stands(between, &config.rules, 4, None, None, None, None);
+        let (was, heads_were) = stands(between, &config.rules, 4, None, &[], None, None);
+        let (mut now, mut heads) = stands(between, &config.rules, 4, None, &[], None, None);
         let side = Vec3::new(0.3, 0.0, -0.1);
         let lifts = [Vec3::ZERO, Vec3::Y * 0.2, Vec3::ZERO, side];
         ride_steps(&mut now, &mut heads, &lifts);
