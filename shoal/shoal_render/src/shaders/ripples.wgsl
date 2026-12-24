@@ -79,6 +79,10 @@ const SHEAR_EVENS: f32 = 0.5;
 const FOAM_PATCH: f32 = 0.8;
 const FOAM_DEEP: vec2<f32> = vec2<f32>(0.01, 0.09);
 const FOAM_SHOAL: f32 = 0.18;
+// Racing water: how many times faster than its waves, from what stir, and how deep (m).
+const RACES: vec2<f32> = vec2<f32>(1.1, 1.7);
+const RACES_BEATEN: vec2<f32> = vec2<f32>(0.4, 0.8);
+const RACES_DEEP: vec2<f32> = vec2<f32>(0.012, 0.03);
 // Of how long it lasts on deep water, how long a film's does; the most a foot beats into a film.
 const FOAM_BURSTS: f32 = 0.3;
 const FOAM_STAMPED: f32 = 0.1;
@@ -342,7 +346,10 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     let whitened = mix(whitens_at(at + drift.zw + 7.0, t), whitens_at(at + drift.xy, t), first) - 0.5;
     // Two patterns' mean is flatter than either: left so, foam swells and thins at each half period.
     let whitens = saturate(0.5 + whitened / sqrt(first * first + (1.0 - first) * (1.0 - first)));
-    let holds = mix(FOAM_SHOAL, 1.0, smoothstep(FOAM_DEEP.x, FOAM_DEEP.y, water.depth));
+    // However thin, water faster than its own waves is beaten full of air.
+    let waves = sqrt(9.81 * max(water.depth, 0.01));
+    let races = smoothstep(RACES.x, RACES.y, speed / waves) * smoothstep(RACES_BEATEN.x, RACES_BEATEN.y, water.stir) * smoothstep(RACES_DEEP.x, RACES_DEEP.y, water.depth);
+    let holds = mix(FOAM_SHOAL, 1.0, max(smoothstep(FOAM_DEEP.x, FOAM_DEEP.y, water.depth), races));
     // Water that breaks hard is white all the time: in patches there, it surges in from nowhere.
     let ragged = (0.35 + 1.3 * whitens.y) * mix(0.2 + 1.1 * whitens.x, 1.0, smoothstep(0.25, 0.8, water.foam));
     let white = max(min(water.foam * ragged * holds, 1.0), FRONT_WHITE * front_at(at, water.flow, speed));
