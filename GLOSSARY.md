@@ -457,6 +457,10 @@ One of the lengths she has parted into, each sinking on its own; unparted, she i
 Furniture is never "a piece" alone: say "a piece of furniture".
 _Avoid_: half, section, chunk, fragment
 
+**Torn end**:
+The end of a piece where she parted, and what hangs ragged out of it.
+_Avoid_: stump, cut end, cross-section
+
 **On end**:
 Standing on her bow or her stern, her decks become walls.
 _Avoid_: vertical, upended, capsized

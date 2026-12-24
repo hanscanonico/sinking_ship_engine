@@ -932,8 +932,16 @@ impl Game for Play {
         let time = self.counted.drawn(ctx.time);
         ctx.renderer.time = time;
         self.film_eye(ctx.renderer);
+        let left_out = self.film_leaves_out();
         let now = self.view.game.as_ref().map(|game| &game.now);
-        self.her.worn.break_railings(ctx.renderer, now);
+        let cuts = match (&mut self.her.sinking, now) {
+            (Some(view), Some(now)) => {
+                view.left_out = left_out;
+                view.cuts(now)
+            }
+            _ => Vec::new(),
+        };
+        self.her.worn.break_railings(ctx.renderer, now, cuts);
         if let (Some(view), Some(_)) = (&mut self.her.sinking, &self.view.game) {
             view.take_plan(ctx.renderer);
         }
@@ -952,7 +960,6 @@ impl Game for Play {
         let at = self.view.placed(&self.config.ship, her.sinking.as_ref());
         her.worn.bow_walls(ctx.renderer, &at.bursting());
         let pool = Arc::clone(ctx.renderer.job_pool());
-        let left_out = self.film_leaves_out();
         self.her.worn.bell_left_out = left_out.bell;
         let mut frame = self.her_frame(Moment::Window(dt as f32), Some(&pool));
         let drawn_at = clock.elapsed();
@@ -976,7 +983,6 @@ impl Game for Play {
         let (gushes, told) = (self.film_gushes(), self.film_floods());
         if let (Some(view), Some(game)) = (&mut self.her.sinking, &self.view.game) {
             let eye = sinking::eye(self.camera.position, self.camera.forward(), eyes);
-            view.left_out = left_out;
             view.show.scene.water.told = told;
             for (cue, on) in &gushes {
                 view.show.scene.throw(cue, *on, self.camera.position);
