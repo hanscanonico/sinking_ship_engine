@@ -32,16 +32,18 @@ by one, from a player's eye.
   bay's width goes up in steps (5 cm; the plain course's is always 1.2 m), and each laps the next, every other one half
   a millimetre proud.
 - **A seam's blend ends at the seam across the room** (`end_at_facing_seams`), on every ship.
-- **A cabin is parted where her floor steps.** The four beside bulkhead O end at its line, their bunks over one another.
-  Where the step crosses a hall it stays: her second-class dining saloon's is bulkhead N's top, which holds the water.
+- **A cabin is parted where her floor steps.** The walls beside bulkhead O stand on its line, and what lay aft of it in
+  the two cabins belongs to the ones there: two rooms and their bonus spots fewer (2,301 and 1,600). Where the step
+  crosses a hall it stays: her second-class dining saloon's is bulkhead N's top, which holds the water.
 - **No railing indoors stands 0.40 to 0.45 m from a wall as high as the eye**, on any ship (`shut_off_floor`). Six of
   hers are gone, all on a stair well's side that nobody could walk to: narrower, a strip holds nobody; wider, the eye is
-  clear of the wall. Outdoors a deck's edge keeps its railing.
+  clear of the wall. A wall that near lines a stair's hole as a railing does (`hole_rails`). Outdoors a deck's edge keeps
+  its railing.
 
 ## Consequences
 
 - She is drawn in 1,977 instanced batches, 5 fewer than before, with more tiles.
 - Five other ships' galleys gain the tiles they lacked (the barque's had none), and their drawn snapshots change; the
   walk graph changes on the Titanic alone. Older replays aboard her play out otherwise.
-- The room check finds nothing in her 2,303 rooms; her contacts stay at 226.
+- The room check finds nothing in her 2,301 rooms; her contacts stay at 226.
 - Not seen by the owner.

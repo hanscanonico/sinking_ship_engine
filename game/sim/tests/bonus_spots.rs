@@ -23,7 +23,7 @@ fn every_ship_of_the_fleet_has_her_bonus_spots() {
         ("ferry", 2),
         ("freighter", 2),
         ("steamer", 25),
-        ("titanic", 1602),
+        ("titanic", 1600),
         ("trawler", 8),
         ("tug", 2),
     ];
