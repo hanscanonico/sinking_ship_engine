@@ -212,7 +212,14 @@ impl FloodMesher {
                 let c = j * nx + i;
                 if pool.h[c] >= SEEN {
                     if let Some(tumbles) = flood_spray::front(deck, pool, i, j) {
-                        self.broken[c][1] = 1.0 + tumbles;
+                        let (di, dj) = flood_spray::way(self.flow[c]).1;
+                        let leads = c.wrapping_add_signed(dj * nx as isize + di);
+                        // The thin slow column that leads it is as much its front, or it ends bare.
+                        for at in [c, leads] {
+                            if pool.h[at] >= SEEN {
+                                self.broken[at][1] = self.broken[at][1].max(1.0 + tumbles);
+                            }
+                        }
                     }
                 }
             }
@@ -1296,6 +1303,27 @@ mod tests {
         assert!(!at.is_empty() && at.iter().all(|i| (4..=5).contains(i)));
         pool.u.fill(0.2);
         assert!(marked(&deck, &pool).is_empty(), "it only creeps");
+    }
+
+    #[test]
+    fn the_slow_column_that_leads_a_front_is_as_much_its_front() {
+        use crate::flood_spray::tests::{room, SIDE};
+        let (deck, mut pool) = room([1.5, 0.0]);
+        for at in 0..SIDE * SIDE {
+            match at % SIDE {
+                4 => pool.u[at] = 0.6,
+                5 => (pool.h[at], pool.u[at]) = (0.01, 0.0),
+                6.. => pool.h[at] = 0.0,
+                _ => {}
+            }
+        }
+        let (row, eye) = (SIDE * (SIDE / 2), sim::vec3::Vec3::new(1.5, 1.6, 1.5));
+        assert!(flood_spray::front(&deck, &pool, 5, SIDE / 2).is_none());
+        let mut mesher = FloodMesher::default();
+        mesher.stand(&deck, &pool, Vec3::Y, eye);
+        let [behind, leads] = [4, 5].map(|i| mesher.broken[row + i][1]);
+        assert!(behind > 1.0 && leads == behind, "{behind} then {leads}");
+        assert!(mesher.broken[row + 6][1] <= 1.0, "a dry floor is none");
     }
 
     #[test]
