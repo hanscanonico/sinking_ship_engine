@@ -677,6 +677,10 @@ impl BotFloorWay {
             }
 
             feet = deck.height_at(surface, point);
+            // Leant past, its low side and a railing's end look a lane that holds a body fast.
+            if deck.by_stairs_foot(point.with_y(feet), self.snug, &self.rules) {
+                return false;
+            }
         }
 
         true

@@ -1,5 +1,6 @@
 //! Surfaces' working of what holds a body back in the deck plane; it keeps nothing.
 
+use crate::eye_clearance::STAIR_DEPTH;
 use crate::plane_shapes::PlaneShapes;
 use crate::rect2::Rect2;
 use crate::ship_blocker::BlockerShape;
@@ -214,7 +215,11 @@ fn gather(
             continue;
         }
 
-        let area = areas[index];
+        // Of a stair open beneath, what is too low to walk in under.
+        let area = match s.ramp(surface) {
+            Some(ramp) => ramp.too_low_for(head),
+            None => areas[index],
+        };
         let closest = point.clamp(area.position, area.end());
         let top = s.height_at(surface, Vec3::new(closest.x, 0.0, closest.y));
         if !(reach_up < top && head + over > bottoms[index]) {
@@ -305,17 +310,22 @@ fn gather(
         }
 
         let contact = if surface >= first_ramp && closest == point {
-            Some(PlaneShapes::climb_contact(
-                &s.ramps[(surface - first_ramp) as usize],
-                point,
-                radius,
-                reach_up,
-            ))
+            let ramp = &s.ramps[(surface - first_ramp) as usize];
+            let up_it = PlaneShapes::climb_contact(ramp, point, radius, reach_up);
+            Some(match out_from_under(ramp, area, point, radius) {
+                Some(out) if out.depth < up_it.depth => out,
+                _ => up_it,
+            })
         } else {
             let mut reach = reach_of(top) * eased * low;
-            if surface >= first_ramp && bevel > 0.0 {
-                let ramp = &s.ramps[(surface - first_ramp) as usize];
-                reach *= side_share(ramp, top - reach_up, bevel);
+            if let Some(ramp) = s.ramp(surface) {
+                if bevel > 0.0 {
+                    reach *= side_share(ramp, top - reach_up, bevel);
+                }
+
+                if ramp.open {
+                    reach -= grazed(ramp, point, head);
+                }
             }
 
             PlaneShapes::rect_contact(grown(area), point, reach)
@@ -557,6 +567,44 @@ fn head_share(s: &Surfaces, stair: i32, fits: f64, feet: f64) -> f64 {
     }
 
     SimMath::clamp(1.0 - (fits - feet) / over, 0.0, 1.0)
+}
+
+/// Out from under an open stair where it is too `low`, toward its head; none where it all is.
+fn out_from_under(ramp: &ShipRamp, low: Rect2, point: Vec2, radius: f64) -> Option<Contact> {
+    let (before, past) = (
+        low.position - ramp.area.position,
+        ramp.area.end() - low.end(),
+    );
+    let (way, depth) = if before.x > 0.0 {
+        (Vec2::LEFT, point.x - low.position.x)
+    } else if past.x > 0.0 {
+        (Vec2::RIGHT, low.end().x - point.x)
+    } else if before.y > 0.0 {
+        (Vec2::UP, point.y - low.position.y)
+    } else if past.y > 0.0 {
+        (Vec2::DOWN, low.end().y - point.y)
+    } else {
+        return None;
+    };
+    Some(Contact::new(way, depth + radius, -1))
+}
+
+/// Metres a body beside an open stair may graze its low part's corner by and still go on past it.
+const GRAZE: f64 = 0.05;
+
+/// What it is spared of `GRAZE`: none ahead of the stair, or its head well over a stringer.
+fn grazed(ramp: &ShipRamp, point: Vec2, head: f64) -> f64 {
+    let (low, high) = (ramp.area.position, ramp.area.end());
+    let ahead = match ramp.axis {
+        RampAxis::X => point.y >= low.y && point.y <= high.y,
+        RampAxis::Z => point.x >= low.x && point.x <= high.x,
+    };
+    if ahead {
+        return 0.0;
+    }
+
+    let stringer = ramp.height_at(point.x, point.y) - STAIR_DEPTH;
+    GRAZE * (1.0 - SimMath::clamp((head - stringer) / HEAD_EASE, 0.0, 1.0))
 }
 
 /// The share of its reach a stair's side holds a body by, `over` above a step (ADR 0275).

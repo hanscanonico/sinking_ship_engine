@@ -12243,7 +12243,8 @@
       "axis": 0,
       "start_height": 5.5,
       "end_height": 8.375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12315,7 +12316,8 @@
       "axis": 0,
       "start_height": 5.5,
       "end_height": 8.375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12323,7 +12325,8 @@
       "axis": 0,
       "start_height": 5.5,
       "end_height": 8.375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12331,7 +12334,8 @@
       "axis": 0,
       "start_height": 2.75,
       "end_height": 5.5,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12339,7 +12343,8 @@
       "axis": 0,
       "start_height": 2.75,
       "end_height": 5.5,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12347,7 +12352,8 @@
       "axis": 0,
       "start_height": 5.5,
       "end_height": 2.75,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12371,7 +12377,8 @@
       "axis": 0,
       "start_height": 2.75,
       "end_height": 0.0,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12379,7 +12386,8 @@
       "axis": 0,
       "start_height": 2.75,
       "end_height": 0.0,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12387,7 +12395,8 @@
       "axis": 0,
       "start_height": 0.0,
       "end_height": 2.75,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12395,7 +12404,8 @@
       "axis": 0,
       "start_height": 0.0,
       "end_height": 2.75,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12443,7 +12453,8 @@
       "axis": 0,
       "start_height": -2.9375,
       "end_height": 0.0,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12451,7 +12462,8 @@
       "axis": 0,
       "start_height": -3.1875,
       "end_height": 0.0,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12459,7 +12471,8 @@
       "axis": 1,
       "start_height": -3.1875,
       "end_height": 0.0,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12475,7 +12488,8 @@
       "axis": 0,
       "start_height": 1.5625,
       "end_height": -1.25,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12483,7 +12497,8 @@
       "axis": 0,
       "start_height": 1.5625,
       "end_height": -1.25,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12491,7 +12506,8 @@
       "axis": 0,
       "start_height": 1.5625,
       "end_height": -1.25,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12499,7 +12515,8 @@
       "axis": 0,
       "start_height": 1.5625,
       "end_height": -1.25,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12507,7 +12524,8 @@
       "axis": 1,
       "start_height": 1.5625,
       "end_height": -1.25,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12515,7 +12533,8 @@
       "axis": 0,
       "start_height": -2.1875,
       "end_height": -5.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12523,7 +12542,8 @@
       "axis": 0,
       "start_height": -2.9375,
       "end_height": -5.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12531,7 +12551,8 @@
       "axis": 0,
       "start_height": -3.1875,
       "end_height": -5.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12539,7 +12560,8 @@
       "axis": 1,
       "start_height": -3.1875,
       "end_height": -5.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12547,7 +12569,8 @@
       "axis": 1,
       "start_height": -3.1875,
       "end_height": -5.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12555,7 +12578,8 @@
       "axis": 1,
       "start_height": -3.1875,
       "end_height": -5.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12571,7 +12595,8 @@
       "axis": 0,
       "start_height": -5.9375,
       "end_height": -3.1875,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12579,7 +12604,8 @@
       "axis": 1,
       "start_height": -5.9375,
       "end_height": -1.25,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12587,7 +12613,8 @@
       "axis": 1,
       "start_height": -5.9375,
       "end_height": -1.25,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12595,7 +12622,8 @@
       "axis": 0,
       "start_height": -5.9375,
       "end_height": -1.25,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12603,7 +12631,8 @@
       "axis": 0,
       "start_height": -5.9375,
       "end_height": -1.25,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12611,7 +12640,8 @@
       "axis": 0,
       "start_height": -1.25,
       "end_height": -5.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12619,7 +12649,8 @@
       "axis": 0,
       "start_height": -5.9375,
       "end_height": -8.5625,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12627,7 +12658,8 @@
       "axis": 0,
       "start_height": -8.5625,
       "end_height": -5.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12635,7 +12667,8 @@
       "axis": 0,
       "start_height": -8.5625,
       "end_height": -5.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12643,7 +12676,8 @@
       "axis": 0,
       "start_height": -8.5625,
       "end_height": -5.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12651,7 +12685,8 @@
       "axis": 0,
       "start_height": -5.9375,
       "end_height": -8.5625,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12659,7 +12694,8 @@
       "axis": 1,
       "start_height": -5.9375,
       "end_height": -8.5625,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12675,7 +12711,8 @@
       "axis": 0,
       "start_height": -5.9375,
       "end_height": -8.5625,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12683,7 +12720,8 @@
       "axis": 0,
       "start_height": -5.9375,
       "end_height": -8.5625,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12691,7 +12729,8 @@
       "axis": 0,
       "start_height": -5.9375,
       "end_height": -8.5625,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12715,7 +12754,8 @@
       "axis": 0,
       "start_height": -8.5625,
       "end_height": -5.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12723,7 +12763,8 @@
       "axis": 0,
       "start_height": -5.9375,
       "end_height": -8.5625,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12731,7 +12772,8 @@
       "axis": 0,
       "start_height": -8.5625,
       "end_height": -5.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12739,7 +12781,8 @@
       "axis": 0,
       "start_height": -8.5625,
       "end_height": -5.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12747,7 +12790,8 @@
       "axis": 1,
       "start_height": -8.5625,
       "end_height": -5.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12891,7 +12935,8 @@
       "axis": 0,
       "start_height": -18.1875,
       "end_height": -12.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12899,7 +12944,8 @@
       "axis": 0,
       "start_height": -18.1875,
       "end_height": -12.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12907,7 +12953,8 @@
       "axis": 0,
       "start_height": -18.1875,
       "end_height": -12.9375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12939,7 +12986,8 @@
       "axis": 0,
       "start_height": -17.9375,
       "end_height": -13.4375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12947,7 +12995,8 @@
       "axis": 0,
       "start_height": -18.1875,
       "end_height": -14.875,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12955,7 +13004,8 @@
       "axis": 0,
       "start_height": 5.5,
       "end_height": 2.75,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12963,7 +13013,8 @@
       "axis": 0,
       "start_height": 1.5625,
       "end_height": 4.3125,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12971,7 +13022,8 @@
       "axis": 0,
       "start_height": 3.3125,
       "end_height": 0.0,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12979,7 +13031,8 @@
       "axis": 0,
       "start_height": 5.5,
       "end_height": 2.75,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12987,7 +13040,8 @@
       "axis": 0,
       "start_height": 1.5625,
       "end_height": 4.3125,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -12995,7 +13049,8 @@
       "axis": 0,
       "start_height": 3.3125,
       "end_height": 0.0,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -13043,7 +13098,8 @@
       "axis": 1,
       "start_height": -8.5625,
       "end_height": -18.1875,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -13051,7 +13107,8 @@
       "axis": 1,
       "start_height": -8.5625,
       "end_height": -18.1875,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -13059,7 +13116,8 @@
       "axis": 1,
       "start_height": -8.5625,
       "end_height": -18.1875,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -13067,7 +13125,8 @@
       "axis": 1,
       "start_height": -8.5625,
       "end_height": -18.1875,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -13075,7 +13134,8 @@
       "axis": 1,
       "start_height": -8.5625,
       "end_height": -18.1875,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -13083,7 +13143,8 @@
       "axis": 1,
       "start_height": -8.5625,
       "end_height": -18.1875,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -13091,7 +13152,8 @@
       "axis": 1,
       "start_height": -8.5625,
       "end_height": -18.1875,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -13099,7 +13161,8 @@
       "axis": 1,
       "start_height": -8.5625,
       "end_height": -18.1875,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -13107,7 +13170,8 @@
       "axis": 1,
       "start_height": -8.5625,
       "end_height": -18.1875,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -13115,7 +13179,8 @@
       "axis": 0,
       "start_height": -18.1875,
       "end_height": -13.4375,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",
@@ -13123,7 +13188,8 @@
       "axis": 0,
       "start_height": -13.4375,
       "end_height": -18.1875,
-      "fitted": false
+      "fitted": false,
+      "open": true
     },
     {
       "class": "ShipRamp",

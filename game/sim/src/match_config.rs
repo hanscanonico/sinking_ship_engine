@@ -1067,6 +1067,8 @@ describe_fields!(crate::ship_ramp::ShipRamp {
     ",EndHeight=" => end_height,
     ",Fitted=" => fitted,
     ",StartHeight=" => start_height,
+} newer: {
+    ",Open=" => open,
 });
 
 describe_fields!(crate::ship_blocker::ShipBlocker {

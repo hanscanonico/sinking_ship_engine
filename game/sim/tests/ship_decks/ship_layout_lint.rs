@@ -224,6 +224,14 @@ fn on_a_stair(layout: &ShipLayout, point: Vec3, step: f64) -> bool {
     })
 }
 
+/// Where an open stair comes down too low to stand under, its low part holds a body off.
+fn under_a_stairs_foot(layout: &ShipLayout, point: Vec3, height: f64) -> bool {
+    layout.ramps.iter().any(|ramp| {
+        let low = ramp.too_low_for(point.y + height).grow(LEVEL);
+        ramp.open && low.has_point(Vec2::new(point.x, point.z)) && ramp.base() <= point.y + LEVEL
+    })
+}
+
 /// One flush under the point's floor is under it, not in it.
 fn in_a_blocker(layout: &ShipLayout, point: Vec3, step: f64) -> bool {
     let at = Vec2::new(point.x, point.z);
@@ -434,7 +442,11 @@ fn headroom_problems(layout: &ShipLayout) -> Vec<String> {
 
                 feet = feet.with_y(surfaces.height_at(under, feet)).held();
                 let headroom = rules.headroom(&surfaces, feet);
-                if headroom < rules.body_height && in_a_blocker(layout, feet, step) {
+                let held_off = || {
+                    in_a_blocker(layout, feet, step)
+                        || under_a_stairs_foot(layout, feet, rules.body_height)
+                };
+                if headroom < rules.body_height && held_off() {
                     continue;
                 }
 
