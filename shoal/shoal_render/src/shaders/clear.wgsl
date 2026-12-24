@@ -686,7 +686,11 @@ const AIR_FAST: vec2<f32> = vec2<f32>(0.1, 0.9);
 // So stirred, slow water has its air still.
 const AIR_KEPT: vec2<f32> = vec2<f32>(0.35, 0.75);
 const AIR_DEEP: vec2<f32> = vec2<f32>(0.02, 0.14);
-const AIR_THIN: vec2<f32> = vec2<f32>(3.0, 0.3);
+// The same where it races, and from what m/s and stir it does.
+const AIR_RACES: vec2<f32> = vec2<f32>(0.008, 0.045);
+const RACES: vec2<f32> = vec2<f32>(0.5, 1.1);
+const RACES_BEATEN: vec2<f32> = vec2<f32>(0.5, 0.85);
+const AIR_THIN: vec2<f32> = vec2<f32>(6.0, 0.2);
 // Its hue from where it is thinnest to thickest: one all over is paint.
 const AIR_PALES: vec2<f32> = vec2<f32>(0.65, 1.15);
 // Metres its thicker drifts are across, and how far they part from its mean: more is holes.
@@ -1379,7 +1383,10 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
             f.milk = mix(f.milk, lace.milk, own.holds);
             f.bump = mix(f.bump, lace.bump, own.holds);
         }
-        let deep = smoothstep(AIR_DEEP.x, AIR_DEEP.y, i.uv1.y * RIPPLE_DEEP);
+        // Thin water that rushes is beaten white to its floor: calm, as thin, it is clear.
+        let races = smoothstep(RACES.x, RACES.y, speed) * smoothstep(RACES_BEATEN.x, RACES_BEATEN.y, i.uv.y);
+        let shoal = mix(AIR_DEEP, AIR_RACES, races);
+        let deep = smoothstep(shoal.x, shoal.y, i.uv1.y * RIPPLE_DEEP);
         // A slow pocket beside a torrent is full of its air: by its own pace alone it is glass.
         let holds_air = max(smoothstep(AIR_FAST.x, AIR_FAST.y, speed), smoothstep(AIR_KEPT.x, AIR_KEPT.y, i.uv.y));
         // Its foam as the mesh has it, smooth: by the foam's picture it has holes, as smoke has.

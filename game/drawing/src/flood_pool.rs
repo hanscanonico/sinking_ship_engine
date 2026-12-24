@@ -28,6 +28,11 @@ const WHITENS_AT: f32 = 4.0;
 const WHITE_MOST: f32 = 0.85;
 /// Of what breaks, how much shows white: more, and one swimmer lays a carpet down a corridor.
 const WHITE_SHARE: f32 = 0.6;
+/// Water faster than its own waves breaks up white: by how many times, m/s, stir, and how white.
+const RACES: [f32; 2] = [1.1, 1.7];
+const RACES_FAST: [f32; 2] = [0.5, 1.0];
+const RACES_BEATEN: [f32; 2] = [0.4, 0.8];
+const RACES_WHITE: f32 = 0.8;
 const SPILLS_UNDER: f32 = 0.4;
 const SPILLS_DEEP: f32 = 0.6;
 /// How fast a current turns on itself, per second, from smooth to torn white; the depth it takes.
@@ -426,8 +431,12 @@ impl Pool {
                 let torn = self.torn(deck, i, j)
                     * smoothstep(TEARS_DEEP[0], TEARS_DEEP[1], h)
                     * TORN_WHITE;
+                let races = smoothstep(RACES[0], RACES[1], fast / waves)
+                    * smoothstep(RACES_FAST[0], RACES_FAST[1], fast)
+                    * smoothstep(RACES_BEATEN[0], RACES_BEATEN[1], stir);
                 let white = ((breaks * 0.55 + (piles * 0.45 + steep * 0.8) * spills) * WHITE_SHARE)
                     .max(falls * WHITE_MOST)
+                    .max(races * RACES_WHITE)
                     .min(WHITE_MOST)
                     * body;
                 let left = foam * foam_left;
