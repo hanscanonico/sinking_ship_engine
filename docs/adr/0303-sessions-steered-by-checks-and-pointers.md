@@ -1,6 +1,6 @@
 # 0303 — Sessions steered by checks and pointers, not by a long CLAUDE.md
 
-Status: accepted (2026-12-21); revised by 0364; amended 2026-12-23
+Status: accepted (2026-12-21); revised by 0364; amended 2026-12-23, 2026-12-24
 
 Summary: Sessions steered by checks and pointers: the main checkout's guard reads `2>&1` and a worktree not yet made rightly; a hook refuses inline scripts and redirects writing `.rs`/`.wgsl` (`SCRIPTED_EDIT_OK=1`); `adr.py find WORD...` reads the index for one part; a playtest logs each shot written or not; each tool's reference out of CLAUDE.md into `docs/tools/`; Pillow and numpy where `python -I` finds them
 
@@ -62,6 +62,15 @@ did not before.
 The hook follows a `cd` into a scratch folder too: a session's own scratch crate, edited from
 inside it by a path it spells out, was refused as a source. Played over five days' 16,026
 commands, that one alone passes that did not.
+
+## Amendment, 2026-12-24: an empty Python block ends at once
+
+`python - <<'EOF'` with nothing before `EOF` never ended: Git Bash gives it the null device,
+Windows calls that a terminal, and Python 3.13's prompt then fails to read its size, prints
+the error and tries again, about 2 MB a second. In five days four such commands ran to their
+limit of 2 or 10 minutes, went on in the background, and three left 3.3 GB of logs.
+`.claude/settings.json` sets `PYTHON_BASIC_REPL=1` for every command: the plain prompt reads the
+end of the file and leaves, in 0.2 s.
 
 ## Consequences
 

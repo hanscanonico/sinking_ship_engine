@@ -1,4 +1,7 @@
 {
+  "env": {
+    "PYTHON_BASIC_REPL": "1"
+  },
   "permissions": {
     "allow": [
       "Bash(cargo fmt --all --check)",
