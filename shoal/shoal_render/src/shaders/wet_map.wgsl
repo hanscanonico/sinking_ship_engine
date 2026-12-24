@@ -92,6 +92,16 @@ const BODY_WIDE: vec2<f32> = vec2<f32>(0.8, 1.2);
 const BODY_OFF_FLOOR: vec2<f32> = vec2<f32>(0.05, 0.25);
 const BODY_HIGH: f32 = 2.1;
 
+// Whether a body about `world` is one of those in the water; the seat looked out of never is.
+fn water_body_near(world: vec3<f32>, reach: f32) -> bool {
+    for (var k = 0u; k < WATER_BODIES; k = k + 1u) {
+        let feet = wet_map.bodies[k];
+        if (feet.w <= 0.0) { break; }
+        if (distance(world.xz, feet.xz) < reach) { return true; }
+    }
+    return false;
+}
+
 // Whether what stands at `world` is somebody in the water, 0 to 1.
 fn water_body(world: vec3<f32>) -> f32 {
     var there = 0.0;
