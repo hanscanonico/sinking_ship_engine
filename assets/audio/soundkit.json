@@ -313,7 +313,7 @@
       "film_card": { "file": "music/film_card", "db": -14.0, "loops": true },
       "film_a": { "file": "music/film_a", "db": -8.0 },
       "film_b": { "file": "music/film_b", "db": -6.0 },
-      "film_c": { "file": "music/film_c", "db": -6.0 },
+      "film_c": { "file": "music/film_c", "db": -8.3 },
       "film_d": { "file": "music/film_d", "db": -5.0 }
     } },
   "ui": { "select": "ui/select", "click": "ui/click", "db": -10.0 },

@@ -1,6 +1,6 @@
 # 0422 — Northern lights, an open furnace, and sets struck for the lens
 
-Status: accepted (2026-12-24); revised by 0449
+Status: accepted (2026-12-24); revised by 0449, 0483
 
 Summary: intro film's light and sets, second round: the northern lights the survivors told of, low over the horizon and in the sea's mirror (`Lighting.aurora`, a look's `aurora`), a key with a `tint`; a stokehold of black iron with a furnace open on its coals (`film.py`, `Blaze`, `Finish::Fire`), put out as the water rises (`fires`); her own furniture struck where a shot needs it gone (`cleared`); the lens's blur taken from its neighbours' depths; crystal goblets; her open rails eased to one curve (`RailPaths::eased`)
 
