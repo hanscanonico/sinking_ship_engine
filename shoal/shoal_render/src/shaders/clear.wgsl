@@ -664,6 +664,12 @@ const FIELD_BUMP: f32 = 0.012;
 const HEAP_BUMP: f32 = 0.05;
 const HEAP_RELIEF: f32 = 0.09;
 const FOAM_ROUGH: f32 = 0.75;
+// How rough the wet film on it is, what it shines in a lamp to water's 1, and of the room about it.
+const FOAM_WET: f32 = 0.3;
+const FOAM_SHINES: f32 = 14.0;
+const FOAM_MIRRORS: f32 = 2.0;
+const FOAM_BY_EYE: f32 = 0.35;
+const FOAM_LEANS: vec2<f32> = vec2<f32>(0.6, 1.05);
 const FOAM_RELIEF: f32 = 0.9;
 // Less foam than this is none: a few flakes over a mirror are scratches on it.
 const FOAM_LEAST: vec2<f32> = vec2<f32>(0.1, 0.34);
@@ -1832,8 +1838,20 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     lit += clear_glint(n, v, vec3<f32>(f0), rough) * sun * (1.0 - face.white);
     lit += (body * (1.0 - fv) + (TOUCH_LIGHT + TOUCH_MURKY * murky) * (1.0 - TOUCH_BROKEN * max(beats, rushes)) * (1.0 - fronts) * touch.w * touch.w * (1.0 - face.white) * (0.5 + broken)) * falling;
     // A lamp is seen in every ripple of a rapid at once: each alone, they are chips strewn on it.
-    let sheen = mix(rough, max(rough, RUSH_SHEEN), rushes);
-    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, foamed, geo, v, vec3<f32>(f0 * glinting), body, sheen, i.layers);
+    var sheen = mix(rough, max(rough, RUSH_SHEEN), rushes);
+    var shines = f0 * glinting;
+    if (field && !torrent && face.white > 0.0) {
+        // With no shine foam is chalk; with a whole one, not in bits, curling wires are drawn on it.
+        let bits = cloud_noise(i.world.xz * 70.0) + cloud_noise(i.world.zx * 160.0 + 7.3);
+        let leans_to = smoothstep(FOAM_LEANS.x, FOAM_LEANS.y, form);
+        let glistens = leans_to * smoothstep(0.8, 1.25, bits) * mix(FOAM_BY_EYE, 1.0, smoothstep(0.8, 2.4, dist));
+        sheen = mix(sheen, FOAM_WET, face.white * glistens);
+        shines = mix(shines, WATER_F0 * mix(1.0, FOAM_SHINES, glistens), face.white);
+        let film_v = max(dot(foamed, v), 1e-4);
+        let mirrored = clear_fresnel(WATER_F0, film_v, FOAM_WET) * FOAM_MIRRORS * (0.35 + 0.65 * glistens);
+        lit += clear_mirrored(i.world, reflect(-v, foamed), geo, FOAM_WET, i.layers, room) * (mirrored * face.white);
+    }
+    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, foamed, geo, v, vec3<f32>(shines), body, sheen, i.layers);
     if (face.soft > 0.01) {
         lit += body * local_light_on_air(i.clip.xy, i.view_z, i.world, foamed, 0.0, face.soft, turn, i.layers);
         let away = max(-dot(geo, l), 0.0);
