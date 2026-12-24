@@ -97,7 +97,7 @@ pub use rooms::{Aperture, Beyond, RoomLight, MAX_APERTURES, MAX_ROOMS};
 pub use screen::{IndirectQuality, IndirectSettings};
 pub use sea_contact::{HullAfloat, LightsAlong, HULL_LIGHTS, HULL_PAST, HULL_STATIONS};
 pub use shaders_kept::keep_shaders;
-pub use shading::{Cloth, Eye, Hair, Pattern, Shading, Skin, Weave};
+pub use shading::{Cloth, Eye, Folds, Hair, Pattern, Shading, Skin, Weave};
 pub use shoal_jobs::JobPool;
 pub use skinned::{SkinnedItem, SkinnedMeshHandle};
 pub use splash::{Showing, Splash, SplashBar, SplashDraw, SplashPicture};

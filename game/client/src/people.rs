@@ -2139,6 +2139,8 @@ pub(crate) fn turn_at(skeleton: &Skeleton, pose: &mut [Trs], node: usize, by: Qu
 /// `FigureLook::skin`'s six: a man's young, grown and old, then a woman's.
 struct Skins {
     by_set: HashMap<String, shoal_render::TextureHandle>,
+    /// How what the film's people wear is folded (tools/figures/film_folds.py).
+    folds: Option<shoal_render::TextureHandle>,
 }
 
 impl Skins {
@@ -2168,7 +2170,17 @@ impl Skins {
                     HashMap::new()
                 }
             };
-        Skins { by_set }
+        let folds = ImageSource::new(textures.join("garment_folds/folds.png"), TexRole::Orm);
+        let folds =
+            match bake::load_or_bake_images(&[folds], &default_cache_dir(), BakeOptions::default())
+            {
+                Ok(baked) => baked.first().map(|t| bake::upload_texture(t, r)),
+                Err(e) => {
+                    log::warn!("how clothes fold: {e}; the film's drawn pressed flat");
+                    None
+                }
+            };
+        Skins { by_set, folds }
     }
 }
 
@@ -2211,7 +2223,10 @@ fn dress(
                 return *own;
             };
             let slot = figure.materials[index].name.as_str();
-            let shading = figure_shading::dressed(look, slot, figure_shading::metres_a_unit(part));
+            let metres = figure_shading::metres_a_unit(part);
+            // The film's people are seen from nearer than a match ever shows one.
+            let folds = skins.folds.filter(|_| look.costume.is_some());
+            let shading = figure_shading::dressed(look, slot, metres, folds);
             let material = &figure.materials[index].look;
             let skin = skin_set(&material.skins, look)
                 .and_then(|set| skins.by_set.get(set).map(|texture| (set, *texture)));

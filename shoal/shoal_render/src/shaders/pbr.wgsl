@@ -304,7 +304,7 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     n = normalize(t * tn.x + b * tn.y + n * tn.z);
     n = normalize(mix(n, geo, soaked.film * FILM_LEVELS));
     n = normalize(n + cross(vec3<f32>(0.0, 1.0, 0.0), geo) * soaked.sheds);
-    let own = figure_detail(n, i.world, i.uv, i.uv1, painted, soaked.wet);
+    let own = figure_detail(n, i.world, i.uv, i.uv1, i.tangent.w, painted, soaked.wet);
     n = own.n;
     painted = own.albedo;
     n = shade_begin(mat.shading, mat.shading_more, mat.uv_xform, n, geo, i.tangent, i.world, i.uv, own.wet);

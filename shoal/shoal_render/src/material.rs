@@ -36,6 +36,13 @@ pub struct MaterialDesc {
     pub wear: Option<Wear>,
 }
 
+impl MaterialDesc {
+    /// Read on its meshes' second UVs: its wear's, or how what is worn is folded.
+    fn second_picture(&self) -> Option<TextureHandle> {
+        self.wear.map(|w| w.map).or_else(|| self.shading.picture())
+    }
+}
+
 /// Baked for its meshes, read on their second UVs (glTF's `TEXCOORD_1`; wear.wgsl), linear:
 ///
 /// | channel | what it says of a point | none |
@@ -559,7 +566,7 @@ impl Renderer {
                     wgpu::BindGroupEntry {
                         binding: 6,
                         resource: wgpu::BindingResource::TextureView(tex(
-                            m.wear.map(|w| w.map),
+                            m.second_picture(),
                             self.tables.default_wear,
                         )),
                     },
@@ -599,9 +606,9 @@ impl Renderer {
             (None, None) => None,
             (b, _) => Some(b.as_ref().map(|b| self.block_buffer(b))),
         };
-        // The group made again for that, or for another wear picture.
-        let picture = |d: &MaterialDesc| d.wear.map(|w| w.map);
-        let regroup = (reblock.is_some() || picture(&desc) != picture(&gpu.desc)).then(|| {
+        // The group made again for that, or for another picture on its second UVs.
+        let anew = reblock.is_some() || desc.second_picture() != gpu.desc.second_picture();
+        let regroup = anew.then(|| {
             let block = reblock.as_ref().map_or(gpu.block.as_ref(), Option::as_ref);
             self.material_group(&gpu.uniform, block, &desc)
         });

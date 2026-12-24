@@ -4,8 +4,9 @@ use drawing::figure_look::{self, FigureLook, Figured, Matter};
 use drawing::maths::linear;
 use glam::{IVec3, Vec2, Vec3};
 use shoal_asset::figure::{Figure, FigurePart};
-use shoal_render::{Cloth, Eye, Hair, Pattern, Shading, Skin, Vertex, Weave};
+use shoal_render::{Cloth, Eye, Folds, Hair, Pattern, Shading, Skin, TextureHandle, Vertex, Weave};
 use std::collections::{BTreeMap, HashMap};
+use std::f32::consts::{PI, TAU};
 
 use crate::straps::Clothes;
 
@@ -156,7 +157,12 @@ pub fn shading_of(matter: Matter) -> Shading {
 }
 
 /// `metres` to a unit of the part's uv; none where its map is too stretched to weave on.
-pub fn dressed(look: &FigureLook, slot: &str, metres: Option<f32>) -> Shading {
+pub fn dressed(
+    look: &FigureLook,
+    slot: &str,
+    metres: Option<f32>,
+    folds: Option<TextureHandle>,
+) -> Shading {
     let matter = figure_look::matter_of(slot);
     match (shading_of(matter), metres) {
         (Shading::Skin(skin), _) => Shading::Skin(Skin {
@@ -182,8 +188,11 @@ pub fn dressed(look: &FigureLook, slot: &str, metres: Option<f32>) -> Shading {
             sheer: true,
             ..hair
         }),
-        (Shading::Cloth(cloth), Some(metres)) => Shading::Cloth(Cloth {
-            weave: weave_of(look, slot, matter, metres),
+        (Shading::Cloth(cloth), metres) => Shading::Cloth(Cloth {
+            weave: Weave {
+                folds: folds.map(|map| Folds { map, deep: 1.0 }),
+                ..metres.map_or(Weave::NONE, |m| weave_of(look, slot, matter, m))
+            },
             ..cloth
         }),
         (as_is, _) => as_is,
@@ -219,6 +228,7 @@ fn weave_of(look: &FigureLook, slot: &str, matter: Matter, metres: f32) -> Weave
         },
         repeats: metres / woven.repeat.max(1e-3),
         contrast: woven.contrast,
+        folds: None,
     }
 }
 
@@ -335,13 +345,13 @@ pub fn ready(figure: &mut Figure) -> usize {
         .collect();
     let mut readied = 0;
     for (part, matter) in figure.parts.iter_mut().zip(&matters) {
+        let slot = part
+            .material
+            .and_then(|m| figure.materials.get(m))
+            .map_or("", |m| m.name.as_str());
         match matter {
             Matter::Skin => thin_skin(part),
             Matter::Hair => {
-                let slot = part
-                    .material
-                    .and_then(|m| figure.materials.get(m))
-                    .map_or("", |m| m.name.as_str());
                 if slot == figure_look::LOCKS {
                     along_locks(part);
                 } else {
@@ -349,7 +359,7 @@ pub fn ready(figure: &mut Figure) -> usize {
                 }
             }
             Matter::Wool | Matter::Cotton | Matter::Linen | Matter::Silk => {
-                grain(part);
+                grain(part, slot);
                 continue;
             }
             _ => continue,
@@ -412,8 +422,118 @@ fn as_their_neighbours<L: Copy + PartialEq>(mut labels: Vec<L>, indices: &[u32])
     labels
 }
 
-/// Marks in uv1 the way each piece hangs on its own map: patterns run down a limb on any of them.
-pub fn grain(part: &mut FigurePart) {
+/// Metres a limb's middle is told by.
+const LIMB_STEP: f32 = 0.05;
+const LIMB_STEPS: usize = 24;
+
+/// Where a limb's middle lies across it, by how far along it: metres times area, and the area.
+#[derive(Clone, Copy, Default)]
+struct Limb([Vec3; LIMB_STEPS]);
+
+impl Limb {
+    fn step(&self, at: f32) -> Vec3 {
+        self.0[(at.max(0.0) as usize).min(LIMB_STEPS - 1)]
+    }
+
+    fn passes(&mut self, along: f32, across: Vec2, area: f32) {
+        let at = ((along / LIMB_STEP) as usize).min(LIMB_STEPS - 1);
+        self.0[at] += (across * area).extend(area);
+    }
+
+    fn middle(&self, along: f32) -> Vec2 {
+        let at = along / LIMB_STEP - 0.5;
+        let low = at.floor();
+        let near = self.step(low).lerp(self.step(low + 1.0), at - low);
+        near.truncate() / near.z.max(1e-9)
+    }
+}
+
+/// The map a garment is laid out on.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Worn {
+    Body,
+    Legs,
+    /// Nothing that folds: a cap, a tie, a starched front.
+    Plain,
+}
+
+fn worn_as(slot: &str) -> Worn {
+    match slot.split_once('.').map_or(slot, |(_, part)| part) {
+        "Coat" | "Bodice" | "Shirt" | "Waistcoat" | "Skirt" => Worn::Body,
+        "Trousers" => Worn::Legs,
+        _ => Worn::Plain,
+    }
+}
+
+/// As coat.wgsl's: metres round a body, a sleeve and a leg, and what a quarter of uv1 holds.
+const TRUNK_ROUND: f32 = 1.037;
+const SLEEVE_ROUND: f32 = 0.36;
+const LEG_ROUND: f32 = 0.4;
+const WORN_WIDE: f32 = 2.4;
+const WORN_HIGH: f32 = 2.0;
+
+/// Where a garment's corners lie on it, round it and along it (coat.wgsl, `garment_at`).
+struct LaidOut {
+    worn: Worn,
+    /// Left and right.
+    limbs: [Limb; 2],
+}
+
+impl LaidOut {
+    fn new(worn: Worn, faces: impl Iterator<Item = ([Vec3; 3], bool)>) -> LaidOut {
+        let mut limbs = [Limb::default(); 2];
+        for ([a, b, c], sleeve) in faces {
+            let middle = (a + b + c) / 3.0;
+            let (along, across) = match worn {
+                Worn::Body if sleeve => (middle.x.abs(), Vec2::new(middle.y, middle.z)),
+                Worn::Legs => (middle.y, Vec2::new(middle.x.abs(), middle.z)),
+                _ => continue,
+            };
+            let area = (b - a).cross(c - a).length();
+            limbs[usize::from(middle.x < 0.0)].passes(along, across, area);
+        }
+        LaidOut { worn, limbs }
+    }
+
+    fn marks(&self, corners: [Vec3; 3], sleeve: bool) -> [[u16; 2]; 3] {
+        let middle = corners.iter().sum::<Vec3>() / 3.0;
+        let right = middle.x < 0.0;
+        let limb = &self.limbs[usize::from(right)];
+        let (of, round) = match self.worn {
+            Worn::Body if sleeve => (1.0, SLEEVE_ROUND),
+            Worn::Body => (0.0, TRUNK_ROUND),
+            Worn::Legs => (2.0, LEG_ROUND),
+            Worn::Plain => return [Vertex::uv1_from([0.875, 0.5]); 3],
+        };
+        // Its turn from a sleeve's top or a body's front, and metres out along it or up.
+        let lies = |at: Vec3| match self.worn {
+            Worn::Body if sleeve => {
+                let off = Vec2::new(at.y, at.z) - limb.middle(at.x.abs());
+                (off.y.atan2(off.x), at.x.abs())
+            }
+            Worn::Legs => {
+                let off = Vec2::new(at.x.abs(), at.z) - limb.middle(at.y);
+                (off.x.atan2(off.y), at.y)
+            }
+            _ => (at.x.atan2(at.z), at.y),
+        };
+        let (about, _) = lies(middle);
+        let further = if of > 0.0 && right { 2.0 * round } else { 0.0 };
+        corners.map(|at| {
+            let (turn, along) = lies(at);
+            // Every corner on its face's side of where the map ends.
+            let turn = about + (turn - about + PI).rem_euclid(TAU) - PI;
+            let across = (turn / TAU * round + further) / WORN_WIDE;
+            Vertex::uv1_from([(of + 0.5 + across) / 4.0, along / WORN_HIGH])
+        })
+    }
+}
+
+/// As figure_detail.wgsl's: of tangent w past 1, what tells a radian.
+const HANG_TURNS: f32 = 0.06;
+
+/// Marks in tangent w the way each piece hangs on its own map, in uv1 where on the garment it lies.
+pub fn grain(part: &mut FigurePart, slot: &str) {
     if !part.morphs.is_empty() {
         return;
     }
@@ -511,23 +631,37 @@ pub fn grain(part: &mut FigurePart) {
         let both = if alike { own + other } else { own };
         both.normalize_or(Vec2::Y)
     };
-    let mut marked: HashMap<(u32, [u16; 2]), u32> = HashMap::new();
+    let corners = |t: &[u32; 3]| t.map(|i| Vec3::from(part.vertices[i as usize].base.pos));
+    let faces = part.indices.as_chunks::<3>().0.iter().zip(&pieces);
+    let laid = LaidOut::new(
+        worn_as(slot),
+        faces.clone().map(|(t, piece)| (corners(t), piece.0 .1)),
+    );
+    let marks: Vec<[[u16; 2]; 3]> = faces
+        .map(|(t, piece)| laid.marks(corners(t), piece.0 .1))
+        .collect();
+    let mut marked: HashMap<(u32, [u16; 2], u32), u32> = HashMap::new();
     let mut taken = vec![false; part.vertices.len()];
-    for (t, piece) in part.indices.as_chunks_mut::<3>().0.iter_mut().zip(&pieces) {
-        let mark = Vertex::uv1_from((hang(piece.0) * 0.5 + 0.5).into());
-        for i in t {
+    let faces = part.indices.as_chunks_mut::<3>().0.iter_mut();
+    for ((t, piece), marks) in faces.zip(&pieces).zip(marks) {
+        let way = hang(piece.0);
+        let carries = 1.0 + HANG_TURNS * way.x.atan2(way.y).rem_euclid(TAU);
+        for (i, mark) in t.iter_mut().zip(marks) {
             let was = *i;
-            *i = *marked.entry((was, mark)).or_insert_with(|| {
-                let mut v = part.vertices[was as usize];
-                v.base.uv1 = mark;
-                if std::mem::replace(&mut taken[was as usize], true) {
-                    part.vertices.push(v);
-                    part.vertices.len() as u32 - 1
-                } else {
-                    part.vertices[was as usize] = v;
-                    was
-                }
-            });
+            *i = *marked
+                .entry((was, mark, carries.to_bits()))
+                .or_insert_with(|| {
+                    let mut v = part.vertices[was as usize];
+                    v.base.uv1 = mark;
+                    v.base.tangent[3] = carries.copysign(v.base.tangent[3]);
+                    if std::mem::replace(&mut taken[was as usize], true) {
+                        part.vertices.push(v);
+                        part.vertices.len() as u32 - 1
+                    } else {
+                        part.vertices[was as usize] = v;
+                        was
+                    }
+                });
         }
     }
 }
@@ -685,12 +819,89 @@ mod tests {
         };
         let vertices = [square(0.05, 1.0), square(0.3, 1.4)].concat();
         let mut cloth = part(vertices, vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-        grain(&mut cloth);
-        let hangs = |v: usize| Vec2::from(cloth.vertices[v].base.uv1_f32()) * 2.0 - 1.0;
+        // One of them is laid the other way about on its map.
+        cloth.vertices[5].base.tangent[3] = -1.0;
+        grain(&mut cloth, "Suit.Coat");
+        let hangs = |v: usize| {
+            let turn = (cloth.vertices[v].base.tangent[3].abs() - 1.0) / HANG_TURNS;
+            Vec2::new(turn.sin(), turn.cos())
+        };
         assert!(hangs(0).distance(Vec2::NEG_X) < 1e-3, "{}", hangs(0));
         assert!(hangs(4).distance(Vec2::Y) < 1e-3, "{}", hangs(4));
-        assert_eq!(cloth.vertices.len(), 8);
+        assert!(cloth.vertices[5].base.tangent[3] < 0.0 && cloth.vertices[4].base.tangent[3] > 0.0);
         assert_eq!(metres_a_unit(&cloth).map(f32::round), Some(1.0));
+    }
+
+    /// As coat.wgsl's `garment_at`: what it is there, metres round it, and along it.
+    fn garment_at(v: &SkinnedVertex) -> (i32, Vec2) {
+        let [x, y] = v.base.uv1_f32();
+        let of = (x * 4.0).floor().min(3.0);
+        let round = (x * 4.0 - of - 0.5) * WORN_WIDE;
+        (of as i32, Vec2::new(round, y * WORN_HIGH))
+    }
+
+    #[test]
+    fn a_sleeve_is_laid_out_round_and_along_its_arm() {
+        const ROUND: u32 = 12;
+        let mut vertices = Vec::new();
+        for side in [1.0, -1.0] {
+            for ring in 0..6 {
+                for k in 0..ROUND {
+                    let (sin, cos) = (k as f32 / ROUND as f32 * TAU).sin_cos();
+                    let normal = Vec3::new(0.0, cos, sin);
+                    let out = 0.25 + 0.05 * ring as f32;
+                    vertices.push(corner(
+                        normal * 0.06 + Vec3::new(side * out, 1.4, 0.02),
+                        normal,
+                    ));
+                }
+            }
+        }
+        let mut indices = Vec::new();
+        for tube in 0..2 {
+            for ring in 0..5 {
+                for k in 0..ROUND {
+                    let at = |ring: u32, k: u32| (tube * 6 + ring) * ROUND + k % ROUND;
+                    let (a, b) = (at(ring, k), at(ring, k + 1));
+                    let (c, d) = (at(ring + 1, k + 1), at(ring + 1, k));
+                    indices.extend([a, b, c, a, c, d]);
+                }
+            }
+        }
+        let mut sleeves = part(vertices, indices);
+        grain(&mut sleeves, "Suit.Coat");
+        let apart = |a: f32, b: f32| ((a - b) / SLEEVE_ROUND + 0.5).rem_euclid(1.0) - 0.5;
+        for v in &sleeves.vertices {
+            let (of, at) = garment_at(v);
+            let [x, y, z] = v.base.pos;
+            assert_eq!(of, 1);
+            assert!((at.y - x.abs()).abs() < 1e-3);
+            let turn = (z - 0.02).atan2(y - 1.4) / TAU * SLEEVE_ROUND;
+            assert!(apart(at.x, turn).abs() < 0.01, "{at} for {turn}");
+            assert_eq!(at.x > SLEEVE_ROUND, x < 0.0, "{at} at {x}");
+        }
+        for t in sleeves.indices.as_chunks::<3>().0 {
+            let [a, b, c] = t.map(|i| garment_at(&sleeves.vertices[i as usize]).1.x);
+            let wide = a.max(b).max(c) - a.min(b).min(c);
+            assert!(wide < 0.1, "a face across the map's end: {wide}");
+        }
+    }
+
+    #[test]
+    fn garments_are_laid_out_as_the_shader_reads_them() {
+        let coat = include_str!("../../../shoal/shoal_render/src/shaders/coat.wgsl");
+        for (name, metres) in [
+            ("COAT_ROUND", TRUNK_ROUND),
+            ("COAT_SLEEVE", SLEEVE_ROUND),
+            ("WORN_LEG_ROUND", LEG_ROUND),
+            ("WORN_WIDE", WORN_WIDE),
+        ] {
+            let told = format!("const {name}: f32 = {metres};");
+            assert!(coat.contains(&told), "{told}");
+        }
+        assert!(coat.contains(&format!("const WORN_HIGH: f32 = {WORN_HIGH:.1};")));
+        let detail = include_str!("../../../shoal/shoal_render/src/shaders/figure_detail.wgsl");
+        assert!(detail.contains(&format!("const HANG_TURNS: f32 = {HANG_TURNS};")));
     }
 
     #[test]
@@ -851,7 +1062,12 @@ mod tests {
                         assert!((2.0..=3.0).contains(&v.base.tangent[3]), "{}", part.name);
                         thin += usize::from(matter == Matter::Skin && v.base.tangent[3] > 2.3);
                     }
-                    _ => assert_eq!(v.base.tangent, w.base.tangent, "{}", part.name),
+                    _ => {
+                        let (now, then) = (v.base.tangent, w.base.tangent);
+                        assert_eq!(now[..3], then[..3], "{}", part.name);
+                        assert_eq!(now[3] > 0.0, then[3] > 0.0, "{}", part.name);
+                        assert!((1.0..1.5).contains(&now[3].abs()), "{}", part.name);
+                    }
                 }
             }
         }

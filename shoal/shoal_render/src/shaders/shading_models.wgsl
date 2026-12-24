@@ -63,6 +63,8 @@ const HAIR_DITHER: f32 = 0.2;
 const HAIR_WET_SHINES: f32 = 3.0;
 const HAIR_WET_NARROWS: f32 = 3.2;
 const HAIR_WET_ROUGH: f32 = 0.34;
+// The gloss a soaked cloth keeps at least: dry wool has none.
+const CLOTH_WET: f32 = 0.55;
 
 // Eyes: a wet cornea; the limbal ring's width is a share of the iris's radius.
 const EYE_CORNEA_ROUGH: f32 = 0.11;
@@ -437,7 +439,7 @@ fn shade_direct(
         var col = diffuse * under;
         if (lit > 0.0) {
             let a = rough * rough;
-            let gloss = d_ggx(nh, a) * v_smith(nv, lit, a) * f_schlick(f0, vh) * shade.q.y;
+            let gloss = d_ggx(nh, a) * v_smith(nv, lit, a) * f_schlick(f0, vh) * cloth_gloss();
             let sheen_lit = sheen * charlie_d(nh, sheen_rough) * neubelt_v(nv, lit);
             col += (gloss * under + sheen_lit) * lit * terminator(dot(geo, l));
         }
@@ -456,9 +458,13 @@ fn shade_direct(
 fn shade_env(spec: vec3<f32>, nv: f32, albedo: vec3<f32>) -> vec3<f32> {
     if (shade.kind == SHADE_CLOTH) {
         let sheen_rough = max(shade.p.z, 0.02);
-        return spec * shade.q.y + sheen_colour(albedo, nv) * sheen_albedo(nv, sheen_rough);
+        return spec * cloth_gloss() + sheen_colour(albedo, nv) * sheen_albedo(nv, sheen_rough);
     }
     return spec;
+}
+
+fn cloth_gloss() -> f32 {
+    return max(shade.q.y, CLOTH_WET * shade.wet);
 }
 
 // Hair's cut dithered by blue noise, golden-ratio stepped each TAA frame; prepass and lit alike.

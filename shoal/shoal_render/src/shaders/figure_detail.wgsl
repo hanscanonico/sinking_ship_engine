@@ -101,6 +101,8 @@ const PATTERN_SPOTS: u32 = 5u;
 const PATTERN_KNIT: u32 = 6u;
 const PATTERN_TAILORED: u32 = 7u;
 const PATTERN_QUILTED: u32 = 8u;
+// Of a cloth's tangent w past 1, what tells a radian its map is turned from hanging down its v.
+const HANG_TURNS: f32 = 0.06;
 // A stitch's legs climb this much of its height across it; how dark the hollows between them lie.
 const KNIT_CLIMB: f32 = 1.3;
 const KNIT_HOLLOW: f32 = 0.45;
@@ -233,9 +235,9 @@ fn run_off(uv0: vec2<f32>) -> vec2<f32> {
     return vec2<f32>(0.0, select(9.0, aside / max(thins, 1e-4), thins > 0.012));
 }
 
-// Call where the whole quad runs (derivatives); a standard material leaves at once.
+// Call where the whole quad runs (derivatives); `hand` is tangent w, by which a cloth hangs.
 fn figure_detail(
-    n: vec3<f32>, world: vec3<f32>, uv: vec2<f32>, uv1: vec2<f32>, albedo: vec3<f32>, wet: f32,
+    n: vec3<f32>, world: vec3<f32>, uv: vec2<f32>, uv1: vec2<f32>, hand: f32, albedo: vec3<f32>, wet: f32,
 ) -> FigureDetail {
     var o = FigureDetail(n, albedo, 1.0, wet);
     let kind = u32(mat.shading.x + 0.5);
@@ -381,21 +383,28 @@ fn figure_detail(
                 o.albedo *= 1.0 + (shade_hash(cell) - 0.5) * WEAVE_FLECK * fade;
             }
         }
+        let worn = garment_at(uv1);
         if (pattern == PATTERN_TAILORED || pattern == PATTERN_QUILTED) {
-            // Their maps are in metres, upside down; a sleeve's cloth hangs out along it.
+            // Their maps are in metres, upside down.
             let at = vec2<f32>(uv0.x, 1.0 - uv0.y);
             var lie: CoatLie;
             if (pattern == PATTERN_QUILTED) {
                 lie = belt_lie(at, span);
             } else {
-                lie = coat_lie(at, uv1.y < 0.5, span);
+                lie = coat_lie(at, worn.limb == WORN_SLEEVE, span);
+                if (mat.shading_more.w > 0.0 && (worn.limb == WORN_SLEEVE || at.y > COAT_FOLDS_OVER)) {
+                    let up = vec2<f32>(1.0, -1.0);
+                    let folded = draped(Garment(worn.limb, at), dux * up, duy * up);
+                    lie = CoatLie(lie.slope + folded.slope, lie.shade * folded.shade);
+                }
             }
             o.n = lean(o.n, dpx, dpy, dux, duy, vec2<f32>(lie.slope.x, -lie.slope.y));
             o.albedo *= lie.shade;
-        } else if (pattern > 0u && pattern != PATTERN_KNIT) {
-            // uv1 holds the way the cloth hangs, unmarked as it is laid.
-            let marked = uv1 * 2.0 - 1.0;
-            let hang = select(normalize(marked), vec2<f32>(0.0, 1.0), uv1.x + uv1.y < 0.01);
+            return o;
+        }
+        if (pattern > 0u && pattern != PATTERN_KNIT) {
+            let turn = (abs(hand) - 1.0) / HANG_TURNS;
+            let hang = vec2<f32>(sin(turn), cos(turn));
             let laid = uv0 * mat.shading_extra.z;
             let p = vec2<f32>(laid.x * hang.y - laid.y * hang.x, dot(laid, hang));
             let w = abs(mat.shading_extra.z) * vec2<f32>(
@@ -405,6 +414,13 @@ fn figure_detail(
             let yarn = pattern_yarn(pattern, p, w) * abs(mat.shading_extra.w);
             let toward = select(o.albedo * DARK_YARN, PALE_YARN, mat.shading_extra.w > 0.0);
             o.albedo = mix(o.albedo, toward, yarn);
+        }
+        let wx = dpdx(uv1) * vec2<f32>(4.0 * WORN_WIDE, WORN_HIGH);
+        let wy = dpdy(uv1) * vec2<f32>(4.0 * WORN_WIDE, WORN_HIGH);
+        if (mat.shading_more.w > 0.0 && worn.limb != WORN_PLAIN) {
+            let lie = garment_lie(worn, wet, wx, wy);
+            o.n = lean(o.n, dpx, dpy, wx, wy, lie.slope * mat.shading_more.w);
+            o.albedo *= mix(1.0, lie.shade, mat.shading_more.w);
         }
     }
     return o;

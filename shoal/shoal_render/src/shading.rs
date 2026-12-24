@@ -1,5 +1,6 @@
 //! Material models for people (ADR 0039): GGX alone draws skin as rubber, hair as a helmet.
 
+use crate::TextureHandle;
 use glam::{Vec2, Vec3};
 
 /// The non-standard models cost only their own pixels; ignored on see-through surfaces.
@@ -50,6 +51,16 @@ pub struct Weave {
     pub repeats: f32,
     /// -1 its yarn near black, 1 near white.
     pub contrast: f32,
+    pub folds: Option<Folds>,
+}
+
+/// As it is worn, laid out in uv1 (coat.wgsl): not on a material with a `Wear`, whose place it has.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Folds {
+    /// Linear: slopes round and along what is worn in R and G, how open it lies in B.
+    pub map: TextureHandle,
+    /// Times the picture's own depth, to 1.
+    pub deep: f32,
 }
 
 impl Weave {
@@ -60,6 +71,7 @@ impl Weave {
         pattern: Pattern::Plain,
         repeats: 0.0,
         contrast: 0.0,
+        folds: None,
     };
 }
 
@@ -164,6 +176,14 @@ impl Shading {
         matches!(self, Shading::Hair(h) if h.sheer || h.locks > 0.0)
     }
 
+    /// Its own, bound where a `Wear`'s would be.
+    pub(crate) fn picture(&self) -> Option<TextureHandle> {
+        match self {
+            Shading::Cloth(c) => c.weave.folds.map(|f| f.map),
+            _ => None,
+        }
+    }
+
     /// As material.wgsl's `Material.shading`, `_more` and `_extra`; Standard is zeros.
     pub(crate) fn packed(&self) -> [[f32; 4]; 3] {
         let unit = |x: f32| x.clamp(0.0, 1.0);
@@ -192,7 +212,12 @@ impl Shading {
                     c.sheen_roughness.clamp(0.02, 1.0),
                     unit(c.sheen_tint),
                 ],
-                [unit(c.wrap), unit(c.specular), unit(c.weave.relief), 0.0],
+                [
+                    unit(c.wrap),
+                    unit(c.specular),
+                    unit(c.weave.relief),
+                    c.weave.folds.map_or(0.0, |f| unit(f.deep)),
+                ],
                 [
                     c.weave.threads.max(0.0) * if c.weave.twill { -1.0 } else { 1.0 },
                     f32::from(c.weave.pattern as u8),
@@ -308,13 +333,22 @@ mod tests {
                 pattern: Pattern::Herringbone,
                 repeats: 60.0,
                 contrast: -2.0,
+                folds: Some(Folds {
+                    map: TextureHandle::placeholder(4),
+                    deep: 0.75,
+                }),
             },
         };
+        assert_eq!(
+            Shading::Cloth(c).picture(),
+            Some(TextureHandle::placeholder(4))
+        );
+        assert_eq!(Shading::Cloth(Cloth::WOOL).picture(), None);
         assert_eq!(
             Shading::Cloth(c).packed(),
             [
                 [3.0, 1.0, 0.02, 0.5],
-                [0.0, 0.25, 0.5, 0.0],
+                [0.0, 0.25, 0.5, 0.75],
                 [-900.0, 3.0, 60.0, -1.0]
             ]
         );

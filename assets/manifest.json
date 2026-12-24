@@ -36073,6 +36073,12 @@
    ],
    "bytes": 39588
   },
+  "garment_folds": {
+   "files": [
+    "textures/garment_folds/folds.png"
+   ],
+   "bytes": 325324
+  },
   "hold_planks": {
    "files": [
     "textures/hold_planks/base_color.jpg",

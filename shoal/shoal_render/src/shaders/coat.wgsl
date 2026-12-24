@@ -1,13 +1,13 @@
 // A heavy coat's folds, seams and nap, a lifebelt's quilting (ADR 0369), in metres of their maps.
 
+#import material
 #import shading_models
 
 // Round its body, and round a sleeve.
 const COAT_ROUND: f32 = 1.037;
 const COAT_SLEEVE: f32 = 0.36;
-// Its armpit from the middle of its front, and up; the crook of its arm round a sleeve, and out.
-const COAT_ARMPIT: vec2<f32> = vec2<f32>(0.26, 1.26);
-const COAT_CROOK: vec2<f32> = vec2<f32>(0.09, 0.43);
+// The crook of its arm, round a sleeve from its top.
+const COAT_CROOK: f32 = 0.09;
 // Under it lie the collar and the pockets, which do not fold.
 const COAT_FOLDS_OVER: f32 = 0.2;
 // The lapels lie over this, their edge at the second; metres in from it they are stitched.
@@ -18,6 +18,30 @@ const COAT_NAP: vec2<f32> = vec2<f32>(0.0034, 0.0105);
 const COAT_NAP_HIGH: vec2<f32> = vec2<f32>(0.00007, 0.00016);
 // A fold's height over which its hollow is a shade darker than its back.
 const COAT_DEEP: f32 = 0.011;
+
+// Any other garment's map, in uv1: metres round it that a quarter of its x tells apart, and up it.
+const WORN_WIDE: f32 = 2.4;
+const WORN_HIGH: f32 = 2.0;
+// What it is there, a body being 0; the right side's limb lies two rounds further.
+const WORN_SLEEVE: u32 = 1u;
+const WORN_LEG: u32 = 2u;
+const WORN_PLAIN: u32 = 3u;
+const WORN_LEG_ROUND: f32 = 0.4;
+// Metres to a pixel between which its smallest creases are no longer seen.
+const WORN_FADE: vec2<f32> = vec2<f32>(0.002, 0.006);
+
+// Its folds' picture (tools/figures/film_folds.py): metres to a texel, texels, those past an edge.
+const FOLDS_TEXEL: f32 = 0.0024;
+const FOLDS_SIZE: vec2<f32> = vec2<f32>(1024.0, 512.0);
+const FOLDS_GUTTER: f32 = 8.0;
+// The slope of a full channel.
+const FOLDS_STEEPEST: f32 = 1.6;
+// From where to where along it each piece goes, and its corner; the right side's limb by itself.
+const FOLDS_TRUNK: vec4<f32> = vec4<f32>(0.705, 1.475, 0.0, 0.0);
+const FOLDS_LEG_L: vec4<f32> = vec4<f32>(0.055, 0.965, 448.0, 0.0);
+const FOLDS_LEG_R: vec4<f32> = vec4<f32>(0.055, 0.965, 632.0, 0.0);
+const FOLDS_SLEEVE_L: vec4<f32> = vec4<f32>(0.195, 0.655, 816.0, 0.0);
+const FOLDS_SLEEVE_R: vec4<f32> = vec4<f32>(0.195, 0.655, 816.0, 208.0);
 
 // A lifebelt's map is its canvas laid out from its hem (film_wear.py), its back from here on.
 const BELT_BEHIND: f32 = 2.0;
@@ -59,25 +83,16 @@ fn stitched(off: f32, wide: f32) -> f32 {
     return -exp(-d * d);
 }
 
-// Metres it stands out over its body; `at` is round it from its front's middle, and up.
-fn body_folds(at: vec2<f32>) -> f32 {
-    let turn = at.x - COAT_ROUND * round(at.x / COAT_ROUND);
-    let m = abs(turn);
-    let other = select(17.0, 0.0, turn > 0.0);
-    // Flutes, deeper to the hem.
-    var high = 0.0075 * smoothstep(1.0, 0.72, at.y)
+// Deeper to the hem of what hangs from a waist.
+fn flutes(at: vec2<f32>) -> f32 {
+    return smoothstep(1.0, 0.72, at.y)
         * swell(vec2<f32>(at.x / 0.062 + 0.5 * swell(at * 4.0), at.y * 1.1 + 9.0));
-    // Drawn from the armpit across its breast and its back.
-    let off = vec2<f32>(m, at.y) - COAT_ARMPIT;
-    let far = length(off);
-    let way = atan2(off.x, -off.y);
-    high += 0.0070 * smoothstep(0.015, 0.07, far) * (1.0 - smoothstep(0.14, 0.40, far))
-        * fold(vec2<f32>(way * 2.1 + 0.4 * swell(at * 9.0) + other, far * 4.0));
-    // Sat down on its waist.
-    let sits = (at.y - 1.04) / 0.07;
-    high += 0.0040 * exp(-sits * sits)
-        * fold(vec2<f32>(at.x / 0.16 + other, at.y / 0.045 + 0.8 * swell(at * 6.0)));
-    high += 0.0024 * swell(at / 0.13 + 31.0);
+}
+
+// Metres it stands out, with its seams; `at` is round it from its front's middle, and up.
+fn body_folds(at: vec2<f32>) -> f32 {
+    let m = abs(at.x - COAT_ROUND * round(at.x / COAT_ROUND));
+    var high = 0.0075 * flutes(at);
     high += 0.0016 * stitched(m - 0.262, 0.0022) * smoothstep(1.22, 1.18, at.y);
     // Along its flap's edge, whose map begins at 0.4, and down its back.
     high += 0.0015 * stitched(m - 0.409, 0.0018);
@@ -90,22 +105,64 @@ fn lapel_folds(at: vec2<f32>) -> f32 {
     return 0.0016 * stitched(inward - COAT_STITCH, 0.0016) + 0.0022 * swell(at / 0.085 + 41.0);
 }
 
-// The same of a sleeve; `at` is round it, and out along the arm.
+// The seams of a sleeve; `at` is round it, and out along the arm.
 fn sleeve_folds(at: vec2<f32>) -> f32 {
-    // From the crook's side, so nothing breaks where its map ends.
-    let round_it = abs(fract((at.x - COAT_CROOK.x) / COAT_SLEEVE + 0.5) - 0.5) * COAT_SLEEVE;
-    let past = at.y - COAT_CROOK.y;
-    // Pressed together in the crook, and spread from there.
-    let bend = past / 0.085;
-    var high = 0.0100 * exp(-bend * bend) * (1.0 - 0.75 * smoothstep(0.02, 0.16, round_it))
-        * fold(vec2<f32>(past / 0.034 + sign(past) * round_it * 5.0 + 0.5 * swell(at * 11.0), round_it / 0.12 + 3.0));
-    high += 0.0085 * (1.0 - smoothstep(0.34, 0.42, at.y))
-        * fold(vec2<f32>((round_it + (at.y - 0.2) * 0.6) / 0.075, at.y / 0.16));
-    high += 0.0070 * smoothstep(0.46, 0.52, at.y) * (1.0 - smoothstep(0.56, 0.60, at.y))
-        * fold(vec2<f32>((round_it - past * 0.5) / 0.07 + 7.0, at.y / 0.18));
-    high += 0.0025 * swell(vec2<f32>(round_it, at.y) / 0.09 + 13.0);
-    high += 0.0020 * stitched(at.y - 0.205, 0.003) + 0.0013 * stitched(round_it - 0.12, 0.002);
-    return high + 0.0020 * stitched(at.y - 0.604, 0.0025);
+    let from_crook = abs(fract((at.x - COAT_CROOK) / COAT_SLEEVE + 0.5) - 0.5) * COAT_SLEEVE;
+    return 0.0020 * stitched(at.y - 0.205, 0.003) + 0.0013 * stitched(from_crook - 0.12, 0.002)
+        + 0.0020 * stitched(at.y - 0.604, 0.0025);
+}
+
+// Where a corner lies on what is worn (figure_shading.rs, `LaidOut`): round it, and along it.
+struct Garment {
+    limb: u32,
+    at: vec2<f32>,
+};
+
+fn garment_at(uv1: vec2<f32>) -> Garment {
+    let limb = min(floor(uv1.x * 4.0), 3.0);
+    return Garment(u32(limb), vec2<f32>((uv1.x * 4.0 - limb - 0.5) * WORN_WIDE, uv1.y * WORN_HIGH));
+}
+
+// How cloth on that limb was found to fold there; `wx` and `wy` are its map's steps to a pixel.
+fn draped(w: Garment, wx: vec2<f32>, wy: vec2<f32>) -> CoatLie {
+    var round_it = COAT_ROUND;
+    var piece = FOLDS_TRUNK;
+    if (w.limb == WORN_SLEEVE) {
+        round_it = COAT_SLEEVE;
+        piece = select(FOLDS_SLEEVE_L, FOLDS_SLEEVE_R, w.at.x > round_it);
+    } else if (w.limb == WORN_LEG) {
+        round_it = WORN_LEG_ROUND;
+        piece = select(FOLDS_LEG_L, FOLDS_LEG_R, w.at.x > round_it);
+    }
+    let texel = vec2<f32>(fract(w.at.x / round_it) * round_it, piece.y - clamp(w.at.y, piece.x, piece.y)) / FOLDS_TEXEL;
+    let a_metre = vec2<f32>(1.0, -1.0) / (FOLDS_TEXEL * FOLDS_SIZE);
+    let told = textureSampleGrad(t_wear, s_wear, (piece.zw + FOLDS_GUTTER + texel) / FOLDS_SIZE, wx * a_metre, wy * a_metre).rgb;
+    // The little light in a crease is less again for the cloth's own colour, met more than once.
+    return CoatLie((2.0 * told.rg - 1.0) * FOLDS_STEEPEST, 1.05 * told.b * sqrt(told.b));
+}
+
+// Too small for that: creases all over, clinging where it is soaked, and a skirt's flutes.
+fn crumples(w: Garment, wet: f32) -> f32 {
+    let small = fold(vec2<f32>(w.at.x + 0.35 * w.at.y, w.at.y - 0.2 * w.at.x) / vec2<f32>(0.034, 0.10) + 23.0);
+    let high = mix(0.0008, 0.0034, wet) * small;
+    if (w.limb != 0u || w.at.y > 0.8) { return high; }
+    return high + 0.0085 * smoothstep(0.8, 0.66, w.at.y) * flutes(w.at);
+}
+
+// A jacket's, a blouse's, a skirt's or trousers'.
+fn garment_lie(w: Garment, wet: f32, wx: vec2<f32>, wy: vec2<f32>) -> CoatLie {
+    var lie = draped(w, wx, wy);
+    let span = max(length(wx), length(wy));
+    let near = 1.0 - smoothstep(WORN_FADE.x, WORN_FADE.y, span);
+    if (near > 0.0) {
+        let step = max(0.0015, 0.75 * span);
+        let here = crumples(w, wet);
+        lie.slope += near / step * vec2<f32>(
+            crumples(Garment(w.limb, w.at + vec2<f32>(step, 0.0)), wet) - here,
+            crumples(Garment(w.limb, w.at + vec2<f32>(0.0, step)), wet) - here,
+        );
+    }
+    return lie;
 }
 
 fn coat_folds(at: vec2<f32>, sleeve: bool) -> f32 {
@@ -196,7 +253,7 @@ fn belt_lie(map: vec2<f32>, span: f32) -> CoatLie {
         belt_folds(at + vec2<f32>(0.0, step)) - here,
     ) / step;
     var shade = 1.0 - 0.22 * smoothstep(0.10, 0.75, swell(own / 0.057 + 2.0));
-    shade *= 1.0 - 0.12 * smoothstep(0.0, 0.8, swell(vec2<f32>(own.x / 0.016, own.y / 0.11) + 23.0));
+    shade *= 1.0 - 0.07 * smoothstep(0.0, 0.8, swell(vec2<f32>(own.x / 0.034, own.y / 0.052) + 23.0));
     if (at.y > 0.0) {
         if (at.y < BELT_EDGE.z) {
             let inward = belt_in(at);
