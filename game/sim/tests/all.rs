@@ -141,6 +141,8 @@ mod movement;
 mod movement_golden;
 #[path = "on_end.rs"]
 mod on_end;
+#[path = "open_stairs.rs"]
+mod open_stairs;
 #[path = "outcome_classifier.rs"]
 mod outcome_classifier;
 #[path = "pieces_cut.rs"]

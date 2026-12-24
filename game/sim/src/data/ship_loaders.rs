@@ -48,6 +48,7 @@ impl ShipLoaders {
             start_height: reader.read_double("start_height")?,
             end_height: reader.read_double("end_height")?,
             fitted: reader.read_bool("fitted")?,
+            open: reader.has("open") && reader.read_bool("open")?,
         };
         reader.end()?;
         Ok(ramp)

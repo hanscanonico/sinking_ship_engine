@@ -680,7 +680,7 @@ impl Surfaces {
                 continue;
             }
 
-            let underside = self.underside(surface);
+            let underside = self.underside(surface, ship_point, 0.0);
             if underside > ship_point.y + clearance {
                 lowest = SimMath::min(lowest, underside);
             }
@@ -702,7 +702,7 @@ impl Surfaces {
         let near = self.grid.near_shared(around, floor, f64::INFINITY);
         let mut lowest = self.lifts.roof_over(ship_point);
         for &surface in near.iter() {
-            let underside = self.underside(surface);
+            let underside = self.underside(surface, ship_point, reach);
             let there =
                 self.gone[surface as usize] != 1 && self.reaches(surface, ship_point, reach);
             if there && underside > floor {
@@ -711,6 +711,24 @@ impl Surfaces {
         }
 
         lowest
+    }
+
+    /// Within `reach` of where a stair open beneath comes down too low for a body on its feet.
+    pub fn by_stairs_foot(&self, feet: Vec3, reach: f64, rules: &BrawlRules) -> bool {
+        let point = Vec2::new(feet.x, feet.z);
+        let around = Rect2::new(point, Vec2::ZERO).grow(reach);
+        let (step, head) = (feet.y + rules.step_height, feet.y + rules.body_height);
+        let near = self.grid.near_shared(around, step, head);
+        near.iter().any(|&surface| {
+            let Some(ramp) = self.ramp(surface).filter(|ramp| ramp.open) else {
+                return false;
+            };
+            let low = ramp.too_low_for(head);
+            let closest = point.clamp(low.position, low.end());
+            point.distance_to(closest) < reach
+                && ramp.height_at(closest.x, closest.y) > step
+                && ramp.base() < head
+        })
     }
 
     fn reaches(&self, surface: i32, ship_point: Vec3, reach: f64) -> bool {
@@ -1217,11 +1235,17 @@ impl Surfaces {
 
         let first = from_point.lerp(to_point, span.x);
         let last = from_point.lerp(to_point, span.y);
-        if self.is_ramp(surface) {
-            // A stair is a solid wedge: hidden where the line runs under its slope.
-            return [first, last]
-                .into_iter()
-                .any(|at| at.y < self.height_at(surface, at) && at.y > self.bottoms[index]);
+        if let Some(ramp) = self.ramp(surface) {
+            let below = |at: Vec3| {
+                at.y < self.height_at(surface, at) && at.y > ramp.underside(at.x, at.z, 0.0)
+            };
+            if below(first) || below(last) {
+                return true;
+            }
+
+            // Open beneath, its treads are crossed from over them to under them.
+            let over = |at: Vec3| at.y >= self.height_at(surface, at);
+            return ramp.open && over(first) != over(last);
         }
 
         SimMath::min(first.y, last.y) < self.tops[index]
@@ -2036,8 +2060,12 @@ impl Surfaces {
             && ship_point.z <= end.y
     }
 
-    /// A deck is a slab at its height, a ramp a solid wedge down to its base.
-    fn underside(&self, surface: i32) -> f64 {
+    /// A deck is a slab at its height, a ramp a solid wedge down to its base or open beneath.
+    fn underside(&self, surface: i32, at: Vec3, reach: f64) -> f64 {
+        if let Some(ramp) = self.ramp(surface) {
+            return ramp.underside(at.x, at.z, reach);
+        }
+
         if surface >= self.first_ramp {
             return self.bottoms[surface as usize];
         }
