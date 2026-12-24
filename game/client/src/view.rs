@@ -251,10 +251,10 @@ pub fn eye(
     let up = now.seats[seat].up;
     let piece = now.seats[seat].piece;
     let (feet, _) = seat_between(then, now, seat, alpha);
-    let hold = if seat as i32 == now.eyes {
-        now.eye_hold
-    } else {
-        1.0
+    let hold = match seat as i32 {
+        eyes if eyes != now.eyes => 1.0,
+        eyes if eyes != then.eyes => now.eye_hold,
+        _ => then.eye_hold + ((now.eye_hold - then.eye_hold) * alpha),
     };
     looking_from(
         place(then, now, piece, alpha),

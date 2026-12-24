@@ -11,9 +11,28 @@ pub(crate) const CLEARANCE: f64 = 0.15;
 /// Halvings: to under a centimetre of a 1 m lean.
 pub(crate) const STEPS: i32 = 7;
 
+/// What an eye is let near a wall in time: room for its own hands on it, within a body's radius.
+const FACE_CLEARANCE: f64 = 0.32;
+
 /// Back along its lean from the body's upright, CLEARANCE short of what blocks it.
 pub fn held(here: &Surfaces, pose: &ShipPose, feet: Vec3, eye: Vec3) -> Vec3 {
     held_short(here, pose, feet, eye, CLEARANCE)
+}
+
+/// Metres of its lean an eye keeps: at once at most, and what it comes to in time.
+pub fn leans(here: &Surfaces, pose: &ShipPose, feet: Vec3, eye: Vec3) -> [f64; 2] {
+    let upright = Vec3::new(feet.x, eye.y, feet.z);
+    [CLEARANCE, FACE_CLEARANCE]
+        .map(|short| upright.distance_to(held_short(here, pose, feet, eye, short)))
+}
+
+/// Metres an eye's lean gives or takes in a tick on its way to what it comes to.
+const LEAN_STEP: f64 = 0.02;
+
+/// Its lean a tick on from `was`: a step toward `to`, never over `most`.
+pub fn leant(was: f64, [most, to]: [f64; 2]) -> f64 {
+    let step = (to - was).clamp(-LEAN_STEP, LEAN_STEP);
+    (was + step).min(most)
 }
 
 /// Half a head, and a hat's brim.

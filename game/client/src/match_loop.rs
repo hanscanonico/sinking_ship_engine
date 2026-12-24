@@ -350,6 +350,8 @@ impl Stepper {
 pub(crate) struct EyeHeights {
     rooms: EyeRooms,
     was: Option<Stood>,
+    /// Whose eye leant how many metres the tick before.
+    leant: Option<(i32, f64)>,
 }
 
 /// Feet in the frame `up`.
@@ -364,6 +366,20 @@ struct Stood {
 }
 
 impl EyeHeights {
+    /// `Seen::eye_hold`: eased from the tick before's, whole where the eye was another seat's.
+    fn hold(&mut self, shows: Shows, seat: i32, room: f64) -> f64 {
+        let Some((whole, leans)) = eye_leans(shows, seat, room) else {
+            self.leant = None;
+            return 1.0;
+        };
+        let lean = match self.leant {
+            Some((same, was)) if same == seat => drawing::eye_hold::leant(was, leans),
+            _ => leans[1],
+        };
+        self.leant = Some((seat, lean));
+        (lean / whole).clamp(0.0, 1.0)
+    }
+
     /// `Seen::eye_room` and `eye_wanted`; off its feet or climbing, its whole height.
     fn of(&mut self, shows: Shows, seat: i32) -> (f64, f64) {
         let state = shows.state;
@@ -1278,21 +1294,18 @@ pub(crate) fn seen(
         config: Some(Arc::clone(&sim.config)),
         ending,
         eyes,
-        eye_hold: eye_hold(shows, eyes, eye_room),
+        eye_hold: eye.hold(shows, eyes, eye_room),
         eye_room,
         eye_wanted,
         events: Arc::from([]),
     }
 }
 
-/// Unity's `EyeHold.Held`: the eye over its feet by the world's up, which leans on a listing ship.
-fn eye_hold(shows: Shows, seat: i32, room: f64) -> f64 {
-    let Some(seat) = usize::try_from(seat)
+/// Metres the eye, over its feet by the world's up, leans on a listing ship, and may (`leans`).
+fn eye_leans(shows: Shows, seat: i32, room: f64) -> Option<(f64, [f64; 2])> {
+    let seat = usize::try_from(seat)
         .ok()
-        .and_then(|s| shows.state.seats.get(s))
-    else {
-        return 1.0;
-    };
+        .and_then(|s| shows.state.seats.get(s))?;
     let up = shows
         .state
         .up
@@ -1310,7 +1323,7 @@ fn eye_hold(shows: Shows, seat: i32, room: f64) -> f64 {
     let upright = Vec3::new(feet.x, wanted.y, feet.z);
     let lean = upright.distance_to(wanted);
     if lean < 1e-3 {
-        return 1.0;
+        return None;
     }
     let faces = if seat.piece <= 0 {
         shows.sim.faces.clone()
@@ -1318,8 +1331,8 @@ fn eye_hold(shows: Shows, seat: i32, room: f64) -> f64 {
         shows.sim.pieces.borrow_mut().faces(seat.piece)
     };
     let surfaces = faces.borrow_mut().surfaces(up, None);
-    let held = drawing::eye_hold::held(&surfaces.borrow(), &pose, feet, wanted);
-    (upright.distance_to(held) / lean).clamp(0.0, 1.0)
+    let leans = drawing::eye_hold::leans(&surfaces.borrow(), &pose, feet, wanted);
+    Some((lean, leans))
 }
 
 /// Faces.ToShip of Axes.Ahead: flat on her decks; across her on a wall she has rolled onto.
