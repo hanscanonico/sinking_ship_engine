@@ -630,6 +630,12 @@ const RIPPLE_FOAM: vec2<f32> = vec2<f32>(0.12, 0.62);
 const FOAM_FILM: f32 = 0.6;
 const FOAM_RAFT: f32 = 0.96;
 const FOAM_DIPS: f32 = 0.62;
+// How far ahead and aside of overhead the light on foam falls from, and its least and most.
+const FORM_AHEAD: f32 = 0.8;
+const FORM_ASIDE: f32 = 0.6;
+const FORM_LIT: vec2<f32> = vec2<f32>(0.5, 1.5);
+// Waves lean from the light more than to it: without this foam is greyer on the whole.
+const FORM_GAIN: f32 = 1.15;
 // How much higher old foam must stand to lie whole.
 const FOAM_THINS: f32 = 0.35;
 // Air beaten into the water under foam: what it scatters, its share at most, how deep it seems (m).
@@ -744,6 +750,8 @@ struct Face {
     steady: f32,
     // How far the rings of what touches it are still to be drawn on it: its own waves run by them.
     ringed: f32,
+    // Running water's normal by its waves alone, without its wrinkles; elsewhere unset, and unread.
+    wave: vec3<f32>,
     // A thrown sheet's alone: how its water thickens along its face (m a metre), and its metres.
     wedge: vec3<f32>,
     thick: f32,
@@ -1155,6 +1163,7 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
     }
     f.n = normalize(geo - across * slope.x - along * slope.y - own.lean * own.holds);
     f.ringed = 1.0 - own.holds;
+    f.wave = normalize(geo - own.lean * own.holds);
 
     if (field) {
         var amount = 0.0;
@@ -1546,7 +1555,11 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let leans = clamp(MURK_SHAPES * nv * dot(n - geo, eyeward), -AIR_SHAPED, AIR_SHAPED);
     let leant = 1.0 + airy * leans;
     let paled = AIR_HUE * mix(AIR_PALES.x, AIR_PALES.y, saturate(face.air));
-    let body = mix(scatter, paled, airy) * (shaped * leant) * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief) + MILK * (milk * (1.0 + HALO_SHAPED * leans))) * stain;
+    // Lit as from the lamps ahead and over it, by its waves: by the mesh alone foam is a sheet.
+    let ahead = normalize(vec3<f32>(-v.x, 0.0, -v.z) + vec3<f32>(1e-5, 0.0, 0.0));
+    let lamp = normalize(ahead * FORM_AHEAD + cross(ahead, vec3<f32>(0.0, 1.0, 0.0)) * FORM_ASIDE + vec3<f32>(0.0, 1.0, 0.0));
+    let form = select(1.0, clamp(FORM_GAIN * max(dot(face.wave, lamp), 0.0) / max(dot(geo, lamp), 0.3), FORM_LIT.x, FORM_LIT.y), field);
+    let body = mix(scatter, paled, airy) * (shaped * leant) * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief * form) + MILK * (milk * (1.0 + HALO_SHAPED * leans))) * stain;
     let sun = clear_sun(i.world, geo, i.view_z);
     let l = normalize(g.sun_dir.xyz);
     let room = clear_room(i.world, geo, r, inside);
