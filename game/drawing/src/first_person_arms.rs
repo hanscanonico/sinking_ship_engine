@@ -21,6 +21,26 @@ pub struct ArmsView {
     pub eye: Mat3,
 }
 
+/// What a seat walks at: the way it faces the seat, in the world, and metres to it from the eye.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Wall {
+    pub toward: Vec3,
+    pub away: f32,
+}
+
+/// How squarely (a cosine) a wall must be ahead of the eye for hands to meet it.
+const SQUARELY: f32 = 0.6;
+
+impl Wall {
+    /// The way it faces the eye, on the level: x right, y ahead. None beside or behind it.
+    fn ahead(&self, eye: Mat3) -> Option<Vec2> {
+        let level = (eye.z_axis * eye.y_axis.y) - (eye.y_axis * eye.z_axis.y);
+        let toward = Vec2::new(self.toward.dot(eye.x_axis), self.toward.dot(level));
+        let toward = toward.try_normalize()?;
+        (toward.y < -SQUARELY).then_some(toward)
+    }
+}
+
 /// A head's scale: none drawn.
 pub const NO_HEAD: f32 = 1e-4;
 
@@ -68,6 +88,7 @@ pub struct FirstPersonArms {
     from: ArmPose,
     since: f32,
     deck_up: Vec3,
+    wall: Option<Wall>,
     eye_was: Mat3,
     eye_seen: bool,
     shown_now: bool,
@@ -91,6 +112,7 @@ impl FirstPersonArms {
             from: arm_poses::pose(ArmMove::AtRest, 0.0),
             since: 0.0,
             deck_up: Vec3::Y,
+            wall: None,
             eye_was: Mat3::IDENTITY,
             eye_seen: false,
             shown_now: false,
@@ -119,6 +141,11 @@ impl FirstPersonArms {
         self.deck_up = up;
     }
 
+    /// The wall it walks at, if any: hands at rest come up onto it.
+    pub fn feel_wall(&mut self, wall: Option<Wall>) {
+        self.wall = wall;
+    }
+
     /// `alpha` of the way from `then` to `now`; `seconds` since the last frame.
     pub fn show(
         &mut self,
@@ -138,7 +165,14 @@ impl FirstPersonArms {
             .as_vec3()
             .lerp(field(now, "vel").as_vec3(), alpha as f64);
         let speed = ((velocity.x * velocity.x) + (velocity.z * velocity.z)).sqrt() as f32;
-        let arm_move = arm_poses::of(now);
+        let pitch = Vec2::new(eye.y_axis.y, eye.z_axis.y);
+        let wall = self
+            .wall
+            .and_then(|wall| Some((wall.ahead(eye)?, wall.away)));
+        let arm_move = match (arm_poses::of(now), wall) {
+            (ArmMove::AtRest, Some(_)) => ArmMove::Press,
+            (arm_move, _) => arm_move,
+        };
         let stroke = if speed >= figure_moves::SWIM_FROM as f32 {
             arm_poses::STROKE_SECONDS
         } else {
@@ -170,7 +204,10 @@ impl FirstPersonArms {
             let feet = [then, now].map(|entry| field(entry, "pos").as_vec3().y);
             let feet = feet[0] + ((feet[1] - feet[0]) * alpha as f64);
             let top = (field(now, "climb_to").as_vec3().y - feet) as f32 - EYE_HEIGHT;
-            wanted = arm_poses::climbing(top, Vec2::new(eye.y_axis.y, eye.z_axis.y));
+            wanted = arm_poses::climbing(top, pitch);
+        }
+        if let (ArmMove::Press, Some((toward, away))) = (arm_move, wall) {
+            wanted = arm_poses::pressing(toward, away, pitch);
         }
         if matches!(arm_move, ArmMove::AtRest | ArmMove::Brace) {
             let [left, right] = self.life.drifted(self.stride.pace);
@@ -589,6 +626,42 @@ mod tests {
         let back = Quat::from_rotation_x(-0.5) * up.left_hand;
         assert!((back - level.left_hand).length() < 1e-5, "{back}");
         assert!(up.left_hand.y < level.left_hand.y);
+    }
+
+    #[test]
+    fn hands_at_rest_come_up_flat_onto_the_wall_ahead() {
+        let entry = PlayerState::new(0).to_dict();
+        let look = |eye: Mat3, toward: Vec3| {
+            let mut arms = FirstPersonArms::new(None);
+            arms.feel_wall(Some(Wall { toward, away: 0.4 }));
+            let view = ArmsView {
+                inside: false,
+                over_water: 0.0,
+                eye,
+            };
+            arms.show(0, &entry, &entry, 1.0, 1.0 / 60.0, view)
+        };
+        // Turned 20 degrees from it, and looking 20 down: both hands as far off it all the same.
+        for eye in [
+            Mat3::IDENTITY,
+            Mat3::from_rotation_y(0.35),
+            Mat3::from_rotation_x(0.35),
+        ] {
+            let frame = look(eye, Vec3::NEG_Z);
+            assert_eq!(frame.arm_move, ArmMove::Press);
+            for (hand, palm) in [
+                (frame.pose.left_hand, frame.pose.left_palm),
+                (frame.pose.right_hand, frame.pose.right_palm),
+            ] {
+                let (hand, palm) = (eye * hand, eye * palm);
+                assert!((hand.z - 0.35).abs() < 1e-3, "{hand}");
+                assert!(palm.dot(Vec3::Z) > 0.999, "{palm}");
+            }
+        }
+        let beside = look(Mat3::IDENTITY, Vec3::X);
+        assert_eq!(beside.arm_move, ArmMove::AtRest, "a wall beside it");
+        let behind = look(Mat3::IDENTITY, Vec3::Z);
+        assert_eq!(behind.arm_move, ArmMove::AtRest, "a wall behind it");
     }
 
     #[test]

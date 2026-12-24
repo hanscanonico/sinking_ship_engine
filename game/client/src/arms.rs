@@ -33,6 +33,7 @@ pub struct Own<'a> {
     pub over_water: f32,
     /// `view::deck_up`: what the arms heave with as she heels.
     pub deck_up: Vec3,
+    pub wall: Option<first_person_arms::Wall>,
     pub camera: &'a Camera,
     /// A material for each part of its figure.
     pub dress: &'a [MaterialHandle],
@@ -377,6 +378,7 @@ impl Arms {
     ) {
         let axes = eye_axes(own.camera);
         self.arms.feel_deck(own.deck_up);
+        self.arms.feel_wall(own.wall);
         let frame = self.arms.show(
             own.seat as i32,
             own.then,

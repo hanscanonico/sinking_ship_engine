@@ -101,8 +101,7 @@ fn chop_at(p: vec2<f32>) -> f32 {
 }
 
 // Running water's corner stands as high as its waves; uv1.x how much its mesh can show.
-@vertex
-fn vs_clear(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
+fn clear_corner(v: VsIn, ii: u32) -> VsOut {
     var o = placed(v, ii);
     if (mat.see_absorb.w > SEE_WATER - 0.5 && flows_as_field()) {
         let most = RIPPLE_SHOALS * (v.uv1.y * RIPPLE_DEEP);
@@ -131,6 +130,26 @@ fn vs_clear(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
         let came = o.tangent.xyz * (o.tangent.w * g.clock.z);
         o.was = motion.prev_view_proj * vec4<f32>(o.world - came, 1.0);
     }
+    return o;
+}
+
+@vertex
+fn vs_clear(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
+    return clear_corner(v, ii);
+}
+
+// Metres past her water's face that spray is hidden from: less, and each drop leaving it is cut.
+const HIDES_PAST: f32 = 0.15;
+
+// Her water's depth alone, for what is drawn after it; all else is put off the screen.
+@vertex
+fn vs_hides(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
+    var o = clear_corner(v, ii);
+    let to = o.world - g.camera_pos.xyz;
+    let past = g.view_proj * vec4<f32>(o.world + to * (HIDES_PAST / max(length(to), 1e-3)), 1.0);
+    // Not water simulated whole: mist hangs through it.
+    let field = mat.see_absorb.w > SEE_WATER - 0.5 && flows_as_field();
+    o.clip = select(vec4<f32>(2.0, 2.0, 0.0, 1.0), past, field);
     return o;
 }
 
@@ -1824,6 +1843,9 @@ fn fs_front(i: VsOut, @builtin(front_facing) front: bool) {
     let frays = mat.see_flow.y < 1.5 && turns > TORRENT_ROUND.x && faces < 1.5 * TORRENT_FRAYS;
     if (!front || frays || i.uv1.y > 0.002) { discard; }
 }
+
+@fragment
+fn fs_hides() {}
 
 @fragment
 fn fs_clear(i: VsOut, @builtin(front_facing) front: bool) -> ClearOut {

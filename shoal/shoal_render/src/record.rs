@@ -856,6 +856,7 @@ impl Renderer {
         })
     }
 
+    /// ADR 0028: tested against the prepass and the sea; her water's depth is laid for the sprites.
     fn record_clear(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -906,6 +907,12 @@ impl Renderer {
                 drop(pass);
                 pass = self.begin_clear(enc, t, t.depth, false);
                 laps = self.timer.laps(&mut pass);
+            }
+            if prep.refracts && !self.sprites_gpu.runs.is_empty() {
+                pass.set_pipeline(&self.pipelines.hides);
+                pass.set_bind_group(0, &self.frame_bind_group, &[]);
+                pass.set_bind_group(2, &self.clear_group, &[]);
+                commands += self.draw_batches(&mut pass, &mut Bound::default(), batches, true);
             }
             self.record_sprites(&mut pass, stats, true);
             laps.lap(&mut pass, "clear: sprites");

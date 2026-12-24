@@ -1,6 +1,6 @@
 # 0028 — A pass for what is seen through; her water as a refractive volume
 
-Status: accepted (2026-12-06); revised by 0055, 0077, 0171, 0223, 0401 (simulated water's depth)
+Status: accepted (2026-12-06); revised by 0055, 0077, 0171, 0223, 0401 (simulated water's depth), 0458 (sprites tested against her water's depth)
 
 Summary: A pass for what is seen through; her water as a refractive volume
 

@@ -84,6 +84,8 @@ pub(crate) struct Pipelines {
     pub clear: wgpu::RenderPipeline,
     /// The depth alone of simulated water, before `clear`: what lies behind it is left out.
     pub clear_front: wgpu::RenderPipeline,
+    /// Her water's depth, for the sprites drawn after it.
+    pub hides: wgpu::RenderPipeline,
     pub sky: wgpu::RenderPipeline,
     pub shadow: wgpu::RenderPipeline,
     pub point_shadow: wgpu::RenderPipeline,
@@ -113,7 +115,7 @@ impl Pipelines {
         beside: Beside,
     ) -> Pipelines {
         // Each up to a second of the compiler's: made side by side where it allows (ADR 0093).
-        let (((pbr, pbr_depth), (clear, clear_front)), (sky, (shadows, tile_clear))) = beside.both(
+        let (((pbr, pbr_depth), seen_through), (sky, (shadows, tile_clear))) = beside.both(
             || {
                 beside.both(
                     || Self::lit(device, layouts, extension, beside),
@@ -130,12 +132,14 @@ impl Pipelines {
                 )
             },
         );
+        let (clear, (clear_front, hides)) = seen_through;
         let (shadow, point_shadow) = shadows;
         Pipelines {
             pbr,
             pbr_depth,
             clear,
             clear_front,
+            hides,
             sky,
             shadow,
             point_shadow,
@@ -228,13 +232,16 @@ impl Pipelines {
         beside.both(pbr, pbr_depth)
     }
 
-    // ADR 0028: premultiplied, both faces (water culls its own); its second writes depth alone.
+    // ADR 0028: premultiplied, both faces (water culls its own); the other two write depth alone.
     fn transparent(
         device: &wgpu::Device,
         layouts: &Layouts,
         extension: &str,
         beside: Beside,
-    ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
+    ) -> (
+        wgpu::RenderPipeline,
+        (wgpu::RenderPipeline, wgpu::RenderPipeline),
+    ) {
         let (frame_layout, material_layout) = (&layouts.frame, &layouts.material);
         let clear_layout = &layouts.clear;
         let clear_module = shader_with(device, "clear", "clear", extension);
@@ -262,12 +269,12 @@ impl Pipelines {
             (taa::REACTIVE_FORMAT, premultiplied),
             (taa::VELOCITY_FORMAT, wgpu::BlendState::ALPHA_BLENDING),
         ];
-        let make = |label, entry, front: bool| {
+        let make = |label, (vertex, fragment), depth_alone: bool, cull_mode| {
             let targets = targets.map(|(format, blend)| {
                 Some(wgpu::ColorTargetState {
                     format,
                     blend: Some(blend),
-                    write_mask: match front {
+                    write_mask: match depth_alone {
                         true => wgpu::ColorWrites::empty(),
                         false => wgpu::ColorWrites::ALL,
                     },
@@ -278,17 +285,17 @@ impl Pipelines {
                 layout: Some(&clear_pl),
                 vertex: wgpu::VertexState {
                     module: &clear_module,
-                    entry_point: Some("vs_clear"),
+                    entry_point: Some(vertex),
                     compilation_options: Default::default(),
                     buffers: &[Some(Vertex::LAYOUT)],
                 },
                 primitive: wgpu::PrimitiveState {
-                    cull_mode: None,
+                    cull_mode,
                     ..Default::default()
                 },
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(front),
+                    depth_write_enabled: Some(depth_alone),
                     depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
                     stencil: Default::default(),
                     bias: Default::default(),
@@ -296,7 +303,7 @@ impl Pipelines {
                 multisample: Default::default(),
                 fragment: Some(wgpu::FragmentState {
                     module: &clear_module,
-                    entry_point: Some(entry),
+                    entry_point: Some(fragment),
                     compilation_options: Default::default(),
                     targets: &targets,
                 }),
@@ -304,9 +311,16 @@ impl Pipelines {
                 cache: None,
             })
         };
+        // Seen from under, her water is not drawn: it hides nothing.
+        let hides = Some(wgpu::Face::Back);
         beside.both(
-            || make("clear", "fs_clear", false),
-            || make("clear front", "fs_front", true),
+            || make("clear", ("vs_clear", "fs_clear"), false, None),
+            || {
+                beside.both(
+                    || make("clear front", ("vs_clear", "fs_front"), true, None),
+                    || make("hides", ("vs_hides", "fs_hides"), true, hides),
+                )
+            },
         )
     }
 
