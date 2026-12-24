@@ -734,6 +734,11 @@ const LIP_LEAN: f32 = 0.7;
 const LIP_BARE: f32 = 0.1;
 // How deep (m) running water is whole: its front does not fade out as a still edge does.
 const LIP_THIN: f32 = 0.0022;
+// A fast front's slope, metres of its foot in its own shade, how dark that is, and its foam.
+const ROLLS_SLOPE: f32 = 0.2;
+const ROLLS_FOOT: f32 = 0.035;
+const ROLLS_SHADE: f32 = 0.65;
+const ROLLS_WHITE: f32 = 0.85;
 // A running film, by its depths (m), and how many times over it bends the floor.
 const FILM_DEEP: vec3<f32> = vec3<f32>(0.012, 0.03, 0.12);
 const FILM_BENDS: f32 = 5.0;
@@ -925,8 +930,8 @@ fn unfolded(at: vec2<f32>, deck: i32) -> vec2<f32> {
 }
 
 // Foam near the eye rides the water its waves run on, picture and all (ADR 0312).
-fn lace_carried(own: Ripple, world: vec3<f32>, foot: f32, body: f32) -> Lace {
-    var amount = min(own.foam * smoothstep(RIPPLE_FOAM.x, RIPPLE_FOAM.y, own.foam), RIPPLE_WHITEST);
+fn lace_carried(own: Ripple, world: vec3<f32>, foot: f32, body: f32, front: f32) -> Lace {
+    var amount = min(max(own.foam * smoothstep(RIPPLE_FOAM.x, RIPPLE_FOAM.y, own.foam), ROLLS_WHITE * front), RIPPLE_WHITEST);
     let about = textureSampleLevel(ripple_face, scene_sampler, own.at.xy, i32(own.at.z), HALO_LEVEL).w;
     var halo = HALO_MOST * smoothstep(HALO_FOAM.x, HALO_FOAM.y, about) * (1.0 - clamp(foot * 10.0 - 0.25, 0.0, 1.0));
     if (amount <= 0.01 && halo <= 0.0) { return Lace(0.0, 1.0, 0.0, vec3<f32>(0.0)); }
@@ -1384,7 +1389,7 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
             f.bump = -across * rise.x - along * rise.y;
         }
         if (own.holds > 0.0) {
-            let lace = lace_carried(own, i.world, foot, foam_body(i));
+            let lace = lace_carried(own, i.world, foot, foam_body(i), saturate(i.uv.y - 1.0));
             f.white = mix(f.white, lace.white, own.holds);
             f.tone = mix(f.tone, lace.tone, own.holds);
             f.milk = mix(f.milk, lace.milk, own.holds);
@@ -1600,16 +1605,21 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     face.white *= mix(1.0, films, select(0.0, lies, field));
     var n = face.n;
     var deep = max(under, 0.0);
+    var undercut = 0.0;
     if (field) {
         // Torn along the floor: a front that comes on steep is torn as far back as a shallow one.
+        let rolls = lies * saturate(i.uv.y - 1.0);
         let steep = lies * min(step_px / max(foot, 1e-5), FIELD_FRONT);
         let torn = mix(field_torn(i.world.xz), field_lobes(i.world.xz), runs);
         deep = max(deep - max(FIELD_EDGE * 0.6, steep * FIELD_FRINGE) * torn, 0.0);
+        // By a front's usual slope: a triangle's own leaps at its sides, and shows it as a tile.
+        let behind_edge = mix(deep / max(steep, 0.02), deep / ROLLS_SLOPE, smoothstep(0.0, 0.25, rolls));
+        undercut = rolls * (1.0 - smoothstep(0.0, ROLLS_FOOT, behind_edge));
         // A flat film has no lip: its triangles would each show one.
         let lip = runs * smoothstep(LIP_STEEP.x, LIP_STEEP.y, steep) * (1.0 - smoothstep(0.0, LIP_WIDE, deep / max(steep, 0.02)));
         n = normalize(n - deepens / max(length(deepens), 1e-6) * (LIP_LEAN * lip));
         // Clear water leads, its foam behind it: white to the very edge is paper laid on the floor.
-        face.white *= mix(1.0, smoothstep(0.0, LIP_BARE, deep / max(steep, 0.02)), runs);
+        face.white *= mix(1.0, smoothstep(0.0, mix(LIP_BARE, ROLLS_FOOT, rolls), behind_edge), runs);
         // Against a wall it breaks up unevenly: whole to the last pixel, it is a slab sawn off there.
         let ragged = cloud_noise(i.world.xz * 11.0 + vec2<f32>(g.clock.x * 0.9, 3.0));
         let off = distance(i.world, straight.xyz) + WALL_FRAYED * (1.0 - 1.6 * ragged);
@@ -1804,6 +1814,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     if (mat.emissive.g > 0.0) {
         lit += mat.emissive.rgb * ((1.0 - fv) * risen(i.world, refract(-v, n, 1.0 / WATER_IOR)));
     }
+
+    lit *= 1.0 - ROLLS_SHADE * undercut;
 
     // What comes through is lit, fogged and pre-exposed already; the fog in front covers the rest.
     let drowned = select(0.0, clamp(dot(i.world - behind.xyz, geo), 0.0, 4.0), behind.w > 0.5 && !sheet);

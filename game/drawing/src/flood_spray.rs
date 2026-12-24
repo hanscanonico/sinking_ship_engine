@@ -174,8 +174,11 @@ fn lobe(at: Vec3) -> f32 {
 }
 
 /// How hard a column tumbles as a flood's front: dry floor before it, a bank of water behind.
-fn front(deck: &Deck, pool: &Pool, i: usize, j: usize) -> Option<f32> {
+pub(crate) fn front(deck: &Deck, pool: &Pool, i: usize, j: usize) -> Option<f32> {
     let [u, v] = pool.flow(deck, i, j);
+    if u.abs().max(v.abs()) < FRONT_RUNS[0] {
+        return None;
+    }
     let (along, step) = if u.abs() > v.abs() {
         (u, (u.signum() as isize, 0))
     } else {
@@ -591,15 +594,15 @@ impl FloodSpray {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::flood_plan::Column;
 
-    const SIDE: usize = 12;
+    pub(crate) const SIDE: usize = 12;
     const EYE: Vec3 = Vec3::new(1.5, 1.6, 1.5);
 
     /// A walled room of water running at `flow` (m/s), as beaten as can be.
-    fn room(flow: [f32; 2]) -> (Deck, Pool) {
+    pub(crate) fn room(flow: [f32; 2]) -> (Deck, Pool) {
         let grid = GRID as f32;
         let columns = (0..SIDE * SIDE).map(|at| {
             let (x, z) = ((at % SIDE) as f32 * grid, (at / SIDE) as f32 * grid);

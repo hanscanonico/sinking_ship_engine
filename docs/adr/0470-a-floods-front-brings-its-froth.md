@@ -1,6 +1,6 @@
 # 0470 — A flood's front brings its froth
 
-Status: accepted (2026-12-24); revised by 0477 (it tumbles)
+Status: accepted (2026-12-24); revised by 0477 (it tumbles); revised by 0484 (it is foam to its edge)
 
 Summary: What fills a column of the field brings the foam and the stir of the columns it came from (`FILLED` in `Pool::froth`), and a fast front froths near the eye in a thirtieth of a second (`FRONT_COMES`, `FRONT_FAST` in `ripples.wgsl`), so a flood running over a dry floor is white to its edge; 29 of 32 blind
 
