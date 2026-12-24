@@ -1,6 +1,6 @@
 # 0487 — A flood's front heaps up behind its edge
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); extended by 0498 (it runs on in tongues)
 
 Summary: Near the eye a tumbling front's mesh stands up to 16 cm over its own slope in lumps, highest a column behind its edge (`NOSE_*`, `nose_at` in `clear.wgsl`), and its foam runs on up to a wall instead of fraying before it; 25 of 32 blind, on two fast fronts
 
