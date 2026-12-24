@@ -112,7 +112,6 @@ pub(crate) fn file(name: &str) -> Option<&'static str> {
         .map(|(_, text)| *text)
 }
 
-#[cfg(test)]
 pub(crate) fn names() -> impl Iterator<Item = &'static str> {
     FILES.iter().map(|(n, _)| *n)
 }
@@ -125,19 +124,84 @@ pub(crate) fn compose_from<'a>(
     name: &str,
     files: impl Fn(&str) -> Option<&'a str>,
 ) -> Result<String, ImportError> {
+    put(name, files).map(|(out, _)| out)
+}
+
+/// The whole module, and the file and line each of its lines comes from.
+fn put<'a>(
+    name: &str,
+    files: impl Fn(&str) -> Option<&'a str>,
+) -> Result<(String, Vec<(String, usize)>), ImportError> {
     let mut put = Put {
         files: &files,
         out: String::new(),
+        from: Vec::new(),
         done: Vec::new(),
         path: Vec::new(),
     };
     put.file(name, None)?;
-    Ok(put.out)
+    Ok((put.out, put.from))
+}
+
+/// What the shaders have wrong, as wgpu would find it, with the file and line at fault (ADR 0444).
+pub fn broken_shaders() -> Option<String> {
+    let mut wrong: Vec<Fault> = Vec::new();
+    for fault in names().filter_map(|name| fault(name, file)) {
+        // A file at fault is so in every module that imports it.
+        if wrong.iter().all(|told| told.place != fault.place) {
+            wrong.push(fault);
+        }
+    }
+    let told: Vec<String> = wrong.iter().map(Fault::to_string).collect();
+    (!told.is_empty()).then(|| told.join("\n"))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Fault {
+    place: String,
+    why: String,
+}
+
+impl fmt::Display for Fault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}\n{}", self.place, self.why)
+    }
+}
+
+fn fault<'a>(name: &str, files: impl Fn(&str) -> Option<&'a str>) -> Option<Fault> {
+    let told = |place: Option<String>, why: String| Fault {
+        place: place.unwrap_or_else(|| format!("{name}.wgsl")),
+        why,
+    };
+    let (src, from) = match put(name, files) {
+        Ok(put) => put,
+        Err(why) => return Some(told(None, why.to_string())),
+    };
+    let place = |at: Option<naga::SourceLocation>| {
+        let (file, line) = from.get(at?.line_number as usize - 1)?;
+        Some(format!("{file}.wgsl:{line}"))
+    };
+    // What is shown numbers the whole module's lines.
+    let shown = format!("{name}.wgsl with its imports");
+    let module = match naga::front::wgsl::parse_str(&src) {
+        Ok(module) => module,
+        Err(e) => {
+            let why = e.emit_to_string_with_path(&src, &shown);
+            return Some(told(place(e.location(&src)), why));
+        }
+    };
+    let flags = naga::valid::ValidationFlags::all();
+    let e = naga::valid::Validator::new(flags, naga::valid::Capabilities::all())
+        .validate(&module)
+        .err()?;
+    let why = e.emit_to_string_with_path(&src, &shown);
+    Some(told(place(e.location(&src)), why))
 }
 
 struct Put<'f, F> {
     files: &'f F,
     out: String,
+    from: Vec<(String, usize)>,
     done: Vec<String>,
     path: Vec<String>,
 }
@@ -157,12 +221,13 @@ impl<'a, F: Fn(&str) -> Option<&'a str>> Put<'_, F> {
             by: by.map(str::to_string),
         })?;
         self.path.push(name.to_string());
-        for line in text.lines() {
+        for (at, line) in text.lines().enumerate() {
             match import_of(line) {
                 Some(dep) => self.file(dep, Some(name))?,
                 None => {
                     self.out.push_str(line);
                     self.out.push('\n');
+                    self.from.push((name.to_string(), at + 1));
                 }
             }
         }
@@ -255,16 +320,29 @@ mod tests {
     /// The modules the renderer makes are among these.
     #[test]
     fn every_file_resolves_and_validates() {
-        for name in names() {
-            let src = compose(name).unwrap_or_else(|e| panic!("{name}: {e}"));
-            let m = module(name, &src);
-            naga::valid::Validator::new(
-                naga::valid::ValidationFlags::all(),
-                naga::valid::Capabilities::all(),
-            )
-            .validate(&m)
-            .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));
+        if let Some(wrong) = broken_shaders() {
+            panic!("{wrong}");
         }
+    }
+
+    #[test]
+    fn a_fault_is_told_by_its_own_files_line() {
+        let long = "fn one() {}\nfn two() {}\n";
+        let unread = [("a", "#import b\n#import c"), ("b", long), ("c", "\nfn {")];
+        let told = fault("a", table(&unread)).expect("a fault");
+        assert_eq!(told.place, "c.wgsl:2");
+        assert!(told.why.contains("fn {"), "{told}");
+        let wrong = [
+            ("a", "#import b\nfn c() -> f32 {\n    return 1u;\n}"),
+            ("b", long),
+        ];
+        let told = fault("a", table(&wrong)).expect("a fault");
+        assert_eq!(told.place, "a.wgsl:3", "{told}");
+        assert_eq!(fault("b", table(&wrong)), None);
+        let nowhere = [("a", "#import nowhere")];
+        let told = fault("a", table(&nowhere)).expect("a fault");
+        assert_eq!(told.place, "a.wgsl");
+        assert!(told.why.contains("a.wgsl imports `nowhere`"), "{told}");
     }
 
     #[test]
