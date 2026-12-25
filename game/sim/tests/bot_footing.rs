@@ -357,7 +357,16 @@ fn a_bot_standing_in_water_takes_water_no_deeper_for_no_danger() {
         "a margin up her slope from there it stands dry"
     );
     assert!(
-        danger(near, Vec2::new(0.0, deeper)),
-        "dry, water ahead is the danger it was"
+        !danger(near, Vec2::new(0.0, deeper)),
+        "dry, it wades the shallows ahead"
+    );
+    let shallows = |feet: Vec3| pose.water_height(feet) - feet.y <= WalkGraph::SHALLOW;
+    let mut brink = near;
+    while shallows(brink + Vec3::new(0.0, 0.0, deeper * footing.margin)) {
+        brink.z += deeper * 0.1;
+    }
+    assert!(
+        danger(brink, Vec2::new(0.0, deeper)),
+        "deeper than that it is the danger it was"
     );
 }
