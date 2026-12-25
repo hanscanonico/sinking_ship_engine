@@ -659,6 +659,28 @@ fn bot_leaves_the_bridge_on_the_collapse_warning() {
 }
 
 #[test]
+fn sparring_bots_leave_a_full_bridge_to_those_who_have_it() {
+    let layout = deck::layout("steamer");
+    let bridge = bots::platform_named(&layout, "bridge");
+    let config = config_of(6, Some(sinking::calm()), SEED, Some(layout));
+    let mut runner = bots_of(&config, &profile());
+    for seat in 0..6 {
+        let at = Vec3::new(
+            -3.4 + (0.9 * f64::from(seat / 2)),
+            4.7,
+            f64::from(seat % 2) - 0.5,
+        );
+        sims::place(&mut runner.sim, seat, at, 0.0);
+    }
+
+    runner.run(Ticks::from_seconds(15.0));
+    let seats = &runner.sim.state.seats;
+    let on = seats.iter().filter(|seat| seat.surface == bridge).count();
+    assert!(on <= 3, "{on} of 6 still crowd it");
+    assert!(seats.iter().all(|seat| !seat.is_out()));
+}
+
+#[test]
 fn bot_avoids_the_low_rail_on_a_lurch_warning() {
     // Port goes down: it walks to starboard in the warning, braces through the swing, never jumps.
     let scenario = sinking::with_events(
@@ -719,24 +741,32 @@ fn a_bot_walking_from_the_low_side_stands_once_a_wall_holds_it() {
     let mut sim = MatchSim::create(&config);
     sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, -2.5), 0.0);
     let mut source = BotInputSource::new(0, profile(), Arc::clone(&config), None);
-    let mut rode = 0;
-    let mut pushed = 0;
+    let (mut early, mut rode, mut pushed) = (0, 0, 0);
     while sim.state.tick < Ticks::from_seconds(11.0) {
         let snapshot = sim.snapshot();
         source.observe(&snapshot, &sim.pose());
         let frame = source.next_frame(sim.state.tick).expect("a frame");
         sim.step(&[Some(frame)]);
-        if sim.state.tick > Ticks::from_seconds(4.0) {
-            rode += i32::from(source.brain.does == Intent::Ride);
+        let rides = i32::from(source.brain.does == Intent::Ride);
+        if sim.state.tick
+            < Ticks::from_seconds(12.0 - sim::sink_schedule::SinkSchedule::LURCH_SOON_S)
+        {
+            early += rides;
+        } else if sim.state.tick > Ticks::from_seconds(8.6) {
+            rode += rides;
             pushed += i32::from(frame.move_ != Vec2i::new(0, 0));
         }
     }
 
+    assert_eq!(early, 0, "told of it no sooner than a player");
     assert!(
-        rode > Ticks::from_seconds(6.0),
+        rode > Ticks::from_seconds(2.0),
         "warned, it rides: {rode} ticks"
     );
-    assert!(pushed < Ticks::RATE, "it pushed at the wall {pushed} ticks");
+    assert!(
+        pushed < Ticks::RATE / 3,
+        "it pushed at the wall {pushed} ticks"
+    );
 }
 
 struct Pressing {

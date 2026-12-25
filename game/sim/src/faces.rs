@@ -279,6 +279,7 @@ impl Faces {
         made.collapsing = pose.collapsing.clone();
         made.broken_railings = pose.broken_railings.clone();
         made.lurch_warning = pose.lurch_warning;
+        made.lurch_soon = pose.lurch_soon;
         made.lurch = pose.lurch;
         Arc::new(made)
     }

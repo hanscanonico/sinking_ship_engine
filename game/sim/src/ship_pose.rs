@@ -47,6 +47,8 @@ pub struct ShipPose {
     pub broken_railings: Vec<i32>,
     /// Signed as HeelDeg; 0 for none.
     pub lurch_warning: f64,
+    /// The warning in its last `SinkSchedule::LURCH_SOON_S`, as players are told of it; else 0.
+    pub lurch_soon: f64,
     /// Signed; 0 for none. Its part of the swing is already in HeelDeg.
     pub lurch: f64,
     /// `pieces[p - 1]` is piece p's; piece 0's is this pose itself. Empty while she is whole.
@@ -88,6 +90,7 @@ impl ShipPose {
             collapsing: Vec::new(),
             broken_railings: Vec::new(),
             lurch_warning: 0.0,
+            lurch_soon: 0.0,
             lurch: 0.0,
             pieces: Vec::new(),
             standing: vec![0],
@@ -122,6 +125,7 @@ impl ShipPose {
             piece.collapsing = self.collapsing.clone();
             piece.broken_railings = self.broken_railings.clone();
             piece.lurch_warning = self.lurch_warning;
+            piece.lurch_soon = self.lurch_soon;
             piece.lurch = self.lurch;
             piece.standing = self.standing.clone();
             piece.passages = self.passages.clone();
