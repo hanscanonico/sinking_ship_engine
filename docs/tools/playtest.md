@@ -38,7 +38,10 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
 - Exit 1 at once, `a shader is broken`: the file, line and word at fault follow (ADR 0444).
 - No place left, or no memory for another run (exit 3; a Titanic takes 6.5 GB, any other ship
   3.5, and 3 more are kept for all else, ADR 0346)? `--wait 300` looks again for up to 300 s, `--alone` or not
-  (ADR 0313): no loop around the game is needed.
+  (ADR 0313): no loop around the game is needed. A wait and the run after it must both fit in
+  what the shell command may last (600 s in the foreground), or the run is killed partway and leaves
+  a short log that reads as a result: wait for that less the run's length, or start it in the
+  background with no `timeout`. Trust only a run that ended with exit 0.
 - `PROFILE=1` adds the cause of any frame over 40 ms (and the sinking view's parts over 20 ms).
 - Filming (ADR 0121): `--record DIR` gives every frame the same length of the run's own clock
   and steps the match to it, so the frames play back smooth; the script's `rec NAME` / `rec
