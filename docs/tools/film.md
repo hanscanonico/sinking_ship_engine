@@ -8,7 +8,7 @@ know leaves the game without its film (`WARN no intro: …`), so run
 
 ## Filming it
 
-- **Whole**: `last_one_dry --unseen --intro --drive "rec intro; wait 172; quit" --record DIR --draft
+- **Whole**: `last_one_dry --unseen --intro --drive "rec intro; wait 176; quit" --record DIR --draft
   --size 1280x720`, six minutes or so. Without `--record`, `--intro` opens a playtest on it; any key
   leaves it (`key space`).
 - **A shot at a time**: `--unseen --intro --studio FILE --record DIR` keeps one game open and films
@@ -36,6 +36,9 @@ know leaves the game without its film (`WARN no intro: …`), so run
   share of 2.5·2^ev, 0.05 to 0.25; over that a face goes flat. `seen` is that screen's own cd/m² in the wet of an
   eye, 25 times 2.5·2^ev for white: with none their eyes are dead. Its `from` goes to the side the face looks to, or
   the glint is not on the iris.
+- By night ice, and she herself once her lamps are out, are lit from behind what is seen, with next to no fill: a
+  black body with a rim of sky. A room is lit by what is in it alone. `failing` puts out her lamps along a stretch of
+  her, each by its own seconds, over what `mains` leaves them all (ADR 0508).
 - `bounce` in a look is the share of each lamp's light that comes back from all about it (ADR 0502).
 - `pace` is how many times the match's own the shot goes at, or that by its second, `[[0, 1.5], [6, 20]]`
   (ADR 0449): her extras, sounds and lamps go by the shot's seconds all the same. Over three times the
@@ -65,6 +68,8 @@ know leaves the game without its film (`WARN no intro: …`), so run
   `drops`, the floor's height, lets it fall there when that ends. A bow held `to` the `bridge` lies on the
   strings of the fiddle that extra has at the `chin`.
 - `lies: [from, over]` has an extra that falls on her deck go over from the world's upright to hers.
+- A gait lies over the clips an extra `plays` and goes over 0.35 s to what lies beneath as it ends: an act after a run
+  begins, with no `over`, a third of a second before the run does end, or they stand up straight between (ADR 0512).
 - An extra's walk that begins as its last one ends goes on from it without a stop; up a stair give it
   a `rate`, for a gait goes by the ground it covers. `soaked` is for a `person` with slicked hair and a
   `slender` woman's pompadour only: another keeps their dry hair (ADR 0421).
@@ -72,7 +77,7 @@ know leaves the game without its film (`WARN no intro: …`), so run
   the sky, so give those off in the night a `lit`, times their colour as they leave what burns in there.
 - `aurora` is `[light, bearing]`; let the `key` come from there, with a `tint` (ADR 0422).
 - A boat with `afloat` (metres across it) lies on every wave the sea is drawn with and leans as that does
-  (ADR 0437): for a small thing give it `rocks: [0, degrees]` too, or it heaves as a lifeboat does. What an
+  (ADR 0437), and keeps to the sea's own space in a shot told `on: her` (ADR 0513): for a small thing give it `rocks: [0, degrees]` too, or it heaves as a lifeboat does. What an
   oar is held `to` is `{"hung": [x, y, z]}`, a point of the boat it rides.
 - `shutter` in a look is how short a frame is, in parts of a second: 96 unless told; 250 to 300 where water is
   flung hard, or its drops are drawn out to fur.
@@ -106,7 +111,9 @@ level with the game's sea at the box's edge (ADR 0420). In the reel a torrent's 
 air and silt in it, so a floor is not seen through a flood; `mist` is the share left of its finest spray
 (a far splash is steam at 1, water at 0.5) and `stirs` the slope of the ripples where it lies calm (0.25 in
 a hall still filling). White that reads as cotton far off is its froth and clots, not its mist: finer
-`froths_wide`, no `clots`, more `sprays` (ADR 0505). A game that is filming takes a packed water up as soon as
+`froths_wide`, no `clots`, more `sprays` (ADR 0505). `spits` keeps a burst's first jets drops, `laced` gives all
+of a flood foam from a second on (ADR 0512). Keep the lens low over a simulated sea: from above its foam is
+crumpled paper. A game that is filming takes a packed water up as soon as
 it is written: do not pack while it does.
 
 ## Its people, things and sound

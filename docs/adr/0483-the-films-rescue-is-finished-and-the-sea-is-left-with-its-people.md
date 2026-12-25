@@ -1,6 +1,6 @@
 # 0483 — The film's rescue is finished, and the sea is left with its people
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0513
 
 Summary: intro film, fifth round: the drowned passage stands before the staircase, and the rescue ends on its landing in a shot of its own (`held`, acts `Spent` and `Shelters`), lit by the rocket that the next one sends up; on her stern each holds on another way (`Hooked`, `Clutches`); she is seen to part from afar after it is seen from her deck, her lamps going out by sections, and her stern comes down in one slow fall over two shots, is heaved up again, and then climbs before the lens; forty-two people are in the water as she goes, and her air comes up among them; a soaked woman's hair is let down in locks, a spent and a tucked carnation stand beside the fresh one, northern lights rise in fans, and the lens lays what is behind a near thing under its blur
 

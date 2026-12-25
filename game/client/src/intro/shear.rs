@@ -80,6 +80,13 @@ pub struct Shear {
     pub wide: f32,
     #[serde(default = "chip")]
     pub chip: f32,
+    /// Times its own colour: by her warm lamps alone, ice ground to powder is sand.
+    #[serde(default = "plain")]
+    pub lit: [f32; 3],
+}
+
+fn plain() -> [f32; 3] {
+    [1.0; 3]
 }
 
 fn aside() -> f32 {
@@ -152,7 +159,8 @@ impl Shear {
         mut side: impl FnMut(f32, f32) -> f32,
     ) {
         let air = Vec3::from(self.air);
-        let [powder, chipped] = self.of.colours();
+        let lit = Vec3::from(self.lit).extend(1.0);
+        let [powder, chipped] = self.of.colours().map(|colour| colour * lit);
         for (index, mut puff) in self.loose((self.puffs, HANGS, 1), seconds, &mut side) {
             let share = puff.age / HANGS;
             let slowed = (1.0 - (-SLOWED * puff.age).exp()) / SLOWED;
@@ -226,6 +234,20 @@ mod tests {
         let mut out = Vec::new();
         shear().draw(seconds, &mut out, |at| at, |_, _| 0.0);
         out
+    }
+
+    #[test]
+    fn what_it_is_lit_by_is_over_its_colour_and_leaves_it_as_thick() {
+        let lit = Shear {
+            lit: [0.5, 1.0, 2.0],
+            ..shear()
+        };
+        let mut out = Vec::new();
+        lit.draw(1.6, &mut out, |at| at, |_, _| 0.0);
+        for (one, plain) in out.iter().zip(drawn(1.6)) {
+            assert_eq!(one.colour, plain.colour * Vec4::new(0.5, 1.0, 2.0, 1.0));
+        }
+        assert!(!out.is_empty());
     }
 
     #[test]

@@ -1148,16 +1148,18 @@ def drives(mix, o, chords, begins, beat, until, grown=0):
 
 
 def film_c(o, seed=44):
-    """The stokehold till its seam goes; the chase from there till the sea has the lens; up the stairs
-    before the same sea, and out of it."""
+    """The stokehold till its seam goes; an hour before, her theme and a clock; the chase from the wave
+    till the sea has the lens; the stairs before the same sea, and out of it."""
     at = act("film_c")
     bursts = at["boilers"] + SHOTS["boilers"]["torrents"][0]["from"]
     comes = at["corridor"] + SHOTS["corridor"]["torrents"][0]["from"]
+    quiet, wades = at["belts"], at["corridor"]
     stairs, rests = at["staircase"], at["held"]
     doors = stairs + SHOTS["staircase"]["shakes"][0]["at"]
     mix = Mix(at["end"], 60, loop=False, tail=3.0, seed=seed)
     mix.rides = [
-        *((bursts, 1), (stairs - 0.05, 1), (stairs, 5), (doors, 1)),
+        *((bursts, 1), (quiet, 1), (quiet + 0.1, 15), (wades - 0.3, 15), (wades, 5), (comes, 1)),
+        *((stairs - 0.05, 1), (stairs, 5), (doors, 1)),
         *((rests, 4), (rests + 0.3, 16)),
     ]
 
@@ -1175,15 +1177,51 @@ def film_c(o, seed=44):
     mix.hold("cellos", o.cellos_trem, midi("Eb2"), 0, bursts, (0.10, 0.35, 0.90))
     mix.hit("metal", o.swell, bursts, 0.9, ends_at=True)
     mix.silence(bursts - 0.02, 0.05)
-    # Three bars from the seam till the passage is full of it, her theme over the last two.
     bars = STORM.split(" | ")
-    beat = (stairs - bursts) / (3 * BAR)
-    drives(mix, o, ("Dm", "Gm", "Dm"), bursts, beat, stairs)
-    theme = [(b + BAR * beat, n, d) for b, n, d in paced(tune(" | ".join(bars[:2])), beat)]
-    brass(theme, [(0, 0.80), (BAR * beat, 0.92), (3 * BAR * beat, 1.0)], bursts)
+    beat = (stairs - comes) / (2 * BAR)
+    drives(mix, o, ("Dm",), bursts, beat, quiet)
     blow(bursts)
-    mix.hit("metal", o.crash, comes, 0.8)
-    mix.hit("drums", o.great, comes, 0.95, pitch=0.5)
+    mix.silence(quiet - 0.02, 0.06, 1.2)
+    # An hour before: a clock plucked under one held note, and her theme as if nothing were wrong.
+    ends = wades - quiet
+    mix.hold("basses", o.basses, midi("D2"), quiet, ends, (0.16, 0.24, 0.50))
+    mix.hold("violins", o.violins, midi("A5"), quiet, ends, (0.05, 0.16, 0.26), level=-6)
+    mix.hold(
+        "seconds",
+        o.violins_trem,
+        midi("Eb5"),
+        quiet + 1.9,
+        ends - 1.9,
+        (0.04, 0.12, 0.40),
+        level=-6,
+    )
+    for n in range(7):
+        mix.strike(
+            "cellos",
+            o.cellos_pizz,
+            midi("D3" if n % 2 else "A2"),
+            quiet + 0.1 + n / 2,
+            0.42,
+            desks=1,
+        )
+    call = paced(tune("D4 1.5 E4 .5 F4 1 A4 1"), (ends - 0.5) / 4)
+    sing(
+        mix, "clarinet", o.clarinet, call, [(0, 0.36), (2, 0.46), (4, 0.30)], quiet + 0.35, desks=1
+    )
+    # In the same passage the sea is to their waists, and then the wave: two bars of the storm.
+    for seat, players, name in (
+        ("violins", o.violins_trem, "D5"),
+        ("violas", o.violas_trem, "Eb4"),
+        ("cellos", o.cellos_trem, "D3"),
+        ("basses", o.basses, "D2"),
+    ):
+        mix.hold(seat, players, midi(name), wades, comes - wades, (0.35, 0.55, 1.0))
+    mix.hold("timpani", o.timpani_roll, midi("D2"), wades, comes - wades, (0.3, 0.6, 1.0), desks=1)
+    mix.hit("metal", o.swell, comes, 1.0, ends_at=True)
+    drives(mix, o, ("Dm", "Gm"), comes, beat, stairs, grown=2)
+    theme = paced(tune(" | ".join(bars[:2])), beat)
+    brass(theme, [(0, 0.88), (BAR * beat, 0.94), (2 * BAR * beat, 1.0)], comes)
+    blow(comes)
     mix.silence(stairs - 0.02, 0.06)
     # The stairs: it is held back till the sea is round the lifts, and then it is all of them.
     for seat, players, name in (

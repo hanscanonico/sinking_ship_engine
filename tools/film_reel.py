@@ -18,14 +18,15 @@ def parts(name):
 
 
 def dips(name):
-    """Her lamps faltering: when, and for how long; the last out for good has no end."""
-    keys, out = SHOTS[name]["looks"]["mains"], []
-    for before, low, after in zip(keys, keys[1:], keys[2:], strict=False):
-        if low[1] < 0.6 * min(before[1], after[1]):
-            out.append((before[0], after[0] - before[0]))
-    if keys[-1][1] == 0:
-        out.append((keys[-1][0], None))
-    return out
+    """Her lamps faltering, all of them or some: when, and for how long; out for good has no end."""
+    looks, out = SHOTS[name]["looks"], []
+    for keys in (looks.get("mains", [[0, 1]]), *(one["share"] for one in looks.get("failing", ()))):
+        for before, low, after in zip(keys, keys[1:], keys[2:], strict=False):
+            if low[1] < 0.6 * min(before[1], after[1]):
+                out.append((before[0], after[0] - before[0]))
+        if len(keys) > 1 and keys[-1][1] == 0:
+            out.append((keys[-1][0], None))
+    return sorted(out, key=lambda dip: dip[0])
 
 
 def act(name):

@@ -155,7 +155,7 @@ def falters(track, name, db, high=9000.0, pan=0.0, after=0.0):
         at += after
         if long:
             hum = take(
-                341612, 0.2 + 0.5 * i, long + 0.05, low=140, high=high, rise=0.004, fall=0.03
+                341612, 0.2 + 0.5 * (i % 5), long + 0.05, low=140, high=high, rise=0.004, fall=0.03
             )
             tick = take(262635, 0.13, 0.05, high=high, fall=0.04)
             track.put(at, layered(hum, (0.0, tick * 0.7)), db, pan)
@@ -597,9 +597,9 @@ def tremor():
 def boilers():
     """A shovel by a fire, then the sea."""
     t = Track("boilers", 0.06)
-    bursts, drowns = t.shot["torrents"][0]["from"], t.shot["gushes"][0]["from"]
+    bursts, drowns = t.shot["torrents"][0]["from"], t.shot["looks"]["fires"][0][0]
     fire = ours("ship/furnace")[: int(t.all * RATE)]
-    t.bed(fire, (0, -7), (bursts, -8), (drowns - 0.5, -14), (drowns, -40), (5, -60))
+    t.bed(fire, (0, -7), (bursts, -8), (drowns, -12), (drowns + 0.4, -40), (5, -60))
     # Its door stands open: the draught drawn in over the coals.
     draught = level(runs(407014, t.all, at=2, apart=5, pitch=0.55, low=60, high=1400))
     t.bed(draught, (0, -29), (bursts, -27), (drowns - 0.4, -30), (drowns, -50), (5, -70))
@@ -627,7 +627,7 @@ def boilers():
         t.put(bursts + at, take(name, 0.0, 1.2, pitch=0.5, fall=0.7), db, pan)
     t.put(bursts + 0.14, wet(cry(6), 1.7, -7, dark=3500, seed=5), -7, -0.05)
     t.put(bursts + 0.62, wet(cry(3, pitch=0.92), 1.7, -5, dark=3500, seed=6), -9, 0.2)
-    t.put(drowns - 0.35, wet(ours("ship/quench_0"), 1.2, -14, seed=7), -9, -0.35)
+    t.put(drowns - 0.2, wet(ours("ship/quench_0"), 1.2, -14, seed=7), -7, -0.2)
     for n in range(4):
         ring = take(353233, 0.105, 0.44, pitch=1.6, low=400, fall=0.2)
         t.put(bursts + 0.5 + 0.44 * n, wet(ring, 1.2, -3, dark=3500, seed=n), -20, 0.6)
@@ -635,8 +635,46 @@ def boilers():
     return t.done()
 
 
+def belts():
+    """An hour before, where the sea will be: a steward in haste, feet, and steam blown off aloft."""
+    t = Track("belts", 0.2)
+    ends = t.long
+    aloft = muffled(runs(395105, t.all, apart=5, pitch=0.6), (0, 420), (ends, 520))
+    t.bed(aloft, (0, -20), (ends, -18))
+    t.bed(ours("ship/engine")[: int(t.all * RATE)], (0, -44), (ends, -44))
+    people(t, 5, 31, (0, -22), (1.4, -21), (ends, -17), high=1700, cries=-24)
+    # He pulls her tapes tight, and her breath goes with them.
+    pulls = next(g["from"] for g in t.shot["extras"][2]["grasps"] if g["from"] > 0)
+    tape = take(396429, 0.05, 0.5, pitch=1.5, low=260, rise=0.03, fall=0.12)
+    t.put(pulls - 0.02, wet(tape, 0.5, -14, seed=1), -9, 0.05)
+    canvas = layered(thud(1) * 0.35, (0.05, band(creak(1), 300) * 0.5))
+    t.put(pulls + 0.10, wet(canvas, 0.5, -13, seed=2), -11, 0.0)
+    t.put(pulls + 0.06, wet(of_ours("body/in_1", 1.25), 0.4, -15, seed=3), -12, -0.1)
+    t.put(pulls + 0.75, wet(of_ours("body/out_1", 1.22), 0.4, -15, seed=4), -19, -0.1)
+    # He runs on past the lens; the rest of them come at a walk, on carpet.
+    goes = t.shot["extras"][2]["walks"][0]
+    for n, at in enumerate(np.arange(goes["from"] + 0.12, ends, 0.27)):
+        foot = of_ours(f"steps/wood_{(3 * n) % 8}", 0.86, high=1500)
+        near = np.interp(at - goes["from"], (0, 1.1, 1.9), (-14, -6, -15))
+        pan = np.interp(at - goes["from"], (0, 1.1), (0.15, 0.85))
+        t.put(at, wet(foot, 0.5, -13, seed=n), near, pan)
+    rng = np.random.default_rng(15)
+    for who, (pace, db, pan) in enumerate(((0.52, -24, -0.2), (0.56, -26, 0.2), (0.31, -23, 0.0))):
+        at = 0.1 + 0.17 * who
+        while at < ends:
+            foot = of_ours(f"steps/wood_{rng.integers(8)}", 0.8, high=1100)
+            t.put(at, wet(foot, 0.9, -8, seed=who), db + 5 * at / ends, pan)
+            at += pace * rng.uniform(0.94, 1.06)
+    # A lamp dips and her frames take a weight: they both hear it.
+    falters(t, "belts", -24)
+    groans(t, dips("belts")[0][0] - 0.25, 2, -16, 0.1, pitch=0.55, metres=50, rings=3.5, back=-4)
+    sleeve = take(396429, 0.3, 0.8, pitch=1.0, low=200, high=5000, rise=0.2, fall=0.3)
+    t.put(1.9, wet(sleeve, 0.4, -14, seed=5), -21, 0.1)
+    return t.done()
+
+
 def corridor():
-    t = Track("corridor", 0.05)
+    t = Track("corridor", 0.5)
     comes = t.shot["torrents"][0]["from"]
     nears = ((0, 420), (comes, 600), (2.6, 2200), (4.0, 11_000), (5, 14_000))
     grows = ((0, -18), (comes, -12), (2.6, -5), (4.0, 3), (4.4, 4))
@@ -673,17 +711,18 @@ def corridor():
     ):
         t.put(at, wet(cry(i, pitch=pitch), 0.8, -8, dark=5000, seed=i), db, pan)
     falters(t, "corridor", -15)
-    for i, (at, _) in enumerate(dips("corridor")[1:]):
+    # Each lamp that goes for good is nearer than the last.
+    for i, at in enumerate(at for at, long in dips("corridor") if long is None):
         lamp = take(389793, (0.1, 0.72)[i % 2], 0.5, fall=0.2)
-        t.put(at + 0.02, wet(lamp, 0.7, -10, seed=i), -10, -0.3)
-    t.put(4.0, take(398039, 0.0, 1.2, pitch=0.6, fall=0.3), -3)
-    t.put(4.06, take(398038, 0.0, 1.0, pitch=0.5, fall=0.3), -5)
+        t.put(at + 0.02, wet(lamp, 0.7, -10, seed=i), -13 + 3 * i, 0.05)
+    t.put(t.long - 0.16, take(398039, 0.0, 1.2, pitch=0.6, fall=0.3), -3)
+    t.put(t.long - 0.10, take(398038, 0.0, 1.0, pitch=0.5, fall=0.3), -5)
     return t.done()
 
 
 def staircase():
-    """The sea round either side of the stairs to their foot, and up them at their backs; then the two
-    of them out of it, and only their breath near."""
+    """The sea round the lifts and on them both at the foot of the stairs, and she hauling him out of
+    it; then the two of them clear of it, and only their breath near."""
     t = Track("staircase", 1.5, on=("climbs", "held"))
     cut = SHOTS["staircase"]["seconds"]
     rests = cut + SHOTS["climbs"]["seconds"]
@@ -731,18 +770,29 @@ def staircase():
     for at, first, db, pan in waves:
         t.put(at, take(376799, first, 2.0, pitch=0.75, rise=0.3, fall=0.8), db, pan)
     t.put(takes + 0.15, wet(cry(3, pitch=0.98), 1.0, -10, dark=5000, seed=8), -7, 0.2)
-    # She runs up past the eye, and he comes after her on his hands.
-    for n, at in enumerate((0.05, 0.36, 0.68, 1.0, 1.33)):
-        foot = layered(of_ours(f"steps/wet_{n % 5}", 1.1), of_ours(f"steps/wood_{n + 1}", 0.95))
-        t.put(cut + at, wet(foot, 0.8, -13, seed=n), -11 + 1.5 * n, 0.25 + 0.12 * n)
-    skirts = take(396429, 0.05, 1.3, pitch=0.8, low=180, rise=0.3, fall=0.5)
-    t.put(cut + 0.55, skirts, -12, 0.5)
-    t.put(cut + 0.3, wet(of_ours("body/in_1", 1.25), 0.6, -14, seed=3), -13, 0.3)
-    for n, at in enumerate((0.85, 1.22, 1.58, 1.95, 2.32, 2.66)):
-        palm = layered(of_ours(f"steps/wood_{(3 * n) % 8}", 0.72), (0.02, thud(n % 4) * 0.35))
-        t.put(cut + at, wet(palm, 0.8, -13, seed=n), -12 + 0.9 * n, -0.15 + 0.1 * (-1) ** n)
-    for at, breath, db in ((1.4, "out_2", -15), (2.05, "in_2", -13), (2.45, "out_3", -11)):
-        t.put(cut + at, wet(of_ours(f"body/{breath}", 0.92), 0.6, -14, seed=4), db, -0.1)
+    # He is struck and goes under; then his arm is out of it, and his breath after.
+    t.put(
+        bursts + 0.28, wet(layered(thud(1), of_ours("brawl/splash_3")), 1.0, -11, seed=4), -4, 0.1
+    )
+    t.put(bursts + 0.36, wet(cry(3, pitch=1.24), 1.0, -10, dark=5000, seed=3), -11, 0.2)
+    t.put(cut - 0.55, wet(of_ours("brawl/splash_4", 1.1), 0.8, -12, seed=5), -6, -0.1)
+    t.put(
+        cut - 0.34, wet(take(318078, 0.42, 0.52, pitch=0.8, high=7000), 0.6, -13, seed=6), -8, -0.1
+    )
+    # Pull by pull she has him up the steps: her breath, the sea let go of, his knees on the oak.
+    pulls = [w["from"] for w in SHOTS["climbs"]["extras"][0]["walks"] if w["from"] > 1]
+    for n, at in enumerate(pulls):
+        slosh = of_ours(f"brawl/stroke_{(2 * n) % 5}", 0.85)
+        t.put(cut + at, wet(slosh, 0.8, -12, seed=n), -5, -0.1)
+        t.put(
+            cut + at + 0.05, wet(of_ours(f"body/out_{n + 1}", 1.2), 0.6, -14, seed=4), -9 + n, 0.2
+        )
+        knee = layered(thud(n % 4) * 0.7, (0.03, of_ours(f"steps/wood_{2 * n + 1}", 0.7)))
+        t.put(cut + at + 0.24, wet(knee, 0.8, -13, seed=n), -9, -0.05)
+    t.put(cut + 0.30, wet(of_ours("body/in_1", 1.25), 0.6, -14, seed=3), -12, 0.2)
+    chokes = take(344415, 0.12, 0.42, pitch=0.9, high=7000)
+    t.put(cut + 1.52, wet(chokes, 0.6, -13, seed=5), -8, -0.15)
+    t.put(cut + 2.05, wet(of_ours("body/in_2", 0.92), 0.6, -14, seed=6), -10, -0.15)
     # The sea and the crowd are below them now, and round a corner of the stairs.
     first = int(rests * RATE)
     late = np.arange(len(t.out) - first) / RATE
@@ -881,7 +931,8 @@ def parting():
     t = Track("parting", 0.4)
     people(t, 12, 21, (0, -13), (4.6, -11), high=3000, cries=-12)
     night(t, (0, -18), (4.6, -14), at=3)
-    pays_out(t, (0.15, -15, 0.4), (1.35, -14, 0.3), (2.5, -14, 0.45), (3.6, -13, 0.35))
+    down = ((0.15, -15, 0.4), (1.35, -14, 0.3), (2.5, -14, 0.45), (3.6, -13, 0.35))
+    pays_out(t, *down, (4.7, -14, 0.4))
     t.put(0.9, sobs(3.1, 1.6), -16, 0.2)
     t.put(3.0, sobs(6.6, 1.3), -17, 0.25)
     knocks = struck(100400, 0, 0.8, pitch=0.7)
@@ -897,10 +948,12 @@ def left():
     night(t, (0, -10), (3.2, -8), at=9)
     t.bed(runs(364701, t.all, at=0.4, apart=1.5, pitch=0.7, high=2600), (0, -21), (3.2, -19))
     people(t, 9, 22, (0, -17), (3.2, -20), high=1800, cries=-13)
-    pays_out(t, (0.3, -15, -0.3), (1.9, -16, -0.35))
+    pays_out(t, (0.3, -15, -0.3), (1.9, -16, -0.35), (3.3, -17, -0.3))
     t.put(1.1, wet(of_ours("body/in_1", 1.2), 0.4, -16, seed=1), -17, 0.1)
     t.put(1.9, wet(of_ours("body/out_1", 1.2), 0.4, -16, seed=2), -16, 0.1)
+    t.put(3.0, sobs(6.6, 1.3), -18, 0.1)
     groans(t, 1.3, 2, -21, 0.2, pitch=0.8, metres=40)
+    groans(t, 3.6, 4, -21, 0.2, pitch=0.7, metres=40)
     return t.done()
 
 
@@ -1145,12 +1198,17 @@ def stern():
     for i, (prop, pan) in enumerate(zip(loose, pans, strict=True)):
         t.put(prop["lies"] + 0.1, wet(slid(prop), 0.9, -11, seed=i), -9, pan)
         t.put(prop["lies"] + 2.3, wet(thud(i % 4), 1.4, -7, dark=2500, seed=i), -13, pan)
-    slides = next(e for e in t.shot["extras"] if any(w.get("slides") for w in e.get("walks", ())))
-    goes = next(w["from"] for w in slides["walks"] if w.get("slides"))
+    lets = [p["from"] for e in t.shot["extras"] for p in e["plays"] if p["clip"] == "Slips"]
+    goes = next(at for at in lets if at > 0)
     t.put(goes - 0.15, wet(cry(5, pitch=0.96), 1.2, -10, dark=4500, seed=5), -3, 0.0)
     cloth = take(396429, 0.05, 1.1, pitch=0.7, low=120, rise=0.2, fall=0.4)
     t.put(goes + 0.2, layered(cloth, scrape(1) * 0.7), -9, -0.05)
-    t.put(goes + 1.75, layered(thud(1), (0.08, cloth * 0.4)), -8, -0.15)
+    # He swings round on one arm to look for the boat, and has hold again.
+    swings = t.shot["extras"][0]["walks"][0]["from"]
+    t.put(swings, wet(band(creak(1), 160), 0.6, -12, seed=1), -11, -0.05)
+    t.put(swings + 0.05, wet(of_ours("body/out_3", 0.92), 0.5, -14, seed=2), -10, -0.05)
+    t.put(swings + 0.75, wet(layered(thud(1) * 0.6, (0.05, cloth * 0.4)), 0.6, -13, seed=3), -9)
+    t.put(swings + 1.1, wet(of_ours("body/in_2", 0.95), 0.5, -14, seed=4), -10, -0.05)
     for at, i, pitch, db, pan in (
         (0.35, 1, 1.05, -9, -0.4),
         (2.5, 0, 1.0, -8, 0.35),
@@ -1303,6 +1361,7 @@ TRACKS = {
     "strike": strike,
     "tremor": tremor,
     "boilers": boilers,
+    "belts": belts,
     "corridor": corridor,
     "staircase": staircase,
     "rocket": rocket,
@@ -1342,6 +1401,7 @@ LOUD = {
     "strike": -15,
     "tremor": -24,
     "boilers": -15,
+    "belts": -26,
     "corridor": -14,
     "staircase": -14,
     "rocket": -25,
