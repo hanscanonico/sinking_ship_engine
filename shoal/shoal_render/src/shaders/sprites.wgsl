@@ -338,7 +338,9 @@ fn sprite_color(i: VsOut) -> vec4<f32> {
 
     let nl = dot(n, l);
     let flat_lit = max(nl, 0.0) + THROUGH * max(-nl, 0.0);
-    let sunlit = select(on_ball(nl) + THROUGH * on_ball(-nl), flat_lit, s.kind.x == 2u);
+    // By a film's key alone: as a ball, a match's coal smoke goes tan in the sun.
+    let as_ball = g.clock.w > 0.5 && s.kind.x != 2u;
+    let sunlit = select(flat_lit, on_ball(nl) + THROUGH * on_ball(-nl), as_ball);
     var col = albedo / PI * g.sun_color.rgb * sunlit * sun_shadow(i.world, n, i.view_z);
     let off = (i.uv - s.tile.xy) / s.tile.zw * 2.0 - 1.0;
     let lamps = mix(i.lamps, i.middle, saturate((1.0 - off.x * off.x) * (1.0 - off.y * off.y)));

@@ -27,8 +27,9 @@ along her waterline as a strip of cotton as long as all the way she had come.
   and half noise. Laid on the water as its other ripples are, by two pictures by turns, they would flicker.
 - **Her side as she parts is simulated too** (`hinge`): both halves go through it, the stern thirteen metres down in
   four seconds, `came` as they go from then on. Boils along her waterline had been a strip of mist on a mirror.
-- **A card is a ball to the light**: its normal turns over its width, so a cloud of steam or spray has a lit side and
-  a dark one, and no card facing the light square goes black.
+- **A card is a ball to the light** of a film's key: its normal turns over its width, so a cloud of steam or spray has a
+  lit side and a dark one, and no card facing the light square goes black. A match's sun lights it flat as before: her
+  coal smoke went tan by day.
 - **Water meets what stands in it.** Its screen-space nearness to a hem, a newel or a wall feeds the foam it already
   has: lace first, whole white at the thing itself, bitten at its edge, thinned about a corner so that no straight line
   runs off a post. A match's water keeps its own froth at walls (ADR 0452).

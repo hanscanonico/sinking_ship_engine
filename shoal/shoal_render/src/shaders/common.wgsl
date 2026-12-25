@@ -17,7 +17,7 @@ struct Globals {
     shadow_params: vec4<f32>,   // x 1 / map size, y normal bias (m), z cascade count, w debug
     screen: vec4<f32>,          // x = width, y = height, z = 1/width, w = 1/height
     clouds: vec4<f32>,          // x cover 0..1, y thickest optical depth, z height, w wind (m/s)
-    clock: vec4<f32>,           // x = seconds of the match shown (its ticks' clock), z of them since last frame
+    clock: vec4<f32>,           // x = seconds of the match shown, z of them since last frame, w 1 by a film's key
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
