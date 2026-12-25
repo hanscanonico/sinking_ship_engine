@@ -85,6 +85,8 @@ pub const LOCKS: &str = "Locks";
 /// Brows in single hairs, over those painted on a face; and a moustache's, in its own's place.
 const BROW_LOCKS: &str = "BrowLocks";
 const MOUSTACHE_LOCKS: &str = "MoustacheLocks";
+/// Skin seen between the hairs of a brow: what is painted under them as dark as they are is a bar.
+const BROW_SKIN: Vec4 = rgb(0.52, 0.36, 0.28);
 /// The same as the sea left it, and the figures and styles it is made for (film_hair.py).
 const SOAKED_LOCKS: &str = "SoakedLocks";
 const SOAKS: [(usize, &str); 2] = [(MAN, SLICK), (SLENDER, POMPADOUR)];
@@ -618,7 +620,6 @@ impl FigureLook {
         let throat = matches!(part, "JacketCollar" | "JacketTie");
         let suited = self.outfit == "Suit";
         let starched = matches!(part, "SuitCollar" | "SuitFront" | "SuitTie" | "JacketTie");
-        let lace = matches!(part, CHEMISETTE | BROOCH);
         // One with none of its own keeps its dry hair rather than go bald.
         let sodden = costume.soaked && SOAKS.contains(&(self.figure, self.hair_style));
         match part {
@@ -640,7 +641,7 @@ impl FigureLook {
             _ if coated && costume.greatcoat => Some(false),
             SUIT_BOW => Some(suited && costume.bow && !costume.soaked),
             SUIT_OPEN => Some(suited && costume.soaked),
-            _ if (starched || lace) && costume.soaked => Some(false),
+            _ if starched && costume.soaked => Some(false),
             "SuitTie" if costume.bow => Some(false),
             // Of one under a lifebelt only its edges are seen, that lay on a starched front.
             "SuitWaistcoat" if costume.soaked && costume.lifebelt => Some(false),
@@ -727,6 +728,7 @@ impl FigureLook {
             },
             "Trousers" | "Skirt" => Self::over(self.lower),
             "Leather" => Self::over(self.leather),
+            "Brows" if self.costume.is_some() => Self::over(self.hair.lerp(BROW_SKIN, 0.4)),
             "Hair" | "HairUp" | "HairCrop" | "HairSlick" | "Brows" | MOUSTACHE => {
                 Self::over(self.hair)
             }
@@ -753,7 +755,7 @@ impl FigureLook {
                 self.shirt
             }
             // Soaked, linen lets through what is under it.
-            "Collar" if self.costume.is_some_and(|costume| costume.soaked) => rgb(0.68, 0.65, 0.61),
+            "Collar" if self.costume.is_some_and(|costume| costume.soaked) => rgb(0.78, 0.76, 0.72),
             "Collar" => rgb(0.80, 0.79, 0.76),
             "Tie" => self.tie,
             "Hatband" => rgb(0.02, 0.02, 0.02),

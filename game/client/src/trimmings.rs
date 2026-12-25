@@ -61,7 +61,7 @@ pub fn lay(figure: &mut Figure) {
     let Some(body) = skin_of(figure, "Body") else {
         return;
     };
-    tuck(figure);
+    let tucked = tuck(figure);
     scalps(figure);
     for (name, folds) in [(figure_look::SKIRT, 2), ("Skirt_LOD1", 1)] {
         for part in figure.parts.iter_mut().filter(|p| p.name == name) {
@@ -82,7 +82,7 @@ pub fn lay(figure: &mut Figure) {
         let (band, buckle) = belt(&worn(figure, &[figure_look::SKIRT, figure_look::BLOUSE]));
         add(figure_look::BELT, figure_look::BELT, band);
         add(figure_look::BUCKLE, figure_look::BRASS, buckle);
-        let (lace, brooch) = chemisette(&skin, &flesh);
+        let (lace, brooch) = chemisette(&eased(&skin, &tucked), &flesh);
         add(figure_look::CHEMISETTE, figure_look::CHEMISETTE, lace);
         add(figure_look::BROOCH, figure_look::BRASS, brooch);
     } else {
@@ -216,8 +216,8 @@ fn eyes_of(figure: &Figure) -> Option<[Vec3; 2]> {
     }))
 }
 
-/// Skin every outfit covers drawn in under it.
-fn tuck(figure: &mut Figure) {
+/// Skin every outfit covers drawn in under it; how far each corner of the near skin went.
+fn tuck(figure: &mut Figure) -> Vec<f32> {
     let blouse: &[&[&str]] = &[&[figure_look::BLOUSE]];
     let covers: Vec<Clothes> = OUTFITS
         .iter()
@@ -226,15 +226,17 @@ fn tuck(figure: &mut Figure) {
         .filter(|parts| !parts.is_empty())
         .map(|parts| Clothes::new(&parts))
         .collect();
+    let mut went = Vec::new();
     if covers.is_empty() {
-        return;
+        return went;
     }
     let belt = worn(figure, &[figure_look::LIFEBELT]);
-    for name in ["Body", "Body_LOD1"] {
+    for name in ["Body_LOD1", "Body"] {
         let Some(at) = skin_of(figure, name) else {
             continue;
         };
-        for v in &mut figure.parts[at].vertices {
+        went = vec![0.0; figure.parts[at].vertices.len()];
+        for (v, went) in figure.parts[at].vertices.iter_mut().zip(&mut went) {
             let p = Vec3::from(v.base.pos);
             let n = Vec3::from(v.base.normal).normalize_or(Vec3::Y);
             // Wrists stay: an eye looks down its own sleeves.
@@ -248,11 +250,12 @@ fn tuck(figure: &mut Figure) {
             });
             if covered {
                 let belted = belt.cast(p + n * BELT_REACH, -n, BELT_REACH, Some(true));
-                let deep = if belted.is_some() { BELT_TUCK } else { TUCK };
-                v.base.pos = (p - n * deep).into();
+                *went = if belted.is_some() { BELT_TUCK } else { TUCK };
+                v.base.pos = (p - n * *went).into();
             }
         }
     }
+    went
 }
 
 /// Short hair on the scalp where a style is cut away to go under a cap.
@@ -540,7 +543,7 @@ fn chemisette(skin: &FigurePart, flesh: &Clothes) -> (FigurePart, FigurePart) {
         let way = (p - neck).with_y(0.0).normalize_or_zero();
         p.x.abs() < 0.25 && p.y > 1.2 && p.y < neck.y + neckline(way)
     };
-    let lace = shell(
+    let mut lace = shell(
         skin,
         |face| face.into_iter().all(under),
         |v, p, n| {
@@ -551,6 +554,7 @@ fn chemisette(skin: &FigurePart, flesh: &Clothes) -> (FigurePart, FigurePart) {
             p + n * LIFT
         },
     );
+    smooth(&mut lace.vertices, &lace.indices);
     let mut made = Made {
         vertices: lace.vertices,
         indices: lace.indices,
@@ -572,6 +576,30 @@ fn chemisette(skin: &FigurePart, flesh: &Clothes) -> (FigurePart, FigurePart) {
         brooch.ball(at, Vec3::new(0.0105, 0.0125, 0.0045), flesh);
     }
     (made.part(), brooch.part())
+}
+
+/// Her skin as lace lies on it: from what is bare it goes down slowly to where it is tucked in.
+fn eased(skin: &FigurePart, deep: &[f32]) -> FigurePart {
+    const SLOPE: f32 = 0.16;
+    let about = |v: &SkinnedVertex| v.base.pos[0].abs() < 0.12 && v.base.pos[1] < 1.5;
+    let bare: Vec<Vec3> = skin
+        .vertices
+        .iter()
+        .zip(deep)
+        .filter(|&(v, &deep)| deep == 0.0 && about(v))
+        .map(|(v, _)| v.base.pos.into())
+        .collect();
+    let mut eased = skin.clone();
+    for (v, &deep) in eased.vertices.iter_mut().zip(deep) {
+        if deep > 0.0 {
+            let n = Vec3::from(v.base.normal).normalize_or(Vec3::Y);
+            let p = Vec3::from(v.base.pos) + n * deep;
+            let far = bare.iter().map(|at| at.distance_squared(p));
+            let far = far.fold(f32::MAX, f32::min).sqrt();
+            v.base.pos = (p - n * deep.min(SLOPE * far)).into();
+        }
+    }
+    eased
 }
 
 /// The faces `keep` takes, each corner put where `place` says.
@@ -859,6 +887,46 @@ mod tests {
             }
         }
         assert_eq!(worn.len(), trims.len(), "a trimming no seat wears");
+    }
+
+    #[test]
+    fn her_lace_lies_even_where_a_blouse_leaves_it_bare() {
+        // Her collarbones and breastbone alone fold it by up to 36 degrees.
+        const MOST: f32 = 40.0;
+        for figure in crate::people::readied_figures().iter() {
+            let Some(lace) = figure
+                .parts
+                .iter()
+                .find(|p| p.name == figure_look::CHEMISETTE)
+            else {
+                continue;
+            };
+            let key = |i: u32| lace.vertices[i as usize].base.pos.map(f32::to_bits);
+            let place = |i: u32| Vec3::from(lace.vertices[i as usize].base.pos);
+            let mut sides: HashMap<_, Vec<Vec3>> = HashMap::new();
+            for t in lace.indices.as_chunks::<3>().0 {
+                let [a, b, c] = t.map(place);
+                let middle = (a + b + c) / 3.0;
+                let bare = middle.x.abs() < 0.05 && (1.32..1.43).contains(&middle.y);
+                if !bare || middle.z < 0.0 {
+                    continue;
+                }
+                let faces = (b - a).cross(c - a).normalize_or_zero();
+                for (from, to) in [(0, 1), (1, 2), (2, 0)] {
+                    let (from, to) = (key(t[from]), key(t[to]));
+                    let side = (from.min(to), from.max(to));
+                    sides.entry(side).or_default().push(faces);
+                }
+            }
+            let folded: Vec<(f32, [f32; 3])> = sides
+                .iter()
+                .filter(|(_, faces)| faces.len() == 2)
+                .map(|(side, faces)| (faces[0].angle_between(faces[1]), side.0.map(f32::from_bits)))
+                .filter(|(turned, _)| turned.to_degrees() > MOST)
+                .collect();
+            assert!(sides.len() > 40, "a scrap of lace: {}", sides.len());
+            assert!(folded.is_empty(), "folded at {folded:.3?}");
+        }
     }
 
     #[test]

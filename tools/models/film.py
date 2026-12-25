@@ -43,6 +43,7 @@ ice_shard_a to d - what breaks off it, a metre across, about their middles
 torn_fore, torn_aft - what hangs out of her where she breaks (film_tear.py): out of her after piece's
               fore end and of her fore piece's after one, the pivot on her middle line at her main
               deck, X to her bow
+wreck_fore, wreck_aft - the same break as it shows from off her: decks, walls and plates metres out.
 broken_board, broken_board_short, torn_leaf - what flies out of the break: deck boards broken off at
               both ends along X, and a curled leaf of her plate, their middles at the pivot
 """
@@ -1179,6 +1180,8 @@ places = (
     *((ice_shard(index), (2.0 * index, 90.0, 1.0)) for index in range(4)),
     (lambda at: film_tear.torn_end("torn_fore", at, 1.0, 41), (-60.0, 0.0, 0.0)),
     (lambda at: film_tear.torn_end("torn_aft", at, -1.0, 97), (-90.0, 0.0, 0.0)),
+    (lambda at: film_tear.wreckage("wreck_fore", at, 1.0, 5), (-120.0, 0.0, 0.0)),
+    (lambda at: film_tear.wreckage("wreck_aft", at, -1.0, 19), (-150.0, 0.0, 0.0)),
     (lambda at: film_tear.broken_board("broken_board", at, 1.9, 7), (7.0, 0.0, 1.0)),
     (lambda at: film_tear.broken_board("broken_board_short", at, 0.9, 11), (7.0, 0.0, 1.4)),
     (lambda at: film_tear.torn_leaf("torn_leaf", at, 23), (7.0, 0.0, 2.0)),

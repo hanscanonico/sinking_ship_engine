@@ -961,15 +961,35 @@ def let_down(rig, skin, ear):
         locks.lay(strips, ways, wide, (0.0, 0.66), taper=(0.9, 0.3), rolls=0.45)
     # A few drawn out thin over her brow and her cheeks, and what is short along the line.
     for through, many, points in (
-        (((16, 1.692), (30, 1.668), (45, 1.636), (55, 1.596), (57, 1.552), (50, 1.512)), 12, 3),
         (
-            ((-14, 1.692), (-33, 1.668), (-50, 1.634), (-60, 1.590), (-63, 1.545), (-58, 1.500)),
+            (
+                (9, 1.712),
+                (20, 1.690),
+                (33, 1.664),
+                (46, 1.634),
+                (55, 1.596),
+                (57, 1.552),
+                (50, 1.512),
+            ),
+            12,
+            3,
+        ),
+        (
+            (
+                (-5, 1.714),
+                (-18, 1.692),
+                (-35, 1.666),
+                (-51, 1.633),
+                (-60, 1.590),
+                (-63, 1.545),
+                (-58, 1.500),
+            ),
             14,
             3,
         ),
-        (((10, 1.690), (19, 1.664), (33, 1.634), (43, 1.604)), 7, 2),
-        (((-6, 1.692), (-13, 1.668), (-26, 1.640), (-31, 1.612), (-27, 1.588)), 6, 2),
-        (((-24, 1.690), (-44, 1.660), (-57, 1.620), (-70, 1.572)), 8, 2),
+        (((5, 1.714), (12, 1.688), (20, 1.663), (33, 1.634), (43, 1.604)), 7, 2),
+        (((-1, 1.716), (-7, 1.690), (-14, 1.667), (-26, 1.640), (-31, 1.612), (-27, 1.588)), 6, 2),
+        (((-12, 1.712), (-27, 1.688), (-45, 1.659), (-57, 1.620), (-70, 1.572)), 8, 2),
     ):
         clinging(locks, both, through, many, points=points)
     count = 620
@@ -991,6 +1011,7 @@ def let_down(rig, skin, ear):
     )
     line = lifted(line, normals, 0.0022, rng, 0.25)
     locks.lay(line, normals, 0.0065 * rng.uniform(0.7, 1.2, count))
+    singly(locks, sheet, skin, rim, off_the_parting, 460, (0.020, 0.050), strays)
     trunk, nape = Belt(["Blouse"]), Skin(["Body"])
 
     def borne(place):
@@ -1082,7 +1103,7 @@ def pompadour(rig, skin):
     )
     # What would not go up: short and thin along the line, and a wisp at the nape and before each ear.
     for count, out, long, wide, lift in (
-        (760, (-0.002, 0.0085), (0.008, 0.024), 0.0008, 0.0018),
+        (1300, (-0.003, 0.0085), (0.010, 0.030), 0.0009, 0.0018),
         (190, (0.000, 0.0100), (0.022, 0.050), 0.0012, 0.0075),
     ):
         roots = before_the_line(rim, count, up_to_it, skin, out, rng, strays)
@@ -1092,6 +1113,7 @@ def pompadour(rig, skin):
         locks.lay(line, normals, wide, (SHORT + 0.2, SHORT + 1.0), of=FEW * 0.7)
     for of, count in ((sheet, 760), (coil, 130)):
         loose(locks, of, up_to_it if of is sheet else round_it, count)
+    singly(locks, sheet, skin, rim, up_to_it, 620, (0.018, 0.046), strays)
     hangs = rim.mean(axis=1)
     nape = (hangs[:, 1] > 0.02) & (hangs[:, 2] < 1.55)
     ears = (hangs[:, 1] < 0.0) & (hangs[:, 1] > -0.05) & (hangs[:, 2] < 1.62)
@@ -1119,6 +1141,23 @@ def gathered(sheet, seat, rng):
     # Full over the roll, none where they are held.
     share = eased(0.030, 0.060, np.linalg.norm(off, axis=1))
     return Sheet(sheet.points + sheet.ways * (deep * share)[:, None], sheet.tris, sheet.soft)
+
+
+def singly(locks, sheet, skin, rim, toward, count, long, strays, out=(-0.0025, 0.0070)):
+    """Two or three hairs together that begin before the line and go in under the rest.
+
+    Hairs thinner than a pixel only darken the skin there, in a band: a wig's edge.
+    """
+    rng = locks.rng
+    share = rng.random(count) ** 1.5
+    roots = before_the_line(rim, count, toward, skin, (0.0, 0.0), rng, strays)
+    before = out[0] + (out[1] - out[0]) * share
+    roots, _ = skin.nearest(roots - unit(toward(roots)) * before[:, None])
+    line, normals = walked(sheet, roots, toward, rng.uniform(*long, count), 9, rng, 0.30)
+    line = lifted(line, normals, 0.0016, rng)
+    line, normals = rooted(line, normals, skin, 0.010)
+    wide = 0.0016 * rng.uniform(0.7, 1.3, count)
+    locks.lay(line, normals, wide, (0.10, 0.86), rolls=0.8, taper=(0.8, 0.6), of=2.0 / 18.0)
 
 
 def loose(locks, sheet, toward, count, stands=1.0):
@@ -1318,7 +1357,7 @@ def brows(rig, skin, woman):
     locks = Locks(1066)
     rng = locks.rng
     painted = painted_brows(4000, rng)
-    many, long, spread, thin = (230, 0.0060, 0.0004, 0.72) if woman else (340, 0.0086, 0.0011, 0.90)
+    many, long, spread, thin = (230, 0.0060, 0.0004, 0.72) if woman else (270, 0.0084, 0.0017, 0.74)
     for side in (-1.0, 1.0):
         of = painted[np.sign(painted[:, 0]) == side]
         ends = np.percentile(np.abs(of[:, 0]), (1.0, 99.0))

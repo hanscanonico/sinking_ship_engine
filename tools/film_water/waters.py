@@ -2,8 +2,9 @@
 
 `shot` is the one it is seen in and `starts` that shot's second its own first frame is, `then`
 those cut to after it, told the same, and `also` others it is seen in at the same seconds; `level`
-its still water's; `whitens` the least foam where it runs, `rests` the m/s at which its foam has
-sunk and from which it is whole. One is told in her own space, or if it is a `sea` in the sea's:
+its still water's; `whitens` the least foam where it runs, `laced` the seconds from which and by
+which all of it has so much, `rests` the m/s at which its foam has sunk and from which it is whole.
+One is told in her own space, or if it is a `sea` in the sea's:
 open on every side but its top to a still one, with what of hers `moves` through it as paths.json
 has them. A sea that `streams` goes by what stands in it, and is run some seconds before its first
 frame that it `warms`; what `came` moves before its shot's first second as it does from then on.
@@ -144,14 +145,17 @@ WATERS = {
     "staircase": dict(
         shot="staircase",
         starts=0.0,
-        then=(("climbs", -2.9),),
+        then=(("climbs", -3.1),),
         level=0.65,
         waded=True,
         # They come wading: their wakes are there before the shot is.
         warms=1.0,
         within=((23.24, -0.6, -8.4), (39.4, 3.5, 9.6)),
         whitens=0.42,
-        seconds=5.8,
+        laced=(1.75, 2.35, 0.52),
+        # In a lifebelt each.
+        girth=0.20,
+        seconds=6.0,
         cell=0.05,
         most=30e6,
         faces=26000,
@@ -283,7 +287,8 @@ WATERS = {
         fastest=25.0,
         torn=(0.6, 3.0),
         quick=(0.8, 3.2),
-        rests=(0.8, 2.6),
+        rests=(0.35, 1.5),
+        highest=1.5,
         beats=5.0,
         halves=5.0,
         deep=4,

@@ -225,6 +225,9 @@ def frame_of(name, folder, index, faces_most):
         torn = torn[eye.past(torn[:, :3], standing(name))]
     # The solver leaves a body's wake bare: a black hole in all that is white about it.
     runs = eased(np.linalg.norm(speeds - streams, axis=1), RUNS) * told.get("whitens", 0.0) * 255.0
+    if "laced" in told:
+        begins, by, least = told["laced"]
+        runs = np.maximum(runs, eased(index / water["fps"], (begins, by)) * least * 255.0)
     shares[:, 0] = np.maximum(shares[:, 0], runs.astype(np.uint8))
     if "rests" in told:
         # What a hull has left behind it lay as white as what it beats, in one strip as long as its way.

@@ -1119,6 +1119,11 @@ const TORRENT_OPENS: vec2<f32> = vec2<f32>(1.0, 5.0);
 const TORRENT_OPEN: vec2<f32> = vec2<f32>(0.18, 0.55);
 const TORRENT_THIN: vec2<f32> = vec2<f32>(0.20, 0.44);
 const TORRENT_SHEET: f32 = 0.42;
+// The air in it lies in drifts, so many a metre, so little to so much of it: even, it is silk.
+const TORRENT_DRIFTS: f32 = 2.6;
+const TORRENT_DRIFTED: vec2<f32> = vec2<f32>(0.30, 1.25);
+// Metres of it over what stands in it that are clear: cut off at its mesh, someone is in tiles.
+const TORRENT_CLEARS: f32 = 0.075;
 // Froth on what stands in a torrent: the least of it, how many times a wall's as wide, how dense.
 const LAPS_LEAST: f32 = 0.7;
 const LAPS_WIDE: f32 = 2.8;
@@ -1187,6 +1192,7 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
     var lean = vec3<f32>(0.0);
     var lost = 0.0;
     var streaks = 0.0;
+    var drifts = 0.0;
     var grains = 0.0;
     var lace = 0.0;
     let fine = select(0.0, 1.0 - smoothstep(STRANDS_FAR.x, STRANDS_FAR.y, foot_m), grows < 1.5);
@@ -1223,6 +1229,9 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
             let here = foam_climbs(f0, f1, w0, w1, by, dense);
             foam += vec2<f32>(here.x, bubbles_at(f0, f1, w0, w1)) * share;
             rise += stood(here.yz, k) * share;
+            let broad = cloud_noise(q0 * TORRENT_DRIFTS) * w0 + cloud_noise(q1 * TORRENT_DRIFTS) * w1;
+            let small_air = cloud_noise(q0 * TORRENT_DRIFTS * 3.3) * w0 + cloud_noise(q1 * TORRENT_DRIFTS * 3.3) * w1;
+            drifts += (0.62 * broad + 0.38 * small_air) * share;
             if (grows > 1.5) {
                 // Drawn long down a heap's sides, as what runs off it is.
                 let long = select(vec2<f32>(STREAKS, 0.4 * STREAKS), vec2<f32>(STREAKS), k == 1u);
@@ -1254,7 +1263,8 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
         f.white = mix(lies.x, FAR_COVERS * amount * sqrt(amount), far);
         f.tone = mix(lies.y, 0.85, far) * shade;
         f.tone *= mix(1.0, mix(STRANDS_TONE.x, STRANDS_TONE.y, smoothstep(-0.2, 0.24, grains / all)), fine);
-        f.milk = TORRENT_MILK * smoothstep(0.05, 0.60, amount) * shade;
+        let drifted = mix(TORRENT_DRIFTED.x, TORRENT_DRIFTED.y, smoothstep(0.34, 0.66, drifts / all));
+        f.milk = TORRENT_MILK * smoothstep(0.05, 0.60, amount) * shade * mix(drifted, 1.0, far);
         f.bump = -rise * (TORRENT_RELIEF / FIELD_BUMP * (1.0 - far) / all);
         f.soft = TORRENT_SOFT * f.white;
         if (grows > 1.5) {
@@ -1681,6 +1691,10 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
         lapped = saturate(LAPS_FOAM * torrent_beaten(i) * wall_laps(i.world, off / LAPS_WIDE, LAPS_LEAST)) * upright * holds;
         // Its edge is torn there: whole, someone wading is cut off at it by a knife.
         bitten = mix(1.0, smoothstep(0.6, 1.0, off / max(LAPS_BITES * (2.0 * lumps - 0.5), 1e-4)), upright);
+    }
+    if (torrent && straight.w > 0.5 && mat.see_flow.y < 1.5) {
+        let ragged = cloud_noise((i.world.xz + 0.7 * i.world.y) * 17.0 + vec2<f32>(1.9 * g.clock.x, 4.0));
+        bitten *= smoothstep(0.0, TORRENT_CLEARS * (0.4 + 1.3 * ragged), distance(i.world, straight.xyz));
     }
     var face = water_face(i, geo, foot, side);
     face.keep *= bitten;

@@ -19,7 +19,7 @@ const ROOT_ACROSS: vec2<f32> = vec2<f32>(760.0, 2300.0);
 const ROOT_LONG: f32 = 0.16;
 // How much of the skin they hide, and how unevenly.
 const ROOTS_HIDE: f32 = 0.85;
-const ROOTS_UNEVEN: f32 = 0.7;
+const ROOTS_UNEVEN: f32 = 0.45;
 const STUBBLE_SHADE: vec3<f32> = vec3<f32>(0.50, 0.53, 0.58);
 // Hairs across the texture: about a millimetre apart.
 const STUBBLE_CELLS: f32 = 1300.0;
@@ -268,13 +268,15 @@ fn figure_detail(
         }
         o.albedo *= mix(vec3<f32>(1.0), SKIN_FLUSHED, max(2.0 * uv1.y - 1.0, 0.0) * mat.shading.z);
         let rooted = max(1.0 - 2.0 * uv1.y, 0.0) * mat.shading_extra.w;
+        var haired = 0.0;
         if (rooted > 0.0) {
             // Thicker here and thinner there, by hairs that run down the map; each to its mean far off.
             let near = 1.0 - smoothstep(vec2<f32>(0.3), vec2<f32>(0.8), span * ROOT_ACROSS);
             let fine = mix(0.5, fur_locks(uv0 * vec2<f32>(ROOT_ACROSS.y * ROOT_LONG, ROOT_ACROSS.y)), near.y);
             let tufts = mix(0.5, fur_locks(uv0 * vec2<f32>(ROOT_ACROSS.x * ROOT_LONG, ROOT_ACROSS.x) + 7.1), near.x);
-            let grows = 0.5 * tufts + 0.5 * fine;
-            o.albedo = mix(o.albedo, mat.shading_extra.rgb, ROOTS_HIDE * smoothstep(0.1, 1.3, rooted + ROOTS_UNEVEN * (grows - 0.5)));
+            let grows = 0.3 * tufts + 0.7 * fine;
+            haired = smoothstep(0.1, 1.3, rooted + ROOTS_UNEVEN * (grows - 0.5));
+            o.albedo = mix(o.albedo, mat.shading_extra.rgb, ROOTS_HIDE * haired);
         }
         let patches = 0.6 * fur_locks(uv0 * SKIN_PATCHES.x) + 0.4 * fur_locks(uv0 * SKIN_PATCHES.y + 5.3) - 0.5;
         o.albedo *= 1.0 + SKIN_PATCHED * patches;
@@ -312,7 +314,8 @@ fn figure_detail(
             }
             o.wet = mix(wet * DROP_FILM, 1.0, there);
         }
-        o.wet = max(o.wet, LID_EDGE_WET * on_lid);
+        // Among hair no film lies whole: a wet scalp that mirrored the sky was a hole in it.
+        o.wet = max(o.wet, LID_EDGE_WET * on_lid) * (1.0 - haired);
         return o;
     }
     if (kind == SHADE_HAIR && mat.shading.w > 0.0) {

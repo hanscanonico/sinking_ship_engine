@@ -4742,7 +4742,7 @@
   },
   "film": {
    "file": "models/film.glb",
-   "bytes": 34344888,
+   "bytes": 38725388,
    "source": "art/models/film/film.blend (tools/models/film.py)",
    "nodes": [
     "bell_arm.Iron",
@@ -4872,19 +4872,29 @@
     "white_flower.Baize",
     "white_flower.Canvas",
     "white_flower.Linen",
-    "white_flower"
+    "white_flower",
+    "wreck_aft.Iron",
+    "wreck_aft.Plate",
+    "wreck_aft.Tread",
+    "wreck_aft.White",
+    "wreck_aft",
+    "wreck_fore.Iron",
+    "wreck_fore.Plate",
+    "wreck_fore.Tread",
+    "wreck_fore.White",
+    "wreck_fore"
    ],
-   "triangles": 553965,
+   "triangles": 637065,
    "bbox": [
     [
      -34.2401,
-     -14.45,
+     -16.4454,
      -26.1974
     ],
     [
      36.0331,
      27.0,
-     15.5472
+     16.6195
     ]
    ],
    "materials": [
@@ -6831,6 +6841,174 @@
        0.0248,
        0.0443,
        0.0348
+      ]
+     ]
+    },
+    {
+     "node": "wreck_aft.Iron",
+     "mesh": "wreck_aft.Iron",
+     "parent": "wreck_aft",
+     "triangles": 16788,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -6.4357,
+       -16.3363,
+       -15.1458
+      ],
+      [
+       0.6,
+       8.3119,
+       16.6195
+      ]
+     ]
+    },
+    {
+     "node": "wreck_aft.Plate",
+     "mesh": "wreck_aft.Plate",
+     "parent": "wreck_aft",
+     "triangles": 11244,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -5.7642,
+       -10.4857,
+       -13.85
+      ],
+      [
+       0.45,
+       2.72,
+       13.85
+      ]
+     ]
+    },
+    {
+     "node": "wreck_aft.Tread",
+     "mesh": "wreck_aft.Tread",
+     "parent": "wreck_aft",
+     "triangles": 3928,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -4.6298,
+       3.2019,
+       -13.1791
+      ],
+      [
+       0.45,
+       8.345,
+       13.85
+      ]
+     ]
+    },
+    {
+     "node": "wreck_aft.White",
+     "mesh": "wreck_aft.White",
+     "parent": "wreck_aft",
+     "triangles": 9408,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -6.4127,
+       -2.6351,
+       -14.9472
+      ],
+      [
+       0.6,
+       8.425,
+       15.4666
+      ]
+     ]
+    },
+    {
+     "node": "wreck_fore.Iron",
+     "mesh": "wreck_fore.Iron",
+     "parent": "wreck_fore",
+     "triangles": 17172,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.6,
+       -16.4454,
+       -16.4251
+      ],
+      [
+       6.57,
+       8.3514,
+       15.3592
+      ]
+     ]
+    },
+    {
+     "node": "wreck_fore.Plate",
+     "mesh": "wreck_fore.Plate",
+     "parent": "wreck_fore",
+     "triangles": 11292,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.45,
+       -9.6006,
+       -13.85
+      ],
+      [
+       5.5017,
+       2.72,
+       13.85
+      ]
+     ]
+    },
+    {
+     "node": "wreck_fore.Tread",
+     "mesh": "wreck_fore.Tread",
+     "parent": "wreck_fore",
+     "triangles": 4052,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.45,
+       4.1573,
+       -13.508
+      ],
+      [
+       4.8748,
+       8.345,
+       13.85
+      ]
+     ]
+    },
+    {
+     "node": "wreck_fore.White",
+     "mesh": "wreck_fore.White",
+     "parent": "wreck_fore",
+     "triangles": 9216,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.6,
+       -2.6526,
+       -14.1815
+      ],
+      [
+       6.689,
+       8.425,
+       14.2034
       ]
      ]
     }
@@ -25192,7 +25370,7 @@
  "figures": {
   "broad": {
    "file": "figures/broad.glb",
-   "bytes": 32540848,
+   "bytes": 32521536,
    "source": "art/figures/broad/broad.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -26972,6 +27150,10 @@
    "joints": 53,
    "animations": [
     {
+     "name": "Anchors",
+     "seconds": 2.7
+    },
+    {
      "name": "Barred",
      "seconds": 3.6
     },
@@ -27092,14 +27274,6 @@
      "seconds": 0.8667
     },
     {
-     "name": "Hauled",
-     "seconds": 2.7
-    },
-    {
-     "name": "Hauls",
-     "seconds": 2.7
-    },
-    {
      "name": "Hold",
      "seconds": 5
     },
@@ -27168,6 +27342,10 @@
      "seconds": 3.4
     },
     {
+     "name": "Pitched",
+     "seconds": 2.6
+    },
+    {
      "name": "Point",
      "seconds": 2.4
     },
@@ -27194,10 +27372,6 @@
     {
      "name": "Scramble",
      "seconds": 0.9
-    },
-    {
-     "name": "Shelters",
-     "seconds": 3.4
     },
     {
      "name": "Shield",
@@ -27228,10 +27402,6 @@
      "seconds": 3
     },
     {
-     "name": "Spent",
-     "seconds": 3.4
-    },
-    {
      "name": "Sprint",
      "seconds": 0.6667
     },
@@ -27256,6 +27426,10 @@
      "seconds": 2.4
     },
     {
+     "name": "Towed",
+     "seconds": 2.7
+    },
+    {
      "name": "Tread",
      "seconds": 3.3333
     },
@@ -27270,6 +27444,10 @@
     {
      "name": "Watch",
      "seconds": 4.2
+    },
+    {
+     "name": "Weathers",
+     "seconds": 1.6
     },
     {
      "name": "Windup",
@@ -27300,7 +27478,7 @@
   },
   "fuller": {
    "file": "figures/fuller.glb",
-   "bytes": 19428080,
+   "bytes": 19409700,
    "source": "art/figures/fuller/fuller.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -27891,6 +28069,10 @@
    "joints": 69,
    "animations": [
     {
+     "name": "Anchors",
+     "seconds": 2.7
+    },
+    {
      "name": "Barred",
      "seconds": 3.6
     },
@@ -28011,14 +28193,6 @@
      "seconds": 0.8667
     },
     {
-     "name": "Hauled",
-     "seconds": 2.7
-    },
-    {
-     "name": "Hauls",
-     "seconds": 2.7
-    },
-    {
      "name": "Hold",
      "seconds": 5
     },
@@ -28087,6 +28261,10 @@
      "seconds": 3.4
     },
     {
+     "name": "Pitched",
+     "seconds": 2.6
+    },
+    {
      "name": "Point",
      "seconds": 2.4
     },
@@ -28113,10 +28291,6 @@
     {
      "name": "Scramble",
      "seconds": 0.9
-    },
-    {
-     "name": "Shelters",
-     "seconds": 3.4
     },
     {
      "name": "Shield",
@@ -28147,10 +28321,6 @@
      "seconds": 3
     },
     {
-     "name": "Spent",
-     "seconds": 3.4
-    },
-    {
      "name": "Sprint",
      "seconds": 0.6667
     },
@@ -28175,6 +28345,10 @@
      "seconds": 2.4
     },
     {
+     "name": "Towed",
+     "seconds": 2.7
+    },
+    {
      "name": "Tread",
      "seconds": 3.3333
     },
@@ -28189,6 +28363,10 @@
     {
      "name": "Watch",
      "seconds": 4.2
+    },
+    {
+     "name": "Weathers",
+     "seconds": 1.6
     },
     {
      "name": "Windup",
@@ -28210,7 +28388,7 @@
   },
   "person": {
    "file": "figures/person.glb",
-   "bytes": 36587772,
+   "bytes": 36548816,
    "source": "art/figures/person/person.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -28330,7 +28508,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 585332,
+   "triangles": 585752,
    "bbox": [
     [
      -0.867,
@@ -28557,19 +28735,19 @@
      "node": "BrowLocks",
      "mesh": "BrowLocks",
      "parent": "Rig",
-     "triangles": 4080,
+     "triangles": 3240,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
        -0.0596,
-       1.5983,
-       0.1188
+       1.5982,
+       0.1191
       ],
       [
-       0.0596,
-       1.6091,
+       0.058,
+       1.6114,
        0.1525
       ]
      ]
@@ -28920,20 +29098,20 @@
      "node": "HairSlickCappedLocks",
      "mesh": "HairSlickCappedLocks",
      "parent": "Rig",
-     "triangles": 56516,
+     "triangles": 56432,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
        -0.0757,
-       1.4803,
-       -0.052
+       1.4821,
+       -0.0513
       ],
       [
-       0.0763,
+       0.0771,
        1.6484,
-       0.1093
+       0.109
       ]
      ]
     },
@@ -28941,20 +29119,20 @@
      "node": "HairSlickLocks",
      "mesh": "HairSlickLocks",
      "parent": "Rig",
-     "triangles": 65496,
+     "triangles": 65818,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0795,
-       1.4939,
-       -0.0546
+       -0.0772,
+       1.4953,
+       -0.056
       ],
       [
-       0.0774,
-       1.7081,
-       0.1376
+       0.0787,
+       1.7085,
+       0.1375
       ]
      ]
     },
@@ -28962,20 +29140,20 @@
      "node": "HairSlickSoakedLocks",
      "mesh": "HairSlickSoakedLocks",
      "parent": "Rig",
-     "triangles": 63460,
+     "triangles": 64482,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0764,
-       1.4939,
-       -0.0501
+       -0.076,
+       1.4941,
+       -0.0504
       ],
       [
-       0.0752,
-       1.7053,
-       0.1484
+       0.0767,
+       1.7044,
+       0.1461
       ]
      ]
     },
@@ -29831,11 +30009,11 @@
       [
        -0.108,
        1.252,
-       -0.0409
+       -0.0414
       ],
       [
        0.108,
-       1.478,
+       1.493,
        0.1525
       ]
      ]
@@ -29850,13 +30028,13 @@
      ],
      "bbox": [
       [
-       -0.1019,
+       -0.1032,
        1.252,
-       -0.0409
+       -0.0414
       ],
       [
-       0.1019,
-       1.478,
+       0.1032,
+       1.493,
        0.1525
       ]
      ]
@@ -30012,6 +30190,10 @@
    "joints": 53,
    "animations": [
     {
+     "name": "Anchors",
+     "seconds": 2.7
+    },
+    {
      "name": "Barred",
      "seconds": 3.6
     },
@@ -30132,14 +30314,6 @@
      "seconds": 0.8333
     },
     {
-     "name": "Hauled",
-     "seconds": 2.7
-    },
-    {
-     "name": "Hauls",
-     "seconds": 2.7
-    },
-    {
      "name": "Hold",
      "seconds": 5
     },
@@ -30208,6 +30382,10 @@
      "seconds": 3.4
     },
     {
+     "name": "Pitched",
+     "seconds": 2.6
+    },
+    {
      "name": "Point",
      "seconds": 2.4
     },
@@ -30234,10 +30412,6 @@
     {
      "name": "Scramble",
      "seconds": 0.9
-    },
-    {
-     "name": "Shelters",
-     "seconds": 3.4
     },
     {
      "name": "Shield",
@@ -30268,10 +30442,6 @@
      "seconds": 3
     },
     {
-     "name": "Spent",
-     "seconds": 3.4
-    },
-    {
      "name": "Sprint",
      "seconds": 0.6667
     },
@@ -30296,6 +30466,10 @@
      "seconds": 2.4
     },
     {
+     "name": "Towed",
+     "seconds": 2.7
+    },
+    {
      "name": "Tread",
      "seconds": 3.3333
     },
@@ -30310,6 +30484,10 @@
     {
      "name": "Watch",
      "seconds": 4.2
+    },
+    {
+     "name": "Weathers",
+     "seconds": 1.6
     },
     {
      "name": "Windup",
@@ -30340,7 +30518,7 @@
   },
   "slender": {
    "file": "figures/slender.glb",
-   "bytes": 29098612,
+   "bytes": 30604332,
    "source": "art/figures/slender/slender.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -30416,7 +30594,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 406059,
+   "triangles": 428739,
    "bbox": [
     [
      -0.8081,
@@ -30425,7 +30603,7 @@
     ],
     [
      0.8082,
-     1.7616,
+     1.7611,
      0.238
     ]
    ],
@@ -30827,20 +31005,20 @@
      "node": "PompadourLocks",
      "mesh": "PompadourLocks",
      "parent": "Rig",
-     "triangles": 112408,
+     "triangles": 127728,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.1275,
-       1.4894,
-       -0.0884
+       -0.1305,
+       1.4898,
+       -0.0882
       ],
       [
-       0.1224,
-       1.7616,
-       0.141
+       0.1235,
+       1.7611,
+       0.1391
       ]
      ]
     },
@@ -30848,7 +31026,7 @@
      "node": "PompadourSoakedLocks",
      "mesh": "PompadourSoakedLocks",
      "parent": "Rig",
-     "triangles": 163510,
+     "triangles": 170870,
      "materials": [
       "Locks"
      ],
@@ -30860,7 +31038,7 @@
       ],
       [
        0.1413,
-       1.7102,
+       1.7173,
        0.1764
       ]
      ]
@@ -30952,6 +31130,10 @@
    ],
    "joints": 69,
    "animations": [
+    {
+     "name": "Anchors",
+     "seconds": 2.7
+    },
     {
      "name": "Barred",
      "seconds": 3.6
@@ -31073,14 +31255,6 @@
      "seconds": 0.8667
     },
     {
-     "name": "Hauled",
-     "seconds": 2.7
-    },
-    {
-     "name": "Hauls",
-     "seconds": 2.7
-    },
-    {
      "name": "Hold",
      "seconds": 5
     },
@@ -31149,6 +31323,10 @@
      "seconds": 3.4
     },
     {
+     "name": "Pitched",
+     "seconds": 2.6
+    },
+    {
      "name": "Point",
      "seconds": 2.4
     },
@@ -31175,10 +31353,6 @@
     {
      "name": "Scramble",
      "seconds": 0.9
-    },
-    {
-     "name": "Shelters",
-     "seconds": 3.4
     },
     {
      "name": "Shield",
@@ -31209,10 +31383,6 @@
      "seconds": 3
     },
     {
-     "name": "Spent",
-     "seconds": 3.4
-    },
-    {
      "name": "Sprint",
      "seconds": 0.6667
     },
@@ -31237,6 +31407,10 @@
      "seconds": 2.4
     },
     {
+     "name": "Towed",
+     "seconds": 2.7
+    },
+    {
      "name": "Tread",
      "seconds": 3.3333
     },
@@ -31251,6 +31425,10 @@
     {
      "name": "Watch",
      "seconds": 4.2
+    },
+    {
+     "name": "Weathers",
+     "seconds": 1.6
     },
     {
      "name": "Windup",
@@ -31272,7 +31450,7 @@
   },
   "slight": {
    "file": "figures/slight.glb",
-   "bytes": 32446796,
+   "bytes": 32425052,
    "source": "art/figures/slight/slight.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -33052,6 +33230,10 @@
    "joints": 53,
    "animations": [
     {
+     "name": "Anchors",
+     "seconds": 2.7
+    },
+    {
      "name": "Barred",
      "seconds": 3.6
     },
@@ -33172,14 +33354,6 @@
      "seconds": 0.8667
     },
     {
-     "name": "Hauled",
-     "seconds": 2.7
-    },
-    {
-     "name": "Hauls",
-     "seconds": 2.7
-    },
-    {
      "name": "Hold",
      "seconds": 5
     },
@@ -33248,6 +33422,10 @@
      "seconds": 3.4
     },
     {
+     "name": "Pitched",
+     "seconds": 2.6
+    },
+    {
      "name": "Point",
      "seconds": 2.4
     },
@@ -33274,10 +33452,6 @@
     {
      "name": "Scramble",
      "seconds": 0.9
-    },
-    {
-     "name": "Shelters",
-     "seconds": 3.4
     },
     {
      "name": "Shield",
@@ -33308,10 +33482,6 @@
      "seconds": 3
     },
     {
-     "name": "Spent",
-     "seconds": 3.4
-    },
-    {
      "name": "Sprint",
      "seconds": 0.6667
     },
@@ -33336,6 +33506,10 @@
      "seconds": 2.4
     },
     {
+     "name": "Towed",
+     "seconds": 2.7
+    },
+    {
      "name": "Tread",
      "seconds": 3.3333
     },
@@ -33350,6 +33524,10 @@
     {
      "name": "Watch",
      "seconds": 4.2
+    },
+    {
+     "name": "Weathers",
+     "seconds": 1.6
     },
     {
      "name": "Windup",
@@ -33380,7 +33558,7 @@
   },
   "stout": {
    "file": "figures/stout.glb",
-   "bytes": 32239124,
+   "bytes": 32220028,
    "source": "art/figures/stout/stout.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -35160,6 +35338,10 @@
    "joints": 53,
    "animations": [
     {
+     "name": "Anchors",
+     "seconds": 2.7
+    },
+    {
      "name": "Barred",
      "seconds": 3.6
     },
@@ -35280,14 +35462,6 @@
      "seconds": 0.8667
     },
     {
-     "name": "Hauled",
-     "seconds": 2.7
-    },
-    {
-     "name": "Hauls",
-     "seconds": 2.7
-    },
-    {
      "name": "Hold",
      "seconds": 5
     },
@@ -35356,6 +35530,10 @@
      "seconds": 3.4
     },
     {
+     "name": "Pitched",
+     "seconds": 2.6
+    },
+    {
      "name": "Point",
      "seconds": 2.4
     },
@@ -35382,10 +35560,6 @@
     {
      "name": "Scramble",
      "seconds": 0.9
-    },
-    {
-     "name": "Shelters",
-     "seconds": 3.4
     },
     {
      "name": "Shield",
@@ -35416,10 +35590,6 @@
      "seconds": 3
     },
     {
-     "name": "Spent",
-     "seconds": 3.4
-    },
-    {
      "name": "Sprint",
      "seconds": 0.6667
     },
@@ -35444,6 +35614,10 @@
      "seconds": 2.4
     },
     {
+     "name": "Towed",
+     "seconds": 2.7
+    },
+    {
      "name": "Tread",
      "seconds": 3.3333
     },
@@ -35458,6 +35632,10 @@
     {
      "name": "Watch",
      "seconds": 4.2
+    },
+    {
+     "name": "Weathers",
+     "seconds": 1.6
     },
     {
      "name": "Windup",
@@ -35488,7 +35666,7 @@
   },
   "woman": {
    "file": "figures/woman.glb",
-   "bytes": 19384168,
+   "bytes": 19362816,
    "source": "art/figures/woman/woman.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -36079,6 +36257,10 @@
    "joints": 69,
    "animations": [
     {
+     "name": "Anchors",
+     "seconds": 2.7
+    },
+    {
      "name": "Barred",
      "seconds": 3.6
     },
@@ -36199,14 +36381,6 @@
      "seconds": 0.8667
     },
     {
-     "name": "Hauled",
-     "seconds": 2.7
-    },
-    {
-     "name": "Hauls",
-     "seconds": 2.7
-    },
-    {
      "name": "Hold",
      "seconds": 5
     },
@@ -36275,6 +36449,10 @@
      "seconds": 3.4
     },
     {
+     "name": "Pitched",
+     "seconds": 2.6
+    },
+    {
      "name": "Point",
      "seconds": 2.4
     },
@@ -36301,10 +36479,6 @@
     {
      "name": "Scramble",
      "seconds": 0.9
-    },
-    {
-     "name": "Shelters",
-     "seconds": 3.4
     },
     {
      "name": "Shield",
@@ -36335,10 +36509,6 @@
      "seconds": 3
     },
     {
-     "name": "Spent",
-     "seconds": 3.4
-    },
-    {
      "name": "Sprint",
      "seconds": 0.6667
     },
@@ -36363,6 +36533,10 @@
      "seconds": 2.4
     },
     {
+     "name": "Towed",
+     "seconds": 2.7
+    },
+    {
      "name": "Tread",
      "seconds": 3.3333
     },
@@ -36377,6 +36551,10 @@
     {
      "name": "Watch",
      "seconds": 4.2
+    },
+    {
+     "name": "Weathers",
+     "seconds": 1.6
     },
     {
      "name": "Windup",
@@ -36880,7 +37058,7 @@
    "files": [
     "textures/varnish/base_color.png"
    ],
-   "bytes": 812310
+   "bytes": 747952
   },
   "wall_tile": {
    "files": [

@@ -1758,11 +1758,11 @@ def bowed(rig, outfit, throat, breast):
 
 # A shirt come open: the height it is still buttoned to; degrees from straight ahead that the ends of
 # its neckband stand at, how tall that is, metres, and how far it falls away from his neck there.
-UNDONE, APART, NECKBAND, FALLS_OPEN = 1.350, 36.0, 0.026, 0.0100
+UNDONE, APART, NECKBAND, FALLS_OPEN = 1.350, 36.0, 0.041, 0.0130
 
 
 def opened(rig, outfit, throat, breast, open_):
-    """His shirt with its collar torn off it: the neckband's ends apart, its front hanging open."""
+    """His shirt sprung open: its collar limp, the ends apart and fallen out, its front hanging."""
     mesh = bmesh.new()
     layer = mesh.loops.layers.uv.verify()
     low, up = open_.foot - 0.040, 46
@@ -1820,8 +1820,11 @@ def opened(rig, outfit, throat, breast, open_):
             ahead = smoothstep(105.0, APART, abs(at))
             tall = NECKBAND * (1.0 - 0.16 * smoothstep(60.0, APART, abs(at)))
             limp = 0.0011 * math.sin(math.radians(at) * 9.0) * max(share, 0.0)
-            z = throat.foot(at) + tall * share - 0.0030 * ahead * max(share, 0.0)
+            # Toward its ends its upper half turns over, as a wing did that is no longer starched.
+            turns = ahead * max(share - 0.45, 0.0) / 0.55
+            z = throat.foot(at) + tall * share - 0.0030 * ahead * max(share, 0.0) - 0.0085 * turns
             out = off + limp + (0.0006 + FALLS_OPEN * ahead * max(share, 0.0)) * (share >= 0.0)
+            out += 0.0080 * turns
             ring.append(mesh.verts.new(throat.point(at, z, out)))
         rows.append(ring)
     band = rings_joined(mesh, [*rows, rows[0]], closed=False)
@@ -1862,7 +1865,8 @@ def moved(obj, ways):
 
 
 def under_her_collar(data):
-    """How much of its way each corner of her skin under a blouse's collar goes: none at its edge."""
+    """How much of its way each corner of her skin under a blouse's collar goes: none at its edge,
+    and little near it, for the lace that shows there lies on it."""
     blouse = there("Blouse").data
     cloth = BVHTree.FromPolygons(
         [vertex.co for vertex in blouse.vertices], [face.vertices for face in blouse.polygons]
@@ -1877,8 +1881,8 @@ def under_her_collar(data):
     for a, b in data.edge_keys:
         beside.setdefault(a, []).append(b)
         beside.setdefault(b, []).append(a)
-    for _ in range(2):
-        hid = {at: min([hid[at], *(hid.get(to, 0.0) + 0.5 for to in beside[at])]) for at in hid}
+    for _ in range(5):
+        hid = {at: min([hid[at], *(hid.get(to, 0.0) + 0.2 for to in beside[at])]) for at in hid}
     return hid
 
 

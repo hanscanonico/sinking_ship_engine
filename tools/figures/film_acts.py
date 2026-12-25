@@ -130,7 +130,7 @@ def pins():
         )
 
     return 3.4, (
-        (0.00, at_him(1.0)),
+        (0.00, at_him(0.93, 0.03)),
         (0.45, at_him(1.0, 0.012)),
         (0.70, at_him(0.97, -0.006)),
         (0.95, at_him(1.0, 0.008)),
@@ -163,192 +163,163 @@ def proud():
     )
 
 
-def hauls():
-    """On a stair above him, bent to him with his wrist in her hands: dragged down, then she has him."""
+def weathers():
+    """Both arms round a stair's pier ahead of her: sees the sea come, is struck, her face away from it
+    to her left and her legs taken; and comes up for air."""
 
-    def pull(back, down, lean, hands, head, knee=0.30, spread=0.05):
-        far, high = hands
+    def held(up, aside, lean, tilt, head, legs, *arms, near=0.0):
+        """`legs` how far they are swept to her left, 0 to 1; `head` its lean and its turn."""
+        swept, trail = legs, 0.55 * legs
         return (
-            *fingers(74.0),
-            ("hips", (0.0, -back, -down)),
-            ("aim", "thigh_l", (0.20, knee + 0.55, -1.0)),
-            ("aim", "calf_l", (0.04, -0.22, -1.0)),
-            ("aim", "foot_l", (0.3, 1.0, -0.30)),
-            ("aim", "thigh_r", (-0.18, knee - 0.10, -1.0)),
-            ("aim", "calf_r", (-0.04, -0.85, -0.80)),
-            ("aim", "foot_r", (-0.35, 1.0, -0.60)),
-            ("lean", "pelvis", lean * 0.35),
-            *bent(lean * 0.65),
-            *headed(head),
-            ("aim", "clavicle_l", (0.80, 0.50, -0.05)),
-            ("aim", "clavicle_r", (-0.80, 0.50, -0.05)),
-            ("hand", "l", (spread, far, high), (0.75, -0.35, -0.35), (-0.45, 0.75, -0.45)),
-            ("palm", "l", (-0.8, -0.2, -0.5)),
-            (
-                "hand",
-                "r",
-                (-spread, far - 0.07, high + 0.03),
-                (-0.75, -0.35, -0.35),
-                (0.45, 0.75, -0.45),
-            ),
-            ("palm", "r", (0.8, -0.2, -0.5)),
+            *fingers(34.0),
+            ("hips", (aside, near, -up)),
+            ("aim", "thigh_l", (0.16 + 0.62 * swept, 0.20 - trail, -1.0)),
+            ("aim", "calf_l", (0.08 + 0.75 * swept, -0.35 - trail, -0.90)),
+            ("aim", "foot_l", (0.3 + 0.5 * swept, 0.8 - trail, -0.6)),
+            ("aim", "thigh_r", (-0.16 + 0.70 * swept, 0.02 - trail, -1.0)),
+            ("aim", "calf_r", (-0.06 + 0.85 * swept, -0.60 - trail, -0.75)),
+            ("aim", "foot_r", (0.0 + 0.5 * swept, 0.7 - trail, -0.7)),
+            ("lean", "pelvis", 0.3 * lean),
+            *bent(0.7 * lean, 0.0, tilt),
+            *headed(*head),
+            ("aim", "clavicle_l", (0.75, 0.62, 0.10)),
+            ("aim", "clavicle_r", (-0.75, 0.62, 0.10)),
+            *arms,
         )
 
-    return 2.7, (
-        (0.00, pull(0.10, 0.16, 26.0, (0.62, 0.72), -14.0)),
-        (0.45, pull(0.17, 0.20, 16.0, (0.50, 0.80), -10.0)),
-        (0.78, pull(0.12, 0.18, 22.0, (0.56, 0.76), -12.0)),
-        (0.98, pull(-0.06, 0.24, 52.0, (0.70, 0.46), -26.0)),
-        (1.22, pull(0.00, 0.27, 46.0, (0.68, 0.50), -22.0)),
-        (1.75, pull(0.20, 0.24, 14.0, (0.50, 0.74), -4.0)),
-        (2.15, pull(0.27, 0.20, 2.0, (0.40, 0.88), 2.0)),
-        (2.70, pull(0.24, 0.12, 6.0, (0.36, 0.95), -2.0)),
+    left = ("hand", "l", (0.16, 0.52, 1.18), (0.85, 0.1, -0.35), (-0.35, 0.92, 0.10))
+    right = ("hand", "r", (-0.16, 0.54, 1.10), (-0.85, 0.1, -0.35), (0.35, 0.92, 0.10))
+    both = (left, ("palm", "l", (-1.0, 0.1, 0.0)), right, ("palm", "r", (1.0, 0.1, 0.0)))
+
+    return 1.6, (
+        (0.00, held(0.05, 0.00, 8.0, 0.0, (4.0, -34.0), 0.0, *both)),
+        (0.24, held(0.12, 0.02, 14.0, 4.0, (8.0, -26.0), 0.15, *both)),
+        (0.44, held(0.10, 0.14, 18.0, -10.0, (18.0, 34.0, -8.0), 0.80, *both)),
+        (0.74, held(0.03, 0.19, 16.0, -16.0, (20.0, 42.0, -6.0), 1.0, *both)),
+        (1.04, held(0.05, 0.16, 10.0, -10.0, (-10.0, 40.0, 4.0), 0.75, *both)),
+        (1.60, held(0.07, 0.10, 6.0, -4.0, (-6.0, 26.0, 4.0), 0.45, *both)),
     )
 
 
-def hauled():
-    """Up a stair on hands and knees, his left hand in hers; the sea knocks him flat; up again."""
+def anchors():
+    """An arm hooked round a pier at her left, the other out to him in the current: she is drawn out
+    along it, all but loses him, and has him in to her."""
 
-    def on_it(down, ahead, lean, head, stair, held, legs, turn=0.0):
-        """`legs` how far each knee is up, 0 trailing to 1 under his breast."""
-        limbs = []
-        for side, out, up in (("r", -1.0, legs[0]), ("l", 1.0, legs[1])):
-            limbs += [
-                ("aim", "thigh_" + side, (out * 0.20, -0.45 + 1.75 * up, -1.0 + 0.30 * up)),
-                ("aim", "calf_" + side, (out * 0.06, -0.95 + 0.25 * up, -0.55 - 0.35 * up)),
-                ("aim", "foot_" + side, (out * 0.20, 0.75, -0.75)),
-            ]
+    def drawn(out, down, lean, aside, head, far, high, knee):
+        """`out` how far toward him her hips go, `aside` how far she hangs from the pier."""
         return (
-            ("curl", "r", 14.0, 0.0),
-            ("curl", "l", 60.0, 0.0),
-            ("hips", (0.0, ahead, -down)),
-            ("lean", "pelvis", lean * 0.55),
-            *limbs,
-            *bent(lean * 0.45, -turn),
-            *headed(head, turn * 0.6),
-            ("aim", "clavicle_l", (0.70, 0.45, 0.55)),
-            ("hand", "r", stair, (-0.75, -0.55, 0.10), (0.10, 0.95, 0.10)),
-            ("palm", "r", (0.0, 0.1, -1.0)),
-            ("hand", "l", held, (0.8, 0.0, -0.5), (-0.10, 0.80, 0.60)),
+            ("curl", "l", 52.0, 0.0),
+            ("curl", "r", 62.0, 0.0),
+            ("hips", (-0.04 - 0.10 * aside, out, -down)),
+            ("aim", "thigh_l", (0.26, 0.62 * knee + 0.10, -1.0)),
+            ("aim", "calf_l", (0.05, -0.75 * knee, -1.0)),
+            ("aim", "foot_l", (0.45, 1.0, -0.40)),
+            ("aim", "thigh_r", (-0.24, 0.95 * knee + 0.18, -1.0)),
+            ("aim", "calf_r", (-0.10, -0.30 * knee, -1.0)),
+            ("aim", "foot_r", (-0.15, 1.0, -0.38)),
+            ("lean", "pelvis", lean * 0.45),
+            ("tilt", "pelvis", 5.0 * aside),
+            *bent(lean * 0.55, 14.0 - 6.0 * aside, 13.0 * aside),
+            *headed(*head),
+            ("aim", "clavicle_l", (0.92, -0.10, 0.18)),
+            ("aim", "clavicle_r", (-0.70, 0.72, 0.02)),
+            ("hand", "l", (0.50, 0.24, 1.16), (0.55, -0.70, -0.30), (0.30, 0.95, 0.05)),
+            ("palm", "l", (1.0, -0.2, 0.0)),
+            ("hand", "r", (-0.12, far, high), (-0.85, -0.10, -0.45), (0.20, 0.96, -0.15)),
+            ("palm", "r", (0.9, 0.0, -0.3)),
         )
 
     return 2.7, (
-        (0.00, on_it(0.34, 0.10, 58.0, -42.0, (-0.26, 0.74, 0.52), (0.10, 0.86, 1.05), (0.9, 0.2))),
+        (0.00, drawn(-0.02, 0.16, 26.0, 0.8, (-12.0, -6.0), 0.66, 0.92, 0.9)),
+        (0.42, drawn(-0.12, 0.20, 14.0, 0.5, (-4.0, -8.0), 0.58, 0.98, 1.0)),
+        (0.78, drawn(-0.08, 0.17, 20.0, 0.6, (-8.0, -6.0), 0.62, 0.94, 0.9)),
+        (0.98, drawn(0.14, 0.22, 46.0, 1.4, (-24.0, -10.0), 0.76, 0.66, 0.8)),
+        (1.24, drawn(0.12, 0.25, 42.0, 1.5, (-20.0, -4.0, 6.0), 0.75, 0.68, 0.9)),
+        (1.72, drawn(-0.16, 0.26, 10.0, 0.6, (6.0, -8.0), 0.52, 0.96, 1.2)),
+        (2.12, drawn(-0.22, 0.22, -4.0, 0.2, (12.0, -6.0), 0.36, 1.08, 1.1)),
+        (2.70, drawn(-0.18, 0.14, 2.0, 0.0, (16.0, -8.0, 6.0), 0.26, 1.12, 0.8)),
+    )
+
+
+def towed():
+    """Hung in the current by his right arm; under, and up again; then the stair is under his knees."""
+
+    def in_it(up, ahead, lean, head, held, free, legs, turn=0.0):
+        """`up` his hips' height over standing; `legs` 0 streaming behind him to 1 under him."""
+        limbs = []
+        for side, out, off in (("r", -1.0, 0.10), ("l", 1.0, -0.12)):
+            bends = min(max(legs + off, 0.0), 1.0)
+            limbs += [
+                ("aim", "thigh_" + side, (out * 0.18, -0.95 + 1.75 * bends, -0.42 - 0.35 * bends)),
+                ("aim", "calf_" + side, (out * 0.08, -1.0 + 0.35 * bends, -0.10 - 0.75 * bends)),
+                ("aim", "foot_" + side, (out * 0.12, -0.80 + 1.4 * bends, -0.60)),
+            ]
+        return (
+            ("curl", "r", 62.0, 0.0),
+            ("curl", "l", 20.0, 0.0),
+            ("hips", (0.0, ahead, up)),
+            ("lean", "pelvis", 0.62 * lean),
+            *limbs,
+            *bent(0.38 * lean, turn),
+            *headed(*head),
+            ("aim", "clavicle_r", (-0.55, 0.65, 0.50)),
+            ("aim", "clavicle_l", (0.85, 0.30, 0.15)),
+            ("hand", "r", held, (-0.80, -0.30, -0.45), (0.15, 0.90, 0.35)),
+            ("palm", "r", (0.8, 0.1, 0.3)),
+            ("hand", "l", free, (0.85, -0.30, -0.35), (0.30, 0.80, -0.20)),
+            ("palm", "l", (0.0, 0.1, -1.0)),
+        )
+
+    return 2.7, (
+        (
+            0.00,
+            in_it(0.10, 0.0, 62.0, (-44.0, 6.0), (-0.10, 0.92, 1.30), (0.50, 0.50, 1.02), 0.1, 8.0),
+        ),
         (
             0.42,
-            on_it(0.30, 0.16, 54.0, -40.0, (-0.26, 0.70, 0.50), (0.10, 0.84, 1.10), (0.4, 0.95)),
+            in_it(
+                0.13, 0.05, 56.0, (-40.0, 4.0), (-0.10, 0.90, 1.34), (0.46, 0.66, 1.08), 0.35, 4.0
+            ),
         ),
-        (0.80, on_it(0.32, 0.14, 56.0, -36.0, (-0.26, 0.78, 0.54), (0.10, 0.86, 1.06), (0.8, 0.6))),
         (
-            0.98,
-            on_it(0.58, 0.02, 74.0, -8.0, (-0.30, 0.76, 0.36), (0.12, 0.92, 0.82), (0.1, 0.3), 8.0),
+            0.80,
+            in_it(
+                0.10, 0.03, 60.0, (-42.0, 8.0), (-0.10, 0.90, 1.30), (0.52, 0.56, 1.02), 0.15, 6.0
+            ),
+        ),
+        (
+            1.00,
+            in_it(
+                -0.12, -0.10, 76.0, (-4.0, 26.0), (-0.08, 0.86, 1.14), (0.62, 0.22, 0.86), 0.0, 20.0
+            ),
         ),
         (
             1.24,
-            on_it(
-                0.62, -0.04, 72.0, -20.0, (-0.30, 0.74, 0.34), (0.12, 0.90, 0.84), (0.0, 0.1), 10.0
+            in_it(
+                -0.08,
+                -0.12,
+                72.0,
+                (-22.0, 18.0),
+                (-0.08, 0.88, 1.16),
+                (0.58, 0.44, 1.02),
+                0.05,
+                16.0,
             ),
         ),
         (
             1.70,
-            on_it(
-                0.46, 0.08, 62.0, -44.0, (-0.27, 0.72, 0.44), (0.10, 0.86, 1.00), (0.9, 0.0), 4.0
+            in_it(
+                -0.06, 0.02, 52.0, (-40.0, 4.0), (-0.10, 0.82, 1.26), (0.34, 0.74, 1.16), 0.7, 2.0
             ),
         ),
         (
-            2.15,
-            on_it(0.26, 0.20, 46.0, -38.0, (-0.27, 0.72, 0.56), (0.10, 0.74, 1.16), (0.75, 0.9)),
+            2.12,
+            in_it(-0.16, 0.10, 34.0, (-30.0, 2.0), (-0.12, 0.60, 1.30), (0.20, 0.62, 1.24), 1.0),
         ),
-        (2.70, on_it(0.18, 0.26, 36.0, -30.0, (-0.27, 0.66, 0.68), (0.10, 0.66, 1.24), (0.9, 0.5))),
-    )
-
-
-def spent():
-    """On a stair against her who has him out of the water: he coughs, gasps, and lifts his eyes."""
-
-    def sunk(back, chin, aside, chest, brace=0.0):
-        return (
-            ("curl", "l", 12.0, 0.0),
-            ("curl", "r", 40.0, 0.0),
-            ("hips", (0.0, -0.05, -0.47)),
-            ("aim", "thigh_l", (0.30, 0.86, -0.30)),
-            ("aim", "calf_l", (0.05, 0.30, -1.0)),
-            ("aim", "foot_l", (0.3, 1.0, -0.50)),
-            ("aim", "thigh_r", (-0.20, 0.92, 0.12)),
-            ("aim", "calf_r", (-0.06, 0.02, -1.0)),
-            ("aim", "foot_r", (-0.2, 1.0, -0.40)),
-            ("lean", "pelvis", -back * 0.45),
-            *bent(-back * 0.55, 5.0, 3.0),
-            *headed(chin, 4.0, aside),
-            ("aim", "clavicle_l", (0.95, 0.02, 0.10 + chest)),
-            ("aim", "clavicle_r", (-0.95, 0.04, 0.06 + chest)),
-            ("hand", "l", (0.38, -0.02 + brace, 0.36), (0.75, -0.55, 0.0), (0.35, 0.90, -0.20)),
-            ("palm", "l", (0.0, 0.1, -1.0)),
-            ("hand", "r", (-0.06, 0.13, 0.86), (-0.75, 0.05, -0.65), (0.80, 0.15, 0.45)),
-            ("palm", "r", (0.1, -1.0, 0.1)),
-        )
-
-    return 3.4, (
-        (0.00, sunk(4.0, 22.0, 2.0, 0.16)),
-        (0.16, sunk(0.0, 30.0, 0.0, 0.04, 0.02)),
-        (0.46, sunk(17.0, -4.0, 8.0, 0.30)),
-        (0.86, sunk(13.0, 2.0, 12.0, 0.08)),
-        (1.22, sunk(19.0, -7.0, 13.0, 0.28)),
-        (1.62, sunk(15.0, -2.0, 13.0, 0.09)),
-        (2.05, sunk(18.0, -17.0, 9.0, 0.24)),
-        (2.55, sunk(15.0, -20.0, 7.0, 0.08)),
-        (3.00, sunk(17.0, -21.0, 7.0, 0.20)),
-        (3.40, sunk(15.0, -20.0, 7.0, 0.09)),
-    )
-
-
-def shelters():
-    """On the stair above him, him in her arms and her cheek to his hair; then she looks up too."""
-
-    def over(lean, chin, turn, aside, chest, tight=0.0):
-        return (
-            ("curl", "l", 16.0, 0.0),
-            ("curl", "r", 20.0, 0.0),
-            ("hips", (0.0, -0.05, -0.47)),
-            ("aim", "thigh_l", (0.46, 0.84, -0.06)),
-            ("aim", "calf_l", (0.02, 0.10, -1.0)),
-            ("aim", "foot_l", (0.4, 1.0, -0.45)),
-            ("aim", "thigh_r", (-0.46, 0.84, -0.06)),
-            ("aim", "calf_r", (-0.02, 0.10, -1.0)),
-            ("aim", "foot_r", (-0.4, 1.0, -0.45)),
-            ("lean", "pelvis", lean * 0.35),
-            *bent(lean * 0.65, turn * 0.4, aside * 0.35),
-            *headed(chin, turn * 0.6, aside),
-            ("aim", "clavicle_l", (0.80, 0.45, 0.06 + chest)),
-            ("aim", "clavicle_r", (-0.80, 0.45, 0.02 + chest)),
-            (
-                "hand",
-                "l",
-                (0.10, 0.40 - tight, 0.80 + tight),
-                (0.85, 0.05, -0.50),
-                (-0.80, 0.10, -0.55),
-            ),
-            ("palm", "l", (-0.1, -1.0, -0.1)),
-            (
-                "hand",
-                "r",
-                (-0.04, 0.42 - tight, 0.68 + tight),
-                (-0.80, 0.05, -0.60),
-                (0.90, 0.10, 0.10),
-            ),
-            ("palm", "r", (0.1, -1.0, 0.0)),
-        )
-
-    return 3.4, (
-        (0.00, over(17.0, 17.0, 6.0, -12.0, 0.10, 0.02)),
-        (0.40, over(20.0, 14.0, 7.0, -14.0, 0.02, 0.03)),
-        (0.85, over(16.0, 16.0, 7.0, -13.0, 0.14, 0.01)),
-        (1.30, over(18.0, 13.0, 6.0, -13.0, 0.03, 0.02)),
-        (1.62, over(17.0, 10.0, 5.0, -11.0, 0.05, 0.02)),
-        (1.95, over(11.0, -13.0, 0.0, -5.0, 0.18, 0.0)),
-        (2.40, over(9.0, -18.0, -2.0, -4.0, 0.08, 0.01)),
-        (2.90, over(10.0, -19.0, -2.0, -4.0, 0.15, 0.02)),
-        (3.40, over(11.0, -18.0, -1.0, -5.0, 0.05, 0.02)),
+        (
+            2.70,
+            in_it(-0.20, 0.14, 22.0, (-14.0, 0.0), (-0.12, 0.46, 1.26), (0.16, 0.48, 1.26), 1.0),
+        ),
     )
 
 
@@ -839,6 +810,155 @@ def bows():
     )
 
 
+def pitched():
+    """Running, thrown on his hands as the deck breaks behind him; up on a knee, and looks back at it."""
+
+    def legs(left, right):
+        """Each a thigh's way, a calf's and a foot's, out from the middle."""
+        return tuple(
+            ("aim", part + side, (out * way[0], *way[1:]))
+            for side, out, ways in (("l", 1.0, left), ("r", -1.0, right))
+            for part, way in zip(("thigh_", "calf_", "foot_"), ways)
+        )
+
+    strides = ((0.08, 0.75, -1.0), (0.03, -0.25, -1.0), (0.1, 1.0, -0.4))
+    pushes = ((0.08, -0.45, -1.0), (0.04, -0.95, -0.75), (0.1, 0.3, -1.0))
+    kneels = ((0.14, 0.12, -1.0), (0.04, -1.0, -0.12), (0.08, -0.75, -0.55))
+    trails = ((0.20, -0.42, -0.95), (0.08, -0.95, -0.40), (0.1, -0.2, -1.0))
+    planted = ((0.30, 1.0, -0.22), (0.05, -0.08, -1.0), (0.2, 1.0, -0.36))
+
+    def at(ahead, drop, trunk, head, left, right, *stood, open_=14.0):
+        lean, turn, tilt = trunk
+        return (
+            *fingers(open_),
+            ("hips", (0.0, ahead, -drop)),
+            *legs(*stood),
+            ("lean", "pelvis", 0.42 * lean),
+            *bent(0.58 * lean, turn, tilt),
+            *headed(*head),
+            ("aim", "clavicle_l", (0.75, 0.50, 0.05)),
+            ("aim", "clavicle_r", (-0.75, 0.50, 0.05)),
+            ("hand", "l", *left),
+            ("hand", "r", *right),
+        )
+
+    def deck(side, x, y):
+        """A palm flat on it, that elbow out."""
+        return ((side * x, y, 0.075), (side * 0.85, -0.35, 0.30), (side * 0.10, 0.95, 0.12))
+
+    knee = ((0.10, 0.60, 0.58), (-0.80, -0.30, -0.30), (0.45, 0.80, -0.35))
+
+    def air(side, x, y, z):
+        return ((side * x, y, z), (side * 0.80, -0.35, -0.45), (side * 0.10, 0.75, 0.65))
+
+    return 2.6, (
+        (
+            0.00,
+            at(
+                0.02,
+                0.06,
+                (12.0, 6.0, 0.0),
+                (-4.0, 0.0),
+                air(1, 0.30, 0.42, 1.18),
+                air(-1, 0.34, 0.20, 1.10),
+                strides,
+                pushes,
+            ),
+        ),
+        (
+            0.20,
+            at(
+                0.20,
+                0.20,
+                (44.0, -8.0, 4.0),
+                (-22.0, 0.0),
+                air(1, 0.34, 0.86, 0.92),
+                air(-1, 0.30, 0.92, 0.80),
+                strides,
+                trails,
+            ),
+        ),
+        (
+            0.44,
+            at(
+                0.36,
+                0.43,
+                (68.0, -4.0, 6.0),
+                (-14.0, 0.0),
+                deck(1, 0.30, 0.86),
+                deck(-1, 0.28, 0.80),
+                trails,
+                kneels,
+            ),
+        ),
+        (
+            0.66,
+            at(
+                0.40,
+                0.47,
+                (76.0, 4.0, 2.0),
+                (22.0, 4.0),
+                deck(1, 0.30, 0.86),
+                deck(-1, 0.28, 0.80),
+                kneels,
+                kneels,
+            ),
+        ),
+        (
+            0.95,
+            at(
+                0.36,
+                0.45,
+                (64.0, 14.0, 0.0),
+                (-10.0, 34.0),
+                deck(1, 0.30, 0.86),
+                deck(-1, 0.28, 0.80),
+                kneels,
+                kneels,
+            ),
+        ),
+        (
+            1.35,
+            at(
+                0.26,
+                0.42,
+                (34.0, 40.0, -6.0),
+                (-12.0, 58.0, 6.0),
+                air(1, 0.56, 0.20, 0.92),
+                knee,
+                planted,
+                kneels,
+            ),
+        ),
+        (
+            1.80,
+            at(
+                0.22,
+                0.42,
+                (24.0, 46.0, -8.0),
+                (-10.0, 60.0, 6.0),
+                air(1, 0.60, 0.04, 1.02),
+                knee,
+                planted,
+                kneels,
+            ),
+        ),
+        (
+            2.60,
+            at(
+                0.24,
+                0.41,
+                (28.0, 42.0, -6.0),
+                (-12.0, 58.0, 4.0),
+                air(1, 0.56, 0.12, 0.98),
+                knee,
+                planted,
+                kneels,
+            ),
+        ),
+    )
+
+
 def slips():
     """Torn off a rail, dropped on her front, and away feet first down a deck: clawing at its planks,
     reaching back up for who held her, then rolled off her front as it takes her. Laid to that deck."""
@@ -1104,10 +1224,9 @@ ACTS = {
     "Hails": hails,
     "Pins": pins,
     "Proud": proud,
-    "Hauls": hauls,
-    "Hauled": hauled,
-    "Spent": spent,
-    "Shelters": shelters,
+    "Weathers": weathers,
+    "Anchors": anchors,
+    "Towed": towed,
     "Embraced": embraced,
     "Embraces": embraces,
     "Bars": bars,
@@ -1117,6 +1236,7 @@ ACTS = {
     "Bereft": bereft,
     "Keeps": keeps,
     "Flinches": flinches,
+    "Pitched": pitched,
     "Slips": slips,
     "Orders": orders,
     "Beckons": beckons,

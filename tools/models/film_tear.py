@@ -218,6 +218,83 @@ def torn_end(name, at, toward, seed):
     return owner
 
 
+def tongue(draw, foot, out, across, down, wide, long, droops, thick=0.14):
+    """A deck's broken end: strips of it left at unlike lengths, sagging as they go."""
+    steps, cuts = 8, max(3, round(wide / 0.55))
+    left = [long * draw.uniform(0.35, 1.0) for _ in range(cuts + 1)]
+    rows = []
+    for step in range(-1, steps + 1):
+        share = max(step / steps, 0.0)
+        row = []
+        for k in range(cuts + 1):
+            run, falls = bent(left[k], droops, share)
+            run = -BEHIND if step < 0 else run
+            row.append(foot + out * run + across * (wide * k / cuts) + down * falls)
+        rows.append(row)
+    under = [[point + down * thick for point in row] for row in rows]
+    return loft([top + list(reversed(below)) for top, below in zip(rows, under)])
+
+
+def wreckage(name, at, toward, seed):
+    """The same break as it shows from off her: decks and walls metres out of the cut, and hanging."""
+    owner = part(name, at)
+    draw = random.Random(seed)
+    out, up, down = Vector((toward, 0.0, 0.0)), Vector((0.0, 0.0, 1.0)), Vector((0.0, 0.0, -1.0))
+    beside = Vector((0.0, 1.0, 0.0))
+    made = {"Iron": [], "White": [], "Plate": [], "Tread": []}
+
+    def sheet(finish, *told):
+        plate, lip = leaf(draw, *told, thick=0.05)
+        made[finish] += [plate, lip]
+
+    for way in (-1.0, 1.0):
+        away = Vector((0.0, way, 0.0))
+        for off, low, high in ((SIDE, FOOT, TOP), (HOUSE, TOP, ROOF)):
+            z = low
+            while z < high - 0.3:
+                wide = min(draw.uniform(0.9, 3.1), high - z)
+                if z < WHITE < z + wide:
+                    wide = WHITE - z if WHITE - z > 0.3 else wide
+                long = 0.4 + 5.4 * draw.random() ** 1.9
+                foot = Vector((0.0, way * off, z - 0.05))
+                finish = "Iron" if z + wide * 0.5 < WHITE else "White"
+                curls = draw.uniform(-0.15, 0.95)
+                sheet(finish, foot, out, up, away, wide + 0.1, long, curls)
+                z += wide
+    for deck in DECKS:
+        reach = HOUSE if deck > TOP else WIDE
+        y = -reach
+        while y < reach - 0.8:
+            wide = min(draw.uniform(1.3, 4.2), reach - y)
+            long, droops = 0.5 + 5.6 * draw.random() ** 1.5, draw.uniform(0.10, 1.05)
+            told = (Vector((0.0, y, deck - 0.03)), out, beside, down, wide, long, droops)
+            made["Tread" if deck in OPEN else "Plate"].append(tongue(draw, *told))
+            y += wide * draw.uniform(0.9, 1.2)
+        painted = "White" if deck > -1.0 else "Iron"
+        for _ in range(7):
+            # A cabin's wall or a passage's, that stood under it.
+            foot = Vector((0.0, draw.uniform(-reach, reach) * 0.97, deck - 2.62))
+            long, curls = 0.5 + 5.0 * draw.random() ** 1.6, draw.uniform(-0.45, 0.45)
+            sheet(painted, foot, out, up, beside, draw.uniform(1.6, 2.5), long, curls)
+        for _ in range(6):
+            foot = Vector((0.0, draw.uniform(-reach, reach) * 0.97, deck - 0.16))
+            long, curls = 1.0 + 6.0 * draw.random() ** 1.6, draw.uniform(-0.2, 0.95)
+            made[painted].append(beam(draw, foot, out, down, long, curls, wide=0.24, deep=0.42))
+        for _ in range(6):
+            y, falls = draw.uniform(-reach, reach), draw.uniform(1.5, 8.5)
+            swings = draw.uniform(0.2, 2.6) * toward
+            points = [
+                (-0.5 * toward, y, deck - 0.3),
+                (0.4 * toward, y, deck - 0.40),
+                (swings, y + draw.uniform(-0.4, 0.4), deck - 0.4 - falls * 0.45),
+                (swings * 0.8, y + draw.uniform(-0.6, 0.6), deck - 0.4 - falls),
+            ]
+            made["Iron"].append(tube(spline(points, 6), draw.choice((0.035, 0.05, 0.075)), 5))
+    for finish, pieces in made.items():
+        mesh(owner, finish, join(*pieces), 38.0)
+    return owner
+
+
 def broken_board(name, at, long, seed):
     """A deck board broken off at both its ends, on its middle; loose, for the air."""
     owner = part(name, at)
