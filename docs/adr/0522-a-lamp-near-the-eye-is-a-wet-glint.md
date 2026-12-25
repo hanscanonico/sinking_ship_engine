@@ -1,6 +1,6 @@
 # 0522 — A lamp near the eye is a wet glint
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); extended by 0529 (broken smaller)
 
 Summary: Within 1.6 m of the eye a lamp on rushing water is a tight shine (`NEAR_SHEEN` 0.2 in `clear.wgsl`), blending by 4 m into ADR 0435's wide sheen: close by, a ripple is many pixels, and the spread lamp lay on dark water as matt tan patches, like smoke or silt under it; 31 of 32 blind
 
