@@ -78,6 +78,7 @@ pub mod flood_spray;
 pub mod flood_stairs;
 pub mod flotsam;
 pub mod foot_floor;
+pub mod foot_hold;
 pub mod front_mask;
 pub mod froth_picture;
 pub mod funnel_dressing;

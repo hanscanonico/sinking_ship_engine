@@ -395,7 +395,7 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
             skeleton,
             bones,
             (on_her, back.transform_vector3(one.ahead)),
-            set.soles[hired.which],
+            (set.soles[hired.which], |ankles, _| ankles),
             floor,
             &mut pose,
             &mut globals,
