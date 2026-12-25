@@ -1,6 +1,6 @@
 # 0410 — Fast water is torn, not combed
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); revised by 0520 (beaten water too)
 
 Summary: Fast water's finest ripples near the eye are of drifting noise and not a sum of straight waves, which lined up as a comb (`torn_ripples` in `clear.wgsl`); its chop is shorter and stronger with crests drawn up and troughs flattened (`peaked`, `RAPID_*` in `ripples.wgsl`); looked steeply down on, cloudy water mirrors 0.85 less of the frame, where looks met or not from ripple to ripple were hard tan flakes; whoever is under it is seen steadier; 26 of 32 blind, in the Titanic's corridor
 

@@ -597,6 +597,8 @@ const FIELD_SOFTER: f32 = 0.6;
 const FINE_LENGTH: f32 = 0.17;
 const FINE_STEEP: f32 = 0.065;
 const TORN_STEEP: f32 = 0.3;
+// How beaten water is torn however slowly it runs: on straight waves its lamps lie in combs.
+const TORN_BEATEN: vec2<f32> = vec2<f32>(0.08, 0.3);
 const FINE_SOFTER: f32 = 0.75;
 // How far their crests wander, and over what, in their lengths: straight, glints lie in rows.
 const FINE_WANDERS: vec2<f32> = vec2<f32>(1.1, 1.7);
@@ -1361,7 +1363,7 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
         let shoals = own.holds * shoaling(i.uv1.y * RIPPLE_DEEP, distance(g.camera_pos.xyz, i.world));
         let deeply = own.holds * smoothstep(DEEP_FROM.x, DEEP_FROM.y, i.uv1.y * RIPPLE_DEEP);
         let steeply = finer * rough * FINE_STEEP * (0.25 + patches + (FAST_FINER + DEEP_FINER * deeply + SHOAL_FINER * shoals) * fast);
-        let torn = own.holds * fast;
+        let torn = own.holds * max(fast, smoothstep(TORN_BEATEN.x, TORN_BEATEN.y, i.uv.y));
         var fine = Ripples(vec2<f32>(0.0), 0.0);
         if (torn < 1.0) { fine = water_ripples(wandered(p, t, short), t, short, steeply, FINE_SOFTER, foot); }
         if (torn > 0.0) {
