@@ -18,6 +18,10 @@ const RIM: f32 = 36.0;
 // A ripple a few texels long is smoothed out rather than rung.
 const SMOOTHS: f32 = 0.06;
 const HIGHEST: f32 = 0.55;
+// White water heaped between these heights (m) is half air: it falls in on itself, this a second.
+const HEAP_LOW: f32 = 0.06;
+const HEAP_HIGH: f32 = 0.25;
+const HEAP_FALLS: f32 = 22.0;
 
 // Share of the sea's own chop her side throws back, and how deep in her it is driven (m).
 const THROWN_BACK: f32 = 0.75;
@@ -150,7 +154,8 @@ fn advance(
     let smoothed = speed + SMOOTHS * ((round.x - round.y) - speed);
 
     let edge = f32(min(min(p.x, p.y), min(WAKE_SIZE - 1 - p.x, WAKE_SIZE - 1 - p.y)));
-    let calms = CALMS + RIM_CALMS * (1.0 - smoothstep(0.0, RIM, edge));
+    let heaped = smoothstep(HEAP_LOW, HEAP_HIGH, here.x) * smoothstep(0.2, 0.7, foam_at(source));
+    let calms = CALMS + RIM_CALMS * (1.0 - smoothstep(0.0, RIM, edge)) + HEAP_FALLS * heaped;
     var h = here.x + smoothed * exp(-calms * dt) - GRAVITY / WAKE_TEXEL * dt * dt * rise;
     h *= exp(-0.5 * calms * dt);
 
