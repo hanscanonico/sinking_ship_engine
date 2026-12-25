@@ -291,6 +291,23 @@ fn a_stairs_rail_begins_where_her_data_rails_its_side() {
     assert_eq!(stair_fittings::unrailed(&layout, bare, true), 0.0);
 }
 
+/// The trawler's stores stair, by a wall: its well is open for a step at the head (ADR 0507).
+#[test]
+fn a_stairs_rail_ends_where_its_wells_railing_does() {
+    let layout = common::ship("trawler");
+    let stores = &layout.ramps[12];
+    let mut whole = 0;
+    for far in [false, true] {
+        assert!((stair_fittings::unrailed_head(&layout, stores, far) - 0.4).abs() < 0.01);
+        whole += layout
+            .ramps
+            .iter()
+            .filter(|ramp| stair_fittings::unrailed_head(&layout, ramp, far) == 0.0)
+            .count();
+    }
+    assert!(whole > 0, "the others are railed to their heads");
+}
+
 /// Cut off by the deck over it, a stair's short rail was a slab of panelling in the air (ADR 0412).
 #[test]
 fn a_side_rail_a_deck_cuts_off_is_a_rail_and_a_wall_over_a_stair_is_a_wall() {

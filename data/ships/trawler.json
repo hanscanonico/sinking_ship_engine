@@ -1858,13 +1858,13 @@
     {
       "class": "ShipRailing",
       "platform": 25,
-      "from": [9, -2],
+      "from": [9, -1.6],
       "to": [9, 0.65]
     },
     {
       "class": "ShipRailing",
       "platform": 26,
-      "from": [10.05, -2],
+      "from": [10.05, -1.6],
       "to": [10.05, 0.65]
     },
     {
