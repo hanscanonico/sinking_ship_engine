@@ -1,6 +1,6 @@
 # 0541 — Water is white up to a thin wall
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); extended by 0542 (foam goes on to the wall)
 
 Summary: Fast water whitens right up to a partition thinner than its column too: a wall was looked for at one place, 15 to 65 cm off, which from close by lay past a thin one, so its white stood off it as a stripe with bare dark water at the wall; the look goes there in steps of 10 cm (`WALLS_THIN` in `ripples.wgsl`); 27 of 32 blind
 

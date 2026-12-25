@@ -768,7 +768,7 @@ const ROLLS_WHITE: f32 = 0.85;
 const FILM_DEEP: vec3<f32> = vec3<f32>(0.012, 0.03, 0.12);
 const FILM_BENDS: f32 = 5.0;
 // Metres off a wall foam is frayed.
-const WALL_FRAYED: f32 = 0.16;
+const WALL_FRAYED: f32 = 0.04;
 // Metres of look before a wall over which rough water's own edge is torn, from what m/s and stir.
 const EDGE_TORN: f32 = 0.09;
 const EDGE_RUNS: vec2<f32> = vec2<f32>(0.7, 1.4);
