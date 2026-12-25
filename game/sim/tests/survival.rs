@@ -15,7 +15,7 @@ use sim::sim_event::EventKind;
 use sim::{MatchConfig, MatchSim, Vec3};
 
 /// Format-1 logs' hash, retaken at each change of her rules (ADR 0493 the last): none older plays.
-const DEFAULT_HASH: &str = "4007bff901f95c9590fef838a8ee6895f5c504fe66a309430e4faf10c3a69db1";
+const DEFAULT_HASH: &str = "eb403e46524e4b8134330b8dc520d50ee64a4c1311783fc7dbd350176fd83434";
 
 /// The same, with her sea and grid taken in (ADR 0057): what a log is held to now.
 const DEFAULT_HASH_WITH_SEA: &str =

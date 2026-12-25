@@ -165,7 +165,8 @@ pub fn dress(fittings: &mut Fittings) {
             }
             // Its rail begins where her data's holds a body (ADR 0295): none walks through a post.
             let first = END_POST.max(unrailed(layout, ramp, which == 1));
-            let railed = run - first - END_POST;
+            let last = END_POST.max(unrailed_head(layout, ramp, which == 1));
+            let railed = run - first - last;
             let posts = 2.max((railed / spacing).ceil() as i32 + 1);
             let inward = if which == 0 { across } else { -across };
             let edge_foot = corner + across * if which == 0 { 0.0 } else { wide };
@@ -346,6 +347,40 @@ pub fn unrailed(layout: &ShipLayout, ramp: &ShipRamp, far: bool) -> f32 {
         true => open.max(0.0) as f32,
         false => 0.0,
     }
+}
+
+/// Metres of a stair's run its well's railing may leave open at the head, to turn in by.
+pub const HEAD_OPEN_MOST: f64 = 0.5;
+
+/// Metres of a side's run from its head that its well's railing leaves open (ADR 0507).
+pub fn unrailed_head(layout: &ShipLayout, ramp: &ShipRamp, far: bool) -> f32 {
+    let along_x = ramp.axis == RampAxis::X;
+    let pick = |x: f64, y: f64| if along_x { (x, y) } else { (y, x) };
+    let (run_from, near) = pick(ramp.area.position.x, ramp.area.position.y);
+    let (run_to, other) = pick(ramp.area.end().x, ramp.area.end().y);
+    let side = if far { other } else { near };
+    let climbs = ramp.end_height > ramp.start_height;
+    let top = ramp.start_height.max(ramp.end_height);
+    for railing in &layout.railings {
+        let deck = &layout.platforms[railing.platform as usize];
+        let (from, from_side) = pick(railing.from.x, railing.from.y);
+        let (to, to_side) = pick(railing.to.x, railing.to.y);
+        let beside = |at: f64| (at - side).abs() <= RAIL_NEAR;
+        if (deck.height - top).abs() > 0.05 || !beside(from_side) || !beside(to_side) {
+            continue;
+        }
+
+        let open = if climbs {
+            run_to - from.max(to)
+        } else {
+            from.min(to) - run_from
+        };
+        if (0.0..=HEAD_OPEN_MOST).contains(&open) {
+            return open as f32;
+        }
+    }
+
+    0.0
 }
 
 /// Left out where her stairs are dressed (their handrail stands there); kitless, a `SideRail`.

@@ -3748,13 +3748,13 @@
       "class": "ShipRailing",
       "platform": 21,
       "from": [-17, -4.05],
-      "to": [-14.9, -4.05]
+      "to": [-15.3, -4.05]
     },
     {
       "class": "ShipRailing",
       "platform": 20,
       "from": [-17, -2.95],
-      "to": [-14.9, -2.95]
+      "to": [-15.3, -2.95]
     },
     {
       "class": "ShipRailing",
@@ -3766,13 +3766,13 @@
       "class": "ShipRailing",
       "platform": 20,
       "from": [-17, 2.95],
-      "to": [-14.9, 2.95]
+      "to": [-15.3, 2.95]
     },
     {
       "class": "ShipRailing",
       "platform": 23,
       "from": [-17, 4.05],
-      "to": [-14.9, 4.05]
+      "to": [-15.3, 4.05]
     },
     {
       "class": "ShipRailing",
