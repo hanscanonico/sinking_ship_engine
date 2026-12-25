@@ -1,6 +1,6 @@
 # 0322 — A burst is seen, felt and heard by how near it is
 
-Status: accepted (2026-12-22); extends 0311
+Status: accepted (2026-12-22); extends 0311; extended by 0544 (its faces wound one way)
 
 Summary: A burst is seen, felt and heard by how near it is: her own wall copied, bowed and torn (`burst_skin`), its water one thick body that runs out of the hole (`pour_body`), needles through its seams, planks that land; falls drawn after all water (`Flow::over`), which had painted them out; shake, pad and lens by distance (`Felt`), lamps that falter, seams that hiss, ears dulled close by
 
