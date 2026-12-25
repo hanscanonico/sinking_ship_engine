@@ -1043,6 +1043,19 @@ impl Crowd {
                     &mut globals,
                 );
             }
+            // Trailed behind it, its legs draw up under it at a wall.
+            if let Some(walls) = swum_by {
+                let kept = |ankle| ankle + walls.hold_limb(stand.feet, ankle, ANKLE_OFF);
+                plant_feet(
+                    &figure.skeleton,
+                    &self.bones[which],
+                    (on_her, on_her.transform_vector3(Vec3::Z)),
+                    (self.soles[which], |ankles: [Vec3; 2], _| ankles.map(kept)),
+                    |_| None,
+                    &mut blended,
+                    &mut globals,
+                );
+            }
             let mut arms = [Vec3::ZERO; 2];
             if let Some(walls) = walls.or(swum_by) {
                 arms = self.arms_held[seat];
@@ -3774,7 +3787,7 @@ pub(crate) mod tests {
 
     /// The steamer's side by her fore hold, 5 m off her middle, a body's radius from it.
     #[test]
-    fn a_swimmer_at_her_side_has_its_head_and_hands_this_side_of_it() {
+    fn a_swimmer_at_her_side_has_its_head_hands_and_feet_this_side_of_it() {
         let args = sim::match_args::MatchArgs::parse(&[
             "--ship=steamer".to_owned(),
             "--seed=1".to_owned(),
@@ -3795,15 +3808,15 @@ pub(crate) mod tests {
         let mut player = PlayerState::new(0);
         player.body = PlayerBody::Swimming;
         player.vel = sim::Vec3::new(0.0, 0.0, 2.0);
-        let past = |swims: bool| {
+        let past = |swims: bool, away: f32| {
             let mut crowd = Crowd::new(figures.clone(), 1, rules());
             let mut stands = row(1, 0);
             stands[0].entry = Arc::new(player.to_dict());
             stands[0].feet = Vec3::new(5.5, -4.85, -5.25);
-            stands[0].stands = Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
+            stands[0].stands = Quat::from_rotation_y(away * std::f32::consts::FRAC_PI_2);
             stands[0].sea = 1.45;
             stands[0].swims = swims;
-            let mut most = [0.0_f32; 2];
+            let mut most = [0.0_f32; 3];
             for _ in 0..120 {
                 crowd.pose_on(&stands, &[], None, 1.0 / 60.0, None, Some(&walls));
                 let marks = crowd.marks[0].unwrap();
@@ -3814,13 +3827,18 @@ pub(crate) mod tests {
                 };
                 most[0] = most[0].max(past(marks.crown()));
                 most[1] = most[1].max(past(marks.hands[0]).max(past(marks.hands[1])));
+                most[2] = most[2].max(past(marks.feet[0]).max(past(marks.feet[1])));
             }
             most
         };
-        let [crown, hands] = past(false);
+        let [crown, hands, _] = past(false, -1.0);
         assert!(crown > 0.1 && hands > 0.1, "in her side: {crown}, {hands}");
-        let [crown, hands] = past(true);
+        let [crown, hands, _] = past(true, -1.0);
         assert!(crown < 0.02 && hands < 0.02, "{crown}, {hands}");
+        let [_, _, trailed] = past(false, 1.0);
+        assert!(trailed > 0.1, "swum away from her, in her side: {trailed}");
+        let [_, _, feet] = past(true, 1.0);
+        assert!(feet < 0.02, "{feet}, of {trailed}");
     }
 
     /// The steamer's double bottom, as `sim/tests/eye_headroom.rs` crawls it.

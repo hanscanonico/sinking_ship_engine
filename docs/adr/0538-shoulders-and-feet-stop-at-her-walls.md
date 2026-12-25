@@ -1,6 +1,6 @@
 # 0538 — Shoulders and feet stop at her walls
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); extended by 0539 (a swimmer's too)
 
 Summary: A figure on its feet is moved whole until both shoulders are 3 cm off a wall, and an ankle's goal is kept 8 cm off one that is there at its knee too (`people::Walls::hold_foot`), so a foot kicked up behind bends its leg instead of going through; sills and steps hold no foot; drawn only
 
