@@ -1,6 +1,6 @@
 # 0502 — The film's wet hair hangs in hanks, and its clothes lie as worn
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); revised by 0527
 
 Summary: intro film's people: soaked hair parts, clings to brow and cheek and hangs in hanks off the neck and over the collar (`clinging`, `off_her_neck`, `OVER_BROW` in `film_hair.py`), and what lies on the neck goes with its skin (`LIES`); hair takes the sky's gloss strand by strand (`HAIR_ENV_TONES`); a painted fold's far side keeps a share of the light (`FOLDS_LOSE`); a muffler lies inside a coat's collar, a dress coat has its bow, open shirt and waistcoat, skin under cloth is sunk away, a lifebelt's strap holds down her collar (`held_off`, `HER_COLLAR`); a film's lamps bounce a share of their light (`Looks::bounce`); nostrils and mouths are thin skin
 

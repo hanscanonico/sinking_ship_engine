@@ -51,9 +51,9 @@ const RELIEF: f32 = 1.0;
 /// Metres about a hair's foot the skin is darkened, and how many feet leave none of it bare.
 const ROOTED: f32 = 0.005;
 const ROOTS_WHOLE: f32 = 42.0;
-/// What locks lie on: how much of it hides the skin; and each corner's feet, and how far about it.
+/// What locks lie on: how much of it hides skin, feet to its square metre, and how far about each.
 const SHEET_THERE: f32 = 0.2;
-const SHEET_ROOTS: f32 = 9.0;
+const SHEET_ROOTS: f32 = 140_000.0;
 const SHEET_ROOTED: f32 = 0.012;
 /// Of the hair's own colour, the skin's under it.
 const ROOTS_DARK: f32 = 0.55;
@@ -296,7 +296,7 @@ impl Roots {
             }
             // In the locks' own order: in a hash's, what they sum to would differ in its last bits.
             let mut feet: BTreeMap<i32, (f32, Vec3)> = BTreeMap::new();
-            for v in &part.vertices {
+            for (v, area) in part.vertices.iter().zip(areas(part)) {
                 let ([u, along], at) = (v.base.uv, Vec3::from(v.base.pos));
                 if along >= 0.0 {
                     let foot = feet.entry(u.floor() as i32).or_insert((along, at));
@@ -306,7 +306,7 @@ impl Roots {
                 } else if u.fract() > SHEET_THERE {
                     stands(Foot {
                         at,
-                        many: SHEET_ROOTS,
+                        many: SHEET_ROOTS * area,
                         rooted: SHEET_ROOTED,
                     });
                 }
@@ -334,6 +334,19 @@ impl Roots {
         }
         (many / ROOTS_WHOLE).min(1.0)
     }
+}
+
+/// Square metres: by corner, its share of the faces it is in.
+fn areas(part: &FigurePart) -> Vec<f32> {
+    let mut areas = vec![0.0; part.vertices.len()];
+    for face in part.indices.chunks_exact(3) {
+        let corners = [face[0], face[1], face[2]].map(|at| at as usize);
+        let [a, b, c] = corners.map(|at| Vec3::from(part.vertices[at].base.pos));
+        for at in corners {
+            areas[at] += (b - a).cross(c - a).length() / 6.0;
+        }
+    }
+    areas
 }
 
 /// Skin given its thinness and hair combed; how many parts were readied.
