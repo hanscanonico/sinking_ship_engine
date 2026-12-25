@@ -76,6 +76,20 @@ impl ShipLoaders {
         Ok(blocker)
     }
 
+    /// A box of her goods, told by its area and heights alone.
+    pub fn read_ship_stow(value: &JsonValue, where_: &str) -> Result<ShipBlocker, DataError> {
+        let mut reader = DataReader::new(value, "ShipStow", where_)?;
+        let stow = ShipBlocker {
+            area: reader.read_rect2("area")?,
+            bottom: reader.read_double("bottom")?,
+            top: reader.read_double("top")?,
+            fitted: true,
+            ..ShipBlocker::default()
+        };
+        reader.end()?;
+        Ok(stow)
+    }
+
     pub fn read_ship_railing(value: &JsonValue, where_: &str) -> Result<ShipRailing, DataError> {
         let mut reader = DataReader::new(value, "ShipRailing", where_)?;
         let railing = ShipRailing {
@@ -154,6 +168,10 @@ impl ShipLoaders {
         layout.bonus_spots = reader.read_list("bonus_spots", Self::read_ship_bonus_spot)?;
         if reader.has("lifts") {
             layout.lifts = reader.read_list("lifts", Self::read_ship_lift)?;
+        }
+
+        if reader.has("stows") {
+            layout.stows = reader.read_list("stows", Self::read_ship_stow)?;
         }
 
         layout.dressed = reader.read_bool("dressed")?;

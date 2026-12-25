@@ -51,6 +51,18 @@ pub fn crown_held(here: &Surfaces, pose: &ShipPose, feet: Vec3, crown: Vec3) -> 
     held_short(here, pose, feet, crown, CROWN_CLEARANCE) - crown
 }
 
+/// Metres round a body that her walls keep clear of.
+const CLEAR_ROUND: f64 = 0.38;
+
+/// The level move that keeps a joint of a body over `feet` this side of a wall, by `clearance`.
+pub fn limb_held(here: &Surfaces, pose: &ShipPose, feet: Vec3, limb: Vec3, clearance: f64) -> Vec3 {
+    let out = Vec3::new(feet.x, limb.y, feet.z).distance_to(limb);
+    if out + clearance < CLEAR_ROUND {
+        return Vec3::ZERO;
+    }
+    held_short(here, pose, feet, limb, clearance) - limb
+}
+
 fn held_short(here: &Surfaces, pose: &ShipPose, feet: Vec3, eye: Vec3, clearance: f64) -> Vec3 {
     let upright = Vec3::new(feet.x, eye.y, feet.z);
     let lean = upright.distance_to(eye);

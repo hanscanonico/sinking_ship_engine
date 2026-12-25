@@ -1,7 +1,7 @@
 //! A seat's eye ducked under what is low (ADR 0079) and clipped by her solids (ADR 0054).
 
 use crate::rect2::Rect2;
-use crate::ship_blocker::BlockerShape;
+use crate::ship_blocker::{BlockerShape, ShipBlocker};
 use crate::ship_layout::ShipLayout;
 use crate::ship_ramp::RampAxis;
 use crate::sim_math::SimMath;
@@ -72,7 +72,7 @@ impl Solid {
             Solid::Blocker(i) => named(
                 "blocker",
                 i,
-                layout.blockers.get(i).map_or("", |b| b.name.as_str()),
+                layout.stands(i).map_or("", |b| b.name.as_str()),
             ),
         }
     }
@@ -96,7 +96,7 @@ pub struct Clip {
 pub fn surface_name(layout: &ShipLayout, surface: i32) -> String {
     let platforms = layout.platforms.len() as i32;
     let ramps = layout.ramps.len() as i32;
-    let blockers = layout.blockers.len() as i32;
+    let blockers = layout.standing().count() as i32;
     if surface < 0 {
         format!("no surface ({surface})")
     } else if surface < platforms {
@@ -144,10 +144,16 @@ pub fn solids(layout: &ShipLayout) -> impl Iterator<Item = Solid> + use<'_> {
         .map(Solid::Platform)
         .chain((0..layout.ramps.len()).map(Solid::Ramp))
         .chain(
-            (0..layout.blockers.len())
-                .filter(|&i| layout.blockers[i].is_solid())
-                .map(Solid::Blocker),
+            layout
+                .standing()
+                .enumerate()
+                .filter(|(_, blocker)| blocker.is_solid())
+                .map(|(i, _)| Solid::Blocker(i)),
         )
+}
+
+fn standing(layout: &ShipLayout, index: usize) -> &ShipBlocker {
+    layout.stands(index).expect("one that stands in her")
 }
 
 /// A round blocker's is its square.
@@ -156,7 +162,7 @@ pub fn footprint(layout: &ShipLayout, solid: Solid) -> Rect2 {
         Solid::Platform(i) => layout.platforms[i].area,
         Solid::Ramp(i) => layout.ramps[i].area,
         Solid::Blocker(i) => {
-            let b = &layout.blockers[i];
+            let b = standing(layout, i);
             if b.shape == BlockerShape::Box {
                 b.area
             } else {
@@ -183,7 +189,7 @@ fn over(layout: &ShipLayout, solid: Solid, x: f64, z: f64, grow: f64) -> bool {
         Solid::Platform(i) => holds(layout.platforms[i].area.grow(grow), x, z),
         Solid::Ramp(i) => holds(layout.ramps[i].area.grow(grow), x, z),
         Solid::Blocker(i) => {
-            let blocker = &layout.blockers[i];
+            let blocker = standing(layout, i);
             match blocker.shape {
                 BlockerShape::Box => holds(blocker.area.grow(grow), x, z),
                 BlockerShape::Cylinder => {
@@ -196,7 +202,7 @@ fn over(layout: &ShipLayout, solid: Solid, x: f64, z: f64, grow: f64) -> bool {
 
 fn away(layout: &ShipLayout, solid: Solid, x: f64, z: f64) -> f64 {
     if let Solid::Blocker(i) = solid {
-        let blocker = &layout.blockers[i];
+        let blocker = standing(layout, i);
         if blocker.shape == BlockerShape::Cylinder {
             let from = Vec2::new(x, z).distance_to(blocker.centre);
             return SimMath::max(from - blocker.radius, 0.0);
@@ -232,7 +238,7 @@ fn drawn(
             (SimMath::min(a, b) - STAIR_DEPTH, SimMath::max(a, b))
         }
         Solid::Blocker(i) => {
-            let blocker = &layout.blockers[i];
+            let blocker = standing(layout, i);
             let top = SimMath::max(top_of(i, blocker.top), blocker.bottom);
             (blocker.bottom, top)
         }

@@ -8,7 +8,7 @@ use crate::maths::{lerp, smoothstep, Draws, GRAVITY};
 use crate::particles::{Drawn, Grain, ParticleSystem};
 use crate::sprites::{Sprite, SpriteLook};
 use crate::wet_bodies;
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Vec2, Vec3, Vec4};
 
 /// Metres from the eye to where it is looked for.
 const NEAR: f32 = 8.0;
@@ -39,12 +39,20 @@ const MOST: usize = 320;
 /// A flood's front over a dry floor tumbles: from what m/s, and before how deep a bank (m).
 const FRONT_RUNS: [f32; 2] = [0.5, 1.2];
 const FRONT_BANKS: [f32; 2] = [0.02, 0.06];
+/// Of its bank, how deep it runs over: whole, and none; of its speed, from what that is its own.
+const FRONT_OVER: [f32; 2] = [0.25, 0.65];
+const FRONT_OWN: f32 = 0.3;
 /// How much faster its edge goes than its water; its froth, clumps a second and rise (m/s).
 const FRONT_OUTRUNS: f32 = 1.8;
 const FRONT_FROTH: f32 = 0.3;
 const FRONT_CLUMPS: f32 = 16.0;
 const FRONT_RISES: f32 = 1.5;
 const FRONT_LEAST: f32 = 0.25;
+/// Metres its tongues run ahead of its bays.
+const FRONT_TONGUES: f32 = 0.26;
+/// Of its speed, what it slaps a wall it runs by with, and how hard: softer, it is gone first.
+const FRONT_SLAPS: f32 = 1.2;
+const FRONT_PILES: f32 = 1.0;
 
 /// Of the room left, what a step may fill: asked for more, every splash thins and none goes bare.
 const FILLS: f32 = 0.25;
@@ -167,10 +175,25 @@ fn crest(deck: &Deck, pool: &Pool, i: usize, j: usize) -> f32 {
     }
 }
 
-/// A front tumbles in places a pace apart, others as it runs on: even, it is a roll of snow.
-fn lobe(at: Vec3) -> f32 {
-    let wave = (5.3 * at.x + 2.1 * at.z).sin() * (4.7 * at.z - 1.9 * at.x + 0.8).sin();
-    lerp(FRONT_LEAST, 1.0, smoothstep(-0.2, 0.7, wave))
+/// Metres a front's edge runs on there: in tongues, each going on as it runs, or it is a hem.
+pub(crate) fn tongue(at: Vec2, flow: Vec2) -> f32 {
+    let ragged = |along: f32, across: f32| {
+        let wide = (8.1 * across + 1.5 * (0.9 * along).sin()).sin();
+        let some = (4.3 * across - 1.1 * along + 2.0).sin();
+        let small = (19.0 * across + 2.0 * (1.7 * along + 1.0).sin()).sin();
+        smoothstep(-0.9, 1.1, 0.6 * wide + 0.4 * some + 0.3 * small)
+    };
+    let share = flow.x * flow.x / flow.length_squared().max(1e-6);
+    FRONT_TONGUES * lerp(ragged(at.y, at.x + 5.0), ragged(at.x, at.y), share)
+}
+
+/// The speed a flow mostly runs at along her lattice (m/s), and its step from column to column.
+pub(crate) fn way([u, v]: [f32; 2]) -> (f32, (isize, isize)) {
+    if u.abs() > v.abs() {
+        (u, (u.signum() as isize, 0))
+    } else {
+        (v, (0, v.signum() as isize))
+    }
 }
 
 /// How hard a column tumbles as a flood's front: dry floor before it, a bank of water behind.
@@ -179,11 +202,7 @@ pub(crate) fn front(deck: &Deck, pool: &Pool, i: usize, j: usize) -> Option<f32>
     if u.abs().max(v.abs()) < FRONT_RUNS[0] {
         return None;
     }
-    let (along, step) = if u.abs() > v.abs() {
-        (u, (u.signum() as isize, 0))
-    } else {
-        (v, (0, v.signum() as isize))
-    };
+    let (along, step) = way([u, v]);
     let there = |k: isize| {
         let (i, j) = (
             i.checked_add_signed(k * step.0)?,
@@ -200,11 +219,24 @@ pub(crate) fn front(deck: &Deck, pool: &Pool, i: usize, j: usize) -> Option<f32>
     };
     let next = there(1).filter(|&c| runs_to(deck.at(i, j), c))?;
     let after = there(2).filter(|&c| runs_to(next, c));
-    let dry = pool.h[next] < SEEN || after.is_some_and(|c| pool.h[c] < SEEN);
     let bank = pool.h[there(-1)?];
+    // Two that meet would both end in a frame: a thin water not running with it is as good as dry.
+    let lies = |c: usize| {
+        let [u, v] = pool.flow(deck, c % deck.along, c / deck.along);
+        let on = u * step.0 as f32 + v * step.1 as f32;
+        if pool.h[c] < SEEN {
+            0.0
+        } else if on < FRONT_OWN * along.abs() {
+            pool.h[c] / bank.max(SEEN)
+        } else {
+            f32::INFINITY
+        }
+    };
+    let over = after.map_or(f32::INFINITY, lies).min(lies(next));
     let hard = smoothstep(FRONT_RUNS[0], FRONT_RUNS[1], along.abs())
-        * smoothstep(FRONT_BANKS[0], FRONT_BANKS[1], bank);
-    (dry && hard > 0.02).then_some(hard)
+        * smoothstep(FRONT_BANKS[0], FRONT_BANKS[1], bank)
+        * (1.0 - smoothstep(FRONT_OVER[0], FRONT_OVER[1], over));
+    (hard > 0.02).then_some(hard)
 }
 
 fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
@@ -249,14 +281,16 @@ fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
                     leads: false,
                 });
             }
-            if let Some(tumbles) = front(deck, pool, i, j) {
+            let leads = front(deck, pool, i, j);
+            if let Some(tumbles) = leads {
+                let runs = tongue(Vec2::new(level.x, level.z), Vec2::new(u, v));
                 found.push(Burst {
-                    at: level,
+                    at: level + flow.normalize_or_zero() * runs,
                     up,
                     // Its edge outruns its water, and what it throws goes with the edge.
                     way: flow * FRONT_OUTRUNS,
                     ridge: up.cross(flow).normalize_or(Vec3::X),
-                    hard: tumbles * beaten * lobe(level),
+                    hard: tumbles * beaten * lerp(FRONT_LEAST, 1.0, runs / FRONT_TONGUES),
                     froth: FRONT_FROTH
                         * smoothstep(WHITE[0], WHITE[1], pool.foam[c])
                         * smoothstep(WHITE_OFF[0], WHITE_OFF[1], level.distance(eye)).max(0.3),
@@ -284,20 +318,24 @@ fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {
             ];
             for (way, off, speed) in sides.into_iter().flatten() {
                 let by = flow - way * flow.dot(way);
-                let slaps = SLAPS * beaten * by.length();
+                // Shallow, a front still piles up on a wall: by its depth alone it is cut off there.
+                let piles = leads.unwrap_or(0.0);
+                let slaps = (SLAPS * beaten).max(FRONT_SLAPS * piles) * by.length();
                 let struck = speed.max(slaps);
-                let hard = smoothstep(STRIKES[0], STRIKES[1], struck) * deep;
+                let hard =
+                    smoothstep(STRIKES[0], STRIKES[1], struck) * deep.max(FRONT_PILES * piles);
                 if hard > 0.02 {
                     // Along her water's own level, which her list leans off her decks'.
                     let level_way = way - Vec3::Y * (up.dot(way) / up.y);
                     found.push(Burst {
                         at: level + level_way * (off.clamp(0.0, half) - 0.04),
                         up,
-                        way: by * (slaps / struck) - way * struck * 0.35,
+                        way: by * (slaps / struck).max(FRONT_OUTRUNS * piles) - way * struck * 0.35,
                         ridge: up.cross(way).normalize_or(Vec3::X),
                         hard,
-                        froth: lerp(SLAPS_WHITE * white, 1.0, (speed / struck).clamp(0.0, 1.0))
-                            * smoothstep(BLOWS[0], BLOWS[1], pool.h[c])
+                        froth: (lerp(SLAPS_WHITE * white, 1.0, (speed / struck).clamp(0.0, 1.0))
+                            * smoothstep(BLOWS[0], BLOWS[1], pool.h[c]))
+                        .max(SLAPS_WHITE * piles)
                             * smoothstep(WHITE_OFF[0], WHITE_OFF[1], level.distance(eye)),
                         struck: true,
                         leads: false,
@@ -727,8 +765,9 @@ pub(crate) mod tests {
         assert!(!at.is_empty());
         let edge = 6.0 * GRID as f32;
         assert!(
-            at.iter().all(|x| (edge - 0.5..edge).contains(x)),
-            "at its edge: {at:?}"
+            at.iter()
+                .all(|x| (edge - 0.5..edge + FRONT_TONGUES).contains(x)),
+            "at its edge, or its tongues': {at:?}"
         );
         for j in 0..SIDE {
             pool.east[deck.at(5, j)] = f32::INFINITY;
@@ -739,6 +778,46 @@ pub(crate) mod tests {
             creeping.h[deck.at(i, j)] = 0.0;
         }
         assert!(leads(&deck, &creeping).is_empty(), "it only creeps");
+    }
+
+    #[test]
+    fn a_front_runs_on_over_thin_water_that_comes_to_meet_it_and_not_into_deep() {
+        let tumbles = |deep: f32, u: f32| {
+            let (deck, mut pool) = room([1.5, 0.0]);
+            let bank = pool.h[deck.at(4, SIDE / 2)];
+            for (i, j) in (6..SIDE).flat_map(|i| (0..SIDE).map(move |j| (i, j))) {
+                pool.h[deck.at(i, j)] = deep * bank;
+                pool.u[deck.at(i, j)] = u;
+            }
+            front(&deck, &pool, 5, SIDE / 2).unwrap_or(0.0)
+        };
+        let dry = tumbles(0.0, 0.0);
+        assert!(dry > 0.5, "{dry}");
+        assert_eq!(tumbles(0.2, -0.9), dry, "it meets a film");
+        assert!(
+            (0.05..dry).contains(&tumbles(0.45, -0.9)),
+            "less as it deepens"
+        );
+        assert_eq!(tumbles(0.8, -0.9), 0.0, "as deep as it is");
+        assert_eq!(tumbles(0.2, 1.5), 0.0, "its own water before it");
+    }
+
+    #[test]
+    fn a_front_slaps_the_wall_it_runs_by_however_shallow() {
+        let slaps = |dry: bool| {
+            let (deck, mut pool) = room([1.5, 0.0]);
+            pool.h.fill(0.05);
+            pool.stir.fill(0.0);
+            let beyond = |at: usize| dry && at % SIDE > 5;
+            (0..SIDE * SIDE)
+                .filter(|&at| beyond(at))
+                .for_each(|at| pool.h[at] = 0.0);
+            let found = on_deck(&deck, &pool, Vec3::Y, EYE).into_iter();
+            let by = found.filter(|b| b.struck && b.ridge.z.abs() < 0.1 && b.at.x < 1.6);
+            by.map(|b| b.hard).fold(0.0, f32::max)
+        };
+        let (front, running) = (slaps(true), slaps(false));
+        assert!(front > 0.5 && front > 4.0 * running, "{front}, {running}");
     }
 
     #[test]

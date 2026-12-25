@@ -419,17 +419,20 @@ fn late_in_the_sinking_a_bot_presses_closer_to_the_water() {
         profile.late_margin_share = shares[index];
         profile.inboard_weight = 0.0;
         let mut sim = sims::sim(2, Some(sinking), None);
-        let target_at = Vec3::new(-3.2, 0.0, 1.0);
+        // As far down the deck as the shallows it wades reach.
+        let waded = WalkGraph::SHALLOW / ExactMath::sin(SimMath::deg_to_rad(trim));
+        let target_at = Vec3::new(-3.2 + waded, 0.0, 1.0);
         sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, 0.0), 0.0);
         let mut runner = BotMatch::new(sim, Arc::new(profile));
         nearest[index] = f64::INFINITY;
-        for _ in 0..5 * Ticks::RATE {
+        for _ in 0..9 * Ticks::RATE {
             sims::place(&mut runner.sim, 1, target_at, 0.0);
             runner.step();
 
-            // Metres up the deck from the sea.
-            let above = runner.sim.pose().world_height(runner.seat().pos)
-                / ExactMath::sin(SimMath::deg_to_rad(trim));
+            // Metres up the deck from where the sea is too deep to wade.
+            let above = waded
+                + (runner.sim.pose().world_height(runner.seat().pos)
+                    / ExactMath::sin(SimMath::deg_to_rad(trim)));
             nearest[index] = SimMath::min(nearest[index], above);
         }
     }

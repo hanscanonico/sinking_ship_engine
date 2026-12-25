@@ -366,6 +366,9 @@ impl BotBrain {
 
     const NO_KEEP: [i32; 0] = [];
 
+    /// A perch's m² a bot spars on: less, and every shove there would send somebody off it.
+    const SPAR_ROOM: f64 = 4.0;
+
     /// rng is the seat's own SeedStreams stream; bonus rules None without bonuses (C#: null).
     pub fn new(
         bot_seat: i32,
@@ -1337,7 +1340,7 @@ impl BotBrain {
         let my_surface = snap::int(me, "surface");
         self.roll_think();
         self.note_headway(&seen, me, my_pos, seen_tick);
-        let mut ground = self.read_ground(me, my_pos, my_surface, pose, seen_tick);
+        let mut ground = self.read_ground(&seen, me, my_pos, my_surface, pose, seen_tick);
         self.take_choices(&seen, me, &mut ground, pose);
         let mark = view.entry(self.target);
         let mark = mark.as_deref();
@@ -1409,8 +1412,52 @@ impl BotBrain {
         }
     }
 
+    /// Sparring, nobody is shoved off a small perch: a full one is left for the next highest.
+    fn with_room(
+        &self,
+        seen: &Snapshot,
+        me: &Snapshot,
+        found: &mut WalkSearch,
+        pose: &Arc<ShipPose>,
+        highest: i32,
+    ) -> i32 {
+        if self.pacing.spar == 0.0 || highest == WalkGraph::NONE {
+            return highest;
+        }
+
+        let my_zone = self.zone_of(Some(me));
+        let seats = snap::records(seen, "seats");
+        let mut full = Vec::new();
+        let mut perch = highest;
+        loop {
+            let room = self.walk_graph.borrow().zone_area(perch) / Self::SPAR_ROOM;
+            let ahead = seats
+                .iter()
+                .filter(|entry| {
+                    let seat = snap::int(entry, "seat");
+                    seat != self.seat
+                        && (my_zone != perch || seat < self.seat)
+                        && !snap::flag(entry, "out")
+                        && self.zone_of(Some(entry)) == perch
+                })
+                .count();
+            if (ahead as f64) < SimMath::max(room.floor(), 1.0) {
+                return perch;
+            }
+
+            full.push(perch);
+            let mut graph = self.walk_graph.borrow_mut();
+            perch = graph.highest_but(found, pose, &full);
+            let clear = self.rules.body_height * 2.0;
+            if perch == WalkGraph::NONE || graph.lowest_above_water(perch, pose) < clear {
+                return highest;
+            }
+        }
+    }
+
     fn read_ground(
         &mut self,
+        seen: &Snapshot,
         me: &Snapshot,
         my_pos: Vec3,
         my_surface: i32,
@@ -1427,7 +1474,8 @@ impl BotBrain {
             Some(again),
         );
         let under = self.footing.borrow().flooded_share(pose);
-        let highest = self.walk_graph.borrow_mut().highest_in(&mut found, pose);
+        let top = self.walk_graph.borrow_mut().highest_in(&mut found, pose);
+        let highest = self.with_room(seen, me, &mut found, pose, top);
 
         // As the ship founders, the highest ground now may be where the water comes fastest.
         let mut refuge = highest;
@@ -1435,7 +1483,11 @@ impl BotBrain {
             self.refuge = self
                 .refuges
                 .choose(&mut found, pose, seen_tick, self.refuge);
-            refuge = self.refuge;
+            refuge = if self.refuge == top {
+                highest
+            } else {
+                self.refuge
+            };
         }
 
         let my_zone = self.zone_of(Some(me));
@@ -2046,7 +2098,7 @@ impl BotBrain {
     }
 
     /// Seconds a body's radius from nowhere before it stands: a crate's pin is left sooner.
-    const HELD_S: f64 = 3.0;
+    const HELD_S: f64 = 1.0;
 
     /// Away from the low side within ride_margin_m; else, the deck swinging, a brace; else hunt.
     fn ride(
@@ -2057,8 +2109,8 @@ impl BotBrain {
         now_pos: Vec3,
         pose: &Arc<ShipPose>,
     ) {
-        let lurch = if pose.lurch_warning != 0.0 {
-            pose.lurch_warning
+        let lurch = if pose.lurch_soon != 0.0 {
+            pose.lurch_soon
         } else {
             pose.lurch
         };
@@ -2501,8 +2553,8 @@ impl BotBrain {
 
     /// The low side within ride_margin_m, or the deck swinging and stamina to brace with.
     fn rides(&self, me: &Snapshot, now_pos: Vec3, pose: &Arc<ShipPose>) -> bool {
-        let lurch = if pose.lurch_warning != 0.0 {
-            pose.lurch_warning
+        let lurch = if pose.lurch_soon != 0.0 {
+            pose.lurch_soon
         } else {
             pose.lurch
         };

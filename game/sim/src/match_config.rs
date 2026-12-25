@@ -956,6 +956,7 @@ describe_fields!(crate::ship_layout::ShipLayout {
     ",WhiteAbove=" => white_above,
 } newer: {
     ",Lifts=" => lifts,
+    ",Stows=" => stows,
 } unhashed: resource_name, torn);
 
 describe_fields!(crate::ship_lift::ShipLift {

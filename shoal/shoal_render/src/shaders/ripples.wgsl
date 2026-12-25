@@ -57,6 +57,8 @@ const RUBS_RUNS: vec2<f32> = vec2<f32>(0.2, 0.7);
 const RUBS_WIDE: vec2<f32> = vec2<f32>(0.15, 0.65);
 const RUBS_WHITE: f32 = 0.95;
 const RUBS_RIM: vec2<f32> = vec2<f32>(30.0, 140.0);
+// How deep (m) water climbs a wall and whitens along it: far shallower than it is rough by itself.
+const WALLS_DEEP: vec2<f32> = vec2<f32>(0.04, 0.16);
 
 // Share of a body's own way that heaps the water before it.
 const PUSHES: f32 = 0.24;
@@ -329,9 +331,11 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
 
     var made = 0.0;
     var climbed = 0.0;
-    if (rapid > 0.0) {
+    let at_walls = smoothstep(WALLS_DEEP.x, WALLS_DEEP.y, water.depth);
+    let strikes = smoothstep(RAPID_RUNS.x, RAPID_RUNS.y, speed) * at_walls;
+    if (strikes > 0.0) {
         // In tongues, white as they rise: level along a wall its edge is a pane's, and bare it is glass.
-        let climbs = rapid * by_a_wall(at, CLIMB_NEAR) * (2.0 * boiling(at / CLIMB_WIDE + 29.3, t * CLIMB_QUICK) - 1.0);
+        let climbs = strikes * by_a_wall(at, CLIMB_NEAR) * (2.0 * boiling(at / CLIMB_WIDE + 29.3, t * CLIMB_QUICK) - 1.0);
         s.x += dt * CLIMBS * climbs;
         climbed = CLIMB_WHITE * max(climbs, 0.0);
     }
@@ -367,7 +371,7 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     foam += max(front * rolls - foam, 0.0) * min(dt * FRONT_COMES, 1.0);
     foam += climbed * dt * max(CLIMB_MOST * smoothstep(0.15, 0.7, whitens.y) - foam, 0.0);
     // Past the field's rim no wall whitens: whole up to there, its white ends in a lump.
-    let rubs = smoothstep(RUBS_RUNS.x, RUBS_RUNS.y, speed) * smoothstep(RAPID_DEEP.x, RAPID_DEEP.y, water.depth) * smoothstep(RUBS_RIM.x, RUBS_RIM.y, off_rim(p));
+    let rubs = smoothstep(RUBS_RUNS.x, RUBS_RUNS.y, speed) * at_walls * smoothstep(RUBS_RIM.x, RUBS_RIM.y, off_rim(p));
     if (rubs > 0.0) {
         // Its swell hides the last 15 cm from the eye: froth no wider is not seen.
         let wide = mix(RUBS_WIDE.x, RUBS_WIDE.y, boiling(at / RUBS_WIDE.y + 5.3, t * 1.7));

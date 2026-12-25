@@ -258,7 +258,7 @@ impl Surfaces {
         let grid = grid.expect("a Surfaces is built on a grid's rules, or shares another's shape");
         let platforms = layout.platforms.clone();
         let ramps = layout.ramps.clone();
-        let blockers = layout.blockers.clone();
+        let blockers: Vec<ShipBlocker> = layout.standing().cloned().collect();
         let railings = layout.railings.clone();
         let mut platform_rails = vec![Vec::new(); platforms.len()];
         let mut rail_normals = Vec::with_capacity(railings.len());
@@ -673,6 +673,15 @@ impl Surfaces {
 
     /// Lowest underside more than `clearance` over the feet; anything nearer is underfoot.
     pub fn ceiling(&self, ship_point: Vec3, clearance: f64) -> f64 {
+        self.lowest_over(ship_point, clearance, 0.0)
+    }
+
+    /// Ours: as `ceiling`, a deck's planks and beams under it as deep as they are drawn (ADR 0495).
+    pub fn planked_ceiling(&self, ship_point: Vec3, clearance: f64) -> f64 {
+        self.lowest_over(ship_point, clearance, self.layout.deck_thickness)
+    }
+
+    fn lowest_over(&self, ship_point: Vec3, clearance: f64, planks: f64) -> f64 {
         let mut lowest = self.lifts.roof_over(ship_point);
         let near = self.at(ship_point, ship_point.y + clearance, f64::INFINITY);
         for &surface in near.iter() {
@@ -680,7 +689,10 @@ impl Surfaces {
                 continue;
             }
 
-            let underside = self.underside(surface, ship_point, 0.0);
+            let mut underside = self.underside(surface, ship_point, 0.0);
+            if surface < self.first_ramp {
+                underside -= planks;
+            }
             if underside > ship_point.y + clearance {
                 lowest = SimMath::min(lowest, underside);
             }

@@ -339,8 +339,8 @@ impl Roots {
 /// Square metres: by corner, its share of the faces it is in.
 fn areas(part: &FigurePart) -> Vec<f32> {
     let mut areas = vec![0.0; part.vertices.len()];
-    for face in part.indices.chunks_exact(3) {
-        let corners = [face[0], face[1], face[2]].map(|at| at as usize);
+    for face in part.indices.as_chunks::<3>().0 {
+        let corners = face.map(|at| at as usize);
         let [a, b, c] = corners.map(|at| Vec3::from(part.vertices[at].base.pos));
         for at in corners {
             areas[at] += (b - a).cross(c - a).length() / 6.0;

@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-25)
 
-Summary: intro film's sea and ice, sixth round: a simulated sea's froth is torn in the picture's own measure past a few millimetres a pixel (`TATTERS_*` in `clear.wgsl`), its lumps as fine as a water's `froths_least`; what lies in a filmed night sea is lost within half a metre (`FILMED_VEIL`), and a look in its mirror goes on past what is near the lens and round an arm (`past_the_near` in `ocean.wgsl`); a film's key glints as wide as its screen (`pbr.wgsl`); the iceberg is lit from the lens's side by a wide cold key over a low blue fill, her stern from astern, with next to no mist beside her
+Summary: intro film's sea and ice, sixth round: a simulated sea's froth is torn in the picture's own measure past a few millimetres a pixel (`TATTERS_*` in `clear.wgsl`), its lumps as fine as a water's `froths_least`; what lies in a filmed night sea is lost within half a metre (`FILMED_VEIL`), and a look in its mirror goes on past what is near the lens and round an arm (`past_a_head` in `ocean.wgsl`); a film's key glints as wide as its screen (`pbr.wgsl`); the iceberg is lit from the lens's side by a wide cold key over a low blue fill, her stern from astern, with next to no mist beside her
 
 Changes: revises 0508 (how ice and her dark hull are lit), revises 0505 (the froth of a sea seen from afar), extends 0420 (the sea's mirror)
 

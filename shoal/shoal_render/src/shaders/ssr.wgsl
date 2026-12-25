@@ -37,7 +37,9 @@ fn fs_ssr(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
         return vec4<f32>(0.0);
     }
     let origin = vec3<f32>(uv, d);
-    let hit = ss_trace(origin, end.xyz - origin, 0, u32(ss.steps.x), 1e30);
+    let dir = end.xyz - origin;
+    let steps = u32(ss.steps.x);
+    let hit = past_the_near(dir, ss_trace(origin, dir, 0, steps, 1e30), steps);
     if (hit.w < 0.5) {
         return vec4<f32>(0.0);
     }

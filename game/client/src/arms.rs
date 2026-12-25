@@ -35,6 +35,7 @@ pub struct Own<'a> {
     pub deck_up: Vec3,
     pub wall: Option<first_person_arms::Wall>,
     pub edge: Option<f32>,
+    pub ring: Option<first_person_arms::HeldRing>,
     pub camera: &'a Camera,
     /// A material for each part of its figure.
     pub dress: &'a [MaterialHandle],
@@ -381,6 +382,7 @@ impl Arms {
         self.arms.feel_deck(own.deck_up);
         self.arms.feel_wall(own.wall);
         self.arms.feel_edge(own.edge);
+        self.arms.feel_ring(own.ring);
         let frame = self.arms.show(
             own.seat as i32,
             own.then,

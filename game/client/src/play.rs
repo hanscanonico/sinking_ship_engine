@@ -563,6 +563,26 @@ impl Play {
         self.light_sky(nudge * 10.0 * dt as f32);
     }
 
+    /// Whoever swims in the open rides the swell: its figure, its eye and the ring it holds.
+    pub(crate) fn bear(&mut self, r: &Renderer, clock: f32, dt: f32) {
+        let (Some(game), Some(people)) = (&self.view.game, &mut self.her.people) else {
+            return;
+        };
+        let between = Between {
+            then: &game.then,
+            now: &game.now,
+            alpha: self.view.alpha,
+        };
+        people.bear(between, r.ocean.as_ref(), clock, dt);
+        if let Some(borne) = self.view.eyes().and_then(|seat| people.borne().get(seat)) {
+            self.camera.position.y += borne;
+        }
+        if let Some(view) = &mut self.her.sinking {
+            view.show.scene.borne.clear();
+            view.show.scene.borne.extend_from_slice(people.borne());
+        }
+    }
+
     /// Over the open sea's waves, but free within her hull's dry boxes (ADR 0100).
     fn keep_over_sea(&mut self, r: &Renderer, time: f32, dt: f32) {
         let Some(ocean) = &r.ocean else {
@@ -936,6 +956,7 @@ impl Game for Play {
         // The sea's time set before what floats on it is placed: a film's boats, the wreckage.
         let time = self.counted.drawn(ctx.time);
         ctx.renderer.time = time;
+        self.bear(ctx.renderer, time, dt as f32);
         self.film_eye(ctx.renderer);
         let left_out = self.film_leaves_out();
         let now = self.view.game.as_ref().map(|game| &game.now);

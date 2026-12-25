@@ -20,7 +20,7 @@ fittings EngineGratings placements 77 quads 0 signs 0 panes 0 309bc65404eff708
 fittings FurnitureFittings placements 3656 quads 0 signs 0 panes 0 c8272c16f79f4c0e
 fittings GearFittings placements 79 quads 0 signs 0 panes 0 0ae6294250808680
 fittings GrandStair placements 83 quads 0 signs 0 panes 0 b0fde25fff8e2073
-fittings HoldDressing placements 2036 quads 0 signs 0 panes 0 950b47da3ea5f181
+fittings HoldDressing placements 1823 quads 0 signs 0 panes 0 8930326d25068315
 fittings HoldFittings placements 1853 quads 0 signs 0 panes 0 494aab0607ce356f
 fittings HouseDressing placements 835 quads 26 signs 0 panes 0 e55c93dcd19bf80b
 fittings HullGear placements 35 quads 0 signs 0 panes 0 621c3289074d84e0
@@ -35,7 +35,7 @@ fittings RigFittings placements 484 quads 0 signs 0 panes 0 4648927bc0146543
 fittings RoomDressing placements 1115 quads 0 signs 0 panes 0 e331f579665ab996
 fittings ServiceFittings placements 981 quads 0 signs 0 panes 0 8997e6c86b286865
 fittings SillFittings placements 20 quads 0 signs 0 panes 0 fa9c731b27addfcd
-fittings StairFittings placements 5403 quads 0 signs 0 panes 0 a4a41a2beefd9f45
+fittings StairFittings placements 5402 quads 0 signs 0 panes 0 84abea52e3fde3c8
 fittings SteamLines placements 463 quads 0 signs 0 panes 0 6d7f2d510876dea2
 fittings TitanicFittings placements 139 quads 0 signs 0 panes 0 db8d18e28574d332
 fittings VentFittings placements 11 quads 0 signs 0 panes 0 717dc733d7bf80b4

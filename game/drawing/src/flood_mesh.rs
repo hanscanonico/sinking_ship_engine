@@ -20,6 +20,8 @@ const SLOPE_MOST: f32 = 0.8;
 /// Times a face is evened with those beside it, and the share of its depth it may move by.
 const RAMP_PASSES: usize = 3;
 const RAMP_SHARE: f32 = 0.65;
+/// Columns before a front that are pushed on with it: fewer, it folds over its own foot.
+const PUSHED: isize = 3;
 
 /// Cuts a side of a column near the eye; metres to where they are whole, and where they end.
 const FINE: usize = 4;
@@ -61,6 +63,8 @@ pub struct FloodMesher {
     /// By deck, column and side (low x, high x, low z, high z): what stands past an open passage.
     beyond: Vec<([usize; 3], Beyond)>,
     laying: usize,
+    /// The way a front is pushed on over each column, 0 to 1 long.
+    pushed: Vec<Vec2>,
 }
 
 #[derive(Default)]
@@ -176,7 +180,9 @@ impl FloodMesher {
         runs: bool,
         out: &mut FloodMesh,
     ) {
+        let first = out.vertices.len();
         self.lay(deck, pool, up, eye, out);
+        self.run_on(deck, pool, up, &mut out.vertices[first..]);
         if runs {
             let seen = Vec3::new(eye.x as f32, eye.y as f32, eye.z as f32);
             let stands = |x: f32, z: f32| {
@@ -212,9 +218,97 @@ impl FloodMesher {
                 let c = j * nx + i;
                 if pool.h[c] >= SEEN {
                     if let Some(tumbles) = flood_spray::front(deck, pool, i, j) {
-                        self.broken[c][1] = 1.0 + tumbles;
+                        let (di, dj) = flood_spray::way(self.flow[c]).1;
+                        let leads = c.wrapping_add_signed(dj * nx as isize + di);
+                        // The thin slow column that leads it is as much its front, or it ends bare.
+                        for at in [c, leads] {
+                            if pool.h[at] >= SEEN {
+                                self.broken[at][1] = self.broken[at][1].max(1.0 + tumbles);
+                            }
+                        }
                     }
                 }
+            }
+        }
+    }
+
+    /// A flood's front runs on in tongues: pushed by place alone, its mesh neither parts nor folds.
+    fn run_on(&mut self, deck: &Deck, pool: &Pool, up: Vec3, laid: &mut [DrawVertex]) {
+        let (from, to) = pool.window;
+        let (nx, nz) = (deck.along, deck.wide);
+        self.pushed.clear();
+        self.pushed.resize(nx * nz, Vec2::ZERO);
+        let mut about: Option<[Vec2; 2]> = None;
+        for j in 0..nz {
+            for i in from..to {
+                let c = j * nx + i;
+                let marked = self.broken[c][1] > 1.0;
+                if !marked || flood_spray::front(deck, pool, i, j).is_none() {
+                    continue;
+                }
+                let flow = Vec2::from(self.flow[c]);
+                let (di, dj) = flood_spray::way(self.flow[c]).1;
+                let sills = if dj == 0 { &pool.east } else { &pool.south };
+                let level = pool.bed[c] + pool.h[c];
+                let ahead = (1..=PUSHED).map_while(|k| {
+                    let at = i.checked_add_signed(k * di)?;
+                    let over = j.checked_add_signed(k * dj)?;
+                    (at < nx && over < nz).then_some(over * nx + at)
+                });
+                let mut last = c;
+                let mut open = 0;
+                for at in ahead {
+                    if !pool.bed[at].is_finite() || sills[last.min(at)] >= level {
+                        break;
+                    }
+                    (last, open) = (at, open + 1);
+                }
+                let step = dj * nx as isize + di;
+                for k in 0..=open {
+                    // Less and less up to a wall, and none at it: some are thinner than a tongue is long.
+                    let share = if open == PUSHED { open } else { open - k };
+                    let push = flow.normalize_or_zero() * (share as f32 / PUSHED as f32);
+                    let at = &mut self.pushed[c.wrapping_add_signed(k * step)];
+                    if push.length_squared() > at.length_squared() {
+                        *at = push;
+                    }
+                }
+                let here = Vec2::new(i as f32, j as f32);
+                let ends = here + Vec2::new(di as f32, dj as f32) * open as f32;
+                let [low, high] = about.unwrap_or([here; 2]);
+                about = Some([low.min(here).min(ends), high.max(here).max(ends)]);
+            }
+        }
+        let Some([low, high]) = about else {
+            return;
+        };
+        let (low, high) = (low - Vec2::ONE, high + Vec2::splat(2.0));
+        let column = |i: isize, j: isize| {
+            let on = (0..nx as isize).contains(&i) && (0..nz as isize).contains(&j);
+            if on {
+                self.pushed[j as usize * nx + i as usize]
+            } else {
+                Vec2::ZERO
+            }
+        };
+        let corner = |i: isize, j: isize| {
+            (column(i, j) + column(i - 1, j) + column(i, j - 1) + column(i - 1, j - 1)) * 0.25
+        };
+        for vertex in laid {
+            let [x, _, z] = vertex.pos;
+            let (at_x, at_z) = (x / DX - deck.low[0] as f32, z / DX - deck.low[1] as f32);
+            if at_x < low.x || at_x > high.x || at_z < low.y || at_z > high.y {
+                continue;
+            }
+            let (i, j) = (at_x.floor() as isize, at_z.floor() as isize);
+            let (u, v) = (at_x - i as f32, at_z - j as f32);
+            let push = corner(i, j).lerp(corner(i + 1, j), u);
+            let push = push.lerp(corner(i, j + 1).lerp(corner(i + 1, j + 1), u), v);
+            if push != Vec2::ZERO {
+                let by = push * flood_spray::tongue(Vec2::new(x, z), push);
+                vertex.pos[0] += by.x;
+                vertex.pos[1] -= (up.x * by.x + up.z * by.y) / up.y;
+                vertex.pos[2] += by.y;
             }
         }
     }
@@ -1296,6 +1390,75 @@ mod tests {
         assert!(!at.is_empty() && at.iter().all(|i| (4..=5).contains(i)));
         pool.u.fill(0.2);
         assert!(marked(&deck, &pool).is_empty(), "it only creeps");
+    }
+
+    #[test]
+    fn the_slow_column_that_leads_a_front_is_as_much_its_front() {
+        use crate::flood_spray::tests::{room, SIDE};
+        let (deck, mut pool) = room([1.5, 0.0]);
+        for at in 0..SIDE * SIDE {
+            match at % SIDE {
+                4 => pool.u[at] = 0.6,
+                5 => (pool.h[at], pool.u[at]) = (0.01, 0.0),
+                6.. => pool.h[at] = 0.0,
+                _ => {}
+            }
+        }
+        let (row, eye) = (SIDE * (SIDE / 2), sim::vec3::Vec3::new(1.5, 1.6, 1.5));
+        assert!(flood_spray::front(&deck, &pool, 5, SIDE / 2).is_none());
+        let mut mesher = FloodMesher::default();
+        mesher.stand(&deck, &pool, Vec3::Y, eye);
+        let [behind, leads] = [4, 5].map(|i| mesher.broken[row + i][1]);
+        assert!(behind > 1.0 && leads == behind, "{behind} then {leads}");
+        assert!(mesher.broken[row + 6][1] <= 1.0, "a dry floor is none");
+    }
+
+    fn laid_and_run_on(leads: usize) -> [FloodMesh; 2] {
+        use crate::flood_spray::tests::{room, SIDE};
+        let (mut deck, mut pool) = room([1.5, 0.0]);
+        deck.ribs = vec![[9.0; 2]; (SIDE + 1) * crate::flood_plan::RIBS];
+        for at in (0..SIDE * SIDE).filter(|at| at % SIDE > leads) {
+            pool.h[at] = 0.0;
+        }
+        let eye = sim::vec3::Vec3::new(1.5, 1.6, 1.5);
+        let mut mesher = FloodMesher::default();
+        mesher.stand(&deck, &pool, Vec3::Y, eye);
+        let mut still = FloodMesh::default();
+        mesher.lay(&deck, &pool, Vec3::Y, eye, &mut still);
+        let mut runs = still.clone();
+        mesher.run_on(&deck, &pool, Vec3::Y, &mut runs.vertices);
+        [still, runs]
+    }
+
+    #[test]
+    fn a_front_runs_on_in_tongues_that_do_not_fold() {
+        let [still, runs] = laid_and_run_on(4);
+        let pairs = still.vertices.iter().zip(&runs.vertices);
+        let on: Vec<f32> = pairs.map(|(a, b)| b.pos[0] - a.pos[0]).collect();
+        let most = on.iter().copied().fold(0.0, f32::max);
+        assert!((0.1..0.3).contains(&most), "{most}");
+        assert!(on.iter().all(|&by| by >= 0.0), "none is pulled back");
+        let faces = |mesh: &FloodMesh| -> Vec<f32> {
+            let at = |k: u32| Vec3::from(mesh.vertices[k as usize].pos);
+            let face = |of: &[u32]| (at(of[1]) - at(of[0])).cross(at(of[2]) - at(of[0])).y;
+            mesh.indices.chunks(3).map(face).collect()
+        };
+        for (was, is) in faces(&still).into_iter().zip(faces(&runs)) {
+            assert!(was < 1e-6 || is > 0.0, "a face of {was} is {is}");
+        }
+    }
+
+    #[test]
+    fn a_front_does_not_run_on_through_the_wall_before_it() {
+        use crate::flood_spray::tests::SIDE;
+        let wall = (SIDE - 1) as f32 * GRID as f32;
+        for leads in 2..SIDE - 1 {
+            let [still, runs] = laid_and_run_on(leads);
+            for (was, is) in still.vertices.iter().zip(&runs.vertices) {
+                let through = is.pos[0] > wall + 0.02 && is.pos[0] > was.pos[0] + 1e-4;
+                assert!(!through, "led by {leads}: {} to {}", was.pos[0], is.pos[0]);
+            }
+        }
     }
 
     #[test]

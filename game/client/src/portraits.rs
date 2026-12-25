@@ -38,7 +38,9 @@ impl Portraits {
                 inside: false,
                 up: Vec3::Y,
                 held: false,
+                swims: false,
                 own: false,
+                ring: None,
             })
             .collect();
         self.people.show_standing(r, &stands, wet);

@@ -159,7 +159,7 @@ impl Faces {
 
         // Rolled over, a lift's shaft is an empty one: its car stands wherever her power left it.
         let cars = layout.cars();
-        for (index, blocker) in layout.blockers.iter().enumerate() {
+        for (index, blocker) in layout.standing().enumerate() {
             if !blocker.is_solid() || cars.contains(&index) {
                 continue;
             }
@@ -279,6 +279,7 @@ impl Faces {
         made.collapsing = pose.collapsing.clone();
         made.broken_railings = pose.broken_railings.clone();
         made.lurch_warning = pose.lurch_warning;
+        made.lurch_soon = pose.lurch_soon;
         made.lurch = pose.lurch;
         Arc::new(made)
     }

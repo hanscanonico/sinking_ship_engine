@@ -149,7 +149,7 @@ fn a_bot_put_off_its_route_searches_a_fresh_one() {
 #[test]
 fn a_bot_trapped_below_deck_wades_out() {
     let layout = deck::layout("steamer");
-    let settled = sinking::scenario_of(&[[0.0, 1.04, -2.0, 0.0]], 0.0);
+    let settled = sinking::scenario_of(&[[0.0, 1.55, -5.0, 0.0]], 0.0);
     let mut sim = sims::sim(2, Some(settled), Some(layout.clone()));
     sims::place(&mut sim, 0, Vec3::new(3.5, -2.6, 2.4), 0.0);
     sims::place(&mut sim, 1, Vec3::new(-2.5, 4.7, 0.0), 0.0);

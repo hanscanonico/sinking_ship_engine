@@ -1,6 +1,6 @@
 # 0413 — Churned water glints in broken bits
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); extended by 0494 (foam shines)
 
 Summary: What churned water mirrors at a low look is parted into small bright bits and dull between, which run with it and average the same light (`broken_glints` in `clear.wgsl`), where ADR 0411 left it smeared; past 9 to 15 m it mirrors whole again, so the corridor's far end is as pale as before 0411; 26 of 32 blind, in the Titanic's corridor
 

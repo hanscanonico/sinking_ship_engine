@@ -1,6 +1,6 @@
 # 0462 — Foam is lit by the waves it rides
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); extended by 0494 (foam shines)
 
 Summary: Her indoor water's foam was lit by the mesh's face alone, so a torrent's white lay as one even sheet over waves that are only in the ripples' field; its white is now shaded by the normal of those waves (`Face.wave`, no wrinkles in it) against a light ahead of the eye, aside and overhead (`FORM_AHEAD`, `FORM_ASIDE`), from half to one and a half (`FORM_LIT`), raised by `FORM_GAIN` to stay as bright on the whole; 24 of 32 blind
 

@@ -90,12 +90,11 @@ const SEA_IOR: f32 = 1.333;
 // The bent view is followed this far under the face, metres.
 const BEND_REACH: f32 = 3.0;
 const MIRROR_STEPS: u32 = 48u;
-// What stands nearer than this share of its way a film's look goes on past, a share a step.
-const NEAR_BEFORE: f32 = 0.85;
-const NEAR_STEP: f32 = 0.004;
-const NEAR_STEPS: i32 = 48;
-const NEAR_ROUNDS: i32 = 4;
-const NEAR_ASIDE: f32 = 0.003;
+// A film's look goes on past a head before it, by such shares of the screen: up, then aside.
+const HEAD_STEP: f32 = 0.004;
+const HEAD_STEPS: i32 = 48;
+const HEAD_ROUNDS: i32 = 4;
+const HEAD_ASIDE: f32 = 0.003;
 // How thick a thing under 5 m from the eye is taken for, a share of that: a flower, not a pillar.
 const MIRROR_CLOSE: f32 = 0.06;
 // Share of the slopes lost to the pixel that its one mirrored ray is thrown by; a film throws more.
@@ -381,7 +380,7 @@ fn screen_mirrored(p: vec3<f32>, r: vec3<f32>, dist: f32, lost: f32) -> vec4<f32
     if (start.w < 0.5 || to.w < 0.5) { return vec4<f32>(0.0); }
     let filmed = air.eye.w > 0.5;
     var hit = ss_trace(start.xyz, to.xyz - start.xyz, 0, MIRROR_STEPS, 1e30);
-    if (filmed) { hit = past_the_near(hit, to.xyz - start.xyz); }
+    if (filmed) { hit = past_a_head(hit, to.xyz - start.xyz); }
     // Drawn out up and down as the lost slopes smear it.
     let step = clamp(0.05 * sqrt(lost), 1.5 * g.screen.w, 0.02);
     if (hit.w < 0.5) {
@@ -399,20 +398,20 @@ fn screen_mirrored(p: vec3<f32>, r: vec3<f32>, dist: f32, lost: f32) -> vec4<f32
 }
 
 // A look that ends in mid-picture, behind a head in a boat or out of steps beside it, goes on.
-fn past_the_near(first: vec4<f32>, dir: vec3<f32>) -> vec4<f32> {
+fn past_a_head(first: vec4<f32>, dir: vec3<f32>) -> vec4<f32> {
     var hit = first;
-    let step = NEAR_STEP / max(length(dir.xy), 1e-6);
-    for (var round = 0; round < NEAR_ROUNDS; round = round + 1) {
+    let step = HEAD_STEP / max(length(dir.xy), 1e-6);
+    for (var round = 0; round < HEAD_ROUNDS; round = round + 1) {
         let within = all(hit.xy >= vec2<f32>(0.0)) && all(hit.xy <= vec2<f32>(1.0)) && hit.z > 0.0;
         if (!within || (hit.w > 0.5 && !stands_before(hit.xyz))) { break; }
         var at = hit.xyz;
-        for (var k = 0; k < NEAR_STEPS && stands_before(at); k = k + 1) { at += dir * step; }
+        for (var k = 0; k < HEAD_STEPS && stands_before(at); k = k + 1) { at += dir * step; }
         hit = ss_trace(at, dir, 0, MIRROR_STEPS, 1e30);
     }
     // Behind an arm all its way up, it goes round by the nearer side: straight on it is a blue gap.
     if (!stands_before(first.xyz) || (hit.w > 0.5 && !stands_before(hit.xyz))) { return hit; }
-    for (var k = 1; k <= NEAR_STEPS; k = k + 1) {
-        let aside = NEAR_ASIDE * f32((k + 1) / 2) * select(-1.0, 1.0, k % 2 == 0);
+    for (var k = 1; k <= HEAD_STEPS; k = k + 1) {
+        let aside = HEAD_ASIDE * f32((k + 1) / 2) * select(-1.0, 1.0, k % 2 == 0);
         let round = first.xyz + vec3<f32>(aside, 0.0, 0.0);
         if (!stands_before(round)) { return ss_trace(round, dir, 0, MIRROR_STEPS, 1e30); }
     }

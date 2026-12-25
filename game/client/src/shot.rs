@@ -89,6 +89,8 @@ fn take(play: &mut Play, r: &mut Renderer, args: &Args) {
     }
     play.expose(r);
     play.follow(0.0);
+    let seconds = (play.view.game.as_ref()).map_or(0.0, |g| g.now.tick as f32 / 30.0);
+    play.bear(r, seconds, 0.0);
     place_eye(play, args);
     play.fit_lens(1600.0 / 900.0);
     let (mut drawn, mut lit, mut grains) = (Vec::new(), Vec::new(), Vec::new());
@@ -138,18 +140,12 @@ fn take(play: &mut Play, r: &mut Renderer, args: &Args) {
     }
     let mut frame = play.her_frame(Moment::Still, None);
     frame.items.extend(drawn);
-    let seconds = r.time;
-    play.fly(r, seconds, 0.0, &mut frame.items, &mut grains);
+    play.fly(r, r.time, 0.0, &mut frame.items, &mut grains);
     if let Some(spray) = &mut play.her.spray {
         spray.show(r, &grains, 1.0);
     }
     play.her.worn.log_counts();
     her_frame::apply(r, &frame, &lit, &mut play.light);
-    let seconds = play
-        .view
-        .game
-        .as_ref()
-        .map_or(0.0, |g| g.now.tick as f32 / 30.0);
     play.pose_people(r, seconds);
     if args.spray {
         let spray = play.her.spray.as_mut().expect("the spray");

@@ -18,6 +18,7 @@ her to another, in her data's metres, where `--room` looks to her bow from a roo
 
 ```sh
 python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m" (a shot waits while the GPU has no place left)
+python tools/looks.py --go-on      # a run cut off at a time limit: the shots it took of this very game kept, the others taken
 python tools/looks.py --compare-only   # the shots kept in looks-out/now compared again (CPU, no game)
 python tools/looks.py --accept     # the changed shots just taken become the baseline (looks/baseline); the same ones are left as they were
 ```

@@ -59,6 +59,7 @@ mod record;
 mod replay_memory;
 pub mod results;
 mod rigging;
+mod sashes;
 #[cfg(feature = "dev")]
 mod shot;
 pub mod sinking;

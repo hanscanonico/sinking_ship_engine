@@ -224,6 +224,9 @@ fn compare_doubles(a: f64, b: f64) -> Ordering {
 impl WalkGraph {
     pub const NONE: i32 = -1;
 
+    /// Water no deeper, in metres, closes no way and is no danger: a bot wades it as a player does.
+    pub const SHALLOW: f64 = 0.3;
+
     /// How far apart edges may be and still meet: the data's rectangles are single precision.
     pub const EDGE: f64 = 0.001;
 
@@ -387,8 +390,8 @@ impl WalkGraph {
                 ways.portal_exit.push(portal.exit.held());
                 ways.portal_length
                     .push(WalkSearch::apart(portal.entry, portal.exit));
-                ends.push(portal.entry);
-                ends.push(portal.exit);
+                ends.push(portal.entry + (Vec3::UP * Self::SHALLOW));
+                ends.push(portal.exit + (Vec3::UP * Self::SHALLOW));
             }
         }
 
@@ -565,6 +568,20 @@ impl WalkGraph {
         } else {
             deck.area.get_area()
         }
+    }
+
+    /// A zone's floor in m².
+    pub fn zone_area(&self, zone: i32) -> f64 {
+        if self.is_room(zone) {
+            return self.layout.rooms[self.room_of(zone) as usize]
+                .area
+                .get_area();
+        }
+
+        self.zone_platforms[zone as usize]
+            .iter()
+            .map(|&platform| self.layout.platforms[platform as usize].area.get_area())
+            .sum()
     }
 
     /// Each platform by its area, under once water stands over its middle; once per pose.
@@ -931,6 +948,15 @@ impl WalkGraph {
     }
 
     pub fn highest_in(&mut self, found: &mut WalkSearch, pose: &Arc<ShipPose>) -> i32 {
+        self.highest_but(found, pose, &[])
+    }
+
+    pub fn highest_but(
+        &mut self,
+        found: &mut WalkSearch,
+        pose: &Arc<ShipPose>,
+        but: &[i32],
+    ) -> i32 {
         let mut best = Self::NONE;
         let mut best_height = f64::NEG_INFINITY;
         let reached = found.reached();
@@ -938,7 +964,7 @@ impl WalkGraph {
         self.know(pose);
         for (zone, &reach) in reached.iter().enumerate() {
             let zone = zone as i32;
-            if reach == 0 || (falling && self.doomed(zone, pose)) {
+            if reach == 0 || but.contains(&zone) || (falling && self.doomed(zone, pose)) {
                 continue;
             }
 

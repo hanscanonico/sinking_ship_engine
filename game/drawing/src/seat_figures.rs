@@ -6,7 +6,7 @@ use crate::figure_move::FigureMove;
 use crate::figure_moves;
 use crate::figure_sway::{Around, Going, Sway};
 use crate::seat_charge::{Charging, SeatCharge};
-use crate::seat_figure::{FigureClips, FigureFrame, SeatFigure};
+use crate::seat_figure::{FigureClips, FigureFrame, Gait, SeatFigure};
 use glam::{Mat4, Quat, Vec3};
 use sim::brawl_rules::BrawlRules;
 use sim::player_state::PlayerAction;
@@ -18,9 +18,6 @@ pub struct PosedParts {
     /// Fists and shoulders: sparks stream off them.
     pub points: Vec<Vec3>,
     pub chest: Option<Vec3>,
-    pub hips: Vec3,
-    pub neck: Vec3,
-    pub ahead: Vec3,
 }
 
 #[derive(Clone, Debug)]
@@ -56,12 +53,6 @@ impl Person {
             moving: 0.0,
             seconds: 0.0,
         }
-    }
-
-    /// Each a transform of `seat_charge::band_mesh` in its holder's space.
-    pub fn bands(&self, parts: &PosedParts) -> Vec<Mat4> {
-        self.charge
-            .hang(parts.hips, parts.neck, parts.ahead, self.look.height)
     }
 }
 
@@ -153,12 +144,18 @@ impl SeatFigures {
         let rules = &self.rules;
         let person = &mut self.seats[seat];
         person.shown = true;
+        let held = field(entry, "hitstop").as_i32() > 0;
+        // From how it is drawn turned, not from where its body has already faced.
+        let going = person.figure.turn().inverse() * crate::axes::point(velocity);
+        person.figure.gait = Gait {
+            toward: (-going.z).atan2(going.x),
+            stopped: held,
+        };
         let mut frame = person
             .figure
             .show(feet, stands, figure_move, speed, sea, seconds);
 
         // In a hit-stop, drawn going as the held knock will send it: the recoil starts on landing.
-        let held = field(entry, "hitstop").as_i32() > 0;
         let going = crate::axes::point(if held {
             field(entry, "held_vel").as_vec3()
         } else {
@@ -370,9 +367,6 @@ mod tests {
         let parts = PosedParts {
             points: vec![Vec3::new(0.3, 1.0, 0.2), Vec3::new(0.3, 1.0, -0.2)],
             chest: Some(Vec3::new(0.0, 1.3, 0.0)),
-            hips: Vec3::new(0.0, 1.0, 0.0),
-            neck: Vec3::new(0.0, 1.5, 0.0),
-            ahead: Vec3::X,
         };
         for _ in 0..20 {
             figures.show(
@@ -394,7 +388,6 @@ mod tests {
         assert!(!person.charge.sparks.is_empty());
         let kinds: Vec<i32> = person.charge.bands().iter().map(|band| band.kind).collect();
         assert_eq!(kinds, [1, 0]);
-        assert_eq!(person.bands(&parts).len(), 2);
         figures.hide(0);
         assert!(figures.seat(0).charge.sparks.is_empty());
     }
