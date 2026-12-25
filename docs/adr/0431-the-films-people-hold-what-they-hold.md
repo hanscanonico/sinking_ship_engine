@@ -1,6 +1,6 @@
 # 0431 — The film's people hold what they hold
 
-Status: accepted (2026-12-24); revised by 0439, 0449, 0479, 0527
+Status: accepted (2026-12-24); revised by 0439, 0449, 0479, 0527, 0551, 0556
 
 Summary: intro film's hands and acts: a hand brought to a point, another's hand or breast, their own mouth or breast (`grasps`, `grasp.rs`), its fingers a clip's; moments done once, keyed as poses each part of a body reaches a little after the one that bears it (`film_acts.py`); nobody quite still, and `shivers`; moustaches, brows and hair in locks with the skin dark where they stand; a white carnation that goes from her hand to his coat and back (`holds`' `during`); breath from the mouth, in a match too
 

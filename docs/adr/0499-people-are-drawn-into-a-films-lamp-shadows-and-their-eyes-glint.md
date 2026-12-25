@@ -1,6 +1,6 @@
 # 0499 — People are drawn into a film's lamp shadows, and their eyes glint
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); revised by 0550
 
 Summary: a lamp whose `LightShadow::people` is set (every lamp of the intro film's that casts) has the skinned figures drawn into its cube shadow (`SkinGpu::lamp_shadow`, the ball each figure is held by from its joints' own), and the six round limbs of `BodyShape` no longer shade it; a film's soft light is seen itself in the wet of an eye (`Soft::seen`, `soft_in_eye`); with both, the flat light on people is less than half of what it was and each shot's lamps model its faces; a match's lamps are as they were
 

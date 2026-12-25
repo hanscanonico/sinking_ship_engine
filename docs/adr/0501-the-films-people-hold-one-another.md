@@ -1,6 +1,6 @@
 # 0501 — The film's people hold one another
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); revised by 0551
 
 Summary: intro film's acts and cut: they embrace on the stair, an officer bars him from the boat (`barred`), a man slips down her stern; new once-only acts `Embraced`, `Embraces`, `Bars`, `Barred`, `Slips`, and `Wade` with its arms out; an extra may hold another's face (`{"extra": n, "mouth": …}`) and one that falls on her deck goes over to its upright (`lies`); her back is seen to break once, from a boat (`hinges`), and the order to turn is given at the helmsman's ear
 

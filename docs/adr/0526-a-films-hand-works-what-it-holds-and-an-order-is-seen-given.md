@@ -1,6 +1,6 @@
 # 0526 — A film's hand works what it holds, and an order is seen given
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); revised by 0556
 
 Summary: intro film's things and hands: a prop may be `worked` (degrees about its own axes by seconds) and a hand take hold `on` a prop at a point of it (`{"prop": n, "at": [x, y, z]}`) and go with it; so the order is seen rung down in a shot of its own (`rings`, a telegraph with dials to be read, `film_telegraph.py`) and the wheel turns under the helmsman's hands (her wheelhouse's gear built by `wheelhouse.py` for match and film alike); lifebelts are flat boards of cork in white canvas (`boards` in `film_wear.py`); breath leaves the lips in torn curls
 

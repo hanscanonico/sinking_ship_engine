@@ -1,6 +1,6 @@
 # 0505 — The film's thrown water is drops, and its foam gathers where it meets things
 
-Status: accepted (2026-12-25); revised by 0512, 0523
+Status: accepted (2026-12-25); revised by 0512, 0523, 0553
 
 Summary: intro film's water indoors: what is thrown is bursts of streaked drops (`Burst` in `intro/torrent.rs`), with a third of the haze they had; clots of it at sea have a picture of their own (`tools/make_spray.py`, `textures/spray/clots.png`) and every smoke or spray card is lit as a ball (`on_ball`); a simulated water froths where a hem, a post or a wall stands in it, ragged and thinned at a corner (`wall_laps`, `lapped` in `clear.wgsl`); its mouths may be a girth and warmed (`girth`, `warms` in `waters.py`); at sea what is thrown is drops too, with froth as fine as it is far (`froths_wide`, `froths_far`), a share of mist told by the shot (`mist`) and foam that sinks as its water comes to rest (`rests`)
 

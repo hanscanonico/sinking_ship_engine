@@ -1,6 +1,6 @@
 # 0473 — What the film's people wear is folded as cloth was found to fold
 
-Status: accepted (2026-12-24); revised by 0480, 0481
+Status: accepted (2026-12-24); revised by 0480, 0481, 0557
 
 Summary: Every garment on the film's people is folded by one picture, `textures/garment_folds/folds.png` (slopes and how open it lies), draped by Blender's cloth solver over a bending arm, leg and trunk (`tools/figures/film_folds.py`) and read on a map uv1 now holds (`LaidOut`, metres round and along each limb; `Folds`, `draped` in `coat.wgsl`); the way a pattern hangs goes from uv1 to the tangent's w; soaked cloth clings in small creases and shines (`CLOTH_WET`); a match's people are drawn as before
 

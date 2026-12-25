@@ -1,6 +1,6 @@
 # 0524 — Her back breaks seen from her quarter, and her stern turns as it sinks
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); revised by 0552, 0553
 
 Summary: intro film's climax, third round: `hinges` sees her whole from low off her port quarter, eight degrees down by the head, and in five seconds her stern falls back from a line that bends, her lamps failing by stretches from the wound both ways, panes, ports and deck lamps with them (`her_lights::dark`, `DARK_AT` in `livery.rs`); what is torn of her is bare steel behind its paint (`film_tear.py`'s `painted`); in `gone` her stern swings round while it sinks (`gape`'s `swings`) and gathers way, her last people on its rails, down its deck and over its side
 

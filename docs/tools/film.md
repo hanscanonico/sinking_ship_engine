@@ -8,7 +8,7 @@ know leaves the game without its film (`WARN no intro: …`), so run
 
 ## Filming it
 
-- **Whole**: `last_one_dry --unseen --intro --drive "rec intro; wait 184; quit" --record DIR --draft
+- **Whole**: `last_one_dry --unseen --intro --drive "rec intro; wait 190; quit" --record DIR --draft
   --size 1280x720`; the wait is longer than the film. At 1920x1080 it takes some 50 minutes. Without `--record`, `--intro` opens a playtest on it; any key
   leaves it (`key space`).
 - **A shot at a time**: `--unseen --intro --studio FILE --record DIR` keeps one game open and films
@@ -56,8 +56,11 @@ know leaves the game without its film (`WARN no intro: …`), so run
 - `pace` is how many times the match's own the shot goes at, or that by its second, `[[0, 1.5], [6, 20]]`
   (ADR 0449): her extras, sounds and lamps go by the shot's seconds all the same. Over three times the
   match's nothing loose is in her, so such a shot may not look inside.
-- Play it through in real time after a change (`--alone`): the log says which shot was up longer than its
-  seconds, and `cargo test --profile play -p last_one_dry --lib -- --ignored --nocapture
+- Play it through in real time after a change, before recording it (`--alone`, `PROFILE=1`): the log says which shot was
+  up longer than its seconds, and of each its median frame, its worst twentieth and the ten parts of it one after another.
+  Keep that twentieth under 33 ms at 1920x1080 on the owner's laptop (ADR 0550). An extra is drawn all through a shot as
+  finely as the nearest they come to its lens asks: twenty by the lens are twenty whole figures. Where water fills the
+  lens, `scale` in its look (0.75) draws the shot smaller while it plays live; a recorded film and a still are whole. And `cargo test --profile play -p last_one_dry --lib -- --ignored --nocapture
   the_films_matches_are_timed` how much of the time there is each shot's match takes.
 - `says` is `speech`, `title`, or `hour` for how late it is: a word there wants its line in `data/locale`.
 - A look straight down a deck, or along one stood on end, reads as a floor: keep the sea or the
@@ -147,7 +150,8 @@ uv run --python 3.12 --with warp-lang --with numpy tools/film_water/flip.py NAME
 uv run --python 3.12 --with numpy --with scipy --with fast-simplification tools/film_water/pack.py NAME OUT
 ```
 
-Pack again when a shot's eye moves; simulate again when its walls, people or hull do. A larger CELL
+Pack again when a shot's eye or its `fov` moves, for drops too fine for that lens are packed as fewer, larger ones (ADR
+0550); simulate again when its walls, people or hull do. A larger CELL
 gives a rough one in seconds. A sea seen from far wants its foam torn finer than its cells: `frays`
 (ADR 0407). One water serves several shots by `then` (they go on with it) and `also` (they see it
 from its start); `streams` has it go by, `warms` runs it before its first frame, `calms` brings it

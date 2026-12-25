@@ -1,6 +1,6 @@
 # 0433 — The film's night is filled, and its ice laid from two sides
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0554
 
 Summary: intro film's looks have a `fill` (`Lighting.fill`), a soft light from everywhere so no shadow is a hole; a modelled berg's corner tells two sides of its picture and their shares (`Ice::ACROSS`, `Ice::SIDES`, `sinking/broken_ice.rs`), mixed in `ice.wgsl`, so no straight seam is left where the ice turns; its creases are painted by less than half
 

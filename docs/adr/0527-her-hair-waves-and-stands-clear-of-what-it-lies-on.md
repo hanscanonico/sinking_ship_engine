@@ -1,6 +1,6 @@
 # 0527 — Her hair waves, and stands clear of what it lies on
 
-Status: accepted (2026-12-25); revised by 0536
+Status: accepted (2026-12-25); revised by 0536, 0557
 
 Summary: intro film's women's hair (`film_hair.py`): pinned up it lies in waves (`Waves`, `WAVES`), its line feathered, with curls before the ears and at the nape (`tendrils`); soaked, its strands stand off a brow by more than a grieving brow lifts (`OVER_HERS`), a hank lies over the collar and the lifebelt's boards and goes with them (`off_her_collar`, `off_her_clothes`), and what grows at the nape ends at the collar's edge; skin under a sheet of hair is darkened by the sheet's area and not by how many corners it has (`SHEET_ROOTS`, `areas` in `figure_shading.rs`), in a match too
 

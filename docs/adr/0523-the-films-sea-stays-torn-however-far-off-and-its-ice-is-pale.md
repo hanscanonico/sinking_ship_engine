@@ -1,6 +1,6 @@
 # 0523 — The film's sea stays torn however far off, and its ice is pale
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); revised by 0555
 
 Summary: intro film's sea and ice, sixth round: a simulated sea's froth is torn in the picture's own measure past a few millimetres a pixel (`TATTERS_*` in `clear.wgsl`), its lumps as fine as a water's `froths_least`; what lies in a filmed night sea is lost within half a metre (`FILMED_VEIL`), and a look in its mirror goes on past what is near the lens and round an arm (`past_a_head` in `ocean.wgsl`); a film's key glints as wide as its screen (`pbr.wgsl`); the iceberg is lit from the lens's side by a wide cold key over a low blue fill, her stern from astern, with next to no mist beside her
 

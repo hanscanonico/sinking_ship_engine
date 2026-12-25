@@ -1,6 +1,6 @@
 # 0548 — Hair has two sides, and a soaked lock is whole
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); revised by 0550
 
 Summary: hair in locks is drawn from both its sides (`Sided` in `skinned.rs`), since a strip that hangs turns and every other centimetre of it was gone, a dotted line beside a cheek and beads round a pompadour; finer than a pixel it is the lock's mean and not that of the hair met there (`LOCK_FILLS`, `LOCK_ENDS`); a soaked lock's strands hold all its hairs in less room (`strands_tight`, `strands_cover`), so they are whole; and hair's edges are laid over a film's simulated water, not under it
 

@@ -1,6 +1,6 @@
 # 0398 — The film's great waters are simulated ahead and played back
 
-Status: accepted (2026-12-23); revised by 0439, 0449, 0505
+Status: accepted (2026-12-23); revised by 0439, 0449, 0505, 0550, 0553
 
 Summary: intro film's floods, splashes and the sea at her stern: a GPU particle solver (APIC and FLIP on NVIDIA Warp, `tools/film_water`) run about the film's own people, props and moving hull, packed to what the shot's eye sees (`assets/film/water/*.pour`), drawn by `intro/torrent.rs` with spray as hair-thin streaks that shade each other
 

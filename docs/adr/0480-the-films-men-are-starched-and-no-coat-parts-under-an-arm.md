@@ -1,6 +1,6 @@
 # 0480 — The film's men are starched, and no coat parts under an arm
 
-Status: accepted (2026-12-24); revised by 0502
+Status: accepted (2026-12-24); revised by 0502, 0556
 
 Summary: every man's shirt front, collar, tie and waistcoat are made again close on his breast (`starched` in `tools/figures/film_wear.py`: `Throat`, `Breast`, `Opening`), the collar off his neck by `NECK_ROOM` and turned by it more at its top (`STIFF`); his coats, like a blouse, are finer under the arms, their sheets lapped, lined, borne by where they are and lit as one cloth (`armpits`, `lapped`, `lined`, `lit_as_one`), and a jacket's cuff goes with its sleeve (`cuffed`); a lifebelt is tied for the thinnest coat, its straps lie out on the shoulder, and skin beneath them is drawn in deeper (`BELT_TUCK`); teeth take the light by the row (`lit_in_rows`), the lower ones less of it; what lies at one place in a garment is moved and borne as one (`as_one`), and a man's locks end at his ears (`Ear` in `film_hair.py`); a match's people wear the same coats, collars and fronts
 

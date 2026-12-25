@@ -1,6 +1,6 @@
 # 0513 — The film tells two people's night, from the belts to the flower
 
-Status: accepted (2026-12-25); revised by 0524
+Status: accepted (2026-12-25); revised by 0524, 0549, 0552
 
 Summary: intro film's story, fourth round: `belts`, the two of them in lifebelts at 12:15 at the foot of the grand stair the sea later climbs, while all who can go up past them; `left` held on his face as it gives, he looking to the left of the picture and she to the right from the gate on; the break torn and slower (`wreck_fore`, `wreck_aft`, `gapes`); at the stern he swings round and finds her boat's lantern on the sea (a boat told `afloat` keeps to the sea in a shot told on her); `gone` rises over the boat as the sea closes; the carnation goes from his lapel to his belt, to her hand in `barred`, to her lips and to the water under the title; soaked people keep collar and lace, brows and wet partings show skin
 
