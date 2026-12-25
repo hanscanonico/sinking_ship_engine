@@ -1,6 +1,6 @@
 # 0520 — Beaten water is torn however slowly it runs
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); extended by 0529 (a least steepness near the eye)
 
 Summary: The finest ripples near the eye are of drifting noise wherever water is beaten (`TORN_BEATEN` in `clear.wgsl`) and not only where it runs fast: churned water under half a metre a second still had still water's straight waves, and lamps lay on it in combs, like fingerprints; 32 of 32 blind
 
