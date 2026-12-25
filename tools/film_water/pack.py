@@ -212,6 +212,10 @@ def frame_of(name, folder, index, faces_most):
 
     told = WATERS[name]
     water = water_of(name, folder)
+    till, spitting = told.get("spits", (0.0, {}))
+    spits = index / water["fps"] < till
+    if spits:
+        told = {**told, **spitting}
     eye = Eye(told, index / water["fps"])
     streams = np.array(told.get("streams", (0.0, 0.0, 0.0)), np.float32)
     with np.load(os.path.join(folder, f"{index:04d}.npz")) as frame:
@@ -255,7 +259,7 @@ def frame_of(name, folder, index, faces_most):
     if np.sum(turned * normals[faces[:, 0]].astype(float)) < 0.0:
         faces, turned = faces[:, ::-1], -turned
     faces = faces[eye.faces_it(a, turned)]
-    if len(np.unique(faces)) <= EVENS:
+    if spits or len(np.unique(faces)) <= EVENS:
         return b"", 0, 0, drops
     used, faces = np.unique(faces, return_inverse=True)
     faces = faces.reshape(-1, 3).astype(np.int32)

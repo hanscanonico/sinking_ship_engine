@@ -442,6 +442,8 @@ WATERS = {
         cell=0.03,
         most=18e6,
         faces=20000,
+        # Till its jets have met they are plugs as wide as the holes they leave.
+        spits=(0.44, dict(sprays=(12000, 2600), clots=(0, 0))),
         open=("z-",),
         solids=[
             # The guard of the well in the plates, and the fire buckets' shelf.

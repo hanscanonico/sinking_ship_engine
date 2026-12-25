@@ -74,6 +74,8 @@ pub struct Play {
     pub lit_shown: bool,
     /// The share of their light her mains give this frame (`drawing::dusk::mains`).
     pub mains: f32,
+    /// Some of her lamps alone, as a film's shot says.
+    pub failing: Vec<crate::her_lights::Failing>,
     /// `--time=`, over the settings'.
     pub time_argued: Option<drawing::dusk::TimeOfDay>,
     pub overlay: Option<overlay::Overlay>,
@@ -227,6 +229,7 @@ impl Play {
             camera: &self.camera,
             sun: self.sun,
             mains: self.mains,
+            failing: &self.failing,
             night: self.sky.time == drawing::dusk::TimeOfDay::Night,
             lit: self.lit_shown,
             moment,
@@ -367,6 +370,7 @@ impl Play {
             applied::cut(&mut self.light, flow.settings());
         }
         self.mains = drawing::dusk::mains(self.sky.time, tick, end);
+        self.failing.clear();
     }
 
     /// The bonuses as her sinking drew them (ADR 0112).

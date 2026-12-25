@@ -364,6 +364,7 @@ pub fn run() {
         drawn: Vec::new(),
         lit_shown: true,
         mains: 1.0,
+        failing: Vec::new(),
         time_argued: args.time,
         overlay: None,
         audio: None,

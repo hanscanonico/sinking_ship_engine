@@ -1,6 +1,7 @@
 //! How a shot is lit, exposed, graded and focused, as its reel says (ADR 0368).
 
 use super::reel::{placed, turned, On, Set};
+use crate::her_lights::Failing;
 use glam::{Mat4, Vec2, Vec3, Vec3Swizzles};
 use serde::Deserialize;
 use shoal_render::{kelvin, Aurora, Camera, Exposure, Grade, Key, Lens, Lighting, PostFx, Soft};
@@ -32,6 +33,8 @@ pub struct Looks {
     pub mist: Option<f32>,
     /// The share of her lamps' light, by seconds of the shot, over what the match leaves them.
     pub mains: Option<Vec<[f32; 2]>>,
+    /// Over it, of some of her lamps alone.
+    pub failing: Option<Vec<Stretch>>,
     /// Of her furnaces' light, told the same way.
     pub fires: Option<Vec<[f32; 2]>>,
     /// Texels a side of a lamp's shadow, 256 where untold: of 512 ten lamps cast, of 1024 two.
@@ -55,6 +58,15 @@ pub struct Looks {
     pub squeeze: Option<f32>,
     /// What it is focused on, one after another.
     pub focus: Option<Vec<Pull>>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stretch {
+    /// From and to so many metres along her.
+    along: [f32; 2],
+    /// Told as `mains` is.
+    share: Vec<[f32; 2]>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -194,6 +206,7 @@ impl Looks {
             clouds: either(&self.clouds, &film.clouds),
             mist: either(&self.mist, &film.mist),
             mains: self.mains.clone().or_else(|| film.mains.clone()),
+            failing: self.failing.clone().or_else(|| film.failing.clone()),
             fires: self.fires.clone().or_else(|| film.fires.clone()),
             shadows: self.shadows.or(film.shadows),
             glow: either(&self.glow, &film.glow),
@@ -250,6 +263,16 @@ impl Looks {
     /// Of her lamps' light, 0 to 1; none is the match's own.
     pub fn mains(&self, seconds: f64) -> Option<f32> {
         keyed(self.mains.as_ref()?, seconds as f32)
+    }
+
+    pub fn failing(&self, seconds: f64) -> Vec<Failing> {
+        let told = self.failing.iter().flatten();
+        told.filter_map(|stretch| {
+            let share = keyed(&stretch.share, seconds as f32)?;
+            let along = stretch.along;
+            Some(Failing { along, share })
+        })
+        .collect()
     }
 
     /// Of her furnaces' light, over what the match gives them.
@@ -426,6 +449,17 @@ mod tests {
         let drowned = looks(r#"{"fires": [[1.0, 1.0], [2.0, 0.0]]}"#);
         assert_eq!((drowned.fires(0.0), drowned.fires(9.0)), (1.0, 0.0));
         assert_eq!(Looks::default().fires(3.0), 1.0, "as the match has them");
+    }
+
+    #[test]
+    fn a_stretch_of_her_lamps_fails_as_its_own_keys_say() {
+        let told = r#"{"failing": [{"along": [60, 70], "share": [[1.0, 1.0], [2.0, 0.0]]}]}"#;
+        let along = [60.0, 70.0];
+        for (seconds, share) in [(0.0, 1.0), (1.5, 0.5), (9.0, 0.0)] {
+            let left = looks(told).failing(seconds);
+            assert_eq!(left, [Failing { along, share }], "at {seconds}");
+        }
+        assert_eq!(Looks::default().failing(3.0), []);
     }
 
     #[test]

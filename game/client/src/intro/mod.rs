@@ -827,6 +827,7 @@ impl Play {
         // Told, it stands over the match's: a shot's lamps may outlast her generators.
         let seconds = self.intro.as_ref().map_or(0.0, |intro| intro.seconds);
         self.mains = looks.mains(seconds).unwrap_or(self.mains);
+        self.failing = looks.failing(seconds);
     }
 
     /// Once her own glow is in the light, and the eye in its place.

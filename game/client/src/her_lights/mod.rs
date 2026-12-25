@@ -87,6 +87,13 @@ pub enum Emission {
     Ports(MaterialHandle, f32),
 }
 
+/// The share of their light left to her lamps from one place along her to another, metres.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Failing {
+    pub along: [f32; 2],
+    pub share: f32,
+}
+
 /// What a frame of her lights needs.
 pub struct Now<'a> {
     /// The piece of her the eye is on (`Placed::aboard`): her whole ship until she parts.
@@ -101,6 +108,8 @@ pub struct Now<'a> {
     pub sun: f32,
     /// `drawing::dusk::mains`.
     pub mains: f32,
+    /// Over her mains, of some of her lamps alone: a film's.
+    pub failing: &'a [Failing],
     pub night: bool,
     /// Her panes, ports, deck lights and glow: a shot's only with `--time`, so the looks' stand.
     pub lit: bool,
@@ -217,7 +226,12 @@ impl HerLights {
                 lit.glow = Some(Glow::of(line, ports * share));
             }
         }
-        let mains = |at: Vec3| now.mains.clamp(0.0, 1.0) * now.bursting.lamp(at);
+        let mains = |at: Vec3| {
+            let failing = now.failing.iter();
+            let about = failing.filter(|one| (one.along[0]..=one.along[1]).contains(&at.x));
+            let left: f32 = about.map(|one| one.share).product();
+            left * now.mains.clamp(0.0, 1.0) * now.bursting.lamp(at)
+        };
         let lamps = &self.lamps;
         let glow = |lamp| lamps.glow(lamp, mains(lamps.place(lamp)));
         self.hanging.drawn(now.rolling, glow, items);
@@ -327,6 +341,7 @@ pub(crate) mod tests {
         /// Beside the deck light nearest her middle, in her ship space.
         on_deck: Vec3,
         deck: Vec<drawing::deck_light_places::Light>,
+        failing: Vec<Failing>,
     }
 
     fn her(name: &str) -> Her {
@@ -339,6 +354,7 @@ pub(crate) mod tests {
             layout,
             on_deck,
             deck,
+            failing: Vec::new(),
         }
     }
 
@@ -411,6 +427,7 @@ pub(crate) mod tests {
             camera: &camera,
             sun: -20.0,
             mains,
+            failing: &her.failing,
             night: true,
             lit,
             fade: drawing::eye_fill::FADE,
@@ -488,6 +505,32 @@ pub(crate) mod tests {
             assert!(matches!(emission, Emission::Glow(_, glow) if glow.max_element() < 1e-3));
         }
         assert_eq!(out.glow.map(|glow| glow.line), Some(None), "no glow");
+    }
+
+    #[test]
+    fn some_of_her_lamps_fail_and_the_rest_burn_on() {
+        let mut her = her("titanic");
+        her.lights.tick(&crate::dressing::resting(&her.layout), 0.0);
+        let eye = her.on_deck;
+        let (whole, items) = frame(&mut her, eye, 1.0, true, None);
+        let (burn, dark) = (count(&items, 12), count(&items, 10));
+        let lamps = |lit: &Lit, forward: bool| -> f32 {
+            let hers = lit.lights.iter().filter(|l| ids::LAMPS.contains(&l.id));
+            let there = hers.filter(|l| (l.position.x > eye.x) == forward);
+            there.map(|l| l.intensity).sum()
+        };
+        assert!(lamps(&whole, true) > 0.0 && lamps(&whole, false) > 0.0);
+        let along = [eye.x, f32::INFINITY];
+        her.failing = vec![Failing { along, share: 0.5 }];
+        let (half, _) = frame(&mut her, eye, 1.0, true, None);
+        assert!((lamps(&half, true) / lamps(&whole, true) - 0.5).abs() < 1e-3);
+        assert_eq!(lamps(&half, false), lamps(&whole, false));
+        her.failing = vec![Failing { along, share: 0.0 }];
+        let (out, items) = frame(&mut her, eye, 1.0, true, None);
+        assert_eq!(lamps(&out, true), 0.0);
+        let left = count(&items, 12);
+        assert!(0 < left && left < burn, "{left} of {burn} globes burn");
+        assert_eq!(count(&items, 10), dark + burn - left);
     }
 
     #[test]
