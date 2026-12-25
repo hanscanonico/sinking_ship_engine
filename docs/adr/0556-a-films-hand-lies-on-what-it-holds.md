@@ -25,3 +25,6 @@ band that hung about it like a bracelet.
 ## Consequences
 
 - A match's climbers have their hands from the same code (ADR 0545), and its shoulders.
+- Until 0558 the five men's fingers were inside out, in the film and in a match: the skin sunk beneath a shirt's front
+  went on past the wrist, 11 mm into a finger thinner than that (`sunk`). A test holds every hand's faces outward now
+  (`no_hand_is_turned_inside_out`): look at the hands after a change to what is sunk.

@@ -51,51 +51,55 @@ def fingers(left, right=None):
     return tuple(("curl", side, by, 0.0) for side, by in (("l", left), ("r", right)))
 
 
-def cupped(side, wide=0.080):
-    """One hand beside his mouth, its fingers the way he calls and its palm to the other."""
-    out = 1.0 if side == "l" else -1.0
-    off = (out * wide, -0.040, -0.082)
-    return (("cup", side, off, (out * 0.16, 0.80, 0.58), (-out, 0.10, 0.25)),)
-
-
 def hails():
-    """Swung round to the bridge: hands cupped for the first word, an arm flung back at the second."""
-    stood = feet(0.12, 0.14)
+    """Round to the bridge, a gasp, and both his cries thrown at it with all of him; his breath after.
 
-    def call(lean, high, head, *hands, hips=0.0, turn=0.0):
+    Its seconds are those of `voice/iceberg.wav` as the reel plays it: the words fall where he is
+    furthest out. The reel brings his hands to the rim and the mast; never upright, he keeps them there."""
+    stood = feet(0.14, 0.20)
+
+    def cry(lean, neck, chin, high, *hands, hips=0.0, low=0.0, turn=0.0):
         return (
-            *fingers(16.0),
-            ("hips", (0.0, hips, -0.015)),
+            *fingers(34.0),
+            ("hips", (0.0, hips, -0.015 - low)),
             *stood,
-            *bent(lean, turn),
-            *headed(head, -turn * 0.8),
-            ("aim", "clavicle_l", (0.9, 0.15, high)),
-            ("aim", "clavicle_r", (-0.9, 0.15, high)),
+            ("lean", "pelvis", lean * 0.25),
+            *bent(lean * 0.75, turn),
+            # A throat stretched to be heard: the neck goes out after the chest, the chin up.
+            ("lean", "neck_01", neck),
+            ("lean", "head", -chin),
+            *headed(0.0, -turn * 0.7),
+            ("aim", "clavicle_l", (0.9, 0.22, high)),
+            ("aim", "clavicle_r", (-0.9, 0.22, high)),
             *hands,
         )
 
-    both = (*cupped("l"), *cupped("r"))
+    braced = (
+        ("hand", "l", (0.38, 0.52, 1.36), (0.8, -0.3, -0.4), (0.2, 0.9, 0.3)),
+        ("hand", "r", (-0.36, 0.36, 1.10), (-0.8, -0.3, -0.4), (0.0, 1.0, -0.1)),
+    )
     flung = (
-        *cupped("l"),
-        ("aim", "clavicle_r", (-0.95, -0.25, 0.12)),
+        braced[0],
+        ("aim", "clavicle_r", (-0.95, -0.25, 0.20)),
         ("aim", "upperarm_r", (-0.80, -0.52, 0.10)),
         ("aim", "lowerarm_r", (-0.72, -0.66, 0.16)),
         ("aim", "hand_r", (-0.70, -0.70, 0.10)),
     )
-    low = (
-        ("hand", "l", (0.25, 0.34, 1.16), (0.7, -0.4, -0.6), (-0.3, 0.9, 0.2)),
-        ("hand", "r", (-0.26, 0.30, 1.18), (-0.7, -0.4, -0.6), (0.3, 0.9, 0.2)),
-    )
     return 3.2, (
-        (0.00, call(2.0, 0.05, 0.0, *low, turn=-10.0)),
-        (0.34, call(-7.0, 0.30, -9.0, *both, hips=-0.02)),
-        (0.56, call(12.0, 0.18, -6.0, *both, hips=0.05)),
-        (1.02, call(8.0, 0.16, -5.0, *both, hips=0.04)),
-        (1.36, call(-4.0, 0.30, -8.0, *both, hips=-0.01)),
-        (1.62, call(13.0, 0.16, -7.0, *flung, hips=0.05, turn=-16.0)),
-        (2.10, call(10.0, 0.14, -5.0, *flung, hips=0.05, turn=-14.0)),
-        (2.55, call(5.0, 0.12, -2.0, *flung, hips=0.03, turn=-18.0)),
-        (3.20, call(1.0, 0.22, 2.0, *low, hips=0.0, turn=-24.0)),
+        (0.00, cry(4.0, 0.0, 0.0, 0.10, *braced, turn=-14.0)),
+        (0.28, cry(5.0, -4.0, 6.0, 0.34, *braced, hips=0.01)),
+        (0.52, cry(28.0, 20.0, 38.0, 0.20, *braced, hips=0.07, low=0.02)),
+        (0.80, cry(24.0, 17.0, 32.0, 0.18, *braced, hips=0.06)),
+        (0.98, cry(30.0, 21.0, 40.0, 0.22, *braced, hips=0.08, low=0.02)),
+        (1.30, cry(13.0, 3.0, 8.0, 0.36, *braced, hips=0.04, turn=-6.0)),
+        (1.50, cry(23.0, 18.0, 34.0, 0.20, *flung, hips=0.06, turn=-20.0)),
+        (1.72, cry(19.0, 14.0, 26.0, 0.18, *flung, hips=0.06, turn=-18.0)),
+        (1.95, cry(30.0, 23.0, 42.0, 0.24, *flung, hips=0.08, low=0.02, turn=-24.0)),
+        (2.28, cry(27.0, 20.0, 38.0, 0.22, *flung, hips=0.08, turn=-22.0)),
+        (2.52, cry(15.0, 5.0, 6.0, 0.32, *flung, hips=0.05, turn=-18.0)),
+        (2.74, cry(20.0, 8.0, 8.0, 0.14, *flung, hips=0.06, turn=-20.0)),
+        (2.96, cry(15.0, 5.0, 4.0, 0.32, *flung, hips=0.05, turn=-22.0)),
+        (3.20, cry(19.0, 7.0, 6.0, 0.14, *flung, hips=0.06, turn=-24.0)),
     )
 
 

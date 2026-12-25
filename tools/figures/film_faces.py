@@ -53,6 +53,15 @@ WAYS = {
         ("nose-left-elevation", 0.7),
         ("nose-right-elevation", 0.7),
     ),
+    # A cry at the top of his lungs: the jaw let down past where a word takes it, the teeth bared.
+    # A lip raised or drawn back by more folds over itself at its corner.
+    "Screams": (
+        ("mouth-open", 1.25),
+        ("mouth-upward-retraction", 0.15),
+        ("mouth-retraction", 0.1),
+        ("nose-left-elevation", 0.5),
+        ("nose-right-elevation", 0.5),
+    ),
     "EyesWide": (("eye-left-opened-up", 1.0), ("eye-right-opened-up", 1.0)),
     "EyesShut": (("eye-left-closure", 1.0), ("eye-right-closure", 1.0)),
     "EyesSlit": (("eye-left-slit", 1.0), ("eye-right-slit", 1.0)),
@@ -128,11 +137,12 @@ ROWS, ROWS_BEHIND = 0.7, 0.028
 BITES = (0.0024, 0.0004)
 # Metres each way from the same middle within which the mouth's own lining lies; the ways, ahead and
 # up for one aside, that an eye may see a cheek from, and that it may see a face from; how many rows
-# of faces in from what is seen at rest are the lips; and the most times the lining is drawn in.
+# of faces in from what is seen at rest are the lips; and the most times the lining is drawn in,
+# and what shows its back, a millimetre each.
 MOUTHS = (0.050, 0.060, 0.055)
 ASIDE = [(ahead, up) for ahead in (-0.2, 0.0, 0.2, 0.45) for up in (-0.4, -0.15, 0.0, 0.15, 0.4)]
 ALL_ROUND = [(ahead, up) for ahead in (-0.2, 0.0, 0.5, 1.0, 2.0, 9.0) for up in (-1.0, 0.0, 1.0)]
-LIPS, DRAWN_IN = 2, 10
+LIPS, DRAWN_IN, BACKS_IN = 2, 10, 4
 
 # The base mesh's own vertices at a mouth's left corner, over it and under it; metres in from there
 # over which the lips come to part, out from there and from their seam over which they are held.
@@ -236,6 +246,10 @@ class Human:
                 TargetService.load_target(base, target + ".target.gz", weight=share, name="way")
                 for target, share in targets
             ]
+            for one, (_, share) in zip(keys, targets):
+                # A key's weight stops at 1 unless it is told of more.
+                one.slider_max = max(one.slider_max, share)
+                one.value = share
             for obj in worn.values():
                 ClothesService.fit_clothes_to_human(obj, base, set_parent=False)
             bpy.context.view_layer.update()
@@ -495,7 +509,7 @@ def line(human):
     centres = np.array([at[list(face)].mean(0) for face in faces]) - middle
     near = np.nonzero((np.abs(centres) < MOUTHS).all(1))[0]
 
-    def seen(places, which, ways):
+    def seen(places, which, ways, by_its_back=False):
         """Those of the faces that an eye sees from one of the ways: to the side, ahead and up."""
         tree = bvhtree.BVHTree.FromPolygons(places.tolist(), faces)
         found = []
@@ -505,6 +519,9 @@ def line(human):
             side = 1.0 if centre[0] > middle[0] else -1.0
             spots = [Vector(spot) for spot in (centre, *(centre + (corners - centre) * 0.9))]
             looks = [Vector((side, -ahead, up)).normalized() for ahead, up in ways]
+            if by_its_back:
+                out = np.cross(corners[2] - corners[0], corners[-1] - corners[1])
+                looks = [look for look in looks if out @ look < -0.2 * np.linalg.norm(out)]
             if any(
                 tree.ray_cast(spot + look * 0.3, -look, 0.31)[2] == face
                 for look in looks
@@ -519,6 +536,9 @@ def line(human):
         rows = [index for face in near if lips[list(faces[face])].any() for index in faces[face]]
         lips[rows] = True
     hidden = [face for face in near if not lips[list(faces[face])].any()]
+    # An eyelid's edge and a nostril's show their backs at rest.
+    turned = set(seen(at, near, ASIDE, by_its_back=True))
+    whole = [face for face in near if face not in turned]
 
     def draw_in(ways):
         """What shows of it in some ways at once, drawn in as part of the first of them."""
@@ -534,6 +554,16 @@ def line(human):
         # What is seen still is seen between the lips, where it may be.
         between = np.unique([index for face in out for index in faces[face]]).astype(int)
         goes[between] = (at + by)[between]
+        # What shows its back is out through a cheek, a lip's own rows too: in by a little, or not at all.
+        lay, backs = goes.copy(), seen(goes, whole, ASIDE, by_its_back=True)
+        for _ in range(BACKS_IN):
+            if not backs:
+                break
+            drawn = np.unique([index for face in backs for index in faces[face]])
+            goes[drawn, 0] -= np.sign(goes[drawn, 0] - middle[0]) * 0.001
+            backs = seen(goes, whole, ASIDE, by_its_back=True)
+        left = np.unique([index for face in backs for index in faces[face]]).astype(int)
+        goes[left] = lay[left]
         human.moved[next(iter(ways))]["skin"] += goes - at - by
         if first:
             drawn = len(set(first) - set(out))

@@ -1945,7 +1945,6 @@ def sunk(rig, man):
         for vertex in obj.data.vertices:
             x, z = abs(vertex.co.x), vertex.co.z
             deep = smoothstep(*SHOULDER_FROM, x)
-            deep *= smoothstep(wrist - WRIST_SHORT[1], wrist - WRIST_SHORT[0], x)
             if man and vertex.normal.y < -0.2:
                 # And behind a shirt's front, but for what an open one shows.
                 shown = 0.048 * min(max((z - UNDONE) / (1.437 - UNDONE), 0.0), 1.0) + 0.012
@@ -1953,6 +1952,8 @@ def sunk(rig, man):
                 deep = max(deep, front)
             if hers:
                 deep = max(deep, hers.get(vertex.index, 0.0))
+            # A finger is thinner than this is deep: past a wrist it would be turned inside out.
+            deep *= smoothstep(wrist - WRIST_SHORT[1], wrist - WRIST_SHORT[0], x)
             ways.append(-vertex.normal * SUNK * deep)
         moved(obj, ways)
         told = obj.data.attributes.new(SUNK_BY, "FLOAT_VECTOR", "POINT")
