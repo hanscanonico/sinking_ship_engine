@@ -401,6 +401,7 @@ const AIRY_DOWN: vec2<f32> = vec2<f32>(0.15, 0.45);
 // From which m/s water rushes, and how rough it is then to a lamp.
 const RUSHES: vec2<f32> = vec2<f32>(0.3, 1.0);
 const RUSH_SHEEN: f32 = 0.42;
+const SHOAL_SHEEN: f32 = 0.3;
 // Steps of this share of the screen out from behind what stands nearer than these metres.
 const NEAR_STEPS: u32 = 40u;
 const NEAR_STEP: f32 = 0.012;
@@ -599,10 +600,14 @@ const STREAK_LOST: f32 = 0.003;
 const FAST_FLATTER: f32 = 0.4;
 const FAST_FINER: f32 = 1.2;
 const FAST_LOST: f32 = 0.0002;
-// Deep fast water breaks smaller yet, by its depth (m); over a floor that is a comb's lines.
+// Fast water breaks smaller by its depth (m), most in shoals: as steep in the deep, it is flecks.
 const DEEP_FINER: f32 = 1.6;
 const DEEP_LOST: f32 = 0.0028;
 const DEEP_FROM: vec2<f32> = vec2<f32>(0.2, 0.45);
+const SHOAL_FINER: f32 = 5.5;
+const SHOAL_FROM: vec2<f32> = vec2<f32>(0.05, 0.18);
+// Metres from the eye: nearer, each ripple is a grain by itself.
+const SHOAL_NEAR: vec2<f32> = vec2<f32>(1.5, 2.8);
 // The share of its bending left out: what is seen through fine fast ripples would be torn apart.
 const FAST_STEADY: f32 = 0.6;
 const BODY_STEADY: f32 = 0.85;
@@ -1224,6 +1229,10 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
     return f;
 }
 
+fn shoaling(depth: f32, dist: f32) -> f32 {
+    return smoothstep(SHOAL_FROM.x, SHOAL_FROM.y, depth) * (1.0 - smoothstep(DEEP_FROM.x, DEEP_FROM.y, depth)) * smoothstep(SHOAL_NEAR.x, SHOAL_NEAR.y, dist);
+}
+
 // Still water's ripples run on the world's level, as they always have.
 fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
     let shape = mat.see_shape;
@@ -1369,8 +1378,9 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
         // Beaten water is rough all over: without it, waves near the eye are poured glass.
         let rough = 1.0 + own.holds * (RIPPLE_ROUGH + RIPPLE_ROUGHER * clamp(i.uv.y, 0.0, 1.0));
         let short = len * FINE_LENGTH * finer;
+        let shoals = own.holds * shoaling(i.uv1.y * RIPPLE_DEEP, distance(g.camera_pos.xyz, i.world));
         let deeply = own.holds * smoothstep(DEEP_FROM.x, DEEP_FROM.y, i.uv1.y * RIPPLE_DEEP);
-        let steeply = finer * rough * FINE_STEEP * (0.25 + patches + (FAST_FINER + DEEP_FINER * deeply) * fast);
+        let steeply = finer * rough * FINE_STEEP * (0.25 + patches + (FAST_FINER + DEEP_FINER * deeply + SHOAL_FINER * shoals) * fast);
         let torn = own.holds * fast;
         var fine = Ripples(vec2<f32>(0.0), 0.0);
         if (torn < 1.0) { fine = water_ripples(wandered(p, t, short), t, short, steeply, FINE_SOFTER, foot); }
@@ -1379,7 +1389,7 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
             fine = Ripples(mix(fine.slope, own_way.slope, torn), mix(fine.lost, own_way.lost, torn));
         }
         slope += fine.slope;
-        f.lost += fine.lost + (FAST_LOST + DEEP_LOST * deeply) * fast;
+        f.lost += fine.lost + (FAST_LOST + DEEP_LOST * (deeply + shoals)) * fast;
         f.steady = FAST_STEADY * fast;
         if (fast > 0.01) {
             let way = flow / max(speed, 1e-4);
@@ -1838,7 +1848,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     lit += clear_glint(n, v, vec3<f32>(f0), rough) * sun * (1.0 - face.white);
     lit += (body * (1.0 - fv) + (TOUCH_LIGHT + TOUCH_MURKY * murky) * (1.0 - TOUCH_BROKEN * max(beats, rushes)) * (1.0 - fronts) * touch.w * touch.w * (1.0 - face.white) * (0.5 + broken)) * falling;
     // A lamp is seen in every ripple of a rapid at once: each alone, they are chips strewn on it.
-    var sheen = mix(rough, max(rough, RUSH_SHEEN), rushes);
+    let rush_sheen = mix(RUSH_SHEEN, SHOAL_SHEEN, select(0.0, shoaling(i.uv1.y * RIPPLE_DEEP, dist), field));
+    var sheen = mix(rough, max(rough, rush_sheen), rushes);
     var shines = f0 * glinting;
     if (field && !torrent && face.white > 0.0) {
         // With no shine foam is chalk; with a whole one, not in bits, curling wires are drawn on it.

@@ -1,6 +1,6 @@
 # 0403 — Deep fast water breaks its glints
 
-Status: accepted (2026-12-23); revised by 0410 (its finest ripples are of noise)
+Status: accepted (2026-12-23); revised by 0410 (its finest ripples are of noise); extended by 0506 (in shoals too)
 
 Summary: Fast water over 20 to 45 cm deep near the eye has fine ripples nearly twice as steep and mirrors a little blurred (`DEEP_FINER`, `DEEP_LOST` in `clear.wgsl`), so the lamps' light on it lies in small glints and not in joined chrome ribbons; by depth, as over a shallow floor the same ripples are a comb's even lines; 25 of 32 blind, in the Titanic's corridor
 
