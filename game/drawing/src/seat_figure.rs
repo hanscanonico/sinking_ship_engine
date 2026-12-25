@@ -17,6 +17,22 @@ pub(crate) const RUN_SECONDS: f32 = 0.9333;
 /// A walk is never played slower than this share of its own pace: under it the feet would hang.
 pub(crate) const SLOWEST_WALK: f32 = 0.6;
 
+/// Seconds a leg takes to its place in a shove, a brace or a stagger, whose arms are quicker.
+pub(crate) const LEGS_BLEND: f32 = 0.15;
+
+/// Seconds hips take to turn to where the body goes.
+pub(crate) const LEGS_TURN: f32 = 0.35;
+
+/// Radians hips turn under a back, no further: about 75 degrees.
+pub(crate) const MOST_TURNED: f32 = 1.3;
+
+/// Radians off its way ahead (115 and 97 degrees) it steps back over, and ahead again under.
+pub(crate) const BACK_FROM: f32 = 2.0;
+pub(crate) const AHEAD_FROM: f32 = 1.7;
+
+/// Strides a second going backwards: a body knocked back faster than that slides.
+pub(crate) const MOST_BACKING: f32 = 1.6;
+
 /// How far under the sea's face a swimmer's collar rides, its shoulders' tops out.
 pub(crate) const SWIM_LINE: f32 = 0.03;
 
@@ -92,6 +108,10 @@ pub struct FigureFrame {
     /// The rest frame turned its way and scaled to its height, in its feet's space.
     pub transform: Mat4,
     pub clips: Vec<ClipPlay>,
+    /// From the hips down; the same as `clips` but while a move is over going legs.
+    pub legs: Vec<ClipPlay>,
+    /// Radians to its left its hips and legs are turned under its back.
+    pub legs_turn: f32,
     pub figure_move: FigureMove,
     pub afloat: bool,
     pub bend: Bend,
@@ -104,13 +124,88 @@ pub struct FigureClips {
     pub collars: [f32; FigureMove::COUNT],
 }
 
+/// How its body goes over the deck, for its legs to follow: told before each `show`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Gait {
+    /// Radians to its left the body goes of the way it faces.
+    pub toward: f32,
+    /// In a hit-stop its body is still, and its legs hold where they are.
+    pub stopped: bool,
+}
+
+/// How much of each move's clip is in a mix, and how much is wanted.
+#[derive(Clone, Debug)]
+struct Weights {
+    now: [Spring<f32>; FigureMove::COUNT],
+    wanted: [f32; FigureMove::COUNT],
+}
+
+impl Weights {
+    fn all(figure_move: FigureMove) -> Weights {
+        let mut weights = Weights {
+            now: [Spring::at(0.0); FigureMove::COUNT],
+            wanted: [0.0; FigureMove::COUNT],
+        };
+        weights.now[figure_move as usize] = Spring::at(1.0);
+        weights
+    }
+
+    fn step(&mut self, omega: f32, seconds: f32) {
+        for (weight, &wanted) in self.now.iter_mut().zip(&self.wanted) {
+            weight.step(wanted, omega, seconds);
+            // Come in, it is held there: no tail left to sample.
+            if (weight.value - wanted).abs() < 1e-4 && weight.rate.abs() < 1e-3 {
+                *weight = Spring::at(wanted);
+            }
+        }
+    }
+
+    /// Before the frame's are made to sum to one.
+    fn of(&self, at: usize) -> f32 {
+        self.now[at].value.clamp(0.0, 1.0)
+    }
+
+    fn sum(&self) -> f32 {
+        (0..FigureMove::COUNT).map(|at| self.of(at)).sum()
+    }
+
+    fn drawn(&self, at: usize) -> f32 {
+        let weight = self.of(at);
+        if weight >= LEAST_WEIGHT * self.sum() {
+            weight
+        } else {
+            0.0
+        }
+    }
+
+    fn plays(&self, times: &[f32; FigureMove::COUNT]) -> Vec<ClipPlay> {
+        let drawn: f32 = (0..FigureMove::COUNT).map(|at| self.drawn(at)).sum();
+        let share = |at: usize| match drawn > 1e-4 {
+            true => self.drawn(at) / drawn,
+            false => f32::from(at == FigureMove::Idle as usize),
+        };
+        (0..FigureMove::COUNT)
+            .map(|at| ClipPlay {
+                clip: FigureMove::ALL[at],
+                time: times[at],
+                weight: share(at),
+            })
+            .filter(|play| play.weight > 0.0)
+            .collect()
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct SeatFigure {
     height: f32,
     has: [bool; FigureMove::COUNT],
     lengths: [f32; FigureMove::COUNT],
-    weights: [Spring<f32>; FigureMove::COUNT],
-    wanted: [f32; FigureMove::COUNT],
+    weights: Weights,
+    leg_weights: Weights,
+    pub gait: Gait,
+    /// Its legs step backwards, turned away from where the body goes.
+    backing: bool,
+    legs_turn: Spring<f32>,
     times: [f32; FigureMove::COUNT],
     collar: [f32; FigureMove::COUNT],
     walk_stride: f32,
@@ -134,8 +229,11 @@ impl SeatFigure {
             height: look.height,
             has: [false; FigureMove::COUNT],
             lengths: [0.0; FigureMove::COUNT],
-            weights: [Spring::at(0.0); FigureMove::COUNT],
-            wanted: [0.0; FigureMove::COUNT],
+            weights: Weights::all(FigureMove::Idle),
+            leg_weights: Weights::all(FigureMove::Idle),
+            gait: Gait::default(),
+            backing: false,
+            legs_turn: Spring::at(0.0),
             times: [0.0; FigureMove::COUNT],
             collar: [0.0; FigureMove::COUNT],
             walk_stride: WALK_STRIDE * scale,
@@ -155,7 +253,6 @@ impl SeatFigure {
             figure.collar[at] = clips.collars[at] * look.height;
         }
 
-        figure.weights[FigureMove::Idle as usize] = Spring::at(1.0);
         figure
     }
 
@@ -225,26 +322,28 @@ impl SeatFigure {
             }
         }
 
-        let share = self.want(figure_move, speed);
-        let omega = figure_spring::omega(figure_moves::blend(figure_move));
-        let mut sum = 0.0;
-        for at in 0..FigureMove::COUNT {
-            let weight = &mut self.weights[at];
-            if self.has[at] {
-                weight.step(self.wanted[at], omega, seconds);
-                // Come in, it is held there: no tail left to sample.
-                if (weight.value - self.wanted[at]).abs() < 1e-4 && weight.rate.abs() < 1e-3 {
-                    *weight = Spring::at(self.wanted[at]);
-                }
-            } else {
-                *weight = Spring::at(0.0);
-            }
-            sum += self.weights[at].value.clamp(0.0, 1.0);
-        }
+        let blend = figure_moves::blend(figure_move);
+        self.weights.wanted = self.want(figure_move, speed);
+        self.weights.step(figure_spring::omega(blend), seconds);
+        if !self.gait.stopped {
+            let over = figure_moves::over_legs(figure_move);
+            let going = over && speed >= figure_moves::WALK_FROM as f32;
+            let legs = if going { FigureMove::Idle } else { figure_move };
+            let blend = if over { blend.max(LEGS_BLEND) } else { blend };
+            self.leg_weights.wanted = self.want(legs, speed);
+            self.leg_weights.step(figure_spring::omega(blend), seconds);
 
-        // Walk and run share one place in their step, as far on as the ground covered.
-        let pace = self.pace(share, speed, sum);
-        self.stride = repeat(self.stride + (pace * seconds), 1.0);
+            let turned = self.turned_legs();
+            let turn = figure_spring::omega(LEGS_TURN);
+            self.legs_turn.step(turned, turn, seconds);
+
+            // Walk and run share one place in their step, as far on as the ground covered.
+            let pace = match self.pace(speed) {
+                pace if self.backing => -pace.min(MOST_BACKING),
+                pace => pace,
+            };
+            self.stride = repeat(self.stride + (pace * seconds), 1.0);
+        }
         for at in 0..FigureMove::COUNT {
             if !self.has[at] {
                 continue;
@@ -268,7 +367,7 @@ impl SeatFigure {
             };
         }
 
-        self.frame(feet, self.turn, sea, sum)
+        self.frame(feet, self.turn, sea)
     }
 
     /// A still at a share of one move's clip, nothing eased: for a picture.
@@ -284,38 +383,22 @@ impl SeatFigure {
         self.turn = stands;
         self.turned = true;
         self.figure_move = figure_move;
-        let mut sum = 0.0;
+        let had = if self.has[figure_move as usize] {
+            figure_move
+        } else {
+            FigureMove::Idle
+        };
+        self.weights = Weights::all(had);
+        self.leg_weights = Weights::all(had);
         for at in 0..FigureMove::COUNT {
-            let weight = if self.has[at] && at == figure_move as usize {
-                1.0
-            } else {
-                0.0
-            };
-            self.weights[at] = Spring::at(weight);
-            sum += weight;
             self.times[at] = share * self.lengths[at];
         }
 
-        self.frame(feet, stands, sea, sum)
+        self.frame(feet, stands, sea)
     }
 
-    /// Before the frame's are made to sum to one.
-    fn weight(&self, at: usize) -> f32 {
-        self.weights[at].value.clamp(0.0, 1.0)
-    }
-
-    fn drawn(&self, at: usize, sum: f32) -> f32 {
-        let weight = self.weight(at);
-        if self.has[at] && weight >= LEAST_WEIGHT * sum {
-            weight
-        } else {
-            0.0
-        }
-    }
-
-    /// Returns the run's share of a walk and a run wanted on its feet.
-    fn want(&mut self, figure_move: FigureMove, speed: f32) -> f32 {
-        self.wanted = [0.0; FigureMove::COUNT];
+    fn want(&self, figure_move: FigureMove, speed: f32) -> [f32; FigureMove::COUNT] {
+        let mut wanted = [0.0; FigureMove::COUNT];
         let walk_at = FigureMove::Walk as usize;
         let run_at = FigureMove::Run as usize;
         if figure_move != FigureMove::Idle || !self.has[walk_at] || !self.has[run_at] {
@@ -324,25 +407,46 @@ impl SeatFigure {
             } else {
                 FigureMove::Idle as usize
             };
-            self.wanted[at] = 1.0;
-            return 0.0;
+            wanted[at] = 1.0;
+            return wanted;
         }
 
         let walk = self.walk_stride / WALK_SECONDS;
         let run = self.run_stride / RUN_SECONDS;
         if speed < figure_moves::WALK_FROM as f32 {
-            self.wanted[FigureMove::Idle as usize] = 1.0;
-            return 0.0;
+            wanted[FigureMove::Idle as usize] = 1.0;
+            return wanted;
         }
 
         let share = inverse_lerp(walk, run, speed);
-        self.wanted[walk_at] = 1.0 - share;
-        self.wanted[run_at] = share;
-        share
+        wanted[walk_at] = 1.0 - share;
+        wanted[run_at] = share;
+        wanted
     }
 
-    /// Strides a second, each as long as the walk and run mix as drawn (`share` if neither is).
-    fn pace(&self, share: f32, speed: f32, sum: f32) -> f32 {
+    /// The turn wanted of its legs: where the body goes, or away from it once that is behind.
+    fn turned_legs(&mut self) -> f32 {
+        let legs = &self.leg_weights.wanted;
+        if legs[FigureMove::Walk as usize] + legs[FigureMove::Run as usize] <= 0.0 {
+            self.backing = false;
+            return 0.0;
+        }
+
+        let toward = self.gait.toward;
+        // Apart, so no stride turns about at each hair of a change; square aside is ahead.
+        let from = if self.backing { AHEAD_FROM } else { BACK_FROM };
+        self.backing = toward.abs() > from;
+        let turned = if self.backing {
+            toward - std::f32::consts::PI.copysign(toward)
+        } else {
+            toward
+        };
+        turned.clamp(-MOST_TURNED, MOST_TURNED)
+    }
+
+    /// Strides a second, each as long as the walk and run mix as drawn (as wanted if neither is).
+    fn pace(&self, speed: f32) -> f32 {
+        let legs = &self.leg_weights;
         let walk_at = FigureMove::Walk as usize;
         let run_at = FigureMove::Run as usize;
         if !self.has[walk_at] || !self.has[run_at] {
@@ -350,26 +454,31 @@ impl SeatFigure {
         }
 
         // Stopping holds the stride: no feet stepping on a body gone still.
-        if self.wanted[walk_at] + self.wanted[run_at] <= 0.0 {
+        if legs.wanted[walk_at] + legs.wanted[run_at] <= 0.0 {
             return 0.0;
         }
 
-        let walking = self.drawn(walk_at, sum);
-        let running = self.drawn(run_at, sum);
+        let walking = legs.drawn(walk_at);
+        let running = legs.drawn(run_at);
         let going = walking + running;
-        let shown = if going > 0.0 { running / going } else { share };
+        let shown = if going > 0.0 {
+            running / going
+        } else {
+            legs.wanted[run_at]
+        };
         let walk = self.walk_stride / WALK_SECONDS;
         let stride = self.walk_stride + (self.run_stride - self.walk_stride) * shown;
         speed.max(walk * SLOWEST_WALK) / stride
     }
 
-    fn frame(&self, feet: Vec3, stands: Quat, sea: f32, sum: f32) -> FigureFrame {
+    fn frame(&self, feet: Vec3, stands: Quat, sea: f32) -> FigureFrame {
         let afloat = matches!(self.figure_move, FigureMove::Swim | FigureMove::Tread);
         let at = if afloat {
             let tread = FigureMove::Tread as usize;
             let kick = if self.has[tread] && self.lengths[tread] > 0.0 {
                 let round = self.times[tread] / self.lengths[tread];
-                (round * std::f32::consts::TAU).sin() * self.weight(tread) / sum.max(1e-4)
+                let share = self.weights.of(tread) / self.weights.sum().max(1e-4);
+                (round * std::f32::consts::TAU).sin() * share
             } else {
                 0.0
             };
@@ -379,36 +488,15 @@ impl SeatFigure {
         } else {
             feet
         };
-        let mut clips = Vec::new();
-        let drawn: f32 = (0..FigureMove::COUNT).map(|at| self.drawn(at, sum)).sum();
-        for (index, has) in self.has.iter().enumerate() {
-            if !has {
-                continue;
-            }
-
-            let weight = if drawn > 1e-4 {
-                self.drawn(index, sum) / drawn
-            } else if index == FigureMove::Idle as usize {
-                1.0
-            } else {
-                0.0
-            };
-            if weight > 0.0 {
-                clips.push(ClipPlay {
-                    clip: FigureMove::ALL[index],
-                    time: self.times[index],
-                    weight,
-                });
-            }
-        }
-
         FigureFrame {
             transform: Mat4::from_scale_rotation_translation(
                 Vec3::splat(self.height),
                 stands * model_turn(),
                 at,
             ),
-            clips,
+            clips: self.weights.plays(&self.times),
+            legs: self.leg_weights.plays(&self.times),
+            legs_turn: self.legs_turn.value,
             figure_move: self.figure_move,
             afloat,
             bend: Bend::default(),
@@ -586,6 +674,78 @@ pub(crate) mod tests {
         }
 
         assert!((frame.clips[0].time - (1.0 - 1.0 / 30.0)).abs() < 1e-5);
+    }
+
+    fn legs_of(frame: &FigureFrame, of: FigureMove) -> f32 {
+        let play = frame.legs.iter().find(|play| play.clip == of);
+        play.map_or(0.0, |play| play.weight)
+    }
+
+    #[test]
+    fn a_shove_on_the_run_is_its_arms_alone_and_a_hit_stop_holds_its_legs() {
+        let look = FigureLook::new(0);
+        let mut figure = SeatFigure::new(&look, &clips());
+        let step = 1.0 / 60.0;
+        let go = |figure: &mut SeatFigure, told, speed| {
+            figure.show(Vec3::ZERO, Quat::IDENTITY, told, speed, 0.0, step)
+        };
+        for _ in 0..60 {
+            go(&mut figure, FigureMove::Idle, 5.0);
+        }
+        for _ in 0..30 {
+            let frame = go(&mut figure, FigureMove::Shove, 5.0);
+            assert!(legs_of(&frame, FigureMove::Run) > 0.99);
+        }
+        let running = go(&mut figure, FigureMove::Shove, 5.0);
+        assert!(weight_of(&running, FigureMove::Shove) > 0.99);
+
+        figure.gait.stopped = true;
+        let was = (running.legs, figure.stride);
+        for _ in 0..6 {
+            let held = go(&mut figure, FigureMove::Shove, 0.0);
+            assert_eq!((held.legs, figure.stride), was);
+        }
+
+        // Stood still, it plants its feet for the shove.
+        figure.gait.stopped = false;
+        for _ in 0..60 {
+            go(&mut figure, FigureMove::Shove, 0.0);
+        }
+        let stood = go(&mut figure, FigureMove::Shove, 0.0);
+        assert_eq!(stood.legs, stood.clips);
+    }
+
+    #[test]
+    fn its_legs_turn_to_where_it_goes_and_step_back_once_that_is_behind() {
+        let look = FigureLook::new(0);
+        let mut figure = SeatFigure::new(&look, &clips());
+        let mut toward = |degrees: f32| {
+            figure.gait.toward = degrees.to_radians();
+            let mut was = figure.stride;
+            let mut turned = 0.0;
+            let mut on = 0.0;
+            for _ in 0..90 {
+                let told = FigureMove::Idle;
+                let frame = figure.show(Vec3::ZERO, Quat::IDENTITY, told, 2.0, 0.0, 1.0 / 60.0);
+                turned = frame.legs_turn.to_degrees();
+                on = repeat(figure.stride - was + 0.5, 1.0) - 0.5;
+                was = figure.stride;
+            }
+            (turned, on > 0.0)
+        };
+        let near = |(turned, on): (f32, bool), (wanted, ahead): (f32, bool)| {
+            assert!((turned - wanted).abs() < 1.0, "{turned} for {wanted}");
+            assert_eq!(on, ahead, "at {wanted}");
+        };
+        near(toward(40.0), (40.0, true));
+        let most = MOST_TURNED.to_degrees();
+        near(toward(105.0), (most, true));
+        near(toward(130.0), (-50.0, false));
+        near(toward(105.0), (-most, false));
+        near(toward(90.0), (most, true));
+        near(toward(180.0), (0.0, false));
+        near(toward(-130.0), (50.0, false));
+        near(toward(-20.0), (-20.0, true));
     }
 
     #[test]
