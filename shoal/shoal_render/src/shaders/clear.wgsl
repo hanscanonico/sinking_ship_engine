@@ -1618,22 +1618,31 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     // Scum where the scene behind lies just under its face (a wall, leg, floor); none on a sheet.
     let edged = straight.w > 0.5 && !sheet && !torrent;
     let under = select(WATER_DEEPEST, dot(i.world - straight.xyz, geo), edged);
+    let field = flows_as_field();
     // The depth step a pixel on, so a gently rising floor gets a line of scum, not a plate.
     var step_px = 0.0;
     var lies = 0.0;
     // The way the water deepens along its face.
     var deepens = vec3<f32>(0.0);
     if (edged && under < shape.w + 2.0 * EDGE_STEP_MOST) {
-        let sx = scene_at(uv0 + vec2<f32>(g.screen.z, 0.0));
-        let sy = scene_at(uv0 + vec2<f32>(0.0, g.screen.w));
-        let ux = select(under, dot(i.world + wx - sx.xyz, geo), sx.w > 0.5);
-        let uy = select(under, dot(i.world + wy - sy.xyz, geo), sy.w > 0.5);
+        // The nearer neighbour each way: past a sill's edge, one pixel of floor passes for a wall.
+        let last = vec2<f32>(1.0) - g.screen.zw;
+        var sx = scene_at(uv0 + vec2<f32>(g.screen.z, 0.0));
+        var sy = scene_at(uv0 + vec2<f32>(0.0, g.screen.w));
+        var on = vec2<f32>(1.0);
+        if (field) {
+            let west = scene_at(uv0 - vec2<f32>(g.screen.z, 0.0));
+            let north = scene_at(uv0 - vec2<f32>(0.0, g.screen.w));
+            if (uv0.x > g.screen.z && west.w > 0.5 && (uv0.x > last.x || distance(west.xyz, straight.xyz) < distance(sx.xyz, straight.xyz))) { sx = west; on.x = -1.0; }
+            if (uv0.y > g.screen.w && north.w > 0.5 && (uv0.y > last.y || distance(north.xyz, straight.xyz) < distance(sy.xyz, straight.xyz))) { sy = north; on.y = -1.0; }
+        }
+        let ux = select(under, dot(i.world + wx * on.x - sx.xyz, geo), sx.w > 0.5);
+        let uy = select(under, dot(i.world + wy * on.y - sy.xyz, geo), sy.w > 0.5);
         step_px = min(max(abs(ux - under), abs(uy - under)), EDGE_STEP_MOST);
         let floor_n = cross(sx.xyz - straight.xyz, sy.xyz - straight.xyz) + vec3<f32>(1e-9, 0.0, 0.0);
         lies = smoothstep(0.75, 0.95, abs(normalize(floor_n).y));
-        deepens = wx * ((ux - under) / max(dot(wx, wx), 1e-12)) + wy * ((uy - under) / max(dot(wy, wy), 1e-12));
+        deepens = wx * (on.x * (ux - under) / max(dot(wx, wx), 1e-12)) + wy * (on.y * (uy - under) / max(dot(wy, wy), 1e-12));
     }
-    let field = flows_as_field();
     if (field) { doors_blend = DOORS_BLEND; }
     // Where it runs, its front comes on in lobes, swells to a lip and pushes its foam before it.
     let runs = select(0.0, lies * smoothstep(LIP_RUNS.x, LIP_RUNS.y, i.tangent.w), field);
