@@ -98,8 +98,15 @@ LIES_UNDER = {
 # it goes further out over one than it left the panel, by the neck: a coat's collar bore it up like a
 # bridge, and a woman's bowed neck came through it. Its other edge goes out by the last of them, and
 # hangs over the shoulder's slope so far: stiff, it stood off that like a wing.
-SINKS, CLEARS_COLLAR, CLEARS_NECK = 0.016, 0.018, 0.011
+SINKS, CLEARS_COLLAR = 0.016, 0.018
 CLEARS_OUTSIDE, HANGS_OVER = 0.002, 0.021
+# Hers goes out so far by the neck and at its other edge, past the stand of a jacket's collar, whose
+# fall is pressed flat in under it; metres it lies on her cloth, and its other edge hangs lower; and
+# where along it, from a panel's top on, it goes with her shoulder as that cloth does. Stiff and sunk
+# like a man's, her collar cut through it in rags, and her sleeve with every arm she bent.
+HERS_GOES, HERS_LIES, HERS_HANGS, HERS_FREE = (0.025, 0.009), 0.0050, 0.0085, (0.03, 0.32)
+# Metres within which two layers of her jacket are its cloth and its lining, not a collar over it.
+LINED = 0.0045
 # Metres within which two corners are one place: the two sides of a seam.
 ONE_PLACE = 0.00003
 # What a lifebelt is worn over: of each a second, for under one.
@@ -2293,6 +2300,17 @@ class Belt(Skin):
         super().__init__(names)
         # Of its hem and its straps: whose place's weights they take, and how far they go with an arm.
         self.told = {}
+        # Of hers: the line its straps go round, and the turns about it of their two ends.
+        self.straps = None
+
+    def free(self, point):
+        """How far a strap goes with the shoulder at a place of it."""
+        if self.straps is None:
+            return smoothstep(1.395, 1.450, point.z)
+        middle, begins, ends = self.straps
+        turn = math.atan2(point.z - 1.385, -(point.y - middle))
+        share = (turn - begins) / (ends - begins)
+        return smoothstep(*HERS_FREE, share) * smoothstep(*HERS_FREE, 1.0 - share)
 
     def at(self, point):
         place, free = self.told.get(point.to_tuple(5), (point, 0.0))
@@ -2387,6 +2405,77 @@ def over_shoulder(front, back, middle, tree, clears):
         even = np.linspace(0.0, far[-1], count + 1)
         rows[:, at] = np.stack([np.interp(even, far, line[:, at, k]) for k in range(3)], 1)
     return rows, np.linspace(0.0, long[-1], count + 1)
+
+
+def without_her_collar():
+    """A tree of her blouse, but for what of a turned-down collar lies over the rest of it."""
+    blouse, flesh = there("Blouse").data, tree_of("Body")
+    whole = tree_of("Blouse")
+    kept = []
+    for face in blouse.polygons:
+        at = face.center
+        if at.z > 1.36 and math.hypot(at.x, at.y) < 0.15:
+            where = flesh.find_nearest(at)[0]
+            down = (where - at).normalized()
+            if whole.ray_cast(at + down * LINED, down, (where - at).length)[0] is not None:
+                continue
+        kept.append(list(face.vertices))
+    return BVHTree.FromPolygons([vertex.co for vertex in blouse.vertices], kept)
+
+
+def on_her_shoulder(front, back, middle, tree):
+    """Her strap's rows from one panel's top to the other's: soft, it lies on her cloth and its hem on it."""
+    fine, count = 48, 24
+    outside = np.linspace(0.0, 1.0, len(front))
+    turns, reach, offs = (np.zeros((fine + 1, len(front))) for _ in range(3))
+    ends = np.array(
+        [
+            [
+                (
+                    math.atan2(p[2] - 1.385, -(p[1] - middle)),
+                    math.hypot(p[2] - 1.385, p[1] - middle),
+                )
+                for p in (a, b)
+            ]
+            for a, b in zip(front, back)
+        ]
+    )
+    for at, (a, b) in enumerate(zip(front, back)):
+        goes = HERS_GOES[0] + (HERS_GOES[1] - HERS_GOES[0]) * outside[at]
+        for step in range(fine + 1):
+            share = step / fine
+            turns[step, at] = ends[at, 0, 0] + (ends[at, 1, 0] - ends[at, 0, 0]) * share
+            offs[step, at] = a[0] + (b[0] - a[0]) * smoothstep(0.15, 0.85, share)
+            offs[step, at] += math.copysign(goes * math.sin(math.pi * share) ** 1.4, a[0])
+            away = Vector((0.0, -math.cos(turns[step, at]), math.sin(turns[step, at])))
+            foot = Vector((offs[step, at], middle, 1.385))
+            hit = first(tree, foot + away * 0.3, -away, 0.29)
+            reach[step, at] = (hit - foot).length if hit is not None else np.nan
+    for row in reach:
+        told = np.flatnonzero(np.isfinite(row))
+        row[:] = np.interp(np.arange(len(row)), told, row[told]) if len(told) else 0.04
+    # Bridging what dips under it, never under what stands up.
+    lies = np.maximum(smoothed(reach, 10, 10, False), reach)
+    lies = np.maximum(smoothed(lies, 6, 8, False), reach)
+    across = np.linspace(-1.0, 1.0, len(front))
+    lies += HERS_LIES + 0.0025 * (1.0 - across**4)
+    lies -= HERS_HANGS * np.sin(np.linspace(0.0, math.pi, fine + 1))[:, None] * outside**3
+    out = lies.copy()
+    out[0], out[-1] = ends[:, 0, 1], ends[:, 1, 1]
+    for _ in range(40):
+        out[1:-1] = (out[:-2] + 2.0 * out[1:-1] + out[2:]) / 4.0
+        out[2:-2] = np.maximum(out[2:-2], lies[2:-2])
+    ys, zs = middle - np.cos(turns) * out, 1.385 + np.sin(turns) * out
+    line = np.stack([offs, ys, zs], 2)
+    half, rows = len(front) // 2, np.zeros((count + 1, len(front), 3))
+    for at in range(len(front)):
+        far = np.linalg.norm(np.diff(line[:, at], axis=0), axis=1)
+        far = np.concatenate([[0.0], np.cumsum(far)])
+        if at == half:
+            long = far[-1]
+        even = np.linspace(0.0, far[-1], count + 1)
+        rows[:, at] = np.stack([np.interp(even, far, line[:, at, k]) for k in range(3)], 1)
+    return rows, np.linspace(0.0, long, count + 1), (middle, *ends[half, :, 0])
 
 
 def rims_of(faces):
@@ -2550,7 +2639,8 @@ def pressed(full, flat, seam, at):
 def lifebelt(rig, over):
     """One sheet of canvas from its hem before, over the shoulders, to its hem behind, sewn over six
     blocks of cork before and six behind; a tape tied round it."""
-    cloth, clears = tree_of(*over), CLEARS_COLLAR if there("Suit") else CLEARS_NECK
+    cloth, hers = tree_of(*over), there("Suit") is None
+    under = without_her_collar() if hers else cloth
     mesh = bmesh.new()
     layer = mesh.loops.layers.uv.verify()
     xs = places(COLUMNS, -BELT_WIDE, BELT_WIDE)
@@ -2572,17 +2662,17 @@ def lifebelt(rig, over):
         borne = [at for at, x in enumerate(xs) if x * side > NECK_HALF]
         borne = borne if side > 0.0 else borne[::-1]
         tops = [[flats[sign][-1, at] for at in borne] for sign in (-1.0, 1.0)]
-        rows, far = over_shoulder(*tops, middle, cloth, clears)
+        if hers:
+            rows, far, skin.straps = on_her_shoulder(*tops, middle, under)
+        else:
+            rows, far = over_shoulder(*tops, middle, cloth, CLEARS_COLLAR)
         cover(hides, rows)
         band = [[grids[-1.0][-1][at] for at in borne]]
         band += [[mesh.verts.new(place) for place in row] for row in rows[1:-1]]
         band += [[grids[1.0][-1][at] for at in borne]]
         for row in band[1:-1]:
             for vert in row:
-                skin.told[vert.co.to_tuple(5)] = (
-                    vert.co.copy(),
-                    smoothstep(1.395, 1.450, vert.co.z),
-                )
+                skin.told[vert.co.to_tuple(5)] = (vert.co.copy(), skin.free(vert.co))
         half, over_block = len(band) // 2, [across[at] for at in borne]
         up_to = [up[-1] + one for one in far]
         up_from = [BEHIND + up[-1] + far[-1] - one for one in far[half:]]
@@ -2679,6 +2769,8 @@ def held_off(flesh, was, now):
     over = max((was - where).dot(normal), 0.0)
     least = min(over, 0.0050 + 0.40 * over)
     where, normal, _, _ = flesh.find_nearest(now, 0.04)
+    if where is None:
+        return now
     short = least - (now - where).dot(normal)
     return now + normal * short * share if short > 0.0 else now
 
@@ -2743,7 +2835,7 @@ def belted(name, skin, tree, rims):
             told = {under.vertex_groups[group.group].name: group.weight for group in vertex.groups}
         if held > 0.0:
             told = {bone: weight * (1.0 - held) for bone, weight in told.items()}
-            skin.told[where.to_tuple(5)] = (where, smoothstep(1.395, 1.450, where.z))
+            skin.told[where.to_tuple(5)] = (where, skin.free(where) if where.z > 1.395 else 0.0)
             for bone, weight in skin.at(where):
                 told[bone] = told.get(bone, 0.0) + weight * held
         for group in under.vertex_groups:

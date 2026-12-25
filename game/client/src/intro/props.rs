@@ -1,5 +1,6 @@
 //! What a shot needs that no ship carries (ADR 0369): parts of the models set down, held or shed.
 
+use super::cast::eased;
 use super::reel::{placed, Hers, On, Reel, Shot};
 use crate::extras::Grip;
 #[cfg(test)]
@@ -180,6 +181,9 @@ pub struct Held {
     /// Seconds of the shot it is held from and to; none is all of it.
     #[serde(default)]
     pub during: Option<[f64; 2]>,
+    /// Seconds it takes to come here from where another, or the same, had it till then.
+    #[serde(default)]
+    pub over: f64,
     /// The floor it falls to once let go of, in the shot's space; with none it is gone.
     #[serde(default)]
     pub drops: Option<f32>,
@@ -617,6 +621,24 @@ impl Held {
         let turn = Mat3::from_cols(up.cross(front), up, front);
         Mat4::from_translation(from) * Mat4::from_mat3(turn)
     }
+
+    /// `place`, or on its way there from where it was held till this took it.
+    fn handed(&self, place: Mat4, all: &[(&Held, &Holder)], seconds: f64) -> Mat4 {
+        let Some([from, _]) = self.during else {
+            return place;
+        };
+        if seconds >= from + self.over {
+            return place;
+        }
+        let till = |held: &Held| held.during.is_some_and(|[_, to]| (to - from).abs() < 1e-6);
+        let Some((held, holder)) = all.iter().find(|(held, _)| till(held)) else {
+            return place;
+        };
+        let [(_, was, at), (_, is, to)] =
+            [held.place(holder), place].map(|place| place.to_scale_rotation_translation());
+        let share = eased((seconds - from) / self.over);
+        Mat4::from_rotation_translation(was.slerp(is, share), at.lerp(to, share))
+    }
 }
 
 impl Props {
@@ -776,8 +798,10 @@ impl Props {
         }
         let all = holders.iter();
         let all = all.flat_map(|holder| holder.holds.iter().map(move |held| (held, holder)));
-        for (index, (held, holder)) in all.enumerate() {
+        let all: Vec<_> = all.collect();
+        for (index, &(held, holder)) in all.iter().enumerate() {
             if let Some(place) = self.held(index, held, holder, seconds) {
+                let place = held.handed(place, &all, seconds);
                 self.put(r, finishes, (&held.part, holder.grip.inside), place, items);
             }
         }
@@ -985,6 +1009,35 @@ mod tests {
         let (breast, leant) = holder.grip.breast;
         assert!(place.transform_vector3(Vec3::Y).distance(leant * Vec3::Y) < 1e-5);
         assert!(place.w_axis.truncate().distance(breast + leant * LAPEL) < 1e-5);
+    }
+
+    #[test]
+    fn a_flower_goes_from_her_fingers_to_his_coat_and_never_leaps() {
+        let holds = |text: &str| -> Vec<Held> { serde_json::from_str(text).expect("a flower") };
+        let hers = holds(
+            r#"[{"part": "flower", "by": "left", "to": "under", "looks": [0, 0, 1], "during": [0, 1]}]"#,
+        );
+        let his = holds(
+            r#"[{"part": "flower", "by": "lapel", "to": "under", "looks": [0, 1, 0.2], "during": [1, 9], "over": 0.5}]"#,
+        );
+        let hands = [Vec3::new(0.3, 1.4, 0.5), Vec3::new(-0.2, 1.1, 0.2)];
+        let [her, him] = [&hers, &his].map(|holds| Holder {
+            holds,
+            grip: gripping(hands),
+            space: Mat4::IDENTITY,
+        });
+        let all = [(&hers[0], &her), (&his[0], &him)];
+        let at = |seconds: f64| {
+            let (held, holder) = all[usize::from(seconds >= 1.0)];
+            held.handed(held.place(holder), &all, seconds)
+        };
+        let gone = |a: f64, b: f64| at(a).w_axis.distance(at(b).w_axis);
+        let whole = gone(0.5, 9.0);
+        assert!(whole > 0.1 && gone(0.999, 1.0) < 1e-4, "{whole}");
+        let frames = (0..30).map(|frame| 0.9 + f64::from(frame) / 30.0);
+        let most = frames.map(|t| gone(t, t + 1.0 / 30.0)).fold(0.0, f32::max);
+        assert!(most < whole * 0.12, "{most} of {whole}");
+        assert!(gone(1.5, 9.0) < 1e-6);
     }
 
     #[test]

@@ -126,6 +126,11 @@ pub fn bring(
             at: transform.transform_point3(own.at),
             turn: body * own.turn,
         };
+        let at = |node: usize| globals[node].w_axis.truncate();
+        let (shoulder, elbow, wrist) = (at(upper), at(fore), at(hand));
+        let hangs = transform.transform_point3(shoulder);
+        let far = shoulder.distance(elbow) + elbow.distance(wrist) + PALM;
+        let far = far * transform.x_axis.length();
         let mut goal = held;
         for reach in &reaches[side] {
             let own = Own {
@@ -139,13 +144,13 @@ pub fn bring(
             let turn = reach.ways.map_or(held.turn, |[fingers, palm]| {
                 facing(there * fingers, there * palm)
             });
+            // No farther than its arm goes, or let go of what is gone it comes back all at once.
+            let at = hangs + (at - hangs).clamp_length_max(far);
             goal.at = goal.at.lerp(at, reach.share);
             goal.turn = goal.turn.slerp(turn, reach.share);
         }
         let turn = body.inverse() * goal.turn;
         let wrist_to = back.transform_point3(goal.at) - turn * Vec3::Y * PALM;
-        let at = |node: usize| globals[node].w_axis.truncate();
-        let (shoulder, elbow, wrist) = (at(upper), at(fore), at(hand));
         let (first, second) = drawing::arm_reach::reach(shoulder, elbow, wrist, wrist_to, elbow);
         people::turn_at(skeleton, pose, upper, first);
         people::turn_at(skeleton, pose, fore, second);
@@ -242,6 +247,32 @@ mod tests {
             bring((figure, &bones), told, &gone, &[], &mut pose);
             assert!(stood(figure, &pose, transform)[1].at.distance(was[1].at) < 2e-3);
         }
+    }
+
+    #[test]
+    fn a_hand_that_lets_go_of_what_is_out_of_its_reach_comes_back_evenly() {
+        let figures = people::readied_figures();
+        let figure = &figures[0];
+        let bones = Bones::of(&figure.skeleton);
+        let told = (Mat4::IDENTITY, (Vec3::Y * 1.55, Quat::IDENTITY));
+        let at = |share: f32| {
+            let mut pose = figure.skeleton.rest.clone();
+            let gone = Toward::Point(Vec3::new(-0.6, -2.5, 1.2));
+            let lets_go = Reach {
+                ways: None,
+                ..reach(Toward::Own, share)
+            };
+            let reaches = [vec![], vec![reach(gone, 1.0), lets_go]];
+            bring((figure, &bones), told, &reaches, &[], &mut pose);
+            stood(figure, &pose, Mat4::IDENTITY)[1].at
+        };
+        let gone = (0..10u8).map(|step| {
+            let [was, is] = [step, step + 1].map(|step| at(f32::from(step) / 10.0));
+            was.distance(is)
+        });
+        let most = gone.fold(0.0, f32::max);
+        let whole = at(0.0).distance(at(1.0));
+        assert!(whole > 0.3 && most < whole * 0.25, "{most} of {whole}");
     }
 
     #[test]

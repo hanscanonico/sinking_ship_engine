@@ -3,7 +3,8 @@
     python tools/figures/film_lashes.py
 
 The port's were clumped and thick, and at a film's distance drew spikes round an eye. Each card
-keeps its place, so that the figures' own faces of it need no change; the brows are left as they are.
+keeps its place, so that the figures' own faces of it need no change; the brows are left as they are,
+but for their outer ends: drawn out to a pencil's line, they fade sooner. Run again it changes nothing.
 """
 
 import os
@@ -16,6 +17,9 @@ PICTURE = os.path.join(ROOT, "assets", "textures", "figure_brows", "base_color.p
 
 # Texels, of a picture 1024 across: where the lashes begin, right of the brows.
 LASHES_FROM = 500
+# Texels where a brow's outer end begins to fade and is gone: the upper brow's to the right, the
+# lower's to the left; and the row between the two.
+FADES, BETWEEN = ((385, 452), (115, 48)), 300
 # How much finer it is drawn before it is brought down.
 FINER = 6
 # A card's roots and its tips, from the inner corner of the eye to the outer.
@@ -126,6 +130,11 @@ def painted():
     right = np.s_[:, LASHES_FROM:]
     at[right][..., :3] = 0
     at[..., 3][right] = np.round(255.0 * np.clip(small[right], 0.0, 1.0))
+    for rows, (begins, gone) in zip((np.s_[:BETWEEN], np.s_[BETWEEN:]), FADES):
+        share = np.clip((np.arange(LASHES_FROM) - gone) / (begins - gone), 0.0, 1.0)
+        most = np.round(255.0 * share * share * (3.0 - 2.0 * share)).astype(np.uint8)
+        brow = at[rows][:, :LASHES_FROM, 3]
+        np.minimum(brow, most, out=brow)
     return Image.fromarray(at)
 
 

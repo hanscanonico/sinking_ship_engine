@@ -84,6 +84,9 @@ const HINTED: f64 = 4.0;
 const NEST_BELL: &str = "nest_bell";
 /// Metres over its feet a standing seat's eyes are.
 const EYES: f32 = 1.62;
+/// Seconds a filament takes to glow and to go out, and the share of its kelvins it has left then.
+const FILAMENT: f64 = 0.12;
+const COOLED: f32 = 0.72;
 /// Metres off which a rocket still lights anything.
 const ROCKET_REACHES: f32 = 420.0;
 const ARC_REACHES: f32 = 60.0;
@@ -1195,11 +1198,19 @@ impl Reel {
     }
 }
 
+/// How much of itself a lamp gives: all of it on the first frame of a shot it is lit in.
+fn glows(lit: Option<[f64; 2]>, seconds: f64) -> f32 {
+    let Some([from, to]) = lit else {
+        return 1.0;
+    };
+    let since = |at: f64| ((seconds - at) / FILAMENT).clamp(0.0, 1.0) as f32;
+    let up = if from > 0.0 { since(from) } else { 1.0 };
+    up * (1.0 - since(to))
+}
+
 fn lit(index: usize, lamp: &Lamp, (on, her): (On, Mat4), seconds: f64) -> Option<LocalLight> {
-    if lamp
-        .lit
-        .is_some_and(|[from, to]| !(from..to).contains(&seconds))
-    {
+    let glows = glows(lamp.lit, seconds);
+    if glows <= 0.0 {
         return None;
     }
     let position = placed(on, lamp.at, her);
@@ -1217,8 +1228,8 @@ fn lit(index: usize, lamp: &Lamp, (on, her): (On, Mat4), seconds: f64) -> Option
         },
         position,
         direction: toward.map_or(Vec3::NEG_Y, |way| way.normalize_or(Vec3::NEG_Y)),
-        color: kelvin(lamp.kelvin),
-        intensity: lamp.candela * (1.0 - flicker),
+        color: kelvin(lamp.kelvin * (COOLED + (1.0 - COOLED) * glows)),
+        intensity: lamp.candela * (1.0 - flicker) * glows,
         range: lamp.range,
         radius: lamp.globe,
         shadow: lamp.casts.then(|| LightShadow {
@@ -1240,6 +1251,21 @@ mod tests {
     use super::cast::Hold;
     use super::*;
     use sim::match_rules::MatchRules;
+
+    #[test]
+    fn a_lamp_glows_up_and_dies_away_but_is_whole_as_a_shot_cuts_in() {
+        assert_eq!(glows(None, 0.0), 1.0);
+        assert_eq!(glows(Some([0.0, 2.0]), 0.0), 1.0);
+        let one = |seconds| glows(Some([1.0, 2.0]), seconds);
+        assert_eq!([0.9, 1.5, 2.0, 2.5].map(one), [0.0, 1.0, 1.0, 0.0]);
+        let next = |seconds| glows(Some([2.0, 9.0]), seconds);
+        for frame in 0..30 {
+            let seconds = 1.8 + f64::from(frame) / 60.0;
+            let both = one(seconds) + next(seconds);
+            assert!((both - 1.0).abs() < 1e-5, "{both} at {seconds}");
+            assert!((one(seconds) - one(seconds + 1.0 / 60.0)).abs() < 0.15);
+        }
+    }
 
     #[test]
     fn the_reels_words_are_translated_and_its_sounds_are_in_the_kit() {

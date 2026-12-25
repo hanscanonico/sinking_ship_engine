@@ -59,6 +59,9 @@ know leaves the game without its film (`WARN no intro: …`), so run
   `plunges`, `rockets` and `sheds` go by the shot's own seconds (ADR 0369), `gape` too (ADR 0399).
 - Only the lamp strongest at the eye darkens what its light grazes, over 25 cm and hard-edged: a soft
   lamp by the lens that is the strongest there, and `casts` on the others, keep it off a face.
+- Judge an edge on a still of the film's own size, enlarged by whole numbers: a small one hides steps and dots. The lens
+  works on each frame before they are averaged, and nothing is sharpened (ADR 0536). Teeth along a key's shadow want it
+  `wide`; dots along a seam of hers are a lit room behind it: put it out by `failing`.
 - `steams` (m/s) sends the sea, her smoke and her flags by her, who stays where she is (ADR 0420).
   `cleared` strikes what is drawn of her with its middle in a box (ADR 0422): the way to have an
   armchair of hers out of a picture. The shot's own `piece` says which half `on: her` is once she parts.

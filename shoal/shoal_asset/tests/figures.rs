@@ -59,6 +59,9 @@ const FACES: [&str; 26] = [
     "LookDown",
 ];
 
+/// The film's lead has a face of his own, beside those every figure has.
+const SCULPTED: (&str, &str) = ("person", "Sculpted");
+
 fn assert_same_figure(name: &str, baked: &Figure, gltf: &Figure) {
     assert_eq!(baked.skeleton, gltf.skeleton, "{name}: skeleton");
     assert_eq!(baked.parts.len(), gltf.parts.len(), "{name}: parts");
@@ -139,9 +142,14 @@ fn baked_figures_match_load_figure() {
         }
 
         // The faces are on the body, and the tint and skin hooks came through.
-        assert_eq!(fig.morph_names(), FACES, "{name}");
+        let (who, own) = SCULPTED;
+        let mut faces = fig.morph_names();
+        let all = faces.len();
+        assert_eq!(faces.contains(&own), name == who, "{name}");
+        faces.retain(|face| *face != own);
+        assert_eq!(faces, FACES, "{name}");
         let body = fig.parts.iter().find(|p| p.name == "Body").unwrap();
-        assert_eq!(body.morphs.len(), FACES.len(), "{name}");
+        assert_eq!(body.morphs.len(), all, "{name}");
         assert!(body.morphs.iter().all(|m| !m.vertices.is_empty()
             && m.normals.len() == m.vertices.len()
             && m.vertices.len() < body.vertices.len()));

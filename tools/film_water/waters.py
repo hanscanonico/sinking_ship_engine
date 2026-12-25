@@ -273,6 +273,49 @@ WATERS = {
         sprays=(200.0, 3500),
         clots=(0.0, 0),
     ),
+    # The same from thirty metres off as she opens: the sea falls into her, and her own air comes out.
+    "tear": dict(
+        shot="tears",
+        starts=-1.5,
+        came=True,
+        sea=True,
+        moves=("fore", "after"),
+        within=((-28.0, -8.0, -42.0), (17.0, 9.0, 4.0)),
+        seconds=4.1,
+        cell=0.17,
+        most=30e6,
+        pools=[dict(box=((-28.0, -8.0, -42.0), (17.0, 0.0, 4.0)))],
+        fastest=25.0,
+        torn=(1.0, 5.0),
+        quick=(0.9, 3.2),
+        beats=6.0,
+        halves=5.0,
+        deep=4,
+        rises=1.6,
+        hollows=0.5,
+        sheds=dict(near=1.0, low=-5.0, high=0.4, rate=0.6, lifts=14.0, steady=0.05, since=0.4),
+        # Out of the foot of it in ragged bursts, one after another; then all along as it widens.
+        wells=[
+            dict(at=at, round=wide, goes=goes, hard=hard, open=when, ragged=(0.75, 2.0, 0.7))
+            for at, wide, goes, hard, when in (
+                ((-3.4, -0.8, -15.2), 1.9, 13.0, 16.0, (0.7, 0.8, 1.2, 1.7)),
+                ((-4.4, -0.8, -15.0), 2.6, 11.0, 13.0, (1.3, 1.5, 2.1, 2.9)),
+                ((-4.4, -1.0, -12.5), 2.8, 9.0, 10.0, (1.6, 2.0, 4.0, 5.5)),
+                ((-7.2, -0.8, -15.6), 2.2, 10.0, 12.0, (2.0, 2.2, 2.7, 3.6)),
+                ((-0.8, -0.8, -15.6), 2.4, 10.5, 12.0, (2.5, 2.7, 3.4, 4.4)),
+            )
+        ],
+        grows=1.4,
+        told_to=26.0,
+        faces=20000,
+        drops_most=700,
+        froths=9000,
+        froths_dense=320000,
+        froths_wide=0.034,
+        froths_least=0.010,
+        sprays=(500.0, 5000),
+        clots=(0.0, 0),
+    ),
     # Her side as she parts: the stern half settles in the sea, that comes in at the wedge between.
     "hinge": dict(
         shot="hinges",
@@ -281,7 +324,7 @@ WATERS = {
         sea=True,
         moves=("fore", "after"),
         within=((-150.0, -12.0, -42.0), (14.0, 14.0, 20.0)),
-        seconds=6.8,
+        seconds=6.1,
         cell=0.40,
         most=18e6,
         pools=[dict(box=((-150.0, -12.0, -42.0), (14.0, 0.0, 20.0)))],

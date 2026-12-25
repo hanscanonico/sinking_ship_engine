@@ -1077,15 +1077,84 @@ def falls():
     return t.done()
 
 
+def cracks():
+    """From the sea by her side: she groans, and one crack runs from her promenade to the water."""
+    t = Track("cracks", 0.9)
+    goes, ends = t.shot["shakes"][0]["at"], t.long
+    night(t, (0, -20), (ends, -18))
+    people(t, 22, 31, (0, -17), (goes, -14), (ends, -11), high=2600, cries=-4)
+    t.bed(rumble(t.all, 220), (0, -11), (goes - 0.06, -8), (goes + 0.03, 3), (ends, -2))
+    tearing = ((0, -22), (goes - 0.05, -14), (goes + 0.02, 0), (ends, -4))
+    t.bed(away(rends(t.all, 8), 30), *tearing)
+    groans(t, -0.35, 3, -5, 0.0, pitch=0.6, metres=25, rings=3.0, back=-6)
+    for after, name, first, long, pitch, db, pan in (
+        (0.0, 366086, 0.0, 2.4, 0.5, -3, 0.0),
+        (0.0, 353928, 0.33, 2.8, 0.66, -1, 0.05),
+        (0.03, 218821, 0.1, 1.8, 0.4, -6, -0.1),
+        (0.12, 386215, 0.0, 1.4, 0.4, -6, 0.1),
+        (0.42, 104003, 0.0, 1.6, 0.5, -8, 0.0),
+    ):
+        x = take(name, first, long, pitch=pitch, low=32, high=7000, rise=0.002, fall=0.9)
+        t.put(goes + after, wet(x, 2.8, -7, dark=2000, seed=int(after * 100) + 3), db, pan)
+    t.put(goes, thump(33, 1.8, 1.5), -3)
+    # Down her side, a strake of plates after another.
+    for i in range(6):
+        gives = struck(386374, i, 0.25, pitch=1.2 - 0.1 * i, low=150, high=6000)
+        t.put(goes + 0.05 + 0.07 * i, wet(gives, 1.4, -8, seed=i), -9 - i, 0.02 * i)
+    arcs_heard(t, "cracks", -9, high=7000, rings=1.2)
+    falters(t, "cracks", -18, high=4000, pan=0.1)
+    return t.done()
+
+
+def tears():
+    """From there again: her halves draw apart, what she held falls out, and the sea falls in."""
+    t = Track("tears", 0.8)
+    ends = t.long
+    t.bed(away(rends(t.all, 6), 25), (0, 0), (1.0, 2), (ends, -1))
+    t.bed(rumble(t.all, 230), (0, 1), (1.2, 3), (ends, 2))
+    t.bed(away(torrent(t.all, 13), 20), (0, -16), (0.6, -6), (1.4, 1), (ends, 3))
+    people(t, 24, 32, (0, -11), (ends, -9), high=2600, cries=-3)
+    groans(t, -0.2, 5, -4, -0.1, pitch=0.5, metres=20, rings=3.5, back=-5)
+    groans(t, 1.0, 2, -5, 0.15, pitch=0.42, metres=20, rings=3.5, back=-5)
+    # A deck after another lets go of the next.
+    for at, name, first, long, pitch, db, pan in (
+        (-0.1, 353928, 0.33, 2.6, 0.55, -4, 0.0),
+        (0.35, 386215, 0.0, 1.4, 0.38, -7, -0.2),
+        (0.8, 366086, 0.0, 2.2, 0.45, -4, 0.1),
+        (1.25, 104003, 0.0, 1.8, 0.48, -7, -0.3),
+        (1.7, 353928, 0.33, 2.4, 0.46, -5, 0.2),
+        (2.1, 340583, 0.0, 1.5, 0.38, -8, 0.0),
+    ):
+        x = take(name, first, long, pitch=pitch, low=32, high=6000, rise=0.003, fall=0.8)
+        t.put(at, wet(x, 2.8, -7, dark=1900, seed=int(at * 100) + 20), db, pan)
+    t.put(0.8, thump(35, 1.8, 1.4), -6)
+    # The sea bursts up at the foot of it, and her plates come down in that.
+    for at, name, first, long, pitch, db, pan in (
+        (0.25, 376799, 18.8, 2.2, 0.72, -9, 0.0),
+        (0.95, 430977, 0.0, 2.6, 0.80, -6, -0.1),
+        (1.55, 376799, 4.6, 2.2, 0.66, -8, 0.3),
+        (1.9, 398039, 0.0, 1.3, 0.42, -9, -0.35),
+    ):
+        x = take(name, first, long, pitch=pitch, low=40, high=6000, rise=0.004, fall=0.9)
+        t.put(at, wet(x, 2.0, -9, dark=2200, seed=int(at * 100)), db, pan)
+    lets_go = next(
+        play for one in t.shot["extras"] for play in one["plays"] if play["clip"] == "Fall"
+    )
+    t.put(lets_go["from"], wet(away(cry(3, pitch=0.9), 25), 1.8, -8, dark=2600, seed=3), -11, 0.0)
+    arcs_heard(t, "tears", -9, high=7000, rings=1.2)
+    falters(t, "tears", -18, high=4000, pan=0.1)
+    return t.done()
+
+
 def splits():
     """Her deck opens under those on it: planks, plates and arcs, and her lounge going down the gap."""
     t = Track("splits", 0.3)
     warns, goes, ends = t.shot["shakes"][0]["at"], parts("splits"), t.long
-    crying = ((0, -13), (warns, -10), (goes, -7), (ends, -6))
+    crying = ((0, -10), (warns + 0.1, -9), (goes, -7), (ends, -6))
     people(t, 18, 23, *crying, high=5000, cries=-6)
-    tearing = ((0, -20), (warns, -13), (goes - 0.05, -10), (goes, 1), (2.0, -2), (ends, -5))
+    tearing = ((0, -8), (goes - 0.05, -9), (goes, 1), (goes + 1.0, -1), (ends, -3))
     t.bed(rends(t.all, 5), *tearing)
-    weight = ((0, -13), (warns + 0.1, -9), (goes - 0.05, -9), (goes + 0.05, 3), (ends, -3))
+    weight = ((0, -6), (goes - 0.05, -7), (goes + 0.05, 3), (ends, -1))
     t.bed(rumble(t.all, 240), *weight)
     rng = np.random.default_rng(35)
     # Feet on the planks, till there are none under them.
@@ -1125,7 +1194,8 @@ def splits():
         t.put(at, wet(x, 1.6, -7, dark=3500, seed=n), db, rng.uniform(-0.6, 0.6))
     for i, prop in enumerate(prop for prop in t.shot["props"] if "lies" in prop):
         lands = away(thud(i), 25)
-        t.put(prop["lies"] + 0.85, wet(lands, 1.8, -4, dark=1800, seed=i), -9, 0.2 * i - 0.2)
+        falls_at = prop["from"] + prop["lies"] + 0.85
+        t.put(falls_at, wet(lands, 1.8, -4, dark=1800, seed=i), -9, 0.2 * i - 0.2)
     arcs_heard(t, "splits", -8, pan=0.05)
     falters(t, "splits", -16, pan=0.1)
     for at, i, pitch, db, pan in ((goes + 0.12, 1, 1.0, -8, -0.4), (goes + 1.2, 0, 1.06, -8, 0.4)):
@@ -1134,15 +1204,14 @@ def splits():
 
 
 def hinges():
-    """Two hundred metres off, from her boat: her back is broken, and her stern falls away."""
+    """Two hundred metres off, from her boat: her back is broken, and her stern on its way down."""
     t = Track("hinges", 0.5)
     ends = t.long
     breaks = [sparks["from"] for sparks in t.shot["sparks"]]
     first = breaks[0]
     night(t, (0, -14), (ends, -17), at=7)
-    tears = ((0, -16), (first - 0.15, -11), (first + 0.05, -2), (1.6, -6), (ends, -5))
-    t.bed(away(rends(t.all, 2), 110), *tears)
-    t.bed(rumble(t.all), (0, -18), (first - 0.1, -11), (first + 0.1, -2), (2.2, -6), (ends, 0))
+    t.bed(away(rends(t.all, 2), 110), (0, -2), (1.2, -6), (ends, -5))
+    t.bed(rumble(t.all), (0, -2), (1.6, -6), (ends, 0))
     # It gives, and gives again as she goes: each time what is left of her is less.
     for n, at in enumerate(breaks):
         for later, name, begins, long, pitch, high, db, pan in (
@@ -1159,9 +1228,9 @@ def hinges():
     # Her frames all the way down: lower as she falls faster.
     for at, i, db, pitch in (
         (-0.4, 2, -11, 0.7),
-        (1.2, 5, -8, 0.6),
-        (2.7, 0, -7, 0.5),
-        (3.7, 5, -6, 0.42),
+        (0.9, 5, -8, 0.6),
+        (2.2, 0, -7, 0.5),
+        (3.3, 5, -6, 0.42),
     ):
         groans(t, at, i, db, 0.1, pitch=pitch, metres=65, rings=4.0, back=-4)
     # A block of her lamps after another goes, and what was behind them with it.
@@ -1169,8 +1238,8 @@ def hinges():
         within = wet(away(thud(i % 4), 140), 2.6, -5, dark=900, seed=i)
         t.put(at + 0.05, within, -9, 0.1 + 0.08 * i)
     # The sea drawn from under her, and wind as she comes.
-    t.bed(away(torrent(t.all, 8), 90), (0, -50), (1.6, -30), (3.4, -18), (ends, -9))
-    people(t, 26, 14, (0, -19), (first + 0.4, -10), (ends, -7), high=2200, cries=-3)
+    t.bed(away(torrent(t.all, 8), 90), (0, -34), (1.2, -26), (2.8, -17), (ends, -9))
+    people(t, 26, 14, (0, -12), (first + 0.4, -10), (ends, -7), high=2200, cries=-3)
     arcs_heard(t, "hinges", -13, high=3600, pan=-0.2, rings=2.5)
     falters(t, "hinges", -24, high=2200, pan=0.1)
     # In the boat a breath is drawn, and one of them is on her feet.
@@ -1424,7 +1493,9 @@ TRACKS = {
     "left": left,
     "band": band_plays,
     "falls": falls,
+    "cracks": cracks,
     "splits": splits,
+    "tears": tears,
     "hinges": hinges,
     "crashes": crashes,
     "stern": stern,
@@ -1465,7 +1536,9 @@ LOUD = {
     "left": -28,
     "band": -30,
     "falls": -15,
+    "cracks": -15,
     "splits": -14,
+    "tears": -13.5,
     "hinges": -15,
     "crashes": -13.5,
     "stern": -16,

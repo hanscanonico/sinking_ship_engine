@@ -4742,7 +4742,7 @@
   },
   "film": {
    "file": "models/film.glb",
-   "bytes": 41819788,
+   "bytes": 41823400,
    "source": "art/models/film/film.blend (tools/models/film.py)",
    "nodes": [
     "bell_arm.Iron",
@@ -4780,6 +4780,8 @@
     "coal_shovel.Plate",
     "coal_shovel.Tread",
     "coal_shovel",
+    "deadwood.Iron",
+    "deadwood",
     "furnace_embers.Fire",
     "furnace_embers",
     "helm_stand.Brass",
@@ -4900,7 +4902,7 @@
     "wreck_fore.White",
     "wreck_fore"
    ],
-   "triangles": 696731,
+   "triangles": 696759,
    "bbox": [
     [
      -34.2401,
@@ -5450,6 +5452,27 @@
        0.056,
        0.0053,
        0.0173
+      ]
+     ]
+    },
+    {
+     "node": "deadwood.Iron",
+     "mesh": "deadwood.Iron",
+     "parent": "deadwood",
+     "triangles": 24,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -2.95,
+       -3.4,
+       -0.08
+      ],
+      [
+       2.0,
+       13.4,
+       0.08
       ]
      ]
     },
@@ -6108,7 +6131,7 @@
      "node": "order_telegraph.Iron",
      "mesh": "order_telegraph.Iron",
      "parent": "order_telegraph",
-     "triangles": 36960,
+     "triangles": 36964,
      "materials": [
       "Iron"
      ],
@@ -27746,7 +27769,7 @@
   },
   "fuller": {
    "file": "figures/fuller.glb",
-   "bytes": 21601860,
+   "bytes": 21777980,
    "source": "art/figures/fuller/fuller.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -27921,7 +27944,7 @@
       ],
       [
        0.6331,
-       1.4696,
+       1.4701,
        0.1992
       ]
      ]
@@ -28181,7 +28204,7 @@
       ],
       [
        0.1645,
-       1.448,
+       1.4527,
        0.2667
       ]
      ]
@@ -28656,7 +28679,7 @@
   },
   "person": {
    "file": "figures/person.glb",
-   "bytes": 36551920,
+   "bytes": 37489972,
    "source": "art/figures/person/person.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -28776,7 +28799,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 585752,
+   "triangles": 586232,
    "bbox": [
     [
      -0.867,
@@ -29003,20 +29026,20 @@
      "node": "BrowLocks",
      "mesh": "BrowLocks",
      "parent": "Rig",
-     "triangles": 3240,
+     "triangles": 3720,
      "materials": [
       "Locks"
      ],
      "bbox": [
       [
-       -0.0596,
-       1.5982,
-       0.1191
+       -0.0501,
+       1.5965,
+       0.1354
       ],
       [
-       0.058,
-       1.6114,
-       0.1525
+       0.0505,
+       1.6116,
+       0.1522
       ]
      ]
     },
@@ -30786,7 +30809,7 @@
   },
   "slender": {
    "file": "figures/slender.glb",
-   "bytes": 31711248,
+   "bytes": 31889296,
    "source": "art/figures/slender/slender.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -30871,7 +30894,7 @@
     ],
     [
      0.8082,
-     1.7581,
+     1.7629,
      0.238
     ]
    ],
@@ -30962,7 +30985,7 @@
       ],
       [
        0.6437,
-       1.4502,
+       1.4533,
        0.1512
       ]
      ]
@@ -31222,7 +31245,7 @@
       ],
       [
        0.1657,
-       1.4254,
+       1.4304,
        0.234
       ]
      ]
@@ -31279,14 +31302,14 @@
      ],
      "bbox": [
       [
-       -0.1248,
+       -0.1254,
        1.4609,
-       -0.0883
+       -0.0915
       ],
       [
-       0.1259,
-       1.7581,
-       0.1473
+       0.1232,
+       1.7629,
+       0.1425
       ]
      ]
     },
@@ -35934,7 +35957,7 @@
   },
   "woman": {
    "file": "figures/woman.glb",
-   "bytes": 21544596,
+   "bytes": 21724588,
    "source": "art/figures/woman/woman.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -36109,7 +36132,7 @@
       ],
       [
        0.6445,
-       1.4616,
+       1.4626,
        0.1682
       ]
      ]
@@ -36369,7 +36392,7 @@
       ],
       [
        0.1659,
-       1.4336,
+       1.4379,
        0.2566
       ]
      ]
@@ -36966,7 +36989,7 @@
    "files": [
     "textures/figure_brows/base_color.png"
    ],
-   "bytes": 161467
+   "bytes": 160012
   },
   "figure_eyes": {
    "files": [

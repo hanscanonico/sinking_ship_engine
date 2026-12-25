@@ -60,6 +60,38 @@ WAYS = {
     "BrowsGrieved": (("eyebrows-left-inner-up", 1.0), ("eyebrows-right-inner-up", 1.0)),
     "BrowsDown": (("eyebrows-left-down", 1.0), ("eyebrows-right-down", 1.0)),
 }
+# One of the film's own faces over its figure's build, worn whole and for good: MakeHuman's modelling
+# targets and their shares, "{}" for each side. As built the hero had a long lip, a heavy chin and a
+# needle of a nose, and was another man from every side.
+SCULPTED = "Sculpted"
+SCULPTS = {
+    "person": {
+        "nose/nose-scale-vert-decr": 0.35,
+        "nose/nose-scale-depth-decr": 0.35,
+        "nose/nose-width1-decr": 0.30,
+        "nose/nose-hump-decr": 0.20,
+        "nose/nose-point-width-decr": 0.20,
+        "eyes/{}-eye-scale-incr": 0.70,
+        "eyes/{}-eye-push1-in": 0.20,
+        "eyebrows/eyebrows-trans-forward": 0.28,
+        "eyebrows/eyebrows-trans-down": 0.25,
+        "cheek/{}-cheek-inner-decr": 0.35,
+        "cheek/{}-cheek-bones-incr": 0.55,
+        "cheek/{}-cheek-volume-decr": 0.40,
+        "head/head-fat-decr": 0.25,
+        "chin/chin-cleft-incr": 0.30,
+        "chin/chin-jaw-drop-incr": 0.25,
+        "chin/chin-prominent-incr": 0.25,
+        "chin/chin-width-decr": 0.45,
+        "chin/chin-height-decr": 0.20,
+        "mouth/mouth-angles-down": 0.35,
+        "mouth/mouth-scale-horiz-decr": 0.15,
+        "mouth/mouth-cupidsbow-incr": 0.40,
+        "mouth/mouth-lowerlip-volume-decr": 0.20,
+    },
+}
+# What lies on a brow and must go with it.
+SCULPTED_HAIR = ("HairSlick", "HairSlickLocks", "HairSlickSoakedLocks")
 # Degrees an eye turns at a look's full weight, to its owner's left and up.
 LOOKS = {
     "LookLeft": (24.0, 0.0),
@@ -186,15 +218,22 @@ class Human:
         }
         self.meshes["skin"] = [tuple(face.vertices) for face in base.data.polygons]
         rest = {"skin": shown(base), **{name: shown(obj) for name, obj in worn.items()}}
-        units = os.path.join(
-            LocationService.get_mpfb_data("targets"), "expression", "units", "caucasian"
-        )
+        kept = LocationService.get_mpfb_data("targets")
+        units = os.path.join(kept, "expression", "units", "caucasian")
+        ways = {
+            way: [(os.path.join(units, target), share) for target, share in targets]
+            for way, targets in WAYS.items()
+        }
+        if figure in SCULPTS:
+            ways[SCULPTED] = [
+                (os.path.join(kept, *target.format(side).split("/")), share)
+                for target, share in SCULPTS[figure].items()
+                for side in ("lr" if "{}" in target else "l")
+            ]
         self.moved = {}
-        for way, targets in WAYS.items():
+        for way, targets in ways.items():
             keys = [
-                TargetService.load_target(
-                    base, os.path.join(units, target + ".target.gz"), weight=share, name="way"
-                )
+                TargetService.load_target(base, target + ".target.gz", weight=share, name="way")
                 for target, share in targets
             ]
             for obj in worn.values():
@@ -406,7 +445,7 @@ def bite(human):
     teeth[:, 2] += shifts[0] * (1.0 - low) + shifts[1] * low
     print("faces: teeth let down by %.1f and %.1f mm" % tuple(-1000 * by for by in shifts))
     for way, moved in human.moved.items():
-        found = jaw(human, way)
+        found = jaw(human, way) if way != SCULPTED else None
         for part, places, goes in (
             ("teeth", teeth, low[:, None]),
             ("tongue", human.rest["tongue"], True),
@@ -560,7 +599,7 @@ def move_faces(figure, rig):
     tree = tree_over(places[index])
     skin = np.nonzero(human.body)[0]
     skins = tree_over(human.rest["skin"][skin])
-    for name in ("Body", "Moustache", "BrowLocks", "MoustacheLocks"):
+    for name in ("Body", "Moustache", "BrowLocks", "MoustacheLocks", *SCULPTED_HAIR):
         obj = bpy.data.objects.get(name)
         if obj is None:
             continue
@@ -586,6 +625,8 @@ def move_faces(figure, rig):
                 for rank in range(4)
             ]
         for way, moved in human.moved.items():
+            if name in SCULPTED_HAIR and way != SCULPTED:
+                continue
             by = np.concatenate(
                 [moved.get(part, np.zeros_like(human.rest[part])) for part in parts]
             )

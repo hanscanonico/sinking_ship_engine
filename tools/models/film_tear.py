@@ -333,3 +333,17 @@ def torn_leaf(name, at, seed):
     mesh(owner, "Bright", lip, 38.0)
     mesh(owner, "Plate", bare, 38.0)
     return owner
+
+
+def deadwood(at):
+    """What shuts her middle screw's aperture and the slit before her rudder: against a black hull the
+    night sky through them is two holes cut in the picture. On the aperture's middle, X to her bow."""
+    owner = part("deadwood", at)
+
+    def slab(low, high, thick):
+        ring = ((low[0], low[1]), (high[0], low[1]), (high[0], high[1]), (low[0], high[1]))
+        return loft([[(x, y, z) for x, z in ring] for y in (-thick / 2, thick / 2)])
+
+    web, slit = slab((-2.0, -3.4), (2.0, 3.2), 0.16), slab((-2.95, -3.3), (-2.2, 13.4), 0.10)
+    mesh(owner, "Iron", join(web, slit), 38.0)
+    return owner

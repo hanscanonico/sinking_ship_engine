@@ -1556,7 +1556,9 @@ def brows(rig, skin, woman):
     locks = Locks(1066)
     rng = locks.rng
     painted = painted_brows(4000, rng)
-    many, long, spread, thin = (230, 0.0060, 0.0004, 0.72) if woman else (270, 0.0084, 0.0017, 0.74)
+    many, long, spread, thin = (230, 0.0060, 0.0004, 0.72) if woman else (310, 0.0084, 0.0019, 0.74)
+    # A man's end blunt: drawn out to the picture's own point, a last hair or two is a pencil's line.
+    tail, last = (1.0, 0.3) if woman else (0.84, 0.75)
     for side in (-1.0, 1.0):
         of = painted[np.sign(painted[:, 0]) == side]
         ends = np.percentile(np.abs(of[:, 0]), (1.0, 99.0))
@@ -1566,9 +1568,10 @@ def brows(rig, skin, woman):
         course = [of[np.abs(along - step) < 0.09, 2] for step in steps]
         middle = np.array([np.median(z) for z in course])
         half = np.array([max(np.ptp(np.percentile(z, (10, 90))) * 0.5, 0.0012) for z in course])
-        roots = of[rng.permutation(len(of))[:many]]
+        roots = of[along <= tail]
+        roots = roots[rng.permutation(len(roots))[:many]]
         share = np.clip((np.abs(roots[:, 0]) - ends[0]) / np.ptp(ends), 0.0, 1.0)
-        thick = np.interp(share, (0.0, 0.2, 0.7, 1.0), (0.7, 1.0, 0.8, 0.3))
+        thick = np.interp(share, (0.0, 0.2, 0.7, 1.0), (0.7, 1.0, 0.8, last))
         roots[:, 2] += rng.normal(0.0, spread, len(roots)) * thick
         roots, _ = skin.nearest(roots)
         aside = np.clip(

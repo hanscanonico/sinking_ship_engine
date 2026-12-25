@@ -4,7 +4,7 @@ use super::looks::wander;
 use super::props::Held;
 use super::reel::turned;
 use super::reel::{placed, On};
-use crate::extras::{Acted, Gone, Playing};
+use crate::extras::{Acted, Gone, Playing, Regard};
 use crate::grasp::{Reach, Toward};
 use drawing::figure_look::{Beard, Costume, FigureLook, HAIR_STYLES, KNITTED, PEAKED, POMPADOUR};
 use drawing::figure_sway::Bend;
@@ -19,6 +19,8 @@ const EYES_AHEAD: f32 = 0.09;
 const GETS_GOING: f64 = 0.35;
 /// Metres before and after a corner over which one turns it.
 const TURNS: f32 = 0.4;
+/// Seconds in which eyes are on what a head yet turns to.
+const EYES_TAKE: f64 = 0.14;
 /// Seconds between two blinks, near enough, and the seconds one takes.
 const BLINKS: f32 = 3.7;
 const BLINK: f32 = 0.19;
@@ -67,6 +69,8 @@ pub struct Person {
     pub iris: Option<[f32; 3]>,
     /// Its jaw, nose, cheeks and chin: which of `figure_look::FACES`' each, -1 none.
     pub features: Option<[i32; 4]>,
+    /// The face made for its figure in the film, in the place of those.
+    pub sculpted: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -162,6 +166,9 @@ impl Person {
         if let Some(features) = self.features {
             look.take_features(features);
         }
+        if self.sculpted {
+            look.take_features([-1; 4]);
+        }
         look.costume = Some(Costume {
             greatcoat: self.outfit == Some(Outfit::Greatcoat) && !look.is_woman,
             hat: match self.hat {
@@ -175,6 +182,7 @@ impl Person {
             gilt: self.gilt,
             bow: self.bow,
             soaked: self.soaked,
+            sculpted: self.sculpted,
         });
         look
     }
@@ -429,7 +437,7 @@ fn one() -> f32 {
     1.0
 }
 
-fn eased(share: f64) -> f32 {
+pub fn eased(share: f64) -> f32 {
     let share = share.clamp(0.0, 1.0) as f32;
     share * share * (3.0 - 2.0 * share)
 }
@@ -641,25 +649,22 @@ impl Extra {
         seconds: f64,
         (on, her): (On, Mat4),
         eyes: impl Fn(usize) -> Option<Vec3>,
-    ) -> Option<(Vec3, f32)> {
-        let mut now: Option<(Vec3, f32)> = None;
-        for look in self.regards.iter().filter(|look| look.from <= seconds) {
-            let share = taken(seconds - look.from, look.over);
-            let to = match look.on {
-                Some(Sight::Point(at)) => Some(placed(on, at, her)),
-                Some(Sight::Extra { extra }) => eyes(extra),
-                None => None,
-            };
-            now = match (now, to) {
-                (None, Some(to)) => Some((to, look.share * share)),
-                (Some((at, was)), Some(to)) => {
-                    Some((at.lerp(to, share), was + (look.share - was) * share))
-                }
-                (Some((at, was)), None) => Some((at, was * (1.0 - share))),
-                (None, None) => None,
-            };
-        }
-        now
+    ) -> Vec<Regard> {
+        let begun = self.regards.iter().filter(|look| look.from <= seconds);
+        let looked = |look: &Regarded| {
+            let gone = seconds - look.from;
+            Regard {
+                at: match look.on {
+                    Some(Sight::Point(at)) => Some(placed(on, at, her)),
+                    Some(Sight::Extra { extra }) => eyes(extra),
+                    None => None,
+                },
+                share: look.share,
+                head: taken(gone, look.over),
+                eyes: taken(gone, look.over.min(EYES_TAKE)),
+            }
+        };
+        begun.map(looked).collect()
     }
 
     /// What it is told, and what a face does by itself.
@@ -758,10 +763,7 @@ mod tests {
         let feet = boat.transform_point3(Vec3::new(2.0, 0.0, 1.0));
         assert!(seen.feet.distance(feet) < 1e-5);
         assert!(seen.up.distance(boat.transform_vector3(Vec3::Y)) < 1e-5);
-        assert_eq!(
-            seen.regards.map(|(at, _)| at),
-            Some(Vec3::new(5.0, 5.0, 5.0))
-        );
+        assert_eq!(seen.regards[0].at, Some(Vec3::new(5.0, 5.0, 5.0)));
     }
 
     #[test]
@@ -853,7 +855,7 @@ mod tests {
         );
         let opens = acted(&one, 0.0);
         assert_eq!(opens.plays.last().map(|play| play.share), Some(1.0));
-        assert_eq!(opens.regards.map(|(_, share)| share), Some(1.0));
+        assert_eq!((opens.regards[0].head, opens.regards[0].eyes), (1.0, 1.0));
     }
 
     #[test]
@@ -907,13 +909,15 @@ mod tests {
             r#", "regards": [{"from": 1, "over": 1, "on": [9, 1, 0]},
                 {"from": 3, "over": 1, "on": {"extra": 1}}, {"from": 5, "over": 1}]"#,
         );
-        assert!(acted(&one, 0.5).regards.is_none());
-        assert_eq!(
-            acted(&one, 2.5).regards,
-            Some((Vec3::new(9.0, 1.0, 0.0), 1.0))
-        );
-        assert_eq!(acted(&one, 4.5).regards, Some((Vec3::Y * 9.0, 1.0)));
-        assert_eq!(acted(&one, 6.5).regards.map(|(_, share)| share), Some(0.0));
+        assert!(acted(&one, 0.5).regards.is_empty());
+        let last = |seconds| {
+            let looks = acted(&one, seconds).regards;
+            let last = *looks.last().expect("a look");
+            (looks.len(), last.at, last.head, last.eyes)
+        };
+        assert_eq!(last(2.5), (1, Some(Vec3::new(9.0, 1.0, 0.0)), 1.0, 1.0));
+        assert_eq!(last(3.5), (2, Some(Vec3::Y * 9.0), 0.5, 1.0));
+        assert_eq!(last(6.5), (3, None, 1.0, 1.0));
     }
 
     #[test]

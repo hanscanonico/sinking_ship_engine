@@ -2,11 +2,11 @@
 
 use crate::grasp::{self, Palm, Reach};
 use crate::people::{self, Bones};
-use drawing::figure_look::FigureLook;
+use drawing::figure_look::{is_built, FigureLook};
 use drawing::figure_sway::Bend;
 use drawing::grand_stair::Grand;
 use drawing::people_fx;
-use glam::{Mat3, Mat4, Quat, Vec3};
+use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use shoal_asset::figure::{Clip, Figure, FigurePart, GpuFigure};
 use shoal_render::{MaterialHandle, Renderer, SkinnedItem, SkinnedMeshHandle, SkinnedVertex, Wet};
 use sim::surfaces::Surfaces;
@@ -25,8 +25,8 @@ pub struct Acted {
     pub stirs: Bend,
     /// Of its left hand, then its right, each over those before it.
     pub reaches: [Vec<Reach>; 2],
-    /// What it looks at, and how much of the way its head goes.
-    pub regards: Option<(Vec3, f32)>,
+    /// What it looks at, each over those before it.
+    pub regards: Vec<Regard>,
     /// The ways its face goes (`film_faces.py`'s `WAYS`), 0 to 1.
     pub face: Vec<(String, f32)>,
     pub wet: f32,
@@ -34,6 +34,17 @@ pub struct Acted {
     pub her: Option<Mat4>,
     /// None where her own cells say.
     pub inside: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Regard {
+    /// None is ahead, as its clips have it.
+    pub at: Option<Vec3>,
+    /// How much of the way there it looks.
+    pub share: f32,
+    /// How far its head has turned to this from what was before, and its eyes, which are sooner.
+    pub head: f32,
+    pub eyes: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -70,6 +81,8 @@ pub struct Set<'a> {
 /// Radians: as far as a head turns on its neck.
 const TURNS: f32 = 1.15;
 const LIFTS: f32 = 0.55;
+/// Radians aside past which it looks for a thing less and less, till not at all right behind it.
+const BEHIND: f32 = 2.7;
 /// The share of a look its head makes; its eyes go the rest.
 const HEADS_SHARE: f32 = 0.82;
 /// Radians an eye turns at a look's full weight (`film_faces.py`'s `LOOKS`).
@@ -149,10 +162,11 @@ impl Extras {
             let mut masks = Vec::new();
             for &part in &near {
                 let of = &figure.parts[part];
-                if of.morphs.is_empty() {
+                let still = people::faced(of, &look);
+                if still.is_none() && of.morphs.iter().all(|way| is_built(&way.name)) {
                     continue;
                 }
-                let still = people::faced(of, &look).unwrap_or_else(|| of.vertices.clone());
+                let still = still.unwrap_or_else(|| of.vertices.clone());
                 let mesh = r.add_skinned_mesh(&still, &of.indices);
                 meshes[part] = mesh;
                 masks.push(Mask {
@@ -217,24 +231,7 @@ impl Extras {
             let distance = posed.transform.w_axis.truncate().distance(set.eye);
             let small = distance * set.tan > SMALL;
             let inside = one.inside.unwrap_or_else(|| covered(one.feet));
-            let at = |point: Vec3| posed.transform.transform_point3(point);
-            let way = |way: Vec3| posed.transform.transform_vector3(way).normalize_or(Vec3::Y);
-            let (mouth, breathes) = people_fx::mouth(posed.head.0, posed.head.1);
-            let (_, body, _) = posed.transform.to_scale_rotation_translation();
-            self.grips.push(Grip {
-                palms: posed.palms.map(|palm| Palm {
-                    at: at(palm.at),
-                    turn: body * palm.turn,
-                }),
-                breast: (at(posed.breast.0), body * posed.breast.1),
-                head: at(posed.head.0),
-                mouth: at(mouth),
-                looks: body * posed.head.1,
-                breathes: way(breathes),
-                up: way(Vec3::Y),
-                ahead: way(Vec3::Z),
-                inside,
-            });
+            self.grips.push(posed.grip(inside));
             if !small {
                 faces.push((one.who, posed.looks, &one.face));
             }
@@ -298,11 +295,41 @@ struct Posed {
     looks: [(&'static str, f32); 4],
 }
 
+impl Posed {
+    fn grip(&self, inside: bool) -> Grip {
+        let at = |point: Vec3| self.transform.transform_point3(point);
+        let way = |way: Vec3| self.transform.transform_vector3(way).normalize_or(Vec3::Y);
+        let (mouth, breathes) = people_fx::mouth(self.head.0, self.head.1);
+        let (_, body, _) = self.transform.to_scale_rotation_translation();
+        Grip {
+            palms: self.palms.map(|palm| Palm {
+                at: at(palm.at),
+                turn: body * palm.turn,
+            }),
+            breast: (at(self.breast.0), body * self.breast.1),
+            head: at(self.head.0),
+            mouth: at(mouth),
+            looks: body * self.head.1,
+            breathes: way(breathes),
+            up: way(Vec3::Y),
+            ahead: way(Vec3::Z),
+            inside,
+        }
+    }
+}
+
 /// A figure looks along its own +Z.
 fn stood(up: Vec3, ahead: Vec3) -> Quat {
     let up = up.normalize_or(Vec3::Y);
     let ahead = (ahead - up * ahead.dot(up)).normalize_or(up.any_orthonormal_vector());
     Quat::from_mat3(&Mat3::from_cols(up.cross(ahead), up, ahead))
+}
+
+/// Between two turns by the way its rest lies: the short way leaps as they come half a turn apart.
+fn mixed(rest: Quat, into: Quat, from: Quat, share: f32) -> Quat {
+    let near = |turn: Quat| Vec4::from(if rest.dot(turn) < 0.0 { -turn } else { turn });
+    let between = near(into).lerp(near(from), share);
+    Quat::from_vec4(between.normalize_or(rest.into()))
 }
 
 /// `stood` those before it: a hand may hold one of theirs.
@@ -342,8 +369,11 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
         };
         taken.clone_from(&skeleton.rest);
         clip.sample(seconds, round, &mut taken);
-        for (into, from) in pose.iter_mut().zip(&taken) {
-            *into = into.lerp(from, play.share.min(1.0));
+        let share = play.share.min(1.0);
+        for ((into, from), rest) in pose.iter_mut().zip(&taken).zip(&skeleton.rest) {
+            let turned = mixed(rest.r, into.r, from.r, share);
+            *into = into.lerp(from, share);
+            into.r = turned;
         }
     }
 
@@ -364,20 +394,16 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
         ("LookDown", 0.0),
     ];
     let mut bend = one.stirs;
-    if let Some((at, share)) = one.regards {
+    if !one.regards.is_empty() {
         let (joint, now) = head(&globals);
-        let to = transform.inverse().transform_point3(at) - joint;
-        let [aside, up] = turned(now * Vec3::Z, to.normalize_or(Vec3::Z));
-        let (aside, up) = (aside * share, up * share);
-        let goes = [
-            (aside * HEADS_SHARE).clamp(-TURNS, TURNS),
-            (up * HEADS_SHARE).clamp(-LIFTS, LIFTS),
-        ];
+        let back = transform.inverse();
+        let [goes, [left, over]] = looked(&one.regards, |at| {
+            let to = back.transform_point3(at) - joint;
+            turned(now * Vec3::Z, to.normalize_or(Vec3::Z))
+        });
         let across = (now * Vec3::Z).cross(Vec3::Y).normalize_or(Vec3::NEG_X);
-        let looked = Quat::from_rotation_y(goes[0]) * Quat::from_axis_angle(across, goes[1]);
-        bend.head = looked * bend.head;
-        let left = ((aside - goes[0]) / EYES_ASIDE).clamp(-1.0, 1.0);
-        let over = ((up - goes[1]) / EYES_UP).clamp(-1.0, 1.0);
+        let turns = Quat::from_rotation_y(goes[0]) * Quat::from_axis_angle(across, goes[1]);
+        bend.head = turns * bend.head;
         looks = [
             ("LookLeft", left.max(0.0)),
             ("LookRight", (-left).max(0.0)),
@@ -427,12 +453,33 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
     }
 }
 
+/// Radians its head goes, to its left and up, and what its eyes make up of the rest, -1 to 1.
+fn looked(regards: &[Regard], toward: impl Fn(Vec3) -> [f32; 2]) -> [[f32; 2]; 2] {
+    let (mut goes, mut gaze) = ([0.0; 2], [0.0; 2]);
+    for look in regards {
+        let to = look.at.map_or([0.0; 2], &toward).map(|by| by * look.share);
+        for (way, most) in [TURNS, LIFTS].into_iter().enumerate() {
+            // On its neck, not by the point it looks at: that went by its ear in one frame.
+            goes[way] += ((to[way] * HEADS_SHARE).clamp(-most, most) - goes[way]) * look.head;
+            gaze[way] += (to[way] - gaze[way]) * look.eyes;
+        }
+    }
+    let eyes = [
+        (gaze[0] - goes[0]) / EYES_ASIDE,
+        (gaze[1] - goes[1]) / EYES_UP,
+    ];
+    [goes, eyes.map(|by| by.clamp(-1.0, 1.0))]
+}
+
 /// Radians from one way to another in a figure's own space: to its left, and up.
 fn turned(from: Vec3, to: Vec3) -> [f32; 2] {
     use std::f32::consts::{PI, TAU};
     let aside = to.x.atan2(to.z) - from.x.atan2(from.z);
+    let aside = (aside + PI).rem_euclid(TAU) - PI;
     let up = to.y.clamp(-1.0, 1.0).asin() - from.y.clamp(-1.0, 1.0).asin();
-    [(aside + PI).rem_euclid(TAU) - PI, up]
+    // What goes by right behind it is lost from one side before it is found on the other.
+    let lost = ((aside.abs() - BEHIND) / (PI - BEHIND)).clamp(0.0, 1.0);
+    [aside * (1.0 - lost), up * (1.0 - lost)]
 }
 
 /// Her floor under a body, a stair's own slope on one.
@@ -501,6 +548,12 @@ impl Mask {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::intro::boat;
+    use crate::intro::cast::Extra;
+    use crate::intro::reel::{Hers, Reel, Shot};
+
+    /// Frames a second of the film.
+    const FILMED: f64 = 30.0;
 
     #[test]
     fn a_figure_stands_the_way_up_it_is_told_and_faces_ahead() {
@@ -521,6 +574,192 @@ mod tests {
             Vec3::new(-0.1, 0.0, -1.0).normalize(),
         );
         assert!(behind[0].abs() < 0.3, "{behind:?}");
+        let past = |x: f32| turned(Vec3::Z, Vec3::new(x, 0.0, -1.0).normalize())[0];
+        assert!((past(0.01) - past(-0.01)).abs() < 0.2, "{}", past(0.01));
+    }
+
+    #[test]
+    fn a_limb_goes_between_two_moves_without_a_leap_when_they_are_half_a_turn_apart() {
+        let rest = Quat::from_rotation_z(0.3);
+        let at = |frame: u8| {
+            let share = f32::from(frame) / 30.0;
+            // One goes on as the other comes in: they are half a turn apart on the way.
+            let into = rest * Quat::from_rotation_x(1.2 + share * 0.9);
+            mixed(rest, into, rest * Quat::from_rotation_x(-1.6), share)
+        };
+        let steps = (0..30).map(|frame| at(frame).angle_between(at(frame + 1)));
+        let most = steps.fold(0.0, f32::max);
+        assert!((0.1..0.3).contains(&most), "{most}");
+        assert!(at(30).angle_between(rest * Quat::from_rotation_x(-1.6)) < 1e-3);
+    }
+
+    #[test]
+    fn a_head_goes_from_one_side_to_the_other_on_its_neck_with_its_eyes_before_it() {
+        let look = |at: [f32; 3], head: f32, eyes: f32| Regard {
+            at: Some(at.into()),
+            share: 1.0,
+            head,
+            eyes,
+        };
+        // A near thing to its right, then one ten times as far to its left.
+        let goes = |head: f32, eyes: f32| {
+            let looks = [
+                look([-20.0, 0.0, 3.0], 1.0, 1.0),
+                look([300.0, 0.0, 90.0], head, eyes),
+            ];
+            looked(&looks, |at| turned(Vec3::Z, at.normalize()))
+        };
+        for step in 0..10u8 {
+            let [was, is] = [step, step + 1].map(|step| goes(f32::from(step) / 10.0, 1.0)[0][0]);
+            assert!((0.15..0.25).contains(&(is - was)), "{was} to {is}");
+        }
+        assert_eq!(goes(0.0, 1.0)[1][0], 1.0);
+        assert!(goes(1.0, 1.0)[1][0] < 0.6);
+    }
+
+    /// Each frame of a shot's people, posed off her floors: where each holds and looks.
+    fn played(reel: &Reel, shot: &Shot, set: &Set, mut seen: impl FnMut(f64, usize, &Grip)) {
+        let whole = Mat4::IDENTITY;
+        let hers = Hers {
+            her: whole,
+            pieces: [whole; 3],
+            boats: [whole; boat::MOST],
+        };
+        let hired = |who: &str| {
+            let look = reel.people[who].look();
+            Hired {
+                which: look.figure.min(set.figures.len() - 1),
+                look,
+                near: Vec::new(),
+                far: Vec::new(),
+                dress: Vec::new(),
+                meshes: Vec::new(),
+                masks: Vec::new(),
+            }
+        };
+        let who = shot.extras.iter().map(|extra| hired(&extra.who)).collect();
+        let people = Extras {
+            hired: who,
+            ..Extras::default()
+        };
+        for frame in 0..(shot.seconds * FILMED).round() as u32 {
+            let seconds = f64::from(frame) / FILMED;
+            let props = shot.props.iter();
+            let props: Vec<Mat4> = props
+                .map(|prop| prop.stands(shot, &hers, seconds))
+                .collect();
+            let space = |extra: &Extra| hers.space(shot.on, extra.piece, extra.rides);
+            let acted = |eyes: &[Vec3]| -> Vec<Acted> {
+                let all = shot.extras.iter().enumerate();
+                all.map(|(index, extra)| {
+                    let (space, another) = (space(extra), |other: usize| eyes.get(other).copied());
+                    extra.acted((index, index), seconds, (space, space), &props, another)
+                })
+                .collect()
+            };
+            let guessed = shot.extras.iter().map(|extra| {
+                let (on, her) = space(extra);
+                extra.eyes(seconds, on, her)
+            });
+            let eyes = people.eyes(&acted(&guessed.collect::<Vec<_>>()), set);
+            let mut grips = Vec::new();
+            for (index, one) in acted(&eyes).iter().enumerate() {
+                grips.push(posed(one, &people.hired[index], set, &grips).grip(true));
+                seen(seconds, index, &grips[index]);
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "a report: which of the film's people move faster than people do"]
+    fn the_films_people_too_fast() {
+        let reel = Reel::load().expect("the reel");
+        let figures = people::readied_figures();
+        let bones: Vec<Bones> = figures.iter().map(|f| Bones::of(&f.skeleton)).collect();
+        let rest_heads: Vec<Quat> = figures
+            .iter()
+            .zip(&bones)
+            .map(|(figure, bones)| {
+                let mut globals = Vec::new();
+                people::globals_into(&figure.skeleton, &figure.skeleton.rest, &mut globals);
+                let head = bones.head().expect("a head");
+                globals[head].to_scale_rotation_translation().1
+            })
+            .collect();
+        let soles = vec![0.08; figures.len()];
+        let set = Set {
+            figures: &figures,
+            bones: &bones,
+            rest_heads: &rest_heads,
+            soles: &soles,
+            floors: None,
+            step: 0.5,
+            eye: Vec3::ZERO,
+            tan: 1.0,
+        };
+        for gait in [
+            "Walk", "Formal", "Wade", "Run", "Flee", "Sprint", "Scramble",
+        ] {
+            let own = figures.iter().zip(&bones).map(|(figure, bones)| {
+                let clip = figure.clip(gait).expect("a gait");
+                let speed = stride(figure, bones, clip);
+                format!("{speed:.2} m/s, {:.2} m a round", speed * clip.duration)
+            });
+            println!("OWN {gait}: {}", own.collect::<Vec<_>>().join("; "));
+        }
+        let mut found = Vec::new();
+        for shot in &reel.shots {
+            for extra in &shot.extras {
+                let look = reel.people[&extra.who].look();
+                let which = look.figure.min(figures.len() - 1);
+                let mut at = Vec3::from(extra.at);
+                for walk in extra.walks.iter().filter(|walk| !walk.slides) {
+                    let through = walk.through.iter().chain([&walk.to]);
+                    let (gone, to) = through.fold((0.0, at), |(gone, at), to| {
+                        (gone + at.distance((*to).into()), (*to).into())
+                    });
+                    at = to;
+                    let clip = figures[which].clip(&walk.how).expect("a gait");
+                    let own = stride(&figures[which], &bones[which], clip) * look.height;
+                    let told = gone / walk.seconds as f32;
+                    println!(
+                        "GAIT {:.2} {} {}: {} {told:.2} of {own:.2} m/s",
+                        told / own,
+                        shot.name,
+                        extra.who,
+                        walk.how
+                    );
+                }
+            }
+            let mut before: Vec<Option<Grip>> = vec![None; shot.extras.len()];
+            played(&reel, shot, &set, |seconds, index, grip| {
+                if let Some(was) = before[index].replace(*grip) {
+                    let rate = FILMED as f32;
+                    let about = |grip: &Grip, hand: usize| grip.palms[hand].at - grip.breast.0;
+                    let fast = [
+                        ("head", was.looks.angle_between(grip.looks) * rate / 9.0),
+                        ("left", about(&was, 0).distance(about(grip, 0)) * rate / 5.0),
+                        (
+                            "right",
+                            about(&was, 1).distance(about(grip, 1)) * rate / 5.0,
+                        ),
+                        ("body", was.breast.0.distance(grip.breast.0) * rate / 9.0),
+                    ];
+                    let who = &shot.extras[index].who;
+                    for (what, times) in fast.into_iter().filter(|(_, times)| *times > 1.0) {
+                        found.push((
+                            times,
+                            format!("{} {index} {who}: {what}", shot.name),
+                            seconds,
+                        ));
+                    }
+                }
+            });
+        }
+        found.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (times, what, seconds) in &found {
+            println!("FAST {times:.2} at {seconds:.2} {what}");
+        }
     }
 
     #[test]

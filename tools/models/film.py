@@ -51,6 +51,7 @@ torn_fore, torn_aft - what hangs out of her where she breaks (film_tear.py): out
               fore end and of her fore piece's after one, the pivot on her middle line at her main
               deck, X to her bow
 wreck_fore, wreck_aft - the same break as it shows from off her: decks, walls and plates metres out.
+deadwood - a dark web that shuts her middle screw's aperture, where it would show the sky.
 broken_board, broken_board_short, torn_leaf - what flies out of the break: deck boards broken off at
               both ends along X, and a curled leaf of her plate, their middles at the pivot
 """
@@ -1215,6 +1216,7 @@ places = (
     (lambda at: film_tear.broken_board("broken_board", at, 1.9, 7), (7.0, 0.0, 1.0)),
     (lambda at: film_tear.broken_board("broken_board_short", at, 0.9, 11), (7.0, 0.0, 1.4)),
     (lambda at: film_tear.torn_leaf("torn_leaf", at, 23), (7.0, 0.0, 2.0)),
+    (film_tear.deadwood, (-180.0, 0.0, 0.0)),
 )
 for make, place in places:
     make(place)

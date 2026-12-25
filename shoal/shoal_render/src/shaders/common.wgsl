@@ -717,9 +717,9 @@ const AURORA_WIDE: f32 = 1.15;
 const AURORA_GLOW: f32 = 0.055;
 const AURORA_VEIL: f32 = 0.16;
 const AURORA_NITS: f32 = 0.0060;
-// Oxygen's green, paled as the eye sees it, and nitrogen's violet over it.
-const AURORA_LOW: vec3<f32> = vec3<f32>(0.42, 1.0, 0.80);
-const AURORA_HIGH: vec3<f32> = vec3<f32>(0.52, 0.50, 1.0);
+// Oxygen's green, all but drained of it to sit in a night of blues, and nitrogen's violet over it.
+const AURORA_LOW: vec3<f32> = vec3<f32>(0.50, 0.90, 1.0);
+const AURORA_HIGH: vec3<f32> = vec3<f32>(0.50, 0.55, 1.0);
 
 // Its curtains: how many, how far each strays along itself, its hem's height in radians.
 const AURORA_SHEETS: i32 = 3;
@@ -742,9 +742,9 @@ fn aurora_sheets(turn: f32, high: f32, t: f32) -> f32 {
         let along = abs(1.0 + AURORA_STRAYS * (beside - bends) / 0.05);
         let sways = cloud_noise(vec2<f32>(s * 1.9, lane + 2.0));
         let hem = AURORA_HEM.x + AURORA_HEM.y * n + AURORA_HEM.z * sways;
-        let drawn = 0.42 * cloud_noise(vec2<f32>(s * 5.0 + t * 0.03, lane + 4.0))
-            + 0.34 * cloud_noise(vec2<f32>(s * 13.0 - t * 0.05, lane + 5.0))
-            + 0.24 * cloud_noise(vec2<f32>(s * 33.0 - t * 0.11, lane + 6.0));
+        // Finer rays than these read as banding.
+        let drawn = 0.66 * cloud_noise(vec2<f32>(s * 4.0 + t * 0.03, lane + 4.0))
+            + 0.34 * cloud_noise(vec2<f32>(s * 9.0 - t * 0.05, lane + 5.0));
         let fans = smoothstep(AURORA_FANS.x, AURORA_FANS.y, cloud_noise(vec2<f32>(s * 1.5 + t * 0.02, lane + 8.0)));
         let rays = mix(AURORA_EVEN, drawn, fans);
         let over = high - hem;

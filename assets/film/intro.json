@@ -273,12 +273,7 @@
    "bow": true,
    "gilt": true,
    "like": 6,
-   "features": [
-    -1,
-    2,
-    -1,
-    0
-   ],
+   "sculpted": true,
    "outfit": "suit",
    "hat": "bare",
    "hair_style": 2,
@@ -331,12 +326,7 @@
    "bow": true,
    "gilt": true,
    "like": 6,
-   "features": [
-    -1,
-    2,
-    -1,
-    0
-   ],
+   "sculpted": true,
    "outfit": "suit",
    "hat": "bare",
    "hair_style": 2,
@@ -370,7 +360,7 @@
     0.08,
     0.05
    ],
-   "beard": "shaven",
+   "beard": "shadow",
    "moustache": false,
    "age": 0,
    "lifebelt": true,
@@ -380,9 +370,9 @@
     0.055
    ],
    "complexion": [
-    1.0,
+    0.98,
     0.93,
-    0.88
+    0.9
    ],
    "flush": 0.2
   },
@@ -1254,12 +1244,7 @@
    "bow": true,
    "gilt": true,
    "like": 6,
-   "features": [
-    -1,
-    2,
-    -1,
-    0
-   ],
+   "sculpted": true,
    "outfit": "suit",
    "hat": "bare",
    "hair_style": 2,
@@ -1293,7 +1278,7 @@
     0.08,
     0.05
    ],
-   "beard": "shaven",
+   "beard": "shadow",
    "moustache": false,
    "age": 0,
    "lifebelt": true,
@@ -1303,9 +1288,9 @@
     0.055
    ],
    "complexion": [
-    1.0,
+    0.98,
     0.93,
-    0.88
+    0.9
    ],
    "flush": 0.45,
    "soaked": true
@@ -3175,7 +3160,8 @@
        "during": [
         0.8,
         99
-       ]
+       ],
+       "over": 0.28
       }
      ],
      "regards": [
@@ -5661,8 +5647,8 @@
        "share": 0.8
       },
       {
-       "from": 1.84,
-       "over": 0.22,
+       "from": 1.78,
+       "over": 0.44,
        "on": [
         65.86,
         9.42,
@@ -7072,8 +7058,8 @@
      "inside": false,
      "walks": [
       {
-       "from": 0.35,
-       "seconds": 1.6,
+       "from": 0.3,
+       "seconds": 1.85,
        "to": [
         83.6,
         1.56,
@@ -7101,8 +7087,8 @@
      "inside": false,
      "walks": [
       {
-       "from": 0.55,
-       "seconds": 1.7,
+       "from": 0.45,
+       "seconds": 2.0,
        "to": [
         80.0,
         1.56,
@@ -9612,7 +9598,8 @@
        "during": [
         0.85,
         99
-       ]
+       ],
+       "over": 0.28
       }
      ],
      "face": [
@@ -10090,7 +10077,9 @@
        "from": 0,
        "clip": "Orders",
        "over": 0,
-       "start": 0.2
+       "start": 0.2,
+       "once": true,
+       "rate": 0.62
       }
      ],
      "breath": 0.0,
@@ -10595,7 +10584,8 @@
         -3.19,
         8.6
        ],
-       "how": "Wade"
+       "how": "Wade",
+       "rate": 1.5
       }
      ],
      "face": [
@@ -10682,7 +10672,8 @@
         -3.19,
         8.0
        ],
-       "how": "Wade"
+       "how": "Wade",
+       "rate": 1.5
       }
      ],
      "face": [
@@ -10767,8 +10758,8 @@
        }
       },
       {
-       "from": 1.05,
-       "over": 0.2,
+       "from": 1.02,
+       "over": 0.38,
        "on": [
         71,
         -2,
@@ -10776,8 +10767,8 @@
        ]
       },
       {
-       "from": 1.6,
-       "over": 0.25,
+       "from": 1.55,
+       "over": 0.45,
        "on": [
         55.3,
         -1.7,
@@ -10805,7 +10796,8 @@
         -3.19,
         6.68
        ],
-       "how": "Wade"
+       "how": "Wade",
+       "rate": 1.5
       }
      ],
      "face": [
@@ -10832,8 +10824,8 @@
      "wet": 0.8,
      "regards": [
       {
-       "from": 1.2,
-       "over": 0.25,
+       "from": 1.15,
+       "over": 0.42,
        "on": [
         71,
         -2,
@@ -10841,8 +10833,8 @@
        ]
       },
       {
-       "from": 2.0,
-       "over": 0.3,
+       "from": 1.95,
+       "over": 0.45,
        "on": [
         50,
         -1.7,
@@ -10870,7 +10862,8 @@
         -3.19,
         5.9
        ],
-       "how": "Wade"
+       "how": "Wade",
+       "rate": 1.5
       },
       {
        "from": 2.95,
@@ -10917,15 +10910,15 @@
      "wet": 0.8,
      "plays": [
       {
-       "from": 2.5,
+       "from": 2.43,
        "clip": "Shield",
-       "over": 0.15
+       "over": 0.34
       }
      ],
      "regards": [
       {
        "from": 1.05,
-       "over": 0.2,
+       "over": 0.4,
        "on": [
         71,
         -2,
@@ -10953,7 +10946,8 @@
         -3.19,
         6.45
        ],
-       "how": "Wade"
+       "how": "Wade",
+       "rate": 1.48
       },
       {
        "from": 2.1,
@@ -11000,15 +10994,15 @@
      "wet": 0.8,
      "plays": [
       {
-       "from": 1.6500000000000001,
+       "from": 1.58,
        "clip": "Shield",
-       "over": 0.15
+       "over": 0.34
       }
      ],
      "regards": [
       {
        "from": 1.05,
-       "over": 0.2,
+       "over": 0.4,
        "on": [
         71,
         -2,
@@ -11390,7 +11384,8 @@
         0,
         -0.85
        ],
-       "how": "Wade"
+       "how": "Wade",
+       "rate": 1.4
       }
      ],
      "face": [
@@ -11468,8 +11463,8 @@
        ]
       },
       {
-       "from": 1.28,
-       "over": 0.16,
+       "from": 1.22,
+       "over": 0.32,
        "on": [
         30.0,
         0.8,
@@ -11477,8 +11472,8 @@
        ]
       },
       {
-       "from": 2.4,
-       "over": 0.25,
+       "from": 2.36,
+       "over": 0.36,
        "on": [
         31.244,
         1.641,
@@ -11531,7 +11526,8 @@
         0.09,
         -0.47
        ],
-       "how": "Wade"
+       "how": "Wade",
+       "rate": 1.5
       },
       {
        "from": 2.36,
@@ -11638,8 +11634,8 @@
        ]
       },
       {
-       "from": 1.12,
-       "over": 0.16,
+       "from": 1.08,
+       "over": 0.26,
        "on": [
         31.0,
         0.9,
@@ -11647,12 +11643,12 @@
        ]
       },
       {
-       "from": 1.46,
-       "over": 0.14
+       "from": 1.42,
+       "over": 0.26
       },
       {
-       "from": 2.3,
-       "over": 0.25,
+       "from": 2.28,
+       "over": 0.45,
        "on": {
         "extra": 0
        }
@@ -11770,9 +11766,9 @@
        "start": 0.4
       },
       {
-       "from": 1.42,
+       "from": 1.38,
        "clip": "Flinches",
-       "over": 0.14,
+       "over": 0.24,
        "once": true
       }
      ],
@@ -11815,8 +11811,8 @@
        }
       },
       {
-       "from": 1.25,
-       "over": 0.15,
+       "from": 1.18,
+       "over": 0.34,
        "on": [
         31.0,
         0.8,
@@ -11844,7 +11840,8 @@
         0,
         2.6
        ],
-       "how": "Wade"
+       "how": "Wade",
+       "rate": 1.5
       },
       {
        "from": 1.9,
@@ -11891,15 +11888,15 @@
      "wet": 0.8,
      "plays": [
       {
-       "from": 1.45,
+       "from": 1.38,
        "clip": "Shield",
-       "over": 0.15
+       "over": 0.34
       }
      ],
      "regards": [
       {
        "from": 1.25,
-       "over": 0.2,
+       "over": 0.4,
        "on": [
         35,
         0.8,
@@ -11927,7 +11924,8 @@
         0,
         -3.0
        ],
-       "how": "Wade"
+       "how": "Wade",
+       "rate": 1.13
       },
       {
        "from": 2.2,
@@ -11983,7 +11981,7 @@
      "regards": [
       {
        "from": 1.3,
-       "over": 0.2,
+       "over": 0.4,
        "on": [
         35,
         0.8,
@@ -12454,8 +12452,8 @@
        ]
       },
       {
-       "from": 0.6,
-       "over": 0.2,
+       "from": 0.52,
+       "over": 0.32,
        "on": [
         29.0,
         1.4,
@@ -12464,12 +12462,12 @@
        "share": 0.7
       },
       {
-       "from": 0.92,
-       "over": 0.14
+       "from": 0.9,
+       "over": 0.32
       },
       {
-       "from": 1.3,
-       "over": 0.25,
+       "from": 1.26,
+       "over": 0.4,
        "on": [
         31.244,
         1.641,
@@ -12759,8 +12757,8 @@
        }
       },
       {
-       "from": 0.62,
-       "over": 0.16,
+       "from": 0.54,
+       "over": 0.34,
        "on": [
         29.4,
         1.4,
@@ -12768,8 +12766,8 @@
        ]
       },
       {
-       "from": 1.05,
-       "over": 0.2,
+       "from": 1.02,
+       "over": 0.36,
        "on": {
         "extra": 0
        }
@@ -12922,15 +12920,19 @@
      ],
      [
       2.55,
-      0.005
+      0.007
      ],
      [
       2.65,
-      0.02
+      0.023
      ],
      [
-      2.8,
-      0.0
+      2.75,
+      0.01
+     ],
+     [
+      2.95,
+      0.02
      ]
     ],
     "soft": {
@@ -12982,11 +12984,7 @@
       2.25,
       -0.62
      ],
-     "spread": 40,
-     "lit": [
-      0,
-      2.74
-     ]
+     "spread": 40
     },
     {
      "at": [
@@ -13087,24 +13085,30 @@
        "MouthOpen": 0.16
       },
       {
-       "at": 1.75,
+       "at": 1.85,
        "EyesShut": 1.0,
-       "BrowsGrieved": 0.8,
-       "MouthOpen": 0.3
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.24
       },
       {
-       "at": 2.15,
-       "EyesWide": 0.25,
-       "BrowsUp": 0.3,
-       "BrowsGrieved": 0.5,
-       "MouthOpen": 0.14
+       "at": 2.08,
+       "EyesSlit": 0.25,
+       "BrowsGrieved": 0.8,
+       "MouthOpen": 0.2
+      },
+      {
+       "at": 2.45,
+       "EyesWide": 0.1,
+       "BrowsUp": 0.25,
+       "BrowsGrieved": 0.7,
+       "MouthOpen": 0.16
       },
       {
        "at": 3.0,
-       "EyesWide": 0.3,
-       "BrowsUp": 0.4,
-       "BrowsGrieved": 0.6,
-       "MouthOpen": 0.1
+       "EyesWide": 0.35,
+       "BrowsUp": 0.45,
+       "BrowsGrieved": 0.7,
+       "MouthOpen": 0.24
       }
      ],
      "plays": [
@@ -13129,14 +13133,22 @@
        "over": 0.4
       },
       {
-       "from": 2.05,
-       "over": 0.35,
+       "from": 2.02,
+       "over": 0.3,
+       "on": {
+        "extra": 1
+       },
+       "share": 0.65
+      },
+      {
+       "from": 2.42,
+       "over": 0.55,
        "on": [
         31.4,
         4.7,
         -0.2
        ],
-       "share": 0.8
+       "share": 0.7
       }
      ],
      "grasps": [
@@ -13224,14 +13236,14 @@
        "MouthOpen": 0.1
       },
       {
-       "at": 1.7,
+       "at": 1.62,
        "EyesShut": 1.0,
        "BrowsGrieved": 0.9,
        "MouthOpen": 0.16,
        "MouthDown": 0.2
       },
       {
-       "at": 2.1,
+       "at": 1.84,
        "EyesWide": 0.5,
        "BrowsUp": 0.4,
        "BrowsGrieved": 0.6,
@@ -13267,8 +13279,8 @@
        "over": 0.4
       },
       {
-       "from": 1.95,
-       "over": 0.35,
+       "from": 1.78,
+       "over": 0.5,
        "on": [
         31.4,
         4.7,
@@ -14952,7 +14964,8 @@
        "during": [
         1.35,
         9
-       ]
+       ],
+       "over": 0.25
       }
      ],
      "grasps": [
@@ -16435,7 +16448,7 @@
       },
       {
        "from": 2.93,
-       "over": 0.22,
+       "over": 0.5,
        "by": "right"
       }
      ],
@@ -16525,13 +16538,13 @@
    "eye": [
     [
      1.12,
-     1.7,
+     1.72,
      0.2
     ],
     [
-     1.06,
+     1.12,
      1.72,
-     0.12
+     0.2
     ]
    ],
    "look": [
@@ -16541,20 +16554,25 @@
      0.03
     ],
     [
-     -0.085,
-     -0.02,
-     0.03
+     -0.115,
+     -0.05,
+     0.035
+    ],
+    [
+     -0.14,
+     -0.105,
+     0.045
     ]
    ],
    "watches": 105,
    "hand": 0.35,
    "ease": [
     0.1,
-    0.4
+    0.1
    ],
    "fov": [
-    11.6,
-    8.8
+    11.2,
+    12.0
    ],
    "looks": {
     "ev": -2.4,
@@ -16608,7 +16626,7 @@
      ],
      "goes": [
       0,
-      -0.26,
+      -0.4,
       0
      ]
     }
@@ -16862,91 +16880,98 @@
       {
        "at": 0,
        "BrowsGrieved": 1.0,
-       "BrowsUp": 0.45,
+       "BrowsUp": 0.55,
+       "MouthOpen": 0.1,
+       "MouthDown": 0.3,
+       "EyesWide": 0.3
+      },
+      {
+       "at": 0.55,
+       "BrowsGrieved": 1.0,
+       "BrowsUp": 0.5,
        "LipsPressed": 0.35,
-       "MouthDown": 0.1,
+       "MouthDown": 0.35,
+       "EyesWide": 0.15
+      },
+      {
+       "at": 0.8,
+       "BrowsGrieved": 1.0,
+       "BrowsUp": 0.45,
+       "LipsPressed": 0.7,
+       "MouthDown": 0.4
+      },
+      {
+       "at": 1.15,
+       "BrowsGrieved": 1.0,
+       "BrowsUp": 0.5,
+       "LipsPressed": 0.25,
+       "MouthDown": 0.4,
        "EyesWide": 0.12
       },
       {
-       "at": 0.7,
-       "BrowsGrieved": 0.95,
-       "BrowsUp": 0.4,
-       "LipsPressed": 0.15,
-       "MouthWide": 0.1,
-       "EyesWide": 0.1
-      },
-      {
-       "at": 1.25,
-       "BrowsGrieved": 1.0,
-       "BrowsUp": 0.4,
-       "Smile": 0.34,
-       "MouthWide": 0.14,
-       "EyesSlit": 0.06
-      },
-      {
-       "at": 1.75,
+       "at": 1.6,
        "BrowsGrieved": 1.0,
        "BrowsUp": 0.45,
-       "Smile": 0.28,
-       "MouthWide": 0.12,
-       "LipsPressed": 0.15,
-       "EyesSlit": 0.08
+       "LipsPressed": 0.55,
+       "MouthDown": 0.5,
+       "EyesSlit": 0.12
       },
       {
-       "at": 2.15,
+       "at": 2.1,
        "BrowsGrieved": 1.0,
-       "BrowsUp": 0.35,
-       "LipsPressed": 0.75,
-       "MouthDown": 0.32,
-       "EyesSlit": 0.28
+       "BrowsUp": 0.3,
+       "LipsPressed": 0.85,
+       "MouthDown": 0.5,
+       "EyesSlit": 0.35
       },
       {
-       "at": 2.5,
+       "at": 2.45,
        "BrowsGrieved": 1.0,
-       "BrowsUp": 0.25,
-       "LipsPressed": 0.95,
-       "MouthDown": 0.42,
-       "EyesShut": 0.95
+       "BrowsUp": 0.2,
+       "LipsPressed": 1.0,
+       "MouthDown": 0.5,
+       "EyesShut": 1.0
       },
       {
        "at": 2.85,
        "BrowsGrieved": 1.0,
        "BrowsUp": 0.3,
        "LipsPressed": 0.6,
-       "MouthDown": 0.35,
-       "EyesShut": 0.55
+       "MouthDown": 0.45,
+       "EyesShut": 0.7
       },
       {
        "at": 3.2,
        "BrowsGrieved": 1.0,
-       "BrowsUp": 0.5,
-       "MouthOpen": 0.1,
-       "MouthDown": 0.15,
+       "BrowsUp": 0.55,
+       "MouthOpen": 0.12,
+       "MouthDown": 0.35,
        "EyesWide": 0.18
       },
       {
        "at": 3.9,
        "BrowsGrieved": 1.0,
-       "BrowsUp": 0.5,
-       "MouthOpen": 0.17,
-       "MouthRound": 0.12,
-       "EyesWide": 0.15
+       "BrowsUp": 0.6,
+       "MouthOpen": 0.18,
+       "MouthDown": 0.4,
+       "EyesWide": 0.22
       },
       {
-       "at": 4.4,
+       "at": 4.6,
        "BrowsGrieved": 1.0,
-       "BrowsUp": 0.45,
-       "LipsPressed": 0.5,
-       "MouthDown": 0.3,
-       "EyesWide": 0.05
+       "BrowsUp": 0.55,
+       "MouthOpen": 0.07,
+       "MouthDown": 0.45,
+       "LipsPressed": 0.2,
+       "EyesWide": 0.1
       },
       {
        "at": 5.4,
        "BrowsGrieved": 1.0,
        "BrowsUp": 0.5,
-       "LipsPressed": 0.4,
-       "MouthDown": 0.38,
-       "EyesSlit": 0.1
+       "LipsPressed": 0.45,
+       "MouthDown": 0.45,
+       "EyesSlit": 0.12
       }
      ],
      "blows": [
@@ -17022,7 +17047,7 @@
        "over": 0.35,
        "on": [
         33.9,
-        8.3,
+        8.1,
         15.0
        ]
       },
@@ -17031,16 +17056,16 @@
        "over": 0.35,
        "on": [
         34.35,
-        8.85,
+        8.3,
         15.75
        ]
       },
       {
-       "from": 3.6,
-       "over": 1.6,
+       "from": 3.4,
+       "over": 2.0,
        "on": [
         34.35,
-        8.35,
+        7.45,
         15.75
        ]
       }
@@ -17066,8 +17091,8 @@
       10.45,
       14.05
      ],
-     "kelvin": 3400,
-     "candela": 1.6,
+     "kelvin": 4300,
+     "candela": 1.5,
      "range": 6,
      "casts": true,
      "globe": 0.09,
@@ -17102,8 +17127,8 @@
       1.45,
       0.35
      ],
-     "kelvin": 2600,
-     "candela": 0.1,
+     "kelvin": 3000,
+     "candela": 0.06,
      "range": 4,
      "globe": 0.05,
      "rides": 0
@@ -18363,8 +18388,8 @@
      "inside": false,
      "walks": [
       {
-       "from": -4.9,
-       "seconds": 8.0,
+       "from": -6.21,
+       "seconds": 9.4,
        "through": [
         [
          27.0,
@@ -18427,8 +18452,8 @@
      "inside": false,
      "walks": [
       {
-       "from": -4.6,
-       "seconds": 8.0,
+       "from": -5.86,
+       "seconds": 9.4,
        "through": [
         [
          27.0,
@@ -18491,8 +18516,8 @@
      "inside": false,
      "walks": [
       {
-       "from": -3.2,
-       "seconds": 8.0,
+       "from": -4.22,
+       "seconds": 9.4,
        "through": [
         [
          27.0,
@@ -18555,8 +18580,8 @@
      "inside": false,
      "walks": [
       {
-       "from": -2.1,
-       "seconds": 8.0,
+       "from": -2.92,
+       "seconds": 9.4,
        "through": [
         [
          27.0,
@@ -18619,8 +18644,8 @@
      "inside": false,
      "walks": [
       {
-       "from": -0.9,
-       "seconds": 8.0,
+       "from": -1.51,
+       "seconds": 9.4,
        "through": [
         [
          27.0,
@@ -18683,8 +18708,8 @@
      "inside": false,
      "walks": [
       {
-       "from": 0.2,
-       "seconds": 8.0,
+       "from": -0.22,
+       "seconds": 9.4,
        "through": [
         [
          27.0,
@@ -18792,7 +18817,12 @@
       0.6
      ],
      "lux": 0.13,
-     "kelvin": 9500
+     "kelvin": 9500,
+     "tint": [
+      0.66,
+      0.9,
+      1.0
+     ]
     },
     "stop": 5.6,
     "bloom": 0.07,
@@ -19447,55 +19477,601 @@
    ]
   },
   {
-   "name": "splits",
-   "at": 3.5,
+   "name": "cracks",
+   "at": 3.4,
    "after": "Hinging boiler_rooms_1_2",
-   "seconds": 3.6,
+   "seconds": 1.6,
+   "pace": 1.0,
+   "eye": [
+    [
+     -12.1,
+     2.2,
+     -34.5
+    ],
+    [
+     -11.0,
+     2.15,
+     -32.4
+    ]
+   ],
+   "look": [
+    [
+     -2.4,
+     5.1,
+     -10.0
+    ],
+    [
+     -2.2,
+     4.9,
+     -10.0
+    ]
+   ],
+   "ease": [
+    0.05,
+    0.0
+   ],
+   "hand": 0.9,
+   "fov": [
+    45,
+    45.6
+   ],
+   "looks": {
+    "ev": -1.0,
+    "stars": 4,
+    "clouds": 0,
+    "glow": 0.12,
+    "mist": 0.0,
+    "key": {
+     "from": [
+      0.1,
+      0.4,
+      -0.91
+     ],
+     "lux": 0.1,
+     "kelvin": 9500,
+     "tint": [
+      0.66,
+      0.9,
+      1.0
+     ],
+     "wide": 24
+    },
+    "stop": 5.6,
+    "bloom": 0.07,
+    "mains": [
+     [
+      0,
+      1
+     ],
+     [
+      0.55,
+      1
+     ],
+     [
+      0.6,
+      0.2
+     ],
+     [
+      0.75,
+      0.9
+     ],
+     [
+      1.0,
+      0.95
+     ],
+     [
+      1.05,
+      0.3
+     ],
+     [
+      1.2,
+      0.9
+     ]
+    ],
+    "aurora": [
+     2.3,
+     42
+    ],
+    "fill": {
+     "lux": 0.007,
+     "kelvin": 10000,
+     "tint": [
+      0.78,
+      0.94,
+      1.0
+     ]
+    },
+    "focus": [
+     {
+      "on": [
+       -1.0,
+       3.0,
+       -13.8
+      ]
+     }
+    ],
+    "soft": {
+     "from": [
+      0.4,
+      0.5,
+      0.8
+     ],
+     "lux": 0.175,
+     "kelvin": 6500,
+     "round": 0.3,
+     "seen": 31.2
+    }
+   },
+   "gape": {
+    "hinge": [
+     -7.5,
+     -20.0
+    ],
+    "by": [
+     [
+      -3,
+      -8,
+      8
+     ],
+     [
+      0.6,
+      -8,
+      8
+     ],
+     [
+      0.72,
+      -7.78,
+      8.03
+     ],
+     [
+      1.2,
+      -7.62,
+      8.05
+     ],
+     [
+      1.6,
+      -7.1,
+      8.12
+     ]
+    ]
+   },
+   "shakes": [
+    {
+     "at": 0.6,
+     "degrees": 0.8,
+     "seconds": 1.2
+    }
+   ],
+   "lamps": [
+    {
+     "at": [
+      -0.9,
+      5.9,
+      -7.5
+     ],
+     "kelvin": 2650,
+     "candela": 60,
+     "range": 16,
+     "casts": true,
+     "globe": 0.06,
+     "flickers": 0.1,
+     "lit": [
+      0.64,
+      9
+     ]
+    },
+    {
+     "at": [
+      -3.0,
+      1.6,
+      -7.5
+     ],
+     "kelvin": 2600,
+     "candela": 55,
+     "range": 16,
+     "casts": true,
+     "globe": 0.06,
+     "flickers": 0.12,
+     "lit": [
+      0.64,
+      9
+     ]
+    },
+    {
+     "at": [
+      -4.4,
+      -2.0,
+      -8.5
+     ],
+     "kelvin": 2500,
+     "candela": 34,
+     "range": 14,
+     "globe": 0.06,
+     "flickers": 0.15,
+     "lit": [
+      0.64,
+      9
+     ]
+    }
+   ],
+   "billows": [
+    {
+     "of": "dust",
+     "from": 0.62,
+     "seconds": 1.4,
+     "at": [
+      -7.5,
+      8.0,
+      -13.6
+     ],
+     "to": [
+      -7.5,
+      -3.0,
+      -13.6
+     ],
+     "blows": [
+      0.0,
+      1.0,
+      -6.0
+     ],
+     "rises": 0.6,
+     "wide": [
+      0.3,
+      2.6
+     ],
+     "puffs": 26,
+     "lasts": 1.6,
+     "thick": 0.6,
+     "piece": 2
+    }
+   ],
+   "sheds": [
+    {
+     "parts": [
+      "torn_leaf",
+      "broken_board",
+      "broken_board_short",
+      "broken_board_short"
+     ],
+     "from": 0.64,
+     "seconds": 1.0,
+     "count": 26,
+     "at": [
+      -0.8,
+      4.6,
+      -13.6
+     ],
+     "reach": [
+      0.4,
+      3.2,
+      0.4
+     ],
+     "going": [
+      0.2,
+      1.6,
+      -4.5
+     ],
+     "floor": -5,
+     "sizes": [
+      0.35,
+      0.8
+     ]
+    }
+   ],
+   "sparks": [
+    {
+     "from": 0.6,
+     "seconds": 0.9,
+     "arcs": 9,
+     "at": [
+      -7.4,
+      8.2,
+      -13.9
+     ],
+     "to": [
+      -7.4,
+      1.0,
+      -13.9
+     ],
+     "piece": 1,
+     "toward": [
+      0.1,
+      0.4,
+      -1.0
+     ],
+     "speed": 8,
+     "candela": 14
+    }
+   ],
+   "extras": [
+    {
+     "who": "husband",
+     "at": [
+      -9.3,
+      5.5,
+      -12.9
+     ],
+     "faces": 20,
+     "piece": 1,
+     "pinned": true,
+     "upright": 0.5,
+     "inside": false,
+     "face": [
+      {
+       "at": 0,
+       "EyesWide": 0.8,
+       "BrowsUp": 0.6,
+       "BrowsGrieved": 0.7,
+       "MouthOpen": 0.35
+      },
+      {
+       "at": 1.0,
+       "EyesWide": 1.0,
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.6,
+       "MouthWide": 0.4
+      },
+      {
+       "at": 2.2,
+       "EyesWide": 0.8,
+       "BrowsGrieved": 0.8,
+       "MouthOpen": 0.3,
+       "MouthDown": 0.4
+      },
+      {
+       "at": 3.4,
+       "EyesWide": 0.9,
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.55,
+       "MouthWide": 0.3
+      }
+     ],
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Brace",
+       "over": 0,
+       "start": 0.4
+      },
+      {
+       "from": 9.0,
+       "clip": "Fall",
+       "over": 0.2
+      }
+     ],
+     "walks": [
+      {
+       "from": 9.0,
+       "seconds": 1.35,
+       "to": [
+        -6.0,
+        -9.0,
+        -15.4
+       ],
+       "slides": true
+      }
+     ]
+    },
+    {
+     "who": "maid",
+     "at": [
+      -11.3,
+      5.5,
+      -12.6
+     ],
+     "faces": 10,
+     "piece": 1,
+     "pinned": true,
+     "upright": 0.5,
+     "inside": false,
+     "face": [
+      {
+       "at": 0,
+       "EyesWide": 0.8,
+       "BrowsUp": 0.6,
+       "BrowsGrieved": 0.7,
+       "MouthOpen": 0.35
+      },
+      {
+       "at": 1.0,
+       "EyesWide": 1.0,
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.6,
+       "MouthWide": 0.4
+      },
+      {
+       "at": 2.2,
+       "EyesWide": 0.8,
+       "BrowsGrieved": 0.8,
+       "MouthOpen": 0.3,
+       "MouthDown": 0.4
+      },
+      {
+       "at": 3.4,
+       "EyesWide": 0.9,
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.55,
+       "MouthWide": 0.3
+      }
+     ],
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Cling",
+       "over": 0,
+       "start": 1.0
+      }
+     ]
+    },
+    {
+     "who": "lad",
+     "at": [
+      -13.6,
+      5.5,
+      -12.3
+     ],
+     "faces": 190,
+     "piece": 1,
+     "pinned": true,
+     "upright": 0.5,
+     "inside": false,
+     "face": [
+      {
+       "at": 0,
+       "EyesWide": 0.8,
+       "BrowsUp": 0.6,
+       "BrowsGrieved": 0.7,
+       "MouthOpen": 0.35
+      },
+      {
+       "at": 1.0,
+       "EyesWide": 1.0,
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.6,
+       "MouthWide": 0.4
+      },
+      {
+       "at": 2.2,
+       "EyesWide": 0.8,
+       "BrowsGrieved": 0.8,
+       "MouthOpen": 0.3,
+       "MouthDown": 0.4
+      },
+      {
+       "at": 3.4,
+       "EyesWide": 0.9,
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.55,
+       "MouthWide": 0.3
+      }
+     ],
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Brace",
+       "over": 0,
+       "start": 0.9
+      }
+     ]
+    }
+   ],
+   "sounds": [
+    {
+     "at": 0.0,
+     "sound": "cracks"
+    }
+   ]
+  },
+  {
+   "name": "splits",
+   "at": 4.2,
+   "after": "Hinging boiler_rooms_1_2",
+   "seconds": 2.6,
    "pace": 1.4,
    "on": "her",
    "piece": 1,
    "eye": [
     [
-     -10.6,
-     10.02,
-     -12.35
+     -11.569,
+     10.018,
+     -12.565
     ],
     [
-     -13.2,
-     10.0,
+     -12.216,
+     10.018,
+     -12.71
+    ],
+    [
+     -12.783,
+     10.013,
+     -12.83
+    ],
+    [
+     -13.191,
+     10.001,
+     -12.899
+    ],
+    [
+     -13.386,
+     9.977,
      -12.9
     ],
     [
-     -13.3,
-     9.85,
-     -12.65
+     -13.418,
+     9.944,
+     -12.848
+    ],
+    [
+     -13.366,
+     9.908,
+     -12.771
+    ],
+    [
+     -13.316,
+     9.879,
+     -12.706
+    ],
+    [
+     -13.299,
+     9.86,
+     -12.668
     ]
    ],
    "look": [
     [
-     -5.0,
-     9.55,
-     -10.55
+     -6.366,
+     9.35,
+     -10.389
     ],
     [
-     -8.6,
-     9.0,
-     -10.1
+     -7.281,
+     9.217,
+     -10.283
     ],
     [
-     -8.1,
-     8.85,
-     -9.9
+     -8.065,
+     9.097,
+     -10.185
+    ],
+    [
+     -8.589,
+     9.002,
+     -10.102
+    ],
+    [
+     -8.764,
+     8.942,
+     -10.041
+    ],
+    [
+     -8.671,
+     8.907,
+     -9.996
+    ],
+    [
+     -8.442,
+     8.887,
+     -9.961
+    ],
+    [
+     -8.246,
+     8.872,
+     -9.933
+    ],
+    [
+     -8.142,
+     8.859,
+     -9.913
     ]
    ],
    "ease": [
     0.0,
-    0.35
+    0.0
    ],
    "hand": 0.9,
    "fov": [
-    31,
-    43
+    33.02,
+    42.599
    ],
    "looks": {
     "ev": -0.55,
@@ -19512,17 +20088,29 @@
      "lux": 0.15,
      "kelvin": 9500,
      "tint": [
-      0.62,
-      1.0,
-      0.88
+      0.66,
+      0.9,
+      1.0
      ]
     },
     "stop": 4.0,
     "bloom": 0.07,
     "mains": [
      [
-      0,
+      -0.5,
       1
+     ],
+     [
+      0.05,
+      1
+     ],
+     [
+      0.1,
+      0.3
+     ],
+     [
+      0.25,
+      0.95
      ],
      [
       0.55,
@@ -19530,34 +20118,22 @@
      ],
      [
       0.6,
-      0.3
-     ],
-     [
-      0.75,
-      0.95
-     ],
-     [
-      1.05,
-      1
-     ],
-     [
-      1.1,
       0.15
      ],
      [
-      1.3,
+      0.8,
       0.9
      ],
      [
-      2.5,
+      2.0,
       0.95
      ],
      [
-      2.55,
+      2.05,
       0.4
      ],
      [
-      2.7,
+      2.2,
       0.95
      ]
     ],
@@ -19569,9 +20145,9 @@
      "lux": 0.007,
      "kelvin": 10000,
      "tint": [
-      0.75,
-      1.0,
-      0.95
+      0.78,
+      0.94,
+      1.0
      ]
     },
     "focus": [
@@ -19600,77 +20176,77 @@
     ],
     "by": [
      [
-      1.1,
+      0.6,
       0,
       0
      ],
      [
-      1.61,
+      1.11,
       0.2,
       0.05
      ],
      [
-      2.12,
+      1.62,
       0.8,
       0.1
      ],
      [
-      2.63,
+      2.13,
       1.75,
       0.25
      ],
      [
-      3.14,
+      2.64,
       3.1,
       0.45
      ],
      [
-      3.65,
+      3.15,
       4.9,
       0.7
      ],
      [
-      4.16,
+      3.66,
       7.0,
       1.0
      ],
      [
-      4.67,
+      4.17,
       9.2,
       1.3
      ],
      [
-      5.095,
+      4.595,
       10.6,
       1.6
      ],
      [
-      5.52,
+      5.02,
       11.2,
       1.8
      ],
      [
-      6.37,
+      5.87,
       11.0,
       2.1
      ],
      [
-      7.56,
+      7.06,
       10.3,
       2.5
      ],
      [
-      8.92,
+      8.42,
       9.4,
       2.9
      ],
      [
-      10.45,
+      9.95,
       8.8,
       3.3
      ],
      [
-      12.15,
+      11.65,
       8.6,
       3.6
      ]
@@ -19679,7 +20255,7 @@
    "billows": [
     {
      "of": "dust",
-     "from": 1.1,
+     "from": 0.6,
      "seconds": 1.4,
      "at": [
       -7.5,
@@ -19708,7 +20284,7 @@
     },
     {
      "of": "steam",
-     "from": 1.35,
+     "from": 0.85,
      "seconds": 2.4,
      "at": [
       -7.6,
@@ -19737,12 +20313,12 @@
    ],
    "shakes": [
     {
-     "at": 0.55,
+     "at": 0.05,
      "degrees": 0.5,
      "seconds": 0.8
     },
     {
-     "at": 1.1,
+     "at": 0.6,
      "degrees": 1.7,
      "seconds": 2.4
     }
@@ -19777,8 +20353,8 @@
      "spread": 90,
      "globe": 0.06,
      "lit": [
-      1.12,
-      9
+      0.62,
+      8.5
      ],
      "flickers": 0.1
     },
@@ -19792,8 +20368,8 @@
      "candela": 45,
      "range": 14,
      "lit": [
-      1.12,
-      9
+      0.62,
+      8.5
      ],
      "flickers": 0.1
     }
@@ -19808,7 +20384,7 @@
      ],
      "faces": 90,
      "piece": 1,
-     "from": 1.1
+     "from": 0.6
     },
     {
      "part": "torn_aft",
@@ -19819,7 +20395,7 @@
      ],
      "faces": 90,
      "piece": 2,
-     "from": 1.1
+     "from": 0.6
     },
     {
      "part": "steamer_chair",
@@ -19840,7 +20416,8 @@
       0.9,
       0,
       0
-     ]
+     ],
+     "from": -0.5
     },
     {
      "part": "card_table",
@@ -19866,7 +20443,8 @@
       20,
       0,
       -90
-     ]
+     ],
+     "from": -0.5
     },
     {
      "part": "armchair",
@@ -19892,7 +20470,8 @@
       6,
       18,
       -85
-     ]
+     ],
+     "from": -0.5
     },
     {
      "part": "armchair",
@@ -19918,7 +20497,8 @@
       -8,
       10,
       -70
-     ]
+     ],
+     "from": -0.5
     }
    ],
    "cleared": [
@@ -19938,7 +20518,7 @@
    "shears": [
     {
      "of": "deck",
-     "from": 1.06,
+     "from": 0.56,
      "seconds": 0.4,
      "at": [
       -7.4,
@@ -19963,7 +20543,7 @@
     },
     {
      "of": "deck",
-     "from": 1.4,
+     "from": 0.9,
      "seconds": 2.6,
      "at": [
       -8.0,
@@ -20004,7 +20584,7 @@
       "broken_board_short",
       "torn_leaf"
      ],
-     "from": 1.06,
+     "from": 0.56,
      "seconds": 0.3,
      "count": 44,
      "at": [
@@ -20031,7 +20611,7 @@
    ],
    "sparks": [
     {
-     "from": 1.1,
+     "from": 0.6,
      "seconds": 2.4,
      "arcs": 9,
      "at": [
@@ -20067,7 +20647,7 @@
      "piece": 1,
      "walks": [
       {
-       "from": -0.4,
+       "from": -0.9,
        "seconds": 1.72,
        "to": [
         -9.95,
@@ -20079,7 +20659,7 @@
      ],
      "plays": [
       {
-       "from": 1.03,
+       "from": 0.53,
        "clip": "Pitched",
        "over": 0,
        "once": true
@@ -20087,46 +20667,46 @@
      ],
      "face": [
       {
-       "at": 0,
+       "at": -0.5,
        "EyesWide": 0.5,
        "BrowsDown": 0.4,
        "MouthOpen": 0.35,
        "Grimace": 0.3
       },
       {
-       "at": 0.9,
+       "at": 0.4,
        "EyesWide": 0.6,
        "BrowsDown": 0.3,
        "MouthOpen": 0.5
       },
       {
-       "at": 1.25,
+       "at": 0.75,
        "EyesWide": 1.0,
        "BrowsUp": 0.6,
        "MouthOpen": 0.8
       },
       {
-       "at": 1.6,
+       "at": 1.1,
        "EyesShut": 0.9,
        "BrowsDown": 0.9,
        "Grimace": 0.9,
        "MouthOpen": 0.2
       },
       {
-       "at": 2.2,
+       "at": 1.7,
        "EyesWide": 0.6,
        "BrowsGrieved": 0.6,
        "MouthOpen": 0.45
       },
       {
-       "at": 2.7,
+       "at": 2.2,
        "EyesWide": 1.0,
        "BrowsGrieved": 0.8,
        "BrowsUp": 0.4,
        "MouthOpen": 0.4
       },
       {
-       "at": 3.6,
+       "at": 3.1,
        "EyesWide": 0.9,
        "BrowsGrieved": 0.9,
        "MouthOpen": 0.5
@@ -20134,7 +20714,7 @@
      ],
      "regards": [
       {
-       "from": 0,
+       "from": -0.5,
        "over": 0,
        "on": [
         -14.0,
@@ -20144,12 +20724,12 @@
        "share": 0.6
       },
       {
-       "from": 1.1,
-       "over": 0.15
+       "from": 0.6,
+       "over": 0.3
       },
       {
-       "from": 2.35,
-       "over": 0.35,
+       "from": 1.8,
+       "over": 0.45,
        "on": [
         -6.4,
         8.9,
@@ -20161,7 +20741,7 @@
     {
      "who": "lad",
      "at": [
-      2.3,
+      0.3,
       8.375,
       -10.4
      ],
@@ -20170,7 +20750,7 @@
      "piece": 2,
      "walks": [
       {
-       "from": 0,
+       "from": -0.5,
        "seconds": 1.6,
        "to": [
         -5.2,
@@ -20180,7 +20760,7 @@
        "how": "Run"
       },
       {
-       "from": 1.6,
+       "from": 1.1,
        "seconds": 0.75,
        "to": [
         -4.2,
@@ -20192,40 +20772,40 @@
      ],
      "plays": [
       {
-       "from": 1.2,
+       "from": 0.7,
        "clip": "Stagger",
        "over": 0.08
       },
       {
-       "from": 2.15,
+       "from": 1.65,
        "clip": "Crouch",
        "over": 0.35
       }
      ],
      "face": [
       {
-       "at": 0,
+       "at": -2.0,
        "EyesWide": 0.8,
        "BrowsUp": 0.6,
        "BrowsGrieved": 0.7,
        "MouthOpen": 0.35
       },
       {
-       "at": 1.0,
+       "at": -1.0,
        "EyesWide": 1.0,
        "BrowsGrieved": 0.9,
        "MouthOpen": 0.6,
        "MouthWide": 0.4
       },
       {
-       "at": 2.2,
+       "at": 0.2,
        "EyesWide": 0.8,
        "BrowsGrieved": 0.8,
        "MouthOpen": 0.3,
        "MouthDown": 0.4
       },
       {
-       "at": 3.4,
+       "at": 1.4,
        "EyesWide": 0.9,
        "BrowsGrieved": 0.9,
        "MouthOpen": 0.55,
@@ -20236,7 +20816,7 @@
     {
      "who": "husband",
      "at": [
-      3.4,
+      1.6,
       8.375,
       -11.4
      ],
@@ -20245,7 +20825,7 @@
      "piece": 2,
      "walks": [
       {
-       "from": 0,
+       "from": -0.5,
        "seconds": 1.75,
        "to": [
         -4.3,
@@ -20255,7 +20835,7 @@
        "how": "Run"
       },
       {
-       "from": 1.75,
+       "from": 1.25,
        "seconds": 0.7,
        "to": [
         -3.5,
@@ -20267,40 +20847,40 @@
      ],
      "plays": [
       {
-       "from": 1.35,
+       "from": 0.85,
        "clip": "Shield",
        "over": 0.08
       },
       {
-       "from": 2.55,
+       "from": 2.05,
        "clip": "Cower",
        "over": 0.45
       }
      ],
      "face": [
       {
-       "at": 0,
+       "at": -2.0,
        "EyesWide": 0.8,
        "BrowsUp": 0.6,
        "BrowsGrieved": 0.7,
        "MouthOpen": 0.35
       },
       {
-       "at": 1.0,
+       "at": -1.0,
        "EyesWide": 1.0,
        "BrowsGrieved": 0.9,
        "MouthOpen": 0.6,
        "MouthWide": 0.4
       },
       {
-       "at": 2.2,
+       "at": 0.2,
        "EyesWide": 0.8,
        "BrowsGrieved": 0.8,
        "MouthOpen": 0.3,
        "MouthDown": 0.4
       },
       {
-       "at": 3.4,
+       "at": 1.4,
        "EyesWide": 0.9,
        "BrowsGrieved": 0.9,
        "MouthOpen": 0.55,
@@ -20320,10 +20900,10 @@
      "piece": 1,
      "walks": [
       {
-       "from": -0.4,
+       "from": -0.9,
        "seconds": 3.6,
        "to": [
-        -21.5,
+        -19.0,
         8.375,
         -13.4
        ],
@@ -20332,28 +20912,28 @@
      ],
      "face": [
       {
-       "at": 0,
+       "at": -2.0,
        "EyesWide": 0.8,
        "BrowsUp": 0.6,
        "BrowsGrieved": 0.7,
        "MouthOpen": 0.35
       },
       {
-       "at": 1.0,
+       "at": -1.0,
        "EyesWide": 1.0,
        "BrowsGrieved": 0.9,
        "MouthOpen": 0.6,
        "MouthWide": 0.4
       },
       {
-       "at": 2.2,
+       "at": 0.2,
        "EyesWide": 0.8,
        "BrowsGrieved": 0.8,
        "MouthOpen": 0.3,
        "MouthDown": 0.4
       },
       {
-       "at": 3.4,
+       "at": 1.4,
        "EyesWide": 0.9,
        "BrowsGrieved": 0.9,
        "MouthOpen": 0.55,
@@ -20373,16 +20953,543 @@
      "piece": 1,
      "walks": [
       {
-       "from": 0,
+       "from": -0.5,
        "seconds": 3.6,
        "to": [
-        -22.5,
+        -19.6,
         8.375,
         -10.6
        ],
        "how": "Run"
       }
      ],
+     "face": [
+      {
+       "at": -2.0,
+       "EyesWide": 0.8,
+       "BrowsUp": 0.6,
+       "BrowsGrieved": 0.7,
+       "MouthOpen": 0.35
+      },
+      {
+       "at": -1.0,
+       "EyesWide": 1.0,
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.6,
+       "MouthWide": 0.4
+      },
+      {
+       "at": 0.2,
+       "EyesWide": 0.8,
+       "BrowsGrieved": 0.8,
+       "MouthOpen": 0.3,
+       "MouthDown": 0.4
+      },
+      {
+       "at": 1.4,
+       "EyesWide": 0.9,
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.55,
+       "MouthWide": 0.3
+      }
+     ]
+    }
+   ],
+   "sounds": [
+    {
+     "at": 0.0,
+     "sound": "splits"
+    }
+   ]
+  },
+  {
+   "name": "tears",
+   "at": 7.0,
+   "after": "Hinging boiler_rooms_1_2",
+   "seconds": 2.5,
+   "pace": 1.0,
+   "eye": [
+    [
+     -10.1,
+     2.1,
+     -30.6
+    ],
+    [
+     -8.0,
+     1.9,
+     -26.0
+    ]
+   ],
+   "look": [
+    [
+     -2.6,
+     4.6,
+     -10.0
+    ],
+    [
+     -2.3,
+     3.6,
+     -10.0
+    ]
+   ],
+   "ease": [
+    0.0,
+    0.1
+   ],
+   "hand": 0.9,
+   "roll": [
+    0.0,
+    -1.2
+   ],
+   "fov": [
+    45.5,
+    47
+   ],
+   "looks": {
+    "ev": -1.0,
+    "stars": 4,
+    "clouds": 0,
+    "glow": 0.12,
+    "mist": 0.0,
+    "key": {
+     "from": [
+      0.1,
+      0.4,
+      -0.91
+     ],
+     "lux": 0.1,
+     "kelvin": 9500,
+     "tint": [
+      0.66,
+      0.9,
+      1.0
+     ],
+     "wide": 24
+    },
+    "stop": 5.6,
+    "bloom": 0.07,
+    "mains": [
+     [
+      0,
+      0.9
+     ],
+     [
+      0.55,
+      0.9
+     ],
+     [
+      0.6,
+      0.3
+     ],
+     [
+      0.8,
+      0.85
+     ],
+     [
+      1.6,
+      0.85
+     ],
+     [
+      1.65,
+      0.3
+     ],
+     [
+      1.85,
+      0.8
+     ]
+    ],
+    "aurora": [
+     2.3,
+     42
+    ],
+    "fill": {
+     "lux": 0.007,
+     "kelvin": 10000,
+     "tint": [
+      0.78,
+      0.94,
+      1.0
+     ]
+    },
+    "focus": [
+     {
+      "on": [
+       -1.0,
+       3.0,
+       -13.8
+      ]
+     }
+    ],
+    "soft": {
+     "from": [
+      0.4,
+      0.5,
+      0.8
+     ],
+     "lux": 0.175,
+     "kelvin": 6500,
+     "round": 0.3,
+     "seen": 31.2
+    }
+   },
+   "gape": {
+    "hinge": [
+     -7.5,
+     -20.0
+    ],
+    "by": [
+     [
+      -1.6,
+      -8,
+      8
+     ],
+     [
+      -1.2,
+      -7.6,
+      8.05
+     ],
+     [
+      -0.6,
+      -6.7,
+      8.2
+     ],
+     [
+      0,
+      -5.3,
+      8.4
+     ],
+     [
+      0.45,
+      -3.8,
+      8.75
+     ],
+     [
+      0.95,
+      -1.9,
+      9.2
+     ],
+     [
+      1.45,
+      0.1,
+      9.7
+     ],
+     [
+      2.0,
+      2.3,
+      10.3
+     ],
+     [
+      2.6,
+      4.6,
+      11.0
+     ]
+    ]
+   },
+   "torrents": [
+    {
+     "water": "tear",
+     "from": -1.5,
+     "mist": 0.5
+    }
+   ],
+   "shakes": [
+    {
+     "at": -0.2,
+     "degrees": 0.6,
+     "seconds": 1.4
+    },
+    {
+     "at": 1.2,
+     "degrees": 0.4,
+     "seconds": 1.0
+    }
+   ],
+   "props": [
+    {
+     "part": "torn_fore",
+     "at": [
+      -7.5,
+      0,
+      0
+     ],
+     "faces": 90,
+     "piece": 1
+    },
+    {
+     "part": "torn_aft",
+     "at": [
+      -7.5,
+      0,
+      0
+     ],
+     "faces": 90,
+     "piece": 2
+    },
+    {
+     "part": "steamer_chair",
+     "at": [
+      -9.0,
+      5.55,
+      -11.6
+     ],
+     "faces": 205,
+     "piece": 1,
+     "lies": 0.25,
+     "goes": [
+      1.6,
+      0.6,
+      -0.9
+     ],
+     "gathers": [
+      1.0,
+      -9.0,
+      0
+     ],
+     "tumbles": [
+      60,
+      25,
+      -130
+     ]
+    },
+    {
+     "part": "steamer_chair",
+     "at": [
+      -10.8,
+      5.55,
+      -11.9
+     ],
+     "faces": 160,
+     "piece": 1,
+     "lies": 1.0,
+     "goes": [
+      1.8,
+      0.3,
+      -0.7
+     ],
+     "gathers": [
+      1.0,
+      -9.0,
+      0
+     ],
+     "tumbles": [
+      -40,
+      15,
+      -110
+     ]
+    }
+   ],
+   "lamps": [
+    {
+     "at": [
+      -0.9,
+      5.9,
+      -7.5
+     ],
+     "kelvin": 2650,
+     "candela": 60,
+     "range": 16,
+     "casts": true,
+     "globe": 0.06,
+     "flickers": 0.1,
+     "lit": [
+      -1,
+      9
+     ]
+    },
+    {
+     "at": [
+      -3.0,
+      1.6,
+      -7.5
+     ],
+     "kelvin": 2600,
+     "candela": 55,
+     "range": 16,
+     "casts": true,
+     "globe": 0.06,
+     "flickers": 0.12,
+     "lit": [
+      -1,
+      9
+     ]
+    },
+    {
+     "at": [
+      -4.4,
+      -2.0,
+      -8.5
+     ],
+     "kelvin": 2500,
+     "candela": 34,
+     "range": 14,
+     "globe": 0.06,
+     "flickers": 0.15,
+     "lit": [
+      -1,
+      9
+     ]
+    }
+   ],
+   "billows": [
+    {
+     "of": "dust",
+     "from": -0.8,
+     "seconds": 2.0,
+     "at": [
+      -7.5,
+      8.0,
+      -13.6
+     ],
+     "to": [
+      -7.5,
+      -3.0,
+      -13.6
+     ],
+     "blows": [
+      0.0,
+      1.0,
+      -5.0
+     ],
+     "rises": 0.6,
+     "wide": [
+      0.5,
+      3.4
+     ],
+     "puffs": 26,
+     "lasts": 1.8,
+     "thick": 0.6,
+     "piece": 2
+    },
+    {
+     "of": "steam",
+     "from": -0.6,
+     "seconds": 3.4,
+     "at": [
+      -7.5,
+      6.0,
+      -10.0
+     ],
+     "to": [
+      -7.5,
+      -3.0,
+      -9.0
+     ],
+     "blows": [
+      0,
+      5.0,
+      -1.5
+     ],
+     "rises": 2.2,
+     "wide": [
+      0.6,
+      4.6
+     ],
+     "puffs": 34,
+     "lasts": 2.4,
+     "lit": [
+      1.7,
+      1.2,
+      0.75
+     ],
+     "piece": 2
+    }
+   ],
+   "sheds": [
+    {
+     "parts": [
+      "torn_leaf",
+      "broken_board",
+      "broken_board_short",
+      "torn_leaf",
+      "broken_board_short",
+      "broken_board_short"
+     ],
+     "from": -1.0,
+     "seconds": 3.4,
+     "count": 78,
+     "at": [
+      -0.8,
+      4.6,
+      -12.6
+     ],
+     "reach": [
+      0.6,
+      3.2,
+      1.0
+     ],
+     "going": [
+      0.3,
+      1.8,
+      -3.0
+     ],
+     "floor": -5,
+     "sizes": [
+      0.5,
+      1.15
+     ]
+    }
+   ],
+   "sparks": [
+    {
+     "from": -0.5,
+     "seconds": 1.6,
+     "arcs": 9,
+     "at": [
+      -7.4,
+      8.2,
+      -13.9
+     ],
+     "to": [
+      -7.4,
+      1.0,
+      -13.9
+     ],
+     "piece": 1,
+     "toward": [
+      0.1,
+      0.4,
+      -1.0
+     ],
+     "speed": 8,
+     "candela": 14
+    },
+    {
+     "from": 0.7,
+     "seconds": 1.7,
+     "arcs": 7,
+     "at": [
+      -7.4,
+      6.5,
+      -12.0
+     ],
+     "to": [
+      -7.4,
+      -3.0,
+      -13.0
+     ],
+     "piece": 2,
+     "toward": [
+      -0.2,
+      0.5,
+      -1.0
+     ],
+     "speed": 8,
+     "candela": 14
+    }
+   ],
+   "extras": [
+    {
+     "who": "husband",
+     "at": [
+      -9.3,
+      5.5,
+      -12.9
+     ],
+     "faces": 20,
+     "piece": 1,
+     "pinned": true,
+     "upright": 0.5,
+     "inside": false,
      "face": [
       {
        "at": 0,
@@ -20412,13 +21519,140 @@
        "MouthOpen": 0.55,
        "MouthWide": 0.3
       }
+     ],
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Brace",
+       "over": 0,
+       "start": 0.4
+      },
+      {
+       "from": 0.3,
+       "clip": "Fall",
+       "over": 0.2
+      }
+     ],
+     "walks": [
+      {
+       "from": 0.3,
+       "seconds": 1.35,
+       "to": [
+        -6.0,
+        -9.0,
+        -15.4
+       ],
+       "slides": true
+      }
+     ]
+    },
+    {
+     "who": "maid",
+     "at": [
+      -11.3,
+      5.5,
+      -12.6
+     ],
+     "faces": 10,
+     "piece": 1,
+     "pinned": true,
+     "upright": 0.5,
+     "inside": false,
+     "face": [
+      {
+       "at": 0,
+       "EyesWide": 0.8,
+       "BrowsUp": 0.6,
+       "BrowsGrieved": 0.7,
+       "MouthOpen": 0.35
+      },
+      {
+       "at": 1.0,
+       "EyesWide": 1.0,
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.6,
+       "MouthWide": 0.4
+      },
+      {
+       "at": 2.2,
+       "EyesWide": 0.8,
+       "BrowsGrieved": 0.8,
+       "MouthOpen": 0.3,
+       "MouthDown": 0.4
+      },
+      {
+       "at": 3.4,
+       "EyesWide": 0.9,
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.55,
+       "MouthWide": 0.3
+      }
+     ],
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Cling",
+       "over": 0,
+       "start": 1.0
+      }
+     ]
+    },
+    {
+     "who": "lad",
+     "at": [
+      -13.6,
+      5.5,
+      -12.3
+     ],
+     "faces": 190,
+     "piece": 1,
+     "pinned": true,
+     "upright": 0.5,
+     "inside": false,
+     "face": [
+      {
+       "at": 0,
+       "EyesWide": 0.8,
+       "BrowsUp": 0.6,
+       "BrowsGrieved": 0.7,
+       "MouthOpen": 0.35
+      },
+      {
+       "at": 1.0,
+       "EyesWide": 1.0,
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.6,
+       "MouthWide": 0.4
+      },
+      {
+       "at": 2.2,
+       "EyesWide": 0.8,
+       "BrowsGrieved": 0.8,
+       "MouthOpen": 0.3,
+       "MouthDown": 0.4
+      },
+      {
+       "at": 3.4,
+       "EyesWide": 0.9,
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.55,
+       "MouthWide": 0.3
+      }
+     ],
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Brace",
+       "over": 0,
+       "start": 0.9
+      }
      ]
     }
    ],
    "sounds": [
     {
      "at": 0.0,
-     "sound": "splits"
+     "sound": "tears"
     }
    ]
   },
@@ -20426,7 +21660,7 @@
    "name": "hinges",
    "at": 3.6,
    "after": "Hinging boiler_rooms_1_2",
-   "seconds": 5.0,
+   "seconds": 4.5,
    "pace": 1.2,
    "eye": [
     [
@@ -20486,9 +21720,9 @@
      "lux": 0.24,
      "kelvin": 10000,
      "tint": [
-      0.62,
-      1.0,
-      0.88
+      0.66,
+      0.9,
+      1.0
      ]
     },
     "stop": 5.6,
@@ -20547,9 +21781,9 @@
      "lux": 0.007,
      "kelvin": 10000,
      "tint": [
-      0.75,
-      1.0,
-      0.95
+      0.78,
+      0.94,
+      1.0
      ]
     },
     "failing": [
@@ -20564,23 +21798,23 @@
         1.0
        ],
        [
-        0.73,
+        0.18,
         1.0
        ],
        [
-        0.77,
+        0.22,
         0.25
        ],
        [
-        0.91,
+        0.36,
         0.9
        ],
        [
-        1.1,
+        0.55,
         0.8
        ],
        [
-        1.15,
+        0.6,
         0.0
        ]
       ]
@@ -20596,23 +21830,23 @@
         1.0
        ],
        [
-        1.08,
+        0.58,
         1.0
        ],
        [
-        1.12,
+        0.62,
         0.25
        ],
        [
-        1.26,
+        0.76,
         0.9
        ],
        [
-        1.45,
+        0.95,
         0.8
        ],
        [
-        1.5,
+        1.0,
         0.0
        ]
       ]
@@ -20628,23 +21862,23 @@
         1.0
        ],
        [
-        1.08,
+        0.58,
         1.0
        ],
        [
-        1.12,
+        0.62,
         0.25
        ],
        [
-        1.26,
+        0.76,
         0.9
        ],
        [
-        1.45,
+        0.95,
         0.8
        ],
        [
-        1.5,
+        1.0,
         0.0
        ]
       ]
@@ -20660,23 +21894,23 @@
         1.0
        ],
        [
-        1.78,
+        1.28,
         1.0
        ],
        [
-        1.82,
+        1.32,
         0.25
        ],
        [
-        1.96,
+        1.46,
         0.9
        ],
        [
-        2.15,
+        1.65,
         0.8
        ],
        [
-        2.2,
+        1.7,
         0.0
        ]
       ]
@@ -20692,23 +21926,23 @@
         1.0
        ],
        [
-        2.58,
+        2.08,
         1.0
        ],
        [
-        2.62,
+        2.12,
         0.25
        ],
        [
-        2.76,
+        2.26,
         0.9
        ],
        [
-        2.95,
+        2.45,
         0.8
        ],
        [
-        3.0,
+        2.5,
         0.0
        ]
       ]
@@ -20724,23 +21958,23 @@
         1.0
        ],
        [
-        3.48,
+        2.98,
         1.0
        ],
        [
-        3.52,
+        3.02,
         0.25
        ],
        [
-        3.66,
+        3.16,
         0.9
        ],
        [
-        3.85,
+        3.35,
         0.8
        ],
        [
-        3.9,
+        3.4,
         0.0
        ]
       ]
@@ -20765,72 +21999,82 @@
     ],
     "by": [
      [
-      -3,
+      -2.0,
       -8,
       8
      ],
      [
-      0.4,
-      -8,
-      8
-     ],
-     [
-      0.9,
-      -7.75,
-      8.05
-     ],
-     [
-      1.4,
-      -7.1,
+      -1.0,
+      -7.0,
       8.2
      ],
      [
-      1.9,
-      -6.0,
-      8.5
+      -0.5,
+      -5.9,
+      8.45
      ],
      [
-      2.4,
-      -4.5,
-      9.0
+      0,
+      -4.6,
+      8.85
      ],
      [
-      2.9,
-      -2.7,
-      9.6
+      0.5,
+      -3.0,
+      9.35
      ],
      [
-      3.4,
-      -0.7,
-      10.3
+      1.0,
+      -1.2,
+      9.95
      ],
      [
-      3.9,
-      1.3,
-      11.1
+      1.5,
+      0.7,
+      10.65
      ],
      [
-      4.4,
-      3.2,
-      12.0
+      2.0,
+      2.5,
+      11.4
      ],
      [
-      5.0,
-      5.2,
-      13.2
+      2.5,
+      4.2,
+      12.2
+     ],
+     [
+      3.0,
+      5.7,
+      13.0
+     ],
+     [
+      3.5,
+      7.0,
+      13.8
+     ],
+     [
+      4.0,
+      8.1,
+      14.5
+     ],
+     [
+      4.6,
+      9.1,
+      15.2
      ],
      [
       6.0,
-      8.0,
-      15.0
+      10.4,
+      16.6
      ]
     ]
    },
    "billows": [
     {
      "of": "dust",
-     "from": 0.4,
-     "seconds": 2.4,
+     "from": -0.8,
+     "seconds": 3.0,
      "at": [
       -7.5,
       9,
@@ -20862,8 +22106,8 @@
     },
     {
      "of": "steam",
-     "from": 0.7,
-     "seconds": 5.4,
+     "from": -0.6,
+     "seconds": 5.6,
      "at": [
       -7.5,
       9,
@@ -20894,25 +22138,9 @@
      "piece": 1
     }
    ],
-   "lamps": [
-    {
-     "at": [
-      -0.95,
-      0.63,
-      -0.45
-     ],
-     "kelvin": 1950,
-     "candela": 1.3,
-     "range": 9,
-     "globe": 0.03,
-     "flickers": 0.12,
-     "casts": true,
-     "rides": 0
-    }
-   ],
    "sparks": [
     {
-     "from": 0.5,
+     "from": 0.05,
      "seconds": 1.3,
      "arcs": 6,
      "at": [
@@ -20936,7 +22164,7 @@
      "scale": 2.4
     },
     {
-     "from": 2.3,
+     "from": 1.7,
      "seconds": 1.2,
      "arcs": 5,
      "at": [
@@ -20960,7 +22188,7 @@
      "scale": 2.4
     },
     {
-     "from": 3.9,
+     "from": 3.3,
      "seconds": 1.0,
      "arcs": 4,
      "at": [
@@ -20994,9 +22222,9 @@
       "steamer_chair",
       "suitcase"
      ],
-     "from": 0.6,
-     "seconds": 3.8,
-     "count": 60,
+     "from": -0.6,
+     "seconds": 4.4,
+     "count": 66,
      "at": [
       -7.6,
       7.2,
@@ -21017,28 +22245,6 @@
       1.0,
       2.6
      ]
-    }
-   ],
-   "props": [
-    {
-     "part": "rowed_boat",
-     "at": [
-      0,
-      0,
-      0
-     ],
-     "faces": 90,
-     "rides": 0
-    },
-    {
-     "part": "boat_lantern",
-     "at": [
-      -0.95,
-      0.5,
-      -0.45
-     ],
-     "faces": 20,
-     "rides": 0
     }
    ],
    "torrents": [
@@ -21082,7 +22288,7 @@
        "start": 0.0
       },
       {
-       "from": 1.0,
+       "from": 0.6,
        "clip": "Rises",
        "over": 0.45,
        "once": true
@@ -21277,6 +22483,104 @@
      "rides": 0
     }
    ],
+   "props": [
+    {
+     "part": "rowed_boat",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "faces": 90,
+     "rides": 0
+    },
+    {
+     "part": "boat_lantern",
+     "at": [
+      -0.95,
+      0.5,
+      -0.45
+     ],
+     "faces": 20,
+     "rides": 0
+    },
+    {
+     "part": "deadwood",
+     "at": [
+      -127.2,
+      -16.3,
+      0
+     ],
+     "faces": 90,
+     "piece": 1
+    },
+    {
+     "part": "wreck_fore",
+     "at": [
+      -7.5,
+      0,
+      0
+     ],
+     "faces": 90,
+     "piece": 1
+    },
+    {
+     "part": "wreck_aft",
+     "at": [
+      -7.5,
+      0,
+      0
+     ],
+     "faces": 90,
+     "piece": 2
+    }
+   ],
+   "lamps": [
+    {
+     "at": [
+      -0.95,
+      0.63,
+      -0.45
+     ],
+     "kelvin": 1950,
+     "candela": 1.3,
+     "range": 9,
+     "globe": 0.03,
+     "flickers": 0.12,
+     "casts": true,
+     "rides": 0
+    },
+    {
+     "at": [
+      -7.7,
+      6.0,
+      -8.0
+     ],
+     "kelvin": 2450,
+     "candela": 440,
+     "range": 30,
+     "flickers": 0.22,
+     "lit": [
+      -1,
+      9
+     ]
+    },
+    {
+     "at": [
+      -7.7,
+      -1.0,
+      -6.0
+     ],
+     "kelvin": 2350,
+     "candela": 440,
+     "range": 30,
+     "flickers": 0.25,
+     "lit": [
+      -1,
+      9
+     ]
+    }
+   ],
    "sounds": [
     {
      "at": 0.0,
@@ -21347,6 +22651,18 @@
     54,
     56
    ],
+   "props": [
+    {
+     "part": "deadwood",
+     "at": [
+      -127.2,
+      -16.3,
+      0
+     ],
+     "faces": 90,
+     "piece": 1
+    }
+   ],
    "looks": {
     "ev": -2.6,
     "stars": 4,
@@ -21362,9 +22678,9 @@
      "lux": 0.62,
      "kelvin": 9500,
      "tint": [
-      0.62,
-      1.0,
-      0.88
+      0.66,
+      0.9,
+      1.0
      ]
     },
     "stop": 5.6,
@@ -21419,9 +22735,9 @@
      "lux": 0.007,
      "kelvin": 10000,
      "tint": [
-      0.75,
-      1.0,
-      0.95
+      0.78,
+      0.94,
+      1.0
      ]
     },
     "failing": [
@@ -22263,6 +23579,18 @@
     36,
     36
    ],
+   "props": [
+    {
+     "part": "deadwood",
+     "at": [
+      -127.2,
+      -16.3,
+      0
+     ],
+     "faces": 90,
+     "piece": 1
+    }
+   ],
    "looks": {
     "ev": -2.6,
     "stars": 4,
@@ -22278,9 +23606,9 @@
      "lux": 0.27,
      "kelvin": 9000,
      "tint": [
-      0.62,
-      1.0,
-      0.88
+      0.66,
+      0.9,
+      1.0
      ],
      "wide": 30
     },
@@ -22983,9 +24311,9 @@
      "lux": 0.3,
      "kelvin": 8200,
      "tint": [
-      0.62,
-      1.0,
-      0.88
+      0.66,
+      0.9,
+      1.0
      ],
      "wide": 20
     },
@@ -23005,9 +24333,9 @@
      "lux": 0.007,
      "kelvin": 10000,
      "tint": [
-      0.75,
-      1.0,
-      0.95
+      0.78,
+      0.94,
+      1.0
      ]
     },
     "focus": [
@@ -23928,9 +25256,9 @@
      "lux": 0.26,
      "kelvin": 9500,
      "tint": [
-      0.62,
-      1.0,
-      0.88
+      0.66,
+      0.9,
+      1.0
      ]
     },
     "stop": 1.8,
@@ -23949,9 +25277,9 @@
      "lux": 0.007,
      "kelvin": 10000,
      "tint": [
-      0.75,
-      1.0,
-      0.95
+      0.78,
+      0.94,
+      1.0
      ]
     },
     "shadows": 1024,
@@ -24380,9 +25708,9 @@
      "lux": 0.145,
      "kelvin": 9000,
      "tint": [
-      0.62,
-      1.0,
-      0.88
+      0.66,
+      0.9,
+      1.0
      ],
      "wide": 34
     },
@@ -33912,6 +35240,16 @@
      ],
      "faces": 95,
      "leans": 3
+    },
+    {
+     "part": "deadwood",
+     "at": [
+      -127.2,
+      -16.3,
+      0
+     ],
+     "faces": 90,
+     "piece": 1
     }
    ],
    "lamps": [
@@ -34035,9 +35373,9 @@
      "lux": 0.22,
      "kelvin": 10000,
      "tint": [
-      0.62,
-      1.0,
-      0.88
+      0.66,
+      0.9,
+      1.0
      ],
      "wide": 22
     },
@@ -34057,9 +35395,9 @@
      "lux": 0.007,
      "kelvin": 10000,
      "tint": [
-      0.75,
-      1.0,
-      0.95
+      0.78,
+      0.94,
+      1.0
      ]
     },
     "shadows": 1024,
@@ -34220,7 +35558,8 @@
        "during": [
         1.42,
         3.12
-       ]
+       ],
+       "over": 0.35
       }
      ],
      "grasps": [
@@ -34597,9 +35936,9 @@
      "lux": 0.22,
      "kelvin": 10000,
      "tint": [
-      0.62,
-      1.0,
-      0.88
+      0.66,
+      0.9,
+      1.0
      ],
      "wide": 22
     },
@@ -34619,9 +35958,9 @@
      "lux": 0.007,
      "kelvin": 10000,
      "tint": [
-      0.75,
-      1.0,
-      0.95
+      0.78,
+      0.94,
+      1.0
      ]
     },
     "focus": [

@@ -130,6 +130,14 @@ pub const FACES: [&[&str]; 4] = [
 /// Share of the whole target a face goes toward each shape it takes.
 pub const FACE_WEIGHT: f32 = 0.6;
 
+/// A figure's face of the film's own, worn whole in the place of those (film_faces.py's `SCULPTS`).
+pub const SCULPTED: &str = "Sculpted";
+
+/// Whether a shape is how a face is built, not a way it moves.
+pub fn is_built(shape: &str) -> bool {
+    shape == SCULPTED || FACES.iter().any(|group| group.contains(&shape))
+}
+
 const HEADS: [usize; 16] = [2, 0, 1, 0, 0, 3, 1, 2, 0, 3, 2, 0, 3, 0, 0, 1];
 
 const WHISKERED: [bool; 16] = [
@@ -342,6 +350,8 @@ pub struct Costume {
     pub bow: bool,
     /// Bare hair as the sea left it, a man's collar and tie gone, and a lady's lace.
     pub soaked: bool,
+    /// The face `SCULPTED` for its figure.
+    pub sculpted: bool,
 }
 
 const SUITINGS: [Woven; 4] = [
@@ -597,6 +607,10 @@ impl FigureLook {
     }
 
     pub fn face(&self, shape: &str) -> f32 {
+        if shape == SCULPTED {
+            let worn = self.costume.is_some_and(|costume| costume.sculpted);
+            return f32::from(u8::from(worn));
+        }
         let taken = [self.jaw, self.nose, self.cheeks, self.chin];
         for (group, shapes) in FACES.iter().enumerate() {
             if let Some(at) = shapes.iter().position(|named| *named == shape) {
