@@ -322,6 +322,8 @@ pub enum Side {
 pub enum Hold {
     /// In the space it is in itself.
     Point([f32; 3]),
+    /// Of one of the shot's props, in that part's own space: it goes and turns with it.
+    Prop { prop: usize, at: [f32; 3] },
     /// Metres toward that hand's thumb, along its fingers and out of its palm.
     Hand {
         extra: usize,
@@ -344,15 +346,22 @@ pub enum Hold {
 }
 
 impl Grasp {
-    fn reach(&self, seconds: f64, (on, her): (On, Mat4)) -> Reach {
+    fn reach(&self, seconds: f64, (on, her): (On, Mat4), props: &[Mat4]) -> Reach {
+        let part = |prop: usize| props.get(prop).copied().unwrap_or(her);
         let ways = self.ways.map(|ways| match self.on {
             Some(Hold::Point(_)) => ways.map(|way| turned(on, way, her)),
+            Some(Hold::Prop { prop, .. }) => {
+                ways.map(|way| part(prop).transform_vector3(way.into()))
+            }
             _ => ways.map(Vec3::from),
         });
         Reach {
             to: match self.on {
                 None => Toward::Own,
                 Some(Hold::Point(at)) => Toward::Point(placed(on, at, her)),
+                Some(Hold::Prop { prop, at }) => {
+                    Toward::Point(part(prop).transform_point3(at.into()))
+                }
                 Some(Hold::Hand { extra, hand, off }) => Toward::Hand {
                     of: extra,
                     side: hand as usize,
@@ -571,6 +580,7 @@ impl Extra {
         (who, index): (usize, usize),
         seconds: f64,
         ((on, her), shots): ((On, Mat4), (On, Mat4)),
+        props: &[Mat4],
         eyes: impl Fn(usize) -> Option<Vec3>,
     ) -> Acted {
         let stance = self.stance(seconds);
@@ -606,7 +616,9 @@ impl Extra {
         let grasps = |side: Side| {
             let begun = self.grasps.iter();
             let begun = begun.filter(|one| one.by == side && one.from <= seconds);
-            begun.map(|one| one.reach(seconds, (on, her))).collect()
+            begun
+                .map(|one| one.reach(seconds, (on, her), props))
+                .collect()
         };
         Acted {
             who,
@@ -731,7 +743,9 @@ mod tests {
 
     fn acted(extra: &Extra, seconds: f64) -> Acted {
         let sea = (On::Sea, Mat4::IDENTITY);
-        extra.acted((3, 0), seconds, (sea, sea), |_| Some(Vec3::Y * 9.0))
+        let lever = Mat4::from_translation(Vec3::X) * Mat4::from_rotation_z(1.0);
+        let looks = |_| Some(Vec3::Y * 9.0);
+        extra.acted((3, 0), seconds, (sea, sea), &[lever], looks)
     }
 
     #[test]
@@ -740,7 +754,7 @@ mod tests {
         let sunk = Mat4::from_translation(Vec3::NEG_Y);
         let boat = sunk * Mat4::from_rotation_x(0.2);
         let spaces = ((On::Her, boat), (On::Sea, Mat4::IDENTITY));
-        let seen = one.acted((3, 0), 2.0, spaces, |_| None);
+        let seen = one.acted((3, 0), 2.0, spaces, &[], |_| None);
         let feet = boat.transform_point3(Vec3::new(2.0, 0.0, 1.0));
         assert!(seen.feet.distance(feet) < 1e-5);
         assert!(seen.up.distance(boat.transform_vector3(Vec3::Y)) < 1e-5);
@@ -793,7 +807,8 @@ mod tests {
     fn one_that_falls_on_her_deck_goes_over_to_its_upright() {
         let one = extra(r#", "upright": 1, "lies": [1, 0.5]"#);
         let her = Mat4::from_rotation_z(0.6);
-        let up = |seconds| one.acted((0, 0), seconds, ((On::Her, her), (On::Her, her)), |_| None);
+        let spaces = ((On::Her, her), (On::Her, her));
+        let up = |seconds| one.acted((0, 0), seconds, spaces, &[], |_| None);
         let deck = her.transform_vector3(Vec3::Y);
         assert!(up(0.9).up.distance(Vec3::Y) < 1e-5);
         assert!(up(1.25).up.dot(deck) > up(1.1).up.dot(deck));
@@ -859,6 +874,19 @@ mod tests {
         assert!((right[1].share - 0.5).abs() < 1e-5);
         assert_eq!(right[1].shape.as_deref(), Some("Hang"));
         assert!(matches!(acted(&one, 9.0).reaches[1][2].to, Toward::Own));
+    }
+
+    #[test]
+    fn a_hand_on_a_lever_goes_and_turns_with_it() {
+        let one = extra(
+            r#", "grasps": [{"from": 0, "over": 0, "by": "left", "on": {"prop": 0, "at": [0, 1, 0]},
+                "ways": [[0, 1, 0], [0, 0, 1]]}]"#,
+        );
+        let [left, _] = acted(&one, 0.5).reaches;
+        let grip = Vec3::new(1.0 - 1f32.sin(), 1f32.cos(), 0.0);
+        assert!(matches!(left[0].to, Toward::Point(at) if at.distance(grip) < 1e-5));
+        let [fingers, palm] = left[0].ways.expect("its ways");
+        assert!(fingers.distance(grip - Vec3::X) < 1e-5 && palm.distance(Vec3::Z) < 1e-5);
     }
 
     #[test]

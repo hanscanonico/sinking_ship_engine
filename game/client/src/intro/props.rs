@@ -112,6 +112,9 @@ pub struct Prop {
     pub gathers: [f32; 3],
     #[serde(default)]
     pub tumbles: [f32; 3],
+    /// A lever or a wheel: seconds, and the degrees a hand has then turned it about its own axes.
+    #[serde(default)]
+    pub worked: Vec<(f32, [f32; 3])>,
     /// Seconds it is struck at, hung as a bell is.
     #[serde(default)]
     pub struck: Vec<f64>,
@@ -511,12 +514,51 @@ fn shivering([from, degrees, until]: [f32; 3], seconds: f32) -> Quat {
     Quat::from_rotation_x(along) * Quat::from_rotation_z(across)
 }
 
+/// Between two turns it runs on through a third, and stops only where it is turned back.
+fn worked(turns: &[(f32, [f32; 3])], seconds: f32) -> Vec3 {
+    let at = |index: usize| (turns[index].0, Vec3::from(turns[index].1));
+    let next = turns.partition_point(|(at, _)| *at <= seconds);
+    if next == 0 || next == turns.len() {
+        let end = next.saturating_sub(1);
+        return turns
+            .get(end)
+            .map_or(Vec3::ZERO, |(_, turned)| (*turned).into());
+    }
+    let pace = |from: usize| {
+        let ((start, was), (end, is)) = (at(from), at(from + 1));
+        (is - was) / (end - start).max(1e-3)
+    };
+    // The harmonic mean of the paces either side: it never overshoots what it is told.
+    let through = |index: usize| {
+        if index == 0 || index + 1 == turns.len() {
+            return Vec3::ZERO;
+        }
+        let (before, after) = (pace(index - 1), pace(index));
+        let both = before * after;
+        let mean = 2.0 * both / (before + after);
+        Vec3::select(both.cmpgt(Vec3::ZERO), mean, Vec3::ZERO)
+    };
+    let ((start, was), (end, is)) = (at(next - 1), at(next));
+    let long = (end - start).max(1e-3);
+    let share = (seconds - start) / long;
+    let (left, eased) = (1.0 - share, share * share * (3.0 - 2.0 * share));
+    let bent = through(next - 1) * share * left * left - through(next) * share * share * left;
+    was + (is - was) * eased + bent * long
+}
+
 impl Prop {
+    /// In the world, in the shot it is told in.
+    pub fn stands(&self, shot: &Shot, hers: &Hers, seconds: f64) -> Mat4 {
+        let space = hers.space(shot.on, self.piece, self.rides);
+        self.place(space, shot.steams, seconds)
+    }
+
     fn place(&self, (on, her): (On, Mat4), steams: f32, seconds: f64) -> Mat4 {
         let turn = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2 - self.faces.to_radians());
         let leans = self.leans.to_radians() + swung(&self.struck, seconds);
         let since = (seconds - self.from - self.lies).max(0.0) as f32;
-        let turned = Vec3::from(self.tumbles) * since.to_radians();
+        let turned = Vec3::from(self.tumbles) * since + worked(&self.worked, seconds as f32);
+        let turned = turned * 1f32.to_radians();
         let shivers = (self.shivers).map_or(Quat::IDENTITY, |told| shivering(told, seconds as f32));
         let own = Mat4::from_scale_rotation_translation(
             Vec3::splat(self.scale),
@@ -729,8 +771,7 @@ impl Props {
         grains: &mut Vec<Sprite>,
     ) {
         for prop in shot.props.iter().filter(|prop| seconds >= prop.from) {
-            let space = hers.space(shot.on, prop.piece, prop.rides);
-            let place = prop.place(space, shot.steams, seconds);
+            let place = prop.stands(shot, hers, seconds);
             self.put(r, finishes, (&prop.part, prop.inside), place, items);
         }
         let all = holders.iter();
@@ -876,6 +917,23 @@ mod tests {
             place.w_axis.x
         };
         assert_eq!([0.0, 1.5, 2.5, 3.5].map(along), [0.0, 0.0, 3.0, 10.0]);
+    }
+
+    #[test]
+    fn a_lever_stops_where_it_is_thrown_back_and_a_wheel_runs_on_from_hand_to_hand() {
+        let thrown = [
+            (0.5, [-78.0, 0.0, 0.0]),
+            (0.9, [84.0, 0.0, 0.0]),
+            (1.0, [78.0, 0.0, 0.0]),
+        ];
+        let at = |seconds: f32| worked(&thrown, seconds).x;
+        assert_eq!([0.0, 0.5, 1.0, 4.0].map(at), [-78.0, -78.0, 78.0, 78.0]);
+        assert!((0..100).all(|step| (-78.0..=84.0).contains(&at(step as f32 * 0.02))));
+        assert!((at(0.9) - at(0.89)).abs() < 1.0, "it is still at its stop");
+        let wheel = [0.0, 1.0, 2.0, 3.0].map(|at| (at, [0.0, 0.0, at * 90.0]));
+        let pace = |at: f32| worked(&wheel, at + 0.01).z - worked(&wheel, at - 0.01).z;
+        assert!((pace(1.0) - 1.8).abs() < 0.02, "{}", pace(1.0));
+        assert_eq!(worked(&[], 3.0), Vec3::ZERO);
     }
 
     #[test]

@@ -1484,6 +1484,9 @@ msgstr "Nord Atlantico"
 msgid "14 April 1912, 11:40 pm"
 msgstr "14 aprile 1912, ore 23:40"
 
+msgid "12:15 am"
+msgstr "ore 0:15"
+
 msgid "1:30 am"
 msgstr "ore 1:30"
 

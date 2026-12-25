@@ -3,6 +3,7 @@
 use super::reel::Shot;
 use crate::extras::Grip;
 use drawing::maths::Draws;
+use drawing::plumes::BILLOWS;
 use drawing::sprites::{spread, Sprite, SpriteLook};
 use glam::{Quat, Vec3};
 use std::f32::consts::{PI, TAU};
@@ -11,31 +12,34 @@ use std::f32::consts::{PI, TAU};
 const EVERY: f64 = 3.4;
 const OUT: f64 = 1.15;
 /// Wisps let go in a second.
-const WISPS: f64 = 56.0;
+const WISPS: f64 = 84.0;
 /// Seconds one is seen: hanging in still air, and torn apart in the wind she makes at sea.
 const HANGS: f32 = 1.7;
-const TORN: f32 = 0.55;
+const TORN: f32 = 0.62;
 /// m/s at which it lasts no longer than `TORN`.
-const TEARS: f32 = 6.0;
+const TEARS: f32 = 2.4;
 /// m/s it leaves the mouth at, calm and as a word is shouted.
 const CALM: f32 = 1.15;
 const SHOUTED: f32 = 2.1;
 /// Of its own speed, the share the air takes from it in a second: stopped sooner, it is a ball.
 const SLOWED: f32 = 2.8;
 /// Of the wind her way makes, what is felt in the lee of what they stand behind.
-const LEE: f32 = 0.26;
+const LEE: f32 = 0.21;
 /// Radians that wind is off her bow: a breath goes by a face, not back over it.
 const OFF_HER_BOW: f32 = 0.7;
+/// Of the wind's strength, how far it veers and falls off: a breath leaves in curls, not in a band.
+const VEERS: f32 = 0.55;
 /// Seconds of its flight a wisp is drawn out along by the wind.
-const DRAWN_OUT: f32 = 0.13;
+const DRAWN_OUT: f32 = 0.035;
 /// Seconds from the lips to where it shows.
-const SHOWS: f32 = 0.11;
+const SHOWS: f32 = 0.09;
 /// m/s it climbs.
 const CLIMBS: f32 = 0.09;
-/// Metres across as it is let go, and spent.
-const SMALL: f32 = 0.04;
+/// Metres across as it is let go, and spent: in still air, and in the wind.
+const SMALL: f32 = 0.035;
 const WIDE: f32 = 0.30;
-const THICK: f32 = 0.06;
+const WISPY: f32 = 0.17;
+const THICK: f32 = 0.105;
 /// Metres past which nobody's is seen.
 const SEEN: f32 = 16.0;
 
@@ -98,12 +102,20 @@ impl Breaths {
                         continue;
                     }
                     let from = mouth_at(kept, born);
+                    let gust = |stream: f32| gust(born as f32, index as f32 * 3.0 + stream);
+                    let veered = Quat::from_rotation_y(VEERS * gust(0.0)) * wind;
+                    let wind = veered * (1.0 + 0.5 * VEERS * gust(1.0))
+                        + Vec3::Y * (0.4 * VEERS * gust(2.0) * wind.length());
                     let told = Told {
                         seed: wisp + 1009 * blown as u64 + 100_003 * (index as u64 + 1),
                         speed: if shouted { SHOUTED } else { CALM },
-                        // It swells and dies away as a breath does.
-                        thick: thick * THICK * (0.35 + 0.65 * (share * PI).sin()),
+                        // It swells and dies away, in heads that come one after another.
+                        thick: thick
+                            * THICK
+                            * (0.35 + 0.65 * (share * PI).sin())
+                            * (0.6 + 0.6 * torn * gust(3.0)).max(0.1),
                         lasts,
+                        wide: WIDE + (WISPY - WIDE) * torn,
                     };
                     out.push(told.wisp(from, wind, age));
                 }
@@ -149,11 +161,17 @@ fn mouth_at(kept: &[Mouth], seconds: f64) -> Mouth {
     }
 }
 
+/// About -1 to 1, the same for all let go at once.
+fn gust(born: f32, stream: f32) -> f32 {
+    0.6 * (born * 11.0 + stream * 2.4).sin() + 0.4 * (born * 27.0 + stream * 5.1).sin()
+}
+
 struct Told {
     seed: u64,
     speed: f32,
     thick: f32,
     lasts: f32,
+    wide: f32,
 }
 
 impl Told {
@@ -173,7 +191,7 @@ impl Told {
             + wind * (age - slack)
             + Vec3::Y * (CLIMBS * age)
             + curl * (0.035 * age * (1.0 + 0.4 * wind.length()));
-        let size = (SMALL + (WIDE - SMALL) * spent.sqrt()) * (0.75 + 0.5 * big);
+        let size = (SMALL + (self.wide - SMALL) * spent.powf(0.7)) * (0.7 + 0.6 * big);
         let slowed = (-SLOWED * age).exp();
         let goes = way * (speed * slowed) + wind * (1.0 - slowed);
         let shows = (age / SHOWS).min(1.0);
@@ -183,11 +201,11 @@ impl Told {
             rotation: round,
             colour: Vec3::new(0.86, 0.92, 1.0).extend(self.thick),
             fade: shows * shows * (1.0 - spent).powf(1.5),
-            look: SpriteLook::Breath,
+            // Ragged heads with folds in them, lit by what lights the face.
+            look: SpriteLook::Smoke,
             stretch: Some(goes.normalize_or(Vec3::X) * (size + goes.length() * DRAWN_OUT)),
             lying: None,
-            // Its sheet's first row: a puff is all but gone from the rows under it.
-            frame: Some((self.seed % 4) as u32),
+            frame: Some((self.seed % u64::from(BILLOWS * BILLOWS)) as u32),
             inside: false,
         }
     }
@@ -239,8 +257,16 @@ mod tests {
     #[test]
     fn her_way_carries_it_aft_and_tears_it_apart() {
         let blows = r#", "blows": [[1.0, 1.6]]"#;
-        let torn = seen(blows, Vec3::X * 11.4, 1.7);
-        assert!(!torn.is_empty() && torn.iter().any(|wisp| wisp.at.x < -0.3));
+        let ahead = |makes: Vec3| {
+            let wisps = seen(blows, makes, 1.7);
+            let ahead: Vec<f32> = wisps.iter().map(|wisp| wisp.at.x).collect();
+            assert!(!ahead.is_empty());
+            let least = ahead.iter().copied().fold(f32::MAX, f32::min);
+            (least, ahead.iter().sum::<f32>() / ahead.len() as f32)
+        };
+        let (still, torn) = (ahead(Vec3::ZERO), ahead(Vec3::X * 11.4));
+        assert!(still.0 > 0.0 && torn.0 < 0.0, "{still:?} {torn:?}");
+        assert!(torn.1 < still.1 - 0.1, "{still:?} {torn:?}");
         assert!(!seen(blows, Vec3::ZERO, 2.8).is_empty());
         assert!(seen(blows, Vec3::X * 11.4, 2.8).is_empty());
     }

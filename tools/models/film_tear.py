@@ -28,8 +28,9 @@ def bent(long, curls, share):
     return long * math.sin(curls * share) / curls, long * (1.0 - math.cos(curls * share)) / curls
 
 
-def leaf(draw, foot, out, up, away, wide, long, curls, thick=0.03):
-    """Plate torn off at foot: out of the cut, wide along up, curling to away; and its bright lip."""
+def leaf(draw, foot, out, up, away, wide, long, curls, thick=0.03, painted=1.0):
+    """Plate torn off at foot: out of the cut, wide along up, curling to away; its bright lip; and what of
+    its thickness is bare steel, if only a share of it is painted."""
     across, steps = 4, 7
     tip, leans = draw.uniform(0.05, 0.45), draw.uniform(0.1, 0.9)
     torn = [draw.uniform(0.72, 1.12) for _ in range(across + 1)]
@@ -46,9 +47,14 @@ def leaf(draw, foot, out, up, away, wide, long, curls, thick=0.03):
             run = -BEHIND if step < 0 else run
             row.append(foot + out * run + up * at + away * (0.012 + aside))
         rows.append(row)
-    back = [[point - away * thick for point in row] for row in rows]
-    skins = [front + list(reversed(behind)) for front, behind in zip(rows, back)]
-    return loft(skins[:-1]), loft(skins[-2:])
+
+    def skins(near, far):
+        fronts = [[point - away * near for point in row] for row in rows]
+        backs = [[point - away * far for point in reversed(row)] for row in rows]
+        return [front + back for front, back in zip(fronts, backs)]
+
+    bare = [loft(skins(thick * painted, thick)[:-1])] if painted < 1.0 else []
+    return loft(skins(0.0, thick * painted)[:-1]), loft(skins(0.0, thick)[-2:]), *bare
 
 
 def beam(draw, foot, out, down, long, curls, wide=0.13, deep=0.27):
@@ -128,10 +134,11 @@ def torn_end(name, at, toward, seed):
     made = {"Iron": [], "White": [], "Plate": [], "Tread": [], "Wood": [], "Bright": []}
     made["Canvas"] = []
 
-    def sheet(finish, *told, **more):
-        plate, lip = leaf(draw, *told, **more)
+    def sheet(finish, *told):
+        plate, lip, *bare = leaf(draw, *told, painted=0.3 if finish == "White" else 1.0)
         made[finish].append(plate)
         made["Bright"].append(lip)
+        made["Plate"] += bare
 
     for way in (-1.0, 1.0):
         away = Vector((0.0, way, 0.0))
@@ -145,7 +152,9 @@ def torn_end(name, at, toward, seed):
                 if black and z + wide > WHITE:
                     wide = WHITE - z
                 foot = Vector((0.0, way * off, z - 0.05))
-                sheet("Iron" if black else "White", foot, out, up, away, wide + 0.1, long, curls)
+                # The house's wall lies in the wound her people run by: bare, or it is torn paper.
+                paint = "Plate" if off == HOUSE else "Iron" if black else "White"
+                sheet(paint, foot, out, up, away, wide + 0.1, long, curls)
                 z += wide
         # Frames of her side pulled out of it, one end still fast.
         for _ in range(7):
@@ -178,9 +187,8 @@ def torn_end(name, at, toward, seed):
         y = -WIDE + 0.4
         while y < WIDE:
             long, curls = 0.1 + 2.1 * draw.random() ** 1.9, draw.uniform(-0.5, 1.3)
-            # Her deckheads are painted, down to the working decks.
-            paint = "White" if deck > -1.0 else "Iron"
-            made[paint].append(beam(draw, Vector((0.0, y, deck - 0.14)), out, down, long, curls))
+            # Bare where they are torn: painted, in a strong light, they are strips of paper.
+            made["Iron"].append(beam(draw, Vector((0.0, y, deck - 0.14)), out, down, long, curls))
             y += draw.uniform(0.85, 1.9)
         y, left = -WIDE, bites(draw)
         while y < WIDE - 0.2:
@@ -244,8 +252,7 @@ def wreckage(name, at, toward, seed):
     made = {"Iron": [], "White": [], "Plate": [], "Tread": []}
 
     def sheet(finish, *told):
-        plate, lip = leaf(draw, *told, thick=0.05)
-        made[finish] += [plate, lip]
+        made[finish] += leaf(draw, *told, thick=0.05)
 
     for way in (-1.0, 1.0):
         away = Vector((0.0, way, 0.0))
@@ -317,10 +324,12 @@ def broken_board(name, at, long, seed):
 
 
 def torn_leaf(name, at, seed):
-    """A leaf of her plate torn right off, white on both its sides."""
+    """A leaf of her plate torn right off, painted on one of its sides."""
     owner = part(name, at)
     out, up, away = Vector((1.0, 0.0, 0.0)), Vector((0.0, 0.0, 1.0)), Vector((0.0, 1.0, 0.0))
-    plate, lip = leaf(random.Random(seed), Vector(), out, up, away, 0.8, 1.3, 1.1)
+    told = (Vector(), out, up, away, 0.8, 1.3, 1.1)
+    plate, lip, bare = leaf(random.Random(seed), *told, painted=0.3)
     mesh(owner, "White", plate, 38.0)
     mesh(owner, "Bright", lip, 38.0)
+    mesh(owner, "Plate", bare, 38.0)
     return owner

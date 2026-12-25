@@ -399,22 +399,22 @@ WATERS = {
         # The sea falls in on the hole she leaves, and all the air she still held comes up in it.
         wells=[
             dict(
-                at=(-53.0, -2.0, 0.5),
+                at=(-50.5, -2.0, -3.5),
                 round=6.0,
                 goes=24.0,
                 hard=14.0,
                 open=(9.9, 10.05, 10.5, 11.0),
             ),
-            dict(at=(-61.0, -2.0, 0.0), round=15.0, goes=7.0, open=(10.2, 10.9, 12.4, 16.5)),
+            dict(at=(-53.0, -2.0, -2.0), round=15.0, goes=7.0, open=(10.2, 10.9, 12.4, 16.5)),
             dict(
-                at=(-68.0, -2.0, 5.0),
+                at=(-57.0, -2.0, 4.0),
                 round=4.5,
                 goes=17.0,
                 hard=12.0,
                 open=(10.7, 10.8, 11.1, 11.6),
             ),
             dict(
-                at=(-58.0, -2.0, -6.0),
+                at=(-46.0, -2.0, -8.0),
                 round=4.5,
                 goes=19.0,
                 hard=12.0,

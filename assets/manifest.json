@@ -4742,7 +4742,7 @@
   },
   "film": {
    "file": "models/film.glb",
-   "bytes": 38725388,
+   "bytes": 41819788,
    "source": "art/models/film/film.blend (tools/models/film.py)",
    "nodes": [
     "bell_arm.Iron",
@@ -4782,6 +4782,14 @@
     "coal_shovel",
     "furnace_embers.Fire",
     "furnace_embers",
+    "helm_stand.Brass",
+    "helm_stand.Iron",
+    "helm_stand.White",
+    "helm_stand.Wood",
+    "helm_stand",
+    "helm_wheel.Brass",
+    "helm_wheel.Wood",
+    "helm_wheel",
     "hero_berg.Ice",
     "hero_berg",
     "ice_shard_a.Ice",
@@ -4813,6 +4821,13 @@
     "open_furnace.Glow",
     "open_furnace.Plate",
     "open_furnace",
+    "order_lever.Brass",
+    "order_lever.Wood",
+    "order_lever",
+    "order_telegraph.Brass",
+    "order_telegraph.Iron",
+    "order_telegraph.White",
+    "order_telegraph",
     "page_a.White",
     "page_a",
     "page_b.White",
@@ -4851,6 +4866,7 @@
     "torn_fore.Wood",
     "torn_fore",
     "torn_leaf.Bright",
+    "torn_leaf.Plate",
     "torn_leaf.White",
     "torn_leaf",
     "torn_seam.Bright",
@@ -4884,7 +4900,7 @@
     "wreck_fore.White",
     "wreck_fore"
    ],
-   "triangles": 637065,
+   "triangles": 696731,
    "bbox": [
     [
      -34.2401,
@@ -4912,9 +4928,9 @@
     "White",
     "Coal",
     "Plate",
+    "Wood",
     "Ice",
     "Oak",
-    "Wood",
     "Glow",
     "Baize",
     "Canvas",
@@ -5459,6 +5475,132 @@
      ]
     },
     {
+     "node": "helm_stand.Brass",
+     "mesh": "helm_stand.Brass",
+     "parent": "helm_stand",
+     "triangles": 2960,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.741,
+       0.0,
+       -0.0
+      ],
+      [
+       0.155,
+       1.256,
+       0.1
+      ]
+     ]
+    },
+    {
+     "node": "helm_stand.Iron",
+     "mesh": "helm_stand.Iron",
+     "parent": "helm_stand",
+     "triangles": 1546,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.77,
+       0.026,
+       0.0
+      ],
+      [
+       0.1441,
+       1.05,
+       0.1
+      ]
+     ]
+    },
+    {
+     "node": "helm_stand.White",
+     "mesh": "helm_stand.White",
+     "parent": "helm_stand",
+     "triangles": 76,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.57,
+       0.971,
+       0.0915
+      ],
+      [
+       -0.47,
+       1.039,
+       0.0955
+      ]
+     ]
+    },
+    {
+     "node": "helm_stand.Wood",
+     "mesh": "helm_stand.Wood",
+     "parent": "helm_stand",
+     "triangles": 248,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.656,
+       0.0,
+       0.0
+      ],
+      [
+       -0.384,
+       0.874,
+       0.0898
+      ]
+     ]
+    },
+    {
+     "node": "helm_wheel.Brass",
+     "mesh": "helm_wheel.Brass",
+     "parent": "helm_wheel",
+     "triangles": 1776,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.368,
+       -0.368,
+       -0.0186
+      ],
+      [
+       0.368,
+       0.368,
+       0.027
+      ]
+     ]
+    },
+    {
+     "node": "helm_wheel.Wood",
+     "mesh": "helm_wheel.Wood",
+     "parent": "helm_wheel",
+     "triangles": 5632,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.48,
+       -0.48,
+       -0.0165
+      ],
+      [
+       0.48,
+       0.48,
+       0.0165
+      ]
+     ]
+    },
+    {
      "node": "hero_berg.Ice",
      "mesh": "hero_berg.Ice",
      "parent": "hero_berg",
@@ -5900,6 +6042,111 @@
      ]
     },
     {
+     "node": "order_lever.Brass",
+     "mesh": "order_lever.Brass",
+     "parent": "order_lever",
+     "triangles": 1044,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.129,
+       -0.0255,
+       -0.0298
+      ],
+      [
+       -0.101,
+       0.214,
+       0.0298
+      ]
+     ]
+    },
+    {
+     "node": "order_lever.Wood",
+     "mesh": "order_lever.Wood",
+     "parent": "order_lever",
+     "triangles": 560,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.1305,
+       0.2,
+       -0.016
+      ],
+      [
+       -0.0985,
+       0.319,
+       0.016
+      ]
+     ]
+    },
+    {
+     "node": "order_telegraph.Brass",
+     "mesh": "order_telegraph.Brass",
+     "parent": "order_telegraph",
+     "triangles": 5184,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.152,
+       0.0,
+       -0.171
+      ],
+      [
+       0.152,
+       1.171,
+       0.171
+      ]
+     ]
+    },
+    {
+     "node": "order_telegraph.Iron",
+     "mesh": "order_telegraph.Iron",
+     "parent": "order_telegraph",
+     "triangles": 36960,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.0758,
+       0.8532,
+       -0.1468
+      ],
+      [
+       0.0758,
+       1.1468,
+       0.1468
+      ]
+     ]
+    },
+    {
+     "node": "order_telegraph.White",
+     "mesh": "order_telegraph.White",
+     "parent": "order_telegraph",
+     "triangles": 1184,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.092,
+       0.05,
+       -0.151
+      ],
+      [
+       0.092,
+       1.151,
+       0.151
+      ]
+     ]
+    },
+    {
      "node": "page_a.White",
      "mesh": "page_a.White",
      "parent": "page_a",
@@ -6239,19 +6486,19 @@
      "node": "torn_aft.Iron",
      "mesh": "torn_aft.Iron",
      "parent": "torn_aft",
-     "triangles": 22550,
+     "triangles": 30870,
      "materials": [
       "Iron"
      ],
      "bbox": [
       [
-       -1.9317,
+       -2.1318,
        -14.45,
        -15.0085
       ],
       [
        0.6,
-       8.1535,
+       8.589,
        15.1932
       ]
      ]
@@ -6260,20 +6507,20 @@
      "node": "torn_aft.Plate",
      "mesh": "torn_aft.Plate",
      "parent": "torn_aft",
-     "triangles": 25428,
+     "triangles": 27924,
      "materials": [
       "Plate"
      ],
      "bbox": [
       [
-       -1.0809,
+       -1.7117,
        -9.0776,
-       -14.9048
+       -15.0034
       ],
       [
        0.45,
-       8.303,
-       13.8501
+       8.425,
+       14.9383
       ]
      ]
     },
@@ -6302,19 +6549,19 @@
      "node": "torn_aft.White",
      "mesh": "torn_aft.White",
      "parent": "torn_aft",
-     "triangles": 10816,
+     "triangles": 1248,
      "materials": [
       "White"
      ],
      "bbox": [
       [
-       -2.1318,
-       -0.9376,
+       -1.5822,
+       2.0837,
        -15.0124
       ],
       [
-       0.6,
-       8.589,
+       0.45,
+       5.55,
        14.9473
       ]
      ]
@@ -6386,7 +6633,7 @@
      "node": "torn_fore.Iron",
      "mesh": "torn_fore.Iron",
      "parent": "torn_fore",
-     "triangles": 23070,
+     "triangles": 32014,
      "materials": [
       "Iron"
      ],
@@ -6397,8 +6644,8 @@
        -14.9579
       ],
       [
-       2.1129,
-       8.1379,
+       2.1989,
+       8.3702,
        15.1034
       ]
      ]
@@ -6407,7 +6654,7 @@
      "node": "torn_fore.Plate",
      "mesh": "torn_fore.Plate",
      "parent": "torn_fore",
-     "triangles": 26364,
+     "triangles": 28860,
      "materials": [
       "Plate"
      ],
@@ -6418,9 +6665,9 @@
        -14.4402
       ],
       [
-       1.0862,
-       8.303,
-       13.8563
+       1.7064,
+       8.425,
+       14.247
       ]
      ]
     },
@@ -6449,19 +6696,19 @@
      "node": "torn_fore.White",
      "mesh": "torn_fore.White",
      "parent": "torn_fore",
-     "triangles": 11440,
+     "triangles": 1092,
      "materials": [
       "White"
      ],
      "bbox": [
       [
-       -0.6,
-       -1.1647,
+       -0.45,
+       2.2148,
        -14.0901
       ],
       [
-       2.1989,
-       8.425,
+       1.7064,
+       5.55,
        14.256
       ]
      ]
@@ -6509,6 +6756,27 @@
      ]
     },
     {
+     "node": "torn_leaf.Plate",
+     "mesh": "torn_leaf.Plate",
+     "parent": "torn_leaf",
+     "triangles": 156,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.45,
+       0.0,
+       -0.5227
+      ],
+      [
+       1.0195,
+       0.808,
+       0.018
+      ]
+     ]
+    },
+    {
      "node": "torn_leaf.White",
      "mesh": "torn_leaf.White",
      "parent": "torn_leaf",
@@ -6525,7 +6793,7 @@
       [
        1.0195,
        0.808,
-       0.018
+       -0.003
       ]
      ]
     },
@@ -7032,14 +7300,14 @@
     "Plate": [
      "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.60)"
     ],
+    "Wood": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
+    ],
     "Ice": [
      "HDRP triplanar object-space mapping (3 m to a tile): mapped on the mesh's metre UVs instead"
     ],
     "Oak": [
      "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.15)"
-    ],
-    "Wood": [
-     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
     ],
     "Canvas": [
      "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.30)"

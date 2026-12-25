@@ -479,12 +479,16 @@ impl Intro {
         let Some(shot) = self.shot().filter(|_| !self.loads()) else {
             return Vec::new();
         };
+        let props = shot.props.iter();
+        let props: Vec<Mat4> = props
+            .map(|prop| prop.stands(shot, hers, self.seconds))
+            .collect();
         let acted = shot.extras.iter().enumerate().filter_map(|(index, extra)| {
             let who = self.hired.keys().position(|name| *name == extra.who)?;
             let another = |other: usize| eyes.get(other).copied();
             let own = hers.space(shot.on, extra.piece, extra.rides);
-            let shots = hers.space(shot.on, extra.piece, None);
-            Some(extra.acted((who, index), self.seconds, (own, shots), another))
+            let spaces = (own, hers.space(shot.on, extra.piece, None));
+            Some(extra.acted((who, index), self.seconds, spaces, &props, another))
         });
         acted.collect()
     }

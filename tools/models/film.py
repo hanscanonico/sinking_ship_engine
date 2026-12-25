@@ -23,6 +23,13 @@ page_a, page_b, page_c - sheets of the ship's paper, curled by the water, 0.20 b
               their middles at the pivot
 bowler      - a man's hat, its brim at the pivot's height, its crown up
 claret      - a glass of it, 0.18 tall, its foot at the pivot
+order_telegraph - (film_telegraph.py) an engine telegraph stood on the deck, its dials lettered: worked
+              from its front (-Y), its axle 1.0 up along X, AHEAD away from who works it
+order_lever - the lever on its port side (-X), stood up at STOP about that axle, at the pivot: its
+              grip 0.21 to 0.31 out; 78.5 degrees either way is FULL
+helm_stand  - the wheelhouse's wheel_stand (wheelhouse.py) but for its wheel and its telegraph
+helm_wheel  - that wheel by itself, turning about the pivot, looking ahead (-Y): the first of its eight
+              handles straight up, each 0.39 to 0.47 out; its hub 1.0 up and 0.078 out of the wall
 white_flower - a carnation for a buttonhole, 0.05 across: the pivot where its stem goes through the
               cloth, the stem 0.07 down from there, the flower over it and looking ahead (-Y)
 spent_flower - the same after an hour in the sea
@@ -63,6 +70,8 @@ sys.path.insert(0, HERE)
 import film_berg  # noqa: E402
 import film_fiddle  # noqa: E402
 import film_tear  # noqa: E402
+import film_telegraph  # noqa: E402
+import wheelhouse  # noqa: E402
 from boat_hull import LENGTH, half_breadth, hull_point, planked, stations  # noqa: E402
 from clock import clock_face  # noqa: E402
 from kit import (  # noqa: E402
@@ -209,6 +218,23 @@ def clock_1140(at):
     mesh(owner, "White", dial, 35.0)
     mesh(owner, "Iron", marks, 35.0)
     return owner
+
+
+def of_the_wheelhouse(name, at, pieces):
+    owner = part(name, at)
+    for paint, sharp in (("Wood", 40.0), ("Brass", 42.0), ("Iron", 42.0), ("White", 35.0)):
+        made = [bm for piece in pieces for bm in piece.get(paint, ())]
+        if made:
+            mesh(owner, paint, join(*made), sharp)
+    return owner
+
+
+def helm_stand(at):
+    return of_the_wheelhouse("helm_stand", at, (wheelhouse.telemotor(), wheelhouse.binnacle(-0.52)))
+
+
+def helm_wheel(at):
+    return of_the_wheelhouse("helm_wheel", at, (wheelhouse.wheel(Vector((0.0, 0.0, 0.0))),))
 
 
 def boat_lantern(at):
@@ -1166,6 +1192,10 @@ places = (
     (bowler, (2.6, 1.0, 1.0)),
     (clock_1140, (4.6, 0.0, 1.8)),
     (suitcase, (3.8, 0.0, 1.0)),
+    (film_telegraph.order_telegraph, (3.0, -3.0, 0.0)),
+    (film_telegraph.order_lever, (3.0, -3.0, film_telegraph.AXLE)),
+    (helm_stand, (5.0, -3.0, 0.0)),
+    (helm_wheel, Vector((5.0, -3.0, 0.0)) + wheelhouse.HUB),
     (boat_lantern, (5.2, 0.0, 1.0)),
     (claret, (5.6, 0.0, 1.0)),
     (white_flower, (5.9, 0.0, 1.0)),
