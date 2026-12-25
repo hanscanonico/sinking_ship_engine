@@ -567,6 +567,20 @@ impl WalkGraph {
         }
     }
 
+    /// A zone's floor in m².
+    pub fn zone_area(&self, zone: i32) -> f64 {
+        if self.is_room(zone) {
+            return self.layout.rooms[self.room_of(zone) as usize]
+                .area
+                .get_area();
+        }
+
+        self.zone_platforms[zone as usize]
+            .iter()
+            .map(|&platform| self.layout.platforms[platform as usize].area.get_area())
+            .sum()
+    }
+
     /// Each platform by its area, under once water stands over its middle; once per pose.
     pub fn flooded_share(&mut self, pose: &Arc<ShipPose>) -> f64 {
         self.know(pose);
@@ -931,6 +945,15 @@ impl WalkGraph {
     }
 
     pub fn highest_in(&mut self, found: &mut WalkSearch, pose: &Arc<ShipPose>) -> i32 {
+        self.highest_but(found, pose, &[])
+    }
+
+    pub fn highest_but(
+        &mut self,
+        found: &mut WalkSearch,
+        pose: &Arc<ShipPose>,
+        but: &[i32],
+    ) -> i32 {
         let mut best = Self::NONE;
         let mut best_height = f64::NEG_INFINITY;
         let reached = found.reached();
@@ -938,7 +961,7 @@ impl WalkGraph {
         self.know(pose);
         for (zone, &reach) in reached.iter().enumerate() {
             let zone = zone as i32;
-            if reach == 0 || (falling && self.doomed(zone, pose)) {
+            if reach == 0 || but.contains(&zone) || (falling && self.doomed(zone, pose)) {
                 continue;
             }
 

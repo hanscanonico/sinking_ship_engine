@@ -218,6 +218,9 @@ impl SinkSchedule {
 
     pub const KEPT_POSES: i32 = 8;
 
+    /// A lurch is told of, to players and bots, this long before: her warning can run minutes.
+    pub const LURCH_SOON_S: f64 = 5.0;
+
     /// The one place the "sink" stream is drawn from; given `chosen` it draws and bakes nothing.
     pub fn new(
         scenario: Arc<SinkScenario>,
@@ -791,6 +794,13 @@ impl SinkSchedule {
         pose.levels = levels;
     }
 
+    fn warn(pose: &mut ShipPose, heel_deg: f64, ticks: i32) {
+        pose.lurch_warning = heel_deg;
+        if ticks <= Ticks::from_seconds(Self::LURCH_SOON_S) {
+            pose.lurch_soon = heel_deg;
+        }
+    }
+
     /// Returns the heel the lurch under way adds.
     fn happened(&self, pose: &mut ShipPose, tick: i32) -> f64 {
         let mut swing = 0.0;
@@ -798,7 +808,7 @@ impl SinkSchedule {
             let sink_event = &scheduled.event;
             if tick >= scheduled.warned_at && tick < scheduled.at {
                 if sink_event.kind == sink_event::EventKind::Lurch {
-                    pose.lurch_warning = sink_event.heel_deg;
+                    Self::warn(pose, sink_event.heel_deg, scheduled.at - tick);
                 } else if sink_event.kind == sink_event::EventKind::Collapse {
                     pose.collapsing.push(sink_event.platform.clone());
                 }
@@ -867,7 +877,11 @@ impl SinkSchedule {
 
         for lurch in 0..self.lurch_heels.len() {
             if tick >= self.lurch_ticks[lurch * 3] && tick < self.lurch_ticks[(lurch * 3) + 1] {
-                pose.lurch_warning = self.lurch_heels[lurch];
+                Self::warn(
+                    &mut pose,
+                    self.lurch_heels[lurch],
+                    self.lurch_ticks[(lurch * 3) + 1] - tick,
+                );
             } else if tick >= self.lurch_ticks[(lurch * 3) + 1]
                 && tick < self.lurch_ticks[(lurch * 3) + 2]
             {
