@@ -383,6 +383,14 @@ impl Walls<'_> {
         let held = drawing::eye_hold::crown_held(self.surfaces, self.pose, to(feet), to(crown));
         drawing::axes::point(held)
     }
+
+    fn hold_limb(&self, feet: Vec3, joint: Vec3, off: f32) -> Vec3 {
+        let to = drawing::axes::to_sim;
+        let (feet, joint) = (to(feet), to(joint));
+        let held =
+            drawing::eye_hold::limb_held(self.surfaces, self.pose, feet, joint, f64::from(off));
+        drawing::axes::point(held)
+    }
 }
 
 /// The seat looked out of is one, though not drawn.
@@ -551,6 +559,8 @@ pub struct Crowd {
     backed: Vec<Vec3>,
     /// In the piece's space: how far a back is held short of its bend by a wall (`hold_crown`).
     unbent: Vec<Vec3>,
+    /// In the piece's space: how far each hand is held short of its clip's place by a wall.
+    arms_held: Vec<[Vec3; 2]>,
     holds: Vec<FootHolds>,
     /// World: feet, ahead +X, up +Y, right +Z; what its charge flies in (`seat_charge`).
     holders: Vec<Mat4>,
@@ -699,6 +709,7 @@ impl Crowd {
             marks: vec![None; seats],
             backed: vec![Vec3::ZERO; seats],
             unbent: vec![Vec3::ZERO; seats],
+            arms_held: vec![[Vec3::ZERO; 2]; seats],
             holds: vec![FootHolds::default(); seats],
             holders: vec![Mat4::IDENTITY; seats],
             bodies: Vec::new(),
@@ -939,6 +950,19 @@ impl Crowd {
                     &mut globals,
                 );
             }
+            let mut arms = [Vec3::ZERO; 2];
+            if let Some(walls) = walls {
+                arms = self.arms_held[seat];
+                hold_arms(
+                    &figure.skeleton,
+                    &self.bones[which],
+                    on_her,
+                    |joint, off| walls.hold_limb(stand.feet, joint, off),
+                    (&mut arms, ease),
+                    &mut blended,
+                    &mut globals,
+                );
+            }
             let strikes = matches!(frame.figure_move, FigureMove::Windup | FigureMove::Shove);
             if let Some(ring) = stand.ring.as_ref().filter(|_| !strikes) {
                 grasp::bring(
@@ -959,13 +983,14 @@ impl Crowd {
             );
             palette_into(&figure.skeleton, &blended, &mut globals, &mut palette);
             let marks = marks_of(&globals, &self.bones[which], self.rest_heads[which]);
-            (seat, palette, marks, (unbent, back, holds))
+            (seat, palette, marks, (unbent, back, holds, arms))
         };
         let posed = match pool {
             Some(pool) if due.len() > 1 => pool.par_map(&due, 1, pose_one),
             _ => due.iter().map(pose_one).collect(),
         };
-        for (seat, palette, marks, (unbent, back, holds)) in posed {
+        for (seat, palette, marks, (unbent, back, holds, arms)) in posed {
+            self.arms_held[seat] = arms;
             self.holds[seat] = holds;
             self.palettes[seat] = palette;
             self.unbent[seat] = unbent;
@@ -2385,6 +2410,115 @@ pub(crate) fn plant_feet(
     }
 }
 
+/// Metres from a wrist to its fingertips, in a figure's file.
+const HAND: f32 = 0.17;
+
+/// Metres a fingertip, a wrist and an elbow are kept off a wall.
+const TIP_OFF: f32 = 0.02;
+const WRIST_OFF: f32 = 0.05;
+const ELBOW_OFF: f32 = 0.06;
+
+/// Metres aside a hand goes for each it is held back, and at most.
+const SPREADS: f32 = 0.6;
+const MOST_SPREAD: f32 = 0.18;
+
+/// How far out a folded arm's elbow goes for each metre down.
+const ELBOW_OUT: f32 = 1.5;
+
+/// Metres a hand is held back by at which its elbow is all the way there.
+const FOLDS_BY: f32 = 0.08;
+
+/// Halvings to find how far out of a wall an elbow has to go.
+const ELBOW_TRIES: usize = 4;
+
+/// Each arm bent so that no hand or elbow of it is past a wall, by `held`'s level moves.
+fn hold_arms(
+    skeleton: &Skeleton,
+    bones: &Bones,
+    on_her: Mat4,
+    held: impl Fn(Vec3, f32) -> Vec3,
+    (eased, ease): (&mut [Vec3; 2], f32),
+    pose: &mut [Trs],
+    globals: &mut Vec<Mat4>,
+) {
+    globals_into(skeleton, pose, globals);
+    let (scale, turn, _) = on_her.to_scale_rotation_translation();
+    let back = turn.inverse();
+    for side in 0..2 {
+        let (Some(upper), Some(fore), Some(hand)) =
+            (bones.arms[side], bones.forearms[side], bones.hands[side])
+        else {
+            continue;
+        };
+        let at = |node: usize| on_her.transform_point3(globals[node].w_axis.truncate());
+        let (shoulder, elbow, wrist) = (at(upper), at(fore), at(hand));
+        let along = on_her.transform_vector3(globals[hand].y_axis.truncate());
+        let tip = wrist + along.normalize_or_zero() * HAND * scale.y;
+        // Held back toward the body's middle, two hands would meet before its face.
+        let aside = turn * if side == 0 { Vec3::X } else { Vec3::NEG_X };
+        let by_tip = held(tip, TIP_OFF);
+        let apart = aside * (by_tip.length() * SPREADS).min(MOST_SPREAD);
+        let by_tip = apart + held(tip + apart, TIP_OFF);
+        let wanted = by_tip + held(wrist + by_tip, WRIST_OFF);
+        let moved = held_or_eased(eased[side], wanted, ease);
+        eased[side] = moved;
+        let goal = wrist + moved;
+        // A straight arm says nothing of where its elbow goes: out and down, as in a press-up.
+        let (down, behind) = (turn * Vec3::NEG_Y, turn * Vec3::NEG_Z);
+        let own = (elbow - shoulder).normalize_or(down);
+        let bent = |to: Vec3, share: f32| {
+            let hint = shoulder + own.lerp(to, share);
+            drawing::arm_reach::reach(shoulder, elbow, wrist, goal, hint)
+        };
+        let past_by = |to: Vec3, share: f32| {
+            let at = shoulder + bent(to, share).0 * (elbow - shoulder);
+            held(at, ELBOW_OFF).length()
+        };
+        let mut out = (down + aside * ELBOW_OUT).normalize();
+        let mut share = (moved.length() / FOLDS_BY).min(1.0);
+        if past_by(out, share) > 1e-3 {
+            // With a wall at its side there is no out: behind it, then under it, then ahead.
+            let mut least = past_by(out, 1.0);
+            for way in [behind + aside, behind, Vec3::ZERO, -behind] {
+                let to = (down + way * ELBOW_OUT).normalize();
+                if least < 1e-3 {
+                    break;
+                }
+                let past = past_by(to, 1.0);
+                if past < least {
+                    (out, least) = (to, past);
+                }
+            }
+        }
+        let bent = |share: f32| bent(out, share);
+        let clear = |share: f32| past_by(out, share) < 1e-3;
+        if !clear(share) {
+            let (mut past, mut free) = (share, 1.0);
+            for _ in 0..ELBOW_TRIES {
+                let middle = (past + free) * 0.5;
+                if clear(middle) {
+                    free = middle;
+                } else {
+                    past = middle;
+                }
+            }
+            share = free;
+        }
+        if share < 1e-3 {
+            continue;
+        }
+        let (first, second) = bent(share);
+        turn_at(skeleton, pose, upper, back * first * turn);
+        turn_at(skeleton, pose, fore, back * second * turn);
+        turn_at(
+            skeleton,
+            pose,
+            hand,
+            back * (second * first).inverse() * turn,
+        );
+    }
+}
+
 /// `by` is in the figure's own space; all under the node turns with it.
 pub(crate) fn turn_at(skeleton: &Skeleton, pose: &mut [Trs], node: usize, by: Quat) {
     if by == Quat::IDENTITY {
@@ -3096,6 +3230,72 @@ pub(crate) mod tests {
                         down > 60 && slid < 0.5,
                         "{told:?} {toward} at {speed}: {slid}"
                     );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn no_arm_is_past_a_wall_a_body_stands_at_nor_through_its_own_chest() {
+        let moves = [
+            FigureMove::Idle,
+            FigureMove::Run,
+            FigureMove::Windup,
+            FigureMove::Shove,
+            FigureMove::Stagger,
+            FigureMove::Brace,
+        ];
+        let (mut pose, mut blended, mut globals) = (Vec::new(), Vec::new(), Vec::new());
+        for (which, (name, figure)) in filed_figures().iter().enumerate() {
+            let look = (0..200).map(FigureLook::new).find(|l| l.figure == which);
+            let look = look.unwrap();
+            let bones = Bones::of(&figure.skeleton);
+            let mut seat = drawing::seat_figure::SeatFigure::new(&look, &clips_of(figure));
+            for told in moves {
+                for way in [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z] {
+                    for tenth in 0..10 {
+                        let share = tenth as f32 * 0.1;
+                        let frame = seat.pose(Vec3::ZERO, Quat::IDENTITY, told, share, 0.0);
+                        let on_her = frame.transform;
+                        let held = |joint: Vec3, off: f32| {
+                            let level = joint.with_y(0.0);
+                            let (out, far) = (level.dot(way), level.length());
+                            let past = out + off * out / far.max(1e-4) - 0.4;
+                            match past > 0.0 {
+                                true => -level * (past / out),
+                                false => Vec3::ZERO,
+                            }
+                        };
+                        blend(figure, &frame.clips, &mut pose, &mut blended);
+                        hold_arms(
+                            &figure.skeleton,
+                            &bones,
+                            on_her,
+                            held,
+                            (&mut [Vec3::ZERO; 2], 0.1),
+                            &mut blended,
+                            &mut globals,
+                        );
+                        globals_into(&figure.skeleton, &blended, &mut globals);
+                        let at = |node: Option<usize>| {
+                            on_her.transform_point3(globals[node.unwrap()].w_axis.truncate())
+                        };
+                        let hips = at(bones.spine.first().copied());
+                        let back = at(bones.neck) - hips;
+                        for side in 0..2 {
+                            let (elbow, wrist) = (at(bones.forearms[side]), at(bones.hands[side]));
+                            let what = format!("{name} {told:?} {share} {way} {side}");
+                            for (joint, most) in [(elbow, 0.05), (wrist, 0.0)] {
+                                let past = joint.dot(way) - 0.4;
+                                assert!(past < most, "{what}: {past} m past");
+                            }
+                            for limb in [elbow, elbow.lerp(wrist, 0.5), wrist] {
+                                let on = (limb - hips).dot(back) / back.length_squared();
+                                let near = limb.distance(hips + back * on.clamp(0.0, 1.1));
+                                assert!(near > 0.08, "{what}: {near} m from its back");
+                            }
+                        }
+                    }
                 }
             }
         }
