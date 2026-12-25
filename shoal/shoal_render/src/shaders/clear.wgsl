@@ -503,6 +503,8 @@ const LEDGE_UNDER: vec2<f32> = vec2<f32>(0.05, 0.1);
 // Metres each way of a door over which its two rooms' light runs together on the water.
 const DOORS_BLEND: f32 = 0.9;
 const SHADE_AT_WALLS: vec2<f32> = vec2<f32>(0.05, 0.4);
+// The least her water's normal leans to the eye, as a cosine: level water has it 30 m off.
+const FACES_LEAST: f32 = 0.05;
 const TOUCH_MURKY: f32 = 0.5;
 // A fall's strands: the picture's tile across (m) and down (s of falling), then the finer ones'.
 const STRANDS: vec2<f32> = vec2<f32>(0.62, 1.9);
@@ -1597,10 +1599,12 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     // Seen from under its face (an eye under water): not drawn, as before; a thrown sheet has two.
     if (!front && !thrown) { discard; }
     let side = select(-1.0, 1.0, front);
-    let geo = normalize(i.normal) * side;
+    var geo = normalize(i.normal) * side;
     let to_eye = g.camera_pos.xyz - i.world;
     let dist = length(to_eye);
     let v = to_eye / max(dist, 1e-4);
+    // A crest's smooth normal may look away from an eye that sees its face: no depth, a black slit.
+    if (flows_as_field()) { geo = normalize(geo + v * max(FACES_LEAST - dot(geo, v), 0.0)); }
     let absorb = mat.see_absorb.rgb;
     let scatter = mat.see_scatter.rgb;
     let shape = mat.see_shape;
