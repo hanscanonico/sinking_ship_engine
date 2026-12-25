@@ -54,11 +54,14 @@ const FUR_LOCK: vec2<f32> = vec2<f32>(16.0, 5.0);
 const FUR_STREAK: vec2<f32> = vec2<f32>(12.0, 1.3);
 // Hairs of a lock to a pixel: the most drawn one by one, and where they settle to their mean.
 const LOCK_FINEST: f32 = 0.5;
-const LOCK_FADE: vec2<f32> = vec2<f32>(0.8, 1.8);
+const LOCK_FADE: vec2<f32> = vec2<f32>(0.5, 1.1);
+// That mean, and of a lock's length where the first of its hairs ends and the last does.
+const LOCK_FILLS: f32 = 0.54;
+const LOCK_ENDS: vec2<f32> = vec2<f32>(0.25, 1.0);
 // Of a pixel, what a hair covers to be drawn whole, with depth and motion: less is blended after.
 const HAIR_CORE: f32 = 0.7;
 // Past this much of it a pixel moves as the hair does, not as what lies behind it.
-const HAIR_MOVES: f32 = 0.3;
+const HAIR_MOVES: f32 = 0.12;
 // Of its colour, what lies under the locks and at their roots; and, over that, each lock's own.
 const LOCKS_UNDER: f32 = 0.5;
 const LOCK_TONES: vec2<f32> = vec2<f32>(0.78, 0.4);
@@ -328,7 +331,7 @@ fn figure_detail(
             return o;
         }
         let short = uv0.y > 1.5;
-        let across = abs(dux.x) + abs(duy.x);
+        let across = (abs(dux.x) + abs(duy.x)) * strands_tight(uv0, wet);
         let hairs = hairs_drawn(across, short);
         let far = smoothstep(LOCK_FADE.x, LOCK_FADE.y, across * hairs);
         let tone = mix(hair_of(uv0, hairs, wet).z, 0.5, far);
@@ -493,25 +496,43 @@ fn sheet_tone(turns: vec2<f32>, along: f32) -> f32 {
     return saturate(tone);
 }
 
+// How far along its lock a hair is: two over its v is a short one.
+fn along_lock(told: vec2<f32>) -> f32 {
+    return told.y - select(0.0, 2.0, told.y > 1.5);
+}
+
+// How far across it: they stray together along the strip, and a few cross its edge.
+fn across_lock(told: vec2<f32>) -> f32 {
+    let lock = i32(floor(told.x));
+    let bends = 3.0 + 4.0 * shade_hash(vec2<i32>(lock, 1));
+    let turn = 6.2831853 * shade_hash(vec2<i32>(lock, 2));
+    return fract(told.x) + 0.045 * sin(along_lock(told) * bends + turn);
+}
+
+// How many times its width a soaked strand has for room; water never draws short hairs together.
+fn strands_tight(told: vec2<f32>, wet: f32) -> f32 {
+    return 1.0 + select(SOAKED_TIGHT * wet * smoothstep(0.02, 0.6, told.y), 0.0, told.y > 1.5);
+}
+
+// How much of the pixel a soaked lock's strands cover here, `across` locks to a pixel.
+fn strands_cover(told: vec2<f32>, across: f32, tight: f32) -> f32 {
+    let w = max(across * SOAKED_STRANDS, 1e-3);
+    let gap = 0.5 - 0.5 / tight;
+    let off = 0.5 - abs(fract(across_lock(told) * SOAKED_STRANDS) - 0.5);
+    let bare = clamp((gap - off) / w + 0.5, 0.0, 1.0) * min(2.0 * gap / w, 1.0);
+    return 1.0 - mix(bare, 2.0 * gap, smoothstep(LOCK_FADE.x, LOCK_FADE.y, w));
+}
+
 // A lock's hair here: how far off its middle and half how wide, of a hair's room; its tone.
 fn hair_of(told: vec2<f32>, hairs: f32, wet: f32) -> vec3<f32> {
-    // Two over its v is a short hair, that water never draws to its neighbours.
-    let short = told.y > 1.5;
-    let at = vec2<f32>(told.x, told.y - select(0.0, 2.0, short));
+    let at = vec2<f32>(told.x, along_lock(told));
     let lock = i32(floor(at.x));
-    // They stray together along the strip, and a few cross its edge.
-    let bends = 3.0 + 4.0 * shade_hash(vec2<i32>(lock, 1));
-    let stray = 0.045 * sin(at.y * bends + 6.2831853 * shade_hash(vec2<i32>(lock, 2)));
-    var across = (fract(at.x) + stray) * hairs;
+    var across = across_lock(told) * hairs;
     var strand = -1;
-    if (wet > 0.0 && !short) {
-        let x = (fract(at.x) + stray) * SOAKED_STRANDS;
+    if (wet > 0.0 && told.y <= 1.5) {
+        let x = across_lock(told) * SOAKED_STRANDS;
         strand = i32(floor(x));
-        let tight = 1.0 + SOAKED_TIGHT * wet * smoothstep(0.02, 0.6, at.y);
-        let drawn = (fract(x) - 0.5) * tight;
-        if (abs(drawn) > 0.5) {
-            return vec3<f32>(1.0, 0.0, 0.3);
-        }
+        let drawn = clamp((fract(x) - 0.5) * strands_tight(told, wet), -0.499, 0.499);
         across = (floor(x) + 0.5 + drawn) / SOAKED_STRANDS * hairs;
     }
     let own = vec2<i32>(lock * 64 + i32(floor(across)), 3);
@@ -520,7 +541,8 @@ fn hair_of(told: vec2<f32>, hairs: f32, wet: f32) -> vec3<f32> {
     let root = 0.08 * shade_hash(ends);
     let tip = 0.55 + 0.45 * shade_hash(ends + vec2<i32>(0, 31));
     let life = smoothstep(root, root + 0.04, at.y) * (1.0 - smoothstep(tip - 0.3, tip, at.y));
-    let wide = (0.17 + 0.2 * shade_hash(own + vec2<i32>(0, 57))) * sqrt(life);
+    // As many hairs in less room: a soaked strand is all but whole.
+    let wide = (0.17 + 0.2 * shade_hash(own + vec2<i32>(0, 57))) * sqrt(life) * strands_tight(told, wet);
     let middle = 0.5 + 0.24 * (shade_hash(own + vec2<i32>(0, 83)) - 0.5);
     return vec3<f32>(abs(fract(across) - middle), wide, shade_hash(own + vec2<i32>(0, 113)));
 }
@@ -532,12 +554,17 @@ fn lock_cover(at: vec2<f32>, wet: f32) -> f32 {
     if (at.y < 0.0) {
         return min(2.0 * fract(at.x), 1.0);
     }
-    let hairs = hairs_drawn(across, at.y > 1.5);
-    let w = max(across * hairs, 1e-3);
+    let short = at.y > 1.5;
+    let tight = strands_tight(at, wet);
+    let hairs = hairs_drawn(across * tight, short);
+    let w = max(across * tight * hairs, 1e-3);
     let hair = hair_of(at, hairs, wet);
     let near = clamp((hair.y - hair.x) / w + 0.5, 0.0, 1.0) * min(2.0 * hair.y / w, 1.0);
-    let far = 2.0 * hair.y * select(1.0, SHORT_FILLS, at.y > 1.5);
-    return mix(near, far, smoothstep(LOCK_FADE.x, LOCK_FADE.y, w));
+    // Their mean is the lock's, not that of the hair met here: finer than a pixel, that is noise.
+    let along = along_lock(at);
+    let there = smoothstep(0.0, 0.12, along) * (1.0 - smoothstep(LOCK_ENDS.x, LOCK_ENDS.y, along));
+    let far = min(LOCK_FILLS * tight, 1.0) * sqrt(there) * select(1.0, SHORT_FILLS, short);
+    return mix(near, far, smoothstep(LOCK_FADE.x, LOCK_FADE.y, w)) * strands_cover(at, across, tight);
 }
 
 // Hair whose edges are blended over the picture (ADR 0447): `Hair::sheer` or `Hair::locks`.

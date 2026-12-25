@@ -23,9 +23,32 @@ pub struct SkinnedItem {
     pub wet: Wet,
 }
 
+/// A pass's pipeline for a body, whose skin is seen from without, and for hair, from both sides.
+pub(crate) struct Sided {
+    body: wgpu::RenderPipeline,
+    hair: wgpu::RenderPipeline,
+}
+
+impl Sided {
+    fn new(made: impl Fn(Option<wgpu::Face>) -> wgpu::RenderPipeline) -> Sided {
+        Sided {
+            body: made(Some(wgpu::Face::Back)),
+            // A lock is a strip that turns as it hangs: from one side, a dotted line.
+            hair: made(None),
+        }
+    }
+
+    pub fn of(&self, hair: bool) -> &wgpu::RenderPipeline {
+        match hair {
+            true => &self.hair,
+            false => &self.body,
+        }
+    }
+}
+
 pub(crate) struct SkinGpu {
-    pub pbr: wgpu::RenderPipeline,
-    pub depth: wgpu::RenderPipeline,
+    pub pbr: Sided,
+    pub depth: Sided,
     pub shadow: wgpu::RenderPipeline,
     /// As `shadow`, into a face of a lamp's.
     pub lamp_shadow: wgpu::RenderPipeline,
@@ -142,69 +165,73 @@ impl SkinGpu {
             ],
             immediate_size: 0,
         });
-        let depth = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("pbr skinned depth"),
-            layout: Some(&pl),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_skinned"),
-                compilation_options: Default::default(),
-                buffers: &[Some(SkinnedVertex::LAYOUT)],
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: Some(wgpu::Face::Back),
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: crate::DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Greater),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_depth"),
-                compilation_options: Default::default(),
-                targets: &[
-                    Some(crate::SEA_MASK_FORMAT.into()),
-                    Some(crate::screen::NORMAL_FORMAT.into()),
-                    Some(crate::taa::VELOCITY_FORMAT.into()),
-                ],
-            }),
-            multiview_mask: None,
-            cache: None,
+        let depth = Sided::new(|cull_mode| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("pbr skinned depth"),
+                layout: Some(&pl),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_skinned"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(SkinnedVertex::LAYOUT)],
+                },
+                primitive: wgpu::PrimitiveState {
+                    cull_mode,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: crate::DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::Greater),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("fs_depth"),
+                    compilation_options: Default::default(),
+                    targets: &[
+                        Some(crate::SEA_MASK_FORMAT.into()),
+                        Some(crate::screen::NORMAL_FORMAT.into()),
+                        Some(crate::taa::VELOCITY_FORMAT.into()),
+                    ],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
         });
-        let pbr = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("pbr skinned"),
-            layout: Some(&pl),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_skinned"),
-                compilation_options: Default::default(),
-                buffers: &[Some(SkinnedVertex::LAYOUT)],
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: Some(wgpu::Face::Back),
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: crate::DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(crate::HDR_FORMAT.into())],
-            }),
-            multiview_mask: None,
-            cache: None,
+        let pbr = Sided::new(|cull_mode| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("pbr skinned"),
+                layout: Some(&pl),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_skinned"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(SkinnedVertex::LAYOUT)],
+                },
+                primitive: wgpu::PrimitiveState {
+                    cull_mode,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: crate::DEPTH_FORMAT,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("fs"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(crate::HDR_FORMAT.into())],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
         });
         let blended = |format, write_mask| {
             Some(wgpu::ColorTargetState {
@@ -223,7 +250,7 @@ impl SkinGpu {
                 buffers: &[Some(SkinnedVertex::LAYOUT)],
             },
             primitive: wgpu::PrimitiveState {
-                cull_mode: Some(wgpu::Face::Back),
+                cull_mode: None,
                 ..Default::default()
             },
             depth_stencil: Some(wgpu::DepthStencilState {

@@ -616,13 +616,14 @@ impl Renderer {
         stats.draw_calls += mine.len() as u32;
         laps.lap(&mut pass, "depth prepass: items");
         if steps.end > batches.len() && !prep.skin.is_empty() {
-            pass.set_pipeline(&self.skin.depth);
+            pass.set_pipeline(self.skin.depth.of(false));
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
             pass.set_bind_group(2, &self.skin.palette_group, &[]);
             for b in &prep.skin {
                 let Some(m) = self.skin.mesh(b.mesh) else {
                     continue;
                 };
+                pass.set_pipeline(self.skin.depth.of(self.fringes(b)));
                 pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -698,13 +699,14 @@ impl Renderer {
             return commands;
         }
         if !prep.skin.is_empty() {
-            pass.set_pipeline(&self.skin.pbr);
+            pass.set_pipeline(self.skin.pbr.of(false));
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
             pass.set_bind_group(2, &self.skin.palette_group, &[]);
             for b in &prep.skin {
                 let Some(m) = self.skin.mesh(b.mesh) else {
                     continue;
                 };
+                pass.set_pipeline(self.skin.pbr.of(self.fringes(b)));
                 pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -779,7 +781,7 @@ impl Renderer {
         self.material_gpu(b.material).desc.shading.fringed()
     }
 
-    /// Hair's edges (ADR 0447), before what is see-through is laid over them.
+    /// Hair's edges (ADR 0447), before what is see-through is laid over them, but for a film's water.
     fn record_fringe(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
@@ -896,15 +898,18 @@ impl Renderer {
             steps.start.saturating_sub(1).min(batches.len()),
             steps.end.saturating_sub(1).min(batches.len()),
         );
-        // Mist hangs over water and through it: the sprites are not tested against its faces.
+        let last = steps.end > batches.len() + 1;
         let front = (self.targets.front_depth_view.as_ref())
-            .filter(|_| (first || from < to) && self.simulated(prep).next().is_some());
+            .filter(|_| self.simulated(prep).next().is_some());
+        // Simulated water hides what is behind it: laid first, hair's edges before it were gone.
+        let fringed_last = last && prep.fringed && front.is_some();
+        let tested = front.filter(|_| first || from < to || fringed_last);
         if let (true, Some(front)) = (first, front) {
             crate::targets::copy_whole(enc, t.depth, front);
         }
-        let mut pass = self.begin_clear(enc, t, front.unwrap_or(t.depth), first);
+        let mut pass = self.begin_clear(enc, t, tested.unwrap_or(t.depth), first);
         let mut laps = self.timer.laps(&mut pass);
-        if first && prep.fringed {
+        if first && prep.fringed && front.is_none() {
             commands += self.record_fringe(&mut pass, prep, stats);
             laps.lap(&mut pass, "clear: hair");
         }
@@ -922,8 +927,13 @@ impl Renderer {
             self.count_drawn(mine, stats);
             laps.lap(&mut pass, "clear: items");
         }
-        if steps.end > batches.len() + 1 && t.sprites {
-            if front.is_some() {
+        if fringed_last {
+            commands += self.record_fringe(&mut pass, prep, stats);
+            laps.lap(&mut pass, "clear: hair");
+        }
+        if last && t.sprites {
+            // Mist hangs over water and through it: the sprites are not tested against its faces.
+            if tested.is_some() {
                 drop(pass);
                 pass = self.begin_clear(enc, t, t.depth, false);
                 laps = self.timer.laps(&mut pass);
