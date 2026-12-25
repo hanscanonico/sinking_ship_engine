@@ -208,6 +208,7 @@ pub mod titanic_fittings;
 pub mod titanic_rig;
 pub mod torn_end;
 pub mod traced_lights;
+pub mod underfoot;
 pub mod vehicle_fittings;
 pub mod vent_fittings;
 pub mod view_kick;
