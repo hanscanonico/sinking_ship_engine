@@ -1825,6 +1825,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let body = mix(scatter, paled, airy) * (shaped * leant) * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief * form) + MILK * (milk * (1.0 + HALO_SHAPED * leans))) * stain;
     let sun = clear_sun(i.world, geo, i.view_z);
     let l = normalize(g.sun_dir.xyz);
+    if (field && !torrent) { lining_told = 1.0 - smoothstep(AIRY_NEAR.x, AIRY_NEAR.y, dist); }
     let room = clear_room(i.world, geo, r, inside);
     let falling = mix(sh_irradiance(geo) * sky, room.irr, room.w) / PI + g.sun_color.rgb * max(dot(geo, l), 0.0) * sun / PI;
     // Thrown a little aside, another way each frame: what parts rays side by side then blurs.

@@ -1,6 +1,6 @@
 # 0530 — Near crests mirror the room, not the frame
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); extended by 0533 (its tone by where the look meets the room)
 
 Summary: Within 4 m of the eye, and by degrees to 8, beaten and rushing water no longer takes the frame's mirror at any look (`AIRY_NEAR` in `clear.wgsl`), only its room's: each crest had met the panelling in one thin strip, brown cords and yellow-rimmed flecks drawn on the water; 31 of 32 blind
 
