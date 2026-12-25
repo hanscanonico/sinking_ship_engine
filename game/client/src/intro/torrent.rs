@@ -2,8 +2,7 @@
 
 use super::reel::Reel;
 use crate::sinking::water_look::flood_look;
-use drawing::splash_picture::FRAMES;
-use drawing::sprites::{Sprite, SpriteLook};
+use drawing::sprites::{clot_frame, Sprite, SpriteLook};
 use flate2::read::ZlibDecoder;
 use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
 use serde::Deserialize;
@@ -22,12 +21,10 @@ use std::time::SystemTime;
 const MAGIC: &[u8; 4] = b"POUR";
 /// Metres a step of a drop's size is (tools/film_water/pack.py's own).
 const GRAIN: f32 = 1e-4;
-/// m/s² its drops fall at, seconds they are seen, and seconds of their way each is drawn long.
+/// m/s² its drops fall at, seconds they are seen, and seconds of their way a room's is drawn long.
 const GRAVITY: f32 = 9.81;
 const DROPS_LAST: f32 = 0.85;
-const SHUTTER: f32 = 1.0 / 60.0;
-/// As near the lens as a room's are, drawn as long they are straw.
-const ROOM_SHUTTER: f32 = 1.0 / 170.0;
+const ROOM_SHUTTER: f32 = 1.0 / 110.0;
 const DROP: Vec4 = Vec4::new(0.86, 0.92, 0.92, 0.8);
 /// Metres under where it was thrown it is water again, and wide from which it is a clot of drops.
 const DROPS_FALL: f32 = 0.35;
@@ -45,9 +42,8 @@ const ROOM_HAZE: [f32; 2] = [0.7, 0.45];
 /// m/s the night air goes over the sea, and the finest and the heaviest of a sea's mist sinks.
 const AIR: Vec3 = Vec3::new(-0.8, 0.0, 0.5);
 const SINKS: [f32; 2] = [0.6, 6.5];
-/// The cover of a sea's clot and puff, and times its own size a clot of it is drawn long.
-const SEA_THICK: [f32; 2] = [0.40, 0.17];
-const SEA_DRAWN: f32 = 2.0;
+/// The cover of a puff of it.
+const SEA_HAZE: f32 = 0.10;
 /// A sea's drop: of the size told, how much is drawn, and the seconds of its way it is long.
 const SEA_FINE: f32 = 0.4;
 const SEA_DROP: f32 = 0.5;
@@ -59,13 +55,50 @@ const HAIR: f32 = 0.0011;
 /// Metres off the lens at which a drop and a puff begin to be seen, and by which they are whole.
 const DROPS_CLEAR: [f32; 2] = [0.45, 1.3];
 const PUFFS_CLEAR: [f32; 2] = [1.0, 3.2];
-/// Seconds a lump of froth is seen, its white and its cover.
+/// Seconds a room's lump of froth is seen, and what froth's white is.
 const FROTH_LASTS: f32 = 0.2;
 const FROTH: Vec3 = Vec3::new(0.86, 0.91, 0.91);
-const FROTH_THICK: f32 = 0.5;
+/// Of the size told of anything thrown, how much is drawn in a room.
+const ROOM_FINE: f32 = 0.55;
+
+/// What one thing thrown in a room is seen to be: so many drops, smoke if drawn as one.
+struct Burst {
+    drops: usize,
+    /// Metres.
+    size: f32,
+    /// How far about it they begin, of its size, and how far aside they fly, of its speed.
+    about: f32,
+    aside: f32,
+    /// 1 if they fall, 0 if they ride the water.
+    falls: f32,
+}
+
+const OF_A_CLOT: Burst = Burst {
+    drops: 12,
+    size: 0.018,
+    about: 0.3,
+    aside: 0.55,
+    falls: 1.0,
+};
+const OF_FROTH: Burst = Burst {
+    drops: 7,
+    size: 0.022,
+    about: 1.1,
+    aside: 0.15,
+    falls: 0.0,
+};
+
 /// Seconds a sea's froth is in the air, and m/s the highest of it is thrown up at.
-const SEA_FROTH_LASTS: f32 = 0.4;
+const SEA_FROTH_LASTS: f32 = 0.7;
 const TOSSED: f32 = 2.4;
+/// Times its size a clot is drawn wide at first and at last, and times that it is long.
+const CLOT_WIDE: [f32; 2] = [1.3, 2.7];
+const CLOT_LONG: f32 = 1.25;
+/// Of the light, what drop after drop passes on to a clot that none of it reaches.
+const PASSED_ON: f32 = 0.12;
+/// The cover of froth tossed up, and of a clot of drops.
+const TOSSED_THICK: f32 = 0.55;
+const CLOT_THICK: f32 = 0.6;
 /// m/s at which it is as broken as water gets.
 const BROKEN: f32 = 7.0;
 /// Of a sea, the foam and the cover (of 255) it is thick from, which the sea before it mirrors.
@@ -95,6 +128,16 @@ pub struct Torrent {
     /// The air and silt beaten into it: 0 is as clear as her rooms' water, 1 as thick as milk.
     #[serde(default)]
     pub clouds: f32,
+    /// Of the finest spray about all it throws, the share seen: whole, a far splash is steam.
+    #[serde(default = "whole")]
+    pub mist: f32,
+    /// The slope of the ripples where it lies calm: a room still filling is never glass.
+    #[serde(default)]
+    pub stirs: f32,
+}
+
+fn whole() -> f32 {
+    1.0
 }
 
 impl Torrent {
@@ -385,16 +428,17 @@ fn unfolded(at: Vec2) -> Vec3 {
     Vec3::new(back(at.x), up, back(at.y)).normalize_or(Vec3::Y)
 }
 
-fn look(grows: f32, clouds: f32) -> MaterialDesc {
+fn look(grows: f32, torrent: &Torrent) -> MaterialDesc {
     let flood = flood_look();
     let Surface::Water(water) = flood.surface else {
         unreachable!("a flood is of water");
     };
-    let hides = CLOUD * clouds;
+    let hides = CLOUD * torrent.clouds;
     let share = hides / (hides + water.absorb.y);
+    let stirs = torrent.stirs;
     MaterialDesc {
         surface: Surface::Water(Water {
-            flow: Flow::Torrent { grows },
+            flow: Flow::Torrent { grows, stirs },
             absorb: water.absorb + Vec3::splat(hides),
             scatter: water.scatter.lerp(CLOUDED, share),
             ..water
@@ -411,8 +455,8 @@ struct Kept {
     shown: Option<Face>,
     /// The frame to be shown after it, unpacked ahead.
     next: Option<(usize, Task<Result<Face, String>>)>,
-    /// And how clouded its material is.
-    drawn: Option<(MeshHandle, MaterialHandle, f32)>,
+    /// And how clouded and how stirred its material is.
+    drawn: Option<(MeshHandle, MaterialHandle, [f32; 2])>,
     /// A sea's thick foam, drawn ahead of the sea so that it is mirrored in it.
     core: Option<(MeshHandle, MaterialHandle)>,
 }
@@ -426,6 +470,8 @@ struct Seen {
     sea: bool,
     /// Seconds the longest any of it is in the air.
     longest: f32,
+    /// The share of its finest spray.
+    mist: f32,
 }
 
 impl Seen {
@@ -436,6 +482,7 @@ impl Seen {
             grows: head.grows,
             sea: head.sea,
             longest: DROPS_LAST * head.grows.powf(0.75),
+            mist: 1.0,
         }
     }
 }
@@ -526,7 +573,10 @@ impl Torrents {
             let Some(pour) = kept.pour(&torrent.water) else {
                 continue;
             };
-            let seen = Seen::of(&pour.head, torrent.space(pour.head.sea, her), eye);
+            let seen = Seen {
+                mist: torrent.mist,
+                ..Seen::of(&pour.head, torrent.space(pour.head.sea, her), eye)
+            };
             let since = (seconds - torrent.from).max(0.0);
             let ran = since * pour.head.fps;
             let frame = (ran.round() as usize).min(pour.frames.len() - 1);
@@ -545,15 +595,15 @@ impl Torrents {
                 }
             }
             grains.extend(pour.grains(r.job_pool(), since as f32, &seen));
-            let clouds = torrent.clouds;
-            let (mesh, material, clouded) = kept.drawn.get_or_insert_with(|| {
+            let told = [torrent.clouds, torrent.stirs];
+            let (mesh, material, lies) = kept.drawn.get_or_insert_with(|| {
                 let mesh = r.add_mesh(&MeshData::default());
-                (mesh, r.add_material(&look(seen.grows, clouds)), clouds)
+                (mesh, r.add_material(&look(seen.grows, torrent)), told)
             });
             let (mesh, material) = (*mesh, *material);
-            if *clouded != clouds {
-                *clouded = clouds;
-                r.update_material(material, &look(seen.grows, clouds));
+            if *lies != told {
+                *lies = told;
+                r.update_material(material, &look(seen.grows, torrent));
             }
             r.update_mesh(mesh, &self.mesh);
             if !self.mesh.indices.is_empty() {
@@ -641,6 +691,13 @@ impl Pour {
 }
 
 impl Drop {
+    fn lit(&self, seen: &Seen) -> f32 {
+        match seen.sea {
+            true => PASSED_ON + (1.0 - PASSED_ON) * self.light,
+            false => self.light,
+        }
+    }
+
     /// Till it is back in the water it was thrown off, a little lower than it left it or at the sea.
     fn lasts(&self, seen: &Seen) -> f32 {
         let up = self.goes.y;
@@ -660,52 +717,58 @@ impl Drop {
         }
         let high = ((index % 4096) as f32 * 0.618_034).fract();
         let leaps = Vec3::Y * (TOSSED * high * high * seen.grows.sqrt());
-        let at = self.at + (self.goes + leaps) * flown - Vec3::Y * (0.5 * GRAVITY * flown * flown);
-        let size = -self.size * (1.0 + 0.9 * share);
-        let long = Vec3::new(self.goes.x * 0.15, 1.0 + 1.6 * high, self.goes.z * 0.15) * size;
-        let torn = (FRAMES * FRAMES) as f32;
+        let goes = self.goes + leaps;
+        let at = self.at + goes * flown - Vec3::Y * (0.5 * GRAVITY * flown * flown);
         Some(Sprite {
-            at: seen.place.transform_point3(at),
-            size,
-            rotation: 0.0,
-            colour: (FROTH * self.light).extend(FROTH_THICK),
-            fade: (6.0 * share).min(1.0) * (1.0 - share) * clear_of(at, seen.eye, DROPS_CLEAR),
-            look: SpriteLook::Splash,
-            stretch: Some(seen.place.transform_vector3(long)),
-            lying: None,
-            frame: Some(((0.35 * high + 0.6 * share) * torn) as u32),
-            inside: false,
+            colour: (FROTH * self.lit(seen)).extend(TOSSED_THICK),
+            fade: (8.0 * share).min(1.0) * clear_of(at, seen.eye, DROPS_CLEAR),
+            ..clot(index, at, goes, -self.size, share, seen)
         })
     }
 
-    fn froth(&self, index: usize, flown: f32, seen: &Seen) -> Option<Sprite> {
-        if seen.sea {
-            return self.tosses(index, flown, seen);
-        }
+    /// A room's lump, riding its water: near enough to tell apart, as drops drawn out along it.
+    fn froth(&self, index: usize, flown: f32, seen: &Seen, out: &mut Vec<Sprite>) {
         let share = flown / FROTH_LASTS;
-        if !(0.0..1.0).contains(&share) {
-            return None;
+        if (0.0..1.0).contains(&share) {
+            let full = (std::f32::consts::PI * share).sin().sqrt();
+            self.bursts(index, (flown, full), seen, &OF_FROTH, out);
         }
-        let at = self.at + self.goes * flown;
-        let full = (std::f32::consts::PI * share).sin().sqrt();
-        Some(Sprite {
-            at: seen.place.transform_point3(at),
-            size: -self.size * (0.8 + 0.5 * share),
-            rotation: index as f32 * 2.4 + share,
-            colour: (FROTH * self.light).extend(FROTH_THICK),
-            fade: full * clear_of(at, seen.eye, DROPS_CLEAR),
-            look: SpriteLook::Mist,
-            stretch: None,
-            lying: None,
-            frame: Some(index as u32 % PUFF_FRAMES),
-            inside: !seen.sea,
-        })
+    }
+
+    fn bursts(
+        &self,
+        index: usize,
+        (flown, fade): (f32, f32),
+        seen: &Seen,
+        burst: &Burst,
+        out: &mut Vec<Sprite>,
+    ) {
+        for n in index * burst.drops..(index + 1) * burst.drops {
+            let toss = |step: f32| ((n % 4096) as f32 * step).fract() - 0.5;
+            let aside = Vec3::new(toss(0.618_034), toss(0.754_878), toss(0.569_84));
+            let fine = Drop {
+                at: self.at + aside * (burst.about * self.size),
+                goes: self.goes * (1.0 + 0.5 * toss(0.324_718))
+                    + aside * (burst.aside * self.goes.length()),
+                size: burst.size * (0.6 + 2.0 * toss(0.205_57).max(0.0)),
+                ..*self
+            };
+            let falls = burst.falls * 0.5 * GRAVITY * flown * flown;
+            let at = fine.at + fine.goes * flown - Vec3::Y * falls;
+            out.push(Sprite {
+                fade: fade * clear_of(at, seen.eye, DROPS_CLEAR),
+                ..fine.bead(at, burst.falls * flown, seen)
+            });
+        }
     }
 
     fn grains(&self, index: usize, seconds: f32, seen: &Seen, out: &mut Vec<Sprite>) {
         let flown = seconds - self.born;
         if self.size < 0.0 {
-            out.extend(self.froth(index, flown, seen));
+            match seen.sea {
+                true => out.extend(self.tosses(index, flown, seen)),
+                false => self.froth(index, flown, seen, out),
+            }
             return;
         }
         let lasts = self.lasts(seen);
@@ -714,62 +777,93 @@ impl Drop {
         }
         let share = flown / lasts;
         let clot = self.size > CLOTS * seen.grows;
-        let at = self.at + self.goes * flown + Vec3::Y * (-0.5 * GRAVITY * flown * flown);
-        let goes = self.goes - Vec3::Y * GRAVITY * flown;
+        if clot || index.is_multiple_of(PUFFS) {
+            out.push(self.haze(index, flown, share, seen));
+        }
+        let at = self.at + self.goes * flown - Vec3::Y * (0.5 * GRAVITY * flown * flown);
+        if clot && !seen.sea {
+            self.bursts(index, (flown, 1.0 - share.powi(3)), seen, &OF_A_CLOT, out);
+        }
+        let size = self.size * if seen.sea { 1.0 } else { ROOM_FINE };
+        let drawn = match clot {
+            true => Sprite {
+                colour: (FROTH * self.lit(seen)).extend(CLOT_THICK),
+                ..self::clot(index, at, self.goes, size, share, seen)
+            },
+            false => self.bead(at, flown, seen),
+        };
+        out.push(Sprite {
+            fade: (1.0 - share.powi(3)) * clear_of(at, seen.eye, DROPS_CLEAR),
+            ..drawn
+        });
+    }
+
+    /// The finer drops about it.
+    fn haze(&self, index: usize, flown: f32, share: f32, seen: &Seen) -> Sprite {
+        let puff = Puff::of(index, seen);
+        let at = self.at + puff.gone(self.goes, flown);
+        let (tint, cover) = match seen.sea {
+            true => (SEA_TINT, SEA_HAZE),
+            false => (Vec3::ONE, PUFF.w),
+        };
+        let thick = seen.mist * cover * puff.thick;
+        Sprite {
+            at: seen.place.transform_point3(at),
+            size: puff.wide[0] + (puff.wide[1] - puff.wide[0]) * share.sqrt(),
+            rotation: index as f32 * 2.4 + share,
+            colour: (PUFF.truncate() * tint * self.lit(seen)).extend(thick),
+            fade: (1.0 - share) * (12.0 * share).min(1.0) * clear_of(at, seen.eye, PUFFS_CLEAR),
+            look: SpriteLook::Mist,
+            stretch: None,
+            lying: None,
+            frame: Some(index as u32 % PUFF_FRAMES),
+            inside: !seen.sea,
+        }
+    }
+
+    /// A drop by itself, drawn as long as the shutter is open on it.
+    fn bead(&self, at: Vec3, flown: f32, seen: &Seen) -> Sprite {
         let finest = at.distance(seen.eye) * HAIR;
-        let (size, thick) = match (seen.sea, clot) {
-            (_, true) => (
-                self.size * (0.7 + 0.9 * share.sqrt()),
-                if seen.sea { SEA_THICK[0] } else { DROP.w },
-            ),
-            (true, false) => {
+        let (size, thick, tint, shutter) = match seen.sea {
+            true => {
                 let own = self.size * SEA_FINE;
-                (own.max(finest), SEA_DROP * (own / finest).min(1.0))
+                let thick = SEA_DROP * (own / finest).min(1.0);
+                (own.max(finest), thick, SEA_TINT, SEA_SHUTTER)
             }
-            (false, false) => (self.size, DROP.w),
+            false => (self.size * ROOM_FINE, DROP.w, Vec3::ONE, ROOM_SHUTTER),
         };
-        let hazes = if seen.sea { SEA_THICK[1] } else { PUFF.w };
-        let (shutter, drawn) = match (seen.sea, clot) {
-            (true, true) => (SHUTTER, SEA_DRAWN),
-            (true, false) => (SEA_SHUTTER, 1.0),
-            (false, _) => (ROOM_SHUTTER, 1.0),
-        };
-        let long = goes * shutter + goes.normalize_or(Vec3::Y) * (size * drawn);
-        let torn = FRAMES * FRAMES;
-        let tint = if seen.sea { SEA_TINT } else { Vec3::ONE };
-        let drop = Sprite {
+        let goes = self.goes - Vec3::Y * GRAVITY * flown;
+        let long = goes * shutter + goes.normalize_or(Vec3::Y) * size;
+        Sprite {
             at: seen.place.transform_point3(at),
             size,
             rotation: 0.0,
             colour: (DROP.truncate() * tint * self.light).extend(thick),
-            fade: (1.0 - share.powi(3)) * clear_of(at, seen.eye, DROPS_CLEAR),
-            look: if clot {
-                SpriteLook::Splash
-            } else {
-                SpriteLook::Rain
-            },
+            fade: 1.0,
+            look: SpriteLook::Rain,
             stretch: Some(seen.place.transform_vector3(long)),
             lying: None,
-            frame: clot.then_some(((share * torn as f32) as u32).min(torn - 1)),
+            frame: None,
             inside: !seen.sea,
-        };
-        if clot || index.is_multiple_of(PUFFS) {
-            let puff = Puff::of(index, seen);
-            let hangs = self.at + puff.gone(self.goes, flown);
-            let fade = (1.0 - share) * (12.0 * share).min(1.0);
-            out.push(Sprite {
-                at: seen.place.transform_point3(hangs),
-                size: puff.wide[0] + (puff.wide[1] - puff.wide[0]) * share.sqrt(),
-                rotation: index as f32 * 2.4 + share,
-                colour: (PUFF.truncate() * tint * self.light).extend(hazes * puff.thick),
-                fade: fade * clear_of(hangs, seen.eye, PUFFS_CLEAR),
-                look: SpriteLook::Mist,
-                stretch: None,
-                frame: Some(index as u32 % PUFF_FRAMES),
-                ..drop
-            });
         }
-        out.push(drop);
+    }
+}
+
+/// Of a sea's spray: it keeps the way it was thrown, or as it tops and falls it would spin.
+fn clot(index: usize, at: Vec3, goes: Vec3, size: f32, share: f32, seen: &Seen) -> Sprite {
+    let wide = size * (CLOT_WIDE[0] + (CLOT_WIDE[1] - CLOT_WIDE[0]) * share.sqrt());
+    let along = goes.normalize_or(Vec3::Y) * (wide * CLOT_LONG);
+    Sprite {
+        at: seen.place.transform_point3(at),
+        size: wide,
+        rotation: 0.0,
+        colour: Vec4::ONE,
+        fade: 1.0,
+        look: SpriteLook::Clot,
+        stretch: Some(seen.place.transform_vector3(along)),
+        lying: None,
+        frame: Some(clot_frame(index, share)),
+        inside: !seen.sea,
     }
 }
 
@@ -893,6 +987,7 @@ mod tests {
             grows: 5.0,
             sea: true,
             longest: 3.0,
+            mist: 1.0,
         }
     }
 
@@ -942,6 +1037,8 @@ mod tests {
             shifts,
             bears: Vec::new(),
             clouds: 0.0,
+            mist: 1.0,
+            stirs: 0.0,
         };
         let her = Mat4::from_rotation_z(0.3) * Mat4::from_translation(Vec3::new(4.0, 1.0, 0.0));
         let at = Vec3::new(1.0, 2.0, 3.0);

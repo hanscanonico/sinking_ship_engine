@@ -16,7 +16,7 @@ pub struct Spray {
 const CARDS_PER_JOB: usize = 4096;
 
 /// In the order `SpriteLook` tells them.
-const LOOKS: [SpriteLook; 20] = [
+const LOOKS: [SpriteLook; 21] = [
     SpriteLook::Water,
     SpriteLook::Stream,
     SpriteLook::Rain,
@@ -37,6 +37,7 @@ const LOOKS: [SpriteLook; 20] = [
     SpriteLook::Splash,
     SpriteLook::Froth,
     SpriteLook::Glow,
+    SpriteLook::Clot,
 ];
 
 const SOLE_SIZE: usize = 64;

@@ -709,6 +709,7 @@ impl Renderer {
             &layouts.frame,
             &layouts.material,
             &layouts.shadow,
+            &lights_gpu.face_layout,
             &extension,
         );
         let multi_draw_supported = multi_draw_supported(&ctx);

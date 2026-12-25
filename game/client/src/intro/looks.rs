@@ -18,6 +18,8 @@ pub struct Looks {
     pub ev: Option<f32>,
     pub key: Option<KeyLight>,
     pub fill: Option<FillLight>,
+    /// `Lighting::bounce`.
+    pub bounce: Option<f32>,
     pub soft: Option<SoftLight>,
     pub grade: Option<Cdl>,
     /// Times the stars' own light.
@@ -94,6 +96,9 @@ pub struct SoftLight {
     /// `Soft::round`.
     #[serde(default = "round")]
     pub round: f32,
+    /// `Soft::seen`.
+    #[serde(default)]
+    pub seen: f32,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -181,6 +186,7 @@ impl Looks {
             ev: either(&self.ev, &film.ev),
             key: self.key.or(film.key),
             fill: self.fill.or(film.fill),
+            bounce: either(&self.bounce, &film.bounce),
             soft: self.soft.or(film.soft),
             grade: self.grade.or(film.grade),
             stars: either(&self.stars, &film.stars),
@@ -225,6 +231,7 @@ impl Looks {
         light.fill = self.fill.map_or(Vec3::ZERO, |fill| {
             kelvin(fill.kelvin) * Vec3::from(fill.tint) * fill.lux
         });
+        light.bounce = self.bounce.unwrap_or(0.0);
     }
 
     /// Beside the eye, once that is in its place.
@@ -236,6 +243,7 @@ impl Looks {
             toward: (right * aside + up * over - eye.forward() * behind).normalize_or(Vec3::Y),
             color: kelvin(soft.kelvin) * Vec3::from(soft.tint) * soft.lux,
             round: soft.round,
+            seen: soft.seen,
         })
     }
 

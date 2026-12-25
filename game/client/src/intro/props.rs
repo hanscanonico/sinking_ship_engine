@@ -962,6 +962,7 @@ mod tests {
             breast: (Vec3::new(0.0, 1.3, 0.0), Quat::from_rotation_x(0.3)),
             head: Vec3::new(0.0, 1.55, 0.0),
             mouth: Vec3::new(0.0, 1.6, 0.1),
+            looks: Quat::IDENTITY,
             breathes: Vec3::Z,
             up: Vec3::Y,
             ahead: Vec3::Z,

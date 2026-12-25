@@ -48,6 +48,8 @@ pub(crate) struct Prepared {
     pub(crate) shadow: Vec<Vec<Batch>>,
     pub(crate) faces: Vec<Vec<Batch>>,
     pub(crate) skin: Vec<SkinBatch>,
+    /// Whom each of the faces sees, where a lamp holds people; no lists at all where none does.
+    pub(crate) people: Vec<Vec<Stood>>,
     /// Back to front (ADR 0028).
     pub(crate) clear: Vec<Batch>,
     /// Some of them is water, which reads the scene behind it (the colour copy).
@@ -61,6 +63,14 @@ pub(crate) struct SkinBatch {
     pub(crate) material: MaterialHandle,
     pub(crate) start: u32,
     pub(crate) count: u32,
+}
+
+/// A skinned mesh that casts, its instance and the ball that holds it, in the world.
+#[derive(Clone, Copy)]
+pub(crate) struct Stood {
+    pub(crate) mesh: SkinnedMeshHandle,
+    pub(crate) instance: u32,
+    pub(crate) ball: Vec4,
 }
 
 pub(crate) struct Batch {

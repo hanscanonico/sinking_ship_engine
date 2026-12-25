@@ -1,6 +1,6 @@
 # 0489 — The film's stair stands to the waist in water
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0505
 
 Summary: intro film: the hall at the grand staircase's foot is under 0.65 m of water, waded and not run through, as wide as the hall is, with her own furniture afloat in it; a simulated water's faces turned about by thinning are turned back; the lens gathers a near thing's blur from as far as its widest disc and keeps taps for what lies under it; a funnel's smoke at speed is one torn trail (`plumes::LAID_OUT`); a starched collar goes as a lifebelt's strap goes where that covers it; the stokehold is cut on the sea at the lens
 

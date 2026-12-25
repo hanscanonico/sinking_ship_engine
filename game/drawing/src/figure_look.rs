@@ -95,11 +95,15 @@ const CAPPED_IN_LOCKS: &str = "HairSlickCapped";
 const CAPPED_LOCKS: &str = "HairSlickCappedLocks";
 /// A greatcoat's buttons and an officer's badge.
 const GILT: &str = "Gilt";
+/// A dress bow, in a suit's tie's place; and its shirt with the collar torn off it.
+const SUIT_BOW: &str = "SuitBow";
+const SUIT_OPEN: &str = "SuitOpen";
 
 /// Of no use to a seat: let go of once no film is to play.
 pub fn filmed_only(part: &str) -> bool {
     let costume = [GREATCOAT, PEAKED, KNITTED, MUFFLER, LIFEBELT, TEETH, TONGUE];
     costume.contains(&part)
+        || [SUIT_BOW, SUIT_OPEN].contains(&part)
         || part.starts_with(POMPADOUR)
         || part.ends_with(LOCKS)
         || part.ends_with(BELTED)
@@ -108,7 +112,7 @@ pub fn filmed_only(part: &str) -> bool {
 /// Whether a lifebelt goes on over it, as film_wear.py's `WORN_UNDER` has it.
 pub fn lies_under_a_belt(part: &str) -> bool {
     let garments = ["Suit", "Jacket", GREATCOAT, BLOUSE];
-    let pieces = ["", "Front", "Tie", "Collar", "Waistcoat"];
+    let pieces = ["", "Front", "Open", "Tie", "Collar", "Waistcoat"];
     let piece = garments.iter().find_map(|on| part.strip_prefix(on));
     piece.is_some_and(|piece| pieces.contains(&piece))
 }
@@ -332,7 +336,9 @@ pub struct Costume {
     pub plain: bool,
     /// Buttons and badge of gilt, or of horn.
     pub gilt: bool,
-    /// Bare hair as the sea left it, and a man's tie gone.
+    /// A suit's tie a dress bow.
+    pub bow: bool,
+    /// Bare hair as the sea left it, a man's collar and tie gone, and a lady's lace.
     pub soaked: bool,
 }
 
@@ -514,7 +520,12 @@ impl FigureLook {
         } else {
             TROUSERS[(at + 1) % TROUSERS.len()]
         };
-        let vest = WAISTCOATS[at % WAISTCOATS.len()];
+        // A suit's is of one cloth with it.
+        let vest = if suit {
+            upper
+        } else {
+            WAISTCOATS[at % WAISTCOATS.len()]
+        };
         let tie = if suit {
             rgb(0.025, 0.025, 0.03)
         } else {
@@ -605,6 +616,9 @@ impl FigureLook {
         // Its shirt is seen between the coat's lapels.
         let coated = matches!(part, "Jacket" | "JacketWaistcoat" | "JacketCuffs");
         let throat = matches!(part, "JacketCollar" | "JacketTie");
+        let suited = self.outfit == "Suit";
+        let starched = matches!(part, "SuitCollar" | "SuitFront" | "SuitTie" | "JacketTie");
+        let lace = matches!(part, CHEMISETTE | BROOCH);
         // One with none of its own keeps its dry hair rather than go bald.
         let sodden = costume.soaked && SOAKS.contains(&(self.figure, self.hair_style));
         match part {
@@ -624,7 +638,12 @@ impl FigureLook {
             CAPPED_IN_LOCKS => Some(false),
             _ if hat && costume.hat.is_some() => Some(false),
             _ if coated && costume.greatcoat => Some(false),
-            "JacketTie" if costume.soaked => Some(false),
+            SUIT_BOW => Some(suited && costume.bow && !costume.soaked),
+            SUIT_OPEN => Some(suited && costume.soaked),
+            _ if (starched || lace) && costume.soaked => Some(false),
+            "SuitTie" if costume.bow => Some(false),
+            // Of one under a lifebelt only its edges are seen, that lay on a starched front.
+            "SuitWaistcoat" if costume.soaked && costume.lifebelt => Some(false),
             _ if throat && costume.greatcoat && costume.muffler.is_some() => Some(false),
             _ => None,
         }
@@ -733,6 +752,8 @@ impl FigureLook {
             {
                 self.shirt
             }
+            // Soaked, linen lets through what is under it.
+            "Collar" if self.costume.is_some_and(|costume| costume.soaked) => rgb(0.68, 0.65, 0.61),
             "Collar" => rgb(0.80, 0.79, 0.76),
             "Tie" => self.tie,
             "Hatband" => rgb(0.02, 0.02, 0.02),
@@ -781,7 +802,7 @@ impl FigureLook {
         }
         let of = |cloths: &[Woven; 4]| cloths[(self.round + self.round / 4) % 4];
         match (Self::set_of(slot), part) {
-            ("Suit", "Coat" | "Trousers") => of(&SUITINGS),
+            ("Suit", "Coat" | "Trousers" | "Waistcoat") => of(&SUITINGS),
             ("Jacket", "Coat") => of(&[SUITINGS[3], PLAIN, SUITINGS[1], SUITINGS[2]]),
             ("Hand", "Shirt") => of(&SHIRTINGS),
             (_, "Bodice") => of(&BLOUSES),
@@ -893,6 +914,40 @@ mod tests {
             assert_eq!(look.wears("HairCapped"), !slick);
             assert!(!look.wears(CAPPED_IN_LOCKS) && !look.wears("HairSlickLocks"));
         }
+    }
+
+    #[test]
+    fn a_suit_is_worn_with_a_bow_at_dinner_and_open_once_the_sea_has_had_it() {
+        assert!([SUIT_BOW, SUIT_OPEN].iter().all(|part| filmed_only(part)));
+        let mut look = FigureLook::new(0);
+        look.outfit = "Suit";
+        assert!(look.wears("SuitTie") && !look.wears(SUIT_BOW) && !look.wears(SUIT_OPEN));
+        let dressed = Costume {
+            bow: true,
+            ..Costume::default()
+        };
+        look.costume = Some(dressed);
+        assert!(["SuitCollar", "SuitFront", SUIT_BOW]
+            .iter()
+            .all(|part| look.wears(part)));
+        assert!(!look.wears("SuitTie") && !look.wears(SUIT_OPEN));
+        look.costume = Some(Costume {
+            soaked: true,
+            ..dressed
+        });
+        assert!(look.wears(SUIT_OPEN) && look.wears("SuitWaistcoat"));
+        assert!(["SuitCollar", "SuitFront", "SuitTie", SUIT_BOW]
+            .iter()
+            .all(|part| !look.wears(part)));
+        look.costume = Some(Costume {
+            soaked: true,
+            lifebelt: true,
+            ..dressed
+        });
+        assert!(look.wears("SuitOpenBelted") && !look.wears(SUIT_OPEN));
+        assert!(!look.wears("SuitWaistcoatBelted"));
+        look.outfit = "Jacket";
+        assert!(!look.wears("SuitOpenBelted") && !look.wears(SUIT_BOW));
     }
 
     #[test]

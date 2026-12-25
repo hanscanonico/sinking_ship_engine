@@ -100,11 +100,14 @@ def wading(told):
     """The extras of its shots, if its water tells them to wade, each while its shot is on."""
     if not told.get("waded"):
         return []
-    return [
+    waders = [
         Wader(extra, index, *when)
         for name, *when in shows(told)
         for index, extra in enumerate(shot_of(dict(shot=name, starts=0.0))[0].get("extras", ()))
     ]
+    for wader in waders:
+        wader.round = told.get("girth", ROUND)
+    return waders
 
 
 class Volume:
@@ -177,6 +180,13 @@ class Going:
             way[:, 4:],
         )
         self.volume = funnel(name) if name.startswith("funnel") else piece(name)
+        if told.get("came") and name != STEM:
+            half = self.seconds[0] + 0.5
+            for lies in ("places", "turns"):
+                now = getattr(self, lies)
+                then = [np.interp(half, self.seconds, column) for column in now.T]
+                setattr(self, lies, np.vstack([now[0] - 6.0 * (np.array(then) - now[0]), now]))
+            self.seconds = np.concatenate([[self.seconds[0] - 3.0], self.seconds])
         # From so many seconds on it goes as it went then: the game's own hangs under the sea.
         on = told.get("goes_on")
         if on is not None:

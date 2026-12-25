@@ -9,9 +9,9 @@ struct Globals {
     sun_color: vec4<f32>,       // rgb sun radiance scale, w = 1 (0 while capturing a room probe)
     sky_params: vec4<f32>,      // x haze, y sky intensity, z ground albedo, w sky in LAYER_INSIDE
     fog: vec4<f32>,             // x density, y height falloff, z base height, w max opacity
-    fill: vec4<f32>,            // rgb a film's light from all round, over the sky's (lux)
+    fill: vec4<f32>,            // rgb a film's light from all round, over the sky's (lux), w `Lighting::bounce`
     soft: vec4<f32>,            // rgb a film's on people alone (lux), w its share on what faces away
-    soft_to: vec4<f32>,         // xyz to its middle
+    soft_to: vec4<f32>,         // xyz to its middle, w its own cd/m2, as an eye's wet shows it
     cascade_vp: array<mat4x4<f32>, 4>,
     cascade_splits: vec4<f32>,  // view-space far distance of each cascade
     shadow_params: vec4<f32>,   // x 1 / map size, y normal bias (m), z cascade count, w debug

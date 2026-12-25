@@ -1,6 +1,6 @@
 # 0379 — Bodies shade her lamps by their limbs
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); revised by 0499
 
 Summary: A body shades the lamps that keep a shadow, worked out in the lit pass from six round limbs a body (`shoal_render::BodyShape`: head, trunk, arms, legs, off its posed bones), the 16 nearest the eye within 25 m; inside, people stood on her carpets with no shadow while her chairs had one; the seat looked out of sees its own
 

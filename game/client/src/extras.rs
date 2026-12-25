@@ -115,6 +115,8 @@ pub struct Grip {
     pub breast: (Vec3, Quat),
     pub head: Vec3,
     pub mouth: Vec3,
+    /// Its head's turn from one that stands and looks ahead.
+    pub looks: Quat,
     pub breathes: Vec3,
     pub up: Vec3,
     pub ahead: Vec3,
@@ -227,6 +229,7 @@ impl Extras {
                 breast: (at(posed.breast.0), body * posed.breast.1),
                 head: at(posed.head.0),
                 mouth: at(mouth),
+                looks: body * posed.head.1,
                 breathes: way(breathes),
                 up: way(Vec3::Y),
                 ahead: way(Vec3::Z),

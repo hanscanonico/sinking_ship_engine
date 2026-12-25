@@ -36,8 +36,10 @@ pub struct Person {
     pub hat: Option<Hat>,
     pub muffler: Option<[f32; 3]>,
     pub lifebelt: bool,
-    /// Its bare hair as the sea left it: a slender woman's or a man's.
+    /// Its bare hair as the sea left it: a slender woman's or a man's; and its collar gone.
     pub soaked: bool,
+    /// A suit's tie a dress bow, in the tie's colour.
+    pub bow: bool,
     /// Its buttons and badge.
     pub gilt: bool,
     /// Its cloths keep the seat's own checks and stripes.
@@ -124,6 +126,9 @@ impl Person {
         dyed(&mut look.upper, self.coat);
         dyed(&mut look.lower, self.trousers);
         dyed(&mut look.shirt, self.shirt);
+        if look.outfit == "Suit" {
+            look.vest = look.upper;
+        }
         dyed(&mut look.vest, self.vest);
         dyed(&mut look.tie, self.tie);
         dyed(&mut look.cloth, self.cloth);
@@ -168,6 +173,7 @@ impl Person {
             lifebelt: self.lifebelt,
             plain: !self.figured,
             gilt: self.gilt,
+            bow: self.bow,
             soaked: self.soaked,
         });
         look
@@ -199,6 +205,9 @@ pub struct Extra {
     /// How much of the way from her deck's own upright to the world's it stands.
     #[serde(default = "upright")]
     pub upright: f32,
+    /// From when, and over how long, it goes over to her deck's own: it has fallen on it.
+    #[serde(default)]
+    pub lies: Option<[f64; 2]>,
     /// 0 to 1.
     #[serde(default)]
     pub wet: f32,
@@ -326,8 +335,12 @@ pub enum Hold {
         extra: Option<usize>,
         breast: [f32; 3],
     },
-    /// The same of its own mouth, wherever its head looks.
-    Mouth { mouth: [f32; 3] },
+    /// The same of a mouth, wherever that head looks.
+    Mouth {
+        #[serde(default)]
+        extra: Option<usize>,
+        mouth: [f32; 3],
+    },
 }
 
 impl Grasp {
@@ -349,7 +362,10 @@ impl Grasp {
                     of: extra,
                     off: breast.into(),
                 },
-                Some(Hold::Mouth { mouth }) => Toward::Mouth(mouth.into()),
+                Some(Hold::Mouth { extra, mouth }) => Toward::Mouth {
+                    of: extra,
+                    off: mouth.into(),
+                },
             },
             share: taken(seconds - self.from, self.over),
             ways,
@@ -525,19 +541,24 @@ impl Extra {
     pub fn eyes(&self, seconds: f64, on: On, her: Mat4) -> Vec3 {
         let stance = self.stance(seconds);
         let feet = placed(on, stance.at.to_array(), her);
-        let (up, ahead) = self.stands(stance.faces, on, her);
+        let (up, ahead) = self.stands(seconds, stance.faces, on, her);
         feet + up * EYES + ahead * EYES_AHEAD
     }
 
-    fn stands(&self, faces: f32, on: On, her: Mat4) -> (Vec3, Vec3) {
+    fn stands(&self, seconds: f64, faces: f32, on: On, her: Mat4) -> (Vec3, Vec3) {
         let (along, across) = (faces.to_radians().cos(), faces.to_radians().sin());
         let ahead = Vec3::new(along, 0.0, across);
         match on {
             On::Sea => (Vec3::Y, ahead),
             On::Her => {
                 let up = her.transform_vector3(Vec3::Y).normalize_or(Vec3::Y);
+                let fallen = self
+                    .lies
+                    .filter(|lies| lies[0] <= seconds)
+                    .map_or(0.0, |lies| taken(seconds - lies[0], lies[1]));
+                let upright = self.upright * (1.0 - fallen);
                 (
-                    up.lerp(Vec3::Y, self.upright).normalize_or(Vec3::Y),
+                    up.lerp(Vec3::Y, upright).normalize_or(Vec3::Y),
                     her.transform_vector3(ahead).normalize_or(ahead),
                 )
             }
@@ -553,7 +574,7 @@ impl Extra {
         eyes: impl Fn(usize) -> Option<Vec3>,
     ) -> Acted {
         let stance = self.stance(seconds);
-        let (up, ahead) = self.stands(stance.faces, on, her);
+        let (up, ahead) = self.stands(seconds, stance.faces, on, her);
         let t = seconds as f32;
         // No two of them breathe or blink together.
         let own = index as f32 * 1.37;
@@ -766,6 +787,17 @@ mod tests {
         let gone = |a, b| acted(&one, a).feet.distance(acted(&one, b).feet);
         assert!(gone(1.95, 2.05) > 0.09, "{}", gone(1.95, 2.05));
         assert!(gone(0.0, 2.0) - 2.0 < 1e-4 && gone(2.0, 4.0) - 2.0 < 1e-4);
+    }
+
+    #[test]
+    fn one_that_falls_on_her_deck_goes_over_to_its_upright() {
+        let one = extra(r#", "upright": 1, "lies": [1, 0.5]"#);
+        let her = Mat4::from_rotation_z(0.6);
+        let up = |seconds| one.acted((0, 0), seconds, ((On::Her, her), (On::Her, her)), |_| None);
+        let deck = her.transform_vector3(Vec3::Y);
+        assert!(up(0.9).up.distance(Vec3::Y) < 1e-5);
+        assert!(up(1.25).up.dot(deck) > up(1.1).up.dot(deck));
+        assert!(up(1.5).up.distance(deck) < 1e-5);
     }
 
     #[test]

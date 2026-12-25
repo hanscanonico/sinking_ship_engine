@@ -38,8 +38,8 @@ pub enum Toward {
     Hand { of: usize, side: usize, off: Vec3 },
     /// Metres to that one's left, up and ahead of its breast's joint; of its own with none named.
     Breast { of: Option<usize>, off: Vec3 },
-    /// The same of its own mouth, as its head is held.
-    Mouth(Vec3),
+    /// The same of a mouth, as that head is held.
+    Mouth { of: Option<usize>, off: Vec3 },
 }
 
 /// Its own places a hand may go to, each with its turn from rest.
@@ -56,7 +56,13 @@ impl Toward {
         Some(match self {
             Toward::Own => (own.palm.at, own.breast.1),
             Toward::Point(at) => (at, Quat::IDENTITY),
-            Toward::Mouth(off) => (own.mouth.0 + own.mouth.1 * off, own.mouth.1),
+            Toward::Mouth { of, off } => {
+                let (at, turn) = match of {
+                    Some(of) => stood.get(of).map(|held| (held.mouth, held.looks))?,
+                    None => own.mouth,
+                };
+                (at + turn * off, turn)
+            }
             Toward::Hand { of, side, off } => {
                 let Palm { at, turn } = stood.get(of)?.palms[side];
                 let thumb = if side == 0 { -off.x } else { off.x };
@@ -272,7 +278,8 @@ mod tests {
             };
             let to_breast = Toward::Breast { of: None, off };
             let (at, _) = to_breast.place(own, &[]).expect("its own");
-            let (mouth, _) = Toward::Mouth(off).place(own, &[]).expect("its own");
+            let to_mouth = Toward::Mouth { of: None, off };
+            let (mouth, _) = to_mouth.place(own, &[]).expect("its own");
             assert!(mouth.distance(at + Vec3::Y) < 1e-6);
             at
         };
@@ -290,7 +297,8 @@ mod tests {
             }; 2],
             breast: (Vec3::Y, turn),
             head: Vec3::Y,
-            mouth: Vec3::Y,
+            mouth: Vec3::Y * 2.0,
+            looks: turn,
             breathes: Vec3::Z,
             up: Vec3::Y,
             ahead: Vec3::Z,
@@ -308,5 +316,8 @@ mod tests {
         let (at, _) = place(Toward::Breast { of: Some(0), off }).expect("stood");
         assert!(at.distance(Vec3::Y + off) < 1e-6);
         assert!(place(Toward::Breast { of: Some(1), off }).is_none());
+        let (at, _) = place(Toward::Mouth { of: Some(0), off }).expect("stood");
+        assert!(at.distance(Vec3::Y * 2.0 + off) < 1e-6);
+        assert!(place(Toward::Mouth { of: Some(1), off }).is_none());
     }
 }

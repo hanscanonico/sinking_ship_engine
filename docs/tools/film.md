@@ -29,9 +29,14 @@ know leaves the game without its film (`WARN no intro: …`), so run
   `key` 60 to 80° off the lens gives a face its form, one beside it flattens it; spray wants its
   light from the side or behind. Judge a light by its frames in a row. A lamp that does not
   `casts` shines through all in its way, a head of hair onto its forehead too.
-- People are lit by a `soft` too, a wide screen's light by the lens that falls on bodies alone (ADR
-  0448): its lux a share of 2.5·2^ev, 0.2 for a face to stay in the dark, 0.7 for one to read. A room of
-  white boards glows in every lamp: there make each a spot (`toward`, `spread`) on whom it is for.
+- People are drawn into the shadows of the film's own lamps (ADR 0499), so those shape a face: one 50 to
+  70° off the lens and over the eyes, a weaker one of another colour behind it for an edge. `shadows` 1024 for a
+  close-up. A room of white boards glows in every lamp: there make each a spot (`toward`, `spread`) on whom it is for.
+- They are lit by a `soft` too, a wide screen's light by the lens that falls on bodies alone (ADR 0448): its lux a
+  share of 2.5·2^ev, 0.05 to 0.25; over that a face goes flat. `seen` is that screen's own cd/m² in the wet of an
+  eye, 25 times 2.5·2^ev for white: with none their eyes are dead. Its `from` goes to the side the face looks to, or
+  the glint is not on the iris.
+- `bounce` in a look is the share of each lamp's light that comes back from all about it (ADR 0502).
 - `pace` is how many times the match's own the shot goes at, or that by its second, `[[0, 1.5], [6, 20]]`
   (ADR 0449): her extras, sounds and lamps go by the shot's seconds all the same. Over three times the
   match's nothing loose is in her, so such a shot may not look inside.
@@ -48,17 +53,18 @@ know leaves the game without its film (`WARN no intro: …`), so run
 - `steams` (m/s) sends the sea, her smoke and her flags by her, who stays where she is (ADR 0420).
   `cleared` strikes what is drawn of her with its middle in a box (ADR 0422): the way to have an
   armchair of hers out of a picture. The shot's own `piece` says which half `on: her` is once she parts.
-- An extra's hand holds by `grasps` (ADR 0431): `on` a point, `{"extra": n, "hand": "left", "off":
-  [thumb, fingers, palm]}`, `{"extra": n, "breast": [left, up, ahead]}`, its own `{"breast": …}` or
-  `{"mouth": …}`; `ways` are the way its fingers go and its palm looks, told as `on` is (for a point
-  in the shot's own axes, whichever way that one faces), `shape` a clip whose fingers
-  it has. A palm comes no further than 62 cm from its shoulder. A pointing arm is foreshortened to
-  nothing toward what stands behind it: put what it points at to a side of the head, and swing the
-  arm across the picture to end on it. `ways` with no `on` turns a hand where its clip has it, told in
-  its own breast's space, and with neither it lets go (ADR 0479). A clip of `film_acts.py` is played
-  `once`; `shivers` is 0 to 1; `holds` hands a thing over by `during`,
-  and with `drops`, the floor's height, lets it fall there when that ends. A bow held `to` the `bridge`
-  lies on the strings of the fiddle that extra has at the `chin`.
+- An extra's hand holds by `grasps` (ADR 0431): `on` a point, `{"extra": n, "hand": "left", "off": [thumb,
+  fingers, palm]}`, `{"extra": n, "breast": [left, up, ahead]}`, its own `{"breast": …}` or `{"mouth": …}`,
+  or another's, `{"extra": n, "mouth": …}` (ADR 0501), who then comes before it in the list; `ways` are the
+  way its fingers go and its palm looks, told as `on` is (for a point in the shot's own axes, whichever way
+  that one faces), `shape` a clip whose fingers it has. A palm comes no further than 62 cm from its
+  shoulder. A pointing arm is foreshortened to nothing toward what stands behind it: put what it points at
+  to a side of the head, and swing the arm across the picture to end on it. `ways` with no `on` turns a hand
+  where its clip has it, told in its own breast's space, and with neither it lets go (ADR 0479). A clip of
+  `film_acts.py` is played `once`; `shivers` is 0 to 1; `holds` hands a thing over by `during`, and with
+  `drops`, the floor's height, lets it fall there when that ends. A bow held `to` the `bridge` lies on the
+  strings of the fiddle that extra has at the `chin`.
+- `lies: [from, over]` has an extra that falls on her deck go over from the world's upright to hers.
 - An extra's walk that begins as its last one ends goes on from it without a stop; up a stair give it
   a `rate`, for a gait goes by the ground it covers. `soaked` is for a `person` with slicked hair and a
   `slender` woman's pompadour only: another keeps their dry hair (ADR 0421).
@@ -97,8 +103,11 @@ gives a rough one in seconds. A sea seen from far wants its foam torn finer than
 (ADR 0407). One water serves several shots by `then` (they go on with it) and `also` (they see it
 from its start); `streams` has it go by, `warms` runs it before its first frame, `calms` brings it
 level with the game's sea at the box's edge (ADR 0420). In the reel a torrent's `clouds`, 0 to 1, is the
-air and silt in it, so a floor is not seen through a flood. A game that is filming takes a packed water up
-as soon as it is written: do not pack while it does.
+air and silt in it, so a floor is not seen through a flood; `mist` is the share left of its finest spray
+(a far splash is steam at 1, water at 0.5) and `stirs` the slope of the ripples where it lies calm (0.25 in
+a hall still filling). White that reads as cotton far off is its froth and clots, not its mist: finer
+`froths_wide`, no `clots`, more `sprays` (ADR 0505). A game that is filming takes a packed water up as soon as
+it is written: do not pack while it does.
 
 ## Its people, things and sound
 

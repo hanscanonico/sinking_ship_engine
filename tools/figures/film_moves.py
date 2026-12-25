@@ -296,7 +296,7 @@ def cello(share):
 
 
 def wade(share):
-    """Through water to the thigh: each knee driven up in turn, the bent arms pumping over it."""
+    """Through water to the thigh: each knee driven up in turn, the arms out over it to stay upright."""
     step, raised = wave(share), wave(share, 1.0, 0.25)
     legs = []
     for side, out, way in (("l", 1.0, 1.0), ("r", -1.0, -1.0)):
@@ -307,7 +307,8 @@ def wade(share):
             ("aim", "foot_" + side, (out * 0.2, 1.0, -0.42 - 0.25 * lifted)),
         ]
     return (
-        *(("curl", side, 42.0, 0.0) for side in "lr"),
+        ("curl", "l", 26.0, 0.0),
+        ("curl", "r", 34.0, 0.0),
         ("hips", (0.035 * raised, 0.02, -0.07 - 0.025 * abs(step))),
         *legs,
         ("lean", "pelvis", 6.0),
@@ -322,17 +323,19 @@ def wade(share):
         (
             "hand",
             "l",
-            (0.22 + 0.03 * step, 0.27 - 0.19 * step, 1.20 - 0.09 * step),
-            (0.30, -0.55, -0.80),
-            (-0.18, 0.86, 0.46),
+            (0.32 + 0.05 * step, 0.24 - 0.17 * step, 1.09 - 0.05 * step),
+            (0.55, -0.55, -0.80),
+            (0.10, 0.93, 0.20),
         ),
         (
             "hand",
             "r",
-            (-0.22 + 0.03 * step, 0.27 + 0.19 * step, 1.20 + 0.09 * step),
-            (-0.30, -0.55, -0.80),
-            (0.18, 0.86, 0.46),
+            (-0.29 + 0.05 * step, 0.27 + 0.17 * step, 1.13 + 0.05 * step),
+            (-0.55, -0.55, -0.80),
+            (-0.05, 0.93, 0.28),
         ),
+        ("palm", "l", (-0.25, 0.10, -1.0)),
+        ("palm", "r", (0.35, 0.10, -1.0)),
     )
 
 

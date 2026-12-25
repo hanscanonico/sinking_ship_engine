@@ -1223,6 +1223,7 @@ fn lit(index: usize, lamp: &Lamp, (on, her): (On, Mat4), seconds: f64) -> Option
             },
             // Drawn anew each tick: whoever it lights moves.
             version: (seconds.max(0.0) * f64::from(Ticks::RATE)) as u64,
+            people: true,
         }),
         layers: LAYER_INSIDE | LAYER_OPEN_AIR,
         bounces: false,
@@ -1282,7 +1283,7 @@ mod tests {
                 for grasp in &extra.grasps {
                     let held = match grasp.on {
                         Some(Hold::Hand { extra, .. }) => Some(extra),
-                        Some(Hold::Breast { extra, .. }) => extra,
+                        Some(Hold::Breast { extra, .. } | Hold::Mouth { extra, .. }) => extra,
                         _ => None,
                     };
                     let stood = held.is_none_or(|extra| extra < index);

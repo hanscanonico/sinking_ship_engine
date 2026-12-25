@@ -149,10 +149,11 @@ impl Plan {
         };
         plan.push(Pass::Clusters, [2]);
         if t.faces > 0 {
-            let faces = prep.faces[..t.faces].iter();
+            let faces = prep.faces[..t.faces].iter().enumerate();
+            let people = |k: usize| prep.people.get(k).map_or(0, |all| 11 * all.len() as u32);
             plan.push(
                 Pass::Faces,
-                faces.map(|f| 8 + costs(f, 2, false).iter().sum::<u32>()),
+                faces.map(|(k, f)| 8 + people(k) + costs(f, 2, false).iter().sum::<u32>()),
             );
         }
         for (c, batches) in prep.shadow.iter().enumerate().take(t.cascades) {
@@ -466,6 +467,25 @@ impl Renderer {
             let batches = &prep.faces[k];
             commands += self.draw_batches(&mut pass, &mut bound, batches, false);
             stats.draw_calls += batches.len() as u32;
+            let people = prep.people.get(k).filter(|all| !all.is_empty());
+            let Some(people) = people else {
+                continue;
+            };
+            pass.set_pipeline(&self.skin.lamp_shadow);
+            pass.set_bind_group(1, &self.skin.palette_group, &[]);
+            for one in people {
+                let Some(m) = self.skin.mesh(one.mesh) else {
+                    continue;
+                };
+                bound.mesh(&mut pass, m);
+                pass.draw_indexed(
+                    m.first_index..m.first_index + m.index_count,
+                    0,
+                    one.instance..one.instance + 1,
+                );
+                stats.draw_calls += 1;
+                commands += 1;
+            }
         }
         commands
     }
@@ -993,6 +1013,7 @@ mod tests {
             shadow: (0..4).map(|_| (0..main).map(batch).collect()).collect(),
             faces: Vec::new(),
             skin: Vec::new(),
+            people: Vec::new(),
             clear: (0..clear).map(batch).collect(),
             refracts: false,
             fringed: false,

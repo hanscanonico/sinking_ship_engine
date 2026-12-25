@@ -88,6 +88,17 @@ fn soft_light(i: VsOut, way: vec3<f32>) -> vec3<f32> {
     return g.soft.rgb * mix(g.soft.w, 1.0, 0.5 + 0.5 * dot(way, g.soft_to.xyz));
 }
 
+// The cosines between which its edge fades in the wet of an eye.
+const SOFT_SEEN: vec2<f32> = vec2<f32>(0.955, 0.985);
+
+// The glint of life in an eye: the screen itself in its cornea, small, bright and the light's hue.
+fn soft_in_eye(i: VsOut, way: vec3<f32>) -> vec3<f32> {
+    if (i.wet.z > -0.5 || shade.kind != SHADE_EYE) { return vec3<f32>(0.0); }
+    let hue = g.soft.rgb / max(max(g.soft.r, max(g.soft.g, g.soft.b)), 1e-6);
+    let near = smoothstep(SOFT_SEEN.x, SOFT_SEEN.y, dot(way, g.soft_to.xyz));
+    return hue * (g.soft_to.w * near * EYE_CORNEA_ROUGH / shade.lobe_a);
+}
+
 // Her own wetness and what the water inside her left, where it ran (ADR 0159).
 fn soaked_by_all(i: VsOut, front: bool, live: bool) -> Soaked {
     var all = Soaked(0.0, 0.0, 0.0, 0.0, 0.0);
@@ -379,7 +390,7 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     env = mix(env, glass.rgb, glass.a);
     scr.ssr *= 1.0 - glass.a;
     let spec = shade_env(env_brdf(f0, rough, nv) * (horizon * horizon * aired), nv, albedo);
-    env += soft_light(i, r) / PI;
+    env += soft_light(i, r) / PI + soft_in_eye(i, r);
     col += indirect_light(scr, i.world, n, v, albedo, diffuse_col, env, spec, rough, inside, sky, ao, vec4<f32>(room.irr, room.w), soft_light(i, n));
     var glow = mat.emissive.rgb;
     if (window) { glow *= window_lit(v, geo, t, i.uv, fwidth(i.uv)); }

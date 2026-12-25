@@ -112,7 +112,7 @@ fn baked_figures_match_load_figure() {
     let cache = scratch("figures_round_trip");
     let report = bake_all(&glbs, &cache, RGBA8).unwrap();
     for m in &report.models {
-        assert!(m.figure.joints > 0 && m.figure.clips == 71, "{m:?}");
+        assert!(m.figure.joints > 0 && m.figure.clips == 76, "{m:?}");
         assert!(m.figure.morph_targets >= FACES.len(), "{m:?}");
     }
     let lib = load_figures(&glbs, &cache).unwrap();

@@ -122,14 +122,14 @@ def belly(x, down):
     return laid(colour, srgb(9, 6, 5), 1 - smooth(-0.0004, 0.0003, cut))
 
 
-def maple(along, across):
+def maple(along, across, flamed=0.8):
     """Flamed: bands of light across its grain, wandering."""
     lean = along + 0.16 * across + 0.006 * (noise(along / 0.03, across / 0.02) - 0.5)
     flame = 0.5 + 0.5 * np.sin(lean / 0.0088 * TAU + 3.0 * noise(along / 0.05 + 5, across / 0.03))
     flame = flame * (0.35 + 0.65 * noise(along / 0.045 + 21, across / 0.035 + 7))
     pores = noise(along / 0.0050, across / 0.00055)
     colour = laid(
-        np.broadcast_to(srgb(148, 70, 24), (*along.shape, 3)), srgb(206, 124, 52), flame * 0.8
+        np.broadcast_to(srgb(148, 70, 24), (*along.shape, 3)), srgb(206, 124, 52), flame * flamed
     )
     return colour * (0.93 + 0.12 * pores)[..., None]
 
@@ -148,7 +148,8 @@ def main():
     fine = SIZE * FINER
     at = (np.arange(fine) + 0.5) / fine * fiddle.PICTURE
     u, v = np.meshgrid(at, at)
-    picture = maple(u, v) * 0.88
+    # Flamed as its back is, a rib bent round looks pleated.
+    picture = maple(u, v, 0.22) * 0.9
     # A neck is worn pale by the hand.
     held = smooth(fiddle.NECK - 0.012, fiddle.NECK, v)
     picture = laid(picture, picture * 1.15 + 0.03, held * 0.5)

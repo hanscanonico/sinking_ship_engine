@@ -58,6 +58,8 @@ const HAIR_STRAND_SHIFT: f32 = 0.35;
 const HAIR_ROOT_DARK: f32 = 0.35;
 const HAIR_ENV_ROUGH: f32 = 0.55;
 const HAIR_F0: f32 = 0.046;
+// Of the sky's gloss, what a strand of no tone takes, and what its tone's square adds to that.
+const HAIR_ENV_TONES: vec2<f32> = vec2<f32>(0.25, 2.4);
 const HAIR_DITHER: f32 = 0.2;
 // Soaked: times its white highlight's light, times how narrow both are, and its sky's roughness.
 const HAIR_WET_SHINES: f32 = 2.0;
@@ -393,14 +395,15 @@ fn sheen_colour(albedo: vec3<f32>, nv: f32) -> vec3<f32> {
     return shade.p.y * kept * stands * mix(vec3<f32>(1.0), hue, shade.p.w);
 }
 
-// Of a fold's lean, what a light along the cloth finds, and the cosine from which one finds it all.
-const FOLDS_GRAZED: vec2<f32> = vec2<f32>(0.38, 0.75);
+// Of what plain cloth takes of a light, the most a fold loses; the least cosine that is told by.
+const FOLDS_LOSE: vec2<f32> = vec2<f32>(0.70, 0.15);
 
-// Lit from low aside, a fold is lit by the next one too: its far side is no black hole.
+// A fold is lit by the next one too, and through itself: its far side is no black hole.
 fn shade_folds(n: vec3<f32>, geo: vec3<f32>, l: vec3<f32>) -> vec3<f32> {
     if (shade.kind != SHADE_CLOTH) { return n; }
-    let found = mix(FOLDS_GRAZED.x, 1.0, smoothstep(0.0, FOLDS_GRAZED.y, dot(geo, l)));
-    return normalize(mix(geo, n, found));
+    let faces = dot(geo, l);
+    let lost = max(faces - dot(n, l), 0.0) / (max(faces, FOLDS_LOSE.y) * FOLDS_LOSE.x);
+    return normalize(mix(geo, n, inverseSqrt(1.0 + lost * lost)));
 }
 
 // BRDF times cosine for unit irradiance along `l`; `standard` the standard model's, kept for it.
@@ -478,6 +481,9 @@ fn shade_env(spec: vec3<f32>, nv: f32, albedo: vec3<f32>) -> vec3<f32> {
     if (shade.kind == SHADE_CLOTH) {
         let sheen_rough = max(shade.p.z, 0.02);
         return spec * cloth_gloss() + sheen_colour(albedo, nv) * sheen_albedo(nv, sheen_rough);
+    }
+    if (shade.kind == SHADE_HAIR) {
+        return spec * (HAIR_ENV_TONES.x + HAIR_ENV_TONES.y * shade.strand_tone * shade.strand_tone);
     }
     return spec;
 }

@@ -289,11 +289,6 @@ def torrent(seconds, seed=1):
     )
 
 
-def under_water(seconds):
-    """What a drowned ear hears: her air going up past it."""
-    return runs(411761, seconds, at=1, apart=7, pitch=0.6, high=1500)
-
-
 def rumble(seconds, high=200):
     """Weight that is felt more than heard."""
     return runs(430977, seconds, at=0.6, apart=0.8, pitch=0.5, high=high)
@@ -755,14 +750,14 @@ def staircase():
     below = ((0, -90), (rests - 0.01, -90), (calm, -15), (t.long, -18), (t.all, -50))
     t.bed(band_of(torrent(t.all, 4), 1300), *below)
     people(t, 14, 7, *((at, db - 9) for at, db in below), high=1800, cries=-8)
-    # He gets his breath, and the sea he has swallowed up; she holds on to him.
+    # He coughs up the sea he has swallowed till she has his face up; then no more than their breath.
     for at, x, db, pan in (
-        (0.10, take(344415, 0.12, 0.42, pitch=0.86, high=7000), -9, 0.12),
-        (0.52, take(399624, 1.02, 0.80, pitch=0.93, low=110, high=7000, fall=0.15), -4, 0.12),
-        (1.22, take(399627, 1.32, 0.42, pitch=0.9, low=110, high=6500, fall=0.15), -8, 0.12),
-        (1.02, sobs(6.6, 0.7), -15, -0.18),
-        (1.72, take(318078, 0.42, 0.52, high=7000, fall=0.12), -11, -0.15),
-        (2.25, of_ours("body/in_2", 0.95), -14, 0.1),
+        (-0.28, take(399624, 1.02, 0.80, pitch=0.93, low=110, high=7000, fall=0.15), -5, 0.12),
+        (0.42, take(344415, 0.12, 0.42, pitch=0.86, high=7000), -9, 0.12),
+        (0.80, sobs(6.6, 0.7), -15, -0.18),
+        (1.50, of_ours("body/out_1", 1.12), -17, -0.05),
+        (1.86, take(318078, 0.42, 0.52, high=7000, fall=0.12), -11, -0.15),
+        (2.10, of_ours("body/in_2", 0.95), -13, 0.1),
         (2.62, of_ours("body/out_2", 0.95), -14, 0.1),
     ):
         t.put(rests + at, wet(x, 0.9, -12, seed=9), db, pan)
@@ -772,37 +767,10 @@ def staircase():
         (1.5, 166317, -19, 0.1),
     ):
         t.put(rests + at, wet(take(name, 0.24, 0.3, pitch=0.9), 1.2, -8, seed=3), db, pan)
-    groans(t, rests + 0.9, 2, -19, 0.15, pitch=0.85, back=-6)
-    # The white light through the dome: a rocket over her, heard after it is seen.
-    light = min(lamp["lit"][0] for lamp in SHOTS["held"]["lamps"] if "lit" in lamp)
-    bursts_aloft(t, rests + light + 0.20, 0.64, -19, 0.1, 150)
-    return t.done()
-
-
-def drowned():
-    """Under, till her lamps go, and then not that."""
-    t = Track("drowned", 0.5)
-    black = dips("drowned")[-1][0]
-    ends = ((0, 0), (black - 0.02, 0), (black + 0.10, -80))
-    t.bed(under_water(t.all), *ends)
-    for at, i, db, pan in ((0.25, 1, -16, -0.3), (1.9, 5, -15, 0.25)):
-        steel = wet(band(groan(i), high=700), 3.0, 0, dark=700, seed=i)
-        t.put(at, steel[: int((black - at) * RATE)], db, pan)
-    # What floats in there with it, against the deckhead and the panels.
-    for at, i, pitch, db, pan in (
-        (0.95, 0, 0.5, -15, 0.2),
-        (1.55, 1, 0.42, -17, -0.35),
-        (2.6, 0, 0.45, -16, 0.1),
-    ):
-        t.put(
-            at,
-            wet(band(struck(100400, i, 0.7, pitch=pitch), high=520), 1.6, -5, dark=500, seed=i),
-            db,
-            pan,
-        )
-    falters(t, "drowned", -14, high=1100)
-    t.out[int((black + 0.1) * RATE) :] = 0
-    t.put(black, wet(thump(34, 0.5, 1.3), 0.5, -12, dark=300), -11)
+    # Her frames give over their heads, a rocket bursts, and they look up; then her lamps go out.
+    groans(t, rests + 1.62, 2, -12, 0.15, pitch=0.8, back=-5)
+    bursts_aloft(t, rests + 1.84, 0.64, -17, 0.1, 150)
+    falters(t, "held", -15, after=rests)
     return t.done()
 
 
@@ -884,6 +852,28 @@ def pays_out(track, *when):
         squeals = take(386172, 0.05, 0.9, pitch=0.46 + 0.05 * (n % 3), high=3600, fall=0.3)
         track.put(at, wet(squeals, 0.8, -12, seed=n), db, pan)
         track.put(at + 0.12, wet(band(creak(n), 150), 0.7, -12, seed=n), db + 1, -pan)
+
+
+def barred():
+    """An officer's arm across him: her hand is drawn out of his, and she is over the side."""
+    t = Track("barred", 0.5)
+    people(t, 14, 24, (0, -11), (3.4, -9), high=3200, cries=-11)
+    night(t, (0, -22), (3.4, -19), at=5)
+    # Caught against that arm; then their sleeves, as they are drawn apart.
+    cloth = take(396429, 0.05, 1.1, pitch=0.8, low=140, rise=0.02, fall=0.4)
+    t.put(0.0, wet(layered(thud(2) * 0.5, cloth), 0.6, -14, seed=1), -12, 0.15)
+    drawn = take(396429, 0.3, 1.6, pitch=1.1, low=300, high=6000, rise=0.5, fall=0.5)
+    t.put(1.0, wet(drawn, 0.6, -14, seed=2), -17, -0.1)
+    for i, (at, db, pan) in enumerate(((0.3, -19, -0.2), (0.85, -18, -0.3), (1.6, -20, -0.45))):
+        foot = of_ours(f"steps/wood_{(3 * i) % 8}", 0.9)
+        t.put(at, wet(foot, 0.7, -12, seed=i), db, pan)
+    t.put(0.15, wet(of_ours("body/out_2", 0.92), 0.5, -14, seed=4), -15, 0.2)
+    t.put(1.55, sobs(3.1, 1.6), -14, -0.35)
+    t.put(2.45, wet(of_ours("body/in_2", 0.95), 0.5, -14, seed=5), -16, 0.2)
+    pays_out(t, (0.5, -21, -0.6), (2.7, -17, -0.55))
+    t.put(1.2, wet(away(cry(5, pitch=0.95), 40), 1.8, -6, dark=2800, seed=6), -17, 0.6)
+    groans(t, 2.0, 3, -19, 0.1, pitch=0.8)
+    return t.done()
 
 
 def parting():
@@ -997,38 +987,6 @@ def falls():
     return t.done()
 
 
-def far():
-    """A length and a half away: her lamps falter, her back goes, and her stern begins to fall."""
-    t = Track("far", 0.35)
-    goes, ends = parts("far"), t.long
-    night(t, (0, -16), (ends, -18))
-    strains = ((0, -30), (goes - 0.2, -17), (goes, -4), (ends, -2))
-    t.bed(away(rends(t.all, 2), 90), *strains)
-    t.bed(rumble(t.all), (0, -22), (goes - 0.1, -13), (goes + 0.1, -2), (ends, -3))
-    groans(t, -0.3, 2, -13, -0.1, pitch=0.7, metres=70, rings=4.0, back=-4)
-    groans(t, 0.9, 5, -10, 0.15, pitch=0.6, metres=60, rings=4.0, back=-4)
-    for after, name, first, long, pitch, high, db, pan in (
-        (0.0, 353928, 0.33, 4.0, 0.62, 3600, -2, -0.2),
-        (0.02, 198496, 5.95, 4.0, 0.8, 2400, -6, -0.1),
-        (0.05, 218821, 0.1, 2.4, 0.33, 2400, -4, -0.2),
-        (0.8, 402465, 0.4, 3.0, 0.4, 3000, -8, 0.1),
-        (1.1, 104003, 0.1, 2.0, 0.42, 3000, -7, 0.2),
-        (1.5, 340583, 0.0, 1.6, 0.4, 3000, -8, -0.1),
-        (2.3, 376799, 0.2, 2.4, 0.45, 2600, -9, 0.1),
-        (3.0, 353928, 0.33, 3.0, 0.40, 2200, -8, -0.1),
-    ):
-        x = take(name, first, long, pitch=pitch, low=30, high=high, rise=0.004, fall=1.4)
-        t.put(goes + after, wet(x, 3.5, -8, dark=1300, seed=int(after * 100)), db, pan)
-    t.put(goes, thump(33, 2.4, 1.4), -5)
-    # The sea begins to stir beside her: the next to be heard of it is all of it.
-    rises = ((0, -80), (goes + 1.6, -60), (goes + 2.0, -26), (ends, -15))
-    t.bed(away(torrent(t.all, 8), 80), *rises)
-    people(t, 26, 14, (0, -24), (goes, -23), (goes + 0.9, -10), (ends, -8), high=2200, cries=-3)
-    arcs_heard(t, "far", -13, high=3600, pan=-0.2, rings=2.5)
-    falters(t, "far", -22, high=2200, pan=0.1)
-    return t.done()
-
-
 def splits():
     """Her deck opens under those on it: planks, plates and arcs, and her lounge going down the gap."""
     t = Track("splits", 0.3)
@@ -1085,6 +1043,41 @@ def splits():
     return t.done()
 
 
+def hinges():
+    """Two hundred metres off, from a boat: her back gives way, and her stern comes down on the sea."""
+    t = Track("hinges", 0.5)
+    ends = t.long
+    first, second = (sparks["from"] for sparks in t.shot["sparks"])
+    night(t, (0, -14), (ends, -17), at=7)
+    tears = ((0, -14), (first - 0.1, -9), (first + 0.05, -2), (2.4, -4), (ends, -6))
+    t.bed(away(rends(t.all, 2), 110), *tears)
+    t.bed(rumble(t.all), (0, -16), (first - 0.1, -9), (first + 0.1, -2), (ends, -3))
+    groans(t, -0.4, 2, -11, -0.1, pitch=0.7, metres=70, rings=4.0, back=-4)
+    groans(t, 1.5, 5, -9, 0.15, pitch=0.55, metres=60, rings=4.0, back=-4)
+    for at, name, begins, long, pitch, high, db, pan in (
+        (first, 353928, 0.33, 4.0, 0.62, 3600, -2, -0.2),
+        (first + 0.02, 198496, 5.95, 4.0, 0.8, 2400, -6, -0.1),
+        (first + 0.05, 218821, 0.1, 2.4, 0.33, 2400, -4, -0.2),
+        (first + 0.8, 402465, 0.4, 3.0, 0.4, 3000, -8, 0.1),
+        (first + 1.2, 104003, 0.1, 2.0, 0.42, 3000, -7, 0.2),
+        (second, 353928, 0.33, 3.0, 0.48, 2800, -4, -0.1),
+        (second + 0.1, 340583, 0.0, 1.6, 0.4, 3000, -8, -0.1),
+        (second + 0.6, 376799, 0.2, 2.4, 0.45, 2600, -7, 0.1),
+    ):
+        x = take(name, begins, long, pitch=pitch, low=30, high=high, rise=0.004, fall=1.4)
+        t.put(at, wet(x, 3.5, -8, dark=1300, seed=int(at * 100)), db, pan)
+    t.put(first, thump(33, 2.4, 1.4), -5)
+    # The sea gives under her, all along her side.
+    t.bed(away(torrent(t.all, 8), 90), (0, -50), (1.6, -30), (second, -14), (3.4, -7), (ends, -5))
+    people(t, 26, 14, (0, -19), (first + 0.4, -10), (ends, -8), high=2200, cries=-3)
+    arcs_heard(t, "hinges", -13, high=3600, pan=-0.2, rings=2.5)
+    falters(t, "hinges", -22, high=2200, pan=0.1)
+    # In the boat a breath is drawn, and one of them is on her feet.
+    t.put(first + 0.45, wet(of_ours("body/in_2", 1.15), 0.3, -18, seed=1), -16, 0.1)
+    t.put(first + 0.8, wet(band(creak(2), 170), 0.5, -12, seed=2), -14, 0.15)
+    return t.done()
+
+
 def crashes():
     """Her stern comes down into the sea: its weight, the water it throws, and then the dark."""
     t = Track("crashes", 0.8)
@@ -1096,7 +1089,7 @@ def crashes():
     weight = ((0, -13), (strikes - 1.2, -8), (strikes - 0.15, -4), (strikes + 0.05, 4), (dies, 0))
     weight += ((ends - 1.2, -8), (ends, -7))
     t.bed(rumble(t.all), *weight)
-    sea = ((0, -28), (0.8, -20), (strikes - 1.2, -11), (strikes, 0), (strikes + 0.6, 4), (dies, 1))
+    sea = ((0, -16), (strikes - 1.0, -11), (strikes, 0), (strikes + 0.6, 4), (dies, 1))
     sea += ((ends, -8),)
     t.bed(torrent(t.all, 11), *sea)
     groans(t, -0.5, 5, -6, 0.0, pitch=0.5, metres=20, rings=3.5, back=-6)
@@ -1115,7 +1108,7 @@ def crashes():
         (strikes + 0.62, 398038, 0.0, 1.4, 0.25, -5, 0.0),
     ):
         x = take(name, first, long, pitch=pitch, low=30, high=5200, rise=0.004, fall=1.4)
-        t.put(at, wet(x, 3.4, -7, dark=1700, seed=int(at * 100)), db, pan)
+        t.put(at, wet(x, 3.4, -7, dark=1700, seed=int(abs(at) * 100)), db, pan)
     t.put(strikes, thump(28, 2.8, 1.6), -2)
     t.put(strikes + 0.55, thump(33, 1.8, 1.3), -7)
     # What went up comes down again, all about the lens.
@@ -1312,15 +1305,15 @@ TRACKS = {
     "boilers": boilers,
     "corridor": corridor,
     "staircase": staircase,
-    "drowned": drowned,
     "rocket": rocket,
     "rail": rail,
+    "barred": barred,
     "parting": parting,
     "left": left,
     "band": band_plays,
     "falls": falls,
-    "far": far,
     "splits": splits,
+    "hinges": hinges,
     "crashes": crashes,
     "stern": stern,
     "rears": rears,
@@ -1351,15 +1344,15 @@ LOUD = {
     "boilers": -15,
     "corridor": -14,
     "staircase": -14,
-    "drowned": -21,
     "rocket": -25,
     "rail": -24,
+    "barred": -24,
     "parting": -26,
     "left": -28,
     "band": -30,
     "falls": -15,
-    "far": -15,
     "splits": -14,
+    "hinges": -15,
     "crashes": -13.5,
     "stern": -16,
     "rears": -15,

@@ -1,6 +1,6 @@
 # 0481 — A film's lamp casts as fine a shadow as its shot asks
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0502
 
 Summary: a look's `shadows` says how many texels a side of a lamp's shadow face has (256 where untold and in every match, 512 or 1024; `Renderer::set_light_shadow_size`, `lights.rs`'s `Tiles`), its edge then as soft as the lamp's `globe` is wide; a contact shadow falls on cloth and hair only as far as they face their lamp (`CONTACT_FACES`), a painted fold leans less in a grazing light (`shade_folds`), soaked hair glints by the strand (`HAIR_WET_GLINTS`), and a card of smoke, mist or dust thins before what stands behind it (`thinned` in `sprites.wgsl`); a film's spray, steam and smoke shine of no day but the share its shot tells (`day`, none where untold), and no model is loaded with a tangent of no length (`tangent_along`)
 

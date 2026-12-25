@@ -8,8 +8,10 @@ struct LocalLightU {
     pos_range: vec4<f32>,   // world position, range (m)
     color: vec4<f32>,       // linear rgb x candela, w = kind (0 point, 1 spot)
     dir: vec4<f32>,         // spot axis (world), w = cos outer angle
-    params: vec4<f32>,      // x cos inner angle, y source radius (m), z shadow slot (-1), w layers
+    params: vec4<f32>,      // x cos inner angle, y source radius (m), z shadow slot (-1), w layers, HOLDS_PEOPLE
 };
+// People are drawn into its shadow: their limbs shade none of it over again (`lights.rs`).
+const HOLDS_PEOPLE: u32 = 32768u;
 struct ShadowSlotU {
     rot0: vec4<f32>,        // world -> light frame rotation rows, w of rot0 = near
     rot1: vec4<f32>,        // w = far (the light's range)
@@ -316,8 +318,11 @@ fn local_light_radiance(
         let nl = dot(shade_folds(n, geo_n, l), l);
         let src = li.params.y;
         let wide = src >= WIDE_SOURCE && li.params.z < 0.0;
-        if (nl <= shade_reach() && !wide) { continue; }
+        let bounce = g.fill.w;
+        if (nl <= shade_reach() && !wide && bounce <= 0.0) { continue; }
         var atten = lamp_reaches(li, l, d2);
+        col += diffuse_col / PI * li.color.rgb * (atten * bounce);
+        if (nl <= shade_reach() && !wide) { continue; }
         if (wide) {
             col += diffuse_col / PI * max(wide_cosine(nl, src, d2) - max(nl, 0.0), 0.0) * li.color.rgb * atten;
             if (nl <= shade_reach()) { continue; }
@@ -332,7 +337,7 @@ fn local_light_radiance(
             let texel = 2.0 * dist * s.rot2.w / (1.0 / lgrid.tile.z / lgrid.depth.w);
             let p = shade_shadow_from(world, geo_n, l)
                 + shade_shadow_normal(geo_n, l) * texel * (1.5 + POINT_PCF_TEXELS * 0.5);
-            if (near != 0u && dist < LAMP_FADES.y) {
+            if (near != 0u && dist < LAMP_FADES.y && (u32(li.params.w) & HOLDS_PEOPLE) == 0u) {
                 let seen = past_bodies(near, world, l, dist, src);
                 atten *= mix(seen, 1.0, smoothstep(LAMP_FADES.x, LAMP_FADES.y, dist));
                 if (atten <= 0.0) { continue; }

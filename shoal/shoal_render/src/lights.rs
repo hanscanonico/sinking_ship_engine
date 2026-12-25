@@ -39,7 +39,12 @@ pub struct LightShadow {
     pub frame: Quat,
     /// Bump when what is around the light changes in its frame; the shadow is redrawn.
     pub version: u64,
+    /// Skinned figures are drawn into it, not told by their round limbs: bump `version` as they move.
+    pub people: bool,
 }
+
+/// Beside a light's `LAYER_*` bits: people are in its shadow (`lights.wgsl` reads it).
+const HOLDS_PEOPLE: u32 = 1 << 15;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LocalLight {
@@ -241,6 +246,7 @@ pub(crate) struct FaceJob {
     pub view_proj: Mat4,
     pub light_pos: Vec3,
     pub range: f32,
+    pub people: bool,
 }
 
 pub(crate) struct LightFrame {
@@ -615,6 +621,7 @@ impl LightsGpu {
                         view_proj: face_matrix(self.tiles, l.position, sh.frame, face, l.range),
                         light_pos: l.position,
                         range: l.range,
+                        people: sh.people,
                     });
                 }
             }
@@ -648,6 +655,7 @@ impl LightsGpu {
                     rot2: [r2.x, r2.y, r2.z, self.tiles.tan()],
                 };
             }
+            let held = slot.is_some() && l.shadow.is_some_and(|sh| sh.people);
             let (kind, dir_w, inner) = match l.kind {
                 LightKind::Point => (0.0, -2.0, 1.0),
                 LightKind::Spot {
@@ -663,7 +671,7 @@ impl LightsGpu {
                     inner,
                     l.radius,
                     slot.map(|s| s as f32).unwrap_or(-1.0),
-                    l.layers as f32,
+                    (l.layers | if held { HOLDS_PEOPLE } else { 0 }) as f32,
                 ],
             });
             spheres.push(view.transform_point3(l.position).extend(l.range));
@@ -827,6 +835,7 @@ mod tests {
             shadow: shadowed.then_some(LightShadow {
                 frame: Quat::IDENTITY,
                 version: 1,
+                people: false,
             }),
             layers: 1,
             bounces: true,

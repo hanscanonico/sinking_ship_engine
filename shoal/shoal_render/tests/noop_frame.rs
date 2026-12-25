@@ -248,7 +248,11 @@ fn simulated_water_is_laid_in_depth_before_it_is_shaded() {
             ..Default::default()
         })
     };
-    let (still, torrent) = (water(Flow::Still), water(Flow::Torrent { grows: 1.0 }));
+    let simulated = Flow::Torrent {
+        grows: 1.0,
+        stirs: 0.0,
+    };
+    let (still, torrent) = (water(Flow::Still), water(simulated));
     let (cam, light) = (Camera::default(), Lighting::from_sun_elevation(30.0, 200.0));
     let mut draws = |material: MaterialHandle, jobs: usize, spray: bool| {
         r.record_jobs = jobs;
@@ -315,6 +319,7 @@ fn the_gpu_is_timed_round_every_pass_or_not_at_all() {
             shadow: Some(LightShadow {
                 frame: glam::Quat::IDENTITY,
                 version: 0,
+                people: true,
             }),
             layers: LAYER_OPEN_AIR,
             bounces: true,
@@ -627,6 +632,7 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
             shadow: Some(LightShadow {
                 frame: glam::Quat::IDENTITY,
                 version: 0,
+                people: false,
             }),
             layers: LAYER_INSIDE,
             bounces: true,
@@ -1137,6 +1143,7 @@ fn a_mirror_before_the_eye_is_drawn_a_picture_a_frame() {
         shadow: Some(LightShadow {
             frame: glam::Quat::IDENTITY,
             version: 0,
+            people: false,
         }),
         layers: LAYER_OPEN_AIR,
         bounces: true,

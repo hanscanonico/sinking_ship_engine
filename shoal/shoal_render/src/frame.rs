@@ -214,12 +214,12 @@ impl Renderer {
                 light.fog_base_height,
                 light.fog_max_opacity,
             ],
-            fill: light.fill.extend(0.0).into(),
+            fill: light.fill.extend(light.bounce).into(),
             soft: (light.soft)
                 .map_or(Vec4::ZERO, |soft| soft.color.extend(soft.round))
                 .into(),
             soft_to: (light.soft)
-                .map_or(Vec4::ZERO, |soft| soft.toward.extend(0.0))
+                .map_or(Vec4::ZERO, |soft| soft.toward.extend(soft.seen))
                 .into(),
             cascade_vp,
             cascade_splits: setup.splits,

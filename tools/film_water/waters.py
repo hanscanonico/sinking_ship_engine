@@ -1,17 +1,20 @@
 """The film's great waters as flip.py runs them, in metres and seconds from each one's start.
 
-`shot` is the one it is seen in and `starts` that shot's second its own first frame is, `then` those
-cut to after it, told the same, and `also` others it is seen in at the same seconds; `level` its still
-water's; `whitens` the least foam where it runs. One is told in her own space, or if it is a `sea` in
-the sea's: open on every side but its top to a still one, with what of hers `moves` through it as
-paths.json has them. A sea that `streams` goes by what stands in it, and is run some seconds before
-its first frame that it `warms`.
+`shot` is the one it is seen in and `starts` that shot's second its own first frame is, `then`
+those cut to after it, told the same, and `also` others it is seen in at the same seconds; `level`
+its still water's; `whitens` the least foam where it runs, `rests` the m/s at which its foam has
+sunk and from which it is whole. One is told in her own space, or if it is a `sea` in the sea's:
+open on every side but its top to a still one, with what of hers `moves` through it as paths.json
+has them. A sea that `streams` goes by what stands in it, and is run some seconds before its first
+frame that it `warms`; what `came` moves before its shot's first second as it does from then on.
 """
 
 D_DECK, C_DECK, TANK_TOP = -3.1875, 0.0, -18.1875
 CORRIDOR = (5.4675, 6.9075)
 # The way out of it on its starboard side: from and to along her, and how far in it is told.
 PASSAGE, PASSED = (54.78, 55.91), 9.9
+# A mouth that is shut while its water warms.
+FROM_THE_FIRST = [(-9, False), (0.0, True)]
 
 
 def across(x, low, high, deep, side):
@@ -91,6 +94,9 @@ WATERS = {
         starts=1.0,
         level=D_DECK + 0.9,
         waded=True,
+        # Two abreast, as wide as they are, they push the water before them like a piston.
+        girth=0.10,
+        warms=1.0,
         within=((45.0, D_DECK, CORRIDOR[0]), (73.6, -0.2, PASSED)),
         seconds=3.0,
         cell=0.035,
@@ -113,18 +119,21 @@ WATERS = {
         + [((x, -0.34, CORRIDOR[0]), (x + 0.12, -0.2, CORRIDOR[1])) for x in range(45, 73)]
         + [across(x, D_DECK, -0.2, 0.06, 0) for x in (48.5, 50.1, 53.2, 56.4, 59.4, 68.1)]
         + [across(x, D_DECK, -0.2, 0.06, 1) for x in (46.4, 47.5, 54.7, 55.9, 63.1, 64.3)],
-        pools=[dict(box=((45.0, D_DECK, CORRIDOR[0]), (71.6, D_DECK + 0.9, PASSED)))],
+        pools=[dict(box=((45.0, D_DECK, CORRIDOR[0]), (73.6, D_DECK + 0.9, PASSED)))],
         mouths=[
             dict(
+                open=FROM_THE_FIRST,
                 box=((71.6, D_DECK, CORRIDOR[0]), (73.6, D_DECK + 1.2, CORRIDOR[1])),
                 goes=(-2.8, 0.0, 0.0),
             ),
             # Harder down one wall than the other: a front square across it is a piston's.
             dict(
+                open=FROM_THE_FIRST,
                 box=((71.6, D_DECK + 1.2, CORRIDOR[0]), (73.6, D_DECK + 2.5, 6.12)),
                 goes=(-5.6, 0.0, 0.3),
             ),
             dict(
+                open=FROM_THE_FIRST,
                 box=((71.6, D_DECK + 1.2, 6.12), (73.6, D_DECK + 1.9, CORRIDOR[1])),
                 goes=(-3.7, 0.0, 0.0),
             ),
@@ -221,11 +230,11 @@ WATERS = {
         stands=(0.35, 0.9),
         lies=(0.08, 0.35),
         drops_most=220,
-        froths=420,
+        froths=1100,
         froths_dense=40000,
-        froths_wide=0.4,
-        sprays=(60.0, 500),
-        clots=(10.0, 160),
+        froths_wide=0.10,
+        sprays=(260.0, 2600),
+        clots=(0.0, 0),
     ),
     # Her foremost funnel into the sea, its deck under it already awash.
     "funnel": dict(
@@ -253,16 +262,48 @@ WATERS = {
         grows=6.0,
         told_to=30.0,
         drops_most=350,
-        froths=300,
-        froths_dense=400,
-        froths_wide=1.1,
-        sprays=(10.0, 300),
-        clots=(5.0, 150),
+        froths=900,
+        froths_dense=64000,
+        froths_wide=0.2,
+        sprays=(200.0, 3500),
+        clots=(0.0, 0),
+    ),
+    # Her side as she parts: the stern half settles in the sea, that comes in at the wedge between.
+    "hinge": dict(
+        shot="hinges",
+        starts=-1.5,
+        came=True,
+        sea=True,
+        moves=("fore", "after"),
+        within=((-98.0, -10.0, -36.0), (16.0, 14.0, 20.0)),
+        seconds=6.1,
+        cell=0.36,
+        most=15e6,
+        pools=[dict(box=((-98.0, -10.0, -36.0), (16.0, 0.0, 20.0)))],
+        fastest=25.0,
+        torn=(0.6, 3.0),
+        quick=(0.8, 3.2),
+        rests=(0.8, 2.6),
+        beats=5.0,
+        halves=5.0,
+        deep=4,
+        rises=2.0,
+        hollows=0.8,
+        sheds=dict(near=1.8, low=-7.0, high=0.4, rate=1.6, lifts=80.0, steady=0.05),
+        grows=5.0,
+        told_to=30.0,
+        faces=14000,
+        drops_most=260,
+        froths=800,
+        froths_dense=64000,
+        froths_wide=0.16,
+        sprays=(200.0, 3000),
+        clots=(0.0, 0),
     ),
     # Her stern half, let go as she parts, back into the sea it hung over.
     "crash": dict(
         shot="crashes",
-        starts=0.0,
+        starts=-1.6,
         sea=True,
         moves=("after",),
         within=((-158.0, -12.0, -44.0), (-66.0, 22.0, 20.0)),
@@ -283,12 +324,13 @@ WATERS = {
         told_to=30.0,
         faces=20000,
         drops_most=200,
-        froths=520,
-        froths_dense=40000,
-        froths_wide=0.7,
+        froths=1600,
+        froths_dense=90000,
+        froths_wide=0.14,
+        froths_far=0.0016,
         froths_from=(14.0, 34.0),
-        sprays=(16.0, 520),
-        clots=(16.0, 560),
+        sprays=(400.0, 5000),
+        clots=(0.0, 0),
     ),
     # The sea at her foot as her stern rears out of it.
     "rears": dict(
@@ -304,6 +346,7 @@ WATERS = {
         fastest=25.0,
         torn=(0.6, 3.0),
         quick=(0.9, 3.4),
+        rests=(1.0, 3.0),
         beats=4.0,
         halves=4.0,
         deep=4,
@@ -316,11 +359,11 @@ WATERS = {
         frays=0.6,
         highest=0.5,
         drops_most=260,
-        froths=900,
+        froths=420,
         froths_dense=64000,
-        froths_wide=0.32,
-        sprays=(60.0, 1500),
-        clots=(10.0, 360),
+        froths_wide=0.095,
+        sprays=(200.0, 2600),
+        clots=(0.0, 0),
     ),
     # Her stern's last plunge, the air it sheds and what comes up where it went: two shots' water.
     "stern": dict(
@@ -338,6 +381,7 @@ WATERS = {
         fastest=30.0,
         torn=(0.5, 2.6),
         quick=(1.0, 3.6),
+        rests=(1.0, 3.0),
         beats=3.0,
         halves=5.0,
         deep=4,
@@ -377,11 +421,11 @@ WATERS = {
         stands=(0.5, 1.3),
         lies=(0.04, 0.3),
         drops_most=260,
-        froths=700,
-        froths_dense=230000,
-        froths_wide=0.45,
-        sprays=(40.0, 1200),
-        clots=(14.0, 420),
+        froths=420,
+        froths_dense=64000,
+        froths_wide=0.12,
+        sprays=(200.0, 2600),
+        clots=(0.0, 0),
     ),
     # The sea through her side into the stokehold: thin through the seam, then the plate gives.
     "boilers": dict(

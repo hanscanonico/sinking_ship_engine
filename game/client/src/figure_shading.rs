@@ -683,7 +683,7 @@ fn opens(flesh: &Clothes, at: Vec3, out: Vec3) -> f32 {
     ((open - OPENS[0]) / (OPENS[1] - OPENS[0])).clamp(0.0, 1.0)
 }
 
-/// Tangent w = 2 + exp(-thickness / THIN_METRES), less where what is behind it is a hollow.
+/// Tangent w = 2 + exp(-thickness / THIN_METRES), less in a hollow or before one: a mouth's lining.
 pub fn thin_skin(part: &mut FigurePart) {
     let flesh = Clothes::new(&[&*part]);
     let thin: Vec<f32> = part
@@ -699,7 +699,8 @@ pub fn thin_skin(part: &mut FigurePart) {
                 .cast(from, -normal, THIN_REACH, Some(false))
                 .map_or(0.0, |found| {
                     let far = flesh.point(&found).0;
-                    (-far.distance(at) / THIN_METRES).exp() * opens(&flesh, far, -normal)
+                    let open = opens(&flesh, far, -normal).min(opens(&flesh, at, normal));
+                    (-far.distance(at) / THIN_METRES).exp() * open
                 })
         })
         .collect();
@@ -961,8 +962,12 @@ mod tests {
             let (a, b) = (floor(a.0, a.1), floor(b.0, b.1));
             wall([a, b, b.with_z(-0.005), a.with_z(-0.005)]);
         }
+        let lining = lip.vertices.len();
+        let within = Vec3::new(0.0, 0.0, -0.005);
+        lip.vertices.push(corner(within, Vec3::NEG_Z));
         thin_skin(&mut lip);
         assert_eq!(lip.vertices[0].base.tangent[3], 2.0);
+        assert_eq!(lip.vertices[lining].base.tangent[3], 2.0);
     }
 
     #[test]

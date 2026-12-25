@@ -316,6 +316,12 @@ fn thinned(i: VsOut, s: SpriteU) -> f32 {
     return smoothstep(0.0, min(THINS.x * s.at_size.w, THINS.y), gap);
 }
 
+// A card turned to the eye stands for a ball: with the light from its side, half of that is lit.
+fn on_ball(facing: f32) -> f32 {
+    let off = acos(clamp(facing, -1.0, 1.0));
+    return (sin(off) + (PI - off) * facing) / PI;
+}
+
 fn sprite_color(i: VsOut) -> vec4<f32> {
     let s = sprites[i.index];
     let dx = dpdx(i.uv);
@@ -331,7 +337,8 @@ fn sprite_color(i: VsOut) -> vec4<f32> {
     let l = normalize(g.sun_dir.xyz);
 
     let nl = dot(n, l);
-    let sunlit = max(nl, 0.0) + THROUGH * max(-nl, 0.0);
+    let flat_lit = max(nl, 0.0) + THROUGH * max(-nl, 0.0);
+    let sunlit = select(on_ball(nl) + THROUGH * on_ball(-nl), flat_lit, s.kind.x == 2u);
     var col = albedo / PI * g.sun_color.rgb * sunlit * sun_shadow(i.world, n, i.view_z);
     let off = (i.uv - s.tile.xy) / s.tile.zw * 2.0 - 1.0;
     let lamps = mix(i.lamps, i.middle, saturate((1.0 - off.x * off.x) * (1.0 - off.y * off.y)));

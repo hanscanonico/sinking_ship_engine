@@ -658,6 +658,8 @@ var<private> pixel_x: vec2<f32>;
 var<private> pixel_y: vec2<f32>;
 // How far this pixel is froth near the eye that faces it.
 var<private> froth_faces: f32 = 0.0;
+// How far a torrent breaks there on what stands in it, 0 to 1.
+var<private> lapped: f32 = 0.0;
 const FIELD_DRAWN: f32 = 0.07;
 const FIELD_RELIEF: f32 = 0.045;
 const FIELD_BUMP: f32 = 0.012;
@@ -1079,9 +1081,27 @@ const TORRENT_FINER: f32 = 2.7;
 // Its ripples: the longest (m), and how steep where calm and where beaten.
 const TORRENT_LONGEST: f32 = 0.31;
 const TORRENT_STEEP: vec2<f32> = vec2<f32>(0.05, 0.40);
+// Where calm, the longest of what still stirs it (m), and the m/s between which that is lost.
+const STIRS_LONGEST: f32 = 0.85;
+const STIRS_LOST: vec2<f32> = vec2<f32>(0.4, 1.8);
 // Air beaten into it: how white the water under its foam is, and how rough its face.
-const TORRENT_MILK: f32 = 0.55;
+const TORRENT_MILK: f32 = 0.85;
+const TORRENT_PALE: vec3<f32> = vec3<f32>(0.50, 0.58, 0.56);
 const TORRENT_LOST: f32 = 0.006;
+// Fast water shows its strands: so many a metre, and metres from one tap along one to the next.
+const STRANDS_AT: f32 = 62.0;
+const STRANDS_LONG: f32 = 0.014;
+const STRAND_TAPS: i32 = 6;
+// The m/s they are whole at, their tone between them and on one, and what one adds to foam.
+const STRANDS_PACE: f32 = 2.5;
+const STRANDS_TONE: vec2<f32> = vec2<f32>(0.60, 1.60);
+const STRANDS_FOAM: f32 = 0.45;
+// Metres a pixel by which one is too fine to be seen.
+const STRANDS_FAR: vec2<f32> = vec2<f32>(0.003, 0.009);
+// A thin sheet of it is torn to lace, between how beaten: its holes' edges, and how many a metre.
+const TEARS: vec2<f32> = vec2<f32>(0.25, 0.70);
+const LACE: vec2<f32> = vec2<f32>(0.36, 0.52);
+const LACE_FINE: f32 = 16.0;
 // Of the planes its picture lies on, one it turns from this far is left out.
 const TORRENT_LEAST: f32 = 0.12;
 // Its faces lie many deep: its lamps' shadows take fewer taps, its mirror only where it is seen.
@@ -1099,6 +1119,13 @@ const TORRENT_OPENS: vec2<f32> = vec2<f32>(1.0, 5.0);
 const TORRENT_OPEN: vec2<f32> = vec2<f32>(0.18, 0.55);
 const TORRENT_THIN: vec2<f32> = vec2<f32>(0.20, 0.44);
 const TORRENT_SHEET: f32 = 0.42;
+// Froth on what stands in a torrent: the least of it, how many times a wall's as wide, how dense.
+const LAPS_LEAST: f32 = 0.7;
+const LAPS_WIDE: f32 = 2.8;
+const LAPS_FOAM: f32 = 2.4;
+const LAPS_SEEN: f32 = 0.5;
+const LAPS_BITES: f32 = 0.045;
+const LAPS_CORNER: f32 = 0.14;
 // Froth frays as it turns from the eye, where its face is as curved (1/m) as an outline's is.
 const TORRENT_FRAYS: f32 = 0.42;
 const TORRENT_ROUND: vec2<f32> = vec2<f32>(2.0, 9.0);
@@ -1120,6 +1147,16 @@ fn stood(p: vec2<f32>, k: u32) -> vec3<f32> {
     return select(vec3<f32>(p.x, p.y, 0.0), vec3<f32>(p.x, 0.0, p.y), k == 1u);
 }
 
+// About nought: how much of a strand lies there, by its noise evened out along the way it goes.
+fn strand_at(q: vec2<f32>, along: vec2<f32>) -> f32 {
+    var sum = 0.0;
+    for (var j = 0; j < STRAND_TAPS; j = j + 1) {
+        let p = (q + along * (f32(j) - 0.5 * f32(STRAND_TAPS - 1))) * STRANDS_AT;
+        sum += 0.7 * cloud_noise(p) + 0.3 * cloud_noise(p * 2.3 + 7.1);
+    }
+    return sum / f32(STRAND_TAPS) - 0.5;
+}
+
 fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
     let t = g.clock.x;
     // A sea's picture is a room's, so many times as large and as slow as so much water is.
@@ -1133,7 +1170,7 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
     let near = 1.0 - smoothstep(TORRENT_OPENS.x, TORRENT_OPENS.y, off / grows);
     let thin = 1.0 - smoothstep(TORRENT_THIN.x, TORRENT_THIN.y, i.uv1.x);
     let opens = max(near * mix(TORRENT_OPEN.x, TORRENT_OPEN.y, thin), TORRENT_SHEET * thin);
-    let amount = clamp(i.uv.x, 0.0, 1.0) * (1.0 - opens);
+    let amount = max(clamp(i.uv.x, 0.0, 1.0) * (1.0 - opens), lapped);
     let beaten = clamp(i.uv.y, 0.0, 1.0);
     let phase0 = fract(t / period);
     let phase1 = fract(t / period + 0.5);
@@ -1150,6 +1187,10 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
     var lean = vec3<f32>(0.0);
     var lost = 0.0;
     var streaks = 0.0;
+    var grains = 0.0;
+    var lace = 0.0;
+    let fine = select(0.0, 1.0 - smoothstep(STRANDS_FAR.x, STRANDS_FAR.y, foot_m), grows < 1.5);
+    let tears = select(0.0, thin * smoothstep(TEARS.x, TEARS.y, beaten), grows < 1.5);
     for (var k = 0u; k < 3u; k = k + 1u) {
         let share = turned[k] / (turned.x + turned.y + turned.z);
         if (share < TORRENT_LEAST) { continue; }
@@ -1162,6 +1203,16 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
         let r1 = water_ripples(q1, t, TORRENT_LONGEST, steep, RIPPLE_SOFTER, foot);
         lean += stood(r0.slope * w0 + r1.slope * w1, k) * share;
         lost += (r0.lost * w0 + r1.lost * w1) * share;
+        if (tears > 0.0) {
+            let h0 = 0.6 * cloud_noise(q0 * LACE_FINE) + 0.4 * cloud_noise(q0 * LACE_FINE * 3.1);
+            let h1 = 0.6 * cloud_noise(q1 * LACE_FINE) + 0.4 * cloud_noise(q1 * LACE_FINE * 3.1);
+            lace += (h0 * w0 + h1 * w1) * share;
+        }
+        if (amount > 0.02 && fine > 0.0) {
+            let along = laid(i.tangent.xyz, k) * (STRANDS_LONG * saturate(i.tangent.w / STRANDS_PACE));
+            let sharp = 1.0 / sqrt(w0 * w0 + w1 * w1);
+            grains += (strand_at(q0, along) * w0 + strand_at(q1, along) * w1) * sharp * share;
+        }
         if (amount > 0.02) {
             pixel_x *= TORRENT_FINER;
             pixel_y *= TORRENT_FINER;
@@ -1181,19 +1232,29 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
             }
         }
     }
+    // In the room and not on the water: two pictures of one that barely goes would flicker by turns.
+    let stirs = mat.see_flow.z * geo.y * (1.0 - smoothstep(STIRS_LOST.x, STIRS_LOST.y, i.tangent.w));
+    if (stirs > 0.0) {
+        let runs = water_ripples(at.xz, t, STIRS_LONGEST, 0.5 * stirs, RIPPLE_SOFTER, foot);
+        let torn = torn_ripples(at.xz, t, STIRS_LONGEST, stirs, foot);
+        let slope = runs.slope + torn.slope;
+        lean += vec3<f32>(slope.x, 0.0, slope.y) * all;
+        lost += (runs.lost + torn.lost) * all;
+    }
     var f: Face;
     f.n = normalize(geo - lean / all);
     f.keep = 1.0;
     f.tone = 1.0;
     f.lost = lost / all + TORRENT_LOST * beaten;
     if (amount > 0.02) {
-        let here = foam.x / all;
+        let here = foam.x / all + STRANDS_FOAM * fine * clamp(grains / all * 3.0, -1.0, 1.0);
         let far = clamp(foot * 10.0 - 0.25, 0.0, 1.0);
         let lies = foam_lies(here, foam.y / all, 1.0);
         let shade = 1.0 - TORRENT_DARK * smoothstep(TORRENT_HOLLOW.x, TORRENT_HOLLOW.y, i.uv1.x);
         f.white = mix(lies.x, FAR_COVERS * amount * sqrt(amount), far);
         f.tone = mix(lies.y, 0.85, far) * shade;
-        f.milk = TORRENT_MILK * smoothstep(0.05, 0.75, amount) * shade;
+        f.tone *= mix(1.0, mix(STRANDS_TONE.x, STRANDS_TONE.y, smoothstep(-0.2, 0.24, grains / all)), fine);
+        f.milk = TORRENT_MILK * smoothstep(0.05, 0.60, amount) * shade;
         f.bump = -rise * (TORRENT_RELIEF / FIELD_BUMP * (1.0 - far) / all);
         f.soft = TORRENT_SOFT * f.white;
         if (grows > 1.5) {
@@ -1209,6 +1270,9 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
             let holds = smoothstep(0.0, 0.5 * TORRENT_FRAYS, faces - TORRENT_FRAYS * clamp(0.55 - here, 0.0, 1.0));
             f.keep = mix(1.0, holds, smoothstep(TORRENT_ROUND.x, TORRENT_ROUND.y, curved) * smoothstep(0.15, 0.6, amount));
         }
+    }
+    if (tears > 0.0) {
+        f.keep *= mix(1.0, smoothstep(LACE.x, LACE.y, lace / all), tears * (1.0 - lapped));
     }
     f.keep *= 1.0 - i.uv1.y;
     return f;
@@ -1566,10 +1630,15 @@ fn wall_beaten(i: VsOut) -> f32 {
     return smoothstep(0.4, 0.85, i.uv.y) * smoothstep(0.8, 2.0, i.tangent.w) * smoothstep(0.25, 0.48, i.uv1.y * RIPPLE_DEEP);
 }
 
+// A room's torrent, on whatever stands in it, walls and people: by its foam, or by its pace alone.
+fn torrent_beaten(i: VsOut) -> f32 {
+    return step(mat.see_flow.y, 1.5) * max(smoothstep(0.1, 0.5, i.uv.y), smoothstep(0.35, 1.3, i.tangent.w));
+}
+
 // Froth against a wall `off` metres away, 0 to 1: in patches, as white all along it is a slab.
-fn wall_laps(world: vec3<f32>, off: f32) -> f32 {
+fn wall_laps(world: vec3<f32>, off: f32, whole: f32) -> f32 {
     let t = g.clock.x;
-    let some = smoothstep(0.35, 0.65, cloud_noise(world.xz * 1.6 + vec2<f32>(-0.5 * t, 0.4 * t)));
+    let some = max(smoothstep(0.35, 0.65, cloud_noise(world.xz * 1.6 + vec2<f32>(-0.5 * t, 0.4 * t))), whole);
     let ragged = cloud_noise(world.xz * 8.0 + vec2<f32>(1.1 * t, 3.7 - 0.9 * t));
     let frayed = cloud_noise(world.xz * 27.0 + vec2<f32>(5.9 - 2.3 * t, 2.1 * t));
     let wide = WALL_LAPS * some * max(1.6 * ragged + 0.9 * frayed - 0.55, 0.0);
@@ -1590,16 +1659,37 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let scatter = mat.see_scatter.rgb;
     let shape = mat.see_shape;
 
+    let torrent = flows_whole();
+    let field = flows_as_field();
+    let uv0 = i.clip.xy * g.screen.zw;
+    let straight = scene_at(uv0);
+    let touch = water_touch(i.world, uv0, straight, field || torrent, dist * g.screen.w);
+    let stood_off = max(dot(i.world - straight.xyz, touch.xyz), 0.0);
+    let upright = select(0.0, 1.0 - smoothstep(0.5, 0.8, abs(touch.y)), dot(touch.xyz, touch.xyz) > 0.0);
+    var bitten = 1.0;
+    if (torrent && upright > 0.0) {
+        // As far as the lens sees into it at the least: a face it runs by in one plane is not met.
+        let off = max(stood_off, LAPS_SEEN * distance(i.world, straight.xyz));
+        let t = g.clock.x;
+        let p = i.world.xz + 0.7 * i.world.y;
+        let lumps = 0.6 * cloud_noise(p * 21.0 + vec2<f32>(1.7 * t, -1.3 * t)) + 0.4 * cloud_noise(p * 58.0 - vec2<f32>(2.9 * t, 0.0));
+        // Beside a post's corner it thins out raggedly, or a slab as wide as the post stands there.
+        let aside = vec2<f32>(max(LAPS_CORNER * (2.0 * lumps - 0.4), 0.0) / max(dist * g.screen.w, 1e-5) * g.screen.z, 0.0);
+        let left = abs(dot(scene_at(uv0 - aside).xyz - straight.xyz, touch.xyz));
+        let right = abs(dot(scene_at(uv0 + aside).xyz - straight.xyz, touch.xyz));
+        let holds = 1.0 - smoothstep(0.06, 0.16, max(left, right));
+        lapped = saturate(LAPS_FOAM * torrent_beaten(i) * wall_laps(i.world, off / LAPS_WIDE, LAPS_LEAST)) * upright * holds;
+        // Its edge is torn there: whole, someone wading is cut off at it by a knife.
+        bitten = mix(1.0, smoothstep(0.6, 1.0, off / max(LAPS_BITES * (2.0 * lumps - 0.5), 1e-4)), upright);
+    }
     var face = water_face(i, geo, foot, side);
+    face.keep *= bitten;
     if (mat.see_flow.x > 2.5 && mat.see_flow.x < 3.5) {
         return froth_out(i, face);
     }
     let sheet = mat.see_flow.x > 1.5 && mat.see_flow.x < 2.5;
-    let torrent = flows_whole();
     if (face.keep <= 0.002) { discard; }
     if (torrent) { lamp_taps = TORRENT_TAPS; }
-    let uv0 = i.clip.xy * g.screen.zw;
-    let straight = scene_at(uv0);
     // Scum where the scene behind lies just under its face (a wall, leg, floor); none on a sheet.
     let edged = straight.w > 0.5 && !sheet && !torrent;
     let under = select(WATER_DEEPEST, dot(i.world - straight.xyz, geo), edged);
@@ -1618,7 +1708,6 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
         lies = smoothstep(0.75, 0.95, abs(normalize(floor_n).y));
         deepens = wx * ((ux - under) / max(dot(wx, wx), 1e-12)) + wy * ((uy - under) / max(dot(wy, wy), 1e-12));
     }
-    let field = flows_as_field();
     // Where it runs, its front comes on in lobes, swells to a lip and pushes its foam before it.
     let runs = select(0.0, lies * smoothstep(LIP_RUNS.x, LIP_RUNS.y, i.tangent.w), field);
     // A still film on a floor is too thin to carry foam: white on it lies there as a picture.
@@ -1663,12 +1752,11 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let wet = clamp(sqrt(sqrt(still * still * still * still + 2.0 * face.lost)), 0.02, 1.0);
     let rough = mix(wet, max(wet, select(FOAM_ROUGH, TORRENT_SHINES, torrent)), face.white);
 
-    let touch = water_touch(i.world, uv0, straight, field || torrent, dist * g.screen.w);
     // It climbs what it meets, so its face leans off the wall there and mirrors another way.
     n = normalize(n + touch.xyz * (TOUCH_LEAN * touch.w));
     let beats = select(0.0, wall_beaten(i), field);
-    if (beats > 0.0 && dot(touch.xyz, touch.xyz) > 0.0) {
-        let lap = beats * wall_laps(i.world, max(dot(i.world - straight.xyz, touch.xyz), 0.0)) * (1.0 - smoothstep(0.5, 0.8, abs(touch.y)));
+    if (beats > 0.0 && upright > 0.0) {
+        let lap = beats * wall_laps(i.world, stood_off, 0.0) * upright;
         if (lap > 0.0) {
             let p = i.world.xz;
             // Finer than its picture's lumps: between a post and a door one of them is all there is.
@@ -1804,7 +1892,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let ahead = normalize(vec3<f32>(-v.x, 0.0, -v.z) + vec3<f32>(1e-5, 0.0, 0.0));
     let lamp = normalize(ahead * FORM_AHEAD + cross(ahead, vec3<f32>(0.0, 1.0, 0.0)) * FORM_ASIDE + vec3<f32>(0.0, 1.0, 0.0));
     let form = select(1.0, clamp(FORM_GAIN * max(dot(face.wave, lamp), 0.0) / max(dot(geo, lamp), 0.3), FORM_LIT.x, FORM_LIT.y), field);
-    let body = mix(scatter, paled, airy) * (shaped * leant) * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief * form) + MILK * (milk * (1.0 + HALO_SHAPED * leans))) * stain;
+    let body = mix(scatter, paled, airy) * (shaped * leant) * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief * form) + select(MILK, TORRENT_PALE, torrent) * (milk * (1.0 + HALO_SHAPED * leans))) * stain;
     let sun = clear_sun(i.world, geo, i.view_z);
     let l = normalize(g.sun_dir.xyz);
     let room = clear_room(i.world, geo, r, inside);
@@ -1944,8 +2032,9 @@ fn fs_front(i: VsOut, @builtin(front_facing) front: bool) {
     let far = vec2<f32>(length(dpdx(i.world)), length(dpdy(i.world)));
     let turns = max(bent.x / max(far.x, 1e-5), bent.y / max(far.y, 1e-5));
     let faces = abs(dot(normalize(g.camera_pos.xyz - i.world), normalize(i.normal)));
-    let frays = mat.see_flow.y < 1.5 && turns > TORRENT_ROUND.x && faces < 1.5 * TORRENT_FRAYS;
-    if (!front || frays || i.uv1.y > 0.002) { discard; }
+    let frays = turns > TORRENT_ROUND.x && faces < 1.5 * TORRENT_FRAYS;
+    let tears = i.uv1.x < TORRENT_THIN.y && i.uv.y > TEARS.x;
+    if (!front || (mat.see_flow.y < 1.5 && (frays || tears)) || i.uv1.y > 0.002) { discard; }
 }
 
 @fragment

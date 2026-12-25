@@ -73,10 +73,16 @@ picture of anything — the project's own, released with it:
 Made by this repo's own tools from this repo's own work, and the project's own, under its licence:
 
 - `axminster/` — her first class's carpet, drawn tuft by tuft by `tools/weave_carpet.py` (ADR 0173).
-- `broken_ice/` — the skin of the film's iceberg close to: scars, cups, cracks and frost, drawn from
-  one height by `tools/break_ice.py`.
   Its normals and ORM, and the pile over its colours, are the `carpet` scan's (CC0, above). 2048,
   1.6 m to a repeat.
+- `broken_ice/` — the skin of the film's iceberg close to: scars, cups, cracks and frost, drawn from
+  one height by `tools/break_ice.py`.
+- `garment_folds/` — how the film's coats and trousers fold, found by draping cloth on a bending
+  limb in Blender (`tools/figures/film_folds.py`, ADR 0473).
+- `spray/clots.png` — water flung up in one, by its age: drops by the ten thousand, thrown and
+  stopped by the air in `tools/make_spray.py` (ADR 0505).
+- `varnish/base_color.png` — the band's fiddles, spruce, maple and ebony, drawn by
+  `tools/varnish_violin.py`.
 - `panels_oak`, `panels_white`, `panels_inlaid`, `timbered` (walls), `lino_hall`, `lino_smoking`,
   `lino_second`, `lino_saloon`, `lino_gym`, `chequers`, `carpet_lounge`, `carpet_reception`
   (floors), `plaster_panels`, `plaster_straps`, `plaster_plain` (deckheads) — the linings of a

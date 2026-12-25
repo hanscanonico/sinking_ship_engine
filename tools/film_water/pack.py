@@ -226,6 +226,10 @@ def frame_of(name, folder, index, faces_most):
     # The solver leaves a body's wake bare: a black hole in all that is white about it.
     runs = eased(np.linalg.norm(speeds - streams, axis=1), RUNS) * told.get("whitens", 0.0) * 255.0
     shares[:, 0] = np.maximum(shares[:, 0], runs.astype(np.uint8))
+    if "rests" in told:
+        # What a hull has left behind it lay as white as what it beats, in one strip as long as its way.
+        still = eased(np.linalg.norm(speeds - streams, axis=1), told["rests"])
+        shares[:, 0] = (shares[:, 0] * still).astype(np.uint8)
     apart = lone(places, faces)
     blobs, faces = faces[apart & eye.frames(places, 0.25)[faces].any(1)], faces[~apart]
     drops = crested(told, (places, blobs, normals / 127.0, speeds, shares / 255.0), index, water)
@@ -454,7 +458,8 @@ def frothed(told, skin, eye, index, water):
     at, out, goes, deep = picked(rng, faces, odds, count, places, normals, speeds, hollow[:, None])
     off = np.linalg.norm(at - eye.at, axis=1)
     # As wide as told far off, and finer near the lens, where a lump that large is a ball of wool.
-    wide = np.minimum(told.get("froths_wide", np.inf), 0.035 + 0.024 * off)
+    far = told.get("froths_far", 0.024)
+    wide = np.minimum(told.get("froths_wide", np.inf), 0.035 + far * off)
     size = wide * (0.7 + 0.9 * rng.random(count) ** 2)
     at = at + out * (size * (0.35 * rng.random(count) - 0.12))[:, None]
     light = 1.0 - 0.62 * eased(deep[:, 0], (0.42, 0.76))
@@ -590,6 +595,9 @@ def scattered(water, drops):
     """All the drops, column by column: the frame each comes in and how much before it, and the rest."""
     low, high = np.array(water["low"]) - 0.25, np.array(water["high"]) + 0.25
     late = drops[:, 0].astype(float) * water["fps"]
+    # One born on a frame's own instant may round into the next.
+    order = np.argsort(np.ceil(late), kind="stable")
+    drops, late = drops[order], late[order]
     frame = np.ceil(late)
     place = np.round(np.clip((drops[:, 1:4] - low) / (high - low), 0.0, 1.0) * 65535.0)
     goes = np.round(np.clip(drops[:, 4:7] / water["fastest"], -1.0, 1.0) * MOST_SPEED)

@@ -1148,18 +1148,16 @@ def drives(mix, o, chords, begins, beat, until, grown=0):
 
 
 def film_c(o, seed=44):
-    """The stokehold till its seam goes; the chase from there till it drowns; up the stairs before the
-    same sea, and out of it."""
+    """The stokehold till its seam goes; the chase from there till the sea has the lens; up the stairs
+    before the same sea, and out of it."""
     at = act("film_c")
     bursts = at["boilers"] + SHOTS["boilers"]["torrents"][0]["from"]
     comes = at["corridor"] + SHOTS["corridor"]["torrents"][0]["from"]
-    under = at["drowned"]
-    black = under + dips("drowned")[-1][0]
     stairs, rests = at["staircase"], at["held"]
     doors = stairs + SHOTS["staircase"]["shakes"][0]["at"]
     mix = Mix(at["end"], 60, loop=False, tail=3.0, seed=seed)
     mix.rides = [
-        *((bursts, 1), (under, 2), (under + 1, 12), (black, 12), (stairs, 5), (doors, 1)),
+        *((bursts, 1), (stairs - 0.05, 1), (stairs, 5), (doors, 1)),
         *((rests, 4), (rests + 0.3, 16)),
     ]
 
@@ -1177,30 +1175,16 @@ def film_c(o, seed=44):
     mix.hold("cellos", o.cellos_trem, midi("Eb2"), 0, bursts, (0.10, 0.35, 0.90))
     mix.hit("metal", o.swell, bursts, 0.9, ends_at=True)
     mix.silence(bursts - 0.02, 0.05)
-    # Three bars from the seam till the passage is under, her theme over the last two.
+    # Three bars from the seam till the passage is full of it, her theme over the last two.
     bars = STORM.split(" | ")
-    beat = (under - bursts) / (3 * BAR)
-    drives(mix, o, ("Dm", "Gm", "Dm"), bursts, beat, under)
+    beat = (stairs - bursts) / (3 * BAR)
+    drives(mix, o, ("Dm", "Gm", "Dm"), bursts, beat, stairs)
     theme = [(b + BAR * beat, n, d) for b, n, d in paced(tune(" | ".join(bars[:2])), beat)]
     brass(theme, [(0, 0.80), (BAR * beat, 0.92), (3 * BAR * beat, 1.0)], bursts)
     blow(bursts)
     mix.hit("metal", o.crash, comes, 0.8)
     mix.hit("drums", o.great, comes, 0.95, pitch=0.5)
-    mix.drowned(under, 0.10, 260)
-    mix.silence(under + 0.7, 0.8)
-    # Under: one low note, a heart, and the hymn as if through all that water.
-    mix.hold("basses", o.basses, midi("D2"), under, black - under, (0.42, 0.40, 0.30), level=-2)
-    mix.hold(
-        "cellos", o.cellos, midi("A2"), under + 1, black - under - 1, (0.05, 0.26, 0.2), level=-4
-    )
-    hymn = paced(tune("F#4 2 E4 1 D4 1"), (black - under - 0.6) / 4)
-    sing(mix, "clarinet", o.clarinet, hymn, [(0, 0.30), (4, 0.16)], under + 0.6, desks=1, level=-3)
-    beats = np.arange(under + 0.7, black - 0.4, 1.12)
-    for i, when in enumerate(beats):
-        hard = 0.46 - 0.24 * i / len(beats)
-        mix.hit("drums", o.bass_drum, when, hard, pitch=0.7)
-        mix.hit("drums", o.bass_drum, when + 0.30, hard - 0.12, pitch=0.7)
-    mix.silence(black, 0.05)
+    mix.silence(stairs - 0.02, 0.06)
     # The stairs: it is held back till the sea is round the lifts, and then it is all of them.
     for seat, players, name in (
         ("violins", o.violins_trem, "A4"),
@@ -1241,7 +1225,7 @@ def film_d(o, seed=45):
     at = act("film_d")
     bursts = [at[name] + SHOTS[name]["rockets"][0]["from"] + CLIMBS for name in ("rocket", "rail")]
     aloft = bursts[0]
-    first, broken = at["parting"], at["far"] + parts("far")
+    first = at["parting"]
     # Her funnel strikes the sea, her deck splits, her stern comes down, and her lamps go.
     strikes = at["falls"] + SHOTS["falls"]["shakes"][0]["at"]
     torn = at["splits"] + parts("splits")
@@ -1251,7 +1235,7 @@ def film_d(o, seed=45):
     mix = Mix(title + 7, 60, loop=False, tail=5.0, seed=seed)
     mix.rides = [
         *((0, 12), (first - 1, 13), (first, 17), (at["band"], 15), (at["falls"], 12)),
-        *((strikes + 0.3, 7), (broken + 0.3, 5), (dies, 4), (dies + 0.3, 11)),
+        *((strikes + 0.3, 7), (torn + 0.3, 5), (dies, 4), (dies + 0.3, 11)),
         *((at["rears"] - 0.9, 4), (at["rears"], 3), (at["stern"], 3.5), (at["stern"] + 0.5, 5)),
         *((at["her"] - 0.1, 4), (at["her"] + 0.5, -3)),
         *((at["gone"] - 0.2, 1), (at["gone"] + 0.5, 11), (at["gone"] + 5, 15)),
@@ -1272,14 +1256,14 @@ def film_d(o, seed=45):
             mix.strike("harp", o.harp, midi(name), when + step * 0.06, hard, desks=1)
     # The hymn: one violin, then what strings are left, then all there ever were from the funnel on.
     goes = lambda b: float(  # noqa: E731
-        np.interp(b, [0, 16, 20, 28, 32], [first, strikes, broken, dies, at["rears"] - 0.15])
+        np.interp(b, [0, 16, 20, 28, 32], [first, strikes, torn, crashes, at["rears"] - 0.15])
     )
     written = tune(f"{HYMN} | {HYMN_HOME}", up=1)
     hymn = [(goes(b), n, goes(b + d) - goes(b)) for b, n, d in written]
-    bars = [goes(BAR * i) for i in range(8)]
-    chords = ["D", "Bm", "D", "A", "D", "Bm", "A"]
+    bars = [goes(BAR * i) for i in range(9)]
+    chords = ["D", "Bm", "D", "A", "D", "Bm", "A", "D"]
     loud = lambda t: float(  # noqa: E731
-        np.interp(t, [bars[2], bars[3], strikes, broken, dies], [0.24, 0.40, 0.74, 0.88, 1.0])
+        np.interp(t, [bars[2], bars[3], strikes, torn, crashes], [0.24, 0.40, 0.74, 0.88, 1.0])
     )
 
     def held(seat, players, target, low, high, begins, level=0.0, desks=2):
@@ -1303,17 +1287,17 @@ def film_d(o, seed=45):
                 )
 
     home = [n for n in hymn if strikes - 0.01 <= n[0] < dies - 0.01]
-    full = [(strikes, 0.78), (broken, 0.92), (dies, 1.0)]
-    late = [n for n in home if n[0] >= broken - 0.01]
+    full = [(strikes, 0.78), (torn, 0.92), (dies, 1.0)]
+    late = [n for n in home if n[0] >= torn - 0.01]
     sing(mix, "trumpets", o.trumpets, [(b, n - 12, d) for b, n, d in late], full, level=-7)
     held("horns", o.horns, "F#3", "D3", "A3", strikes, level=0, desks=3)
-    held("trombones", o.trombones, "D3", "A2", "D3", broken, level=-4)
-    for when, hard in ((strikes, 0.7), (broken, 0.95)):
+    held("trombones", o.trombones, "D3", "A2", "D3", torn, level=-4)
+    for when, hard in ((strikes, 0.7), (torn, 0.95)):
         roll = (0.1, 0.4, hard)
         mix.hold("timpani", o.timpani_roll, midi("A2"), when - 1.5, 1.5, roll, desks=1)
         mix.hit("metal", o.long_swell, when, hard - 0.15, ends_at=True)
         mix.hit("metal", o.crash, when, hard - 0.4)
-    for when, note, hard in ((strikes, "D2", 0.8), (broken, "B1", 0.95), (bars[6], "A1", 0.9)):
+    for when, note, hard in ((strikes, "D2", 0.8), (torn, "B1", 0.95), (bars[6], "A1", 0.9)):
         mix.hit("drums", o.bass_drum, when, hard)
         mix.strike("timpani", o.timpani, midi(note), when, hard, desks=1)
     mix.hit("drums", o.great, strikes, 0.9, pitch=0.42)
