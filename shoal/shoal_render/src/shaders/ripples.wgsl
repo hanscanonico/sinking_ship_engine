@@ -59,6 +59,8 @@ const RUBS_WHITE: f32 = 0.95;
 const RUBS_RIM: vec2<f32> = vec2<f32>(30.0, 140.0);
 // How deep (m) water climbs a wall and whitens along it: far shallower than it is rough by itself.
 const WALLS_DEEP: vec2<f32> = vec2<f32>(0.04, 0.16);
+// Metres a look for a wall goes at a time: further, it steps over a thin one from up against it.
+const WALLS_THIN: f32 = 0.1;
 
 // Share of a body's own way that heaps the water before it.
 const PUSHES: f32 = 0.24;
@@ -284,7 +286,12 @@ fn by_a_wall(at: vec2<f32>, near: f32) -> f32 {
     var walls = 0.0;
     for (var k = 0; k < 4; k = k + 1) {
         let on = select(vec2<f32>(0.0, f32(k * 2 - 5)), vec2<f32>(f32(k * 2 - 1), 0.0), k < 2);
-        walls += select(0.0, 0.7, water_at(at + on * near).depth < 0.0);
+        for (var off = near; off > 0.0; off -= WALLS_THIN) {
+            if (water_at(at + on * off).depth < 0.0) {
+                walls += 0.7;
+                break;
+            }
+        }
     }
     return min(walls, 1.0);
 }
