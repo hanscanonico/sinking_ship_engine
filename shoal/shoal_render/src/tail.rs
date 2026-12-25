@@ -247,6 +247,15 @@ impl Renderer {
         bloom: bool,
         local: bool,
     ) {
+        // Before the averaging: cut after it by one frame's jittered depth, an edge boils.
+        if let Some(lens) = &self.post_fx.lens {
+            let (device, targets) = (&self.ctx.device, &self.targets);
+            let gpu = self.lens_gpu.get_or_insert_with(|| {
+                LensGpu::new(device, targets, &self.linear_clamp, self.scene)
+            });
+            let looks = (lens, taa_frame.near);
+            gpu.encode(&self.ctx.queue, enc, targets, looks, &self.timer);
+        }
         if self.antialias == Antialias::Taa {
             self.taa
                 .write(&self.ctx.queue, taa_frame, &self.post_fx, self.scene);
@@ -264,14 +273,6 @@ impl Renderer {
                     .get_or_insert_with(|| ShutterGpu::new(device))
                     .encode(enc, &over, &self.timer);
             }
-        }
-        if let Some(lens) = &self.post_fx.lens {
-            let (device, targets) = (&self.ctx.device, &self.targets);
-            let gpu = self.lens_gpu.get_or_insert_with(|| {
-                LensGpu::new(device, targets, &self.linear_clamp, self.scene)
-            });
-            let looks = (lens, taa_frame.near);
-            gpu.encode(&self.ctx.queue, enc, targets, looks, &self.timer);
         }
         self.exposure_gpu
             .meter(&self.ctx.queue, enc, &self.exposure, dt, &self.timer);

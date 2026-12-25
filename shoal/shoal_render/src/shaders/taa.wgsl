@@ -68,9 +68,19 @@ fn history_at(uv: vec2<f32>) -> vec4<f32> {
     r += textureSampleLevel(history_tex, lin, vec2<f32>(tc3.x, tc12.y), 0.0) * (w3.x * w12.y);
     r += textureSampleLevel(history_tex, lin, vec2<f32>(tc12.x, tc3.y), 0.0) * (w12.x * w3.y);
     let total = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+    // Within the four round it: what it overshoots by grew, frame on frame, to a zipper along an edge.
+    var lo = vec3<f32>(1e30);
+    var hi = vec3<f32>(0.0);
+    let last = vec2<i32>(size) - 1;
+    for (var k = 0; k < 4; k = k + 1) {
+        let at = clamp(vec2<i32>(floor(c1)) + vec2<i32>(k & 1, k >> 1), vec2<i32>(0), last);
+        let c = textureLoad(history_tex, at, 0).rgb;
+        lo = min(lo, c);
+        hi = max(hi, c);
+    }
     // The exposure's log2 rides in alpha: the centre tap's, not a blend of neighbours'.
     let a = textureSampleLevel(history_tex, lin, uv, 0.0).a;
-    return vec4<f32>(max(r.rgb / total, vec3<f32>(0.0)), a);
+    return vec4<f32>(clamp(r.rgb / total, lo, hi), a);
 }
 
 // Toward the box's middle until inside it.

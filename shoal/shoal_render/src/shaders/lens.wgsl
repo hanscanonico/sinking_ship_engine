@@ -73,7 +73,7 @@ fn halved(i: FullOut) -> @location(0) vec4<f32> {
         for (var j = 0; j < 9; j = j + 1) {
             least = min(least, r[(on.y + j / 3) * 4 + on.x + j % 3]);
         }
-        // Smoothed, an edge's texel holds light of the nearer thing: a face would glow into the sky.
+        // Hair's fringe is blended on what is behind it: a lit one would glow into the sky's blur.
         let edged = own - least > EDGE_SHARE * abs(own) + 0.5;
         c[k] = vec4<f32>(textureLoad(first, min(at + on, most), 0).rgb, select(own, least, edged));
     }
@@ -219,18 +219,9 @@ fn filled(i: FullOut) -> Layers {
     return o;
 }
 
-// How far a pixel is blurred, by those round it: a hair's depth is there only in some frames.
+// How far a pixel is blurred, by its own sample alone: the frames' averaging smooths what it cuts.
 fn past_focus(px: vec2<i32>) -> f32 {
-    let most = vec2<i32>(textureDimensions(depth)) - 1;
-    var least = 1.0;
-    var sum = 0.0;
-    for (var k = 0; k < 9; k = k + 1) {
-        let at = clamp(px + vec2<i32>(k % 3 - 1, k / 3 - 1), vec2<i32>(0), most);
-        let blurs = smoothstep(0.7, 2.4, 2.0 * radius_of(textureLoad(depth, at, 0)));
-        least = min(least, blurs);
-        sum += blurs;
-    }
-    return max(least, smoothstep(0.45, 1.0, sum / 9.0));
+    return smoothstep(0.7, 2.4, 2.0 * radius_of(textureLoad(depth, px, 0)));
 }
 
 // Of what lies before the focus, there or a pixel off: under its blur shows what is behind it.

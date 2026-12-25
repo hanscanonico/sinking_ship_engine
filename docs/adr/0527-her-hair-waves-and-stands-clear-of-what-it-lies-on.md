@@ -1,6 +1,6 @@
 # 0527 — Her hair waves, and stands clear of what it lies on
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); revised by 0536
 
 Summary: intro film's women's hair (`film_hair.py`): pinned up it lies in waves (`Waves`, `WAVES`), its line feathered, with curls before the ears and at the nape (`tendrils`); soaked, its strands stand off a brow by more than a grieving brow lifts (`OVER_HERS`), a hank lies over the collar and the lifebelt's boards and goes with them (`off_her_collar`, `off_her_clothes`), and what grows at the nape ends at the collar's edge; skin under a sheet of hair is darkened by the sheet's area and not by how many corners it has (`SHEET_ROOTS`, `areas` in `figure_shading.rs`), in a match too
 
@@ -19,6 +19,8 @@ Both were hair going through what it lay on, and only once she moved: at rest ev
 - **What lies on a face that moves stands off it by more than the move**: 2.0 to 3.4 mm over a brow that lifts 0.8.
 - **A hank goes with what it lies on.** Near the collar it takes the collar's bones, as it takes the neck's near the neck.
   It is hung over the blouse worn under a lifebelt, whose collar stands further out than the plain one's.
+- **One lock crosses her brow.** A lock rooted along her line that runs out over bare skin is laid as its neighbour is
+  (`off_her_brow`): alone and near level it was a scratch.
 - **Nothing grows into a collar.** Locks rooted at the nape stop at its edge. Kept inside, they came through as she turned.
 - **Feet by the square metre.** A sheet under locks stands for 140,000 hairs to a square metre wherever its corners are. By
   the corner, a finer sheet drew a brown band round her brow.

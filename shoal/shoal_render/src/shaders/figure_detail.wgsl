@@ -503,8 +503,10 @@ fn hair_of(told: vec2<f32>, hairs: f32, wet: f32) -> vec3<f32> {
     let bends = 3.0 + 4.0 * shade_hash(vec2<i32>(lock, 1));
     let stray = 0.045 * sin(at.y * bends + 6.2831853 * shade_hash(vec2<i32>(lock, 2)));
     var across = (fract(at.x) + stray) * hairs;
+    var strand = -1;
     if (wet > 0.0 && !short) {
         let x = (fract(at.x) + stray) * SOAKED_STRANDS;
+        strand = i32(floor(x));
         let tight = 1.0 + SOAKED_TIGHT * wet * smoothstep(0.02, 0.6, at.y);
         let drawn = (fract(x) - 0.5) * tight;
         if (abs(drawn) > 0.5) {
@@ -513,8 +515,10 @@ fn hair_of(told: vec2<f32>, hairs: f32, wet: f32) -> vec3<f32> {
         across = (floor(x) + 0.5 + drawn) / SOAKED_STRANDS * hairs;
     }
     let own = vec2<i32>(lock * 64 + i32(floor(across)), 3);
-    let root = 0.08 * shade_hash(own);
-    let tip = 0.55 + 0.45 * shade_hash(own + vec2<i32>(0, 31));
+    // Drawn together they end together: each by itself, a strand broke where fewer are drawn of it.
+    let ends = select(own, vec2<i32>(lock * 64 + strand, 4), strand >= 0);
+    let root = 0.08 * shade_hash(ends);
+    let tip = 0.55 + 0.45 * shade_hash(ends + vec2<i32>(0, 31));
     let life = smoothstep(root, root + 0.04, at.y) * (1.0 - smoothstep(tip - 0.3, tip, at.y));
     let wide = (0.17 + 0.2 * shade_hash(own + vec2<i32>(0, 57))) * sqrt(life);
     let middle = 0.5 + 0.24 * (shade_hash(own + vec2<i32>(0, 83)) - 0.5);

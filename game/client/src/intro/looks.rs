@@ -311,7 +311,7 @@ impl Looks {
             lens,
             motion_blur: (1.0 / (shutter * dt.max(1e-3))).min(MOST_STREAKED),
             grain: self.grain.unwrap_or(plain.grain),
-            ..plain
+            sharpen: 0.0,
         }
     }
 
