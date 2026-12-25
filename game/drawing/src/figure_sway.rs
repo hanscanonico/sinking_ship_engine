@@ -27,8 +27,8 @@ pub(crate) const UPRIGHT_SECONDS: f32 = 0.3;
 /// The back's throw at a plain shove's knock of `KNOCK` m/s.
 pub(crate) const RECOIL: f32 = 18.0 * PI / 180.0;
 pub(crate) const KNOCK: f32 = 8.0;
-pub(crate) const RECOIL_PEAK: f32 = 0.08;
-pub(crate) const HEAD_PEAK: f32 = 0.13;
+pub(crate) const RECOIL_PEAK: f32 = 0.16;
+pub(crate) const HEAD_PEAK: f32 = 0.2;
 pub(crate) const HEAD_RECOIL: f32 = 0.7;
 pub(crate) const RECOIL_FOR: f32 = 1.0;
 /// How far back a back goes as thrown, and at most past that: clip and recoil together.
@@ -350,10 +350,11 @@ fn tip_toward(way: Vec3, angle: f32) -> Quat {
     Quat::from_axis_angle(axis / length, angle)
 }
 
-/// 0 as it lands, 1 at `peak` seconds, little a few peaks after.
+/// 0 and at rest as it lands, 1 at `peak` seconds, little a few peaks after.
 pub(crate) fn pulse(seconds: f32, peak: f32) -> f32 {
     let t = seconds / peak.max(1e-4);
-    t * (1.0 - t).exp()
+    let eased = t * (1.0 - t).exp();
+    eased * eased
 }
 
 fn yaw_of(turn: Quat) -> f32 {
