@@ -398,6 +398,9 @@ const MIRROR_BRIGHT: f32 = 12.0;
 const MIRROR_MOST: f32 = 0.03;
 const AIRY_MIRROR: f32 = 0.85;
 const AIRY_DOWN: vec2<f32> = vec2<f32>(0.15, 0.45);
+// Metres from the eye within which it goes at any look: a wall's wood lay on each crest as hair.
+const AIRY_NEAR: vec2<f32> = vec2<f32>(4.0, 8.0);
+
 // From which m/s water rushes, and how rough it is then to a lamp.
 const RUSHES: vec2<f32> = vec2<f32>(0.3, 1.0);
 const RUSH_SHEEN: f32 = 0.42;
@@ -1829,7 +1832,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let aside = vec3<f32>(cos(turn), 0.0, sin(turn)) * (MIRROR_WIDE * fract(turn * 7.31));
     // Looked down on, torn water's looks are met or not from one ripple to the next: hard flakes.
     let rushes = select(0.0, smoothstep(RUSHES.x, RUSHES.y, i.tangent.w) * smoothstep(AIR_DEEP.x, AIR_DEEP.y, i.uv1.y * RIPPLE_DEEP), field && !torrent);
-    let flakes = AIRY_MIRROR * max(smoothstep(0.0, 0.4, face.air), rushes) * smoothstep(AIRY_DOWN.x, AIRY_DOWN.y, nv);
+    let looked_down = AIRY_MIRROR * smoothstep(AIRY_DOWN.x, AIRY_DOWN.y, nv);
+    let flakes = max(smoothstep(0.0, 0.4, face.air), rushes) * mix(1.0, looked_down, smoothstep(AIRY_NEAR.x, AIRY_NEAR.y, dist));
     let mirrors = select(1.0 - flakes, smoothstep(TORRENT_MIRRORS.x, TORRENT_MIRRORS.y, fv), torrent);
     var on_screen = vec4<f32>(0.0);
     if (mirrors > 0.0) {
