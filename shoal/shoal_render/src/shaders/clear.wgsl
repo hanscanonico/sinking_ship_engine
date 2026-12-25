@@ -401,6 +401,9 @@ const AIRY_DOWN: vec2<f32> = vec2<f32>(0.15, 0.45);
 // From which m/s water rushes, and how rough it is then to a lamp.
 const RUSHES: vec2<f32> = vec2<f32>(0.3, 1.0);
 const RUSH_SHEEN: f32 = 0.42;
+// Close by, a ripple is many pixels: its lamp is a wet glint, and spread, smoke under the water.
+const NEAR_SHEEN: f32 = 0.2;
+const NEAR_SHEEN_TO: vec2<f32> = vec2<f32>(1.6, 4.0);
 const SHOAL_SHEEN: f32 = 0.3;
 
 // The nearest place to the side that is as far as a look gone behind something had come.
@@ -1833,7 +1836,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     lit += clear_glint(n, v, vec3<f32>(f0), rough) * sun * (1.0 - face.white);
     lit += (body * (1.0 - fv) + (TOUCH_LIGHT + TOUCH_MURKY * murky) * (1.0 - TOUCH_BROKEN * max(beats, rushes)) * (1.0 - fronts) * touch.w * touch.w * (1.0 - face.white) * (0.5 + broken)) * falling;
     // A lamp is seen in every ripple of a rapid at once: each alone, they are chips strewn on it.
-    let rush_sheen = mix(RUSH_SHEEN, SHOAL_SHEEN, select(0.0, shoaling(i.uv1.y * RIPPLE_DEEP, dist), field));
+    let far_sheen = mix(RUSH_SHEEN, SHOAL_SHEEN, select(0.0, shoaling(i.uv1.y * RIPPLE_DEEP, dist), field));
+    let rush_sheen = mix(NEAR_SHEEN, far_sheen, smoothstep(NEAR_SHEEN_TO.x, NEAR_SHEEN_TO.y, dist));
     var sheen = mix(rough, max(rough, rush_sheen), rushes);
     var shines = f0 * glinting;
     if (field && !torrent && face.white > 0.0) {
