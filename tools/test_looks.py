@@ -4,6 +4,7 @@
 import contextlib
 import io
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -227,11 +228,16 @@ class Together(unittest.TestCase):
         ("deck", ["--ship", "tug", "--ticks", "200", "--room", "engine room"], ""),
     )
 
-    def looked(self, draws, knows=True):
-        """`looks.py` over SHOTS on a game drawing `draws(name, alone)`; what it said and ran."""
+    def looked(self, draws, knows=True, before=None):
+        """`looks.py` over SHOTS on a game drawing `draws(name, alone)`; what it said and ran.
+        `before(now)` leaves in OUT/now what a run cut off did, and `--go-on` is given."""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         base = os.path.join(tmp.name, "baseline")
+        if before:
+            os.makedirs(os.path.join(tmp.name, "now"))
+            before(Path(tmp.name, "now"))
+        flags = ["--go-on"] if before else []
         os.makedirs(base)
         for name, _, _ in self.SHOTS:
             scene().save(os.path.join(base, name + ".png"))
@@ -257,7 +263,9 @@ class Together(unittest.TestCase):
             mock.patch.object(looks, "SHOTS", self.SHOTS),
             mock.patch.object(looks, "BASELINE", base),
             mock.patch.object(looks.subprocess, "run", run),
-            mock.patch.object(sys, "argv", ["looks.py", "--exe", __file__, "--out", tmp.name]),
+            mock.patch.object(
+                sys, "argv", ["looks.py", "--exe", __file__, "--out", tmp.name, *flags]
+            ),
             contextlib.redirect_stdout(said),
         ):
             code = looks.main()
@@ -282,6 +290,35 @@ class Together(unittest.TestCase):
         )
         self.assertEqual(code, 0, said)
         self.assertIn("deck: changed only after", said)
+
+    @staticmethod
+    def cut_off(made, taken):
+        """What a run cut off leaves: its stamp, shots taken since, an older one, half of one."""
+
+        def leave(now):
+            scene().save(now / "menu.png")
+            os.utime(now / "menu.png", (1, 1))
+            (now / "taken-of.txt").write_text(made + "\n", encoding="utf-8")
+            os.utime(now / "taken-of.txt", (2, 2))
+            for name in taken:
+                scene().save(now / f"{name}.png")
+            whole = (now / f"{taken[0]}.png").read_bytes()
+            (now / "crowd.png").write_bytes(whole[: len(whole) // 2])
+
+        return leave
+
+    def test_going_on_takes_only_what_is_missing(self):
+        left = self.cut_off(looks.made_of(__file__), ["deck", "late"])
+        code, said, runs = self.looked(lambda _name, _alone: scene(), before=left)
+        self.assertEqual(code, 0, said)
+        self.assertEqual(sorted(runs), [["crowd"], ["menu"]], "one older, one half written")
+        self.assertIn("2 of 4 kept", said)
+
+    def test_going_on_with_another_game_takes_them_all(self):
+        left = self.cut_off("another", ["deck", "late"])
+        code, said, runs = self.looked(lambda _name, _alone: scene(), before=left)
+        self.assertEqual(code, 0, said)
+        self.assertEqual(runs, [["menu", "deck", "late"], ["crowd"]])
 
     def test_a_game_from_before_takes_them_one_by_one(self):
         code, said, runs = self.looked(lambda _name, _alone: scene(), knows=False)
@@ -370,6 +407,22 @@ class Built(unittest.TestCase):
 
     def test_a_game_that_does_not_build_takes_no_shot(self):
         self.assertIsNone(self.built(101)[0])
+
+    @unittest.skipUnless(os.name == "nt", "a job object is Windows's")
+    def test_a_tool_killed_takes_its_game_with_it(self):
+        tool = (
+            "import subprocess, sys, built_game; built_game.ends_its_games();"
+            "subprocess.run([sys.executable, '-c',"
+            " 'import time; print(1, flush=True); time.sleep(60)'])"
+        )
+        killed = subprocess.Popen(
+            [sys.executable, "-c", tool], cwd=Path(looks.__file__).parent, stdout=subprocess.PIPE
+        )
+        with killed:
+            self.assertEqual(killed.stdout.readline().strip(), b"1", "its game is on")
+            killed.kill()
+            # The game holds the other end of the pipe: it closes once the game has ended.
+            self.assertEqual(killed.communicate(timeout=20)[0], b"")
 
 
 if __name__ == "__main__":

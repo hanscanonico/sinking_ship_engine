@@ -841,4 +841,5 @@ def main():
 
 
 if __name__ == "__main__":
+    built_game.ends_its_games()
     sys.exit(main())
