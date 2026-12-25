@@ -929,19 +929,16 @@ impl Crowd {
                 &frame.bend,
                 &mut blended,
             );
-            hold_back(
-                &figure.skeleton,
-                &self.bones[which],
-                &mut blended,
-                &mut globals,
-            );
+            let whole = (&figure.skeleton, &self.bones[which], self.rest_heads[which]);
             let afloat = matches!(frame.figure_move, FigureMove::Swim | FigureMove::Tread);
             let stand = &stands[*k];
+            let (_, turned, _) = (stand.piece * frame.transform).to_scale_rotation_translation();
+            let up = turned.inverse() * Vec3::Y;
+            hold_back(whole, up, &mut blended, &mut globals);
             let swum_by = walls.filter(|_| stand.swims && afloat);
             let walls = walls.filter(|_| stand.held && !afloat);
             let ease = BACK_EASE * seconds;
             let (mut unbent, mut wanted) = (Vec3::ZERO, Vec3::ZERO);
-            let whole = (&figure.skeleton, &self.bones[which], self.rest_heads[which]);
             let own_crown = std::cell::Cell::new(None);
             let mut given = Vec3::ZERO;
             if stand.held && !afloat {
@@ -2316,18 +2313,24 @@ fn bend_spine(skeleton: &Skeleton, bones: &Bones, by: Quat, pose: &mut [Trs]) {
     }
 }
 
-/// After `bend_into`: its clip's throw and a blow's recoil add up to no more than a back bends.
-fn hold_back(skeleton: &Skeleton, bones: &Bones, pose: &mut [Trs], globals: &mut Vec<Mat4>) {
+/// Its clip's throw, a blow's recoil and its lean off the world's `up` add up to what a back bends.
+fn hold_back(
+    (skeleton, bones, rest_head): (&Skeleton, &Bones, Quat),
+    up: Vec3,
+    pose: &mut [Trs],
+    globals: &mut Vec<Mat4>,
+) {
     let (Some(neck), Some(&hips)) = (bones.neck, bones.spine.first()) else {
         return;
     };
+    let leans = (-figure_sway::thrown_back(up)).max(0.0);
     let mut thrown = |pose: &[Trs]| {
         globals_into(skeleton, pose, globals);
         let at = |node: usize| globals[node].w_axis.truncate();
         figure_sway::thrown_back(at(neck) - at(hips))
     };
     let was = thrown(pose);
-    let most = figure_sway::bends_back(was);
+    let most = figure_sway::bends_back(was + leans) - leans;
     let mut over = was - most;
     // Shared down the spine, a turn moves the neck by less than itself.
     for _ in 0..4 {
@@ -2336,6 +2339,13 @@ fn hold_back(skeleton: &Skeleton, bones: &Bones, pose: &mut [Trs], globals: &mut
         }
         bend_spine(skeleton, bones, Quat::from_rotation_x(over), pose);
         over = thrown(pose) - most;
+    }
+    globals_into(skeleton, pose, globals);
+    let marks = marks_of(globals, bones, rest_head);
+    let was = figure_sway::thrown_back(marks.crown() - marks.neck);
+    let over = was + leans - figure_sway::head_goes_back(was + leans);
+    if over > 1e-3 {
+        turn_at(skeleton, pose, neck, Quat::from_rotation_x(over));
     }
 }
 
@@ -4316,29 +4326,44 @@ pub(crate) mod tests {
             let skeleton = &figure.skeleton;
             let bones = Bones::of(skeleton);
             let mut globals = Vec::new();
-            let mut thrown = |figure_move: FigureMove, bend: &Bend, held: bool| {
+            globals_into(skeleton, &skeleton.rest, &mut globals);
+            let head = globals[bones.head.unwrap()].to_scale_rotation_translation();
+            let whole = (skeleton, &bones, head.1);
+            let mut thrown = |figure_move: FigureMove, bend: &Bend, held: Option<f32>| {
                 let clip = figure.clip(figure_move.name()).expect("a clip a move");
-                let mut most = f32::MIN;
+                let mut most = [f32::MIN; 2];
                 for step in 0..12 {
                     let mut pose = skeleton.rest.clone();
                     clip.sample(clip.duration * step as f32 / 12.0, true, &mut pose);
                     bend_into(skeleton, &bones, bend, &mut pose);
-                    if held {
-                        hold_back(skeleton, &bones, &mut pose, &mut globals);
+                    if let Some(leans) = held {
+                        let up = Quat::from_rotation_x(leans.to_radians()) * Vec3::Y;
+                        hold_back(whole, up, &mut pose, &mut globals);
                     }
                     globals_into(skeleton, &pose, &mut globals);
-                    let marks = marks_of(&globals, &bones, Quat::IDENTITY);
+                    let marks = marks_of(&globals, &bones, head.1);
                     let back = figure_sway::thrown_back(marks.neck - marks.hips);
-                    most = most.max(back.to_degrees());
+                    let head = figure_sway::thrown_back(marks.crown() - marks.neck);
+                    most = [
+                        most[0].max(back.to_degrees()),
+                        most[1].max(head.to_degrees()),
+                    ];
                 }
                 most
             };
-            assert!(thrown(FigureMove::Stagger, &blow, false) > 50.0, "folded");
-            let held = thrown(FigureMove::Stagger, &blow, true);
-            assert!((20.0..29.0).contains(&held), "{held}");
+            let free = thrown(FigureMove::Stagger, &blow, None);
+            assert!(free[0] > 50.0 && free[1] > 50.0, "folded: {free:?}");
+            // Off upright, the whole figure's lean and its own throw together.
+            for leans in [0.0, 14.0] {
+                let held = thrown(FigureMove::Stagger, &blow, Some(leans));
+                let off = held.map(|own| own + leans);
+                assert!((20.0..29.0).contains(&off[0]), "{leans}: back {off:?}");
+                assert!((22.0..41.0).contains(&off[1]), "{leans}: head {off:?}");
+            }
             let still = Bend::default();
-            let run = [false, true].map(|held| thrown(FigureMove::Run, &still, held));
+            let run = [None, Some(0.0), Some(-14.0)].map(|h| thrown(FigureMove::Run, &still, h));
             assert_eq!(run[0], run[1], "bent forward, as its clip has it");
+            assert_eq!(run[0], run[2], "nor less for leaning ahead");
         }
     }
 
