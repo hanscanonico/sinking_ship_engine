@@ -95,12 +95,16 @@ const MIRROR_CLOSE: f32 = 0.06;
 // Share of the slopes lost to the pixel that its one mirrored ray is thrown by; a film throws more.
 const MIRROR_THROWN: f32 = 0.18;
 const FILMED_RAYS: u32 = 4u;
+// So much higher than the picture's top, of its distance, it surely goes on, and may no longer.
+const PAST_TOP: vec2<f32> = vec2<f32>(0.06, 0.30);
 // Her side where the screen does not show it: dark paint.
 const HULL_PAINT: f32 = 0.06;
 // Radians the sky is blurred by in the sea, at least: facet by facet its clouds break into flecks.
 const SKY_BLURRED: f32 = 0.3;
 // A film's key is no moon: this share of the glitter it would lay on the sea.
 const FILMED_GLITTER: f32 = 0.008;
+// Of a lamp's light the sea gives back, in a film: near it, what goes in comes back spread thin.
+const FILMED_LAMPED: f32 = 0.22;
 // The most her lights are drawn over their mean along her, where they crowd.
 const PORTS_MOST: f32 = 5.0;
 // A thin broken line where the face meets what stands in it, metres.
@@ -368,18 +372,43 @@ fn screen_mirrored(p: vec3<f32>, r: vec3<f32>, dist: f32, lost: f32) -> vec4<f32
     let to = ss_segment(p, r, max(1.0, 0.1 * dist));
     if (start.w < 0.5 || to.w < 0.5) { return vec4<f32>(0.0); }
     let hit = ss_trace(start.xyz, to.xyz - start.xyz, 0, MIRROR_STEPS, 1e30);
-    if (hit.w < 0.5) { return vec4<f32>(0.0); }
+    // Drawn out up and down as the lost slopes smear it.
+    let step = clamp(0.05 * sqrt(lost), 1.5 * g.screen.w, 0.02);
+    let filmed = air.eye.w > 0.5;
+    if (hit.w < 0.5) {
+        if (!filmed) { return vec4<f32>(0.0); }
+        let sure = past_the_top(hit.xyz, r);
+        if (sure <= 0.0) { return vec4<f32>(0.0); }
+        return vec4<f32>(smeared(vec2<f32>(hit.x, 2.0 * step), step), sure);
+    }
     let depth = ss_view_depth(hit.z);
     let met = ss_hit(hit.xyz, start.xy, min(2.0 * (ss.ssr.x + ss.ssr.y * depth), MIRROR_CLOSE * depth));
     if (met.w <= 0.0 || met.y < p.y - 0.1) { return vec4<f32>(0.0); }
-    // Drawn out up and down as the lost slopes smear it, a glint held to its neighbours' light.
-    let step = vec2<f32>(0.0, clamp(0.05 * sqrt(lost), 1.5 * g.screen.w, 0.02));
+    var sure = met.w;
+    if (filmed) { sure = min(sure / max(smoothstep(0.0, 0.05, hit.y), 1e-3), 1.0); }
+    return vec4<f32>(smeared(hit.xy, step), sure);
+}
+
+// How sure it is that a ray leaving the picture by its top meets what stands there, gone on up.
+fn past_the_top(hit: vec3<f32>, r: vec3<f32>) -> f32 {
+    if (hit.y >= 0.0 || hit.x <= 0.0 || hit.x >= 1.0 || hit.z <= 0.0) { return 0.0; }
+    let there = ss_depth(vec2<i32>(i32(hit.x * ss.size.x), 0));
+    if (there <= 0.0 || there > hit.z) { return 0.0; }
+    let level = max(length(r.xz), 1e-3);
+    let left = ss_world(vec2<f32>(hit.x, 0.0), hit.z);
+    let stands = ss_world(vec2<f32>(hit.x, 0.0), there);
+    let over = r.y / level * max(dot(stands.xz - left.xz, r.xz) / level, 0.0);
+    return 1.0 - smoothstep(PAST_TOP.x, PAST_TOP.y, over / ss_view_depth(there));
+}
+
+// The screen about a place, up and down, a glint held to its neighbours' light.
+fn smeared(uv: vec2<f32>, step: f32) -> vec3<f32> {
     var sum = vec4<f32>(0.0);
     for (var k = -2; k <= 2; k = k + 1) {
-        let c = textureSampleLevel(scene_color, edge_sampler, hit.xy + step * f32(k), 0.0).rgb;
+        let c = textureSampleLevel(scene_color, edge_sampler, uv + vec2<f32>(0.0, step * f32(k)), 0.0).rgb;
         sum += vec4<f32>(c, 1.0) / (1.0 + max(c.r, max(c.g, c.b)));
     }
-    return vec4<f32>(sum.rgb / (sum.a * pre_exposure()), met.w);
+    return sum.rgb / (sum.a * pre_exposure());
 }
 
 // The normal leant by the k-th of the slopes the pixel lost, another each frame.
@@ -555,7 +584,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     if (glow_on()) {
         col += sea_glow(i.world, n, v, alpha, tint, fresnel, ports);
     }
-    var diffuse = tint;
+    var diffuse = tint * mix(1.0, FILMED_LAMPED, air.eye.w);
     if (cover > 0.002) {
         var flow = skirt.flow;
         if (dot(flow, flow) < 1e-6) { flow = vec2<f32>(0.0); }
@@ -564,7 +593,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         let nf = normalize(vec3<f32>(n.x - foam.relief.x, n.y, n.z - foam.relief.y));
         let lit = sky_irr * (0.75 + 0.25 * foam.thick) + g.sun_color.rgb * (max(dot(nf, l), 0.0) * sun);
         col = mix(col, FOAM_ALBEDO * mix(0.62, 1.0, foam.thick) * lit / PI, foam.cover);
-        diffuse = mix(tint, vec3<f32>(FOAM_ALBEDO), foam.cover);
+        diffuse = mix(diffuse, vec3<f32>(FOAM_ALBEDO), foam.cover);
     }
     if (drawn) {
         col += local_light_radiance(i.clip.xy, view_z, i.world, n, up, v, vec3<f32>(0.02), diffuse, sqrt(alpha), 1u);
