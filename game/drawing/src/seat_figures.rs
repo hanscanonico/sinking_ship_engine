@@ -6,7 +6,7 @@ use crate::figure_move::FigureMove;
 use crate::figure_moves;
 use crate::figure_sway::{Around, Going, Sway};
 use crate::seat_charge::{Charging, SeatCharge};
-use crate::seat_figure::{FigureClips, FigureFrame, SeatFigure};
+use crate::seat_figure::{FigureClips, FigureFrame, Gait, SeatFigure};
 use glam::{Mat4, Quat, Vec3};
 use sim::brawl_rules::BrawlRules;
 use sim::player_state::PlayerAction;
@@ -144,12 +144,18 @@ impl SeatFigures {
         let rules = &self.rules;
         let person = &mut self.seats[seat];
         person.shown = true;
+        let held = field(entry, "hitstop").as_i32() > 0;
+        // From how it is drawn turned, not from where its body has already faced.
+        let going = person.figure.turn().inverse() * crate::axes::point(velocity);
+        person.figure.gait = Gait {
+            toward: (-going.z).atan2(going.x),
+            stopped: held,
+        };
         let mut frame = person
             .figure
             .show(feet, stands, figure_move, speed, sea, seconds);
 
         // In a hit-stop, drawn going as the held knock will send it: the recoil starts on landing.
-        let held = field(entry, "hitstop").as_i32() > 0;
         let going = crate::axes::point(if held {
             field(entry, "held_vel").as_vec3()
         } else {

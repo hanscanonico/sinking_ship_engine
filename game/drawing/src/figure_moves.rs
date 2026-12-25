@@ -69,11 +69,18 @@ pub fn of(entry: &Snapshot, speed: f64, crawling: bool) -> FigureMove {
 pub fn blend(figure_move: FigureMove) -> f32 {
     match figure_move {
         FigureMove::Windup | FigureMove::Shove | FigureMove::Jump => 0.06,
-        FigureMove::Stagger => 0.05,
-        FigureMove::Brace | FigureMove::Land => 0.1,
+        FigureMove::Stagger | FigureMove::Brace | FigureMove::Land => 0.1,
         FigureMove::Fall | FigureMove::Climb => 0.15,
         _ => 0.2,
     }
+}
+
+/// Arms and back only while the body goes on: its legs walk or run under it.
+pub fn over_legs(figure_move: FigureMove) -> bool {
+    matches!(
+        figure_move,
+        FigureMove::Windup | FigureMove::Shove | FigureMove::Brace | FigureMove::Stagger
+    )
 }
 
 /// Played once, holding its end.

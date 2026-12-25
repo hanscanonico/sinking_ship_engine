@@ -396,6 +396,8 @@ pub struct Head {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Bones {
     spine: Vec<usize>,
+    /// By node: the back and all it carries.
+    upper: Vec<bool>,
     neck: Option<usize>,
     head: Option<usize>,
     arms: [Option<usize>; 2],
@@ -427,7 +429,13 @@ impl Bones {
         let mut rest = Vec::new();
         globals_into(skeleton, &skeleton.rest, &mut rest);
         let turned = |node: usize| rest[node].to_scale_rotation_translation().1;
+        let back = node("spine_01");
+        let mut upper: Vec<bool> = Vec::with_capacity(skeleton.parents.len());
+        for (at, parent) in skeleton.parents.iter().enumerate() {
+            upper.push(Some(at) == back || parent.is_some_and(|up| upper[up]));
+        }
         Bones {
+            upper,
             spine: ["spine_01", "spine_02", "spine_03"]
                 .iter()
                 .filter_map(|name| node(name))
@@ -865,6 +873,10 @@ impl Crowd {
             let (mut pose, mut blended, mut globals) = (Vec::new(), Vec::new(), Vec::new());
             let mut palette = Vec::new();
             blend(figure, &frame.clips, &mut pose, &mut blended);
+            if frame.legs != frame.clips || frame.legs_turn.abs() > 1e-3 {
+                let legs = (&frame.legs[..], frame.legs_turn);
+                over_legs(figure, &self.bones[which], legs, &mut pose, &mut blended);
+            }
             bend_into(
                 &figure.skeleton,
                 &self.bones[which],
@@ -2580,6 +2592,44 @@ pub fn blend(
     }
 }
 
+/// A node's turn in the figure's own space.
+fn turn_of(skeleton: &Skeleton, pose: &[Trs], node: usize) -> Quat {
+    let above = std::iter::successors(skeleton.parents[node], |&up| skeleton.parents[up]);
+    above.fold(pose[node].r, |turn, up| pose[up].r * turn)
+}
+
+/// Hips and legs by a mix of their own, turned to their left; the back over them faces as it did.
+fn over_legs(
+    figure: &Figure,
+    bones: &Bones,
+    (legs, turned): (&[drawing::seat_figure::ClipPlay], f32),
+    pose: &mut Vec<Trs>,
+    blended: &mut [Trs],
+) {
+    let Some(&back) = bones.spine.first() else {
+        return;
+    };
+    let turn = turn_of(&figure.skeleton, blended, back);
+    let mut lower = Vec::new();
+    blend(figure, legs, pose, &mut lower);
+    for ((into, from), upper) in blended.iter_mut().zip(lower).zip(&bones.upper) {
+        if !upper {
+            *into = from;
+        }
+    }
+    let Some(hips) = figure.skeleton.parents[back] else {
+        return;
+    };
+    turn_at(
+        &figure.skeleton,
+        blended,
+        hips,
+        Quat::from_rotation_y(turned),
+    );
+    let under = turn_of(&figure.skeleton, blended, hips);
+    blended[back].r = (under.inverse() * turn).normalize();
+}
+
 /// Nodes come parents first.
 pub fn globals_into(skeleton: &Skeleton, pose: &[Trs], globals: &mut Vec<Mat4>) {
     globals.clear();
@@ -2979,6 +3029,55 @@ pub(crate) mod tests {
                 assert!(crown.y > bent.y, "{name}: {crown} no more upright");
                 let left = hold(crown);
                 assert!(left.length() < 0.05, "{name}: its feet moved by {left}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_foot_that_is_down_stays_there_whichever_way_the_body_goes_and_the_chest_keeps_its_way() {
+        let figure = &filed_figures()[0].1;
+        let (skeleton, bones) = (&figure.skeleton, Bones::of(&figure.skeleton));
+        let look = (0..200).map(FigureLook::new).find(|look| look.figure == 0);
+        let look = look.unwrap();
+        let (mut pose, mut blended, mut globals) = (Vec::new(), Vec::new(), Vec::new());
+        let step = 1.0 / 60.0;
+        for told in [FigureMove::Idle, FigureMove::Shove] {
+            for toward in [0.0_f32, 45.0, 90.0, 135.0, 180.0, -45.0, -90.0, -135.0] {
+                let toward = toward.to_radians();
+                let way = Vec3::new(toward.cos(), 0.0, -toward.sin());
+                for speed in [0.9, 1.8, 2.7] {
+                    let mut seat = drawing::seat_figure::SeatFigure::new(&look, &clips_of(figure));
+                    seat.gait.toward = toward;
+                    let mut was: Option<[Vec3; 2]> = None;
+                    let (mut slid, mut down) = (0.0, 0);
+                    for n in 0..300 {
+                        let feet = way * speed * step * n as f32;
+                        let frame = seat.show(feet, Quat::IDENTITY, told, speed, 0.0, step);
+                        blend(figure, &frame.clips, &mut pose, &mut blended);
+                        let chest = turn_of(skeleton, &blended, bones.spine[2]);
+                        let legs = (&frame.legs[..], frame.legs_turn);
+                        over_legs(figure, &bones, legs, &mut pose, &mut blended);
+                        let kept = turn_of(skeleton, &blended, bones.spine[2]);
+                        assert!(kept.angle_between(chest) < 1e-2, "{told:?} {toward}");
+                        globals_into(skeleton, &blended, &mut globals);
+                        let now = bones.feet.map(|f| {
+                            let ankle = globals[f.unwrap()].w_axis.truncate();
+                            frame.transform.transform_point3(ankle)
+                        });
+                        let low = usize::from(now[1].y < now[0].y);
+                        if let Some(was) = was.filter(|_| n > 120 && now[low].y < 0.12) {
+                            down += 1;
+                            slid += (now[low] - was[low]).with_y(0.0).length() / step / speed;
+                        }
+                        was = Some(now);
+                    }
+                    let slid = slid / down as f32;
+                    // A body that goes and feet that do not would make it 1.
+                    assert!(
+                        down > 60 && slid < 0.5,
+                        "{told:?} {toward} at {speed}: {slid}"
+                    );
+                }
             }
         }
     }
