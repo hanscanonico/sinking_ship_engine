@@ -5,6 +5,7 @@ use crate::extras::{self, Acted, Extras};
 use crate::figure_shading;
 use crate::grasp::{self, Reach, Toward};
 use crate::match_loop::{Between, Seen};
+use crate::sashes::Trunk;
 use crate::sinking::water_look::crown_look;
 use crate::sinking::SinkingView;
 use crate::view;
@@ -31,8 +32,7 @@ use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
 use shoal_jobs::JobPool;
 use shoal_render::{
     BodyShape, Camera, Limb, MaterialHandle, Renderer, RippleStir, Shading, SkinnedItem,
-    SkinnedMeshHandle, SkinnedVertex, Wet, LAYER_INSIDE, LAYER_MIRRORED_ONLY, LAYER_NO_SEA,
-    LAYER_OPEN_AIR,
+    SkinnedMeshHandle, Wet, LAYER_INSIDE, LAYER_MIRRORED_ONLY, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use shoal_render::{DrawItem, MeshData, MeshHandle, WaterRing, Wave, WATER_RINGS};
 use sim::brawl_rules::BrawlRules;
@@ -526,8 +526,6 @@ pub struct Crowd {
     backed: Vec<Vec3>,
     /// World: feet, ahead +X, up +Y, right +Z; what its charge flies in (`seat_charge`).
     holders: Vec<Mat4>,
-    /// World, in the order of `SeatCharge::bands`.
-    bands: Vec<Vec<Mat4>>,
     bodies: Vec<Body>,
     shapes: Vec<BodyShape>,
 }
@@ -547,27 +545,6 @@ fn lying_turn(normal: Vec3, top: Vec3) -> f32 {
     let t = t.normalize();
     let b = normal.cross(t);
     (-top.dot(t)).atan2(top.dot(b))
-}
-
-/// Every point on the one joint that places it.
-fn band_mesh(r: &mut Renderer) -> SkinnedMeshHandle {
-    let (points, normals, faces) = drawing::seat_charge::band_mesh();
-    let vertices: Vec<SkinnedVertex> = points
-        .iter()
-        .zip(&normals)
-        .map(|(point, normal)| SkinnedVertex {
-            base: shoal_render::Vertex {
-                pos: point.to_array(),
-                normal: normal.to_array(),
-                tangent: [1.0, 0.0, 0.0, 1.0],
-                uv: [0.0, 0.0],
-                uv1: [0, 0],
-            },
-            joints: [0; 4],
-            weights: [1.0, 0.0, 0.0, 0.0],
-        })
-        .collect();
-    r.add_skinned_mesh(&vertices, &faces)
 }
 
 /// Colours as shares of white on the screen: a spark at its hottest a little under white.
@@ -694,7 +671,6 @@ impl Crowd {
             marks: vec![None; seats],
             backed: vec![Vec3::ZERO; seats],
             holders: vec![Mat4::IDENTITY; seats],
-            bands: vec![Vec::new(); seats],
             bodies: Vec::new(),
             shapes: Vec::new(),
             bones,
@@ -979,7 +955,6 @@ impl Crowd {
             }
             // Its charge, bands and breath are its arms' (`arms::Arms`), before the eye.
             if stand.own {
-                self.bands[seat].clear();
                 continue;
             }
 
@@ -997,19 +972,8 @@ impl Crowd {
                         to(marks.shoulders[1]),
                     ],
                     chest: Some(to(marks.chest)),
-                    hips: to(marks.hips),
-                    neck: to(marks.neck),
-                    ahead: Vec3::X,
                 };
                 self.seats.charge(seat, &parts);
-                // Its bands as Unity's hang under its root: scaled as its figure is.
-                let person = self.seats.seat(seat);
-                let scale = Mat4::from_scale(Vec3::splat(person.look.height));
-                self.bands[seat] = person
-                    .bands(&parts)
-                    .into_iter()
-                    .map(|band| holder * band * scale)
-                    .collect();
             }
 
             let root = transform.w_axis.truncate();
@@ -1050,15 +1014,6 @@ impl Crowd {
             let charge = &self.seats.seat(placed.seat).charge;
             charge_sprites(charge, self.holders[placed.seat], placed.inside, out);
         }
-    }
-
-    /// World, each with the kind of bonus it shows.
-    pub fn bands(&self, seat: usize) -> impl Iterator<Item = (Mat4, i32)> + '_ {
-        let worn = self.seats.seat(seat).charge.bands();
-        self.bands[seat]
-            .iter()
-            .copied()
-            .zip(worn.iter().map(|band| band.kind))
     }
 
     /// In its piece's space.
@@ -1109,7 +1064,10 @@ pub struct People {
     match_clock: Option<f64>,
     /// Seconds of the match since the last frame.
     match_step: f32,
-    band: SkinnedMeshHandle,
+    /// By figure and the parts worn; none where no sash goes round.
+    trunks: HashMap<(usize, Vec<usize>), Option<Trunk>>,
+    /// And by a band's height and depth.
+    sashes: HashMap<(usize, Vec<usize>, [u32; 2]), SkinnedMeshHandle>,
     band_coats: HashMap<i32, MaterialHandle>,
     marks: BrawlMarks,
     /// Our own copy of her surfaces (the sim's are its thread's), made off the frame (~30 ms).
@@ -1231,7 +1189,8 @@ impl People {
             fx: PeopleFx::new(seats as u64),
             match_clock: None,
             match_step: 0.0,
-            band: band_mesh(r),
+            trunks: HashMap::new(),
+            sashes: HashMap::new(),
             band_coats: HashMap::new(),
             marks,
             ground: None,
@@ -1698,13 +1657,31 @@ impl People {
         }
     }
 
-    /// Unity's `SeatCharge.Wear`: each band its own joint of the palette, after the figures'.
+    /// Unity's `SeatCharge.Wear`, as sashes on the figures' own joints (ADR 0510).
     fn wear_bands(&mut self, r: &mut Renderer, now: &Seen) {
         let Some(kinds) = now.bonuses.as_deref().map(|rules| &rules.kinds) else {
             return;
         };
-        for placed in self.crowd.placed() {
-            for (band, kind) in self.crowd.bands(placed.seat) {
+        // About 5 ms each: one a frame before any is needed, not all as bonuses are taken.
+        let mut ahead = 1;
+        for placed in self.crowd.placed().iter().filter(|placed| !placed.own) {
+            let charge = &self.crowd.seats.seat(placed.seat).charge;
+            let bare = charge.bands().is_empty();
+            if bare && ahead == 0 {
+                continue;
+            }
+            let which = self.crowd.figure_of(placed.seat);
+            let worn = &self.crowd.near[placed.seat];
+            let trunk = self.trunks.entry((which, worn.clone())).or_insert_with(|| {
+                ahead = 0;
+                Trunk::of(&self.crowd.figures[which], worn)
+            });
+            let Some(trunk) = trunk.as_ref().filter(|_| !bare) else {
+                continue;
+            };
+            let rows = charge.band_rows(trunk.spine());
+            for (band, (share, deep)) in charge.bands().iter().zip(rows) {
+                let kind = band.kind;
                 let Some(of) = usize::try_from(kind).ok().and_then(|at| kinds.get(at)) else {
                     continue;
                 };
@@ -1712,7 +1689,7 @@ impl People {
                     let (colour, glow) = drawing::seat_charge::band_colours(of.mark);
                     r.add_material(&shoal_render::MaterialDesc {
                         base_color: drawing::maths::linear(colour),
-                        roughness: 0.4,
+                        roughness: 0.75,
                         // As a loose bonus: Unity's BAND_GLOW blows out on Shoal's exposure.
                         emissive: glow.truncate()
                             * (drawing::loose_view::BONUS_GLOW / drawing::seat_charge::BAND_GLOW),
@@ -1720,13 +1697,16 @@ impl People {
                         ..Default::default()
                     })
                 });
-                let palette_offset = self.palette.len() as u32;
-                self.palette.push(band);
+                let sash = (which, worn.clone(), [share, deep].map(f32::to_bits));
+                let mesh = *self.sashes.entry(sash).or_insert_with(|| {
+                    let (vertices, indices) = trunk.sash(share, deep);
+                    r.add_skinned_mesh(&vertices, &indices)
+                });
                 self.items.push(SkinnedItem {
-                    mesh: self.band,
+                    mesh,
                     material,
-                    transform: Mat4::IDENTITY,
-                    palette_offset,
+                    transform: placed.transform,
+                    palette_offset: placed.palette_offset,
                     layers: layers(placed.inside),
                     wet: Wet::DRY,
                 });
@@ -3025,28 +3005,11 @@ pub(crate) mod tests {
         stands[0].feet = Vec3::new(0.5, 0.0, -4.0);
         stands[0].entry = Arc::new(state.to_dict());
         crowd.pose(&stands, &[], Some(&eye()), 1.0 / 60.0);
-        let bands: Vec<(Mat4, i32)> = crowd.bands(0).collect();
-        assert_eq!(
-            bands.iter().map(|(_, kind)| *kind).collect::<Vec<_>>(),
-            [0, 2],
-            "a band a kind"
-        );
-        let height = |band: &Mat4| band.w_axis.y;
-        assert!(
-            height(&bands[0].0) > height(&bands[1].0),
-            "the next one under the last"
-        );
-        for (band, _) in &bands {
-            let at = band.w_axis.truncate();
-            assert!(
-                at.distance(Vec3::new(0.5, at.y, -4.0)) < 0.4 && (0.6..1.8).contains(&at.y),
-                "round its chest: {at}"
-            );
-            assert!(
-                band.transform_vector3(Vec3::Y).normalize().y > 0.9,
-                "level round a body standing"
-            );
-        }
+        let charge = &crowd.seats.seat(0).charge;
+        let kinds: Vec<i32> = charge.bands().iter().map(|band| band.kind).collect();
+        assert_eq!(kinds, [0, 2], "a band a kind");
+        let rows = charge.band_rows(0.5);
+        assert!(rows[0].0 > rows[1].0, "the next one under the last");
     }
 
     #[test]

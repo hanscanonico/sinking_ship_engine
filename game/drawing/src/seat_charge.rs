@@ -2,7 +2,7 @@
 
 use crate::charge_look::{self, Band};
 use crate::maths::{lerp_colour, linear, Draws};
-use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
+use glam::{Vec3, Vec4};
 use sim::player_state::PlayerAction;
 
 /// The Godot game's ArtPalette.CHARGE and CHARGE_CORE.
@@ -38,18 +38,13 @@ pub(crate) const LINE_HIGH: f32 = 0.2;
 pub(crate) const LINE_SIDE: f32 = 0.35;
 
 /// Its share up the spine from hips to neck; the next BAND_STEP lower. BAND_GLOW in nits.
-pub(crate) const BAND_AT: f32 = 0.66;
-pub(crate) const BAND_AHEAD: f32 = 0.05;
+pub const BAND_AT: f32 = 0.66;
 pub(crate) const BAND_STEP: f32 = 0.15;
-pub(crate) const BAND_ACROSS: f32 = 0.205;
-pub(crate) const BAND_FRONT: f32 = 0.155;
-pub(crate) const BAND_THICK: f32 = 0.016;
-pub(crate) const BAND_DEEP: f32 = 0.055;
+pub const BAND_DEEP: f32 = 0.055;
 pub const BAND_GLOW: f32 = 40.0;
 /// With many kinds worn, so every kind still shows apart (ADR 0112).
-pub(crate) const BAND_LOWEST: f32 = 0.08;
+pub const BAND_LOWEST: f32 = 0.08;
 pub(crate) const BAND_FILL: f32 = 0.85;
-const BAND_SEGMENTS: usize = 40;
 
 pub(crate) const MOST_SPARKS: usize = 400;
 pub(crate) const MOST_OWN_SPARKS: usize = 200;
@@ -295,36 +290,10 @@ impl SeatCharge {
             linear(lerp_colour(CORE, HOT, 0.4) * (LINES_BRIGHT * moving * (0.4 + (0.6 * fill))));
     }
 
-    /// Square to the hips-to-neck line, so a band stays round a bent, crawling or swimming chest.
-    pub fn hang(&self, hips: Vec3, neck: Vec3, ahead: Vec3, scale: f32) -> Vec<Mat4> {
-        let up = neck - hips;
-        if self.worn.is_empty() || up.length_squared() < 1e-6 {
-            return Vec::new();
-        }
-
-        let along = up.normalize();
-        let level = ahead - along * ahead.dot(along);
-        let forward = if level.length_squared() > 1e-6 {
-            level.normalize()
-        } else {
-            ahead.normalize()
-        };
-        let side = along.cross(forward).normalize();
-        let forward = side.cross(along);
-        let turn = Quat::from_mat3(&Mat3::from_cols(side, along, forward));
-        let before = forward * (BAND_AHEAD * scale);
+    /// Its bands' middles up a spine so long, as shares of it, each with its depth in BAND_DEEPs.
+    pub fn band_rows(&self, spine: f32) -> Vec<(f32, f32)> {
         let depths: Vec<f32> = self.worn.iter().map(Band::depth).collect();
-        band_rows(&depths, up.length())
-            .into_iter()
-            .map(|(share, deep)| {
-                let middle = hips + up * share;
-                Mat4::from_scale_rotation_translation(
-                    Vec3::new(1.0, deep, 1.0),
-                    turn,
-                    middle + before,
-                )
-            })
-            .collect()
+        band_rows(&depths, spine)
     }
 }
 
@@ -368,48 +337,6 @@ pub fn band_rows(depths: &[f32], spine: f32) -> Vec<(f32, f32)> {
 pub fn band_colours(mark: sim::vec4::Vec4) -> (Vec4, Vec4) {
     let colour = Vec4::new(mark.x as f32, mark.y as f32, mark.z as f32, 1.0);
     (colour, linear(colour) * BAND_GLOW)
-}
-
-/// A flat elliptical ring round the up axis; triangles counter-clockwise seen from outside.
-pub fn band_mesh() -> (Vec<Vec3>, Vec<Vec3>, Vec<u32>) {
-    let mut points = Vec::new();
-    let mut normals = Vec::new();
-    let mut faces = Vec::new();
-
-    // Each face its own corners, so its edges are sharp.
-    for side in 0..4 {
-        let first = points.len() as u32;
-        for around in 0..=BAND_SEGMENTS {
-            let turn = around as f32 * std::f32::consts::TAU / BAND_SEGMENTS as f32;
-            let (s, c) = turn.sin_cos();
-            let outer = Vec3::new(c * BAND_ACROSS, 0.0, s * BAND_FRONT);
-            let inner = Vec3::new(
-                c * (BAND_ACROSS - BAND_THICK),
-                0.0,
-                s * (BAND_FRONT - BAND_THICK),
-            );
-            let outward = Vec3::new(c / BAND_ACROSS, 0.0, s / BAND_FRONT).normalize();
-            let up = Vec3::Y * (BAND_DEEP * 0.5);
-            let (a, b, normal) = match side {
-                0 => (outer - up, outer + up, outward),
-                1 => (outer + up, inner + up, Vec3::Y),
-                2 => (inner + up, inner - up, -outward),
-                _ => (inner - up, outer - up, -Vec3::Y),
-            };
-            points.push(a);
-            points.push(b);
-            normals.push(normal);
-            normals.push(normal);
-        }
-
-        for around in 0..BAND_SEGMENTS as u32 {
-            let a = first + (around * 2);
-            let b = a + 2;
-            faces.extend_from_slice(&[a, a + 1, b, b, a + 1, b + 1]);
-        }
-    }
-
-    (points, normals, faces)
 }
 
 #[cfg(test)]
@@ -483,33 +410,11 @@ mod tests {
         let kinds: Vec<i32> = charge.bands().iter().map(|band| band.kind).collect();
         assert_eq!(kinds, [2, 0, 1, 3]);
         assert_eq!(charge.bands()[0].copies, 2);
-        let hung = charge.hang(Vec3::ZERO, Vec3::Y, Vec3::X, 1.0);
-        assert_eq!(hung.len(), 4);
-        let top = hung[0].w_axis.truncate();
-        assert!((top - Vec3::new(BAND_AHEAD, BAND_AT, 0.0)).length() < 1e-5);
-        assert!(hung[1].w_axis.y < top.y, "each next one under the last");
-        let deep = |at: usize| hung[at].y_axis.length();
-        assert!(deep(0) > deep(1) * 1.4, "two copies drawn deeper than one");
-    }
-
-    #[test]
-    fn on_hands_and_feet_the_bands_lie_round_the_spine_as_it_lies() {
-        // A scrambler's crawl (ADR 0106): its spine along the face, its belly to the deck.
-        let mut charge = SeatCharge::new(false, 0);
-        charge.wear([1, 4, 4]);
-        let (hips, neck) = (Vec3::new(0.0, 0.5, 0.0), Vec3::new(0.55, 0.6, 0.0));
-        let hung = charge.hang(hips, neck, Vec3::NEG_Y, 1.0);
-        let along = (neck - hips).normalize();
-        for band in &hung {
-            let up = band.transform_vector3(Vec3::Y).normalize();
-            assert!(up.dot(along) > 0.999, "square to the spine: {up}");
-            let middle = band.w_axis.truncate();
-            let off = (middle - hips) - along * (middle - hips).dot(along);
-            assert!(
-                (off.length() - BAND_AHEAD).abs() < 1e-4 && off.y < 0.0,
-                "round the spine, toward the belly: {off}"
-            );
-        }
+        let rows = charge.band_rows(1.0);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[0].0, BAND_AT);
+        assert!(rows[1].0 < rows[0].0, "each next one under the last");
+        assert!(rows[0].1 > rows[1].1 * 1.4, "two copies deeper than one");
     }
 
     #[test]
@@ -535,16 +440,6 @@ mod tests {
         let mixed = band_rows(&[3.0, 1.0, 1.0, 1.0, 1.0, 1.0], 0.5);
         assert!(mixed[0].1 > mixed[1].1 * 2.9, "the copies still show");
         assert!(band_rows(&[], 0.5).is_empty());
-    }
-
-    #[test]
-    fn the_band_faces_outward() {
-        let (points, normals, faces) = band_mesh();
-        for triangle in faces.chunks(3) {
-            let [a, b, c] = [0, 1, 2].map(|k| points[triangle[k] as usize]);
-            let normal = normals[triangle[0] as usize];
-            assert!((b - a).cross(c - a).dot(normal) > 0.0);
-        }
     }
 
     #[test]
