@@ -395,8 +395,8 @@ fn path_avoids_a_ramp_whose_foot_is_under() {
     let poop_deck = platform_named(&layout, "poop deck");
     let (surfaces, graph) = graph_over(&layout);
 
-    // The sea over the feet of the ramps up to the boat deck; both decks' middles dry.
-    let by_the_head = pose_of(&layout, rows(&[[0.0, 2.4, 8.0, 0.0]]));
+    // The sea well over the feet of the ramps up to the boat deck; both decks' middles dry.
+    let by_the_head = pose_of(&layout, rows(&[[0.0, 2.75, 8.0, 0.0]]));
     let main_zone = graph.borrow().deck_of(main_deck);
     let boat_zone = graph.borrow().deck_of(boat_deck);
     assert!(!graph.borrow_mut().flooded(main_zone, &by_the_head));
@@ -411,8 +411,9 @@ fn path_avoids_a_ramp_whose_foot_is_under() {
             if layout.platforms[joined[1 - found] as usize].height == 0.0 {
                 feet += 1;
                 let foot = layout.ramps[ramp as usize].end_point(1 - found as i32);
+                let shallows = foot + (Vec3::UP * WalkGraph::SHALLOW);
                 assert!(
-                    surfaces.borrow().wet(foot, &by_the_head),
+                    surfaces.borrow().wet(shallows, &by_the_head),
                     "ramp {ramp}'s foot is under"
                 );
             }
@@ -722,8 +723,11 @@ fn reference_costs(
                 continue;
             }
 
-            if surfaces.borrow().wet(portal.entry, pose) || surfaces.borrow().wet(portal.exit, pose)
-            {
+            let deep = |end: Vec3| {
+                let over_shallows = end + (Vec3::UP * WalkGraph::SHALLOW);
+                surfaces.borrow().wet(over_shallows, pose)
+            };
+            if deep(portal.entry) || deep(portal.exit) {
                 continue;
             }
 
@@ -1096,7 +1100,7 @@ fn a_wade_goes_through_water_but_never_a_shut_door_or_a_flooded_zone() {
         "and the wade"
     );
 
-    let settled = pose_of(&layout, rows(&[[0.0, 1.04, -2.0, 0.0]]));
+    let settled = pose_of(&layout, rows(&[[0.0, 1.55, -5.0, 0.0]]));
     honour(&surfaces, &settled);
     let here = graph.borrow().zone_at(start, on);
     let dry_way = costs_of(&graph, start, on, &settled, false, false);

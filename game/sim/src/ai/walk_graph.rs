@@ -224,6 +224,9 @@ fn compare_doubles(a: f64, b: f64) -> Ordering {
 impl WalkGraph {
     pub const NONE: i32 = -1;
 
+    /// Water no deeper, in metres, closes no way and is no danger: a bot wades it as a player does.
+    pub const SHALLOW: f64 = 0.3;
+
     /// How far apart edges may be and still meet: the data's rectangles are single precision.
     pub const EDGE: f64 = 0.001;
 
@@ -387,8 +390,8 @@ impl WalkGraph {
                 ways.portal_exit.push(portal.exit.held());
                 ways.portal_length
                     .push(WalkSearch::apart(portal.entry, portal.exit));
-                ends.push(portal.entry);
-                ends.push(portal.exit);
+                ends.push(portal.entry + (Vec3::UP * Self::SHALLOW));
+                ends.push(portal.exit + (Vec3::UP * Self::SHALLOW));
             }
         }
 
