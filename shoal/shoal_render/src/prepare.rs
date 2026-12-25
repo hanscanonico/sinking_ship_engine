@@ -157,8 +157,9 @@ impl Renderer {
         };
         scratch.lists = lists;
         mark("faces");
+        let passes: Vec<&cull::Frustum> = std::iter::once(&cam_f).chain(&cascade_f).collect();
         let (skin_batches, skin_prev) =
-            self.skinned_instances(placed, motion, &mut stats.stale, &mut scratch);
+            self.skinned_instances(placed, motion, &passes, &mut stats.stale, &mut scratch);
         let people = if faces.iter().any(|f| f.people) {
             people_before(faces, &self.stood(&skin_batches, placed))
         } else {
@@ -196,7 +197,7 @@ impl Renderer {
         }
         self.timings.prepare_marks = marks;
         self.scratch.lookups = lookups;
-        let fringed = skin_batches.iter().any(|b| self.fringes(b));
+        let fringed = (skin_batches.iter()).any(|b| b.is_seen(0) && self.fringes(b));
         Prepared {
             main,
             shadow,
@@ -382,6 +383,7 @@ impl Renderer {
         &mut self,
         placed: usize,
         motion: bool,
+        passes: &[&cull::Frustum],
         stale_items: &mut u32,
         scratch: &mut Scratch,
     ) -> (Vec<SkinBatch>, Vec<[[f32; 4]; 4]>) {
@@ -412,13 +414,22 @@ impl Renderer {
                 normal,
             });
             let n = (placed + skin_instances.len()) as u32 - 1;
+            let sees = |ball: Vec4| {
+                let each = passes.iter().enumerate();
+                each.fold(0, |mask, (p, pass)| mask | u8::from(pass.sees(ball)) << p)
+            };
+            let seen = self.skin.ball(it).map_or(0, sees);
             match skin_batches.last_mut() {
-                Some(b) if b.mesh == it.mesh && b.material == it.material => b.count += 1,
+                Some(b) if b.mesh == it.mesh && b.material == it.material => {
+                    b.count += 1;
+                    b.seen |= seen;
+                }
                 _ => skin_batches.push(SkinBatch {
                     mesh: it.mesh,
                     material: it.material,
                     start: n,
                     count: 1,
+                    seen,
                 }),
             }
         }

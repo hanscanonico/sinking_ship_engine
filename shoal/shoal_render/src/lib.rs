@@ -76,7 +76,7 @@ pub use lens::Lens;
 pub use lighting::{Aurora, Key, Lighting, Soft, SUN_LUX};
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use local::{LocalExposure, LocalSide};
-pub use lod::{LodSettings, Making as LodMaking};
+pub use lod::{simplified, LodSettings, Making as LodMaking};
 pub use material::{
     Flow, Ice, MaterialDesc, MaterialExtension, Planking, Plating, Surface, Water, Wear, Window,
 };
@@ -470,6 +470,8 @@ pub struct Renderer {
     reset: bool,
     motion: motion::MotionGpu,
     pub post_fx: PostFx,
+    /// Read every frame: of the picture's height, how much something lies over at either end.
+    pub barred: f32,
     /// Neutral by default; `Grade::NIGHT` and `Grade::INTERIOR` for the game to blend between.
     pub grade: Grade,
     post_gpu: tail::PostGpu,
@@ -774,6 +776,7 @@ impl Renderer {
             reset: true,
             motion,
             post_fx: PostFx::default(),
+            barred: 0.0,
             grade: Grade::NEUTRAL,
             post_gpu,
             exposure_gpu,

@@ -533,6 +533,8 @@ pub struct Torrents {
     kept: BTreeMap<String, Kept>,
     mesh: MeshData,
     core: MeshData,
+    /// By job, what is in the air; kept from frame to frame for its memory.
+    made: Vec<Vec<Sprite>>,
 }
 
 impl Torrents {
@@ -603,7 +605,7 @@ impl Torrents {
                     continue;
                 }
             }
-            grains.extend(pour.grains(r.job_pool(), since as f32, &seen));
+            pour.grains(r.job_pool(), since as f32, &seen, &mut self.made, grains);
             let told = [torrent.clouds, torrent.stirs, torrent.parts];
             let (mesh, material, lies) = kept.drawn.get_or_insert_with(|| {
                 let mesh = r.add_mesh(&MeshData::default());
@@ -682,21 +684,48 @@ impl Torrents {
 }
 
 impl Pour {
-    /// All that is in the air, in the order it was thrown in.
-    fn grains(&self, pool: &JobPool, seconds: f32, seen: &Seen) -> impl Iterator<Item = Sprite> {
+    /// All that is in the air put after what `out` holds, in the order it was thrown in.
+    fn grains(
+        &self,
+        pool: &JobPool,
+        seconds: f32,
+        seen: &Seen,
+        made: &mut Vec<Vec<Sprite>>,
+        out: &mut Vec<Sprite>,
+    ) {
         let flying = self.flying(seconds, seen.longest.max(FROTH_LASTS));
         let first = flying.start;
-        let parts: Vec<_> = self.drops[flying].chunks(DROPS_PER_JOB).collect();
-        let parts: Vec<_> = (parts.into_iter().enumerate()).collect();
-        let laid = pool.par_map(&parts, 1, |&(part, drops)| {
-            let mut out = Vec::with_capacity(drops.len());
-            for (index, drop) in (first + part * DROPS_PER_JOB..).zip(drops) {
-                drop.grains(index, seconds, seen, &mut out);
+        let drops = &self.drops[flying];
+        let jobs = drops.len().div_ceil(DROPS_PER_JOB);
+        made.resize_with(jobs.max(made.len()), Vec::new);
+        let made = &mut made[..jobs];
+        pool.par_chunks_mut(made, 1, |job, made| {
+            let from = job * DROPS_PER_JOB;
+            let own = drops[from..].iter().take(DROPS_PER_JOB);
+            made[0].clear();
+            for (index, drop) in (first + from..).zip(own) {
+                drop.grains(index, seconds, seen, &mut made[0]);
             }
-            out
         });
-        laid.into_iter().flatten()
+        joined(pool, made, out);
     }
+}
+
+/// Each of `parts` put after the one before it, and all after what `out` holds.
+fn joined<T: Copy + Send + Sync>(pool: &JobPool, parts: &[Vec<T>], out: &mut Vec<T>) {
+    let ends: Vec<usize> = (parts.iter())
+        .scan(0, |end, part| {
+            *end += part.len();
+            Some(*end)
+        })
+        .collect();
+    let all = ends.last().copied().unwrap_or(0);
+    pool.par_extend(out, all, DROPS_PER_JOB, |range| {
+        let part = ends.partition_point(|&end| end <= range.start);
+        let before = part.checked_sub(1).map_or(0, |last| ends[last]);
+        let all = parts[part..].iter().flatten().copied();
+        all.skip(range.start - before)
+    });
 }
 
 impl Drop {
@@ -1036,6 +1065,20 @@ mod tests {
         let mut out = Vec::new();
         high.grains(1, lasts + 0.01, &seen, &mut out);
         assert!(out.is_empty());
+    }
+
+    #[test]
+    fn what_each_job_made_is_joined_in_its_order_after_what_was_there() {
+        let sizes = [3, 0, DROPS_PER_JOB * 2 + 5, 0, 1, 700];
+        let mut next = 1..;
+        let parts: Vec<Vec<usize>> = (sizes.iter())
+            .map(|&size| next.by_ref().take(size).collect())
+            .collect();
+        let mut out = vec![0];
+        joined(&JobPool::new(4), &parts, &mut out);
+        assert!(out.iter().copied().eq(0..=sizes.iter().sum()));
+        joined(&JobPool::new(4), &[], &mut out);
+        assert_eq!(out.len(), 1 + sizes.iter().sum::<usize>());
     }
 
     #[test]

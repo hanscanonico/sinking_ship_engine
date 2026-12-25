@@ -83,8 +83,8 @@ pub const POMPADOUR: &str = "Pompadour";
 /// After a style's name, and their slot: its hair laid in locks, on a bare head in its place.
 pub const LOCKS: &str = "Locks";
 /// Brows in single hairs, over those painted on a face; and a moustache's, in its own's place.
-const BROW_LOCKS: &str = "BrowLocks";
-const MOUSTACHE_LOCKS: &str = "MoustacheLocks";
+pub const BROW_LOCKS: &str = "BrowLocks";
+pub const MOUSTACHE_LOCKS: &str = "MoustacheLocks";
 /// Skin seen between the hairs of a brow: what is painted under them as dark as they are is a bar.
 const BROW_SKIN: Vec4 = rgb(0.52, 0.36, 0.28);
 /// The same as the sea left it, and the figures and styles it is made for (film_hair.py).

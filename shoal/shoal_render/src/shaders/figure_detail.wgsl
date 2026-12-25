@@ -60,6 +60,8 @@ const LOCK_FILLS: f32 = 0.54;
 const LOCK_ENDS: vec2<f32> = vec2<f32>(0.25, 1.0);
 // Of a pixel, what a hair covers to be drawn whole, with depth and motion: less is blended after.
 const HAIR_CORE: f32 = 0.7;
+// And a lock seen by its mean: they lie several deep, and all of them would be lit for one pixel.
+const LOCK_CORE: f32 = 0.3;
 // Past this much of it a pixel moves as the hair does, not as what lies behind it.
 const HAIR_MOVES: f32 = 0.12;
 // Of its colour, what lies under the locks and at their roots; and, over that, each lock's own.
@@ -547,6 +549,9 @@ fn hair_of(told: vec2<f32>, hairs: f32, wet: f32) -> vec3<f32> {
     return vec3<f32>(abs(fract(across) - middle), wide, shade_hash(own + vec2<i32>(0, 113)));
 }
 
+// Of a pixel, what the hair met last covers to be drawn whole.
+var<private> hair_core: f32 = HAIR_CORE;
+
 // How much of the pixel a lock's hairs cover here.
 fn lock_cover(at: vec2<f32>, wet: f32) -> f32 {
     let across = fwidth(at.x);
@@ -564,7 +569,9 @@ fn lock_cover(at: vec2<f32>, wet: f32) -> f32 {
     let along = along_lock(at);
     let there = smoothstep(0.0, 0.12, along) * (1.0 - smoothstep(LOCK_ENDS.x, LOCK_ENDS.y, along));
     let far = min(LOCK_FILLS * tight, 1.0) * sqrt(there) * select(1.0, SHORT_FILLS, short);
-    return mix(near, far, smoothstep(LOCK_FADE.x, LOCK_FADE.y, w)) * strands_cover(at, across, tight);
+    let meant = smoothstep(LOCK_FADE.x, LOCK_FADE.y, w);
+    hair_core = mix(HAIR_CORE, LOCK_CORE, select(meant, 0.0, short));
+    return mix(near, far, meant) * strands_cover(at, across, tight);
 }
 
 // Hair whose edges are blended over the picture (ADR 0447): `Hair::sheer` or `Hair::locks`.

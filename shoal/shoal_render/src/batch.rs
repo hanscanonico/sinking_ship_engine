@@ -63,6 +63,15 @@ pub(crate) struct SkinBatch {
     pub(crate) material: MaterialHandle,
     pub(crate) start: u32,
     pub(crate) count: u32,
+    /// The passes that see any of them, as `Seen::mask`'s.
+    pub(crate) seen: u8,
+}
+
+impl SkinBatch {
+    /// `pass` 0 is the camera's, 1 + c cascade c's.
+    pub(crate) fn is_seen(&self, pass: usize) -> bool {
+        self.seen & (1 << pass) != 0
+    }
 }
 
 /// A skinned mesh that casts, its instance and the ball that holds it, in the world.

@@ -204,7 +204,8 @@ struct PrepassOut {
 // Whether the opaque passes leave this out, both alike; `alpha` its picture's.
 fn parted(i: VsOut, alpha: f32) -> bool {
     if (hair_fringed()) {
-        return hair_cover(i.uv, alpha, body_wet(i)) < HAIR_CORE;
+        let share = hair_cover(i.uv, alpha, body_wet(i));
+        return share < hair_core;
     }
     if (mat.emissive.w > 0.0 && alpha < shade_cutoff(mat.emissive.w, mat.shading, i.clip.xy)) {
         return true;
@@ -260,6 +261,9 @@ struct FringeOut {
     @location(2) velocity: vec4<f32>,
 };
 
+// Of a lamp's shadow, the taps each of several strands over a pixel takes.
+const FRINGE_TAPS: u32 = 2u;
+
 // What `parted` left out of hair, blended over the finished picture by how much it covers.
 @fragment
 fn fs_fringe(i: VsOut, @builtin(front_facing) front: bool) -> FringeOut {
@@ -267,6 +271,7 @@ fn fs_fringe(i: VsOut, @builtin(front_facing) front: bool) -> FringeOut {
     let share = hair_cover(i.uv, base.a * mat.base_color.a, body_wet(i));
     if (share < 0.004) { discard; }
     var o: FringeOut;
+    lamp_taps = FRINGE_TAPS;
     o.color = vec4<f32>(lit_at(i, front, base).rgb, share);
     o.velocity = vec4<f32>(velocity_of(i.now, i.was), 0.0, select(0.0, 1.0, share > HAIR_MOVES));
     return o;

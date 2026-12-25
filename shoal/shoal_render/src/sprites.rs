@@ -1,6 +1,7 @@
 //! Lit transparent cards drawn back to front after sky and sea, premultiplied (ADR 0011, 0401).
 
 use crate::TextureHandle;
+use bytemuck::Zeroable;
 use glam::{Vec3, Vec4};
 use shoal_jobs::JobPool;
 use std::cmp::Reverse;
@@ -101,10 +102,9 @@ pub(crate) struct Run {
     pub count: u32,
 }
 
-/// A frame's sprites as the shader reads them: as they were given, and the order they are drawn in.
+/// The order a frame's sprites are drawn in, and their pictures.
 #[derive(Default)]
 struct Laid {
-    cards: Vec<SpriteU>,
     order: Vec<u32>,
     pictures: Vec<TextureHandle>,
     /// Those of removed textures, which are not drawn.
@@ -112,6 +112,9 @@ struct Laid {
     keys: Vec<u64>,
     sorted: Vec<u64>,
 }
+
+/// No sprite's: its low half is past the most of them there are.
+const NOT_DRAWN: u64 = u64::MAX;
 
 impl Laid {
     fn lay(
@@ -122,22 +125,24 @@ impl Laid {
         held: impl Fn(TextureHandle) -> bool,
         runs: &mut Vec<Run>,
     ) {
-        let (used, stale) = pictures_of(sprites, held);
+        let (used, stale) = pictures_of(jobs, sprites, held);
         (self.pictures, self.stale) = (used, stale);
         let pictures = &self.pictures;
         let picture = |s: &Sprite| pictures.iter().position(|&p| p == s.texture);
-        self.cards.clear();
-        jobs.par_extend(&mut self.cards, sprites.len(), LAID_PER_JOB, |range| {
-            let laid = sprites[range].iter();
-            laid.map(|s| SpriteU::of(s, picture(s).unwrap_or(0)))
-        });
         self.keys.clear();
         // The farthest first, and ties as given, so a frame draws the same every time.
-        self.keys.extend(
-            (sprites.iter().zip(0u64..))
-                .filter(|(s, _)| s.seen() && (stale == 0 || picture(s).is_some()))
-                .map(|(s, i)| u64::from(!s.at.distance_squared(eye).to_bits()) << 32 | i),
-        );
+        jobs.par_extend(&mut self.keys, sprites.len(), LAID_PER_JOB, |range| {
+            (range.clone().zip(&sprites[range])).map(|(i, s)| {
+                let drawn = s.seen() && (stale == 0 || picture(s).is_some());
+                let off = u64::from(!s.at.distance_squared(eye).to_bits());
+                if drawn {
+                    off << 32 | i as u64
+                } else {
+                    NOT_DRAWN
+                }
+            })
+        });
+        self.keys.retain(|&key| key != NOT_DRAWN);
         by_key(&mut self.keys, &mut self.sorted);
         self.order.clear();
         self.order.extend(self.keys.iter().map(|&key| key as u32));
@@ -168,13 +173,40 @@ impl Laid {
         let first = page * PICTURES;
         &self.pictures[first..self.pictures.len().min(first + PICTURES)]
     }
+
+    fn card(&self, s: &Sprite) -> SpriteU {
+        let picture = self.pictures.iter().position(|&p| p == s.texture);
+        SpriteU::of(s, picture.unwrap_or(0))
+    }
+
+    /// Each sprite as the shader reads it, in the order they were given.
+    fn tell(&self, jobs: &JobPool, sprites: &[Sprite], cards: wgpu::WriteOnly<'_, [u8]>) {
+        // Laid before they go out: a mapped upload is slow to write in bits.
+        const TOGETHER: usize = 32;
+        let mut left = cards;
+        let mut parts = Vec::with_capacity(sprites.len().div_ceil(LAID_PER_JOB));
+        for some in sprites.chunks(LAID_PER_JOB) {
+            let own = left.split_off(..some.len() * size_of::<SpriteU>());
+            parts.push((some, own.expect("room for them all")));
+        }
+        jobs.par_chunks_mut(&mut parts, 1, |_, part| {
+            let (sprites, cards) = &mut part[0];
+            let mut at = 0;
+            for some in sprites.chunks(TOGETHER) {
+                let mut told = [SpriteU::zeroed(); TOGETHER];
+                for (card, s) in told.iter_mut().zip(some) {
+                    *card = self.card(s);
+                }
+                let bytes = bytemuck::cast_slice(&told[..some.len()]);
+                cards.slice(at..at + bytes.len()).copy_from_slice(bytes);
+                at += bytes.len();
+            }
+        });
+    }
 }
 
-/// The pictures of what is seen, and how many sprites are of one no longer held.
-fn pictures_of(
-    sprites: &[Sprite],
-    held: impl Fn(TextureHandle) -> bool,
-) -> (Vec<TextureHandle>, u32) {
+/// The pictures of what is seen, each with how many are of it.
+fn counted(sprites: &[Sprite]) -> Vec<(TextureHandle, u32)> {
     let mut used: Vec<(TextureHandle, u32)> = Vec::new();
     let mut last = 0;
     for s in sprites.iter().filter(|s| s.seen()) {
@@ -186,6 +218,24 @@ fn pictures_of(
             });
         }
         used[last].1 += 1;
+    }
+    used
+}
+
+/// The pictures of what is seen, and how many sprites are of one no longer held.
+fn pictures_of(
+    jobs: &JobPool,
+    sprites: &[Sprite],
+    held: impl Fn(TextureHandle) -> bool,
+) -> (Vec<TextureHandle>, u32) {
+    let parts: Vec<&[Sprite]> = sprites.chunks(LAID_PER_JOB).collect();
+    let parts = jobs.par_map(&parts, 1, |part| counted(part));
+    let mut used: Vec<(TextureHandle, u32)> = Vec::new();
+    for (picture, count) in parts.into_iter().flatten() {
+        match used.iter_mut().find(|(p, _)| *p == picture) {
+            Some((_, all)) => *all += count,
+            None => used.push((picture, count)),
+        }
     }
     let mut stale = 0;
     used.retain(|&(picture, count)| {
@@ -245,14 +295,12 @@ impl Grown {
         Grown { buffer, label }
     }
 
-    /// Whether it had to be made anew.
-    fn write(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, bytes: &[u8]) -> bool {
-        let need = bytes.len() as u64;
-        let grew = need > self.buffer.size();
+    /// Whether it had to be made anew to hold so many.
+    fn hold(&mut self, device: &wgpu::Device, bytes: u64) -> bool {
+        let grew = bytes > self.buffer.size();
         if grew {
-            *self = Self::new(device, self.label, need.next_power_of_two());
+            *self = Self::new(device, self.label, bytes.next_power_of_two());
         }
-        queue.write_buffer(&self.buffer, 0, bytes);
         grew
     }
 }
@@ -401,12 +449,17 @@ impl SpritesGpu {
         if self.runs.is_empty() {
             return self.laid.stale;
         }
-        let cards = bytemuck::cast_slice(&self.laid.cards);
         let order = bytemuck::cast_slice(&self.laid.order);
-        let mut grew = self.cards.write(device, queue, cards);
-        grew |= self.order.write(device, queue, order);
+        let cards = (self.pending.len() * size_of::<SpriteU>()) as u64;
+        let mut grew = self.cards.hold(device, cards);
+        grew |= self.order.hold(device, order.len() as u64);
         if grew {
             self.groups.clear();
+        }
+        queue.write_buffer(&self.order.buffer, 0, order);
+        let cards = wgpu::BufferSize::new(cards).expect("none is drawn of none");
+        if let Some(mut told) = queue.write_buffer_with(&self.cards.buffer, 0, cards) {
+            self.laid.tell(jobs, &self.pending, told.slice(..));
         }
         for page in 0..self.laid.pictures.len().div_ceil(PICTURES) {
             let bound = self.laid.page(page);
@@ -508,20 +561,37 @@ mod tests {
         (laid, runs)
     }
 
-    fn drawn(laid: &Laid) -> Vec<f32> {
-        let cards = laid.order.iter().map(|&i| &laid.cards[i as usize]);
-        cards.map(|card| card.at_size[0]).collect()
+    fn drawn(laid: &Laid, sprites: &[Sprite]) -> Vec<f32> {
+        let order = laid.order.iter();
+        order.map(|&i| sprites[i as usize].at.x).collect()
     }
 
     #[test]
     fn far_first_in_one_draw_whatever_their_pictures() {
         let sprites = [at(1.0, 0), at(5.0, 0), at(3.0, 1), at(4.0, 0), at(2.0, 7)];
         let (laid, runs) = laid(&sprites, |_| true);
-        assert_eq!(drawn(&laid), [5.0, 4.0, 3.0, 2.0, 1.0]);
+        assert_eq!(drawn(&laid, &sprites), [5.0, 4.0, 3.0, 2.0, 1.0]);
         assert_eq!(runs.len(), 1);
         assert_eq!(runs[0].count, 5);
-        for (card, sprite) in laid.cards.iter().zip(&sprites) {
-            assert_eq!(laid.page(0)[card.kind[3] as usize], sprite.texture);
+        for sprite in &sprites {
+            let bound = laid.card(sprite).kind[3] as usize;
+            assert_eq!(laid.page(0)[bound], sprite.texture);
+        }
+    }
+
+    #[test]
+    fn many_are_told_and_sorted_by_several_hands_as_by_one() {
+        let far = |i: u32| (i * 7919 % 10_007) as f32 + 1.0;
+        let sprites: Vec<Sprite> = (0..10_000).map(|i| at(far(i), i % 5)).collect();
+        let (laid, runs) = laid(&sprites, |_| true);
+        assert!(drawn(&laid, &sprites).is_sorted_by(|a, b| a >= b));
+        assert_eq!((runs.len(), runs[0].count), (1, 10_000));
+        let mut told = vec![SpriteU::zeroed(); sprites.len()];
+        let bytes: &mut [u8] = bytemuck::cast_slice_mut(&mut told);
+        laid.tell(&JobPool::new(3), &sprites, bytes.into());
+        for (told, sprite) in told.iter().zip(&sprites) {
+            assert_eq!(told.at_size, [sprite.at.x, 0.0, 0.0, 1.0]);
+            assert_eq!(told.kind, laid.card(sprite).kind);
         }
     }
 
@@ -545,8 +615,9 @@ mod tests {
         let (none, runs) = laid(&[clear, empty], |_| true);
         assert!(none.order.is_empty() && runs.is_empty());
         let gone = TextureHandle::placeholder(4);
-        let (left, runs) = laid(&[at(3.0, 4), at(1.0, 0), at(2.0, 4)], |t| t != gone);
-        assert_eq!((left.stale, drawn(&left)), (2, vec![1.0]));
+        let sprites = [at(3.0, 4), at(1.0, 0), at(2.0, 4)];
+        let (left, runs) = laid(&sprites, |t| t != gone);
+        assert_eq!((left.stale, drawn(&left, &sprites)), (2, vec![1.0]));
         assert_eq!(runs.len(), 1);
     }
 

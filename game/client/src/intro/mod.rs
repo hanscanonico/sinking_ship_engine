@@ -25,6 +25,7 @@ pub mod take;
 pub mod torrent;
 pub mod wake;
 
+use crate::applied;
 use crate::audio::Audio;
 use crate::extras::Acted;
 use crate::flow::{Flow, Press};
@@ -162,6 +163,8 @@ pub struct Intro {
     was: f64,
     /// Real seconds the shot has been up: more than its own where its match cannot keep up.
     took: f64,
+    /// Those of each of its frames, told with `PROFILE=1`.
+    frames: Vec<f64>,
     /// Up to which the shot's sounds were made.
     sounded: f64,
     /// Seconds its card was up before its first shot opened.
@@ -174,6 +177,8 @@ pub struct Intro {
     hired: BTreeMap<String, Person>,
     /// Where the shot's extras have their eyes this frame, in the world.
     eyes: Vec<Vec3>,
+    /// `Acted::nearest` of each, once the shot's eye was first in its place.
+    nearest: Vec<f32>,
     sea: Option<SeaNow>,
     /// Where its boats are this frame, in the world.
     boats: [Option<Mat4>; boat::MOST],
@@ -208,11 +213,13 @@ impl Intro {
             was: 0.0,
             sounded: 0.0,
             took: 0.0,
+            frames: Vec::new(),
             carded: 0.0,
             act: None,
             looks,
             hired: BTreeMap::new(),
             eyes: Vec::new(),
+            nearest: Vec::new(),
             sea: None,
             boats: [None; boat::MOST],
             props: Props::default(),
@@ -308,7 +315,12 @@ impl Intro {
             if self.took > seconds + LATE {
                 log::info!("intro: {name} took {:.2} s for its {seconds}", self.took);
             }
+            if std::env::var_os("PROFILE").is_some() {
+                log::info!("intro: {name}, {}", frames_told(&mut self.frames));
+            }
         }
+        self.frames.clear();
+        self.nearest.clear();
         self.stage = stage;
         self.halves.clear();
         (self.seconds, self.took, self.sounded, self.late) = (0.0, 0.0, 0.0, false);
@@ -322,6 +334,7 @@ impl Intro {
     fn step(&mut self, dt: f64, made: bool, held: Option<&str>) -> Turn {
         self.cut = false;
         self.took += dt;
+        self.frames.push(dt);
         let dt = dt.min(LONGEST_FRAME);
         match self.stage {
             Stage::Opening { warming: false } => {
@@ -491,19 +504,16 @@ impl Intro {
             let another = |other: usize| eyes.get(other).copied();
             let own = hers.space(shot.on, extra.piece, extra.rides);
             let spaces = (own, hers.space(shot.on, extra.piece, None));
-            Some(extra.acted((who, index), self.seconds, spaces, &props, another))
+            Some(Acted {
+                nearest: self.nearest.get(index).copied().unwrap_or(0.0),
+                ..extra.acted((who, index), self.seconds, spaces, &props, another)
+            })
         });
         acted.collect()
     }
 
     /// Its people dressed, if they are others than before, and where the shot's have their eyes.
-    fn call(
-        &mut self,
-        r: &mut Renderer,
-        people: &mut People,
-        hers: &Hers,
-        camera: &shoal_render::Camera,
-    ) {
+    fn call(&mut self, r: &mut Renderer, people: &mut People, hers: &Hers) {
         if self.hired != self.film.reel.people {
             self.hired.clone_from(&self.film.reel.people);
             people.hire(r, self.hired.values().map(Person::look).collect());
@@ -515,7 +525,7 @@ impl Intro {
             });
             eyes.collect()
         });
-        self.eyes = people.eyes_of(&self.acted(hers, &guessed), camera);
+        self.eyes = people.eyes_of(&self.acted(hers, &guessed));
     }
 
     /// The shot's looks and its points' space.
@@ -855,6 +865,17 @@ impl Play {
     pub fn film_glass(&self, r: &mut Renderer, dt: f32) {
         let seen = self.intro.as_ref().and_then(Intro::seen);
         r.set_light_shadow_size(seen.and_then(|(looks, _)| looks.shadows).unwrap_or(0));
+        if let (Some(intro), Some(flow)) = (&self.intro, &self.flow) {
+            // Recorded, a frame may take as long as it likes: only one played live is drawn smaller.
+            let live = intro.studio.is_none() && !self.start.clock.framed();
+            let share = seen.and_then(|(looks, _)| looks.scale.filter(|_| live));
+            r.set_render_scale(applied::render_scale(flow.settings()) * share.unwrap_or(1.0));
+            let (wide, high) = r.size();
+            r.barred = match intro.rolls() {
+                true => plate::barred(wide as f32 / high.max(1) as f32),
+                false => 0.0,
+            };
+        }
         let Some((looks, on)) = seen else {
             return;
         };
@@ -889,7 +910,7 @@ impl Play {
             return;
         };
         let acted = intro.acted(&hers, &intro.eyes);
-        people.act(r, &acted, &game.now, &self.camera);
+        people.act(r, &acted, &game.now);
         if intro.studio.is_some() && intro.kept() {
             let Some(shot) = intro.shot() else { return };
             let back = match shot.on {
@@ -1136,7 +1157,7 @@ impl Play {
             return;
         };
         if let Some(people) = &mut self.her.people {
-            intro.call(r, people, &hers, &self.camera);
+            intro.call(r, people, &hers);
         }
         let Some(shot) = intro.shot() else {
             return;
@@ -1154,6 +1175,8 @@ impl Play {
         if warming {
             return;
         }
+        let begins = intro.nearest.is_empty();
+        let nearest = begins.then(|| nearest(shot, &set, &hers));
         let due = shot
             .sounds
             .iter()
@@ -1164,7 +1187,63 @@ impl Play {
             }
         }
         intro.sounded = intro.sounded.max(seconds);
+        if let Some(nearest) = nearest {
+            intro.nearest = nearest;
+        }
     }
+}
+
+/// Of each of its extras, `Acted::nearest`: looked for along the whole shot, its eye and theirs.
+fn nearest(shot: &Shot, set: &Set, hers: &Hers) -> Vec<f32> {
+    const LOOKS: u8 = 12;
+    let looks = (0..=LOOKS).map(|look| {
+        let seconds = shot.seconds * f64::from(look) / f64::from(LOOKS);
+        (seconds, shot.camera(seconds, set))
+    });
+    let looks: Vec<_> = looks.collect();
+    let of = |one: &cast::Extra| {
+        let (on, her) = hers.space(shot.on, one.piece, one.rides);
+        let off = looks.iter().map(|(seconds, eye)| {
+            one.eyes(*seconds, on, her).distance(eye.position) * (eye.fov_y * 0.5).tan()
+        });
+        off.fold(f32::MAX, f32::min)
+    };
+    shot.extras.iter().map(of).collect()
+}
+
+/// A shot's frames, each in seconds, as one line of a log.
+fn frames_told(frames: &mut [f64]) -> String {
+    let along = by_parts(frames);
+    frames.sort_by(f64::total_cmp);
+    let at = |share: f64| {
+        let index = (share * frames.len() as f64) as usize;
+        1e3 * frames[index.min(frames.len() - 1)]
+    };
+    if frames.is_empty() {
+        return "no frames".into();
+    }
+    let late = frames.iter().filter(|&&seconds| seconds > 1.0 / 30.0);
+    format!(
+        "{} frames: median {:.1} ms, p95 {:.1} ms, worst {:.1} ms, {} over 33 ms; along it {along}",
+        frames.len(),
+        at(0.5),
+        at(0.95),
+        at(1.0),
+        late.count()
+    )
+}
+
+/// The mean of its frames in milliseconds in each part of a shot, one after another.
+fn by_parts(frames: &[f64]) -> String {
+    const PARTS: usize = 10;
+    let part = frames.iter().sum::<f64>() / PARTS as f64;
+    let (mut gone, mut counts) = (0.0, [0u32; PARTS]);
+    for seconds in frames {
+        counts[((gone / part) as usize).min(PARTS - 1)] += 1;
+        gone += seconds;
+    }
+    let mean = |count: u32| format!("{:.0}", 1e3 * part / f64::from(count.max(1)));
+    counts.map(mean).join(" ")
 }
 
 /// Whether what has its middle `at` in her space is struck from the set.
@@ -1267,6 +1346,32 @@ mod tests {
             assert!((both - 1.0).abs() < 1e-5, "{both} at {seconds}");
             assert!((one(seconds) - one(seconds + 1.0 / 60.0)).abs() < 0.15);
         }
+    }
+
+    #[test]
+    fn who_comes_up_to_the_lens_is_drawn_for_there_from_the_first() {
+        let told = r#"{"name": "a", "seconds": 4, "eye": [[0, 1.6, 0], [0, 1.6, 0]],
+            "look": [[9, 1.6, 0], [9, 1.6, 0]], "fov": [90, 90], "extras": [
+                {"who": "a", "at": [20, 0, 0], "faces": 180,
+                    "walks": [{"from": 0, "seconds": 4, "to": [5, 0, 0]}]},
+                {"who": "b", "at": [30, 0, 0], "faces": 180}]}"#;
+        let shot: Shot = serde_json::from_str(told).expect("a shot");
+        let whole = Mat4::IDENTITY;
+        let hers = Hers {
+            her: whole,
+            pieces: [whole; 3],
+            boats: [whole; boat::MOST],
+        };
+        let set = Set {
+            her: whole,
+            boat: None,
+            seat: &|_| None,
+            sea: &|_| 0.0,
+            felt: 0.0,
+        };
+        let near = nearest(&shot, &set, &hers);
+        assert!((4.5..5.0).contains(&near[0]), "{near:?}");
+        assert!((29.5..30.0).contains(&near[1]), "{near:?}");
     }
 
     #[test]

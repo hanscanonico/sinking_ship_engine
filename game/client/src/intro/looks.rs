@@ -54,6 +54,8 @@ pub struct Looks {
     pub stop: Option<f32>,
     /// Parts of a second its shutter is open for, `SHUTTER` where untold.
     pub shutter: Option<f32>,
+    /// Of the settings' render scale, while it plays live: for a lens filled with water.
+    pub scale: Option<f32>,
     /// A disc's width over its height.
     pub squeeze: Option<f32>,
     /// What it is focused on, one after another.
@@ -218,6 +220,7 @@ impl Looks {
             grain: either(&self.grain, &film.grain),
             stop: either(&self.stop, &film.stop),
             shutter: either(&self.shutter, &film.shutter),
+            scale: either(&self.scale, &film.scale),
             squeeze: either(&self.squeeze, &film.squeeze),
             focus: self.focus.clone().or_else(|| film.focus.clone()),
         }

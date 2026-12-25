@@ -149,6 +149,7 @@ fn a_scene_drawn_smaller_is_shown_at_the_windows_size() {
     };
     let mut r = Renderer::with_config(noop_context(), 320, 180, frame_pool(), &config);
     assert_eq!((r.size(), r.scene_size()), ((320, 180), (160, 90)));
+    r.barred = 0.2;
     let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
     let paint = r.add_material(&MaterialDesc::default());
     let items = [DrawItem::new(
@@ -907,11 +908,9 @@ fn what_the_tables_cannot_hold_is_counted() {
     assert_eq!(stats.dropped, Dropped::default());
 }
 
-#[test]
-fn a_skinned_mesh_removed_is_drawn_no_more_and_the_others_still_are() {
-    let mut r = Renderer::new(noop_context(), 64, 64, frame_pool());
-    let paint = r.add_material(&MaterialDesc::default());
-    let corner = |x: f32, y: f32| SkinnedVertex {
+/// A triangle that one joint bears.
+fn borne_corners() -> [SkinnedVertex; 3] {
+    [[-1.0, 0.0], [1.0, 0.0], [0.0, 1.0]].map(|[x, y]| SkinnedVertex {
         base: Vertex {
             pos: [x, y, 0.0],
             normal: [0.0, 0.0, 1.0],
@@ -919,8 +918,52 @@ fn a_skinned_mesh_removed_is_drawn_no_more_and_the_others_still_are() {
         },
         joints: [0; 4],
         weights: [1.0, 0.0, 0.0, 0.0],
+    })
+}
+
+#[test]
+fn a_person_is_drawn_by_the_passes_that_see_them_alone() {
+    let mut r = Renderer::new(noop_context(), 64, 64, frame_pool());
+    let material = r.add_material(&MaterialDesc::default());
+    let mesh = r.add_skinned_mesh(&borne_corners(), &[0, 1, 2]);
+    let day = Lighting::from_sun_elevation(30.0, 200.0);
+    let dark = Lighting {
+        key: Some(Key {
+            toward: Vec3::Y,
+            color: Vec3::ZERO,
+            angular_radius: 0.0,
+        }),
+        ..day
     };
-    let corners = [corner(-1.0, 0.0), corner(1.0, 0.0), corner(0.0, 1.0)];
+    let mut drawn = |z: f32, light: &Lighting| {
+        let one = SkinnedItem {
+            mesh,
+            material,
+            transform: Mat4::from_translation(Vec3::new(0.0, 1.0, z)),
+            palette_offset: 0,
+            layers: LAYER_OPEN_AIR,
+            wet: Wet::DRY,
+        };
+        r.set_skinned(&[one], &[Mat4::IDENTITY]);
+        let eye = Camera {
+            position: Vec3::Y,
+            ..Camera::default()
+        };
+        let (_, _, _, stats) = r.capture(&[], &eye, light);
+        (stats.triangles, stats.draw_calls)
+    };
+    let (seen, behind) = (drawn(-5.0, &day), drawn(5.0, &day));
+    assert_eq!(seen.0 - behind.0, 1, "before the eye, then behind it");
+    let (unlit, nowhere) = (drawn(-5.0, &dark), drawn(5.0, &dark));
+    assert!(unlit.1 < seen.1, "{unlit:?} casts no shadow, as {seen:?}");
+    assert!(nowhere.1 < behind.1, "{behind:?} casts one from behind");
+}
+
+#[test]
+fn a_skinned_mesh_removed_is_drawn_no_more_and_the_others_still_are() {
+    let mut r = Renderer::new(noop_context(), 64, 64, frame_pool());
+    let paint = r.add_material(&MaterialDesc::default());
+    let corners = borne_corners();
     let [first, second] = [(); 2].map(|()| r.add_skinned_mesh(&corners, &[0, 1, 2]));
     let item = |mesh| SkinnedItem {
         mesh,

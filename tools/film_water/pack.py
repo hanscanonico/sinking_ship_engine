@@ -52,6 +52,9 @@ RISES, WHITENS, SIDES, LIFTS = (0.10, 0.40), (0.12, 0.5), 5.0, 0.06
 # looked through, what a square metre of drops in one takes of the light, and what of it is left to
 # those in no light, to those under the open sky and to those the shot's key reaches.
 WEIGHED, THROUGH, TAKES, LEFT = 1.0, 12, 0.55, (0.26, 0.30, 0.44)
+# Its drops finer than the finest line the client draws (`HAIR` a metre off, at `SEA_FINE` of their
+# size; over `CLOTS` they are clots) it draws as thin: under this share of one, fewer stand for all.
+HAIR, SEA_FINE, CLOTS, STANDS = 0.0011, 0.4, 0.05, 0.7
 # A shot that `frays` its foam has it broken finer than its cells: metres its lumps are wide and
 # the share of that they stand out, seconds till they are other lumps, and the foam (0 to 1) from
 # which and the speed (m/s) at which they are whole.
@@ -709,15 +712,20 @@ def flown(drops, second):
     return drops[:, 1:4] + drops[:, 4:7] * gone - falls * [0.0, 1.0, 0.0]
 
 
+def lasting(drops):
+    """Seconds each of a sea's is in the air."""
+    up = drops[:, 5].astype(float)
+    lasts = (up + np.sqrt(up * up + 2.0 * GRAVITY * np.maximum(drops[:, 2], 0.35))) / GRAVITY
+    return np.where(drops[:, 7] > 0.0, np.minimum(lasts, 3.2), 0.5)
+
+
 def shaded(told, water, drops):
     """Of a sea, each drop's share of the light, by all the spray about it half its way through."""
     low, high = np.array(water["low"]) - 2.0, np.array(water["high"]) + 14.0
     shape = np.ceil((high - low) / WEIGHED).astype(int)
     key = np.array(shot_of(told)[0]["looks"]["key"]["from"], float)
     ways = [np.array([0.0, 1.0, 0.0]), key / np.linalg.norm(key)]
-    up = drops[:, 5].astype(float)
-    lasts = (up + np.sqrt(up * up + 2.0 * GRAVITY * np.maximum(drops[:, 2], 0.35))) / GRAVITY
-    lasts = np.where(drops[:, 7] > 0.0, np.minimum(lasts, 3.2), 0.5)
+    lasts = lasting(drops)
     middle = drops[:, 0] + 0.4 * lasts
     drops = drops.copy()
     for index in range(int(np.ceil(middle.max() * water["fps"])) + 1):
@@ -744,6 +752,25 @@ def shaded(told, water, drops):
     return drops
 
 
+def thinned(told, water, drops):
+    """Of a sea, the drops too fine to be seen one by one made fewer, and those left as much larger."""
+    middle = drops[:, 0] + 0.4 * lasting(drops)
+    at = flown(drops, middle[:, None])
+    far = np.full(len(drops), np.inf)
+    frames = np.round(middle * water["fps"]).astype(int)
+    for index in np.unique(frames):
+        now = frames == index
+        eye = Eye(told, index / water["fps"])
+        for one in (eye, *eye.others):
+            far[now] = np.minimum(far[now], np.linalg.norm(at[now] - one.at, axis=1))
+    whole = STANDS * HAIR * far / SEA_FINE
+    fine = (drops[:, 7] > 0.0) & (drops[:, 7] < whole)
+    left = np.random.default_rng(1916).random(len(drops)) * whole < drops[:, 7]
+    drops = drops.copy()
+    drops[fine, 7] = np.minimum(whole, 0.99 * CLOTS * told["grows"])[fine]
+    return drops[~fine | left]
+
+
 def main():
     name, folder = sys.argv[1:3]
     faces_most = int(sys.argv[3]) if len(sys.argv) > 3 else WATERS[name].get("faces", 24000)
@@ -755,7 +782,7 @@ def main():
     drops = [some for *_, thrown in made for some in thrown]
     drops = np.concatenate(drops) if drops else np.zeros((0, 9), np.float32)
     if WATERS[name].get("sea"):
-        drops = shaded(WATERS[name], water, drops)
+        drops = thinned(WATERS[name], water, shaded(WATERS[name], water, drops))
     head = dict(fps=water["fps"], fastest=water["fastest"], frames=[len(f) for f, *_ in made])
     if WATERS[name].get("sea"):
         head.update(sea=True, grows=WATERS[name]["grows"])

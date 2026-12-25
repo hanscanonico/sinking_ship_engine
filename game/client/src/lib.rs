@@ -17,6 +17,7 @@ mod dressing;
 mod dry;
 mod extras;
 mod far;
+mod farther;
 mod figure_bind;
 mod figure_shading;
 mod finder;
@@ -363,6 +364,7 @@ pub fn run() {
         her,
         view: match_view::MatchView::new(),
         drawn: Vec::new(),
+        grains: Vec::new(),
         lit_shown: true,
         mains: 1.0,
         failing: Vec::new(),

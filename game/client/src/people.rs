@@ -1898,12 +1898,11 @@ impl People {
     }
 
     /// Where each of these would have its eyes.
-    pub fn eyes_of(&self, acted: &[Acted], camera: &Camera) -> Vec<Vec3> {
-        let set = self.extras_set(camera);
-        self.extras.eyes(acted, &set)
+    pub fn eyes_of(&self, acted: &[Acted]) -> Vec<Vec3> {
+        self.extras.eyes(acted, &self.extras_set())
     }
 
-    fn extras_set(&self, camera: &Camera) -> extras::Set<'_> {
+    fn extras_set(&self) -> extras::Set<'_> {
         extras::Set {
             figures: &self.crowd.figures,
             bones: &self.crowd.bones,
@@ -1911,15 +1910,13 @@ impl People {
             soles: &self.crowd.soles,
             floors: self.surfaces.as_ref().map(|on| (on, &self.stairs)),
             step: self.rules.step_height,
-            eye: camera.position,
-            tan: (camera.fov_y * 0.5).tan(),
         }
     }
 
     /// Before `draw_seen`: who of them the frame shows.
-    pub fn act(&mut self, r: &Renderer, acted: &[Acted], now: &Seen, camera: &Camera) {
+    pub fn act(&mut self, r: &Renderer, acted: &[Acted], now: &Seen) {
         let mut extras = std::mem::take(&mut self.extras);
-        let set = self.extras_set(camera);
+        let set = self.extras_set();
         let pose = now.pose.of_piece(0);
         let back = self.ship.inverse();
         let indoors = self.indoors.as_ref();

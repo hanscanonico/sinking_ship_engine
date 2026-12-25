@@ -75,6 +75,15 @@ pub(crate) struct PassTargets<'a> {
     pub shut: bool,
 }
 
+/// Of a picture's height, how far under its bars a lens's blur and a shutter's still reach.
+const BARS_CLEAR: f32 = 0.05;
+
+/// The rows at either end of a picture so many `high` that nothing of it is seen of.
+fn under_bars(barred: f32, high: u32) -> u32 {
+    let share = (barred - BARS_CLEAR).clamp(0.0, 0.4);
+    (share * high as f32) as u32
+}
+
 impl PassTargets<'_> {
     fn keep_to_part(&self, pass: &mut wgpu::RenderPass) {
         if let Some((w, h)) = self.part {
@@ -132,7 +141,8 @@ impl Plan {
             costs: Vec::new(),
         };
         // Costs in ~0.05 µs (software adapter): buffers 9, material 4, draw 2/3/9, multi 1.
-        let skin = prep.skin.len() as u32;
+        let seen = |pass: usize| prep.skin.iter().filter(|b| b.is_seen(pass)).count() as u32;
+        let skin = seen(0);
         let costs = |batches: &[crate::Batch], draw: u32, binds_material: bool| -> Vec<u32> {
             let draw = if multi_draw { 1 } else { draw };
             let mut last: Option<&crate::Batch> = None;
@@ -159,7 +169,7 @@ impl Plan {
         for (c, batches) in prep.shadow.iter().enumerate().take(t.cascades) {
             plan.push(
                 Pass::Cascade(c),
-                costs(batches, 2, false).into_iter().chain([2 + 11 * skin]),
+                (costs(batches, 2, false).into_iter()).chain([2 + 11 * seen(1 + c)]),
             );
         }
         plan.push(
@@ -529,7 +539,7 @@ impl Renderer {
             pass.set_pipeline(&self.skin.shadow);
             pass.set_bind_group(0, &self.shadow.bind_groups[c], &[]);
             pass.set_bind_group(1, &self.skin.palette_group, &[]);
-            for b in &prep.skin {
+            for b in prep.skin.iter().filter(|b| b.is_seen(1 + c)) {
                 let casts = self.material_gpu(b.material).casts_shadow;
                 let Some(m) = self.skin.mesh(b.mesh).filter(|_| casts) else {
                     continue;
@@ -619,7 +629,7 @@ impl Renderer {
             pass.set_pipeline(self.skin.depth.of(false));
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
             pass.set_bind_group(2, &self.skin.palette_group, &[]);
-            for b in &prep.skin {
+            for b in prep.skin.iter().filter(|b| b.is_seen(0)) {
                 let Some(m) = self.skin.mesh(b.mesh) else {
                     continue;
                 };
@@ -702,7 +712,7 @@ impl Renderer {
             pass.set_pipeline(self.skin.pbr.of(false));
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
             pass.set_bind_group(2, &self.skin.palette_group, &[]);
-            for b in &prep.skin {
+            for b in prep.skin.iter().filter(|b| b.is_seen(0)) {
                 let Some(m) = self.skin.mesh(b.mesh) else {
                     continue;
                 };
@@ -792,7 +802,8 @@ impl Renderer {
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
         pass.set_bind_group(2, &self.skin.palette_group, &[]);
         let mut commands = 0;
-        for b in prep.skin.iter().filter(|b| self.fringes(b)) {
+        let seen = prep.skin.iter().filter(|b| b.is_seen(0));
+        for b in seen.filter(|b| self.fringes(b)) {
             let Some(m) = self.skin.mesh(b.mesh) else {
                 continue;
             };
@@ -831,7 +842,7 @@ impl Renderer {
         let reactive = t
             .clear
             .expect("the transparent pass is drawn with its reactive mask");
-        enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("clear"),
             color_attachments: &[
                 Some(wgpu::RenderPassColorAttachment {
@@ -875,7 +886,12 @@ impl Renderer {
             }),
             timestamp_writes: self.timer.render("clear"),
             ..Default::default()
-        })
+        });
+        // No mirror looks for what is see-through: where bars lie over it, it is not drawn.
+        let (wide, high) = self.scene;
+        let from = under_bars(self.barred, high);
+        pass.set_scissor_rect(0, from, wide, high - 2 * from);
+        pass
     }
 
     /// ADR 0028: tested against the prepass and the sea; her water's depth is laid for the sprites.
@@ -965,6 +981,12 @@ mod tests {
             runs.iter().all(|r| !r.is_empty()),
             "no run is empty: {runs:?}"
         );
+    }
+
+    #[test]
+    fn under_bars_nothing_is_drawn_but_what_a_blur_reaches() {
+        let rows = [0.0, BARS_CLEAR, 0.1285, 0.9].map(|barred| under_bars(barred, 1000));
+        assert_eq!(rows, [0, 0, 78, 400]);
     }
 
     #[test]

@@ -1108,7 +1108,7 @@ const LACE_FINE: f32 = 16.0;
 // Of the planes its picture lies on, one it turns from this far is left out.
 const TORRENT_LEAST: f32 = 0.12;
 // Its faces lie many deep: its lamps' shadows take fewer taps, its mirror only where it is seen.
-const TORRENT_TAPS: u32 = 4u;
+const TORRENT_TAPS: u32 = 2u;
 const TORRENT_MIRRORS: vec2<f32> = vec2<f32>(0.012, 0.04);
 // How much of what is about it is water (a level face's is half): in hollows its foam darkens.
 const TORRENT_HOLLOW: vec2<f32> = vec2<f32>(0.40, 0.74);

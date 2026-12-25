@@ -664,6 +664,7 @@ impl Extra {
             wet: self.wet,
             her: (on == On::Her && !self.pinned).then_some(her),
             inside: self.inside,
+            nearest: 0.0,
         }
     }
 
