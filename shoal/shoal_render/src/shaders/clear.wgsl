@@ -1142,6 +1142,15 @@ const STREAKS_THIN: f32 = 0.55;
 // Metres off between which its lumps come to be lit as one, and how much of their lean is kept.
 const LUMPED: vec2<f32> = vec2<f32>(60.0, 190.0);
 const LUMPED_LEANS: f32 = 0.4;
+// It is torn as finely however far off: so many pixels a tear, so much of the way in for one up.
+const TATTERS_PX: f32 = 8.0;
+const TATTERS_IN: f32 = 0.16;
+// Metres a pixel from which it is so, and by which it is so whole.
+const TATTERS_FROM: vec2<f32> = vec2<f32>(0.0015, 0.0060);
+const TATTERED: vec2<f32> = vec2<f32>(0.43, 0.65);
+const TATTERS_DARK: f32 = 0.22;
+const TATTERS_COVER: f32 = 0.95;
+const TATTERS_LEAN: f32 = 2.4;
 
 fn laid(p: vec3<f32>, k: u32) -> vec2<f32> {
     if (k == 0u) { return p.zy; }
@@ -1160,6 +1169,30 @@ fn strand_at(q: vec2<f32>, along: vec2<f32>) -> f32 {
         sum += 0.7 * cloud_noise(p) + 0.3 * cloud_noise(p * 2.3 + 7.1);
     }
     return sum / f32(STRAND_TAPS) - 0.5;
+}
+
+fn tatter(q: vec2<f32>, between: f32) -> f32 {
+    let finer = 0.55 * cloud_noise(q) + 0.45 * cloud_noise(q * 2.13 + 5.7);
+    let coarser = 0.55 * cloud_noise(q * 0.5) + 0.45 * cloud_noise(q * 1.065 + 5.7);
+    return mix(finer, coarser, between);
+}
+
+// x how whole a sea's froth is there, yz its lean across the view and up it; laid flat it is silk.
+fn tatters(p0: vec3<f32>, p1: vec3<f32>, w0: f32, w1: f32, pixel: f32) -> vec3<f32> {
+    let right = vec3<f32>(g.view[0][0], g.view[1][0], g.view[2][0]);
+    let up = vec3<f32>(0.0, 1.0, 0.0) + TATTERS_IN * normalize(vec3<f32>(right.z, 0.0, -right.x));
+    let size = log2(max(pixel * TATTERS_PX, 1e-4));
+    let between = fract(size);
+    let often = exp2(-floor(size));
+    let q0 = vec2<f32>(dot(p0, right), dot(p0, up)) * often;
+    let q1 = vec2<f32>(dot(p1, right), dot(p1, up)) * often;
+    // Two pictures of one evened out are flat: as uneven half way between as at either.
+    let sharp = 1.0 / sqrt(w0 * w0 + w1 * w1);
+    let e = vec2<f32>(0.3, 0.0);
+    let here = (tatter(q0, between) - 0.5) * w0 + (tatter(q1, between) - 0.5) * w1;
+    let beside = (tatter(q0 + e, between) - 0.5) * w0 + (tatter(q1 + e, between) - 0.5) * w1;
+    let over = (tatter(q0 + e.yx, between) - 0.5) * w0 + (tatter(q1 + e.yx, between) - 0.5) * w1;
+    return vec3<f32>(0.5 + here * sharp, vec2<f32>(beside - here, over - here) * (sharp / e.x));
 }
 
 fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
@@ -1273,6 +1306,17 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
             f.tone *= mix(STREAKS_DARK, 1.0, airy);
             f.white *= mix(STREAKS_THIN, 1.0, airy);
             f.n = normalize(mix(f.n, vec3<f32>(0.0, 1.0, 0.0), (1.0 - LUMPED_LEANS) * lumped * f.white));
+            let right = vec3<f32>(g.view[0][0], g.view[1][0], g.view[2][0]);
+            let pixel = max(abs(dot(world_x, right)), 1e-4);
+            let torn_so = smoothstep(TATTERS_FROM.x, TATTERS_FROM.y, pixel);
+            if (torn_so > 0.0) {
+                let torn = tatters(c0 * grows, c1 * grows, w0, w1, pixel);
+                let whole = smoothstep(TATTERED.x, TATTERED.y, torn.x + 0.22 * (amount - 0.62));
+                f.tone *= mix(1.0, mix(TATTERS_DARK, 1.15, whole), torn_so);
+                // Dark between, not open: what lies within it is as pale, for the sea to mirror.
+                f.white = mix(f.white, max(f.white, TATTERS_COVER * smoothstep(0.2, 0.5, amount)), torn_so * (1.0 - whole));
+                f.bump -= (right * torn.y + vec3<f32>(0.0, torn.z, 0.0)) * (TATTERS_LEAN * torn_so);
+            }
         }
         // A sea's heaps are thick to their edges: frayed as a sheet is, each is ringed in black.
         if (grows < 1.5) {

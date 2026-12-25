@@ -405,7 +405,12 @@
     0.05
    ],
    "age": 1,
-   "flush": 0.2
+   "flush": 0.2,
+   "complexion": [
+    0.98,
+    0.92,
+    0.88
+   ]
   },
   "slate": {
    "like": 1,
@@ -619,7 +624,12 @@
    "beard": "shaven",
    "moustache": false,
    "gilt": true,
-   "age": 0
+   "age": 0,
+   "complexion": [
+    0.97,
+    0.88,
+    0.82
+   ]
   },
   "stoker": {
    "like": 5,
@@ -731,7 +741,12 @@
    "beard": "stubble",
    "moustache": false,
    "age": 1,
-   "flush": 0.6
+   "flush": 0.6,
+   "complexion": [
+    0.97,
+    0.87,
+    0.81
+   ]
   },
   "helmsman": {
    "like": 7,
@@ -864,7 +879,12 @@
     0.07
    ],
    "age": 1,
-   "flush": 0.6
+   "flush": 0.6,
+   "complexion": [
+    0.96,
+    0.88,
+    0.82
+   ]
   },
   "maid": {
    "like": 11,
@@ -886,7 +906,12 @@
     0.12
    ],
    "age": 0,
-   "flush": 0.6
+   "flush": 0.6,
+   "complexion": [
+    0.97,
+    0.9,
+    0.85
+   ]
   },
   "husband": {
    "like": 2,
@@ -1107,7 +1132,12 @@
    "beard": "shaven",
    "moustache": true,
    "age": 1,
-   "flush": 0.55
+   "flush": 0.55,
+   "complexion": [
+    0.98,
+    0.88,
+    0.82
+   ]
   },
   "second": {
    "bow": true,
@@ -1179,7 +1209,12 @@
    "beard": "short",
    "moustache": true,
    "age": 1,
-   "flush": 0.4
+   "flush": 0.4,
+   "complexion": [
+    0.96,
+    0.86,
+    0.8
+   ]
   },
   "clara_wet": {
    "like": 4,
@@ -8411,83 +8446,83 @@
   {
    "name": "belts",
    "at": 120.0,
-   "seconds": 3.4,
+   "seconds": 3.8,
    "on": "her",
    "eye": [
     [
-     55.35,
-     -1.78,
-     6.18
+     27.35,
+     1.5,
+     -0.52
     ],
     [
-     55.15,
-     -1.74,
-     6.2
+     27.6,
+     1.53,
+     -0.52
     ],
     [
-     54.2,
-     -1.69,
-     6.22
+     27.95,
+     1.57,
+     -0.5
     ],
     [
-     53.62,
-     -1.68,
-     6.22
+     28.1,
+     1.58,
+     -0.5
     ]
    ],
    "look": [
     [
-     57.5,
-     -1.9,
-     6.16
+     31,
+     1.4,
+     -0.5
     ],
     [
-     57.6,
-     -1.82,
-     6.18
+     31,
+     1.42,
+     -0.5
     ],
     [
-     62.0,
-     -1.96,
-     6.17
+     31,
+     1.42,
+     -0.5
     ],
     [
-     69.5,
-     -2.09,
-     6.17
+     31,
+     1.42,
+     -0.5
     ]
    ],
    "ease": [
     0.1,
-    0.2
+    0.35
    ],
-   "hand": 0.7,
+   "hand": 0.5,
    "fov": [
-    32,
-    29
+    34,
+    28
    ],
    "looks": {
-    "ev": 3.6,
+    "ev": 2.5,
     "stop": 2.0,
-    "shutter": 180,
-    "bloom": 0.07,
+    "shadows": 1024,
+    "bloom": 0.05,
     "grade": {
      "slope": [
-      0.95,
-      1.0,
-      1.03
+      1.08,
+      1.07,
+      1.09
      ],
      "offset": [
-      -0.008,
-      -0.003,
-      0.002
+      -0.012,
+      -0.011,
+      -0.009
      ],
      "power": [
-      1.25,
-      1.18,
-      1.13
+      1.26,
+      1.24,
+      1.2
      ],
-     "saturation": 1.0
+     "saturation": 0.88
     },
     "focus": [
      {
@@ -8499,46 +8534,28 @@
     "mains": [
      [
       0,
-      1.0
+      0.22
      ],
      [
       2.2,
-      1.0
+      0.22
      ],
      [
       2.24,
-      0.55
+      0.066
      ],
      [
       2.32,
-      1.0
+      0.22
+     ],
+     [
+      2.4,
+      0.132
+     ],
+     [
+      2.46,
+      0.22
      ]
-    ],
-    "failing": [
-     {
-      "along": [
-       50,
-       57.9
-      ],
-      "share": [
-       [
-        0,
-        0.3
-       ]
-      ]
-     },
-     {
-      "along": [
-       30,
-       49.9
-      ],
-      "share": [
-       [
-        0,
-        0.0
-       ]
-      ]
-     }
     ],
     "soft": {
      "from": [
@@ -8546,41 +8563,76 @@
       0.45,
       0.5
      ],
-     "lux": 3.64,
+     "lux": 1.7,
      "kelvin": 4800,
      "round": 0.25,
-     "seen": 758.0
+     "seen": 354.0
     }
    },
    "lamps": [
     {
      "at": [
-      55.0,
-      -0.85,
-      5.62
+      30.35,
+      2.4,
+      -0.5
      ],
-     "kelvin": 2900,
-     "candela": 42,
-     "range": 9,
-     "globe": 0.06,
+     "kelvin": 3300,
+     "candela": 46,
+     "range": 5,
+     "globe": 0.08,
+     "casts": true,
      "toward": [
-      57.6,
-      -1.75,
-      6.2
+      29.6,
+      1.5,
+      -0.5
      ],
-     "spread": 24,
-     "casts": true
+     "spread": 74
+    },
+    {
+     "at": [
+      33.4,
+      4.9,
+      -0.3
+     ],
+     "kelvin": 3500,
+     "candela": 760,
+     "range": 12,
+     "casts": true,
+     "toward": [
+      32.2,
+      0.9,
+      -0.45
+     ],
+     "spread": 66
+    },
+    {
+     "at": [
+      28.0,
+      2.3,
+      0.9
+     ],
+     "kelvin": 3700,
+     "candela": 7,
+     "range": 4,
+     "globe": 0.08,
+     "casts": true,
+     "toward": [
+      29.6,
+      1.5,
+      -0.6
+     ],
+     "spread": 50
     }
    ],
    "extras": [
     {
      "who": "arthur_out",
      "at": [
-      57.98,
-      -3.19,
-      6.5
+      29.6,
+      0,
+      -0.22
      ],
-     "faces": 196,
+     "faces": -90,
      "inside": true,
      "plays": [
       {
@@ -8605,74 +8657,90 @@
         0.018,
         0.07,
         0.028
+       ],
+       "during": [
+        0.85,
+        99
        ]
       }
      ],
      "face": [
       {
        "at": 0,
-       "BrowsDown": 0.3
+       "BrowsGrieved": 0.3,
+       "LipsPressed": 0.15
       },
       {
-       "at": 1.5,
-       "BrowsDown": 0.2,
-       "BrowsGrieved": 0.2
+       "at": 1.4,
+       "BrowsGrieved": 0.4,
+       "Smile": 0.25
       },
       {
-       "at": 2.1,
-       "Smile": 0.3,
-       "BrowsGrieved": 0.35
+       "at": 2.2,
+       "BrowsGrieved": 0.45,
+       "Smile": 0.28
+      },
+      {
+       "at": 2.5,
+       "BrowsDown": 0.35,
+       "BrowsGrieved": 0.3,
+       "EyesWide": 0.45,
+       "MouthOpen": 0.08
+      },
+      {
+       "at": 3.4,
+       "BrowsGrieved": 0.75,
+       "LipsPressed": 0.4
       }
      ],
      "regards": [
       {
        "from": 0,
        "over": 0,
+       "on": {
+        "extra": 1
+       },
+       "share": 0.9
+      },
+      {
+       "from": 2.28,
+       "over": 0.22,
        "on": [
-        57.4,
-        -1.7,
-        6.0
+        28.6,
+        3.6,
+        -1.8
        ]
       },
       {
-       "from": 0.5,
-       "over": 0.3,
-       "on": [
-        57.0,
-        -1.55,
-        6.6
-       ]
-      },
-      {
-       "from": 1.3,
+       "from": 2.95,
        "over": 0.35,
-       "on": [
-        57.45,
-        -1.62,
-        6.0
-       ]
+       "on": {
+        "extra": 1
+       }
       }
      ],
      "grasps": [
       {
-       "from": 1.95,
-       "over": 0.45,
-       "by": "right",
-       "on": [
-        57.705,
-        -2.07,
-        6.385
-       ],
+       "from": 1.3,
+       "over": 0.55,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.045,
+         0.12,
+         0.312
+        ]
+       },
        "ways": [
         [
-         0.05,
-         0.35,
-         0.93
+         -0.6,
+         0.75,
+         0.05
         ],
         [
-         0.93,
-         -0.25,
-         0.0
+         0,
+         -0.1,
+         -1
         ]
        ],
        "shape": "HandWraps"
@@ -8682,11 +8750,11 @@
     {
      "who": "clara_out",
      "at": [
-      57.5,
-      -3.19,
-      6.0
+      29.6,
+      0,
+      -0.8
      ],
-     "faces": 180,
+     "faces": 90,
      "inside": true,
      "plays": [
       {
@@ -8701,31 +8769,57 @@
       {
        "at": 0,
        "BrowsGrieved": 0.35,
-       "EyesWide": 0.15
+       "LipsPressed": 0.3
       },
       {
-       "at": 0.4,
-       "BrowsGrieved": 0.35,
-       "EyesWide": 0.15
-      },
-      {
-       "at": 0.5,
-       "EyesShut": 0.85,
-       "BrowsDown": 0.35,
-       "LipsPressed": 0.4
-      },
-      {
-       "at": 0.72,
+       "at": 0.9,
        "BrowsGrieved": 0.45,
-       "EyesWide": 0.3,
-       "MouthOpen": 0.08
+       "LipsPressed": 0.2
       },
       {
-       "at": 1.7,
-       "BrowsGrieved": 0.8,
-       "BrowsUp": 0.2,
+       "at": 1.5,
+       "BrowsGrieved": 0.65,
+       "Smile": 0.22,
+       "BrowsUp": 0.15
+      },
+      {
+       "at": 2.2,
+       "BrowsGrieved": 0.7,
+       "Smile": 0.12
+      },
+      {
+       "at": 2.55,
+       "BrowsGrieved": 0.9,
+       "BrowsUp": 0.5,
+       "EyesWide": 0.65,
+       "MouthOpen": 0.2
+      },
+      {
+       "at": 3.3,
+       "BrowsGrieved": 1.0,
        "EyesWide": 0.45,
-       "MouthOpen": 0.14
+       "MouthOpen": 0.1
+      }
+     ],
+     "holds": [
+      {
+       "part": "white_flower",
+       "by": "right",
+       "to": "under",
+       "looks": [
+        -0.4,
+        0.75,
+        -0.5
+       ],
+       "shift": [
+        0.02,
+        0.05,
+        0.02
+       ],
+       "during": [
+        0,
+        0.85
+       ]
       }
      ],
      "regards": [
@@ -8733,44 +8827,137 @@
        "from": 0,
        "over": 0,
        "on": [
-        57.05,
-        -1.72,
-        6.6
+        29.52,
+        1.42,
+        -0.5
        ],
        "share": 0.8
       },
       {
-       "from": 1.35,
-       "over": 0.45,
+       "from": 1.15,
+       "over": 0.4,
        "on": {
         "extra": 0
-       },
-       "share": 1.0
+       }
+      },
+      {
+       "from": 2.36,
+       "over": 0.22,
+       "on": [
+        28.9,
+        3.4,
+        0.9
+       ]
+      },
+      {
+       "from": 3.0,
+       "over": 0.35,
+       "on": {
+        "extra": 0
+       }
       }
      ],
      "grasps": [
       {
-       "from": 1.55,
-       "over": 0.55,
-       "by": "left",
+       "from": 0,
+       "over": 0,
+       "by": "right",
        "on": {
         "extra": 0,
         "breast": [
-         -0.045,
-         -0.02,
-         0.2
+         0.075,
+         0.235,
+         0.33
         ]
        },
        "ways": [
         [
-         0.75,
+         -0.47,
          0.62,
-         -0.1
+         -0.62
         ],
         [
+         -0.5,
+         -0.75,
+         -0.4
+        ]
+       ],
+       "shape": "HandPinches"
+      },
+      {
+       "from": 0.25,
+       "over": 0.5,
+       "by": "right",
+       "on": {
+        "extra": 0,
+        "breast": [
+         0.07,
+         0.225,
+         0.285
+        ]
+       },
+       "ways": [
+        [
+         -0.47,
+         0.62,
+         -0.62
+        ],
+        [
+         -0.5,
+         -0.75,
+         -0.4
+        ]
+       ],
+       "shape": "HandPinches"
+      },
+      {
+       "from": 0.9,
+       "over": 0.45,
+       "by": "right",
+       "on": {
+        "extra": 0,
+        "breast": [
          0.05,
+         0.12,
+         0.275
+        ]
+       },
+       "ways": [
+        [
+         -0.25,
+         0.9,
+         -0.3
+        ],
+        [
          0.0,
-         -1
+         -0.3,
+         -0.95
+        ]
+       ],
+       "shape": "HandFlat"
+      },
+      {
+       "from": 0,
+       "over": 0,
+       "by": "left",
+       "on": {
+        "extra": 0,
+        "breast": [
+         -0.1,
+         0.16,
+         0.25
+        ]
+       },
+       "ways": [
+        [
+         0.25,
+         0.9,
+         -0.3
+        ],
+        [
+         0.0,
+         -0.3,
+         -0.95
         ]
        ],
        "shape": "HandFlat"
@@ -8778,20 +8965,181 @@
      ]
     },
     {
+     "who": "old",
+     "at": [
+      31.9,
+      0.521,
+      0.95
+     ],
+     "faces": 0,
+     "inside": true,
+     "walks": [
+      {
+       "from": -0.4,
+       "seconds": 3.8,
+       "to": [
+        33.99,
+        1.375,
+        0.95
+       ],
+       "how": "Formal"
+      }
+     ],
+     "breath": 0.0
+    },
+    {
+     "who": "mother",
+     "at": [
+      32.5,
+      0.806,
+      0.42
+     ],
+     "faces": 0,
+     "inside": true,
+     "walks": [
+      {
+       "from": -0.6,
+       "seconds": 4.0,
+       "to": [
+        34.2,
+        1.375,
+        0.42
+       ],
+       "how": "Formal"
+      }
+     ],
+     "breath": 0.0
+    },
+    {
+     "who": "husband",
+     "at": [
+      33.0,
+      1.043,
+      1.1
+     ],
+     "faces": 0,
+     "inside": true,
+     "walks": [
+      {
+       "from": -0.3,
+       "seconds": 3.7,
+       "to": [
+        34.2,
+        1.375,
+        1.1
+       ],
+       "how": "Formal"
+      }
+     ],
+     "breath": 0.0
+    },
+    {
+     "who": "maid",
+     "at": [
+      31.6,
+      0.379,
+      -1.05
+     ],
+     "faces": 0,
+     "inside": true,
+     "walks": [
+      {
+       "from": -0.5,
+       "seconds": 3.9,
+       "to": [
+        33.745,
+        1.375,
+        -1.05
+       ],
+       "how": "Formal"
+      }
+     ],
+     "breath": 0.0
+    },
+    {
+     "who": "lad",
+     "at": [
+      30.2,
+      0.0,
+      -1.5
+     ],
+     "faces": 0,
+     "inside": true,
+     "walks": [
+      {
+       "from": -0.2,
+       "seconds": 3.6,
+       "to": [
+        34.2,
+        1.375,
+        -1.5
+       ],
+       "how": "Run"
+      }
+     ],
+     "breath": 0.0
+    },
+    {
+     "who": "gent_out",
+     "at": [
+      32.9,
+      0.995,
+      -0.75
+     ],
+     "faces": 0,
+     "inside": true,
+     "walks": [
+      {
+       "from": -0.5,
+       "seconds": 3.9,
+       "to": [
+        34.2,
+        1.375,
+        -0.75
+       ],
+       "how": "Formal"
+      }
+     ],
+     "breath": 0.0
+    },
+    {
+     "who": "miner",
+     "at": [
+      30.3,
+      0.0,
+      1.75
+     ],
+     "faces": 0,
+     "inside": true,
+     "walks": [
+      {
+       "from": 0.0,
+       "seconds": 3.4,
+       "to": [
+        34.2,
+        1.375,
+        1.75
+       ],
+       "how": "Run"
+      }
+     ],
+     "breath": 0.0
+    },
+    {
      "who": "steward",
      "at": [
-      57.02,
-      -3.19,
-      6.6
+      30.55,
+      0,
+      -2.25
      ],
-     "faces": -50,
+     "faces": 150,
      "inside": true,
      "plays": [
       {
        "from": 0,
-       "clip": "Idle",
+       "clip": "Orders",
        "over": 0,
-       "start": 0.9
+       "start": 0.2
       }
      ],
      "breath": 0.0,
@@ -8799,379 +9147,30 @@
       {
        "at": 0,
        "BrowsDown": 0.4,
-       "LipsPressed": 0.4
+       "MouthOpen": 0.35
+      },
+      {
+       "at": 0.4,
+       "MouthOpen": 0.1
       },
       {
        "at": 0.8,
-       "BrowsUp": 0.3,
-       "MouthOpen": 0.12
+       "MouthOpen": 0.4
       },
       {
-       "at": 1.0,
-       "MouthOpen": 0.02
-      },
-      {
-       "at": 1.15,
-       "MouthOpen": 0.14
+       "at": 1.4,
+       "MouthOpen": 0.1
       }
      ],
      "regards": [
       {
        "from": 0,
        "over": 0,
-       "on": {
-        "extra": 1
-       },
-       "share": 0.5
-      },
-      {
-       "from": 1.35,
-       "over": 0.3,
        "on": [
-        51.5,
-        -1.6,
-        6.3
+        27.0,
+        1.6,
+        -3.0
        ]
-      }
-     ],
-     "grasps": [
-      {
-       "from": 0,
-       "over": 0,
-       "by": "left",
-       "on": {
-        "extra": 1,
-        "breast": [
-         -0.035,
-         -0.13,
-         0.3
-        ]
-       },
-       "ways": [
-        [
-         -0.92,
-         0.32,
-         -0.15
-        ],
-        [
-         -0.1,
-         -0.3,
-         -0.95
-        ]
-       ],
-       "shape": "HandFist"
-      },
-      {
-       "from": 0,
-       "over": 0,
-       "by": "right",
-       "on": {
-        "extra": 1,
-        "breast": [
-         0.085,
-         -0.13,
-         0.3
-        ]
-       },
-       "ways": [
-        [
-         -0.98,
-         0.12,
-         -0.12
-        ],
-        [
-         -0.05,
-         -0.35,
-         -0.93
-        ]
-       ],
-       "shape": "HandFist"
-      },
-      {
-       "from": 0.38,
-       "over": 0.14,
-       "by": "left",
-       "on": {
-        "extra": 1,
-        "breast": [
-         -0.19,
-         -0.09,
-         0.33
-        ]
-       },
-       "ways": [
-        [
-         -0.92,
-         0.32,
-         -0.15
-        ],
-        [
-         -0.1,
-         -0.3,
-         -0.95
-        ]
-       ],
-       "shape": "HandFist"
-      },
-      {
-       "from": 0.38,
-       "over": 0.14,
-       "by": "right",
-       "on": {
-        "extra": 1,
-        "breast": [
-         0.25,
-         -0.11,
-         0.36
-        ]
-       },
-       "ways": [
-        [
-         -0.98,
-         0.12,
-         -0.12
-        ],
-        [
-         -0.05,
-         -0.35,
-         -0.93
-        ]
-       ],
-       "shape": "HandFist"
-      },
-      {
-       "from": 1.2,
-       "over": 0.35,
-       "by": "left"
-      },
-      {
-       "from": 1.1,
-       "over": 0.35,
-       "by": "right"
-      }
-     ],
-     "walks": [
-      {
-       "from": 1.4,
-       "seconds": 1.75,
-       "to": [
-        51.6,
-        -3.19,
-        6.62
-       ],
-       "how": "Run"
-      }
-     ]
-    },
-    {
-     "who": "maid",
-     "at": [
-      62.6,
-      -3.19,
-      5.86
-     ],
-     "faces": 180,
-     "inside": true,
-     "walks": [
-      {
-       "from": -0.3,
-       "seconds": 3.0,
-       "through": [],
-       "to": [
-        59.4,
-        -3.19,
-        5.86
-       ],
-       "how": "Formal"
-      }
-     ],
-     "face": [
-      {
-       "at": 0,
-       "EyesWide": 0.8,
-       "BrowsUp": 0.6,
-       "BrowsGrieved": 0.7,
-       "MouthOpen": 0.35
-      },
-      {
-       "at": 1.0,
-       "EyesWide": 1.0,
-       "BrowsGrieved": 0.9,
-       "MouthOpen": 0.6,
-       "MouthWide": 0.4
-      },
-      {
-       "at": 2.2,
-       "EyesWide": 0.8,
-       "BrowsGrieved": 0.8,
-       "MouthOpen": 0.3,
-       "MouthDown": 0.4
-      },
-      {
-       "at": 3.4,
-       "EyesWide": 0.9,
-       "BrowsGrieved": 0.9,
-       "MouthOpen": 0.55,
-       "MouthWide": 0.3
-      }
-     ]
-    },
-    {
-     "who": "old",
-     "at": [
-      65.6,
-      -3.19,
-      6.52
-     ],
-     "faces": 180,
-     "inside": true,
-     "walks": [
-      {
-       "from": -0.6,
-       "seconds": 3.2,
-       "through": [],
-       "to": [
-        62.6,
-        -3.19,
-        6.52
-       ],
-       "how": "Formal"
-      }
-     ],
-     "face": [
-      {
-       "at": 0,
-       "EyesWide": 0.8,
-       "BrowsUp": 0.6,
-       "BrowsGrieved": 0.7,
-       "MouthOpen": 0.35
-      },
-      {
-       "at": 1.0,
-       "EyesWide": 1.0,
-       "BrowsGrieved": 0.9,
-       "MouthOpen": 0.6,
-       "MouthWide": 0.4
-      },
-      {
-       "at": 2.2,
-       "EyesWide": 0.8,
-       "BrowsGrieved": 0.8,
-       "MouthOpen": 0.3,
-       "MouthDown": 0.4
-      },
-      {
-       "at": 3.4,
-       "EyesWide": 0.9,
-       "BrowsGrieved": 0.9,
-       "MouthOpen": 0.55,
-       "MouthWide": 0.3
-      }
-     ]
-    },
-    {
-     "who": "lad",
-     "at": [
-      70.5,
-      -3.19,
-      5.9
-     ],
-     "faces": 180,
-     "inside": true,
-     "walks": [
-      {
-       "from": 0.2,
-       "seconds": 3.4,
-       "through": [],
-       "to": [
-        61.0,
-        -3.19,
-        5.95
-       ],
-       "how": "Run"
-      }
-     ],
-     "face": [
-      {
-       "at": 0,
-       "EyesWide": 0.8,
-       "BrowsUp": 0.6,
-       "BrowsGrieved": 0.7,
-       "MouthOpen": 0.35
-      },
-      {
-       "at": 1.0,
-       "EyesWide": 1.0,
-       "BrowsGrieved": 0.9,
-       "MouthOpen": 0.6,
-       "MouthWide": 0.4
-      },
-      {
-       "at": 2.2,
-       "EyesWide": 0.8,
-       "BrowsGrieved": 0.8,
-       "MouthOpen": 0.3,
-       "MouthDown": 0.4
-      },
-      {
-       "at": 3.4,
-       "EyesWide": 0.9,
-       "BrowsGrieved": 0.9,
-       "MouthOpen": 0.55,
-       "MouthWide": 0.3
-      }
-     ]
-    },
-    {
-     "who": "mother",
-     "at": [
-      68.2,
-      -3.19,
-      6.4
-     ],
-     "faces": 180,
-     "inside": true,
-     "walks": [
-      {
-       "from": -0.2,
-       "seconds": 3.4,
-       "through": [],
-       "to": [
-        65.4,
-        -3.19,
-        6.44
-       ],
-       "how": "Formal"
-      }
-     ],
-     "face": [
-      {
-       "at": 0,
-       "EyesWide": 0.8,
-       "BrowsUp": 0.6,
-       "BrowsGrieved": 0.7,
-       "MouthOpen": 0.35
-      },
-      {
-       "at": 1.0,
-       "EyesWide": 1.0,
-       "BrowsGrieved": 0.9,
-       "MouthOpen": 0.6,
-       "MouthWide": 0.4
-      },
-      {
-       "at": 2.2,
-       "EyesWide": 0.8,
-       "BrowsGrieved": 0.8,
-       "MouthOpen": 0.3,
-       "MouthDown": 0.4
-      },
-      {
-       "at": 3.4,
-       "EyesWide": 0.9,
-       "BrowsGrieved": 0.9,
-       "MouthOpen": 0.55,
-       "MouthWide": 0.3
       }
      ]
     }
@@ -13475,18 +13474,22 @@
      "shivers": 0.4,
      "holds": [
       {
-       "part": "tucked_flower",
-       "by": "lapel",
+       "part": "spent_flower",
+       "by": "left",
        "to": "under",
        "looks": [
-        0.15,
-        0.1,
-        1
+        0.55,
+        0.7,
+        0.25
        ],
        "shift": [
-        0.018,
-        0.07,
-        0.028
+        0.015,
+        0.045,
+        0.015
+       ],
+       "during": [
+        0,
+        1.35
        ]
       }
      ],
@@ -13553,13 +13556,59 @@
      ],
      "grasps": [
       {
-       "from": 1.5,
+       "from": 0,
+       "over": 0,
+       "by": "left",
+       "on": [
+        39.8,
+        9.5,
+        12.94
+       ],
+       "ways": [
+        [
+         0.1,
+         0.1,
+         1
+        ],
+        [
+         -1,
+         -0.15,
+         0.1
+        ]
+       ],
+       "shape": "HandPinches"
+      },
+      {
+       "from": 0.5,
+       "over": 0.9,
+       "by": "left",
+       "on": [
+        39.8,
+        9.5,
+        13.02
+       ],
+       "ways": [
+        [
+         0.1,
+         0.1,
+         1
+        ],
+        [
+         -1,
+         -0.25,
+         0.1
+        ]
+       ],
+       "shape": "HandPinches"
+      },
+      {
+       "from": 1.75,
        "over": 0.6,
        "by": "left",
        "on": [
         39.8,
-        9.46,
-        13.06
+        9.5,
+        13.08
        ],
        "ways": [
         [
@@ -13568,8 +13617,8 @@
          1
         ],
         [
-         0,
-         -1,
+         -0.75,
+         -0.65,
          0
         ]
        ],
@@ -13816,6 +13865,27 @@
        }
       }
      ],
+     "holds": [
+      {
+       "part": "spent_flower",
+       "by": "right",
+       "to": "under",
+       "looks": [
+        -0.55,
+        0.7,
+        0.25
+       ],
+       "shift": [
+        -0.015,
+        0.045,
+        0.015
+       ],
+       "during": [
+        1.35,
+        9
+       ]
+      }
+     ],
      "grasps": [
       {
        "from": 0,
@@ -13825,51 +13895,76 @@
         "extra": 4,
         "hand": "left",
         "off": [
-         0.004,
-         -0.05,
-         0.03
+         0.01,
+         0.03,
+         -0.045
         ]
        },
        "ways": [
         [
-         0.18,
-         -1,
-         0.05
+         0.05,
+         0.1,
+         -1
         ],
         [
+         -1,
          0,
-         0,
-         -1
+         0
         ]
        ],
        "shape": "HandWraps"
       },
       {
-       "from": 1.25,
-       "over": 1.0,
+       "from": 1.3,
+       "over": 0.75,
        "by": "right",
        "on": {
         "extra": 4,
         "hand": "left",
         "off": [
-         0.002,
-         0.022,
-         0.028
+         0.01,
+         0.105,
+         -0.025
         ]
        },
        "ways": [
         [
-         0.14,
-         -1,
-         0.12
+         0.05,
+         0.12,
+         -1
         ],
         [
-         0,
-         0,
-         -1
+         -1,
+         -0.1,
+         0
         ]
        ],
-       "shape": "HandWraps"
+       "shape": "HandPinches"
+      },
+      {
+       "from": 2.05,
+       "over": 1.1,
+       "by": "right",
+       "on": {
+        "breast": [
+         -0.13,
+         0.05,
+         0.4
+        ]
+       },
+       "ways": [
+        [
+         -0.05,
+         0.45,
+         1
+        ],
+        [
+         1,
+         0.1,
+         0
+        ]
+       ],
+       "shape": "HandPinches"
       },
       {
        "from": 0,
@@ -13944,33 +14039,6 @@
          -0.8,
          0,
          -0.5
-        ]
-       ],
-       "shape": "HandFlat"
-      },
-      {
-       "from": 2.35,
-       "over": 0.55,
-       "by": "right",
-       "on": {
-        "extra": 4,
-        "hand": "left",
-        "off": [
-         0.0,
-         0.112,
-         0.02
-        ]
-       },
-       "ways": [
-        [
-         0.05,
-         -1,
-         0.2
-        ],
-        [
-         0,
-         0.2,
-         -1
         ]
        ],
        "shape": "HandFlat"
@@ -15382,29 +15450,29 @@
   {
    "name": "left",
    "at": 480.0,
-   "seconds": 4.8,
+   "seconds": 5.4,
    "on": "her",
    "rides": 0,
    "eye": [
     [
-     -1.25,
+     1.12,
      1.7,
      0.2
     ],
     [
-     -1.2,
+     1.06,
      1.72,
      0.12
     ]
    ],
    "look": [
     [
-     0.1,
+     -0.1,
      -0.03,
      0.03
     ],
     [
-     0.085,
+     -0.085,
      -0.02,
      0.03
     ]
@@ -15416,8 +15484,8 @@
     0.4
    ],
    "fov": [
-    13.0,
-    9.6
+    11.6,
+    8.8
    ],
    "looks": {
     "ev": -2.4,
@@ -15427,7 +15495,7 @@
     "mist": 0.0,
     "key": {
      "from": [
-      -0.55,
+      0.55,
       0.45,
       -0.7
      ],
@@ -15447,7 +15515,7 @@
     ],
     "soft": {
      "from": [
-      -0.5,
+      0.5,
       0.45,
       0.75
      ],
@@ -15724,80 +15792,102 @@
      "face": [
       {
        "at": 0,
-       "BrowsGrieved": 0.35,
-       "Smile": 0.58,
-       "MouthWide": 0.22,
-       "EyesSlit": 0.24
-      },
-      {
-       "at": 1.0,
-       "BrowsGrieved": 0.45,
-       "Smile": 0.62,
-       "MouthWide": 0.25,
-       "EyesSlit": 0.26
-      },
-      {
-       "at": 1.55,
-       "BrowsGrieved": 0.85,
-       "Smile": 0.5,
-       "MouthWide": 0.18,
-       "EyesSlit": 0.04,
+       "BrowsGrieved": 1.0,
+       "BrowsUp": 0.45,
+       "LipsPressed": 0.35,
+       "MouthDown": 0.1,
        "EyesWide": 0.12
       },
       {
-       "at": 2.0,
+       "at": 0.7,
        "BrowsGrieved": 0.95,
-       "Smile": 0.26,
-       "LipsPressed": 0.35,
-       "EyesSlit": 0.18
-      },
-      {
-       "at": 2.35,
-       "BrowsGrieved": 1.0,
-       "Smile": 0.08,
-       "LipsPressed": 0.8,
-       "EyesShut": 0.45
-      },
-      {
-       "at": 2.8,
-       "BrowsGrieved": 0.95,
-       "Smile": 0.22,
-       "LipsPressed": 0.25,
-       "MouthOpen": 0.05,
+       "BrowsUp": 0.4,
+       "LipsPressed": 0.15,
+       "MouthWide": 0.1,
        "EyesWide": 0.1
       },
       {
-       "at": 3.5,
+       "at": 1.25,
        "BrowsGrieved": 1.0,
-       "Smile": 0.12,
-       "LipsPressed": 0.45,
-       "MouthDown": 0.1,
-       "EyesSlit": 0.14
+       "BrowsUp": 0.4,
+       "Smile": 0.34,
+       "MouthWide": 0.14,
+       "EyesSlit": 0.06
       },
       {
-       "at": 4.1,
+       "at": 1.75,
        "BrowsGrieved": 1.0,
-       "LipsPressed": 0.62,
-       "MouthDown": 0.26,
-       "EyesSlit": 0.26
+       "BrowsUp": 0.45,
+       "Smile": 0.28,
+       "MouthWide": 0.12,
+       "LipsPressed": 0.15,
+       "EyesSlit": 0.08
       },
       {
-       "at": 4.8,
+       "at": 2.15,
        "BrowsGrieved": 1.0,
-       "MouthOpen": 0.08,
-       "LipsPressed": 0.3,
+       "BrowsUp": 0.35,
+       "LipsPressed": 0.75,
+       "MouthDown": 0.32,
+       "EyesSlit": 0.28
+      },
+      {
+       "at": 2.5,
+       "BrowsGrieved": 1.0,
+       "BrowsUp": 0.25,
+       "LipsPressed": 0.95,
+       "MouthDown": 0.42,
+       "EyesShut": 0.95
+      },
+      {
+       "at": 2.85,
+       "BrowsGrieved": 1.0,
+       "BrowsUp": 0.3,
+       "LipsPressed": 0.6,
+       "MouthDown": 0.35,
+       "EyesShut": 0.55
+      },
+      {
+       "at": 3.2,
+       "BrowsGrieved": 1.0,
+       "BrowsUp": 0.5,
+       "MouthOpen": 0.1,
+       "MouthDown": 0.15,
+       "EyesWide": 0.18
+      },
+      {
+       "at": 3.9,
+       "BrowsGrieved": 1.0,
+       "BrowsUp": 0.5,
+       "MouthOpen": 0.17,
+       "MouthRound": 0.12,
+       "EyesWide": 0.15
+      },
+      {
+       "at": 4.4,
+       "BrowsGrieved": 1.0,
+       "BrowsUp": 0.45,
+       "LipsPressed": 0.5,
        "MouthDown": 0.3,
-       "EyesSlit": 0.34
+       "EyesWide": 0.05
+      },
+      {
+       "at": 5.4,
+       "BrowsGrieved": 1.0,
+       "BrowsUp": 0.5,
+       "LipsPressed": 0.4,
+       "MouthDown": 0.38,
+       "EyesSlit": 0.1
       }
      ],
      "blows": [
       [
-       0.4,
-       1.1
+       0.2,
+       0.9
       ],
       [
-       3.5,
-       4.6
+       3.2,
+       4.2
       ]
      ],
      "grasps": [
@@ -15859,29 +15949,29 @@
        ]
       },
       {
-       "from": 1.95,
+       "from": 2.2,
        "over": 0.35,
        "on": [
-        35.199999999999996,
+        33.9,
         8.3,
         15.0
        ]
       },
       {
-       "from": 2.7,
+       "from": 2.95,
        "over": 0.35,
        "on": [
         34.35,
-        8.75,
+        8.85,
         15.75
        ]
       },
       {
-       "from": 3.4,
-       "over": 1.4,
+       "from": 3.6,
+       "over": 1.6,
        "on": [
         34.35,
-        8.25,
+        8.35,
         15.75
        ]
       }
@@ -15903,7 +15993,7 @@
    "lamps": [
     {
      "at": [
-      35.6,
+      33.55,
       10.45,
       14.05
      ],
@@ -15913,7 +16003,7 @@
      "casts": true,
      "globe": 0.09,
      "toward": [
-      34.65,
+      34.5,
       9.95,
       13.5
      ],
@@ -15921,7 +16011,7 @@
     },
     {
      "at": [
-      33.8,
+      35.35,
       10.45,
       12.75
      ],
@@ -15931,11 +16021,23 @@
      "globe": 0.05,
      "casts": true,
      "toward": [
-      34.65,
+      34.5,
       9.95,
       13.4
      ],
      "spread": 44
+    },
+    {
+     "at": [
+      0.15,
+      1.45,
+      0.35
+     ],
+     "kelvin": 2600,
+     "candela": 0.1,
+     "range": 4,
+     "globe": 0.05,
+     "rides": 0
     }
    ],
    "sounds": [
@@ -16134,11 +16236,249 @@
        "by": "left",
        "on": {
         "breast": [
-         0.36,
-         0.285,
-         0.43
+         0.35,
+         0.295,
+         0.42
         ]
-       }
+       },
+       "ways": [
+        [
+         0.1,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 0.55,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.33799999999999997,
+         0.295,
+         0.408
+        ]
+       },
+       "ways": [
+        [
+         0.15000000000000002,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 1.0,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.346,
+         0.295,
+         0.416
+        ]
+       },
+       "ways": [
+        [
+         0.060000000000000005,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 1.6,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.33199999999999996,
+         0.295,
+         0.40199999999999997
+        ]
+       },
+       "ways": [
+        [
+         0.16,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 2.1,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.348,
+         0.295,
+         0.418
+        ]
+       },
+       "ways": [
+        [
+         0.1,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 2.75,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.33599999999999997,
+         0.295,
+         0.40599999999999997
+        ]
+       },
+       "ways": [
+        [
+         0.15000000000000002,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 3.3,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.32799999999999996,
+         0.295,
+         0.39799999999999996
+        ]
+       },
+       "ways": [
+        [
+         0.08,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 3.8,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.344,
+         0.295,
+         0.414
+        ]
+       },
+       "ways": [
+        [
+         0.15000000000000002,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 4.4,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.35,
+         0.295,
+         0.42
+        ]
+       },
+       "ways": [
+        [
+         0.1,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 4.9,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.33599999999999997,
+         0.295,
+         0.40599999999999997
+        ]
+       },
+       "ways": [
+        [
+         0.15000000000000002,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
       },
       {
        "from": 0,
@@ -16243,11 +16583,249 @@
        "by": "left",
        "on": {
         "breast": [
-         0.36,
-         0.285,
-         0.43
+         0.35,
+         0.295,
+         0.42
         ]
-       }
+       },
+       "ways": [
+        [
+         0.1,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 0.55,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.33799999999999997,
+         0.295,
+         0.408
+        ]
+       },
+       "ways": [
+        [
+         0.15000000000000002,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 1.0,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.346,
+         0.295,
+         0.416
+        ]
+       },
+       "ways": [
+        [
+         0.060000000000000005,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 1.6,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.33199999999999996,
+         0.295,
+         0.40199999999999997
+        ]
+       },
+       "ways": [
+        [
+         0.16,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 2.1,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.348,
+         0.295,
+         0.418
+        ]
+       },
+       "ways": [
+        [
+         0.1,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 2.75,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.33599999999999997,
+         0.295,
+         0.40599999999999997
+        ]
+       },
+       "ways": [
+        [
+         0.15000000000000002,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 3.3,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.32799999999999996,
+         0.295,
+         0.39799999999999996
+        ]
+       },
+       "ways": [
+        [
+         0.08,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 3.8,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.344,
+         0.295,
+         0.414
+        ]
+       },
+       "ways": [
+        [
+         0.15000000000000002,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 4.4,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.35,
+         0.295,
+         0.42
+        ]
+       },
+       "ways": [
+        [
+         0.1,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 4.9,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.33599999999999997,
+         0.295,
+         0.40599999999999997
+        ]
+       },
+       "ways": [
+        [
+         0.15000000000000002,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
       },
       {
        "from": 0,
@@ -16415,11 +16993,249 @@
        "by": "left",
        "on": {
         "breast": [
-         0.36,
-         0.285,
-         0.43
+         0.35,
+         0.295,
+         0.42
         ]
-       }
+       },
+       "ways": [
+        [
+         0.1,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 0.55,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.33799999999999997,
+         0.295,
+         0.408
+        ]
+       },
+       "ways": [
+        [
+         0.15000000000000002,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 1.0,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.346,
+         0.295,
+         0.416
+        ]
+       },
+       "ways": [
+        [
+         0.060000000000000005,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 1.6,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.33199999999999996,
+         0.295,
+         0.40199999999999997
+        ]
+       },
+       "ways": [
+        [
+         0.16,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 2.1,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.348,
+         0.295,
+         0.418
+        ]
+       },
+       "ways": [
+        [
+         0.1,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 2.75,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.33599999999999997,
+         0.295,
+         0.40599999999999997
+        ]
+       },
+       "ways": [
+        [
+         0.15000000000000002,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 3.3,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.32799999999999996,
+         0.295,
+         0.39799999999999996
+        ]
+       },
+       "ways": [
+        [
+         0.08,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 3.8,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.344,
+         0.295,
+         0.414
+        ]
+       },
+       "ways": [
+        [
+         0.15000000000000002,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 4.4,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.35,
+         0.295,
+         0.42
+        ]
+       },
+       "ways": [
+        [
+         0.1,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": 4.9,
+       "over": 0.22,
+       "by": "left",
+       "on": {
+        "breast": [
+         0.33599999999999997,
+         0.295,
+         0.40599999999999997
+        ]
+       },
+       "ways": [
+        [
+         0.15000000000000002,
+         0.95,
+         0.25
+        ],
+        [
+         -0.6,
+         0.15,
+         -0.75
+        ]
+       ],
+       "shape": "HandWraps"
       },
       {
        "from": 0,
@@ -21826,24 +22642,24 @@
    "rides": 0,
    "eye": [
     [
-     -0.74,
+     0.64,
      1.24,
      -1.36
     ],
     [
-     -0.63,
+     0.53,
      1.2,
      -1.22
     ]
    ],
    "look": [
     [
-     -0.03,
+     -0.07,
      0.96,
      0.0
     ],
     [
-     -0.02,
+     -0.08,
      1.085,
      0.0
     ]
@@ -21865,7 +22681,7 @@
     "mist": 0.0,
     "key": {
      "from": [
-      -0.66,
+      0.66,
       0.46,
       0.6
      ],
@@ -21908,7 +22724,7 @@
     ],
     "soft": {
      "from": [
-      -0.7,
+      0.7,
       0.45,
       0.6
      ],
@@ -21940,7 +22756,7 @@
       0.06,
       0.0
      ],
-     "faces": -95,
+     "faces": -85,
      "pinned": true,
      "upright": 0.5,
      "inside": false,
@@ -21965,7 +22781,7 @@
         0.75
        ],
        "shift": [
-        0.052,
+        0.022,
         0.04,
         0.004
        ]
@@ -22034,9 +22850,9 @@
     {
      "who": "mother",
      "at": [
-      -1.2,
+      -2.0,
       0.06,
-      0.5
+      0.4
      ],
      "faces": -80,
      "pinned": true,
@@ -22146,7 +22962,7 @@
    "lamps": [
     {
      "at": [
-      0.62,
+      -0.72,
       1.02,
       -0.5
      ],
@@ -22160,7 +22976,7 @@
     },
     {
      "at": [
-      -1.05,
+      0.95,
       1.62,
       -1.85
      ],

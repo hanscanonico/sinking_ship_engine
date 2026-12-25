@@ -466,7 +466,8 @@ def frothed(told, skin, eye, index, water):
     off = np.linalg.norm(at - eye.at, axis=1)
     # As wide as told far off, and finer near the lens, where a lump that large is a ball of wool.
     far = told.get("froths_far", 0.024)
-    wide = np.minimum(told.get("froths_wide", np.inf), 0.035 + far * off)
+    least = told.get("froths_least", 0.035)
+    wide = np.minimum(told.get("froths_wide", np.inf), least + far * off)
     size = wide * (0.7 + 0.9 * rng.random(count) ** 2)
     at = at + out * (size * (0.35 * rng.random(count) - 0.12))[:, None]
     light = 1.0 - 0.62 * eased(deep[:, 0], (0.42, 0.76))
