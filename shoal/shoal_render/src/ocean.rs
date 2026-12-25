@@ -44,6 +44,19 @@ pub struct FoamPatch {
     pub deep: f32,
 }
 
+pub const MAX_SEA_RINGS: usize = 8;
+
+/// Waves of a few centimetres going out from where something small met the sea.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SeaRing {
+    /// World x and z.
+    pub at: Vec2,
+    /// Seconds.
+    pub since: f32,
+    /// Metres, as they set out.
+    pub high: f32,
+}
+
 /// With none given, `LAYER_NO_SEA` alone holds the sea off wherever it is the nearest surface.
 pub const MAX_DRY_BOXES: usize = 40;
 
@@ -100,6 +113,8 @@ pub struct OceanSettings {
     pub going: Vec2,
     /// Metres aft of a hull's stem that another water has its foam: the sea lays none there.
     pub told: f32,
+    /// The first `MAX_SEA_RINGS` are drawn.
+    pub rings: Vec<SeaRing>,
 }
 
 impl Default for OceanSettings {
@@ -124,6 +139,7 @@ impl Default for OceanSettings {
             gone: Vec2::ZERO,
             going: Vec2::ZERO,
             told: 0.0,
+            rings: Vec::new(),
         }
     }
 }
@@ -141,9 +157,12 @@ pub(crate) struct OceanU {
     shallow: [f32; 4],
     params: [f32; 4],
     patches: [PatchU; MAX_FOAM_PATCHES],
+    /// And how many rings.
     patch_count: [f32; 4],
     dry_boxes: [DryBoxU; MAX_DRY_BOXES],
     dry_box_count: [f32; 4],
+    /// Where, how long ago, how high.
+    rings: [[f32; 4]; MAX_SEA_RINGS],
 }
 
 /// Gerstner: shifted sideways `steepness · amplitude · dir · cos(…)` beside its height.
@@ -235,6 +254,11 @@ impl OceanSettings {
                 f.deep.clamp(0.0, 1.0),
             ];
         }
+        let mut rings = [[0.0; 4]; MAX_SEA_RINGS];
+        for (u, ring) in rings.iter_mut().zip(&self.rings) {
+            *u = [ring.at.x, ring.at.y, ring.since.max(0.0), ring.high];
+        }
+        let ringed = self.rings.len().min(MAX_SEA_RINGS);
         let spectrum = self.spectrum();
         let mut slopes = [[0.0f32; 4]; SLOPE_BINS / 4];
         for (j, v) in spectrum.slope_table.iter().enumerate() {
@@ -254,9 +278,10 @@ impl OceanSettings {
                 self.roughness,
             ],
             patches,
-            patch_count: [shown as f32, 0.0, 0.0, 0.0],
+            patch_count: [shown as f32, ringed as f32, 0.0, 0.0],
             dry_boxes,
             dry_box_count: [held as f32, 0.0, 0.0, 0.0],
+            rings,
         }
     }
 }
@@ -670,6 +695,7 @@ mod tests {
             ("patch_count", offset_of!(OceanU, patch_count)),
             ("dry_boxes", offset_of!(OceanU, dry_boxes)),
             ("dry_box_count", offset_of!(OceanU, dry_box_count)),
+            ("rings", offset_of!(OceanU, rings)),
         ];
         assert_eq!(members.len(), rust.len(), "a member on one side only");
         for (m, (name, offset)) in members.iter().zip(rust) {
@@ -721,6 +747,24 @@ mod tests {
             OceanSettings::default().uniform_with(&[], &[]).patch_count[0],
             0.0
         );
+    }
+
+    #[test]
+    fn rings_are_packed_and_capped_and_a_sea_has_none_of_its_own() {
+        let ring = SeaRing {
+            at: Vec2::new(3.0, 4.0),
+            since: 0.5,
+            high: 0.001,
+        };
+        let sea = OceanSettings {
+            rings: vec![ring; MAX_SEA_RINGS + 2],
+            ..Default::default()
+        };
+        let u = sea.uniform_with(&[], &[]);
+        assert_eq!(u.patch_count[1], MAX_SEA_RINGS as f32);
+        assert_eq!(u.rings[MAX_SEA_RINGS - 1], [3.0, 4.0, 0.5, 0.001]);
+        let calm = OceanSettings::default().uniform_with(&[], &[]);
+        assert_eq!(calm.patch_count[1], 0.0);
     }
 
     #[test]

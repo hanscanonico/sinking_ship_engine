@@ -111,6 +111,7 @@ pub struct Asked<'a> {
     pub sun: f32,
     /// `drawing::dusk::mains`.
     pub mains: f32,
+    pub failing: &'a [her_lights::Failing],
     pub night: bool,
     /// Her panes, ports, deck lights and glow: a shot's only with `--time`, so the looks' stand.
     pub lit: bool,
@@ -239,6 +240,7 @@ mod tests {
             camera,
             sun: -20.0,
             mains: 1.0,
+            failing: &[],
             night: true,
             lit: true,
             moment,
@@ -298,6 +300,7 @@ mod tests {
                     camera: &camera,
                     sun: -20.0,
                     mains: 1.0,
+                    failing: &[],
                     night: true,
                     lit: true,
                     fade: 0.1,

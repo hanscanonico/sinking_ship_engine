@@ -267,6 +267,14 @@ def between(coarse, fine):
     return coarse[0]
 
 
+def eased(solid):
+    """Its ridges rounded over a cell or two: a sharp one that leans across the cells is a stair."""
+    for axis in (0, 1, 2, 0, 1, 2):
+        field = np.moveaxis(solid, axis, 0)
+        field[1:-1] = 0.25 * (field[:-2] + field[2:]) + 0.5 * field[1:-1]
+    return solid
+
+
 def grid(cell):
     counts = np.ceil((MOST - LOW) / cell).astype(int) + 1
     return [LOW[k] + cell * np.arange(counts[k]) for k in range(3)]
@@ -281,9 +289,10 @@ def sculpt():
     near = np.nonzero((solid < 1.0) & (solid > -NEAR))
     at = np.stack([fine[k][near[k]] for k in range(3)], axis=-1).astype(np.float32)
     solid[near] = worn(at, cleaved(at, blocks))
+    solid = eased(np.clip(solid, -3.0, 3.0).astype(np.float32))
 
     skin = openvdb.FloatGrid(background=3.0)
-    skin.copyFromArray(np.clip(solid, -3.0, 3.0).astype(np.float32))
+    skin.copyFromArray(solid)
     points, triangles, quads = skin.convertToPolygons(isovalue=0.0, adaptivity=0.0)
     points = points * CELL + LOW
     faces = [tuple(int(i) for i in face) for face in triangles] + [

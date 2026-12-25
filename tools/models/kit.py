@@ -58,6 +58,7 @@ FINISHES = {
     "Clear": dict(color=(0.9, 0.95, 0.93), metallic=0.0, roughness=0.03, transmission=1.0),
     "Lino": dict(color=(0.66, 0.6, 0.48), metallic=0.0, roughness=0.45),
     "Bronze": dict(color=(0.16, 0.10, 0.055), metallic=0.9, roughness=0.4),
+    "Varnish": dict(color=(0.45, 0.20, 0.07), metallic=0.0, roughness=0.3),
     "Brocade": dict(color=(0.62, 0.55, 0.40), metallic=0.0, roughness=0.8),
     "PaleGlass": dict(color=(0.85, 0.80, 0.62), metallic=0.0, roughness=0.3, emission=1.0),
     "AmberGlass": dict(color=(0.85, 0.42, 0.08), metallic=0.0, roughness=0.3, emission=0.8),

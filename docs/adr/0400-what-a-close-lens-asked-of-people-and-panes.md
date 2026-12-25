@@ -1,6 +1,6 @@
 # 0400 — What a close lens asked of people and panes
 
-Status: accepted (2026-12-23); revised by 0421, 0431, 0438
+Status: accepted (2026-12-23); revised by 0421, 0431, 0438, 0527, 0557
 
 Summary: intro film's faces a metre from the lens: hair laid in locks the shader parts into hairs (`Shading::Hair { locks }`, `film_hair.py`), hair cut at ears and nape, teeth and tongue hung from the lips, moves and features of their own; and what a match keeps of it: sheer brows and lashes, light through ears and nostrils only, a sheen that faces its lamp, a room behind each lit pane
 

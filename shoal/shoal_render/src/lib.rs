@@ -76,7 +76,7 @@ pub use lens::Lens;
 pub use lighting::{Aurora, Key, Lighting, Soft, SUN_LUX};
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use local::{LocalExposure, LocalSide};
-pub use lod::{LodSettings, Making as LodMaking};
+pub use lod::{simplified, LodSettings, Making as LodMaking};
 pub use material::{
     Flow, Ice, MaterialDesc, MaterialExtension, Planking, Plating, Surface, Water, Wear, Window,
 };
@@ -85,7 +85,8 @@ pub use mesh::{
 };
 pub use mirror::{Mirror, MIRRORS};
 pub use ocean::{
-    DryBox, FoamPatch, OceanSettings, Wave, MAX_DRY_BOXES, MAX_FOAM_PATCHES, MAX_WAVES,
+    DryBox, FoamPatch, OceanSettings, SeaRing, Wave, MAX_DRY_BOXES, MAX_FOAM_PATCHES,
+    MAX_SEA_RINGS, MAX_WAVES,
 };
 pub use overlay::OverlayTarget;
 pub use post::Grade;
@@ -97,7 +98,7 @@ pub use rooms::{Aperture, Beyond, RoomLight, MAX_APERTURES, MAX_ROOMS};
 pub use screen::{IndirectQuality, IndirectSettings};
 pub use sea_contact::{HullAfloat, LightsAlong, HULL_LIGHTS, HULL_PAST, HULL_STATIONS};
 pub use shaders_kept::keep_shaders;
-pub use shading::{Cloth, Eye, Hair, Pattern, Shading, Skin, Weave};
+pub use shading::{Cloth, Eye, Folds, Hair, Pattern, Shading, Skin, Weave};
 pub use shoal_jobs::JobPool;
 pub use skinned::{SkinnedItem, SkinnedMeshHandle};
 pub use splash::{Showing, Splash, SplashBar, SplashDraw, SplashPicture};
@@ -469,6 +470,8 @@ pub struct Renderer {
     reset: bool,
     motion: motion::MotionGpu,
     pub post_fx: PostFx,
+    /// Read every frame: of the picture's height, how much something lies over at either end.
+    pub barred: f32,
     /// Neutral by default; `Grade::NIGHT` and `Grade::INTERIOR` for the game to blend between.
     pub grade: Grade,
     post_gpu: tail::PostGpu,
@@ -709,6 +712,7 @@ impl Renderer {
             &layouts.frame,
             &layouts.material,
             &layouts.shadow,
+            &lights_gpu.face_layout,
             &extension,
         );
         let multi_draw_supported = multi_draw_supported(&ctx);
@@ -772,6 +776,7 @@ impl Renderer {
             reset: true,
             motion,
             post_fx: PostFx::default(),
+            barred: 0.0,
             grade: Grade::NEUTRAL,
             post_gpu,
             exposure_gpu,
@@ -1197,6 +1202,11 @@ impl Renderer {
         self.lights_gpu.max_shadowed = max_shadowed.min(lights::SHADOW_SLOTS);
         self.lights_gpu.shadow_distance = distance;
         self.lights_gpu.face_budget = faces_per_frame.min(lights::MAX_FACES_PER_FRAME);
+    }
+
+    /// Texels a side of a lamp's shadow, 256 to 1024: 42 lamps cast at the coarsest, two at the finest.
+    pub fn set_light_shadow_size(&mut self, texels: u32) {
+        self.lights_gpu.share_out(lights::Tiles::of(texels));
     }
 
     /// Idle between frames, so a game may make its frame's items on it too (ADR 0044).

@@ -1,6 +1,6 @@
 # 0447 — Hair's edges are blended over the finished picture
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0548, 0550
 
 Summary: brows, lashes and hair in locks (`Hair::sheer`, `Hair::locks`) are drawn twice: what covers most of a pixel in the opaque passes, the rest blended over the finished picture at the start of the see-through pass (`fs_fringe`, `HAIR_CORE`), instead of cut out by a noise that changed each frame; roots on the skin as streaks, not dots
 

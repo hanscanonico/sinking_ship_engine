@@ -4,7 +4,7 @@ use super::looks::wander;
 use super::props::Held;
 use super::reel::turned;
 use super::reel::{placed, On};
-use crate::extras::{Acted, Gone, Playing};
+use crate::extras::{Acted, Gone, Playing, Regard};
 use crate::grasp::{Reach, Toward};
 use drawing::figure_look::{Beard, Costume, FigureLook, HAIR_STYLES, KNITTED, PEAKED, POMPADOUR};
 use drawing::figure_sway::Bend;
@@ -19,6 +19,8 @@ const EYES_AHEAD: f32 = 0.09;
 const GETS_GOING: f64 = 0.35;
 /// Metres before and after a corner over which one turns it.
 const TURNS: f32 = 0.4;
+/// Seconds in which eyes are on what a head yet turns to.
+const EYES_TAKE: f64 = 0.14;
 /// Seconds between two blinks, near enough, and the seconds one takes.
 const BLINKS: f32 = 3.7;
 const BLINK: f32 = 0.19;
@@ -36,8 +38,10 @@ pub struct Person {
     pub hat: Option<Hat>,
     pub muffler: Option<[f32; 3]>,
     pub lifebelt: bool,
-    /// Its bare hair as the sea left it: a slender woman's or a man's.
+    /// Its bare hair as the sea left it: a slender woman's or a man's; and its collar gone.
     pub soaked: bool,
+    /// A suit's tie a dress bow, in the tie's colour.
+    pub bow: bool,
     /// Its buttons and badge.
     pub gilt: bool,
     /// Its cloths keep the seat's own checks and stripes.
@@ -65,6 +69,8 @@ pub struct Person {
     pub iris: Option<[f32; 3]>,
     /// Its jaw, nose, cheeks and chin: which of `figure_look::FACES`' each, -1 none.
     pub features: Option<[i32; 4]>,
+    /// The face made for its figure in the film, in the place of those.
+    pub sculpted: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -124,6 +130,9 @@ impl Person {
         dyed(&mut look.upper, self.coat);
         dyed(&mut look.lower, self.trousers);
         dyed(&mut look.shirt, self.shirt);
+        if look.outfit == "Suit" {
+            look.vest = look.upper;
+        }
         dyed(&mut look.vest, self.vest);
         dyed(&mut look.tie, self.tie);
         dyed(&mut look.cloth, self.cloth);
@@ -157,6 +166,9 @@ impl Person {
         if let Some(features) = self.features {
             look.take_features(features);
         }
+        if self.sculpted {
+            look.take_features([-1; 4]);
+        }
         look.costume = Some(Costume {
             greatcoat: self.outfit == Some(Outfit::Greatcoat) && !look.is_woman,
             hat: match self.hat {
@@ -168,7 +180,9 @@ impl Person {
             lifebelt: self.lifebelt,
             plain: !self.figured,
             gilt: self.gilt,
+            bow: self.bow,
             soaked: self.soaked,
+            sculpted: self.sculpted,
         });
         look
     }
@@ -199,6 +213,9 @@ pub struct Extra {
     /// How much of the way from her deck's own upright to the world's it stands.
     #[serde(default = "upright")]
     pub upright: f32,
+    /// From when, and over how long, it goes over to her deck's own: it has fallen on it.
+    #[serde(default)]
+    pub lies: Option<[f64; 2]>,
     /// 0 to 1.
     #[serde(default)]
     pub wet: f32,
@@ -289,15 +306,18 @@ pub struct Grasp {
     #[serde(default = "takes_over")]
     pub over: f64,
     pub by: Side,
-    /// None lets go: its clip has it again.
+    /// None lets go: its clip has it again, turned if `ways` are told.
     #[serde(default)]
     pub on: Option<Hold>,
-    /// The way its fingers go and the way its palm looks, in the space `on` is told in.
+    /// The way its fingers go and its palm looks, in `on`'s space; with none in its breast's own.
     #[serde(default)]
     pub ways: Option<[[f32; 3]; 2]>,
     /// The clip whose fingers it has.
     #[serde(default)]
     pub shape: Option<String>,
+    /// The way its elbow is out, to its own left, up and ahead; none the one its clip has.
+    #[serde(default)]
+    pub elbow: Option<[f32; 3]>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -313,10 +333,20 @@ pub enum Side {
 pub enum Hold {
     /// In the space it is in itself.
     Point([f32; 3]),
+    /// Of one of the shot's props, in that part's own space: it goes and turns with it.
+    Prop { prop: usize, at: [f32; 3] },
     /// Metres toward that hand's thumb, along its fingers and out of its palm.
     Hand {
         extra: usize,
         hand: Side,
+        #[serde(default)]
+        off: [f32; 3],
+    },
+    /// So far along that arm, 1 at its elbow and 2 at its wrist; `off` by its axes as it hangs.
+    Arm {
+        extra: usize,
+        arm: Side,
+        along: f32,
         #[serde(default)]
         off: [f32; 3],
     },
@@ -326,34 +356,60 @@ pub enum Hold {
         extra: Option<usize>,
         breast: [f32; 3],
     },
-    /// The same of its own mouth, wherever its head looks.
-    Mouth { mouth: [f32; 3] },
+    /// The same of a mouth, wherever that head looks.
+    Mouth {
+        #[serde(default)]
+        extra: Option<usize>,
+        mouth: [f32; 3],
+    },
 }
 
 impl Grasp {
-    fn reach(&self, seconds: f64, (on, her): (On, Mat4)) -> Reach {
+    fn reach(&self, seconds: f64, (on, her): (On, Mat4), props: &[Mat4]) -> Reach {
+        let part = |prop: usize| props.get(prop).copied().unwrap_or(her);
         let ways = self.ways.map(|ways| match self.on {
             Some(Hold::Point(_)) => ways.map(|way| turned(on, way, her)),
+            Some(Hold::Prop { prop, .. }) => {
+                ways.map(|way| part(prop).transform_vector3(way.into()))
+            }
             _ => ways.map(Vec3::from),
         });
         Reach {
             to: match self.on {
                 None => Toward::Own,
                 Some(Hold::Point(at)) => Toward::Point(placed(on, at, her)),
+                Some(Hold::Prop { prop, at }) => {
+                    Toward::Point(part(prop).transform_point3(at.into()))
+                }
                 Some(Hold::Hand { extra, hand, off }) => Toward::Hand {
                     of: extra,
                     side: hand as usize,
+                    off: off.into(),
+                },
+                Some(Hold::Arm {
+                    extra,
+                    arm,
+                    along,
+                    off,
+                }) => Toward::Arm {
+                    of: extra,
+                    side: arm as usize,
+                    along,
                     off: off.into(),
                 },
                 Some(Hold::Breast { extra, breast }) => Toward::Breast {
                     of: extra,
                     off: breast.into(),
                 },
-                Some(Hold::Mouth { mouth }) => Toward::Mouth(mouth.into()),
+                Some(Hold::Mouth { extra, mouth }) => Toward::Mouth {
+                    of: extra,
+                    off: mouth.into(),
+                },
             },
             share: taken(seconds - self.from, self.over),
             ways,
             shape: self.shape.clone(),
+            elbow: self.elbow.map(Vec3::from),
         }
     }
 }
@@ -404,7 +460,7 @@ fn one() -> f32 {
     1.0
 }
 
-fn eased(share: f64) -> f32 {
+pub fn eased(share: f64) -> f32 {
     let share = share.clamp(0.0, 1.0) as f32;
     share * share * (3.0 - 2.0 * share)
 }
@@ -525,19 +581,24 @@ impl Extra {
     pub fn eyes(&self, seconds: f64, on: On, her: Mat4) -> Vec3 {
         let stance = self.stance(seconds);
         let feet = placed(on, stance.at.to_array(), her);
-        let (up, ahead) = self.stands(stance.faces, on, her);
+        let (up, ahead) = self.stands(seconds, stance.faces, on, her);
         feet + up * EYES + ahead * EYES_AHEAD
     }
 
-    fn stands(&self, faces: f32, on: On, her: Mat4) -> (Vec3, Vec3) {
+    fn stands(&self, seconds: f64, faces: f32, on: On, her: Mat4) -> (Vec3, Vec3) {
         let (along, across) = (faces.to_radians().cos(), faces.to_radians().sin());
         let ahead = Vec3::new(along, 0.0, across);
         match on {
             On::Sea => (Vec3::Y, ahead),
             On::Her => {
                 let up = her.transform_vector3(Vec3::Y).normalize_or(Vec3::Y);
+                let fallen = self
+                    .lies
+                    .filter(|lies| lies[0] <= seconds)
+                    .map_or(0.0, |lies| taken(seconds - lies[0], lies[1]));
+                let upright = self.upright * (1.0 - fallen);
                 (
-                    up.lerp(Vec3::Y, self.upright).normalize_or(Vec3::Y),
+                    up.lerp(Vec3::Y, upright).normalize_or(Vec3::Y),
                     her.transform_vector3(ahead).normalize_or(ahead),
                 )
             }
@@ -550,10 +611,11 @@ impl Extra {
         (who, index): (usize, usize),
         seconds: f64,
         ((on, her), shots): ((On, Mat4), (On, Mat4)),
+        props: &[Mat4],
         eyes: impl Fn(usize) -> Option<Vec3>,
     ) -> Acted {
         let stance = self.stance(seconds);
-        let (up, ahead) = self.stands(stance.faces, on, her);
+        let (up, ahead) = self.stands(seconds, stance.faces, on, her);
         let t = seconds as f32;
         // No two of them breathe or blink together.
         let own = index as f32 * 1.37;
@@ -585,7 +647,9 @@ impl Extra {
         let grasps = |side: Side| {
             let begun = self.grasps.iter();
             let begun = begun.filter(|one| one.by == side && one.from <= seconds);
-            begun.map(|one| one.reach(seconds, (on, her))).collect()
+            begun
+                .map(|one| one.reach(seconds, (on, her), props))
+                .collect()
         };
         Acted {
             who,
@@ -600,6 +664,7 @@ impl Extra {
             wet: self.wet,
             her: (on == On::Her && !self.pinned).then_some(her),
             inside: self.inside,
+            nearest: 0.0,
         }
     }
 
@@ -608,25 +673,22 @@ impl Extra {
         seconds: f64,
         (on, her): (On, Mat4),
         eyes: impl Fn(usize) -> Option<Vec3>,
-    ) -> Option<(Vec3, f32)> {
-        let mut now: Option<(Vec3, f32)> = None;
-        for look in self.regards.iter().filter(|look| look.from <= seconds) {
-            let share = taken(seconds - look.from, look.over);
-            let to = match look.on {
-                Some(Sight::Point(at)) => Some(placed(on, at, her)),
-                Some(Sight::Extra { extra }) => eyes(extra),
-                None => None,
-            };
-            now = match (now, to) {
-                (None, Some(to)) => Some((to, look.share * share)),
-                (Some((at, was)), Some(to)) => {
-                    Some((at.lerp(to, share), was + (look.share - was) * share))
-                }
-                (Some((at, was)), None) => Some((at, was * (1.0 - share))),
-                (None, None) => None,
-            };
-        }
-        now
+    ) -> Vec<Regard> {
+        let begun = self.regards.iter().filter(|look| look.from <= seconds);
+        let looked = |look: &Regarded| {
+            let gone = seconds - look.from;
+            Regard {
+                at: match look.on {
+                    Some(Sight::Point(at)) => Some(placed(on, at, her)),
+                    Some(Sight::Extra { extra }) => eyes(extra),
+                    None => None,
+                },
+                share: look.share,
+                head: taken(gone, look.over),
+                eyes: taken(gone, look.over.min(EYES_TAKE)),
+            }
+        };
+        begun.map(looked).collect()
     }
 
     /// What it is told, and what a face does by itself.
@@ -710,7 +772,9 @@ mod tests {
 
     fn acted(extra: &Extra, seconds: f64) -> Acted {
         let sea = (On::Sea, Mat4::IDENTITY);
-        extra.acted((3, 0), seconds, (sea, sea), |_| Some(Vec3::Y * 9.0))
+        let lever = Mat4::from_translation(Vec3::X) * Mat4::from_rotation_z(1.0);
+        let looks = |_| Some(Vec3::Y * 9.0);
+        extra.acted((3, 0), seconds, (sea, sea), &[lever], looks)
     }
 
     #[test]
@@ -719,14 +783,11 @@ mod tests {
         let sunk = Mat4::from_translation(Vec3::NEG_Y);
         let boat = sunk * Mat4::from_rotation_x(0.2);
         let spaces = ((On::Her, boat), (On::Sea, Mat4::IDENTITY));
-        let seen = one.acted((3, 0), 2.0, spaces, |_| None);
+        let seen = one.acted((3, 0), 2.0, spaces, &[], |_| None);
         let feet = boat.transform_point3(Vec3::new(2.0, 0.0, 1.0));
         assert!(seen.feet.distance(feet) < 1e-5);
         assert!(seen.up.distance(boat.transform_vector3(Vec3::Y)) < 1e-5);
-        assert_eq!(
-            seen.regards.map(|(at, _)| at),
-            Some(Vec3::new(5.0, 5.0, 5.0))
-        );
+        assert_eq!(seen.regards[0].at, Some(Vec3::new(5.0, 5.0, 5.0)));
     }
 
     #[test]
@@ -769,6 +830,18 @@ mod tests {
     }
 
     #[test]
+    fn one_that_falls_on_her_deck_goes_over_to_its_upright() {
+        let one = extra(r#", "upright": 1, "lies": [1, 0.5]"#);
+        let her = Mat4::from_rotation_z(0.6);
+        let spaces = ((On::Her, her), (On::Her, her));
+        let up = |seconds| one.acted((0, 0), seconds, spaces, &[], |_| None);
+        let deck = her.transform_vector3(Vec3::Y);
+        assert!(up(0.9).up.distance(Vec3::Y) < 1e-5);
+        assert!(up(1.25).up.dot(deck) > up(1.1).up.dot(deck));
+        assert!(up(1.5).up.distance(deck) < 1e-5);
+    }
+
+    #[test]
     fn one_that_slides_gathers_way_and_faces_as_it_did() {
         let one = extra(
             r#", "walks": [{"from": 1, "seconds": 2, "to": [2, 0, 9], "slides": true}],
@@ -806,7 +879,7 @@ mod tests {
         );
         let opens = acted(&one, 0.0);
         assert_eq!(opens.plays.last().map(|play| play.share), Some(1.0));
-        assert_eq!(opens.regards.map(|(_, share)| share), Some(1.0));
+        assert_eq!((opens.regards[0].head, opens.regards[0].eyes), (1.0, 1.0));
     }
 
     #[test]
@@ -830,6 +903,19 @@ mod tests {
     }
 
     #[test]
+    fn a_hand_on_a_lever_goes_and_turns_with_it() {
+        let one = extra(
+            r#", "grasps": [{"from": 0, "over": 0, "by": "left", "on": {"prop": 0, "at": [0, 1, 0]},
+                "ways": [[0, 1, 0], [0, 0, 1]]}]"#,
+        );
+        let [left, _] = acted(&one, 0.5).reaches;
+        let grip = Vec3::new(1.0 - 1f32.sin(), 1f32.cos(), 0.0);
+        assert!(matches!(left[0].to, Toward::Point(at) if at.distance(grip) < 1e-5));
+        let [fingers, palm] = left[0].ways.expect("its ways");
+        assert!(fingers.distance(grip - Vec3::X) < 1e-5 && palm.distance(Vec3::Z) < 1e-5);
+    }
+
+    #[test]
     fn nobody_is_quite_still_and_one_that_shivers_less_so() {
         let turns = |shivers: f32| {
             let head = |frame: u16| stirs(f32::from(frame) / 60.0, 1.37, shivers).head;
@@ -847,13 +933,15 @@ mod tests {
             r#", "regards": [{"from": 1, "over": 1, "on": [9, 1, 0]},
                 {"from": 3, "over": 1, "on": {"extra": 1}}, {"from": 5, "over": 1}]"#,
         );
-        assert!(acted(&one, 0.5).regards.is_none());
-        assert_eq!(
-            acted(&one, 2.5).regards,
-            Some((Vec3::new(9.0, 1.0, 0.0), 1.0))
-        );
-        assert_eq!(acted(&one, 4.5).regards, Some((Vec3::Y * 9.0, 1.0)));
-        assert_eq!(acted(&one, 6.5).regards.map(|(_, share)| share), Some(0.0));
+        assert!(acted(&one, 0.5).regards.is_empty());
+        let last = |seconds| {
+            let looks = acted(&one, seconds).regards;
+            let last = *looks.last().expect("a look");
+            (looks.len(), last.at, last.head, last.eyes)
+        };
+        assert_eq!(last(2.5), (1, Some(Vec3::new(9.0, 1.0, 0.0)), 1.0, 1.0));
+        assert_eq!(last(3.5), (2, Some(Vec3::Y * 9.0), 0.5, 1.0));
+        assert_eq!(last(6.5), (3, None, 1.0, 1.0));
     }
 
     #[test]

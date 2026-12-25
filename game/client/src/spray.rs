@@ -16,7 +16,7 @@ pub struct Spray {
 const CARDS_PER_JOB: usize = 4096;
 
 /// In the order `SpriteLook` tells them.
-const LOOKS: [SpriteLook; 20] = [
+const LOOKS: [SpriteLook; 21] = [
     SpriteLook::Water,
     SpriteLook::Stream,
     SpriteLook::Rain,
@@ -37,6 +37,7 @@ const LOOKS: [SpriteLook; 20] = [
     SpriteLook::Splash,
     SpriteLook::Froth,
     SpriteLook::Glow,
+    SpriteLook::Clot,
 ];
 
 const SOLE_SIZE: usize = 64;
@@ -97,7 +98,8 @@ impl Spray {
         })
     }
 
-    pub fn show(&self, r: &mut Renderer, grains: &[Grain]) {
+    /// `day`: the share they shine of the day behind them, whatever lights them.
+    pub fn show(&self, r: &mut Renderer, grains: &[Grain], day: f32) {
         let pool = Arc::clone(r.job_pool());
         let cards = r.sprites_mut();
         cards.clear();
@@ -107,7 +109,7 @@ impl Spray {
                     true => self.drop,
                     false => self.pictures[g.look as usize],
                 };
-                card(g, picture)
+                card(g, picture, day)
             })
         });
     }
@@ -134,7 +136,7 @@ fn beads(g: &Grain) -> bool {
     g.inside && matches!(g.look, SpriteLook::Water | SpriteLook::Stream)
 }
 
-pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
+pub fn card(g: &Grain, picture: TextureHandle, day: f32) -> Sprite {
     let shape = match (g.stretch, g.lying) {
         (Some(along), _) => SpriteShape::Stretched(along),
         (None, Some(normal)) => SpriteShape::Lying(normal),
@@ -156,7 +158,7 @@ pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
         glow: match g.look {
             SpriteLook::Spark => own * covers,
             SpriteLook::Glow => own,
-            look => look.glow(g.inside),
+            look => look.glow(g.inside) * day,
         },
         shape,
         texture: picture,
@@ -165,6 +167,8 @@ pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
         layers: match g.inside {
             _ if shines => 0,
             true => LAYER_INSIDE,
+            // Thrown off her side: the lamps of her rooms would light it through her plates.
+            false if g.look == SpriteLook::Clot => LAYER_OPEN_AIR,
             false => LAYER_OPEN_AIR | LAYER_INSIDE,
         },
         wet: beads(g) || g.look == SpriteLook::Splash,
@@ -257,12 +261,20 @@ mod tests {
 
     #[test]
     fn a_puff_shows_its_tile_and_fades() {
-        let c = card(&grain(SpriteLook::Mist), TextureHandle::placeholder(7));
+        let c = card(&grain(SpriteLook::Mist), TextureHandle::placeholder(7), 1.0);
         assert_eq!(c.tile, Sprite::sheet_tile(5, 4, 4));
         assert!((c.colour.w - 0.4).abs() < 1e-6);
         assert_eq!(c.shape, SpriteShape::Facing);
         assert_eq!(c.layers, LAYER_OPEN_AIR | LAYER_INSIDE);
         assert!(c.glow.x > 0.0);
+        let by_night = |look| card(&grain(look), TextureHandle::placeholder(7), 0.0).glow;
+        assert_eq!(by_night(SpriteLook::Mist), Vec3::ZERO);
+        let clot = card(&grain(SpriteLook::Clot), TextureHandle::placeholder(7), 0.0);
+        assert_eq!(clot.layers, LAYER_OPEN_AIR);
+        assert!(
+            by_night(SpriteLook::Spark).x > 0.0,
+            "a spark is its own light"
+        );
     }
 
     #[test]
@@ -270,7 +282,7 @@ mod tests {
         let mut g = grain(SpriteLook::Stream);
         g.inside = true;
         g.stretch = Some(Vec3::Y);
-        let c = card(&g, TextureHandle::placeholder(0));
+        let c = card(&g, TextureHandle::placeholder(0), 1.0);
         assert_eq!(c.tile, Sprite::WHOLE);
         assert_eq!(c.shape, SpriteShape::Stretched(Vec3::Y));
         assert_eq!(c.layers, LAYER_INSIDE);

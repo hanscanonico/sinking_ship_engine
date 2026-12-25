@@ -24,9 +24,10 @@ struct Ocean {
     shallow: vec4<f32>,     // rgb scatter colour, w foam amount
     params: vec4<f32>,      // x sea level, y fade start (m), z fade end (m), w roughness
     patches: array<FoamPatchU, 32>,
-    patch_count: vec4<f32>, // x how many
+    patch_count: vec4<f32>, // x how many, y how many rings
     dry_boxes: array<DryBoxU, 40>,
     dry_box_count: vec4<f32>,  // x how many; none: LAYER_NO_SEA holds it off wherever nearest
+    rings: array<vec4<f32>, 8>,    // xy where (world xz), z seconds since, w metres high
 };
 
 fn held_in_box(p: vec3<f32>) -> bool {
@@ -90,17 +91,29 @@ const SEA_IOR: f32 = 1.333;
 // The bent view is followed this far under the face, metres.
 const BEND_REACH: f32 = 3.0;
 const MIRROR_STEPS: u32 = 48u;
+// A film's look goes on past a head before it, by such shares of the screen: up, then aside.
+const HEAD_STEP: f32 = 0.004;
+const HEAD_STEPS: i32 = 48;
+const HEAD_ROUNDS: i32 = 4;
+const HEAD_ASIDE: f32 = 0.003;
 // How thick a thing under 5 m from the eye is taken for, a share of that: a flower, not a pillar.
 const MIRROR_CLOSE: f32 = 0.06;
 // Share of the slopes lost to the pixel that its one mirrored ray is thrown by; a film throws more.
 const MIRROR_THROWN: f32 = 0.18;
 const FILMED_RAYS: u32 = 4u;
+// So much higher than the picture's top, of its distance, it surely goes on, and may no longer.
+const PAST_TOP: vec2<f32> = vec2<f32>(0.06, 0.30);
+const PAST_SIDE: vec2<f32> = vec2<f32>(0.10, 0.40);
 // Her side where the screen does not show it: dark paint.
 const HULL_PAINT: f32 = 0.06;
 // Radians the sky is blurred by in the sea, at least: facet by facet its clouds break into flecks.
 const SKY_BLURRED: f32 = 0.3;
 // A film's key is no moon: this share of the glitter it would lay on the sea.
 const FILMED_GLITTER: f32 = 0.008;
+// Of a lamp's light the sea gives back, in a film: near it, what goes in comes back spread thin.
+const FILMED_LAMPED: f32 = 0.22;
+// And what lies in a film's night sea is lost this soon: foam behind a wave was teal through it.
+const FILMED_VEIL: f32 = 4.0;
 // The most her lights are drawn over their mean along her, where they crowd.
 const PORTS_MOST: f32 = 5.0;
 // A thin broken line where the face meets what stands in it, metres.
@@ -118,6 +131,23 @@ const FOAM_FINE_TILE: f32 = 2.3;
 const FOAM_TEXELS: f32 = 512.0;
 const FOAM_ALBEDO: f32 = 0.72;
 const FOAM_DRIFT: f32 = 0.4;
+// A film's bow wave, metres: how high, where aft of her stem that is, out for each metre aft.
+const BOW_HIGH: f32 = 1.2;
+const BOW_FULL: f32 = 13.0;
+const BOW_RUNS: f32 = 0.17;
+// Aft of one crest the next begins, each this much lower.
+const BOW_CRESTS: f32 = 26.0;
+const BOW_LOWER: f32 = 0.6;
+// Metres aft between which it no longer breaks, and between which it has sunk into the sea.
+const BOW_BREAKS: vec2<f32> = vec2<f32>(28.0, 90.0);
+const BOW_GONE: vec2<f32> = vec2<f32>(100.0, 190.0);
+
+// Of the waves of a ring: m/s its last and its first go, how close they stand times that squared.
+const RING_GOES: vec2<f32> = vec2<f32>(0.17, 0.36);
+const RING_CLOSE: f32 = 9.0;
+// Seconds they die away in, metres they are half as high from.
+const RING_DIES: f32 = 1.5;
+const RING_THINS: f32 = 0.05;
 
 struct VsOut {
     @builtin(position) clip: vec4<f32>,
@@ -158,6 +188,52 @@ fn wakes_known(rest: vec2<f32>) -> f32 {
     return wakes_window.w * smoothstep(0.02, 0.12, rim);
 }
 
+struct BowWave {
+    high: f32,
+    foam: f32,
+};
+
+// The crests that peel off her bow where a film tells her stem's water; `fine` its least width.
+fn bow_wave(p: vec2<f32>, fine: f32) -> BowWave {
+    var out = BowWave(0.0, 0.0);
+    if (sea_contact.told.x <= 0.0 || !hull_given()) { return out; }
+    let q = hull_local(vec3<f32>(p.x, sea_contact.sea.x, p.y));
+    let aft = sea_contact.ends.y - q.x;
+    if (aft < 3.0 || aft > BOW_GONE.y) { return out; }
+    // It stands still beside her; only where it is torn goes by with the water, drawn out along her.
+    let water = hull_local(vec3<f32>(p.x - sea_contact.stream.x, sea_contact.sea.x, p.y - sea_contact.stream.y)).xz;
+    let off = abs(q.z) - hull_section(q.x).x;
+    let torn = value_noise(water * vec2<f32>(0.24, 0.45) + 7.0);
+    let streaks = 0.6 * value_noise(water * vec2<f32>(0.4, 1.9)) + 0.4 * value_noise(water * vec2<f32>(1.3, 4.3) + 5.0);
+    let line = off + 2.2 * (value_noise(water * 0.12) - 0.5);
+    let lasts = 1.0 - smoothstep(BOW_GONE.x, BOW_GONE.y, aft);
+    var lower = 1.0;
+    for (var k = 0u; k < 3u; k = k + 1u) {
+        let own = aft - BOW_CRESTS * f32(k);
+        if (own < 3.0) { break; }
+        let high = BOW_HIGH * lower * lasts * smoothstep(3.0, BOW_FULL, own)
+            * pow(max(own, BOW_FULL) / BOW_FULL, -0.62) * (0.7 + 0.6 * torn);
+        let u = line - 1.6 - BOW_RUNS * own;
+        // Steep to the sea she has not yet crossed, long behind.
+        let behind = max(2.4 + 0.05 * own, fine);
+        let wide = select(behind, max(0.9 + 0.02 * own, fine), u > 0.0);
+        let at = u / wide;
+        let trough = (u + 2.6 * behind) / (1.4 * behind);
+        out.high += high * (exp(-at * at) - 0.3 * exp(-trough * trough));
+        // White from its lip back, in tongues; its face stays dark.
+        let spilt = (u + 0.8 * behind + 1.6 * (0.5 - streaks)) / (0.75 * behind);
+        let breaks = lower * smoothstep(6.0, 16.0, own) * (1.0 - smoothstep(BOW_BREAKS.x, BOW_BREAKS.y, own));
+        out.foam = max(out.foam, breaks * exp(-spilt * spilt) * (0.4 + 0.7 * torn + 0.5 * streaks));
+        lower *= BOW_LOWER;
+    }
+    // Between it and her the sea is laced with what it left.
+    let within = 1.0 - smoothstep(-2.0, 0.0, line - 1.6 - BOW_RUNS * aft);
+    let left = smoothstep(0.32, 0.72, 0.6 * streaks + 0.4 * value_noise(water * vec2<f32>(0.1, 0.3) + 3.0));
+    let laced = within * smoothstep(8.0, 20.0, aft) * (1.0 - smoothstep(60.0, 170.0, aft)) * (0.12 + 0.68 * left);
+    out.foam = clamp(max(out.foam, laced), 0.0, 1.0) * lasts;
+    return out;
+}
+
 @vertex
 fn vs(@location(0) local: vec2<f32>) -> VsOut {
     let cam = g.camera_pos.xyz;
@@ -176,7 +252,7 @@ fn vs(@location(0) local: vec2<f32>) -> VsOut {
             d += textureSampleLevel(cascade_disp, cascade_sampler, cascade_uv(water, c), i32(c), cascade_mip(foot, c)).xyz;
         }
         pos += d * fade;
-        pos.y += wakes_at(water, foot).x;
+        pos.y += wakes_at(water, foot).x + bow_wave(xz, foot).high;
     }
     var o: VsOut;
     o.world = pos;
@@ -215,6 +291,26 @@ fn ripple_slope(xz: vec2<f32>, foot: f32) -> vec2<f32> {
     var slope = wakes_at(xz, foot).yz;
     for (var c = 1u; c < 3u; c = c + 1u) {
         slope += textureSampleLevel(cascade_deriv, cascade_sampler, cascade_uv(xz, c), i32(c), cascade_mip(foot, c)).xy;
+    }
+    return slope;
+}
+
+// Of the rings (`SeaRing`): long waves run ahead, short ones after, and within them it is still.
+fn ring_slope(p: vec2<f32>, foot: f32) -> vec2<f32> {
+    var slope = vec2<f32>(0.0);
+    let n = u32(ocean.patch_count.y);
+    for (var k = 0u; k < n; k = k + 1u) {
+        let ring = ocean.rings[k];
+        let off = p - ring.xy;
+        let r = max(length(off), 1e-4);
+        let t = max(ring.z, 1e-3);
+        let pace = r / t;
+        let within = smoothstep(RING_GOES.x, RING_GOES.x + 0.04, pace) * (1.0 - smoothstep(0.7 * RING_GOES.y, RING_GOES.y, pace));
+        if (within <= 0.0) { continue; }
+        let close = RING_CLOSE / (pace * pace);
+        let blurred = 0.4 * close * foot;
+        let left = exp(-t / RING_DIES - blurred * blurred) * sqrt(RING_THINS / (RING_THINS + r));
+        slope += off / r * (ring.w * close * left * within * sin(RING_CLOSE * t * t / r));
     }
     return slope;
 }
@@ -260,7 +356,7 @@ fn seen_through(p: vec3<f32>, v: vec3<f32>, n: vec3<f32>, uv: vec2<f32>, dist: f
         light *= mix(1.0, caustic(at.xyz, min(sunk, 4.0), foot), 0.6 * sun * exp(-0.35 * sunk));
     }
     light *= exp(-SEA_DOWN * sunk - SEA_SEEN * path);
-    return Through(light, 1.0 - exp(-SEA_VEIL * path));
+    return Through(light, 1.0 - exp(-mix(SEA_VEIL, FILMED_VEIL, air.eye.w) * path));
 }
 
 struct Side {
@@ -311,19 +407,88 @@ fn screen_mirrored(p: vec3<f32>, r: vec3<f32>, dist: f32, lost: f32) -> vec4<f32
     let start = ss_project(p);
     let to = ss_segment(p, r, max(1.0, 0.1 * dist));
     if (start.w < 0.5 || to.w < 0.5) { return vec4<f32>(0.0); }
-    let hit = ss_trace(start.xyz, to.xyz - start.xyz, 0, MIRROR_STEPS, 1e30);
-    if (hit.w < 0.5) { return vec4<f32>(0.0); }
+    let filmed = air.eye.w > 0.5;
+    var hit = ss_trace(start.xyz, to.xyz - start.xyz, 0, MIRROR_STEPS, 1e30);
+    if (filmed) { hit = past_a_head(hit, to.xyz - start.xyz); }
+    // Drawn out up and down as the lost slopes smear it.
+    let step = clamp(0.05 * sqrt(lost), 1.5 * g.screen.w, 0.02);
+    if (hit.w < 0.5) {
+        if (!filmed) { return vec4<f32>(0.0); }
+        let sure = max(past_the_top(hit.xyz, r), past_the_side(hit.xyz, r));
+        if (sure <= 0.0) { return vec4<f32>(0.0); }
+        return vec4<f32>(smeared(vec2<f32>(saturate(hit.x), max(hit.y, 2.0 * step)), step), sure);
+    }
     let depth = ss_view_depth(hit.z);
     let met = ss_hit(hit.xyz, start.xy, min(2.0 * (ss.ssr.x + ss.ssr.y * depth), MIRROR_CLOSE * depth));
     if (met.w <= 0.0 || met.y < p.y - 0.1) { return vec4<f32>(0.0); }
-    // Drawn out up and down as the lost slopes smear it, a glint held to its neighbours' light.
-    let step = vec2<f32>(0.0, clamp(0.05 * sqrt(lost), 1.5 * g.screen.w, 0.02));
+    var sure = met.w;
+    if (filmed) {
+        // It goes on past the top and the sides, so it does not fade to them.
+        let side = smoothstep(0.0, 0.05 * ss.size.y / ss.size.x, min(hit.x, 1.0 - hit.x));
+        sure = min(sure / max(smoothstep(0.0, 0.05, hit.y) * side, 1e-3), 1.0);
+    }
+    return vec4<f32>(smeared(hit.xy, step), sure);
+}
+
+// A look that ends in mid-picture, behind a head in a boat or out of steps beside it, goes on.
+fn past_a_head(first: vec4<f32>, dir: vec3<f32>) -> vec4<f32> {
+    var hit = first;
+    let step = HEAD_STEP / max(length(dir.xy), 1e-6);
+    for (var round = 0; round < HEAD_ROUNDS; round = round + 1) {
+        let within = all(hit.xy >= vec2<f32>(0.0)) && all(hit.xy <= vec2<f32>(1.0)) && hit.z > 0.0;
+        if (!within || (hit.w > 0.5 && !stands_before(hit.xyz))) { break; }
+        var at = hit.xyz;
+        for (var k = 0; k < HEAD_STEPS && stands_before(at); k = k + 1) { at += dir * step; }
+        hit = ss_trace(at, dir, 0, MIRROR_STEPS, 1e30);
+    }
+    // Behind an arm all its way up, it goes round by the nearer side: straight on it is a blue gap.
+    if (!stands_before(first.xyz) || (hit.w > 0.5 && !stands_before(hit.xyz))) { return hit; }
+    for (var k = 1; k <= HEAD_STEPS; k = k + 1) {
+        let aside = HEAD_ASIDE * f32((k + 1) / 2) * select(-1.0, 1.0, k % 2 == 0);
+        let round = first.xyz + vec3<f32>(aside, 0.0, 0.0);
+        if (!stands_before(round)) { return ss_trace(round, dir, 0, MIRROR_STEPS, 1e30); }
+    }
+    return hit;
+}
+
+// What the picture shows there stands well before a look that has come this far.
+fn stands_before(at: vec3<f32>) -> bool {
+    if (any(at.xy < vec2<f32>(0.0)) || any(at.xy > vec2<f32>(1.0)) || at.z <= 0.0) { return false; }
+    let there = ss_depth(vec2<i32>(at.xy * ss.size.xy));
+    return there > 0.0 && ss_view_depth(there) < NEAR_BEFORE * ss_view_depth(at.z);
+}
+
+// How sure it is that a ray leaving the picture by its top meets what stands there, gone on up.
+fn past_the_top(hit: vec3<f32>, r: vec3<f32>) -> f32 {
+    if (hit.y >= 0.0 || hit.x <= 0.0 || hit.x >= 1.0 || hit.z <= 0.0) { return 0.0; }
+    let there = ss_depth(vec2<i32>(i32(hit.x * ss.size.x), 0));
+    if (there <= 0.0 || there > hit.z) { return 0.0; }
+    let level = max(length(r.xz), 1e-3);
+    let left = ss_world(vec2<f32>(hit.x, 0.0), hit.z);
+    let stands = ss_world(vec2<f32>(hit.x, 0.0), there);
+    let over = r.y / level * max(dot(stands.xz - left.xz, r.xz) / level, 0.0);
+    return 1.0 - smoothstep(PAST_TOP.x, PAST_TOP.y, over / ss_view_depth(there));
+}
+
+// The same of one leaving it by a side, along a hull that goes on there.
+fn past_the_side(hit: vec3<f32>, r: vec3<f32>) -> f32 {
+    if ((hit.x >= 0.0 && hit.x <= 1.0) || hit.y <= 0.0 || hit.y >= 1.0 || hit.z <= 0.0) { return 0.0; }
+    let rim = vec2<f32>(saturate(hit.x), hit.y);
+    let there = ss_depth(vec2<i32>(rim * ss.size.xy));
+    if (there <= 0.0 || there > hit.z) { return 0.0; }
+    let ahead = (ss_world(rim, there) - ss_world(rim, hit.z)).xz;
+    let aside = abs(ahead.x * r.z - ahead.y * r.x) / max(length(r.xz), 1e-3);
+    return 1.0 - smoothstep(PAST_SIDE.x, PAST_SIDE.y, aside / ss_view_depth(there));
+}
+
+// The screen about a place, up and down, a glint held to its neighbours' light.
+fn smeared(uv: vec2<f32>, step: f32) -> vec3<f32> {
     var sum = vec4<f32>(0.0);
     for (var k = -2; k <= 2; k = k + 1) {
-        let c = textureSampleLevel(scene_color, edge_sampler, hit.xy + step * f32(k), 0.0).rgb;
+        let c = textureSampleLevel(scene_color, edge_sampler, uv + vec2<f32>(0.0, step * f32(k)), 0.0).rgb;
         sum += vec4<f32>(c, 1.0) / (1.0 + max(c.r, max(c.g, c.b)));
     }
-    return vec4<f32>(sum.rgb / (sum.a * pre_exposure()), met.w);
+    return sum.rgb / (sum.a * pre_exposure());
 }
 
 // The normal leant by the k-th of the slopes the pixel lost, another each frame.
@@ -385,7 +550,13 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     stretch *= fade;
     // The shifted surface's normal: the slopes over how much the shift stretched it.
     let squeeze = max(vec2<f32>(1.0) + stretch, vec2<f32>(0.2));
-    let lean = slope / squeeze + wake.yz;
+    var lean = slope / squeeze + wake.yz + ring_slope(i.world.xz, foot);
+    let at = i.rest + sea_contact.stream.xy;
+    let bow = bow_wave(at, foot);
+    if (abs(bow.high) > 0.0005) {
+        let e = max(0.12, foot);
+        lean += vec2<f32>(bow_wave(at + vec2<f32>(e, 0.0), foot).high - bow.high, bow_wave(at + vec2<f32>(0.0, e), foot).high - bow.high) / e;
+    }
     let n = normalize(vec3<f32>(-lean.x, 1.0, -lean.y));
     if (!front && drawn) { return from_under(i, v, n); }
 
@@ -471,9 +642,10 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         let seen = seen_through(i.world, v, n, uv, dist, foot, sun);
         body = mix(seen.light, body, seen.veil);
     }
-    let cover = max(max(max(breaking, lying.x), max(line, wake.w)), skirt.cover);
+    let cover = max(max(max(breaking, lying.x), max(line, wake.w)), max(skirt.cover, bow.foam));
     let clouded = 0.35 + 0.65 * value_noise(i.rest * 1.7 + t * 0.2) * value_noise(i.rest * 0.6 - t * 0.1) * 2.0;
-    let airy = max(max(lying.y, breaking * 0.5), max(skirt.churn * SKIRT_PALE, wake.w * 0.75)) * min(clouded, 1.0);
+    let stirred = max(wake.w, bow.foam) * 0.75;
+    let airy = max(max(lying.y, breaking * 0.5), max(skirt.churn * SKIRT_PALE, stirred)) * min(clouded, 1.0);
     let pale = ocean.shallow.rgb * (sky_irr / PI + g.sun_color.rgb * (sun_up * 0.3 * sun_in)) + body * 0.6;
     body = mix(body, pale, airy * 0.6);
 
@@ -492,7 +664,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     if (glow_on()) {
         col += sea_glow(i.world, n, v, alpha, tint, fresnel, ports);
     }
-    var diffuse = tint;
+    var diffuse = tint * mix(1.0, FILMED_LAMPED, air.eye.w);
     if (cover > 0.002) {
         var flow = skirt.flow;
         if (dot(flow, flow) < 1e-6) { flow = vec2<f32>(0.0); }
@@ -501,7 +673,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         let nf = normalize(vec3<f32>(n.x - foam.relief.x, n.y, n.z - foam.relief.y));
         let lit = sky_irr * (0.75 + 0.25 * foam.thick) + g.sun_color.rgb * (max(dot(nf, l), 0.0) * sun);
         col = mix(col, FOAM_ALBEDO * mix(0.62, 1.0, foam.thick) * lit / PI, foam.cover);
-        diffuse = mix(tint, vec3<f32>(FOAM_ALBEDO), foam.cover);
+        diffuse = mix(diffuse, vec3<f32>(FOAM_ALBEDO), foam.cover);
     }
     if (drawn) {
         col += local_light_radiance(i.clip.xy, view_z, i.world, n, up, v, vec3<f32>(0.02), diffuse, sqrt(alpha), 1u);

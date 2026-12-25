@@ -96,6 +96,7 @@ impl Dressing {
             camera: asked.camera,
             sun: asked.sun,
             mains: asked.mains,
+            failing: asked.failing,
             night: asked.night,
             lit: asked.lit,
             fade: asked.moment.fade(),

@@ -1484,6 +1484,9 @@ msgstr "Atlántico Norte"
 msgid "14 April 1912, 11:40 pm"
 msgstr "14 de abril de 1912, 23:40"
 
+msgid "12:15 am"
+msgstr "00:15"
+
 msgid "1:30 am"
 msgstr "01:30"
 
@@ -1495,6 +1498,9 @@ msgstr "¡Iceberg al frente!"
 
 msgid "Hard a-starboard!"
 msgstr "¡Todo a estribor!"
+
+msgid "Open the gate! Help us!"
+msgstr "¡Abran la reja! ¡Socorro!"
 
 msgid "Any key to skip"
 msgstr "Cualquier tecla para saltar"

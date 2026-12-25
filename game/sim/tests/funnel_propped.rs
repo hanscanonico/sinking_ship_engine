@@ -11,8 +11,8 @@ use sim::sinking::ship_fitting::FittingKind;
 use sim::sinking::{ShipFitting, ShipStructure};
 use sim::surfaces::Contact;
 use sim::{
-    BrawlRules, FunnelFall, Rect2, ShipBlocker, ShipLayout, ShipPose, Surfaces, Transform3D, Vec2,
-    Vec3,
+    BrawlRules, FunnelFall, FunnelRest, Rect2, ShipBlocker, ShipLayout, ShipPose, Surfaces,
+    Transform3D, Vec2, Vec3,
 };
 
 const FOOT: Vec3 = Vec3::new(-6.0, 0.0, 0.0);
@@ -148,6 +148,25 @@ fn a_funnel_propped_on_a_deckhouse_still_holds_a_body_at_its_foot() {
         !contacts(&surfaces, at_its_foot(), &rules).is_empty(),
         "where it leans low"
     );
+}
+
+#[test]
+fn a_funnel_crushes_a_hood_and_lies_flat_over_it() {
+    let rests = |layout: ShipLayout| {
+        let funnel = layout.structure.as_ref().unwrap().fittings[0].clone();
+        let fall = FunnelFall::new(&funnel, ALONG, 0, 1, 2);
+        FunnelRest::resting(&Arc::new(layout), &fall, 0.0)
+    };
+    let mut hooded = layout(false);
+    hooded.blockers.push(ShipBlocker {
+        area: Rect2::from_xywh(-4.8, -0.4, 0.8, 0.8),
+        bottom: 0.0,
+        top: 1.2,
+        ..Default::default()
+    });
+    assert_eq!(rests(hooded.clone()), FunnelRest::DOWN_DEG);
+    hooded.blockers[0].area.size.y = 1.0;
+    assert!(rests(hooded) < 50.0, "propped on what is wider");
 }
 
 /// Broken off the steamer's boat deck, it lies out over the water beside her house.

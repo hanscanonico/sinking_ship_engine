@@ -18,11 +18,12 @@ struct Lens {
 #import fullscreen
 
 const TAPS: i32 = 60;
+// Of them, those kept to a pixel's own disc where a nearer thing's wider one reaches it.
+const OWN_TAPS: i32 = 20;
 const FILL_TAPS: i32 = 12;
 const GOLDEN: f32 = 2.39996323;
 // The half-size pixels a tile of the nearer discs' reach spans.
 const TILE: i32 = 8;
-const TILES_ROUND: i32 = 3;
 // The smallest disc, in half-size pixels, that is worth a gather.
 const LEAST: f32 = 0.6;
 // The share by which texels' discs may differ for a tap between them to mix them.
@@ -72,7 +73,7 @@ fn halved(i: FullOut) -> @location(0) vec4<f32> {
         for (var j = 0; j < 9; j = j + 1) {
             least = min(least, r[(on.y + j / 3) * 4 + on.x + j % 3]);
         }
-        // Smoothed, an edge's texel holds light of the nearer thing: a face would glow into the sky.
+        // Hair's fringe is blended on what is behind it: a lit one would glow into the sky's blur.
         let edged = own - least > EDGE_SHARE * abs(own) + 0.5;
         c[k] = vec4<f32>(textureLoad(first, min(at + on, most), 0).rgb, select(own, least, edged));
     }
@@ -109,9 +110,11 @@ fn nearest(i: FullOut) -> @location(0) vec4<f32> {
 fn reaching(i: FullOut) -> @location(0) vec4<f32> {
     let most = vec2<i32>(textureDimensions(first)) - 1;
     let at = vec2<i32>(i.clip.xy);
+    // As far as the widest disc: short of it a blur is cut off along the tiles.
+    let tiles = i32(ceil(lens.focus.w / f32(TILE))) + 1;
     var r = 0.0;
-    for (var y = -TILES_ROUND; y <= TILES_ROUND; y = y + 1) {
-        for (var x = -TILES_ROUND; x <= TILES_ROUND; x = x + 1) {
+    for (var y = -tiles; y <= tiles; y = y + 1) {
+        for (var x = -tiles; x <= tiles; x = x + 1) {
             let near = textureLoad(first, clamp(at + vec2<i32>(x, y), vec2<i32>(0), most), 0).x;
             let off = max(length(vec2<f32>(f32(x), f32(y))) - 1.5, 0.0) * f32(TILE);
             r = max(r, select(0.0, near, near > off));
@@ -153,26 +156,36 @@ fn gathered(i: FullOut) -> Layers {
         o.near = vec4<f32>(0.0);
         return o;
     }
-    // Each tap a level coarse enough that no light falls between two.
-    let level = clamp(log2(r * 1.7725 / sqrt(f32(TAPS))), 0.0, 3.0);
+    // Under a nearer thing's wide disc its own small one was hit by hardly a tap, and seen through.
+    let small = max(abs(own.a), LEAST);
+    let own_taps = select(0, OWN_TAPS, abs(own.a) >= LEAST && small < 0.7 * r);
     let turn = turn_of(i.clip.xy);
     // Behind an edge drawn sharp, the taps past it fill in what the edge hides.
     let furthest = select(max(own.a, 0.0) + 1.0, 1e3, own.a < 0.5);
     var far = vec4<f32>(own.rgb, 1.0) * clamp(own.a + 0.5, 0.05, 1.0);
     var before = vec4<f32>(0.0);
     for (var k = 0; k < TAPS; k = k + 1) {
+        let within = k < own_taps;
+        let of_them = f32(select(TAPS - own_taps, own_taps, within));
+        let disc = select(r, small, within);
         let a = f32(k) * GOLDEN + turn;
-        let out = vec2<f32>(cos(a), sin(a)) * (sqrt((f32(k) + 0.5) / f32(TAPS)) * r);
+        let step_out = sqrt((f32(select(k - own_taps, k, within)) + 0.5) / of_them);
+        let out = vec2<f32>(cos(a), sin(a)) * (step_out * disc);
         let at = i.uv + out * vec2<f32>(lens.shape.x, 1.0) * lens.size.zw;
-        let s = tapped(at, level);
+        // Each tap a level coarse enough that no light falls between two.
+        let s = tapped(at, clamp(log2(disc * 1.7725 / sqrt(of_them)), 0.0, 3.0));
         let off = length(out);
-        far += vec4<f32>(s.rgb, 1.0) * clamp(min(s.a, furthest) - off + 1.0, 0.0, 1.0) * step(0.0, s.a);
+        // The taps a disc of one pixel's radius has, there where this one is.
+        let dense = f32(TAPS - own_taps) / (r * r)
+            + select(0.0, f32(own_taps) / (small * small), off <= small);
+        let far_reach = clamp(min(s.a, furthest) - off + 1.0, 0.0, 1.0) * step(0.0, s.a);
+        far += vec4<f32>(s.rgb, 1.0) * (far_reach * f32(TAPS) / (r * r * dense));
         let wide = -s.a;
         let reach = clamp(wide - off + 1.0, 0.0, 1.0) * smoothstep(0.4, 1.0, wide);
-        let spread = r / max(wide, 1.0);
-        before += vec4<f32>(s.rgb, 1.0) * (reach * spread * spread);
+        let widest = max(wide, 1.0);
+        before += vec4<f32>(s.rgb, 1.0) * (reach / (widest * widest * dense));
     }
-    let cover = clamp(before.a / f32(TAPS), 0.0, 1.0);
+    let cover = clamp(before.a, 0.0, 1.0);
     o.far = vec4<f32>(far.rgb / max(far.a, 1e-4), 1.0);
     o.near = vec4<f32>(before.rgb / max(before.a, 1e-4) * cover, cover);
     return o;
@@ -206,18 +219,20 @@ fn filled(i: FullOut) -> Layers {
     return o;
 }
 
-// How far a pixel is blurred, by those round it: a hair's depth is there only in some frames.
+// How far a pixel is blurred, by its own sample alone: the frames' averaging smooths what it cuts.
 fn past_focus(px: vec2<i32>) -> f32 {
+    return smoothstep(0.7, 2.4, 2.0 * radius_of(textureLoad(depth, px, 0)));
+}
+
+// Of what lies before the focus, there or a pixel off: under its blur shows what is behind it.
+fn before_focus(px: vec2<i32>) -> f32 {
     let most = vec2<i32>(textureDimensions(depth)) - 1;
-    var least = 1.0;
-    var sum = 0.0;
+    var blurs = 0.0;
     for (var k = 0; k < 9; k = k + 1) {
         let at = clamp(px + vec2<i32>(k % 3 - 1, k / 3 - 1), vec2<i32>(0), most);
-        let blurs = smoothstep(0.7, 2.4, 2.0 * radius_of(textureLoad(depth, at, 0)));
-        least = min(least, blurs);
-        sum += blurs;
+        blurs = max(blurs, smoothstep(1.4, 3.6, -2.0 * radius_of(textureLoad(depth, at, 0))));
     }
-    return max(least, smoothstep(0.45, 1.0, sum / 9.0));
+    return blurs;
 }
 
 @fragment
@@ -226,6 +241,6 @@ fn laid(i: FullOut) -> @location(0) vec4<f32> {
     let sharp = textureLoad(first, px, 0).rgb;
     let far = textureSampleLevel(second, smooth_samp, i.uv, 0.0).rgb;
     let near = textureSampleLevel(third, smooth_samp, i.uv, 0.0);
-    let col = mix(sharp, far, past_focus(px));
+    let col = mix(sharp, far, max(past_focus(px), before_focus(px)));
     return vec4<f32>(col * (1.0 - near.a) + near.rgb, 1.0);
 }

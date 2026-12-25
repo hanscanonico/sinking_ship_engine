@@ -204,30 +204,46 @@ def handrail(bits, run, s0, s1, high=RAIL):
     for index in range(count):
         s = s0 + (s1 - s0) * (index + 0.5) / count
         for side in (-1.0, 1.0):
-            bits.add("Oak", husk(run.frame(s, middle, 0.042 * side), 0.027, 0.021, 0.01 * side))
+            bits.add(
+                "Oak",
+                husk(run.frame(s, middle, 0.042 * side), 0.027, 0.021, 0.01 * side, PLAIN, SHORT),
+            )
 
 
-def husk(place, wide, tall, proud):
-    """A carved leaf standing out of a face: four faces to a ridge."""
+# A carved leaf: at shares of its half breadth how far out of the wood it stands, its midrib sunk or
+# not; then from its root to its point its breadth and how much of that it stands out.
+RIBBED = ((-1.0, 0.0), (-0.52, 0.93), (0.0, 0.8), (0.52, 0.93), (1.0, 0.0))
+PLAIN = ((-1.0, 0.0), (-0.45, 0.9), (0.45, 0.9), (1.0, 0.0))
+KEELED = ((-1.0, 0.0), (0.0, 0.95), (1.0, 0.0))
+PETAL = ((1.0, 0.22, 0.5), (0.35, 0.74, 0.95), (-0.45, 1.0, 0.95), (-1.0, 0.12, 0.45))
+SHORT = ((1.0, 0.35, 0.4), (0.0, 1.0, 1.0), (-1.0, 0.3, 0.4))
+
+
+def husk(place, wide, tall, proud, across=PLAIN, falls=PETAL):
+    """A carved leaf standing out of a face, its point down."""
     bm = bmesh.new()
-    ring = [
-        bm.verts.new(place @ Vector(p))
-        for p in ((-wide, 0, 0), (0, -tall, 0), (wide, 0, 0), (0, tall, 0))
+    rows = [
+        [
+            bm.verts.new(place @ Vector((x * wide * broad, y * tall, z * proud * out)))
+            for x, z in across
+        ]
+        for y, broad, out in falls
     ]
-    tip = bm.verts.new(place @ Vector((0.0, 0.0, proud)))
-    for index in range(4):
-        bm.faces.new((ring[index], ring[(index + 1) % 4], tip))
+    for upper, lower in zip(rows, rows[1:]):
+        for at in range(len(across) - 1):
+            bm.faces.new((upper[at], lower[at], lower[at + 1], upper[at + 1]))
     out = place.to_3x3() @ Vector((0.0, 0.0, math.copysign(1.0, proud)))
     return faced(bm, lambda face: out)
 
 
 def spiral(cx, cy, r0, r1, a0, a1, steps):
     """A scroll about a middle, wound in from one radius to another; angles in degrees."""
-    points = []
+    points, wound = [], r1 / r0
     for step in range(steps + 1):
-        t = step / steps
+        # Its steps are finer where it is wide: each bends as far off the round as the next.
+        t = 2.0 * math.log(1.0 + (math.sqrt(wound) - 1.0) * step / steps) / math.log(wound)
         angle = math.radians(a0 + (a1 - a0) * t)
-        radius = r0 * (r1 / r0) ** t
+        radius = r0 * wound**t
         points.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle)))
     return points
 
@@ -266,7 +282,7 @@ def grille(bits, run, s0, s1, low, high):
     bits.add("Brass", medallion(run.frame(middle, waist), *oval))
     ring = [
         (oval[0] * 1.32 * math.cos(math.radians(a)), oval[1] * 1.24 * math.sin(math.radians(a)))
-        for a in range(0, 361, 24)
+        for a in range(0, 361, 15)
     ]
     bits.add("Iron", drawn(ring, 0.005))
     for sign in (-1.0, 1.0):
@@ -276,7 +292,7 @@ def grille(bits, run, s0, s1, low, high):
         wide = half - 0.012
         big = [
             (wide * math.cos(math.radians(a)), (tall - 0.056) * math.sin(math.radians(a)))
-            for a in range(0, 361, 18)
+            for a in range(0, 361, 12)
         ]
         bits.add("Iron", drawn(big))
         return
@@ -292,7 +308,7 @@ def grille(bits, run, s0, s1, low, high):
         tail = [Vector((0.015, -tall + 0.07, 0.0)), Vector((far * 0.42, -tall * 0.80, 0.0))]
         wound = [
             Vector((u, w, 0.0))
-            for u, w in spiral(far, -tall * 0.10, great, great * 0.16, -98, 470, 26)
+            for u, w in spiral(far, -tall * 0.10, great, great * 0.16, -98, 470, 36)
         ]
         line = [(p.x, p.y) for p in spline([*tail, wound[0]], 3)[:-1]] + [(p.x, p.y) for p in wound]
         bits.add("Iron", drawn(mine(line)))
@@ -300,7 +316,7 @@ def grille(bits, run, s0, s1, low, high):
         small = min(tall * 0.34, half * 0.2)
         over = [
             (0.02, tall - 0.07),
-            *spiral(half * 0.26, tall * 0.44, small, small * 0.2, 118, -330, 16),
+            *spiral(half * 0.26, tall * 0.44, small, small * 0.2, 118, -330, 24),
         ]
         bits.add("Iron", drawn(mine(over), 0.006))
         # And in the corners.
@@ -313,7 +329,7 @@ def grille(bits, run, s0, s1, low, high):
                 corner * 0.2,
                 0,
                 sign * -400,
-                14,
+                20,
             )
             bits.add("Iron", drawn(mine(curl), 0.0055))
         # A gilt garland hung from over the boss to the scroll's heart, its tail let fall.
@@ -362,20 +378,29 @@ def grille(bits, run, s0, s1, low, high):
 
 
 def drop(bits, place, long, wide, proud=0.012):
-    """A carved drop of fruit and husks down a face, thinning to its foot."""
+    """A carved drop of bellflowers down a face: each three petals out of a bud, less to its foot."""
     count = max(3, round(long / 0.075))
+    apart = long / count
     for index in range(count):
         t = (index + 0.5) / count
         size = wide * (1.0 - 0.6 * t)
+        out = proud * (0.4 + 0.6 * size / wide)
         at = place @ Matrix.Translation((0.0, long * (0.5 - t), 0.0))
-        bits.add("Oak", husk(at, size, long / count * 0.62, proud))
+        # Its two outer petals flare from the bud, their points as far out as it is broad.
+        tall = apart * 0.44
+        flares = math.asin(min(size * 1.15 / (2.0 * tall), 0.9))
         for side in (-1.0, 1.0):
-            leaned = (
+            petal = (
                 at
-                @ Matrix.Translation((side * size * 0.75, 0.012, 0.0))
-                @ Matrix.Rotation(side * -0.6, 4, "Z")
+                @ Matrix.Translation((0.0, apart * 0.46, 0.0))
+                @ Matrix.Rotation(side * flares, 4, "Z")
+                @ Matrix.Translation((0.0, -tall, 0.0))
             )
-            bits.add("Oak", husk(leaned, size * 0.45, long / count * 0.45, proud * 0.7))
+            bits.add("Oak", husk(petal, size * 0.42, tall, out * 0.8))
+        middle = at @ Matrix.Translation((0.0, -apart * 0.06, 0.0))
+        bits.add("Oak", husk(middle, size * 0.5, apart * 0.53, out, RIBBED))
+        bud = at @ Matrix.Translation((0.0, apart * 0.44, 0.0))
+        bits.add("Oak", husk(bud, size * 0.3, apart * 0.1, out * 1.1, KEELED, SHORT))
 
 
 def post(bits, run, s, low, high, half=0.058):

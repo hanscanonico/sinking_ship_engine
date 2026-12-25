@@ -1,6 +1,6 @@
 # 0434 — Her boat deck is as her builders drew it
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0455
 
 Summary: The Titanic's boat deck, bridge, roofs and forecastle held to *The Shipbuilder*'s Plate III and the photographs: Welin's **quadrant davits** with their falls (`quadrant_davits`), houses white from deck to roof with teak windows and a **storm rail** along their walls (`white_houses`), her halls' tall windows seen from her decks, arched or square (`house_arch`, `house_tall`), rails and ladders on her roofs (`roof rail`, `roof ladder`), fan hoods, compass platform, collapsible boats, lift house and engine skylight over them, a white bridge with its boards and binnacle, the anchor crane and spare anchor before it (kit `boatdeck`, `anchors`); no window looks at bare plate, and every ship's door lamp hangs in its cage
 

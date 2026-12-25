@@ -70,10 +70,14 @@ pub struct Play {
     pub view: MatchView,
     /// Last frame's items, kept for their memory: some 40,000 a frame (ADR 0040).
     pub drawn: Vec<DrawItem>,
+    /// And its sprites: a film's great splash is some 300,000 a frame (ADR 0550).
+    pub grains: Vec<drawing::sprites::Sprite>,
     /// Lit panes, deck lights, night glow: a shot's only with `--time`, so the looks' stand.
     pub lit_shown: bool,
     /// The share of their light her mains give this frame (`drawing::dusk::mains`).
     pub mains: f32,
+    /// Some of her lamps alone, as a film's shot says.
+    pub failing: Vec<crate::her_lights::Failing>,
     /// `--time=`, over the settings'.
     pub time_argued: Option<drawing::dusk::TimeOfDay>,
     pub overlay: Option<overlay::Overlay>,
@@ -227,6 +231,7 @@ impl Play {
             camera: &self.camera,
             sun: self.sun,
             mains: self.mains,
+            failing: &self.failing,
             night: self.sky.time == drawing::dusk::TimeOfDay::Night,
             lit: self.lit_shown,
             moment,
@@ -367,6 +372,7 @@ impl Play {
             applied::cut(&mut self.light, flow.settings());
         }
         self.mains = drawing::dusk::mains(self.sky.time, tick, end);
+        self.failing.clear();
     }
 
     /// The bonuses as her sinking drew them (ADR 0112).
@@ -925,6 +931,7 @@ impl Game for Play {
         } else {
             self.steer(ctx, input, dt, was_free, placed);
         }
+        self.show_buffers(ctx);
 
         let clock = std::time::Instant::now();
         let (w, h) = ctx.renderer.size();
@@ -1000,7 +1007,9 @@ impl Game for Play {
         self.view.seen_from = Some(from);
         self.expose(r);
         self.film_glass(r, dt as f32);
-        let (mut sunk, mut grains, mut foam) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut sunk, mut foam) = (Vec::new(), Vec::new());
+        let mut grains = std::mem::take(&mut self.grains);
+        grains.clear();
         let (gushes, told) = (self.film_gushes(), self.film_floods());
         if let (Some(view), Some(game)) = (&mut self.her.sinking, &self.view.game) {
             let eye = sinking::eye(self.camera.position, self.camera.forward(), eyes);
@@ -1045,9 +1054,11 @@ impl Game for Play {
         let stirs: Vec<_> = stirs.iter().map(spray::stir).collect();
         r.set_sea_stirs(&stirs);
         self.fly(r, time, dt as f32, &mut frame.items, &mut grains);
+        let day = self.film_day();
         if let Some(spray) = &mut self.her.spray {
-            spray.show(r, &grains);
+            spray.show(r, &grains, day);
         }
+        self.grains = grains;
         let posed = clock.elapsed();
         let finder = self.finder_seen();
         let overlay = self.overlay.get_or_insert_with(overlay::Overlay::new);

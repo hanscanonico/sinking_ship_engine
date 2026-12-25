@@ -10,10 +10,11 @@ const PORT_GLASS: vec3<f32> = vec3<f32>(0.012, 0.016, 0.02);
 const PORT_BRASS_ROUGH: f32 = 0.3;
 const PORT_GLASS_ROUGH: f32 = 0.05;
 const PORT_LIT_SHARE: f32 = 0.7;
-// livery.rs's ROWS, ROWS_AT, PLACES_AT, ROW_SIDE, ROW_FAR.
+// livery.rs's ROWS, ROWS_AT, PLACES_AT, DARK_AT, ROW_SIDE, ROW_FAR.
 const LIVERY_ROWS: u32 = 24u;
 const LIVERY_ROWS_AT: u32 = 16u;
 const LIVERY_PLACES_AT: u32 = 40u;
+const LIVERY_DARK_AT: u32 = 296u;
 const ROW_SIDE: f32 = 4096.0;
 const ROW_FAR: f32 = 3.0;
 // Halvings that find a port among 512.
@@ -343,6 +344,8 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own:
         (*o).slope *= 1.0 - cover;
         (*o).grime *= 1.0 - cover;
     }
-    (*o).glow += mat_ext[5].rgb * (mat_ext[4].w * lit);
+    let dark = mat_ext[LIVERY_DARK_AT].xy;
+    let burns = select(1.0, 0.0, p.x > dark.x && p.x < dark.y);
+    (*o).glow += mat_ext[5].rgb * (mat_ext[4].w * lit * burns);
     (*o).paint = vec4<f32>(tint, 1.0);
 }

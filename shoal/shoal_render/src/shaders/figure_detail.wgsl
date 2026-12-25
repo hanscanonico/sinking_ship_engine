@@ -19,7 +19,7 @@ const ROOT_ACROSS: vec2<f32> = vec2<f32>(760.0, 2300.0);
 const ROOT_LONG: f32 = 0.16;
 // How much of the skin they hide, and how unevenly.
 const ROOTS_HIDE: f32 = 0.85;
-const ROOTS_UNEVEN: f32 = 0.7;
+const ROOTS_UNEVEN: f32 = 0.45;
 const STUBBLE_SHADE: vec3<f32> = vec3<f32>(0.50, 0.53, 0.58);
 // Hairs across the texture: about a millimetre apart.
 const STUBBLE_CELLS: f32 = 1300.0;
@@ -28,6 +28,8 @@ const WEAVE_LEAN: f32 = 0.45;
 const WEAVE_FLECK: f32 = 0.22;
 // Threads to a pixel between which the weave settles to its mean.
 const WEAVE_FADE: vec2<f32> = vec2<f32>(0.2, 0.6);
+// Metres to a unit of a coat's own map between which it shows none: it is drawn out there.
+const MAP_DRAWN: vec2<f32> = vec2<f32>(1.25, 1.9);
 // What a pattern's pale and dark yarns draw the cloth toward.
 const PALE_YARN: vec3<f32> = vec3<f32>(0.52, 0.49, 0.43);
 const DARK_YARN: f32 = 0.22;
@@ -41,17 +43,27 @@ const LID_SHADE: vec3<f32> = vec3<f32>(0.66, 0.3, 0.45);
 const LID_EDGE: vec4<f32> = vec4<f32>(0.8405, 0.5186, 0.0308, 0.0095);
 const LID_EDGE_WIDE: f32 = 0.0015;
 const LID_EDGE_SHADE: vec3<f32> = vec3<f32>(0.55, 0.36, 0.34);
+const LID_EDGE_WET: f32 = 0.85;
+// Cold drives the blood out of wet skin and leaves it in blotches: cells across the map, two sizes.
+const SKIN_COLD: vec3<f32> = vec3<f32>(0.90, 0.95, 0.99);
+const SKIN_MOTTLED: vec3<f32> = vec3<f32>(1.03, 0.80, 0.76);
+const MOTTLES: vec2<f32> = vec2<f32>(27.0, 71.0);
 const FUR_FADE: vec2<f32> = vec2<f32>(0.35, 0.9);
 // Hairs along and across a lock, and a streak within it: u runs down a face on its map.
 const FUR_LOCK: vec2<f32> = vec2<f32>(16.0, 5.0);
 const FUR_STREAK: vec2<f32> = vec2<f32>(12.0, 1.3);
 // Hairs of a lock to a pixel: the most drawn one by one, and where they settle to their mean.
 const LOCK_FINEST: f32 = 0.5;
-const LOCK_FADE: vec2<f32> = vec2<f32>(0.8, 1.8);
+const LOCK_FADE: vec2<f32> = vec2<f32>(0.5, 1.1);
+// That mean, and of a lock's length where the first of its hairs ends and the last does.
+const LOCK_FILLS: f32 = 0.54;
+const LOCK_ENDS: vec2<f32> = vec2<f32>(0.25, 1.0);
 // Of a pixel, what a hair covers to be drawn whole, with depth and motion: less is blended after.
 const HAIR_CORE: f32 = 0.7;
+// And a lock seen by its mean: they lie several deep, and all of them would be lit for one pixel.
+const LOCK_CORE: f32 = 0.3;
 // Past this much of it a pixel moves as the hair does, not as what lies behind it.
-const HAIR_MOVES: f32 = 0.3;
+const HAIR_MOVES: f32 = 0.12;
 // Of its colour, what lies under the locks and at their roots; and, over that, each lock's own.
 const LOCKS_UNDER: f32 = 0.5;
 const LOCK_TONES: vec2<f32> = vec2<f32>(0.78, 0.4);
@@ -96,6 +108,8 @@ const PATTERN_SPOTS: u32 = 5u;
 const PATTERN_KNIT: u32 = 6u;
 const PATTERN_TAILORED: u32 = 7u;
 const PATTERN_QUILTED: u32 = 8u;
+// Of a cloth's tangent w past 1, what tells a radian its map is turned from hanging down its v.
+const HANG_TURNS: f32 = 0.06;
 // A stitch's legs climb this much of its height across it; how dark the hollows between them lie.
 const KNIT_CLIMB: f32 = 1.3;
 const KNIT_HOLLOW: f32 = 0.45;
@@ -228,9 +242,9 @@ fn run_off(uv0: vec2<f32>) -> vec2<f32> {
     return vec2<f32>(0.0, select(9.0, aside / max(thins, 1e-4), thins > 0.012));
 }
 
-// Call where the whole quad runs (derivatives); a standard material leaves at once.
+// Call where the whole quad runs (derivatives); `hand` is tangent w, by which a cloth hangs.
 fn figure_detail(
-    n: vec3<f32>, world: vec3<f32>, uv: vec2<f32>, uv1: vec2<f32>, albedo: vec3<f32>, wet: f32,
+    n: vec3<f32>, world: vec3<f32>, uv: vec2<f32>, uv1: vec2<f32>, hand: f32, albedo: vec3<f32>, wet: f32,
 ) -> FigureDetail {
     var o = FigureDetail(n, albedo, 1.0, wet);
     let kind = u32(mat.shading.x + 0.5);
@@ -259,20 +273,23 @@ fn figure_detail(
         }
         o.albedo *= mix(vec3<f32>(1.0), SKIN_FLUSHED, max(2.0 * uv1.y - 1.0, 0.0) * mat.shading.z);
         let rooted = max(1.0 - 2.0 * uv1.y, 0.0) * mat.shading_extra.w;
+        var haired = 0.0;
         if (rooted > 0.0) {
             // Thicker here and thinner there, by hairs that run down the map; each to its mean far off.
             let near = 1.0 - smoothstep(vec2<f32>(0.3), vec2<f32>(0.8), span * ROOT_ACROSS);
             let fine = mix(0.5, fur_locks(uv0 * vec2<f32>(ROOT_ACROSS.y * ROOT_LONG, ROOT_ACROSS.y)), near.y);
             let tufts = mix(0.5, fur_locks(uv0 * vec2<f32>(ROOT_ACROSS.x * ROOT_LONG, ROOT_ACROSS.x) + 7.1), near.x);
-            let grows = 0.5 * tufts + 0.5 * fine;
-            o.albedo = mix(o.albedo, mat.shading_extra.rgb, ROOTS_HIDE * smoothstep(0.1, 1.3, rooted + ROOTS_UNEVEN * (grows - 0.5)));
+            let grows = 0.3 * tufts + 0.7 * fine;
+            haired = smoothstep(0.1, 1.3, rooted + ROOTS_UNEVEN * (grows - 0.5));
+            o.albedo = mix(o.albedo, mat.shading_extra.rgb, ROOTS_HIDE * haired);
         }
         let patches = 0.6 * fur_locks(uv0 * SKIN_PATCHES.x) + 0.4 * fur_locks(uv0 * SKIN_PATCHES.y + 5.3) - 0.5;
         o.albedo *= 1.0 + SKIN_PATCHED * patches;
         o.wet = max(o.wet, SKIN_SHEEN * smoothstep(0.35, 0.95, fur_locks(uv0 * SKIN_PATCHES.z + 11.7)));
         let lid = (uv0.x - LID_EDGE.x) / LID_EDGE_WIDE;
         let along = abs(abs(uv0.y - LID_EDGE.y) - LID_EDGE.z);
-        o.albedo *= mix(vec3<f32>(1.0), LID_EDGE_SHADE, exp(-lid * lid) * (1.0 - smoothstep(LID_EDGE.w, 1.3 * LID_EDGE.w, along)));
+        let on_lid = exp(-lid * lid) * (1.0 - smoothstep(LID_EDGE.w, 1.3 * LID_EDGE.w, along));
+        o.albedo *= mix(vec3<f32>(1.0), LID_EDGE_SHADE, on_lid);
         let bristle = uv1.x * mat.shading.w;
         if (bristle > 0.0) {
             let at = uv0 * STUBBLE_CELLS;
@@ -283,6 +300,8 @@ fn figure_detail(
             o.albedo *= mix(vec3<f32>(1.0), STUBBLE_SHADE, bristle * mix(0.5, 0.2 + 0.8 * hair, near));
         }
         if (wet > 0.0) {
+            let blood = smoothstep(0.35, 0.75, 0.65 * fur_locks(uv0 * MOTTLES.x + 3.1) + 0.35 * fur_locks(uv0 * MOTTLES.y));
+            o.albedo *= mix(vec3<f32>(1.0), mix(SKIN_COLD, SKIN_MOTTLED, blood), wet);
             // More in some places than others, as it splashed there.
             let holds = DROP_HOLDS * wet * smoothstep(0.25, 0.85, fur_locks(uv0 * DROP_SPLASHES));
             var off = drop_off(uv0 * DROP_CELLS.x, holds.x, 0);
@@ -300,6 +319,8 @@ fn figure_detail(
             }
             o.wet = mix(wet * DROP_FILM, 1.0, there);
         }
+        // Among hair no film lies whole: a wet scalp that mirrored the sky was a hole in it.
+        o.wet = max(o.wet, LID_EDGE_WET * on_lid) * (1.0 - haired);
         return o;
     }
     if (kind == SHADE_HAIR && mat.shading.w > 0.0) {
@@ -312,7 +333,7 @@ fn figure_detail(
             return o;
         }
         let short = uv0.y > 1.5;
-        let across = abs(dux.x) + abs(duy.x);
+        let across = (abs(dux.x) + abs(duy.x)) * strands_tight(uv0, wet);
         let hairs = hairs_drawn(across, short);
         let far = smoothstep(LOCK_FADE.x, LOCK_FADE.y, across * hairs);
         let tone = mix(hair_of(uv0, hairs, wet).z, 0.5, far);
@@ -354,7 +375,11 @@ fn figure_detail(
         let pattern = u32(mat.shading_extra.y + 0.5);
         if (threads > 0.0) {
             let t = uv0 * threads;
-            let fade = 1.0 - smoothstep(WEAVE_FADE.x, WEAVE_FADE.y, span * threads);
+            var fade = 1.0 - smoothstep(WEAVE_FADE.x, WEAVE_FADE.y, span * threads);
+            // Drawn out over a shoulder, a map in metres makes ropes of its threads.
+            if (fade > 0.0 && (pattern == PATTERN_TAILORED || pattern == PATTERN_QUILTED)) {
+                fade *= 1.0 - smoothstep(MAP_DRAWN.x, MAP_DRAWN.y, most_a_unit(dpx, dpy, dux, duy));
+            }
             if (fade > 0.0) {
                 var lie: vec2<f32>;
                 if (pattern == PATTERN_KNIT) {
@@ -372,21 +397,28 @@ fn figure_detail(
                 o.albedo *= 1.0 + (shade_hash(cell) - 0.5) * WEAVE_FLECK * fade;
             }
         }
+        let worn = garment_at(uv1);
         if (pattern == PATTERN_TAILORED || pattern == PATTERN_QUILTED) {
-            // Their maps are in metres, upside down; a sleeve's cloth hangs out along it.
+            // Their maps are in metres, upside down.
             let at = vec2<f32>(uv0.x, 1.0 - uv0.y);
             var lie: CoatLie;
             if (pattern == PATTERN_QUILTED) {
                 lie = belt_lie(at, span);
             } else {
-                lie = coat_lie(at, uv1.y < 0.5, span);
+                lie = coat_lie(at, worn.limb == WORN_SLEEVE, span);
+                if (mat.shading_more.w > 0.0 && (worn.limb == WORN_SLEEVE || at.y > COAT_FOLDS_OVER)) {
+                    let up = vec2<f32>(1.0, -1.0);
+                    let folded = draped(Garment(worn.limb, at), dux * up, duy * up);
+                    lie = CoatLie(lie.slope + folded.slope, lie.shade * folded.shade);
+                }
             }
             o.n = lean(o.n, dpx, dpy, dux, duy, vec2<f32>(lie.slope.x, -lie.slope.y));
             o.albedo *= lie.shade;
-        } else if (pattern > 0u && pattern != PATTERN_KNIT) {
-            // uv1 holds the way the cloth hangs, unmarked as it is laid.
-            let marked = uv1 * 2.0 - 1.0;
-            let hang = select(normalize(marked), vec2<f32>(0.0, 1.0), uv1.x + uv1.y < 0.01);
+            return o;
+        }
+        if (pattern > 0u && pattern != PATTERN_KNIT) {
+            let turn = (abs(hand) - 1.0) / HANG_TURNS;
+            let hang = vec2<f32>(sin(turn), cos(turn));
             let laid = uv0 * mat.shading_extra.z;
             let p = vec2<f32>(laid.x * hang.y - laid.y * hang.x, dot(laid, hang));
             let w = abs(mat.shading_extra.z) * vec2<f32>(
@@ -397,6 +429,13 @@ fn figure_detail(
             let toward = select(o.albedo * DARK_YARN, PALE_YARN, mat.shading_extra.w > 0.0);
             o.albedo = mix(o.albedo, toward, yarn);
         }
+        let wx = dpdx(uv1) * vec2<f32>(4.0 * WORN_WIDE, WORN_HIGH);
+        let wy = dpdy(uv1) * vec2<f32>(4.0 * WORN_WIDE, WORN_HIGH);
+        if (mat.shading_more.w > 0.0 && worn.limb != WORN_PLAIN) {
+            let lie = garment_lie(worn, wet, wx, wy);
+            o.n = lean(o.n, dpx, dpy, wx, wy, lie.slope * mat.shading_more.w);
+            o.albedo *= mix(1.0, lie.shade, mat.shading_more.w);
+        }
     }
     return o;
 }
@@ -404,6 +443,17 @@ fn figure_detail(
 // Metres to a unit of uv here: makes a slope given per metre one per unit of uv.
 fn metres_a_unit(dpx: vec3<f32>, dpy: vec3<f32>, dux: vec2<f32>, duy: vec2<f32>) -> f32 {
     return (length(dpx) + length(dpy)) / max(length(dux) + length(duy), 1e-9);
+}
+
+// The most metres a unit of uv lies over here, whichever way.
+fn most_a_unit(dpx: vec3<f32>, dpy: vec3<f32>, dux: vec2<f32>, duy: vec2<f32>) -> f32 {
+    let det = dux.x * duy.y - dux.y * duy.x;
+    let u = (dpx * duy.y - dpy * dux.y) / select(det, 1e-16, abs(det) < 1e-16);
+    let v = (dpy * dux.x - dpx * duy.x) / select(det, 1e-16, abs(det) < 1e-16);
+    let uu = dot(u, u);
+    let vv = dot(v, v);
+    let uv = dot(u, v);
+    return sqrt(0.5 * (uu + vv + sqrt((uu - vv) * (uu - vv) + 4.0 * uv * uv)));
 }
 
 fn fur_locks(p: vec2<f32>) -> f32 {
@@ -448,33 +498,59 @@ fn sheet_tone(turns: vec2<f32>, along: f32) -> f32 {
     return saturate(tone);
 }
 
+// How far along its lock a hair is: two over its v is a short one.
+fn along_lock(told: vec2<f32>) -> f32 {
+    return told.y - select(0.0, 2.0, told.y > 1.5);
+}
+
+// How far across it: they stray together along the strip, and a few cross its edge.
+fn across_lock(told: vec2<f32>) -> f32 {
+    let lock = i32(floor(told.x));
+    let bends = 3.0 + 4.0 * shade_hash(vec2<i32>(lock, 1));
+    let turn = 6.2831853 * shade_hash(vec2<i32>(lock, 2));
+    return fract(told.x) + 0.045 * sin(along_lock(told) * bends + turn);
+}
+
+// How many times its width a soaked strand has for room; water never draws short hairs together.
+fn strands_tight(told: vec2<f32>, wet: f32) -> f32 {
+    return 1.0 + select(SOAKED_TIGHT * wet * smoothstep(0.02, 0.6, told.y), 0.0, told.y > 1.5);
+}
+
+// How much of the pixel a soaked lock's strands cover here, `across` locks to a pixel.
+fn strands_cover(told: vec2<f32>, across: f32, tight: f32) -> f32 {
+    let w = max(across * SOAKED_STRANDS, 1e-3);
+    let gap = 0.5 - 0.5 / tight;
+    let off = 0.5 - abs(fract(across_lock(told) * SOAKED_STRANDS) - 0.5);
+    let bare = clamp((gap - off) / w + 0.5, 0.0, 1.0) * min(2.0 * gap / w, 1.0);
+    return 1.0 - mix(bare, 2.0 * gap, smoothstep(LOCK_FADE.x, LOCK_FADE.y, w));
+}
+
 // A lock's hair here: how far off its middle and half how wide, of a hair's room; its tone.
 fn hair_of(told: vec2<f32>, hairs: f32, wet: f32) -> vec3<f32> {
-    // Two over its v is a short hair, that water never draws to its neighbours.
-    let short = told.y > 1.5;
-    let at = vec2<f32>(told.x, told.y - select(0.0, 2.0, short));
+    let at = vec2<f32>(told.x, along_lock(told));
     let lock = i32(floor(at.x));
-    // They stray together along the strip, and a few cross its edge.
-    let bends = 3.0 + 4.0 * shade_hash(vec2<i32>(lock, 1));
-    let stray = 0.045 * sin(at.y * bends + 6.2831853 * shade_hash(vec2<i32>(lock, 2)));
-    var across = (fract(at.x) + stray) * hairs;
-    if (wet > 0.0 && !short) {
-        let x = (fract(at.x) + stray) * SOAKED_STRANDS;
-        let tight = 1.0 + SOAKED_TIGHT * wet * smoothstep(0.02, 0.6, at.y);
-        let drawn = (fract(x) - 0.5) * tight;
-        if (abs(drawn) > 0.5) {
-            return vec3<f32>(1.0, 0.0, 0.3);
-        }
+    var across = across_lock(told) * hairs;
+    var strand = -1;
+    if (wet > 0.0 && told.y <= 1.5) {
+        let x = across_lock(told) * SOAKED_STRANDS;
+        strand = i32(floor(x));
+        let drawn = clamp((fract(x) - 0.5) * strands_tight(told, wet), -0.499, 0.499);
         across = (floor(x) + 0.5 + drawn) / SOAKED_STRANDS * hairs;
     }
     let own = vec2<i32>(lock * 64 + i32(floor(across)), 3);
-    let root = 0.08 * shade_hash(own);
-    let tip = 0.55 + 0.45 * shade_hash(own + vec2<i32>(0, 31));
+    // Drawn together they end together: each by itself, a strand broke where fewer are drawn of it.
+    let ends = select(own, vec2<i32>(lock * 64 + strand, 4), strand >= 0);
+    let root = 0.08 * shade_hash(ends);
+    let tip = 0.55 + 0.45 * shade_hash(ends + vec2<i32>(0, 31));
     let life = smoothstep(root, root + 0.04, at.y) * (1.0 - smoothstep(tip - 0.3, tip, at.y));
-    let wide = (0.17 + 0.2 * shade_hash(own + vec2<i32>(0, 57))) * sqrt(life);
+    // As many hairs in less room: a soaked strand is all but whole.
+    let wide = (0.17 + 0.2 * shade_hash(own + vec2<i32>(0, 57))) * sqrt(life) * strands_tight(told, wet);
     let middle = 0.5 + 0.24 * (shade_hash(own + vec2<i32>(0, 83)) - 0.5);
     return vec3<f32>(abs(fract(across) - middle), wide, shade_hash(own + vec2<i32>(0, 113)));
 }
+
+// Of a pixel, what the hair met last covers to be drawn whole.
+var<private> hair_core: f32 = HAIR_CORE;
 
 // How much of the pixel a lock's hairs cover here.
 fn lock_cover(at: vec2<f32>, wet: f32) -> f32 {
@@ -483,12 +559,19 @@ fn lock_cover(at: vec2<f32>, wet: f32) -> f32 {
     if (at.y < 0.0) {
         return min(2.0 * fract(at.x), 1.0);
     }
-    let hairs = hairs_drawn(across, at.y > 1.5);
-    let w = max(across * hairs, 1e-3);
+    let short = at.y > 1.5;
+    let tight = strands_tight(at, wet);
+    let hairs = hairs_drawn(across * tight, short);
+    let w = max(across * tight * hairs, 1e-3);
     let hair = hair_of(at, hairs, wet);
     let near = clamp((hair.y - hair.x) / w + 0.5, 0.0, 1.0) * min(2.0 * hair.y / w, 1.0);
-    let far = 2.0 * hair.y * select(1.0, SHORT_FILLS, at.y > 1.5);
-    return mix(near, far, smoothstep(LOCK_FADE.x, LOCK_FADE.y, w));
+    // Their mean is the lock's, not that of the hair met here: finer than a pixel, that is noise.
+    let along = along_lock(at);
+    let there = smoothstep(0.0, 0.12, along) * (1.0 - smoothstep(LOCK_ENDS.x, LOCK_ENDS.y, along));
+    let far = min(LOCK_FILLS * tight, 1.0) * sqrt(there) * select(1.0, SHORT_FILLS, short);
+    let meant = smoothstep(LOCK_FADE.x, LOCK_FADE.y, w);
+    hair_core = mix(HAIR_CORE, LOCK_CORE, select(meant, 0.0, short));
+    return mix(near, far, meant) * strands_cover(at, across, tight);
 }
 
 // Hair whose edges are blended over the picture (ADR 0447): `Hair::sheer` or `Hair::locks`.

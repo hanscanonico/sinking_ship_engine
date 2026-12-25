@@ -26,7 +26,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-from bodies import AFLOAT, STEM, Going, shot_of  # noqa: E402
+from bodies import AFLOAT, STEM, Going, shot_of, wading  # noqa: E402
 from waters import WATERS  # noqa: E402
 
 # How much further than the frame's edge is kept, and how far a face may turn from the eye.
@@ -52,11 +52,18 @@ RISES, WHITENS, SIDES, LIFTS = (0.10, 0.40), (0.12, 0.5), 5.0, 0.06
 # looked through, what a square metre of drops in one takes of the light, and what of it is left to
 # those in no light, to those under the open sky and to those the shot's key reaches.
 WEIGHED, THROUGH, TAKES, LEFT = 1.0, 12, 0.55, (0.26, 0.30, 0.44)
+# Its drops finer than the finest line the client draws (`HAIR` a metre off, at `SEA_FINE` of their
+# size; over `CLOTS` they are clots) it draws as thin: under this share of one, fewer stand for all.
+HAIR, SEA_FINE, CLOTS, STANDS = 0.0011, 0.4, 0.05, 0.7
 # A shot that `frays` its foam has it broken finer than its cells: metres its lumps are wide and
 # the share of that they stand out, seconds till they are other lumps, and the foam (0 to 1) from
 # which and the speed (m/s) at which they are whole.
 LUMPS, ANEW, FRAYS, WHIPS = ((1.7, 0.34), (0.75, 0.36)), 1.5, (0.22, 0.6), (0.4, 3.0)
 GRAVITY = 9.81
+# A coat of it on who wades breaks off them, or it is a statue of them: metres off their post it is
+# one whole and not at all, how far out of it its face looks, and metres over their feet from which.
+# And the drops it goes in: so many a square metre of it a frame, and at most.
+COATS, OUTWARD, OVER_FEET, SHEDS = (0.36, 0.60), (0.10, 0.50), (0.80, 1.15), (900, 800)
 # A lone blob of fewer faces than this is spray: its skin thinned with the rest's, it is a cube.
 LONE = 130
 
@@ -206,12 +213,56 @@ def lone(places, faces):
     return np.bincount(of)[of] < LONE
 
 
+@cache
+def waders(name):
+    return wading(WATERS[name])
+
+
+def coats(name, places, normals, second):
+    """How far each corner is of a coat on who wades there, 0 to 1."""
+    coat = np.zeros(len(places), np.float32)
+    for walk in waders(name):
+        if not walk.begins <= second < walk.ends:
+            continue
+        off = places - walk.at(second).astype(np.float32)
+        up = off[:, 1].copy()
+        off[:, 1] -= np.clip(up, 0.0, walk.high)
+        far = np.maximum(np.linalg.norm(off, axis=1), 1e-6)
+        near = 1.0 - eased(far - walk.round, COATS)
+        outward = eased(np.sum(off * normals, 1) / far, OUTWARD)
+        coat = np.maximum(coat, near * outward * eased(up, OVER_FEET))
+    return coat
+
+
+def shed(skin, coat, index, water):
+    """What such a coat goes in: drops thrown off who it was on."""
+    places, faces, normals, speeds, _ = skin
+    if len(faces) == 0:
+        return []
+    a, b, c = (places[faces[:, k]] for k in range(3))
+    odds = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1) * coat[faces].mean(1)
+    rng = np.random.default_rng(1915 + index)
+    count = min(rng.poisson(SHEDS[0] * odds.sum()), SHEDS[1])
+    if count == 0:
+        return []
+    at, out, goes = picked(rng, faces, odds, count, places, normals, speeds)
+    out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+    goes = goes * rng.uniform(0.6, 1.1, (count, 1)) + out * (2.4 * rng.random((count, 1)) ** 2)
+    goes += rng.normal(0.0, 0.5, (count, 3))
+    size = 0.004 + 0.020 * rng.random(count) ** 3
+    return [told_of(rng, index, water, at, goes, size, np.ones(count))]
+
+
 def frame_of(name, folder, index, faces_most):
     import fast_simplification
     from scipy.spatial import cKDTree
 
     told = WATERS[name]
     water = water_of(name, folder)
+    till, spitting = told.get("spits", (0.0, {}))
+    spits = index / water["fps"] < till
+    if spits:
+        told = {**told, **spitting}
     eye = Eye(told, index / water["fps"])
     streams = np.array(told.get("streams", (0.0, 0.0, 0.0)), np.float32)
     with np.load(os.path.join(folder, f"{index:04d}.npz")) as frame:
@@ -225,15 +276,32 @@ def frame_of(name, folder, index, faces_most):
         torn = torn[eye.past(torn[:, :3], standing(name))]
     # The solver leaves a body's wake bare: a black hole in all that is white about it.
     runs = eased(np.linalg.norm(speeds - streams, axis=1), RUNS) * told.get("whitens", 0.0) * 255.0
+    if "laced" in told:
+        begins, by, least = told["laced"]
+        runs = np.maximum(runs, eased(index / water["fps"], (begins, by)) * least * 255.0)
     shares[:, 0] = np.maximum(shares[:, 0], runs.astype(np.uint8))
+    if "rests" in told:
+        # What a hull has left behind it lay as white as what it beats, in one strip as long as its way.
+        still = eased(np.linalg.norm(speeds - streams, axis=1), told["rests"])
+        shares[:, 0] = (shares[:, 0] * still).astype(np.uint8)
     apart = lone(places, faces)
     blobs, faces = faces[apart & eye.frames(places, 0.25)[faces].any(1)], faces[~apart]
     drops = crested(told, (places, blobs, normals / 127.0, speeds, shares / 255.0), index, water)
+    if waders(name) and not told.get("sea"):
+        coat = coats(name, places, normals / 127.0, index / water["fps"])
+        drops += shed((places, faces, normals / 127.0, speeds, None), coat, index, water)
+        shares = np.concatenate([shares, ((1.0 - coat) * 255.0).astype(np.uint8)[:, None]], 1)
     if told.get("sea"):
         shares, faces = shown(told, places, shares, faces, water)
         places = places + np.float32([0.0, LIFTS, 0.0])
         if "highest" in told:
             places[:, 1] = pressed_under(places[:, 1], told["highest"])
+        if "airs" in told:
+            gone = in_the_air(told, places, speeds, index / water["fps"])
+            flung = faces[(gone > 0.1)[faces].any(1)]
+            drops += shredded(told, (places, flung, normals / 127.0, speeds, gone), index, water)
+            shares[:, -1] = (shares[:, -1] * (1.0 - gone)).astype(shares.dtype)
+            faces = faces[(gone < 0.98)[faces].any(1)]
     if told.get("frays") and len(faces):
         faces = faces[eye.frames(places, 1.0)[faces].any(1)]
         skin = halved(places, faces, speeds, shares)
@@ -248,7 +316,7 @@ def frame_of(name, folder, index, faces_most):
     if np.sum(turned * normals[faces[:, 0]].astype(float)) < 0.0:
         faces, turned = faces[:, ::-1], -turned
     faces = faces[eye.faces_it(a, turned)]
-    if len(np.unique(faces)) <= EVENS:
+    if spits or len(np.unique(faces)) <= EVENS:
         return b"", 0, 0, drops
     used, faces = np.unique(faces, return_inverse=True)
     faces = faces.reshape(-1, 3).astype(np.int32)
@@ -281,6 +349,10 @@ def frame_of(name, folder, index, faces_most):
     turn = normals[nearest[:, :4]].mean(1)
     turn /= np.maximum(np.linalg.norm(turn, axis=1, keepdims=True), 1e-9)
     shares = shares[nearest[:, :4]].mean(1)
+    # Thinned, a face in a fold may come out turned about: drawn from its front alone, it is a hole.
+    a, b, c = (thin[faces[:, k]] for k in range(3))
+    about = np.sum(np.cross(b - a, c - a) * turn[faces].sum(1), 1) < 0.0
+    faces[about] = faces[about][:, ::-1]
     made = packed(water, thin, turn, speeds[nearest].mean(1), shares, faces)
     return made, len(thin), len(faces), drops
 
@@ -391,6 +463,37 @@ def shown(told, places, shares, faces, water):
     return shares, faces[(shows > 0.02)[faces].any(1)]
 
 
+def in_the_air(told, places, speeds, second):
+    """Of each corner how far it is spray: thrown over `airs` metres its skin is rags, then nothing."""
+    low, high = told["airs"][:2]
+    # The rags go with the water they are of.
+    was = places - speeds * (0.6 * second)
+    torn = 1.5 * noise(was / 2.6, 31) + 0.8 * noise(was / 0.9, 47)
+    return eased(places[:, 1] + 0.30 * (high - low) * torn, (low, high))
+
+
+def shredded(told, skin, index, water):
+    """The drops that water is thrown so high is, in place of the skin it had."""
+    places, faces, normals, speeds, gone = skin
+    if len(faces) == 0:
+        return []
+    a_metre, most = told["airs"][2:]
+    a, b, c = (places[faces[:, k]] for k in range(3))
+    odds = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1) * gone[faces].mean(1)
+    rng = np.random.default_rng(1915 + index)
+    count = min(rng.poisson(a_metre * odds.sum()), most)
+    if count == 0:
+        return []
+    at, out, goes = picked(rng, faces, odds, count, places, normals, speeds)
+    grows = told.get("grows", 1.0)
+    # From all through it, and going its own way a little.
+    at = at - out * (0.16 * grows * rng.random((count, 1)))
+    goes = goes * (1.0 + 0.16 * rng.normal(0.0, 1.0, (count, 1)))
+    goes += rng.normal(0.0, 1.0, (count, 3)) * (0.25 + 0.65 * rng.random((count, 1))) * grows**0.5
+    size = grows * (0.005 + 0.021 * rng.random(count) ** 3)
+    return [told_of(rng, index, water, at, goes, size, np.ones(count))]
+
+
 def eased(value, span):
     share = np.clip((value - span[0]) / (span[1] - span[0]), 0.0, 1.0)
     return share * share * (3.0 - 2.0 * share)
@@ -450,7 +553,9 @@ def frothed(told, skin, eye, index, water):
     at, out, goes, deep = picked(rng, faces, odds, count, places, normals, speeds, hollow[:, None])
     off = np.linalg.norm(at - eye.at, axis=1)
     # As wide as told far off, and finer near the lens, where a lump that large is a ball of wool.
-    wide = np.minimum(told.get("froths_wide", np.inf), 0.035 + 0.024 * off)
+    far = told.get("froths_far", 0.024)
+    least = told.get("froths_least", 0.035)
+    wide = np.minimum(told.get("froths_wide", np.inf), least + far * off)
     size = wide * (0.7 + 0.9 * rng.random(count) ** 2)
     at = at + out * (size * (0.35 * rng.random(count) - 0.12))[:, None]
     light = 1.0 - 0.62 * eased(deep[:, 0], (0.42, 0.76))
@@ -586,6 +691,9 @@ def scattered(water, drops):
     """All the drops, column by column: the frame each comes in and how much before it, and the rest."""
     low, high = np.array(water["low"]) - 0.25, np.array(water["high"]) + 0.25
     late = drops[:, 0].astype(float) * water["fps"]
+    # One born on a frame's own instant may round into the next.
+    order = np.argsort(np.ceil(late), kind="stable")
+    drops, late = drops[order], late[order]
     frame = np.ceil(late)
     place = np.round(np.clip((drops[:, 1:4] - low) / (high - low), 0.0, 1.0) * 65535.0)
     goes = np.round(np.clip(drops[:, 4:7] / water["fastest"], -1.0, 1.0) * MOST_SPEED)
@@ -604,15 +712,20 @@ def flown(drops, second):
     return drops[:, 1:4] + drops[:, 4:7] * gone - falls * [0.0, 1.0, 0.0]
 
 
+def lasting(drops):
+    """Seconds each of a sea's is in the air."""
+    up = drops[:, 5].astype(float)
+    lasts = (up + np.sqrt(up * up + 2.0 * GRAVITY * np.maximum(drops[:, 2], 0.35))) / GRAVITY
+    return np.where(drops[:, 7] > 0.0, np.minimum(lasts, 3.2), 0.5)
+
+
 def shaded(told, water, drops):
     """Of a sea, each drop's share of the light, by all the spray about it half its way through."""
     low, high = np.array(water["low"]) - 2.0, np.array(water["high"]) + 14.0
     shape = np.ceil((high - low) / WEIGHED).astype(int)
     key = np.array(shot_of(told)[0]["looks"]["key"]["from"], float)
     ways = [np.array([0.0, 1.0, 0.0]), key / np.linalg.norm(key)]
-    up = drops[:, 5].astype(float)
-    lasts = (up + np.sqrt(up * up + 2.0 * GRAVITY * np.maximum(drops[:, 2], 0.35))) / GRAVITY
-    lasts = np.where(drops[:, 7] > 0.0, np.minimum(lasts, 3.2), 0.5)
+    lasts = lasting(drops)
     middle = drops[:, 0] + 0.4 * lasts
     drops = drops.copy()
     for index in range(int(np.ceil(middle.max() * water["fps"])) + 1):
@@ -639,6 +752,25 @@ def shaded(told, water, drops):
     return drops
 
 
+def thinned(told, water, drops):
+    """Of a sea, the drops too fine to be seen one by one made fewer, and those left as much larger."""
+    middle = drops[:, 0] + 0.4 * lasting(drops)
+    at = flown(drops, middle[:, None])
+    far = np.full(len(drops), np.inf)
+    frames = np.round(middle * water["fps"]).astype(int)
+    for index in np.unique(frames):
+        now = frames == index
+        eye = Eye(told, index / water["fps"])
+        for one in (eye, *eye.others):
+            far[now] = np.minimum(far[now], np.linalg.norm(at[now] - one.at, axis=1))
+    whole = STANDS * HAIR * far / SEA_FINE
+    fine = (drops[:, 7] > 0.0) & (drops[:, 7] < whole)
+    left = np.random.default_rng(1916).random(len(drops)) * whole < drops[:, 7]
+    drops = drops.copy()
+    drops[fine, 7] = np.minimum(whole, 0.99 * CLOTS * told["grows"])[fine]
+    return drops[~fine | left]
+
+
 def main():
     name, folder = sys.argv[1:3]
     faces_most = int(sys.argv[3]) if len(sys.argv) > 3 else WATERS[name].get("faces", 24000)
@@ -650,10 +782,12 @@ def main():
     drops = [some for *_, thrown in made for some in thrown]
     drops = np.concatenate(drops) if drops else np.zeros((0, 9), np.float32)
     if WATERS[name].get("sea"):
-        drops = shaded(WATERS[name], water, drops)
+        drops = thinned(WATERS[name], water, shaded(WATERS[name], water, drops))
     head = dict(fps=water["fps"], fastest=water["fastest"], frames=[len(f) for f, *_ in made])
     if WATERS[name].get("sea"):
         head.update(sea=True, grows=WATERS[name]["grows"])
+    elif waders(name):
+        head.update(shows=True)
     head.update(drops=len(drops), low=[float(v) - 0.25 for v in water["low"]])
     head["high"] = [float(v) + 0.25 for v in water["high"]]
     lies = []

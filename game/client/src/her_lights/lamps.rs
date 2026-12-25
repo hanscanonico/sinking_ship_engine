@@ -142,6 +142,7 @@ impl Lamps {
             let shadow = self.lamps.casts_shadow(index).then(|| LightShadow {
                 frame: self.lamps.drawn_at(index),
                 version: self.lamps.shadow_version(index),
+                people: false,
             });
             let color = warm * self.lamps.tint(index);
             // Faded in as the eye nears it (ADR 0073).

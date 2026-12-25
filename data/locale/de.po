@@ -1484,6 +1484,9 @@ msgstr "Nordatlantik"
 msgid "14 April 1912, 11:40 pm"
 msgstr "14. April 1912, 23:40 Uhr"
 
+msgid "12:15 am"
+msgstr "00:15 Uhr"
+
 msgid "1:30 am"
 msgstr "01:30 Uhr"
 
@@ -1495,6 +1498,9 @@ msgstr "Eisberg direkt voraus!"
 
 msgid "Hard a-starboard!"
 msgstr "Hart Steuerbord!"
+
+msgid "Open the gate! Help us!"
+msgstr "Macht das Gitter auf! Hilfe!"
 
 msgid "Any key to skip"
 msgstr "Beliebige Taste zum Überspringen"

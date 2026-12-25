@@ -74,6 +74,8 @@ pub const PEAKED: &str = "Peaked";
 pub const KNITTED: &str = "Knitted";
 pub const MUFFLER: &str = "Muffler";
 pub const LIFEBELT: &str = "Lifebelt";
+/// After a garment's name: the same as it lies under a lifebelt, borne by it where that hides it.
+pub const BELTED: &str = "Belted";
 pub const TEETH: &str = "Teeth";
 pub const TONGUE: &str = "Tongue";
 /// A woman's hair as 1912 wore it, in her own's place: a style, so it is cut for her hat.
@@ -81,8 +83,10 @@ pub const POMPADOUR: &str = "Pompadour";
 /// After a style's name, and their slot: its hair laid in locks, on a bare head in its place.
 pub const LOCKS: &str = "Locks";
 /// Brows in single hairs, over those painted on a face; and a moustache's, in its own's place.
-const BROW_LOCKS: &str = "BrowLocks";
-const MOUSTACHE_LOCKS: &str = "MoustacheLocks";
+pub const BROW_LOCKS: &str = "BrowLocks";
+pub const MOUSTACHE_LOCKS: &str = "MoustacheLocks";
+/// Skin seen between the hairs of a brow: what is painted under them as dark as they are is a bar.
+const BROW_SKIN: Vec4 = rgb(0.52, 0.36, 0.28);
 /// The same as the sea left it, and the figures and styles it is made for (film_hair.py).
 const SOAKED_LOCKS: &str = "SoakedLocks";
 const SOAKS: [(usize, &str); 2] = [(MAN, SLICK), (SLENDER, POMPADOUR)];
@@ -91,13 +95,28 @@ const SLICK: &str = "HairSlick";
 const IN_LOCKS: [&str; 2] = [POMPADOUR, SLICK];
 const CAPPED_IN_LOCKS: &str = "HairSlickCapped";
 const CAPPED_LOCKS: &str = "HairSlickCappedLocks";
-/// A greatcoat's buttons and an officer's badge.
-const GILT: &str = "Gilt";
+/// A greatcoat's buttons, and an officer's badge and the rings round his sleeves.
+pub const GILT: &str = "Gilt";
+/// A dress bow, in a suit's tie's place; and its shirt with the collar torn off it.
+const SUIT_BOW: &str = "SuitBow";
+const SUIT_OPEN: &str = "SuitOpen";
 
 /// Of no use to a seat: let go of once no film is to play.
 pub fn filmed_only(part: &str) -> bool {
     let costume = [GREATCOAT, PEAKED, KNITTED, MUFFLER, LIFEBELT, TEETH, TONGUE];
-    costume.contains(&part) || part.starts_with(POMPADOUR) || part.ends_with(LOCKS)
+    costume.contains(&part)
+        || [SUIT_BOW, SUIT_OPEN].contains(&part)
+        || part.starts_with(POMPADOUR)
+        || part.ends_with(LOCKS)
+        || part.ends_with(BELTED)
+}
+
+/// Whether a lifebelt goes on over it, as film_wear.py's `WORN_UNDER` has it.
+pub fn lies_under_a_belt(part: &str) -> bool {
+    let garments = ["Suit", "Jacket", GREATCOAT, BLOUSE];
+    let pieces = ["", "Front", "Open", "Tie", "Collar", "Waistcoat"];
+    let piece = garments.iter().find_map(|on| part.strip_prefix(on));
+    piece.is_some_and(|piece| pieces.contains(&piece))
 }
 
 /// Blend shapes on the body, in groups of which a seat takes one or none.
@@ -110,6 +129,14 @@ pub const FACES: [&[&str]; 4] = [
 
 /// Share of the whole target a face goes toward each shape it takes.
 pub const FACE_WEIGHT: f32 = 0.6;
+
+/// A figure's face of the film's own, worn whole in the place of those (film_faces.py's `SCULPTS`).
+pub const SCULPTED: &str = "Sculpted";
+
+/// Whether a shape is how a face is built, not a way it moves.
+pub fn is_built(shape: &str) -> bool {
+    shape == SCULPTED || FACES.iter().any(|group| group.contains(&shape))
+}
 
 const HEADS: [usize; 16] = [2, 0, 1, 0, 0, 3, 1, 2, 0, 3, 2, 0, 3, 0, 0, 1];
 
@@ -260,10 +287,10 @@ const KERCHIEFS: [Vec4; 4] = [
 
 /// A lifebelt's canvas: new, worn, yellowed in its locker, grimed.
 const CANVASES: [Vec4; 4] = [
-    rgb(0.67, 0.62, 0.51),
-    rgb(0.55, 0.50, 0.40),
-    rgb(0.61, 0.53, 0.37),
-    rgb(0.47, 0.44, 0.38),
+    rgb(0.78, 0.75, 0.67),
+    rgb(0.69, 0.66, 0.58),
+    rgb(0.72, 0.67, 0.55),
+    rgb(0.60, 0.58, 0.52),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -319,8 +346,12 @@ pub struct Costume {
     pub plain: bool,
     /// Buttons and badge of gilt, or of horn.
     pub gilt: bool,
-    /// Bare hair as the sea left it, and a man's tie gone.
+    /// A suit's tie a dress bow.
+    pub bow: bool,
+    /// Bare hair as the sea left it, a man's collar and tie gone, and a lady's lace.
     pub soaked: bool,
+    /// The face `SCULPTED` for its figure.
+    pub sculpted: bool,
 }
 
 const SUITINGS: [Woven; 4] = [
@@ -501,7 +532,12 @@ impl FigureLook {
         } else {
             TROUSERS[(at + 1) % TROUSERS.len()]
         };
-        let vest = WAISTCOATS[at % WAISTCOATS.len()];
+        // A suit's is of one cloth with it.
+        let vest = if suit {
+            upper
+        } else {
+            WAISTCOATS[at % WAISTCOATS.len()]
+        };
         let tie = if suit {
             rgb(0.025, 0.025, 0.03)
         } else {
@@ -571,6 +607,10 @@ impl FigureLook {
     }
 
     pub fn face(&self, shape: &str) -> f32 {
+        if shape == SCULPTED {
+            let worn = self.costume.is_some_and(|costume| costume.sculpted);
+            return f32::from(u8::from(worn));
+        }
         let taken = [self.jaw, self.nose, self.cheeks, self.chin];
         for (group, shapes) in FACES.iter().enumerate() {
             if let Some(at) = shapes.iter().position(|named| *named == shape) {
@@ -592,6 +632,8 @@ impl FigureLook {
         // Its shirt is seen between the coat's lapels.
         let coated = matches!(part, "Jacket" | "JacketWaistcoat" | "JacketCuffs");
         let throat = matches!(part, "JacketCollar" | "JacketTie");
+        let suited = self.outfit == "Suit";
+        let starched = matches!(part, "SuitCollar" | "SuitFront" | "SuitTie" | "JacketTie");
         // One with none of its own keeps its dry hair rather than go bald.
         let sodden = costume.soaked && SOAKS.contains(&(self.figure, self.hair_style));
         match part {
@@ -611,7 +653,12 @@ impl FigureLook {
             CAPPED_IN_LOCKS => Some(false),
             _ if hat && costume.hat.is_some() => Some(false),
             _ if coated && costume.greatcoat => Some(false),
-            "JacketTie" if costume.soaked => Some(false),
+            SUIT_BOW => Some(suited && costume.bow && !costume.soaked),
+            SUIT_OPEN => Some(suited && costume.soaked),
+            _ if starched && costume.soaked => Some(false),
+            "SuitTie" if costume.bow => Some(false),
+            // Of one under a lifebelt only its edges are seen, that lay on a starched front.
+            "SuitWaistcoat" if costume.soaked && costume.lifebelt => Some(false),
             _ if throat && costume.greatcoat && costume.muffler.is_some() => Some(false),
             _ => None,
         }
@@ -619,6 +666,14 @@ impl FigureLook {
 
     /// By the mesh's name less any _LOD1.
     pub fn wears(&self, part: &str) -> bool {
+        let belted = self.costume.is_some_and(|costume| costume.lifebelt);
+        match part.strip_suffix(BELTED) {
+            Some(garment) => belted && self.has_on(garment),
+            None => !(belted && lies_under_a_belt(part)) && self.has_on(part),
+        }
+    }
+
+    fn has_on(&self, part: &str) -> bool {
         if let Some(worn) = self.costumed(part) {
             return worn;
         }
@@ -687,6 +742,7 @@ impl FigureLook {
             },
             "Trousers" | "Skirt" => Self::over(self.lower),
             "Leather" => Self::over(self.leather),
+            "Brows" if self.costume.is_some() => Self::over(self.hair.lerp(BROW_SKIN, 0.4)),
             "Hair" | "HairUp" | "HairCrop" | "HairSlick" | "Brows" | MOUSTACHE => {
                 Self::over(self.hair)
             }
@@ -712,6 +768,8 @@ impl FigureLook {
             {
                 self.shirt
             }
+            // Soaked, linen lets through what is under it.
+            "Collar" if self.costume.is_some_and(|costume| costume.soaked) => rgb(0.78, 0.76, 0.72),
             "Collar" => rgb(0.80, 0.79, 0.76),
             "Tie" => self.tie,
             "Hatband" => rgb(0.02, 0.02, 0.02),
@@ -760,7 +818,7 @@ impl FigureLook {
         }
         let of = |cloths: &[Woven; 4]| cloths[(self.round + self.round / 4) % 4];
         match (Self::set_of(slot), part) {
-            ("Suit", "Coat" | "Trousers") => of(&SUITINGS),
+            ("Suit", "Coat" | "Trousers" | "Waistcoat") => of(&SUITINGS),
             ("Jacket", "Coat") => of(&[SUITINGS[3], PLAIN, SUITINGS[1], SUITINGS[2]]),
             ("Hand", "Shirt") => of(&SHIRTINGS),
             (_, "Bodice") => of(&BLOUSES),
@@ -851,6 +909,16 @@ mod tests {
         assert!(["Jacket", "Cap", "JacketTie", PEAKED, LIFEBELT]
             .iter()
             .all(|part| !look.wears(part)));
+        look.costume = look.costume.map(|costume| Costume {
+            lifebelt: true,
+            ..costume
+        });
+        assert!([LIFEBELT, "GreatcoatBelted", "JacketFrontBelted", MUFFLER]
+            .iter()
+            .all(|part| look.wears(part)));
+        assert!([GREATCOAT, "JacketFront", "JacketBelted", "SuitBelted"]
+            .iter()
+            .all(|part| !look.wears(part)));
         for moustached in [false, true] {
             look.moustached = moustached;
             assert!(look.wears(MOUSTACHE_LOCKS) == moustached && !look.wears(MOUSTACHE));
@@ -862,6 +930,40 @@ mod tests {
             assert_eq!(look.wears("HairCapped"), !slick);
             assert!(!look.wears(CAPPED_IN_LOCKS) && !look.wears("HairSlickLocks"));
         }
+    }
+
+    #[test]
+    fn a_suit_is_worn_with_a_bow_at_dinner_and_open_once_the_sea_has_had_it() {
+        assert!([SUIT_BOW, SUIT_OPEN].iter().all(|part| filmed_only(part)));
+        let mut look = FigureLook::new(0);
+        look.outfit = "Suit";
+        assert!(look.wears("SuitTie") && !look.wears(SUIT_BOW) && !look.wears(SUIT_OPEN));
+        let dressed = Costume {
+            bow: true,
+            ..Costume::default()
+        };
+        look.costume = Some(dressed);
+        assert!(["SuitCollar", "SuitFront", SUIT_BOW]
+            .iter()
+            .all(|part| look.wears(part)));
+        assert!(!look.wears("SuitTie") && !look.wears(SUIT_OPEN));
+        look.costume = Some(Costume {
+            soaked: true,
+            ..dressed
+        });
+        assert!(look.wears(SUIT_OPEN) && look.wears("SuitWaistcoat"));
+        assert!(["SuitCollar", "SuitFront", "SuitTie", SUIT_BOW]
+            .iter()
+            .all(|part| !look.wears(part)));
+        look.costume = Some(Costume {
+            soaked: true,
+            lifebelt: true,
+            ..dressed
+        });
+        assert!(look.wears("SuitOpenBelted") && !look.wears(SUIT_OPEN));
+        assert!(!look.wears("SuitWaistcoatBelted"));
+        look.outfit = "Jacket";
+        assert!(!look.wears("SuitOpenBelted") && !look.wears(SUIT_BOW));
     }
 
     #[test]

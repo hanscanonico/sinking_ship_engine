@@ -13,7 +13,11 @@ pub struct Gape {
     /// Along her, and up from her main deck.
     pub hinge: [f64; 2],
     /// By time: the degrees her stern has fallen back, and her bow gone down.
+    #[serde(default)]
     pub by: Vec<[f64; 3]>,
+    /// By time: the degrees her stern has swung round, about the upright through the hinge.
+    #[serde(default)]
+    pub swings: Vec<[f64; 2]>,
 }
 
 impl Gape {
@@ -22,16 +26,21 @@ impl Gape {
         if pose.pieces.len() < 2 {
             return Arc::clone(pose);
         }
-        let [stern, bow] = self.degrees(seconds);
-        if stern == 0.0 && bow == 0.0 {
+        let [stern, bow] = [1, 2].map(|which| through(&self.by, which, seconds));
+        let round = through(&self.swings, 1, seconds);
+        let opened = stern != 0.0 || bow != 0.0;
+        if !opened && round == 0.0 {
             return Arc::clone(pose);
         }
         let mut swung = ShipPose::clone(pose);
-        // Parted before the match has her so: from here on she is drawn as her halves.
-        swung.standing = vec![1, 2];
-        for (piece, degrees) in swung.pieces.iter_mut().zip([stern, -bow]) {
+        if opened {
+            // Parted before the match has her so: from here on she is drawn as her halves.
+            swung.standing = vec![1, 2];
+        }
+        for (piece, (degrees, round)) in swung.pieces.iter_mut().zip([(stern, round), (-bow, 0.0)])
+        {
             let mut half = ShipPose::clone(piece);
-            half.transform = self.turned(half.transform, degrees);
+            half.transform = self.rounded(self.turned(half.transform, degrees), round);
             half.standing.clone_from(&swung.standing);
             *piece = Arc::new(half);
         }
@@ -44,37 +53,38 @@ impl Gape {
         half * Transform3D::new(turn, hinge - turn * hinge)
     }
 
-    /// Smooth through its points, held before the first and after the last.
-    fn degrees(&self, seconds: f64) -> [f64; 2] {
-        let last = self.by.len().saturating_sub(1);
-        let after = self.by.iter().position(|point| point[0] > seconds);
-        let Some(to) = after.filter(|&to| to > 0) else {
-            let held = after.map_or(last, |_| 0);
-            return self
-                .by
-                .get(held)
-                .map_or([0.0; 2], |point| [point[1], point[2]]);
-        };
-        let from = to - 1;
-        let (a, b) = (self.by[from], self.by[to]);
-        let long = (b[0] - a[0]).max(1e-6);
-        let t = (seconds - a[0]) / long;
-        let slope = |at: usize, which: usize| {
-            if at == 0 || at == last {
-                return 0.0;
-            }
-            let (before, next) = (self.by[at - 1], self.by[at + 1]);
-            (next[which] - before[which]) / (next[0] - before[0]).max(1e-6)
-        };
-        [1, 2].map(|which| {
-            let (out, into) = (slope(from, which) * long, slope(to, which) * long);
-            let (t2, t3) = (t * t, t * t * t);
-            a[which] * (2.0 * t3 - 3.0 * t2 + 1.0)
-                + out * (t3 - 2.0 * t2 + t)
-                + b[which] * (3.0 * t2 - 2.0 * t3)
-                + into * (t3 - t2)
-        })
+    fn rounded(&self, half: Transform3D, degrees: f64) -> Transform3D {
+        let stands = half * Vec3::new(self.hinge[0], self.hinge[1], 0.0);
+        let turn = Basis::from_axis_angle(Vec3::new(0.0, 1.0, 0.0), degrees.to_radians());
+        Transform3D::new(turn, stands - turn * stands) * half
     }
+}
+
+/// Smooth through one column of rows told by time, held before the first and after the last.
+fn through<const N: usize>(rows: &[[f64; N]], which: usize, seconds: f64) -> f64 {
+    let last = rows.len().saturating_sub(1);
+    let after = rows.iter().position(|row| row[0] > seconds);
+    let Some(to) = after.filter(|&to| to > 0) else {
+        let held = after.map_or(last, |_| 0);
+        return rows.get(held).map_or(0.0, |row| row[which]);
+    };
+    let from = to - 1;
+    let (a, b) = (rows[from], rows[to]);
+    let long = (b[0] - a[0]).max(1e-6);
+    let t = (seconds - a[0]) / long;
+    let slope = |at: usize| {
+        if at == 0 || at == last {
+            return 0.0;
+        }
+        let (before, next) = (rows[at - 1], rows[at + 1]);
+        (next[which] - before[which]) / (next[0] - before[0]).max(1e-6)
+    };
+    let (out, into) = (slope(from) * long, slope(to) * long);
+    let (t2, t3) = (t * t, t * t * t);
+    a[which] * (2.0 * t3 - 3.0 * t2 + 1.0)
+        + out * (t3 - 2.0 * t2 + t)
+        + b[which] * (3.0 * t2 - 2.0 * t3)
+        + into * (t3 - t2)
 }
 
 #[cfg(test)]
@@ -85,7 +95,27 @@ mod tests {
         Gape {
             hinge: [-7.5, -20.0],
             by: vec![[1.0, 0.0, 0.0], [2.0, 4.0, 1.0], [3.0, 8.0, 2.0]],
+            swings: Vec::new(),
         }
+    }
+
+    #[test]
+    fn her_stern_swings_round_where_it_stands_and_no_piece_comes_back() {
+        let round = Gape {
+            hinge: [-70.0, 0.0],
+            by: Vec::new(),
+            swings: vec![[0.0, 0.0], [2.0, 90.0]],
+        };
+        let mut gone = ShipPose::clone(&broken());
+        gone.standing = vec![1];
+        let swung = round.swung(&Arc::new(gone), 2.0);
+        let [stern, bow] = [0, 1].map(|half| swung.pieces[half].transform);
+        let stands = Vec3::new(-70.0, 0.0, 0.0);
+        assert!((stern * stands - stands).length() < 1e-9);
+        let end = stern * Vec3::new(-139.0, 8.0, 0.0);
+        assert!((end - Vec3::new(-70.0, 8.0, 69.0)).length() < 1e-9);
+        assert_eq!(bow * stands, stands, "her bow is let be");
+        assert_eq!(swung.standing, [1], "what is gone stays gone");
     }
 
     fn broken() -> Arc<ShipPose> {
@@ -118,9 +148,10 @@ mod tests {
 
     #[test]
     fn it_is_held_before_its_first_point_and_after_its_last() {
-        assert_eq!(gape().degrees(0.0), [0.0, 0.0]);
-        assert_eq!(gape().degrees(9.0), [8.0, 2.0]);
-        assert_eq!(gape().degrees(2.0), [4.0, 1.0]);
+        let at = |seconds| [1, 2].map(|which| through(&gape().by, which, seconds));
+        assert_eq!(at(0.0), [0.0, 0.0]);
+        assert_eq!(at(9.0), [8.0, 2.0]);
+        assert_eq!(at(2.0), [4.0, 1.0]);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # 0011 — Sprites: lit transparent cards after the sky and the sea
 
-Status: accepted (2026-12-06); revised by 0028, 0401
+Status: accepted (2026-12-06); revised by 0028, 0401, 0481
 
 Summary: Sprites: lit transparent cards after the sky and the sea
 

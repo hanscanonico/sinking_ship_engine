@@ -2,12 +2,14 @@
 
 use std::path::{Path, PathBuf};
 
+use glam::Vec3;
 use shoal_asset::bake::{
     bake_all, find_models, load_figures, load_or_bake_figures, BakeOptions, TexRole,
 };
 use shoal_asset::bc::Quality;
 use shoal_asset::figure::{load_figure, Clip, Figure};
 use shoal_asset::AssetError;
+use shoal_mesh::SkinnedVertex;
 
 fn assets() -> Option<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
@@ -29,8 +31,8 @@ const RGBA8: BakeOptions = BakeOptions {
     quality: Quality::Fast,
 };
 
-/// Nine features, seventeen a film's face moves (ADR 0369).
-const FACES: [&str; 26] = [
+/// Nine features, eighteen a film's face moves (ADR 0369, 0558).
+const FACES: [&str; 27] = [
     "JawWide",
     "JawNarrow",
     "ChinOut",
@@ -47,6 +49,7 @@ const FACES: [&str; 26] = [
     "MouthDown",
     "Smile",
     "Grimace",
+    "Screams",
     "EyesWide",
     "EyesShut",
     "EyesSlit",
@@ -58,6 +61,9 @@ const FACES: [&str; 26] = [
     "LookUp",
     "LookDown",
 ];
+
+/// The film's lead has a face of his own, beside those every figure has.
+const SCULPTED: (&str, &str) = ("person", "Sculpted");
 
 fn assert_same_figure(name: &str, baked: &Figure, gltf: &Figure) {
     assert_eq!(baked.skeleton, gltf.skeleton, "{name}: skeleton");
@@ -112,7 +118,7 @@ fn baked_figures_match_load_figure() {
     let cache = scratch("figures_round_trip");
     let report = bake_all(&glbs, &cache, RGBA8).unwrap();
     for m in &report.models {
-        assert!(m.figure.joints > 0 && m.figure.clips == 67, "{m:?}");
+        assert!(m.figure.joints > 0 && m.figure.clips == 76, "{m:?}");
         assert!(m.figure.morph_targets >= FACES.len(), "{m:?}");
     }
     let lib = load_figures(&glbs, &cache).unwrap();
@@ -139,9 +145,14 @@ fn baked_figures_match_load_figure() {
         }
 
         // The faces are on the body, and the tint and skin hooks came through.
-        assert_eq!(fig.morph_names(), FACES, "{name}");
+        let (who, own) = SCULPTED;
+        let mut faces = fig.morph_names();
+        let all = faces.len();
+        assert_eq!(faces.contains(&own), name == who, "{name}");
+        faces.retain(|face| *face != own);
+        assert_eq!(faces, FACES, "{name}");
         let body = fig.parts.iter().find(|p| p.name == "Body").unwrap();
-        assert_eq!(body.morphs.len(), FACES.len(), "{name}");
+        assert_eq!(body.morphs.len(), all, "{name}");
         assert!(body.morphs.iter().all(|m| !m.vertices.is_empty()
             && m.normals.len() == m.vertices.len()
             && m.vertices.len() < body.vertices.len()));
@@ -174,6 +185,38 @@ fn no_move_has_its_hips_through_the_floor() {
                 assert!((0.05..1.6).contains(&high), "{named}: {high} m");
             }
         }
+    }
+}
+
+/// Skin sunk under a man's clothes once went on past his wrists, and his fingers were inside out.
+#[test]
+fn no_hand_is_turned_inside_out() {
+    const OF_A_HAND: [&str; 6] = ["hand_", "thumb_", "index_", "middle_", "ring_", "pinky_"];
+    let Some(root) = assets() else { return };
+    for glb in find_models(&root.join("figures")) {
+        let Figure {
+            skeleton, parts, ..
+        } = load_figure(&glb).unwrap();
+        let body = parts.iter().find(|part| part.name == "Body").unwrap();
+        let on_a_hand = |corner: &SkinnedVertex| {
+            let most = (0..4).max_by(|&a, &b| corner.weights[a].total_cmp(&corner.weights[b]));
+            let joint = corner.joints[most.unwrap()] as usize;
+            let bone = &skeleton.names[skeleton.joint_nodes[joint]];
+            OF_A_HAND.iter().any(|of| bone.starts_with(of))
+        };
+        let (mut faces, mut turned) = (0, 0);
+        for face in body.indices.as_chunks::<3>().0 {
+            let [a, b, c] = face.map(|corner| &body.vertices[corner as usize]);
+            if ![a, b, c].into_iter().all(on_a_hand) {
+                continue;
+            }
+            let [p, q, r] = [a, b, c].map(|corner| Vec3::from(corner.base.pos));
+            let out: Vec3 = [a, b, c].map(|v| Vec3::from(v.base.normal)).iter().sum();
+            faces += 1;
+            turned += usize::from((q - p).cross(r - p).dot(out) < 0.0);
+        }
+        assert!(faces > 5000, "{}: {faces} faces", glb.display());
+        assert_eq!(turned, 0, "{}: of {faces} faces", glb.display());
     }
 }
 

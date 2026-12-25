@@ -7,7 +7,7 @@ use shoal_mesh::{SkinnedVertex, Vertex};
 
 #[cfg(feature = "gpu")]
 pub use crate::gpu::GpuFigure;
-use crate::{AssetError, Image, ModelMaterial};
+use crate::{tangent_along, AssetError, Image, ModelMaterial};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Trs {
@@ -413,19 +413,22 @@ pub(crate) fn read_figure(
                 .unwrap_or_else(|| (0..pos.len() as u32).collect());
             let morphs = read_morphs(&mesh, &reader, pos.len());
             let vertices = (0..pos.len())
-                .map(|i| SkinnedVertex {
-                    base: Vertex {
-                        pos: pos[i],
-                        normal: nrm.get(i).copied().unwrap_or([0.0, 1.0, 0.0]),
-                        tangent: tan.get(i).copied().unwrap_or([1.0, 0.0, 0.0, 1.0]),
-                        uv: uv.get(i).copied().unwrap_or([0.0, 0.0]),
-                        uv1: uv1.get(i).copied().map_or([0, 0], Vertex::uv1_from),
-                    },
-                    joints: joints
-                        .get(i)
-                        .map(|j| [j[0] as u32, j[1] as u32, j[2] as u32, j[3] as u32])
-                        .unwrap_or([0; 4]),
-                    weights: weights.get(i).copied().unwrap_or([1.0, 0.0, 0.0, 0.0]),
+                .map(|i| {
+                    let normal = nrm.get(i).copied().unwrap_or([0.0, 1.0, 0.0]);
+                    SkinnedVertex {
+                        base: Vertex {
+                            pos: pos[i],
+                            normal,
+                            tangent: tangent_along(tan.get(i).copied(), normal),
+                            uv: uv.get(i).copied().unwrap_or([0.0, 0.0]),
+                            uv1: uv1.get(i).copied().map_or([0, 0], Vertex::uv1_from),
+                        },
+                        joints: joints
+                            .get(i)
+                            .map(|j| [j[0] as u32, j[1] as u32, j[2] as u32, j[3] as u32])
+                            .unwrap_or([0; 4]),
+                        weights: weights.get(i).copied().unwrap_or([1.0, 0.0, 0.0, 0.0]),
+                    }
                 })
                 .collect();
             parts.push(FigurePart {

@@ -1,7 +1,7 @@
 //! The sea broken white round her as she goes under, and closing over her (ADR 0369).
 
 use drawing::maths::Draws;
-use drawing::sprites::{Sprite, SpriteLook};
+use drawing::sprites::{clot_frame, Sprite, SpriteLook};
 use glam::{Vec2, Vec3};
 use serde::Deserialize;
 use shoal_render::FoamPatch;
@@ -25,8 +25,8 @@ struct Kind {
     leaps: bool,
 }
 
-/// Of a clot's frames, the share it goes through: torn quite apart, far off it is a written sign.
-const TEARS: f32 = 0.45;
+/// Times its size a clot is drawn: its picture does not fill its card.
+const CLOT_DRAWN: f32 = 1.7;
 
 const KINDS: [Kind; 4] = [
     Kind {
@@ -151,14 +151,17 @@ pub fn spray(boils: &[Boil], seconds: f64, out: &mut Vec<Sprite>) {
             } else {
                 0.1 + share * high
             };
-            let spreads = if kind.leaps { 0.02 } else { 0.08 };
-            let size =
-                reach * (kind.size[0] + (kind.size[1] - kind.size[0]) * big + spreads * share);
-            let frames = drawing::splash_picture::FRAMES * drawing::splash_picture::FRAMES;
+            let (spreads, drawn) = if kind.leaps {
+                (0.03, CLOT_DRAWN)
+            } else {
+                (0.08, 1.0)
+            };
+            let size = kind.size[0] + (kind.size[1] - kind.size[0]) * big + spreads * share;
+            let size = reach * size * drawn;
             let shade = Vec3::new(0.88, 0.94, 1.0) * boil.bright;
             // A jet, the taller the higher it goes, leaning out from where she was.
             let leans = (at - Vec2::from(boil.at)).normalize_or_zero() * (0.15 + 0.5 * off);
-            let jet = Vec3::new(leans.x, 1.0, leans.y) * (size * (1.3 + 1.6 * high));
+            let jet = Vec3::new(leans.x, 1.0, leans.y) * (size * (1.0 + 0.6 * high));
             out.push(Sprite {
                 at: Vec3::new(at.x, size * 0.2 + boil.leaps * kind.high * climbs, at.y),
                 size,
@@ -166,13 +169,13 @@ pub fn spray(boils: &[Boil], seconds: f64, out: &mut Vec<Sprite>) {
                 colour: shade.extend(kind.thick),
                 fade: (share / 0.15).min(1.0) * (1.0 - share).powf(1.2) * full,
                 look: if kind.leaps {
-                    SpriteLook::Splash
+                    SpriteLook::Clot
                 } else {
                     SpriteLook::Dust
                 },
                 stretch: kind.leaps.then_some(jet),
                 lying: None,
-                frame: (kind.leaps).then_some((share * TEARS * frames as f32) as u32),
+                frame: kind.leaps.then(|| clot_frame(index, share)),
                 inside: false,
             });
         }

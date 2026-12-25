@@ -6,6 +6,7 @@
 #import plated
 #import plating
 #import shadows
+#import shading_models
 
 // `ice_carving::CARRIER` in tangent w, ±1 crease to edge; its sign the bitangent's way, as ever.
 const ICE_CARRIER: f32 = 2.0;
@@ -57,9 +58,9 @@ fn is_ice() -> bool {
     return mat.plate.x < 0.0;
 }
 
-// The bitangent's way from tangent w.
+// The bitangent's way from tangent w, in which ice and cloth carry more.
 fn handed(w: f32) -> f32 {
-    return select(w, sign(w), is_ice());
+    return select(w, sign(w), is_ice() || u32(mat.shading.x + 0.5) == SHADE_CLOTH);
 }
 
 // `Ice::ACROSS` and `Ice::SIDES`, which tell a corner where its other side's picture is.

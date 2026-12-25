@@ -131,6 +131,7 @@ impl Lifts {
                 shadow: LightShadow {
                     frame: turn,
                     version: drawn.version,
+                    people: false,
                 },
             });
         }

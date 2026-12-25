@@ -6,14 +6,16 @@ up or run out. A lock's u is its own number and how far across it, its v how far
 drawing it cuts that into hairs (figure_detail.wgsl's `strands_parted`).
 """
 
+import math
 import os
 
 import bmesh
 import bpy
 import numpy as np
+from film_wear import Belt, four
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-from rework import BAND_GAP, HAIR_PRESSED, Head, there
+from rework import BAND_GAP, HAIR_PRESSED, Head, Skin, there
 
 # After a style's name, and their slot.
 LOCKS = "Locks"
@@ -29,8 +31,6 @@ MOUSTACHES = {
     "slight": (0.0330, 0.06, 0.86),
     "stout": (0.0385, -0.06, 1.20),
 }
-# Of its height over the skull what a soaked head of hair keeps.
-SODDEN = 0.40
 # What its hanks are told round: a head's middle, seen from above.
 AXIS = np.array([0.0, -0.050, 0.0])
 # Metres a lock stands off what it lies on, at the least.
@@ -49,8 +49,17 @@ PINHOLE = 0.1
 THIN = 0.62
 # Over its v: hair too short for water to draw together.
 SHORT = 2.0
+# Metres one the water holds to a face stands off it: nearer, a side of it goes under and breaks it.
+OVER_BROW = (0.0008, 0.0016)
+# Hers, whose brow lifts by most of that as she grieves.
+OVER_HERS = (0.0020, 0.0034)
 # The share of a lock's hairs that a strip of a hairline has.
 FEW = 0.28
+# Metres in from an ear's outline a lock may still end, behind its rim; and under its top, whiskers.
+EAR_RIM = 0.0035
+WHISKERS_TO = 0.046
+# Hair wound up for the night comes out in waves: metres from one to the next, how high, how far aside (rad).
+WAVES, WAVED, SWAYED = 0.036, 0.0015, 0.32
 
 
 def unit(rows):
@@ -88,7 +97,9 @@ class Sheet:
         self.ways = unit(ways)
 
     def weights(self, at):
-        off = np.sum((at[:, None] - self.points[None]) ** 2, axis=-1)
+        off = (
+            np.sum(at**2, axis=1)[:, None] + np.sum(self.points**2, axis=1) - 2 * at @ self.points.T
+        )
         return np.exp(-0.5 * (off - off.min(axis=1, keepdims=True)) / self.soft**2)
 
     def nearest(self, at):
@@ -195,11 +206,78 @@ class Sheet:
         return unit(ways)
 
 
-class Locks:
-    """Strips gathered into one mesh."""
+def outline(at):
+    """The corners of what holds them all, against the clock."""
+    at = sorted(map(tuple, at))
+    halves = []
+    for ordered in (at, at[::-1]):
+        half = []
+        for one in ordered:
+            while (
+                len(half) > 1
+                and np.cross(np.subtract(half[-1], half[-2]), np.subtract(one, half[-1])) <= 0.0
+            ):
+                half.pop()
+            half.append(one)
+        halves += half[:-1]
+    return np.array(halves)
 
-    def __init__(self, seed):
-        self.rng = np.random.default_rng(seed)
+
+class Ear:
+    """A head's ears, seen from aside, as y and z: where they begin, their tops, their outline."""
+
+    def __init__(self, middles, corners):
+        self.front, self.top = middles[:, 1].min(), middles[:, 2].max()
+        self.line = outline(corners[:, 1:])
+        faces = np.arange(len(corners)).reshape(-1, 3).tolist()
+        self.tree = BVHTree.FromPolygons([Vector(p) for p in corners], faces)
+
+    def over(self, at, clears):
+        """Places by it brought out over it, so far clear of it."""
+        at = at.copy()
+        near = (at[:, 1] > self.front - 0.02) & (at[:, 1] < self.front + 0.07)
+        near &= (at[:, 2] < self.top + 0.01) & (at[:, 2] > self.top - 0.09)
+        for one in np.flatnonzero(near):
+            side = 1.0 if at[one, 0] > 0.0 else -1.0
+            start = Vector((side * 0.16, at[one, 1], at[one, 2]))
+            hit = self.tree.ray_cast(start, Vector((-side, 0.0, 0.0)), 0.12)[0]
+            if hit is not None:
+                at[one, 0] = side * max(abs(at[one, 0]), abs(hit.x) + clears)
+        return at
+
+    def met(self, at, half):
+        """Where no lock `half` as wide may lie: on it, or before it and lower than whiskers go."""
+        y, z = at[..., 1], at[..., 2]
+        on = np.ones(y.shape, dtype=bool)
+        for a, b in zip(self.line, np.roll(self.line, -1, axis=0)):
+            way = unit(b - a)
+            # Its rim hides a lock's end behind it, but nothing does before it.
+            ahead = np.clip(-way[1], 0.0, 1.0)
+            within = EAR_RIM * (1.0 - ahead) - half * ahead
+            on &= way[0] * (z - a[1]) - way[1] * (y - a[0]) > within
+        return on | (y < self.front + 0.010) & (z < self.top - WHISKERS_TO)
+
+    def clear(self, line, normals, half):
+        """Locks that would go on over it ended short of it, and which are long enough still."""
+        met = self.met(line, half[:, None])
+        count, rows = met.shape
+        whole = ~met.any(axis=1)
+        last = np.where(whole, rows - 1.0, np.maximum(met.argmax(axis=1) - 1.0, 0.0))
+        at = np.linspace(0.0, 1.0, rows)[None] * last[:, None]
+        low = np.minimum(at.astype(int), rows - 2)
+        lock, share = np.arange(count)[:, None], (at - low)[..., None]
+        line, normals = (
+            of[lock, low] * (1.0 - share) + of[lock, low + 1] * share for of in (line, normals)
+        )
+        long = np.linalg.norm(np.diff(line, axis=1), axis=2).sum(axis=1)
+        return line, unit(normals), whole | (long > SHORTEST)
+
+
+class Locks:
+    """Strips gathered into one mesh, none of them laid over `ear`."""
+
+    def __init__(self, seed, ear=None):
+        self.rng, self.ear = np.random.default_rng(seed), ear
         self.points, self.ways, self.uvs, self.faces = [], [], [], []
         self.turns = []
         self.count, self.corners = 0, 0
@@ -218,6 +296,10 @@ class Locks:
         """`line` is locks x rows x 3, down the middle of each; `wide` metres across. Over 1, `late`
         spreads out where its hairs begin; under 1, `of` is the share of a lock's hairs each has."""
         count, rows, _ = line.shape
+        kept = np.ones(count, dtype=bool)
+        if self.ear is not None:
+            half = 0.5 * np.broadcast_to(np.asarray(wide), (count,))
+            line, normals, kept = self.ear.clear(line, normals, half)
         along = unit(np.gradient(line, axis=1))
         across = unit(np.cross(along, normals))
         up = unit(np.cross(across, along))
@@ -228,8 +310,8 @@ class Locks:
         half = 0.5 * np.broadcast_to(np.asarray(wide), (count,))[:, None] * shape[None]
         # Its two edges face a little apart, as a lock is round.
         edges = [(line + side * (half * e)[..., None], up + side * (0.33 * e)) for e in (-1.0, 1.0)]
-        self.points.append(np.stack([p for p, _ in edges], axis=2).reshape(-1, 3))
-        self.ways.append(unit(np.stack([n for _, n in edges], axis=2).reshape(-1, 3)))
+        self.points.append(np.stack([p for p, _ in edges], axis=2)[kept].reshape(-1, 3))
+        self.ways.append(unit(np.stack([n for _, n in edges], axis=2)[kept].reshape(-1, 3)))
         first = self.count + np.arange(count) + 0.002
         if of < 1.0:
             first = first + self.rng.uniform(0.0, 0.996 - of, count)
@@ -237,29 +319,34 @@ class Locks:
         v = (share[0] + (share[1] - share[0]) * down**late)[None, :, None]
         shape = (count, rows, 2)
         uv = np.stack([np.broadcast_to(u, shape), np.broadcast_to(v, shape)], axis=-1)
-        self.uvs.append(uv.reshape(-1, 2))
-        self.turns.append(np.zeros((count * rows * 2, 2)))
+        self.uvs.append(uv[kept].reshape(-1, 2))
+        laid = kept.sum()
+        self.turns.append(np.zeros((laid * rows * 2, 2)))
         first = self.corners + 2 * (
-            np.arange(count)[:, None] * rows + np.arange(rows - 1)[None]
+            np.arange(laid)[:, None] * rows + np.arange(rows - 1)[None]
         ).reshape(-1)
         self.faces += np.stack([first, first + 1, first + 3, first + 2], axis=1).tolist()
+        # One left out keeps its number: the others' hairs are drawn by theirs.
         self.count += count
-        self.corners += count * rows * 2
+        self.corners += laid * rows * 2
 
-    def under(self, sheet, share, there=1.0, lined=None, about=None):
+    def under(self, sheet, share, there=1.0, lined=None, about=None, sways=0.0):
         """The sheet they lie on: its v under nought, and grown along the way it is combed.
 
         `there` is how much of it is drawn at each place, 0 to 1, and `lined` of its inner side: a
         roll seen past where it is thin shows the inside of its far side, that no face is turned to.
         `about`, a place and a way, is the line its hairs run round and along: each keeps to its own
-        turn about it, by which the shader draws them.
+        turn about it, by which the shader draws them, but for how far each place `sways` off it.
         """
         turns = np.zeros((len(sheet.points), 2))
         if about is not None:
-            turns = 0.5 + 0.5 * round_the_line(sheet.points, *about)
+            turns = 0.5 + 0.5 * round_the_line(sheet.points + sways, *about)
+        shown = sheet.tris
+        if self.ear is not None:
+            shown = shown[~self.ear.met(sheet.points[shown].mean(axis=1), 0.0)]
         for ways, tris, deep, drawn in (
-            (sheet.ways, sheet.tris, 0.0006, there),
-            (-sheet.ways, sheet.tris[:, ::-1], 0.0016, lined),
+            (sheet.ways, shown, 0.0006, there),
+            (-sheet.ways, shown[:, ::-1], 0.0016, lined),
         ):
             if drawn is None:
                 continue
@@ -272,8 +359,8 @@ class Locks:
             self.count += 1
             self.corners += len(sheet.points)
 
-    def put(self, name, rig):
-        """In the place of the part of that name, borne by the head."""
+    def put(self, name, rig, borne=None):
+        """In the place of the part of that name, borne by the head or, place by place, as told."""
         old = there(name)
         if old is not None:
             bpy.data.objects.remove(old, do_unlink=True)
@@ -293,7 +380,13 @@ class Locks:
         bpy.context.scene.collection.objects.link(obj)
         obj.parent = rig
         obj.modifiers.new("Armature", "ARMATURE").object = rig
-        obj.vertex_groups.new(name="head").add(range(len(mesh.vertices)), 1.0, "REPLACE")
+        if borne is None:
+            obj.vertex_groups.new(name="head").add(range(len(mesh.vertices)), 1.0, "REPLACE")
+            return obj
+        for vertex in mesh.vertices:
+            for bone, weight in borne(vertex.co):
+                into = obj.vertex_groups.get(bone) or obj.vertex_groups.new(name=bone)
+                into.add([vertex.index], weight, "REPLACE")
         return obj
 
 
@@ -511,7 +604,7 @@ def settled(sheet, skin, far):
 
 
 def skin_of():
-    """The head alone, and no ear: what a lock is rooted in; and where its ears begin and their tops."""
+    """The head alone, and no ear: what a lock is rooted in; and its ears."""
     body = there("Body").data
     slots = [material.name for material in body.materials]
     used, points, faces = {}, [], []
@@ -527,11 +620,12 @@ def skin_of():
     middles = np.array(points)[np.array(faces)].mean(axis=1)
     aside, high = np.abs(middles[:, 0]), middles[:, 2]
     skull = aside[(high > 1.605) & (high < 1.63)].max()
-    ear = middles[(aside > skull + 0.004) & (high > 1.52) & (high < 1.62)]
+    out = (aside > skull + 0.004) & (high > 1.52) & (high < 1.62)
+    ear = middles[out]
     low, top = ear.min(axis=0) - 0.004, ear.max(axis=0) + 0.004
     of_ear = (aside > 0.045) & np.all((middles > low) & (middles < top), axis=1, where=[0, 1, 1])
     skin = Sheet(points, [face for face, ear in zip(faces, of_ear) if not ear], 0.006)
-    return skin, (low[1] + 0.004, top[2] - 0.004)
+    return skin, Ear(ear, np.array(points)[np.array(faces)[out]].reshape(-1, 3))
 
 
 def sodden(sheet, skin, keeps):
@@ -540,19 +634,38 @@ def sodden(sheet, skin, keeps):
     return Sheet(on + (sheet.points - on) * keeps, sheet.tris, sheet.soft)
 
 
-def slipped(coil, seat, to):
-    """The knot half out of its pins: down behind with what it sits on, and leaning aside."""
-    back, side = np.radians(-34.0), np.radians(16.0)
-    lean = np.array([[1, 0, 0], [0, np.cos(back), -np.sin(back)], [0, np.sin(back), np.cos(back)]])
-    aside = np.array([[np.cos(side), 0, np.sin(side)], [0, 1, 0], [-np.sin(side), 0, np.cos(side)]])
-    points = (coil.points - seat) * [0.90, 0.90, 0.72] @ (aside @ lean).T
-    return Sheet(points + to + np.array([0.004, 0.012, -0.004]), coil.tris, coil.soft)
+def in_hanks(sheet, roots, rng, wide, deep):
+    """What water has drawn together: of one height along a hair's whole length, by where that grows, and
+    a furrow between one hank and the next. `wide` across, `deep` between, metres."""
+    tone = np.zeros(len(sheet.points))
+    for share, much in ((1.0, 1.0), (0.42, 0.5)):
+        long = wide * share * rng.uniform(1.3, 2.6, 6)
+        ways = unit(rng.normal(size=(6, 3))) * (2.0 * math.pi / long)[:, None]
+        tone += much * np.sin(roots @ ways.T + rng.uniform(0.0, 6.28, 6)).sum(axis=1) / 6**0.5
+    ridge = np.abs(np.sin(1.7 * tone)) ** 0.55
+    lies = sheet.points + sheet.ways * (deep * (ridge - 0.75))[:, None]
+    return Sheet(lies, sheet.tris, sheet.soft)
 
 
-def hank(locks, sheet, through, many, spread=0.0042, wide=0.0052, rows=20):
-    """Locks the water has drawn into one, out of the rest and to a point, on whatever lies outmost.
+def upstream(sheet, toward, grown, steps=70, step=0.004):
+    """Where the hair over each of a sheet's places grows out: back along its way till `grown` says so."""
+    at = sheet.points.copy()
+    done = grown(at)
+    for _ in range(steps):
+        on, up = sheet.nearest(at)
+        at = np.where(done[:, None], at, on - level(toward(on), up) * step)
+        done |= grown(at)
+        if done.all():
+            break
+    return at
 
-    `through` is its way: degrees round her head from her brow to her left, and how high (m).
+
+def clinging(
+    locks, sheet, through, many, wide=0.0030, spread=0.0026, points=2, rows=22, over=OVER_BROW
+):
+    """Locks the water holds to the skin as one: broad nearly to its end, that parts into a few points.
+
+    `through` is its way: degrees round a head from the brow to its left, and how high (m).
     """
     rng = locks.rng
     at = np.linspace(0.0, len(through) - 1.0, rows)
@@ -570,66 +683,473 @@ def hank(locks, sheet, through, many, spread=0.0042, wide=0.0052, rows=20):
     outward = np.stack([np.sin(turn), -np.cos(turn), np.zeros(rows)], axis=1)
     line, far = [], None
     for way, z, before in zip(outward, high, np.concatenate([high[:1], high[:-1]])):
-        begins = AXIS + way * 0.4 + [0.0, 0.0, z]
-        hit = sheet.tree.ray_cast(Vector(begins), Vector(-way))[0]
-        reach = 0.0 if hit is None else np.hypot(*(np.array(hit) - AXIS)[:2])
-        # Where the face falls away under it, it hangs.
-        far = reach if far is None else max(reach, far - 0.45 * abs(before - z))
+        hit = None
+        while hit is None:
+            hit = sheet.tree.ray_cast(Vector(AXIS + way * 0.4 + [0.0, 0.0, z]), Vector(-way))[0]
+            # Told higher than her head is there: it stood up from her crown as a tuft.
+            z -= 0.001 if hit is None else 0.0
+        reach = np.hypot(*(np.array(hit) - AXIS)[:2])
+        # Where the face falls away under it, it comes down onto that again.
+        far = reach if far is None else max(reach, far - 0.95 * abs(before - z))
         line.append(AXIS + way * far + [0.0, 0.0, z])
     line = np.array(line)
-    normals = unit(0.5 * outward + 0.5 * sheet.nearest(line)[1])
+    for _ in range(2):
+        line[1:-1] = (line[:-2] + 2.0 * line[1:-1] + line[2:]) / 4.0
+    normals = unit(0.4 * outward + 0.6 * sheet.nearest(line)[1])
     across = unit(np.cross(unit(np.gradient(line, axis=0)), normals))
     along = np.linspace(0.0, 1.0, rows)
-    gathers = np.interp(along, [0.0, 0.3, 0.75, 1.0], [1.0, 0.7, 0.36, 0.10])
+    # Nothing hangs quite straight: a slow bend, its own.
+    sways = rng.uniform(0.0008, 0.0022) * np.sin(
+        rng.uniform(0.0, 6.28) + rng.uniform(4.0, 8.0) * along
+    )
+    gathers = np.interp(along, [0.0, 0.25, 0.7, 1.0], [1.0, 0.78, 0.50, 0.22])
+    of = rng.integers(points, size=many)
+    apart = (of - (points - 1) / 2.0) * spread * rng.uniform(0.7, 1.5)
     aside = rng.normal(0.0, spread, many)[:, None] * gathers
-    out = 0.0012 + rng.random(many)[:, None] * 0.0024 * gathers
+    aside = aside + apart[:, None] * eased(0.45, 1.0, along) + sways
+    out = 0.0005 + rng.random(many)[:, None] * 0.0017 * gathers
     strips = line[None] + across[None] * aside[..., None] + normals[None] * out[..., None]
+    most = rng.uniform(0.70, 1.0, points)[of] * rng.uniform(0.86, 1.0, many)
     strips = np.stack(
         [
-            np.stack([np.interp(along * most, along, strip[:, i]) for i in range(3)], axis=1)
-            for most, strip in zip(rng.uniform(0.74, 1.0, many), strips)
+            np.stack([np.interp(along * end, along, strip[:, i]) for i in range(3)], axis=1)
+            for end, strip in zip(most, strips)
         ]
     )
     ways = np.broadcast_to(normals[None], strips.shape)
+    for strip, clear in zip(strips, rng.uniform(*over, many)):
+        for row, place in enumerate(map(Vector, strip)):
+            where, up, _, _ = sheet.tree.find_nearest(place)
+            strip[row] = place + up * max(clear - (place - where).dot(up), 0.0)
     # Whole nearly to its end, where a lock's hairs run out one by one.
-    share = (0.0, 0.66)
-    locks.lay(strips, ways, wide * rng.uniform(0.7, 1.2, many), share, taper=(0.9, 0.3), rolls=0.4)
+    wide = wide * rng.uniform(0.7, 1.25, many)
+    locks.lay(strips, ways, wide, (0.0, 0.72), taper=(0.9, 0.35), rolls=0.08)
 
 
-def fallen(locks, both):
-    """Hers: long ones before her ears and down her nape, thin ones over her brow."""
-    for through, many in (
-        (((30, 1.692), (44, 1.664), (55, 1.628), (61, 1.585), (60, 1.535), (54, 1.486)), 12),
-        (((12, 1.688), (25, 1.662), (39, 1.630), (48, 1.588), (50, 1.548)), 5),
-        (((-26, 1.692), (-42, 1.664), (-56, 1.628), (-64, 1.580), (-64, 1.515), (-57, 1.450)), 14),
-        (((-4, 1.690), (-14, 1.662), (-29, 1.630), (-43, 1.592), (-50, 1.550)), 5),
-        (((3, 1.686), (9, 1.658), (20, 1.628)), 3),
-        (((-16, 1.688), (-22, 1.664), (-25, 1.638)), 3),
-        (((66, 1.655), (74, 1.612), (77, 1.560), (71, 1.496)), 8),
-        (((-68, 1.655), (-76, 1.606), (-79, 1.545), (-74, 1.476)), 7),
-        (((118, 1.590), (124, 1.530), (120, 1.455)), 9),
-        (((-120, 1.590), (-126, 1.528), (-122, 1.446)), 9),
-        (((150, 1.560), (153, 1.505), (150, 1.438)), 10),
-        (((170, 1.556), (172, 1.500), (174, 1.426)), 11),
-        (((190, 1.556), (189, 1.505), (186, 1.444)), 10),
-        (((211, 1.560), (208, 1.500), (210, 1.434)), 10),
+# A woman's hair come down: where it parts and how far back, metres to the side and from her brow; the
+# heights it leaves her head and, from there down, goes with her trunk; and how long it is.
+PARTING, PARTED = 0.013, (-0.085, 0.030)
+LEAVES, HANGS, LONG = 1.560, (1.525, 1.425), (0.42, 0.56)
+# Metres it stands off what she wears, and the least and the most a strip of it does off her neck:
+# that is told by her own skin, from how low to how high and how far to each side.
+OVER_CLOTH, OVER_NECK = 0.0045, (0.0025, 0.0060)
+NECK = (1.30, 1.525, 0.16)
+# And off a belt's blocks and a collar, that stand out of her clothes' smooth outline: metres, and from how low.
+OVER_BLOCKS, BLOCKS = (0.0022, 0.0050), 1.500
+# A collar stands about her neck's axis (y), so far from it at most, between these heights and a little over.
+COLLAR = (1.375, 1.450, 1.476, -0.017, 0.090)
+# Metres of a lock rooted along her line that may lie on bare brow: longer, it is a scratch across it.
+BROW_BARE = 0.014
+# Deeper in than this a strip is under what she wears, not through it; how far in it is kept, and how low.
+WITHIN, INSIDE, ENDS = 0.006, 0.008, 1.436
+# What lies this near her neck goes with it whole, and what is this far off it not at all.
+LIES = (0.009, 0.024)
+
+
+def off_the_parting(at, drawn=1.0):
+    """The way hair falls from its parting: aside and back over the temples, by `drawn` of that, and
+    straight down behind."""
+    side = np.tanh((at[:, 0] - PARTING) / 0.008)
+    behind = eased(0.000, 0.060, at[:, 1])
+    ahead = eased(-0.030, -0.080, at[:, 1])
+    low = eased(1.620, 1.575, at[:, 2])
+    back = drawn * (0.42 + 0.55 * ahead) * (1.0 - 0.75 * low) + 0.35 * behind * (1.0 - low)
+    return unit(np.stack([side * (1.0 - 0.9 * behind), back, np.full(len(at), -0.85)], axis=1))
+
+
+class Hull:
+    """What she wears as one smooth body about her breast: how far out it reaches, every way.
+
+    On the cloth itself, a hank that slid past a strap's edge was turned back on itself by it.
+    """
+
+    def __init__(self, tree, middle=(0.0, 0.0, 1.22), steps=(90, 180)):
+        self.middle, self.steps = np.array(middle), steps
+        down = np.linspace(0.0, math.pi, steps[0] + 1)
+        about = np.arange(steps[1]) * 2.0 * math.pi / steps[1]
+        self.far = np.zeros((steps[0] + 1, steps[1]))
+        for i, high in enumerate(down):
+            for j, turn in enumerate(about):
+                way = np.array(
+                    [np.sin(high) * np.cos(turn), np.sin(high) * np.sin(turn), np.cos(high)]
+                )
+                # From within an arm's root: those are out to her sides as she rests.
+                hit = tree.ray_cast(Vector(self.middle + way * 0.30), Vector(-way), 0.30)[0]
+                self.far[i, j] = 0.0 if hit is None else np.linalg.norm(np.array(hit) - middle)
+        for _ in range(6):
+            of = np.pad(self.far, ((1, 1), (0, 0)), "edge")
+            mean = (of[:-2] + of[2:] + np.roll(self.far, 1, 1) + np.roll(self.far, -1, 1)) / 4.0
+            self.far = np.maximum(self.far, 0.5 * self.far + 0.5 * mean)
+
+    def over(self, at):
+        """Metres each place stands off it."""
+        off = at - self.middle
+        out = np.maximum(np.linalg.norm(off, axis=1), 1e-6)
+        i = np.arccos(np.clip(off[:, 2] / out, -1.0, 1.0)) / math.pi * self.steps[0]
+        j = (np.arctan2(off[:, 1], off[:, 0]) / (2.0 * math.pi) % 1.0) * self.steps[1]
+        a, b = np.minimum(i.astype(int), self.steps[0] - 1), j.astype(int) % self.steps[1]
+        s, u, c = i - a, j - np.floor(j), (b + 1) % self.steps[1]
+        far = self.far
+        return out - (
+            (far[a, b] * (1 - u) + far[a, c] * u) * (1 - s)
+            + (far[a + 1, b] * (1 - u) + far[a + 1, c] * u) * s
+        )
+
+    def outward(self, at, by=0.006):
+        slopes = [self.over(at + by * axis) - self.over(at - by * axis) for axis in np.eye(3)]
+        return unit(np.stack(slopes, axis=1))
+
+
+def hanging(head, worn, ear, roots, ahead, drawn, lengths, rows=30):
+    """From roots on her head, over it, off it and down over what she wears: lines and their normals.
+
+    `ahead` is how far each is drawn before her shoulder, 1, or behind it, -1; `drawn` how far back over
+    her temple it goes on its way.
+    """
+    step, many = 0.007, len(roots)
+    at, gone, off = roots.copy(), np.zeros(many), np.zeros(many, dtype=bool)
+    on, up = head.nearest(at)
+    at, last = on, level(off_the_parting(on, drawn), up)
+    lines, normals = [at], [up]
+    aside = np.sign(roots[:, 0] - PARTING)
+    under = np.zeros((many, 3))
+    for _ in range(int(lengths.max() / step) + 1):
+        on, up = head.nearest(at)
+        off |= at[:, 2] < LEAVES
+        over = level(0.5 * level(off_the_parting(on, drawn), up) + 0.5 * last, up)
+        falls = np.stack([0.16 * aside, -0.62 * ahead, np.full(many, -1.0)], axis=1)
+        # Past her shoulder it only falls; on top of one it slides off, before her or behind.
+        flat = eased(0.25, 0.70, under[:, 2])
+        falls[:, :2] *= np.maximum(eased(1.36, 1.44, at[:, 2]), flat)[:, None]
+        falls = unit(falls)
+        lies = np.any(under != 0.0, axis=1)[:, None]
+        falls = np.where(lies, level(falls, under), falls)
+        gives = np.where(lies, 0.45, 0.26)
+        way = np.where(off[:, None], unit((1.0 - gives) * last + gives * falls), over)
+        to = at + way * step
+        out, under = np.where(off[:, None], 0.0, up), np.zeros((many, 3))
+        for one in np.flatnonzero(off):
+            place = Vector(to[one])
+            where, normal, _, far = head.tree.find_nearest(place, 0.12)
+            # That skin is cut off at 1.40: a hank going by was drawn back up to its edge.
+            if where is None or where.z < 1.42:
+                continue
+            if (place - where).dot(normal) < 0.0035:
+                to[one] = where + normal * 0.0035
+            out[one] = np.array(normal) / max(far, 0.004)
+        to = ear.over(to, 0.0030)
+        stands, outward = worn.over(to), worn.outward(to)
+        sunk = off & (stands < OVER_CLOTH)
+        to[sunk] += (outward * (OVER_CLOTH - stands)[:, None])[sunk]
+        under[sunk] = outward[sunk]
+        out[off] += (outward / np.maximum(stands, 0.004)[:, None])[off]
+        still = gone >= lengths
+        to[still] = at[still]
+        last, gone = np.where(still[:, None], last, unit(to - at + way * 1e-5)), gone + step
+        at = to
+        lines.append(at)
+        normals.append(unit(out))
+    lines, normals = np.stack(lines, axis=1), np.stack(normals, axis=1)
+    for _ in range(5):
+        lines[:, 1:-1] = (lines[:, :-2] + 2.0 * lines[:, 1:-1] + lines[:, 2:]) / 4.0
+    for _ in range(14):
+        normals[:, 1:-1] = (normals[:, :-2] + 2.0 * normals[:, 1:-1] + normals[:, 2:]) / 4.0
+    even = np.empty((many, rows, 3)), np.empty((many, rows, 3))
+    for one in range(many):
+        far = np.concatenate(
+            [[0.0], np.cumsum(np.linalg.norm(np.diff(lines[one], axis=0), axis=1))]
+        )
+        to = np.linspace(0.0, far[-1], rows)
+        for of, into in ((lines, even[0]), (normals, even[1])):
+            into[one] = np.stack([np.interp(to, far, of[one][:, i]) for i in range(3)], axis=1)
+    return even[0], unit(even[1])
+
+
+def off_her_neck(neck, strips, rng):
+    """Strips laid over the root of her neck: hung clear of her clothes alone, they went through it."""
+    least = rng.uniform(*OVER_NECK, len(strips))
+    for strip, clear in zip(strips, least):
+        for at in np.flatnonzero((strip[:, 2] > NECK[0]) & (strip[:, 2] < NECK[1])):
+            place = Vector(strip[at])
+            where, normal, _, _ = neck.find_nearest(place, 0.03)
+            # At its cut edge a place beside it would be drawn onto it.
+            if where is not None and where.z > NECK[0] + 0.02:
+                strip[at] = place + normal * max(clear - (place - where).dot(normal), 0.0)
+    return strips
+
+
+def collar_of(worn):
+    """The outer side of what stands about her neck."""
+    low, _, _, axis, far = COLLAR
+    faces = []
+    for face in worn.data.polygons:
+        off = Vector((face.center.x, face.center.y - axis, 0.0))
+        if face.center.z > low and off.length < far and off.normalized().dot(face.normal) > 0.3:
+            faces.append(list(face.vertices))
+    return BVHTree.FromPolygons([vertex.co.copy() for vertex in worn.data.vertices], faces)
+
+
+def off_her_collar(collar, strips, ways, rng):
+    """Strips that go into her stiff collar brought out over it, and laid flat on it.
+
+    One that came down inside it stays there, and ends there.
+    """
+    low, whole, none, _, _ = COLLAR
+    ways = np.array(ways)
+    for strip, way, clear in zip(strips, ways, rng.uniform(*OVER_BLOCKS, len(strips))):
+        rows, lies, stands = np.flatnonzero((strip[:, 2] > low) & (strip[:, 2] < none)), [], []
+        for at in rows:
+            where, normal, _, _ = collar.find_nearest(Vector(strip[at]), 0.03)
+            lies.append(np.zeros(3) if where is None else np.array(normal))
+            stands.append(1.0 if where is None else (Vector(strip[at]) - where).dot(normal))
+        if not lies:
+            continue
+        share = eased(none, whole, strip[rows, 2])[:, None]
+        if min(stands) < -WITHIN:
+            strip[rows] -= (
+                np.array(lies) * np.maximum(np.array(stands) + INSIDE, 0.0)[:, None] * share
+            )
+            # Its end came out through the collar as she turned: it has none lower than its edge.
+            under = np.flatnonzero(strip[:, 2] < ENDS)
+            if len(under):
+                kept = np.linspace(0.0, max(under[0], 2), len(strip))
+                every = np.arange(len(strip))
+                strip[:] = np.stack([np.interp(kept, every, strip[:, k]) for k in range(3)], axis=1)
+            continue
+        short = np.maximum(clear - np.array(stands), 0.0)[:, None]
+        strip[rows] += np.array(lies) * short * share
+        near = eased(0.020, 0.006, np.array(stands))[:, None] * share
+        way[rows] = unit(way[rows] * (1.0 - near) + np.array(lies) * near)
+    return strips, ways
+
+
+def off_her_clothes(cloth, strips, ways, rng):
+    """Strips brought out of whatever they went into: a hank is hung clear of a smooth outline alone."""
+    least = rng.uniform(*OVER_BLOCKS, len(strips))
+    for strip, way, clear in zip(strips, ways, least):
+        short = np.zeros(len(strip))
+        for at in np.flatnonzero(strip[:, 2] < BLOCKS):
+            place, out = Vector(strip[at]), Vector(way[at])
+            where = cloth.ray_cast(place + out * 0.035, -out, 0.070)[0]
+            if where is not None:
+                short[at] = max(clear - (place - where).dot(out), 0.0)
+        if short.max() > clear + 2.0 * WITHIN:
+            continue
+        # Its next places rise with it: over an edge it bends, and is not broken there.
+        beside = np.maximum(np.append(short[1:], 0.0), np.append(0.0, short[:-1]))
+        strip += way * np.maximum(short, 0.6 * beside)[:, None]
+    return strips
+
+
+def off_her_brow(line, sheet):
+    """By lock its own number, or its nearest neighbour's if it leaves her hair to run over her brow."""
+    count, rows = line.shape[:2]
+    on, _ = sheet.nearest(line.reshape(-1, 3))
+    off = np.linalg.norm(line.reshape(-1, 3) - on, axis=1).reshape(count, rows) > 0.005
+    bare = off & (line[..., 1] < -0.05) & (line[..., 2] > 1.58)
+    steps = np.linalg.norm(np.diff(line, axis=1), axis=2)
+    stays = np.flatnonzero(np.sum(steps * bare[:, 1:], axis=1) < BROW_BARE)
+    return stays[np.argmin(np.abs(np.arange(count)[:, None] - stays), axis=1)]
+
+
+def let_down(rig, skin, ear):
+    """Hers as the sea left it: its pins gone, parted by its own weight, in hanks over her shoulders."""
+    locks = Locks(1912)
+    rng = locks.rng
+    sheet = settled(sodden(shells("Pompadour", "hair_up", 1, 14)[0], skin, 0.30), skin, 0.024)
+    grows = upstream(sheet, off_the_parting, lambda at: np.abs(at[:, 0] - PARTING) < 0.005)
+    sheet = settled(in_hanks(sheet, grows, rng, 0.0085, 0.0034), skin, 0.010)
+    sheet.soft = 0.0032
+    both = sheet.over(skin)
+    # Its collar stands further off her neck than the plain one's.
+    belted = there("BlouseBelted") or there("Blouse")
+    garments = [belted, there("Lifebelt")]
+    points, faces = [], []
+    for garment in garments:
+        first = len(points)
+        points += [vertex.co.copy() for vertex in garment.data.vertices]
+        faces += [[first + i for i in face.vertices] for face in garment.data.polygons]
+    cloth = BVHTree.FromPolygons(points, faces)
+    worn, apart = Hull(cloth), np.random.default_rng(1913)
+    collar = collar_of(belted)
+    body = there("Body").data
+    neck = [
+        list(face.vertices)
+        for face in body.polygons
+        if NECK[0] < face.center.z < NECK[1] and abs(face.center.x) < NECK[2]
+    ]
+    neck = BVHTree.FromPolygons([vertex.co.copy() for vertex in body.vertices], neck)
+    rim, strays = sheet.rim(), straying(rng, 0.0016)
+    on, up = skin.nearest(sheet.points)
+    stands = eased(0.0007, 0.0017, np.sum((sheet.points - on) * up, axis=1))
+    inward = eased(-0.002, 0.0030, off_the_line(sheet) + strays(sheet.points))
+    high = sheet.points[:, 2]
+    axis = (np.array([0.0, 0.0, 1.60]), np.array([0.0, 0.0, 1.0]))
+    locks.under(
+        sheet, (high.max() - high) / np.ptp(high), np.maximum(inward, stands), stands, about=axis
+    )
+    # What makes its line, thin where it begins, then broader over the whole of her head.
+    fringe(
+        locks, sheet, skin, rim, off_the_parting, 2300, (-0.0030, 0.0110), (0.035, 0.085), strays
+    )
+
+    # What grows at her nape went on down her neck into her collar, and came through it as she turned.
+    def stops(at):
+        return np.maximum(at[:, 2] - COLLAR[1] - 0.004, 0.0)
+
+    for count, out, wide, most, late in (
+        (560, (-0.0070, 0.0010), 0.0038, 0.0009, 2.0),
+        (320, (-0.0090, 0.0010), 0.0070, 0.0014, 1.5),
     ):
-        hank(locks, both, through, many)
+        roots = before_the_line(rim, count, off_the_parting, skin, out, rng, strays)
+        line, normals = walked(
+            both, roots, off_the_parting, rng.uniform(0.07, 0.15, count), 12, rng, 0.10, stops
+        )
+        line, normals = rooted(lifted(line, normals, most, rng), normals, skin, 0.012)
+        stays = off_her_brow(line, sheet)
+        locks.lay(line[stays], normals[stays], wide * rng.uniform(0.7, 1.2, count), late=late)
+    for count, most, wide in ((820, 0.0018, 0.0085), (420, 0.0026, 0.0045)):
+        roots = sheet.scattered(count, rng)
+        line, normals = walked(
+            sheet, roots, off_the_parting, rng.uniform(0.06, 0.13, count), 11, rng, 0.12
+        )
+        locks.lay(
+            lifted(line, normals, most, rng, 0.2), normals, wide * rng.uniform(0.7, 1.2, count)
+        )
+    # The hanks: from along the parting, the crown behind it, the temples and behind the ears.
+    roots, ahead, drawn = [], [], []
+    for side, before in ((1.0, (0, 1, 2, 5, 6, 7, 8)), (-1.0, (0, 1, 2, 6, 7, 8))):
+        starts = [(PARTING + side * 0.006, y, 1.72) for y in np.linspace(*PARTED, 6)]
+        starts += [(side * x, y, z) for x, y, z in ((0.075, -0.050, 1.655), (0.085, -0.020, 1.640))]
+        starts += [(side * x, y, z) for x, y, z in ((0.080, 0.035, 1.600), (0.060, 0.075, 1.600))]
+        starts += [(side * x, y, z) for x, y, z in ((0.035, 0.090, 1.660), (0.018, 0.100, 1.610))]
+        starts += [(side * 0.045, 0.060, 1.700)]
+        roots += starts
+        ahead += [1.0 if at in before else -0.45 for at in range(len(starts))]
+        # Over her temples some fall straight, before her ears and over them.
+        drawn += [
+            {0: 0.05, 1: 0.35, 2: 0.65, 6: 0.0, 7: 0.25}.get(at, 1.0) for at in range(len(starts))
+        ]
+    roots, ahead, drawn = both.nearest(np.array(roots))[0], np.array(ahead), np.array(drawn)
+    lengths = rng.uniform(*LONG, len(roots))
+    lines, normals = hanging(both, worn, ear, roots, ahead, drawn, lengths)
+    along = np.linspace(0.0, 1.0, lines.shape[1])
+    for line, up in zip(lines, normals):
+        many = int(rng.integers(22, 34))
+        across = unit(np.cross(unit(np.gradient(line, axis=0)), up))
+        # It dries, and was pinned up all day: a slow wave, wider toward its end.
+        beat, start, much = rng.uniform(3.2, 5.2), rng.uniform(0.0, 6.28), rng.uniform(0.003, 0.008)
+        line = (
+            line
+            + across * (much * along**0.7 * np.sin(start + 2.0 * math.pi * beat * along))[:, None]
+        )
+        gathers = np.interp(along, (0.0, 0.25, 0.5, 0.85, 1.0), (1.0, 0.95, 0.60, 0.42, 0.14))
+        aside = rng.normal(0.0, 0.0088, many)[:, None] * gathers
+        out = 0.0010 + rng.random(many)[:, None] * 0.0052 * np.interp(
+            along, (0.0, 0.3, 0.55, 1.0), (0.2, 0.4, 1.0, 0.5)
+        )
+        strips = line[None] + across[None] * aside[..., None] + up[None] * out[..., None]
+        ends = rng.uniform(0.70, 1.0, many)
+        strips = np.stack(
+            [
+                np.stack([np.interp(along * end, along, strip[:, i]) for i in range(3)], axis=1)
+                for end, strip in zip(ends, strips)
+            ]
+        )
+        strips = off_her_neck(neck, strips, rng)
+        ways = np.broadcast_to(up[None], strips.shape)
+        strips = off_her_clothes(cloth, strips, ways, apart)
+        strips, ways = off_her_collar(collar, strips, ways, apart)
+        wide = 0.0062 * rng.uniform(0.7, 1.25, many)
+        locks.lay(strips, ways, wide, (0.0, 0.66), taper=(0.9, 0.3), rolls=0.45)
+    # A few drawn out thin, in her hair as far as her temples: over her brow but one, or it is scratched.
+    for through, many, points in (
+        (
+            (
+                (9, 1.718),
+                (26, 1.704),
+                (44, 1.676),
+                (57, 1.638),
+                (62, 1.594),
+                (60, 1.550),
+                (51, 1.510),
+            ),
+            12,
+            3,
+        ),
+        (
+            (
+                (-5, 1.718),
+                (-24, 1.704),
+                (-44, 1.676),
+                (-59, 1.638),
+                (-65, 1.592),
+                (-66, 1.545),
+                (-59, 1.500),
+            ),
+            14,
+            3,
+        ),
+        (((-1, 1.716), (-7, 1.690), (-14, 1.667), (-26, 1.640), (-31, 1.612), (-27, 1.588)), 9, 2),
+    ):
+        clinging(locks, both, through, many, points=points, over=OVER_HERS)
+    count = 620
+    roots = before_the_line(rim, count, off_the_parting, skin, (-0.002, 0.0085), rng, strays)
+    line, normals = walked(
+        skin, roots, off_the_parting, rng.uniform(0.008, 0.022, count), 6, rng, 0.4
+    )
+    line = lifted(line, normals, 0.0014, rng, 0.0, 1.0)
+    wide = 0.0008 * rng.uniform(0.6, 1.3, count)
+    locks.lay(line, normals, wide, (SHORT + 0.2, SHORT + 1.0), of=FEW * 0.7)
+    # Along the parting, where only those rooted there cover what they lie on.
+    count = 640
+    beside = rng.choice((-1.0, 1.0), count) * rng.uniform(0.0004, 0.0060, count)
+    roots = np.stack(
+        [PARTING + beside, rng.uniform(PARTED[0] - 0.045, 0.085, count), np.full(count, 1.72)], 1
+    )
+    line, normals = walked(
+        sheet, sheet.nearest(roots)[0], off_the_parting, rng.uniform(0.05, 0.11, count), 11, rng
+    )
+    line = lifted(line, normals, 0.0022, rng, 0.25)
+    locks.lay(line, normals, 0.0065 * rng.uniform(0.7, 1.2, count))
+    singly(locks, sheet, skin, rim, off_the_parting, 460, (0.020, 0.050), strays)
+    trunk, nape, stiff = Belt(["Blouse"]), Skin(["Body"]), Skin([belted.name])
+
+    def borne(place):
+        nods = float(eased(HANGS[1], HANGS[0], place.z))
+        if nods >= 1.0:
+            return [("head", 1.0)]
+        told = {"head": nods * nods, "neck_01": 2.0 * nods * (1.0 - nods)}
+        for bone, weight in trunk.at(place):
+            told[bone] = told.get(bone, 0.0) + weight * (1.0 - nods) ** 2
+        # On its own way it went into her neck as she turned her head, and out again at her collar.
+        far = neck.find_nearest(place, LIES[1])[3]
+        lies = 0.0 if far is None else 1.0 - float(eased(*LIES, far))
+        if lies > 0.0:
+            told = {bone: weight * (1.0 - lies) for bone, weight in told.items()}
+            for bone, weight in nape.at(place):
+                told[bone] = told.get(bone, 0.0) + weight * lies
+        # So does what lies on her collar with that: it is stiff, and goes neither way.
+        where, out, _, far = collar.find_nearest(place, LIES[1])
+        if where is not None and (place - where).dot(out) > 0.0:
+            lies = 1.0 - float(eased(*LIES, far))
+            told = {bone: weight * (1.0 - lies) for bone, weight in told.items()}
+            for bone, weight in stiff.at(where):
+                told[bone] = told.get(bone, 0.0) + weight * lies
+        return four(told)
+
+    return locks.put("Pompadour" + SOAKED + LOCKS, rig, borne)
 
 
-def pompadour(rig, skin, soaked=False):
+def pompadour(rig, skin, ear):
     """Up off her brow all round to the knot on her crown, that wound round itself."""
     locks = Locks(1912)
     rng = locks.rng
-    sheet, coil = shells("Pompadour", "hair_up", 0, 14)[:2]
+    sheet, coil = shells("Pompadour", "hair_up", 1, 14)[:2]
     middle = coil.points.mean(axis=0)
     seat = np.array([middle[0], middle[1], coil.points[:, 2].min()])
-    if soaked:
-        on, _ = skin.nearest(seat[None])
-        sits = on[0] + (seat - on[0]) * SODDEN
-        sheet, coil = sodden(sheet, skin, SODDEN), slipped(coil, seat, sits)
-        middle, seat = coil.points.mean(axis=0), sits
-    sheet = settled(gathered(sheet, seat, rng), skin, 0.016)
+    waves = Waves(seat, rng)
+    sheet = settled(waves.raised(gathered(sheet, seat, rng)), skin, 0.022)
     sides, open_ = sheet.edges()
     brow, crown = np.zeros((2, len(sheet.points)), dtype=bool)
     brow[sides[open_].ravel()] = True
@@ -644,11 +1164,12 @@ def pompadour(rig, skin, soaked=False):
     inward = eased(-0.002, 0.0030, off_the_line(sheet) + strays(sheet.points))
     there = np.maximum(np.maximum(inward, stands), eased(0.050, 0.030, off))
     deep = np.array([0.0, sheet.points[:, 1].mean(), 1.60])
-    locks.under(sheet, share, there, lined=stands, about=(deep, seat - deep))
+    locks.under(sheet, share, there, stands, (deep, seat - deep), waves.aside(sheet, combed))
     locks.under(coil, np.zeros(len(coil.points)))
 
     def up_to_it(at):
-        return sheet.weights(at) @ combed
+        near = sheet.weights(at)
+        return waves.swayed(unit(near @ combed), unit(near @ sheet.ways), at)
 
     def stops(at):
         return np.maximum(np.linalg.norm(at - seat, axis=1) - 0.022, 0.0)
@@ -692,7 +1213,7 @@ def pompadour(rig, skin, soaked=False):
     )
     # What would not go up: short and thin along the line, and a wisp at the nape and before each ear.
     for count, out, long, wide, lift in (
-        (760, (-0.002, 0.0085), (0.008, 0.024), 0.0008, 0.0018),
+        (1300, (-0.003, 0.0085), (0.010, 0.030), 0.0009, 0.0018),
         (190, (0.000, 0.0100), (0.022, 0.050), 0.0012, 0.0075),
     ):
         roots = before_the_line(rim, count, up_to_it, skin, out, rng, strays)
@@ -700,15 +1221,13 @@ def pompadour(rig, skin, soaked=False):
         line = lifted(line, normals, lift, rng, 0.0, 1.0)
         wide = wide * rng.uniform(0.6, 1.3, count)
         locks.lay(line, normals, wide, (SHORT + 0.2, SHORT + 1.0), of=FEW * 0.7)
-    if soaked:
-        fallen(locks, sheet.over(skin))
-        return locks.put("Pompadour" + SOAKED + LOCKS, rig)
     for of, count in ((sheet, 760), (coil, 130)):
-        loose(locks, of, up_to_it if of is sheet else round_it, count)
+        loose(locks, of, up_to_it if of is sheet else round_it, count, arched=0.7)
+    singly(locks, sheet, skin, rim, up_to_it, 620, (0.018, 0.046), strays)
     hangs = rim.mean(axis=1)
     nape = (hangs[:, 1] > 0.02) & (hangs[:, 2] < 1.55)
     ears = (hangs[:, 1] < 0.0) & (hangs[:, 1] > -0.05) & (hangs[:, 2] < 1.62)
-    for where, count, long in ((nape, 34, (0.018, 0.045)), (ears, 16, (0.030, 0.055))):
+    for where, count, long in ((nape, 90, (0.012, 0.032)), (ears, 40, (0.012, 0.030))):
         if not where.any():
             continue
 
@@ -717,9 +1236,93 @@ def pompadour(rig, skin, soaked=False):
 
         roots = before_the_line(rim[where], count, falls, skin, (-0.003, 0.0), rng)
         line, normals = walked(skin, roots, falls, rng.uniform(*long, count), 8, rng, 0.7)
-        line = lifted(line, normals, 0.0065, rng, 0.0, 1.0)
-        locks.lay(line, normals, 0.0045 * rng.uniform(0.6, 1.2, count), (0.45, 0.98))
+        line = lifted(line, normals, 0.0030, rng, 0.0, 1.0)
+        wide = 0.0014 * rng.uniform(0.6, 1.2, count)
+        locks.lay(line, normals, wide, (0.30, 1.0), of=FEW * 0.7)
+    tendrils(locks, skin, hangs, ear)
     return locks.put("Pompadour" + LOCKS, rig)
+
+
+class Waves:
+    """Hair that was wound up for the night: in waves that run round the head, out from its knot."""
+
+    def __init__(self, seat, rng):
+        self.seat, self.late = seat, rng.uniform(0.0, 6.28, 3)
+
+    def at(self, places):
+        """How far through its wave each place is, and how much of one there is there."""
+        off = places - self.seat
+        far, turn = np.linalg.norm(off, axis=1), np.arctan2(off[:, 0], -off[:, 1])
+        late = sum(
+            much * np.sin(many * turn + own)
+            for much, many, own in zip((0.9, 0.6, 0.3), (2.0, 5.0, 11.0), self.late)
+        )
+        return 6.28 * far / WAVES + late, eased(0.028, 0.055, far)
+
+    def raised(self, sheet):
+        phase, share = self.at(sheet.points)
+        share = share * eased(0.0, 0.022, off_the_line(sheet))
+        high = WAVED * share * np.sin(phase)
+        return Sheet(sheet.points + sheet.ways * high[:, None], sheet.tris, sheet.soft)
+
+    def swayed(self, ways, up, places):
+        phase, share = self.at(places)
+        return turned(ways, up, SWAYED * share * np.cos(phase))
+
+    def aside(self, sheet, combed):
+        """From each of its places to where the hairs there would run if they ran straight."""
+        phase, share = self.at(sheet.points)
+        far = SWAYED * WAVES / 6.28 * share * np.sin(phase)
+        return unit(np.cross(sheet.ways, combed)) * far[:, None]
+
+
+def tendrils(locks, skin, hangs, ear):
+    """What has come down before her ears and at her nape: a thin lock each, loosely curled."""
+    rng, rows = locks.rng, 22
+    down = np.linspace(0.0, 1.0, rows)
+    places = []
+    for side in (-1.0, 1.0):
+        by = hangs[(hangs[:, 0] * side > 0.0) & (hangs[:, 2] < ear.top + 0.03)]
+        for before, long, curls, many in ((0.024, 0.074, 1.7, 26), (0.031, 0.050, 1.2, 12)):
+            root = by[np.argmin(np.abs(by[:, 1] - (ear.front - before)))]
+            places.append((root, (0.10 * side, 0.10, -1.0), long, curls, many))
+    nape = hangs[(hangs[:, 1] > 0.0) & (hangs[:, 2] < ear.top - 0.04)]
+    for aside in (-0.92, -0.6, -0.22, 0.3, 0.66, 0.95):
+        root = nape[np.argmin(np.abs(nape[:, 0] - aside * np.abs(nape[:, 0]).max()))]
+        long = rng.uniform(0.026, 0.044)
+        places.append((root, (0.5 * aside, 0.12, -1.0), long, rng.uniform(0.8, 1.3), 12))
+    for root, leans, long, curls, many in places:
+        start, out = skin.nearest(root[None])
+        falls = unit(np.array([leans]))
+        aside = unit(np.cross(falls, out))
+        out = unit(np.cross(aside, falls))
+        turn = rng.uniform(0.0, 6.28) + 6.28 * curls * down**0.85
+        wide = 0.0052 * down**0.7 * (1.0 - 0.3 * down)
+        middle = start + falls * (long * down)[:, None]
+        middle += aside * (wide * np.sin(turn))[:, None]
+        middle += out * (CLOSE + wide * (0.9 + 0.7 * np.cos(turn)))[:, None]
+        # Open at its root, drawn together and then loose again at its end.
+        opens = np.interp(down, [0.0, 0.25, 0.7, 1.0], [0.0030, 0.0014, 0.0012, 0.0024])
+        own = rng.normal(0.0, 1.0, (2, many, 1, 1))
+        line = middle[None] + (own[0] * aside + own[1] * out * 0.6) * opens[None, :, None]
+        ends = rng.uniform(0.72, 1.0, many)[:, None] * down[None]
+        line = np.stack(
+            [[np.interp(at, down, one[:, k]) for k in range(3)] for at, one in zip(ends, line)]
+        ).transpose(0, 2, 1)
+        # Clear of her cheek all the way.
+        flat = line.reshape(-1, 3)
+        on, up = skin.nearest(flat)
+        high = np.sum((flat - on) * up, axis=1)
+        flat = flat + up * np.maximum(2.0 * CLOSE - high, 0.0)[:, None]
+        locks.lay(
+            flat.reshape(many, rows, 3),
+            up.reshape(many, rows, 3),
+            0.0015 * rng.uniform(0.7, 1.3, many),
+            (0.02, 1.0),
+            rolls=0.8,
+            taper=(0.9, 0.6),
+            of=5.0 / 18.0,
+        )
 
 
 def gathered(sheet, seat, rng):
@@ -734,15 +1337,37 @@ def gathered(sheet, seat, rng):
     return Sheet(sheet.points + sheet.ways * (deep * share)[:, None], sheet.tris, sheet.soft)
 
 
-def loose(locks, sheet, toward, count, stands=1.0):
-    """Single hairs that have worked loose: along with the rest, then out of it and round."""
+def singly(locks, sheet, skin, rim, toward, count, long, strays, out=(-0.0025, 0.0070)):
+    """Two or three hairs together that begin before the line and go in under the rest.
+
+    Hairs thinner than a pixel only darken the skin there, in a band: a wig's edge.
+    """
+    rng = locks.rng
+    share = rng.random(count) ** 1.5
+    roots = before_the_line(rim, count, toward, skin, (0.0, 0.0), rng, strays)
+    before = out[0] + (out[1] - out[0]) * share
+    roots, _ = skin.nearest(roots - unit(toward(roots)) * before[:, None])
+    line, normals = walked(sheet, roots, toward, rng.uniform(*long, count), 9, rng, 0.30)
+    line = lifted(line, normals, 0.0016, rng)
+    line, normals = rooted(line, normals, skin, 0.010)
+    wide = 0.0016 * rng.uniform(0.7, 1.3, count)
+    locks.lay(line, normals, wide, (0.10, 0.86), rolls=0.8, taper=(0.8, 0.6), of=2.0 / 18.0)
+
+
+def loose(locks, sheet, toward, count, stands=1.0, arched=0.0):
+    """Single hairs that have worked loose: along with the rest, then out of it and round.
+
+    `arched` is the share of them held at both ends: out of the rest midway and in again.
+    """
     rng, rows = locks.rng, 12
     roots = sheet.scattered(count, rng)
     line, normals = walked(sheet, roots, toward, rng.uniform(0.030, 0.085, count), rows, rng, 0.5)
     down = np.linspace(0.0, 1.0, rows)[None, :, None]
     along = unit(np.gradient(line, axis=1))
     aside = unit(np.cross(along, normals))
-    out = stands * rng.uniform(0.0020, 0.0135, count)[:, None, None] * down**1.7
+    held = (np.arange(count) < arched * count)[:, None, None]
+    rises = np.where(held, 0.55 * np.sin(math.pi * down) ** 1.3, down**1.7)
+    out = stands * rng.uniform(0.0020, 0.0135, count)[:, None, None] * rises
     beat, start = rng.uniform(3.0, 8.0, (2, count))
     curl = np.sin(start[:, None, None] + beat[:, None, None] * down) * down
     line = (
@@ -754,26 +1379,34 @@ def loose(locks, sheet, toward, count, stands=1.0):
 
 
 def over_his_brow(locks, both):
-    """What has come forward out of a man's combed-back hair, down to his brows."""
-    for through, many in (
-        (((-55, 1.690), (-42, 1.668), (-31, 1.640), (-17, 1.610)), 8),
-        (((-21, 1.696), (-14, 1.672), (-5, 1.642), (9, 1.604)), 9),
-        (((3, 1.697), (9, 1.672), (20, 1.638), (34, 1.602)), 11),
-        (((21, 1.696), (27, 1.670), (39, 1.634), (53, 1.594)), 10),
-        (((48, 1.691), (54, 1.662), (66, 1.624), (75, 1.580)), 9),
-        (((-74, 1.682), (-68, 1.652), (-58, 1.616)), 6),
-        (((-7, 1.692), (-14, 1.660), (-25, 1.624)), 3),
-        (((34, 1.692), (25, 1.655), (20, 1.618)), 3),
-        (((62, 1.686), (50, 1.650), (37, 1.612)), 3),
+    """What has come forward out of a man's combed-back hair: most of it to one side, no two alike."""
+    for through, many, wide, points in (
+        (((-18, 1.700), (-4, 1.682), (13, 1.660), (27, 1.634), (34, 1.609)), 17, 0.0036, 3),
+        (((-6, 1.700), (8, 1.680), (25, 1.655), (41, 1.627), (50, 1.598)), 14, 0.0034, 3),
+        (((8, 1.700), (24, 1.676), (42, 1.646), (57, 1.612)), 11, 0.0032, 2),
+        (((-24, 1.698), (-16, 1.678), (-3, 1.656), (7, 1.636)), 6, 0.0026, 2),
+        (((-38, 1.697), (-44, 1.676), (-46, 1.652), (-41, 1.630)), 7, 0.0028, 2),
+        (((-60, 1.688), (-64, 1.660), (-65, 1.628), (-60, 1.600)), 9, 0.0030, 2),
+        (((-10, 1.698), (2, 1.672), (9, 1.645), (8, 1.622)), 2, 0.0018, 1),
+        (((-30, 1.696), (-31, 1.668), (-25, 1.640)), 2, 0.0018, 1),
+        (((20, 1.698), (30, 1.664), (33, 1.630), (28, 1.600)), 2, 0.0018, 1),
     ):
-        hank(locks, both, through, many, spread=0.0034)
+        clinging(locks, both, through, many, wide, 0.72 * wide, points)
 
 
 def combed_back(rig, skin, ear, style, picture, soaked=False):
     """A man's: oiled, back from his brow and round behind; down before the ears and at the nape."""
-    locks = Locks(1912 + len(style))
+    locks = Locks(1912 + len(style), ear)
     rng = locks.rng
-    sheet = settled(short_of(shells(style, picture, 1, 6)[0], ear), skin, 0.022)
+    sheet = settled(short_of(shells(style, picture, 2 if soaked else 1, 6)[0], ear), skin, 0.022)
+    deep = np.array([0.0, sheet.points[:, 1].mean(), 1.60])
+    about = (deep, np.array([0.0, 0.21, 1.50]) - deep)
+    if soaked:
+        sheet = settled(sodden(sheet, skin, 0.62), skin, 0.018)
+        # Combed back, a hair keeps its turn about the line it is combed along.
+        grows = np.pad(0.080 * round_the_line(sheet.points, *about), ((0, 0), (0, 1)))
+        sheet = settled(in_hanks(sheet, grows, rng, 0.0080, 0.0030), skin, 0.010)
+        sheet.soft = 0.0032
     both = sheet.over(skin)
 
     def back(at):
@@ -789,15 +1422,13 @@ def combed_back(rig, skin, ear, style, picture, soaked=False):
 
     def floor(at):
         """Where he is cut: at his ears' middle before them, and behind at the nape."""
-        return ear[1] - 0.030 + (nape - ear[1] + 0.030) * eased(-0.015, 0.005, at[:, 1])
+        return ear.top - 0.030 + (nape - ear.top + 0.030) * eased(-0.015, 0.005, at[:, 1])
 
-    print("hair: %s cut at %.3f by the ears and %.3f behind" % (style, ear[1] - 0.030, nape))
+    print("hair: %s cut at %.3f by the ears and %.3f behind" % (style, ear.top - 0.030, nape))
     behind = sheet.points[:, 1]
     # Next to nothing under them at the line: there each hair stands on the skin alone.
     inward = off_the_line(sheet) + strays(sheet.points)
     combed = (behind - behind.min()) / np.ptp(behind)
-    deep = np.array([0.0, sheet.points[:, 1].mean(), 1.60])
-    about = (deep, np.array([0.0, 0.21, 1.50]) - deep)
     locks.under(sheet, combed, eased(0.002, 0.014, inward), about=about)
     ahead = rim[rim[..., 1].max(axis=1) < -0.012]
     fringe(locks, both, skin, ahead, back, 1500, (-0.0050, 0.0075), (0.030, 0.070), strays, floor)
@@ -843,7 +1474,7 @@ def short_of(sheet, ear):
     """Its line drawn back aslant from the temples to the ears; under their tops whiskers take over."""
 
     def gone(at):
-        ahead, over = ear[0] - at[:, 1], at[:, 2] - ear[1]
+        ahead, over = ear.front - at[:, 1], at[:, 2] - ear.top
         aslant = (ahead > 0.021 + 0.75 * np.maximum(over, 0.0)) & (over < 0.055)
         return aslant | (ahead > -0.004) & (over < 0.004)
 
@@ -861,7 +1492,7 @@ def whiskers(locks, skin, ear, press=lambda line: line):
         down = low + (high - low) * rng.random(count)
         side = np.where(rng.random(count) < 0.5, -1.0, 1.0)
         ahead = 0.004 + rng.random(count) * (0.026 - 0.016 * eased(0.1, 0.7, down))
-        roots = np.stack([side * 0.085, ear[0] - ahead, ear[1] + 0.014 - 0.046 * down], axis=1)
+        roots = np.stack([side * 0.085, ear.front - ahead, ear.top + 0.014 - 0.046 * down], axis=1)
         roots, _ = skin.nearest(roots)
         line, normals = walked(skin, roots, falls, rng.uniform(0.007, 0.014, count), 4, rng, 0.35)
         line = lifted(line, normals, 0.0012 * (1.0 - low), rng, 0.2, 1.0)
@@ -925,7 +1556,9 @@ def brows(rig, skin, woman):
     locks = Locks(1066)
     rng = locks.rng
     painted = painted_brows(4000, rng)
-    many, long, spread = (135, 0.0056, 0.0002) if woman else (300, 0.0088, 0.0011)
+    many, long, spread, thin = (230, 0.0060, 0.0004, 0.72) if woman else (310, 0.0084, 0.0019, 0.74)
+    # A man's end blunt: drawn out to the picture's own point, a last hair or two is a pencil's line.
+    tail, last = (1.0, 0.3) if woman else (0.84, 0.75)
     for side in (-1.0, 1.0):
         of = painted[np.sign(painted[:, 0]) == side]
         ends = np.percentile(np.abs(of[:, 0]), (1.0, 99.0))
@@ -935,9 +1568,10 @@ def brows(rig, skin, woman):
         course = [of[np.abs(along - step) < 0.09, 2] for step in steps]
         middle = np.array([np.median(z) for z in course])
         half = np.array([max(np.ptp(np.percentile(z, (10, 90))) * 0.5, 0.0012) for z in course])
-        roots = of[rng.permutation(len(of))[:many]]
+        roots = of[along <= tail]
+        roots = roots[rng.permutation(len(roots))[:many]]
         share = np.clip((np.abs(roots[:, 0]) - ends[0]) / np.ptp(ends), 0.0, 1.0)
-        thick = np.interp(share, (0.0, 0.2, 0.7, 1.0), (0.7, 1.0, 0.8, 0.3))
+        thick = np.interp(share, (0.0, 0.2, 0.7, 1.0), (0.7, 1.0, 0.8, last))
         roots[:, 2] += rng.normal(0.0, spread, len(roots)) * thick
         roots, _ = skin.nearest(roots)
         aside = np.clip(
@@ -950,7 +1584,7 @@ def brows(rig, skin, woman):
         lengths *= rng.uniform(0.75, 1.15, len(roots))
         line, normals = walked(skin, roots, lambda at, ways=ways: ways, lengths, 4, rng, 0.18)
         line = lifted(line, normals, 0.0008, rng, 0.1, 1.0)
-        wide = 0.0011 * rng.uniform(0.7, 1.2, len(roots))
+        wide = 0.0011 * thin * rng.uniform(0.7, 1.2, len(roots))
         locks.lay(line, normals, wide, (SHORT + 0.12, SHORT + 1.0), of=0.28)
     return locks.put(BROWS, rig)
 
@@ -991,7 +1625,7 @@ def moustache(rig, skin, figure):
 
 def below_a_hat(rig, skin, ear, style, picture):
     """What shows of a man's under a hat: cropped, down over his temples, whiskers and nape."""
-    locks = Locks(1912 + len(style))
+    locks = Locks(1912 + len(style), ear)
     rng, head = locks.rng, Head()
     sheet = settled(short_of(shells(style, picture, 1, 6)[0], ear), skin, 0.022)
 
@@ -1052,10 +1686,12 @@ def below_a_hat(rig, skin, ear, style, picture):
 
 def grow(rig, figure):
     skin, ear = skin_of()
-    ways = (False, True) if figure in IN_THE_SEA else (False,)
     if there("Pompadour") is not None:
-        made = [pompadour(rig, skin, soaked) for soaked in ways]
+        made = [pompadour(rig, skin, ear)] + (
+            [let_down(rig, skin, ear)] if figure in IN_THE_SEA else []
+        )
     else:
+        ways = (False, True) if figure in IN_THE_SEA else (False,)
         made = [combed_back(rig, skin, ear, "HairSlick", "hair_slick", soaked) for soaked in ways]
         made += [below_a_hat(rig, skin, ear, "HairSlickCapped", "hair_slick")]
     made.append(brows(rig, skin, there("Pompadour") is not None))

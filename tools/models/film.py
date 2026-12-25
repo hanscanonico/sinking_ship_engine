@@ -7,7 +7,7 @@ nest_bell   - the lookouts' bell over the Titanic's nest, hung at the pivot, swu
 bell_rope   - its clapper and the lanyard under that, hung at the same pivot, 0.72 to its last knot
 bell_arm    - what the bell hangs from: an arm out of the mast's face to the pivot of the bell, 0.72
 coal_shovel - its grip at the pivot, its shaft and blade below, the blade's hollow looking ahead (-Y)
-violin      - its button at the pivot, its neck below, its strings looking ahead (-Y)
+violin      - (film_fiddle.py) its button at the pivot, its neck below, its strings ahead (-Y)
 cello       - stood up on its spike, 1.36 tall, its strings looking ahead (-Y)
 violin_bow  - its frog at the pivot, its stick below, its hair looking ahead (-Y)
 lifeboat    - one of her boats afloat, open, along X, its oars out: the water at its pivot's height,
@@ -23,8 +23,17 @@ page_a, page_b, page_c - sheets of the ship's paper, curled by the water, 0.20 b
               their middles at the pivot
 bowler      - a man's hat, its brim at the pivot's height, its crown up
 claret      - a glass of it, 0.18 tall, its foot at the pivot
+order_telegraph - (film_telegraph.py) an engine telegraph stood on the deck, its dials lettered: worked
+              from its front (-Y), its axle 1.0 up along X, AHEAD away from who works it
+order_lever - the lever on its port side (-X), stood up at STOP about that axle, at the pivot: its
+              grip 0.21 to 0.31 out; 78.5 degrees either way is FULL
+helm_stand  - the wheelhouse's wheel_stand (wheelhouse.py) but for its wheel and its telegraph
+helm_wheel  - that wheel by itself, turning about the pivot, looking ahead (-Y): the first of its eight
+              handles straight up, each 0.39 to 0.47 out; its hub 1.0 up and 0.078 out of the wall
 white_flower - a carnation for a buttonhole, 0.05 across: the pivot where its stem goes through the
               cloth, the stem 0.07 down from there, the flower over it and looking ahead (-Y)
+spent_flower - the same after an hour in the sea
+tucked_flower - that one put away in a coat: its bloom, and no more of its stem than shows
 suitcase    - of leather, its corners and lock of brass, its middle at the pivot, its lid ahead (-Y)
 open_furnace - one of a boiler's three furnaces standing open (machinery.py's boiler_front has them
               shut): its middle at the pivot on the front's plate, looking ahead (-Y), its coals
@@ -41,10 +50,13 @@ ice_shard_a to d - what breaks off it, a metre across, about their middles
 torn_fore, torn_aft - what hangs out of her where she breaks (film_tear.py): out of her after piece's
               fore end and of her fore piece's after one, the pivot on her middle line at her main
               deck, X to her bow
+wreck_fore, wreck_aft - the same break as it shows from off her: decks, walls and plates metres out.
+deadwood - a dark web that shuts her middle screw's aperture, where it would show the sky.
 broken_board, broken_board_short, torn_leaf - what flies out of the break: deck boards broken off at
               both ends along X, and a curled leaf of her plate, their middles at the pivot
 """
 
+import itertools
 import math
 import os
 import random
@@ -57,7 +69,10 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else KIT_DIR  # noqa: F821
 sys.path.insert(0, HERE)
 import film_berg  # noqa: E402
+import film_fiddle  # noqa: E402
 import film_tear  # noqa: E402
+import film_telegraph  # noqa: E402
+import wheelhouse  # noqa: E402
 from boat_hull import LENGTH, half_breadth, hull_point, planked, stations  # noqa: E402
 from clock import clock_face  # noqa: E402
 from kit import (  # noqa: E402
@@ -197,207 +212,6 @@ def coal_shovel(at):
     return owner
 
 
-def outline(swell):
-    """Half the violin's width by how far down it is, 0 at its button."""
-    points = [
-        (0.0, 0.020),
-        (0.008, 0.055),
-        (0.030, 0.088),
-        (0.072, 0.103),
-        (0.112, 0.094),
-        (0.142, 0.066),
-        (0.176, 0.054),
-        (0.208, 0.058),
-        (0.236, 0.074),
-        (0.272, 0.083),
-        (0.318, 0.074),
-        (0.346, 0.044),
-        (0.355, 0.014),
-    ]
-    line = spline([(wide + swell, 0, -down) for down, wide in points], 3)
-    return [(max(point.x, 0.004), point.z) for point in line]
-
-
-def strung(owner, chinned=1, grown=lambda bm: bm, metal=()):
-    """A violin, or what is grown from one, its strings and what more of it is metal in one."""
-    half = outline(0.0)
-    edge = outline(0.0035)
-
-    def ring(line, y):
-        return [Vector((x, y, z)) for x, z in line] + [
-            Vector((-x, y, z)) for x, z in reversed(line)
-        ]
-
-    ribs = [ring(half, 0.0), ring(half, 0.030)]
-
-    def plate(y0, out):
-        rows = [ring(edge, y0), ring(edge, y0 + out * 0.004)]
-        for share, rise in ((0.86, 0.008), (0.62, 0.013), (0.34, 0.0165), (0.08, 0.018)):
-            rows.append(
-                [
-                    Vector(
-                        (p.x * share, y0 + out * rise, -0.18 + (p.z + 0.18) * (0.25 + 0.75 * share))
-                    )
-                    for p in ring(edge, 0.0)
-                ]
-            )
-        return loft(rows)
-
-    neck = loft(
-        [
-            [
-                Vector((x * w, y + d, z))
-                for x, y in ((-1, 0.0), (-0.7, 0.012), (0, 0.018), (0.7, 0.012), (1, 0.0))
-            ]
-            for z, w, d in (
-                (-0.345, 0.0160, -0.006),
-                (-0.42, 0.0135, -0.004),
-                (-0.485, 0.0120, 0.000),
-            )
-        ]
-    )
-    box_ = loft(
-        [
-            [Vector((x * w, y, z)) for x, y in ((-1, -0.004), (-1, d), (1, d), (1, -0.004))]
-            for z, w, d in ((-0.482, 0.012, 0.018), (-0.53, 0.0115, 0.026), (-0.565, 0.009, 0.030))
-        ]
-    )
-    scroll = move(
-        lathe(
-            [
-                (0, 0.019),
-                (0.009, 0.017),
-                (0.013, 0.010),
-                (0.016, 0.0),
-                (0.013, -0.010),
-                (0.009, -0.017),
-                (0, -0.019),
-            ],
-            16,
-            "X",
-        ),
-        (0, 0.020, -0.578),
-    )
-    mesh(
-        owner,
-        "Wood",
-        grown(join(loft(ribs), plate(0.0, -1.0), plate(0.030, 1.0), neck, box_, scroll)),
-        45.0,
-    )
-    board = loft(
-        [
-            [
-                Vector((x * w, y - 0.006 * (1 - x * x), z))
-                for x, y in (
-                    (-1, -0.022),
-                    (-0.5, -0.022),
-                    (0, -0.022),
-                    (0.5, -0.022),
-                    (1, -0.022),
-                    (1, -0.015),
-                    (-1, -0.015),
-                )
-            ]
-            for z, w in ((-0.215, 0.021), (-0.35, 0.016), (-0.485, 0.012))
-        ]
-    )
-    tail = loft(
-        [
-            [Vector((x * w, -0.026 - 0.003 * (1 - x * x), z)) for x in (-1, 0, 1)]
-            + [Vector((x * w, -0.021, z)) for x in (1, -1)]
-            for z, w in ((-0.012, 0.010), (-0.115, 0.021))
-        ]
-    )
-    rest = [
-        move(
-            lathe(
-                [(0.0, 0.004), (0.026, 0.004), (0.031, 0.0), (0.026, -0.004), (0.0, -0.004)],
-                18,
-                "Y",
-            ),
-            (0.055, -0.022, -0.030),
-        )
-    ] * chinned
-    pegs = [
-        tube(
-            [
-                (-0.030, 0.008 + 0.004 * i, -0.496 - 0.016 * i),
-                (0.030, 0.008 + 0.004 * i, -0.496 - 0.016 * i),
-            ],
-            0.0032,
-            6,
-        )
-        for i in range(4)
-    ]
-    holes = [
-        tube(
-            spline(
-                [
-                    (side * 0.028, -0.0135, -0.165),
-                    (side * 0.040, -0.0125, -0.180),
-                    (side * 0.036, -0.0135, -0.200),
-                    (side * 0.046, -0.0115, -0.222),
-                ],
-                4,
-            ),
-            0.0024,
-            6,
-        )
-        for side in (-1, 1)
-    ]
-    mesh(owner, "Iron", grown(join(board, tail, *rest, *pegs, *holes)), 50.0)
-    bridge = slab(-0.020, 0.020, -0.040, -0.016, -0.192, -0.188, 0.001)
-    strings = [
-        tube(
-            [(x, -0.028, -0.112), (x * 1.05, -0.041, -0.190), (x * 0.55, -0.0285, -0.482)],
-            0.0007,
-            4,
-        )
-        for x in (-0.0165, -0.0055, 0.0055, 0.0165)
-    ]
-    mesh(owner, "Bright", join(grown(join(*strings)), *metal), 60.0)
-    mesh(owner, "Tread", grown(bridge), 40.0)
-    return owner
-
-
-def violin(at):
-    return strung(part("violin", at))
-
-
-def cello(at):
-    """The violin's shape grown, its ribs the deeper, stood on its spike."""
-    owner = part("cello", at)
-    way = (
-        Matrix.Translation((0.0, 0.0, 0.20))
-        @ Matrix.Rotation(math.pi, 4, "Y")
-        @ Matrix.Diagonal((2.0, 3.0, 2.0, 1.0))
-    )
-    spike = tube([(0.0, 0.045, 0.0), (0.0, 0.045, 0.22)], 0.005, 8)
-    return strung(owner, 0, lambda bm: move(bm, matrix=way), [spike])
-
-
-def violin_bow(at):
-    owner = part("violin_bow", at)
-    stick = tube(
-        spline(
-            [
-                (0, 0.012, 0.03),
-                (0, 0.010, -0.10),
-                (0, 0.004, -0.38),
-                (0, 0.010, -0.66),
-                (0, 0.016, -0.70),
-            ],
-            6,
-        ),
-        0.0042,
-        7,
-    )
-    mesh(owner, "Wood", join(stick, box((0.010, 0.026, 0.016), (0, 0.002, -0.695), 0.002)), 45.0)
-    mesh(owner, "Iron", box((0.012, 0.022, 0.050), (0, 0.000, -0.015), 0.003), 40.0)
-    mesh(owner, "Linen", slab(-0.005, 0.005, -0.0135, -0.0125, -0.69, -0.03, 0.0002), 60.0)
-    return owner
-
-
 def clock_1140(at):
     owner = part("clock_1140", at)
     brass, dial, marks = clock_face((0.0, -0.012, 0.0), 0.165, (11, 40))
@@ -405,6 +219,23 @@ def clock_1140(at):
     mesh(owner, "White", dial, 35.0)
     mesh(owner, "Iron", marks, 35.0)
     return owner
+
+
+def of_the_wheelhouse(name, at, pieces):
+    owner = part(name, at)
+    for paint, sharp in (("Wood", 40.0), ("Brass", 42.0), ("Iron", 42.0), ("White", 35.0)):
+        made = [bm for piece in pieces for bm in piece.get(paint, ())]
+        if made:
+            mesh(owner, paint, join(*made), sharp)
+    return owner
+
+
+def helm_stand(at):
+    return of_the_wheelhouse("helm_stand", at, (wheelhouse.telemotor(), wheelhouse.binnacle(-0.52)))
+
+
+def helm_wheel(at):
+    return of_the_wheelhouse("helm_wheel", at, (wheelhouse.wheel(Vector((0.0, 0.0, 0.0))),))
 
 
 def boat_lantern(at):
@@ -540,36 +371,60 @@ def claret(at):
     return owner
 
 
-def petal(draw, long, wide, rises, turn, fringe=9):
-    """One of a carnation's: a narrow claw that opens to a ruffled edge, cut in teeth. Both its sides."""
-    rows, columns = 6, 2 * fringe
-    ruffle, phase = draw.uniform(1.6, 2.6), draw.uniform(0.0, 6.28)
-    deep, curls = draw.uniform(0.0016, 0.0030), draw.uniform(0.2, 0.7)
+# How far along a carnation's petal its rows lie; from the fourth on it is its pale rim.
+PETAL_ROWS, PETAL_RIM = (0.0, 0.18, 0.36, 0.54, 0.70, 0.84, 0.94, 1.0), 3
+
+
+def petal(draw, long, wide, rises, turn, limp=0.0, teeth=10):
+    """One of a carnation's: a narrow claw that opens to a ruffled fan, its edge cut in teeth.
+
+    Both its sides, as its throat and its rim. `limp`, 0 to 1, is how far water has taken it down.
+    """
+    columns = 2 * teeth
+    waves, phase = draw.uniform(1.5, 2.6), draw.uniform(0.0, 6.28)
+    deep = draw.uniform(0.0024, 0.0044) * (1.0 - 0.45 * limp)
+    curls = draw.uniform(0.5, 1.5)
+    hangs = limp * draw.uniform(0.9, 2.3)
+    narrows = 1.0 - 0.42 * limp * draw.uniform(0.5, 1.0)
+    cuts = [draw.uniform(0.55, 1.25) for _ in range(columns + 1)]
     around = Matrix.Rotation(turn, 3, "Z")
     above = around @ Vector((0.0, math.sin(rises), math.cos(rises)))
-    sides = []
-    for way, under in ((1.0, 0.0), (-1.0, 0.00022)):
-        bm = bmesh.new()
-        grid = []
-        for row in range(rows + 1):
-            share = row / rows
-            line = []
-            for column in range(columns + 1):
-                across = column / columns * 2.0 - 1.0
-                tooth = (0.048 if column % 2 else 0.0) + 0.03 * math.sin(column * 2.1 + phase)
-                reach = long * share * (1.0 - share * (0.14 * across**2 + tooth))
-                half = wide * (0.10 + 0.90 * share**0.8)
-                lifts = rises + curls * (0.35 - share) * share
-                wave = deep * share**2 * math.sin(across * math.pi * ruffle + phase) - under
-                out = reach * math.cos(lifts) - wave * math.sin(lifts)
-                up = reach * math.sin(lifts) + wave * math.cos(lifts)
-                line.append(bm.verts.new(around @ Vector((across * half, -out, up))))
-            grid.append(line)
-        for low, high in zip(grid, grid[1:]):
-            for corners in zip(low, low[1:], high[1:], high):
-                bm.faces.new(corners)
-        sides.append(faced(bm, lambda _, way=way: above * way))
-    return join(*sides)
+    lines, at, tilt = [], Vector((0.0, 0.0)), rises
+    for row, share in enumerate(PETAL_ROWS):
+        if row:
+            step = long * (share - PETAL_ROWS[row - 1])
+            tilt = rises + curls * (0.30 - share) * share * 1.6 - hangs * share**1.4
+            at = at + Vector((math.cos(tilt), math.sin(tilt))) * step
+        line = []
+        for column in range(columns + 1):
+            across = column / columns * 2.0 - 1.0
+            half = wide * narrows * (0.10 + 0.90 * share**1.05)
+            # A fan's edge is round, and only its last rows are cut.
+            short = long * share * 0.26 * across**2
+            if row >= len(PETAL_ROWS) - 2:
+                cut = 0.058 if row == len(PETAL_ROWS) - 1 else 0.012
+                short += long * cut * cuts[column] * (column % 2)
+            wave = deep * share**1.7 * math.sin(across * math.pi * waves + phase)
+            wave += 0.30 * deep * share**4 * math.sin(across * math.pi * 5.6 + 2.0 * phase)
+            out = at.x - short * math.cos(tilt) - wave * math.sin(tilt)
+            up = at.y - short * math.sin(tilt) + wave * math.cos(tilt)
+            line.append(Vector((across * half, -out, up)))
+        lines.append(line)
+    made = []
+    for rows in (range(PETAL_RIM + 1), range(PETAL_RIM, len(PETAL_ROWS))):
+        sides = []
+        for way, under in ((1.0, 0.0), (-1.0, 0.00022)):
+            bm = bmesh.new()
+            grid = [
+                [bm.verts.new(around @ (place - Vector((0.0, 0.0, under)))) for place in lines[row]]
+                for row in rows
+            ]
+            for low, high in itertools.pairwise(grid):
+                for corners in zip(low, low[1:], high[1:], high, strict=False):
+                    bm.faces.new(corners)
+            sides.append(faced(bm, lambda _, way=way: above * way))
+        made.append(join(*sides))
+    return made
 
 
 def rounded(made, heart, share):
@@ -584,52 +439,130 @@ def rounded(made, heart, share):
     )
 
 
-def white_flower(at):
-    owner = part("white_flower", at)
-    draw = random.Random(1912)
-    bloom = []
+def carnation(owner, seed, rows, limp=0.0, lost=0.0, cut=False):
+    """A bloom over the cup it grows from, its stem through a buttonhole, looking up at whoever is by.
+
+    `cut`: no more of its stem and leaves than what a coat it is put away in would show.
+    """
+    draw = random.Random(seed)
+    throats, rims = [], []
     # From the outermost row in: fewer, shorter, more upright, till they crowd its heart.
-    for count, long, wide, rises in (
-        (10, 0.0270, 0.0125, 0.10),
-        (10, 0.0260, 0.0125, 0.34),
-        (10, 0.0245, 0.0120, 0.58),
-        (9, 0.0230, 0.0110, 0.82),
-        (8, 0.0215, 0.0100, 1.04),
-        (7, 0.0200, 0.0090, 1.24),
-        (5, 0.0185, 0.0075, 1.42),
-    ):
+    for count, long, wide, rises in rows:
         first = draw.uniform(0.0, 6.28)
         for index in range(count):
-            turn = first + 2.0 * math.pi * (index + draw.uniform(-0.2, 0.2)) / count
-            grown = draw.uniform(0.90, 1.08)
-            bloom.append(
-                petal(draw, long * grown, wide * grown, rises + draw.uniform(-0.09, 0.09), turn)
-            )
+            turn = first + 2.0 * math.pi * (index + draw.uniform(-0.22, 0.22)) / count
+            grown, lifts = draw.uniform(0.88, 1.08), draw.uniform(-0.12, 0.12)
+            if draw.random() < lost:
+                continue
+            throat, rim = petal(draw, long * grown, wide * grown, rises + lifts, turn, limp)
+            throats.append(throat)
+            rims.append(rim)
     # So full that no gap between its petals is seen to the bottom of.
-    heart = [(0.0, -0.002), (0.0070, 0.001), (0.0112, 0.0052), (0.0100, 0.0104), (0.0, 0.0140)]
-    bloom.append(lathe(heart, 16))
-    # It looks up at whoever it is worn before, over the cup it grows from.
-    looks = Matrix.Translation((0.0, -0.013, 0.019)) @ Matrix.Rotation(math.radians(52.0), 4, "X")
-    flower = move(join(*bloom), matrix=looks)
-    cup = [(0.0, -0.021), (0.0030, -0.020), (0.0046, -0.012), (0.0052, -0.002), (0.0070, 0.003)]
-    cup = move(lathe(cup, 14), matrix=looks)
+    heart = [(0.0, -0.003), (0.0046, -0.001), (0.0060, 0.0016), (0.0044, 0.0040), (0.0, 0.0050)]
+    throats.append(lathe(heart, 16))
+    looks = Matrix.Translation((0.0, -0.015, 0.021)) @ Matrix.Rotation(math.radians(50.0), 4, "X")
+    # Its cup: a tube that splits into five points, two scales about its foot.
+    cup = lathe(
+        [(0.0, -0.0225), (0.0026, -0.0222), (0.0041, -0.0195), (0.0047, -0.012), (0.0053, -0.003)],
+        20,
+    )
+    points = [
+        move(
+            loft(
+                [
+                    [
+                        (-0.0030, 0.0, 0.0),
+                        (0.0030, 0.0, 0.0),
+                        (0.0030, 0.0006, 0.0),
+                        (-0.0030, 0.0006, 0.0),
+                    ],
+                    [
+                        (-0.0019, -0.0014, 0.0045),
+                        (0.0019, -0.0014, 0.0045),
+                        (0.0019, -0.0008, 0.0045),
+                        (-0.0019, -0.0008, 0.0045),
+                    ],
+                    [
+                        (-0.0002, -0.0036, 0.0082),
+                        (0.0002, -0.0036, 0.0082),
+                        (0.0002, -0.0033, 0.0082),
+                        (-0.0002, -0.0033, 0.0082),
+                    ],
+                ]
+            ),
+            matrix=Matrix.Rotation(2.0 * math.pi * k / 5.0, 4, "Z")
+            @ Matrix.Translation((0.0, -0.0050, -0.0035)),
+        )
+        for k in range(5)
+    ]
+    scales = lathe([(0.0030, -0.0235), (0.0050, -0.0205), (0.0054, -0.0170), (0.0044, -0.0160)], 16)
     stem = [
-        (0.0, -0.0010, 0.004),
-        (0.0, 0.001, -0.012),
+        (0.0, -0.0005, 0.0065),
+        (0.0, 0.0015, -0.012),
         (0.0015, 0.002, -0.040),
         (0.004, 0.0, -0.070),
     ]
     leaves = [
         swept(
-            [(0.0005, 0.001, -0.010), (way * 0.010, -0.006, 0.000), (way * 0.021, -0.009, -0.004)],
-            [0.0010, 0.0016, 0.0002],
+            spline(
+                [
+                    (0.0005, 0.001, -0.016),
+                    (way * 0.006, -0.004, -0.007),
+                    (way * 0.014, -0.010, -0.001),
+                    (way * 0.024, -0.012, -0.006 - 0.010 * limp),
+                ],
+                3,
+            ),
+            [0.0008, 0.0012, 0.0015, 0.0016, 0.0016, 0.0015, 0.0013, 0.0010, 0.0006, 0.0002],
             6,
         )
         for way in (-1.0, 1.0)
     ]
-    rounded(mesh(owner, "Linen", flower, 180.0), looks @ Vector((0.0, 0.0, -0.006)), 0.6)
-    mesh(owner, "Baize", join(cup, tube(spline(stem, 4), 0.0013, 8), *leaves), 60.0)
+    if cut:
+        stem, leaves = stem[:2], []
+    middle = looks @ Vector((0.0, 0.0, -0.004))
+    rounded(mesh(owner, "Linen", move(join(*rims), matrix=looks), 180.0), middle, 0.28)
+    rounded(mesh(owner, "Canvas", move(join(*throats), matrix=looks), 180.0), middle, 0.28)
+    green = join(
+        move(join(cup, scales, *points), matrix=looks), tube(spline(stem, 5), 0.0015, 10), *leaves
+    )
+    mesh(owner, "Baize", green, 50.0)
+
+
+def white_flower(at):
+    owner = part("white_flower", at)
+    rows = (
+        (7, 0.0246, 0.0172, 0.02),
+        (7, 0.0236, 0.0170, 0.30),
+        (6, 0.0218, 0.0160, 0.60),
+        (6, 0.0196, 0.0140, 0.90),
+        (5, 0.0176, 0.0116, 1.16),
+        (4, 0.0160, 0.0092, 1.36),
+        (3, 0.0146, 0.0070, 1.52),
+    )
+    carnation(owner, 1912, rows)
     return owner
+
+
+def spent_flower(at, name="spent_flower", cut=False):
+    """The same after an hour in the sea: petals gone from it, the others limp and stuck together."""
+    owner = part(name, at)
+    rows = (
+        (6, 0.0240, 0.0158, -0.24),
+        (6, 0.0230, 0.0156, 0.14),
+        (6, 0.0212, 0.0146, 0.50),
+        (5, 0.0190, 0.0128, 0.86),
+        (5, 0.0172, 0.0106, 1.14),
+        (4, 0.0154, 0.0084, 1.36),
+        (3, 0.0140, 0.0064, 1.52),
+    )
+    carnation(owner, 1913, rows, limp=0.5, lost=0.16, cut=cut)
+    return owner
+
+
+def tucked_flower(at):
+    """The spent one put away in his coat, under a lifebelt: its bloom looks out, its stem does not."""
+    return spent_flower(at, "tucked_flower", cut=True)
 
 
 def suitcase(at):
@@ -1169,7 +1102,7 @@ def lifeboat(at, name="lifeboat", hung=False, oars=True):
         ropes += lines
     for finished, pieces, sharp in (
         ("White", [planked(-1.0), planked(1.0), *lining], 40.0),
-        ("Wood", wood, 40.0),
+        ("Oak", wood, 40.0),
         ("Tread", boards, 40.0),
         ("Hemp", ropes, 55.0),
         ("Iron", irons, 40.0),
@@ -1247,9 +1180,9 @@ places = (
     (nest_bell, (0.0, -1.12, 2.42)),
     (bell_rope, (0.0, -1.12, 2.42)),
     (coal_shovel, (2.0, 0.0, 1.2)),
-    (violin, (2.6, 0.0, 1.2)),
-    (violin_bow, (3.0, 0.0, 1.2)),
-    (cello, (3.4, 0.0, 0.0)),
+    (film_fiddle.violin, (2.6, 0.0, 1.2)),
+    (film_fiddle.violin_bow, (3.0, 0.0, 1.2)),
+    (film_fiddle.cello, (3.4, 0.0, 0.0)),
     (lifeboat, (0.0, 8.0, 0.0)),
     (lambda at: lifeboat(at, "lowered_boat", hung=True), (0.0, 16.0, 0.0)),
     (lambda at: lifeboat(at, "rowed_boat", oars=False), (0.0, 24.0, 0.0)),
@@ -1260,9 +1193,15 @@ places = (
     (bowler, (2.6, 1.0, 1.0)),
     (clock_1140, (4.6, 0.0, 1.8)),
     (suitcase, (3.8, 0.0, 1.0)),
+    (film_telegraph.order_telegraph, (3.0, -3.0, 0.0)),
+    (film_telegraph.order_lever, (3.0, -3.0, film_telegraph.AXLE)),
+    (helm_stand, (5.0, -3.0, 0.0)),
+    (helm_wheel, Vector((5.0, -3.0, 0.0)) + wheelhouse.HUB),
     (boat_lantern, (5.2, 0.0, 1.0)),
     (claret, (5.6, 0.0, 1.0)),
     (white_flower, (5.9, 0.0, 1.0)),
+    (spent_flower, (5.9, 0.4, 1.0)),
+    (tucked_flower, (5.9, 0.8, 1.0)),
     (torn_seam, (6.0, 0.0, 1.5)),
     (open_furnace, (8.5, 0.0, 1.5)),
     (furnace_embers, (8.5, 0.0, 3.5)),
@@ -1272,9 +1211,12 @@ places = (
     *((ice_shard(index), (2.0 * index, 90.0, 1.0)) for index in range(4)),
     (lambda at: film_tear.torn_end("torn_fore", at, 1.0, 41), (-60.0, 0.0, 0.0)),
     (lambda at: film_tear.torn_end("torn_aft", at, -1.0, 97), (-90.0, 0.0, 0.0)),
+    (lambda at: film_tear.wreckage("wreck_fore", at, 1.0, 5), (-120.0, 0.0, 0.0)),
+    (lambda at: film_tear.wreckage("wreck_aft", at, -1.0, 19), (-150.0, 0.0, 0.0)),
     (lambda at: film_tear.broken_board("broken_board", at, 1.9, 7), (7.0, 0.0, 1.0)),
     (lambda at: film_tear.broken_board("broken_board_short", at, 0.9, 11), (7.0, 0.0, 1.4)),
     (lambda at: film_tear.torn_leaf("torn_leaf", at, 23), (7.0, 0.0, 2.0)),
+    (film_tear.deadwood, (-180.0, 0.0, 0.0)),
 )
 for make, place in places:
     make(place)

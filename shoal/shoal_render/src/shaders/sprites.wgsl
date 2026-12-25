@@ -4,6 +4,8 @@
 
 #import rooms
 
+#import screen
+
 #import shadow_map
 
 struct SpriteU {
@@ -302,12 +304,30 @@ fn froth_color(i: VsOut, tex: vec4<f32>, a: f32) -> vec4<f32> {
     return vec4<f32>(shown, 1.0) * (a * smoothstep(0.5, 1.7, i.view_z));
 }
 
+// How far before what stands behind it a card thins, of its width, and at most in metres.
+const THINS: vec2<f32> = vec2<f32>(0.22, 0.7);
+
+// Smoke and dust are deep, their cards flat: one that ran into a wall would be cut along it.
+fn thinned(i: VsOut, s: SpriteU) -> f32 {
+    if (s.kind.x != 0u || s.kind.z != 0u || capturing()) { return 1.0; }
+    let behind = ss_depth(vec2<i32>(i.clip.xy));
+    if (behind <= 0.0) { return 1.0; }
+    let gap = ss_view_depth(behind) - i.view_z;
+    return smoothstep(0.0, min(THINS.x * s.at_size.w, THINS.y), gap);
+}
+
+// A card turned to the eye stands for a ball: with the light from its side, half of that is lit.
+fn on_ball(facing: f32) -> f32 {
+    let off = acos(clamp(facing, -1.0, 1.0));
+    return (sin(off) + (PI - off) * facing) / PI;
+}
+
 fn sprite_color(i: VsOut) -> vec4<f32> {
     let s = sprites[i.index];
     let dx = dpdx(i.uv);
     let dy = dpdy(i.uv);
     let tex = picture(s.kind.w, i.uv, dx, dy);
-    let a = clamp(tex.a * s.colour.a, 0.0, 1.0);
+    let a = clamp(tex.a * s.colour.a, 0.0, 1.0) * thinned(i, s);
     if (a < 1.0 / 512.0) { discard; }
     if (s.kind.z == 1u) { return water_color(i, tex, a, max(length(dx), length(dy))); }
     if (s.kind.z == 2u) { return froth_color(i, tex, a); }
@@ -317,7 +337,10 @@ fn sprite_color(i: VsOut) -> vec4<f32> {
     let l = normalize(g.sun_dir.xyz);
 
     let nl = dot(n, l);
-    let sunlit = max(nl, 0.0) + THROUGH * max(-nl, 0.0);
+    let flat_lit = max(nl, 0.0) + THROUGH * max(-nl, 0.0);
+    // By a film's key alone: as a ball, a match's coal smoke goes tan in the sun.
+    let as_ball = g.clock.w > 0.5 && s.kind.x != 2u;
+    let sunlit = select(flat_lit, on_ball(nl) + THROUGH * on_ball(-nl), as_ball);
     var col = albedo / PI * g.sun_color.rgb * sunlit * sun_shadow(i.world, n, i.view_z);
     let off = (i.uv - s.tile.xy) / s.tile.zw * 2.0 - 1.0;
     let lamps = mix(i.lamps, i.middle, saturate((1.0 - off.x * off.x) * (1.0 - off.y * off.y)));

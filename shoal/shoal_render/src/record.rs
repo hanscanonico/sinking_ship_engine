@@ -75,6 +75,15 @@ pub(crate) struct PassTargets<'a> {
     pub shut: bool,
 }
 
+/// Of a picture's height, how far under its bars a lens's blur and a shutter's still reach.
+const BARS_CLEAR: f32 = 0.05;
+
+/// The rows at either end of a picture so many `high` that nothing of it is seen of.
+fn under_bars(barred: f32, high: u32) -> u32 {
+    let share = (barred - BARS_CLEAR).clamp(0.0, 0.4);
+    (share * high as f32) as u32
+}
+
 impl PassTargets<'_> {
     fn keep_to_part(&self, pass: &mut wgpu::RenderPass) {
         if let Some((w, h)) = self.part {
@@ -132,7 +141,8 @@ impl Plan {
             costs: Vec::new(),
         };
         // Costs in ~0.05 µs (software adapter): buffers 9, material 4, draw 2/3/9, multi 1.
-        let skin = prep.skin.len() as u32;
+        let seen = |pass: usize| prep.skin.iter().filter(|b| b.is_seen(pass)).count() as u32;
+        let skin = seen(0);
         let costs = |batches: &[crate::Batch], draw: u32, binds_material: bool| -> Vec<u32> {
             let draw = if multi_draw { 1 } else { draw };
             let mut last: Option<&crate::Batch> = None;
@@ -149,16 +159,17 @@ impl Plan {
         };
         plan.push(Pass::Clusters, [2]);
         if t.faces > 0 {
-            let faces = prep.faces[..t.faces].iter();
+            let faces = prep.faces[..t.faces].iter().enumerate();
+            let people = |k: usize| prep.people.get(k).map_or(0, |all| 11 * all.len() as u32);
             plan.push(
                 Pass::Faces,
-                faces.map(|f| 8 + costs(f, 2, false).iter().sum::<u32>()),
+                faces.map(|(k, f)| 8 + people(k) + costs(f, 2, false).iter().sum::<u32>()),
             );
         }
         for (c, batches) in prep.shadow.iter().enumerate().take(t.cascades) {
             plan.push(
                 Pass::Cascade(c),
-                costs(batches, 2, false).into_iter().chain([2 + 11 * skin]),
+                (costs(batches, 2, false).into_iter()).chain([2 + 11 * seen(1 + c)]),
             );
         }
         plan.push(
@@ -455,7 +466,7 @@ impl Renderer {
         let mut bound = Bound::default();
         for k in steps {
             let job = &faces[k];
-            let (x, y, size) = lights::face_rect(job.slot, job.face);
+            let (x, y, size) = self.lights_gpu.tiles.rect(job.slot, job.face);
             pass.set_viewport(x as f32, y as f32, size as f32, size as f32, 0.0, 1.0);
             pass.set_scissor_rect(x, y, size, size);
             pass.set_pipeline(&self.pipelines.tile_clear);
@@ -466,6 +477,25 @@ impl Renderer {
             let batches = &prep.faces[k];
             commands += self.draw_batches(&mut pass, &mut bound, batches, false);
             stats.draw_calls += batches.len() as u32;
+            let people = prep.people.get(k).filter(|all| !all.is_empty());
+            let Some(people) = people else {
+                continue;
+            };
+            pass.set_pipeline(&self.skin.lamp_shadow);
+            pass.set_bind_group(1, &self.skin.palette_group, &[]);
+            for one in people {
+                let Some(m) = self.skin.mesh(one.mesh) else {
+                    continue;
+                };
+                bound.mesh(&mut pass, m);
+                pass.draw_indexed(
+                    m.first_index..m.first_index + m.index_count,
+                    0,
+                    one.instance..one.instance + 1,
+                );
+                stats.draw_calls += 1;
+                commands += 1;
+            }
         }
         commands
     }
@@ -509,7 +539,7 @@ impl Renderer {
             pass.set_pipeline(&self.skin.shadow);
             pass.set_bind_group(0, &self.shadow.bind_groups[c], &[]);
             pass.set_bind_group(1, &self.skin.palette_group, &[]);
-            for b in &prep.skin {
+            for b in prep.skin.iter().filter(|b| b.is_seen(1 + c)) {
                 let casts = self.material_gpu(b.material).casts_shadow;
                 let Some(m) = self.skin.mesh(b.mesh).filter(|_| casts) else {
                     continue;
@@ -596,13 +626,14 @@ impl Renderer {
         stats.draw_calls += mine.len() as u32;
         laps.lap(&mut pass, "depth prepass: items");
         if steps.end > batches.len() && !prep.skin.is_empty() {
-            pass.set_pipeline(&self.skin.depth);
+            pass.set_pipeline(self.skin.depth.of(false));
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
             pass.set_bind_group(2, &self.skin.palette_group, &[]);
-            for b in &prep.skin {
+            for b in prep.skin.iter().filter(|b| b.is_seen(0)) {
                 let Some(m) = self.skin.mesh(b.mesh) else {
                     continue;
                 };
+                pass.set_pipeline(self.skin.depth.of(self.fringes(b)));
                 pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -678,13 +709,14 @@ impl Renderer {
             return commands;
         }
         if !prep.skin.is_empty() {
-            pass.set_pipeline(&self.skin.pbr);
+            pass.set_pipeline(self.skin.pbr.of(false));
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
             pass.set_bind_group(2, &self.skin.palette_group, &[]);
-            for b in &prep.skin {
+            for b in prep.skin.iter().filter(|b| b.is_seen(0)) {
                 let Some(m) = self.skin.mesh(b.mesh) else {
                     continue;
                 };
+                pass.set_pipeline(self.skin.pbr.of(self.fringes(b)));
                 pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -759,7 +791,7 @@ impl Renderer {
         self.material_gpu(b.material).desc.shading.fringed()
     }
 
-    /// Hair's edges (ADR 0447), before what is see-through is laid over them.
+    /// Hair's edges (ADR 0447), before what is see-through is laid over them, but for a film's water.
     fn record_fringe(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
@@ -770,7 +802,8 @@ impl Renderer {
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
         pass.set_bind_group(2, &self.skin.palette_group, &[]);
         let mut commands = 0;
-        for b in prep.skin.iter().filter(|b| self.fringes(b)) {
+        let seen = prep.skin.iter().filter(|b| b.is_seen(0));
+        for b in seen.filter(|b| self.fringes(b)) {
             let Some(m) = self.skin.mesh(b.mesh) else {
                 continue;
             };
@@ -809,7 +842,7 @@ impl Renderer {
         let reactive = t
             .clear
             .expect("the transparent pass is drawn with its reactive mask");
-        enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("clear"),
             color_attachments: &[
                 Some(wgpu::RenderPassColorAttachment {
@@ -853,7 +886,12 @@ impl Renderer {
             }),
             timestamp_writes: self.timer.render("clear"),
             ..Default::default()
-        })
+        });
+        // No mirror looks for what is see-through: where bars lie over it, it is not drawn.
+        let (wide, high) = self.scene;
+        let from = under_bars(self.barred, high);
+        pass.set_scissor_rect(0, from, wide, high - 2 * from);
+        pass
     }
 
     /// ADR 0028: tested against the prepass and the sea; her water's depth is laid for the sprites.
@@ -876,15 +914,18 @@ impl Renderer {
             steps.start.saturating_sub(1).min(batches.len()),
             steps.end.saturating_sub(1).min(batches.len()),
         );
-        // Mist hangs over water and through it: the sprites are not tested against its faces.
+        let last = steps.end > batches.len() + 1;
         let front = (self.targets.front_depth_view.as_ref())
-            .filter(|_| (first || from < to) && self.simulated(prep).next().is_some());
+            .filter(|_| self.simulated(prep).next().is_some());
+        // Simulated water hides what is behind it: laid first, hair's edges before it were gone.
+        let fringed_last = last && prep.fringed && front.is_some();
+        let tested = front.filter(|_| first || from < to || fringed_last);
         if let (true, Some(front)) = (first, front) {
             crate::targets::copy_whole(enc, t.depth, front);
         }
-        let mut pass = self.begin_clear(enc, t, front.unwrap_or(t.depth), first);
+        let mut pass = self.begin_clear(enc, t, tested.unwrap_or(t.depth), first);
         let mut laps = self.timer.laps(&mut pass);
-        if first && prep.fringed {
+        if first && prep.fringed && front.is_none() {
             commands += self.record_fringe(&mut pass, prep, stats);
             laps.lap(&mut pass, "clear: hair");
         }
@@ -902,8 +943,13 @@ impl Renderer {
             self.count_drawn(mine, stats);
             laps.lap(&mut pass, "clear: items");
         }
-        if steps.end > batches.len() + 1 && t.sprites {
-            if front.is_some() {
+        if fringed_last {
+            commands += self.record_fringe(&mut pass, prep, stats);
+            laps.lap(&mut pass, "clear: hair");
+        }
+        if last && t.sprites {
+            // Mist hangs over water and through it: the sprites are not tested against its faces.
+            if tested.is_some() {
                 drop(pass);
                 pass = self.begin_clear(enc, t, t.depth, false);
                 laps = self.timer.laps(&mut pass);
@@ -935,6 +981,12 @@ mod tests {
             runs.iter().all(|r| !r.is_empty()),
             "no run is empty: {runs:?}"
         );
+    }
+
+    #[test]
+    fn under_bars_nothing_is_drawn_but_what_a_blur_reaches() {
+        let rows = [0.0, BARS_CLEAR, 0.1285, 0.9].map(|barred| under_bars(barred, 1000));
+        assert_eq!(rows, [0, 0, 78, 400]);
     }
 
     #[test]
@@ -993,6 +1045,7 @@ mod tests {
             shadow: (0..4).map(|_| (0..main).map(batch).collect()).collect(),
             faces: Vec::new(),
             skin: Vec::new(),
+            people: Vec::new(),
             clear: (0..clear).map(batch).collect(),
             refracts: false,
             fringed: false,

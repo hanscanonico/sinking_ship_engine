@@ -507,6 +507,7 @@ fn plain(finish: Finish) -> ([f32; 3], f32, f32, [f32; 3]) {
         Finish::AmberGlass => ([0.42, 0.17, 0.03], 0.0, 0.2, NONE),
         Finish::SeaGlass => ([0.05, 0.19, 0.22], 0.0, 0.2, NONE),
         Finish::RoseSilk => ([0.71, 0.32, 0.25], 0.0, 0.75, NONE),
+        Finish::Varnish => ([0.3, 0.1, 0.03], 0.0, 0.32, NONE),
     }
 }
 
@@ -691,7 +692,7 @@ pub fn finish_wear(finish: Finish) -> Option<FinishWear> {
         Finish::Glow | Finish::Fire | Finish::Mirror | Finish::Clear | Finish::Milk => None,
         Finish::PaleGlass | Finish::AmberGlass | Finish::SeaGlass => None,
         Finish::Letters | Finish::RedLetters | Finish::Ice | Finish::Silver => None,
-        Finish::Painting | Finish::Tapestry | Finish::RoseSilk => None,
+        Finish::Painting | Finish::Tapestry | Finish::RoseSilk | Finish::Varnish => None,
     }
 }
 
@@ -1056,7 +1057,7 @@ pub(crate) mod tests {
         let none = [
             Glass, Shard, Dark, Daylight, Lamplit, Curtained, Blind, DeckLamp, Glow, Fire, Mirror,
             Milk, Letters, RedLetters, Ice, Painting, Silver, Clear, PaleGlass, AmberGlass,
-            SeaGlass, Tapestry, RoseSilk,
+            SeaGlass, Tapestry, RoseSilk, Varnish,
         ];
         let soft = [
             Canvas, Linen, Baize, Upholstery, Leather, Serge, Tarpaulin, Damask, Coal, Opal,

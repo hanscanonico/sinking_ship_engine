@@ -2044,12 +2044,11 @@ impl People {
     }
 
     /// Where each of these would have its eyes.
-    pub fn eyes_of(&self, acted: &[Acted], camera: &Camera) -> Vec<Vec3> {
-        let set = self.extras_set(camera);
-        self.extras.eyes(acted, &set)
+    pub fn eyes_of(&self, acted: &[Acted]) -> Vec<Vec3> {
+        self.extras.eyes(acted, &self.extras_set())
     }
 
-    fn extras_set(&self, camera: &Camera) -> extras::Set<'_> {
+    fn extras_set(&self) -> extras::Set<'_> {
         extras::Set {
             figures: &self.crowd.figures,
             bones: &self.crowd.bones,
@@ -2057,15 +2056,13 @@ impl People {
             soles: &self.crowd.soles,
             floors: self.surfaces.as_ref().map(|on| (on, &self.stairs)),
             step: self.rules.step_height,
-            eye: camera.position,
-            tan: (camera.fov_y * 0.5).tan(),
         }
     }
 
     /// Before `draw_seen`: who of them the frame shows.
-    pub fn act(&mut self, r: &Renderer, acted: &[Acted], now: &Seen, camera: &Camera) {
+    pub fn act(&mut self, r: &Renderer, acted: &[Acted], now: &Seen) {
         let mut extras = std::mem::take(&mut self.extras);
-        let set = self.extras_set(camera);
+        let set = self.extras_set();
         let pose = now.pose.of_piece(0);
         let back = self.ship.inverse();
         let indoors = self.indoors.as_ref();
@@ -2198,6 +2195,7 @@ fn on_ring(ring: &HeldRing) -> [Vec<Reach>; 2] {
             share: 1.0,
             ways: Some([ahead - (out * 0.3), -out]),
             shape: Some("Hang".into()),
+            elbow: None,
         }]
     })
 }
@@ -2256,6 +2254,7 @@ fn climbs_by(now: &Seen, surfaces: &Surfaces, stand: &Stand) -> Option<Climbs> {
             share: short * ((at.y - stand.feet.y - LETS_GO) / 0.2).clamp(0.0, 1.0),
             ways: Some([turn(fingers), turn(palm)]),
             shape: ladder.map(|_| "Hang".to_owned()),
+            elbow: None,
         }
     });
     Some(Climbs {
@@ -2903,6 +2902,8 @@ pub(crate) fn turn_at(skeleton: &Skeleton, pose: &mut [Trs], node: usize, by: Qu
 /// `FigureLook::skin`'s six: a man's young, grown and old, then a woman's.
 struct Skins {
     by_set: HashMap<String, shoal_render::TextureHandle>,
+    /// How what the film's people wear is folded (tools/figures/film_folds.py).
+    folds: Option<shoal_render::TextureHandle>,
 }
 
 impl Skins {
@@ -2932,7 +2933,17 @@ impl Skins {
                     HashMap::new()
                 }
             };
-        Skins { by_set }
+        let folds = ImageSource::new(textures.join("garment_folds/folds.png"), TexRole::Orm);
+        let folds =
+            match bake::load_or_bake_images(&[folds], &default_cache_dir(), BakeOptions::default())
+            {
+                Ok(baked) => baked.first().map(|t| bake::upload_texture(t, r)),
+                Err(e) => {
+                    log::warn!("how clothes fold: {e}; the film's drawn pressed flat");
+                    None
+                }
+            };
+        Skins { by_set, folds }
     }
 }
 
@@ -2975,7 +2986,10 @@ fn dress(
                 return *own;
             };
             let slot = figure.materials[index].name.as_str();
-            let shading = figure_shading::dressed(look, slot, figure_shading::metres_a_unit(part));
+            let metres = figure_shading::metres_a_unit(part);
+            // The film's people are seen from nearer than a match ever shows one.
+            let folds = skins.folds.filter(|_| look.costume.is_some());
+            let shading = figure_shading::dressed(look, slot, metres, folds);
             let material = &figure.materials[index].look;
             let skin = skin_set(&material.skins, look)
                 .and_then(|set| skins.by_set.get(set).map(|texture| (set, *texture)));

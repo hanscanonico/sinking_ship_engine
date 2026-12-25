@@ -1484,6 +1484,9 @@ msgstr "Atlantique Nord"
 msgid "14 April 1912, 11:40 pm"
 msgstr "14 avril 1912, 23 h 40"
 
+msgid "12:15 am"
+msgstr "0 h 15"
+
 msgid "1:30 am"
 msgstr "1 h 30"
 
@@ -1495,6 +1498,9 @@ msgstr "Iceberg ! Droit devant !"
 
 msgid "Hard a-starboard!"
 msgstr "La barre à tribord, toute !"
+
+msgid "Open the gate! Help us!"
+msgstr "Ouvrez la grille ! À l'aide !"
 
 msgid "Any key to skip"
 msgstr "Une touche pour passer"

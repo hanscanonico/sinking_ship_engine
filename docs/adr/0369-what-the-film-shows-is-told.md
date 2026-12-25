@@ -1,6 +1,6 @@
 # 0369 — What the film shows and no match holds is told in its reel
 
-Status: accepted (2026-12-23); revised by 0420, 0439, 0449
+Status: accepted (2026-12-23); revised by 0420, 0439, 0449, 0473, 0479, 0480, 0526, 0550, 0551, 0558
 
 Summary: intro film's extras (people of 1912, faces, moves, walks, breath), greatcoat and lifebelt shaded per pixel (`coat.wgsl`), sheer brows, props, sheds, told floods with dams, bursts and falls, gushes, boils, plunges, sparks, rockets, wake and bow wave, as data in assets/film/intro.json drawn with the match's own drawing
 

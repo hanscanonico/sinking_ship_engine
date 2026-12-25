@@ -245,6 +245,8 @@ class Sheds:
     rate: float
     lifts: float
     steady: float
+    # The water's own second it begins at, over the half of one.
+    since: float
 
 
 @wp.kernel
@@ -272,6 +274,7 @@ def aired(
     fine = wp.vec4(p[0] * 1.5 + 5.0, p[1] * 0.5 - clock * 2.0, p[2] * 1.5, clock * 4.5)
     jets = wp.noise(state, fine)
     much = wp.smoothstep(-0.2, 0.7, wp.noise(state, q) + 0.35 * jets)
+    much = much * wp.smoothstep(s.since, s.since + 0.5, clock)
     foam[t] = foam[t] + (1.0 - foam[t]) * (1.0 - wp.exp(-dt * s.rate * much))
     # Under the face a pocket bursts out of it, thrown aside by the hull it runs up.
     bursts = wp.smoothstep(0.16, 0.5, jets) * wp.smoothstep(-3.0, -0.5, y)
@@ -281,6 +284,71 @@ def aired(
     v[t] = v[t] + wp.vec3(0.7 * aside, 1.0, 0.7 * along) * (lifts * dt)
 
 
+@wp.struct
+class Slams:
+    """What a hull flings up that comes down on the water, too thin a jet for its cells to find."""
+
+    # Metres off her, and between what heights over the still sea.
+    near: float
+    low: float
+    high: float
+    # Where she stops it at her foot: what is deeper under her is pushed, not flung.
+    least: float
+    most: float
+    # Times her own speed there it goes up, and of that how much away from her.
+    times: float
+    aside: float
+
+
+@wp.kernel
+def slammed(
+    m: Moving,
+    x: wp.array(dtype=wp.vec3),
+    s: Slams,
+    level: float,
+    clock: float,
+    dt: float,
+    v: wp.array(dtype=wp.vec3),
+    foam: wp.array(dtype=float),
+):
+    t = wp.tid()
+    p = x[t]
+    y = p[1] - level
+    if y < s.low or y > s.high:
+        return
+    off = off_moving(m, p)
+    if off < 0.0 or off > s.near:
+        return
+    falls = -moving_goes(m, p)[1]
+    hard = wp.smoothstep(s.least, s.most, falls)
+    if hard <= 0.0:
+        return
+    d = m.step
+    skin = wp.normalize(
+        wp.vec3(
+            off_moving(m, p + wp.vec3(d, 0.0, 0.0)) - off_moving(m, p - wp.vec3(d, 0.0, 0.0)),
+            off_moving(m, p + wp.vec3(0.0, d, 0.0)) - off_moving(m, p - wp.vec3(0.0, d, 0.0)),
+            off_moving(m, p + wp.vec3(0.0, 0.0, d)) - off_moving(m, p - wp.vec3(0.0, 0.0, d)),
+        )
+    )
+    out = wp.normalize(wp.vec3(skin[0], 0.0, skin[2]))
+    # Under her counter it is shut in, and comes out from beneath her first.
+    flat = wp.smoothstep(0.35, 0.9, -skin[1])
+    state = wp.rand_init(23)
+    # In tongues, great ones and small ones on them: alike all along her it is a fence.
+    great = wp.noise(state, wp.vec4(p[0] * 0.17, p[2] * 0.17, clock * 0.6, 3.0))
+    small = wp.noise(state, wp.vec4(p[0] * 0.75, p[2] * 0.75, clock * 2.0, 11.0))
+    tongue = wp.max(0.72 + 1.1 * great + 0.8 * small, 0.0)
+    goes = s.times * falls * hard * tongue
+    if v[t][1] >= goes:
+        return
+    share = 1.0 - wp.exp(-dt * 16.0)
+    aside = goes * wp.lerp(s.aside, 0.9, flat)
+    flung = wp.vec3(out[0] * aside, goes * (1.0 - 0.35 * flat), out[2] * aside)
+    v[t] = v[t] + (flung - v[t]) * share
+    foam[t] = foam[t] + (1.0 - foam[t]) * share
+
+
 @wp.kernel
 def welled(
     x: wp.array(dtype=wp.vec3),
@@ -288,6 +356,7 @@ def welled(
     round_: float,
     goes: float,
     hard: float,
+    ragged: wp.vec3,
     clock: float,
     dt: float,
     v: wp.array(dtype=wp.vec3),
@@ -295,7 +364,8 @@ def welled(
 ):
     """What she held comes up after her: water white with it, under so high, at about `goes` m/s.
 
-    `hard` is the share a second of that speed it is given: a boil heaves, a burst is shot up."""
+    `hard` is the share a second of that speed it is given: a boil heaves, a burst is shot up. `ragged`
+    is how much of it holds still between its jets, how close those are, and what they throw aside."""
     t = wp.tid()
     p = x[t]
     off = wp.length(wp.vec3(p[0] - at[0], 0.0, p[2] - at[2])) / round_
@@ -303,12 +373,17 @@ def welled(
         return
     state = wp.rand_init(23)
     q = wp.vec4(p[0] * 0.3, p[1] * 0.1 - clock * 0.8, p[2] * 0.3, clock * 0.9)
-    fine = wp.vec4(p[0] * 1.0, p[1] * 0.35 - clock * 2.0, p[2] * 1.0 + 7.0, clock * 3.4)
+    close = ragged[1]
+    fine = wp.vec4(p[0] * close, p[1] * 0.35 - clock * 2.0, p[2] * close + 7.0, clock * 3.4)
     uneven = wp.noise(state, q) + 0.7 * wp.noise(state, fine)
-    much = (1.0 - off * off) * wp.smoothstep(-0.6, 0.8, uneven)
+    much = (1.0 - off * off) * wp.smoothstep(ragged[0] - 0.6, 0.8 - 0.3 * ragged[0], uneven)
     share = 1.0 - wp.exp(-dt * hard * much)
     foam[t] = foam[t] + (1.0 - foam[t]) * share
-    v[t] = v[t] + wp.vec3(0.0, wp.max(goes * much - v[t][1], 0.0) * share, 0.0)
+    x_way = wp.noise(state, fine + wp.vec4(17.0, 3.0, 9.0, 0.0))
+    z_way = wp.noise(state, fine + wp.vec4(5.0, 13.0, 29.0, 0.0))
+    aside = ragged[2] * goes * share
+    lifts = wp.max(goes * much - v[t][1], 0.0) * share
+    v[t] = v[t] + wp.vec3(x_way * aside, lifts, z_way * aside)
 
 
 @wp.kernel
@@ -1414,9 +1489,10 @@ class Water:
         for told in self.told.get("floats", ()):
             thing = Afloat()
             thing.at = wp.vec3(*(np.array(told["at"]) - self.low))
+            faces, leans = (float(np.radians(told.get(key, 0.0))) for key in ("faces", "leans"))
             thing.turn = wp.quat_from_axis_angle(
-                wp.vec3(0.0, 1.0, 0.0), -float(np.radians(told.get("faces", 0.0)))
-            )
+                wp.vec3(0.0, 1.0, 0.0), -faces
+            ) * wp.quat_from_axis_angle(wp.vec3(1.0, 0.0, 0.0), leans)
             thing.half = wp.vec3(*(0.5 * np.array(told["size"])))
             thing.weighs = told.get("weighs", 0.4)
             made.append(thing)
@@ -1700,22 +1776,32 @@ class Water:
         return solved
 
     def air(self, second, dt):
-        """What a hull sheds going down (`sheds`), and what comes up where she went (`wells`)."""
+        """What a hull sheds going down (`sheds`), flings up (`slams`), and leaves behind (`wells`)."""
         level, told = float(-self.low[1]), self.told.get("sheds")
         if told:
             s = Sheds()
+            s.since = -1.0e6
             for key, value in told.items():
                 setattr(s, key, value)
             for m in self.moving(second, dt):
                 sheds = [m, self.x, s, level, second, dt]
                 wp.launch(aired, self.many, sheds, [self.v, self.foam])
+        struck = self.told.get("slams")
+        if struck:
+            s = Slams()
+            for key, value in struck.items():
+                setattr(s, key, value)
+            for m in self.moving(second, dt):
+                slams = [m, self.x, s, level, second, dt]
+                wp.launch(slammed, self.many, slams, [self.v, self.foam])
         for well in self.told.get("wells", ()):
             low, full, wanes, high = well["open"]
             rises = np.interp(second, (low, full, wanes, high), (0.0, 1.0, 1.0, 0.0))
             if rises > 0.0:
                 at = wp.vec3(*(np.array(well["at"], float) - self.low))
                 goes, hard = well["goes"] * float(rises), well.get("hard", 3.0)
-                wells = [self.x, at, well["round"], goes, hard, second, dt]
+                ragged = wp.vec3(*well.get("ragged", (0.0, 1.0, 0.0)))
+                wells = [self.x, at, well["round"], goes, hard, ragged, second, dt]
                 wp.launch(welled, self.many, wells, [self.v, self.foam])
 
     def shut_pockets(self):

@@ -1,6 +1,7 @@
 //! How a shot is lit, exposed, graded and focused, as its reel says (ADR 0368).
 
 use super::reel::{placed, turned, On, Set};
+use crate::her_lights::Failing;
 use glam::{Mat4, Vec2, Vec3, Vec3Swizzles};
 use serde::Deserialize;
 use shoal_render::{kelvin, Aurora, Camera, Exposure, Grade, Key, Lens, Lighting, PostFx, Soft};
@@ -18,6 +19,8 @@ pub struct Looks {
     pub ev: Option<f32>,
     pub key: Option<KeyLight>,
     pub fill: Option<FillLight>,
+    /// `Lighting::bounce`.
+    pub bounce: Option<f32>,
     pub soft: Option<SoftLight>,
     pub grade: Option<Cdl>,
     /// Times the stars' own light.
@@ -30,10 +33,16 @@ pub struct Looks {
     pub mist: Option<f32>,
     /// The share of her lamps' light, by seconds of the shot, over what the match leaves them.
     pub mains: Option<Vec<[f32; 2]>>,
+    /// Over it, of some of her lamps alone.
+    pub failing: Option<Vec<Stretch>>,
     /// Of her furnaces' light, told the same way.
     pub fires: Option<Vec<[f32; 2]>>,
+    /// Texels a side of a lamp's shadow, 256 where untold: of 512 ten lamps cast, of 1024 two.
+    pub shadows: Option<u32>,
     /// Times her long glow over the sea.
     pub glow: Option<f32>,
+    /// The share of day a match's spray and steam shine of (`SpriteLook::glow`): none where untold.
+    pub day: Option<f32>,
     /// Times how thick her water lies before an eye in it.
     pub murk: Option<f32>,
     /// `Immersion::silt`.
@@ -43,10 +52,23 @@ pub struct Looks {
     pub grain: Option<f32>,
     /// An f-number; none and all is sharp.
     pub stop: Option<f32>,
+    /// Parts of a second its shutter is open for, `SHUTTER` where untold.
+    pub shutter: Option<f32>,
+    /// Of the settings' render scale, while it plays live: for a lens filled with water.
+    pub scale: Option<f32>,
     /// A disc's width over its height.
     pub squeeze: Option<f32>,
     /// What it is focused on, one after another.
     pub focus: Option<Vec<Pull>>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stretch {
+    /// From and to so many metres along her.
+    along: [f32; 2],
+    /// Told as `mains` is.
+    share: Vec<[f32; 2]>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -88,6 +110,9 @@ pub struct SoftLight {
     /// `Soft::round`.
     #[serde(default = "round")]
     pub round: f32,
+    /// `Soft::seen`.
+    #[serde(default)]
+    pub seen: f32,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -175,6 +200,7 @@ impl Looks {
             ev: either(&self.ev, &film.ev),
             key: self.key.or(film.key),
             fill: self.fill.or(film.fill),
+            bounce: either(&self.bounce, &film.bounce),
             soft: self.soft.or(film.soft),
             grade: self.grade.or(film.grade),
             stars: either(&self.stars, &film.stars),
@@ -182,14 +208,19 @@ impl Looks {
             clouds: either(&self.clouds, &film.clouds),
             mist: either(&self.mist, &film.mist),
             mains: self.mains.clone().or_else(|| film.mains.clone()),
+            failing: self.failing.clone().or_else(|| film.failing.clone()),
             fires: self.fires.clone().or_else(|| film.fires.clone()),
+            shadows: self.shadows.or(film.shadows),
             glow: either(&self.glow, &film.glow),
+            day: either(&self.day, &film.day),
             murk: either(&self.murk, &film.murk),
             silt: either(&self.silt, &film.silt),
             bloom: either(&self.bloom, &film.bloom),
             vignette: either(&self.vignette, &film.vignette),
             grain: either(&self.grain, &film.grain),
             stop: either(&self.stop, &film.stop),
+            shutter: either(&self.shutter, &film.shutter),
+            scale: either(&self.scale, &film.scale),
             squeeze: either(&self.squeeze, &film.squeeze),
             focus: self.focus.clone().or_else(|| film.focus.clone()),
         }
@@ -216,6 +247,7 @@ impl Looks {
         light.fill = self.fill.map_or(Vec3::ZERO, |fill| {
             kelvin(fill.kelvin) * Vec3::from(fill.tint) * fill.lux
         });
+        light.bounce = self.bounce.unwrap_or(0.0);
     }
 
     /// Beside the eye, once that is in its place.
@@ -227,12 +259,23 @@ impl Looks {
             toward: (right * aside + up * over - eye.forward() * behind).normalize_or(Vec3::Y),
             color: kelvin(soft.kelvin) * Vec3::from(soft.tint) * soft.lux,
             round: soft.round,
+            seen: soft.seen,
         })
     }
 
     /// Of her lamps' light, 0 to 1; none is the match's own.
     pub fn mains(&self, seconds: f64) -> Option<f32> {
         keyed(self.mains.as_ref()?, seconds as f32)
+    }
+
+    pub fn failing(&self, seconds: f64) -> Vec<Failing> {
+        let told = self.failing.iter().flatten();
+        told.filter_map(|stretch| {
+            let share = keyed(&stretch.share, seconds as f32)?;
+            let along = stretch.along;
+            Some(Failing { along, share })
+        })
+        .collect()
     }
 
     /// Of her furnaces' light, over what the match gives them.
@@ -266,11 +309,12 @@ impl Looks {
             Some(Lens::of_stop(metres, stop, camera.fov_y, squeeze))
         });
         let plain = PostFx::default();
+        let shutter = self.shutter.unwrap_or(SHUTTER);
         PostFx {
             lens,
-            motion_blur: (1.0 / (SHUTTER * dt.max(1e-3))).min(MOST_STREAKED),
+            motion_blur: (1.0 / (shutter * dt.max(1e-3))).min(MOST_STREAKED),
             grain: self.grain.unwrap_or(plain.grain),
-            ..plain
+            sharpen: 0.0,
         }
     }
 
@@ -408,6 +452,17 @@ mod tests {
         let drowned = looks(r#"{"fires": [[1.0, 1.0], [2.0, 0.0]]}"#);
         assert_eq!((drowned.fires(0.0), drowned.fires(9.0)), (1.0, 0.0));
         assert_eq!(Looks::default().fires(3.0), 1.0, "as the match has them");
+    }
+
+    #[test]
+    fn a_stretch_of_her_lamps_fails_as_its_own_keys_say() {
+        let told = r#"{"failing": [{"along": [60, 70], "share": [[1.0, 1.0], [2.0, 0.0]]}]}"#;
+        let along = [60.0, 70.0];
+        for (seconds, share) in [(0.0, 1.0), (1.5, 0.5), (9.0, 0.0)] {
+            let left = looks(told).failing(seconds);
+            assert_eq!(left, [Failing { along, share }], "at {seconds}");
+        }
+        assert_eq!(Looks::default().failing(3.0), []);
     }
 
     #[test]

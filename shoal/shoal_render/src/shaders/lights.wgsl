@@ -8,8 +8,10 @@ struct LocalLightU {
     pos_range: vec4<f32>,   // world position, range (m)
     color: vec4<f32>,       // linear rgb x candela, w = kind (0 point, 1 spot)
     dir: vec4<f32>,         // spot axis (world), w = cos outer angle
-    params: vec4<f32>,      // x cos inner angle, y source radius (m), z shadow slot (-1), w layers
+    params: vec4<f32>,      // x cos inner angle, y source radius (m), z shadow slot (-1), w layers, HOLDS_PEOPLE
 };
+// People are drawn into its shadow: their limbs shade none of it over again (`lights.rs`).
+const HOLDS_PEOPLE: u32 = 32768u;
 struct ShadowSlotU {
     rot0: vec4<f32>,        // world -> light frame rotation rows, w of rot0 = near
     rot1: vec4<f32>,        // w = far (the light's range)
@@ -18,7 +20,7 @@ struct ShadowSlotU {
 struct LightGrid {
     grid: vec4<u32>,        // tiles x, tiles y, slices, max lights per cluster
     depth: vec4<f32>,       // near, far, slices / log(far / near), atlas tiles per row
-    tile: vec4<f32>,        // tile size in pixels x, y, atlas texel size, -
+    tile: vec4<f32>,        // tile size in pixels x, y, atlas texel size, texels a lamp's width blurs its shadow by at most
     origin: vec4<f32>,      // where the picture starts in the eye's whole sight, pixels x, y; bodies shading, the slot of the first
 };
 @group(0) @binding(7) var<storage, read> local_lights: array<LocalLightU>;
@@ -58,12 +60,16 @@ fn face_axes(f: u32) -> mat2x3<f32> {
     }
 }
 
-fn point_shadow(slot: u32, to_frag_world: vec3<f32>, frag: vec2<f32>) -> f32 {
-    return point_shadow_turned(slot, to_frag_world, shadow_turn(frag));
-}
+// The share a wide disc's tap may find the lit face nearer or further than the disc's middle.
+const PLANE_LEANS: f32 = 0.25;
 
 // For callers with no pixel or no blue noise bound, as fog_volume.wgsl's froxels.
 fn point_shadow_turned(slot: u32, to_frag_world: vec3<f32>, turn: f32) -> f32 {
+    return point_shadow(slot, to_frag_world, vec3<f32>(0.0), turn, POINT_PCF_TEXELS);
+}
+
+// On a disc `reach` texels wide, laid on the lit face (which looks to `n`) if it is a wide one.
+fn point_shadow(slot: u32, to_frag_world: vec3<f32>, n: vec3<f32>, turn: f32, reach: f32) -> f32 {
     let s = shadow_slots[slot];
     let d = vec3<f32>(dot(s.rot0.xyz, to_frag_world), dot(s.rot1.xyz, to_frag_world), dot(s.rot2.xyz, to_frag_world));
     let a = abs(d);
@@ -80,19 +86,34 @@ fn point_shadow_turned(slot: u32, to_frag_world: vec3<f32>, turn: f32) -> f32 {
     let ndc = vec2<f32>(dot(d, rt), dot(d, up)) / (dist * tanh);
     let near = s.rot0.w;
     let far = s.rot1.w;
-    let depth = far / (far - near) - near * far / ((far - near) * dist);
+    let nearness = near * far / ((far - near) * dist);
+    let depth = far / (far - near) - nearness;
     let tile = slot * 6u + face;
     let per_row = u32(lgrid.depth.w);
     let tile_xy = vec2<f32>(f32(tile % per_row), f32(tile / per_row));
     let uv = (tile_xy + vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5)) / lgrid.depth.w;
     let ts = lgrid.tile.z;
-    // The face's guard band keeps the disc inside its tile.
+    // The face's guard band keeps the least disc inside its tile.
     var sum = 0.0;
-    for (var k = 0u; k < lamp_taps; k = k + 1u) {
-        let o = vogel(k, lamp_taps, turn) * POINT_PCF_TEXELS * ts;
-        sum += textureSampleCompareLevel(point_atlas, shadow_sampler, uv + o, depth);
+    if (reach <= POINT_PCF_TEXELS) {
+        for (var k = 0u; k < lamp_taps; k = k + 1u) {
+            let o = vogel(k, lamp_taps, turn) * POINT_PCF_TEXELS * ts;
+            sum += textureSampleCompareLevel(point_atlas, shadow_sampler, uv + o, depth);
+        }
+        return sum / f32(lamp_taps);
     }
-    return sum / f32(lamp_taps);
+    // Over a plane 1 / distance goes evenly across the tile: by how much a tile's width changes it.
+    let m = vec3<f32>(dot(s.rot0.xyz, n), dot(s.rot1.xyz, n), dot(s.rot2.xyz, n));
+    let away = min(dot(d, m), -0.05 * dist);
+    let tilt = vec2<f32>(dot(m, rt), -dot(m, up)) * (2.0 * tanh * dist * lgrid.depth.w / away);
+    let within = vec4<f32>(tile_xy / lgrid.depth.w + ts, (tile_xy + 1.0) / lgrid.depth.w - ts);
+    let taps = 2u * lamp_taps;
+    for (var k = 0u; k < taps; k = k + 1u) {
+        let at = clamp(uv + vogel(k, taps, turn) * reach * ts, within.xy, within.zw);
+        let nearer = clamp(dot(tilt, at - uv), -PLANE_LEANS, PLANE_LEANS);
+        sum += textureSampleCompareLevel(point_atlas, shadow_sampler, at, depth - nearness * nearer);
+    }
+    return sum / f32(taps);
 }
 
 
@@ -294,11 +315,14 @@ fn local_light_radiance(
         let r = li.pos_range.w;
         if (d2 >= r * r) { continue; }
         let l = to_light * inverseSqrt(max(d2, 1e-8));
-        let nl = dot(n, l);
+        let nl = dot(shade_folds(n, geo_n, l), l);
         let src = li.params.y;
         let wide = src >= WIDE_SOURCE && li.params.z < 0.0;
-        if (nl <= shade_reach() && !wide) { continue; }
+        let bounce = g.fill.w;
+        if (nl <= shade_reach() && !wide && bounce <= 0.0) { continue; }
         var atten = lamp_reaches(li, l, d2);
+        col += diffuse_col / PI * li.color.rgb * (atten * bounce);
+        if (nl <= shade_reach() && !wide) { continue; }
         if (wide) {
             col += diffuse_col / PI * max(wide_cosine(nl, src, d2) - max(nl, 0.0), 0.0) * li.color.rgb * atten;
             if (nl <= shade_reach()) { continue; }
@@ -313,15 +337,17 @@ fn local_light_radiance(
             let texel = 2.0 * dist * s.rot2.w / (1.0 / lgrid.tile.z / lgrid.depth.w);
             let p = shade_shadow_from(world, geo_n, l)
                 + shade_shadow_normal(geo_n, l) * texel * (1.5 + POINT_PCF_TEXELS * 0.5);
-            if (near != 0u && dist < LAMP_FADES.y) {
+            if (near != 0u && dist < LAMP_FADES.y && (u32(li.params.w) & HOLDS_PEOPLE) == 0u) {
                 let seen = past_bodies(near, world, l, dist, src);
                 atten *= mix(seen, 1.0, smoothstep(LAMP_FADES.x, LAMP_FADES.y, dist));
                 if (atten <= 0.0) { continue; }
             }
-            atten *= point_shadow(u32(li.params.z), p - li.pos_range.xyz, frag_xy);
+            // As wide as the lamp seen past an edge half way to it.
+            let reach = clamp(src / texel, POINT_PCF_TEXELS, max(lgrid.tile.w, POINT_PCF_TEXELS));
+            atten *= point_shadow(u32(li.params.z), p - li.pos_range.xyz, geo_n, shadow_turn(frag_xy), reach);
         }
         if (lamp_contact_at.w > 0.5 && all(li.pos_range.xyz == lamp_contact_at.xyz)) {
-            atten *= lamp_contact;
+            atten *= shade_contact(lamp_contact, geo_n, l);
         }
         // GGX with the source's size widening the lobe (Karis' sphere-light normalisation).
         let h = normalize(v + l);

@@ -19,7 +19,7 @@ const LIFTS: f32 = 0.7;
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Boat {
-    /// Its middle where it floats, in the shot's space.
+    /// Its middle where it floats, in the shot's space; told `afloat`, in the sea's.
     pub at: [f32; 3],
     /// Degrees its bow looks, from hers toward starboard.
     pub faces: f32,
@@ -78,8 +78,8 @@ impl Boat {
         }
         let place = Mat4::from_rotation_translation(turn, at);
         match on {
-            On::Sea => place,
-            On::Her => her * place,
+            On::Her if self.afloat.is_none() => her * place,
+            _ => place,
         }
     }
 }
@@ -107,6 +107,17 @@ mod tests {
             up.distance(Vec3::new(-0.2, 1.0, 0.0).normalize()) < 1e-4,
             "{up}"
         );
+    }
+
+    #[test]
+    fn what_is_told_afloat_keeps_to_the_sea_in_a_shot_told_on_her() {
+        let her = Mat4::from_rotation_z(-1.0);
+        let on = |more: &str| boat(more).place((On::Her, her), 1.0, &|_| 0.5).w_axis;
+        assert_eq!(
+            on(r#", "afloat": 0.1"#),
+            glam::Vec4::new(10.0, 0.5, 4.0, 1.0)
+        );
+        assert!(on("").y < -8.0, "{}", on(""));
     }
 
     #[test]

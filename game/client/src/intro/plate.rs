@@ -32,6 +32,11 @@ pub struct Line {
     pub since: f32,
 }
 
+/// Of the height of a screen so many times as wide as high, how much a bar at either end takes.
+pub fn barred(aspect: f32) -> f32 {
+    ((1.0 - aspect / WIDE) * 0.5).max(0.0)
+}
+
 pub fn draw(ui: &mut Ui, look: &UiLook, lang: &Language, plate: &Plate) {
     let screen = ui.screen();
     let black = Color::rgb(0, 0, 0);
@@ -39,7 +44,7 @@ pub fn draw(ui: &mut Ui, look: &UiLook, lang: &Language, plate: &Plate) {
         ui.rect(screen, black.fade(plate.black), 0.0);
     }
     let bar = if plate.barred {
-        ((screen.h - screen.w / WIDE) * 0.5).max(0.0)
+        barred(screen.w / screen.h) * screen.h
     } else {
         0.0
     };
@@ -163,6 +168,12 @@ fn centred(ui: &mut Ui, y: f32, words: &str, style: &TextStyle, shows: f32) {
 mod tests {
     use super::*;
     use shoal_ui::Input;
+
+    #[test]
+    fn a_screen_as_wide_as_the_film_has_no_bars() {
+        assert_eq!([WIDE, 3.2].map(barred), [0.0, 0.0]);
+        assert!((barred(16.0 / 9.0) - 0.128).abs() < 1e-3);
+    }
 
     #[test]
     fn the_names_words_are_parted_where_they_end_and_stand_in_the_middle() {

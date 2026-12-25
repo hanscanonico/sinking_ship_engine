@@ -1,8 +1,7 @@
 //! Something great strikes the sea (ADR 0369): its walls of water, their mist and its foam.
 
 use drawing::maths::Draws;
-use drawing::splash_picture::FRAMES;
-use drawing::sprites::{Sprite, SpriteLook};
+use drawing::sprites::{clot_frame, Sprite, SpriteLook};
 use glam::{Vec2, Vec3};
 use serde::Deserialize;
 use shoal_render::FoamPatch;
@@ -13,6 +12,12 @@ const FOAMS: f32 = 0.7;
 const LIES: f32 = 14.0;
 /// Of what strikes, how far past its ends water is thrown too, lower and lower.
 const PAST: f32 = 0.3;
+/// Times its size a clot is drawn: its picture does not fill its card.
+const CLOT_DRAWN: f32 = 1.5;
+/// Of how high it leaps, how far about one point its water leaves the sea: all at it, it is a post.
+const ABOUT: f32 = 0.55;
+/// Of its size, how much longer a fine drop is for each metre a second it flies at.
+const STREAKS: f32 = 0.16;
 
 /// What it throws, sizes and heights in shares of how high it `leaps`.
 struct Kind {
@@ -108,6 +113,12 @@ pub struct Plunge {
     /// Times its own white: light from behind it does not come through a sprite.
     #[serde(default = "one")]
     pub bright: f32,
+    /// Of its clouds, the share that hangs: what one body throws up is water, and no mist.
+    #[serde(default = "one")]
+    pub mist: f32,
+    /// Times their size its clots and drops are.
+    #[serde(default = "one")]
+    pub grains: f32,
 }
 
 fn one() -> f32 {
@@ -138,6 +149,7 @@ impl Plunge {
         }
         let (from, to) = self.line();
         let way = (to - from).normalize_or(Vec2::X);
+        let point = self.to.is_none();
         for kind in &KINDS {
             let count = (kind.each * from.distance(to)).max(kind.least) as u64;
             for index in 0..count {
@@ -150,6 +162,7 @@ impl Plunge {
                 );
                 let since = gone - self.runs * share.max(0.0) - late;
                 let high = between([0.0, 1.0]);
+                let high = if point { high * high } else { high };
                 let [least, most] = kind.high;
                 let crest = self.crest(share);
                 let leaps = self.leaps * (least + (most - least) * high) * crest;
@@ -161,6 +174,12 @@ impl Plunge {
                 let aside = side * between(kind.aside) * (1.0 - 0.6 * high);
                 let along = between([-1.0, 1.0]) * kind.along;
                 let (big, turn) = (between(kind.size), between([-1.0, 1.0]));
+                let round = Vec2::from_angle(between([0.0, std::f32::consts::TAU]));
+                let about = if point {
+                    round * (ABOUT * self.leaps * (1.0 - high) * between([0.0, 1.0]).sqrt())
+                } else {
+                    Vec2::ZERO
+                };
                 if !(0.0..lasts).contains(&since) {
                     continue;
                 }
@@ -179,11 +198,20 @@ impl Plunge {
                     rises
                 };
                 let off = way.perp() * (aside * pace * blown) + way * (along * pace * blown);
-                let at = from.lerp(to, share) + off;
-                let size = self.leaps * big * (0.45 + 0.75 * share_gone.sqrt());
-                let thick = kind.thick * if kind.hangs.is_some() { crest } else { 1.0 };
-                let frames = FRAMES * FRAMES;
+                let at = from.lerp(to, share) + about + off;
                 let thrown = kind.hangs.is_none();
+                let (drawn, thick) = if thrown {
+                    (CLOT_DRAWN * self.grains, kind.thick)
+                } else {
+                    (1.0, kind.thick * crest * self.mist)
+                };
+                if thick <= 0.0 {
+                    continue;
+                }
+                let size = self.leaps * big * (0.45 + 0.75 * share_gone.sqrt()) * drawn;
+                let flies = (way.perp() * aside + way * along) * pace;
+                let flies = Vec3::new(flies.x, rises - GRAVITY * since, flies.y);
+                let streaks = 1.0 + STREAKS * flies.length();
                 out.push(Sprite {
                     at: Vec3::new(at.x, up + size * 0.22, at.y),
                     size,
@@ -191,14 +219,14 @@ impl Plunge {
                     colour: (Vec3::new(0.88, 0.94, 1.0) * self.bright).extend(thick),
                     fade: (since / 0.08).min(1.0) * (1.0 - share_gone).powf(0.9),
                     look: if thrown {
-                        SpriteLook::Splash
+                        SpriteLook::Clot
                     } else {
                         SpriteLook::Dust
                     },
-                    stretch: None,
+                    stretch: (thrown && self.grains < 1.0)
+                        .then(|| flies.normalize_or(Vec3::Y) * (size * streaks)),
                     lying: None,
-                    frame: thrown
-                        .then(|| ((share_gone * frames as f32) as u32 + 1).min(frames - 1)),
+                    frame: thrown.then(|| clot_frame(index as usize, share_gone)),
                     inside: false,
                 });
             }
@@ -255,5 +283,27 @@ mod tests {
         let foam = plunge.foam(4.0).expect("foam");
         assert!(foam.surface > 0.7 && foam.middle == Vec2::new(70.0, 0.0));
         assert!(plunge.foam(2.0 + f64::from(LIES)).is_none());
+    }
+
+    #[test]
+    fn one_body_throws_up_drops_and_no_cloud() {
+        let of = |told: &str| {
+            let plunge: Plunge = serde_json::from_str(told).expect("a plunge");
+            let mut grains = Vec::new();
+            plunge.spray(0.4, &mut grains);
+            grains
+        };
+        let whole = of(r#"{"from": 0, "at": [0, 0], "leaps": 3}"#);
+        let body = of(r#"{"from": 0, "at": [0, 0], "leaps": 3, "mist": 0, "grains": 0.5}"#);
+        let clots = |grains: &[Sprite]| -> Vec<f32> {
+            let thrown = grains.iter().filter(|g| g.look == SpriteLook::Clot);
+            thrown.map(|g| g.size).collect()
+        };
+        assert!(whole.len() > body.len());
+        assert_eq!(clots(&body).len(), body.len());
+        let halved: Vec<f32> = clots(&whole).iter().map(|size| size * 0.5).collect();
+        for (is, told) in clots(&body).iter().zip(&halved) {
+            assert!((is - told).abs() < 1e-5);
+        }
     }
 }

@@ -72,6 +72,7 @@ pub struct Ports {
     behind: Vec<(MaterialHandle, Vec3)>,
     /// Below zero before any.
     written: f32,
+    dark: [f32; 2],
 }
 
 impl Ports {
@@ -80,16 +81,20 @@ impl Ports {
             shell,
             behind,
             written: -1.0,
+            dark: [0.0; 2],
         }
     }
 
-    /// Written again only past PORTS_SETTLED.
-    pub fn lit(&mut self, lit: f32) -> Vec<Emission> {
-        if (lit - self.written).abs() < PORTS_SETTLED {
+    /// Written again only past PORTS_SETTLED, or as other metres along her are `dark`.
+    pub fn lit(&mut self, lit: f32, dark: [f32; 2]) -> Vec<Emission> {
+        if (lit - self.written).abs() < PORTS_SETTLED && dark == self.dark {
             return Vec::new();
         }
-        self.written = lit;
-        let shell = self.shell.iter().map(|&paint| Emission::Ports(paint, lit));
+        (self.written, self.dark) = (lit, dark);
+        let shell = self
+            .shell
+            .iter()
+            .map(|&paint| Emission::Ports(paint, lit, dark));
         let behind = self
             .behind
             .iter()
@@ -125,10 +130,20 @@ mod tests {
             ],
             vec![(MaterialHandle::placeholder(3), Vec3::ONE)],
         );
-        let lit = ports.lit(0.0);
+        let whole = [0.0; 2];
+        let lit = ports.lit(0.0, whole);
         assert_eq!(lit.len(), 3, "written at once, dark");
         assert!(matches!(lit[2], Emission::Glow(_, glow) if glow == Vec3::ZERO));
-        assert!(ports.lit(0.005).is_empty(), "settled");
-        assert!(matches!(ports.lit(1.0)[0], Emission::Ports(_, 1.0)));
+        assert!(ports.lit(0.005, whole).is_empty(), "settled");
+        assert!(matches!(
+            ports.lit(1.0, whole)[0],
+            Emission::Ports(_, 1.0, _)
+        ));
+        let failed = ports.lit(1.0, [-20.0, 4.0]);
+        assert!(
+            matches!(failed[0], Emission::Ports(_, _, [-20.0, 4.0])),
+            "a stretch out"
+        );
+        assert!(ports.lit(1.0, [-20.0, 4.0]).is_empty(), "settled");
     }
 }

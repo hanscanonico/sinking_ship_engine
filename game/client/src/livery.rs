@@ -9,7 +9,8 @@ const LETTERS: usize = 16;
 const ROWS_AT: usize = 16;
 /// Two ports to a vec4.
 const PLACES_AT: usize = ROWS_AT + ROWS;
-pub const VEC4S: usize = PLACES_AT + PLACES / 2;
+const DARK_AT: usize = PLACES_AT + PLACES / 2;
+pub const VEC4S: usize = DARK_AT + 1;
 
 /// A row's side, 3 more if drawn far only, packed so many times over its count (livery.wgsl).
 const ROW_SIDE: f32 = 4096.0;
@@ -166,9 +167,10 @@ pub fn block(l: &ShipLivery, rust: Vec3, glow: Vec3) -> Vec<[f32; 4]> {
     out
 }
 
-/// How much of a lit room's light shows through her ports.
-pub fn light(block: &mut [[f32; 4]], lit: f32) {
+/// How much of a lit room's light shows through her ports; none between `dark`'s two along her.
+pub fn light(block: &mut [[f32; 4]], lit: f32, dark: [f32; 2]) {
     block[LIT.0][LIT.1] = lit;
+    block[DARK_AT] = [dark[0], dark[1], 0.0, 0.0];
 }
 
 #[cfg(test)]
@@ -273,8 +275,9 @@ mod tests {
         assert_eq!(p[13][1..], [1.0, 2.0, 3.0]);
         assert_eq!(p[14][3], 4.0);
         assert_eq!(lit(&p), 0.0, "unlit");
-        light(&mut p, 0.7);
+        light(&mut p, 0.7, [-20.0, 4.0]);
         assert_eq!(p[4][3], 0.7);
+        assert_eq!(p[DARK_AT], [-20.0, 4.0, 0.0, 0.0]);
     }
 
     #[test]
@@ -322,6 +325,7 @@ mod tests {
         assert!(wgsl.contains(&format!("const LIVERY_ROWS: u32 = {ROWS}u;")));
         assert!(wgsl.contains(&format!("const LIVERY_ROWS_AT: u32 = {ROWS_AT}u;")));
         assert!(wgsl.contains(&format!("const LIVERY_PLACES_AT: u32 = {PLACES_AT}u;")));
+        assert!(wgsl.contains(&format!("const LIVERY_DARK_AT: u32 = {DARK_AT}u;")));
         assert!(wgsl.contains(&format!("const ROW_SIDE: f32 = {ROW_SIDE:.1};")));
         assert!(wgsl.contains(&format!("const ROW_FAR: f32 = {ROW_FAR:.1};")));
         let halvings = usize::BITS - PLACES.leading_zeros();
@@ -388,7 +392,7 @@ mod tests {
             Lighting::from_sun_elevation(-10.0, 200.0),
         );
         r.bench_frame(&items, &cam, &sun);
-        light(desc.extension.as_mut().unwrap(), 1.0);
+        light(desc.extension.as_mut().unwrap(), 1.0, [-20.0, 4.0]);
         r.update_material(hull, &desc);
         r.bench_frame(&items, &cam, &sun);
     }

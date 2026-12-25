@@ -83,8 +83,34 @@ impl Planned {
 pub enum Emission {
     /// Its emissive, linear RGB nits.
     Glow(MaterialHandle, Vec3),
-    /// Her livery's ports lit this much (`livery::light`).
-    Ports(MaterialHandle, f32),
+    /// Her livery's ports lit this much, but dark between two places along her (`livery::light`).
+    Ports(MaterialHandle, f32, [f32; 2]),
+}
+
+/// The share of their light left to her lamps from one place along her to another, metres.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Failing {
+    pub along: [f32; 2],
+    pub share: f32,
+}
+
+/// Under this share left a stretch shows no pane or port lit.
+const OUT: f32 = 0.5;
+
+/// The share left to what is at `x` along her.
+fn left(failing: &[Failing], x: f32) -> f32 {
+    let about = failing
+        .iter()
+        .filter(|one| (one.along[0]..=one.along[1]).contains(&x));
+    about.map(|one| one.share).product()
+}
+
+/// From the aftmost of the stretches that are out to the foremost; nowhere while all burn.
+fn dark(failing: &[Failing]) -> [f32; 2] {
+    let out = failing.iter().filter(|one| one.share < OUT);
+    out.map(|one| one.along)
+        .reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])])
+        .unwrap_or_default()
 }
 
 /// What a frame of her lights needs.
@@ -101,6 +127,8 @@ pub struct Now<'a> {
     pub sun: f32,
     /// `drawing::dusk::mains`.
     pub mains: f32,
+    /// Over her mains, of some of her lamps alone: a film's.
+    pub failing: &'a [Failing],
     pub night: bool,
     /// Her panes, ports, deck lights and glow: a shot's only with `--time`, so the looks' stand.
     pub lit: bool,
@@ -207,17 +235,21 @@ impl HerLights {
             lit.emissions = self.panes.glow(now.sun, now.mains);
             let cells = now.pose.map_or(&[][..], |pose| &pose.lit[..]);
             let ports = ports::ports_lit(now.sun, cells) * now.mains;
-            lit.emissions.extend(self.ports.lit(ports));
-            self.deck.drawn(now.piece, now.mains, items);
+            lit.emissions
+                .extend(self.ports.lit(ports, dark(now.failing)));
+            self.deck
+                .drawn(now.piece, |x| now.mains * left(now.failing, x), items);
             let pose = now.pose.unwrap_or(&self.resting);
-            self.panes.drawn(pose, now.piece, items);
+            let burn = |x| left(now.failing, x) >= OUT;
+            self.panes.drawn(pose, now.piece, burn, items);
             if now.night {
                 let line = self.glow.and_then(|line| line.placed(now.piece));
                 let share = self.glow.map_or(0.0, |line| line.share());
                 lit.glow = Some(Glow::of(line, ports * share));
             }
         }
-        let mains = |at: Vec3| now.mains.clamp(0.0, 1.0) * now.bursting.lamp(at);
+        let mains =
+            |at: Vec3| left(now.failing, at.x) * now.mains.clamp(0.0, 1.0) * now.bursting.lamp(at);
         let lamps = &self.lamps;
         let glow = |lamp| lamps.glow(lamp, mains(lamps.place(lamp)));
         self.hanging.drawn(now.rolling, glow, items);
@@ -233,8 +265,9 @@ impl HerLights {
                 hanging.lamp(lamp)
             });
         if now.lit {
+            let mains = |x| now.mains * left(now.failing, x);
             lit.lights
-                .extend(self.deck.lights(now.piece, now.camera, now.mains));
+                .extend(self.deck.lights(now.piece, now.camera, mains));
         }
         lit.eye_fill = self.eye_fill(now);
         if let Some(pose) = now.pose {
@@ -283,10 +316,10 @@ pub fn apply(r: &mut Renderer, lit: &Lit, light: &mut Lighting) {
                 desc.emissive = glow;
                 r.update_material(material, &desc);
             }
-            Emission::Ports(material, ports) => {
+            Emission::Ports(material, ports, dark) => {
                 let mut desc = r.material_desc(material).clone();
                 if let Some(block) = desc.extension.as_mut() {
-                    crate::livery::light(block, ports);
+                    crate::livery::light(block, ports, dark);
                     r.update_material(material, &desc);
                 }
             }
@@ -327,6 +360,7 @@ pub(crate) mod tests {
         /// Beside the deck light nearest her middle, in her ship space.
         on_deck: Vec3,
         deck: Vec<drawing::deck_light_places::Light>,
+        failing: Vec<Failing>,
     }
 
     fn her(name: &str) -> Her {
@@ -339,6 +373,7 @@ pub(crate) mod tests {
             layout,
             on_deck,
             deck,
+            failing: Vec::new(),
         }
     }
 
@@ -411,6 +446,7 @@ pub(crate) mod tests {
             camera: &camera,
             sun: -20.0,
             mains,
+            failing: &her.failing,
             night: true,
             lit,
             fade: drawing::eye_fill::FADE,
@@ -474,7 +510,8 @@ pub(crate) mod tests {
         let (on, items) = frame(&mut her, eye, 1.0, true, None);
         assert!(count(&items, 12) > 0, "her globes lit on her generator");
         assert!(deck_glass_lit(&items) > 0, "her deck lamps' glass lit");
-        assert!(on.emissions.contains(&Emission::Ports(at(30), 1.0)));
+        let ports = |lit| Emission::Ports(at(30), lit, [0.0; 2]);
+        assert!(on.emissions.contains(&ports(1.0)));
         assert!(on.glow.and_then(|glow| glow.line).is_some(), "her glow");
 
         let (out, items) = frame(&mut her, eye, 0.0, true, None);
@@ -482,12 +519,58 @@ pub(crate) mod tests {
         assert_eq!(count(&items, 11) + count(&items, 12), 0);
         assert!(count(&items, 10) > 0, "her globes dark");
         assert_eq!(deck_glass_lit(&items), 0, "her deck lamps' glass dark");
-        assert!(out.emissions.contains(&Emission::Ports(at(30), 0.0)));
+        assert!(out.emissions.contains(&ports(0.0)));
         assert!(out.emissions.contains(&Emission::Glow(at(32), Vec3::ZERO)));
         for emission in &out.emissions[..2] {
             assert!(matches!(emission, Emission::Glow(_, glow) if glow.max_element() < 1e-3));
         }
         assert_eq!(out.glow.map(|glow| glow.line), Some(None), "no glow");
+    }
+
+    #[test]
+    fn some_of_her_lamps_fail_and_the_rest_burn_on() {
+        let mut her = her("titanic");
+        her.lights.tick(&crate::dressing::resting(&her.layout), 0.0);
+        let eye = her.on_deck;
+        let (whole, items) = frame(&mut her, eye, 1.0, true, None);
+        let (burn, dark) = (count(&items, 12), count(&items, 10));
+        let lamps = |lit: &Lit, forward: bool| -> f32 {
+            let hers = lit.lights.iter().filter(|l| ids::LAMPS.contains(&l.id));
+            let there = hers.filter(|l| (l.position.x > eye.x) == forward);
+            there.map(|l| l.intensity).sum()
+        };
+        assert!(lamps(&whole, true) > 0.0 && lamps(&whole, false) > 0.0);
+        let along = [eye.x, f32::INFINITY];
+        her.failing = vec![Failing { along, share: 0.5 }];
+        let (half, _) = frame(&mut her, eye, 1.0, true, None);
+        assert!((lamps(&half, true) / lamps(&whole, true) - 0.5).abs() < 1e-3);
+        assert_eq!(lamps(&half, false), lamps(&whole, false));
+        her.failing = vec![Failing { along, share: 0.0 }];
+        let (out, items) = frame(&mut her, eye, 1.0, true, None);
+        assert_eq!(lamps(&out, true), 0.0);
+        let left = count(&items, 12);
+        assert!(0 < left && left < burn, "{left} of {burn} globes burn");
+        assert_eq!(count(&items, 10), dark + burn - left);
+        let failed = |e: &Emission| matches!(e, Emission::Ports(_, _, dark) if *dark == along);
+        assert!(
+            out.emissions.iter().any(failed),
+            "her ports with her globes"
+        );
+    }
+
+    #[test]
+    fn her_shell_is_dark_from_the_aftmost_stretch_that_is_out_to_the_foremost() {
+        let stretch = |aft, fore, share| Failing {
+            along: [aft, fore],
+            share,
+        };
+        let mut failing = vec![stretch(-7.5, 24.0, 1.0), stretch(-19.0, -7.6, 0.8)];
+        assert_eq!(dark(&failing), [0.0, 0.0], "all burn");
+        failing[0].share = 0.0;
+        assert_eq!(dark(&failing), [-7.5, 24.0]);
+        failing[1].share = 0.2;
+        assert_eq!(dark(&failing), [-19.0, 24.0], "it guttered too");
+        assert_eq!([left(&failing, 0.0), left(&failing, -40.0)], [0.0, 1.0]);
     }
 
     #[test]

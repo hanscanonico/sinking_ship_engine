@@ -88,6 +88,17 @@ fn soft_light(i: VsOut, way: vec3<f32>) -> vec3<f32> {
     return g.soft.rgb * mix(g.soft.w, 1.0, 0.5 + 0.5 * dot(way, g.soft_to.xyz));
 }
 
+// The cosines between which its edge fades in the wet of an eye.
+const SOFT_SEEN: vec2<f32> = vec2<f32>(0.955, 0.985);
+
+// The glint of life in an eye: the screen itself in its cornea, small, bright and the light's hue.
+fn soft_in_eye(i: VsOut, way: vec3<f32>) -> vec3<f32> {
+    if (i.wet.z > -0.5 || shade.kind != SHADE_EYE) { return vec3<f32>(0.0); }
+    let hue = g.soft.rgb / max(max(g.soft.r, max(g.soft.g, g.soft.b)), 1e-6);
+    let near = smoothstep(SOFT_SEEN.x, SOFT_SEEN.y, dot(way, g.soft_to.xyz));
+    return hue * (g.soft_to.w * near * EYE_CORNEA_ROUGH / shade.lobe_a);
+}
+
 // Her own wetness and what the water inside her left, where it ran (ADR 0159).
 fn soaked_by_all(i: VsOut, front: bool, live: bool) -> Soaked {
     var all = Soaked(0.0, 0.0, 0.0, 0.0, 0.0);
@@ -193,7 +204,8 @@ struct PrepassOut {
 // Whether the opaque passes leave this out, both alike; `alpha` its picture's.
 fn parted(i: VsOut, alpha: f32) -> bool {
     if (hair_fringed()) {
-        return hair_cover(i.uv, alpha, body_wet(i)) < HAIR_CORE;
+        let share = hair_cover(i.uv, alpha, body_wet(i));
+        return share < hair_core;
     }
     if (mat.emissive.w > 0.0 && alpha < shade_cutoff(mat.emissive.w, mat.shading, i.clip.xy)) {
         return true;
@@ -249,6 +261,9 @@ struct FringeOut {
     @location(2) velocity: vec4<f32>,
 };
 
+// Of a lamp's shadow, the taps each of several strands over a pixel takes.
+const FRINGE_TAPS: u32 = 2u;
+
 // What `parted` left out of hair, blended over the finished picture by how much it covers.
 @fragment
 fn fs_fringe(i: VsOut, @builtin(front_facing) front: bool) -> FringeOut {
@@ -256,6 +271,7 @@ fn fs_fringe(i: VsOut, @builtin(front_facing) front: bool) -> FringeOut {
     let share = hair_cover(i.uv, base.a * mat.base_color.a, body_wet(i));
     if (share < 0.004) { discard; }
     var o: FringeOut;
+    lamp_taps = FRINGE_TAPS;
     o.color = vec4<f32>(lit_at(i, front, base).rgb, share);
     o.velocity = vec4<f32>(velocity_of(i.now, i.was), 0.0, select(0.0, 1.0, share > HAIR_MOVES));
     return o;
@@ -304,7 +320,7 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     n = normalize(t * tn.x + b * tn.y + n * tn.z);
     n = normalize(mix(n, geo, soaked.film * FILM_LEVELS));
     n = normalize(n + cross(vec3<f32>(0.0, 1.0, 0.0), geo) * soaked.sheds);
-    let own = figure_detail(n, i.world, i.uv, i.uv1, painted, soaked.wet);
+    let own = figure_detail(n, i.world, i.uv, i.uv1, i.tangent.w, painted, soaked.wet);
     n = own.n;
     painted = own.albedo;
     n = shade_begin(mat.shading, mat.shading_more, mat.uv_xform, n, geo, i.tangent, i.world, i.uv, own.wet);
@@ -320,7 +336,8 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     let nl = max(dot(n, l), 0.0);
     let nh = max(dot(n, h), 0.0);
     let vh = max(dot(v, h), 0.0);
-    let a = rough * rough;
+    // A film's key is a wide screen: its glint on her steel is as wide, not a point's.
+    let a = rough * rough + 0.5 * g.sun_dir.w * air.eye.w;
 
     // Wet: darker, as water fills the surface's pores (its albedo toward its square).
     let albedo = shade_albedo(mix(painted, painted * painted, soaked.dark));
@@ -379,7 +396,7 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     env = mix(env, glass.rgb, glass.a);
     scr.ssr *= 1.0 - glass.a;
     let spec = shade_env(env_brdf(f0, rough, nv) * (horizon * horizon * aired), nv, albedo);
-    env += soft_light(i, r) / PI;
+    env += soft_light(i, r) / PI + soft_in_eye(i, r);
     col += indirect_light(scr, i.world, n, v, albedo, diffuse_col, env, spec, rough, inside, sky, ao, vec4<f32>(room.irr, room.w), soft_light(i, n));
     var glow = mat.emissive.rgb;
     if (window) { glow *= window_lit(v, geo, t, i.uv, fwidth(i.uv)); }

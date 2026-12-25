@@ -53,6 +53,15 @@ WAYS = {
         ("nose-left-elevation", 0.7),
         ("nose-right-elevation", 0.7),
     ),
+    # A cry at the top of his lungs: the jaw let down past where a word takes it, the teeth bared.
+    # A lip raised or drawn back by more folds over itself at its corner.
+    "Screams": (
+        ("mouth-open", 1.25),
+        ("mouth-upward-retraction", 0.15),
+        ("mouth-retraction", 0.1),
+        ("nose-left-elevation", 0.5),
+        ("nose-right-elevation", 0.5),
+    ),
     "EyesWide": (("eye-left-opened-up", 1.0), ("eye-right-opened-up", 1.0)),
     "EyesShut": (("eye-left-closure", 1.0), ("eye-right-closure", 1.0)),
     "EyesSlit": (("eye-left-slit", 1.0), ("eye-right-slit", 1.0)),
@@ -60,6 +69,38 @@ WAYS = {
     "BrowsGrieved": (("eyebrows-left-inner-up", 1.0), ("eyebrows-right-inner-up", 1.0)),
     "BrowsDown": (("eyebrows-left-down", 1.0), ("eyebrows-right-down", 1.0)),
 }
+# One of the film's own faces over its figure's build, worn whole and for good: MakeHuman's modelling
+# targets and their shares, "{}" for each side. As built the hero had a long lip, a heavy chin and a
+# needle of a nose, and was another man from every side.
+SCULPTED = "Sculpted"
+SCULPTS = {
+    "person": {
+        "nose/nose-scale-vert-decr": 0.35,
+        "nose/nose-scale-depth-decr": 0.35,
+        "nose/nose-width1-decr": 0.30,
+        "nose/nose-hump-decr": 0.20,
+        "nose/nose-point-width-decr": 0.20,
+        "eyes/{}-eye-scale-incr": 0.70,
+        "eyes/{}-eye-push1-in": 0.20,
+        "eyebrows/eyebrows-trans-forward": 0.28,
+        "eyebrows/eyebrows-trans-down": 0.25,
+        "cheek/{}-cheek-inner-decr": 0.35,
+        "cheek/{}-cheek-bones-incr": 0.55,
+        "cheek/{}-cheek-volume-decr": 0.40,
+        "head/head-fat-decr": 0.25,
+        "chin/chin-cleft-incr": 0.30,
+        "chin/chin-jaw-drop-incr": 0.25,
+        "chin/chin-prominent-incr": 0.25,
+        "chin/chin-width-decr": 0.45,
+        "chin/chin-height-decr": 0.20,
+        "mouth/mouth-angles-down": 0.35,
+        "mouth/mouth-scale-horiz-decr": 0.15,
+        "mouth/mouth-cupidsbow-incr": 0.40,
+        "mouth/mouth-lowerlip-volume-decr": 0.20,
+    },
+}
+# What lies on a brow and must go with it.
+SCULPTED_HAIR = ("HairSlick", "HairSlickLocks", "HairSlickSoakedLocks")
 # Degrees an eye turns at a look's full weight, to its owner's left and up.
 LOOKS = {
     "LookLeft": (24.0, 0.0),
@@ -88,16 +129,25 @@ TEETH_IN = 0.15
 SQUARE = 5.0
 # Metres over which the gums part, upper from lower.
 GUMS_PART = 0.004
+# Of how a tooth takes the light, what is its row's and not its own, and metres from the foremost back
+# to the middle that row bends round: each lit as a ball of its own, a smile was a string of beads.
+ROWS, ROWS_BEHIND = 0.7, 0.028
 # Metres under where the lips meet that the upper front teeth bite, and the lower: MakeHuman hangs
 # both so high that a parted mouth shows the lower ones alone.
 BITES = (0.0024, 0.0004)
 # Metres each way from the same middle within which the mouth's own lining lies; the ways, ahead and
 # up for one aside, that an eye may see a cheek from, and that it may see a face from; how many rows
-# of faces in from what is seen at rest are the lips; and the most times the lining is drawn in.
+# of faces in from what is seen at rest are the lips; and the most times the lining is drawn in,
+# and what shows its back, a millimetre each.
 MOUTHS = (0.050, 0.060, 0.055)
 ASIDE = [(ahead, up) for ahead in (-0.2, 0.0, 0.2, 0.45) for up in (-0.4, -0.15, 0.0, 0.15, 0.4)]
 ALL_ROUND = [(ahead, up) for ahead in (-0.2, 0.0, 0.5, 1.0, 2.0, 9.0) for up in (-1.0, 0.0, 1.0)]
-LIPS, DRAWN_IN = 2, 10
+LIPS, DRAWN_IN, BACKS_IN = 2, 10, 4
+
+# The base mesh's own vertices at a mouth's left corner, over it and under it; metres in from there
+# over which the lips come to part, out from there and from their seam over which they are held.
+CORNER = (11942, 7122)
+PARTS_OVER, HELD_OUT, HELD_UP = 0.0085, 0.0070, (0.005, 0.014)
 
 # Metres: a vertex this near another in the two builds is the same one.
 SAME = 4e-4
@@ -178,17 +228,28 @@ class Human:
         }
         self.meshes["skin"] = [tuple(face.vertices) for face in base.data.polygons]
         rest = {"skin": shown(base), **{name: shown(obj) for name, obj in worn.items()}}
-        units = os.path.join(
-            LocationService.get_mpfb_data("targets"), "expression", "units", "caucasian"
-        )
+        kept = LocationService.get_mpfb_data("targets")
+        units = os.path.join(kept, "expression", "units", "caucasian")
+        ways = {
+            way: [(os.path.join(units, target), share) for target, share in targets]
+            for way, targets in WAYS.items()
+        }
+        if figure in SCULPTS:
+            ways[SCULPTED] = [
+                (os.path.join(kept, *target.format(side).split("/")), share)
+                for target, share in SCULPTS[figure].items()
+                for side in ("lr" if "{}" in target else "l")
+            ]
         self.moved = {}
-        for way, targets in WAYS.items():
+        for way, targets in ways.items():
             keys = [
-                TargetService.load_target(
-                    base, os.path.join(units, target + ".target.gz"), weight=share, name="way"
-                )
+                TargetService.load_target(base, target + ".target.gz", weight=share, name="way")
                 for target, share in targets
             ]
+            for one, (_, share) in zip(keys, targets):
+                # A key's weight stops at 1 unless it is told of more.
+                one.slider_max = max(one.slider_max, share)
+                one.value = share
             for obj in worn.values():
                 ClothesService.fit_clothes_to_human(obj, base, set_parent=False)
             bpy.context.view_layer.update()
@@ -398,7 +459,7 @@ def bite(human):
     teeth[:, 2] += shifts[0] * (1.0 - low) + shifts[1] * low
     print("faces: teeth let down by %.1f and %.1f mm" % tuple(-1000 * by for by in shifts))
     for way, moved in human.moved.items():
-        found = jaw(human, way)
+        found = jaw(human, way) if way != SCULPTED else None
         for part, places, goes in (
             ("teeth", teeth, low[:, None]),
             ("tongue", human.rest["tongue"], True),
@@ -411,6 +472,35 @@ def bite(human):
     print("faces: %d of %d of the teeth go with the jaw" % ((low > 0.5).sum(), len(low)))
 
 
+def seal(human):
+    """The lips' corners kept shut in every way of the mouth, and less and less from there in.
+
+    MakeHuman parts them right up to the corner, and a mouth ajar showed a red slit at its far end.
+    """
+    at = human.rest["skin"]
+    corner = np.abs(at[list(CORNER), 0]).mean() - 0.0008
+    seam, front = at[list(CORNER), 2].mean(), human.rest["teeth"][:, 1].min() + 0.008
+    aside, up = np.abs(at[:, 0]), np.abs(at[:, 2] - seam)
+    inward = np.clip((corner - aside) / PARTS_OVER, 0.0, 1.0)
+    outward = np.clip((aside - corner) / HELD_OUT, 0.0, 1.0)
+    share = (1.0 - inward * inward * (3.0 - 2.0 * inward)) * (1.0 - outward)
+    share *= 1.0 - np.clip((up - HELD_UP[0]) / (HELD_UP[1] - HELD_UP[0]), 0.0, 1.0)
+    share *= human.body & (at[:, 1] < front)
+    held = np.nonzero(share)[0]
+    lips = human.body & (up < 0.0035) & (at[:, 1] < front) & (aside < corner + HELD_OUT)
+    for moved in human.moved.values():
+        by = moved.get("skin")
+        if by is None or np.abs(by[held]).max(initial=0.0) < STILL:
+            continue
+        goes = by.copy()
+        for index in held:
+            near = lips & (np.abs(at[:, 0] - at[index, 0]) < 0.0015)
+            if near.any():
+                goes[index] += (by[near].mean(0) - by[index]) * share[index]
+        moved["skin"] = goes
+    print("faces: lips held shut %.1f mm from the middle out" % (1000.0 * (corner - PARTS_OVER)))
+
+
 def line(human):
     """The mouth's lining kept out of sight in every way of the face: a jaw dropped sends it through a cheek."""
     at = human.rest["skin"]
@@ -419,7 +509,7 @@ def line(human):
     centres = np.array([at[list(face)].mean(0) for face in faces]) - middle
     near = np.nonzero((np.abs(centres) < MOUTHS).all(1))[0]
 
-    def seen(places, which, ways):
+    def seen(places, which, ways, by_its_back=False):
         """Those of the faces that an eye sees from one of the ways: to the side, ahead and up."""
         tree = bvhtree.BVHTree.FromPolygons(places.tolist(), faces)
         found = []
@@ -429,6 +519,9 @@ def line(human):
             side = 1.0 if centre[0] > middle[0] else -1.0
             spots = [Vector(spot) for spot in (centre, *(centre + (corners - centre) * 0.9))]
             looks = [Vector((side, -ahead, up)).normalized() for ahead, up in ways]
+            if by_its_back:
+                out = np.cross(corners[2] - corners[0], corners[-1] - corners[1])
+                looks = [look for look in looks if out @ look < -0.2 * np.linalg.norm(out)]
             if any(
                 tree.ray_cast(spot + look * 0.3, -look, 0.31)[2] == face
                 for look in looks
@@ -443,6 +536,9 @@ def line(human):
         rows = [index for face in near if lips[list(faces[face])].any() for index in faces[face]]
         lips[rows] = True
     hidden = [face for face in near if not lips[list(faces[face])].any()]
+    # An eyelid's edge and a nostril's show their backs at rest.
+    turned = set(seen(at, near, ASIDE, by_its_back=True))
+    whole = [face for face in near if face not in turned]
 
     def draw_in(ways):
         """What shows of it in some ways at once, drawn in as part of the first of them."""
@@ -458,6 +554,16 @@ def line(human):
         # What is seen still is seen between the lips, where it may be.
         between = np.unique([index for face in out for index in faces[face]]).astype(int)
         goes[between] = (at + by)[between]
+        # What shows its back is out through a cheek, a lip's own rows too: in by a little, or not at all.
+        lay, backs = goes.copy(), seen(goes, whole, ASIDE, by_its_back=True)
+        for _ in range(BACKS_IN):
+            if not backs:
+                break
+            drawn = np.unique([index for face in backs for index in faces[face]])
+            goes[drawn, 0] -= np.sign(goes[drawn, 0] - middle[0]) * 0.001
+            backs = seen(goes, whole, ASIDE, by_its_back=True)
+        left = np.unique([index for face in backs for index in faces[face]]).astype(int)
+        goes[left] = lay[left]
         human.moved[next(iter(ways))]["skin"] += goes - at - by
         if first:
             drawn = len(set(first) - set(out))
@@ -468,6 +574,18 @@ def line(human):
             draw_in({way: 1.0})
     for other in ("MouthWide", "MouthRound", "Grimace"):
         draw_in({"MouthOpen": 1.0, other: 0.5})
+
+
+def lit_in_rows(mesh):
+    """Its teeth's normals led toward their row's: what looks into the mouth keeps its own."""
+    at = points(mesh)
+    out = at - (at[:, 0].mean(), at[:, 1].min() + ROWS_BEHIND, 0.0)
+    out[:, 2] = 0.0
+    out /= np.linalg.norm(out, axis=1, keepdims=True)
+    own = np.array([normal.vector for normal in mesh.vertex_normals])
+    share = ROWS * np.clip(((own * out).sum(1, keepdims=True) + 0.35) * 2.2, 0.0, 1.0)
+    led = own * (1.0 - share) + out * share
+    mesh.normals_split_custom_set_from_vertices(led / np.linalg.norm(led, axis=1, keepdims=True))
 
 
 def mouth(name, part, human, rig):
@@ -481,6 +599,8 @@ def mouth(name, part, human, rig):
     for loop, uv in zip(layer.data, human.uvs[part]):
         loop.uv = uv
     mesh.shade_smooth()
+    if name == "Teeth":
+        lit_in_rows(mesh)
     mesh.materials.append(material(name))
     obj = bpy.data.objects.new(name, mesh)
     mesh.name = name
@@ -497,6 +617,7 @@ def mouth(name, part, human, rig):
 def move_faces(figure, rig):
     human = Human(figure)
     bite(human)
+    seal(human)
     line(human)
     parts = ["skin", "eyes", "brows", "lashes"]
     places = np.concatenate([human.rest[part] for part in parts])
@@ -508,7 +629,7 @@ def move_faces(figure, rig):
     tree = tree_over(places[index])
     skin = np.nonzero(human.body)[0]
     skins = tree_over(human.rest["skin"][skin])
-    for name in ("Body", "Moustache", "BrowLocks", "MoustacheLocks"):
+    for name in ("Body", "Moustache", "BrowLocks", "MoustacheLocks", *SCULPTED_HAIR):
         obj = bpy.data.objects.get(name)
         if obj is None:
             continue
@@ -534,6 +655,8 @@ def move_faces(figure, rig):
                 for rank in range(4)
             ]
         for way, moved in human.moved.items():
+            if name in SCULPTED_HAIR and way != SCULPTED:
+                continue
             by = np.concatenate(
                 [moved.get(part, np.zeros_like(human.rest[part])) for part in parts]
             )

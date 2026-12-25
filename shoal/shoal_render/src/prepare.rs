@@ -4,7 +4,7 @@ use glam::Vec4;
 
 use crate::batch::{
     add_to_batches, back_to_front, instance_normal, list_hash, list_keys, order_into, Gather,
-    InstanceU, Instances, Scratch, Seen, SkinBatch, CASTS, DRAW_ARGS_SIZE,
+    InstanceU, Instances, Scratch, Seen, SkinBatch, Stood, CASTS, DRAW_ARGS_SIZE,
     INSTANCES_PER_UPLOAD_JOB, INSTANCE_SIZE, MODEL_SIZE, SEEN_CLEAR, SEEN_PER_JOB, WATER,
 };
 use crate::{
@@ -157,8 +157,14 @@ impl Renderer {
         };
         scratch.lists = lists;
         mark("faces");
+        let passes: Vec<&cull::Frustum> = std::iter::once(&cam_f).chain(&cascade_f).collect();
         let (skin_batches, skin_prev) =
-            self.skinned_instances(placed, motion, &mut stats.stale, &mut scratch);
+            self.skinned_instances(placed, motion, &passes, &mut stats.stale, &mut scratch);
+        let people = if faces.iter().any(|f| f.people) {
+            people_before(faces, &self.stood(&skin_batches, placed))
+        } else {
+            Vec::new()
+        };
         let total = placed + scratch.skin_instances.len();
         self.grow_instances(total);
         // True for the camera's (with the normal matrix), false for shadow passes (model alone).
@@ -191,12 +197,13 @@ impl Renderer {
         }
         self.timings.prepare_marks = marks;
         self.scratch.lookups = lookups;
-        let fringed = skin_batches.iter().any(|b| self.fringes(b));
+        let fringed = (skin_batches.iter()).any(|b| b.is_seen(0) && self.fringes(b));
         Prepared {
             main,
             shadow,
             faces: face_batches,
             skin: skin_batches,
+            people,
             clear,
             refracts,
             fringed,
@@ -349,11 +356,34 @@ impl Renderer {
         }
     }
 
+    /// Those of the batches that cast, each instance alone; `placed` come before them all.
+    fn stood(&self, batches: &[SkinBatch], placed: usize) -> Vec<Stood> {
+        let materials = &self.tables.materials;
+        let hidden = self.view.hidden;
+        let items = (self.skin.pending.iter())
+            .filter(|it| materials.live(it.material.key()) && it.layers & hidden == 0);
+        let casts = (batches.iter()).flat_map(|b| {
+            let casts = self.material_gpu(b.material).casts_shadow;
+            std::iter::repeat_n(casts, b.count as usize)
+        });
+        (items.zip(casts).zip(placed as u32..))
+            .filter(|((_, casts), _)| *casts)
+            .filter_map(|((it, _), instance)| {
+                Some(Stood {
+                    mesh: it.mesh,
+                    instance,
+                    ball: self.skin.ball(it)?,
+                })
+            })
+            .collect()
+    }
+
     /// The palette offset rides in the normal matrix's unused fourth column.
     fn skinned_instances(
         &mut self,
         placed: usize,
         motion: bool,
+        passes: &[&cull::Frustum],
         stale_items: &mut u32,
         scratch: &mut Scratch,
     ) -> (Vec<SkinBatch>, Vec<[[f32; 4]; 4]>) {
@@ -384,13 +414,22 @@ impl Renderer {
                 normal,
             });
             let n = (placed + skin_instances.len()) as u32 - 1;
+            let sees = |ball: Vec4| {
+                let each = passes.iter().enumerate();
+                each.fold(0, |mask, (p, pass)| mask | u8::from(pass.sees(ball)) << p)
+            };
+            let seen = self.skin.ball(it).map_or(0, sees);
             match skin_batches.last_mut() {
-                Some(b) if b.mesh == it.mesh && b.material == it.material => b.count += 1,
+                Some(b) if b.mesh == it.mesh && b.material == it.material => {
+                    b.count += 1;
+                    b.seen |= seen;
+                }
                 _ => skin_batches.push(SkinBatch {
                     mesh: it.mesh,
                     material: it.material,
                     start: n,
                     count: 1,
+                    seen,
                 }),
             }
         }
@@ -701,6 +740,19 @@ fn pass_batches(
         }
     });
     left_out
+}
+
+/// Whom each face that holds people sees, within its lamp's reach.
+fn people_before(faces: &[lights::FaceJob], stood: &[Stood]) -> Vec<Vec<Stood>> {
+    let seen = |f: &lights::FaceJob| {
+        let frustum = cull::Frustum::new(&f.view_proj, true);
+        let reached =
+            |b: Vec4| (b.truncate() - f.light_pos).length() <= f.range + b.w && frustum.sees(b);
+        (stood.iter().copied())
+            .filter(|one| f.people && reached(one.ball))
+            .collect()
+    };
+    faces.iter().map(seen).collect()
 }
 
 /// Casters within a light's reach found once for its six faces, then each face's frustum.

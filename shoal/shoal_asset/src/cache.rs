@@ -41,8 +41,8 @@ use crate::figure::{Channel, Clip, FigurePart, MorphTarget, Skeleton, Track, Trs
 use crate::hash::combine;
 use crate::{AssetError, MaterialLook};
 
-/// 2: materials carry their [`MaterialLook`]; figures their chunks.
-pub const MODEL_VERSION: u32 = 2;
+/// 2: materials carry their [`MaterialLook`], figures their chunks; 3: no tangent is nought.
+pub const MODEL_VERSION: u32 = 3;
 /// Part of every texture key: bump it and every texture rebakes.
 pub const TEX_VERSION: u32 = 1;
 /// Of the SKIN, ANIM and MRPH chunks.

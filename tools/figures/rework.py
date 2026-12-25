@@ -6,7 +6,8 @@
 Reads the port's figure (its body, rig, takes and cloth) and writes ours: hats fitted to the head and
 the hair pressed under them, ties of one piece, shirts that reach their collars, waistcoats joined
 over the shoulders, trousers without holes, and insides to every collar, hem and cuff, since the game
-draws no back of a face. `python tools/export_assets.py person woman ...` then exports them.
+draws no back of a face. After it film.py puts on what the film asks, and only then `python
+tools/export_assets.py person woman ...` exports them, and film_teeth.py makes their teeth's pictures.
 
 Blender's axes: a figure faces -Y, +X is its left, Z up, metres; it rests with its arms out.
 """

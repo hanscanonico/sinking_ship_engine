@@ -1,6 +1,6 @@
 # 0370 — The film is heard by itself: a track a shot, and music written to its cut
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); revised by 0549, 0558
 
 Summary: intro film's sound: one stereo effects track a shot made by tools/make_film_sound.py from public-domain clips, four acts of music written to the cut by make_score.py, two made voices, the match unheard; `listen OUT.wav film` renders its mix with no window
 

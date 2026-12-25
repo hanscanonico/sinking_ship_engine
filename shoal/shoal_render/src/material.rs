@@ -36,6 +36,13 @@ pub struct MaterialDesc {
     pub wear: Option<Wear>,
 }
 
+impl MaterialDesc {
+    /// Read on its meshes' second UVs: its wear's, or how what is worn is folded.
+    fn second_picture(&self) -> Option<TextureHandle> {
+        self.wear.map(|w| w.map).or_else(|| self.shading.picture())
+    }
+}
+
 /// Baked for its meshes, read on their second UVs (glTF's `TEXCOORD_1`; wear.wgsl), linear:
 ///
 /// | channel | what it says of a point | none |
@@ -213,7 +220,13 @@ pub enum Flow {
     /// A `Body` whose corners' uv say how much foam lies on it and how choppy it is, 0 to 1.
     Field,
     /// Simulated whole, `grows` times a room's: corners as a `Field`'s, uv1 its hollow and its fade.
-    Torrent { grows: f32 },
+    Torrent {
+        grows: f32,
+        /// The slope of the ripples on it where it lies calm.
+        stirs: f32,
+        /// How far its froth gathers and parts, 0 to 1: not at all, it lies as evenly as it was made.
+        parts: f32,
+    },
 }
 
 impl Flow {
@@ -226,7 +239,7 @@ impl Flow {
         }
     }
 
-    /// clear.wgsl's `see_flow`: kind (0 still to 5 torrent), foam, thick or tears, round or thrown.
+    /// clear.wgsl's `see_flow`: kind (0 to 5), foam or grows, thick, tears or stirs, a flag or parts.
     fn packed(&self) -> [f32; 4] {
         match *self {
             Flow::Still => [0.0; 4],
@@ -235,7 +248,11 @@ impl Flow {
             Flow::Thrown { tears } => [2.0, 0.0, tears.max(1e-5), 1.0],
             Flow::Froth { round } => [3.0, 0.0, 0.0, if round { 1.0 } else { 0.0 }],
             Flow::Field => [4.0, 0.0, 0.0, 0.0],
-            Flow::Torrent { grows } => [5.0, grows.max(1.0), 0.0, 0.0],
+            Flow::Torrent {
+                grows,
+                stirs,
+                parts,
+            } => [5.0, grows.max(1.0), stirs.max(0.0), parts.clamp(0.0, 1.0)],
         }
     }
 }
@@ -559,7 +576,7 @@ impl Renderer {
                     wgpu::BindGroupEntry {
                         binding: 6,
                         resource: wgpu::BindingResource::TextureView(tex(
-                            m.wear.map(|w| w.map),
+                            m.second_picture(),
                             self.tables.default_wear,
                         )),
                     },
@@ -599,9 +616,9 @@ impl Renderer {
             (None, None) => None,
             (b, _) => Some(b.as_ref().map(|b| self.block_buffer(b))),
         };
-        // The group made again for that, or for another wear picture.
-        let picture = |d: &MaterialDesc| d.wear.map(|w| w.map);
-        let regroup = (reblock.is_some() || picture(&desc) != picture(&gpu.desc)).then(|| {
+        // The group made again for that, or for another picture on its second UVs.
+        let anew = reblock.is_some() || desc.second_picture() != gpu.desc.second_picture();
+        let regroup = anew.then(|| {
             let block = reblock.as_ref().map_or(gpu.block.as_ref(), Option::as_ref);
             self.material_group(&gpu.uniform, block, &desc)
         });
@@ -716,9 +733,14 @@ mod tests {
         assert_eq!(Flow::Body { foam: 1.5 }.packed(), [1.0, 1.5, 0.0, 0.0]);
         assert_eq!(Flow::Froth { round: true }.packed(), [3.0, 0.0, 0.0, 1.0]);
         assert_eq!(Flow::Thrown { tears: 0.01 }.packed(), [2.0, 0.0, 0.01, 1.0]);
+        let torrent = Flow::Torrent {
+            grows: 0.2,
+            stirs: 0.1,
+            parts: 0.7,
+        };
         assert_eq!(
-            Flow::Torrent { grows: 0.2 }.packed(),
-            [5.0, 1.0, 0.0, 0.0],
+            torrent.packed(),
+            [5.0, 1.0, 0.1, 0.7],
             "a torrent is never finer than a room's"
         );
         let wgsl = include_str!("shaders/clear.wgsl");

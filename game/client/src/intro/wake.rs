@@ -1,7 +1,8 @@
 //! Her way through the sea (ADR 0369): it goes by her, and she leaves a wake in it.
 
 use glam::{Mat4, Vec2, Vec3};
-use shoal_render::{FoamPatch, HullAfloat, OceanSettings, HULL_STATIONS};
+use serde::Deserialize;
+use shoal_render::{FoamPatch, HullAfloat, OceanSettings, SeaRing, HULL_STATIONS, MAX_SEA_RINGS};
 
 /// Patches of foam down each side of her, and astern of her.
 const ASIDE: usize = 10;
@@ -12,6 +13,34 @@ const SPREADS: f32 = 0.09;
 const TOLD_TO: f32 = 52.0;
 /// Metres a second at which she leaves all the wake there is.
 const FULL_AHEAD: f32 = 11.5;
+/// Seconds till nothing is left of a ring.
+const RINGS_FOR: f64 = 7.0;
+
+/// Something small meets the sea, and rings go out from there.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ring {
+    pub from: f64,
+    /// Along x and z, in the world.
+    pub at: [f32; 2],
+    /// Metres: a flower's are one thousandth.
+    pub high: f32,
+}
+
+/// Those there are at a second, the latest where there are too many.
+pub fn rings(told: &[Ring], seconds: f64) -> Vec<SeaRing> {
+    let gone = |ring: &Ring| seconds - ring.from;
+    let alive = |ring: &&Ring| (0.0..RINGS_FOR).contains(&gone(ring));
+    let mut alive: Vec<&Ring> = told.iter().filter(alive).collect();
+    alive.sort_by(|a, b| gone(a).total_cmp(&gone(b)));
+    let shown = alive.into_iter().take(MAX_SEA_RINGS);
+    let shown = shown.map(|ring| SeaRing {
+        at: ring.at.into(),
+        since: gone(ring) as f32,
+        high: ring.high,
+    });
+    shown.collect()
+}
 
 /// The sea goes by her as fast as she steams; `told` where a simulated water has her stem's foam.
 pub fn stream(ocean: &mut OceanSettings, her: Mat4, (steams, seconds): (f32, f64), told: bool) {
@@ -112,6 +141,22 @@ mod tests {
         assert_eq!(ocean.going, Vec2::new(-10.0, 0.0));
         assert_eq!(ocean.gone, Vec2::new(-30.0, 0.0));
         assert_eq!(ocean.told, TOLD_TO);
+    }
+
+    #[test]
+    fn a_ring_begins_as_it_is_told_and_the_latest_are_the_ones_shown() {
+        let told: Vec<Ring> = (0..12u8)
+            .map(|index| Ring {
+                from: f64::from(index) * 0.1,
+                at: [f32::from(index), 0.0],
+                high: 0.001,
+            })
+            .collect();
+        assert!(rings(&told, -0.1).is_empty());
+        assert_eq!(rings(&told, 0.05).len(), 1);
+        let all = rings(&told, 2.0);
+        assert_eq!((all.len(), all[0].at.x), (MAX_SEA_RINGS, 11.0));
+        assert!(rings(&told, 60.0).is_empty());
     }
 
     #[test]

@@ -69,7 +69,7 @@ pub(crate) struct GlobalsU {
     shadow_params: [f32; 4],
     screen: [f32; 4],
     clouds: [f32; 4],
-    /// x `Renderer::clock`; y the place in TAA's sequence, for blue noise; z since the last frame.
+    /// x `Renderer::clock`, z since the last frame; y TAA's place, for blue noise; w 1 by a key.
     clock: [f32; 4],
 }
 
@@ -214,12 +214,12 @@ impl Renderer {
                 light.fog_base_height,
                 light.fog_max_opacity,
             ],
-            fill: light.fill.extend(0.0).into(),
+            fill: light.fill.extend(light.bounce).into(),
             soft: (light.soft)
                 .map_or(Vec4::ZERO, |soft| soft.color.extend(soft.round))
                 .into(),
             soft_to: (light.soft)
-                .map_or(Vec4::ZERO, |soft| soft.toward.extend(0.0))
+                .map_or(Vec4::ZERO, |soft| soft.toward.extend(soft.seen))
                 .into(),
             cascade_vp,
             cascade_splits: setup.splits,
@@ -231,7 +231,12 @@ impl Renderer {
                 light.cloud_height,
                 light.cloud_wind,
             ],
-            clock: [self.clock, setup.noise_frame, self.since, 0.0],
+            clock: [
+                self.clock,
+                setup.noise_frame,
+                self.since,
+                f32::from(light.key.is_some()),
+            ],
         };
         self.ctx
             .queue

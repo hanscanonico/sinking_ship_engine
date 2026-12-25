@@ -1,6 +1,6 @@
 # 0407 — The film's iceberg is broken from blocks, and its lights glow
 
-Status: accepted (2026-12-23); revised by 0433
+Status: accepted (2026-12-23); revised by 0433, 0555
 
 Summary: intro film's iceberg heaped from a hundred split blocks (seracs, `tools/models/film_berg.py`) and skinned with a made picture of broken ice (`tools/break_ice.py`, `textures/broken_ice`); an ice's `tangent.w` tells its crease by size and its bitangent's way by sign; a light seen glows (`SpriteLook::Glow`, `intro/glare.rs`), the distress rocket's hundred stars slow, droop and gutter; cloth dyed near black keeps little sheen; the parting filmed from the boat as it goes down, her last plunge against the light on the sea
 

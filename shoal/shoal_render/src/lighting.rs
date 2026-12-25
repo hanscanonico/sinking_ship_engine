@@ -64,6 +64,8 @@ pub struct Lighting {
     pub key: Option<Key>,
     /// A film's, from all round over the sky's own: lux, linear RGB. None of it reaches a room.
     pub fill: Vec3,
+    /// Of a film's lamps, the share that comes back from all about them; a room's probe has its own.
+    pub bounce: f32,
     pub soft: Option<Soft>,
     pub aurora: Option<Aurora>,
 }
@@ -77,6 +79,8 @@ pub struct Soft {
     pub color: Vec3,
     /// The share of it on what faces straight away from it.
     pub round: f32,
+    /// Cd/m² of the screen itself, small in the wet of an eye.
+    pub seen: f32,
 }
 
 /// The northern lights, low over the horizon: the sky and the sea's mirror show them.
@@ -150,6 +154,7 @@ impl Lighting {
             vignette: 0.25,
             key: None,
             fill: Vec3::ZERO,
+            bounce: 0.0,
             soft: None,
             aurora: None,
         }

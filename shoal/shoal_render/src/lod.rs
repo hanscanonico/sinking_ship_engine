@@ -1,6 +1,6 @@
 //! Levels of detail (ADR 0051): per static mesh, a camera chain and a depth chain welded by place.
 
-use crate::Vertex;
+use crate::{SkinnedVertex, Vertex};
 
 /// LOD0 among them.
 pub(crate) const MAX_LEVELS: usize = 6;
@@ -235,6 +235,46 @@ pub(crate) fn make(
     made
 }
 
+/// Of a figure at rest, as few faces as stray `most` metres, its corners `held` by 1 all kept.
+pub fn simplified(vertices: &[SkinnedVertex], indices: &[u32], held: &[u8], most: f32) -> Vec<u32> {
+    /// Of a normal's own length, how far astray it is as bad as a corner `most` metres off.
+    const NORMAL_STRAYS: f32 = 0.35;
+    let places = indices.iter().map(|&at| vertices[at as usize].base.pos);
+    let places = places.map(glam::Vec3::from);
+    let low = places.clone().fold(glam::Vec3::MAX, glam::Vec3::min);
+    let wide = (places.fold(glam::Vec3::MIN, glam::Vec3::max) - low).max_element();
+    if indices.is_empty() || wide <= 0.0 {
+        return indices.to_vec();
+    }
+    let floats: &[f32] = bytemuck::cast_slice(vertices);
+    let stride = std::mem::size_of::<SkinnedVertex>();
+    let mut out = vec![0u32; indices.len()];
+    let left = meshoptimizer::simplify_with_attributes(
+        &mut out,
+        indices,
+        indices.len(),
+        floats,
+        vertices.len(),
+        stride,
+        &floats[NORMAL_AT..],
+        stride,
+        &[most / NORMAL_STRAYS / wide; 3],
+        3,
+        Some(held),
+        0,
+        most,
+        meshoptimizer::SIMPLIFY_ERROR_ABSOLUTE
+            | meshoptimizer::SIMPLIFY_SPARSE
+            | meshoptimizer::SIMPLIFY_PRUNE
+            | meshoptimizer::SIMPLIFY_PERMISSIVE,
+        None,
+    );
+    match left {
+        Ok(left) => reordered(&out[..left], vertices.len(), true),
+        Err(_) => indices.to_vec(),
+    }
+}
+
 /// What a pass allows a level to stray, and what it leaves out as too small to show (ADR 0051).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LodSettings {
@@ -448,6 +488,23 @@ mod tests {
             "{:?}",
             depth.vertices
         );
+    }
+
+    #[test]
+    fn a_figure_is_simplified_as_far_as_it_may_stray_and_what_is_held_stays() {
+        let ball = MeshData::sphere(0.2, 48, 96);
+        let one = |base: &Vertex| SkinnedVertex {
+            base: *base,
+            ..SkinnedVertex::default()
+        };
+        let corners: Vec<_> = ball.vertices.iter().map(one).collect();
+        let faces = |held: u8, most: f32| {
+            let held = vec![held; corners.len()];
+            simplified(&corners, &ball.indices, &held, most).len() / 3
+        };
+        let [whole, near, far] = [0.0, 0.001, 0.01].map(|most| faces(0, most));
+        assert!(near < whole / 3 && far < near / 2 && far > 8);
+        assert!(faces(1, 0.01) > whole * 9 / 10, "none let go");
     }
 
     #[test]

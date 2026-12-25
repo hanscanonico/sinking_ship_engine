@@ -107,6 +107,7 @@ fn main() {
             shadow: Some(LightShadow {
                 frame: Quat::IDENTITY,
                 version: 0,
+                people: false,
             }),
             layers: LAYER_INSIDE,
             bounces: true,

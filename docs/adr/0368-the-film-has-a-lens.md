@@ -1,6 +1,6 @@
 # 0368 — The film has a lens, a light and a grade of its own
 
-Status: accepted (2026-12-23); revised by 0430
+Status: accepted (2026-12-23); revised by 0430, 0536
 
 Summary: intro film, a cinematographer's camera: `Lens` (depth of field by an f-number and a focus pulled between points and people, a shutter's streaks), a fixed EV, a key light, a CDL grade, her lamps' share by the second, 2.39 bars; `--studio` films single shots as the reel is written
 

@@ -189,15 +189,21 @@ impl DeckLamps {
         self.lights.show(pose, Some(seconds));
     }
 
-    /// Each on the piece of her it stands on (`piece`, by x along her).
-    pub fn drawn(&self, piece: impl Fn(f32) -> Mat4, mains: f32, items: &mut Vec<DrawItem>) {
+    /// Each on the piece of her it stands on, on the `mains` left there (both by x along her).
+    pub fn drawn(
+        &self,
+        piece: impl Fn(f32) -> Mat4,
+        mains: impl Fn(f32) -> f32,
+        items: &mut Vec<DrawItem>,
+    ) {
         let kind_at = |kind: Kind| KINDS.iter().position(|&k| k == kind).unwrap_or(0);
         let looks = &self.looks;
         for body in &self.bodies {
             let k = kind_at(body.kind);
             let local = body.place;
+            let at = self.lights.placed()[body.light].mount.x as f32;
             let material = if body.glows {
-                let power = photometry::shown_power(self.lights.power(body.light), mains);
+                let power = photometry::shown_power(self.lights.power(body.light), mains(at));
                 looks.glass[k][power as usize]
             } else if body.tint.is_some() && body.finish == Finish::White {
                 looks.boards[k]
@@ -209,7 +215,6 @@ impl DeckLamps {
             } else {
                 looks.cube
             };
-            let at = self.lights.placed()[body.light].mount.x as f32;
             items
                 .push(DrawItem::new(mesh, material, piece(at) * local).with_layers(LAYER_OPEN_AIR));
         }
@@ -220,14 +225,12 @@ impl DeckLamps {
         &self,
         piece: impl Fn(f32) -> Mat4,
         camera: &Camera,
-        mains: f32,
+        mains: impl Fn(f32) -> f32,
     ) -> Vec<LocalLight> {
         let mut out = Vec::new();
-        if mains <= 0.0 {
-            return out;
-        }
         for (index, light) in self.lights.placed().iter().enumerate() {
-            if !self.lights.on(index) {
+            let mains = mains(light.mount.x as f32);
+            if mains <= 0.0 || !self.lights.on(index) {
                 continue;
             }
             let on = piece(light.mount.x as f32);

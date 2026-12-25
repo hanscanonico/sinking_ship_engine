@@ -16,6 +16,7 @@ use super::rocket::Rocket;
 use super::shear::Shear;
 use super::sparks::Sparks;
 use super::torrent::Torrent;
+use super::wake::Ring;
 use glam::{Mat4, Vec2, Vec3};
 use serde::Deserialize;
 use shoal_render::Camera;
@@ -162,6 +163,8 @@ pub struct Shot {
     pub sparks: Vec<Sparks>,
     #[serde(default)]
     pub plunges: Vec<Plunge>,
+    #[serde(default)]
+    pub rings: Vec<Ring>,
     #[serde(default)]
     pub torrents: Vec<Torrent>,
     #[serde(default)]

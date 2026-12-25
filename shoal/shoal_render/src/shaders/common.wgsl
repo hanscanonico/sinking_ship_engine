@@ -9,15 +9,15 @@ struct Globals {
     sun_color: vec4<f32>,       // rgb sun radiance scale, w = 1 (0 while capturing a room probe)
     sky_params: vec4<f32>,      // x haze, y sky intensity, z ground albedo, w sky in LAYER_INSIDE
     fog: vec4<f32>,             // x density, y height falloff, z base height, w max opacity
-    fill: vec4<f32>,            // rgb a film's light from all round, over the sky's (lux)
+    fill: vec4<f32>,            // rgb a film's light from all round, over the sky's (lux), w `Lighting::bounce`
     soft: vec4<f32>,            // rgb a film's on people alone (lux), w its share on what faces away
-    soft_to: vec4<f32>,         // xyz to its middle
+    soft_to: vec4<f32>,         // xyz to its middle, w its own cd/m2, as an eye's wet shows it
     cascade_vp: array<mat4x4<f32>, 4>,
     cascade_splits: vec4<f32>,  // view-space far distance of each cascade
     shadow_params: vec4<f32>,   // x 1 / map size, y normal bias (m), z cascade count, w debug
     screen: vec4<f32>,          // x = width, y = height, z = 1/width, w = 1/height
     clouds: vec4<f32>,          // x cover 0..1, y thickest optical depth, z height, w wind (m/s)
-    clock: vec4<f32>,           // x = seconds of the match shown (its ticks' clock), z of them since last frame
+    clock: vec4<f32>,           // x = seconds of the match shown, z of them since last frame, w 1 by a film's key
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -717,14 +717,17 @@ const AURORA_WIDE: f32 = 1.15;
 const AURORA_GLOW: f32 = 0.055;
 const AURORA_VEIL: f32 = 0.16;
 const AURORA_NITS: f32 = 0.0060;
-// Oxygen's green, paled as the eye sees it, and nitrogen's violet over it.
-const AURORA_LOW: vec3<f32> = vec3<f32>(0.42, 1.0, 0.80);
-const AURORA_HIGH: vec3<f32> = vec3<f32>(0.52, 0.50, 1.0);
+// Oxygen's green, all but drained of it to sit in a night of blues, and nitrogen's violet over it.
+const AURORA_LOW: vec3<f32> = vec3<f32>(0.50, 0.90, 1.0);
+const AURORA_HIGH: vec3<f32> = vec3<f32>(0.50, 0.55, 1.0);
 
 // Its curtains: how many, how far each strays along itself, its hem's height in radians.
 const AURORA_SHEETS: i32 = 3;
 const AURORA_STRAYS: f32 = 1.9;
 const AURORA_HEM: vec3<f32> = vec3<f32>(0.020, 0.026, 0.018);
+// Rays stand up in fans, where a slow noise is over these; between them a curtain hangs even.
+const AURORA_FANS: vec2<f32> = vec2<f32>(0.40, 0.74);
+const AURORA_EVEN: f32 = 0.36;
 
 // A curtain turns back on itself: bright where one looks along it. A sharp hem reads as hills.
 fn aurora_sheets(turn: f32, high: f32, t: f32) -> f32 {
@@ -739,8 +742,11 @@ fn aurora_sheets(turn: f32, high: f32, t: f32) -> f32 {
         let along = abs(1.0 + AURORA_STRAYS * (beside - bends) / 0.05);
         let sways = cloud_noise(vec2<f32>(s * 1.9, lane + 2.0));
         let hem = AURORA_HEM.x + AURORA_HEM.y * n + AURORA_HEM.z * sways;
-        let rays = 0.55 * cloud_noise(vec2<f32>(s * 11.0 + t * 0.05, lane + 4.0))
-            + 0.45 * cloud_noise(vec2<f32>(s * 31.0 - t * 0.11, lane + 6.0));
+        // Finer rays than these read as banding.
+        let drawn = 0.66 * cloud_noise(vec2<f32>(s * 4.0 + t * 0.03, lane + 4.0))
+            + 0.34 * cloud_noise(vec2<f32>(s * 9.0 - t * 0.05, lane + 5.0));
+        let fans = smoothstep(AURORA_FANS.x, AURORA_FANS.y, cloud_noise(vec2<f32>(s * 1.5 + t * 0.02, lane + 8.0)));
+        let rays = mix(AURORA_EVEN, drawn, fans);
         let over = high - hem;
         let tall = 0.022 + 0.17 * rays * rays;
         let falls = smoothstep(-0.035, 0.035, over) * exp(-max(over, 0.0) / tall);

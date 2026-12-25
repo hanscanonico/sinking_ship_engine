@@ -1,6 +1,6 @@
 # 0163 — People seen close: skin, weaves, beards and what they wear
 
-Status: accepted (2026-12-17); revises 0039
+Status: accepted (2026-12-17); revises 0039; revised by 0473
 
 Summary: People seen close: skin's relief, flush and stubble, irises, weaves and patterns in the shader (`figure_detail.wgsl`), told by the seat (`figure_look`); beards, moustaches and hair under caps as fur shells, belts, chains, neckerchiefs, spectacles and skirt folds made at load (`trimmings`); a part with no texture takes its tint as its colour; the `portraits` example
 
