@@ -34,6 +34,9 @@ pub(crate) const RECOIL_FOR: f32 = 1.0;
 /// How far back a back goes as thrown, and at most past that: clip and recoil together.
 pub(crate) const BENDS_EASY: f32 = 14.0 * PI / 180.0;
 pub(crate) const BENDS_MORE: f32 = 14.0 * PI / 180.0;
+/// The same of a head, neck to crown, off upright.
+pub(crate) const HEAD_EASY: f32 = 22.0 * PI / 180.0;
+pub(crate) const HEAD_MORE: f32 = 18.0 * PI / 180.0;
 
 /// Metres.
 pub(crate) const REGARD_RANGE: f32 = 7.0;
@@ -336,8 +339,17 @@ pub fn thrown_back(back: Vec3) -> f32 {
 
 /// How far of `thrown` a back bends.
 pub fn bends_back(thrown: f32) -> f32 {
-    let over = (thrown - BENDS_EASY).max(0.0);
-    thrown.min(BENDS_EASY) + BENDS_MORE * (1.0 - (-over / BENDS_MORE).exp())
+    eased_past(thrown, BENDS_EASY, BENDS_MORE)
+}
+
+/// How far of `thrown` a head goes back.
+pub fn head_goes_back(thrown: f32) -> f32 {
+    eased_past(thrown, HEAD_EASY, HEAD_MORE)
+}
+
+fn eased_past(thrown: f32, easy: f32, more: f32) -> f32 {
+    let over = (thrown - easy).max(0.0);
+    thrown.min(easy) + more * (1.0 - (-over / more).exp())
 }
 
 fn tip_toward(way: Vec3, angle: f32) -> Quat {
@@ -437,6 +449,9 @@ mod tests {
             "further, less and less"
         );
         assert!(most < 28.0, "{most}");
+        let head = |degrees: f32| head_goes_back(degrees.to_radians()).to_degrees();
+        assert!((head(20.0) - 20.0).abs() < 1e-3, "as thrown");
+        assert!(22.0 < head(45.0) && head(45.0) < head(75.0) && head(90.0) < 40.0);
     }
 
     #[test]

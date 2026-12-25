@@ -1,6 +1,6 @@
 # 0391 — A blow bends no back further than one goes
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); revised by 0535 (the lean counts, the head too)
 
 Summary: What throws a figure's back behind it (its clip and a blow's recoil) is eased from 14 degrees and stops short of 28 (`figure_sway::bends_back`, `people::hold_back`); each was tuned alone and nothing held their sum, so a seat shoved hard folded flat at the waist over legs that stood; bends forward are as they were; drawn only
 
