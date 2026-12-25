@@ -1,6 +1,6 @@
 # 0399 — She parts in the film as its reel says
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); revised by 0524
 
 Summary: intro film's climax: shots counted from what befalls her (`after`), her halves swung about her keel wider than a match has them (`gape`), torn ends, powder and planks where her decks part (`shears`, `sheds`, `film_tear.py`), four views of one break held to one table of angles
 

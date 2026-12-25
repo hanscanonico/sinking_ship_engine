@@ -1,6 +1,6 @@
 # 0508 — The film's rooms and its night are lit by what is in them
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); revised by 0523, 0524, 0525
 
 Summary: intro film's light, third round: some of her lamps may fail while the rest burn (`Looks::failing`, a share of light by seconds for a stretch along her, `her_lights::Failing`), one by one before the wave in the corridor; a room has no lamp of the film's that is not one of hers or its fire's; ice, and she herself from the break on, are lit from behind with next to no fill, under one sky; a filmed sea mirrors what stands at the picture's top on past it (`past_the_top` in `ocean.wgsl`) and gives back a fifth of a lamp's light (`FILMED_LAMPED`)
 

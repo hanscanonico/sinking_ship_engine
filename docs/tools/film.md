@@ -8,8 +8,8 @@ know leaves the game without its film (`WARN no intro: …`), so run
 
 ## Filming it
 
-- **Whole**: `last_one_dry --unseen --intro --drive "rec intro; wait 176; quit" --record DIR --draft
-  --size 1280x720`, six minutes or so. Without `--record`, `--intro` opens a playtest on it; any key
+- **Whole**: `last_one_dry --unseen --intro --drive "rec intro; wait 184; quit" --record DIR --draft
+  --size 1280x720`; the wait is longer than the film. At 1920x1080 it takes some 50 minutes. Without `--record`, `--intro` opens a playtest on it; any key
   leaves it (`key space`).
 - **A shot at a time**: `--unseen --intro --studio FILE --record DIR` keeps one game open and films
   each line written to FILE, `SHOT FOLDER [S | S..S]...`, to `DIR/FOLDER`, the reel read anew: a
@@ -36,9 +36,15 @@ know leaves the game without its film (`WARN no intro: …`), so run
   share of 2.5·2^ev, 0.05 to 0.25; over that a face goes flat. `seen` is that screen's own cd/m² in the wet of an
   eye, 25 times 2.5·2^ev for white: with none their eyes are dead. Its `from` goes to the side the face looks to, or
   the glint is not on the iris.
-- By night ice, and she herself once her lamps are out, are lit from behind what is seen, with next to no fill: a
-  black body with a rim of sky. A room is lit by what is in it alone. `failing` puts out her lamps along a stretch of
-  her, each by its own seconds, over what `mains` leaves them all (ADR 0508).
+- By night ice is the palest thing there is: a wide cold key on the face it turns to the lens and a low blue fill, then
+  a rim. She herself, her lamps out, is lit from astern and a little to the lens's side. `mist` over 0.1 beside a dark
+  hull is puffs hung on it (ADR 0523).
+- A room is lit by what is in it alone, but for its water. `failing` puts out her lamps along a stretch of her, each by
+  its own seconds, over what `mains` leaves them all (ADR 0508), and her panes, ports and deck lamps there too once
+  under half (ADR 0524).
+- Water indoors wants light of its own from before it as it comes, 4700 to 5200 K and lit only while it passes, and
+  every lamp behind it out: her lamps make foam mud, one shining through a wave makes it bottle glass. Few `clouds`
+  (0.1 to 0.22), and a grade that lifts neither blue nor red over green, or foam is milk or lilac (ADR 0525).
 - `bounce` in a look is the share of each lamp's light that comes back from all about it (ADR 0502).
 - `pace` is how many times the match's own the shot goes at, or that by its second, `[[0, 1.5], [6, 20]]`
   (ADR 0449): her extras, sounds and lamps go by the shot's seconds all the same. Over three times the
@@ -67,6 +73,11 @@ know leaves the game without its film (`WARN no intro: …`), so run
   `film_acts.py` is played `once`; `shivers` is 0 to 1; `holds` hands a thing over by `during`, and with
   `drops`, the floor's height, lets it fall there when that ends. A bow held `to` the `bridge` lies on the
   strings of the fiddle that extra has at the `chin`.
+- A prop is `worked` by `[[second, [x, y, z]], …]`, the degrees it has then been turned about its own axes, and a hand
+  takes hold `on: {"prop": n, "at": [x, y, z]}`, a point of that prop's own space, and goes with it (ADR 0526).
+- `gape` bends her at a `hinge`: `by` is `[second, stern's degrees fallen, bow's degrees down]`, and `swings`
+  `[second, degrees]` her stern gone round about the upright there (ADR 0524). The water about her is simulated again
+  after a change of it, on a new `paths.json`.
 - `lies: [from, over]` has an extra that falls on her deck go over from the world's upright to hers.
 - A gait lies over the clips an extra `plays` and goes over 0.35 s to what lies beneath as it ends: an act after a run
   begins, with no `over`, a third of a second before the run does end, or they stand up straight between (ADR 0512).
@@ -112,8 +123,10 @@ air and silt in it, so a floor is not seen through a flood; `mist` is the share 
 (a far splash is steam at 1, water at 0.5) and `stirs` the slope of the ripples where it lies calm (0.25 in
 a hall still filling). White that reads as cotton far off is its froth and clots, not its mist: finer
 `froths_wide`, no `clots`, more `sprays` (ADR 0505). `spits` keeps a burst's first jets drops, `laced` gives all
-of a flood foam from a second on (ADR 0512). Keep the lens low over a simulated sea: from above its foam is
-crumpled paper. A game that is filming takes a packed water up as soon as
+of a flood foam from a second on (ADR 0512). `parts` in the reel, 0 to 1, has that foam gather and part, and a water
+whose extras are `waded` breaks white on them (ADR 0525). A sea seen from far has `froths_least`, metres, for how small
+its thrown lumps may be (ADR 0523). Keep the lens low over a simulated sea: from above its foam is
+crumpled paper; and indoors at the water's own height, so that the room is seen against the wave. A game that is filming takes a packed water up as soon as
 it is written: do not pack while it does.
 
 ## Its people, things and sound
@@ -133,4 +146,5 @@ it is written: do not pack while it does.
   their picture by the same (18 s; ADR 0479).
 - What shines in a shot is laid with `glare` (`intro/glare.rs`), never a bright drop: that has an edge.
 - A track a shot and the music's four acts are laid to the reel (ADR 0370): `docs/tools/sound.md`.
-  A shot made longer, or something in it moved, needs its track and its act made again.
+  A shot made longer, or something in it moved, needs its track and its act made again. A new shot needs its track in
+  `make_film_sound.py` (`TRACKS`, `LOUD`) and two entries in `assets/audio/soundkit.json`: without them it is silent.
