@@ -206,24 +206,12 @@ impl Body {
             for step in 0..round as u32 {
                 let a = ring * row + step;
                 let (b, c, d) = (a + 1, a + row, a + row + 1);
-                for face in [[a, b, c], [b, d, c]] {
-                    triangles.extend(outward(&corners, face));
-                }
+                // One way all round: told by a corner's normal, creases between lumps turn inside out.
+                triangles.extend([a, b, c, b, d, c]);
             }
         }
 
         (corners, triangles)
-    }
-}
-
-/// Wound so (b − a) × (c − a) is out of it.
-fn outward(corners: &[Corner], face: [u32; 3]) -> [u32; 3] {
-    let [a, b, c] = face.map(|i| corners[i as usize]);
-    let out = (b.pos - a.pos).cross(c.pos - a.pos).dot(a.normal) >= 0.0;
-    if out {
-        face
-    } else {
-        [face[0], face[2], face[1]]
     }
 }
 
@@ -311,6 +299,31 @@ mod tests {
         }
         let (from, to) = (&corners[row * 9], &corners[row * 9 + ROUND]);
         assert!(from.pos.distance(to.pos) < 1e-4 && from.normal.distance(to.normal) < 1e-3);
+    }
+
+    #[test]
+    fn no_face_of_it_is_inside_out_in_the_creases_between_its_lumps() {
+        for (deep, tall, thrown) in [(0.7, 1.0, 4.0), (0.5, 2.0, 3.0), (0.9, 2.5, 6.0)] {
+            for tick in 0..60 {
+                let mut lumpy = body();
+                (lumpy.deep, lumpy.tall, lumpy.thrown) = (deep, tall, thrown);
+                lumpy.clock = tick as f32 / 30.0;
+                let (corners, triangles) = lumpy.mesh();
+                let middles: Vec<Vec3> = corners
+                    .chunks(ROUND + 1)
+                    .map(|ring| ring[..ROUND].iter().map(|c| c.pos).sum::<Vec3>() / ROUND as f32)
+                    .collect();
+                for face in triangles.as_chunks::<3>().0 {
+                    let [a, b, c] = face.map(|i| corners[i as usize].pos);
+                    let from_middle = face
+                        .map(|i| corners[i as usize].pos - middles[i as usize / (ROUND + 1)])
+                        .iter()
+                        .sum::<Vec3>();
+                    let out = (b - a).cross(c - a).dot(from_middle);
+                    assert!(out >= 0.0, "{deep} {tall} {thrown} at {tick}: {face:?}");
+                }
+            }
+        }
     }
 
     #[test]
