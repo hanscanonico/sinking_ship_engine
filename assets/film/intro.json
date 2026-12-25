@@ -19828,26 +19828,6 @@
      ]
     },
     {
-     "part": "deck_bench",
-     "at": [
-      -11.35,
-      8.375,
-      -8.52
-     ],
-     "faces": -90,
-     "piece": 1
-    },
-    {
-     "part": "deck_bench",
-     "at": [
-      -13.9,
-      8.375,
-      -8.52
-     ],
-     "faces": -90,
-     "piece": 1
-    },
-    {
      "part": "card_table",
      "at": [
       -8.1,

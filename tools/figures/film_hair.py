@@ -683,9 +683,12 @@ def clinging(
     outward = np.stack([np.sin(turn), -np.cos(turn), np.zeros(rows)], axis=1)
     line, far = [], None
     for way, z, before in zip(outward, high, np.concatenate([high[:1], high[:-1]])):
-        begins = AXIS + way * 0.4 + [0.0, 0.0, z]
-        hit = sheet.tree.ray_cast(Vector(begins), Vector(-way))[0]
-        reach = 0.0 if hit is None else np.hypot(*(np.array(hit) - AXIS)[:2])
+        hit = None
+        while hit is None:
+            hit = sheet.tree.ray_cast(Vector(AXIS + way * 0.4 + [0.0, 0.0, z]), Vector(-way))[0]
+            # Told higher than her head is there: it stood up from her crown as a tuft.
+            z -= 0.001 if hit is None else 0.0
+        reach = np.hypot(*(np.array(hit) - AXIS)[:2])
         # Where the face falls away under it, it comes down onto that again.
         far = reach if far is None else max(reach, far - 0.95 * abs(before - z))
         line.append(AXIS + way * far + [0.0, 0.0, z])
@@ -735,6 +738,8 @@ NECK = (1.30, 1.525, 0.16)
 OVER_BLOCKS, BLOCKS = (0.0022, 0.0050), 1.500
 # A collar stands about her neck's axis (y), so far from it at most, between these heights and a little over.
 COLLAR = (1.375, 1.450, 1.476, -0.017, 0.090)
+# Metres of a lock rooted along her line that may lie on bare brow: longer, it is a scratch across it.
+BROW_BARE = 0.014
 # Deeper in than this a strip is under what she wears, not through it; how far in it is kept, and how low.
 WITHIN, INSIDE, ENDS = 0.006, 0.008, 1.436
 # What lies this near her neck goes with it whole, and what is this far off it not at all.
@@ -936,6 +941,17 @@ def off_her_clothes(cloth, strips, ways, rng):
     return strips
 
 
+def off_her_brow(line, sheet):
+    """By lock its own number, or its nearest neighbour's if it leaves her hair to run over her brow."""
+    count, rows = line.shape[:2]
+    on, _ = sheet.nearest(line.reshape(-1, 3))
+    off = np.linalg.norm(line.reshape(-1, 3) - on, axis=1).reshape(count, rows) > 0.005
+    bare = off & (line[..., 1] < -0.05) & (line[..., 2] > 1.58)
+    steps = np.linalg.norm(np.diff(line, axis=1), axis=2)
+    stays = np.flatnonzero(np.sum(steps * bare[:, 1:], axis=1) < BROW_BARE)
+    return stays[np.argmin(np.abs(np.arange(count)[:, None] - stays), axis=1)]
+
+
 def let_down(rig, skin, ear):
     """Hers as the sea left it: its pins gone, parted by its own weight, in hanks over her shoulders."""
     locks = Locks(1912)
@@ -990,7 +1006,8 @@ def let_down(rig, skin, ear):
             both, roots, off_the_parting, rng.uniform(0.07, 0.15, count), 12, rng, 0.10, stops
         )
         line, normals = rooted(lifted(line, normals, most, rng), normals, skin, 0.012)
-        locks.lay(line, normals, wide * rng.uniform(0.7, 1.2, count), late=late)
+        stays = off_her_brow(line, sheet)
+        locks.lay(line[stays], normals[stays], wide * rng.uniform(0.7, 1.2, count), late=late)
     for count, most, wide in ((820, 0.0018, 0.0085), (420, 0.0026, 0.0045)):
         roots = sheet.scattered(count, rng)
         line, normals = walked(
@@ -1045,37 +1062,35 @@ def let_down(rig, skin, ear):
         strips, ways = off_her_collar(collar, strips, ways, apart)
         wide = 0.0062 * rng.uniform(0.7, 1.25, many)
         locks.lay(strips, ways, wide, (0.0, 0.66), taper=(0.9, 0.3), rolls=0.45)
-    # A few drawn out thin over her brow and her cheeks, and what is short along the line.
+    # A few drawn out thin, in her hair as far as her temples: over her brow but one, or it is scratched.
     for through, many, points in (
         (
             (
-                (9, 1.712),
-                (20, 1.690),
-                (33, 1.664),
-                (46, 1.634),
-                (55, 1.596),
-                (57, 1.552),
-                (50, 1.512),
+                (9, 1.718),
+                (26, 1.704),
+                (44, 1.676),
+                (57, 1.638),
+                (62, 1.594),
+                (60, 1.550),
+                (51, 1.510),
             ),
             12,
             3,
         ),
         (
             (
-                (-5, 1.714),
-                (-18, 1.692),
-                (-35, 1.666),
-                (-51, 1.633),
-                (-60, 1.590),
-                (-63, 1.545),
-                (-58, 1.500),
+                (-5, 1.718),
+                (-24, 1.704),
+                (-44, 1.676),
+                (-59, 1.638),
+                (-65, 1.592),
+                (-66, 1.545),
+                (-59, 1.500),
             ),
             14,
             3,
         ),
-        (((5, 1.714), (12, 1.688), (20, 1.663), (33, 1.634), (43, 1.604)), 9, 2),
         (((-1, 1.716), (-7, 1.690), (-14, 1.667), (-26, 1.640), (-31, 1.612), (-27, 1.588)), 9, 2),
-        (((-12, 1.712), (-27, 1.688), (-45, 1.659), (-57, 1.620), (-70, 1.572)), 8, 2),
     ):
         clinging(locks, both, through, many, points=points, over=OVER_HERS)
     count = 620

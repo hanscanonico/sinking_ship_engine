@@ -30786,7 +30786,7 @@
   },
   "slender": {
    "file": "figures/slender.glb",
-   "bytes": 31755384,
+   "bytes": 31711248,
    "source": "art/figures/slender/slender.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -30862,7 +30862,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 459221,
+   "triangles": 458507,
    "bbox": [
     [
      -0.8081,
@@ -30871,7 +30871,7 @@
     ],
     [
      0.8082,
-     1.7609,
+     1.7581,
      0.238
     ]
    ],
@@ -31279,14 +31279,14 @@
      ],
      "bbox": [
       [
-       -0.1269,
+       -0.1248,
        1.4609,
-       -0.0908
+       -0.0883
       ],
       [
-       0.1231,
-       1.7609,
-       0.1419
+       0.1259,
+       1.7581,
+       0.1473
       ]
      ]
     },
@@ -31294,7 +31294,7 @@
      "node": "PompadourSoakedLocks",
      "mesh": "PompadourSoakedLocks",
      "parent": "Rig",
-     "triangles": 171080,
+     "triangles": 170366,
      "materials": [
       "Locks"
      ],
@@ -31306,7 +31306,7 @@
       ],
       [
        0.1528,
-       1.7179,
+       1.7102,
        0.1791
       ]
      ]
