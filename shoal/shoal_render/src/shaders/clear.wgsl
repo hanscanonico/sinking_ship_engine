@@ -1122,8 +1122,15 @@ const TORRENT_SHEET: f32 = 0.42;
 // The air in it lies in drifts, so many a metre, so little to so much of it: even, it is silk.
 const TORRENT_DRIFTS: f32 = 2.6;
 const TORRENT_DRIFTED: vec2<f32> = vec2<f32>(0.30, 1.25);
+// Froth told to gathers and parts, so many patches a metre, by how much: even, it is marble.
+const GATHERS_AT: f32 = 2.4;
+const GATHERED: f32 = 3.4;
+const GATHERS: vec2<f32> = vec2<f32>(0.25, 2.0);
 // Metres of it over what stands in it that are clear: cut off at its mesh, someone is in tiles.
 const TORRENT_CLEARS: f32 = 0.075;
+// And so where it is told to break on who wades in it, and how much denser its froth is there.
+const TORRENT_BREAKS: f32 = 0.36;
+const BREAKS_FOAM: f32 = 0.5;
 // Froth on what stands in a torrent: the least of it, how many times a wall's as wide, how dense.
 const LAPS_LEAST: f32 = 0.7;
 const LAPS_WIDE: f32 = 2.8;
@@ -1195,6 +1202,13 @@ fn tatters(p0: vec3<f32>, p1: vec3<f32>, w0: f32, w1: f32, pixel: f32) -> vec3<f
     return vec3<f32>(0.5 + here * sharp, vec2<f32>(beside - here, over - here) * (sharp / e.x));
 }
 
+// About nought: whether a torrent's froth is gathered there or has parted, patch by patch.
+fn gathering(q0: vec2<f32>, q1: vec2<f32>, w0: f32, w1: f32) -> f32 {
+    let great = (cloud_noise(q0 * GATHERS_AT) - 0.5) * w0 + (cloud_noise(q1 * GATHERS_AT) - 0.5) * w1;
+    let small = (cloud_noise(q0 * GATHERS_AT * 2.9) - 0.5) * w0 + (cloud_noise(q1 * GATHERS_AT * 2.9) - 0.5) * w1;
+    return (0.62 * great + 0.38 * small) / sqrt(w0 * w0 + w1 * w1);
+}
+
 fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
     let t = g.clock.x;
     // A sea's picture is a room's, so many times as large and as slow as so much water is.
@@ -1208,7 +1222,9 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
     let near = 1.0 - smoothstep(TORRENT_OPENS.x, TORRENT_OPENS.y, off / grows);
     let thin = 1.0 - smoothstep(TORRENT_THIN.x, TORRENT_THIN.y, i.uv1.x);
     let opens = max(near * mix(TORRENT_OPEN.x, TORRENT_OPEN.y, thin), TORRENT_SHEET * thin);
-    let amount = max(clamp(i.uv.x, 0.0, 1.0) * (1.0 - opens), lapped);
+    // Broken on who wades in it, it is white: seen through, it is a statue of them in glass.
+    let breaks = select(i.uv1.y, 0.0, grows > 1.5);
+    let amount = max(max(clamp(i.uv.x, 0.0, 1.0) * (1.0 - opens), lapped), breaks);
     let beaten = clamp(i.uv.y, 0.0, 1.0);
     let phase0 = fract(t / period);
     let phase1 = fract(t / period + 0.5);
@@ -1258,7 +1274,12 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
             let f0 = q0 * TORRENT_FINER;
             let f1 = q1 * TORRENT_FINER;
             let by = laid(drawn, k);
-            let dense = amount * (0.72 + 0.6 * (cloud_noise(q0 / FIELD_PATCH) * w0 + cloud_noise(q1 / FIELD_PATCH) * w1));
+            var gathers = 0.72 + 0.6 * (cloud_noise(q0 / FIELD_PATCH) * w0 + cloud_noise(q1 / FIELD_PATCH) * w1);
+            if (mat.see_flow.w > 0.0) {
+                let parted = clamp(1.0 + GATHERED * gathering(q0, q1, w0, w1), GATHERS.x, GATHERS.y);
+                gathers = mix(gathers, parted, mat.see_flow.w * (1.0 - breaks));
+            }
+            let dense = amount * gathers + BREAKS_FOAM * breaks;
             let here = foam_climbs(f0, f1, w0, w1, by, dense);
             foam += vec2<f32>(here.x, bubbles_at(f0, f1, w0, w1)) * share;
             rise += stood(here.yz, k) * share;
@@ -1328,7 +1349,7 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
     if (tears > 0.0) {
         f.keep *= mix(1.0, smoothstep(LACE.x, LACE.y, lace / all), tears * (1.0 - lapped));
     }
-    f.keep *= 1.0 - i.uv1.y;
+    if (grows > 1.5) { f.keep *= 1.0 - i.uv1.y; }
     return f;
 }
 
@@ -1738,7 +1759,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     }
     if (torrent && straight.w > 0.5 && mat.see_flow.y < 1.5) {
         let ragged = cloud_noise((i.world.xz + 0.7 * i.world.y) * 17.0 + vec2<f32>(1.9 * g.clock.x, 4.0));
-        bitten *= smoothstep(0.0, TORRENT_CLEARS * (0.4 + 1.3 * ragged), distance(i.world, straight.xyz));
+        let clears = mix(TORRENT_CLEARS, TORRENT_BREAKS, i.uv1.y);
+        bitten *= smoothstep(0.0, clears * (0.4 + 1.3 * ragged), distance(i.world, straight.xyz));
     }
     var face = water_face(i, geo, foot, side);
     face.keep *= bitten;

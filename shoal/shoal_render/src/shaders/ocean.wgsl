@@ -90,6 +90,11 @@ const SEA_IOR: f32 = 1.333;
 // The bent view is followed this far under the face, metres.
 const BEND_REACH: f32 = 3.0;
 const MIRROR_STEPS: u32 = 48u;
+// What stands nearer than this share of its way a film's look goes on past, a share a step.
+const NEAR_BEFORE: f32 = 0.85;
+const NEAR_STEP: f32 = 0.004;
+const NEAR_STEPS: i32 = 48;
+const NEAR_ROUNDS: i32 = 4;
 // How thick a thing under 5 m from the eye is taken for, a share of that: a flower, not a pillar.
 const MIRROR_CLOSE: f32 = 0.06;
 // Share of the slopes lost to the pixel that its one mirrored ray is thrown by; a film throws more.
@@ -371,10 +376,11 @@ fn screen_mirrored(p: vec3<f32>, r: vec3<f32>, dist: f32, lost: f32) -> vec4<f32
     let start = ss_project(p);
     let to = ss_segment(p, r, max(1.0, 0.1 * dist));
     if (start.w < 0.5 || to.w < 0.5) { return vec4<f32>(0.0); }
-    let hit = ss_trace(start.xyz, to.xyz - start.xyz, 0, MIRROR_STEPS, 1e30);
+    let filmed = air.eye.w > 0.5;
+    var hit = ss_trace(start.xyz, to.xyz - start.xyz, 0, MIRROR_STEPS, 1e30);
+    if (filmed) { hit = past_the_near(hit, to.xyz - start.xyz); }
     // Drawn out up and down as the lost slopes smear it.
     let step = clamp(0.05 * sqrt(lost), 1.5 * g.screen.w, 0.02);
-    let filmed = air.eye.w > 0.5;
     if (hit.w < 0.5) {
         if (!filmed) { return vec4<f32>(0.0); }
         let sure = past_the_top(hit.xyz, r);
@@ -387,6 +393,27 @@ fn screen_mirrored(p: vec3<f32>, r: vec3<f32>, dist: f32, lost: f32) -> vec4<f32
     var sure = met.w;
     if (filmed) { sure = min(sure / max(smoothstep(0.0, 0.05, hit.y), 1e-3), 1.0); }
     return vec4<f32>(smeared(hit.xy, step), sure);
+}
+
+// A look that ends in mid-picture, behind a head in a boat or out of steps beside it, goes on.
+fn past_the_near(first: vec4<f32>, dir: vec3<f32>) -> vec4<f32> {
+    var hit = first;
+    let step = NEAR_STEP / max(length(dir.xy), 1e-6);
+    for (var round = 0; round < NEAR_ROUNDS; round = round + 1) {
+        let within = all(hit.xy >= vec2<f32>(0.0)) && all(hit.xy <= vec2<f32>(1.0)) && hit.z > 0.0;
+        if (!within || (hit.w > 0.5 && !stands_before(hit.xyz))) { break; }
+        var at = hit.xyz;
+        for (var k = 0; k < NEAR_STEPS && stands_before(at); k = k + 1) { at += dir * step; }
+        hit = ss_trace(at, dir, 0, MIRROR_STEPS, 1e30);
+    }
+    return hit;
+}
+
+// What the picture shows there stands well before a look that has come this far.
+fn stands_before(at: vec3<f32>) -> bool {
+    if (any(at.xy < vec2<f32>(0.0)) || any(at.xy > vec2<f32>(1.0)) || at.z <= 0.0) { return false; }
+    let there = ss_depth(vec2<i32>(at.xy * ss.size.xy));
+    return there > 0.0 && ss_view_depth(there) < NEAR_BEFORE * ss_view_depth(at.z);
 }
 
 // How sure it is that a ray leaving the picture by its top meets what stands there, gone on up.

@@ -134,6 +134,9 @@ pub struct Torrent {
     /// The slope of the ripples where it lies calm: a room still filling is never glass.
     #[serde(default)]
     pub stirs: f32,
+    /// How far a room's froth gathers and parts, 0 to 1: seen near and even, it is marble.
+    #[serde(default)]
+    pub parts: f32,
 }
 
 fn whole() -> f32 {
@@ -173,6 +176,9 @@ struct Head {
     /// The sea itself, over its face: what stands still of it is left to the game's own.
     #[serde(default)]
     sea: bool,
+    /// A room's whose corners tell how much of them shows, as a sea's do: it breaks off its waders.
+    #[serde(default)]
+    shows: bool,
     /// Times a room's water it is large.
     #[serde(default = "a_rooms")]
     grows: f32,
@@ -369,7 +375,7 @@ impl Pour {
             left.narrow(corners)?,
         ];
         let [foam, hollow] = [left.narrow(corners)?, left.narrow(corners)?];
-        let shows = match self.head.sea {
+        let shows = match self.head.sea || self.head.shows {
             true => left.narrow(corners)?,
             false => vec![255; corners],
         };
@@ -435,10 +441,13 @@ fn look(grows: f32, torrent: &Torrent) -> MaterialDesc {
     };
     let hides = CLOUD * torrent.clouds;
     let share = hides / (hides + water.absorb.y);
-    let stirs = torrent.stirs;
     MaterialDesc {
         surface: Surface::Water(Water {
-            flow: Flow::Torrent { grows, stirs },
+            flow: Flow::Torrent {
+                grows,
+                stirs: torrent.stirs,
+                parts: torrent.parts,
+            },
             absorb: water.absorb + Vec3::splat(hides),
             scatter: water.scatter.lerp(CLOUDED, share),
             ..water
@@ -455,8 +464,8 @@ struct Kept {
     shown: Option<Face>,
     /// The frame to be shown after it, unpacked ahead.
     next: Option<(usize, Task<Result<Face, String>>)>,
-    /// And how clouded and how stirred its material is.
-    drawn: Option<(MeshHandle, MaterialHandle, [f32; 2])>,
+    /// And how clouded, how stirred and how parted its material is.
+    drawn: Option<(MeshHandle, MaterialHandle, [f32; 3])>,
     /// A sea's thick foam, drawn ahead of the sea so that it is mirrored in it.
     core: Option<(MeshHandle, MaterialHandle)>,
 }
@@ -595,7 +604,7 @@ impl Torrents {
                 }
             }
             grains.extend(pour.grains(r.job_pool(), since as f32, &seen));
-            let told = [torrent.clouds, torrent.stirs];
+            let told = [torrent.clouds, torrent.stirs, torrent.parts];
             let (mesh, material, lies) = kept.drawn.get_or_insert_with(|| {
                 let mesh = r.add_mesh(&MeshData::default());
                 (mesh, r.add_material(&look(seen.grows, torrent)), told)
@@ -1039,6 +1048,7 @@ mod tests {
             clouds: 0.0,
             mist: 1.0,
             stirs: 0.0,
+            parts: 0.0,
         };
         let her = Mat4::from_rotation_z(0.3) * Mat4::from_translation(Vec3::new(4.0, 1.0, 0.0));
         let at = Vec3::new(1.0, 2.0, 3.0);

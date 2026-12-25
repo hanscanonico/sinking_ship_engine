@@ -26,7 +26,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-from bodies import AFLOAT, STEM, Going, shot_of  # noqa: E402
+from bodies import AFLOAT, STEM, Going, shot_of, wading  # noqa: E402
 from waters import WATERS  # noqa: E402
 
 # How much further than the frame's edge is kept, and how far a face may turn from the eye.
@@ -57,6 +57,10 @@ WEIGHED, THROUGH, TAKES, LEFT = 1.0, 12, 0.55, (0.26, 0.30, 0.44)
 # which and the speed (m/s) at which they are whole.
 LUMPS, ANEW, FRAYS, WHIPS = ((1.7, 0.34), (0.75, 0.36)), 1.5, (0.22, 0.6), (0.4, 3.0)
 GRAVITY = 9.81
+# A coat of it on who wades breaks off them, or it is a statue of them: metres off their post it is
+# one whole and not at all, how far out of it its face looks, and metres over their feet from which.
+# And the drops it goes in: so many a square metre of it a frame, and at most.
+COATS, OUTWARD, OVER_FEET, SHEDS = (0.36, 0.60), (0.10, 0.50), (0.80, 1.15), (900, 800)
 # A lone blob of fewer faces than this is spray: its skin thinned with the rest's, it is a cube.
 LONE = 130
 
@@ -206,6 +210,46 @@ def lone(places, faces):
     return np.bincount(of)[of] < LONE
 
 
+@cache
+def waders(name):
+    return wading(WATERS[name])
+
+
+def coats(name, places, normals, second):
+    """How far each corner is of a coat on who wades there, 0 to 1."""
+    coat = np.zeros(len(places), np.float32)
+    for walk in waders(name):
+        if not walk.begins <= second < walk.ends:
+            continue
+        off = places - walk.at(second).astype(np.float32)
+        up = off[:, 1].copy()
+        off[:, 1] -= np.clip(up, 0.0, walk.high)
+        far = np.maximum(np.linalg.norm(off, axis=1), 1e-6)
+        near = 1.0 - eased(far - walk.round, COATS)
+        outward = eased(np.sum(off * normals, 1) / far, OUTWARD)
+        coat = np.maximum(coat, near * outward * eased(up, OVER_FEET))
+    return coat
+
+
+def shed(skin, coat, index, water):
+    """What such a coat goes in: drops thrown off who it was on."""
+    places, faces, normals, speeds, _ = skin
+    if len(faces) == 0:
+        return []
+    a, b, c = (places[faces[:, k]] for k in range(3))
+    odds = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1) * coat[faces].mean(1)
+    rng = np.random.default_rng(1915 + index)
+    count = min(rng.poisson(SHEDS[0] * odds.sum()), SHEDS[1])
+    if count == 0:
+        return []
+    at, out, goes = picked(rng, faces, odds, count, places, normals, speeds)
+    out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+    goes = goes * rng.uniform(0.6, 1.1, (count, 1)) + out * (2.4 * rng.random((count, 1)) ** 2)
+    goes += rng.normal(0.0, 0.5, (count, 3))
+    size = 0.004 + 0.020 * rng.random(count) ** 3
+    return [told_of(rng, index, water, at, goes, size, np.ones(count))]
+
+
 def frame_of(name, folder, index, faces_most):
     import fast_simplification
     from scipy.spatial import cKDTree
@@ -240,6 +284,10 @@ def frame_of(name, folder, index, faces_most):
     apart = lone(places, faces)
     blobs, faces = faces[apart & eye.frames(places, 0.25)[faces].any(1)], faces[~apart]
     drops = crested(told, (places, blobs, normals / 127.0, speeds, shares / 255.0), index, water)
+    if waders(name) and not told.get("sea"):
+        coat = coats(name, places, normals / 127.0, index / water["fps"])
+        drops += shed((places, faces, normals / 127.0, speeds, None), coat, index, water)
+        shares = np.concatenate([shares, ((1.0 - coat) * 255.0).astype(np.uint8)[:, None]], 1)
     if told.get("sea"):
         shares, faces = shown(told, places, shares, faces, water)
         places = places + np.float32([0.0, LIFTS, 0.0])
@@ -674,6 +722,8 @@ def main():
     head = dict(fps=water["fps"], fastest=water["fastest"], frames=[len(f) for f, *_ in made])
     if WATERS[name].get("sea"):
         head.update(sea=True, grows=WATERS[name]["grows"])
+    elif waders(name):
+        head.update(shows=True)
     head.update(drops=len(drops), low=[float(v) - 0.25 for v in water["low"]])
     head["high"] = [float(v) + 0.25 for v in water["high"]]
     lies = []

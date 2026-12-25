@@ -167,11 +167,12 @@ impl Panes {
             .collect()
     }
 
-    /// None flooded, and none glowing nothing.
+    /// None flooded, none glowing nothing, and none where her lamps no longer `burn` along her.
     pub fn drawn(
         &mut self,
         pose: &ShipPose,
         piece: impl Fn(f32) -> Mat4,
+        burn: impl Fn(f32) -> bool,
         items: &mut Vec<DrawItem>,
     ) {
         self.glass.show(pose);
@@ -203,7 +204,8 @@ impl Panes {
             // Her pieces are stretches along her: both ends on one, so is all between.
             let (aft, fore) = (piece(group.along.0), piece(group.along.1));
             let whole = aft == fore;
-            items.extend(group.items.iter().map(|(x, item)| DrawItem {
+            let lit = group.items.iter().filter(|(x, _)| burn(*x));
+            items.extend(lit.map(|(x, item)| DrawItem {
                 transform: if whole { aft } else { piece(*x) } * item.transform,
                 material: self.materials[tier],
                 ..*item
@@ -252,14 +254,14 @@ mod tests {
         let mut view = view();
         let piece = |x: f32| Mat4::from_translation(Vec3::new(x, 0.0, 0.0));
         let mut items = Vec::new();
-        view.drawn(&pose(1), piece, &mut items);
+        view.drawn(&pose(1), piece, |_| true, &mut items);
         assert!(items.is_empty(), "only leaking: whole");
-        view.drawn(&pose(2), piece, &mut items);
+        view.drawn(&pose(2), piece, |_| true, &mut items);
         assert_eq!(items.len(), 1, "given way: broken");
         assert_eq!(items[0].mesh, MeshHandle::placeholder(3));
         assert_eq!(items[0].transform, piece(4.0));
         items.clear();
-        view.drawn(&pose(0), piece, &mut items);
+        view.drawn(&pose(0), piece, |_| true, &mut items);
         assert!(items.is_empty(), "a pose before it mends it");
     }
 
@@ -274,21 +276,25 @@ mod tests {
         let panes = vec![pane(10.0), pane(40.0), pane(90.0)];
         view.groups = vec![Group::new(panes, 0, Vec3::new(10.0, 2.0, 0.0))];
         view.written = Some([Vec3::ONE; 3]);
-        let mut heights = |piece: &dyn Fn(f32) -> Mat4| {
+        let mut heights = |piece: &dyn Fn(f32) -> Mat4, burn: &dyn Fn(f32) -> bool| {
             let mut items = Vec::new();
-            view.drawn(&pose(0), piece, &mut items);
+            view.drawn(&pose(0), piece, burn, &mut items);
             let ys: Vec<f32> = items.iter().map(|i| i.transform.w_axis.y).collect();
             ys
         };
-        let whole = heights(&|_| Mat4::from_translation(Vec3::Y));
+        let whole = heights(&|_| Mat4::from_translation(Vec3::Y), &|_| true);
         assert_eq!(whole, [3.0, 3.0, 3.0], "whole, all of them with her");
         // She parts at x 50, her fore piece 20 m down.
-        let parted =
-            heights(&|x| Mat4::from_translation(Vec3::Y * if x > 50.0 { -20.0 } else { 0.0 }));
+        let parts = |x: f32| Mat4::from_translation(Vec3::Y * if x > 50.0 { -20.0 } else { 0.0 });
         assert_eq!(
-            parted,
+            heights(&parts, &|_| true),
             [2.0, 2.0, -18.0],
             "the pane fore of the cut goes down"
+        );
+        assert_eq!(
+            heights(&parts, &|x| x < 20.0),
+            [2.0],
+            "no pane where her lamps are out"
         );
     }
 

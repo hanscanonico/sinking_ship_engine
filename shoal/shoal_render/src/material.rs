@@ -224,6 +224,8 @@ pub enum Flow {
         grows: f32,
         /// The slope of the ripples on it where it lies calm.
         stirs: f32,
+        /// How far its froth gathers and parts, 0 to 1: not at all, it lies as evenly as it was made.
+        parts: f32,
     },
 }
 
@@ -237,7 +239,7 @@ impl Flow {
         }
     }
 
-    /// clear.wgsl's `see_flow`: kind (0 still to 5), foam or grows, thick, tears or stirs, a flag.
+    /// clear.wgsl's `see_flow`: kind (0 to 5), foam or grows, thick, tears or stirs, a flag or parts.
     fn packed(&self) -> [f32; 4] {
         match *self {
             Flow::Still => [0.0; 4],
@@ -246,7 +248,11 @@ impl Flow {
             Flow::Thrown { tears } => [2.0, 0.0, tears.max(1e-5), 1.0],
             Flow::Froth { round } => [3.0, 0.0, 0.0, if round { 1.0 } else { 0.0 }],
             Flow::Field => [4.0, 0.0, 0.0, 0.0],
-            Flow::Torrent { grows, stirs } => [5.0, grows.max(1.0), stirs.max(0.0), 0.0],
+            Flow::Torrent {
+                grows,
+                stirs,
+                parts,
+            } => [5.0, grows.max(1.0), stirs.max(0.0), parts.clamp(0.0, 1.0)],
         }
     }
 }
@@ -730,10 +736,11 @@ mod tests {
         let torrent = Flow::Torrent {
             grows: 0.2,
             stirs: 0.1,
+            parts: 0.7,
         };
         assert_eq!(
             torrent.packed(),
-            [5.0, 1.0, 0.1, 0.0],
+            [5.0, 1.0, 0.1, 0.7],
             "a torrent is never finer than a room's"
         );
         let wgsl = include_str!("shaders/clear.wgsl");

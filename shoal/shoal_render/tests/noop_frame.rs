@@ -251,6 +251,7 @@ fn simulated_water_is_laid_in_depth_before_it_is_shaded() {
     let simulated = Flow::Torrent {
         grows: 1.0,
         stirs: 0.0,
+        parts: 0.0,
     };
     let (still, torrent) = (water(Flow::Still), water(simulated));
     let (cam, light) = (Camera::default(), Lighting::from_sun_elevation(30.0, 200.0));
