@@ -3101,6 +3101,56 @@ pub(crate) mod tests {
         }
     }
 
+    /// A shove of 11 m/s, held three ticks by its hit-stop.
+    #[test]
+    fn a_head_thrown_by_a_shove_goes_far_but_not_all_at_once() {
+        let figures: Vec<Figure> = filed_figures().iter().map(|(_, f)| f.clone()).collect();
+        let step = 1.0 / 60.0;
+        for speed in [0.0, 4.0] {
+            for degrees in [0.0_f64, 90.0, 180.0, 270.0] {
+                let mut crowd = Crowd::new(figures.clone(), 1, rules());
+                let mut stands = row(1, 0);
+                let mut player = PlayerState::new(0);
+                player.last_hit_at = 1;
+                player.vel = sim::Vec3::new(speed, 0.0, 0.0);
+                let way = degrees.to_radians();
+                let knock = sim::Vec3::new(11.0 * way.cos(), 0.0, 11.0 * way.sin());
+                let mut crowns = Vec::new();
+                for n in 0..90 {
+                    if n == 60 {
+                        player.last_hit_at = 90;
+                        player.stagger_ticks = 20;
+                        player.hitstop = 3;
+                        player.held_vel = knock;
+                        player.vel = sim::Vec3::ZERO;
+                    }
+                    if n == 66 {
+                        player.hitstop = 0;
+                        player.vel = knock;
+                    }
+                    stands[0].entry = Arc::new(player.to_dict());
+                    crowd.pose(&stands, &[], None, step);
+                    let transform = crowd.placed()[0].transform;
+                    let feet = transform.w_axis.truncate();
+                    let crown = crowd.marks[0].unwrap().crown();
+                    crowns.push(transform.transform_point3(crown) - feet);
+                }
+                let thrown = &crowns[58..];
+                let most = |over: usize| {
+                    let moved = thrown.windows(over + 1).map(|w| w[0].distance(w[over]));
+                    moved.fold(0.0, f32::max)
+                };
+                let far = thrown.iter().map(|at| at.distance(thrown[0]));
+                let far = far.fold(0.0, f32::max);
+                let fast = most(2) / (2.0 * step);
+                assert!(fast < 14.0, "{degrees} at {speed}: {fast} m/s");
+                // Shoved from behind it runs on, thrown less.
+                let least = if degrees == 0.0 { 0.3 } else { 0.6 };
+                assert!(far > least, "{degrees} at {speed}: {far} m in all");
+            }
+        }
+    }
+
     #[test]
     fn a_figure_stood_back_from_a_wall_is_placed_so_and_comes_forward_evenly() {
         let mut crowd = Crowd::new(vec![small_figure()], 1, rules());

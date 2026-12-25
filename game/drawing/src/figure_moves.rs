@@ -69,7 +69,9 @@ pub fn of(entry: &Snapshot, speed: f64, crawling: bool) -> FigureMove {
 pub fn blend(figure_move: FigureMove) -> f32 {
     match figure_move {
         FigureMove::Windup | FigureMove::Shove | FigureMove::Jump => 0.06,
-        FigureMove::Stagger | FigureMove::Brace | FigureMove::Land => 0.1,
+        FigureMove::Brace | FigureMove::Land => 0.1,
+        // Its clip throws a head 0.9 m: come in within 0.1 s, it went 0.6 m of that in a 30th.
+        FigureMove::Stagger => 0.3,
         FigureMove::Fall | FigureMove::Climb => 0.15,
         _ => 0.2,
     }
