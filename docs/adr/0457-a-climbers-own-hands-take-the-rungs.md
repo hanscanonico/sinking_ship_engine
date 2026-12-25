@@ -1,6 +1,6 @@
 # 0457 — A climber's own hands take the rungs
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); extended by 0545 (others see it too)
 
 Summary: Seen from its own eyes, a climber goes up hand over hand: each fist closes on a rung (`RUNG_SPACING`, down from the deck it climbs to), stays on it as the eye rises and lets go for the rung two over, the other hand holding meanwhile; the deck's edge is the last hold; the hands stay on the rungs as the eye looks up or down (`arm_poses::climbing`)
 

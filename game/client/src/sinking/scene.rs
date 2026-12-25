@@ -119,6 +119,9 @@ pub struct Frame {
     pub iceberg: Option<(Mat4, Vec<Mat4>)>,
 }
 
+/// Ticks past its own that a splash waits for feet drawn over a trough.
+const SPLASH_WAITS: i32 = 6;
+
 /// A prop at rest, kept while its entry is the same.
 struct Rested {
     entry: Arc<Snapshot>,
@@ -140,6 +143,8 @@ pub struct SinkingScene {
     flotsam: Flotsam,
     /// The ocean's own clock.
     sea_time: f32,
+    /// Seats' splashes told, each with its tick, until the feet drawn are in the sea.
+    splashes: Vec<(Played, i32)>,
     debris: Vec<DeckDebris>,
     cells: Vec<Option<CellMap>>,
     wrecks: Vec<DeckWreck>,
@@ -170,6 +175,7 @@ impl SinkingScene {
             laid: Vec::new(),
             flotsam: Flotsam::new(),
             sea_time: 0.0,
+            splashes: Vec::new(),
             debris: Vec::new(),
             cells: Vec::new(),
             wrecks: Vec::new(),
@@ -283,7 +289,21 @@ impl SinkingScene {
             debris.clear();
         }
         self.rents.clear();
+        self.splashes.clear();
         self.runnels_on = None;
+    }
+
+    /// A splash's seat is still drawn with its feet over the drawn sea.
+    fn over_sea(&self, splash: &Played, then: &Seen, now: &Seen, alpha: f64) -> bool {
+        let seat = splash.cue.seat() as usize;
+        let (Some(was), Some(is)) = (then.seats.get(seat), now.seats.get(seat)) else {
+            return false;
+        };
+        let feet = |seen: &Seen, piece: i32, feet: sim::Vec3| {
+            piece_matrix(seen, seen, piece, 0.0).transform_point3(glam_of(feet))
+        };
+        let at = feet(then, was.piece, was.feet).lerp(feet(now, is.piece, is.feet), alpha as f32);
+        at.y > (self.flotsam.swell()).height(glam::Vec2::new(at.x, at.z), self.sea_time)
     }
 
     /// The steps since the last played, drawn `alpha` of the way from `then` to `now`.
@@ -316,10 +336,21 @@ impl SinkingScene {
                 level
             });
             for played in &step.cues {
-                self.play(played, &step.collapsed, &matrices, &eye, &seen);
+                if matches!(played.cue.what, What::Splash { seat, .. } if seat >= 0) {
+                    self.splashes.push((played.clone(), step.tick));
+                } else {
+                    self.play(played, &step.collapsed, &matrices, &eye, &seen);
+                }
             }
         }
         self.to(seconds);
+        for (played, told) in std::mem::take(&mut self.splashes) {
+            if tick < f64::from(told + SPLASH_WAITS) && self.over_sea(&played, then, now, alpha) {
+                self.splashes.push((played, told));
+            } else {
+                self.play(&played, &now.pose.collapsed, &matrices, &eye, &seen);
+            }
+        }
         self.flotsam.see_from(eye.at);
         self.flotsam.ride(self.sea_time);
         for entry in self.flotsam.take_entries() {

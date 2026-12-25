@@ -398,6 +398,9 @@ const MIRROR_BRIGHT: f32 = 12.0;
 const MIRROR_MOST: f32 = 0.03;
 const AIRY_MIRROR: f32 = 0.85;
 const AIRY_DOWN: vec2<f32> = vec2<f32>(0.15, 0.45);
+// Metres from the eye within which it goes at any look: a wall's wood lay on each crest as hair.
+const AIRY_NEAR: vec2<f32> = vec2<f32>(4.0, 8.0);
+
 // From which m/s water rushes, and how rough it is then to a lamp.
 const RUSHES: vec2<f32> = vec2<f32>(0.3, 1.0);
 const RUSH_SHEEN: f32 = 0.42;
@@ -500,6 +503,8 @@ const LEDGE_UNDER: vec2<f32> = vec2<f32>(0.05, 0.1);
 // Metres each way of a door over which its two rooms' light runs together on the water.
 const DOORS_BLEND: f32 = 0.9;
 const SHADE_AT_WALLS: vec2<f32> = vec2<f32>(0.05, 0.4);
+// The least her water's normal leans to the eye, as a cosine: level water has it 30 m off.
+const FACES_LEAST: f32 = 0.05;
 const TOUCH_MURKY: f32 = 0.5;
 // A fall's strands: the picture's tile across (m) and down (s of falling), then the finer ones'.
 const STRANDS: vec2<f32> = vec2<f32>(0.62, 1.9);
@@ -693,6 +698,8 @@ const HALO_BARE: f32 = 0.2;
 const HALO_SHAPED: f32 = 0.5;
 // Air all through beaten water: what it hides a metre, its hue, from what stir, m/s and metres.
 const AIR_HIDES: f32 = 4.5;
+// Scattered by it, light goes this many times the depth to reach her floor.
+const AIR_DOWN: f32 = 2.0;
 const AIR_SPARES: f32 = 0.9;
 const FOAM_SPARES: f32 = 0.93;
 // Metres past a limb over which that eases, and from its feet a body's middle may be.
@@ -765,7 +772,7 @@ const ROLLS_WHITE: f32 = 0.85;
 const FILM_DEEP: vec3<f32> = vec3<f32>(0.012, 0.03, 0.12);
 const FILM_BENDS: f32 = 5.0;
 // Metres off a wall foam is frayed.
-const WALL_FRAYED: f32 = 0.16;
+const WALL_FRAYED: f32 = 0.04;
 // Metres of look before a wall over which rough water's own edge is torn, from what m/s and stir.
 const EDGE_TORN: f32 = 0.09;
 const EDGE_RUNS: vec2<f32> = vec2<f32>(0.7, 1.4);
@@ -1736,10 +1743,12 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     // Seen from under its face (an eye under water): not drawn, as before; a thrown sheet has two.
     if (!front && !thrown) { discard; }
     let side = select(-1.0, 1.0, front);
-    let geo = normalize(i.normal) * side;
+    var geo = normalize(i.normal) * side;
     let to_eye = g.camera_pos.xyz - i.world;
     let dist = length(to_eye);
     let v = to_eye / max(dist, 1e-4);
+    // A crest's smooth normal may look away from an eye that sees its face: no depth, a black slit.
+    if (flows_as_field()) { geo = normalize(geo + v * max(FACES_LEAST - dot(geo, v), 0.0)); }
     let absorb = mat.see_absorb.rgb;
     let scatter = mat.see_scatter.rgb;
     let shape = mat.see_shape;
@@ -1789,14 +1798,23 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     // The way the water deepens along its face.
     var deepens = vec3<f32>(0.0);
     if (edged && under < shape.w + 2.0 * EDGE_STEP_MOST) {
-        let sx = scene_at(uv0 + vec2<f32>(g.screen.z, 0.0));
-        let sy = scene_at(uv0 + vec2<f32>(0.0, g.screen.w));
-        let ux = select(under, dot(i.world + wx - sx.xyz, geo), sx.w > 0.5);
-        let uy = select(under, dot(i.world + wy - sy.xyz, geo), sy.w > 0.5);
+        // The nearer neighbour each way: past a sill's edge, one pixel of floor passes for a wall.
+        let last = vec2<f32>(1.0) - g.screen.zw;
+        var sx = scene_at(uv0 + vec2<f32>(g.screen.z, 0.0));
+        var sy = scene_at(uv0 + vec2<f32>(0.0, g.screen.w));
+        var on = vec2<f32>(1.0);
+        if (field) {
+            let west = scene_at(uv0 - vec2<f32>(g.screen.z, 0.0));
+            let north = scene_at(uv0 - vec2<f32>(0.0, g.screen.w));
+            if (uv0.x > g.screen.z && west.w > 0.5 && (uv0.x > last.x || distance(west.xyz, straight.xyz) < distance(sx.xyz, straight.xyz))) { sx = west; on.x = -1.0; }
+            if (uv0.y > g.screen.w && north.w > 0.5 && (uv0.y > last.y || distance(north.xyz, straight.xyz) < distance(sy.xyz, straight.xyz))) { sy = north; on.y = -1.0; }
+        }
+        let ux = select(under, dot(i.world + wx * on.x - sx.xyz, geo), sx.w > 0.5);
+        let uy = select(under, dot(i.world + wy * on.y - sy.xyz, geo), sy.w > 0.5);
         step_px = min(max(abs(ux - under), abs(uy - under)), EDGE_STEP_MOST);
         let floor_n = cross(sx.xyz - straight.xyz, sy.xyz - straight.xyz) + vec3<f32>(1e-9, 0.0, 0.0);
         lies = smoothstep(0.75, 0.95, abs(normalize(floor_n).y));
-        deepens = wx * ((ux - under) / max(dot(wx, wx), 1e-12)) + wy * ((uy - under) / max(dot(wy, wy), 1e-12));
+        deepens = wx * (on.x * (ux - under) / max(dot(wx, wx), 1e-12)) + wy * (on.y * (uy - under) / max(dot(wy, wy), 1e-12));
     }
     if (field) { doors_blend = DOORS_BLEND; }
     // Where it runs, its front comes on in lobes, swells to a lip and pushes its foam before it.
@@ -1990,6 +2008,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let body = mix(scatter, paled, airy) * (shaped * leant) * (vec3<f32>(1.0) - through) * (1.0 - cover - milk) + (SCUM * scum + WHITEWATER * (face.tone * face.white * relief * form) + select(MILK, TORRENT_PALE, torrent) * (milk * (1.0 + HALO_SHAPED * leans))) * stain;
     let sun = clear_sun(i.world, geo, i.view_z);
     let l = normalize(g.sun_dir.xyz);
+    if (field && !torrent) { lining_told = 1.0 - smoothstep(AIRY_NEAR.x, AIRY_NEAR.y, dist); }
     let room = clear_room(i.world, geo, r, inside);
     let falling = mix(sh_irradiance(geo) * sky, room.irr, room.w) / PI + g.sun_color.rgb * max(dot(geo, l), 0.0) * sun / PI;
     // Thrown a little aside, another way each frame: what parts rays side by side then blurs.
@@ -1997,7 +2016,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let aside = vec3<f32>(cos(turn), 0.0, sin(turn)) * (MIRROR_WIDE * fract(turn * 7.31));
     // Looked down on, torn water's looks are met or not from one ripple to the next: hard flakes.
     let rushes = select(0.0, smoothstep(RUSHES.x, RUSHES.y, i.tangent.w) * smoothstep(AIR_DEEP.x, AIR_DEEP.y, i.uv1.y * RIPPLE_DEEP), field && !torrent);
-    let flakes = AIRY_MIRROR * max(smoothstep(0.0, 0.4, face.air), rushes) * smoothstep(AIRY_DOWN.x, AIRY_DOWN.y, nv);
+    let looked_down = AIRY_MIRROR * smoothstep(AIRY_DOWN.x, AIRY_DOWN.y, nv);
+    let flakes = max(smoothstep(0.0, 0.4, face.air), rushes) * mix(1.0, looked_down, smoothstep(AIRY_NEAR.x, AIRY_NEAR.y, dist));
     let mirrors = select(1.0 - flakes, smoothstep(TORRENT_MIRRORS.x, TORRENT_MIRRORS.y, fv), torrent);
     var on_screen = vec4<f32>(0.0);
     if (mirrors > 0.0) {
@@ -2040,7 +2060,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
 
     // What comes through is lit, fogged and pre-exposed already; the fog in front covers the rest.
     let drowned = select(0.0, clamp(dot(i.world - behind.xyz, geo), 0.0, 4.0), behind.w > 0.5 && !sheet);
-    let passed = through * (1.0 - 0.4 * touch.w) * exp(-absorb * (WATER_DOWN * drowned)) * (1.0 - fv) * (1.0 - cover - milk);
+    let passed = through * (1.0 - 0.4 * touch.w) * exp(-(absorb * WATER_DOWN + hides * AIR_DOWN) * drowned) * (1.0 - fv) * (1.0 - cover - milk);
     let fog = fog_lit(i.world, sky);
     let hidden = 1.0 - dot(passed, vec3<f32>(0.2126, 0.7152, 0.0722));
     let own = lit * (1.0 - fog.a) + fog.rgb * fog.a * hidden;

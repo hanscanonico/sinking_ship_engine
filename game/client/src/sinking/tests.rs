@@ -145,6 +145,55 @@ fn at_point(alone: &Alone, point: sim::Vec3) -> Eye {
     }
 }
 
+/// Falling half a metre a tick, told in the sea at the tick that takes its feet there.
+#[test]
+fn a_splash_waits_for_the_feet_drawn_to_be_in_the_sea() {
+    use drawing::fx_cue::{FxCue, What};
+    let config = config("trawler", 1701, true);
+    let schedule = config.schedule();
+    let (then, now) = (seen(&schedule, 10), seen(&schedule, 11));
+    let to_ship = scene::piece_matrix(&then, &now, 0, 0.0).inverse();
+    let falls = |mut seen: Seen, over: f32| {
+        let at = to_ship.transform_point3(Vec3::new(30.0, over, 30.0));
+        seen.seats = vec![crate::match_loop::SeatSeen {
+            piece: 0,
+            up: 0,
+            feet: sim::Vec3::new(at.x.into(), at.y.into(), at.z.into()),
+            facing: 0.0,
+            body: sim::player_state::PlayerBody::Airborne,
+            sloped: false,
+            vel: sim::Vec3::ZERO,
+            carried: false,
+        }];
+        seen
+    };
+    let (then, now) = (falls(then, 0.3), falls(now, -0.2));
+    let what = What::Splash { seat: 0, rise: 1.0 };
+    let mut cue = FxCue::new(what, now.tick, now.seats[0].feet);
+    (cue.on_sea, cue.strength) = (true, 1.0);
+    let step = Step {
+        tick: now.tick,
+        cues: vec![Played { cue, piece: 0 }],
+        collapsed: Vec::new(),
+        burning: Arc::default(),
+    };
+    let mut show = SinkingShow::new(&config, None);
+    let scene = &mut show.scene;
+    let stirs = |scene: &scene::SinkingScene| {
+        let mut out = Vec::new();
+        scene.stirs(&mut out);
+        out.len()
+    };
+    scene.show(&[step], &then, &now, 0.0, off_her());
+    assert_eq!(stirs(scene), 0, "its feet are 0.3 m over the sea");
+    scene.show(&[], &then, &now, 0.5, off_her());
+    assert_eq!(stirs(scene), 0, "and still over it");
+    scene.show(&[], &then, &now, 0.7, off_her());
+    assert_eq!(stirs(scene), 1, "in it");
+    scene.show(&[], &then, &now, 0.8, off_her());
+    assert_eq!(stirs(scene), 1, "once");
+}
+
 #[test]
 fn rents_and_particles_come_with_the_strike() {
     let config = config("trawler", 1701, true);

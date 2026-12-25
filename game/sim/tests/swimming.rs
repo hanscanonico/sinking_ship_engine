@@ -524,7 +524,7 @@ fn a_shove_on_a_climber_knocks_it_back_in_through_the_hit_stop() {
             !seat(&sim, 0).is_climbing(),
             "pressing on starts no climb in the stop"
         );
-        assert_eq!(seat(&sim, 0).pos, at, "nor moves it");
+        assert_eq!(seat(&sim, 0).pos.held(), at.held(), "nor moves it");
     }
 
     sims::step(&mut sim, Some(&press), 1);

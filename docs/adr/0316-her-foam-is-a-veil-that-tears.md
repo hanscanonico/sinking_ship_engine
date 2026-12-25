@@ -1,6 +1,6 @@
 # 0316 — Her foam is a veil that tears, and lies only where her water is churned
 
-Status: accepted (2026-12-22); extends 0312; revised by 0488 (its lobes meet in round bays)
+Status: accepted (2026-12-22); extends 0312; revised by 0488 (its lobes meet in round bays); revised by 0542 (foam frays 4 cm off a wall)
 
 Summary: Her water's foam has a picture of its own, a veil torn by holes and peppered with bubbles, not the sea's net of threads; it lies only where her water is churned, in rafts and on crests; a running film bends the planks under it and leads its foam with clear water; foam frays at walls; preferred to main 28 times of 32 on three ships
 

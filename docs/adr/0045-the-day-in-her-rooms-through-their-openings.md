@@ -1,6 +1,6 @@
 # 0045 — The day in her rooms through their openings
 
-Status: accepted (2026-12-07); amended 2026-12-07; revised by 0072, 0138, 0152, 0153, 0200 (a box out to her shell)
+Status: accepted (2026-12-07); amended 2026-12-07; revised by 0072, 0138, 0152, 0153, 0200 (a box out to her shell); extended by 0533 (told low wall from deckhead, for water)
 
 Summary: The day in her rooms through their openings
 

@@ -1,6 +1,6 @@
 # 0509 — Shallow fast water whitens at walls
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); extended by 0541 (up to thin walls too)
 
 Summary: Water whitens along a wall and climbs it in tongues from 4 cm deep, wholly at 16 (`WALLS_DEEP` in `ripples.wgsl`), where it had to be 12 and 45: a flood behind its front ran by her panelling and round her door posts in a clean line; 28 of 32 blind, at moments picked for the two builds differing
 

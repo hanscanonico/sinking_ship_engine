@@ -114,6 +114,42 @@ fn thrust() -> ArmPose {
     )
 }
 
+/// How far left a landed shove's left wrist goes, metres: further, its arm is over the readouts.
+const LANDS_LEFT: f32 = -0.23;
+
+/// Metres a landed shove goes aside and down at most, and its hands' middles are apart by half.
+const LANDS_ASIDE: f32 = 0.18;
+const LANDS_LOW: f32 = -0.36;
+const LANDS_APART: f32 = 0.11;
+
+/// Metres from a wrist to the middle of its palm.
+const TO_PALM: f32 = 0.09;
+
+/// A shove's hands on the way from the eye to `chest`, over it as it is seen; no arm is as long.
+pub(crate) fn landing(chest: Vec3) -> ArmPose {
+    let thrown = thrust();
+    let ahead = thrown.left_hand.z;
+    if chest.z < 0.2 {
+        return thrown;
+    }
+    let over = chest * (ahead / chest.z);
+    let aside = over.x.clamp(-LANDS_ASIDE, LANDS_ASIDE);
+    // Aside, the inner hand would come over the crosshair, so both go under it.
+    let most = thrown.left_hand.y - (aside.abs() * 2.5).min(0.12);
+    let up = (over.y - TO_PALM).clamp(LANDS_LOW, most);
+    let low = ((thrown.left_hand.y - up) / 0.12).min(1.0);
+    let apart = thrown.right_hand.x + (LANDS_APART - thrown.right_hand.x) * low;
+    let palm = Vec3::new(aside, up + TO_PALM, ahead);
+    ArmPose {
+        left_hand: Vec3::new((aside - apart).max(LANDS_LEFT), up, ahead),
+        right_hand: Vec3::new(aside + apart, up, ahead),
+        left_palm: palm,
+        right_palm: palm,
+        ..thrown
+    }
+    .normalized()
+}
+
 fn guard() -> ArmPose {
     ArmPose::mirrored(
         Vec3::new(-0.12, -0.05, 0.30),
@@ -204,6 +240,12 @@ pub(crate) fn climbing(top: f32, pitch: Vec2) -> ArmPose {
 
 /// A wrist's height over the eye and how closed its fist is; `odd` 1 for the hand on odd rungs.
 fn on_rungs(top: f32, odd: f32) -> (f32, f32) {
+    let (rung, fist) = rung_held(top, odd);
+    ((rung - UNDER_RUNG).max(LEFT_BEHIND), fist)
+}
+
+/// The height over the eye of the rung one hand is on or on its way to, and its fist.
+pub fn rung_held(top: f32, odd: f32) -> (f32, f32) {
     // Rungs from the deck's edge down, the edge being 0 and the last a hand can hold.
     let reach = (HOLDS_AT - top) / RUNG_SPACING;
     let turn = (reach - odd) * 0.5;
@@ -212,8 +254,7 @@ fn on_rungs(top: f32, odd: f32) -> (f32, f32) {
     let (from, to) = (held.min(0.0), (held + 2.0).min(0.0));
     let rung = from + ((to - from) * going * going * (3.0 - (2.0 * going)));
     let open = if to > from { (going * PI).sin() } else { 0.0 };
-    let wrist = top + (rung * RUNG_SPACING) - UNDER_RUNG;
-    (wrist.max(LEFT_BEHIND), 1.0 - (0.7 * open))
+    (top + (rung * RUNG_SPACING), 1.0 - (0.7 * open))
 }
 
 /// Metres over the eye hands lie flat under an edge out of reach, and over which they close.
@@ -501,6 +542,10 @@ mod tests {
                     pose(arm_move, at as f32 / 8.0),
                 ));
             }
+        }
+        for (aside, up) in (-6..=6).flat_map(|x| (-6..=3).map(move |y| (x, y))) {
+            let chest = Vec3::new(aside as f32 * 0.1, up as f32 * 0.1, 0.8);
+            all.push((format!("a shove landing at {chest}"), landing(chest)));
         }
 
         all

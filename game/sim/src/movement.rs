@@ -98,6 +98,8 @@ impl Movement {
     pub const CROWD_DRIFT: f64 = 0.1;
     /// Ours: metres a tick two bodies part beyond what their own speeds closed (ADR 0329).
     pub const PART_STEP: f64 = 0.1;
+    /// Ours: metres under a rail's top a climber's feet go over it, its legs drawn up.
+    const KNEES_UP: f64 = 0.35;
 
     /// A hair, so a deck stood on (64-bit height, 32-bit feet in Godot) is under an airborne body.
     pub const AIR_STEP: f64 = 0.001;
@@ -1845,6 +1847,28 @@ impl Movement {
         player.jumped = false;
     }
 
+    /// The height a climber's feet go to next and the ticks they take: ours, over what is on the edge.
+    fn climbs_by(&self, player: &PlayerState) -> (f64, i32) {
+        let straight = (player.climb_to.y, player.climb_left);
+        if self.rules.foot_round <= 0.0 {
+            return straight;
+        }
+        let left = Vec2::new(
+            player.climb_to.x - player.pos.x,
+            player.climb_to.z - player.pos.z,
+        );
+        let inboard = self.rules.body_radius * 2.0;
+        let stride = self.rules.walk_speed * Ticks::SECONDS_PER_TICK;
+        let last = SimMath::min(left.length(), inboard) / stride;
+        let rising = player.climb_left - SimMath::ceil_to_int(last);
+        if rising <= 0 {
+            return straight;
+        }
+        let over = (self.surfaces.borrow()).stands_over(player.pos, player.climb_to, &self.rules);
+        let legs = SimMath::max(over - Self::KNEES_UP, 0.0);
+        (player.climb_to.y + legs, rising)
+    }
+
     /// Outside her shell; where the deck is gone the climber lets go, back into the sea.
     pub fn climb(&self, player: &mut PlayerState, tick: i32, events: &mut Vec<SimEvent>) {
         let ground =
@@ -1857,9 +1881,20 @@ impl Movement {
         }
 
         let before = player.pos;
+        let (to, ticks) = self.climbs_by(player);
         player.pos = player
             .pos
-            .with_y(player.pos.y + ((player.climb_to.y - player.pos.y) / player.climb_left as f64));
+            .with_y(player.pos.y + ((to - player.pos.y) / ticks as f64));
+        if self.rules.foot_round > 0.0 {
+            let surfaces = self.surfaces.borrow();
+            if let Some(ladder) = surfaces.ladder_to(player.climb_to, &self.rules) {
+                let along = (ladder.to - ladder.from).normalized();
+                let off = player.climb_to - player.pos;
+                let aside = Vec2::new(off.x, off.z).dot(along);
+                let slid = along * SimMath::clamp(aside, -Self::PART_STEP, Self::PART_STEP);
+                player.pos = player.pos + Vec3::new(slid.x, 0.0, slid.y);
+            }
+        }
         let across = Vec2::new(
             player.climb_to.x - player.pos.x,
             player.climb_to.z - player.pos.z,

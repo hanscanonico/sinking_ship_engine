@@ -82,7 +82,7 @@ pub(crate) const SPLASH_FOAM_SECONDS_MOST: f32 = 5.0;
 pub const SPLASHES_LYING: usize = 8;
 
 /// A splash's crater: driven down this fast (m/s) at its hardest, and its foam a second.
-pub(crate) const SPLASH_PLUNGE: f32 = 2.6;
+pub(crate) const SPLASH_PLUNGE: f32 = 2.0;
 pub(crate) const SPLASH_STIRS_FOAM: f32 = 7.0;
 /// The sea boiling where it pours into her: its foam a second, its heave (m/s), turns a second.
 pub(crate) const BOIL_FOAM: f32 = 2.2;
@@ -962,7 +962,7 @@ impl GashFx {
     fn ring(&mut self, at: Vec3, strength: f32, size: f32) {
         self.blows.strike(Stir {
             at,
-            radius: lerp(0.35, 0.8, strength) * size.max(0.3),
+            radius: lerp(0.3, 0.5, strength) * size.max(0.3),
             going: Vec3::ZERO,
             plunge: lerp(0.3, 1.0, strength) * SPLASH_PLUNGE,
             foam: strength.max(0.3) * SPLASH_STIRS_FOAM,

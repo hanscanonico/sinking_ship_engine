@@ -1,6 +1,6 @@
 # 0408 — Water whitens where it rubs along a wall
 
-Status: accepted (2026-12-23); revised by 0509 (how deep it whitens)
+Status: accepted (2026-12-23); revised by 0509 (how deep it whitens); extended by 0541 (up to thin walls too)
 
 Summary: Deep water running by a wall at 0.2 m/s and over is beaten white in the ripples' own field (`RUBS_*` in `ripples.wgsl`), in a ragged band 15 to 65 cm wide that the current carries off, fading toward the field's rim; the froth painted at the wall itself is hidden by the water's swell; foam is thinner still over whoever is in it (`FOAM_SPARES` 0.93); 30 of 32 blind, in the Titanic's corridor
 

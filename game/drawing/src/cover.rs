@@ -50,6 +50,10 @@ impl Indoors {
         Some(indoors)
     }
 
+    pub fn sorting(&self) -> &dyn Fn(glam::Vec3) -> bool {
+        self.sorted.as_ref()
+    }
+
     /// Covered, and not under her eaves: a roofed promenade is lit by the sky as its deck is.
     pub fn holds(&self, cells: Option<&CellMap>, point: Vec3) -> bool {
         if !covered(cells, point) {
