@@ -1,6 +1,6 @@
 # 0360 — The looks taken with the `play` build, made by the tool itself
 
-Status: accepted (2026-12-22); revises 0114, 0310
+Status: accepted (2026-12-22); revises 0114, 0310; amended 2026-12-25
 
 Summary: The looks and `flicker.py` taken with the `play` build, its pictures `release`'s to the pixel; the tools build it themselves and run a copy, so a session builds on meanwhile (`--exe` for a game already built)
 
@@ -28,6 +28,15 @@ keeps floating point as written under any optimisation, and the shaders are the 
 2. They run a copy, `target/looks/` or `target/flicker/`: a session goes on building `play` while
    they run, which on Windows fails on a program in use, and the game does not change under them.
 3. The baseline stays as it is. `release` is for benchmarks and what is shipped.
+
+## Amendment, 2026-12-25: they build beside a running game
+
+A film was being recorded with `target/play/last_one_dry.exe` when the looks were asked for: cargo
+could not remove the file (`Accès refusé`, os error 5) and no shot was taken. Windows lets a running
+program's file be renamed, so `built_game.aside` moves a held one to `last_one_dry.exe.held-PID`
+before cargo builds: the game plays on, and the next run deletes the file once its game has ended.
+If the build fails, the old name is given back. The copy in `target/looks/` is replaced the same
+way. A plain `cargo build` beside a running game still fails: run a copy, or rename the file.
 
 ## Consequences
 
