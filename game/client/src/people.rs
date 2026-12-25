@@ -65,6 +65,9 @@ const CROWN: f32 = 0.2;
 /// Metres a second a figure stood back from a wall comes forward once nothing holds it.
 const BACK_EASE: f32 = 2.0;
 
+/// Metres of a crown over its hips a held back is taken to have, however low it is bent.
+const LEAST_BACK: f32 = 0.3;
+
 const BEAT_SAMPLES: usize = 48;
 
 /// Metres, for a figure whose file has no hands.
@@ -93,6 +96,10 @@ const SKIRT_ROUND: f32 = 0.15;
 const SOLE: f32 = 0.05;
 
 impl Marks {
+    fn crown(&self) -> Vec3 {
+        self.head + self.head_turn * (Vec3::Y * CROWN)
+    }
+
     /// What it shades her lamps with, `to` the world.
     fn shape(&self, to: Mat4, skirted: bool) -> BodyShape {
         let limb = |from: Vec3, end: Vec3, radius: f32| Limb {
@@ -368,6 +375,15 @@ pub struct Walls<'a> {
     pub pose: &'a ShipPose,
 }
 
+impl Walls<'_> {
+    /// The level move that keeps a crown over `feet` this side of them.
+    fn hold(&self, feet: Vec3, crown: Vec3) -> Vec3 {
+        let to = drawing::axes::to_sim;
+        let held = drawing::eye_hold::crown_held(self.surfaces, self.pose, to(feet), to(crown));
+        drawing::axes::point(held)
+    }
+}
+
 /// The seat looked out of is one, though not drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Head {
@@ -522,8 +538,10 @@ pub struct Crowd {
     soles: Vec<f32>,
     beats: Vec<[[f32; 2]; 2]>,
     marks: Vec<Option<Marks>>,
-    /// In the piece's space (`Crowd::back`).
+    /// In the piece's space: how far a figure is moved from a wall an upright back still passes.
     backed: Vec<Vec3>,
+    /// In the piece's space: how far a back is held short of its bend by a wall (`hold_crown`).
+    unbent: Vec<Vec3>,
     /// World: feet, ahead +X, up +Y, right +Z; what its charge flies in (`seat_charge`).
     holders: Vec<Mat4>,
     bodies: Vec<Body>,
@@ -670,6 +688,7 @@ impl Crowd {
             beats,
             marks: vec![None; seats],
             backed: vec![Vec3::ZERO; seats],
+            unbent: vec![Vec3::ZERO; seats],
             holders: vec![Mat4::IDENTITY; seats],
             bodies: Vec::new(),
             shapes: Vec::new(),
@@ -751,33 +770,6 @@ impl Crowd {
         self.pose_on(stands, heads, eye, seconds, None, None);
     }
 
-    /// Its crown kept this side of her walls (`eye_hold::crown_held`) at once, eased back after.
-    fn back(&mut self, stand: &Stand, figure: Mat4, walls: Option<&Walls>, seconds: f32) -> Vec3 {
-        let wanted = match (walls, self.marks[stand.seat]) {
-            (Some(walls), Some(marks)) if stand.held => {
-                let crown = marks.head + marks.head_turn * (Vec3::Y * CROWN);
-                let to = drawing::axes::to_sim;
-                drawing::axes::point(drawing::eye_hold::crown_held(
-                    walls.surfaces,
-                    walls.pose,
-                    to(stand.feet),
-                    to(figure.transform_point3(crown)),
-                ))
-            }
-            _ => Vec3::ZERO,
-        };
-        let was = self.backed[stand.seat];
-        let ease = BACK_EASE * seconds;
-        let back =
-            if wanted.length_squared() >= was.length_squared() || was.distance(wanted) <= ease {
-                wanted
-            } else {
-                was + (wanted - was).normalize() * ease
-            };
-        self.backed[stand.seat] = back;
-        back
-    }
-
     /// Too low over it to stand, as the sim finds it (`BrawlRules::height_at`) when it slows a crawler.
     fn crawling(&self, stand: &Stand, walls: Option<&Walls>) -> bool {
         stand.held
@@ -843,14 +835,13 @@ impl Crowd {
                 &around,
                 seconds,
             );
-            let back = self.back(stand, frame.transform, walls, seconds);
-            let piece = stand.piece * Mat4::from_translation(back);
-            let on_her = Mat4::from_translation(back) * frame.transform;
-            let transform = piece * frame.transform;
             let was = self.details[seat];
             let detail = match eye {
                 Some(eye) => {
-                    let middle = transform.transform_point3(Vec3::Y * figure_detail::MIDDLE);
+                    let middle = frame
+                        .transform
+                        .transform_point3(Vec3::Y * figure_detail::MIDDLE);
+                    let middle = stand.piece.transform_point3(middle);
                     figure_detail::detail(eye, middle, self.looks[seat].height, was)
                 }
                 None => Detail::Near,
@@ -862,12 +853,12 @@ impl Crowd {
             if detail.poses(seat, self.frame, was) || self.palettes[seat].is_empty() {
                 due.push(shown.len());
             }
-            shown.push((k, frame, transform, detail, piece, on_her));
+            shown.push((k, frame, detail));
         }
 
         self.posed = due.len();
         let pose_one = |&d: &usize| {
-            let (k, frame, transform, _, _, on_her) = &shown[d];
+            let (k, frame, _) = &shown[d];
             let seat = stands[*k].seat;
             let which = self.looks[seat].figure.min(self.figures.len() - 1);
             let figure = &self.figures[which];
@@ -888,7 +879,28 @@ impl Crowd {
             );
             let afloat = matches!(frame.figure_move, FigureMove::Swim | FigureMove::Tread);
             let stand = &stands[*k];
-            if let (Some(walls), true) = (walls, stand.held && !afloat) {
+            let walls = walls.filter(|_| stand.held && !afloat);
+            let ease = BACK_EASE * seconds;
+            let (mut unbent, mut wanted) = (Vec3::ZERO, Vec3::ZERO);
+            if let Some(walls) = walls {
+                let crown;
+                (unbent, crown) = hold_crown(
+                    (&figure.skeleton, &self.bones[which], self.rest_heads[which]),
+                    frame.transform,
+                    |crown| {
+                        let wanted = walls.hold(stand.feet, crown);
+                        held_or_eased(self.unbent[seat], wanted, ease)
+                    },
+                    &mut blended,
+                    &mut globals,
+                );
+                wanted = walls.hold(stand.feet, crown);
+            }
+            // What an upright back still has past a wall, the whole figure is moved by.
+            let back = held_or_eased(self.backed[seat], wanted, ease);
+            let on_her = Mat4::from_translation(back) * frame.transform;
+            let transform = stand.piece * on_her;
+            if let Some(walls) = walls {
                 let feet = drawing::axes::to_sim(stand.feet);
                 let floor = |foot: Vec3| {
                     let foot = drawing::axes::to_sim(foot);
@@ -898,7 +910,7 @@ impl Crowd {
                 plant_feet(
                     &figure.skeleton,
                     &self.bones[which],
-                    (*on_her, stand.stands * Vec3::X),
+                    (on_her, stand.stands * Vec3::X),
                     self.soles[which],
                     floor,
                     &mut blended,
@@ -909,7 +921,7 @@ impl Crowd {
             if let Some(ring) = stand.ring.as_ref().filter(|_| !strikes) {
                 grasp::bring(
                     (figure, &self.bones[which]),
-                    (*transform, (Vec3::Y * HEAD, Quat::IDENTITY)),
+                    (transform, (Vec3::Y * HEAD, Quat::IDENTITY)),
                     &on_ring(ring),
                     &[],
                     &mut blended,
@@ -918,27 +930,31 @@ impl Crowd {
             hang_skirt(
                 &figure.skeleton,
                 &self.bones[which],
-                *transform,
+                transform,
                 afloat,
                 &mut blended,
                 &mut globals,
             );
             palette_into(&figure.skeleton, &blended, &mut globals, &mut palette);
             let marks = marks_of(&globals, &self.bones[which], self.rest_heads[which]);
-            (seat, palette, marks)
+            (seat, palette, marks, unbent, back)
         };
         let posed = match pool {
             Some(pool) if due.len() > 1 => pool.par_map(&due, 1, pose_one),
             _ => due.iter().map(pose_one).collect(),
         };
-        for (seat, palette, marks) in posed {
+        for (seat, palette, marks, unbent, back) in posed {
             self.palettes[seat] = palette;
+            self.unbent[seat] = unbent;
+            self.backed[seat] = back;
             self.marks[seat] = Some(marks);
         }
 
-        for (k, frame, transform, detail, piece, _) in shown {
+        for (k, frame, detail) in shown {
             let stand = &stands[k];
             let seat = stand.seat;
+            let piece = stand.piece * Mat4::from_translation(self.backed[seat]);
+            let transform = piece * frame.transform;
             let palette_offset = self.palette.len() as u32;
             self.palette.extend_from_slice(&self.palettes[seat]);
             self.placed.push(Placed {
@@ -2166,6 +2182,52 @@ fn hold_back(skeleton: &Skeleton, bones: &Bones, pose: &mut [Trs], globals: &mut
     }
 }
 
+/// At `wanted` at once if it is held further, else let go by no more than `ease`.
+fn held_or_eased(was: Vec3, wanted: Vec3, ease: f32) -> Vec3 {
+    if wanted.length_squared() >= was.length_squared() || was.distance(wanted) <= ease {
+        wanted
+    } else {
+        was + (wanted - was).normalize() * ease
+    }
+}
+
+/// A back bends no further than `held` lets its crown go, up to upright: by what, and its crown.
+fn hold_crown(
+    (skeleton, bones, rest_head): (&Skeleton, &Bones, Quat),
+    figure: Mat4,
+    held: impl Fn(Vec3) -> Vec3,
+    pose: &mut [Trs],
+    globals: &mut Vec<Mat4>,
+) -> (Vec3, Vec3) {
+    let mut over_hips = |pose: &[Trs]| {
+        globals_into(skeleton, pose, globals);
+        let crown = figure.transform_point3(marks_of(globals, bones, rest_head).crown());
+        let hips = bones.spine.first().map_or(Vec3::ZERO, |&hips| {
+            figure.transform_point3(globals[hips].w_axis.truncate())
+        });
+        (crown, crown - hips)
+    };
+    let (mut crown, mut leant) = over_hips(pose);
+    let unbent = held(crown);
+    let Some(way) = unbent.try_normalize() else {
+        return (Vec3::ZERO, crown);
+    };
+    let to = (leant.dot(way) + unbent.length()).min(0.0);
+    let (_, turned, _) = figure.to_scale_rotation_translation();
+    let axis = turned.inverse() * Vec3::Y.cross(way);
+    // Shared down the spine, a turn moves the crown by less than itself.
+    for _ in 0..4 {
+        let short = to - leant.dot(way);
+        if short < 5e-3 {
+            break;
+        }
+        let angle = (short / leant.y.max(LEAST_BACK)).min(1.0);
+        bend_spine(skeleton, bones, Quat::from_axis_angle(axis, angle), pose);
+        (crown, leant) = over_hips(pose);
+    }
+    (unbent, crown)
+}
+
 /// Turns in the figure's own space: the back's shared down the spine, the head's with the neck.
 pub fn bend_into(skeleton: &Skeleton, bones: &Bones, bend: &Bend, pose: &mut [Trs]) {
     if *bend == Bend::default() {
@@ -2881,7 +2943,7 @@ pub(crate) mod tests {
 
     /// The trawler's wheelhouse's after wall is at x -8.
     #[test]
-    fn a_figure_whose_head_would_pass_a_wall_stands_back_from_it() {
+    fn a_back_bent_at_a_wall_straightens_till_its_crown_is_this_side_of_it() {
         let sim = aboard("trawler");
         let (surfaces, pose) = (sim.surfaces.borrow(), sim.pose());
         let walls = Walls {
@@ -2889,50 +2951,59 @@ pub(crate) mod tests {
             stairs: &Grand::default(),
             pose: &pose,
         };
-        let mut crowd = Crowd::new(vec![small_figure()], 1, rules());
-        let mut stands = row(1, 0);
-        stands[0].feet = Vec3::new(-7.5, 2.3, 0.0);
-        stands[0].held = true;
-        // A lunge at the wall: its head 0.9 m aft of its feet.
-        let lunging = Marks {
-            neck: Vec3::new(-0.7, 1.3, 0.0),
-            head: Vec3::new(-0.9, 1.3, 0.0),
-            head_turn: Quat::IDENTITY,
-            hands: [Vec3::ZERO; 2],
-            shoulders: [Vec3::ZERO; 2],
-            chest: Vec3::ZERO,
-            hips: Vec3::ZERO,
-            feet: [Vec3::ZERO; 2],
-        };
-        crowd.marks[0] = Some(lunging);
-        let figure = Mat4::from_translation(stands[0].feet);
-        let back = crowd.back(&stands[0], figure, Some(&walls), 1.0 / 60.0);
-        assert!(back.x > 0.4 && back.y == 0.0 && back.z == 0.0, "{back}");
-        assert!(-7.5 - 0.9 + back.x > -8.0 + 0.1, "its crown off the wall");
+        let feet = Vec3::new(-7.5, 2.3, 0.0);
+        let hold = |crown: Vec3| walls.hold(feet, crown);
+        // Bent forward at the wall, then thrown back at it.
+        let quarter = std::f32::consts::FRAC_PI_2;
+        for (turned, by) in [(-quarter, 1.2), (quarter, -1.0)] {
+            let figure = Mat4::from_rotation_translation(Quat::from_rotation_y(turned), feet);
+            for (name, filed) in filed_figures() {
+                let (skeleton, bones) = (&filed.skeleton, Bones::of(&filed.skeleton));
+                let (mut pose, mut globals) = (skeleton.rest.clone(), Vec::new());
+                globals_into(skeleton, &pose, &mut globals);
+                let head = globals[bones.head.unwrap()];
+                let rest_head = head.to_scale_rotation_translation().1;
+                bend_spine(skeleton, &bones, Quat::from_rotation_x(by), &mut pose);
+                globals_into(skeleton, &pose, &mut globals);
+                let of = |globals: &[Mat4]| {
+                    figure.transform_point3(marks_of(globals, &bones, rest_head).crown())
+                };
+                let bent = of(&globals);
+                assert!(bent.x < -8.0, "{name}: {bent} is this side of the wall");
+                let whole = (skeleton, &bones, rest_head);
+                let (unbent, crown) = hold_crown(whole, figure, hold, &mut pose, &mut globals);
+                globals_into(skeleton, &pose, &mut globals);
+                assert!(of(&globals).distance(crown) < 1e-4, "{name}");
+                assert!(unbent.x > 0.1 && unbent.y == 0.0, "{name}: {unbent}");
+                assert!(crown.x > -8.0 + 0.1, "{name}: {crown} by {by}");
+                assert!(crown.y > bent.y, "{name}: {crown} no more upright");
+                let left = hold(crown);
+                assert!(left.length() < 0.05, "{name}: its feet moved by {left}");
+            }
+        }
+    }
 
-        // Stood so, with its holder: the frame it is placed in.
-        crowd.pose_on(&stands, &[], None, 1.0 / 60.0, None, Some(&walls));
+    #[test]
+    fn a_figure_stood_back_from_a_wall_is_placed_so_and_comes_forward_evenly() {
+        let mut crowd = Crowd::new(vec![small_figure()], 1, rules());
+        let stands = row(1, 0);
+        crowd.backed[0] = Vec3::new(0.5, 0.0, 0.0);
+        crowd.pose(&stands, &[], None, 0.1);
+        let left = 0.5 - BACK_EASE * 0.1;
+        assert!((crowd.backed[0].x - left).abs() < 1e-5);
         let stood = stands[0].feet + crowd.backed[0];
-        assert!(crowd.backed[0].x > 0.4, "{}", crowd.backed[0]);
         let placed = crowd.placed()[0].transform.w_axis.truncate();
         assert!(placed.distance(stood) < 1e-4, "{placed}");
         let holder = crowd.holders[0].w_axis.truncate();
         assert!(holder.distance(stood) < 1e-4, "{holder}");
-
-        // Let go: forward again, BACK_EASE a second, to where it stands.
-        crowd.marks[0] = Some(lunging);
-        crowd.backed[0] = back;
-        stands[0].held = false;
-        let eased = crowd.back(&stands[0], figure, Some(&walls), 0.1);
-        assert!((back.x - eased.x - BACK_EASE * 0.1).abs() < 1e-5, "{eased}");
         for _ in 0..10 {
-            crowd.back(&stands[0], figure, Some(&walls), 0.1);
+            crowd.pose(&stands, &[], None, 0.1);
         }
         assert_eq!(crowd.backed[0], Vec3::ZERO);
-
-        // Her surfaces not made yet: left where it stands.
-        stands[0].held = true;
-        assert_eq!(crowd.back(&stands[0], figure, None, 0.1), Vec3::ZERO);
+        // Held further at once, let go no faster than it may.
+        let (near, far) = (Vec3::X * 0.1, Vec3::X * 0.4);
+        assert_eq!(held_or_eased(near, far, 0.05), far);
+        assert!((held_or_eased(far, near, 0.05).x - 0.35).abs() < 1e-6);
     }
 
     /// The steamer's double bottom, as `sim/tests/eye_headroom.rs` crawls it.
