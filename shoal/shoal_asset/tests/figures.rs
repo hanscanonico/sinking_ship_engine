@@ -205,8 +205,8 @@ fn no_hand_is_turned_inside_out() {
             OF_A_HAND.iter().any(|of| bone.starts_with(of))
         };
         let (mut faces, mut turned) = (0, 0);
-        for face in body.indices.chunks_exact(3) {
-            let [a, b, c] = [0, 1, 2].map(|k| &body.vertices[face[k] as usize]);
+        for face in body.indices.as_chunks::<3>().0 {
+            let [a, b, c] = face.map(|corner| &body.vertices[corner as usize]);
             if ![a, b, c].into_iter().all(on_a_hand) {
                 continue;
             }

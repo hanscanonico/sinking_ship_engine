@@ -8837,32 +8837,49 @@
    "steams": 11.4,
    "eye": [
     [
-     91.75,
-     17.62,
-     -1.78
+     91.72,
+     17.58,
+     -1.84
     ],
     [
-     92.02,
-     17.66,
-     -1.64
+     92.0,
+     17.6,
+     -1.74
     ]
    ],
    "look": [
     [
-     94.55,
-     17.5,
-     -0.34
+     94.5,
+     17.48,
+     -0.36
     ],
     [
-     94.55,
-     17.55,
-     -0.34
+     94.42,
+     17.51,
+     -0.32
     ]
    ],
-   "hand": 0.8,
+   "hand": 1.5,
    "fov": [
-    26,
-    22
+    25,
+    20
+   ],
+   "shakes": [
+    {
+     "at": 0.46,
+     "degrees": 0.3,
+     "seconds": 0.6
+    },
+    {
+     "at": 1.44,
+     "degrees": 0.22,
+     "seconds": 0.4
+    },
+    {
+     "at": 1.88,
+     "degrees": 0.32,
+     "seconds": 0.6
+    }
    ],
    "looks": {
     "ev": -2.0,
@@ -8926,20 +8943,20 @@
    "lamps": [
     {
      "at": [
-      93.1,
-      19.3,
-      -2.6
+      92.5,
+      19.0,
+      -2.5
      ],
      "kelvin": 3300,
-     "candela": 4.0,
+     "candela": 5.0,
      "range": 6,
      "casts": true,
      "toward": [
-      94.55,
-      17.6,
-      -0.5
+      94.05,
+      17.62,
+      -0.58
      ],
-     "spread": 26
+     "spread": 18
     },
     {
      "at": [
@@ -8954,12 +8971,12 @@
     },
     {
      "at": [
-      94.05,
-      16.75,
-      -1.05
+      93.15,
+      17.05,
+      -1.15
      ],
      "kelvin": 3600,
-     "candela": 0.1,
+     "candela": 0.12,
      "range": 1.8,
      "globe": 0.12
     }
@@ -9013,38 +9030,58 @@
     {
      "who": "fleet",
      "at": [
-      94.58,
+      94.26,
       16.135,
-      -0.5
+      -0.45
      ],
      "faces": 25,
      "pinned": true,
      "breath": 0.9,
+     "walks": [
+      {
+       "from": -0.2,
+       "seconds": 0.62,
+       "to": [
+        94.08,
+        16.135,
+        -0.42
+       ],
+       "slides": true
+      }
+     ],
      "blows": [
       [
-       0.38,
-       1.15
+       0.45,
+       1.2
       ],
       [
        1.42,
-       2.45
+       2.35
+      ],
+      [
+       2.6,
+       2.8
+      ],
+      [
+       3.0,
+       3.2
       ]
      ],
      "turns": [
       {
-       "from": -0.12,
-       "seconds": 0.46,
+       "from": -0.22,
+       "seconds": 0.58,
        "faces": 203
       },
       {
        "from": 1.24,
-       "seconds": 0.36,
-       "faces": 238
+       "seconds": 0.4,
+       "faces": 236
       }
      ],
      "plays": [
       {
-       "from": -0.15,
+       "from": 0,
        "clip": "Hails",
        "over": 0,
        "once": true
@@ -9056,7 +9093,7 @@
        "over": 0.3,
        "on": [
         66,
-        14,
+        16,
         8
        ],
        "share": 0.9
@@ -9075,145 +9112,213 @@
      "face": [
       {
        "at": 0,
-       "EyesWide": 0.7,
-       "BrowsGrieved": 0.4,
-       "MouthOpen": 0.2
+       "EyesWide": 0.9,
+       "BrowsGrieved": 0.5,
+       "MouthOpen": 0.25
       },
       {
-       "at": 0.36,
-       "EyesWide": 0.6,
-       "BrowsUp": 0.3,
-       "MouthOpen": 0.35
+       "at": 0.2,
+       "EyesWide": 1.0,
+       "BrowsUp": 0.7,
+       "BrowsGrieved": 0.6,
+       "MouthOpen": 0.55
       },
       {
-       "at": 0.44,
-       "EyesWide": 0.5,
-       "BrowsDown": 0.45,
-       "MouthOpen": 0.85,
-       "MouthWide": 0.2
+       "at": 0.4,
+       "EyesWide": 1.0,
+       "BrowsUp": 0.6,
+       "BrowsGrieved": 0.7,
+       "MouthOpen": 0.5
       },
       {
-       "at": 0.66,
-       "MouthRound": 0.4,
-       "MouthOpen": 0.4,
-       "EyesWide": 0.45,
-       "BrowsDown": 0.4
+       "at": 0.52,
+       "EyesWide": 0.9,
+       "BrowsGrieved": 1.0,
+       "Screams": 1.0
       },
       {
-       "at": 0.87,
-       "MouthOpen": 1.0,
-       "MouthWide": 0.15,
-       "EyesWide": 0.5,
-       "BrowsDown": 0.5
+       "at": 0.68,
+       "EyesWide": 0.9,
+       "BrowsGrieved": 1.0,
+       "Screams": 0.7,
+       "MouthWide": 0.4
+      },
+      {
+       "at": 0.77,
+       "EyesWide": 0.95,
+       "BrowsGrieved": 1.0,
+       "Screams": 0.2,
+       "MouthWide": 0.3
+      },
+      {
+       "at": 0.88,
+       "EyesWide": 0.9,
+       "BrowsGrieved": 1.0,
+       "Screams": 1.0
+      },
+      {
+       "at": 1.1,
+       "EyesWide": 0.95,
+       "BrowsGrieved": 1.0,
+       "Screams": 0.85
       },
       {
        "at": 1.22,
-       "MouthOpen": 0.2,
-       "EyesWide": 0.6,
-       "BrowsGrieved": 0.4
+       "EyesWide": 1.0,
+       "BrowsUp": 0.5,
+       "BrowsGrieved": 0.8,
+       "MouthOpen": 0.4
       },
       {
-       "at": 1.45,
-       "MouthOpen": 0.85,
-       "MouthWide": 0.25,
-       "BrowsDown": 0.55,
-       "EyesWide": 0.35
+       "at": 1.4,
+       "EyesWide": 1.0,
+       "BrowsUp": 0.4,
+       "BrowsGrieved": 0.8,
+       "MouthOpen": 0.5,
+       "MouthRound": 0.3
+      },
+      {
+       "at": 1.52,
+       "EyesWide": 0.95,
+       "BrowsGrieved": 1.0,
+       "Screams": 1.0
+      },
+      {
+       "at": 1.72,
+       "EyesWide": 0.95,
+       "BrowsGrieved": 1.0,
+       "Screams": 0.45,
+       "MouthWide": 0.3
       },
       {
        "at": 1.8,
-       "MouthOpen": 0.35,
-       "MouthWide": 0.25,
-       "BrowsDown": 0.4
+       "EyesWide": 0.95,
+       "BrowsGrieved": 1.0,
+       "Screams": 0.85
       },
       {
-       "at": 1.95,
-       "MouthOpen": 0.95,
-       "MouthWide": 0.15,
-       "BrowsDown": 0.5,
-       "EyesWide": 0.35
+       "at": 1.94,
+       "EyesWide": 0.9,
+       "BrowsGrieved": 1.0,
+       "Screams": 1.05
       },
       {
-       "at": 2.5,
-       "MouthOpen": 0.3,
-       "EyesWide": 0.7,
-       "BrowsGrieved": 0.75
+       "at": 2.26,
+       "EyesWide": 0.95,
+       "BrowsGrieved": 1.0,
+       "Screams": 1.0
+      },
+      {
+       "at": 2.38,
+       "EyesWide": 1.0,
+       "BrowsGrieved": 1.0,
+       "MouthOpen": 0.35
+      },
+      {
+       "at": 2.55,
+       "EyesWide": 1.0,
+       "BrowsUp": 0.4,
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.55
+      },
+      {
+       "at": 2.76,
+       "EyesWide": 0.95,
+       "BrowsGrieved": 1.0,
+       "MouthOpen": 0.28
+      },
+      {
+       "at": 2.98,
+       "EyesWide": 1.0,
+       "BrowsUp": 0.3,
+       "BrowsGrieved": 1.0,
+       "MouthOpen": 0.5
       },
       {
        "at": 3.2,
-       "MouthOpen": 0.18,
-       "EyesWide": 0.75,
-       "BrowsGrieved": 0.9
+       "EyesWide": 0.95,
+       "BrowsGrieved": 1.0,
+       "MouthOpen": 0.28
       }
      ],
      "grasps": [
       {
        "from": 0.0,
        "over": 0.34,
-       "by": "left",
-       "on": {
-        "mouth": [
-         0.1,
-         -0.05,
-         0.004
-        ]
-       },
-       "shape": "HandWraps",
-       "ways": [
-        [
-         -0.12,
-         0.86,
-         0.46
-        ],
-        [
-         -0.95,
-         0.02,
-         -0.12
-        ]
-       ],
-       "elbow": [
-        1,
-        -0.5,
-        0.1
-       ]
-      },
-      {
-       "from": 0.0,
-       "over": 0.34,
-       "by": "right",
-       "on": {
-        "mouth": [
-         -0.1,
-         -0.05,
-         0.004
-        ]
-       },
-       "shape": "HandWraps",
-       "ways": [
-        [
-         0.12,
-         0.86,
-         0.46
-        ],
-        [
-         0.95,
-         0.02,
-         -0.12
-        ]
-       ],
-       "elbow": [
-        -1,
-        -0.5,
-        0.1
-       ]
-      },
-      {
-       "from": 1.18,
-       "over": 0.26,
        "by": "right",
        "on": [
-        94.84,
-        17.4,
-        -0.98
+        93.68,
+        17.23,
+        -0.8
+       ],
+       "ways": [
+        [
+         -0.75,
+         -0.3,
+         -0.6
+        ],
+        [
+         0.0,
+         -0.95,
+         -0.3
+        ]
+       ],
+       "shape": "HandWraps"
+      },
+      {
+       "from": -0.02,
+       "over": 0.26,
+       "by": "left",
+       "on": [
+        93.52,
+        17.5,
+        -0.64
+       ],
+       "ways": [
+        [
+         -0.8,
+         0.4,
+         0.1
+        ],
+        [
+         -0.38,
+         -0.2,
+         0.9
+        ]
+       ],
+       "shape": "HandFlat"
+      },
+      {
+       "from": 0.24,
+       "over": 0.17,
+       "by": "left",
+       "on": [
+        93.349,
+        17.5,
+        -0.364
+       ],
+       "ways": [
+        [
+         -0.925,
+         0.25,
+         -0.38
+        ],
+        [
+         -0.38,
+         0.0,
+         0.925
+        ]
+       ],
+       "shape": "HandFlat"
+      },
+      {
+       "from": 1.24,
+       "over": 0.24,
+       "by": "right",
+       "on": [
+        94.62,
+        17.42,
+        -1.02
        ],
        "ways": [
         [
@@ -9231,12 +9336,12 @@
       },
       {
        "from": 1.46,
-       "over": 0.24,
+       "over": 0.2,
        "by": "right",
        "on": [
-        95.22,
-        17.66,
-        -0.8
+        94.86,
+        17.62,
+        -0.86
        ],
        "ways": [
         [
@@ -9253,27 +9358,27 @@
        "shape": "Point"
       },
       {
-       "from": 1.3,
-       "over": 0.36,
-       "by": "left",
+       "from": 1.8,
+       "over": 0.14,
+       "by": "right",
        "on": [
-        93.92,
-        17.21,
-        -0.87
+        94.96,
+        17.72,
+        -0.84
        ],
        "ways": [
         [
-         -0.12,
-         -0.35,
-         -0.93
+         0.86,
+         0.1,
+         -0.5
         ],
         [
-         0.04,
-         -0.93,
-         0.35
+         -0.45,
+         -0.25,
+         -0.86
         ]
        ],
-       "shape": "HandWraps"
+       "shape": "Point"
       }
      ]
     },
@@ -9290,12 +9395,12 @@
      "turns": [
       {
        "from": 0.55,
-       "seconds": 0.45,
+       "seconds": 0.75,
        "faces": -34
       },
       {
-       "from": 1.75,
-       "seconds": 0.45,
+       "from": 1.85,
+       "seconds": 0.7,
        "faces": 14
       }
      ],
@@ -9369,7 +9474,7 @@
    ],
    "says": [
     {
-     "at": 0.4,
+     "at": 0.42,
      "seconds": 2.5,
      "words": "Iceberg! Right ahead!",
      "how": "speech"
@@ -9381,7 +9486,7 @@
      "sound": "shout"
     },
     {
-     "at": 0.4,
+     "at": 0.12,
      "sound": "iceberg"
     }
    ]
@@ -17494,7 +17599,7 @@
       0.045
      ]
     ],
-    "scale": 0.75,
+    "scale": 0.7,
     "soft": {
      "from": [
       -0.6,
@@ -18449,7 +18554,7 @@
       0.003
      ]
     ],
-    "scale": 0.75,
+    "scale": 0.7,
     "soft": {
      "from": [
       0.6,

@@ -466,7 +466,10 @@ def shout():
     wind(t, (0, -10), (3.2, -6))
     t.bed(rumble(t.all, 120), (0, -34), (3.2, -16))
     seethes(t, (0, -20), (3.2, -12))
-    t.put(0.12, take(396429, 0.05, 0.4, low=250, fall=0.2), -24, -0.1)
+    # He swings round, his hands come down on the rim, and one is flung back at the ice.
+    t.put(0.0, take(396429, 0.05, 0.4, low=250, fall=0.2), -22, -0.1)
+    t.put(0.34, of_ours("steps/wood_3", 0.8), -15, -0.15)
+    t.put(1.28, take(396429, 0.05, 0.4, low=250, fall=0.2), -21, -0.3)
     t.put(2.62, take(328760, 0.9, 0.62, low=250, rise=0.03, fall=0.05), -12, 0.45)
     return t.done()
 

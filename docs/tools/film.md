@@ -9,8 +9,9 @@ know leaves the game without its film (`WARN no intro: …`), so run
 ## Filming it
 
 - **Whole**: `last_one_dry --unseen --intro --drive "rec intro; wait 190; quit" --record DIR --draft
-  --size 1280x720`; the wait is longer than the film. At 1920x1080 it takes some 50 minutes. Without `--record`, `--intro` opens a playtest on it; any key
-  leaves it (`key space`).
+  --size 1280x720`; the wait is longer than the film. At 1920x1080 it takes some 10 minutes. Without `--record`, `--intro` opens a playtest on it; any key
+  leaves it (`key space`). To join its frames to its mix (`listen -- OUT.wav film`, `sound.md`), lay both from the
+  first shot: the card is its own seconds long in the mix (4.2) and a few frames longer in the recording.
 - **A shot at a time**: `--unseen --intro --studio FILE --record DIR` keeps one game open and films
   each line written to FILE, `SHOT FOLDER [S | S..S]...`, to `DIR/FOLDER`, the reel read anew: a
   still in a few seconds, a shot whole when no second is named. `quit` closes it, and so do 150 s

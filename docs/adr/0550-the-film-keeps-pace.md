@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-25)
 
-Summary: no shot of the intro film takes over 33 ms a frame at its worst twentieth on an RTX 5070 Laptop at 1920x1080 (the crash took 103): its people have two lighter figures each (`farther.rs`), one of them for a whole shot by the nearest they are seen in it (`Acted::nearest`), and are drawn by the passes that see them alone (`SkinBatch::is_seen`, in a match too); drops of a simulated sea too fine to be seen one by one are packed as fewer, larger ones (`thinned` in `pack.py`); sprites are made, joined, sorted and written for the GPU on every core; what is see-through is not drawn under a film's bars (`Renderer::barred`); a far lock is drawn whole (`LOCK_CORE`) and hair's edges and torrents take two taps of a lamp's shadow; three flooded shots are drawn live at 0.75 to 0.8 of the settings' render scale (`Looks::scale`); `PROFILE=1` tells each shot's frame times
+Summary: no shot of the intro film takes over 33 ms a frame at its worst twentieth on an RTX 5070 Laptop at 1920x1080 (the crash took 103): its people have two lighter figures each (`farther.rs`), one of them for a whole shot by the nearest they are seen in it (`Acted::nearest`), and are drawn by the passes that see them alone (`SkinBatch::is_seen`, in a match too); drops of a simulated sea too fine to be seen one by one are packed as fewer, larger ones (`thinned` in `pack.py`); sprites are made, joined, sorted and written for the GPU on every core; what is see-through is not drawn under a film's bars (`Renderer::barred`); a far lock is drawn whole (`LOCK_CORE`) and hair's edges and torrents take two taps of a lamp's shadow; three flooded shots are drawn live at 0.7 to 0.8 of the settings' render scale (`Looks::scale`); `PROFILE=1` tells each shot's frame times
 
 Changes: revises 0369 (one figure at every distance), 0398 (what is packed of a sea), 0447 and 0548 (what hair's edges cost), extends 0063 (who asks for a render scale), 0499 (which shadows a person is drawn into)
 
@@ -14,9 +14,9 @@ takes as long as it likes. Timed live, seven shots of forty went over 33 ms and 
 | Shot | median, 95th of 100 before (ms) | after |
 | --- | --- | --- |
 | `crashes`, her back broken and the sea thrown up | 58.7, 103 | 23.6, 28.2 |
-| `climbs`, out of the flood by the hand | 42.7, 52.4 | 25.6, 31.5 |
+| `climbs`, out of the flood by the hand | 42.7, 52.4 | 24.9, 30.6 |
 | `gone`, her stern going under | 34.0, 35.8 | 11.6, 13.1 |
-| `staircase` | 33.6, 50.2 | 24.5, 32.0 |
+| `staircase` | 33.6, 50.2 | 23.7, 31.7 |
 | `held` | 32.7, 35.7 | 25.0, 27.0 |
 | `salon` | 31.8, 34.3 | 30.1, 32.7 |
 | `corridor` | 26.8, 42.0 | 21.0, 29.9 |

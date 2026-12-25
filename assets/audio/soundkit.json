@@ -375,7 +375,7 @@
     "gone": { "files": ["film/gone"], "db": 0.0, "priority": 255, "send": 0.0 },
     "lays": { "files": ["film/lays"], "db": 0.0, "priority": 255, "send": 0.0 },
     "empty": { "files": ["film/empty"], "db": 0.0, "priority": 255, "send": 0.0 },
-    "iceberg": { "files": ["voice/iceberg"], "db": -4.0, "priority": 255, "send": 0.0 },
+    "iceberg": { "files": ["voice/iceberg"], "db": -2.5, "priority": 255, "send": 0.0 },
     "order": { "files": ["voice/order"], "db": -3.0, "priority": 255, "send": 0.0 },
     "gate": { "files": ["voice/gate"], "db": -7.5, "priority": 255, "send": 0.0 }
   }
