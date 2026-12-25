@@ -103,7 +103,7 @@ WATERS = {
         cell=0.035,
         most=20e6,
         froths=320,
-        whitens=0.62,
+        whitens=0.8,
         clots=(40, 30),
         # As the reel's torrent `bears` them.
         floats=[
