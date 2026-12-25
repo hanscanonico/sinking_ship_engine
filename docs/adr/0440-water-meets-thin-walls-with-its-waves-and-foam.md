@@ -1,6 +1,6 @@
 # 0440 — Water meets thin walls with its waves and foam
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); extended by 0518 (shallow water too)
 
 Summary: The strips that run water on to a wall thinner than its column (`aprons`, ADR 0429) now end on the face of the water round the wall's end, one strip to a place, where one hung 15 cm over the slope through a doorway; a wall whose face lies on a column's middle is met too; and the ripples run on into that column (`run_on` in `flood_ripples`), where they had stopped 17 cm short; the bright line where water touches a wall goes where it rushes (ADR 0435's `rushes`); 20 of 32 blind, merged as a repair
 
