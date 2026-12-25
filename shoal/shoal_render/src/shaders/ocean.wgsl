@@ -95,6 +95,7 @@ const NEAR_BEFORE: f32 = 0.85;
 const NEAR_STEP: f32 = 0.004;
 const NEAR_STEPS: i32 = 48;
 const NEAR_ROUNDS: i32 = 4;
+const NEAR_ASIDE: f32 = 0.003;
 // How thick a thing under 5 m from the eye is taken for, a share of that: a flower, not a pillar.
 const MIRROR_CLOSE: f32 = 0.06;
 // Share of the slopes lost to the pixel that its one mirrored ray is thrown by; a film throws more.
@@ -110,6 +111,8 @@ const SKY_BLURRED: f32 = 0.3;
 const FILMED_GLITTER: f32 = 0.008;
 // Of a lamp's light the sea gives back, in a film: near it, what goes in comes back spread thin.
 const FILMED_LAMPED: f32 = 0.22;
+// And what lies in a film's night sea is lost this soon: foam behind a wave was teal through it.
+const FILMED_VEIL: f32 = 4.0;
 // The most her lights are drawn over their mean along her, where they crowd.
 const PORTS_MOST: f32 = 5.0;
 // A thin broken line where the face meets what stands in it, metres.
@@ -325,7 +328,7 @@ fn seen_through(p: vec3<f32>, v: vec3<f32>, n: vec3<f32>, uv: vec2<f32>, dist: f
         light *= mix(1.0, caustic(at.xyz, min(sunk, 4.0), foot), 0.6 * sun * exp(-0.35 * sunk));
     }
     light *= exp(-SEA_DOWN * sunk - SEA_SEEN * path);
-    return Through(light, 1.0 - exp(-SEA_VEIL * path));
+    return Through(light, 1.0 - exp(-mix(SEA_VEIL, FILMED_VEIL, air.eye.w) * path));
 }
 
 struct Side {
@@ -405,6 +408,13 @@ fn past_the_near(first: vec4<f32>, dir: vec3<f32>) -> vec4<f32> {
         var at = hit.xyz;
         for (var k = 0; k < NEAR_STEPS && stands_before(at); k = k + 1) { at += dir * step; }
         hit = ss_trace(at, dir, 0, MIRROR_STEPS, 1e30);
+    }
+    // Behind an arm all its way up, it goes round by the nearer side: straight on it is a blue gap.
+    if (!stands_before(first.xyz) || (hit.w > 0.5 && !stands_before(hit.xyz))) { return hit; }
+    for (var k = 1; k <= NEAR_STEPS; k = k + 1) {
+        let aside = NEAR_ASIDE * f32((k + 1) / 2) * select(-1.0, 1.0, k % 2 == 0);
+        let round = first.xyz + vec3<f32>(aside, 0.0, 0.0);
+        if (!stands_before(round)) { return ss_trace(round, dir, 0, MIRROR_STEPS, 1e30); }
     }
     return hit;
 }

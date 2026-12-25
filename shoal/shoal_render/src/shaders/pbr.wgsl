@@ -331,7 +331,8 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     let nl = max(dot(n, l), 0.0);
     let nh = max(dot(n, h), 0.0);
     let vh = max(dot(v, h), 0.0);
-    let a = rough * rough;
+    // A film's key is a wide screen: its glint on her steel is as wide, not a point's.
+    let a = rough * rough + 0.5 * g.sun_dir.w * air.eye.w;
 
     // Wet: darker, as water fills the surface's pores (its albedo toward its square).
     let albedo = shade_albedo(mix(painted, painted * painted, soaked.dark));
