@@ -279,10 +279,10 @@ const KERCHIEFS: [Vec4; 4] = [
 
 /// A lifebelt's canvas: new, worn, yellowed in its locker, grimed.
 const CANVASES: [Vec4; 4] = [
-    rgb(0.67, 0.62, 0.51),
-    rgb(0.55, 0.50, 0.40),
-    rgb(0.61, 0.53, 0.37),
-    rgb(0.47, 0.44, 0.38),
+    rgb(0.78, 0.75, 0.67),
+    rgb(0.69, 0.66, 0.58),
+    rgb(0.72, 0.67, 0.55),
+    rgb(0.60, 0.58, 0.52),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

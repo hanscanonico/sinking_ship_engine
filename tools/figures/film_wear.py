@@ -75,6 +75,8 @@ BELT_WIDE, BELT_TOP, BELT_ARMS = 0.162, (0.098, 0.110), (1.19, 1.33)
 COLUMNS = ((-0.150, -0.008), (0.008, 0.150))
 ROWS = ((1.035, 1.145), (1.157, 1.267), (1.279, 1.389))
 NECK_HALF, BEHIND, HEMMED = 0.070, 2.0, -1.5
+# How far a block of cork leans at most, over how high it is: over a bust it stood out like a shelf.
+BOARD_LEANS = 0.10
 # Metres in from its edge over which a garment under it comes to go as it goes, and to be pressed in;
 # and what of a man's is starched.
 GOES_WITH_IT, PRESSED_BY_IT = (-0.034, 0.010), (-0.014, 0.012)
@@ -2206,6 +2208,34 @@ def block(share):
     return max(1.0 - abs(share) ** 6, 0.0) ** 0.42
 
 
+def board(share):
+    """The same of its canvas drawn over it: cork does not give, and only its edges are round."""
+    return max(1.0 - abs(share) ** 14, 0.0) ** 0.5
+
+
+def boards(deep, wide, xs, zs, sign):
+    """How far out its canvas stands over its cork: flat, each block leaning as what it lies on does."""
+    full = deep.copy()
+    for column, (left, right) in enumerate(COLUMNS):
+        for row, (low, high) in enumerate(ROWS):
+            ups = [at for at, z in enumerate(zs) if low <= z <= high]
+            ins = [at for at, x in enumerate(xs) if left <= x <= right]
+            here = np.ix_(ups, ins)
+            lies, across = deep[here], wide[here]
+            up = np.repeat(np.array(zs)[ups][:, None], len(ins), 1)
+            told = np.stack([np.ones(lies.size), across.ravel(), up.ravel()], 1)
+            leans = np.linalg.lstsq(told, lies.ravel(), rcond=None)[0]
+            leans[2] = np.clip(leans[2], -BOARD_LEANS, BOARD_LEANS)
+            flat = (told @ leans).reshape(lies.shape)
+            # No two blocks of cork were cut alike.
+            own = math.sin(12.9 * row + 78.2 * column + 3.0 * sign)
+            stands = flat + (lies - flat).max() + CORK * (1.0 + 0.07 * own)
+            over = [board((xs[at] - left) / (right - left) * 2.0 - 1.0) for at in ins]
+            along = [board((zs[at] - low) / (high - low) * 2.0 - 1.0) for at in ups]
+            full[here] = lies + (stands - lies) * np.outer(along, over)
+    return full
+
+
 def filled(value, spans):
     for low, high in spans:
         if low <= value <= high:
@@ -2291,14 +2321,12 @@ def panel(under, sign, xs, zs):
     # Stiff: it spans what it lies on, and nothing under it comes through.
     deep = np.maximum(smoothed(lies, 16, 16, False), lies)
     deep = np.maximum(smoothed(deep, 12, 12, False), lies) + CANVAS
+    out = boards(deep, wide, xs, zs, sign)
     flat, full = np.zeros((*deep.shape, 3)), np.zeros((*deep.shape, 3))
     for row, z in enumerate(zs):
-        for at, x in enumerate(xs):
-            # No two blocks of cork were cut alike.
-            own = math.sin(12.9 * (row // 15) + 78.2 * (at // 15) + 3.0 * sign)
-            cork = CORK * (1.0 + 0.07 * own) * filled(x, COLUMNS) * filled(z, ROWS)
+        for at in range(len(xs)):
             flat[row, at] = (wide[row, at], sign * deep[row, at], z)
-            full[row, at] = (wide[row, at], sign * (deep[row, at] + cork), z)
+            full[row, at] = (wide[row, at], sign * out[row, at], z)
     return flat, full
 
 
@@ -2513,6 +2541,12 @@ def bow(mesh, layer, at):
     faced(mesh, faces, off(0.0, 0.0, 0.013))
 
 
+def pressed(full, flat, seam, at):
+    """Where its tape lies there: over the edges of the two blocks it runs between, a little into them."""
+    near = max((seam - 3, seam + 3), key=lambda row: abs(full[row, at, 1]))
+    return flat[seam, at, :2] + 0.88 * (full[near, at, :2] - flat[seam, at, :2]) * (0.0, 1.0)
+
+
 def lifebelt(rig, over):
     """One sheet of canvas from its hem before, over the shoulders, to its hem behind, sewn over six
     blocks of cork before and six behind; a tape tied round it."""
@@ -2524,10 +2558,10 @@ def lifebelt(rig, over):
     across, up = laid_out(xs, COLUMNS), laid_out(zs, ROWS)
     across -= across[-1] / 2.0
     skin = Belt([name for name in ("Jacket", *over) if there(name) is not None][:1])
-    flats, grids, faces, hides = {}, {}, [], ([], [])
+    flats, fulls, grids, faces, hides = {}, {}, {}, [], ([], [])
     for sign in (-1.0, 1.0):
-        flats[sign], full = panel(cloth, sign, xs, zs)
-        grids[sign] = [[mesh.verts.new(place) for place in row] for row in full]
+        flats[sign], fulls[sign] = panel(cloth, sign, xs, zs)
+        grids[sign] = [[mesh.verts.new(place) for place in row] for row in fulls[sign]]
         foot = 0.0 if sign < 0.0 else BEHIND
         faces += sheet(
             mesh, layer, grids[sign], lambda row, at, foot=foot: (across[at], foot + up[row])
@@ -2562,9 +2596,7 @@ def lifebelt(rig, over):
     # The tape spans the seam it lies in, pressed a little into the cork to either side.
     seam, round_it = min(range(len(zs)), key=lambda row: abs(zs[row] - TIED)), []
     for sign in (-1.0, 1.0):
-        for at, x in enumerate(xs):
-            here = flats[sign][seam, at]
-            round_it.append((here[0], here[1] + sign * 0.85 * CORK * filled(x, COLUMNS)))
+        round_it += [tuple(pressed(fulls[sign], flats[sign], seam, at)) for at in range(len(xs))]
     for step in range(40):
         out = way(2.0 * math.pi * step / 40)
         hit = first(cloth, Vector((0.0, -0.022, TIED)) + out * 0.6, -out)
