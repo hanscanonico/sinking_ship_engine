@@ -1,6 +1,6 @@
 # 0077 — Her water's edges: thinned where it meets her, kept in its room, clear of what stands in it
 
-Status: accepted (2026-12-10); revised by 0159, 0169
+Status: accepted (2026-12-10); revised by 0159, 0169; extended by 0547 (nor thinned on a crest that looks away)
 
 Summary: Her water's edges: thinned to nothing where it meets her (a scum line, not a plate), its sheet run to its waterline, a pour cut to its room, what stands in it kept out of its blur, ripples in groups
 
