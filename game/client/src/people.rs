@@ -17,6 +17,7 @@ use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
 use drawing::figure_sway::{self, Around, Bend};
 use drawing::first_person_arms::{HeldRing, Wall};
+use drawing::foot_hold::FootHolds;
 use drawing::grand_stair::Grand;
 use drawing::people_fx::{self, Body, Own, PeopleFx, State};
 use drawing::seat_figure::FigureClips;
@@ -550,6 +551,7 @@ pub struct Crowd {
     backed: Vec<Vec3>,
     /// In the piece's space: how far a back is held short of its bend by a wall (`hold_crown`).
     unbent: Vec<Vec3>,
+    holds: Vec<FootHolds>,
     /// World: feet, ahead +X, up +Y, right +Z; what its charge flies in (`seat_charge`).
     holders: Vec<Mat4>,
     bodies: Vec<Body>,
@@ -697,6 +699,7 @@ impl Crowd {
             marks: vec![None; seats],
             backed: vec![Vec3::ZERO; seats],
             unbent: vec![Vec3::ZERO; seats],
+            holds: vec![FootHolds::default(); seats],
             holders: vec![Mat4::IDENTITY; seats],
             bodies: Vec::new(),
             shapes: Vec::new(),
@@ -866,7 +869,7 @@ impl Crowd {
 
         self.posed = due.len();
         let pose_one = |&d: &usize| {
-            let (k, frame, _) = &shown[d];
+            let (k, frame, detail) = &shown[d];
             let seat = stands[*k].seat;
             let which = self.looks[seat].figure.min(self.figures.len() - 1);
             let figure = &self.figures[which];
@@ -912,6 +915,11 @@ impl Crowd {
             let back = held_or_eased(self.backed[seat], wanted, ease);
             let on_her = Mat4::from_translation(back) * frame.transform;
             let transform = stand.piece * on_her;
+            // Off its feet, or far off and posed now and then, none is held.
+            let mut holds = match (walls, *detail) {
+                (Some(_), Detail::Near) => self.holds[seat],
+                _ => FootHolds::default(),
+            };
             if let Some(walls) = walls {
                 let feet = drawing::axes::to_sim(stand.feet);
                 let floor = |foot: Vec3| {
@@ -923,7 +931,9 @@ impl Crowd {
                     &figure.skeleton,
                     &self.bones[which],
                     (on_her, stand.stands * Vec3::X),
-                    self.soles[which],
+                    (self.soles[which], |ankles, over| {
+                        holds.step(ankles, over, seconds)
+                    }),
                     floor,
                     &mut blended,
                     &mut globals,
@@ -949,13 +959,14 @@ impl Crowd {
             );
             palette_into(&figure.skeleton, &blended, &mut globals, &mut palette);
             let marks = marks_of(&globals, &self.bones[which], self.rest_heads[which]);
-            (seat, palette, marks, unbent, back)
+            (seat, palette, marks, (unbent, back, holds))
         };
         let posed = match pool {
             Some(pool) if due.len() > 1 => pool.par_map(&due, 1, pose_one),
             _ => due.iter().map(pose_one).collect(),
         };
-        for (seat, palette, marks, unbent, back) in posed {
+        for (seat, palette, marks, (unbent, back, holds)) in posed {
+            self.holds[seat] = holds;
             self.palettes[seat] = palette;
             self.unbent[seat] = unbent;
             self.backed[seat] = back;
@@ -2325,12 +2336,12 @@ const SOLE_MOST: f32 = 0.15;
 /// Metres a foot may lie under her floor and be left there.
 const FOOT_SLACK: f32 = 0.005;
 
-/// Each foot under her floor lifted onto it, its knee bent ahead and its sole turned as it was.
+/// Each foot where `hold` has it and no lower than her floor, its knee ahead, its sole as it was.
 pub(crate) fn plant_feet(
     skeleton: &Skeleton,
     bones: &Bones,
     (on_her, ahead): (Mat4, Vec3),
-    sole: f32,
+    (sole, mut hold): (f32, impl FnMut([Vec3; 2], [Option<f32>; 2]) -> [Vec3; 2]),
     floor: impl Fn(Vec3) -> Option<f32>,
     pose: &mut [Trs],
     globals: &mut Vec<Mat4>,
@@ -2338,6 +2349,17 @@ pub(crate) fn plant_feet(
     globals_into(skeleton, pose, globals);
     let (scale, turn, _) = on_her.to_scale_rotation_translation();
     let back = turn.inverse();
+    let sole = sole * scale.y;
+    let ankles = bones.feet.map(|foot| {
+        let at = foot.map_or(Vec3::ZERO, |foot| globals[foot].w_axis.truncate());
+        on_her.transform_point3(at)
+    });
+    let over = ankles.map(|ankle| floor(ankle).map(|floor| ankle.y - floor - sole));
+    let raised = [0, 1].map(|leg| {
+        let under = over[leg].map_or(0.0, |over: f32| over.min(0.0));
+        ankles[leg] - Vec3::Y * under
+    });
+    let goals = hold(raised, over);
     for leg in 0..2 {
         let (Some(thigh), Some(shin), Some(foot)) =
             (bones.legs[leg], bones.shins[leg], bones.feet[leg])
@@ -2345,15 +2367,12 @@ pub(crate) fn plant_feet(
             continue;
         };
         let at = |node: usize| on_her.transform_point3(globals[node].w_axis.truncate());
-        let (hip, knee, ankle) = (at(thigh), at(shin), at(foot));
-        let Some(floor) = floor(ankle) else {
-            continue;
-        };
-        let lift = floor + sole * scale.y - ankle.y;
-        if lift <= FOOT_SLACK {
+        let (hip, knee, ankle) = (at(thigh), at(shin), ankles[leg]);
+        let least = floor(goals[leg]).map_or(f32::MIN, |floor| floor + sole);
+        let goal = goals[leg].with_y(goals[leg].y.max(least));
+        if goal.distance(ankle) <= FOOT_SLACK {
             continue;
         }
-        let goal = ankle + Vec3::Y * lift;
         let (first, second) = drawing::arm_reach::reach(hip, knee, ankle, goal, knee + ahead * 0.3);
         turn_at(skeleton, pose, thigh, back * first * turn);
         turn_at(skeleton, pose, shin, back * second * turn);
@@ -2731,7 +2750,7 @@ pub(crate) mod tests {
             &skeleton,
             &bones,
             (Mat4::IDENTITY, Vec3::X),
-            0.1,
+            (0.1, |ankles, _| ankles),
             floor,
             &mut pose,
             &mut globals,
