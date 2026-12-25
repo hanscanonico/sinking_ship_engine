@@ -51,6 +51,8 @@ const SEAM_ASIDE: f32 = 3.0;
 const SEAM_SEEN: f32 = 0.3;
 // Metres a deck round a well is thick, and more.
 const SEAM_THICK: f32 = 0.12;
+// Metres a doorway's rooms run together over, for a face that lies through it unbroken: water's.
+var<private> doors_blend: f32 = 0.0;
 
 struct RoomLit {
     // Irradiance on the face, and the radiance a rough mirror of it sees.
@@ -107,13 +109,17 @@ fn room_rect(p: vec3<f32>, corner: vec3<f32>, along: vec3<f32>, up: vec3<f32>, c
 
 // 1 on a seam, falling to 0 at its blend from it, and beside it on a face it stands nowhere before.
 fn room_seam(p: vec3<f32>, geo: vec3<f32>, a: u32) -> f32 {
-    let reach = rooms.aperture[a].corner.w;
+    let reach = max(rooms.aperture[a].corner.w, select(0.0, doors_blend, rooms.aperture[a].up.w < 0.5));
     if (reach <= 0.0) {
         return 0.0;
     }
     let along = rooms.aperture[a].along.xyz;
     let up = rooms.aperture[a].up.xyz;
     let d = p - rooms.aperture[a].corner.xyz;
+    let across = along + up;
+    if (length(d - 0.5 * across) > 0.5 * length(across) + reach) {
+        return 0.0;
+    }
     let la = max(length(along), 1e-4);
     let lu = max(length(up), 1e-4);
     let x = dot(d, along) / la;

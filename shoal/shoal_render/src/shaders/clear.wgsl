@@ -491,6 +491,11 @@ const SILT_AT_WALLS: f32 = 0.25;
 const AIR_AT_WALLS: f32 = 0.8;
 // Metres above its floor from which what lies under water is no part of that floor.
 const PROUD: vec2<f32> = vec2<f32>(0.08, 0.22);
+// Metres off the floor from which an upright face is a wall's, and the water over it that asks.
+const LEDGE: vec2<f32> = vec2<f32>(0.02, 0.04);
+const LEDGE_UNDER: vec2<f32> = vec2<f32>(0.05, 0.1);
+// Metres each way of a door over which its two rooms' light runs together on the water.
+const DOORS_BLEND: f32 = 0.9;
 const SHADE_AT_WALLS: vec2<f32> = vec2<f32>(0.05, 0.4);
 const TOUCH_MURKY: f32 = 0.5;
 // A fall's strands: the picture's tile across (m) and down (s of falling), then the finer ones'.
@@ -722,6 +727,8 @@ const TOUCH: f32 = 0.025;
 const TOUCH_LEAN: f32 = 0.55;
 // Metres of water that climb nothing, and that climb all they meet.
 const TOUCH_DEEP: vec2<f32> = vec2<f32>(0.015, 0.06);
+// m/s from which running water is torn off a wall, however shallow; slower, it keeps a wet rim.
+const TOUCH_RUNS: vec2<f32> = vec2<f32>(0.35, 0.8);
 const TOUCH_LIGHT: f32 = 0.9;
 // What is left of the line where it is a pixel's width or less.
 const TOUCH_FAR: f32 = 0.45;
@@ -1612,6 +1619,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
         deepens = wx * ((ux - under) / max(dot(wx, wx), 1e-12)) + wy * ((uy - under) / max(dot(wy, wy), 1e-12));
     }
     let field = flows_as_field();
+    if (field) { doors_blend = DOORS_BLEND; }
     // Where it runs, its front comes on in lobes, swells to a lip and pushes its foam before it.
     let runs = select(0.0, lies * smoothstep(LIP_RUNS.x, LIP_RUNS.y, i.tangent.w), field);
     // A still film on a floor is too thin to carry foam: white on it lies there as a picture.
@@ -1658,7 +1666,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
 
     var touch = water_touch(i.world, uv0, straight, field || torrent, dist * g.screen.w);
     // Too thin to climb: lit there, the film before a front is a wire along the skirting.
-    if (field) { touch.w *= smoothstep(TOUCH_DEEP.x, TOUCH_DEEP.y, i.uv1.y * RIPPLE_DEEP); }
+    if (field) { touch.w *= smoothstep(TOUCH_DEEP.x, TOUCH_DEEP.y, i.uv1.y * RIPPLE_DEEP) * (1.0 - smoothstep(TOUCH_RUNS.x, TOUCH_RUNS.y, i.tangent.w)); }
     // It climbs what it meets, so its face leans off the wall there and mirrors another way.
     n = normalize(n + touch.xyz * (TOUCH_LEAN * touch.w));
     let beats = select(0.0, wall_beaten(i), field);
@@ -1708,13 +1716,15 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     }
     // Silt lies up to the wall itself: by the few centimetres looked through there it fades into it.
     let murky = smoothstep(STAINS.x, STAINS.y, absorb.g);
-    let stands = dot(touch.xyz, touch.xyz) * (1.0 - smoothstep(0.5, 0.8, abs(touch.y)));
+    let above = i.uv1.y * RIPPLE_DEEP - (i.world.y - straight.y);
+    // A door sill's few millimetres are no wall: hidden as one, they rule a dark line through a flood.
+    let ledge = select(0.0, (1.0 - smoothstep(LEDGE.x, LEDGE.y, above)) * smoothstep(LEDGE_UNDER.x, LEDGE_UNDER.y, i.uv1.y * RIPPLE_DEEP), field);
+    let stands = dot(touch.xyz, touch.xyz) * (1.0 - smoothstep(0.5, 0.8, abs(touch.y))) * (1.0 - ledge);
     let beside = 1.0 - smoothstep(0.5 * TOUCH_SEEN, 0.95 * TOUCH_SEEN, distance(i.world, straight.xyz));
     let by_wall = stands * beside;
     let aired = smoothstep(0.0, 0.5, face.air);
     let walled = max(murky, aired) * by_wall;
     // A rail's top lies level and is no floor: far above the floor, it is hidden as its wall is.
-    let above = i.uv1.y * RIPPLE_DEEP - (i.world.y - straight.y);
     var proud = 0.0;
     if (field && aired > 0.0 && straight.w > 0.5) {
         proud = smoothstep(PROUD.x, PROUD.y, above) * (1.0 - smoothstep(0.0, 0.3, somebody_seen(i.world, straight.xyz)));
