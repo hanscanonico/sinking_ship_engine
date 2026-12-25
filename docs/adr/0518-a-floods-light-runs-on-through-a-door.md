@@ -1,6 +1,6 @@
 # 0518 — A flood's light runs on through a door
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); extended by 0543 (nor to the foam over it)
 
 Summary: Water lying through a doorway is lit by both its rooms, their light run together over 0.9 m each way (`doors_blend` in `rooms.wgsl`, set by `water_out`), where it changed by half in one pixel along the jambs; a door sill's few millimetres are no wall to it (`LEDGE`), so no dark line runs along them; and running water, however shallow, keeps no pale line at walls (`TOUCH_RUNS`); 31 of 32 blind
 
