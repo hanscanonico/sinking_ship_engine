@@ -383,6 +383,8 @@ impl Arms {
         self.arms.feel_wall(own.wall);
         self.arms.feel_edge(own.edge);
         self.arms.feel_ring(own.ring);
+        let chest = crowd.chest_ahead(own.camera.position, axes.z_axis);
+        self.arms.feel_chest(chest);
         let frame = self.arms.show(
             own.seat as i32,
             own.then,

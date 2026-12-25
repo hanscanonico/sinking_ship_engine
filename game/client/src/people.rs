@@ -772,6 +772,25 @@ impl Crowd {
         &self.placed
     }
 
+    /// From `eye`, the chest of the nearest figure a shove `ahead` would land on.
+    pub fn chest_ahead(&self, eye: Vec3, ahead: Vec3) -> Option<Vec3> {
+        let reach = (self.rules.shove_reach + self.rules.body_radius * 2.0) as f32;
+        let cone = (self.rules.shove_cone_deg as f32).to_radians();
+        let level = ahead.with_y(0.0);
+        self.placed
+            .iter()
+            .filter(|placed| !placed.own)
+            .filter_map(|placed| {
+                let chest = self.marks[placed.seat]?.chest;
+                Some(placed.transform.transform_point3(chest) - eye)
+            })
+            .filter(|chest| {
+                let flat = chest.with_y(0.0);
+                flat.length() < reach && chest.y.abs() < 1.0 && flat.angle_between(level) < cone
+            })
+            .min_by(|a, b| a.length().total_cmp(&b.length()))
+    }
+
     pub fn palette(&self) -> &[Mat4] {
         &self.palette
     }
@@ -3463,6 +3482,29 @@ pub(crate) mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_shove_goes_to_the_nearest_chest_ahead_of_the_eye_and_within_its_reach() {
+        let mut rules = rules();
+        (rules.shove_reach, rules.shove_cone_deg, rules.body_radius) = (0.9, 40.0, 0.4);
+        let mut crowd = Crowd::new(vec![small_figure()], 4, rules);
+        let mut stands = row(4, 0);
+        let at = [Vec3::ZERO, Vec3::X * 1.5, Vec3::X, Vec3::Z * 0.9];
+        for (stand, at) in stands.iter_mut().zip(at) {
+            stand.feet = at;
+        }
+        stands[0].own = true;
+        crowd.pose(&stands, &[], None, 1.0 / 60.0);
+        let eye = Vec3::Y * 1.6;
+        let near = |ahead: Vec3, at: Vec3| {
+            let chest = crowd.chest_ahead(eye, ahead).expect("a chest");
+            chest.with_y(0.0).distance(at) < 0.3
+        };
+        assert!(near(Vec3::X, Vec3::X), "the nearer of two in line");
+        assert!(near(Vec3::Z, Vec3::Z * 0.9));
+        assert_eq!(crowd.chest_ahead(eye, Vec3::NEG_X), None, "behind");
+        assert_eq!(crowd.chest_ahead(eye - Vec3::X, Vec3::X), None, "too far");
     }
 
     /// Another stood as near as two bodies do and leaning in, square on or a little aside.
