@@ -408,6 +408,38 @@ class Built(unittest.TestCase):
     def test_a_game_that_does_not_build_takes_no_shot(self):
         self.assertIsNone(self.built(101)[0])
 
+    @unittest.skipUnless(os.name == "nt", "only Windows holds a running program's file")
+    def test_a_game_running_is_no_bar_to_a_build(self):
+        ping = Path(os.environ["SYSTEMROOT"], "System32", "PING.EXE").read_bytes()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            played = Path(tmp, "target", "play", looks.built_game.NAME)
+            played.parent.mkdir(parents=True)
+            played.write_bytes(ping)
+            game = subprocess.Popen([played, "-n", "60", "127.0.0.1"], stdout=subprocess.DEVNULL)
+
+            def cargo(code):
+                def run(*_args, **_kwargs):
+                    self.assertFalse(played.exists(), "cargo meets the held file")
+                    if code == 0:
+                        played.write_text("the next game")
+                    return mock.Mock(returncode=code)
+
+                return mock.patch.object(looks.built_game.subprocess, "run", run)
+
+            with game, mock.patch.object(looks.built_game, "ROOT", tmp):
+                try:
+                    with cargo(101):
+                        self.assertIsNone(looks.built_game.fresh("looks"))
+                    self.assertEqual(played.read_bytes(), ping, "a failed build leaves the game")
+                    with cargo(0):
+                        copy = looks.built_game.fresh("looks")
+                    self.assertEqual(Path(copy).read_text(), "the next game")
+                    self.assertIsNone(game.poll(), "the game plays on")
+                finally:
+                    game.kill()
+            self.assertIsNone(looks.built_game.aside(str(played)))
+            self.assertEqual(os.listdir(played.parent), [played.name], "what was moved is gone")
+
     @unittest.skipUnless(os.name == "nt", "a job object is Windows's")
     def test_a_tool_killed_takes_its_game_with_it(self):
         tool = (

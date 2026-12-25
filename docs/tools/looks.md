@@ -7,7 +7,8 @@ change to what is drawn; look at `looks-out/sheet.png` and `looks-out/diff/`, an
 accepted shots with the change they show. A changed shot gets a line (pixels off, their box,
 max delta, regions) and a close-up, `looks-out/close/NAME.png`: baseline | new | diff, at most
 1200 px wide; look at that first, not the full frames. It builds the game first (`play`: the
-pictures are `release`'s to the pixel, ADR 0360) and runs a copy, so you may build on meanwhile;
+pictures are `release`'s to the pixel, ADR 0360) and runs a copy, so you may build on meanwhile, and start it beside a film or a
+playtest of the same `target/play` game, whose file it moves out of cargo's way;
 `--exe PATH` takes the shots with a game already built, such as `main`'s. A ship's shots come from
 one launch (`--shots`, ADR 0365), some three minutes for all 20; one that changed is taken again
 alone, and that is the picture compared and accepted. `changed only after its ship's other shots`
