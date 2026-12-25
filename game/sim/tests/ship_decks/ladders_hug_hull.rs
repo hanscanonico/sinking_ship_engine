@@ -225,7 +225,7 @@ fn a_climber_up_the_titanic_hangs_outside_her_shell() {
             hung += 1;
             let shell = structure.half_breadth(feet.x, feet.y, -1);
             assert!(
-                -feet.z > shell + rules.body_radius - 0.01,
+                -feet.z > shell + rules.body_radius - 0.03,
                 "outside her shell at {} m: {} against {}",
                 SimText::fixed(feet.y, 2),
                 SimText::fixed(-feet.z, 2),

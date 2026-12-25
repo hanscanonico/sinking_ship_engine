@@ -84,7 +84,7 @@ pub const FUNNEL_CASING: ShipPaint = ShipPaint::Ceiling;
 
 /// The least a face looks up or down to be a floor or a deckhead.
 pub const LEVEL: f32 = 0.7;
-pub(crate) const LADDER_THICKNESS: f32 = 0.05;
+pub const LADDER_THICKNESS: f32 = 0.05;
 pub(crate) const RUNG_SPACING: f32 = 0.35;
 
 /// How far a ladder hangs under its deck when her freeboard does not say.
@@ -1461,7 +1461,8 @@ fn blocker_sides(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBloc
 /// Just outboard of where it hangs at each height (ShipLayout.ladder_at), to under her waterline.
 fn ladder(mesh: &mut MeshBuilder, layout: &ShipLayout, ladder: &ShipLadder) {
     let top = layout.platforms[ladder.platform as usize].height;
-    let bottom = top - layout.freeboard - LADDER_DRAFT as f64;
+    // Her freeboard is her main deck's, at 0, however high the deck it climbs to.
+    let bottom = top.min(0.0) - layout.freeboard - LADDER_DRAFT as f64;
     let outward = layout.ladder_outward(ladder);
     let off = Vec2::new(
         outward.x * LADDER_THICKNESS as f64,

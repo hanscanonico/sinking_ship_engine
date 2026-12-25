@@ -15,6 +15,7 @@ use crate::rail_contacts::RailContacts;
 use crate::rect2::Rect2;
 use crate::shared::Shared;
 use crate::ship_blocker::{BlockerShape, ShipBlocker};
+use crate::ship_ladder::ShipLadder;
 use crate::ship_layout::ShipLayout;
 use crate::ship_platform::ShipPlatform;
 use crate::ship_pose::ShipPose;
@@ -1416,13 +1417,17 @@ impl Surfaces {
             }
 
             let edge = Geometry2D::get_closest_point_to_segment(point, ladder.from, ladder.to);
-            if let Some(mut climb) = self.standing(
-                feet,
-                edge + (normal * radius * 2.0),
-                ladder_top,
-                pose,
-                rules,
-            ) {
+            let up = |edge: Vec2| {
+                let stand = edge + (normal * radius * 2.0);
+                self.standing(feet, stand, ladder_top, pose, rules)
+            };
+            // Ours: on the ladder, not off its end by as far as it is reached from.
+            let on = (rules.foot_round > 0.0).then(|| {
+                let inset = (ladder.to - ladder.from).limit_length(radius);
+                let (from, to) = (ladder.from + inset, ladder.to - inset);
+                Geometry2D::get_closest_point_to_segment(point, from, to)
+            });
+            if let Some(mut climb) = on.and_then(up).or_else(|| up(edge)) {
                 climb.aim = self
                     .layout
                     .ladder_aim(ladder, at, climb.stand, radius * 2.0);
@@ -1462,6 +1467,35 @@ impl Surfaces {
 
         let stand = point + (toward * ((radius * 3.0) + over));
         self.standing(feet, stand, top, pose, rules)
+    }
+
+    /// Metres the railing or the bulwark on the way to a climb's end stands over its floor.
+    pub fn stands_over(&self, from: Vec3, to: Vec3, rules: &BrawlRules) -> f64 {
+        let (start, end) = (Vec2::new(from.x, from.z), Vec2::new(to.x, to.z));
+        let railed = self.railings.iter().enumerate().any(|(index, railing)| {
+            self.rail_gone[index] == 0
+                && SimMath::abs(self.platforms[railing.platform as usize].height - to.y)
+                    < rules.step_height
+                && Geometry2D::segment_intersects_segment(start, end, railing.from, railing.to)
+        });
+        let rail = if railed { rules.railing_height } else { 0.0 };
+        let bulwark = HerSide::top(&self.layout, from)
+            .map(|top| top - to.y)
+            .filter(|over| {
+                (0.0..=Self::FLARE).contains(over) && !HerSide::holds(&self.layout, from)
+            });
+        SimMath::max(rail, bulwark.unwrap_or(0.0))
+    }
+
+    /// The ladder a climb that ends there goes up by.
+    pub fn ladder_to(&self, to: Vec3, rules: &BrawlRules) -> Option<&ShipLadder> {
+        let stand = Vec2::new(to.x, to.z);
+        self.layout.ladders.iter().find(|ladder| {
+            let foot = Geometry2D::get_closest_point_to_segment(stand, ladder.from, ladder.to);
+            let deck = self.platforms[ladder.platform as usize].height;
+            foot.distance_to(stand) <= rules.body_radius * 2.25
+                && SimMath::abs(deck - to.y) < rules.step_height
+        })
     }
 
     /// Metres off her side a swimmer still climbs from, and the most it stands past a deck's edge.

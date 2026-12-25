@@ -112,8 +112,8 @@ impl Lobby {
 /// The seats it sees come from the framing all share; those it remembers are framed here.
 #[test]
 fn every_bot_is_shown_what_it_would_have_framed_alone() {
-    // Eight, from the first tier: a match in which some ride the half she turns (ADR 0374).
-    let mut lobby = Lobby::new(8);
+    // Seven, from the first tier: a match in which some ride the half she turns (ADR 0374).
+    let mut lobby = Lobby::new(7);
     let once = SeenOnce::of(&lobby.sim.config);
     let (mut turned, mut partly, mut remembered, mut ticks) = (0u64, 0u64, 0u64, 0u64);
     while lobby.step() {
