@@ -694,6 +694,8 @@ const HALO_BARE: f32 = 0.2;
 const HALO_SHAPED: f32 = 0.5;
 // Air all through beaten water: what it hides a metre, its hue, from what stir, m/s and metres.
 const AIR_HIDES: f32 = 4.5;
+// Scattered by it, light goes this many times the depth to reach her floor.
+const AIR_DOWN: f32 = 2.0;
 const AIR_SPARES: f32 = 0.9;
 const FOAM_SPARES: f32 = 0.93;
 // Metres past a limb over which that eases, and from its feet a body's middle may be.
@@ -1877,7 +1879,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
 
     // What comes through is lit, fogged and pre-exposed already; the fog in front covers the rest.
     let drowned = select(0.0, clamp(dot(i.world - behind.xyz, geo), 0.0, 4.0), behind.w > 0.5 && !sheet);
-    let passed = through * (1.0 - 0.4 * touch.w) * exp(-absorb * (WATER_DOWN * drowned)) * (1.0 - fv) * (1.0 - cover - milk);
+    let passed = through * (1.0 - 0.4 * touch.w) * exp(-(absorb * WATER_DOWN + hides * AIR_DOWN) * drowned) * (1.0 - fv) * (1.0 - cover - milk);
     let fog = fog_lit(i.world, sky);
     let hidden = 1.0 - dot(passed, vec3<f32>(0.2126, 0.7152, 0.0722));
     let own = lit * (1.0 - fog.a) + fog.rgb * fog.a * hidden;
