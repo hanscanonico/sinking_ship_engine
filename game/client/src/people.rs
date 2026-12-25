@@ -565,6 +565,8 @@ pub struct Crowd {
     unbent: Vec<Vec3>,
     /// Over its feet, in the piece's space: each crown before it gives way to another's.
     crowns: Vec<Option<Vec3>>,
+    /// Its hips, neck and crown as last drawn, over its feet; `None` off them.
+    trunks: Vec<Option<[Vec3; 3]>>,
     /// In the piece's space: how far each head gives way to others.
     given: Vec<Vec3>,
     /// In the piece's space: how far each hand is held short of its clip's place by a wall.
@@ -718,6 +720,7 @@ impl Crowd {
             backed: vec![Vec3::ZERO; seats],
             unbent: vec![Vec3::ZERO; seats],
             crowns: vec![None; seats],
+            trunks: vec![None; seats],
             given: vec![Vec3::ZERO; seats],
             arms_held: vec![[Vec3::ZERO; 2]; seats],
             holds: vec![FootHolds::default(); seats],
@@ -1004,11 +1007,23 @@ impl Crowd {
             let mut arms = [Vec3::ZERO; 2];
             if let Some(walls) = walls.or(swum_by) {
                 arms = self.arms_held[seat];
+                let near: Vec<[Vec3; 3]> = stands
+                    .iter()
+                    .filter(|other| other.held && other.seat != seat && stand.held)
+                    .filter(|other| other.feet.distance(stand.feet) < ARMS_REACH)
+                    .filter_map(|other| Some(self.trunks[other.seat]?.map(|at| other.feet + at)))
+                    .collect();
+                let held = |joint: Vec3, off: f32| {
+                    let by = walls.hold_limb(stand.feet, joint, off);
+                    near.iter().fold(by, |by, trunk| {
+                        by + out_of_body(stand.feet, joint + by, off, trunk)
+                    })
+                };
                 hold_arms(
                     &figure.skeleton,
                     &self.bones[which],
                     on_her,
-                    |joint, off| walls.hold_limb(stand.feet, joint, off),
+                    held,
                     (&mut arms, ease),
                     &mut blended,
                     &mut globals,
@@ -1046,7 +1061,11 @@ impl Crowd {
             );
             palette_into(&figure.skeleton, &blended, &mut globals, &mut palette);
             let marks = marks_of(&globals, &self.bones[which], self.rest_heads[which]);
-            let heads = (own_crown.get(), given);
+            let trunk = (stand.held && !afloat).then(|| {
+                [marks.hips, marks.neck, marks.crown()]
+                    .map(|at| on_her.transform_point3(at) - stand.feet)
+            });
+            let heads = (own_crown.get(), given, trunk);
             (seat, palette, marks, (unbent, back, holds, arms, heads))
         };
         let posed = match pool {
@@ -1054,7 +1073,7 @@ impl Crowd {
             _ => due.iter().map(pose_one).collect(),
         };
         for (seat, palette, marks, (unbent, back, holds, arms, heads)) in posed {
-            (self.crowns[seat], self.given[seat]) = heads;
+            (self.crowns[seat], self.given[seat], self.trunks[seat]) = heads;
             self.arms_held[seat] = arms;
             self.holds[seat] = holds;
             self.palettes[seat] = palette;
@@ -2334,6 +2353,37 @@ fn parted(feet: [Vec3; 2], crowns: [Vec3; 2]) -> Vec3 {
     back * ((left.sqrt() - along) * 0.5).clamp(0.0, MOST_GIVEN)
 }
 
+/// Metres between two bodies' feet past which an arm of one never meets the other.
+const ARMS_REACH: f32 = 2.0;
+
+/// The most a hand is moved back out of a body: past that it is reaching round it.
+const MOST_OUT: f32 = 0.6;
+
+/// The level way back toward `feet` that has `joint` out of a body's hips, neck and crown by `off`.
+fn out_of_body(feet: Vec3, joint: Vec3, off: f32, &[hips, neck, crown]: &[Vec3; 3]) -> Vec3 {
+    let (low, high, round) = if joint.y < neck.y {
+        (hips, neck, TRUNK_ROUND)
+    } else {
+        (neck, crown, HEAD_ROUND)
+    };
+    if joint.y < hips.y - off || joint.y > crown.y + off {
+        return Vec3::ZERO;
+    }
+    let share = (joint.y - low.y) / (high.y - low.y).max(1e-3);
+    let middle = low.lerp(high, share.clamp(0.0, 1.0));
+    let Some(back) = (feet - middle).with_y(0.0).try_normalize() else {
+        return Vec3::ZERO;
+    };
+    let over = (joint - middle).with_y(0.0);
+    let along = over.dot(back);
+    let left = (round + off).powi(2) - (over.length_squared() - along * along);
+    if left <= 0.0 {
+        return Vec3::ZERO;
+    }
+    let out = left.sqrt() - along;
+    back * if out > MOST_OUT { 0.0 } else { out.max(0.0) }
+}
+
 /// Its back bent till its crown is where `held` has it, `past` upright at most: by what, and it.
 fn hold_crown(
     (skeleton, bones, rest_head): (&Skeleton, &Bones, Quat),
@@ -3413,6 +3463,66 @@ pub(crate) mod tests {
                 }
             }
         }
+    }
+
+    /// Another stood as near as two bodies do and leaning in, square on or a little aside.
+    #[test]
+    fn no_hand_is_in_another_body_it_stands_against() {
+        let moves = [FigureMove::Idle, FigureMove::Shove, FigureMove::Brace];
+        let (mut pose, mut blended, mut globals) = (Vec::new(), Vec::new(), Vec::new());
+        let mut met = 0;
+        for (which, (name, figure)) in filed_figures().iter().enumerate() {
+            let look = (0..200).map(FigureLook::new).find(|l| l.figure == which);
+            let bones = Bones::of(&figure.skeleton);
+            let mut seat = drawing::seat_figure::SeatFigure::new(&look.unwrap(), &clips_of(figure));
+            for (told, aside, tenth) in moves.into_iter().flat_map(|told| {
+                [-0.15, 0.0, 0.15]
+                    .into_iter()
+                    .flat_map(move |aside| (0..10).map(move |tenth| (told, aside, tenth)))
+            }) {
+                let share = tenth as f32 * 0.1;
+                let on_her = seat
+                    .pose(Vec3::ZERO, Quat::IDENTITY, told, share, 0.0)
+                    .transform;
+                let frame = seat.pose(Vec3::ZERO, Quat::IDENTITY, told, share, 0.0);
+                let trunk = [(0.75, 0.9), (0.65, 1.45), (0.6, 1.7)]
+                    .map(|(ahead, up)| Vec3::new(ahead, up, aside));
+                let inside = |wrist: Vec3| out_of_body(Vec3::ZERO, wrist, 0.0, &trunk).length();
+                let mut wrists = |eased: &mut [Vec3; 2], held: bool| {
+                    blend(figure, &frame.clips, &mut pose, &mut blended);
+                    let out = |joint: Vec3, off: f32| match held {
+                        true => out_of_body(Vec3::ZERO, joint, off, &trunk),
+                        false => Vec3::ZERO,
+                    };
+                    let (skeleton, eased) = (&figure.skeleton, (eased, 1.0));
+                    hold_arms(
+                        skeleton,
+                        &bones,
+                        on_her,
+                        out,
+                        eased,
+                        &mut blended,
+                        &mut globals,
+                    );
+                    globals_into(skeleton, &blended, &mut globals);
+                    bones.hands.map(|hand| {
+                        on_her.transform_point3(globals[hand.unwrap()].w_axis.truncate())
+                    })
+                };
+                let was = wrists(&mut [Vec3::ZERO; 2], false).map(inside);
+                met += was.iter().filter(|by| **by > 0.03).count();
+                for by in wrists(&mut [Vec3::ZERO; 2], true).map(inside) {
+                    assert!(
+                        by < 0.01,
+                        "{name} {told:?} {share} {aside}: {by} m in, was {was:?}"
+                    );
+                }
+            }
+        }
+        assert!(met > 20, "{met} hands would have been in it");
+        let trunk = [Vec3::new(0.7, 0.9, 0.0), Vec3::new(0.7, 1.4, 0.0), Vec3::X];
+        let beside = Vec3::new(0.7, 1.2, 0.3);
+        assert_eq!(out_of_body(Vec3::ZERO, beside, 0.02, &trunk), Vec3::ZERO);
     }
 
     /// A shove of 11 m/s, held three ticks by its hit-stop.
