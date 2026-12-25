@@ -53,6 +53,11 @@ const SEAM_SEEN: f32 = 0.3;
 const SEAM_THICK: f32 = 0.12;
 // Metres a doorway's rooms run together over, for a face that lies through it unbroken: water's.
 var<private> doors_blend: f32 = 0.0;
+// How far a face tells her lining's low walls from its deckhead, for one that mirrors: water's.
+var<private> lining_told: f32 = 0.0;
+// Its light low on a wall, high on it, and overhead; between which metres over its floor it rises.
+const LINING: vec3<f32> = vec3<f32>(0.45, 1.1, 1.5);
+const LINING_RISES: vec2<f32> = vec2<f32>(0.5, 1.5);
 
 struct RoomLit {
     // Irradiance on the face, and the radiance a rough mirror of it sees.
@@ -61,6 +66,19 @@ struct RoomLit {
     // 0 in no room, rising to 1 within ROOM_FADE of its box's margin.
     w: f32,
 };
+
+// How light her lining is where a look `r` from `world` meets it, of its mean.
+fn lining_met(at: u32, world: vec3<f32>, r: vec3<f32>) -> f32 {
+    let box = rooms.room[at];
+    let p = vec4<f32>(world, 1.0);
+    let q = vec3<f32>(dot(box.rows[0], p), dot(box.rows[1], p), dot(box.rows[2], p));
+    let way = vec3<f32>(dot(box.rows[0].xyz, r), dot(box.rows[1].xyz, r), dot(box.rows[2].xyz, r));
+    let far = max(box.half.xyz - q * sign(way), vec3<f32>(0.0)) / max(abs(way), vec3<f32>(1e-4));
+    let wall = min(far.x, far.z);
+    let high = q.y + way.y * wall + box.half.y;
+    let on_wall = mix(LINING.x, LINING.y, smoothstep(LINING_RISES.x, LINING_RISES.y, high));
+    return mix(on_wall, LINING.z, smoothstep(-0.4, 0.4, high - 2.0 * box.half.y));
+}
 
 // Nine weights over the sky's SH coefficients and a colour of its own.
 fn room_radiance(b0: vec4<f32>, b1: vec4<f32>, b2: vec4<f32>) -> vec3<f32> {
@@ -270,6 +288,7 @@ fn room_lit(world: vec3<f32>, geo: vec3<f32>, n: vec3<f32>, r: vec3<f32>) -> Roo
     m = m / shares;
     // The irradiance the lining sends a face, and over π its radiance.
     irr += m * (1.0 - BOUNCE_LEAN * dot(n, up));
+    if (lining_told > 0.0) { m *= mix(1.0, lining_met(at, world, r), lining_told); }
     env += m * ((1.0 - BOUNCE_LEAN * dot(r, up)) / PI);
     o.irr = irr;
     // A rough mirror's light along r: what a face looking that way gets, over π.
