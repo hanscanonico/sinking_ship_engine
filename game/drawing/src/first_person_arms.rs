@@ -52,6 +52,9 @@ pub struct HeldRing {
 /// Seconds the hands take to stop trailing the eye once on a ring, which does not trail it.
 const HOLD_TIME: f32 = 0.08;
 
+/// Seconds a shove's hands take to go after a chest that moves.
+const FOLLOW_TIME: f32 = 0.08;
+
 /// A head's scale: none drawn.
 pub const NO_HEAD: f32 = 1e-4;
 
@@ -102,6 +105,9 @@ pub struct FirstPersonArms {
     wall: Option<Wall>,
     edge: Option<f32>,
     ring: Option<HeldRing>,
+    chest: Option<Vec3>,
+    /// In the eye's axes: the chest this shove went to, kept once it has flown out of reach.
+    struck: Option<Vec3>,
     /// Share of the way to hands that go with the ring they hold.
     holding: f32,
     eye_was: Mat3,
@@ -130,6 +136,8 @@ impl FirstPersonArms {
             wall: None,
             edge: None,
             ring: None,
+            chest: None,
+            struck: None,
             holding: 0.0,
             eye_was: Mat3::IDENTITY,
             eye_seen: false,
@@ -172,6 +180,11 @@ impl FirstPersonArms {
     /// The lifebuoy it holds, if any: its hands stay on it whatever else they would do but strike.
     pub fn feel_ring(&mut self, ring: Option<HeldRing>) {
         self.ring = ring;
+    }
+
+    /// From the eye, in the world, the chest a shove would land on, if any: its hands go to it.
+    pub fn feel_chest(&mut self, chest: Option<Vec3>) {
+        self.chest = chest;
     }
 
     /// `alpha` of the way from `then` to `now`; `seconds` since the last frame.
@@ -249,6 +262,18 @@ impl FirstPersonArms {
             let to_eye = eye.transpose();
             wanted =
                 arm_poses::carrying(to_eye * ring.middle, to_eye * ring.up, to_eye * ring.facing);
+        }
+        self.struck = match (arm_move, self.struck, self.chest) {
+            (ArmMove::Shove, Some(was), Some(chest)) => {
+                let left = (-seconds.max(0.0) / FOLLOW_TIME).exp();
+                Some(eye.transpose() * chest + (was - eye.transpose() * chest) * left)
+            }
+            (ArmMove::Shove, None, Some(chest)) => Some(eye.transpose() * chest),
+            (ArmMove::Shove, was, None) => was,
+            _ => None,
+        };
+        if let Some(chest) = self.struck {
+            wanted = arm_poses::landing(chest);
         }
         let holds = if arm_move == ArmMove::Carry { 1.0 } else { 0.0 };
         self.holding = if self.posed {
@@ -424,6 +449,51 @@ mod tests {
 
         let (_, turn, _) = frame.holder.to_scale_rotation_translation();
         assert!(angle(turn) < 0.5, "the arms settle under the eye");
+    }
+
+    #[test]
+    fn a_shoves_hands_go_to_the_chest_it_lands_on_and_stay_there_once_it_is_gone() {
+        let shove = {
+            let mut seat = PlayerState::new(0);
+            seat.action = PlayerAction::Active;
+            seat.to_dict()
+        };
+        let rest = PlayerState::new(0).to_dict();
+        let step = |arms: &mut FirstPersonArms, entry: &Snapshot, chest: Option<Vec3>| {
+            arms.feel_chest(chest);
+            let view = ArmsView {
+                inside: false,
+                over_water: 0.0,
+                eye: Mat3::from_rotation_y(0.5),
+            };
+            arms.show(0, entry, entry, 1.0, 1.0 / 60.0, view)
+        };
+        let middle = |frame: &ArmsFrame| {
+            let palms = frame.pose.left_hand + frame.pose.right_hand;
+            palms * 0.5 + Vec3::Y * 0.09
+        };
+        let thrown = arm_poses::pose(ArmMove::Shove, 0.0);
+        for seen in [Vec3::new(-0.25, -0.35, 0.9), Vec3::new(0.1, -0.4, 0.8)] {
+            let chest = Mat3::from_rotation_y(0.5) * seen;
+            let mut arms = FirstPersonArms::new(None);
+            step(&mut arms, &rest, Some(chest));
+            for _ in 0..12 {
+                step(&mut arms, &shove, Some(chest));
+            }
+            for _ in 0..6 {
+                let frame = step(&mut arms, &shove, None);
+                let off = middle(&frame).normalize().dot(seen.normalize());
+                assert!(off > 0.995, "{seen}: hands at {}", middle(&frame));
+            }
+            for _ in 0..40 {
+                step(&mut arms, &rest, None);
+            }
+            let mut frame = step(&mut arms, &shove, None);
+            for _ in 0..30 {
+                frame = step(&mut arms, &shove, None);
+            }
+            assert_eq!(frame.pose, thrown, "at nobody it is thrown straight ahead");
+        }
     }
 
     #[test]
