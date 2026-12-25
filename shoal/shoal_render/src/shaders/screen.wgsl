@@ -157,6 +157,33 @@ fn ss_trace(origin: vec3<f32>, dir_in: vec3<f32>, first: i32, steps: u32, reach:
     return vec4<f32>(pos, 0.0);
 }
 
+// Steps of this share of the screen out from behind what stands nearer than these metres.
+const NEAR_STEPS: u32 = 40u;
+const NEAR_STEP: f32 = 0.012;
+const NEAR_REACH: f32 = 1.3;
+const NEAR_BEFORE: f32 = 0.85;
+
+// What the screen shows there stands well before a look that has come this far.
+fn stands_near(at: vec3<f32>) -> bool {
+    let z = ss_depth(vec2<i32>(at.xy * ss.size.xy));
+    return z > 0.0 && ss_view_depth(z) < NEAR_BEFORE * ss_view_depth(at.z) && ss_view_depth(z) < NEAR_REACH;
+}
+
+// A look gone behind a hand is traced on from over it, or the hand throws a dark strip.
+fn past_the_near(dir: vec3<f32>, hit: vec4<f32>, steps: u32) -> vec4<f32> {
+    if (any(hit.xy < vec2<f32>(0.0)) || any(hit.xy > vec2<f32>(1.0)) || !stands_near(hit.xyz)) { return hit; }
+    let step = NEAR_STEP / max(length(dir.xy), 1e-6);
+    var at = hit.xyz;
+    for (var k = 0u; k < NEAR_STEPS; k = k + 1u) {
+        at += dir * step;
+        if (any(at.xy < vec2<f32>(0.0)) || any(at.xy > vec2<f32>(1.0)) || at.z <= 0.0) { break; }
+        if (!stands_near(at)) {
+            return ss_trace(at, dir, 0, steps, 1e30);
+        }
+    }
+    return hit;
+}
+
 // w 0 off screen, on the sky, in its own pixel or past `thickness` m; fades at the edges.
 fn ss_hit(hit: vec3<f32>, from_uv: vec2<f32>, thickness: f32) -> vec4<f32> {
     if (any(hit.xy < vec2<f32>(0.0)) || any(hit.xy > vec2<f32>(1.0))) {

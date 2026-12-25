@@ -1,6 +1,6 @@
 # 0036 — Indirect light from the screen
 
-Status: accepted (2026-12-06); amended 2026-12-11; revised by 0039, 0052, 0083, 0158
+Status: accepted (2026-12-06); amended 2026-12-11; revised by 0039, 0052, 0083, 0158; extended by 0511 (past the hands)
 
 Summary: Indirect light from the screen
 

@@ -402,11 +402,6 @@ const AIRY_DOWN: vec2<f32> = vec2<f32>(0.15, 0.45);
 const RUSHES: vec2<f32> = vec2<f32>(0.3, 1.0);
 const RUSH_SHEEN: f32 = 0.42;
 const SHOAL_SHEEN: f32 = 0.3;
-// Steps of this share of the screen out from behind what stands nearer than these metres.
-const NEAR_STEPS: u32 = 40u;
-const NEAR_STEP: f32 = 0.012;
-const NEAR_REACH: f32 = 1.3;
-const NEAR_BEFORE: f32 = 0.85;
 
 // The nearest place to the side that is as far as a look gone behind something had come.
 fn beside_it(uv: vec2<f32>, far: f32) -> vec2<f32> {
@@ -424,28 +419,6 @@ fn beside_it(uv: vec2<f32>, far: f32) -> vec2<f32> {
     return uv;
 }
 
-// A look gone behind a hand is traced on from over it, or the hand throws a dark strip.
-fn past_the_near(from_at: vec4<f32>, dir: vec3<f32>, hit: vec4<f32>) -> vec4<f32> {
-    if (hit.w > 0.5 && !stands_near(hit.xyz)) { return hit; }
-    if (any(hit.xy < vec2<f32>(0.0)) || any(hit.xy > vec2<f32>(1.0)) || !stands_near(hit.xyz)) { return hit; }
-    let step = NEAR_STEP / max(length(dir.xy), 1e-6);
-    var at = hit.xyz;
-    for (var k = 0u; k < NEAR_STEPS; k = k + 1u) {
-        at += dir * step;
-        if (any(at.xy < vec2<f32>(0.0)) || any(at.xy > vec2<f32>(1.0)) || at.z <= 0.0) { break; }
-        if (!stands_near(at)) {
-            return ss_trace(at, dir, 0, WATER_MIRROR_STEPS, 1e30);
-        }
-    }
-    return hit;
-}
-
-// What the screen shows there stands well before a look that has come this far.
-fn stands_near(at: vec3<f32>) -> bool {
-    let z = ss_depth(vec2<i32>(at.xy * ss.size.xy));
-    return z > 0.0 && ss_view_depth(z) < NEAR_BEFORE * ss_view_depth(at.z) && ss_view_depth(z) < NEAR_REACH;
-}
-
 // Water's screen-space reflection (ADR 0036): rgb as lit, not pre-exposed; a how far to believe it.
 fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>, lost: f32, frag: vec2<f32>) -> vec4<f32> {
     if (ss.clear.x <= 0.0 || capturing()) {
@@ -456,7 +429,7 @@ fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>, lost: f32, frag: vec2<f32
     if (s0.w < 0.5 || end.w < 0.5) {
         return vec4<f32>(0.0);
     }
-    let hit = past_the_near(s0, end.xyz - s0.xyz, ss_trace(s0.xyz, end.xyz - s0.xyz, 0, WATER_MIRROR_STEPS, 1e30));
+    let hit = past_the_near(end.xyz - s0.xyz, ss_trace(s0.xyz, end.xyz - s0.xyz, 0, WATER_MIRROR_STEPS, 1e30), WATER_MIRROR_STEPS);
     // Gone off the frame's sides or top it keeps the colour it left by: none cuts the look off square.
     let gone_off = max(max(-hit.x, hit.x - 1.0), 0.0);
     var at_uv = vec2<f32>(clamp(hit.x, 0.004, 0.996), max(hit.y, 0.004));
