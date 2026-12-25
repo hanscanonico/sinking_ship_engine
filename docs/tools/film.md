@@ -37,8 +37,15 @@ know leaves the game without its film (`WARN no intro: …`), so run
   eye, 25 times 2.5·2^ev for white: with none their eyes are dead. Its `from` goes to the side the face looks to, or
   the glint is not on the iris.
 - By night ice is the palest thing there is: a wide cold key on the face it turns to the lens and a low blue fill, then
-  a rim. She herself, her lamps out, is lit from astern and a little to the lens's side. `mist` over 0.1 beside a dark
-  hull is puffs hung on it (ADR 0523).
+  a rim. Ice that falls by her own lamps is stone until a lamp of 10000 K stands behind it. She herself, her lamps out, is
+  lit from astern and a little to the lens's side by a key 80 `wide`: a narrow one draws her every frame as a rib. `mist`
+  over 0.1 beside a dark hull is puffs hung on it (ADR 0523).
+- `mains` under 0.4 is her emergency light, and turns her lamps' glass and glow red: keep over it, and scale the shot's own
+  lamps and its `ev` together for a darker room. `fires` may pass 1, and dims or raises what burns: her fires, candles and
+  the silk lampshades of `covers_four`.
+- A grand room is made by lamps that stand in the picture, a pool of light under each, and people at every table: lit from
+  its ceiling alone it is an empty hall.
+- Stars behind a face out of focus are snow: `stars` near 0 there.
 - A room is lit by what is in it alone, but for its water. `failing` puts out her lamps along a stretch of her, each by
   its own seconds, over what `mains` leaves them all (ADR 0508), and her panes, ports and deck lamps there too once
   under half (ADR 0524).
@@ -64,7 +71,8 @@ know leaves the game without its film (`WARN no intro: …`), so run
   `wide`; dots along a seam of hers are a lit room behind it: put it out by `failing`.
 - `steams` (m/s) sends the sea, her smoke and her flags by her, who stays where she is (ADR 0420).
   `cleared` strikes what is drawn of her with its middle in a box (ADR 0422): the way to have an
-  armchair of hers out of a picture. The shot's own `piece` says which half `on: her` is once she parts.
+  armchair of hers out of a picture. What is struck is a whole item: a laid table goes piece by piece of its finishes,
+  each with its middle at the table's. The shot's own `piece` says which half `on: her` is once she parts.
 - An extra's hand holds by `grasps` (ADR 0431): `on` a point, `{"extra": n, "hand": "left", "off": [thumb,
   fingers, palm]}`, `{"extra": n, "breast": [left, up, ahead]}`, its own `{"breast": …}` or `{"mouth": …}`,
   or another's, `{"extra": n, "mouth": …}` (ADR 0501), who then comes before it in the list; `ways` are the
@@ -85,6 +93,7 @@ know leaves the game without its film (`WARN no intro: …`), so run
   is sunk in it, and a pointing or pleading one is a stump.
 - A stick lies aslant in a hand, 22 degrees nearer the wrist by the little finger, its middle 0.085 m from the wrist.
   `cargo run -p drawing --example after_rail` prints where her rail at the stern goes, for the hands on it.
+- A hand laid on a cheek is `HandWraps`, its point 5 cm out from the skin: flat, it is a claw or goes into the face.
 - A prop is `worked` by `[[second, [x, y, z]], …]`, the degrees it has then been turned about its own axes, and a hand
   takes hold `on: {"prop": n, "at": [x, y, z]}`, a point of that prop's own space, and goes with it (ADR 0526).
 - What is spread into a shot by `**` takes the place of the lists told before it: a shot with boats hands its own `props`
@@ -115,6 +124,9 @@ know leaves the game without its film (`WARN no intro: …`), so run
   mottled wall at 250 and streaks along its way at 50.
 - `shadows` in a look is how many texels a side a lamp's shadow face has: 256 unless told, 512 for at most ten lamps
   that cast, 1024 for two. Over 256 the shadow's edge is as soft as the lamp's `globe` is wide (ADR 0481).
+- `rings` are what something small makes on the sea where it touches it: `{"from", "at": [x, z], "high"}`, metres; under
+  2 mm they are lost in its own ripples. Of a `plunges`, `mist` is the share of its cloud and `grains` the size of what it
+  throws: 0.1 and 0.5 for one body, or it goes in like a shell.
 - `silt` 0 to 1 in a look: flakes, and a glow about the lamp, for an eye in her water (ADR 0439).
 - A part, hat or head of hair for the film alone goes in `figure_look::filmed_only`, or every match loads it;
   one of those worn in a match comes out of it (ADR 0438). A new act is named in `tools/export_gltf.py` too.
@@ -146,10 +158,11 @@ a hall still filling). White that reads as cotton far off is its froth and clots
 `froths_wide`, no `clots`, more `sprays` (ADR 0505). `spits` keeps a burst's first jets drops, `laced` gives all
 of a flood foam from a second on (ADR 0512). `parts` in the reel, 0 to 1, has that foam gather and part, and a water
 whose extras are `waded` breaks white on them (ADR 0525). A sea seen from far has `froths_least`, metres, for how small
-its thrown lumps may be (ADR 0523). A `wells`' burst is a smooth dome unless `ragged` (its share that holds still between
+its thrown lumps may be (ADR 0523); a lump is drawn up to 2.7 times its size, so near a lens `froths_wide` 0.034 is
+popcorn and 0.02 spray. A `wells`' burst is a smooth dome unless `ragged` (its share that holds still between
 its jets, how close those are, what they throw aside), and `sheds` can wait for its `since`. What a hull throws up as it slams down is `slams` (near
 which heights, from which of her speeds, how many `times` hers it is thrown), and `airs` has what flies over a height be drops
-and no skin, or a splash is driftwood. Her path is told in the shot's own seconds: for a water that begins before its
+and no skin, or a splash is driftwood; low bursts want it from the water's own face up, or a grey cone stands in each. Her path is told in the shot's own seconds: for a water that begins before its
 shot, film the shot with that much more before it, `after` and all, and record that. Keep the lens low over a simulated
 sea, and 30 m or more off a large one, whose foam is speckled nearer: from above its foam is
 crumpled paper; and indoors at the water's own height, so that the room is seen against the wave. A game that is filming takes a packed water up as soon as

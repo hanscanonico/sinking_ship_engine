@@ -25,6 +25,10 @@ const LUMPS: [&str; 4] = ["ice_shard_a", "ice_shard_b", "ice_shard_c", "ice_shar
 /// Times as fine as the iceberg's own is the picture on what breaks off it.
 const FINER: f32 = 3.2;
 const CLARET: &str = "claret";
+const COVERS: &str = "covers_four";
+/// Nits, linear: a filament's light through the silk of those covers' lamp.
+const LAMPSHADE: Vec3 = Vec3::new(44.0, 17.5, 4.8);
+const SILK: Vec4 = Vec4::new(0.72, 0.45, 0.30, 1.0);
 const LANTERN: &str = "boat_lantern";
 /// On a fiddle's strings from its bridge toward its board, half a bow's height over them.
 const BOWED: Vec3 = Vec3::new(0.0, -0.187, 0.059);
@@ -292,6 +296,10 @@ fn paint_of(part: &str, finish: Finish, own: &Finishes) -> Option<MaterialDesc> 
         (FURNACE, Finish::Fire) => Some(glows(COALS)),
         (FURNACE, Finish::Glow) => Some(glows(BRICK)),
         (FURNACE, Finish::Coal) => Some(glows(CLINKER)),
+        (COVERS, Finish::RoseSilk) => Some(MaterialDesc {
+            emissive: LAMPSHADE,
+            ..looks(SILK, 0.75, Surface::Opaque)
+        }),
         (_, Finish::Ice) => Some(ice_look(LUMPS.contains(&part))),
         (FLOWER | SPENT | TUCKED, Finish::Linen | Finish::Canvas) => {
             let rim = finish == Finish::Linen;

@@ -85,7 +85,8 @@ pub use mesh::{
 };
 pub use mirror::{Mirror, MIRRORS};
 pub use ocean::{
-    DryBox, FoamPatch, OceanSettings, Wave, MAX_DRY_BOXES, MAX_FOAM_PATCHES, MAX_WAVES,
+    DryBox, FoamPatch, OceanSettings, SeaRing, Wave, MAX_DRY_BOXES, MAX_FOAM_PATCHES,
+    MAX_SEA_RINGS, MAX_WAVES,
 };
 pub use overlay::OverlayTarget;
 pub use post::Grade;

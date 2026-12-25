@@ -423,8 +423,7 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
         let (joint, now) = head(&globals);
         let back = transform.inverse();
         let [goes, [left, over]] = looked(&one.regards, |at| {
-            let to = back.transform_point3(at) - joint;
-            turned(now * Vec3::Z, to.normalize_or(Vec3::Z))
+            aimed(now * Vec3::Z, back.transform_point3(at) - joint)
         });
         let across = (now * Vec3::Z).cross(Vec3::Y).normalize_or(Vec3::NEG_X);
         let turns = Quat::from_rotation_y(goes[0]) * Quat::from_axis_angle(across, goes[1]);
@@ -495,6 +494,13 @@ fn looked(regards: &[Regard], toward: impl Fn(Vec3) -> [f32; 2]) -> [[f32; 2]; 2
         (gaze[1] - goes[1]) / EYES_UP,
     ];
     [goes, eyes.map(|by| by.clamp(-1.0, 1.0))]
+}
+
+/// Radians from `ahead`, its head's, till its eyes are on what lies `to` of the joint it turns on.
+fn aimed(ahead: Vec3, to: Vec3) -> [f32; 2] {
+    let [aside, up] = turned(ahead, to.normalize_or(Vec3::Z));
+    // Its eyes are over that joint: by the joint's own line, one a hand's breadth off is looked over.
+    [aside, up - (EYES.y / to.length().max(2.0 * EYES.y)).asin()]
 }
 
 /// Radians from one way to another in a figure's own space: to its left, and up.
@@ -616,6 +622,22 @@ mod tests {
         assert!(behind[0].abs() < 0.3, "{behind:?}");
         let past = |x: f32| turned(Vec3::Z, Vec3::new(x, 0.0, -1.0).normalize())[0];
         assert!((past(0.01) - past(-0.01)).abs() < 0.2, "{}", past(0.01));
+    }
+
+    #[test]
+    fn who_is_a_hands_breadth_off_is_looked_in_the_eyes_and_not_over() {
+        for (to, tips) in [
+            (Vec3::new(0.0, 0.0, 0.25), 0.0),
+            (Vec3::new(0.0, -0.06, 0.3), 0.3),
+            (Vec3::new(0.0, 0.2, 4.0), -0.2),
+        ] {
+            let head = Quat::from_rotation_x(tips);
+            let [_, up] = aimed(head * Vec3::Z, to);
+            let head = Quat::from_rotation_x(-up) * head;
+            let (eyes, line) = (head * EYES, head * Vec3::Z);
+            let off = (to - eyes).cross(line).length();
+            assert!(off < 2e-3, "{off} m by at {to}");
+        }
     }
 
     #[test]

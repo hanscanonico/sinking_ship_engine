@@ -1016,7 +1016,7 @@ def film_b(o, seed=43):
     mix = Mix(at["end"], 60, loop=False, tail=3.0, seed=seed)
     mix.rides = [
         *((0, 7), (at["shape"], 5), (at["bells"], 2), (at["shout"], 0)),
-        *((at["strike"], 0), (at["tremor"], 9)),
+        *((at["passes"], 0), (at["tremor"], 9)),
     ]
     dark, shout = at["shape"], at["shout"]
     mix.hold("basses", o.basses, midi("D2"), 0, shout, (0.30, 0.55, 0.95))

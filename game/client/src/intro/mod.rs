@@ -1114,6 +1114,8 @@ impl Play {
                 .shot()
                 .is_some_and(|shot| intro.torrents.tell_the_sea(&shot.torrents));
             wake::stream(sea, her, (steams, intro.seconds), told);
+            let ringed = intro.shot();
+            sea.rings = ringed.map_or(Vec::new(), |shot| wake::rings(&shot.rings, intro.seconds));
             let mut boats = intro.shot().into_iter().flat_map(|shot| &shot.boats);
             let small = boats.any(|boat| boat.afloat.is_some());
             intro.sea = Some(SeaNow {

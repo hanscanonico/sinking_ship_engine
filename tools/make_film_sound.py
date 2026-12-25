@@ -549,56 +549,69 @@ def looms():
 
 
 def grinds():
-    """The blow, heard in her from end to end, and her side along the ice."""
+    """On her well deck: the blow, her side along the ice, and what it lets fall about them."""
     t = Track("grinds", 0.5)
-    blow = t.shot["shakes"][1]["at"]
-    seethes(t, (0, -9), (blow, -7), (2.3, -10))
-    t.bed(rumble(t.all), (0, -14), (blow - 0.05, -8), (blow + 0.1, -1), (2.3, -4), (2.8, -8))
-    drags = ((0, -50), (blow - 0.1, -24), (blow + 0.15, -3), (2.3, -2), (2.8, -8))
+    blow, ends = t.shot["shakes"][1]["at"], t.long
+    seethes(t, (0, -11), (blow, -8), (ends, -10))
+    t.bed(rumble(t.all), (0, -14), (blow - 0.05, -8), (blow + 0.1, -1), (ends, -4), (t.all, -8))
+    drags = ((0, -50), (blow - 0.1, -24), (blow + 0.15, -3), (ends, -2), (t.all, -8))
     t.bed(scrapes(t.all), *drags)
     t.put(blow, wet(ours("ship/strike"), 3.0, -13, dark=1500, seed=2), -3)
     t.put(blow, take(430977, 0.0, 5.0, pitch=0.9, fall=2.0), -5)
     t.put(blow, thump(37, 1.8, 1.5), -6)
-    for at, first, pitch, db, pan in ((blow + 0.02, 0.2, 0.5, -7, -0.2), (1.5, 0.5, 0.62, -9, 0.3)):
+    for at, first, pitch, db, pan in ((blow + 0.02, 0.2, 0.5, -7, 0.2), (1.5, 0.5, 0.62, -9, 0.5)):
         chain = take(104003, first, 2.2, pitch=pitch, high=4500)
         t.put(at, wet(chain, 2.0, -10, seed=3), db, pan)
-    # It had begun to fall before she touched.
-    for n, at in enumerate((0.12, 0.45, 1.02, 1.36, 1.72, 2.02)):
-        lump = struck(ICE[n % 4], 0, 0.7, pitch=0.5 + 0.06 * (n % 3), low=120)
-        t.put(at, wet(lump, 1.2, -9, seed=n), -13 + n, (-1) ** n * 0.4)
-    for at, name, db, pan in ((1.2, 398038, -9, 0.2), (1.85, 398039, -8, 0.1)):
-        t.put(at, take(name, 0.0, 1.2, pitch=0.42, high=4000, fall=0.7), db, pan)
+    # It is on her planks a moment after she touches, in lumps and in their crumbs.
+    rng = np.random.default_rng(19)
+    for n in range(26):
+        at = blow + 0.12 + 1.9 * (n / 26) ** 0.9 + rng.uniform(-0.04, 0.04)
+        heavy = rng.uniform() < 0.35
+        lands = struck((349267, 349268)[n % 2], 0, 0.7, pitch=rng.uniform(0.55, 0.8), high=1800)
+        breaks = struck(ICE[n % 4], 0, 0.6, pitch=rng.uniform(0.55, 0.95), low=250)
+        chunk = layered(lands * (0.9 if heavy else 0.35), (0.004, breaks))
+        db = (-5 if heavy else -12) - n * 0.12
+        t.put(at, wet(chunk, 0.7, -14, seed=n), db, rng.uniform(-0.5, 0.9))
+    # The great face of it goes by the lens, and the air with it.
+    t.put(1.3, take(263925, 1.0, 3.0, pitch=0.7, low=120, rise=0.5, fall=1.2), -9, 0.55)
+    # Two run for it: one comes at the lens and by it, breath and all.
+    for begins, till, far, near, pan in ((0.30, 2.5, -19, -13, -0.25), (0.45, 1.95, -16, -7, -0.1)):
+        at = begins
+        while at < till:
+            step = of_ours(f"steps/wood_{rng.integers(8)}", rng.uniform(0.9, 1.05))
+            share = min(1.0, (at - begins) / 1.2)
+            db = far + (near - far) * share + rng.uniform(-1.5, 0.5)
+            t.put(at, wet(step, 0.5, -13, seed=int(at * 50)), db, pan - 0.6 * share**3)
+            at += rng.uniform(0.25, 0.30)
+    t.put(0.38, wet(cry(4, pitch=0.95), 1.0, -10, dark=4000, seed=5), -9, 0.1)
+    t.put(1.42, wet(of_ours("body/in_1", 1.05), 0.3, -16, seed=6), -9, -0.35)
     return t.done()
 
 
-def strike():
-    """Ice off its side and over the rail, and she still drags along it."""
-    t = Track("strike", 0.5)
-    seethes(t, (0, -12), (3.1, -15))
-    t.bed(rumble(t.all), (0, -6), (1.2, -9), (3.1, -16))
-    t.bed(scrapes(t.all, 2), (0, -7), (1.4, -11), (2.6, -17), (3.1, -24))
-    rail = take(421154, 2.0, 2.6, pitch=0.9, low=700, high=9000, rise=0.05, fall=1.4)
-    t.put(0.1, rail, -17, 0.4)
-    rng = np.random.default_rng(19)
-    for n in range(28):
-        at = 0.04 + 2.6 * (n / 28) ** 0.9 + rng.uniform(-0.04, 0.04)
-        heavy = rng.uniform() < 0.35
-        lands = struck((349267, 349268)[n % 2], 0, 0.7, pitch=rng.uniform(0.6, 0.85), high=1800)
-        breaks = struck(ICE[n % 4], 0, 0.6, pitch=rng.uniform(0.6, 1.0), low=250)
-        chunk = layered(lands * (0.9 if heavy else 0.35), (0.004, breaks))
-        db = (-6 if heavy else -13) - n * 0.15
-        t.put(at, wet(chunk, 0.7, -14, seed=n), db, rng.uniform(-0.8, 0.8))
-    t.put(0.1, take(263925, 1.0, 3.0, pitch=0.9, low=300, rise=0.2, fall=1.5), -13, 0.2)
-    t.put(1.1, take(263931, 0.3, 2.2, pitch=0.7, low=250, rise=0.2, fall=1.2), -14, -0.4)
-    # The three on her deck run for it, and one goes down.
-    for who, (begins, pan) in enumerate(((0.05, -0.4), (0.2, 0.1), (0.35, 0.3))):
-        at = begins
-        while at < (0.6 if who == 0 else 2.4):
-            step = of_ours(f"steps/wood_{rng.integers(8)}", rng.uniform(0.9, 1.05))
-            t.put(at, wet(step, 0.5, -13, seed=who), -15 + rng.uniform(-2, 1), pan)
-            at += rng.uniform(0.24, 0.29)
-    t.put(0.55, wet(cry(4, pitch=0.95), 1.0, -10, dark=4000, seed=5), -10, -0.35)
-    t.put(1.0, wet(thud(1), 0.6, -12, seed=6), -11, -0.3)
+def passes():
+    """By the bridge: it goes by, dragging lower down along her now, and he lets go his breath."""
+    t = Track("passes", 0.5)
+    ends = t.long
+    seethes(t, (0, -13), (1.6, -9), (ends, -11))
+    t.bed(rumble(t.all), (0, -7), (1.6, -6), (ends, -13), (t.all, -20))
+    t.bed(scrapes(t.all, 2), (0, -8), (1.5, -4), (2.4, -8), (ends, -13), (t.all, -24))
+    turning = ours("ship/engine")[int(0.2 * RATE) :][: int(t.all * RATE)]
+    shudder = 1 + 0.45 * np.sin(2 * np.pi * 5.2 * np.arange(len(turning)) / RATE)
+    t.bed(turning * shudder, (0, -14), (ends, -19))
+    t.put(0.5, take(263925, 1.0, 3.0, pitch=0.62, low=90, rise=1.0, fall=1.3), -9, 0.4)
+    groans(t, 0.9, 0, -11, 0.2, pitch=0.7, metres=30)
+    # Crumbs of it go down its face into the sea.
+    rng = np.random.default_rng(23)
+    for n in range(11):
+        at = 0.5 + 2.2 * n / 11 + rng.uniform(-0.08, 0.08)
+        falls = struck(ICE[n % 4], 0, 0.6, pitch=rng.uniform(0.7, 1.1), low=300, high=5000)
+        t.put(at, wet(away(falls, 12), 0.9, -10, seed=n), -14, rng.uniform(0.1, 0.8))
+    for n, at in enumerate((1.15, 1.85, 2.5)):
+        splash = away(of_ours(f"brawl/splash_{n + 1}", 0.7), 25)
+        t.put(at, wet(splash, 0.8, -10, seed=n), -13, 0.5)
+    (first, _), (second, _) = t.shot["extras"][0]["blows"]
+    t.put(first - 0.45, wet(of_ours("body/in_2", 0.95), 0.3, -18, seed=1), -13, -0.3)
+    t.put(second, wet(of_ours("body/out_2", 0.88), 0.3, -18, seed=2), -11, -0.3)
     return t.done()
 
 
@@ -1485,7 +1498,7 @@ TRACKS = {
     "helm": helm,
     "looms": looms,
     "grinds": grinds,
-    "strike": strike,
+    "passes": passes,
     "tremor": tremor,
     "boilers": boilers,
     "belts": belts,
@@ -1527,8 +1540,8 @@ LOUD = {
     "rings": -19,
     "helm": -21,
     "looms": -18,
-    "grinds": -13.5,
-    "strike": -15,
+    "grinds": -12.5,
+    "passes": -17,
     "tremor": -24,
     "boilers": -15,
     "belts": -25,

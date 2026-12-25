@@ -316,9 +316,9 @@
     0.055
    ],
    "complexion": [
-    1.0,
-    0.95,
-    0.91
+    0.93,
+    0.955,
+    0.97
    ],
    "flush": 0.1
   },
@@ -370,9 +370,9 @@
     0.055
    ],
    "complexion": [
-    0.98,
-    0.93,
-    0.9
+    0.92,
+    0.94,
+    0.955
    ],
    "flush": 0.2
   },
@@ -1288,9 +1288,9 @@
     0.055
    ],
    "complexion": [
-    0.98,
-    0.93,
-    0.9
+    0.92,
+    0.94,
+    0.955
    ],
    "flush": 0.45,
    "soaked": true
@@ -1963,7 +1963,13 @@
     23.5
    ],
    "looks": {
-    "ev": 2.1,
+    "ev": 4.1,
+    "fires": [
+     [
+      0,
+      0.62
+     ]
+    ],
     "stop": 1.4,
     "focus": [
      {
@@ -1975,26 +1981,26 @@
     "bloom": 0.05,
     "grade": {
      "slope": [
-      1.11,
-      1.11,
-      1.16
+      1.27,
+      1.385,
+      1.5
      ],
      "offset": [
-      -0.019,
-      -0.017,
-      -0.015
+      -0.03,
+      -0.025,
+      -0.017
      ],
      "power": [
-      1.32,
-      1.29,
-      1.23
+      1.48,
+      1.41,
+      1.27
      ],
-     "saturation": 0.91
+     "saturation": 1.1
     },
     "mains": [
      [
       0,
-      0.1
+      0.4
      ]
     ],
     "soft": {
@@ -2003,10 +2009,10 @@
       0.5,
       0.8
      ],
-     "lux": 1.18,
+     "lux": 4.72,
      "kelvin": 6000,
      "round": 0.3,
-     "seen": 268.0
+     "seen": 1070.0
     }
    },
    "lamps": [
@@ -2017,7 +2023,7 @@
       -5.95
      ],
      "kelvin": 3300,
-     "candela": 15,
+     "candela": 60,
      "range": 5,
      "globe": 0.05,
      "flickers": 0.04,
@@ -2030,11 +2036,479 @@
       -5.2
      ],
      "kelvin": 3800,
-     "candela": 26,
+     "candela": 104,
      "range": 5,
      "globe": 0.06,
      "casts": true
+    },
+    {
+     "at": [
+      -7.625,
+      -2.02,
+      -6.35
+     ],
+     "kelvin": 2700,
+     "candela": 20,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -7.625,
+      -2.02,
+      -3.35
+     ],
+     "kelvin": 2700,
+     "candela": 20,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -7.625,
+      -2.02,
+      -0.35
+     ],
+     "kelvin": 2700,
+     "candela": 20,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -7.625,
+      -2.02,
+      2.65
+     ],
+     "kelvin": 2700,
+     "candela": 20,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -7.625,
+      -2.02,
+      5.65
+     ],
+     "kelvin": 2700,
+     "candela": 20,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -4.625,
+      -2.02,
+      -6.35
+     ],
+     "kelvin": 2700,
+     "candela": 20,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -4.625,
+      -2.02,
+      -3.35
+     ],
+     "kelvin": 2700,
+     "candela": 20,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -4.625,
+      -2.02,
+      2.65
+     ],
+     "kelvin": 2700,
+     "candela": 20,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -4.625,
+      -2.02,
+      5.65
+     ],
+     "kelvin": 2700,
+     "candela": 20,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -1.625,
+      -2.02,
+      -6.35
+     ],
+     "kelvin": 2700,
+     "candela": 20,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
     }
+   ],
+   "props": [
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -10.625,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -10.625,
+      -3.1875,
+      8.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      11.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "claret",
+     "at": [
+      -10.9,
+      -2.44,
+      -6.13
+     ],
+     "faces": 158.6,
+     "inside": true
+    },
+    {
+     "part": "claret",
+     "at": [
+      -10.52,
+      -2.44,
+      -6.64
+     ],
+     "faces": 158.6,
+     "inside": true
+    }
+   ],
+   "cleared": [
+    [
+     [
+      -9.0,
+      -2.47,
+      -7.2
+     ],
+     [
+      9.0,
+      -2.15,
+      12.0
+     ]
+    ],
+    [
+     [
+      -11.0,
+      -2.47,
+      5.0
+     ],
+     [
+      -10.0,
+      -2.15,
+      9.0
+     ]
+    ],
+    [
+     [
+      -11.75,
+      -3.2,
+      -6.7
+     ],
+     [
+      -11.15,
+      -1.9,
+      -6.0
+     ]
+    ]
    ],
    "extras": [
     {
@@ -3009,9 +3483,1557 @@
        "to": [
         -6.1,
         -3.19,
-        0.6
+        -1.5
        ],
        "how": "Formal"
+      }
+     ]
+    },
+    {
+     "who": "ivory",
+     "at": [
+      -6.805,
+      -3.19,
+      -6.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 0.7
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ]
+    },
+    {
+     "who": "viola",
+     "at": [
+      -7.625,
+      -3.19,
+      -5.529999999999999
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 1.9
+      }
+     ]
+    },
+    {
+     "who": "second",
+     "at": [
+      -3.805,
+      -3.19,
+      -3.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 1.3
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ]
+    },
+    {
+     "who": "plum",
+     "at": [
+      -4.625,
+      -3.19,
+      -2.5300000000000002
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 0.2
+      }
+     ]
+    },
+    {
+     "who": "cellist",
+     "at": [
+      -0.805,
+      -3.19,
+      -6.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 2.6
+      }
+     ]
+    },
+    {
+     "who": "slate",
+     "at": [
+      -1.625,
+      -3.19,
+      -5.529999999999999
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 0.4
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ]
+    },
+    {
+     "who": "hartley",
+     "at": [
+      2.195,
+      -3.19,
+      -3.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 2.2
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ]
+    },
+    {
+     "who": "ivory",
+     "at": [
+      1.375,
+      -3.19,
+      -2.5300000000000002
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 0.9
+      }
+     ]
+    },
+    {
+     "who": "elder",
+     "at": [
+      2.195,
+      -3.19,
+      -0.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 1.4
+      }
+     ]
+    },
+    {
+     "who": "plum",
+     "at": [
+      1.375,
+      -3.19,
+      0.47
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 2.9
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ]
+    },
+    {
+     "who": "blond",
+     "at": [
+      5.195,
+      -3.19,
+      -3.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 0.1
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ]
+    },
+    {
+     "who": "slate",
+     "at": [
+      4.375,
+      -3.19,
+      -2.5300000000000002
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 1.7
       }
      ]
     }
@@ -3073,7 +5095,13 @@
    ],
    "looks": {
     "shadows": 1024,
-    "ev": 2.3,
+    "ev": 5.3,
+    "fires": [
+     [
+      0,
+      1.4
+     ]
+    ],
     "stop": 2.2,
     "focus": [
      {
@@ -3087,26 +5115,26 @@
     "bloom": 0.05,
     "grade": {
      "slope": [
-      1.11,
-      1.11,
-      1.16
+      1.27,
+      1.385,
+      1.5
      ],
      "offset": [
-      -0.019,
-      -0.017,
-      -0.015
+      -0.03,
+      -0.025,
+      -0.017
      ],
      "power": [
-      1.32,
-      1.29,
-      1.23
+      1.48,
+      1.41,
+      1.27
      ],
-     "saturation": 0.91
+     "saturation": 1.1
     },
     "mains": [
      [
       0,
-      0.05
+      0.4
      ]
     ],
     "soft": {
@@ -3115,10 +5143,10 @@
       0.4,
       0.35
      ],
-     "lux": 1.35,
+     "lux": 10.8,
      "kelvin": 6500,
      "round": 0.3,
-     "seen": 308.0
+     "seen": 2460.0
     }
    },
    "lamps": [
@@ -3129,7 +5157,7 @@
       -5.38
      ],
      "kelvin": 3600,
-     "candela": 34,
+     "candela": 272,
      "range": 5,
      "globe": 0.05,
      "flickers": 0.04,
@@ -3142,11 +5170,455 @@
       -4.9
      ],
      "kelvin": 3900,
-     "candela": 14,
+     "candela": 112,
      "range": 5,
      "globe": 0.06,
      "casts": true
+    },
+    {
+     "at": [
+      -7.625,
+      -2.02,
+      -3.35
+     ],
+     "kelvin": 2700,
+     "candela": 46,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -7.625,
+      -2.02,
+      -0.35
+     ],
+     "kelvin": 2700,
+     "candela": 46,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -7.625,
+      -2.02,
+      2.65
+     ],
+     "kelvin": 2700,
+     "candela": 46,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -4.625,
+      -2.02,
+      -3.35
+     ],
+     "kelvin": 2700,
+     "candela": 46,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -4.625,
+      -2.02,
+      2.65
+     ],
+     "kelvin": 2700,
+     "candela": 46,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -7.625,
+      -2.02,
+      5.65
+     ],
+     "kelvin": 2700,
+     "candela": 46,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -10.625,
+      -2.02,
+      5.65
+     ],
+     "kelvin": 2700,
+     "candela": 46,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -1.625,
+      -2.02,
+      -0.35
+     ],
+     "kelvin": 2700,
+     "candela": 46,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
     }
+   ],
+   "props": [
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -10.625,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -10.625,
+      -3.1875,
+      8.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      11.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "claret",
+     "at": [
+      -10.9,
+      -2.44,
+      -6.13
+     ],
+     "faces": 158.6,
+     "inside": true
+    },
+    {
+     "part": "claret",
+     "at": [
+      -10.52,
+      -2.44,
+      -6.64
+     ],
+     "faces": 158.6,
+     "inside": true
+    }
+   ],
+   "cleared": [
+    [
+     [
+      -9.0,
+      -2.47,
+      -7.2
+     ],
+     [
+      9.0,
+      -2.15,
+      12.0
+     ]
+    ],
+    [
+     [
+      -11.0,
+      -2.47,
+      5.0
+     ],
+     [
+      -10.0,
+      -2.15,
+      9.0
+     ]
+    ],
+    [
+     [
+      -11.75,
+      -3.2,
+      -6.7
+     ],
+     [
+      -11.15,
+      -1.9,
+      -6.0
+     ]
+    ]
    ],
    "extras": [
     {
@@ -4100,9 +6572,1557 @@
        "to": [
         -6.1,
         -3.19,
-        0.6
+        -1.5
        ],
        "how": "Formal"
+      }
+     ]
+    },
+    {
+     "who": "ivory",
+     "at": [
+      -6.805,
+      -3.19,
+      -6.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 0.7
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ]
+    },
+    {
+     "who": "viola",
+     "at": [
+      -7.625,
+      -3.19,
+      -5.529999999999999
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 1.9
+      }
+     ]
+    },
+    {
+     "who": "second",
+     "at": [
+      -3.805,
+      -3.19,
+      -3.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 1.3
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ]
+    },
+    {
+     "who": "plum",
+     "at": [
+      -4.625,
+      -3.19,
+      -2.5300000000000002
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 0.2
+      }
+     ]
+    },
+    {
+     "who": "cellist",
+     "at": [
+      -0.805,
+      -3.19,
+      -6.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 2.6
+      }
+     ]
+    },
+    {
+     "who": "slate",
+     "at": [
+      -1.625,
+      -3.19,
+      -5.529999999999999
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 0.4
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ]
+    },
+    {
+     "who": "hartley",
+     "at": [
+      2.195,
+      -3.19,
+      -3.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 2.2
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ]
+    },
+    {
+     "who": "ivory",
+     "at": [
+      1.375,
+      -3.19,
+      -2.5300000000000002
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 0.9
+      }
+     ]
+    },
+    {
+     "who": "elder",
+     "at": [
+      2.195,
+      -3.19,
+      -0.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 1.4
+      }
+     ]
+    },
+    {
+     "who": "plum",
+     "at": [
+      1.375,
+      -3.19,
+      0.47
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 2.9
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ]
+    },
+    {
+     "who": "blond",
+     "at": [
+      5.195,
+      -3.19,
+      -3.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 0.1
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ]
+    },
+    {
+     "who": "slate",
+     "at": [
+      4.375,
+      -3.19,
+      -2.5300000000000002
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 1.7
       }
      ]
     }
@@ -4368,39 +8388,39 @@
    "on": "her",
    "eye": [
     [
-     93.28,
-     17.8,
-     -1.45
+     93.42,
+     18.06,
+     -0.98
     ],
     [
-     93.42,
-     17.79,
-     -1.38
+     93.5,
+     18.02,
+     -0.92
     ]
    ],
    "look": [
     [
-     420,
-     42,
-     200
+     200,
+     6.0,
+     11
     ],
     [
-     420,
-     36,
-     192
+     200,
+     5.0,
+     10
     ]
    ],
    "hand": 0.3,
    "fov": [
-    35,
-    26
+    46,
+    38
    ],
    "ease": [
     0.15,
     0.1
    ],
    "looks": {
-    "ev": -2.6,
+    "ev": -2.9,
     "stars": 6,
     "clouds": 0,
     "glow": 0.05,
@@ -4434,7 +8454,7 @@
       0.34,
       -0.82
      ],
-     "lux": 0.085,
+     "lux": 0.105,
      "kelvin": 9500,
      "wide": 16
     },
@@ -4448,7 +8468,7 @@
      {
       "at": 0.75,
       "over": 0.7,
-      "on": 300
+      "on": 220
      }
     ],
     "soft": {
@@ -4457,10 +8477,10 @@
       0.5,
       0.8
      ],
-     "lux": 0.0907,
+     "lux": 0.0737,
      "kelvin": 7000,
      "round": 0.3,
-     "seen": 10.3
+     "seen": 8.37
     }
    },
    "lamps": [
@@ -4485,13 +8505,13 @@
     {
      "part": "hero_berg",
      "at": [
-      430,
+      300,
       -14,
-      172
+      22
      ],
      "faces": -90,
      "adrift": true,
-     "scale": 2.2
+     "scale": 2.0
     },
     {
      "part": "bell_arm",
@@ -4526,11 +8546,11 @@
     {
      "who": "fleet",
      "at": [
-      94.62,
+      94.7,
       16.135,
-      -0.36
+      -0.5
      ],
-     "faces": 8,
+     "faces": 4,
      "pinned": true,
      "breath": 0.9,
      "plays": [
@@ -4546,9 +8566,9 @@
        "from": 0,
        "over": 0,
        "on": [
-        430,
+        300,
         5,
-        172
+        22
        ]
       }
      ]
@@ -4556,9 +8576,9 @@
     {
      "who": "lee",
      "at": [
-      94.56,
+      94.84,
       16.135,
-      0.46
+      0.12
      ],
      "faces": 20,
      "pinned": true,
@@ -4577,16 +8597,16 @@
        "on": [
         300,
         8,
-        300
+        170
        ]
       },
       {
-       "from": 2.3,
+       "from": 1.9,
        "over": 0.35,
        "on": [
-        430,
+        300,
         5,
-        172
+        22
        ]
       }
      ]
@@ -7083,45 +11103,51 @@
   {
    "name": "grinds",
    "at": 19.4,
-   "seconds": 2.3,
+   "seconds": 3.0,
    "on": "her",
    "steams": 11.4,
    "eye": [
     [
-     77.0,
-     6.9,
-     17.0
+     81.0,
+     2.62,
+     5.0
     ],
     [
-     50.8,
-     6.2,
-     17.8
+     80.7,
+     2.56,
+     5.2
+    ],
+    [
+     80.2,
+     2.5,
+     5.7
     ]
    ],
    "look": [
     [
-     100,
-     -2.4,
-     10.6
+     96,
+     5.0,
+     13.6
     ],
     [
-     73.8,
-     -2.6,
-     12.8
+     92.5,
+     5.6,
+     14.2
+    ],
+    [
+     89.0,
+     6.0,
+     14.8
     ]
    ],
    "ease": [
     0,
     0
    ],
-   "hand": 0.9,
+   "hand": 1.1,
    "fov": [
-    45,
-    48
-   ],
-   "roll": [
-    3,
-    -3
+    52,
+    47
    ],
    "looks": {
     "ev": -1.9,
@@ -7131,7 +11157,7 @@
     "mist": 0.0,
     "bloom": 0.06,
     "fill": {
-     "lux": 0.032,
+     "lux": 0.026,
      "kelvin": 12500
     },
     "grade": {
@@ -7154,15 +11180,15 @@
     },
     "key": {
      "from": [
-      0.3,
-      0.55,
-      0.78
+      0.35,
+      0.5,
+      -0.78
      ],
      "lux": 0.13,
      "kelvin": 9500,
      "wide": 16
     },
-    "stop": 5.6,
+    "stop": 4.0,
     "mains": [
      [
       0,
@@ -7189,8 +11215,8 @@
       6.6,
       3.4
      ],
-     "kelvin": 4200,
-     "candela": 40,
+     "kelvin": 5000,
+     "candela": 28,
      "range": 18,
      "toward": [
       84,
@@ -7199,6 +11225,42 @@
      ],
      "spread": 80,
      "casts": true
+    },
+    {
+     "at": [
+      77.0,
+      4.3,
+      6.2
+     ],
+     "kelvin": 2800,
+     "candela": 13,
+     "range": 13,
+     "casts": true,
+     "globe": 0.08,
+     "toward": [
+      83.5,
+      2.4,
+      6.6
+     ],
+     "spread": 62
+    },
+    {
+     "at": [
+      95,
+      11,
+      9.5
+     ],
+     "kelvin": 10000,
+     "candela": 480,
+     "range": 46,
+     "toward": [
+      83,
+      2.0,
+      7.5
+     ],
+     "spread": 46,
+     "casts": true,
+     "globe": 0.1
     }
    ],
    "shakes": [
@@ -7214,8 +11276,8 @@
     },
     {
      "at": 1.6,
-     "degrees": 1.2,
-     "seconds": 1.4
+     "degrees": 1.4,
+     "seconds": 1.6
     }
    ],
    "extras": [
@@ -7273,7 +11335,8 @@
       {
        "at": 0,
        "EyesWide": 1.0,
-       "MouthOpen": 0.6
+       "MouthOpen": 0.35,
+       "BrowsGrieved": 0.6
       }
      ]
     }
@@ -7372,7 +11435,7 @@
       0.8,
       0
      ],
-     "puffs": 380,
+     "puffs": 150,
      "chips": 1100,
      "wide": 3.4,
      "chip": 0.13,
@@ -7412,7 +11475,7 @@
       0.6,
       -1.0
      ],
-     "puffs": 340,
+     "puffs": 150,
      "chips": 900,
      "wide": 3.3,
      "chip": 0.12,
@@ -7431,49 +11494,53 @@
    ]
   },
   {
-   "name": "strike",
-   "at": 20.6,
-   "seconds": 2.6,
+   "name": "passes",
+   "at": 21.6,
+   "seconds": 3.0,
    "on": "her",
    "steams": 11.4,
    "eye": [
     [
-     88.9,
-     3.05,
-     1.5
+     63.42,
+     9.74,
+     11.95
     ],
     [
-     88.6,
-     2.95,
-     1.7
+     63.45,
+     9.78,
+     11.95
     ]
    ],
    "look": [
     [
-     75.4,
-     4.9,
-     10.4
+     66.5,
+     10.3,
+     14.1
     ],
     [
-     75.0,
-     4.2,
-     10.0
+     66.5,
+     10.18,
+     13.95
     ]
    ],
-   "hand": 0.9,
+   "ease": [
+    0.1,
+    0.3
+   ],
+   "hand": 0.45,
    "fov": [
-    50,
-    46
+    46,
+    42
    ],
    "looks": {
-    "ev": -1.35,
+    "ev": -1.7,
     "stars": 3,
     "clouds": 0,
     "glow": 0.05,
     "mist": 0.0,
     "bloom": 0.06,
     "fill": {
-     "lux": 0.018,
+     "lux": 0.022,
      "kelvin": 12500
     },
     "grade": {
@@ -7496,297 +11563,186 @@
     },
     "key": {
      "from": [
-      0.62,
+      0.35,
       0.5,
-      -0.6
+      -0.78
      ],
-     "lux": 0.12,
+     "lux": 0.13,
      "kelvin": 9500,
-     "wide": 16
+     "wide": 40
     },
-    "stop": 4.0,
+    "stop": 2.8,
     "mains": [
      [
       0,
       0.42
-     ],
-     [
-      0.7,
-      0.42
-     ],
-     [
-      0.75,
-      0.16
-     ],
-     [
-      0.9,
-      0.4
-     ],
-     [
-      1.65,
-      0.42
-     ],
-     [
-      1.7,
-      0.2
-     ],
-     [
-      1.8,
-      0.42
      ]
     ],
-    "failing": [
+    "focus": [
      {
-      "along": [
-       74.5,
-       130
-      ],
-      "share": [
-       [
-        0,
-        0.0
-       ]
-      ]
+      "on": {
+       "seat": 100
+      }
      }
     ],
     "soft": {
      "from": [
-      0.4,
-      0.5,
-      0.8
+      -0.7,
+      0.45,
+      0.6
      ],
-     "lux": 0.216,
-     "kelvin": 5000,
-     "round": 0.3,
-     "seen": 24.5
+     "lux": 0.0769,
+     "kelvin": 6500,
+     "round": 0.25,
+     "seen": 19.2
     }
    },
    "props": [
     {
      "part": "hero_berg",
      "at": [
-      94,
+      96.5,
       -10,
-      27.2
+      23.65
      ],
      "faces": -90,
-     "adrift": true
+     "adrift": true,
+     "scale": 1.2
     }
    ],
    "shakes": [
     {
      "at": 0.0,
-     "degrees": 0.9,
-     "seconds": 1.4
-    },
-    {
-     "at": 0.7,
-     "degrees": 1.5,
-     "seconds": 1.6
-    },
-    {
-     "at": 1.6,
-     "degrees": 1.0,
-     "seconds": 1.4
+     "degrees": 0.5,
+     "seconds": 2.4
     }
    ],
    "lamps": [
     {
      "at": [
-      88.2,
-      6.6,
-      3.4
+      63.9,
+      10.75,
+      13.7
      ],
-     "kelvin": 3600,
-     "candela": 42,
-     "range": 16,
+     "kelvin": 7500,
+     "candela": 3.6,
+     "range": 7,
+     "globe": 0.2,
+     "casts": true,
      "toward": [
-      83.4,
-      1.6,
-      6.4
+      65.5,
+      9.9,
+      12.95
      ],
-     "spread": 125,
-     "casts": true
+     "spread": 40
+    },
+    {
+     "at": [
+      66.4,
+      11.0,
+      10.3
+     ],
+     "kelvin": 2700,
+     "candela": 9,
+     "range": 6,
+     "globe": 0.08,
+     "casts": true,
+     "toward": [
+      65.5,
+      9.8,
+      12.95
+     ],
+     "spread": 40
     }
    ],
    "extras": [
     {
-     "who": "seaman",
+     "who": "murdoch",
      "at": [
-      83.9,
-      1.56,
-      6.9
+      65.6,
+      8.375,
+      12.86
      ],
-     "faces": 40,
-     "inside": false,
-     "plays": [
-      {
-       "from": 0.55,
-       "clip": "Topple",
-       "over": 0.12,
-       "start": 0.0
-      },
-      {
-       "from": 1.45,
-       "clip": "Crawl",
-       "over": 0.4
-      }
-     ],
-     "walks": [
-      {
-       "from": 1.75,
-       "seconds": 1.6,
-       "to": [
-        84.6,
-        1.56,
-        6.4
-       ],
-       "slides": true
-      }
-     ],
-     "face": [
-      {
-       "at": 0,
-       "EyesWide": 1.0,
-       "MouthOpen": 0.6,
-       "BrowsUp": 0.8
-      }
-     ]
-    },
-    {
-     "who": "boy",
-     "at": [
-      81.2,
-      1.56,
-      5.2
-     ],
-     "faces": 60,
-     "inside": false,
-     "walks": [
-      {
-       "from": 0.1,
-       "seconds": 2.6,
-       "to": [
-        87.6,
-        1.56,
-        4.0
-       ],
-       "how": "Run"
-      }
-     ],
-     "face": [
-      {
-       "at": 0,
-       "EyesWide": 1.0,
-       "MouthOpen": 0.6,
-       "BrowsGrieved": 0.6
-      }
-     ]
-    },
-    {
-     "who": "hand",
-     "at": [
-      84.6,
-      1.56,
-      8.6
-     ],
-     "faces": 80,
+     "faces": 62,
      "inside": false,
      "plays": [
       {
        "from": 0,
-       "clip": "Shield",
-       "over": 0
+       "clip": "Idle",
+       "over": 0,
+       "start": 0.4
       }
      ],
-     "walks": [
+     "regards": [
       {
-       "from": 0.9,
-       "seconds": 1.9,
-       "to": [
-        87.3,
-        1.56,
-        6.6
+       "from": 0,
+       "over": 0,
+       "on": [
+        84,
+        13,
+        19
        ],
-       "how": "Run"
+       "share": 0.9
+      },
+      {
+       "from": 0.35,
+       "over": 1.0,
+       "on": [
+        66,
+        12,
+        21
+       ],
+       "share": 0.9
+      },
+      {
+       "from": 1.35,
+       "over": 0.9,
+       "on": [
+        54,
+        10.4,
+        17
+       ],
+       "share": 0.9
       }
      ],
      "face": [
       {
        "at": 0,
-       "EyesWide": 1.0,
-       "MouthOpen": 0.5,
-       "BrowsGrieved": 0.6
+       "EyesWide": 0.7,
+       "BrowsGrieved": 0.6,
+       "MouthOpen": 0.22
+      },
+      {
+       "at": 1.4,
+       "EyesWide": 0.8,
+       "BrowsGrieved": 0.9,
+       "MouthOpen": 0.2,
+       "MouthDown": 0.3
+      },
+      {
+       "at": 2.7,
+       "EyesWide": 0.5,
+       "BrowsGrieved": 1.0,
+       "MouthOpen": 0.1,
+       "MouthDown": 0.45
       }
+     ],
+     "blows": [
+      [
+       0.5,
+       1.2
+      ],
+      [
+       1.9,
+       2.9
+      ]
      ]
-    }
-   ],
-   "sheds": [
-    {
-     "from": -0.7,
-     "seconds": 2.8,
-     "count": 110,
-     "at": [
-      80,
-      13,
-      11.8
-     ],
-     "reach": [
-      6,
-      3,
-      1.4
-     ],
-     "going": [
-      -3,
-      -3,
-      -3.4
-     ],
-     "floor": 1.56,
-     "sizes": [
-      0.08,
-      1.1
-     ]
-    }
-   ],
-   "shears": [
-    {
-     "from": -0.7,
-     "seconds": 3.6,
-     "at": [
-      92,
-      3.0,
-      12.6
-     ],
-     "to": [
-      72,
-      5.5,
-      13.9
-     ],
-     "goes": [
-      -3,
-      0,
-      0
-     ],
-     "flung": [
-      -4,
-      3.5,
-      -4.0
-     ],
-     "air": [
-      -6,
-      0,
-      0
-     ],
-     "puffs": 60,
-     "chips": 160,
-     "wide": 2.4,
-     "chip": 0.06
     }
    ],
    "sounds": [
     {
      "at": 0.0,
-     "sound": "strike"
+     "sound": "passes"
     }
    ]
   },
@@ -7829,7 +11785,33 @@
     28.5
    ],
    "looks": {
-    "ev": 2.1,
+    "ev": 5.42,
+    "fires": [
+     [
+      0,
+      1.5
+     ],
+     [
+      0.4,
+      1.5
+     ],
+     [
+      0.46,
+      0.62
+     ],
+     [
+      0.58,
+      1.3
+     ],
+     [
+      0.74,
+      0.8
+     ],
+     [
+      0.92,
+      1.5
+     ]
+    ],
     "stop": 1.4,
     "focus": [
      {
@@ -7851,46 +11833,46 @@
     "bloom": 0.05,
     "grade": {
      "slope": [
-      1.11,
-      1.11,
-      1.16
+      1.27,
+      1.385,
+      1.5
      ],
      "offset": [
-      -0.019,
-      -0.017,
-      -0.015
+      -0.03,
+      -0.025,
+      -0.017
      ],
      "power": [
-      1.32,
-      1.29,
-      1.23
+      1.48,
+      1.41,
+      1.27
      ],
-     "saturation": 0.91
+     "saturation": 1.1
     },
     "mains": [
      [
       0,
-      0.1
+      1.0
      ],
      [
       0.4,
-      0.1
+      1.0
      ],
      [
       0.46,
-      0.04
+      0.42
      ],
      [
       0.58,
-      0.09
+      0.9
      ],
      [
       0.74,
-      0.05
+      0.5
      ],
      [
       0.92,
-      0.1
+      1.0
      ]
     ],
     "soft": {
@@ -7899,10 +11881,10 @@
       0.4,
       0.3
      ],
-     "lux": 1.18,
+     "lux": 11.8,
      "kelvin": 6000,
      "round": 0.3,
-     "seen": 268.0
+     "seen": 2680.0
     }
    },
    "shakes": [
@@ -7920,7 +11902,7 @@
       -5.55
      ],
      "kelvin": 3300,
-     "candela": 13,
+     "candela": 130,
      "range": 5,
      "globe": 0.05,
      "flickers": 0.04,
@@ -7933,10 +11915,118 @@
       -5.2
      ],
      "kelvin": 3800,
-     "candela": 26,
+     "candela": 260,
      "range": 5,
      "globe": 0.06,
      "casts": true
+    },
+    {
+     "at": [
+      -7.625,
+      -2.02,
+      -6.35
+     ],
+     "kelvin": 2700,
+     "candela": 50,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -7.625,
+      -2.02,
+      -3.35
+     ],
+     "kelvin": 2700,
+     "candela": 50,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -7.625,
+      -2.02,
+      -0.35
+     ],
+     "kelvin": 2700,
+     "candela": 50,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -7.625,
+      -2.02,
+      2.65
+     ],
+     "kelvin": 2700,
+     "candela": 50,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -7.625,
+      -2.02,
+      5.65
+     ],
+     "kelvin": 2700,
+     "candela": 50,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -4.625,
+      -2.02,
+      -6.35
+     ],
+     "kelvin": 2700,
+     "candela": 50,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -4.625,
+      -2.02,
+      -3.35
+     ],
+     "kelvin": 2700,
+     "candela": 50,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -4.625,
+      -2.02,
+      2.65
+     ],
+     "kelvin": 2700,
+     "candela": 50,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
+    },
+    {
+     "at": [
+      -4.625,
+      -2.02,
+      5.65
+     ],
+     "kelvin": 2700,
+     "candela": 50,
+     "range": 2.6,
+     "globe": 0.05,
+     "flickers": 0.02
     }
    ],
    "props": [
@@ -7954,6 +12044,294 @@
       2.6,
       2.3
      ]
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -7.625,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -1.625,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      1.375,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      4.375,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      -6.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      -3.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      -0.35
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      2.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      7.375,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -10.625,
+      -3.1875,
+      5.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -10.625,
+      -3.1875,
+      8.65
+     ],
+     "inside": true
+    },
+    {
+     "part": "covers_four",
+     "at": [
+      -4.625,
+      -3.1875,
+      11.65
+     ],
+     "inside": true
     }
    ],
    "cleared": [
@@ -7967,6 +12345,42 @@
       -10.62,
       -2.3648,
       -6.31
+     ]
+    ],
+    [
+     [
+      -9.0,
+      -2.47,
+      -7.2
+     ],
+     [
+      9.0,
+      -2.15,
+      12.0
+     ]
+    ],
+    [
+     [
+      -11.0,
+      -2.47,
+      5.0
+     ],
+     [
+      -10.0,
+      -2.15,
+      9.0
+     ]
+    ],
+    [
+     [
+      -11.75,
+      -3.2,
+      -6.7
+     ],
+     [
+      -11.15,
+      -1.9,
+      -6.0
      ]
     ]
    ],
@@ -8822,6 +13236,1732 @@
        "share": 0.7
       }
      ]
+    },
+    {
+     "who": "steward",
+     "at": [
+      -6.1,
+      -3.19,
+      -5.3
+     ],
+     "faces": 90,
+     "inside": true,
+     "walks": [
+      {
+       "from": -1.0,
+       "seconds": 1.95,
+       "to": [
+        -6.1,
+        -3.19,
+        -3.75
+       ],
+       "how": "Formal"
+      }
+     ],
+     "regards": [
+      {
+       "from": 0.72,
+       "over": 0.28,
+       "on": [
+        -8.6,
+        0.6,
+        -2.0
+       ],
+       "share": 0.7
+      }
+     ]
+    },
+    {
+     "who": "ivory",
+     "at": [
+      -6.805,
+      -3.19,
+      -6.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 0.7
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ],
+     "regards": [
+      {
+       "from": 1.0,
+       "over": 0.28,
+       "on": [
+        -8.6,
+        0.6,
+        -2.0
+       ],
+       "share": 0.7
+      }
+     ]
+    },
+    {
+     "who": "viola",
+     "at": [
+      -7.625,
+      -3.19,
+      -5.529999999999999
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 1.9
+      }
+     ],
+     "regards": [
+      {
+       "from": 1.1300000000000001,
+       "over": 0.28,
+       "on": [
+        -8.6,
+        0.6,
+        -2.0
+       ],
+       "share": 0.7
+      }
+     ]
+    },
+    {
+     "who": "second",
+     "at": [
+      -3.805,
+      -3.19,
+      -3.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 1.3
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ],
+     "regards": [
+      {
+       "from": 0.76,
+       "over": 0.28,
+       "on": [
+        -8.6,
+        0.6,
+        -2.0
+       ],
+       "share": 0.7
+      }
+     ]
+    },
+    {
+     "who": "plum",
+     "at": [
+      -4.625,
+      -3.19,
+      -2.5300000000000002
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 0.2
+      }
+     ],
+     "regards": [
+      {
+       "from": 0.8899999999999999,
+       "over": 0.28,
+       "on": [
+        -8.6,
+        0.6,
+        -2.0
+       ],
+       "share": 0.7
+      }
+     ]
+    },
+    {
+     "who": "cellist",
+     "at": [
+      -0.805,
+      -3.19,
+      -6.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 2.6
+      }
+     ],
+     "regards": [
+      {
+       "from": 1.02,
+       "over": 0.28,
+       "on": [
+        -8.6,
+        0.6,
+        -2.0
+       ],
+       "share": 0.7
+      }
+     ]
+    },
+    {
+     "who": "slate",
+     "at": [
+      -1.625,
+      -3.19,
+      -5.529999999999999
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 0.4
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ],
+     "regards": [
+      {
+       "from": 1.1500000000000001,
+       "over": 0.28,
+       "on": [
+        -8.6,
+        0.6,
+        -2.0
+       ],
+       "share": 0.7
+      }
+     ]
+    },
+    {
+     "who": "hartley",
+     "at": [
+      2.195,
+      -3.19,
+      -3.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 2.2
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ],
+     "regards": [
+      {
+       "from": 0.78,
+       "over": 0.28,
+       "on": [
+        -8.6,
+        0.6,
+        -2.0
+       ],
+       "share": 0.7
+      }
+     ]
+    },
+    {
+     "who": "ivory",
+     "at": [
+      1.375,
+      -3.19,
+      -2.5300000000000002
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 0.9
+      }
+     ],
+     "regards": [
+      {
+       "from": 0.9099999999999999,
+       "over": 0.28,
+       "on": [
+        -8.6,
+        0.6,
+        -2.0
+       ],
+       "share": 0.7
+      }
+     ]
+    },
+    {
+     "who": "elder",
+     "at": [
+      2.195,
+      -3.19,
+      -0.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 1.4
+      }
+     ],
+     "regards": [
+      {
+       "from": 1.0399999999999998,
+       "over": 0.28,
+       "on": [
+        -8.6,
+        0.6,
+        -2.0
+       ],
+       "share": 0.7
+      }
+     ]
+    },
+    {
+     "who": "plum",
+     "at": [
+      1.375,
+      -3.19,
+      0.47
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 2.9
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ],
+     "regards": [
+      {
+       "from": 1.1700000000000002,
+       "over": 0.28,
+       "on": [
+        -8.6,
+        0.6,
+        -2.0
+       ],
+       "share": 0.7
+      }
+     ]
+    },
+    {
+     "who": "blond",
+     "at": [
+      5.195,
+      -3.19,
+      -3.35
+     ],
+     "faces": 180,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "SitTalk",
+       "over": 0,
+       "start": 0.1
+      }
+     ],
+     "face": [
+      {
+       "at": 0.0,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.17,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.34,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.51,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.68,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 0.8500000000000001,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.02,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.1900000000000002,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.36,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.53,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.7000000000000002,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 1.87,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.04,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.21,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.3800000000000003,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.5500000000000003,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.72,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 2.89,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.06,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.2300000000000004,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.4000000000000004,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.5700000000000003,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.74,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 3.91,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.08,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.25,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.42,
+       "MouthOpen": 0.0,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.590000000000001,
+       "MouthOpen": 0.35,
+       "MouthRound": 0.1,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.760000000000001,
+       "MouthOpen": 0.2,
+       "MouthRound": 0.35,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 4.930000000000001,
+       "MouthOpen": 0.1,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.1000000000000005,
+       "MouthOpen": 0.05,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.2700000000000005,
+       "MouthOpen": 0.3,
+       "MouthRound": 0.2,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.44,
+       "MouthOpen": 0.1,
+       "MouthRound": 0.0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.61,
+       "MouthOpen": 0.42,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.78,
+       "MouthOpen": 0.15,
+       "MouthRound": 0.3,
+       "BrowsUp": 0.25
+      },
+      {
+       "at": 5.95,
+       "MouthOpen": 0.25,
+       "MouthRound": 0,
+       "BrowsUp": 0.25
+      }
+     ],
+     "regards": [
+      {
+       "from": 0.8,
+       "over": 0.28,
+       "on": [
+        -8.6,
+        0.6,
+        -2.0
+       ],
+       "share": 0.7
+      }
+     ]
+    },
+    {
+     "who": "slate",
+     "at": [
+      4.375,
+      -3.19,
+      -2.5300000000000002
+     ],
+     "faces": -90,
+     "pinned": true,
+     "inside": true,
+     "upright": 0,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 1.7
+      }
+     ],
+     "regards": [
+      {
+       "from": 0.9299999999999999,
+       "over": 0.28,
+       "on": [
+        -8.6,
+        0.6,
+        -2.0
+       ],
+       "share": 0.7
+      }
+     ]
     }
    ],
    "sounds": [
@@ -9635,21 +15775,21 @@
     "bloom": 0.05,
     "grade": {
      "slope": [
-      1.08,
-      1.07,
-      1.09
+      1.24,
+      1.35,
+      1.46
      ],
      "offset": [
-      -0.012,
-      -0.011,
-      -0.009
+      -0.026,
+      -0.022,
+      -0.015
      ],
      "power": [
-      1.26,
-      1.24,
-      1.2
+      1.41,
+      1.35,
+      1.22
      ],
-     "saturation": 0.88
+     "saturation": 1.06
     },
     "focus": [
      {
@@ -9849,29 +15989,32 @@
      ],
      "grasps": [
       {
-       "from": 1.3,
-       "over": 0.55,
+       "from": 1.25,
+       "over": 0.7,
        "by": "left",
-       "on": {
-        "breast": [
-         0.045,
-         0.12,
-         0.312
-        ]
-       },
+       "on": [
+        29.474,
+        1.418,
+        -0.7
+       ],
        "ways": [
         [
-         -0.6,
-         0.75,
-         0.05
+         0.12,
+         0.52,
+         -0.85
         ],
         [
-         0,
-         -0.1,
-         -1
+         1,
+         0.0,
+         0.14
         ]
        ],
-       "shape": "HandWraps"
+       "shape": "HandWraps",
+       "elbow": [
+        0.35,
+        -1,
+        0.0
+       ]
       }
      ]
     },
@@ -21837,6 +27980,7 @@
       ]
      }
     ],
+    "shutter": 48,
     "soft": {
      "from": [
       0.4,
@@ -21906,7 +28050,7 @@
     {
      "water": "tear",
      "from": -1.5,
-     "mist": 0.5
+     "mist": 1.0
     }
    ],
    "shakes": [
@@ -23154,7 +29298,7 @@
      "rides": 0
     },
     {
-     "who": "ivory",
+     "who": "old",
      "at": [
       -1.42,
       0.06,
@@ -23216,11 +29360,43 @@
       }
      ],
      "rides": 0
+    },
+    {
+     "who": "miner",
+     "at": [
+      2.15,
+      0.06,
+      0.42
+     ],
+     "faces": 104,
+     "pinned": true,
+     "upright": 0.5,
+     "inside": false,
+     "plays": [
+      {
+       "from": 0,
+       "clip": "Sit",
+       "over": 0,
+       "start": 0.4
+      }
+     ],
+     "regards": [
+      {
+       "from": 0,
+       "over": 0,
+       "on": [
+        -12,
+        14,
+        0
+       ]
+      }
+     ],
+     "rides": 0
     }
    ],
    "props": [
     {
-     "part": "rowed_boat",
+     "part": "lifeboat",
      "at": [
       0,
       0,
@@ -24357,14 +30533,14 @@
       0.08,
       -0.39
      ],
-     "lux": 0.27,
+     "lux": 0.6,
      "kelvin": 9000,
      "tint": [
       0.66,
       0.9,
       1.0
      ],
-     "wide": 30
+     "wide": 80
     },
     "stop": 5.6,
     "bloom": 0.07,
@@ -24426,7 +30602,9 @@
       -124.1,
       -2.6
      ],
-     "leaps": 3.4
+     "leaps": 4.2,
+     "mist": 0.1,
+     "grains": 0.42
     },
     {
      "from": 3.04,
@@ -24434,7 +30612,9 @@
       -122.6,
       2.4
      ],
-     "leaps": 3.4
+     "leaps": 4.2,
+     "mist": 0.1,
+     "grains": 0.42
     },
     {
      "from": 4.19,
@@ -24442,7 +30622,9 @@
       -116.7,
       -9.4
      ],
-     "leaps": 3.4
+     "leaps": 4.2,
+     "mist": 0.1,
+     "grains": 0.42
     }
    ],
    "extras": [
@@ -26767,8 +32949,10 @@
       -77.72,
       -10.67
      ],
-     "leaps": 2.4,
-     "bright": 1.7
+     "leaps": 4.0,
+     "bright": 1.7,
+     "mist": 0.1,
+     "grains": 0.5
     },
     {
      "from": 5.44,
@@ -26776,8 +32960,10 @@
       -76.23,
       -9.81
      ],
-     "leaps": 2.4,
-     "bright": 1.7
+     "leaps": 4.0,
+     "bright": 1.7,
+     "mist": 0.1,
+     "grains": 0.5
     },
     {
      "from": 7.24,
@@ -26785,8 +32971,10 @@
       -71.93,
       -6.43
      ],
-     "leaps": 2.4,
-     "bright": 1.7
+     "leaps": 4.0,
+     "bright": 1.7,
+     "mist": 0.1,
+     "grains": 0.5
     }
    ],
    "boats": [
@@ -36290,9 +42478,51 @@
     25,
     21
    ],
+   "rings": [
+    {
+     "from": 2.67,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.002
+    },
+    {
+     "from": 3.12,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.0045
+    },
+    {
+     "from": 3.42,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.003
+    },
+    {
+     "from": 3.85,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.002
+    },
+    {
+     "from": 4.4,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.0012
+    }
+   ],
    "looks": {
     "ev": -2.4,
-    "stars": 1.0,
+    "stars": 0.0,
     "clouds": 0,
     "glow": 0.12,
     "mist": 0.0,
@@ -36871,6 +43101,88 @@
     36
    ],
    "fade_out": 1.6,
+   "rings": [
+    {
+     "from": -1.88,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.0045
+    },
+    {
+     "from": -1.58,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.003
+    },
+    {
+     "from": -1.15,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.002
+    },
+    {
+     "from": -0.5999999999999996,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.0012
+    },
+    {
+     "from": 0.9,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.0009
+    },
+    {
+     "from": 2.45,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.0009
+    },
+    {
+     "from": 4.0,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.0009
+    },
+    {
+     "from": 5.550000000000001,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.0009
+    },
+    {
+     "from": 7.1000000000000005,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.0009
+    },
+    {
+     "from": 8.65,
+     "at": [
+      -223.33,
+      -144.7
+     ],
+     "high": 0.0009
+    }
+   ],
    "looks": {
     "ev": -2.6,
     "stars": 5,
