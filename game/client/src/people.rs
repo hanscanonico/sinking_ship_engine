@@ -363,6 +363,8 @@ pub struct Stand {
     pub up: Vec3,
     /// On its feet, on her decks, on her first piece: her walls hold its head back.
     pub held: bool,
+    /// In the water, square to her decks, by her first piece: her walls stop it too.
+    pub swims: bool,
     /// The seat looked out of: drawn in her mirrors alone (ADR 0189).
     pub own: bool,
     /// The lifebuoy it holds, in the world.
@@ -905,6 +907,7 @@ impl Crowd {
             );
             let afloat = matches!(frame.figure_move, FigureMove::Swim | FigureMove::Tread);
             let stand = &stands[*k];
+            let swum_by = walls.filter(|_| stand.swims && afloat);
             let walls = walls.filter(|_| stand.held && !afloat);
             let ease = BACK_EASE * seconds;
             let (mut unbent, mut wanted) = (Vec3::ZERO, Vec3::ZERO);
@@ -920,6 +923,13 @@ impl Crowd {
                     &mut blended,
                     &mut globals,
                 );
+                wanted = walls.hold(stand.feet, crown);
+            }
+            // Laid out along the water it has no back to straighten: all of it is moved.
+            if let Some(walls) = swum_by {
+                globals_into(&figure.skeleton, &blended, &mut globals);
+                let marks = marks_of(&globals, &self.bones[which], self.rest_heads[which]);
+                let crown = frame.transform.transform_point3(marks.crown());
                 wanted = walls.hold(stand.feet, crown);
             }
             // What an upright back still has past a wall, the whole figure is moved by.
@@ -951,7 +961,7 @@ impl Crowd {
                 );
             }
             let mut arms = [Vec3::ZERO; 2];
-            if let Some(walls) = walls {
+            if let Some(walls) = walls.or(swum_by) {
                 arms = self.arms_held[seat];
                 hold_arms(
                     &figure.skeleton,
@@ -2173,6 +2183,7 @@ fn stands(
         if shown.body == PlayerBody::Swimming {
             sea += borne.get(seat).copied().unwrap_or(0.0);
         }
+        let on_her = shown.piece <= 0 && shown.up == Up::Deck as i32;
         stands.push(Stand {
             seat,
             piece,
@@ -2182,9 +2193,8 @@ fn stands(
             sea,
             inside,
             up: (turn.inverse() * glam::DVec3::Y).as_vec3(),
-            held: shown.piece <= 0
-                && shown.up == Up::Deck as i32
-                && shown.body == PlayerBody::Grounded,
+            held: on_her && shown.body == PlayerBody::Grounded,
+            swims: on_her && shown.body == PlayerBody::Swimming,
             own,
             ring: None,
         });
@@ -2997,6 +3007,7 @@ pub(crate) mod tests {
                     inside: false,
                     up: Vec3::Y,
                     held: false,
+                    swims: false,
                     own: false,
                     ring: None,
                 }
@@ -3374,6 +3385,56 @@ pub(crate) mod tests {
         assert!((held_or_eased(far, near, 0.05).x - 0.35).abs() < 1e-6);
     }
 
+    /// The steamer's side by her fore hold, 5 m off her middle, a body's radius from it.
+    #[test]
+    fn a_swimmer_at_her_side_has_its_head_and_hands_this_side_of_it() {
+        let args = sim::match_args::MatchArgs::parse(&[
+            "--ship=steamer".to_owned(),
+            "--seed=1".to_owned(),
+            "--seats=8".to_owned(),
+            format!("--data={}", bots::data_root()),
+        ]);
+        let config = sim::match_args::RunMatch::chosen_config(&args, &mut Vec::new())
+            .expect("a match on the steamer");
+        let sim = sim::match_sim::MatchSim::create(&config);
+        let (surfaces, pose) = (sim.surfaces.borrow(), sim.pose());
+        let walls = Walls {
+            surfaces: &surfaces,
+            stairs: &Grand::default(),
+            pose: &pose,
+        };
+        let figures: Vec<Figure> = filed_figures().iter().map(|(_, f)| f.clone()).collect();
+        let mut player = PlayerState::new(0);
+        player.body = PlayerBody::Swimming;
+        player.vel = sim::Vec3::new(0.0, 0.0, 2.0);
+        let past = |swims: bool| {
+            let mut crowd = Crowd::new(figures.clone(), 1, rules());
+            let mut stands = row(1, 0);
+            stands[0].entry = Arc::new(player.to_dict());
+            stands[0].feet = Vec3::new(5.5, -4.85, -5.25);
+            stands[0].stands = Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
+            stands[0].sea = 1.45;
+            stands[0].swims = swims;
+            let mut most = [0.0_f32; 2];
+            for _ in 0..120 {
+                crowd.pose_on(&stands, &[], None, 1.0 / 60.0, None, Some(&walls));
+                let marks = crowd.marks[0].unwrap();
+                let transform = crowd.placed()[0].transform;
+                let past = |at: Vec3| {
+                    let at = transform.transform_point3(at);
+                    walls.hold_limb(stands[0].feet, at, 0.0).length()
+                };
+                most[0] = most[0].max(past(marks.crown()));
+                most[1] = most[1].max(past(marks.hands[0]).max(past(marks.hands[1])));
+            }
+            most
+        };
+        let [crown, hands] = past(false);
+        assert!(crown > 0.1 && hands > 0.1, "in her side: {crown}, {hands}");
+        let [crown, hands] = past(true);
+        assert!(crown < 0.02 && hands < 0.02, "{crown}, {hands}");
+    }
+
     /// The steamer's double bottom, as `sim/tests/eye_headroom.rs` crawls it.
     #[test]
     fn a_figure_crawls_where_the_sim_has_its_body_crawl() {
@@ -3748,6 +3809,7 @@ pub(crate) mod tests {
                 inside: false,
                 up: Vec3::Y,
                 held: false,
+                swims: false,
                 own: false,
                 ring: None,
             });
