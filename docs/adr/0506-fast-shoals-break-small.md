@@ -1,6 +1,6 @@
 # 0506 — Fast shoals break small
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); extended by 0522 (tight near the eye)
 
 Summary: Fast water from 5 to 45 cm deep, most at 18 to 20, has fine ripples up to nearly four times as steep and a lamp's sheen on it tighter (`SHOAL_FINER`, `SHOAL_SHEEN`, `shoaling` in `clear.wgsl`), so the room's mirror behind a flood's front lies in small broken ripples and not in pale smears; neither in deep water nor within 1.5 m of the eye, where each ripple is a fleck by itself; 25 of 32 blind, before the fade by the eye
 

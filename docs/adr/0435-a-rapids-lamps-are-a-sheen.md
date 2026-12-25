@@ -1,6 +1,6 @@
 # 0435 — A rapid's lamps are a sheen, not chips
 
-Status: accepted (2026-12-24); revised by 0440 (what its white patch at the post was); extended by 0506 (tighter in shoals)
+Status: accepted (2026-12-24); revised by 0440 (what its white patch at the post was); extended by 0506 (tighter in shoals); extended by 0522 (tight near the eye)
 
 Summary: On deep water that rushes (0.3 to 1 m/s) a lamp's highlight is spread to a sheen (`RUSH_SHEEN` in `clear.wgsl`) and the frame's mirror fades wherever it is looked down on, cloudy or not: each ripple had thrown its own hard white fleck and its own scrap of cream wall, "confetti"; 28 of 32 blind, in the Titanic's corridor. Three changes to the shape of its waves lost first, one of them on those flecks
 
