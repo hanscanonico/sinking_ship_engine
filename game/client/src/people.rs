@@ -395,6 +395,20 @@ impl Walls<'_> {
             drawing::eye_hold::limb_held(self.surfaces, self.pose, feet, joint, f64::from(off));
         drawing::axes::point(held)
     }
+
+    /// The same for an ankle, by a wall that is there at its knee too: a step or a sill is none.
+    fn hold_foot(&self, feet: Vec3, ankle: Vec3) -> Vec3 {
+        let low = self.hold_limb(feet, ankle, ANKLE_OFF);
+        if low == Vec3::ZERO {
+            return low;
+        }
+        let high = self.hold_limb(feet, ankle + Vec3::Y * TO_KNEE, ANKLE_OFF);
+        if high.length_squared() < low.length_squared() {
+            high
+        } else {
+            low
+        }
+    }
 }
 
 /// The seat looked out of is one, though not drawn.
@@ -981,6 +995,12 @@ impl Crowd {
                     &mut globals,
                 );
                 wanted = walls.hold(stand.feet, crown);
+                globals_into(&figure.skeleton, &blended, &mut globals);
+                let marks = marks_of(&globals, &self.bones[which], self.rest_heads[which]);
+                for shoulder in marks.shoulders {
+                    let at = frame.transform.transform_point3(shoulder) + wanted;
+                    wanted += walls.hold_limb(stand.feet, at, SHOULDER_OFF);
+                }
             }
             // Laid out along the water it has no back to straighten: all of it is moved.
             if let Some(walls) = swum_by {
@@ -1007,13 +1027,16 @@ impl Crowd {
                 drawing::foot_floor::under(walls.surfaces, walls.stairs, feet, foot, step)
                     .map(|y| (y + walls.laid.over(foot, y)) as f32)
             };
+            let short = |ankle: Vec3| {
+                ankle + walls.map_or(Vec3::ZERO, |walls| walls.hold_foot(stand.feet, ankle))
+            };
             if walls.is_some() {
                 plant_feet(
                     &figure.skeleton,
                     &self.bones[which],
                     (on_her, stand.stands * Vec3::X),
                     (self.soles[which], |ankles, over| {
-                        holds.step(ankles, over, seconds)
+                        holds.step(ankles, over, seconds).map(short)
                     }),
                     floor,
                     &mut blended,
@@ -1065,7 +1088,9 @@ impl Crowd {
                             &figure.skeleton,
                             &self.bones[which],
                             (on_her, stand.stands * Vec3::X),
-                            (self.soles[which], drawn_in(stand.feet)),
+                            (self.soles[which], |ankles, over| {
+                                drawn_in(stand.feet)(ankles, over).map(short)
+                            }),
                             floor,
                             pose,
                             globals,
@@ -2603,6 +2628,11 @@ pub(crate) fn plant_feet(
 /// Metres from a wrist to its fingertips, in a figure's file.
 const HAND: f32 = 0.17;
 
+/// Metres an ankle and a shoulder are kept off a wall, and from an ankle up to its knee.
+const ANKLE_OFF: f32 = 0.08;
+const SHOULDER_OFF: f32 = 0.03;
+const TO_KNEE: f32 = 0.4;
+
 /// Metres a fingertip, a wrist and an elbow are kept off a wall.
 const TIP_OFF: f32 = 0.02;
 const WRIST_OFF: f32 = 0.05;
@@ -3696,6 +3726,50 @@ pub(crate) mod tests {
         assert_eq!(parted(feet, apart), Vec3::ZERO);
         let met = [Vec3::new(0.45, 1.6, 0.0), Vec3::new(0.55, 1.6, 0.0)];
         assert!(parted(feet, met).distance(Vec3::NEG_X * 0.1) < 1e-5);
+    }
+
+    /// Running and shoving with its back to the trawler's deckhouse, a body's radius from it.
+    #[test]
+    fn no_foot_kicked_up_behind_is_past_a_wall_the_body_stands_at() {
+        let sim = aboard("trawler");
+        let (surfaces, pose) = (sim.surfaces.borrow(), sim.pose());
+        let walls = Walls {
+            surfaces: &surfaces,
+            stairs: &Grand::default(),
+            laid: &Underfoot::default(),
+            pose: &pose,
+        };
+        let deck = Vec3::new(-7.5, 2.3, 0.0);
+        let far = deck + Vec3::new(-2.0, 0.3, 0.0);
+        let wall = (far + walls.hold_limb(deck, far, 0.0)).x;
+        assert!((-9.4..-7.6).contains(&wall), "a wall behind it: {wall}");
+        let figures: Vec<Figure> = filed_figures().iter().map(|(_, f)| f.clone()).collect();
+        let mut kicked = 0.0_f32;
+        for (action, speed) in [(PlayerAction::Idle, 5.0), (PlayerAction::Active, 2.0)] {
+            let mut player = PlayerState::new(0);
+            (player.action, player.vel) = (action, sim::Vec3::new(speed, 0.0, 0.0));
+            let past = |held: bool| {
+                let mut crowd = Crowd::new(figures.clone(), 1, rules());
+                let mut stands = row(1, 0);
+                stands[0].entry = Arc::new(player.to_dict());
+                stands[0].feet = deck.with_x(wall + 0.4);
+                stands[0].held = held;
+                let mut most = 0.0_f32;
+                for _ in 0..120 {
+                    crowd.pose_on(&stands, &[], None, 1.0 / 60.0, None, Some(&walls));
+                    let marks = crowd.marks[0].unwrap();
+                    let transform = crowd.placed()[0].transform;
+                    for at in marks.feet.into_iter().chain(marks.shoulders) {
+                        most = most.max(wall - transform.transform_point3(at).x);
+                    }
+                }
+                most
+            };
+            kicked = kicked.max(past(false));
+            let held = past(true);
+            assert!(held < 0.01, "{action:?}: {held} m past");
+        }
+        assert!(kicked > 0.1, "none would have been: {kicked}");
     }
 
     /// The steamer's side by her fore hold, 5 m off her middle, a body's radius from it.
