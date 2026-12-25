@@ -135,6 +135,7 @@ it is written: do not pack while it does.
   loops, `film_acts.py` for what is done once) run in Blender on a figure's file, then `python
   tools/export_assets.py` (ADR 0400, 0431), then `python tools/figures/film_teeth.py TEETH.png TONGUE.png`,
   MakeHuman's own two pictures, for the dark of their mouths.
+  An `aim` is told in the room's axes: a collarbone gives 42 degrees on its chest at the most, whatever it is told.
 - The folds of their clothes are one picture, draped by `tools/figures/film_folds.py`, a piece at a time
   (two minutes each, its docstring says how; ADR 0473); collars, shirt fronts, ties and waistcoats are laid on each man by `film_wear.py`
   (`starched`, `armpits`), which leave alone what they have done: to lay it otherwise, begin from the `.blend` before.

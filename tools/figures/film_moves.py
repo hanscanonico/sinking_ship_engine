@@ -798,6 +798,10 @@ ROUNDS = {
 }
 
 
+# Radians a collarbone turns on its chest at the most.
+COLLARBONE_GIVES = math.radians(42.0)
+
+
 def world(direction):
     """(to his left, ahead, up) as the file has it: he looks along -Y, his left is +X."""
     return Vector((direction[0], -direction[1], direction[2]))
@@ -827,6 +831,14 @@ def aim(rig, name, direction):
     bone = rig.pose.bones[name]
     along = (bone.tail - bone.head).normalized()
     turned(rig, name, along.rotation_difference(direction.normalized()))
+    if name.startswith("clavicle"):
+        # Told in the room's axes, on a chest turned away from them it left its joint.
+        _, far = bone.rotation_quaternion.to_axis_angle()
+        far = min(far, 2.0 * math.pi - far)
+        if far > COLLARBONE_GIVES:
+            still = Quaternion()
+            bone.rotation_quaternion = still.slerp(bone.rotation_quaternion, COLLARBONE_GIVES / far)
+            bpy.context.view_layer.update()
 
 
 def reach(rig, side, target, elbow, fingers):

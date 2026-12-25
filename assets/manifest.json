@@ -25638,7 +25638,7 @@
  "figures": {
   "broad": {
    "file": "figures/broad.glb",
-   "bytes": 32521536,
+   "bytes": 32520684,
    "source": "art/figures/broad/broad.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -27746,7 +27746,7 @@
   },
   "fuller": {
    "file": "figures/fuller.glb",
-   "bytes": 21602000,
+   "bytes": 21601860,
    "source": "art/figures/fuller/fuller.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -28656,7 +28656,7 @@
   },
   "person": {
    "file": "figures/person.glb",
-   "bytes": 36548816,
+   "bytes": 36551920,
    "source": "art/figures/person/person.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -30786,7 +30786,7 @@
   },
   "slender": {
    "file": "figures/slender.glb",
-   "bytes": 31754956,
+   "bytes": 31755384,
    "source": "art/figures/slender/slender.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -31718,7 +31718,7 @@
   },
   "slight": {
    "file": "figures/slight.glb",
-   "bytes": 32425052,
+   "bytes": 32424768,
    "source": "art/figures/slight/slight.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -33826,7 +33826,7 @@
   },
   "stout": {
    "file": "figures/stout.glb",
-   "bytes": 32220028,
+   "bytes": 32220880,
    "source": "art/figures/stout/stout.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -35934,7 +35934,7 @@
   },
   "woman": {
    "file": "figures/woman.glb",
-   "bytes": 21547436,
+   "bytes": 21544596,
    "source": "art/figures/woman/woman.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
