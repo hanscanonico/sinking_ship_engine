@@ -7,7 +7,7 @@ use drawing::figure_sway::Bend;
 use drawing::grand_stair::Grand;
 use drawing::people_fx;
 use glam::{Mat3, Mat4, Quat, Vec3};
-use shoal_asset::figure::{Clip, Figure, FigurePart, GpuFigure};
+use shoal_asset::figure::{Clip, Figure, FigurePart, GpuFigure, Trs};
 use shoal_render::{MaterialHandle, Renderer, SkinnedItem, SkinnedMeshHandle, SkinnedVertex, Wet};
 use sim::surfaces::Surfaces;
 
@@ -383,7 +383,10 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
         ];
     }
     people::bend_into(skeleton, bones, &bend, &mut pose);
-    if let Some((_, back, (surfaces, stairs))) = hers {
+    let planted = |pose: &mut [Trs], globals: &mut Vec<Mat4>| {
+        let Some((_, back, (surfaces, stairs))) = hers else {
+            return;
+        };
         let on_her = back * transform;
         let feet = drawing::axes::to_sim(back.transform_point3(feet));
         let floor = |foot: Vec3| {
@@ -397,10 +400,11 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
             (on_her, back.transform_vector3(one.ahead)),
             (set.soles[hired.which], |ankles, _| ankles),
             floor,
-            &mut pose,
-            &mut globals,
+            pose,
+            globals,
         );
-    }
+    };
+    planted(&mut pose, &mut globals);
     people::globals_into(skeleton, &pose, &mut globals);
     grasp::bring(
         (figure, bones),
@@ -409,7 +413,8 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
         stood_before,
         &mut pose,
     );
-    people::hang_skirt(skeleton, bones, transform, false, &mut pose, &mut globals);
+    let hung = (transform, false);
+    people::hang_skirt(skeleton, bones, hung, planted, &mut pose, &mut globals);
     let mut palette = Vec::new();
     people::palette_into(skeleton, &pose, &mut globals, &mut palette);
     Posed {

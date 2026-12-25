@@ -24,6 +24,7 @@ use drawing::seat_figure::FigureClips;
 use drawing::seat_figures::{Footing, PosedParts, SeatFigures};
 use drawing::seat_place;
 use drawing::sprites::{Sprite, SpriteLook};
+use drawing::underfoot::Underfoot;
 use drawing::wet_bodies::{Damp, Walker, WetBodies};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use shoal_asset::bake::{
@@ -375,6 +376,7 @@ pub struct Stand {
 pub struct Walls<'a> {
     pub surfaces: &'a Surfaces,
     pub stairs: &'a Grand,
+    pub laid: &'a Underfoot,
     pub pose: &'a ShipPose,
 }
 
@@ -977,13 +979,16 @@ impl Crowd {
                 (Some(_), Detail::Near) => self.holds[seat],
                 _ => FootHolds::default(),
             };
-            if let Some(walls) = walls {
-                let feet = drawing::axes::to_sim(stand.feet);
-                let floor = |foot: Vec3| {
-                    let foot = drawing::axes::to_sim(foot);
-                    drawing::foot_floor::under(walls.surfaces, walls.stairs, feet, foot, step)
-                        .map(|y| y as f32)
-                };
+            let floor = |foot: Vec3| {
+                let walls = walls?;
+                let (feet, foot) = (
+                    drawing::axes::to_sim(stand.feet),
+                    drawing::axes::to_sim(foot),
+                );
+                drawing::foot_floor::under(walls.surfaces, walls.stairs, feet, foot, step)
+                    .map(|y| (y + walls.laid.over(foot, y)) as f32)
+            };
+            if walls.is_some() {
                 plant_feet(
                     &figure.skeleton,
                     &self.bones[which],
@@ -1022,8 +1027,20 @@ impl Crowd {
             hang_skirt(
                 &figure.skeleton,
                 &self.bones[which],
-                transform,
-                afloat,
+                (transform, afloat),
+                |pose, globals| {
+                    if walls.is_some() {
+                        plant_feet(
+                            &figure.skeleton,
+                            &self.bones[which],
+                            (on_her, stand.stands * Vec3::X),
+                            (self.soles[which], drawn_in(stand.feet)),
+                            floor,
+                            pose,
+                            globals,
+                        );
+                    }
+                },
                 &mut blended,
                 &mut globals,
             );
@@ -1187,6 +1204,7 @@ pub struct People {
     surfaces: Option<Surfaces>,
     /// Her grand staircases, whose steps are not her ramps'.
     stairs: Grand,
+    laid: Underfoot,
     /// Where her faces are sorted indoors; till made, a figure in any cell of hers is.
     indoors: Option<Indoors>,
     scuffs: Vec<Sprite>,
@@ -1308,6 +1326,7 @@ impl People {
             ground: None,
             surfaces: None,
             stairs: Grand::default(),
+            laid: Underfoot::default(),
             indoors: None,
             scuffs: Vec::new(),
             wet: WetBodies::new(seats as u64),
@@ -1484,6 +1503,7 @@ impl People {
         let walls = self.surfaces.as_ref().map(|surfaces| Walls {
             surfaces,
             stairs: &self.stairs,
+            laid: &self.laid,
             pose: &now.pose,
         });
         self.crowd.pose_on(
@@ -1628,7 +1648,10 @@ impl People {
                 let grid = made.grid();
                 let deck = ShapeStock::deck_of(&stock, &made.ship, &grid);
                 let surfaces = Surfaces::new(Arc::clone(&made.ship), Some(grid), Some(&deck));
-                (surfaces, Grand::of(&made.ship), Indoors::of(&made.ship))
+                let indoors = Indoors::of(&made.ship);
+                let sorting = indoors.as_ref().map(Indoors::sorting);
+                let laid = Underfoot::of(&made.ship, sorting);
+                (surfaces, (Grand::of(&made.ship), laid), indoors)
             });
             self.ground = Some((Arc::clone(config), task));
             self.surfaces = None;
@@ -1638,9 +1661,9 @@ impl People {
         if let Some((_, task)) = &self.ground {
             if let Some(made) = task.take() {
                 match made {
-                    Ok((surfaces, stairs, indoors)) => {
+                    Ok((surfaces, (stairs, laid), indoors)) => {
                         self.surfaces = Some(surfaces);
-                        self.stairs = stairs;
+                        (self.stairs, self.laid) = (stairs, laid);
                         self.indoors = indoors;
                     }
                     Err(why) => log::warn!("the people's surfaces: {why}"),
@@ -2114,8 +2137,8 @@ fn eye_inside(
     covered(&now.pose.of_piece(piece), indoors, at)
 }
 
-/// Her surfaces, her grand staircases and her faces' sorting, made together off the frame.
-type Ground = (Surfaces, Grand, Option<Indoors>);
+/// Her surfaces, her grand stairs, what lies on her decks, her faces' sorting: made off the frame.
+type Ground = (Surfaces, (Grand, Underfoot), Option<Indoors>);
 
 /// Lit as her inside is, by her lamps: as her faces there are sorted (`drawing::cover`).
 pub(crate) fn covered(
@@ -2382,12 +2405,12 @@ pub fn bend_into(skeleton: &Skeleton, bones: &Bones, bend: &Bend, pose: &mut [Tr
     }
 }
 
-/// Unity's `SkirtHang.Hang`: hems down the world on her feet, down her legs afloat.
+/// Hems down the world on her feet, down her legs afloat; a leg let down is `planted` again.
 pub(crate) fn hang_skirt(
     skeleton: &Skeleton,
     bones: &Bones,
-    world: Mat4,
-    afloat: bool,
+    (world, afloat): (Mat4, bool),
+    planted: impl FnOnce(&mut [Trs], &mut Vec<Mat4>),
     pose: &mut [Trs],
     globals: &mut Vec<Mat4>,
 ) {
@@ -2418,6 +2441,7 @@ pub(crate) fn hang_skirt(
             turn_at(skeleton, pose, leg[0], back * by[0] * turn);
             turn_at(skeleton, pose, leg[1], back * by[1] * turn);
         }
+        planted(pose, globals);
         globals_into(skeleton, pose, globals);
         posed.legs = legs.map(|node| world.transform_point3(globals[node].w_axis.truncate()));
     }
@@ -2432,6 +2456,21 @@ const SOLE_MOST: f32 = 0.15;
 
 /// Metres a foot may lie under her floor and be left there.
 const FOOT_SLACK: f32 = 0.005;
+
+/// Shares of its way in under the body a foot goes for each metre it is lifted, and at most.
+const DRAWN_IN: f32 = 2.0;
+const MOST_DRAWN_IN: f32 = 0.3;
+
+/// Holds for `plant_feet` a foot that comes in as it comes up, else its knee is out of the cloth.
+fn drawn_in(under: Vec3) -> impl Fn([Vec3; 2], [Option<f32>; 2]) -> [Vec3; 2] {
+    move |ankles, over| {
+        [0, 1].map(|leg| {
+            let lifted = over[leg].map_or(0.0, |over| (-over).max(0.0));
+            let share = (lifted * DRAWN_IN).min(MOST_DRAWN_IN);
+            ankles[leg] + (under - ankles[leg]).with_y(0.0) * share
+        })
+    }
+}
 
 /// Each foot where `hold` has it and no lower than her floor, its knee ahead, its sole as it was.
 pub(crate) fn plant_feet(
@@ -3225,6 +3264,7 @@ pub(crate) mod tests {
         let walls = Walls {
             surfaces: &surfaces,
             stairs: &Grand::default(),
+            laid: &Underfoot::default(),
             pose: &pose,
         };
         let feet = Vec3::new(-7.5, 2.3, 0.0);
@@ -3512,6 +3552,7 @@ pub(crate) mod tests {
         let walls = Walls {
             surfaces: &surfaces,
             stairs: &Grand::default(),
+            laid: &Underfoot::default(),
             pose: &pose,
         };
         let figures: Vec<Figure> = filed_figures().iter().map(|(_, f)| f.clone()).collect();
@@ -3562,6 +3603,7 @@ pub(crate) mod tests {
         let walls = Walls {
             surfaces: &surfaces,
             stairs: &Grand::default(),
+            laid: &Underfoot::default(),
             pose: &pose,
         };
         let crowd = Crowd::new(vec![small_figure()], 1, (*config.rules).clone());
@@ -4163,22 +4205,58 @@ pub(crate) mod tests {
                 continue;
             };
             let mut globals = Vec::new();
-            for figure_move in FigureMove::ALL {
+            globals_into(skeleton, &skeleton.rest, &mut globals);
+            let ankle = |globals: &[Mat4], leg: usize| globals[legs[leg * 3 + 2]].w_axis.y;
+            let sole = ankle(&globals, 0).min(ankle(&globals, 1));
+            for (figure_move, floored) in FigureMove::ALL
+                .into_iter()
+                .flat_map(|it| [(it, false), (it, true)])
+            {
                 // Lying along the water or the floor, her skirt hangs along her.
                 let lies = matches!(
                     figure_move,
                     FigureMove::Swim | FigureMove::Tread | FigureMove::Crawl
                 );
-                let Some(clip) = figure.clip(figure_move.name()).filter(|_| !lies) else {
+                // Never made with a floor under it (`Stand::held`).
+                let aloft = matches!(
+                    figure_move,
+                    FigureMove::Jump | FigureMove::Fall | FigureMove::Climb
+                );
+                let skipped = lies || (floored && aloft);
+                let Some(clip) = figure.clip(figure_move.name()).filter(|_| !skipped) else {
                     continue;
                 };
                 let mut worst = 0.0f32;
                 for step in 0..16 {
                     let mut pose = skeleton.rest.clone();
                     clip.sample(clip.duration * step as f32 / 16.0, true, &mut pose);
-                    let world = Mat4::IDENTITY;
-                    hang_skirt(skeleton, &bones, world, false, &mut pose, &mut globals);
+                    let planted = |pose: &mut [Trs], globals: &mut Vec<Mat4>| {
+                        plant_feet(
+                            skeleton,
+                            &bones,
+                            (Mat4::IDENTITY, Vec3::Z),
+                            (sole, drawn_in(Vec3::ZERO)),
+                            |_| floored.then_some(0.0),
+                            pose,
+                            globals,
+                        );
+                    };
+                    planted(&mut pose, &mut globals);
+                    hang_skirt(
+                        skeleton,
+                        &bones,
+                        (Mat4::IDENTITY, false),
+                        planted,
+                        &mut pose,
+                        &mut globals,
+                    );
                     globals_into(skeleton, &pose, &mut globals);
+                    let low = ankle(&globals, 0).min(ankle(&globals, 1)) - sole;
+                    assert!(
+                        !floored || low > -0.01,
+                        "{}: {low} m under her floor",
+                        figure_move.name()
+                    );
                     let at = |node: usize| globals[node].w_axis.truncate();
                     let origin = at(skirt[0].0);
                     let hems: Vec<Vec3> = skirt.iter().map(|&(_, hem)| at(hem) - origin).collect();
@@ -4206,9 +4284,11 @@ pub(crate) mod tests {
                         worst = worst.max(cloth + 0.05);
                     }
                 }
+                // Squatting, her knees are as high as her hips, where no cone of cloth goes round.
+                let squats = floored && figure_move == FigureMove::Land;
                 assert!(
-                    worst < 0.05,
-                    "{}: a calf's middle {worst:.3} m by her skirt's cloth",
+                    worst < if squats { 0.155 } else { 0.05 },
+                    "{}, on a floor {floored}: a calf's middle {worst:.3} m by her skirt's cloth",
                     figure_move.name()
                 );
             }
@@ -4242,7 +4322,8 @@ pub(crate) mod tests {
             };
             globals_into(skeleton, &pose, &mut globals);
             let leaning = hangs(&globals);
-            hang_skirt(skeleton, &bones, world, false, &mut pose, &mut globals);
+            let down = (world, false);
+            hang_skirt(skeleton, &bones, down, |_, _| (), &mut pose, &mut globals);
             globals_into(skeleton, &pose, &mut globals);
             let hung = hangs(&globals);
             // Down the world, drawn after her legs (which lean with her) by at most MOVE.
