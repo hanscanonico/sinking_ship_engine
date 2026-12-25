@@ -4742,7 +4742,7 @@
   },
   "film": {
    "file": "models/film.glb",
-   "bytes": 41823400,
+   "bytes": 40885924,
    "source": "art/models/film/film.blend (tools/models/film.py)",
    "nodes": [
     "bell_arm.Iron",
@@ -4902,16 +4902,16 @@
     "wreck_fore.White",
     "wreck_fore"
    ],
-   "triangles": 696759,
+   "triangles": 696844,
    "bbox": [
     [
-     -34.2401,
+     -34.1875,
      -16.4454,
-     -26.1974
+     -26.133
     ],
     [
-     36.0331,
-     27.0,
+     35.9865,
+     27.001,
      16.6195
     ]
    ],
@@ -5627,20 +5627,20 @@
      "node": "hero_berg.Ice",
      "mesh": "hero_berg.Ice",
      "parent": "hero_berg",
-     "triangles": 149719,
+     "triangles": 149810,
      "materials": [
       "Ice"
      ],
      "bbox": [
       [
-       -34.2401,
-       -4.7845,
-       -26.1974
+       -34.1875,
+       -4.8041,
+       -26.133
       ],
       [
-       36.0331,
-       27.0,
-       14.4961
+       35.9865,
+       27.001,
+       14.5014
       ]
      ]
     },
@@ -6131,7 +6131,7 @@
      "node": "order_telegraph.Iron",
      "mesh": "order_telegraph.Iron",
      "parent": "order_telegraph",
-     "triangles": 36964,
+     "triangles": 36958,
      "materials": [
       "Iron"
      ],

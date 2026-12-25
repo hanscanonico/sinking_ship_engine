@@ -1499,5 +1499,8 @@ msgstr "Eisberg direkt voraus!"
 msgid "Hard a-starboard!"
 msgstr "Hart Steuerbord!"
 
+msgid "Open the gate! Help us!"
+msgstr "Macht das Gitter auf! Hilfe!"
+
 msgid "Any key to skip"
 msgstr "Beliebige Taste zum Überspringen"

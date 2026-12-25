@@ -214,6 +214,7 @@
     "steps/wood_7": "steps/wood_7.wav",
     "ui/click": "ui/click.wav",
     "ui/select": "ui/select.wav",
+    "voice/gate": "voice/gate.wav",
     "voice/hurt_0": "voice/hurt_0.wav",
     "voice/hurt_1": "voice/hurt_1.wav",
     "voice/hurt_2": "voice/hurt_2.wav",
@@ -375,6 +376,7 @@
     "lays": { "files": ["film/lays"], "db": 0.0, "priority": 255, "send": 0.0 },
     "empty": { "files": ["film/empty"], "db": 0.0, "priority": 255, "send": 0.0 },
     "iceberg": { "files": ["voice/iceberg"], "db": -4.0, "priority": 255, "send": 0.0 },
-    "order": { "files": ["voice/order"], "db": -3.0, "priority": 255, "send": 0.0 }
+    "order": { "files": ["voice/order"], "db": -3.0, "priority": 255, "send": 0.0 },
+    "gate": { "files": ["voice/gate"], "db": -7.5, "priority": 255, "send": 0.0 }
   }
 }

@@ -1499,5 +1499,8 @@ msgstr "Iceberg dritto di prua!"
 msgid "Hard a-starboard!"
 msgstr "Tutta a dritta!"
 
+msgid "Open the gate! Help us!"
+msgstr "Aprite il cancello! Aiuto!"
+
 msgid "Any key to skip"
 msgstr "Un tasto qualsiasi per saltare"

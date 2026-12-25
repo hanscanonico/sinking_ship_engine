@@ -1499,5 +1499,8 @@ msgstr "Iceberg ! Droit devant !"
 msgid "Hard a-starboard!"
 msgstr "La barre à tribord, toute !"
 
+msgid "Open the gate! Help us!"
+msgstr "Ouvrez la grille ! À l'aide !"
+
 msgid "Any key to skip"
 msgstr "Une touche pour passer"

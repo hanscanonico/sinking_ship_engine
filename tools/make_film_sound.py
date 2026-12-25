@@ -683,12 +683,12 @@ def boilers():
 
 
 def belts():
-    """At the foot of her great stair: all who can go up it, and his flower is moved to his belt."""
+    """At the foot of her great stair: all who can go up it, and from under it one calls who cannot."""
     t = Track("belts", 0.2)
-    ends = t.long
+    ends, called = t.long, next(told["at"] for told in t.shot["says"] if told["how"] == "speech")
     aloft = muffled(runs(395105, t.all, apart=5, pitch=0.6), (0, 420), (ends, 520))
     t.bed(aloft, (0, -21), (ends, -20))
-    people(t, 14, 31, (0, -15), (2.0, -16), (ends, -12), high=2200, cries=-22)
+    people(t, 14, 31, (0, -15), (2.0, -17), (called, -21), (ends, -19), high=2200, cries=-22)
     # Eight pairs of feet on oak, the nearer the lower on it.
     rng = np.random.default_rng(15)
     climbs = (extra for extra in t.shot["extras"][2:] if extra.get("walks"))
@@ -710,12 +710,18 @@ def belts():
     t.put(tucked + 0.35, wet(silk, 0.4, -15, seed=3), -19, 0.0)
     t.put(0.05, wet(of_ours("body/in_1", 1.2), 0.4, -15, seed=4), -17, -0.15)
     t.put(1.45, wet(of_ours("body/out_1", 0.95), 0.4, -15, seed=5), -17, 0.15)
-    # A lamp dips and her frames take a weight: they both hear it, and so does the stair.
+    # A lamp dips and her frames take a weight.
     dip = dips("belts")[0][0]
     falters(t, "belts", -21)
-    groans(t, dip - 0.25, 2, -11, 0.1, pitch=0.55, metres=50, rings=3.5, back=-4)
-    t.put(dip, wet(away(thud(3), 60), 2.5, -5, dark=900, seed=6), -9)
-    t.put(dip + 0.45, wet(of_ours("body/in_2", 1.15), 0.4, -15, seed=7), -14, -0.1)
+    groans(t, dip - 0.25, 2, -17, 0.1, pitch=0.55, metres=50, rings=3.5, back=-4)
+    # Fists on an iron gate two decks down: before the words, between them and after.
+    blows = ((-0.62, -12), (-0.43, -10), (-0.24, -9), (0.92, -11), (1.10, -10), (1.86, -11))
+    for i, (after, db) in enumerate((*blows, (2.02, -12))):
+        iron = of_ours(f"brawl/land_metal_{i % 4}", 0.66 + 0.02 * (i % 3), 0.45)
+        rattles = take(104003, 0.6 + 0.35 * i, 0.26, pitch=1.25, high=4000, rise=0.004, fall=0.2)
+        fist = layered(iron, thud(i % 4) * 0.35, (0.015, rattles * 0.45))
+        t.put(called + after, wet(away(fist, 95), 1.5, -4, dark=1300, seed=i), db, -0.12)
+    t.put(called + 0.28, wet(of_ours("body/in_2", 1.15), 0.4, -15, seed=7), -14, -0.1)
     return t.done()
 
 

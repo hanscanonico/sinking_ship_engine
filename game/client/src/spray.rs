@@ -167,6 +167,8 @@ pub fn card(g: &Grain, picture: TextureHandle, day: f32) -> Sprite {
         layers: match g.inside {
             _ if shines => 0,
             true => LAYER_INSIDE,
+            // Thrown off her side: the lamps of her rooms would light it through her plates.
+            false if g.look == SpriteLook::Clot => LAYER_OPEN_AIR,
             false => LAYER_OPEN_AIR | LAYER_INSIDE,
         },
         wet: beads(g) || g.look == SpriteLook::Splash,
@@ -267,6 +269,8 @@ mod tests {
         assert!(c.glow.x > 0.0);
         let by_night = |look| card(&grain(look), TextureHandle::placeholder(7), 0.0).glow;
         assert_eq!(by_night(SpriteLook::Mist), Vec3::ZERO);
+        let clot = card(&grain(SpriteLook::Clot), TextureHandle::placeholder(7), 0.0);
+        assert_eq!(clot.layers, LAYER_OPEN_AIR);
         assert!(
             by_night(SpriteLook::Spark).x > 0.0,
             "a spark is its own light"

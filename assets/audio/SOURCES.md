@@ -33,6 +33,7 @@ sound names) merged with the levels, distances, pitches and file lists of its
 | `ship/lift.wav`, `ship/gate_0`–`2.wav`, `ship/lift_door_0`–`1.wav` | This repo's own, made by `tools/make_sounds.py` (2026-12-23, ADR 0392): synthesised | the repo's (MIT) |
 | `voice/iceberg.wav` | Made for this repo on 2026-12-22 (ADR 0344): the words "Iceberg!! Right ahead!!" said by [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) (Resemble AI, MIT) in its built-in voice (seed 104, exaggeration 1.3, CFG 0.3, temperature 0.9), then lowered by a tenth, driven and given a faint echo with numpy. It carries the model's inaudible Perth watermark, which marks speech as generated | the repo's (MIT) |
 | `voice/order.wav` | Made for this repo on 2026-12-22 (ADR 0370): "HARD A-STARBOARD!" said by the same model in the same voice (seed 302, exaggeration 1.0, CFG 0.3, temperature 0.8), then lowered, driven and given a small panelled room with numpy. It carries the same watermark | the repo's (MIT) |
+| `voice/gate.wav` | Made for this repo on 2026-12-25 (ADR 0549): "OPEN THE GATE!! Help us!!" said by the same model in the same voice (seed 520, exaggeration 1.6, CFG 0.3, temperature 0.9), then lowered a little, driven, dulled and set at the foot of a stairwell with numpy. It carries the same watermark | the repo's (MIT) |
 
 ## The score
 
