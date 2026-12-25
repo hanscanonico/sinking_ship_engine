@@ -4,6 +4,7 @@
 
     python tools/looks.py                  # take every shot into looks-out/now, compare with the baseline
     python tools/looks.py --only titanic   # the shots whose names hold a word
+    python tools/looks.py --go-on          # after a run cut off: only the shots it did not take
     python tools/looks.py --accept         # the changed shots just taken become the baseline
     python tools/looks.py --list           # the shots, and what each is
     python tools/looks.py --compare-only   # compare the shots already in looks-out/now (CPU, no game)
@@ -34,6 +35,7 @@ look at. Changes scattered over the frame are said so, and the densest part is s
 """
 
 import argparse
+import hashlib
 import os
 import subprocess
 import sys
@@ -177,6 +179,43 @@ def launched(exe, args, timeout):
             why = (run.stdout + run.stderr).strip().splitlines()[-1:]
             print("waiting for a place on the GPU:", *why, flush=True)
         time.sleep(GPU_AGAIN)
+
+
+def made_of(exe):
+    """What the pictures come from, as one line: the game, and what it reads beside it."""
+    with open(exe, "rb") as f:
+        seen = hashlib.file_digest(f, "sha256")
+    for top in ("data", "assets"):
+        for folder, folders, files in os.walk(os.path.join(ROOT, top)):
+            folders.sort()
+            for name in sorted(files):
+                path = os.path.join(folder, name)
+                at = os.stat(path)
+                seen.update(f"{path} {at.st_size} {at.st_mtime_ns}\n".encode())
+    return seen.hexdigest()
+
+
+def kept_from(stamp, made, shots, now_dir):
+    """The shots the last run took before it was cut off, by name; none if the game is another."""
+    try:
+        with open(stamp, encoding="utf-8") as f:
+            same = f.read().strip() == made
+    except OSError:
+        same = False
+    if not same:
+        print("--go-on: the last run was of another game, or of none: every shot taken")
+        return {}
+    kept = {}
+    for name, _, _ in shots:
+        path = os.path.join(now_dir, name + ".png")
+        try:
+            if os.stat(path).st_mtime_ns >= os.stat(stamp).st_mtime_ns:
+                load(path)  # one cut off half written does not open
+                kept[name] = "kept"
+        except (OSError, SyntaxError):
+            continue
+    print(f"--go-on: {len(kept)} of {len(shots)} kept from the last run")
+    return kept
 
 
 def value(args, flag):
@@ -482,6 +521,11 @@ def main():
     )
     parser.add_argument("--list", action="store_true")
     parser.add_argument(
+        "--go-on",
+        action="store_true",
+        help="keep the shots a run cut off had taken of this very game; take the others",
+    )
+    parser.add_argument(
         "--compare-only",
         action="store_true",
         help="compare the shots already in OUT/now; take none (no game, no GPU)",
@@ -531,8 +575,14 @@ def main():
     taken, changed, failed, details = [], 0, 0, []
     together = {}
     if not args.compare_only:
-        for ship in dict.fromkeys(ship_and_seats(a) for _, a, _ in shots):
-            hers = [s for s in shots if ship_and_seats(s[1]) == ship]
+        stamp, made = os.path.join(now_dir, "taken-of.txt"), made_of(exe)
+        together = kept_from(stamp, made, shots, now_dir) if args.go_on else {}
+        if not together:
+            with open(stamp, "w", encoding="utf-8") as f:
+                f.write(made + "\n")
+        left = [s for s in shots if s[0] not in together]
+        for ship in dict.fromkeys(ship_and_seats(a) for _, a, _ in left):
+            hers = [s for s in left if ship_and_seats(s[1]) == ship]
             if len(hers) > 1:
                 together |= take_together(exe, hers, now_dir)
     for name, a, _what in shots:
@@ -597,4 +647,7 @@ def main():
 
 
 if __name__ == "__main__":
+    # A run cut off has still said what it had found.
+    sys.stdout.reconfigure(line_buffering=True)
+    built_game.ends_its_games()
     sys.exit(main())

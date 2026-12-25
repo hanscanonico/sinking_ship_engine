@@ -1,6 +1,6 @@
 # 0365 — A ship's looks from one launch
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23); amended 2026-12-25
 
 Summary: `--shots FILE` takes several shots of one ship from one launch, so she is loaded once; `looks.py` uses it, and takes again alone each shot that differs from the baseline; the renderer, her dressing and her people forget what they kept between two shots
 
@@ -29,6 +29,17 @@ kept showing the sky of the picture before.
    a state forgotten by nobody costs a launch, and is said, but never a false change; and the
    baseline stays a set of shots each taken alone. A shot a launch did not give (a game from
    before `--shots`, a crash) is taken alone as well.
+
+## Amendment, 2026-12-25: a run cut off is gone on with
+
+Over three days about nine runs of some 250 were cut off by their shell command's time limit, most
+of them after waiting for a place on the GPU. Each began again from nothing, and once the game it
+had started was still on, so that the next run could not copy its own over it.
+
+- `looks.py --go-on` keeps the shots the last run took, if the game, `data/` and `assets/` are the
+  same to the byte or the time of writing, and takes the others. One half written is taken again.
+- On Windows a game ends with the tool that started it, `flicker.py`'s too
+  (`built_game.ends_its_games`), and each line is printed as it is found.
 
 ## Consequences
 
