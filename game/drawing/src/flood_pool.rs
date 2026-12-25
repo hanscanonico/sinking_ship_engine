@@ -1,6 +1,7 @@
 //! One deck's shallow water, stepped with its momentum kept (Stelling & Duinmeijer 2003, ADR 0159).
 
 use crate::flood_plan::{Deck, GRID};
+use crate::flood_spray;
 use crate::maths::{smoothstep, GRAVITY_F64};
 
 pub(crate) const G: f32 = GRAVITY_F64 as f32;
@@ -45,6 +46,9 @@ const RUBS: [f32; 2] = [0.7, 1.9];
 const TORN_WHITE: f32 = 0.85;
 /// Per second: water is past what tears it in a fifth of one.
 const TEARS_AT: f32 = 14.0;
+/// How white a tumbling front leaves each column on behind it, and how fast, per second.
+const TRAILS: [f32; 6] = [0.85, 0.75, 0.62, 0.48, 0.34, 0.2];
+const TRAILS_AT: f32 = 14.0;
 /// m/s the mark water leaves on a wall sinks at; seconds a floor takes to dry.
 const MARK_SINKS: f32 = 0.006;
 /// Metres more up a wall that beaten water slaps: its crests stand 15 cm over its level alone.
@@ -480,6 +484,44 @@ impl Pool {
                 self.stir[c] = self.next_v[c];
             }
         }
+        self.trail(deck, dt);
+    }
+
+    /// A tumbling front sheds foam into the water behind it, thinner the longer ago it passed.
+    fn trail(&mut self, deck: &Deck, dt: f32) {
+        let (from, to) = self.window;
+        let mut shed = Vec::new();
+        for j in 0..deck.wide {
+            for i in from..to {
+                if self.h[deck.at(i, j)] < SEEN {
+                    continue;
+                }
+                let Some(tumbles) = flood_spray::front(deck, self, i, j) else {
+                    continue;
+                };
+                let (di, dj) = flood_spray::way(self.flow(deck, i, j)).1;
+                let sills = if dj == 0 { &self.east } else { &self.south };
+                let mut last = deck.at(i, j);
+                for (k, white) in (1..).zip(TRAILS) {
+                    let (i, j) = (
+                        i.wrapping_add_signed(-k * di),
+                        j.wrapping_add_signed(-k * dj),
+                    );
+                    if !(from..to).contains(&i) || j >= deck.wide {
+                        break;
+                    }
+                    let c = deck.at(i, j);
+                    if self.h[c] < SEEN || sills[c.min(last)] >= self.face(c) {
+                        break;
+                    }
+                    last = c;
+                    shed.push((c, white * tumbles));
+                }
+            }
+        }
+        for (c, white) in shed {
+            self.foam[c] += (white - self.foam[c]).max(0.0) * (dt * TRAILS_AT).min(1.0);
+        }
     }
 
     /// The four columns round a place `off` metres from a column's middle, and each one's share.
@@ -822,6 +864,35 @@ mod tests {
             assert!(pool.foam[c] > 0.35, "frame {frame}: foam {}", pool.foam[c]);
             assert!(pool.stir[c] > 0.35, "frame {frame}: stir {}", pool.stir[c]);
         }
+    }
+
+    #[test]
+    fn a_fast_front_trails_foam_thinner_the_further_behind_and_not_past_a_wall() {
+        let trailed = |speed: f32, wall: Option<usize>| -> Vec<f32> {
+            let (deck, mut pool) = flat(30, 3);
+            for j in 0..3 {
+                pool.h[deck.at(0, j)..deck.at(20, j)].fill(0.2);
+                pool.u[deck.at(0, j)..deck.at(20, j)].fill(speed);
+                if let Some(at) = wall {
+                    pool.east[deck.at(at, j)] = f32::INFINITY;
+                }
+            }
+            for _ in 0..30 {
+                pool.trail(&deck, 1.0 / 60.0);
+            }
+            (0..30).map(|i| pool.foam[deck.at(i, 1)]).collect()
+        };
+        let foam = trailed(1.5, None);
+        assert!(foam[18] > 0.7, "just behind it: {}", foam[18]);
+        // The last two wet columns are both its front.
+        let from = 18 - TRAILS.len();
+        let behind = &foam[from..18];
+        assert!(behind.is_sorted_by(|a, b| a < b), "{behind:?}");
+        assert!(foam[..from].iter().all(|&foam| foam == 0.0), "{foam:?}");
+        assert!(foam[20..].iter().all(|&foam| foam == 0.0), "none on dry");
+        assert!(trailed(0.4, None).iter().all(|&foam| foam == 0.0), "slow");
+        let walled = trailed(1.5, Some(16));
+        assert!(walled[17] > 0.0 && walled[16] == 0.0, "{walled:?}");
     }
 
     #[test]
