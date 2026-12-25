@@ -1,6 +1,6 @@
 # 0471 — Own hands climb over the edge
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); extended by 0545 (others see it too)
 
 Summary: A seat climbing out by no ladder has its own hands on the edge it climbs over (`arm_poses::mounting`): flat up her side while the edge is out of reach, then over it, palms down, till the eye has gone by; the edge is the top of her side where that stands over the deck (`HerSide::top`), the deck's or the ledge's own elsewhere; the sim unchanged
 

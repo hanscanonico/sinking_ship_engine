@@ -64,6 +64,79 @@ fn a_swimmer_pressing_at_any_ships_side_stays_out_of_it() {
     }
 }
 
+/// Taken hold of off either end or at its middle, then over what stands at the ladder's head.
+#[test]
+fn a_climber_goes_up_on_its_ladder_and_over_the_rail_at_its_head() {
+    let rules = matches::rules();
+    let (mut climbs, mut railed) = (0, 0);
+    for ship in SHIPS {
+        let layout = deck::layout(ship);
+        for ladder in &layout.ladders {
+            let normal = layout.ladder_outward(ladder) * -1.0;
+            let along = (ladder.to - ladder.from).normalized();
+            for off in [-0.55, 0.5, 1.55] {
+                let mut sim = sims::sim(1, Some(sims::calm()), Some(layout.clone()));
+                sims::swim(&mut sim, 0, Vec3::new(ladder.from.x, 0.0, 14.0), 0.0);
+                sim.state.seats[0].cold = 100.0;
+                let feet = sim.state.seats[0].pos;
+                let hangs = layout.ladder_at(ladder, sim.pose().water_height(feet));
+                let at = hangs[0] + (along * off) - (normal * (rules.body_radius + 0.02));
+                sim.state.seats[0].pos = Vec3::new(at.x, feet.y, at.y);
+                let what = format!("{ship}'s ladder at {:?}, from {off} along it", ladder.from);
+                let (mut last, mut crossed) = (sim.state.seats[0].pos, false);
+                let mut started = false;
+                for _ in 0..8 * Ticks::RATE {
+                    sims::step_frame(&mut sim, sims::frame(0, normal, 0, f64::NAN), 1);
+                    let seat = &sim.state.seats[0];
+                    if !seat.is_climbing() {
+                        if started {
+                            break;
+                        }
+                        last = seat.pos;
+                        continue;
+                    }
+                    started = true;
+                    let flat = Vec2::new(seat.pos.x, seat.pos.z);
+                    let moved = flat - Vec2::new(last.x, last.z);
+                    assert!(
+                        moved.dot(along).abs() < 0.17,
+                        "{what}: put across, {moved:?}"
+                    );
+                    let past = (flat - ladder.from).dot(normal);
+                    if past > 0.0 && !crossed {
+                        crossed = true;
+                        let inset = (flat - ladder.from).dot(along);
+                        let long = (ladder.to - ladder.from).length();
+                        assert!((0.3..=long - 0.3).contains(&inset), "{what}: {inset} on it");
+                        let deck = layout.platforms[ladder.platform as usize].height;
+                        let over = sim
+                            .surfaces
+                            .borrow()
+                            .stands_over(last, seat.climb_to, &rules);
+                        railed += i32::from(over > 0.0);
+                        let legs = seat.pos.y - deck - SimMath::max(over - 0.35, 0.0);
+                        assert!(
+                            legs > -0.3,
+                            "{what}: {legs} m into what stands {over} m there"
+                        );
+                    }
+                    last = seat.pos;
+                }
+                climbs += i32::from(crossed);
+                let seat = &sim.state.seats[0];
+                assert!(
+                    !started || seat.body == PlayerBody::Grounded,
+                    "{what}: not up"
+                );
+            }
+        }
+    }
+    assert!(
+        climbs > 20 && railed > 10,
+        "{climbs} climbs, {railed} over a rail"
+    );
+}
+
 /// A sea half a metre under each open deck's edge in turn, a swimmer as her side holds it there.
 #[test]
 fn who_her_side_holds_off_climbs_where_one_at_her_decks_edge_does() {

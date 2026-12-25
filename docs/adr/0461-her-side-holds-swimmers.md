@@ -1,6 +1,6 @@
 # 0461 — Her side holds swimmers
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); extended by 0545 (a climb rises over the rail)
 
 Summary: Her side as drawn, her sections' outline, is solid to a swimmer beside her (`HerSide`, `Surfaces::her_side`): one over no floor of hers is held a body's radius off it, eased out at 0.1 m a tick if in it, and let in over an open deck awash; a climb reaches over what her side stands out past a deck's edge, and the eye is held off her side as off her walls; ours only, the reference's rules keep theirs
 

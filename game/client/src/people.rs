@@ -370,6 +370,17 @@ pub struct Stand {
     pub own: bool,
     /// The lifebuoy it holds, in the world.
     pub ring: Option<HeldRing>,
+    pub climbs: Option<Climbs>,
+}
+
+/// What a climber goes up by and over.
+#[derive(Clone, Debug)]
+pub struct Climbs {
+    /// In the world.
+    hands: [Reach; 2],
+    /// The top of what it goes over, and its way over it, in its piece's space.
+    over: Vec3,
+    ahead: Vec3,
 }
 
 /// The whole ship's surfaces, on her decks' frame, under her pose.
@@ -575,6 +586,8 @@ pub struct Crowd {
     marks: Vec<Option<Marks>>,
     /// In the piece's space: how far a figure is moved from a wall an upright back still passes.
     backed: Vec<Vec3>,
+    /// The share of its hold a climber's hands have taken since it began.
+    climbing: Vec<f32>,
     /// In the piece's space: how far a back is held short of its bend by a wall (`hold_crown`).
     unbent: Vec<Vec3>,
     /// Over its feet, in the piece's space: each crown before it gives way to another's.
@@ -732,6 +745,7 @@ impl Crowd {
             beats,
             marks: vec![None; seats],
             backed: vec![Vec3::ZERO; seats],
+            climbing: vec![0.0; seats],
             unbent: vec![Vec3::ZERO; seats],
             crowns: vec![None; seats],
             trunks: vec![None; seats],
@@ -876,6 +890,11 @@ impl Crowd {
         self.standing.fill(false);
         for stand in stands {
             self.standing[stand.seat] = true;
+            let held = &mut self.climbing[stand.seat];
+            *held = match &stand.climbs {
+                Some(_) => (*held + (seconds / HOLD_TAKEN)).min(1.0),
+                None => 0.0,
+            };
         }
         for seat in 0..self.looks.len() {
             if !self.standing[seat] {
@@ -1087,6 +1106,32 @@ impl Crowd {
                     (figure, &self.bones[which]),
                     (transform, (Vec3::Y * HEAD, Quat::IDENTITY)),
                     &on_ring(ring),
+                    &[],
+                    &mut blended,
+                );
+            } else if let Some(climbs) = &stand.climbs {
+                let taken = self.climbing[seat];
+                plant_feet(
+                    &figure.skeleton,
+                    &self.bones[which],
+                    (on_her, climbs.ahead),
+                    (self.soles[which], |ankles: [Vec3; 2], _| {
+                        ankles.map(|ankle| climbs.lifted(ankle))
+                    }),
+                    |_| None,
+                    &mut blended,
+                    &mut globals,
+                );
+                let reaches = climbs.hands.clone().map(|reach| {
+                    vec![Reach {
+                        share: reach.share * taken,
+                        ..reach
+                    }]
+                });
+                grasp::bring(
+                    (figure, &self.bones[which]),
+                    (transform, (Vec3::Y * HEAD, Quat::IDENTITY)),
+                    &reaches,
                     &[],
                     &mut blended,
                 );
@@ -1571,6 +1616,11 @@ impl People {
         for (seat, ring) in &rings {
             for stand in stands.iter_mut().filter(|stand| stand.seat == *seat) {
                 stand.ring = Some(*ring);
+            }
+        }
+        if let Some(surfaces) = &self.surfaces {
+            for stand in &mut stands {
+                stand.climbs = climbs_by(now, surfaces, stand);
             }
         }
         let walls = self.surfaces.as_ref().map(|surfaces| Walls {
@@ -2152,6 +2202,89 @@ fn on_ring(ring: &HeldRing) -> [Vec<Reach>; 2] {
     })
 }
 
+/// Seconds in which a climber's hands go from its stroke to their first hold.
+const HOLD_TAKEN: f32 = 0.12;
+/// Metres a climber's hands are apart, and from its edge in to where it will stand: two radii.
+const HANDS_APART: f32 = 0.36;
+const EDGE_TO_STAND: f32 = 0.8;
+/// Metres over its eye a climber's hands take hold at most, and over its feet that they let go by.
+const TAKES_HOLD: f32 = 0.2;
+const LETS_GO: f32 = 0.2;
+
+/// In the world: a climber's hands on its ladder's rungs by turns, else on the edge it goes over.
+fn climbs_by(now: &Seen, surfaces: &Surfaces, stand: &Stand) -> Option<Climbs> {
+    use drawing::axes::{point, to_sim};
+    let shown = &now.seats[stand.seat];
+    if field(&stand.entry, "climb").as_i32() <= 0 || shown.piece != 0 || shown.up != 0 {
+        return None;
+    }
+    let to = field(&stand.entry, "climb_to").as_vec3();
+    let (deck, eye) = (to.y as f32, stand.feet.y + drawing::eye::EYE_HEIGHT);
+    let ladder = surfaces.ladder_to(to, &now.rules);
+    let ahead = ladder.map_or(stand.stands * Vec3::X, |ladder| {
+        let outward = surfaces.layout().ladder_outward(ladder);
+        point(sim::Vec3::new(-outward.x, 0.0, -outward.y))
+    });
+    let right = ahead.cross(Vec3::Y);
+    let edge = point(to) - (ahead * EDGE_TO_STAND);
+    let from = to_sim(edge - (ahead * 0.5));
+    let top = deck + surfaces.stands_over(from, to, &now.rules) as f32;
+    // Let go once the edge is behind it.
+    let short = (((edge - stand.feet).dot(ahead) + 0.35) / 0.3).clamp(0.0, 1.0);
+    let hands = [(-0.5, 0.0), (0.5, 1.0)].map(|(side, odd): (f32, f32)| {
+        let abreast = stand.feet + (right * side * HANDS_APART);
+        let over = abreast + (ahead * (edge - abreast).dot(ahead));
+        let y = top.min(eye + TAKES_HOLD);
+        let (mut at, mut flat) = (over.with_y(y), 1.0 - ((top - y) / 0.15).min(1.0));
+        if let Some(ladder) = ladder {
+            let y = eye + drawing::arm_poses::rung_held(deck - eye, odd).0;
+            let hangs = surfaces.layout().ladder_at(ladder, f64::from(y));
+            let near = sim::Vec2::new(f64::from(abreast.x), f64::from(abreast.z));
+            let on = sim::Geometry2D::get_closest_point_to_segment(near, hangs[0], hangs[1]);
+            let rung = point(sim::Vec3::new(on.x, f64::from(y), on.y))
+                - (ahead * drawing::ship_drawing::LADDER_THICKNESS);
+            // From the rungs to what stands at its head, one hand after the other.
+            let up = ((eye - top - (0.2 * odd)) / 0.25).clamp(0.0, 1.0);
+            (at, flat) = (rung.lerp(over.with_y(top), up), up);
+        }
+        // Up her side, then palm down over the edge.
+        let fingers = Vec3::Y.lerp(ahead, flat);
+        let palm = ahead.lerp(Vec3::NEG_Y, flat);
+        let turn = |way: Vec3| stand.piece.transform_vector3(way);
+        Reach {
+            to: Toward::Point(stand.piece.transform_point3(at)),
+            share: short * ((at.y - stand.feet.y - LETS_GO) / 0.2).clamp(0.0, 1.0),
+            ways: Some([turn(fingers), turn(palm)]),
+            shape: ladder.map(|_| "Hang".to_owned()),
+        }
+    });
+    Some(Climbs {
+        hands,
+        over: edge.with_y(top),
+        ahead,
+    })
+}
+
+/// Metres either side of an edge that a climber's feet are lifted over it, and the most they are.
+const LIFTS_BY: f32 = 0.45;
+const LIFTS_MOST: f32 = 0.6;
+const SOLE_OVER: f32 = 0.1;
+
+impl Climbs {
+    /// An ankle's place, its foot lifted over the edge as it goes by.
+    fn lifted(&self, ankle: Vec3) -> Vec3 {
+        let off = (ankle - self.over).dot(self.ahead).abs();
+        let need = self.over.y + SOLE_OVER - ankle.y;
+        if off >= LIFTS_BY || need <= 0.0 {
+            return ankle;
+        }
+        let near = ((LIFTS_BY - off) / (LIFTS_BY * 0.6)).min(1.0);
+        // Hung far under it, on the rungs still, a foot is not yet on its way over.
+        let far = ((LIFTS_MOST * 1.5 - need) / (LIFTS_MOST * 0.5)).clamp(0.0, 1.0);
+        ankle + (Vec3::Y * need.min(LIFTS_MOST) * near * far)
+    }
+}
+
 /// The wall, shut door or her side that a seat walks or swims at, on her first piece.
 fn walked_at(between: Between, surfaces: &Surfaces, seat: usize, is: &Snapshot) -> Option<Wall> {
     let Between { then, now, alpha } = between;
@@ -2331,6 +2464,7 @@ fn stands(
             swims: on_her && shown.body == PlayerBody::Swimming,
             own,
             ring: None,
+            climbs: None,
         });
     }
     (stands, heads)
@@ -3233,6 +3367,7 @@ pub(crate) mod tests {
                     swims: false,
                     own: false,
                     ring: None,
+                    climbs: None,
                 }
             })
             .collect()
@@ -3314,6 +3449,64 @@ pub(crate) mod tests {
         assert_eq!(met(-7.5, [127, 0], 0.0), None, "it walks off");
         assert_eq!(met(-7.5, [-90, 90], 2.0), None, "it goes along it");
         assert_eq!(met(-7.2, [-127, 0], 0.0), None, "it is not there yet");
+    }
+
+    /// Up the ferry's ladder at x -26.5, then over the railing at its head.
+    #[test]
+    fn a_climbers_hands_are_on_the_rungs_then_on_the_rail_its_feet_go_over() {
+        let sim = aboard("ferry");
+        let surfaces = sim.surfaces.borrow();
+        let figures: Vec<Figure> = filed_figures().iter().map(|(_, f)| f.clone()).collect();
+        let deck = 4.8;
+        let mut seat = PlayerState::new(0);
+        seat.body = PlayerBody::Swimming;
+        (seat.climb_left, seat.climb_to) = (20, sim::Vec3::new(-26.5, deck, 5.6));
+        let drawn = |feet: Vec3| {
+            let mut seen = view::tests::seen(0, 0, view::EYE_HEIGHT, view::EYE_HEIGHT);
+            seen.rules = Arc::clone(&sim.config.rules);
+            let mut crowd = Crowd::new(figures.clone(), 1, rules());
+            let mut stands = row(1, 0);
+            stands[0].entry = Arc::new(seat.to_dict());
+            stands[0].feet = feet;
+            stands[0].stands = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+            stands[0].climbs = climbs_by(&seen, &surfaces, &stands[0]);
+            for _ in 0..60 {
+                crowd.pose_on(&stands, &[], None, 1.0 / 60.0, None, None);
+            }
+            let (marks, at) = (crowd.marks[0].unwrap(), crowd.placed()[0].transform);
+            let world = |ends: [Vec3; 2]| ends.map(|end| at.transform_point3(end));
+            (
+                world(marks.hands),
+                world(marks.feet),
+                stands[0].climbs.clone(),
+            )
+        };
+        let rail = deck as f32 + sim.config.rules.railing_height as f32;
+        for at in 0..12 {
+            let feet = Vec3::new(-26.5, -1.0 + (0.31 * at as f32), 7.3);
+            let (hands, _, climbs) = drawn(feet);
+            for (hand, reach) in hands.iter().zip(&climbs.unwrap().hands) {
+                let Toward::Point(rung) = reach.to else {
+                    unreachable!()
+                };
+                let off = hand.distance(rung);
+                assert!(off < 0.14, "{at}: a hand {off} m off its rung at {rung}");
+            }
+        }
+        // As the body goes over the railing, 35 cm under its top as the sim has it.
+        let (_, feet, climbs) = drawn(Vec3::new(-26.5, rail - 0.35, 6.4));
+        assert!(
+            (climbs.unwrap().over.y - rail).abs() < 1e-4,
+            "it goes over it"
+        );
+        for foot in feet {
+            assert!(foot.y > rail, "a foot {} m under the rail", rail - foot.y);
+        }
+        let (hands, _, _) = drawn(Vec3::new(-26.5, rail - 0.9, 6.8));
+        for hand in hands {
+            let off = hand.y - rail;
+            assert!(off.abs() < 0.15, "a hand {off} m over it");
+        }
     }
 
     #[test]
@@ -4219,6 +4412,7 @@ pub(crate) mod tests {
                 swims: false,
                 own: false,
                 ring: None,
+                climbs: None,
             });
         }
         let frames = 240;

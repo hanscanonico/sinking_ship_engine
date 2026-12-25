@@ -457,8 +457,8 @@ fn a_ladder_climbs_out_of_reach_and_only_where_it_hangs() {
     let found = nearest_climb(&surfaces, aft, &pose, &rules, 0.0)
         .expect("the ladder is the nearest way out");
     assert!(
-        near(found.stand.x, ladder.from.x, 0.0001),
-        "its nearer, after end"
+        near(found.stand.x, ladder.from.x + rules.body_radius, 0.0001),
+        "a body's radius on from its nearer, after end"
     );
 }
 

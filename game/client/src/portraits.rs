@@ -41,6 +41,7 @@ impl Portraits {
                 swims: false,
                 own: false,
                 ring: None,
+                climbs: None,
             })
             .collect();
         self.people.show_standing(r, &stands, wet);

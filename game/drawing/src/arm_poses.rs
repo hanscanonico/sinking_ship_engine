@@ -240,6 +240,12 @@ pub(crate) fn climbing(top: f32, pitch: Vec2) -> ArmPose {
 
 /// A wrist's height over the eye and how closed its fist is; `odd` 1 for the hand on odd rungs.
 fn on_rungs(top: f32, odd: f32) -> (f32, f32) {
+    let (rung, fist) = rung_held(top, odd);
+    ((rung - UNDER_RUNG).max(LEFT_BEHIND), fist)
+}
+
+/// The height over the eye of the rung one hand is on or on its way to, and its fist.
+pub fn rung_held(top: f32, odd: f32) -> (f32, f32) {
     // Rungs from the deck's edge down, the edge being 0 and the last a hand can hold.
     let reach = (HOLDS_AT - top) / RUNG_SPACING;
     let turn = (reach - odd) * 0.5;
@@ -248,8 +254,7 @@ fn on_rungs(top: f32, odd: f32) -> (f32, f32) {
     let (from, to) = (held.min(0.0), (held + 2.0).min(0.0));
     let rung = from + ((to - from) * going * going * (3.0 - (2.0 * going)));
     let open = if to > from { (going * PI).sin() } else { 0.0 };
-    let wrist = top + (rung * RUNG_SPACING) - UNDER_RUNG;
-    (wrist.max(LEFT_BEHIND), 1.0 - (0.7 * open))
+    (top + (rung * RUNG_SPACING), 1.0 - (0.7 * open))
 }
 
 /// Metres over the eye hands lie flat under an edge out of reach, and over which they close.
