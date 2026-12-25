@@ -25661,7 +25661,7 @@
  "figures": {
   "broad": {
    "file": "figures/broad.glb",
-   "bytes": 32520684,
+   "bytes": 32561196,
    "source": "art/figures/broad/broad.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -25780,7 +25780,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 528651,
+   "triangles": 529803,
    "bbox": [
     [
      -0.8735,
@@ -26070,7 +26070,7 @@
      "node": "Greatcoat",
      "mesh": "Greatcoat",
      "parent": "Rig",
-     "triangles": 14395,
+     "triangles": 14971,
      "materials": [
       "Greatcoat.Coat",
       "Jacket.Trousers",
@@ -26094,7 +26094,7 @@
      "node": "GreatcoatBelted",
      "mesh": "GreatcoatBelted",
      "parent": "Rig",
-     "triangles": 16546,
+     "triangles": 17122,
      "materials": [
       "Greatcoat.Coat",
       "Jacket.Trousers",
@@ -28679,7 +28679,7 @@
   },
   "person": {
    "file": "figures/person.glb",
-   "bytes": 37489972,
+   "bytes": 37530480,
    "source": "art/figures/person/person.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -28799,7 +28799,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 586232,
+   "triangles": 587384,
    "bbox": [
     [
      -0.867,
@@ -29089,7 +29089,7 @@
      "node": "Greatcoat",
      "mesh": "Greatcoat",
      "parent": "Rig",
-     "triangles": 14398,
+     "triangles": 14974,
      "materials": [
       "Greatcoat.Coat",
       "Jacket.Trousers",
@@ -29113,7 +29113,7 @@
      "node": "GreatcoatBelted",
      "mesh": "GreatcoatBelted",
      "parent": "Rig",
-     "triangles": 16518,
+     "triangles": 17094,
      "materials": [
       "Greatcoat.Coat",
       "Jacket.Trousers",
@@ -31741,7 +31741,7 @@
   },
   "slight": {
    "file": "figures/slight.glb",
-   "bytes": 32424768,
+   "bytes": 32465280,
    "source": "art/figures/slight/slight.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -31860,7 +31860,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 530309,
+   "triangles": 531461,
    "bbox": [
     [
      -0.8693,
@@ -32150,7 +32150,7 @@
      "node": "Greatcoat",
      "mesh": "Greatcoat",
      "parent": "Rig",
-     "triangles": 14437,
+     "triangles": 15013,
      "materials": [
       "Greatcoat.Coat",
       "Jacket.Trousers",
@@ -32174,7 +32174,7 @@
      "node": "GreatcoatBelted",
      "mesh": "GreatcoatBelted",
      "parent": "Rig",
-     "triangles": 16526,
+     "triangles": 17102,
      "materials": [
       "Greatcoat.Coat",
       "Jacket.Trousers",
@@ -33849,7 +33849,7 @@
   },
   "stout": {
    "file": "figures/stout.glb",
-   "bytes": 32220880,
+   "bytes": 32261388,
    "source": "art/figures/stout/stout.blend (tools/figures/rework.py)",
    "nodes": [
     "index_02_l",
@@ -33968,7 +33968,7 @@
     "Tongue",
     "Rig"
    ],
-   "triangles": 519985,
+   "triangles": 521137,
    "bbox": [
     [
      -0.8319,
@@ -34258,7 +34258,7 @@
      "node": "Greatcoat",
      "mesh": "Greatcoat",
      "parent": "Rig",
-     "triangles": 14376,
+     "triangles": 14952,
      "materials": [
       "Greatcoat.Coat",
       "Jacket.Trousers",
@@ -34282,7 +34282,7 @@
      "node": "GreatcoatBelted",
      "mesh": "GreatcoatBelted",
      "parent": "Rig",
-     "triangles": 16437,
+     "triangles": 17013,
      "materials": [
       "Greatcoat.Coat",
       "Jacket.Trousers",

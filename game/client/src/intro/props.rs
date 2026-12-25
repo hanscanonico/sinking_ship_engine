@@ -1070,6 +1070,7 @@ mod tests {
                 at,
                 ..Palm::default()
             }),
+            arms: [[Vec3::Y; 3]; 2],
             breast: (Vec3::new(0.0, 1.3, 0.0), Quat::from_rotation_x(0.3)),
             head: Vec3::new(0.0, 1.55, 0.0),
             mouth: Vec3::new(0.0, 1.6, 0.1),

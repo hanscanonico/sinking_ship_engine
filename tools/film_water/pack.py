@@ -293,6 +293,12 @@ def frame_of(name, folder, index, faces_most):
         places = places + np.float32([0.0, LIFTS, 0.0])
         if "highest" in told:
             places[:, 1] = pressed_under(places[:, 1], told["highest"])
+        if "airs" in told:
+            gone = in_the_air(told, places, speeds, index / water["fps"])
+            flung = faces[(gone > 0.1)[faces].any(1)]
+            drops += shredded(told, (places, flung, normals / 127.0, speeds, gone), index, water)
+            shares[:, -1] = (shares[:, -1] * (1.0 - gone)).astype(shares.dtype)
+            faces = faces[(gone < 0.98)[faces].any(1)]
     if told.get("frays") and len(faces):
         faces = faces[eye.frames(places, 1.0)[faces].any(1)]
         skin = halved(places, faces, speeds, shares)
@@ -452,6 +458,37 @@ def shown(told, places, shares, faces, water):
     shows *= eased(aside, (0.5, SIDES))
     shares = np.concatenate([shares, (shows * 255.0)[:, None]], 1)
     return shares, faces[(shows > 0.02)[faces].any(1)]
+
+
+def in_the_air(told, places, speeds, second):
+    """Of each corner how far it is spray: thrown over `airs` metres its skin is rags, then nothing."""
+    low, high = told["airs"][:2]
+    # The rags go with the water they are of.
+    was = places - speeds * (0.6 * second)
+    torn = 1.5 * noise(was / 2.6, 31) + 0.8 * noise(was / 0.9, 47)
+    return eased(places[:, 1] + 0.30 * (high - low) * torn, (low, high))
+
+
+def shredded(told, skin, index, water):
+    """The drops that water is thrown so high is, in place of the skin it had."""
+    places, faces, normals, speeds, gone = skin
+    if len(faces) == 0:
+        return []
+    a_metre, most = told["airs"][2:]
+    a, b, c = (places[faces[:, k]] for k in range(3))
+    odds = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1) * gone[faces].mean(1)
+    rng = np.random.default_rng(1915 + index)
+    count = min(rng.poisson(a_metre * odds.sum()), most)
+    if count == 0:
+        return []
+    at, out, goes = picked(rng, faces, odds, count, places, normals, speeds)
+    grows = told.get("grows", 1.0)
+    # From all through it, and going its own way a little.
+    at = at - out * (0.16 * grows * rng.random((count, 1)))
+    goes = goes * (1.0 + 0.16 * rng.normal(0.0, 1.0, (count, 1)))
+    goes += rng.normal(0.0, 1.0, (count, 3)) * (0.25 + 0.65 * rng.random((count, 1))) * grows**0.5
+    size = grows * (0.005 + 0.021 * rng.random(count) ** 3)
+    return [told_of(rng, index, water, at, goes, size, np.ones(count))]
 
 
 def eased(value, span):

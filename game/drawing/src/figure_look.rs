@@ -95,8 +95,8 @@ const SLICK: &str = "HairSlick";
 const IN_LOCKS: [&str; 2] = [POMPADOUR, SLICK];
 const CAPPED_IN_LOCKS: &str = "HairSlickCapped";
 const CAPPED_LOCKS: &str = "HairSlickCappedLocks";
-/// A greatcoat's buttons and an officer's badge.
-const GILT: &str = "Gilt";
+/// A greatcoat's buttons, and an officer's badge and the rings round his sleeves.
+pub const GILT: &str = "Gilt";
 /// A dress bow, in a suit's tie's place; and its shirt with the collar torn off it.
 const SUIT_BOW: &str = "SuitBow";
 const SUIT_OPEN: &str = "SuitOpen";

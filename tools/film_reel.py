@@ -8,7 +8,7 @@ SHOTS = {
     shot["name"]: shot
     for shot in json.loads((ROOT / "assets/film/intro.json").read_text("utf8"))["shots"]
 }
-SHUTS = 9.9  # seconds into "gone" at which the sea closes over her
+SHUTS = 10.7  # seconds into "gone" at which the sea closes over her
 CLIMBS = 1.7  # seconds a rocket takes to burst, as the film draws it
 
 

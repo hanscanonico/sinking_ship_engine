@@ -707,17 +707,19 @@ def belts():
 
 
 def corridor():
+    """A bore comes down it after them, and over the lens: from then on it is heard from under it."""
     t = Track("corridor", 0.5)
-    comes = t.shot["torrents"][0]["from"]
-    nears = ((0, 420), (comes, 600), (2.6, 2200), (4.0, 11_000), (5, 14_000))
-    grows = ((0, -18), (comes, -12), (2.6, -5), (4.0, 3), (4.4, 4))
+    comes, strikes = t.shot["torrents"][0]["from"], t.shot["shakes"][1]["at"]
+    under = strikes + 0.22
+    nears = ((0, 420), (comes, 600), (2.2, 2200), (strikes, 12_000), (under, 900), (5, 600))
+    grows = ((0, -18), (comes, -12), (2.2, -5), (strikes, 3), (under, 1), (4.4, 0))
     t.bed(muffled(torrent(t.all, 3), *nears), *grows)
     t.bed(rumble(t.all, 160), *[(at, db - 4) for at, db in grows])
     # In it to the waist: each stride is pushed through it.
     rng = np.random.default_rng(4)
     for who, (pace, pan) in enumerate(((0.44, -0.25), (0.47, 0.25), (0.36, 0.45), (0.5, -0.1))):
         at = 0.05 + 0.11 * who
-        while at < 3.6 - 0.35 * who:
+        while at < 3.0 - 0.35 * who:
             wades = layered(
                 of_ours(f"brawl/stroke_{rng.integers(5)}", rng.uniform(0.75, 0.95), 0.7),
                 (0.05, of_ours(f"steps/wet_{rng.integers(5)}", rng.uniform(0.7, 0.85)) * 0.5),
@@ -726,21 +728,21 @@ def corridor():
             t.put(at, wet(wades, 0.5, -14, seed=who), db, pan)
             at += pace * rng.uniform(0.92, 1.08)
     splits = (
-        (0.9, -18, 0.5),
-        (1.55, -15, -0.6),
-        (2.2, -13, 0.5),
-        (2.75, -11, -0.5),
-        (3.3, -9, 0.6),
+        (0.6, -18, 0.5),
+        (1.15, -15, -0.6),
+        (1.8, -13, 0.5),
+        (2.4, -11, -0.5),
+        (2.9, -9, 0.6),
     )
     for i, (at, db, pan) in enumerate(splits):
         t.put(at, wet(crack(i % 4), 0.7, -10, seed=i), db, pan)
-    for i, (at, db, pan) in enumerate(((1.3, -17, 0.2), (2.0, -14, -0.3), (2.95, -11, 0.3))):
+    for i, (at, db, pan) in enumerate(((0.95, -17, 0.2), (1.6, -14, -0.3), (2.6, -11, 0.3))):
         t.put(at, wet(thud(i), 0.7, -10, seed=i), db, pan)
     for at, i, pitch, db, pan in (
         (comes + 0.05, 1, 1.05, -7, -0.25),
-        (1.6, 7, 0.95, -9, 0.3),
-        (2.15, 0, 1.12, -6, 0.1),
-        (2.9, 6, 1.0, -8, -0.3),
+        (1.3, 7, 0.95, -9, 0.3),
+        (2.05, 0, 1.12, -6, 0.1),
+        (2.7, 6, 1.0, -8, -0.3),
     ):
         t.put(at, wet(cry(i, pitch=pitch), 0.8, -8, dark=5000, seed=i), db, pan)
     falters(t, "corridor", -15)
@@ -749,11 +751,12 @@ def corridor():
         lamp = take(389793, (0.1, 0.72)[i % 2], 0.5, fall=0.2)
         t.put(at + 0.02, wet(lamp, 0.7, -10, seed=i), -13 + 3 * i, 0.05)
     # What it brings with it, on the walls.
-    for i, (at, db, pan) in enumerate(((2.35, -14, 0.4), (2.8, -12, -0.4), (3.15, -9, 0.3))):
+    for i, (at, db, pan) in enumerate(((1.9, -14, 0.4), (2.4, -12, -0.4), (2.9, -9, 0.3))):
         wood = struck(340583, i % 2, 0.7, pitch=0.62 + 0.08 * i, low=90, fall=0.3)
         t.put(at, wet(wood, 0.8, -9, seed=i + 3), db, pan)
-    t.put(t.long - 0.16, take(398039, 0.0, 1.2, pitch=0.6, fall=0.3), -3)
-    t.put(t.long - 0.10, take(398038, 0.0, 1.0, pitch=0.5, fall=0.3), -5)
+    t.put(strikes, take(398039, 0.0, 1.2, pitch=0.6, fall=0.3), -3)
+    t.put(strikes + 0.06, take(398038, 0.0, 1.0, pitch=0.5, fall=0.3), -5)
+    t.put(strikes, thump(38, 1.0, 1.4), -5)
     return t.done()
 
 
@@ -1257,14 +1260,15 @@ def crashes():
     falling += ((ends, -32),)
     t.bed(away(rends(t.all, 7), 45), *falling)
     weight = ((0, -13), (strikes - 1.2, -8), (strikes - 0.15, -4), (strikes + 0.05, 4), (dies, 0))
-    weight += ((ends - 1.2, -8), (ends, -7))
+    weight += ((ends - 0.8, 1), (ends, 3))
     t.bed(rumble(t.all), *weight)
-    sea = ((0, -16), (strikes - 1.0, -11), (strikes, 0), (strikes + 0.6, 4), (dies, 1))
-    sea += ((ends, -8),)
+    # The surge comes on till it has the lens.
+    sea = ((0, -16), (strikes - 1.0, -11), (strikes, 0), (strikes + 0.6, 4), (dies, 2))
+    sea += ((ends - 0.8, 3), (ends, 7), (ends + 0.35, -6), (ends + 0.8, -30))
     t.bed(torrent(t.all, 11), *sea)
     groans(t, -0.5, 5, -6, 0.0, pitch=0.5, metres=20, rings=3.5, back=-6)
-    # The sea heaves her up again: she is heard to take her own weight.
-    groans(t, ends - 1.9, 3, -9, 0.1, pitch=0.5, metres=20, rings=3.5, back=-6)
+    # She is heard to take her own weight.
+    groans(t, dies + 0.2, 3, -9, 0.1, pitch=0.5, metres=20, rings=3.5, back=-6)
     for at, name, first, long, pitch, db, pan in (
         (0.30, 353928, 0.33, 3.0, 0.50, -8, 0.2),
         (strikes - 1.9, 376799, 0.2, 2.4, 0.55, -6, -0.4),
@@ -1282,12 +1286,12 @@ def crashes():
     t.put(strikes, thump(28, 2.8, 1.6), -2)
     t.put(strikes + 0.55, thump(33, 1.8, 1.3), -7)
     # What went up comes down again, all about the lens.
-    rain = ((0, -80), (strikes + 0.7, -40), (dies, -13), (ends, -10), (ends + 0.8, -14))
+    rain = ((0, -80), (strikes + 0.5, -40), (dies, -12), (ends, -6), (ends + 0.8, -24))
     t.bed(spread(398077, t.all, low=250, high=6500), *rain)
     falters(t, "crashes", -17, high=3000, pan=0.0)
     fails = of_ours("ship/power_down", 0.62, high=2600)
     t.put(dies - 0.3, wet(fails, 4.0, -3, dark=1200, seed=8), -4, 0.0)
-    crying = ((0, -13), (strikes, -14), (dies, -14), (dies + 0.5, -4), (ends, -3))
+    crying = ((0, -10), (strikes - 0.4, -7), (strikes + 0.4, -14), (dies, -14), (ends, -12))
     people(t, 34, 19, *crying, high=2600, cries=-2)
     return t.done()
 
@@ -1354,12 +1358,12 @@ def rears():
 
 
 def gone():
-    """She hangs, gathers way and slides under; the sea SHUTS, and all her air comes up after her."""
+    """She hangs, gathers way and slides under; the sea SHUTS on her with hardly a sound."""
     t = Track("gone", 2.2)
-    hangs, runs_on = t.shot["pace"][1][0], t.shot["pace"][2][0]
+    hangs, runs_on = t.shot["pace"][1][0], next(at for at, pace in t.shot["pace"] if pace > 15)
     night(t, (0, -17), (runs_on, -16), (t.long, -12))
-    roars = [(0, -24), (hangs, -20), (runs_on, -7), (SHUTS - 0.9, -8)]
-    after = [(SHUTS, -3), (SHUTS + 0.7, -8), (SHUTS + 2.0, -9), (t.long, -19)]
+    roars = [(0, -24), (hangs, -20), (runs_on, -9), (SHUTS - 2.0, -7), (SHUTS - 0.6, -9)]
+    after = [(SHUTS, -9), (SHUTS + 0.7, -13), (SHUTS + 1.6, -18), (t.long, -26)]
     t.bed(muffled(torrent(t.all, 7), (0, 3200), (14, 1800)), *roars, *after, (t.all, -38))
     t.bed(rumble(t.all), *[(at, db - 1) for at, db in roars + after], (t.all, -40))
     # Those of them the sea has: some near the lens. Once she is gone there is nothing else.
@@ -1392,18 +1396,19 @@ def gone():
         groans(t, at, i, db, pan, pitch=pitch, rings=5.0, back=-4)
     drains = take(117295, 14.2, 5.0, pitch=0.62, low=35, high=1500, rise=1.4, fall=0.6)
     t.put(SHUTS - 5.2, wet(drains, 2.5, -8, dark=900, seed=4), -6, -0.05)
-    t.put(SHUTS, wet(take(83740, 2.25, 1.7, pitch=0.62, fall=0.9), 3.5, -4, dark=900, seed=5), -3)
-    slap = take(398038, 0.0, 1.0, pitch=0.35, high=2200)
-    t.put(SHUTS, wet(slap, 3.5, -4, dark=1500, seed=6), -4)
-    t.put(SHUTS, thump(35, 1.8, 1.4), -5)
-    closes = take(376799, 19.3, 2.4, pitch=0.6, low=60, high=2600, rise=0.2, fall=1.6)
-    t.put(SHUTS + 0.05, closes, -5)
-    # Her air: each burst of it heaves the sea up, and it falls back in rags.
+    shut = take(83740, 2.25, 1.7, pitch=0.55, fall=1.1)
+    t.put(SHUTS, wet(shut, 3.5, -4, dark=900, seed=5), -10)
+    t.put(SHUTS, thump(33, 2.2, 1.6), -9)
+    closes = take(376799, 19.3, 2.4, pitch=0.55, low=60, high=1800, rise=0.5, fall=1.7)
+    t.put(SHUTS - 0.1, closes, -10)
+    # Her air comes up after her, a breath of it and another.
     boils = runs(411761, t.all, at=1, apart=7, pitch=0.42, low=30, high=900)
-    comes = ((0, -80), (SHUTS + 0.1, -60), (SHUTS + 0.6, -6), (SHUTS + 2.2, -11))
-    t.bed(boils, *comes, (t.long, -20), (t.all, -45))
-    for at, first, pitch, db, pan in ((0.75, 19.3, 0.72, -8, 0.15), (1.5, 24.0, 0.66, -8, -0.12)):
-        t.put(SHUTS + at, thump(42, 0.9, 0.8), -11, pan)
+    comes = ((0, -80), (SHUTS + 0.1, -60), (SHUTS + 0.7, -14), (SHUTS + 1.6, -18))
+    t.bed(boils, *comes, (t.long, -24), (t.all, -45))
+    for at, first, pitch, db, pan in (
+        (0.75, 19.3, 0.66, -17, 0.15),
+        (1.75, 24.0, 0.6, -20, -0.12),
+    ):
         falls = take(376799, first, 1.9, pitch=pitch, low=70, high=2800, rise=0.12, fall=1.3)
         t.put(SHUTS + at, falls, db, pan)
     for at, i, pan in ((4.6, 1, 0.6), (8.6, 8, 0.5)):

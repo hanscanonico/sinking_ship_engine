@@ -50,6 +50,10 @@ OFF = 0.012
 CLEARS = 0.017
 WRIST = 0.672
 ELBOW = 0.429
+# Metres out along an arm: where a coat's turned-back cuff begins; and on it, from there, an officer's
+# three laces: how far the first lies, how far apart they are, how wide and how thick.
+CUFF = 0.603
+LACES, LACES_APART, LACE, THICK = 0.0138, 0.0131, 0.0064, 0.0007
 # Its lapels, seen from before: where a front folds back by the neck and at its foot, a hand past
 # the middle, and the lapel's own edge from there up to its point.
 FOLDS, FOOT = (0.060, 1.458), (-0.075, 1.200)
@@ -179,6 +183,65 @@ def ends(obj):
             side = "l" if vertex.co.x > 0.0 else "r"
             hand = 0.18 * smoothstep(WRIST - 0.05, WRIST, x)
             shared(obj, vertex, ("lowerarm_" + side, "hand_" + side), (1.0 - hand, hand))
+
+
+def laced(obj):
+    """An officer's rank round his cuffs; on a man with none, the coat's own dark binding.
+
+    The cuff is parted at each lace's edges and bends as it does there: laid over a cuff left whole,
+    a lace had the cloth come through it wherever the wrist was turned.
+    """
+    gilt = obj.data.materials.find("Gilt")
+    mesh = bmesh.new()
+    mesh.from_mesh(obj.data)
+    borne = mesh.verts.layers.deform.verify()
+    for side in (-1, 1):
+        for ring in range(3):
+            edges = []
+            for x in (CUFF + LACES + LACES_APART * ring, CUFF + LACES + LACES_APART * ring + LACE):
+                cuff = [
+                    face
+                    for face in mesh.faces
+                    if face.material_index == 0
+                    and min(vert.co.x * side for vert in face.verts) < x
+                    and max(vert.co.x * side for vert in face.verts) > x
+                    and min(vert.co.x * side for vert in face.verts) > CUFF - 0.0005
+                ]
+                parts = {part for face in cuff for part in (*face.verts, *face.edges, face)}
+                cut = bmesh.ops.bisect_plane(
+                    mesh,
+                    geom=list(parts),
+                    dist=1e-6,
+                    plane_co=(side * x, 0.0, 0.0),
+                    plane_no=(1.0, 0.0, 0.0),
+                )["geom_cut"]
+                edges.append([part for part in cut if isinstance(part, bmesh.types.BMVert)])
+            middle = sum((vert.co for vert in edges[0]), Vector()) / len(edges[0])
+
+            def round_it(vert, middle=middle):
+                return math.atan2(vert.co.y - middle.y, vert.co.z - middle.z)
+
+            near, far = (sorted(row, key=round_it) for row in edges)
+            rows = []
+            for share, rise in ((0.0, -0.0002), (0.06, THICK), (0.94, THICK), (1.0, -0.0002)):
+                row = []
+                for one, two in zip(near, far, strict=True):
+                    at = one.co.lerp(two.co, share)
+                    out = Vector((0.0, at.y - middle.y, at.z - middle.z)).normalized()
+                    vert = mesh.verts.new(at + out * rise)
+                    for group, weight in (one if share < 0.5 else two)[borne].items():
+                        vert[borne][group] = weight
+                    row.append(vert)
+                rows.append(row)
+            faces = rings_joined(mesh, rows, gilt)
+            faced(mesh, faces, Vector((side * CUFF, middle.y, middle.z)))
+            for face in faces:
+                face.smooth = True
+            for row in rows[1:3]:
+                for one, two in zip(row, row[1:] + row[:1]):
+                    mesh.edges.get((one, two)).smooth = False
+    mesh.to_mesh(obj.data)
+    mesh.free()
 
 
 # Metres along an arm from its wrist: from where a jacket's sleeve goes with the hand, to where by
@@ -524,7 +587,7 @@ class Coat:
         return self.rows[-1][(step if front else AROUND // 2 - step) % AROUND]
 
     def sleeves(self):
-        self.ends, self.cuff = {}, {}
+        self.ends = {}
         arm = SIDE - ARM
         for side in (-1, 1):
             edge = 2 * arm if side > 0 else 0
@@ -534,7 +597,7 @@ class Coat:
             loop += [self.back_rows[rise][edge] for rise in range(1, RISES)]
             count = len(loop)
             # Rows a thumb apart where it bends: a hand apart, an elbow is a corner.
-            along = [0.212, 0.25, 0.29, *np.arange(0.32, 0.55, 0.0125), 0.575, 0.60, 0.603, WRIST]
+            along = [0.212, 0.25, 0.29, *np.arange(0.32, 0.55, 0.0125), 0.575, 0.60, CUFF, WRIST]
             foot = Vector((0.0, -0.022, 1.402))
             far = np.zeros((len(along), count))
             for row, x in enumerate(along):
@@ -587,8 +650,6 @@ class Coat:
                     ]
                 )
             self.ends[side] = rings[-1]
-            # Between the turned-back cuff's two ends, for its braid.
-            self.cuff[side] = (rings[-4], rings[-3])
             sheet(
                 self.mesh,
                 self.layer,
@@ -656,29 +717,6 @@ class Coat:
                 back = Vector((side * past, *middle.yz)) - face.calc_center_median()
                 if face.normal.dot(Vector((side * 0.2, back.y, back.z))) < 0.0:
                     face.normal_flip()
-
-    def braid(self, slot):
-        """An officer's rank round his cuffs; on a man with none, the coat's own dark binding."""
-        for side in (-1, 1):
-            low, high = ([vert.co.copy() for vert in ring] for ring in self.cuff[side])
-            middle = sum(high, Vector()) / len(high)
-            for ring in range(3):
-                rows = []
-                for share, rise in (
-                    (0.0, -0.0004),
-                    (0.008, 0.0013),
-                    (0.085, 0.0013),
-                    (0.093, -0.0004),
-                ):
-                    on = 0.20 + 0.19 * ring + share
-                    row = []
-                    for one, two in zip(low, high):
-                        at = one.lerp(two, on)
-                        away = Vector((0.0, at.y - middle.y, at.z - middle.z)).normalized()
-                        row.append(self.mesh.verts.new(at + away * rise))
-                    rows.append(row)
-                faces = rings_joined(self.mesh, rows, slot)
-                faced(self.mesh, faces, Vector((rows[0][0].co.x, middle.y, middle.z)))
 
     def cleared(self):
         """Its shoulders kept off the body in it, whose own skin comes through where an arm is up."""
@@ -968,7 +1006,6 @@ def greatcoat(rig, lapels=True):
     coat.pockets()
     coat.collar()
     coat.buttons(2, lapels)
-    coat.braid(2)
     coat.cuffs(3)
     trousers(coat.mesh, coat.layer, 1)
     crisp(coat.mesh, 58.0)
@@ -978,6 +1015,7 @@ def greatcoat(rig, lapels=True):
     hang(obj)
     elbows("Greatcoat")
     ends(obj)
+    laced(obj)
     for vertex in obj.data.vertices:
         if abs(vertex.co.x) < 0.13:
             turns_with_neck(obj, vertex, smoothstep(1.445, 1.480, vertex.co.z))

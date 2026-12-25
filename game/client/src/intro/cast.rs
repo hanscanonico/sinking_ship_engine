@@ -315,6 +315,9 @@ pub struct Grasp {
     /// The clip whose fingers it has.
     #[serde(default)]
     pub shape: Option<String>,
+    /// The way its elbow is out, to its own left, up and ahead; none the one its clip has.
+    #[serde(default)]
+    pub elbow: Option<[f32; 3]>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -336,6 +339,14 @@ pub enum Hold {
     Hand {
         extra: usize,
         hand: Side,
+        #[serde(default)]
+        off: [f32; 3],
+    },
+    /// So far along that arm, 1 at its elbow and 2 at its wrist; `off` by its axes as it hangs.
+    Arm {
+        extra: usize,
+        arm: Side,
+        along: f32,
         #[serde(default)]
         off: [f32; 3],
     },
@@ -375,6 +386,17 @@ impl Grasp {
                     side: hand as usize,
                     off: off.into(),
                 },
+                Some(Hold::Arm {
+                    extra,
+                    arm,
+                    along,
+                    off,
+                }) => Toward::Arm {
+                    of: extra,
+                    side: arm as usize,
+                    along,
+                    off: off.into(),
+                },
                 Some(Hold::Breast { extra, breast }) => Toward::Breast {
                     of: extra,
                     off: breast.into(),
@@ -387,6 +409,7 @@ impl Grasp {
             share: taken(seconds - self.from, self.over),
             ways,
             shape: self.shape.clone(),
+            elbow: self.elbow.map(Vec3::from),
         }
     }
 }

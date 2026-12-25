@@ -2052,6 +2052,7 @@ fn on_ring(ring: &HeldRing) -> [Vec<Reach>; 2] {
             share: 1.0,
             ways: Some([ahead - (out * 0.3), -out]),
             shape: Some("Hang".into()),
+            elbow: None,
         }]
     })
 }

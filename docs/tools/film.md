@@ -74,14 +74,31 @@ know leaves the game without its film (`WARN no intro: …`), so run
   to a side of the head, and swing the arm across the picture to end on it. `ways` with no `on` turns a hand
   where its clip has it, told in its own breast's space, and with neither it lets go (ADR 0479). A clip of
   `film_acts.py` is played `once`; `shivers` is 0 to 1; `holds` hands a thing over by `during`, and with
-  `drops`, the floor's height, lets it fall there when that ends. A bow held `to` the `bridge` lies on the
+  `drops`, the floor's height, lets it fall there when that ends; with `over` it glides in so many seconds from the hand
+  that held it till that very moment. A bow held `to` the `bridge` lies on the
   strings of the fiddle that extra has at the `chin`.
+- A grasp may also hold an arm, `on: {"extra": n, "arm": "left", "along": 0.7, "off": [left, up, ahead]}`: 1 is its
+  elbow, 2 its wrist. `elbow: [left, up, ahead]` is the way the holder's own is out; an arm raised past 50 degrees lifts
+  its shoulder by itself.
+- The studio's log prints every head and hand of a frame: a hand that is not where it was told is out of reach. A lifebelt
+  stands 0.29 m before a man's breast (0.31 a stout one's), 0.25 before a woman's, a bare coat 0.22: told nearer, a hand
+  is sunk in it, and a pointing or pleading one is a stump.
+- A stick lies aslant in a hand, 22 degrees nearer the wrist by the little finger, its middle 0.085 m from the wrist.
+  `cargo run -p drawing --example after_rail` prints where her rail at the stern goes, for the hands on it.
 - A prop is `worked` by `[[second, [x, y, z]], …]`, the degrees it has then been turned about its own axes, and a hand
   takes hold `on: {"prop": n, "at": [x, y, z]}`, a point of that prop's own space, and goes with it (ADR 0526).
+- What is spread into a shot by `**` takes the place of the lists told before it: a shot with boats hands its own `props`
+  and `lamps` on to them. Hers at the break were lost so for ten rounds, and she broke in the dark.
 - `gape` bends her at a `hinge`: `by` is `[second, stern's degrees fallen, bow's degrees down]`, and `swings`
   `[second, degrees]` her stern gone round about the upright there (ADR 0524). The water about her is simulated again
   after a change of it, on a new `paths.json`.
+- `deadwood` shuts her middle screw's aperture in a shot of her stern from far: the sky through it is a white patch.
 - `lies: [from, over]` has an extra that falls on her deck go over from the world's upright to hers.
+- `regards` is told by when it begins and `over` how long: a head goes by the angle it has to turn, its eyes first, so two
+  that hear one thing are told apart by a third of a second or they turn as one.
+- Gaits have paces of their own, m/s: Walk and Formal 0.8, Wade 0.6, Flee 0.9, Run 2.3, Sprint 3.0. Told to go faster than
+  one and a half times that, legs are a film run fast; `cargo test -p last_one_dry --lib -- --ignored too_fast` lists who
+  goes faster, and whose head or hand jumps: a still hides both.
 - A gait lies over the clips an extra `plays` and goes over 0.35 s to what lies beneath as it ends: an act after a run
   begins, with no `over`, a third of a second before the run does end, or they stand up straight between (ADR 0512).
 - An extra's walk that begins as its last one ends goes on from it without a stop; up a stair give it
@@ -93,8 +110,9 @@ know leaves the game without its film (`WARN no intro: …`), so run
 - A boat with `afloat` (metres across it) lies on every wave the sea is drawn with and leans as that does
   (ADR 0437), and keeps to the sea's own space in a shot told `on: her` (ADR 0513): for a small thing give it `rocks: [0, degrees]` too, or it heaves as a lifeboat does. What an
   oar is held `to` is `{"hung": [x, y, z]}`, a point of the boat it rides.
-- `shutter` in a look is how short a frame is, in parts of a second: 96 unless told; 250 to 300 where water is
-  flung hard, or its drops are drawn out to fur.
+- `shutter` in a look is how short a frame is, in parts of a second: 96 unless told; 250 to 300 where drops are flung
+  across the lens, or they are drawn out to fur; about 50 where a body of white water comes at it, whose foam is a
+  mottled wall at 250 and streaks along its way at 50.
 - `shadows` in a look is how many texels a side a lamp's shadow face has: 256 unless told, 512 for at most ten lamps
   that cast, 1024 for two. Over 256 the shadow's edge is as soft as the lamp's `globe` is wide (ADR 0481).
 - `silt` 0 to 1 in a look: flakes, and a glow about the lamp, for an eye in her water (ADR 0439).
@@ -128,7 +146,12 @@ a hall still filling). White that reads as cotton far off is its froth and clots
 `froths_wide`, no `clots`, more `sprays` (ADR 0505). `spits` keeps a burst's first jets drops, `laced` gives all
 of a flood foam from a second on (ADR 0512). `parts` in the reel, 0 to 1, has that foam gather and part, and a water
 whose extras are `waded` breaks white on them (ADR 0525). A sea seen from far has `froths_least`, metres, for how small
-its thrown lumps may be (ADR 0523). Keep the lens low over a simulated sea: from above its foam is
+its thrown lumps may be (ADR 0523). A `wells`' burst is a smooth dome unless `ragged` (its share that holds still between
+its jets, how close those are, what they throw aside), and `sheds` can wait for its `since`. What a hull throws up as it slams down is `slams` (near
+which heights, from which of her speeds, how many `times` hers it is thrown), and `airs` has what flies over a height be drops
+and no skin, or a splash is driftwood. Her path is told in the shot's own seconds: for a water that begins before its
+shot, film the shot with that much more before it, `after` and all, and record that. Keep the lens low over a simulated
+sea, and 30 m or more off a large one, whose foam is speckled nearer: from above its foam is
 crumpled paper; and indoors at the water's own height, so that the room is seen against the wave. A game that is filming takes a packed water up as soon as
 it is written: do not pack while it does.
 
@@ -139,6 +162,9 @@ it is written: do not pack while it does.
   tools/export_assets.py` (ADR 0400, 0431), then `python tools/figures/film_teeth.py TEETH.png TONGUE.png`,
   MakeHuman's own two pictures, for the dark of their mouths.
   An `aim` is told in the room's axes: a collarbone gives 42 degrees on its chest at the most, whatever it is told.
+- Whoever's hair is grown again has the ways of the face laid again after it (`film_faces.move_faces`), or their brows
+  stay behind their brow. A lead's own face is `film_faces.SCULPTS`, of MakeHuman's modelling targets, worn by
+  `sculpted`: the seven bases are strangers' faces, and no mix of `features` makes a leading man of one.
 - The folds of their clothes are one picture, draped by `tools/figures/film_folds.py`, a piece at a time
   (two minutes each, its docstring says how; ADR 0473); collars, shirt fronts, ties and waistcoats are laid on each man by `film_wear.py`
   (`starched`, `armpits`), which leave alone what they have done: to lay it otherwise, begin from the `.blend` before.

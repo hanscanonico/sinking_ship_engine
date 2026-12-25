@@ -2,7 +2,7 @@
 
 use crate::grasp::{self, Palm, Reach};
 use crate::people::{self, Bones};
-use drawing::figure_look::{is_built, FigureLook};
+use drawing::figure_look::{is_built, FigureLook, GILT};
 use drawing::figure_sway::Bend;
 use drawing::grand_stair::Grand;
 use drawing::people_fx;
@@ -92,6 +92,8 @@ const EYES_UP: f32 = 0.314;
 const SMALL: f32 = 5.0;
 /// Metres from the head's joint to between its eyes.
 const EYES: Vec3 = Vec3::new(0.0, 0.085, 0.095);
+/// Metres from its middle past which a coat, its arms held out, is all sleeve.
+const SLEEVES: f32 = 0.35;
 
 struct Hired {
     look: FigureLook,
@@ -120,10 +122,29 @@ struct Stood {
     wet: Wet,
 }
 
+/// A part's faces but for an officer's rings, where the man who wears it is none.
+fn without_rank(figure: &Figure, part: &FigurePart, look: &FigureLook) -> Option<Vec<u32>> {
+    let is_ranked = look.costume.is_none_or(|costume| costume.gilt);
+    let made_of = &figure.materials[part.material?].name;
+    if is_ranked || made_of != GILT {
+        return None;
+    }
+    let on_sleeve = |at: &u32| part.vertices[*at as usize].base.pos[0].abs() > SLEEVES;
+    let faces = part.indices.as_chunks::<3>().0.iter();
+    let left: Vec<u32> = faces
+        .filter(|face| !face.iter().any(on_sleeve))
+        .flatten()
+        .copied()
+        .collect();
+    (left.len() < part.indices.len()).then_some(left)
+}
+
 /// Where one holds a thing, in the world: its palms, left then right, and its head's joint.
 #[derive(Clone, Copy, Debug)]
 pub struct Grip {
     pub palms: [Palm; 2],
+    /// Left, then right, each its shoulder, elbow and wrist.
+    pub arms: [[Vec3; 3]; 2],
     /// Its joint, and its turn from one that stands: left +X, up +Y, ahead +Z.
     pub breast: (Vec3, Quat),
     pub head: Vec3,
@@ -163,11 +184,13 @@ impl Extras {
             for &part in &near {
                 let of = &figure.parts[part];
                 let still = people::faced(of, &look);
-                if still.is_none() && of.morphs.iter().all(|way| is_built(&way.name)) {
+                let left = without_rank(figure, of, &look);
+                let as_made = of.morphs.iter().all(|way| is_built(&way.name));
+                if still.is_none() && left.is_none() && as_made {
                     continue;
                 }
                 let still = still.unwrap_or_else(|| of.vertices.clone());
-                let mesh = r.add_skinned_mesh(&still, &of.indices);
+                let mesh = r.add_skinned_mesh(&still, left.as_ref().unwrap_or(&of.indices));
                 meshes[part] = mesh;
                 masks.push(Mask {
                     part,
@@ -291,6 +314,7 @@ struct Posed {
     head: (Vec3, Quat),
     breast: (Vec3, Quat),
     palms: [Palm; 2],
+    arms: [[Vec3; 3]; 2],
     /// What its eyes make up of the look.
     looks: [(&'static str, f32); 4],
 }
@@ -306,6 +330,7 @@ impl Posed {
                 at: at(palm.at),
                 turn: body * palm.turn,
             }),
+            arms: self.arms.map(|arm| arm.map(at)),
             breast: (at(self.breast.0), body * self.breast.1),
             head: at(self.head.0),
             mouth: at(mouth),
@@ -449,6 +474,7 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
             .breast(&globals)
             .unwrap_or((Vec3::Y * 1.3, Quat::IDENTITY)),
         palms: grasp::palms(bones, &globals),
+        arms: grasp::arms(bones, &globals),
         looks,
     }
 }
@@ -563,6 +589,20 @@ mod tests {
         assert!((turn * Vec3::Y).distance(up) < 1e-5);
         assert!((turn * Vec3::Z).dot(ahead.normalize()) > 0.95);
         assert!((turn * Vec3::Z).dot(up).abs() < 1e-5);
+    }
+
+    #[test]
+    fn only_an_officer_has_rings_round_his_sleeves() {
+        let reel = Reel::load().expect("the reel");
+        let figures = people::readied_figures();
+        let loses = |who: &str| {
+            let look = reel.people[who].look();
+            let figure = &figures[look.figure.min(figures.len() - 1)];
+            let mut parts = figure.parts.iter();
+            parts.any(|part| without_rank(figure, part, &look).is_some())
+        };
+        assert!(loses("fleet"), "a lookout keeps an officer's rings");
+        assert!(!loses("murdoch"), "an officer loses his");
     }
 
     #[test]

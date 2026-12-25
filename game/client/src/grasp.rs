@@ -9,6 +9,10 @@ use shoal_asset::figure::{Figure, Trs};
 const PALM: f32 = 0.085;
 /// Of a hand's turn about its forearm, what the forearm takes.
 const TWISTS: f32 = 0.5;
+/// Degrees an arm is raised from hanging, from where its shoulder goes up with it to where no more.
+const RISES: [f32; 2] = [50.0, 170.0];
+/// Degrees its collarbone then stands over level.
+const RISE: f32 = 32.0;
 
 /// The middle of a palm, and its turn from one held up: fingers along +Y, looking to +Z.
 #[derive(Clone, Copy, Debug, Default)]
@@ -26,6 +30,8 @@ pub struct Reach {
     pub ways: Option<[Vec3; 2]>,
     /// The clip whose fingers it has.
     pub shape: Option<String>,
+    /// The way its elbow is out: to its left, up and ahead as its breast is turned; none its clip's.
+    pub elbow: Option<Vec3>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -36,6 +42,13 @@ pub enum Toward {
     Point(Vec3),
     /// Of one stood before it: metres toward that thumb, along the fingers and out of the palm.
     Hand { of: usize, side: usize, off: Vec3 },
+    /// Of that one's arm, 1 from its shoulder to its elbow and 2 to its wrist; `off` as it hangs.
+    Arm {
+        of: usize,
+        side: usize,
+        along: f32,
+        off: Vec3,
+    },
     /// Metres to that one's left, up and ahead of its breast's joint; of its own with none named.
     Breast { of: Option<usize>, off: Vec3 },
     /// The same of a mouth, as that head is held.
@@ -68,6 +81,22 @@ impl Toward {
                 let thumb = if side == 0 { -off.x } else { off.x };
                 (at + turn * off.with_x(thumb), turn)
             }
+            Toward::Arm {
+                of,
+                side,
+                along,
+                off,
+            } => {
+                let held = stood.get(of)?;
+                let [shoulder, elbow, wrist] = held.arms[side];
+                let (from, to, share) = if along < 1.0 {
+                    (shoulder, elbow, along)
+                } else {
+                    (elbow, wrist, along - 1.0)
+                };
+                let turn = hung(to - from, held.breast.1 * Vec3::X);
+                (from.lerp(to, share) + turn * off, turn)
+            }
             Toward::Breast { of, off } => {
                 let (at, turn) = match of {
                     Some(of) => stood.get(of)?.breast,
@@ -83,6 +112,23 @@ fn facing(fingers: Vec3, palm: Vec3) -> Quat {
     let fingers = fingers.normalize_or(Vec3::Y);
     let palm = (palm - fingers * palm.dot(fingers)).normalize_or(fingers.any_orthonormal_vector());
     Quat::from_mat3(&Mat3::from_cols(fingers.cross(palm), fingers, palm))
+}
+
+/// The turn of an arm from one that hangs, its left that of the breast it is on.
+fn hung(down: Vec3, left: Vec3) -> Quat {
+    let up = (-down).normalize_or(Vec3::Y);
+    let left = (left - up * left.dot(up)).normalize_or(up.any_orthonormal_vector());
+    Quat::from_mat3(&Mat3::from_cols(left, up, left.cross(up)))
+}
+
+/// Left, then right, each its shoulder, elbow and wrist, in the figure's own space.
+pub fn arms(bones: &Bones, globals: &[Mat4]) -> [[Vec3; 3]; 2] {
+    [0, 1].map(|side| {
+        let nodes = bones.arm(side);
+        nodes.map_or([Vec3::ZERO; 3], |arm| {
+            arm.map(|node| globals[node].w_axis.truncate())
+        })
+    })
 }
 
 /// Left, then right, in the figure's own space.
@@ -127,11 +173,16 @@ pub fn bring(
             turn: body * own.turn,
         };
         let at = |node: usize| globals[node].w_axis.truncate();
-        let (shoulder, elbow, wrist) = (at(upper), at(fore), at(hand));
-        let hangs = transform.transform_point3(shoulder);
+        let limb = [at(upper), at(fore), at(hand)];
+        let [shoulder, elbow, wrist] = limb;
+        let collar = skeleton.parents[upper].unwrap_or(upper);
+        let root = at(collar);
+        let rises = |to: Vec3| risen([root, shoulder], leant * Vec3::Y, to);
         let far = shoulder.distance(elbow) + elbow.distance(wrist) + PALM;
         let far = far * transform.x_axis.length();
         let mut goal = held;
+        let own_bend = (elbow - shoulder).normalize_or_zero();
+        let (mut bend, mut holds) = (own_bend, 0.0f32);
         for reach in &reaches[side] {
             let own = Own {
                 palm: held,
@@ -145,22 +196,47 @@ pub fn bring(
                 facing(there * fingers, there * palm)
             });
             // No farther than its arm goes, or let go of what is gone it comes back all at once.
+            let lifted = rises(back.transform_point3(at));
+            let hangs = transform.transform_point3(root + lifted * (shoulder - root));
             let at = hangs + (at - hangs).clamp_length_max(far);
             goal.at = goal.at.lerp(at, reach.share);
             goal.turn = goal.turn.slerp(turn, reach.share);
+            let out = reach.elbow.map_or(own_bend, |way| leant * way);
+            bend = bend.lerp(out.normalize_or(own_bend), reach.share);
+            let is_held = !matches!(reach.to, Toward::Own);
+            holds += (f32::from(is_held) - holds) * reach.share;
         }
         let turn = body.inverse() * goal.turn;
         let wrist_to = back.transform_point3(goal.at) - turn * Vec3::Y * PALM;
-        let (first, second) = drawing::arm_reach::reach(shoulder, elbow, wrist, wrist_to, elbow);
+        let lifted = Quat::IDENTITY.slerp(rises(wrist_to), holds);
+        people::turn_at(skeleton, pose, collar, lifted);
+        let [shoulder, elbow, wrist] = limb.map(|at| root + lifted * (at - root));
+        let bends = shoulder + bend;
+        let (first, second) = drawing::arm_reach::reach(shoulder, elbow, wrist, wrist_to, bends);
         people::turn_at(skeleton, pose, upper, first);
         people::turn_at(skeleton, pose, fore, second);
-        let moved = second * first;
-        let left = turn * own.turn.inverse() * moved.inverse();
-        let rolled = Quat::IDENTITY.slerp(about(left, moved * (wrist - elbow)), TWISTS);
+        let forearm = second * first * (wrist - elbow);
+        let left = turn * own.turn.inverse() * (second * first * lifted).inverse();
+        let rolled = Quat::IDENTITY.slerp(about(left, forearm), TWISTS);
         people::turn_at(skeleton, pose, fore, rolled);
         people::turn_at(skeleton, pose, hand, left * rolled.inverse());
         close((figure, bones), side, &reaches[side], pose);
     }
+}
+
+/// A collarbone's turn about its root as its arm is raised to there, over what its clip gave it.
+fn risen([root, shoulder]: [Vec3; 2], up: Vec3, to: Vec3) -> Quat {
+    let (out, arm) = (shoulder - root, to - shoulder);
+    if out.length_squared() < 1e-6 || arm.length_squared() < 1e-6 {
+        return Quat::IDENTITY;
+    }
+    let [from, whole] = RISES;
+    let raised = arm.angle_between(-up).to_degrees();
+    let share = ((raised - from) / (whole - from)).clamp(0.0, 1.0);
+    let wanted = RISE * share * share * (3.0 - 2.0 * share);
+    let stands = 90.0 - out.angle_between(up).to_degrees();
+    let by = (wanted - stands.max(0.0)).max(0.0);
+    Quat::from_axis_angle(out.cross(up).normalize_or(Vec3::Z), by.to_radians())
 }
 
 /// What a turn has of one about an axis, the short way.
@@ -212,6 +288,54 @@ mod tests {
             share,
             ways: Some([Vec3::NEG_Y, Vec3::NEG_Z]),
             shape: Some("Hang".into()),
+            elbow: None,
+        }
+    }
+
+    /// Where its left shoulder, elbow and palm come to, one hand brought there.
+    fn brought(figure: &Figure, to: Vec3, elbow: Option<Vec3>) -> [Vec3; 3] {
+        let bones = Bones::of(&figure.skeleton);
+        let mut pose = figure.skeleton.rest.clone();
+        let brings = Reach {
+            elbow,
+            ..reach(Toward::Point(to), 1.0)
+        };
+        let told = (Mat4::IDENTITY, (Vec3::Y * 1.55, Quat::IDENTITY));
+        bring(
+            (figure, &bones),
+            told,
+            &[vec![brings], vec![]],
+            &[],
+            &mut pose,
+        );
+        let mut globals = Vec::new();
+        people::globals_into(&figure.skeleton, &pose, &mut globals);
+        let [upper, fore, _] = bones.arm(0).expect("an arm");
+        let at = |node: usize| globals[node].w_axis.truncate();
+        let palm = stood(figure, &pose, Mat4::IDENTITY)[0].at;
+        [at(upper), at(fore), palm]
+    }
+
+    #[test]
+    fn an_elbow_goes_out_the_way_it_is_told_and_the_palm_stays() {
+        for figure in people::readied_figures().iter() {
+            let by_mouth = Vec3::new(0.06, 1.55, 0.18);
+            let out = |elbow| brought(figure, by_mouth, elbow);
+            let [[_, side, held], [_, down, still]] =
+                [Vec3::X, Vec3::NEG_Y].map(|way| out(Some(way)));
+            assert!(held.distance(by_mouth) < 2e-3 && still.distance(by_mouth) < 2e-3);
+            assert!(side.x > down.x + 0.08 && side.y > down.y + 0.08);
+        }
+    }
+
+    #[test]
+    fn a_shoulder_goes_up_with_an_arm_that_is_raised() {
+        for figure in people::readied_figures().iter() {
+            let shoulder = |to| brought(figure, to, None)[0];
+            let low = shoulder(Vec3::new(0.25, 1.0, 0.15));
+            let high = shoulder(Vec3::new(0.20, 2.2, 0.0));
+            assert!(high.y > low.y + 0.03, "{high} over {low}");
+            assert!((high.y - low.y) < 0.12, "{high} over {low}");
         }
     }
 
@@ -326,6 +450,10 @@ mod tests {
                 at: Vec3::ZERO,
                 turn,
             }; 2],
+            arms: [
+                [Vec3::Y, Vec3::Y * 0.7, Vec3::new(0.0, 0.7, 0.3)],
+                [Vec3::Y, Vec3::new(0.0, 1.0, 0.3), Vec3::new(0.0, 1.0, 0.6)],
+            ],
             breast: (Vec3::Y, turn),
             head: Vec3::Y,
             mouth: Vec3::Y * 2.0,
@@ -344,6 +472,21 @@ mod tests {
         let place = |to: Toward| to.place(own, &[grip]);
         let at = |side| place(Toward::Hand { of: 0, side, off }).expect("stood").0;
         assert!(at(1).distance(off) < 1e-6 && at(0).distance(off.with_x(-0.02)) < 1e-6);
+        let on_arm = |side, along| {
+            let held = Toward::Arm {
+                of: 0,
+                side,
+                along,
+                off,
+            };
+            place(held).expect("stood").0
+        };
+        assert!(on_arm(0, 0.5).distance(Vec3::Y * 0.85 + off) < 1e-6);
+        // Held out ahead, what was before it as it hung is over it.
+        let turned = Vec3::new(off.x, off.z, -off.y);
+        let (upper, fore) = (Vec3::new(0.0, 1.0, 0.15), Vec3::new(0.0, 0.7, 0.15));
+        assert!(on_arm(1, 0.5).distance(upper + turned) < 1e-6);
+        assert!(on_arm(0, 1.5).distance(fore + turned) < 1e-6);
         let (at, _) = place(Toward::Breast { of: Some(0), off }).expect("stood");
         assert!(at.distance(Vec3::Y + off) < 1e-6);
         assert!(place(Toward::Breast { of: Some(1), off }).is_none());
