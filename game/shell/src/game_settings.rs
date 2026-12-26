@@ -58,6 +58,13 @@ impl Window {
     }
 }
 
+/// A GPU and its best `shoal_render::pass_ms`, kept so that its preset stays the same.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TimedGpu {
+    pub name: String,
+    pub pass_ms: f32,
+}
+
 /// With the Godot game's defaults.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GameSettings {
@@ -97,6 +104,9 @@ pub struct GameSettings {
     pub learned: u32,
     /// The preset by its number, or [`AUTOMATIC`].
     pub quality: i32,
+    pub timed_gpu: Option<TimedGpu>,
+    /// The preset where `quality` is [`AUTOMATIC`]: found at each start (`suit`), never saved.
+    pub automatic: Preset,
     /// [`AUTOMATIC`] for the preset's.
     pub render_scale: f32,
     /// Stops over the frame's own exposure, within [`BRIGHTNESS_MOST`].
@@ -136,6 +146,8 @@ impl Default for GameSettings {
             interface_size: 100,
             learned: 0,
             quality: AUTOMATIC,
+            timed_gpu: None,
+            automatic: graphics_quality::UNTIMED,
             render_scale: AUTOMATIC as f32,
             brightness: 0.0,
             language: String::new(),
@@ -226,6 +238,10 @@ impl GameSettings {
         if let Some(value) = whole("quality") {
             self.quality = value.clamp(i32::MIN as i64, i32::MAX as i64) as i32;
         }
+        if let (Some(name), Some(pass_ms)) = (text("gpuName"), number("gpuPassMs")) {
+            let pass_ms = pass_ms as f32;
+            self.timed_gpu = (pass_ms > 0.0).then_some(TimedGpu { name, pass_ms });
+        }
         if let Some(value) = text("language") {
             self.language = value;
         }
@@ -267,6 +283,8 @@ impl GameSettings {
             "interfaceSize": self.interface_size,
             "learned": self.learned,
             "quality": self.quality,
+            "gpuName": self.timed_gpu.as_ref().map(|gpu| &gpu.name),
+            "gpuPassMs": self.timed_gpu.as_ref().map(|gpu| gpu.pass_ms),
             "renderScale": self.render_scale,
             "brightness": self.brightness,
             "language": self.language,
@@ -336,10 +354,27 @@ impl GameSettings {
 
     pub fn preset(&self) -> Preset {
         if self.quality == AUTOMATIC {
-            graphics_quality::AUTOMATIC
+            self.automatic
         } else {
             graphics_quality::of(self.quality)
         }
+    }
+
+    /// Finds what `gpu` can hold over `pixels`; `time` it if new, or if left on less than High.
+    pub fn suit(&mut self, gpu: &str, pixels: u32, time: impl FnOnce() -> f32) {
+        let suited = |ms| graphics_quality::suited(ms, pixels);
+        let known = self.timed_gpu.as_ref().filter(|timed| timed.name == gpu);
+        let mut pass_ms = known.map_or(f32::MAX, |timed| timed.pass_ms);
+        let settled = self.quality != AUTOMATIC || suited(pass_ms) == Preset::High;
+        // The best is kept: a GPU busy elsewhere reads slower than it is, never faster.
+        if known.is_none() || !settled {
+            pass_ms = pass_ms.min(time());
+        }
+        self.automatic = suited(pass_ms);
+        self.timed_gpu = Some(TimedGpu {
+            name: gpu.to_string(),
+            pass_ms,
+        });
     }
 
     pub fn render_scale(&self) -> f32 {

@@ -61,6 +61,8 @@ impl std::error::Error for GpuError {
 pub struct GpuOptions {
     /// WARP on DX12: the renderer on the CPU alone while another process holds the GPU.
     pub fallback_adapter: bool,
+    /// The integrated GPU of a machine with two, to see the game on a weak one (ADR 0560).
+    pub low_power: bool,
     /// ADR 0050.
     pub timestamps: bool,
 }
@@ -124,8 +126,12 @@ impl GpuContext {
             .transpose()
             .map_err(GpuError::Surface)?;
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            // Optimus laptops: ask for the discrete GPU, never the integrated one.
-            power_preference: wgpu::PowerPreference::HighPerformance,
+            // Optimus laptops: the discrete GPU unless the integrated one is asked for.
+            power_preference: if options.low_power {
+                wgpu::PowerPreference::LowPower
+            } else {
+                wgpu::PowerPreference::HighPerformance
+            },
             compatible_surface: surface.as_ref(),
             force_fallback_adapter: options.fallback_adapter,
             ..Default::default()

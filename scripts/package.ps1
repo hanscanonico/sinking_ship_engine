@@ -91,6 +91,9 @@ Click to take the mouse, Esc to free it. WASD to walk, Space to jump, left click
 shove, right click or Shift to brace, G to grab. Once you are out, or watching a replay,
 Tab flies a free camera.
 
+The first start times your graphics card and picks the graphics quality for it: Low, Medium or
+High. Change it at any time in Settings, Graphics.
+
 From a terminal (--help lists every flag, in a box):
   last_one_dry.exe --play                  straight into a match (Titanic, 8 seats)
   last_one_dry.exe --play --seats 128      Crowd mode: 128 seats on the Titanic

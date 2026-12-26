@@ -27,6 +27,9 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
   recorded into that folder's `replays/`.
 - A playtest sounds on the owner's speakers: unless the sound is what is tested, run it with
   `SHOAL_AUDIO=silent` (no sound card opened; the cues are still taken and counted in the log).
+- A playtest draws on High whatever the GPU (ADR 0560): for another preset, `--settings DIR` with a
+  `settings.json` holding `{"quality": 0}` (0 Low, 1 Medium, 2 High). `SHOAL_LOW_POWER=1` runs it on
+  the laptop's integrated GPU, to see the game on a weak one.
 - Each `shot` written is a `shot` record (and a `playtest … shot: PATH` line); one never written
   is a `shot failed` record, and the run ends on `shots: N of M written` (ADR 0303). Read a
   picture only once its `shot` line says it is there.

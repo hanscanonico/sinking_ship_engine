@@ -59,6 +59,7 @@ const FILES: &[(&str, &str)] = &[
     ("skin_pbr", include_str!("shaders/skin_pbr.wgsl")),
     ("skin_shadow", include_str!("shaders/skin_shadow.wgsl")),
     ("sky", include_str!("shaders/sky.wgsl")),
+    ("speed", include_str!("shaders/speed.wgsl")),
     ("splash", include_str!("shaders/splash.wgsl")),
     ("splash_bar", include_str!("shaders/splash_bar.wgsl")),
     ("sprites", include_str!("shaders/sprites.wgsl")),
