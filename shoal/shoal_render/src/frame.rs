@@ -21,6 +21,8 @@ pub(crate) struct ViewState {
     pub sun_casts: bool,
     /// Last frame's, for culling shadow casters.
     pub cascade_mats: [Mat4; CASCADES],
+    /// `camera::casters_reach`, a cascade each; none for a picture drawn off the screen.
+    pub reach: Vec<Vec<Vec4>>,
     /// `LAYER_*` bits: an item with any is not drawn from here.
     pub hidden: u32,
     /// A mirror's picture ends there: nothing wholly behind the plane is drawn.
@@ -41,6 +43,7 @@ impl Default for ViewState {
             lod_eye: (Vec3::ZERO, 1.0),
             sun_casts: true,
             cascade_mats: [Mat4::IDENTITY; CASCADES],
+            reach: Vec::new(),
             hidden: crate::LAYER_MIRRORED_ONLY,
             far: None,
             cascades: CASCADES,
@@ -145,6 +148,7 @@ impl Renderer {
             },
             light,
         );
+        self.view.reach = camera::casters_reach(cam, aspect, &splits, &mats, sun, SHADOW_SIZE);
         let vp = self.view.view_proj;
         let prev = self.motion.write_camera(&self.ctx.queue, vp);
         taa::TaaFrame {
@@ -164,6 +168,7 @@ impl Renderer {
         self.view.sun_casts = falling.color.max_element() > 1e-3;
         self.view.far = None;
         self.view.windows.clear();
+        self.view.reach.clear();
         self.view.least_pixels = 0.0;
         self.view.cascades = CASCADES;
         self.view.hidden = match setup.capture {

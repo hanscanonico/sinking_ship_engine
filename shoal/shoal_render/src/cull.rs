@@ -33,10 +33,13 @@ pub(crate) fn world_sphere(local: Vec4, m: &Mat4) -> Vec4 {
     c.extend(local.w * s)
 }
 
+/// Four sides, near and far, and a cascade's slice's (`casters_reach`): five faces, six edges.
+const MOST_PLANES: usize = 17;
+
 /// Side planes, plus z = w (reverse-Z near) if `depth_near`: shadow casters sit anywhere.
 #[derive(Clone, Debug)]
 pub(crate) struct Frustum {
-    planes: [Vec4; 6],
+    planes: [Vec4; MOST_PLANES],
     count: usize,
     /// With any, only what shows through one: each four planes, inside all of them.
     windows: Vec<[Vec4; 4]>,
@@ -46,11 +49,10 @@ impl Frustum {
     pub fn new(vp: &Mat4, depth_near: bool) -> Self {
         let (r0, r1, r2, r3) = (vp.row(0), vp.row(1), vp.row(2), vp.row(3));
         let norm = |p: Vec4| p / p.truncate().length().max(1e-20);
-        let mut planes = [r3 + r0, r3 - r0, r3 + r1, r3 - r1, r3 - r2, Vec4::ZERO].map(norm);
+        let sides = [r3 + r0, r3 - r0, r3 + r1, r3 - r1, r3 - r2].map(norm);
         let count = if depth_near { 5 } else { 4 };
-        if !depth_near {
-            planes[4] = Vec4::ZERO;
-        }
+        let mut planes = [Vec4::ZERO; MOST_PLANES];
+        planes[..count].copy_from_slice(&sides[..count]);
         Self {
             planes,
             count,
@@ -64,9 +66,9 @@ impl Frustum {
         self
     }
 
-    /// And nothing wholly behind `plane` (its normal a unit's, pointing at what is kept).
-    pub fn cut(mut self, plane: Option<Vec4>) -> Self {
-        if let Some(plane) = plane {
+    /// And nothing wholly behind any of `planes` (normals a unit's, pointing at what is kept).
+    pub fn cut(mut self, planes: impl IntoIterator<Item = Vec4>) -> Self {
+        for plane in planes {
             self.planes[self.count] = plane;
             self.count += 1;
         }

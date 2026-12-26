@@ -1,7 +1,7 @@
 //! The camera and the sun's shadow cascades fitted to it.
 
 use glam::camera::rh::{proj::directx, view::look_to_mat4};
-use glam::{Mat4, Vec3, Vec4Swizzles};
+use glam::{Mat4, Vec3, Vec4, Vec4Swizzles};
 
 /// Infinite reverse-Z projection: depth 1 near, 0 at infinity.
 #[derive(Clone, Copy, Debug)]
@@ -82,6 +82,17 @@ pub fn cascade_splits(near: f32, far: f32, count: usize, lambda: f32) -> Vec<f32
 
 /// Snapped to texels so it never shimmers; 0..1 depth, though the main pass is reverse-Z.
 pub fn cascade_matrix(cam: &Camera, aspect: f32, n: f32, f: f32, sun_dir: Vec3, size: u32) -> Mat4 {
+    let corners = slice_corners(cam, aspect, n, f);
+    let centre = corners.iter().fold(Vec3::ZERO, |a, &c| a + c) / 8.0;
+    let radius = corners
+        .iter()
+        .map(|c| (*c - centre).length())
+        .fold(0.0f32, f32::max);
+    sphere_shadow_matrix(centre, radius, sun_dir, size)
+}
+
+/// The view's corners `n` metres off, then `f`, each from the lower left round by the right.
+fn slice_corners(cam: &Camera, aspect: f32, n: f32, f: f32) -> [Vec3; 8] {
     let view_inv = cam.view().inverse();
     let ty = (cam.fov_y * 0.5).tan();
     let tx = ty * aspect;
@@ -91,16 +102,89 @@ pub fn cascade_matrix(cam: &Camera, aspect: f32, n: f32, f: f32, sun_dir: Vec3, 
             .iter()
             .enumerate()
         {
-            let p = glam::Vec4::new(sx * tx * d, sy * ty * d, -d, 1.0);
+            let p = Vec4::new(sx * tx * d, sy * ty * d, -d, 1.0);
             corners[k * 4 + j] = (view_inv * p).xyz();
         }
     }
-    let centre = corners.iter().fold(Vec3::ZERO, |a, &c| a + c) / 8.0;
-    let radius = corners
-        .iter()
-        .map(|c| (*c - centre).length())
-        .fold(0.0f32, f32::max);
-    sphere_shadow_matrix(centre, radius, sun_dir, size)
+    corners
+}
+
+/// `CASCADE_BLEND` in `shadows.wgsl`: a cascade is read from so far into the one before.
+const CASCADE_BLEND: f32 = 0.12;
+/// How far from what it shades a cascade is read: its filter, its offsets and a texel to spare.
+const REACH_TEXELS: f32 = 20.0;
+/// And metres: a wrapped face's lift, a sprite's offset, the fog's jitter.
+const REACH_METRES: f32 = 0.25;
+
+/// What may shade the view where each cascade is read: planes round its slice, swept sunward.
+pub(crate) fn casters_reach(
+    cam: &Camera,
+    aspect: f32,
+    splits: &[f32],
+    mats: &[Mat4],
+    sun: Vec3,
+    size: u32,
+) -> Vec<Vec<Vec4>> {
+    let start = |c: usize| match c {
+        0 => cam.near * 0.1,
+        _ => {
+            let before = if c > 1 { splits[c - 2] } else { 0.0 };
+            splits[c - 1] - (splits[c - 1] - before) * CASCADE_BLEND
+        }
+    };
+    (splits.iter().zip(mats).enumerate())
+        .map(|(c, (&far, m))| {
+            let texel = crate::lod::cascade_texel(m, size);
+            let corners = slice_corners(cam, aspect, start(c), far);
+            swept(&corners, sun, REACH_TEXELS * texel + REACH_METRES)
+        })
+        .collect()
+}
+
+/// Round `corners` grown by `margin` and swept along `toward`: each plane holds every corner.
+fn swept(corners: &[Vec3; 8], toward: Vec3, margin: f32) -> Vec<Vec4> {
+    // Near, far, left, right, bottom, top; then each edge's ends and the faces it parts.
+    const FACES: [[usize; 4]; 6] = [
+        [0, 1, 2, 3],
+        [4, 5, 6, 7],
+        [0, 3, 7, 4],
+        [1, 2, 6, 5],
+        [0, 1, 5, 4],
+        [3, 2, 6, 7],
+    ];
+    const EDGES: [[usize; 4]; 12] = [
+        [0, 1, 0, 4],
+        [1, 2, 0, 3],
+        [2, 3, 0, 5],
+        [3, 0, 0, 2],
+        [4, 5, 1, 4],
+        [5, 6, 1, 3],
+        [6, 7, 1, 5],
+        [7, 4, 1, 2],
+        [0, 4, 2, 4],
+        [1, 5, 3, 4],
+        [2, 6, 3, 5],
+        [3, 7, 2, 5],
+    ];
+    let centre = corners.iter().sum::<Vec3>() / 8.0;
+    let outward = |n: Vec3, on: Vec3| if n.dot(on - centre) < 0.0 { -n } else { n };
+    let faces = FACES.map(|[a, b, c, d]| {
+        let n = (corners[c] - corners[a]).cross(corners[d] - corners[b]);
+        outward(n.normalize_or_zero(), corners[a])
+    });
+    let shut = faces.iter().filter(|n| n.dot(toward) <= 0.0).copied();
+    let edges = EDGES.iter().filter_map(|&[a, b, f, g]| {
+        let parted = (faces[f].dot(toward) <= 0.0) != (faces[g].dot(toward) <= 0.0);
+        let along = (corners[b] - corners[a]).normalize_or_zero();
+        let n = along.cross(toward);
+        (parted && n.length() > 1e-3).then(|| outward(n.normalize(), corners[a]))
+    });
+    (shut.chain(edges).filter(|n| *n != Vec3::ZERO))
+        .map(|n| {
+            let furthest = corners.iter().map(|c| n.dot(*c)).fold(f32::MIN, f32::max);
+            (-n).extend(furthest + margin)
+        })
+        .collect()
 }
 
 /// Snapped to texels, reaching up the light to catch tall casters.
@@ -168,6 +252,66 @@ mod tests {
             assert!(lit < 0.0, "{lit} m lit from {near} m on");
             near = far;
         }
+    }
+
+    /// Casters shade along a line to the sun: any met on one, from anywhere a cascade is read, is kept.
+    #[test]
+    fn a_cascade_keeps_every_caster_of_what_it_is_read_for() {
+        assert_eq!(shadows("CASCADE_BLEND"), CASCADE_BLEND);
+        let filter = shadows("SUN_MAX_TEXELS") + shadows("SUN_NORMAL_OFFSET") + 1.5;
+        assert!(filter < REACH_TEXELS);
+        let mut seed = 11u64;
+        let mut rnd = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % 1_000_000) as f32 / 1_000_000.0
+        };
+        let (aspect, size) = (16.0 / 9.0, crate::SHADOW_SIZE);
+        let (mut kept, mut left_out) = (0, 0);
+        for _ in 0..400 {
+            let cam = Camera {
+                position: Vec3::new(rnd() * 200.0, rnd() * 30.0, rnd() * 20.0),
+                yaw: rnd() * 6.3,
+                pitch: (rnd() - 0.5) * 3.0,
+                roll: (rnd() - 0.5) * 0.6,
+                fov_y: 0.4 + rnd() * 1.4,
+                near: 0.05,
+            };
+            let sun = Vec3::new(rnd() - 0.5, rnd() * 0.9 + 0.01, rnd() - 0.5).normalize();
+            let splits = cascade_splits(cam.near, crate::SHADOW_DISTANCE, crate::CASCADES, 0.75);
+            let mut near = cam.near;
+            let mats: Vec<Mat4> = (splits.iter())
+                .map(|&far| {
+                    let m = cascade_matrix(&cam, aspect, near, far, sun, size);
+                    near = far;
+                    m
+                })
+                .collect();
+            let reach = casters_reach(&cam, aspect, &splits, &mats, sun, size);
+            let inverse = cam.view().inverse();
+            for (c, planes) in reach.iter().enumerate() {
+                assert!((4..=11).contains(&planes.len()), "{} planes", planes.len());
+                let holds = |p: Vec3| planes.iter().all(|n| n.dot(p.extend(1.0)) >= 0.0);
+                let from = if c == 0 { 0.0 } else { splits[c - 1] };
+                let before = if c > 1 { splits[c - 2] } else { 0.0 };
+                let from = from - (from - before) * CASCADE_BLEND;
+                let texel = crate::lod::cascade_texel(&mats[c], size);
+                for _ in 0..40 {
+                    let z = from.max(cam.near) + rnd() * (splits[c] - from.max(cam.near));
+                    let ty = (cam.fov_y * 0.5).tan();
+                    let (x, y) = (rnd() * 2.0 - 1.0, rnd() * 2.0 - 1.0);
+                    let shaded = inverse * Vec4::new(x * ty * aspect * z, y * ty * z, -z, 1.0);
+                    let aside = Vec3::new(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize();
+                    let caster = shaded.xyz() + aside * filter * texel + sun * rnd() * 300.0;
+                    assert!(holds(caster), "cascade {c} lost a caster of {shaded}");
+                    let anywhere = shaded.xyz() + aside * splits[c];
+                    kept += u32::from(holds(anywhere));
+                    left_out += u32::from(!holds(anywhere));
+                }
+            }
+        }
+        assert!(left_out > kept, "{left_out} left out, {kept} kept");
     }
 
     #[test]

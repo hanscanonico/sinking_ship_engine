@@ -48,12 +48,17 @@ impl Renderer {
             .cut(self.view.far)
             .through(std::mem::take(&mut self.view.windows));
         let cascade_f: Vec<cull::Frustum> = if self.view.sun_casts {
-            self.view
+            (self
+                .view
                 .cascade_mats
                 .iter()
                 .take(self.view.cascades)
-                .map(|m| cull::Frustum::new(m, false))
-                .collect()
+                .enumerate())
+            .map(|(c, m)| {
+                let reach = self.view.reach.get(c).into_iter().flatten().copied();
+                cull::Frustum::new(m, false).cut(reach)
+            })
+            .collect()
         } else {
             Vec::new()
         };
