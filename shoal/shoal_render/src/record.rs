@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+use crate::occlusion::List;
 use crate::{lights, Flow, FrameStats, MaterialHandle, MeshHandle, Prepared, Renderer, Surface};
 
 /// Below this cost a run is not worth another thread and command buffer.
@@ -14,7 +15,12 @@ pub(crate) enum Pass {
     Clusters,
     Faces,
     Cascade(usize),
-    Depth,
+    /// What of the camera's batches to draw first, by last frame's depth (ADR 0559).
+    Guess,
+    /// All of them, or a list where hidden ones are left out: the people come with the last.
+    Depth(Option<List>),
+    /// What the first ones' depth does not hide of the rest.
+    Sift,
     /// The depth copy, then the screen-space passes (ADR 0036).
     Screen,
     /// Sky tables, aerial perspective, fog (ADR 0035); after the cascades and clusters it reads.
@@ -36,7 +42,10 @@ impl Pass {
             Pass::Cascade(1) => "cascade 1",
             Pass::Cascade(2) => "cascade 2",
             Pass::Cascade(_) => "cascade 3+",
-            Pass::Depth => "depth prepass",
+            Pass::Guess => "occlusion guess",
+            Pass::Depth(Some(List::After)) => "depth prepass, the rest",
+            Pass::Depth(_) => "depth prepass",
+            Pass::Sift => "occlusion sift",
             Pass::Screen => "screen (depth copy, sea sum, hiz, gtao, ssr, ssgi, contact)",
             Pass::Air => "air",
             Pass::Lit => "lit",
@@ -172,12 +181,16 @@ impl Plan {
                 (costs(batches, 2, false).into_iter()).chain([2 + 11 * seen(1 + c)]),
             );
         }
-        plan.push(
-            Pass::Depth,
-            costs(&prep.main, 3, true)
-                .into_iter()
-                .chain([2 + 16 * skin]),
-        );
+        let drawn = costs(&prep.main, 3, true);
+        let last = if prep.culls {
+            plan.push(Pass::Guess, [4]);
+            plan.push(Pass::Depth(Some(List::First)), drawn.iter().copied());
+            plan.push(Pass::Sift, [16]);
+            Some(List::After)
+        } else {
+            None
+        };
+        plan.push(Pass::Depth(last), drawn.into_iter().chain([2 + 16 * skin]));
         if t.screen {
             // Some twenty fullscreen passes: the pyramid's mips and the parts'.
             plan.push(Pass::Screen, [60]);
@@ -320,7 +333,11 @@ impl Renderer {
                 Pass::Clusters => self.lights_gpu.build_clusters(enc, timer),
                 Pass::Faces => commands += self.record_faces(enc, t.faces, prep, steps, stats),
                 Pass::Cascade(c) => commands += self.record_cascade(enc, c, prep, steps, stats),
-                Pass::Depth => commands += self.record_depth(enc, prep, t, steps, stats),
+                Pass::Guess => self.occlusion.guess(enc, timer),
+                Pass::Sift => self.occlusion.sift(enc, timer),
+                Pass::Depth(list) => {
+                    commands += self.record_depth(enc, prep, t, (steps, list), stats);
+                }
                 Pass::Screen => {
                     if self.ocean.is_some() || (t.draws_clear(prep) && prep.refracts) {
                         self.targets.copy_depth(enc);
@@ -357,6 +374,21 @@ impl Renderer {
         batches: &[crate::Batch],
         materials: bool,
     ) -> u32 {
+        self.draw_listed(pass, bound, (batches, None), materials)
+    }
+
+    /// The camera's batches, of each only the instances in `list`, if given one.
+    fn draw_listed<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'_>,
+        bound: &mut Bound<'a>,
+        (batches, list): (&[crate::Batch], Option<List>),
+        materials: bool,
+    ) -> u32 {
+        let (args, from) = match list {
+            Some(list) => self.occlusion.args(list),
+            None => (&self.instances.draw_args, 0),
+        };
         let mut material: Option<MaterialHandle> = None;
         let mut commands = 0;
         let mut k = 0;
@@ -385,8 +417,8 @@ impl Renderer {
                     "a pass's batches' draw arguments follow one another"
                 );
                 pass.multi_draw_indexed_indirect(
-                    &self.instances.draw_args,
-                    u64::from(b.draw) * crate::DRAW_ARGS_SIZE,
+                    args,
+                    from + u64::from(b.draw) * crate::DRAW_ARGS_SIZE,
                     (end - k) as u32,
                 );
                 k = end;
@@ -565,11 +597,11 @@ impl Renderer {
         enc: &mut wgpu::CommandEncoder,
         prep: &Prepared,
         t: &PassTargets,
-        steps: Range<usize>,
+        (steps, list): (Range<usize>, Option<List>),
         stats: &mut FrameStats,
     ) -> u32 {
         let batches = &prep.main;
-        let first = steps.start == 0;
+        let first = steps.start == 0 && list != Some(List::After);
         let colour = |view, clear| {
             Some(wgpu::RenderPassColorAttachment {
                 view,
@@ -622,8 +654,10 @@ impl Renderer {
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
         let mut bound = Bound::default();
         let mine = &batches[steps.start.min(batches.len())..steps.end.min(batches.len())];
-        let mut commands = self.draw_batches(&mut pass, &mut bound, mine, true);
-        stats.draw_calls += mine.len() as u32;
+        let mut commands = self.draw_listed(&mut pass, &mut bound, (mine, list), true);
+        if list != Some(List::After) {
+            stats.draw_calls += mine.len() as u32;
+        }
         laps.lap(&mut pass, "depth prepass: items");
         if steps.end > batches.len() && !prep.skin.is_empty() {
             pass.set_pipeline(self.skin.depth.of(false));
@@ -702,7 +736,8 @@ impl Renderer {
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
         let mut bound = Bound::default();
         let mine = &batches[steps.start.min(batches.len())..steps.end.min(batches.len())];
-        let mut commands = self.draw_batches(&mut pass, &mut bound, mine, true);
+        let list = prep.culls.then_some(List::All);
+        let mut commands = self.draw_listed(&mut pass, &mut bound, (mine, list), true);
         self.count_drawn(mine, stats);
         laps.lap(&mut pass, "main: items");
         if steps.end <= batches.len() {
@@ -1049,6 +1084,7 @@ mod tests {
             clear: (0..clear).map(batch).collect(),
             refracts: false,
             fringed: false,
+            culls: false,
         }
     }
 
@@ -1078,7 +1114,7 @@ mod tests {
                 c(1),
                 c(2),
                 c(3),
-                Pass::Depth,
+                Pass::Depth(None),
                 Pass::Screen,
                 Pass::Air,
                 Pass::Lit,
@@ -1094,7 +1130,24 @@ mod tests {
         let plan = Plan::new(&prep, &unread, 1, |a, b| a == b, false);
         assert_eq!(
             order(&plan)[5..],
-            [Pass::Depth, Pass::Screen, Pass::Air, Pass::Lit]
+            [Pass::Depth(None), Pass::Screen, Pass::Air, Pass::Lit]
+        );
+        let culled = Prepared {
+            culls: true,
+            ..prepared(5, 2)
+        };
+        let plan = Plan::new(&culled, &unread, 1, |a, b| a == b, true);
+        assert_eq!(
+            order(&plan)[5..],
+            [
+                Pass::Guess,
+                Pass::Depth(Some(List::First)),
+                Pass::Sift,
+                Pass::Depth(Some(List::After)),
+                Pass::Screen,
+                Pass::Air,
+                Pass::Lit
+            ]
         );
         let probe_face = Shape {
             cascades: 1,
@@ -1108,7 +1161,7 @@ mod tests {
         let plan = Plan::new(&prep, &probe_face, 0, |a, b| a == b, false);
         assert_eq!(
             order(&plan),
-            vec![Pass::Clusters, c(0), Pass::Depth, Pass::Lit]
+            vec![Pass::Clusters, c(0), Pass::Depth(None), Pass::Lit]
         );
     }
 

@@ -8,8 +8,8 @@ use crate::batch::{
     INSTANCES_PER_UPLOAD_JOB, INSTANCE_SIZE, MODEL_SIZE, SEEN_CLEAR, SEEN_PER_JOB, WATER,
 };
 use crate::{
-    cull, lights, lod, motion, skinned, Batch, DrawItem, FrameStats, MeshSlot, PassGeometry,
-    Prepared, Renderer, SkinnedItem, Surface, CASCADES, SHADOW_SIZE,
+    cull, lights, lod, motion, occlusion, skinned, Batch, DrawItem, FrameStats, MeshSlot,
+    PassGeometry, Prepared, Renderer, SkinnedItem, Surface, CASCADES, SHADOW_SIZE,
 };
 
 /// Refilled each frame.
@@ -26,6 +26,24 @@ pub(crate) struct Lookups {
     /// Index count, first index, base vertex, index into `levels` (u32::MAX: LOD0 only; ADR 0051).
     ranges: Vec<[u32; 4]>,
     levels: Vec<[[u32; 2]; 2 * lod::MAX_LEVELS]>,
+}
+
+impl Lookups {
+    /// Index count, first index and base vertex; nothing of a removed mesh, which culling leaves out.
+    fn range_of(&self, b: &Batch) -> [u32; 3] {
+        let mesh = self.ranges.get(b.mesh.index() as usize).copied();
+        let [mut index_count, mut first_index, base_vertex, at] = mesh.unwrap_or([0; 4]);
+        if b.lod != 0 && at != u32::MAX {
+            let depth = if b.lod & lod::DEPTH != 0 {
+                lod::MAX_LEVELS
+            } else {
+                0
+            };
+            [index_count, first_index] =
+                self.levels[at as usize][depth + (b.lod & !lod::DEPTH) as usize];
+        }
+        [index_count, first_index, base_vertex]
+    }
 }
 
 /// A pass's places in the batch order and its batches.
@@ -111,6 +129,11 @@ impl Renderer {
             &choosing,
             &lookups.pages,
         );
+        // A frame alone, not a mirror's picture nor a probe's face: those have no depth to ask.
+        let culls = motion && self.multi_draw && self.occludes;
+        if culls {
+            occlusion::cut_batches(&mut scratch.passes[0].1, &mut scratch.cut);
+        }
         mark("passes");
         face_batches(&self.jobs, faces, &mut scratch, &lookups.pages);
         mark("faces culled");
@@ -145,7 +168,7 @@ impl Renderer {
             draw += 1;
         }
         if self.multi_draw {
-            self.write_draw_args(&lists, draw as u64, &lookups.ranges, &lookups.levels);
+            self.write_draw_args(&lists, draw as u64, &lookups);
         }
         mark("args");
         let mut shadow = std::mem::take(&mut scratch.shadow_lists);
@@ -172,6 +195,21 @@ impl Renderer {
         };
         let total = placed + scratch.skin_instances.len();
         self.grow_instances(total);
+        let culls = culls && !main.is_empty();
+        if culls {
+            let meshes = &self.tables.meshes;
+            let rows = main.iter().map(|b| {
+                let ball = meshes.get(b.mesh.key()).map_or(Vec4::ZERO, |m| m.bounds);
+                (b.start, b.count, ball, lookups.range_of(b))
+            });
+            self.occlusion.write(
+                &self.ctx.device,
+                &self.ctx.queue,
+                self.view.lens,
+                (&self.instances.buffer, &self.motion.prev_models),
+                rows,
+            );
+        }
         // True for the camera's (with the normal matrix), false for shadow passes (model alone).
         let passes = scratch.passes.iter().enumerate();
         let segments = (passes.map(|(p, (slots, _))| (&slots[..], p == 0)))
@@ -212,6 +250,7 @@ impl Renderer {
             clear,
             refracts,
             fringed,
+            culls,
         }
     }
 
@@ -473,6 +512,8 @@ impl Renderer {
         let device = &self.ctx.device;
         self.instances.buffer = Instances::instance_buffer(device, self.instances.capacity);
         self.motion.grow(device, self.instances.capacity);
+        self.occlusion
+            .grow(device, &self.ctx.queue, self.instances.capacity);
         self.remake_frame_bind_group();
         let device = &self.ctx.device;
         self.lights_gpu.face_group = lights::LightsGpu::make_face_group(
@@ -596,13 +637,7 @@ impl Renderer {
         std::mem::swap(&mut s.models, &mut s.last_models);
     }
 
-    fn write_draw_args(
-        &mut self,
-        lists: &[Vec<Batch>],
-        count: u64,
-        ranges: &[[u32; 4]],
-        levels: &[[[u32; 2]; 2 * lod::MAX_LEVELS]],
-    ) {
+    fn write_draw_args(&mut self, lists: &[Vec<Batch>], count: u64, lookups: &Lookups) {
         if count > self.instances.draw_args_capacity {
             self.instances.draw_args_capacity = count.next_power_of_two();
             self.instances.draw_args =
@@ -620,20 +655,7 @@ impl Renderer {
         };
         let (args, _) = view.slice(..).into_chunks::<{ DRAW_ARGS_SIZE as usize }>();
         for (out, b) in args.into_iter().zip(lists.iter().flatten()) {
-            // Culling draws nothing of a removed mesh.
-            let [mut index_count, mut first_index, base_vertex, at] = ranges
-                .get(b.mesh.index() as usize)
-                .copied()
-                .unwrap_or([0; 4]);
-            if b.lod != 0 && at != u32::MAX {
-                let depth = if b.lod & lod::DEPTH != 0 {
-                    lod::MAX_LEVELS
-                } else {
-                    0
-                };
-                [index_count, first_index] =
-                    levels[at as usize][depth + (b.lod & !lod::DEPTH) as usize];
-            }
+            let [index_count, first_index, base_vertex] = lookups.range_of(b);
             let a = [index_count, b.count, first_index, base_vertex, b.start];
             out.write(bytemuck::cast(a));
         }

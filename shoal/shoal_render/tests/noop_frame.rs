@@ -926,7 +926,9 @@ fn a_person_is_drawn_by_the_passes_that_see_them_alone() {
     let mut r = Renderer::new(noop_context(), 64, 64, frame_pool());
     let material = r.add_material(&MaterialDesc::default());
     let mesh = r.add_skinned_mesh(&borne_corners(), &[0, 1, 2]);
-    let day = Lighting::from_sun_elevation(30.0, 200.0);
+    // Behind the eye, then before it.
+    let day = Lighting::from_sun_elevation(30.0, 90.0);
+    let ahead = Lighting::from_sun_elevation(30.0, 270.0);
     let dark = Lighting {
         key: Some(Key {
             toward: Vec3::Y,
@@ -957,6 +959,8 @@ fn a_person_is_drawn_by_the_passes_that_see_them_alone() {
     let (unlit, nowhere) = (drawn(-5.0, &dark), drawn(5.0, &dark));
     assert!(unlit.1 < seen.1, "{unlit:?} casts no shadow, as {seen:?}");
     assert!(nowhere.1 < behind.1, "{behind:?} casts one from behind");
+    let away = drawn(5.0, &ahead);
+    assert_eq!(away.1, nowhere.1, "its shadow falls where none is seen");
 }
 
 #[test]

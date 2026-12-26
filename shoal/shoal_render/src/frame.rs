@@ -33,6 +33,8 @@ pub(crate) struct ViewState {
     pub windows: Vec<[glam::Vec4; 4]>,
     /// What is narrower in the picture is left out of it; 0 leaves none out.
     pub least_pixels: f32,
+    /// A frame's own view, unjittered projection and near plane.
+    pub lens: (Mat4, Mat4, f32),
 }
 
 impl Default for ViewState {
@@ -49,6 +51,7 @@ impl Default for ViewState {
             cascades: CASCADES,
             windows: Vec::new(),
             least_pixels: 0.0,
+            lens: (Mat4::IDENTITY, Mat4::IDENTITY, 0.0),
         }
     }
 }
@@ -148,6 +151,7 @@ impl Renderer {
             },
             light,
         );
+        self.view.lens = (view, proj, cam.near);
         self.view.reach = camera::casters_reach(cam, aspect, &splits, &mats, sun, SHADOW_SIZE);
         let vp = self.view.view_proj;
         let prev = self.motion.write_camera(&self.ctx.queue, vp);

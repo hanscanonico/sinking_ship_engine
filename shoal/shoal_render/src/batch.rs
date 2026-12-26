@@ -56,6 +56,8 @@ pub(crate) struct Prepared {
     pub(crate) refracts: bool,
     /// Someone's hair has edges to blend (`Shading::fringed`).
     pub(crate) fringed: bool,
+    /// `main` is drawn by `Occlusion`'s lists.
+    pub(crate) culls: bool,
 }
 
 pub(crate) struct SkinBatch {
@@ -215,6 +217,8 @@ pub(crate) struct Scratch {
     pub(crate) before: Vec<u32>,
     /// The camera's pass and each cascade's: their places and batches.
     pub(crate) passes: Vec<(Vec<u32>, Vec<Batch>)>,
+    /// `cut_batches`' last list, for its memory.
+    pub(crate) cut: Vec<Batch>,
     pub(crate) casters: Vec<u32>,
     /// Each item's (material << 16 | mesh), in the list's order (ADR 0044), and whether it is whole.
     pub(crate) pairs: Vec<u32>,

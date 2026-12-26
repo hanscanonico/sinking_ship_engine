@@ -133,9 +133,12 @@ fn wire_widened(model: mat4x4<f32>, p: vec3<f32>) -> vec3<f32> {
     return axis + out * (least / reach);
 }
 
+// Each instance's place by its index in one of occlusion.wgsl's lists.
+@group(0) @binding(40) var<storage, read> drawn_places: array<u32>;
+
 @vertex
-fn vs(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
-    return placed(v, ii);
+fn vs(v: VsIn, @builtin(instance_index) listed: u32) -> VsOut {
+    return placed(v, drawn_places[listed]);
 }
 
 fn placed(v: VsIn, ii: u32) -> VsOut {

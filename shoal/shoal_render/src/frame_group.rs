@@ -101,6 +101,8 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             // A mirror's picture (ADR 0189): bindings 38 and 39.
             texture_entry(38, wgpu::TextureViewDimension::D2Array),
             uniform_entry(39, wgpu::ShaderStages::FRAGMENT),
+            // The camera's instances, those hidden left out (ADR 0559): binding 40.
+            storage_entry(40, wgpu::ShaderStages::VERTEX),
         ],
     })
 }
@@ -122,6 +124,8 @@ pub(crate) struct FrameInputs<'a> {
     pub contact: &'a sea_contact::SeaContactGpu,
     pub ocean: &'a ocean::OceanGpu,
     pub wet_map: &'a wet_map::WetMapGpu,
+    /// `Occlusion::drawn`.
+    pub drawn: &'a wgpu::Buffer,
 }
 
 pub(crate) fn make(
@@ -146,6 +150,7 @@ pub(crate) fn make(
         contact,
         ocean,
         wet_map,
+        drawn,
     } = *inputs;
     let (shadow_view, shadow_sampler) = (&shadow.array_view, &shadow.sampler);
     let view = |binding, v| wgpu::BindGroupEntry {
@@ -271,6 +276,10 @@ pub(crate) fn make(
                 binding: 39,
                 resource: mirror.uniform.as_entire_binding(),
             },
+            wgpu::BindGroupEntry {
+                binding: 40,
+                resource: drawn.as_entire_binding(),
+            },
         ],
     })
 }
@@ -343,6 +352,7 @@ impl Renderer {
                 contact: &self.sea_contact_gpu,
                 ocean: &self.ocean_gpu,
                 wet_map: &self.wet_map_gpu,
+                drawn: &self.occlusion.drawn,
             },
         );
     }

@@ -3,12 +3,17 @@ use std::sync::{Arc, Mutex};
 /// A lit fragment binds 18, the transparent pass 20, over wgpu's default 16 (D3D12 takes 64+).
 pub const SAMPLED_TEXTURES_PER_STAGE: u32 = 32;
 
+/// The frame's group alone gives the vertex stage six, over which a pass adds its own.
+const STORAGE_BUFFERS_PER_STAGE: u32 = 12;
+
 /// Fewer textures when offered fewer: the device opens, and a pipeline over them says so.
 pub fn required_limits(offered: &wgpu::Limits) -> wgpu::Limits {
     wgpu::Limits {
         max_storage_buffer_binding_size: 256 << 20,
         max_sampled_textures_per_shader_stage: SAMPLED_TEXTURES_PER_STAGE
             .min(offered.max_sampled_textures_per_shader_stage),
+        max_storage_buffers_per_shader_stage: STORAGE_BUFFERS_PER_STAGE
+            .min(offered.max_storage_buffers_per_shader_stage),
         ..wgpu::Limits::default()
     }
 }

@@ -30,6 +30,7 @@ const FILES: &[(&str, &str)] = &[
     ("material", include_str!("shaders/material.wgsl")),
     (EXTENSION, include_str!("shaders/material_extension.wgsl")),
     ("motion", include_str!("shaders/motion.wgsl")),
+    ("occlusion", include_str!("shaders/occlusion.wgsl")),
     ("ocean", include_str!("shaders/ocean.wgsl")),
     ("ocean_mips", include_str!("shaders/ocean_mips.wgsl")),
     ("ocean_sim", include_str!("shaders/ocean_sim.wgsl")),

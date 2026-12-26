@@ -10,6 +10,8 @@ pub struct RendererConfig {
     pub pool_meshes: bool,
     pub lod_levels: bool,
     pub lod_reorder: bool,
+    /// What stands behind what is drawn left out on the GPU: the same picture (ADR 0559).
+    pub occlusion: bool,
     pub lod: LodSettings,
     /// `gpu` wants a context opened with [`GpuOptions::timestamps`].
     pub profile: Profile,
@@ -27,6 +29,7 @@ impl Default for RendererConfig {
             pool_meshes: true,
             lod_levels: true,
             lod_reorder: false,
+            occlusion: true,
             lod: LodSettings::default(),
             profile: Profile::default(),
             render_scale: 1.0,
@@ -65,6 +68,7 @@ impl RendererConfig {
             pool_meshes: !is("SHOAL_MESH_POOL", "0"),
             lod_levels: !lod_off,
             lod_reorder: is("SHOAL_LOD_REORDER", "1"),
+            occlusion: !is("SHOAL_OCCLUSION", "0"),
             lod: if lod_off {
                 LodSettings::OFF
             } else {
