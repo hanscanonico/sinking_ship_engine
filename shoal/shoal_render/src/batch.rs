@@ -216,10 +216,9 @@ pub(crate) struct Scratch {
     /// The camera's pass and each cascade's: their places and batches.
     pub(crate) passes: Vec<(Vec<u32>, Vec<Batch>)>,
     pub(crate) casters: Vec<u32>,
-    /// Last frame's models of the prepass's instances.
-    pub(crate) prev: Vec<[[f32; 4]; 4]>,
-    /// Each item's (material << 16 | mesh), in the list's order (ADR 0044).
+    /// Each item's (material << 16 | mesh), in the list's order (ADR 0044), and whether it is whole.
     pub(crate) pairs: Vec<u32>,
+    pub(crate) narrow: bool,
     pub(crate) sort: SortScratch,
     pub(crate) lookups: crate::prepare::Lookups,
     /// As `Profile::encode` prints them.
@@ -313,37 +312,63 @@ impl Gather {
     }
 }
 
-/// Generations mixed in: the motion never takes a mesh for a removed one in its slot (ADR 0037).
-pub(crate) fn list_hash(items: &[DrawItem]) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325 ^ items.len() as u64;
-    for it in items {
-        let (mesh, material) = (it.mesh.key(), it.material.key());
-        let slots = (u64::from(material.index) << 32) | u64::from(mesh.index);
-        let generations = u64::from(mesh.generation ^ material.generation.rotate_left(16)) << 16;
-        hash = (hash ^ slots ^ generations).wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hash
-}
-
 /// ADR 0044.
+#[derive(Clone, Copy, Default)]
 pub(crate) struct ListKeys {
+    /// What tells this list from another.
+    pub(crate) hash: u64,
     /// Every handle is under 2^16.
     pub(crate) narrow: bool,
     /// One more than the highest mesh handle.
     pub(crate) meshes: u32,
 }
 
+const READ_PER_JOB: usize = 4096;
+const HASH_FROM: u64 = 0xcbf2_9ce4_8422_2325;
+const HASH_BY: u64 = 0x0000_0100_0000_01b3;
+
 /// Each item's (material << 16 | mesh) into `pairs`, cut to 16 bits each when not narrow.
-pub(crate) fn list_keys(items: &[DrawItem], pairs: &mut Vec<u32>) -> ListKeys {
-    pairs.clear();
-    let (mut wide, mut meshes) = (0u32, 0u32);
-    pairs.extend(items.iter().map(|it| {
-        let (mesh, material) = (it.mesh.index(), it.material.index());
-        wide |= (mesh | material) >> 16;
-        meshes = meshes.max(mesh + 1);
-        (material << 16) | (mesh & 0xffff)
-    }));
+pub(crate) fn read_list(
+    jobs: &shoal_jobs::JobPool,
+    items: &[DrawItem],
+    pairs: &mut Vec<u32>,
+) -> ListKeys {
+    pairs.resize(items.len(), 0);
+    let mut parts = vec![ListKeys::default(); items.len().div_ceil(READ_PER_JOB)];
+    jobs.scope(|s| {
+        let stretches = items
+            .chunks(READ_PER_JOB)
+            .zip(pairs.chunks_mut(READ_PER_JOB));
+        for ((items, pairs), part) in stretches.zip(&mut parts) {
+            s.spawn(move |_| *part = read_stretch(items, pairs));
+        }
+    });
+    let whole = ListKeys {
+        hash: HASH_FROM ^ items.len() as u64,
+        narrow: true,
+        meshes: 0,
+    };
+    parts.iter().fold(whole, |all, part| ListKeys {
+        hash: (all.hash ^ part.hash).wrapping_mul(HASH_BY),
+        narrow: all.narrow && part.narrow,
+        meshes: all.meshes.max(part.meshes),
+    })
+}
+
+/// Generations are hashed too: the motion takes no mesh for one removed from its slot (ADR 0037).
+fn read_stretch(items: &[DrawItem], pairs: &mut [u32]) -> ListKeys {
+    let (mut hash, mut wide, mut meshes) = (HASH_FROM, 0u32, 0u32);
+    for (it, pair) in items.iter().zip(pairs) {
+        let (mesh, material) = (it.mesh.key(), it.material.key());
+        let slots = (u64::from(material.index) << 32) | u64::from(mesh.index);
+        let generations = u64::from(mesh.generation ^ material.generation.rotate_left(16)) << 16;
+        hash = (hash ^ slots ^ generations).wrapping_mul(HASH_BY);
+        wide |= (mesh.index | material.index) >> 16;
+        meshes = meshes.max(mesh.index + 1);
+        *pair = (material.index << 16) | (mesh.index & 0xffff);
+    }
     ListKeys {
+        hash,
         narrow: wide == 0,
         meshes,
     }
@@ -352,7 +377,7 @@ pub(crate) fn list_keys(items: &[DrawItem], pairs: &mut Vec<u32>) -> ListKeys {
 #[cfg(test)]
 pub(crate) fn batch_order(items: &[DrawItem]) -> Vec<u32> {
     let mut pairs = Vec::new();
-    let keys = list_keys(items, &mut pairs);
+    let keys = read_list(&shoal_jobs::JobPool::new(1), items, &mut pairs);
     let mut order = Vec::new();
     order_into(items, &keys, &pairs, &mut Default::default(), &mut order);
     order
@@ -363,6 +388,53 @@ pub(crate) fn batch_order(items: &[DrawItem]) -> Vec<u32> {
 pub(crate) struct SortScratch {
     pub(crate) keys: Vec<u64>,
     pub(crate) spare: Vec<u64>,
+    /// This frame's pairs until they are known to be new, and an order being mended.
+    pub(crate) read: Vec<u32>,
+    pub(crate) mended: Vec<u32>,
+}
+
+/// Of a list, the most that may differ from the last and its order be mended, not sorted.
+const MENDED: usize = 4;
+
+/// The order of narrow `pairs` from that of `last`: false if they differ in too long a stretch.
+pub(crate) fn mend_order(
+    (last, order): (&[u32], &[u32]),
+    pairs: &[u32],
+    mended: &mut Vec<u32>,
+) -> bool {
+    let same = |(a, b): &(&u32, &u32)| a == b;
+    let head = last.iter().zip(pairs).take_while(same).count();
+    let backward = last[head..].iter().rev().zip(pairs[head..].iter().rev());
+    let tail = backward.take_while(same).count();
+    let (gone, new) = (head..last.len() - tail, head..pairs.len() - tail);
+    if new.len().max(gone.len()) * MENDED > pairs.len() {
+        return false;
+    }
+    let mut new: Vec<u64> = new
+        .map(|i| (u64::from(pairs[i]) << 32) | i as u64)
+        .collect();
+    new.sort_unstable();
+    let mut new = new.into_iter().peekable();
+    mended.clear();
+    mended.reserve(pairs.len());
+    for &i in order {
+        let was = i as usize;
+        if gone.contains(&was) {
+            continue;
+        }
+        let is = if was < head {
+            was
+        } else {
+            was + pairs.len() - last.len()
+        };
+        let key = (u64::from(pairs[is]) << 32) | is as u64;
+        while let Some(before) = new.next_if(|new| *new < key) {
+            mended.push(before as u32);
+        }
+        mended.push(is as u32);
+    }
+    mended.extend(new.map(|key| key as u32));
+    true
 }
 
 /// Radix-sorted 64-bit keys while narrow (ADR 0044), else 128-bit ones compared: the same order.
@@ -484,6 +556,83 @@ mod tests {
         assert_eq!(batch_order(&wide), vec![2, 5, 1, 3, 0, 4]);
     }
 
+    fn drawn(names: &[(u32, u32)]) -> Vec<DrawItem> {
+        let item = |&(mesh, material): &(u32, u32)| {
+            let (mesh, material) = (
+                MeshHandle::placeholder(mesh),
+                MaterialHandle::placeholder(material),
+            );
+            DrawItem::new(mesh, material, Mat4::IDENTITY)
+        };
+        names.iter().map(item).collect()
+    }
+
+    #[test]
+    fn a_mended_order_is_the_sorted_one() {
+        let mut seed = 21u64;
+        let mut rnd = move |under: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % under as u64) as usize
+        };
+        let jobs = shoal_jobs::JobPool::new(2);
+        let (mut mended_ones, mut sorted_ones) = (0, 0);
+        for round in 0..300 {
+            let mut named = |count: usize| -> Vec<(u32, u32)> {
+                (0..count)
+                    .map(|_| (rnd(40) as u32, rnd(12) as u32))
+                    .collect()
+            };
+            let was = named(1 + round * 3);
+            let new = named(round % 9);
+            let mut is = was.clone();
+            let from = rnd(was.len() + 1);
+            let gone = rnd(12).min(was.len() - from);
+            is.splice(from..from + gone, new);
+            let (was, is) = (drawn(&was), drawn(&is));
+            let (mut last, mut pairs) = (Vec::new(), Vec::new());
+            read_list(&jobs, &was, &mut last);
+            read_list(&jobs, &is, &mut pairs);
+            let mut mended = Vec::new();
+            if mend_order((&last, &batch_order(&was)), &pairs, &mut mended) {
+                assert_eq!(mended, batch_order(&is), "round {round}");
+                mended_ones += 1;
+            } else {
+                sorted_ones += 1;
+            }
+        }
+        assert!(
+            mended_ones > 250 && sorted_ones > 0,
+            "{mended_ones}, {sorted_ones}"
+        );
+        let mut none = Vec::new();
+        assert!(!mend_order((&[], &[]), &[3, 1], &mut none), "a first list");
+    }
+
+    #[test]
+    fn a_list_is_read_alike_on_any_pool() {
+        let names: Vec<(u32, u32)> = (0..9000).map(|k| (k * 7 % 501, k * 3 % 89)).collect();
+        let items = drawn(&names);
+        let read = |threads| {
+            let mut pairs = Vec::new();
+            let keys = read_list(&shoal_jobs::JobPool::new(threads), &items, &mut pairs);
+            (keys.hash, keys.narrow, keys.meshes, pairs)
+        };
+        let alone = read(1);
+        assert_eq!(alone, read(7));
+        assert!(alone.1 && alone.2 == 501);
+        let mut other = names;
+        other.swap(4095, 4096);
+        let hash = read_list(
+            &shoal_jobs::JobPool::new(3),
+            &drawn(&other),
+            &mut Vec::new(),
+        )
+        .hash;
+        assert_ne!(hash, alone.0, "the order is hashed, across stretches too");
+    }
+
     #[test]
     fn the_radix_sort_is_a_comparison_sorts_order() {
         let mut seed = 99u64;
@@ -549,24 +698,34 @@ mod tests {
                 ms[25]
             };
             let before = time(&|| {
-                std::hint::black_box(list_hash(&items));
                 std::hint::black_box(before_order(&items));
             });
+            let jobs = crate::pool_per_core();
             let kept = std::cell::RefCell::new(Vec::new());
             let read = time(&|| {
-                std::hint::black_box(list_hash(&items));
-                std::hint::black_box(list_keys(&items, &mut kept.borrow_mut()).meshes);
+                std::hint::black_box(read_list(&jobs, &items, &mut kept.borrow_mut()).meshes);
             });
             let mut pairs = Vec::new();
-            let keys = list_keys(&items, &mut pairs);
+            let keys = read_list(&jobs, &items, &mut pairs);
             let sort = std::cell::RefCell::new((SortScratch::default(), Vec::new()));
             let sorted = time(&|| {
                 let (scratch, order) = &mut *sort.borrow_mut();
                 order_into(&items, &keys, &pairs, scratch, order);
             });
             assert_eq!(batch_order(&items), before_order(&items));
+            let mut fewer = pairs.clone();
+            fewer.drain(50_000..50_006);
+            let (_, order) = &mut *sort.borrow_mut();
+            let mended = std::cell::RefCell::new(Vec::new());
+            let mend = time(&|| {
+                assert!(mend_order(
+                    (&pairs, order),
+                    &fewer,
+                    &mut mended.borrow_mut()
+                ));
+            });
             println!(
-                "{} items in runs of 1 to {longest}, median of 50: before (hashed, keyed, compared) {before:.3} ms; now hashed and keyed {read:.3} ms + radix-sorted {sorted:.3} ms",
+                "{} items in runs of 1 to {longest}, median of 50: compared {before:.3} ms; read {read:.3} ms, radix-sorted {sorted:.3} ms, mended {mend:.3} ms",
                 items.len()
             );
         }

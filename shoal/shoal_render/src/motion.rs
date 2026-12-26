@@ -11,6 +11,7 @@ pub(crate) const NEW: u32 = u32::MAX;
 const REACH: f32 = 1.5;
 /// Of one mesh and material, at most as many as are told apart by where they were.
 const FEW: usize = 64;
+const PLACES_PER_JOB: usize = 4096;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -44,36 +45,53 @@ fn apart(one: &Model, other: &Model) -> f32 {
 
 /// Each place's in last frame's order where the lists differ: names (material, mesh) rise in both.
 pub(crate) fn places_before(
+    jobs: &shoal_jobs::JobPool,
     (names, models): (&[u32], &[Model]),
-    (last_names, last_models): (&[u32], &[Model]),
+    last: (&[u32], &[Model]),
     before: &mut Vec<u32>,
 ) {
     before.clear();
-    let mut from = 0;
+    before.resize(names.len(), NEW);
+    jobs.scope(|s| {
+        let (mut from, mut rest) = (0, &mut before[..]);
+        while from < names.len() {
+            // Cut between two runs of a name.
+            let cut = (from + PLACES_PER_JOB).min(names.len());
+            let name = names[cut - 1];
+            let to = cut + names[cut..].iter().take_while(|n| **n == name).count();
+            let (stretch, after) = std::mem::take(&mut rest).split_at_mut(to - from);
+            let these = (&names[from..to], &models[from..to]);
+            s.spawn(move |_| stretch_before(these, last, stretch));
+            (from, rest) = (to, after);
+        }
+    });
+}
+
+fn stretch_before(
+    (names, models): (&[u32], &[Model]),
+    (last_names, last_models): (&[u32], &[Model]),
+    before: &mut [u32],
+) {
+    let (mut first, mut from) = (0, last_names.partition_point(|n| *n < names[0]));
     for run in names.chunk_by(|a, b| a == b) {
-        let first = before.len();
         let is_before = |name: &&u32| **name < run[0];
         from += last_names[from..].iter().take_while(is_before).count();
         let is_same = |name: &&u32| **name == run[0];
         let many = last_names[from..].iter().take_while(is_same).count();
-        before.extend(
-            models[first..]
-                .iter()
-                .take(run.len())
-                .enumerate()
-                .map(|(k, model)| {
-                    let far = |place: usize| apart(model, &last_models[place]);
-                    if many == run.len() && far(from + k) < REACH {
-                        return (from + k) as u32;
-                    }
-                    if many > FEW {
-                        return NEW;
-                    }
-                    let near = (from..from + many).min_by(|&a, &b| far(a).total_cmp(&far(b)));
-                    near.filter(|&place| far(place) < REACH)
-                        .map_or(NEW, |place| place as u32)
-                }),
-        );
+        let places = before[first..].iter_mut().zip(&models[first..]);
+        for (k, (before, model)) in places.take(run.len()).enumerate() {
+            let far = |place: usize| apart(model, &last_models[place]);
+            *before = if many == run.len() && far(from + k) < REACH {
+                (from + k) as u32
+            } else if many > FEW {
+                NEW
+            } else {
+                let near = (from..from + many).min_by(|&a, &b| far(a).total_cmp(&far(b)));
+                near.filter(|&place| far(place) < REACH)
+                    .map_or(NEW, |place| place as u32)
+            };
+        }
+        first += run.len();
     }
 }
 
@@ -142,6 +160,16 @@ impl MotionGpu {
         self.items = Some((hash, len));
     }
 
+    /// The first `count` models' staging memory; none for none.
+    pub fn first_models(
+        &self,
+        queue: &wgpu::Queue,
+        count: usize,
+    ) -> Option<wgpu::QueueWriteBufferView> {
+        let size = wgpu::BufferSize::new((count * size_of::<Model>()) as u64)?;
+        queue.write_buffer_with(&self.prev_models, 0, size)
+    }
+
     pub fn write_models(&self, queue: &wgpu::Queue, first: usize, models: &[[[f32; 4]; 4]]) {
         if !models.is_empty() {
             queue.write_buffer(
@@ -180,15 +208,16 @@ mod tests {
         let last = of(known.into_iter().chain(rivets(70)).collect());
         let known = [(5, 9.8), (7, 23.9), (7, 27.9), (8, 50.0), (9, 100.0)];
         let now = of(known.into_iter().chain(rivets(70)).collect());
+        let jobs = shoal_jobs::JobPool::new(2);
         let mut before = Vec::new();
-        places_before((&now.0, &now.1), (&last.0, &last.1), &mut before);
+        places_before(&jobs, (&now.0, &now.1), (&last.0, &last.1), &mut before);
         assert_eq!(before[..5], [1, 3, 4, NEW, NEW]);
         assert!(before[5..].iter().all(|&place| place == NEW));
         // As many as there were, but not the same ones: none leaps across to another's place.
         let now = of(vec![(5, 9.8), (7, 23.9), (7, 27.9), (7, 40.0)]);
-        places_before((&now.0, &now.1), (&last.0, &last.1), &mut before);
+        places_before(&jobs, (&now.0, &now.1), (&last.0, &last.1), &mut before);
         assert_eq!(before, [1, 3, 4, NEW]);
-        places_before((&now.0, &now.1), (&[], &[]), &mut before);
+        places_before(&jobs, (&now.0, &now.1), (&[], &[]), &mut before);
         assert_eq!(before, [NEW; 4]);
     }
 

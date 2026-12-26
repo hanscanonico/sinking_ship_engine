@@ -3,7 +3,7 @@
 use glam::Vec4;
 
 use crate::batch::{
-    add_to_batches, back_to_front, instance_normal, list_hash, list_keys, order_into, Gather,
+    add_to_batches, back_to_front, instance_normal, mend_order, order_into, read_list, Gather,
     InstanceU, Instances, Scratch, Seen, SkinBatch, Stood, CASTS, DRAW_ARGS_SIZE,
     INSTANCES_PER_UPLOAD_JOB, INSTANCE_SIZE, MODEL_SIZE, SEEN_CLEAR, SEEN_PER_JOB, WATER,
 };
@@ -307,15 +307,24 @@ impl Renderer {
 
     /// By material, mesh, index; the same items as last frame (her body) keep last frame's order.
     fn sort_items(&mut self, items: &[DrawItem]) -> u64 {
-        let hash = list_hash(items);
-        if self.order_cache.0 != hash || self.order_cache.1.len() != items.len() {
-            // Radix-sorted (ADR 0044).
-            let s = &mut self.scratch;
-            let keys = list_keys(items, &mut s.pairs);
-            order_into(items, &keys, &s.pairs, &mut s.sort, &mut self.order_cache.1);
-            self.order_cache.0 = hash;
+        let s = &mut self.scratch;
+        let keys = read_list(&self.jobs, items, &mut s.sort.read);
+        let (last, order) = &mut self.order_cache;
+        if *last != keys.hash || order.len() != items.len() {
+            // Mostly a few things more or less than last frame's, else radix-sorted (ADR 0044).
+            let mends = s.narrow && keys.narrow;
+            let (read, mended) = (&s.sort.read, &mut s.sort.mended);
+            if mends && mend_order((&s.pairs, order), read, mended) {
+                std::mem::swap(order, mended);
+            } else {
+                let read = std::mem::take(&mut s.sort.read);
+                order_into(items, &keys, &read, &mut s.sort, order);
+                s.sort.read = read;
+            }
+            std::mem::swap(&mut s.pairs, &mut s.sort.read);
+            (*last, s.narrow) = (keys.hash, keys.narrow);
         }
-        hash
+        keys.hash
     }
 
     fn count_geometry(
@@ -555,22 +564,33 @@ impl Renderer {
             s.before.clear();
             if known {
                 let last = (&s.last_names[..], &s.last_models[..]);
-                motion::places_before((&s.names, &s.models), last, &mut s.before);
+                motion::places_before(&self.jobs, (&s.names, &s.models), last, &mut s.before);
             }
             std::mem::swap(&mut s.names, &mut s.last_names);
         }
         let (main_slots, models, last) = (&s.passes[0].0, &s.models, &s.last_models);
         let before = &s.before;
-        s.prev.clear();
-        s.prev.extend(main_slots.iter().map(|&k| {
-            let place = if same {
-                k
-            } else {
-                before.get(k as usize).copied().unwrap_or(motion::NEW)
-            };
-            motion::prev_model(last, models[k as usize], place)
-        }));
-        self.motion.write_models(&self.ctx.queue, 0, &s.prev);
+        let place_of = |k: u32| match same {
+            true => k,
+            false => before.get(k as usize).copied().unwrap_or(motion::NEW),
+        };
+        let staged = (self.motion).first_models(&self.ctx.queue, main_slots.len());
+        if let Some(mut view) = staged {
+            let mut rest = view.slice(..);
+            self.jobs.scope(|s| {
+                for piece in main_slots.chunks(INSTANCES_PER_UPLOAD_JOB) {
+                    let (head, tail) = rest.split_at(piece.len() * MODEL_SIZE);
+                    rest = tail;
+                    s.spawn(move |_| {
+                        let (whole, _) = head.into_chunks::<MODEL_SIZE>();
+                        for (out, &k) in whole.into_iter().zip(piece) {
+                            let was = motion::prev_model(last, models[k as usize], place_of(k));
+                            out.write(bytemuck::cast(was));
+                        }
+                    });
+                }
+            });
+        }
         self.motion.write_models(&self.ctx.queue, placed, skin_prev);
         self.motion.keep_items(hash, items);
         std::mem::swap(&mut s.models, &mut s.last_models);
