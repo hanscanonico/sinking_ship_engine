@@ -871,6 +871,10 @@ impl Game for Play {
         };
         // The settings first: her panes are lit for the time of day's sun as she is dressed.
         let window = !self.start.scripted;
+        // A scripted run draws the look as tuned, on any GPU and beside any other run.
+        if let Some(flow) = self.flow.as_mut().filter(|_| window) {
+            flow.suit_gpu(ctx.renderer);
+        }
         self.perform(ctx, vec![flow::Effect::ApplySettings { window }]);
         self.perform(ctx, start);
         if !self.her.is_pending() {

@@ -24,7 +24,32 @@ pub enum Part {
 pub const SCALE_MIN: f32 = 0.5;
 pub const SCALE_MAX: f32 = 1.0;
 
-pub const AUTOMATIC: Preset = Preset::High;
+/// The look as tuned, where the GPU was not timed: a scripted run, a shot, a test.
+pub const UNTIMED: Preset = Preset::High;
+
+/// `shoal_render::pass_ms` of a GPU that did not answer in time.
+pub const TOO_SLOW: f32 = 10_000.0;
+
+/// Milliseconds of the GPU's a frame may take: 60 a second.
+const FRAME_MS: f32 = 1000.0 / 60.0;
+
+/// The Titanic's frame on High at 1920x1080, in passes of `shoal_render::pass_ms` (ADR 0560).
+const HIGH_PASSES: f32 = 20.0;
+/// The freighter's on Medium: fewer frames on the Titanic, rather than Low's half resolution.
+const MEDIUM_PASSES: f32 = 12.0;
+
+/// The best preset a GPU holds 60 frames a second at over `pixels`, by its `pass_ms`.
+pub fn suited(pass_ms: f32, pixels: u32) -> Preset {
+    let share = pixels as f32 / (1920.0 * 1080.0);
+    let holds = |passes: f32| pass_ms * passes * share <= FRAME_MS;
+    if holds(HIGH_PASSES) {
+        Preset::High
+    } else if holds(MEDIUM_PASSES) {
+        Preset::Medium
+    } else {
+        Preset::Low
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Row {
@@ -110,10 +135,24 @@ mod tests {
         assert_eq!(row(Preset::Low).render_scale, SCALE_MIN);
         assert_eq!(of(99), Preset::High);
         assert_eq!(of(-7), Preset::Low);
-        assert_eq!(AUTOMATIC, Preset::High);
+        assert_eq!(UNTIMED, Preset::High);
         assert!(
             ROWS.iter().all(|r| r.antialias),
             "anti-aliased at every preset"
         );
+    }
+
+    #[test]
+    fn a_weaker_gpu_or_a_larger_window_never_gets_a_dearer_preset() {
+        let full_hd = 1920 * 1080;
+        assert_eq!(suited(0.5, full_hd), Preset::High, "an RTX 5070 Laptop");
+        assert_eq!(suited(1.1, full_hd), Preset::Medium);
+        assert_eq!(suited(9.4, full_hd), Preset::Low, "an Intel UHD");
+        assert_eq!(suited(TOO_SLOW, 1280 * 720), Preset::Low);
+        let every = [0.2, 0.5, 0.8, 1.0, 1.3, 2.0, 5.0, 9.4, TOO_SLOW];
+        for pair in every.windows(2) {
+            assert!(suited(pair[0], full_hd) >= suited(pair[1], full_hd));
+            assert!(suited(pair[0], full_hd) >= suited(pair[0], 4 * full_hd));
+        }
     }
 }

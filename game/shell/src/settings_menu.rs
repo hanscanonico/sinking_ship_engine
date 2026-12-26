@@ -529,9 +529,11 @@ impl SettingsMenu {
                 Some(SettingsAction::ResetKeys)
             }
             SettingsInput::Defaults => {
-                // A reset of the look and the sound does not unsay the menu's language.
+                // A reset of the look and the sound does not unsay the menu's language, nor the GPU.
                 *settings = GameSettings {
                     language: settings.language.clone(),
+                    timed_gpu: settings.timed_gpu.clone(),
+                    automatic: settings.automatic,
                     ..GameSettings::default()
                 };
                 Some(SettingsAction::Apply { window: true })

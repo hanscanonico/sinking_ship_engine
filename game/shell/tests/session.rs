@@ -7,6 +7,7 @@ use shell::game_settings::{self, GameSettings, Window};
 use shell::knockout_feed::{self, KnockoutFeed};
 use shell::match_results::{self, ResultsAction, ResultsPress, ResultsScreen};
 use shell::session::{SessionPoints, SessionTally};
+use shell::settings_menu::{SettingsInput, SettingsMenu};
 use shell::{feed_text, KeyWords, Language, Seats, Words};
 use sim::bonus_kind::BonusKind;
 use sim::match_stats::MatchStats;
@@ -144,11 +145,73 @@ fn the_graphics_are_the_games_own_until_picked() {
     assert_eq!(
         settings.preset(),
         Preset::High,
-        "the look as tuned, on a desktop"
+        "the look as tuned, until the GPU is timed"
     );
     assert_eq!(settings.render_scale(), 1.0);
     assert_eq!(settings.max_fps, 0, "no cap");
     assert!(settings.show_fps, "the Godot game's default");
+}
+
+const FULL_HD: u32 = 1920 * 1080;
+const FAST: f32 = 0.1;
+const SLOW: f32 = 9.0;
+
+#[test]
+fn a_gpu_is_timed_once_and_its_preset_found_again_from_the_file() {
+    let file = TempFile::new("gpu_timed");
+    let mut settings = GameSettings::default();
+    settings.suit("a fast one", FULL_HD, || FAST);
+    assert_eq!(settings.preset(), Preset::High);
+    settings.save(file.path()).unwrap();
+    let mut read = GameSettings::read(file.path());
+    assert_eq!(read.timed_gpu, settings.timed_gpu);
+    read.suit("a fast one", FULL_HD, || panic!("known, and on High"));
+    assert_eq!(read.preset(), Preset::High);
+
+    read.suit("a weak one", FULL_HD, || SLOW);
+    assert_eq!(read.preset(), Preset::Low, "another GPU is timed anew");
+    assert_eq!(read.render_scale(), 0.5, "and Low's scale comes with it");
+    assert_eq!(read.quality, game_settings::AUTOMATIC, "still the game's");
+}
+
+#[test]
+fn a_gpu_left_on_less_than_high_is_timed_again_and_its_best_kept() {
+    let mut settings = GameSettings::default();
+    settings.suit("busy", FULL_HD, || SLOW);
+    assert_eq!(settings.preset(), Preset::Low);
+    settings.suit("busy", FULL_HD, || FAST);
+    assert_eq!(settings.preset(), Preset::High);
+    let mut weak = GameSettings::default();
+    weak.suit("weak", FULL_HD, || SLOW);
+    weak.suit("weak", FULL_HD, || SLOW * 2.0);
+    assert_eq!(weak.timed_gpu.unwrap().pass_ms, SLOW);
+}
+
+#[test]
+fn a_preset_picked_is_kept_whatever_the_gpu() {
+    let mut settings = GameSettings {
+        quality: Preset::High as i32,
+        ..GameSettings::default()
+    };
+    settings.suit("weak", FULL_HD, || SLOW);
+    assert_eq!(settings.preset(), Preset::High);
+    settings.suit("weak", FULL_HD, || panic!("nothing hangs on it"));
+    let mut menu = SettingsMenu::open(0);
+    menu.input(&mut settings, SettingsInput::Defaults);
+    assert_eq!(
+        settings.preset(),
+        Preset::Low,
+        "the defaults are this GPU's"
+    );
+}
+
+#[test]
+fn a_gpu_time_that_is_none_is_not_read() {
+    let file = TempFile::new("gpu_none");
+    for said in ["null", "0", "-3", "\"fast\""] {
+        file.write(&format!("{{\"gpuName\": \"x\", \"gpuPassMs\": {said}}}"));
+        assert_eq!(GameSettings::read(file.path()).timed_gpu, None, "{said}");
+    }
 }
 
 #[test]

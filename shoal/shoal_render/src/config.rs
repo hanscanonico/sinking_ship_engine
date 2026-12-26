@@ -107,6 +107,7 @@ impl GpuOptions {
     pub fn from_vars(var: impl Fn(&str) -> Option<String>) -> GpuOptions {
         GpuOptions {
             fallback_adapter: var("SHOAL_FALLBACK_ADAPTER").is_some_and(|v| v != "0"),
+            low_power: var("SHOAL_LOW_POWER").is_some_and(|v| v != "0"),
             timestamps: Profile::parse(var("SHOAL_PROFILE").as_deref()).gpu,
         }
     }
@@ -161,8 +162,9 @@ mod tests {
         assert_eq!(serial.lod, LodSettings::OFF);
         let gpu = GpuOptions::from_vars(vars(&[
             ("SHOAL_FALLBACK_ADAPTER", "1"),
+            ("SHOAL_LOW_POWER", "1"),
             ("SHOAL_PROFILE", "gpu"),
         ]));
-        assert!(gpu.fallback_adapter && gpu.timestamps);
+        assert!(gpu.fallback_adapter && gpu.low_power && gpu.timestamps);
     }
 }

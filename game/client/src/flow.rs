@@ -619,6 +619,24 @@ impl Flow {
         &self.settings
     }
 
+    /// What quality left to the game is on this GPU and window (ADR 0560); a new time is saved.
+    pub fn suit_gpu(&mut self, r: &shoal_render::Renderer) {
+        let (width, height) = r.size();
+        let timed = self.settings.timed_gpu.clone();
+        self.settings.suit(&r.ctx.info.name, width * height, || {
+            shoal_render::pass_ms(&r.ctx).unwrap_or(drawing::graphics_quality::TOO_SLOW)
+        });
+        log::info!(
+            "graphics: {:?} suits {:?} at {width}x{height}; drawn on {:?}",
+            self.settings.automatic,
+            self.settings.timed_gpu,
+            self.settings.preset()
+        );
+        if self.settings.timed_gpu != timed {
+            self.save_settings();
+        }
+    }
+
     pub fn bindings(&self) -> &KeyBindings {
         &self.bindings
     }
