@@ -27,6 +27,7 @@ mod mesh;
 mod mirror;
 mod motion;
 pub mod noise;
+mod occlusion;
 mod ocean;
 mod ocean_sim;
 pub mod ocean_spectrum;
@@ -428,6 +429,9 @@ pub struct Renderer {
     /// For meshes added from now on.
     lod_levels: bool,
     lod_reorder: bool,
+    /// Whether a frame's hidden instances are left out, and by what (ADR 0559).
+    occludes: bool,
+    occlusion: occlusion::Occlusion,
     staged: upload::Staged,
     /// A frame drawing the same (material, mesh) items in the same order reuses the order.
     order_cache: (u64, Vec<u32>),
@@ -627,6 +631,13 @@ impl Renderer {
         mirror_gpu.write(&ctx.queue, &[]);
         let rooms_gpu = rooms::RoomsGpu::new(device);
         let motion = motion::MotionGpu::new(device, &ctx.queue, instances.capacity);
+        let occlusion = occlusion::Occlusion::new(
+            device,
+            &ctx.queue,
+            &targets.depth_view,
+            scene,
+            instances.capacity,
+        );
         let taa = taa::Taa::new(
             device,
             &Self::taa_inputs(&targets, &linear_clamp, &exposure_gpu),
@@ -696,6 +707,7 @@ impl Renderer {
                 contact: &sea_contact_gpu,
                 ocean: &ocean_gpu,
                 wet_map: &wet_map_gpu,
+                drawn: &occlusion.drawn,
             },
         );
         let clear_group = frame_group::make_clear_group(
@@ -798,6 +810,8 @@ impl Renderer {
             lod: config.lod,
             lod_levels: config.lod_levels,
             lod_reorder: config.lod_reorder,
+            occludes: config.occlusion,
+            occlusion,
             staged: upload::Staged::default(),
             jobs,
             air,
@@ -1051,6 +1065,8 @@ impl Renderer {
         }
         self.fxaa.resize(device, width, height);
         self.air.set_depth(device, &self.targets.depth_view);
+        self.occlusion
+            .resize(device, &self.targets.depth_view, scene);
         self.exposure_gpu
             .resize(device, &self.targets.hdr_view, scene.0, scene.1);
         self.taa.resize(
