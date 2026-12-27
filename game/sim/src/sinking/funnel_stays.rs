@@ -102,9 +102,7 @@ impl FunnelStays {
     fn gap(&self, state: &FloodState, funnel: usize) -> f64 {
         let rotation = &state.rotation;
         let foundation = self.funnels[funnel].base;
-        let foot = (rotation[3] * foundation.x)
-            + (rotation[4] * foundation.y)
-            + (rotation[5] * foundation.z);
+        let foot = state.height_of(foundation);
 
         // Past her beam ends or on end, past them all.
         let tilted = SimMath::min(

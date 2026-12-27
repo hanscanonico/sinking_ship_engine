@@ -1,5 +1,7 @@
 // Shared by every Shoal shader: frame globals, the sky, its clouds and the air (ADR 0035).
 
+#import sh
+
 struct Globals {
     view_proj: mat4x4<f32>,
     inv_view_proj: mat4x4<f32>,
@@ -276,17 +278,7 @@ fn cloud_sun_shadow(p: vec3<f32>) -> f32 {
 
 fn sh_irradiance(n: vec3<f32>) -> vec3<f32> {
     // Real SH bands 0..2, pre-convolved with the cosine lobe (atmosphere.wgsl, sky_sh).
-    let c = air_sh;
-    var r = c[0].rgb * 0.282095;
-    r += c[1].rgb * 0.488603 * n.y;
-    r += c[2].rgb * 0.488603 * n.z;
-    r += c[3].rgb * 0.488603 * n.x;
-    r += c[4].rgb * 1.092548 * n.x * n.y;
-    r += c[5].rgb * 1.092548 * n.y * n.z;
-    r += c[6].rgb * 0.315392 * (3.0 * n.z * n.z - 1.0);
-    r += c[7].rgb * 1.092548 * n.x * n.z;
-    r += c[8].rgb * 0.546274 * (n.x * n.x - n.y * n.y);
-    return max(r, vec3<f32>(0.0)) + g.fill.rgb * (0.7 + 0.3 * n.y);
+    return sh_sum(air_sh, n) + g.fill.rgb * (0.7 + 0.3 * n.y);
 }
 
 // Over absolute luminance, before pre-exposure: aerial perspective and fog (ADR 0035).

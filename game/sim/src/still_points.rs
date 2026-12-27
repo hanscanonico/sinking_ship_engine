@@ -167,12 +167,7 @@ impl StillPoints {
         self.world_set = false;
         self.floors_set = false;
         self.heights_set = false;
-        let same_map = match (&pose.cells, &self.map) {
-            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
-            (None, None) => true,
-            _ => false,
-        };
-        if !same_map {
+        if !CellMap::same_or_none(&pose.cells, &self.map) {
             self.map = pose.cells.clone();
             self.located = false;
             self.chained = false;

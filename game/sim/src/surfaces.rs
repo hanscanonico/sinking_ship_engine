@@ -39,6 +39,20 @@ pub struct Contact {
 }
 
 impl Contact {
+    /// A body or a crate held out of what it touches; the m/s into it that it took.
+    pub fn hold(&self, pos: &mut Vec3, vel: &mut Vec3) -> f64 {
+        // Held as Godot's Vector3: the last digit says which deck is under it, which wall is met next.
+        *pos = (*pos + (Vec3::new(self.normal.x, 0.0, self.normal.y) * self.depth)).held();
+        let mut planar = Vec2::new(vel.x, vel.z);
+        let into = -planar.dot(self.normal);
+        if into > 0.0 {
+            planar = planar + (self.normal * into);
+            *vel = Vec3::new(planar.x, vel.y, planar.y);
+        }
+
+        into
+    }
+
     pub fn new(outward: Vec2, overlap: f64, span: i32) -> Self {
         Contact {
             normal: outward,

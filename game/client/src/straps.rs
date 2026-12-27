@@ -1,5 +1,6 @@
 //! Braces cast anew on the clothes under them: the file's float off the cloth (ADR 0032).
 
+use crate::worn_over::{add, heaviest};
 use glam::{Vec2, Vec3};
 use shoal_asset::figure::{Figure, FigurePart};
 use shoal_render::SkinnedVertex;
@@ -432,30 +433,14 @@ impl Clothes {
         let mut sum: Vec<(u32, f32)> = Vec::with_capacity(12);
         for (corner, share) in self.corners_of(found.triangle).iter().zip(found.shares) {
             for (&joint, &weight) in corner.joints.iter().zip(&corner.weights) {
-                let weight = weight * share.max(0.0);
-                if weight <= 0.0 {
-                    continue;
-                }
-                match sum.iter_mut().find(|(j, _)| *j == joint) {
-                    Some((_, w)) => *w += weight,
-                    None => sum.push((joint, weight)),
-                }
+                add(&mut sum, joint, weight * share.max(0.0));
             }
         }
-        sum.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-        sum.truncate(4);
-        let total: f32 = sum.iter().map(|(_, w)| w).sum();
-        let mut joints = [0; 4];
-        let mut weights = [0.0; 4];
-        if total <= 0.0 {
+        if sum.is_empty() {
             let first = self.corners_of(found.triangle)[0];
             return (first.joints, first.weights);
         }
-        for (at, (joint, weight)) in sum.into_iter().enumerate() {
-            joints[at] = joint;
-            weights[at] = weight / total;
-        }
-        (joints, weights)
+        heaviest(sum)
     }
 }
 

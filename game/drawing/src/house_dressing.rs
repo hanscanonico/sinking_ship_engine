@@ -189,8 +189,11 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
             )
         })
         .collect();
-    let free =
-        |taken: &[(f64, f64)], from: f64, to: f64| taken.iter().all(|&(a, b)| b <= from || a >= to);
+    let free = |taken: &[(f64, f64)], from: f64, to: f64| {
+        from > face.from + FACE_END
+            && to < face.to - FACE_END
+            && taken.iter().all(|&(a, b)| b <= from || a >= to)
+    };
 
     if !face.room && high >= DOOR_WALL {
         // Doors first: an end's in its middle, a long side's every DOOR_PITCH.
@@ -210,9 +213,7 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
             for shift in [0.0, DOOR_SHIFT, -DOOR_SHIFT] {
                 let at = at + shift;
                 let (from, to) = (at - DOOR_WIDE * 0.5 - 0.1, at + DOOR_WIDE * 0.5 + 0.1);
-                if from > face.from + FACE_END
-                    && to < face.to - FACE_END
-                    && free(&taken, from, to)
+                if free(&taken, from, to)
                     && before.clear(from, to, 0.0, DOOR_HIGH + 0.1, DOOR_BEFORE)
                 {
                     dressing.doors.push(at);
@@ -227,9 +228,7 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
             for aside in [BUCKETS_ASIDE, -BUCKETS_ASIDE] {
                 let at = middle + aside;
                 let (from, to) = (at - BUCKETS_HALF, at + BUCKETS_HALF);
-                if from > face.from + FACE_END
-                    && to < face.to - FACE_END
-                    && free(&taken, from, to)
+                if free(&taken, from, to)
                     && before.clear(from, to, 0.0, BUCKETS_TOP, BUCKETS_BEFORE)
                 {
                     dressing.buckets.push(at);

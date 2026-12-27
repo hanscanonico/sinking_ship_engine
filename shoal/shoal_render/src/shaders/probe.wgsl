@@ -11,14 +11,19 @@ struct ProbeU {
 @group(0) @binding(13) var<uniform> probe: ProbeU;
 @group(0) @binding(14) var probe_sampler: sampler;
 
-// Box-projected (rgb); weight (a) 0 outside the box, rising to 1 within the fade distance.
-fn probe_reflection(world: vec3<f32>, r: vec3<f32>, rough: f32) -> vec4<f32> {
-    if (probe.box_min.w < 0.5 || capturing()) { return vec4<f32>(0.0); }
+// 0 with no probe or outside its box, rising to 1 within the fade distance.
+fn probe_share(world: vec3<f32>) -> f32 {
+    if (probe.box_min.w < 0.5 || capturing()) { return 0.0; }
     let lo = world - probe.box_min.xyz;
     let hi = probe.box_max.xyz - world;
     let edge = min(min(min(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
-    if (edge <= 0.0) { return vec4<f32>(0.0); }
-    let w = clamp(edge / probe.capture.w, 0.0, 1.0);
+    return clamp(edge / probe.capture.w, 0.0, 1.0);
+}
+
+// Box-projected (rgb); weight (a) 0 outside the box, rising to 1 within the fade distance.
+fn probe_reflection(world: vec3<f32>, r: vec3<f32>, rough: f32) -> vec4<f32> {
+    let w = probe_share(world);
+    if (w <= 0.0) { return vec4<f32>(0.0); }
     let rs = select(r, vec3<f32>(1e-5), abs(r) < vec3<f32>(1e-5));
     let t_hi = (probe.box_max.xyz - world) / rs;
     let t_lo = (probe.box_min.xyz - world) / rs;

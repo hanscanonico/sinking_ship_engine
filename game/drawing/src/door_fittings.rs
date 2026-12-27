@@ -108,6 +108,16 @@ pub struct Doorway {
 }
 
 impl Doorway {
+    /// The wall's face a leaf hangs on, which way it opens off it, and its jamb.
+    fn hinge(&self, side: i32, at_from: bool) -> (f64, f64, f64) {
+        let (face, away) = if side == 0 {
+            (self.low, -1.0)
+        } else {
+            (self.high, 1.0)
+        };
+        (face, away, if at_from { self.from } else { self.to })
+    }
+
     pub fn width(&self) -> f64 {
         self.to - self.from
     }
@@ -867,9 +877,7 @@ fn inward_first(fittings: &Fittings, doorway: &Doorway) -> [i32; 2] {
 }
 
 fn leaf(doorway: &Doorway, lies: Rect2, (side, at_from): (i32, bool), wide: f64) -> Leaf {
-    let face = if side == 0 { doorway.low } else { doorway.high };
-    let away = if side == 0 { -1.0 } else { 1.0 };
-    let jamb = if at_from { doorway.from } else { doorway.to };
+    let (face, away, jamb) = doorway.hinge(side, at_from);
     let into = if at_from { 1.0 } else { -1.0 };
     let pin = doorway.point(jamb, face, 0.0);
     let quarter = span(
@@ -1041,9 +1049,7 @@ fn set_leaf(
 ) {
     let (side, at_from) = hung;
     let wood = doorway.kind == Kind::Wood;
-    let face = if side == 0 { doorway.low } else { doorway.high };
-    let away = if side == 0 { -1.0 } else { 1.0 };
-    let jamb = if at_from { doorway.from } else { doorway.to };
+    let (face, away, jamb) = doorway.hinge(side, at_from);
     let along = axes::point(doorway.point(if at_from { 1.0 } else { -1.0 }, 0.0, 0.0));
     let outward = axes::point(doorway.point(0.0, away, 0.0));
     let corner = axes::point(doorway.point(jamb, face, doorway.sill));

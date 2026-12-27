@@ -3,6 +3,7 @@
 use super::{Effect, Flow, OnMatch, State};
 use crate::match_loop::{Control, Recording};
 use crate::match_start::{Kind, Order};
+use drawing::maths::Draws;
 use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
@@ -152,26 +153,19 @@ impl Flow {
         effects
     }
 
-    /// Xorshift64*, drawn here where a clock may be read, never in the sim.
+    /// Drawn here where a clock may be read, never in the sim.
     fn draw_seed(&mut self) -> u32 {
-        let (seed, state) = self.seed_after();
-        self.seeds = state;
-        seed
+        seed_from(&mut self.seeds)
     }
 
     /// Not drawn yet: what is baked ahead for.
     fn next_seed(&self) -> u32 {
-        self.seed_after().0
+        seed_from(&mut self.seeds.clone())
     }
+}
 
-    fn seed_after(&self) -> (u32, u64) {
-        let mut x = self.seeds;
-        x ^= x >> 12;
-        x ^= x << 25;
-        x ^= x >> 27;
-        let seed = (x.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 33) as u32 % (i32::MAX as u32) + 1;
-        (seed, x)
-    }
+fn seed_from(draws: &mut Draws) -> u32 {
+    (draws.next_u64() >> 33) as u32 % (i32::MAX as u32) + 1
 }
 
 /// Its problems a line each, as the menu shows them.

@@ -543,10 +543,14 @@ impl Movement {
                 gravity.z * rise / gravity.y,
             );
         player.vel = player.vel.with_y(rise);
+        Self::leave_floor(player);
+        player.jumped = true;
+    }
+
+    fn leave_floor(player: &mut PlayerState) {
         player.body = PlayerBody::Airborne;
         player.surface = Surfaces::NONE;
         player.fall_from = player.pos.y;
-        player.jumped = true;
     }
 
     /// Only a jumper steers: a fall, a vault or a staggered jumper flies where it was sent.
@@ -1049,9 +1053,7 @@ impl Movement {
                         continue;
                     }
 
-                    player.body = PlayerBody::Airborne;
-                    player.surface = Surfaces::NONE;
-                    player.fall_from = player.pos.y;
+                    Self::leave_floor(player);
                     player.vel = player.vel.with_y(self.rules.vault_lift);
                     events.push(SimEvent::vaulted(tick, player.seat));
                     let by = player.seat;
@@ -1357,18 +1359,7 @@ impl Movement {
 
     /// The m/s into it that it took.
     fn hold(player: &mut PlayerState, contact: &Contact) -> f64 {
-        // Held as Godot's Vector3: on a deck's seam, the last digit says which deck is under it.
-        player.pos = (player.pos
-            + (Vec3::new(contact.normal.x, 0.0, contact.normal.y) * contact.depth))
-            .held();
-        let mut planar = Vec2::new(player.vel.x, player.vel.z);
-        let into = -planar.dot(contact.normal);
-        if into > 0.0 {
-            planar = planar + (contact.normal * into);
-            player.vel = Vec3::new(planar.x, player.vel.y, planar.y);
-        }
-
-        into
+        contact.hold(&mut player.pos, &mut player.vel)
     }
 
     /// A falling body lands staggered by the drop; a swimmer's height is the water's.
@@ -1651,7 +1642,12 @@ impl Movement {
         }
 
         let flowing = currents.at(piece_pose, Faces::to_ship(self.up) * pos);
-        let turned = Faces::to_frame(self.up) * Vec3::new(flowing.x, 0.0, flowing.y);
+        self.in_frame(flowing)
+    }
+
+    /// A way along her deck, in the tick's frame.
+    fn in_frame(&self, flat: Vec2) -> Vec2 {
+        let turned = Faces::to_frame(self.up) * Vec3::new(flat.x, 0.0, flat.y);
         Vec2::new(turned.x, turned.z)
     }
 
@@ -1701,8 +1697,7 @@ impl Movement {
 
         let mut hit = falls.pour_on(piece_pose, Faces::to_ship(self.up) * pos);
         if let Some(hit) = hit.as_mut() {
-            let turned = Faces::to_frame(self.up) * Vec3::new(hit.out.x, 0.0, hit.out.y);
-            hit.out = Vec2::new(turned.x, turned.z);
+            hit.out = self.in_frame(hit.out);
         }
 
         hit

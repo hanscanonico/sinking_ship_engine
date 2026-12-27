@@ -25,15 +25,9 @@ pub fn moment(text: &str) -> Result<i32, String> {
             .filter(|&t| t >= 0)
             .ok_or_else(|| format!("tick:N takes a whole number of ticks, not \"{n}\""));
     }
-    let fine = text
-        .split(':')
-        .all(|part| part.trim().parse::<f64>().is_ok_and(|n| n >= 0.0));
-    if !fine {
-        return Err(format!(
-            "a moment is MM:SS[.s], seconds or tick:N, not \"{text}\""
-        ));
-    }
-    Ok((MatchArgs::clock_seconds(text) * Ticks::RATE as f64).round() as i32)
+    MatchArgs::read_clock(text)
+        .map(|seconds| (seconds * Ticks::RATE as f64).round() as i32)
+        .ok_or_else(|| format!("a moment is MM:SS[.s], seconds or tick:N, not \"{text}\""))
 }
 
 /// `WHEN` or `A..B`, every `every` ticks from A; B included when it falls on one.

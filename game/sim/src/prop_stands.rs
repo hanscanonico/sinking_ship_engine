@@ -173,9 +173,7 @@ impl PropStands {
         }
 
         if self.cell_of[index] != -1 {
-            let was = self.cell_of[index];
-            remove_first(&mut self.cells[was as usize], prop);
-            self.count_round(was, -1);
+            self.leave_cell(prop);
         }
 
         let into = &mut self.cells[cell as usize];
@@ -195,10 +193,14 @@ impl PropStands {
 
         self.gone[index] = 1;
         self.standing_count -= 1;
-        let was = self.cell_of[index];
+        self.leave_cell(prop);
+        self.cell_of[index] = -1;
+    }
+
+    fn leave_cell(&mut self, prop: i32) {
+        let was = self.cell_of[prop as usize];
         remove_first(&mut self.cells[was as usize], prop);
         self.count_round(was, -1);
-        self.cell_of[index] = -1;
     }
 
     pub fn clear(&mut self) {

@@ -256,28 +256,6 @@ fn clouds(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(air_out, vec2<i32>(id.xy), vec4<f32>(seen.rgb / air.sun.w, seen.a));
 }
 
-// In the order sh_irradiance reads it.
-fn sh_basis(n: vec3<f32>) -> array<f32, 9> {
-    return array<f32, 9>(
-        0.282095,
-        0.488603 * n.y,
-        0.488603 * n.z,
-        0.488603 * n.x,
-        1.092548 * n.x * n.y,
-        1.092548 * n.y * n.z,
-        0.315392 * (3.0 * n.z * n.z - 1.0),
-        1.092548 * n.x * n.z,
-        0.546274 * (n.x * n.x - n.y * n.y),
-    );
-}
-
-// The cosine lobe's convolution per band: pi, 2 pi / 3, pi / 4.
-fn sh_band(c: u32) -> f32 {
-    if (c == 0u) { return PI; }
-    if (c < 4u) { return 2.0 * PI / 3.0; }
-    return PI / 4.0;
-}
-
 var<workgroup> sh_sums: array<vec4<f32>, 576>;
 var<workgroup> sh_up: array<vec3<f32>, 64>;
 
