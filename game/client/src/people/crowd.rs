@@ -501,13 +501,14 @@ impl Crowd {
             let root = transform.w_axis.truncate();
             let distance = eye.map_or(0.0, |eye| eye.position.distance(root));
             if distance <= people_fx::WATER_RANGE.max(people_fx::BREATH_RANGE) {
-                let body = self.body(stand, shown.frame.figure_move, &marks, transform, distance);
+                let told = shown.frame.figure_move;
+                let body = self.body_near(stand, told, &marks, transform, distance);
                 self.bodies.push(body);
             }
         }
     }
 
-    fn body(
+    fn body_near(
         &self,
         stand: &Stand,
         figure_move: FigureMove,
