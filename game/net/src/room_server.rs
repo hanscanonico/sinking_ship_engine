@@ -811,8 +811,6 @@ impl RoomServer {
     fn keep_time(&mut self) {
         let beat = self.hall.beat;
         let linger = ServerRules::beats(self.hall.rules.refusal_linger);
-        let silence = ServerRules::beats(self.hall.rules.silence_timeout);
-        let loading = ServerRules::beats(self.hall.rules.load_timeout);
         let full: Vec<(i32, i32)> = self.hall.full.iter().map(|(p, at)| (*p, *at)).collect();
         for (peer, at) in full {
             if beat.wrapping_sub(at) >= linger {
@@ -821,74 +819,91 @@ impl RoomServer {
             }
         }
 
-        let ping_beats = ServerRules::beats(self.hall.rules.ping_interval);
-        let pinging = beat % ping_beats == 0;
         let peers: Vec<i32> = self.hall.connections.keys().copied().collect();
         for peer in peers {
-            let Some(connection) = self.hall.connections.get_mut(&peer) else {
-                continue;
-            };
-            let waited = beat.wrapping_sub(connection.since);
-            let mut stalled = false;
-            if connection.loading && connection.load_ends >= 0 && beat >= connection.load_ends {
-                connection.loading = false;
-                connection.load_ends = -1;
-                stalled = Hall::seated(connection, &self.rooms);
-            }
+            self.keep_peer(peer);
+        }
+        self.close_idle_rooms();
 
-            // A silent player stalled goes as silent while loading, the reference's word for it.
-            let still_loading = connection.loading || stalled;
-            let quiet = beat.wrapping_sub(connection.heard);
-            let ping_due = connection.ping_stamp == -1
-                || beat.wrapping_sub(connection.ping_beat) >= 2 * ping_beats;
-            match connection.stage {
-                Stage::Leaving => {
-                    if waited >= linger {
-                        self.hall.connections.shift_remove(&peer);
-                        held(&self.hall.wire).close(peer);
-                    }
+        if beat % ServerRules::beats(self.hall.rules.log_interval) == 0 {
+            for running in self.rooms.values() {
+                if running.phase == RoomPhase::Playing {
+                    self.hall.report(running, "so far");
                 }
-                Stage::Hello => {
-                    if waited >= ServerRules::beats(self.hall.rules.hello_timeout) {
-                        self.turn_away(peer, Refusal::Timeout);
-                    }
-                }
-                Stage::Lobby if waited >= ServerRules::beats(self.hall.rules.lobby_timeout) => {
-                    self.turn_away(peer, Refusal::Timeout);
-                }
-                Stage::Room if quiet >= (if still_loading { loading } else { silence }) => {
-                    let why = if still_loading {
-                        " loading its match"
-                    } else {
-                        ""
-                    };
-                    let line = format!("{} went silent{why}", connection.who());
-                    self.hall.say(line);
-                    self.turn_away(peer, Refusal::Timeout);
-                }
-                // It held the match that long: let go, so it cannot hold the next one too.
-                Stage::Room if stalled => {
-                    let line = format!("{} never loaded its match", connection.who());
-                    self.hall.say(line);
-                    self.turn_away(peer, Refusal::Timeout);
-                }
-                _ if held(&self.hall.wire).backlog(peer)
-                    > usize::try_from(self.hall.rules.outbound_backlog).unwrap_or(0) =>
-                {
-                    let line = format!("{} stopped reading", connection.who());
-                    self.hall.say(line);
-                    self.leave_room(peer);
+            }
+        }
+    }
+
+    fn keep_peer(&mut self, peer: i32) {
+        let beat = self.hall.beat;
+        let linger = ServerRules::beats(self.hall.rules.refusal_linger);
+        let silence = ServerRules::beats(self.hall.rules.silence_timeout);
+        let loading = ServerRules::beats(self.hall.rules.load_timeout);
+        let ping_beats = ServerRules::beats(self.hall.rules.ping_interval);
+        let Some(connection) = self.hall.connections.get_mut(&peer) else {
+            return;
+        };
+        let waited = beat.wrapping_sub(connection.since);
+        let mut stalled = false;
+        if connection.loading && connection.load_ends >= 0 && beat >= connection.load_ends {
+            connection.loading = false;
+            connection.load_ends = -1;
+            stalled = Hall::seated(connection, &self.rooms);
+        }
+
+        // A silent player stalled goes as silent while loading, the reference's word for it.
+        let still_loading = connection.loading || stalled;
+        let quiet = beat.wrapping_sub(connection.heard);
+        let ping_due = connection.ping_stamp == -1
+            || beat.wrapping_sub(connection.ping_beat) >= 2 * ping_beats;
+        match connection.stage {
+            Stage::Leaving => {
+                if waited >= linger {
                     self.hall.connections.shift_remove(&peer);
                     held(&self.hall.wire).close(peer);
                 }
-                _ if pinging && ping_due => {
-                    // One out twice the interval was lost, or its pong was: a new one replaces it.
-                    self.hall.ping(peer);
-                }
-                _ => {}
             }
+            Stage::Hello => {
+                if waited >= ServerRules::beats(self.hall.rules.hello_timeout) {
+                    self.turn_away(peer, Refusal::Timeout);
+                }
+            }
+            Stage::Lobby if waited >= ServerRules::beats(self.hall.rules.lobby_timeout) => {
+                self.turn_away(peer, Refusal::Timeout);
+            }
+            Stage::Room if quiet >= (if still_loading { loading } else { silence }) => {
+                let why = if still_loading {
+                    " loading its match"
+                } else {
+                    ""
+                };
+                let line = format!("{} went silent{why}", connection.who());
+                self.hall.say(line);
+                self.turn_away(peer, Refusal::Timeout);
+            }
+            // It held the match that long: let go, so it cannot hold the next one too.
+            Stage::Room if stalled => {
+                let line = format!("{} never loaded its match", connection.who());
+                self.hall.say(line);
+                self.turn_away(peer, Refusal::Timeout);
+            }
+            _ if held(&self.hall.wire).backlog(peer)
+                > usize::try_from(self.hall.rules.outbound_backlog).unwrap_or(0) =>
+            {
+                let line = format!("{} stopped reading", connection.who());
+                self.hall.say(line);
+                self.leave_room(peer);
+                self.hall.connections.shift_remove(&peer);
+                held(&self.hall.wire).close(peer);
+            }
+            // One out twice the interval was lost, or its pong was: a new one replaces it.
+            _ if beat % ping_beats == 0 && ping_due => self.hall.ping(peer),
+            _ => {}
         }
+    }
 
+    fn close_idle_rooms(&mut self) {
+        let beat = self.hall.beat;
         let idle_timeout = ServerRules::beats(self.hall.rules.idle_room_timeout);
         let idle: Vec<String> = self
             .rooms
@@ -902,14 +917,6 @@ impl RoomServer {
             .collect();
         for code in idle {
             self.close_room(&code, "idle");
-        }
-
-        if beat % ServerRules::beats(self.hall.rules.log_interval) == 0 {
-            for running in self.rooms.values() {
-                if running.phase == RoomPhase::Playing {
-                    self.hall.report(running, "so far");
-                }
-            }
         }
     }
 

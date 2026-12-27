@@ -1,7 +1,7 @@
 //! The eye's room as a box-projected cube map (Unity's EyeReflection); lights `LAYER_INSIDE` only.
 
 use crate::bind;
-use crate::raster::Raster;
+use crate::raster::{self, Raster};
 use crate::texture::{self, flat};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
@@ -318,20 +318,13 @@ impl ProbeGpu {
                     &self.raw_mip_groups[m as usize - 1],
                 )
             };
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("probe filter"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: target,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                timestamp_writes: timer.render("probe filter"),
-                ..Default::default()
-            });
+            let mut pass = raster::begin(
+                enc,
+                "probe filter",
+                target,
+                raster::CLEARED,
+                timer.render("probe filter"),
+            );
             pass.set_pipeline(pipe);
             pass.set_bind_group(0, group, &[off]);
             pass.draw(0..3, 0..1);

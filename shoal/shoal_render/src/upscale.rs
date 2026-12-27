@@ -1,6 +1,7 @@
 //! The scene drawn smaller brought up to the window, after bloom, before the tonemap (ADR 0063).
 
 use crate::bind;
+use crate::raster;
 use crate::texture::{self, flat, DRAWN_AND_READ};
 use crate::{fullscreen_pipeline, HDR_FORMAT};
 
@@ -82,23 +83,14 @@ impl Upscale {
         pipe: &UpscalePipe,
         timer: &crate::timing::GpuTimer,
     ) {
-        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("upscale"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &self.view,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            timestamp_writes: timer.render("upscale"),
-            ..Default::default()
-        });
-        pass.set_pipeline(&pipe.pipeline);
-        pass.set_bind_group(0, &self.group, &[]);
-        pass.draw(0..3, 0..1);
+        let mut pass = raster::begin(
+            enc,
+            "upscale",
+            &self.view,
+            raster::CLEARED,
+            timer.render("upscale"),
+        );
+        raster::cover(&mut pass, &pipe.pipeline, &self.group);
     }
 }
 

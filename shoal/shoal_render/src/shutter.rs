@@ -1,6 +1,7 @@
 //! A film's shutter (ADR 0430): what moves is smeared along its way after TAA (`shutter.wgsl`).
 
 use crate::bind;
+use crate::raster;
 use crate::taa::TaaInputs;
 use crate::targets::Targets;
 use crate::texture::{self, flat, DRAWN_AND_READ};
@@ -97,23 +98,8 @@ impl ShutterGpu {
         targets.copy_color(enc);
         let into = [&s.moved, &s.tiles[0], &s.tiles[1], &targets.hdr_view];
         for (((label, pipeline), group), view) in self.steps.iter().zip(&s.groups).zip(into) {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some(label),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                timestamp_writes: timer.render(label),
-                ..Default::default()
-            });
-            pass.set_pipeline(pipeline);
-            pass.set_bind_group(0, group, &[]);
-            pass.draw(0..3, 0..1);
+            let mut pass = raster::begin(enc, label, view, raster::CLEARED, timer.render(label));
+            raster::cover(&mut pass, pipeline, group);
         }
     }
 }

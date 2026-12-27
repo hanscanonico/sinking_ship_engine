@@ -1,6 +1,7 @@
 //! TAA (ADR 0037): Halton jitter, motion vectors, YCoCg clipping, then CAS.
 
 use crate::bind;
+use crate::raster;
 use crate::shutter;
 use crate::texture::{self, flat, DRAWN_AND_READ};
 use bytemuck::{Pod, Zeroable};
@@ -343,41 +344,23 @@ impl Taa {
     ) {
         let next = self.next;
         {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("taa resolve"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &self.history[next],
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                timestamp_writes: timer.render("taa resolve"),
-                ..Default::default()
-            });
-            pass.set_pipeline(&self.resolve);
-            pass.set_bind_group(0, &self.resolve_groups[next], &[]);
-            pass.draw(0..3, 0..1);
+            let mut pass = raster::begin(
+                enc,
+                "taa resolve",
+                &self.history[next],
+                raster::CLEARED,
+                timer.render("taa resolve"),
+            );
+            raster::cover(&mut pass, &self.resolve, &self.resolve_groups[next]);
         }
-        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("taa finish"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: hdr,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            timestamp_writes: timer.render("taa finish"),
-            ..Default::default()
-        });
-        pass.set_pipeline(&self.finish);
-        pass.set_bind_group(0, &self.finish_groups[next], &[]);
-        pass.draw(0..3, 0..1);
+        let mut pass = raster::begin(
+            enc,
+            "taa finish",
+            hdr,
+            raster::CLEARED,
+            timer.render("taa finish"),
+        );
+        raster::cover(&mut pass, &self.finish, &self.finish_groups[next]);
         drop(pass);
         self.next = 1 - next;
         self.valid = true;

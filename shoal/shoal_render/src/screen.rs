@@ -1,7 +1,7 @@
 //! Screen-space indirect light (ADR 0036). Fixed 4x4 noise: a still view stays still.
 
 use crate::bind;
-use crate::raster::Raster;
+use crate::raster::{self, Raster};
 use crate::texture::{self, flat, DRAWN_AND_READ};
 use crate::timing::GpuTimer;
 use bytemuck::{Pod, Zeroable};
@@ -408,24 +408,15 @@ pub(crate) fn run(
     draw: Option<(&wgpu::RenderPipeline, &wgpu::BindGroup)>,
     clear: wgpu::Color,
 ) {
-    let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-        label: Some(label),
-        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-            view: target,
-            resolve_target: None,
-            depth_slice: None,
-            ops: wgpu::Operations {
-                load: wgpu::LoadOp::Clear(clear),
-                store: wgpu::StoreOp::Store,
-            },
-        })],
-        timestamp_writes: timer.render(label),
-        ..Default::default()
-    });
+    let mut pass = raster::begin(
+        enc,
+        label,
+        target,
+        wgpu::LoadOp::Clear(clear),
+        timer.render(label),
+    );
     if let Some((pipe, group)) = draw {
-        pass.set_pipeline(pipe);
-        pass.set_bind_group(0, group, &[]);
-        pass.draw(0..3, 0..1);
+        raster::cover(&mut pass, pipe, group);
     }
 }
 

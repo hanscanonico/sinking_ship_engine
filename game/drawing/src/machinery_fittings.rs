@@ -197,101 +197,47 @@ fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
     let breadth = area.size.x.min(area.size.y) as f32;
     let height = (machine.top - machine.bottom) as f32;
     let middle = area.get_center();
-    let room = found.room;
+    let whole = GVec3::new(length, breadth, height);
+    let mut stand = |part: &'static str, at: Vec2, up: f32, facing: Vec2, scale: GVec3| {
+        let foot = footing(at, machine.bottom + up as f64);
+        put(placed, found.room, index, part, foot, facing, scale);
+    };
     match found.piece {
         Piece::Engine => {
             let bays = machinery::bays(machine);
             let bay = length / bays as f32;
+            let size = GVec3::new(bay, breadth, height) / BAY_BOX;
             for at in 0..bays {
                 let spot = middle + along * ((at as f32 + 0.5) * bay - length * 0.5) as f64;
-                put(
-                    placed,
-                    room,
-                    index,
-                    ENGINE_BAY,
-                    footing(spot, machine.bottom),
-                    facing,
-                    GVec3::new(bay, breadth, height) / BAY_BOX,
-                );
+                stand(ENGINE_BAY, spot, 0.0, facing, size);
             }
             let size = 1.0f32
                 .min(breadth / CONTROLS_BREADTH)
                 .min(height / BAY_BOX.z);
             let after = middle - along * (length * 0.5 - CONTROLS_DEEP * size) as f64;
-            put(
-                placed,
-                room,
-                index,
-                CONTROLS,
-                footing(after, machine.bottom + (height * CASE_SHARE) as f64),
-                -along,
-                GVec3::ONE * size,
-            );
+            let up = height * CASE_SHARE;
+            stand(CONTROLS, after, up, -along, GVec3::ONE * size);
         }
-        Piece::Condenser => put(
-            placed,
-            room,
-            index,
-            CONDENSER,
-            footing(middle, machine.bottom),
-            facing,
-            GVec3::new(length, breadth, height) / CONDENSER_BOX,
-        ),
+        Piece::Condenser => stand(CONDENSER, middle, 0.0, facing, whole / CONDENSER_BOX),
         Piece::Turbine => {
             // Its shaft along her, whichever way the box is the longer.
-            put(
-                placed,
-                room,
-                index,
-                TURBINE,
-                footing(middle, machine.bottom),
-                Vec2::new(0.0, -1.0),
-                GVec3::new(area.size.x as f32, area.size.y as f32, height) / TURBINE_BOX,
-            );
+            let size = GVec3::new(area.size.x as f32, area.size.y as f32, height);
+            let facing = Vec2::new(0.0, -1.0);
+            stand(TURBINE, middle, 0.0, facing, size / TURBINE_BOX);
         }
-        Piece::Auxiliary => put(
-            placed,
-            room,
-            index,
-            AUXILIARY,
-            footing(middle, machine.bottom),
-            facing,
-            GVec3::new(length, breadth, height) / AUXILIARY_BOX,
-        ),
+        Piece::Auxiliary => stand(AUXILIARY, middle, 0.0, facing, whole / AUXILIARY_BOX),
         Piece::Boiler => {
             let shell = height.min(breadth);
             let scale = GVec3::new(length, breadth, shell) / SHELL_BOX;
-            put(
-                placed,
-                room,
-                index,
-                SHELL,
-                footing(middle, machine.bottom),
-                facing,
-                scale,
-            );
+            stand(SHELL, middle, 0.0, facing, scale);
             if height - shell > 0.05 {
-                put(
-                    placed,
-                    room,
-                    index,
-                    UPTAKE,
-                    footing(middle, machine.bottom + shell as f64),
-                    facing,
-                    GVec3::new(length, breadth, height - shell) / UPTAKE_BOX,
-                );
+                let size = GVec3::new(length, breadth, height - shell);
+                stand(UPTAKE, middle, shell, facing, size / UPTAKE_BOX);
             }
+            let front = GVec3::new(breadth / SHELL_BOX.y, scale.x, shell / SHELL_BOX.z);
             for &end in &found.fired {
                 let at = middle + end * (length * 0.5 - FRONT_DEPTH * scale.x) as f64;
-                put(
-                    placed,
-                    room,
-                    index,
-                    FRONT,
-                    footing(at, machine.bottom),
-                    end,
-                    GVec3::new(breadth / SHELL_BOX.y, scale.x, shell / SHELL_BOX.z),
-                );
+                stand(FRONT, at, 0.0, end, front);
             }
         }
     }

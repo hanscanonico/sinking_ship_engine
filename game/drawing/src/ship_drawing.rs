@@ -983,101 +983,90 @@ fn line_over(
     let structure = Arc::clone(layout.structure.as_ref()?);
     let (cells, shell) = cells_and_shell(layout, &structure, frame);
     let linings = Arc::new(Mutex::new(RoomLining::new(Arc::clone(layout), None)));
-
-    let coat: CoatFn = {
-        let (layout, structure, cells, shell, linings) = (
-            Arc::clone(layout),
-            Arc::clone(&structure),
-            Arc::clone(&cells),
-            Arc::clone(&shell),
-            Arc::clone(&linings),
-        );
-        Arc::new(move |face: Bare| {
-            let Bare { normal, paint, .. } = face;
-            if !lined_paint(paint) {
-                return (paint, SetOut::HERS);
-            }
-
-            let at = axes::to_sim(face.looking);
-            let cell = match &last {
-                Some(last) => LastDrawn::of(last, &layout, &cells, &shell, face.looking, at),
-                None => drawn_cell_at(&layout, &cells, &shell, at),
-            };
-            if cell == CellMap::NONE || structure.cells[cell as usize].kind == CellKind::OpenWell {
-                return (paint, SetOut::HERS);
-            }
-
-            let kind = structure.cells[cell as usize].kind;
-            let mut linings = linings.lock().expect("linings");
-            let room = linings.room_at(at);
-            let floor = normal.y > LEVEL;
-            let overhead = normal.y < -LEVEL;
-            let mut under = false;
-            if !floor && !overhead {
-                let rail = linings.dado_in(room, kind);
-                under = !rail.is_nan() && face.top as f64 <= rail + 0.005;
-            }
-
-            let lined = linings.in_room(room, kind).of(floor, overhead, under);
-            let lined = if face.slim { lined.unpanelled() } else { lined };
-            (lined.index(), linings.set_out(room, lined))
-        })
-    };
-    let dado: DadoFn = {
-        let (layout, structure, cells, shell, linings) = (
-            Arc::clone(layout),
-            Arc::clone(&structure),
-            Arc::clone(&cells),
-            Arc::clone(&shell),
-            Arc::clone(&linings),
-        );
-        Arc::new(move |point: Vec3| {
-            let at = axes::to_sim(point);
-            let cell = drawn_cell_at(&layout, &cells, &shell, at);
-            if cell == CellMap::NONE || structure.cells[cell as usize].kind == CellKind::OpenWell {
-                return f32::NAN;
-            }
-
-            linings
-                .lock()
-                .expect("linings")
-                .dado_at(at, structure.cells[cell as usize].kind) as f32
-        })
-    };
-    let dado_rail: DadoRailFn = {
-        let (layout, structure, cells, shell, linings) = (
-            Arc::clone(layout),
-            Arc::clone(&structure),
-            Arc::clone(&cells),
-            Arc::clone(&shell),
-            Arc::clone(&linings),
-        );
-        Arc::new(move |point: Vec3, paint: usize| {
-            if !lined_paint(paint) {
-                return None;
-            }
-
-            let at = axes::to_sim(point);
-            let cell = drawn_cell_at(&layout, &cells, &shell, at);
-            if cell == CellMap::NONE || structure.cells[cell as usize].kind == CellKind::OpenWell {
-                return None;
-            }
-
-            linings
-                .lock()
-                .expect("linings")
-                .at(at, structure.cells[cell as usize].kind)
-                .dado
-                .map(|dado| dado.unpanelled().index())
-        })
-    };
+    let hers = Arc::new(Indoors {
+        layout: Arc::clone(layout),
+        structure,
+        cells: Arc::clone(&cells),
+        shell,
+        linings: Arc::clone(&linings),
+    });
+    let (coated, dadoed, railed) = (Arc::clone(&hers), Arc::clone(&hers), hers);
     Some(Lined {
         linings,
         cells,
-        coat,
-        dado,
-        dado_rail,
+        coat: Arc::new(move |face| coated.coat(&face, last.as_deref())),
+        dado: Arc::new(move |point| dadoed.dado(point)),
+        dado_rail: Arc::new(move |point, paint| railed.dado_rail(point, paint)),
     })
+}
+
+/// What tells the lining of a point of hers.
+struct Indoors {
+    layout: Arc<ShipLayout>,
+    structure: Arc<ShipStructure>,
+    cells: Arc<CellMap>,
+    shell: Arc<HullShape>,
+    linings: Arc<Mutex<RoomLining>>,
+}
+
+impl Indoors {
+    fn coat(&self, face: &Bare, last: Option<&Mutex<LastDrawn>>) -> (usize, SetOut) {
+        let hers = (face.paint, SetOut::HERS);
+        if !lined_paint(face.paint) {
+            return hers;
+        }
+        let at = axes::to_sim(face.looking);
+        let (layout, cells, shell) = (&self.layout, &self.cells, &self.shell);
+        let cell = match last {
+            Some(last) => LastDrawn::of(last, layout, cells, shell, face.looking, at),
+            None => drawn_cell_at(layout, cells, shell, at),
+        };
+        let Some(kind) = self.kind_of(cell) else {
+            return hers;
+        };
+
+        let mut linings = self.linings.lock().expect("linings");
+        let room = linings.room_at(at);
+        let floor = face.normal.y > LEVEL;
+        let overhead = face.normal.y < -LEVEL;
+        let mut under = false;
+        if !floor && !overhead {
+            let rail = linings.dado_in(room, kind);
+            under = !rail.is_nan() && face.top as f64 <= rail + 0.005;
+        }
+
+        let lined = linings.in_room(room, kind).of(floor, overhead, under);
+        let lined = if face.slim { lined.unpanelled() } else { lined };
+        (lined.index(), linings.set_out(room, lined))
+    }
+
+    /// NaN in the open.
+    fn dado(&self, point: Vec3) -> f32 {
+        let at = axes::to_sim(point);
+        self.kind_at(at).map_or(f32::NAN, |kind| {
+            self.linings.lock().expect("linings").dado_at(at, kind) as f32
+        })
+    }
+
+    fn dado_rail(&self, point: Vec3, paint: usize) -> Option<usize> {
+        if !lined_paint(paint) {
+            return None;
+        }
+        let at = axes::to_sim(point);
+        let kind = self.kind_at(at)?;
+        let lining = self.linings.lock().expect("linings").at(at, kind);
+        lining.dado.map(|dado| dado.unpanelled().index())
+    }
+
+    fn kind_at(&self, at: SimVec3) -> Option<CellKind> {
+        self.kind_of(drawn_cell_at(&self.layout, &self.cells, &self.shell, at))
+    }
+
+    /// None in the open, a well's air among it.
+    fn kind_of(&self, cell: i32) -> Option<CellKind> {
+        let kind = (cell != CellMap::NONE).then(|| self.structure.cells[cell as usize].kind);
+        kind.filter(|&kind| kind != CellKind::OpenWell)
+    }
 }
 
 pub fn railings(

@@ -1,6 +1,7 @@
 //! Local exposure (ADR 0096): a room seen from the deck lifted, the day seen from a room lowered.
 
 use crate::bind;
+use crate::raster;
 use crate::texture::{self, flat, DRAWN_AND_READ};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -160,23 +161,14 @@ impl LocalGpu {
             (&self.blur, &self.views[0], &self.groups[2]),
         ];
         for (pipeline, view, group) in passes {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("local exposure"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                timestamp_writes: timer.render("local exposure"),
-                ..Default::default()
-            });
-            pass.set_pipeline(pipeline);
-            pass.set_bind_group(0, group, &[]);
-            pass.draw(0..3, 0..1);
+            let mut pass = raster::begin(
+                enc,
+                "local exposure",
+                view,
+                raster::CLEARED,
+                timer.render("local exposure"),
+            );
+            raster::cover(&mut pass, pipeline, group);
         }
     }
 }

@@ -389,25 +389,7 @@ impl<'a> Stow<'a> {
                 meets.then(|| area.grow(STAIR_CLEAR))
             })
             .collect();
-        let on_floor = |platform: i32| {
-            layout
-                .platforms
-                .get(platform as usize)
-                .is_some_and(|p| (p.height - floor).abs() < 0.1)
-        };
-        let rails = layout
-            .railings
-            .iter()
-            .filter(|r| on_floor(r.platform))
-            .map(|r| (r.from, r.to))
-            .chain(
-                layout
-                    .ladders
-                    .iter()
-                    .filter(|l| on_floor(l.platform))
-                    .map(|l| (l.from, l.to)),
-            )
-            .collect();
+        let rails = room_sides::rails_on(layout, floor).collect();
         let mut holes = Vec::new();
         if let Some(structure) = &layout.structure {
             for opening in &structure.openings {
@@ -696,105 +678,26 @@ impl<'a> Stow<'a> {
         let sides = self.sides.clone();
         for (number, side) in sides.iter().enumerate() {
             let along_her = side.outward.y != 0.0;
-            match stowage {
-                Stowage::Fish if along_her => self.pounds(side, number, pieces),
-                Stowage::Fish => self.row(
-                    side,
-                    number,
-                    Slots {
-                        long: 0.7,
-                        deep: 0.85,
-                        high: STACK_HIGHEST,
-                        gap: 0.1,
-                        least: STACK_HIGHEST,
-                    },
-                    pieces,
-                    Self::fish_end,
-                ),
-                Stowage::Cargo | Stowage::Bosun | Stowage::Mail | Stowage::Meat => {
-                    let fill: Fill<'a> = match stowage {
-                        Stowage::Bosun => Self::bosun,
-                        Stowage::Mail => Self::mail,
-                        Stowage::Meat => Self::meat,
-                        _ => Self::cargo,
-                    };
-                    let short = if matches!(stowage, Stowage::Cargo | Stowage::Meat) {
-                        CARGO_SHORT
-                    } else {
-                        CARGO_SLOT
-                    };
-                    let slots = Slots {
-                        long: CARGO_SLOT,
-                        deep: CARGO_DEEP,
-                        high: CARGO_HIGH,
-                        gap: CARGO_GAP,
-                        least: CARGO_LEAST,
-                    };
-                    self.cut_row(side, number, slots, short, pieces, fill);
+            let (slots, short, fill): (Slots, Option<f64>, Fill<'a>) = match stowage {
+                Stowage::Fish if along_her => {
+                    self.pounds(side, number, pieces);
+                    continue;
                 }
-                Stowage::Coal => {
-                    let slots = Slots {
-                        long: COAL_SLOT,
-                        deep: COAL_DEEP,
-                        high: COAL_MOST,
-                        gap: 0.4,
-                        least: COAL_MOST,
-                    };
-                    self.cut_row(side, number, slots, COAL_SHORT, pieces, Self::coal);
-                }
-                Stowage::Chairs => self.row(
-                    side,
-                    number,
-                    Slots {
-                        long: CHAIRS_SLOT,
-                        deep: CHAIRS_DEEP,
-                        high: CHAIRS_HIGH,
-                        gap: 0.06,
-                        least: CHAIRS_HIGH,
-                    },
-                    pieces,
-                    Self::chairs,
-                ),
-                Stowage::Sails => self.row(
-                    side,
-                    number,
-                    Slots {
-                        long: SAIL_SLOT,
-                        deep: SAIL_DEEP,
-                        high: 0.9,
-                        gap: 0.3,
-                        least: 0.9,
-                    },
-                    pieces,
-                    Self::sails,
-                ),
-                Stowage::Cars if along_her => self.row(
-                    side,
-                    number,
-                    Slots {
-                        long: CAR_SLOT,
-                        deep: CAR_DEEP,
-                        high: 0.35,
-                        gap: CAR_GAP,
-                        least: 0.35,
-                    },
-                    pieces,
-                    Self::cars,
-                ),
-                Stowage::Cars => {}
-                Stowage::Chests => self.row(
-                    side,
-                    number,
-                    Slots {
-                        long: CHEST_SLOT,
-                        deep: CHEST.y as f64 + 0.02,
-                        high: 0.5,
-                        gap: CHEST_GAP,
-                        least: 0.5,
-                    },
-                    pieces,
-                    Self::chest,
-                ),
+                Stowage::Cars if !along_her => continue,
+                Stowage::Fish => (Slots::FISH, None, Self::fish_end),
+                Stowage::Cargo => (Slots::CARGO, Some(CARGO_SHORT), Self::cargo),
+                Stowage::Meat => (Slots::CARGO, Some(CARGO_SHORT), Self::meat),
+                Stowage::Bosun => (Slots::CARGO, Some(CARGO_SLOT), Self::bosun),
+                Stowage::Mail => (Slots::CARGO, Some(CARGO_SLOT), Self::mail),
+                Stowage::Coal => (Slots::COAL, Some(COAL_SHORT), Self::coal),
+                Stowage::Chairs => (Slots::CHAIRS, None, Self::chairs),
+                Stowage::Sails => (Slots::SAILS, None, Self::sails),
+                Stowage::Cars => (Slots::CARS, None, Self::cars),
+                Stowage::Chests => (Slots::CHESTS, None, Self::chest),
+            };
+            match short {
+                Some(short) => self.cut_row(side, number, slots, short, pieces, fill),
+                None => self.row(side, number, slots, pieces, fill),
             }
         }
     }
@@ -1309,6 +1212,58 @@ struct Slots {
     gap: f64,
     /// Under a deckhead too low for `high`, stowed as high as this still: its fill keeps under.
     least: f64,
+}
+
+impl Slots {
+    const FISH: Slots = Slots {
+        long: 0.7,
+        deep: 0.85,
+        high: STACK_HIGHEST,
+        gap: 0.1,
+        least: STACK_HIGHEST,
+    };
+    const CARGO: Slots = Slots {
+        long: CARGO_SLOT,
+        deep: CARGO_DEEP,
+        high: CARGO_HIGH,
+        gap: CARGO_GAP,
+        least: CARGO_LEAST,
+    };
+    const COAL: Slots = Slots {
+        long: COAL_SLOT,
+        deep: COAL_DEEP,
+        high: COAL_MOST,
+        gap: 0.4,
+        least: COAL_MOST,
+    };
+    const CHAIRS: Slots = Slots {
+        long: CHAIRS_SLOT,
+        deep: CHAIRS_DEEP,
+        high: CHAIRS_HIGH,
+        gap: 0.06,
+        least: CHAIRS_HIGH,
+    };
+    const SAILS: Slots = Slots {
+        long: SAIL_SLOT,
+        deep: SAIL_DEEP,
+        high: 0.9,
+        gap: 0.3,
+        least: 0.9,
+    };
+    const CARS: Slots = Slots {
+        long: CAR_SLOT,
+        deep: CAR_DEEP,
+        high: 0.35,
+        gap: CAR_GAP,
+        least: 0.35,
+    };
+    const CHESTS: Slots = Slots {
+        long: CHEST_SLOT,
+        deep: CHEST.y as f64 + 0.02,
+        high: 0.5,
+        gap: CHEST_GAP,
+        least: 0.5,
+    };
 }
 
 /// Its middle so far along the side, its back so far off it.

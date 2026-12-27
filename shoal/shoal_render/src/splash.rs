@@ -1,6 +1,7 @@
 //! Shown while the renderer's shaders compile, a loader swept on it (ADR 0091, 0147).
 
 use crate::bind;
+use crate::raster;
 use crate::texture;
 use crate::{fullscreen_pipeline, GpuContext};
 use std::sync::Arc;
@@ -187,33 +188,23 @@ impl Showing {
                 label: Some("splash"),
             });
         {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("splash"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(self.clear),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            });
+            let mut pass = raster::begin(
+                &mut enc,
+                "splash",
+                &view,
+                wgpu::LoadOp::Clear(self.clear),
+                None,
+            );
             let viewport = |pass: &mut wgpu::RenderPass, [x, y, w, h]: [u32; 4]| {
                 pass.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
             };
             if let Some((drawn, at)) = &self.drawn {
                 viewport(&mut pass, *at);
-                pass.set_pipeline(&drawn.pipeline);
-                pass.set_bind_group(0, &drawn.group, &[]);
-                pass.draw(0..3, 0..1);
+                raster::cover(&mut pass, &drawn.pipeline, &drawn.group);
             }
             if let Some(bar) = &self.bar {
                 viewport(&mut pass, bar.at);
-                pass.set_pipeline(&bar.pipeline);
-                pass.set_bind_group(0, &bar.group, &[]);
-                pass.draw(0..3, 0..1);
+                raster::cover(&mut pass, &bar.pipeline, &bar.group);
             }
         }
         self.queue.submit([enc.finish()]);

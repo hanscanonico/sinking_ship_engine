@@ -24,6 +24,18 @@ pub(crate) const STAIR_REACH: f64 = 0.8;
 /// Under it nothing hangs proud of a wall more than a wall fitting does.
 pub const HEADROOM: f64 = 1.85;
 
+/// In plan, the rails that stand on a floor and the ladders' heads that open in it.
+pub(crate) fn rails_on(layout: &ShipLayout, floor: f64) -> impl Iterator<Item = (Vec2, Vec2)> + '_ {
+    let on_it = move |platform: i32| {
+        let platform = layout.platforms.get(platform as usize);
+        platform.is_some_and(|platform| (platform.height - floor).abs() < 0.1)
+    };
+    let railings = layout.railings.iter().filter(move |r| on_it(r.platform));
+    let ladders = layout.ladders.iter().filter(move |l| on_it(l.platform));
+    let railings = railings.map(|r| (r.from, r.to));
+    railings.chain(ladders.map(|l| (l.from, l.to)))
+}
+
 #[derive(Clone, Debug)]
 pub struct Side {
     pub room: usize,

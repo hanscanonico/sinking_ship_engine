@@ -11,6 +11,7 @@ use crate::maths::fnv1a;
 use crate::paint::Finish;
 use crate::port_fittings;
 use crate::rails;
+use crate::room_sides;
 use crate::vent_fittings;
 use crate::wall_dresser::BUCKETS_HALF;
 use glam::{Vec2 as GVec2, Vec3 as GVec3};
@@ -455,24 +456,7 @@ impl<'a> Before<'a> {
             })
             .filter(|(area, _, high)| *high > floor - 0.5 && area.intersects(near, false))
             .collect();
-        let on_deck = |platform: i32| {
-            layout
-                .platforms
-                .get(platform as usize)
-                .is_some_and(|p| (p.height - floor).abs() < 0.1)
-        };
-        let rails = layout
-            .railings
-            .iter()
-            .filter(|r| on_deck(r.platform))
-            .map(|r| (r.from, r.to))
-            .chain(
-                layout
-                    .ladders
-                    .iter()
-                    .filter(|l| on_deck(l.platform))
-                    .map(|l| (l.from, l.to)),
-            )
+        let rails = room_sides::rails_on(layout, floor)
             .filter(|&(a, b)| near.intersects(Rect2::from_xywh(a.x, a.y, 0.0, 0.0).expand(b), true))
             .collect();
         let decks = layout

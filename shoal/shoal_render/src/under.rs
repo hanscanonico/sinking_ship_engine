@@ -2,7 +2,7 @@
 
 use crate::bind;
 use crate::ocean_spectrum::PATCHES;
-use crate::raster::Raster;
+use crate::raster::{self, Raster};
 use crate::targets::Targets;
 use crate::HDR_FORMAT;
 use bytemuck::{Pod, Zeroable};
@@ -146,23 +146,14 @@ impl UnderGpu {
         if !sea {
             targets.copy_depth(enc);
         }
-        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("under"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &targets.hdr_view,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            timestamp_writes: timer.render("under"),
-            ..Default::default()
-        });
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.group, &[]);
-        pass.draw(0..3, 0..1);
+        let mut pass = raster::begin(
+            enc,
+            "under",
+            &targets.hdr_view,
+            wgpu::LoadOp::Load,
+            timer.render("under"),
+        );
+        raster::cover(&mut pass, &self.pipeline, &self.group);
     }
 }
 

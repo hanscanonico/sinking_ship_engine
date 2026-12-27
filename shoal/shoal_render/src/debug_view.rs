@@ -2,6 +2,7 @@
 
 use crate::bind;
 use crate::fullscreen_pipeline;
+use crate::raster;
 use bytemuck::{Pod, Zeroable};
 
 /// What the window shows: the frame, or one of the buffers it was drawn from.
@@ -195,22 +196,8 @@ impl DebugGpu {
         entries.push(bind::whole(TEXTURES, s.screen));
         entries.push(bind::whole(TEXTURES + 1, &self.uniform));
         let group = bind::group(device, "debug view", &self.layout, &entries);
-        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("debug view"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: output,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            ..Default::default()
-        });
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &group, &[]);
-        pass.draw(0..3, 0..1);
+        let mut pass = raster::begin(enc, "debug view", output, raster::CLEARED, None);
+        raster::cover(&mut pass, &self.pipeline, &group);
     }
 }
 

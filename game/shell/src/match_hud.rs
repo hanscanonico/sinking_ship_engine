@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use sim::bonus_kind::BonusKind;
 use sim::bonus_rules::BonusRules;
+use sim::brawl_rules::BrawlRules;
 use sim::faces::Up;
 use sim::match_sim::MatchSim;
 use sim::match_state::{MatchPhase, MatchState};
@@ -249,6 +250,50 @@ pub fn before_a_burst(
     })
 }
 
+/// What an own seat that is out reads, or a watcher; empty for a seat still in.
+fn spectating(words: &Words, seats: &[Arc<Snapshot>], view: &HudView) -> String {
+    if view.viewed < 0 {
+        return String::new();
+    }
+    let line = ViewLine {
+        eyes: view.viewed,
+        observer: view.observer,
+        free: view.free,
+        following: view.free && view.following,
+        ghost: view.ghost,
+    };
+    let Ok(local) = usize::try_from(words.seats.local) else {
+        return match view.capture {
+            true => String::new(),
+            false => words.watching(&line),
+        };
+    };
+    let mine = seats.get(local).filter(|seat| field(seat, "out").as_bool());
+    mine.map_or_else(String::new, |mine| {
+        let out = OutLine {
+            cause: Cause::from_i32(field(mine, "out_cause").as_i32()).unwrap_or_default(),
+            place: field(mine, "place").as_i32(),
+            seats: seats.len(),
+            aboard: false,
+        };
+        words.spectating_from(&out, &line)
+    })
+}
+
+fn veil_of(seat: &Snapshot, rules: &BrawlRules) -> Veil {
+    let swimming = field(seat, "state").as_i32() == PlayerBody::Swimming as i32;
+    let out = field(seat, "out").as_bool();
+    let cold = field(seat, "cold").as_f64();
+    let breath = field(seat, "breath").as_f64();
+    let breath = breath_left(out, breath, rules.breath_meter);
+    Veil {
+        frost_step: veil_step(cold_gone(swimming, out, cold, rules.cold_meter)),
+        dark_step: veil_step(1.0 - breath),
+        breath,
+        gasping: breath < BREATH_LOW,
+    }
+}
+
 pub fn heading(lang: &Language, phase: &str) -> String {
     lang.t(&crate::language::capital(phase))
 }
@@ -310,33 +355,6 @@ impl MatchHud {
             words.hints()
         };
 
-        let line_view = ViewLine {
-            eyes: view.viewed,
-            observer: view.observer,
-            free: view.free,
-            following: view.free && view.following,
-            ghost: view.ghost,
-        };
-        let mut spectating = String::new();
-        if local >= 0
-            && (local as usize) < seats.len()
-            && field(&seats[local as usize], "out").as_bool()
-        {
-            let mine = &seats[local as usize];
-            let out = OutLine {
-                cause: Cause::from_i32(field(mine, "out_cause").as_i32()).unwrap_or_default(),
-                place: field(mine, "place").as_i32(),
-                seats: seats.len(),
-                aboard: false,
-            };
-            spectating = words.spectating_from(&out, &line_view);
-        } else if local < 0 && view.viewed >= 0 && !view.capture {
-            spectating = words.watching(&line_view);
-        }
-        if view.viewed < 0 {
-            spectating.clear();
-        }
-
         let schedule = &sim.schedule;
         let pose = schedule.pose_at(tick);
         let dials = Dials {
@@ -355,13 +373,12 @@ impl MatchHud {
             String::new()
         };
 
-        let eyes = view.eye_seat;
-        let seeing = eyes >= 0
-            && (eyes as usize) < seats.len()
-            && !field(&seats[eyes as usize], "out").as_bool();
+        let eyes = usize::try_from(view.eye_seat).ok();
+        let seeing = eyes.and_then(|eyes| seats.get(eyes));
+        let seeing = seeing.filter(|seat| !field(seat, "out").as_bool());
         let mut chips = Vec::new();
         if pose.lurch_soon != 0.0 {
-            let brace = if seeing && eyes == local {
+            let brace = if seeing.is_some() && view.eye_seat == local {
                 words.keys.word("brace")
             } else {
                 ""
@@ -372,36 +389,11 @@ impl MatchHud {
             let named = lang.named(&going.replace('_', " ")).to_uppercase();
             chips.push(f!(lang, "THE %s IS GOING", named));
         }
-        if seeing && before_a_burst(sim, snapshot, &seats[eyes as usize], &pose) {
+        if seeing.is_some_and(|seat| before_a_burst(sim, snapshot, seat, &pose)) {
             chips.push(lang.t("PRESSURE — STAND CLEAR"));
         }
-
-        let readouts =
-            seeing.then(|| self.readouts(words, sim, snapshot, &seats[eyes as usize], &pose));
-        let veil = if seeing {
-            let seat = &seats[eyes as usize];
-            let swimming = field(seat, "state").as_i32() == PlayerBody::Swimming as i32;
-            let out = field(seat, "out").as_bool();
-            let cold = cold_gone(
-                swimming,
-                out,
-                field(seat, "cold").as_f64(),
-                config.rules.cold_meter,
-            );
-            let breath = breath_left(
-                out,
-                field(seat, "breath").as_f64(),
-                config.rules.breath_meter,
-            );
-            Veil {
-                frost_step: veil_step(cold),
-                dark_step: veil_step(1.0 - breath),
-                breath,
-                gasping: breath < BREATH_LOW,
-            }
-        } else {
-            Veil::default()
-        };
+        let readouts = seeing.map(|seat| self.readouts(words, sim, snapshot, seat, &pose));
+        let veil = seeing.map_or_else(Veil::default, |seat| veil_of(seat, &config.rules));
 
         HudModel {
             tick,
@@ -412,7 +404,7 @@ impl MatchHud {
             goal,
             controls,
             hints,
-            spectating,
+            spectating: spectating(words, seats, view),
             over_replay: view.replay,
             free_eye: view.free,
             dials,

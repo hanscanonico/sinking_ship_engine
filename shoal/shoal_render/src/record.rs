@@ -1,5 +1,6 @@
 //! A frame's passes cut into runs recorded in parallel, submitted in row order (ADR 0018).
 
+use crate::raster;
 use std::ops::Range;
 
 use crate::occlusion::List;
@@ -784,9 +785,7 @@ impl Renderer {
             self.ocean_gpu.draw(&mut pass, &self.frame_bind_group);
             laps.lap(&mut pass, "main: sea");
         }
-        pass.set_pipeline(&self.pipelines.sky);
-        pass.set_bind_group(0, &self.frame_bind_group, &[]);
-        pass.draw(0..3, 0..1);
+        raster::cover(&mut pass, &self.pipelines.sky, &self.frame_bind_group);
         laps.lap(&mut pass, "main: sky");
         if t.sprites && !t.draws_clear(prep) {
             self.record_sprites(&mut pass, stats, false);

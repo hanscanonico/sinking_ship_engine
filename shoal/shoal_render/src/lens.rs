@@ -1,7 +1,7 @@
 //! A film's lens (ADR 0368): depth of field over the HDR target, before the bloom (`lens.wgsl`).
 
 use crate::bind;
-use crate::raster::Raster;
+use crate::raster::{self, Raster};
 use crate::targets::Targets;
 use crate::texture::{self, flat, DRAWN_AND_READ};
 use crate::HDR_FORMAT;
@@ -204,9 +204,7 @@ impl LensGpu {
                 timestamp_writes: timer.render(step.label),
                 ..Default::default()
             });
-            pass.set_pipeline(&step.pipeline);
-            pass.set_bind_group(0, group, &[]);
-            pass.draw(0..3, 0..1);
+            raster::cover(&mut pass, &step.pipeline, group);
         };
         run(&self.halved, &s.halved, &[&s.levels[0]]);
         for (group, into) in s.shrunk.iter().zip(&s.levels[1..]) {

@@ -1,6 +1,7 @@
 //! How fast the GPU is, timed on a pass with work like a frame's (ADR 0560).
 
 use crate::bind;
+use crate::raster;
 use crate::texture::{self, flat, DRAWN_AND_READ};
 use std::time::{Duration, Instant};
 
@@ -107,9 +108,7 @@ impl Work {
         let mut enc = ctx.device.create_command_encoder(&Default::default());
         for _ in 0..passes {
             let mut pass = begin(&mut enc, &self.target);
-            pass.set_pipeline(&self.timed);
-            pass.set_bind_group(0, &self.group, &[]);
-            pass.draw(0..3, 0..1);
+            raster::cover(&mut pass, &self.timed, &self.group);
         }
         let start = Instant::now();
         finished(ctx, enc)?;
@@ -118,19 +117,7 @@ impl Work {
 }
 
 fn begin<'a>(enc: &'a mut wgpu::CommandEncoder, view: &wgpu::TextureView) -> wgpu::RenderPass<'a> {
-    enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-        label: Some("speed"),
-        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-            view,
-            resolve_target: None,
-            depth_slice: None,
-            ops: wgpu::Operations {
-                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                store: wgpu::StoreOp::Store,
-            },
-        })],
-        ..Default::default()
-    })
+    raster::begin(enc, "speed", view, raster::CLEARED, None)
 }
 
 fn finished(ctx: &GpuContext, enc: wgpu::CommandEncoder) -> Option<()> {

@@ -1,6 +1,7 @@
 //! TAA (ADR 0037) before the tonemap; FXAA after it but before any overlay, so the UI stays sharp.
 
 use crate::bind;
+use crate::raster;
 use crate::texture::{self, flat, DRAWN_AND_READ};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -84,22 +85,7 @@ impl Fxaa {
         output: &wgpu::TextureView,
         timer: &crate::timing::GpuTimer,
     ) {
-        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("fxaa"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: output,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            timestamp_writes: timer.render("fxaa"),
-            ..Default::default()
-        });
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.group, &[]);
-        pass.draw(0..3, 0..1);
+        let mut pass = raster::begin(enc, "fxaa", output, raster::CLEARED, timer.render("fxaa"));
+        raster::cover(&mut pass, &self.pipeline, &self.group);
     }
 }

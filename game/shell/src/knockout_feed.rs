@@ -10,6 +10,7 @@ use sim::surfaces::Surfaces;
 
 use crate::feed_text;
 use crate::hud_text::Words;
+use crate::language::Language;
 
 /// A newer line pushes the oldest off.
 pub const MAX_LINES: usize = 4;
@@ -43,24 +44,6 @@ pub fn ink(kind: &BonusKind) -> [f32; 4] {
     let mark = [kind.mark.x as f32, kind.mark.y as f32, kind.mark.z as f32];
     let lift = |c: f32| c + (1.0 - c) * INK_LIGHTER;
     [lift(mark[0]), lift(mark[1]), lift(mark[2]), 1.0]
-}
-
-/// Its line is inked in the colour of the kind that gives it.
-#[derive(Clone, Copy)]
-enum Power {
-    Tackle,
-    Kick,
-    Undertow,
-}
-
-impl Power {
-    fn of(self, kind: &BonusKind) -> bool {
-        match self {
-            Power::Tackle => kind.gives_tackle(),
-            Power::Kick => kind.gives_kick(),
-            Power::Undertow => kind.gives_undertow(),
-        }
-    }
 }
 
 #[derive(Default)]
@@ -119,132 +102,83 @@ impl KnockoutFeed {
         if !self.set {
             return;
         }
-        let lang = words.lang;
-        let bonus_rules = sim.and_then(|sim| sim.config.bonus_rules.clone());
         for event in events {
-            match event.kind {
-                EventKind::SeatOut => {
-                    let aboard = sim.is_some_and(|sim| self.out_aboard(sim, snapshot, event.seat));
-                    let text = feed_text::out(
-                        lang,
-                        &self.names,
-                        event.seat,
-                        event.credit,
-                        self.own_seat,
-                        event.cause,
-                        aboard,
-                    );
-                    self.post(text, None);
-                }
-                EventKind::BonusCame => {
-                    let (Some(rules), Some(sim)) = (&bonus_rules, sim) else {
-                        continue;
-                    };
-                    let kind = &rules.kinds[event.bonus as usize];
-                    let layout = &sim.config.ship;
-                    let Some(spot) = usize::try_from(event.spot)
-                        .ok()
-                        .and_then(|spot| layout.bonus_spots.get(spot))
-                    else {
-                        self.post(feed_text::came_loose(lang, kind), Some(ink(kind)));
-                        continue;
-                    };
-                    let room = spot.room;
-                    let named = if room >= 0 && (room as usize) < layout.rooms.len() {
-                        layout.rooms[room as usize].name.as_str()
-                    } else {
-                        ""
-                    };
-                    self.post(feed_text::came(lang, kind, named), Some(ink(kind)));
-                }
-                // Only those the own seat is in: two bots trading a bonus never fill it (ADR 0113).
-                EventKind::BonusTaken => {
-                    let Some(rules) = &bonus_rules else {
-                        continue;
-                    };
-                    if self.own_seat < 0 || event.seat != self.own_seat {
-                        continue;
-                    }
-                    let kind = &rules.kinds[event.bonus as usize];
-                    let text = feed_text::taken(lang, &self.names, event.seat, self.own_seat, kind);
-                    self.post(text, Some(ink(kind)));
-                }
-                EventKind::BonusKnockedLoose => {
-                    let Some(rules) = &bonus_rules else {
-                        continue;
-                    };
-                    if self.own_seat < 0
-                        || (event.seat != self.own_seat && event.credit != self.own_seat)
-                    {
-                        continue;
-                    }
-                    let kind = &rules.kinds[event.bonus as usize];
-                    let text = feed_text::knocked_loose(
-                        lang,
-                        &self.names,
-                        event.seat,
-                        event.credit,
-                        self.own_seat,
-                        kind,
-                    );
-                    self.post(text, Some(ink(kind)));
-                }
-                EventKind::BonusDropped => {
-                    let Some(rules) = &bonus_rules else {
-                        continue;
-                    };
-                    let kind = &rules.kinds[event.bonus as usize];
-                    let text =
-                        feed_text::dropped(lang, &self.names, event.seat, self.own_seat, kind);
-                    self.post(text, Some(ink(kind)));
-                }
-                // Only the own seat's: a crowd's kicks never push its seats out off it (ADR 0112).
-                EventKind::Tackled | EventKind::Kicked | EventKind::PulledIn => {
-                    if self.own_seat < 0
-                        || (event.seat != self.own_seat && event.target != self.own_seat)
-                    {
-                        continue;
-                    }
-                    let (text, power) = match event.kind {
-                        EventKind::Tackled => (
-                            feed_text::tackled(
-                                lang,
-                                &self.names,
-                                event.seat,
-                                event.target,
-                                self.own_seat,
-                            ),
-                            Power::Tackle,
-                        ),
-                        EventKind::Kicked => (
-                            feed_text::kicked(
-                                lang,
-                                &self.names,
-                                event.seat,
-                                event.target,
-                                self.own_seat,
-                            ),
-                            Power::Kick,
-                        ),
-                        _ => (
-                            feed_text::pulled_in(
-                                lang,
-                                &self.names,
-                                event.seat,
-                                event.target,
-                                self.own_seat,
-                            ),
-                            Power::Undertow,
-                        ),
-                    };
-                    let inked = bonus_rules
-                        .as_ref()
-                        .and_then(|rules| rules.kinds.iter().find(|kind| power.of(kind)))
-                        .map(|kind| ink(kind));
-                    self.post(text, inked);
-                }
-                _ => {}
+            if let Some((text, kind)) = self.told(words.lang, sim, snapshot, event) {
+                self.post(text, kind.map(ink));
             }
+        }
+    }
+
+    /// An event's line, and the bonus kind that inks it; None of one the feed does not tell.
+    fn told<'a>(
+        &mut self,
+        lang: &Language,
+        sim: Option<&'a MatchSim>,
+        snapshot: &Snapshot,
+        event: &SimEvent,
+    ) -> Option<(String, Option<&'a BonusKind>)> {
+        let kinds = sim.and_then(|sim| sim.config.bonus_rules.as_ref());
+        let kinds = kinds.map(|rules| &rules.kinds);
+        let bonus = || Some(&kinds?[event.bonus as usize]);
+        let aboard = event.kind == EventKind::SeatOut
+            && sim.is_some_and(|sim| self.out_aboard(sim, snapshot, event.seat));
+        let (names, own) = (&self.names, self.own_seat);
+        let in_it = |other: i32| own >= 0 && (event.seat == own || other == own);
+        let (seat, target, credit) = (event.seat, event.target, event.credit);
+        match event.kind {
+            EventKind::SeatOut => {
+                let text = feed_text::out(lang, names, seat, credit, own, event.cause, aboard);
+                Some((text, None))
+            }
+            EventKind::BonusCame => {
+                let kind = bonus()?;
+                let layout = &sim?.config.ship;
+                let spot = usize::try_from(event.spot).ok();
+                let text = match spot.and_then(|spot| layout.bonus_spots.get(spot)) {
+                    Some(spot) => {
+                        let room = usize::try_from(spot.room).ok();
+                        let room = room.and_then(|room| layout.rooms.get(room));
+                        feed_text::came(lang, kind, room.map_or("", |room| &room.name))
+                    }
+                    None => feed_text::came_loose(lang, kind),
+                };
+                Some((text, Some(kind)))
+            }
+            // Only those the own seat is in: two bots trading a bonus never fill it (ADR 0113).
+            EventKind::BonusTaken if in_it(seat) => {
+                let kind = bonus()?;
+                Some((feed_text::taken(lang, names, seat, own, kind), Some(kind)))
+            }
+            EventKind::BonusKnockedLoose if in_it(credit) => {
+                let kind = bonus()?;
+                let text = feed_text::knocked_loose(lang, names, seat, credit, own, kind);
+                Some((text, Some(kind)))
+            }
+            EventKind::BonusDropped => {
+                let kind = bonus()?;
+                Some((feed_text::dropped(lang, names, seat, own, kind), Some(kind)))
+            }
+            // Only the own seat's: a crowd's kicks never push its seats out off it (ADR 0112).
+            EventKind::Tackled | EventKind::Kicked | EventKind::PulledIn if in_it(target) => {
+                type Gives = fn(&BonusKind) -> bool;
+                let (text, gives): (_, Gives) = match event.kind {
+                    EventKind::Tackled => (
+                        feed_text::tackled(lang, names, seat, target, own),
+                        BonusKind::gives_tackle,
+                    ),
+                    EventKind::Kicked => (
+                        feed_text::kicked(lang, names, seat, target, own),
+                        BonusKind::gives_kick,
+                    ),
+                    _ => (
+                        feed_text::pulled_in(lang, names, seat, target, own),
+                        BonusKind::gives_undertow,
+                    ),
+                };
+                let kind = kinds.and_then(|kinds| kinds.iter().find(|kind| gives(kind)));
+                Some((text, kind.map(|kind| &**kind)))
+            }
+            _ => None,
         }
     }
 
