@@ -43,7 +43,18 @@ use std::sync::{Arc, Mutex};
 #[derive(Debug, Clone, Copy, Default)]
 struct Detached {
     free: bool,
+    following: bool,
     ghost: bool,
+}
+
+impl Detached {
+    fn of(wish: &Wish) -> Detached {
+        Detached {
+            free: wish.free,
+            following: wish.following,
+            ghost: wish.ghost,
+        }
+    }
 }
 
 /// A runner's own seats, or an online client's view (`Remote`): the server's, but this one's.
@@ -387,6 +398,7 @@ impl Shell {
             eye_seat: eyes,
             viewed: eyes,
             free: free.free,
+            following: free.following,
             ghost: free.ghost,
             replay: self.replay,
             ..HudView::default()
@@ -512,13 +524,7 @@ impl MatchLoop {
         let seats = self.stepper.shows().sim.config.seats;
         self.shell.speak(lang, keys, seats);
         // Its HUD in the new words now: a paused match makes none at its next tick.
-        let free = {
-            let wish = self.wish.lock().unwrap_or_else(|e| e.into_inner());
-            Detached {
-                free: wish.free,
-                ghost: wish.ghost,
-            }
-        };
+        let free = Detached::of(&self.wish.lock().unwrap_or_else(|e| e.into_inner()));
         self.see_again(0, free);
     }
 
@@ -782,10 +788,7 @@ impl MatchLoop {
 
     fn take_cycle(&self) -> (i32, Detached, f64) {
         let mut wish = self.wish.lock().unwrap_or_else(|e| e.into_inner());
-        let detached = Detached {
-            free: wish.free,
-            ghost: wish.ghost,
-        };
+        let detached = Detached::of(&wish);
         (std::mem::take(&mut wish.cycle), detached, wish.yaw)
     }
 

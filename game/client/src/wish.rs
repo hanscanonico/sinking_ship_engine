@@ -23,6 +23,8 @@ pub struct Wish {
     /// Steps through the dry seats since the last tick (Q / E once out): never in a frame.
     pub cycle: i32,
     pub free: bool,
+    /// The free eye keeps beside the seat watched.
+    pub following: bool,
     pub ghost: bool,
     #[cfg(feature = "dev")]
     pub gifts: [Gift; 16],
