@@ -622,19 +622,14 @@ impl Renderer {
         let batches = &prep.main;
         let first = steps.start == 0 && list != Some(List::After);
         let colour = |view, clear| {
-            Some(wgpu::RenderPassColorAttachment {
+            raster::onto(
                 view,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: if first {
-                        wgpu::LoadOp::Clear(clear)
-                    } else {
-                        wgpu::LoadOp::Load
-                    },
-                    store: wgpu::StoreOp::Store,
+                if first {
+                    wgpu::LoadOp::Clear(clear)
+                } else {
+                    wgpu::LoadOp::Load
                 },
-            })
+            )
         };
         // Where nothing is drawn, the resolve takes the camera's motion.
         let still = crate::taa::NO_VELOCITY as f64;
@@ -706,19 +701,14 @@ impl Renderer {
     ) -> wgpu::RenderPass<'e> {
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some(label),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: t.color,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: if clear {
-                        wgpu::LoadOp::Clear(wgpu::Color::BLACK)
-                    } else {
-                        wgpu::LoadOp::Load
-                    },
-                    store: wgpu::StoreOp::Store,
+            color_attachments: &[raster::onto(
+                t.color,
+                if clear {
+                    wgpu::LoadOp::Clear(wgpu::Color::BLACK)
+                } else {
+                    wgpu::LoadOp::Load
                 },
-            })],
+            )],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: t.depth,
                 depth_ops: Some(wgpu::Operations {
@@ -879,36 +869,15 @@ impl Renderer {
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("clear"),
             color_attachments: &[
-                Some(wgpu::RenderPassColorAttachment {
-                    view: t.color,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
+                raster::onto(t.color, wgpu::LoadOp::Load),
+                raster::onto(
+                    reactive,
+                    match first {
+                        true => wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        false => wgpu::LoadOp::Load,
                     },
-                }),
-                Some(wgpu::RenderPassColorAttachment {
-                    view: reactive,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: match first {
-                            true => wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                            false => wgpu::LoadOp::Load,
-                        },
-                        store: wgpu::StoreOp::Store,
-                    },
-                }),
-                Some(wgpu::RenderPassColorAttachment {
-                    view: t.velocity,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    },
-                }),
+                ),
+                raster::onto(t.velocity, wgpu::LoadOp::Load),
             ],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: depth,

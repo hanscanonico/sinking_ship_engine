@@ -74,6 +74,22 @@ pub(crate) fn shadow_depth(constant: i32, slope_scale: f32) -> wgpu::DepthStenci
 
 pub(crate) const CLEARED: wgpu::LoadOp<wgpu::Color> = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
 
+/// A target drawn onto and kept.
+pub(crate) fn onto(
+    view: &wgpu::TextureView,
+    load: wgpu::LoadOp<wgpu::Color>,
+) -> Option<wgpu::RenderPassColorAttachment<'_>> {
+    Some(wgpu::RenderPassColorAttachment {
+        view,
+        resolve_target: None,
+        depth_slice: None,
+        ops: wgpu::Operations {
+            load,
+            store: wgpu::StoreOp::Store,
+        },
+    })
+}
+
 /// A pass onto one target, with no depth.
 pub(crate) fn begin<'e>(
     enc: &'e mut wgpu::CommandEncoder,
@@ -84,15 +100,7 @@ pub(crate) fn begin<'e>(
 ) -> wgpu::RenderPass<'e> {
     enc.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some(label),
-        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-            view,
-            resolve_target: None,
-            depth_slice: None,
-            ops: wgpu::Operations {
-                load,
-                store: wgpu::StoreOp::Store,
-            },
-        })],
+        color_attachments: &[onto(view, load)],
         timestamp_writes,
         ..Default::default()
     })
