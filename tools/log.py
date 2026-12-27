@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reads a playtest's JSON-lines log (`last_one_dry --drive … --log FILE`) without grepping it.
 
-The log holds two shapes of record (game/client/src/playtest.rs): events, `{"t", "event",
+The log holds two shapes of record (game/client/src/playtest/told.rs): events, `{"t", "event",
 "what"}` (feed, banner, body, seats, eyes, slow frame, press, press failed, labels, until,
 monkey, chasing, chip, over, results, quit, end), and the state, `{"t", "tick", "fps",
 "frame_ms", "ev", "seat", "body", "piece", "feet", …}`, here of kind `state` (`ev`: the

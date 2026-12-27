@@ -315,7 +315,7 @@ fn hidden(part: &mut FigurePart, coat: &Clothes) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::people::{bend_into, tests::filed_figures, Bones};
+    use crate::people::{tests::filed_figures, Bones, Posture};
     use drawing::figure_move::FigureMove;
     use drawing::figure_sway::Bend;
     use glam::Quat;
@@ -350,10 +350,9 @@ mod tests {
                     head,
                     ..Bend::default()
                 };
-                bend_into(&figure.skeleton, &bones, &bend, &mut pose);
-                let mut palette = Vec::new();
-                figure.skeleton.palette(&pose, &mut palette);
-                caught.push((format!("{name} {step} {thrown:?}"), palette));
+                let mut posture = Posture::of(&figure.skeleton, &bones, pose);
+                posture.bend(&bend);
+                caught.push((format!("{name} {step} {thrown:?}"), posture.palette()));
             }
         }
         caught

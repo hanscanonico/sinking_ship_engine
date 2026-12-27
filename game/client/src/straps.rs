@@ -638,7 +638,7 @@ pub fn split(vertices: &[SkinnedVertex], indices: &[u32]) -> (Vec<SkinnedVertex>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::people::{palette_into, Bones};
+    use crate::people::{Bones, Posture};
     use drawing::figure_look::{self, FigureLook};
     use drawing::figure_sway::Bend;
     use glam::{Mat4, Quat};
@@ -837,9 +837,9 @@ mod tests {
                 for bend in [Bend::default(), up] {
                     let mut pose = laid.skeleton.rest_pose();
                     played.sample(played.duration * 0.5, true, &mut pose);
-                    crate::people::bend_into(&laid.skeleton, &bones, &bend, &mut pose);
-                    let (mut globals, mut palette) = (Vec::new(), Vec::new());
-                    palette_into(&laid.skeleton, &pose, &mut globals, &mut palette);
+                    let mut posture = Posture::of(&laid.skeleton, &bones, pose);
+                    posture.bend(&bend);
+                    let palette = posture.palette();
                     let clothes: Vec<FigurePart> =
                         under(laid).iter().map(|p| posed(p, &palette)).collect();
                     let clothes = Clothes::new(&clothes.iter().collect::<Vec<_>>());
