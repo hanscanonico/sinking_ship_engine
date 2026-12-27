@@ -24,7 +24,9 @@ pub use posture::Posture;
 #[cfg(test)]
 pub(crate) use stands::covered;
 pub(crate) use stands::stands_covered;
-pub use stands::{swell, Stand};
+pub use stands::swell;
+#[cfg(any(test, feature = "dev"))]
+pub use stands::Stand;
 
 use crate::arms::Arms;
 use crate::extras::{Acted, Extras};

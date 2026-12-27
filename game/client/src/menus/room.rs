@@ -7,7 +7,7 @@ use super::parts::{
 use super::tiles::{fleet, fleet_h, tile_row};
 use crate::ui_look::{UiLook, AMBER, GOLD, LIT, PAPER, SAND};
 use shell::main_menu::{MainMenu, MenuInput};
-use shell::room_screen::{RoomInput, RoomModel};
+use shell::room_screen::{RoomInput, RoomModel, RoomRow};
 use shell::Language;
 use shoal_ui::{Align, Column, Rect, TextStyle, Ui, VAlign, Vec2};
 
@@ -103,41 +103,7 @@ pub fn draw_room(
         0.0,
     );
     for row in &model.rows {
-        let r = col.next(row_h);
-        if row.you {
-            let band = Rect::new(r.x - 8.0, r.y + 1.0, r.w + 16.0, r.h - 2.0);
-            ui.rect(band, GOLD.fade(0.12), 4.0);
-        }
-        let ink = if row.bot {
-            PAPER.fade(0.45)
-        } else if row.you {
-            LIT
-        } else {
-            PAPER
-        };
-        ui.text_in(
-            Rect::new(r.x, r.y, 32.0, r.h),
-            &row.lead,
-            &look.menu(17.0).color(GOLD),
-            VAlign::Middle,
-        );
-        let name = ui.text_in(
-            Rect::new(r.x + 36.0, r.y, r.w - 36.0, r.h),
-            &row.name,
-            &look.menu(18.0).color(ink),
-            VAlign::Middle,
-        );
-        let mut x = r.x + 36.0 + name.width + 10.0;
-        for (tag, gold) in &row.tags {
-            let style = TextStyle::new(look.serif_italic, 15.0, if *gold { GOLD } else { SAND });
-            let lay = ui.text_in(
-                Rect::new(x, r.y, r.right() - x, r.h),
-                tag,
-                &style,
-                VAlign::Middle,
-            );
-            x += lay.width + 10.0;
-        }
+        roster_row(ui, look, col.next(row_h), row);
     }
     col.next(16.0);
     let mut chosen = None;
@@ -182,6 +148,39 @@ pub fn draw_room(
         chosen = Some(RoomInput::Leave);
     }
     chosen.or(chose.map(RoomInput::Choose))
+}
+
+/// Its number, its name and what it is ("host", "you"), your own on a gold band.
+fn roster_row(ui: &mut Ui, look: &UiLook, r: Rect, row: &RoomRow) {
+    if row.you {
+        let band = Rect::new(r.x - 8.0, r.y + 1.0, r.w + 16.0, r.h - 2.0);
+        ui.rect(band, GOLD.fade(0.12), 4.0);
+    }
+    let ink = if row.bot {
+        PAPER.fade(0.45)
+    } else if row.you {
+        LIT
+    } else {
+        PAPER
+    };
+    ui.text_in(
+        Rect::new(r.x, r.y, 32.0, r.h),
+        &row.lead,
+        &look.menu(17.0).color(GOLD),
+        VAlign::Middle,
+    );
+    let name = ui.text_in(
+        Rect::new(r.x + 36.0, r.y, r.w - 36.0, r.h),
+        &row.name,
+        &look.menu(18.0).color(ink),
+        VAlign::Middle,
+    );
+    let mut x = r.x + 36.0 + name.width + 10.0;
+    for (tag, gold) in &row.tags {
+        let style = TextStyle::new(look.serif_italic, 15.0, if *gold { GOLD } else { SAND });
+        let rest = Rect::new(x, r.y, r.right() - x, r.h);
+        x += ui.text_in(rest, tag, &style, VAlign::Middle).width + 10.0;
+    }
 }
 
 const ROOM_GAP: f32 = 24.0;
