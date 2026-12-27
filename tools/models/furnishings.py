@@ -83,6 +83,7 @@ from kit import (  # noqa: E402
     swept,
     triangles,
     tube,
+    woven,
 )
 
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -1850,23 +1851,7 @@ def greatcoat(at):
     return owner
 
 
-def woven(point, along, canes, wrap=False):
-    """A sheet of basketwork: point(a, b) gives its middle and its outward way over 0 to 1, its canes
-    one over another, each before a stake and behind the next, its two faces and its edges closed."""
-    sheets = []
-    for hand in (1.0, -1.0):
-        rows = []
-        for row in range(2 * canes + 1):
-            line = []
-            for column in range(along + (0 if wrap else 1)):
-                place, out = point(column / along, row / (2 * canes))
-                over = hand if (column // 2 + row // 2) % 2 else -hand
-                proud = 0.0085 + 0.0032 * over if row % 2 else 0.0035
-                line.append(Vector(place) + Vector(out) * hand * proud)
-            rows.append(line)
-        sheets.append(rows)
-    outer, inner = sheets
-    return loft([*outer, *reversed(inner), outer[0]], first=False, last=False, closed=wrap)
+CANE = (0.0085, 0.0032, 0.0035)
 
 
 def wicker_chair(at):
@@ -1897,7 +1882,7 @@ def wicker_chair(at):
             0.0,
         )
 
-    cane = [woven(drum, 56, 10, wrap=True), woven(wall, 56, 12)]
+    cane = [woven(drum, 56, 10, CANE, wrap=True), woven(wall, 56, 12, CANE)]
     cane.append(lathe([(0.0, 0.385), (0.36, 0.385), (0.36, 0.4), (0.0, 0.4)], 32))
     rim = [
         Vector((0.386 * lean * math.cos(t), 0.386 * lean * math.sin(t), head))
