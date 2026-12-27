@@ -47,13 +47,49 @@ pub(crate) const RAMP_SLICE: f64 = 0.25;
 /// Where on her plan no body stands for a line to keep clear of: outboard of her rail.
 pub type Outside<'a> = Arc<dyn Fn(Vec2) -> bool + Send + Sync + 'a>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LineKind {
+    /// Hung by whoever strings it: a davit's span or fall.
+    Unnamed,
+    Halyard,
+    Stay,
+    Backstay,
+    Bobstay,
+    FunnelStay,
+    Shroud,
+    TopmastShroud,
+    Futtock,
+    Ratline,
+    Deadeyes,
+    Chain,
+    Screw,
+    Lift,
+    Boom,
+    Gooseneck,
+    Runner,
+    Hook,
+    Aerial,
+    Bridle,
+    Spreader,
+    Lead,
+    Yard,
+    Furled,
+    SpankerBoom,
+    Gaff,
+    Bowsprit,
+    JibBoom,
+    Knighthead,
+    Bunting,
+    Washing,
+}
+
 #[derive(Clone)]
 pub struct Line<'a> {
     pub from: Vec3,
     pub to: Vec3,
     pub thickness: f64,
     pub part: &'static str,
-    pub kind: &'static str,
+    pub kind: LineKind,
     pub spars: Vec<&'a ShipBlocker>,
     pub outside: Option<Outside<'a>>,
     /// Metres under the straight run at its middle.
@@ -69,7 +105,7 @@ impl<'a> Line<'a> {
             to,
             thickness,
             part,
-            kind: "",
+            kind: LineKind::Unnamed,
             spars: Vec::new(),
             outside: None,
             sag: 0.0,
@@ -415,11 +451,11 @@ pub(crate) const HALYARD_SLACK: f64 = 0.06;
 pub const GOOSENECK_TALL: f64 = 0.16;
 pub const LIFT: f64 = 0.03;
 
-pub fn slack(kind: &str) -> f64 {
+pub fn slack(kind: LineKind) -> f64 {
     match kind {
-        "stay" | "lift" => TAUT,
-        "aerial" => AERIAL_SLACK,
-        "halyard" => HALYARD_SLACK,
+        LineKind::Stay | LineKind::Lift => TAUT,
+        LineKind::Aerial => AERIAL_SLACK,
+        LineKind::Halyard => HALYARD_SLACK,
         _ => 0.0,
     }
 }

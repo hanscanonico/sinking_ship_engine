@@ -4,7 +4,7 @@ use crate::flag_pictures::{Picture, GARMENTS, PENNANTS, SIGNALS};
 use crate::maths::fnv1a;
 use crate::mesh_builder::DrawVertex;
 use crate::poles::{self, Pole, Poles, MAST_TALL, STAFF_TALL, YARD_HALF, YARD_UP};
-use crate::rig_line::{self, Line};
+use crate::rig_line::{self, Line, LineKind};
 use crate::ship_looks::{self, Trade};
 use crate::{axes, masts};
 use glam::{Quat, Vec2 as GVec2, Vec3 as GVec3};
@@ -35,9 +35,6 @@ pub struct Cloth {
     /// How far along her what holds it stands, a line's both ends.
     pub held: [f32; 2],
 }
-
-pub const BUNTING: &str = "bunting";
-pub const WASHING: &str = "washing";
 
 /// Hoists' heights, metres, on a ship whose staffs are the model's size.
 pub(crate) const ENSIGN: f32 = 0.95;
@@ -106,7 +103,7 @@ pub fn lines<'a>(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -
     }
 }
 
-fn line<'a>(from: Vec3, to: Vec3, kind: &'static str, slack: f64) -> Line<'a> {
+fn line<'a>(from: Vec3, to: Vec3, kind: LineKind, slack: f64) -> Line<'a> {
     Line {
         kind,
         sag: rig_line::hang(from, to, slack),
@@ -137,7 +134,7 @@ fn dressed_overall<'a>(layout: &ShipLayout, poles: &Poles) -> Vec<Line<'a>> {
     stops.sort_by(|a, b| b.0.x.total_cmp(&a.0.x));
     stops
         .windows(2)
-        .map(|pair| line(pair[0].1, pair[1].0, BUNTING, BUNTING_SAG))
+        .map(|pair| line(pair[0].1, pair[1].0, LineKind::Bunting, BUNTING_SAG))
         .filter(|line| clear(layout, line, 0.1))
         .collect()
 }
@@ -164,7 +161,7 @@ fn washing<'a>(layout: &ShipLayout) -> Option<Line<'a>> {
             if !STRUNG.contains(&long) || found.as_ref().is_some_and(|(best, _)| *best <= long) {
                 continue;
             }
-            let line = line(from, to, WASHING, WASHING_SAG);
+            let line = line(from, to, LineKind::Washing, WASHING_SAG);
             if clear(layout, &line, GARMENT + 0.1) {
                 found = Some((long, line));
             }
@@ -255,7 +252,7 @@ pub fn cloths(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> V
 
 /// Its cloths along a line, as it hangs.
 fn strung(line: &Line, cloths: &mut Vec<Cloth>) {
-    let washing = line.kind == WASHING;
+    let washing = line.kind == LineKind::Washing;
     let length = line.from.distance_to(line.to);
     let (wide, pitch, ends) = if washing {
         (GARMENT, GARMENT_PITCH, 0.5)

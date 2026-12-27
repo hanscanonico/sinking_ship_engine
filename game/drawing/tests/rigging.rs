@@ -2,7 +2,7 @@
 
 use crate::common;
 use drawing::part_kit::EveryPart;
-use drawing::rig_line::{self, Line};
+use drawing::rig_line::{self, Line, LineKind};
 use drawing::{masts, sorting};
 
 use drawing::fittings::Fittings;
@@ -20,7 +20,7 @@ fn rules() -> &'static BrawlRules {
     RULES.get_or_init(|| BrawlRules::load_default(&common::data_root()).expect("the rules"))
 }
 
-fn count(lines: &[Line], kind: &str) -> usize {
+fn count(lines: &[Line], kind: LineKind) -> usize {
     lines.iter().filter(|line| line.kind == kind).count()
 }
 
@@ -38,16 +38,16 @@ fn every_line_clears_a_body_and_her_masts_are_rigged() {
         let lines = rig::lines(&layout, rules);
         println!(
             "{ship}: {} halyard lines, {} stays, {} aerial wires, {} derricks",
-            count(&lines, "halyard"),
-            count(&lines, "stay"),
-            count(&lines, "aerial"),
-            count(&lines, "boom")
+            count(&lines, LineKind::Halyard),
+            count(&lines, LineKind::Stay),
+            count(&lines, LineKind::Aerial),
+            count(&lines, LineKind::Boom)
         );
         for line in &lines {
-            if line.kind != "gooseneck" {
+            if line.kind != LineKind::Gooseneck {
                 assert!(
                     rig_line::clears(&layout, rules, line),
-                    "{ship}: a {} from {} in a body's way",
+                    "{ship}: a {:?} from {} in a body's way",
                     line.kind,
                     line.from
                 );
@@ -59,15 +59,18 @@ fn every_line_clears_a_body_and_her_masts_are_rigged() {
             .iter()
             .filter(|blocker| masts::is_mast(&layout, blocker))
             .count();
-        assert!(count(&lines, "halyard") <= 4 * masts, "{ship}: halyards");
+        assert!(
+            count(&lines, LineKind::Halyard) <= 4 * masts,
+            "{ship}: halyards"
+        );
         if masts > 0 {
             assert!(
-                count(&lines, "halyard") + count(&lines, "stay") > 0,
+                count(&lines, LineKind::Halyard) + count(&lines, LineKind::Stay) > 0,
                 "{ship}: a mast with nothing rigged to it"
             );
         }
 
-        assert_eq!(count(&lines, "boom"), derricks, "{ship}: derricks");
+        assert_eq!(count(&lines, LineKind::Boom), derricks, "{ship}: derricks");
     }
 }
 
@@ -118,38 +121,42 @@ fn the_barque_is_rigged_as_one() {
     for line in &lines {
         assert!(
             rig_line::clears(&layout, rules, line),
-            "a {} from {} in a body's way",
+            "a {:?} from {} in a body's way",
             line.kind,
             line.from
         );
     }
 
     assert_eq!(
-        count(&lines, "yard"),
+        count(&lines, LineKind::Yard),
         2 * sail_rig::YARDS_AT.len(),
         "a yard missing"
     );
-    assert_eq!(count(&lines, "spanker boom"), 1);
-    assert_eq!(count(&lines, "gaff"), 1);
-    assert_eq!(count(&lines, "bowsprit"), 1);
-    assert_eq!(count(&lines, "jib-boom"), 1);
+    assert_eq!(count(&lines, LineKind::SpankerBoom), 1);
+    assert_eq!(count(&lines, LineKind::Gaff), 1);
+    assert_eq!(count(&lines, LineKind::Bowsprit), 1);
+    assert_eq!(count(&lines, LineKind::JibBoom), 1);
     assert_eq!(
-        count(&lines, "shroud"),
+        count(&lines, LineKind::Shroud),
         2 * sail_rig::SHROUDS * masts,
         "a shroud that does not clear a body"
     );
-    assert_eq!(count(&lines, "backstay"), 4 * masts);
+    assert_eq!(count(&lines, LineKind::Backstay), 4 * masts);
     assert_eq!(
-        count(&lines, "deadeyes"),
-        count(&lines, "shroud") + count(&lines, "backstay")
+        count(&lines, LineKind::Deadeyes),
+        count(&lines, LineKind::Shroud) + count(&lines, LineKind::Backstay)
     );
-    assert!(count(&lines, "ratline") > 20 * masts);
-    assert!(count(&lines, "stay") >= 4 * (masts - 1));
-    assert_eq!(count(&lines, "boom"), 0, "a steamer's derrick");
-    assert_eq!(count(&lines, "halyard"), 0, "a steamer's signal halyards");
+    assert!(count(&lines, LineKind::Ratline) > 20 * masts);
+    assert!(count(&lines, LineKind::Stay) >= 4 * (masts - 1));
+    assert_eq!(count(&lines, LineKind::Boom), 0, "a steamer's derrick");
+    assert_eq!(
+        count(&lines, LineKind::Halyard),
+        0,
+        "a steamer's signal halyards"
+    );
 
     // Her yards are square across her.
-    for yard in lines.iter().filter(|line| line.kind == "yard") {
+    for yard in lines.iter().filter(|line| line.kind == LineKind::Yard) {
         assert!((yard.from.x - yard.to.x).abs() < 1e-9);
         assert!((yard.from.y - yard.to.y).abs() < 1e-9);
     }
@@ -172,11 +179,11 @@ fn her_spanker_boom_is_low_and_her_bowsprit_clears_her_rail() {
     // A body's height and jump over the deck under it: a deckhouse roof is no reason to cock it.
     let boom = lines
         .iter()
-        .find(|line| line.kind == "spanker boom")
+        .find(|line| line.kind == LineKind::SpankerBoom)
         .expect("a spanker boom");
     let gaff = lines
         .iter()
-        .find(|line| line.kind == "gaff")
+        .find(|line| line.kind == LineKind::Gaff)
         .expect("a gaff");
     let mut poop = f64::NEG_INFINITY;
     for platform in &layout.platforms {
@@ -202,7 +209,7 @@ fn her_spanker_boom_is_low_and_her_bowsprit_clears_her_rail() {
 
     let bowsprit = lines
         .iter()
-        .find(|line| line.kind == "bowsprit")
+        .find(|line| line.kind == LineKind::Bowsprit)
         .expect("a bowsprit");
     let mut deck = f64::NEG_INFINITY;
     for platform in &layout.platforms {
@@ -332,14 +339,19 @@ fn her_aerial_hangs_slack_and_her_stays_taut() {
             };
             assert!(line.sag >= 0.0 && line.sag <= (slack * span(line)) + 1e-9);
             match line.kind {
-                "runner" | "shroud" | "ratline" | "futtock" | "chain" | "spreader" => {
-                    assert_eq!(line.sag, 0.0, "{ship}: a {} hangs straight", line.kind);
+                LineKind::Runner
+                | LineKind::Shroud
+                | LineKind::Ratline
+                | LineKind::Futtock
+                | LineKind::Chain
+                | LineKind::Spreader => {
+                    assert_eq!(line.sag, 0.0, "{ship}: a {:?} hangs straight", line.kind);
                 }
-                "stay" => assert!(line.sag <= (span(line) * rig_line::TAUT) + 1e-9),
+                LineKind::Stay => assert!(line.sag <= (span(line) * rig_line::TAUT) + 1e-9),
                 _ => {}
             }
         }
-        for line in lines.iter().filter(|line| line.kind == "aerial") {
+        for line in lines.iter().filter(|line| line.kind == LineKind::Aerial) {
             println!(
                 "{ship}: an aerial wire over {:.1} m hangs {:.2} m in {} pieces",
                 span(line),
@@ -352,7 +364,7 @@ fn her_aerial_hangs_slack_and_her_stays_taut() {
             );
             assert!(rig_line::pieces(line) > 2);
         }
-        for line in lines.iter().filter(|line| line.kind == "stay") {
+        for line in lines.iter().filter(|line| line.kind == LineKind::Stay) {
             println!(
                 "{ship}: a stay over {:.1} m hangs {:.2} m in {} pieces",
                 span(line),
@@ -363,7 +375,7 @@ fn her_aerial_hangs_slack_and_her_stays_taut() {
     }
     let aerials = rig::lines(&common::ship("titanic"), rules())
         .into_iter()
-        .filter(|line| line.kind == "aerial")
+        .filter(|line| line.kind == LineKind::Aerial)
         .count();
     let to_masts = 2;
     assert_eq!(aerials, rig_line::AERIAL_WIRES.len() + to_masts);

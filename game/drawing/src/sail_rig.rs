@@ -4,7 +4,7 @@ use crate::fittings::Fittings;
 use crate::hull_shape::HullShape;
 use crate::masts::{self, masts, widest_at};
 use crate::part_kit::Kit;
-use crate::rig_line::{self, Line, Outside, DEADEYES, FURL, YARD};
+use crate::rig_line::{self, Line, LineKind, Outside, DEADEYES, FURL, YARD};
 use crate::stands::stand_scaled;
 use glam::{Mat4, Vec3 as GVec3};
 use sim::brawl_rules::BrawlRules;
@@ -177,10 +177,10 @@ fn rig<'a>(
 /// A running line: slacker than her standing wire (`rig_line::TAUT`).
 pub(crate) const LIFT_SLACK: f64 = 0.012;
 
-pub fn slack(kind: &str) -> f64 {
+pub fn slack(kind: LineKind) -> f64 {
     match kind {
-        "stay" | "backstay" | "bobstay" => rig_line::TAUT,
-        "lift" => LIFT_SLACK,
+        LineKind::Stay | LineKind::Backstay | LineKind::Bobstay => rig_line::TAUT,
+        LineKind::Lift => LIFT_SLACK,
         _ => 0.0,
     }
 }
@@ -190,7 +190,7 @@ fn make<'a>(
     to: Vec3,
     thickness: f64,
     part: &'static str,
-    kind: &'static str,
+    kind: LineKind,
     mast: &'a ShipBlocker,
     outside: Option<&Outside<'a>>,
 ) -> Line<'a> {
@@ -321,7 +321,7 @@ fn standing<'a>(
         }
 
         if tried.iter().all(|line| {
-            (line.kind != "shroud" && line.kind != "backstay")
+            (line.kind != LineKind::Shroud && line.kind != LineKind::Backstay)
                 || rig_line::settled(layout, rules, line.clone()).is_some()
         }) {
             break;
@@ -389,7 +389,7 @@ fn side_of<'a>(
 
     let foot = |x: f64| Vec3::new(x, channel, centre.y + (side * (plank + DEADEYES_OUT)));
 
-    let shroud = |lines: &mut Vec<Line<'a>>, head: Vec3, x: f64, kind: &'static str| {
+    let shroud = |lines: &mut Vec<Line<'a>>, head: Vec3, x: f64, kind: LineKind| {
         let foot = foot(x);
         let up = (head - foot).normalized() * DEADEYE_SPAN;
         lines.push(make(
@@ -397,7 +397,7 @@ fn side_of<'a>(
             foot + up,
             DEADEYES_THICK,
             DEADEYES,
-            "deadeyes",
+            LineKind::Deadeyes,
             mast,
             Some(&outside),
         ));
@@ -424,7 +424,7 @@ fn side_of<'a>(
             edge,
             CHAIN_THICK,
             rig_line::WIRE,
-            "chain",
+            LineKind::Chain,
             mast,
             Some(&outside),
         ));
@@ -433,7 +433,7 @@ fn side_of<'a>(
             bolt,
             CHAIN_THICK,
             rig_line::WIRE,
-            "chain",
+            LineKind::Chain,
             mast,
             Some(&outside),
         ));
@@ -447,7 +447,7 @@ fn side_of<'a>(
             centre.y + (side * radius),
         );
         heads.push(head);
-        shroud(lines, head, feet[index], "shroud");
+        shroud(lines, head, feet[index], LineKind::Shroud);
     }
 
     let first_foot = foot(feet[0]);
@@ -469,7 +469,7 @@ fn side_of<'a>(
             centre.y + (side * radius * 0.5),
         ),
         backs[0],
-        "backstay",
+        LineKind::Backstay,
     );
     shroud(
         lines,
@@ -479,7 +479,7 @@ fn side_of<'a>(
             centre.y + (side * radius * 0.5),
         ),
         backs[1],
-        "backstay",
+        LineKind::Backstay,
     );
 }
 
@@ -508,7 +508,7 @@ fn topmast<'a>(mast: &'a ShipBlocker, side: f64, lines: &mut Vec<Line<'a>>) {
             head,
             SHROUD_THICK * 0.8,
             rig_line::WIRE,
-            "topmast shroud",
+            LineKind::TopmastShroud,
             mast,
             None,
         ));
@@ -521,7 +521,7 @@ fn topmast<'a>(mast: &'a ShipBlocker, side: f64, lines: &mut Vec<Line<'a>>) {
             ),
             SHROUD_THICK * 0.8,
             rig_line::WIRE,
-            "futtock",
+            LineKind::Futtock,
             mast,
             None,
         ));
@@ -557,7 +557,7 @@ fn ratlines<'a>(
             along(last, height),
             RATLINE_THICK,
             rig_line::WIRE,
-            "ratline",
+            LineKind::Ratline,
             mast,
             outside,
         ));
@@ -585,7 +585,7 @@ fn yards<'a>(
             Vec3::new(x, height, centre.y + half),
             thick,
             YARD,
-            "yard",
+            LineKind::Yard,
             mast,
             None,
         ));
@@ -595,7 +595,7 @@ fn yards<'a>(
             Vec3::new(x + 0.03, on, centre.y + (half * 0.9)),
             furl,
             FURL,
-            "furled",
+            LineKind::Furled,
             mast,
             None,
         ));
@@ -615,7 +615,7 @@ fn yards<'a>(
                 ),
                 LIFT_THICK,
                 rig_line::WIRE,
-                "lift",
+                LineKind::Lift,
                 mast,
                 None,
             ));
@@ -653,7 +653,7 @@ fn spanker<'a>(
             Vec3::new(end, low + rise, centre.y),
             BOOM_THICK,
             rig_line::BOOM,
-            "spanker boom",
+            LineKind::SpankerBoom,
             mast,
             None,
         );
@@ -685,7 +685,7 @@ fn spanker<'a>(
         tip,
         GAFF_THICK,
         rig_line::BOOM,
-        "gaff",
+        LineKind::Gaff,
         mast,
         None,
     ));
@@ -696,7 +696,7 @@ fn spanker<'a>(
         throat.lerp(tip, 0.92) + under,
         SPANKER_FURL,
         FURL,
-        "furled",
+        LineKind::Furled,
         mast,
         None,
     ));
@@ -706,7 +706,7 @@ fn spanker<'a>(
         Vec3::new(centre.x, jaws - 0.3, centre.y) + luff,
         SPANKER_FURL * 0.8,
         FURL,
-        "furled",
+        LineKind::Furled,
         mast,
         None,
     ));
@@ -716,7 +716,7 @@ fn spanker<'a>(
         Vec3::new(heel, crosstree(mast) - 0.4, centre.y),
         LIFT_THICK,
         rig_line::WIRE,
-        "lift",
+        LineKind::Lift,
         mast,
         None,
     ));
@@ -733,7 +733,15 @@ fn stays<'a>(
     let from = |height: f64| Vec3::new(aft.centre.x + aft.radius, height, aft.centre.y);
     let to = |height: f64| Vec3::new(fore.centre.x - fore.radius, height, fore.centre.y);
     let stay = |from: Vec3, to: Vec3| {
-        let mut stay = make(from, to, STAY_THICK, rig_line::WIRE, "stay", aft, None);
+        let mut stay = make(
+            from,
+            to,
+            STAY_THICK,
+            rig_line::WIRE,
+            LineKind::Stay,
+            aft,
+            None,
+        );
         stay.spars.push(fore);
         stay
     };
@@ -806,11 +814,17 @@ fn bowsprit<'a>(
     let heel = Vec3::new(rail, over + (BOWSPRIT_THICK * 0.5), 0.0);
     let reach = (stem + (length * BOWSPRIT_REACH) - rail) / way.x;
     let cap = heel + (way * reach);
-    let spar = |from: Vec3, to: Vec3, thick: f64, part: &'static str, kind: &'static str| {
+    let spar = |from: Vec3, to: Vec3, thick: f64, part: &'static str, kind: LineKind| {
         make(from, to, thick, part, kind, foremast, Some(&outside))
     };
 
-    lines.push(spar(heel, cap, BOWSPRIT_THICK, rig_line::BOOM, "bowsprit"));
+    lines.push(spar(
+        heel,
+        cap,
+        BOWSPRIT_THICK,
+        rig_line::BOOM,
+        LineKind::Bowsprit,
+    ));
     let head = rail + KNIGHTHEAD;
     let mut foot = shell.sheer(head);
     foot = if foot.is_nan() {
@@ -825,7 +839,7 @@ fn bowsprit<'a>(
             Vec3::new(head, heel.y + (BOWSPRIT_THICK * 0.5) + 0.15, z),
             KNIGHTHEAD_THICK,
             rig_line::BOOM,
-            "knighthead",
+            LineKind::Knighthead,
         ));
     }
 
@@ -837,7 +851,7 @@ fn bowsprit<'a>(
         jib_end,
         JIB_BOOM_THICK,
         rig_line::BOOM,
-        "jib-boom",
+        LineKind::JibBoom,
     ));
 
     let on = Vec3::new(0.0, (JIB_BOOM_THICK * 0.5) + 0.08, 0.0);
@@ -846,14 +860,14 @@ fn bowsprit<'a>(
         jib_heel.lerp(jib_end, 0.95) + on,
         0.2,
         FURL,
-        "furled",
+        LineKind::Furled,
     ));
     lines.push(spar(
         jib_heel.lerp(jib_end, 0.05) + on,
         jib_heel.lerp(jib_end, 0.45) + on,
         0.26,
         FURL,
-        "furled",
+        LineKind::Furled,
     ));
 
     // The bobstay down to her head knee's fore edge, or her drawn stem.
@@ -872,7 +886,7 @@ fn bowsprit<'a>(
         Vec3::new(cutwater, low, 0.0),
         STAY_THICK * 1.5,
         rig_line::WIRE,
-        "bobstay",
+        LineKind::Bobstay,
     ));
     let face = Vec3::new(foremast.centre.x + foremast.radius, 0.0, foremast.centre.y);
     lines.push(spar(
@@ -880,27 +894,27 @@ fn bowsprit<'a>(
         heel.lerp(cap, 0.75),
         STAY_THICK,
         rig_line::WIRE,
-        "stay",
+        LineKind::Stay,
     ));
     lines.push(spar(
         face.with_y(crosstree(foremast) - 0.25),
         cap + lift,
         STAY_THICK,
         rig_line::WIRE,
-        "stay",
+        LineKind::Stay,
     ));
     lines.push(spar(
         face.with_y(level(foremast, TOPGALLANT_AT)),
         jib_heel.lerp(jib_end, 0.6),
         STAY_THICK,
         rig_line::WIRE,
-        "stay",
+        LineKind::Stay,
     ));
     lines.push(spar(
         face.with_y(foremast.top - 0.25),
         jib_end,
         STAY_THICK,
         rig_line::WIRE,
-        "stay",
+        LineKind::Stay,
     ));
 }

@@ -3,8 +3,8 @@
 use crate::fittings::Fittings;
 use crate::part_kit::Kit;
 use crate::rig_line::{
-    hang, index_of, same, set_down, settled, slack, tops_under, Line, AERIAL_SPREADER, AERIAL_WIRE,
-    AERIAL_WIRES, BAND, BOOM, GOOSENECK_TALL, HOOK, LIFT, ROPE, SPREADER, WIRE,
+    hang, index_of, same, set_down, settled, slack, tops_under, Line, LineKind, AERIAL_SPREADER,
+    AERIAL_WIRE, AERIAL_WIRES, BAND, BOOM, GOOSENECK_TALL, HOOK, LIFT, ROPE, SPREADER, WIRE,
 };
 use crate::{deck_furniture, mast_fittings, masts, sail_rig, spars, titanic_rig};
 use glam::Vec3 as GVec3;
@@ -174,7 +174,7 @@ fn make<'a>(
     to: Vec3,
     thickness: f64,
     part: &'static str,
-    kind: &'static str,
+    kind: LineKind,
     spars: &[&'a ShipBlocker],
 ) -> Line<'a> {
     Line {
@@ -223,13 +223,13 @@ fn halyards<'a>(
 
     let turn = Vec3::new(centre.x, lead, off);
     vec![
-        make(arm, turn, HALYARD, ROPE, "halyard", &[mast]),
+        make(arm, turn, HALYARD, ROPE, LineKind::Halyard, &[mast]),
         make(
             turn,
             Vec3::new(centre.x, cleat, off),
             HALYARD,
             ROPE,
-            "halyard",
+            LineKind::Halyard,
             &[mast],
         ),
     ]
@@ -254,7 +254,7 @@ fn stay_between<'a>(layout: &ShipLayout, aft: &'a ShipBlocker, fore: &'a ShipBlo
         end(fore, -1.0),
         STAY,
         WIRE,
-        "stay",
+        LineKind::Stay,
         &[aft, fore],
     )
 }
@@ -278,7 +278,7 @@ pub(crate) fn aerial<'a>(aft: &'a ShipBlocker, fore: &'a ShipBlocker) -> Vec<Lin
             at + across,
             AERIAL_SPREADER,
             SPREADER,
-            "spreader",
+            LineKind::Spreader,
             &[aft, fore],
         ));
     }
@@ -290,7 +290,7 @@ pub(crate) fn aerial<'a>(aft: &'a ShipBlocker, fore: &'a ShipBlocker) -> Vec<Lin
             ends[1] + across,
             AERIAL_WIRE,
             WIRE,
-            "aerial",
+            LineKind::Aerial,
             &[aft, fore],
         ));
     }
@@ -348,17 +348,17 @@ fn derrick_over<'a>(
             axis + Vec3::new(0.0, band + GOOSENECK_TALL, 0.0),
             mast.radius,
             BAND,
-            "gooseneck",
+            LineKind::Gooseneck,
             &[mast],
         ),
-        make(heel, head, DERRICK, BOOM, "boom", &[mast]),
-        make(head, lift, LIFT, WIRE, "lift", &[mast]),
+        make(heel, head, DERRICK, BOOM, LineKind::Boom, &[mast]),
+        make(head, lift, LIFT, WIRE, LineKind::Lift, &[mast]),
         make(
             head,
             Vec3::new(head.x, hook, head.z),
             RUNNER,
             ROPE,
-            "runner",
+            LineKind::Runner,
             &[mast],
         ),
         make(
@@ -366,13 +366,13 @@ fn derrick_over<'a>(
             Vec3::new(head.x, hook - HOOK_TALL, head.z),
             HOOK_THICK,
             HOOK,
-            "hook",
+            LineKind::Hook,
             &[mast],
         ),
     ];
     let mut settled_lines = Vec::with_capacity(lines.len());
     for line in lines {
-        if line.kind == "gooseneck" {
+        if line.kind == LineKind::Gooseneck {
             settled_lines.push(line);
             continue;
         }

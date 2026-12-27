@@ -7,6 +7,7 @@ use drawing::sorting;
 use drawing::fittings::{Fittings, Placement};
 use drawing::hull_shape::HullShape;
 use drawing::rail_paths::RailPaths;
+use drawing::rig_line::LineKind;
 use drawing::stern_frame::{SternFrame, MIDDLE_PROPELLER, WING_PROPELLER};
 use drawing::stern_gear::{SternGear, PROPELLER};
 use drawing::{
@@ -138,7 +139,7 @@ fn her_funnels_stays_go_with_their_funnels() {
     assert_eq!(stacks.len(), 4);
     let mut stays = [0; 4];
     for line in rig::lines(&layout, &rules) {
-        if line.kind != "funnel stay" {
+        if line.kind != LineKind::FunnelStay {
             continue;
         }
         let fast = line.made_fast(&stacks).expect("a wire made fast");

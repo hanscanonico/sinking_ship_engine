@@ -1,6 +1,7 @@
 //! What lies about her decks and flies over them (DeckLife, flags), held to her data.
 
 use crate::common;
+use drawing::rig_line::LineKind;
 use drawing::sorting;
 
 use drawing::deck_life::Placed;
@@ -199,12 +200,12 @@ fn pleasure_boats_are_dressed_overall_and_working_ones_hang_their_washing() {
         let layout = common::ship(ship);
         let lines = flags::lines(&layout, Some(&*sorting(&layout)));
         assert!(lines.len() >= 2, "{ship}: {} strings", lines.len());
-        assert!(lines.iter().all(|l| l.kind == flags::BUNTING));
+        assert!(lines.iter().all(|l| l.kind == LineKind::Bunting));
     }
     for ship in ["barque", "trawler"] {
         let layout = common::ship(ship);
         let lines = flags::lines(&layout, Some(&*sorting(&layout)));
         assert_eq!(lines.len(), 1, "{ship}: no washing line");
-        assert_eq!(lines[0].kind, flags::WASHING);
+        assert_eq!(lines[0].kind, LineKind::Washing);
     }
 }
