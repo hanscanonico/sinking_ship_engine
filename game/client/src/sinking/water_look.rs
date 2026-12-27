@@ -1,7 +1,7 @@
 //! Her inside water's looks (ADR 0028, 0055), apart so `examples/water_shots.rs` draws the same.
 
 use glam::{Vec3, Vec4};
-use shoal_render::{Flow, MaterialDesc, Surface, Water};
+use shoal_render::{Flow, MaterialDesc, OceanSettings, Surface, Water};
 
 /// m/s at which her flowing water is half whitewater.
 pub const INNER_FOAM: f32 = 3.0;
@@ -14,6 +14,8 @@ pub const INNER_WATER: Water = Water {
 /// Brown: a floor under 30 cm of it is lost.
 pub const FOULED_ABSORB: Vec3 = Vec3::new(2.4, 2.85, 3.9);
 pub const FOULED_SCATTER: Vec3 = Vec3::new(0.03, 0.025, 0.015);
+/// Shipped water's share of the sea's scatter: what `ocean.wgsl` keeps of it where it is churned.
+pub const SHIPPED_PALE: f32 = 0.6;
 /// Unity's smoothness 0.96.
 pub const INNER_WATER_ROUGHNESS: f32 = 0.04;
 /// Nits of the sea's light.
@@ -65,6 +67,20 @@ pub fn fouled(look: MaterialDesc) -> MaterialDesc {
         surface: Surface::Water(Water {
             absorb: FOULED_ABSORB,
             scatter: FOULED_SCATTER,
+            ..water
+        }),
+        ..look
+    }
+}
+
+/// `look` on a deck under the sky: the sea's own, by its hue where it is beaten full of air.
+pub fn shipped(look: MaterialDesc) -> MaterialDesc {
+    let Surface::Water(water) = look.surface else {
+        unreachable!("what is shipped is water");
+    };
+    MaterialDesc {
+        surface: Surface::Water(Water {
+            scatter: OceanSettings::default().scatter_color * SHIPPED_PALE,
             ..water
         }),
         ..look

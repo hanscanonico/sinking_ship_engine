@@ -364,7 +364,7 @@ fn no_water_stands_past_her_counter() {
 }
 
 #[test]
-fn water_is_fouled_in_her_engine_room_and_not_in_the_mess_beside_it() {
+fn water_is_fouled_in_her_engine_room_and_the_seas_on_her_open_deck() {
     let structure = common::load_ship("tug").structure.unwrap();
     let painted = |name: &str| -> Vec<usize> {
         let held = |cell: &sim::sinking::flood_cell::FloodCell| {
@@ -389,6 +389,8 @@ fn water_is_fouled_in_her_engine_room_and_not_in_the_mess_beside_it() {
     assert_eq!(painted("engine_room"), [inner_water::FOULED_PAINT]);
     let mess = painted("crew_mess");
     assert!(!mess.is_empty() && !mess.contains(&inner_water::FOULED_PAINT));
+    assert!(!mess.contains(&inner_water::OPEN_PAINT), "under her decks");
+    assert_eq!(painted("towing_deck"), [inner_water::OPEN_PAINT]);
 }
 
 #[test]
