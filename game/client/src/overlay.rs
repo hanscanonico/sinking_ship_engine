@@ -7,7 +7,7 @@ use crate::match_loop::Shown;
 use crate::menus::{self, MenuView, Screen, Typed};
 use crate::results::{self, ResultsView};
 use crate::ui_look::{self, UiLook};
-use shell::match_hud::HudModel;
+use shell::match_hud::{HudModel, Veil};
 use shell::match_results::{ResultsModel, ResultsPress};
 use shell::pause_menu::PauseChoice;
 use shoal_app::{KeyCode, PadButton};
@@ -364,13 +364,25 @@ impl Overlay {
                     hud::draw_wedges(&mut ui, look, &shown.wedges(flow.settings().fov_deg));
                 }
                 let lesson = view.flow.and_then(Flow::lesson);
+                let plate_up = view.flow.is_some_and(|flow| {
+                    let screen = flow.results_screen();
+                    let results = matches!(
+                        flow.state(),
+                        State::Results | State::Making { rematch: true }
+                    );
+                    results || screen.out_up() || screen.won_up()
+                });
                 let mut boxes = match &shown.now.hud {
-                    Some(model) if lesson.is_some() && !model.controls.is_empty() => {
-                        // The tip says its own key: the line of them all gives way.
-                        let model = HudModel {
-                            controls: String::new(),
-                            ..(**model).clone()
-                        };
+                    Some(model) if lesson.is_some() || plate_up => {
+                        let mut model = HudModel::clone(model);
+                        if lesson.is_some() {
+                            // The tip says its own key: the line of them all gives way.
+                            model.controls = String::new();
+                        }
+                        if plate_up {
+                            // Another's cold, behind words about the player's own match.
+                            model.veil = Veil::default();
+                        }
                         hud::draw_hud(&mut ui, look, &model, self.veils.as_ref())
                     }
                     Some(model) => hud::draw_hud(&mut ui, look, model, self.veils.as_ref()),
@@ -533,7 +545,7 @@ impl Overlay {
                     let controls = flow.settings_menu().controls(
                         lang,
                         flow.settings(),
-                        &|action| keys.word(action).to_string(),
+                        &|action| keys.both(action).to_string(),
                         &|action| lang.t(menus::key_title(action)),
                         &|action| buttons.both(action).to_string(),
                     );

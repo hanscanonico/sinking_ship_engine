@@ -210,7 +210,7 @@ msgstr "Rollio con il ponte"
 msgid "View kick"
 msgstr "Scossoni della visuale"
 
-msgid "Reset to defaults"
+msgid "Reset keys"
 msgstr "Ripristina i tasti"
 
 msgid "Window mode"
@@ -270,8 +270,7 @@ msgstr "Premi un pulsante…"
 msgid "Gamepad"
 msgstr "Controller"
 
-msgctxt "pad"
-msgid "Reset to defaults"
+msgid "Reset buttons"
 msgstr "Ripristina i pulsanti"
 
 msgid "Replay's key"

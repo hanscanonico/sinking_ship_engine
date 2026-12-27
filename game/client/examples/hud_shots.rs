@@ -514,7 +514,7 @@ fn main() {
         let controls = screen.controls(
             &lang,
             &settings,
-            &|action| keys.word(action).to_string(),
+            &|action| keys.both(action).to_string(),
             &|action| lang.t(menus::key_title(action)),
             &|action| buttons.both(action).to_string(),
         );
@@ -532,7 +532,7 @@ fn main() {
     }
 
     let register = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/SOURCES.md"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/CREDITS.md"),
     )
     .unwrap_or_default();
     let lines = shell::credits::lines(&lang, &register);

@@ -79,6 +79,9 @@ fn faded(style: &TextStyle, k: f32) -> TextStyle {
     if let Some(sh) = s.shadow.as_mut() {
         sh.color = sh.color.fade(k);
     }
+    if let Some(edge) = s.outline.as_mut() {
+        edge.color = edge.color.fade(k);
+    }
     s
 }
 
@@ -174,6 +177,31 @@ fn worded(ui: &mut Ui, look: &UiLook, anchor: Vec2, text: &str, align: Align, w:
     r
 }
 
+/// Words with an edge of their own, for what is behind them near their own colour.
+fn edged(style: TextStyle) -> TextStyle {
+    style.outline(1.5, Color::rgba_f(11, 14, 20, 0.9))
+}
+
+/// The dark under words, and the words: over the frost's white both are stronger.
+#[derive(Clone, Copy)]
+struct Behind {
+    frosted: bool,
+}
+
+impl Behind {
+    fn dark(self, share: f32) -> Color {
+        HUD_INK.fade(if self.frosted { 0.92 } else { share })
+    }
+
+    fn words(self, style: TextStyle) -> TextStyle {
+        if self.frosted {
+            edged(style)
+        } else {
+            style
+        }
+    }
+}
+
 /// 18 px under the dials' words.
 fn feed_top(ui: &mut Ui, look: &UiLook) -> f32 {
     let style = look.hud(15.0, false);
@@ -194,11 +222,14 @@ pub fn draw_hud(
     let c = screen.center();
 
     draw_veil(ui, &model.veil, veils);
+    let behind = Behind {
+        frosted: model.veil.frost_step > 0,
+    };
 
     // .hud-top
     let mut top_h: f32 = 0.0;
     if !model.seats_left.is_empty() {
-        let style = look.hud(20.0, true).color(PAPER).tabular();
+        let style = behind.words(look.hud(20.0, true).color(PAPER).tabular());
         let r = worded(
             ui,
             look,
@@ -209,7 +240,7 @@ pub fn draw_hud(
                 style: &style,
                 pad: Vec2::new(8.0, 6.0),
                 fade: Fade(40.0, 90.0),
-                ink: HUD_INK.fade(0.70),
+                ink: behind.dark(0.70),
                 icon: Some("seats"),
                 lined: false,
             },
@@ -225,10 +256,10 @@ pub fn draw_hud(
         &model.clock,
         Align::Center,
         &Worded {
-            style: &look.hud(27.0, true).color(PAPER).tabular(),
+            style: &behind.words(look.hud(27.0, true).color(PAPER).tabular()),
             pad: Vec2::new(10.0, 4.0),
             fade: EVEN,
-            ink: HUD_INK.fade(0.70),
+            ink: behind.dark(0.70),
             icon: None,
             lined: true,
         },
@@ -254,14 +285,14 @@ pub fn draw_hud(
         top_h = top_h.max(r.bottom() - area.y);
         boxes.push(r);
     }
-    let dials = draw_dials(ui, look, model, area);
+    let dials = draw_dials(ui, look, model, area, behind);
     top_h = top_h.max(dials.h);
     boxes.push(dials);
 
     // .hud-bottom
     let mut bottom_h = 40.0f32;
     if !model.spectating.is_empty() {
-        let style = look.hud(19.0, false).color(PAPER).align(Align::Center);
+        let style = behind.words(look.hud(19.0, false).color(PAPER).align(Align::Center));
         // Clear of the readouts at either side.
         let words = pack(ui, &model.spectating, &style, area.w - 2.0 * 340.0);
         let size = ui.measure(&words, &style, None);
@@ -276,7 +307,7 @@ pub fn draw_hud(
             size.x + 28.0,
             size.y + 16.0,
         );
-        bordered(ui, look, plate, EVEN, HUD_INK.fade(0.66));
+        bordered(ui, look, plate, EVEN, behind.dark(0.66));
         ui.text_in(plate.inset_xy(14.0, 8.0), &words, &style, VAlign::Top);
         bottom_h = bottom_h.max(plate.h + lift);
         boxes.push(plate);
@@ -331,7 +362,7 @@ pub fn draw_hud(
         if model.countdown.is_empty() {
             crosshair(ui, c, readouts.crosshair_lit);
         }
-        boxes.push(draw_readouts(ui, look, readouts, area));
+        boxes.push(draw_readouts(ui, look, readouts, area, behind));
     }
     if model.veil.breath < 1.0 {
         boxes.push(draw_breath(ui, look, &model.veil, &model.breath, c));
@@ -416,18 +447,15 @@ fn keycap(ui: &mut Ui, look: &UiLook, key: &str, at: Vec2, high: f32) -> f32 {
     cap.w
 }
 
-fn draw_dials(ui: &mut Ui, look: &UiLook, model: &HudModel, area: Rect) -> Rect {
+fn draw_dials(ui: &mut Ui, look: &UiLook, model: &HudModel, area: Rect, behind: Behind) -> Rect {
     let dials = &model.dials;
     let ink = if dials.steep {
         color(colours::STEEP)
     } else {
         PAPER
     };
-    let mut style = look.hud(15.0, false).align(Align::Center).color(ink);
-    if model.veil.frost_step > 0 {
-        // Over the frost's white the words need an edge of their own.
-        style = style.outline(1.5, Color::rgba_f(15, 23, 33, 0.85));
-    }
+    // Amber on a cloud needs the edge too, frost or none.
+    let style = edged(look.hud(15.0, dials.steep).align(Align::Center).color(ink));
     let faces = [
         (&match_hud::PROFILE, dials.trim_deg, &dials.trim_text),
         (&match_hud::SECTION, dials.heel_deg, &dials.heel_text),
@@ -438,7 +466,7 @@ fn draw_dials(ui: &mut Ui, look: &UiLook, model: &HudModel, area: Rect) -> Rect 
     let all = Rect::new(area.right() - wide, area.y, wide, DIAL + 6.0 + words_h);
     if look.art.is_some() {
         let words = Rect::new(all.x, all.bottom() - words_h, all.w, words_h);
-        smoke(ui, look, words, HUD_INK.fade(0.78));
+        smoke(ui, look, words, behind.dark(0.78));
     }
     let mut right = area.right();
     // The heel's box stands left of the trim's (`MatchHud.uxml`).
@@ -548,14 +576,14 @@ fn c_x(area: Rect, width: f32) -> f32 {
 const GAUGE: Vec2 = Vec2::new(156.0, 20.0);
 
 /// `.readouts`, bottom-left.
-fn draw_readouts(ui: &mut Ui, look: &UiLook, r: &Readouts, area: Rect) -> Rect {
-    let place = look.heading(23.0);
-    let height = look.hud(19.0, true).tabular().color(if r.low {
+fn draw_readouts(ui: &mut Ui, look: &UiLook, r: &Readouts, area: Rect, behind: Behind) -> Rect {
+    let place = behind.words(look.heading(23.0));
+    let height = behind.words(look.hud(19.0, true).tabular().color(if r.low {
         Color::rgb(255, 92, 78)
     } else {
         Color::WHITE
-    });
-    let name = look.hud(16.0, false).color(PAPER.fade(0.8));
+    }));
+    let name = behind.words(look.hud(16.0, false).color(PAPER.fade(0.8)));
     let place_size = if r.place.is_empty() {
         Vec2::ZERO
     } else {
@@ -590,7 +618,7 @@ fn draw_readouts(ui: &mut Ui, look: &UiLook, r: &Readouts, area: Rect) -> Rect {
         inner_w + 28.0,
         inner_h + 12.0,
     );
-    smoke(ui, look, plate, HUD_INK.fade(0.72));
+    smoke(ui, look, plate, behind.dark(0.72));
     let x = plate.x + 8.0;
     let mut y = plate.y + 6.0;
     if !r.place.is_empty() {
@@ -1366,11 +1394,12 @@ pub fn draw_feed(ui: &mut Ui, look: &UiLook, lines: &[FeedLine]) {
             continue;
         }
         let ink = line.ink.map(color).map_or(PAPER, legible);
-        let style = faded(&base.color(ink), k);
+        let style = faded(&edged(base.color(ink)), k);
         let size = ui.measure(&line.text, &style, Some(FEED_WIDTH - 20.0));
         let r = Rect::new(right - size.x - 12.0, y + 4.0, size.x + 12.0, size.y + 8.0);
         let fade = Fade(90.0, 0.0);
-        ribbon(ui, look, r, fade, HUD_INK.fade(0.74 * k));
+        // Its dark goes after its words, which stay read while they fade.
+        ribbon(ui, look, r, fade, HUD_INK.fade(0.88 * k.sqrt()));
         // Its colour said once more at the edge, for a glance.
         ui.rect(Rect::new(r.right() - 3.0, r.y, 3.0, r.h), ink.fade(k), 0.0);
         ui.text_in(

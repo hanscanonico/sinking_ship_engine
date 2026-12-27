@@ -35,8 +35,7 @@ msgstr "Couper le son en arrière-plan"
 msgid "Stick sensitivity"
 msgstr "Sensibilité du stick"
 
-msgctxt "settings"
-msgid "Reset to defaults"
+msgid "Reset all settings"
 msgstr "Rétablir les réglages par défaut"
 
 # Replays: a month as a replay's row shortens it

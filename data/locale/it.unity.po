@@ -36,8 +36,7 @@ msgstr "Muto in secondo piano"
 msgid "Stick sensitivity"
 msgstr "Sensibilità della levetta"
 
-msgctxt "settings"
-msgid "Reset to defaults"
+msgid "Reset all settings"
 msgstr "Ripristina le impostazioni"
 
 # Replays: a month as a replay's row shortens it
