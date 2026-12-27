@@ -1,6 +1,6 @@
 # 0101 — A replay watched at twice or four times its pace
 
-Status: accepted (2026-12-11); revised by 0132
+Status: accepted (2026-12-11); revised by 0132; amended 2026-12-28
 
 Summary: A replay watched at twice or four times its pace: the match thread's pace may change as it runs (`Ticking::set_pace`), and a replay's plate has a button that says it and steps through 1×, 2×, 4×
 
@@ -38,3 +38,9 @@ thread is started.
 - Still left of ADR 0019's list: a seek bar, stepping by a tick, Home and End.
 - Checked on a tug's replay with the playtest at `--speed 4` (120 ticks a second): 240 at
   2×, 480 at 4×, 120 again at 1×; the flow's presses are tested on the CPU.
+
+## Amendment (2026-12-28): the data's paces are gone
+
+`data/match/replay.json` still held the reference's six `speeds` and its `keyframe_every`, both
+read and acted on by nobody: the paces are the code's (item 2), and a seek starts from what
+ADR 0202 keeps. They are taken out; `keep_newest` stays, which the replays' store obeys.

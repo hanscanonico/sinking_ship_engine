@@ -275,8 +275,7 @@ fn the_sea_and_the_grid_and_the_replays_load() {
     assert!(grid.surface_cell > 0.0 && grid.body_cell > 0.0);
 
     let replays = ReplayRules::load_default(&root()).unwrap();
-    assert!(replays.keyframe_every > 0);
-    assert!(!replays.speeds.is_empty());
+    assert!(replays.keep_newest > 0);
 
     let rules = BrawlRules::load_default(&root()).unwrap();
     assert!(rules.walk_speed > 0.0 && rules.body_radius > 0.0);
