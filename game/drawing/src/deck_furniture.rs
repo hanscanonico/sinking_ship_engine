@@ -141,11 +141,7 @@ pub(crate) fn over_a_hatch(structure: &ShipStructure, blocker: &ShipBlocker) -> 
 pub(crate) fn back_of(layout: &ShipLayout, blocker: &ShipBlocker) -> Vec2 {
     let area = blocker.area;
     let along_x = area.size.x >= area.size.y;
-    let across = if along_x {
-        Vec2::new(0.0, 1.0)
-    } else {
-        Vec2::new(1.0, 0.0)
-    };
+    let across = Vec2::axis(!along_x);
     let middle = area.get_center();
     let depth = if along_x { area.size.y } else { area.size.x };
     for side in [-1.0, 1.0] {

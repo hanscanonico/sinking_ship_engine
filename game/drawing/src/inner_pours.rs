@@ -229,33 +229,32 @@ fn hang(frame: &mut Pours, index: usize, sheet: &Sheet, clock: f32) {
     }
 
     let strength = sheet.strength as f32;
-    let forward = sheet.normal;
-    let right = lookat_right(forward, sheet.up);
+    let fall = |forward: Vec3, wide: f64, thrown: Vec3| Placed {
+        shape: Shape::Fall,
+        opening: index as i32,
+        at: sheet.middle,
+        right: lookat_right(forward, sheet.up),
+        up: sheet.up,
+        forward,
+        size: Vec3::new(wide, sheet.tall, 1.0),
+        kind: 0.0,
+        extent: [wide as f32, sheet.tall as f32],
+        strength,
+        thrown,
+        burst: -1.0,
+        room: sheet.room,
+        outdoor: sheet.outdoor,
+    };
     if let Some(body) = body {
         frame.bodies.push(body);
     } else {
-        frame.placed.push(Placed {
-            shape: Shape::Fall,
-            opening: index as i32,
-            at: sheet.middle,
-            right,
-            up: sheet.up,
-            forward,
-            size: Vec3::new(sheet.width, sheet.tall, 1.0),
-            kind: 0.0,
-            extent: [sheet.width as f32, sheet.tall as f32],
-            strength,
-            thrown: Vec3::new(0.0, 0.0, sheet.thrown),
-            burst: -1.0,
-            room: sheet.room,
-            outdoor: sheet.outdoor,
-        });
+        let thrown = Vec3::new(0.0, 0.0, sheet.thrown);
+        frame.placed.push(fall(sheet.normal, sheet.width, thrown));
     }
 
     if sheet.crossing != Crossing::None {
         let forward = sheet.across;
         let right = lookat_right(forward, sheet.up);
-        let wide = sheet.cross_width;
         let mut thrown = Vec3::ZERO;
         if sheet.crossing == Crossing::Round {
             // Arcing out as the jet does: along its own x, out of the opening or into it.
@@ -271,29 +270,14 @@ fn hang(frame: &mut Pours, index: usize, sheet: &Sheet, clock: f32) {
             );
         }
 
-        frame.placed.push(Placed {
-            shape: Shape::Fall,
-            opening: index as i32,
-            at: sheet.middle,
-            right,
-            up: sheet.up,
-            forward,
-            size: Vec3::new(wide, sheet.tall, 1.0),
-            kind: 0.0,
-            extent: [wide as f32, sheet.tall as f32],
-            strength,
-            thrown,
-            burst: -1.0,
-            room: sheet.room,
-            outdoor: sheet.outdoor,
-        });
+        frame.placed.push(fall(forward, sheet.cross_width, thrown));
     }
 
     frame.placed.push(Placed {
         shape: Shape::Patch,
         opening: index as i32,
         at: sheet.lands,
-        right,
+        right: lookat_right(sheet.normal, sheet.up),
         up: sheet.up,
         forward: sheet.normal,
         size: Vec3::new(sheet.landing_across, 1.0, sheet.landing_along),

@@ -41,6 +41,13 @@ fn walls(u: f32, v: f32, cells: usize, seed: u32) -> f32 {
     1.0 - ((second - first) * 1.7).min(1.0)
 }
 
+/// Among four neighbours, `fx` and `fy` of the way from the first.
+pub(crate) fn between(at: impl Fn(usize, usize) -> f32, fx: f32, fy: f32) -> f32 {
+    let top = at(0, 0) + (at(1, 0) - at(0, 0)) * fx;
+    let low = at(0, 1) + (at(1, 1) - at(0, 1)) * fx;
+    top + (low - top) * fy
+}
+
 /// Smooth noise that wraps, 0 to 1.
 pub(crate) fn noise(u: f32, v: f32, cells: usize, seed: u32) -> f32 {
     let (x, y) = (u * cells as f32, v * cells as f32);
@@ -51,9 +58,7 @@ pub(crate) fn noise(u: f32, v: f32, cells: usize, seed: u32) -> f32 {
         let wrap = |c: f32, d: usize| (c as isize + d as isize).rem_euclid(cells as isize) as usize;
         share(hash(wrap(x0, dx), wrap(y0, dy), seed))
     };
-    let top = at(0, 0) + (at(1, 0) - at(0, 0)) * fx;
-    let low = at(0, 1) + (at(1, 1) - at(0, 1)) * fx;
-    top + (low - top) * fy
+    between(at, fx, fy)
 }
 
 /// Each value's rank among all: a threshold `t` then leaves `1 - t` of the picture covered.

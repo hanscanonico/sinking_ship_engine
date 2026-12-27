@@ -1,11 +1,11 @@
 //! The main menu.
 
 use super::parts::{
-    choice, fitted, pick_selector, plate, plate_size, text_field, Typed, BORDER, CHOICE, FIELD_W,
-    MAIN_H, PAD_X, QUIET_H,
+    choice, fitted, pick_selector, text_field, Typed, BORDER, CHOICE, FIELD_W, MAIN_H, PAD_X,
+    QUIET_H,
 };
 use super::tiles::{fleet, fleet_h, tile_row};
-use super::wordmark::under_the_mark;
+use super::wordmark::plate_under_the_mark;
 use crate::ui_look::{UiLook, AMBER, FOCUS, GOLD, LIT, PAPER, SAND, WORKING};
 use shell::main_menu::{MainMenu, MenuInput};
 use shell::Language;
@@ -164,10 +164,7 @@ pub fn draw_main_menu(
         + QUIET_H
         + 16.0
         + QUIET_H;
-    let size = plate_size(Vec2::new(inner_w, inner_h));
-    let top = under_the_mark(ui, look, lang, size.y);
-    let outer = Rect::new(64.0, top, size.x, size.y);
-    let inner = plate(ui, look, outer);
+    let inner = plate_under_the_mark(ui, look, lang, Vec2::new(inner_w, inner_h));
     let mut y = inner.y;
     ui.text(
         Vec2::new(inner.x, y),

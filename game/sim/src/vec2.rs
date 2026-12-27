@@ -57,6 +57,24 @@ impl Vec2 {
         SimMath::sqrt(((self.x - to.x) * (self.x - to.x)) + ((self.y - to.y) * (self.y - to.y)))
     }
 
+    /// Its direction, `length` its own; to the right for none, so two on one spot still part.
+    pub fn way(self, length: f64) -> Vec2 {
+        if length > 0.0 {
+            self / length
+        } else {
+            Vec2::RIGHT
+        }
+    }
+
+    /// Along x, or along y.
+    pub fn axis(along_x: bool) -> Vec2 {
+        if along_x {
+            Vec2::new(1.0, 0.0)
+        } else {
+            Vec2::new(0.0, 1.0)
+        }
+    }
+
     /// Godot's normalized: the zero vector stays itself.
     pub fn normalized(self) -> Vec2 {
         let mut l = (self.x * self.x) + (self.y * self.y);

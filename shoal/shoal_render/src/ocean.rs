@@ -2,6 +2,7 @@
 
 use crate::bind;
 use crate::raster::{self, Raster};
+use crate::texture;
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
@@ -385,13 +386,10 @@ impl OceanGpu {
         });
         // The cascades tile; the shader picks their mips by the pixel's reach on the water.
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("ocean cascades"),
             address_mode_u: wgpu::AddressMode::Repeat,
             address_mode_v: wgpu::AddressMode::Repeat,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            ..Default::default()
+            ..texture::linear("ocean cascades")
         });
         let sim = OceanSim::new(device);
         let wakes = Wakes::new(

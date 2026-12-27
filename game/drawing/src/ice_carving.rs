@@ -550,14 +550,17 @@ impl Welded {
         marks: &mut Marks,
     ) -> (Vec<u32>, Vec<(u32, u32, f64)>) {
         let over = |i: u32| plane.over(self.points[i as usize]);
+        let crossed = |marks: &Marks, a: u32, b: u32| {
+            let (oa, ob) = (over(a), over(b));
+            let whole = marks.beyond(b) || ob >= 0.0 || marks.snapped(b);
+            (!whole).then(|| (oa / (oa - ob), ob))
+        };
         let mut snapped = Vec::new();
         for &a in cap {
             for &b in around.of(a) {
-                let (oa, ob) = (over(a), over(b));
-                if marks.beyond(b) || ob >= 0.0 || marks.snapped(b) {
+                let Some((t, ob)) = crossed(marks, a, b) else {
                     continue;
-                }
-                let t = oa / (oa - ob);
+                };
                 let p = self.points[b as usize];
                 if t > 1.0 - CROSS_SNAP && guard.allows(p, p - plane.facing * ob) {
                     marks.set_snapped(b);
@@ -568,11 +571,9 @@ impl Welded {
         let mut crossings: Vec<(u32, u32, f64)> = Vec::new();
         for &a in cap {
             for &b in around.of(a) {
-                let (oa, ob) = (over(a), over(b));
-                if marks.beyond(b) || ob >= 0.0 || marks.snapped(b) {
+                let Some((t, _)) = crossed(marks, a, b) else {
                     continue;
-                }
-                let t = oa / (oa - ob);
+                };
                 if t >= CROSS_SNAP {
                     crossings.push((a, b, t));
                 }

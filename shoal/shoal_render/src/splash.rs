@@ -294,12 +294,7 @@ impl Drawn {
             },
             size,
         );
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("splash"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = device.create_sampler(&texture::linear("splash"));
         let layout = bind::layout(
             device,
             "splash",

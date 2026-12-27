@@ -62,6 +62,22 @@ pub struct ObstacleBody {
     pub there: bool,
 }
 
+impl ObstacleBody {
+    /// One that would walk there, crawling where it must.
+    pub fn on_foot(ship_point: Vec3, radius: f64, rules: &BrawlRules) -> ObstacleBody {
+        ObstacleBody {
+            ship_point,
+            radius,
+            body_height: rules.body_height,
+            step: rules.step_height,
+            except_prop: Surfaces::NONE,
+            crawl_height: rules.crawl_height,
+            crawl_reach: -1.0,
+            there: false,
+        }
+    }
+}
+
 /// What is ours of how a body meets a top; `FLAT` the reference's.
 #[derive(Clone, Copy, Debug)]
 pub struct Foot {
@@ -1367,14 +1383,7 @@ impl Surfaces {
             }
 
             let area = self.area(surface);
-            let end = area.end();
-            let corners = [
-                area.position,
-                Vec2::new(end.x, area.position.y),
-                end,
-                Vec2::new(area.position.x, end.y),
-            ];
-            for corner in corners {
+            for corner in area.corners() {
                 let mut at = Vec3::new(corner.x, 0.0, corner.y);
                 at = at.with_y(self.height_at(surface, at));
                 if pose.world_height(at) > -depth {

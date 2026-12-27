@@ -479,11 +479,7 @@ fn across(inner: Rect2) -> Vec<Vec2> {
 
     (0..=count)
         .map(|index| {
-            let jag = if index == 0 || index == count {
-                0.0
-            } else {
-                jag(index) * JAGGED
-            };
+            let jag = off_line(index, count, 0);
             Vec2::new(
                 middle + jag,
                 inner.position.y + (inner.size.y * index as f64 / count as f64),
@@ -498,17 +494,22 @@ fn along(inner: Rect2, from: Vec2) -> Vec<Vec2> {
     let count = 2.max(((end - from.x) / TOOTH).ceil() as i32);
     (0..=count)
         .map(|index| {
-            let jag = if index == 0 || index == count {
-                0.0
-            } else {
-                jag(index + 7) * JAGGED
-            };
+            let jag = off_line(index, count, 7);
             Vec2::new(
                 from.x + ((end - from.x) * index as f64 / count as f64),
                 from.y + jag,
             )
         })
         .collect()
+}
+
+/// Metres a break's corner stands off its line, its two ends on it.
+fn off_line(index: i32, count: i32, seed: i32) -> f64 {
+    if index == 0 || index == count {
+        0.0
+    } else {
+        jag(index + seed) * JAGGED
+    }
 }
 
 /// -1…1, alternating.

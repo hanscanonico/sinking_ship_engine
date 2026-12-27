@@ -71,6 +71,13 @@ pub struct Wall {
 }
 
 impl Wall {
+    pub(crate) fn longest_first(a: &Wall, b: &Wall) -> std::cmp::Ordering {
+        b.length()
+            .total_cmp(&a.length())
+            .then(a.side.cmp(&b.side))
+            .then(a.from.total_cmp(&b.from))
+    }
+
     pub fn middle(&self) -> f64 {
         (self.from + self.to) * 0.5
     }
@@ -284,12 +291,7 @@ impl RoomWalls {
         for side in 0..4usize {
             let along_x = side.is_multiple_of(2);
             let line = line_of(of, side);
-            let low = if along_x {
-                area.position.x
-            } else {
-                area.position.y
-            };
-            let high = if along_x { area.end().x } else { area.end().y };
+            let (low, high) = area.span(along_x);
             let mut pieces = Vec::new();
             for blocker in &walls {
                 let bx = blocker.area;
@@ -305,12 +307,7 @@ impl RoomWalls {
                 {
                     continue;
                 }
-                let from = if along_x {
-                    bx.position.x
-                } else {
-                    bx.position.y
-                };
-                let to = if along_x { bx.end().x } else { bx.end().y };
+                let (from, to) = bx.span(along_x);
                 pieces.push(Stretch {
                     from: from.max(low),
                     to: to.min(high),
@@ -427,12 +424,7 @@ impl RoomWalls {
     pub(crate) fn gaps(&mut self, room: usize, side: usize) -> Vec<(f64, f64)> {
         let area = self.filing.layout.rooms[room].area;
         let along_x = side.is_multiple_of(2);
-        let low = if along_x {
-            area.position.x
-        } else {
-            area.position.y
-        };
-        let high = if along_x { area.end().x } else { area.end().y };
+        let (low, high) = area.span(along_x);
         let mut edges = vec![low + 0.1];
         for run in self.of(room) {
             if run.side == side {
@@ -457,9 +449,7 @@ impl RoomWalls {
     pub fn beyond(&mut self, room: usize, side: usize, gap: (f64, f64)) -> i32 {
         let layout = Arc::clone(&self.filing.layout);
         let of = &layout.rooms[room];
-        let middle = (gap.0 + gap.1) * 0.5;
-        let here = on_side(of, side, middle, PAST);
-        let past = on_side(of, side, middle, -PAST);
+        let (here, past) = both_sides(of, side, gap);
         if self.walled_between(here, past, of.floor_height, of.floor_height + FULL_WALL) {
             return -1;
         }
@@ -472,9 +462,7 @@ impl RoomWalls {
     pub(crate) fn opens(&mut self, room: usize, side: usize, gap: (f64, f64)) -> bool {
         let layout = Arc::clone(&self.filing.layout);
         let of = &layout.rooms[room];
-        let middle = (gap.0 + gap.1) * 0.5;
-        let here = on_side(of, side, middle, PAST);
-        let past = on_side(of, side, middle, -PAST);
+        let (here, past) = both_sides(of, side, gap);
         let (bottom, top) = (of.floor_height, of.floor_height + FULL_WALL);
         if self.walled_between(here, past, bottom, top) {
             return false;
@@ -670,18 +658,8 @@ impl RoomWalls {
             if past || but(blocker) {
                 continue;
             }
-            if blocker.shape == BlockerShape::Box {
-                if area.grow(-SLIVER).intersects(blocker.area, false) {
-                    return false;
-                }
-            } else {
-                let nearest = Vec2::new(
-                    area.position.x.max(blocker.centre.x.min(area.end().x)),
-                    area.position.y.max(blocker.centre.y.min(area.end().y)),
-                );
-                if (nearest - blocker.centre).length() < blocker.radius {
-                    return false;
-                }
+            if stands_in(area, blocker) {
+                return false;
             }
         }
         !layout.ramps.iter().any(|ramp| {
@@ -817,6 +795,35 @@ fn spans(area: Rect2, along_x: bool) -> [(f64, f64); 2] {
     } else {
         [z, x]
     }
+}
+
+/// Just in and just out of a room, at the middle of a gap in its side.
+fn both_sides(of: &ShipRoom, side: usize, gap: (f64, f64)) -> (Vec2, Vec2) {
+    let middle = (gap.0 + gap.1) * 0.5;
+    (
+        on_side(of, side, middle, PAST),
+        on_side(of, side, middle, -PAST),
+    )
+}
+
+/// In plan, a hair off its edge not in it.
+pub(crate) fn stands_in(area: Rect2, blocker: &ShipBlocker) -> bool {
+    if blocker.shape == BlockerShape::Box {
+        return area.grow(-SLIVER).intersects(blocker.area, false);
+    }
+    let nearest = blocker.centre.clamp(area.position, area.end());
+    nearest.distance_to(blocker.centre) < blocker.radius
+}
+
+/// Where a floor is asked for under all of `area`.
+pub(crate) fn corners_and_middle(area: Rect2) -> [Vec2; 5] {
+    [
+        area.position,
+        area.end(),
+        area.get_center(),
+        Vec2::new(area.position.x, area.end().y),
+        Vec2::new(area.end().x, area.position.y),
+    ]
 }
 
 pub(crate) fn plan_of(blocker: &ShipBlocker) -> Rect2 {

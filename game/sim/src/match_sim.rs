@@ -1338,14 +1338,7 @@ impl MatchSim {
                 self.state.seats[s].shove_spent = true;
             }
 
-            let moving = {
-                let player = &self.state.seats[s];
-                if player.is_frozen() {
-                    player.held_vel
-                } else {
-                    player.vel
-                }
-            };
+            let moving = self.state.seats[s].moving();
             let mut planar = Vec2::new(moving.x, moving.z);
             if hit_by[s] != -1 {
                 planar = knock[s] + rock[s];

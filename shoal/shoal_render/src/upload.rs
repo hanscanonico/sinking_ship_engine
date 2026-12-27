@@ -167,6 +167,14 @@ fn levels(
     }
 }
 
+fn rgba8(srgb: bool) -> wgpu::TextureFormat {
+    if srgb {
+        wgpu::TextureFormat::Rgba8UnormSrgb
+    } else {
+        wgpu::TextureFormat::Rgba8Unorm
+    }
+}
+
 impl Renderer {
     /// Without it, decode to RGBA8 and use [`Renderer::add_texture_rgba8_mips`].
     pub fn supports_bc(&self) -> bool {
@@ -534,11 +542,7 @@ impl Renderer {
         mips: &[&[u8]],
         srgb: bool,
     ) -> TextureHandle {
-        let format = if srgb {
-            wgpu::TextureFormat::Rgba8UnormSrgb
-        } else {
-            wgpu::TextureFormat::Rgba8Unorm
-        };
+        let format = rgba8(srgb);
         self.upload_levels(format, width, height, mips, 1, 4)
     }
 
@@ -623,11 +627,7 @@ impl Renderer {
     ) -> TextureHandle {
         assert_eq!(rgba.len(), (width * height * 4) as usize);
         let mips = mip_chain(width, height, rgba, srgb);
-        let format = if srgb {
-            wgpu::TextureFormat::Rgba8UnormSrgb
-        } else {
-            wgpu::TextureFormat::Rgba8Unorm
-        };
+        let format = rgba8(srgb);
         let levels: Vec<&[u8]> = mips.iter().map(|(_, _, level)| level.as_slice()).collect();
         self.upload_levels(format, width, height, &levels, 1, 4)
     }

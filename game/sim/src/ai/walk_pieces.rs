@@ -513,16 +513,7 @@ impl WalkPieces {
         }
 
         let feet = Vec3::new(point.x, surfaces.height_at(surface, point), point.z);
-        if surfaces.any_obstacle(&ObstacleBody {
-            ship_point: feet,
-            radius: self.radius,
-            body_height: rules.body_height,
-            step: rules.step_height,
-            except_prop: Surfaces::NONE,
-            crawl_height: rules.crawl_height,
-            crawl_reach: -1.0,
-            there: false,
-        }) {
+        if surfaces.any_obstacle(&ObstacleBody::on_foot(feet, self.radius, rules)) {
             return 0;
         }
 

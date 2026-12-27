@@ -1,5 +1,6 @@
 //! The game's name over its menus.
 
+use super::parts::{plate, plate_size};
 use crate::ui_look::{UiLook, BOOT, GOLD, PAPER, SAND};
 use shell::Language;
 use shoal_ui::{Color, Rect, TextStyle, Ui, Vec2};
@@ -26,12 +27,24 @@ fn wordmark_in(ui: &mut Ui, look: &UiLook, lang: &Language, room: f32) -> Rect {
 }
 
 /// Draws the title; the top of a plate `high` under it, clear of the tagline if there is room.
-pub(super) fn under_the_mark(ui: &mut Ui, look: &UiLook, lang: &Language, high: f32) -> f32 {
+fn under_the_mark(ui: &mut Ui, look: &UiLook, lang: &Language, high: f32) -> f32 {
     let screen = ui.screen();
     let tagline = wordmark_in(ui, look, lang, screen.h - 20.0 - high - 16.0);
     (screen.h - 64.0 - high)
         .max(tagline.bottom() + 16.0)
         .min(screen.h - 20.0 - high)
+}
+
+/// A plate `inside` it that wide and high, on the left; the box inside its padding.
+pub(super) fn plate_under_the_mark(
+    ui: &mut Ui,
+    look: &UiLook,
+    lang: &Language,
+    inside: Vec2,
+) -> Rect {
+    let size = plate_size(inside);
+    let top = under_the_mark(ui, look, lang, size.y);
+    plate(ui, look, Rect::new(64.0, top, size.x, size.y))
 }
 
 const MARK_TOP: f32 = 56.0;

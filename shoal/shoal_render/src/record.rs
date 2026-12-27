@@ -509,14 +509,10 @@ impl Renderer {
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("point shadows"),
             color_attachments: &[],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &self.lights_gpu.atlas_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
+            depth_stencil_attachment: raster::onto_depth(
+                &self.lights_gpu.atlas_view,
+                wgpu::LoadOp::Load,
+            ),
             timestamp_writes: self.timer.render("point shadows"),
             ..Default::default()
         });
@@ -569,18 +565,14 @@ impl Renderer {
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("shadow"),
             color_attachments: &[],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &self.shadow.layer_views[c],
-                depth_ops: Some(wgpu::Operations {
-                    load: if steps.start == 0 {
-                        wgpu::LoadOp::Clear(1.0)
-                    } else {
-                        wgpu::LoadOp::Load
-                    },
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
+            depth_stencil_attachment: raster::onto_depth(
+                &self.shadow.layer_views[c],
+                if steps.start == 0 {
+                    wgpu::LoadOp::Clear(1.0)
+                } else {
+                    wgpu::LoadOp::Load
+                },
+            ),
             timestamp_writes: self.timer.render(Pass::cascade_label(c)),
             ..Default::default()
         });
@@ -647,18 +639,14 @@ impl Renderer {
                 colour(t.normal, none),
                 colour(t.velocity, still),
             ],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: t.depth,
-                depth_ops: Some(wgpu::Operations {
-                    load: if first && !t.shut {
-                        wgpu::LoadOp::Clear(0.0)
-                    } else {
-                        wgpu::LoadOp::Load
-                    },
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
+            depth_stencil_attachment: raster::onto_depth(
+                t.depth,
+                if first && !t.shut {
+                    wgpu::LoadOp::Clear(0.0)
+                } else {
+                    wgpu::LoadOp::Load
+                },
+            ),
             timestamp_writes: self.timer.render("depth prepass"),
             ..Default::default()
         });
@@ -674,22 +662,37 @@ impl Renderer {
         }
         laps.lap(&mut pass, "depth prepass: items");
         if steps.end > batches.len() && !prep.skin.is_empty() {
-            pass.set_pipeline(self.skin.depth.of(false));
-            pass.set_bind_group(0, &self.frame_bind_group, &[]);
-            pass.set_bind_group(2, &self.skin.palette_group, &[]);
-            for b in prep.skin.iter().filter(|b| b.is_seen(0)) {
-                let Some(m) = self.skin.mesh(b.mesh) else {
-                    continue;
-                };
-                pass.set_pipeline(self.skin.depth.of(self.fringes(b)));
-                pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
-                draw_body(&mut pass, m, b);
-                stats.draw_calls += 1;
-                commands += 1;
-            }
+            let (drawn, _, _) = self.draw_people(&mut pass, prep, &self.skin.depth);
+            stats.draw_calls += drawn;
+            commands += drawn;
             laps.lap(&mut pass, "depth prepass: people");
         }
         commands
+    }
+
+    /// Those the camera sees: how many draws, instances and triangles.
+    fn draw_people(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        prep: &Prepared,
+        sided: &crate::skinned::Sided,
+    ) -> (u32, u32, u64) {
+        let (mut drawn, mut instances, mut triangles) = (0, 0, 0);
+        pass.set_pipeline(sided.of(false));
+        pass.set_bind_group(0, &self.frame_bind_group, &[]);
+        pass.set_bind_group(2, &self.skin.palette_group, &[]);
+        for b in prep.skin.iter().filter(|b| b.is_seen(0)) {
+            let Some(m) = self.skin.mesh(b.mesh) else {
+                continue;
+            };
+            pass.set_pipeline(sided.of(self.fringes(b)));
+            pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
+            draw_body(pass, m, b);
+            drawn += 1;
+            instances += b.count;
+            triangles += u64::from(m.index_count / 3) * u64::from(b.count);
+        }
+        (drawn, instances, triangles)
     }
 
     fn begin_lit<'e>(
@@ -709,14 +712,7 @@ impl Renderer {
                     wgpu::LoadOp::Load
                 },
             )],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: t.depth,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
+            depth_stencil_attachment: raster::onto_depth(t.depth, wgpu::LoadOp::Load),
             timestamp_writes: self.timer.render(label),
             ..Default::default()
         });
@@ -747,21 +743,11 @@ impl Renderer {
             return commands;
         }
         if !prep.skin.is_empty() {
-            pass.set_pipeline(self.skin.pbr.of(false));
-            pass.set_bind_group(0, &self.frame_bind_group, &[]);
-            pass.set_bind_group(2, &self.skin.palette_group, &[]);
-            for b in prep.skin.iter().filter(|b| b.is_seen(0)) {
-                let Some(m) = self.skin.mesh(b.mesh) else {
-                    continue;
-                };
-                pass.set_pipeline(self.skin.pbr.of(self.fringes(b)));
-                pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
-                draw_body(&mut pass, m, b);
-                stats.draw_calls += 1;
-                stats.instances += b.count;
-                stats.triangles += u64::from(m.index_count / 3) * u64::from(b.count);
-                commands += 1;
-            }
+            let (drawn, instances, triangles) = self.draw_people(&mut pass, prep, &self.skin.pbr);
+            stats.draw_calls += drawn;
+            stats.instances += instances;
+            stats.triangles += triangles;
+            commands += drawn;
             laps.lap(&mut pass, "main: people");
         }
         // The sea is seen through and mirrors what is drawn: a pass of its own, after a copy.
@@ -879,14 +865,7 @@ impl Renderer {
                 ),
                 raster::onto(t.velocity, wgpu::LoadOp::Load),
             ],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: depth,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
+            depth_stencil_attachment: raster::onto_depth(depth, wgpu::LoadOp::Load),
             timestamp_writes: self.timer.render("clear"),
             ..Default::default()
         });

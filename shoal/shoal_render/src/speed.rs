@@ -59,12 +59,9 @@ impl Work {
         };
         let noise = target(NOISE, NOISE);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("speed"),
             address_mode_u: wgpu::AddressMode::Repeat,
             address_mode_v: wgpu::AddressMode::Repeat,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
+            ..texture::linear("speed")
         });
         let layout = bind::layout(
             device,

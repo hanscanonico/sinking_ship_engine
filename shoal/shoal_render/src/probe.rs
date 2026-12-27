@@ -151,11 +151,8 @@ impl ProbeGpu {
         let normal_view = attachment("probe normals", crate::screen::NORMAL_FORMAT);
         let velocity_view = attachment("probe velocity", crate::taa::VELOCITY_FORMAT);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("probe"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            ..Default::default()
+            ..texture::linear("probe")
         });
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("probe"),

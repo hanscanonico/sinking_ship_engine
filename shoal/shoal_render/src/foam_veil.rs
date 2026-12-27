@@ -96,9 +96,7 @@ fn read(map: &[f32], u: f32, v: f32) -> f32 {
     let (x, y) = (u * SIZE as f32, v * SIZE as f32);
     let (fx, fy) = (x.fract(), y.fract());
     let at = |dx: usize, dy: usize| map[(y as usize + dy) % SIZE * SIZE + (x as usize + dx) % SIZE];
-    let top = at(0, 0) + (at(1, 0) - at(0, 0)) * fx;
-    let low = at(0, 1) + (at(1, 1) - at(0, 1)) * fx;
-    top + (low - top) * fy
+    crate::sea_foam::between(at, fx, fy)
 }
 
 /// Noise over `octaves`, each twice as fine and `gain` as strong as the last.

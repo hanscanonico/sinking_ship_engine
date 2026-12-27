@@ -104,11 +104,7 @@ impl BodyHold {
         (half, reach): (Vec2, f64),
         most: f64,
     ) {
-        let moving = if player.is_frozen() {
-            player.held_vel
-        } else {
-            player.vel
-        };
+        let moving = player.moving();
         let mut kept = Vec2::new(moving.x, moving.z);
         let mut held = false;
         let stood = Vec2::new(player.pos.x, player.pos.z);

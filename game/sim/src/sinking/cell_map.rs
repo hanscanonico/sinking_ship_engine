@@ -181,12 +181,7 @@ impl CellMap {
                 } else {
                     ship_point
                 };
-                let inside = if ship.z >= 0.0 {
-                    self.inside_starboard[at]
-                } else {
-                    self.inside_port[at]
-                };
-                if SimMath::abs(ship.z) > inside && !self.in_hull(ship) {
+                if self.pokes_out(at, ship) && !self.in_hull(ship) {
                     continue;
                 }
             }
@@ -195,6 +190,16 @@ impl CellMap {
         }
 
         Self::NONE
+    }
+
+    /// Farther out than its cell is inside her for all its length.
+    fn pokes_out(&self, at: usize, ship: Vec3) -> bool {
+        let inside = if ship.z >= 0.0 {
+            self.inside_starboard[at]
+        } else {
+            self.inside_port[at]
+        };
+        SimMath::abs(ship.z) > inside
     }
 
     /// Down to the sea, for ShipPose.above_water; geometry alone, so a still point finds them once.
@@ -258,12 +263,7 @@ impl CellMap {
                     } else {
                         under
                     };
-                    let inside = if ship.z >= 0.0 {
-                        self.inside_starboard[at]
-                    } else {
-                        self.inside_port[at]
-                    };
-                    if SimMath::abs(ship.z) > inside {
+                    if self.pokes_out(at, ship) {
                         if self.framed {
                             if !self.in_hull(ship) {
                                 continue;
@@ -396,18 +396,8 @@ impl CellMap {
     }
 }
 
-/// C#'s double.CompareTo: NaN first, then by value.
-fn compare_doubles(a: f64, b: f64) -> Ordering {
-    match a.partial_cmp(&b) {
-        Some(order) => order,
-        None if a.is_nan() && b.is_nan() => Ordering::Equal,
-        None if a.is_nan() => Ordering::Less,
-        None => Ordering::Greater,
-    }
-}
-
 fn compare_spans(a: &Vec2, b: &Vec2) -> Ordering {
-    compare_doubles(a.x, b.x).then_with(|| compare_doubles(a.y, b.y))
+    SimMath::compare(a.x, b.x).then_with(|| SimMath::compare(a.y, b.y))
 }
 
 fn in_section(section: Option<&HullSection>, ship_point: Vec3) -> bool {

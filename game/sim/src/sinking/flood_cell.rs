@@ -53,6 +53,16 @@ pub struct FloodCell {
     pub shipping_edges: Vec<Vec3>,
 }
 
+impl FloodCell {
+    pub fn middle_of_floor(&self) -> Vec3 {
+        Vec3::new(
+            (self.low.x + self.high.x) * 0.5,
+            self.low.y,
+            (self.low.z + self.high.z) * 0.5,
+        )
+    }
+}
+
 impl Default for FloodCell {
     fn default() -> Self {
         FloodCell {

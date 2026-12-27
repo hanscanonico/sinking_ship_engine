@@ -79,6 +79,15 @@ pub struct Currents {
     poured: Option<Arc<ShipPose>>,
 }
 
+/// Where each opening is, the last of a name.
+fn by_name(openings: &[ShipOpening]) -> IndexMap<&str, usize> {
+    let mut at = IndexMap::new();
+    for (index, opening) in openings.iter().enumerate() {
+        at.insert(opening.name.as_str(), index);
+    }
+    at
+}
+
 impl Currents {
     /// Feet on a floor's top belong to the space over it already: the cell is looked for this high.
     pub const LIFT: f64 = 0.05;
@@ -219,10 +228,7 @@ impl Currents {
 
     /// In passage order, matched as the currents match them (WaterFronts).
     pub fn joined(&self, passages: &[String]) -> Vec<Joining> {
-        let mut at: IndexMap<&str, usize> = IndexMap::new();
-        for (index, opening) in self.openings.iter().enumerate() {
-            at.insert(&opening.name, index);
-        }
+        let at = by_name(&self.openings);
 
         let mut found = Vec::new();
         for (passage, name) in passages.iter().enumerate() {
@@ -239,9 +245,13 @@ impl Currents {
         found
     }
 
+    fn is_still(&self, pose: &ShipPose) -> bool {
+        pose.flows.is_empty() || self.openings.is_empty() || pose.levels.is_empty()
+    }
+
     /// x/z in ship space, at a body's feet or a crate's underside.
     pub fn at(&mut self, pose: &Arc<ShipPose>, point: Vec3) -> Vec2 {
-        if pose.flows.is_empty() || self.openings.is_empty() || pose.levels.is_empty() {
+        if self.is_still(pose) {
             return Vec2::ZERO;
         }
 
@@ -289,11 +299,7 @@ impl Currents {
             let up = self.upstream[used as usize] as usize;
             let axis = opening.facing() as usize;
 
-            let onward = if up == 0 {
-                self.onward[index]
-            } else {
-                -self.onward[index]
-            };
+            let onward = self.onward_from(index, up);
             let past = (point[axis] - opening.centre[axis]) * onward;
             let mut moved = Vec2::ZERO;
             if cell == self.sides[(index * 2) + up] && (axis == 1 || past < 0.0) {
@@ -324,7 +330,7 @@ impl Currents {
 
     /// Not for the sim: x the fastest current u0 into the area, y the fastest pour landing in it.
     pub fn fastest_in(&mut self, pose: &Arc<ShipPose>, area: Rect2) -> Vec2 {
-        if pose.flows.is_empty() || self.openings.is_empty() || pose.levels.is_empty() {
+        if self.is_still(pose) {
             return Vec2::ZERO;
         }
 
@@ -363,9 +369,18 @@ impl Currents {
         Vec2::new(most_x, most_y)
     }
 
+    /// Which way along its axis water goes through it from its side `up`.
+    fn onward_from(&self, index: usize, up: usize) -> f64 {
+        if up == 0 {
+            self.onward[index]
+        } else {
+            -self.onward[index]
+        }
+    }
+
     /// m/s of the water thrown out of a side stove in, on a body `height` tall in its way, wet or dry.
     pub fn jet_on(&mut self, pose: &Arc<ShipPose>, feet: Vec3, height: f64) -> Vec2 {
-        if pose.flows.is_empty() || self.openings.is_empty() || pose.levels.is_empty() {
+        if self.is_still(pose) {
             return Vec2::ZERO;
         }
 
@@ -388,11 +403,7 @@ impl Currents {
 
             let opening = &self.openings[index];
             let axis = opening.facing() as usize;
-            let onward = if up == 0 {
-                self.onward[index]
-            } else {
-                -self.onward[index]
-            };
+            let onward = self.onward_from(index, up);
             let out = (feet[axis] - opening.centre[axis]) * onward;
             if out <= 0.0 {
                 continue;
@@ -423,7 +434,7 @@ impl Currents {
 
         self.poured = Some(Arc::clone(pose));
         self.pours = Vec::new();
-        if pose.flows.is_empty() || self.openings.is_empty() || pose.levels.is_empty() {
+        if self.is_still(pose) {
             return Vec::new();
         }
 
@@ -558,10 +569,7 @@ impl Currents {
         self.passage.clear();
         self.holes.clear();
         self.stove_in.clear();
-        let mut at: IndexMap<&str, usize> = IndexMap::new();
-        for (index, opening) in self.openings.iter().enumerate() {
-            at.insert(&opening.name, index);
-        }
+        let at = by_name(&self.openings);
 
         for (passage, name) in passages.iter().enumerate() {
             if let Some(&index) = at.get(name.as_str()) {

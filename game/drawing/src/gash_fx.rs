@@ -472,6 +472,17 @@ struct Thrown {
     strength: f32,
 }
 
+impl Thrown {
+    fn up(at: Vec3, strength: f32) -> Thrown {
+        Thrown {
+            at,
+            to: at,
+            toward: Vec3::Y,
+            strength,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Holder {
     /// The client's own number for it.
@@ -639,17 +650,7 @@ impl GashFx {
             }
             What::Splash { rise, .. } => {
                 let grains = round_to_int(SPLASH_GRAINS * lerp(0.5, 1.0, strength));
-                self.burst(
-                    Thrown {
-                        at,
-                        to: at,
-                        toward: Vec3::Y,
-                        strength,
-                    },
-                    rise as f32,
-                    grains,
-                    30.0,
-                );
+                self.burst(Thrown::up(at, strength), rise as f32, grains, 30.0);
                 if cue.on_sea && !cue.inside {
                     self.ring(at, strength, 1.0);
                 }
@@ -877,17 +878,7 @@ impl GashFx {
         self.inside = false;
         let grains = round_to_int(ENTRY_GRAINS * lerp(0.4, 1.0, strength) * size);
         let rise = lerp(ENTRY_RISE_LEAST, ENTRY_RISE_MOST, strength) * lerp(0.6, 1.0, size);
-        self.burst(
-            Thrown {
-                at,
-                to: at,
-                toward: Vec3::Y,
-                strength,
-            },
-            rise,
-            grains,
-            30.0,
-        );
+        self.burst(Thrown::up(at, strength), rise, grains, 30.0);
         self.ring(at, strength, size * 0.6);
     }
 

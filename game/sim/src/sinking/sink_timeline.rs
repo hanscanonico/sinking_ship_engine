@@ -541,6 +541,15 @@ impl SinkTimeline {
         SimMath::stretch_of(&self.times, seconds) as i32
     }
 
+    /// Seconds; infinity if she never is.
+    pub fn gone_by(&self) -> f64 {
+        if self.is_gone() {
+            self.gone_at
+        } else {
+            f64::INFINITY
+        }
+    }
+
     pub fn is_gone(&self) -> bool {
         self.end == TimelineEnd::Gone
     }
@@ -602,10 +611,10 @@ impl SinkTimeline {
     pub fn leaf_of(&self, piece: i32) -> i32 {
         let mut at = piece;
         while !self.leaves.contains(&at) {
-            at = index_of(&self.parents, at);
+            at = SimMath::index_of(&self.parents, at);
         }
 
-        index_of(&self.leaves, at)
+        SimMath::index_of(&self.leaves, at)
     }
 
     /// The whole ship's runs past both ends.
@@ -1054,14 +1063,6 @@ fn rotation(q: &[f64; 4]) -> [f64; 9] {
         2.0 * ((y * z) + (w * x)),
         1.0 - (2.0 * ((x * x) + (y * y))),
     ]
-}
-
-/// C#'s `Array.IndexOf`.
-fn index_of(values: &[i32], value: i32) -> i32 {
-    values
-        .iter()
-        .position(|&one| one == value)
-        .map_or(-1, |at| at as i32)
 }
 
 fn microseconds(seconds: f64) -> i64 {

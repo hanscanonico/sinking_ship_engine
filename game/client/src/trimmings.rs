@@ -200,7 +200,7 @@ fn worn(figure: &Figure, names: &[&str]) -> Clothes {
     Clothes::new(&named(figure, names))
 }
 
-fn bounds<'a>(vertices: impl Iterator<Item = &'a SkinnedVertex>) -> (Vec3, Vec3) {
+pub(crate) fn bounds<'a>(vertices: impl Iterator<Item = &'a SkinnedVertex>) -> (Vec3, Vec3) {
     vertices.fold(
         (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
         |(low, high), v| {

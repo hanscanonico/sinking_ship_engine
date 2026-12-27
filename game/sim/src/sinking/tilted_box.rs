@@ -4,7 +4,6 @@ use crate::sim_math::SimMath;
 use crate::sinking::flood_cell::FloodCell;
 use crate::sinking::sea_physics::SeaPhysics;
 use crate::vec3::Vec3;
-use std::cmp::Ordering;
 
 /// One cell's water at any attitude: its box cut by a level surface, exact from its corners.
 #[derive(Clone, Debug)]
@@ -557,10 +556,5 @@ impl TiltedBox {
 
 /// As C#'s `Array.Sort` of under 16 doubles (insertion, so stable): NaN first, -0 as 0.
 pub(crate) fn sort_doubles(values: &mut [f64]) {
-    values.sort_by(|a, b| match a.partial_cmp(b) {
-        Some(order) => order,
-        None if a.is_nan() && b.is_nan() => Ordering::Equal,
-        None if a.is_nan() => Ordering::Less,
-        None => Ordering::Greater,
-    });
+    values.sort_by(|a, b| SimMath::compare(*a, *b));
 }

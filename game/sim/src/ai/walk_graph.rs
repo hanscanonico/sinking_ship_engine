@@ -202,25 +202,6 @@ pub struct WalkGraph {
     own_search: WalkSearch,
 }
 
-/// C#'s `double.CompareTo`: NaN before every number and equal to itself, -0 equal to 0.
-fn compare_doubles(a: f64, b: f64) -> Ordering {
-    if a < b {
-        Ordering::Less
-    } else if a > b {
-        Ordering::Greater
-    } else if a == b {
-        Ordering::Equal
-    } else if a.is_nan() {
-        if b.is_nan() {
-            Ordering::Equal
-        } else {
-            Ordering::Less
-        }
-    } else {
-        Ordering::Greater
-    }
-}
-
 impl WalkGraph {
     pub const NONE: i32 = -1;
 
@@ -766,14 +747,7 @@ impl WalkGraph {
     }
 
     fn add_corners(corners: &mut Vec<Vec3>, area: Rect2, height: f64) {
-        let end = area.end();
-        let flat = [
-            area.position,
-            Vec2::new(end.x, area.position.y),
-            end,
-            Vec2::new(area.position.x, end.y),
-        ];
-        for corner in flat {
+        for corner in area.corners() {
             corners.push(Vec3::new(corner.x, height, corner.y));
         }
     }
@@ -804,27 +778,39 @@ impl WalkGraph {
     ) -> Vec<Portal> {
         let again = std::mem::take(&mut self.own_search);
         let mut found = self.search(from_pos, from_surface, pose, false, true, Some(again));
-        let mut nearest = Self::NONE;
-        {
-            let cost = found.costs();
-            for zone in 0..cost.len() as i32 {
-                if cost[zone as usize] == f64::INFINITY
-                    || self.flooded(zone, pose)
-                    || self.doomed(zone, pose)
-                    || self.lowest_above_water(zone, pose) < clear_by
-                {
-                    continue;
-                }
-
-                if nearest == Self::NONE || cost[zone as usize] < cost[nearest as usize] {
-                    nearest = zone;
-                }
-            }
-        }
+        let nearest = self.nearest_dry(&mut found, pose, |graph, zone| {
+            graph.lowest_above_water(zone, pose) >= clear_by
+        });
 
         let legs = self.route_in(&mut found, nearest);
         self.own_search = found;
         legs
+    }
+
+    /// The zone least far found that is neither flooded nor giving way, and that `suits`.
+    fn nearest_dry(
+        &mut self,
+        found: &mut WalkSearch,
+        pose: &Arc<ShipPose>,
+        suits: impl Fn(&mut Self, i32) -> bool,
+    ) -> i32 {
+        let cost = found.costs();
+        let mut nearest = Self::NONE;
+        for zone in 0..cost.len() as i32 {
+            if cost[zone as usize] == f64::INFINITY
+                || self.flooded(zone, pose)
+                || self.doomed(zone, pose)
+                || !suits(self, zone)
+            {
+                continue;
+            }
+
+            if nearest == Self::NONE || cost[zone as usize] < cost[nearest as usize] {
+                nearest = zone;
+            }
+        }
+
+        nearest
     }
 
     pub fn route_in(&self, found: &mut WalkSearch, goal: i32) -> Vec<Portal> {
@@ -998,22 +984,7 @@ impl WalkGraph {
     pub fn way_ashore(&mut self, from_pos: Vec3, bottom: i32, pose: &Arc<ShipPose>) -> Vec<Portal> {
         let again = std::mem::take(&mut self.own_search);
         let mut found = self.search(from_pos, bottom, pose, true, false, Some(again));
-        let mut nearest = Self::NONE;
-        {
-            let cost = found.costs();
-            for zone in 0..cost.len() as i32 {
-                if cost[zone as usize] == f64::INFINITY
-                    || self.flooded(zone, pose)
-                    || self.doomed(zone, pose)
-                {
-                    continue;
-                }
-
-                if nearest == Self::NONE || cost[zone as usize] < cost[nearest as usize] {
-                    nearest = zone;
-                }
-            }
-        }
+        let nearest = self.nearest_dry(&mut found, pose, |_, _| true);
 
         let legs = self.route_in(&mut found, nearest);
         self.own_search = found;
@@ -1117,14 +1088,14 @@ impl WalkGraph {
         // A run per height, which IsEqualApprox's tolerance about one height spans whole.
         let mut by_height: Vec<usize> = (0..count).collect();
         by_height.sort_by(|&one, &other| {
-            compare_doubles(heights[platform_at[one]], heights[platform_at[other]])
+            SimMath::compare(heights[platform_at[one]], heights[platform_at[other]])
                 .then(one.cmp(&other))
         });
         let mut run_starts: Vec<usize> = Vec::new();
         let mut run_of = vec![0usize; count];
         for sorted in 0..count {
             if sorted == 0
-                || compare_doubles(
+                || SimMath::compare(
                     heights[platform_at[by_height[sorted]]],
                     heights[platform_at[by_height[sorted - 1]]],
                 ) != Ordering::Equal
@@ -1528,35 +1499,13 @@ impl WalkGraph {
 
         // A leaf forgets only the portals it may stand across, a funnel coming down every one.
         let felled = !Self::same_falls(&pose.felled, &self.shut_felled);
-        if !Self::same_shares(&pose.doors_shut, &self.shut_doors)
-            || !Self::same_states(&pose.opened, &self.shut_opened)
-            || felled
-        {
+        if pose.doors_shut != self.shut_doors || pose.opened != self.shut_opened || felled {
             let every = felled;
             self.shut_doors = pose.doors_shut.clone();
             self.shut_opened = pose.opened.clone();
             self.shut_felled = pose.felled.clone();
             self.door_leaves.forget(pose, &mut self.portal_shut, every);
         }
-    }
-
-    /// Godot's == of two dictionaries.
-    fn same_shares(a: &IndexMap<String, f64>, b: &IndexMap<String, f64>) -> bool {
-        if a.len() != b.len() {
-            return false;
-        }
-
-        a.iter()
-            .all(|(key, value)| b.get(key).is_some_and(|other| other == value))
-    }
-
-    fn same_states(a: &IndexMap<String, i32>, b: &IndexMap<String, i32>) -> bool {
-        if a.len() != b.len() {
-            return false;
-        }
-
-        a.iter()
-            .all(|(key, value)| b.get(key).is_some_and(|other| other == value))
     }
 
     /// Godot's == of two arrays: funnel, way down and ticks, all the answers kept depend on.

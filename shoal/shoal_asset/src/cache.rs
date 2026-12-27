@@ -33,13 +33,12 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_mesh::{MaterialFactors, SkinnedVertex, Vertex, VertexAttr};
 
 use crate::bake::{
-    BakedMaterial, BakedModel, BakedPart, BakedTexture, TexRole, TextureRef, EXT_ANIMATIONS,
-    EXT_MORPHS, EXT_SKIN,
+    BakedModel, BakedPart, BakedTexture, TexRole, TextureRef, EXT_ANIMATIONS, EXT_MORPHS, EXT_SKIN,
 };
 use crate::bc::TexFormat;
 use crate::figure::{Channel, Clip, FigurePart, MorphTarget, Skeleton, Track, Trs};
 use crate::hash::combine;
-use crate::{AssetError, MaterialLook};
+use crate::{AssetError, MaterialLook, ModelMaterial};
 
 /// 2: materials carry their [`MaterialLook`], figures their chunks; 3: no tangent is nought.
 pub const MODEL_VERSION: u32 = 3;
@@ -111,6 +110,14 @@ pub struct Writer {
 }
 
 impl Writer {
+    /// Its index, then what that points into, which starts at a multiple of 16.
+    fn ended(mut self, meta: &Writer, bulk: &Writer) -> Vec<u8> {
+        self.buf.extend_from_slice(&meta.buf);
+        self.align16();
+        self.buf.extend_from_slice(&bulk.buf);
+        self.buf
+    }
+
     pub fn u8(&mut self, v: u8) {
         self.buf.push(v);
     }
@@ -252,7 +259,7 @@ pub struct ModelOut<'a> {
     pub sources: &'a [SourceStamp],
     pub bounds: (Vec3, Vec3),
     pub textures: &'a [TextureRef],
-    pub materials: &'a [BakedMaterial],
+    pub materials: &'a [ModelMaterial],
     pub parts: &'a [(BakedPartOut<'a>, &'a [Vertex], &'a [u32])],
     pub extensions: &'a [(u32, &'a [u8])],
 }
@@ -329,10 +336,7 @@ pub fn write_model(m: &ModelOut) -> Vec<u8> {
     out.u64(m.key);
     out.u64(meta.buf.len() as u64);
     out.u64(vertex_layouts());
-    out.buf.extend_from_slice(&meta.buf);
-    out.align16();
-    out.buf.extend_from_slice(&bulk.buf);
-    out.buf
+    out.ended(&meta, &bulk)
 }
 
 fn range(base: usize, off: u64, len: usize, total: usize) -> Result<Range<usize>, AssetError> {
@@ -401,7 +405,7 @@ pub fn read_model(blob: Blob) -> Result<(BakedModel, Vec<SourceStamp>), AssetErr
         let skins = (0..r.count()?)
             .map(|_| r.str())
             .collect::<Result<Vec<_>, _>>()?;
-        materials.push(BakedMaterial {
+        materials.push(ModelMaterial {
             name,
             desc: MaterialFactors {
                 base_color,
@@ -571,10 +575,7 @@ fn write_skin(skeleton: &Skeleton, parts: &[FigurePart]) -> Vec<u8> {
     out.u32(FIGURE_CHUNK_VERSION);
     out.u32(0);
     out.u64(meta.buf.len() as u64);
-    out.buf.extend_from_slice(&meta.buf);
-    out.align16();
-    out.buf.extend_from_slice(&bulk.buf);
-    out.buf
+    out.ended(&meta, &bulk)
 }
 
 fn write_animations(clips: &[Clip]) -> Vec<u8> {
@@ -870,7 +871,7 @@ mod tests {
                 key: 9,
                 role: TexRole::Normal,
             }],
-            materials: &[BakedMaterial {
+            materials: &[ModelMaterial {
                 name: "Mat".into(),
                 desc: MaterialFactors {
                     alpha_cutoff: 0.5,

@@ -35,10 +35,7 @@ fn report_name(at: shell::replays::Stamp) -> String {
 
 fn write_report(folder: &Path, report: &str) -> Option<PathBuf> {
     std::fs::create_dir_all(folder).ok()?;
-    let at = shell::replays::Stamp::of_unix(
-        shell::replays::unix_now(),
-        crate::flow::utc_offset_seconds(),
-    );
+    let at = crate::flow::stamp_now();
     let mut path = folder.join(report_name(at));
     // Two panics in one second (a thread's, then the window's): the second beside the first.
     for n in 2..100 {

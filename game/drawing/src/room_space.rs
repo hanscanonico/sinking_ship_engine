@@ -144,12 +144,7 @@ fn cuts(layout: &ShipLayout, from: f64, to: f64, decks: &[usize], along_x: bool)
     let mut cuts = vec![from, to];
     for &deck in decks {
         let area = layout.platforms[deck].area;
-        let low = if along_x {
-            area.position.x
-        } else {
-            area.position.y
-        };
-        let high = if along_x { area.end().x } else { area.end().y };
+        let (low, high) = area.span(along_x);
         if low > from && low < to {
             cuts.push(low);
         }

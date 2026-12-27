@@ -183,11 +183,7 @@ fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
     let index = Some(found.index);
     let area = machine.area;
     let along_x = area.size.x >= area.size.y;
-    let along = if along_x {
-        Vec2::new(1.0, 0.0)
-    } else {
-        Vec2::new(0.0, 1.0)
-    };
+    let along = Vec2::axis(along_x);
     let facing = if along_x {
         Vec2::new(0.0, -1.0)
     } else {

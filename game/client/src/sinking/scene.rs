@@ -164,6 +164,12 @@ pub struct SinkingScene {
     pub borne: Vec<f32>,
 }
 
+/// None for one straight up or down.
+fn level_way(ahead: Vec3) -> Option<sim::vec2::Vec2> {
+    let level = sim::vec2::Vec2::new(ahead.x as f64, ahead.z as f64);
+    (level.length_squared() > 1e-4).then(|| level.normalized())
+}
+
 impl SinkingScene {
     pub fn new(seed: u64) -> Self {
         SinkingScene {
@@ -606,12 +612,7 @@ impl SinkingScene {
         let to_ship = matrices[piece as usize].inverse();
         let in_ship = to_ship.transform_point3(eye.at);
         let ahead = to_ship.transform_vector3(eye.looking);
-        let level = sim::vec2::Vec2::new(ahead.x as f64, ahead.z as f64);
-        let looking = if level.length_squared() > 1e-4 {
-            level.normalized()
-        } else {
-            sim::vec2::Vec2::new(1.0, 0.0)
-        };
+        let looking = level_way(ahead).unwrap_or(sim::vec2::Vec2::new(1.0, 0.0));
         let point = to_sim(in_ship);
         let out_on_deck = eye.seat.is_some()
             && !drawing::cover::covered(
@@ -700,12 +701,7 @@ impl SinkingScene {
         let to_ship = ship.inverse();
         let eye_in = to_sim(to_ship.transform_point3(eye.at));
         let ahead = to_ship.transform_vector3(eye.looking);
-        let level = sim::vec2::Vec2::new(ahead.x as f64, ahead.z as f64);
-        let looking = if level.length_squared() > 1e-4 {
-            level.normalized()
-        } else {
-            seen.looking
-        };
+        let looking = level_way(ahead).unwrap_or(seen.looking);
         match cue.what {
             What::Planks => {
                 let from = ship.transform_point3(glam_of(cue.position));

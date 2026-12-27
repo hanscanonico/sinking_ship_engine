@@ -28,8 +28,8 @@ mod watching;
 pub use crate::menus::ReplayPress;
 pub use making::config_of;
 pub use system::{
-    credits_register, photos_folder, settings_folder, system_language, utc_offset_seconds,
-    REPLAYS_FOLDER,
+    credits_register, photos_folder, settings_folder, stamp_now, system_language,
+    utc_offset_seconds, REPLAYS_FOLDER,
 };
 pub use watching::WatchedFrom;
 

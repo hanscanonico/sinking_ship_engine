@@ -567,11 +567,8 @@ impl BotFloorWay {
 
         let flat = Vec2::new(heads.x - from.x, heads.z - from.z);
         let length = SimMath::min(flat.length(), Self::LOOK);
-        let steps = SimMath::ceil_to_int(length / (self.lean * 2.0));
         let mut feet = from.y;
-        for index in 1..steps + 1 {
-            let at = Vec2::new(from.x, from.z)
-                + (flat.normalized() * (length * index as f64 / steps as f64));
+        for at in self.strides(from, flat, length) {
             let point = Vec3::new(at.x, feet, at.y);
             let on = deck.under(point, self.rules.step_height, Surfaces::NONE);
             if on == Surfaces::NONE {
@@ -686,15 +683,20 @@ impl BotFloorWay {
         true
     }
 
+    /// Where a probe `length` along `flat` looks, a body's breadth at a time.
+    fn strides(&self, from: Vec3, flat: Vec2, length: f64) -> impl Iterator<Item = Vec2> {
+        let steps = SimMath::ceil_to_int(length / (self.lean * 2.0));
+        (1..steps + 1).map(move |index| {
+            Vec2::new(from.x, from.z) + (flat.normalized() * (length * index as f64 / steps as f64))
+        })
+    }
+
     /// Onto a stair not of keep before it leaves every surface, feet carried as Walks does.
     fn strays(&self, deck: &Surfaces, from: Vec3, to: Vec3, keep: &[i32], reach: f64) -> bool {
         let flat = Vec2::new(to.x - from.x, to.z - from.z);
         let length = SimMath::min(flat.length(), reach);
-        let steps = SimMath::ceil_to_int(length / (self.lean * 2.0));
         let mut feet = from.y;
-        for index in 1..steps + 1 {
-            let at = Vec2::new(from.x, from.z)
-                + (flat.normalized() * (length * index as f64 / steps as f64));
+        for at in self.strides(from, flat, length) {
             let point = Vec3::new(at.x, feet, at.y);
             let surface = deck.under(point, self.rules.step_height, Surfaces::NONE);
             if surface == Surfaces::NONE {
@@ -726,16 +728,7 @@ impl BotFloorWay {
 
         let feet = Vec3::new(point.x, deck.height_at(surface, point), point.z);
         let rules = &self.rules;
-        if deck.any_obstacle(&ObstacleBody {
-            ship_point: feet,
-            radius,
-            body_height: rules.body_height,
-            step: rules.step_height,
-            except_prop: Surfaces::NONE,
-            crawl_height: rules.crawl_height,
-            crawl_reach: -1.0,
-            there: false,
-        }) {
+        if deck.any_obstacle(&ObstacleBody::on_foot(feet, radius, rules)) {
             return false;
         }
 

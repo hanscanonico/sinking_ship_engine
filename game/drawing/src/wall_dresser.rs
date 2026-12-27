@@ -109,16 +109,7 @@ pub fn glass(
                 {
                     continue;
                 }
-                let low = if along_x {
-                    room.area.position.x
-                } else {
-                    room.area.position.y
-                };
-                let high = if along_x {
-                    room.area.end().x
-                } else {
-                    room.area.end().y
-                };
+                let (low, high) = room.area.span(along_x);
                 if along < low + 0.2 || along > high - 0.2 {
                     continue;
                 }

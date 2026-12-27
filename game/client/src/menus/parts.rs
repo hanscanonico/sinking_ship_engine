@@ -1,7 +1,7 @@
 //! What the menus are made of: plates, selectors, fields and a page that scrolls.
 
 use super::tiles::TILE_TEXT_MIN;
-use crate::ui_look::{UiLook, FIELD_BORDER, FOCUS, GOLD, LIT, PAPER};
+use crate::ui_look::{UiLook, FIELD, FIELD_BORDER, FOCUS, GOLD, LIT, PAPER};
 use shell::main_menu::Pick;
 use shoal_ui::{ButtonStyle, Color, Id, Rect, TextStyle, Ui, VAlign, Vec2};
 
@@ -37,6 +37,46 @@ pub(super) fn plate_size(inner: Vec2) -> Vec2 {
     inner + Vec2::new(2.0 * (PAD_X + BORDER), 2.0 * (PAD_Y + BORDER))
 }
 
+fn field_border(focused: bool, hovered: bool) -> Color {
+    if focused {
+        FOCUS
+    } else if hovered {
+        GOLD
+    } else {
+        FIELD_BORDER
+    }
+}
+
+/// A page's plate, its title drawn: the box inside it, and what is left for its list.
+pub(super) fn listing(ui: &mut Ui, look: &UiLook, title: &str) -> (Rect, Rect) {
+    let screen = ui.screen();
+    let size = Vec2::new(820.0, 560.0);
+    let outer = Rect::new(64.0, screen.h - 48.0 - size.y, size.x, size.y);
+    let inner = plate(ui, look, outer);
+    let title_h = 30.0 * 1.4;
+    ui.text(Vec2::new(inner.x, inner.y), title, &look.plate_title());
+    let list = Rect::new(
+        inner.x,
+        inner.y + title_h + 12.0,
+        inner.w,
+        inner.h - title_h - 12.0 - 16.0 - MAIN_H,
+    );
+    (inner, list)
+}
+
+/// Down the right of `area`, for `total` of height scrolled by `at`; none if it all fits.
+pub(super) fn scroll_bar(ui: &mut Ui, area: Rect, total: f32, at: f32) {
+    let most = total - area.h;
+    if most <= 0.0 {
+        return;
+    }
+    let track = Rect::new(area.right() - 4.0, area.y, 4.0, area.h);
+    ui.rect(track, FIELD, 2.0);
+    let thumb_h = (track.h * area.h / total).max(24.0);
+    let y = track.y + (track.h - thumb_h) * (at / most);
+    ui.rect(Rect::new(track.x, y, track.w, thumb_h), GOLD, 2.0);
+}
+
 /// Of a selector's width its word cannot use: its edge, its chevrons, a hair for rounding.
 pub(super) const SELECTOR_ROOM: f32 = 74.0;
 
@@ -52,13 +92,7 @@ pub(super) fn selector(
     let r = ui.interact(id, rect, true);
     let n = shown.len();
     let field = rect.inset_xy(0.0, 2.0);
-    let border = if r.focused && ui.show_focus() {
-        FOCUS
-    } else if r.hovered {
-        GOLD
-    } else {
-        FIELD_BORDER
-    };
+    let border = field_border(r.focused && ui.show_focus(), r.hovered);
     look.field(ui, field, border);
     let value = shown.get(index).map_or("", String::as_str);
     let lit = r.hovered || (r.focused && ui.show_focus());
@@ -167,13 +201,7 @@ pub(super) fn text_field(
 ) -> Option<String> {
     let r = ui.interact(Id::new(id), rect, true);
     let field = rect.inset_xy(0.0, 2.0);
-    let border = if r.focused {
-        FOCUS
-    } else if r.hovered {
-        GOLD
-    } else {
-        FIELD_BORDER
-    };
+    let border = field_border(r.focused, r.hovered);
     look.field(ui, field, border);
     let inside = field.inset_xy(10.0, 0.0);
     let words = one_line(ui, look.menu(18.0), text, inside.w - 4.0);

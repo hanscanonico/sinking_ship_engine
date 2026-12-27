@@ -50,12 +50,7 @@ impl RoomIndex {
 
     /// As ShipLayout.RoomAt: -1 for none.
     pub fn room_at(&self, ship_point: Vec3, step: f64) -> i32 {
-        let slot = self.slot_of(ship_point.x);
-        if slot < 0 || slot as usize >= self.slots.len() {
-            return -1;
-        }
-
-        for &index in &self.slots[slot as usize] {
+        for &index in self.filed_at(ship_point.x) {
             if self.layout.rooms[index as usize].holds(ship_point, step) {
                 return index;
             }
@@ -66,14 +61,9 @@ impl RoomIndex {
 
     /// The highest floor at most a step over it, or -1; only for a point inside her (ShipPose.CellAt).
     pub fn room_around(&self, ship_point: Vec3, step: f64) -> i32 {
-        let slot = self.slot_of(ship_point.x);
-        if slot < 0 || slot as usize >= self.slots.len() {
-            return -1;
-        }
-
         let mut found = -1;
         let mut highest = f64::NEG_INFINITY;
-        for &index in &self.slots[slot as usize] {
+        for &index in self.filed_at(ship_point.x) {
             let room = &self.layout.rooms[index as usize];
             if room.floor_height <= highest || room.floor_height > ship_point.y + step {
                 continue;
@@ -88,6 +78,14 @@ impl RoomIndex {
         }
 
         found
+    }
+
+    /// The rooms filed there; none past her ends.
+    fn filed_at(&self, x: f64) -> &[i32] {
+        usize::try_from(self.slot_of(x))
+            .ok()
+            .and_then(|slot| self.slots.get(slot))
+            .map_or(&[], |filed| filed)
     }
 
     fn slot_of(&self, x: f64) -> i32 {

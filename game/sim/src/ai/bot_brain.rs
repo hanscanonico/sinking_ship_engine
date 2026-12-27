@@ -335,6 +335,19 @@ fn flat(a: Vec3, b: Vec3) -> f64 {
 }
 
 impl Steer {
+    fn watch_seat(&mut self, mark: &Snapshot, from: Vec3) {
+        let at = snap::vec3(mark, "pos");
+        self.watch = Vec2::new(at.x - from.x, at.z - from.z);
+    }
+
+    /// It moves instead.
+    fn unbrace(&mut self) {
+        if self.buttons == InputFrame::BRACE {
+            self.buttons = 0;
+            self.hold_fire = false;
+        }
+    }
+
     fn new() -> Self {
         Steer {
             move_: Vec2::ZERO,
@@ -2092,8 +2105,7 @@ impl BotBrain {
             &Self::NO_KEEP,
         );
         if let Some(mark) = mark {
-            let mark_pos = snap::vec3(mark, "pos");
-            steer.watch = Vec2::new(mark_pos.x - now_pos.x, mark_pos.z - now_pos.z);
+            steer.watch_seat(mark, now_pos);
         }
     }
 
@@ -2109,11 +2121,7 @@ impl BotBrain {
         now_pos: Vec3,
         pose: &Arc<ShipPose>,
     ) {
-        let lurch = if pose.lurch_soon != 0.0 {
-            pose.lurch_soon
-        } else {
-            pose.lurch
-        };
+        let lurch = pose.lurch_felt();
         let away = lurch != 0.0 && self.near_low_side(me, now_pos, pose, lurch);
         if !away {
             self.rode_from = Vec3::INF;
@@ -2141,8 +2149,7 @@ impl BotBrain {
             }
 
             if let Some(mark) = mark {
-                let mark_pos = snap::vec3(mark, "pos");
-                steer.watch = Vec2::new(mark_pos.x - now_pos.x, mark_pos.z - now_pos.z);
+                steer.watch_seat(mark, now_pos);
             }
 
             return;
@@ -2373,10 +2380,7 @@ impl BotBrain {
             return;
         }
 
-        if steer.buttons == InputFrame::BRACE {
-            steer.buttons = 0;
-            steer.hold_fire = false;
-        }
+        steer.unbrace();
 
         let mut away = BotFooting::away(&dangers);
         if headed {
@@ -2553,11 +2557,7 @@ impl BotBrain {
 
     /// The low side within ride_margin_m, or the deck swinging and stamina to brace with.
     fn rides(&self, me: &Snapshot, now_pos: Vec3, pose: &Arc<ShipPose>) -> bool {
-        let lurch = if pose.lurch_soon != 0.0 {
-            pose.lurch_soon
-        } else {
-            pose.lurch
-        };
+        let lurch = pose.lurch_felt();
         if lurch == 0.0 {
             return false;
         }
@@ -2658,10 +2658,7 @@ impl BotBrain {
             return;
         }
 
-        if steer.buttons == InputFrame::BRACE {
-            steer.buttons = 0;
-            steer.hold_fire = false;
-        }
+        steer.unbrace();
 
         steer.move_ = dodge;
     }

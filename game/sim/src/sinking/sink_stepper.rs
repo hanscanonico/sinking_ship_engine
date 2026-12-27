@@ -637,9 +637,7 @@ impl SinkStepper {
         for &cell in group {
             if self.air.borrow().holds(cell) {
                 let cell = cell as usize;
-                let balanced =
-                    self.balanced(cell, state.water[cell], heads, sea, state.seconds, seconds);
-                heads[cell] = balanced;
+                self.balance(cell, state, heads, sea, seconds);
             }
         }
     }
@@ -664,9 +662,7 @@ impl SinkStepper {
         for _ in 0..sweeps {
             for &cell in held {
                 let cell = cell as usize;
-                let balanced =
-                    self.balanced(cell, state.water[cell], heads, sea, state.seconds, seconds);
-                heads[cell] = balanced;
+                self.balance(cell, state, heads, sea, seconds);
             }
 
             let found = self.surpluses(held, state, heads, sea, seconds);
@@ -840,6 +836,19 @@ impl SinkStepper {
         }
     }
 
+    fn is_held(&self, side: i32) -> bool {
+        side == Self::OUTSIDE || self.held[side as usize] == 1
+    }
+
+    /// Head per m³ given: the sea's never moves, nor a held cell's within its step.
+    fn gives(&self, side: i32) -> f64 {
+        if self.is_held(side) {
+            0.0
+        } else {
+            1.0 / self.area[side as usize]
+        }
+    }
+
     fn transfer_base(
         &mut self,
         index: i32,
@@ -916,25 +925,14 @@ impl SinkStepper {
         let down = if forward { second } else { first };
         let high = SimMath::max(first_head, second_head);
         let low = SimMath::min(first_head, second_head);
-
-        // Head per m³ given: the sea's never moves, nor a held cell's within its step.
-        let up_held = up == Self::OUTSIDE || self.held[up as usize] == 1;
-        let down_held = down == Self::OUTSIDE || self.held[down as usize] == 1;
-        let give = if up_held {
-            0.0
-        } else {
-            1.0 / self.area[up as usize]
-        };
+        let up_held = self.is_held(up);
+        let down_held = self.is_held(down);
+        let give = self.gives(up);
         let mut amount;
         if self.in_floor[index] == 1 {
             if first_head >= bottom {
                 // The cell under the hole reaches it: an orifice between the two sides.
-                let gives = give
-                    + (if down_held {
-                        0.0
-                    } else {
-                        1.0 / self.area[down as usize]
-                    });
+                let gives = give + self.gives(down);
                 amount = self.law.orifice(size, high - low, gives, seconds);
             } else {
                 // Water falls through it at the rate the depth over it drives.
@@ -943,12 +941,7 @@ impl SinkStepper {
         } else {
             let top = self.top[index];
             if low >= top {
-                let gives = give
-                    + (if down_held {
-                        0.0
-                    } else {
-                        1.0 / self.area[down as usize]
-                    });
+                let gives = give + self.gives(down);
                 amount = self
                     .law
                     .orifice(size * (top - bottom), high - low, gives, seconds);
@@ -1096,9 +1089,7 @@ impl SinkStepper {
         for group in self.groups(&held, heads) {
             if group.len() == 1 {
                 let cell = group[0] as usize;
-                let balanced =
-                    self.balanced(cell, state.water[cell], heads, sea, state.seconds, seconds);
-                heads[cell] = balanced;
+                self.balance(cell, state, heads, sea, seconds);
             } else if !self.solve_together(&group, state, heads, sea, seconds) {
                 self.release(&group, state, heads, sea, seconds);
             }
@@ -1512,6 +1503,17 @@ impl SinkStepper {
         }
     }
 
+    fn balance(
+        &mut self,
+        cell: usize,
+        state: &FloodState,
+        heads: &mut [f64],
+        sea: f64,
+        seconds: f64,
+    ) {
+        heads[cell] = self.balanced(cell, state.water[cell], heads, sea, state.seconds, seconds);
+    }
+
     fn balanced(
         &mut self,
         cell: usize,
@@ -1696,8 +1698,8 @@ impl SinkStepper {
         sill: f64,
         lifted: f64,
     ) -> f64 {
-        let up_held = up == Self::OUTSIDE || self.held[up as usize] == 1;
-        let down_held = down == Self::OUTSIDE || self.held[down as usize] == 1;
+        let up_held = self.is_held(up);
+        let down_held = self.is_held(down);
         if up_held && down_held {
             return f64::INFINITY;
         }

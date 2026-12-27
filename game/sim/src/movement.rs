@@ -997,12 +997,7 @@ impl Movement {
         let height = self.rules.height_at(&surfaces, feet);
         let clearance = height - self.rules.step_height;
         let overhead = surfaces.ceiling_by(feet, clearance, self.rules.body_radius) - height;
-        let step_in = |sea: f64| {
-            SimMath::max(
-                self.rules.step_height,
-                SimMath::min(sea - self.rules.stand_depth, overhead) - feet.y,
-            )
-        };
+        let step_in = |sea: f64| self.step_up_to(sea, overhead, feet);
         let mut step = step_in(sea);
         if came > sea {
             // Only in over what it bears it onto: short of that it is in the lower water.
@@ -1217,11 +1212,7 @@ impl Movement {
             return 0.0;
         }
 
-        let normal = if distance > 0.0 {
-            offset / distance
-        } else {
-            Vec2::RIGHT
-        };
+        let normal = offset.way(distance);
         let mut each = (reach - distance) * 0.5;
         if self.rules.foot_round > 0.0 {
             // Ours: what their speeds closed parts at once, the rest of an overlap a step a tick.
@@ -1596,15 +1587,19 @@ impl Movement {
         }
     }
 
+    fn step_up_to(&self, sea: f64, overhead: f64, feet: Vec3) -> f64 {
+        SimMath::max(
+            self.rules.step_height,
+            SimMath::min(sea - self.rules.stand_depth, overhead) - feet.y,
+        )
+    }
+
     /// Up to `stand_depth` under the sea, its head clear of the deck over it; `step_height` at least.
     fn swim_step(&self, surfaces: &Surfaces, feet: Vec3, sea: f64) -> f64 {
         let height = self.rules.height_at(surfaces, feet);
         let clearance = height - self.rules.step_height;
         let overhead = surfaces.ceiling(feet, clearance) - height;
-        SimMath::max(
-            self.rules.step_height,
-            SimMath::min(sea - self.rules.stand_depth, overhead) - feet.y,
-        )
+        self.step_up_to(sea, overhead, feet)
     }
 
     /// In the air over a bottom shallower than wade_depth, it lands instead.

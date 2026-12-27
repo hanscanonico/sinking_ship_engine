@@ -125,11 +125,7 @@ pub fn placements<'a>(layout: &'a ShipLayout, kinds: &[RoomKind]) -> Vec<Placed<
         let middle = area.get_center();
         let height = (held.top - held.bottom) as f32;
         let along_x = area.size.x >= area.size.y;
-        let along = if along_x {
-            Vec2::new(1.0, 0.0)
-        } else {
-            Vec2::new(0.0, 1.0)
-        };
+        let along = Vec2::axis(along_x);
         let length = area.size.x.max(area.size.y) as f32;
         let breadth = area.size.x.min(area.size.y) as f32;
         let mut put = |part: &'static str, at: Vec2, bottom: f64, facing: Vec2, scale: GVec3| {

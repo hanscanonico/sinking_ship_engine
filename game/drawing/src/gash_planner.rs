@@ -165,11 +165,7 @@ impl GashPlanner {
             } else {
                 fx_pieces::along(&pose.standing, &self.schedule, opening.centre.x)
             };
-            let view = if is_whole {
-                Arc::clone(pose)
-            } else {
-                pose.of_piece(piece)
-            };
+            let view = fx_pieces::own_pose(pose, piece);
             let cells = if is_whole || piece == 0 {
                 Arc::clone(&structure)
             } else {
@@ -196,10 +192,7 @@ impl GashPlanner {
         cues: &mut Vec<FxCue>,
     ) {
         let place = self.places[index];
-        let cell = opening
-            .joins
-            .first()
-            .map_or(-1, |join| structure.cell_named(join));
+        let cell = cell_behind(structure, opening);
         if place.x >= place.y || cell < 0 {
             return;
         }
@@ -578,6 +571,12 @@ pub(crate) fn thin_walls(layout: &ShipLayout) -> Vec<&ShipBlocker> {
     layout.blockers.iter().filter(thin).collect()
 }
 
+/// -1 for none.
+fn cell_behind(structure: &ShipStructure, opening: &ShipOpening) -> i32 {
+    let first = opening.joins.first();
+    first.map_or(-1, |join| structure.cell_named(join))
+}
+
 /// The outermost wall between its cell's middle and her shell, inboard face; NaN for none.
 pub(crate) fn lining(
     structure: &ShipStructure,
@@ -585,10 +584,7 @@ pub(crate) fn lining(
     walls: &[&ShipBlocker],
     side: f64,
 ) -> f64 {
-    let cell = opening
-        .joins
-        .first()
-        .map_or(-1, |join| structure.cell_named(join));
+    let cell = cell_behind(structure, opening);
     if cell < 0 {
         return f64::NAN;
     }

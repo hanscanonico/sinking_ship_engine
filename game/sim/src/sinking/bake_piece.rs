@@ -32,6 +32,15 @@ pub struct Lurches {
     swung: f64,
 }
 
+/// After every one at or before its second.
+fn insert_in_time(events: &mut Vec<sink_timeline::Event>, happened: sink_timeline::Event) {
+    let mut at = events.len();
+    while at > 0 && events[at - 1].seconds > happened.seconds {
+        at -= 1;
+    }
+    events.insert(at, happened);
+}
+
 impl Lurches {
     pub fn new(sea: Arc<SeaPhysics>) -> Self {
         Lurches {
@@ -302,14 +311,8 @@ impl Failures {
         self.add_event(burst);
     }
 
-    /// After every one at or before its second.
     fn add_event(&mut self, happened: sink_timeline::Event) {
-        let mut at = self.events.len();
-        while at > 0 && self.events[at - 1].seconds > happened.seconds {
-            at -= 1;
-        }
-
-        self.events.insert(at, happened);
+        insert_in_time(&mut self.events, happened);
     }
 }
 
@@ -781,15 +784,10 @@ impl BakePiece {
         }
     }
 
-    /// From the break, after every one at or before its second.
+    /// From the break.
     pub fn add(&mut self, happened: &mut sink_timeline::Event) {
         happened.piece = self.id;
-        let mut at = self.events.len();
-        while at > 0 && self.events[at - 1].seconds > happened.seconds {
-            at -= 1;
-        }
-
-        self.events.insert(at, happened.clone());
+        insert_in_time(&mut self.events, happened.clone());
     }
 
     /// m³.

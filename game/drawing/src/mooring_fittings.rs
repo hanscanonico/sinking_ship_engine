@@ -144,7 +144,7 @@ fn tackle(
         }
         pipe_at(placed, hawse, fore.height, HAWSE_RADIUS);
         cable(placed, hawse, face, fore.height);
-        kept.push(boxed(face, hawse).grow(LAID));
+        kept.push(Rect2::between(face, hawse).grow(LAID));
     }
     if held {
         return;
@@ -160,7 +160,7 @@ fn tackle(
             pipe_at(placed, hawse, fore.height, HAWSE_RADIUS);
             pipe_at(placed, pipe, fore.height, SPURLING_RADIUS);
             cable(placed, hawse, pipe, fore.height);
-            kept.push(boxed(hawse, pipe).grow(LAID));
+            kept.push(Rect2::between(hawse, pipe).grow(LAID));
             break;
         }
     }
@@ -259,7 +259,7 @@ fn cable(placed: &mut Vec<Placed>, from: Vec2, to: Vec2, deck: f64) {
         placed.push(Placed {
             part: CHAIN,
             place,
-            footprint: boxed(at, at + along * reach).grow(CHAIN_HALF),
+            footprint: Rect2::between(at, at + along * reach).grow(CHAIN_HALF),
             height: deck,
             tall: CHAIN_TALL,
         });
@@ -274,11 +274,7 @@ fn moorings(
     placed: &mut Vec<Placed>,
     kept: &[Rect2],
 ) {
-    let end = if toward > 0.0 {
-        deck.spread.end().x
-    } else {
-        deck.spread.position.x
-    };
+    let end = deck.end(toward);
     for side in [-1.0, 1.0] {
         for step in 0..BITTS_TRIES {
             let x = end - toward * (BITTS_FROM_END + BITTS_STEP * step as f64);
@@ -375,7 +371,7 @@ fn fits(
         return false;
     }
     !layout.ladders.iter().any(|ladder| {
-        let rungs = boxed(ladder.from, ladder.to).grow(end_deck::SLIVER);
+        let rungs = Rect2::between(ladder.from, ladder.to).grow(end_deck::SLIVER);
         (layout.platforms[ladder.platform as usize].height - deck.height).abs() < 1e-4
             && room.intersects(rungs, false)
     })
@@ -398,14 +394,5 @@ fn moved(the_box: Rect2, at: Vec2, toward: f64) -> Rect2 {
         at.y + turned.position.y,
         turned.size.x,
         turned.size.y,
-    )
-}
-
-fn boxed(a: Vec2, b: Vec2) -> Rect2 {
-    Rect2::from_xywh(
-        a.x.min(b.x),
-        a.y.min(b.y),
-        (a.x - b.x).abs(),
-        (a.y - b.y).abs(),
     )
 }

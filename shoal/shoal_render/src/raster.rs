@@ -90,6 +90,21 @@ pub(crate) fn onto(
     })
 }
 
+/// A depth drawn onto and kept.
+pub(crate) fn onto_depth(
+    view: &wgpu::TextureView,
+    load: wgpu::LoadOp<f32>,
+) -> Option<wgpu::RenderPassDepthStencilAttachment<'_>> {
+    Some(wgpu::RenderPassDepthStencilAttachment {
+        view,
+        depth_ops: Some(wgpu::Operations {
+            load,
+            store: wgpu::StoreOp::Store,
+        }),
+        stencil_ops: None,
+    })
+}
+
 /// A pass onto one target, with no depth.
 pub(crate) fn begin<'e>(
     enc: &'e mut wgpu::CommandEncoder,

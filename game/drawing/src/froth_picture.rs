@@ -2,7 +2,7 @@
 
 use crate::maths::{lerp, smoothstep};
 use crate::plumes::billowed;
-use crate::splash_picture::wet;
+use crate::splash_picture::{leaning, wet};
 use glam::Vec2;
 
 /// Frames along a side, played once over a lump's life, and pixels along the whole.
@@ -29,12 +29,7 @@ pub fn picture() -> Vec<[u8; 4]> {
     for y in 0..PICTURE_SIZE {
         for x in 0..PICTURE_SIZE {
             let here = at(x, y);
-            let rise = Vec2::new(
-                at(x + 1, y) - at(x.saturating_sub(1), y),
-                at(x, y + 1) - at(x, y.saturating_sub(1)),
-            );
-            let lean = Vec2::new(-rise.x, rise.y) * 2.0;
-            let lean = lean / (1.0 + lean.length());
+            let lean = leaning(&at, (x, y), 2.0);
             let thick = lerp(0.3, 0.95, smoothstep(0.1, 0.9, here));
             // Soft to its edge: white is many of them, not one cut out.
             pixels.push(wet(lean, thick, smoothstep(0.0, 1.5, here)));

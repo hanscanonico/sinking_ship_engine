@@ -76,26 +76,24 @@ impl Default for PropKind {
 impl PropKind {
     pub const DIRECTORY: &str = "props";
 
+    /// As its data says; None where it does not.
+    fn sinks(&self, tall: f64) -> Option<f64> {
+        if self.loosened.sunk_share > 0.0 {
+            Some(tall * self.loosened.sunk_share)
+        } else {
+            (self.draft > 0.0).then_some(self.draft)
+        }
+    }
+
     /// Water over its underside that lifts one `tall`.
     pub fn lift(&self, rules: &Arc<BrawlRules>, tall: f64) -> f64 {
-        if self.loosened.sunk_share > 0.0 {
-            tall * self.loosened.sunk_share
-        } else if self.draft > 0.0 {
-            self.draft
-        } else {
-            rules.crate_lift_depth
-        }
+        self.sinks(tall).unwrap_or(rules.crate_lift_depth)
     }
 
     /// Its underside's depth afloat.
     pub fn ride(&self, rules: &Arc<BrawlRules>, tall: f64) -> f64 {
-        if self.loosened.sunk_share > 0.0 {
-            tall * self.loosened.sunk_share
-        } else if self.draft > 0.0 {
-            self.draft
-        } else {
-            SimMath::min(rules.crate_draft, tall * 0.5)
-        }
+        self.sinks(tall)
+            .unwrap_or(SimMath::min(rules.crate_draft, tall * 0.5))
     }
 
     pub fn problems(&self) -> Vec<String> {

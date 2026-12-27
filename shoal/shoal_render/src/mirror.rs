@@ -513,14 +513,10 @@ impl MirrorGpu {
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("mirror windows"),
             color_attachments: &[],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &self.depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
+            depth_stencil_attachment: raster::onto_depth(
+                &self.depth_view,
+                wgpu::LoadOp::Clear(1.0),
+            ),
             ..Default::default()
         });
         pass.set_pipeline(&self.opens);

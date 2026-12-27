@@ -843,6 +843,14 @@ fn fanned(kept: Vec<Vertex>, mesh: &mut MeshData) {
     mesh.vertices.extend(kept);
 }
 
+/// Brought up to date if `fresh`; whether there is anything of it to draw.
+fn is_shown(r: &mut Renderer, mesh: MeshHandle, data: &MeshData, fresh: bool) -> bool {
+    if fresh {
+        r.update_mesh(mesh, data);
+    }
+    !data.indices.is_empty()
+}
+
 /// A body of water thrown through a side stove in, cut to its room.
 fn body_mesh(body: &Body, mesh: &mut MeshData) {
     let (corners, triangles) = body.mesh();
@@ -992,19 +1000,13 @@ impl WaterGpu {
                 }
             });
             for (look, (&mesh, data)) in floods.iter().zip(&made.flood).enumerate() {
-                if fresh {
-                    r.update_mesh(mesh, data);
-                }
-                if !data.indices.is_empty() {
+                if is_shown(r, mesh, data, fresh) {
                     let item = DrawItem::new(mesh, self.floods[look], matrix);
                     out.push(item.with_layers(water_layers(look == OPEN_FLOOD)));
                 }
             }
             for (paint, (&mesh, data)) in sheets.iter().zip(&made.sheets).enumerate() {
-                if fresh {
-                    r.update_mesh(mesh, data);
-                }
-                if !data.indices.is_empty() {
+                if is_shown(r, mesh, data, fresh) {
                     let open =
                         matches!(paint, inner_water::OPEN_PAINT | inner_water::OPEN_LIP_PAINT);
                     let item = DrawItem::new(mesh, self.sheets[paint], matrix);
@@ -1012,10 +1014,7 @@ impl WaterGpu {
                 }
             }
             for (kind, (&mesh, data)) in pours.iter().zip(&made.pours).enumerate() {
-                if fresh {
-                    r.update_mesh(mesh, data);
-                }
-                if !data.indices.is_empty() {
+                if is_shown(r, mesh, data, fresh) {
                     let layers = if kind >= OUTDOOR {
                         LAYER_OPEN_AIR
                     } else {

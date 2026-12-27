@@ -272,6 +272,15 @@ impl PlayerState {
         self.charge > 0
     }
 
+    /// What it goes on at, held back while a blow freezes it.
+    pub fn moving(&self) -> Vec3 {
+        if self.is_frozen() {
+            self.held_vel
+        } else {
+            self.vel
+        }
+    }
+
     pub fn is_frozen(&self) -> bool {
         self.hitstop > 0
     }

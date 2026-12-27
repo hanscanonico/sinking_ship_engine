@@ -258,3 +258,11 @@ pub fn field<'a>(record: &'a Snapshot, key: &str) -> &'a SnapValue {
         None => panic!("snapshot has no field {key:?}"),
     }
 }
+
+/// None where it holds none by that name.
+pub fn records<'a>(snapshot: &'a Snapshot, key: &str) -> &'a [Arc<Snapshot>] {
+    match snapshot.get(key) {
+        Some(SnapValue::Records(records)) => records,
+        _ => &[],
+    }
+}

@@ -1,6 +1,6 @@
 //! The replays' list, and the plate over the one watched.
 
-use super::parts::{plate, MAIN_H, QUIET_H};
+use super::parts::{listing, scroll_bar, MAIN_H, QUIET_H};
 use crate::ui_look::{UiLook, FIELD, FIELD_BORDER, GOLD, LIT, PAPER, SAND};
 use shell::replays::{ReplaysChoice, ReplaysMenu};
 use shell::{KeyWords, Language, Seats, Words};
@@ -47,22 +47,7 @@ pub fn draw_replays(
     scroll: &mut f32,
     wheel: f32,
 ) -> Option<ReplaysChoice> {
-    let screen = ui.screen();
-    let size = Vec2::new(820.0, 560.0);
-    let outer = Rect::new(64.0, screen.h - 48.0 - size.y, size.x, size.y);
-    let inner = plate(ui, look, outer);
-    let title_h = 30.0 * 1.4;
-    ui.text(
-        Vec2::new(inner.x, inner.y),
-        &lang.t("Replays"),
-        &look.plate_title(),
-    );
-    let list = Rect::new(
-        inner.x,
-        inner.y + title_h + 12.0,
-        inner.w,
-        inner.h - title_h - 12.0 - 16.0 - MAIN_H,
-    );
+    let (inner, list) = listing(ui, look, &lang.t("Replays"));
     let head = TextStyle::new(look.serif, 17.0, PAPER);
     let sub = TextStyle::new(look.serif, 14.0, PAPER.fade(0.65));
     let mut chosen = None;
@@ -146,13 +131,7 @@ pub fn draw_replays(
             *scroll = top + REPLAY_ROW - list.h;
         }
     }
-    if max_scroll > 0.0 {
-        let track = Rect::new(list.right() - 4.0, list.y, 4.0, list.h);
-        ui.rect(track, FIELD, 2.0);
-        let thumb_h = (track.h * list.h / total).max(24.0);
-        let ty = track.y + (track.h - thumb_h) * (*scroll / max_scroll);
-        ui.rect(Rect::new(track.x, ty, track.w, thumb_h), GOLD, 2.0);
-    }
+    scroll_bar(ui, list, total, *scroll);
 
     let back = Rect::new(inner.x, inner.bottom() - MAIN_H, inner.w, MAIN_H);
     if ui
@@ -199,11 +178,7 @@ impl ReplayPlate {
         let last = replay.log.as_ref().map_or(0, |log| log.last_tick() + 1);
         let at_end = tick >= last;
         let watched = replay.choices.as_ref().is_some_and(|c| c.watch);
-        let seats = if watched {
-            Seats::watching()
-        } else {
-            Seats::offline()
-        };
+        let seats = Seats::replayed(watched);
         let words = Words::new(lang, keys, &seats);
         let seat = if eyes < 0 {
             String::new()

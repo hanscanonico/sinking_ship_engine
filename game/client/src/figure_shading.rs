@@ -738,13 +738,7 @@ pub fn thin_skin(part: &mut FigurePart) {
 
 /// A moustache from under the nose, brows from between them, a head of hair from its crown.
 fn root_of(slot: &str, part: &FigurePart) -> Vec3 {
-    let (low, high) = part.vertices.iter().fold(
-        (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
-        |(low, high), v| {
-            let p = Vec3::from(v.base.pos);
-            (low.min(p), high.max(p))
-        },
-    );
+    let (low, high) = crate::trimmings::bounds(part.vertices.iter());
     let middle = (low + high) * 0.5;
     match figure_look::FigureLook::set_of(slot) {
         figure_look::MOUSTACHE => Vec3::new(middle.x, high.y + MOUSTACHE_ROOT, middle.z),

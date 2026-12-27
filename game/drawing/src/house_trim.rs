@@ -119,12 +119,7 @@ pub fn faces(wall: &ShipBlocker, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec
     }
     let area = wall.area;
     let along_x = area.size.x >= area.size.y;
-    let from = if along_x {
-        area.position.x
-    } else {
-        area.position.y
-    };
-    let to = if along_x { area.end().x } else { area.end().y };
+    let (from, to) = area.span(along_x);
     if to - from < SHORTEST as f64 {
         return faces;
     }

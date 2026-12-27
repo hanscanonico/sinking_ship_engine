@@ -12,7 +12,7 @@ use sim::sim_event::{EventKind, SimEvent};
 use sim::sim_math::SimMath;
 use sim::sink_schedule::SinkSchedule;
 use sim::sinking::cell_map::CellMap;
-use sim::snapshot_field::{SnapValue, Snapshot};
+use sim::snapshot_field::Snapshot;
 use sim::ticks::Ticks;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
@@ -66,12 +66,7 @@ pub(crate) fn tick_of(snapshot: &Snapshot) -> i32 {
     sim::snapshot_field::field(snapshot, "tick").as_i32()
 }
 
-pub fn records<'a>(snapshot: &'a Snapshot, key: &str) -> &'a [Arc<Snapshot>] {
-    match snapshot.get(key) {
-        Some(SnapValue::Records(records)) => records,
-        _ => &[],
-    }
-}
+pub use sim::snapshot_field::records;
 
 pub struct SeaPlanner {
     layout: Arc<ShipLayout>,
@@ -219,16 +214,21 @@ impl SeaPlanner {
         }
     }
 
+    /// A sheet's middle and length, each of those along her.
+    fn stretches(&self) -> impl Iterator<Item = (f64, f64)> {
+        let sheets = self.sheets();
+        let length = self.hull.size.x / sheets as f64;
+        let aft = self.hull.position.x;
+        (0..sheets).map(move |index| (aft + length * (index as f64 + 0.5), length))
+    }
+
     fn lurch(&self, heel_deg: f64, tick: i32, cues: &mut Vec<FxCue>) {
         let side = ShipPose::low_side(heel_deg).y;
         if side == 0.0 {
             return;
         }
 
-        let sheets = self.sheets();
-        let length = self.hull.size.x / sheets as f64;
-        for index in 0..sheets {
-            let x = self.hull.position.x + length * (index as f64 + 0.5);
+        for (x, length) in self.stretches() {
             let mut sheet = self.side_sheet(x, length, side, LURCH_RISE, tick);
             sheet.toward = Vec3::new(0.0, 2.0, side).normalized();
             cues.push(sheet);
@@ -240,10 +240,7 @@ impl SeaPlanner {
             return;
         }
 
-        let sheets = self.sheets();
-        let length = self.hull.size.x / sheets as f64;
-        for index in 0..sheets {
-            let x = self.hull.position.x + length * (index as f64 + 0.5);
+        for (x, length) in self.stretches() {
             for way in 0..2 {
                 let side = way as f64 * 2.0 - 1.0;
                 let Some(edge) = self.edge_at(x, side) else {

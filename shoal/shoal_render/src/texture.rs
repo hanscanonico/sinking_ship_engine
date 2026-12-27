@@ -36,6 +36,16 @@ pub(crate) fn made(
     })
 }
 
+/// A sampler's, smooth between texels of a mip and held at the edge.
+pub(crate) fn linear(label: &str) -> wgpu::SamplerDescriptor<'_> {
+    wgpu::SamplerDescriptor {
+        label: Some(label),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    }
+}
+
 /// Of one mip, seen whole.
 pub(crate) fn target(
     device: &wgpu::Device,

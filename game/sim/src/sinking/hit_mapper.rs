@@ -120,14 +120,8 @@ fn fresh(hit: &IcebergHit, structure: &ShipStructure, bands: &HitBands) -> HitDa
     HitDamage {
         from_x: SimMath::max(hit.start_x, structure.hit_zone_x.x),
         to_x: SimMath::min(hit.end_x(), structure.hit_zone_x.y),
-        openings: Vec::new(),
-        trace: Vec::new(),
-        weakened: Vec::new(),
         weakened_to: bands.weakened_to,
-        jammed: Vec::new(),
-        left_open: Vec::new(),
-        wave_height: 0.0,
-        sea_depth: f64::INFINITY,
+        ..HitDamage::default()
     }
 }
 

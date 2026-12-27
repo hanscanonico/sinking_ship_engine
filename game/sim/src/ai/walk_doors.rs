@@ -268,12 +268,17 @@ impl WalkDoors {
         found
     }
 
+    /// From its middle to where a body still fits.
+    fn strides_across(&self, door: &ship_room::Door) -> i32 {
+        SimMath::floor_to_int(
+            SimMath::max((door.width() * 0.5) - self.radius, 0.0) / WayThrough::STRIDE,
+        )
+    }
+
     /// Read at its middle, then outward past nothing or a ramp: a wide door can open by a stair.
     fn gives_onto(&self, graph: &WalkGraph, room: i32, door: &ship_room::Door, at: usize) -> i32 {
         let floor_height = self.layout.rooms[room as usize].floor_height;
-        let steps = SimMath::floor_to_int(
-            SimMath::max((door.width() * 0.5) - self.radius, 0.0) / WayThrough::STRIDE,
-        );
+        let steps = self.strides_across(door);
         for index in 0..(steps * 2) + 1 {
             let off = WayThrough::STRIDE
                 * SimMath::ceil_to_int(index as f64 * 0.5) as f64
@@ -294,9 +299,7 @@ impl WalkDoors {
     /// Per run of one zone outside (a stair splits it) and one piece inside: its zone, its offsets.
     fn lanes(&self, graph: &WalkGraph, room: i32, door: &ship_room::Door, at: usize) -> Vec<f64> {
         let floor_height = self.layout.rooms[room as usize].floor_height;
-        let steps = SimMath::floor_to_int(
-            SimMath::max((door.width() * 0.5) - self.radius, 0.0) / WayThrough::STRIDE,
-        );
+        let steps = self.strides_across(door);
         let pieces = self.pieces.as_ref().expect("the graph's pieces").borrow();
         let mut onto = Vec::new();
         for index in -steps..steps + 1 {

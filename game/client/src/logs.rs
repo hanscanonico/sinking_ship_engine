@@ -108,10 +108,7 @@ pub fn start(settings: &Path, echo: bool) -> Option<PathBuf> {
     let folder = settings.join(FOLDER);
     let file = std::fs::create_dir_all(&folder).ok().and_then(|()| {
         prune(&folder, KEPT - 1);
-        let at = shell::replays::Stamp::of_unix(
-            shell::replays::unix_now(),
-            crate::flow::utc_offset_seconds(),
-        );
+        let at = crate::flow::stamp_now();
         let path = folder.join(name_of(at, std::process::id()));
         std::fs::File::create(&path).ok().map(|file| (path, file))
     });

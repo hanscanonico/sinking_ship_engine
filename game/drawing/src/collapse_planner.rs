@@ -1,5 +1,6 @@
 //! The cues of a deck giving way and of loose gear sliding at her lurches; presentation only.
 
+use crate::deck_wreck;
 use crate::fx_cue::{FxCue, Piece, What};
 use crate::fx_pieces;
 use crate::sea_planner::{self, LANDING_SPLINTERS};
@@ -144,7 +145,7 @@ impl CollapsePlanner {
         cues.push(planks);
         let mut chunks = FxCue::new(What::Chunks, tick, at);
         chunks.end = Vec3::new(platform.area.size.x * 0.5, 0.0, platform.area.size.y * 0.5);
-        chunks.radius = platform.height - self.floor_beneath(platform);
+        chunks.radius = platform.height - deck_wreck::floor_beneath(&self.layout, platform);
         cues.push(chunks);
         let area = platform.area;
         for way in 0..2 {
@@ -171,23 +172,6 @@ impl CollapsePlanner {
                     cues,
                 );
             }
-        }
-    }
-
-    /// Where its deck lands if it gives way; its own height when none (ShipSpace.floor_beneath).
-    pub fn floor_beneath(&self, platform: &ShipPlatform) -> f64 {
-        let middle = platform.area.get_center();
-        let beneath = self
-            .layout
-            .platforms
-            .iter()
-            .filter(|other| other.height < platform.height && other.contains(middle.x, middle.y))
-            .map(|other| other.height)
-            .fold(f64::NEG_INFINITY, f64::max);
-        if beneath == f64::NEG_INFINITY {
-            platform.height
-        } else {
-            beneath
         }
     }
 }

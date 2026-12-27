@@ -213,6 +213,21 @@ fn max4(a: f32, b: f32, c: f32, d: f32) -> f32 {
     a.max(b).max(c.max(d))
 }
 
+/// None for a triangle with no area.
+fn normal_of(a: Vec3, b: Vec3, c: Vec3) -> Option<Vec3> {
+    let normal = (b - a).cross(c - a);
+    (normal.length_squared() >= 1e-12).then(|| normal.normalize())
+}
+
+/// An axis a line is not along, to square a bar's sides by.
+fn off_line(along: Vec3) -> Vec3 {
+    if along.y.abs() > 0.99 {
+        STARBOARD
+    } else {
+        Vec3::Y
+    }
+}
+
 impl MeshBuilder {
     pub fn new(paints: usize) -> Self {
         Self {
@@ -449,14 +464,7 @@ impl MeshBuilder {
             self.grid[at + wide + 1],
             self.grid[at + wide],
         );
-        let mut normal = (b - a).cross(c - a);
-        if normal.length_squared() < 1e-12 {
-            normal = (c - a).cross(d - a);
-        }
-        if normal.length_squared() < 1e-12 {
-            return None;
-        }
-        normal = normal.normalize();
+        let mut normal = normal_of(a, b, c).or_else(|| normal_of(a, c, d))?;
         let swapped = normal.dot(facing) < 0.0;
         if swapped {
             normal = -normal;
@@ -620,14 +628,9 @@ impl MeshBuilder {
 
     /// A quad drawn uncut.
     fn flat(&mut self, paint: usize, a: Vec3, b: Vec3, c: Vec3, d: Vec3, facing: Vec3) {
-        let mut normal = (b - a).cross(c - a);
-        if normal.length_squared() < 1e-12 {
-            normal = (c - a).cross(d - a);
-        }
-        if normal.length_squared() < 1e-12 {
+        let Some(mut normal) = normal_of(a, b, c).or_else(|| normal_of(a, c, d)) else {
             return;
-        }
-        normal = normal.normalize();
+        };
         let (mut b, mut d) = (b, d);
         if normal.dot(facing) < 0.0 {
             normal = -normal;
@@ -640,11 +643,9 @@ impl MeshBuilder {
     }
 
     pub fn triangle(&mut self, paint: usize, a: Vec3, b: Vec3, c: Vec3, facing: Vec3) {
-        let mut normal = (b - a).cross(c - a);
-        if normal.length_squared() < 1e-12 {
+        let Some(mut normal) = normal_of(a, b, c) else {
             return;
-        }
-        normal = normal.normalize();
+        };
         let (mut b, mut c) = (b, c);
         if normal.dot(facing) < 0.0 {
             normal = -normal;
@@ -660,11 +661,9 @@ impl MeshBuilder {
         let [a, mut b, mut c] = p;
         let [na, mut nb, mut nc] = n;
         let [ua, mut ub, mut uc] = u;
-        let mut normal = (b - a).cross(c - a);
-        if normal.length_squared() < 1e-12 {
+        let Some(mut normal) = normal_of(a, b, c) else {
             return;
-        }
-        normal = normal.normalize();
+        };
         if normal.dot(na + nb + nc) < 0.0 {
             normal = -normal;
             std::mem::swap(&mut b, &mut c);
@@ -845,11 +844,7 @@ impl MeshBuilder {
         if along.length_squared() < 1e-10 {
             return;
         }
-        let other = if along.normalize().y.abs() > 0.99 {
-            STARBOARD
-        } else {
-            Vec3::Y
-        };
+        let other = off_line(along.normalize());
         let side = along.cross(other).normalize();
         let over = along.cross(side).normalize();
         let half = thickness * 0.5;
@@ -870,11 +865,7 @@ impl MeshBuilder {
             return;
         }
         let along = along / length;
-        let other = if along.y.abs() > 0.99 {
-            STARBOARD
-        } else {
-            Vec3::Y
-        };
+        let other = off_line(along);
         let side = along.cross(other).normalize();
         let over = along.cross(side);
         let radius = thickness * 0.5;

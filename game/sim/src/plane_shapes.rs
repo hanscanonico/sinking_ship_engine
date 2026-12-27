@@ -101,11 +101,7 @@ impl PlaneShapes {
             return None;
         }
 
-        let normal = if distance > 0.0 {
-            offset / distance
-        } else {
-            Vec2::RIGHT
-        };
+        let normal = offset.way(distance);
         Some(Contact::new(normal, circle_radius + radius - distance, -1))
     }
 
@@ -121,11 +117,7 @@ impl PlaneShapes {
             return None;
         }
 
-        let normal = if distance > 0.0 {
-            offset / distance
-        } else {
-            Vec2::RIGHT
-        };
+        let normal = offset.way(distance);
         Some((normal, reach - distance))
     }
 

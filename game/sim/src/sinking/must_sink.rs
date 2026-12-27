@@ -579,6 +579,22 @@ impl Way {
 pub struct MustSink;
 
 impl MustSink {
+    fn run(
+        structure: &Arc<ShipStructure>,
+        scenario: &Arc<SinkScenario>,
+        sink_stream: Option<SimRng>,
+        sea: &Arc<SeaPhysics>,
+    ) -> Arc<Choice> {
+        let mut choosing = Choosing::new(
+            Arc::clone(structure),
+            Arc::clone(scenario),
+            sink_stream,
+            Arc::clone(sea),
+        );
+        choosing.work(SinkBake::EVERY_STEP);
+        choosing.choice().expect("a choice")
+    }
+
     /// Choosing run straight through.
     pub fn choose(
         structure: &Arc<ShipStructure>,
@@ -586,14 +602,7 @@ impl MustSink {
         sink_stream: &SimRng,
         sea: &Arc<SeaPhysics>,
     ) -> Arc<Choice> {
-        let mut choosing = Choosing::new(
-            Arc::clone(structure),
-            Arc::clone(scenario),
-            Some(sink_stream.clone()),
-            Arc::clone(sea),
-        );
-        choosing.work(SinkBake::EVERY_STEP);
-        choosing.choice().expect("a choice")
+        Self::run(structure, scenario, Some(sink_stream.clone()), sea)
     }
 
     /// Gone within the cap, or aground part dry (a coast wreck); still afloat, it draws again.
@@ -607,14 +616,7 @@ impl MustSink {
         scenario: &Arc<SinkScenario>,
         sea: &Arc<SeaPhysics>,
     ) -> Arc<Choice> {
-        let mut choosing = Choosing::new(
-            Arc::clone(structure),
-            Arc::clone(scenario),
-            None,
-            Arc::clone(sea),
-        );
-        choosing.work(SinkBake::EVERY_STEP);
-        choosing.choice().expect("a choice")
+        Self::run(structure, scenario, None, sea)
     }
 
     pub fn origin_of(choice: &Arc<Choice>) -> Vec<i64> {

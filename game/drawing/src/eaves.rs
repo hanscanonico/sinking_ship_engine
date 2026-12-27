@@ -260,16 +260,13 @@ impl Eaves {
         let to_x = bx.high.x + reach;
         let from_z = bx.low.z - reach;
         let to_z = bx.high.z + reach;
+        let is_near = |low: Vec2, high: Vec2| {
+            low.x < to_x && high.x > from_x && low.y < to_z && high.y > from_z
+        };
         let mut round = Vec::new();
         for blocker in &self.layout.blockers {
             let (low, high) = plan(blocker);
-            if low.x < to_x
-                && high.x > from_x
-                && low.y < to_z
-                && high.y > from_z
-                && blocker.top > bx.low.y
-                && !stands_low(&self.layout, blocker)
-            {
+            if is_near(low, high) && blocker.top > bx.low.y && !stands_low(&self.layout, blocker) {
                 round.push(Box {
                     low: Vec3::new(low.x, blocker.bottom, low.y),
                     high: Vec3::new(high.x, blocker.top, high.y),
@@ -280,12 +277,7 @@ impl Eaves {
         for platform in &self.layout.platforms {
             let low = platform.area.position;
             let high = platform.area.end();
-            if low.x < to_x
-                && high.x > from_x
-                && low.y < to_z
-                && high.y > from_z
-                && platform.height > bx.low.y
-            {
+            if is_near(low, high) && platform.height > bx.low.y {
                 round.push(Box {
                     low: Vec3::new(low.x, platform.height, low.y),
                     high: Vec3::new(high.x, platform.height, high.y),

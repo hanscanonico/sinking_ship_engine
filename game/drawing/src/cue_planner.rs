@@ -804,11 +804,7 @@ impl CuePlanner {
     /// The keel at whichever end and side a piece (0: the whole ship) stands lowest.
     fn low_end(&self, pose: &Arc<ShipPose>, piece: i32) -> Vec3 {
         let is_whole = whole(pose);
-        let own = if is_whole {
-            Arc::clone(pose)
-        } else {
-            pose.of_piece(piece)
-        };
+        let own = fx_pieces::own_pose(pose, piece);
         let stretch = self.piece_stretch(if is_whole { 0 } else { piece });
         let x = ((stretch.x + stretch.y) * 0.5)
             + (SimMath::sign(own.trim_deg) * (stretch.y - stretch.x) * 0.5);
@@ -1006,11 +1002,7 @@ impl CuePlanner {
                 self.cell_rearm,
             ) {
                 let flood = &self.cells[cell];
-                let middle = Vec3::new(
-                    (flood.low.x + flood.high.x) * 0.5,
-                    flood.low.y,
-                    (flood.low.z + flood.high.z) * 0.5,
-                );
+                let middle = flood.middle_of_floor();
                 heard.push(self.placed(CueKind::Flood, tick, middle));
             }
         }

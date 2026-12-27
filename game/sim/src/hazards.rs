@@ -274,9 +274,7 @@ impl Hazards {
 
         self.broken = state.broken_railings();
         let rolled = state.up[self.piece as usize] != Up::Deck as i32;
-        let shapes = self.surfaces.borrow().shapes;
-        if shapes != self.shapes {
-            self.shapes = shapes;
+        if self.is_reshaped() {
             self.unrest();
         }
 
@@ -340,10 +338,8 @@ impl Hazards {
         }
 
         self.stand(state, pose);
-        let shapes = self.surfaces.borrow().shapes;
-        if shapes != self.shapes {
+        if self.is_reshaped() {
             // Her shape changed as the crates were told where they stand: none rests.
-            self.shapes = shapes;
             self.unrest();
             crates.clear();
             crates.extend_from_slice(loose);
@@ -681,6 +677,29 @@ impl Hazards {
         }
     }
 
+    /// How many times the speed they meet at two bodies part by.
+    fn parting(&self, impact: bool) -> f64 {
+        1.0 + (if impact {
+            self.rules.crate_restitution
+        } else {
+            0.0
+        })
+    }
+
+    /// Whether her shape changed since it was last asked.
+    fn is_reshaped(&mut self) -> bool {
+        let shapes = self.surfaces.borrow().shapes;
+        std::mem::replace(&mut self.shapes, shapes) != shapes
+    }
+
+    /// On this piece and its feet, not climbing nor swimming.
+    fn may_strike(&self, player: &PlayerState) -> bool {
+        player.piece == self.piece
+            && !player.is_out()
+            && !player.is_climbing()
+            && player.body != PlayerBody::Swimming
+    }
+
     /// A prop as her blockers and the other props meet it, were it at `at`.
     fn at_blockers(&self, crate_: &PropState, at: Vec3) -> ObstacleBody {
         let prop = &self.props[crate_.prop as usize];
@@ -777,11 +796,7 @@ impl Hazards {
 
             let fall_base = Vec2::new(fall.fitting.base.x, fall.fitting.base.z);
             for player in state.seats.iter_mut() {
-                if player.piece != self.piece {
-                    continue;
-                }
-
-                if player.is_out() || player.is_climbing() || player.body == PlayerBody::Swimming {
+                if !self.may_strike(player) {
                     continue;
                 }
 
@@ -794,11 +809,7 @@ impl Hazards {
                 let away = aside
                     * (if off.dot(aside) >= 0.0 { 1.0 } else { -1.0 })
                     * self.rules.struck_knockback;
-                let moving = if player.is_frozen() {
-                    player.held_vel
-                } else {
-                    player.vel
-                };
+                let moving = player.moving();
                 player.stagger_ticks = SimMath::max_i32(player.stagger_ticks, self.struck_ticks);
                 player.bracing = false;
                 player.freeze(Vec3::new(away.x, moving.y, away.y), self.hitstop_ticks);
@@ -1440,12 +1451,7 @@ impl Hazards {
         }
 
         let impact = meeting >= self.rules.crate_impact_speed;
-        let parting = 1.0
-            + (if impact {
-                self.rules.crate_restitution
-            } else {
-                0.0
-            });
+        let parting = self.parting(impact);
         let mass = self.props[props[mine_at].prop as usize].mass;
         let other_mass = self.props[props[theirs_at].prop as usize].mass;
         let total = mass + other_mass;
@@ -1557,11 +1563,7 @@ impl Hazards {
     ) {
         let mut bodies: Vec<usize> = Vec::new();
         for (seat, player) in state.seats.iter().enumerate() {
-            if player.piece != self.piece {
-                continue;
-            }
-
-            if player.is_out() || player.is_climbing() || player.body == PlayerBody::Swimming {
+            if !self.may_strike(player) {
                 continue;
             }
 
@@ -1745,11 +1747,7 @@ impl Hazards {
     ) {
         let mass = self.props[crate_.prop as usize].mass;
         let total = mass + self.rules.body_mass;
-        let moving = if player.is_frozen() {
-            player.held_vel
-        } else {
-            player.vel
-        };
+        let moving = player.moving();
         let mut body_planar = Vec2::new(moving.x, moving.z);
         let mut crate_planar = Vec2::new(crate_.vel.x, crate_.vel.z);
         let closing = (crate_planar - body_planar).dot(normal);
@@ -1782,12 +1780,7 @@ impl Hazards {
             closing
         };
         let impact = striking >= self.rules.crate_impact_speed && !kind.harmless;
-        let parting = 1.0
-            + (if impact {
-                self.rules.crate_restitution
-            } else {
-                0.0
-            });
+        let parting = self.parting(impact);
         crate_planar = crate_planar - (normal * (parting * self.rules.body_mass / total * closing));
         crate_.vel = Vec3::new(crate_planar.x, crate_.vel.y, crate_planar.y);
         let along = body_planar.dot(normal);

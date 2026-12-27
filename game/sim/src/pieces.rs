@@ -393,19 +393,14 @@ impl Pieces {
     /// Its span less the tear at every end that is a cut.
     fn walked_of(&self, piece: i32) -> Vec2 {
         let span = self.schedule.span_of(piece);
-        let low = span.x
-            + if PieceStructure::cuts(span.x, self.ends) {
+        let torn = |end: f64| {
+            if PieceStructure::cuts(end, self.ends) {
                 self.tear
             } else {
                 f64::NEG_INFINITY
-            };
-        let high = span.y
-            - if PieceStructure::cuts(span.y, self.ends) {
-                self.tear
-            } else {
-                f64::NEG_INFINITY
-            };
-        Vec2::new(low, high)
+            }
+        };
+        Vec2::new(span.x + torn(span.x), span.y - torn(span.y))
     }
 
     /// Through the world; its fall measured on from the same height.

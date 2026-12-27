@@ -583,30 +583,19 @@ impl Renderer {
         });
         let instances = batch::Instances::new(device);
         let material_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("material"),
             address_mode_u: wgpu::AddressMode::Repeat,
             address_mode_v: wgpu::AddressMode::Repeat,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
             anisotropy_clamp: 16,
-            ..Default::default()
+            ..texture::linear("material")
         });
         // An atlas does not tile: a mesh with no second UVs reads its corner texel alone.
         let wear_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("wear"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
             anisotropy_clamp: 16,
-            ..Default::default()
+            ..texture::linear("wear")
         });
-        let linear_clamp = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("linear clamp"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let linear_clamp = device.create_sampler(&texture::linear("linear clamp"));
         let shadow = shadow::ShadowGpu::new(device, &layouts.shadow, &instances.buffer);
 
         let targets = Targets::new(device, scene.0, scene.1);

@@ -5,6 +5,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
 use crate::lighting::{smoothstep, Aurora, Lighting};
+use crate::texture;
 
 /// Hillaire's Earth by default (his paper's table 1); scattering and absorption per km.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -458,12 +459,7 @@ impl AirGpu {
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("air"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = device.create_sampler(&texture::linear("air"));
         let texture = |label: &str, (w, h, d): (u32, u32, u32)| {
             let dimension = if d > 1 {
                 wgpu::TextureDimension::D3
@@ -501,13 +497,10 @@ impl AirGpu {
         let clouds = texture("clouds", (CLOUD_VIEW_SIZE.0, CLOUD_VIEW_SIZE.1, 1));
         let billow = crate::cloud_billow::texture(device, queue);
         let wrap = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("cloud billows"),
             address_mode_u: wgpu::AddressMode::Repeat,
             address_mode_v: wgpu::AddressMode::Repeat,
             address_mode_w: wgpu::AddressMode::Repeat,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
+            ..texture::linear("cloud billows")
         });
 
         let air_module = crate::shader(device, "atmosphere", "atmosphere");
