@@ -24,7 +24,7 @@ pub const RAIN_HIGH: f32 = 18.0;
 
 pub fn rain_reach(over_sea: f32) -> f32 {
     let t = ((RAIN_HIGH - over_sea) / (RAIN_HIGH - RAIN_LOW)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
+    crate::maths::ease(t)
 }
 /// Metres.
 pub const RAIN_SEEN: f32 = 30.0;
@@ -46,7 +46,7 @@ pub trait MachineryCues {
 
 /// The Godot game's PieceViews.whole: one that can break stands as its first piece till it parts.
 pub fn whole(pose: &ShipPose) -> bool {
-    pose.pieces.is_empty() || (pose.standing.len() == 1 && pose.standing[0] == 0)
+    pose.pieces.is_empty() || pose.is_whole()
 }
 
 pub struct SinkingFx {

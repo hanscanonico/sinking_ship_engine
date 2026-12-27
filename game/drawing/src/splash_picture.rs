@@ -12,35 +12,42 @@ const DROPS: i64 = 60;
 
 /// Linear: its normal across and up, how thick it is, and its cover.
 pub fn picture() -> Vec<[u8; 4]> {
-    let across = FRAMES as usize;
-    let tile = PICTURE_SIZE / across;
-    let last = (across * across - 1) as f32;
     let drops: Vec<Drop> = (0..DROPS).map(Drop::of).collect();
-    let deep = |x: usize, y: usize| {
-        let age = (y / tile * across + x / tile) as f32 / last;
-        let within = Vec2::new((x % tile) as f32 + 0.5, (y % tile) as f32 + 0.5);
-        let p = within / tile as f32 * 2.0 - 1.0;
+    let deep = |p: Vec2, age: f32| {
         let edge = ((1.0 - p.length()) / 0.08).clamp(0.0, 1.0);
         let thick = drops
             .iter()
             .fold(torn(p, age), |most, drop| most.max(drop.at(p, age)));
         thick * edge
     };
-    let thick: Vec<f32> = (0..PICTURE_SIZE * PICTURE_SIZE)
-        .map(|at| deep(at % PICTURE_SIZE, at / PICTURE_SIZE))
+    framed(PICTURE_SIZE, FRAMES as usize, 3.0, deep, |lean, here| {
+        wet(lean, here, smoothstep(0.0, 0.2, here))
+    })
+}
+
+/// Frames in order of age: `deep` at -1 to 1 of a tile, and a `pixel` of its lean and depth.
+pub(crate) fn framed(
+    size: usize,
+    across: usize,
+    steep: f32,
+    deep: impl Fn(Vec2, f32) -> f32,
+    pixel: impl Fn(Vec2, f32) -> [u8; 4],
+) -> Vec<[u8; 4]> {
+    let tile = size / across;
+    let last = (across * across - 1) as f32;
+    let depths: Vec<f32> = (0..size * size)
+        .map(|at| {
+            let (x, y) = (at % size, at / size);
+            let age = (y / tile * across + x / tile) as f32 / last;
+            let within = Vec2::new((x % tile) as f32 + 0.5, (y % tile) as f32 + 0.5);
+            deep(within / tile as f32 * 2.0 - 1.0, age)
+        })
         .collect();
-    let at = |x: usize, y: usize| {
-        thick[y.min(PICTURE_SIZE - 1) * PICTURE_SIZE + x.min(PICTURE_SIZE - 1)]
-    };
-    let mut pixels = Vec::with_capacity(thick.len());
-    for y in 0..PICTURE_SIZE {
-        for x in 0..PICTURE_SIZE {
-            let here = at(x, y);
-            let lean = leaning(&at, (x, y), 3.0);
-            pixels.push(wet(lean, here, smoothstep(0.0, 0.2, here)));
-        }
-    }
-    pixels
+    let at = |x: usize, y: usize| depths[y.min(size - 1) * size + x.min(size - 1)];
+    let places = (0..size).flat_map(|y| (0..size).map(move |x| (x, y)));
+    places
+        .map(|(x, y)| pixel(leaning(&at, (x, y), steep), at(x, y)))
+        .collect()
 }
 
 /// One drop, as `picture`.

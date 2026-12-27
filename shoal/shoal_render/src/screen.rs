@@ -330,11 +330,6 @@ impl Kit {
         }
     }
 
-    /// `name` imports screen_pass.wgsl.
-    pub fn module(&self, device: &wgpu::Device, label: &str, name: &str) -> wgpu::ShaderModule {
-        crate::shader(device, label, name)
-    }
-
     pub fn pipeline(
         &self,
         device: &wgpu::Device,
@@ -496,7 +491,7 @@ impl ScreenGpu {
         };
         let hiz_first = hiz_pipe(&hiz_first_layout, "fs_first");
         let hiz_down = hiz_pipe(&hiz_down_layout, "fs_down");
-        let history_module = kit.module(device, "history", "history");
+        let history_module = crate::shader(device, "history", "history");
         let pipes = Pipes {
             hiz_first,
             hiz_down,

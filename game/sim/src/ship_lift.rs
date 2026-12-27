@@ -114,7 +114,7 @@ impl ShipLift {
         }
 
         let share = away as f64 / leg.way as f64;
-        let eased = share * share * (3.0 - (2.0 * share));
+        let eased = SimMath::ease(share);
         LiftPose {
             floor: SimMath::lerp(self.landings[leg.from], self.landings[leg.to], eased),
             landing: None,

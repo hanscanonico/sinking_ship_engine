@@ -1,6 +1,8 @@
 //! The berg's and growlers' smooth models carved once at load into faceted ice (ADR 0031).
 
+use crate::maths::smoothstep_f64;
 use crate::mesh_builder::DrawVertex;
+use sim::sim_math::SimMath;
 use sim::sim_rng::SimRng;
 use sim::vec3::Vec3;
 use std::collections::{BTreeMap, HashMap};
@@ -716,14 +718,14 @@ impl Welded {
                 let flat = (*p - at).with_y(0.0);
                 let along = (flat - facing.with_y(0.0) * facing.dot(flat)).length();
                 if off < width && along < length {
-                    let down = smooth(bottom, bottom + 0.15 * carving.above, p.y);
+                    let down = smoothstep_f64(bottom, bottom + 0.15 * carving.above, p.y);
                     let k = 1.0 - off / width;
-                    let ends = 1.0 - smooth(0.6 * length, length, along);
-                    crack = crack.max(depth * smooth(0.0, 1.0, k) * down * ends);
+                    let ends = 1.0 - smoothstep_f64(0.6 * length, length, along);
+                    crack = crack.max(depth * smoothstep_f64(0.0, 1.0, k) * down * ends);
                     cracked[i] = cracked[i].max(k * down * ends);
                 }
             }
-            let upright = 1.0 - smooth(0.5, 0.9, n.y.abs());
+            let upright = 1.0 - smoothstep_f64(0.5, 0.9, n.y.abs());
             let worn = notch * upright * (-((p.y - notch_at) / half).powi(2)).exp();
             let r = *p / (ROUGH_SIZE * h);
             let bumps = 0.65 * value_noise(r, rough_seed)
@@ -733,7 +735,7 @@ impl Welded {
             // The spur's blade, and what stands near it, as the planner has them.
             if let Some(reach) = carving.blade {
                 let off = (p.x * p.x + (reach - p.z).powi(2)).sqrt();
-                inward *= smooth(0.4 * keep, keep, off);
+                inward *= smoothstep_f64(0.4 * keep, keep, off);
             }
             inwards[i] = inward;
         }
@@ -848,8 +850,8 @@ impl Welded {
                 .fold(0.0f64, |v, &(at, facing, width, length)| {
                     let off = facing.dot(p - at);
                     let along = (p - at - facing * off).length();
-                    let ends = 1.0 - smooth(0.5 * length, length, along);
-                    v.max((1.0 - smooth(0.3 * width, width, off.abs())) * ends)
+                    let ends = 1.0 - smoothstep_f64(0.5 * length, length, along);
+                    v.max((1.0 - smoothstep_f64(0.3 * width, width, off.abs())) * ends)
                 });
             let bias = if carving.growler { GROWLER_BLUE } else { 0.0 };
             *c = (*c - CRACK_BLUE * cracked[i] - FRESH_BLUE * fresh[i] - VEIN_BLUE * vein - bias)
@@ -957,11 +959,6 @@ fn unit(v: Vec3) -> Vec3 {
     }
 }
 
-fn smooth(from: f64, to: f64, x: f64) -> f64 {
-    let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
 /// Even over the sphere.
 fn random_unit(rng: &mut SimRng) -> Vec3 {
     let y = rng.randf_range(-1.0, 1.0);
@@ -986,7 +983,7 @@ fn lattice(x: i64, y: i64, z: i64, seed: u32) -> f64 {
 /// 0…1, smooth between lattice points a unit apart.
 fn value_noise(p: Vec3, seed: u32) -> f64 {
     let c = [p.x.floor(), p.y.floor(), p.z.floor()];
-    let f = [p.x - c[0], p.y - c[1], p.z - c[2]].map(|t| t * t * (3.0 - 2.0 * t));
+    let f = [p.x - c[0], p.y - c[1], p.z - c[2]].map(SimMath::ease);
     let [x, y, z] = c.map(|v| v as i64);
     let mut sum = 0.0;
     for corner in 0..8 {

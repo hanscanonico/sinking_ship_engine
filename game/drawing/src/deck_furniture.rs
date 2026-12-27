@@ -1,6 +1,7 @@
 //! What each low box on her open decks is: a hatch over an opening or so named, else by shape.
 
 use crate::axes;
+use crate::room_walls::WALL_MAX;
 use glam::Vec3 as GVec3;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -19,7 +20,6 @@ pub enum Piece {
 
 /// A hatch's coaming though no opening of her structure lies under it.
 pub(crate) const HATCH_NAME: &str = "hatch";
-pub const WALL_MAX: f64 = 0.3;
 pub const POST_SIDE: f64 = 0.7;
 pub(crate) const LOCKER_TOP: f64 = 0.5;
 pub(crate) const LOCKER_DEPTH: f64 = 0.7;

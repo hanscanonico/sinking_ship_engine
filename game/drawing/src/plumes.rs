@@ -115,7 +115,7 @@ pub fn picture() -> Vec<[u8; 4]> {
             let off = p.length() + 0.42 * billowed(p * 2.6, stream);
             let there = ((0.86 - off) / 0.62).clamp(0.0, 1.0);
             let edge = ((1.0 - p.length()) / 0.12).clamp(0.0, 1.0);
-            let alpha = there * there * (3.0 - 2.0 * there) * edge;
+            let alpha = crate::maths::ease(there) * edge;
             let fold = (0.84 + 0.42 * billowed(p * 4.0 + 7.0, stream + 4)).clamp(0.5, 1.0);
             let byte = |v: f32| (v * 255.0).round() as u8;
             pixels.push([byte(fold), byte(fold), byte(fold), byte(alpha)]);

@@ -60,12 +60,8 @@ impl ShipRoom {
     }
 
     pub fn holds(&self, ship_point: Vec3, step: f64) -> bool {
-        let end = self.area.end();
         SimMath::abs(ship_point.y - self.floor_height) <= step
-            && ship_point.x >= self.area.position.x
-            && ship_point.x <= end.x
-            && ship_point.z >= self.area.position.y
-            && ship_point.z <= end.y
+            && self.area.covers(ship_point.x, ship_point.z)
     }
 
     pub fn doors(&self, surfaces: &mut Surfaces, body_height: f64, step: f64) -> Vec<Door> {

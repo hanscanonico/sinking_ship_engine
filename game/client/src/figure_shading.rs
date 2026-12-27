@@ -2,6 +2,7 @@
 
 use drawing::figure_look::{self, FigureLook, Figured, Matter};
 use drawing::maths::linear;
+use drawing::maths::root;
 use glam::{IVec3, Vec2, Vec3};
 use shoal_asset::figure::{Figure, FigurePart};
 use shoal_render::{Cloth, Eye, Folds, Hair, Pattern, Shading, Skin, TextureHandle, Vertex, Weave};
@@ -564,37 +565,30 @@ pub fn grain(part: &mut FigurePart, slot: &str) {
     if !part.morphs.is_empty() {
         return;
     }
-    let mut island: Vec<u32> = (0..part.vertices.len() as u32).collect();
-    fn root(island: &mut [u32], mut at: u32) -> u32 {
-        while island[at as usize] != at {
-            island[at as usize] = island[island[at as usize] as usize];
-            at = island[at as usize];
-        }
-        at
-    }
+    let mut island: Vec<usize> = (0..part.vertices.len()).collect();
     for t in part.indices.as_chunks::<3>().0 {
         for pair in [[t[0], t[1]], [t[1], t[2]]] {
-            let [a, b] = pair.map(|i| root(&mut island, i));
-            island[a.max(b) as usize] = a.min(b);
+            let [a, b] = pair.map(|i| root(&mut island, i as usize));
+            island[a.max(b)] = a.min(b);
         }
     }
     let out_at_arm = |middle: Vec3| middle.x.abs() > ARMHOLE && middle.y > SLEEVES_OVER;
     // An island's area, and how much of it is out along an arm.
-    let mut cut: HashMap<u32, Vec2> = HashMap::new();
+    let mut cut: HashMap<usize, Vec2> = HashMap::new();
     for t in part.indices.as_chunks::<3>().0 {
         let [a, b, c] = t.map(|i| Vec3::from(part.vertices[i as usize].base.pos));
         let area = (b - a).cross(c - a).length();
         let sleeve = f32::from(u8::from(out_at_arm((a + b + c) / 3.0)));
-        *cut.entry(root(&mut island, t[0])).or_default() += Vec2::new(area, area * sleeve);
+        *cut.entry(root(&mut island, t[0] as usize)).or_default() += Vec2::new(area, area * sleeve);
     }
     // By island, whether a sleeve, and side.
-    let mut pieces: Vec<((u32, bool, bool), Vec2)> = Vec::new();
-    let mut hangs: HashMap<(u32, bool, bool), Vec2> = HashMap::new();
+    let mut pieces: Vec<((usize, bool, bool), Vec2)> = Vec::new();
+    let mut hangs: HashMap<(usize, bool, bool), Vec2> = HashMap::new();
     for t in part.indices.as_chunks::<3>().0 {
         let [a, b, c] = t.map(|i| part.vertices[i as usize].base);
         let [pa, pb, pc] = [a, b, c].map(|v| Vec3::from(v.pos));
         let middle = (pa + pb + pc) / 3.0;
-        let island = root(&mut island, t[0]);
+        let island = root(&mut island, t[0] as usize);
         let of = cut[&island];
         // Cut out as a sleeve or as a body whole; only a coat in one piece is parted at the armhole.
         let sleeve = match of.y / of.x.max(1e-12) {
@@ -647,7 +641,7 @@ pub fn grain(part: &mut FigurePart, slot: &str) {
     for ((piece, _), label) in pieces.iter_mut().zip(labels) {
         *piece = label;
     }
-    let hang = |piece: (u32, bool, bool)| {
+    let hang = |piece: (usize, bool, bool)| {
         let (island, sleeve, left) = piece;
         let own = hangs.get(&piece).copied().unwrap_or_default();
         let other = hangs

@@ -453,22 +453,8 @@ impl PlainRooms<'_> {
                 }
             }
             for (a, b, foot) in stretches {
-                if b - a < BRINE_LEAST {
-                    continue;
-                }
-                let count = ((b - a) / BRINE_WIDE).round().max(1.0);
-                let wide = (b - a) / count;
-                for index in 0..count as usize {
-                    self.put(
-                        BRINE_COIL,
-                        room,
-                        wall.at(a + (index as f64 + 0.5) * wide, foot, 0.0),
-                        wall.right(),
-                        wall.normal(),
-                        GVec3::new((wide / BRINE_WIDE) as f32, 1.0, 1.0),
-                        true,
-                        None,
-                    );
+                if b - a >= BRINE_LEAST {
+                    self.fill(BRINE_COIL, (room, &wall), (a, b, foot), BRINE_WIDE, true);
                 }
             }
         }

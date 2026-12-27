@@ -255,6 +255,33 @@ impl<'s> WallDresser<'s> {
         });
     }
 
+    /// `part`s of about `wide` side by side from `a` to `b` along a wall, stretched to fill it.
+    pub(crate) fn fill(
+        &mut self,
+        part: &'static str,
+        (room, wall): (usize, &Wall),
+        (a, b, up): (f64, f64, f64),
+        wide: f64,
+        overhead: bool,
+    ) {
+        let count = ((b - a) / wide).round().max(1.0);
+        let each = (b - a) / count;
+        for index in 0..count as usize {
+            let at = wall.at(a + (index as f64 + 0.5) * each, up, 0.0);
+            let scale = GVec3::new((each / wide) as f32, 1.0, 1.0);
+            self.put(
+                part,
+                room,
+                at,
+                wall.right(),
+                wall.normal(),
+                scale,
+                overhead,
+                None,
+            );
+        }
+    }
+
     /// Whether a door's leaf lies open over an area of a floor, or swings through it.
     pub(crate) fn swept(&self, area: Rect2, floor: f64) -> bool {
         let mut leaves = self.leaves.unwrap_or_default().iter();

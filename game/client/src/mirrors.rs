@@ -1,6 +1,7 @@
 //! The glass the eye stands before, for the renderer's mirrors (ADR 0189).
 
 use crate::kit::Glass;
+use drawing::axes;
 use drawing::room_kind::RoomKind;
 use glam::{Mat4, Vec3};
 use shoal_render::{Camera, Mirror, MIRRORS};
@@ -56,10 +57,6 @@ pub struct Mirrors {
     mirrored: BTreeMap<usize, Vec<usize>>,
     /// The plane drawn every frame.
     first: Option<usize>,
-}
-
-fn sim_point(p: Vec3) -> sim::Vec3 {
-    sim::Vec3::new(p.x as f64, p.y as f64, p.z as f64)
 }
 
 /// Metres between two rooms' areas, or their floors, that are still one hall's.
@@ -125,7 +122,7 @@ impl Mirrors {
         let mut hung: Vec<Hung> = Vec::with_capacity(glass.len() + panes.len());
         let glass = glass.iter().map(|g| (g, false));
         for (g, pane) in glass.chain(panes.iter().map(|g| (g, true))) {
-            let room = rooms.room_around(sim_point(g.middle + g.facing * BEFORE), STEP);
+            let room = rooms.room_around(axes::to_sim(g.middle + g.facing * BEFORE), STEP);
             if room < 0 {
                 continue;
             }
@@ -137,7 +134,7 @@ impl Mirrors {
             // A hall is several rooms of one name: the way the glass faces, as far as the name goes.
             let name = &layout.rooms[room as usize].name;
             let named = |far: f32| {
-                let at = rooms.room_around(sim_point(g.middle + g.facing * far), STEP);
+                let at = rooms.room_around(axes::to_sim(g.middle + g.facing * far), STEP);
                 at >= 0 && layout.rooms[at as usize].name == *name
             };
             let steps = (1..=(REACH / ACROSS_STEP) as usize).map(|k| k as f32 * ACROSS_STEP);
@@ -184,7 +181,7 @@ impl Mirrors {
         let along = ship.inverse().transform_point3(camera.position).x;
         let on = piece(along);
         let eye = on.inverse().transform_point3(camera.position);
-        let room = self.rooms.room_around(sim_point(eye), STEP);
+        let room = self.rooms.room_around(axes::to_sim(eye), STEP);
         let space = usize::try_from(room).map_or(usize::MAX, |room| self.spaces[room]);
         (on, eye, space)
     }

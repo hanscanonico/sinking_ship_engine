@@ -77,6 +77,29 @@ impl SimMath {
         }
     }
 
+    /// From 0 to 1 and still at both, as a smoothstep goes.
+    #[inline]
+    pub fn ease(t: f64) -> f64 {
+        t * t * (3.0 - (2.0 * t))
+    }
+
+    /// Godot's bsearch, step for step, whatever order the list is in.
+    #[inline]
+    pub fn lower_bound<T: PartialOrd>(values: &[T], value: &T) -> usize {
+        let mut low = 0;
+        let mut high = values.len();
+        while low < high {
+            let middle = (low + high) / 2;
+            if values[middle] < *value {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+
+        low
+    }
+
     /// C#'s `Array.IndexOf`.
     pub fn index_of(values: &[i32], value: i32) -> i32 {
         values

@@ -23,7 +23,7 @@ pub(crate) struct Pipes {
 
 impl Pipes {
     pub fn new(device: &wgpu::Device, kit: &Kit) -> Pipes {
-        let module = kit.module(device, "ssgi", "ssgi");
+        let module = crate::shader(device, "ssgi", "ssgi");
         Pipes {
             trace: kit.pipeline(device, &module, "fs_ssgi", FORMAT),
             blur: kit.pipeline(device, &module, "fs_ssgi_blur", FORMAT),

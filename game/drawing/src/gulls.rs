@@ -154,7 +154,7 @@ impl Wheel {
 
 fn smooth(share: f32) -> f32 {
     let share = share.clamp(0.0, 1.0);
-    share * share * (3.0 - 2.0 * share)
+    crate::maths::ease(share)
 }
 
 impl Bird {

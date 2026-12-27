@@ -68,10 +68,7 @@ pub fn heard(layer: &LayerSpec, tension: f32, lasting: f32) -> f32 {
     } else {
         tension
     };
-    let over = |[from, to]: [f32; 2]| {
-        let t = ((tension - from) / (to - from)).clamp(0.0, 1.0);
-        t * t * (3.0 - 2.0 * t)
-    };
+    let over = |[from, to]: [f32; 2]| drawing::maths::smoothstep(from, to, tension);
     layer.enters.map_or(1.0, over) * (1.0 - layer.leaves.map_or(0.0, over))
 }
 

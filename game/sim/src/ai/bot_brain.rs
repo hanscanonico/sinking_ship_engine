@@ -41,6 +41,7 @@ use crate::surfaces::Surfaces;
 use crate::ticks::Ticks;
 use crate::vec2::Vec2;
 use crate::vec2i::Vec2i;
+use crate::vec3::flat;
 use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use std::sync::Arc;
@@ -328,10 +329,6 @@ fn lands_up(
         &surfaces,
         rules.step_height,
     )
-}
-
-fn flat(a: Vec3, b: Vec3) -> f64 {
-    Vec2::new(a.x - b.x, a.z - b.z).length()
 }
 
 impl Steer {

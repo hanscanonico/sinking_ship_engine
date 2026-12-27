@@ -4,7 +4,6 @@ use drawing::charge_look;
 use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
 use drawing::figure_moves;
-use drawing::pose_parts;
 use sim::player_state::{PlayerAction, PlayerBody, PlayerState};
 use sim::ship_pose::ShipPose;
 use sim::transform3d::Transform3D;
@@ -383,7 +382,7 @@ fn pose() -> ShipPose {
 
 #[test]
 fn a_hull_that_never_breaks_is_whole() {
-    assert!(pose_parts::whole(&pose()));
+    assert!(pose().is_whole());
 }
 
 #[test]
@@ -394,7 +393,7 @@ fn a_hull_that_will_break_is_whole_until_it_parts() {
         std::sync::Arc::new(pose()),
         std::sync::Arc::new(pose()),
     ];
-    assert!(pose_parts::whole(&whole), "before she parts");
+    assert!(whole.is_whole(), "before she parts");
     whole.standing = vec![1, 2];
-    assert!(!pose_parts::whole(&whole), "once she has");
+    assert!(!whole.is_whole(), "once she has");
 }

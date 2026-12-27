@@ -4,6 +4,7 @@ use crate::straps::Clothes;
 use crate::trimmings::smooth;
 use crate::worn_over::{at, between, cloth, mixed, Borne};
 use drawing::figure_look::FAR;
+use drawing::maths::root;
 use drawing::maths::smoothstep;
 use glam::{Vec2, Vec3};
 use shoal_asset::figure::{Figure, FigurePart};
@@ -126,13 +127,6 @@ fn pieces(part: &FigurePart) -> Pieces {
         place.push(*places.entry(key).or_insert(next));
     }
     let mut of: Vec<usize> = (0..places.len()).collect();
-    fn root(of: &mut [usize], mut at: usize) -> usize {
-        while of[at] != at {
-            of[at] = of[of[at]];
-            at = of[at];
-        }
-        at
-    }
     for t in part.indices.as_chunks::<3>().0 {
         let [a, b, c] = t.map(|i| root(&mut of, place[i as usize]));
         let least = a.min(b).min(c);

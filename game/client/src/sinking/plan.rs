@@ -335,8 +335,8 @@ pub fn read_bergs(models: &Path) -> Option<Bergs> {
             let n = turn
                 .transform_vector3(glam::Vec3::from(v.normal))
                 .normalize_or(glam::Vec3::Y);
-            points.push(sim::Vec3::new(p.x as f64, p.y as f64, p.z as f64));
-            normals.push(sim::Vec3::new(n.x as f64, n.y as f64, n.z as f64));
+            points.push(drawing::axes::to_sim(p));
+            normals.push(drawing::axes::to_sim(n));
         }
     }
     let bergs: Bergs = corners

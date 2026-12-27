@@ -16,6 +16,7 @@ use crate::prop_stands::PropStands;
 use crate::prop_state::PropBody;
 use crate::prop_state::PropState;
 use crate::room_burst::RoomBurst;
+use crate::shared::same_or_none;
 use crate::shared::Shared;
 use crate::ship_layout::ShipLayout;
 use crate::ship_pose::ShipPose;
@@ -408,7 +409,7 @@ impl Hazards {
         let here = pose.of_piece(self.piece);
         let slope = here.slope_deg();
         let all_hold = slope <= self.least_grip;
-        if !CellMap::same_or_none(&here.cells, &self.looked_in) {
+        if !same_or_none(&here.cells, &self.looked_in) {
             self.looked_in = here.cells.clone();
             for cell in self.rest_cells.iter_mut() {
                 *cell = Self::UNKNOWN_CELL;
@@ -1696,29 +1697,13 @@ impl Hazards {
                 continue;
             }
 
-            let at = Self::lower_bound(visit, index);
+            let at = SimMath::lower_bound(visit, &index);
             if at < visit.len() && visit[at] == index {
                 continue;
             }
 
             visit.insert(at, index);
         }
-    }
-
-    /// Godot's bsearch, step for step, whatever order the list is in.
-    fn lower_bound(values: &[i32], value: i32) -> usize {
-        let mut low = 0;
-        let mut high = values.len();
-        while low < high {
-            let middle = (low + high) / 2;
-            if values[middle] < value {
-                low = middle + 1;
-            } else {
-                high = middle;
-            }
-        }
-
-        low
     }
 
     /// `normal` from crate to body; a hit credits whoever shoved the crate within credit_window.

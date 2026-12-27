@@ -1,5 +1,6 @@
 //! Points still in her: cells found once per CellMap, world heights at once per pose.
 
+use crate::shared::same_or_none;
 use crate::ship_pose::ShipPose;
 use crate::sinking::cell_map::CellMap;
 use crate::vec3::Vec3;
@@ -167,7 +168,7 @@ impl StillPoints {
         self.world_set = false;
         self.floors_set = false;
         self.heights_set = false;
-        if !CellMap::same_or_none(&pose.cells, &self.map) {
+        if !same_or_none(&pose.cells, &self.map) {
             self.map = pose.cells.clone();
             self.located = false;
             self.chained = false;

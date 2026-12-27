@@ -155,8 +155,8 @@ impl<'a> Fitter<'a> {
                 ways.push(Way {
                     side,
                     door: !more,
-                    lane: span(a, b),
-                    facing: span(a, short),
+                    lane: Rect2::between(a, b),
+                    facing: Rect2::between(a, short),
                     threshold: room_walls::on_side(room, side, middle, CELL * 0.5),
                 });
                 seeds.push(room_walls::on_side(room, side, middle, OPENING_IN));
@@ -965,12 +965,7 @@ pub(super) fn near_of(piece: Rect2, lane: Rect2, deep: f64) -> Rect2 {
         lane.end().x.min(reach.end().x),
         lane.end().y.min(reach.end().y),
     );
-    span(from, to)
-}
-
-pub(super) fn span(a: Vec2, b: Vec2) -> Rect2 {
-    Rect2::new(Vec2::new(a.x.min(b.x), a.y.min(b.y)), Vec2::ZERO)
-        .expand(Vec2::new(a.x.max(b.x), a.y.max(b.y)))
+    Rect2::between(from, to)
 }
 
 /// Whether her floor at its height lies under all of an area.

@@ -462,7 +462,7 @@ fn one() -> f32 {
 
 pub fn eased(share: f64) -> f32 {
     let share = share.clamp(0.0, 1.0) as f32;
-    share * share * (3.0 - 2.0 * share)
+    drawing::maths::ease(share)
 }
 
 /// How far in is what began `since` seconds ago; over none, all of it on the frame it begins.

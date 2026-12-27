@@ -1,5 +1,6 @@
 //! A swimmer's frost and dark over the screen (Unity's SwimVeil), made once per step.
 
+use drawing::maths::ease;
 use shell::match_hud;
 use shoal_ui::ImageId;
 
@@ -126,7 +127,7 @@ fn pane_at(u: f32, v: f32) -> Pane {
 fn frost_at(pane: &Pane, cold: f32) -> [f32; 4] {
     let front = (REACH + WANDER * pane.ahead) * cold - pane.edge;
     let thick = (front / (FEATHER * (0.35 + 0.65 * cold))).clamp(0.0, 1.0);
-    let thick = thick * thick * (3.0 - 2.0 * thick);
+    let thick = ease(thick);
     let mix = |a: f32, b: f32, t: f32| a + (b - a) * t;
     let white = (pane.crystals * (0.5 + 0.5 * thick) + 0.12 * pane.facet).clamp(0.0, 1.0);
     [
@@ -178,7 +179,6 @@ fn chance(i: i32, j: i32, seed: i32) -> f32 {
 
 /// 0…1, smooth from cell to cell.
 fn noise(x: f32, y: f32, seed: i32) -> f32 {
-    let ease = |t: f32| t * t * (3.0 - 2.0 * t);
     let (i, j) = (x.floor() as i32, y.floor() as i32);
     let (u, v) = (ease(x - x.floor()), ease(y - y.floor()));
     let mix = |a: f32, b: f32, t: f32| a + (b - a) * t;

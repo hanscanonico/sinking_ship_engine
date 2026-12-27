@@ -261,7 +261,7 @@ impl MatchSim {
             .map(|crate_| made.iter().any(|anew| anew.prop == crate_.prop))
             .collect();
         let pose_now = self.pose();
-        if kept.is_empty() || !self.whole || !Self::is_whole(&pose_now) {
+        if kept.is_empty() || !self.whole || !pose_now.is_whole() {
             self.honour(&pose_now);
             return;
         }
@@ -478,17 +478,13 @@ impl MatchSim {
     }
 
     fn honour(&mut self, pose_now: &Arc<ShipPose>) {
-        self.whole = Self::is_whole(pose_now);
+        self.whole = pose_now.is_whole();
         for &piece in &pose_now.standing {
             let broken = self.state.broken_railings();
             self.pieces
                 .borrow_mut()
                 .honour(piece, pose_now, &broken, &self.state.props, false);
         }
-    }
-
-    fn is_whole(pose: &ShipPose) -> bool {
-        pose.standing.len() == 1 && pose.standing[0] == 0
     }
 
     fn stand_on(&mut self, piece: i32) {

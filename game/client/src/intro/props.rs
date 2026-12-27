@@ -553,7 +553,7 @@ fn worked(turns: &[(f32, [f32; 3])], seconds: f32) -> Vec3 {
     let ((start, was), (end, is)) = (at(next - 1), at(next));
     let long = (end - start).max(1e-3);
     let share = (seconds - start) / long;
-    let (left, eased) = (1.0 - share, share * share * (3.0 - 2.0 * share));
+    let (left, eased) = (1.0 - share, drawing::maths::ease(share));
     let bent = through(next - 1) * share * left * left - through(next) * share * share * left;
     was + (is - was) * eased + bent * long
 }

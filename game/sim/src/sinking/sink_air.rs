@@ -6,6 +6,7 @@ use crate::sinking::flood_state::FloodState;
 use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::sink_failures::SinkFailures;
 use crate::sinking::sink_openings::SinkOpenings;
+use crate::sinking::sink_stepper::other_side;
 use crate::sinking::tilted_box::TiltedBox;
 
 /// Free while an opening leads to the sky, else a pocket squeezed by Boyle's law, leaking slowly.
@@ -284,11 +285,7 @@ impl SinkAir {
 
     /// The cell, or OUTSIDE, on an opening's other side from `cell`.
     fn across(&self, index: usize, cell: i32) -> i32 {
-        if self.first[index] == cell {
-            self.second[index]
-        } else {
-            self.first[index]
-        }
+        other_side(&self.first, &self.second, index, cell)
     }
 
     /// The pocket's cells and those an opening joins to them: no other flow moves with its push.

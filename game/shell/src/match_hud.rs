@@ -218,11 +218,6 @@ pub fn breath_left(out: bool, breath: f64, breath_meter: f64) -> f32 {
     }
 }
 
-/// Only her first piece standing (PoseParts.Whole).
-pub fn whole(pose: &ShipPose) -> bool {
-    pose.standing.len() == 1 && pose.standing[0] == 0
-}
-
 /// A room straining now would throw this seat from where it stands (ADR 0311).
 pub fn before_a_burst(
     sim: &MatchSim,
@@ -432,7 +427,7 @@ impl MatchHud {
         let seat_id = field(seat, "seat").as_i32();
         // The whole ship's Surfaces answer it: asked only while she is whole and the seat aboard.
         let decks = MatchState::up_of(snapshot, seat) == Up::Deck as i32;
-        let crosshair_lit = whole(pose)
+        let crosshair_lit = pose.is_whole()
             && decks
             && ShoveResolver::would_hit(snapshot, seat_id, rules, &sim.surfaces.borrow());
         let above = own.world_height(feet);

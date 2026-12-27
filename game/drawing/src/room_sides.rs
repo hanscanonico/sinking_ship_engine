@@ -140,39 +140,47 @@ impl Side {
         height: f64,
         least: f64,
     ) -> Vec<(f64, f64)> {
-        let mut runs = Vec::new();
-        let mut start = f64::NAN;
-        let count = (((to - from) / STEP).ceil() as i32).max(1);
         let top = self.floor + height;
-        for index in 0..=count {
-            let along = from + (to - from) * index as f64 / count as f64;
+        clear_runs((from, to), STEP, least, |along, _| {
             let at = self.at(along, 0.0, 0.0);
             let near = Rect2::new(Vec2::new(at.x, at.z), Vec2::ZERO).grow(STAIR_REACH);
-            let clear = !layout.ramps.iter().any(|ramp| {
+            !layout.ramps.iter().any(|ramp| {
                 if !ramp.area.intersects(near, false) {
                     return false;
                 }
                 let low = ramp.start_height.min(ramp.end_height);
                 let high = ramp.start_height.max(ramp.end_height);
                 low < top && high > top - HEADROOM
-            });
-            if clear && start.is_nan() {
-                start = along;
-            }
-            if (!clear || index == count) && !start.is_nan() {
-                let end = if clear {
-                    along
-                } else {
-                    from + (to - from) * (index - 1) as f64 / count as f64
-                };
-                if end - start >= least {
-                    runs.push((start, end));
-                }
-                start = f64::NAN;
-            }
-        }
-        runs
+            })
+        })
     }
+}
+
+/// The stretches `least` long or more that are `clear`, asked at metres and share of the way.
+pub(crate) fn clear_runs(
+    (from, to): (f64, f64),
+    step: f64,
+    least: f64,
+    clear: impl Fn(f64, f64) -> bool,
+) -> Vec<(f64, f64)> {
+    let mut runs = Vec::new();
+    let mut start = f64::NAN;
+    let count = (((to - from) / step).ceil() as i32).max(1);
+    let at = |index: i32| from + (to - from) * index as f64 / count as f64;
+    for index in 0..=count {
+        let clear = clear(at(index), index as f64 / count as f64);
+        if clear && start.is_nan() {
+            start = at(index);
+        }
+        if (!clear || index == count) && !start.is_nan() {
+            let end = if clear { at(index) } else { at(index - 1) };
+            if end - start >= least {
+                runs.push((start, end));
+            }
+            start = f64::NAN;
+        }
+    }
+    runs
 }
 
 /// Rooms told apart by name, area and floor: a neighbourhood's layout holds copies here.

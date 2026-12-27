@@ -187,19 +187,9 @@ impl ShipMotion {
             let outline = count[section] as usize;
             let mut start = 0;
             while start < outline {
-                let mut z_low = f64::INFINITY;
-                let mut z_high = f64::NEG_INFINITY;
-                let mut y_low = f64::INFINITY;
-                let mut y_high = f64::NEG_INFINITY;
                 let end = (start + stretch).min(outline);
-                for index in start..end {
-                    let z = points[from + (index * 2)];
-                    let y = points[from + (index * 2) + 1];
-                    z_low = SimMath::min(z_low, z);
-                    z_high = SimMath::max(z_high, z);
-                    y_low = SimMath::min(y_low, y);
-                    y_high = SimMath::max(y_high, y);
-                }
+                let [z_low, z_high, y_low, y_high] =
+                    bounds(&points[from + (start * 2)..from + (end * 2)]);
 
                 outline_boxes[section * 4] = SimMath::min(outline_boxes[section * 4], z_low);
                 outline_boxes[(section * 4) + 1] =
@@ -225,19 +215,9 @@ impl ShipMotion {
             let corners = corner_count[section] as usize;
             let mut start = 0;
             while start < corners {
-                let mut z_low = f64::INFINITY;
-                let mut z_high = f64::NEG_INFINITY;
-                let mut y_low = f64::INFINITY;
-                let mut y_high = f64::NEG_INFINITY;
                 let end = (start + corner_run).min(corners);
-                for index in start..end {
-                    let z = all_corners[from + (index * 2)];
-                    let y = all_corners[from + (index * 2) + 1];
-                    z_low = SimMath::min(z_low, z);
-                    z_high = SimMath::max(z_high, z);
-                    y_low = SimMath::min(y_low, y);
-                    y_high = SimMath::max(y_high, y);
-                }
+                let [z_low, z_high, y_low, y_high] =
+                    bounds(&all_corners[from + (start * 2)..from + (end * 2)]);
 
                 corner_runs.push(z_low);
                 corner_runs.push(z_high);
@@ -708,20 +688,7 @@ impl ShipMotion {
 
             // Trust the box only below an earlier section's height: its corners then agree.
             let bx = section * 4;
-            let box_under = (uz * (if uz >= 0.0 { boxes[bx] } else { boxes[bx + 1] }))
-                + (uy
-                    * (if uy >= 0.0 {
-                        boxes[bx + 2]
-                    } else {
-                        boxes[bx + 3]
-                    }));
-            let box_over = (uz * (if uz >= 0.0 { boxes[bx + 1] } else { boxes[bx] }))
-                + (uy
-                    * (if uy >= 0.0 {
-                        boxes[bx + 3]
-                    } else {
-                        boxes[bx + 2]
-                    }));
+            let [box_under, box_over] = extremes(&boxes[bx..bx + 4], uz, uy);
             let wholly;
             if box_over - level < highest && (box_under > level || box_over <= level) {
                 by_section[section] = 0.0;
@@ -801,17 +768,9 @@ impl ShipMotion {
                 if index == ends {
                     // A stretch begins: wholly over (1), under (-1) or across (0), by its box.
                     ends = (index + stretch_size).min(count);
-                    let z_low = stretches[stretch];
-                    let z_high = stretches[stretch + 1];
-                    let y_low = stretches[stretch + 2];
-                    let y_high = stretches[stretch + 3];
+                    let [lowest, topmost] = extremes(&stretches[stretch..stretch + 4], uz, uy);
+                    let (under, over) = (lowest - level, topmost - level);
                     stretch += 4;
-                    let under = (uz * (if uz >= 0.0 { z_low } else { z_high }))
-                        + (uy * (if uy >= 0.0 { y_low } else { y_high }))
-                        - level;
-                    let over = (uz * (if uz >= 0.0 { z_high } else { z_low }))
-                        + (uy * (if uy >= 0.0 { y_high } else { y_low }))
-                        - level;
                     lies = if under > 0.0 {
                         1
                     } else if over <= 0.0 {
@@ -954,6 +913,43 @@ impl ShipMotion {
     }
 }
 
+/// Least and greatest z, then y, of points laid (z, y).
+fn bounds(points: &[f64]) -> [f64; 4] {
+    let mut most = [
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    for at in points.as_chunks::<2>().0 {
+        for way in 0..2 {
+            most[way * 2] = SimMath::min(most[way * 2], at[way]);
+            most[way * 2 + 1] = SimMath::max(most[way * 2 + 1], at[way]);
+        }
+    }
+    most
+}
+
+/// How low and how high `bounds` reach along (uz, uy).
+#[inline]
+fn extremes(bounds: &[f64], uz: f64, uy: f64) -> [f64; 2] {
+    let [z_low, z_high, y_low, y_high] = [bounds[0], bounds[1], bounds[2], bounds[3]];
+    let (z_under, z_over) = if uz >= 0.0 {
+        (z_low, z_high)
+    } else {
+        (z_high, z_low)
+    };
+    let (y_under, y_over) = if uy >= 0.0 {
+        (y_low, y_high)
+    } else {
+        (y_high, y_low)
+    };
+    [
+        (uz * z_under) + (uy * y_under),
+        (uz * z_over) + (uy * y_over),
+    ]
+}
+
 /// One corner run wholly over the line and another wholly under: the line cuts the section.
 fn across_line(
     runs: &[f64],
@@ -969,20 +965,7 @@ fn across_line(
     let mut over = false;
     let mut under = false;
     while run < end {
-        let lowest = (uz * (if uz >= 0.0 { runs[run] } else { runs[run + 1] }))
-            + (uy
-                * (if uy >= 0.0 {
-                    runs[run + 2]
-                } else {
-                    runs[run + 3]
-                }));
-        let topmost = (uz * (if uz >= 0.0 { runs[run + 1] } else { runs[run] }))
-            + (uy
-                * (if uy >= 0.0 {
-                    runs[run + 3]
-                } else {
-                    runs[run + 2]
-                }));
+        let [lowest, topmost] = extremes(&runs[run..run + 4], uz, uy);
         over = over || lowest > level;
         under = under || topmost <= level;
         if over && under {

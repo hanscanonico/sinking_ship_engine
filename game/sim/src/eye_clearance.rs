@@ -179,19 +179,14 @@ fn as_laid(_: usize, top: f64) -> f64 {
     top
 }
 
-fn holds(area: Rect2, x: f64, z: f64) -> bool {
-    let end = area.end();
-    x >= area.position.x && x <= end.x && z >= area.position.y && z <= end.y
-}
-
 fn over(layout: &ShipLayout, solid: Solid, x: f64, z: f64, grow: f64) -> bool {
     match solid {
-        Solid::Platform(i) => holds(layout.platforms[i].area.grow(grow), x, z),
-        Solid::Ramp(i) => holds(layout.ramps[i].area.grow(grow), x, z),
+        Solid::Platform(i) => layout.platforms[i].area.grow(grow).covers(x, z),
+        Solid::Ramp(i) => layout.ramps[i].area.grow(grow).covers(x, z),
         Solid::Blocker(i) => {
             let blocker = standing(layout, i);
             match blocker.shape {
-                BlockerShape::Box => holds(blocker.area.grow(grow), x, z),
+                BlockerShape::Box => blocker.area.grow(grow).covers(x, z),
                 BlockerShape::Cylinder => {
                     Vec2::new(x, z).distance_to(blocker.centre) <= blocker.radius + grow
                 }
@@ -263,7 +258,7 @@ fn span(
 /// Smoothstep.
 fn eased(t: f64) -> f64 {
     let t = SimMath::clamp(t, 0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
+    SimMath::ease(t)
 }
 
 /// A layout's solids (hers, a piece's or a frame's: Faces) on a grid, so a question looks near.

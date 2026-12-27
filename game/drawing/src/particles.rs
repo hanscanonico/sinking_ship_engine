@@ -47,7 +47,7 @@ impl Curve {
                 let eased = if self.straight {
                     share
                 } else {
-                    share * share * (3.0 - (2.0 * share))
+                    crate::maths::ease(share)
                 };
                 return a + ((b - a) * eased);
             }

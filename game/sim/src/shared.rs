@@ -70,6 +70,15 @@ impl<F: ?Sized> fmt::Debug for Hook<F> {
     }
 }
 
+/// Whether they are one, or neither is there.
+pub fn same_or_none<T>(a: &Option<Arc<T>>, b: &Option<Arc<T>>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        (None, None) => true,
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Shared;

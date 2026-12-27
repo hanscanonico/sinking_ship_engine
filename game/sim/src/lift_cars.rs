@@ -84,14 +84,7 @@ impl LiftCars {
     pub fn roof_over(&self, point: Vec3) -> f64 {
         self.cars
             .iter()
-            .find(|car| {
-                let end = car.area.end();
-                point.x >= car.area.position.x
-                    && point.x <= end.x
-                    && point.z >= car.area.position.y
-                    && point.z <= end.y
-                    && point.y < car.floor + Self::HEADROOM
-            })
+            .find(|car| car.area.covers(point.x, point.z) && point.y < car.floor + Self::HEADROOM)
             .map_or(f64::INFINITY, |car| car.floor + Self::HEADROOM)
     }
 

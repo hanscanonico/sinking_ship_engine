@@ -69,7 +69,7 @@ pub fn closing(finger: usize, curl: f32) -> [f32; 3] {
         std::array::from_fn(|joint| {
             let lead = CLOSING_LEAD[joint];
             let own = ((share - lead) / (1.0 - lead)).clamp(0.0, 1.0);
-            let eased = own * own * (3.0 - 2.0 * own);
+            let eased = crate::maths::ease(own);
             OPEN_JOINTS[joint] + (fist[joint] - OPEN_JOINTS[joint]) * eased
         })
     }

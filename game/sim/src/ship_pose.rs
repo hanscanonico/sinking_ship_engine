@@ -64,6 +64,11 @@ pub struct ShipPose {
 }
 
 impl ShipPose {
+    /// Not parted yet: a hull that will be has its pieces' poses all match.
+    pub fn is_whole(&self) -> bool {
+        self.standing.len() == 1 && self.standing[0] == 0
+    }
+
     /// The one about to come, or else the one on; 0 for none.
     pub fn lurch_felt(&self) -> f64 {
         if self.lurch_soon != 0.0 {

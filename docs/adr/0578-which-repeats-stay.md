@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-27), amended 2026-12-27
 
-Summary: repeated code is joined where it is one rule written twice, the sim included (its goldens and the soak's digests hold it), and left where only its shape is shared; every repeat of three lines or more in Rust and four in WGSL that holds more than arguments and data was read, joined or of a kind named here with why it stays; shorter ones are joined when met, not hunted; the sim's long functions stay as the reference has them
+Summary: repeated code is joined where it is one rule written twice, the sim included (its goldens and the soak's digests hold it), and left where only its shape is shared; every repeat of three lines or more in Rust and four in WGSL that holds more than arguments and data was read, joined or of a kind named here with why it stays, and so was every function and stretch of four lines or more of one shape whatever its names; shorter ones are joined when met, not hunted; the sim's long functions stay as the reference has them
 
 ## Context
 
@@ -79,3 +79,26 @@ What stays:
 - `Placed` fields, the snapshot's seats asked for, `text` and `json` (a line feed is written otherwise): under a line of rule each.
 - A copy may lack a condition the other has. A house's windows and ports do not keep off its ends as its doors do: joined with them,
   the Titanic lost 32 windows, and the drawn goldens said so.
+
+## Amendment (2026-12-27): one shape, whatever the names
+
+Every scan above compared words, so a rule written again in other words hid from all of them. Read by shape alone (each name replaced by
+its place in the order they come in), 10,039 functions fell into 115 groups and the bodies of functions into 98 stretches of five
+lines. Some forty were one rule: the bots' open set, a binary heap written twice; a smoothstep's curve, 25 times (`ease`); whether a plan
+covers a point, its edges with it, eight times (`Rect2::covers`); union-find, four times; the sim's vectors as the drawing's, a dozen; a
+whole hull, three; the player's keys and the pad's buttons, given and exchanged alike. They are joined.
+
+The strict lints (`pedantic`, `nursery`) were read for faults: three of the joins above came of them and the rest is taste. No
+public item is named only where it stands, and no crate depends on one it should not.
+
+What stays of one shape:
+
+- Numbers read as kinds (`from_i32`), lists of kinds (`matches!`), events and fittings made field by field, getters, `min` beside `max`,
+  a trait written for two types, and readers told apart by the type they give.
+- Two things alike today for reasons of their own: `is_seat` and `over_legs`, a vent's openings and a flood's, the plates of two menus.
+- `ship_motion`'s shoelace, the inmost loop of her flooding, and `cell_map`'s bounds, asked for every point: each in place.
+- The sRGB curve in `shoal_mesh` and in `shoal_ui`, which do not know each other.
+
+A small function moved to a module of its own is no longer inlined in the `play` profile. With the heap and `covers` so moved, the
+slowest hundredth of the Titanic's ticks took 3.34 ms and not 3.15 (five runs each in turn); marked `#[inline]` they took 3.18, within what
+two runs of one build differ by. Time a join in the bots' search or in what the sim asks at every step.

@@ -5,6 +5,7 @@ use super::water::SinkingWater;
 use super::{Played, Step};
 use crate::match_loop::Seen;
 use crate::view;
+use drawing::axes;
 use drawing::deck_debris::DeckDebris;
 use drawing::deck_wreck::{self, DeckWreck};
 use drawing::flotsam::{self, Flot, Flotsam};
@@ -306,7 +307,7 @@ impl SinkingScene {
             return false;
         };
         let feet = |seen: &Seen, piece: i32, feet: sim::Vec3| {
-            piece_matrix(seen, seen, piece, 0.0).transform_point3(glam_of(feet))
+            piece_matrix(seen, seen, piece, 0.0).transform_point3(axes::point(feet))
         };
         let at = feet(then, was.piece, was.feet).lerp(feet(now, is.piece, is.feet), alpha as f32);
         at.y > (self.flotsam.swell()).height(glam::Vec2::new(at.x, at.z), self.sea_time)
@@ -613,7 +614,7 @@ impl SinkingScene {
         let in_ship = to_ship.transform_point3(eye.at);
         let ahead = to_ship.transform_vector3(eye.looking);
         let looking = level_way(ahead).unwrap_or(sim::vec2::Vec2::new(1.0, 0.0));
-        let point = to_sim(in_ship);
+        let point = axes::to_sim(in_ship);
         let out_on_deck = eye.seat.is_some()
             && !drawing::cover::covered(
                 self.cells.get(piece as usize).and_then(Option::as_ref),
@@ -660,10 +661,10 @@ impl SinkingScene {
             }
             What::Flotsam { wreck } => {
                 // A piece from under the sea starts from the sea.
-                let mut from = ship.transform_point3(glam_of(cue.position));
+                let mut from = ship.transform_point3(axes::point(cue.position));
                 from.y = from.y.max(0.0);
-                let to = ship.transform_point3(glam_of(cue.end));
-                let away = ship.transform_vector3(glam_of(cue.toward));
+                let to = ship.transform_point3(axes::point(cue.end));
+                let away = ship.transform_vector3(axes::point(cue.toward));
                 self.flotsam
                     .throw(wreck, from, to, glam::Vec2::new(away.x, away.z));
             }
@@ -699,12 +700,12 @@ impl SinkingScene {
         };
         debris.fallen(collapsed.iter());
         let to_ship = ship.inverse();
-        let eye_in = to_sim(to_ship.transform_point3(eye.at));
+        let eye_in = axes::to_sim(to_ship.transform_point3(eye.at));
         let ahead = to_ship.transform_vector3(eye.looking);
         let looking = level_way(ahead).unwrap_or(seen.looking);
         match cue.what {
             What::Planks => {
-                let from = ship.transform_point3(glam_of(cue.position));
+                let from = ship.transform_point3(axes::point(cue.position));
                 let near = from.distance(eye.at) < RAIN_SEEN;
                 debris.rain(cue.position, cue.radius, near.then_some(eye_in), looking);
                 // Its grit blows on past an eye out on deck near it (FxAroundEye.drift).
@@ -862,11 +863,11 @@ impl SinkingScene {
                 frame.fires.push(FireShown {
                     fire: index,
                     level,
-                    mouth: ship.transform_point3(glam_of(fire.mouth)),
+                    mouth: ship.transform_point3(axes::point(fire.mouth)),
                     out: ship
-                        .transform_vector3(glam_of(fire.out))
+                        .transform_vector3(axes::point(fire.out))
                         .normalize_or_zero(),
-                    wash: ship.transform_point3(glam_of(furnace_fires::washes(fire))),
+                    wash: ship.transform_point3(axes::point(furnace_fires::washes(fire))),
                     front: Some((ship * fire.front, fire.part)),
                 });
             }
@@ -979,14 +980,6 @@ fn on_deck(layout: &sim::ship_layout::ShipLayout, point: sim::Vec3) -> bool {
     })
 }
 
-fn glam_of(v: sim::Vec3) -> Vec3 {
-    Vec3::new(v.x as f32, v.y as f32, v.z as f32)
-}
-
-fn to_sim(v: Vec3) -> sim::Vec3 {
-    sim::Vec3::new(v.x as f64, v.y as f64, v.z as f64)
-}
-
 /// Leaning and shuddering, then over, faster as it goes, to `rest` degrees about its rim.
 pub fn funnel_turned(fall: &FunnelFall, tick: f64, rest: f64, foot: f64) -> Mat4 {
     let seconds = (tick - fall.warned_at as f64) * Ticks::SECONDS_PER_TICK;
@@ -1034,6 +1027,6 @@ pub fn transform_of(m: Mat4) -> Transform3D {
     };
     Transform3D::new(
         Basis::new(row(0), row(1), row(2)),
-        sim::Vec3::new(at.x as f64, at.y as f64, at.z as f64),
+        drawing::axes::to_sim(at),
     )
 }

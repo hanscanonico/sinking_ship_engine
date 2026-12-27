@@ -800,8 +800,7 @@ impl DeckDebris {
 /// From its tumble to flat on its heading over LIE_DOWN, smoothstepped.
 fn lain(bit: &Bit) -> Quat {
     let share = (bit.lying / LIE_DOWN).clamp(0.0, 1.0) as f32;
-    bit.tilted
-        .slerp(bit.flat, share * share * (3.0 - 2.0 * share))
+    bit.tilted.slerp(bit.flat, crate::maths::ease(share))
 }
 
 /// Unity's `Quaternion.AngleAxis`, in degrees.

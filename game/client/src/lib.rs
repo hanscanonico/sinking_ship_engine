@@ -79,6 +79,7 @@ mod wet_eye;
 mod worn_over;
 #[cfg(any(test, feature = "dev"))]
 mod worst_poses;
+mod written_off;
 
 pub use audio::Recorded;
 pub use intro::heard::film_heard;

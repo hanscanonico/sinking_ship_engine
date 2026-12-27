@@ -3,6 +3,7 @@
 use crate::axes;
 use crate::door_leaf::Leaf;
 use crate::fittings::{facing, stand_scaled, way, Coats, Fittings, Kit};
+use crate::house_dressing::crosses;
 use crate::machinery;
 use crate::maths::fnv1a;
 use crate::paint::Finish;
@@ -1617,11 +1618,6 @@ fn rotate(way: GVec3, turn: f32) -> GVec3 {
 
 fn jitter(seed: u32, most: f32) -> f32 {
     ((seed % 2001) as f32 / 1000.0 - 1.0) * most
-}
-
-fn crosses(area: Rect2, a: Vec2, b: Vec2) -> bool {
-    let steps = ((a.distance_to(b) / 0.1).ceil() as usize).max(1);
-    (0..=steps).any(|step| area.has_point(a.lerp(b, step as f64 / steps as f64)))
 }
 
 fn off_line(a: Vec2, b: Vec2, at: Vec2) -> f64 {

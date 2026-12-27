@@ -399,20 +399,30 @@ pub fn load_all(glbs: &[PathBuf], cache_dir: &Path) -> Result<AssetLibrary, Asse
     })
 }
 
+fn or_baked<T>(
+    load: impl Fn() -> Result<T, AssetError>,
+    bake: impl FnOnce() -> Result<BakeReport, AssetError>,
+) -> Result<(T, Option<BakeReport>), AssetError> {
+    match load() {
+        Ok(lib) => Ok((lib, None)),
+        Err(AssetError::Stale(_) | AssetError::Corrupt(_)) => {
+            let report = bake()?;
+            Ok((load()?, Some(report)))
+        }
+        Err(e) => Err(e),
+    }
+}
+
 /// [`load_all`], baking first whatever is missing, stale or damaged.
 pub fn load_or_bake(
     glbs: &[PathBuf],
     cache_dir: &Path,
     options: BakeOptions,
 ) -> Result<(AssetLibrary, Option<BakeReport>), AssetError> {
-    match load_all(glbs, cache_dir) {
-        Ok(lib) => Ok((lib, None)),
-        Err(AssetError::Stale(_) | AssetError::Corrupt(_)) => {
-            let report = bake_all(glbs, cache_dir, options)?;
-            Ok((load_all(glbs, cache_dir)?, Some(report)))
-        }
-        Err(e) => Err(e),
-    }
+    or_baked(
+        || load_all(glbs, cache_dir),
+        || bake_all(glbs, cache_dir, options),
+    )
 }
 
 /// Keyed as a glTF's texture of the same file and role, so a model pointing at it shares it.
@@ -584,14 +594,10 @@ pub fn load_or_bake_figures(
     cache_dir: &Path,
     options: BakeOptions,
 ) -> Result<(FigureLibrary, Option<BakeReport>), AssetError> {
-    match load_figures(glbs, cache_dir) {
-        Ok(lib) => Ok((lib, None)),
-        Err(AssetError::Stale(_) | AssetError::Corrupt(_)) => {
-            let report = bake_all(glbs, cache_dir, options)?;
-            Ok((load_figures(glbs, cache_dir)?, Some(report)))
-        }
-        Err(e) => Err(e),
-    }
+    or_baked(
+        || load_figures(glbs, cache_dir),
+        || bake_all(glbs, cache_dir, options),
+    )
 }
 
 #[derive(Clone, Debug)]

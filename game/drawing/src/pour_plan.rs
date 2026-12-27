@@ -615,10 +615,10 @@ pub fn room_of(structure: &ShipStructure, cell: i32, span: Aabb) -> Aabb {
 /// `THINNEST`…1, from the flow per width; from the fall where the pose has no flow (below 0).
 pub fn strength(drop: f64, flow: f64, width: f64) -> f64 {
     if flow < 0.0 {
-        return clamp(drop / FLOOD, THINNEST, 1.0);
+        return SimMath::clamp(drop / FLOOD, THINNEST, 1.0);
     }
 
-    clamp(flow / (width.max(0.1) * FLOW_FULL), THINNEST, 1.0)
+    SimMath::clamp(flow / (width.max(0.1) * FLOW_FULL), THINNEST, 1.0)
 }
 
 pub fn width_of(opening: &ShipOpening) -> f64 {
@@ -671,15 +671,5 @@ fn unit(axis: usize) -> Vec3 {
         0 => Vec3::new(1.0, 0.0, 0.0),
         1 => Vec3::UP,
         _ => Vec3::new(0.0, 0.0, 1.0),
-    }
-}
-
-fn clamp(value: f64, low: f64, high: f64) -> f64 {
-    if value < low {
-        low
-    } else if value > high {
-        high
-    } else {
-        value
     }
 }

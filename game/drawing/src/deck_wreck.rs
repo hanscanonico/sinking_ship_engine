@@ -109,7 +109,7 @@ impl DeckWreck {
 
     pub fn apart(fallen: f64) -> f64 {
         let share = SimMath::clamp((fallen - BREAK_AT) / (1.0 - BREAK_AT), 0.0, 1.0);
-        share * share * (3.0 - (2.0 * share))
+        SimMath::ease(share)
     }
 
     pub fn draw_rim(&self, mesh: &mut MeshBuilder) {

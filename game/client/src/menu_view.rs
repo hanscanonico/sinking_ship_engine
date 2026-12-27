@@ -8,8 +8,8 @@ use sim::ship_layout::ShipLayout;
 /// `fov_y` in radians.
 pub fn camera(layout: &ShipLayout, ship: Mat4, seconds: f32, fov_y: f32, aspect: f32) -> Camera {
     let (middle, length) = main_menu::frame(layout);
-    let at = ship.transform_point3(Vec3::new(middle.x as f32, middle.y as f32, middle.z as f32));
-    let middle = sim::Vec3::new(at.x as f64, at.y as f64, at.z as f64);
+    let at = ship.transform_point3(drawing::axes::point(middle));
+    let middle = drawing::axes::to_sim(at);
     let eye = main_menu::eye_over(middle, length, seconds, fov_y.to_degrees(), aspect);
     let (yaw, pitch) = (eye.yaw, eye.pitch);
     let look = Vec3::new(

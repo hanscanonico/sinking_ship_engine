@@ -52,6 +52,12 @@ pub struct ShipPower {
 }
 
 impl ShipPower {
+    /// Up her attitude's own up; None for a cell without one.
+    fn lamp_height(&self, up: &[f64], cell: usize) -> Option<f64> {
+        let lamp = &self.lamps[cell * 3..cell * 3 + 3];
+        (!lamp[0].is_nan()).then(|| (up[0] * lamp[0]) + (up[1] * lamp[1]) + (up[2] * lamp[2]))
+    }
+
     pub const GAP_COUNT: i32 = 5;
 
     /// On only with the failures stage.
@@ -194,15 +200,10 @@ impl ShipPower {
         let mut found = vec![0.0; state.shorted.len()];
         let up = Attitude::up(&state.rotation);
         for (cell, gap) in found.iter_mut().enumerate() {
-            let lamp = cell * 3;
-            if self.lamps[lamp].is_nan() {
+            let Some(height) = self.lamp_height(&up, cell) else {
                 *gap = f64::INFINITY;
                 continue;
-            }
-
-            let height = (up[0] * self.lamps[lamp])
-                + (up[1] * self.lamps[lamp + 1])
-                + (up[2] * self.lamps[lamp + 2]);
+            };
             *gap = height - state.heads[cell];
         }
 
@@ -264,15 +265,10 @@ impl ShipPower {
 
         let up = Attitude::up(&state.rotation);
         for cell in 0..cells {
-            let lamp = cell * 3;
-            if self.lamps[lamp].is_nan() {
+            let Some(height) = self.lamp_height(&up, cell) else {
                 state.lit[cell] = Power::Dark as u8;
                 continue;
-            }
-
-            let height = (up[0] * self.lamps[lamp])
-                + (up[1] * self.lamps[lamp + 1])
-                + (up[2] * self.lamps[lamp + 2]);
+            };
             if self.on && state.heads[cell] >= height - SinkFailures::REACHED {
                 state.shorted[cell] = 1;
             }

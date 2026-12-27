@@ -123,7 +123,7 @@ fn a_wall_or_her_gear_is_never_furniture() {
         let layout = common::load_ship(name);
         for piece in room_furniture::of(&layout) {
             assert!(
-                !room_furniture::is_wall(piece.blocker),
+                !drawing::room_walls::is_wall(piece.blocker),
                 "{name}: a wall in {}",
                 piece.room.name
             );

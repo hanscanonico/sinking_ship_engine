@@ -2,7 +2,6 @@
 
 use crate::sim_math::SimMath;
 use crate::spatial_index::SpatialIndex;
-use std::cmp::Ordering;
 
 /// Per cell, each platform's clearance to the cell's other surfaces less a slack (Surfaces.Under).
 #[derive(Clone, Debug)]
@@ -36,7 +35,7 @@ impl FloorClearances {
                 }
             }
 
-            levels.sort_by(cs_compare);
+            levels.sort_by(|a, b| SimMath::compare(*a, *b));
             let mut on = Vec::new();
             let mut clear = Vec::new();
             for &surface in near {
@@ -69,18 +68,7 @@ impl FloorClearances {
 
     /// `height` is one of the levels; zero when another stands level with it.
     fn from_the_others(levels: &[f64], height: f64) -> f64 {
-        // Godot's bsearch.
-        let mut at = 0;
-        let mut end = levels.len();
-        while at < end {
-            let middle = (at + end) / 2;
-            if levels[middle] < height {
-                at = middle + 1;
-            } else {
-                end = middle;
-            }
-        }
-
+        let at = SimMath::lower_bound(levels, &height);
         if at + 1 < levels.len() && levels[at + 1] == height {
             return 0.0;
         }
@@ -96,10 +84,4 @@ impl FloorClearances {
 
         nearest
     }
-}
-
-/// C#'s `double.CompareTo`: by value, a NaN before every number.
-pub(crate) fn cs_compare(a: &f64, b: &f64) -> Ordering {
-    a.partial_cmp(b)
-        .unwrap_or_else(|| a.is_nan().cmp(&b.is_nan()).reverse())
 }

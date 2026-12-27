@@ -1,6 +1,7 @@
 //! A bot's edge margin and footing, asked under the pose handed in; it remembers no tick.
 
 use crate::ai::bot_view::BotView;
+use crate::ai::snap;
 use crate::ai::walk_graph::WalkGraph;
 use crate::brawl_rules::BrawlRules;
 use crate::seat_rules::SeatRules;
@@ -214,7 +215,7 @@ impl BotFooting {
             && surfaces.wet(over_shallows, pose)
             && !Self::as_deep(my_pos, probe, pose)
         {
-            let guarding = mark.is_some_and(|mark| Self::int_of(mark, "climb") > 0);
+            let guarding = mark.is_some_and(|mark| snap::int(mark, "climb") > 0);
             return !(guarding && self.lined_up(my_pos, probe, mark));
         }
 
@@ -399,12 +400,5 @@ impl BotFooting {
         mark_pos.distance_to(probe) < self.margin
             && SimMath::abs(toward_probe.angle_to(toward_mark))
                 <= SimMath::deg_to_rad(self.rules.shove_cone_deg)
-    }
-
-    fn int_of(mark: &Snapshot, key: &str) -> i32 {
-        match mark.get(key) {
-            Some(SnapValue::Int(value)) => *value,
-            other => panic!("a mark's {key}: {other:?}"),
-        }
     }
 }

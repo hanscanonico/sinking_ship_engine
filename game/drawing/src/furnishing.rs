@@ -5,9 +5,10 @@ mod grid;
 mod plans;
 mod text;
 
+use crate::maths::root;
 pub use text::loosened_text;
 
-use fitter::{span, Fitter};
+use fitter::Fitter;
 use grid::Grid;
 use plans::*;
 use text::{furnished_text, spotted_text};
@@ -428,7 +429,7 @@ fn lift_landings(layout: &ShipLayout, body: Body) -> Vec<(Rect2, f64)> {
             continue;
         };
         let out = Vec2::new(shaft.outward.x as f64, shaft.outward.z as f64) * body.lane;
-        let lane = span(lift.from, lift.to + out);
+        let lane = Rect2::between(lift.from, lift.to + out);
         lanes.extend(shaft.landings.iter().map(|&floor| (lane, floor)));
     }
     lanes
@@ -477,13 +478,6 @@ fn one_room(a: &ShipRoom, b: &ShipRoom, gap: (f64, f64)) -> bool {
 pub(crate) fn whole_rooms(layout: &ShipLayout, walls: &mut RoomWalls) -> Vec<Vec<usize>> {
     let rooms = &layout.rooms;
     let mut whole_of: Vec<usize> = (0..rooms.len()).collect();
-    fn root(whole_of: &mut [usize], mut at: usize) -> usize {
-        while whole_of[at] != at {
-            whole_of[at] = whole_of[whole_of[at]];
-            at = whole_of[at];
-        }
-        at
-    }
     for (index, room) in rooms.iter().enumerate() {
         for side in 0..4 {
             for gap in walls.gaps(index, side) {

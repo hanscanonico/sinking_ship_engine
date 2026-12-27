@@ -1,7 +1,8 @@
 //! The photo mode's eye (ADR 0186): free while it frames, a lens the wheel zooms.
 
 use std::path::{Path, PathBuf};
-use std::thread::JoinHandle;
+
+use crate::written_off::WrittenOff;
 
 /// Radians, top to bottom: a long lens to a wide one.
 const LENS: (f32, f32) = (0.14, 1.75);
@@ -15,15 +16,7 @@ pub struct Photo {
     /// While framing: whether the eye flew free before, and the lens now.
     framing: Option<(bool, f32)>,
     /// Photos being packed and written off the frame: a large one takes it a second.
-    writing: Vec<JoinHandle<()>>,
-}
-
-impl Drop for Photo {
-    fn drop(&mut self) {
-        for writing in self.writing.drain(..) {
-            let _ = writing.join();
-        }
-    }
+    writing: WrittenOff,
 }
 
 fn save(path: &Path, px: &[u8], w: u32, h: u32) {
@@ -61,9 +54,7 @@ impl Photo {
 
     /// RGBA8 `px` of `w` by `h` saved at `path`, without holding the frame.
     pub fn write(&mut self, path: PathBuf, px: Vec<u8>, w: u32, h: u32) {
-        self.writing.retain(|writing| !writing.is_finished());
-        let writing = std::thread::spawn(move || save(&path, &px, w, h));
-        self.writing.push(writing);
+        self.writing.start(move || save(&path, &px, w, h));
     }
 
     pub fn lens(&self) -> Option<f32> {

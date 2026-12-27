@@ -98,6 +98,23 @@ pub struct Pool {
 }
 
 impl Pool {
+    /// `of` the column east, west, south and north of it in the window, and the sill between.
+    fn beside<T>(
+        &self,
+        deck: &Deck,
+        (i, j): (usize, usize),
+        of: impl Fn(usize, f32) -> T,
+    ) -> [Option<T>; 4] {
+        let (c, nx) = (deck.at(i, j), deck.along);
+        let (from, to) = self.window;
+        [
+            (i + 1 < to).then(|| of(c + 1, self.east[c])),
+            (i > from).then(|| of(c - 1, self.east[c - 1])),
+            (j + 1 < deck.wide).then(|| of(c + nx, self.south[c])),
+            (j > 0).then(|| of(c - nx, self.south[c - nx])),
+        ]
+    }
+
     pub fn new(count: usize) -> Pool {
         let zeros = || vec![0.0f32; count];
         Pool {
@@ -423,13 +440,9 @@ impl Pool {
                         (self.face(at).min(own), 0.0)
                     }
                 };
-                let beside = [
-                    (i + 1 < to).then(|| wet(c + 1, self.east[c])),
-                    (i > from).then(|| wet(c - 1, self.east[c - 1])),
-                    (j + 1 < nz).then(|| wet(c + nx, self.south[c])),
-                    (j > 0).then(|| wet(c - nx, self.south[c - nx])),
-                ]
-                .map(|side| side.unwrap_or((own, h)));
+                let beside = self
+                    .beside(deck, (i, j), wet)
+                    .map(|side| side.unwrap_or((own, h)));
                 // By its steeper side: a front has water behind it and none before.
                 let steeper = |of: &dyn Fn((f32, f32)) -> f32| {
                     let [east, west, south, north] = beside.map(of);
@@ -613,7 +626,6 @@ impl Pool {
     /// What the water touched is wet, and dries from the top down.
     pub fn soak(&mut self, deck: &Deck, dt: f32) {
         let (from, to) = self.window;
-        let (nx, nz) = (deck.along, deck.wide);
         for j in 0..deck.wide {
             for i in from..to {
                 let c = deck.at(i, j);
@@ -646,12 +658,7 @@ impl Pool {
                         0.0
                     }
                 };
-                let beside = [
-                    (i + 1 < to).then(|| lapped(c + 1, self.east[c])),
-                    (i > from).then(|| lapped(c - 1, self.east[c - 1])),
-                    (j + 1 < nz).then(|| lapped(c + nx, self.south[c])),
-                    (j > 0).then(|| lapped(c - nx, self.south[c - nx])),
-                ];
+                let beside = self.beside(deck, (i, j), lapped);
                 let most = beside.into_iter().flatten().fold(0.0, f32::max);
                 self.damp[c] = self.damp[c].max(most - LAPS_LESS);
             }

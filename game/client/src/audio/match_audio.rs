@@ -4,7 +4,8 @@ use super::aboard::{self, Sources};
 use super::arriving::{differs, rooms_of, Arriving};
 use super::hearing::{Hearing, Latest, Shared};
 use super::turns::{Standing, Turns};
-use super::{glam_of, Heard, Loaded};
+use super::{Heard, Loaded};
+use drawing::axes;
 use drawing::room_sound::RoomSound;
 use drawing::sound_cue::SoundCue;
 use glam::{Mat4, Vec3};
@@ -180,7 +181,7 @@ impl MatchAudio {
             bonuses = aboard::bonuses(latest, &arriving);
             sought = latest
                 .sought
-                .map(|(bonus, on, distance)| (arriving.place(glam_of(bonus.at), on), distance));
+                .map(|(bonus, on, distance)| (arriving.place(axes::point(bonus.at), on), distance));
             pours = aboard::pours(latest, &arriving);
             kept = self.sources.kept(latest, &arriving);
             kept.body = readings::body(
@@ -255,7 +256,7 @@ impl MatchAudio {
         arriving: &Arriving,
     ) {
         if cue.positional {
-            let at = glam_of(cue.position);
+            let at = axes::point(cue.position);
             let heard = arriving.hear(mapped.kind, at, cue.piece);
             let source = arriving.place(at, cue.piece);
             self.captions

@@ -87,7 +87,7 @@ pub(crate) fn curve_at(keys: &[(f32, f32)], time: f32) -> f32 {
         let (t1, v1) = pair[1];
         if time <= t1 {
             let s = (time - t0) / (t1 - t0);
-            return v0 + (v1 - v0) * (s * s * (3.0 - (2.0 * s)));
+            return v0 + (v1 - v0) * crate::maths::ease(s);
         }
     }
 

@@ -10,6 +10,7 @@ use crate::sim_math::SimMath;
 use crate::surfaces::ObstacleBody;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
+use crate::vec3::flat;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
@@ -285,8 +286,7 @@ impl BotFloorWay {
             self.pinched = false;
             self.asked = false;
             self.wait = 0;
-        } else if leg.is_none() && !self.way.is_empty() && Self::flat(self.way_to, to) > Self::NEAR
-        {
+        } else if leg.is_none() && !self.way.is_empty() && flat(self.way_to, to) > Self::NEAR {
             // Its target has moved on from where the way round to it ends.
             self.way.clear();
             self.wait = 0;
@@ -364,8 +364,7 @@ impl BotFloorWay {
 
         let heads = self.heads(from, leg, to);
         let mut near = self.nearest(from);
-        if near != -1 && self.short && Self::flat(from, self.way[self.way.len() - 1]) <= Self::NEAR
-        {
+        if near != -1 && self.short && flat(from, self.way[self.way.len() - 1]) <= Self::NEAR {
             near = -1;
             self.finds = Self::FINDS;
         }
@@ -433,7 +432,7 @@ impl BotFloorWay {
             None => to,
             Some(leg) => leg.entry,
         };
-        let narrow = Self::flat(from, end) <= Self::NARROW;
+        let narrow = flat(from, end) <= Self::NARROW;
         if self.holds_straight(deck, from, to, heads, keep)
             && (narrow || !(self.asked || self.leaves(deck, from, surface, leg, heads)))
         {
@@ -477,7 +476,7 @@ impl BotFloorWay {
         for dz in -reach..reach + 1 {
             for dx in -reach..reach + 1 {
                 let point = Vec3::new((x0 + dx as f64) * side, from.y, (z0 + dz as f64) * side);
-                let off = Self::flat(from, point);
+                let off = flat(from, point);
                 // A square at its feet is no way out: on a pedestal it would stand there for good.
                 let apart = off >= side * 2.0 && off <= Self::OUT;
                 if !apart || best.is_some_and(|(least, _)| off >= least) {
@@ -607,9 +606,7 @@ impl BotFloorWay {
             kept.push(point);
         }
 
-        if kept.is_empty()
-            || Self::flat(kept[kept.len() - 1], end) > Self::flat(from, end) - Self::LOOK
-        {
+        if kept.is_empty() || flat(kept[kept.len() - 1], end) > flat(from, end) - Self::LOOK {
             kept.clear();
         }
 
@@ -631,7 +628,7 @@ impl BotFloorWay {
         let across = leg.along.orthogonal();
         let side = across * SimMath::clamp(offset.dot(across), -room, room);
         let crossing = leg.entry + Vec3::new(side.x, 0.0, side.y);
-        if Self::flat(from, crossing) > Self::flat(from, to) {
+        if flat(from, crossing) > flat(from, to) {
             crossing
         } else {
             to
@@ -1001,10 +998,6 @@ impl BotFloorWay {
         off
     }
 
-    fn flat(a: Vec3, b: Vec3) -> f64 {
-        Vec2::new(a.x - b.x, a.z - b.z).length()
-    }
-
     /// In squares, as a 32-bit vector's length gives it.
     fn diagonal() -> f64 {
         SimMath::round_to_single(SimMath::sqrt(2.0))
@@ -1028,7 +1021,7 @@ impl BotFloorWay {
 mod tests {
     use super::{BotFloorWay, Grid, Open};
     use crate::ai::floor_plan::FloorPlan;
-    use crate::ai::walk_graph::OpenSet;
+    use crate::ai::open_set::OpenSet;
     use crate::sim_math::SimMath;
     use crate::vec2::Vec2;
 

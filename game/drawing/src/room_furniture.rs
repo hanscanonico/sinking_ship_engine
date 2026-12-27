@@ -5,14 +5,12 @@ use crate::furniture_kind::FurnitureKind;
 use crate::public_fittings::{self, Style};
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
+use crate::room_walls::is_wall;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
-
-/// A box no thicker either way is a wall.
-pub const WALL_MAX: f64 = 0.3;
 
 /// A box taller on a room's floor is machinery, not furniture.
 pub const FURNITURE_HEIGHT: f64 = 1.2;
@@ -130,10 +128,6 @@ pub fn of(layout: &ShipLayout) -> Vec<Piece<'_>> {
         found.extend(pieces);
     }
     found
-}
-
-pub fn is_wall(blocker: &ShipBlocker) -> bool {
-    blocker.shape == BlockerShape::Box && blocker.area.size.x.min(blocker.area.size.y) <= WALL_MAX
 }
 
 /// Too tall for a room's furniture, unless her data names it for a piece of it.
