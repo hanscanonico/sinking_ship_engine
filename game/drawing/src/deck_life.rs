@@ -1,6 +1,7 @@
 //! What lies about her open decks by her trade (ADR 0162): drawn only, no body is held off it.
 
 use crate::axes;
+use crate::data_text::{number, List};
 use crate::deck_light_places::is_helm;
 use crate::end_deck::{side_rail, EndDeck};
 use crate::fittings::{facing, stand_scaled, way, Coats, Fittings, Kit};
@@ -162,11 +163,6 @@ pub fn laid_wares(layout: &std::sync::Arc<ShipLayout>) -> Vec<ShipProp> {
 
 /// Her data's text with her wares the last of her props, in place of those it held.
 pub fn wared_text(text: &str, wares: &[ShipProp]) -> String {
-    const EMPTY: &str = "  \"props\": [],";
-    const OPEN: &str = "  \"props\": [\n";
-    const SPLIT: &str = "\n    },\n";
-    const CLOSE: &str = "\n    }";
-    let number = crate::furnishing::number;
     let entry = |prop: &ShipProp| {
         let half = match prop.half == Vec2::ZERO {
             true => String::new(),
@@ -193,33 +189,15 @@ pub fn wared_text(text: &str, wares: &[ShipProp]) -> String {
             number(prop.friction),
         )
     };
-    let made = wares.iter().map(entry);
-    if let Some(at) = text.find(EMPTY) {
-        if wares.is_empty() {
-            return text.to_owned();
-        }
-        let all: Vec<String> = made.collect();
-        let filled = format!("{OPEN}{}{CLOSE}\n  ],", all.join(SPLIT));
-        return format!("{}{filled}{}", &text[..at], &text[at + EMPTY.len()..]);
-    }
-    let start = text.find(OPEN).expect("her props") + OPEN.len();
-    let end = start + text[start..].find("\n  ]").expect("her props' end");
-    let ware = |entry: &&str| {
+    let is_ware = |entry: &String| {
         WARES
             .iter()
             .any(|(ware, _)| entry.contains(&format!("\"{}\"", ware.part)))
     };
-    let kept = text[start..end].split(SPLIT).filter(|entry| !ware(entry));
-    let all: Vec<String> = kept
-        .map(|entry| entry.trim_end_matches(CLOSE).to_owned())
-        .chain(made)
-        .collect();
-    format!(
-        "{}{}{CLOSE}{}",
-        &text[..start],
-        all.join(SPLIT),
-        &text[end..]
-    )
+    let mut props = List::of(text, 2, "props");
+    props.entries.retain(|entry| !is_ware(entry));
+    props.entries.extend(wares.iter().map(entry));
+    props.written()
 }
 
 /// A fender a pace apart down her sides, closer round her bow where a tug pushes.

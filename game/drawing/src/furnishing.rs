@@ -1,6 +1,7 @@
 //! Her plain rooms furnished in her data: boxes named for their furniture (ADR 0134).
 
 use crate::cabin_fittings;
+use crate::data_text::{number, List};
 use crate::door_fittings;
 use crate::fittings::{EveryPart, Fittings};
 use crate::furniture_kind::{FurnitureKind, OVERMANTEL};
@@ -1291,47 +1292,32 @@ pub(crate) fn whole_rooms(layout: &ShipLayout, walls: &mut RoomWalls) -> Vec<Vec
 
 /// Her data's text with `made` in place of the furnished boxes it held.
 fn furnished_text(text: &str, kept: usize, made: &[ShipBlocker]) -> String {
-    const OPEN: &str = "  \"blockers\": [\n";
-    const SPLIT: &str = "\n    },\n";
-    const CLOSE: &str = "\n    }";
-    let start = text.find(OPEN).expect("her blockers") + OPEN.len();
-    let end = start + text[start..].find("\n  ]").expect("her blockers' end");
-    let entries: Vec<&str> = text[start..end].split(SPLIT).collect();
-    assert!(kept <= entries.len(), "fewer boxes in her text than kept");
-    let all: Vec<String> = entries[..kept]
-        .iter()
-        .map(|entry| entry.trim_end_matches(CLOSE).to_owned())
-        .chain(made.iter().map(entry_of))
-        .collect();
-    let close = if all.is_empty() { "" } else { CLOSE };
-    format!(
-        "{}{}{close}{}",
-        &text[..start],
-        all.join(SPLIT),
-        &text[end..]
-    )
+    let mut blockers = List::of(text, 2, "blockers");
+    assert!(
+        kept <= blockers.entries.len(),
+        "fewer boxes in her text than kept"
+    );
+    blockers.entries.truncate(kept);
+    blockers.entries.extend(made.iter().map(entry_of));
+    blockers.written()
 }
 
 /// Her data's text with each moved bonus spot's point where it lies now, its height kept.
 fn spotted_text(text: &str, moved: &[(usize, Vec2)]) -> String {
-    const OPEN: &str = "  \"bonus_spots\": [\n";
-    const SPLIT: &str = "\n    },\n";
     const POINT: &str = "\"point\": [";
     if moved.is_empty() {
         return text.to_owned();
     }
-    let start = text.find(OPEN).expect("her bonus spots") + OPEN.len();
-    let end = start + text[start..].find("\n  ]").expect("her bonus spots' end");
-    let mut entries: Vec<String> = text[start..end].split(SPLIT).map(str::to_owned).collect();
+    let mut spots = List::of(text, 2, "bonus_spots");
     for &(index, at) in moved {
-        let entry = &entries[index];
+        let entry = &spots.entries[index];
         let from = entry.find(POINT).expect("a spot's point") + POINT.len();
         let to = from + entry[from..].find(']').expect("a point's end");
         let height = entry[from..to]
             .split(", ")
             .nth(1)
             .expect("a point's height");
-        entries[index] = format!(
+        spots.entries[index] = format!(
             "{}{}, {height}, {}{}",
             &entry[..from],
             number(at.x),
@@ -1339,7 +1325,7 @@ fn spotted_text(text: &str, moved: &[(usize, Vec2)]) -> String {
             &entry[to..]
         );
     }
-    format!("{}{}{}", &text[..start], entries.join(SPLIT), &text[end..])
+    spots.written()
 }
 
 fn entry_of(blocker: &ShipBlocker) -> String {
@@ -1369,9 +1355,6 @@ const LOOSE: &str = ",\n      \"loose\": true";
 
 /// Her data's text with every free-standing piece not yet marked loose marked, and how many.
 pub fn loosened_text(text: &str, layout: &ShipLayout) -> (String, usize) {
-    const OPEN: &str = "  \"blockers\": [\n";
-    const SPLIT: &str = "\n    },\n";
-    const CLOSE: &str = "\n    }";
     let marked: Vec<usize> = room_furniture::of(layout)
         .iter()
         .filter(|piece| piece.kind.loose() && !piece.blocker.loose)
@@ -1380,33 +1363,16 @@ pub fn loosened_text(text: &str, layout: &ShipLayout) -> (String, usize) {
     if marked.is_empty() {
         return (text.to_owned(), 0);
     }
-    let start = text.find(OPEN).expect("her blockers") + OPEN.len();
-    let end = start + text[start..].find("\n  ]").expect("her blockers' end");
-    let mut entries: Vec<String> = text[start..end]
-        .split(SPLIT)
-        .map(|entry| entry.trim_end_matches(CLOSE).to_owned())
-        .collect();
-    assert_eq!(entries.len(), layout.blockers.len(), "her blockers' text");
-    for &index in &marked {
-        entries[index].push_str(LOOSE);
-    }
-    let text = format!(
-        "{}{}{CLOSE}{}",
-        &text[..start],
-        entries.join(SPLIT),
-        &text[end..]
+    let mut blockers = List::of(text, 2, "blockers");
+    assert_eq!(
+        blockers.entries.len(),
+        layout.blockers.len(),
+        "her blockers' text"
     );
-    (text, marked.len())
-}
-
-/// As her data writes a number: four places at most, a whole one with its ".0".
-pub fn number(value: f64) -> String {
-    let rounded = (value * 10_000.0).round() / 10_000.0 + 0.0;
-    if rounded.fract() == 0.0 {
-        format!("{rounded:.1}")
-    } else {
-        format!("{rounded}")
+    for &index in &marked {
+        blockers.entries[index].push_str(LOOSE);
     }
+    (blockers.written(), marked.len())
 }
 
 /// What her data reads back for a number this module writes.

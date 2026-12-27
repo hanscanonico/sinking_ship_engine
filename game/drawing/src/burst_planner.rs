@@ -133,7 +133,7 @@ impl BurstPlanner {
         dust.toward = site.toward;
         dust.strength = SimMath::lerp(0.25, 0.8, near);
         dust.radius = 0.1;
-        dust.inside = !self.under_sky(burst);
+        dust.inside = !under_sky(burst);
         cues.push(dust);
     }
 
@@ -147,7 +147,7 @@ impl BurstPlanner {
         rent.end = site.out(opening.centre + along);
         rent.radius = half.y.max(half.z);
         rent.toward = site.toward;
-        rent.inside = site.toward.y <= 0.0 || !self.under_sky(burst);
+        rent.inside = site.toward.y <= 0.0 || !under_sky(burst);
         cues.push(rent);
         let from_sea = opening.joins.iter().any(|join| join == "sea");
         if from_sea && pose.height_of(0.0, opening.centre) < opening.centre.y + half.y {
@@ -208,18 +208,18 @@ impl BurstPlanner {
         spout.toward = Vec3::UP;
         spout.strength = SimMath::clamp(push, 0.3, 1.0);
         spout.radius = opening.size.z * 0.5;
-        spout.inside = !self.under_sky(burst);
+        spout.inside = !under_sky(burst);
         cues.push(spout);
     }
 
     /// A deck torn open to the sky.
     fn open(&self, index: usize, burst: &RoomBurst) -> bool {
-        self.sites[index].toward.y > 0.0 && self.under_sky(burst)
+        self.sites[index].toward.y > 0.0 && under_sky(burst)
     }
+}
 
-    fn under_sky(&self, burst: &RoomBurst) -> bool {
-        burst.opening.joins.iter().any(|join| join == "sky")
-    }
+fn under_sky(burst: &RoomBurst) -> bool {
+    burst.opening.joins.iter().any(|join| join == "sky")
 }
 
 impl Site {

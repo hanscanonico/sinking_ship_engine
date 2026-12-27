@@ -2,7 +2,6 @@
 
 use crate::common;
 
-use drawing::bodywork;
 use drawing::fittings::{Fittings, Placement};
 use drawing::hull_gear::{self, HullGear};
 use drawing::hull_shape::HullShape;
@@ -142,7 +141,7 @@ fn her_rudder_hangs_on_a_frame_down_to_her_keel() {
         let layout = common::ship(name);
         let shape = HullShape::of(&layout);
         let gear = SternGear::of(&layout, Some(&shape)).expect("her stern gear");
-        let body = ship_drawing::body_builder(&layout, &bodywork::threads);
+        let body = common::body(&layout);
         let (points, triangles) = body.to_mesh();
         let bottom = &triangles[ShipPaint::HullBottom.index()];
 

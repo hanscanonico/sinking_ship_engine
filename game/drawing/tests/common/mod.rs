@@ -2,6 +2,9 @@
 
 #![allow(dead_code, reason = "each test takes its own part of what they share")]
 
+use drawing::bodywork::{self, Bodywork};
+use drawing::ship_drawing::BodyScope;
+use drawing::MeshBuilder;
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
 
@@ -27,6 +30,10 @@ pub fn load_ship(name: &str) -> ShipLayout {
 
 pub fn ship(name: &str) -> Arc<ShipLayout> {
     Arc::new(load_ship(name))
+}
+
+pub fn body(layout: &Arc<ShipLayout>) -> MeshBuilder {
+    Bodywork::of(layout, BodyScope::NO_KIT, None, &bodywork::threads).builder()
 }
 
 pub const FLEET: [&str; 8] = [

@@ -1,5 +1,6 @@
 //! What stands of her stowed goods as solids, stack by stack, for her data (ADR 0486).
 
+use crate::data_text::number;
 use crate::fittings::{EveryPart, Fittings};
 use crate::hold_dressing::{self, Piece};
 use crate::hold_fittings;
@@ -164,7 +165,6 @@ pub fn stowed_text(text: &str, stows: &[ShipBlocker]) -> String {
     const OPEN: &str = "  \"stows\": [\n";
     const CLOSE: &str = "\n  ],\n";
     const PROPS: &str = "  \"props\": [";
-    let number = crate::furnishing::number;
     let bare = match text.find(OPEN) {
         Some(at) => {
             let end = at + text[at..].find(CLOSE).expect("her stows' end") + CLOSE.len();

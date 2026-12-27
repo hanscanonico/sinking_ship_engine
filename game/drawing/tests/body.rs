@@ -2,8 +2,6 @@
 
 use crate::common;
 
-use drawing::bodywork;
-use drawing::ship_drawing;
 use std::time::Instant;
 
 /// Prints how long it took: run it with `--release --nocapture`.
@@ -11,7 +9,7 @@ use std::time::Instant;
 fn the_titanics_whole_body_is_drawn_inside_and_out() {
     let layout = common::ship("titanic");
     let started = Instant::now();
-    let body = ship_drawing::body_builder(&layout, &bodywork::threads);
+    let body = common::body(&layout);
     let took = started.elapsed();
     let (open_points, open_triangles) = body.counts();
     let indoor = body.indoor.as_ref().expect("an indoor builder");

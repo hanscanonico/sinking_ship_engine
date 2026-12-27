@@ -474,7 +474,7 @@ impl RoomServer {
             self.turn_away(peer, Refusal::Malformed);
             return;
         };
-        match message.kind {
+        let done = match message.kind {
             Kind::Input => {
                 // Read as the connection's seat's, never the packet's (R9).
                 connection.heard = beat;
@@ -486,10 +486,12 @@ impl RoomServer {
                 if let Some(at) = at.filter(|at| at.phase == RoomPhase::Playing) {
                     held(&at.wire).deliver(packet);
                 }
+                Ok(())
             }
             Kind::Pong => {
                 connection.heard = beat;
                 self.hall.pong(peer, message.value);
+                Ok(())
             }
             Kind::Create => self.create(peer),
             Kind::Quick => self.quick_game(peer),
@@ -497,11 +499,20 @@ impl RoomServer {
             Kind::Start => self.start_match(peer),
             Kind::Choices => {
                 let asked = message.choices.unwrap_or_default();
-                self.choose(peer, &asked);
+                self.choose(peer, &asked)
             }
             Kind::Watch => self.watch(peer, message.value == 1),
-            Kind::Leave => self.leave(peer),
-            _ => self.turn_away(peer, Refusal::Malformed),
+            Kind::Leave => {
+                self.leave(peer);
+                Ok(())
+            }
+            _ => {
+                self.turn_away(peer, Refusal::Malformed);
+                Ok(())
+            }
+        };
+        if let Err(why) = done {
+            self.hall.refuse(peer, why);
         }
     }
 
@@ -537,32 +548,22 @@ impl RoomServer {
         self.hall.say(line);
     }
 
-    fn create(&mut self, peer: i32) {
-        if self.hall.connection(peer).room.is_some() {
-            self.hall.refuse(peer, Refusal::InRoom);
-            return;
+    fn create(&mut self, peer: i32) -> Result<(), Refusal> {
+        if !self.attempt(peer)? {
+            return Ok(());
         }
 
-        if !self.attempt(peer) {
-            return;
-        }
-
-        if let Some(code) = self.new_room(peer) {
-            let choices = self.hall.standard_choices();
-            self.rooms[&code].choices = choices;
-            self.seat(peer, &code);
-        }
+        let code = self.new_room(peer)?;
+        let choices = self.hall.standard_choices();
+        self.rooms[&code].choices = choices;
+        self.seat(peer, &code);
+        Ok(())
     }
 
     /// The oldest waiting quick game with room for it, or a new one.
-    fn quick_game(&mut self, peer: i32) {
-        if self.hall.connection(peer).room.is_some() {
-            self.hall.refuse(peer, Refusal::InRoom);
-            return;
-        }
-
-        if !self.attempt(peer) {
-            return;
+    fn quick_game(&mut self, peer: i32) -> Result<(), Refusal> {
+        if !self.attempt(peer)? {
+            return Ok(());
         }
 
         let players_per_room = self.hall.rules.players_per_room as usize;
@@ -574,12 +575,10 @@ impl RoomServer {
         });
         if let Some(code) = waiting.map(|waiting| waiting.code.clone()) {
             self.seat(peer, &code);
-            return;
+            return Ok(());
         }
 
-        let Some(code) = self.new_room(peer) else {
-            return;
-        };
+        let code = self.new_room(peer)?;
         let choices = self.hall.quick_choices();
         let ship = choices.ship.clone();
         let created = &mut self.rooms[&code];
@@ -589,13 +588,13 @@ impl RoomServer {
         self.hall
             .say(format!("room {code} is a quick game on the {ship}"));
         self.seat(peer, &code);
+        Ok(())
     }
 
-    /// `None`, and the connection told why, when the rooms are capped or no free code is drawn.
-    fn new_room(&mut self, peer: i32) -> Option<String> {
+    /// Refused when the rooms are capped or no free code is drawn.
+    fn new_room(&mut self, peer: i32) -> Result<String, Refusal> {
         if self.rooms.len() >= usize::try_from(self.hall.rules.max_rooms).unwrap_or(0) {
-            self.hall.refuse(peer, Refusal::ServerFull);
-            return None;
+            return Err(Refusal::ServerFull);
         }
 
         let code = self.new_code();
@@ -605,8 +604,7 @@ impl RoomServer {
                 self.hall.connection(peer).who()
             );
             self.hall.say(line);
-            self.hall.refuse(peer, Refusal::Busy);
-            return None;
+            return Err(Refusal::Busy);
         }
 
         let through: Box<dyn Transport + Send> = Box::new(Arc::clone(&self.hall.wire));
@@ -618,38 +616,35 @@ impl RoomServer {
             self.hall.connection(peer).who()
         );
         self.hall.say(line);
-        Some(code)
+        Ok(code)
     }
 
-    fn join(&mut self, peer: i32, typed: &str) {
-        if self.hall.connection(peer).room.is_some() {
-            self.hall.refuse(peer, Refusal::InRoom);
-            return;
-        }
-
-        if !self.attempt(peer) {
-            return;
+    fn join(&mut self, peer: i32, typed: &str) -> Result<(), Refusal> {
+        if !self.attempt(peer)? {
+            return Ok(());
         }
 
         let code = RoomCodec::normalize_code(typed);
         let players_per_room = self.hall.rules.players_per_room as usize;
-        match self.rooms.get(&code) {
-            None => self.hall.refuse(peer, Refusal::NoRoom),
-            Some(joined) if joined.phase != RoomPhase::Waiting => {
-                self.hall.refuse(peer, Refusal::Playing);
-            }
-            Some(joined)
-                if joined.members.len() >= players_per_room
-                    || joined.players() >= joined.choices.seats =>
-            {
-                self.hall.refuse(peer, Refusal::RoomFull);
-            }
-            Some(_) => self.seat(peer, &code),
+        let joined = self.rooms.get(&code).ok_or(Refusal::NoRoom)?;
+        if joined.phase != RoomPhase::Waiting {
+            return Err(Refusal::Playing);
         }
+
+        if joined.members.len() >= players_per_room || joined.players() >= joined.choices.seats {
+            return Err(Refusal::RoomFull);
+        }
+
+        self.seat(peer, &code);
+        Ok(())
     }
 
     /// A CREATE or JOIN; false, and the connection turned away, when it is one too many.
-    fn attempt(&mut self, peer: i32) -> bool {
+    fn attempt(&mut self, peer: i32) -> Result<bool, Refusal> {
+        if self.hall.connection(peer).room.is_some() {
+            return Err(Refusal::InRoom);
+        }
+
         let refill = ServerRules::beats(self.hall.rules.attempt_refill);
         let beat = self.hall.beat;
         let room_attempts = self.hall.rules.room_attempts;
@@ -666,10 +661,10 @@ impl RoomServer {
         connection.attempts += 1;
         if connection.attempts > room_attempts {
             self.turn_away(peer, Refusal::Attempts);
-            return false;
+            return Ok(false);
         }
 
-        true
+        Ok(true)
     }
 
     fn seat(&mut self, peer: i32, code: &str) {
@@ -690,73 +685,32 @@ impl RoomServer {
         hall.send_rosters(into);
     }
 
-    fn start_match(&mut self, peer: i32) {
+    fn start_match(&mut self, peer: i32) -> Result<(), Refusal> {
         let Self { hall, rooms } = self;
         hall.heavy_rooms = rooms
             .values()
             .filter(|room| room.heavy && room.phase != RoomPhase::Waiting)
             .count();
-        let Some(at) = hall
-            .connection(peer)
-            .room
-            .clone()
-            .and_then(|code| rooms.get_mut(&code))
-        else {
-            hall.refuse(peer, Refusal::NoRoom);
-            return;
-        };
-        if at.host_peer() != peer {
-            hall.refuse(peer, Refusal::NotHost);
-            return;
-        }
-
-        if at.phase != RoomPhase::Waiting {
-            hall.refuse(peer, Refusal::Playing);
-            return;
-        }
-
+        let at = hall.room_in(rooms, peer)?.hosted_by(peer)?.waiting()?;
         if !at.has_players() {
-            hall.refuse(peer, Refusal::NoPlayers);
-            return;
+            return Err(Refusal::NoPlayers);
         }
 
         if at.players() > at.choices.seats {
-            hall.refuse(peer, Refusal::Choices);
-            return;
+            return Err(Refusal::Choices);
         }
 
-        if !hall.may_build(Some(peer)) {
-            hall.refuse(peer, Refusal::Busy);
-            return;
+        if !hall.may_build(Some(peer)) || !hall.begin_match(at, Some(peer)) {
+            return Err(Refusal::Busy);
         }
 
-        if !hall.begin_match(at, Some(peer)) {
-            hall.refuse(peer, Refusal::Busy);
-        }
+        Ok(())
     }
 
     /// Checked by `RoomOffer`; refused, the room's are left as they were.
-    fn choose(&mut self, peer: i32, asked: &RoomChoices) {
+    fn choose(&mut self, peer: i32, asked: &RoomChoices) -> Result<(), Refusal> {
         let Self { hall, rooms } = self;
-        let Some(at) = hall
-            .connection(peer)
-            .room
-            .clone()
-            .and_then(|code| rooms.get_mut(&code))
-        else {
-            hall.refuse(peer, Refusal::NoRoom);
-            return;
-        };
-        if at.host_peer() != peer {
-            hall.refuse(peer, Refusal::NotHost);
-            return;
-        }
-
-        if at.phase != RoomPhase::Waiting {
-            hall.refuse(peer, Refusal::Playing);
-            return;
-        }
-
+        let at = hall.room_in(rooms, peer)?.hosted_by(peer)?.waiting()?;
         let checked = if at.quick {
             Err("a quick game plays the server's ships".to_string())
         } else {
@@ -765,14 +719,12 @@ impl RoomServer {
         let chosen = match checked {
             Ok(chosen) => chosen,
             Err(why) => {
-                let line = format!("room {}: choices refused: {why}", at.code);
-                hall.say(line);
-                hall.refuse(peer, Refusal::Choices);
-                return;
+                hall.say(format!("room {}: choices refused: {why}", at.code));
+                return Err(Refusal::Choices);
             }
         };
         if chosen == at.choices {
-            return;
+            return Ok(());
         }
 
         at.choices = chosen;
@@ -780,36 +732,23 @@ impl RoomServer {
         let line = format!("room {}: {}", at.code, described(&at.choices));
         hall.say(line);
         hall.send_rosters(at);
+        Ok(())
     }
 
     /// Its own say, while the room waits.
-    fn watch(&mut self, peer: i32, on: bool) {
+    fn watch(&mut self, peer: i32, on: bool) -> Result<(), Refusal> {
         let Self { hall, rooms } = self;
-        let Some(at) = hall
-            .connection(peer)
-            .room
-            .clone()
-            .and_then(|code| rooms.get_mut(&code))
-        else {
-            hall.refuse(peer, Refusal::NoRoom);
-            return;
-        };
-        if at.phase != RoomPhase::Waiting {
-            hall.refuse(peer, Refusal::Playing);
-            return;
-        }
-
+        let at = hall.room_in(rooms, peer)?.waiting()?;
         let watching = at
             .member_of(peer)
             .expect("a connection's room has it")
             .watching;
         if watching == on {
-            return;
+            return Ok(());
         }
 
         if !on && at.players() >= at.choices.seats {
-            hall.refuse(peer, Refusal::RoomFull);
-            return;
+            return Err(Refusal::RoomFull);
         }
 
         let member = at.member_of_mut(peer).expect("a connection's room has it");
@@ -820,6 +759,7 @@ impl RoomServer {
         let line = format!("room {}: {} {does}", at.code, hall.connection(peer).who());
         hall.say(line);
         hall.send_rosters(at);
+        Ok(())
     }
 
     fn leave(&mut self, peer: i32) {
@@ -1054,7 +994,17 @@ impl Hall {
             .expect("a connection the server holds")
     }
 
-    fn send(&mut self, peer: i32, bytes: &[u8]) {
+    fn room_in<'r>(
+        &mut self,
+        rooms: &'r mut IndexMap<String, Room>,
+        peer: i32,
+    ) -> Result<&'r mut Room, Refusal> {
+        let code = self.connection(peer).room.as_ref();
+        code.and_then(|code| rooms.get_mut(code))
+            .ok_or(Refusal::NoRoom)
+    }
+
+    fn send(&self, peer: i32, bytes: &[u8]) {
         held(&self.wire).send(peer, bytes);
     }
 
@@ -1063,7 +1013,7 @@ impl Hall {
     }
 
     /// A private room's until its host makes others.
-    fn standard_choices(&mut self) -> RoomChoices {
+    fn standard_choices(&self) -> RoomChoices {
         let standard = RoomChoices::standard(&self.rules);
         self.offer.check(&standard, 0).unwrap_or(standard)
     }

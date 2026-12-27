@@ -55,9 +55,5 @@ ship_drawing::railings — tooling: draws every railing at once for the tests; t
 
 # Dead: superseded; candidates for deletion
 
-graphics_quality::governed — dead: Unity's GraphicsLook.Apply uses it for HDRP's frame-settings mask. Superseded by client applied.rs reading turns_off/row per part.
-iceberg::model_of — dead: Unity's Iceberg.ModelOf reads the kit. The client's sinking/plan.rs calls iceberg_planner::Model::new directly.
-sea_planner::crossing_platform — dead: SeaPlanner uses crossing(area, height, pose) per stretch. Unity's whole-platform Crossing overload is likewise only called by tests.
-ship_drawing::body_builder — dead: Rust-only convenience with no Unity counterpart; client body.rs calls Bodywork::of(..).builder() itself
 fittings::Coats::but — dead: no family leaves a finish out, but the field is in the fittings' golden digests
 stowed::stowed_text — tooling: Rust-only (ADR 0486). The stows example writes her data's stows with it; the game reads them from her data.

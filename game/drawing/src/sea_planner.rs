@@ -7,7 +7,6 @@ use crate::ship_drawing::LIFEBUOY;
 use crate::sinking_fx::whole;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
-use sim::ship_platform::ShipPlatform;
 use sim::ship_pose::ShipPose;
 use sim::sim_event::{EventKind, SimEvent};
 use sim::sim_math::SimMath;
@@ -629,10 +628,6 @@ fn splash(told: &SimEvent, previous: &Snapshot, current: &Snapshot, cues: &mut V
 }
 
 /// The waterline's two ends on the deck's edge, where its world height changes sign.
-pub fn crossing_platform(platform: &ShipPlatform, pose: &ShipPose) -> Option<(Vec3, Vec3)> {
-    crossing(platform.area, platform.height, pose)
-}
-
 pub fn crossing(area: Rect2, height: f64, pose: &ShipPose) -> Option<(Vec3, Vec3)> {
     let corners = [
         Vec3::new(area.position.x, height, area.position.y),

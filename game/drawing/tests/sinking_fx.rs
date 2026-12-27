@@ -396,7 +396,7 @@ fn the_sea_crosses_her_decks_along_their_waterline() {
         }
 
         for platform in &config.ship.platforms {
-            let Some((a, b)) = sea_planner::crossing_platform(platform, &pose) else {
+            let Some((a, b)) = sea_planner::crossing(platform.area, platform.height, &pose) else {
                 continue;
             };
             crossed += 1;

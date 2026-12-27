@@ -151,7 +151,8 @@ impl Pool {
         ((self.face(from) - foot) / self.uy).max(0.0)
     }
 
-    pub fn step(&mut self, deck: &Deck, dt: f32) {
+    /// What runs over each column's east and south faces at the speeds there now.
+    fn run_over(&mut self, deck: &Deck) {
         let (from, to) = self.window;
         let (nx, nz) = (deck.along, deck.wide);
         for j in 0..nz {
@@ -169,7 +170,12 @@ impl Pool {
                 };
             }
         }
+    }
 
+    pub fn step(&mut self, deck: &Deck, dt: f32) {
+        self.run_over(deck);
+        let (from, to) = self.window;
+        let (nx, nz) = (deck.along, deck.wide);
         for j in 0..nz {
             for i in from..to {
                 let c = j * nx + i;
@@ -267,21 +273,7 @@ impl Pool {
         let (from, to) = self.window;
         let (nx, nz) = (deck.along, deck.wide);
         let share = dt / DX;
-        for j in 0..nz {
-            for i in from..to {
-                let c = j * nx + i;
-                self.qx[c] = if i + 1 < to && self.u[c] != 0.0 {
-                    self.u[c] * self.over(c, c + 1, self.east[c], self.u[c])
-                } else {
-                    0.0
-                };
-                self.qz[c] = if j + 1 < nz && self.v[c] != 0.0 {
-                    self.v[c] * self.over(c, c + nx, self.south[c], self.v[c])
-                } else {
-                    0.0
-                };
-            }
-        }
+        self.run_over(deck);
         let out_of = |pool: &Pool, i: usize, j: usize| {
             let c = j * nx + i;
             let mut out = pool.qx[c].max(0.0) + pool.qz[c].max(0.0);

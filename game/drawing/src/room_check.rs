@@ -745,7 +745,7 @@ impl<'a> Look<'a> {
     }
 
     /// A piece in a room of another use.
-    fn places(&mut self, found: &mut Vec<Finding>) {
+    fn places(&self, found: &mut Vec<Finding>) {
         for piece in &self.pieces {
             let kind = self.kinds[piece.room_index];
             if !belongs(piece.kind, piece.room, kind) {
@@ -814,7 +814,7 @@ impl<'a> Look<'a> {
     }
 
     /// Desks and tables with nothing to sit on at them.
-    fn seats(&mut self, found: &mut Vec<Finding>) {
+    fn seats(&self, found: &mut Vec<Finding>) {
         for piece in &self.pieces {
             let area = piece.blocker.area;
             let (rule, near) = match piece.kind {
@@ -852,7 +852,7 @@ impl<'a> Look<'a> {
     }
 
     /// A room whose name or kind says it holds a piece it has nowhere in it.
-    fn missing(&mut self, found: &mut Vec<Finding>) {
+    fn missing(&self, found: &mut Vec<Finding>) {
         for head in 0..self.layout.rooms.len() {
             if self.whole[head] != head {
                 continue;
@@ -883,7 +883,7 @@ impl<'a> Look<'a> {
     }
 
     /// What nobody sees and nobody takes: her lavatories' closets were walled into their blocks.
-    fn shut_away(&mut self, found: &mut Vec<Finding>) {
+    fn shut_away(&self, found: &mut Vec<Finding>) {
         let mut floors: BTreeMap<i64, DeckFloor> = BTreeMap::new();
         for (index, room) in self.layout.rooms.iter().enumerate() {
             if room.crawl_space {

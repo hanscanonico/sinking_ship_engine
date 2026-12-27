@@ -44,6 +44,7 @@ use sim::ship_ramp::{RampAxis, ShipRamp};
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::flood_cell::CellKind;
 use sim::sinking::ship_fitting::FittingKind;
+use sim::sinking::ship_structure::ShipStructure;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3 as SimVec3;
 use std::collections::HashSet;
@@ -358,10 +359,6 @@ fn body_sorted(
 
         tell("hull");
     }
-}
-
-pub fn body_builder(layout: &Arc<ShipLayout>, spread: crate::bodywork::Spread) -> MeshBuilder {
-    crate::bodywork::Bodywork::of(layout, BodyScope::NO_KIT, None, spread).builder()
 }
 
 pub fn platform(mesh: &mut MeshBuilder, platform: &ShipPlatform) {
@@ -843,6 +840,21 @@ impl LastDrawn {
     }
 }
 
+/// The frame's, or made here without one.
+fn cells_and_shell(
+    layout: &ShipLayout,
+    structure: &Arc<ShipStructure>,
+    frame: Option<&BodyFrame>,
+) -> (Arc<CellMap>, Arc<HullShape>) {
+    match frame {
+        Some(frame) => (Arc::clone(&frame.cells), Arc::clone(&frame.shell)),
+        None => (
+            Arc::new(CellMap::new_standing(Arc::clone(structure), true)),
+            Arc::new(HullShape::of(layout)),
+        ),
+    }
+}
+
 fn indoors_over(
     layout: &Arc<ShipLayout>,
     last: Option<Arc<Mutex<LastDrawn>>>,
@@ -853,14 +865,7 @@ fn indoors_over(
     }
 
     let structure = Arc::clone(layout.structure.as_ref()?);
-    let cells = frame.map_or_else(
-        || Arc::new(CellMap::new_standing(Arc::clone(&structure), true)),
-        |frame| Arc::clone(&frame.cells),
-    );
-    let shell = frame.map_or_else(
-        || Arc::new(HullShape::of(layout)),
-        |frame| Arc::clone(&frame.shell),
-    );
+    let (cells, shell) = cells_and_shell(layout, &structure, frame);
     let eaves = Mutex::new(Eaves::new(
         Arc::clone(layout),
         Arc::clone(&cells),
@@ -880,7 +885,7 @@ fn indoors_over(
             return false;
         }
 
-        let cell = drawn_cell_found(&layout, &cells, &shell, at, found);
+        let cell = drawn_cell_found(&layout, &shell, at, found);
         if let Some(last) = &last {
             *last.lock().expect("last drawn") = LastDrawn {
                 known: true,
@@ -903,16 +908,10 @@ pub(crate) fn drawn_cell_at(
     shell: &HullShape,
     at: SimVec3,
 ) -> i32 {
-    drawn_cell_found(layout, cells, shell, at, cells.cell_at(at))
+    drawn_cell_found(layout, shell, at, cells.cell_at(at))
 }
 
-fn drawn_cell_found(
-    layout: &ShipLayout,
-    _cells: &CellMap,
-    shell: &HullShape,
-    at: SimVec3,
-    found: i32,
-) -> i32 {
+fn drawn_cell_found(layout: &ShipLayout, shell: &HullShape, at: SimVec3, found: i32) -> i32 {
     if found != CellMap::NONE {
         return found;
     }
@@ -982,14 +981,7 @@ fn line_over(
     }
 
     let structure = Arc::clone(layout.structure.as_ref()?);
-    let cells = frame.map_or_else(
-        || Arc::new(CellMap::new_standing(Arc::clone(&structure), true)),
-        |frame| Arc::clone(&frame.cells),
-    );
-    let shell = frame.map_or_else(
-        || Arc::new(HullShape::of(layout)),
-        |frame| Arc::clone(&frame.shell),
-    );
+    let (cells, shell) = cells_and_shell(layout, &structure, frame);
     let linings = Arc::new(Mutex::new(RoomLining::new(Arc::clone(layout), None)));
 
     let coat: CoatFn = {

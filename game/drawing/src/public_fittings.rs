@@ -116,6 +116,15 @@ const LARGE_PICTURE: WallPart = WallPart {
     scale: GVec3::splat(PICTURE_SCALE),
 };
 
+const WALL_SCONCE: WallPart = WallPart {
+    part: SCONCE,
+    height: SCONCE_HEIGHT,
+    half: SCONCE_HALF,
+    low: SCONCE_HEIGHT - 0.12,
+    high: SCONCE_HEIGHT + 0.17,
+    scale: GVec3::ONE,
+};
+
 const LARGE_MIRROR: WallPart = WallPart {
     part: MIRROR,
     height: MIRROR_HEIGHT,
@@ -461,19 +470,7 @@ impl Publics<'_> {
                 continue;
             }
             for along in bays(&posts) {
-                self.wall_part(
-                    WallPart {
-                        part: SCONCE,
-                        height: SCONCE_HEIGHT,
-                        half: SCONCE_HALF,
-                        low: SCONCE_HEIGHT - 0.12,
-                        high: SCONCE_HEIGHT + 0.17,
-                        scale: GVec3::ONE,
-                    },
-                    wall,
-                    along,
-                    glass,
-                );
+                self.wall_part(WALL_SCONCE, wall, along, glass);
             }
             if wall.length() >= SIDEBOARD_RUN && !self.outdoors_beyond(wall) {
                 self.wall_part(
@@ -964,19 +961,7 @@ impl Publics<'_> {
     fn sconces(&mut self, wall: &Wall, pitch: f64, taken: &[Range<f64>], glass: &[Pane]) {
         for along in self.places(wall, pitch, SCONCE_HALF, 0.25, On::Stile) {
             if !taken.iter().any(|taken| taken.contains(&along)) {
-                self.wall_part(
-                    WallPart {
-                        part: SCONCE,
-                        height: SCONCE_HEIGHT,
-                        half: SCONCE_HALF,
-                        low: SCONCE_HEIGHT - 0.12,
-                        high: SCONCE_HEIGHT + 0.17,
-                        scale: GVec3::ONE,
-                    },
-                    wall,
-                    along,
-                    glass,
-                );
+                self.wall_part(WALL_SCONCE, wall, along, glass);
             }
         }
     }

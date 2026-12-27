@@ -4,6 +4,7 @@ use crate::client_seat::ClientSeat;
 use crate::match_host::MatchHost;
 use crate::net_rules::NetRules;
 use crate::room_choices::RoomChoices;
+use crate::room_codec::Refusal;
 use crate::room_roster::{Player, RoomRoster};
 use crate::seat_buffer::SeatBuffer;
 use crate::server_rules::ServerRules;
@@ -221,6 +222,20 @@ impl Room {
             .iter()
             .find(|member| !member.gone)
             .map_or(-1, |member| member.peer)
+    }
+
+    pub(crate) fn hosted_by(&mut self, peer: i32) -> Result<&mut Room, Refusal> {
+        match self.host_peer() == peer {
+            true => Ok(self),
+            false => Err(Refusal::NotHost),
+        }
+    }
+
+    pub(crate) fn waiting(&mut self) -> Result<&mut Room, Refusal> {
+        match self.phase {
+            RoomPhase::Waiting => Ok(self),
+            _ => Err(Refusal::Playing),
+        }
     }
 
     pub fn member_of(&self, peer: i32) -> Option<&Member> {

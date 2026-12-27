@@ -198,8 +198,3 @@ fn growler_to_carve(
     };
     (corners, model.normals.clone(), carving)
 }
-
-/// In the glTF's own axes: the sea at y = 0, the spur along +z.
-pub fn model_of(corners: Vec<Vec3>, normals: Vec<Vec3>) -> Model {
-    Model::new(corners, normals)
-}
