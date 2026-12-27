@@ -20,9 +20,9 @@ const SKIN_PENUMBRA: vec3<f32> = vec3<f32>(0.78, 0.93, 1.0);
 const SKIN_PENUMBRA_MOST: f32 = 1.6;
 // Metres: a shadow's edge on skin is spread as far by the light scattered under it.
 const SKIN_SHADOW_SOFT: f32 = 0.02;
-// Thinness k = exp(-thickness / SKIN_THIN_METRES) lets k^SKIN_THROUGH_POWER through (Beer-Lambert).
+// k = exp(-thickness / SKIN_THIN_METRES) lets k^SKIN_THROUGH_POWER through: ears, hardly fingers.
 const SKIN_THIN_METRES: f32 = 0.01;
-const SKIN_THROUGH_POWER: vec3<f32> = vec3<f32>(1.0, 3.0, 5.0);
+const SKIN_THROUGH_POWER: vec3<f32> = vec3<f32>(2.5, 5.0, 7.5);
 const SKIN_THROUGH: f32 = 0.4;
 const SKIN_THROUGH_WRAP: f32 = 0.3;
 // Metres: the shadow looked up past a thin part's far face, or toward the light for wrapped light.

@@ -21,6 +21,10 @@ use std::sync::Arc;
 /// A held ring's middle over its holder's feet, and ahead: its tube within a body's radius.
 pub(crate) const HELD_HEIGHT: f64 = 1.12;
 pub(crate) const HELD_AHEAD: f64 = 0.32;
+/// Under a low deck its holder's eye ducks and the ring with it, but no nearer her floor.
+const HELD_LOWEST: f64 = 0.38;
+/// Metres from a held ring's tube within which it would fill an eye's view.
+const FILLS_VIEW: f32 = 0.3;
 
 /// At a run's m/s another's chest leans over its feet: its ring is as far ahead of it, and lower.
 const RUN: f64 = 4.0;
@@ -60,19 +64,20 @@ pub struct RingPlace {
     pub prop: usize,
     pub middle: SimVec3,
     pub facing: SimVec3,
+    pub up: SimVec3,
     pub hang: Hang,
     /// The seat holding it.
     pub holder: Option<usize>,
 }
 
 impl RingPlace {
-    /// Its z along its facing; LookRotation's up a flat ring's +z and an upright ring's +y.
+    /// Its z along its facing; LookRotation's up a flat ring's +z and an upright ring's own.
     pub fn turn(&self) -> Quat {
         let normal = crate::axes::point(self.facing).normalize();
         let across = if normal.y.abs() > 0.9 {
             Vec3::Z
         } else {
-            Vec3::Y
+            crate::axes::point(self.up)
         };
         let x = across.cross(normal).normalize();
         let y = normal.cross(x);
@@ -108,14 +113,51 @@ fn before_a_chest(facing: SimVec3, speed: f64, swims: bool) -> (SimVec3, SimVec3
     (middle, facing)
 }
 
-/// A held ring follows `local`'s yaw for the local seat, the snapshots' eased facing for others.
+/// The seat looked out of, in its piece's space: the world's up there, and its look laid level.
+#[derive(Clone, Copy, Debug)]
+pub struct Own {
+    pub seat: usize,
+    pub eye: SimVec3,
+    pub ahead: SimVec3,
+    pub up: SimVec3,
+}
+
+impl Own {
+    /// `piece` its piece's place in the world; none for a look straight up or down.
+    pub fn of(seat: usize, piece: Mat4, eye: Vec3, looking: Vec3) -> Option<Own> {
+        let to_ship = piece.inverse();
+        let ahead = looking.with_y(0.0).try_normalize()?;
+        let way = |way: Vec3| crate::axes::to_sim(to_ship.transform_vector3(way));
+        Some(Own {
+            seat,
+            eye: crate::axes::to_sim(to_ship.transform_point3(eye)),
+            ahead: way(ahead),
+            up: way(Vec3::Y),
+        })
+    }
+
+    /// From the eye, which leans as she lists: the ring keeps its place in the view.
+    fn held(&self, feet: SimVec3) -> SimVec3 {
+        let over = (self.eye - feet).dot(self.up);
+        let under = (sim::eye_clearance::EYE_HEIGHT - HELD_HEIGHT).min(over - HELD_LOWEST);
+        self.eye - (self.up * under.max(0.0)) + (self.ahead * HELD_AHEAD)
+    }
+}
+
+/// Whether a ring at `at`, `radius` to its tube's middle, is so near an eye it fills the view.
+pub fn fills_view(eye: Vec3, at: Mat4, radius: f32) -> bool {
+    let off = at.inverse().transform_point3(eye);
+    (off.truncate().length() - radius).hypot(off.z) < FILLS_VIEW
+}
+
+/// A held ring follows `own`'s eye for the seat looked out of, the snapshots' facing for others.
 pub fn rings(
     layout: &ShipLayout,
     rules: &BrawlRules,
     previous: &Snapshot,
     current: &Snapshot,
     alpha: f64,
-    local: Option<(i32, f64)>,
+    own: Option<Own>,
 ) -> Vec<Option<RingPlace>> {
     let props_then = field(previous, "props").as_records();
     let props_now = field(current, "props").as_records();
@@ -150,6 +192,7 @@ pub fn rings(
         };
         let mut hang = Hang::Along;
         let mut held_by = None;
+        let mut up = SimVec3::UP;
         let (middle, facing) = match state {
             Some(PropBody::Hung) => {
                 let outward = layout.railing_outward(prop.railing);
@@ -175,27 +218,23 @@ pub fn rings(
                         let feet = field(&holder_then, "pos")
                             .as_vec3()
                             .lerp(field(&holder_now, "pos").as_vec3(), alpha);
-                        let from = field(&holder_then, "facing").as_f64();
-                        let yaw = match local {
-                            Some((seat, yaw)) if seat == holder => yaw,
-                            _ => {
-                                from + (SimMath::angle_difference(
-                                    from,
-                                    field(&holder_now, "facing").as_f64(),
-                                ) * alpha)
-                            }
-                        };
-                        let facing = SimVec3::new(yaw.cos(), 0.0, yaw.sin());
-                        let own = local.is_some_and(|(seat, _)| seat == holder);
-                        let speed = field(&holder_then, "vel")
-                            .as_vec3()
-                            .lerp(field(&holder_now, "vel").as_vec3(), alpha)
-                            .dot(facing);
-                        let swims =
-                            field(&holder_now, "state").as_i32() == PlayerBody::Swimming as i32;
-                        let speed = if own { 0.0 } else { speed };
-                        let (middle, facing) = before_a_chest(facing, speed, swims);
-                        (feet + middle, facing)
+                        if let Some(own) = own.filter(|own| held_by == Some(own.seat)) {
+                            up = own.up;
+                            (own.held(feet), own.ahead)
+                        } else {
+                            let from = field(&holder_then, "facing").as_f64();
+                            let to = field(&holder_now, "facing").as_f64();
+                            let yaw = from + (SimMath::angle_difference(from, to) * alpha);
+                            let facing = SimVec3::new(yaw.cos(), 0.0, yaw.sin());
+                            let speed = field(&holder_then, "vel")
+                                .as_vec3()
+                                .lerp(field(&holder_now, "vel").as_vec3(), alpha)
+                                .dot(facing);
+                            let swims =
+                                field(&holder_now, "state").as_i32() == PlayerBody::Swimming as i32;
+                            let (middle, facing) = before_a_chest(facing, speed, swims);
+                            (feet + middle, facing)
+                        }
                     }
                 }
             }
@@ -206,6 +245,7 @@ pub fn rings(
             prop: index,
             middle,
             facing,
+            up,
             hang,
             holder: held_by,
         }));
@@ -795,6 +835,7 @@ mod tests {
             prop: 0,
             middle: SimVec3::ZERO,
             facing: SimVec3::new(0.0, 0.0, 1.0),
+            up: SimVec3::UP,
             hang: Hang::Along,
             holder: None,
         };
@@ -808,6 +849,45 @@ mod tests {
             (lying.turn() * Vec3::Z - Vec3::Y).length() < 1e-5,
             "flat on the deck"
         );
+    }
+
+    #[test]
+    fn an_own_ring_keeps_its_place_in_the_view_as_she_lists_and_as_the_eye_ducks() {
+        let from_the_eye = |list: f32, height: f32| {
+            let piece = Mat4::from_rotation_x(list);
+            let feet = SimVec3::new(3.0, 0.0, 1.0);
+            let eye = piece.transform_point3(crate::axes::point(feet)) + Vec3::Y * height;
+            let looking = Vec3::new(1.0, -0.4, 0.2);
+            let own = Own::of(0, piece, eye, looking).expect("no look straight down");
+            let middle = piece.transform_point3(crate::axes::point(own.held(feet)));
+            let ring = RingPlace {
+                prop: 0,
+                middle: own.held(feet),
+                facing: own.ahead,
+                up: own.up,
+                hang: Hang::Along,
+                holder: Some(0),
+            };
+            let up = piece.to_scale_rotation_translation().1 * ring.turn() * Vec3::Y;
+            assert!(up.distance(Vec3::Y) < 1e-4, "upright by the horizon: {up}");
+            middle - eye
+        };
+        let level = from_the_eye(0.0, 1.6);
+        assert!((level.y + 0.48).abs() < 1e-4 && level.length() < 0.6);
+        for list in [-0.6, 0.3, 0.45] {
+            assert!(from_the_eye(list, 1.6).distance(level) < 1e-4);
+        }
+        assert!(from_the_eye(0.0, 1.1).distance(level) < 1e-4, "ducked");
+        assert!(from_the_eye(0.0, 0.6).y > -0.23, "over her floor");
+    }
+
+    #[test]
+    fn a_ring_at_the_eye_fills_its_view_and_one_an_arm_away_does_not() {
+        let at = Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0));
+        let from = |x: f32, z: f32| fills_view(Vec3::new(1.0 + x, 2.0, 3.0 + z), at, 0.255);
+        assert!(from(0.0, 0.1), "through its middle");
+        assert!(from(0.3, 0.2));
+        assert!(!from(0.0, 0.5) && !from(0.7, 0.0));
     }
 
     #[test]
