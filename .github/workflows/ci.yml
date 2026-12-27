@@ -8,6 +8,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # Main's protection requires these jobs by name: rename, add or drop one there too (ADR 0582).
   # Each system's tests in four parts side by side, about even in build and run (ADR 0128, 0310):
   # the sim, the bots' whole matches, the rest of the game's crates with the soak, and the rest
   # (the engine and the client, which builds the game's libraries but not their tests). The rest
