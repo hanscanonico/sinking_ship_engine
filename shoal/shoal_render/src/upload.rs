@@ -186,10 +186,7 @@ impl Renderer {
 
     /// What [`MeshLevels::of`] is asked for, to make levels as this renderer would (ADR 0051).
     pub fn lod_making(&self) -> lod::Making {
-        lod::Making {
-            levels: self.lod_levels,
-            reorder: self.lod_reorder,
-        }
+        self.lod_making
     }
 
     /// Into the mesh pool (ADR 0047), or buffers of its own when the pool is off or it is empty.

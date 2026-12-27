@@ -380,19 +380,22 @@ pub fn load_texture(cache_dir: &Path, key: u64) -> Result<BakedTexture, AssetErr
     Ok(t)
 }
 
+fn try_par_map<T: Sync, R: Send>(
+    items: &[T],
+    f: impl Fn(&T) -> Result<R, AssetError> + Sync,
+) -> Result<Vec<R>, AssetError> {
+    par_map(items, f).into_iter().collect()
+}
+
 pub fn load_all(glbs: &[PathBuf], cache_dir: &Path) -> Result<AssetLibrary, AssetError> {
-    let models = par_map(glbs, |g| load_baked(g, cache_dir))
-        .into_iter()
-        .collect::<Result<Vec<_>, _>>()?;
+    let models = try_par_map(glbs, |g| load_baked(g, cache_dir))?;
     let mut keys: Vec<u64> = models
         .iter()
         .flat_map(|m| m.textures.iter().map(|t| t.key))
         .collect();
     keys.sort_unstable();
     keys.dedup();
-    let textures = par_map(&keys, |&k| load_texture(cache_dir, k))
-        .into_iter()
-        .collect::<Result<Vec<_>, _>>()?;
+    let textures = try_par_map(&keys, |&k| load_texture(cache_dir, k))?;
     Ok(AssetLibrary {
         models,
         textures: keys.into_iter().zip(textures).collect(),
@@ -578,9 +581,7 @@ pub struct FigureLibrary {
 pub fn load_figures(glbs: &[PathBuf], cache_dir: &Path) -> Result<FigureLibrary, AssetError> {
     let lib = load_all(glbs, cache_dir)?;
     let file_bytes = lib.file_bytes();
-    let figures = par_map(&lib.models, BakedFigure::from_baked)
-        .into_iter()
-        .collect::<Result<Vec<_>, _>>()?;
+    let figures = try_par_map(&lib.models, BakedFigure::from_baked)?;
     Ok(FigureLibrary {
         figures,
         textures: lib.textures,
@@ -974,9 +975,7 @@ pub fn bake_all(
         .collect();
 
     // 1. Parse every glTF (JSON and buffers; images stay encoded).
-    let scans = par_map(&glbs, |g| scan(g))
-        .into_iter()
-        .collect::<Result<Vec<_>, _>>()?;
+    let scans = try_par_map(&glbs, |g| scan(g))?;
 
     // 2. Distinct images across all models: read, stamp and hash each once.
     let mut by_path: HashMap<PathBuf, usize> = HashMap::new();

@@ -138,6 +138,7 @@ pub mod maths;
 pub mod mesh_builder;
 pub mod mesh_share;
 pub mod mooring_fittings;
+mod nearest;
 pub(crate) mod neighbourhood;
 pub mod open_beams;
 pub mod paint;

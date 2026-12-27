@@ -36,6 +36,11 @@ struct Squares {
     cells: Vec<Vec<i32>>,
 }
 
+#[inline]
+fn outside(at: f64, low: f64, high: f64) -> bool {
+    at < low || at >= high
+}
+
 impl CellMap {
     pub const NONE: i32 = -1;
 
@@ -163,15 +168,15 @@ impl CellMap {
             let at = index as usize;
             let low = self.low[at];
             let high = self.high[at];
-            if ship_point.x < low.x || ship_point.x >= high.x {
+            if outside(ship_point.x, low.x, high.x) {
                 continue;
             }
 
-            if ship_point.y < low.y || ship_point.y >= high.y {
+            if outside(ship_point.y, low.y, high.y) {
                 continue;
             }
 
-            if ship_point.z < low.z || ship_point.z >= high.z {
+            if outside(ship_point.z, low.z, high.z) {
                 continue;
             }
 
@@ -234,11 +239,11 @@ impl CellMap {
         for &index in &squares.cells[((slot * squares.across) + across) as usize] {
             let low = self.low[index as usize];
             let high = self.high[index as usize];
-            if ship_point.x < low.x || ship_point.x >= high.x {
+            if outside(ship_point.x, low.x, high.x) {
                 continue;
             }
 
-            if ship_point.z < low.z || ship_point.z >= high.z {
+            if outside(ship_point.z, low.z, high.z) {
                 continue;
             }
 
@@ -253,7 +258,7 @@ impl CellMap {
             cell = Self::NONE;
             for &index in column.iter() {
                 let at = index as usize;
-                if under.y < self.low[at].y || under.y >= self.high[at].y {
+                if outside(under.y, self.low[at].y, self.high[at].y) {
                     continue;
                 }
 

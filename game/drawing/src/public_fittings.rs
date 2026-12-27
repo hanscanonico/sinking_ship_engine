@@ -13,7 +13,9 @@ use crate::room_lining;
 use crate::room_walls::{self, Wall, HEADROOM, SLIVER, WALL_MAX};
 use crate::set_out;
 use crate::survey::Survey;
-use crate::wall_dresser::{stepped, Pane, WallDresser, WallPart, BESIDE, BODY_REACH, GLASS_CLEAR};
+use crate::wall_dresser::{
+    equal_bays, Pane, WallDresser, WallPart, BESIDE, BODY_REACH, GLASS_CLEAR,
+};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -867,15 +869,11 @@ impl Publics<'_> {
                 .collect()
         });
         // C#'s Math.Round: to even.
-        let across = ((area.size.x / BASKET_PITCH).round_ties_even() as i32).max(1);
-        let down = ((area.size.y / BASKET_PITCH).round_ties_even() as i32).max(1);
+        let across = ((area.size.x / BASKET_PITCH).round_ties_even() as usize).max(1);
+        let down = ((area.size.y / BASKET_PITCH).round_ties_even() as usize).max(1);
         for i in 0..across {
             for j in 0..down {
-                let at = area.position
-                    + Vec2::new(
-                        area.size.x * (i as f64 + 0.5) / across as f64,
-                        area.size.y * (j as f64 + 0.5) / down as f64,
-                    );
+                let at = area.middle_of([i, j], [across, down]);
                 let by_lamp = lamps.iter().any(|&lamp| (lamp - at).length() < 1.0);
                 let hook = self.deckhead(the_room, at);
                 if by_lamp || hook.is_nan() {
@@ -919,10 +917,8 @@ impl Publics<'_> {
         if b - a < 0.6 {
             return;
         }
-        let bays = ((b - a) / BAY).ceil().max(1.0);
-        let width = stepped((b - a) / bays);
-        for bay in 0..bays as i32 {
-            let middle = (a + b) * 0.5 + width * (bay as f64 + 0.5 - bays * 0.5);
+        let (width, bays) = equal_bays(a, b, ((b - a) / BAY).ceil().max(1.0));
+        for middle in bays {
             if self.head_over(wall, middle) >= BOOKCASE_TOP + 0.02 {
                 self.wall_part(
                     WallPart {
