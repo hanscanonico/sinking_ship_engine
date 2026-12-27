@@ -232,8 +232,6 @@ mod tests {
     use crate::lamp_places::Hung;
     use crate::maths::GRAVITY;
     use crate::ship_lamps::RoomBox;
-    use sim::rect2::Rect2;
-    use sim::vec2::Vec2;
 
     fn cabin(deckhead: f64) -> Lamp {
         let mount = sim::Vec3::new(4.0, deckhead, 1.0);
@@ -248,13 +246,10 @@ mod tests {
                 true,
             ),
             range: 6.0,
-            width: 0.12,
             radius: 0.06,
             bulbs: 1,
             has_down: false,
-            swings: false,
             room_box: RoomBox {
-                area: Rect2::new(Vec2::new(2.0, -1.0), Vec2::new(4.0, 4.0)),
                 floor: 0.0,
                 top: deckhead,
             },

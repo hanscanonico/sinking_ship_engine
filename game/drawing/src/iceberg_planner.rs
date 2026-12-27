@@ -118,7 +118,6 @@ pub struct Growler {
 pub struct IcebergPlanner {
     pub hit_tick: i32,
     pub scrape_end: i32,
-    pub berg: &'static str,
     pub height: f64,
     pub radius: f64,
     pub depth: f64,
@@ -187,7 +186,6 @@ impl IcebergPlanner {
         let mut planner = IcebergPlanner {
             hit_tick: struck,
             scrape_end,
-            berg,
             height,
             radius,
             depth,

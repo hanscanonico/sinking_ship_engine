@@ -60,7 +60,6 @@ pub const NO_HEAD: f32 = 1e-4;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ArmsFrame {
-    pub seat: i32,
     pub arm_move: ArmMove,
 
     /// In the holder's space (the eye's axes, unsquashed).
@@ -335,7 +334,7 @@ impl FirstPersonArms {
             &fists,
             None,
         );
-        self.frame(seat, arm_move, inside)
+        self.frame(arm_move, inside)
     }
 
     fn ride(&mut self, seconds: f32, eye: Mat3) {
@@ -358,11 +357,10 @@ impl FirstPersonArms {
         );
     }
 
-    fn frame(&mut self, seat: i32, arm_move: ArmMove, inside: bool) -> ArmsFrame {
+    fn frame(&mut self, arm_move: ArmMove, inside: bool) -> ArmsFrame {
         self.shown_now = true;
         let (_, turn, offset) = self.holder.to_scale_rotation_translation();
         ArmsFrame {
-            seat,
             arm_move,
             pose: self.shown,
             holder: Mat4::from_scale_rotation_translation(

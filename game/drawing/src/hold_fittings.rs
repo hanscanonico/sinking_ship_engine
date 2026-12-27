@@ -85,7 +85,7 @@ pub fn placements<'a>(
         let Some(indoors) = indoors else {
             return placed;
         };
-        for side in room_sides::of(layout, room, index, Some(indoors)) {
+        for side in room_sides::of(layout, room, Some(indoors)) {
             if !side.hull || side.length() < 1.0 {
                 continue;
             }

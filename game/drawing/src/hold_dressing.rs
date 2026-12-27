@@ -350,7 +350,7 @@ impl<'a> Stow<'a> {
     ) -> Stow<'a> {
         let floor = room.floor_height;
         let near = room.area.grow(1.0);
-        let sides = room_sides::of(layout, room, index, Some(indoors));
+        let sides = room_sides::of(layout, room, Some(indoors));
         let decks = room_sides::decks_on(layout, floor, near);
         let solids = layout
             .blockers

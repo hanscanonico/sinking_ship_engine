@@ -10,12 +10,9 @@ pub const NEAR: f32 = sim::eye_clearance::NEAR as f32;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Eye {
-    pub position: Vec3,
     /// Unit, square to `up`.
     pub forward: Vec3,
     pub up: Vec3,
-    /// Radians.
-    pub fov_y: f32,
 }
 
 impl Eye {
@@ -34,7 +31,6 @@ impl Eye {
         Eye {
             forward: (own * (turn * -Vec3::Z)).normalize(),
             up: (own * (turn * Vec3::Y)).normalize(),
-            ..*self
         }
     }
 
@@ -60,26 +56,24 @@ mod tests {
     use super::*;
 
     /// `yaw` in radians from her bow toward starboard about the world's up; `pitch` over level.
-    fn level(position: Vec3, yaw: f32, pitch: f32, fov_y: f32) -> Eye {
+    fn level(yaw: f32, pitch: f32) -> Eye {
         let ahead = Vec3::new(yaw.cos(), 0.0, yaw.sin());
         Eye {
-            position,
             forward: ahead * pitch.cos() + Vec3::Y * pitch.sin(),
             up: -ahead * pitch.sin() + Vec3::Y * pitch.cos(),
-            fov_y,
         }
     }
 
     #[test]
     fn an_eye_looks_along_its_yaw_and_up_by_its_pitch() {
-        let eye = level(Vec3::ZERO, std::f32::consts::FRAC_PI_2, 0.3, 1.0);
+        let eye = level(std::f32::consts::FRAC_PI_2, 0.3);
         assert!((eye.forward - Vec3::new(0.0, 0.3f32.sin(), 0.3f32.cos())).length() < 1e-6);
         assert!(eye.forward.dot(eye.up).abs() < 1e-6);
         assert!(
             (eye.right() - Vec3::new(-1.0, 0.0, 0.0)).length() < 1e-5,
             "looking to starboard, her stern is to its right"
         );
-        let (yaw, pitch) = level(Vec3::ZERO, 0.0, 0.0, 1.0).yaw_pitch();
+        let (yaw, pitch) = level(0.0, 0.0).yaw_pitch();
         assert!(
             (yaw + std::f32::consts::FRAC_PI_2).abs() < 1e-6,
             "Shoal's -Z turned to +X"
@@ -89,7 +83,7 @@ mod tests {
 
     #[test]
     fn a_kick_nods_the_eye_and_a_roll_tips_its_up() {
-        let eye = level(Vec3::ZERO, 0.0, 0.0, 1.0);
+        let eye = level(0.0, 0.0);
         let nodded = eye.kicked(Vec3::new(-0.1, 0.0, 0.0));
         assert!(nodded.forward.y < 0.0, "nodded down");
         let rolled = eye.kicked(Vec3::new(0.0, 0.0, -0.1));

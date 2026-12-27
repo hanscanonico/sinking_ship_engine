@@ -122,7 +122,6 @@ pub struct WalkGraph {
     /// Per platform, then their sum in layout order: read off the layout once, never per pose.
     deck_areas: Arc<Vec<f64>>,
     deck_area: f64,
-    heights_known: bool,
     lowest_known: bool,
     /// Reused by Route, WadeOut, WayAshore and HighestReachable; none keeps it past its answer.
     own_search: WalkSearch,
@@ -193,7 +192,6 @@ impl WalkGraph {
             zone_corners: Arc::default(),
             deck_areas: Arc::default(),
             deck_area: 0.0,
-            heights_known: false,
             lowest_known: false,
             own_search: WalkSearch::new(0),
             surfaces,
@@ -402,7 +400,6 @@ impl WalkGraph {
             zone_corners: Arc::clone(&like.zone_corners),
             deck_areas: Arc::clone(&like.deck_areas),
             deck_area: like.deck_area,
-            heights_known: false,
             lowest_known: false,
             own_search: WalkSearch::new(0),
             surfaces,
@@ -1415,7 +1412,6 @@ impl WalkGraph {
         self.heights.fill(f64::NAN);
         self.lowest.fill(f64::NAN);
         self.flooded_share = f64::NAN;
-        self.heights_known = false;
         self.lowest_known = false;
         self.portals_closed = [None, None, None, None];
         self.ends.read(pose);

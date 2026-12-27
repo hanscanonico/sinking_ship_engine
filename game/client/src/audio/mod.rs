@@ -23,7 +23,7 @@ use sound::film::Film;
 use sound::kept::Kept;
 use sound::music::{Music, Tune};
 use sound::ui::UiEvent;
-use sound::{acoustics, readings, Clips, Ears, MatchSound, SoundKit};
+use sound::{acoustics, readings, Clips, MatchSound, SoundKit};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -383,13 +383,9 @@ impl Audio {
             (Some(_), None) => {}
             (None, _) => {
                 let (kit, clips) = (&loaded.kit, &mut loaded.clips);
-                let menu = self.menu.get_or_insert_with(|| {
-                    let ears = Ears {
-                        listener_seat: None,
-                        local_seat: None,
-                    };
-                    MatchSound::start(ctl, clips, kit, false, ears, 1)
-                });
+                let menu = self
+                    .menu
+                    .get_or_insert_with(|| MatchSound::start(ctl, clips, kit, false, 1));
                 let around = Surroundings {
                     above_sea: eye.y - readings::EYE_HEIGHT as f32,
                     ..Surroundings::default()

@@ -191,7 +191,7 @@ pub fn placements(
         for which in 0..stairs.len() {
             keep_clear_box(layout, &mut placed, room, index, &stairs, which);
         }
-        for side in room_sides::of(layout, room, index, indoors) {
+        for side in room_sides::of(layout, room, indoors) {
             // Its sides along her are her sides.
             if side.length() < 2.0 || side.outward.y == 0.0 {
                 continue;

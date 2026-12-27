@@ -22,10 +22,8 @@ pub struct PosedParts {
 
 #[derive(Clone, Debug)]
 pub struct Person {
-    pub look: FigureLook,
     pub figure: SeatFigure,
     pub charge: SeatCharge,
-    pub shown: bool,
     sway: Sway,
     /// The tick of the last shove seen landing; `i32::MIN` until one is seen.
     hit_at: i32,
@@ -41,10 +39,8 @@ impl Person {
         let look = FigureLook::new(seat_look);
         let figure = SeatFigure::new(&look, &clips[look.figure.min(clips.len() - 1)]);
         Person {
-            look,
             figure,
             charge: SeatCharge::new(false, seed),
-            shown: false,
             sway: Sway::new(seed as u32),
             hit_at: i32::MIN,
             action: PlayerAction::Idle,
@@ -96,7 +92,6 @@ impl SeatFigures {
     /// For a seat that is out, or the one looked out of.
     pub fn hide(&mut self, seat: usize) {
         let person = &mut self.seats[seat];
-        person.shown = false;
         person.figure.set_shown(false);
         person.charge.hide();
         person.sway.reset();
@@ -143,7 +138,6 @@ impl SeatFigures {
         };
         let rules = &self.rules;
         let person = &mut self.seats[seat];
-        person.shown = true;
         let held = field(entry, "hitstop").as_i32() > 0;
         // From how it is drawn turned, not from where its body has already faced.
         let going = person.figure.turn().inverse() * crate::axes::point(velocity);

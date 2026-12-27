@@ -86,8 +86,6 @@ pub struct Placed<'a> {
     pub part: &'static str,
     pub place: Mat4,
     pub room: &'a ShipRoom,
-    /// None for one on a wall.
-    pub blocker: Option<usize>,
 }
 
 pub fn is_front(part: &str) -> bool {
@@ -142,7 +140,6 @@ pub fn placements<'a>(
             put(
                 &mut placed,
                 space.room,
-                None,
                 SHELL,
                 footing(Vec2::new(shell.x, shell.z), shell.y),
                 Vec2::new(into.y, -into.x),
@@ -152,7 +149,6 @@ pub fn placements<'a>(
             put(
                 &mut placed,
                 space.room,
-                None,
                 FRONT,
                 footing(Vec2::new(foot.x, foot.z), foot.y),
                 into,
@@ -171,7 +167,6 @@ pub fn placements<'a>(
 
 fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
     let machine = found.blocker;
-    let index = Some(found.index);
     let area = machine.area;
     let along_x = area.size.x >= area.size.y;
     let along = Vec2::axis(along_x);
@@ -187,7 +182,7 @@ fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
     let whole = GVec3::new(length, breadth, height);
     let mut stand = |part: &'static str, at: Vec2, up: f32, facing: Vec2, scale: GVec3| {
         let foot = footing(at, machine.bottom + up as f64);
-        put(placed, found.room, index, part, foot, facing, scale);
+        put(placed, found.room, part, foot, facing, scale);
     };
     match found.piece {
         Piece::Engine => {
@@ -388,7 +383,6 @@ fn hung<'a>(
         put(
             placed,
             space.room,
-            None,
             part,
             footing(Vec2::new(foot.x, foot.z), foot.y),
             -side.outward,
@@ -485,7 +479,6 @@ fn pipe<'a>(
         put(
             placed,
             room,
-            None,
             SIDE_PIPE,
             footing(Vec2::new(at.x, at.z), at.y),
             inward,
@@ -496,7 +489,6 @@ fn pipe<'a>(
             put(
                 placed,
                 room,
-                None,
                 FLANGE,
                 footing(Vec2::new(joint.x, joint.z), joint.y),
                 inward,
@@ -511,7 +503,6 @@ fn pipe<'a>(
         put(
             placed,
             room,
-            None,
             BRACKET,
             footing(Vec2::new(at.x, at.z), at.y),
             inward,
@@ -542,7 +533,6 @@ fn coal_face<'a>(placed: &mut Vec<Placed<'a>>, room: &'a ShipRoom, side: &Side) 
             put(
                 placed,
                 room,
-                None,
                 COAL,
                 footing(Vec2::new(at.x, at.z), at.y),
                 inward,
@@ -562,7 +552,6 @@ fn coal_face<'a>(placed: &mut Vec<Placed<'a>>, room: &'a ShipRoom, side: &Side) 
             put(
                 placed,
                 room,
-                None,
                 TOOLS,
                 footing(Vec2::new(at.x, at.z), at.y),
                 inward,
@@ -577,7 +566,6 @@ fn coal_face<'a>(placed: &mut Vec<Placed<'a>>, room: &'a ShipRoom, side: &Side) 
 fn put<'a>(
     placed: &mut Vec<Placed<'a>>,
     room: &'a ShipRoom,
-    blocker: Option<usize>,
     part: &'static str,
     foot: GVec3,
     facing: Vec2,
@@ -588,7 +576,6 @@ fn put<'a>(
         part,
         place: stand_scaled(foot, way(across), way(facing), GVec3::Y, scale),
         room,
-        blocker,
     });
 }
 

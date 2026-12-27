@@ -248,8 +248,6 @@ pub struct FrameStats {
     pub triangles: u64,
     /// An item in two cascades counts twice.
     pub shadow_instances: u32,
-    pub culled: u32,
-    pub lights: u32,
     pub sprites: u32,
     pub sprite_runs: u32,
     /// The depth prepass and the lit pass each; the skinned and the see-through apart (ADR 0051).
@@ -328,7 +326,6 @@ pub(crate) struct GpuMesh {
 /// `bounds` in its own space.
 pub(crate) struct MeshSlot {
     pub(crate) gpu: GpuMesh,
-    pub(crate) triangles: u32,
     pub(crate) bounds: Vec4,
     pub(crate) room: slots::Room,
     /// Its place in the mesh pool (`MeshPool::release` when it goes) and the pool's page.

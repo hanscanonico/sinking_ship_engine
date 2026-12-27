@@ -389,7 +389,6 @@ fn slot_row(l: &LocalLight, tiles: Tiles) -> ShadowSlotU {
 
 pub(crate) struct LightFrame {
     pub faces: Vec<FaceJob>,
-    pub lights: u32,
     /// Lights in view past MAX_LIGHTS, the furthest, left out.
     pub dropped: u32,
 }
@@ -638,11 +637,7 @@ impl LightsGpu {
             }
             queue.write_buffer(&self.face_uniforms, 0, &bytes);
         }
-        LightFrame {
-            faces,
-            lights: gpu.len() as u32,
-            dropped,
-        }
+        LightFrame { faces, dropped }
     }
 
     /// (its distance squared, its index) of each light seen, nearest first, and how many are left out.

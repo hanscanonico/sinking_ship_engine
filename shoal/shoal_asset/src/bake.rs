@@ -482,7 +482,6 @@ pub struct FigureStats {
 
 #[derive(Clone, Debug)]
 pub struct TextureReport {
-    pub key: u64,
     pub sources: Vec<PathBuf>,
     pub role: TexRole,
     pub format: TexFormat,
@@ -721,7 +720,6 @@ fn bake_texture(
         .collect();
     sources.dedup();
     Ok(TextureReport {
-        key: job.key,
         sources,
         role: job.role,
         format,

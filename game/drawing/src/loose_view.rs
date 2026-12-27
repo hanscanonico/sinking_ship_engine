@@ -3,7 +3,7 @@
 use crate::room_style::{style_of, Style};
 use crate::stands::{stand_scaled, way};
 use crate::{her_measures, ship_drawing};
-use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
+use glam::{Mat3, Mat4, Quat, Vec3};
 use sim::bonus_kind::BonusKind;
 use sim::brawl_rules::BrawlRules;
 use sim::match_state::MatchState;
@@ -89,9 +89,6 @@ pub struct BonusPlace {
     pub piece: i32,
     pub foot: SimVec3,
     pub middle: SimVec3,
-    pub radius: f32,
-    pub height: f32,
-    pub mark: Vec4,
 }
 
 /// Where a held ring's middle is from its holder's feet, and its facing.
@@ -539,14 +536,6 @@ pub fn bonuses(
                 piece,
                 foot: point,
                 middle: point + SimVec3::new(0.0, kind.height * 0.5, 0.0),
-                radius: kind.radius as f32,
-                height: kind.height as f32,
-                mark: Vec4::new(
-                    kind.mark.x as f32,
-                    kind.mark.y as f32,
-                    kind.mark.z as f32,
-                    1.0,
-                ),
             })
         })
         .collect()

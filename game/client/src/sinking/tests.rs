@@ -648,11 +648,9 @@ fn a_pour_is_bent_out_by_its_throw_and_drawn_from_both_faces() {
         up: sim::Vec3::new(0.0, 1.0, 0.0),
         forward: sim::Vec3::new(-1.0, 0.0, 0.0),
         size: sim::Vec3::new(0.8, 2.0, 1.0),
-        kind: 0.0,
         extent: [0.8, 2.0],
         strength: 1.0,
         thrown: sim::Vec3::new(0.0, 0.0, 0.5),
-        burst: -1.0,
         room: drawing::pour_plan::ANYWHERE,
         outdoor: false,
     };

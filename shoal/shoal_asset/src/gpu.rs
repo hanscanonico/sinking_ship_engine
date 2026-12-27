@@ -3,7 +3,7 @@
 use crate::baked::{BakedModel, BakedTexture};
 use std::collections::HashMap;
 
-use glam::{Mat4, Vec3};
+use glam::Mat4;
 use shoal_render::{
     BcFormat, DrawItem, MaterialDesc, MaterialHandle, MeshHandle, Renderer, SkinnedItem,
     SkinnedMeshHandle, TextureHandle,
@@ -50,8 +50,6 @@ pub struct GpuModel {
     pub parts: Vec<(MeshHandle, MaterialHandle, Mat4)>,
     /// Root node name of each part, parallel to `parts`.
     pub roots: Vec<String>,
-    pub bounds_min: Vec3,
-    pub bounds_max: Vec3,
 }
 
 impl GpuModel {
@@ -70,8 +68,6 @@ impl GpuModel {
         Self {
             parts,
             roots: model.parts.iter().map(|p| p.root_name.clone()).collect(),
-            bounds_min: model.bounds_min,
-            bounds_max: model.bounds_max,
         }
     }
 
@@ -106,8 +102,6 @@ impl GpuModel {
         Self {
             parts,
             roots: model.parts.iter().map(|p| p.root_name.clone()).collect(),
-            bounds_min: model.bounds_min,
-            bounds_max: model.bounds_max,
         }
     }
 

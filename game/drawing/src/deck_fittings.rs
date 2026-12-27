@@ -56,12 +56,10 @@ pub(crate) const TARRED: [(Finish, Finish); 2] = [
     (Finish::Iron, Finish::White),
 ];
 
-/// `blocker`: the box's index among her blockers.
 #[derive(Clone, Debug)]
 pub struct Placed {
     pub part: &'static str,
     pub place: Mat4,
-    pub blocker: usize,
 }
 
 pub fn has(kit: &dyn Kit) -> bool {
@@ -114,7 +112,6 @@ struct Plan {
 
 struct Putter<'p> {
     bottom: f64,
-    blocker: usize,
     placed: &'p mut Vec<Placed>,
 }
 
@@ -133,11 +130,7 @@ impl Putter<'_> {
         let scale = size / made;
         let foot = crate::axes::point_of(at.x, self.bottom + lift, at.y);
         let place = stand_scaled(foot, way(across), way(facing), GVec3::Y, scale);
-        self.placed.push(Placed {
-            part,
-            place,
-            blocker: self.blocker,
-        });
+        self.placed.push(Placed { part, place });
     }
 }
 
@@ -165,7 +158,6 @@ fn place(found: &Found, placed: &mut Vec<Placed>) {
     };
     let mut put = Putter {
         bottom: blocker.bottom,
-        blocker: found.index,
         placed,
     };
     match found.piece {

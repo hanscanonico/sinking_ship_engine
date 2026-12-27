@@ -34,14 +34,10 @@ pub struct Placed {
     pub up: Vec3,
     pub forward: Vec3,
     pub size: Vec3,
-    /// 0 a fall, 1 froth.
-    pub kind: f32,
     pub extent: [f32; 2],
     pub strength: f32,
     /// A fall's arc out along its local z; a round jet's crossing along x.
     pub thrown: Vec3,
-    /// 0…1; -1 for none.
-    pub burst: f32,
     /// Fragments outside it are discarded.
     pub room: Aabb,
     /// Not on `LAYER_INSIDE`.
@@ -132,7 +128,6 @@ impl InnerPours {
                     up,
                     wide,
                     pocket_plan::LEAK_STRENGTH as f32,
-                    -1.0,
                     bubbles.room,
                     bubbles.outdoor,
                 ));
@@ -172,7 +167,6 @@ impl InnerPours {
                 up,
                 blown.width,
                 1.0,
-                *age / BURST_SECONDS,
                 crate::pour_plan::ANYWHERE,
                 false,
             ));
@@ -221,11 +215,9 @@ fn hang(frame: &mut Pours, index: usize, sheet: &Sheet, clock: f32) {
         up: sheet.up,
         forward,
         size: Vec3::new(wide, sheet.tall, 1.0),
-        kind: 0.0,
         extent: [wide as f32, sheet.tall as f32],
         strength,
         thrown,
-        burst: -1.0,
         room: sheet.room,
         outdoor: sheet.outdoor,
     };
@@ -265,11 +257,9 @@ fn hang(frame: &mut Pours, index: usize, sheet: &Sheet, clock: f32) {
         up: sheet.up,
         forward: sheet.normal,
         size: Vec3::new(sheet.landing_across, 1.0, sheet.landing_along),
-        kind: 1.0,
         extent: [sheet.landing_across as f32, sheet.landing_along as f32],
         strength,
         thrown: Vec3::ZERO,
-        burst: -1.0,
         room: sheet.room,
         outdoor: sheet.outdoor,
     });
@@ -368,15 +358,7 @@ fn beside(sheet: &Placed, top: Vec3, sign: f64, over: impl Fn(Vec3) -> Option<f3
     }
 }
 
-fn flat(
-    at: Vec3,
-    up: Vec3,
-    wide: f64,
-    strength: f32,
-    burst: f32,
-    room: Aabb,
-    outdoor: bool,
-) -> Placed {
+fn flat(at: Vec3, up: Vec3, wide: f64, strength: f32, room: Aabb, outdoor: bool) -> Placed {
     // Unity's FromToRotation(up, up'): the shortest turn from her up to the world's.
     let forward = {
         let f = Vec3::new(0.0, 0.0, 1.0);
@@ -395,11 +377,9 @@ fn flat(
         up,
         forward,
         size: Vec3::new(wide, 1.0, wide),
-        kind: 1.0,
         extent: [wide as f32, wide as f32],
         strength,
         thrown: Vec3::ZERO,
-        burst,
         room,
         outdoor,
     }
@@ -489,11 +469,9 @@ mod tests {
             up: Vec3::new(0.0, 1.0, 0.0),
             forward: Vec3::new(0.0, 0.0, 1.0),
             size: Vec3::new(1.0, 1.0, 1.0),
-            kind: 0.0,
             extent: [1.0, 1.0],
             strength: 1.0,
             thrown: Vec3::ZERO,
-            burst: -1.0,
             room: crate::pour_plan::ANYWHERE,
             outdoor: false,
         }

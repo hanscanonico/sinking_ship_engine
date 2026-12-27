@@ -583,7 +583,6 @@ impl Renderer {
                 allots: true,
             },
         );
-        stats.lights = lf.lights;
         stats.dropped = Dropped {
             lights: lf.dropped,
             ..self.dropped

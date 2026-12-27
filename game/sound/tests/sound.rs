@@ -11,7 +11,7 @@ use sound::kept::Kept;
 use sound::mix::*;
 use sound::music::{Music, Tune};
 use sound::player::{is_woman, CuePlayer};
-use sound::{Clips, Cue, CueKind, CuePlayed, Ears, Ground, Heard, MatchSound, SoundKit};
+use sound::{Clips, Cue, CueKind, CuePlayed, Ground, Heard, MatchSound, SoundKit};
 
 const RATE: u32 = 48_000;
 
@@ -385,11 +385,7 @@ fn her_hull_is_heard_deep_in_her_and_the_water_under_it() {
 fn a_match_is_heard_through_the_mixer() {
     let kit = kit();
     let (mut ctl, mut mix, mut clips) = rig(&kit);
-    let ears = Ears {
-        listener_seat: Some(0),
-        local_seat: Some(0),
-    };
-    let mut sound = MatchSound::start(&mut ctl, &mut clips, &kit, true, ears, 11);
+    let mut sound = MatchSound::start(&mut ctl, &mut clips, &kit, true, 11);
     assert_eq!(ctl.playing_count(), 6, "sea, wind, rush, lap, hull, under");
     let mut bed_mix = sound.update(
         &mut ctl,
@@ -589,11 +585,7 @@ fn hums_follow_their_bonus() {
 fn a_full_shove_has_weight_and_draws_one_cry_at_a_time() {
     let kit = kit();
     let (mut ctl, _mix, mut clips) = rig(&kit);
-    let ears = Ears {
-        listener_seat: Some(0),
-        local_seat: Some(0),
-    };
-    let mut sound = MatchSound::start(&mut ctl, &mut clips, &kit, false, ears, 5);
+    let mut sound = MatchSound::start(&mut ctl, &mut clips, &kit, false, 5);
     let mut voices = |heavy| {
         let before = ctl.playing_count();
         let blow = Cue {
