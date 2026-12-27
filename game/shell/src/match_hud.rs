@@ -1,5 +1,6 @@
 //! The match's HUD as a model, from the snapshot, the sim's schedule and the eye's view.
 
+use crate::keys::Action;
 use std::sync::Arc;
 
 use sim::bonus_kind::BonusKind;
@@ -374,7 +375,7 @@ impl MatchHud {
         let mut chips = Vec::new();
         if pose.lurch_soon != 0.0 {
             let brace = if seeing.is_some() && view.eye_seat == local {
-                words.keys.word("brace")
+                words.keys.word(Action::Brace)
             } else {
                 ""
             };

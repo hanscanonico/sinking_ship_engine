@@ -15,7 +15,7 @@ impl Flow {
         };
         if self.pad.is_some() && self.settings.swap_sticks {
             let stick = self.lang.t("Right stick");
-            for way in ["move_up", "move_down", "move_left", "move_right"] {
+            for way in shell::keys::WALKING {
                 self.keys.set(way, &stick, &stick);
             }
         }
@@ -81,22 +81,22 @@ impl Flow {
 
     /// The key for the row waiting, if it is a key's.
     pub(super) fn bind_key(&mut self, under: Under, key: KeyInput) -> Vec<Effect> {
-        let waiting = self.settings_menu.rebinding.clone();
+        let waiting = self.settings_menu.rebinding;
         let Some(action) = waiting.filter(|_| !self.settings_menu.hears_pad()) else {
             return Vec::new();
         };
-        let clashes = self.bindings.clashes_in_replays(&action, key);
-        let bound = self.bindings.bind(&action, key);
+        let clashes = self.bindings.clashes_in_replays(action, key);
+        let bound = self.bindings.bind(action, key);
         self.heard_for_row(under, bound, clashes)
     }
 
     /// The button for the row waiting, if it is on the gamepad's page.
     pub(super) fn bind_pad(&mut self, under: Under, button: PadButton) -> Vec<Effect> {
-        let waiting = self.settings_menu.rebinding.clone();
+        let waiting = self.settings_menu.rebinding;
         let Some(action) = waiting.filter(|_| self.settings_menu.hears_pad()) else {
             return Vec::new();
         };
-        let bound = self.bindings.pad.bind(&action, button);
+        let bound = self.bindings.pad.bind(action, button);
         self.heard_for_row(under, bound, false)
     }
 

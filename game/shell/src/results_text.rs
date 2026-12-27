@@ -11,7 +11,7 @@ use sim::sinking::outcome_classifier::OutcomeClassifier;
 
 use crate::f;
 use crate::hud_text::Words;
-use crate::keys::KeyWords;
+use crate::keys::{Action, KeyWords};
 
 pub use crate::language::titled_english as titled;
 
@@ -31,7 +31,7 @@ impl Words<'_> {
         hint_on(
             self,
             self.keys,
-            "restart",
+            Action::Restart,
             "play again",
             "R or Start — play again   ·   Q — quit",
         )
@@ -41,7 +41,7 @@ impl Words<'_> {
         hint_on(
             self,
             self.keys,
-            "pause",
+            Action::Pause,
             "watch",
             "Esc — watch   ·   R — rematch",
         )
@@ -51,7 +51,7 @@ impl Words<'_> {
         hint_on(
             self,
             self.keys,
-            "pause",
+            Action::Pause,
             "continue",
             "Esc — continue   ·   R — results",
         )
@@ -60,7 +60,11 @@ impl Words<'_> {
     /// Over the match once its win's plate is closed, with the key that brings it back (ADR 0107).
     pub fn won_line(&self) -> String {
         let key = if self.keys.pad {
-            format!("{} — {}", self.keys.word("pause"), self.lang.t("results"))
+            format!(
+                "{} — {}",
+                self.keys.word(Action::Pause),
+                self.lang.t("results")
+            )
         } else {
             self.lang.t("Esc — results")
         };
@@ -152,7 +156,7 @@ impl Words<'_> {
     }
 }
 
-fn hint_on(words: &Words, keys: &KeyWords, action: &str, what: &str, keyboard: &str) -> String {
+fn hint_on(words: &Words, keys: &KeyWords, action: Action, what: &str, keyboard: &str) -> String {
     if keys.pad {
         format!("{} — {}", keys.word(action), words.lang.t(what))
     } else {

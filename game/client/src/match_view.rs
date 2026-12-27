@@ -13,6 +13,7 @@ use drawing::head_motion::{Felt, Head, HeadMotion};
 use drawing::rumble::Rumble;
 use drawing::view_kick::ViewKick;
 use glam::{Mat4, Vec3};
+use shell::keys::Action;
 use shoal_app::{Input, KeyCode, PadButton};
 use shoal_render::{Camera, DryBox};
 use sim::brawl_rules::BrawlRules;
@@ -412,16 +413,17 @@ impl MatchView {
         if !out {
             return;
         }
-        let pressed = |action: &str| {
+        let pressed = |action: Action| {
             let key = keys.keys_of(action).into_iter().any(|k| match k {
                 KeyInput::Key(code) => input.pressed(code),
                 KeyInput::Mouse(_) => false,
             });
             key || (input.grabbed && keys.pad.pressed(&input.pad, action))
         };
-        let step = i32::from(pressed("spectate_next")) - i32::from(pressed("spectate_previous"));
-        let free = pressed("spectate_free");
-        let ghost = pressed("spectate_ghost");
+        let step =
+            i32::from(pressed(Action::SpectateNext)) - i32::from(pressed(Action::SpectatePrevious));
+        let free = pressed(Action::SpectateFree);
+        let ghost = pressed(Action::SpectateGhost);
         if step != 0 {
             if let Some(game) = &self.game {
                 game.wish().cycle += step;

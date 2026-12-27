@@ -5,28 +5,29 @@ use super::parts::{
     QUIET_H, SCRIM, SELECTOR_ROOM,
 };
 use crate::ui_look::{UiLook, BOOT, FOCUS, GOLD, LIT, PAPER};
+use shell::keys::Action;
 use shell::settings_menu::{Control, Setting, SettingsInput, SettingsMenu};
 use shell::{settings_menu, Language};
 use shoal_ui::{Align, Id, Rect, TextStyle, Ui, VAlign, Vec2};
 
 /// KeyBindings.Titles, in English: the key the language finds them by.
-pub fn key_title(action: &str) -> &'static str {
+pub fn key_title(action: Action) -> &'static str {
     match action {
-        "move_up" => "Forward",
-        "move_down" => "Backward",
-        "move_left" => "Left",
-        "move_right" => "Right",
-        "jump" => "Jump",
-        "shove" => "Shove",
-        "brace" => "Brace",
-        "grab" => "Grab",
-        "pause" => "Pause",
-        "spectate_previous" => "Previous view",
-        "spectate_next" => "Next view",
-        "spectate_free" => "Free camera",
-        "spectate_follow" => "Follow",
-        "spectate_ghost" => "Ghost",
-        _ => "",
+        Action::MoveUp => "Forward",
+        Action::MoveDown => "Backward",
+        Action::MoveLeft => "Left",
+        Action::MoveRight => "Right",
+        Action::Jump => "Jump",
+        Action::Shove => "Shove",
+        Action::Brace => "Brace",
+        Action::Grab => "Grab",
+        Action::Pause => "Pause",
+        Action::SpectatePrevious => "Previous view",
+        Action::SpectateNext => "Next view",
+        Action::SpectateFree => "Free camera",
+        Action::SpectateFollow => "Follow",
+        Action::SpectateGhost => "Ghost",
+        Action::Restart | Action::Back | Action::ReplayPause => "",
     }
 }
 
@@ -205,7 +206,7 @@ fn control_row(
                 .button(Id::new(&format!("settings.key.{action}")), r, said, &style)
                 .clicked
             {
-                *out = Some(SettingsInput::Listen(action.clone()));
+                *out = Some(SettingsInput::Listen(*action));
             }
             36.0
         }

@@ -3,6 +3,7 @@ use super::*;
 use crate::bindings::KeyInput;
 use crate::flow::{Effect, ReplayPress, Setup};
 use crate::match_order::Control;
+use shell::keys::Action;
 use shell::main_menu::MenuInput;
 use shell::pause_menu::PauseChoice;
 use shoal_app::{KeyCode, PadButton};
@@ -330,7 +331,7 @@ fn a_pad_alone_plays_pauses_sets_and_resumes() {
         assert!(said.iter().any(|said| said == word), "{word}: {said:?}");
     }
     assert!(!said.iter().any(|said| said == "Forward"), "the stick's");
-    flow.press(Press::Settings(SettingsInput::Listen("grab".into())));
+    flow.press(Press::Settings(SettingsInput::Listen(Action::Grab)));
     build(&mut overlay, &flow, &Heard::default());
     build(&mut overlay, &flow, &Heard::default());
     let said: Vec<String> = overlay.ctx.labels().into_iter().map(|l| l.text).collect();
@@ -348,9 +349,12 @@ fn a_pad_alone_plays_pauses_sets_and_resumes() {
     let (_, presses) = build(&mut overlay, &flow, &pressed(PadButton::East));
     assert_eq!(presses, [Press::BindPad(PadButton::East)], "not Back");
     flow.press(Press::BindPad(PadButton::East));
-    assert_eq!(flow.bindings().pad.shown("grab"), Some(PadButton::East));
+    assert_eq!(
+        flow.bindings().pad.shown(Action::Grab),
+        Some(PadButton::East)
+    );
     assert!(flow.pause_model().controls.contains("B grab"));
-    flow.press(Press::Settings(SettingsInput::Listen("jump".into())));
+    flow.press(Press::Settings(SettingsInput::Listen(Action::Jump)));
     let (_, presses) = build(&mut overlay, &flow, &start);
     assert_eq!(presses, [Press::Settings(SettingsInput::Back)]);
     flow.press(Press::Settings(SettingsInput::Back));

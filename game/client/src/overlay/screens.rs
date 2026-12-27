@@ -8,6 +8,7 @@ use crate::hud;
 use crate::menus::{self, MenuView, PageScroll, ReplayPlate};
 use crate::results::{self, ResultsView};
 use crate::ui_look::UiLook;
+use shell::keys::Action;
 use shell::match_results::ResultsPress;
 use shell::pause_menu::PauseChoice;
 use shell::Language;
@@ -251,7 +252,7 @@ impl<'a> Screens<'a, '_> {
 
     fn pause_heard(&self) -> bool {
         let heard = self.heard();
-        let pause = self.flow.bindings().keys_of("pause");
+        let pause = self.flow.bindings().keys_of(Action::Pause);
         heard.escape || heard.pad.start || heard.any_of(&pause)
     }
 

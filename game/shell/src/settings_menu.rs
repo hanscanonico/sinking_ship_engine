@@ -7,7 +7,7 @@ use crate::game_settings::{
     GameSettings, Window, BRIGHTNESS_MOST, DEAD_ZONE_MAX, DEAD_ZONE_MIN, INTERFACE_SIZES,
     MAX_FPS_CHOICES, STICK_MAX, STICK_MIN,
 };
-use crate::keys::{ACTIONS, PAD_ACTIONS};
+use crate::keys::{Action, ACTIONS, PAD_ACTIONS};
 use crate::language::{self, Language};
 use crate::lessons;
 
@@ -77,7 +77,7 @@ pub enum Control {
         hint: String,
     },
     Key {
-        action: String,
+        action: Action,
         title: String,
         /// The key or button as bound, or "Press a key…", or "Replay's key" when refused.
         said: String,
@@ -92,7 +92,7 @@ pub enum SettingsInput {
     Toggle(Setting, bool),
     List(Setting, usize),
     /// A key's row pressed: it waits for a key.
-    Listen(String),
+    Listen(Action),
     /// Refused unbound when it clashes with a replay's key.
     Heard {
         bound: bool,
@@ -113,7 +113,7 @@ pub enum SettingsAction {
     },
     UseLanguage(String),
     /// Bind the next key or button heard to an action.
-    Listen(String),
+    Listen(Action),
     StopListening,
     ResetKeys,
     /// Save the settings and the keys, and close.
@@ -124,7 +124,7 @@ pub enum SettingsAction {
 pub struct SettingsMenu {
     pub page: usize,
     /// The action whose row waits for a key, if any.
-    pub rebinding: Option<String>,
+    pub rebinding: Option<Action>,
     /// The key last heard clashed with a replay's.
     pub refused: bool,
 }
@@ -394,14 +394,14 @@ impl SettingsMenu {
         &self,
         lang: &Language,
         settings: &GameSettings,
-        key_word: &dyn Fn(&str) -> String,
-        key_title: &dyn Fn(&str) -> String,
-        pad_word: &dyn Fn(&str) -> String,
+        key_word: &dyn Fn(Action) -> String,
+        key_title: &dyn Fn(Action) -> String,
+        pad_word: &dyn Fn(Action) -> String,
     ) -> Vec<Control> {
-        let key = |action: &str, asked: &dyn Fn() -> String, word: &dyn Fn(&str) -> String| {
-            let waiting = self.rebinding.as_deref() == Some(action);
+        let key = |action, asked: &dyn Fn() -> String, word: &dyn Fn(Action) -> String| {
+            let waiting = self.rebinding == Some(action);
             Control::Key {
-                action: action.to_string(),
+                action,
                 title: key_title(action),
                 said: if waiting { asked() } else { word(action) },
                 waiting,
@@ -411,7 +411,7 @@ impl SettingsMenu {
             0 => sounds(lang, settings),
             1 => feel(lang, settings),
             2 => ACTIONS
-                .iter()
+                .into_iter()
                 .map(|action| {
                     key(
                         action,
@@ -424,7 +424,7 @@ impl SettingsMenu {
                 })
                 .collect(),
             PAD_PAGE => PAD_ACTIONS
-                .iter()
+                .into_iter()
                 .map(|action| key(action, &|| lang.t("Press a button…"), pad_word))
                 .collect(),
             _ => picture(lang, settings),
@@ -518,20 +518,20 @@ impl SettingsMenu {
                 _ => None,
             },
             SettingsInput::Listen(action) => {
-                let rows: &[&str] = if self.hears_pad() {
+                let rows: &[Action] = if self.hears_pad() {
                     &PAD_ACTIONS
                 } else {
                     &ACTIONS
                 };
-                if !rows.contains(&action.as_str()) {
+                if !rows.contains(&action) {
                     return None;
                 }
-                self.rebinding = Some(action.clone());
+                self.rebinding = Some(action);
                 self.refused = false;
                 Some(SettingsAction::Listen(action))
             }
             SettingsInput::Heard { bound, clashes } => {
-                self.rebinding.as_ref()?;
+                self.rebinding?;
                 if bound {
                     self.rebinding = None;
                     self.refused = false;

@@ -1,3 +1,4 @@
+use shell::keys::Action;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -468,9 +469,9 @@ fn settings_frame(
     let controls = menu.controls(
         &lang,
         settings,
-        &|a| a.to_uppercase(),
+        &|a| a.name().to_uppercase(),
         &|a| key_title(a).to_string(),
-        &|a| a.to_uppercase(),
+        &|a| a.name().to_uppercase(),
     );
     let mut ui = ctx.begin(SIZE, 1.0, input);
     let scroll = (&mut PageScroll::default(), 0.0);
@@ -542,12 +543,12 @@ fn a_key_row_pressed_listens_for_its_key() {
     ctx.set_focus(Some(Id::new("settings.key.jump")));
     settings_frame(&mut ctx, &look, &menu, &settings, Input::default());
     let listen = settings_frame(&mut ctx, &look, &menu, &settings, enter());
-    assert_eq!(listen, Some(SettingsInput::Listen("jump".into())));
+    assert_eq!(listen, Some(SettingsInput::Listen(Action::Jump)));
     assert_eq!(
         menu.input(&mut settings, listen.unwrap()),
-        Some(SettingsAction::Listen("jump".into()))
+        Some(SettingsAction::Listen(Action::Jump))
     );
-    assert_eq!(menu.rebinding.as_deref(), Some("jump"));
+    assert_eq!(menu.rebinding, Some(Action::Jump));
 }
 
 #[test]
@@ -568,7 +569,7 @@ fn every_key_and_button_is_said_whole_in_its_field_beside_its_name_in_every_lang
             let buttons = crate::pad::PadBindings::default().words(&lang, family);
             for page in [2, 3] {
                 let mut menu = SettingsMenu::open(page);
-                menu.rebinding = Some("jump".into());
+                menu.rebinding = Some(Action::Jump);
                 let controls = menu.controls(
                     &lang,
                     &settings,
@@ -795,7 +796,7 @@ fn every_settings_list_holds_its_longest_word_on_one_line_in_every_language() {
         let lang = Language::load(code, &root);
         for page in 0..shell::settings_menu::PAGES.len() {
             let menu = SettingsMenu::open(page);
-            let said = |a: &str| a.to_string();
+            let said = |a: Action| a.to_string();
             let controls = menu.controls(&lang, &settings, &said, &said, &said);
             for control in &controls {
                 let Control::List { name, shown, .. } = control else {

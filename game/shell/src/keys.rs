@@ -1,38 +1,100 @@
 //! What the HUD and the menus say to press; the bindings are the client's, handed in as words.
 
-use indexmap::IndexMap;
+use std::collections::BTreeMap;
+use std::fmt;
 
 use crate::language::Language;
 
-/// In the Godot game's project's order.
-pub const ACTIONS: [&str; 14] = [
-    "move_up",
-    "move_down",
-    "move_left",
-    "move_right",
-    "jump",
-    "shove",
-    "brace",
-    "grab",
-    "pause",
-    "spectate_previous",
-    "spectate_next",
-    "spectate_free",
-    "spectate_follow",
-    "spectate_ghost",
+/// What a key or a button does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Action {
+    MoveUp,
+    MoveDown,
+    MoveLeft,
+    MoveRight,
+    Jump,
+    Shove,
+    Brace,
+    Grab,
+    Pause,
+    SpectatePrevious,
+    SpectateNext,
+    SpectateFree,
+    SpectateFollow,
+    SpectateGhost,
+    // No row of the settings: no player's key or button for these.
+    Restart,
+    Back,
+    ReplayPause,
+}
+
+impl Action {
+    /// As the player's file of bindings says it: a new name loses the keys chosen for the old.
+    pub fn name(self) -> &'static str {
+        match self {
+            Action::MoveUp => "move_up",
+            Action::MoveDown => "move_down",
+            Action::MoveLeft => "move_left",
+            Action::MoveRight => "move_right",
+            Action::Jump => "jump",
+            Action::Shove => "shove",
+            Action::Brace => "brace",
+            Action::Grab => "grab",
+            Action::Pause => "pause",
+            Action::SpectatePrevious => "spectate_previous",
+            Action::SpectateNext => "spectate_next",
+            Action::SpectateFree => "spectate_free",
+            Action::SpectateFollow => "spectate_follow",
+            Action::SpectateGhost => "spectate_ghost",
+            Action::Restart => "restart",
+            Action::Back => "back",
+            Action::ReplayPause => "replay_pause",
+        }
+    }
+}
+
+impl fmt::Display for Action {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// Those with a row in the settings, in the Godot game's project's order.
+pub const ACTIONS: [Action; 14] = [
+    Action::MoveUp,
+    Action::MoveDown,
+    Action::MoveLeft,
+    Action::MoveRight,
+    Action::Jump,
+    Action::Shove,
+    Action::Brace,
+    Action::Grab,
+    Action::Pause,
+    Action::SpectatePrevious,
+    Action::SpectateNext,
+    Action::SpectateFree,
+    Action::SpectateFollow,
+    Action::SpectateGhost,
+];
+
+pub const WALKING: [Action; 4] = [
+    Action::MoveUp,
+    Action::MoveDown,
+    Action::MoveLeft,
+    Action::MoveRight,
 ];
 
 /// Those a pad's button can be chosen for: its stick moves, its Start pauses (ADR 0207).
-pub const PAD_ACTIONS: [&str; 9] = [
-    "jump",
-    "shove",
-    "brace",
-    "grab",
-    "spectate_previous",
-    "spectate_next",
-    "spectate_free",
-    "spectate_follow",
-    "spectate_ghost",
+pub const PAD_ACTIONS: [Action; 9] = [
+    Action::Jump,
+    Action::Shove,
+    Action::Brace,
+    Action::Grab,
+    Action::SpectatePrevious,
+    Action::SpectateNext,
+    Action::SpectateFree,
+    Action::SpectateFollow,
+    Action::SpectateGhost,
 ];
 
 /// Each action's first control ("G") and its two ways in ("F / left click"), by the last device.
@@ -40,7 +102,7 @@ pub const PAD_ACTIONS: [&str; 9] = [
 pub struct KeyWords {
     /// The hints name the left stick for moving.
     pub pad: bool,
-    words: IndexMap<String, (String, String)>,
+    words: BTreeMap<Action, (String, String)>,
 }
 
 pub const NOTHING: &str = "—";
@@ -49,7 +111,7 @@ impl KeyWords {
     pub fn new(pad: bool) -> KeyWords {
         KeyWords {
             pad,
-            words: IndexMap::new(),
+            words: BTreeMap::new(),
         }
     }
 
@@ -60,44 +122,44 @@ impl KeyWords {
         let right = lang.small_noun(&lang.t("Right click"));
         let mut words = KeyWords::new(false);
         for (action, word) in [
-            ("move_up", "W".to_string()),
-            ("move_down", "S".to_string()),
-            ("move_left", "A".to_string()),
-            ("move_right", "D".to_string()),
-            ("jump", key("Space")),
-            ("grab", "G".to_string()),
-            ("pause", key("Esc")),
-            ("spectate_previous", "Q".to_string()),
-            ("spectate_next", "E".to_string()),
-            ("spectate_free", "C".to_string()),
-            ("spectate_follow", "V".to_string()),
-            ("spectate_ghost", "B".to_string()),
-            ("restart", "R".to_string()),
+            (Action::MoveUp, "W".to_string()),
+            (Action::MoveDown, "S".to_string()),
+            (Action::MoveLeft, "A".to_string()),
+            (Action::MoveRight, "D".to_string()),
+            (Action::Jump, key("Space")),
+            (Action::Grab, "G".to_string()),
+            (Action::Pause, key("Esc")),
+            (Action::SpectatePrevious, "Q".to_string()),
+            (Action::SpectateNext, "E".to_string()),
+            (Action::SpectateFree, "C".to_string()),
+            (Action::SpectateFollow, "V".to_string()),
+            (Action::SpectateGhost, "B".to_string()),
+            (Action::Restart, "R".to_string()),
         ] {
             words.set(action, &word, &word);
         }
-        words.set("shove", &lang.t("Left click"), &format!("F / {left}"));
+        words.set(Action::Shove, &lang.t("Left click"), &format!("F / {left}"));
         let shift = key("Shift");
-        words.set("brace", &shift, &format!("{shift} / {right}"));
+        words.set(Action::Brace, &shift, &format!("{shift} / {right}"));
         words
     }
 
-    pub fn set(&mut self, action: &str, word: &str, both: &str) {
+    pub fn set(&mut self, action: Action, word: &str, both: &str) {
         self.words
-            .insert(action.to_string(), (word.to_string(), both.to_string()));
+            .insert(action, (word.to_string(), both.to_string()));
     }
 
-    pub fn word(&self, action: &str) -> &str {
+    pub fn word(&self, action: Action) -> &str {
         self.words
-            .get(action)
+            .get(&action)
             .map(|(word, _)| word.as_str())
             .unwrap_or(NOTHING)
     }
 
     /// "F / left click"; the one alone where it has one.
-    pub fn both(&self, action: &str) -> &str {
+    pub fn both(&self, action: Action) -> &str {
         self.words
-            .get(action)
+            .get(&action)
             .map(|(_, both)| both.as_str())
             .unwrap_or(NOTHING)
     }
