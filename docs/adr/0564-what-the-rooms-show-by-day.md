@@ -50,6 +50,10 @@ A window's picture, on High (RTX 5070 Laptop), in runs not held alone on the GPU
 | Steamer's saloon, two panes and a door ahead | 102 | 113 (270 with her insides) | 0.73 ms of a 9.0 ms frame (8.25 without) |
 | Titanic's wheelhouse, six panes | 422 | 355 (1,000 with her insides) | about 1.1 ms, reckoned: 1.7 ms with her insides |
 
+Timed again on 2026-12-27 with the GPU to itself (High, `--alone`, `SHOAL_PROFILE=gpu`, 1600 by 900), the panes' picture put on and off
+every 240 frames of one run, medians of the GPU's time outside the main pass (which is the same with it and without):
+0.2 ms in the saloon, 0.4 and 0.65 ms in two views of the wheelhouse, of frames of 9 to 11 ms. The table's times were too high.
+
 It is drawn only with a pane of the eye's own room in sight. It adds nothing to a ship's own batches, which the Titanic
 has 1,991 of 2,000 of: 1,988 before, and three more curtains' and berths' sizes. Curtains cut to whatever room a wall
 left made 2,009, a mesh a width, so they have two widths: clear of the window's frame, or just over it.
