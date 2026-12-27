@@ -1155,6 +1155,14 @@ impl Layout for Mono {
     }
 }
 
+#[inline(always)]
+fn pair(data: &[i16], i: usize, j: usize, t: f32) -> [f32; 2] {
+    [0, 1].map(|side| {
+        let [from, to] = [i, j].map(|at| f32::from(data[2 * at + side]));
+        from + (to - from) * t
+    })
+}
+
 impl Layout for Stereo {
     #[inline(always)]
     fn add<const F: bool>(
@@ -1167,9 +1175,9 @@ impl Layout for Stereo {
         frame: &mut [f32],
         g: &Ramp,
     ) {
-        let [l0, r0, l1, r1] = [2 * i, 2 * i + 1, 2 * j, 2 * j + 1].map(|at| f32::from(data[at]));
-        pole::<F>(&mut y[0], l0 + (l1 - l0) * t, a);
-        pole::<F>(&mut y[1], r0 + (r1 - r0) * t, a);
+        let [left, right] = pair(data, i, j, t);
+        pole::<F>(&mut y[0], left, a);
+        pole::<F>(&mut y[1], right, a);
         frame[0] += y[0] * g.gl;
         frame[1] += y[1] * g.gr;
     }
@@ -1187,9 +1195,8 @@ impl Layout for Downmix {
         frame: &mut [f32],
         g: &Ramp,
     ) {
-        let [l0, r0, l1, r1] = [2 * i, 2 * i + 1, 2 * j, 2 * j + 1].map(|at| f32::from(data[at]));
-        let s = 0.5 * ((l0 + (l1 - l0) * t) + (r0 + (r1 - r0) * t));
-        pole::<F>(&mut y[0], s, a);
+        let [left, right] = pair(data, i, j, t);
+        pole::<F>(&mut y[0], 0.5 * (left + right), a);
         frame[0] += y[0] * g.gl;
         frame[1] += y[0] * g.gr;
     }

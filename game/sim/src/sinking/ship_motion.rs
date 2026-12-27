@@ -11,6 +11,7 @@ use crate::sinking::flood_state::FloodState;
 use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::seabed::{Pressed, Seabed};
 use crate::sinking::ship_structure::ShipStructure;
+use crate::sinking::shoelace::Shoelace;
 use crate::sinking::tilted_box::TiltedBox;
 use crate::vec2::Vec2;
 use std::cmp::Ordering;
@@ -163,69 +164,22 @@ impl ShipMotion {
             for index in 0..outline {
                 let z1 = points[from + (index * 2)];
                 let y1 = points[from + (index * 2) + 1];
-                let cross = (z0 * y1) - (z1 * y0);
                 let at = ((from / 2) + index) * 3;
-                edges[at] = cross;
-                edges[at + 1] = (z0 + z1) * cross;
-                edges[at + 2] = (y0 + y1) * cross;
+                edges[at..at + 3].copy_from_slice(&Shoelace::edge(z0, y0, z1, y1));
                 z0 = z1;
                 y0 = y1;
             }
         }
 
-        let stretch = Self::STRETCH as usize;
-        let mut stretch_first = vec![0; first.len()];
-        let mut outline_boxes = vec![0.0; first.len() * 4];
-        let mut stretches: Vec<f64> = Vec::new();
-        for section in 0..first.len() {
-            outline_boxes[section * 4] = f64::INFINITY;
-            outline_boxes[(section * 4) + 1] = f64::NEG_INFINITY;
-            outline_boxes[(section * 4) + 2] = f64::INFINITY;
-            outline_boxes[(section * 4) + 3] = f64::NEG_INFINITY;
-            stretch_first[section] = stretches.len() as i32;
-            let from = first[section] as usize;
-            let outline = count[section] as usize;
-            let mut start = 0;
-            while start < outline {
-                let end = (start + stretch).min(outline);
-                let [z_low, z_high, y_low, y_high] =
-                    bounds(&points[from + (start * 2)..from + (end * 2)]);
-
-                outline_boxes[section * 4] = SimMath::min(outline_boxes[section * 4], z_low);
-                outline_boxes[(section * 4) + 1] =
-                    SimMath::max(outline_boxes[(section * 4) + 1], z_high);
-                outline_boxes[(section * 4) + 2] =
-                    SimMath::min(outline_boxes[(section * 4) + 2], y_low);
-                outline_boxes[(section * 4) + 3] =
-                    SimMath::max(outline_boxes[(section * 4) + 3], y_high);
-                stretches.push(z_low);
-                stretches.push(z_high);
-                stretches.push(y_low);
-                stretches.push(y_high);
-                start += stretch;
-            }
-        }
-
-        let corner_run = Self::CORNER_RUN as usize;
-        let mut corner_run_first = vec![0; first.len()];
-        let mut corner_runs: Vec<f64> = Vec::new();
-        for section in 0..first.len() {
-            corner_run_first[section] = corner_runs.len() as i32;
-            let from = corner_first[section] as usize;
-            let corners = corner_count[section] as usize;
-            let mut start = 0;
-            while start < corners {
-                let end = (start + corner_run).min(corners);
-                let [z_low, z_high, y_low, y_high] =
-                    bounds(&all_corners[from + (start * 2)..from + (end * 2)]);
-
-                corner_runs.push(z_low);
-                corner_runs.push(z_high);
-                corner_runs.push(y_low);
-                corner_runs.push(y_high);
-                start += corner_run;
-            }
-        }
+        let (stretch_first, stretches) = boxed_runs(&points, &first, &count, Self::STRETCH);
+        let outline_boxes: Vec<f64> = (first.iter().zip(&count))
+            .flat_map(|(&from, &outline)| {
+                let from = from as usize;
+                bounds(&points[from..from + (outline as usize * 2)])
+            })
+            .collect();
+        let (corner_run_first, corner_runs) =
+            boxed_runs(&all_corners, &corner_first, &corner_count, Self::CORNER_RUN);
 
         let mut most = 0;
         for &outline in &count {
@@ -748,9 +702,7 @@ impl ShipMotion {
             let edge = from / 2 * 3;
 
             // The shoelace over the part under the line, walked round once.
-            let mut twice = 0.0;
-            let mut sum_z = 0.0;
-            let mut sum_y = 0.0;
+            let mut sum = Shoelace::default();
             let mut first_z = 0.0;
             let mut first_y = 0.0;
             let mut last_z = 0.0;
@@ -783,9 +735,7 @@ impl ShipMotion {
                     if lies < 0 {
                         while index < ends {
                             let whole = edge + (index * 3);
-                            twice += edges[whole];
-                            sum_z += edges[whole + 1];
-                            sum_y += edges[whole + 2];
+                            sum.add(&edges[whole..whole + 3]);
                             index += 1;
                         }
                     }
@@ -808,9 +758,7 @@ impl ShipMotion {
                 if f0 <= 0.0 && f1 <= 0.0 && started {
                     // Wholly under from the point kept last: its precomputed terms (edges).
                     let at = edge + (index * 3);
-                    twice += edges[at];
-                    sum_z += edges[at + 1];
-                    sum_y += edges[at + 2];
+                    sum.add(&edges[at..at + 3]);
                     last_z = z1;
                     last_y = y1;
                     z0 = z1;
@@ -829,10 +777,7 @@ impl ShipMotion {
                     crossings[crossed + 2] = cy;
                     crossed += 3;
                     if started {
-                        let cross = (last_z * cy) - (cz * last_y);
-                        twice += cross;
-                        sum_z += (last_z + cz) * cross;
-                        sum_y += (last_y + cy) * cross;
+                        sum.add(&Shoelace::edge(last_z, last_y, cz, cy));
                     } else {
                         first_z = cz;
                         first_y = cy;
@@ -845,10 +790,7 @@ impl ShipMotion {
 
                 if f1 <= 0.0 {
                     if started {
-                        let cross = (last_z * y1) - (z1 * last_y);
-                        twice += cross;
-                        sum_z += (last_z + z1) * cross;
-                        sum_y += (last_y + y1) * cross;
+                        sum.add(&Shoelace::edge(last_z, last_y, z1, y1));
                     } else {
                         first_z = z1;
                         first_y = y1;
@@ -869,17 +811,14 @@ impl ShipMotion {
                 continue;
             }
 
-            let closing = (last_z * first_y) - (first_z * last_y);
-            twice += closing;
-            sum_z += (last_z + first_z) * closing;
-            sum_y += (last_y + first_y) * closing;
-            if twice > Self::EPSILON {
-                let part = twice * 0.5 * lengths[section];
+            sum.add(&Shoelace::edge(last_z, last_y, first_z, first_y));
+            if sum.twice > Self::EPSILON {
+                let part = sum.twice * 0.5 * lengths[section];
                 by_section[section] = part;
                 volume += part;
                 mx += part * x;
-                mz += part * sum_z / (3.0 * twice);
-                my += part * sum_y / (3.0 * twice);
+                mz += part * sum.z / (3.0 * sum.twice);
+                my += part * sum.y / (3.0 * sum.twice);
             }
 
             if crossed >= 6 && across > Self::EPSILON {
@@ -928,6 +867,20 @@ fn bounds(points: &[f64]) -> [f64; 4] {
         }
     }
     most
+}
+
+/// Where each outline's runs begin, and `bounds` of every `run` of its points on end.
+fn boxed_runs(points: &[f64], first: &[i32], count: &[i32], run: i32) -> (Vec<i32>, Vec<f64>) {
+    let mut starts = Vec::with_capacity(first.len());
+    let mut boxes = Vec::new();
+    for (&from, &count) in first.iter().zip(count) {
+        starts.push(boxes.len() as i32);
+        let from = from as usize;
+        for points in points[from..from + (count as usize * 2)].chunks(run as usize * 2) {
+            boxes.extend(bounds(points));
+        }
+    }
+    (starts, boxes)
 }
 
 /// How low and how high `bounds` reach along (uz, uy).

@@ -8,7 +8,7 @@ use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_walls::{RoomWalls, Wall, HEADROOM, OUTWARD};
 use crate::survey::Survey;
-use crate::wall_dresser::{stepped, unglazed, Pane, WallDresser, WallPart, BESIDE, GLASS_CLEAR};
+use crate::wall_dresser::{equal_bays, unglazed, Pane, WallDresser, WallPart, BESIDE, GLASS_CLEAR};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_room::ShipRoom;
@@ -716,10 +716,9 @@ impl Work<'_> {
         if to - from < RACK_BAY * 0.5 {
             return;
         }
-        let bays = ((to - from) / RACK_BAY).floor().max(1.0);
-        let bay = stepped((to - from) / bays);
-        for index in 0..bays as i32 {
-            let along = (from + to) * 0.5 + bay * (index as f64 + 0.5 - bays * 0.5);
+        let count = ((to - from) / RACK_BAY).floor().max(1.0);
+        let (bay, bays) = equal_bays(from, to, count);
+        for along in bays {
             let bar = (HEADROOM + 0.4).min(self.head_over(wall, along) - 0.12);
             let before_glass = glass.iter().any(|pane| {
                 pane.side == wall.side

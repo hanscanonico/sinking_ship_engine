@@ -430,8 +430,7 @@ pub struct Renderer {
     /// Read every frame (ADR 0051).
     pub lod: LodSettings,
     /// For meshes added from now on.
-    lod_levels: bool,
-    lod_reorder: bool,
+    lod_making: LodMaking,
     /// Whether a frame's hidden instances are left out, and by what (ADR 0559).
     occludes: bool,
     occlusion: occlusion::Occlusion,
@@ -807,8 +806,7 @@ impl Renderer {
                 mesh_pool: pool::MeshPool::default(),
             },
             lod: config.lod,
-            lod_levels: config.lod_levels,
-            lod_reorder: config.lod_reorder,
+            lod_making: config.lod_making(),
             occludes: config.occlusion,
             occlusion,
             staged: upload::Staged::default(),
@@ -980,7 +978,7 @@ impl Renderer {
 
     /// Coarser levels and a depth chain (ADR 0051) for meshes added from now on.
     pub fn set_lod_levels(&mut self, levels: bool) {
-        self.lod_levels = levels;
+        self.lod_making.levels = levels;
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {

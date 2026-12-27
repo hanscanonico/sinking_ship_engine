@@ -36,6 +36,14 @@ pub(crate) fn stepped(width: f64) -> f64 {
     (width * 10.0 + 1e-6).floor() / 10.0
 }
 
+/// `count` bays between two ends, a tenth of a metre's step wide: how wide, and their middles.
+pub(crate) fn equal_bays(from: f64, to: f64, count: f64) -> (f64, impl Iterator<Item = f64>) {
+    let width = stepped((to - from) / count);
+    let middle = (from + to) * 0.5;
+    let at = move |bay: i32| middle + width * (bay as f64 + 0.5 - count * 0.5);
+    (width, (0..count as i32).map(at))
+}
+
 /// MachineryFittings' model.
 pub const BUCKETS: &str = crate::machinery_fittings::BUCKETS;
 pub const BUCKETS_HALF: f64 = 0.45;

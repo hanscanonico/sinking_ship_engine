@@ -33,6 +33,7 @@ pub mod ship_power;
 pub mod ship_structure;
 pub mod ship_wall;
 pub mod shipped_water;
+pub mod shoelace;
 pub mod sink_air;
 pub mod sink_bake;
 pub mod sink_failures;

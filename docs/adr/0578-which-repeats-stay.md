@@ -96,9 +96,15 @@ What stays of one shape:
 - Numbers read as kinds (`from_i32`), lists of kinds (`matches!`), events and fittings made field by field, getters, `min` beside `max`,
   a trait written for two types, and readers told apart by the type they give.
 - Two things alike today for reasons of their own: `is_seat` and `over_legs`, a vent's openings and a flood's, the plates of two menus.
-- `ship_motion`'s shoelace, the inmost loop of her flooding, and `cell_map`'s bounds, asked for every point: each in place.
+- Where an edge crosses the sea: `hydrostatics` has it plain, `ship_motion` within the inmost loop of her flooding.
+- `spatial_index`'s two walks over its cells: one gathers, the other stops at the first, and the bots ask it at every step.
 - The sRGB curve in `shoal_mesh` and in `shoal_ui`, which do not know each other.
 
 A small function moved to a module of its own is no longer inlined in the `play` profile. With the heap and `covers` so moved, the
 slowest hundredth of the Titanic's ticks took 3.34 ms and not 3.15 (five runs each in turn); marked `#[inline]` they took 3.18, within what
 two runs of one build differ by. Time a join in the bots' search or in what the sim asks at every step.
+
+Read once more one by one, each remaining repeat given its reason, ten that the kinds above had covered were rules after all: the shoelace
+(`Shoelace`, written five times), the boxes round a hull's runs, equal bays along a wall, a gash's equal lengths, points spread over a
+room, a cell's bounds, a stereo sample between two, what a search has reached nearest first (`Nearest`). A kind excuses nothing by
+itself: name the reason for the pair.

@@ -1,12 +1,12 @@
 //! How each of her rooms rings, and the way a sound takes through her openings to the ears.
 
 use crate::axes;
+use crate::nearest::{Nearest, Reached};
 use crate::paint::{Lining, ShipPaint};
 use crate::room_daylight::{Beyond, RoomDaylight};
 use glam::Vec3;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
-use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
 use std::sync::Arc;
 
@@ -120,23 +120,9 @@ struct Way {
     open: f32,
 }
 
-impl PartialEq for Way {
-    fn eq(&self, other: &Way) -> bool {
-        self.cmp(other) == Ordering::Equal
-    }
-}
-
-impl Eq for Way {}
-
-impl Ord for Way {
-    fn cmp(&self, other: &Way) -> Ordering {
-        self.far.total_cmp(&other.far).then(self.at.cmp(&other.at))
-    }
-}
-
-impl PartialOrd for Way {
-    fn partial_cmp(&self, other: &Way) -> Option<Ordering> {
-        Some(self.cmp(other))
+impl Reached for Way {
+    fn reached(&self) -> (f32, usize) {
+        (self.far, self.at)
     }
 }
 
@@ -251,7 +237,7 @@ impl RoomSound {
         let room = self.room_at(ears);
         let mut next = BinaryHeap::new();
         match room {
-            Some(at) => next.push(Reverse(Way {
+            Some(at) => next.push(Nearest(Way {
                 far: 0.0,
                 at,
                 from: ears,
@@ -268,7 +254,7 @@ impl RoomSound {
                     }
                     let open = self.rooms.letting(pose, opening);
                     if open > 0.0 {
-                        next.push(Reverse(Way {
+                        next.push(Nearest(Way {
                             far,
                             at: opening.room,
                             from: middle,
@@ -282,7 +268,7 @@ impl RoomSound {
         }
         let mut reached: Vec<Option<Way>> = vec![None; self.shapes.len()];
         let mut out = Vec::new();
-        while let Some(Reverse(way)) = next.pop() {
+        while let Some(Nearest(way)) = next.pop() {
             if reached[way.at].is_some() {
                 continue;
             }
@@ -304,7 +290,7 @@ impl RoomSound {
                 match out_by.beyond {
                     Beyond::Open => out.push(on),
                     Beyond::Room(at) if reached[at].is_none() => {
-                        next.push(Reverse(Way { at, ..on }));
+                        next.push(Nearest(Way { at, ..on }));
                     }
                     Beyond::Room(_) => {}
                 }

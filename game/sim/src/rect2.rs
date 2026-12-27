@@ -192,6 +192,12 @@ impl Rect2 {
         )
     }
 
+    /// The middle of one of the `of` equal parts it falls into each way.
+    pub fn middle_of(&self, part: [usize; 2], of: [usize; 2]) -> Vec2 {
+        let along = |size: f64, way: usize| size * (part[way] as f64 + 0.5) / of[way] as f64;
+        self.position + Vec2::new(along(self.size.x, 0), along(self.size.y, 1))
+    }
+
     /// All its sides in.
     #[inline]
     pub fn covers(&self, x: f64, y: f64) -> bool {

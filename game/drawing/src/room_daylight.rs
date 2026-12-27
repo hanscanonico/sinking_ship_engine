@@ -8,6 +8,7 @@ use crate::hull_shape::HullShape;
 use crate::lamp_places::Overhead;
 use crate::lift_light::LiftLight;
 use crate::maths::first_of;
+use crate::nearest::{Nearest, Reached};
 use crate::paint::{Lining, ShipPaint};
 use crate::plan_grid::PlanGrid;
 use crate::room_lining::{self, RoomLining};
@@ -26,7 +27,6 @@ use sim::sinking::flood_cell::{CellKind, FloodCell};
 use sim::sinking::ship_opening::{OpeningKind, OpeningStart};
 use sim::sinking::ship_structure::ShipStructure;
 use sim::vec2::Vec2;
-use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BinaryHeap};
 use std::ops::Range;
 use std::sync::Arc;
@@ -259,11 +259,7 @@ fn deck_over(layout: &ShipLayout, overhead: &Overhead, room: &ShipRoom) -> f32 {
     let mut highest = f64::NEG_INFINITY;
     for i in 0..across {
         for j in 0..along {
-            let at = area.position
-                + Vec2::new(
-                    area.size.x * (i as f64 + 0.5) / across as f64,
-                    area.size.y * (j as f64 + 0.5) / along as f64,
-                );
+            let at = area.middle_of([i, j], [across, along]);
             let lowest = overhead
                 .platforms_over(at)
                 .into_iter()
@@ -420,17 +416,9 @@ struct Way {
     open: f32,
 }
 
-impl Eq for Way {}
-
-impl Ord for Way {
-    fn cmp(&self, other: &Way) -> Ordering {
-        self.far.total_cmp(&other.far).then(self.at.cmp(&other.at))
-    }
-}
-
-impl PartialOrd for Way {
-    fn partial_cmp(&self, other: &Way) -> Option<Ordering> {
-        Some(self.cmp(other))
+impl Reached for Way {
+    fn reached(&self) -> (f32, usize) {
+        (self.far, self.at)
     }
 }
 
@@ -931,14 +919,14 @@ impl RoomDaylight {
     ) -> Vec<Way> {
         let mut least = vec![f32::INFINITY; self.boxes.len()];
         let mut done = vec![false; self.boxes.len()];
-        let mut next: BinaryHeap<Reverse<Way>> = BinaryHeap::new();
+        let mut next: BinaryHeap<Nearest<Way>> = BinaryHeap::new();
         let held = |b: &RoomBox| b.holds(eye, 0.0);
         let inside = self.boxes.iter().any(held);
         for (at, b) in self.boxes.iter().enumerate() {
             let far = if inside { 0.0 } else { b.distance(eye) };
             if (inside && held(b)) || (!inside && far < EYE_NEAR) {
                 least[at] = far;
-                next.push(Reverse(Way {
+                next.push(Nearest(Way {
                     far,
                     at,
                     from: eye,
@@ -947,7 +935,7 @@ impl RoomDaylight {
             }
         }
         let mut ways = Vec::new();
-        while let Some(Reverse(way)) = next.pop() {
+        while let Some(Nearest(way)) = next.pop() {
             if way.far >= reach || ways.len() >= most {
                 break;
             }
@@ -975,7 +963,7 @@ impl RoomDaylight {
                 };
                 if far < least[other] {
                     least[other] = far;
-                    next.push(Reverse(Way {
+                    next.push(Nearest(Way {
                         far,
                         at: other,
                         from: through,

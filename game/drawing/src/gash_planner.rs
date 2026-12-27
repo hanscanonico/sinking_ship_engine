@@ -247,9 +247,7 @@ impl GashPlanner {
         let length = length(trace);
         let sheet_length = SimMath::lerp(LEAST_SHEET, MOST_SHEET, self.size);
         let sheets = 1.max(((length / sheet_length).ceil() as i32).min(STRIKES));
-        for index in 0..sheets {
-            let a = along(trace, index as f64 / sheets as f64);
-            let b = along(trace, (index + 1) as f64 / sheets as f64);
+        for (index, (a, b)) in parted(trace, sheets).enumerate() {
             let middle = (a + b) * 0.5;
 
             // Uneven, as the gash is: no two sheets alike.
@@ -369,9 +367,7 @@ impl GashPlanner {
         })
     }
     fn mist(&self, trace: &[Vec3], stretches: i32, tick: i32, cues: &mut Vec<FxCue>) {
-        for index in 0..stretches {
-            let a = along(trace, index as f64 / stretches as f64);
-            let b = along(trace, (index + 1) as f64 / stretches as f64);
+        for (a, b) in parted(trace, stretches) {
             let rise = SimMath::lerp(LEAST_MIST, MOST_MIST, self.size);
             let mut mist = FxCue::new(What::Mist { rise }, tick, self.at_waterline(a, GASH_OFF));
             mist.end = self.at_waterline(b, GASH_OFF);
@@ -383,9 +379,7 @@ impl GashPlanner {
     }
 
     fn froth(&self, trace: &[Vec3], stretches: i32, tick: i32, cues: &mut Vec<FxCue>) {
-        for index in 0..stretches {
-            let a = along(trace, index as f64 / stretches as f64);
-            let b = along(trace, (index + 1) as f64 / stretches as f64);
+        for (a, b) in parted(trace, stretches) {
             let seconds = GASH_SECONDS;
             let mut froth = FxCue::new(
                 What::Froth { seconds },
@@ -655,6 +649,12 @@ pub fn length(points: &[Vec3]) -> f64 {
         .windows(2)
         .map(|pair| pair[0].distance_to(pair[1]))
         .sum()
+}
+
+/// The ends of each of its `count` equal lengths.
+fn parted(points: &[Vec3], count: i32) -> impl Iterator<Item = (Vec3, Vec3)> + '_ {
+    let at = move |index: i32| along(points, index as f64 / count as f64);
+    (0..count).map(move |index| (at(index), at(index + 1)))
 }
 
 pub fn along(points: &[Vec3], share: f64) -> Vec3 {

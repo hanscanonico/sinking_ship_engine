@@ -2,6 +2,7 @@
 
 use crate::sim_math::SimMath;
 use crate::sinking::hull_section::HullSection;
+use crate::sinking::shoelace::Shoelace;
 use crate::sinking::tilted_box::sort_doubles;
 
 /// In ship space: p is under it where up · p < height, up the world's up as a unit vector.
@@ -147,22 +148,17 @@ impl Hydrostatics {
             }
         }
 
-        let mut twice = 0.0;
-        let mut moment_z = 0.0;
-        let mut moment_y = 0.0;
+        let mut under = Shoelace::default();
         for index in 0..zs.len() {
             let next = (index + 1) % zs.len();
-            let cross = (zs[index] * ys[next]) - (zs[next] * ys[index]);
-            twice += cross;
-            moment_z += (zs[index] + zs[next]) * cross;
-            moment_y += (ys[index] + ys[next]) * cross;
+            under.add(&Shoelace::edge(zs[index], ys[index], zs[next], ys[next]));
         }
 
-        if twice > Self::EPSILON {
-            cut.volume = twice * 0.5 * section.length;
+        if under.twice > Self::EPSILON {
+            cut.volume = under.twice * 0.5 * section.length;
             cut.x = section.x;
-            cut.z = moment_z / (3.0 * twice);
-            cut.y = moment_y / (3.0 * twice);
+            cut.z = under.z / (3.0 * under.twice);
+            cut.y = under.y / (3.0 * under.twice);
         }
 
         Self::waterline(&mut cut, section, sea, &mut crossings, level_here, across);
