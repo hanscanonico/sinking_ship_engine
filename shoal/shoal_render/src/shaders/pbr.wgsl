@@ -352,7 +352,10 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     let least = shade_shadow_least();
     if (least > 0.0) { touched = contact_spread(i.clip.xy, least, shadow_turn(i.clip.xy)); }
     var col = vec3<f32>(0.0);
+    // Inside a ship the sky barely reaches (Unity's Inside rendering layer).
+    let inside = (i.layers & 2u) != 0u;
     if (nl > 0.0 || shade_wraps()) {
+        under_decks = inside && !shade_wraps();
         // A face turned from the sun gets none however its normal map leans; wrapping moves that.
         var sh = sun_shadow_soft(shade_shadow_from(i.world, geo, l), shade_shadow_normal(geo, l), i.view_z, i.clip.xy, shade_shadow_least())
             * shade_terminator(dot(geo, l));
@@ -379,8 +382,6 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     let spec_env = mix(sky_reflected(r, r_wide), irr / PI, smoothstep(0.1, 0.8, rough));
     // Horizon occlusion: reflections pointing into the surface see nothing.
     let horizon = clamp(1.0 + dot(r, normalize(i.normal)), 0.0, 1.0);
-    // Inside a ship the sky barely reaches (Unity's Inside rendering layer).
-    let inside = (i.layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);
     var env = spec_env * sky;
     // Inside: its room lit through its openings (ADR 0045), then its probe (Unity's EyeReflection).

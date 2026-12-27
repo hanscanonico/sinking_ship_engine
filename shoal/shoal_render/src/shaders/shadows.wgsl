@@ -21,6 +21,10 @@ const SUN_FILTER_BIAS: f32 = 0.25;
 const SUN_MOST_SLOPE: f32 = 4.0;
 // Metres off for the slope at most: more, in a far cascade, lit what stands under a thin deck.
 const SUN_MOST_LEAN: f32 = 0.02;
+// Texels down its own wall a face inside her looks from: right under a deck the biases saw past it.
+const SUN_UNDER_DECK: f32 = 2.0;
+// Set for a face inside her, where decks are what keeps the sun out.
+var<private> under_decks: bool = false;
 // Share of a cascade's range, at its far end, blended into the next.
 const CASCADE_BLEND: f32 = 0.12;
 
@@ -44,7 +48,8 @@ fn sun_through(world: vec3<f32>, geo: vec3<f32>, c: i32, turn: f32, least: f32) 
     let cos_t = clamp(dot(geo, l), 0.05, 1.0);
     let sin_t = sqrt(1.0 - cos_t * cos_t);
     let slope = min(sin_t / cos_t, SUN_MOST_SLOPE);
-    let p = world + geo * (texel * SUN_NORMAL_OFFSET * sin_t);
+    var p = world + geo * (texel * SUN_NORMAL_OFFSET * sin_t);
+    if (under_decks) { p += (geo * geo.y - vec3<f32>(0.0, 1.0, 0.0)) * (texel * SUN_UNDER_DECK); }
     let lp = g.cascade_vp[c] * vec4<f32>(p, 1.0);
     let ndc = lp.xyz / lp.w;
     let uv = vec2<f32>(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);

@@ -250,6 +250,10 @@ mod tests {
             let lit = (angles.fold(0.0, f32::max) + caster - through) * sun.y;
             // The sun is bright enough for a line a third of a pixel high to be drawn in dots.
             assert!(lit < 0.0, "{lit} m lit from {near} m on");
+            // The filter looks past the deck's own height, so a face inside her looks from lower down.
+            let filter = (shadows("SUN_MIN_TEXELS") + 0.5) * texel * up.cos();
+            let lower = shadows("SUN_UNDER_DECK") * texel;
+            assert!(lit + filter < lower, "{} m inside", lit + filter - lower);
             near = far;
         }
     }
