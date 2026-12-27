@@ -485,8 +485,8 @@ fn between(a: &Spot, b: &Spot, share: f32) -> Spot {
 mod tests {
     use super::*;
     use crate::people::{Crowd, Stand};
-    use crate::portraits::Pose;
     use crate::straps::Clothes;
+    use crate::worst_poses::Pose;
     use drawing::figure_detail::Detail;
     use drawing::figure_look::{self, FigureLook};
     use drawing::seat_charge::band_rows;

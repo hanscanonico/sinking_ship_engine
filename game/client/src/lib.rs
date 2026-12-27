@@ -77,6 +77,8 @@ mod view;
 mod waistcoat;
 mod wet_eye;
 mod worn_over;
+#[cfg(any(test, feature = "dev"))]
+mod worst_poses;
 
 pub use audio::Recorded;
 pub use intro::heard::film_heard;
