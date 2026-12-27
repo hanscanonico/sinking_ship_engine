@@ -1,4 +1,4 @@
-//! The credits as plain lines, from `assets/SOURCES.md` (the Unity game's CreditsText).
+//! The credits as plain lines, from `assets/CREDITS.md` (the Unity game's CreditsText).
 
 use crate::language::Language;
 

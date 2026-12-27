@@ -392,6 +392,15 @@ fn wordmark_in(ui: &mut Ui, look: &UiLook, lang: &Language, room: f32) -> Rect {
     wordmark_at(ui, look, lang, k)
 }
 
+/// Draws the title; the top of a plate `high` under it, clear of the tagline if there is room.
+fn under_the_mark(ui: &mut Ui, look: &UiLook, lang: &Language, high: f32) -> f32 {
+    let screen = ui.screen();
+    let tagline = wordmark_in(ui, look, lang, screen.h - 20.0 - high - 16.0);
+    (screen.h - 64.0 - high)
+        .max(tagline.bottom() + 16.0)
+        .min(screen.h - 20.0 - high)
+}
+
 const MARK_TOP: f32 = 56.0;
 /// Gold, boot red and gold under the title, with the red's margins.
 const MARK_RULES: f32 = 18.0;
@@ -539,11 +548,7 @@ pub fn draw_main_menu(
         + 16.0
         + QUIET_H;
     let size = plate_size(Vec2::new(inner_w, inner_h));
-    let tagline = wordmark_in(ui, look, lang, screen.h - 20.0 - size.y - 16.0);
-    // Clear of the tagline while there is room, however much is unfolded.
-    let top = (screen.h - 64.0 - size.y)
-        .max(tagline.bottom() + 16.0)
-        .min(screen.h - 20.0 - size.y);
+    let top = under_the_mark(ui, look, lang, size.y);
     let outer = Rect::new(64.0, top, size.x, size.y);
     let inner = plate(ui, look, outer);
     let mut y = inner.y;
@@ -979,9 +984,7 @@ pub fn draw_online(
     menu: &OnlineMenu,
     view: &OnlineView,
 ) -> Vec<OnlineInput> {
-    let screen = ui.screen();
     let mut out = Vec::new();
-    wordmark(ui, look, lang);
     let width = 460.0;
     let inner_w = width - 2.0 * (PAD_X + BORDER);
     let small = TextStyle::new(look.serif, 15.0, PAPER.fade(0.6));
@@ -1021,7 +1024,8 @@ pub fn draw_online(
         + 16.0
         + QUIET_H;
     let size = plate_size(Vec2::new(inner_w, inner_h));
-    let outer = Rect::new(64.0, screen.h - 64.0 - size.y, size.x, size.y);
+    let top = under_the_mark(ui, look, lang, size.y);
+    let outer = Rect::new(64.0, top, size.x, size.y);
     let inner = plate(ui, look, outer);
     ui.text(
         Vec2::new(inner.x, inner.y),
@@ -1763,11 +1767,10 @@ pub fn draw_settings(
                 &mut out,
             );
         }
-        // The keys' reset, or under "pad" the buttons'.
         let reset = if menu.hears_pad() {
-            lang.t_in("Reset to defaults", "pad")
+            lang.t("Reset buttons")
         } else {
-            lang.t("Reset to defaults")
+            lang.t("Reset keys")
         };
         let quiet = look.button_quiet();
         let w = ui.measure(&reset, &quiet.text, None).x + 32.0;
@@ -1836,8 +1839,7 @@ pub fn draw_settings(
     }
 
     y += 16.0;
-    // Every setting's reset, not the keys' alone ("settings" sets them apart in the words).
-    let reset = lang.t_in("Reset to defaults", "settings");
+    let reset = lang.t("Reset all settings");
     let quiet = look.button_quiet();
     let reset_w = ui.measure(&reset, &quiet.text, None).x + 32.0;
     let reset_rect = Rect::new(inner.x, y + (MAIN_H - QUIET_H) * 0.5, reset_w, QUIET_H);
@@ -2915,7 +2917,7 @@ mod tests {
                     let controls = menu.controls(
                         &lang,
                         &settings,
-                        &|a| keys.word(a).to_string(),
+                        &|a| keys.both(a).to_string(),
                         &|a| lang.t(key_title(a)),
                         &|a| buttons.both(a).to_string(),
                     );
@@ -2937,8 +2939,12 @@ mod tests {
                             wide <= field - KEY_ROOM + 0.5,
                             "{code}: {said:?} is {wide} in a field of {field}"
                         );
-                        // Only a row's wait is ever said smaller, and never small.
-                        let least = if *waiting { 13.0 } else { KEY_WORD };
+                        // Only a row's wait or its two ways in are ever said smaller, and never small.
+                        let least = match (*waiting, said.contains(" / ")) {
+                            (true, _) => 13.0,
+                            (false, true) => 14.0,
+                            (false, false) => KEY_WORD,
+                        };
                         assert!(size >= least, "{code}: {said:?} at {size} in {field}");
                         let named = ui.measure(title, &look.choice_name(), None).x;
                         assert!(

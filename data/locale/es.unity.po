@@ -35,8 +35,7 @@ msgstr "Silenciar en segundo plano"
 msgid "Stick sensitivity"
 msgstr "Sensibilidad del stick"
 
-msgctxt "settings"
-msgid "Reset to defaults"
+msgid "Reset all settings"
 msgstr "Restablecer los ajustes"
 
 # Replays: a month as a replay's row shortens it

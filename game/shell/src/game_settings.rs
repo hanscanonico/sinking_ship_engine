@@ -142,7 +142,7 @@ impl Default for GameSettings {
             window: Window::Borderless,
             vsync: true,
             max_fps: 0,
-            show_fps: true,
+            show_fps: false,
             interface_size: 100,
             learned: 0,
             quality: AUTOMATIC,

@@ -149,7 +149,7 @@ fn the_graphics_are_the_games_own_until_picked() {
     );
     assert_eq!(settings.render_scale(), 1.0);
     assert_eq!(settings.max_fps, 0, "no cap");
-    assert!(settings.show_fps, "the Godot game's default");
+    assert!(!settings.show_fps, "until the player asks for it");
 }
 
 const FULL_HD: u32 = 1920 * 1080;

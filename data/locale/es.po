@@ -210,7 +210,7 @@ msgstr "Balanceo con la cubierta"
 msgid "View kick"
 msgstr "Sacudida de la vista"
 
-msgid "Reset to defaults"
+msgid "Reset keys"
 msgstr "Restablecer las teclas"
 
 msgid "Window mode"
@@ -270,8 +270,7 @@ msgstr "Pulsa un botón…"
 msgid "Gamepad"
 msgstr "Mando"
 
-msgctxt "pad"
-msgid "Reset to defaults"
+msgid "Reset buttons"
 msgstr "Restablecer los botones"
 
 msgid "Replay's key"

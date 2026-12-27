@@ -174,7 +174,7 @@ pub fn settings_folder() -> PathBuf {
 }
 
 pub fn credits_register() -> PathBuf {
-    crate::asset_path("SOURCES.md")
+    crate::asset_path("CREDITS.md")
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -569,8 +569,8 @@ impl Flow {
     /// The player's own seat watched for what a new player is yet to do.
     pub fn teach(&mut self, shown: &crate::match_loop::Shown) {
         let now = &shown.now;
-        let own = shown.local_seat >= 0 && now.eyes == shown.local_seat;
-        let Some(config) = now.config.as_ref().filter(|_| own) else {
+        // Whatever eyes are looked through: once it is out they are another's, and the tip must go.
+        let Some(config) = now.config.as_ref().filter(|_| shown.local_seat >= 0) else {
             return;
         };
         if self.state == State::Playing
@@ -2272,6 +2272,39 @@ mod tests {
         );
         flow.press(Press::Settings(SettingsInput::Back));
         assert!(GameSettings::read(&folder.join("settings.json")).swap_sticks);
+    }
+
+    #[test]
+    fn the_tip_to_swim_goes_once_the_seat_is_out_and_other_eyes_are_looked_through() {
+        use sim::player_state::PlayerBody;
+        use sim::snapshot_field::{field, SnapValue};
+
+        let folder = temp_folder("tip_out");
+        let mut flow = flow(&folder);
+        flow.update(0.0, None);
+        flow.press(Press::Menu(MenuInput::Play));
+        flow.made(Ok(()));
+        let config = bots::config("tug", 1701, 4);
+        let runner = sim::match_args::RunMatch::bots_only(&config);
+        let game = crate::match_loop::MatchLoop::of(runner, 0, Arc::default(), None);
+        let mut shown = crate::match_loop::Shown::of(&game);
+        let mut see = |tick: i32, out: bool, eyes: i32| {
+            let snapshot = Arc::make_mut(&mut shown.now.snapshot);
+            let mut seats = field(snapshot, "seats").as_records().to_vec();
+            let me = Arc::make_mut(&mut seats[0]);
+            me.insert("out".into(), SnapValue::Bool(out));
+            me.insert("state".into(), SnapValue::Int(PlayerBody::Swimming as i32));
+            snapshot.insert("seats".into(), SnapValue::Records(Arc::new(seats)));
+            snapshot.insert("tick".into(), SnapValue::Int(tick));
+            shown.now.eyes = eyes;
+            flow.teach(&shown);
+            flow.lesson().map(|(words, _)| words)
+        };
+        let start = config.countdown_ticks + 1;
+        let tip = see(start, false, 0).expect("the tip");
+        assert!(tip.starts_with("The cold is killing you"), "{tip}");
+        assert_eq!(see(start + 1, true, 2), None, "through another's eyes");
+        assert_eq!(see(start + 2, true, -1), None, "in the free camera");
     }
 
     #[test]

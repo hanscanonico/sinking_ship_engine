@@ -3,17 +3,20 @@
 use shell::match_hud;
 use shoal_ui::ImageId;
 
-/// SwimVeil.Wide, High.
-pub const WIDE: u32 = 320;
-pub const HIGH: u32 = 180;
+pub const WIDE: u32 = 640;
+pub const HIGH: u32 = 360;
+/// The dark is smooth: a quarter of the pixels will do.
+const DARK: (u32, u32) = (WIDE / 2, HIGH / 2);
 
 /// In screen heights, on an empty meter.
 const REACH: f32 = 0.3;
-const FEATHER: f32 = 0.06;
-const CORNER: f32 = 0.12;
-const OPACITY: f32 = 0.85;
-const FROST: [f32; 3] = [0.74, 0.86, 0.98];
-const RIME: [f32; 3] = [0.96, 0.99, 1.0];
+const WANDER: f32 = 0.15;
+const FEATHER: f32 = 0.24;
+/// The higher, the squarer the clear middle's corners.
+const SQUARE: f32 = 7.0;
+const OPACITY: f32 = 0.78;
+const FROST: [f32; 3] = [0.66, 0.77, 0.88];
+const RIME: [f32; 3] = [0.93, 0.97, 1.0];
 
 /// A step's at `[step - 1]`.
 pub struct VeilImages {
@@ -25,14 +28,13 @@ impl VeilImages {
     /// `add` takes width, height and sRGB RGBA.
     pub fn make(mut add: impl FnMut(u32, u32, &[u8]) -> ImageId) -> VeilImages {
         let steps = 1..=match_hud::VEIL_LEVELS;
+        let pane = pane();
         VeilImages {
             frost: steps
                 .clone()
-                .map(|step| add(WIDE, HIGH, &picture(step, frost_at)))
+                .map(|step| add(WIDE, HIGH, &frost(step, &pane)))
                 .collect(),
-            dark: steps
-                .map(|step| add(WIDE, HIGH, &picture(step, dark_at)))
-                .collect(),
+            dark: steps.map(|step| add(DARK.0, DARK.1, &dark(step))).collect(),
         }
     }
 
@@ -46,51 +48,106 @@ impl VeilImages {
     }
 }
 
+fn share(step: i32) -> f32 {
+    step as f32 / match_hud::VEIL_LEVELS as f32
+}
+
+/// Each pixel's middle, 0…1, row by row.
+fn places((wide, high): (u32, u32)) -> impl Iterator<Item = (f32, f32)> {
+    let of = |at: u32, all: u32| (at as f32 + 0.5) / all as f32;
+    (0..high).flat_map(move |y| (0..wide).map(move |x| (of(x, wide), of(y, high))))
+}
+
+fn pane() -> Vec<Pane> {
+    places((WIDE, HIGH)).map(|(u, v)| pane_at(u, v)).collect()
+}
+
+fn bytes(c: [f32; 4]) -> [u8; 4] {
+    c.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
 /// sRGB RGBA, straight alpha.
-fn picture(step: i32, at: fn(f32, f32, f32) -> [f32; 4]) -> Vec<u8> {
-    let share = step as f32 / match_hud::VEIL_LEVELS as f32;
-    let mut out = Vec::with_capacity((WIDE * HIGH * 4) as usize);
-    for y in 0..HIGH {
-        for x in 0..WIDE {
-            let c = at(
-                (x as f32 + 0.5) / WIDE as f32,
-                (y as f32 + 0.5) / HIGH as f32,
-                share,
-            );
-            out.extend(c.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8));
-        }
-    }
-    out
+fn frost(step: i32, pane: &[Pane]) -> Vec<u8> {
+    let cold = share(step);
+    pane.iter()
+        .flat_map(|at| bytes(frost_at(at, cold)))
+        .collect()
 }
 
-/// Distance to the nearest edge in screen heights, and cornered 0…1 (SwimVeil.Edge).
-fn edge(u: f32, v: f32) -> (f32, f32) {
+/// sRGB RGBA, straight alpha.
+fn dark(step: i32) -> Vec<u8> {
+    let gone = share(step);
+    places(DARK)
+        .flat_map(|(u, v)| bytes(dark_at(u, v, gone)))
+        .collect()
+}
+
+/// From the nearest edge across and down, in screen heights.
+fn edges(u: f32, v: f32) -> (f32, f32) {
     let aspect = WIDE as f32 / HIGH as f32;
-    let across = u.min(1.0 - u) * aspect;
-    let down = v.min(1.0 - v);
-    let cornered = (CORNER - (across - down).abs()).max(0.0) / CORNER;
-    (across.min(down), cornered)
+    (u.min(1.0 - u) * aspect, v.min(1.0 - v))
 }
 
-/// SwimVeil.FrostAt.
-fn frost_at(u: f32, v: f32, cold: f32) -> [f32; 4] {
-    let (edge, cornered) = edge(u, v);
-    let reach = (REACH + CORNER * cornered * 0.5) * cold;
-    let crystals = 0.75 + 0.25 * perlin(u * 41.0, v * 23.0);
-    let front = ((reach - edge) / FEATHER).clamp(0.0, 1.0) * crystals;
-    let settled = ((reach - edge - FEATHER) / (REACH * 0.4)).clamp(0.0, 1.0);
-    let mix = |a: f32, b: f32| a + (b - a) * settled;
+/// What of the frost no cold changes, at one place.
+struct Pane {
+    /// Screen heights from the edge, less in a corner, where both edges count.
+    edge: f32,
+    /// How far ahead of the rest it grows here, -1…1.
+    ahead: f32,
+    /// How thick its needles stand, 0…1.
+    crystals: f32,
+    /// How its whole plate catches the light, -0.5…0.5.
+    facet: f32,
+}
+
+/// Plates of ice to a screen's height, each its needles' own way, as frost grows on a window.
+const PLATES: f32 = 13.0;
+
+fn pane_at(u: f32, v: f32) -> Pane {
+    let (across, down) = edges(u, v);
+    let edge = -((-SQUARE * across).exp() + (-SQUARE * down).exp()).ln() / SQUARE;
+    let (x, y) = (u * WIDE as f32 / HIGH as f32, v);
+    let bend = |seed: i32| 0.03 * noise(x * 11.0, y * 11.0, seed);
+    let (i, j) = plate((x + bend(5)) * PLATES, (y + bend(6)) * PLATES);
+    let (sin, cos) = (chance(i, j, 9) * std::f32::consts::PI).sin_cos();
+    let (along, over) = (x * cos + y * sin, y * cos - x * sin);
+    let needles = noise(over * 130.0, along * 13.0, i * 7 + j);
+    let facet = chance(i, j, 12) - 0.5;
+    let wide = |often: f32, seed: i32| noise(x * often, y * often, seed) * 2.0 - 1.0;
+    let ahead = wide(2.3, 2) + 0.6 * wide(6.0, 4) + 0.32 * facet + 0.6 * (needles - 0.5);
+    Pane {
+        edge,
+        ahead: ahead.clamp(-1.2, 1.2),
+        crystals: 0.15 + 0.55 * needles.powf(1.5) + 0.25 * noise(x * 150.0, y * 150.0, 3),
+        facet,
+    }
+}
+
+fn frost_at(pane: &Pane, cold: f32) -> [f32; 4] {
+    let front = (REACH + WANDER * pane.ahead) * cold - pane.edge;
+    let thick = (front / (FEATHER * (0.35 + 0.65 * cold))).clamp(0.0, 1.0);
+    let thick = thick * thick * (3.0 - 2.0 * thick);
+    let mix = |a: f32, b: f32, t: f32| a + (b - a) * t;
+    let white = (pane.crystals * (0.5 + 0.5 * thick) + 0.12 * pane.facet).clamp(0.0, 1.0);
     [
-        mix(FROST[0], RIME[0]),
-        mix(FROST[1], RIME[1]),
-        mix(FROST[2], RIME[2]),
-        front * OPACITY * mix(0.7, 1.0),
+        mix(FROST[0], RIME[0], white),
+        mix(FROST[1], RIME[1], white),
+        mix(FROST[2], RIME[2], white),
+        // Thin, only its crystals show; thick, it is whole.
+        OPACITY
+            * thick
+            * mix(
+                0.2 + 0.8 * pane.crystals,
+                0.72 + 0.28 * pane.crystals,
+                thick,
+            ),
     ]
 }
 
 /// SwimVeil.DarkAt.
 fn dark_at(u: f32, v: f32, gone: f32) -> [f32; 4] {
-    let (edge, _) = edge(u, v);
+    let (across, down) = edges(u, v);
+    let edge = across.min(down);
     let reach = 0.55 * gone;
     let shade = ((reach - edge) / 0.25).clamp(0.0, 1.0);
     [0.0, 0.02, 0.05, shade * (0.6 + (0.97 - 0.6) * gone)]
@@ -113,34 +170,39 @@ const P: [u8; 256] = [
     128, 195, 78, 66, 215, 61, 156, 180,
 ];
 
-/// About 0…1, as Unity's Mathf.PerlinNoise reads.
-fn perlin(x: f32, y: f32) -> f32 {
-    let hash = |i: i32, j: i32| P[(P[(i & 255) as usize] as i32 + (j & 255)) as usize & 255];
-    let grad = |h: u8, x: f32, y: f32| match h & 3 {
-        0 => x + y,
-        1 => -x + y,
-        2 => x - y,
-        _ => -x - y,
-    };
-    let fade = |t: f32| t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
-    let (xi, yi) = (x.floor() as i32, y.floor() as i32);
-    let (xf, yf) = (x - x.floor(), y - y.floor());
-    let (u, v) = (fade(xf), fade(yf));
-    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
-    let n = lerp(
-        lerp(
-            grad(hash(xi, yi), xf, yf),
-            grad(hash(xi + 1, yi), xf - 1.0, yf),
-            u,
-        ),
-        lerp(
-            grad(hash(xi, yi + 1), xf, yf - 1.0),
-            grad(hash(xi + 1, yi + 1), xf - 1.0, yf - 1.0),
-            u,
-        ),
-        v,
-    );
-    (n * 0.5 + 0.5).clamp(0.0, 1.0)
+/// 0…1, a cell's own under each `seed`.
+fn chance(i: i32, j: i32, seed: i32) -> f32 {
+    let through = |at: i32| i32::from(P[(at & 255) as usize]);
+    through(through(through(i) + j) + seed) as f32 / 255.0
+}
+
+/// 0…1, smooth from cell to cell.
+fn noise(x: f32, y: f32, seed: i32) -> f32 {
+    let ease = |t: f32| t * t * (3.0 - 2.0 * t);
+    let (i, j) = (x.floor() as i32, y.floor() as i32);
+    let (u, v) = (ease(x - x.floor()), ease(y - y.floor()));
+    let mix = |a: f32, b: f32, t: f32| a + (b - a) * t;
+    let row = |j: i32| mix(chance(i, j, seed), chance(i + 1, j, seed), u);
+    mix(row(j), row(j + 1), v)
+}
+
+/// The cell whose own point is nearest: a plate of ice.
+fn plate(x: f32, y: f32) -> (i32, i32) {
+    let (at_x, at_y) = (x.floor() as i32, y.floor() as i32);
+    let mut nearest = (f32::MAX, (at_x, at_y));
+    for i in at_x - 1..=at_x + 1 {
+        for j in at_y - 1..=at_y + 1 {
+            let off = (
+                i as f32 + chance(i, j, 1) - x,
+                j as f32 + chance(i, j, 2) - y,
+            );
+            let far = off.0 * off.0 + off.1 * off.1;
+            if far < nearest.0 {
+                nearest = (far, (i, j));
+            }
+        }
+    }
+    nearest.1
 }
 
 #[cfg(test)]
@@ -149,22 +211,37 @@ mod tests {
 
     #[test]
     fn the_frost_comes_in_from_the_edges_and_further_into_the_corners() {
-        let full = picture(match_hud::VEIL_LEVELS, frost_at);
+        let full = frost(match_hud::VEIL_LEVELS, &pane());
         let alpha = |x: u32, y: u32| full[((y * WIDE + x) * 4 + 3) as usize];
         assert_eq!(alpha(WIDE / 2, HIGH / 2), 0);
-        assert!(alpha(WIDE / 2, 2) > 150);
-        let inward = (0..HIGH / 2)
-            .take_while(|y| alpha(WIDE / 2, *y) > 0)
-            .count() as f32;
+        assert!(alpha(WIDE / 2, 2) > 100);
+        let clear = |along: &dyn Fn(u32) -> (u32, u32)| {
+            (0..HIGH / 2)
+                .take_while(|at| alpha(along(*at).0, along(*at).1) > 0)
+                .count()
+        };
         // As far from both edges in screen heights: as many pixels in from each.
-        let diagonal = (0..HIGH / 2).take_while(|d| alpha(*d, *d) > 0).count() as f32;
-        assert!(diagonal > inward, "{diagonal} > {inward}");
+        let corners = [
+            clear(&|d| (d, d)),
+            clear(&|d| (WIDE - 1 - d, d)),
+            clear(&|d| (d, HIGH - 1 - d)),
+            clear(&|d| (WIDE - 1 - d, HIGH - 1 - d)),
+        ];
+        let along_the_top: Vec<usize> = (HIGH / 2..WIDE - HIGH / 2)
+            .map(|x| clear(&|d| (x, d)))
+            .collect();
+        let mean = |all: &[usize]| all.iter().sum::<usize>() as f32 / all.len() as f32;
+        let (corner, top) = (mean(&corners), mean(&along_the_top));
+        assert!(corner > top, "{corner} > {top}");
+        let (least, most) = (along_the_top.iter().min(), along_the_top.iter().max());
+        let wander = most.unwrap() - least.unwrap();
+        assert!(wander > HIGH as usize / 10, "a straight front: {wander}");
     }
 
     #[test]
     fn the_noise_stays_in_its_range_and_varies() {
         let samples: Vec<f32> = (0..400)
-            .map(|i| perlin(i as f32 * 0.37, i as f32 * 0.11))
+            .map(|i| noise(i as f32 * 0.37, i as f32 * 0.11, 3))
             .collect();
         assert!(samples.iter().all(|s| (0.0..=1.0).contains(s)));
         let spread = samples.iter().copied().fold(f32::MIN, f32::max)
