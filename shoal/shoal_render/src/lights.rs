@@ -390,7 +390,6 @@ fn slot_row(l: &LocalLight, tiles: Tiles) -> ShadowSlotU {
 pub(crate) struct LightFrame {
     pub faces: Vec<FaceJob>,
     pub lights: u32,
-    pub shadowed: u32,
     /// Lights in view past MAX_LIGHTS, the furthest, left out.
     pub dropped: u32,
 }
@@ -610,12 +609,10 @@ impl LightsGpu {
             rot1,
             rot2,
         }));
-        let mut shadowed = 0;
         for &(_, i) in &visible {
             let l = &self.lights[i];
             let slot = slot_of.get(&i).copied().filter(|&s| self.shadows.drawn(s));
             if let Some(s) = slot {
-                shadowed += 1;
                 slot_data[s] = slot_row(l, self.shadows.tiles);
             }
             gpu.push(light_row(l, slot));
@@ -644,7 +641,6 @@ impl LightsGpu {
         LightFrame {
             faces,
             lights: gpu.len() as u32,
-            shadowed,
             dropped,
         }
     }

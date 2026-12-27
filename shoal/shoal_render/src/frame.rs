@@ -589,8 +589,6 @@ impl Renderer {
             ..self.dropped
         };
         stats.dropped.warn_once(&mut self.dropped_warned);
-        stats.shadowed_lights = lf.shadowed;
-        stats.shadow_faces_drawn = lf.faces.len() as u32;
         mark("lights");
         self.screen_gpu.prepare(
             &self.ctx.queue,

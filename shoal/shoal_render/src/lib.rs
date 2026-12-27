@@ -250,8 +250,6 @@ pub struct FrameStats {
     pub shadow_instances: u32,
     pub culled: u32,
     pub lights: u32,
-    pub shadowed_lights: u32,
-    pub shadow_faces_drawn: u32,
     pub sprites: u32,
     pub sprite_runs: u32,
     /// The depth prepass and the lit pass each; the skinned and the see-through apart (ADR 0051).

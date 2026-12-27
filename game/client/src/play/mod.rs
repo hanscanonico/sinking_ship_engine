@@ -248,11 +248,10 @@ impl Play {
             .game
             .as_ref()
             .map_or((0, -1), |g| (g.now.tick, g.now.end_tick));
-        let length = drawing::dusk::length_of(&self.config.ship);
         if nudge != 0.0 {
-            self.sky.nudge_by(nudge, tick, end, length);
+            self.sky.nudge_by(nudge, tick, end);
         }
-        (self.light, self.sun) = self.sky.lighting(tick, end, length);
+        (self.light, self.sun) = self.sky.lighting(tick, end);
         if let Some(flow) = &self.flow {
             applied::cut(&mut self.light, flow.settings());
         }
