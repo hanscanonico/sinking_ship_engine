@@ -679,7 +679,8 @@ fn connect(url: &WsUrl, shared: &Arc<Shared>, epoch: u32, limits: Limits) {
             Role::Client,
             limits,
         ),
-        Err(_) => {
+        Err(why) => {
+            log::warn!("shoal_net: {} was not reached: {why}", url.authority);
             let _ = shared.heard.send(Heard::Failed { epoch });
         }
     }
