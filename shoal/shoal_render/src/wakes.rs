@@ -1,6 +1,7 @@
 //! The sea disturbed near the eye: a window of waves and foam stepped on the GPU (ADR 0167).
 
 use crate::bind;
+use crate::compute::{ComputeShader, Covers, Step};
 use crate::texture::{self, flat};
 use std::sync::{Mutex, MutexGuard};
 
@@ -10,7 +11,7 @@ use glam::{IVec2, Vec2, Vec3};
 /// Texels a side, and metres a texel: the window reaches 32 m from the eye.
 pub(crate) const SIZE: i32 = 640;
 pub(crate) const TEXEL: f32 = 0.1;
-const GROUP: u32 = 16;
+const WHOLE: Covers = Covers::Texels([SIZE as u32, SIZE as u32, 1]);
 const MIPS: u32 = 5;
 pub const MAX_STIRS: usize = 48;
 /// Seconds a step; a frame takes at most `STEPS_MOST` and lets the rest go.
@@ -125,9 +126,9 @@ pub(crate) struct Wakes {
     /// Each reading one state and writing the other.
     groups: [wgpu::BindGroup; 2],
     mips: Vec<wgpu::BindGroup>,
-    advance: wgpu::ComputePipeline,
-    resolve: wgpu::ComputePipeline,
-    downsample: wgpu::ComputePipeline,
+    advance: Step,
+    resolve: Step,
+    downsample: Step,
     /// Height, its slopes and foam, every mip.
     face: wgpu::TextureView,
     kept: Mutex<Kept>,
@@ -223,15 +224,15 @@ impl Wakes {
                 )
             })
             .collect();
-        let pipeline = |name: &str, entry: &str, layout: &wgpu::BindGroupLayout| {
-            let module = crate::shader(device, name, name);
+        let step = |name: &str, entry: &str, layout: &wgpu::BindGroupLayout| {
+            let shader = ComputeShader::new(device, name, name);
             let pl = bind::pipeline_layout(device, name, &[layout]);
-            crate::compute::compute_pipeline(device, entry, &pl, &module, entry)
+            shader.step(device, entry, &pl, entry)
         };
         Self {
-            advance: pipeline("wakes", "advance", &layout),
-            resolve: pipeline("wakes", "resolve", &layout),
-            downsample: pipeline("wakes_mips", "downsample", &mip_layout),
+            advance: step("wakes", "advance", &layout),
+            resolve: step("wakes", "resolve", &layout),
+            downsample: step("wakes_mips", "downsample", &mip_layout),
             uniform,
             view_uniform,
             groups,
@@ -333,8 +334,6 @@ impl Wakes {
             label: Some("wakes"),
             timestamp_writes: timer.compute("wakes"),
         });
-        let groups = (SIZE as u32).div_ceil(GROUP);
-        pass.set_pipeline(&self.advance);
         for k in 0..steps.max(1) {
             let shift = if k == 0 && steps > 0 {
                 corner - kept.corner
@@ -348,20 +347,19 @@ impl Wakes {
                 break;
             }
             pass.set_bind_group(0, &self.groups[kept.newest], &[offset as u32]);
-            pass.dispatch_workgroups(groups, groups, 1);
+            self.advance.run(&mut pass, WHOLE);
             kept.newest = 1 - kept.newest;
             kept.corner = corner;
             kept.held = true;
         }
         let last = steps.saturating_sub(1) as u64 * UNIFORM_STRIDE;
-        pass.set_pipeline(&self.resolve);
         pass.set_bind_group(0, &self.groups[kept.newest], &[last as u32]);
-        pass.dispatch_workgroups(SIZE as u32 / 8, SIZE as u32 / 8, 1);
-        pass.set_pipeline(&self.downsample);
+        self.resolve.run(&mut pass, WHOLE);
         for (m, group) in self.mips.iter().enumerate() {
-            let side = (SIZE as u32 >> (m + 1)).div_ceil(8);
+            let side = SIZE as u32 >> (m + 1);
             pass.set_bind_group(0, group, &[]);
-            pass.dispatch_workgroups(side, side, 1);
+            self.downsample
+                .run(&mut pass, Covers::Texels([side, side, 1]));
         }
         drop(pass);
         // Over 0 from its first step: the shader reads no window at 0.

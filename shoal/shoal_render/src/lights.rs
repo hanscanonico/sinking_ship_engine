@@ -1,6 +1,7 @@
 //! Clustered lights (ADR 0002); cube shadows cached in the light's frame, kept as she moves.
 
 use crate::bind;
+use crate::compute::{ComputeShader, Covers, Step};
 use crate::texture::{self, flat, DRAWN_AND_READ};
 use std::collections::{HashMap, HashSet};
 
@@ -402,7 +403,7 @@ pub(crate) struct LightsGpu {
     spheres_buf: wgpu::Buffer,
     cluster_params: wgpu::Buffer,
     cluster_group: wgpu::BindGroup,
-    cluster_pipeline: wgpu::ComputePipeline,
+    cluster_step: Step,
     pub atlas_view: wgpu::TextureView,
     pub face_uniforms: wgpu::Buffer,
     pub face_group: wgpu::BindGroup,
@@ -512,10 +513,9 @@ impl LightsGpu {
                 bind::whole(2, &clusters_buf),
             ],
         );
-        let module = crate::shader(device, "clusters", "clusters");
+        let shader = ComputeShader::new(device, "clusters", "clusters");
         let pl = bind::pipeline_layout(device, "clusters", &[&cl_layout]);
-        let cluster_pipeline =
-            crate::compute::compute_pipeline(device, "clusters", &pl, &module, "build");
+        let cluster_step = shader.step(device, "clusters", &pl, "build");
 
         let atlas = texture::made(
             device,
@@ -548,7 +548,7 @@ impl LightsGpu {
             spheres_buf,
             cluster_params,
             cluster_group,
-            cluster_pipeline,
+            cluster_step,
             atlas_view,
             face_uniforms,
             face_group,
@@ -714,13 +714,9 @@ impl LightsGpu {
             label: Some("light clusters"),
             timestamp_writes: timer.compute("light clusters"),
         });
-        pass.set_pipeline(&self.cluster_pipeline);
         pass.set_bind_group(0, &self.cluster_group, &[]);
-        pass.dispatch_workgroups(
-            CLUSTERS.0.div_ceil(4),
-            CLUSTERS.1.div_ceil(4),
-            CLUSTERS.2.div_ceil(4),
-        );
+        self.cluster_step
+            .run(&mut pass, Covers::Texels(CLUSTERS.into()));
     }
 }
 

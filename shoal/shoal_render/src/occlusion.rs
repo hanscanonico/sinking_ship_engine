@@ -1,6 +1,7 @@
 //! What stands behind what is drawn, left out of the camera's passes on the GPU (ADR 0559).
 
 use crate::bind;
+use crate::compute::{ComputeShader, Covers, Step};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec4};
 
@@ -68,10 +69,10 @@ pub(crate) struct Occlusion {
     lists_group: Option<wgpu::BindGroup>,
     depth_group: wgpu::BindGroup,
     level_offsets: wgpu::Buffer,
-    first: wgpu::ComputePipeline,
-    after: wgpu::ComputePipeline,
-    base: wgpu::ComputePipeline,
-    down: wgpu::ComputePipeline,
+    first: Step,
+    after: Step,
+    base: Step,
+    down: Step,
     /// Last frame's, while the pyramid holds it.
     last: Option<Eye>,
     count: u32,
@@ -134,10 +135,10 @@ impl Occlusion {
                 bind::COMPUTE.stepped(1, 16),
             ],
         );
-        let module = crate::shader(device, "occlusion", "occlusion");
+        let shader = ComputeShader::new(device, "occlusion", "occlusion");
         let made = |entry: &str, groups: &[&wgpu::BindGroupLayout]| {
             let layout = bind::pipeline_layout(device, "occlusion", groups);
-            crate::compute::compute_pipeline(device, entry, &layout, &module, entry)
+            shader.step(device, entry, &layout, entry)
         };
         let lists = [&lists_layout];
         let both = [&lists_layout, &depth_layout];
@@ -341,9 +342,9 @@ impl Occlusion {
             label: Some("occlusion guess"),
             timestamp_writes: timer.compute("occlusion guess"),
         });
-        pass.set_pipeline(&self.first);
         pass.set_bind_group(0, &self.lists_group, &[]);
-        pass.dispatch_workgroups(self.count.div_ceil(64), 1, 1);
+        self.first
+            .run(&mut pass, Covers::Texels([self.count, 1, 1]));
     }
 
     /// After the first are drawn: their depth's pyramid, and what else it does not hide.
@@ -354,12 +355,12 @@ impl Occlusion {
         });
         pass.set_bind_group(0, &self.lists_group, &[]);
         for (level, [_, w, h, _]) in self.levels.iter().enumerate() {
-            pass.set_pipeline(if level == 0 { &self.base } else { &self.down });
+            let step = if level == 0 { &self.base } else { &self.down };
             pass.set_bind_group(1, &self.depth_group, &[level as u32 * LEVEL_STRIDE as u32]);
-            pass.dispatch_workgroups(w.div_ceil(8), h.div_ceil(8), 1);
+            step.run(&mut pass, Covers::Texels([*w, *h, 1]));
         }
-        pass.set_pipeline(&self.after);
-        pass.dispatch_workgroups(self.count.div_ceil(64), 1, 1);
+        self.after
+            .run(&mut pass, Covers::Texels([self.count, 1, 1]));
     }
 }
 

@@ -1,6 +1,7 @@
 //! Ripples: the waves and foam of water in rooms, stepped on the GPU a deck at a time (ADR 0312).
 
 use crate::bind;
+use crate::compute::{ComputeShader, Covers, Step};
 use crate::texture::{self, layered};
 use std::sync::{Mutex, MutexGuard};
 
@@ -29,6 +30,7 @@ const GATHERS: f32 = 0.8;
 /// Seconds foam's picture is carried before it begins again: further, it shears to smears.
 const DRIFTS: f32 = 1.2;
 const UNIFORM_STRIDE: u64 = 1024;
+const WHOLE: Covers = Covers::Texels([SIZE as u32, SIZE as u32, 1]);
 const COLUMNS_SIZE: u64 = (RIPPLE_COLUMNS * RIPPLE_COLUMNS * RIPPLE_WORDS * 4) as u64;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
@@ -150,11 +152,11 @@ pub(crate) struct Ripples {
     seen: wgpu::Buffer,
     columns: wgpu::Buffer,
     decks: Vec<DeckGpu>,
-    carry: wgpu::ComputePipeline,
-    advance: wgpu::ComputePipeline,
-    resolve: wgpu::ComputePipeline,
-    from_finest: wgpu::ComputePipeline,
-    downsample: wgpu::ComputePipeline,
+    carry: Step,
+    advance: Step,
+    resolve: Step,
+    from_finest: Step,
+    downsample: Step,
     face: wgpu::TextureView,
     kept: Mutex<Kept>,
     map: Option<RippleMap>,
@@ -282,18 +284,18 @@ impl Ripples {
                 DeckGpu { groups, mips }
             })
             .collect();
-        let pipeline = |module: &wgpu::ShaderModule, entry: &str, layout| {
+        let step = |shader: &ComputeShader, entry: &str, layout| {
             let layout = bind::pipeline_layout(device, entry, &[layout]);
-            crate::compute::compute_pipeline(device, entry, &layout, module, entry)
+            shader.step(device, entry, &layout, entry)
         };
-        let stepper = crate::shader(device, "ripples", "ripples");
-        let halver = crate::shader(device, "ripples mips", "ripples_mips");
+        let stepper = ComputeShader::new(device, "ripples", "ripples");
+        let halver = ComputeShader::new(device, "ripples mips", "ripples_mips");
         Self {
-            carry: pipeline(&stepper, "carry", &layout),
-            advance: pipeline(&stepper, "advance", &layout),
-            resolve: pipeline(&stepper, "resolve", &layout),
-            from_finest: pipeline(&halver, "from_finest", &mip_layout),
-            downsample: pipeline(&halver, "downsample", &mip_layout),
+            carry: step(&stepper, "carry", &layout),
+            advance: step(&stepper, "advance", &layout),
+            resolve: step(&stepper, "resolve", &layout),
+            from_finest: step(&halver, "from_finest", &mip_layout),
+            downsample: step(&halver, "downsample", &mip_layout),
             uniform,
             seen,
             columns,
@@ -423,12 +425,10 @@ impl Ripples {
                 let offset = ((slot * STEPS_MOST + step) as u64 * UNIFORM_STRIDE) as u32;
                 queue.write_buffer(&self.uniform, u64::from(offset), bytemuck::bytes_of(&u));
                 let gpu = &self.decks[slot];
-                pass.set_pipeline(&self.carry);
                 pass.set_bind_group(0, &gpu.groups[0], &[offset]);
-                pass.dispatch_workgroups(SIZE as u32 / 8, SIZE as u32 / 8, 1);
-                pass.set_pipeline(&self.advance);
+                self.carry.run(&mut pass, WHOLE);
                 pass.set_bind_group(0, &gpu.groups[1], &[offset]);
-                pass.dispatch_workgroups(SIZE as u32 / 16, SIZE as u32 / 16, 1);
+                self.advance.run(&mut pass, WHOLE);
                 corner = Some(middle);
             }
             let Some(corner) = corner else { continue };
@@ -467,18 +467,17 @@ impl Ripples {
     fn show(&self, pass: &mut wgpu::ComputePass<'_>, slot: usize, step: usize) {
         let gpu = &self.decks[slot];
         let offset = ((slot * STEPS_MOST + step) as u64 * UNIFORM_STRIDE) as u32;
-        pass.set_pipeline(&self.resolve);
         pass.set_bind_group(0, &gpu.groups[0], &[offset]);
-        pass.dispatch_workgroups(SIZE as u32 / 8, SIZE as u32 / 8, 1);
+        self.resolve.run(pass, WHOLE);
         for (mip, group) in gpu.mips.iter().enumerate() {
-            pass.set_pipeline(if mip == 0 {
+            let step = if mip == 0 {
                 &self.from_finest
             } else {
                 &self.downsample
-            });
-            let side = (SIZE as u32 >> (mip + 1)).div_ceil(8);
+            };
+            let side = SIZE as u32 >> (mip + 1);
             pass.set_bind_group(0, group, &[]);
-            pass.dispatch_workgroups(side, side, 1);
+            step.run(pass, Covers::Texels([side, side, 1]));
         }
     }
 }

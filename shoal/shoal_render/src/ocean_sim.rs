@@ -1,6 +1,7 @@
 //! The sea's waves inverse-FFT'd on the GPU each frame, a texture layer a cascade (ADR 0033).
 
 use crate::bind;
+use crate::compute::{ComputeShader, Covers, Step};
 use crate::texture::{self, layered};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -44,11 +45,11 @@ pub(crate) struct OceanSim {
     turns: wgpu::Buffer,
     group: wgpu::BindGroup,
     mips: Vec<wgpu::BindGroup>,
-    spectrum_at: wgpu::ComputePipeline,
-    fft_rows: wgpu::ComputePipeline,
-    fft_cols: wgpu::ComputePipeline,
-    resolve: wgpu::ComputePipeline,
-    downsample: wgpu::ComputePipeline,
+    spectrum_at: Step,
+    fft_rows: Step,
+    fft_cols: Step,
+    resolve: Step,
+    downsample: Step,
     /// Displacement (x, height, z) and foam (w), every mip, a layer a cascade.
     pub disp_view: wgpu::TextureView,
     /// Slopes of the height (x, z) and stretch of the sideways shift (∂Dx/∂x, ∂Dz/∂z).
@@ -167,9 +168,9 @@ impl OceanSim {
             .collect();
 
         let pipelines = |label: &str, name: &str, layout: &wgpu::BindGroupLayout| {
-            let module = crate::shader(device, label, name);
+            let shader = ComputeShader::new(device, label, name);
             let pl = bind::pipeline_layout(device, label, &[layout]);
-            move |entry: &str| crate::compute::compute_pipeline(device, entry, &pl, &module, entry)
+            move |entry: &str| shader.step(device, entry, &pl, entry)
         };
         let sim = pipelines("ocean sim", "ocean_sim", &sim_layout);
         let mip = pipelines("ocean mips", "ocean_mips", &mip_layout);
@@ -253,22 +254,20 @@ impl OceanSim {
         });
         let mut laps = timer.laps(&mut pass);
         pass.set_bind_group(0, &self.group, &[]);
-        pass.set_pipeline(&self.spectrum_at);
-        pass.dispatch_workgroups(n / 16, n / 16, layers);
+        let whole = || Covers::Texels([n, n, layers]);
+        self.spectrum_at.run(&mut pass, whole());
         laps.lap(&mut pass, "ocean sim: spectrum");
-        pass.set_pipeline(&self.fft_rows);
-        pass.dispatch_workgroups(n, layers, 1);
-        pass.set_pipeline(&self.fft_cols);
-        pass.dispatch_workgroups(n, layers, 1);
+        // A group transforms a whole line.
+        self.fft_rows.run(&mut pass, Covers::Groups([n, layers, 1]));
+        self.fft_cols.run(&mut pass, Covers::Groups([n, layers, 1]));
         laps.lap(&mut pass, "ocean sim: fft");
-        pass.set_pipeline(&self.resolve);
-        pass.dispatch_workgroups(n / 16, n / 16, layers);
+        self.resolve.run(&mut pass, whole());
         laps.lap(&mut pass, "ocean sim: resolve");
-        pass.set_pipeline(&self.downsample);
         for (m, group) in self.mips.iter().enumerate() {
             let side = (n >> (m + 1)).max(1);
             pass.set_bind_group(0, group, &[]);
-            pass.dispatch_workgroups(side.div_ceil(8), side.div_ceil(8), layers);
+            self.downsample
+                .run(&mut pass, Covers::Texels([side, side, layers]));
         }
         laps.lap(&mut pass, "ocean sim: mips");
     }
