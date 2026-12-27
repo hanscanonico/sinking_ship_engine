@@ -367,7 +367,7 @@ mod tests {
     fn a_material_extension_is_put_in_where_plating_is_laid() {
         let extension = crate::MaterialExtension {
             wgsl: "#import plated
-fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32,                    upright: f32, own: f32, o: ptr<function, Plated>) {
+fn material_extension(p: vec2<f32>, fw: vec2<f32>, height: vec2<f32>, hand: f32,                    upright: f32, own: f32, o: ptr<function, Plated>) {
                        (*o).tone *= mat_ext[2].x * own;
 }
 "

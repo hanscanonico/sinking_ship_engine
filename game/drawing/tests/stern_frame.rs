@@ -65,6 +65,26 @@ fn her_rudder_is_a_blade_hung_under_her_counter() {
     }
 }
 
+/// Never a slab standing off behind her: its after edge under her stern, but for a hand's breadth.
+#[test]
+fn her_rudder_hangs_under_her_stern_and_a_screw_turns_before_it() {
+    for name in ["tug", "trawler", "steamer", "ferry", "freighter"] {
+        let layout = common::ship(name);
+        let shape = HullShape::of(&layout);
+        let gear = SternGear::of(&layout, Some(&shape)).expect("her stern gear");
+        let (aft, fore) = (
+            gear.rudder_head[0].x,
+            gear.rudder_head[gear.rudder_head.len() - 1].x,
+        );
+        let past = shape.stations[0] - aft;
+        println!("{name}: {past:.2} past her stern, {:.2} long", fore - aft);
+        assert!(past < 0.12 * gear.scale, "{name}: {past:.2} m past her");
+        assert!(fore - aft > 0.4 * gear.scale, "{name}: too narrow to steer");
+        assert!(gear.screw > 0.5, "{name}: a screw of {:.2}", gear.screw);
+        assert!(gear.hub_at.x > fore, "{name}: her screw before her rudder");
+    }
+}
+
 /// As her shell is (ADR 0043): no red over the sea, nothing laid along her.
 #[test]
 fn her_rudder_is_painted_by_height() {

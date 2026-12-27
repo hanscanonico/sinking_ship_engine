@@ -125,7 +125,7 @@ pub fn block(l: &ShipLivery, rust: Vec3, glow: Vec3) -> Vec<[f32; 4]> {
     }
     let [b0, b1, b2] = bands;
     out[0] = [b0.0, b0.1, b1.0, b1.1];
-    out[1] = [b2.0, b2.1, l.scheme.age, 0.0];
+    out[1] = [b2.0, b2.1, l.scheme.age, l.boot];
     out[2] = b0.2.extend(l.port_radius).into();
     out[3] = b1.2.extend(l.port_rim).into();
     out[4] = b2.2.extend(0.0).into();
@@ -223,6 +223,7 @@ mod tests {
     fn bare() -> ShipLivery {
         ShipLivery {
             scheme: scheme("titanic"),
+            boot: -9.65,
             bands: Vec::new(),
             ports: Vec::new(),
             port_radius: 0.2,
@@ -253,7 +254,7 @@ mod tests {
         let p = block(&l, Vec3::ZERO, Vec3::ONE);
         assert_eq!(p.len(), VEC4S);
         assert_eq!(p[0], [12.0, UP_TO_THE_SKY, 0.0, 0.0], "no infinity sent");
-        assert_eq!(p[1], [0.0, 0.0, 0.5, 0.0]);
+        assert_eq!(p[1], [0.0, 0.0, 0.5, -9.65]);
         assert_eq!(p[ROWS_AT], [1.0, 1.0, 0.0, 3.0], "the lower row first");
         // Drawn far only, on her port side's faces.
         assert_eq!(p[ROWS_AT + 1], [3.0, 3.5, 3.0, 3.0 + 5.0 * ROW_SIDE]);

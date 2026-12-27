@@ -127,9 +127,9 @@ pub const UPLOAD_BUDGET: usize = 6 << 20;
 pub struct SinkingGpu {
     paints: Vec<MaterialHandle>,
     flash: MaterialHandle,
-    splinter: Parts,
-    chunk: Parts,
-    flotsam: [Parts; 4],
+    splinter: LooseLook,
+    chunk: LooseLook,
+    flotsam: [LooseLook; 4],
     ring: Parts,
     bonuses: Vec<LooseLook>,
     bonus_meshes: Vec<MeshHandle>,
@@ -171,17 +171,6 @@ impl SinkingGpu {
         kinds: &[Arc<BonusKind>],
         finishes: Option<&Finishes>,
     ) -> Self {
-        let plain = |r: &mut Renderer, paint: ShipPaint| {
-            let [red, green, blue] = paints::look(paint).tint.map(paints::linear);
-            r.add_material(&MaterialDesc {
-                base_color: Vec4::new(red, green, blue, 1.0),
-                roughness: 0.8,
-                casts_shadow: false,
-                ..Default::default()
-            })
-        };
-        let tread = plain(r, ShipPaint::Tread);
-        let deck = plain(r, ShipPaint::Deck);
         let white = r.add_material(&MaterialDesc {
             base_color: Vec4::new(0.85, 0.85, 0.82, 1.0),
             roughness: 0.6,
@@ -224,15 +213,13 @@ impl SinkingGpu {
             emissive: FLASH * FLASH_GLOW,
             ..Default::default()
         });
-        let splinter = upload(r, &drawing::deck_debris::DeckDebris::piece_mesh(), &[tread]);
-        let chunk = upload(r, &drawing::deck_debris::DeckDebris::chunk_mesh(), &[deck]);
-        let [plank, crate_, chair, belt] = drawing::flotsam::meshes();
-        let flotsam = [
-            upload(r, &plank, &[deck]),
-            upload(r, &crate_, &[deck]),
-            upload(r, &chair, &[deck]),
-            upload(r, &belt, &[white, red]),
-        ];
+        let [splinter, chunk, plank, crate_, chair] = wreck_looks(r, finishes, &paints);
+        let [.., belt] = drawing::flotsam::meshes();
+        let belt = LooseLook {
+            parts: upload(r, &belt, &[white, red]),
+            fit: Mat4::IDENTITY,
+        };
+        let flotsam = [plank, crate_, chair, belt];
         // Unity's Lifebuoy and LifebuoyBand materials: sRGB, smoothness 0.35.
         let ring_paint = |r: &mut Renderer, colour: [f32; 3]| {
             let [red, green, blue] = colour.map(paints::linear);
@@ -273,7 +260,7 @@ impl SinkingGpu {
             upload(r, &built, &paints)
         };
         let coals = Coals::new(r, finishes);
-        let mut own = vec![tread, deck, white, red, ring_white, ring_band, blown];
+        let mut own = vec![white, red, ring_white, ring_band, blown];
         own.extend_from_slice(&bonus_coats);
         own.extend_from_slice(coals.materials());
         SinkingGpu {
@@ -319,10 +306,9 @@ impl SinkingGpu {
         let items = |meshes: &mut Vec<MeshHandle>, items: &[DrawItem]| {
             meshes.extend(items.iter().map(|item| item.mesh));
         };
-        parts(&mut meshes, &self.splinter);
-        parts(&mut meshes, &self.chunk);
-        for each in &self.flotsam {
-            parts(&mut meshes, each);
+        let wreck = [&mut self.splinter, &mut self.chunk].into_iter();
+        for look in wreck.chain(&mut self.flotsam) {
+            parts(&mut meshes, &std::mem::take(&mut look.parts));
         }
         parts(&mut meshes, &self.ring);
         parts(&mut meshes, &self.leaf);
@@ -359,9 +345,6 @@ impl SinkingGpu {
         for mesh in meshes {
             r.remove_mesh(mesh);
         }
-        self.splinter.clear();
-        self.chunk.clear();
-        self.flotsam.iter_mut().for_each(Vec::clear);
         self.waiting = None;
         for material in [self.flash, self.lip, self.hole]
             .into_iter()
@@ -627,10 +610,13 @@ impl SinkingGpu {
                 }));
             };
         for &at in &frame.splinters {
-            place(out, &self.splinter, at, LAYER_OPEN_AIR);
+            let look = &self.splinter;
+            place(out, &look.parts, at * look.fit, LAYER_OPEN_AIR);
         }
         for &at in &frame.chunks {
-            place(out, &self.chunk, at, LAYER_OPEN_AIR | LAYER_INSIDE);
+            let look = &self.chunk;
+            let layers = LAYER_OPEN_AIR | LAYER_INSIDE;
+            place(out, &look.parts, at * look.fit, layers);
         }
         for &(slot, at) in &frame.rents {
             if let Some(Some((parts, layers))) = self.rents.get(slot) {
@@ -638,7 +624,8 @@ impl SinkingGpu {
             }
         }
         for &(piece, at) in &frame.flotsam {
-            place(out, &self.flotsam[flotsam_index(piece)], at, LAYER_OPEN_AIR);
+            let look = &self.flotsam[flotsam_index(piece)];
+            place(out, &look.parts, at * look.fit, LAYER_OPEN_AIR);
         }
         for &(at, inside) in &frame.rings {
             place(out, &self.ring, at, crate::fitted::layers(inside));
@@ -824,6 +811,50 @@ fn prop_looks(r: &mut Renderer, finishes: Option<&Finishes>) -> (Vec<LooseLook>,
         })
         .collect();
     (looks, meshes)
+}
+
+/// Splinter, falling plank, and afloat a plank, a crate and a chair: the kit's, else plain boards.
+fn wreck_looks(
+    r: &mut Renderer,
+    finishes: Option<&Finishes>,
+    paints: &[MaterialHandle],
+) -> [LooseLook; 5] {
+    use drawing::deck_debris::DeckDebris;
+    let [plank, crate_, chair, _] = drawing::flotsam::meshes();
+    let made = [
+        ("broken_board_short", DeckDebris::piece_mesh(), None),
+        ("broken_board", DeckDebris::chunk_mesh(), None),
+        ("broken_board_short", plank, None),
+        ("stores_crate", crate_, None),
+        ("steamer_chair", chair, Some(drawing::flotsam::CHAIR)),
+    ];
+    made.map(|(part, boards, room)| {
+        let found = finishes.and_then(|f| Some((f, f.kit.at(f.kit.part(part)?))));
+        let Some((finishes, part)) = found else {
+            log::warn!("sinking: no {part} in the kit to draw");
+            return LooseLook {
+                parts: upload(r, &boards, &[paints[ShipPaint::Tread as usize]]),
+                fit: Mat4::IDENTITY,
+            };
+        };
+        let [low, high] = room.unwrap_or_else(|| {
+            let corners = boards.to_mesh().0.into_iter().map(|v| Vec3::from(v.pos));
+            corners.fold([Vec3::MAX, Vec3::MIN], |[low, high], at| {
+                [low.min(at), high.max(at)]
+            })
+        });
+        let scale = (high - low) / (part.max - part.min).max(Vec3::splat(1e-3));
+        let pieces = part.pieces.iter().map(|piece| {
+            let mesh = r.add_mesh_slices(&piece.vertices, &piece.indices);
+            (mesh, finishes.material(piece.finish, false))
+        });
+        LooseLook {
+            parts: pieces.collect(),
+            fit: Mat4::from_translation(low)
+                * Mat4::from_scale(scale)
+                * Mat4::from_translation(-part.min),
+        }
+    })
 }
 
 /// A lifebuoy's two paints (Unity's `Lifebuoy` and `LifebuoyBand`), sRGB.

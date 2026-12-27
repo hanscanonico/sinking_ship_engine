@@ -273,6 +273,99 @@ fn rooms_by_her_side_have_ports() {
     assert!(l.ports.iter().all(|r| r.near));
 }
 
+/// WCAG's relative luminance.
+fn luminance(colour: Srgb) -> f32 {
+    let linear = colour.map(|c| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    });
+    0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+}
+
+/// On paint it stands out from, clear of her anchor, and wholly on her side.
+#[test]
+fn her_name_is_read_at_her_bow_and_stern() {
+    for name in SHIPS {
+        if ship_looks::of(name).cut_letters.is_some() {
+            continue;
+        }
+        let layout = common::load_ship(name);
+        let livery = ShipLivery::of(&layout);
+        let scheme = livery::scheme(name);
+        let bow = livery.bow.as_ref().expect("her name at her bow");
+        for line in [Some(bow), livery.stern.as_ref(), livery.port_of.as_ref()] {
+            let Some(line) = line else { continue };
+            let middle = line.foot + 0.5 * line.height;
+            let bands = livery.bands.iter().rev();
+            let mut over = bands.filter(|band| band.from <= middle && band.to >= middle);
+            let behind = over.next().map_or(scheme.hull, |band| Some(band.colour));
+            // The client's own black.
+            let behind = behind.unwrap_or([0.19, 0.19, 0.2]);
+            let (one, other) = (luminance(scheme.lettering), luminance(behind));
+            let contrast = (one.max(other) + 0.05) / (one.min(other) + 0.05);
+            println!("{name}: {} at {contrast:.1} to 1", line.words);
+            assert!(contrast > 4.5, "{name}: {} at {contrast:.1}", line.words);
+        }
+        let shape = HullShape::of(&layout);
+        let boot = layout.structure.as_ref().unwrap().waterline_y + BOOT_ABOVE;
+        let half = 0.5 * livery::lettered_width(&bow.words, bow.height as f64);
+        for along in [-half, 0.0, half] {
+            let sheer = shape.sheer(bow.at as f64 + along) - boot;
+            let head = (bow.foot + bow.height) as f64;
+            assert!(head < sheer, "{name}: {head:.2} over {sheer:.2}");
+        }
+        let [hawse, up, radius] = livery.hawse.expect("her hawse pipe");
+        let beside = (hawse - bow.at).abs() > half as f32 + radius;
+        let under = up + radius < bow.foot || up - radius > bow.foot + bow.height;
+        assert!(beside || under, "{name}: her hawse pipe over her name");
+    }
+}
+
+/// White plate seen from her deck stands out at her side, never lofted in over her planks.
+#[test]
+fn nothing_of_her_shell_leans_in_over_the_tugs_towing_deck() {
+    let layout = common::load_ship("tug");
+    let deck = &layout.platforms[0];
+    let mut plates = 0;
+    for plate in corners_of("tug", ShipPaint::Ceiling).chunks(3) {
+        let [a, b, c] = [plate[0].0, plate[1].0, plate[2].0].map(glam::Vec3::from);
+        let middle = (a + b + c) / 3.0;
+        let along = (middle.x as f64) < deck.area.end().x && a.max(b).max(c).y > 0.05;
+        if !along || middle.y < deck.height as f32 {
+            continue;
+        }
+        plates += 1;
+        let (out, aft) = (middle.z.abs() as f64, middle.x as f64);
+        let edge = deck.area.end().y;
+        assert!(
+            out > edge || aft < deck.area.position.x,
+            "{middle:?} stands in over her deck"
+        );
+    }
+    assert!(plates > 10, "{plates} plates of her bulwark");
+}
+
+/// Her stem goes on up at her keel's rake to her sheer, with no box standing out past it.
+#[test]
+fn her_raked_stem_runs_up_to_her_sheer() {
+    for name in ["tug", "trawler", "ferry"] {
+        let shape = HullShape::of(&common::load_ship(name));
+        let last = shape.stations.len() - 1;
+        let foot = |station: usize| shape.lines[0][station][0].y;
+        let rises = (last - 4..=last).all(|station| foot(station) > foot(station - 1));
+        assert!(rises, "{name}: her stem falls short of her end");
+        let sheer = shape.sheer(shape.stations[last]);
+        assert!(
+            sheer - foot(last) < 0.1,
+            "{name}: {sheer} over {}",
+            foot(last)
+        );
+    }
+}
+
 #[test]
 fn a_stern_line_is_as_wide_as_the_font_letters_it() {
     assert!((livery::lettered_width("LIVERPOOL", 0.7) - 5.3).abs() < 1e-9);

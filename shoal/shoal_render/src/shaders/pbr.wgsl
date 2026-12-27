@@ -33,6 +33,8 @@ struct VsOut {
     @location(8) was: vec4<f32>,
     // Its place on the material's wear picture (wear.wgsl).
     @location(9) uv1: vec2<f32>,
+    // Its height in its mesh's own space (plating.wgsl).
+    @location(10) high: f32,
 };
 
 // A wet band fades over WET_EDGE metres; a soaked face is this rough (lib.rs's).
@@ -159,6 +161,7 @@ fn placed(v: VsIn, ii: u32) -> VsOut {
     o.tangent = vec4<f32>(normalize((inst.model * vec4<f32>(v.tangent.xyz, 0.0)).xyz), v.tangent.w);
     o.uv = uv * mat.uv_xform.xy + mat.uv_xform.zw;
     o.uv1 = v.uv1;
+    o.high = v.pos.y;
     o.view_z = -(g.view * world).z;
     o.layers = u32(inst.normal[3].y);
     o.wet = vec3<f32>(inst.normal[3].x, inst.normal[3].z, inst.normal[0].w);
@@ -290,7 +293,7 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
         orm = mix(orm, textureSampleGrad(t_orm, s_mat, other.uv, other.dx, other.dy), other.share);
     }
     let base = base_s * mat.base_color;
-    let plated = detail_at(i.uv, i.world, normalize(i.normal), i.tangent.w, other.share);
+    let plated = detail_at(i.uv, i.high, i.world, normalize(i.normal), i.tangent.w, other.share);
     var ao = mix(1.0, orm.r, mat.params.w) * plated.ao;
     let soaked = soaked_by_all(i, front, true);
     let finished = plated.finish.x * select(1.0, orm.g, is_ice());

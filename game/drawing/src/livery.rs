@@ -1,4 +1,4 @@
-//! Her outside paint (ADR 0038), in paint space: `v` up from her boot line, `u` along her.
+//! Her outside paint (ADR 0038): `u` along her, heights over her boot line but her ports' `v`.
 
 use crate::hull_drawing::{self, BOOT_ABOVE, TRANSOM_U};
 use crate::hull_gear::HullGear;
@@ -152,15 +152,19 @@ pub(crate) const SCUPPER_IN: f64 = 3.0;
 /// From where her waterline breadth is this, up to this over it.
 pub(crate) const DRAFT_BREADTH: f64 = 0.4;
 pub(crate) const DRAFT_ABOVE: f64 = 1.6;
+/// The most her side leans out by the after marks, a metre up.
+const DRAFT_LEAN: f64 = 0.7;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShipLivery {
     pub scheme: Scheme,
+    /// Her boot line's height in her own space, which the heights here are over.
+    pub boot: f32,
     pub bands: Vec<Band>,
     pub ports: Vec<PortRow>,
     pub port_radius: f32,
     pub port_rim: f32,
-    /// Along her, up her shell, radius.
+    /// Along her, over her boot line, radius.
     pub hawse: Option<[f32; 3]>,
     pub scuppers: Option<Scuppers>,
     pub bow: Option<Lettered>,
@@ -175,6 +179,7 @@ impl ShipLivery {
         let scheme = scheme(&layout.resource_name);
         let mut livery = ShipLivery {
             scheme,
+            boot: 0.0,
             bands: Vec::new(),
             ports: Vec::new(),
             port_radius: PORT_RADIUS,
@@ -195,6 +200,7 @@ impl ShipLivery {
         let shape = HullShape::of(layout);
         let waterline = structure.waterline_y;
         let boot = waterline + BOOT_ABOVE;
+        livery.boot = boot as f32;
         let v = |y: f64| (y - boot) as f32;
         let black = black_top(layout);
 
@@ -223,7 +229,9 @@ impl ShipLivery {
         }
 
         livery.ports = port_rows(layout, &shape, boot);
-        livery.hawse = HullGear::of(layout, Some(&shape))
+        let gear = HullGear::of(layout, Some(&shape));
+        let anchor = gear.as_ref().and_then(HullGear::anchor);
+        livery.hawse = gear
             .and_then(|gear| gear.hawse())
             .map(|(x, y, r)| [x as f32, v(y), r as f32]);
         let (aft, fore) = (shape.stations[0], shape.stations[shape.stations.len() - 1]);
@@ -239,7 +247,7 @@ impl ShipLivery {
         let looks = crate::ship_looks::of(&layout.resource_name);
         let painted = looks.cut_letters.is_none();
         if painted && !scheme.bow.is_empty() {
-            livery.bow = bow_name(layout, scheme.bow, cap, fore, length, waterline, boot);
+            livery.bow = bow_name(&shape, scheme.bow, cap, waterline, anchor);
         }
         if painted && !scheme.stern.is_empty() && !shape.torn_aft {
             let (stern, port_of) = stern_names(&shape, &scheme, cap, waterline, boot);
@@ -302,34 +310,32 @@ pub fn black_top(layout: &ShipLayout) -> f64 {
         .0
 }
 
-fn top_at(layout: &ShipLayout, x: f64) -> Option<f64> {
-    let structure = layout.structure.as_deref()?;
-    let section = structure
-        .sections
-        .iter()
-        .min_by(|a, b| (a.x - x).abs().total_cmp(&(b.x - x).abs()))?;
-    Some(
-        section
-            .outline
-            .iter()
-            .map(|p| p.y)
-            .fold(f64::NEG_INFINITY, f64::max),
-    )
-}
-
+/// Under her sheer as drawn, wherever along the name it is lowest.
 fn bow_name(
-    layout: &ShipLayout,
+    shape: &HullShape,
     words: &str,
     cap: f64,
-    fore: f64,
-    length: f64,
     waterline: f64,
-    boot: f64,
+    anchor: Option<[[f64; 2]; 2]>,
 ) -> Option<Lettered> {
-    let wide = lettered_width(words, cap);
-    let at = fore - (NAME_FROM_STEM * length).max(0.5 * wide + 1.0);
-    let top = top_at(layout, at)?;
-    let foot = top - cap - (NAME_UNDER_SHEER * cap).max(NAME_UNDER_LEAST);
+    let boot = waterline + BOOT_ABOVE;
+    let (aft, fore) = (shape.stations[0], shape.stations[shape.stations.len() - 1]);
+    let half = 0.5 * lettered_width(words, cap);
+    let foot_at = |at: f64| {
+        let tops = [at - half, at, at + half].map(|x| shape.sheer(x));
+        let top = tops.into_iter().fold(f64::INFINITY, f64::min);
+        top - cap - (NAME_UNDER_SHEER * cap).max(NAME_UNDER_LEAST)
+    };
+    let mut at = fore - (NAME_FROM_STEM * (fore - aft)).max(half + 1.0);
+    let mut foot = foot_at(at);
+    // Abaft her anchor where it would hang over her name.
+    if let Some([along, up]) = anchor {
+        let beside = at + half + cap > along[0] && at - half - cap < along[1];
+        if beside && foot < up[1] + 0.5 * cap && foot + cap > up[0] {
+            at = along[0] - cap - half;
+            foot = foot_at(at);
+        }
+    }
     (foot > waterline + OVER_WATER).then(|| Lettered {
         words: words.to_owned(),
         at: at as f32,
@@ -397,7 +403,14 @@ fn draft(shape: &HullShape, keel: f64, waterline: f64, boot: f64) -> Option<Draf
         !b.is_nan() && b >= DRAFT_BREADTH
     };
     let fore = shape.stations.iter().rev().copied().find(|&x| broad(x))?;
-    let aft = shape.stations.iter().copied().find(|&x| broad(x))?;
+    // Where her side stands up: under her counter each mark would be drawn out into a smear.
+    let upright = |x: f64| {
+        let high = (waterline + DRAFT_ABOVE).min(shape.sheer(x) - 0.01);
+        let [low, high] = [waterline, high].map(|y| shape.breadth(x, y, 1));
+        broad(x) && high - low < DRAFT_LEAN * DRAFT_ABOVE
+    };
+    let mut aft = shape.stations.iter().copied();
+    let aft = aft.find(|&x| upright(x))?;
     (fore > aft).then_some(Draft {
         fore: fore as f32,
         aft: shape.paint_u(aft) as f32,
@@ -567,7 +580,11 @@ fn rooms_rows(
             let count = ((to - from) / PORT_PITCH as f64 + 1e-3).floor() as usize + 1;
             PortRow {
                 ports: (0..count)
-                    .map(|i| [from as f32 + i as f32 * PORT_PITCH, (y - boot) as f32])
+                    .map(|i| {
+                        let u = from as f32 + i as f32 * PORT_PITCH;
+                        let v = hull_drawing::paint_v(shape, u as f64, y, 1, boot);
+                        [u, v as f32]
+                    })
                     .collect(),
                 near: true,
                 side: 0,

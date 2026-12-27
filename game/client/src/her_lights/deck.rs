@@ -255,7 +255,8 @@ impl DeckLamps {
             Some(arc) => {
                 let half = (arc * 0.5).to_radians();
                 LightKind::Spot {
-                    inner_cos: (half * 0.9).cos(),
+                    // Soft over most of its arc: a rim shows on a bulwark a hand's breadth off.
+                    inner_cos: (half * 0.2).cos(),
                     outer_cos: half.cos(),
                 }
             }
