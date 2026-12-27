@@ -224,6 +224,10 @@ impl FloodField {
         inner_water::fouled(self.structure.cells[cell].kind)
     }
 
+    pub fn open(&self, cell: usize) -> bool {
+        inner_water::open(self.structure.cells[cell].kind)
+    }
+
     /// The doorways standing open between two decks side by side, a column of each.
     pub fn passing(&self) -> impl Iterator<Item = &Link> {
         self.links
