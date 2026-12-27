@@ -2,6 +2,7 @@
 
 #import common
 #import material
+#import mirror
 
 // The kind in Material.see_absorb.w (lib.rs's `Surface::packed`).
 const SEE_WINDOW: f32 = 3.0;
@@ -88,7 +89,11 @@ fn window_through(world: vec3<f32>, v: vec3<f32>, n: vec3<f32>, uv: vec2<f32>) -
     let p = uv / WINDOW_WAVE_LENGTH;
     let wave = vec2<f32>(cloud_noise(p), cloud_noise(p + vec2<f32>(17.3, 5.1))) - 0.5;
     let d = normalize(-v + (e1 * wave.x + e2 * wave.y) * (2.0 * mat.see_scatter.z));
-    var seen = window_outside(world, d, true);
+    // Her decks and all on them (ADR 0564); with no picture, or under the sea, the sky and sea alone.
+    var beyond = vec4<f32>(0.0);
+    if (world.y > WINDOW_SEA_LEVEL) { beyond = open_air_seen(world, n, d); }
+    var seen = beyond.rgb;
+    if (beyond.a < 0.5) { seen = window_outside(world, d, true); }
     // The salt on its outer face, lit by the day it faces.
     seen += sh_irradiance(-n) / PI * mat.see_scatter.w;
     let nv = clamp(dot(n, v), 0.0, 1.0);

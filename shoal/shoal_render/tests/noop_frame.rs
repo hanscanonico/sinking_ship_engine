@@ -1202,6 +1202,7 @@ fn a_mirror_before_the_eye_is_drawn_a_picture_a_frame() {
         normal,
         glass: vec![(point, 0.6)],
         reach: 8.0,
+        through: None,
     };
     let wall = glass(1, Vec3::new(0.0, 1.5, -4.0), Vec3::Z);
     let side = glass(2, Vec3::new(-2.0, 1.5, -3.0), Vec3::X);
@@ -1241,6 +1242,15 @@ fn a_mirror_before_the_eye_is_drawn_a_picture_a_frame() {
     let before = r.mirror_pictures();
     r.bench_frame(&items, &behind, &light);
     assert_eq!(r.mirror_pictures(), before, "from behind the glass");
+    // A window's pane shows an eye before it what lies past it, and an eye past it nothing.
+    let mut pane = glass(3, Vec3::new(0.0, 1.5, -1.0), Vec3::Z);
+    pane.through = Some(0.4);
+    r.set_mirrors(&[pane]);
+    r.bench_frame(&items, &cam, &light);
+    assert_eq!(r.mirror_pictures(), before + 1);
+    r.bench_frame(&items, &behind, &light);
+    assert_eq!(r.mirror_pictures(), before + 1, "from past the pane");
+    let before = r.mirror_pictures();
     r.indirect.reflections = false;
     r.bench_frame(&items, &cam, &light);
     assert_eq!(r.mirror_pictures(), before, "with the reflections' setting");

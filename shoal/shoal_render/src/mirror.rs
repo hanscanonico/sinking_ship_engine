@@ -29,6 +29,8 @@ const EYE_LEAST: f32 = 0.05;
 const MARGIN: f32 = 1.1;
 /// The sun's shadows are drawn for a ball this share of the reach wide, and so many metres more.
 const SHADOWED: (f32, f32) = (0.75, 4.0);
+/// Past a window: how far the ball's middle is, and its radius; further off the sun lights all.
+const SHADOWED_PAST: (f32, f32) = (16.0, 24.0);
 /// Its levels of detail chosen as for a picture this much smaller: a reflection is looked at less.
 pub(crate) const DETAIL: f32 = 0.5;
 /// What is narrower in the picture, in the screen's pixels, is left out of it.
@@ -59,6 +61,8 @@ pub struct Mirror {
     pub glass: Vec<(Vec3, f32)>,
     /// Metres before the glass its picture reaches: its room and a little past its doors.
     pub reach: f32,
+    /// For panes seen through (ADR 0564): their picture starts so many metres past them.
+    pub through: Option<f32>,
 }
 
 /// The eye's image behind the glass, looking back through it.
@@ -76,6 +80,8 @@ pub(crate) struct Behind {
     pub far: Vec4,
     /// A ball holding what it shows: past the sun's shadows a room's far wall would be sunlit.
     pub shadowed: (Vec3, f32),
+    /// Layers that throw no shadow in it: past a window, what is inside her shades nothing seen.
+    pub shadeless: u32,
     /// Each glass's box in the picture, -1 to 1: nothing is drawn outside them; none: all of it.
     windows: ([(Vec2, Vec2); WINDOWS], usize),
 }
@@ -216,14 +222,18 @@ pub(crate) fn behind(
     if n == Vec3::ZERO || off < EYE_LEAST {
         return None;
     }
-    let position = cam.position - 2.0 * off * n;
     // A proper camera, so faces keep their winding: its picture is the mirror's, left for right.
-    let view = look_to_mat4(
-        position,
-        across(cam.forward(), n),
-        across(cam.right_up().1, n),
-    );
-    let world = n.extend(-n.dot(mirror.point) - CLIP);
+    let image = cam.position - 2.0 * off * n;
+    let (position, view) = match mirror.through {
+        Some(_) => (cam.position, cam.view()),
+        None => (
+            image,
+            look_to_mat4(image, across(cam.forward(), n), across(cam.right_up().1, n)),
+        ),
+    };
+    // Toward what it shows, from the glass.
+    let to = if mirror.through.is_some() { -n } else { n };
+    let world = to.extend(-to.dot(mirror.point) - mirror.through.unwrap_or(CLIP));
     let plane: Vec4 = view.inverse().transpose() * world;
     let mut proj = directx::perspective_infinite_reverse(cam.fov_y, aspect, cam.near);
     let shown = shown(mirror, n, proj * view);
@@ -251,11 +261,15 @@ pub(crate) fn behind(
         proj,
         part: (middle, half),
         size,
-        far: (-n).extend(n.dot(mirror.point) + mirror.reach),
-        shadowed: (
-            cam.position + n * (mirror.reach * 0.5 - off),
-            mirror.reach * SHADOWED.0 + SHADOWED.1,
-        ),
+        far: (-to).extend(to.dot(mirror.point) + mirror.reach),
+        shadeless: mirror.through.map_or(0, |_| crate::LAYER_INSIDE),
+        shadowed: match mirror.through {
+            Some(_) => (mirror.point + to * SHADOWED_PAST.0, SHADOWED_PAST.1),
+            None => (
+                cam.position + n * (mirror.reach * 0.5 - off),
+                mirror.reach * SHADOWED.0 + SHADOWED.1,
+            ),
+        },
         windows,
     })
 }
@@ -266,7 +280,7 @@ struct MirrorU {
     view_proj: [[f32; 4]; 4],
     /// Its normal, and minus its normal's dot with a point of it.
     plane: [f32; 4],
-    /// x: 1 with a picture drawn; yz: the share of the texture it fills.
+    /// x: 1 with a picture drawn; yz: the share of the texture it fills; w: 1 for a window's.
     on: [f32; 4],
 }
 
@@ -574,7 +588,7 @@ impl MirrorGpu {
                     1.0,
                     size.0 as f32 / self.size.0 as f32,
                     size.1 as f32 / self.size.1 as f32,
-                    0.0,
+                    f32::from(m.through.is_some()),
                 ],
             };
         }
@@ -606,6 +620,7 @@ mod tests {
             normal: Vec3::Z,
             glass: vec![(point, 0.75)],
             reach: 12.0,
+            through: None,
         };
         let cam = Camera::look_at(Vec3::new(0.8, 1.6, 0.0), Vec3::new(-0.2, 1.4, -3.0));
         (mirror, cam)
@@ -621,6 +636,36 @@ mod tests {
         let at = ndc(eye.proj * eye.view, p);
         let (middle, half) = eye.part;
         (at.truncate() * half + middle).extend(at.z)
+    }
+
+    #[test]
+    fn a_windows_picture_is_the_eyes_own_of_what_lies_past_its_panes() {
+        let (mut pane, cam) = wall();
+        pane.through = Some(0.4);
+        pane.reach = 100.0;
+        let own = cam.proj(WIDE) * cam.view();
+        let eye = behind(&pane, &cam, (WIDE, 1.0), SIZES).expect("in front of it");
+        assert_eq!(eye.position, cam.position);
+        let sees = Frustum::new(&(eye.proj * eye.view), true)
+            .cut(Some(eye.far))
+            .through(eye.sides());
+        for (at, seen) in [
+            (Vec3::new(-0.4, 1.4, -6.0), true),
+            (Vec3::new(-6.0, 1.0, -40.0), true),
+            (Vec3::new(0.2, 1.5, -2.0), false),
+            (Vec3::new(-0.1, 1.45, -3.2), false),
+            (Vec3::new(-20.0, 1.4, -110.0), false),
+        ] {
+            assert_eq!(sees.sees(at.extend(0.05)), seen, "{at}");
+            if !seen {
+                continue;
+            }
+            let (a, b) = (ndc(own, at), whole(&eye, at));
+            assert!((a - b).truncate().abs().max_element() < 1e-4, "{a} {b}");
+            assert!((0.0..=1.0).contains(&b.z), "{at}: {}", b.z);
+        }
+        let without = Camera::look_at(Vec3::new(0.0, 1.5, -5.0), Vec3::new(0.0, 1.5, 0.0));
+        assert!(behind(&pane, &without, (WIDE, 1.0), SIZES).is_none());
     }
 
     #[test]
