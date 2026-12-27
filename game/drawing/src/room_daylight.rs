@@ -24,9 +24,11 @@ use sim::ship_room::ShipRoom;
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::flood_cell::{CellKind, FloodCell};
 use sim::sinking::ship_opening::{OpeningKind, OpeningStart};
+use sim::sinking::ship_structure::ShipStructure;
 use sim::vec2::Vec2;
 use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BinaryHeap};
+use std::ops::Range;
 use std::sync::Arc;
 
 /// Where no cell of hers says how tall a room is.
@@ -300,6 +302,12 @@ impl RoomBox {
     pub fn middle(&self) -> Vec3 {
         (self.min + self.max) * 0.5
     }
+
+    /// Its corner, and its sides along x and z.
+    fn floor(&self) -> [Vec3; 3] {
+        let size = self.max - self.min;
+        [self.min, Vec3::X * size.x, Vec3::Z * size.z]
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -307,6 +315,15 @@ pub enum Beyond {
     Open,
     /// An index of the boxes.
     Room(usize),
+}
+
+impl Beyond {
+    fn room(self) -> Option<usize> {
+        match self {
+            Beyond::Room(room) => Some(room),
+            Beyond::Open => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -336,6 +353,19 @@ pub struct Opening {
 }
 
 impl Opening {
+    fn open(room: usize, beyond: Beyond, [corner, along, up]: [Vec3; 3]) -> Opening {
+        Opening {
+            room,
+            corner,
+            along,
+            up,
+            beyond,
+            through: 1.0,
+            gate: Gate::Open,
+            blend: 0.0,
+        }
+    }
+
     pub fn middle(&self) -> Vec3 {
         self.corner + 0.5 * (self.along + self.up)
     }
@@ -404,12 +434,48 @@ impl PartialOrd for Way {
     }
 }
 
-impl RoomDaylight {
-    pub fn new(layout: &Arc<ShipLayout>, panes: Vec<Pane>) -> RoomDaylight {
-        let Some(structure) = layout.structure.clone() else {
-            return RoomDaylight::none(panes);
-        };
-        let cells = CellMap::new(Arc::clone(&structure));
+/// Her boxes in the order they are found: rooms and wells, landings, stairs' trunks, domes.
+struct Found<'a> {
+    layout: &'a ShipLayout,
+    structure: &'a ShipStructure,
+    cells: CellMap,
+    boxes: Vec<RoomBox>,
+    /// (the room under it, its box).
+    wells: Vec<(usize, usize)>,
+    landings: Range<usize>,
+    /// Boxes before the domes'.
+    decks: usize,
+    /// (its hall, its box).
+    domes: Vec<(usize, usize)>,
+}
+
+/// In a cell of hers that is no open well.
+fn housed(cells: &CellMap, structure: &ShipStructure, at: sim::vec3::Vec3) -> bool {
+    let cell = cells.cell_at(at);
+    cell != CellMap::NONE && structure.cells[cell as usize].kind != CellKind::OpenWell
+}
+
+/// An opening level with a deck, seen from the room on either side of it.
+fn both_ways(
+    (below, above): (Beyond, Beyond),
+    place: [Vec3; 3],
+    gate: &Gate,
+    blend: f32,
+) -> impl Iterator<Item = Opening> + '_ {
+    let ways = [(below, above), (above, below)].into_iter();
+    ways.filter(|(here, there)| here != there)
+        .filter_map(move |(here, there)| {
+            Some(Opening {
+                gate: gate.clone(),
+                blend,
+                ..Opening::open(here.room()?, there, place)
+            })
+        })
+}
+
+impl<'a> Found<'a> {
+    fn of(layout: &'a Arc<ShipLayout>, structure: &'a Arc<ShipStructure>) -> Found<'a> {
+        let cells = CellMap::new(Arc::clone(structure));
         let linings = RoomLining::new(Arc::clone(layout), None);
         let overhead = Overhead::new(layout);
         let shape = HullShape::of(layout);
@@ -417,8 +483,7 @@ impl RoomDaylight {
         for (index, room) in layout.rooms.iter().enumerate() {
             let middle = room.area.get_center();
             let at = sim::vec3::Vec3::new(middle.x, room.floor_height + SIDE_HEIGHT, middle.y);
-            let cell = cells.cell_at(at);
-            if cell == CellMap::NONE || structure.cells[cell as usize].kind == CellKind::OpenWell {
+            if !housed(&cells, structure, at) {
                 continue;
             }
             let (mut min, mut max) = box_of(room, &cells);
@@ -439,10 +504,7 @@ impl RoomDaylight {
             boxes.extend(past_its_hall(storey, &boxes));
         }
         let landed = boxes.len();
-        let in_her = |p: Vec3| {
-            let cell = cells.cell_at(axes::to_sim(p));
-            cell != CellMap::NONE && structure.cells[cell as usize].kind != CellKind::OpenWell
-        };
+        let in_her = |p: Vec3| housed(&cells, structure, axes::to_sim(p));
         for (index, ramp) in layout.ramps.iter().enumerate() {
             if !grand.ramp(index) {
                 boxes.extend(trunks(layout, ramp, &boxes[..landed], &in_her));
@@ -456,51 +518,67 @@ impl RoomDaylight {
                 boxes.push(under);
             }
         }
+        Found {
+            layout,
+            structure,
+            cells,
+            boxes,
+            wells,
+            landings: halls..landed,
+            decks,
+            domes,
+        }
+    }
 
-        // A room a deck higher first, as the lit pass looks a room up; None: in her, in no room.
-        let side_of = |p: Vec3| -> Option<Beyond> {
-            let held = boxes
-                .iter()
-                .enumerate()
-                .filter(|(_, b)| b.holds(p, 0.02))
-                .min_by(|a, b| {
-                    let higher = b.1.min.y - a.1.min.y;
-                    if higher.abs() > FLOOR_OVER {
-                        higher.total_cmp(&0.0)
-                    } else {
-                        (a.1.middle() - p)
-                            .length_squared()
-                            .total_cmp(&(b.1.middle() - p).length_squared())
-                    }
-                })
-                .map(|(k, _)| k);
-            if let Some(k) = held {
-                return Some(Beyond::Room(k));
-            }
-            let cell = cells.cell_at(axes::to_sim(p));
-            if cell == CellMap::NONE || structure.cells[cell as usize].kind == CellKind::OpenWell {
-                Some(Beyond::Open)
-            } else {
-                None
-            }
-        };
+    /// A room a deck higher first, as the lit pass looks a room up; None: in her, in no room.
+    fn side_of(&self, p: Vec3) -> Option<Beyond> {
+        let held = self
+            .boxes
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| b.holds(p, 0.02))
+            .min_by(|a, b| {
+                let higher = b.1.min.y - a.1.min.y;
+                if higher.abs() > FLOOR_OVER {
+                    higher.total_cmp(&0.0)
+                } else {
+                    (a.1.middle() - p)
+                        .length_squared()
+                        .total_cmp(&(b.1.middle() - p).length_squared())
+                }
+            })
+            .map(|(k, _)| k);
+        if let Some(k) = held {
+            return Some(Beyond::Room(k));
+        }
+        (!housed(&self.cells, self.structure, axes::to_sim(p))).then_some(Beyond::Open)
+    }
 
-        let mut openings = Vec::new();
-        // A doorway's gap, on the face far from each room it opens.
-        for doorway in door_fittings::doorways(layout) {
+    /// What is just under a point of a deck, and just over it.
+    fn sides_of_deck(&self, at: Vec3) -> Option<(Beyond, Beyond)> {
+        let below = self.side_of(at - Vec3::Y * SIDE as f32)?;
+        let above = self.side_of(at + Vec3::Y * SIDE as f32)?;
+        Some((below, above))
+    }
+
+    /// A doorway's gap, on the face far from each room it opens.
+    fn doorways(&self, openings: &mut Vec<Opening>) {
+        for doorway in door_fittings::doorways(self.layout) {
             let middle = (doorway.from + doorway.to) * 0.5;
             let height = doorway.sill + SIDE_HEIGHT;
             let low = axes::point(doorway.point(middle, doorway.low - SIDE, height));
             let high = axes::point(doorway.point(middle, doorway.high + SIDE, height));
             let gate = match doorway.kind {
-                Kind::Watertight => leaf_of(&structure, &doorway).map_or(Gate::Open, Gate::Leaf),
+                Kind::Watertight => {
+                    leaf_of(self.structure, &doorway).map_or(Gate::Open, Gate::Leaf)
+                }
                 _ => Gate::Open,
             };
-            let (Some(a), Some(b)) = (side_of(low), side_of(high)) else {
+            let (Some(a), Some(b)) = (self.side_of(low), self.side_of(high)) else {
                 continue;
             };
             for (here, there, face) in [(a, b, doorway.high), (b, a, doorway.low)] {
-                let Beyond::Room(room) = here else {
+                let Some(room) = here.room() else {
                     continue;
                 };
                 if there == here {
@@ -511,39 +589,27 @@ impl RoomDaylight {
                 // A gap through several decks lets light only over the height its rooms share.
                 let mut low = corner.y;
                 let mut high = corner.y + (doorway.head - doorway.sill) as f32;
-                for k in [
-                    Some(room),
-                    match there {
-                        Beyond::Room(k) => Some(k),
-                        Beyond::Open => None,
-                    },
-                ]
-                .into_iter()
-                .flatten()
-                {
-                    low = low.max(boxes[k].min.y);
-                    high = high.min(boxes[k].max.y);
+                for k in [Some(room), there.room()].into_iter().flatten() {
+                    low = low.max(self.boxes[k].min.y);
+                    high = high.min(self.boxes[k].max.y);
                 }
                 if high <= low {
                     continue;
                 }
                 corner.y = low;
                 openings.push(Opening {
-                    room,
-                    corner,
-                    along,
-                    up: Vec3::Y * (high - low),
-                    beyond: there,
-                    through: 1.0,
                     gate: gate.clone(),
-                    blend: 0.0,
+                    ..Opening::open(room, there, [corner, along, Vec3::Y * (high - low)])
                 });
             }
         }
+    }
 
-        seams(layout, &boxes[..decks], &mut openings);
-        for &(under, well) in &wells {
-            let (min, size) = (boxes[well].min, boxes[well].max - boxes[well].min);
+    /// Down each well, by the openings found round it so far.
+    fn down_wells(&self, openings: &mut Vec<Opening>) {
+        for &(under, well) in &self.wells {
+            let floor = self.boxes[well].floor();
+            let [_, along, up] = floor;
             // Lit by the rooms round it, each by its side of it: light is carried one room on alone.
             let round = openings.iter().filter(|o| o.room == well);
             let round: Vec<(Beyond, f32)> = round.map(|o| (o.beyond, o.area())).collect();
@@ -554,34 +620,28 @@ impl RoomDaylight {
                 ways.push((under, Beyond::Room(well), 1.0));
             }
             openings.extend(ways.into_iter().map(|(room, beyond, through)| Opening {
-                room,
-                corner: min,
-                along: Vec3::X * size.x,
-                up: Vec3::Z * size.z,
-                beyond,
                 through,
-                gate: Gate::Open,
-                blend: size.x.min(size.z).min(SEAM_BLEND),
+                blend: along.x.min(up.z).min(SEAM_BLEND),
+                ..Opening::open(room, beyond, floor)
             }));
         }
-        for (hall, dome) in domes {
-            let (min, size) = (boxes[dome].min, boxes[dome].max - boxes[dome].min);
+    }
+
+    fn under_domes(&self, openings: &mut Vec<Opening>) {
+        for &(hall, dome) in &self.domes {
             for (room, beyond, through) in [(hall, dome, DRUM_SEEN), (dome, hall, 1.0)] {
                 openings.push(Opening {
-                    room,
-                    corner: min,
-                    along: Vec3::X * size.x,
-                    up: Vec3::Z * size.z,
-                    beyond: Beyond::Room(beyond),
                     through,
-                    gate: Gate::Open,
-                    blend: 0.0,
+                    ..Opening::open(room, Beyond::Room(beyond), self.boxes[dome].floor())
                 });
             }
         }
+    }
 
+    fn panes(&self, panes: &[Pane], openings: &mut Vec<Opening>) {
         for (index, pane) in panes.iter().enumerate() {
-            let Some(Beyond::Room(room)) = side_of(pane.at + pane.inward * SIDE as f32) else {
+            let inside = self.side_of(pane.at + pane.inward * SIDE as f32);
+            let Some(room) = inside.and_then(Beyond::room) else {
                 continue;
             };
             let inward = pane.inward.normalize_or_zero();
@@ -592,25 +652,19 @@ impl RoomDaylight {
             };
             let along = across * pane.wide;
             let up = up * pane.high;
+            let corner = pane.at - 0.5 * (along + up);
             openings.push(Opening {
-                room,
-                corner: pane.at - 0.5 * (along + up),
-                along,
-                up,
-                beyond: Beyond::Open,
                 through: window_daylight::THROUGH,
                 gate: Gate::Pane(index),
-                blend: 0.0,
+                ..Opening::open(room, Beyond::Open, [corner, along, up])
             });
         }
+    }
 
-        let lifts = LiftLight::all(layout, |at| match side_of(at)? {
-            Beyond::Room(room) => Some(room),
-            Beyond::Open => None,
-        });
+    /// Holes in her decks with nothing drawn over them.
+    fn deck_holes(&self, lifts: &[LiftLight], openings: &mut Vec<Opening>) {
         let in_shaft = |at| lifts.iter().any(|lift| lift.holds(at));
-        // Holes in her decks with nothing drawn over them.
-        for opening in &structure.openings {
+        for opening in &self.structure.openings {
             let deck_hole = matches!(
                 opening.kind,
                 OpeningKind::Hatch | OpeningKind::Stairwell | OpeningKind::Vent | OpeningKind::Open
@@ -623,17 +677,14 @@ impl RoomDaylight {
                 continue;
             }
             let c = opening.centre;
-            if in_shaft(c) || covered(layout, c.x, c.y, c.z) {
+            if in_shaft(c) || covered(self.layout, c.x, c.y, c.z) {
                 continue;
             }
             let gate = match opening.starts {
                 OpeningStart::Open => Gate::Open,
                 OpeningStart::Shut => Gate::Failed(opening.name.clone()),
             };
-            let centre = axes::point(c);
-            let below = side_of(centre - Vec3::Y * SIDE as f32);
-            let above = side_of(centre + Vec3::Y * SIDE as f32);
-            let (Some(below), Some(above)) = (below, above) else {
+            let Some((below, above)) = self.sides_of_deck(axes::point(c)) else {
                 continue;
             };
             let corner =
@@ -646,73 +697,83 @@ impl RoomDaylight {
             } else {
                 0.0
             };
-            let mut shares = vec![(below, [corner, along, up])];
-            // A landing past its hall's end has its own share of the well over it.
-            let landings = boxes.iter().enumerate().take(landed).skip(halls);
-            let landings: Vec<_> = landings
-                .filter(|(_, b)| blend > 0.0 && (b.max.y - corner.y).abs() < SEAM_NEAR)
-                .filter_map(|(k, b)| Some((Beyond::Room(k), share_of(b, corner, along, up)?)))
-                .collect();
-            if let (Beyond::Room(hall), false) = (below, landings.is_empty()) {
-                let own = share_of(&boxes[hall], corner, along, up);
-                shares = own.map(|own| (below, own)).into_iter().collect();
-                shares.extend(landings);
-            }
-            for (below, [corner, along, up]) in shares {
-                for (here, there) in [(below, above), (above, below)] {
-                    let Beyond::Room(room) = here else {
-                        continue;
-                    };
-                    if there == here {
-                        continue;
-                    }
-                    openings.push(Opening {
-                        room,
-                        corner,
-                        along,
-                        up,
-                        beyond: there,
-                        through: 1.0,
-                        gate: gate.clone(),
-                        blend,
-                    });
-                }
+            let shares = if blend > 0.0 {
+                self.shares(below, [corner, along, up])
+            } else {
+                vec![(below, [corner, along, up])]
+            };
+            for (below, place) in shares {
+                openings.extend(both_ways((below, above), place, &gate, blend));
             }
         }
+    }
 
-        // Her data names a stairwell between two cells only: one within a cell is found by its stair.
-        for ramp in &layout.ramps {
+    /// A landing past its hall's end has its own share of the well over it.
+    fn shares(&self, below: Beyond, [corner, along, up]: [Vec3; 3]) -> Vec<(Beyond, [Vec3; 3])> {
+        let share = |k: usize| {
+            let own = share_of(&self.boxes[k], corner, along, up)?;
+            Some((Beyond::Room(k), own))
+        };
+        let landings = self.landings.clone();
+        let mut landings = landings
+            .filter(|&k| (self.boxes[k].max.y - corner.y).abs() < SEAM_NEAR)
+            .filter_map(share)
+            .peekable();
+        match below {
+            Beyond::Room(hall) if landings.peek().is_some() => {
+                share(hall).into_iter().chain(landings).collect()
+            }
+            _ => vec![(below, [corner, along, up])],
+        }
+    }
+
+    /// Her data names a stairwell between two cells only: one within a cell is found by its stair.
+    fn stairwells(&self, openings: &mut Vec<Opening>) {
+        for ramp in &self.layout.ramps {
             let head = ramp.start_height.max(ramp.end_height);
             let Some(hole) = plan_between(ramp, head - UNDER_A_FLOOR, head) else {
                 continue;
             };
             let middle = hole.get_center();
             let centre = axes::point_of(middle.x, head, middle.y);
-            let below = side_of(centre - Vec3::Y * SIDE as f32);
-            let above = side_of(centre + Vec3::Y * SIDE as f32);
-            let (Some(Beyond::Room(below)), Some(Beyond::Room(above))) = (below, above) else {
+            let sides = self.sides_of_deck(centre);
+            let Some((Beyond::Room(below), Beyond::Room(above))) = sides else {
                 continue;
             };
             let known =
                 |opening: &Opening| opening.room == below && opening.beyond == Beyond::Room(above);
-            let well = wells.contains(&(below, above));
+            let well = self.wells.contains(&(below, above));
             if below == above || well || openings.iter().any(known) {
                 continue;
             }
-            for (room, beyond) in [(below, above), (above, below)] {
-                openings.push(Opening {
-                    room,
-                    corner: axes::point_of(hole.position.x, head, hole.position.y),
-                    along: Vec3::X * hole.size.x as f32,
-                    up: Vec3::Z * hole.size.y as f32,
-                    beyond: Beyond::Room(beyond),
-                    through: 1.0,
-                    gate: Gate::Open,
-                    blend: 0.0,
-                });
-            }
+            let place = [
+                axes::point_of(hole.position.x, head, hole.position.y),
+                Vec3::X * hole.size.x as f32,
+                Vec3::Z * hole.size.y as f32,
+            ];
+            let sides = (Beyond::Room(below), Beyond::Room(above));
+            openings.extend(both_ways(sides, place, &Gate::Open, 0.0));
         }
+    }
+}
 
+impl RoomDaylight {
+    pub fn new(layout: &Arc<ShipLayout>, panes: Vec<Pane>) -> RoomDaylight {
+        let Some(structure) = &layout.structure else {
+            return RoomDaylight::none(panes);
+        };
+        let found = Found::of(layout, structure);
+        let lifts = LiftLight::all(layout, |at| found.side_of(at)?.room());
+        let mut openings = Vec::new();
+        found.doorways(&mut openings);
+        seams(layout, &found.boxes[..found.decks], &mut openings);
+        found.down_wells(&mut openings);
+        found.under_domes(&mut openings);
+        found.panes(&panes, &mut openings);
+        found.deck_holes(&lifts, &mut openings);
+        found.stairwells(&mut openings);
+
+        let boxes = found.boxes;
         let mut of_box = vec![Vec::new(); boxes.len()];
         for (index, opening) in openings.iter().enumerate() {
             of_box[opening.room].push(index);
