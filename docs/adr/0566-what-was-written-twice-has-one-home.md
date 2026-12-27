@@ -14,7 +14,8 @@ A search of the workspace for repeated blocks found few, but some of them large:
   to the other by its name as a string. A kind in one and not the other compiled, and was silent.
 - Her lamps and her hinged things ran the same frame (her motion felt, those near the eye stepped,
   the others hung still 48 a frame) in two files.
-- Eight fitting families sorted her rooms and found whether a room is indoors by the same lines.
+- Ten files of her fittings sorted her rooms, and nine found whether a room is indoors, by the
+  same lines.
 
 ## Decision
 
