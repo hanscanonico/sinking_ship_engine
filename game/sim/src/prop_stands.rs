@@ -273,13 +273,7 @@ impl PropStands {
         (off - off.clamp(-half, half)).length() <= self.radii[prop as usize]
     }
 
-    /// What holds a circle at `point` off the prop, pushing it away; a circle's as ever it was.
-    pub fn contact(&self, prop: i32, point: Vec2, radius: f64) -> Option<Contact> {
-        let at = self.feet[prop as usize];
-        self.contact_of(prop, Vec2::new(at.x, at.z), point, Vec2::ZERO, radius)
-    }
-
-    /// As `contact`, the prop's middle at `centre` and the other a box of inner half `other`.
+    /// What pushes a box of inner half `other` at `point` off the prop, its middle at `centre`.
     pub fn contact_of(
         &self,
         prop: i32,

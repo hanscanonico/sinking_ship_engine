@@ -202,10 +202,6 @@ impl DoorLeaves {
         found.is_some_and(|found| !found.is_empty())
     }
 
-    pub fn name_of(&self, door: i32) -> String {
-        self.names[door as usize].clone()
-    }
-
     /// Metres along its wall where a line crosses it.
     #[inline]
     fn along_at(&self, door: usize, start: Vec2, end: Vec2) -> Option<f64> {
