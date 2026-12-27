@@ -124,10 +124,8 @@ impl Play {
         let forward = self.camera.forward();
         let right = forward.cross(Vec3::Y).normalize_or(Vec3::X);
         let eye = drawing::eye::Eye {
-            position: self.camera.position,
             forward,
             up: right.cross(forward),
-            fov_y: self.camera.fov_y,
         };
         (self.camera.yaw, self.camera.pitch) = eye.kicked(offset).yaw_pitch();
     }

@@ -11,10 +11,6 @@ use std::sync::Arc;
 #[derive(Clone, Debug)]
 pub struct MatchArgs {
     pub choices: MatchChoices,
-    /// Whether --fast chose the pace, rather than leaving it to who plays.
-    pub pace_given: bool,
-    /// Match time before a run stops unfinished (--stop, --seconds).
-    pub seconds: f64,
     pub data: String,
     pub unknown: Vec<String>,
 }
@@ -23,8 +19,6 @@ impl Default for MatchArgs {
     fn default() -> Self {
         MatchArgs {
             choices: MatchChoices::new(),
-            pace_given: false,
-            seconds: 900.0,
             data: "Data".to_string(),
             unknown: Vec::new(),
         }
@@ -62,13 +56,8 @@ impl MatchArgs {
                 "--seats" => parsed.choices.seats = Self::to_int(value),
                 "--ship" => parsed.choices.ship = value.to_string(),
                 "--scenario" => parsed.choices.scenario = value.to_string(),
-                "--seconds" => parsed.seconds = Self::to_float(value),
-                "--stop" => parsed.seconds = Self::clock_seconds(value),
                 "--hit" => parsed.choices.hit = value.to_string(),
-                "--fast" => {
-                    parsed.choices.fast = value != "0";
-                    parsed.pace_given = true;
-                }
+                "--fast" => parsed.choices.fast = value != "0",
                 "--bonuses" => parsed.choices.bonuses = value != "0",
                 "--data" => parsed.data = value.to_string(),
                 "--fixtures" => parsed.choices.fixtures = value.to_string(),
@@ -217,21 +206,14 @@ mod tests {
             "--ship=trawler",
             "--fast",
             "--bonuses=0",
-            "--stop=1:30",
             "--trace=x",
         ]);
         assert_eq!(args.choices.seed_text, "7");
         assert_eq!(args.choices.seats, 3);
         assert_eq!(args.choices.ship, "trawler");
-        assert!(args.choices.fast && args.pace_given);
+        assert!(args.choices.fast);
         assert!(!args.choices.bonuses);
-        assert_eq!(args.seconds, 90.0);
         assert_eq!(args.unknown, vec!["--trace=x"]);
-        assert_eq!(
-            MatchArgs::parse::<&str>(&[]).seconds,
-            900.0,
-            "fifteen minutes"
-        );
         assert_eq!(RunMatch::choices(&args).seed_text, "7");
     }
 

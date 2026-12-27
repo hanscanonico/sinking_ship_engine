@@ -45,9 +45,6 @@ pub struct Bodywork {
     /// Its `indoor` builder holds the faces looking into her.
     pub open: MeshBuilder,
 
-    /// How many sortings drew it (one a worker in Unity).
-    pub runs: usize,
-
     /// None for a ship with no cells; what is drawn apart of her is made over it too.
     pub frame: Option<Arc<BodyFrame>>,
 }
@@ -64,7 +61,6 @@ impl Bodywork {
         let frame = BodyFrame::of(layout).map(Arc::new);
         let mut made = Bodywork {
             open: fresh(),
-            runs: 1,
             frame: frame.clone(),
         };
         if runs.len() == 1 {
@@ -93,12 +89,10 @@ impl Bodywork {
         let drawn: Vec<Mutex<Option<MeshBuilder>>> =
             runs.iter().map(|_| Mutex::new(None)).collect();
         let sortings: Mutex<Vec<Sorting>> = Mutex::new(Vec::new());
-        let made_sortings = std::sync::atomic::AtomicUsize::new(0);
         spread(order.len(), &|at: usize| {
             let run = order[at];
             let taken = sortings.lock().expect("sortings").pop();
             let mut sorting = taken.or_else(|| {
-                made_sortings.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 frame
                     .as_deref()
                     .and_then(|frame| Sorting::of(layout, frame))
@@ -135,7 +129,6 @@ impl Bodywork {
             indoor.append(&inside);
         }
         made.open.indoor = Some(Box::new(indoor));
-        made.runs = made_sortings.into_inner().max(1);
         made
     }
 

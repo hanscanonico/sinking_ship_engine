@@ -43,8 +43,6 @@ pub struct DeckPlan {
 pub type Bergs = BTreeMap<String, Model>;
 
 pub struct SinkingPlan {
-    /// Seeds the particles' stream.
-    pub seed: u64,
     /// Per piece, the whole ship first: x from, x to.
     pub spans: Vec<Vec2>,
     /// Per piece, its ends that are cuts.
@@ -172,7 +170,6 @@ impl SinkingPlan {
             Iceberg::make(schedule, layout, config.match_seed, &model).map(Arc::new)
         });
         SinkingPlan {
-            seed: config.match_seed as u64,
             cuts,
             spans,
             layouts,

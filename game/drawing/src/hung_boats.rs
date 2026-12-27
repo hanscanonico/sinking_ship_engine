@@ -74,8 +74,6 @@ impl Run {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Piece {
     pub part: &'static str,
-    /// Only the part's meshes of that finish: "boat", "cover", "davit", "blocks", "fall".
-    pub named: &'static str,
     pub place: Mat4,
     pub finish: Finish,
     pub swings: bool,
@@ -161,10 +159,9 @@ pub fn hang(kit: &dyn Kit, layout: &ShipLayout) -> Vec<(Run, Vec<Piece>)> {
             let mut pieces = Vec::new();
             for &at in &run.boats {
                 let boat = axes::point(Vec3::new(at, hangs, run.middle()));
-                for (named, finish) in [("boat", Finish::White), ("cover", Finish::Canvas)] {
+                for finish in [Finish::White, Finish::Canvas] {
                     pieces.push(Piece {
                         part: boat_fittings::BOAT,
-                        named,
                         place: place(boat, GVec3::ONE * BOAT_SCALE),
                         finish,
                         swings: true,
@@ -177,14 +174,13 @@ pub fn hang(kit: &dyn Kit, layout: &ShipLayout) -> Vec<(Run, Vec<Piece>)> {
                         run.deck,
                         run.edge + run.side as f64 * DAVIT_OUT,
                     ));
-                    for (named, finish, swings) in [
-                        ("davit", Finish::White, false),
-                        ("blocks", Finish::Iron, true),
-                        ("fall", Finish::Canvas, true),
+                    for (finish, swings) in [
+                        (Finish::White, false),
+                        (Finish::Iron, true),
+                        (Finish::Canvas, true),
                     ] {
                         pieces.push(Piece {
                             part: boat_fittings::DAVIT,
-                            named,
                             place: place(foot, davit),
                             finish,
                             swings,

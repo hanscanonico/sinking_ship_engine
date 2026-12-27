@@ -45,7 +45,6 @@ pub struct Placed<'a> {
     pub part: &'static str,
     pub place: Mat4,
     pub room: &'a ShipRoom,
-    pub blocker: &'a ShipBlocker,
 }
 
 pub fn has(kit: &dyn Kit) -> bool {
@@ -139,12 +138,7 @@ pub fn placements<'a>(layout: &'a ShipLayout, kinds: &[RoomKind]) -> Vec<Placed<
                 GVec3::Y,
                 scale,
             );
-            placed.push(Placed {
-                part,
-                place,
-                room,
-                blocker: held,
-            });
+            placed.push(Placed { part, place, room });
         };
         match kind {
             RoomKind::Shaft => {

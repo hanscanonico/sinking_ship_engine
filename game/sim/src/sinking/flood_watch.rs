@@ -89,10 +89,6 @@ pub struct FloodWatch {
     /// C# keeps the boxes; only their thin surface over the ceiling is read, true at any attitude.
     in_floor: Vec<u8>,
     full_areas: Vec<f64>,
-    /// What C# asks of that stepper later (AtRest) is asked of the one the caller hands in.
-    last_stepper: Option<i32>,
-    last: Option<FloodState>,
-    last_shares: Vec<f64>,
     step_breaches: Vec<Breach>,
     near: Vec<u8>,
     step_slip: f64,
@@ -164,9 +160,6 @@ impl FloodWatch {
             atmosphere: 0.0,
             in_floor: Vec::new(),
             full_areas: Vec::new(),
-            last_stepper: None,
-            last: None,
-            last_shares: Vec::new(),
             step_breaches: Vec::new(),
             near: Vec::new(),
             step_slip: 0.0,
@@ -259,9 +252,6 @@ impl FloodWatch {
         }
 
         let id = stepper.watch_id();
-        self.last_stepper = Some(id);
-        self.last = Some(next.clone());
-        self.last_shares = shares.to_vec();
         self.last_of.insert(id, next.clone());
         self.step_breaches = Vec::new();
         let where_ = format!(

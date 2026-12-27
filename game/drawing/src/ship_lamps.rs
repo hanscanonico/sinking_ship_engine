@@ -4,7 +4,6 @@ use crate::lamp_places::{self, Hung, Overhead, HEIGHT, LUMENS, RANGE};
 use crate::maths::first_of;
 use crate::room_kinds;
 use glam::{Quat, Vec3 as GVec3};
-use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use sim::ship_room::ShipRoom;
@@ -80,7 +79,6 @@ pub fn reaching(over_floor: f64) -> f32 {
 
 #[derive(Clone, Copy, Debug)]
 pub struct RoomBox {
-    pub area: Rect2,
     pub floor: f64,
     pub top: f64,
 }
@@ -207,13 +205,10 @@ pub struct Lamp {
     pub place: Vec3,
     pub hung: Hung,
     pub range: f32,
-    /// What glows of it: a fitting's globe or bulb, or GLOBE.
-    pub width: f32,
     pub radius: f32,
     pub bulbs: i32,
     /// An electrolier with shaded bulbs thrown down (a downlight of its own).
     pub has_down: bool,
-    pub swings: bool,
     pub room_box: RoomBox,
 }
 
@@ -340,23 +335,15 @@ impl ShipLamps {
                 let (place, deckhead) = plan.lamps[planned];
                 planned += 1;
                 let range = f32::max(reaching(place.y - room.floor_height), one.reach as f32);
-                let width = if fitted {
-                    one.radius() as f32 * 2.0
-                } else {
-                    GLOBE
-                };
                 lamps.push(Lamp {
                     room: *index,
                     place,
                     hung: *one,
                     range,
-                    width,
                     radius: GLOBE * 0.5,
                     bulbs: one.bulbs,
                     has_down: one.bulbs > upward(one.bulbs),
-                    swings: fitted && one.globe && one.fitted,
                     room_box: RoomBox {
-                        area: room.area,
                         floor: room.floor_height,
                         top: deckhead,
                     },

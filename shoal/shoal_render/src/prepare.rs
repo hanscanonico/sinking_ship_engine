@@ -54,13 +54,7 @@ impl Renderer {
         );
         mark("seen");
         let seen = &scratch.seen;
-        let (mut culled, mut stale) = (0, 0);
-        for v in seen {
-            stale += u32::from(v.stale);
-            culled += u32::from(v.mask & (1 | SEEN_CLEAR) == 0);
-        }
-        stats.culled = culled;
-        stats.stale += stale;
+        stats.stale += seen.iter().map(|v| u32::from(v.stale)).sum::<u32>();
         let refracts = see_through_batches(self.view.eye, seen, &lookups.overs, &mut scratch.clear);
         let left_out = pass_batches(
             &self.jobs,

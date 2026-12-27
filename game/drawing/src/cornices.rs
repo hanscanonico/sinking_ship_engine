@@ -84,7 +84,7 @@ pub fn of(
         let room = &layout.rooms[index];
         let paint = deckhead_beams::paint(linings.of_room(index, cells).overhead);
         let (near, indices) = neighbourhood.near_with_indices(room.area, 1.0);
-        for side in room_sides::of(near, room, index, indoors) {
+        for side in room_sides::of(near, room, indoors) {
             if side.hull || side.walls.is_empty() {
                 continue;
             }

@@ -93,7 +93,7 @@ pub fn of<'a>(layout: &'a ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -
             kind,
             machines: Vec::new(),
             boilers: Vec::new(),
-            sides: room_sides::of(layout, room, index, indoors),
+            sides: room_sides::of(layout, room, indoors),
         };
         let boxes = machines_in(layout, room, &mut taken);
         let boilers = kind == RoomKind::Boiler && !boxes.is_empty();

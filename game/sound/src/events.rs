@@ -21,11 +21,3 @@ pub struct Cue {
     /// What its way to the ears left of its highs ([`crate::acoustics::arrive`]).
     pub hz: Option<f32>,
 }
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Ears {
-    /// Its own body sounds in the head; `None` for an observer.
-    pub listener_seat: Option<usize>,
-    /// The match won by it rings the bell, lost the knell.
-    pub local_seat: Option<usize>,
-}

@@ -120,7 +120,6 @@ pub struct EyeHit {
     pub clip: Clip,
     /// In the frame's space.
     pub eye: Vec3,
-    pub crawling: bool,
 }
 
 impl EyeHit {
@@ -207,11 +206,6 @@ impl EyeCheck {
             clip.solid.name(&layout),
             if crawling { " (crawling)" } else { "" }
         );
-        Some(EyeHit {
-            place,
-            clip,
-            eye,
-            crawling,
-        })
+        Some(EyeHit { place, clip, eye })
     }
 }

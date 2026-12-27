@@ -90,8 +90,6 @@ pub struct FireShown {
 
 #[derive(Default)]
 pub struct Frame {
-    /// In ticks, a fraction between two.
-    pub tick: f64,
     /// Her whole ship alone while she is whole.
     pub pieces: Vec<(i32, Mat4)>,
     pub decks: Vec<DeckShown>,
@@ -777,7 +775,6 @@ impl SinkingScene {
 
     fn draw(&mut self, standing: &[i32], matrices: &[Mat4], tick: f64, now: &Seen, seen: &Seen_) {
         let frame = &mut self.frame;
-        frame.tick = tick;
         frame.pieces.clear();
         for &piece in standing {
             if let Some(&matrix) = matrices.get(piece as usize) {

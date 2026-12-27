@@ -17,7 +17,7 @@ pub mod score;
 pub mod ui;
 
 pub use drawing::sound_cue::{CueKind, Ground};
-pub use events::{Cue, Ears};
+pub use events::Cue;
 pub use kit::{Clips, SoundKit};
 
 use std::collections::HashMap;
@@ -50,7 +50,6 @@ const COOLS: f32 = 7.0;
 
 /// MatchAudio; the tune is kept apart ([`music::Music`]), as it lives across menu and match.
 pub struct MatchSound {
-    pub ears: Ears,
     player: player::CuePlayer,
     beds: ambience::Beds,
     bonuses: bonus::BonusSounds,
@@ -70,12 +69,10 @@ impl MatchSound {
         clips: &mut Clips,
         kit: &SoundKit,
         in_match: bool,
-        ears: Ears,
         seed: u64,
     ) -> MatchSound {
         let mut rng = rng::Rng::new(seed ^ 0xBED5);
         MatchSound {
-            ears,
             player: player::CuePlayer::new(seed),
             beds: ambience::Beds::start(ctl, clips, kit, in_match, &mut rng),
             bonuses: bonus::BonusSounds::new(),

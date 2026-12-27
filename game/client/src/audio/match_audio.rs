@@ -16,7 +16,7 @@ use sound::captions::Captions;
 use sound::kept::Kept;
 use sound::readings::{self, Sinking};
 use sound::score::{self, Moment, Stakes};
-use sound::{acoustics, Cue, CueKind, CuePlayed, Ears, MatchSound};
+use sound::{acoustics, Cue, CueKind, CuePlayed, MatchSound};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
 
@@ -221,13 +221,9 @@ impl MatchAudio {
     }
 
     fn start(&mut self, ctl: &mut Controller, loaded: &mut Loaded) {
-        let ears = Ears {
-            listener_seat: None,
-            local_seat: usize::try_from(self.local_seat).ok(),
-        };
         let seed = self.config.match_seed as u64;
         self.sound.get_or_insert_with(|| {
-            MatchSound::start(ctl, &mut loaded.clips, &loaded.kit, true, ears, seed)
+            MatchSound::start(ctl, &mut loaded.clips, &loaded.kit, true, seed)
         });
     }
 

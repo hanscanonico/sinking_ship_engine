@@ -130,7 +130,6 @@ pub struct TextLine {
     pub x: f32,
     /// Without trailing spaces.
     pub width: f32,
-    pub baseline: f32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -331,7 +330,6 @@ pub fn layout(
             end: glyphs.len(),
             x: 0.0,
             width: ink_end,
-            baseline,
         });
     }
 

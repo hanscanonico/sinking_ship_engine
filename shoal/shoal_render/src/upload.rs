@@ -285,7 +285,6 @@ impl Renderer {
                     index_count: part.len() as u32,
                     base_vertex: gpu.base_vertex,
                 },
-                triangles: part.len() as u32 / 3,
                 bounds: bounds[k],
                 room: Room {
                     vertices: vertices.len() as u64,
@@ -416,7 +415,6 @@ impl Renderer {
         slot.gpu.first_index = 0;
         slot.gpu.base_vertex = 0;
         slot.gpu.index_count = indices.len() as u32;
-        slot.triangles = indices.len() as u32 / 3;
         slot.bounds = crate::cull::mesh_sphere(vertices.iter().map(|v| v.pos));
         // A mesh rewritten as things change is drawn whole: no levels are made for it.
         slot.chain = lod::Chain::single(0, indices.len() as u32, vertices.len() as u32);

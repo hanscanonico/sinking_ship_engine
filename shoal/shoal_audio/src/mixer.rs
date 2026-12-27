@@ -244,7 +244,6 @@ pub struct StatsSnapshot {
     pub frames: u64,
     pub max_render_us: f64,
     pub mean_render_us: f64,
-    pub active_voices: u32,
     /// Voices cut to make room for one of higher or equal priority.
     pub stolen: u64,
     /// Voices dropped because every voice was busy with a higher priority.
@@ -264,7 +263,6 @@ impl MixerStats {
             } else {
                 total as f64 / renders as f64 / 1000.0
             },
-            active_voices: self.active.load(Ordering::Relaxed),
             stolen: self.stolen.load(Ordering::Relaxed),
             refused: self.refused.load(Ordering::Relaxed),
         }

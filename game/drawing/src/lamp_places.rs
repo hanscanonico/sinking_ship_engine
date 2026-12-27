@@ -73,14 +73,6 @@ impl Hung {
             ..*self
         }
     }
-
-    pub fn radius(&self) -> f64 {
-        if self.globe {
-            GLOBE_RADIUS
-        } else {
-            BULB_RADIUS
-        }
-    }
 }
 
 /// One lamp per this many metres each way, so no corner is past `ship_lamps::RANGE`.

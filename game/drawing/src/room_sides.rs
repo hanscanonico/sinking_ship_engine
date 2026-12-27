@@ -49,7 +49,6 @@ pub(crate) fn rails_on(layout: &ShipLayout, floor: f64) -> impl Iterator<Item = 
 
 #[derive(Clone, Debug)]
 pub struct Side {
-    pub room: usize,
     pub floor: f64,
     /// A unit vector of her plan along one of her axes.
     pub outward: Vec2,
@@ -201,7 +200,6 @@ fn same(one: &ShipRoom, other: &ShipRoom) -> bool {
 pub fn of(
     layout: &ShipLayout,
     of: &ShipRoom,
-    room: usize,
     indoors: Option<&dyn Fn(glam::Vec3) -> bool>,
 ) -> Vec<Side> {
     let area = of.area;
@@ -225,7 +223,6 @@ pub fn of(
             area.position.y
         };
         let mut side = Side {
-            room,
             floor: of.floor_height,
             outward: way,
             along: Vec2::new(-way.y, way.x),
