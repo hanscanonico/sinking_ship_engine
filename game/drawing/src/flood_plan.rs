@@ -208,22 +208,7 @@ fn deck_of(
         strung: Vec::new(),
         ribs: Vec::with_capacity((along + 1) * RIBS),
     };
-    for line in 0..=along {
-        let x = (GRID * (start[0] as f64 + line as f64)).clamp(low.x + 0.01, high.x - 0.01);
-        for rib in 0..RIBS {
-            let y = floor + (top - floor) * rib as f64 / (RIBS - 1) as f64;
-            let breadth = |way: i32| {
-                let own = structure.half_breadth(x, y, way);
-                let drawn = shell.map_or(f64::NAN, |shell| shell.breadth(x, y, way));
-                let mut most = if own > 0.0 { own } else { f64::INFINITY };
-                if !drawn.is_nan() {
-                    most = most.min(drawn);
-                }
-                (most.min(1e3) - crate::inner_water::INSET).max(0.0) as f32
-            };
-            deck.ribs.push([breadth(-1), breadth(1)]);
-        }
-    }
+    set_ribs(&mut deck, structure, shell, (low.x, high.x));
 
     // Openings in this cell's own floor, where no platform is its floor's hole and not its bed.
     let below: Vec<&ShipOpening> = structure
@@ -309,7 +294,51 @@ fn deck_of(
     }
     stretch_to_box(&mut deck, low, high);
 
-    // Stairs that stand on this deck are its floor, up to the next.
+    let stairs = stand_stairs(&mut deck, layout, stepped, band);
+
+    for blocker in &layout.blockers {
+        wall(&mut deck, blocker);
+    }
+    for (ramp, steps) in &stairs {
+        string(&mut deck, ramp, steps);
+    }
+    deck.strung.sort_by_key(|face| face.0);
+    deck
+}
+
+/// How wide she is at each lattice line of the deck, from its floor up.
+fn set_ribs(
+    deck: &mut Deck,
+    structure: &ShipStructure,
+    shell: Option<&HullShape>,
+    (low, high): (f64, f64),
+) {
+    let (floor, top) = (deck.floor, deck.top);
+    for line in 0..=deck.along {
+        let x = (GRID * (deck.low[0] as f64 + line as f64)).clamp(low + 0.01, high - 0.01);
+        for rib in 0..RIBS {
+            let y = floor + (top - floor) * rib as f64 / (RIBS - 1) as f64;
+            let breadth = |way: i32| {
+                let own = structure.half_breadth(x, y, way);
+                let drawn = shell.map_or(f64::NAN, |shell| shell.breadth(x, y, way));
+                let mut most = if own > 0.0 { own } else { f64::INFINITY };
+                if !drawn.is_nan() {
+                    most = most.min(drawn);
+                }
+                (most.min(1e3) - crate::inner_water::INSET).max(0.0) as f32
+            };
+            deck.ribs.push([breadth(-1), breadth(1)]);
+        }
+    }
+}
+
+/// Stairs that stand on this deck are its floor, up to the next: each, and its columns.
+fn stand_stairs<'a>(
+    deck: &mut Deck,
+    layout: &'a ShipLayout,
+    stepped: &[Option<StairSteps>],
+    band: (f64, f64),
+) -> Vec<(&'a ShipRamp, Vec<usize>)> {
     let mut stairs = Vec::new();
     for (ramp, stepped) in layout.ramps.iter().zip(stepped) {
         let base = ramp.base();
@@ -317,8 +346,8 @@ fn deck_of(
             continue;
         }
         let mut steps = Vec::new();
-        each_column(&mut deck, &ramp.area, |deck, at, x, z| {
-            let height = ramp.height_at(x, z).min(top - 0.02) as f32;
+        each_column(deck, &ramp.area, |deck, at, x, z| {
+            let height = ramp.height_at(x, z).min(deck.top - 0.02) as f32;
             let column = &mut deck.columns[at];
             if !column.bed.is_nan() && height > column.bed {
                 if !column.hole && stepped.is_some() {
@@ -336,15 +365,7 @@ fn deck_of(
     }
     deck.under_stairs.sort_by_key(|under| under.0);
     deck.under_stairs.dedup_by_key(|under| under.0);
-
-    for blocker in &layout.blockers {
-        wall(&mut deck, blocker);
-    }
-    for (ramp, steps) in &stairs {
-        string(&mut deck, ramp, steps);
-    }
-    deck.strung.sort_by_key(|face| face.0);
-    deck
+    stairs
 }
 
 /// A stair's strings, and the back of its top step, hold what runs down it: it leaves at its foot.

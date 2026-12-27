@@ -561,24 +561,41 @@ fn side_of<'a>(
 
     let first_foot = foot(feet[0]);
     let last_foot = foot(feet[SHROUDS - 1]);
-    let along = |from: Vec3, to: Vec3, height: f64| {
-        from + ((to - from) * ((height - from.y) / (to.y - from.y)))
-    };
+    ratlines(
+        lines,
+        mast,
+        [[first_foot, heads[0]], [last_foot, heads[SHROUDS - 1]]],
+        (channel + DEADEYE_SPAN + RATLINE_APART, top - 0.9),
+        Some(&outside),
+    );
+    topmast(mast, side, lines);
 
-    let mut height = channel + DEADEYE_SPAN + RATLINE_APART;
-    while height < top - 0.9 {
-        lines.push(make(
-            along(first_foot, heads[0], height),
-            along(last_foot, heads[SHROUDS - 1], height),
-            RATLINE_THICK,
-            rig_fittings::WIRE,
-            "ratline",
-            mast,
-            Some(&outside),
-        ));
-        height += RATLINE_APART;
-    }
+    shroud(
+        lines,
+        Vec3::new(
+            centre.x - radius,
+            cross - 0.2,
+            centre.y + (side * radius * 0.5),
+        ),
+        backs[0],
+        "backstay",
+    );
+    shroud(
+        lines,
+        Vec3::new(
+            centre.x - radius,
+            topgallant,
+            centre.y + (side * radius * 0.5),
+        ),
+        backs[1],
+        "backstay",
+    );
+}
 
+/// Her topmast's shrouds from the top's rim, their futtocks and ratlines.
+fn topmast<'a>(mast: &'a ShipBlocker, side: f64, lines: &mut Vec<Line<'a>>) {
+    let (centre, radius) = (mast.centre, mast.radius);
+    let (top, cross) = (level(mast, TOP_AT), crosstree(mast));
     let mut rim = Vec::new();
     let mut under = Vec::new();
     for index in 0..TOPMAST_SHROUDS {
@@ -619,40 +636,42 @@ fn side_of<'a>(
         ));
     }
 
-    let mut height = top + 0.04 + RATLINE_APART;
-    while height < cross - 1.0 {
+    ratlines(
+        lines,
+        mast,
+        [
+            [rim[0], under[0]],
+            [rim[TOPMAST_SHROUDS - 1], under[TOPMAST_SHROUDS - 1]],
+        ],
+        (top + 0.04 + RATLINE_APART, cross - 1.0),
+        None,
+    );
+}
+
+/// Across from one shroud to another, each its foot and its head, between two heights.
+fn ratlines<'a>(
+    lines: &mut Vec<Line<'a>>,
+    mast: &'a ShipBlocker,
+    [first, last]: [[Vec3; 2]; 2],
+    (low, high): (f64, f64),
+    outside: Option<&Outside<'a>>,
+) {
+    let along = |[from, to]: [Vec3; 2], height: f64| {
+        from + ((to - from) * ((height - from.y) / (to.y - from.y)))
+    };
+    let mut height = low;
+    while height < high {
         lines.push(make(
-            along(rim[0], under[0], height),
-            along(rim[TOPMAST_SHROUDS - 1], under[TOPMAST_SHROUDS - 1], height),
+            along(first, height),
+            along(last, height),
             RATLINE_THICK,
             rig_fittings::WIRE,
             "ratline",
             mast,
-            None,
+            outside,
         ));
         height += RATLINE_APART;
     }
-
-    shroud(
-        lines,
-        Vec3::new(
-            centre.x - radius,
-            cross - 0.2,
-            centre.y + (side * radius * 0.5),
-        ),
-        backs[0],
-        "backstay",
-    );
-    shroud(
-        lines,
-        Vec3::new(
-            centre.x - radius,
-            topgallant,
-            centre.y + (side * radius * 0.5),
-        ),
-        backs[1],
-        "backstay",
-    );
 }
 
 fn yards<'a>(

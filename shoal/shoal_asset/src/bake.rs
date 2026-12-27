@@ -960,6 +960,103 @@ fn bake_model(scan: &Scan, plan: &Plan, recipe: u64) -> Result<ModelReport, Asse
     })
 }
 
+/// By its path, or the bytes a glTF holds.
+type Unread = (Option<PathBuf>, Option<Vec<u8>>);
+
+/// Each file once however many name it, and of every scan which it has.
+fn distinct_images(scans: &[Scan]) -> (Vec<Unread>, Vec<Vec<usize>>) {
+    let mut by_path: HashMap<PathBuf, usize> = HashMap::new();
+    let mut sources: Vec<Unread> = Vec::new();
+    let mut image_ids: Vec<Vec<usize>> = Vec::new();
+    for s in scans {
+        let mut ids = Vec::new();
+        for img in &s.images {
+            ids.push(match img {
+                ImageSrc::File { path, .. } => {
+                    *by_path.entry(canonical(path)).or_insert_with(|| {
+                        sources.push((Some(path.clone()), None));
+                        sources.len() - 1
+                    })
+                }
+                ImageSrc::Embedded(bytes) => {
+                    sources.push((None, Some(bytes.clone())));
+                    sources.len() - 1
+                }
+            });
+        }
+        image_ids.push(ids);
+    }
+    (sources, image_ids)
+}
+
+fn read_image((path, embedded): &Unread) -> Result<ImageEntry, AssetError> {
+    match (path, embedded) {
+        (Some(p), _) => {
+            let md = std::fs::metadata(p).map_err(io_err(p))?;
+            let bytes = read_file(p)?;
+            Ok(ImageEntry {
+                path: Some(p.clone()),
+                len: bytes.len() as u64,
+                mtime: mtime_ns(&md),
+                hash: hash_bytes(&bytes),
+                bytes,
+            })
+        }
+        (None, Some(b)) => Ok(ImageEntry {
+            path: None,
+            len: b.len() as u64,
+            mtime: 0,
+            hash: hash_bytes(b),
+            bytes: b.clone(),
+        }),
+        (None, None) => unreachable!(),
+    }
+}
+
+/// Textures of models out of date that are not in the cache: each once, the biggest first.
+fn missing<'a>(plans: &'a [Plan], cache_dir: &Path) -> Vec<&'a TexJob> {
+    let mut jobs: Vec<&TexJob> = Vec::new();
+    for p in plans.iter().filter(|p| !p.up_to_date) {
+        for j in &p.jobs {
+            if !jobs.iter().any(|o| o.key == j.key)
+                && !texture_cache_path(cache_dir, j.key).exists()
+            {
+                jobs.push(j);
+            }
+        }
+    }
+    jobs.sort_by_key(|j| std::cmp::Reverse(j.est));
+    jobs
+}
+
+fn up_to_date(scan: &Scan, plan: &Plan) -> ModelReport {
+    ModelReport {
+        source: scan.glb.clone(),
+        cache_file: plan.cache_path.clone(),
+        up_to_date: true,
+        seconds: 0.0,
+        source_bytes: plan.stamps.iter().map(|s| s.len).sum(),
+        cache_bytes: std::fs::metadata(&plan.cache_path).map_or(0, |m| m.len()),
+        parts: 0,
+        vertices: 0,
+        triangles: 0,
+        textures: plan.textures.len(),
+        figure: FigureStats::default(),
+    }
+}
+
+fn texture_bytes(plans: &[Plan], cache_dir: &Path) -> u64 {
+    let mut keys: Vec<u64> = plans
+        .iter()
+        .flat_map(|p| p.textures.iter().map(|t| t.key))
+        .collect();
+    keys.sort_unstable();
+    keys.dedup();
+    keys.iter()
+        .map(|&k| std::fs::metadata(texture_cache_path(cache_dir, k)).map_or(0, |m| m.len()))
+        .sum()
+}
+
 pub fn bake_all(
     glbs: &[PathBuf],
     cache_dir: &Path,
@@ -978,55 +1075,8 @@ pub fn bake_all(
     let scans = try_par_map(&glbs, |g| scan(g))?;
 
     // 2. Distinct images across all models: read, stamp and hash each once.
-    let mut by_path: HashMap<PathBuf, usize> = HashMap::new();
-    let mut sources: Vec<(Option<PathBuf>, Option<Vec<u8>>)> = Vec::new();
-    let mut image_ids: Vec<Vec<usize>> = Vec::new();
-    for s in &scans {
-        let mut ids = Vec::new();
-        for img in &s.images {
-            ids.push(match img {
-                ImageSrc::File { path, .. } => {
-                    *by_path.entry(canonical(path)).or_insert_with(|| {
-                        sources.push((Some(path.clone()), None));
-                        sources.len() - 1
-                    })
-                }
-                ImageSrc::Embedded(bytes) => {
-                    sources.push((None, Some(bytes.clone())));
-                    sources.len() - 1
-                }
-            });
-        }
-        image_ids.push(ids);
-    }
-    let images = par_map(
-        &sources,
-        |(path, embedded)| -> Result<ImageEntry, AssetError> {
-            match (path, embedded) {
-                (Some(p), _) => {
-                    let md = std::fs::metadata(p).map_err(io_err(p))?;
-                    let bytes = read_file(p)?;
-                    Ok(ImageEntry {
-                        path: Some(p.clone()),
-                        len: bytes.len() as u64,
-                        mtime: mtime_ns(&md),
-                        hash: hash_bytes(&bytes),
-                        bytes,
-                    })
-                }
-                (None, Some(b)) => Ok(ImageEntry {
-                    path: None,
-                    len: b.len() as u64,
-                    mtime: 0,
-                    hash: hash_bytes(b),
-                    bytes: b.clone(),
-                }),
-                (None, None) => unreachable!(),
-            }
-        },
-    )
-    .into_iter()
-    .collect::<Result<Vec<_>, _>>()?;
+    let (sources, image_ids) = distinct_images(&scans);
+    let images = try_par_map(&sources, read_image)?;
 
     // 3. Keys and up-to-date checks.
     let plans: Vec<Plan> = scans
@@ -1036,17 +1086,7 @@ pub fn bake_all(
         .collect();
 
     // 4. Missing textures (shared ones once, biggest first) and stale models, on all cores.
-    let mut jobs: Vec<&TexJob> = Vec::new();
-    for p in plans.iter().filter(|p| !p.up_to_date) {
-        for j in &p.jobs {
-            if !jobs.iter().any(|o| o.key == j.key)
-                && !texture_cache_path(cache_dir, j.key).exists()
-            {
-                jobs.push(j);
-            }
-        }
-    }
-    jobs.sort_by_key(|j| std::cmp::Reverse(j.est));
+    let jobs = missing(&plans, cache_dir);
     enum Work<'a> {
         Texture(&'a TexJob),
         Model(usize),
@@ -1077,22 +1117,9 @@ pub fn bake_all(
         }
     }
     for (i, m) in models.into_iter().enumerate() {
-        let p = &plans[i];
         report.models.push(match m {
             Some(m) => m,
-            None => ModelReport {
-                source: scans[i].glb.clone(),
-                cache_file: p.cache_path.clone(),
-                up_to_date: true,
-                seconds: 0.0,
-                source_bytes: p.stamps.iter().map(|s| s.len).sum(),
-                cache_bytes: std::fs::metadata(&p.cache_path).map_or(0, |m| m.len()),
-                parts: 0,
-                vertices: 0,
-                triangles: 0,
-                textures: p.textures.len(),
-                figure: FigureStats::default(),
-            },
+            None => up_to_date(&scans[i], &plans[i]),
         });
     }
     report.source_bytes = scans.iter().map(|s| s.stamp.len).sum::<u64>()
@@ -1101,17 +1128,8 @@ pub fn bake_all(
             .filter(|e| e.path.is_some())
             .map(|e| e.len)
             .sum::<u64>();
-    let mut keys: Vec<u64> = plans
-        .iter()
-        .flat_map(|p| p.textures.iter().map(|t| t.key))
-        .collect();
-    keys.sort_unstable();
-    keys.dedup();
-    report.cache_bytes = report.models.iter().map(|m| m.cache_bytes).sum::<u64>()
-        + keys
-            .iter()
-            .map(|&k| std::fs::metadata(texture_cache_path(cache_dir, k)).map_or(0, |m| m.len()))
-            .sum::<u64>();
+    report.cache_bytes =
+        report.models.iter().map(|m| m.cache_bytes).sum::<u64>() + texture_bytes(&plans, cache_dir);
     report.seconds = t0.elapsed().as_secs_f64();
     Ok(report)
 }

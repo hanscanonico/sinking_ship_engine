@@ -7,6 +7,7 @@ use sim::input_source::InputSource;
 use sim::match_args::MatchArgs;
 use sim::match_setup::MatchSetup;
 use sim::match_sim::MatchSim;
+use sim::player_state::PlayerState;
 use sim::prop_state::PropBody;
 use sim::ship_pose::ShipPose;
 use sim::snapshot_field::Snapshot;
@@ -180,8 +181,6 @@ pub fn moment_json(sim: &MatchSim, seats: &[i32], thoughts: &[Shadow]) -> String
         .iter()
         .filter(|p| p.body == sim::player_state::PlayerBody::Swimming)
         .count();
-    let standing = state.up.iter().filter(|&&up| up >= 0).count();
-    let gone = sim.schedule.gone_tick();
     let mut out = String::new();
     let _ = writeln!(
         out,
@@ -193,12 +192,37 @@ pub fn moment_json(sim: &MatchSim, seats: &[i32], thoughts: &[Shadow]) -> String
         in_ - swimming,
         state.winner()
     );
+    write_ship(&mut out, sim, &pose);
+    out.push_str(",\n \"seats\": [");
+    let shown: Vec<_> = state
+        .seats
+        .iter()
+        .filter(|p| seats.is_empty() || seats.contains(&p.seat))
+        .collect();
+    for (n, p) in shown.iter().enumerate() {
+        write_seat(&mut out, sim, &pose, p, thoughts);
+        if n + 1 < shown.len() {
+            out.push(',');
+        }
+    }
+    out.push_str("\n ]");
+    if !seats.is_empty() {
+        let props = props_near(sim, &shown);
+        let _ = write!(out, ",\n \"props_near\": {props}");
+    }
+    out.push('}');
+    out
+}
+
+fn write_ship(out: &mut String, sim: &MatchSim, pose: &Arc<ShipPose>) {
+    let state = &sim.state;
+    let standing = state.up.iter().filter(|&&up| up >= 0).count();
+    let gone = sim.schedule.gone_tick();
     let _ = write!(
         out,
         " \"ship\": {{\"sink\": {}, \"trim_deg\": {}, \"heel_deg\": {}, \
          \"lurch\": {}, \"highest_water\": {}, \"pieces\": {standing}, \"collapsed\": {}, \
-         \"broken_railings\": {}, \"gone_at\": {}, \"standing\": {}, \"parts\": {}}},\n \
-         \"seats\": [",
+         \"broken_railings\": {}, \"gone_at\": {}, \"standing\": {}, \"parts\": {}}}",
         num(pose.sink, 3),
         num(pose.trim_deg, 2),
         num(pose.heel_deg, 2),
@@ -229,54 +253,58 @@ pub fn moment_json(sim: &MatchSim, seats: &[i32], thoughts: &[Shadow]) -> String
             )
         })
     );
+}
+
+fn write_seat(
+    out: &mut String,
+    sim: &MatchSim,
+    pose: &Arc<ShipPose>,
+    p: &PlayerState,
+    thoughts: &[Shadow],
+) {
+    let state = &sim.state;
     let kinds = sim.config.bonus_rules.as_ref().map(|rules| &rules.kinds);
-    let shown: Vec<_> = state
-        .seats
+    let water = pose.of_piece(p.piece).water_height(p.pos) - p.pos.y;
+    let holding = state
+        .props
         .iter()
-        .filter(|p| seats.is_empty() || seats.contains(&p.seat))
-        .collect();
-    for (n, p) in shown.iter().enumerate() {
-        let water = pose.of_piece(p.piece).water_height(p.pos) - p.pos.y;
-        let holding = state
-            .props
-            .iter()
-            .filter(|prop| prop.holder == p.seat && prop.body == PropBody::Held)
-            .map(|prop| {
-                let kind = &sim.config.ship.props[prop.prop as usize].kind;
-                format!("{{\"prop\": {}, \"kind\": {}}}", prop.prop, text(kind))
-            })
-            .next()
-            .unwrap_or_else(|| "null".to_owned());
-        let bonuses = list(&p.bonuses, |&kind| {
-            kinds
-                .and_then(|kinds| kinds.get(kind as usize))
-                .map_or_else(|| kind.to_string(), |k| text(&k.title))
-        });
-        let bot = match thoughts.get(p.seat as usize).and_then(|t| t.as_ref()) {
-            // A seat the bot did not play (a player's): its thought, on presses never played, is none.
-            Some(thought) => match *thought.lock().unwrap() {
-                Thought {
-                    does,
-                    target,
-                    differs_from: None,
-                } => format!(
-                    "{{\"played_as_bot\": true, \"intent\": \"{does:?}\", \"target\": {target}}}"
-                ),
-                Thought {
-                    differs_from: Some(at),
-                    ..
-                } => format!("{{\"played_as_bot\": false, \"differs_from\": {at}}}"),
-            },
-            None => "null".to_owned(),
-        };
-        let _ = write!(
+        .filter(|prop| prop.holder == p.seat && prop.body == PropBody::Held)
+        .map(|prop| {
+            let kind = &sim.config.ship.props[prop.prop as usize].kind;
+            format!("{{\"prop\": {}, \"kind\": {}}}", prop.prop, text(kind))
+        })
+        .next()
+        .unwrap_or_else(|| "null".to_owned());
+    let bonuses = list(&p.bonuses, |&kind| {
+        kinds
+            .and_then(|kinds| kinds.get(kind as usize))
+            .map_or_else(|| kind.to_string(), |k| text(&k.title))
+    });
+    let bot = match thoughts.get(p.seat as usize).and_then(|t| t.as_ref()) {
+        // A seat the bot did not play (a player's): its thought, on presses never played, is none.
+        Some(thought) => match *thought.lock().unwrap() {
+            Thought {
+                does,
+                target,
+                differs_from: None,
+            } => format!(
+                "{{\"played_as_bot\": true, \"intent\": \"{does:?}\", \"target\": {target}}}"
+            ),
+            Thought {
+                differs_from: Some(at),
+                ..
+            } => format!("{{\"played_as_bot\": false, \"differs_from\": {at}}}"),
+        },
+        None => "null".to_owned(),
+    };
+    let _ = write!(
             out,
             "\n  {{\"seat\": {}, \"body\": \"{:?}\", \"out\": {}, \"place\": {}, \"out_cause\": \"{:?}\", \
              \"piece\": {}, \"surface\": {}, \"room\": {}, \"pos\": {}, \"vel\": {}, \
              \"facing_deg\": {}, \"water_over_feet\": {}, \"over_the_sea\": {}, \"climbing\": {}, \"action\": \"{:?}\", \
              \"bracing\": {}, \"stamina\": {}, \"exhausted\": {}, \"stagger_ticks\": {}, \
              \"cold\": {}, \"breath\": {}, \"holding\": {holding}, \"bonuses\": {bonuses}, \
-             \"last_hit_by\": {}, \"shoves\": {}, \"bot\": {bot}}}{}",
+             \"last_hit_by\": {}, \"shoves\": {}, \"bot\": {bot}}}",
             p.seat,
             p.body,
             p.is_out(),
@@ -299,34 +327,29 @@ pub fn moment_json(sim: &MatchSim, seats: &[i32], thoughts: &[Shadow]) -> String
             num(p.cold, 2),
             num(p.breath, 2),
             p.last_hit_by,
-            p.shoves,
-            if n + 1 < shown.len() { "," } else { "" }
+            p.shoves
         );
-    }
-    out.push_str("\n ]");
-    if !seats.is_empty() {
-        let near = |prop: &&sim::prop_state::PropState| {
-            prop.body != PropBody::Lost
-                && shown
-                    .iter()
-                    .any(|p| (prop.pos - p.pos).length() < PROPS_WITHIN)
-        };
-        let props = list(state.props.iter().filter(near), |prop| {
-            format!(
-                "\n  {{\"prop\": {}, \"kind\": {}, \"body\": \"{:?}\", \"pos\": {}, \"vel\": {}, \
+}
+
+fn props_near(sim: &MatchSim, shown: &[&PlayerState]) -> String {
+    let near = |prop: &&sim::prop_state::PropState| {
+        prop.body != PropBody::Lost
+            && shown
+                .iter()
+                .any(|p| (prop.pos - p.pos).length() < PROPS_WITHIN)
+    };
+    list(sim.state.props.iter().filter(near), |prop| {
+        format!(
+            "\n  {{\"prop\": {}, \"kind\": {}, \"body\": \"{:?}\", \"pos\": {}, \"vel\": {}, \
                  \"surface\": {}, \"shoved_by\": {}, \"shoved_at\": {}}}",
-                prop.prop,
-                text(&sim.config.ship.props[prop.prop as usize].kind),
-                prop.body,
-                vec3(prop.pos),
-                vec3(prop.vel),
-                prop.surface,
-                prop.shoved_by,
-                prop.shoved_at
-            )
-        });
-        let _ = write!(out, ",\n \"props_near\": {props}");
-    }
-    out.push('}');
-    out
+            prop.prop,
+            text(&sim.config.ship.props[prop.prop as usize].kind),
+            prop.body,
+            vec3(prop.pos),
+            vec3(prop.vel),
+            prop.surface,
+            prop.shoved_by,
+            prop.shoved_at
+        )
+    })
 }

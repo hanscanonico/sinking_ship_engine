@@ -189,46 +189,15 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
             )
         })
         .collect();
-    let free =
-        |taken: &[(f64, f64)], from: f64, to: f64| taken.iter().all(|&(a, b)| b <= from || a >= to);
-    let fits = |taken: &[(f64, f64)], from: f64, to: f64| {
-        from > face.from + FACE_END && to < face.to - FACE_END && free(taken, from, to)
-    };
-
     if !face.room && high >= DOOR_WALL {
-        // Doors first: an end's in its middle, a long side's every DOOR_PITCH.
-        let wanted: Vec<f64> = if !face.along_x {
-            if length >= DOOR_END {
-                vec![middle]
-            } else {
-                Vec::new()
-            }
-        } else {
-            let count = (length / DOOR_PITCH).floor() as usize;
-            (0..count)
-                .map(|index| face.from + length * (index as f64 + 0.5) / count as f64)
-                .collect()
-        };
-        for at in wanted {
-            for shift in [0.0, DOOR_SHIFT, -DOOR_SHIFT] {
-                let at = at + shift;
-                let (from, to) = (at - DOOR_WIDE * 0.5 - 0.1, at + DOOR_WIDE * 0.5 + 0.1);
-                if fits(&taken, from, to)
-                    && before.clear(from, to, 0.0, DOOR_HIGH + 0.1, DOOR_BEFORE)
-                {
-                    dressing.doors.push(at);
-                    taken.push((from - WINDOW_DOOR_GAP, to + WINDOW_DOOR_GAP));
-                    break;
-                }
-            }
-        }
+        dressing.doors = doors_on(before, &mut taken);
 
         // Fire buckets beside an end's door.
         if !face.along_x && length >= BUCKETS_FACE {
             for aside in [BUCKETS_ASIDE, -BUCKETS_ASIDE] {
                 let at = middle + aside;
                 let (from, to) = (at - BUCKETS_HALF, at + BUCKETS_HALF);
-                if fits(&taken, from, to)
+                if fits(face, &taken, from, to)
                     && before.clear(from, to, 0.0, BUCKETS_TOP, BUCKETS_BEFORE)
                 {
                     dressing.buckets.push(at);
@@ -278,24 +247,7 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
     let lamp_up = LAMP_UP.min(high - LAMP_UNDER_TOP);
     dressing.lamp_up = lamp_up;
     if lamp_up >= LAMP_LOWEST && length >= LAMP_FACE {
-        let count = ((length / LAMP_PITCH).round() as usize).max(1);
-        for index in 0..count {
-            let wanted = face.from + length * (index as f64 + 0.5) / count as f64;
-            let at = if looks.white_houses {
-                between(lights, wanted)
-            } else {
-                wanted
-            };
-            if before.clear(
-                at - 0.12,
-                at + 0.12,
-                lamp_up - 0.15,
-                lamp_up + 0.15,
-                LAMP_BEFORE,
-            ) {
-                dressing.lamps.push(at);
-            }
-        }
+        dressing.lamps = lamps_on(before, lights, lamp_up, looks.white_houses);
     }
 
     if looks.white_houses && face.along_x && high >= house_trim::WINDOW_WALL {
@@ -309,21 +261,94 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
         });
     }
 
-    // Clear of its doors and leaves, under its windows as they come.
     if looks.benches && face.along_x && length >= BENCH_FACE {
-        let doors: Vec<(f64, f64)> = dressing
-            .doors
-            .iter()
-            .map(|&at| (at - DOOR_WIDE * 0.5 - 0.5, at + DOOR_WIDE * 0.5 + 0.5))
-            .collect();
-        for at in pitched(face, BENCH_END, BENCH_PITCH) {
-            let (from, to) = (at - BENCH_LONG * 0.5 - 0.05, at + BENCH_LONG * 0.5 + 0.05);
-            if free(&doors, from, to) && before.clear(from, to, 0.0, 1.0, BENCH_DEEP + CLEAR_WAY) {
-                dressing.benches.push(at);
+        dressing.benches = benches_on(before, &dressing.doors);
+    }
+    dressing
+}
+
+fn free(taken: &[(f64, f64)], from: f64, to: f64) -> bool {
+    taken.iter().all(|&(a, b)| b <= from || a >= to)
+}
+
+fn fits(face: &Face, taken: &[(f64, f64)], from: f64, to: f64) -> bool {
+    from > face.from + FACE_END && to < face.to - FACE_END && free(taken, from, to)
+}
+
+/// An end's in its middle, a long side's every DOOR_PITCH.
+fn doors_on(before: &Before, taken: &mut Vec<(f64, f64)>) -> Vec<f64> {
+    let face = before.face;
+    let length = face.to - face.from;
+    let middle = (face.from + face.to) * 0.5;
+    let mut doors = Vec::new();
+    let wanted: Vec<f64> = if !face.along_x {
+        if length >= DOOR_END {
+            vec![middle]
+        } else {
+            Vec::new()
+        }
+    } else {
+        let count = (length / DOOR_PITCH).floor() as usize;
+        (0..count)
+            .map(|index| face.from + length * (index as f64 + 0.5) / count as f64)
+            .collect()
+    };
+    for at in wanted {
+        for shift in [0.0, DOOR_SHIFT, -DOOR_SHIFT] {
+            let at = at + shift;
+            let (from, to) = (at - DOOR_WIDE * 0.5 - 0.1, at + DOOR_WIDE * 0.5 + 0.1);
+            if fits(face, taken, from, to)
+                && before.clear(from, to, 0.0, DOOR_HIGH + 0.1, DOOR_BEFORE)
+            {
+                doors.push(at);
+                taken.push((from - WINDOW_DOOR_GAP, to + WINDOW_DOOR_GAP));
+                break;
             }
         }
     }
-    dressing
+    doors
+}
+
+fn lamps_on(before: &Before, lights: &[f64], lamp_up: f64, white: bool) -> Vec<f64> {
+    let face = before.face;
+    let length = face.to - face.from;
+    let mut lamps = Vec::new();
+    let count = ((length / LAMP_PITCH).round() as usize).max(1);
+    for index in 0..count {
+        let wanted = face.from + length * (index as f64 + 0.5) / count as f64;
+        let at = if white {
+            between(lights, wanted)
+        } else {
+            wanted
+        };
+        if before.clear(
+            at - 0.12,
+            at + 0.12,
+            lamp_up - 0.15,
+            lamp_up + 0.15,
+            LAMP_BEFORE,
+        ) {
+            lamps.push(at);
+        }
+    }
+    lamps
+}
+
+/// Clear of its doors and leaves, under its windows as they come.
+fn benches_on(before: &Before, doors: &[f64]) -> Vec<f64> {
+    let face = before.face;
+    let mut benches = Vec::new();
+    let ways: Vec<(f64, f64)> = doors
+        .iter()
+        .map(|&at| (at - DOOR_WIDE * 0.5 - 0.5, at + DOOR_WIDE * 0.5 + 0.5))
+        .collect();
+    for at in pitched(face, BENCH_END, BENCH_PITCH) {
+        let (from, to) = (at - BENCH_LONG * 0.5 - 0.05, at + BENCH_LONG * 0.5 + 0.05);
+        if free(&ways, from, to) && before.clear(from, to, 0.0, 1.0, BENCH_DEEP + CLEAR_WAY) {
+            benches.push(at);
+        }
+    }
+    benches
 }
 
 /// The place nearest `wanted` where a lamp clears her tallest windows, or that itself.
@@ -716,113 +741,159 @@ fn hang_door_lamps(fittings: &mut Fittings, layout: &ShipLayout) {
     }
 }
 
-fn set_face(fittings: &mut Fittings, face: &Face, dressing: &Dressing, index: usize) {
-    let foot = dressing.floor;
-    let outward = if face.along_x {
-        GVec3::Z * face.side as f32
-    } else {
-        GVec3::X * face.side as f32
-    };
-    let across = GVec3::Y.cross(outward);
-    let on = |along: f64, up: f64| -> GVec3 {
-        if face.along_x {
-            axes::point_of(along, foot + up, face.plane)
+/// A face as its pieces are set on it.
+struct Front<'a> {
+    face: &'a Face,
+    foot: f64,
+    outward: GVec3,
+    across: GVec3,
+}
+
+impl<'a> Front<'a> {
+    fn of(face: &'a Face, foot: f64) -> Self {
+        let side = face.side as f32;
+        let outward = if face.along_x {
+            GVec3::Z * side
         } else {
-            axes::point_of(face.plane, foot + up, along)
+            GVec3::X * side
+        };
+        Front {
+            face,
+            foot,
+            outward,
+            across: GVec3::Y.cross(outward),
         }
-    };
+    }
+
+    fn on(&self, along: f64, up: f64) -> GVec3 {
+        if self.face.along_x {
+            axes::point_of(along, self.foot + up, self.face.plane)
+        } else {
+            axes::point_of(self.face.plane, self.foot + up, along)
+        }
+    }
+
+    fn doors(&self, fittings: &mut Fittings, doors: &[f64]) {
+        let Front {
+            outward, across, ..
+        } = *self;
+        let proud = port_fittings::PROUD;
+        for &at in doors {
+            let middle = self.on(at, 0.0);
+            let half = across * (DOOR_WIDE as f32 * 0.5);
+            let (from, to) = (
+                middle - half + outward * proud,
+                middle + half + outward * proud,
+            );
+            door_fittings::wooden(
+                fittings,
+                [from, to, across, outward, GVec3::Y],
+                DOOR_WIDE as f32,
+                DOOR_HIGH as f32,
+                false,
+            );
+            let scale = GVec3::new(
+                DOOR_WIDE as f32 / door_fittings::WIDE,
+                1.0,
+                DOOR_HIGH as f32 / door_fittings::HIGH,
+            );
+            fittings.add(
+                LEAF,
+                stand_scaled(
+                    middle - half + outward * LEAF_BACK,
+                    across,
+                    outward,
+                    GVec3::Y,
+                    scale,
+                ),
+                false,
+            );
+        }
+    }
+
+    fn rails(&self, fittings: &mut Fittings, rails: &[(f64, usize)]) {
+        let Front {
+            outward, across, ..
+        } = *self;
+        if fittings.kit().has(RAIL) && fittings.kit().has(RAIL_TURN) {
+            for &(start, bays) in rails {
+                for bay in 0..bays {
+                    let at = self.on(start + (bay as f64 + 0.5) * RAIL_BAY, RAIL_UP);
+                    fittings.add(RAIL, stand(at, across, outward, GVec3::Y), false);
+                }
+                for (at, end) in [(start, -1.0), (start + bays as f64 * RAIL_BAY, 1.0)] {
+                    let away = axes::BOW * end;
+                    let turn = stand(self.on(at, RAIL_UP), away, outward, GVec3::Y);
+                    fittings.add(RAIL_TURN, turn, false);
+                }
+            }
+        }
+    }
+
+    /// Of the house numbered `index`.
+    fn windows(&self, fittings: &mut Fittings, windows: &[f64], index: usize) {
+        let Front {
+            outward, across, ..
+        } = *self;
+        let proud = port_fittings::PROUD;
+        let up = house_trim::WINDOW_UP;
+        let window = port_fittings::window_parts(fittings)[0];
+        for (count, &at) in windows.iter().enumerate() {
+            let middle = self.on(at, up) + outward * proud;
+            fittings.add_coated(
+                window,
+                stand(middle, across, outward, GVec3::Y),
+                false,
+                Coats {
+                    glazed: Some(Finish::Curtained),
+                    ..Coats::default()
+                },
+            );
+            // Its blind, drawn part way down behind the glass: each window's own.
+            let share = fnv1a(&[
+                index as u64,
+                self.face.side as u64,
+                self.face.along_x as u64,
+                count as u64,
+            ]) as f32
+                / u32::MAX as f32;
+            let down = GLASS_HIGH * (BLIND_LEAST + (BLIND_MOST - BLIND_LEAST) * share);
+            let glass = middle + outward * (BLIND_OUT - proud);
+            let half = across * (GLASS_WIDE * 0.5);
+            let top = GVec3::Y * (GLASS_HIGH * 0.5);
+            let bottom = top - GVec3::Y * down;
+            fittings.add_quad(
+                [
+                    glass - half + top,
+                    glass + half + top,
+                    glass + half + bottom,
+                    glass - half + bottom,
+                ],
+                [
+                    GVec2::new(0.0, 0.0),
+                    GVec2::new(GLASS_WIDE, 0.0),
+                    GVec2::new(GLASS_WIDE, down),
+                    GVec2::new(0.0, down),
+                ],
+                outward,
+                false,
+                Finish::Blind,
+            );
+        }
+    }
+}
+
+fn set_face(fittings: &mut Fittings, face: &Face, dressing: &Dressing, index: usize) {
+    let front = Front::of(face, dressing.floor);
+    let Front {
+        outward, across, ..
+    } = front;
+    let on = |along: f64, up: f64| front.on(along, up);
     let proud = port_fittings::PROUD;
 
-    for &at in &dressing.doors {
-        let middle = on(at, 0.0);
-        let half = across * (DOOR_WIDE as f32 * 0.5);
-        let (from, to) = (
-            middle - half + outward * proud,
-            middle + half + outward * proud,
-        );
-        door_fittings::wooden(
-            fittings,
-            [from, to, across, outward, GVec3::Y],
-            DOOR_WIDE as f32,
-            DOOR_HIGH as f32,
-            false,
-        );
-        let scale = GVec3::new(
-            DOOR_WIDE as f32 / door_fittings::WIDE,
-            1.0,
-            DOOR_HIGH as f32 / door_fittings::HIGH,
-        );
-        fittings.add(
-            LEAF,
-            stand_scaled(
-                middle - half + outward * LEAF_BACK,
-                across,
-                outward,
-                GVec3::Y,
-                scale,
-            ),
-            false,
-        );
-    }
-
-    if fittings.kit().has(RAIL) && fittings.kit().has(RAIL_TURN) {
-        for &(start, bays) in &dressing.rails {
-            for bay in 0..bays {
-                let at = on(start + (bay as f64 + 0.5) * RAIL_BAY, RAIL_UP);
-                fittings.add(RAIL, stand(at, across, outward, GVec3::Y), false);
-            }
-            for (at, end) in [(start, -1.0), (start + bays as f64 * RAIL_BAY, 1.0)] {
-                let away = axes::BOW * end;
-                let turn = stand(on(at, RAIL_UP), away, outward, GVec3::Y);
-                fittings.add(RAIL_TURN, turn, false);
-            }
-        }
-    }
-
-    let up = house_trim::WINDOW_UP;
-    let window = port_fittings::window_parts(fittings)[0];
-    for (count, &at) in dressing.windows.iter().enumerate() {
-        let middle = on(at, up) + outward * proud;
-        fittings.add_coated(
-            window,
-            stand(middle, across, outward, GVec3::Y),
-            false,
-            Coats {
-                glazed: Some(Finish::Curtained),
-                ..Coats::default()
-            },
-        );
-        // Its blind, drawn part way down behind the glass: each window's own.
-        let share = fnv1a(&[
-            index as u64,
-            face.side as u64,
-            face.along_x as u64,
-            count as u64,
-        ]) as f32
-            / u32::MAX as f32;
-        let down = GLASS_HIGH * (BLIND_LEAST + (BLIND_MOST - BLIND_LEAST) * share);
-        let glass = middle + outward * (BLIND_OUT - proud);
-        let half = across * (GLASS_WIDE * 0.5);
-        let top = GVec3::Y * (GLASS_HIGH * 0.5);
-        let bottom = top - GVec3::Y * down;
-        fittings.add_quad(
-            [
-                glass - half + top,
-                glass + half + top,
-                glass + half + bottom,
-                glass - half + bottom,
-            ],
-            [
-                GVec2::new(0.0, 0.0),
-                GVec2::new(GLASS_WIDE, 0.0),
-                GVec2::new(GLASS_WIDE, down),
-                GVec2::new(0.0, down),
-            ],
-            outward,
-            false,
-            Finish::Blind,
-        );
-    }
+    front.doors(fittings, &dressing.doors);
+    front.rails(fittings, &dressing.rails);
+    front.windows(fittings, &dressing.windows, index);
 
     for &at in &dressing.ports {
         let middle = on(at, dressing.port_up) + outward * proud;

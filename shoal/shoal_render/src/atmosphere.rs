@@ -426,6 +426,36 @@ pub(crate) const FRAME_BINDINGS: [u32; 8] = [
     B_CLOUDS,
 ];
 
+/// Written by a compute pass, then read; of one layer it is flat.
+fn air_texture(
+    device: &wgpu::Device,
+    label: &str,
+    (w, h, d): (u32, u32, u32),
+) -> wgpu::TextureView {
+    let dimension = if d > 1 {
+        wgpu::TextureDimension::D3
+    } else {
+        wgpu::TextureDimension::D2
+    };
+    device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size: wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: d,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension,
+            format: AIR_FORMAT,
+            usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        })
+        .create_view(&Default::default())
+}
+
 impl AirGpu {
     #[allow(
         clippy::too_many_arguments,
@@ -460,31 +490,7 @@ impl AirGpu {
             mapped_at_creation: false,
         });
         let sampler = device.create_sampler(&texture::linear("air"));
-        let texture = |label: &str, (w, h, d): (u32, u32, u32)| {
-            let dimension = if d > 1 {
-                wgpu::TextureDimension::D3
-            } else {
-                wgpu::TextureDimension::D2
-            };
-            device
-                .create_texture(&wgpu::TextureDescriptor {
-                    label: Some(label),
-                    size: wgpu::Extent3d {
-                        width: w,
-                        height: h,
-                        depth_or_array_layers: d,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension,
-                    format: AIR_FORMAT,
-                    usage: wgpu::TextureUsages::STORAGE_BINDING
-                        | wgpu::TextureUsages::TEXTURE_BINDING,
-                    view_formats: &[],
-                    texture_binding_view_dimension: None,
-                })
-                .create_view(&Default::default())
-        };
+        let texture = |label: &str, size: (u32, u32, u32)| air_texture(device, label, size);
         let transmittance = texture(
             "air transmittance",
             (TRANSMITTANCE_SIZE.0, TRANSMITTANCE_SIZE.1, 1),

@@ -378,95 +378,211 @@ pub fn placements(layout: &ShipLayout) -> Vec<Placed<'_>> {
     placed
 }
 
-fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
-    let blocker = piece.blocker;
-    let area = blocker.area;
-    let middle = area.get_center();
-    let outward = piece.facing;
-    let along = Vec2::new(outward.y.abs(), outward.x.abs());
-    let length = along.dot(area.size).abs() as f32;
-    let depth = outward.dot(area.size).abs() as f32;
-    let height = (blocker.top - blocker.bottom) as f32;
-    let foot = blocker.bottom;
-    let covered = if room_furniture::leathered(piece.room) {
-        Some(Finish::Leather)
-    } else {
-        None
-    };
-    let put = |placed: &mut Vec<Placed<'a>>,
-               part: &'static str,
-               at: Vec2,
-               bottom: f64,
-               size: GVec3,
-               made: GVec3| {
+/// Where a piece's models go: its box, turned to its front.
+struct Set<'p, 'a> {
+    piece: &'p Piece<'a>,
+    middle: Vec2,
+    along: Vec2,
+    outward: Vec2,
+    foot: f64,
+    /// Its length, depth and height.
+    whole: GVec3,
+    covered: Option<Finish>,
+}
+
+impl<'p, 'a> Set<'p, 'a> {
+    fn of(piece: &'p Piece<'a>) -> Self {
+        let blocker = piece.blocker;
+        let outward = piece.facing;
+        let along = Vec2::new(outward.y.abs(), outward.x.abs());
+        Set {
+            piece,
+            middle: blocker.area.get_center(),
+            along,
+            outward,
+            foot: blocker.bottom,
+            whole: GVec3::new(
+                along.dot(blocker.area.size).abs() as f32,
+                outward.dot(blocker.area.size).abs() as f32,
+                (blocker.top - blocker.bottom) as f32,
+            ),
+            covered: room_furniture::leathered(piece.room).then_some(Finish::Leather),
+        }
+    }
+
+    /// A part made `made` large, stretched to `size`.
+    fn put(
+        &self,
+        placed: &mut Vec<Placed<'a>>,
+        part: &'static str,
+        at: Vec2,
+        bottom: f64,
+        size: GVec3,
+        made: GVec3,
+    ) {
         placed.push(Placed {
             part,
-            place: at_place(at, bottom, along, outward, size / made),
-            covered,
+            place: at_place(at, bottom, self.along, self.outward, size / made),
+            covered: self.covered,
             recoated: None,
-            piece: piece.clone(),
+            piece: self.piece.clone(),
         });
-    };
-    let whole = GVec3::new(length, depth, height);
+    }
+
+    fn table(&self, placed: &mut Vec<Placed<'a>>) {
+        let [length, depth, height] = self.whole.to_array();
+        let Set {
+            middle,
+            foot,
+            along,
+            outward,
+            ..
+        } = *self;
+
+        // The cloth as made from its hem up, or a bare board made BOARD thick under its top.
+        let bare = !laid(self.piece.room);
+        let top = (if bare { BOARD } else { DROP }).min(height * 0.5);
+        let made = if bare { BOARD } else { CLOTH_BOX.z - CLOTH_HEM };
+        let bottom = foot + height as f64 - (CLOTH_BOX.z * top / made) as f64;
+        placed.push(Placed {
+            part: if bare { BARE } else { CLOTH },
+            place: at_place(
+                middle,
+                bottom,
+                along,
+                outward,
+                GVec3::new(length / CLOTH_BOX.x, depth / CLOTH_BOX.y, top / made),
+            ),
+            covered: self.covered,
+            recoated: if bare { None } else { Some(&DAMASKED) },
+            piece: self.piece.clone(),
+        });
+        for spot in posts(self.piece.blocker.area.grow(-LEG_INSET), LEG_SIDE, LEG_SPAN) {
+            self.put(
+                placed,
+                LEG,
+                spot,
+                foot,
+                GVec3::new(1.0, 1.0, height - top + 0.01),
+                GVec3::new(1.0, 1.0, LEG_MADE),
+            );
+        }
+    }
+
+    fn bench(&self, placed: &mut Vec<Placed<'a>>) {
+        let [length, depth, height] = self.whole.to_array();
+        let Set {
+            middle,
+            foot,
+            along,
+            whole,
+            ..
+        } = *self;
+
+        self.put(placed, SEAT, middle, foot, whole, SEAT_BOX);
+        let length = length as f64;
+        let spans = (((length - 2.0 * END_IN) / END_SPAN).ceil() as i32).max(1);
+        for index in 0..=spans {
+            let at =
+                -(length * 0.5) + END_IN + (length - 2.0 * END_IN) * index as f64 / spans as f64;
+            self.put(
+                placed,
+                BENCH_END,
+                middle + along * at,
+                foot,
+                GVec3::new(1.0, depth, height),
+                GVec3::new(1.0, SEAT_BOX.y, SEAT_BOX.z),
+            );
+        }
+    }
+
+    fn bays(&self, placed: &mut Vec<Placed<'a>>) {
+        let [length, depth, height] = self.whole.to_array();
+        let Set {
+            middle,
+            foot,
+            along,
+            ..
+        } = *self;
+
+        let made = made(self.piece.kind);
+        let bays = length / made.x;
+        let (part, count) = match self.piece.kind {
+            FurnitureKind::Counter => (COUNTER, bays.round()),
+            FurnitureKind::LinenShelves => (LINEN_SHELVES, bays.round()),
+            FurnitureKind::StoreRack => (STORE_RACK, bays.round()),
+            FurnitureKind::BarCounter => (BAR_COUNTER, bays.round()),
+            _ => (RANGE, bays.floor()),
+        };
+        let count = (count as i32).max(1);
+        let bay = GVec3::new(length / count as f32, depth, height);
+        for index in 0..count {
+            let at = -(length as f64 * 0.5) + (index as f64 + 0.5) * length as f64 / count as f64;
+            let spot = middle + along * at;
+            self.put(placed, part, spot, foot, bay, made);
+            if self.piece.kind == FurnitureKind::StoreRack {
+                self.put(placed, goods(self.piece.room), spot, foot, bay, made);
+            }
+        }
+        if self.piece.kind == FurnitureKind::BarCounter {
+            self.put(placed, BAR_PUMPS, middle, foot, made, made);
+        }
+    }
+
+    fn crates(&self, placed: &mut Vec<Placed<'a>>) {
+        let [length, depth, height] = self.whole.to_array();
+        let Set {
+            middle,
+            foot,
+            along,
+            outward,
+            ..
+        } = *self;
+
+        let across_along = ((length / CRATE_BOX.x).round() as i32).max(1);
+        let across_deep = ((depth / CRATE_BOX.y).round() as i32).max(1);
+        let levels = ((height / CRATE_BOX.z).round() as i32).max(1);
+        let cell = GVec3::new(
+            length / across_along as f32,
+            depth / across_deep as f32,
+            height / levels as f32,
+        );
+        for i in 0..across_along {
+            for j in 0..across_deep {
+                let spot = middle
+                    + along * ((i as f64 + 0.5) * cell.x as f64 - length as f64 * 0.5)
+                    + outward * ((j as f64 + 0.5) * cell.y as f64 - depth as f64 * 0.5);
+                for level in 0..levels {
+                    self.put(
+                        placed,
+                        CRATE,
+                        spot,
+                        foot + (level as f32 * cell.z) as f64,
+                        cell,
+                        CRATE_BOX,
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
+    let set = Set::of(piece);
+    let (middle, foot, whole) = (set.middle, set.foot, set.whole);
     if let Some((part, made)) = hall_suites::part(piece) {
-        put(placed, part, middle, foot, whole, made);
+        set.put(placed, part, middle, foot, whole, made);
         return;
     }
     match piece.kind {
-        FurnitureKind::Table => {
-            // The cloth as made from its hem up, or a bare board made BOARD thick under its top.
-            let bare = !laid(piece.room);
-            let top = (if bare { BOARD } else { DROP }).min(height * 0.5);
-            let made = if bare { BOARD } else { CLOTH_BOX.z - CLOTH_HEM };
-            let bottom = foot + height as f64 - (CLOTH_BOX.z * top / made) as f64;
-            placed.push(Placed {
-                part: if bare { BARE } else { CLOTH },
-                place: at_place(
-                    middle,
-                    bottom,
-                    along,
-                    outward,
-                    GVec3::new(length / CLOTH_BOX.x, depth / CLOTH_BOX.y, top / made),
-                ),
-                covered,
-                recoated: if bare { None } else { Some(&DAMASKED) },
-                piece: piece.clone(),
-            });
-            for spot in posts(area.grow(-LEG_INSET), LEG_SIDE, LEG_SPAN) {
-                put(
-                    placed,
-                    LEG,
-                    spot,
-                    foot,
-                    GVec3::new(1.0, 1.0, height - top + 0.01),
-                    GVec3::new(1.0, 1.0, LEG_MADE),
-                );
-            }
-        }
-        FurnitureKind::Bench => {
-            put(placed, SEAT, middle, foot, whole, SEAT_BOX);
-            let length = length as f64;
-            let spans = (((length - 2.0 * END_IN) / END_SPAN).ceil() as i32).max(1);
-            for index in 0..=spans {
-                let at = -(length * 0.5)
-                    + END_IN
-                    + (length - 2.0 * END_IN) * index as f64 / spans as f64;
-                put(
-                    placed,
-                    BENCH_END,
-                    middle + along * at,
-                    foot,
-                    GVec3::new(1.0, depth, height),
-                    GVec3::new(1.0, SEAT_BOX.y, SEAT_BOX.z),
-                );
-            }
-        }
+        FurnitureKind::Table => set.table(placed),
+        FurnitureKind::Bench => set.bench(placed),
         FurnitureKind::Settee if plain(piece.room) => {
-            put(placed, DECK_BENCH, middle, foot, whole, DECK_BENCH_BOX);
+            set.put(placed, DECK_BENCH, middle, foot, whole, DECK_BENCH_BOX);
         }
-        FurnitureKind::Settee => put(placed, SETTEE, middle, foot, whole, SETTEE_BOX),
+        FurnitureKind::Settee => set.put(placed, SETTEE, middle, foot, whole, SETTEE_BOX),
         FurnitureKind::Armchair if plain(piece.room) => {
-            put(placed, CHAIR, middle, foot, CHAIR_BOX, CHAIR_BOX);
+            set.put(placed, CHAIR, middle, foot, CHAIR_BOX, CHAIR_BOX);
         }
         FurnitureKind::Armchair => {
             let part = if room_furniture::wickered(piece.room) {
@@ -474,67 +590,17 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
             } else {
                 ARMCHAIR
             };
-            put(placed, part, middle, foot, whole, ARMCHAIR_BOX);
+            set.put(placed, part, middle, foot, whole, ARMCHAIR_BOX);
         }
         FurnitureKind::Counter
         | FurnitureKind::Range
         | FurnitureKind::LinenShelves
         | FurnitureKind::StoreRack
-        | FurnitureKind::BarCounter => {
-            let made = made(piece.kind);
-            let bays = length / made.x;
-            let (part, count) = match piece.kind {
-                FurnitureKind::Counter => (COUNTER, bays.round()),
-                FurnitureKind::LinenShelves => (LINEN_SHELVES, bays.round()),
-                FurnitureKind::StoreRack => (STORE_RACK, bays.round()),
-                FurnitureKind::BarCounter => (BAR_COUNTER, bays.round()),
-                _ => (RANGE, bays.floor()),
-            };
-            let count = (count as i32).max(1);
-            let bay = GVec3::new(length / count as f32, depth, height);
-            for index in 0..count {
-                let at =
-                    -(length as f64 * 0.5) + (index as f64 + 0.5) * length as f64 / count as f64;
-                let spot = middle + along * at;
-                put(placed, part, spot, foot, bay, made);
-                if piece.kind == FurnitureKind::StoreRack {
-                    put(placed, goods(piece.room), spot, foot, bay, made);
-                }
-            }
-            if piece.kind == FurnitureKind::BarCounter {
-                put(placed, BAR_PUMPS, middle, foot, made, made);
-            }
-        }
-        FurnitureKind::Stores => {
-            let across_along = ((length / CRATE_BOX.x).round() as i32).max(1);
-            let across_deep = ((depth / CRATE_BOX.y).round() as i32).max(1);
-            let levels = ((height / CRATE_BOX.z).round() as i32).max(1);
-            let cell = GVec3::new(
-                length / across_along as f32,
-                depth / across_deep as f32,
-                height / levels as f32,
-            );
-            for i in 0..across_along {
-                for j in 0..across_deep {
-                    let spot = middle
-                        + along * ((i as f64 + 0.5) * cell.x as f64 - length as f64 * 0.5)
-                        + outward * ((j as f64 + 0.5) * cell.y as f64 - depth as f64 * 0.5);
-                    for level in 0..levels {
-                        put(
-                            placed,
-                            CRATE,
-                            spot,
-                            foot + (level as f32 * cell.z) as f64,
-                            cell,
-                            CRATE_BOX,
-                        );
-                    }
-                }
-            }
-        }
+        | FurnitureKind::BarCounter => set.bays(placed),
+        FurnitureKind::Stores => set.crates(placed),
         kind => {
             if let Some(part) = part_of(kind) {
-                put(placed, part, middle, foot, whole, made(kind));
+                set.put(placed, part, middle, foot, whole, made(kind));
             }
         }
     }

@@ -62,24 +62,7 @@ impl Renderer {
         let mut marks = std::mem::take(&mut self.timings.prepare_marks);
         marks.clear();
         let mut mark = |name: &'static str| marks.push((name, clock.elapsed().as_secs_f64() * 1e3));
-        let cam_f = cull::Frustum::new(&self.view.view_proj, true)
-            .cut(self.view.far)
-            .through(std::mem::take(&mut self.view.windows));
-        let cascade_f: Vec<cull::Frustum> = if self.view.sun_casts {
-            (self
-                .view
-                .cascade_mats
-                .iter()
-                .take(self.view.cascades)
-                .enumerate())
-            .map(|(c, m)| {
-                let reach = self.view.reach.get(c).into_iter().flatten().copied();
-                cull::Frustum::new(m, false).cut(reach)
-            })
-            .collect()
-        } else {
-            Vec::new()
-        };
+        let (cam_f, cascade_f) = self.frusta();
         // A stale handle is drawn nowhere and counted, and panics in debug (ADR 0016, 0063).
         debug_assert!(
             items.iter().all(|it| self.tables.meshes.live(it.mesh.key())
@@ -88,17 +71,7 @@ impl Renderer {
         );
         let mut lookups = std::mem::take(&mut self.scratch.lookups);
         self.fill_lookups(&mut lookups);
-        // ADR 0051.
-        let choosing = lod::Choosing {
-            settings: self.lod,
-            eye: self.view.lod_eye.0,
-            pixels_per_metre: self.view.lod_eye.1,
-            texels: self
-                .view
-                .cascade_mats
-                .map(|m| lod::cascade_texel(&m, SHADOW_SIZE)),
-            least_pixels: self.view.least_pixels,
-        };
+        let choosing = self.choosing();
         let hash = self.sort_items(items);
         let order = std::mem::take(&mut self.order_cache.1);
         mark("sorted");
@@ -138,25 +111,7 @@ impl Renderer {
         mark("passes");
         face_batches(&self.jobs, faces, &mut scratch, &lookups.pages);
         mark("faces culled");
-        // Camera, cascades, see-through, faces, then skinned; batch starts moved to their pass's.
-        let mut lists = std::mem::take(&mut scratch.lists);
-        lists.clear();
-        let mut placed = 0u32;
-        let mut lay = |count: usize, mut batches: Vec<Batch>| {
-            for b in &mut batches {
-                b.start += placed;
-            }
-            placed += count as u32;
-            lists.push(batches);
-        };
-        for (slots, batches) in scratch.passes.iter_mut() {
-            lay(slots.len(), std::mem::take(batches));
-        }
-        lay(scratch.clear.0.len(), std::mem::take(&mut scratch.clear.1));
-        for (slots, batches) in &mut scratch.faces[..faces.len()] {
-            lay(slots.len(), std::mem::take(batches));
-        }
-        let placed = placed as usize;
+        let (mut lists, placed) = in_one_buffer(&mut scratch, faces.len());
         stats.shadow_instances += scratch.passes[1..]
             .iter()
             .map(|(slots, _)| slots.len() as u32)
@@ -172,19 +127,7 @@ impl Renderer {
             self.write_draw_args(&lists, draw as u64, &lookups);
         }
         mark("args");
-        let mut shadow = std::mem::take(&mut scratch.shadow_lists);
-        let mut face_batches = std::mem::take(&mut scratch.face_lists);
-        let (main, clear) = {
-            let mut lists = lists.drain(..);
-            let main = lists.next().unwrap_or_default();
-            shadow.clear();
-            shadow.extend(lists.by_ref().take(CASCADES));
-            let clear = lists.next().unwrap_or_default();
-            face_batches.clear();
-            face_batches.extend(lists);
-            (main, clear)
-        };
-        scratch.lists = lists;
+        let parted = parted(&mut scratch, lists);
         mark("faces");
         let passes: Vec<&cull::Frustum> = std::iter::once(&cam_f).chain(&cascade_f).collect();
         let (skin_batches, skin_prev) =
@@ -196,20 +139,9 @@ impl Renderer {
         };
         let total = placed + scratch.skin_instances.len();
         self.grow_instances(total);
-        let culls = culls && !main.is_empty();
+        let culls = culls && !parted.main.is_empty();
         if culls {
-            let meshes = &self.tables.meshes;
-            let rows = main.iter().map(|b| {
-                let ball = meshes.get(b.mesh.key()).map_or(Vec4::ZERO, |m| m.bounds);
-                (b.start, b.count, ball, lookups.range_of(b))
-            });
-            self.occlusion.write(
-                &self.ctx.device,
-                &self.ctx.queue,
-                self.view.lens,
-                (&self.instances.buffer, &self.motion.prev_models),
-                rows,
-            );
+            self.write_occlusion(&parted.main, &lookups);
         }
         // True for the camera's (with the normal matrix), false for shadow passes (model alone).
         let passes = scratch.passes.iter().enumerate();
@@ -243,16 +175,68 @@ impl Renderer {
         self.scratch.lookups = lookups;
         let fringed = (skin_batches.iter()).any(|b| b.is_seen(0) && self.fringes(b));
         Prepared {
-            main,
-            shadow,
-            faces: face_batches,
+            main: parted.main,
+            shadow: parted.shadow,
+            faces: parted.faces,
             skin: skin_batches,
             people,
-            clear,
+            clear: parted.clear,
             refracts,
             fringed,
             culls,
         }
+    }
+
+    /// The camera's, then each cascade's the sun casts in.
+    fn frusta(&mut self) -> (cull::Frustum, Vec<cull::Frustum>) {
+        let cam_f = cull::Frustum::new(&self.view.view_proj, true)
+            .cut(self.view.far)
+            .through(std::mem::take(&mut self.view.windows));
+        let cascade_f = if self.view.sun_casts {
+            (self
+                .view
+                .cascade_mats
+                .iter()
+                .take(self.view.cascades)
+                .enumerate())
+            .map(|(c, m)| {
+                let reach = self.view.reach.get(c).into_iter().flatten().copied();
+                cull::Frustum::new(m, false).cut(reach)
+            })
+            .collect()
+        } else {
+            Vec::new()
+        };
+        (cam_f, cascade_f)
+    }
+
+    /// ADR 0051.
+    fn choosing(&self) -> lod::Choosing {
+        lod::Choosing {
+            settings: self.lod,
+            eye: self.view.lod_eye.0,
+            pixels_per_metre: self.view.lod_eye.1,
+            texels: self
+                .view
+                .cascade_mats
+                .map(|m| lod::cascade_texel(&m, SHADOW_SIZE)),
+            least_pixels: self.view.least_pixels,
+        }
+    }
+
+    fn write_occlusion(&mut self, main: &[Batch], lookups: &Lookups) {
+        let meshes = &self.tables.meshes;
+        let rows = main.iter().map(|b| {
+            let ball = meshes.get(b.mesh.key()).map_or(Vec4::ZERO, |m| m.bounds);
+            (b.start, b.count, ball, lookups.range_of(b))
+        });
+        self.occlusion.write(
+            &self.ctx.device,
+            &self.ctx.queue,
+            self.view.lens,
+            (&self.instances.buffer, &self.motion.prev_models),
+            rows,
+        );
     }
 
     pub(crate) fn recycle(&mut self, prep: Prepared) {
@@ -660,6 +644,59 @@ impl Renderer {
             let a = [index_count, b.count, first_index, base_vertex, b.start];
             out.write(bytemuck::cast(a));
         }
+    }
+}
+
+/// Every pass's batches, their starts moved to where the pass's instances lie, and how many.
+fn in_one_buffer(scratch: &mut Scratch, faces: usize) -> (Vec<Vec<Batch>>, usize) {
+    // Camera, cascades, see-through, faces, then skinned; batch starts moved to their pass's.
+    let mut lists = std::mem::take(&mut scratch.lists);
+    lists.clear();
+    let mut placed = 0u32;
+    let mut lay = |count: usize, mut batches: Vec<Batch>| {
+        for b in &mut batches {
+            b.start += placed;
+        }
+        placed += count as u32;
+        lists.push(batches);
+    };
+    for (slots, batches) in scratch.passes.iter_mut() {
+        lay(slots.len(), std::mem::take(batches));
+    }
+    lay(scratch.clear.0.len(), std::mem::take(&mut scratch.clear.1));
+    for (slots, batches) in &mut scratch.faces[..faces] {
+        lay(slots.len(), std::mem::take(batches));
+    }
+    (lists, placed as usize)
+}
+
+/// `in_one_buffer`'s lists, each to its pass.
+struct Parted {
+    main: Vec<Batch>,
+    shadow: Vec<Vec<Batch>>,
+    clear: Vec<Batch>,
+    faces: Vec<Vec<Batch>>,
+}
+
+fn parted(scratch: &mut Scratch, mut lists: Vec<Vec<Batch>>) -> Parted {
+    let mut shadow = std::mem::take(&mut scratch.shadow_lists);
+    let mut faces = std::mem::take(&mut scratch.face_lists);
+    let (main, clear) = {
+        let mut lists = lists.drain(..);
+        let main = lists.next().unwrap_or_default();
+        shadow.clear();
+        shadow.extend(lists.by_ref().take(CASCADES));
+        let clear = lists.next().unwrap_or_default();
+        faces.clear();
+        faces.extend(lists);
+        (main, clear)
+    };
+    scratch.lists = lists;
+    Parted {
+        main,
+        shadow,
+        clear,
+        faces,
     }
 }
 

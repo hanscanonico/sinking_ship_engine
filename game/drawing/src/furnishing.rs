@@ -242,8 +242,32 @@ fn stand_in(
 fn follow(plan: Plan, fitters: &mut [Fitter], walls: &mut RoomWalls) {
     let areas = fitters.iter().map(|fitter| fitter.room.area.get_area());
     let floor: f64 = areas.sum();
-    let mut in_the_middle = None;
-    let specs: Vec<Spec> = match plan {
+    let specs = specs_of(plan, fitters, walls, floor);
+    for spec in specs {
+        let most = spec.share_of(floor);
+        let closets = spec.kind == FurnitureKind::WaterCloset;
+        let mut left = most;
+        for fitter in fitters.iter_mut() {
+            left -= if closets {
+                fitter.closets(walls, left)
+            } else {
+                fitter.place_up_to(walls, spec.up_to(left))
+            };
+        }
+        if left == most && !closets {
+            cut_short(fitters, walls, spec);
+        }
+    }
+    if let Plan::Sitting(group) = plan {
+        let _ = fitters
+            .iter_mut()
+            .any(|fitter| fitter.groups(walls, group, 1) == 1);
+    }
+}
+
+/// What stands free is set at once; what goes along the walls is given back, in its order.
+fn specs_of(plan: Plan, fitters: &mut [Fitter], walls: &mut RoomWalls, floor: f64) -> Vec<Spec> {
+    match plan {
         Plan::Along(specs) => specs.to_vec(),
         Plan::Store => vec![RACK.to_each(STORE_TO_A_RACK, STORE_RACKS)],
         Plan::Bar { pantry } => {
@@ -332,10 +356,7 @@ fn follow(plan: Plan, fitters: &mut [Fitter], walls: &mut RoomWalls) {
             }
             Vec::new()
         }
-        Plan::Sitting(group) => {
-            in_the_middle = Some(group);
-            vec![SETTEE.cut_to(SHORT_SETTEE), DESK]
-        }
+        Plan::Sitting(_) => vec![SETTEE.cut_to(SHORT_SETTEE), DESK],
         Plan::Pantry => {
             let by_floor = (floor / PANTRY_TO_A_COUNTER) as usize;
             let most = by_floor.clamp(PANTRY_COUNTERS, LARGE_PANTRY_COUNTERS);
@@ -376,26 +397,6 @@ fn follow(plan: Plan, fitters: &mut [Fitter], walls: &mut RoomWalls) {
         }
         Plan::Turkish(Turkish::Steam) => vec![WALL_BENCH],
         Plan::Turkish(Turkish::Shampooing) => vec![BERTH, BASIN],
-    };
-    for spec in specs {
-        let most = spec.share_of(floor);
-        let closets = spec.kind == FurnitureKind::WaterCloset;
-        let mut left = most;
-        for fitter in fitters.iter_mut() {
-            left -= if closets {
-                fitter.closets(walls, left)
-            } else {
-                fitter.place_up_to(walls, spec.up_to(left))
-            };
-        }
-        if left == most && !closets {
-            cut_short(fitters, walls, spec);
-        }
-    }
-    if let Some(group) = in_the_middle {
-        let _ = fitters
-            .iter_mut()
-            .any(|fitter| fitter.groups(walls, group, 1) == 1);
     }
 }
 
