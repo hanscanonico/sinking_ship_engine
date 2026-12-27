@@ -6,8 +6,8 @@ use super::coals::Coals;
 use super::ice_look::pictured;
 use super::scene::Frame;
 use super::water::{self, WaterGpu};
+use crate::body;
 use crate::kit::Finishes;
-use crate::{body, paints};
 use drawing::fx_cue::Piece;
 use drawing::paint::Finish;
 use drawing::{gash_rents, MeshBuilder, ShipPaint};
@@ -15,9 +15,9 @@ use glam::{Mat4, Vec3, Vec4};
 use shoal_asset::bake::{upload_texture, BakedTexture};
 use shoal_jobs::Task;
 use shoal_render::{
-    lumens_to_candela, DrawItem, LightKind, LocalLight, LodMaking, MaterialDesc, MaterialHandle,
-    MeshHandle, MeshLevels, Renderer, TextureHandle, Vertex, LAYER_INSIDE, LAYER_NO_SEA,
-    LAYER_OPEN_AIR,
+    lumens_to_candela, srgb_curve, DrawItem, LightKind, LocalLight, LodMaking, MaterialDesc,
+    MaterialHandle, MeshHandle, MeshLevels, Renderer, TextureHandle, Vertex, LAYER_INSIDE,
+    LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use sim::bonus_kind::BonusKind;
 use std::collections::HashMap;
@@ -183,7 +183,7 @@ impl SinkingGpu {
             casts_shadow: false,
             ..Default::default()
         });
-        let steel = gash_rents::BARE_STEEL.map(paints::linear);
+        let steel = gash_rents::BARE_STEEL.map(srgb_curve);
         let lip = r.add_material(&MaterialDesc {
             base_color: Vec4::new(steel[0], steel[1], steel[2], 1.0),
             metallic: 0.6,
@@ -192,7 +192,7 @@ impl SinkingGpu {
             casts_shadow: false,
             ..Default::default()
         });
-        let sea = gash_rents::HOLE_SEA.map(paints::linear);
+        let sea = gash_rents::HOLE_SEA.map(srgb_curve);
         let hole = r.add_material(&MaterialDesc {
             base_color: Vec4::new(sea[0], sea[1], sea[2], 1.0),
             roughness: 1.0 - gash_rents::HOLE_SMOOTHNESS,
@@ -222,7 +222,7 @@ impl SinkingGpu {
         let flotsam = [plank, crate_, chair, belt];
         // Unity's Lifebuoy and LifebuoyBand materials: sRGB, smoothness 0.35.
         let ring_paint = |r: &mut Renderer, colour: [f32; 3]| {
-            let [red, green, blue] = colour.map(paints::linear);
+            let [red, green, blue] = colour.map(srgb_curve);
             r.add_material(&MaterialDesc {
                 base_color: Vec4::new(red, green, blue, 1.0),
                 roughness: 0.65,
@@ -238,8 +238,7 @@ impl SinkingGpu {
         let bonus_coats: Vec<MaterialHandle> = kinds
             .iter()
             .map(|kind| {
-                let mark =
-                    [kind.mark.x, kind.mark.y, kind.mark.z].map(|c| paints::linear(c as f32));
+                let mark = [kind.mark.x, kind.mark.y, kind.mark.z].map(|c| srgb_curve(c as f32));
                 r.add_material(&MaterialDesc {
                     base_color: Vec4::new(mark[0], mark[1], mark[2], 1.0),
                     roughness: 0.5,

@@ -650,18 +650,7 @@ impl Hazards {
     fn touches(&self, crate_: &PropState) -> bool {
         let prop = &self.props[crate_.prop as usize];
         let surfaces = self.surfaces.borrow();
-        let railed = surfaces.box_rail_contacts(
-            &RailBody {
-                ship_point: crate_.pos,
-                radius: prop.radius,
-                surface: crate_.surface,
-                step: self.rules.step_height,
-                railing_height: self.rules.railing_height,
-                near: false,
-                bevel: 0.0,
-            },
-            prop.half,
-        );
+        let railed = surfaces.box_rail_contacts(&self.at_rails(crate_, crate_.pos), prop.half);
         // A box stands flush against her walls and its neighbours as her data has it: that rests.
         let flush = if prop.half == Vec2::ZERO {
             f64::NEG_INFINITY
@@ -675,20 +664,36 @@ impl Hazards {
             return true;
         }
 
-        let held = surfaces.box_contacts(
-            &ObstacleBody {
-                ship_point: crate_.pos,
-                radius: prop.radius,
-                body_height: prop.height,
-                step: self.rules.step_height,
-                except_prop: crate_.prop,
-                crawl_height: f64::INFINITY,
-                crawl_reach: -1.0,
-                there: true,
-            },
-            prop.half,
-        );
+        let held = surfaces.box_contacts(&self.at_blockers(crate_, crate_.pos), prop.half);
         held.iter().any(|contact| contact.depth > flush)
+    }
+
+    /// A prop as her railings meet it, were it at `at`.
+    fn at_rails(&self, crate_: &PropState, at: Vec3) -> RailBody {
+        RailBody {
+            ship_point: at,
+            radius: self.props[crate_.prop as usize].radius,
+            surface: crate_.surface,
+            step: self.rules.step_height,
+            railing_height: self.rules.railing_height,
+            near: false,
+            bevel: 0.0,
+        }
+    }
+
+    /// A prop as her blockers and the other props meet it, were it at `at`.
+    fn at_blockers(&self, crate_: &PropState, at: Vec3) -> ObstacleBody {
+        let prop = &self.props[crate_.prop as usize];
+        ObstacleBody {
+            ship_point: at,
+            radius: prop.radius,
+            body_height: prop.height,
+            step: self.rules.step_height,
+            except_prop: crate_.prop,
+            crawl_height: f64::INFINITY,
+            crawl_reach: -1.0,
+            there: true,
+        }
     }
 
     /// Stepped from here on, in index order, as if it had been all along: it has not moved.
@@ -985,14 +990,14 @@ impl Hazards {
             .into_iter()
             .map(put)
             .find(|&at| self.free_to_lie(crate_, at, half, height, seats))
-            .or_else(|| (!self.seat_near(crate_, seats)).then(|| put(toward)))
+            .or_else(|| (!Self::seat_near(crate_, seats)).then(|| put(toward)))
     }
 
     /// Metres round a prop within which a body could be thrown by what its fall puts out.
     const NEAR: f64 = 2.5;
 
     /// With no body near, a pile goes over into her and itself, and is put out with none thrown.
-    fn seat_near(&self, crate_: &PropState, seats: &[PlayerState]) -> bool {
+    fn seat_near(crate_: &PropState, seats: &[PlayerState]) -> bool {
         let at = crate_.pos;
         seats.iter().any(|seat| {
             !seat.is_out()
@@ -1029,35 +1034,16 @@ impl Hazards {
         }
 
         let surfaces = self.surfaces.borrow();
-        let railed = surfaces.box_rail_contacts(
-            &RailBody {
-                ship_point: then,
-                radius: prop.radius,
-                surface: crate_.surface,
-                step: self.rules.step_height,
-                railing_height: self.rules.railing_height,
-                near: false,
-                bevel: 0.0,
-            },
-            half,
-        );
+        let railed = surfaces.box_rail_contacts(&self.at_rails(crate_, then), half);
         if railed.iter().any(|contact| contact.depth > Self::LAID_INTO) {
             return false;
         }
 
-        let held = surfaces.box_contacts(
-            &ObstacleBody {
-                ship_point: then,
-                radius: prop.radius,
-                body_height: height,
-                step: self.rules.step_height,
-                except_prop: crate_.prop,
-                crawl_height: f64::INFINITY,
-                crawl_reach: -1.0,
-                there: true,
-            },
-            half,
-        );
+        let lying = ObstacleBody {
+            body_height: height,
+            ..self.at_blockers(crate_, then)
+        };
+        let held = surfaces.box_contacts(&lying, half);
         held.iter().all(|contact| contact.depth <= Self::LAID_INTO)
     }
 
@@ -1208,35 +1194,12 @@ impl Hazards {
             contact.prop == -1 && contact.normal.dot(normal) > Self::BACKED
         };
         let surfaces = self.surfaces.borrow();
-        let blockers = surfaces.box_contacts(
-            &ObstacleBody {
-                ship_point: pushed,
-                radius: prop.radius,
-                body_height: prop.height,
-                step: self.rules.step_height,
-                except_prop: crate_.prop,
-                crawl_height: f64::INFINITY,
-                crawl_reach: -1.0,
-                there: true,
-            },
-            prop.half,
-        );
+        let blockers = surfaces.box_contacts(&self.at_blockers(crate_, pushed), prop.half);
         if blockers.iter().any(against) {
             return true;
         }
 
-        let railings = surfaces.box_rail_contacts(
-            &RailBody {
-                ship_point: pushed,
-                radius: prop.radius,
-                surface: crate_.surface,
-                step: self.rules.step_height,
-                railing_height: self.rules.railing_height,
-                near: false,
-                bevel: 0.0,
-            },
-            prop.half,
-        );
+        let railings = surfaces.box_rail_contacts(&self.at_rails(crate_, pushed), prop.half);
         railings.iter().any(against)
     }
 
@@ -1421,19 +1384,8 @@ impl Hazards {
             self.feet_before[crate_.prop as usize],
             crate_.pos.z,
         );
-        let contacts = self.surfaces.borrow().box_contacts(
-            &ObstacleBody {
-                ship_point: feet,
-                radius: prop.radius,
-                body_height: prop.height,
-                step: self.rules.step_height,
-                except_prop: crate_.prop,
-                crawl_height: f64::INFINITY,
-                crawl_reach: -1.0,
-                there: true,
-            },
-            prop.half,
-        );
+        let met = self.at_blockers(crate_, feet);
+        let contacts = self.surfaces.borrow().box_contacts(&met, prop.half);
         // A box only flush with what holds it is held, and asks no pass more; a fallen one is none.
         let boxed = prop.half != Vec2::ZERO && state.props[index as usize].fell == 0;
         let flush = if boxed {
@@ -1548,18 +1500,7 @@ impl Hazards {
                     (prop.height, self.rules.railing_height),
                 )
             } else {
-                surfaces.box_rail_contacts(
-                    &RailBody {
-                        ship_point: crate_.pos,
-                        radius: prop.radius,
-                        surface: crate_.surface,
-                        step: self.rules.step_height,
-                        railing_height: self.rules.railing_height,
-                        near: false,
-                        bevel: 0.0,
-                    },
-                    prop.half,
-                )
+                surfaces.box_rail_contacts(&self.at_rails(crate_, crate_.pos), prop.half)
             }
         };
 

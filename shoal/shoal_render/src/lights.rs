@@ -97,13 +97,7 @@ pub fn kelvin(kelvin: f32) -> Vec3 {
         138.517_73 * (t - 10.0).ln() - 305.044_8
     };
     let srgb = Vec3::new(r, g, b).clamp(Vec3::ZERO, Vec3::splat(255.0)) / 255.0;
-    let lin = srgb.map(|c| {
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    });
+    let lin = srgb.map(shoal_mesh::srgb_curve);
     lin / lin.max_element().max(1e-6)
 }
 

@@ -1,3 +1,5 @@
+use crate::sim_math::SimMath;
+
 /// Physics seconds to match seconds and back; +, −, ×, ÷ only, so host and client agree.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PacedClock {
@@ -51,16 +53,8 @@ fn read(at: f64, from: &[f64], to: &[f64], past: f64) -> f64 {
         return to[last] + ((at - from[last]) * past);
     }
 
-    let mut low = 0usize;
-    let mut high = last;
-    while high - low > 1 {
-        let middle = (low + high) >> 1;
-        if from[middle] <= at {
-            low = middle;
-        } else {
-            high = middle;
-        }
-    }
+    let low = SimMath::stretch_of(from, at);
+    let high = low + 1;
 
     let span = from[high] - from[low];
     if span <= 0.0 {

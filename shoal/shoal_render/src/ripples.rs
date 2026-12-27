@@ -7,7 +7,7 @@ use std::sync::{Mutex, MutexGuard};
 use bytemuck::{Pod, Zeroable};
 use glam::{IVec2, Mat4, Vec2, Vec3};
 
-use crate::wakes::turn;
+use crate::wakes::{turn, StirU};
 
 /// Texels a side, and metres a texel: each deck's window reaches 10 m from the eye.
 pub(crate) const SIZE: i32 = 512;
@@ -92,13 +92,6 @@ pub fn ripple_column(
 
 /// A column no water stands in.
 pub const RIPPLE_WALL: [u32; RIPPLE_WORDS] = [0, 0, u32::MAX];
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct StirU {
-    at: [f32; 4],
-    going: [f32; 4],
-}
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -193,14 +186,7 @@ fn slots(held: [Option<u64>; RIPPLE_DECKS], keys: &[u64]) -> Vec<usize> {
 
 impl Ripples {
     pub fn new(device: &wgpu::Device) -> Self {
-        let buffer = |label, size, usage| {
-            device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some(label),
-                size,
-                usage,
-                mapped_at_creation: false,
-            })
-        };
+        let buffer = |label, size, usage| bind::bare_buffer(device, label, size, usage);
         let given = wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST;
         let stepped = (RIPPLE_DECKS * STEPS_MOST) as u64;
         let uniform = buffer("ripples", UNIFORM_STRIDE * stepped, given);

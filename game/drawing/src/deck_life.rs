@@ -411,11 +411,7 @@ pub fn dress(fittings: &mut Fittings) {
         return;
     };
     let layout = fittings.layout();
-    let leaves: Vec<(Rect2, f64)> = fittings
-        .leaves()
-        .iter()
-        .map(|leaf| (leaf.lies, leaf.sill))
-        .collect();
+    let leaves = fittings.leaf_floors();
     let survey = std::sync::Arc::clone(fittings.survey());
     let props = fittings.layout().props.clone();
     for placed in placements(layout, &*indoors, &leaves, survey.shell()) {

@@ -803,28 +803,16 @@ fn side_gap(
     across: (f64, f64),
 ) -> Option<f64> {
     let (low, high) = (across.0.min(across.1), across.0.max(across.1));
-    let a = doorway.point(jamb - into * LEAN_GAP, low, 0.0);
-    let b = doorway.point(jamb, high, 0.0);
-    let near = Rect2::new(Vec2::new(a.x.min(b.x), a.z.min(b.z)), Vec2::ZERO)
-        .expand(Vec2::new(a.x.max(b.x), a.z.max(b.z)));
     let mut nearest = f64::INFINITY;
-    for held in standing.filed.over(near) {
-        for (blocker, stands) in held {
-            if blocker.bottom > doorway.sill + NEAR
-                || blocker.top < doorway.sill + LOWEST
-                || !stands.intersects(near, true)
-            {
-                continue;
-            }
-            let (from, to) = if doorway.along_x {
-                (stands.position.x, stands.end().x)
-            } else {
-                (stands.position.y, stands.end().y)
-            };
-            let off = (jamb - if into > 0.0 { to } else { from }) * into;
-            if off > SIDE_GAP && off <= LEAN_GAP {
-                nearest = nearest.min(off);
-            }
+    for stands in standing.beside(doorway, (jamb, into * LEAN_GAP), (low, high)) {
+        let (from, to) = if doorway.along_x {
+            (stands.position.x, stands.end().x)
+        } else {
+            (stands.position.y, stands.end().y)
+        };
+        let off = (jamb - if into > 0.0 { to } else { from }) * into;
+        if off > SIDE_GAP && off <= LEAN_GAP {
+            nearest = nearest.min(off);
         }
     }
     nearest.is_finite().then_some(nearest)
@@ -997,41 +985,29 @@ fn side_wall(
     within: (f64, f64),
 ) -> bool {
     let (low, high) = (across.0.min(across.1), across.0.max(across.1));
-    let a = doorway.point(jamb - into * within.1, low, 0.0);
-    let b = doorway.point(jamb, high, 0.0);
-    let near = Rect2::new(Vec2::new(a.x.min(b.x), a.z.min(b.z)), Vec2::ZERO)
-        .expand(Vec2::new(a.x.max(b.x), a.z.max(b.z)));
     let mut spans = Vec::new();
-    for held in standing.filed.over(near) {
-        for (blocker, stands) in held {
-            if blocker.bottom > doorway.sill + NEAR
-                || blocker.top < doorway.sill + LOWEST
-                || !stands.intersects(near, true)
-            {
-                continue;
-            }
-            let (from, to, start, end) = if doorway.along_x {
-                (
-                    stands.position.x,
-                    stands.end().x,
-                    stands.position.y,
-                    stands.end().y,
-                )
-            } else {
-                (
-                    stands.position.y,
-                    stands.end().y,
-                    stands.position.x,
-                    stands.end().x,
-                )
-            };
-            let face = if into > 0.0 { to } else { from };
-            let off = (jamb - face) * into;
-            if off < within.0 || off > within.1 {
-                continue;
-            }
-            spans.push((start, end));
+    for stands in standing.beside(doorway, (jamb, into * within.1), (low, high)) {
+        let (from, to, start, end) = if doorway.along_x {
+            (
+                stands.position.x,
+                stands.end().x,
+                stands.position.y,
+                stands.end().y,
+            )
+        } else {
+            (
+                stands.position.y,
+                stands.end().y,
+                stands.position.x,
+                stands.end().x,
+            )
+        };
+        let face = if into > 0.0 { to } else { from };
+        let off = (jamb - face) * into;
+        if off < within.0 || off > within.1 {
+            continue;
         }
+        spans.push((start, end));
     }
     spans.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut covered = low + NEAR;
@@ -1227,6 +1203,24 @@ impl<'a> Standing<'a> {
             filed.file(stands, (blocker, stands));
         }
         Self { filed }
+    }
+
+    /// The plans of what stands from her doorway's floor up between a jamb and `off` before it.
+    fn beside(&self, doorway: &Doorway, (jamb, off): (f64, f64), across: (f64, f64)) -> Vec<Rect2> {
+        let a = doorway.point(jamb - off, across.0, 0.0);
+        let b = doorway.point(jamb, across.1, 0.0);
+        let near = Rect2::new(Vec2::new(a.x.min(b.x), a.z.min(b.z)), Vec2::ZERO)
+            .expand(Vec2::new(a.x.max(b.x), a.z.max(b.z)));
+        let mut beside = Vec::new();
+        for (blocker, stands) in self.filed.over(near).flatten() {
+            if blocker.bottom <= doorway.sill + NEAR
+                && blocker.top >= doorway.sill + LOWEST
+                && stands.intersects(near, true)
+            {
+                beside.push(*stands);
+            }
+        }
+        beside
     }
 
     /// Only blockers spanning from under the sill's height to over its foot.

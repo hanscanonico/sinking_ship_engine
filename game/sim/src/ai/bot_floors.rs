@@ -183,7 +183,7 @@ impl BotFloors {
     }
 
     /// Built once a match by its first asker (ADR 0010, 0020); None while a leaf slides.
-    fn like(&mut self, at: i32, faces: &Shared<Faces>) -> Option<Arc<WalkGraph>> {
+    fn like(&self, at: i32, faces: &Shared<Faces>) -> Option<Arc<WalkGraph>> {
         let piece = at / Faces::UP_COUNT;
         let up = at % Faces::UP_COUNT;
         let shut = if up == Up::Deck as i32 {

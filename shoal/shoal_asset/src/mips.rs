@@ -9,16 +9,8 @@ pub enum MipKind {
     Normal,
 }
 
-fn srgb_to_linear(c: u8) -> f32 {
-    let c = c as f32 / 255.0;
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
-}
-
 use crate::Image;
+use shoal_mesh::srgb_to_linear;
 
 /// Box-filtered down to 1x1; level 0 is `base` itself.
 pub fn mip_chain(base: Image, kind: MipKind) -> Vec<Image> {

@@ -67,14 +67,7 @@ pub(crate) fn foam_stays(dt: Option<f32>, fade: f32) -> f32 {
 impl OceanSim {
     pub fn new(device: &wgpu::Device) -> Self {
         let texels = (CASCADES * SIZE * SIZE) as u64;
-        let buffer = |label, size, usage| {
-            device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some(label),
-                size,
-                usage,
-                mapped_at_creation: false,
-            })
-        };
+        let buffer = |label, size, usage| bind::bare_buffer(device, label, size, usage);
         let storage = wgpu::BufferUsages::STORAGE;
         let uniform = buffer(
             "ocean sim",

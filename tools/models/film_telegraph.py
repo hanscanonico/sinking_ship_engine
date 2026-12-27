@@ -5,7 +5,7 @@ import os
 
 import bmesh
 import bpy
-from kit import faced, join, lathe, mesh, move, part, side_prism, tube
+from kit import faced, join, lathe, mesh, move, part, side_prism, telegraph_pedestal, tube
 from mathutils import Matrix, Vector
 from mathutils.geometry import delaunay_2d_cdt, interpolate_bezier
 
@@ -160,39 +160,10 @@ def dial_paint(ahead):
     return words, lines
 
 
-def pedestal():
-    brass, white = [], []
-    foot = [
-        (0.0, 0.0),
-        (0.15, 0.0),
-        (0.152, 0.014),
-        (0.146, 0.03),
-        (0.11, 0.045),
-        (0.1, 0.06),
-        (0.0, 0.062),
-    ]
-    brass.append(lathe(foot, 40))
-    column = [
-        (0.092, 0.05),
-        (0.075, 0.09),
-        (0.062, 0.16),
-        (0.056, 0.4),
-        (0.052, 0.7),
-        (0.056, 0.76),
-    ]
-    white.append(lathe(column, 32))
-    for z, wide in ((0.2, 0.07), (0.73, 0.066)):
-        collar = [(0.05, -0.016), (wide, -0.012), (wide + 0.004, 0.0), (wide, 0.012), (0.05, 0.016)]
-        brass.append(move(lathe(collar, 32), (0.0, 0.0, z)))
-    neck = [(0.05, 0.745), (0.075, 0.76), (0.09, 0.79), (0.095, 0.84), (0.05, 0.86)]
-    brass.append(lathe(neck, 32))
-    return brass, white
-
-
 def order_telegraph(at):
     """The whole of it but its lever; one reads AHEAD toward where it is not faced."""
     owner = part("order_telegraph", at)
-    brass, white = pedestal()
+    brass, white = telegraph_pedestal(40, 32)
     drum = [
         (0.0, -HALF + 0.012),
         (DIAL, -HALF + 0.012),

@@ -89,16 +89,7 @@ impl LevelHull {
             return f64::INFINITY;
         }
 
-        let mut low = 0;
-        let mut high = self.volumes.len() - 1;
-        while high - low > 1 {
-            let middle = (low + high) >> 1;
-            if self.volumes[middle] <= displaced {
-                low = middle;
-            } else {
-                high = middle;
-            }
-        }
+        let low = SimMath::stretch_of(&self.volumes, displaced);
 
         let rest = displaced - self.volumes[low];
         let area = self.areas[low];
@@ -153,18 +144,7 @@ impl LevelHull {
     }
 
     fn stretch(&self, height: f64) -> usize {
-        let mut low = 0;
-        let mut high = self.heights.len() - 1;
-        while high - low > 1 {
-            let middle = (low + high) >> 1;
-            if self.heights[middle] <= height {
-                low = middle;
-            } else {
-                high = middle;
-            }
-        }
-
-        low
+        SimMath::stretch_of(&self.heights, height)
     }
 }
 

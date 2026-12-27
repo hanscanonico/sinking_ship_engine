@@ -3,7 +3,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
-use crate::{MaterialHandle, Renderer, Shading, TextureHandle};
+use crate::{MaterialFactors, MaterialHandle, Renderer, Shading, TextureHandle};
 
 /// PBR metallic-roughness, as glTF defines it.
 #[derive(Clone, Debug)]
@@ -413,28 +413,7 @@ impl Ice {
 
 impl Default for MaterialDesc {
     fn default() -> Self {
-        Self {
-            base_color: Vec4::ONE,
-            metallic: 0.0,
-            roughness: 0.6,
-            emissive: Vec3::ZERO,
-            normal_scale: 1.0,
-            occlusion_strength: 1.0,
-            alpha_cutoff: 0.0,
-            base_color_tex: None,
-            normal_tex: None,
-            orm_tex: None,
-            uv_scale: [1.0, 1.0],
-            uv_offset: [0.0, 0.0],
-            casts_shadow: true,
-            plating: None,
-            planking: None,
-            surface: Surface::Opaque,
-            ice: None,
-            shading: Shading::Standard,
-            extension: None,
-            wear: None,
-        }
+        MaterialFactors::default().into()
     }
 }
 

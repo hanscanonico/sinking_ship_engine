@@ -251,42 +251,39 @@ impl ShipPose {
 
     /// World metres over the first wet cell down, else the sea; below 0, under water.
     pub fn above_water(&self, ship_point: Vec3) -> f64 {
+        let level = self.level_under(ship_point, self.cell_at(ship_point));
+        level.map_or_else(
+            || self.world_height(ship_point),
+            |level| self.world_height(ship_point) - level,
+        )
+    }
+
+    /// The water in the first wet cell from `cell` down, the one `ship_point` is in.
+    fn level_under(&self, ship_point: Vec3, mut cell: i32) -> Option<f64> {
         let mut under = ship_point;
-        let mut cell = self.cell_at(under);
         while cell != CellMap::NONE {
             let cells = self.map();
             under = under.with_y(cells.floor_of(cell));
             if self.levels[cell as usize] > self.world_height(under) + CellMap::DRY {
-                return self.world_height(ship_point) - self.levels[cell as usize];
+                return Some(self.levels[cell as usize]);
             }
 
             under = under.with_y(under.y - CellMap::DRY);
             cell = cells.cell_at(under);
         }
 
-        self.world_height(ship_point)
+        None
     }
 
     /// For bots: as AboveWater, but infinity inside her while all under it are dry.
     pub fn above_water_held(&self, ship_point: Vec3) -> f64 {
-        let mut under = ship_point;
-        let mut cell = self.cell_at(under);
+        let cell = self.cell_at(ship_point);
         if cell == CellMap::NONE {
             return self.world_height(ship_point);
         }
 
-        while cell != CellMap::NONE {
-            let cells = self.map();
-            under = under.with_y(cells.floor_of(cell));
-            if self.levels[cell as usize] > self.world_height(under) + CellMap::DRY {
-                return self.world_height(ship_point) - self.levels[cell as usize];
-            }
-
-            under = under.with_y(under.y - CellMap::DRY);
-            cell = cells.cell_at(under);
-        }
-
-        f64::INFINITY
+        self.level_under(ship_point, cell)
+            .map_or(f64::INFINITY, |level| self.world_height(ship_point) - level)
     }
 
     /// AboveWater with every height found already (StillPoints): cells_down[from..to], floors_up.

@@ -462,9 +462,7 @@ impl FloodWatch {
             }
 
             let forward = amount > 0.0;
-            let sides = stepper.opening_sides(index as i32);
-            let from_side = if forward { sides.x } else { sides.y };
-            let to_side = if forward { sides.y } else { sides.x };
+            let (from_side, to_side) = flow(amount, stepper.opening_sides(index as i32));
             let at = index * 4;
             ends[at] = if forward {
                 self.push[index * 2]
@@ -502,8 +500,7 @@ impl FloodWatch {
         let mut gave = vec![0.0; cells];
         for index in 0..count {
             let amount = next.moved[index];
-            let sides = stepper.opening_sides(index as i32);
-            let giver = if amount > 0.0 { sides.x } else { sides.y };
+            let (giver, _) = flow(amount, stepper.opening_sides(index as i32));
             if giver != outside {
                 gave[giver as usize] += SimMath::abs(amount);
             }
@@ -524,8 +521,7 @@ impl FloodWatch {
                     continue;
                 }
 
-                let from_side = if amount > 0.0 { sides.x } else { sides.y };
-                let to_side = if amount > 0.0 { sides.y } else { sides.x };
+                let (from_side, to_side) = flow(amount, sides);
                 let at = index * 4;
                 let mut source = SimMath::max(ends[at], ends[at + 2]);
                 if from_side != outside {
@@ -560,8 +556,7 @@ impl FloodWatch {
 
             let forward = amount > 0.0;
             let sides = stepper.opening_sides(index as i32);
-            let from_side = if forward { sides.x } else { sides.y };
-            let to_side = if forward { sides.y } else { sides.x };
+            let (from_side, to_side) = flow(amount, sides);
             let at = index * 4;
             let from_push = ends[at];
             let to_push = ends[at + 1];
@@ -1019,5 +1014,14 @@ impl FloodWatch {
     /// Godot's get_slice.
     fn slice(text: &str, divider: &str, index: usize) -> String {
         text.split(divider).nth(index).unwrap_or("").to_string()
+    }
+}
+
+/// The side an opening's flow leaves and the side it enters: forward, from its first.
+fn flow(amount: f64, sides: Vec2i) -> (i32, i32) {
+    if amount > 0.0 {
+        (sides.x, sides.y)
+    } else {
+        (sides.y, sides.x)
     }
 }

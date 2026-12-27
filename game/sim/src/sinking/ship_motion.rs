@@ -606,16 +606,14 @@ impl ShipMotion {
         self.asking[rotation.len()] = sea.to_bits() as i64;
         let sections = self.x.len();
         let by_section = by_section.filter(|by| by.len() == sections);
-        if !same_bits(&self.asking, &self.lift_asked)
-            && same_bits(&self.asking, &self.lift_asked_before)
-        {
+        if self.asking != self.lift_asked && self.asking == self.lift_asked_before {
             // The one before the last, asked again: swap the two.
             std::mem::swap(&mut self.lift_asked, &mut self.lift_asked_before);
             std::mem::swap(&mut self.lift_made, &mut self.lift_made_before);
             std::mem::swap(&mut self.lift_shares, &mut self.lift_shares_before);
         }
 
-        if same_bits(&self.asking, &self.lift_asked) {
+        if self.asking == self.lift_asked {
             if let Some(by) = by_section {
                 by[..sections].copy_from_slice(&self.lift_shares[..sections]);
             }
@@ -1164,18 +1162,4 @@ fn solved(system: &[f64], given: &[f64]) -> [f64; 3] {
     }
 
     found
-}
-
-fn same_bits(a: &[i64], b: &[i64]) -> bool {
-    if a.len() != b.len() {
-        return false;
-    }
-
-    for index in 0..a.len() {
-        if a[index] != b[index] {
-            return false;
-        }
-    }
-
-    true
 }

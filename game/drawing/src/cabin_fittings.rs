@@ -156,15 +156,12 @@ pub fn dress(fittings: &mut Fittings) {
     if !has(fittings.kit()) {
         return;
     }
-    let layout = fittings.shared();
     let placed = {
         let sorting = fittings.sorting();
         placements(fittings.survey(), sorting, Some(fittings.leaves()))
     };
     for placed in placed {
-        let room = &layout.rooms[placed.room];
-        let inside = fittings.inside_room(room);
-        fittings.add(placed.part, placed.place, inside);
+        fittings.add_in_room(placed.part, placed.place, placed.room);
     }
 }
 

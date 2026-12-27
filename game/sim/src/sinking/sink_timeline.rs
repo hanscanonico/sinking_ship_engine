@@ -533,22 +533,12 @@ impl SinkTimeline {
 
     /// The last kept state at or before.
     pub fn frame_at(&self, seconds: f64) -> i32 {
-        let mut low = 0usize;
-        let mut high = self.times.len() - 1;
-        if seconds >= self.times[high] {
-            return high as i32;
+        let last = self.times.len() - 1;
+        if seconds >= self.times[last] {
+            return last as i32;
         }
 
-        while high - low > 1 {
-            let middle = (low + high) >> 1;
-            if self.times[middle] <= seconds {
-                low = middle;
-            } else {
-                high = middle;
-            }
-        }
-
-        low as i32
+        SimMath::stretch_of(&self.times, seconds) as i32
     }
 
     pub fn is_gone(&self) -> bool {

@@ -319,21 +319,7 @@ impl Choosing {
         self.last_hit = Some(Arc::clone(&hit));
         self.last_wounds = wounds.clone();
         self.last_damage = Some(Arc::clone(&damage));
-        let spare = self.scenario.spare_deck;
-        let failing = self.scenario.quick_failing;
-        let founders = {
-            let mut motion = self.motion.as_ref().map(|motion| motion.borrow_mut());
-            MustSink::founders(
-                &self.structure,
-                &damage,
-                &self.hull,
-                &self.sea,
-                spare,
-                failing,
-                motion.as_deref_mut(),
-            )
-        };
-        if founders {
+        if self.quickly_founders(&damage) {
             self.baked += 1;
             let drawn = Choice {
                 hit: Some(hit),
@@ -358,6 +344,19 @@ impl Choosing {
         }
 
         None
+    }
+
+    fn quickly_founders(&self, damage: &Arc<HitDamage>) -> bool {
+        let mut motion = self.motion.as_ref().map(|motion| motion.borrow_mut());
+        MustSink::founders(
+            &self.structure,
+            damage,
+            &self.hull,
+            &self.sea,
+            self.scenario.spare_deck,
+            self.scenario.quick_failing,
+            motion.as_deref_mut(),
+        )
     }
 
     fn onto_rungs(&mut self) {
@@ -386,21 +385,7 @@ impl Choosing {
             let wounds = MustSink::with_first(&self.last_wounds, &weighted);
             let mut damage = MustSink::mapped(&weighted, &wounds, &self.structure, &self.bands);
             Arc::make_mut(&mut damage).wave_height = self.wave_height;
-            let spare = self.scenario.spare_deck;
-            let failing = self.scenario.quick_failing;
-            let founders = {
-                let mut motion = self.motion.as_ref().map(|motion| motion.borrow_mut());
-                MustSink::founders(
-                    &self.structure,
-                    &damage,
-                    &self.hull,
-                    &self.sea,
-                    spare,
-                    failing,
-                    motion.as_deref_mut(),
-                )
-            };
-            if founders {
+            if self.quickly_founders(&damage) {
                 self.rung_baked = true;
                 self.source = Source::Sure;
                 let tried = Choice {
