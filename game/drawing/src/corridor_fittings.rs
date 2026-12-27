@@ -303,16 +303,7 @@ pub fn stops(walls: &RoomWalls, wall: &Wall) -> Vec<f64> {
         if ramp_top <= wall.floor || !ramp.area.intersects(probe, true) {
             continue;
         }
-        let low = if wall.along_x() {
-            ramp.area.position.x
-        } else {
-            ramp.area.position.y
-        };
-        let high = if wall.along_x() {
-            ramp.area.end().x
-        } else {
-            ramp.area.end().y
-        };
+        let (low, high) = ramp.area.span(wall.along_x());
         for (end, past) in [(low, low - DROP), (high, high + DROP)] {
             for at in [end, past] {
                 let step = at != past
@@ -438,11 +429,7 @@ fn sign_over(
     let wide = width * em + 2.0 * PLATE_MARGIN;
 
     // None where a flight comes through under it: a body on it would stand in the sign.
-    let along_plan = if side.is_multiple_of(2) {
-        Vec2::new(1.0, 0.0)
-    } else {
-        Vec2::new(0.0, 1.0)
-    };
+    let along_plan = Vec2::axis(side.is_multiple_of(2));
     let plate = Rect2::new(at, Vec2::ZERO)
         .grow(0.25)
         .expand(at + along_plan * (wide * 0.5 + 0.25))
@@ -508,11 +495,7 @@ fn leaves_along(wall: &Wall, leaves: Option<&[Leaf]>) -> Vec<(f64, f64)> {
         .filter(|leaf| leaf.over(strip, wall.floor))
         .map(|leaf| {
             let lies = leaf.lies.grow(0.05);
-            if wall.along_x() {
-                (lies.position.x, lies.end().x)
-            } else {
-                (lies.position.y, lies.end().y)
-            }
+            lies.span(wall.along_x())
         })
         .collect()
 }

@@ -39,12 +39,7 @@ impl Fxaa {
         let pl = bind::pipeline_layout(device, "fxaa", &[&layout]);
         let pipeline = crate::fullscreen_pipeline(device, "fxaa", &module, &pl, "fs", format, None);
         // Bilinear: the search reads between pixels, half a pixel across the edge.
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("fxaa"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = device.create_sampler(&texture::linear("fxaa"));
         let (ldr_view, group) = Self::target(device, &layout, &sampler, format, w, h);
         Self {
             layout,

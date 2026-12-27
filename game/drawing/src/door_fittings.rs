@@ -805,11 +805,7 @@ fn side_gap(
     let (low, high) = (across.0.min(across.1), across.0.max(across.1));
     let mut nearest = f64::INFINITY;
     for stands in standing.beside(doorway, (jamb, into * LEAN_GAP), (low, high)) {
-        let (from, to) = if doorway.along_x {
-            (stands.position.x, stands.end().x)
-        } else {
-            (stands.position.y, stands.end().y)
-        };
+        let (from, to) = stands.span(doorway.along_x);
         let off = (jamb - if into > 0.0 { to } else { from }) * into;
         if off > SIDE_GAP && off <= LEAN_GAP {
             nearest = nearest.min(off);
@@ -987,27 +983,14 @@ fn side_wall(
     let (low, high) = (across.0.min(across.1), across.0.max(across.1));
     let mut spans = Vec::new();
     for stands in standing.beside(doorway, (jamb, into * within.1), (low, high)) {
-        let (from, to, start, end) = if doorway.along_x {
-            (
-                stands.position.x,
-                stands.end().x,
-                stands.position.y,
-                stands.end().y,
-            )
-        } else {
-            (
-                stands.position.y,
-                stands.end().y,
-                stands.position.x,
-                stands.end().x,
-            )
-        };
+        let (from, to) = stands.span(doorway.along_x);
+        let ends = stands.span(!doorway.along_x);
         let face = if into > 0.0 { to } else { from };
         let off = (jamb - face) * into;
         if off < within.0 || off > within.1 {
             continue;
         }
-        spans.push((start, end));
+        spans.push(ends);
     }
     spans.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut covered = low + NEAR;
@@ -1303,19 +1286,11 @@ fn thick(wall: &ShipBlocker, along_x: bool) -> f64 {
 }
 
 fn start(wall: &ShipBlocker, along_x: bool) -> f64 {
-    if along_x {
-        wall.area.position.x
-    } else {
-        wall.area.position.y
-    }
+    wall.area.span(along_x).0
 }
 
 fn end(wall: &ShipBlocker, along_x: bool) -> f64 {
-    if along_x {
-        wall.area.end().x
-    } else {
-        wall.area.end().y
-    }
+    wall.area.span(along_x).1
 }
 
 /// Filed in steps of NEAR across: a step and the next hold every wall of a line (`same_line`).

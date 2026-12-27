@@ -284,12 +284,7 @@ impl RoomWalls {
         for side in 0..4usize {
             let along_x = side.is_multiple_of(2);
             let line = line_of(of, side);
-            let low = if along_x {
-                area.position.x
-            } else {
-                area.position.y
-            };
-            let high = if along_x { area.end().x } else { area.end().y };
+            let (low, high) = area.span(along_x);
             let mut pieces = Vec::new();
             for blocker in &walls {
                 let bx = blocker.area;
@@ -305,12 +300,7 @@ impl RoomWalls {
                 {
                     continue;
                 }
-                let from = if along_x {
-                    bx.position.x
-                } else {
-                    bx.position.y
-                };
-                let to = if along_x { bx.end().x } else { bx.end().y };
+                let (from, to) = bx.span(along_x);
                 pieces.push(Stretch {
                     from: from.max(low),
                     to: to.min(high),
@@ -427,12 +417,7 @@ impl RoomWalls {
     pub(crate) fn gaps(&mut self, room: usize, side: usize) -> Vec<(f64, f64)> {
         let area = self.filing.layout.rooms[room].area;
         let along_x = side.is_multiple_of(2);
-        let low = if along_x {
-            area.position.x
-        } else {
-            area.position.y
-        };
-        let high = if along_x { area.end().x } else { area.end().y };
+        let (low, high) = area.span(along_x);
         let mut edges = vec![low + 0.1];
         for run in self.of(room) {
             if run.side == side {
@@ -670,18 +655,8 @@ impl RoomWalls {
             if past || but(blocker) {
                 continue;
             }
-            if blocker.shape == BlockerShape::Box {
-                if area.grow(-SLIVER).intersects(blocker.area, false) {
-                    return false;
-                }
-            } else {
-                let nearest = Vec2::new(
-                    area.position.x.max(blocker.centre.x.min(area.end().x)),
-                    area.position.y.max(blocker.centre.y.min(area.end().y)),
-                );
-                if (nearest - blocker.centre).length() < blocker.radius {
-                    return false;
-                }
+            if stands_in(area, blocker) {
+                return false;
             }
         }
         !layout.ramps.iter().any(|ramp| {
@@ -817,6 +792,26 @@ fn spans(area: Rect2, along_x: bool) -> [(f64, f64); 2] {
     } else {
         [z, x]
     }
+}
+
+/// In plan, a hair off its edge not in it.
+pub(crate) fn stands_in(area: Rect2, blocker: &ShipBlocker) -> bool {
+    if blocker.shape == BlockerShape::Box {
+        return area.grow(-SLIVER).intersects(blocker.area, false);
+    }
+    let nearest = blocker.centre.clamp(area.position, area.end());
+    nearest.distance_to(blocker.centre) < blocker.radius
+}
+
+/// Where a floor is asked for under all of `area`.
+pub(crate) fn corners_and_middle(area: Rect2) -> [Vec2; 5] {
+    [
+        area.position,
+        area.end(),
+        area.get_center(),
+        Vec2::new(area.position.x, area.end().y),
+        Vec2::new(area.end().x, area.position.y),
+    ]
 }
 
 pub(crate) fn plan_of(blocker: &ShipBlocker) -> Rect2 {

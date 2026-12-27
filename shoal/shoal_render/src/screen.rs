@@ -320,11 +320,8 @@ impl Kit {
         );
         let pipeline_layout = bind::pipeline_layout(device, "screen pass", &[&layout]);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("screen pass"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            ..Default::default()
+            ..texture::linear("screen pass")
         });
         Kit {
             layout,

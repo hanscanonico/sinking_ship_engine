@@ -2,6 +2,7 @@
 
 use crate::bind;
 use crate::raster::{self, Raster};
+use crate::texture;
 use crate::TextureHandle;
 use bytemuck::Zeroable;
 use glam::{Vec3, Vec4};
@@ -334,11 +335,8 @@ impl SpritesGpu {
         entries.extend(pictures);
         let layout = bind::layout(device, "sprites", &entries);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("sprites"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            ..Default::default()
+            ..texture::linear("sprites")
         });
         let module = crate::shader(device, "sprites", "sprites");
         let pl = bind::pipeline_layout(device, "sprites", &[frame_layout, &layout]);

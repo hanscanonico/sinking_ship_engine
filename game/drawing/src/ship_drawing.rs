@@ -1312,16 +1312,9 @@ fn rim_cuts(layout: &ShipLayout, rim: &ShipBlocker, from: f64, to: f64, along_x:
     let mut first = to;
     let mut last = from;
     for wall in layout.blockers.iter().filter(|wall| bears(rim, wall)) {
-        first = first.min(if along_x {
-            wall.area.position.x
-        } else {
-            wall.area.position.y
-        });
-        last = last.max(if along_x {
-            wall.area.end().x
-        } else {
-            wall.area.end().y
-        });
+        let (start, end) = wall.area.span(along_x);
+        first = first.min(start);
+        last = last.max(end);
     }
 
     let mut cuts = vec![from as f32];

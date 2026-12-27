@@ -2,7 +2,7 @@
 
 use crate::bind;
 use crate::texture::{self, layered};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use bytemuck::{Pod, Zeroable};
 
@@ -194,7 +194,7 @@ impl OceanSim {
 
     /// The spectrum is uploaded only when it is not the one already there.
     pub fn prepare(&self, queue: &wgpu::Queue, spectrum: Arc<Spectrum>, strengths: Strengths) {
-        let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
+        let mut kept = self.kept();
         kept.strengths = Some(strengths);
         if kept
             .spectrum
@@ -216,9 +216,13 @@ impl OceanSim {
         kept.spectrum = Some(spectrum);
     }
 
+    fn kept(&self) -> MutexGuard<'_, Kept> {
+        self.kept.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// Its foam, with the clock it was left by.
     pub fn forget(&self) {
-        self.kept.lock().unwrap_or_else(|e| e.into_inner()).last = None;
+        self.kept().last = None;
     }
 
     /// Nothing before the first `prepare`.
@@ -229,7 +233,7 @@ impl OceanSim {
         time: f32,
         timer: &crate::timing::GpuTimer,
     ) {
-        let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
+        let mut kept = self.kept();
         let Some(s) = kept.strengths else {
             return;
         };

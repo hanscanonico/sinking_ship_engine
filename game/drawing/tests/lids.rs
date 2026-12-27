@@ -90,13 +90,7 @@ fn level_sheets(
 ) -> Vec<[Vec3; 3]> {
     let says = KitSays::of(Some(&EveryPart));
     let furnished = says.furnished(layout);
-    let scope = BodyScope {
-        apart: None,
-        stairs: says.stairs,
-        boats: says.boats,
-        vents: says.vents,
-        furnished: furnished.as_ref(),
-    };
+    let scope = says.scope(None, furnished.as_ref());
     let mut body = Bodywork::of(layout, scope, None, &bodywork::threads).builder();
     let indoor = body.indoor.take();
     let mut sheets = Vec::new();

@@ -33,13 +33,12 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_mesh::{MaterialFactors, SkinnedVertex, Vertex, VertexAttr};
 
 use crate::bake::{
-    BakedMaterial, BakedModel, BakedPart, BakedTexture, TexRole, TextureRef, EXT_ANIMATIONS,
-    EXT_MORPHS, EXT_SKIN,
+    BakedModel, BakedPart, BakedTexture, TexRole, TextureRef, EXT_ANIMATIONS, EXT_MORPHS, EXT_SKIN,
 };
 use crate::bc::TexFormat;
 use crate::figure::{Channel, Clip, FigurePart, MorphTarget, Skeleton, Track, Trs};
 use crate::hash::combine;
-use crate::{AssetError, MaterialLook};
+use crate::{AssetError, MaterialLook, ModelMaterial};
 
 /// 2: materials carry their [`MaterialLook`], figures their chunks; 3: no tangent is nought.
 pub const MODEL_VERSION: u32 = 3;
@@ -252,7 +251,7 @@ pub struct ModelOut<'a> {
     pub sources: &'a [SourceStamp],
     pub bounds: (Vec3, Vec3),
     pub textures: &'a [TextureRef],
-    pub materials: &'a [BakedMaterial],
+    pub materials: &'a [ModelMaterial],
     pub parts: &'a [(BakedPartOut<'a>, &'a [Vertex], &'a [u32])],
     pub extensions: &'a [(u32, &'a [u8])],
 }
@@ -401,7 +400,7 @@ pub fn read_model(blob: Blob) -> Result<(BakedModel, Vec<SourceStamp>), AssetErr
         let skins = (0..r.count()?)
             .map(|_| r.str())
             .collect::<Result<Vec<_>, _>>()?;
-        materials.push(BakedMaterial {
+        materials.push(ModelMaterial {
             name,
             desc: MaterialFactors {
                 base_color,
@@ -870,7 +869,7 @@ mod tests {
                 key: 9,
                 role: TexRole::Normal,
             }],
-            materials: &[BakedMaterial {
+            materials: &[ModelMaterial {
                 name: "Mat".into(),
                 desc: MaterialFactors {
                     alpha_cutoff: 0.5,

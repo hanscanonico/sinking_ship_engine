@@ -185,6 +185,15 @@ impl SettingsMenu {
                 index,
                 hint,
             };
+        let key = |action: &str, asked: &dyn Fn() -> String, word: &dyn Fn(&str) -> String| {
+            let waiting = self.rebinding.as_deref() == Some(action);
+            Control::Key {
+                action: action.to_string(),
+                title: key_title(action),
+                said: if waiting { asked() } else { word(action) },
+                waiting,
+            }
+        };
         let mut controls = match self.page {
             0 => vec![
                 slider(
@@ -285,34 +294,19 @@ impl SettingsMenu {
             2 => ACTIONS
                 .iter()
                 .map(|action| {
-                    let waiting = self.rebinding.as_deref() == Some(*action);
-                    Control::Key {
-                        action: action.to_string(),
-                        title: key_title(action),
-                        said: match (waiting, self.refused) {
-                            (true, true) => t("Replay's key"),
-                            (true, false) => t("Press a key…"),
-                            _ => key_word(action),
+                    key(
+                        action,
+                        &|| match self.refused {
+                            true => t("Replay's key"),
+                            false => t("Press a key…"),
                         },
-                        waiting,
-                    }
+                        key_word,
+                    )
                 })
                 .collect(),
             PAD_PAGE => PAD_ACTIONS
                 .iter()
-                .map(|action| {
-                    let waiting = self.rebinding.as_deref() == Some(*action);
-                    Control::Key {
-                        action: action.to_string(),
-                        title: key_title(action),
-                        said: if waiting {
-                            t("Press a button…")
-                        } else {
-                            pad_word(action)
-                        },
-                        waiting,
-                    }
-                })
+                .map(|action| key(action, &|| t("Press a button…"), pad_word))
                 .collect(),
             _ => {
                 let preset = settings.preset();

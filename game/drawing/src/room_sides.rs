@@ -24,6 +24,17 @@ pub(crate) const STAIR_REACH: f64 = 0.8;
 /// Under it nothing hangs proud of a wall more than a wall fitting does.
 pub const HEADROOM: f64 = 1.85;
 
+/// Her decks level with a floor, where they lie in `near`.
+pub(crate) fn decks_on(layout: &ShipLayout, floor: f64, near: Rect2) -> Vec<Rect2> {
+    let level = |p: &&sim::ship_platform::ShipPlatform| (p.height - floor).abs() < 0.05;
+    layout
+        .platforms
+        .iter()
+        .filter(|p| level(p) && p.area.intersects(near, false))
+        .map(|p| p.area)
+        .collect()
+}
+
 /// In plan, the rails that stand on a floor and the ladders' heads that open in it.
 pub(crate) fn rails_on(layout: &ShipLayout, floor: f64) -> impl Iterator<Item = (Vec2, Vec2)> + '_ {
     let on_it = move |platform: i32| {
@@ -233,12 +244,7 @@ pub fn of(
             }
             let bx = blocker.area;
             let thick = if across_x { bx.size.x } else { bx.size.y };
-            let low = if across_x {
-                bx.position.x
-            } else {
-                bx.position.y
-            };
-            let high = if across_x { bx.end().x } else { bx.end().y };
+            let (low, high) = bx.span(across_x);
             let from = if across_x {
                 bx.position.y
             } else {

@@ -181,11 +181,7 @@ fn clip(opening: &ShipOpening, piece: &ShipStructure, from: f64, to: f64) -> Opt
             .then(|| opening.clone());
     }
 
-    let kept_low = SimMath::max(low, from);
-    let kept_high = SimMath::min(high, to);
-    if kept_high - kept_low <= PieceStructure::SLIVER {
-        return None;
-    }
+    let (kept_low, kept_high) = kept((low, high), (from, to))?;
 
     if kept_low == low && kept_high == high {
         return Some(opening.clone());
@@ -298,6 +294,13 @@ fn torn(piece: &ShipStructure, at: f64) -> Vec<ShipOpening> {
     made
 }
 
+/// What of a span lies on the stretch; None for a sliver or less.
+fn kept((low, high): (f64, f64), (from, to): (f64, f64)) -> Option<(f64, f64)> {
+    let kept_low = SimMath::max(low, from);
+    let kept_high = SimMath::min(high, to);
+    (kept_high - kept_low > PieceStructure::SLIVER).then_some((kept_low, kept_high))
+}
+
 /// Its share bearing on the stretch, spread evenly along it.
 fn cut_mass(item: &MassItem, from: f64, to: f64) -> Option<MassItem> {
     let low = item.along.x;
@@ -306,11 +309,7 @@ fn cut_mass(item: &MassItem, from: f64, to: f64) -> Option<MassItem> {
         return Some(item.clone());
     }
 
-    let kept_low = SimMath::max(low, from);
-    let kept_high = SimMath::min(high, to);
-    if kept_high - kept_low <= PieceStructure::SLIVER {
-        return None;
-    }
+    let (kept_low, kept_high) = kept((low, high), (from, to))?;
 
     let mut made = item.clone();
     made.mass = item.mass * (kept_high - kept_low) / (high - low);

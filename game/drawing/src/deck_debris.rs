@@ -5,9 +5,9 @@ use crate::eye::EYE_HEIGHT;
 use crate::maths::Draws;
 use crate::maths::GRAVITY;
 use crate::mesh_builder::MeshBuilder;
+use crate::room_walls;
 use glam::{EulerRot, Quat};
 use sim::rect2::Rect2;
-use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
 use sim::sim_math::SimMath;
 use sim::sinking::cell_map::CellMap;
@@ -374,13 +374,7 @@ impl DeckDebris {
                     self.range(-half.z, half.z),
                 );
             let speed = self.range(CHUNK_SPEED_LEAST, CHUNK_SPEED_MOST);
-            let yaw = self.next() * 360.0;
-            let axis = glam::Vec3::new(
-                self.range(-1.0, 1.0) as f32,
-                self.range(-0.3, 0.3) as f32,
-                1.0,
-            )
-            .normalize();
+            let (yaw, axis) = self.tumble();
             let spin = self.range(90.0, 360.0) as f32;
             self.chunks[index] = Chunk {
                 at,
@@ -526,13 +520,7 @@ impl DeckDebris {
         let up = (2.0 * gravity * (apex - from.y)).sqrt();
         let flight = (up + (2.0 * gravity * (apex - target.y)).sqrt()) / gravity;
         let across = Vec3::new(target.x - from.x, 0.0, target.z - from.z) / flight;
-        let yaw = self.next() * 360.0;
-        let axis = glam::Vec3::new(
-            self.range(-1.0, 1.0) as f32,
-            self.range(-0.3, 0.3) as f32,
-            1.0,
-        )
-        .normalize();
+        let (yaw, axis) = self.tumble();
         let bit = &mut self.bits[index];
         bit.state = State::Flying;
         bit.at = from;
@@ -744,6 +732,18 @@ impl DeckDebris {
         found
     }
 
+    /// Which way it is turned, in degrees, and what it turns about as it flies.
+    fn tumble(&mut self) -> (f64, glam::Vec3) {
+        let yaw = self.next() * 360.0;
+        let axis = glam::Vec3::new(
+            self.range(-1.0, 1.0) as f32,
+            self.range(-0.3, 0.3) as f32,
+            1.0,
+        )
+        .normalize();
+        (yaw, axis)
+    }
+
     /// Nothing there, no ramp, the deck under all of it (ShipSpace.clear, C#'s private `Clear`).
     fn clear_of(&self, area: Rect2, bottom: f64, top: f64) -> bool {
         for blocker in &self.layout.blockers {
@@ -751,18 +751,8 @@ impl DeckDebris {
                 continue;
             }
 
-            if blocker.shape == BlockerShape::Box {
-                if area.grow(-SLIVER).intersects(blocker.area, false) {
-                    return false;
-                }
-            } else {
-                let nearest = Vec2::new(
-                    SimMath::clamp(blocker.centre.x, area.position.x, area.end().x),
-                    SimMath::clamp(blocker.centre.y, area.position.y, area.end().y),
-                );
-                if (nearest - blocker.centre).length() < blocker.radius {
-                    return false;
-                }
+            if room_walls::stands_in(area, blocker) {
+                return false;
             }
         }
 
@@ -775,14 +765,7 @@ impl DeckDebris {
             return false;
         }
 
-        let corners = [
-            area.position,
-            area.end(),
-            area.get_center(),
-            Vec2::new(area.position.x, area.end().y),
-            Vec2::new(area.end().x, area.position.y),
-        ];
-        corners
+        room_walls::corners_and_middle(area)
             .iter()
             .all(|&corner| (self.deck_under(corner, bottom) - bottom).abs() < 1e-5)
     }

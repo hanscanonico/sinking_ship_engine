@@ -1,7 +1,9 @@
 //! What her body leaves to the kit's models; drawn by both, each would stand twice.
 
+use crate::drawn_apart::DrawnApart;
 use crate::fittings::Kit;
 use crate::mesh_builder::IndoorsFn;
+use crate::ship_drawing::BodyScope;
 use crate::ship_fittings;
 use crate::survey::Survey;
 use sim::ship_layout::ShipLayout;
@@ -91,6 +93,21 @@ impl KitSays {
             gear: draws(BodyPart::Gear),
             decks: draws(BodyPart::Decks),
             machinery: draws(BodyPart::Machinery),
+        }
+    }
+
+    /// What of her, or of a piece of her, her body still draws.
+    pub fn scope<'a>(
+        &self,
+        apart: Option<&'a DrawnApart>,
+        furnished: Option<&'a HashSet<usize>>,
+    ) -> BodyScope<'a> {
+        BodyScope {
+            apart,
+            stairs: self.stairs,
+            boats: self.boats,
+            vents: self.vents,
+            furnished,
         }
     }
 

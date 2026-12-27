@@ -42,6 +42,25 @@ impl Rect2 {
         self.end
     }
 
+    /// From where to where it reaches along x, or along y.
+    pub fn span(&self, along_x: bool) -> (f64, f64) {
+        if along_x {
+            (self.position.x, self.end.x)
+        } else {
+            (self.position.y, self.end.y)
+        }
+    }
+
+    /// Between two opposite corners, whichever they are.
+    pub fn between(a: Vec2, b: Vec2) -> Rect2 {
+        Rect2::from_xywh(
+            SimMath::min(a.x, b.x),
+            SimMath::min(a.y, b.y),
+            (a.x - b.x).abs(),
+            (a.y - b.y).abs(),
+        )
+    }
+
     pub fn get_area(&self) -> f64 {
         SimMath::round_to_single(self.size.x * self.size.y)
     }

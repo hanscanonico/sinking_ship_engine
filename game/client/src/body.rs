@@ -18,13 +18,7 @@ pub fn build(layout: &Arc<ShipLayout>) -> MeshBuilder {
     let says = says();
     drawing::bodywork::Bodywork::of(
         layout,
-        drawing::ship_drawing::BodyScope {
-            apart: None,
-            stairs: says.stairs,
-            boats: says.boats,
-            vents: says.vents,
-            furnished: says.furnished(layout).as_ref(),
-        },
+        says.scope(None, says.furnished(layout).as_ref()),
         None,
         &drawing::bodywork::threads,
     )

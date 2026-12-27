@@ -181,12 +181,7 @@ impl CellMap {
                 } else {
                     ship_point
                 };
-                let inside = if ship.z >= 0.0 {
-                    self.inside_starboard[at]
-                } else {
-                    self.inside_port[at]
-                };
-                if SimMath::abs(ship.z) > inside && !self.in_hull(ship) {
+                if self.pokes_out(at, ship) && !self.in_hull(ship) {
                     continue;
                 }
             }
@@ -195,6 +190,16 @@ impl CellMap {
         }
 
         Self::NONE
+    }
+
+    /// Farther out than its cell is inside her for all its length.
+    fn pokes_out(&self, at: usize, ship: Vec3) -> bool {
+        let inside = if ship.z >= 0.0 {
+            self.inside_starboard[at]
+        } else {
+            self.inside_port[at]
+        };
+        SimMath::abs(ship.z) > inside
     }
 
     /// Down to the sea, for ShipPose.above_water; geometry alone, so a still point finds them once.
@@ -258,12 +263,7 @@ impl CellMap {
                     } else {
                         under
                     };
-                    let inside = if ship.z >= 0.0 {
-                        self.inside_starboard[at]
-                    } else {
-                        self.inside_port[at]
-                    };
-                    if SimMath::abs(ship.z) > inside {
+                    if self.pokes_out(at, ship) {
                         if self.framed {
                             if !self.in_hull(ship) {
                                 continue;

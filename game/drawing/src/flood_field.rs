@@ -146,6 +146,14 @@ struct Mouth {
     stair: bool,
 }
 
+impl Mouth {
+    /// Its columns water can stand in now.
+    fn open(&self, pool: &Pool, deck: &Deck) -> Vec<usize> {
+        let free = |&at: &usize| pool.within(deck, at) && pool.free(at);
+        self.columns.iter().copied().filter(free).collect()
+    }
+}
+
 /// A column with no floor: the cell its water stands in or falls to, and the column it lands on.
 #[derive(Clone, Copy, Debug)]
 struct Hole {
@@ -478,12 +486,7 @@ impl FloodField {
             let flows: f64 = self.mouths.iter().map(flow).sum();
             let want = owed * (spent / FILL).min(1.0);
             for mouth in self.mouths.iter().filter(|mouth| flow(mouth) > 0.0) {
-                let open: Vec<usize> = mouth
-                    .columns
-                    .iter()
-                    .copied()
-                    .filter(|&at| pool.within(deck, at) && pool.free(at))
-                    .collect();
+                let open = mouth.open(pool, deck);
                 let share = want * flow(mouth) / flows / open.len().max(1) as f64;
                 let each = share.min(RISE_MOST * spent);
                 left -= each * open.len() as f64;
@@ -511,12 +514,7 @@ impl FloodField {
             if above <= now.level(mouth.cell) || above <= head {
                 continue;
             }
-            let open: Vec<usize> = mouth
-                .columns
-                .iter()
-                .copied()
-                .filter(|&at| pool.within(deck, at) && pool.free(at))
-                .collect();
+            let open = mouth.open(pool, deck);
             let share = flow * spent / (open.len().max(1) as f64 * GRID * GRID);
             let each = share.clamp(STEPS_WET * spent, STEPS_SOAK * spent);
             pour_in(pool, &open, [0.0; 2], each as f32, [0.0; 2], spent as f32);

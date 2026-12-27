@@ -289,11 +289,7 @@ impl Currents {
             let up = self.upstream[used as usize] as usize;
             let axis = opening.facing() as usize;
 
-            let onward = if up == 0 {
-                self.onward[index]
-            } else {
-                -self.onward[index]
-            };
+            let onward = self.onward_from(index, up);
             let past = (point[axis] - opening.centre[axis]) * onward;
             let mut moved = Vec2::ZERO;
             if cell == self.sides[(index * 2) + up] && (axis == 1 || past < 0.0) {
@@ -363,6 +359,15 @@ impl Currents {
         Vec2::new(most_x, most_y)
     }
 
+    /// Which way along its axis water goes through it from its side `up`.
+    fn onward_from(&self, index: usize, up: usize) -> f64 {
+        if up == 0 {
+            self.onward[index]
+        } else {
+            -self.onward[index]
+        }
+    }
+
     /// m/s of the water thrown out of a side stove in, on a body `height` tall in its way, wet or dry.
     pub fn jet_on(&mut self, pose: &Arc<ShipPose>, feet: Vec3, height: f64) -> Vec2 {
         if pose.flows.is_empty() || self.openings.is_empty() || pose.levels.is_empty() {
@@ -388,11 +393,7 @@ impl Currents {
 
             let opening = &self.openings[index];
             let axis = opening.facing() as usize;
-            let onward = if up == 0 {
-                self.onward[index]
-            } else {
-                -self.onward[index]
-            };
+            let onward = self.onward_from(index, up);
             let out = (feet[axis] - opening.centre[axis]) * onward;
             if out <= 0.0 {
                 continue;

@@ -1,9 +1,9 @@
 //! The open deck at one of her ends, its pieces joined (her generators cut decks round openings).
 
 use crate::axes;
+use crate::room_walls;
 use glam::Vec3;
 use sim::rect2::Rect2;
-use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
 use sim::ship_platform::ShipPlatform;
 use sim::vec2::Vec2;
@@ -112,14 +112,10 @@ impl EndDeck {
 
     /// Wholly on its pieces, with no blocker nor stair on it up to `top` over the deck.
     pub fn bare(&self, layout: &ShipLayout, area: Rect2, top: f64) -> bool {
-        let corners = [
-            area.position,
-            area.end(),
-            area.get_center(),
-            Vec2::new(area.position.x, area.end().y),
-            Vec2::new(area.end().x, area.position.y),
-        ];
-        if !corners.iter().all(|&corner| self.holds(layout, corner)) {
+        if !room_walls::corners_and_middle(area)
+            .iter()
+            .all(|&corner| self.holds(layout, corner))
+        {
             return false;
         }
 
@@ -128,16 +124,7 @@ impl EndDeck {
                 continue;
             }
 
-            if blocker.shape == BlockerShape::Box {
-                if area.grow(-SLIVER).intersects(blocker.area, false) {
-                    return false;
-                }
-            } else if blocker
-                .centre
-                .clamp(area.position, area.end())
-                .distance_to(blocker.centre)
-                < blocker.radius
-            {
+            if room_walls::stands_in(area, blocker) {
                 return false;
             }
         }

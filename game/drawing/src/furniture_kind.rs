@@ -214,6 +214,17 @@ impl FurnitureKind {
         )
     }
 
+    /// Sat round.
+    pub fn is_table(self) -> bool {
+        matches!(
+            self,
+            FurnitureKind::Table
+                | FurnitureKind::CardTable
+                | FurnitureKind::WritingDesk
+                | FurnitureKind::MessTable
+        )
+    }
+
     /// Played sitting: its stool faces it.
     pub fn played(self) -> bool {
         matches!(

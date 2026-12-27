@@ -350,12 +350,7 @@ impl<'a> Stow<'a> {
         let floor = room.floor_height;
         let near = room.area.grow(1.0);
         let sides = room_sides::of(layout, room, index, Some(indoors));
-        let decks = layout
-            .platforms
-            .iter()
-            .filter(|p| (p.height - floor).abs() < 0.05 && p.area.intersects(near, false))
-            .map(|p| p.area)
-            .collect();
+        let decks = room_sides::decks_on(layout, floor, near);
         let solids = layout
             .blockers
             .iter()
@@ -1349,12 +1344,7 @@ fn point(side: &Side, along: f64, off: f64, up: f64) -> GVec3 {
 fn plan(side: &Side, from: f64, to: f64, near: f64, far: f64) -> Rect2 {
     let a = side.plan_at(from, near);
     let b = side.plan_at(to, far);
-    Rect2::from_xywh(
-        a.x.min(b.x),
-        a.y.min(b.y),
-        (a.x - b.x).abs(),
-        (a.y - b.y).abs(),
-    )
+    Rect2::between(a, b)
 }
 
 fn board(

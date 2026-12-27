@@ -219,16 +219,21 @@ impl SeaPlanner {
         }
     }
 
+    /// A sheet's middle and length, each of those along her.
+    fn stretches(&self) -> impl Iterator<Item = (f64, f64)> {
+        let sheets = self.sheets();
+        let length = self.hull.size.x / sheets as f64;
+        let aft = self.hull.position.x;
+        (0..sheets).map(move |index| (aft + length * (index as f64 + 0.5), length))
+    }
+
     fn lurch(&self, heel_deg: f64, tick: i32, cues: &mut Vec<FxCue>) {
         let side = ShipPose::low_side(heel_deg).y;
         if side == 0.0 {
             return;
         }
 
-        let sheets = self.sheets();
-        let length = self.hull.size.x / sheets as f64;
-        for index in 0..sheets {
-            let x = self.hull.position.x + length * (index as f64 + 0.5);
+        for (x, length) in self.stretches() {
             let mut sheet = self.side_sheet(x, length, side, LURCH_RISE, tick);
             sheet.toward = Vec3::new(0.0, 2.0, side).normalized();
             cues.push(sheet);
@@ -240,10 +245,7 @@ impl SeaPlanner {
             return;
         }
 
-        let sheets = self.sheets();
-        let length = self.hull.size.x / sheets as f64;
-        for index in 0..sheets {
-            let x = self.hull.position.x + length * (index as f64 + 0.5);
+        for (x, length) in self.stretches() {
             for way in 0..2 {
                 let side = way as f64 * 2.0 - 1.0;
                 let Some(edge) = self.edge_at(x, side) else {

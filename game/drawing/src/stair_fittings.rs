@@ -481,16 +481,8 @@ impl SideRail {
             axes::point_of(x, ramp.height_at(x, z) + up, z)
         };
         // Kept to the run: past its ends (a newel at its foot stands so) the rail would bend.
-        let (run_from, run_to) = if along_x {
-            (ramp.area.position.x, ramp.area.end().x)
-        } else {
-            (ramp.area.position.y, ramp.area.end().y)
-        };
-        let (from, to) = if along_x {
-            (area.position.x, area.end().x)
-        } else {
-            (area.position.y, area.end().y)
-        };
+        let (run_from, run_to) = ramp.area.span(along_x);
+        let (from, to) = area.span(along_x);
         let (from, to) = (from.max(run_from), to.min(run_to));
         let half = (from + to) * 0.5;
         Some(SideRail {

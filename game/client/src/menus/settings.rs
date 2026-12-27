@@ -1,10 +1,10 @@
 //! The settings: a page's rows, each control and the keys.
 
 use super::parts::{
-    one_line, plate, plate_size, selector, BORDER, CHOICE, FIELD_W, MAIN_H, PAD_X, QUIET_H, SCRIM,
-    SELECTOR_ROOM,
+    one_line, plate, plate_size, scroll_bar, selector, BORDER, CHOICE, FIELD_W, MAIN_H, PAD_X,
+    QUIET_H, SCRIM, SELECTOR_ROOM,
 };
-use crate::ui_look::{UiLook, BOOT, FIELD, FOCUS, GOLD, LIT, PAPER};
+use crate::ui_look::{UiLook, BOOT, FOCUS, GOLD, LIT, PAPER};
 use shell::settings_menu::{Control, Setting, SettingsInput, SettingsMenu};
 use shell::{settings_menu, Language};
 use shoal_ui::{Align, Id, Rect, TextStyle, Ui, VAlign, Vec2};
@@ -417,11 +417,7 @@ fn row_page(
     }
     if scrolls {
         ui.pop_clip();
-        let track = Rect::new(area.right() - 4.0, area.y, 4.0, area.h);
-        ui.rect(track, FIELD, 2.0);
-        let thumb_h = (track.h * area.h / rows_h).max(24.0);
-        let ty = track.y + (track.h - thumb_h) * (scroll.at / most);
-        ui.rect(Rect::new(track.x, ty, track.w, thumb_h), GOLD, 2.0);
+        scroll_bar(ui, area, rows_h, scroll.at);
     }
     // The focus reached by the keys or a pad is brought into view, once: the wheel is free after.
     if let Some(row) = focused.filter(|_| scroll.followed != focus) {

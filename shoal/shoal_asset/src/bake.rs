@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, UNIX_EPOCH};
 
 use glam::{Mat4, Vec3};
-use shoal_mesh::{MaterialFactors, Vertex};
+use shoal_mesh::Vertex;
 
 use crate::bc::{self, Quality, TexFormat};
 use crate::cache::{self, Blob, SourceStamp};
@@ -17,8 +17,7 @@ use crate::figure::Figure;
 use crate::hash::{combine, hash_bytes, par_map, threads};
 use crate::mips::{mip_chain, MipKind};
 use crate::{
-    decode_image, make_orm, read_file, read_materials, read_parts, AssetError, Image, MaterialLook,
-    ModelMaterial,
+    decode_image, make_orm, read_file, read_materials, read_parts, AssetError, Image, ModelMaterial,
 };
 
 pub const EXT_SKIN: u32 = u32::from_le_bytes(*b"SKIN");
@@ -97,18 +96,6 @@ pub struct TextureRef {
 }
 
 #[derive(Clone, Debug)]
-pub struct BakedMaterial {
-    pub name: String,
-    /// The texture handles are filled in at upload.
-    pub desc: MaterialFactors,
-    /// Indices into [`BakedModel::textures`].
-    pub base_color: Option<usize>,
-    pub normal: Option<usize>,
-    pub orm: Option<usize>,
-    pub look: MaterialLook,
-}
-
-#[derive(Clone, Debug)]
 pub struct BakedPart {
     /// The top-level node it hangs under: the name a game places the model by.
     pub root_name: String,
@@ -126,7 +113,7 @@ pub struct BakedModel {
     pub key: u64,
     pub(crate) blob: Blob,
     pub parts: Vec<BakedPart>,
-    pub materials: Vec<BakedMaterial>,
+    pub materials: Vec<ModelMaterial>,
     pub textures: Vec<TextureRef>,
     pub bounds_min: Vec3,
     pub bounds_max: Vec3,
@@ -555,18 +542,7 @@ impl BakedFigure {
     pub fn from_baked(model: &BakedModel) -> Result<Self, AssetError> {
         let (skeleton, clips, parts) = cache::read_figure_chunks(model)?
             .ok_or_else(|| AssetError::Unsupported("no skin: not a figure".into()))?;
-        let materials = model
-            .materials
-            .iter()
-            .map(|m| ModelMaterial {
-                name: m.name.clone(),
-                desc: m.desc,
-                base_color: m.base_color,
-                normal: m.normal,
-                orm: m.orm,
-                look: m.look.clone(),
-            })
-            .collect();
+        let materials = model.materials.clone();
         Ok(Self {
             figure: Figure {
                 skeleton,
@@ -751,7 +727,7 @@ struct Plan {
     key: u64,
     stamps: Vec<SourceStamp>,
     textures: Vec<TextureRef>,
-    materials: Vec<BakedMaterial>,
+    materials: Vec<ModelMaterial>,
     jobs: Vec<TexJob>,
     cache_path: PathBuf,
     up_to_date: bool,
@@ -813,7 +789,7 @@ fn plan(
     let materials = scan
         .materials
         .iter()
-        .map(|m| BakedMaterial {
+        .map(|m| ModelMaterial {
             name: m.name.clone(),
             desc: m.desc,
             base_color: tex(TexRole::BaseColor, [m.base_color, None]),

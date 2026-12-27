@@ -1,5 +1,6 @@
 //! Which of her boxes are a room's furniture, and what each is, from her layout alone.
 
+use crate::deck_furniture::over_a_hatch;
 use crate::furniture_kind::FurnitureKind;
 use crate::public_fittings::{self, Style};
 use crate::room_kind::RoomKind;
@@ -8,7 +9,6 @@ use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
-use sim::sinking::ship_opening::OpeningKind;
 use sim::vec2::Vec2;
 
 /// A box no thicker either way is a wall.
@@ -41,9 +41,6 @@ pub const LONG: f64 = 2.0;
 
 /// A box in a bath this wide or wider is its pool.
 pub(crate) const POOL_WIDTH: f64 = 2.0;
-
-/// How near the deck a box on a hatch opening lies, to be its cover.
-pub(crate) const HATCH_AT: f64 = 0.1;
 
 /// A seat faces a table within SEAT_REACH; a settee within BACK_REACH of a side backs onto it.
 pub(crate) const SEAT_REACH: f64 = 1.6;
@@ -235,25 +232,10 @@ pub(crate) fn wickered(room: &ShipRoom) -> bool {
 }
 
 pub(crate) fn is_hatch_cover(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
-    let Some(structure) = &layout.structure else {
-        return false;
-    };
-    let area = blocker.area.grow(SLIVER);
-    structure.openings.iter().any(|opening| {
-        opening.kind == OpeningKind::Hatch
-            && (opening.centre.y - blocker.bottom).abs() <= HATCH_AT
-            && area.has_point(Vec2::new(opening.centre.x, opening.centre.z))
-    })
-}
-
-fn is_table(kind: FurnitureKind) -> bool {
-    matches!(
-        kind,
-        FurnitureKind::Table
-            | FurnitureKind::CardTable
-            | FurnitureKind::WritingDesk
-            | FurnitureKind::MessTable
-    )
+    layout
+        .structure
+        .as_ref()
+        .is_some_and(|structure| over_a_hatch(structure, blocker))
 }
 
 /// A seat toward its table or basin, else away from the nearest side; a desk out of its roomier.
@@ -262,11 +244,7 @@ fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
     let sides = piece.room.area;
     let middle = area.get_center();
     let along_x = area.size.x >= area.size.y;
-    let across = if along_x {
-        Vec2::new(0.0, 1.0)
-    } else {
-        Vec2::new(1.0, 0.0)
-    };
+    let across = Vec2::axis(!along_x);
     if piece.kind == FurnitureKind::WritingDesk {
         let half = across.dot(area.size).abs() * 0.5;
         let ahead = side_off(sides, middle + across * half, across);
@@ -320,7 +298,7 @@ fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
         let faced = if barbers {
             other.kind == FurnitureKind::WashBasin
         } else {
-            is_table(other.kind) || (piece.kind == FurnitureKind::Chair && other.kind.played())
+            other.kind.is_table() || (piece.kind == FurnitureKind::Chair && other.kind.played())
         };
         if !faced {
             continue;

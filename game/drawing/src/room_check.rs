@@ -1001,20 +1001,10 @@ fn is_seat(kind: FurnitureKind) -> bool {
     )
 }
 
-fn is_table(kind: FurnitureKind) -> bool {
-    matches!(
-        kind,
-        FurnitureKind::Table
-            | FurnitureKind::CardTable
-            | FurnitureKind::MessTable
-            | FurnitureKind::WritingDesk
-    )
-}
-
 /// What may stand before a piece's front: a seat's table, a desk's or a piano's chair.
 fn fine_before(kind: FurnitureKind, other: FurnitureKind) -> bool {
     match kind {
-        FurnitureKind::Settee | FurnitureKind::Armchair => is_table(other) || is_seat(other),
+        FurnitureKind::Settee | FurnitureKind::Armchair => other.is_table() || is_seat(other),
         FurnitureKind::WritingDesk | FurnitureKind::UprightPiano => is_seat(other),
         FurnitureKind::WashBasin => other == FurnitureKind::BarberChair,
         _ => false,

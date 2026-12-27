@@ -459,12 +459,7 @@ impl<'a> Before<'a> {
         let rails = room_sides::rails_on(layout, floor)
             .filter(|&(a, b)| near.intersects(Rect2::from_xywh(a.x, a.y, 0.0, 0.0).expand(b), true))
             .collect();
-        let decks = layout
-            .platforms
-            .iter()
-            .filter(|p| (p.height - floor).abs() < 0.05 && p.area.intersects(near, false))
-            .map(|p| p.area)
-            .collect();
+        let decks = room_sides::decks_on(layout, floor, near);
         let mut openings = Vec::new();
         if let Some(structure) = &layout.structure {
             let across = if face.along_x { 2 } else { 0 };
@@ -625,11 +620,7 @@ pub fn roof(
         free
     };
     let along_x = area.size.x >= area.size.y;
-    let along = if along_x {
-        Vec2::new(1.0, 0.0)
-    } else {
-        Vec2::new(0.0, 1.0)
-    };
+    let along = Vec2::axis(along_x);
     let across = Vec2::new(along.y, along.x);
     let (long, wide) = if along_x {
         (area.size.x, area.size.y)

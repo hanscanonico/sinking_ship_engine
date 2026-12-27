@@ -97,6 +97,16 @@ pub struct Steer {
     pub hold_fire: bool,
 }
 
+impl Steer {
+    /// It moves instead.
+    fn unbrace(&mut self) {
+        if self.buttons == InputFrame::BRACE {
+            self.buttons = 0;
+            self.hold_fire = false;
+        }
+    }
+}
+
 /// Each think: the first urgent intent whose reason holds, else the best scored, with hysteresis.
 pub struct BotBrain {
     pub seat: i32,
@@ -2373,10 +2383,7 @@ impl BotBrain {
             return;
         }
 
-        if steer.buttons == InputFrame::BRACE {
-            steer.buttons = 0;
-            steer.hold_fire = false;
-        }
+        steer.unbrace();
 
         let mut away = BotFooting::away(&dangers);
         if headed {
@@ -2658,10 +2665,7 @@ impl BotBrain {
             return;
         }
 
-        if steer.buttons == InputFrame::BRACE {
-            steer.buttons = 0;
-            steer.hold_fire = false;
-        }
+        steer.unbrace();
 
         steer.move_ = dodge;
     }

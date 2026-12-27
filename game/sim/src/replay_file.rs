@@ -78,11 +78,7 @@ impl ReplayFile {
             match_seed: input_log.match_seed,
             seats: input_log.seats,
             ticks: input_log.last_tick() - input_log.first_tick + 1,
-            winner: -1,
-            ended: false,
-            format: Self::FORMAT,
-            build: String::new(),
-            checkpoints: Vec::new(),
+            ..ReplayFile::default()
         }
     }
 

@@ -62,6 +62,22 @@ pub struct ObstacleBody {
     pub there: bool,
 }
 
+impl ObstacleBody {
+    /// One that would walk there, crawling where it must.
+    pub fn on_foot(ship_point: Vec3, radius: f64, rules: &BrawlRules) -> ObstacleBody {
+        ObstacleBody {
+            ship_point,
+            radius,
+            body_height: rules.body_height,
+            step: rules.step_height,
+            except_prop: Surfaces::NONE,
+            crawl_height: rules.crawl_height,
+            crawl_reach: -1.0,
+            there: false,
+        }
+    }
+}
+
 /// What is ours of how a body meets a top; `FLAT` the reference's.
 #[derive(Clone, Copy, Debug)]
 pub struct Foot {

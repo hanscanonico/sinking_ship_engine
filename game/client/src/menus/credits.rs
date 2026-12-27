@@ -1,10 +1,10 @@
 //! The credits and the logbook, one page that scrolls.
 
-use super::parts::{plate, MAIN_H};
-use crate::ui_look::{UiLook, FIELD, GOLD, PAPER, SAND};
+use super::parts::{listing, scroll_bar, MAIN_H};
+use crate::ui_look::{UiLook, PAPER, SAND};
 use shell::credits::Kind;
 use shell::Language;
-use shoal_ui::{Rect, TextStyle, Ui, VAlign, Vec2};
+use shoal_ui::{Rect, TextStyle, Ui, VAlign};
 
 /// `CreditsMenu.uxml`, under `title`; `scroll` in logical pixels, kept by the caller. True on Back.
 pub fn draw_credits(
@@ -14,22 +14,7 @@ pub fn draw_credits(
     (title, lines): (&str, &[(Kind, String)]),
     scroll: &mut f32,
 ) -> bool {
-    let screen = ui.screen();
-    let size = Vec2::new(820.0, 560.0);
-    let outer = Rect::new(64.0, screen.h - 48.0 - size.y, size.x, size.y);
-    let inner = plate(ui, look, outer);
-    let title_h = 30.0 * 1.4;
-    ui.text(
-        Vec2::new(inner.x, inner.y),
-        &lang.t(title),
-        &look.plate_title(),
-    );
-    let register = Rect::new(
-        inner.x,
-        inner.y + title_h + 12.0,
-        inner.w,
-        inner.h - title_h - 12.0 - 16.0 - MAIN_H,
-    );
+    let (inner, register) = listing(ui, look, &lang.t(title));
 
     let heading = TextStyle::new(look.serif_bold, 22.0, SAND);
     let paragraph = TextStyle::new(look.serif, 16.0, PAPER);
@@ -45,9 +30,8 @@ pub fn draw_credits(
             Kind::Row => (row, 0.0, 3.0, text.clone()),
         };
         let h = ui.measure(&words, &style, Some(text_w)).y;
-        laid.push((style, above, h, words));
+        laid.push((style, above, h, below, words));
         total += above + h + below;
-        let _ = below;
     }
     let nav = ui.input().nav;
     let max_scroll = (total - register.h).max(0.0);
@@ -60,7 +44,7 @@ pub fn draw_credits(
     *scroll = scroll.clamp(0.0, max_scroll);
     ui.clip(register, |ui| {
         let mut y = register.y - *scroll;
-        for ((style, above, h, words), (kind, _)) in laid.iter().zip(lines) {
+        for (style, above, h, below, words) in &laid {
             y += above;
             if y + h >= register.y && y <= register.bottom() {
                 ui.text_in(
@@ -70,17 +54,10 @@ pub fn draw_credits(
                     VAlign::Top,
                 );
             }
-            y += h + if *kind == Kind::Row { 3.0 } else { 6.0 };
+            y += h + below;
         }
     });
-    if max_scroll > 0.0 {
-        let track = Rect::new(register.right() - 4.0, register.y, 4.0, register.h);
-        ui.rect(track, FIELD, 2.0);
-        let share = register.h / total;
-        let thumb_h = (track.h * share).max(24.0);
-        let ty = track.y + (track.h - thumb_h) * (*scroll / max_scroll);
-        ui.rect(Rect::new(track.x, ty, track.w, thumb_h), GOLD, 2.0);
-    }
+    scroll_bar(ui, register, total, *scroll);
     let back = Rect::new(inner.x, inner.bottom() - MAIN_H, inner.w, MAIN_H);
     let pressed = ui
         .button("credits.back", back, &lang.t("Back"), &look.button_main())

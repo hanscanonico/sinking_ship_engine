@@ -65,6 +65,14 @@ impl SimMath {
         }
     }
 
+    /// C#'s `Array.IndexOf`.
+    pub fn index_of(values: &[i32], value: i32) -> i32 {
+        values
+            .iter()
+            .position(|&one| one == value)
+            .map_or(-1, |at| at as i32)
+    }
+
     /// Godot's roundi.
     pub fn round_to_int(value: f64) -> i32 {
         Self::round_half_away(value) as i32

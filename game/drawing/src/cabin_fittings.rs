@@ -709,16 +709,7 @@ impl Cabins<'_> {
         let mut found: Vec<Spot> = Vec::new();
         let area = self.layout.rooms[room].area;
         for wall in self.walls.of(room) {
-            let low = if wall.along_x() {
-                area.position.x
-            } else {
-                area.position.y
-            };
-            let high = if wall.along_x() {
-                area.end().x
-            } else {
-                area.end().y
-            };
+            let (low, high) = area.span(wall.along_x());
             let from = wall.from
                 + if wall.from - low < 0.2 {
                     CORNER
@@ -818,11 +809,7 @@ impl Cabins<'_> {
         let mut found = Vec::new();
         let mut lain: Vec<Rect2> = Vec::new();
         for wall in walls {
-            let (low, high) = if wall.along_x() {
-                (area.position.x, area.end().x)
-            } else {
-                (area.position.y, area.end().y)
-            };
+            let (low, high) = area.span(wall.along_x());
             let clear_of = |end: f64, corner: f64| {
                 if (end - corner).abs() < 0.2 {
                     SNUG
@@ -1115,22 +1102,14 @@ impl Cabins<'_> {
             if !strip.grow(-SLIVER).intersects(area, false) {
                 continue;
             }
-            cuts.push(if wall.along_x() {
-                (area.position.x, area.end().x)
-            } else {
-                (area.position.y, area.end().y)
-            });
+            cuts.push(area.span(wall.along_x()));
         }
         for ramp in &layout.ramps {
             if ramp.area.intersects(strip, false)
                 && ramp.base() < floor + HEADROOM
                 && ramp.start_height.max(ramp.end_height) > floor
             {
-                cuts.push(if wall.along_x() {
-                    (ramp.area.position.x, ramp.area.end().x)
-                } else {
-                    (ramp.area.position.y, ramp.area.end().y)
-                });
+                cuts.push(ramp.area.span(wall.along_x()));
             }
         }
         for pane in glass {

@@ -36,12 +36,7 @@ pub fn picture() -> Vec<[u8; 4]> {
     for y in 0..PICTURE_SIZE {
         for x in 0..PICTURE_SIZE {
             let here = at(x, y);
-            let rise = Vec2::new(
-                at(x + 1, y) - at(x.saturating_sub(1), y),
-                at(x, y + 1) - at(x, y.saturating_sub(1)),
-            );
-            let lean = Vec2::new(-rise.x, rise.y) * 3.0;
-            let lean = lean / (1.0 + lean.length());
+            let lean = leaning(&at, (x, y), 3.0);
             pixels.push(wet(lean, here, smoothstep(0.0, 0.2, here)));
         }
     }
@@ -60,6 +55,20 @@ pub fn drop() -> Vec<[u8; 4]> {
         wet(p, 0.25 * thick, ((1.0 - far) * half * 0.5).clamp(0.0, 1.0))
     };
     (0..DROP_SIZE * DROP_SIZE).map(pixel).collect()
+}
+
+/// Which way a picture's height falls at a pixel, `steep` times over; under 1 long.
+pub(crate) fn leaning(
+    at: &dyn Fn(usize, usize) -> f32,
+    (x, y): (usize, usize),
+    steep: f32,
+) -> Vec2 {
+    let rise = Vec2::new(
+        at(x + 1, y) - at(x.saturating_sub(1), y),
+        at(x, y + 1) - at(x, y.saturating_sub(1)),
+    );
+    let lean = Vec2::new(-rise.x, rise.y) * steep;
+    lean / (1.0 + lean.length())
 }
 
 pub(crate) fn wet(lean: Vec2, thick: f32, cover: f32) -> [u8; 4] {

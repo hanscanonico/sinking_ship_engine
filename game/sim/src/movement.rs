@@ -1217,11 +1217,7 @@ impl Movement {
             return 0.0;
         }
 
-        let normal = if distance > 0.0 {
-            offset / distance
-        } else {
-            Vec2::RIGHT
-        };
+        let normal = offset.way(distance);
         let mut each = (reach - distance) * 0.5;
         if self.rules.foot_round > 0.0 {
             // Ours: what their speeds closed parts at once, the rest of an overlap a step a tick.

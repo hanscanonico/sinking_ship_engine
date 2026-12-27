@@ -200,14 +200,6 @@ fn needed(data_root: Option<&str>) -> &str {
     })
 }
 
-/// C#'s `Array.IndexOf`.
-fn index_of(values: &[i32], value: i32) -> i32 {
-    values
-        .iter()
-        .position(|&one| one == value)
-        .map_or(-1, |at| at as i32)
-}
-
 impl SinkSchedule {
     /// Phase marks (est.); listing against trimmed, whichever lean is more of its own mark.
     pub const CAPSIZING_DEG: f64 = 30.0;
@@ -1086,10 +1078,10 @@ impl SinkSchedule {
             at = timeline.parents[at as usize];
         }
 
-        let mut first = index_of(&timeline.parents, at);
+        let mut first = SimMath::index_of(&timeline.parents, at);
         while first != -1 && timeline.born[first as usize] < seconds {
             at = first;
-            first = index_of(&timeline.parents, at);
+            first = SimMath::index_of(&timeline.parents, at);
         }
 
         at

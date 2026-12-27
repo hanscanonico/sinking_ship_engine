@@ -1,9 +1,7 @@
 //! The Online screen: a quick game, a room made or joined.
 
-use super::parts::{
-    choice, plate, plate_size, text_field, Typed, BORDER, CHOICE, FIELD_W, MAIN_H, PAD_X, QUIET_H,
-};
-use super::wordmark::under_the_mark;
+use super::parts::{choice, text_field, Typed, BORDER, CHOICE, FIELD_W, MAIN_H, PAD_X, QUIET_H};
+use super::wordmark::plate_under_the_mark;
 use crate::ui_look::{UiLook, AMBER, FIELD_BORDER, FOCUS, GOLD, PAPER, WORKING};
 use shell::online_menu::{CodeEdit, OnlineInput, OnlineMenu};
 use shell::Language;
@@ -108,10 +106,7 @@ pub fn draw_online(
         + if status_h > 0.0 { 10.0 + status_h } else { 0.0 }
         + 16.0
         + QUIET_H;
-    let size = plate_size(Vec2::new(inner_w, inner_h));
-    let top = under_the_mark(ui, look, lang, size.y);
-    let outer = Rect::new(64.0, top, size.x, size.y);
-    let inner = plate(ui, look, outer);
+    let inner = plate_under_the_mark(ui, look, lang, Vec2::new(inner_w, inner_h));
     ui.text(
         Vec2::new(inner.x, inner.y),
         &lang.t("Play online"),

@@ -644,12 +644,7 @@ impl Laid<'_> {
 fn footprint(at: Vec2, out: Vec2, wide: f64, deep: f64) -> Rect2 {
     let along = Vec2::new(-out.y, out.x) * (wide * 0.5);
     let (a, b) = (at - along, at + along + out * deep);
-    Rect2::from_xywh(
-        a.x.min(b.x),
-        a.y.min(b.y),
-        (a.x - b.x).abs(),
-        (a.y - b.y).abs(),
-    )
+    Rect2::between(a, b)
 }
 
 fn roll(at: Vec2, height: f64, salt: u64) -> u32 {

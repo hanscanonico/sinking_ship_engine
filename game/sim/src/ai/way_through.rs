@@ -240,19 +240,8 @@ impl WayThrough {
                     None
                 } else {
                     point = point.with_y(deck.height_at(surface, point));
-                    let mut held = deck.obstacle_contacts(
-                        &ObstacleBody {
-                            ship_point: point,
-                            radius,
-                            body_height: rules.body_height,
-                            step: rules.step_height,
-                            except_prop: Surfaces::NONE,
-                            crawl_height: rules.crawl_height,
-                            crawl_reach: -1.0,
-                            there: false,
-                        },
-                        None,
-                    );
+                    let mut held =
+                        deck.obstacle_contacts(&ObstacleBody::on_foot(point, radius, rules), None);
                     if rails {
                         held.extend(deck.rail_contacts(
                             &RailBody {

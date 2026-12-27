@@ -3,7 +3,7 @@
 use super::plan::SinkingPlan;
 use drawing::bodywork::{Bodywork, Spread};
 use drawing::deck_wreck::DeckWreck;
-use drawing::ship_drawing::{self, BodyFrame, BodyScope};
+use drawing::ship_drawing::{self, BodyFrame};
 use drawing::{axes, funnel_dressing, MeshBuilder, ShipPaint};
 use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
@@ -57,13 +57,7 @@ impl Bodies {
             .map(|(piece, layout)| {
                 let work = Bodywork::of(
                     layout,
-                    BodyScope {
-                        apart: Some(&plan.apart[piece]),
-                        stairs: says.stairs,
-                        boats: says.boats,
-                        vents: says.vents,
-                        furnished: says.furnished(layout).as_ref(),
-                    },
+                    says.scope(Some(&plan.apart[piece]), says.furnished(layout).as_ref()),
                     None,
                     spread,
                 );

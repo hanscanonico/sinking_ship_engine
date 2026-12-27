@@ -53,11 +53,8 @@ impl ShadowGpu {
             })
             .collect();
         let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("shadow"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
             compare: Some(wgpu::CompareFunction::LessEqual),
-            ..Default::default()
+            ..texture::linear("shadow")
         });
         let bind_groups = make_bind_groups(device, layout, &shadow_uniforms, instances);
         ShadowGpu {
