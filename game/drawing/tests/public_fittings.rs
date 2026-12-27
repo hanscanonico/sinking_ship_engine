@@ -19,7 +19,7 @@ fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
     // As `dress` gives them (C3's LampPlaces.All).
     let lamps = public::hung(layout);
-    public::placements(&Survey::new(layout), sorting, Some(&lamps), None, None)
+    public::placements(&Survey::new(layout), sorting, Some(&lamps), None)
 }
 
 /// Parts counted in the rooms whose names hold `word`.

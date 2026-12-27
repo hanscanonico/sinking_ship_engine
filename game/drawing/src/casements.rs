@@ -360,15 +360,11 @@ impl Hung {
             let corner = face - across * half;
             let area = sim::rect2::Rect2::new(corner, Vec2::ZERO)
                 .expand(face + across * half + normal * DEEP);
-            !fittings
-                .leaves()
-                .iter()
-                .zip(fittings.leaves_at())
-                .any(|(leaf, &sill)| {
-                    each.centre.y > sill
-                        && each.centre.y < sill + crate::door_fittings::TALLEST
-                        && leaf.intersects(area, false)
-                })
+            !fittings.leaves().iter().any(|leaf| {
+                each.centre.y > leaf.sill
+                    && each.centre.y < leaf.sill + crate::door_fittings::TALLEST
+                    && leaf.lies.intersects(area, false)
+            })
         });
         Hung {
             casements,

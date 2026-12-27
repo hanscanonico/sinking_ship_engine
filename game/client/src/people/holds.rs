@@ -65,11 +65,11 @@ pub(super) fn climbed_over(
     Some(bulwark.unwrap_or(0.0) as f32)
 }
 
-/// Each seat's lifebuoy held, where `place_rings` draws it; `local`: whose eyes, and ahead.
+/// Each seat's lifebuoy held, where `place_rings` draws it; `local`: whose eye, where, and ahead.
 pub(super) fn carried(
     between: Between,
     surfaces: &Surfaces,
-    local: Option<(usize, Vec3)>,
+    local: Option<(usize, (Vec3, Vec3))>,
     borne: &[f32],
 ) -> Vec<(usize, HeldRing)> {
     let Between { then, now, alpha } = between;
@@ -81,10 +81,10 @@ pub(super) fn carried(
     if !(props.iter()).any(|prop| field(prop, "state").as_i32() == held) {
         return Vec::new();
     }
-    let local = local.map(|(seat, ahead)| {
-        let (_, turn) = view::place(then, now, now.seats[seat].piece, alpha);
-        let ahead = turn.inverse() * ahead.as_dvec3();
-        (seat as i32, ahead.z.atan2(ahead.x))
+    let borne_up = |seat: usize| Vec3::Y * borne.get(seat).copied().unwrap_or(0.0);
+    let own = local.and_then(|(seat, (eye, ahead))| {
+        let (at, turn) = view::place(then, now, now.seats.get(seat)?.piece, alpha);
+        drawing::loose_view::Own::of(seat, view::matrix(at, turn), eye - borne_up(seat), ahead)
     });
     let rings = drawing::loose_view::rings(
         surfaces.layout(),
@@ -92,14 +92,13 @@ pub(super) fn carried(
         &then.snapshot,
         &now.snapshot,
         alpha,
-        local,
+        own,
     );
     let held = rings.into_iter().flatten().filter_map(|ring| {
         let seat = ring.holder.filter(|&seat| seat < now.seats.len())?;
         let (at, turn) = view::place(then, now, now.seats[seat].piece, alpha);
-        let up = Vec3::Y * borne.get(seat).copied().unwrap_or(0.0);
         let held = HeldRing {
-            middle: (at + (turn * view::dvec(ring.middle))).as_vec3() + up,
+            middle: (at + (turn * view::dvec(ring.middle))).as_vec3() + borne_up(seat),
             up: turn.as_quat() * (ring.turn() * Vec3::Y),
             facing: (turn * view::dvec(ring.facing)).as_vec3(),
         };

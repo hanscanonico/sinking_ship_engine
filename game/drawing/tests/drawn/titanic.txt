@@ -4,15 +4,15 @@ livery names "TITANIC" "TITANIC" "LIVERPOOL" in 860,660,240
 livery bow -
 livery stern -
 livery port_of -
-livery laid 0 bands 16 port rows a4bb8996849f9b50
+livery laid 0 bands 17 port rows 59091e87fc1ba6ba
 rooms 2301 Bath 158 Berths 87 Boiler 6 Cabin 931 Dining 21 Engine 7 FirstCorridor 19 Helm 1 Hold 152 Passage 498 Public 82 Saloon 28 Service 256 Shaft 6 Squash 1 Staircase 16 Steerage 1 Steering 5 Tank 26
 rooms linings 5b67c221c8d82996
 lamps 2832 52ce691f7232d018
 deck lights 34 9440e300f64a1355
 furniture Armchair 311 AshHoist 3 BakeOven 5 BarCounter 5 BarberChair 4 Bathtub 145 Bench 13 Berth 1246 Bunk 230 ButcherBlock 2 CardTable 23 Chair 62 CoatRack 8 Counter 115 DryingHorse 14 Dynamo 2 Fireplace 5 GrandPiano 1 GymCycle 2 GymHorse 2 GymRower 2 Hamper 8 KnifeCleaner 2 LinenShelves 28 MessTable 102 Palm 23 PhotoBench 1 PrintingPress 1 Pump 4 Range 15 Safe 3 Settee 145 Sink 38 StoreRack 105 Table 98 Tank 7 TypeCabinet 1 UprightPiano 5 Wardrobe 17 WashBasin 222 WaterCloset 205 WorkBench 9 WritingDesk 72 67f0ddf6b7c05498
 fittings BoatFittings placements 384 quads 0 signs 0 panes 0 84af5ef0f5b64af7
-fittings CabinFittings placements 4168 quads 0 signs 0 panes 0 b1dbc2b89820fee2
-fittings CorridorFittings placements 6009 quads 0 signs 0 panes 0 c4bd0a0a29c18494
+fittings CabinFittings placements 4099 quads 0 signs 0 panes 0 44bc954bed41cc0d
+fittings CorridorFittings placements 5943 quads 0 signs 0 panes 0 747dc05cc6e39615
 fittings DeckFittings placements 188 quads 0 signs 0 panes 0 99417cf2436721d1
 fittings DeckLife placements 68 quads 0 signs 0 panes 0 91164b572af513f8
 fittings DoorFittings placements 31456 quads 0 signs 0 panes 0 4990344fa068c16d
@@ -26,14 +26,14 @@ fittings HouseDressing placements 835 quads 26 signs 0 panes 0 e55c93dcd19bf80b
 fittings HullGear placements 35 quads 0 signs 0 panes 0 621c3289074d84e0
 fittings LiftFittings placements 33 quads 0 signs 0 panes 0 597b7876e0787da5
 fittings LowerFittings placements 39 quads 0 signs 0 panes 0 63543c77e1a543b4
-fittings MachineryFittings placements 772 quads 0 signs 0 panes 0 b16bf3b86d952368
+fittings MachineryFittings placements 772 quads 0 signs 0 panes 0 382c6b36f981f4f6
 fittings MastFittings placements 1 quads 0 signs 0 panes 0 9ad1645d4645fe76
 fittings MooringFittings placements 26 quads 0 signs 0 panes 0 b1ba27d4b8a20ab5
 fittings PortFittings placements 3099 quads 0 signs 0 panes 0 5a5f4ed1f8b43da3
 fittings PublicFittings placements 1199 quads 0 signs 0 panes 0 a1dbe06edf4c392a
 fittings RigFittings placements 484 quads 0 signs 0 panes 0 4648927bc0146543
-fittings RoomDressing placements 1115 quads 0 signs 0 panes 0 e331f579665ab996
-fittings ServiceFittings placements 981 quads 0 signs 0 panes 0 8997e6c86b286865
+fittings RoomDressing placements 1111 quads 0 signs 0 panes 0 846a5b81d245b95f
+fittings ServiceFittings placements 971 quads 0 signs 0 panes 0 2ef0c8bab3ec5431
 fittings SillFittings placements 20 quads 0 signs 0 panes 0 fa9c731b27addfcd
 fittings StairFittings placements 5402 quads 0 signs 0 panes 0 84abea52e3fde3c8
 fittings SteamLines placements 463 quads 0 signs 0 panes 0 6d7f2d510876dea2

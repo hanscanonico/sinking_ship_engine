@@ -436,8 +436,7 @@ pub fn dress(fittings: &mut Fittings) {
     let leaves: Vec<(Rect2, f64)> = fittings
         .leaves()
         .iter()
-        .copied()
-        .zip(fittings.leaves_at().iter().copied())
+        .map(|leaf| (leaf.lies, leaf.sill))
         .collect();
     let survey = std::sync::Arc::clone(fittings.survey());
     let props = fittings.layout().props.clone();

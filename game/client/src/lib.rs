@@ -64,6 +64,7 @@ mod sashes;
 #[cfg(feature = "dev")]
 mod shot;
 pub mod sinking;
+mod skirt_cloth;
 mod splash;
 pub mod spray;
 mod straps;
@@ -73,7 +74,11 @@ pub mod ui_art;
 pub mod ui_look;
 pub mod veil;
 mod view;
+mod waistcoat;
 mod wet_eye;
+mod worn_over;
+#[cfg(any(test, feature = "dev"))]
+mod worst_poses;
 
 pub use audio::Recorded;
 pub use intro::heard::film_heard;

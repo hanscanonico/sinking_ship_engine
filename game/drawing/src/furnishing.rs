@@ -1176,7 +1176,7 @@ fn standing_but(fitters: &[Fitter], cell: usize) -> Vec<Rect2> {
 
 /// Before each set of wall bars hung in her, a body's lane all round: no piece stands there.
 fn wall_bars(survey: &Survey, layout: &ShipLayout, body: Body) -> Vec<(Rect2, f64)> {
-    service_fittings::placements(survey, None, None, None, None)
+    service_fittings::placements(survey, None, None, None)
         .into_iter()
         .filter(|placed| placed.part == service_fittings::WALL_BARS)
         .map(|placed| {
@@ -1220,7 +1220,10 @@ fn cut_short(fitters: &mut [Fitter], walls: &mut RoomWalls, spec: Spec) {
 pub(crate) fn door_leaves(layout: &Arc<ShipLayout>) -> Vec<(Rect2, f64)> {
     let fittings = Fittings::new(&EveryPart, layout, ship_drawing::indoors(layout));
     door_fittings::lay_unleant(&fittings).map_or_else(Vec::new, |laid| {
-        laid.leaves.into_iter().zip(laid.leaves_at).collect()
+        laid.leaves
+            .iter()
+            .map(|leaf| (leaf.lies, leaf.sill))
+            .collect()
     })
 }
 

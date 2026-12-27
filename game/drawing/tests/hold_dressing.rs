@@ -341,7 +341,7 @@ fn a_provision_store_is_stowed_under_its_shelves() {
     let stowed = pieces(&layout);
     let inside = indoors(&layout);
     let shelves: Vec<_> =
-        drawing::room_dressing::placements(&Survey::new(&layout), Some(&*inside), None, None)
+        drawing::room_dressing::placements(&Survey::new(&layout), Some(&*inside), None)
             .into_iter()
             .filter(|placed| placed.part == drawing::room_dressing::WALL_SHELF)
             .collect();

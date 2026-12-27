@@ -19,7 +19,9 @@ fn vs(@builtin(vertex_index) vi: u32) -> SkyOut {
 @fragment
 fn fs(i: SkyOut) -> @location(0) vec4<f32> {
     let far = g.inv_view_proj * vec4<f32>(i.ndc, 1e-6, 1.0);
-    let dir = normalize(far.xyz / far.w - g.camera_pos.xyz);
+    var dir = normalize(far.xyz / far.w - g.camera_pos.xyz);
+    // With its near plane laid on a glass (mirror.rs) that depth lies behind the eye.
+    if ((g.view * vec4<f32>(dir, 0.0)).z > 0.0) { dir = -dir; }
     var col = sky_radiance(dir);
     // A film's lens may be long: its stars are as fine as its own pixels.
     let finest = max(length(dpdx(dir)), length(dpdy(dir)));

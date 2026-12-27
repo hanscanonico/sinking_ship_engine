@@ -2,7 +2,7 @@ livery scheme hull - bottom - house - funnel 120,120,120 funnel_top 120,120,120 
 livery lines sheer - boot - upper -
 livery names "GY 207" "NORTHERN GEM" "GRIMSBY" in 920,910,860
 livery bow "GY 207" at 13300 foot 2310 high 280
-livery stern -
+livery stern "NORTHERN GEM" at 1000000 foot 325 high 200
 livery port_of -
 livery laid 0 bands 1 port rows 157522a4e880645f
 rooms 11 Engine 1 Helm 1 Hold 2 Saloon 1 Service 1 Steering 1 Tank 4
@@ -17,7 +17,7 @@ fittings FurnitureFittings placements 11 quads 0 signs 0 panes 0 adb63b31c32ea7a
 fittings HoldDressing placements 69 quads 0 signs 0 panes 0 e2c8ccb67f453e04
 fittings HoldFittings placements 65 quads 0 signs 0 panes 0 dca469d70feab678
 fittings HouseDressing placements 5 quads 0 signs 0 panes 0 f650d3d1ff51935e
-fittings HullGear placements 3 quads 0 signs 0 panes 0 b5fe9c6ff7473f19
+fittings HullGear placements 3 quads 0 signs 0 panes 0 f2d3042298b5e44c
 fittings LowerFittings placements 1 quads 0 signs 0 panes 0 75e49775acbfd3e8
 fittings MachineryFittings placements 14 quads 0 signs 0 panes 0 7cb7f29b207393b2
 fittings MastFittings placements 4 quads 0 signs 0 panes 0 0681131b0d1609c9
@@ -25,7 +25,7 @@ fittings MooringFittings placements 12 quads 0 signs 0 panes 0 bcc373e86c59cccb
 fittings PortFittings placements 57 quads 0 signs 0 panes 0 7ba7b5acca6ba1c2
 fittings RigFittings placements 15 quads 0 signs 0 panes 0 4a0915126a177dc2
 fittings ServiceFittings placements 48 quads 0 signs 0 panes 0 7d23d6375ddf7a89
-fittings StairFittings placements 340 quads 0 signs 0 panes 0 e495814d07eca1ec
+fittings StairFittings placements 340 quads 0 signs 0 panes 0 a0048d0a55779f54
 fittings lit panes of cell 0006/PortFittings placements 4 quads 0 signs 0 panes 0 9185750d1c85f716
 fittings lit panes of cell 0007/PortFittings placements 14 quads 0 signs 0 panes 0 8fda6c1ab52a314d
 fittings lit panes of cell 0008/PortFittings placements 10 quads 0 signs 0 panes 0 75a6b54f4adfb749

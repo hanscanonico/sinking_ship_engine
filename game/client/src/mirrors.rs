@@ -27,10 +27,18 @@ const BEYOND: f32 = 10.0;
 const ACROSS_STEP: f32 = 0.5;
 /// Metres and a cosine: glass this near one plane and turned as it hangs on one wall.
 const ONE_PLANE: (f32, f32) = (0.02, 0.999);
+/// The same for panes, whose picture stands no nearer the eye for a hull that curves.
+const ONE_SIDE: (f32, f32) = (0.2, 0.98);
+/// Metres past a pane its picture reaches: over her decks, rigging and boats to the sea alone.
+const OUTSIDE: f32 = 150.0;
+/// Metres past a pane its picture starts: her wall, its outer glass and a door open on it left out.
+const PAST_WALL: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug)]
 struct Hung {
     glass: Glass,
+    /// A window's pane, not a mirror: the eye sees through it.
+    pane: bool,
     /// Its room's space (`spaces`).
     space: usize,
     /// The first glass of its space on its plane: their picture is one.
@@ -90,9 +98,8 @@ fn spaces(layout: &ShipLayout) -> Vec<usize> {
     space
 }
 
-fn one_plane(a: &Glass, b: &Glass) -> bool {
-    a.facing.dot(b.facing) >= ONE_PLANE.1
-        && (b.middle - a.middle).dot(a.facing).abs() <= ONE_PLANE.0
+fn one_plane(a: &Glass, b: &Glass, (off, turned): (f32, f32)) -> bool {
+    a.facing.dot(b.facing) >= turned && (b.middle - a.middle).dot(a.facing).abs() <= off
 }
 
 /// How much of the eye's sight it fills; 0 behind it, out of reach or out of the picture.
@@ -111,17 +118,21 @@ fn fills(glass: &Glass, eye: Vec3, forward: Vec3, fov_y: f32) -> f32 {
 }
 
 impl Mirrors {
-    pub fn new(layout: &Arc<ShipLayout>, glass: &[Glass]) -> Mirrors {
+    /// `panes` are her windows', which the day shows in (ADR 0564).
+    pub fn new(layout: &Arc<ShipLayout>, glass: &[Glass], panes: &[Glass]) -> Mirrors {
         let rooms = RoomIndex::new(Arc::clone(layout));
         let spaces = spaces(layout);
-        let mut hung: Vec<Hung> = Vec::with_capacity(glass.len());
-        for g in glass {
+        let mut hung: Vec<Hung> = Vec::with_capacity(glass.len() + panes.len());
+        let glass = glass.iter().map(|g| (g, false));
+        for (g, pane) in glass.chain(panes.iter().map(|g| (g, true))) {
             let room = rooms.room_around(sim_point(g.middle + g.facing * BEFORE), STEP);
             if room < 0 {
                 continue;
             }
             let space = spaces[room as usize];
-            let same = |h: &Hung| h.space == space && one_plane(&h.glass, g);
+            let near = if pane { ONE_SIDE } else { ONE_PLANE };
+            let same =
+                |h: &Hung| h.space == space && h.pane == pane && one_plane(&h.glass, g, near);
             let plane = hung.iter().position(same).unwrap_or(hung.len());
             // A hall is several rooms of one name: the way the glass faces, as far as the name goes.
             let name = &layout.rooms[room as usize].name;
@@ -133,13 +144,14 @@ impl Mirrors {
             let across = steps.take_while(|&far| named(far)).last().unwrap_or(0.0) + ACROSS_STEP;
             hung.push(Hung {
                 glass: *g,
+                pane,
                 space,
                 plane,
                 across,
             });
         }
         let mut mirrored: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-        for h in &hung {
+        for h in hung.iter().filter(|h| !h.pane) {
             mirrored.entry(h.space).or_default();
         }
         for (room, space) in spaces.iter().enumerate() {
@@ -156,8 +168,10 @@ impl Mirrors {
         }
     }
 
-    pub fn count(&self) -> usize {
-        self.hung.len()
+    /// Mirrors, and windows' panes.
+    pub fn counts(&self) -> (usize, usize) {
+        let panes = self.hung.iter().filter(|h| h.pane).count();
+        (self.hung.len() - panes, panes)
     }
 
     /// The piece of her the eye is on, the eye in its space, and the space it stands in.
@@ -222,13 +236,19 @@ impl Mirrors {
         self.first = order.first().map(|o| o.0);
         (order.iter().take(MIRRORS))
             .map(|&(plane, _)| {
-                let glass = self.hung[plane].glass;
+                let Hung {
+                    glass,
+                    pane,
+                    across,
+                    ..
+                } = self.hung[plane];
                 Mirror {
                     id: plane as u64,
                     point: on.transform_point3(glass.middle),
                     normal: on.transform_vector3(glass.facing).normalize_or_zero(),
                     glass: planes.remove(&plane).map(|p| p.1).unwrap_or_default(),
-                    reach: self.hung[plane].across + BEYOND,
+                    reach: if pane { OUTSIDE } else { across + BEYOND },
+                    through: pane.then_some(PAST_WALL),
                 }
             })
             .collect()
@@ -268,9 +288,39 @@ mod tests {
     #[test]
     fn glass_on_one_wall_is_one_plane() {
         let a = glass(0.0, -3.0, Vec3::Z);
-        assert!(one_plane(&a, &glass(4.0, -3.0, Vec3::Z)));
-        assert!(!one_plane(&a, &glass(4.0, -3.5, Vec3::Z)), "a wall further");
-        assert!(!one_plane(&a, &glass(0.0, -3.0, Vec3::X)), "turned");
+        let one = |b: &Glass, near| one_plane(&a, b, near);
+        assert!(one(&glass(4.0, -3.0, Vec3::Z), ONE_PLANE));
+        for near in [ONE_PLANE, ONE_SIDE] {
+            assert!(!one(&glass(4.0, -3.5, Vec3::Z), near), "a wall further");
+            assert!(!one(&glass(0.0, -3.0, Vec3::X), near), "turned");
+        }
+        let curved = glass(2.0, -3.1, Vec3::new(0.1, 0.0, 1.0).normalize());
+        assert!(!one(&curved, ONE_PLANE) && one(&curved, ONE_SIDE));
+    }
+
+    #[test]
+    fn her_windows_show_what_lies_past_them_to_an_eye_in_their_room() {
+        for ship in ["barque", "steamer", "freighter"] {
+            let config = bots::config(ship, 1, 4);
+            let kit = crate::kit::tests::kit();
+            let turn = drawing::ship_fittings::in_turn;
+            let gathered = crate::fitted::gather_ship(&config.ship, kit, None, turn);
+            let mut mirrors = Mirrors::new(&config.ship, &gathered.glass, &gathered.daylit);
+            let (hung, panes) = mirrors.counts();
+            assert!(panes > 0, "{ship}");
+            assert!(panes * 10 >= gathered.daylit.len() * 9, "{ship}: in rooms");
+            assert_eq!(hung + panes, mirrors.hung.len());
+            let all: Vec<Hung> = mirrors.hung.iter().filter(|h| h.pane).copied().collect();
+            for h in all {
+                let at = h.glass.middle;
+                let camera = Camera::look_at(at + h.glass.facing * 0.8, at);
+                let shown = mirrors.shown(Mat4::IDENTITY, |_| Mat4::IDENTITY, &camera);
+                let own = shown.iter().find(|m| m.id == h.plane as u64);
+                let own = own.unwrap_or_else(|| panic!("{ship}: the pane at {at}"));
+                assert!(own.through.is_some() && own.normal.dot(h.glass.facing) >= ONE_SIDE.1);
+                mirrors.first = None;
+            }
+        }
     }
 
     #[test]
@@ -285,8 +335,11 @@ mod tests {
             crate::fitted::spread_on(&pool),
         );
         assert!(gathered.glass.len() > 20, "{}", gathered.glass.len());
-        let mut mirrors = Mirrors::new(&config.ship, &gathered.glass);
-        assert!(mirrors.count() * 10 >= gathered.glass.len() * 9, "in rooms");
+        let mut mirrors = Mirrors::new(&config.ship, &gathered.glass, &[]);
+        assert!(
+            mirrors.counts().0 * 10 >= gathered.glass.len() * 9,
+            "in rooms"
+        );
         let glass = mirrors.hung[0].glass;
         let eye = glass.middle + glass.facing * 1.5;
         let camera = Camera::look_at(eye, glass.middle);

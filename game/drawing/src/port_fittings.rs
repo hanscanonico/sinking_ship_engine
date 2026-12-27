@@ -537,15 +537,10 @@ fn hall_window(
 
 /// Where a door's leaf lies open against the wall, or within `reach` of it.
 fn behind(fittings: &Fittings, point: Vec3, reach: f64) -> bool {
-    let leaves = fittings.leaves();
-    let at = fittings.leaves_at();
-    (0..leaves.len()).any(|index| {
-        let sill = at[index];
-        point.y > sill
-            && point.y < sill + crate::door_fittings::TALLEST
-            && leaves[index]
-                .grow(reach)
-                .has_point(Vec2::new(point.x, point.z))
+    fittings.leaves().iter().any(|leaf| {
+        point.y > leaf.sill
+            && point.y < leaf.sill + crate::door_fittings::TALLEST
+            && (leaf.lies.grow(reach)).has_point(Vec2::new(point.x, point.z))
     })
 }
 

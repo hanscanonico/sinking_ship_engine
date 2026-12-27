@@ -20,6 +20,11 @@ pub(crate) const SCALE_DRAFT: f64 = 2.0;
 
 /// These and the sizes below are at the steamer's scale (`SternGear::scale` 1).
 pub(crate) const RUDDER_CHORD: f64 = 1.1;
+/// Shares of it: how far its after edge may stand past her stern, and its least where cramped.
+pub(crate) const RUDDER_PAST: f64 = 0.1;
+pub(crate) const RUDDER_LEAST: f64 = 0.5;
+/// From her boss's cone to a cramped rudder's fore edge, at the screw's scale.
+pub(crate) const SCREW_CLEAR: f64 = 0.15;
 pub(crate) const RUDDER_GAP: f64 = 0.75;
 pub(crate) const RUDDER_THICKNESS: f64 = 0.12;
 pub(crate) const COUNTER_LIFT: f64 = 0.15;
@@ -135,7 +140,8 @@ impl SternGear {
             boot: waterline + crate::hull_drawing::BOOT_ABOVE,
         };
         let stern = gear.bottoms[0].x;
-        let chord = RUDDER_CHORD * scale;
+        let mut chord = RUDDER_CHORD * scale;
+        let past = RUDDER_PAST * chord;
         let gap = RUDDER_GAP * scale * 0.3;
         let head = waterline + COUNTER_LIFT * scale;
         let mut fore = (stern + (RUDDER_GAP + RUDDER_CHORD) * scale - gap)
@@ -159,6 +165,20 @@ impl SternGear {
             gear.screw = aft;
             gear.hub_at = gear.aft_of_post(aft);
             fore = gear.hub_at.x - HUB * aft * 2.0 - gap;
+        }
+        // Under her stern, not off behind it: a screw small enough to leave a narrower one room.
+        if screwed && fore - chord < stern - past {
+            let ahead = |g: &SternGear, screw: f64| {
+                g.aft_of_post(screw).x - (HUB * 2.0 + SCREW_CLEAR) * screw
+            };
+            let room = stern - past + RUDDER_LEAST * chord;
+            let under = gear.largest(|g, screw| ahead(g, screw) >= room);
+            if under > 0.0 {
+                gear.screw = under;
+                gear.hub_at = gear.aft_of_post(under);
+                fore = ahead(&gear, under);
+            }
+            chord = chord.min(fore - stern + past);
         }
         gear.hang_rudder(fore, chord, head);
         gear.shaft_to = gear.clear_to(gear.hub_at.y + HUB * gear.screw * 0.5);

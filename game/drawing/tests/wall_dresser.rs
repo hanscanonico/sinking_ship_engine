@@ -27,18 +27,18 @@ fn families(layout: &Arc<ShipLayout>) -> Vec<(&'static str, Vec<Placed>)> {
     let lamps = public::hung(layout);
     let survey = Survey::new(layout);
     vec![
-        ("cabins", cabins::placements(&survey, sorting, None, None)),
+        ("cabins", cabins::placements(&survey, sorting, None)),
         (
             "corridors",
-            corridors::placements(&mut survey.walls(), None, None),
+            corridors::placements(&mut survey.walls(), None),
         ),
         (
             "public rooms",
-            public::placements(&survey, sorting, Some(&lamps), None, None),
+            public::placements(&survey, sorting, Some(&lamps), None),
         ),
         (
             "rooms of service",
-            service::placements(&survey, sorting, Some(&lamps), None, None),
+            service::placements(&survey, sorting, Some(&lamps), None),
         ),
     ]
 }

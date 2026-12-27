@@ -18,7 +18,7 @@ fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
-    cabins::placements(&Survey::new(layout), sorting, None, None)
+    cabins::placements(&Survey::new(layout), sorting, None)
 }
 
 fn count(layout: &ShipLayout, placed: &[Placed], room: &str) -> BTreeMap<&'static str, usize> {

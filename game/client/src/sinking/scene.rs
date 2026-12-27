@@ -366,7 +366,7 @@ impl SinkingScene {
             .show(then, now, alpha, &standing, &matrices, eye.at);
     }
 
-    /// A ring held by the seat whose eyes these are turns with the eye's own look.
+    /// A ring held by the seat whose eyes these are goes with the eye; another's at it is not drawn.
     pub fn place_rings(
         &mut self,
         config: &MatchConfig,
@@ -389,13 +389,23 @@ impl SinkingScene {
             };
             (piece, piece_matrix(then, now, piece, alpha))
         };
-        let local = eye.seat.and_then(|seat| {
-            let piece = now.seats.get(seat)?.piece;
-            let to_ship = matrix(piece).1.inverse();
-            let ahead = to_ship.transform_vector3(eye.looking);
-            (ahead.x.abs() + ahead.z.abs() > 1e-4)
-                .then(|| (seat as i32, (ahead.z as f64).atan2(ahead.x as f64)))
+        let borne_up = |seat: usize| Vec3::Y * self.borne.get(seat).copied().unwrap_or(0.0);
+        let own = eye.seat.and_then(|seat| {
+            let piece = matrix(now.seats.get(seat)?.piece).1;
+            drawing::loose_view::Own::of(seat, piece, eye.at - borne_up(seat), eye.looking)
         });
+        let rules = &config.rules;
+        let in_the_eye = |seat: usize| {
+            let (feet, _) = view::seat_between(then, now, seat, alpha);
+            let piece = matrix(now.seats[seat].piece).1;
+            drawing::eye::inside_body(
+                eye.at,
+                piece.transform_point3(feet.as_vec3()) + borne_up(seat),
+                piece.transform_vector3(Vec3::Y).normalize_or(Vec3::Y),
+                rules.body_radius as f32,
+                rules.body_height as f32,
+            )
+        };
         let standing = standing(now);
         let rings = drawing::loose_view::rings(
             &config.ship,
@@ -403,7 +413,7 @@ impl SinkingScene {
             &then.snapshot,
             &now.snapshot,
             alpha,
-            local,
+            own,
         );
         for ring in rings.into_iter().flatten() {
             let on = match ring.hang {
@@ -415,10 +425,19 @@ impl SinkingScene {
             };
             let (on, ship) = matrix(on);
             let inside = self.inside(on, ring.middle);
-            let borne = ring.holder.and_then(|seat| self.borne.get(seat));
-            let at = Mat4::from_translation(Vec3::Y * borne.copied().unwrap_or(0.0))
+            let at = Mat4::from_translation(ring.holder.map_or(Vec3::ZERO, borne_up))
                 * ship
                 * Mat4::from_rotation_translation(ring.turn(), drawing::axes::point(ring.middle));
+            let prop = &config.ship.props[ring.prop];
+            let tube = (prop.radius - prop.height) as f32;
+            let others = ring.holder.filter(|_| eye.seat != ring.holder);
+            if eye.seat.is_some()
+                && others.is_some_and(|seat| {
+                    in_the_eye(seat) || drawing::loose_view::fills_view(eye.at, at, tube)
+                })
+            {
+                continue;
+            }
             self.frame.rings.push((at, inside));
         }
     }

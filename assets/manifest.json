@@ -14456,14 +14456,14 @@
   },
   "propeller": {
    "file": "models/propeller.glb",
-   "bytes": 875344,
+   "bytes": 875184,
    "source": "art/models/propeller/propeller.blend (tools/models/propeller.py)",
    "nodes": [
-    "middle_propeller.Brass",
+    "middle_propeller.Bronze",
     "middle_propeller",
-    "propeller.Brass",
+    "propeller.Bronze",
     "propeller",
-    "wing_propeller.Brass",
+    "wing_propeller.Bronze",
     "wing_propeller"
    ],
    "triangles": 15252,
@@ -14480,17 +14480,17 @@
     ]
    ],
    "materials": [
-    "Brass"
+    "Bronze"
    ],
    "texture_sets": [],
    "meshes": [
     {
-     "node": "middle_propeller.Brass",
-     "mesh": "middle_propeller.Brass",
+     "node": "middle_propeller.Bronze",
+     "mesh": "middle_propeller.Bronze",
      "parent": "middle_propeller",
      "triangles": 3684,
      "materials": [
-      "Brass"
+      "Bronze"
      ],
      "bbox": [
       [
@@ -14506,12 +14506,12 @@
      ]
     },
     {
-     "node": "propeller.Brass",
-     "mesh": "propeller.Brass",
+     "node": "propeller.Bronze",
+     "mesh": "propeller.Bronze",
      "parent": "propeller",
      "triangles": 6432,
      "materials": [
-      "Brass"
+      "Bronze"
      ],
      "bbox": [
       [
@@ -14527,12 +14527,12 @@
      ]
     },
     {
-     "node": "wing_propeller.Brass",
-     "mesh": "wing_propeller.Brass",
+     "node": "wing_propeller.Bronze",
+     "mesh": "wing_propeller.Bronze",
      "parent": "wing_propeller",
      "triangles": 5136,
      "materials": [
-      "Brass"
+      "Bronze"
      ],
      "bbox": [
       [
@@ -14548,11 +14548,7 @@
      ]
     }
    ],
-   "lost_in_gltf": {
-    "Brass": [
-     "HDRP detail map (tarnish, macro set at 0.06 m)"
-    ]
-   }
+   "lost_in_gltf": {}
   },
   "props": {
    "file": "models/props.glb",

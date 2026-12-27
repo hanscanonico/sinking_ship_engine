@@ -3,6 +3,7 @@
 use super::bones::{
     globals_into, marks_of, palette_into, turn_at, Bones, Marks, HEAD_ROUND, TRUNK_ROUND,
 };
+use crate::skirt_cloth::{self, SkirtCloth};
 use drawing::figure_sway::{self, Bend};
 use glam::{Mat4, Quat, Vec3};
 use shoal_asset::figure::{Skeleton, Trs};
@@ -195,6 +196,12 @@ impl<'a> Posture<'a> {
         for (&(bone, _), by) in skirt.iter().zip(drawing::skirt_hang::hang(&posed, afloat)) {
             self.turn(bone, back * by * turn);
         }
+    }
+
+    /// Each hand out of her skirt as it hangs; `held` is what stops it, in the figure's own space.
+    pub(super) fn hands_out(&mut self, skirt: &SkirtCloth, held: impl Fn(Vec3) -> Vec3) {
+        let whom = (self.skeleton, self.bones, skirt);
+        skirt_cloth::hands_out(whom, held, &mut self.pose, &mut self.globals);
     }
 
     /// Each foot where `hold` has it and no lower than her floor, its knee ahead, its sole as it was.
@@ -430,7 +437,7 @@ const HAND: f32 = 0.17;
 
 /// Metres a fingertip, a wrist and an elbow are kept off a wall.
 const TIP_OFF: f32 = 0.02;
-const WRIST_OFF: f32 = 0.05;
+pub(super) const WRIST_OFF: f32 = 0.05;
 const ELBOW_OFF: f32 = 0.06;
 
 /// Metres aside a hand goes for each it is held back, and at most.
