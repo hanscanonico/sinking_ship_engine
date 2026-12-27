@@ -1,17 +1,17 @@
 //! The seats' figures posed on the CPU each frame, side by side; no GPU in it.
 
 use super::holds::HOLD_TAKEN;
-use super::posing::{Poise, Posing, Walls};
+use super::kept::{figure_of, Kept, Shown};
+use super::posing::{Posing, Walls};
 use super::stands::{Head, Stand, HEAD};
 use crate::bones::{globals_into, Bones, Marks, COLLAR};
 use crate::skirt_cloth::SkirtCloth;
-use crate::worn_parts::worn_parts;
 use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::FigureLook;
 use drawing::figure_move::FigureMove;
 use drawing::figure_sway::{self, Around};
 use drawing::people_fx::{self, Body, State};
-use drawing::seat_figure::{FigureClips, FigureFrame};
+use drawing::seat_figure::FigureClips;
 use drawing::seat_figures::{Footing, PosedParts, SeatFigures};
 use drawing::sprites::{Sprite, SpriteLook};
 use glam::{Mat4, Vec3};
@@ -120,53 +120,6 @@ pub struct Crowd {
     pub(super) shapes: Vec<BodyShape>,
 }
 
-/// What is kept of a seat from one frame to the next.
-pub(super) struct Kept {
-    look: FigureLook,
-    /// The parts it wears, seen near and far.
-    near: Vec<usize>,
-    far: Vec<usize>,
-    detail: Detail,
-    standing: bool,
-    /// Where the others look at it, in the world.
-    head: Option<Vec3>,
-    /// The share of its hold a climber's hands have taken since it began.
-    pub climbing: f32,
-    pub poise: Poise,
-    pub marks: Option<Marks>,
-    palette: Vec<Mat4>,
-    /// World: feet, ahead +X, up +Y, right +Z; what its charge flies in (`seat_charge`).
-    pub holder: Mat4,
-}
-
-impl Kept {
-    fn new(seat: usize, figures: &[Figure]) -> Kept {
-        let look = FigureLook::new(seat as i32);
-        let (near, far) = worn_parts(&figures[look.figure.min(figures.len() - 1)], &look);
-        Kept {
-            look,
-            near,
-            far,
-            detail: Detail::Gone,
-            standing: false,
-            head: None,
-            climbing: 0.0,
-            poise: Poise::default(),
-            marks: None,
-            palette: Vec::new(),
-            holder: Mat4::IDENTITY,
-        }
-    }
-}
-
-/// A seat that is drawn this frame.
-pub(super) struct Shown {
-    /// Its place among the stands.
-    pub stand: usize,
-    pub frame: FigureFrame,
-    pub detail: Detail,
-}
-
 /// Colours as shares of white on the screen: a spark at its hottest a little under white.
 pub fn charge_sprites(
     charge: &drawing::seat_charge::SeatCharge,
@@ -256,7 +209,7 @@ impl Crowd {
     }
 
     pub fn figure_of(&self, seat: usize) -> usize {
-        self.look(seat).figure.min(self.figures.len() - 1)
+        figure_of(self.look(seat), self.figures.len())
     }
 
     pub(super) fn built(&self, seat: usize) -> (&Figure, &Bones) {
@@ -264,10 +217,7 @@ impl Crowd {
         (&self.figures[which], &self.bones[which])
     }
 
-    pub(super) fn skirt(&self, seat: usize) -> Option<&SkirtCloth> {
-        self.skirts[self.figure_of(seat)].as_ref()
-    }
-
+    #[cfg(test)]
     pub(super) fn kept(&self, seat: usize) -> &Kept {
         &self.kept[seat]
     }
@@ -275,10 +225,6 @@ impl Crowd {
     #[cfg(test)]
     pub(super) fn kept_mut(&mut self, seat: usize) -> &mut Kept {
         &mut self.kept[seat]
-    }
-
-    pub(super) fn rules(&self) -> &BrawlRules {
-        &self.rules
     }
 
     pub fn parts(&self, seat: usize, detail: Detail) -> &[usize] {
@@ -361,7 +307,11 @@ impl Crowd {
         let (shown, due) = self.show(stands, eye, seconds, walls);
         self.posed = due.len();
         let posing = Posing {
-            crowd: self,
+            figures: &self.figures,
+            bones: &self.bones,
+            skirts: &self.skirts,
+            kept: &self.kept,
+            step: self.rules.step_height,
             stands,
             walls,
             seconds,

@@ -1,6 +1,6 @@
 //! A distress rocket (ADR 0369): it climbs on its tail, bursts, and its stars light all under them.
 
-use super::looks::wander;
+use super::motion::wander;
 use crate::glare::{glare, glow};
 use drawing::billows::BILLOWS;
 use drawing::maths::Draws;

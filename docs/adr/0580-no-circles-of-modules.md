@@ -22,10 +22,14 @@ read where a mast stands was to read the ship's faces, her fittings, her furnitu
   - a shot of the film brings how its match is made and stepped (`match_order::Staged`): the match loop no longer knows of the film;
   - `Play`'s own methods for the film, a playtest and a bug report stand under `play`; the film, the developer's part and the report no
     longer know of `Play`.
+- The files of a folder are held to the same: in the client's `intro` ten stood in a circle, and a pair or two in `people`, `menus` and
+  `sinking`. Where a thing of the film is told (at sea, on her, in a boat) is `intro/spaces`, how it wavers `intro/motion`; what is known
+  of a seat's body from frame to frame is `people/kept`. A folder and its own files may need each other.
 - `tools/module_circles.py`, in `tools/lint.py` as `circles`, fails on a circle, and says which links would open it. Tests may name what they like.
 - The sim is translated file for file from C# whose classes name each other (`docs/porting.md`). Of its 56 modules still in circles, 52
   stand in them in the C# as well; the other four (`her_side`, `lift_cars`, `room_burst`, `ship_lift`) are ours and need what is in the
-  largest. The circles that only our own code closed are open. The check holds the sim to 56, and that number only goes down.
+  largest. The circles that only our own code closed are open. The check holds the sim to 56, and that number only goes down. Within its folders 6 files of `ai` and 13 of `sinking`
+  stand in circles, which the C# has too; one link there, the stepper holding its `FloodWatch`, stands in for a C# subclass.
 
 ## Consequences
 

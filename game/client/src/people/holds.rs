@@ -1,5 +1,6 @@
 //! What a seat has its hands or its side to: a ring, a ladder, an edge, a wall.
 
+use super::climbs::Climbs;
 use super::stands::Stand;
 use crate::grasp::{Reach, Toward};
 use crate::seen::{Between, Seen};
@@ -11,16 +12,6 @@ use sim::player_state::PlayerBody;
 use sim::prop_state::PropBody;
 use sim::snapshot_field::{field, Snapshot};
 use sim::surfaces::{Contact, ObstacleBody, Surfaces};
-
-/// What a climber goes up by and over.
-#[derive(Clone, Debug)]
-pub struct Climbs {
-    /// In the world.
-    pub(super) hands: [Reach; 2],
-    /// The top of what it goes over, and its way over it, in its piece's space.
-    pub(super) over: Vec3,
-    pub(super) ahead: Vec3,
-}
 
 /// Metres over its feet a wall must rise to be met by hands, and past its body it is felt.
 const CHEST: f64 = 1.3;
@@ -190,26 +181,6 @@ pub(super) fn climbs_by(now: &Seen, surfaces: &Surfaces, stand: &Stand) -> Optio
         over: edge.with_y(top),
         ahead,
     })
-}
-
-/// Metres either side of an edge that a climber's feet are lifted over it, and the most they are.
-const LIFTS_BY: f32 = 0.45;
-const LIFTS_MOST: f32 = 0.6;
-const SOLE_OVER: f32 = 0.1;
-
-impl Climbs {
-    /// An ankle's place, its foot lifted over the edge as it goes by.
-    pub(super) fn lifted(&self, ankle: Vec3) -> Vec3 {
-        let off = (ankle - self.over).dot(self.ahead).abs();
-        let need = self.over.y + SOLE_OVER - ankle.y;
-        if off >= LIFTS_BY || need <= 0.0 {
-            return ankle;
-        }
-        let near = ((LIFTS_BY - off) / (LIFTS_BY * 0.6)).min(1.0);
-        // Hung far under it, on the rungs still, a foot is not yet on its way over.
-        let far = ((LIFTS_MOST * 1.5 - need) / (LIFTS_MOST * 0.5)).clamp(0.0, 1.0);
-        ankle + (Vec3::Y * need.min(LIFTS_MOST) * near * far)
-    }
 }
 
 /// The wall, shut door or her side that a seat walks or swims at, on her first piece.

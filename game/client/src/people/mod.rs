@@ -1,9 +1,11 @@
 //! The seats as people (C5's SeatFigures). Braces ADR 0032, shading ADR 0039, wakes ADR 0030.
 
 mod arms;
+mod climbs;
 mod crowd;
 mod figures;
 mod holds;
+mod kept;
 mod outfit;
 mod posing;
 mod stands;

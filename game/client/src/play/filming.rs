@@ -7,12 +7,13 @@ use crate::flow::Press;
 use crate::her_frame::HerFrame;
 use crate::her_lights::ids;
 use crate::intro::props::Holder;
-use crate::intro::reel::{placed, Hers, On, Set};
+use crate::intro::reel::Shot;
 use crate::intro::rocket::Shines;
+use crate::intro::spaces::{placed, Hers, On, Set, MOST_BOATS};
 use crate::intro::studio::Studio;
 use crate::intro::{
-    boat, boil, clear_of_the_lens, cleared, eyes_of, flood, gush, lit, nearest, plate, wake, Film,
-    Intro, SeaNow, Stage, Turn, ARC_REACHES, EYES, NEST_BELL, ROCKET_REACHES,
+    boil, clear_of_the_lens, cleared, eyes_of, gush, lit, nearest, plate, wake, Film, Intro,
+    SeaNow, Stage, Turn, ARC_REACHES, EYES, NEST_BELL, ROCKET_REACHES,
 };
 use crate::match_order::Control;
 use crate::match_start::{Hookup, MatchStart};
@@ -204,7 +205,7 @@ impl Play {
     fn film_pieces(&self) -> Hers {
         let her = self.film_her();
         let intro = self.intro.as_ref();
-        let boats = intro.map_or([None; boat::MOST], |intro| intro.boats);
+        let boats = intro.map_or([None; MOST_BOATS], |intro| intro.boats);
         Hers {
             her,
             pieces: [0, 1, 2].map(|piece| self.film_hers(piece)),
@@ -381,8 +382,9 @@ impl Play {
         let mut torrents = std::mem::take(&mut intro.torrents);
         let mut halves = std::mem::take(&mut intro.halves);
         if intro.loads() {
-            props.ready(r, finishes, &intro.film.reel);
-            torrents.read(&intro.film.reel);
+            let shots = &intro.film.reel.shots;
+            props.ready(r, finishes, shots.iter().flat_map(Shot::parts));
+            torrents.read(shots.iter().flat_map(|shot| &shot.torrents));
         } else if let Some(shot) = intro.shot() {
             let seen = (hers.her, self.camera.position);
             torrents.draw(r, &shot.torrents, seen, intro.seconds, items, grains);
@@ -402,7 +404,14 @@ impl Play {
             let fires = intro.looks.fires(seconds);
             props.burn(r, fires);
             let first = grains.len();
-            props.draw(r, finishes, shot, &holders, &hers, seconds, items, grains);
+            let told = (shot.on, shot.steams);
+            for prop in shot.props.iter().filter(|prop| seconds >= prop.from) {
+                let place = prop.stands(told, &hers, seconds);
+                props.put(r, finishes, (&prop.part, prop.inside), place, items);
+            }
+            props.draw_held(r, finishes, &holders, seconds, items);
+            let sheds = (shot.sheds.as_slice(), shot.on, hers.her);
+            props.draw_shed(r, finishes, sheds, seconds, items, grains);
             let place = |point: Vec3| placed(shot.on, point.to_array(), hers.her);
             for blaze in &shot.blazes {
                 blaze.grains((seconds, fires), place, grains);
@@ -482,7 +491,7 @@ impl Play {
         let intro = self.intro.as_ref()?;
         // Under the card it stands as the shot opens.
         let seconds = if intro.loads() { 0.0 } else { intro.seconds };
-        flood::told(intro.shot()?, seconds)
+        intro.shot()?.water(seconds)
     }
 
     /// What the shot throws since the frame before, each cue with the space it is told in.

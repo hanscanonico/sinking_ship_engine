@@ -1,7 +1,7 @@
 //! Her sinking on the CPU, by the match's clock (the wreckage afloat by the sea's), for `gpu`.
 
 use super::plan::{DeckPlan, FunnelPlan, SinkingPlan};
-use super::water::SinkingWater;
+use super::water::{SinkingWater, SEEK};
 use super::{Played, Step};
 use crate::seen::Seen;
 use crate::view;
@@ -41,9 +41,6 @@ const LEANING: f64 = 1.0;
 /// A floating piece's least reach over the sea (m), and the foam it wears a second.
 const FLOT_RADIUS: f32 = 0.3;
 const FLOT_FOAM: f32 = 0.05;
-
-/// Seconds back from the last frame's match time that make a seek.
-pub const SEEK: f64 = 1.0;
 
 /// `seat`: none for a free camera or a station off her.
 #[derive(Clone, Copy, Debug)]

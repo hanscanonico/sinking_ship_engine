@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """No modules of a crate that need each other in a circle: `python tools/module_circles.py`.
 
-A crate's module is a file or a folder of its `src`, and it needs another it names by
-`crate::other` or, from its first file, `super::other`; tests are left out. In a circle none can be read,
-tested or moved without all the others (ADR 0580). A line a circle, with links that would open it
-and what each is for, and exit 1. The sim keeps the reference's own: it is held to no more.
+The files and folders of a crate's `src` are held to it, and so are those of each folder in it: one needs
+another it names by `crate::` or `super::`. Tests are left out, and so is what a folder and its own
+files need of each other. In a circle none can be read, tested or moved without all the others (ADR
+0580). A line a circle, with links that would open it and what each is for, and exit 1. The sim
+keeps the reference's own: it is held to no more.
 """
 
 import re
@@ -14,10 +15,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # Modules in circles, as the C# the sim translates file for file has them (docs/porting.md).
-KEPT = {"game/sim": 56}
+KEPT = {"game/sim/src": 56, "game/sim/src/ai": 6, "game/sim/src/sinking": 13}
 TESTS = re.compile(r"^#\[cfg\(test\)\]\n(?:pub(?:\([^)]*\))? )?mod \w+ \{.*?^\}", re.M | re.S)
+ROOTS = {"lib", "main", "bin", "mod"}
 COMMENT = re.compile(r"^\s*//.*$", re.M)
-USED = re.compile(r"\buse (crate|super)::([^;]+);")
+USED = re.compile(r"\buse ((?:crate|super)::[^;]+);")
+INLINE = re.compile(r"\b(?:crate|super)(?:::\w+)+")
 
 
 def split(listed):
@@ -44,49 +47,57 @@ def leaves(tree, path=()):
         yield from leaves(part, path)
 
 
-def named(text, modules, first):
-    """Each module a file names, and what of it."""
+def whole(path, own):
+    """A path from its crate's root, as the module `own` names it."""
+    if path[0] == "crate":
+        return path[1:]
+    ups = next((i for i, name in enumerate(path) if name != "super"), len(path))
+    return own[: len(own) - ups] + path[ups:]
+
+
+def named(text, own):
+    """Each path from the crate's root that a file names, once each, and the names met of it."""
     text = COMMENT.sub("", TESTS.sub("", text))
     found, called = defaultdict(set), {}
-    for root, tree in USED.findall(text):
-        if root == "super" and not first:
-            continue
+    for tree in USED.findall(text):
         for path in leaves(tree):
-            module, last = path[0].split(" as ")[0], path[-1]
-            if module not in modules:
-                continue
-            what, _, other = last.partition(" as ")
-            if len(path) == 1 or what == "self":
-                called[other or module] = module
-                found[module].update()
-            else:
-                found[module].add(what)
+            what, _, other = path[-1].partition(" as ")
+            path = whole((*path[:-1], what), own)
+            if what == "self":
+                path = path[:-1]
+            found[path].update()
+            if path:
+                called[other or path[-1]] = path
     text = USED.sub("", text)
-    roots = r"(?:crate|super)" if first else "crate"
-    for module, what in re.findall(rf"\b{roots}::(\w+)::(\w+)", text):
-        if module in modules:
-            found[module].add(what)
-    for name, module in called.items():
-        found[module].update(re.findall(rf"(?<![\w:.]){name}::(\w+)", text))
+    for path in INLINE.findall(text):
+        found[whole(tuple(path.split("::")), own)].update()
+    for name, path in called.items():
+        found[path].update(re.findall(rf"(?<![\w:.]){name}::(\w+)", text))
     return found
 
 
-def links(crate):
-    """By module, what it needs: other modules, and the names it takes from each."""
-    source = crate / "src"
-    module_of = {
-        f: f.relative_to(source).parts[0].removesuffix(".rs") for f in source.rglob("*.rs")
-    }
-    modules = set(module_of.values()) - {"lib", "main", "bin"}
-    found = {module: defaultdict(set) for module in sorted(modules)}
-    for file, module in sorted(module_of.items()):
-        inside = file.relative_to(source).parts
-        if module not in modules or file.name == "tests.rs" or "tests" in inside:
+def links(folder, source=None):
+    """By module of a folder, what it needs: others of the folder, and the names it takes."""
+    source = source or folder
+    inside = folder.relative_to(source).parts
+    within = {}
+    for file in sorted(folder.rglob("*.rs")):
+        parts = file.relative_to(folder).parts
+        if "tests" not in parts and file.name != "tests.rs":
+            within[file] = parts[0].removesuffix(".rs")
+    found = {module: defaultdict(set) for module in sorted({*within.values()} - ROOTS)}
+    for file, module in within.items():
+        if module not in found:
             continue
-        first = len(inside) == 1 or inside[1:] == ("mod.rs",)
-        for other, names in named(file.read_text(encoding="utf-8"), modules, first).items():
-            if other != module:
-                found[module][other] |= names
+        own = file.relative_to(source).with_suffix("").parts
+        own = own[:-1] if own[-1] == "mod" else own
+        for path, names in named(file.read_text(encoding="utf-8"), own).items():
+            there = path[len(inside) :]
+            if path[: len(inside)] != inside or not there or there[0] not in found:
+                continue
+            if there[0] != module:
+                names = names if len(there) == 1 else {there[-1]}
+                found[module][there[0]] |= names
     return found
 
 
@@ -125,21 +136,22 @@ def openers(found, circle):
 
 
 def main():
-    crates = sorted(c.parent.parent for c in ROOT.glob("*/*/src/lib.rs"))
-    wrong = []
-    for crate in crates:
-        name = crate.relative_to(ROOT).as_posix()
-        found = links(crate)
-        sets = circles(found)
-        count = sum(map(len, sets))
-        if count <= KEPT.get(name, 0):
-            continue
-        wrong.append(f"{name}: {count} modules in circles, {KEPT.get(name, 0)} allowed (ADR 0580)")
-        for circle in sets:
-            wrong.append("  " + ", ".join(circle))
-            for a, b, names in openers(found, circle):
-                wrong.append(f"    {a} needs {b} for {', '.join(names) or 'its name alone'}")
-    print("\n".join(wrong) or f"module_circles: {len(crates)} crates, none but the sim's own")
+    wrong, held = [], 0
+    for source in sorted(root.parent for root in ROOT.glob("*/*/src/lib.rs")):
+        for folder in [source, *sorted(f for f in source.rglob("*") if f.is_dir())]:
+            name = folder.relative_to(ROOT).as_posix()
+            found = links(folder, source)
+            sets = circles(found)
+            count, kept = sum(map(len, sets)), KEPT.get(name, 0)
+            held += 1
+            if count <= kept:
+                continue
+            wrong.append(f"{name}: {count} modules in circles, {kept} allowed (ADR 0580)")
+            for circle in sets:
+                wrong.append("  " + ", ".join(circle))
+                for a, b, names in openers(found, circle):
+                    wrong.append(f"    {a} needs {b} for {', '.join(names) or 'its name alone'}")
+    print("\n".join(wrong) or f"module_circles: {held} folders, no circle but the sim's own")
     return 1 if wrong else 0
 
 

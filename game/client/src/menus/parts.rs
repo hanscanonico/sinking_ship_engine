@@ -1,6 +1,5 @@
 //! What the menus are made of: plates, selectors, fields and a page that scrolls.
 
-use super::tiles::TILE_TEXT_MIN;
 use crate::ui_look::{UiLook, FIELD, FIELD_BORDER, FOCUS, GOLD, LIT, PAPER};
 use shell::main_menu::Pick;
 use shoal_ui::{ButtonStyle, Color, Id, Rect, TextStyle, Ui, VAlign, Vec2};
@@ -18,6 +17,7 @@ pub(super) const SCRIM: Color = Color::rgba(34, 37, 43, 140);
 /// `.plate`'s border and padding.
 pub(super) const BORDER: f32 = 2.0;
 pub(super) const PAD_X: f32 = 28.0;
+pub(super) const TILE_TEXT_MIN: f32 = 11.0;
 pub(super) const PAD_Y: f32 = 22.0;
 /// `.choice`'s least height.
 pub(super) const CHOICE: f32 = 40.0;

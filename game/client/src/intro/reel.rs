@@ -1,10 +1,10 @@
 //! The intro's shots as data (`assets/film/intro.json`): moments of her sinking, an eye, a cast.
 
 use super::billow::Billow;
-use super::boat::{self, Boat};
+use super::boat::Boat;
 use super::boil::Boil;
 use super::cast::{Extra, Person};
-use super::flood::Flood;
+use super::flood::{self, Flood};
 use super::gape::Gape;
 use super::gush::Gush;
 use super::looks::{strays, Looks};
@@ -13,11 +13,13 @@ use super::plunge::Plunge;
 use super::props::{Prop, Shed};
 use super::rocket::Rocket;
 use super::shear::Shear;
+use super::spaces::{placed, On, Set, MOST_BOATS};
 use super::sparks::Sparks;
 use super::torrent::Torrent;
 use super::wake::Ring;
 use crate::blaze::Blaze;
-use glam::{Mat4, Vec2, Vec3};
+use crate::sinking::water::Told;
+use glam::{Vec2, Vec3};
 use serde::Deserialize;
 use shoal_render::Camera;
 use std::collections::BTreeMap;
@@ -180,16 +182,6 @@ pub struct Shot {
 }
 
 /// What a shot's points are measured from.
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum On {
-    /// The sea's face under where she floats, her bow along +x as she is struck.
-    #[default]
-    Sea,
-    /// Her own space, going down with her.
-    Her,
-}
-
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Shake {
@@ -292,60 +284,6 @@ pub struct Lamp {
     pub rides: Option<usize>,
 }
 
-/// What a shot is measured against as it is shown.
-pub struct Set<'a> {
-    pub her: Mat4,
-    /// The boat the shot rides.
-    pub boat: Option<Mat4>,
-    /// A seat's eyes in the world, or an extra's from `EXTRAS` up.
-    pub seat: &'a dyn Fn(usize) -> Option<Vec3>,
-    /// The sea's face there, metres.
-    pub sea: &'a dyn Fn(Vec2) -> f32,
-    /// The view kick's setting, 0 to 1.
-    pub felt: f32,
-}
-
-/// Her in the world as a shot is played on her; then all of her, her after part and her fore.
-#[derive(Clone, Copy, Debug)]
-pub struct Hers {
-    pub her: Mat4,
-    pub pieces: [Mat4; 3],
-    /// The shot's, as they lie now.
-    pub boats: [Mat4; boat::MOST],
-}
-
-impl Hers {
-    /// Of what names the piece of her it is on or the boat it `rides`, or else the shot's.
-    pub fn space(&self, on: On, piece: Option<usize>, rides: Option<usize>) -> (On, Mat4) {
-        let boat = rides.and_then(|boat| self.boats.get(boat));
-        let own = boat.or_else(|| self.pieces.get(piece?));
-        own.map_or((on, self.her), |&own| (On::Her, own))
-    }
-
-    pub fn matrix(&self, on: On, piece: Option<usize>, rides: Option<usize>) -> Mat4 {
-        match self.space(on, piece, rides) {
-            (On::Sea, _) => Mat4::IDENTITY,
-            (On::Her, own) => own,
-        }
-    }
-}
-
-pub fn placed(on: On, at: [f32; 3], her: Mat4) -> Vec3 {
-    match on {
-        On::Sea => Vec3::from(at),
-        On::Her => her.transform_point3(Vec3::from(at)),
-    }
-}
-
-/// A way rather than a point.
-pub fn turned(on: On, way: [f32; 3], her: Mat4) -> Vec3 {
-    let way = Vec3::from(way).normalize_or(Vec3::Y);
-    match on {
-        On::Sea => way,
-        On::Her => her.transform_vector3(way),
-    }
-}
-
 fn one() -> f64 {
     1.0
 }
@@ -405,7 +343,7 @@ impl Reel {
                 .chain(shot.props.iter().map(|prop| prop.rides))
                 .chain(shot.lamps.iter().map(|lamp| lamp.rides))
                 .chain([shot.rides]);
-            if shot.boats.len() > boat::MOST || rides.flatten().any(|at| at >= shot.boats.len()) {
+            if shot.boats.len() > MOST_BOATS || rides.flatten().any(|at| at >= shot.boats.len()) {
                 found.push(format!("{}: a boat it has not", shot.name));
             }
         }
@@ -459,6 +397,24 @@ impl Shot {
         camera.roll = moved.z + between(self.roll).to_radians();
         camera.fov_y = between(self.fov).to_radians();
         camera
+    }
+
+    pub fn water(&self, seconds: f64) -> Option<Told> {
+        flood::told(self.on, &self.floods, &self.extras, &self.pace, seconds)
+    }
+
+    /// Every part it asks for, by name.
+    pub fn parts(&self) -> Vec<String> {
+        let props = self.props.iter().map(|prop| &prop.part);
+        let held = self.extras.iter().flat_map(|extra| &extra.holds);
+        let shed = self.sheds.iter().flat_map(Shed::asks);
+        let borne = self.torrents.iter().flat_map(|torrent| &torrent.bears);
+        props
+            .chain(held.map(|held| &held.part))
+            .cloned()
+            .chain(shed)
+            .chain(borne.map(|borne| borne.part.clone()))
+            .collect()
     }
 
     /// Radians: yaw, pitch and roll.
@@ -548,6 +504,7 @@ fn along(points: &[[f32; 3]], share: f32) -> Vec3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glam::Mat4;
 
     fn shot(more: &str) -> Shot {
         let text = format!(

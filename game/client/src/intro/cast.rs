@@ -1,9 +1,8 @@
 //! The film's own people: who they are, and what each does in a shot, as its reel says (ADR 0369).
 
-use super::looks::wander;
+use super::motion::{eased, wander};
 use super::props::Held;
-use super::reel::turned;
-use super::reel::{placed, On};
+use super::spaces::{placed, turned, On};
 use crate::extras::{Acted, Gone, Playing, Regard};
 use crate::grasp::{Reach, Toward};
 use drawing::figure_look::{Beard, Costume, FigureLook, HAIR_STYLES, KNITTED, PEAKED, POMPADOUR};
@@ -458,11 +457,6 @@ fn takes_over() -> f64 {
 
 fn one() -> f32 {
     1.0
-}
-
-pub fn eased(share: f64) -> f32 {
-    let share = share.clamp(0.0, 1.0) as f32;
-    drawing::maths::ease(share)
 }
 
 /// How far in is what began `since` seconds ago; over none, all of it on the frame it begins.

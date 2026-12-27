@@ -9,7 +9,6 @@ use shoal_ui::{Align, Color, Id, Rect, TextStyle, Ui, VAlign, Vec2};
 const TILE_H: f32 = 34.0;
 const TILE_GAP: f32 = 6.0;
 const TILE_TEXT: f32 = 17.0;
-pub(super) const TILE_TEXT_MIN: f32 = 11.0;
 const TILE_PAD: f32 = 8.0;
 pub(super) const FLEET_COLUMNS: usize = 4;
 const CARD_H: f32 = 68.0;

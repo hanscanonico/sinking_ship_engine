@@ -599,9 +599,9 @@ impl Mask {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::intro::boat;
     use crate::intro::cast::Extra;
-    use crate::intro::reel::{Hers, Reel, Shot};
+    use crate::intro::reel::{Reel, Shot};
+    use crate::intro::spaces::{Hers, MOST_BOATS};
 
     /// Frames a second of the film.
     const FILMED: f64 = 30.0;
@@ -704,7 +704,7 @@ mod tests {
         let hers = Hers {
             her: whole,
             pieces: [whole; 3],
-            boats: [whole; boat::MOST],
+            boats: [whole; MOST_BOATS],
         };
         let hired = |who: &str| {
             let look = reel.people[who].look();
@@ -725,7 +725,7 @@ mod tests {
             let seconds = f64::from(frame) / FILMED;
             let props = shot.props.iter();
             let props: Vec<Mat4> = props
-                .map(|prop| prop.stands(shot, &hers, seconds))
+                .map(|prop| prop.stands((shot.on, shot.steams), &hers, seconds))
                 .collect();
             let space = |extra: &Extra| hers.space(shot.on, extra.piece, extra.rides);
             let acted = |eyes: &[Vec3]| -> Vec<Acted> {
