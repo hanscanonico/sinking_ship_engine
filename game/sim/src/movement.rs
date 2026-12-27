@@ -95,7 +95,7 @@ impl Movement {
     const CORNER_SLACK: f64 = 0.02;
 
     /// Past this push in one pass, the grid's pairs may miss one: the pass scans every pair left.
-    pub const CROWD_DRIFT: f64 = 0.1;
+    const CROWD_DRIFT: f64 = 0.1;
     /// Ours: metres a tick two bodies part beyond what their own speeds closed (ADR 0329).
     pub const PART_STEP: f64 = 0.1;
     /// Ours: metres under a rail's top a climber's feet go over it, its legs drawn up.
@@ -111,7 +111,7 @@ impl Movement {
     const LAND_HAIR: f64 = 1e-6;
 
     /// A little more than a float32's relative step (2^-23) (Ceilings).
-    pub const FLOAT32STEP: f64 = 1.2e-7;
+    const FLOAT32STEP: f64 = 1.2e-7;
 
     pub fn new(
         rules: Arc<BrawlRules>,

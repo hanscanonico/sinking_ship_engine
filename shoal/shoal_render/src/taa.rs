@@ -10,29 +10,29 @@ use glam::Vec3;
 use glam::{Mat4, Vec2, Vec4};
 
 /// Offsets in the live jitter sequence before it repeats.
-pub const TAA_SAMPLES: u32 = 8;
+const TAA_SAMPLES: u32 = 8;
 
 /// Jittered frames averaged into a still.
 pub const SHOT_SAMPLES: u32 = 16;
 
 /// History a still pixel keeps each frame.
-pub const TAA_KEEP: f32 = 0.9;
+const TAA_KEEP: f32 = 0.9;
 
 /// Lower: the sea moves under its own waves, which the reprojection does not follow.
-pub const TAA_SEA_KEEP: f32 = 0.6;
+const TAA_SEA_KEEP: f32 = 0.6;
 
 /// History dropped from a fully reactive pixel (a sprite, glass, water drawn over).
-pub const TAA_REACTIVE: f32 = 0.8;
+const TAA_REACTIVE: f32 = 0.8;
 
 /// Kept at `TAA_MOTION_PX` a frame or more: resampled between pixels, history blurs.
-pub const TAA_MOVING_KEEP: f32 = 0.8;
-pub const TAA_MOTION_PX: f32 = 8.0;
+const TAA_MOVING_KEEP: f32 = 0.8;
+const TAA_MOTION_PX: f32 = 8.0;
 
 /// Standard deviations of the neighbourhood's colour the history is clipped to.
-pub const TAA_CLIP_SIGMA: f32 = 1.25;
+const TAA_CLIP_SIGMA: f32 = 1.25;
 
 /// Contrast-adaptive sharpening, 0 none to 1 strongest.
-pub const SHARPEN: f32 = 0.35;
+const SHARPEN: f32 = 0.35;
 
 /// Where the prepass drew nothing: the resolve works the camera's motion out from depth.
 pub const NO_VELOCITY: f32 = 30000.0;
@@ -44,7 +44,7 @@ pub const VELOCITY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 pub const REACTIVE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg8Unorm;
 
 /// The radical inverse of `index` in `base`, in [0, 1).
-pub fn halton(mut index: u32, base: u32) -> f32 {
+fn halton(mut index: u32, base: u32) -> f32 {
     let mut f = 1.0f32;
     let mut r = 0.0f32;
     while index > 0 {
@@ -76,7 +76,7 @@ pub fn jittered(vp: Mat4, ndc: Vec2) -> Mat4 {
 
 /// UV: x right, y down, 0 to 1.
 #[cfg(test)]
-pub fn clip_to_uv(clip: Vec4) -> Vec2 {
+fn clip_to_uv(clip: Vec4) -> Vec2 {
     let ndc = clip.truncate().truncate() / clip.w;
     Vec2::new(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5)
 }

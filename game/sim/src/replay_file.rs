@@ -60,7 +60,7 @@ impl ReplayFile {
     pub const FORMAT: i32 = 3;
 
     /// Read and let be; an old goal's file reads but its data hash refuses to play (ADR 0056).
-    pub const GONE_CHOICES: &'static [&'static str] = &["goal"];
+    const GONE_CHOICES: &'static [&'static str] = &["goal"];
 
     /// `at` is unix time.
     pub fn record(

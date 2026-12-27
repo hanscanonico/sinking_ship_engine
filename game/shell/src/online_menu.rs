@@ -58,7 +58,7 @@ pub struct OnlineMenu {
 }
 
 impl OnlineMenu {
-    pub const SERVER_LENGTH: usize = 200;
+    const SERVER_LENGTH: usize = 200;
 
     pub fn new(server: &str, name: &str) -> OnlineMenu {
         OnlineMenu {

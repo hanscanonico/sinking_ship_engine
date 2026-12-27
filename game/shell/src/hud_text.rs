@@ -171,7 +171,7 @@ impl<'a> Words<'a> {
     }
 
     /// Out aboard and not by her or the water: the cold put it out.
-    pub fn out_word(&self, cause: Cause, aboard: bool) -> String {
+    fn out_word(&self, cause: Cause, aboard: bool) -> String {
         self.lang.t(match cause {
             Cause::WithHer => "Sunk",
             Cause::Drowned => "Drowned",
@@ -215,11 +215,11 @@ impl<'a> Words<'a> {
         }
     }
 
-    pub fn free_view(&self) -> String {
+    fn free_view(&self) -> String {
         self.lang.t("free camera")
     }
 
-    pub fn observing(&self, seat: i32) -> String {
+    fn observing(&self, seat: i32) -> String {
         if seat == self.seats.local {
             self.lang.t("watching you")
         } else {
@@ -235,7 +235,7 @@ impl<'a> Words<'a> {
         )
     }
 
-    pub fn ghost_view(&self) -> String {
+    fn ghost_view(&self) -> String {
         self.lang.t("ghost")
     }
 
@@ -454,11 +454,11 @@ pub fn held(bonuses: &[Arc<BonusKind>]) -> Vec<(Arc<BonusKind>, i32)> {
 }
 
 /// The same rules' kind, or one of the same file.
-pub fn same_kind(a: &Arc<BonusKind>, b: &Arc<BonusKind>) -> bool {
+fn same_kind(a: &Arc<BonusKind>, b: &Arc<BonusKind>) -> bool {
     Arc::ptr_eq(a, b) || (a.resource_path == b.resource_path && a.title == b.title)
 }
 
 /// Its kind's ("deck chair"), in English: the key its translation is found by.
-pub fn prop_name(layout: &ShipLayout, prop: i32) -> String {
+fn prop_name(layout: &ShipLayout, prop: i32) -> String {
     layout.props[prop as usize].kind.replace('_', " ")
 }

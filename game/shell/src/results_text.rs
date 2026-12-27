@@ -93,7 +93,7 @@ impl Words<'_> {
         )
     }
 
-    pub fn survived(&self, ticks: i32, place: i32, cause: Cause) -> String {
+    fn survived(&self, ticks: i32, place: i32, cause: Cause) -> String {
         let title = f!(
             self.lang,
             "Survived %s · %s",

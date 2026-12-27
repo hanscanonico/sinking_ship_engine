@@ -40,7 +40,7 @@ pub enum Format {
 }
 
 impl Format {
-    pub fn sniff(bytes: &[u8]) -> Option<Format> {
+    fn sniff(bytes: &[u8]) -> Option<Format> {
         if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WAVE" {
             Some(Format::Wav)
         } else if bytes.len() >= 4 && &bytes[0..4] == b"OggS" {

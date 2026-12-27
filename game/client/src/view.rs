@@ -57,8 +57,8 @@ pub fn seat_between(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> (DVec3,
 }
 
 /// The eye's ease down and back up: time constants in seconds (ADR 0079).
-pub const DUCK_TIME: f64 = 0.07;
-pub const RISE_TIME: f64 = 0.15;
+const DUCK_TIME: f64 = 0.07;
+const RISE_TIME: f64 = 0.15;
 
 /// The room and the wish between two ticks: the lower room, as the eye check tests the way.
 pub fn eye_heights(then: &Seen, now: &Seen, seat: usize) -> (f64, f64) {
@@ -100,7 +100,7 @@ impl EyeDuck {
 }
 
 /// The eye's ease over a step taken in a tick: its time constant in seconds (ADR 0269).
-pub const STEP_TIME: f64 = 0.15;
+const STEP_TIME: f64 = 0.15;
 /// Metres under which a rise in a tick is no step.
 const STEP_LEAST: f64 = 0.005;
 

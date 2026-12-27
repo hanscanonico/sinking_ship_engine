@@ -73,7 +73,7 @@ impl SinkingLoaders {
         Ok(structure)
     }
 
-    pub fn read_hull_section(value: &JsonValue, where_: &str) -> Result<HullSection, DataError> {
+    fn read_hull_section(value: &JsonValue, where_: &str) -> Result<HullSection, DataError> {
         let mut reader = DataReader::new(value, "HullSection", where_)?;
         let section = HullSection {
             x: reader.read_double("x")?,
@@ -84,7 +84,7 @@ impl SinkingLoaders {
         Ok(section)
     }
 
-    pub fn read_flood_cell(value: &JsonValue, where_: &str) -> Result<FloodCell, DataError> {
+    fn read_flood_cell(value: &JsonValue, where_: &str) -> Result<FloodCell, DataError> {
         let mut reader = DataReader::new(value, "FloodCell", where_)?;
         let cell = FloodCell {
             name: reader.read_string("name")?,
@@ -104,7 +104,7 @@ impl SinkingLoaders {
         Ok(cell)
     }
 
-    pub fn read_ship_wall(value: &JsonValue, where_: &str) -> Result<ShipWall, DataError> {
+    fn read_ship_wall(value: &JsonValue, where_: &str) -> Result<ShipWall, DataError> {
         let mut reader = DataReader::new(value, "ShipWall", where_)?;
         let wall = ShipWall {
             name: reader.read_string("name")?,
@@ -122,7 +122,7 @@ impl SinkingLoaders {
         Ok(wall)
     }
 
-    pub fn read_ship_opening(value: &JsonValue, where_: &str) -> Result<ShipOpening, DataError> {
+    fn read_ship_opening(value: &JsonValue, where_: &str) -> Result<ShipOpening, DataError> {
         let mut reader = DataReader::new(value, "ShipOpening", where_)?;
         let opening = ShipOpening {
             name: reader.read_string("name")?,
@@ -146,7 +146,7 @@ impl SinkingLoaders {
         Ok(opening)
     }
 
-    pub fn read_mass_item(value: &JsonValue, where_: &str) -> Result<MassItem, DataError> {
+    fn read_mass_item(value: &JsonValue, where_: &str) -> Result<MassItem, DataError> {
         let mut reader = DataReader::new(value, "MassItem", where_)?;
         let item = MassItem {
             name: reader.read_string("name")?,
@@ -158,7 +158,7 @@ impl SinkingLoaders {
         Ok(item)
     }
 
-    pub fn read_ship_fitting(value: &JsonValue, where_: &str) -> Result<ShipFitting, DataError> {
+    fn read_ship_fitting(value: &JsonValue, where_: &str) -> Result<ShipFitting, DataError> {
         let mut reader = DataReader::new(value, "ShipFitting", where_)?;
         let fitting = ShipFitting {
             kind: of(FittingKind::from_i32(reader.read_enum("kind", 4)?)),
@@ -184,10 +184,7 @@ impl SinkingLoaders {
         Ok(fitting)
     }
 
-    pub fn read_girder_strength(
-        value: &JsonValue,
-        where_: &str,
-    ) -> Result<GirderStrength, DataError> {
+    fn read_girder_strength(value: &JsonValue, where_: &str) -> Result<GirderStrength, DataError> {
         let mut reader = DataReader::new(value, "GirderStrength", where_)?;
         let strength = GirderStrength {
             hog: reader.read_double("hog")?,
@@ -258,7 +255,7 @@ impl SinkingLoaders {
         Ok(bands)
     }
 
-    pub fn read_wound_cause(value: &JsonValue, where_: &str) -> Result<WoundCause, DataError> {
+    fn read_wound_cause(value: &JsonValue, where_: &str) -> Result<WoundCause, DataError> {
         let mut reader = DataReader::new(value, "WoundCause", where_)?;
         let cause = WoundCause {
             name: reader.read_string("name")?,
@@ -342,7 +339,7 @@ impl SinkingLoaders {
         Ok(scenario)
     }
 
-    pub fn read_sink_keyframe(value: &JsonValue, where_: &str) -> Result<SinkKeyframe, DataError> {
+    fn read_sink_keyframe(value: &JsonValue, where_: &str) -> Result<SinkKeyframe, DataError> {
         let mut reader = DataReader::new(value, "SinkKeyframe", where_)?;
         let keyframe = SinkKeyframe {
             at: reader.read_double("at")?,
@@ -355,7 +352,7 @@ impl SinkingLoaders {
         Ok(keyframe)
     }
 
-    pub fn read_sink_event(value: &JsonValue, where_: &str) -> Result<SinkEvent, DataError> {
+    fn read_sink_event(value: &JsonValue, where_: &str) -> Result<SinkEvent, DataError> {
         let mut reader = DataReader::new(value, "SinkEvent", where_)?;
         let sink_event = SinkEvent {
             kind: of(EventKind::from_i32(

@@ -56,7 +56,7 @@ pub struct Thought {
 pub type Shadow = Option<Arc<Mutex<Thought>>>;
 
 /// A bot beside a replayed seat, fed its snapshots: its frames are kept, never sent.
-pub struct Shadowed {
+struct Shadowed {
     played: Box<dyn InputSource>,
     bot: BotInputSource,
     last_played: Option<InputFrame>,

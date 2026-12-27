@@ -22,7 +22,7 @@ pub const MODE_GLYPH: u32 = 1;
 pub const MODE_IMAGE: u32 = 2;
 
 /// Physical pixels round shape quads.
-pub const AA: f32 = 1.0;
+const AA: f32 = 1.0;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable, PartialEq)]
@@ -209,7 +209,7 @@ impl Painter {
             || c[3] <= c[1]
     }
 
-    /// `border` 0 fills; the quad is grown by [`AA`] for the soft edge.
+    /// `border` 0 fills; the quad is grown by `AA` for the soft edge.
     pub fn shape(
         &mut self,
         at: TurnedBox,

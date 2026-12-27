@@ -19,7 +19,7 @@ const MISSED: Vec2 = Vec2::new(f64::INFINITY, f64::NEG_INFINITY);
 
 impl PlaneShapes {
     /// Under a step's reach, so a body slammed up a ramp still finds it within a step.
-    pub const CLIMB_MARGIN: f64 = 0.001;
+    const CLIMB_MARGIN: f64 = 0.001;
 
     /// How far apart two pieces' faces may stand and still be one face (`carries_on`).
     pub const SEAM: f64 = 0.001;

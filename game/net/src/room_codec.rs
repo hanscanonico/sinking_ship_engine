@@ -74,22 +74,22 @@ impl RoomCodec {
 
     /// I and O left out, so none reads as 1 or 0.
     pub const CODE_LETTERS: &'static str = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-    pub const FIRST_PRINTABLE: u8 = 0x20;
-    pub const LAST_PRINTABLE: u8 = 0x7E;
+    const FIRST_PRINTABLE: u8 = 0x20;
+    const LAST_PRINTABLE: u8 = 0x7E;
 
-    pub const NOBODY: i32 = 0xFF;
-    pub const HOST_FLAG: i32 = 1;
-    pub const BOT_FLAG: i32 = 2;
-    pub const WATCH_FLAG: i32 = 4;
+    const NOBODY: i32 = 0xFF;
+    const HOST_FLAG: i32 = 1;
+    const BOT_FLAG: i32 = 2;
+    const WATCH_FLAG: i32 = 4;
 
-    pub const NO_SEAT: i32 = 0xFF;
+    const NO_SEAT: i32 = 0xFF;
 
     /// SHA-256: all zero in a BEGIN for a match with none.
     pub const DIGEST_BYTES: usize = 32;
 
-    pub const FAST_FLAG: i32 = 1;
-    pub const BONUSES_FLAG: i32 = 2;
-    pub const CROWD_FLAG: i32 = 4;
+    const FAST_FLAG: i32 = 1;
+    const BONUSES_FLAG: i32 = 2;
+    const CROWD_FLAG: i32 = 4;
 
     pub const REFUSAL_COUNT: i32 = 19;
 

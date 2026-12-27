@@ -13,12 +13,10 @@
 # Tooling: tests, capture runs, diagnostics, parity accessors
 
 arm_poses::clear — tooling: Called only by Unity's FirstPersonArmsTests (a check that the arms stay clear of the crosshair and readouts); no game code calls it
-arm_poses::on_canvas — tooling: Called only by Unity's FirstPersonArmsTests, as the projection helper for that arms-vs-HUD check
 brawl_marks::BrawlMarks::fit — tooling: Unity's Fit is read only by BrawlMarksTests; a test accessor
 broken_glass::BrokenGlass::broken — tooling: Unity reads it only in MatchView.GlassAndPockets, the capture's self-report (CaptureRun tooling)
 deck_debris::DeckDebris::falling — tooling: Unity's DeckDebris.Falling is read only by DeckDebrisTests; a test accessor
 deck_debris::DeckDebris::lying — tooling: Unity's DeckDebris.Lying() is called only by DeckDebrisTests; a test accessor
-figure_detail::distance_at — tooling: Rust-only helper for the reader and the tests (no FigureDetail.cs; Unity used a LODGroup). The client uses figure_detail::detail.
 fittings::Fittings::by_family — tooling: Rust-only diagnostic sibling of counts(), used by the fittings tests.
 fittings::Fittings::digest — tooling: Determinism digest. Unity's Fittings.Digest is read only by FittingsTests.
 flotsam::Flot::tilt — tooling: Rust-only test accessor (Unity's Flotsam has none). The client draws flot.turn, which already holds the tilt.
@@ -36,7 +34,6 @@ fx_cue::FxCue::describe — tooling: Test/diagnostic text. Unity's FxCue.Describ
 gash_fx::GashFx::asked — tooling: Test accessor. Unity's GashFx.Asked is read only by GashTests.
 gash_fx::GashFx::lying — tooling: Test accessor. Unity's GashFx.Lying is read only by GashTests.
 ghost_walk::GhostWalk::body — tooling: Unity reads walk.Body only in CaptureRun's capture log. The client has no capture run.
-her_motion::HerMotion::spin_rate — tooling: Rust-only test accessor (no Unity file). The client uses felt(), which already includes the spin rate.
 hinge_swing::Swing::still — tooling: Rust-only test predicate (rate == 0). No Unity counterpart.
 hull_drawing::draw — tooling: Stands in for C# HullDrawing.Into's default arguments. ship_drawing calls hull_drawing::into with its shares (as Unity's ShipDrawing does).
 hull_shape::HullShape::new — tooling: her data's sections with no looks of hers, which the tests hold her drawn shell and her pieces to. The game draws HullShape::of.
@@ -48,7 +45,6 @@ particles::Grain::plain — tooling: test helper copying Unity's Emit(count) def
 people_fx::PeopleFx::chosen — tooling: diagnostic counter, Rust-only (ADR 0030 has no Unity class). A sibling of counts()/made().
 people_fx::State::resting — tooling: test fixture. The client builds every body's State with State::of(entry, rules) (client/src/people.rs).
 pour_plan::PourPlan::off_shell_of — tooling: test accessor; the plan reads off_shell internally. Unity's OffShellOf has no non-test caller either.
-seat_figure::SeatFigure::stride_of — tooling: test accessor. Unity's SeatFigure.StrideOf has no non-test caller either.
 ship_fittings::in_turn — tooling: single-thread `spread` for dress_beside, used by client tests; the game spreads on a job pool (fitted.rs spread_on)
 sound_cue::SoundCue::describe — tooling: log/diagnostic line (Unity's AudioCue.ToString); nothing in the game needs it
 ship_drawing::railings — tooling: draws every railing at once for the tests; the client draws them one by one (client/src/railings.rs).

@@ -42,7 +42,7 @@ pub const BAND_AT: f32 = 0.42;
 pub(crate) const BAND_STEP: f32 = 0.125;
 pub const BAND_DEEP: f32 = 0.042;
 /// Nits: told apart in the dark, where the eye makes any more a lamp, and nothing by day.
-pub const BAND_GLOW: f32 = 0.025;
+const BAND_GLOW: f32 = 0.025;
 /// With many kinds worn, so every kind still shows apart (ADR 0112), and over a skirt's belt.
 pub const BAND_LOWEST: f32 = 0.17;
 pub(crate) const BAND_FILL: f32 = 0.85;

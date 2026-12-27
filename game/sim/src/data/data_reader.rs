@@ -98,7 +98,7 @@ impl<'a> DataReader<'a> {
         i32::try_from(value).map_err(|_| self.wrong(name, "a whole number that fits 32 bits"))
     }
 
-    pub fn read_long(&mut self, name: &str) -> Result<i64, DataError> {
+    fn read_long(&mut self, name: &str) -> Result<i64, DataError> {
         let value = self.raw(name)?;
         if value.kind != JsonKind::Number {
             return Err(self.wrong(name, "a whole number"));
@@ -233,7 +233,7 @@ impl<'a> DataReader<'a> {
     }
 
     /// A null stays `None`, for the class's problems to tell.
-    pub fn read_objects<T>(
+    fn read_objects<T>(
         &mut self,
         name: &str,
         mut read: impl FnMut(&'a JsonValue, &str) -> Result<T, DataError>,

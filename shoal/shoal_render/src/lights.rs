@@ -10,13 +10,13 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use crate::bodies::{self, BodyShape};
 use crate::cull::Frustum;
 
-pub const MAX_LIGHTS: usize = 1024;
-pub const MAX_PER_CLUSTER: u32 = 96;
-pub const CLUSTERS: (u32, u32, u32) = (16, 9, 24);
-pub const CLUSTER_NEAR: f32 = 0.5;
-pub const CLUSTER_FAR: f32 = 400.0;
+const MAX_LIGHTS: usize = 1024;
+const MAX_PER_CLUSTER: u32 = 96;
+const CLUSTERS: (u32, u32, u32) = (16, 9, 24);
+const CLUSTER_NEAR: f32 = 0.5;
+const CLUSTER_FAR: f32 = 400.0;
 pub const ATLAS_SIZE: u32 = 4096;
-pub const FACE_SIZE: u32 = 256;
+const FACE_SIZE: u32 = 256;
 /// Two lamps' twelve faces still fit the atlas.
 const FINEST_FACE: u32 = 1024;
 /// Of faces finer than `FACE_SIZE`: wider, a tap leaves what it is to find.

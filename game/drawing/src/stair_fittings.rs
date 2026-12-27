@@ -371,7 +371,7 @@ pub fn unrailed(layout: &ShipLayout, ramp: &ShipRamp, far: bool) -> f32 {
 }
 
 /// Metres of a stair's run its well's railing may leave open at the head, to turn in by.
-pub const HEAD_OPEN_MOST: f64 = 0.5;
+const HEAD_OPEN_MOST: f64 = 0.5;
 
 /// Metres of a side's run from its head that its well's railing leaves open (ADR 0507).
 pub fn unrailed_head(layout: &ShipLayout, ramp: &ShipRamp, far: bool) -> f32 {

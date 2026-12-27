@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 /// A lit fragment binds 18, the transparent pass 20, over wgpu's default 16 (D3D12 takes 64+).
-pub const SAMPLED_TEXTURES_PER_STAGE: u32 = 32;
+const SAMPLED_TEXTURES_PER_STAGE: u32 = 32;
 
 /// The frame's group alone gives the vertex stage six, over which a pass adds its own.
 const STORAGE_BUFFERS_PER_STAGE: u32 = 12;

@@ -177,7 +177,7 @@ impl RoomServer {
     pub const RTT_SAMPLES: usize = 512;
 
     /// A free code comes at the first draw but for a sliver of the time, unless `Draws` is broken.
-    pub const CODE_DRAWS: i32 = 16;
+    const CODE_DRAWS: i32 = 16;
 
     /// The caller keeps its own clone of `wire` to poll a socket; no `microseconds`, all zero.
     pub fn new(

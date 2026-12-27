@@ -31,7 +31,7 @@ pub(crate) const WOOD_PIN_OUT: f32 = 0.012;
 pub(crate) const STEEL_LEAF: &str = "steel_leaf";
 pub(crate) const WOOD_LEAF: &str = "wood_leaf";
 pub(crate) const CASTING: &[&str] = &[STEEL_LEAF, WOOD_LEAF];
-pub const CURTAIN: &str = "door_curtain";
+const CURTAIN: &str = "door_curtain";
 
 pub const BAR: f32 = 0.15;
 pub const CORNER: f32 = 0.26;

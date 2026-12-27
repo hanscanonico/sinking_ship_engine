@@ -4,30 +4,30 @@ use glam::{Vec3, Vec4};
 use shoal_render::{Flow, MaterialDesc, OceanSettings, Surface, Water};
 
 /// m/s at which her flowing water is half whitewater.
-pub const INNER_FOAM: f32 = 3.0;
-pub const INNER_WATER: Water = Water {
+const INNER_FOAM: f32 = 3.0;
+const INNER_WATER: Water = Water {
     // Half `Water::MURKY`'s: under her lamps its murk lay as a pale veil over what was drowned.
     scatter: Vec3::new(0.018, 0.029, 0.026),
     flow: Flow::Body { foam: INNER_FOAM },
     ..Water::MURKY
 };
 /// Brown: a floor under 30 cm of it is lost.
-pub const FOULED_ABSORB: Vec3 = Vec3::new(2.4, 2.85, 3.9);
-pub const FOULED_SCATTER: Vec3 = Vec3::new(0.03, 0.025, 0.015);
+const FOULED_ABSORB: Vec3 = Vec3::new(2.4, 2.85, 3.9);
+const FOULED_SCATTER: Vec3 = Vec3::new(0.03, 0.025, 0.015);
 /// Shipped water's share of the sea's scatter: what `ocean.wgsl` keeps of it where it is churned.
-pub const SHIPPED_PALE: f32 = 0.6;
+const SHIPPED_PALE: f32 = 0.6;
 /// Unity's smoothness 0.96.
-pub const INNER_WATER_ROUGHNESS: f32 = 0.04;
+const INNER_WATER_ROUGHNESS: f32 = 0.04;
 /// Nits of the sea's light.
-pub const POCKET_GLOW: f32 = 0.16;
+const POCKET_GLOW: f32 = 0.16;
 /// Its ripples' steepness, still water's being 0.06.
-pub const POCKET_LAP: f32 = 0.45;
+const POCKET_LAP: f32 = 0.45;
 
 /// Metres.
-pub const POUR_THICK: f32 = 0.05;
+const POUR_THICK: f32 = 0.05;
 /// m/s at which a fall is half whitewater.
-pub const POUR_FOAM: f32 = 2.5;
-pub const POUR_WATER: Water = Water {
+const POUR_FOAM: f32 = 2.5;
+const POUR_WATER: Water = Water {
     flow: Flow::Sheet {
         thick: POUR_THICK,
         foam: POUR_FOAM,
@@ -36,7 +36,7 @@ pub const POUR_WATER: Water = Water {
 };
 
 /// m/s out from the patch's middle: a pour's at its weakest and at its strongest.
-pub const FROTH_SPEED: [f32; 2] = [0.4, 1.6];
+const FROTH_SPEED: [f32; 2] = [0.4, 1.6];
 
 pub fn sheet_look() -> MaterialDesc {
     MaterialDesc {
@@ -164,4 +164,4 @@ pub fn froth_flow(local: Vec3, right: Vec3, forward: Vec3, size: Vec3, strength:
 }
 
 /// Of the way out from its middle to its round.
-pub const FROTH_FASTEST_OUT: f32 = 0.35;
+const FROTH_FASTEST_OUT: f32 = 0.35;

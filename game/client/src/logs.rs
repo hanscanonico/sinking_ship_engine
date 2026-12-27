@@ -84,7 +84,7 @@ fn name_of(at: shell::replays::Stamp, pid: u32) -> String {
 }
 
 /// Logs past the newest `keep` deleted (their names sort by when).
-pub fn prune(folder: &Path, keep: usize) {
+fn prune(folder: &Path, keep: usize) {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return;
     };

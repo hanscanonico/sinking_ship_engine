@@ -13,10 +13,10 @@ use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 
 /// A second BEGIN this soon after the last is the server's mistake (OnlineSession's MinBuildGapMs).
-pub const MIN_BUILD_GAP_MS: i64 = 1000;
+const MIN_BUILD_GAP_MS: i64 = 1000;
 
 /// A drop this soon after a stall past silence_timeout is Away (OnlineSession's AwayGraceMs).
-pub const AWAY_GRACE_MS: i64 = 3000;
+const AWAY_GRACE_MS: i64 = 3000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Note {

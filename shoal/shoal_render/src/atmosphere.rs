@@ -53,7 +53,7 @@ impl Atmosphere {
     }
 
     /// Per km.
-    pub fn extinction(&self, height_km: f64) -> [f64; 3] {
+    fn extinction(&self, height_km: f64) -> [f64; 3] {
         let h = height_km.max(0.0);
         let rayleigh = (-h / self.rayleigh_height_km as f64).exp();
         let mie = (-h / self.mie_height_km as f64).exp()
@@ -70,7 +70,7 @@ impl Atmosphere {
     }
 
     /// Up to the air's top at cosine `mu` to the zenith; None when the ray meets the ground.
-    pub fn optical_depth(&self, altitude_km: f32, mu: f32) -> Option<Vec3> {
+    fn optical_depth(&self, altitude_km: f32, mu: f32) -> Option<Vec3> {
         let ground = self.ground_radius_km as f64;
         let top = self.top_radius_km as f64;
         let r = ground + altitude_km.max(0.0) as f64;
@@ -96,7 +96,7 @@ impl Atmosphere {
         Some(Vec3::new(depth[0] as f32, depth[1] as f32, depth[2] as f32))
     }
 
-    pub fn transmittance(&self, altitude_km: f32, mu: f32) -> Vec3 {
+    fn transmittance(&self, altitude_km: f32, mu: f32) -> Vec3 {
         self.optical_depth(altitude_km, mu).map_or(Vec3::ZERO, |d| {
             Vec3::new((-d.x).exp(), (-d.y).exp(), (-d.z).exp())
         })
@@ -128,34 +128,34 @@ impl Atmosphere {
 /// `Lighting::haze` at which the aerosols are Hillaire's Earth.
 pub const HAZE_EARTH: f32 = 0.35;
 /// Radians at the horizon (the astronomers' 34').
-pub const AIR_REFRACTION: f32 = 0.0099;
+const AIR_REFRACTION: f32 = 0.0099;
 
-pub const TRANSMITTANCE_SIZE: (u32, u32) = (256, 64);
-pub const MULTI_SIZE: u32 = 32;
-pub const SKY_VIEW_SIZE: (u32, u32) = (192, 108);
-pub const AERIAL_SIZE: (u32, u32, u32) = (32, 32, 32);
-pub const FOG_SIZE: (u32, u32, u32) = (160, 90, 64);
+const TRANSMITTANCE_SIZE: (u32, u32) = (256, 64);
+const MULTI_SIZE: u32 = 32;
+const SKY_VIEW_SIZE: (u32, u32) = (192, 108);
+const AERIAL_SIZE: (u32, u32, u32) = (32, 32, 32);
+const FOG_SIZE: (u32, u32, u32) = (160, 90, 64);
 /// Fixed whatever the screen, so the clouds' walk costs the same on every screen (ADR 0078).
-pub const CLOUD_VIEW_SIZE: (u32, u32) = (800, 450);
+const CLOUD_VIEW_SIZE: (u32, u32) = (800, 450);
 
 /// View depth in metres; the fog's slices deepen by a fixed share from FOG_NEAR to FOG_FAR.
-pub const FOG_NEAR: f32 = 1.0;
-pub const FOG_FAR: f32 = 20_000.0;
-pub const AERIAL_FAR: f32 = 32_000.0;
+const FOG_NEAR: f32 = 1.0;
+const FOG_FAR: f32 = 20_000.0;
+const AERIAL_FAR: f32 = 32_000.0;
 
 /// Henyey-Greenstein asymmetry; the albedo and gains below at 1 leave the light as it is.
-pub const FOG_PHASE_G: f32 = 0.6;
-pub const FOG_ALBEDO: f32 = 1.0;
-pub const FOG_SUN_GAIN: f32 = 1.0;
-pub const FOG_LAMP_GAIN: f32 = 1.0;
+const FOG_PHASE_G: f32 = 0.6;
+const FOG_ALBEDO: f32 = 1.0;
+const FOG_SUN_GAIN: f32 = 1.0;
+const FOG_LAMP_GAIN: f32 = 1.0;
 /// Share of `Lighting::glow` lighting the fog (ADR 0042).
-pub const FOG_GLOW_GAIN: f32 = 0.12;
+const FOG_GLOW_GAIN: f32 = 0.12;
 
 /// Radians.
-pub const MOON_RADIUS: f32 = 0.0045;
+const MOON_RADIUS: f32 = 0.0045;
 
 /// Lux the sky-view table is scaled by, so its half floats hold noon and deep twilight alike.
-pub fn sky_scale(sun_lux: f32, elevation_deg: f32) -> f32 {
+fn sky_scale(sun_lux: f32, elevation_deg: f32) -> f32 {
     let twilight = if elevation_deg >= 0.0 {
         1.0
     } else {
@@ -166,7 +166,7 @@ pub fn sky_scale(sun_lux: f32, elevation_deg: f32) -> f32 {
 
 /// Metres of view depth at slice boundary `k` (0 to FOG_SIZE.2).
 #[cfg(test)]
-pub fn fog_slice_depth(k: f32) -> f32 {
+fn fog_slice_depth(k: f32) -> f32 {
     let n = FOG_SIZE.2 as f32;
     if k < 1.0 {
         return k.max(0.0) * FOG_NEAR;
@@ -176,7 +176,7 @@ pub fn fog_slice_depth(k: f32) -> f32 {
 
 /// `fog_slice_depth`'s inverse.
 #[cfg(test)]
-pub fn fog_slice_of(z: f32) -> f32 {
+fn fog_slice_of(z: f32) -> f32 {
     let n = FOG_SIZE.2 as f32;
     if z < FOG_NEAR {
         return z.max(0.0) / FOG_NEAR;
@@ -186,7 +186,7 @@ pub fn fog_slice_of(z: f32) -> f32 {
 
 /// Bruneton's mapping, as `common.wgsl: air_transmittance_uv`, before the half-texel inset.
 #[cfg(test)]
-pub fn transmittance_unit(a: &Atmosphere, r: f32, mu: f32) -> (f32, f32) {
+fn transmittance_unit(a: &Atmosphere, r: f32, mu: f32) -> (f32, f32) {
     let (bottom, top) = (a.ground_radius_km, a.top_radius_km);
     let h = (top * top - bottom * bottom).max(0.0).sqrt();
     let rho = (r * r - bottom * bottom).max(0.0).sqrt();
@@ -197,7 +197,7 @@ pub fn transmittance_unit(a: &Atmosphere, r: f32, mu: f32) -> (f32, f32) {
 
 /// `transmittance_unit`'s inverse, as `atmosphere.wgsl: transmittance` works its texels out.
 #[cfg(test)]
-pub fn transmittance_ray(a: &Atmosphere, x_mu: f32, x_r: f32) -> (f32, f32) {
+fn transmittance_ray(a: &Atmosphere, x_mu: f32, x_r: f32) -> (f32, f32) {
     let (bottom, top) = (a.ground_radius_km, a.top_radius_km);
     let h = (top * top - bottom * bottom).sqrt();
     let rho = h * x_r;

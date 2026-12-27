@@ -113,7 +113,7 @@ pub fn bin_of(lum: f32) -> u32 {
     not(test),
     expect(dead_code, reason = "the shader's arithmetic, here for the tests")
 )]
-pub fn under_share(counts: &[f32; 256], share: f32) -> f32 {
+fn under_share(counts: &[f32; 256], share: f32) -> f32 {
     let total: f32 = counts[1..].iter().sum();
     let at = total * share;
     let mut seen = 0.0;
@@ -132,7 +132,7 @@ pub fn under_share(counts: &[f32; 256], share: f32) -> f32 {
     not(test),
     expect(dead_code, reason = "the shader's arithmetic, here for the tests")
 )]
-pub fn aimed_ev(average: f32, compensation: f32, held: Option<(f32, Highlights)>) -> f32 {
+fn aimed_ev(average: f32, compensation: f32, held: Option<(f32, Highlights)>) -> f32 {
     let grey = (100.0f32 / 12.5).log2();
     let aim = average + grey - compensation;
     match held {
@@ -146,7 +146,7 @@ pub fn aimed_ev(average: f32, compensation: f32, held: Option<(f32, Highlights)>
     not(test),
     expect(dead_code, reason = "the shader's arithmetic, here for the tests")
 )]
-pub fn centre_weight(uv: [f32; 2], weight: f32) -> u32 {
+fn centre_weight(uv: [f32; 2], weight: f32) -> u32 {
     let d = [(uv[0] - 0.5) * 2.0, (uv[1] - 0.5) * 2.0];
     let fall = (1.0 - (d[0] * d[0] + d[1] * d[1]) * 0.5).clamp(0.0, 1.0);
     1 + (weight * fall * fall).round() as u32

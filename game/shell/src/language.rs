@@ -9,7 +9,7 @@ use crate::po_catalog::PoCatalog;
 pub const SOURCE: &str = "en";
 
 /// For a noun a sentence needs with its article: "the lifebuoy" is "la bouée".
-pub const WITH_ARTICLE_CONTEXT: &str = "the";
+const WITH_ARTICLE_CONTEXT: &str = "the";
 
 /// "Space" is "Espace".
 pub const KEY_CONTEXT: &str = "key";
@@ -159,7 +159,7 @@ impl Language {
         Language::with_catalog(&picked, catalog)
     }
 
-    pub fn with_catalog(code: &str, catalog: PoCatalog) -> Language {
+    fn with_catalog(code: &str, catalog: PoCatalog) -> Language {
         let code = pick(code);
         let catalog = (code != SOURCE).then_some(catalog);
         Language { code, catalog }
@@ -379,11 +379,11 @@ pub fn small(text: &str) -> String {
 }
 
 /// Kept small but as a heading's first: "Aft of O", not the Godot game's "Aft Of O".
-pub const SMALL_WORDS: [&str; 13] = [
+const SMALL_WORDS: [&str; 13] = [
     "a", "an", "and", "at", "by", "for", "in", "of", "on", "or", "the", "to", "with",
 ];
 
-/// Each word's first letter up but [`SMALL_WORDS`] after the first (Unity ResultsText.Titled).
+/// Each word's first letter up but `SMALL_WORDS` after the first (Unity ResultsText.Titled).
 pub fn titled_english(name: &str) -> String {
     let spaced = name.replace('_', " ");
     spaced

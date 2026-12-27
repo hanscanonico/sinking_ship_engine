@@ -44,7 +44,7 @@ pub struct Panel {
 }
 
 impl BugReport {
-    pub fn is_open(&self) -> bool {
+    fn is_open(&self) -> bool {
         self.open.is_some()
     }
 

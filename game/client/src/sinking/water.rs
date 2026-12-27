@@ -28,7 +28,7 @@ use sim::ticks::Ticks;
 use std::sync::Arc;
 
 /// Seconds a frame's pours age at most, so a seek bursts no bubbles at once (Unity's `MostPoured`).
-pub const MOST_POURED: f64 = 0.1;
+const MOST_POURED: f64 = 0.1;
 
 /// Metres over the sea's face its lap wets her plating.
 const WET_REACH: f32 = 0.6;
@@ -80,7 +80,7 @@ pub struct WaterMeshes {
 }
 
 pub const FLOODS: usize = 4;
-pub const OPEN_FLOOD: usize = 3;
+const OPEN_FLOOD: usize = 3;
 
 struct PieceJob {
     index: usize,

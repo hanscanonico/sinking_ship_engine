@@ -21,7 +21,7 @@ pub enum Picture {
     Garment(u8),
 }
 
-pub const HOUSES: u8 = 5;
+const HOUSES: u8 = 5;
 pub const SIGNALS: u8 = 12;
 pub const PENNANTS: u8 = 4;
 pub const GARMENTS: u8 = 7;

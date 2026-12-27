@@ -39,7 +39,7 @@ pub struct MatchTranscript {
 }
 
 impl MatchTranscript {
-    pub const DIGEST_LENGTH: i32 = 16;
+    const DIGEST_LENGTH: i32 = 16;
 
     /// By PlayerState.Cause.
     pub const CAUSES: &'static [&str] = &["none", "cold", "with her", "drowned"];
@@ -307,7 +307,7 @@ impl MatchTranscript {
     }
 
     /// Seats still in at her plunge (PlungeTick): out on or after it, or never.
-    pub fn at_the_plunge(sim: &MatchSim) -> String {
+    fn at_the_plunge(sim: &MatchSim) -> String {
         let plunge = sim.schedule.plunge_tick();
         if plunge < 0 || plunge >= sim.state.tick {
             return "no plunge while the match played".to_string();

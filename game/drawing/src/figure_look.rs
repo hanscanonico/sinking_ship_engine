@@ -77,7 +77,7 @@ pub const LIFEBELT: &str = "Lifebelt";
 /// After a garment's name: the same as it lies under a lifebelt, borne by it where that hides it.
 pub const BELTED: &str = "Belted";
 pub const TEETH: &str = "Teeth";
-pub const TONGUE: &str = "Tongue";
+const TONGUE: &str = "Tongue";
 /// A woman's hair as 1912 wore it, in her own's place: a style, so it is cut for her hat.
 pub const POMPADOUR: &str = "Pompadour";
 /// After a style's name, and their slot: its hair laid in locks, on a bare head in its place.

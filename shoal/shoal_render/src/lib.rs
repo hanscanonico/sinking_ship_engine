@@ -198,9 +198,6 @@ impl Default for Wet {
     }
 }
 
-/// Over half a pixel, so a wire's run of pixels never breaks up (ADR 0025; pbr.wgsl's too).
-pub const WIRE_LEAST_PX: f32 = 0.6;
-
 #[derive(Clone, Copy, Debug)]
 pub struct DrawItem {
     pub mesh: MeshHandle,
@@ -1279,6 +1276,9 @@ fn present_mode(vsync: bool) -> wgpu::PresentMode {
 mod tests {
     use super::*;
     use glam::Vec3;
+
+    /// Over half a pixel, so a wire's run of pixels never breaks up (ADR 0025; pbr.wgsl's too).
+    const WIRE_LEAST_PX: f32 = 0.6;
 
     /// pbr.wgsl's `wire_widened` reaches WIRE_LEAST_PX whichever way the eye looks.
     #[test]

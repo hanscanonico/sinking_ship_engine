@@ -57,7 +57,7 @@ pub const NET: Ware = ware("trawl_net", 1.56, 0.58, 0.44);
 pub const SACKS: Ware = ware("coal_sacks", 1.2, 0.48, 0.49);
 pub const CREELS: Ware = ware("creels", 0.64, 0.45, 0.69);
 
-pub const HANK: &str = "rope_hank";
+const HANK: &str = "rope_hank";
 pub const FENDER: &str = "rope_fender";
 pub const STAFF: &str = "ensign_staff";
 pub const SIGNAL_MAST: &str = "signal_mast";
@@ -99,7 +99,7 @@ pub(crate) const DOOR_CLEAR: f64 = 0.45;
 pub(crate) const APART: f64 = 0.25;
 
 /// Each a loose prop of her data, its kind its part, with its kilograms (ADR 0280).
-pub const WARES: [(Ware, f64); 8] = [
+const WARES: [(Ware, f64); 8] = [
     (BARREL, 60.0),
     (FISH_BOXES, 25.0),
     (LUGGAGE, 40.0),

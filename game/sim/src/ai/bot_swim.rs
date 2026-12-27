@@ -41,10 +41,10 @@ impl BotSwim {
     pub const PROBES: i32 = 8;
 
     /// Metres between the open-water points tried for a way round.
-    pub const SWIM_LEG: f64 = 1.5;
+    const SWIM_LEG: f64 = 1.5;
 
     /// Metres, well past what single-precision points can round a ring's leg by.
-    pub const RING_SLACK: f64 = 0.001;
+    const RING_SLACK: f64 = 0.001;
 
     pub fn new(
         walk_graph: Shared<WalkGraph>,

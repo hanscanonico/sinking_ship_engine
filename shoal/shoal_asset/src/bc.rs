@@ -176,7 +176,7 @@ fn decode_bc4(block: &[u8]) -> [u8; 16] {
     std::array::from_fn(|i| pal[((bits >> (3 * i)) & 7) as usize])
 }
 
-pub fn decode_bc5_block(block: &[u8; 16]) -> [[u8; 4]; 16] {
+fn decode_bc5_block(block: &[u8; 16]) -> [[u8; 4]; 16] {
     let (r, g) = (decode_bc4(&block[..8]), decode_bc4(&block[8..]));
     std::array::from_fn(|i| [r[i], g[i], 0, 255])
 }
@@ -307,7 +307,7 @@ fn expand(v: u32, bits: u32) -> u32 {
     v | (v >> bits)
 }
 
-pub fn decode_bc7_block(block: &[u8; 16]) -> [[u8; 4]; 16] {
+fn decode_bc7_block(block: &[u8; 16]) -> [[u8; 4]; 16] {
     if block[0] == 0 {
         return [[0; 4]; 16]; // reserved mode: transparent black
     }

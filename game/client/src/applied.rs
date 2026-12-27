@@ -11,7 +11,7 @@ use shoal_render::{
 use crate::match_loop::PITCH_LIMIT;
 
 /// Radians.
-pub const FLY_PITCH_LIMIT: f32 = 1.5;
+const FLY_PITCH_LIMIT: f32 = 1.5;
 
 /// A pad's sticks as the player set them (ADR 0215).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -180,8 +180,8 @@ const UNSWITCHED: [graphics_quality::Part; 1] =
     [graphics_quality::Part::ReprojectionForVolumetrics];
 
 /// Degrees; the night's sun stands far under the horizon (`dusk::NIGHT_DEG`).
-pub const SUN_LOWEST: f32 = -30.0;
-pub const SUN_HIGHEST: f32 = 89.0;
+const SUN_LOWEST: f32 = -30.0;
+const SUN_HIGHEST: f32 = 89.0;
 
 /// Shoal's default over the time of day's own range; at night a hold on highlights (ADR 0095).
 pub fn exposure(time: TimeOfDay, brightness: f32) -> Exposure {

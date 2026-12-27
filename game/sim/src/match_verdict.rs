@@ -72,7 +72,7 @@ impl MatchVerdict {
     }
 
     /// Seconds; each unspent spare meter (Double life) a full meter more. `spares` by seat.
-    pub fn cold_left(player: &PlayerState, spares: &[f64]) -> f64 {
+    fn cold_left(player: &PlayerState, spares: &[f64]) -> f64 {
         player.cold
             + if !spares.is_empty() {
                 spares[player.seat as usize]

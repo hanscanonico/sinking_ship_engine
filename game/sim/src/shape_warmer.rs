@@ -180,7 +180,7 @@ impl Kit {
     }
 
     /// The bots' decks graph (BotInputSource.DecksGraph) and her data hash; false when stopped.
-    pub fn for_making(&self, config: &Arc<MatchConfig>, stop: Stop<'_>) -> bool {
+    fn for_making(&self, config: &Arc<MatchConfig>, stop: Stop<'_>) -> bool {
         if self.bots.is_some() {
             if stopped(stop) {
                 return false;
@@ -284,7 +284,7 @@ impl Kit {
     }
 
     /// Pieces standing for less than Stride ticks, never read.
-    pub fn unmet(&mut self, stop: Stop<'_>) {
+    fn unmet(&mut self, stop: Stop<'_>) {
         for piece in 1..self.schedule.piece_count() {
             if stopped(stop) {
                 return;

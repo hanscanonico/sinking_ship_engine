@@ -75,7 +75,7 @@ impl Family {
 }
 
 /// Dressed before `FAMILIES`, its leaves laid out first for those that keep clear of them.
-pub const DOORS: Family =
+const DOORS: Family =
     family("DoorFittings", door_fittings::dress, false).with_casting(door_fittings::CASTING);
 
 /// After her doors, in the order set down; her rigging last, read off the match's rules.

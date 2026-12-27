@@ -7,7 +7,7 @@ use crate::{fullscreen_pipeline, GpuContext};
 use std::sync::Arc;
 
 /// Seconds a loader takes to sweep its bar once.
-pub const SWEEP_SECONDS: f32 = 1.4;
+const SWEEP_SECONDS: f32 = 1.4;
 
 /// Asked once, on the window's thread, with its width and height.
 pub type SplashDraw = Arc<dyn Fn(u32, u32) -> Option<SplashPicture> + Send + Sync>;
@@ -103,7 +103,7 @@ fn channels(srgb: bool, [r, g, b]: [u8; 3]) -> [f64; 3] {
 }
 
 /// How far through its sweep a loader is, `seconds` after it began.
-pub fn sweep_phase(seconds: f32) -> f32 {
+fn sweep_phase(seconds: f32) -> f32 {
     (seconds.max(0.0) / SWEEP_SECONDS).fract()
 }
 

@@ -34,13 +34,13 @@ pub const DUCK_REACH: f64 = 0.38;
 pub const CRAWL_EYE: f64 = 0.5;
 
 /// The floor of every duck: under a floor's edge by a stair's low side a crawler has less room.
-pub const SQUEEZED_EYE: f64 = 0.25;
+const SQUEEZED_EYE: f64 = 0.25;
 
 /// What an eye would stand lower under, it does not duck for before it is under it.
 pub const STOOP: f64 = 1.3;
 
 /// Seconds.
-pub const LOOK_AHEAD: f64 = 0.25;
+const LOOK_AHEAD: f64 = 0.25;
 
 /// Metres, however fast it goes.
 pub const LOOKED: f64 = 1.76;

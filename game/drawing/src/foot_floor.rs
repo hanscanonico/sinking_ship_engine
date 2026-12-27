@@ -8,7 +8,7 @@ use sim::surfaces::Surfaces;
 use sim::vec3::Vec3;
 
 /// Metres over the body's feet a stride ahead up her steepest stair still finds its step.
-pub const STRIDE_UP: f64 = 0.65;
+const STRIDE_UP: f64 = 0.65;
 
 /// `None` where nothing lies under the foot within a step of the body's feet, a stair's stride.
 pub fn under(surfaces: &Surfaces, grand: &Grand, feet: Vec3, foot: Vec3, step: f64) -> Option<f64> {

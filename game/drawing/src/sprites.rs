@@ -71,8 +71,8 @@ pub enum SpriteLook {
 }
 
 /// Throws in a clot's picture (tools/make_spray.py), the ages of each, and frames along its sides.
-pub const CLOT_THROWS: u32 = 4;
-pub const CLOT_AGES: u32 = 16;
+const CLOT_THROWS: u32 = 4;
+const CLOT_AGES: u32 = 16;
 const CLOT_SHEET: u32 = 8;
 
 /// The frame of one of a clot's throws, `share` of its life gone.

@@ -31,13 +31,13 @@ use std::sync::Arc;
 
 /// Ticks a warned deck blinks on and off (StructureView's).
 pub const BLINK_TICKS: i32 = 6;
-pub const FALL_SECONDS: f64 = 0.5;
+const FALL_SECONDS: f64 = 0.5;
 
 /// A creaking funnel's lean and shudder, degrees, and the lean's seconds (StructureView's).
 pub const LEAN_DEG: f64 = 3.0;
-pub const SHUDDER_DEG: f64 = 0.5;
+const SHUDDER_DEG: f64 = 0.5;
 pub const SHUDDER_HZ: f64 = 5.0;
-pub const LEANING: f64 = 1.0;
+const LEANING: f64 = 1.0;
 
 /// A floating piece's least reach over the sea (m), and the foam it wears a second.
 const FLOT_RADIUS: f32 = 0.3;
@@ -239,6 +239,7 @@ impl SinkingScene {
         self.plan.as_ref()
     }
 
+    #[cfg(test)]
     pub fn wrecks(&self) -> &[DeckWreck] {
         &self.wrecks
     }
@@ -280,6 +281,7 @@ impl SinkingScene {
     }
 
     /// Grains up, splinters out, wreckage afloat.
+    #[cfg(test)]
     pub fn counts(&self) -> (usize, usize, usize) {
         (
             self.fx.grains(),
@@ -1000,7 +1002,7 @@ pub fn funnel_turned(fall: &FunnelFall, tick: f64, rest: f64, foot: f64) -> Mat4
     glam::DMat4::from_rotation_translation(turn, rim - turn * rim).as_mat4()
 }
 
-pub fn mat4_of(t: &Transform3D) -> Mat4 {
+fn mat4_of(t: &Transform3D) -> Mat4 {
     let cols = [t.basis.x(), t.basis.y(), t.basis.z()];
     let turn = DMat3::from_cols(
         DVec3::new(cols[0].x, cols[0].y, cols[0].z),

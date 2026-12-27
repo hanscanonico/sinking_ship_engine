@@ -64,7 +64,7 @@ impl WalkPieces {
 
     pub const ON_FLOOR: i32 = 1;
 
-    pub const ON_STAIR: i32 = 2;
+    const ON_STAIR: i32 = 2;
 
     pub fn new(
         layout: Arc<ShipLayout>,

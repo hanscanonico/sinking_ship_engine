@@ -274,7 +274,7 @@ pub fn black_at(layout: &ShipLayout, x: f64) -> f64 {
 }
 
 /// Its lowest under a white line, else her `white_above`, else her longest section top.
-pub fn black_top(layout: &ShipLayout) -> f64 {
+fn black_top(layout: &ShipLayout) -> f64 {
     if let Some(line) = scheme(&layout.resource_name).white_line {
         return black_at(layout, line.low[0]);
     }

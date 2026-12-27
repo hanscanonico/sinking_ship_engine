@@ -36,52 +36,52 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 /// The quietest footfall, at a stroll; a full run is 1.
-pub const STEP_SOFT: f64 = 0.45;
+const STEP_SOFT: f64 = 0.45;
 /// Metres a swimmer covers between strokes: about two a second at swim speed.
-pub const SWIM_STROKE: f64 = 1.1;
+const SWIM_STROKE: f64 = 1.1;
 /// A collapse's telegraph is the same wood giving way as the collapse, quieter.
-pub const COLLAPSING_GAIN: f64 = 0.6;
+const COLLAPSING_GAIN: f64 = 0.6;
 /// Ticks between one groan of a straining room and the next.
 pub const STRAIN_EVERY: i32 = Ticks::RATE * 5 / 4;
-pub const LEAST_STRAIN_GAIN: f64 = 0.35;
+const LEAST_STRAIN_GAIN: f64 = 0.35;
 /// Feet this close above the water they are in splash as they step, in metres.
-pub const WET_ABOVE: f64 = 0.3;
+const WET_ABOVE: f64 = 0.3;
 /// At wade depth a step lands this much louder and further apart than in a film of water.
-pub const WADE_LOUD: f64 = 1.4;
-pub const WADE_STRIDE: f64 = 1.3;
+const WADE_LOUD: f64 = 1.4;
+const WADE_STRIDE: f64 = 1.3;
 /// A landing's least thud; one costing LANDING_LOUD_TICKS of stagger or more lands at full.
-pub const LANDING_SOFT: f64 = 0.35;
+const LANDING_SOFT: f64 = 0.35;
 pub const LANDING_LOUD_TICKS: i32 = 12;
 /// A body slammed into her (ADR 0294) thuds as a landing does, by the stagger it has left.
-pub const SLAM_SOFT: f64 = 0.6;
+const SLAM_SOFT: f64 = 0.6;
 /// Climbing out of the water: the wet landing's splash of the water running off.
-pub const CLIMB_OUT_SPLASH: f64 = 0.3;
+const CLIMB_OUT_SPLASH: f64 = 0.3;
 /// A jump's effort is the shove's grunt, this much quieter.
-pub const JUMP_EFFORT: f64 = 0.5;
+const JUMP_EFFORT: f64 = 0.5;
 /// Strain is degrees of trim and heel changed, plus SINK_STRAIN per metre she settles.
-pub const SINK_STRAIN: f64 = 4.0;
-pub const CREAK_STRAIN: f64 = 1.0;
-pub const GROAN_STRAIN: f64 = 5.0;
+const SINK_STRAIN: f64 = 4.0;
+const CREAK_STRAIN: f64 = 1.0;
+const GROAN_STRAIN: f64 = 5.0;
 /// Strain built every tick even at rest, so the hull is never silent for long.
-pub const SETTLE_STRAIN: f64 = 0.004;
+const SETTLE_STRAIN: f64 = 0.004;
 /// Metres round the listener a creak sounds from; KEEL_BELOW, under her lowest deck, a groan.
-pub const CREAK_SPREAD: f64 = 6.0;
+const CREAK_SPREAD: f64 = 6.0;
 pub(crate) const KEEL_BELOW: f64 = 0.8;
 /// Metres a crate slides between scrapes; SCRAPE_LOUD, the speed heard loudest.
-pub const SCRAPE_STRIDE: f64 = 0.4;
-pub const SCRAPE_LOUD: f64 = 3.0;
+const SCRAPE_STRIDE: f64 = 0.4;
+const SCRAPE_LOUD: f64 = 3.0;
 /// The quietest scrape and thud; a full one is 1.
-pub const CARGO_SOFT: f64 = 0.4;
+const CARGO_SOFT: f64 = 0.4;
 /// A chair struck over meeting her floor, and the ticks it is drawn going over in.
 pub const FALLEN_GAIN: f64 = 0.6;
 /// Thuds of props landing in one tick: a roomful going over as she lists is not 400 sounds.
 const FALLEN_AT_ONCE: usize = 3;
 pub const FALL_TICKS: i32 = crate::loose_view::FALLS_IN as i32;
 /// Speed a crate loses in a tick heard as a thud; THUD_LOUD, the loss heard loudest.
-pub const THUD_DROP: f64 = 2.0;
-pub const THUD_LOUD: f64 = 4.0;
+const THUD_DROP: f64 = 2.0;
+const THUD_LOUD: f64 = 4.0;
 /// A crate the water lifts off the deck splashes this soft; one a tick at most.
-pub const AFLOAT_GAIN: f64 = 0.45;
+const AFLOAT_GAIN: f64 = 0.45;
 /// Metres over a cell's lowest floor corner heard breaking in; POURS, across an opening.
 pub const SHOWS: f64 = 0.02;
 pub const POURS: f64 = 0.03;

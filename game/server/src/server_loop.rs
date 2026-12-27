@@ -57,7 +57,7 @@ pub struct ServerLoop {
 
 impl ServerLoop {
     /// Past it a hitch makes the matches run late rather than fast-forward.
-    pub const MAX_BEATS_PER_FRAME: i32 = 5;
+    const MAX_BEATS_PER_FRAME: i32 = 5;
 
     /// Seeds from the CSPRNG too, unless a seed of 0 or more asks for runs that repeat.
     pub fn draws_for(seed: i64) -> ServerDraws {
@@ -286,7 +286,7 @@ impl ServerLoop {
 }
 
 /// UTC, not the machine's zone as in C#: std has none, and a container's is UTC.
-pub fn utc_time_of_day() -> String {
+fn utc_time_of_day() -> String {
     let seconds = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());

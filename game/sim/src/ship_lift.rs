@@ -58,7 +58,7 @@ struct Leg {
 
 impl ShipLift {
     /// Mean metres a second between two landings.
-    pub const PACE: f64 = 1.0;
+    const PACE: f64 = 1.0;
 
     /// Metres a second midway between them, as it is eased off and in.
     pub const BEST: f64 = 1.5 * Self::PACE;

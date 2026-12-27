@@ -197,7 +197,7 @@ impl BotFloorWay {
     pub const LEAN: f64 = 0.5;
 
     /// The most ways it looks for along one leg once off the last it found.
-    pub const FINDS: i32 = 4;
+    const FINDS: i32 = 4;
 
     /// Across, down, and which two of the four squares beside it (over, before, after, under).
     const WAYS: [(i32, i32, usize, usize); 8] = [

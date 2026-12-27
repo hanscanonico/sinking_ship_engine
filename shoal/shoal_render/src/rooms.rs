@@ -12,12 +12,12 @@ pub const MAX_ROOMS: usize = 64;
 pub const MAX_APERTURES: usize = 256;
 
 /// The rest lands on its reveal, or is shaded by what stands outside, which the CPU cannot see.
-pub const SUN_IN: f32 = 0.6;
-pub const SUN_CLOUD_DIM: f32 = 0.6;
+const SUN_IN: f32 = 0.6;
+const SUN_CLOUD_DIM: f32 = 0.6;
 /// The sphere's `1 / (1 − ρ)` runs away near 1.
-pub const ALBEDO_MOST: f32 = 0.85;
+const ALBEDO_MOST: f32 = 0.85;
 /// Metres past its box: a lamp under the deckhead.
-pub const LAMP_MARGIN: f32 = 0.3;
+const LAMP_MARGIN: f32 = 0.3;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RoomLight {

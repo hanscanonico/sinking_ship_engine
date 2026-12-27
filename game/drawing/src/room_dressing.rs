@@ -23,12 +23,12 @@ pub const BRINE_COIL: &str = "brine_coil";
 /// As made in tools/models/furnishings.py.
 pub const SHELF_HALF: f64 = 0.5;
 pub const SHELF_TOP: f64 = 0.4;
-pub const SWITCHBOARD_HALF: f64 = 0.5;
-pub const SWITCHBOARD_TOP: f64 = 2.0;
-pub const BRINE_WIDE: f64 = 1.0;
+const SWITCHBOARD_HALF: f64 = 0.5;
+const SWITCHBOARD_TOP: f64 = 2.0;
+const BRINE_WIDE: f64 = 1.0;
 pub const BRINE_HIGH: f64 = 0.5;
 /// The band's top under the deckhead, and the least height of its foot over the floor.
-pub const BRINE_UNDER: f64 = 0.05;
+const BRINE_UNDER: f64 = 0.05;
 pub const BRINE_LEAST_FOOT: f64 = 1.7;
 const BRINE_STEP: f64 = 0.1;
 const BRINE_LEAST: f64 = 0.5;

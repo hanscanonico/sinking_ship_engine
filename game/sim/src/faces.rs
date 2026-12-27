@@ -100,7 +100,7 @@ impl Faces {
     pub const PLATE: f64 = 0.1;
 
     /// Her deck edge: the highest outline point within this share of her widest.
-    pub const EDGE_SHARE: f64 = 0.95;
+    const EDGE_SHARE: f64 = 0.95;
 
     /// Bands within this of each other in breadth are one plate.
     pub const SAME: f64 = 0.05;

@@ -161,7 +161,7 @@ impl Clone for ShipStructure {
 
 impl ShipStructure {
     /// How far inside a body's radius of her shell OffHull() leaves a climber be.
-    pub const HULL_SLACK: f64 = 0.001;
+    const HULL_SLACK: f64 = 0.001;
 
     pub fn cell_named(&self, cell_name: &str) -> i32 {
         self.cells

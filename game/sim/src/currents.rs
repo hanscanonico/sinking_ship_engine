@@ -99,20 +99,20 @@ impl Currents {
     pub const AT_IT: f64 = 0.01;
 
     /// In current_reach.
-    pub const GRID_SHARE: f64 = 0.5;
+    const GRID_SHARE: f64 = 0.5;
 
     /// Metres a jet slackens over, half in and half out at its sides, and at the end of its reach.
-    pub const SLACKENS: f64 = 0.8;
+    const SLACKENS: f64 = 0.8;
     pub const SPENT: f64 = 3.0;
 
     /// They move no water a body feels.
-    pub const SEEPS: &'static [ship_opening::OpeningKind] = &[
+    const SEEPS: &'static [ship_opening::OpeningKind] = &[
         ship_opening::OpeningKind::Leak,
         ship_opening::OpeningKind::FloorGaps,
         ship_opening::OpeningKind::Vent,
     ];
 
-    pub const FALLS_THROUGH: &'static [ship_opening::OpeningKind] = &[
+    const FALLS_THROUGH: &'static [ship_opening::OpeningKind] = &[
         ship_opening::OpeningKind::Stairwell,
         ship_opening::OpeningKind::Hatch,
     ];

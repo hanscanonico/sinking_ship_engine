@@ -26,18 +26,18 @@ fn project(camera: &EyeCamera, world: Vec3) -> Option<Vec2> {
 }
 
 /// Metres over a seat's head.
-pub const SEAT_LIFT: f32 = 0.6;
+const SEAT_LIFT: f32 = 0.6;
 
-pub const FAR_SCALE: f32 = 0.6;
+const FAR_SCALE: f32 = 0.6;
 
 /// Pixels in from the edge an arrow out of view stands, and an arrow in view may come.
-pub const EDGE_INSET: f32 = 56.0;
+const EDGE_INSET: f32 = 56.0;
 pub const IN_VIEW: f32 = 24.0;
 
 /// Pixels as the HUD draws them; BADGE_R is the HUD's own badges', which a row scales.
 pub const ARROW_R: f32 = 12.0;
 pub const ARROW_LIFT: f32 = ARROW_R + 22.0;
-pub const LABEL: Vec2 = Vec2::new(52.0, 20.0);
+const LABEL: Vec2 = Vec2::new(52.0, 20.0);
 pub const ROW_R: f32 = 10.0;
 pub const BADGE_R: f32 = 13.0;
 pub const MOST_TALLIES: u32 = 5;

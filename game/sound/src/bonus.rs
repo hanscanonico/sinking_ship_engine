@@ -35,7 +35,7 @@ pub struct BonusSeeker {
 
 impl BonusSeeker {
     /// 0 at `RANGE` and beyond, 1 within `CLOSE`.
-    pub fn closeness(distance: f64) -> f64 {
+    fn closeness(distance: f64) -> f64 {
         ((RANGE - distance) / (RANGE - CLOSE)).clamp(0.0, 1.0)
     }
 

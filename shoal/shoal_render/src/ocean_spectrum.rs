@@ -13,11 +13,11 @@ pub const PATCHES: [f32; CASCADES] = [250.0, 37.0, 5.0];
 /// In the next cascade's wavenumber steps, so a cascade's shortest wave spans several texels.
 const BAND_STEPS: f64 = 6.0;
 /// Seconds; every wave turns a whole number of times in it.
-pub const SEA_PERIOD: f64 = 400.0;
+const SEA_PERIOD: f64 = 400.0;
 /// The first cascade's largest waves, which the CPU sums too, for what floats.
 pub const SHARED_WAVES: usize = 160;
 /// The finer cascades' largest, for what floats close to an eye.
-pub const FINE_WAVES: usize = 4800;
+const FINE_WAVES: usize = 4800;
 pub const SLOPE_BINS: usize = 32;
 /// Metres; each next entry is `1/√2` as long.
 pub const SLOPE_LONGEST: f64 = 512.0;
@@ -92,7 +92,7 @@ pub struct Cascade {
 
 impl Cascade {
     /// The texel holding `−k` for the one holding `k`.
-    pub fn opposite(i: usize) -> usize {
+    fn opposite(i: usize) -> usize {
         let (x, y) = (i % SIZE, i / SIZE);
         ((SIZE - y) % SIZE) * SIZE + (SIZE - x) % SIZE
     }
@@ -134,7 +134,7 @@ pub fn signed(i: usize) -> i32 {
 }
 
 /// Angular frequency in deep water, with surface tension.
-pub fn dispersion(k: f64) -> f64 {
+fn dispersion(k: f64) -> f64 {
     (GRAVITY * k + TENSION * k * k * k).sqrt()
 }
 
@@ -437,53 +437,53 @@ pub fn cycle_of(time: f32) -> f32 {
     (time as f64 / SEA_PERIOD).rem_euclid(1.0) as f32
 }
 
-/// As `ocean_sim.wgsl`'s `spectrum`: `h0 e^{−iφ} + conj(h0(−k)) e^{iφ}`.
-pub fn evolve(texel: &[f32; 8], cycle: f32) -> [f32; 2] {
-    let p = phase_at(texel[4], cycle);
-    let (s, c) = p.sin_cos();
-    [
-        texel[0] * c + texel[1] * s + texel[2] * c - texel[3] * s,
-        texel[1] * c - texel[0] * s + texel[3] * c + texel[2] * s,
-    ]
-}
-
-/// Unscaled inverse DFT in place, step by step as a workgroup of `ocean_sim.wgsl`'s `fft`.
-pub fn fft_like_shader(row: &mut [[f32; 2]]) {
-    let n = row.len();
-    let bits = n.trailing_zeros();
-    let mut sh = vec![[0.0f32; 2]; n];
-    for (i, v) in row.iter().enumerate() {
-        sh[(i as u32).reverse_bits().wrapping_shr(32 - bits) as usize] = *v;
-    }
-    let mut half = 1;
-    while half < n {
-        let block = half * 2;
-        let next: Vec<[f32; 2]> = (0..n)
-            .map(|i| {
-                let j = i & (block - 1);
-                let jj = j & (half - 1);
-                let base = i - j;
-                let a = sh[base + jj];
-                let b = sh[base + jj + half];
-                let angle = std::f32::consts::TAU * jj as f32 / block as f32;
-                let (s, c) = angle.sin_cos();
-                let wb = [b[0] * c - b[1] * s, b[0] * s + b[1] * c];
-                if j < half {
-                    [a[0] + wb[0], a[1] + wb[1]]
-                } else {
-                    [a[0] - wb[0], a[1] - wb[1]]
-                }
-            })
-            .collect();
-        sh = next;
-        half = block;
-    }
-    row.copy_from_slice(&sh);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// As `ocean_sim.wgsl`'s `spectrum`: `h0 e^{−iφ} + conj(h0(−k)) e^{iφ}`.
+    fn evolve(texel: &[f32; 8], cycle: f32) -> [f32; 2] {
+        let p = phase_at(texel[4], cycle);
+        let (s, c) = p.sin_cos();
+        [
+            texel[0] * c + texel[1] * s + texel[2] * c - texel[3] * s,
+            texel[1] * c - texel[0] * s + texel[3] * c + texel[2] * s,
+        ]
+    }
+
+    /// Unscaled inverse DFT in place, step by step as a workgroup of `ocean_sim.wgsl`'s `fft`.
+    fn fft_like_shader(row: &mut [[f32; 2]]) {
+        let n = row.len();
+        let bits = n.trailing_zeros();
+        let mut sh = vec![[0.0f32; 2]; n];
+        for (i, v) in row.iter().enumerate() {
+            sh[(i as u32).reverse_bits().wrapping_shr(32 - bits) as usize] = *v;
+        }
+        let mut half = 1;
+        while half < n {
+            let block = half * 2;
+            let next: Vec<[f32; 2]> = (0..n)
+                .map(|i| {
+                    let j = i & (block - 1);
+                    let jj = j & (half - 1);
+                    let base = i - j;
+                    let a = sh[base + jj];
+                    let b = sh[base + jj + half];
+                    let angle = std::f32::consts::TAU * jj as f32 / block as f32;
+                    let (s, c) = angle.sin_cos();
+                    let wb = [b[0] * c - b[1] * s, b[0] * s + b[1] * c];
+                    if j < half {
+                        [a[0] + wb[0], a[1] + wb[1]]
+                    } else {
+                        [a[0] - wb[0], a[1] - wb[1]]
+                    }
+                })
+                .collect();
+            sh = next;
+            half = block;
+        }
+        row.copy_from_slice(&sh);
+    }
 
     fn state() -> SeaState {
         SeaState {

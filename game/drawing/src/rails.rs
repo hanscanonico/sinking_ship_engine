@@ -18,7 +18,7 @@ const TEAK_RAIL: f32 = 0.075;
 const RAISED: &str = "raised roof";
 /// A house's roof is no deck for a railing to run along: its rails and ladders are boxes, by name.
 pub const ROOF_RAIL: &str = "roof rail";
-pub const ROOF_LADDER: &str = "roof ladder";
+const ROOF_LADDER: &str = "roof ladder";
 const RUNG_SPACING: f32 = 0.3;
 
 pub struct Rails {

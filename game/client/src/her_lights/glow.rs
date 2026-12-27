@@ -7,7 +7,7 @@ use shoal_render::Lighting;
 use sim::ship_layout::ShipLayout;
 
 /// Metres over her decks' mean height: about her ports' middles over their floors.
-pub const ABOVE_DECK: f32 = 1.2;
+const ABOVE_DECK: f32 = 1.2;
 
 /// Metres over the sea her glow's line must stand to glow at all.
 pub const OVER_SEA: f32 = 0.2;

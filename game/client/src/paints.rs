@@ -124,12 +124,12 @@ pub fn look(paint: ShipPaint) -> PaintLook {
 }
 
 /// `painted_plate`'s strap (seam) rows as shares of its picture, off its normal map.
-pub const STRAP_ROW: f32 = 0.212;
-pub const STRAP_HALF: f32 = 0.0183;
+const STRAP_ROW: f32 = 0.212;
+const STRAP_HALF: f32 = 0.0183;
 
 /// Riveted plate over one of her paints (ADR 0026): Shoal's, not Unity's.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PlateLook {
+struct PlateLook {
     /// Metres, two strakes: 2.5 m as Unity's; 3.6 m on her shell (a Titanic's plates 1.8 m by 9 m).
     pub tile: f32,
     /// Butt to butt.
@@ -145,7 +145,7 @@ pub struct PlateLook {
 }
 
 /// A well-kept ship on her maiden voyage: the weathering is faint, the plate's shape is not.
-pub fn plate_look(paint: ShipPaint) -> Option<PlateLook> {
+fn plate_look(paint: ShipPaint) -> Option<PlateLook> {
     let plate = |tile, length, frame, weather, grime, tide| PlateLook {
         tile,
         length,
@@ -319,10 +319,10 @@ pub fn ship_materials(
 }
 
 /// Weathering by `Scheme::age`: a new liner (0.25) a little under Unity's, a trawler (1.7) twice.
-pub const WEATHER_NEW: f32 = 0.6;
-pub const WEATHER_PER_AGE: f32 = 0.6;
+const WEATHER_NEW: f32 = 0.6;
+const WEATHER_PER_AGE: f32 = 0.6;
 
-pub const RUST: Srgb = [0.54, 0.31, 0.17];
+const RUST: Srgb = [0.54, 0.31, 0.17];
 
 /// Her type's tint over Unity's, her plate weathered as she is worn, her shell in livery.
 pub fn dressed(paint: ShipPaint, mut d: MaterialDesc, livery: Option<&ShipLivery>) -> MaterialDesc {

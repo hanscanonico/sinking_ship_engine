@@ -21,7 +21,7 @@ pub struct BotStair {
 
 impl BotStair {
     /// Seconds of walk short of a stair's end (`nears`): room to turn, its view's lag many times.
-    pub const TURNING_S: f64 = 1.0;
+    const TURNING_S: f64 = 1.0;
 
     pub fn new(
         walk_graph: Shared<WalkGraph>,

@@ -135,7 +135,7 @@ pub struct Part {
 
 /// The first material named for a finish; no texture keys when read from the glTF alone.
 #[derive(Clone, Debug)]
-pub struct FinishLook {
+struct FinishLook {
     pub desc: MaterialDesc,
     pub base_color: Option<u64>,
     pub normal: Option<u64>,
@@ -157,7 +157,7 @@ pub fn models_dir() -> PathBuf {
     crate::asset_path("models")
 }
 
-pub fn part_and_finish(node: &str) -> Option<(&str, Finish)> {
+fn part_and_finish(node: &str) -> Option<(&str, Finish)> {
     let dot = node.rfind('.')?;
     if dot == 0 {
         return None;
@@ -194,7 +194,7 @@ impl ModelKit {
         Ok(kit)
     }
 
-    pub fn from_library(library: AssetLibrary) -> ModelKit {
+    fn from_library(library: AssetLibrary) -> ModelKit {
         let mut kit = ModelKit::empty();
         for model in &library.models {
             for part in &model.parts {
@@ -376,12 +376,12 @@ impl ModelKit {
         }
     }
 
-    pub fn finish_look(&self, finish: Finish) -> Option<&FinishLook> {
+    fn finish_look(&self, finish: Finish) -> Option<&FinishLook> {
         self.looks[finish as usize].as_ref()
     }
 
     #[cfg(test)]
-    pub fn texture_count(&self) -> usize {
+    fn texture_count(&self) -> usize {
         self.textures.len()
     }
 
@@ -397,17 +397,17 @@ impl Kit for ModelKit {
 }
 
 /// Old ship's glass, a little green (ADR 0034).
-pub const PANE_THROUGH: Vec3 = Vec3::new(0.78, 0.82, 0.8);
+const PANE_THROUGH: Vec3 = Vec3::new(0.78, 0.82, 0.8);
 
 /// Day kept to PANE_KNEE, then PANE_KEEP a stop: a sky 8 stops over her room still shows clouds.
-pub const PANE_KNEE: f32 = 0.25;
-pub const PANE_KEEP: f32 = 0.4;
+const PANE_KNEE: f32 = 0.25;
+const PANE_KEEP: f32 = 0.4;
 
 /// Radians her old glass's waves turn the view; PANE_HAZE the share of day its salt scatters.
-pub const PANE_WAVE: f32 = 0.002;
-pub const PANE_HAZE: f32 = 0.03;
+const PANE_WAVE: f32 = 0.002;
+const PANE_HAZE: f32 = 0.03;
 
-pub const PANE: Window = Window {
+const PANE: Window = Window {
     through: PANE_THROUGH,
     knee: PANE_KNEE,
     keep: PANE_KEEP,
@@ -415,13 +415,13 @@ pub const PANE: Window = Window {
     haze: PANE_HAZE,
 };
 
-pub const DARK_PANE: Window = Window {
+const DARK_PANE: Window = Window {
     through: Vec3::ZERO,
     ..PANE
 };
 
 /// Milk glass: it scatters half the day on it into her, warmed so a blue sky leaves it white.
-pub const MILK_PANE: Window = Window {
+const MILK_PANE: Window = Window {
     through: Vec3::new(0.078, 0.057, 0.041),
     knee: 0.5,
     haze: 10.0,
@@ -438,18 +438,18 @@ const fn stained(through: Vec3) -> Window {
     }
 }
 
-pub const PALE_PANE: Window = stained(Vec3::new(0.085, 0.066, 0.036));
-pub const AMBER_PANE: Window = stained(Vec3::new(0.095, 0.034, 0.005));
-pub const SEA_PANE: Window = stained(Vec3::new(0.010, 0.038, 0.040));
+const PALE_PANE: Window = stained(Vec3::new(0.085, 0.066, 0.036));
+const AMBER_PANE: Window = stained(Vec3::new(0.095, 0.034, 0.005));
+const SEA_PANE: Window = stained(Vec3::new(0.010, 0.038, 0.040));
 
 /// Panes are opaque (no hole behind them for ADR 0028's glass): drawn as dark polished glass.
-pub const GLASS_SHOWS: f32 = 0.08;
+const GLASS_SHOWS: f32 = 0.08;
 /// How much of what is behind a pane in a hole its salt and dust cover.
 const CLEAR_COVERS: f32 = 0.05;
 
 /// A house's pane with no room behind it (ADR 0043), and its buff holland blind. Linear.
 pub const CURTAINED: [f32; 3] = [0.028, 0.022, 0.016];
-pub const BLIND: [f32; 3] = [0.36, 0.3, 0.21];
+const BLIND: [f32; 3] = [0.36, 0.3, 0.21];
 
 /// Unity's `Assets/Art/Materials`: linear base colour, metallic, roughness, emission in nits.
 fn plain(finish: Finish) -> ([f32; 3], f32, f32, [f32; 3]) {
@@ -521,7 +521,7 @@ fn borrows(finish: Finish) -> Option<Finish> {
 }
 
 /// Textures apart ([`textures_of`]); glass is dark polished glass casting no shadow.
-pub fn finish_desc(kit: &ModelKit, finish: Finish, casts: bool) -> MaterialDesc {
+fn finish_desc(kit: &ModelKit, finish: Finish, casts: bool) -> MaterialDesc {
     let (rgb, metallic, roughness, emissive) = plain(finish);
     let own = kit.finish_look(finish);
     let borrowed = borrows(finish).and_then(|f| kit.finish_look(f));
@@ -567,7 +567,7 @@ pub fn finish_desc(kit: &ModelKit, finish: Finish, casts: bool) -> MaterialDesc 
 }
 
 /// Base colour, normal, ORM; glass none.
-pub fn textures_of(kit: &ModelKit, finish: Finish) -> [Option<u64>; 3] {
+fn textures_of(kit: &ModelKit, finish: Finish) -> [Option<u64>; 3] {
     match kit
         .finish_look(finish)
         .or_else(|| borrows(finish).and_then(|f| kit.finish_look(f)))
@@ -580,7 +580,7 @@ pub fn textures_of(kit: &ModelKit, finish: Finish) -> [Option<u64>; 3] {
 /// One atlas on the models' second UVs, linear: occlusion R, edge wear G, grime B; none top-left.
 pub const WEAR_PICTURE: &str = "textures/fittings_wear/wear.png";
 
-pub fn wear_picture() -> PathBuf {
+fn wear_picture() -> PathBuf {
     crate::asset_path(WEAR_PICTURE)
 }
 
@@ -599,7 +599,7 @@ fn baked_wear(
 
 /// `shoal_render::Wear` without its picture. Colours linear RGB.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FinishWear {
+struct FinishWear {
     /// 0 to 1.
     pub occlusion: f32,
     /// 0 never, 1 a sharp edge wholly, more wider.
@@ -654,7 +654,7 @@ const fn soft(occlusion: f32, grime: [f32; 3], grime_roughness: f32) -> Option<F
 
 /// None for a finish drawn as it is; tuned by eye.
 #[rustfmt::skip]
-pub fn finish_wear(finish: Finish) -> Option<FinishWear> {
+fn finish_wear(finish: Finish) -> Option<FinishWear> {
     match finish {
         // Dark painted iron: wears readily to bare metal.
         Finish::Iron       => worn(1.0, 1.2, [0.30, 0.29, 0.28], 0.9, 0.35, [0.55, 0.48, 0.40], 0.9),
@@ -853,7 +853,6 @@ impl KitGpu {
     /// What draws a part apart from her fittings (a bonus aboard).
     pub fn finishes(&self, kit: Arc<ModelKit>) -> Finishes {
         Finishes {
-            wood: textured(&kit, &self.textures, self.wear, Finish::Wood, true),
             iron: textured(&kit, &self.textures, self.wear, Finish::Iron, true),
             kit,
             materials: self.materials.clone(),
@@ -866,8 +865,6 @@ impl KitGpu {
 pub struct Finishes {
     pub kit: Arc<ModelKit>,
     materials: Vec<[MaterialHandle; 2]>,
-    /// Its grain, to be varnished.
-    pub wood: MaterialDesc,
     /// Its paint, to be blackened.
     pub iron: MaterialDesc,
 }

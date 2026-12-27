@@ -25,14 +25,13 @@ use crate::vec2i::Vec2i;
 use std::sync::Arc;
 
 /// A test's override of SinkStepper.GiveTo, run after the base's.
-pub type GiveToHook = dyn Fn(i32, f64, &mut FloodState, &mut [f64]) + Send + Sync;
+type GiveToHook = dyn Fn(i32, f64, &mut FloodState, &mut [f64]) + Send + Sync;
 
 /// A test's override of SinkStepper.Transfer, given the base's answer.
-pub type TransferHook = dyn Fn(i32, f64) -> f64 + Send + Sync;
+type TransferHook = dyn Fn(i32, f64) -> f64 + Send + Sync;
 
 /// A test's override of SinkStepper.SolveTogether (FloodOverCapacityTests' NeverCloses).
-pub type SolveTogetherHook =
-    dyn Fn(&[i32], &FloodState, &mut [f64], f64, f64) -> bool + Send + Sync;
+type SolveTogetherHook = dyn Fn(&[i32], &FloodState, &mut [f64], f64, f64) -> bool + Send + Sync;
 
 /// The one physics of the sinking: a FloodState and a step of seconds give the next.
 #[derive(Clone, Debug)]
@@ -138,20 +137,20 @@ impl SinkStepper {
     pub const OUTSIDE: i32 = -1;
 
     /// Metres (HoldStiff): what the wet openings would over- or under-fill within the step.
-    pub const STIFF_HEAD: f64 = 1.0;
+    const STIFF_HEAD: f64 = 1.0;
 
-    pub const STILL_HEAD: f64 = 5e-3;
+    const STILL_HEAD: f64 = 5e-3;
 
     /// m³: a slip that stays in the cell's own water, never lost.
     pub const SURPLUS_TOLERANCE: f64 = 1e-2;
 
-    pub const NEWTON_TRIES: i32 = 25;
+    const NEWTON_TRIES: i32 = 25;
 
-    pub const HALVINGS: i32 = 12;
+    const HALVINGS: i32 = 12;
 
     pub const NUDGE: f64 = 1e-7;
 
-    pub const HEAD_TOLERANCE: f64 = 1e-9;
+    const HEAD_TOLERANCE: f64 = 1e-9;
 
     pub const TRIES: i32 = 60;
 
@@ -602,7 +601,7 @@ impl SinkStepper {
     }
 
     /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
-    pub fn give_to(&mut self, side: i32, amount: f64, state: &mut FloodState, heads: &mut [f64]) {
+    fn give_to(&mut self, side: i32, amount: f64, state: &mut FloodState, heads: &mut [f64]) {
         self.give_to_base(side, amount, state, heads);
         if let Some(hook) = &self.give_to_hook {
             (hook.0)(side, amount, state, heads);
@@ -652,7 +651,7 @@ impl SinkStepper {
     }
 
     /// Newton, so cells joined wide move as one; stalled, in turn. A test hook.
-    pub fn solve_together(
+    fn solve_together(
         &mut self,
         held: &[i32],
         state: &FloodState,
@@ -825,7 +824,7 @@ impl SinkStepper {
     }
 
     /// First side to second, pockets counted, never past level; reused at the same heads.
-    pub fn transfer(
+    fn transfer(
         &mut self,
         index: i32,
         heads: &[f64],

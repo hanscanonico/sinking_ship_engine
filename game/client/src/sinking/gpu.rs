@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 /// A warned deck's blink colour and its glow in nits (StructureView's Flash).
 pub const FLASH: Vec3 = Vec3::new(1.0, 0.2, 0.1);
-pub const FLASH_GLOW: f32 = 40.0;
+const FLASH_GLOW: f32 = 40.0;
 
 type Parts = Vec<(MeshHandle, MaterialHandle)>;
 
@@ -122,7 +122,7 @@ fn deck_meshes(deck: &DeckItems) -> Vec<shoal_render::MeshHandle> {
 }
 
 /// Bytes of a body uploaded per frame: a hull's tens of megabytes spread instead of stalling one.
-pub const UPLOAD_BUDGET: usize = 6 << 20;
+const UPLOAD_BUDGET: usize = 6 << 20;
 
 pub struct SinkingGpu {
     paints: Vec<MaterialHandle>,
@@ -409,7 +409,7 @@ impl SinkingGpu {
             || !self.rents_making.is_empty()
     }
 
-    /// About [`UPLOAD_BUDGET`] of a body piece; once all are up, one funnel, then one deck.
+    /// About `UPLOAD_BUDGET` of a body piece; once all are up, one funnel, then one deck.
     pub fn upload_some(&mut self, r: &mut Renderer) {
         for mesh in self.stale.drain(..) {
             r.remove_mesh(mesh);
@@ -857,8 +857,8 @@ fn wreck_looks(
 }
 
 /// A lifebuoy's two paints (Unity's `Lifebuoy` and `LifebuoyBand`), sRGB.
-pub const RING_WHITE: [f32; 3] = [0.86, 0.85, 0.8];
-pub const RING_BAND: [f32; 3] = [0.7, 0.1, 0.07];
+const RING_WHITE: [f32; 3] = [0.86, 0.85, 0.8];
+const RING_BAND: [f32; 3] = [0.7, 0.1, 0.07];
 
 /// Ring radius is the prop's radius less its height, the tube its height (Unity's `LooseView`).
 pub fn ring_size(layout: &sim::ship_layout::ShipLayout) -> Option<(f32, f32)> {

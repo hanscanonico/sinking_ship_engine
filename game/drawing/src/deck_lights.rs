@@ -17,7 +17,7 @@ pub const DOOR_LUMENS: f32 = 380.0;
 pub const LANTERN_LUMENS: f32 = 300.0;
 pub const THROUGH: f32 = 0.35;
 /// Share of that falling on what stands by it: its lens throws the rest out level, to be seen.
-pub const SPILL: f32 = 0.02;
+const SPILL: f32 = 0.02;
 
 pub(crate) const DOOR_RANGE: f32 = 6.0;
 pub(crate) const LANTERN_RANGE: f32 = 3.0;

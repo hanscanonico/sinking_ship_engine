@@ -177,7 +177,7 @@ pub(crate) const SEAM_NEAR: f32 = 0.01;
 /// A wall no steeper off the upright than this is cut at its room's dado rail.
 pub(crate) const DADO_SLOPE: f32 = 0.3;
 /// Metres: an upright face narrower than this shows no panel whole.
-pub const SLIM: f32 = 0.45;
+const SLIM: f32 = 0.45;
 /// How near a corner's height a rail is no cut, in metres.
 const DADO_SLIVER: f32 = 0.01;
 /// A rail along a dado cut is drawn on a wall at least this high over it and this deep under it.

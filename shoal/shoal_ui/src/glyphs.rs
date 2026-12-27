@@ -161,7 +161,7 @@ fn padded(src: &[f32], w: usize, h: usize, pad: usize) -> (usize, usize, Vec<f32
     (pw, ph, out)
 }
 
-pub fn gaussian(src: &[f32], w: usize, h: usize, sigma: f32) -> Vec<f32> {
+fn gaussian(src: &[f32], w: usize, h: usize, sigma: f32) -> Vec<f32> {
     if sigma <= 0.0 {
         return src.to_vec();
     }

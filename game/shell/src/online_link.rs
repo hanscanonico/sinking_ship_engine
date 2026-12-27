@@ -4,16 +4,16 @@ use net::{RoomCodec, ServerRules};
 
 use crate::language::Language;
 
-pub const MAX_URL: usize = 256;
+const MAX_URL: usize = 256;
 
 /// Names and IPv4 addresses only.
-pub const HOST_PUNCTUATION: &str = ".-";
+const HOST_PUNCTUATION: &str = ".-";
 
 /// A DNS name's longest, and its labels'.
-pub const MAX_HOST: usize = 253;
-pub const MAX_LABEL: usize = 63;
+const MAX_HOST: usize = 253;
+const MAX_LABEL: usize = 63;
 
-pub const PATH_PUNCTUATION: &str = "/._~-";
+const PATH_PUNCTUATION: &str = "/._~-";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ask {
@@ -114,7 +114,7 @@ pub fn first_server(rules: &ServerRules) -> String {
     }
 }
 
-pub fn own_server(rules: &ServerRules) -> String {
+fn own_server(rules: &ServerRules) -> String {
     format!("ws://127.0.0.1:{}", rules.port)
 }
 
@@ -193,7 +193,7 @@ pub fn is_host(host: &str) -> bool {
 }
 
 /// No "." or ".." segment.
-pub fn is_path(path: &str) -> bool {
+fn is_path(path: &str) -> bool {
     only(path, PATH_PUNCTUATION) && path.split('/').all(|s| s != "." && s != "..")
 }
 

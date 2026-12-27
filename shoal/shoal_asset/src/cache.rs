@@ -41,17 +41,17 @@ use crate::hash::combine;
 use crate::{AssetError, MaterialLook, ModelMaterial};
 
 /// 2: materials carry their [`MaterialLook`], figures their chunks; 3: no tangent is nought.
-pub const MODEL_VERSION: u32 = 3;
+const MODEL_VERSION: u32 = 3;
 /// Part of every texture key: bump it and every texture rebakes.
 pub const TEX_VERSION: u32 = 1;
 /// Of the SKIN, ANIM and MRPH chunks.
-pub const FIGURE_CHUNK_VERSION: u32 = 1;
+const FIGURE_CHUNK_VERSION: u32 = 1;
 const MODEL_MAGIC: &[u8; 8] = b"SHOALMDL";
 const TEX_MAGIC: &[u8; 8] = b"SHOALTEX";
-pub const HEADER: usize = 48;
+const HEADER: usize = 48;
 
 /// Kept in the model file's header, so a changed vertex layout rebakes on its own.
-pub fn vertex_layouts() -> u64 {
+fn vertex_layouts() -> u64 {
     layouts_hash(&[
         (Vertex::SIZE, &Vertex::ATTRIBUTES),
         (SkinnedVertex::SIZE, &SkinnedVertex::ATTRIBUTES),
@@ -131,7 +131,7 @@ impl Writer {
     pub fn u64(&mut self, v: u64) {
         self.buf.extend_from_slice(&v.to_le_bytes());
     }
-    pub fn f32s(&mut self, v: &[f32]) {
+    fn f32s(&mut self, v: &[f32]) {
         for x in v {
             self.buf.extend_from_slice(&x.to_le_bytes());
         }
@@ -141,10 +141,10 @@ impl Writer {
         self.buf.extend_from_slice(s.as_bytes());
     }
     /// Unaligned, with no count.
-    pub fn pods<T: Pod>(&mut self, v: &[T]) {
+    fn pods<T: Pod>(&mut self, v: &[T]) {
         self.buf.extend_from_slice(bytemuck::cast_slice(v));
     }
-    pub fn align16(&mut self) {
+    fn align16(&mut self) {
         self.buf.resize(self.buf.len().next_multiple_of(16), 0);
     }
     /// 16-byte aligned; returns where they start.
@@ -190,7 +190,7 @@ impl<'a> Reader<'a> {
     pub fn u64(&mut self) -> Result<u64, AssetError> {
         Ok(u64::from_le_bytes(self.take(8)?.try_into().unwrap()))
     }
-    pub fn f32s<const N: usize>(&mut self) -> Result<[f32; N], AssetError> {
+    fn f32s<const N: usize>(&mut self) -> Result<[f32; N], AssetError> {
         let b = self.take(4 * N)?;
         Ok(std::array::from_fn(|i| {
             f32::from_le_bytes(b[4 * i..4 * i + 4].try_into().unwrap())
@@ -201,7 +201,7 @@ impl<'a> Reader<'a> {
         String::from_utf8(self.take(n)?.to_vec()).map_err(|_| corrupt("name"))
     }
     /// Copied out, so any alignment.
-    pub fn pods<T: Pod>(&mut self, n: usize) -> Result<Vec<T>, AssetError> {
+    fn pods<T: Pod>(&mut self, n: usize) -> Result<Vec<T>, AssetError> {
         let bytes = n
             .checked_mul(std::mem::size_of::<T>())
             .ok_or_else(|| corrupt("count"))?;
@@ -231,11 +231,11 @@ pub struct SourceStamp {
 }
 
 /// No recipe: it is kept in the file for tools, and the key already covers it.
-pub struct ModelHeader {
+struct ModelHeader {
     pub key: u64,
 }
 
-pub fn read_model_header(bytes: &[u8]) -> Result<ModelHeader, AssetError> {
+fn read_model_header(bytes: &[u8]) -> Result<ModelHeader, AssetError> {
     if bytes.len() < HEADER || &bytes[..8] != MODEL_MAGIC {
         return Err(corrupt("not a model file"));
     }
@@ -811,7 +811,7 @@ fn read_morphs(bytes: &[u8], parts: &mut [FigurePart]) -> Result<(), AssetError>
     Ok(())
 }
 
-pub type FigureChunks = (Skeleton, Vec<Clip>, Vec<FigurePart>);
+type FigureChunks = (Skeleton, Vec<Clip>, Vec<FigurePart>);
 
 /// `None` when the model has no skin (not a figure).
 pub fn read_figure_chunks(model: &BakedModel) -> Result<Option<FigureChunks>, AssetError> {

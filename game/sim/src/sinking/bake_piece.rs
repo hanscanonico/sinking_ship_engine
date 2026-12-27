@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 /// A lurch while her list turns faster than `lurch_rate_deg` a second; past 45° of trim, none.
 #[derive(Clone, Debug)]
-pub struct Lurches {
+struct Lurches {
     pub events: Vec<sink_timeline::Event>,
     rate: f64,
     warning: f64,
@@ -620,7 +620,7 @@ impl BakePiece {
         self.note_under();
     }
 
-    pub fn note_under(&mut self) {
+    fn note_under(&mut self) {
         for crossing in 0..self.gaps.len() {
             if self.gaps[crossing] > Self::REACHED {
                 self.under[crossing] = 1;

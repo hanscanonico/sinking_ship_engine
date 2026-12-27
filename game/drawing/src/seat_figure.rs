@@ -264,14 +264,6 @@ impl SeatFigure {
         self.height
     }
 
-    pub fn stride_of(&self, figure_move: FigureMove) -> f32 {
-        if figure_move == FigureMove::Run {
-            self.run_stride
-        } else {
-            self.walk_stride
-        }
-    }
-
     pub fn collar(&self, figure_move: FigureMove) -> f32 {
         self.collar[figure_move as usize]
     }
@@ -516,6 +508,16 @@ fn hold(figure_move: FigureMove, length: f32) -> f32 {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    impl SeatFigure {
+        fn stride_of(&self, figure_move: FigureMove) -> f32 {
+            if figure_move == FigureMove::Run {
+                self.run_stride
+            } else {
+                self.walk_stride
+            }
+        }
+    }
 
     /// As `assets/manifest.json` has them.
     pub fn clips() -> FigureClips {

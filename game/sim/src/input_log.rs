@@ -160,7 +160,7 @@ pub struct InputLog {
 }
 
 impl InputLog {
-    pub const FIELD_COUNT: i32 = 7;
+    const FIELD_COUNT: i32 = 7;
 
     pub const MAGIC: &str = "SSIL";
 
@@ -372,10 +372,6 @@ impl InputLog {
         self.first_tick + self.count - 1
     }
 
-    pub fn run_count(&self) -> usize {
-        self.seat_runs.iter().map(|runs| runs.runs).sum()
-    }
-
     pub fn matches(&self, config: &MatchConfig) -> bool {
         if config.match_seed != self.match_seed || config.seats != self.seats {
             return false;
@@ -436,6 +432,12 @@ mod tests {
     //! C#'s InputLogTests without a config, header set by hand; the rest in `tests/input_log.rs`.
 
     use super::*;
+
+    impl InputLog {
+        fn run_count(&self) -> usize {
+            self.seat_runs.iter().map(|runs| runs.runs).sum()
+        }
+    }
 
     fn log_of_three() -> InputLog {
         let mut log = InputLog::new(None, 40);

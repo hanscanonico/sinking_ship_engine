@@ -88,10 +88,10 @@ pub struct Hydrostatics;
 
 impl Hydrostatics {
     /// m³.
-    pub const VOLUME_TOLERANCE: f64 = 1e-9;
+    const VOLUME_TOLERANCE: f64 = 1e-9;
 
     /// Metres.
-    pub const LEVER_TOLERANCE: f64 = 1e-9;
+    const LEVER_TOLERANCE: f64 = 1e-9;
 
     pub const SOLVE_STEPS: i32 = 60;
 
@@ -108,7 +108,7 @@ impl Hydrostatics {
     }
 
     /// Slopes, positive bow down and starboard down.
-    pub fn inclined(trim: f64, list: f64, at: f64) -> Sea {
+    fn inclined(trim: f64, list: f64, at: f64) -> Sea {
         Sea::new(-trim, 1.0, -list, at)
     }
 

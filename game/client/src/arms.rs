@@ -43,7 +43,7 @@ pub struct Own<'a> {
 }
 
 /// Right, up and forward.
-pub fn eye_axes(camera: &Camera) -> Mat3 {
+fn eye_axes(camera: &Camera) -> Mat3 {
     let (right, up) = camera.right_up();
     Mat3::from_cols(right, up, camera.forward())
 }
@@ -170,7 +170,7 @@ impl Rig {
     }
 
     /// From the holder's space (the pose's).
-    pub fn to_figure(&self, point: Vec3) -> Vec3 {
+    fn to_figure(&self, point: Vec3) -> Vec3 {
         point * MIRROR - self.root()
     }
 

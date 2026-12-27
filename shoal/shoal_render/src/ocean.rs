@@ -17,22 +17,22 @@ use crate::wakes::{SeaRead, SeaStir, Wakes};
 pub const MAX_WAVES: usize = spec::SHARED_WAVES;
 
 /// Ten metres up, m/s; 6 is the top of Beaufort 3 (a gentle breeze, scattered whitecaps).
-pub const WIND_SPEED: f32 = 6.0;
+const WIND_SPEED: f32 = 6.0;
 /// Metres; past about 80 km at 6 m/s the sea is fully developed.
-pub const FETCH: f32 = 50_000.0;
+const FETCH: f32 = 50_000.0;
 /// Metres, metres, radians off the wind's.
-pub const SWELL_HEIGHT: f32 = 0.4;
-pub const SWELL_WAVELENGTH: f32 = 120.0;
-pub const SWELL_ANGLE: f32 = 0.45;
+const SWELL_HEIGHT: f32 = 0.4;
+const SWELL_WAVELENGTH: f32 = 120.0;
+const SWELL_ANGLE: f32 = 0.45;
 /// A Gerstner wave's steepness: sharper crests, flatter troughs.
-pub const CHOPPINESS: f32 = 0.8;
-pub const FOAM: f32 = 0.7;
+const CHOPPINESS: f32 = 0.8;
+const FOAM: f32 = 0.7;
 /// Foam where the Jacobian falls under `FOAM_BELOW`; it fades to a third in `FOAM_FADE` s.
-pub const FOAM_BELOW: f32 = 0.82;
-pub const FOAM_WIDTH: f32 = 0.25;
-pub const FOAM_FADE: f32 = 3.0;
+const FOAM_BELOW: f32 = 0.82;
+const FOAM_WIDTH: f32 = 0.25;
+const FOAM_FADE: f32 = 3.0;
 /// HDRP's scattering colour's strength: thin crests glow with the light through them.
-pub const SCATTERING: f32 = 1.0;
+const SCATTERING: f32 = 1.0;
 pub const SEED: u32 = 1912;
 
 pub const MAX_FOAM_PATCHES: usize = 32;
