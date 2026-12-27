@@ -28,9 +28,12 @@ const OUTFITS: [&[&str]; 4] = [
 
 /// Metres a hair grows out at the chin, and the shells it is drawn in.
 const SHORT: (f32, usize) = (0.011, 6);
-const FULL: (f32, usize) = (0.042, 14);
+const FULL: (f32, usize) = (0.040, 14);
 const MOUSTACHE: (f32, usize) = (0.010, 7);
 const FAR_SHELLS: usize = 4;
+/// Metres long a hair hangs by its own weight; of its tip's weight, the neck's share at the chin.
+const HANGS_AT: f32 = 0.042;
+const TIPS_LAG: f32 = 0.10;
 
 const FOLDS: f32 = 13.0;
 /// Metres a skirt's folds stand out at its hem and at its waist.
@@ -86,16 +89,17 @@ pub fn lay(figure: &mut Figure) {
         add(figure_look::CHEMISETTE, figure_look::CHEMISETTE, lace);
         add(figure_look::BROOCH, figure_look::BRASS, brooch);
     } else {
+        let names = &figure.skeleton.names;
+        let neck = (figure.skeleton.joint_nodes.iter())
+            .position(|&node| names[node].eq_ignore_ascii_case("neck_01"))
+            .map(|joint| joint as u32);
         for (name, (length, shells)) in
             [(figure_look::BEARD, SHORT), (figure_look::FULL_BEARD, FULL)]
         {
             let far = format!("{name}{FAR}");
-            add(name, figure_look::BEARD, beard(&skin, length, shells));
-            add(
-                &far,
-                figure_look::BEARD,
-                beard(&far_skin, length, FAR_SHELLS),
-            );
+            for (name, on, shells) in [(name, &skin, shells), (&far, &far_skin, FAR_SHELLS)] {
+                add(name, figure_look::BEARD, beard(on, neck, length, shells));
+            }
         }
         // Not the film's own, in single hairs, whose name begins with it.
         figure
@@ -659,14 +663,50 @@ fn shell(
     }
 }
 
-/// Hair on shells of the jaw's own skin, thinning at its edges and hanging as it lengthens.
-fn beard(skin: &FigurePart, length: f32, shells: usize) -> FigurePart {
-    let grows = |v: &SkinnedVertex| BEARD_LINE.grows(v.base.uv);
-    let long = |v: &SkinnedVertex, grows: f32| {
-        let chin = 1.0 - (face_at(v.base.uv).y / 0.15).clamp(0.0, 1.0);
-        length * (0.3 + 0.7 * chin * chin) * (0.35 + 0.65 * grows)
+/// How far round to the chin from the ear, 0 to 1.
+fn to_chin(v: &SkinnedVertex) -> f32 {
+    1.0 - (face_at(v.base.uv).y / 0.15).clamp(0.0, 1.0)
+}
+
+/// Hair on shells of the jaw's own skin, laid down along it, longest at the chin.
+fn beard(skin: &FigurePart, neck: Option<u32>, length: f32, shells: usize) -> FigurePart {
+    // Sparser by degrees to its edges and to the ear, where a fur whole at a third is a cut-out.
+    let grows = |v: &SkinnedVertex| {
+        let by_the_ear = 0.45 + 0.55 * (to_chin(v) / 0.3).min(1.0);
+        BEARD_LINE.grows(v.base.uv).powf(1.8) * by_the_ear
     };
-    fur(skin, shells, grows, long)
+    let long = |v: &SkinnedVertex, grows: f32| {
+        let chin = to_chin(v);
+        // Never under a stubble's: a shell in the skin shows through it.
+        (length * (0.14 + 0.86 * chin * chin) * grows.powf(0.8)).max(0.0015)
+    };
+    let lies = |v: &mut SkinnedVertex, n: Vec3, out: f32| {
+        let chin = to_chin(v);
+        if let Some(neck) = neck {
+            lag(v, neck, TIPS_LAG * chin * out * out);
+        }
+        let down = Vec3::new(0.0, -1.0, 0.12);
+        let along = down - n * down.dot(n);
+        n * (0.45 + 0.35 * chin) * (1.0 - 0.45 * out) + along * out * 0.85
+    };
+    fur_laid(skin, shells, grows, long, lies)
+}
+
+/// Part of its weight given to a joint its own hangs from: a head thrown back leaves it behind.
+fn lag(v: &mut SkinnedVertex, joint: u32, share: f32) {
+    let least = (0..4).min_by(|&a, &b| v.weights[a].total_cmp(&v.weights[b]));
+    let slot = (0..4).find(|&at| v.joints[at] == joint && v.weights[at] > 0.0);
+    let Some(slot) = slot.or(least) else {
+        return;
+    };
+    if v.joints[slot] != joint {
+        (v.joints[slot], v.weights[slot]) = (joint, 0.0);
+    }
+    let whole = v.weights.iter().sum::<f32>().max(1e-6);
+    for weight in &mut v.weights {
+        *weight *= (1.0 - share) / whole;
+    }
+    v.weights[slot] += share;
 }
 
 fn fur(
@@ -674,6 +714,21 @@ fn fur(
     shells: usize,
     grows: impl Fn(&SkinnedVertex) -> f32,
     long: impl Fn(&SkinnedVertex, f32) -> f32,
+) -> FigurePart {
+    let stands = |v: &mut SkinnedVertex, n: Vec3, out: f32| {
+        let hang = Vec3::new(0.0, -0.75, 0.15) * (out * long(v, grows(v)) / HANGS_AT);
+        n * (1.0 - 0.35 * out) + hang
+    };
+    fur_laid(skin, shells, &grows, &long, stands)
+}
+
+/// `lies`: which way a hair goes from the skin, by how far out along it.
+fn fur_laid(
+    skin: &FigurePart,
+    shells: usize,
+    grows: impl Fn(&SkinnedVertex) -> f32,
+    long: impl Fn(&SkinnedVertex, f32) -> f32,
+    lies: impl Fn(&mut SkinnedVertex, Vec3, f32) -> Vec3,
 ) -> FigurePart {
     let mut all = Made::default().part();
     for layer in 0..shells {
@@ -684,11 +739,11 @@ fn fur(
             |v, p, n| {
                 let grows = grows(v);
                 let long = long(v, grows);
-                let hang = Vec3::new(0.0, -0.75, 0.15) * (out * long / FULL.0);
+                let way = lies(v, n, out);
                 let strand = (Vec3::NEG_Y * 0.8 + n * 0.4).normalize();
                 v.base.tangent = [strand.x, strand.y, strand.z, 2.0 + (1.0 - out)];
                 v.base.uv1 = Vertex::uv1_from([out, (grows * 1.15).min(1.0)]);
-                p + (n * (1.0 - 0.35 * out) + hang) * (long * out)
+                p + way * (long * out)
             },
         );
         let first = all.vertices.len() as u32;

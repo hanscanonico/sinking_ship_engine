@@ -66,23 +66,21 @@ pub fn face_at(uv: [f32; 2]) -> Vec2 {
 
 /// Where a jaw is bearded, in `face_at`'s metres.
 pub struct BeardLine {
-    /// Before the ear, down the jaw, under the chin.
-    jaw: [Vec2; 5],
-    /// Half its width, and the metres it thins out over.
-    wide: f32,
-    edge: f32,
+    /// Before the ear, down the jaw, under the chin, each with half its width there.
+    jaw: [(Vec2, f32); 5],
+    /// Metres it thins out over, up the cheek and down the throat.
+    edge: [f32; 2],
 }
 
 pub const BEARD_LINE: BeardLine = BeardLine {
     jaw: [
-        Vec2::new(-0.050, 0.160),
-        Vec2::new(0.002, 0.150),
-        Vec2::new(0.048, 0.114),
-        Vec2::new(0.082, 0.062),
-        Vec2::new(0.092, 0.0),
+        (Vec2::new(-0.046, 0.161), 0.001),
+        (Vec2::new(0.002, 0.151), 0.005),
+        (Vec2::new(0.048, 0.116), 0.012),
+        (Vec2::new(0.082, 0.062), 0.018),
+        (Vec2::new(0.092, 0.0), 0.019),
     ],
-    wide: 0.019,
-    edge: 0.016,
+    edge: [0.016, 0.026],
 };
 
 impl BeardLine {
@@ -93,16 +91,19 @@ impl BeardLine {
             return 0.0;
         }
         let at = face_at(uv);
-        let jaw = self
+        let on_jaw = self
             .jaw
             .windows(2)
             .map(|line| {
-                let along = line[1] - line[0];
-                let share = ((at - line[0]).dot(along) / along.length_squared()).clamp(0.0, 1.0);
-                at.distance(line[0] + along * share)
+                let ((from, narrow), (to, broad)) = (line[0], line[1]);
+                let along = to - from;
+                let share = ((at - from).dot(along) / along.length_squared()).clamp(0.0, 1.0);
+                let nearest = from + along * share;
+                let edge = self.edge[usize::from(at.x > nearest.x)];
+                let past = at.distance(nearest) - (narrow + (broad - narrow) * share);
+                1.0 - (past / edge).clamp(0.0, 1.0)
             })
-            .fold(f32::MAX, f32::min);
-        let on_jaw = 1.0 - ((jaw - self.wide) / self.edge).clamp(0.0, 1.0);
+            .fold(0.0, f32::max);
         // The chin up to the lower lip.
         let chin = ((at - Vec2::new(0.078, 0.0)) / Vec2::new(0.022, 0.036)).length();
         let on_chin = 1.0 - ((chin - 0.8) / 0.4).clamp(0.0, 1.0);
@@ -154,6 +155,19 @@ pub fn shading_of(matter: Matter) -> Shading {
         Matter::Felt => Shading::Cloth(Cloth::FELT),
         Matter::Plain => Shading::Standard,
     }
+}
+
+/// Twilled cotton, its uv in metres.
+pub fn sash() -> Shading {
+    Shading::Cloth(Cloth {
+        weave: Weave {
+            threads: 1.0 / 0.0011,
+            twill: true,
+            relief: 0.5,
+            ..Weave::NONE
+        },
+        ..Cloth::COTTON
+    })
 }
 
 /// `metres` to a unit of the part's uv; none where its map is too stretched to weave on.
