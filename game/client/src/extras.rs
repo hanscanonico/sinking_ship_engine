@@ -2,13 +2,13 @@
 
 use crate::farther::FARTHER;
 use crate::grasp::{self, Palm, Reach};
-use crate::people::{self, Bones};
+use crate::people::{self, Bones, Posture};
 use drawing::figure_look::{is_built, FigureLook, GILT};
 use drawing::figure_sway::Bend;
 use drawing::grand_stair::Grand;
 use drawing::people_fx;
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
-use shoal_asset::figure::{Clip, Figure, FigurePart, GpuFigure, Trs};
+use shoal_asset::figure::{Clip, Figure, FigurePart, GpuFigure};
 use shoal_render::{MaterialHandle, Renderer, SkinnedItem, SkinnedMeshHandle, SkinnedVertex, Wet};
 use sim::surfaces::Surfaces;
 use std::collections::{BTreeMap, BTreeSet};
@@ -73,8 +73,6 @@ pub enum Gone {
 pub struct Set<'a> {
     pub figures: &'a [Figure],
     pub bones: &'a [Bones],
-    pub rest_heads: &'a [Quat],
-    pub soles: &'a [f32],
     pub floors: Option<(&'a Surfaces, &'a Grand)>,
     /// The most a body steps up.
     pub step: f64,
@@ -452,15 +450,10 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
         }
     }
 
-    let mut globals = Vec::new();
-    people::globals_into(skeleton, &pose, &mut globals);
-    let rest = set.rest_heads[hired.which];
-    let head = |globals: &[Mat4]| match bones.head() {
-        Some(head) => {
-            let (_, turned, at) = globals[head].to_scale_rotation_translation();
-            (at, (turned * rest.inverse()).normalize())
-        }
-        None => (Vec3::Y * 1.55, Quat::IDENTITY),
+    let mut posture = Posture::of(skeleton, bones, pose);
+    let head = |globals: &[Mat4]| {
+        let none = (Vec3::Y * 1.55, Quat::IDENTITY);
+        bones.head(globals).unwrap_or(none)
     };
     let mut looks = [
         ("LookLeft", 0.0),
@@ -470,7 +463,7 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
     ];
     let mut bend = one.stirs;
     if !one.regards.is_empty() {
-        let (joint, now) = head(&globals);
+        let (joint, now) = head(posture.globals());
         let back = transform.inverse();
         let [goes, [left, over]] = looked(&one.regards, |at| {
             aimed(now * Vec3::Z, back.transform_point3(at) - joint)
@@ -485,8 +478,8 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
             ("LookDown", (-over).max(0.0)),
         ];
     }
-    people::bend_into(skeleton, bones, &bend, &mut pose);
-    let planted = |pose: &mut [Trs], globals: &mut Vec<Mat4>| {
+    posture.bend(&bend);
+    let planted = |posture: &mut Posture| {
         let Some((_, back, (surfaces, stairs))) = hers else {
             return;
         };
@@ -497,38 +490,30 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
             let height = drawing::foot_floor::under(surfaces, stairs, feet, foot, set.step);
             height.map(|y| y as f32)
         };
-        people::plant_feet(
-            skeleton,
-            bones,
-            (on_her, back.transform_vector3(one.ahead)),
-            (set.soles[hired.which], |ankles, _| ankles),
-            floor,
-            pose,
-            globals,
-        );
+        let ahead = back.transform_vector3(one.ahead);
+        posture.plant_feet(on_her, ahead, floor, |ankles, _| ankles);
     };
-    planted(&mut pose, &mut globals);
-    people::globals_into(skeleton, &pose, &mut globals);
+    planted(&mut posture);
+    let placed = (transform, head(posture.globals()));
     grasp::bring(
         (figure, bones),
-        (transform, head(&globals)),
+        placed,
         &one.reaches,
         stood_before,
-        &mut pose,
+        &mut posture.pose,
     );
-    let hung = (transform, false);
-    people::hang_skirt(skeleton, bones, hung, planted, &mut pose, &mut globals);
-    let mut palette = Vec::new();
-    people::palette_into(skeleton, &pose, &mut globals, &mut palette);
+    posture.hang_skirt(transform, false, planted);
+    let palette = posture.palette();
+    let globals = posture.globals();
     Posed {
         transform,
         palette,
-        head: head(&globals),
+        head: head(globals),
         breast: bones
-            .breast(&globals)
+            .breast(globals)
             .unwrap_or((Vec3::Y * 1.3, Quat::IDENTITY)),
-        palms: grasp::palms(bones, &globals),
-        arms: grasp::arms(bones, &globals),
+        palms: grasp::palms(bones, globals),
+        arms: grasp::arms(bones, globals),
         looks,
     }
 }
@@ -791,22 +776,9 @@ mod tests {
         let reel = Reel::load().expect("the reel");
         let figures = people::readied_figures();
         let bones: Vec<Bones> = figures.iter().map(|f| Bones::of(&f.skeleton)).collect();
-        let rest_heads: Vec<Quat> = figures
-            .iter()
-            .zip(&bones)
-            .map(|(figure, bones)| {
-                let mut globals = Vec::new();
-                people::globals_into(&figure.skeleton, &figure.skeleton.rest, &mut globals);
-                let head = bones.head().expect("a head");
-                globals[head].to_scale_rotation_translation().1
-            })
-            .collect();
-        let soles = vec![0.08; figures.len()];
         let set = Set {
             figures: &figures,
             bones: &bones,
-            rest_heads: &rest_heads,
-            soles: &soles,
             floors: None,
             step: 0.5,
         };
