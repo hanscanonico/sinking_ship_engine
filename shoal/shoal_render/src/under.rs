@@ -1,8 +1,9 @@
 //! The view with the eye in water (ADR 0161): a pass over the HDR target, `under.wgsl`.
 
+use crate::bind;
 use crate::ocean_spectrum::PATCHES;
 use crate::targets::Targets;
-use crate::{sampler_entry, texture_entry, uniform_entry, HDR_FORMAT};
+use crate::HDR_FORMAT;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec2, Vec3};
 
@@ -56,37 +57,20 @@ impl UnderGpu {
         sampler: &wgpu::Sampler,
         sea: Sea,
     ) -> UnderGpu {
-        let both = wgpu::ShaderStages::VERTEX_FRAGMENT;
-        let seen = |entry: wgpu::BindGroupLayoutEntry| wgpu::BindGroupLayoutEntry {
-            visibility: both,
-            ..entry
-        };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("under"),
-            entries: &[
-                seen(uniform_entry(0, both)),
-                seen(texture_entry(1, wgpu::TextureViewDimension::D2)),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Depth,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                seen(sampler_entry(3, wgpu::SamplerBindingType::Filtering)),
-                seen(texture_entry(4, wgpu::TextureViewDimension::D2Array)),
-                seen(sampler_entry(5, wgpu::SamplerBindingType::Filtering)),
+        let layout = bind::layout(
+            device,
+            "under",
+            &[
+                bind::BOTH.uniform(0),
+                bind::BOTH.texture(1, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.depth(2, wgpu::TextureViewDimension::D2),
+                bind::BOTH.sampler(3),
+                bind::BOTH.texture(4, wgpu::TextureViewDimension::D2Array),
+                bind::BOTH.sampler(5),
             ],
-        });
+        );
         let module = crate::shader(device, "under", "under");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("under"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
+        let pl = bind::pipeline_layout(device, "under", &[&layout]);
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("under"),
             layout: Some(&pl),
@@ -199,34 +183,17 @@ fn group(
     sampler: &wgpu::Sampler,
     sea: &Sea,
 ) -> wgpu::BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("under"),
+    bind::group(
+        device,
+        "under",
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniform.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::TextureView(&targets.scene_color_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::TextureView(&targets.scene_depth_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 3,
-                resource: wgpu::BindingResource::Sampler(sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 4,
-                resource: wgpu::BindingResource::TextureView(&sea.cascades),
-            },
-            wgpu::BindGroupEntry {
-                binding: 5,
-                resource: wgpu::BindingResource::Sampler(&sea.sampler),
-            },
+        &[
+            bind::whole(0, uniform),
+            bind::view(1, &targets.scene_color_view),
+            bind::view(2, &targets.scene_depth_view),
+            bind::sampler(3, sampler),
+            bind::view(4, &sea.cascades),
+            bind::sampler(5, &sea.sampler),
         ],
-    })
+    )
 }

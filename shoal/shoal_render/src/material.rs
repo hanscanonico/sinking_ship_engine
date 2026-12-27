@@ -1,3 +1,4 @@
+use crate::bind;
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec4};
 use wgpu::util::DeviceExt;
@@ -534,58 +535,21 @@ impl Renderer {
                 .expect("a material's texture removed")
                 .view
         };
-        self.ctx
-            .device
-            .create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("material"),
-                layout: &self.layouts.material,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: uniform.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(tex(
-                            m.base_color_tex,
-                            self.tables.default_white,
-                        )),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(tex(
-                            m.normal_tex,
-                            self.tables.default_normal,
-                        )),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(tex(
-                            m.orm_tex,
-                            self.tables.default_white,
-                        )),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: wgpu::BindingResource::Sampler(&self.material_sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 5,
-                        resource: block.unwrap_or(&self.blocks.none).as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 6,
-                        resource: wgpu::BindingResource::TextureView(tex(
-                            m.second_picture(),
-                            self.tables.default_wear,
-                        )),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 7,
-                        resource: wgpu::BindingResource::Sampler(&self.wear_sampler),
-                    },
-                ],
-            })
+        bind::group(
+            &self.ctx.device,
+            "material",
+            &self.layouts.material,
+            &[
+                bind::whole(0, uniform),
+                bind::view(1, tex(m.base_color_tex, self.tables.default_white)),
+                bind::view(2, tex(m.normal_tex, self.tables.default_normal)),
+                bind::view(3, tex(m.orm_tex, self.tables.default_white)),
+                bind::sampler(4, &self.material_sampler),
+                bind::whole(5, block.unwrap_or(&self.blocks.none)),
+                bind::view(6, tex(m.second_picture(), self.tables.default_wear)),
+                bind::sampler(7, &self.wear_sampler),
+            ],
+        )
     }
 
     /// For a copy with a change (a figure's clothes in a seat's colour), added as a new one.

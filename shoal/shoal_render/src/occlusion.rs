@@ -1,5 +1,6 @@
 //! What stands behind what is drawn, left out of the camera's passes on the GPU (ADR 0559).
 
+use crate::bind;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec4};
 
@@ -112,68 +113,34 @@ impl Occlusion {
         size: (u32, u32),
         places: u64,
     ) -> Occlusion {
-        let compute = wgpu::ShaderStages::COMPUTE;
-        let written = |binding| wgpu::BindGroupLayoutEntry {
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Storage { read_only: false },
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            ..crate::storage_entry(binding, compute)
-        };
-        let lists_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("occlusion lists"),
-            entries: &[
-                crate::uniform_entry(0, compute),
-                crate::storage_entry(1, compute),
-                crate::storage_entry(2, compute),
-                crate::storage_entry(3, compute),
-                written(4),
-                written(5),
-                written(6),
+        let lists_layout = bind::layout(
+            device,
+            "occlusion lists",
+            &[
+                bind::COMPUTE.uniform(0),
+                bind::COMPUTE.storage(1),
+                bind::COMPUTE.storage(2),
+                bind::COMPUTE.storage(3),
+                bind::COMPUTE.written(4),
+                bind::COMPUTE.written(5),
+                bind::COMPUTE.written(6),
             ],
-        });
-        let depth_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("occlusion depth"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: compute,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Depth,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: true,
-                        min_binding_size: wgpu::BufferSize::new(16),
-                    },
-                    ..crate::uniform_entry(1, compute)
-                },
+        );
+        let depth_layout = bind::layout(
+            device,
+            "occlusion depth",
+            &[
+                bind::COMPUTE.depth(0, wgpu::TextureViewDimension::D2),
+                bind::COMPUTE.stepped(1, 16),
             ],
-        });
+        );
         let module = crate::shader(device, "occlusion", "occlusion");
-        let made = |entry: &str, groups: &[Option<&wgpu::BindGroupLayout>]| {
-            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("occlusion"),
-                bind_group_layouts: groups,
-                immediate_size: 0,
-            });
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(entry),
-                layout: Some(&layout),
-                module: &module,
-                entry_point: Some(entry),
-                compilation_options: Default::default(),
-                cache: None,
-            })
+        let made = |entry: &str, groups: &[&wgpu::BindGroupLayout]| {
+            let layout = bind::pipeline_layout(device, "occlusion", groups);
+            crate::pipelines::compute_pipeline(device, entry, &layout, &module, entry)
         };
-        let lists = [Some(&lists_layout)];
-        let both = [Some(&lists_layout), Some(&depth_layout)];
+        let lists = [&lists_layout];
+        let both = [&lists_layout, &depth_layout];
         let level_offsets = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("occlusion levels"),
             size: LEVEL_STRIDE * LEVELS_MOST as u64,
@@ -262,24 +229,12 @@ impl Occlusion {
         depth: &wgpu::TextureView,
         levels: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("occlusion depth"),
+        bind::group(
+            device,
+            "occlusion depth",
             layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(depth),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                        buffer: levels,
-                        offset: 0,
-                        size: wgpu::BufferSize::new(16),
-                    }),
-                },
-            ],
-        })
+            &[bind::view(0, depth), bind::part(1, levels, 0, 16)],
+        )
     }
 
     pub fn resize(&mut self, device: &wgpu::Device, depth: &wgpu::TextureView, size: (u32, u32)) {
@@ -361,16 +316,14 @@ impl Occlusion {
             ];
             let entries: Vec<wgpu::BindGroupEntry> = (0..)
                 .zip(buffers)
-                .map(|(binding, buffer)| wgpu::BindGroupEntry {
-                    binding,
-                    resource: buffer.as_entire_binding(),
-                })
+                .map(|(binding, buffer)| bind::whole(binding, buffer))
                 .collect();
-            self.lists_group = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("occlusion lists"),
-                layout: &self.lists_layout,
-                entries: &entries,
-            }));
+            self.lists_group = Some(bind::group(
+                device,
+                "occlusion lists",
+                &self.lists_layout,
+                &entries,
+            ));
         }
     }
 

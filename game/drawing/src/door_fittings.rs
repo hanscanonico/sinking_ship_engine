@@ -673,10 +673,7 @@ const KEPT: [&str; 3] = [
 
 /// The leaves leant (from `first`, at the doorways `leant`) taken back where they cost a room one.
 fn give_way(fittings: &Fittings, laid: &mut Laid, first: usize, leant: &[usize]) {
-    let indoors = fittings.indoors();
-    let sorting = indoors
-        .as_ref()
-        .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
+    let sorting = fittings.sorting();
     let kept = |leaves: &[Rect2], leaves_at: &[f64]| {
         let mut rooms: HashMap<usize, usize> = HashMap::new();
         let placed =

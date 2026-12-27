@@ -86,18 +86,14 @@ pub fn dress(fittings: &mut Fittings) {
     }
     let layout = fittings.layout();
     let placed = {
-        let indoors = fittings.indoors();
-        let sorting = indoors
-            .as_ref()
-            .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
+        let sorting = fittings.sorting();
         placements(layout, fittings.survey().kinds(), sorting)
     };
     let kit = fittings.kit();
     let font = kit.letters().filter(|font| !font.is_empty());
     for placed in placed {
         let room = &layout.rooms[placed.room];
-        let middle = room.area.get_center();
-        let inside = fittings.inside(axes::point_of(middle.x, room.floor_height + 1.0, middle.y));
+        let inside = fittings.inside_room(room);
         if placed.part == NO_SMOKING || placed.part == AT_SEA {
             if let Some(font) = font {
                 notice(fittings, kit, font, &placed, inside);

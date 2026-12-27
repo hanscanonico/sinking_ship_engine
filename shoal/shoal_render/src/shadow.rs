@@ -1,5 +1,6 @@
 //! The sun's cascaded shadow map.
 
+use crate::bind;
 use crate::{CASCADES, SHADOW_FORMAT, SHADOW_SIZE};
 
 pub(crate) struct ShadowGpu {
@@ -95,20 +96,12 @@ fn make_bind_groups(
     uniforms
         .iter()
         .map(|u| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("shadow"),
+            bind::group(
+                device,
+                "shadow",
                 layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: u.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: instances.as_entire_binding(),
-                    },
-                ],
-            })
+                &[bind::whole(0, u), bind::whole(1, instances)],
+            )
         })
         .collect()
 }

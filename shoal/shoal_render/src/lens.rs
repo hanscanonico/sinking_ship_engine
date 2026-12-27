@@ -1,7 +1,8 @@
 //! A film's lens (ADR 0368): depth of field over the HDR target, before the bloom (`lens.wgsl`).
 
+use crate::bind;
 use crate::targets::Targets;
-use crate::{depth_entry, sampler_entry, texture_entry, uniform_entry, HDR_FORMAT};
+use crate::HDR_FORMAT;
 use bytemuck::{Pod, Zeroable};
 
 /// Off its focus a point spreads over a disc; made at the first frame that asks for one.
@@ -107,24 +108,20 @@ impl LensGpu {
         sampler: &wgpu::Sampler,
         scene: (u32, u32),
     ) -> LensGpu {
-        let frag = wgpu::ShaderStages::FRAGMENT;
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("lens"),
-            entries: &[
-                uniform_entry(0, frag),
-                texture_entry(1, wgpu::TextureViewDimension::D2),
-                texture_entry(2, wgpu::TextureViewDimension::D2),
-                texture_entry(3, wgpu::TextureViewDimension::D2),
-                depth_entry(4),
-                sampler_entry(5, wgpu::SamplerBindingType::Filtering),
+        let layout = bind::layout(
+            device,
+            "lens",
+            &[
+                bind::FRAGMENT.uniform(0),
+                bind::FRAGMENT.texture(1, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.texture(2, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.texture(3, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.depth(4, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.sampler(5),
             ],
-        });
+        );
         let module = crate::shader(device, "lens", "lens");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("lens"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
+        let pl = bind::pipeline_layout(device, "lens", &[&layout]);
         let step = |label: &'static str, entry: &str, outputs: usize| Step {
             label,
             pipeline: device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -279,28 +276,19 @@ impl Sized {
         let filled = two("lens filled", half);
         let scene = &targets.scene_color_view;
         let group = |first, second, third| {
-            let entry = |binding, view| wgpu::BindGroupEntry {
-                binding,
-                resource: wgpu::BindingResource::TextureView(view),
-            };
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("lens"),
+            bind::group(
+                device,
+                "lens",
                 layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: uniform.as_entire_binding(),
-                    },
-                    entry(1, first),
-                    entry(2, second),
-                    entry(3, third),
-                    entry(4, &targets.depth_view),
-                    wgpu::BindGroupEntry {
-                        binding: 5,
-                        resource: wgpu::BindingResource::Sampler(sampler),
-                    },
+                &[
+                    bind::whole(0, uniform),
+                    bind::view(1, first),
+                    bind::view(2, second),
+                    bind::view(3, third),
+                    bind::view(4, &targets.depth_view),
+                    bind::sampler(5, sampler),
                 ],
-            })
+            )
         };
         Sized {
             half,

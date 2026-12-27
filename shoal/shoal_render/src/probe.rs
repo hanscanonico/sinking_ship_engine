@@ -1,5 +1,6 @@
 //! The eye's room as a box-projected cube map (Unity's EyeReflection); lights `LAYER_INSIDE` only.
 
+use crate::bind;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
@@ -186,60 +187,33 @@ impl ProbeGpu {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let frag = wgpu::ShaderStages::FRAGMENT;
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("probe filter"),
-            entries: &[
-                crate::texture_entry(0, wgpu::TextureViewDimension::Cube),
-                crate::sampler_entry(1, wgpu::SamplerBindingType::Filtering),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: frag,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: true,
-                        min_binding_size: wgpu::BufferSize::new(
-                            std::mem::size_of::<FilterU>() as u64
-                        ),
-                    },
-                    count: None,
-                },
+        let layout = bind::layout(
+            device,
+            "probe filter",
+            &[
+                bind::FRAGMENT.texture(0, wgpu::TextureViewDimension::Cube),
+                bind::FRAGMENT.sampler(1),
+                bind::FRAGMENT.stepped(2, std::mem::size_of::<FilterU>() as u64),
             ],
-        });
+        );
         let group = |view: &wgpu::TextureView| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("probe filter"),
-                layout: &layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                            buffer: &filter_params,
-                            offset: 0,
-                            size: wgpu::BufferSize::new(std::mem::size_of::<FilterU>() as u64),
-                        }),
-                    },
+            bind::group(
+                device,
+                "probe filter",
+                &layout,
+                &[
+                    bind::view(0, view),
+                    bind::sampler(1, &sampler),
+                    bind::part(2, &filter_params, 0, std::mem::size_of::<FilterU>() as u64),
                 ],
-            })
+            )
         };
         let raw_mip_groups = (0..PROBE_MIPS)
             .map(|m| group(&cube_view(&raw, m, 1)))
             .collect();
         let raw_all_group = group(&cube_view(&raw, 0, PROBE_MIPS));
         let module = crate::shader(device, "probe filter", "probe_filter");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("probe filter"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
+        let pl = bind::pipeline_layout(device, "probe filter", &[&layout]);
         let pipe = |entry: &str| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(entry),

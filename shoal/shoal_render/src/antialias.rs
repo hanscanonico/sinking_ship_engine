@@ -1,5 +1,7 @@
 //! TAA (ADR 0037) before the tonemap; FXAA after it but before any overlay, so the UI stays sharp.
 
+use crate::bind;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Antialias {
     /// The tonemap writes the output itself.
@@ -23,19 +25,16 @@ pub(crate) struct Fxaa {
 
 impl Fxaa {
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat, w: u32, h: u32) -> Self {
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("fxaa"),
-            entries: &[
-                crate::texture_entry(0, wgpu::TextureViewDimension::D2),
-                crate::sampler_entry(1, wgpu::SamplerBindingType::Filtering),
+        let layout = bind::layout(
+            device,
+            "fxaa",
+            &[
+                bind::FRAGMENT.texture(0, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.sampler(1),
             ],
-        });
+        );
         let module = crate::shader(device, "fxaa", "fxaa");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("fxaa"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
+        let pl = bind::pipeline_layout(device, "fxaa", &[&layout]);
         let pipeline = crate::fullscreen_pipeline(device, "fxaa", &module, &pl, "fs", format, None);
         // Bilinear: the search reads between pixels, half a pixel across the edge.
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -86,20 +85,12 @@ impl Fxaa {
                 texture_binding_view_dimension: None,
             })
             .create_view(&Default::default());
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("fxaa"),
+        let group = bind::group(
+            device,
+            "fxaa",
             layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
-            ],
-        });
+            &[bind::view(0, &view), bind::sampler(1, sampler)],
+        );
         (view, group)
     }
 

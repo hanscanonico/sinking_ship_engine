@@ -1,6 +1,7 @@
 //! The scene drawn smaller brought up to the window, after bloom, before the tonemap (ADR 0063).
 
-use crate::{fullscreen_pipeline, sampler_entry, texture_entry, HDR_FORMAT};
+use crate::bind;
+use crate::{fullscreen_pipeline, HDR_FORMAT};
 
 /// Under it the scene is too few pixels to read.
 pub const LEAST_RENDER_SCALE: f32 = 0.25;
@@ -30,19 +31,16 @@ pub(crate) struct UpscalePipe {
 
 impl UpscalePipe {
     pub fn new(device: &wgpu::Device) -> UpscalePipe {
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("upscale"),
-            entries: &[
-                texture_entry(0, wgpu::TextureViewDimension::D2),
-                sampler_entry(1, wgpu::SamplerBindingType::Filtering),
+        let layout = bind::layout(
+            device,
+            "upscale",
+            &[
+                bind::FRAGMENT.texture(0, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.sampler(1),
             ],
-        });
+        );
         let module = crate::shader(device, "upscale", "upscale");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("upscale"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
+        let pl = bind::pipeline_layout(device, "upscale", &[&layout]);
         let pipeline = fullscreen_pipeline(device, "upscale", &module, &pl, "fs", HDR_FORMAT, None);
         UpscalePipe { layout, pipeline }
     }
@@ -79,20 +77,12 @@ impl Upscale {
                 texture_binding_view_dimension: None,
             })
             .create_view(&Default::default());
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("upscale"),
-            layout: &pipe.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(scene),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
-            ],
-        });
+        let group = bind::group(
+            device,
+            "upscale",
+            &pipe.layout,
+            &[bind::view(0, scene), bind::sampler(1, sampler)],
+        );
         Upscale { view, group }
     }
 

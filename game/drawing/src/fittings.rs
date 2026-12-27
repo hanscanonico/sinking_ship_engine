@@ -351,6 +351,13 @@ impl<'a> Fittings<'a> {
         self.indoors.clone()
     }
 
+    /// `indoors` as the families' `placements` ask it.
+    pub(crate) fn sorting(&self) -> Option<&dyn Fn(Vec3) -> bool> {
+        self.indoors
+            .as_ref()
+            .map(|indoors| indoors.as_ref() as &dyn Fn(Vec3) -> bool)
+    }
+
     /// Fittings beside these and apart are told them too.
     pub fn with_rules(mut self, rules: &'a BrawlRules) -> Self {
         self.rules = Some(rules);
@@ -454,6 +461,16 @@ impl<'a> Fittings<'a> {
 
     pub fn inside(&self, point: Vec3) -> bool {
         self.indoors.as_ref().is_some_and(|indoors| indoors(point))
+    }
+
+    /// By the room's middle, a metre over its floor.
+    pub(crate) fn inside_room(&self, room: &sim::ship_room::ShipRoom) -> bool {
+        let middle = room.area.get_center();
+        self.inside(crate::axes::point_of(
+            middle.x,
+            room.floor_height + 1.0,
+            middle.y,
+        ))
     }
 
     pub fn counts(&self) -> &BTreeMap<Cow<'static, str>, usize> {

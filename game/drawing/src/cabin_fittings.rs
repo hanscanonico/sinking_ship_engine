@@ -1,6 +1,5 @@
 //! Sleeping rooms' walls dressed, in tools/models/cabins.py's models. Drawn only.
 
-use crate::axes;
 use crate::fittings::{Fittings, Kit};
 use crate::furnishing;
 use crate::furniture_fittings::{BERTH, BERTH_BOX};
@@ -147,10 +146,7 @@ pub fn dress(fittings: &mut Fittings) {
     }
     let layout = fittings.shared();
     let placed = {
-        let indoors = fittings.indoors();
-        let sorting = indoors
-            .as_ref()
-            .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
+        let sorting = fittings.sorting();
         placements(
             fittings.survey(),
             sorting,
@@ -160,8 +156,7 @@ pub fn dress(fittings: &mut Fittings) {
     };
     for placed in placed {
         let room = &layout.rooms[placed.room];
-        let middle = room.area.get_center();
-        let inside = fittings.inside(axes::point_of(middle.x, room.floor_height + 1.0, middle.y));
+        let inside = fittings.inside_room(room);
         fittings.add(placed.part, placed.place, inside);
     }
 }

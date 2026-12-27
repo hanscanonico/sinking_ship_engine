@@ -48,18 +48,13 @@ pub fn dress(fittings: &mut Fittings) {
     if !has(fittings.kit()) {
         return;
     }
-    let indoors = fittings.indoors();
     let placed = placements(
         fittings.layout(),
         fittings.survey().kinds(),
-        indoors
-            .as_ref()
-            .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool),
+        fittings.sorting(),
     );
     for placed in placed {
-        let middle = placed.room.area.get_center();
-        let probe = crate::axes::point_of(middle.x, placed.room.floor_height + 1.0, middle.y);
-        let inside = fittings.inside(probe);
+        let inside = fittings.inside_room(placed.room);
         fittings.add(placed.part, placed.place, inside);
     }
 }

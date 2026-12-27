@@ -172,24 +172,3 @@ fn bare(mut mesh: MeshBuilder) -> MeshBuilder {
     mesh.clear_modes();
     mesh
 }
-
-/// Half the threads: the match and the bots run on the rest.
-pub fn half_threads(count: usize, work: &(dyn Fn(usize) + Sync)) {
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let width = (std::thread::available_parallelism().map_or(2, |n| n.get()) / 2)
-        .min(count)
-        .max(1);
-    let take = || loop {
-        let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if at >= count {
-            break;
-        }
-        work(at);
-    };
-    std::thread::scope(|scope| {
-        for _ in 1..width {
-            scope.spawn(take);
-        }
-        take();
-    });
-}

@@ -1,5 +1,6 @@
 //! Screen-sized render targets, rebuilt on resize.
 
+use crate::bind;
 use crate::{DEPTH_FORMAT, HDR_FORMAT};
 use wgpu::util::DeviceExt;
 
@@ -161,24 +162,16 @@ impl BloomChain {
             })
         };
         let group = |view: &wgpu::TextureView, buf: &wgpu::Buffer| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("bloom"),
+            bind::group(
+                device,
+                "bloom",
                 layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: buf.as_entire_binding(),
-                    },
+                &[
+                    bind::view(0, view),
+                    bind::sampler(1, sampler),
+                    bind::whole(2, buf),
                 ],
-            })
+            )
         };
         let size_of = |level: u32| ((bw >> level).max(1), (bh >> level).max(1));
         let mut down_groups = Vec::new();

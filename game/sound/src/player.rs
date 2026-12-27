@@ -6,9 +6,10 @@ use drawing::figure_look::{self, FigureLook};
 use shoal_audio::{Bus, Spatial, VoiceParams};
 
 use crate::events::Cue;
-use crate::kit::{CueKind, Ground, SoundKit};
+use crate::kit::SoundKit;
 use crate::mix::{db_to_gain, linear_to_db};
 use crate::rng::Rng;
+use crate::{CueKind, Ground};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct VoiceRequest {

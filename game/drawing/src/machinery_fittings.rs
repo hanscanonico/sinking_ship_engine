@@ -115,13 +115,7 @@ pub fn dress(fittings: &mut Fittings) {
         .structure
         .as_ref()
         .is_some_and(|s| s.sections.len() > 1);
-    let indoors = fittings.indoors();
-    let placed = placements(
-        layout,
-        indoors
-            .as_ref()
-            .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool),
-    );
+    let placed = placements(layout, fittings.sorting());
     fittings.keeping_cuts(|fittings| {
         fittings.fit_to_shell = fit;
         for placed in placed {

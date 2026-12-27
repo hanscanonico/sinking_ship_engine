@@ -18,7 +18,6 @@ use sim::vec3::Vec3;
 use crate::ambience::Surroundings;
 use crate::events::Cue;
 use crate::kept::Body;
-use crate::kit::{CueKind, Ground};
 use crate::player::voice_of;
 use crate::score::Stakes;
 
@@ -279,9 +278,9 @@ pub fn sought(snapshot: &Snapshot, layout: &ShipLayout, seat: i32) -> Option<(Ab
 }
 
 /// `world`: its position set in the world by its piece's pose.
-pub fn cue_of(cue: &SoundCue, world: glam::Vec3) -> Option<Cue> {
-    Some(Cue {
-        kind: CueKind::from_name(cue.kind.name())?,
+pub fn cue_of(cue: &SoundCue, world: glam::Vec3) -> Cue {
+    Cue {
+        kind: cue.kind,
         seat: usize::try_from(cue.seat).ok(),
         at: if cue.positional {
             world
@@ -290,8 +289,8 @@ pub fn cue_of(cue: &SoundCue, world: glam::Vec3) -> Option<Cue> {
         },
         positional: cue.positional,
         gain: cue.gain as f32,
-        on: Ground::from_name(cue.on.name())?,
+        on: cue.on,
         heavy: cue.heavy,
         hz: None,
-    })
+    }
 }

@@ -80,10 +80,7 @@ pub fn dress(fittings: &mut Fittings) {
         return;
     }
     let placed = {
-        let indoors = fittings.indoors();
-        let sorting = indoors
-            .as_ref()
-            .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
+        let sorting = fittings.sorting();
         placements(fittings.layout(), sorting)
     };
     for placed in placed {

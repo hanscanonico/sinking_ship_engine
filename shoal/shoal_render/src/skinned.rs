@@ -1,5 +1,6 @@
 //! Skinned meshes: vertices with four joint weights, drawn with a per-instance joint palette.
 
+use crate::bind;
 use std::collections::BTreeMap;
 
 use glam::{Mat4, Vec3, Vec4};
@@ -148,23 +149,17 @@ impl SkinGpu {
         lamp_face_layout: &wgpu::BindGroupLayout,
         extension: &str,
     ) -> Self {
-        let palette_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("palette"),
-            entries: &[
-                crate::storage_entry(0, wgpu::ShaderStages::VERTEX),
-                crate::storage_entry(1, wgpu::ShaderStages::VERTEX),
-            ],
-        });
+        let palette_layout = bind::layout(
+            device,
+            "palette",
+            &[bind::VERTEX.storage(0), bind::VERTEX.storage(1)],
+        );
         let module = crate::pipelines::shader_with(device, "pbr skinned", "skin_pbr", extension);
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("pbr skinned"),
-            bind_group_layouts: &[
-                Some(frame_layout),
-                Some(material_layout),
-                Some(&palette_layout),
-            ],
-            immediate_size: 0,
-        });
+        let pl = bind::pipeline_layout(
+            device,
+            "pbr skinned",
+            &[frame_layout, material_layout, &palette_layout],
+        );
         let depth = Sided::new(|cull_mode| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("pbr skinned depth"),
@@ -277,11 +272,7 @@ impl SkinGpu {
         });
         let smod = crate::shader(device, "shadow skinned", "skin_shadow");
         let casting = |label, layout| {
-            let spl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some(label),
-                bind_group_layouts: &[Some(layout), Some(&palette_layout)],
-                immediate_size: 0,
-            });
+            let spl = bind::pipeline_layout(device, label, &[layout, &palette_layout]);
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),
                 layout: Some(&spl),
@@ -350,20 +341,12 @@ impl SkinGpu {
             })
         };
         let (buf, prev) = (make("palette"), make("last palette"));
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("palette"),
+        let group = bind::group(
+            device,
+            "palette",
             layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: prev.as_entire_binding(),
-                },
-            ],
-        });
+            &[bind::whole(0, &buf), bind::whole(1, &prev)],
+        );
         (buf, prev, group)
     }
 

@@ -1,6 +1,7 @@
 //! The buffers a frame is drawn from, each shown in the frame's place (ADR 0136).
 
-use crate::{fullscreen_pipeline, uniform_entry};
+use crate::bind;
+use crate::fullscreen_pipeline;
 use bytemuck::{Pod, Zeroable};
 
 /// What the window shows: the frame, or one of the buffers it was drawn from.
@@ -145,31 +146,14 @@ const TEXTURES: u32 = 12;
 
 impl DebugGpu {
     pub fn new(device: &wgpu::Device, output: wgpu::TextureFormat) -> DebugGpu {
-        let frag = wgpu::ShaderStages::FRAGMENT;
         let mut entries: Vec<wgpu::BindGroupLayoutEntry> = (0..TEXTURES)
-            .map(|binding| wgpu::BindGroupLayoutEntry {
-                binding,
-                visibility: frag,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            })
+            .map(|binding| bind::FRAGMENT.texels(binding, wgpu::TextureViewDimension::D2))
             .collect();
-        entries.push(uniform_entry(TEXTURES, frag));
-        entries.push(uniform_entry(TEXTURES + 1, frag));
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("debug view"),
-            entries: &entries,
-        });
+        entries.push(bind::FRAGMENT.uniform(TEXTURES));
+        entries.push(bind::FRAGMENT.uniform(TEXTURES + 1));
+        let layout = bind::layout(device, "debug view", &entries);
         let module = crate::shader(device, "debug view", "debug_view");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("debug view"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
+        let pl = bind::pipeline_layout(device, "debug view", &[&layout]);
         let pipeline = fullscreen_pipeline(device, "debug view", &module, &pl, "fs", output, None);
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("debug view"),
@@ -206,24 +190,11 @@ impl DebugGpu {
         let mut entries: Vec<wgpu::BindGroupEntry> = textures
             .iter()
             .zip(0..)
-            .map(|(t, binding)| wgpu::BindGroupEntry {
-                binding,
-                resource: wgpu::BindingResource::TextureView(t),
-            })
+            .map(|(t, binding)| bind::view(binding, t))
             .collect();
-        entries.push(wgpu::BindGroupEntry {
-            binding: TEXTURES,
-            resource: s.screen.as_entire_binding(),
-        });
-        entries.push(wgpu::BindGroupEntry {
-            binding: TEXTURES + 1,
-            resource: self.uniform.as_entire_binding(),
-        });
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("debug view"),
-            layout: &self.layout,
-            entries: &entries,
-        });
+        entries.push(bind::whole(TEXTURES, s.screen));
+        entries.push(bind::whole(TEXTURES + 1, &self.uniform));
+        let group = bind::group(device, "debug view", &self.layout, &entries);
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("debug view"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {

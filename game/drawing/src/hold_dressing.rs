@@ -235,11 +235,7 @@ pub fn dress(fittings: &mut Fittings) {
         for piece in pieces {
             if inside.0 != piece.room {
                 let room = &layout.rooms[piece.room];
-                let middle = room.area.get_center();
-                inside = (
-                    piece.room,
-                    fittings.inside(axes::point_of(middle.x, room.floor_height + 1.0, middle.y)),
-                );
+                inside = (piece.room, fittings.inside_room(room));
             }
             if !fittings.kit().has(piece.part) {
                 continue;

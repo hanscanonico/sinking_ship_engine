@@ -2,7 +2,7 @@
 
 use glam::Vec3;
 
-use crate::kit::{CueKind, Ground};
+use crate::{CueKind, Ground};
 
 /// The Unity game's AudioCue.
 #[derive(Clone, Copy, Debug, PartialEq)]

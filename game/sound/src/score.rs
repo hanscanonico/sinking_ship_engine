@@ -2,9 +2,10 @@
 
 use shoal_audio::{Bus, Controller, VoiceId, VoiceParams};
 
-use crate::kit::{Clips, CueKind, LayerSpec, SoundKit};
+use crate::kit::{Clips, LayerSpec, SoundKit};
 use crate::mix::db_to_gain;
 use crate::music::MUSIC_PRIORITY;
+use crate::CueKind;
 
 /// Seconds in a bar of the piece: 100 beats a minute, four to the bar.
 pub const BAR: f32 = 2.4;

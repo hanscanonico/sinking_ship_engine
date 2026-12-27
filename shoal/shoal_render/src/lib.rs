@@ -3,6 +3,7 @@
 mod antialias;
 mod atmosphere;
 mod batch;
+mod bind;
 mod bodies;
 mod camera;
 mod capture;
@@ -121,10 +122,7 @@ use glam::{Mat4, Vec4};
 
 pub(crate) use batch::{Batch, Prepared, DRAW_ARGS_SIZE};
 pub(crate) use material::GpuMaterial;
-pub(crate) use pipelines::{
-    depth_entry, fullscreen_pipeline, sampler_entry, shader, storage_entry, texture_entry,
-    uniform_entry,
-};
+pub(crate) use pipelines::{fullscreen_pipeline, shader};
 use targets::Targets;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;

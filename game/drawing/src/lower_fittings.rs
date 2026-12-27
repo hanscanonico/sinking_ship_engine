@@ -56,9 +56,7 @@ pub fn dress(fittings: &mut Fittings) {
     }
     let survey = std::sync::Arc::clone(fittings.survey());
     for placed in placements(fittings.layout(), survey.kinds()) {
-        let middle = placed.room.area.get_center();
-        let probe = crate::axes::point_of(middle.x, placed.room.floor_height + 1.0, middle.y);
-        let inside = fittings.inside(probe);
+        let inside = fittings.inside_room(placed.room);
         fittings.add(placed.part, placed.place, inside);
     }
 }

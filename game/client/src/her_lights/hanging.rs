@@ -3,11 +3,11 @@
 use super::lamps::Lamps;
 use super::photometry;
 use crate::kit::{KitGpu, ModelKit, PieceKey};
-use crate::swinging::{Felt, Rolling, HUNG_A_FRAME, NEAR};
+use crate::swinging::{Hangs, Rack, Rolling, NEAR};
 use drawing::far_cull;
 use drawing::grand_stair::Flame;
 use drawing::hall_suites::HallLamp;
-use drawing::hinge_swing::Advance;
+use drawing::her_motion::HerMotion;
 use drawing::lamp_hang::{self, Pendant};
 use drawing::lamp_places::GLOBE_RADIUS;
 use drawing::lamp_swing::{self, LampSwing};
@@ -27,18 +27,44 @@ pub struct LampItem {
 struct Pendulum {
     pendant: Pendant,
     swing: LampSwing,
-    near: bool,
     turn: Quat,
 }
 
+impl Hangs for Pendulum {
+    fn pin(&self) -> Vec3 {
+        self.pendant.pivot
+    }
+
+    fn swings_from(&self, metres: f32) -> bool {
+        self.pendant.swings() && metres < NEAR
+    }
+
+    fn swing(&mut self, motion: &HerMotion, turns: impl Iterator<Item = Quat>) {
+        for turn in turns {
+            let felt = motion.felt(turn, self.pendant.pivot);
+            self.swing.step_felt(felt, lamp_swing::STEP);
+        }
+        self.turn = lamp_hang::turn(self.swing.hang());
+    }
+
+    fn settle(&mut self, motion: &HerMotion, turn: Quat) {
+        if !self.pendant.swings() {
+            return;
+        }
+        let felt = motion.felt(turn, self.pendant.pivot);
+        self.pendant.hang_still(&mut self.swing, felt);
+        self.turn = lamp_hang::turn(self.swing.hang());
+    }
+
+    fn turned(&self) -> Mat4 {
+        self.pendant.turned(self.turn)
+    }
+}
+
 pub struct Hanging {
-    lamps: Vec<Pendulum>,
+    lamps: Rack<Pendulum>,
     items: Vec<(usize, LampItem)>,
     by_lamp: BTreeMap<usize, usize>,
-    felt: Felt,
-    cursor: usize,
-    on: Vec<usize>,
-    placed: Vec<Option<Mat4>>,
 }
 
 impl Hanging {
@@ -53,31 +79,23 @@ impl Hanging {
             .map(|pendant| Pendulum {
                 swing: pendant.swing(),
                 pendant,
-                near: false,
                 turn: Quat::IDENTITY,
             })
             .collect();
         Hanging {
-            lamps,
+            lamps: Rack::new(lamps),
             items,
             by_lamp,
-            felt: Felt::default(),
-            cursor: 0,
-            on: Vec::new(),
-            placed: Vec::new(),
         }
     }
 
     /// Hung still, her motion so far unfelt.
     #[cfg(feature = "dev")]
     pub fn forget(&mut self) {
-        for lamp in &mut self.lamps {
+        self.lamps.forget(|lamp| {
             lamp.swing = lamp.pendant.swing();
-            lamp.near = false;
             lamp.turn = Quat::IDENTITY;
-        }
-        self.felt = Felt::default();
-        self.cursor = 0;
+        });
     }
 
     /// None casts a shadow: each hangs about a light. On the render thread.
@@ -173,99 +191,31 @@ impl Hanging {
     /// All, and those swung now.
     #[cfg(any(test, feature = "dev"))]
     pub fn counts(&self) -> (usize, usize) {
-        (
-            self.lamps.len(),
-            self.lamps.iter().filter(|l| l.near).count(),
-        )
+        (self.lamps.len(), self.lamps.near())
     }
 
     /// In its piece's space, and its turn off plumb to her deckhead.
     pub fn lamp(&self, lamp: usize) -> Option<(Vec3, Quat)> {
-        let hung = &self.lamps[*self.by_lamp.get(&lamp)?];
+        let hung = self.lamps.thing(*self.by_lamp.get(&lamp)?);
         Some((hung.pendant.light_at(hung.turn), hung.turn))
     }
 
     /// `glow`: the power each lamp is shown on now (`Power`'s number).
     pub fn drawn(&mut self, her: &Rolling, glow: impl Fn(usize) -> usize, out: &mut Vec<DrawItem>) {
-        if let Some((tick, seconds, pieces)) = &her.told {
-            self.felt.tick(*tick, *seconds, pieces);
-        }
-        let count = self.lamps.len();
-        if count == 0 {
-            return;
-        }
-        let eye = her.ship.inverse().transform_point3(her.eye);
-        let advance = self.felt.advance(her.seconds);
-        let turns: Vec<Quat> = her
-            .pieces
-            .iter()
-            .map(|m| m.to_scale_rotation_translation().1)
-            .collect();
-        let ship_turn = her.ship.to_scale_rotation_translation().1;
-        self.on.clear();
-        self.on.extend(
-            self.lamps
-                .iter()
-                .map(|lamp| (her.piece_of)(lamp.pendant.pivot.x)),
-        );
-        for (lamp, &piece) in self.lamps.iter_mut().zip(&self.on) {
-            let pivot = lamp.pendant.pivot;
-            if !lamp.pendant.swings() || pivot.distance(eye) >= NEAR {
-                lamp.near = false;
-                continue;
-            }
-            let motion = self.felt.motion(piece);
-            let drawn = turns.get(piece).copied().unwrap_or(ship_turn);
-            match advance {
-                Some(Advance::Steps(steps)) if lamp.near => {
-                    for back in (0..steps).rev() {
-                        let turn = motion
-                            .turn_at(self.felt.seconds_back(back))
-                            .unwrap_or(drawn);
-                        lamp.swing
-                            .step_felt(motion.felt(turn, pivot), lamp_swing::STEP);
-                    }
-                }
-                _ => lamp
-                    .pendant
-                    .hang_still(&mut lamp.swing, motion.felt(drawn, pivot)),
-            }
-            lamp.near = true;
-            lamp.turn = lamp_hang::turn(lamp.swing.hang());
-        }
-
-        for _ in 0..count.min(HUNG_A_FRAME) {
-            let index = self.cursor;
-            self.cursor = (self.cursor + 1) % count;
-            let lamp = &mut self.lamps[index];
-            if lamp.near || !lamp.pendant.swings() {
-                continue;
-            }
-            let piece = self.on[index];
-            let motion = self.felt.motion(piece);
-            let turn = turns.get(piece).copied().unwrap_or(ship_turn);
-            let felt = motion.felt(turn, lamp.pendant.pivot);
-            lamp.pendant.hang_still(&mut lamp.swing, felt);
-            lamp.turn = lamp_hang::turn(lamp.swing.hang());
-        }
-
-        self.placed.clear();
-        self.placed.resize(count, None);
+        self.lamps.frame(her);
+        let eye = her.eye_aboard();
         for (index, drawn) in &self.items {
-            let lamp = &self.lamps[*index];
+            let lamp = self.lamps.thing(*index);
             if lamp.pendant.pivot.distance(eye) > far_cull::METRES {
                 continue;
             }
-            let on = self.on[*index];
-            let at = *self.placed[*index]
-                .get_or_insert_with(|| her.matrix(on) * lamp.pendant.turned(lamp.turn));
             let material = match (drawn.glows, lamp.pendant.lamp) {
                 (Some(glows), Some(lit)) => glows[glow(lit).min(2)],
                 (Some(glows), None) => glows[0],
                 (None, _) => drawn.item.material,
             };
             out.push(DrawItem {
-                transform: at * drawn.item.transform,
+                transform: self.lamps.placed(*index, her) * drawn.item.transform,
                 material,
                 ..drawn.item
             });

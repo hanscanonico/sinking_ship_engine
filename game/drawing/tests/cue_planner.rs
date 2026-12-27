@@ -148,7 +148,7 @@ fn once_she_has_parted_every_cue_is_on_the_piece_it_happens_on() {
             );
         }
 
-        *broken.entry(cue.sound().to_owned()).or_default() += 1;
+        *broken.entry(format!("{:?}", cue.kind)).or_default() += 1;
         pieces.insert(cue.piece);
     }
 
@@ -234,7 +234,7 @@ fn a_played_match_is_heard() {
             .filter(|e| e.kind == EventKind::EnteredWater)
             .count();
         for cue in planner.plan(&before, &runner.snapshot, &events) {
-            *heard.entry(cue.sound().to_owned()).or_default() += 1;
+            *heard.entry(format!("{:?}", cue.kind)).or_default() += 1;
             if cue.kind == CueKind::Splash && cue.seat >= 0 && cue.gain == 1.0 {
                 splashes += 1;
             }

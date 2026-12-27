@@ -1,5 +1,6 @@
 //! The sea's waves inverse-FFT'd on the GPU each frame, a texture layer a cascade (ADR 0033).
 
+use crate::bind;
 use std::sync::{Arc, Mutex};
 
 use bytemuck::{Pod, Zeroable};
@@ -125,88 +126,42 @@ impl OceanSim {
             })
         };
 
-        let cs = wgpu::ShaderStages::COMPUTE;
-        let buf = |binding, read_only| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: cs,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Storage { read_only },
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let store = |binding| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: cs,
-            ty: wgpu::BindingType::StorageTexture {
-                access: wgpu::StorageTextureAccess::WriteOnly,
-                format: FORMAT,
-                view_dimension: wgpu::TextureViewDimension::D2Array,
-            },
-            count: None,
-        };
-        let read = |binding| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: cs,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                view_dimension: wgpu::TextureViewDimension::D2Array,
-                multisampled: false,
-            },
-            count: None,
-        };
-        let sim_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("ocean sim"),
-            entries: &[
-                crate::uniform_entry(0, cs),
-                buf(1, true),
-                buf(2, true),
-                buf(3, false),
-                buf(4, false),
+        let store =
+            |binding| bind::COMPUTE.image(binding, FORMAT, wgpu::TextureViewDimension::D2Array);
+        let read = |binding| bind::COMPUTE.texels(binding, wgpu::TextureViewDimension::D2Array);
+        let sim_layout = bind::layout(
+            device,
+            "ocean sim",
+            &[
+                bind::COMPUTE.uniform(0),
+                bind::COMPUTE.storage(1),
+                bind::COMPUTE.storage(2),
+                bind::COMPUTE.written(3),
+                bind::COMPUTE.written(4),
                 store(5),
                 store(6),
             ],
-        });
-        let mip_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("ocean mips"),
-            entries: &[read(0), read(1), store(2), store(3)],
-        });
+        );
+        let mip_layout = bind::layout(
+            device,
+            "ocean mips",
+            &[read(0), read(1), store(2), store(3)],
+        );
         let (disp0, deriv0) = (level(&disp, 0), level(&deriv, 0));
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("ocean sim"),
-            layout: &sim_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: uniform.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: spectrum.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: turns.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: fft.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: foam.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: wgpu::BindingResource::TextureView(&disp0),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 6,
-                    resource: wgpu::BindingResource::TextureView(&deriv0),
-                },
+        let group = bind::group(
+            device,
+            "ocean sim",
+            &sim_layout,
+            &[
+                bind::whole(0, &uniform),
+                bind::whole(1, &spectrum),
+                bind::whole(2, &turns),
+                bind::whole(3, &fft),
+                bind::whole(4, &foam),
+                bind::view(5, &disp0),
+                bind::view(6, &deriv0),
             ],
-        });
+        );
         let mips = (1..MIPS)
             .map(|m| {
                 let views = [
@@ -218,35 +173,17 @@ impl OceanSim {
                 let entries: Vec<wgpu::BindGroupEntry> = views
                     .iter()
                     .enumerate()
-                    .map(|(i, v)| wgpu::BindGroupEntry {
-                        binding: i as u32,
-                        resource: wgpu::BindingResource::TextureView(v),
-                    })
+                    .map(|(i, v)| bind::view(i as u32, v))
                     .collect();
-                device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("ocean mip"),
-                    layout: &mip_layout,
-                    entries: &entries,
-                })
+                bind::group(device, "ocean mip", &mip_layout, &entries)
             })
             .collect();
 
         let pipelines = |label: &str, name: &str, layout: &wgpu::BindGroupLayout| {
             let module = crate::shader(device, label, name);
-            let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some(label),
-                bind_group_layouts: &[Some(layout)],
-                immediate_size: 0,
-            });
+            let pl = bind::pipeline_layout(device, label, &[layout]);
             move |entry: &str| {
-                device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                    label: Some(entry),
-                    layout: Some(&pl),
-                    module: &module,
-                    entry_point: Some(entry),
-                    compilation_options: Default::default(),
-                    cache: None,
-                })
+                crate::pipelines::compute_pipeline(device, entry, &pl, &module, entry)
             }
         };
         let sim = pipelines("ocean sim", "ocean_sim", &sim_layout);

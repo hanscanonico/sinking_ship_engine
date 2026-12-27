@@ -1,11 +1,14 @@
-//! One sound the match asks for on a tick; the client maps it to `game/sound` by name.
+//! One sound the match asks for on a tick, played by `game/sound`.
 
 use sim::vec3::Vec3;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum CueKind {
     Footstep,
+    /// A shove winding up, and a jump's effort.
     Grunt,
+    /// What a blow knocks out of the seat it lands on: `game/sound`'s own, made from its impact.
+    Hurt,
     Whoosh,
     Impact,
     Vault,
@@ -22,8 +25,10 @@ pub enum CueKind {
     Collapse,
     Stroke,
     Scrape,
+    /// A crate coming down or stopped short, or a prop striking a brawler.
     Thud,
     Crack,
+    /// The iceberg striking the hull.
     Holed,
     Pour,
     Grab,
@@ -50,63 +55,95 @@ pub enum CueKind {
 }
 
 impl CueKind {
-    /// As C#'s `ToString()` has it, and `game/sound`'s `CueKind` too.
-    pub fn name(self) -> &'static str {
+    pub const ALL: [CueKind; 35] = [
+        CueKind::Footstep,
+        CueKind::Grunt,
+        CueKind::Hurt,
+        CueKind::Whoosh,
+        CueKind::Impact,
+        CueKind::Vault,
+        CueKind::Fall,
+        CueKind::Landing,
+        CueKind::Splash,
+        CueKind::WinSting,
+        CueKind::LossSting,
+        CueKind::Creak,
+        CueKind::Groan,
+        CueKind::Flood,
+        CueKind::Horn,
+        CueKind::Collapse,
+        CueKind::Stroke,
+        CueKind::Scrape,
+        CueKind::Thud,
+        CueKind::Crack,
+        CueKind::Holed,
+        CueKind::Pour,
+        CueKind::Grab,
+        CueKind::BonusTaken,
+        CueKind::DoubleLifeSpent,
+        CueKind::Hum,
+        CueKind::Seek,
+        CueKind::Glass,
+        CueKind::PowerDown,
+        CueKind::PowerUp,
+        CueKind::Quench,
+        CueKind::Gull,
+        CueKind::Strain,
+        CueKind::Burst,
+        CueKind::Gate,
+    ];
+
+    /// As `soundkit.json` names it.
+    pub fn key(self) -> &'static str {
         match self {
-            CueKind::Footstep => "Footstep",
-            CueKind::Grunt => "Grunt",
-            CueKind::Whoosh => "Whoosh",
-            CueKind::Impact => "Impact",
-            CueKind::Vault => "Vault",
-            CueKind::Fall => "Fall",
-            CueKind::Landing => "Landing",
-            CueKind::Splash => "Splash",
-            CueKind::WinSting => "WinSting",
-            CueKind::LossSting => "LossSting",
-            CueKind::Creak => "Creak",
-            CueKind::Groan => "Groan",
-            CueKind::Flood => "Flood",
-            CueKind::Horn => "Horn",
-            CueKind::Collapse => "Collapse",
-            CueKind::Stroke => "Stroke",
-            CueKind::Scrape => "Scrape",
-            CueKind::Thud => "Thud",
-            CueKind::Crack => "Crack",
-            CueKind::Holed => "Holed",
-            CueKind::Pour => "Pour",
-            CueKind::Grab => "Grab",
-            CueKind::BonusTaken => "BonusTaken",
-            CueKind::DoubleLifeSpent => "DoubleLifeSpent",
-            CueKind::Hum => "Hum",
-            CueKind::Seek => "Seek",
-            CueKind::Glass => "Glass",
-            CueKind::PowerDown => "PowerDown",
-            CueKind::PowerUp => "PowerUp",
-            CueKind::Quench => "Quench",
-            CueKind::Gull => "Gull",
-            CueKind::Strain => "Strain",
-            CueKind::Burst => "Burst",
-            CueKind::Gate => "Gate",
+            CueKind::Footstep => "footstep",
+            CueKind::Grunt => "grunt",
+            CueKind::Hurt => "hurt",
+            CueKind::Whoosh => "whoosh",
+            CueKind::Impact => "impact",
+            CueKind::Vault => "vault",
+            CueKind::Fall => "fall",
+            CueKind::Landing => "landing",
+            CueKind::Splash => "splash",
+            CueKind::WinSting => "win_sting",
+            CueKind::LossSting => "loss_sting",
+            CueKind::Creak => "creak",
+            CueKind::Groan => "groan",
+            CueKind::Flood => "flood",
+            CueKind::Horn => "horn",
+            CueKind::Collapse => "collapse",
+            CueKind::Stroke => "stroke",
+            CueKind::Scrape => "scrape",
+            CueKind::Thud => "thud",
+            CueKind::Crack => "crack",
+            CueKind::Holed => "holed",
+            CueKind::Pour => "pour",
+            CueKind::Grab => "grab",
+            CueKind::BonusTaken => "bonus_taken",
+            CueKind::DoubleLifeSpent => "double_life_spent",
+            CueKind::Hum => "hum",
+            CueKind::Seek => "seek",
+            CueKind::Glass => "glass",
+            CueKind::PowerDown => "power_down",
+            CueKind::PowerUp => "power_up",
+            CueKind::Quench => "quench",
+            CueKind::Gull => "gull",
+            CueKind::Strain => "strain",
+            CueKind::Burst => "burst",
+            CueKind::Gate => "gate",
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, PartialOrd, Ord)]
 pub enum Ground {
+    /// Planks: the platforms.
     #[default]
     Wood,
+    /// Every other surface: a stair, a crate's lid.
     Metal,
+    /// Feet within `WET_ABOVE` of the water.
     Wet,
-}
-
-impl Ground {
-    pub fn name(self) -> &'static str {
-        match self {
-            Ground::Wood => "Wood",
-            Ground::Metal => "Metal",
-            Ground::Wet => "Wet",
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -143,19 +180,14 @@ impl SoundCue {
         }
     }
 
-    /// As `game/sound` and `shoal_audio`'s bank know it.
-    pub fn sound(&self) -> &'static str {
-        self.kind.name()
-    }
-
     pub fn describe(&self) -> String {
-        let mut line = format!("tick {} {}", self.tick, self.kind.name());
+        let mut line = format!("tick {} {:?}", self.tick, self.kind);
         if self.seat >= 0 {
             line += &format!(" seat {}", self.seat);
         }
 
         if self.kind == CueKind::Footstep || self.kind == CueKind::Landing {
-            line += &format!(" on {}", self.on.name());
+            line += &format!(" on {:?}", self.on);
         }
 
         if self.heavy {

@@ -9,22 +9,19 @@ use std::collections::BTreeMap;
 
 /// Metres of her ship space from the eye.
 pub const NEAR: f32 = 25.0;
-pub const NEAR_OPEN: f32 = 80.0;
+const NEAR_OPEN: f32 = 80.0;
 
-/// Hinged things further off hung still again each frame, in turn.
-pub const HUNG_A_FRAME: usize = 48;
+/// Things further off hung still again each frame, in turn.
+const HUNG_A_FRAME: usize = 48;
 
-struct Hung {
+struct Hinged {
     hinge: Hinge,
     swing: Swing,
-    /// Swung last frame.
-    near: bool,
-    turned: Mat4,
     indoors: bool,
 }
 
 /// Her pieces' motion as what hangs aboard feels it, stepped on the swings' clock.
-pub struct Felt {
+struct Felt {
     clock: Clock,
     motions: Vec<HerMotion>,
     told: Option<i32>,
@@ -44,7 +41,7 @@ impl Default for Felt {
 }
 
 impl Felt {
-    pub fn tick(&mut self, tick: i32, seconds: f64, pieces: &[Mat4]) {
+    fn tick(&mut self, tick: i32, seconds: f64, pieces: &[Mat4]) {
         if self.told == Some(tick) {
             return;
         }
@@ -58,15 +55,15 @@ impl Felt {
         }
     }
 
-    pub fn advance(&mut self, seconds: Option<f64>) -> Option<Advance> {
+    fn advance(&mut self, seconds: Option<f64>) -> Option<Advance> {
         seconds.map(|seconds| self.clock.advance(seconds))
     }
 
-    pub fn seconds_back(&self, back: u32) -> f64 {
+    fn seconds_back(&self, back: u32) -> f64 {
         self.clock.seconds_back(back)
     }
 
-    pub fn motion(&self, piece: usize) -> &HerMotion {
+    fn motion(&self, piece: usize) -> &HerMotion {
         self.motions.get(piece).unwrap_or(&self.still)
     }
 }
@@ -85,18 +82,168 @@ pub struct Rolling<'a> {
 }
 
 impl Rolling<'_> {
-    pub fn matrix(&self, piece: usize) -> Mat4 {
+    fn matrix(&self, piece: usize) -> Mat4 {
         self.pieces.get(piece).copied().unwrap_or(self.ship)
+    }
+
+    /// The eye in her ship space.
+    pub fn eye_aboard(&self) -> Vec3 {
+        self.ship.inverse().transform_point3(self.eye)
+    }
+}
+
+/// A thing that hangs aboard, by its hinge or its hook.
+pub trait Hangs {
+    fn pin(&self) -> Vec3;
+
+    /// Whether it swings each frame with the eye this many metres off.
+    fn swings_from(&self, metres: f32) -> bool;
+
+    /// A step a turn of its piece, the oldest first.
+    fn swing(&mut self, motion: &HerMotion, turns: impl Iterator<Item = Quat>);
+
+    /// Hung at once where it would come to rest.
+    fn settle(&mut self, motion: &HerMotion, turn: Quat);
+
+    /// How it hangs now, off how her data has it.
+    fn turned(&self) -> Mat4;
+}
+
+struct Held<T> {
+    thing: T,
+    /// Swung last frame.
+    near: bool,
+}
+
+/// Things of one kind hung aboard: those near the eye swing, the others are hung still in turn.
+pub struct Rack<T> {
+    held: Vec<Held<T>>,
+    felt: Felt,
+    cursor: usize,
+    /// The piece each is on.
+    on: Vec<usize>,
+    placed: Vec<Option<Mat4>>,
+}
+
+impl<T: Hangs> Rack<T> {
+    pub fn new(things: Vec<T>) -> Rack<T> {
+        let held = things.into_iter().map(|thing| Held { thing, near: false });
+        Rack {
+            held: held.collect(),
+            felt: Felt::default(),
+            cursor: 0,
+            on: Vec::new(),
+            placed: Vec::new(),
+        }
+    }
+
+    /// Her motion so far unfelt; `hang` hangs each as when new.
+    #[cfg(feature = "dev")]
+    pub fn forget(&mut self, hang: impl Fn(&mut T)) {
+        for held in &mut self.held {
+            hang(&mut held.thing);
+            held.near = false;
+        }
+        self.felt = Felt::default();
+        self.cursor = 0;
+    }
+
+    pub fn len(&self) -> usize {
+        self.held.len()
+    }
+
+    #[cfg(any(test, feature = "dev"))]
+    pub fn near(&self) -> usize {
+        self.held.iter().filter(|held| held.near).count()
+    }
+
+    pub fn thing(&self, index: usize) -> &T {
+        &self.held[index].thing
+    }
+
+    pub fn frame(&mut self, her: &Rolling) {
+        if let Some((tick, seconds, pieces)) = &her.told {
+            self.felt.tick(*tick, *seconds, pieces);
+        }
+        let eye = her.eye_aboard();
+        let advance = self.felt.advance(her.seconds);
+        let turn_of = |matrix: &Mat4| matrix.to_scale_rotation_translation().1;
+        let turns: Vec<Quat> = her.pieces.iter().map(turn_of).collect();
+        let ship_turn = turn_of(&her.ship);
+        let turned = |piece: usize| turns.get(piece).copied().unwrap_or(ship_turn);
+        let piece_of = |held: &Held<T>| (her.piece_of)(held.thing.pin().x);
+        self.on.clear();
+        self.on.extend(self.held.iter().map(piece_of));
+
+        for (held, &piece) in self.held.iter_mut().zip(&self.on) {
+            let thing = &mut held.thing;
+            if !thing.swings_from(thing.pin().distance(eye)) {
+                held.near = false;
+                continue;
+            }
+            let motion = self.felt.motion(piece);
+            let drawn = turned(piece);
+            match advance {
+                Some(Advance::Steps(steps)) if held.near => {
+                    let back = (0..steps).rev().map(|back| self.felt.seconds_back(back));
+                    thing.swing(motion, back.map(|at| motion.turn_at(at).unwrap_or(drawn)));
+                }
+                _ => thing.settle(motion, drawn),
+            }
+            held.near = true;
+        }
+
+        let count = self.held.len();
+        for _ in 0..count.min(HUNG_A_FRAME) {
+            let index = self.cursor;
+            self.cursor = (self.cursor + 1) % count;
+            let held = &mut self.held[index];
+            if !held.near {
+                let piece = self.on[index];
+                held.thing.settle(self.felt.motion(piece), turned(piece));
+            }
+        }
+
+        self.placed.clear();
+        self.placed.resize(count, None);
+    }
+
+    /// Where what is drawn of it stands, worked out once a frame.
+    pub fn placed(&mut self, index: usize, her: &Rolling) -> Mat4 {
+        let (thing, on) = (&self.held[index].thing, self.on[index]);
+        *self.placed[index].get_or_insert_with(|| her.matrix(on) * thing.turned())
+    }
+}
+
+impl Hangs for Hinged {
+    fn pin(&self) -> Vec3 {
+        self.hinge.pin
+    }
+
+    fn swings_from(&self, metres: f32) -> bool {
+        metres < if self.indoors { NEAR } else { NEAR_OPEN }
+    }
+
+    fn swing(&mut self, motion: &HerMotion, turns: impl Iterator<Item = Quat>) {
+        for turn in turns {
+            self.swing
+                .step(&self.hinge, |point| motion.felt(turn, point));
+        }
+    }
+
+    fn settle(&mut self, motion: &HerMotion, turn: Quat) {
+        let middle = self.hinge.middle(self.swing.angle);
+        self.swing.settle(&self.hinge, motion.felt(turn, middle));
+    }
+
+    fn turned(&self) -> Mat4 {
+        self.hinge.turned(self.swing.angle)
     }
 }
 
 pub struct Swinging {
-    hung: Vec<Hung>,
+    hung: Rack<Hinged>,
     items: Vec<(usize, DrawItem)>,
-    felt: Felt,
-    cursor: usize,
-    on: Vec<usize>,
-    placed: Vec<Option<Mat4>>,
 }
 
 impl Swinging {
@@ -108,11 +255,9 @@ impl Swinging {
         for (hinge, item) in hinged {
             let key = hinge.pin.to_array().map(f32::to_bits);
             let index = *by_pin.entry(key).or_insert_with(|| {
-                hung.push(Hung {
+                hung.push(Hinged {
                     hinge,
                     swing: Swing::default(),
-                    near: false,
-                    turned: Mat4::IDENTITY,
                     indoors: true,
                 });
                 hung.len() - 1
@@ -123,108 +268,33 @@ impl Swinging {
             items.push((index, item));
         }
         Swinging {
-            hung,
+            hung: Rack::new(hung),
             items,
-            felt: Felt::default(),
-            cursor: 0,
-            on: Vec::new(),
-            placed: Vec::new(),
         }
     }
 
     /// Hung still, her motion so far unfelt.
     #[cfg(feature = "dev")]
     pub fn forget(&mut self) {
-        for hung in &mut self.hung {
-            hung.swing = Swing::default();
-            hung.near = false;
-            hung.turned = Mat4::IDENTITY;
-        }
-        self.felt = Felt::default();
-        self.cursor = 0;
+        self.hung.forget(|hinged| hinged.swing = Swing::default());
     }
 
+    /// All, and those swung now.
     #[cfg(any(test, feature = "dev"))]
     pub fn counts(&self) -> (usize, usize) {
-        (self.hung.len(), self.hung.iter().filter(|h| h.near).count())
+        (self.hung.len(), self.hung.near())
     }
 
     pub fn drawn(&mut self, her: &Rolling, out: &mut Vec<DrawItem>) {
-        if let Some((tick, seconds, pieces)) = &her.told {
-            self.felt.tick(*tick, *seconds, pieces);
-        }
-        let count = self.hung.len();
-        if count == 0 {
-            return;
-        }
-        let eye = her.ship.inverse().transform_point3(her.eye);
-        let advance = self.felt.advance(her.seconds);
-        let turns: Vec<Quat> = her
-            .pieces
-            .iter()
-            .map(|m| m.to_scale_rotation_translation().1)
-            .collect();
-        let ship_turn = her.ship.to_scale_rotation_translation().1;
-        self.on.clear();
-        self.on.extend(
-            self.hung
-                .iter()
-                .map(|hung| (her.piece_of)(hung.hinge.pin.x)),
-        );
-
-        for (hung, &piece) in self.hung.iter_mut().zip(&self.on) {
-            let reach = if hung.indoors { NEAR } else { NEAR_OPEN };
-            let near = hung.hinge.pin.distance(eye) < reach;
-            if !near {
-                hung.near = false;
-                continue;
-            }
-            let motion = self.felt.motion(piece);
-            let drawn = turns.get(piece).copied().unwrap_or(ship_turn);
-            match advance {
-                Some(Advance::Steps(steps)) if hung.near => {
-                    for back in (0..steps).rev() {
-                        let at = self.felt.seconds_back(back);
-                        let turn = motion.turn_at(at).unwrap_or(drawn);
-                        hung.swing
-                            .step(&hung.hinge, |point| motion.felt(turn, point));
-                    }
-                }
-                _ => {
-                    let middle = hung.hinge.middle(hung.swing.angle);
-                    hung.swing.settle(&hung.hinge, motion.felt(drawn, middle));
-                }
-            }
-            hung.near = true;
-            hung.turned = hung.hinge.turned(hung.swing.angle);
-        }
-
-        for _ in 0..count.min(HUNG_A_FRAME) {
-            let index = self.cursor;
-            self.cursor = (self.cursor + 1) % count;
-            let hung = &mut self.hung[index];
-            if hung.near {
-                continue;
-            }
-            let piece = self.on[index];
-            let motion = self.felt.motion(piece);
-            let turn = turns.get(piece).copied().unwrap_or(ship_turn);
-            let middle = hung.hinge.middle(hung.swing.angle);
-            hung.swing.settle(&hung.hinge, motion.felt(turn, middle));
-            hung.turned = hung.hinge.turned(hung.swing.angle);
-        }
-
-        self.placed.clear();
-        self.placed.resize(count, None);
+        self.hung.frame(her);
+        let eye = her.eye_aboard();
         for (index, item) in &self.items {
-            let hung = &self.hung[*index];
-            if hung.indoors && hung.hinge.pin.distance(eye) > far_cull::METRES {
+            let hinged = self.hung.thing(*index);
+            if hinged.indoors && hinged.hinge.pin.distance(eye) > far_cull::METRES {
                 continue;
             }
-            let on = self.on[*index];
-            let at = *self.placed[*index].get_or_insert_with(|| her.matrix(on) * hung.turned);
             out.push(DrawItem {
-                transform: at * item.transform,
+                transform: self.hung.placed(*index, her) * item.transform,
                 ..*item
             });
         }
@@ -275,6 +345,10 @@ pub(crate) mod tests {
         out
     }
 
+    fn angle(swinging: &Swinging, index: usize) -> f32 {
+        swinging.hung.thing(index).swing.angle
+    }
+
     #[test]
     fn a_leaf_near_the_eye_swings_off_its_wall_as_she_lists_and_one_far_off_hangs_there() {
         let mut hinged = leaf(0.0);
@@ -287,20 +361,17 @@ pub(crate) mod tests {
         assert_eq!(swinging.counts().1, 1, "the near one swung");
         // Hung where she lists it at once, both of them, near and far.
         assert!(
-            swinging.hung.iter().all(|h| h.swing.angle == 0.5),
+            [0, 1].map(|index| angle(&swinging, index)) == [0.5; 2],
             "{}",
-            swinging.hung[0].swing.angle
+            angle(&swinging, 0)
         );
         let mut seconds = 1.0;
         for _ in 0..90 {
             seconds += 1.0 / 30.0;
             frame(&mut swinging, seconds, listed(-10.0), eye);
         }
-        assert_eq!(
-            swinging.hung[0].swing.angle, 0.0,
-            "swung back against its wall"
-        );
-        assert_eq!(swinging.hung[1].swing.angle, 0.0, "hung there, far off");
+        assert_eq!(angle(&swinging, 0), 0.0, "swung back against its wall");
+        assert_eq!(angle(&swinging, 1), 0.0, "hung there, far off");
     }
 
     #[test]

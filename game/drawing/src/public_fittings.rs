@@ -1,6 +1,5 @@
 //! A liner's dining saloons, public rooms and landings dressed (tools/models/public.py).
 
-use crate::axes;
 use crate::cabin_fittings::PICTURE;
 use crate::fittings::{Fittings, Kit};
 use crate::grand_stair::Grand;
@@ -200,10 +199,7 @@ pub fn dress(fittings: &mut Fittings) {
     }
     let layout = fittings.shared();
     let placed = {
-        let indoors = fittings.indoors();
-        let sorting = indoors
-            .as_ref()
-            .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
+        let sorting = fittings.sorting();
         let lamps = hung(layout);
         placements(
             fittings.survey(),
@@ -218,8 +214,7 @@ pub fn dress(fittings: &mut Fittings) {
             continue;
         }
         let room = &layout.rooms[placed.room];
-        let middle = room.area.get_center();
-        let inside = fittings.inside(axes::point_of(middle.x, room.floor_height + 1.0, middle.y));
+        let inside = fittings.inside_room(room);
         let painted = match placed.part {
             CAPITAL if room_kinds::says(&room.name, Says::Dining) => Some(Finish::Brass),
             BASE | SHAFT | CAPITAL => wood_of(room),
