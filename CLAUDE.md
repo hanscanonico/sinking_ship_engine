@@ -38,6 +38,13 @@ code, data, ADRs and commits in them, and add a word there when a change settles
   inline script or a redirect writing a `.rs` or `.wgsl` file
   (`tools/hooks/claude_scripted_edit_guard.py`, ADR 0303; `SCRIPTED_EDIT_OK=1` for one change
   over many files, such as a rename).
+- Before a pull request, ask your diff the ten questions of `REVIEW.md`, and when reviewing one:
+  the faults that kept coming back, which no tool finds (ADR 0582).
+- Merge with `gh pr checks N --watch && gh pr merge N --merge`, in the background. A hook refuses a
+  merge whose checks have not all passed, or whose description leaves out the contacts or looks it
+  owes (the result, or "not run, because …"), and a `git reset --soft origin/main`: squash onto
+  `$(git merge-base HEAD origin/main)` (`tools/hooks/claude_merge_guard.py`, ADR 0582;
+  `MERGE_OK=1` for what the owner asked for).
 - Once its pull request is merged, a session removes its worktree (`python tools/worktrees.py
   remove NAME` from the main checkout; `git worktree remove` fails on a file rust-analyzer
   holds): each holds 4 to 9 GB of `target/`. `python tools/worktrees.py` lists them all;
@@ -59,6 +66,7 @@ cargo test -p sim                 # the sim only
 cargo test --profile play -p sim  # optimised, as soaks and checks run: never --release, see below
 REWRITE_OURS=1 cargo test --profile play -p sim --test all -- whole_matches:: walk_graph_golden:: bot_floor_way_golden::   # rewrite the bots' own goldens (ADR 0059); say why in the commit
 cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy -p last_one_dry --no-default-features --all-targets -- -D warnings   # the player's build, without `dev`: CI runs it too
 cargo run -p last_one_dry         # the game (add `--frames N` to quit after N frames)
 python tools/lint.py [NAME...]    # what is not Rust, linted (below); a linter not installed is skipped (CI: --strict)
 ./play [now|bot|test NAME]        # build profile `play` (release without LTO, incremental: ADR 0114) and play; target/play
