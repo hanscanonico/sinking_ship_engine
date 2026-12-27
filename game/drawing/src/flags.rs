@@ -42,6 +42,8 @@ pub const WASHING: &str = "washing";
 
 /// Hoists' heights, metres, on a ship whose staffs are the model's size.
 pub(crate) const ENSIGN: f32 = 0.95;
+/// A tug's or a trawler's: a larger one's shadow hid the end of the name on her low stern.
+pub(crate) const SMALL_ENSIGN: f32 = 0.5;
 pub(crate) const HOUSE: f32 = 0.8;
 pub(crate) const SIGNAL: f32 = 0.5;
 pub(crate) const SIGNALS_UP: usize = 3;
@@ -210,8 +212,12 @@ pub fn cloths(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> V
             Trade::Liner => Picture::BlueEnsign,
             _ => Picture::RedEnsign,
         };
+        let high = match trade {
+            Trade::Harbour | Trade::Fishing => SMALL_ENSIGN,
+            _ => ENSIGN * size,
+        };
         let head = pole.at(STAFF_TALL - 0.15);
-        fly(head, pole.up, ENSIGN * size, 2.0, picture);
+        fly(head, pole.up, high, 2.0, picture);
     }
     let masts = sail_rig::masts(layout);
     // Aft to fore: her house's on her main, on a liner's fore the land she is bound for's.

@@ -1,6 +1,6 @@
 # 0563 — Her outside painted by height, and her ends made whole
 
-Status: accepted (2026-12-27)
+Status: accepted (2026-12-27), amended 2026-12-27
 
 Summary: her bands, names, draft marks and rust are laid by each fragment's own height over her boot line, not by the girth of her plating, so a stripe runs level round her stern; her raked stem goes on up at her keel's rake to her sheer; a deck is plated out to her very end inside a bulwark; her rudder hangs under her stern with a screw small enough to turn before it, her screw dull bronze; her bow name clears her sheer and her anchor, in a colour that stands out; the wreckage afloat is the kit's own wood; a lantern lights what stands by it only a little, and softly
 
@@ -37,3 +37,9 @@ gold screw, wreckage of blank white boxes, and at night a pink ensign over a whi
 Only what is drawn changes: nothing here is read by the match. The drawn snapshots (`game/drawing/tests/drawn`) of six
 ships were rewritten for the names, port rows and hawse pipes that moved. A raked stem's down-turned plates still take a
 faint warm light on the ferry, as before.
+
+## Amended 2026-12-27: a small ship's ensign
+
+In the afternoon's sun, the default, a tug's ensign laid its shadow over the last letter of VIGILANT, which read VIGILAN from
+any distance though the letter was whole. A tug's and a trawler's ensign is now 0.5 m on the hoist (`SMALL_ENSIGN`; 0.81 before):
+its shadow ends over the name. The other ships' sterns stand high enough for theirs.
