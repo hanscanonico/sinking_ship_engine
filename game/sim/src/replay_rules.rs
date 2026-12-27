@@ -6,20 +6,12 @@ use crate::data::rules_loaders::RulesLoaders;
 
 #[derive(Clone, Debug)]
 pub struct ReplayRules {
-    /// Fewer seek faster and keep more: every 60 ticks of 8 seats is about 1 KB a match second.
-    pub keyframe_every: i32,
     pub keep_newest: i32,
-    /// Slowest first, as multiples of match time; the viewer starts at 1×.
-    pub speeds: Vec<f64>,
 }
 
 impl Default for ReplayRules {
     fn default() -> Self {
-        ReplayRules {
-            keyframe_every: 60,
-            keep_newest: 20,
-            speeds: vec![0.25, 0.5, 1.0, 2.0, 4.0, 8.0],
-        }
+        ReplayRules { keep_newest: 20 }
     }
 }
 

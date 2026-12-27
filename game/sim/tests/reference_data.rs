@@ -4,13 +4,14 @@ use std::path::{Path, PathBuf};
 
 use crate::common;
 
-/// Wounds drawn from causes (ADR 0146), rooms that burst (0311), a twelfth kind of bonus (0341).
-const REWORKED: [&str; 29] = [
+/// Wounds from causes (ADR 0146), rooms that burst (0311), a twelfth bonus (0341), paces (0101).
+const REWORKED: [&str; 30] = [
     "bonuses/steady.json",
     "bonuses/undertow.json",
     "bots/easy.json",
     "bots/hard.json",
     "bots/normal.json",
+    "match/replay.json",
     "physics/sea.json",
     "rules/bonuses.json",
     "rules/brawl.json",

@@ -38,7 +38,7 @@ impl Replay {
         Ok(Self::of(file, config, build))
     }
 
-    /// `config` made already from its choices, as `ReplayTimeline` is handed it.
+    /// `config` made already from its choices.
     pub(crate) fn of(file: ReplayFile, config: Arc<MatchConfig>, build: &str) -> Replay {
         Replay {
             file: Arc::new(file),

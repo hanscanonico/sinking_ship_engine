@@ -86,7 +86,6 @@ pub struct Overhead {
 pub struct Clip {
     pub solid: Solid,
     pub over_underside: f64,
-    pub under_top: f64,
 }
 
 /// Surfaces numbers platforms, then ramps, then blocker tops, then crates' lids.
@@ -359,7 +358,6 @@ impl EyeRoom {
                 return Some(Clip {
                     solid,
                     over_underside: eye.y - (low + NEAR),
-                    under_top: (high - NEAR) - eye.y,
                 });
             }
         }

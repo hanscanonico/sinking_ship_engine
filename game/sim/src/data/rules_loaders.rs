@@ -338,9 +338,7 @@ impl RulesLoaders {
     pub fn read_replay_rules(value: &JsonValue, where_: &str) -> Result<ReplayRules, DataError> {
         let mut reader = DataReader::new(value, "ReplayRules", where_)?;
         let made = ReplayRules {
-            keyframe_every: reader.read_int("keyframe_every")?,
             keep_newest: reader.read_int("keep_newest")?,
-            speeds: reader.read_float32_array("speeds")?,
         };
         reader.end()?;
         Ok(made)

@@ -156,16 +156,6 @@ impl<'a> DataReader<'a> {
         Ok(Rect2::from_xywh(parts[0], parts[1], parts[2], parts[3]))
     }
 
-    pub fn read_float32_array(&mut self, name: &str) -> Result<Vec<f64>, DataError> {
-        let items = self.items(name)?;
-        let mut read = Vec::with_capacity(items.len());
-        for item in items {
-            read.push(SimMath::round_to_single(self.as_double(item, name)?));
-        }
-
-        Ok(read)
-    }
-
     pub fn read_double_array(&mut self, name: &str) -> Result<Vec<f64>, DataError> {
         let items = self.items(name)?;
         let mut read = Vec::with_capacity(items.len());
@@ -448,7 +438,7 @@ mod tests {
     fn a_vector_is_read_as_the_floats_godot_holds() {
         // A script's float is 64-bit in Godot; vectors, rects and float32 arrays are 32-bit.
         let value = Json::parse(
-            "{\"class\": \"X\", \"scalar\": 0.1, \"two\": [0.1, -7.6], \"three\": [60.905, 0.5, \"inf\"], \"rect\": [0.1, 0.2, 0.3, 0.4], \"twos\": [[0.1, 0.2]], \"threes\": [[0.1, 0.2, 0.3]], \"floats\": [0.25, 0.1]}",
+            "{\"class\": \"X\", \"scalar\": 0.1, \"two\": [0.1, -7.6], \"three\": [60.905, 0.5, \"inf\"], \"rect\": [0.1, 0.2, 0.3, 0.4], \"twos\": [[0.1, 0.2]], \"threes\": [[0.1, 0.2, 0.3]]}",
         )
         .unwrap();
         let mut reader = DataReader::new(&value, "X", "test").unwrap();
@@ -468,10 +458,6 @@ mod tests {
         assert_eq!(
             reader.read_vec3_array("threes").unwrap()[0].z,
             0.3f32 as f64
-        );
-        assert_eq!(
-            reader.read_float32_array("floats").unwrap(),
-            vec![0.25, 0.1f32 as f64]
         );
         reader.end().unwrap();
     }

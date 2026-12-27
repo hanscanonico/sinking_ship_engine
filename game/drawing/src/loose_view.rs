@@ -45,9 +45,6 @@ pub(crate) const RING_BANDS: usize = 4;
 /// Nits for a mark of full white (at 40 it blew out to a white featureless cylinder).
 pub const BONUS_GLOW: f32 = 5.0;
 
-/// Metres over a bonus's top to its badge's middle.
-pub(crate) const BADGE_LIFT: f64 = 0.3;
-
 pub(crate) const RING_SEGMENTS: usize = 48;
 pub(crate) const TUBE_SEGMENTS: usize = 12;
 
@@ -95,7 +92,6 @@ pub struct BonusPlace {
     pub radius: f32,
     pub height: f32,
     pub mark: Vec4,
-    pub badge: SimVec3,
 }
 
 /// Where a held ring's middle is from its holder's feet, and its facing.
@@ -551,7 +547,6 @@ pub fn bonuses(
                     kind.mark.z as f32,
                     1.0,
                 ),
-                badge: point + SimVec3::new(0.0, kind.height + BADGE_LIFT, 0.0),
             })
         })
         .collect()
@@ -908,7 +903,7 @@ mod tests {
     }
 
     #[test]
-    fn a_bonus_stands_on_its_spot_with_its_badge_over_it() {
+    fn a_bonus_stands_on_its_spot() {
         let kind = Arc::new(BonusKind {
             radius: 0.2,
             height: 0.6,
@@ -922,7 +917,6 @@ mod tests {
         let first = placed[0].as_ref().expect("a bonus of a kind she has");
         assert_eq!(first.foot, SimVec3::new(1.0, 0.5, 0.0));
         assert!((first.middle.y - 0.8).abs() < 1e-9);
-        assert!((first.badge.y - (0.5 + 0.6 + BADGE_LIFT)).abs() < 1e-9);
         assert!(placed[1].is_none(), "a kind she has not");
     }
 
