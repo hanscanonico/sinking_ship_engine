@@ -172,6 +172,9 @@ fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
     if let Some(server) = &args.server {
         flow.set_server(server);
     }
+    if let Some(name) = &args.name {
+        flow.set_name(name);
+    }
     start.first = if let Some(path) = &args.replay {
         let bytes = std::fs::read(path)
             .unwrap_or_else(|why| crash::fatal(&format!("--replay {}: {why}", path.display())));
@@ -185,7 +188,7 @@ fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
         // Straight onto the server (OnlineAutoplay's role): the menu's ship behind its screens.
         let mut first = flow.menu_ship();
         let ask = shell::online_link::Ask::named(ask);
-        first.extend(flow.go_online(ask, args.name.as_deref()));
+        first.extend(flow.go_online(ask));
         first
     } else if opens_on_the_film(args, start) {
         match intro::Film::load(&flow) {

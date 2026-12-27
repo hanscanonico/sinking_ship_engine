@@ -102,12 +102,14 @@ impl Flow {
         self.online.auto_start = Some(players.max(1));
     }
 
-    /// `--online`, a playtest's `online`; the name kept where `name` is none.
-    pub fn go_online(&mut self, ask: Ask, name: Option<&str>) -> Vec<Effect> {
+    /// `--name NAME`, over the one kept.
+    pub fn set_name(&mut self, name: &str) {
+        self.online.menu.name = name.to_string();
+    }
+
+    /// `--online`, a playtest's `online`.
+    pub fn go_online(&mut self, ask: Ask) -> Vec<Effect> {
         self.open_online("", "");
-        if let Some(name) = name {
-            self.online.menu.name = name.to_string();
-        }
         let input = match ask {
             Ask::Quick => OnlineInput::Quick,
             Ask::Create => OnlineInput::Create,

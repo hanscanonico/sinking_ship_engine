@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-27)
 
-Summary: The flow's file is a folder (`flow/`: the states, the presses and the menu in `mod`, then `making`, `watching`, `online`, `outcome`, `settings`, `system`); what the match shown has told (its plates, its results, its place in the logbook) is one value, `Outcome`, begun anew with each match, and what is of a server alone is `Online`; a press is a line of `Flow::press` and a method; `Flow` holds 40 fields, from 54; a pure refactor
+Summary: The flow's file is a folder (`flow/`: the states, the presses and the menu in `mod`, then `making`, `watching`, `online`, `outcome`, `settings`, `system`); what the match shown has told (its plates, its results, its place in the logbook) is one value, `Outcome`, begun anew with each match, and what is of a server alone is `Online`; a press is a line of `Flow::press` and a method; `Flow` holds 40 fields, from 54; `--name` holds for a playtest's `online` too
 
 ## Context
 
@@ -26,6 +26,8 @@ remembered in each. `Flow::press` was 184 lines, some of its arms a screen's who
 
 ## Consequences
 
-- Nothing the player sees changes: the flow's tests hold with their imports alone changed, and
-  one reads a field at its new place.
+- Nothing the player sees changes: the flow's tests ask what they did, one of them of a field at
+  its new place.
+- A playtest's `online` goes under `--name`, as its table says; the name reached the flow only
+  from `--online`. It is set once, as `--server` is (`Flow::set_name`).
 - `Flow::watched_file` was `Flow::watching` again, and `ResultsScreen::new` its default: gone.

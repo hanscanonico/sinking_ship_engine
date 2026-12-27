@@ -1522,7 +1522,8 @@ fn an_online_match_goes_from_the_room_and_back_to_it() {
     let folder = temp_folder("online-room");
     let mut flow = flow(&folder);
     flow.set_server("ws://127.0.0.1:47923/ws");
-    let effects = flow.go_online(Ask::Create, Some("Ada"));
+    flow.set_name("Ada");
+    let effects = flow.go_online(Ask::Create);
     assert!(has(&effects, |e| matches!(e, Effect::Connect(_))));
     flow.session(&in_room(Phase::Connecting));
     assert_eq!(flow.state(), State::Online, "still connecting");
@@ -1587,7 +1588,8 @@ fn an_online_match_goes_from_the_room_and_back_to_it() {
 fn a_hosts_choices_are_asked_of_the_room_and_a_guest_only_reads_them() {
     let folder = temp_folder("online-choices");
     let mut flow = flow(&folder);
-    flow.go_online(Ask::Create, Some("Ada"));
+    flow.set_name("Ada");
+    flow.go_online(Ask::Create);
     flow.session(&in_room(Phase::Room));
     assert!(flow.room_model().is_some_and(|m| m.choosing));
     let asked = |effects: Vec<Effect>| {
@@ -1648,7 +1650,8 @@ fn a_hosts_choices_are_asked_of_the_room_and_a_guest_only_reads_them() {
 fn leaving_a_match_or_losing_the_server_ends_on_the_online_screen() {
     let folder = temp_folder("online-end");
     let mut flow = flow(&folder);
-    flow.go_online(Ask::Quick, Some("Ada"));
+    flow.set_name("Ada");
+    flow.go_online(Ask::Quick);
     flow.session(&in_room(Phase::Room));
     flow.session(&in_room(Phase::Begun(0)));
     flow.made(Ok(()));
@@ -1663,7 +1666,8 @@ fn leaving_a_match_or_losing_the_server_ends_on_the_online_screen() {
     assert!(!flow.is_online());
 
     // Back in a match, the connection drops: said once, its room offered back.
-    flow.go_online(Ask::Quick, Some("Ada"));
+    flow.set_name("Ada");
+    flow.go_online(Ask::Quick);
     flow.session(&in_room(Phase::Room));
     flow.session(&in_room(Phase::Begun(1)));
     flow.made(Ok(()));

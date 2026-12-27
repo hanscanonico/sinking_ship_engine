@@ -251,7 +251,7 @@ impl Play {
             let effects = self
                 .flow
                 .as_mut()
-                .map_or(Vec::new(), |flow| flow.go_online(ask, None));
+                .map_or(Vec::new(), |flow| flow.go_online(ask));
             self.perform(ctx, effects);
         }
         driven
