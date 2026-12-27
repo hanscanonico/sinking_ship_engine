@@ -383,9 +383,7 @@ impl Plating {
                 at.y + (angle.sin() * tall * share),
             )
         };
-        for side in 0..6 {
-            let a0 = side as f64 * std::f64::consts::PI / 3.0;
-            let a1 = (side + 1) as f64 * std::f64::consts::PI / 3.0;
+        for (a0, a1) in sixths() {
             let (p0, p1) = (ring(a0, 1.0), ring(a1, 1.0));
             let (q0, q1) = (ring(a0, 0.5), ring(a1, 0.5));
             self.face(PLATE, [(p0, foot), (p1, foot), (q1, proud)]);
@@ -405,9 +403,7 @@ impl Plating {
     fn disc(&mut self, at: Vec2, radius: f64) {
         let across = radius / self.length;
         let tall = radius / (self.half * 2.0);
-        for side in 0..6 {
-            let a0 = side as f64 * std::f64::consts::PI / 3.0;
-            let a1 = (side + 1) as f64 * std::f64::consts::PI / 3.0;
+        for (a0, a1) in sixths() {
             self.face(
                 HOLE,
                 [
@@ -465,4 +461,10 @@ fn notch(index: i32) -> f64 {
     } else {
         0.0
     }
+}
+
+/// Of a turn, each from its angle to the next.
+fn sixths() -> impl Iterator<Item = (f64, f64)> {
+    let at = |side: i32| side as f64 * std::f64::consts::PI / 3.0;
+    (0..6).map(move |side| (at(side), at(side + 1)))
 }

@@ -16,6 +16,7 @@ struct Lens {
 @group(0) @binding(5) var smooth_samp: sampler;
 
 #import fullscreen
+#import dither
 
 const TAPS: i32 = 60;
 // Of them, those kept to a pixel's own disc where a nearer thing's wider one reaches it.
@@ -130,9 +131,8 @@ struct Layers {
     @location(1) near: vec4<f32>,
 };
 
-// Interleaved gradient noise (Jimenez 2014), the same each frame.
 fn turn_of(px: vec2<f32>) -> f32 {
-    return fract(52.9829189 * fract(dot(px, vec2<f32>(0.06711056, 0.00583715)))) * 6.2831853;
+    return dither(px) * 6.2831853;
 }
 
 // Smoothed, but for an edge between two discs: mixed there, a sharp face glowed into the sky.

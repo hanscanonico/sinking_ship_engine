@@ -122,6 +122,16 @@ fn wrapped(angle: f32) -> f32 {
     (angle + PI).rem_euclid(TAU) - PI
 }
 
+/// The parcels next to one, itself at an edge: a row's, then a column's.
+fn beside(i: usize, j: usize) -> [usize; 4] {
+    [
+        i.saturating_sub(1),
+        (i + 1).min(ACROSS),
+        j.saturating_sub(1),
+        (j + 1).min(DOWN),
+    ]
+}
+
 impl Sheet {
     /// Over the rest of the rim, about -1 to 1: thin fingers between broad dips.
     fn finger(&self, across: f32) -> f32 {
@@ -173,8 +183,7 @@ impl Sheet {
         let mut points = Vec::with_capacity(parcels.len());
         for (k, parcel) in parcels.iter().enumerate() {
             let (i, j) = (k % wide, k / wide);
-            let (west, east) = (i.saturating_sub(1), (i + 1).min(ACROSS));
-            let (north, south) = (j.saturating_sub(1), (j + 1).min(DOWN));
+            let [west, east, north, south] = beside(i, j);
             let over = (at(east, j) - at(west, j)) * (ACROSS as f32 / (east - west) as f32);
             let under = (at(i, south) - at(i, north)) * (DOWN as f32 / (south - north) as f32);
             let area = over.cross(under).length();
@@ -212,8 +221,7 @@ impl Sheet {
         let leans: Vec<Vec2> = (0..points.len())
             .map(|k| {
                 let (i, j) = (k % wide, k / wide);
-                let (west, east) = (i.saturating_sub(1), (i + 1).min(ACROSS));
-                let (north, south) = (j.saturating_sub(1), (j + 1).min(DOWN));
+                let [west, east, north, south] = beside(i, j);
                 let thick = |i: usize, j: usize| points[j * wide + i].thick;
                 Vec2::new(
                     (thick(east, j) - thick(west, j)) / ((east - west) as f32 * over),

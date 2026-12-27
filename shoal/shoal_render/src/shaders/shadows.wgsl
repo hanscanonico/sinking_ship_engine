@@ -100,10 +100,7 @@ fn sun_shadow_at(world: vec3<f32>, geo: vec3<f32>, view_z: f32, frag: vec2<f32>)
 
 // `frag`: the pixel the noise is taken at.
 fn sun_shadow_soft(world: vec3<f32>, geo: vec3<f32>, view_z: f32, frag: vec2<f32>, least: f32) -> f32 {
-    var c = 3;
-    for (var k = 0; k < 4; k = k + 1) {
-        if (view_z < g.cascade_splits[k]) { c = k; break; }
-    }
+    let c = cascade_at(view_z);
     if (view_z > g.cascade_splits[3]) { return 1.0; }
     let turn = shadow_turn(frag);
     var lit = sun_through(world, geo, c, turn, least);

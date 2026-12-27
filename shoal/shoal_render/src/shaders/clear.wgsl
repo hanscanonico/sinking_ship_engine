@@ -847,6 +847,12 @@ fn foam_at(p: vec2<f32>, drawn: vec2<f32>) -> f32 {
     return VEIL_MOSTLY * veil_seen(p + drawn, VEIL_LEVEL, VEIL_WIDE).x + (1.0 - VEIL_MOSTLY) * veil_seen(p - drawn, VEIL_TURN, VEIL_FINE).x - 0.5;
 }
 
+// A flow followed by two pictures half a lap apart: how far each is, and the first's weight.
+fn two_laps(turns: f32) -> vec3<f32> {
+    let phase0 = fract(turns);
+    return vec3<f32>(phase0, fract(turns + 0.5), 1.0 - abs(2.0 * phase0 - 1.0));
+}
+
 // Bubbles' holes in the veil: past the eye's reach their mean, so foam far off is as white.
 fn bubbles_at(q0: vec2<f32>, q1: vec2<f32>, w0: f32, w1: f32) -> f32 {
     let one = veil_seen(q0, VEIL_LEVEL, BUBBLES_WIDE).y * w0 + veil_seen(q1, VEIL_LEVEL, BUBBLES_WIDE).y * w1;
@@ -1236,9 +1242,10 @@ fn torrent_face(i: VsOut, geo: vec3<f32>, foot_m: f32) -> Face {
     let breaks = select(i.uv1.y, 0.0, grows > 1.5);
     let amount = max(max(clamp(i.uv.x, 0.0, 1.0) * (1.0 - opens), lapped), breaks);
     let beaten = clamp(i.uv.y, 0.0, 1.0);
-    let phase0 = fract(t / period);
-    let phase1 = fract(t / period + 0.5);
-    let w0 = 1.0 - abs(2.0 * phase0 - 1.0);
+    let laps = two_laps(t / period);
+    let phase0 = laps.x;
+    let phase1 = laps.y;
+    let w0 = laps.z;
     let w1 = 1.0 - w0;
     let c0 = at - goes * (phase0 * period);
     let c1 = at - goes * (phase1 * period) + vec3<f32>(31.7, 11.3, 5.9);
@@ -1477,9 +1484,10 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
 
     let carried = flow * min(1.0, FLOW_CARRIED_MOST / max(length(flow), 1e-4)) * select(1.0, FROTH_CARRIED, froth);
     let period = select(FLOW_PERIOD, FIELD_PERIOD, field || froth);
-    let phase0 = fract(t / period);
-    let phase1 = fract(t / period + 0.5);
-    let w0 = 1.0 - abs(2.0 * phase0 - 1.0);
+    let laps = two_laps(t / period);
+    let phase0 = laps.x;
+    let phase1 = laps.y;
+    let w0 = laps.z;
     let w1 = 1.0 - w0;
     let q0 = p - carried * (phase0 * period);
     let q1 = p - carried * (phase1 * period) + vec2<f32>(0.37, 0.71) * shape.z;

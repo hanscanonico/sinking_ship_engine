@@ -450,9 +450,7 @@ fn deckhead_leaving(
     }
 
     let near = overhead.map(|o| o.blockers_near(Rect2::new(point, Vec2::ZERO)));
-    let count = near.as_ref().map_or(layout.blockers.len(), Vec::len);
-    for at in 0..count {
-        let blocker = &layout.blockers[near.as_ref().map_or(at, |n| n[at] as usize)];
+    for blocker in blockers_of(layout, near.as_deref()) {
         if blocker.shape == BlockerShape::Box
             && blocker.bottom >= floor + headroom
             && !blocker.in_a_stair()
@@ -500,9 +498,7 @@ pub fn wall(
                     about * 2.0,
                 ))
             });
-            let count = near.as_ref().map_or(layout.blockers.len(), Vec::len);
-            for at in 0..count {
-                let blocker = &layout.blockers[near.as_ref().map_or(at, |n| n[at] as usize)];
+            for blocker in blockers_of(layout, near.as_deref()) {
                 if blocker.shape != BlockerShape::Box
                     || blocker.bottom > height - WALL_CLEAR
                     || blocker.top < height + WALL_CLEAR
@@ -570,4 +566,13 @@ fn away(way: Vec2, half: Vec2) -> f64 {
     } else {
         half.y
     }
+}
+
+/// Those told by index, or all of hers.
+fn blockers_of<'a>(
+    layout: &'a ShipLayout,
+    near: Option<&'a [i32]>,
+) -> impl Iterator<Item = &'a sim::ship_blocker::ShipBlocker> {
+    let count = near.map_or(layout.blockers.len(), <[i32]>::len);
+    (0..count).map(move |at| &layout.blockers[near.map_or(at, |n| n[at] as usize)])
 }

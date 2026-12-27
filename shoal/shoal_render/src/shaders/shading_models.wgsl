@@ -144,6 +144,13 @@ fn eye_off(uv0: vec2<f32>, p: vec4<f32>, q: vec4<f32>) -> vec2<f32> {
     return select(other, one, dot(one, one) < dot(other, other)) / max(q.y, 1e-4);
 }
 
+// Which way the picture's u and v go over a face, from how both change a pixel over (Schüler).
+fn along_uv(dpx: vec3<f32>, dpy: vec3<f32>, dux: vec2<f32>, duy: vec2<f32>, n: vec3<f32>) -> mat2x3<f32> {
+    let across_y = cross(dpy, n);
+    let across_x = cross(n, dpx);
+    return mat2x3<f32>(across_y * dux.x + across_x * duy.x, across_y * dux.y + across_x * duy.y);
+}
+
 // Call where the whole quad runs (derivatives); `p` uniform, so a standard material pays nothing.
 fn shade_begin(
     p: vec4<f32>, q: vec4<f32>, uv_xform: vec4<f32>, n: vec3<f32>, geo: vec3<f32>,
@@ -185,10 +192,9 @@ fn shade_begin(
         }
         let at = uv0 * SKIN_PORE_CELLS;
         let slope = shade_noise_slope(at) + 0.5 * shade_noise_slope(at * 2.17 + vec2<f32>(31.7, 11.3));
-        let across_y = cross(dpy, n);
-        let across_x = cross(n, dpx);
-        let tu = across_y * dux.x + across_x * duy.x;
-        let tv = across_y * dux.y + across_x * duy.y;
+        let ways = along_uv(dpx, dpy, dux, duy, n);
+        let tu = ways[0];
+        let tv = ways[1];
         let unit = inverseSqrt(max(max(dot(tu, tu), dot(tv, tv)), 1e-30));
         return normalize(n - (tu * slope.x + tv * slope.y) * (unit * SKIN_PORE_SLOPE * fade));
     }
@@ -213,11 +219,10 @@ fn shade_begin(
         let e = (d - 1.0) / EYE_LIMBUS_WIDTH;
         shade.ring = clamp(q.z, 0.0, 1.0) * exp(-e * e);
         shade.lobe_a = shade_widen(EYE_CORNEA_ROUGH, variance);
-        let across_y = cross(dpy, n);
-        let across_x = cross(n, dpx);
-        let tu = across_y * dux.x + across_x * duy.x;
-        let tv = across_y * dux.y + across_x * duy.y;
-        let way = (tu * off.x + tv * off.y) * sign(dot(dpx, across_y));
+        let ways = along_uv(dpx, dpy, dux, duy, n);
+        let tu = ways[0];
+        let tv = ways[1];
+        let way = (tu * off.x + tv * off.y) * sign(dot(dpx, cross(dpy, n)));
         let out = way * (min(d, 1.0) * inverseSqrt(max(dot(way, way), 1e-30)));
         shade.strand = normalize(n - out * (EYE_BOWL * (1.0 - smoothstep(0.9, 1.0, d))));
         return normalize(n + out * (EYE_BULGE * (1.0 - smoothstep(0.94, 1.12, d))));
