@@ -1,4 +1,5 @@
 use shell::game_settings::{GameSettings, Window};
+use shell::keys::Action;
 use shell::settings_menu::{self, Control, Setting, SettingsAction, SettingsInput, SettingsMenu};
 use shell::Language;
 
@@ -7,7 +8,7 @@ fn shown(menu: &SettingsMenu, lang: &Language, settings: &GameSettings) -> Vec<C
         lang,
         settings,
         &|action| format!("<{action}>"),
-        &|action| action.to_uppercase(),
+        &|action| action.name().to_uppercase(),
         &|action| format!("[{action}]"),
     )
 }
@@ -191,21 +192,19 @@ fn a_gamepad_row_waits_for_a_button_and_only_where_one_can_be_given() {
     let mut settings = GameSettings::default();
     let mut menu = SettingsMenu::open(3);
     assert!(menu.hears_pad());
-    for fixed in ["move_up", "pause", "nothing"] {
-        let listen = SettingsInput::Listen(fixed.into());
+    for fixed in [Action::MoveUp, Action::Pause, Action::Restart] {
+        let listen = SettingsInput::Listen(fixed);
         assert_eq!(menu.input(&mut settings, listen), None, "{fixed}");
     }
     assert_eq!(
-        menu.input(&mut settings, SettingsInput::Listen("shove".into())),
-        Some(SettingsAction::Listen("shove".into()))
+        menu.input(&mut settings, SettingsInput::Listen(Action::Shove)),
+        Some(SettingsAction::Listen(Action::Shove))
     );
     let rows = shown(&menu, &en, &settings);
     assert!(rows.iter().any(|row| matches!(row,
-        Control::Key { action, said, waiting: true, .. } if action == "shove" && said == "Press a button…")));
-    assert!(
-        rows.iter().any(|row| matches!(row,
-        Control::Key { action, said, waiting: false, .. } if action == "jump" && said == "[jump]"))
-    );
+        Control::Key { action: Action::Shove, said, waiting: true, .. } if said == "Press a button…")));
+    assert!(rows.iter().any(|row| matches!(row,
+        Control::Key { action: Action::Jump, said, waiting: false, .. } if said == "[jump]")));
     // Another page: the wait is over, and the keys' page hears keys again.
     assert_eq!(
         menu.input(&mut settings, SettingsInput::Page(2)),
@@ -221,18 +220,22 @@ fn a_key_row_waits_for_a_key_and_says_so() {
     let mut settings = GameSettings::default();
     let mut menu = SettingsMenu::open(2);
     assert_eq!(
-        menu.input(&mut settings, SettingsInput::Listen("nothing".into())),
+        menu.input(&mut settings, SettingsInput::Listen(Action::Restart)),
         None
     );
     assert_eq!(
-        menu.input(&mut settings, SettingsInput::Listen("jump".into())),
-        Some(SettingsAction::Listen("jump".into()))
+        menu.input(&mut settings, SettingsInput::Listen(Action::Jump)),
+        Some(SettingsAction::Listen(Action::Jump))
     );
     let said = |menu: &SettingsMenu, settings: &GameSettings| {
         shown(menu, &en, settings)
             .into_iter()
             .find_map(|control| match control {
-                Control::Key { action, said, .. } if action == "jump" => Some(said),
+                Control::Key {
+                    action: Action::Jump,
+                    said,
+                    ..
+                } => Some(said),
                 _ => None,
             })
             .unwrap()
@@ -255,7 +258,7 @@ fn a_key_row_waits_for_a_key_and_says_so() {
         "Back stops the wait first"
     );
     assert_eq!(said(&menu, &settings), "<jump>");
-    menu.input(&mut settings, SettingsInput::Listen("jump".into()));
+    menu.input(&mut settings, SettingsInput::Listen(Action::Jump));
     assert_eq!(
         menu.input(
             &mut settings,

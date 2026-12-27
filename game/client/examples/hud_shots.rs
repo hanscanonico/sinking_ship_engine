@@ -3,6 +3,7 @@
 //! cargo run --release -p last_one_dry --example hud_shots [-- out_dir [ship [backdrop.png]]]
 //! ```
 
+use shell::keys::Action;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -314,7 +315,7 @@ fn main() {
         // No warning reached this seat: the shell's own chips, to see where they stand.
         let mut chipped = mid.clone();
         chipped.chips = vec![
-            shell::dial_text::lurch(&lang, 1.0, keys.word("brace")),
+            shell::dial_text::lurch(&lang, 1.0, keys.word(Action::Brace)),
             lang.f("THE %s IS GOING", &[shell::Arg::from("STERN")]),
         ];
         chipped.blink = false;

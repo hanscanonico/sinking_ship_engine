@@ -2,6 +2,7 @@
 
 use super::parts::{listing, scroll_bar, MAIN_H, QUIET_H};
 use crate::ui_look::{UiLook, FIELD, FIELD_BORDER, GOLD, LIT, PAPER, SAND};
+use shell::keys::Action;
 use shell::replays::{ReplaysChoice, ReplaysMenu};
 use shell::{KeyWords, Language, Seats, Words};
 use shoal_ui::{Align, Id, Rect, TextStyle, Ui, VAlign, Vec2};
@@ -198,7 +199,7 @@ impl ReplayPlate {
         let hint = |keys: &str, action: &str| format!("{keys} {}", lang.t(action));
         let (pause, leave) = if keys.pad {
             let word = |action| keys.word(action).to_string();
-            (word("replay_pause"), word("back"))
+            (word(Action::ReplayPause), word(Action::Back))
         } else {
             (lang.key("Space"), lang.key("Esc"))
         };
@@ -207,8 +208,8 @@ impl ReplayPlate {
             hint(
                 &format!(
                     "{} {}",
-                    keys.word("spectate_previous"),
-                    keys.word("spectate_next")
+                    keys.word(Action::SpectatePrevious),
+                    keys.word(Action::SpectateNext)
                 ),
                 "seat",
             ),

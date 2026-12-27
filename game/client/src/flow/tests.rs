@@ -4,6 +4,7 @@ use crate::match_order::{At, Kind, Recording};
 use crate::online::{Phase, SessionShown};
 use drawing::dusk::TimeOfDay;
 use net::room_choices::RoomChoices;
+use shell::keys::Action;
 use shell::logbook::{Entry, Played};
 use shell::match_results::{OutModel, ResultsModel, WinModel, PRESS_GUARD};
 use shell::online_link::{self, Ask};
@@ -232,16 +233,16 @@ fn the_hints_name_the_stick_that_walks_once_the_sticks_are_swapped() {
     let folder = temp_folder("sticks");
     let mut flow = flow(&folder);
     flow.in_hand(Some(shoal_app::PadFamily::Xbox));
-    assert_eq!(flow.keys().word("move_up"), "Left stick");
+    assert_eq!(flow.keys().word(Action::MoveUp), "Left stick");
     flow.press(Press::Menu(MenuInput::Settings));
     flow.press(Press::Settings(SettingsInput::Toggle(
         Setting::SwapSticks,
         true,
     )));
-    assert_eq!(flow.keys().word("move_up"), "Right stick", "at once");
+    assert_eq!(flow.keys().word(Action::MoveUp), "Right stick", "at once");
     flow.in_hand(None);
     assert_eq!(
-        flow.keys().word("move_up"),
+        flow.keys().word(Action::MoveUp),
         "W",
         "the keys are not the sticks"
     );
@@ -1012,21 +1013,21 @@ fn a_key_row_binds_the_next_key_heard_and_the_keys_are_kept() {
     assert!(flow.press(Press::Bind(j)).is_empty(), "no row waits");
     assert!(flow.bindings().is_default());
 
-    flow.press(Press::Settings(SettingsInput::Listen("jump".into())));
-    assert_eq!(flow.settings_menu().rebinding.as_deref(), Some("jump"));
+    flow.press(Press::Settings(SettingsInput::Listen(Action::Jump)));
+    assert_eq!(flow.settings_menu().rebinding, Some(Action::Jump));
     flow.press(Press::Bind(j));
     assert_eq!(
         flow.settings_menu().rebinding,
         None,
         "bound: it stops waiting"
     );
-    assert_eq!(flow.bindings().shown("jump"), Some(j));
-    assert_eq!(flow.keys().word("jump"), "J", "the hints say it");
+    assert_eq!(flow.bindings().shown(Action::Jump), Some(j));
+    assert_eq!(flow.keys().word(Action::Jump), "J", "the hints say it");
 
     // Escape cannot be bound: the row waits on, and Back stops it.
-    flow.press(Press::Settings(SettingsInput::Listen("grab".into())));
+    flow.press(Press::Settings(SettingsInput::Listen(Action::Grab)));
     flow.press(Press::Bind(KeyInput::Key(KeyCode::Escape)));
-    assert_eq!(flow.settings_menu().rebinding.as_deref(), Some("grab"));
+    assert_eq!(flow.settings_menu().rebinding, Some(Action::Grab));
     flow.press(Press::Settings(SettingsInput::Back));
     assert_eq!(flow.settings_menu().rebinding, None);
     assert!(
@@ -1038,8 +1039,8 @@ fn a_key_row_binds_the_next_key_heard_and_the_keys_are_kept() {
     flow.press(Press::Settings(SettingsInput::Back));
     assert_eq!(flow.state(), State::Menu);
     let again = self::flow(&folder);
-    assert_eq!(again.bindings().shown("jump"), Some(j));
-    assert_eq!(again.keys().word("jump"), "J");
+    assert_eq!(again.bindings().shown(Action::Jump), Some(j));
+    assert_eq!(again.keys().word(Action::Jump), "J");
 
     // The gamepad's page: a row there takes the next button, never a key, and is kept.
     let mut flow = again;
@@ -1048,34 +1049,38 @@ fn a_key_row_binds_the_next_key_heard_and_the_keys_are_kept() {
     assert!(flow.settings_menu().hears_pad());
     let east = shoal_app::PadButton::East;
     assert!(flow.press(Press::BindPad(east)).is_empty(), "no row waits");
-    flow.press(Press::Settings(SettingsInput::Listen("move_up".into())));
+    flow.press(Press::Settings(SettingsInput::Listen(Action::MoveUp)));
     assert_eq!(flow.settings_menu().rebinding, None, "the stick's");
-    flow.press(Press::Settings(SettingsInput::Listen("jump".into())));
+    flow.press(Press::Settings(SettingsInput::Listen(Action::Jump)));
     flow.press(Press::Bind(KeyInput::Key(KeyCode::KeyK)));
-    assert_eq!(flow.settings_menu().rebinding.as_deref(), Some("jump"));
-    assert_eq!(flow.bindings().shown("jump"), Some(j), "a key is not heard");
+    assert_eq!(flow.settings_menu().rebinding, Some(Action::Jump));
+    assert_eq!(
+        flow.bindings().shown(Action::Jump),
+        Some(j),
+        "a key is not heard"
+    );
     flow.press(Press::BindPad(shoal_app::PadButton::Start));
-    assert_eq!(flow.settings_menu().rebinding.as_deref(), Some("jump"));
+    assert_eq!(flow.settings_menu().rebinding, Some(Action::Jump));
     flow.press(Press::BindPad(east));
     assert_eq!(flow.settings_menu().rebinding, None);
-    assert_eq!(flow.bindings().pad.shown("jump"), Some(east));
-    assert_eq!(flow.keys().word("jump"), "J", "the keys in hand");
+    assert_eq!(flow.bindings().pad.shown(Action::Jump), Some(east));
+    assert_eq!(flow.keys().word(Action::Jump), "J", "the keys in hand");
     flow.in_hand(Some(shoal_app::PadFamily::Xbox));
-    assert_eq!(flow.keys().word("jump"), "B", "the pad in hand");
+    assert_eq!(flow.keys().word(Action::Jump), "B", "the pad in hand");
     flow.in_hand(None);
     flow.press(Press::Settings(SettingsInput::Page(2)));
-    flow.press(Press::Settings(SettingsInput::Listen("grab".into())));
+    flow.press(Press::Settings(SettingsInput::Listen(Action::Grab)));
     flow.press(Press::BindPad(shoal_app::PadButton::North));
-    assert_eq!(flow.settings_menu().rebinding.as_deref(), Some("grab"));
+    assert_eq!(flow.settings_menu().rebinding, Some(Action::Grab));
     assert_eq!(
-        flow.bindings().pad.shown("grab"),
+        flow.bindings().pad.shown(Action::Grab),
         Some(shoal_app::PadButton::LeftShoulder),
         "a button is not heard"
     );
     flow.press(Press::Settings(SettingsInput::Back));
     flow.press(Press::Settings(SettingsInput::Back));
     let again = self::flow(&folder);
-    assert_eq!(again.bindings().pad.shown("jump"), Some(east));
+    assert_eq!(again.bindings().pad.shown(Action::Jump), Some(east));
 
     // Reset on its page: the game's buttons, the keys left; on the keys' page, the game's keys.
     let mut flow = again;
@@ -1083,13 +1088,13 @@ fn a_key_row_binds_the_next_key_heard_and_the_keys_are_kept() {
     flow.press(Press::Settings(SettingsInput::Page(3)));
     flow.press(Press::Settings(SettingsInput::ResetKeys));
     assert!(flow.bindings().pad.is_default());
-    assert_eq!(flow.bindings().shown("jump"), Some(j));
+    assert_eq!(flow.bindings().shown(Action::Jump), Some(j));
     flow.press(Press::Settings(SettingsInput::Page(2)));
     flow.press(Press::Settings(SettingsInput::ResetKeys));
     assert!(flow.bindings().is_default());
     assert_eq!(
-        flow.keys().word("jump"),
-        KeyWords::keyboard(flow.lang()).word("jump")
+        flow.keys().word(Action::Jump),
+        KeyWords::keyboard(flow.lang()).word(Action::Jump)
     );
     let _ = std::fs::remove_dir_all(&folder);
 }

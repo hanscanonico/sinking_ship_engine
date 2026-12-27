@@ -14,7 +14,7 @@ use sim::snapshot_field::{field, Snapshot};
 use sim::ticks::Ticks;
 
 use crate::f;
-use crate::keys::KeyWords;
+use crate::keys::{Action, KeyWords};
 use crate::language::Language;
 
 /// Seconds "Go!" stays up once the countdown is over.
@@ -98,12 +98,12 @@ impl<'a> Words<'a> {
         };
         vec![
             hint(&self.moving(), "move"),
-            hint(self.keys.word("jump"), "jump"),
-            hint(self.keys.both("shove"), "shove"),
-            hint(self.keys.both("brace"), "brace"),
-            hint(self.keys.word("grab"), "grab"),
+            hint(self.keys.word(Action::Jump), "jump"),
+            hint(self.keys.both(Action::Shove), "shove"),
+            hint(self.keys.both(Action::Brace), "brace"),
+            hint(self.keys.word(Action::Grab), "grab"),
             hint(
-                self.keys.word("pause"),
+                self.keys.word(Action::Pause),
                 if self.seats.online { "menu" } else { "pause" },
             ),
         ]
@@ -111,10 +111,13 @@ impl<'a> Words<'a> {
 
     /// "WASD", "Up Left Down Right", "Left stick".
     pub fn moving(&self) -> String {
-        let ways: Vec<&str> = ["move_up", "move_left", "move_down", "move_right"]
-            .iter()
-            .map(|action| self.keys.word(action))
-            .collect();
+        let ways = [
+            Action::MoveUp,
+            Action::MoveLeft,
+            Action::MoveDown,
+            Action::MoveRight,
+        ]
+        .map(|action| self.keys.word(action));
         let letters = ways.iter().all(|way| way.chars().count() == 1);
         if self.keys.pad {
             ways[0].to_string()
@@ -124,11 +127,11 @@ impl<'a> Words<'a> {
     }
 
     fn before_key(&self) -> &str {
-        self.keys.word("spectate_previous")
+        self.keys.word(Action::SpectatePrevious)
     }
 
     fn after_key(&self) -> &str {
-        self.keys.word("spectate_next")
+        self.keys.word(Action::SpectateNext)
     }
 
     /// Said ahead, as the pause lists it: "Q / E to switch once you are out".
@@ -230,7 +233,7 @@ impl<'a> Words<'a> {
     pub fn follow(&self, following: bool) -> String {
         format!(
             "{} {}",
-            self.keys.word("spectate_follow"),
+            self.keys.word(Action::SpectateFollow),
             self.lang.t(if following { "let go" } else { "follow" })
         )
     }
@@ -242,7 +245,7 @@ impl<'a> Words<'a> {
     pub fn ghost(&self, ghost: bool) -> String {
         format!(
             "{} {}",
-            self.keys.word("spectate_ghost"),
+            self.keys.word(Action::SpectateGhost),
             self.lang.t(if ghost { "eyes" } else { "ghost" })
         )
     }
@@ -270,7 +273,7 @@ impl<'a> Words<'a> {
         );
         if !view.observer {
             text += "   ·   ";
-            text += self.keys.word("spectate_free");
+            text += self.keys.word(Action::SpectateFree);
             text += " ";
             text += &if view.free {
                 self.lang.t("eyes")
@@ -310,7 +313,7 @@ impl<'a> Words<'a> {
             whose,
             self.before_key(),
             self.after_key(),
-            self.keys.word("spectate_free"),
+            self.keys.word(Action::SpectateFree),
             if view.free {
                 self.lang.t("eyes")
             } else {
@@ -378,7 +381,7 @@ impl<'a> Words<'a> {
         layout: &ShipLayout,
         bonus_rules: Option<&BonusRules>,
     ) -> String {
-        let key = self.keys.word("grab");
+        let key = self.keys.word(Action::Grab);
         if press.aboard != -1 {
             if let Some(rules) = bonus_rules {
                 let bonuses = field(snapshot, "bonuses").as_records();
@@ -399,20 +402,28 @@ impl<'a> Words<'a> {
     }
 
     pub fn climb(&self) -> String {
-        f!(self.lang, "Hold %s to climb", self.keys.word("move_up"))
+        f!(
+            self.lang,
+            "Hold %s to climb",
+            self.keys.word(Action::MoveUp)
+        )
     }
 
     /// On a face too steep to stand on (ADR 0106).
     pub fn scramble(&self) -> String {
-        f!(self.lang, "Hold %s to scramble", self.keys.word("grab"))
+        f!(
+            self.lang,
+            "Hold %s to scramble",
+            self.keys.word(Action::Grab)
+        )
     }
 
     pub fn catch_hold(&self) -> String {
-        f!(self.lang, "%s — catch hold", self.keys.word("grab"))
+        f!(self.lang, "%s — catch hold", self.keys.word(Action::Grab))
     }
 
     pub fn let_go_hold(&self) -> String {
-        f!(self.lang, "%s — let go", self.keys.word("grab"))
+        f!(self.lang, "%s — let go", self.keys.word(Action::Grab))
     }
 }
 

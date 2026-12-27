@@ -180,11 +180,7 @@ impl Play {
         }
         let games = KeyBindings::new();
         let keys = self.flow.as_ref().map_or(&games, |f| f.bindings());
-        let bound = |code: KeyCode| {
-            shell::keys::ACTIONS
-                .iter()
-                .any(|action| keys.keys_of(action).contains(&KeyInput::Key(code)))
-        };
+        let bound = |code: KeyCode| keys.uses(KeyInput::Key(code));
         let held = |code: KeyCode| input.key(code) && !bound(code);
         if input.pressed(KeyCode::F3) && !bound(KeyCode::F3) {
             self.dev.view = self.dev.view.next();

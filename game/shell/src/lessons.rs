@@ -1,5 +1,6 @@
 //! What a new player is told in their first matches, a thing at a time until they have done it.
 
+use crate::keys::Action;
 use sim::brawl_rules::BrawlRules;
 use sim::player_state::{PlayerAction, PlayerBody};
 use sim::prop_state::PropState;
@@ -241,27 +242,27 @@ impl Words<'_> {
             Lesson::Jump => f!(
                 lang,
                 "%s to jump over what is in your way",
-                keys.word("jump")
+                keys.word(Action::Jump)
             ),
             Lesson::Shove => f!(
                 lang,
                 "%s to shove whoever is in front of you",
-                keys.word("shove")
+                keys.word(Action::Shove)
             ),
             Lesson::Charge => f!(
                 lang,
                 "Hold %s, then let go, to shove harder",
-                keys.word("shove")
+                keys.word(Action::Shove)
             ),
             Lesson::Brace => f!(
                 lang,
                 "Hold %s to brace: a shove from ahead hardly moves you",
-                keys.word("brace")
+                keys.word(Action::Brace)
             ),
             Lesson::Grab => f!(
                 lang,
                 "%s to take a bonus, or grab what stands on deck",
-                keys.word("grab")
+                keys.word(Action::Grab)
             ),
             Lesson::Swim => lang.t("The cold is killing you: swim to her and climb out"),
             Lesson::Climb => lang.t("The water only rises: find the stairs and go up"),

@@ -5,6 +5,7 @@
     reason = "the Unity tests' 3.14 is a heel, not pi"
 )]
 
+use shell::keys::Action;
 use std::path::PathBuf;
 
 use shell::language::{self, Language};
@@ -229,7 +230,7 @@ fn the_hud_speaks_spanish() {
 fn a_noun_inside_a_line_keeps_its_capital_in_german_alone() {
     let said = |code: &str| {
         let lang = Language::load(code, &data_root());
-        KeyWords::keyboard(&lang).both("shove").to_string()
+        KeyWords::keyboard(&lang).both(Action::Shove).to_string()
     };
     assert_eq!(said("de"), "F / Linksklick");
     assert_eq!(said("fr"), "F / clic gauche");

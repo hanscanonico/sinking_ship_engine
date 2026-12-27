@@ -4,7 +4,7 @@ use crate::rebinding::{answering, exchange, Asked};
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
-use shell::keys::PAD_ACTIONS;
+use shell::keys::{Action, PAD_ACTIONS, WALKING};
 use shell::{KeyWords, Language};
 use shoal_app::{PadButton, PadFamily};
 
@@ -33,29 +33,30 @@ pub fn bindable(button: PadButton) -> bool {
 }
 
 /// The game's own; the first is the one the hints name.
-pub fn defaults_of(action: &str) -> &'static [PadButton] {
+pub fn defaults_of(action: Action) -> &'static [PadButton] {
     match action {
-        "jump" => &[PadButton::South],
+        Action::Jump => &[PadButton::South],
         // The triggers first: pressed with both thumbs on the sticks.
-        "shove" => &[PadButton::RightTrigger, PadButton::West],
-        "brace" => &[PadButton::LeftTrigger, PadButton::RightShoulder],
-        "grab" => &[PadButton::LeftShoulder],
-        "pause" | "restart" => &[PadButton::Start],
-        "back" => &[PadButton::East],
-        "replay_pause" => &[PadButton::South],
-        "spectate_previous" => &[PadButton::DpadLeft],
-        "spectate_next" => &[PadButton::DpadRight],
-        "spectate_free" => &[PadButton::North],
-        "spectate_follow" => &[PadButton::RightStick],
-        "spectate_ghost" => &[PadButton::LeftStick],
-        _ => &[],
+        Action::Shove => &[PadButton::RightTrigger, PadButton::West],
+        Action::Brace => &[PadButton::LeftTrigger, PadButton::RightShoulder],
+        Action::Grab => &[PadButton::LeftShoulder],
+        Action::Pause | Action::Restart => &[PadButton::Start],
+        Action::Back => &[PadButton::East],
+        Action::ReplayPause => &[PadButton::South],
+        Action::SpectatePrevious => &[PadButton::DpadLeft],
+        Action::SpectateNext => &[PadButton::DpadRight],
+        Action::SpectateFree => &[PadButton::North],
+        Action::SpectateFollow => &[PadButton::RightStick],
+        Action::SpectateGhost => &[PadButton::LeftStick],
+        // The stick's.
+        Action::MoveUp | Action::MoveDown | Action::MoveLeft | Action::MoveRight => &[],
     }
 }
 
 /// The player's button for an action, in place of the game's first (ADR 0207).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PadBindings {
-    chosen: BTreeMap<String, PadButton>,
+    chosen: BTreeMap<Action, PadButton>,
 }
 
 impl PadBindings {
@@ -64,7 +65,7 @@ impl PadBindings {
     }
 
     /// The player's first, then the game's others that no other action was given.
-    fn buttons_of(&self, action: &str) -> Vec<PadButton> {
+    fn buttons_of(&self, action: Action) -> Vec<PadButton> {
         answering(
             &self.chosen,
             action,
@@ -73,20 +74,20 @@ impl PadBindings {
         )
     }
 
-    pub fn shown(&self, action: &str) -> Option<PadButton> {
+    pub fn shown(&self, action: Action) -> Option<PadButton> {
         self.buttons_of(action).first().copied()
     }
 
     /// The action shown with it takes the old button in exchange, as a key's does.
-    pub fn bind(&mut self, action: &str, button: PadButton) -> bool {
+    pub fn bind(&mut self, action: Action, button: PadButton) -> bool {
         if !bindable(button) || !PAD_ACTIONS.contains(&action) {
             return false;
         }
         let old = self.shown(action);
         let other = PAD_ACTIONS
-            .iter()
-            .find(|other| **other != action && self.shown(other) == Some(button));
-        exchange(&mut self.chosen, (action, button), other.copied(), old);
+            .into_iter()
+            .find(|other| *other != action && self.shown(*other) == Some(button));
+        exchange(&mut self.chosen, (action, button), other, old);
         true
     }
 
@@ -94,11 +95,11 @@ impl PadBindings {
         self.chosen.clear();
     }
 
-    pub fn held(&self, pad: &shoal_app::Pad, action: &str) -> bool {
+    pub fn held(&self, pad: &shoal_app::Pad, action: Action) -> bool {
         self.buttons_of(action).iter().any(|b| pad.held(*b))
     }
 
-    pub fn pressed(&self, pad: &shoal_app::Pad, action: &str) -> bool {
+    pub fn pressed(&self, pad: &shoal_app::Pad, action: Action) -> bool {
         self.buttons_of(action).iter().any(|b| pad.pressed(*b))
     }
 
@@ -122,13 +123,14 @@ impl PadBindings {
     pub fn words(&self, lang: &Language, family: PadFamily) -> KeyWords {
         let mut words = KeyWords::new(true);
         let stick = lang.t("Left stick");
-        for way in ["move_up", "move_down", "move_left", "move_right"] {
+        for way in WALKING {
             words.set(way, &stick, &stick);
         }
-        for action in shell::keys::ACTIONS
-            .into_iter()
-            .chain(["restart", "back", "replay_pause"])
-        {
+        for action in shell::keys::ACTIONS.into_iter().chain([
+            Action::Restart,
+            Action::Back,
+            Action::ReplayPause,
+        ]) {
             let named: Vec<String> = self
                 .buttons_of(action)
                 .iter()
@@ -145,7 +147,7 @@ impl PadBindings {
     pub fn to_value(&self) -> Value {
         let mut map = Map::new();
         for action in PAD_ACTIONS {
-            if let Some(button) = self.chosen.get(action) {
+            if let Some(button) = self.chosen.get(&action) {
                 map.insert(action.to_string(), Value::String(format!("{button:?}")));
             }
         }
@@ -159,13 +161,13 @@ impl PadBindings {
             return bindings;
         };
         for action in PAD_ACTIONS {
-            let named = saved.get(action).and_then(Value::as_str);
+            let named = saved.get(action.name()).and_then(Value::as_str);
             let button = BUTTONS
                 .into_iter()
                 .find(|button| Some(format!("{button:?}").as_str()) == named);
             if let Some(button) = button.filter(|button| bindable(*button)) {
                 if !bindings.chosen.values().any(|held| *held == button) {
-                    bindings.chosen.insert(action.to_string(), button);
+                    bindings.chosen.insert(action, button);
                 }
             }
         }
@@ -216,7 +218,7 @@ mod tests {
         );
         assert_eq!(said.results_hint(), "Start — play again");
         assert_eq!(
-            pad.words(&lang, PadFamily::PlayStation).both("shove"),
+            pad.words(&lang, PadFamily::PlayStation).both(Action::Shove),
             "R2 / Square"
         );
     }
@@ -225,7 +227,7 @@ mod tests {
     fn every_action_has_a_button_and_no_two_of_the_hands_share_one() {
         for action in shell::keys::ACTIONS {
             assert!(
-                action.starts_with("move_") || !defaults_of(action).is_empty(),
+                WALKING.contains(&action) || !defaults_of(action).is_empty(),
                 "{action}"
             );
         }
@@ -259,28 +261,28 @@ mod tests {
     fn a_button_chosen_heads_its_action_and_the_one_it_was_on_takes_the_old() {
         let mut mine = PadBindings::default();
         assert!(mine.is_default());
-        assert!(!mine.bind("jump", PadButton::Start), "the pause's");
-        assert!(!mine.bind("pause", PadButton::Select), "no row");
-        assert!(!mine.bind("move_up", PadButton::Select), "the stick's");
+        assert!(!mine.bind(Action::Jump, PadButton::Start), "the pause's");
+        assert!(!mine.bind(Action::Pause, PadButton::Select), "no row");
+        assert!(!mine.bind(Action::MoveUp, PadButton::Select), "the stick's");
         assert!(mine.is_default());
 
         // On a free button: the game's first for it is let go, its others stay.
-        assert!(mine.bind("shove", PadButton::Select));
+        assert!(mine.bind(Action::Shove, PadButton::Select));
         assert_eq!(
-            mine.buttons_of("shove"),
+            mine.buttons_of(Action::Shove),
             [PadButton::Select, PadButton::West]
         );
         // On another's shown: an exchange.
-        assert!(mine.bind("jump", PadButton::LeftShoulder));
-        assert_eq!(mine.buttons_of("jump"), [PadButton::LeftShoulder]);
-        assert_eq!(mine.buttons_of("grab"), [PadButton::South]);
+        assert!(mine.bind(Action::Jump, PadButton::LeftShoulder));
+        assert_eq!(mine.buttons_of(Action::Jump), [PadButton::LeftShoulder]);
+        assert_eq!(mine.buttons_of(Action::Grab), [PadButton::South]);
         // On another's alternate: that one drops it.
-        assert!(mine.bind("brace", PadButton::West));
+        assert!(mine.bind(Action::Brace, PadButton::West));
         assert_eq!(
-            mine.buttons_of("brace"),
+            mine.buttons_of(Action::Brace),
             [PadButton::West, PadButton::RightShoulder]
         );
-        assert_eq!(mine.buttons_of("shove"), [PadButton::Select]);
+        assert_eq!(mine.buttons_of(Action::Shove), [PadButton::Select]);
 
         // No button answers to two of the actions, whatever was chosen.
         let mut seen = Vec::new();
@@ -298,9 +300,9 @@ mod tests {
         assert_eq!(asked.buttons, InputFrame::JUMP | InputFrame::GRAB);
         let lang = Language::english();
         let words = mine.words(&lang, PadFamily::Xbox);
-        assert_eq!(words.word("jump"), "LB");
-        assert_eq!(words.both("brace"), "X / RB");
-        assert_eq!(words.word("pause"), "Start");
+        assert_eq!(words.word(Action::Jump), "LB");
+        assert_eq!(words.both(Action::Brace), "X / RB");
+        assert_eq!(words.word(Action::Pause), "Start");
 
         mine.reset();
         assert!(mine.is_default());
@@ -309,8 +311,8 @@ mod tests {
     #[test]
     fn the_chosen_are_written_and_read_back_and_a_bad_entry_is_left_out() {
         let mut mine = PadBindings::default();
-        mine.bind("jump", PadButton::East);
-        mine.bind("spectate_free", PadButton::DpadUp);
+        mine.bind(Action::Jump, PadButton::East);
+        mine.bind(Action::SpectateFree, PadButton::DpadUp);
         let saved = mine.to_value();
         assert_eq!(saved["jump"], "East");
         assert_eq!(PadBindings::of_value(Some(&saved)), mine);
@@ -327,9 +329,9 @@ mod tests {
         }
         let twice: Value = serde_json::from_str(r#"{"jump": "East", "grab": "East"}"#).unwrap();
         let twice = PadBindings::of_value(Some(&twice));
-        assert_eq!(twice.shown("jump"), Some(PadButton::East));
+        assert_eq!(twice.shown(Action::Jump), Some(PadButton::East));
         assert_eq!(
-            twice.shown("grab"),
+            twice.shown(Action::Grab),
             Some(PadButton::LeftShoulder),
             "held already"
         );

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
-use shell::keys::{KeyWords, ACTIONS};
+use shell::keys::{Action, KeyWords, ACTIONS};
 use shell::language::Language;
 use shoal_app::{KeyCode, MouseButton};
 use sim::input_frame::InputFrame;
@@ -134,12 +134,12 @@ const BINDABLE: &[KeyCode] = &[
 ];
 
 /// Act in replays too, where a replay's own keys are heard first.
-const IN_REPLAYS: [&str; 5] = [
-    "spectate_previous",
-    "spectate_next",
-    "spectate_free",
-    "spectate_follow",
-    "spectate_ghost",
+const IN_REPLAYS: [Action; 5] = [
+    Action::SpectatePrevious,
+    Action::SpectateNext,
+    Action::SpectateFree,
+    Action::SpectateFollow,
+    Action::SpectateGhost,
 ];
 
 /// Space stands it still, Escape leaves it (the Godot game's), Left and Right seek (ADR 0199).
@@ -159,24 +159,24 @@ const MICE: [MouseButton; 5] = [
 ];
 
 /// In the Godot game's project's order.
-pub fn defaults_of(action: &str) -> Vec<KeyInput> {
+pub fn defaults_of(action: Action) -> Vec<KeyInput> {
     use KeyInput::{Key, Mouse};
     match action {
-        "move_up" => vec![Key(KeyCode::KeyW), Key(KeyCode::ArrowUp)],
-        "move_down" => vec![Key(KeyCode::KeyS), Key(KeyCode::ArrowDown)],
-        "move_left" => vec![Key(KeyCode::KeyA), Key(KeyCode::ArrowLeft)],
-        "move_right" => vec![Key(KeyCode::KeyD), Key(KeyCode::ArrowRight)],
-        "jump" => vec![Key(KeyCode::Space)],
-        "shove" => vec![Mouse(MouseButton::Left), Key(KeyCode::KeyF)],
-        "brace" => vec![Key(KeyCode::ShiftLeft), Mouse(MouseButton::Right)],
-        "grab" => vec![Key(KeyCode::KeyG)],
-        "pause" => vec![Key(KeyCode::Escape)],
-        "spectate_previous" => vec![Key(KeyCode::KeyQ)],
-        "spectate_next" => vec![Key(KeyCode::KeyE)],
-        "spectate_free" => vec![Key(KeyCode::KeyC)],
-        "spectate_follow" => vec![Key(KeyCode::KeyV)],
-        "spectate_ghost" => vec![Key(KeyCode::KeyB)],
-        _ => Vec::new(),
+        Action::MoveUp => vec![Key(KeyCode::KeyW), Key(KeyCode::ArrowUp)],
+        Action::MoveDown => vec![Key(KeyCode::KeyS), Key(KeyCode::ArrowDown)],
+        Action::MoveLeft => vec![Key(KeyCode::KeyA), Key(KeyCode::ArrowLeft)],
+        Action::MoveRight => vec![Key(KeyCode::KeyD), Key(KeyCode::ArrowRight)],
+        Action::Jump => vec![Key(KeyCode::Space)],
+        Action::Shove => vec![Mouse(MouseButton::Left), Key(KeyCode::KeyF)],
+        Action::Brace => vec![Key(KeyCode::ShiftLeft), Mouse(MouseButton::Right)],
+        Action::Grab => vec![Key(KeyCode::KeyG)],
+        Action::Pause => vec![Key(KeyCode::Escape)],
+        Action::SpectatePrevious => vec![Key(KeyCode::KeyQ)],
+        Action::SpectateNext => vec![Key(KeyCode::KeyE)],
+        Action::SpectateFree => vec![Key(KeyCode::KeyC)],
+        Action::SpectateFollow => vec![Key(KeyCode::KeyV)],
+        Action::SpectateGhost => vec![Key(KeyCode::KeyB)],
+        Action::Restart | Action::Back | Action::ReplayPause => Vec::new(),
     }
 }
 
@@ -200,7 +200,7 @@ impl Latch {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KeyBindings {
-    chosen: BTreeMap<String, KeyInput>,
+    chosen: BTreeMap<Action, KeyInput>,
     /// A pad's buttons, kept in the same file under "pad" (ADR 0207).
     pub pad: PadBindings,
 }
@@ -219,19 +219,25 @@ impl KeyBindings {
     }
 
     /// The player's in place of the game's first of its kind, so the arrows still move.
-    pub fn keys_of(&self, action: &str) -> Vec<KeyInput> {
+    pub fn keys_of(&self, action: Action) -> Vec<KeyInput> {
         answering(&self.chosen, action, defaults_of(action), |mine, key| {
             key.is_mouse() == mine.is_mouse()
         })
     }
 
+    pub fn uses(&self, key: KeyInput) -> bool {
+        ACTIONS
+            .into_iter()
+            .any(|action| self.keys_of(action).contains(&key))
+    }
+
     /// The hints': the first it answers to.
-    pub fn shown(&self, action: &str) -> Option<KeyInput> {
+    pub fn shown(&self, action: Action) -> Option<KeyInput> {
         self.keys_of(action).first().copied()
     }
 
     /// The action shown with it takes the old key in exchange; one with it as an alternate drops it.
-    pub fn bind(&mut self, action: &str, input: KeyInput) -> bool {
+    pub fn bind(&mut self, action: Action, input: KeyInput) -> bool {
         if !input.bindable() || !ACTIONS.contains(&action) || self.clashes_in_replays(action, input)
         {
             return false;
@@ -241,7 +247,7 @@ impl KeyBindings {
     }
 
     /// Whether it, its exchange included, leaves a switch of view on a key a replay hears first.
-    pub fn clashes_in_replays(&self, action: &str, input: KeyInput) -> bool {
+    pub fn clashes_in_replays(&self, action: Action, input: KeyInput) -> bool {
         if !ACTIONS.contains(&action) {
             return false;
         }
@@ -251,7 +257,7 @@ impl KeyBindings {
     }
 
     fn a_switch_on_a_replays_key(&self) -> bool {
-        IN_REPLAYS.iter().any(|switch| {
+        IN_REPLAYS.into_iter().any(|switch| {
             self.keys_of(switch)
                 .iter()
                 .any(|k| matches!(k, KeyInput::Key(code) if REPLAY_KEYS.contains(code)))
@@ -259,19 +265,19 @@ impl KeyBindings {
     }
 
     /// The action shown with `input` gets `action`'s old key.
-    fn put(&mut self, action: &str, input: KeyInput) {
+    fn put(&mut self, action: Action, input: KeyInput) {
         let old = self.shown(action);
         let other = ACTIONS
-            .iter()
-            .find(|other| **other != action && self.shown(other) == Some(input));
-        exchange(&mut self.chosen, (action, input), other.copied(), old);
+            .into_iter()
+            .find(|other| *other != action && self.shown(*other) == Some(input));
+        exchange(&mut self.chosen, (action, input), other, old);
     }
 
     pub fn reset(&mut self) {
         self.chosen.clear();
     }
 
-    pub fn held(&self, action: &str, down: &dyn Fn(KeyInput) -> bool) -> bool {
+    pub fn held(&self, action: Action, down: &dyn Fn(KeyInput) -> bool) -> bool {
         self.keys_of(action).into_iter().any(down)
     }
 
@@ -286,8 +292,8 @@ impl KeyBindings {
         }
         Asked {
             stick: (
-                axis(held("move_right"), held("move_left")),
-                axis(held("move_down"), held("move_up")),
+                axis(held(Action::MoveRight), held(Action::MoveLeft)),
+                axis(held(Action::MoveDown), held(Action::MoveUp)),
             ),
             buttons,
         }
@@ -323,7 +329,7 @@ impl KeyBindings {
     pub fn to_json(&self) -> String {
         let mut map = Map::new();
         for action in ACTIONS {
-            if let Some(input) = self.chosen.get(action) {
+            if let Some(input) = self.chosen.get(&action) {
                 let (kind, name) = match input {
                     KeyInput::Key(code) => ("key", format!("{code:?}")),
                     KeyInput::Mouse(button) => ("mouse", format!("{button:?}")),
@@ -347,12 +353,12 @@ impl KeyBindings {
         };
         bindings.pad = PadBindings::of_value(saved.get(PAD_ENTRY));
         for action in ACTIONS {
-            let Some(input) = saved.get(action).and_then(input_of) else {
+            let Some(input) = saved.get(action.name()).and_then(input_of) else {
                 continue;
             };
             if input.bindable() && !bindings.chosen.values().any(|held| *held == input) {
                 let mut trial = bindings.clone();
-                trial.chosen.insert(action.to_string(), input);
+                trial.chosen.insert(action, input);
                 if !trial.a_switch_on_a_replays_key() {
                     bindings = trial;
                 }
@@ -504,36 +510,44 @@ mod tests {
     }
 
     #[test]
+    fn the_names_players_files_hold_stay() {
+        let held = "move_up move_down move_left move_right jump shove brace grab pause \
+            spectate_previous spectate_next spectate_free spectate_follow spectate_ghost";
+        assert_eq!(ACTIONS.map(Action::name).join(" "), held);
+    }
+
+    #[test]
     fn the_games_keys_until_one_is_chosen() {
         let keys = KeyBindings::new();
         assert!(keys.is_default());
-        assert_eq!(keys.shown("jump"), Some(Key(KeyCode::Space)));
+        assert_eq!(keys.shown(Action::Jump), Some(Key(KeyCode::Space)));
         assert_eq!(
-            keys.keys_of("shove"),
+            keys.keys_of(Action::Shove),
             vec![Mouse(MouseButton::Left), Key(KeyCode::KeyF)]
         );
-        assert!(keys.keys_of("nothing").is_empty());
+        assert!(keys.keys_of(Action::Restart).is_empty());
+        assert!(keys.uses(Key(KeyCode::KeyF)) && !keys.uses(Key(KeyCode::KeyR)));
         assert_eq!(keys.words(&english()), KeyWords::keyboard(&english()));
     }
 
     #[test]
     fn a_key_chosen_heads_the_action_in_place_of_the_first_of_its_kind() {
         let mut keys = KeyBindings::new();
-        assert!(keys.bind("move_up", Key(KeyCode::KeyI)));
+        assert!(keys.bind(Action::MoveUp, Key(KeyCode::KeyI)));
         assert_eq!(
-            keys.keys_of("move_up"),
+            keys.keys_of(Action::MoveUp),
             vec![Key(KeyCode::KeyI), Key(KeyCode::ArrowUp)],
             "the arrow still moves"
         );
-        assert!(keys.bind("shove", Key(KeyCode::KeyH)));
+        assert!(keys.bind(Action::Shove, Key(KeyCode::KeyH)));
         assert_eq!(
-            keys.keys_of("shove"),
+            keys.keys_of(Action::Shove),
             vec![Key(KeyCode::KeyH), Mouse(MouseButton::Left)],
             "a click still shoves"
         );
-        assert!(keys.bind("shove", Mouse(MouseButton::Middle)));
+        assert!(keys.bind(Action::Shove, Mouse(MouseButton::Middle)));
         assert_eq!(
-            keys.keys_of("shove"),
+            keys.keys_of(Action::Shove),
             vec![Mouse(MouseButton::Middle), Key(KeyCode::KeyF)]
         );
     }
@@ -541,13 +555,17 @@ mod tests {
     #[test]
     fn an_action_shown_with_the_key_takes_the_old_one_in_exchange() {
         let mut keys = KeyBindings::new();
-        assert!(keys.bind("jump", Key(KeyCode::KeyG)));
-        assert_eq!(keys.shown("jump"), Some(Key(KeyCode::KeyG)));
-        assert_eq!(keys.shown("grab"), Some(Key(KeyCode::Space)), "swapped");
+        assert!(keys.bind(Action::Jump, Key(KeyCode::KeyG)));
+        assert_eq!(keys.shown(Action::Jump), Some(Key(KeyCode::KeyG)));
+        assert_eq!(
+            keys.shown(Action::Grab),
+            Some(Key(KeyCode::Space)),
+            "swapped"
+        );
         // An action that only had it as an alternate lets it go.
-        assert!(keys.bind("grab", Key(KeyCode::ArrowUp)));
-        assert_eq!(keys.keys_of("move_up"), vec![Key(KeyCode::KeyW)]);
-        assert_eq!(keys.shown("grab"), Some(Key(KeyCode::ArrowUp)));
+        assert!(keys.bind(Action::Grab, Key(KeyCode::ArrowUp)));
+        assert_eq!(keys.keys_of(Action::MoveUp), vec![Key(KeyCode::KeyW)]);
+        assert_eq!(keys.shown(Action::Grab), Some(Key(KeyCode::ArrowUp)));
     }
 
     #[test]
@@ -555,38 +573,38 @@ mod tests {
         // A replay hears Space and Esc first: a switch of view on either could never be used.
         let mut keys = KeyBindings::new();
         assert!(
-            !keys.bind("spectate_next", Key(KeyCode::Space)),
+            !keys.bind(Action::SpectateNext, Key(KeyCode::Space)),
             "the replay's pause"
         );
-        assert!(!keys.bind("spectate_free", Key(KeyCode::Space)));
-        assert!(!keys.bind("spectate_ghost", Key(KeyCode::Space)));
-        assert!(!keys.bind("spectate_previous", Key(KeyCode::Escape)));
+        assert!(!keys.bind(Action::SpectateFree, Key(KeyCode::Space)));
+        assert!(!keys.bind(Action::SpectateGhost, Key(KeyCode::Space)));
+        assert!(!keys.bind(Action::SpectatePrevious, Key(KeyCode::Escape)));
         assert!(keys.is_default(), "nothing moved");
-        assert!(keys.clashes_in_replays("spectate_previous", Key(KeyCode::Space)));
-        assert!(!keys.clashes_in_replays("spectate_previous", Key(KeyCode::KeyZ)));
+        assert!(keys.clashes_in_replays(Action::SpectatePrevious, Key(KeyCode::Space)));
+        assert!(!keys.clashes_in_replays(Action::SpectatePrevious, Key(KeyCode::KeyZ)));
     }
 
     #[test]
     fn no_swap_leaves_a_switch_of_view_on_a_replays_key() {
         // The pause on E would hand the next view Esc, and the jump on Q the previous Space.
         let mut keys = KeyBindings::new();
-        assert!(!keys.bind("pause", Key(KeyCode::KeyE)));
-        assert!(keys.clashes_in_replays("pause", Key(KeyCode::KeyE)));
-        assert!(!keys.bind("pause", Key(KeyCode::KeyQ)));
-        assert!(!keys.bind("jump", Key(KeyCode::KeyQ)));
+        assert!(!keys.bind(Action::Pause, Key(KeyCode::KeyE)));
+        assert!(keys.clashes_in_replays(Action::Pause, Key(KeyCode::KeyE)));
+        assert!(!keys.bind(Action::Pause, Key(KeyCode::KeyQ)));
+        assert!(!keys.bind(Action::Jump, Key(KeyCode::KeyQ)));
         assert!(keys.is_default(), "nothing moved");
-        assert_eq!(keys.shown("spectate_next"), Some(Key(KeyCode::KeyE)));
+        assert_eq!(keys.shown(Action::SpectateNext), Some(Key(KeyCode::KeyE)));
         assert!(
-            keys.bind("brace", Key(KeyCode::Space)),
+            keys.bind(Action::Brace, Key(KeyCode::Space)),
             "a key of play may be a replay's"
         );
         assert!(
-            !keys.bind("brace", Key(KeyCode::KeyC)),
+            !keys.bind(Action::Brace, Key(KeyCode::KeyC)),
             "but not hand it to the free camera"
         );
-        assert_eq!(keys.shown("spectate_free"), Some(Key(KeyCode::KeyC)));
+        assert_eq!(keys.shown(Action::SpectateFree), Some(Key(KeyCode::KeyC)));
         assert!(
-            keys.bind("pause", Key(KeyCode::KeyP)),
+            keys.bind(Action::Pause, Key(KeyCode::KeyP)),
             "a key no switch shows is free"
         );
     }
@@ -594,11 +612,11 @@ mod tests {
     #[test]
     fn what_cannot_be_bound_is_refused() {
         let mut keys = KeyBindings::new();
-        assert!(!keys.bind("jump", Key(KeyCode::Escape)));
-        assert!(!keys.bind("jump", Key(KeyCode::Tab)));
-        assert!(!keys.bind("jump", Key(KeyCode::F12)));
-        assert!(!keys.bind("jump", Mouse(MouseButton::Other(9))));
-        assert!(!keys.bind("restart", Key(KeyCode::KeyJ)));
+        assert!(!keys.bind(Action::Jump, Key(KeyCode::Escape)));
+        assert!(!keys.bind(Action::Jump, Key(KeyCode::Tab)));
+        assert!(!keys.bind(Action::Jump, Key(KeyCode::F12)));
+        assert!(!keys.bind(Action::Jump, Mouse(MouseButton::Other(9))));
+        assert!(!keys.bind(Action::Restart, Key(KeyCode::KeyJ)));
         assert!(keys.is_default());
     }
 
@@ -622,8 +640,8 @@ mod tests {
             asked.buttons,
             InputFrame::SHOVE | InputFrame::BRACE | InputFrame::JUMP | InputFrame::GRAB
         );
-        keys.bind("move_up", Key(KeyCode::KeyI));
-        keys.bind("jump", Key(KeyCode::KeyJ));
+        keys.bind(Action::MoveUp, Key(KeyCode::KeyI));
+        keys.bind(Action::Jump, Key(KeyCode::KeyJ));
         let asked = keys.wish(&held(&[Key(KeyCode::KeyW), Key(KeyCode::Space)]));
         assert_eq!(asked, Asked::default(), "the old keys no longer answer");
         let asked = keys.wish(&held(&[Key(KeyCode::KeyI), Key(KeyCode::KeyJ)]));
@@ -636,16 +654,16 @@ mod tests {
     #[test]
     fn the_hints_name_the_keys_as_bound() {
         let mut keys = KeyBindings::new();
-        keys.bind("jump", Key(KeyCode::KeyJ));
-        keys.bind("brace", Key(KeyCode::ControlLeft));
-        keys.bind("shove", Mouse(MouseButton::Middle));
+        keys.bind(Action::Jump, Key(KeyCode::KeyJ));
+        keys.bind(Action::Brace, Key(KeyCode::ControlLeft));
+        keys.bind(Action::Shove, Mouse(MouseButton::Middle));
         let words = keys.words(&english());
-        assert_eq!(words.word("jump"), "J");
-        assert_eq!(words.word("brace"), "Ctrl");
-        assert_eq!(words.both("brace"), "Ctrl / right click");
-        assert_eq!(words.word("shove"), "Middle click");
-        assert_eq!(words.both("shove"), "F / middle click");
-        assert_eq!(words.word("grab"), "G", "left as it was");
+        assert_eq!(words.word(Action::Jump), "J");
+        assert_eq!(words.word(Action::Brace), "Ctrl");
+        assert_eq!(words.both(Action::Brace), "Ctrl / right click");
+        assert_eq!(words.word(Action::Shove), "Middle click");
+        assert_eq!(words.both(Action::Shove), "F / middle click");
+        assert_eq!(words.word(Action::Grab), "G", "left as it was");
         assert_eq!(word_of(Key(KeyCode::Digit4), &english()), "4");
         assert_eq!(word_of(Key(KeyCode::Numpad7), &english()), "Kp 7");
         assert_eq!(word_of(Key(KeyCode::ArrowLeft), &english()), "Left");
@@ -655,20 +673,20 @@ mod tests {
     #[test]
     fn they_are_saved_and_read_back_and_a_bad_file_is_the_games_keys() {
         let mut keys = KeyBindings::new();
-        keys.bind("jump", Key(KeyCode::KeyJ));
-        keys.bind("shove", Mouse(MouseButton::Middle));
+        keys.bind(Action::Jump, Key(KeyCode::KeyJ));
+        keys.bind(Action::Shove, Mouse(MouseButton::Middle));
         let text = keys.to_json();
         assert!(text.contains("\"key\": \"KeyJ\""), "{text}");
         assert!(!text.contains("pad"), "none chosen: {text}");
         assert_eq!(KeyBindings::parse(&text), keys);
-        assert!(keys.pad.bind("jump", shoal_app::PadButton::East));
+        assert!(keys.pad.bind(Action::Jump, shoal_app::PadButton::East));
         let text = keys.to_json();
         assert!(text.contains("\"jump\": \"East\""), "{text}");
         assert_eq!(KeyBindings::parse(&text), keys);
         keys.reset();
         assert!(!keys.is_default(), "the keys' reset leaves the pad's");
-        assert!(keys.pad.bind("jump", shoal_app::PadButton::South));
-        keys.bind("jump", Key(KeyCode::KeyJ));
+        assert!(keys.pad.bind(Action::Jump, shoal_app::PadButton::South));
+        keys.bind(Action::Jump, Key(KeyCode::KeyJ));
 
         let folder = std::env::temp_dir().join(format!("lod-keys-{}", std::process::id()));
         let path = KeyBindings::path_in(&folder);
@@ -692,9 +710,9 @@ mod tests {
             assert!(KeyBindings::parse(bad).is_default(), "{bad}");
         }
         let twice = KeyBindings::parse(r#"{"jump": {"key": "KeyJ"}, "grab": {"key": "KeyJ"}}"#);
-        assert_eq!(twice.shown("jump"), Some(Key(KeyCode::KeyJ)));
+        assert_eq!(twice.shown(Action::Jump), Some(Key(KeyCode::KeyJ)));
         assert_eq!(
-            twice.shown("grab"),
+            twice.shown(Action::Grab),
             Some(Key(KeyCode::KeyG)),
             "held already"
         );

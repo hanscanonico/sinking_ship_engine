@@ -25,11 +25,7 @@ impl Play {
         let Some(flow) = &self.flow else {
             return false;
         };
-        let bound = shell::keys::ACTIONS.iter().any(|action| {
-            flow.bindings()
-                .keys_of(action)
-                .contains(&crate::bindings::KeyInput::Key(KEY))
-        });
+        let bound = flow.bindings().uses(crate::bindings::KeyInput::Key(KEY));
         bound || flow.settings_menu().rebinding.is_some()
     }
 

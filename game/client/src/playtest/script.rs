@@ -2,7 +2,6 @@
 
 use super::places::Place;
 use shoal_app::{KeyCode, PadButton};
-use sim::input_frame::InputFrame;
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -75,13 +74,8 @@ pub(super) struct Step {
 }
 
 fn button(name: &str) -> Option<i32> {
-    Some(match name {
-        "shove" => InputFrame::SHOVE,
-        "brace" => InputFrame::BRACE,
-        "jump" => InputFrame::JUMP,
-        "grab" => InputFrame::GRAB,
-        _ => return None,
-    })
+    let mut hands = crate::rebinding::HANDS.into_iter();
+    hands.find_map(|(action, bit)| (action.name() == name).then_some(bit))
 }
 
 fn key_code(name: &str) -> Option<KeyCode> {
