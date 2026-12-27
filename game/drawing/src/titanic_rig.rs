@@ -1,6 +1,6 @@
 //! The Titanic's standing rigging and her aerial, where Plate III has them (ADR 0385).
 
-use crate::rig_line::{self, Line};
+use crate::rig_line::{self, Line, LineKind};
 use crate::spars::{self, Funnel, Mast};
 use crate::{funnel_dressing, masts, ship_looks};
 use sim::brawl_rules::BrawlRules;
@@ -97,12 +97,19 @@ pub fn lines<'a>(shared: &'a Arc<ShipLayout>, rules: &BrawlRules) -> Option<Vec<
     let mut lines = Vec::new();
     for (mast, height, [x, y]) in STAYS {
         let foot = Vec3::new(x, y, 0.0);
-        stay(&mut lines, &masts[mast], height, foot, STAY, "stay");
+        stay(&mut lines, &masts[mast], height, foot, STAY, LineKind::Stay);
     }
     for side in [-1.0, 1.0] {
         for (mast, height, [x, y, out]) in BACKSTAYS {
             let foot = Vec3::new(x, y, side * out);
-            stay(&mut lines, &masts[mast], height, foot, STAY, "backstay");
+            stay(
+                &mut lines,
+                &masts[mast],
+                height,
+                foot,
+                STAY,
+                LineKind::Backstay,
+            );
         }
         for (mast, hounds, feet) in SHROUDS {
             ladder(&mut lines, &masts[mast], hounds, feet, side);
@@ -146,7 +153,7 @@ fn landing<'a>(foot: Vec3) -> rig_line::Outside<'a> {
     Arc::new(move |at: Vec2| at.distance_to(foot) < FOOT)
 }
 
-fn wire<'a>(from: Vec3, to: Vec3, thickness: f64, kind: &'static str) -> Line<'a> {
+fn wire<'a>(from: Vec3, to: Vec3, thickness: f64, kind: LineKind) -> Line<'a> {
     Line {
         kind,
         sag: rig_line::hang(from, to, rig_line::slack(kind)),
@@ -160,12 +167,12 @@ fn made_fast<'a>(
     head: Vec3,
     foot: Vec3,
     thickness: f64,
-    kind: &'static str,
+    kind: LineKind,
 ) {
     let along = (head - foot).normalized();
     let screw = foot + along * SCREW;
     let line = wire(screw, head, thickness, kind);
-    let screwed = wire(foot, screw, SCREW_THICK, "screw");
+    let screwed = wire(foot, screw, SCREW_THICK, LineKind::Screw);
     lines.extend([line, screwed].map(|line| Line {
         outside: Some(landing(foot)),
         whole: Some([foot, head]),
@@ -179,7 +186,7 @@ fn stay<'a>(
     height: f64,
     foot: Vec3,
     thickness: f64,
-    kind: &'static str,
+    kind: LineKind,
 ) {
     made_fast(lines, face(mast, height, foot), foot, thickness, kind);
 }
@@ -194,7 +201,7 @@ fn ladder<'a>(lines: &mut Vec<Line<'a>>, mast: &Mast, hounds: f64, feet: [[f64; 
     );
     let heads = feet.map(|foot| at + Vec3::new((foot.x - middle.x) * LADDER_NARROWS, 0.0, 0.0));
     for (head, foot) in heads.into_iter().zip(feet) {
-        made_fast(lines, head, foot, SHROUD, "shroud");
+        made_fast(lines, head, foot, SHROUD, LineKind::Shroud);
     }
     let rungs = ((hounds - middle.y) / RATLINES) as i32;
     for rung in 1..rungs {
@@ -203,7 +210,7 @@ fn ladder<'a>(lines: &mut Vec<Line<'a>>, mast: &Mast, hounds: f64, feet: [[f64; 
         lines.push(Line {
             outside: Some(landing(middle)),
             whole: Some([feet[0], heads[0]]),
-            ..wire(ends[0], ends[1], RATLINE, "ratline")
+            ..wire(ends[0], ends[1], RATLINE, LineKind::Ratline)
         });
     }
 }
@@ -243,7 +250,7 @@ fn funnel_stays<'a>(lines: &mut Vec<Line<'a>>, layout: &ShipLayout, funnel: &Fun
             side * funnel.wide * (1.0 - share * share).sqrt(),
         );
         let foot = Vec3::new(at.x, at.y + LANDS, at.z);
-        made_fast(lines, head, foot, FUNNEL_STAY, "funnel stay");
+        made_fast(lines, head, foot, FUNNEL_STAY, LineKind::FunnelStay);
     }
 }
 
@@ -255,7 +262,7 @@ fn triatic<'a>(mast: &Mast, funnel: &Funnel) -> Line<'a> {
         rim.y + funnel.long * funnel.axis.rake,
         0.0,
     );
-    wire(to, face(mast, 38.2, to), STAY, "stay")
+    wire(to, face(mast, 38.2, to), STAY, LineKind::Stay)
 }
 
 fn derrick<'a>(mast: &Mast) -> Vec<Line<'a>> {
@@ -265,15 +272,20 @@ fn derrick<'a>(mast: &Mast) -> Vec<Line<'a>> {
     };
     let [heel, head] = [0, 1].map(|end| after(DERRICK[end], DERRICK_OFF[end]));
     let boom = Line {
-        kind: "boom",
+        kind: LineKind::Boom,
         ..Line::new(heel, head, DERRICK_THICK, rig_line::BOOM)
     };
-    let lift = wire(head, after(DERRICK_LIFT, 0.0), rig_line::LIFT, "lift");
+    let lift = wire(
+        head,
+        after(DERRICK_LIFT, 0.0),
+        rig_line::LIFT,
+        LineKind::Lift,
+    );
     let bands = DERRICK_BANDS.map(|y| {
         let ends = [y, y + rig_line::GOOSENECK_TALL].map(|y| mast.axis.at(y));
         let round = mast.thick(y) * 0.5;
         Line {
-            kind: "gooseneck",
+            kind: LineKind::Gooseneck,
             ..Line::new(ends[0], ends[1], round, rig_line::BAND)
         }
     });
@@ -294,16 +306,16 @@ fn aerial<'a>(masts: &[Mast]) -> Vec<Line<'a>> {
     for end in 0..2 {
         let to_mast = if end == 0 { -1.0 } else { 1.0 };
         let apex = bars[end] + Vec3::new(to_mast * BRIDLE, 0.0, 0.0);
-        let mut single = wire(ends[end], apex, rig_line::AERIAL_WIRE, "aerial");
+        let mut single = wire(ends[end], apex, rig_line::AERIAL_WIRE, LineKind::Aerial);
         single.sag = (ends[end] - apex).length() * SINGLE_HANGS;
         lines.push(single);
         for side in [-1.0, 1.0] {
             let tip = bars[end] + Vec3::new(0.0, 0.0, side * half);
-            lines.push(wire(apex, tip, rig_line::AERIAL_WIRE, "bridle"));
+            lines.push(wire(apex, tip, rig_line::AERIAL_WIRE, LineKind::Bridle));
         }
         let across = Vec3::new(0.0, 0.0, half + 0.1);
         lines.push(Line {
-            kind: "spreader",
+            kind: LineKind::Spreader,
             ..Line::new(
                 bars[end] - across,
                 bars[end] + across,
@@ -318,7 +330,7 @@ fn aerial<'a>(masts: &[Mast]) -> Vec<Line<'a>> {
             bars[0] + out,
             bars[1] + out,
             rig_line::AERIAL_WIRE,
-            "aerial",
+            LineKind::Aerial,
         );
         line.sag = (bars[1] - bars[0]).length() * AERIAL_HANGS;
         let share = (DOWN_LEADS[0] - SPREADERS[0]) / (SPREADERS[1] - SPREADERS[0]);
@@ -327,7 +339,7 @@ fn aerial<'a>(masts: &[Mast]) -> Vec<Line<'a>> {
             Vec3::new(x, y, z + at * 0.2),
             line.at(share),
             rig_line::AERIAL_WIRE,
-            "lead",
+            LineKind::Lead,
         );
         lead.outside = Some(landing(Vec3::new(x, y, z)));
         lines.push(line);
