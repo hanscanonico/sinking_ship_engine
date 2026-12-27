@@ -1,3 +1,11 @@
+use super::hands::monkey_may_press;
+use super::labels::find_label;
+use super::places::{facing_most, wrap, FACE_CONE};
+use super::script::{kind_named, parse, Command};
+use super::told::json;
+use super::*;
+use sim::input_frame::InputFrame;
+
 #[test]
 fn the_monkey_never_quits_nor_changes_the_window_in_any_language() {
     let root = std::path::PathBuf::from(bots::data_root());
@@ -5,13 +13,46 @@ fn the_monkey_never_quits_nor_changes_the_window_in_any_language() {
         let lang = shell::Language::load(code, &root);
         for words in ["Quit", "Windowed", "Borderless fullscreen"] {
             let said = lang.t(words);
-            assert!(!super::monkey_may_press(&said), "{code}: {said}");
+            assert!(!monkey_may_press(&said), "{code}: {said}");
         }
-        assert!(super::monkey_may_press(&lang.t("Settings")), "{code}");
+        assert!(monkey_may_press(&lang.t("Settings")), "{code}");
     }
 }
 
-use super::*;
+#[test]
+fn a_script_waits_for_its_words_and_presses_them_for_one_frame() {
+    let log = std::env::temp_dir().join(format!("lod-playtest-words-{}", std::process::id()));
+    let clock = crate::clock::Frames::new();
+    let script = "until Play; press Play; wait 1; quit";
+    let path = log.to_str().unwrap();
+    let mut playtest =
+        Playtest::new(Some(script), false, true, path, None, clock.clone()).expect("a script");
+    let mut frame = |at: f64, words: &[&str]| {
+        clock.set(at);
+        let labels = words.iter().map(|w| (w.to_string(), (0.25, 0.5), true));
+        let note = FrameNote {
+            fps: 60.0,
+            frame_ms: 16.0,
+            eye: [0.0; 3],
+            exposure: &|| 0.0,
+            labels: labels.collect(),
+        };
+        let quit = playtest.frame(None, 1.0 / 60.0, note).quit;
+        let real = shoal_app::Input::default();
+        let input = playtest.input(&real, (1600, 900), false);
+        let pressed = input.is_some_and(|i| i.mouse(shoal_app::MouseButton::Left));
+        (pressed, quit)
+    };
+    assert_eq!(frame(0.0, &["Loading"]), (false, false));
+    assert_eq!(frame(5.0, &["Loading"]), (false, false));
+    assert_eq!(frame(6.0, &["Play"]), (true, false), "seen, so pressed");
+    assert_eq!(frame(6.5, &["Play"]), (false, false), "let go");
+    // Its second is counted from when the words came, six late.
+    assert_eq!(frame(6.9, &["Play"]), (false, false));
+    assert_eq!(frame(7.1, &["Play"]), (false, true));
+    drop(playtest);
+    let _ = std::fs::remove_file(&log);
+}
 
 #[test]
 fn a_script_that_plays_the_seat_by_its_keys_is_not_turned_by_the_real_mouse() {

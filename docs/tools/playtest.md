@@ -3,7 +3,7 @@
 Playtesting (GPU; beside the owner's game or another run it goes unseen, ADR 0290): the game
 played by a script or by a bot in your seat, with screenshots and a JSON-lines log of state and
 events (body changes, feed, banners, slow frames, the shots written, the results). Script
-commands are listed at the top of `game/client/src/playtest.rs`; examples in
+commands are listed at the top of `game/client/src/playtest/mod.rs`; examples in
 `scripts/playtests/`.
 
 ```sh

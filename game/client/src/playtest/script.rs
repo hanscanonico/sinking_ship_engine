@@ -3,7 +3,6 @@
 use super::places::Place;
 use shoal_app::{KeyCode, PadButton};
 use sim::input_frame::InputFrame;
-use std::fmt::Write as _;
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -56,10 +55,7 @@ pub(super) enum Command {
 }
 
 /// Its number, or its title any case with `_` for its spaces (`heavy_hands`, `Finder`).
-pub(super) fn kind_named(
-    kinds: &[std::sync::Arc<sim::bonus_kind::BonusKind>],
-    name: &str,
-) -> Option<i32> {
+pub(super) fn kind_named(kinds: &[Arc<sim::bonus_kind::BonusKind>], name: &str) -> Option<i32> {
     if let Ok(at) = name.parse::<usize>() {
         return (at < kinds.len()).then_some(at as i32);
     }
@@ -74,11 +70,11 @@ pub(super) fn kind_named(
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Step {
     /// Seconds of match.
-    at: f64,
-    command: Command,
+    pub at: f64,
+    pub command: Command,
 }
 
-pub(super) fn button(name: &str) -> Option<i32> {
+fn button(name: &str) -> Option<i32> {
     Some(match name {
         "shove" => InputFrame::SHOVE,
         "brace" => InputFrame::BRACE,

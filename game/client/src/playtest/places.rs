@@ -1,11 +1,10 @@
 //! Where a script puts the free eye, and the ways a seat is turned.
 
-use crate::match_loop::Shown;
+use crate::match_loop::{SeatSeen, Shown};
 use sim::player_state::PlayerBody;
-use std::fmt::Write as _;
 
 /// Radians either side of the way `face` looks: about what the eye shows across.
-const FACE_CONE: f64 = 0.45;
+pub(super) const FACE_CONE: f64 = 0.45;
 
 /// `others` are offsets in the seat's frame; ties go to the nearer.
 pub(super) fn facing_most(others: &[sim::Vec3], range: f64) -> Option<f64> {
@@ -29,6 +28,28 @@ pub(super) fn facing_most(others: &[sim::Vec3], range: f64) -> Option<f64> {
         })
 }
 
+/// The yaw to seat `to`, or the way most others near stand; `None` with nobody on this piece.
+pub(super) fn way_to(game: &Shown, me: &SeatSeen, to: Option<i32>) -> Option<f64> {
+    let seats = (0..).zip(&game.now.seats);
+    let others: Vec<sim::Vec3> = seats
+        .filter(|(i, s)| {
+            *i != game.local_seat
+                && s.body != PlayerBody::Out
+                && s.piece == me.piece
+                && to.is_none_or(|to| *i == to)
+        })
+        .map(|(_, s)| sim::Faces::to_frame(me.up) * (s.feet - me.feet))
+        .collect();
+    if to.is_some() {
+        return others.first().map(|o| o.z.atan2(o.x));
+    }
+    let range = game.now.bonuses.as_ref().map_or_else(
+        || sim::bonus_rules::BonusRules::default().finder_seat_range,
+        |rules| rules.finder_seat_range,
+    );
+    facing_most(&others, range)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Place {
     /// Off her quarter, the whole of her in view (`--outside`'s).
@@ -37,33 +58,40 @@ pub enum Place {
     At([f32; 3], [f32; 3]),
 }
 
-/// In the world.
-pub(super) fn near_seat(game: &Shown, seat: i32, metres: f64) -> Option<Place> {
+/// A seat not out, and the points in the world so far over its feet and ahead of it.
+fn by_seat(game: &Shown, seat: i32) -> Option<(&SeatSeen, impl Fn(f64, f64) -> [f32; 3])> {
     let s = game.now.seats.get(usize::try_from(seat).ok()?)?;
     if s.body == PlayerBody::Out {
         return None;
     }
+    let to_ship = sim::Faces::to_ship(s.up);
+    let ahead = to_ship * sim::Vec3::new(s.facing.cos(), 0.0, s.facing.sin());
+    let up = to_ship * sim::Vec3::new(0.0, 1.0, 0.0);
+    let (at, turn) = crate::view::place(&game.now, &game.now, s.piece, 1.0);
+    let feet = s.feet;
+    let point = move |lift: f64, out: f64| {
+        let p = feet + up * lift + ahead * out;
+        (at + turn * crate::view::dvec(p)).as_vec3().to_array()
+    };
+    Some((s, point))
+}
+
+/// `metres` before its chest, looking at it.
+pub(super) fn near_seat(game: &Shown, seat: i32, metres: f64) -> Option<Place> {
+    let (s, point) = by_seat(game, seat)?;
     let chest = if s.body == PlayerBody::Swimming {
         0.4
     } else {
         1.25
     };
-    let to_ship = sim::Faces::to_ship(s.up);
-    let ahead = to_ship * sim::Vec3::new(s.facing.cos(), 0.0, s.facing.sin());
-    let up = to_ship * sim::Vec3::new(0.0, 1.0, 0.0);
-    let at_chest = |lift: f64, out: f64| {
-        sim::Vec3::new(
-            s.feet.x + up.x * lift + ahead.x * out,
-            s.feet.y + up.y * lift + ahead.y * out,
-            s.feet.z + up.z * lift + ahead.z * out,
-        )
-    };
-    let (at, turn) = crate::view::place(&game.now, &game.now, s.piece, 1.0);
-    let world = |p: sim::Vec3| (at + turn * crate::view::dvec(p)).as_vec3().to_array();
-    Some(Place::At(
-        world(at_chest(chest + 0.15, metres)),
-        world(at_chest(chest, 0.0)),
-    ))
+    Some(Place::At(point(chest + 0.15, metres), point(chest, 0.0)))
+}
+
+/// A `back` below 0 is before it, looking back at it.
+pub(super) fn behind_seat(game: &Shown, seat: i32, back: f64, up: f64) -> Option<Place> {
+    let (_, point) = by_seat(game, seat)?;
+    let ahead = if back < 0.0 { 0.0 } else { 2.0 };
+    Some(Place::At(point(1.25 + up, -back), point(1.0, ahead)))
 }
 
 /// Moved by her first piece's place across the sea only, not her height, heading or heel.
@@ -73,31 +101,6 @@ pub(super) fn afloat(game: Option<&Shown>, p: [f32; 3]) -> [f32; 3] {
     };
     let (at, _) = crate::view::place(&game.now, &game.now, 0, 1.0);
     [p[0] + at.x as f32, p[1], p[2] + at.z as f32]
-}
-
-pub(super) fn behind_seat(game: &Shown, seat: i32, back: f64, up: f64) -> Option<Place> {
-    let s = game.now.seats.get(usize::try_from(seat).ok()?)?;
-    if s.body == PlayerBody::Out {
-        return None;
-    }
-    let to_ship = sim::Faces::to_ship(s.up);
-    let ahead = to_ship * sim::Vec3::new(s.facing.cos(), 0.0, s.facing.sin());
-    let upward = to_ship * sim::Vec3::new(0.0, 1.0, 0.0);
-    let point = |lift: f64, out: f64| {
-        sim::Vec3::new(
-            s.feet.x + upward.x * lift + ahead.x * out,
-            s.feet.y + upward.y * lift + ahead.y * out,
-            s.feet.z + upward.z * lift + ahead.z * out,
-        )
-    };
-    let (at, turn) = crate::view::place(&game.then, &game.now, s.piece, 1.0);
-    let world = |p: sim::Vec3| (at + turn * crate::view::dvec(p)).as_vec3().to_array();
-    let look = if back < 0.0 {
-        point(1.0, 0.0)
-    } else {
-        point(1.0, 2.0)
-    };
-    Some(Place::At(world(point(1.25 + up, -back)), world(look)))
 }
 
 pub(super) fn wrap(a: f64) -> f64 {
