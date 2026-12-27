@@ -51,12 +51,13 @@ fn planks_at(p: vec2<f32>, fw: vec2<f32>) -> Plated {
     return o;
 }
 
-// `hand`: the tangent's handedness, the way `u` runs seen from outside.
-fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
+// `high` in its mesh's own space; `hand`: the tangent's handedness, `u`'s way seen from outside.
+fn plating_at(uv: vec2<f32>, high: f32, normal: vec3<f32>, hand: f32) -> Plated {
     var o = plated_none();
     let scale = mat.uv_xform.xy;
     // Metres a pixel spans; derivatives taken before any branch.
     let fw = fwidth(uv) / max(abs(scale), vec2<f32>(1e-6));
+    let height = vec2<f32>(high, fwidth(high));
     if (mat.plate.x <= 0.0) {
         return o;
     }
@@ -165,7 +166,7 @@ fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
     o.ao = clamp(ao, 0.0, 1.0);
     // ADR 0066; a uniform branch.
     if (mat.extension.x > 0.0) {
-        material_extension(p, fw, hand, upright, r1, &o);
+        material_extension(p, fw, height, hand, upright, r1, &o);
     }
     o.grime = clamp(o.grime, 0.0, 1.0);
     return o;

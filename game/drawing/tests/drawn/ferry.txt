@@ -1,10 +1,10 @@
 livery scheme hull 70,100,200 bottom - house - funnel - funnel_top - age 600
 livery lines sheer - boot - upper 1000,990,950 2400
-livery names "PRINCESS MAY" "PRINCESS MAY" "STRANRAER" in 920,910,860
+livery names "PRINCESS MAY" "PRINCESS MAY" "STRANRAER" in 70,100,200
 livery bow "PRINCESS MAY" at 27300 foot 5010 high 280
 livery stern "PRINCESS MAY" at 1000000 foot 5010 high 280
 livery port_of "STRANRAER" at 1000000 foot 4702 high 168
-livery laid 1 bands 0 port rows fe19cafd45c3bc27
+livery laid 1 bands 0 port rows dc377bfeb391d828
 rooms 7 Berths 1 Engine 1 Helm 1 Public 1 Saloon 1 Service 1 Vehicle 1
 rooms linings 6de7712f2defdc0b
 lamps 33 67867c7a7b363f38

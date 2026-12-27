@@ -22,6 +22,8 @@ pub const HOVE_UP: &str = "bower_anchor";
 /// Sizes here are at the steamer's scale, scaled up with her draft.
 pub(crate) const HAWSE_DOWN: f64 = 1.6;
 pub const HAWSE_RADIUS: f64 = 0.16;
+/// Of the kit's stowed anchor, from its hawse's middle: either way along her, down and up.
+const ANCHOR_REACH: [f64; 3] = [0.35, 1.11, 0.24];
 
 /// Her foremost sections a hawse is looked for in.
 pub(crate) const HAWSE_SECTIONS: usize = 8;
@@ -135,6 +137,13 @@ impl<'s> HullGear<'s> {
             self.hawse_at(way)
                 .map(|(x, y, _)| (x, y, HAWSE_RADIUS * self.scale))
         })
+    }
+
+    /// Her stowed anchor and its hawse, along her and in height; none for one hove up into it.
+    pub(crate) fn anchor(&self) -> Option<[[f64; 2]; 2]> {
+        let (x, y, _) = self.hawse().filter(|_| self.hawse.is_none())?;
+        let [along, down, up] = ANCHOR_REACH.map(|reach| reach * self.scale);
+        Some([[x - along, x + along], [y - down, y + up]])
     }
 
     /// (x, y, breadth) for `way` 1 starboard, -1 port: the foremost section with room for it.

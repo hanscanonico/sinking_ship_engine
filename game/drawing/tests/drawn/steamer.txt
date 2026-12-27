@@ -1,10 +1,10 @@
 livery scheme hull - bottom - house - funnel 620,150,80 funnel_top 120,120,120 age 700
 livery lines sheer 920,910,860 80 180 boot - upper -
 livery names "GLENCOE" "GLENCOE" "GLASGOW" in 920,910,860
-livery bow "GLENCOE" at 20400 foot 3168 high 280
+livery bow "GLENCOE" at 20400 foot 4010 high 280
 livery stern "GLENCOE" at -25488 foot 3410 high 280
 livery port_of "GLASGOW" at -25488 foot 3102 high 168
-livery laid 1 bands 1 port rows b766ee5d97ff4ee4
+livery laid 1 bands 1 port rows 0ea9fb63cc60bf1c
 rooms 32 Engine 5 Helm 1 Hold 6 Locker 1 Passage 5 Saloon 2 Shaft 1 Steerage 6 Steering 1 Tank 4
 rooms linings 00b3c69e2bde2e70
 lamps 38 faa2c44a1c396384

@@ -1051,8 +1051,8 @@ fn a_material_extension_is_drawn_with_its_blocks() {
     let config = RendererConfig {
         material_extension: Some(MaterialExtension {
             wgsl: "#import plated\n\
-                   fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, \
-                   own: f32, o: ptr<function, Plated>) {\n\
+                   fn material_extension(p: vec2<f32>, fw: vec2<f32>, height: vec2<f32>, \
+                   hand: f32, upright: f32, own: f32, o: ptr<function, Plated>) {\n\
                    (*o).paint = vec4<f32>(mat_ext[0].rgb, mat_ext[1].x);\n}\n"
                 .into(),
             vec4s: 2,

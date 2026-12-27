@@ -200,7 +200,19 @@ impl HullShape {
                 shape.stations.push(fore_end);
             }
             let fore_share = if shape.torn_fore { 1.0 } else { 0.0 };
-            shape.lines[side].push(narrowed(&lines[sections.len() - 1], fore_share));
+            let stem = narrowed(&lines[sections.len() - 1], fore_share);
+            let own = plain || sail || shape.torn_fore || frame.is_some() || sections.len() < 2;
+            shape.lines[side].push(if own {
+                stem
+            } else {
+                // Her stem goes on at the rake of her last sections' feet, not down in a box.
+                let feet = [2, 1].map(|back| {
+                    let at = sections.len() - back;
+                    Vec2::new(sections[at].x, lines[at][0].y)
+                });
+                let rake = (feet[1].y - feet[0].y) / (feet[1].x - feet[0].x);
+                cut(&stem, feet[1].y + rake.max(0.0) * (fore_end - feet[1].x))
+            });
         }
 
         if !plain && sail {
@@ -340,7 +352,23 @@ impl HullShape {
             while start > 0 && self.stations[start - 1] >= self.stations[last] - run {
                 start -= 1;
             }
+            let level = |line: &[Vec2]| line.len() > 2 && line[1].y - line[0].y < LEVEL;
+            let mut raked = self.stations[last - 1];
+            for station in (start..last).rev() {
+                if level(&self.lines[0][station]) || level(&self.lines[1][station]) {
+                    break;
+                }
+                raked = self.stations[station];
+            }
             self.refine(start, last, true);
+            // Cut off level, her raked stem would be as flat as a shelf: its foot runs to a V.
+            for station in 0..self.stations.len() {
+                if self.stations[station] > raked {
+                    self.lines
+                        .iter_mut()
+                        .for_each(|side| sharpen(&mut side[station]));
+                }
+            }
         }
 
         if !self.torn_aft && !drawn {
@@ -895,6 +923,13 @@ fn drawn_between(one: &[Vec2], other: &[Vec2], share: f64) -> Vec<Vec2> {
     line
 }
 
+/// Drops the corner of a line's level foot, straight from her middle to the next point up.
+fn sharpen(line: &mut Vec<Vec2>) {
+    if line.len() > 2 && (line[1].y - line[0].y).abs() < 1e-6 {
+        line.remove(1);
+    }
+}
+
 /// How far up either line each point of both is, 0 to 1.
 pub(crate) fn shares(one: &[Vec2], other: &[Vec2]) -> Vec<f64> {
     let mut found = vec![0.0, 1.0];
@@ -1023,7 +1058,8 @@ fn cut(line: &[Vec2], height: f64) -> Vec<Vec2> {
         if b.y <= height {
             continue;
         }
-        if a.y < height {
+        // A corner at the height itself is kept: without it the line would slant past it.
+        if a.y <= height {
             let at = (height - a.y) / (b.y - a.y);
             points.push(Vec2::new(a.x + (b.x - a.x) * at, height));
         }

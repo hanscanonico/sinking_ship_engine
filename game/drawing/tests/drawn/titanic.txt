@@ -4,7 +4,7 @@ livery names "TITANIC" "TITANIC" "LIVERPOOL" in 860,660,240
 livery bow -
 livery stern -
 livery port_of -
-livery laid 0 bands 16 port rows a4bb8996849f9b50
+livery laid 0 bands 17 port rows 59091e87fc1ba6ba
 rooms 2301 Bath 158 Berths 87 Boiler 6 Cabin 931 Dining 21 Engine 7 FirstCorridor 19 Helm 1 Hold 152 Passage 498 Public 82 Saloon 28 Service 256 Shaft 6 Squash 1 Staircase 16 Steerage 1 Steering 5 Tank 26
 rooms linings 5b67c221c8d82996
 lamps 2832 52ce691f7232d018

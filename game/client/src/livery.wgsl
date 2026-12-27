@@ -222,18 +222,21 @@ fn nearest_port(first: u32, count: u32, u: f32) -> vec2<f32> {
     return select(before, after, abs(after.x - u) < abs(before.x - u));
 }
 
-// `fw` metres a pixel; `hand` the tangent's handedness seen from outside; `own` the plate's share.
-fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own: f32, o: ptr<function, Plated>) {
+// `p` runs up her shell, `fw` a pixel's metres; `hand` the tangent's; `own` the plate's share.
+fn material_extension(p: vec2<f32>, fw: vec2<f32>, height: vec2<f32>, hand: f32, upright: f32, own: f32, o: ptr<function, Plated>) {
     let foot = max(max(fw.x, fw.y), 1e-5);
     let age = mat_ext[1].z;
     let side = select(-1.0, 1.0, hand >= 0.0);
+    // Along her and over her boot line: her bands, names and marks lie level however her shell leans.
+    let level = vec2<f32>(p.x, height.x - mat_ext[1].w);
+    let span_up = max(height.y, 1e-5);
 
     var tint = mat.base_color.rgb;
     for (var k = 0u; k < 3u; k = k + 1u) {
         let range = select(mat_ext[0].zw, mat_ext[0].xy, k == 0u);
         let span = select(range, mat_ext[1].xy, k == 2u);
         if (span.y > span.x) {
-            let cover = clamp((p.y - span.x) / fw.y + 0.5, 0.0, 1.0) * clamp((span.y - p.y) / fw.y + 0.5, 0.0, 1.0);
+            let cover = clamp((level.y - span.x) / span_up + 0.5, 0.0, 1.0) * clamp((span.y - level.y) / span_up + 0.5, 0.0, 1.0);
             tint = mix(tint, mat_ext[2u + k].rgb, cover);
         }
     }
@@ -244,41 +247,42 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own:
         SALT_MEAN,
         smoothstep(0.1, 0.5, 0.9 * foot),
     );
-    let salt = clamp(age * SALT * blotch * smoothstep(0.3, 3.0, p.y) * upright, 0.0, 1.0);
+    let salt = clamp(age * SALT * blotch * smoothstep(0.3, 3.0, level.y) * upright, 0.0, 1.0);
     tint = mix(tint, SALT_TINT, salt);
     (*o).rough += 0.15 * salt;
-    let tide = 1.0 - smoothstep(0.0, WATERLINE_REACH, abs(p.y));
+    let tide = 1.0 - smoothstep(0.0, WATERLINE_REACH, abs(level.y));
     (*o).grime += age * WATERLINE_GRIME * tide * (0.5 + 0.5 * plate_noise(p * vec2<f32>(0.6, 3.0)));
 
     let lettering = mat_ext[14].rgb;
-    var ink = lettered_at(p, foot, side, mat_ext[8], mat_ext[11].x, mat_ext[11].y, mat_ext[11].z, mat_ext[11].w);
-    ink = max(ink, lettered_at(p, foot, side, mat_ext[9], mat_ext[12].x, mat_ext[12].y, mat_ext[12].z, mat_ext[12].w));
+    var ink = lettered_at(level, foot, side, mat_ext[8], mat_ext[11].x, mat_ext[11].y, mat_ext[11].z, mat_ext[11].w);
+    ink = max(ink, lettered_at(level, foot, side, mat_ext[9], mat_ext[12].x, mat_ext[12].y, mat_ext[12].z, mat_ext[12].w));
     let port_foot = mat_ext[12].y - PORT_LINE_UNDER * mat_ext[12].z;
-    ink = max(ink, lettered_at(p, foot, side, mat_ext[10], mat_ext[12].x, port_foot, PORT_LINE * mat_ext[12].z, mat_ext[13].x));
+    ink = max(ink, lettered_at(level, foot, side, mat_ext[10], mat_ext[12].x, port_foot, PORT_LINE * mat_ext[12].z, mat_ext[13].x));
     tint = mix(tint, lettering, ink);
     if (mat_ext[14].w > mat_ext[13].w) {
         let mark = max(
-            draft_mark(p, foot, side, mat_ext[13].y, mat_ext[13].w, mat_ext[14].w),
-            draft_mark(p, foot, side, mat_ext[13].z, mat_ext[13].w, mat_ext[14].w),
+            draft_mark(level, foot, side, mat_ext[13].y, mat_ext[13].w, mat_ext[14].w),
+            draft_mark(level, foot, side, mat_ext[13].z, mat_ext[13].w, mat_ext[14].w),
         );
-        tint = mix(tint, mat_ext[15].rgb, mark);
+        // Not under her floor, where a mark's height is drawn out into a streak.
+        tint = mix(tint, mat_ext[15].rgb, mark * upright);
     }
 
     var rust = 0.0;
     let hawse_r = mat_ext[15].w;
     if (hawse_r > 0.0) {
         let run = HAWSE_RUST_RUN * (0.4 + age);
-        let below = mat_ext[6].w - hawse_r - p.y;
+        let below = mat_ext[6].w - hawse_r - level.y;
         let wobble = 0.15 * hawse_r * (plate_noise(vec2<f32>(p.y * 3.0, 5.0)) - 0.5);
         rust = max(rust, HAWSE_RUST * min(age + 0.2, 1.0) * livery_streak(p.x - mat_ext[5].w + wobble, below, HAWSE_RUST_WIDE * hawse_r, run, fw.x));
     }
     let scup = mat_ext[7];
-    if (scup.w > 0.0 && p.y < scup.x && p.x > scup.y - scup.w && p.x < scup.z + scup.w) {
+    if (scup.w > 0.0 && level.y < scup.x && p.x > scup.y - scup.w && p.x < scup.z + scup.w) {
         let i = floor((p.x - scup.y) / scup.w);
         let r1 = plate_rand(vec2<i32>(i32(i), 911));
         let mid = scup.y + (i + 0.3 + 0.4 * r1) * scup.w;
         let run = SCUPPER_RUN * age * (0.3 + 0.7 * plate_rand(vec2<i32>(i32(i), 912)));
-        rust = max(rust, SCUPPER_RUST * min(age, 1.0) * livery_streak(p.x - mid, scup.x - p.y, SCUPPER_WIDE, run, fw.x));
+        rust = max(rust, SCUPPER_RUST * min(age, 1.0) * livery_streak(p.x - mid, scup.x - level.y, SCUPPER_WIDE, run, fw.x));
     }
 
     let r = mat_ext[2].w;

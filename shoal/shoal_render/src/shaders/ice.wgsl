@@ -109,13 +109,13 @@ fn other_leans(o: OtherSide, nxy: vec2<f32>, t: vec3<f32>, b: vec3<f32>) -> vec2
 }
 
 // `other`: the share of its other side's picture, 0 where it has none.
-fn detail_at(uv: vec2<f32>, world: vec3<f32>, normal: vec3<f32>, carrier: f32, other: f32) -> Plated {
+fn detail_at(uv: vec2<f32>, high: f32, world: vec3<f32>, normal: vec3<f32>, carrier: f32, other: f32) -> Plated {
     // Derivatives before any branch.
     let fw = fwidth(uv);
     if (is_ice()) {
         return ice_at(uv, fw, world, normal, carrier, other);
     }
-    return plating_at(uv, normal, carrier);
+    return plating_at(uv, high, normal, carrier);
 }
 
 // Metres past the nearest surface toward the sun.
