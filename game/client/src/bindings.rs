@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 use shell::keys::{KeyWords, ACTIONS};
-use shell::language::{small, Language};
+use shell::language::Language;
 use shoal_app::{KeyCode, MouseButton};
 use sim::input_frame::InputFrame;
 
@@ -355,7 +355,7 @@ impl KeyBindings {
                     (Some(key), Some(mouse)) => format!(
                         "{} / {}",
                         word_of(*key, lang),
-                        small(&word_of(*mouse, lang))
+                        lang.small_noun(&word_of(*mouse, lang))
                     ),
                     _ => word.clone(),
                 };

@@ -210,7 +210,7 @@ msgstr "Rouler avec le pont"
 msgid "View kick"
 msgstr "Secousses de la vue"
 
-msgid "Reset to defaults"
+msgid "Reset keys"
 msgstr "Rétablir les touches par défaut"
 
 msgid "Window mode"
@@ -270,8 +270,7 @@ msgstr "Appuyez sur un bouton…"
 msgid "Gamepad"
 msgstr "Manette"
 
-msgctxt "pad"
-msgid "Reset to defaults"
+msgid "Reset buttons"
 msgstr "Rétablir les boutons par défaut"
 
 msgid "Replay's key"

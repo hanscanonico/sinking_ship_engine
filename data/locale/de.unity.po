@@ -36,8 +36,7 @@ msgstr "Im Hintergrund stumm"
 msgid "Stick sensitivity"
 msgstr "Stick-Empfindlichkeit"
 
-msgctxt "settings"
-msgid "Reset to defaults"
+msgid "Reset all settings"
 msgstr "Einstellungen zurücksetzen"
 
 # Replays: a month as a replay's row shortens it

@@ -120,25 +120,66 @@ fn a_table_is_a_line_a_row_without_its_header() {
     );
 }
 
+fn asset(name: &str) -> String {
+    let assets = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    std::fs::read_to_string(assets.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
+}
+
 #[test]
-fn the_register_reads_as_credits() {
-    let register = std::fs::read_to_string(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/SOURCES.md"),
-    )
-    .expect("the asset register");
-    let lines = credits::lines(&Language::english(), &register);
+fn the_credits_are_for_players() {
+    let lines = credits::lines(&Language::english(), &asset("CREDITS.md"));
     assert_eq!(lines[0], (Kind::Heading, credits::NAME.to_string()));
-    assert!(
-        lines
-            .iter()
-            .filter(|(kind, _)| *kind == Kind::Heading)
-            .count()
-            > 2
-    );
-    assert!(lines.iter().any(|(kind, _)| *kind == Kind::Row));
-    assert!(lines
-        .iter()
-        .all(|(_, text)| !text.contains("](") && !text.contains("---")));
+    let headings = lines.iter().filter(|(kind, _)| *kind == Kind::Heading);
+    assert!(headings.count() > 5);
+    for note in [
+        "ADR",
+        "sinking_ship",
+        "assets/",
+        "tools/",
+        ".py",
+        ".md",
+        "`",
+        "](",
+    ] {
+        let found = lines.iter().find(|(_, text)| text.contains(note));
+        assert_eq!(found, None, "a developer's note: {note}");
+    }
+}
+
+/// A source added to the registers is added to the credits.
+#[test]
+fn the_credits_name_everyone_the_registers_do() {
+    let credited = asset("CREDITS.md");
+    let mut authors: Vec<String> = Vec::new();
+    for row in asset("SOURCES.md").lines() {
+        let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+        if row.contains("polyhaven.com/a/") && !cells[3].starts_with('(') {
+            authors.extend(cells[3].split(", ").map(str::to_string));
+        }
+    }
+    let sounds = asset("audio/SOURCES.md");
+    let by = |after: &str| {
+        after
+            .split([';', '|', '\n'])
+            .next()
+            .unwrap()
+            .trim()
+            .to_string()
+    };
+    for recording in sounds.split("](https://freesound.org/s/").skip(1) {
+        let (_, after) = recording.split_once(") by ").expect("its author");
+        authors.push(by(after));
+    }
+    for page in sounds.split("](https://freesound.org/people/").skip(1) {
+        authors.push(page.split('/').next().unwrap().to_string());
+    }
+    assert!(authors.len() > 200, "{} sources read", authors.len());
+    for author in &authors {
+        assert!(
+            credited.contains(author.as_str()),
+            "{author} is not credited"
+        );
+    }
 }
 
 // ---- The main menu ----

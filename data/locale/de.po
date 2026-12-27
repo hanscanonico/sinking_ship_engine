@@ -210,7 +210,7 @@ msgstr "Mit dem Deck rollen"
 msgid "View kick"
 msgstr "Kamerawackeln"
 
-msgid "Reset to defaults"
+msgid "Reset keys"
 msgstr "Tasten zurücksetzen"
 
 msgid "Window mode"
@@ -270,9 +270,8 @@ msgstr "Taste drücken…"
 msgid "Gamepad"
 msgstr "Gamepad"
 
-msgctxt "pad"
-msgid "Reset to defaults"
-msgstr "Tasten zurücksetzen"
+msgid "Reset buttons"
+msgstr "Gamepad-Tasten zurücksetzen"
 
 msgid "Replay's key"
 msgstr "Replay-Taste"

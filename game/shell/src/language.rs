@@ -272,6 +272,15 @@ impl Language {
         self.t_in(name, KEY_CONTEXT)
     }
 
+    /// [`small`], but German keeps a noun's capital: "F / Linksklick".
+    pub fn small_noun(&self, noun: &str) -> String {
+        if self.code() == "de" {
+            noun.to_string()
+        } else {
+            small(noun)
+        }
+    }
+
     /// For "grab the %s": the catalogue's own, else the noun, English supplying "the".
     pub fn with_article(&self, noun: &str) -> String {
         self.t_in(noun, WITH_ARTICLE_CONTEXT)

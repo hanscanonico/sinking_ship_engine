@@ -1,6 +1,6 @@
 # 0165 — Tips taught in a new player's own matches
 
-Status: accepted (2026-12-17)
+Status: accepted (2026-12-17), revised by 0562 (when a tip goes)
 
 Summary: Tips taught in a new player's own matches: one at a time until done (walk, jump, shove, held shove, brace, grab), swimming and climbing as they are needed; what is learned kept in the settings, a toggle in Controls; read from the snapshots (`shell::lessons`), the sim unchanged
 

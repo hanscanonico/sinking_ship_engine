@@ -2,7 +2,7 @@
 
 use indexmap::IndexMap;
 
-use crate::language::{small, Language};
+use crate::language::Language;
 
 /// In the Godot game's project's order.
 pub const ACTIONS: [&str; 14] = [
@@ -56,8 +56,8 @@ impl KeyWords {
     /// KeyBindings.Defaults.
     pub fn keyboard(lang: &Language) -> KeyWords {
         let key = |name: &str| lang.key(name);
-        let left = small(&lang.t("Left click"));
-        let right = small(&lang.t("Right click"));
+        let left = lang.small_noun(&lang.t("Left click"));
+        let right = lang.small_noun(&lang.t("Right click"));
         let mut words = KeyWords::new(false);
         for (action, word) in [
             ("move_up", "W".to_string()),
