@@ -33,3 +33,6 @@ compare before and after a change to them:
 ```sh
 cargo run --profile play -p last_one_dry --example portraits -- OUT_DIR [only=close_day,hands] [seats=0,1]
 ```
+
+With `clips=Stagger@0.3,Walk@0.5` it takes those moves at those seconds instead, from each of `turns=0.4,2.8`
+(radians), the camera at `body=1.25,0.4` (metres up, metres high), `thrown=10,25` bending back and head (degrees).

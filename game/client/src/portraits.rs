@@ -1,6 +1,9 @@
 //! People sat for their portraits, with no ship and no match: `examples/portraits.rs`.
 
+use crate::extras::{Acted, Gone, Playing};
 use crate::people::{People, Stand};
+use drawing::figure_look::FigureLook;
+use drawing::figure_sway::Bend;
 use glam::{Mat4, Quat, Vec3};
 use shoal_render::{Renderer, Wet};
 use sim::brawl_rules::BrawlRules;
@@ -12,12 +15,16 @@ pub const APART: f32 = 0.8;
 
 pub struct Portraits {
     people: People,
+    seats: usize,
+    hired: bool,
 }
 
 impl Portraits {
     pub fn new(r: &mut Renderer, seats: usize) -> Portraits {
         Portraits {
             people: People::new(r, seats, BrawlRules::default()),
+            seats,
+            hired: false,
         }
     }
 
@@ -45,5 +52,48 @@ impl Portraits {
             })
             .collect();
         self.people.show_standing(r, &stands, wet);
+    }
+
+    /// As `sit`, caught so far into a clip, back and head thrown back by so many degrees more.
+    pub fn act(
+        &mut self,
+        r: &mut Renderer,
+        seats: &[usize],
+        turn: f32,
+        (clip, seconds): (&str, f32),
+        [back, head]: [f32; 2],
+    ) {
+        if !self.hired {
+            let looks = (0..self.seats as i32).map(FigureLook::new).collect();
+            self.people.hire(r, looks);
+            self.hired = true;
+        }
+        let thrown = |degrees: f32| Quat::from_rotation_x(-degrees.to_radians());
+        let middle = (seats.len() as f32 - 1.0) * 0.5;
+        let acted = seats.iter().enumerate().map(|(at, &who)| Acted {
+            who,
+            feet: Vec3::X * (at as f32 - middle) * APART,
+            up: Vec3::Y,
+            ahead: Quat::from_rotation_y(turn) * Vec3::Z,
+            plays: vec![Playing {
+                clip: clip.to_owned(),
+                gone: Gone::Seconds(seconds),
+                share: 1.0,
+            }],
+            stirs: Bend {
+                spine: thrown(back),
+                head: thrown(head),
+                ..Bend::default()
+            },
+            reaches: Default::default(),
+            regards: Vec::new(),
+            face: Vec::new(),
+            wet: 0.0,
+            her: None,
+            inside: Some(false),
+            nearest: 0.0,
+        });
+        let acted: Vec<Acted> = acted.collect();
+        self.people.show_acted(r, &acted);
     }
 }

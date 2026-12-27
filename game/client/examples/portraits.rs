@@ -1,6 +1,7 @@
 //! The people close up, sixteen seats' looks, for judging skin, hair, eyes and cloth.
 //! ```sh
 //! cargo run --release -p last_one_dry --example portraits -- [out_dir] [only=faces_day,hands] [seats=0,1]
+//! cargo run --release -p last_one_dry --example portraits -- [out_dir] clips=Stagger@0.4,Walk@0.3 [thrown=BACK,HEAD] [turns=0.4,2.8] [body=HEIGHT,HIGH]
 //! ```
 
 use glam::{Mat4, Vec3, Vec4};
@@ -114,6 +115,38 @@ fn main() {
             wet: false,
         },
     ];
+    let numbers = |key: &str, or: &[f32]| -> Vec<f32> {
+        let told: Vec<f32> = list(key).iter().filter_map(|n| n.parse().ok()).collect();
+        if told.is_empty() {
+            or.to_vec()
+        } else {
+            told
+        }
+    };
+    let clips = list("clips=");
+    let thrown = numbers("thrown=", &[0.0, 0.0]);
+    let body = numbers("body=", &[0.88, 2.0]);
+    for told in &clips {
+        let (clip, at) = told.split_once('@').unwrap_or((told, "0"));
+        let seconds: f32 = at.parse().expect("CLIP@SECONDS");
+        for (which, turn) in numbers("turns=", &[0.4, 1.6, 2.8]).into_iter().enumerate() {
+            for (row, seated) in seats.chunks(4).enumerate() {
+                let bend = [thrown[0], thrown[1]];
+                people.act(&mut r, seated, turn, (clip, seconds), bend);
+                let at = Vec3::Y * body[0];
+                let mut camera = Camera::look_at(at + Vec3::new(0.0, 0.3, 6.0), at);
+                camera.fov_y = 2.0 * (body[1] * 0.5 / 6.0).atan();
+                let (w, h, px, _) = r.capture(&floor, &camera, &day());
+                let path = format!("{out}/{clip}_{seconds}_{which}_{row}.png");
+                image::save_buffer(&path, &px, w, h, image::ExtendedColorType::Rgba8)
+                    .expect("save png");
+                println!("wrote {path}");
+            }
+        }
+    }
+    if !clips.is_empty() {
+        return;
+    }
     for shot in shots {
         if !only.is_empty() && !only.iter().any(|o| o == shot.name) {
             continue;
