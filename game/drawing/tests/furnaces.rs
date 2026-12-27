@@ -3,6 +3,8 @@
 use crate::common;
 use crate::sinking_common;
 
+use drawing::door_fittings;
+use drawing::fittings::{EveryPart, Fittings};
 use drawing::furnace_fires::{self, FurnaceFires};
 use drawing::furnaces;
 use drawing::fx_cue::{FxCue, Kind, What};
@@ -24,9 +26,11 @@ fn every_engine_and_boiler_room_has_a_gauge_board_and_buckets_on_a_wall_clear_of
     let mut dressed = 0;
     for ship in common::FLEET {
         let layout = common::ship(ship);
+        let fittings = Fittings::new(&EveryPart, &layout, ship_drawing::indoors(&layout));
+        let leaves = door_fittings::lay(&fittings).map_or_else(Vec::new, |laid| laid.leaves);
         let indoors = ship_drawing::indoors(&layout);
         let indoors = indoors.as_deref().map(|f| f as &dyn Fn(glam::Vec3) -> bool);
-        let placed = machinery_fittings::placements(&layout, indoors);
+        let placed = machinery_fittings::placements(&layout, indoors, &leaves);
         let mut walls = RoomWalls::new(layout.clone());
         let panes = wall_dresser::glass(&layout, &mut walls, indoors);
         for space in machinery::of(&layout, indoors) {
@@ -76,7 +80,7 @@ fn every_engine_and_boiler_room_has_a_gauge_board_and_buckets_on_a_wall_clear_of
 fn every_boiler_front_has_its_fire_before_it() {
     for ship in ["steamer", "titanic"] {
         let layout = common::load_ship(ship);
-        let fronts = machinery_fittings::placements(&layout, None)
+        let fronts = machinery_fittings::placements(&layout, None, &[])
             .iter()
             .filter(|placed| machinery_fittings::is_front(placed.part))
             .count();

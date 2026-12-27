@@ -729,8 +729,7 @@ pub fn dress(fittings: &mut Fittings) {
     let leaves: Vec<(Rect2, f64)> = fittings
         .leaves()
         .iter()
-        .copied()
-        .zip(fittings.leaves_at().iter().copied())
+        .map(|leaf| (leaf.lies, leaf.sill))
         .collect();
     for (index, wall) in layout.blockers.iter().enumerate() {
         if !dressed(layout, wall) {

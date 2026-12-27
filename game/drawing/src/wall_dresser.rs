@@ -1,6 +1,7 @@
 //! What the families that dress her rooms' walls share.
 
 use crate::axes;
+use crate::door_leaf::{self, Leaf};
 use crate::fittings::{stand_scaled, way};
 use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OUTWARD};
 use crate::survey::Survey;
@@ -204,8 +205,7 @@ pub(crate) struct WallDresser<'s> {
     pub placed: Vec<Placed>,
     pub layout: Arc<ShipLayout>,
     pub indoors: Option<&'s dyn Fn(GVec3) -> bool>,
-    pub leaves: Option<&'s [Rect2]>,
-    pub leaves_at: Option<&'s [f64]>,
+    pub leaves: Option<&'s [Leaf]>,
     pub walls: RoomWalls,
     pub survey: &'s Survey,
     /// By the room they look into (`find_glass`).
@@ -213,19 +213,16 @@ pub(crate) struct WallDresser<'s> {
 }
 
 impl<'s> WallDresser<'s> {
-    /// A door's leaves lie open over `leaves`, at their sills `leaves_at`.
     pub fn new(
         survey: &'s Survey,
         indoors: Option<&'s dyn Fn(GVec3) -> bool>,
-        leaves: Option<&'s [Rect2]>,
-        leaves_at: Option<&'s [f64]>,
+        leaves: Option<&'s [Leaf]>,
     ) -> Self {
         WallDresser {
             placed: Vec::new(),
             layout: Arc::clone(survey.layout()),
             indoors,
             leaves,
-            leaves_at,
             walls: survey.walls(),
             survey,
             glass: BTreeMap::new(),
@@ -267,14 +264,17 @@ impl<'s> WallDresser<'s> {
         });
     }
 
-    pub(crate) fn leaf_over(&self, strip: Rect2, floor: f64) -> bool {
-        let (Some(leaves), Some(leaves_at)) = (self.leaves, self.leaves_at) else {
-            return false;
-        };
-        leaves
-            .iter()
-            .zip(leaves_at)
-            .any(|(leaf, &at)| (at - floor).abs() < 0.3 && leaf.grow(0.05).intersects(strip, false))
+    /// Whether a door's leaf lies open over an area of a floor, or swings through it.
+    pub(crate) fn swept(&self, area: Rect2, floor: f64) -> bool {
+        let mut leaves = self.leaves.unwrap_or_default().iter();
+        leaves.any(|leaf| leaf.sweeps(area, floor))
+    }
+
+    /// The stretches along a wall no leaf lies over or swings through, `deep` out of its face.
+    pub(crate) fn unswept(&self, wall: &Wall, from: f64, to: f64, deep: f64) -> Vec<(f64, f64)> {
+        let leaves = self.leaves.unwrap_or_default();
+        let strip = wall.rect(from, to, 0.0, deep);
+        door_leaf::unswept(leaves, (from, to), strip, wall.floor, wall.along_x())
     }
 
     /// Whether the wall is her side: outdoors beyond it at a body's middle.
@@ -341,7 +341,7 @@ impl<'s> WallDresser<'s> {
         {
             return false;
         }
-        !self.leaf_over(strip, wall.floor)
+        !self.swept(strip, wall.floor)
     }
 
     pub(crate) fn wall_part(
@@ -392,6 +392,9 @@ impl<'s> WallDresser<'s> {
         let under = wall
             .rect(along - BUCKETS_HALF, along + BUCKETS_HALF, 0.0, 0.3)
             .grow(BODY_REACH);
+        if self.swept(under.grow(-BODY_REACH), wall.floor) {
+            return false;
+        }
         let layout = Arc::clone(&self.layout);
         for index in self.walls.near(under) {
             let blocker = &layout.blockers[index];

@@ -1,6 +1,7 @@
 //! The walls of the rooms no other family dresses (`room_dressing`); flat or high, so drawn only.
 
 use crate::cabin_fittings::{COAT, PICTURE};
+use crate::door_leaf::Leaf;
 use crate::fittings::{Fittings, Kit};
 use crate::furniture_kind::FurnitureKind;
 use crate::public_fittings::{MIRROR, NOTICES};
@@ -10,7 +11,6 @@ use crate::room_walls::Wall;
 use crate::survey::Survey;
 use crate::wall_dresser::{Pane, WallDresser, WallPart};
 use glam::Vec3 as GVec3;
-use sim::rect2::Rect2;
 use sim::ship_room::ShipRoom;
 use std::sync::Arc;
 
@@ -79,12 +79,7 @@ pub fn dress(fittings: &mut Fittings) {
         let sorting = indoors
             .as_ref()
             .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
-        placements(
-            fittings.survey(),
-            sorting,
-            Some(fittings.leaves()),
-            Some(fittings.leaves_at()),
-        )
+        placements(fittings.survey(), sorting, Some(fittings.leaves()))
     };
     for placed in placed {
         let room = &layout.rooms[placed.room];
@@ -104,11 +99,10 @@ pub fn dress(fittings: &mut Fittings) {
 pub fn placements(
     survey: &Survey,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
-    leaves: Option<&[Rect2]>,
-    leaves_at: Option<&[f64]>,
+    leaves: Option<&[Leaf]>,
 ) -> Vec<Placed> {
     let mut rooms = PlainRooms {
-        work: WallDresser::new(survey, indoors, leaves, leaves_at),
+        work: WallDresser::new(survey, indoors, leaves),
         taken: Vec::new(),
     };
     rooms.dress();

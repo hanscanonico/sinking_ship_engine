@@ -1,6 +1,7 @@
 //! Sleeping rooms' walls dressed, in tools/models/cabins.py's models. Drawn only.
 
 use crate::axes;
+use crate::door_leaf::Leaf;
 use crate::fittings::{Fittings, Kit};
 use crate::furnishing;
 use crate::furniture_fittings::{BERTH, BERTH_BOX};
@@ -25,7 +26,7 @@ pub use crate::wall_dresser::Placed;
 
 pub const WASHSTAND: &str = "washstand";
 pub const LOCKER: &str = "locker";
-pub(crate) const CURTAINS: &str = "curtains";
+pub const CURTAINS: &str = "curtains";
 pub const COAT: &str = "greatcoat";
 pub const RACK: &str = "luggage_rack";
 pub const PICTURE: &str = "picture";
@@ -45,6 +46,7 @@ pub const LOCKER_HALF: f64 = 0.32;
 pub const COAT_HALF: f64 = 0.27;
 pub const RACK_HALF: f64 = 0.55;
 pub const RACK_TOP: f64 = 2.27;
+const RACK_OUT: f64 = 0.28;
 pub const PICTURE_HALF: f64 = 0.15;
 pub(crate) const PICTURE_HEIGHT: f64 = 1.45;
 
@@ -92,7 +94,14 @@ const FOLDED_FLAT: Flat = Flat {
 pub(crate) const CURTAIN_INNER: f64 = 0.2;
 pub(crate) const CURTAIN_ROD: f64 = 0.3;
 pub const CURTAIN_HEM: f64 = 0.3;
+pub const CURTAIN_HALF: f64 = 0.413;
 pub(crate) const FRAME_CLEAR: f64 = 0.1;
+
+/// Where the wall is short, curtains may cover a window's frame down to this off its glass.
+const FRAME_COVERED: f64 = 0.02;
+
+/// A door's trim on the wall beside its doorway.
+const DOOR_TRIM: f64 = 0.08;
 
 /// An upper berth's foot over its floor (CabinDressing); a berth's box is room_furniture's.
 pub(crate) const UPPER_BOTTOM: f64 = 1.72;
@@ -151,12 +160,7 @@ pub fn dress(fittings: &mut Fittings) {
         let sorting = indoors
             .as_ref()
             .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
-        placements(
-            fittings.survey(),
-            sorting,
-            Some(fittings.leaves()),
-            Some(fittings.leaves_at()),
-        )
+        placements(fittings.survey(), sorting, Some(fittings.leaves()))
     };
     for placed in placed {
         let room = &layout.rooms[placed.room];
@@ -217,15 +221,13 @@ pub fn berths(walls: &mut RoomWalls, room: &ShipRoom, over: f64) -> Vec<usize> {
         .collect()
 }
 
-/// `leaves`: where doors' leaves lie open, at the sills in `leaves_at`.
 pub fn placements(
     survey: &Survey,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
-    leaves: Option<&[Rect2]>,
-    leaves_at: Option<&[f64]>,
+    leaves: Option<&[Leaf]>,
 ) -> Vec<Placed> {
     let mut cabins = Cabins {
-        work: WallDresser::new(survey, indoors, leaves, leaves_at),
+        work: WallDresser::new(survey, indoors, leaves),
     };
     cabins.dress();
     cabins.work.placed
@@ -267,6 +269,15 @@ fn fit(wall: &Wall, from: f64, to: f64, before: f64, after: f64, at: i32) -> f64
     } else {
         (from + to) * 0.5 + (low - high) * 0.5
     }
+}
+
+/// A berth's place along a wall, and where it hangs there: moved off a door's way, or not at all.
+#[derive(Clone, Copy)]
+struct Spot {
+    wall: Wall,
+    from: f64,
+    long: f64,
+    hung: Option<f64>,
 }
 
 struct Cabins<'s> {
@@ -363,14 +374,26 @@ impl Cabins<'_> {
             if kinds[cells[0]] != RoomKind::Cabin || self.berthed(&cells) {
                 continue;
             }
-            let mut left = berths_named(&layout.rooms[cells[0]]).max(1) as usize;
-            'pieces: for &cell in &cells {
-                for (wall, from, long) in self.spots(cell) {
-                    if left == 0 {
-                        break 'pieces;
+            let wanted = berths_named(&layout.rooms[cells[0]]).max(1) as usize;
+            let mut left = wanted;
+            // Where every place is some door's swing, better one there than a cabin with no berth.
+            for behind in [false, true] {
+                for &cell in &cells {
+                    let spots = match behind {
+                        false => self.spots(cell),
+                        true if left == wanted => self.snugly(cell, true),
+                        true => break,
+                    };
+                    let hung = spots.into_iter().filter(|spot| spot.hung.is_some());
+                    for spot in hung.take(left) {
+                        self.slung_berth(
+                            &spot.wall,
+                            spot.hung.unwrap_or(spot.from),
+                            1.0,
+                            spot.long,
+                        );
+                        left -= 1;
                     }
-                    self.slung_berth(&wall, from, 1.0, long);
-                    left -= 1;
                 }
             }
         }
@@ -635,8 +658,16 @@ impl Cabins<'_> {
 
     /// LinerBerths.build.
     fn block(&mut self, room: usize, glass: &[Pane]) {
-        for (number, (wall, from, long)) in self.spots(room).into_iter().enumerate() {
-            self.slung_berth(&wall, from, 1.0, long);
+        for (number, spot) in self.spots(room).into_iter().enumerate() {
+            let Spot {
+                wall,
+                from,
+                long,
+                hung,
+            } = spot;
+            if let Some(from) = hung {
+                self.slung_berth(&wall, from, 1.0, long);
+            }
             let middle = from + long * 0.5;
             if number % FITTED == 0 && !by_glass(&wall, from, glass) {
                 self.flat(WASHSTAND_FLAT, &wall, middle - 0.45, 0.0);
@@ -647,10 +678,9 @@ impl Cabins<'_> {
     }
 
     /// LinerBerths.spots: none over a stair, over furniture or too near the deckhead.
-    fn spots(&mut self, room: usize) -> Vec<(Wall, f64, f64)> {
-        let mut found = Vec::new();
+    fn spots(&mut self, room: usize) -> Vec<Spot> {
+        let mut found: Vec<Spot> = Vec::new();
         let area = self.layout.rooms[room].area;
-        let floor = self.layout.rooms[room].floor_height;
         for wall in self.walls.of(room) {
             let low = if wall.along_x() {
                 area.position.x
@@ -679,34 +709,80 @@ impl Cabins<'_> {
             }
             let count = ((to - from - SHORTEST) / PITCH).floor() as i32 + 1;
             let start = from + (to - from - (count - 1) as f64 * PITCH - BERTH_LENGTH) * 0.5;
+            let first = found.len();
             for index in 0..count {
-                let a = start + index as f64 * PITCH;
-                let lies = wall.rect(a, a + BERTH_LENGTH, 0.0, BERTH_WIDTH);
-                if self.walls.over_a_ramp(lies, floor - 0.5, floor + 2.4)
-                    || self.over_furniture(lies, floor)
-                    || self.slung_at(&wall, a + BERTH_LENGTH * 0.5).is_none()
-                {
-                    continue;
+                let from = start + index as f64 * PITCH;
+                if self.slings(&wall, from, BERTH_LENGTH) {
+                    found.push(Spot {
+                        wall,
+                        from,
+                        long: BERTH_LENGTH,
+                        hung: Some(from),
+                    });
                 }
-                found.push((wall, a, BERTH_LENGTH));
             }
+            self.out_of_the_way(&mut found[first..], (from, to));
         }
-        if found.is_empty() {
-            let cuts = ((BERTH_LENGTH - SHORT_BERTH) / SNUG_STEP).round() as usize;
-            for cut in 0..=cuts {
-                found = self.snug_spots(room, BERTH_LENGTH - cut as f64 * SNUG_STEP);
-                if !found.is_empty() {
-                    break;
-                }
+        if found.iter().all(|spot| spot.hung.is_none()) {
+            let snug = self.snugly(room, false);
+            if found.is_empty() || !snug.is_empty() {
+                return snug;
             }
         }
         found
     }
 
+    /// Whether a berth has a place over heads there, whatever doors do.
+    fn slings(&mut self, wall: &Wall, from: f64, long: f64) -> bool {
+        let lies = wall.rect(from, from + long, 0.0, BERTH_WIDTH);
+        !self
+            .walls
+            .over_a_ramp(lies, wall.floor - 0.5, wall.floor + 2.4)
+            && !self.over_furniture(lies, wall.floor)
+            && self.slung_at(wall, from + long * 0.5).is_some()
+    }
+
+    /// One wall's berths moved along it, within `ends`, off where a door lies or swings.
+    fn out_of_the_way(&mut self, spots: &mut [Spot], ends: (f64, f64)) {
+        for at in 0..spots.len() {
+            let Spot {
+                wall, from, long, ..
+            } = spots[at];
+            let lies = wall.rect(from, from + long, 0.0, BERTH_WIDTH);
+            if !self.swept(lies, wall.floor) {
+                continue;
+            }
+            let free = self.unswept(&wall, ends.0, ends.1, BERTH_WIDTH);
+            let mut places: Vec<f64> = free
+                .into_iter()
+                .filter(|(a, b)| b - a >= long)
+                .map(|(a, b)| from.clamp(a, b - long))
+                .filter(|a| {
+                    let others = spots.iter().enumerate().filter(|&(other, _)| other != at);
+                    others
+                        .filter_map(|(_, other)| other.hung)
+                        .all(|other| (other - a).abs() >= long + SNUG)
+                })
+                .collect();
+            places.sort_by(|a, b| (a - from).abs().total_cmp(&(b - from).abs()));
+            spots[at].hung = places.into_iter().find(|&a| self.slings(&wall, a, long));
+        }
+    }
+
+    /// As long as fits a room too small for whole berths; `behind`: where a door may swing at them.
+    fn snugly(&mut self, room: usize, behind: bool) -> Vec<Spot> {
+        let cuts = ((BERTH_LENGTH - SHORT_BERTH) / SNUG_STEP).round() as usize;
+        (0..=cuts)
+            .map(|cut| self.snug_spots(room, BERTH_LENGTH - cut as f64 * SNUG_STEP, behind))
+            .find(|found| !found.is_empty())
+            .unwrap_or_default()
+    }
+
     /// A room too small to keep LinerBerths' corners clear: berths from its corners, none crossing.
-    fn snug_spots(&mut self, room: usize, long: f64) -> Vec<(Wall, f64, f64)> {
+    fn snug_spots(&mut self, room: usize, long: f64, behind: bool) -> Vec<Spot> {
         let area = self.layout.rooms[room].area;
         let floor = self.layout.rooms[room].floor_height;
+        let leaves = self.leaves.unwrap_or_default();
         let mut walls = self.walls.of(room);
         walls.sort_by(|a, b| {
             b.length()
@@ -733,18 +809,25 @@ impl Cabins<'_> {
             let to = wall.to - clear_of(wall.to, high);
             for a in [from, to - long] {
                 let lies = wall.rect(a, a + long, 0.0, BERTH_WIDTH);
+                let barred = |leaf: &Leaf| match behind {
+                    true => leaf.over(lies, floor),
+                    false => leaf.sweeps(lies, floor),
+                };
                 if a < from - SLIVER
                     || a + long > to + SLIVER
                     || lain.iter().any(|other| other.intersects(lies, false))
-                    || self.walls.over_a_ramp(lies, floor - 0.5, floor + 2.4)
-                    || self.over_furniture(lies, floor)
-                    || self.leaf_over(lies, floor)
-                    || self.slung_at(&wall, a + long * 0.5).is_none()
+                    || leaves.iter().any(barred)
+                    || !self.slings(&wall, a, long)
                 {
                     continue;
                 }
                 lain.push(lies.grow(SNUG));
-                found.push((wall, a, long));
+                found.push(Spot {
+                    wall,
+                    from: a,
+                    long,
+                    hung: Some(a),
+                });
                 break;
             }
         }
@@ -883,7 +966,11 @@ impl Cabins<'_> {
         if self.berth_head(&layout.rooms[wall.room], at) < wall.floor + RACK_TOP {
             return false;
         }
-        if along - RACK_HALF < wall.from || along + RACK_HALF > wall.to {
+        let (from, to) = (along - RACK_HALF, along + RACK_HALF);
+        if from < wall.from
+            || to > wall.to
+            || self.swept(wall.rect(from, to, 0.0, RACK_OUT), wall.floor)
+        {
             return false;
         }
         self.put(
@@ -905,16 +992,19 @@ impl Cabins<'_> {
             if pane.porthole {
                 continue;
             }
+            let Some(clear) = self.curtain_clear(pane) else {
+                continue;
+            };
             let normal = pane.normal();
             let right = Vec2::new(normal.y, -normal.x);
             let scale = GVec3::new(
-                ((pane.wide * 0.5 + FRAME_CLEAR) / CURTAIN_INNER) as f32,
+                ((pane.wide * 0.5 + clear) / CURTAIN_INNER) as f32,
                 1.0,
                 ((pane.high * 0.5 + FRAME_CLEAR + 0.02) / CURTAIN_ROD) as f32,
             );
             let under = CURTAIN_HEM * scale.z as f64;
             let floor = self.layout.rooms[pane.room].floor_height;
-            if pane.centre.y - under < floor + 0.05 || self.behind(floor, pane.centre, pane.wide) {
+            if pane.centre.y - under < floor + 0.05 {
                 continue;
             }
             self.put(
@@ -928,6 +1018,21 @@ impl Cabins<'_> {
                 None,
             );
         }
+    }
+
+    /// How far past its glass a window's curtains hang drawn, their rod on its own stretch of wall.
+    fn curtain_clear(&mut self, pane: &Pane) -> Option<f64> {
+        let runs = self.walls.of(pane.room);
+        let on = |wall: &&Wall| wall.side == pane.side && wall.from < pane.along;
+        let wall = runs.iter().filter(on).find(|wall| pane.along < wall.to)?;
+        let ends = (wall.from + DOOR_TRIM, wall.to - DOOR_TRIM);
+        let free = self.unswept(wall, ends.0, ends.1, FITTING_OUT);
+        let (from, to) = free
+            .into_iter()
+            .find(|&(from, to)| from < pane.along && pane.along < to)?;
+        let room = (pane.along - from).min(to - pane.along);
+        let clear = (room * CURTAIN_INNER / CURTAIN_HALF - pane.wide * 0.5).min(FRAME_CLEAR);
+        (clear >= FRAME_COVERED).then_some(clear)
     }
 
     /// Set down only where nothing stands before it.
@@ -967,14 +1072,7 @@ impl Cabins<'_> {
         {
             return false;
         }
-        !self.leaf_over(strip, wall.floor)
-    }
-
-    /// Whether a door's leaf lies open over the pane's place.
-    fn behind(&self, floor: f64, centre: Vec3, wide: f64) -> bool {
-        let spot = Rect2::new(Vec2::new(centre.x, centre.z), Vec2::ZERO)
-            .grow(wide * 0.5 + FRAME_CLEAR + 0.2);
-        self.leaf_over(spot, floor)
+        !self.swept(strip, wall.floor)
     }
 
     /// Clear stretches up to a head, longest first (CabinDressing._open_stretch, _clear_stretch).
@@ -1017,18 +1115,8 @@ impl Cabins<'_> {
                 cuts.push((pane.along - clear, pane.along + clear));
             }
         }
-        if let (Some(leaves), Some(leaves_at)) = (self.leaves, self.leaves_at) {
-            for (leaf, &at) in leaves.iter().zip(leaves_at) {
-                let leaf = leaf.grow(0.05);
-                if (at - floor).abs() < 0.3 && leaf.intersects(strip, false) {
-                    cuts.push(if wall.along_x() {
-                        (leaf.position.x, leaf.end().x)
-                    } else {
-                        (leaf.position.y, leaf.end().y)
-                    });
-                }
-            }
-        }
+        let leaves = self.leaves.unwrap_or_default().iter();
+        cuts.extend(leaves.filter_map(|leaf| leaf.along(strip, floor, wall.along_x())));
         // C#'s List.Sort is unstable; cuts of the same start give the same stretches either way.
         cuts.sort_by(|x, y| x.0.total_cmp(&y.0));
         let mut open = Vec::new();

@@ -15,9 +15,21 @@ use glam::{Mat4, Vec3};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy)]
-struct Bounds {
-    lo: Vec3,
-    hi: Vec3,
+pub(crate) struct Bounds {
+    pub(crate) lo: Vec3,
+    pub(crate) hi: Vec3,
+}
+
+/// Every part of every model file, by name.
+pub(crate) fn every_part() -> HashMap<String, Bounds> {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/models");
+    let files = std::fs::read_dir(folder).expect("her models");
+    let paths = files.map(|file| file.expect("a model file").path());
+    paths
+        .filter(|path| path.extension().is_some_and(|kind| kind == "glb"))
+        .filter_map(|path| Some(path.file_stem()?.to_str()?.to_owned()))
+        .flat_map(|file| parts(&file))
+        .collect()
 }
 
 /// glTF: x across, y up, z out of its wall.
@@ -139,6 +151,7 @@ fn rows() -> Vec<Row> {
         ),
         row!(cabin::PICTURE_HALF, "cabins", "picture", Half, Equal),
         row!(cabin::CURTAIN_HEM, "cabins", "curtains", Drop, Equal),
+        row!(cabin::CURTAIN_HALF, "cabins", "curtains", Half, Covers),
         row!(cabin::POST_SIDE, "cabins", "berth_post", Long, Equal),
         // tools/models/public.py
         row!(

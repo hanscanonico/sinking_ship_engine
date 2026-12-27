@@ -1,6 +1,7 @@
 //! Baths, squash court, service rooms and wheelhouse dressed (tools/models/service.py).
 
 use crate::axes;
+use crate::door_leaf::Leaf;
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
 use crate::public_fittings::{self as public, Lamps};
 use crate::room_kind::RoomKind;
@@ -96,6 +97,7 @@ pub const FASCIA_DEEP: f64 = 0.35;
 
 /// Pans' drop under the rack's bar.
 pub const RACK_DROP: f64 = 0.34;
+const RACK_OUT: f64 = 0.38;
 pub(crate) const RACK_BAY: f64 = 1.5;
 pub const DRESSER_HALF: f64 = 0.72;
 pub const DRESSER_TOP: f64 = 1.8;
@@ -107,6 +109,8 @@ pub(crate) const BAR_GLASS: f64 = 0.03;
 pub const HOLE_BAY: f64 = 0.98;
 pub(crate) const SACK_SPACING: f64 = 0.55;
 pub const SACK_TOP: f64 = 0.46;
+const SACK_HALF: f64 = 0.13;
+const SACK_OUT: f64 = 0.24;
 
 pub const WHEEL_HALF: f64 = 0.77;
 pub const WHEEL_TOP: f64 = 1.48;
@@ -134,7 +138,6 @@ pub fn dress(fittings: &mut Fittings) {
             sorting,
             Some(&lamps),
             Some(fittings.leaves()),
-            Some(fittings.leaves_at()),
         )
     };
     for placed in placed {
@@ -175,16 +178,15 @@ pub(crate) fn is_office(room: &ShipRoom) -> bool {
     room_kinds::is_office(&room.name)
 }
 
-/// Doors' leaves lie open over `leaves`, at `leaves_at`; no lamps, no lanterns.
+/// With no `lamps`, no lanterns.
 pub fn placements(
     survey: &Survey,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
     lamps: Option<Lamps>,
-    leaves: Option<&[Rect2]>,
-    leaves_at: Option<&[f64]>,
+    leaves: Option<&[Leaf]>,
 ) -> Vec<Placed> {
     let mut work = Work {
-        work: WallDresser::new(survey, indoors, leaves, leaves_at),
+        work: WallDresser::new(survey, indoors, leaves),
         lamps,
     };
     work.dress();
@@ -692,7 +694,9 @@ impl Work<'_> {
             if Some(*wall) == buckets && self.hang_buckets(wall, wall.from + 0.55, glass) {
                 start = wall.from + 1.2;
             }
-            self.pan_racks(wall, start, wall.to - 0.2, glass);
+            for (from, to) in self.unswept(wall, start, wall.to - 0.2, RACK_OUT) {
+                self.pan_racks(wall, from, to, glass);
+            }
             if !self.outdoors_beyond(wall) {
                 let (from, to) = self.widest(wall, glass, 0.95, DRESSER_TOP);
                 let room_for = 1.8f64.min(to - from - 0.2);
@@ -950,6 +954,10 @@ impl Work<'_> {
                     wall.rect(along - 0.3, along + 0.3, 0.0, 0.6),
                     wall.floor - 0.01,
                     wall.floor + 2.5,
+                )
+                || self.swept(
+                    wall.rect(along - SACK_HALF, along + SACK_HALF, 0.0, SACK_OUT),
+                    wall.floor,
                 )
             {
                 continue;

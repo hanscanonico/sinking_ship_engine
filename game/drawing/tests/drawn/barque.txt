@@ -10,7 +10,7 @@ rooms linings 5e38564005b411e3
 lamps 14 87df3b80a5a03751
 deck lights 3 e681c290129a4c6f
 furniture Bench 2 Table 2 5e3a22d7821cddc9
-fittings CabinFittings placements 63 quads 0 signs 0 panes 0 e509e72356892799
+fittings CabinFittings placements 60 quads 0 signs 0 panes 0 dac8d927495e4817
 fittings DeckFittings placements 20 quads 0 signs 0 panes 0 2d996441a5fb1b6d
 fittings DeckLife placements 29 quads 0 signs 0 panes 0 3f7ac298c887ffb4
 fittings DoorFittings placements 570 quads 0 signs 0 panes 0 41befe243361a549

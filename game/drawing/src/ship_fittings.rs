@@ -129,7 +129,7 @@ pub const FAMILIES: [Family; 29] = [
     family("HouseDressing", crate::house_dressing::dress, true),
     family("MooringFittings", crate::mooring_fittings::dress, false),
     family("DeckLife", crate::deck_life::dress, true).with_casting(crate::deck_life::CASTING),
-    family("MachineryFittings", machinery_fittings::dress, false)
+    family("MachineryFittings", machinery_fittings::dress, true)
         .with_casting(machinery_fittings::CASTING)
         .taking(BodyPart::Machinery, machinery_fittings::has)
         .leaving_out(|at| machinery::drawn(at.layout, at.indoors())),
@@ -171,8 +171,8 @@ pub fn dress_beside<'a>(
 ) {
     let laid = door_fittings::lay(fittings);
     if let Some(laid) = &laid {
-        for (leaf, &at) in laid.leaves.iter().zip(&laid.leaves_at) {
-            fittings.add_leaf(*leaf, at);
+        for &leaf in &laid.leaves {
+            fittings.add_leaf(leaf);
         }
     }
     let mut into: Vec<Fittings<'a>> = FAMILIES

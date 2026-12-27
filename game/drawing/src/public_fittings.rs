@@ -2,6 +2,7 @@
 
 use crate::axes;
 use crate::cabin_fittings::PICTURE;
+use crate::door_leaf::Leaf;
 use crate::fittings::{Fittings, Kit};
 use crate::grand_stair::Grand;
 use crate::hall_suites::{self, HallLamp};
@@ -210,7 +211,6 @@ pub fn dress(fittings: &mut Fittings) {
             sorting,
             Some(&lamps),
             Some(fittings.leaves()),
-            Some(fittings.leaves_at()),
         )
     };
     for placed in placed {
@@ -268,11 +268,10 @@ pub fn placements(
     survey: &Survey,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
     lamps: Option<Lamps>,
-    leaves: Option<&[Rect2]>,
-    leaves_at: Option<&[f64]>,
+    leaves: Option<&[Leaf]>,
 ) -> Vec<Placed> {
     let mut publics = Publics {
-        work: WallDresser::new(survey, indoors, leaves, leaves_at),
+        work: WallDresser::new(survey, indoors, leaves),
         lamps,
         galley: None,
         grand: Grand::of(survey.layout()),

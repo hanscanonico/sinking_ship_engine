@@ -1,10 +1,10 @@
 //! Her fittings, placed by code from her layout alone: drawn only, the match reads none (ADR 0003).
 
+use crate::door_leaf::Leaf;
 use crate::hinge_swing::Hinge;
 use crate::paint::Finish;
 use glam::{Mat4, Vec2, Vec3, Vec4};
 use sim::brawl_rules::BrawlRules;
-use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
@@ -280,8 +280,7 @@ pub struct Fittings<'a> {
     pub quads: Vec<Quad>,
     pub signs: Vec<Sign>,
     apart: BTreeMap<String, Fittings<'a>>,
-    leaves: Vec<Rect2>,
-    leaves_at: Vec<f64>,
+    leaves: Vec<Leaf>,
     /// Leaves given by `beside` to keep clear of, not set down here.
     leaves_given: usize,
     leaves_unlaid: bool,
@@ -312,7 +311,6 @@ impl<'a> Fittings<'a> {
             signs: Vec::new(),
             apart: BTreeMap::new(),
             leaves: Vec::new(),
-            leaves_at: Vec::new(),
             leaves_given: 0,
             leaves_unlaid: false,
             daylit: Vec::new(),
@@ -367,7 +365,6 @@ impl<'a> Fittings<'a> {
         beside.rules = self.rules;
         beside.survey = Arc::clone(&self.survey);
         beside.leaves.extend_from_slice(&self.leaves);
-        beside.leaves_at.extend_from_slice(&self.leaves_at);
         beside.leaves_given = self.leaves.len();
         beside
     }
@@ -405,7 +402,6 @@ impl<'a> Fittings<'a> {
             signs,
             apart,
             leaves,
-            leaves_at,
             leaves_given,
             daylit,
             counts,
@@ -423,7 +419,6 @@ impl<'a> Fittings<'a> {
             }
         }
         self.leaves.extend_from_slice(&leaves[leaves_given..]);
-        self.leaves_at.extend_from_slice(&leaves_at[leaves_given..]);
         self.daylit.extend(daylit);
         for (part, count) in counts {
             *self.counts.entry(part).or_insert(0) += count;
@@ -431,7 +426,7 @@ impl<'a> Fittings<'a> {
     }
 
     /// Where door leaves lie open on a wall: what stands there is behind a door (PortFittings).
-    pub fn leaves(&self) -> &[Rect2] {
+    pub fn leaves(&self) -> &[Leaf] {
         assert!(
             !self.leaves_unlaid,
             "her doors' leaves asked for before they were laid out: the family keeps clear of them (ShipFittings)"
@@ -439,17 +434,8 @@ impl<'a> Fittings<'a> {
         &self.leaves
     }
 
-    pub fn leaves_at(&self) -> &[f64] {
-        assert!(
-            !self.leaves_unlaid,
-            "her doors' leaves asked for before they were laid out: the family keeps clear of them (ShipFittings)"
-        );
-        &self.leaves_at
-    }
-
-    pub fn add_leaf(&mut self, leaf: Rect2, at: f64) {
+    pub fn add_leaf(&mut self, leaf: Leaf) {
         self.leaves.push(leaf);
-        self.leaves_at.push(at);
     }
 
     pub fn inside(&self, point: Vec3) -> bool {
@@ -701,14 +687,14 @@ impl<'a> Fittings<'a> {
             text(hash, name);
             apart.mix(hash);
         }
-        for leaf in &self.leaves {
-            double(hash, leaf.position.x);
-            double(hash, leaf.position.y);
-            double(hash, leaf.size.x);
-            double(hash, leaf.size.y);
+        for Leaf { lies, .. } in &self.leaves {
+            double(hash, lies.position.x);
+            double(hash, lies.position.y);
+            double(hash, lies.size.x);
+            double(hash, lies.size.y);
         }
-        for &at in &self.leaves_at {
-            double(hash, at);
+        for leaf in &self.leaves {
+            double(hash, leaf.sill);
         }
         for pane in &self.daylit {
             hash.add_floats(&pane.at.to_array());
