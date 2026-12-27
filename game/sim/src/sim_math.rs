@@ -226,6 +226,19 @@ impl SimMath {
         value.floor() as i32
     }
 
+    /// Godot's clampi(floori(), 0, most), clamped before the cast: past 32 bits it is still `most`.
+    pub fn cell_within(value: f64, most: i32) -> i32 {
+        if value.is_nan() || value <= 0.0 {
+            return 0;
+        }
+
+        if value >= most as f64 {
+            most
+        } else {
+            Self::floor_to_int(value)
+        }
+    }
+
     pub fn abs(value: f64) -> f64 {
         value.abs()
     }

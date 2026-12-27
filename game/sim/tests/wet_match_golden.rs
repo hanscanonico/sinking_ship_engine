@@ -5,6 +5,7 @@ use crate::common;
 use sim::surfaces::ObstacleBody;
 use std::sync::Arc;
 
+use common::strays::{count, farthest, same_until, Tally};
 use common::{golden_text, matches, sims};
 use indexmap::IndexMap;
 use sim::input_frame::InputFrame;
@@ -78,14 +79,6 @@ fn read() -> IndexMap<String, Printed> {
     }
 
     runs
-}
-
-#[derive(Default)]
-struct Tally {
-    strays: i32,
-    asked: i32,
-    farthest: f64,
-    strayed: Vec<String>,
 }
 
 #[test]
@@ -614,34 +607,6 @@ fn hold(
             tally,
         );
     }
-}
-
-fn count(what: &str, same: bool, far: f64, near: f64, tally: &mut Tally) {
-    tally.asked += 1;
-    if !same || far > near {
-        tally.strays += 1;
-        tally.strayed.push(format!(
-            "{what}{}{far:.3e} off",
-            if same { " " } else { " in another state, " }
-        ));
-        return;
-    }
-
-    tally.farthest = SimMath::max(tally.farthest, far);
-}
-
-fn farthest(actual: Vec3, expected: &[f64]) -> f64 {
-    SimMath::max(
-        SimMath::max(
-            (actual.x - expected[0]).abs(),
-            (actual.y - expected[1]).abs(),
-        ),
-        (actual.z - expected[2]).abs(),
-    )
-}
-
-fn same_until(one: &[String], other: &[String]) -> usize {
-    one.iter().zip(other).take_while(|(a, b)| a == b).count()
 }
 
 fn of(events: &[String], at: i32) -> Vec<String> {

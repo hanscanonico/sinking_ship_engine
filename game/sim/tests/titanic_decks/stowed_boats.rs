@@ -1,27 +1,15 @@
 //! TitanicStowedBoatsTests, from the Godot test_titanic_stowed_boats.gd (#502).
 
-use std::sync::OnceLock;
-
 use crate::common::sinking;
-use crate::titanic_decks::text;
+use crate::titanic_decks::{layout, text};
 use sim::ship_blocker::BlockerShape;
 use sim::ship_ramp::RampAxis;
 use sim::sim_math::SimMath;
 use sim::sinking::ship_fitting::FittingKind;
-use sim::{Rect2, ShipBlocker, ShipLayout, ShipRamp};
+use sim::{Rect2, ShipBlocker, ShipRamp};
 
 const BOAT_DECK: f64 = 8.375;
 const SLACK: f64 = 0.01;
-
-fn layout() -> &'static ShipLayout {
-    static LAYOUT: OnceLock<ShipLayout> = OnceLock::new();
-    LAYOUT.get_or_init(|| {
-        sinking::fleet()
-            .layout("titanic")
-            .unwrap_or_else(|error| panic!("{error}"))
-            .expect("the titanic")
-    })
-}
 
 /// C#'s Math.Sign of a double.
 fn sign(value: f64) -> i32 {

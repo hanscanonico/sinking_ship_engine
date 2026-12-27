@@ -2,12 +2,13 @@
 
 use crate::fx_cue::{FxCue, What};
 use crate::fx_pieces;
-use crate::sea_planner::{sign, LANDING_SPLINTERS};
+use crate::sea_planner::LANDING_SPLINTERS;
 use crate::sinking_fx::whole;
 use sim::funnel_fall::FunnelFall;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use sim::sim_event::{EventKind, SimEvent};
+use sim::sim_math::SimMath;
 use sim::sink_schedule::SinkSchedule;
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::ship_opening::ShipOpening;
@@ -144,8 +145,8 @@ impl FailurePlanner {
         let into = if levels[0] >= levels[1] { 1 } else { 0 };
         let axis = opening.facing() as usize;
         let sign = match (middles[into], middles[1 - into]) {
-            (Some(room), _) => sign(room[axis] - opening.centre[axis]),
-            (None, Some(other)) => sign(opening.centre[axis] - other[axis]),
+            (Some(room), _) => SimMath::sign(room[axis] - opening.centre[axis]),
+            (None, Some(other)) => SimMath::sign(opening.centre[axis] - other[axis]),
             _ => 1.0,
         };
         let toward = if axis == 1 {

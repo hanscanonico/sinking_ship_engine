@@ -1,12 +1,10 @@
 //! TitanicAftSheerTests, from the Godot tests/unit/core/test_titanic_aft_sheer.gd (#399, #503).
 
-use std::sync::OnceLock;
-
 use crate::common::sinking;
-use crate::titanic_decks::text;
+use crate::titanic_decks::{layout, text};
 use sim::sim_math::SimMath;
 use sim::sinking::ShipWall;
-use sim::{ShipLayout, ShipPlatform, ShipRamp};
+use sim::{ShipPlatform, ShipRamp};
 
 /// The decks' grain, in metres.
 const GRAIN: f64 = 1.0 / 16.0;
@@ -22,16 +20,6 @@ const STEP_P: f64 = -113.3125;
 const TOPS: [(&str, f64); 3] = [("n", 20.9), ("o", 21.7), ("p", 23.5)];
 
 const SLACK: f64 = 1e-3;
-
-fn layout() -> &'static ShipLayout {
-    static LAYOUT: OnceLock<ShipLayout> = OnceLock::new();
-    LAYOUT.get_or_init(|| {
-        sinking::fleet()
-            .layout("titanic")
-            .unwrap_or_else(|error| panic!("{error}"))
-            .expect("the titanic")
-    })
-}
 
 fn bulkhead(letter: &str) -> Option<&'static ShipWall> {
     let name = format!("bulkhead_{letter}");

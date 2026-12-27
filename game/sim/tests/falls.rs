@@ -2,6 +2,7 @@
 
 use crate::common;
 
+use common::flooding::{cell, opening_of};
 use common::{deck, matches, sims, sinking};
 use indexmap::IndexMap;
 use sim::brawl_rules::BrawlRules;
@@ -13,7 +14,6 @@ use sim::sim_event::EventKind;
 use sim::sim_math::SimMath;
 use sim::sink_schedule::{SinkSchedule, SinkScheduleHooks};
 use sim::sinking::cell_map::CellMap;
-use sim::sinking::flood_cell::FloodCell;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::sinking::ship_structure::ShipStructure;
 use sim::sinking::sink_timeline::{Event, EventKind as TimelineKind, SinkTimeline};
@@ -89,32 +89,6 @@ impl SinkScheduleHooks for Falling {
     }
 }
 
-fn cell(cell_name: &str, low: Vec3, high: Vec3) -> FloodCell {
-    FloodCell {
-        name: cell_name.to_string(),
-        low,
-        high,
-        ..FloodCell::default()
-    }
-}
-
-fn opening(
-    opening_name: &str,
-    kind: OpeningKind,
-    joins: &[&str],
-    centre: Vec3,
-    size: Vec3,
-) -> ShipOpening {
-    ShipOpening {
-        name: opening_name.to_string(),
-        kind,
-        joins: joins.iter().map(|join| join.to_string()).collect(),
-        centre,
-        size,
-        ..ShipOpening::default()
-    }
-}
-
 /// A room under one whose stairwell opens at the middle, over a hold hatched at x = −5.
 fn structure(ceiling: f64) -> ShipStructure {
     let mut made = ShipStructure::default();
@@ -136,14 +110,14 @@ fn structure(ceiling: f64) -> ShipStructure {
         ),
     ];
     made.openings = vec![
-        opening(
+        opening_of(
             "well",
             OpeningKind::Stairwell,
             &["room", "upper"],
             Vec3::new(0.0, ceiling, 0.0),
             Vec3::new(WELL.x, 0.0, WELL.y),
         ),
-        opening(
+        opening_of(
             "hatch",
             OpeningKind::Hatch,
             &["hold", "room"],

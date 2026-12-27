@@ -16,3 +16,17 @@ mod saloons;
 mod shell_top;
 mod stair_holes;
 mod stowed_boats;
+
+use crate::common::sinking;
+use sim::ShipLayout;
+use std::sync::OnceLock;
+
+fn layout() -> &'static ShipLayout {
+    static LAYOUT: OnceLock<ShipLayout> = OnceLock::new();
+    LAYOUT.get_or_init(|| {
+        sinking::fleet()
+            .layout("titanic")
+            .unwrap_or_else(|error| panic!("{error}"))
+            .expect("the titanic")
+    })
+}

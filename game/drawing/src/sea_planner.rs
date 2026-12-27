@@ -74,17 +74,6 @@ pub fn records<'a>(snapshot: &'a Snapshot, key: &str) -> &'a [Arc<Snapshot>] {
     }
 }
 
-/// C#'s `Math.Sign`: 0 for 0.
-pub fn sign(value: f64) -> f64 {
-    if value > 0.0 {
-        1.0
-    } else if value < 0.0 {
-        -1.0
-    } else {
-        0.0
-    }
-}
-
 pub struct SeaPlanner {
     layout: Arc<ShipLayout>,
     schedule: Arc<SinkSchedule>,

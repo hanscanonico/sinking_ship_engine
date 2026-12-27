@@ -3,7 +3,6 @@
 use crate::fx_cue::{FxCue, What};
 use crate::fx_pieces;
 use crate::maths::clamp01;
-use crate::sea_planner::sign;
 use crate::sinking_fx::whole;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -385,7 +384,7 @@ impl GashPlanner {
             mist.end = self.at_waterline(b, GASH_OFF);
             mist.on_sea = true;
             mist.strength = SimMath::lerp(LEAST_STRENGTH, MOST_STRENGTH, self.size);
-            mist.toward = Vec3::new(0.0, 1.0, sign(a.z) * MIST_LEAN).normalized();
+            mist.toward = Vec3::new(0.0, 1.0, SimMath::sign(a.z) * MIST_LEAN).normalized();
             cues.push(mist);
         }
     }
@@ -403,7 +402,7 @@ impl GashPlanner {
             froth.end = self.at_waterline(b, GASH_OFF);
             froth.on_sea = true;
             froth.strength = SimMath::lerp(LEAST_FROTH, MOST_FROTH, self.size);
-            froth.toward = Vec3::new(0.0, 0.0, sign(a.z));
+            froth.toward = Vec3::new(0.0, 0.0, SimMath::sign(a.z));
             cues.push(froth);
         }
     }
@@ -451,7 +450,7 @@ impl GashPlanner {
         let mut cue = FxCue::new(what, tick, self.out(point, under));
         cue.on_sea = under;
         cue.strength = clamp01(strength);
-        cue.toward = Vec3::new(0.0, 2.0, sign(point.z)).normalized();
+        cue.toward = Vec3::new(0.0, 2.0, SimMath::sign(point.z)).normalized();
         cue
     }
 
@@ -460,11 +459,11 @@ impl GashPlanner {
             return self.at_waterline(point, GASH_OFF);
         }
 
-        point + Vec3::new(0.0, 0.0, sign(point.z) * GASH_OFF)
+        point + Vec3::new(0.0, 0.0, SimMath::sign(point.z) * GASH_OFF)
     }
 
     fn at_waterline(&self, point: Vec3, off: f64) -> Vec3 {
-        let side = sign(point.z);
+        let side = SimMath::sign(point.z);
         let structure = self.structure.as_ref().unwrap();
         let waterline = structure.waterline_y;
         let shell = structure
@@ -651,7 +650,7 @@ pub(crate) fn rent(a: Vec3, b: Vec3, half: f64, off: f64, tick: i32) -> FxCue {
     let mut cue = FxCue::new(What::Rent { blown: false }, tick, a + across);
     cue.end = b + across;
     cue.radius = half.max(RENT_LEAST * 0.5);
-    cue.toward = Vec3::new(0.0, 0.0, sign(off));
+    cue.toward = Vec3::new(0.0, 0.0, SimMath::sign(off));
     cue
 }
 

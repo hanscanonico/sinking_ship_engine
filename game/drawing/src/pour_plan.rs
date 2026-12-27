@@ -4,6 +4,7 @@ use crate::shell_lining;
 use sim::aabb::Aabb;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
+use sim::sim_math::SimMath;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::sinking::ship_structure::ShipStructure;
 use sim::vec2::Vec2;
@@ -400,9 +401,8 @@ impl PourPlan {
             let along = if axis == 0 { 2 } else { 0 };
             width = opening.size[along] * open;
             across = unit(along);
-            let way = crate::sea_planner::sign(
-                self.middle_of(side_low, axis as usize) - centre[axis as usize],
-            );
+            let way =
+                SimMath::sign(self.middle_of(side_low, axis as usize) - centre[axis as usize]);
             normal = unit(axis as usize) * way;
             centre = centre
                 + normal
@@ -513,7 +513,7 @@ impl PourPlan {
             let mut at = opening.centre;
             let axis = opening.facing() as usize;
             if axis == 0 || axis == 2 {
-                let way = crate::sea_planner::sign(self.middle_of(cell, axis) - at[axis]);
+                let way = SimMath::sign(self.middle_of(cell, axis) - at[axis]);
                 at = at + unit(axis) * (way * BURST_IN);
             }
 

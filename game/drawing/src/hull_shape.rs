@@ -6,6 +6,7 @@ use crate::ship_looks::{self, ShipLooks};
 use crate::stern_frame::FrameLooks;
 use sim::ship_layout::ShipLayout;
 use sim::ship_platform::ShipPlatform;
+use sim::sim_math::SimMath;
 use sim::sinking::ship_opening::OpeningKind;
 use sim::sinking::ship_structure::ShipStructure;
 use sim::vec2::Vec2;
@@ -94,17 +95,6 @@ pub(crate) const RISE: f64 = 2.5;
 pub(crate) const KNEE: f64 = 0.6;
 
 const BILGE: usize = 8;
-
-/// C#'s `Math.Sign`: 0 for 0.
-fn sign(v: f64) -> f64 {
-    if v > 0.0 {
-        1.0
-    } else if v < 0.0 {
-        -1.0
-    } else {
-        0.0
-    }
-}
 
 /// A C# `SortedSet<double>`'s order: ascending, each value once.
 fn sorted_set(mut values: Vec<f64>) -> Vec<f64> {
@@ -814,7 +804,7 @@ fn rounded(cut: &[Vec2], data: &[Vec2], rise: f64) -> Vec<Vec2> {
         return cut.to_vec();
     }
 
-    let side = sign(outermost(data));
+    let side = SimMath::sign(outermost(data));
     let reach = HullShape::at(cut, knee, side);
     if reach.is_nan() || reach <= LEVEL {
         return cut.to_vec();
@@ -850,9 +840,9 @@ fn blend_heights(one: &[Vec2], other: &[Vec2], foot: f64, top: f64) -> Vec<f64> 
 
 fn blend(one: &[Vec2], other: &[Vec2], share: f64) -> Vec<Vec2> {
     let side = if widest(one) > LEVEL {
-        sign(outermost(one))
+        SimMath::sign(outermost(one))
     } else {
-        sign(outermost(other))
+        SimMath::sign(outermost(other))
     };
     let foot = one[0].y + (other[0].y - one[0].y) * share;
     let top = top(one).min(top(other));
@@ -944,9 +934,9 @@ fn fair_line(four: [&Vec<Vec2>; 4], xs: [f64; 4], share: f64) -> Vec<Vec2> {
     let one = four[1];
     let other = four[2];
     let side = if widest(one) > LEVEL {
-        sign(outermost(one))
+        SimMath::sign(outermost(one))
     } else {
-        sign(outermost(other))
+        SimMath::sign(outermost(other))
     };
     let foot = one[0].y + (other[0].y - one[0].y) * share;
     let top = top(one).min(top(other));

@@ -4,6 +4,7 @@ use crate::common;
 
 use std::sync::Arc;
 
+use common::strays::farthest;
 use common::{golden_text, sims};
 use indexmap::IndexMap;
 use sim::currents::Currents;
@@ -358,14 +359,4 @@ fn count(what: &str, same: bool, far: f64, near: f64, index: usize, tally: &mut 
     }
 
     tally.farthest[index] = SimMath::max(tally.farthest[index], far);
-}
-
-fn farthest(actual: Vec3, expected: &[f64]) -> f64 {
-    SimMath::max(
-        SimMath::max(
-            (actual.x - expected[0]).abs(),
-            (actual.y - expected[1]).abs(),
-        ),
-        (actual.z - expected[2]).abs(),
-    )
 }

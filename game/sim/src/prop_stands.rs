@@ -220,8 +220,8 @@ impl PropStands {
         let out = reach + self.widest + Self::SLACK;
         if out <= Self::CELL - Self::SLACK {
             // CellAt(), written out: every question about a point is asked here first.
-            let column = held((x - self.origin.x) / Self::CELL, self.columns - 1);
-            let row = held((z - self.origin.y) / Self::CELL, self.rows - 1);
+            let column = SimMath::cell_within((x - self.origin.x) / Self::CELL, self.columns - 1);
+            let row = SimMath::cell_within((z - self.origin.y) / Self::CELL, self.rows - 1);
             if self.round[((row * self.columns) + column) as usize] == 0 {
                 return;
             }
@@ -319,22 +319,9 @@ impl PropStands {
     /// Or the nearest edge cell's.
     fn cell_xz(&self, x: f64, z: f64) -> Vec2i {
         Vec2i::new(
-            held((x - self.origin.x) / Self::CELL, self.columns - 1),
-            held((z - self.origin.y) / Self::CELL, self.rows - 1),
+            SimMath::cell_within((x - self.origin.x) / Self::CELL, self.columns - 1),
+            SimMath::cell_within((z - self.origin.y) / Self::CELL, self.rows - 1),
         )
-    }
-}
-
-/// Godot's clampi(floori()), clamped before the cast so one past 32 bits is still `most`.
-fn held(value: f64, most: i32) -> i32 {
-    if value.is_nan() || value <= 0.0 {
-        return 0;
-    }
-
-    if value >= most as f64 {
-        most
-    } else {
-        SimMath::floor_to_int(value)
     }
 }
 

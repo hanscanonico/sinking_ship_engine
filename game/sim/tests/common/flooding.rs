@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use sim::data::{DataFiles, JsonValue, SinkingLoaders};
 use sim::shared::Shared;
-use sim::sinking::ship_opening::ShipOpening;
+use sim::sinking::flood_cell::FloodCell;
+use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::sinking::sink_timeline::EventKind;
 use sim::sinking::{HitDamage, IcebergHit, OutcomeClassifier, SeaPhysics, ShipStructure};
 use sim::sinking::{SinkBake, SinkFailures, SinkStepper, SinkTimeline};
@@ -51,6 +52,32 @@ pub fn structure(name: &str) -> ShipStructure {
     let ship = ship(name);
     let value = ship.field("structure").unwrap_or_else(|| panic!("{name}"));
     SinkingLoaders::read_ship_structure(value, &format!("ships/{name}.json.structure")).expect(name)
+}
+
+pub fn cell(name: &str, low: Vec3, high: Vec3) -> FloodCell {
+    FloodCell {
+        name: name.to_string(),
+        low,
+        high,
+        ..FloodCell::default()
+    }
+}
+
+pub fn opening_of(
+    name: &str,
+    kind: OpeningKind,
+    joins: &[&str],
+    centre: Vec3,
+    size: Vec3,
+) -> ShipOpening {
+    ShipOpening {
+        name: name.to_string(),
+        kind,
+        joins: joins.iter().map(|join| join.to_string()).collect(),
+        centre,
+        size,
+        ..ShipOpening::default()
+    }
 }
 
 /// As Godot steps her: wall panels as f32 openings, the walls no height (C#'s same name).

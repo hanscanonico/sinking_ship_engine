@@ -4,6 +4,7 @@ use crate::fittings::{stand_scaled, Fittings, Kit};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
+use sim::sim_math::SimMath;
 
 pub const CAPSTAN_BED: &str = "capstan_bed";
 pub const CAPSTAN_BARREL: &str = "capstan_barrel";
@@ -269,7 +270,7 @@ pub fn toward(layout: &ShipLayout, blocker: &ShipBlocker, house: bool) -> f64 {
         let far = (there - middle).length();
         if far < best && (there.x - middle.x).abs() > 1e-6 {
             best = far;
-            way = crate::boat_fittings::sign(there.x - middle.x) * if house { 1.0 } else { -1.0 };
+            way = SimMath::sign(there.x - middle.x) * if house { 1.0 } else { -1.0 };
         }
     }
     way

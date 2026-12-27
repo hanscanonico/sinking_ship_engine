@@ -1,30 +1,18 @@
 //! TitanicDockingBridgeTests (Godot test_titanic_docking_bridge.gd, #381), bot walks left out.
 
-use std::sync::OnceLock;
-
 use indexmap::IndexMap;
 
 use crate::common::{bots, sims, sinking};
-use crate::titanic_decks::text;
+use crate::titanic_decks::{layout, text};
 use sim::player_state::PlayerBody;
 use sim::sim_math::SimMath;
-use sim::{Rect2, ShipBlocker, ShipLayout, ShipRamp, Vec2, Vec3};
+use sim::{Rect2, ShipBlocker, ShipRamp, Vec2, Vec3};
 
 const POOP: f64 = 3.3125;
 
 /// Its deck over the poop's (est., Plate III's elevation).
 const BRIDGE: f64 = POOP + 2.625;
 const BRIDGE_NAME: &str = "docking bridge";
-
-fn layout() -> &'static ShipLayout {
-    static LAYOUT: OnceLock<ShipLayout> = OnceLock::new();
-    LAYOUT.get_or_init(|| {
-        sinking::fleet()
-            .layout("titanic")
-            .unwrap_or_else(|error| panic!("{error}"))
-            .expect("the titanic")
-    })
-}
 
 fn bridge_platforms() -> Vec<usize> {
     (0..layout().platforms.len())

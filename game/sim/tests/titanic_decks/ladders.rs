@@ -1,23 +1,12 @@
 //! TitanicLaddersTests (Godot test_titanic_ladders.gd, SH5), its bot test left out.
 
-use std::sync::OnceLock;
-
 use crate::common::{deck, sims, sinking};
+use crate::titanic_decks::layout;
 use sim::player_state::PlayerBody;
 use sim::sim_event::EventKind;
-use sim::{ShipLadder, ShipLayout, Ticks, Vec2, Vec3};
+use sim::{ShipLadder, Ticks, Vec2, Vec3};
 
 const WELLS: [&str; 2] = ["after well deck", "forward well deck"];
-
-fn layout() -> &'static ShipLayout {
-    static LAYOUT: OnceLock<ShipLayout> = OnceLock::new();
-    LAYOUT.get_or_init(|| {
-        sinking::fleet()
-            .layout("titanic")
-            .unwrap_or_else(|error| panic!("{error}"))
-            .expect("the titanic")
-    })
-}
 
 /// Port is z < 0.
 fn ladder(well: &str, port: bool) -> Option<&'static ShipLadder> {
