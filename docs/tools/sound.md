@@ -13,6 +13,9 @@ one part of the mix alone, to weigh it: cues and kept sounds by their names in `
 `music` the score, `beds` the beds. A match must keep its limiter for its great moments (ADR 0352): a tenth of
 a second at −0.3 dB is one at the limiter, and 1 to 2 % of them is right.
 
+The same match gives the same bytes: a change that means to change nothing is held to it, with the WAV
+before and after through `cmp` (ADR 0574).
+
 `listen -- OUT.wav film` writes the intro's sound instead, from its card to its end.
 
 Levels, distances and which files a cue draws from are in `assets/audio/soundkit.json`, read at run

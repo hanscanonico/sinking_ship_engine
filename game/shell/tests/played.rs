@@ -26,7 +26,7 @@ fn a_played_match_is_shown_fed_and_resulted() {
     feed.setup(&words, config.seats);
     let mut hud = MatchHud::new();
     let mut stats = MatchStats::new(config.seats, config.countdown_ticks);
-    let mut screen = ResultsScreen::new();
+    let mut screen = ResultsScreen::default();
     let mut banners = Vec::new();
     let mut seat_outs = 0;
     let mut fed = 0;

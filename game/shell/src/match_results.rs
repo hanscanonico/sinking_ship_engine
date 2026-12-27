@@ -188,10 +188,6 @@ pub struct ResultsScreen {
 }
 
 impl ResultsScreen {
-    pub fn new() -> ResultsScreen {
-        ResultsScreen::default()
-    }
-
     pub fn shown(&self) -> bool {
         self.shown_at.is_some()
     }

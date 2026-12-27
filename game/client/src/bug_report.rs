@@ -219,7 +219,7 @@ impl Play {
         let ticking = self.view.ticking.as_ref();
         let paused_it = pausable && ticking.is_some_and(|t| t.control(Control::Pause(true)));
         let replay = folder.join("match.replay");
-        let watched = self.flow.as_ref().and_then(|f| f.watched_file()).cloned();
+        let watched = self.flow.as_ref().and_then(|f| f.watching()).cloned();
         if let Some(file) = watched {
             let path = replay;
             self.report.write(move || {
@@ -345,7 +345,7 @@ impl Play {
         let flow = self.flow.as_ref();
         let kind = if flow.is_some_and(crate::flow::Flow::is_online) {
             "online"
-        } else if flow.and_then(|f| f.watched_file()).is_some() {
+        } else if flow.and_then(|f| f.watching()).is_some() {
             "a replay"
         } else if game.local_seat < 0 {
             "watched"
