@@ -394,7 +394,7 @@ impl<'a> Fitter<'a> {
 
     /// Where a seat stands before a piece at `desk`, her ways and her other pieces left be.
     pub(super) fn seat(
-        &mut self,
+        &self,
         walls: &mut RoomWalls,
         desk: &Spot,
         spec: &Spec,
@@ -772,7 +772,7 @@ impl<'a> Fitter<'a> {
         }
     }
 
-    fn room_at(&mut self, walls: &mut RoomWalls, spot: &Spot, spec: &Spec) -> bool {
+    fn room_at(&self, walls: &mut RoomWalls, spot: &Spot, spec: &Spec) -> bool {
         let Spot { area, lane, .. } = *spot;
         let (high, apart) = (spec.high, spec.apart);
         let room = self.room.area.grow(room_walls::SLIVER);

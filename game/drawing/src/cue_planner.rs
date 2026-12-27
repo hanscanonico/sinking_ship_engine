@@ -521,7 +521,7 @@ impl CuePlanner {
     }
 
     fn of_event(
-        &mut self,
+        &self,
         sim_event: &SimEvent,
         now: &[Arc<Snapshot>],
         pose: &Arc<ShipPose>,

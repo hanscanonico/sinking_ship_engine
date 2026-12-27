@@ -490,12 +490,12 @@ impl Hall {
         connection.load_ends = -1;
     }
 
-    pub(super) fn refuse(&mut self, peer: i32, reason: Refusal) {
+    pub(super) fn refuse(&self, peer: i32, reason: Refusal) {
         let refused = self.codec.encode_refused(reason);
         self.send(peer, &refused);
     }
 
-    pub(super) fn send_rosters(&mut self, changed: &Room) {
+    pub(super) fn send_rosters(&self, changed: &Room) {
         for player in changed.present() {
             let mut roster = changed.roster_for(player.peer);
             if changed.starts_at >= 0 && changed.phase == RoomPhase::Waiting {

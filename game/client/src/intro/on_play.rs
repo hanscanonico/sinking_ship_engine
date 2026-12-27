@@ -214,7 +214,7 @@ impl Play {
     }
 
     /// The shot's own lamps, and her furnaces' light as much as it leaves them.
-    pub fn film_lamps(&mut self, out: &mut Vec<LocalLight>) {
+    pub fn film_lamps(&self, out: &mut Vec<LocalLight>) {
         let Some(intro) = &self.intro else {
             return;
         };
@@ -326,7 +326,7 @@ impl Play {
     }
 
     /// Its own people, posed for the frame its eye was just put to.
-    pub fn film_people(&mut self, r: &mut Renderer) {
+    pub fn film_people(&mut self, r: &Renderer) {
         let hers = self.film_pieces();
         let her = hers.her;
         let (Some(intro), Some(people), Some(game)) =
@@ -508,7 +508,7 @@ impl Play {
     /// What a shot has thrown up and left on the sea: where it boils, and her way through it.
     pub fn film_wake(
         &mut self,
-        r: &mut Renderer,
+        r: &Renderer,
         frame: &mut HerFrame,
         foam: &mut Vec<FoamPatch>,
         grains: &mut Vec<Sprite>,

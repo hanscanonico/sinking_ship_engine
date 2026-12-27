@@ -425,7 +425,7 @@ impl RoomClient {
         });
     }
 
-    fn send(&mut self, bytes: &[u8]) {
+    fn send(&self, bytes: &[u8]) {
         if self.server >= 0 && self.state != ClientState::Closed {
             held(&self.wire).send(self.server, bytes);
         }
