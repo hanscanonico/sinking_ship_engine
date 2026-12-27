@@ -1,7 +1,6 @@
 // Screen-space indirect light (ADR 0036): the pyramid, its uniform and the shared sums.
 
 #import common
-#import oct
 
 struct ScreenU {
     prev_view_proj: mat4x4<f32>,

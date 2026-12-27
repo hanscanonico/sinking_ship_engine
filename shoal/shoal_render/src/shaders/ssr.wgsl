@@ -1,6 +1,7 @@
 // Half-size SSR (ADR 0036) from last frame's colour at the cone's mip; rgb premultiplied by a.
 
 #import common
+#import oct
 #import screen
 #import screen_pass
 

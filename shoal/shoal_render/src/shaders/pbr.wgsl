@@ -1,6 +1,7 @@
 // Forward PBR (metallic-roughness), cascaded sun shadows, SH ambient, sky reflections, height fog.
 
 #import common
+#import oct
 
 #import instances
 #import shadow_map

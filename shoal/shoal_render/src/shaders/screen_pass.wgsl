@@ -1,6 +1,7 @@
 // What the screen-space passes (ADR 0036) share beside screen.wgsl: history and edge-aware blur.
 
 #import common
+#import oct
 #import screen
 
 // The shading normal folded (rg), the roughness (b), 1 inside (a).
