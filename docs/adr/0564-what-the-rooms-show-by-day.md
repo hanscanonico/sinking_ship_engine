@@ -1,6 +1,6 @@
 # 0564 — Her windows show her decks, and her rooms' light keeps to its room
 
-Status: accepted (2026-12-27)
+Status: accepted (2026-12-27), revised by 0576
 
 Summary: a window's pane seen from its room shows her decks, rigging and people past it: the open air drawn again from the eye through the panes, one more picture of the mirrors' (`Mirror::through`); nothing hangs where a door's leaf lies or swings, nor a curtain across a doorway (`door_leaf::Leaf`); no line of sun under a thin deck (`SUN_UNDER_DECK`); a room ends under a floor over most of it, its open well a box of its own, and takes in a recess past its end (`room_daylight`); the sky's light loses its blue on her lining (`BOUNCE_HUE`) and her rooms' haze is their own light's; a short stair is lit as the room it stands in
 

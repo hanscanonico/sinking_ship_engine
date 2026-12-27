@@ -628,7 +628,7 @@ impl Renderer {
         let probe_gpu = probe::ProbeGpu::new(device);
         probe_gpu.write(&ctx.queue, false);
         let mirror_gpu = mirror::MirrorGpu::new(device, scene);
-        mirror_gpu.write(&ctx.queue, &[]);
+        mirror_gpu.write(&ctx.queue, &[], true);
         let rooms_gpu = rooms::RoomsGpu::new(device);
         let motion = motion::MotionGpu::new(device, &ctx.queue, instances.capacity);
         let occlusion = occlusion::Occlusion::new(

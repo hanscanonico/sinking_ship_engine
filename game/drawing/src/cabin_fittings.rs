@@ -128,6 +128,9 @@ pub(crate) const FITTED: usize = 3;
 pub(crate) const SNUG: f64 = 0.03;
 const SNUG_STEP: f64 = 0.05;
 
+/// A folded berth where the door swings at the longer walls: few lengths, each its own mesh.
+const SHORT_FOLDS: [f64; 2] = [1.5, 1.1];
+
 /// Clear of a pane's middle either side; wall a folded berth takes beyond its length.
 pub(crate) const GLASS_CLEAR: f64 = 0.45;
 pub(crate) const FOLD_CLEAR: f64 = 0.1;
@@ -371,27 +374,55 @@ impl Cabins<'_> {
             }
             let wanted = berths_named(&layout.rooms[cells[0]]).max(1) as usize;
             let mut left = wanted;
-            // Where every place is some door's swing, better one there than a cabin with no berth.
-            for behind in [false, true] {
-                for &cell in &cells {
-                    let spots = match behind {
-                        false => self.spots(cell),
-                        true if left == wanted => self.snugly(cell, true),
-                        true => break,
-                    };
-                    let hung = spots.into_iter().filter(|spot| spot.hung.is_some());
-                    for spot in hung.take(left) {
-                        self.slung_berth(
-                            &spot.wall,
-                            spot.hung.unwrap_or(spot.from),
-                            1.0,
-                            spot.long,
-                        );
-                        left -= 1;
-                    }
+            for &cell in &cells {
+                let spots = self.spots(cell);
+                let hung = spots.into_iter().filter(|spot| spot.hung.is_some());
+                for spot in hung.take(left) {
+                    self.slung_berth(&spot.wall, spot.hung.unwrap_or(spot.from), 1.0, spot.long);
+                    left -= 1;
                 }
             }
+            if left == wanted {
+                self.fold_one(&cells);
+            }
         }
+    }
+
+    /// A berth folded on a whole room's longest wall clear of panes and doors, what stood there moved.
+    fn fold_one(&mut self, cells: &[usize]) {
+        let mut left = Vec::new();
+        for &cell in cells {
+            let glass = self.glass_of(cell);
+            left.extend(self.open_walls(cell, &glass, &[]));
+        }
+        let Some((which, at)) = best(&left) else {
+            return;
+        };
+        let wall = left[which].0;
+        let (from, to) = left[which].1.remove(at);
+        let room = to - from - 2.0 * SNUG;
+        let Some(long) = SHORT_FOLDS.into_iter().find(|&long| long <= room) else {
+            return;
+        };
+        self.placed.retain(|placed| {
+            !cells.contains(&placed.room) || ![WASHSTAND, LOCKER].contains(&placed.part)
+        });
+        self.put(
+            FOLDED,
+            wall.room,
+            wall.at((from + to) * 0.5, 0.0, 0.0),
+            wall.right(),
+            wall.normal(),
+            GVec3::new((long / BERTH_LENGTH) as f32, 1.0, 1.0),
+            false,
+            None,
+        );
+        for (_, open) in &mut left {
+            for stretch in open {
+                *stretch = (stretch.0 + FITTING_OUT, stretch.1 - FITTING_OUT);
+            }
+        }
+        self.wash_and_lock(&mut left, cells[0]);
     }
 
     /// A berth on the floor, over it or folded against a wall, in any of a whole room's pieces.
@@ -587,10 +618,14 @@ impl Cabins<'_> {
             left[which].1[at] = (start + BERTH_LENGTH, to);
         }
 
-        // The Godot game stands no locker here.
+        self.wash_and_lock(&mut left, number);
+    }
+
+    /// The Godot game stands no locker here.
+    fn wash_and_lock(&mut self, left: &mut [(Wall, Vec<(f64, f64)>)], number: usize) {
         for flat in [WASHSTAND_FLAT, LOCKER_FLAT] {
             let Flat { before, after, .. } = flat;
-            let Some((which, at)) = best(&left) else {
+            let Some((which, at)) = best(left) else {
                 continue;
             };
             if span(left[which].1[at]) < before + after + 0.1 {
@@ -719,7 +754,7 @@ impl Cabins<'_> {
             self.out_of_the_way(&mut found[first..], (from, to));
         }
         if found.iter().all(|spot| spot.hung.is_none()) {
-            let snug = self.snugly(room, false);
+            let snug = self.snugly(room);
             if found.is_empty() || !snug.is_empty() {
                 return snug;
             }
@@ -764,20 +799,18 @@ impl Cabins<'_> {
         }
     }
 
-    /// As long as fits a room too small for whole berths; `behind`: where a door may swing at them.
-    fn snugly(&mut self, room: usize, behind: bool) -> Vec<Spot> {
+    /// As long as fits a room too small for whole berths.
+    fn snugly(&mut self, room: usize) -> Vec<Spot> {
         let cuts = ((BERTH_LENGTH - SHORT_BERTH) / SNUG_STEP).round() as usize;
         (0..=cuts)
-            .map(|cut| self.snug_spots(room, BERTH_LENGTH - cut as f64 * SNUG_STEP, behind))
+            .map(|cut| self.snug_spots(room, BERTH_LENGTH - cut as f64 * SNUG_STEP))
             .find(|found| !found.is_empty())
             .unwrap_or_default()
     }
 
     /// A room too small to keep LinerBerths' corners clear: berths from its corners, none crossing.
-    fn snug_spots(&mut self, room: usize, long: f64, behind: bool) -> Vec<Spot> {
+    fn snug_spots(&mut self, room: usize, long: f64) -> Vec<Spot> {
         let area = self.layout.rooms[room].area;
-        let floor = self.layout.rooms[room].floor_height;
-        let leaves = self.leaves.unwrap_or_default();
         let mut walls = self.walls.of(room);
         walls.sort_by(|a, b| {
             b.length()
@@ -804,14 +837,10 @@ impl Cabins<'_> {
             let to = wall.to - clear_of(wall.to, high);
             for a in [from, to - long] {
                 let lies = wall.rect(a, a + long, 0.0, BERTH_WIDTH);
-                let barred = |leaf: &Leaf| match behind {
-                    true => leaf.over(lies, floor),
-                    false => leaf.sweeps(lies, floor),
-                };
                 if a < from - SLIVER
                     || a + long > to + SLIVER
                     || lain.iter().any(|other| other.intersects(lies, false))
-                    || leaves.iter().any(barred)
+                    || self.swept(lies, wall.floor)
                     || !self.slings(&wall, a, long)
                 {
                     continue;

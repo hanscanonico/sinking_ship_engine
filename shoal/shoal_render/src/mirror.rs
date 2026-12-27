@@ -573,7 +573,7 @@ impl MirrorGpu {
     }
 
     /// Each slot's plane as it lies now and the eye its picture was drawn by; `seen` as `plan`'s.
-    pub fn write(&self, queue: &wgpu::Queue, seen: &[bool]) {
+    pub fn write(&self, queue: &wgpu::Queue, seen: &[bool], pictured: bool) {
         let mut u = [MirrorU::zeroed(); MIRRORS];
         for (k, m) in self.mirrors.iter().take(MIRRORS).enumerate() {
             let (Some((slot, view_proj, size)), Some(true)) = (self.slots.drawn(m.id), seen.get(k))
@@ -593,7 +593,8 @@ impl MirrorGpu {
             };
         }
         queue.write_buffer(&self.uniform, 0, bytemuck::cast_slice(&u));
-        queue.write_buffer(&self.uniform, NOW, bytemuck::cast_slice(&[0.0f32; 4]));
+        let now = [0.0, f32::from(!pictured), 0.0, 0.0];
+        queue.write_buffer(&self.uniform, NOW, bytemuck::cast_slice(&now));
     }
 
     /// The passes after it draw `slot`'s picture: glass with none of its own takes of its last.

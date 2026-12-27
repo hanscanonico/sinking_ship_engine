@@ -258,6 +258,28 @@ mod tests {
         }
     }
 
+    /// Of a floor's edge at her side, over the ranges a line of sun there is seen from (ADR 0576).
+    #[test]
+    fn a_floor_inside_her_makes_up_for_what_the_biases_see_past_her_side() {
+        let caster = shadows("SUN_CASTER_MOST");
+        assert_eq!(caster, crate::pipelines::SUN_CASTER_MOST);
+        let sun = Vec3::new(0.0, 38f32.to_radians().sin(), 38f32.to_radians().cos());
+        let cam = Camera::default();
+        let splits = cascade_splits(cam.near, crate::SHADOW_DISTANCE, crate::CASCADES, 0.75);
+        let mut near = cam.near;
+        let made_up_for = splits.iter().take_while(|&&far| {
+            let m = cascade_matrix(&cam, 16.0 / 9.0, near, far, sun, crate::SHADOW_SIZE);
+            near = far;
+            let texel = crate::lod::cascade_texel(&m, crate::SHADOW_SIZE);
+            let depth = 1.0 / m.row(2).truncate().length();
+            let texels = shadows("SUN_CONSTANT_BIAS") + shadows("SUN_MIN_TEXELS");
+            let seen_past = texels * texel + shadows("SUN_MOST_LEAN") + caster * depth;
+            seen_past < shadows("SUN_MOST_INWARD")
+        });
+        let reach = made_up_for.last().copied().unwrap_or(0.0);
+        assert!(reach > 8.0, "only {reach} m from the eye");
+    }
+
     /// Casters shade along a line to the sun: any met on one, from anywhere a cascade is read, is kept.
     #[test]
     fn a_cascade_keeps_every_caster_of_what_it_is_read_for() {
