@@ -1,15 +1,15 @@
 //! With no models here, a part's place is held to its wall or its box.
 
 use crate::common;
+use drawing::sorting;
 
-use drawing::cabin_fittings as cabins;
-use drawing::corridor_fittings as corridors;
-use drawing::public_fittings as public;
 use drawing::room_walls::HEADROOM;
-use drawing::service_fittings as service;
-use drawing::ship_drawing;
 use drawing::survey::Survey;
 use drawing::wall_dresser::Placed;
+use drawing::{
+    cabin_fittings as cabins, corridor_fittings as corridors, public_fittings as public,
+    service_fittings as service,
+};
 use sim::ship_layout::ShipLayout;
 use sim::vec2::Vec2;
 use std::sync::Arc;
@@ -20,7 +20,7 @@ const TOLERANCE: f64 = 0.02;
 const WALL_FITTING: f64 = 0.21;
 
 fn families(layout: &Arc<ShipLayout>) -> Vec<(&'static str, Vec<Placed>)> {
-    let indoors = ship_drawing::indoors(layout);
+    let indoors = sorting::indoors(layout);
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
@@ -57,7 +57,8 @@ fn nothing_under_a_heads_height_stands_out_of_a_wall() {
                 let what = format!("{ship}'s {family}: {} in {}", placed.part, room.name);
                 if placed.overhead {
                     // These two are modelled from their floor up; the rest hang at the deckhead.
-                    if placed.part != cabins::RACK && placed.part != public::BUCKETS {
+                    if placed.part != cabins::RACK && placed.part != drawing::wall_dresser::BUCKETS
+                    {
                         assert!(
                             y >= room.floor_height + HEADROOM - TOLERANCE,
                             "{what} hangs under a head's height"

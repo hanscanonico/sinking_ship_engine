@@ -1,11 +1,10 @@
 //! A ferry's vehicle deck (VehicleFittings), held to her data (Unity's HoldsTests).
 
 use crate::common;
+use drawing::sorting;
 
-use drawing::axes;
-use drawing::ship_drawing;
 use drawing::survey::Survey;
-use drawing::vehicle_fittings as vehicle;
+use drawing::{axes, vehicle_fittings as vehicle};
 use sim::vec2::Vec2;
 
 #[test]
@@ -17,7 +16,7 @@ fn the_ferrys_car_deck_is_laned_and_posted_clear_of_its_stairs() {
         .find(|room| room.name == "car deck")
         .expect("the ferry's car deck");
     let stairs = vehicle::stairs_of(&layout, deck);
-    let indoors = ship_drawing::indoors(&layout);
+    let indoors = sorting::indoors(&layout);
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);

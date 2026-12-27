@@ -3,7 +3,7 @@
 use crate::rect2::Rect2;
 use crate::ship_blocker::{BlockerShape, ShipBlocker};
 use crate::ship_layout::ShipLayout;
-use crate::ship_ramp::RampAxis;
+use crate::ship_ramp::{RampAxis, STAIR_DEPTH};
 use crate::sim_math::SimMath;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
@@ -15,9 +15,6 @@ pub const EYE_HEIGHT: f64 = 1.6;
 
 /// Metres: what is nearer the camera is not drawn, and what is behind it shows through.
 pub const NEAR: f64 = 0.05;
-
-/// Its stringers' depth.
-pub const STAIR_DEPTH: f64 = 0.25;
 
 pub const NEEDED: f64 = EYE_HEIGHT + NEAR;
 

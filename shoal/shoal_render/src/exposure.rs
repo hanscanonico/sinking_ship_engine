@@ -210,7 +210,7 @@ impl ExposureGpu {
         let module = crate::shader(device, "exposure", "exposure");
         let pl = bind::pipeline_layout(device, "exposure", &[&layout]);
         let pipe =
-            |entry: &str| crate::pipelines::compute_pipeline(device, entry, &pl, &module, entry);
+            |entry: &str| crate::compute::compute_pipeline(device, entry, &pl, &module, entry);
         let build = pipe("build");
         let average = pipe("average");
         let group = Self::group(device, &layout, hdr, &hist, &state, &params);

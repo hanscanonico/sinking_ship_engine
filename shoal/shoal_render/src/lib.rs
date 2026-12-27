@@ -1,5 +1,6 @@
 //! Shoal's renderer: forward PBR on wgpu, HDR, TAA, cascaded shadows, a physical sky (ADR 0035).
 
+mod air;
 mod antialias;
 mod atmosphere;
 mod batch;
@@ -8,6 +9,7 @@ mod bodies;
 mod camera;
 mod capture;
 mod cloud_billow;
+mod compute;
 mod config;
 mod contact;
 mod cull;
@@ -44,6 +46,7 @@ mod record;
 mod ripples;
 mod rooms;
 mod screen;
+mod screen_pass;
 mod sea_contact;
 mod sea_foam;
 mod shaders_kept;
@@ -69,8 +72,8 @@ mod wakes;
 mod wet_map;
 mod wgsl;
 
+pub use air::Atmosphere;
 pub use antialias::Antialias;
-pub use atmosphere::Atmosphere;
 pub use bodies::{BodyShape, Limb, BODY_LIMBS};
 pub use camera::Camera;
 pub use config::RendererConfig;
@@ -879,8 +882,8 @@ impl Renderer {
         targets: &'a Targets,
         sampler: &'a wgpu::Sampler,
         exposure: &'a exposure::ExposureGpu,
-    ) -> taa::TaaInputs<'a> {
-        taa::TaaInputs {
+    ) -> targets::TaaInputs<'a> {
+        targets::TaaInputs {
             color: &targets.hdr_view,
             depth: &targets.depth_view,
             scene_depth: &targets.scene_depth_view,

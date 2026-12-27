@@ -27,7 +27,7 @@ pub fn build(layout: &Arc<ShipLayout>) -> MeshBuilder {
 
 /// What the families take from her body, the kit holding every one (the test holds it to that).
 pub fn says() -> drawing::kit_says::KitSays {
-    drawing::kit_says::KitSays::of(Some(&drawing::fittings::EveryPart))
+    drawing::kit_says::KitSays::of(Some(&drawing::part_kit::EveryPart))
 }
 
 /// `materials` from `paints::ship_materials`, in `ShipPaint`'s order.

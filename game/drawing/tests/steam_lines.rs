@@ -1,10 +1,11 @@
 use crate::common;
+use drawing::part_kit::EveryPart;
+use drawing::sorting;
 
-use drawing::fittings::{EveryPart, Fittings};
-use drawing::machinery;
+use drawing::fittings::Fittings;
 use drawing::room_sides::HEADROOM;
-use drawing::ship_drawing;
-use drawing::steam_lines::{self as steam, Placed};
+use drawing::steam_lines::Placed;
+use drawing::{machinery, steam_lines as steam};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -148,7 +149,7 @@ fn every_pipe_hangs_under_the_deck_over_it() {
 fn her_steam_pipes_are_set_down_indoors() {
     let layout = common::ship("titanic");
     let kit = EveryPart;
-    let mut fittings = Fittings::new(&kit, &layout, ship_drawing::indoors(&layout));
+    let mut fittings = Fittings::new(&kit, &layout, sorting::indoors(&layout));
     fittings.family = "SteamLines";
     steam::dress(&mut fittings);
     assert_eq!(fittings.placements.len(), steam::placements(&layout).len());

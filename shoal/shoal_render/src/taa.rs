@@ -1,9 +1,8 @@
 //! TAA (ADR 0037): Halton jitter, motion vectors, YCoCg clipping, then CAS.
 
-use crate::bind;
-use crate::raster;
-use crate::shutter;
+use crate::targets::TaaInputs;
 use crate::texture::{self, flat, DRAWN_AND_READ};
+use crate::{bind, raster, shutter};
 use bytemuck::{Pod, Zeroable};
 #[cfg(test)]
 use glam::Vec3;
@@ -36,12 +35,6 @@ const SHARPEN: f32 = 0.35;
 
 /// Where the prepass drew nothing: the resolve works the camera's motion out from depth.
 pub const NO_VELOCITY: f32 = 30000.0;
-
-/// Motion since the last frame in UV: where it was minus where it is.
-pub const VELOCITY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
-
-/// How much of each pixel the see-through pass and sprites cover, and what tells its own motion.
-pub const REACTIVE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg8Unorm;
 
 /// The radical inverse of `index` in `base`, in [0, 1).
 fn halton(mut index: u32, base: u32) -> f32 {
@@ -158,16 +151,6 @@ pub(crate) struct Taa {
     next: usize,
     /// False after a resize, a cut or a switch to TAA.
     pub valid: bool,
-}
-
-pub(crate) struct TaaInputs<'a> {
-    pub color: &'a wgpu::TextureView,
-    pub depth: &'a wgpu::TextureView,
-    pub scene_depth: &'a wgpu::TextureView,
-    pub velocity: &'a wgpu::TextureView,
-    pub reactive: &'a wgpu::TextureView,
-    pub sampler: &'a wgpu::Sampler,
-    pub exposure: &'a wgpu::Buffer,
 }
 
 impl Taa {

@@ -1,6 +1,6 @@
 //! A pose bent to what is about the body: its back, head, arms, feet and skirt held off things.
 
-use super::bones::{
+use crate::bones::{
     globals_into, marks_of, palette_into, turn_at, Bones, Marks, HEAD_ROUND, TRUNK_ROUND,
 };
 use crate::skirt_cloth::{self, SkirtCloth};
@@ -35,7 +35,7 @@ impl<'a> Posture<'a> {
         &self.globals
     }
 
-    pub(super) fn marks(&mut self) -> Marks {
+    pub(crate) fn marks(&mut self) -> Marks {
         let bones = self.bones;
         marks_of(self.globals(), bones)
     }
@@ -48,7 +48,7 @@ impl<'a> Posture<'a> {
     }
 
     /// Bent no more: its palette and its marks, from its nodes worked out once.
-    pub(super) fn finished(mut self) -> (Vec<Mat4>, Marks) {
+    pub(crate) fn finished(mut self) -> (Vec<Mat4>, Marks) {
         let palette = self.palette();
         (palette, marks_of(&self.globals, self.bones))
     }
@@ -57,7 +57,7 @@ impl<'a> Posture<'a> {
         turn_at(self.skeleton, &mut self.pose, node, by);
     }
 
-    pub(super) fn bend_spine(&mut self, by: Quat) {
+    pub(crate) fn bend_spine(&mut self, by: Quat) {
         let bones = self.bones;
         let share = 1.0 / bones.spine.len().max(1) as f32;
         for &node in &bones.spine {
@@ -90,7 +90,7 @@ impl<'a> Posture<'a> {
     }
 
     /// Its clip's throw, a blow's recoil and its lean off the world's `up` add up to what a back bends.
-    pub(super) fn hold_back(&mut self, up: Vec3) {
+    pub(crate) fn hold_back(&mut self, up: Vec3) {
         let (Some(neck), Some(&hips)) = (self.bones.neck, self.bones.spine.first()) else {
             return;
         };
@@ -120,7 +120,7 @@ impl<'a> Posture<'a> {
     }
 
     /// Its back bent till its crown is where `held` has it, `past` upright at most: by what, and it.
-    pub(super) fn hold_crown(
+    pub(crate) fn hold_crown(
         &mut self,
         figure: Mat4,
         past: f32,
@@ -199,7 +199,7 @@ impl<'a> Posture<'a> {
     }
 
     /// Each hand out of her skirt as it hangs; `held` is what stops it, in the figure's own space.
-    pub(super) fn hands_out(&mut self, skirt: &SkirtCloth, held: impl Fn(Vec3) -> Vec3) {
+    pub(crate) fn hands_out(&mut self, skirt: &SkirtCloth, held: impl Fn(Vec3) -> Vec3) {
         let whom = (self.skeleton, self.bones, skirt);
         skirt_cloth::hands_out(whom, held, &mut self.pose, &mut self.globals);
     }
@@ -249,7 +249,7 @@ impl<'a> Posture<'a> {
     }
 
     /// Each arm bent so that no hand or elbow of it is past a wall, by `held`'s level moves.
-    pub(super) fn hold_arms(
+    pub(crate) fn hold_arms(
         &mut self,
         on_her: Mat4,
         held: impl Fn(Vec3, f32) -> Vec3,
@@ -355,7 +355,7 @@ impl Folding {
 }
 
 /// At `wanted` at once if it is held further, else let go by no more than `ease`.
-pub(super) fn held_or_eased(was: Vec3, wanted: Vec3, ease: f32) -> Vec3 {
+pub(crate) fn held_or_eased(was: Vec3, wanted: Vec3, ease: f32) -> Vec3 {
     if wanted.length_squared() >= was.length_squared() || was.distance(wanted) <= ease {
         wanted
     } else {
@@ -365,10 +365,10 @@ pub(super) fn held_or_eased(was: Vec3, wanted: Vec3, ease: f32) -> Vec3 {
 
 /// Metres between two crowns, and the most a head gives another of that.
 const HEADS_APART: f32 = 0.3;
-pub(super) const MOST_GIVEN: f32 = 0.28;
+pub(crate) const MOST_GIVEN: f32 = 0.28;
 
 /// Half the level way two heads must part, back toward its own `feet` from the other's.
-pub(super) fn parted(feet: [Vec3; 2], crowns: [Vec3; 2]) -> Vec3 {
+pub(crate) fn parted(feet: [Vec3; 2], crowns: [Vec3; 2]) -> Vec3 {
     let Some(back) = (feet[0] - feet[1]).with_y(0.0).try_normalize() else {
         return Vec3::ZERO;
     };
@@ -385,7 +385,7 @@ pub(super) fn parted(feet: [Vec3; 2], crowns: [Vec3; 2]) -> Vec3 {
 const MOST_OUT: f32 = 0.6;
 
 /// The level way back toward `feet` that has `joint` out of a body's hips, neck and crown by `off`.
-pub(super) fn out_of_body(
+pub(crate) fn out_of_body(
     feet: Vec3,
     joint: Vec3,
     off: f32,
@@ -422,7 +422,7 @@ const DRAWN_IN: f32 = 2.0;
 const MOST_DRAWN_IN: f32 = 0.3;
 
 /// Holds for `plant_feet` a foot that comes in as it comes up, else its knee is out of the cloth.
-pub(super) fn drawn_in(under: Vec3) -> impl Fn([Vec3; 2], [Option<f32>; 2]) -> [Vec3; 2] {
+pub(crate) fn drawn_in(under: Vec3) -> impl Fn([Vec3; 2], [Option<f32>; 2]) -> [Vec3; 2] {
     move |ankles, over| {
         [0, 1].map(|leg| {
             let lifted = over[leg].map_or(0.0, |over| (-over).max(0.0));
@@ -437,7 +437,7 @@ const HAND: f32 = 0.17;
 
 /// Metres a fingertip, a wrist and an elbow are kept off a wall.
 const TIP_OFF: f32 = 0.02;
-pub(super) const WRIST_OFF: f32 = 0.05;
+pub(crate) const WRIST_OFF: f32 = 0.05;
 const ELBOW_OFF: f32 = 0.06;
 
 /// Metres aside a hand goes for each it is held back, and at most.

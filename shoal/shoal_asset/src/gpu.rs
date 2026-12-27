@@ -1,5 +1,6 @@
 //! The GPU half (feature `gpu`); the rest of the crate is plain data, usable without wgpu.
 
+use crate::baked::{BakedModel, BakedTexture};
 use std::collections::HashMap;
 
 use glam::{Mat4, Vec3};
@@ -8,7 +9,7 @@ use shoal_render::{
     SkinnedMeshHandle, TextureHandle,
 };
 
-use crate::bake::{AssetLibrary, BakedFigure, BakedModel, BakedTexture, FigureLibrary};
+use crate::bake::{AssetLibrary, BakedFigure, FigureLibrary};
 use crate::bc::TexFormat;
 use crate::figure::{Figure, FigurePart};
 use crate::{Image, Model, ModelMaterial};

@@ -1,6 +1,5 @@
 //! Stairs: a rectangle whose height runs linearly along one axis, open beneath or a solid wedge.
 
-use crate::eye_clearance::STAIR_DEPTH;
 use crate::rect2::Rect2;
 use crate::sim_math::SimMath;
 use crate::vec2::Vec2;
@@ -134,3 +133,6 @@ impl ShipRamp {
         self.clone()
     }
 }
+
+/// Its stringers' depth.
+pub const STAIR_DEPTH: f64 = 0.25;

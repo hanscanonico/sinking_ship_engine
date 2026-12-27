@@ -1,17 +1,20 @@
 //! Sleeping rooms' walls dressed, in tools/models/cabins.py's models. Drawn only.
 
 use crate::door_leaf::Leaf;
-use crate::fittings::{Fittings, Kit};
-use crate::furnishing;
-use crate::furniture_fittings::{BERTH, BERTH_BOX};
+use crate::fittings::Fittings;
+use crate::furniture_boxes::{BERTH, BERTH_BOX, BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH};
 use crate::furniture_kind::FurnitureKind;
-use crate::room_furniture::{BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH, SHORT_BERTH};
+use crate::her_measures::DECK_THICKNESS;
+use crate::her_walls;
+use crate::panes::Pane;
+use crate::part_kit::Kit;
+use crate::pictures::PICTURE;
+use crate::room_furniture::SHORT_BERTH;
 use crate::room_kind::RoomKind;
-use crate::room_kinds::{self, Says};
+use crate::room_kinds::{berths_named, is_stateroom};
 use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OPEN_ROOM, SLIVER};
-use crate::ship_drawing::DECK_THICKNESS;
 use crate::survey::Survey;
-use crate::wall_dresser::{Pane, WallDresser, FITTING_OUT};
+use crate::wall_dresser::{WallDresser, FITTING_OUT};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
@@ -28,7 +31,6 @@ pub const LOCKER: &str = "locker";
 pub const CURTAINS: &str = "curtains";
 pub const COAT: &str = "greatcoat";
 pub const RACK: &str = "luggage_rack";
-pub const PICTURE: &str = "picture";
 pub const FOLDED: &str = "folded_berth";
 pub const CHAIN: &str = "berth_chain";
 pub(crate) const POST: &str = "berth_post";
@@ -135,19 +137,6 @@ const SHORT_FOLDS: [f64; 2] = [1.5, 1.1];
 pub(crate) const GLASS_CLEAR: f64 = 0.45;
 pub(crate) const FOLD_CLEAR: f64 = 0.1;
 
-/// CabinDressing.BERTH_COUNTS.
-const COUNTS: [(&str, i32); 9] = [
-    ("single", 1),
-    ("one", 1),
-    ("two", 2),
-    ("three", 3),
-    ("four", 4),
-    ("five", 5),
-    ("six", 6),
-    ("eight", 8),
-    ("ten", 10),
-];
-
 pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
 }
@@ -177,26 +166,6 @@ pub fn drawn(survey: &Survey) -> Vec<usize> {
         }
     }
     found
-}
-
-pub fn is_stateroom(room: &ShipRoom) -> bool {
-    room_kinds::says(&room.name, Says::Stateroom)
-}
-
-/// "three-berth …" gives 3; 0 when the name says none.
-pub fn berths_named(room: &ShipRoom) -> i32 {
-    let named = room.name.to_lowercase();
-    let Some(dash) = named.find("-berth") else {
-        return 0;
-    };
-    if dash == 0 {
-        return 0;
-    }
-    let first = &named[..dash];
-    COUNTS
-        .iter()
-        .find(|(word, _)| *word == first)
-        .map_or(0, |&(_, count)| count)
 }
 
 pub(crate) fn is_berth(blocker: &ShipBlocker) -> bool {
@@ -349,7 +318,7 @@ impl Cabins<'_> {
             return BTreeSet::new();
         }
         let mut bunked = BTreeSet::new();
-        for cells in furnishing::whole_rooms(&layout, &mut self.walls) {
+        for cells in room_walls::whole_rooms(&layout, &mut self.walls) {
             let stands = cells.iter().any(|&cell| {
                 let boxes = self.walls.boxes_at(&layout.rooms[cell], 0.0);
                 boxes.into_iter().any(slept_in)
@@ -365,7 +334,7 @@ impl Cabins<'_> {
     fn sling_where_none(&mut self) {
         let layout = Arc::clone(&self.layout);
         let kinds = self.survey.kinds();
-        for cells in furnishing::whole_rooms(&layout, &mut self.walls) {
+        for cells in room_walls::whole_rooms(&layout, &mut self.walls) {
             if kinds[cells[0]] != RoomKind::Cabin || self.berthed(&cells) {
                 continue;
             }
@@ -862,7 +831,7 @@ impl Cabins<'_> {
             let blocker = &layout.blockers[index];
             blocker.shape == BlockerShape::Box
                 && (blocker.bottom - floor).abs() < SLIVER
-                && !room_walls::is_wall(blocker)
+                && !her_walls::is_wall(blocker)
                 && blocker.top < floor + 1.5
                 && blocker.area.intersects(area, false)
         })

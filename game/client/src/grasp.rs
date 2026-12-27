@@ -1,7 +1,6 @@
 //! A hand of the film's people brought to what it holds, over what its clip does (ADR 0431).
 
-use crate::extras::Grip;
-use crate::people::{self, Bones};
+use crate::bones::Bones;
 use glam::{Mat3, Mat4, Quat, Vec3};
 use shoal_asset::figure::{Figure, Trs};
 
@@ -158,7 +157,7 @@ pub fn bring(
     }
     let skeleton = &figure.skeleton;
     let mut globals = Vec::new();
-    people::globals_into(skeleton, pose, &mut globals);
+    crate::bones::globals_into(skeleton, pose, &mut globals);
     let (_, body, _) = transform.to_scale_rotation_translation();
     let back = transform.inverse();
     let (mouth, _) = drawing::people_fx::mouth(head.0, head.1);
@@ -210,17 +209,17 @@ pub fn bring(
         let turn = body.inverse() * goal.turn;
         let wrist_to = back.transform_point3(goal.at) - turn * Vec3::Y * PALM;
         let lifted = Quat::IDENTITY.slerp(rises(wrist_to), holds);
-        people::turn_at(skeleton, pose, collar, lifted);
+        crate::bones::turn_at(skeleton, pose, collar, lifted);
         let [shoulder, elbow, wrist] = limb.map(|at| root + lifted * (at - root));
         let bends = shoulder + bend;
         let (first, second) = drawing::arm_reach::reach(shoulder, elbow, wrist, wrist_to, bends);
-        people::turn_at(skeleton, pose, upper, first);
-        people::turn_at(skeleton, pose, fore, second);
+        crate::bones::turn_at(skeleton, pose, upper, first);
+        crate::bones::turn_at(skeleton, pose, fore, second);
         let forearm = second * first * (wrist - elbow);
         let left = turn * own.turn.inverse() * (second * first * lifted).inverse();
         let rolled = Quat::IDENTITY.slerp(about(left, forearm), TWISTS);
-        people::turn_at(skeleton, pose, fore, rolled);
-        people::turn_at(skeleton, pose, hand, left * rolled.inverse());
+        crate::bones::turn_at(skeleton, pose, fore, rolled);
+        crate::bones::turn_at(skeleton, pose, hand, left * rolled.inverse());
         close((figure, bones), side, &reaches[side], pose);
     }
 }
@@ -269,13 +268,31 @@ fn close((figure, bones): (&Figure, &Bones), side: usize, reaches: &[Reach], pos
     }
 }
 
+/// Where one holds a thing, in the world: its palms, left then right, and its head's joint.
+#[derive(Clone, Copy, Debug)]
+pub struct Grip {
+    pub palms: [Palm; 2],
+    /// Left, then right, each its shoulder, elbow and wrist.
+    pub arms: [[Vec3; 3]; 2],
+    /// Its joint, and its turn from one that stands: left +X, up +Y, ahead +Z.
+    pub breast: (Vec3, Quat),
+    pub head: Vec3,
+    pub mouth: Vec3,
+    /// Its head's turn from one that stands and looks ahead.
+    pub looks: Quat,
+    pub breathes: Vec3,
+    pub up: Vec3,
+    pub ahead: Vec3,
+    pub inside: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn stood(figure: &Figure, pose: &[Trs], transform: Mat4) -> [Palm; 2] {
         let mut globals = Vec::new();
-        people::globals_into(&figure.skeleton, pose, &mut globals);
+        crate::bones::globals_into(&figure.skeleton, pose, &mut globals);
         let (_, body, _) = transform.to_scale_rotation_translation();
         palms(&Bones::of(&figure.skeleton), &globals).map(|palm| Palm {
             at: transform.transform_point3(palm.at),
@@ -310,7 +327,7 @@ mod tests {
             &mut pose,
         );
         let mut globals = Vec::new();
-        people::globals_into(&figure.skeleton, &pose, &mut globals);
+        crate::bones::globals_into(&figure.skeleton, &pose, &mut globals);
         let [upper, fore, _] = bones.arm(0).expect("an arm");
         let at = |node: usize| globals[node].w_axis.truncate();
         let palm = stood(figure, &pose, Mat4::IDENTITY)[0].at;
@@ -319,7 +336,7 @@ mod tests {
 
     #[test]
     fn an_elbow_goes_out_the_way_it_is_told_and_the_palm_stays() {
-        for figure in people::readied_figures().iter() {
+        for figure in crate::people::readied_figures().iter() {
             let by_mouth = Vec3::new(0.06, 1.55, 0.18);
             let out = |elbow| brought(figure, by_mouth, elbow);
             let [[_, side, held], [_, down, still]] =
@@ -331,7 +348,7 @@ mod tests {
 
     #[test]
     fn a_shoulder_goes_up_with_an_arm_that_is_raised() {
-        for figure in people::readied_figures().iter() {
+        for figure in crate::people::readied_figures().iter() {
             let shoulder = |to| brought(figure, to, None)[0];
             let low = shoulder(Vec3::new(0.25, 1.0, 0.15));
             let high = shoulder(Vec3::new(0.20, 2.2, 0.0));
@@ -342,7 +359,7 @@ mod tests {
 
     #[test]
     fn a_hand_goes_where_it_is_brought_and_the_other_stays() {
-        let figures = people::readied_figures();
+        let figures = crate::people::readied_figures();
         for figure in figures.iter() {
             let bones = Bones::of(&figure.skeleton);
             let transform = Mat4::from_scale_rotation_translation(
@@ -376,7 +393,7 @@ mod tests {
 
     #[test]
     fn a_hand_that_lets_go_of_what_is_out_of_its_reach_comes_back_evenly() {
-        let figures = people::readied_figures();
+        let figures = crate::people::readied_figures();
         let figure = &figures[0];
         let bones = Bones::of(&figure.skeleton);
         let told = (Mat4::IDENTITY, (Vec3::Y * 1.55, Quat::IDENTITY));
@@ -402,14 +419,14 @@ mod tests {
 
     #[test]
     fn a_hand_left_where_its_clip_has_it_may_yet_be_turned() {
-        let figures = people::readied_figures();
+        let figures = crate::people::readied_figures();
         for figure in figures.iter() {
             let bones = Bones::of(&figure.skeleton);
             let mut pose = figure.skeleton.rest.clone();
             let clip = figure.clip("Fiddle").expect("a fiddler");
             clip.sample(0.0, true, &mut pose);
             let mut globals = Vec::new();
-            people::globals_into(&figure.skeleton, &pose, &mut globals);
+            crate::bones::globals_into(&figure.skeleton, &pose, &mut globals);
             let (_, leant) = bones.breast(&globals).expect("a breast");
             let was = stood(figure, &pose, Mat4::IDENTITY);
             let told = (Mat4::IDENTITY, (Vec3::Y * 1.55, Quat::IDENTITY));

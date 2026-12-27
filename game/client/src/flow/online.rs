@@ -2,7 +2,7 @@
 
 use super::outcome::Outcome;
 use super::{Effect, Flow, OnMatch, Press, State};
-use crate::match_loop::Control;
+use crate::match_order::Control;
 use crate::online::{Phase, SessionAsk, SessionShown};
 use drawing::dusk::{self, TimeOfDay};
 use net::room_choices::RoomChoices;

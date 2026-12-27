@@ -1,7 +1,7 @@
 //! A lump of froth thrown off broken water, coming apart as it flies: `splash_picture`'s channels.
 
+use crate::billows::billowed;
 use crate::maths::{lerp, smoothstep};
-use crate::plumes::billowed;
 use crate::splash_picture::{framed, wet};
 use glam::Vec2;
 

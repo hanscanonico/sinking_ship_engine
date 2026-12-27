@@ -1,11 +1,15 @@
 //! Her machinery spaces dressed (tools/models/machinery.py), each part inside its box.
 
 use crate::door_leaf::Leaf;
-use crate::fittings::{stand_scaled, way, Fittings, Kit};
-use crate::house_trim;
-use crate::machinery::{self, Found, Piece};
+use crate::fittings::Fittings;
+use crate::furniture_boxes::AUXILIARY_BOX;
+use crate::house_windows;
+use crate::machinery::{self, Found, Piece, FRONT_CIRCLE, FRONT_DEPTH, STUB};
 use crate::paint::Finish;
+use crate::part_kit::Kit;
 use crate::room_sides::{Side, HEADROOM};
+use crate::stands::{stand_scaled, way};
+use crate::wall_dresser::BUCKETS;
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -28,7 +32,6 @@ pub(crate) const SIDE_PIPE: &str = "side_pipe";
 pub(crate) const BRACKET: &str = "pipe_bracket";
 pub(crate) const FLANGE: &str = "pipe_flange";
 pub const GAUGE_BOARD: &str = "gauge_board";
-pub const BUCKETS: &str = "fire_buckets";
 pub(crate) const COAL: &str = "coal_face";
 pub(crate) const TOOLS: &str = "stoking_tools";
 pub(crate) const TURBINE: &str = "lp_turbine";
@@ -54,7 +57,6 @@ const PARTS: [&str; 16] = [
 
 /// Long (X), deep (Y) and high, as made in tools/models/machinery.py.
 pub const BAY_BOX: GVec3 = GVec3::new(2.0, 2.0, 3.0);
-pub const AUXILIARY_BOX: GVec3 = GVec3::new(1.0, 1.0, 1.5);
 pub const CONDENSER_BOX: GVec3 = GVec3::new(4.0, 1.2, 2.0);
 pub const SHELL_BOX: GVec3 = GVec3::new(6.0, 4.8, 4.8);
 pub const UPTAKE_BOX: GVec3 = GVec3::new(6.0, 4.8, 1.0);
@@ -62,18 +64,7 @@ pub const UPTAKE_BOX: GVec3 = GVec3::new(6.0, 4.8, 1.0);
 /// Made along her (X), its exhaust trunk out to both sides.
 pub const TURBINE_BOX: GVec3 = GVec3::new(5.6, 7.6, 6.6);
 
-/// Out of the shell's end; a front is as wide and high as its shell.
-pub const FRONT_DEPTH: f32 = 0.12;
-pub const FRONT_CIRCLE: f32 = 4.7;
-
-/// Metres a bulkhead boiler's shell stands out before its front; the shell as made is SHELL_MADE.
-pub(crate) const STUB: f32 = 0.09;
 pub const SHELL_MADE: f32 = 5.76;
-
-/// Front and all.
-pub(crate) fn set_in_depth(radius: f64) -> f64 {
-    STUB as f64 + radius * FRONT_DEPTH as f64 * 2.0 / FRONT_CIRCLE as f64
-}
 
 /// Made for an engine this broad, drawn smaller on a smaller one, over its crankcase.
 pub(crate) const CONTROLS_BREADTH: f32 = 1.4;
@@ -244,14 +235,14 @@ fn glass(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec<Sh
     let mut panes = Vec::new();
     for opening in layout.structure.iter().flat_map(|s| &s.openings) {
         match opening.kind {
-            OpeningKind::Porthole => panes.extend(house_trim::ports(layout, opening)),
+            OpeningKind::Porthole => panes.extend(house_windows::ports(layout, opening)),
             OpeningKind::Window => panes.push(opening.clone()),
             _ => {}
         }
     }
     panes.extend(crate::traced_lights::others(layout));
     if let Some(indoors) = indoors {
-        let hung = house_trim::house_windows(layout, indoors);
+        let hung = house_windows::house_windows(layout, indoors);
         panes.extend(hung.into_iter().map(|(window, _, _)| window));
     }
     panes

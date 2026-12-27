@@ -18,6 +18,7 @@ pub mod font;
 pub mod geom;
 pub mod glyphs;
 mod gpu;
+pub mod memory;
 pub mod mips;
 pub mod soft;
 pub mod text;
@@ -28,11 +29,11 @@ pub use draw::{DrawCmd, DrawList, ImageId, UiVertex};
 pub use font::{FontError, FontId, Fonts, LineMetrics};
 pub use geom::{Color, Rect};
 pub use gpu::UiRenderer;
+pub use memory::{Id, Input, Nav};
 pub use text::{Align, TextLayout, TextOutline, TextShadow, TextStyle, VAlign};
 pub use ui::{Label, Skin, Slice, Ui, UiContext, ATLAS_MAX_SIZE, ATLAS_SIZE};
 pub use widgets::{
-    ButtonStyle, Column, Id, Input, ListResponse, ListStyle, Nav, Response, SliderStyle,
-    ToggleStyle,
+    ButtonStyle, Column, ListResponse, ListStyle, Response, SliderStyle, ToggleStyle,
 };
 
 pub use glam::Vec2;

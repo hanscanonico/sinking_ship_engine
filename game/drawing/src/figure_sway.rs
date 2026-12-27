@@ -3,7 +3,6 @@
 use crate::figure_move::FigureMove;
 use crate::figure_spring::{self, Spring};
 use crate::maths::{smoothstep, GRAVITY};
-use crate::seat_figure::model_turn;
 use glam::{Quat, Vec2, Vec3};
 use std::f32::consts::{PI, TAU};
 
@@ -410,6 +409,11 @@ pub fn regard(eyes: Vec3, ahead: Vec3, places: impl IntoIterator<Item = Vec3>) -
         nearest = Some(place);
     }
     nearest
+}
+
+/// The baked figure faces +Z at rest (ADR 0003); a body facing nowhere faces her bow, +X.
+pub(crate) fn model_turn() -> Quat {
+    Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)
 }
 
 #[cfg(test)]

@@ -515,7 +515,7 @@ impl LightsGpu {
         let module = crate::shader(device, "clusters", "clusters");
         let pl = bind::pipeline_layout(device, "clusters", &[&cl_layout]);
         let cluster_pipeline =
-            crate::pipelines::compute_pipeline(device, "clusters", &pl, &module, "build");
+            crate::compute::compute_pipeline(device, "clusters", &pl, &module, "build");
 
         let atlas = texture::made(
             device,

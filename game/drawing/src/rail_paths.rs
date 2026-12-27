@@ -1,8 +1,7 @@
 //! What a rail is drawn along: where her data steps a deck in, her side's curve (ADR 0385).
 
-use crate::axes;
-use crate::bulwark;
 use crate::railing_remains::{self, Filed, SLIVER};
+use crate::{axes, ship_looks};
 use glam::Vec3;
 use sim::ship_layout::ShipLayout;
 use sim::vec2::Vec2;
@@ -53,7 +52,7 @@ pub struct Eased {
 impl RailPaths {
     /// Straight, as her data has them, but on a ship whose bulwarks are drawn.
     pub fn of(layout: &ShipLayout) -> RailPaths {
-        if !bulwark::has_teak_rails(layout) {
+        if !ship_looks::has_teak_rails(layout) {
             let paths = layout.railings.iter().map(|r| vec![r.from, r.to]);
             return RailPaths {
                 paths: paths.collect(),

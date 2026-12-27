@@ -1,11 +1,10 @@
 //! Her walls of windows, plate cut through: A deck's promenade screen, her bridge (ADR 0385).
 
-use crate::axes;
 use crate::bulwark::{self, Line};
 use crate::mesh_builder::MeshBuilder;
+use crate::on_top::BRIDGE_ROOF;
 use crate::paint::ShipPaint;
-use crate::ship_looks;
-use crate::traced_lights;
+use crate::{axes, ship_looks, traced_lights};
 use glam::Vec3;
 use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
@@ -13,7 +12,6 @@ use sim::ship_layout::ShipLayout;
 pub const PROMENADE: &str = "promenade screen";
 pub const BRIDGE_FRONT: &str = "bridge front";
 pub const BRIDGE_SIDE: &str = "bridge side";
-pub const BRIDGE_ROOF: &str = "bridge roof";
 
 /// Her bridge's windows, in metres: sill and head over its deck, how wide, how far apart.
 const BRIDGE_SILL: f64 = 1.25;
@@ -56,7 +54,7 @@ pub struct Window {
 }
 
 /// The name of a wall of windows, None for any other blocker.
-fn wall(blocker: &ShipBlocker) -> Option<&'static str> {
+pub(crate) fn wall(blocker: &ShipBlocker) -> Option<&'static str> {
     [PROMENADE, BRIDGE_FRONT, BRIDGE_SIDE]
         .into_iter()
         .find(|wall| blocker.name == *wall)
@@ -64,16 +62,6 @@ fn wall(blocker: &ShipBlocker) -> Option<&'static str> {
 
 pub fn is_one(blocker: &ShipBlocker) -> bool {
     wall(blocker).is_some() || blocker.name == BRIDGE_ROOF
-}
-
-/// Whether her bridge's roof lies over a wall up to its planks, which the wall's top would show in.
-pub fn roofs_over(layout: &ShipLayout, wall: &ShipBlocker) -> bool {
-    layout.blockers.iter().any(|roof| {
-        roof.name == BRIDGE_ROOF
-            && !std::ptr::eq(roof, wall)
-            && (roof.top - wall.top).abs() < 0.01
-            && roof.area.grow(0.01).encloses(wall.area)
-    })
 }
 
 /// Down the middle of the wall, from its foot; and half its thickness.
@@ -212,7 +200,7 @@ fn swept(layout: &ShipLayout, blocker: &ShipBlocker) -> Option<[f32; 2]> {
 }
 
 /// Her navigating bridge's: planked over, white under, on beams across where no room is beneath.
-fn roof(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBlocker) {
+pub(crate) fn roof(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBlocker) {
     let (area, white) = (blocker.area, ShipPaint::House.index());
     let (from, to) = (area.position, area.end());
     let corner = |x: f64, z: f64, y: f64| axes::point_of(x, y, z);

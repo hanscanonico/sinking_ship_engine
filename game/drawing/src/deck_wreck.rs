@@ -1,9 +1,8 @@
 //! A collapsing deck drawn as a rim and three jagged shards; her ship space, sim axes.
 
-use crate::axes;
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::ShipPaint;
-use crate::ship_drawing;
+use crate::{axes, her_measures, ship_drawing};
 use sim::basis::Basis;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -32,7 +31,7 @@ pub(crate) const DROOP: f64 = 0.25;
 /// Share of the fall.
 pub const BREAK_AT: f64 = 0.5;
 
-pub const PLANK: f64 = ship_drawing::DECK_THICKNESS as f64;
+pub const PLANK: f64 = her_measures::DECK_THICKNESS as f64;
 
 /// StructureView's; WRECK_TILT in radians, about her length.
 pub(crate) const WRECK_LIFT: f64 = 0.18;

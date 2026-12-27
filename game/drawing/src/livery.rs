@@ -1,14 +1,13 @@
 //! Her outside paint (ADR 0038): `u` along her, heights over her boot line but her ports' `v`.
 
-use crate::hull_drawing::{self, BOOT_ABOVE, TRANSOM_U};
+use crate::black_line::{black_at, black_top};
+use crate::her_measures::{BOOT_ABOVE, TRANSOM_U};
 use crate::hull_gear::HullGear;
-use crate::hull_shape::HullShape;
+use crate::hull_shape::{self, HullShape};
 use crate::room_kind::RoomKind;
+use crate::ship_looks::{scheme, Scheme, Srgb};
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
-
-/// sRGB, 0..1.
-pub type Srgb = [f32; 3];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Band {
@@ -64,58 +63,7 @@ pub struct Draft {
     pub top: f32,
 }
 
-/// Her white's foot on two parabolas from its lowest, a gilt line along under it (ADR 0385).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct WhiteLine {
-    /// Each (along her, metres over her waterline): in her own space, so her pieces keep it.
-    pub low: [f64; 2],
-    pub bow: [f64; 2],
-    pub stern: [f64; 2],
-    pub gilt: f64,
-}
-
-impl WhiteLine {
-    /// Metres over her waterline.
-    pub fn over_water(&self, x: f64) -> f64 {
-        let end = if x >= self.low[0] {
-            self.bow
-        } else {
-            self.stern
-        };
-        let share = (x - self.low[0]) / (end[0] - self.low[0]);
-        self.low[1] + (end[1] - self.low[1]) * share * share
-    }
-}
-
-/// Tints over Unity's paints where they differ (None keeps it).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Scheme {
-    pub hull: Option<Srgb>,
-    pub bottom: Option<Srgb>,
-    pub house: Option<Srgb>,
-    pub funnel: Option<Srgb>,
-    pub funnel_top: Option<Srgb>,
-    /// Colour, width, and how far its top stands under her black's top.
-    pub sheer_line: Option<(Srgb, f32, f32)>,
-    pub white_line: Option<WhiteLine>,
-    /// A boot-topping: up so far from her boot line.
-    pub boot_top: Option<(Srgb, f32)>,
-    /// From so high over her waterline up.
-    pub upper: Option<(Srgb, f32)>,
-    /// 0 new paint, 1 a working ship's, 2 rust-streaked.
-    pub age: f32,
-    pub bow: &'static str,
-    pub stern: &'static str,
-    pub port_of: &'static str,
-    pub lettering: Srgb,
-}
-
 pub const DRAFT_WHITE: Srgb = [0.9, 0.9, 0.86];
-
-/// From `data/ships.json` (`ship_looks`).
-pub fn scheme(name: &str) -> Scheme {
-    crate::ship_looks::of(name).scheme
-}
 
 /// A name's height per metre of her length (a Titanic's 0.46 m), and the least and most.
 pub(crate) const NAME_PER_LENGTH: f64 = 0.0017;
@@ -264,52 +212,6 @@ pub fn lettered_width(words: &str, height: f64) -> f64 {
     (words.chars().count() as f64 * 6.0 - 1.0).max(0.0) * height / 7.0
 }
 
-/// How high her black runs at `x`: to her white line's gilt, else to `black_top`.
-pub fn black_at(layout: &ShipLayout, x: f64) -> f64 {
-    let line = scheme(&layout.resource_name).white_line;
-    match (line, layout.structure.as_deref()) {
-        (Some(line), Some(structure)) => structure.waterline_y + line.over_water(x) - line.gilt,
-        _ => black_top(layout),
-    }
-}
-
-/// Its lowest under a white line, else her `white_above`, else her longest section top.
-fn black_top(layout: &ShipLayout) -> f64 {
-    if let Some(line) = scheme(&layout.resource_name).white_line {
-        return black_at(layout, line.low[0]);
-    }
-    if layout.white_above.is_finite() {
-        return layout.white_above;
-    }
-    let Some(structure) = layout.structure.as_deref() else {
-        return layout.freeboard;
-    };
-    let mut runs: Vec<(f64, f64)> = Vec::new();
-    for section in &structure.sections {
-        let top = section
-            .outline
-            .iter()
-            .map(|p| p.y)
-            .fold(f64::NEG_INFINITY, f64::max);
-        match runs
-            .iter_mut()
-            .find(|(height, _)| (height - top).abs() < 0.01)
-        {
-            Some(run) => run.1 += section.length,
-            None => runs.push((top, section.length)),
-        }
-    }
-    runs.iter()
-        .fold((0.0, f64::NEG_INFINITY), |best, &(height, long)| {
-            if long > best.1 + 1e-9 {
-                (height, long)
-            } else {
-                best
-            }
-        })
-        .0
-}
-
 /// Under her sheer as drawn, wherever along the name it is lowest.
 fn bow_name(
     shape: &HullShape,
@@ -450,7 +352,7 @@ fn port_rows(layout: &ShipLayout, shape: &HullShape, boot: f64) -> Vec<PortRow> 
                 && opening.facing() == 2
                 && opening.joins.iter().any(|j| j == ShipOpening::SEA)
         })
-        .flat_map(|opening| crate::house_trim::ports(layout, opening));
+        .flat_map(|opening| crate::house_windows::ports(layout, opening));
     let traced = crate::traced_lights::others(layout)
         .into_iter()
         .filter(|light| light.kind == OpeningKind::Porthole);
@@ -460,7 +362,7 @@ fn port_rows(layout: &ShipLayout, shape: &HullShape, boot: f64) -> Vec<PortRow> 
         let (x, y) = (port.centre.x, port.centre.y);
         if clear(x, y) {
             let way = if port.centre.z > 0.0 { 1 } else { -1 };
-            let v = hull_drawing::paint_v(shape, x, y, way, boot);
+            let v = hull_shape::paint_v(shape, x, y, way, boot);
             sides[usize::from(way > 0)].push([shape.paint_u(x) as f32, v as f32]);
         }
     }
@@ -584,7 +486,7 @@ fn rooms_rows(
                 ports: (0..count)
                     .map(|i| {
                         let u = from as f32 + i as f32 * PORT_PITCH;
-                        let v = hull_drawing::paint_v(shape, u as f64, y, 1, boot);
+                        let v = hull_shape::paint_v(shape, u as f64, y, 1, boot);
                         [u, v as f32]
                     })
                     .collect(),

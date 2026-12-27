@@ -2,7 +2,7 @@
 
 use super::cast::eased;
 use super::reel::{placed, Hers, On, Reel, Shot};
-use crate::extras::Grip;
+use crate::grasp::Grip;
 #[cfg(test)]
 use crate::grasp::Palm;
 use crate::kit::{Finishes, PieceKey};
@@ -754,7 +754,7 @@ impl Props {
         place: Mat4,
         items: &mut Vec<DrawItem>,
     ) {
-        let layers = crate::people::layers(inside);
+        let layers = crate::draw_layers::layers(inside);
         let pieces = self.part(r, finishes, part).iter();
         let drawn = |&(mesh, paint): &_| DrawItem::new(mesh, paint, place).with_layers(layers);
         items.extend(pieces.map(drawn));

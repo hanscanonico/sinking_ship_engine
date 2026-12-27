@@ -1,12 +1,12 @@
 //! The match as the window sees it, ticking on its own thread (ADR 0007).
 
-use crate::applied;
 use crate::bindings::{self, KeyBindings, KeyInput};
-use crate::dressing::waterline;
 use crate::her_frame::Placed;
-use crate::match_loop::{self, Between, Shown, Ticking};
+use crate::match_loop::Ticking;
 use crate::match_start::MatchStart;
-use crate::{sinking, view};
+use crate::seen::{self, Between, Shown};
+use crate::waterline::waterline;
+use crate::{applied, rebinding, sinking, view, wish};
 use drawing::burst_look;
 use drawing::ghost_walk::GhostWalk;
 use drawing::head_motion::{Felt, Head, HeadMotion};
@@ -36,7 +36,7 @@ const MOST_LOWERED: f64 = 0.15;
 
 /// `seat` between two ticks, its look at `yaw` in its frame.
 fn felt(game: &Shown, seat: usize, yaw: f64, alpha: f64) -> Felt {
-    let moving = |seen: &match_loop::Seen| {
+    let moving = |seen: &seen::Seen| {
         field(&seen.snapshot, "seats")
             .as_records()
             .get(seat)
@@ -156,7 +156,7 @@ impl MatchView {
             (wish.yaw, wish.pitch) = look.turned(wish.yaw, wish.pitch, look.counts(input, dt));
         }
         let asked = if detached {
-            bindings::Asked::default()
+            rebinding::Asked::default()
         } else {
             hands(input, keys, look.sticks)
         };
@@ -228,7 +228,7 @@ impl MatchView {
                     .y
                     .clamp(-1.0, 1.0)
                     .asin()
-                    .clamp(-match_loop::PITCH_LIMIT, match_loop::PITCH_LIMIT);
+                    .clamp(-wish::PITCH_LIMIT, wish::PITCH_LIMIT);
                 self.free = false;
                 return;
             }
@@ -257,7 +257,7 @@ impl MatchView {
         });
         if let Some((from, to)) = ghost.walk.turned {
             // Onto another frame of her faces: the look turned with it (LocalInputSource.TurnFace).
-            let ahead = sim::Faces::to_frame(to) * match_loop::ahead(from, ghost.yaw);
+            let ahead = sim::Faces::to_frame(to) * seen::ahead(from, ghost.yaw);
             ghost.yaw = ahead.z.atan2(ahead.x);
         }
         if !on {
@@ -465,7 +465,7 @@ pub fn over_sea(eye: Vec3, sea: f32, dry: &[DryBox], dt: f32) -> Vec3 {
 }
 
 /// The mouse's buttons and the pad are the menus' while the pointer is free.
-fn hands(input: &Input, keys: &KeyBindings, sticks: applied::Sticks) -> bindings::Asked {
+fn hands(input: &Input, keys: &KeyBindings, sticks: applied::Sticks) -> rebinding::Asked {
     let asked = keys.wish(&|k| match k {
         KeyInput::Key(code) => input.key(code),
         KeyInput::Mouse(button) => input.grabbed && input.mouse(button),

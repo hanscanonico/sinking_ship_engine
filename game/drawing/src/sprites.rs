@@ -111,7 +111,7 @@ impl SpriteLook {
 
     pub fn sheet(self) -> Option<(u32, u32)> {
         match self {
-            SpriteLook::Smoke => Some((crate::plumes::BILLOWS, crate::plumes::BILLOWS)),
+            SpriteLook::Smoke => Some((crate::billows::BILLOWS, crate::billows::BILLOWS)),
             SpriteLook::Mist
             | SpriteLook::Churn
             | SpriteLook::Steam

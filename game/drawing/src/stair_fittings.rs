@@ -1,12 +1,14 @@
 //! Her stairs, each built inside its ramp, treads within half a step of the slope a body walks.
 
 use crate::axes;
-use crate::fittings::{stand, stand_scaled, Coats, Fittings, Kit};
+use crate::fittings::{Coats, Fittings};
 use crate::grand_stair::{self, Grand};
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::Finish;
-use crate::public_fittings::{self, Style};
-use crate::stair_steps::StairSteps;
+use crate::part_kit::Kit;
+use crate::room_style::{self, Style};
+use crate::stair_steps::{StairSteps, WEB};
+use crate::stands::{stand, stand_scaled};
 use glam::Vec3;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -25,9 +27,6 @@ pub(crate) fn has(kit: &dyn Kit) -> bool {
     kit.has(TREAD)
 }
 
-/// The highest step, and the going a shallow stair is given steps for.
-pub(crate) const STEP_RISE: f64 = 0.2;
-pub const GOING: f64 = 0.28;
 /// Of a short stair, a body on its middle stands out over the deck it comes up through.
 const UNDER_ITS_HEAD: f64 = 0.15;
 
@@ -39,8 +38,6 @@ pub const TREAD_THICK: f32 = 0.04;
 /// Plumb, over the nosings to under them: a ship's stair plate, not a wall down its side.
 pub const STRINGER_DEEP: f32 = 0.25;
 
-/// In from the stair's edge: where its treads start, and its stanchions and rails stand.
-pub(crate) const WEB: f32 = 0.06;
 pub(crate) const POST: f32 = 0.028;
 
 /// Rails over the pitch line; end stanchions in from each end of the run, at most so far apart.
@@ -259,7 +256,7 @@ fn in_a_hall(layout: &ShipLayout, ramp: &ShipRamp) -> bool {
         floored
             && room.area.has_point(middle)
             && matches!(
-                public_fittings::style_named(&room.name),
+                room_style::style_named(&room.name),
                 Style::Landing | Style::Entrance
             )
     })

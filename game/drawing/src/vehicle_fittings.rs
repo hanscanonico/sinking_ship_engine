@@ -1,14 +1,13 @@
 //! A ferry's vehicle deck (tools/models/holds.py), all of it no deeper than a wall fitting.
 
-use crate::axes;
-use crate::fittings::{stand_scaled, way, Fittings, Kit};
-use crate::hold_fittings;
-use crate::lettering;
-use crate::machinery;
+use crate::fittings::Fittings;
 use crate::paint::Finish;
+use crate::part_kit::Kit;
 use crate::room_kind::RoomKind;
 use crate::room_sides::{self, Side};
 use crate::sign_font::SignFont;
+use crate::stands::{stand_scaled, way};
+use crate::{axes, hold_fittings, lettering, machinery};
 use glam::{Mat4, Vec2 as GVec2, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_blocker::BlockerShape;

@@ -1,7 +1,6 @@
 //! Which of the kit's framed seascapes hangs where a family hangs a `picture` (ADR 0173).
 
-use crate::cabin_fittings::PICTURE;
-use crate::fittings::Kit;
+use crate::part_kit::Kit;
 use glam::Vec3;
 use std::borrow::Cow;
 
@@ -31,6 +30,8 @@ pub(crate) fn hung(kit: &dyn Kit, part: Cow<'static, str>, at: Vec3) -> Cow<'sta
         part
     }
 }
+
+pub const PICTURE: &str = "picture";
 
 #[cfg(test)]
 mod tests {

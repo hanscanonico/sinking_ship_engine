@@ -1,16 +1,16 @@
 //! Each of her rooms checked for sense: a way in, and furniture as a room would hold it (ADR 0148).
 
 use crate::deck_floor::DeckFloor;
-use crate::door_fittings::Doorway;
-use crate::fittings::{EveryPart, Fittings};
-use crate::furnishing;
+use crate::door_fittings::{self, Doorway};
+use crate::fittings::Fittings;
 use crate::furniture_kind::FurnitureKind;
+use crate::part_kit::EveryPart;
 use crate::room_furniture::{self, Piece};
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_walls::{self, RoomWalls, SLIVER};
 use crate::survey::Survey;
-use crate::{axes, door_fittings, ship_drawing, ship_fittings};
+use crate::{axes, her_walls, ship_fittings, sorting};
 use sim::ai::walk_graph::WalkGraph;
 use sim::brawl_rules::BrawlRules;
 use sim::rect2::Rect2;
@@ -358,7 +358,7 @@ pub fn contents(layout: &Arc<ShipLayout>, rules: &BrawlRules) -> Vec<Contents> {
 fn doors_of(layout: &Arc<ShipLayout>, whole: &[usize]) -> (Vec<usize>, Vec<usize>) {
     let mut frames = vec![0; layout.rooms.len()];
     let mut doors = vec![0; layout.rooms.len()];
-    let fittings = Fittings::new(&EveryPart, layout, ship_drawing::indoors(layout));
+    let fittings = Fittings::new(&EveryPart, layout, sorting::indoors(layout));
     let Some(laid) = door_fittings::lay(&fittings) else {
         return (frames, doors);
     };
@@ -389,7 +389,7 @@ fn beside<'a>(layout: &'a ShipLayout, doorway: &'a Doorway) -> impl Iterator<Ite
 /// Each room's index of the whole room it is a piece of (its first, largest piece).
 fn whole_of(layout: &ShipLayout, walls: &mut RoomWalls) -> Vec<usize> {
     let mut whole = vec![0; layout.rooms.len()];
-    for cells in furnishing::whole_rooms(layout, walls) {
+    for cells in room_walls::whole_rooms(layout, walls) {
         for &cell in &cells {
             whole[cell] = cells[0];
         }
@@ -438,7 +438,7 @@ impl<'a> Look<'a> {
         }
         let mut drawn_in: Vec<Vec<Drawn>> = (0..layout.rooms.len()).map(|_| Vec::new()).collect();
         let mut fittings =
-            Fittings::new(&EveryPart, layout, ship_drawing::indoors(layout)).with_rules(rules);
+            Fittings::new(&EveryPart, layout, sorting::indoors(layout)).with_rules(rules);
         ship_fittings::dress(&mut fittings);
         gather(
             &fittings,
@@ -506,7 +506,7 @@ impl<'a> Look<'a> {
         if let Some(piece) = self.pieces.iter().find(|piece| piece.index == blocker) {
             return piece.kind.name().to_owned();
         }
-        if room_walls::is_wall(box_) {
+        if her_walls::is_wall(box_) {
             return "a wall".to_owned();
         }
         if box_.name.is_empty() {
@@ -614,7 +614,7 @@ impl<'a> Look<'a> {
                     for blocker in self.walls.near(door) {
                         let box_ = &layout.blockers[blocker];
                         let plan = room_walls::plan_of(box_);
-                        if room_walls::is_wall(box_)
+                        if her_walls::is_wall(box_)
                             || box_.in_a_stair()
                             || box_.top <= floor + self.shin
                             || box_.bottom >= floor + self.head
@@ -788,7 +788,7 @@ impl<'a> Look<'a> {
                         .into_iter()
                         .map(|index| &self.layout.blockers[index])
                         .any(|box_| {
-                            room_walls::is_wall(box_)
+                            her_walls::is_wall(box_)
                                 && box_.bottom <= floor + SLIVER
                                 && box_.top >= floor + PARTITION
                                 && box_.area.intersects(between, false)

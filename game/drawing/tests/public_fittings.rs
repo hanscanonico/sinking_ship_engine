@@ -1,11 +1,12 @@
 //! The Titanic's public rooms dressed as the Godot game dresses them.
 
 use crate::common;
+use drawing::pictures::PICTURE;
+use drawing::room_style::{self, Style};
+use drawing::sorting;
 
-use drawing::cabin_fittings::PICTURE;
 use drawing::hall_suites::BOWL;
-use drawing::public_fittings::{self as public, Placed, Style};
-use drawing::ship_drawing;
+use drawing::public_fittings::{self as public, Placed};
 use drawing::survey::Survey;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
@@ -13,7 +14,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
-    let indoors = ship_drawing::indoors(layout);
+    let indoors = sorting::indoors(layout);
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
@@ -52,7 +53,7 @@ fn the_titanics_rooms_are_dressed_in_their_manners() {
         "a capital on each of its pilasters"
     );
     assert!(of(&saloon, public::SCONCE) > 4, "its sconces");
-    assert!(of(&saloon, public::CHANDELIER) > 0, "its chandeliers");
+    assert!(of(&saloon, room_style::CHANDELIER) > 0, "its chandeliers");
     let second = count(&layout, &placed, "second-class dining saloon");
     assert!(
         of(&second, public::SHAFT) > 0,
@@ -66,7 +67,7 @@ fn the_titanics_rooms_are_dressed_in_their_manners() {
     let lounge = count(&layout, &placed, "first-class lounge");
     assert!(of(&lounge, public::MIRROR) > 0, "the lounge's mirrors");
     assert!(
-        of(&lounge, public::CHANDELIER) > 0,
+        of(&lounge, room_style::CHANDELIER) > 0,
         "the lounge's chandeliers"
     );
     let smoking = count(&layout, &placed, "first-class smoking room");
@@ -108,7 +109,7 @@ fn the_titanics_cafes_wear_trellis_on_their_clear_walls() {
     let mut cafes = BTreeMap::new();
     for panel in &panels {
         let room = &layout.rooms[panel.room];
-        assert_eq!(public::style_of(room), Style::Cafe, "{}", room.name);
+        assert_eq!(room_style::style_of(room), Style::Cafe, "{}", room.name);
         *cafes.entry(panel.room).or_insert(0) += 1;
         let at = drawing::axes::to_sim(panel.place.w_axis.truncate());
         assert!(
@@ -131,7 +132,7 @@ fn the_titanics_cafes_wear_trellis_on_their_clear_walls() {
     let all = layout
         .rooms
         .iter()
-        .filter(|room| public::style_of(room) == Style::Cafe)
+        .filter(|room| room_style::style_of(room) == Style::Cafe)
         .count();
     assert_eq!(cafes.len(), all, "every café of hers");
     assert!(
@@ -162,23 +163,23 @@ fn a_rooms_name_says_its_style() {
         ..ShipRoom::default()
     };
     assert_eq!(
-        public::style_of(&room("third-class smoking room")),
+        room_style::style_of(&room("third-class smoking room")),
         Style::Third
     );
     assert_eq!(
-        public::style_of(&room("grand staircase, A deck")),
+        room_style::style_of(&room("grand staircase, A deck")),
         Style::Landing
     );
     assert_eq!(
-        public::style_of(&room("first-class entrance, B deck")),
+        room_style::style_of(&room("first-class entrance, B deck")),
         Style::Entrance
     );
     assert_eq!(
-        public::style_of(&room("verandah café and palm court")),
+        room_style::style_of(&room("verandah café and palm court")),
         Style::Cafe
     );
     assert_eq!(
-        public::style_of(&room("second-class library")),
+        room_style::style_of(&room("second-class library")),
         Style::Reading
     );
 }

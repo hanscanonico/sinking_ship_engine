@@ -1,15 +1,14 @@
 //! The lights on her open decks: Unity's DeckLightsTests.
 
 use crate::common;
+use drawing::part_kit::EveryPart;
 
-use drawing::axes;
 use drawing::deck_light_places::{self, Kind, Light};
 use drawing::deck_lights::{self, DeckLights};
-use drawing::fittings::{EveryPart, Fittings, Placement};
-use drawing::house_dressing;
+use drawing::fittings::{Fittings, Placement};
 use drawing::hull_shape::HullShape;
-use drawing::lamp_places;
 use drawing::paint::Finish;
+use drawing::{axes, house_dressing, lamp_places};
 use sim::brawl_rules::BrawlRules;
 use sim::match_choices::MatchChoices;
 use sim::match_rules::MatchRules;
@@ -137,7 +136,7 @@ fn each_door_lamps_glass_is_in_a_cage() {
     for ship in ["steamer", "trawler", "freighter", "titanic"] {
         let (_, lights) = lights_of(ship);
         let layout = common::ship(ship);
-        let indoors = drawing::ship_drawing::indoors(&layout);
+        let indoors = drawing::sorting::indoors(&layout);
         let mut fittings = Fittings::new(&EveryPart, &layout, indoors);
         house_dressing::dress(&mut fittings);
         let cages: Vec<&Placement> = (fittings.placements.iter())

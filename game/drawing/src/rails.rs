@@ -1,17 +1,15 @@
 //! Her railings a span at a time: open rails, bulwarks and balustrades, whole or torn away.
 
-use crate::axes;
-use crate::balustrade;
-use crate::bulwark::{self, Bulwarks};
+use crate::bulwark::Bulwarks;
+use crate::her_measures::RAIL_THICKNESS;
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::ShipPaint;
 use crate::rail_paths::{self, Eased, RailPaths, POST_SPACING};
-use crate::railing_remains;
+use crate::{axes, balustrade, railing_remains, ship_looks};
 use glam::Vec3;
 use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
 
-pub(crate) const RAIL_THICKNESS: f32 = 0.045;
 /// A liner's top rail in the open, of teak; below decks, and about a raised roof, it is iron.
 const TEAK_RAIL: f32 = 0.075;
 /// A deck raised over a room higher than its fellows, as her data's name for it begins.
@@ -40,7 +38,7 @@ impl Rails {
             paths,
             bulwarks,
             open,
-            teak: bulwark::has_teak_rails(layout),
+            teak: ship_looks::has_teak_rails(layout),
         }
     }
 

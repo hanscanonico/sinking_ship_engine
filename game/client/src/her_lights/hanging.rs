@@ -1,8 +1,8 @@
 //! Her lamps' fittings, swung near the eye as her motion pulls them, lit as their lamps are.
 
 use super::lamps::Lamps;
-use super::photometry;
 use crate::kit::{KitGpu, ModelKit, PieceKey};
+use crate::photometry;
 use crate::swinging::{Hangs, Rack, Rolling, NEAR};
 use drawing::far_cull;
 use drawing::grand_stair::Flame;
@@ -108,7 +108,7 @@ impl Hanging {
         flames: &[Flame],
     ) -> Hanging {
         let globe = kit.part(drawing::lamp_fittings::GLOBE);
-        let chandelier = kit.part(drawing::public_fittings::CHANDELIER);
+        let chandelier = kit.part(drawing::room_style::CHANDELIER);
         let caged = kit.part(drawing::lamp_fittings::CAGED);
         let cord = kit.part(lamp_hang::CORD_PART);
         let mut pendants = lamp_hang::pendants(lamps.planned(), halls);
@@ -144,7 +144,7 @@ impl Hanging {
             gpu.glowing(r, kit, Finish::Glow, emergency),
             gpu.glowing(r, kit, Finish::Glow, generator),
         ];
-        let layers = crate::fitted::layers(true);
+        let layers = crate::draw_layers::layers(true);
         let mut items = Vec::new();
         for (at, pendant) in pendants.iter().enumerate() {
             let part = part_of(pendant.fitting).expect("a part the kit has");
@@ -344,7 +344,7 @@ mod tests {
         let (light, turn) = hanging.lamp(0).expect("it hangs");
         let drawn = out[0]
             .transform
-            .transform_point3(-Vec3::Y * lamp_hang::CHANDELIER_LIGHT);
+            .transform_point3(-Vec3::Y * drawing::room_style::CHANDELIER_LIGHT);
         assert!((drawn - ship.transform_point3(light)).length() < 1e-5);
         assert!(turn != Quat::IDENTITY, "turned off her deckhead's square");
     }

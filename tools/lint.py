@@ -14,6 +14,7 @@ not installed is skipped, or fails with --strict (CI). The programs: tools/requi
   layers    no engine crate (shoal/*) depends on a game crate (game/*)
   unused    no dependency a crate does not use, by cargo-machete
   features  every library with the same features whichever crates are built (tools/feature_sets.py)
+  circles   no modules of a crate that need each other in a circle (tools/module_circles.py)
   adrs      the ADRs' numbers: each once, each with its status and summary, each one cited there (tools/adr.py)
 """
 
@@ -129,6 +130,10 @@ def features():
     return run([sys.executable, os.path.join(ROOT, "tools", "feature_sets.py")])
 
 
+def circles():
+    return run([sys.executable, os.path.join(ROOT, "tools", "module_circles.py")])
+
+
 def adrs():
     return run([sys.executable, os.path.join(ROOT, "tools", "adr.py"), "check"])
 
@@ -143,6 +148,7 @@ LINTERS = {
     "layers": layers,
     "unused": unused,
     "features": features,
+    "circles": circles,
     "adrs": adrs,
 }
 

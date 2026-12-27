@@ -1,8 +1,7 @@
 //! The water pouring through her openings as drawn: transparent unit meshes, no depth write.
 
-use crate::maths::GRAVITY_F64 as GRAVITY;
 use crate::pocket_plan::{self, Bubbles, PocketPlan};
-use crate::pour_body::Body;
+use crate::pour_body::{falling_speed, Body, SLIVER};
 use crate::pour_plan::{Burst, Crossing, PourPlan, Sheet, FROTH_LIFT, SEA};
 use crate::water_flow::Landing;
 use sim::aabb::Aabb;
@@ -193,22 +192,7 @@ impl InnerPours {
     }
 }
 
-/// m/s.
-pub fn falling_speed(fall: f64) -> f64 {
-    (2.0 * GRAVITY * fall.max(0.0)).sqrt().max(LANDS_LEAST)
-}
-
-/// m/s: it crosses its throw in the time it takes to fall.
-pub fn thrown_speed(thrown: f64, fall: f64) -> f64 {
-    thrown.abs() / (2.0 * fall.max(0.05) / GRAVITY).sqrt()
-}
-
-/// Metres: a pour falling less is a line drawn over the waves before it.
-pub const SLIVER: f64 = 0.12;
 const STEEPEST: f64 = 0.4;
-
-/// m/s.
-pub(crate) const LANDS_LEAST: f64 = 0.5;
 
 fn hang(frame: &mut Pours, index: usize, sheet: &Sheet, clock: f32) {
     let body = Body::of(index, sheet, clock).map(|mut body| {

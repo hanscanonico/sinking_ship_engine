@@ -1,5 +1,6 @@
 //! Her fittings as draw items: shared meshes instanced (ADR 0025), the rest baked per stretch.
 
+use crate::draw_layers::layers;
 use crate::kit::{KitGpu, MeshKey, ModelKit, Part, PieceKey, ShapeKey};
 use drawing::fittings::{self, Coats, Corner, Fittings, MadeFast, Placement, Quad, Stretch};
 use drawing::grand_stair::{self, Flame, Grand};
@@ -8,14 +9,11 @@ use drawing::hinge_swing::Hinge;
 use drawing::hull_shape::HullShape;
 use drawing::mesh_share::{Hasher, Key};
 use drawing::paint::Finish;
-use drawing::ship_drawing;
 use drawing::ship_fittings::{self, Family};
+use drawing::sorting;
 use glam::{Mat4, Vec3};
 use shoal_jobs::JobPool;
-use shoal_render::{
-    DrawItem, LodMaking, MeshHandle, MeshLevels, Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA,
-    LAYER_OPEN_AIR,
-};
+use shoal_render::{DrawItem, LodMaking, MeshHandle, MeshLevels, Renderer, Vertex};
 use sim::brawl_rules::BrawlRules;
 use sim::ship_layout::ShipLayout;
 use std::collections::{BTreeMap, BTreeSet};
@@ -37,17 +35,8 @@ const LEVELS_FROM: usize = 2500;
 /// How far from square a placement's axes may be and its shape still be shared.
 const SQUARE: f32 = 1e-4;
 
-/// `ship_drawing::fitted`.
+/// `sorting::fitted`.
 pub type Fit<'a> = &'a (dyn Fn(Vec3) -> Vec3 + Sync);
-
-/// ADR 0004.
-pub fn layers(inside: bool) -> u32 {
-    if inside {
-        LAYER_INSIDE | LAYER_NO_SEA
-    } else {
-        LAYER_OPEN_AIR
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Instance {
@@ -56,7 +45,7 @@ pub struct Instance {
     pub casts: bool,
     pub inside: bool,
     pub place: Mat4,
-    /// `fittings::is_wire`, gathered from the families' `wires`.
+    /// `ship_fittings::is_wire`, gathered from the families' `wires`.
     pub wire: bool,
     pub hinge: Option<Hinge>,
     /// `Placement::loose`.
@@ -275,7 +264,7 @@ fn form(part: &Part, p: &Placement, fit: Option<Fit>) -> Form {
     if cut_bites(part, p) || fit_bites(part, p, fit) {
         return Form::Baked;
     }
-    if p.wire {
+    if ship_fittings::is_wire(&p.part) {
         return Form::Wire;
     }
     let mut scale = p.scale();
@@ -368,6 +357,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
         }
         let mirrored = p.mirrored();
         let laid = Laid::of(p, fit);
+        let shadowed = ship_fittings::casts(&p.part);
         for (index, piece) in kit.at(part).pieces.iter().enumerate() {
             let Some(finish) = p.coats.finish_of(piece.finish) else {
                 continue;
@@ -381,7 +371,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                 shows.extend(piece.flat_glass().map(|glass| glass.placed(p.place)));
             }
             let glass = Coats::is_glass(finish);
-            let casts = p.casts && !glass;
+            let casts = shadowed && !glass;
             let (part, index) = (part as u32, index as u32);
             let instance = |mesh: MeshKey, place: Mat4| Instance {
                 mesh,
@@ -780,7 +770,7 @@ pub fn gather_ship<'a>(
     rules: Option<&'a BrawlRules>,
     spread: impl Fn(&mut [Fittings<'a>], &[Family]),
 ) -> Gathered {
-    let mut fittings = Fittings::new(kit, layout, ship_drawing::indoors(layout));
+    let mut fittings = Fittings::new(kit, layout, sorting::indoors(layout));
     if let Some(rules) = rules {
         // Her rigging is dressed by the rules' reach (RigFittings): none without them.
         fittings = fittings.with_rules(rules);
@@ -798,7 +788,7 @@ pub fn gather_ship<'a>(
     let shell = shell_of(layout);
     let fit = shell
         .as_ref()
-        .map(|shell| move |point: Vec3| ship_drawing::fitted(shell, point));
+        .map(|shell| move |point: Vec3| sorting::fitted(shell, point));
     let mut gathered = gather(kit, &fittings, fit.as_ref().map(|f| f as Fit));
     gathered.panes = fittings.daylit.clone();
     gathered.hall_lamps = hall_lamps;
@@ -813,7 +803,8 @@ mod tests {
     use super::*;
     use crate::kit::tests::kit;
     use crate::kit::ModelKit;
-    use drawing::fittings::{stand_scaled, EveryPart};
+    use drawing::part_kit::EveryPart;
+    use drawing::stands::stand_scaled;
     use std::time::Instant;
 
     fn ship(name: &str) -> Arc<ShipLayout> {
@@ -825,7 +816,7 @@ mod tests {
         fn count(kit: &ModelKit, f: &Fittings, n: &mut usize, out: &mut BTreeMap<String, usize>) {
             for p in &f.placements {
                 *n += 1;
-                if !drawing::fittings::Kit::has(kit, &p.part) {
+                if !drawing::part_kit::Kit::has(kit, &p.part) {
                     *out.entry(p.part.to_string()).or_insert(0) += 1;
                 }
             }
@@ -834,7 +825,7 @@ mod tests {
             }
         }
         let every = EveryPart;
-        let mut fittings = Fittings::new(&every, layout, ship_drawing::indoors(layout));
+        let mut fittings = Fittings::new(&every, layout, sorting::indoors(layout));
         ship_fittings::dress(&mut fittings);
         let mut placed = 0;
         let mut out = BTreeMap::new();
@@ -978,8 +969,6 @@ mod tests {
             part: "stowed_anchor".into(),
             place,
             inside: false,
-            casts: false,
-            wire: false,
             coats: Coats::default(),
             cut_under: f32::NAN,
             cut_over: f32::NAN,
@@ -1104,7 +1093,7 @@ mod tests {
                 let MeshKey::Piece(piece) = i.mesh else {
                     panic!("{name}: a wire drawn from a shape");
                 };
-                assert!(fittings::is_wire(&kit.at(piece.part as usize).name));
+                assert!(ship_fittings::is_wire(&kit.at(piece.part as usize).name));
                 assert!(!i.casts && !i.inside);
             }
             assert!(rigged
@@ -1112,8 +1101,10 @@ mod tests {
                 .iter()
                 .filter(|i| !i.wire)
                 .all(|i| match i.mesh {
-                    MeshKey::Piece(piece) => !fittings::is_wire(&kit.at(piece.part as usize).name),
-                    MeshKey::Shape(shape) => !fittings::is_wire(&kit.at(shape.part as usize).name),
+                    MeshKey::Piece(piece) =>
+                        !ship_fittings::is_wire(&kit.at(piece.part as usize).name),
+                    MeshKey::Shape(shape) =>
+                        !ship_fittings::is_wire(&kit.at(shape.part as usize).name),
                 }));
         }
     }
@@ -1174,7 +1165,7 @@ mod tests {
                 .collect();
             assert!(!hinged.is_empty(), "{name}'s doors swing");
             // But her casings' doors (ADR 0043), shut in walls no body goes through.
-            let mut shut = Fittings::new(kit, &layout, ship_drawing::indoors(&layout));
+            let mut shut = Fittings::new(kit, &layout, sorting::indoors(&layout));
             drawing::house_dressing::dress(&mut shut);
             let pieces = kit
                 .part(drawing::house_dressing::LEAF)
@@ -1244,14 +1235,12 @@ mod tests {
         let layout = ship("titanic");
         let pool = JobPool::new(std::thread::available_parallelism().map_or(4, |n| n.get()));
         let started = Instant::now();
-        let mut fittings = Fittings::new(kit, &layout, ship_drawing::indoors(&layout));
+        let mut fittings = Fittings::new(kit, &layout, sorting::indoors(&layout));
         ship_fittings::dress_beside(&mut fittings, spread_on(&pool));
         let dressed = started.elapsed();
         let started = Instant::now();
         let shell = shell_of(&layout);
-        let fit = shell
-            .as_ref()
-            .map(|s| move |p: Vec3| ship_drawing::fitted(s, p));
+        let fit = shell.as_ref().map(|s| move |p: Vec3| sorting::fitted(s, p));
         let g = gather(kit, &fittings, fit.as_ref().map(|f| f as Fit));
         let gathered = started.elapsed();
         let c = g.counts(kit);

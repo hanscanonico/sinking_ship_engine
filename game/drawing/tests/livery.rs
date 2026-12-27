@@ -1,13 +1,14 @@
 //! What she wears from outside (ADR 0038).
 
 use crate::common;
+use drawing::black_line;
+use drawing::her_measures::{BOOT_ABOVE, TRANSOM_U};
 
-use drawing::hull_drawing::{self, BOOT_ABOVE, TRANSOM_U};
-use drawing::hull_shape::HullShape;
-use drawing::livery::{self, ShipLivery, Srgb};
+use drawing::hull_shape::{self, HullShape};
+use drawing::livery::{self, ShipLivery};
 use drawing::ship_drawing::PAINTS;
-use drawing::ship_looks;
-use drawing::{MeshBuilder, ShipPaint};
+use drawing::ship_looks::{self, Srgb};
+use drawing::{hull_drawing, MeshBuilder, ShipPaint};
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 
 fn paint(name: &str) -> Srgb {
@@ -44,7 +45,7 @@ fn corners_of(name: &str, paint: ShipPaint) -> Vec<([f32; 3], [f32; 2])> {
 #[test]
 fn the_titanics_white_comes_down_to_a_sheered_line_over_a_gilt_one() {
     let layout = common::load_ship("titanic");
-    let line = livery::scheme("titanic").white_line.expect("her line");
+    let line = ship_looks::scheme("titanic").white_line.expect("her line");
     let waterline = layout.structure.as_ref().unwrap().waterline_y;
     let foot = |x: f32| (waterline + line.over_water(x as f64)) as f32;
     let near = 1e-3;
@@ -146,7 +147,7 @@ fn every_ship_wears_her_types_livery() {
     for name in SHIPS {
         let layout = common::load_ship(name);
         let l = ShipLivery::of(&layout);
-        let s = livery::scheme(name);
+        let s = ship_looks::scheme(name);
         assert!(!s.bow.is_empty(), "{name}: her name");
         assert!((0.0..=2.0).contains(&s.age), "{name}");
         assert!(l.ports.len() <= livery::ROWS, "{name}");
@@ -176,12 +177,12 @@ fn every_ship_wears_her_types_livery() {
         }
         assert!(l.draft.is_some(), "{name}: draft marks");
     }
-    let age = |n: &str| livery::scheme(n).age;
+    let age = |n: &str| ship_looks::scheme(n).age;
     assert!(age("titanic") < age("steamer") && age("steamer") < age("tug"));
     assert!(age("tug") < age("trawler"));
-    assert_eq!(livery::scheme("barque").bottom, Some(paint("copper")));
-    assert!(livery::scheme("ferry").upper.is_some());
-    assert_eq!(livery::scheme("tug").funnel, Some(paint("funnel_red")));
+    assert_eq!(ship_looks::scheme("barque").bottom, Some(paint("copper")));
+    assert!(ship_looks::scheme("ferry").upper.is_some());
+    assert_eq!(ship_looks::scheme("tug").funnel, Some(paint("funnel_red")));
     for name in ["freighter", "steamer", "tug"] {
         let l = ShipLivery::of(&common::load_ship(name));
         assert!(l.stern.is_some(), "{name}: her stern name");
@@ -202,17 +203,17 @@ fn her_ports_drawn_far_are_her_models_places() {
                 && opening.facing() == 2
                 && opening.joins.iter().any(|j| j == ShipOpening::SEA)
         });
-        let hers = hers.flat_map(|opening| drawing::house_trim::ports(&layout, opening));
+        let hers = hers.flat_map(|opening| drawing::house_windows::ports(&layout, opening));
         let traced = drawing::traced_lights::others(&layout).into_iter();
         let traced = traced.filter(|light| light.kind == OpeningKind::Porthole);
         // Each side's (u, v), as her shell's paint has them there.
         let mut models: [Vec<[f32; 2]>; 2] = [Vec::new(), Vec::new()];
         for port in hers.chain(traced) {
             let (x, y, side) = (port.centre.x, port.centre.y, port.centre.z > 0.0);
-            let high = livery::black_at(&layout, x) - livery::PORT_CLEAR;
+            let high = black_line::black_at(&layout, x) - livery::PORT_CLEAR;
             if (boot + livery::PORT_CLEAR..=high).contains(&y) {
                 let way = if side { 1 } else { -1 };
-                let v = hull_drawing::paint_v(&shape, x, y, way, boot);
+                let v = hull_shape::paint_v(&shape, x, y, way, boot);
                 models[usize::from(side)].push([shape.paint_u(x) as f32, v as f32]);
             }
         }
@@ -301,7 +302,7 @@ fn her_name_is_read_at_her_bow_and_stern() {
         }
         let layout = common::load_ship(name);
         let livery = ShipLivery::of(&layout);
-        let scheme = livery::scheme(name);
+        let scheme = ship_looks::scheme(name);
         let bow = livery.bow.as_ref().expect("her name at her bow");
         for line in [Some(bow), livery.stern.as_ref(), livery.port_of.as_ref()] {
             let Some(line) = line else { continue };

@@ -1,6 +1,6 @@
 //! SSGI at half size (ADR 0036): the history holds last frame's bounce, so light bounces on.
 
-use crate::screen::{run, target, Common, Kit};
+use crate::screen_pass::{run, target, Common, Kit};
 use crate::timing::GpuTimer;
 
 pub const GI_STRENGTH: f32 = 1.0;

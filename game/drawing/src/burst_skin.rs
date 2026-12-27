@@ -1,14 +1,12 @@
 //! A straining side's own skin, copied off her wall so it can be bowed out of it (ADR 0322).
 
-use crate::burst_look::BurstLook;
+use crate::burst_look::{lifted, BurstLook, REACH};
 use crate::maths::{lerp, unit};
 use crate::mesh_builder::{DrawVertex, MeshBuilder};
 use glam::{Vec2, Vec3};
 
 /// Metres across a patch of it.
 const PATCH: f32 = 0.05;
-/// How far it bows, by what it opens: along her, and across.
-pub(crate) const REACH: Vec2 = Vec2::new(1.55, 2.0);
 /// Metres of it copied before its face and behind it: beams stand proud, planks lie behind.
 const PROUD: f32 = 0.22;
 const BEHIND: f32 = 0.2;
@@ -240,16 +238,6 @@ fn normal_of(face: &[DrawVertex; 3]) -> Vec3 {
         .map(|corner| Vec3::from(corner.normal))
         .sum::<Vec3>()
         .normalize_or_zero()
-}
-
-/// 1 at its middle to none at 1 out, and how it changes there by `at`.
-pub(crate) fn lifted(at: Vec2) -> (f32, Vec2) {
-    let out = at.length_squared();
-    if out >= 1.0 {
-        return (0.0, Vec2::ZERO);
-    }
-    let left = 1.0 - out;
-    (left * left, at * (-4.0 * left))
 }
 
 /// Straight out to the hole's ragged edge from anywhere in it; `at` itself past that.

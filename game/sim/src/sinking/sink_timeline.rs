@@ -1,7 +1,7 @@
 //! The baked sinking, integer deltas in pages so a client plays the first while the rest comes.
 
-use crate::match_config::sha256;
 use crate::quat::Quat;
+use crate::sha256::sha256;
 use crate::shared::Shared;
 use crate::sim_math::SimMath;
 use crate::sinking::attitude::Attitude;

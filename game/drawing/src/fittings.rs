@@ -3,78 +3,17 @@
 use crate::door_leaf::Leaf;
 use crate::hinge_swing::Hinge;
 use crate::paint::Finish;
+use crate::part_kit::Kit;
 use glam::{Mat4, Vec2, Vec3, Vec4};
 use sim::brawl_rules::BrawlRules;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashSet};
-use std::sync::{Arc, LazyLock};
-
-/// Whether a model has a part (Unity's `ModelKit.Has`); the client's is the baked models.
-pub trait Kit: Sync {
-    fn has(&self, part: &str) -> bool;
-
-    /// Unity's `ModelKit.Letters`: None where none are baked, and her signs go unsigned.
-    fn letters(&self) -> Option<&crate::sign_font::SignFont> {
-        None
-    }
-
-    /// C6's `Language.Titled`.
-    fn titled(&self, name: &str) -> String {
-        name.to_owned()
-    }
-
-    /// C6's `Language.T`.
-    fn said(&self, words: &str) -> String {
-        words.to_owned()
-    }
-}
-
-/// What her plan is worked out with when no models are loaded (and the tests).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct EveryPart;
-
-impl Kit for EveryPart {
-    fn has(&self, _part: &str) -> bool {
-        true
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct NoParts;
-
-impl Kit for NoParts {
-    fn has(&self, _part: &str) -> bool {
-        false
-    }
-}
+use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// Unity's `ShipDrawing.Indoors`, called from any worker.
 pub type Indoors<'a> = Arc<dyn Fn(Vec3) -> bool + Send + Sync + 'a>;
-
-/// Gathered once from the families' own lists (`ship_fittings::Family::casting`).
-static CASTING: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
-    let families = crate::ship_fittings::every();
-    families
-        .flat_map(|family| family.casting.iter().copied())
-        .collect()
-});
-
-static WIRES: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
-    let families = crate::ship_fittings::every();
-    families
-        .flat_map(|family| family.wires.iter().copied())
-        .collect()
-});
-
-pub fn casts(part: &str) -> bool {
-    CASTING.contains(part)
-}
-
-pub fn is_wire(part: &str) -> bool {
-    WIRES.contains(part)
-}
 
 /// Painted takes White, Wood and Tread; covered takes Upholstery; glazed takes Dark.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -149,9 +88,6 @@ pub struct Placement {
     /// The part's own space to her ship space.
     pub place: Mat4,
     pub inside: bool,
-    /// Its glass never casts, whatever this says.
-    pub casts: bool,
-    pub wire: bool,
     pub coats: Coats,
     /// NaN for no cut: a stair's stringer ends on its floor and at the deck it reaches.
     pub cut_under: f32,
@@ -234,39 +170,6 @@ pub struct Pane {
     pub inward: Vec3,
     pub wide: f32,
     pub high: f32,
-}
-
-/// A place by the part's modelled axes (tools/models/kit.py); a mirrored set is drawn mirrored.
-pub fn stand_scaled(at: Vec3, across: Vec3, outward: Vec3, up: Vec3, scale: Vec3) -> Mat4 {
-    // glTF's axes are Blender's (x, z, -y): across, up, outward.
-    Mat4::from_cols(
-        (across * scale.x).extend(0.0),
-        (up * scale.z).extend(0.0),
-        (outward * scale.y).extend(0.0),
-        Vec4::new(at.x, at.y, at.z, 1.0),
-    )
-}
-
-pub fn stand(at: Vec3, across: Vec3, outward: Vec3, up: Vec3) -> Mat4 {
-    stand_scaled(at, across, outward, up, Vec3::ONE)
-}
-
-/// Unity's `Vector3.Cross`: its axes are the sim's mirrored, so its cross is the negative.
-pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
-    b.cross(a)
-}
-
-/// A plan way (x along her, y to starboard) as a level way of her ship space.
-pub fn way(plan: sim::vec2::Vec2) -> Vec3 {
-    Vec3::new(plan.x as f32, 0.0, plan.y as f32)
-}
-
-/// Unity's `Quaternion.LookRotation(-outward, up)` as a part's turn, unscaled.
-pub fn facing(at: Vec3, outward: Vec3, up: Vec3) -> Mat4 {
-    let outward = outward.normalize();
-    let across = up.cross(outward).normalize();
-    let up = outward.cross(across);
-    stand(at, across, outward, up)
 }
 
 pub struct Fittings<'a> {
@@ -553,14 +456,10 @@ impl<'a> Fittings<'a> {
         }
         *self.counts.entry(part.clone()).or_insert(0) += 1;
         let part = crate::pictures::hung(self.kit, part, place.w_axis.truncate());
-        let casts = casts(&part);
-        let wire = is_wire(&part);
         self.placements.push(Placement {
             part,
             place,
             inside,
-            casts,
-            wire,
             coats,
             cut_under: self.cut_under,
             cut_over: self.cut_over,
@@ -674,7 +573,6 @@ impl<'a> Fittings<'a> {
             text(hash, &placement.part);
             hash.add_floats(&placement.place.to_cols_array());
             hash.add_u32(placement.inside as u32);
-            hash.add_u32(placement.casts as u32);
             for finish in [
                 placement.coats.but,
                 placement.coats.painted,
@@ -933,6 +831,7 @@ pub fn cut(face: &mut Vec<Corner>, spare: &mut Vec<Corner>, height: f32, way: f3
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::stands::{cross, stand_scaled};
 
     #[test]
     fn stand_puts_the_model_axes_where_told() {

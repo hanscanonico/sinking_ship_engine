@@ -1,7 +1,7 @@
 //! Her boilers' coals (ADR 0469): what glows in a front, and the flames in one standing open.
 
 use super::scene::FireShown;
-use crate::intro::blaze::Blaze;
+use crate::blaze::Blaze;
 use crate::kit::Finishes;
 use drawing::furnace_fires::COALS;
 use drawing::machinery_fittings::{FIRED_FRONT, FRONT};
@@ -74,7 +74,7 @@ impl Coals {
             let glow = self.glows[step_of(fire.level)];
             let beds = self.beds.iter().filter(|(front, _)| *front == part);
             out.extend(beds.flat_map(|(_, bed)| bed).map(|&mesh| {
-                DrawItem::new(mesh, glow, at).with_layers(crate::fitted::layers(true))
+                DrawItem::new(mesh, glow, at).with_layers(crate::draw_layers::layers(true))
             }));
         }
     }

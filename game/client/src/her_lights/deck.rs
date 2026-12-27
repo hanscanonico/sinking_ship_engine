@@ -1,6 +1,7 @@
 //! The lights on her open decks (C3's DeckLights), in the open air's layer (ADR 0035, 0042).
 
-use super::{ids, photometry};
+use super::ids;
+use crate::photometry;
 use drawing::axes;
 use drawing::deck_light_places::{self, Kind, Light};
 use drawing::deck_lights::{self, DeckLights};

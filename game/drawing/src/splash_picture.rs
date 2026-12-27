@@ -1,7 +1,7 @@
 //! A clot of thrown water tearing apart as it flies up the picture: a sheet, strands, drops.
 
+use crate::billows::billowed;
 use crate::maths::{lerp, smoothstep};
-use crate::plumes::billowed;
 use glam::Vec2;
 
 /// Frames along a side, played once over a clot's life, and pixels along the whole.

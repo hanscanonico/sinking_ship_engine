@@ -1,13 +1,14 @@
 //! Her lifts as drawn: where each stands, and its car, ropes, gates and hands in motion (ADR 0392).
 
 use crate::axes;
-use crate::fittings::{facing, stand_scaled};
 use crate::sound_cue::Ground;
+use crate::stands::{facing, stand_scaled};
 use glam::{Mat4, Vec2, Vec3};
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
-use sim::ship_lift::{LiftPose, ShipLift};
+use sim::ship_lift::ShipLift;
+use sim::ship_pose::LiftPose;
 use sim::vec2::Vec2 as Plan;
 
 const POINTER: &str = "lift_pointer";

@@ -1,9 +1,9 @@
 //! Breath in the cold, close to: wisps by the shot's clock, torn aft while she steams (ADR 0369).
 
 use super::reel::Shot;
-use crate::extras::Grip;
+use crate::grasp::Grip;
+use drawing::billows::BILLOWS;
 use drawing::maths::Draws;
-use drawing::plumes::BILLOWS;
 use drawing::sprites::{spread, Sprite, SpriteLook};
 use glam::{Quat, Vec3};
 use std::f32::consts::{PI, TAU};

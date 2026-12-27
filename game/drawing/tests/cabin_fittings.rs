@@ -1,12 +1,12 @@
 //! The walls of the rooms people sleep in (CabinFittings), held to her data.
 
 use crate::common;
+use drawing::furniture_boxes::{BERTH, BERTH_BOX};
+use drawing::{room_kinds, sorting};
 
 use drawing::cabin_fittings::{self as cabins, Placed};
-use drawing::furniture_fittings::{BERTH, BERTH_BOX};
 use drawing::room_kind::RoomKind;
 use drawing::room_walls::RoomWalls;
-use drawing::ship_drawing;
 use drawing::survey::Survey;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
-    let indoors = ship_drawing::indoors(layout);
+    let indoors = sorting::indoors(layout);
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
@@ -117,15 +117,15 @@ fn a_berths_name_counts_its_berths() {
         ..ShipRoom::default()
     };
     assert_eq!(
-        cabins::berths_named(&room("three-berth first-class stateroom, c deck")),
+        room_kinds::berths_named(&room("three-berth first-class stateroom, c deck")),
         3
     );
     assert_eq!(
-        cabins::berths_named(&room("single-berth first-class stateroom")),
+        room_kinds::berths_named(&room("single-berth first-class stateroom")),
         1
     );
-    assert_eq!(cabins::berths_named(&room("first-class stateroom")), 0);
-    assert!(cabins::is_stateroom(&room(
+    assert_eq!(room_kinds::berths_named(&room("first-class stateroom")), 0);
+    assert!(room_kinds::is_stateroom(&room(
         "four-berth third-class room, f deck"
     )));
 }

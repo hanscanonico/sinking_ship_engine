@@ -1,14 +1,18 @@
 //! The film's own people (ADR 0369): figures no seat stands behind, posed as its reel tells.
 
+use crate::bones::Bones;
+use crate::draw_layers::layers;
 use crate::farther::FARTHER;
-use crate::grasp::{self, Palm, Reach};
-use crate::people::{self, Bones, Posture};
+use crate::grasp::{self, Grip, Palm, Reach};
+use crate::posture::Posture;
+use crate::worn_parts;
 use drawing::figure_look::{is_built, FigureLook, GILT};
 use drawing::figure_sway::Bend;
 use drawing::grand_stair::Grand;
 use drawing::people_fx;
 use glam::{Mat4, Quat, Vec3, Vec4};
-use shoal_asset::figure::{Clip, Figure, FigurePart, GpuFigure};
+use shoal_asset::figure::{Clip, Figure, FigurePart};
+use shoal_asset::gpu::GpuFigure;
 use shoal_render::{MaterialHandle, Renderer, SkinnedItem, SkinnedMeshHandle, SkinnedVertex, Wet};
 use sim::surfaces::Surfaces;
 use std::collections::{BTreeMap, BTreeSet};
@@ -156,24 +160,6 @@ fn without_rank(figure: &Figure, part: &FigurePart, look: &FigureLook) -> Option
     (left.len() < part.indices.len()).then_some(left)
 }
 
-/// Where one holds a thing, in the world: its palms, left then right, and its head's joint.
-#[derive(Clone, Copy, Debug)]
-pub struct Grip {
-    pub palms: [Palm; 2],
-    /// Left, then right, each its shoulder, elbow and wrist.
-    pub arms: [[Vec3; 3]; 2],
-    /// Its joint, and its turn from one that stands: left +X, up +Y, ahead +Z.
-    pub breast: (Vec3, Quat),
-    pub head: Vec3,
-    pub mouth: Vec3,
-    /// Its head's turn from one that stands and looks ahead.
-    pub looks: Quat,
-    pub breathes: Vec3,
-    pub up: Vec3,
-    pub ahead: Vec3,
-    pub inside: bool,
-}
-
 #[derive(Default)]
 pub struct Extras {
     hired: Vec<Hired>,
@@ -195,7 +181,7 @@ impl Extras {
         mut dress: impl FnMut(&mut Renderer, &FigureLook) -> Vec<MaterialHandle>,
     ) -> Extras {
         let which = |look: &FigureLook| look.figure.min(figures.len() - 1);
-        let wears = |look: &FigureLook| people::worn_parts(&figures[which(look)], look).0;
+        let wears = |look: &FigureLook| worn_parts::worn_parts(&figures[which(look)], look).0;
         let asked: BTreeSet<(usize, usize)> = (looks.iter())
             .flat_map(|look| wears(look).into_iter().map(|part| (which(look), part)))
             .collect();
@@ -223,7 +209,7 @@ impl Extras {
                             (of, *shared)
                         }
                     };
-                    let still = people::faced(of, &look);
+                    let still = worn_parts::faced(of, &look);
                     let left = without_rank(figure, of, &look);
                     let moves = speaks && of.morphs.iter().any(|way| !is_built(&way.name));
                     if still.is_none() && left.is_none() && !moves {
@@ -344,7 +330,7 @@ impl Extras {
                 material: hired.dress[part],
                 transform: stood.transform,
                 palette_offset: first + stood.offset,
-                layers: people::layers(stood.inside),
+                layers: layers(stood.inside),
                 wet: stood.wet,
             }));
         }
@@ -569,7 +555,7 @@ fn stride(figure: &Figure, bones: &Bones, clip: &Clip) -> f32 {
         pose.clone_from(&figure.skeleton.rest);
         let seconds = clip.duration * share as f32 / SAMPLES as f32;
         clip.sample(seconds, true, &mut pose);
-        people::globals_into(&figure.skeleton, &pose, &mut globals);
+        crate::bones::globals_into(&figure.skeleton, &pose, &mut globals);
         feet.map(|foot| foot.map_or(Vec3::ZERO, |foot| globals[foot].w_axis.truncate()))
     };
     let mut gone = 0.0;
@@ -633,7 +619,7 @@ mod tests {
     #[test]
     fn only_an_officer_has_rings_round_his_sleeves() {
         let reel = Reel::load().expect("the reel");
-        let figures = people::readied_figures();
+        let figures = crate::people::readied_figures();
         let loses = |who: &str| {
             let look = reel.people[who].look();
             let figure = &figures[look.figure.min(figures.len() - 1)];
@@ -767,7 +753,7 @@ mod tests {
     #[ignore = "a report: which of the film's people move faster than people do"]
     fn the_films_people_too_fast() {
         let reel = Reel::load().expect("the reel");
-        let figures = people::readied_figures();
+        let figures = crate::people::readied_figures();
         let bones: Vec<Bones> = figures.iter().map(|f| Bones::of(&f.skeleton)).collect();
         let set = Set {
             figures: &figures,
@@ -851,7 +837,7 @@ mod tests {
             })
             .collect();
         assert!(asked.contains("Sit"), "{asked:?}");
-        let figures = people::readied_figures();
+        let figures = crate::people::readied_figures();
         for figure in figures.iter() {
             let bones = Bones::of(&figure.skeleton);
             let speed = |clip: &str| {

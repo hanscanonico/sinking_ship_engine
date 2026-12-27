@@ -11,13 +11,12 @@ use drawing::sound_cue::SoundCue;
 use glam::{Mat4, Vec3};
 use shoal_audio::{Controller, Space};
 use sim::match_config::MatchConfig;
-use sound::acoustics;
 use sound::ambience::Surroundings;
 use sound::captions::Captions;
 use sound::kept::Kept;
 use sound::readings::{self, Sinking};
 use sound::score::{self, Moment, Stakes};
-use sound::{Cue, CueKind, CuePlayed, Ears, MatchSound};
+use sound::{acoustics, Cue, CueKind, CuePlayed, Ears, MatchSound};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
 
@@ -74,12 +73,12 @@ pub struct MatchAudio {
     /// Match seconds a second heard.
     pub pace: f32,
     pub(super) shared: Arc<Shared>,
-    pub(super) sound: Option<MatchSound>,
-    pub(super) rooms: Arc<OnceLock<RoomSound>>,
-    pub(super) space: Space,
+    pub(crate) sound: Option<MatchSound>,
+    pub(crate) rooms: Arc<OnceLock<RoomSound>>,
+    pub(crate) space: Space,
     sources: Sources,
     /// [`score::tension`], 0 outside a live match.
-    pub(super) tension: f32,
+    pub(crate) tension: f32,
     turns: Turns,
     read_tick: i32,
     sinking: Sinking,

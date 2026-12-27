@@ -1,20 +1,18 @@
 //! Her halls' own seats, lamps and windows, each as it was photographed.
 
 use crate::common;
+use drawing::casement_places::{Casement, Look};
+use drawing::panes::Pane;
+use drawing::{port_parts, sorting};
 
-use drawing::axes;
-use drawing::casements::{Casement, Look};
 use drawing::furniture_kind::FurnitureKind;
 use drawing::grand_stair::Grand;
-use drawing::hall_suites as halls;
 use drawing::loose_view::{self, LOOKS};
-use drawing::port_fittings;
-use drawing::public_fittings::{self as public, Placed};
+use drawing::public_fittings::Placed;
 use drawing::room_furniture::{self, Piece};
 use drawing::room_walls::{RoomWalls, HEADROOM};
-use drawing::ship_drawing;
 use drawing::survey::Survey;
-use drawing::wall_dresser::Pane;
+use drawing::{axes, hall_suites as halls, public_fittings as public};
 use sim::ship_layout::ShipLayout;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -26,7 +24,7 @@ struct Halls {
 }
 
 fn halls_of(layout: &Arc<ShipLayout>) -> Halls {
-    let indoors = ship_drawing::indoors(layout);
+    let indoors = sorting::indoors(layout);
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
@@ -188,7 +186,7 @@ fn each_room_of_a_house_has_whole_windows() {
             0 => (area.position.x, area.end().x),
             _ => (area.position.y, area.end().y),
         };
-        let half = port_fittings::WIDE as f64 * 0.5;
+        let half = port_parts::WIDE as f64 * 0.5;
         assert!(
             light.along - half >= from && light.along + half <= to,
             "{}'s window at {:.2} reaches out of {from:.2} to {to:.2}",

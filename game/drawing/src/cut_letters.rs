@@ -1,31 +1,12 @@
 //! Her name in raised letters along her bows and round her counter (ADR 0385).
 
-use crate::axes;
-use crate::fittings::{stand_scaled, Fittings};
+use crate::fittings::Fittings;
 use crate::hull_shape::HullShape;
-use crate::livery;
-use crate::ship_looks;
+use crate::ship_looks::{self, CutLine, CutLooks};
+use crate::stands::stand_scaled;
+use crate::{axes, black_line};
 use glam::{Mat4, Vec3};
 use sim::ship_layout::ShipLayout;
-
-/// Metres; the words are her livery's.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct CutLooks {
-    pub bows: CutLine,
-    /// Where along her the middle of the name on her bows is.
-    pub bow_middle: f64,
-    pub stern: CutLine,
-    pub port_of: CutLine,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct CutLine {
-    pub high: f64,
-    /// Its letters' heads under her white.
-    pub under: f64,
-    /// From one letter's middle to the next.
-    pub apart: f64,
-}
 
 /// How far either side of a letter's middle her plating's facing is taken.
 const REACH: f64 = 0.15;
@@ -58,7 +39,12 @@ fn add(fittings: &mut Fittings, letter: char, place: Option<Mat4>) {
     }
 }
 
-fn bows(layout: &ShipLayout, shape: &HullShape, looks: &CutLooks, fittings: &mut Fittings) {
+pub(crate) fn bows(
+    layout: &ShipLayout,
+    shape: &HullShape,
+    looks: &CutLooks,
+    fittings: &mut Fittings,
+) {
     let words = ship_looks::of(&layout.resource_name).scheme.bow;
     for way in [1, -1] {
         let face = |x: f64, y: f64| {
@@ -67,7 +53,7 @@ fn bows(layout: &ShipLayout, shape: &HullShape, looks: &CutLooks, fittings: &mut
         };
         for (letter, on) in spaced(words, looks.bows.apart) {
             let x = looks.bow_middle + on * f64::from(way);
-            let top = livery::black_at(layout, x) - looks.bows.under;
+            let top = black_line::black_at(layout, x) - looks.bows.under;
             let right = axes::BOW * way as f32;
             add(fittings, letter, set(&face, x, top, looks.bows.high, right));
         }
@@ -83,14 +69,14 @@ fn spaced(words: &str, apart: f64) -> impl Iterator<Item = (char, f64)> + '_ {
         .map(move |(index, letter)| (letter, (index as f64 - middle) * apart))
 }
 
-fn stern(
+pub(crate) fn stern(
     layout: &ShipLayout,
     shape: &HullShape,
     words: &str,
     line: &CutLine,
     fittings: &mut Fittings,
 ) {
-    let top = livery::black_at(layout, shape.stations[0]) - line.under;
+    let top = black_line::black_at(layout, shape.stations[0]) - line.under;
     let face = |z: f64, y: f64| aft_of(shape, y, z).map(|x| axes::point_of(x, y, z));
     let round = Round::at(&|z| face(z, top - line.high * 0.5));
     for (letter, on) in spaced(words, line.apart) {

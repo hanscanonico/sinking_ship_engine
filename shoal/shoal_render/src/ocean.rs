@@ -1,8 +1,8 @@
 //! The open sea (ADR 0033): GPU FFT cascades (`ocean_sim`) displacing a camera-centred grid.
 
-use crate::bind;
 use crate::raster::{self, Raster};
-use crate::texture;
+use crate::targets::SceneViews;
+use crate::{bind, texture};
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
@@ -326,15 +326,6 @@ pub(crate) fn polar_grid(radius: f32, segments: u32) -> (Vec<[f32; 2]>, Vec<u32>
 
 /// Metres: the sky shows under its rim for under a pixel from any height the eye goes to.
 const GRID_RADIUS: f32 = 100_000.0;
-
-/// The frame as drawn before the sea, which it is seen through and mirrors.
-pub(crate) struct SceneViews<'a> {
-    pub mask: &'a wgpu::TextureView,
-    pub depth: &'a wgpu::TextureView,
-    pub color: &'a wgpu::TextureView,
-    /// Clamping.
-    pub sampler: &'a wgpu::Sampler,
-}
 
 pub(crate) struct OceanGpu {
     sim: OceanSim,

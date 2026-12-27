@@ -107,7 +107,7 @@ impl Deck {
     }
 }
 
-/// Each cell's decks from the lowest up; `stepped` is `StairSteps::drawn` of the layout.
+/// Each cell's decks from the lowest up; `stepped` is `Grand::stairs_drawn` of the layout.
 pub fn decks(
     layout: &ShipLayout,
     stepped: &[Option<StairSteps>],

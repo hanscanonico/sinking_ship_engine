@@ -1,8 +1,9 @@
 //! The walls of her plain rooms dressed (RoomDressing).
 
 use crate::common;
+use drawing::pictures::PICTURE;
 
-use drawing::cabin_fittings::{COAT, PICTURE};
+use drawing::cabin_fittings::COAT;
 use drawing::public_fittings::{MIRROR, NOTICES};
 use drawing::room_dressing::{
     self, Dressed, Placed, BRINE_COIL, SWITCHBOARD, TOOL_BOARD, TOWEL_RAIL, WALL_SHELF,

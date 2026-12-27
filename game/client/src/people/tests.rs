@@ -1,13 +1,14 @@
-use super::bones::{blend, over_legs, turn_of};
 use super::crowd::clips_of;
 use super::figures::ready_figure;
 use super::holds::{on_ring, RING_EDGE};
 use super::outfit::skin_set;
 use super::posing::BACK_EASE;
-use super::posture::{drawn_in, held_or_eased, out_of_body, parted};
 use super::stands::HEAD;
 use super::*;
+use crate::bones::{blend, globals_into, over_legs, turn_of, Bones};
 use crate::grasp::{self, Toward};
+use crate::posture::{drawn_in, held_or_eased, out_of_body, parted, Posture};
+use crate::worn_parts::faced;
 use drawing::figure_move::FigureMove;
 use drawing::figure_sway::{self, Around, Bend};
 use drawing::people_fx;
@@ -1128,7 +1129,7 @@ fn a_face_moves_its_body_by_its_shapes() {
     let moved = 0.1 * figure_look::FACE_WEIGHT;
     assert!((faced[1].base.pos[1] - moved).abs() < 1e-6);
     part.morphs[0].name = "NoSuchShape".into();
-    assert!(super::faced(&part, &look).is_none());
+    assert!(crate::worn_parts::faced(&part, &look).is_none());
 }
 
 #[test]
@@ -1311,7 +1312,8 @@ fn crowd_posing_bench() {
 
 #[test]
 fn a_body_the_eye_stands_inside_is_not_stood() {
-    use crate::match_loop::{MatchLoop, Wish};
+    use crate::match_loop::MatchLoop;
+    use crate::wish::Wish;
     use sim::match_args::{MatchArgs, RunMatch};
     let args = MatchArgs::parse(&[
         "--ship=trawler".to_owned(),
@@ -1367,7 +1369,8 @@ fn a_body_the_eye_stands_inside_is_not_stood() {
 
 #[test]
 fn a_body_and_its_head_ride_a_step_and_a_throw_in_their_pieces_space() {
-    use crate::match_loop::{MatchLoop, Wish};
+    use crate::match_loop::MatchLoop;
+    use crate::wish::Wish;
     use sim::match_args::{MatchArgs, RunMatch};
     let args = MatchArgs::parse(&[
         "--ship=trawler".to_owned(),

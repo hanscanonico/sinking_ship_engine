@@ -224,7 +224,7 @@ pub(crate) struct Scratch {
     pub(crate) pairs: Vec<u32>,
     pub(crate) narrow: bool,
     pub(crate) sort: SortScratch,
-    pub(crate) lookups: crate::prepare::Lookups,
+    pub(crate) lookups: Lookups,
     /// As `Profile::encode` prints them.
     pub(crate) encode_marks: Vec<(&'static str, f64)>,
     pub(crate) clear: (Vec<u32>, Vec<Batch>),
@@ -541,6 +541,40 @@ pub(crate) fn instance_normal(
     normal[3][2] = wet.below.min(1e30);
     normal[3][3] = if wire { 1.0 } else { 0.0 };
     normal
+}
+
+/// Refilled each frame.
+#[derive(Default)]
+pub(crate) struct Lookups {
+    /// Generation and (casts a shadow, is seen through, is water).
+    pub(crate) looks: Vec<crate::batch::Look>,
+    /// `Flow::over`: the higher drawn after the lower.
+    pub(crate) overs: Vec<u8>,
+    /// None for a removed or empty mesh.
+    pub(crate) bounds: Vec<(u32, Option<Vec4>)>,
+    /// Pool page (ADR 0047), u32::MAX for own buffers: a page's depth draws are one multi-draw.
+    pub(crate) pages: Vec<u32>,
+    /// Index count, first index, base vertex, index into `levels` (u32::MAX: LOD0 only; ADR 0051).
+    pub(crate) ranges: Vec<[u32; 4]>,
+    pub(crate) levels: Vec<[[u32; 2]; 2 * lod::MAX_LEVELS]>,
+}
+
+impl Lookups {
+    /// Index count, first index and base vertex; nothing of a removed mesh, which culling leaves out.
+    pub(crate) fn range_of(&self, b: &Batch) -> [u32; 3] {
+        let mesh = self.ranges.get(b.mesh.index() as usize).copied();
+        let [mut index_count, mut first_index, base_vertex, at] = mesh.unwrap_or([0; 4]);
+        if b.lod != 0 && at != u32::MAX {
+            let depth = if b.lod & lod::DEPTH != 0 {
+                lod::MAX_LEVELS
+            } else {
+                0
+            };
+            [index_count, first_index] =
+                self.levels[at as usize][depth + (b.lod & !lod::DEPTH) as usize];
+        }
+        [index_count, first_index, base_vertex]
+    }
 }
 
 #[cfg(test)]

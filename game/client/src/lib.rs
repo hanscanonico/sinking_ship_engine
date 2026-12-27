@@ -4,15 +4,18 @@ mod afloat;
 mod aloft;
 mod applied;
 mod args;
-mod arms;
 mod audio;
 mod bindings;
+mod blaze;
 mod body;
+mod bones;
 mod bug_report;
 mod bursting;
 mod clock;
+mod clothes;
 mod crash;
 mod dev;
+mod draw_layers;
 mod dressing;
 mod dry;
 mod extras;
@@ -23,6 +26,7 @@ mod figure_shading;
 mod finder;
 mod fitted;
 mod flow;
+mod glare;
 #[cfg(feature = "dev")]
 mod gpu_lock;
 mod grasp;
@@ -32,11 +36,13 @@ pub mod hud;
 mod intro;
 mod kit;
 mod livery;
+mod local_time;
 #[cfg(test)]
 mod lod_counts;
 mod logs;
 mod loose_furniture;
 pub mod match_loop;
+mod match_order;
 mod match_start;
 mod match_view;
 mod menu_view;
@@ -49,18 +55,23 @@ mod pad;
 mod paints;
 mod people;
 mod photo;
+mod photometry;
 mod play;
 #[cfg(feature = "dev")]
 mod playtest;
 #[cfg(feature = "dev")]
 pub mod portraits;
+mod posture;
 mod railings;
+mod rebinding;
 #[cfg(feature = "dev")]
 mod record;
+mod recorded;
 mod replay_memory;
 pub mod results;
 mod rigging;
 mod sashes;
+pub mod seen;
 #[cfg(feature = "dev")]
 mod shot;
 pub mod sinking;
@@ -75,14 +86,17 @@ pub mod ui_look;
 pub mod veil;
 mod view;
 mod waistcoat;
+mod waterline;
 mod wet_eye;
+pub mod wish;
 mod worn_over;
+mod worn_parts;
 #[cfg(any(test, feature = "dev"))]
 mod worst_poses;
 mod written_off;
 
-pub use audio::Recorded;
 pub use intro::heard::film_heard;
+pub use recorded::Recorded;
 
 use play::Play;
 use shoal_app::AppConfig;
@@ -184,7 +198,7 @@ fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
     start.first = if let Some(path) = &args.replay {
         let bytes = std::fs::read(path)
             .unwrap_or_else(|why| crash::fatal(&format!("--replay {}: {why}", path.display())));
-        let at = match_start::At::argued(args.at, args.seat);
+        let at = match_order::At::argued(args.at, args.seat);
         flow.watch_file(&bytes, at)
             .unwrap_or_else(|why| crash::fatal(&format!("--replay: {why}")))
     } else if start.play_now {
@@ -197,7 +211,7 @@ fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
         first.extend(flow.go_online(ask));
         first
     } else if opens_on_the_film(args, start) {
-        match intro::Film::load(&flow) {
+        match intro::Film::load(|choices, at| flow.struck_config(choices, at)) {
             Ok(film) => flow.play_intro(film),
             Err(why) => {
                 log::warn!("no intro: {why}");

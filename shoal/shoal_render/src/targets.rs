@@ -1,8 +1,7 @@
 //! Screen-sized render targets, rebuilt on resize.
 
-use crate::bind;
 use crate::texture::{self, flat, DRAWN_AND_READ};
-use crate::{DEPTH_FORMAT, HDR_FORMAT};
+use crate::{bind, DEPTH_FORMAT, HDR_FORMAT};
 use wgpu::util::DeviceExt;
 
 pub(crate) struct Targets {
@@ -37,8 +36,8 @@ impl Targets {
         });
     }
 
-    pub fn before_sea<'a>(&'a self, sampler: &'a wgpu::Sampler) -> crate::ocean::SceneViews<'a> {
-        crate::ocean::SceneViews {
+    pub fn before_sea<'a>(&'a self, sampler: &'a wgpu::Sampler) -> SceneViews<'a> {
+        SceneViews {
             mask: &self.sea_mask_view,
             depth: &self.scene_depth_view,
             color: &self.scene_color_view,
@@ -58,11 +57,11 @@ impl Targets {
             hdr_view: make("hdr", HDR_FORMAT, rt | wgpu::TextureUsages::COPY_SRC),
             depth_view: make("depth", DEPTH_FORMAT, rt | wgpu::TextureUsages::COPY_SRC),
             sea_mask_view: make("sea mask", crate::SEA_MASK_FORMAT, rt),
-            normal_view: make("normals", crate::screen::NORMAL_FORMAT, rt),
+            normal_view: make("normals", NORMAL_FORMAT, rt),
             scene_depth_view: make("scene depth", DEPTH_FORMAT, copy),
             scene_color_view: make("scene colour", HDR_FORMAT, copy),
-            velocity_view: make("velocity", crate::taa::VELOCITY_FORMAT, rt),
-            reactive_view: make("reactive", crate::taa::REACTIVE_FORMAT, rt),
+            velocity_view: make("velocity", VELOCITY_FORMAT, rt),
+            reactive_view: make("reactive", REACTIVE_FORMAT, rt),
             front_depth_view: None,
         }
     }
@@ -161,3 +160,31 @@ impl BloomChain {
         }
     }
 }
+
+/// Octahedral normal (rg), roughness (b), 1 inside her (a).
+pub(crate) const NORMAL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgb10a2Unorm;
+
+/// The frame as drawn before the sea, which it is seen through and mirrors.
+pub(crate) struct SceneViews<'a> {
+    pub mask: &'a wgpu::TextureView,
+    pub depth: &'a wgpu::TextureView,
+    pub color: &'a wgpu::TextureView,
+    /// Clamping.
+    pub sampler: &'a wgpu::Sampler,
+}
+
+pub(crate) struct TaaInputs<'a> {
+    pub color: &'a wgpu::TextureView,
+    pub depth: &'a wgpu::TextureView,
+    pub scene_depth: &'a wgpu::TextureView,
+    pub velocity: &'a wgpu::TextureView,
+    pub reactive: &'a wgpu::TextureView,
+    pub sampler: &'a wgpu::Sampler,
+    pub exposure: &'a wgpu::Buffer,
+}
+
+/// Motion since the last frame in UV: where it was minus where it is.
+pub const VELOCITY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
+
+/// How much of each pixel the see-through pass and sprites cover, and what tells its own motion.
+pub const REACTIVE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg8Unorm;

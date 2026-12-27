@@ -2,11 +2,11 @@
 
 use super::plan::{Bergs, SinkingPlan};
 use super::{Played, Shared, Step};
-use crate::match_loop::Seen;
-use drawing::fx_cue::Kind;
+use crate::seen::Seen;
+use drawing::fx_cue::{Kind, MachineryCues};
 use drawing::fx_pieces;
 use drawing::machinery_planner::MachineryPlanner;
-use drawing::sinking_fx::{MachineryCues, SinkingFx};
+use drawing::sinking_fx::SinkingFx;
 use sim::match_config::MatchConfig;
 use sim::ship_pose::ShipPose;
 use sim::sim_event::SimEvent;

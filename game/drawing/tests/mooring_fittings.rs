@@ -1,11 +1,10 @@
 //! What she is anchored and moored by (MooringFittings), held to her data.
 
 use crate::common;
+use drawing::sorting;
 
-use drawing::axes;
-use drawing::end_deck;
-use drawing::mooring_fittings::{self as mooring, Placed};
-use drawing::ship_drawing;
+use drawing::mooring_fittings::Placed;
+use drawing::{axes, end_deck, mooring_fittings as mooring};
 use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
 use sim::vec2::Vec2;
@@ -13,7 +12,7 @@ use sim::vec2::Vec2;
 const TOLERANCE: f64 = 0.02;
 
 fn placements(layout: &std::sync::Arc<ShipLayout>) -> Vec<Placed> {
-    let indoors = ship_drawing::indoors(layout);
+    let indoors = sorting::indoors(layout);
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);

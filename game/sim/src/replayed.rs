@@ -8,33 +8,12 @@ use crate::match_runner::MatchRunner;
 use crate::match_setup::{MatchSetup, Ready, Warm};
 use crate::match_sim::MatchSim;
 use crate::match_transcript::MatchTranscript;
-use crate::replay_file::ReplayFile;
-use crate::replay_listing::ReplayListing;
+use crate::replay_file::{ReplayFile, Unplayable};
 use crate::shape_warmer::Rest;
 use crate::sim_event::SimEvent;
 use crate::snapshot_digest::{Checkpoint, SnapshotDigest};
 use crate::snapshot_field::Snapshot;
 use std::sync::Arc;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Unplayable {
-    Unreadable,
-    /// Its log starts after tick 0.
-    Midway,
-    /// Its choices no longer make a match, or not the one its log was played under.
-    Changed,
-}
-
-impl Unplayable {
-    /// As the Replays list words it.
-    pub fn reason(self) -> &'static str {
-        match self {
-            Unplayable::Unreadable => ReplayListing::UNREADABLE,
-            Unplayable::Midway => ReplayListing::MIDWAY,
-            Unplayable::Changed => ReplayListing::CHANGED,
-        }
-    }
-}
 
 /// A replay whose choices make the match its log was played under, nothing made yet.
 pub struct Replay {

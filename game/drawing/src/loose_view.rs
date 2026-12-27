@@ -1,8 +1,8 @@
 //! Her lifebuoys, loose furniture, cargo and bonuses, placed from two snapshots; decides nothing.
 
-use crate::fittings::{stand_scaled, way};
-use crate::public_fittings::{style_of, Style};
-use crate::{rails, ship_drawing};
+use crate::room_style::{style_of, Style};
+use crate::stands::{stand_scaled, way};
+use crate::{her_measures, ship_drawing};
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use sim::bonus_kind::BonusKind;
 use sim::brawl_rules::BrawlRules;
@@ -197,7 +197,7 @@ pub fn rings(
             Some(PropBody::Hung) => {
                 let outward = layout.railing_outward(prop.railing);
                 let facing = SimVec3::new(outward.x, 0.0, outward.y);
-                let thickness = rails::RAIL_THICKNESS as f64;
+                let thickness = her_measures::RAIL_THICKNESS as f64;
                 let drop = thickness + UNDER_CAP + prop.radius;
                 let middle = pos
                     + SimVec3::new(0.0, rules.railing_height - drop, 0.0)

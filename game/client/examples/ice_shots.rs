@@ -119,7 +119,7 @@ fn main() {
         let read = broken_ice::pictures().expect("the ice's pictures");
         on.extend(
             read.iter()
-                .map(|t| shoal_asset::bake::upload_texture(t, &mut r)),
+                .map(|t| shoal_asset::gpu::upload_texture(t, &mut r)),
         );
     }
     let [berg_ice, growler_ice] =

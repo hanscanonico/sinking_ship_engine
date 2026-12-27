@@ -1,16 +1,15 @@
 //! Every ship's drawing held to `tests/drawn/NAME.txt` in millimetres; REWRITE_OURS=1 rewrites.
 
 use crate::common;
+use drawing::part_kit::EveryPart;
+use drawing::ship_looks::Srgb;
+use drawing::sorting;
 
-use drawing::deck_light_places;
-use drawing::fittings::{EveryPart, Fittings, Placement};
-use drawing::lamp_places;
-use drawing::livery::{Lettered, PortRow, ShipLivery, Srgb};
-use drawing::room_furniture;
-use drawing::room_kinds;
-use drawing::room_lining;
-use drawing::ship_drawing;
-use drawing::ship_fittings;
+use drawing::fittings::{Fittings, Placement};
+use drawing::livery::{Lettered, PortRow, ShipLivery};
+use drawing::{
+    deck_light_places, lamp_places, room_furniture, room_kinds, room_lining, ship_fittings,
+};
 use sim::brawl_rules::BrawlRules;
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::flood_cell::CellKind;
@@ -75,8 +74,8 @@ fn placement(digest: &mut Digest, placement: &Placement) {
     digest.millis(&placement.place.to_cols_array());
     for flag in [
         placement.inside,
-        placement.casts,
-        placement.wire,
+        ship_fittings::casts(&placement.part),
+        ship_fittings::is_wire(&placement.part),
         placement.fit_to_shell,
     ] {
         digest.int(flag as i64);
@@ -335,8 +334,7 @@ fn rooms(name: &str, out: &mut String) {
 fn fittings(name: &str, out: &mut String) {
     let layout = common::ship(name);
     let kit = EveryPart;
-    let mut fittings =
-        Fittings::new(&kit, &layout, ship_drawing::indoors(&layout)).with_rules(rules());
+    let mut fittings = Fittings::new(&kit, &layout, sorting::indoors(&layout)).with_rules(rules());
     ship_fittings::dress(&mut fittings);
     let mut families = BTreeMap::new();
     gather(&fittings, "", &mut families);

@@ -1,7 +1,6 @@
 use super::system::PHOTOS_FOLDER;
 use super::*;
-use crate::match_loop::Recording;
-use crate::match_start::At;
+use crate::match_order::{At, Kind, Recording};
 use crate::online::{Phase, SessionShown};
 use drawing::dusk::TimeOfDay;
 use net::room_choices::RoomChoices;
@@ -70,7 +69,7 @@ fn over() -> Ending {
 fn the_intro_gives_way_to_the_menu_once() {
     let folder = temp_folder("intro");
     let mut flow = flow(&folder);
-    let film = Film::load(&flow).expect("the intro");
+    let film = Film::load(|c, at| flow.struck_config(c, at)).expect("the intro");
     let effects = flow.play_intro(film);
     assert_eq!(flow.state(), State::Intro);
     let shown = effects.iter().find_map(Effect::shown).expect("her ship");
@@ -263,7 +262,7 @@ fn the_tip_to_swim_goes_once_the_seat_is_out_and_other_eyes_are_looked_through()
     let config = bots::config("tug", 1701, 4);
     let runner = sim::match_args::RunMatch::bots_only(&config);
     let game = crate::match_loop::MatchLoop::of(runner, 0, Arc::default(), None);
-    let mut shown = crate::match_loop::Shown::of(&game);
+    let mut shown = game.shown();
     let mut see = |tick: i32, out: bool, eyes: i32| {
         let snapshot = Arc::make_mut(&mut shown.now.snapshot);
         let mut seats = field(snapshot, "seats").as_records().to_vec();
@@ -802,7 +801,7 @@ fn a_played_match_ends_in_its_results_through_the_match_thread() {
     flow.press(Press::Menu(MenuInput::Fast(true)));
     // A seed whose seat, standing still, goes out: some leave it the last one dry.
     flow.press(Press::Menu(MenuInput::Seed("1702".into())));
-    let order = match_start::asked(flow.press(Press::Menu(MenuInput::Play)));
+    let order = asked(flow.press(Press::Menu(MenuInput::Play)));
     let Order::Played {
         config, session, ..
     } = &order
@@ -1122,7 +1121,7 @@ fn watched(effects: &[Effect]) -> (Arc<MatchConfig>, Arc<ReplayFile>) {
 
 /// Stepped on this thread as the match thread steps it.
 fn replayed(effects: Vec<Effect>) -> MatchLoop {
-    let mut game = match_start::made_here(match_start::asked(effects)).game;
+    let mut game = match_start::made_here(asked(effects)).game;
     while !game.done() {
         game.step();
     }
@@ -1130,7 +1129,7 @@ fn replayed(effects: Vec<Effect>) -> MatchLoop {
 }
 
 use crate::match_loop::MatchLoop;
-use crate::match_start::{self, Kind};
+use crate::match_start;
 
 /// Watched again from its log to the same end, tick for tick.
 #[test]
@@ -1141,7 +1140,7 @@ fn a_match_played_is_kept_and_its_replay_plays_it_again() {
     flow.press(Press::Menu(MenuInput::Ship(tug)));
     flow.press(Press::Menu(MenuInput::Fast(true)));
     flow.press(Press::Menu(MenuInput::Seed("1701".into())));
-    let order = match_start::asked(flow.press(Press::Menu(MenuInput::Play)));
+    let order = asked(flow.press(Press::Menu(MenuInput::Play)));
     let Order::Played {
         config, recording, ..
     } = &order
@@ -1203,7 +1202,7 @@ fn a_match_played_is_kept_and_its_replay_plays_it_again() {
     );
 
     // Its eyes start in seat 0's, and step round every seat, out or not.
-    let mut again = match_start::made_here(match_start::asked(effects)).game;
+    let mut again = match_start::made_here(asked(effects)).game;
     assert!(again.kind() == Kind::Replay && again.local_seat < 0);
     assert_eq!(again.now.eyes, 0);
     let seats = replay_config.seats;
@@ -1360,7 +1359,7 @@ fn a_match_left_early_is_kept_and_replays_to_where_it_stood() {
     let steamer = ship_named(&flow, "steamer");
     flow.press(Press::Menu(MenuInput::Ship(steamer)));
     flow.press(Press::Menu(MenuInput::Seed("42".into())));
-    let order = match_start::asked(flow.press(Press::Menu(MenuInput::Watch)));
+    let order = asked(flow.press(Press::Menu(MenuInput::Watch)));
     assert_eq!(order.local_seat(), -1, "watched");
     let mut game = match_start::made_here(order).game;
     assert_eq!(game.kind(), Kind::Watched);

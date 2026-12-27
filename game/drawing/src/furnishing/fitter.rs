@@ -9,15 +9,14 @@ use super::plans::{
 };
 use super::text::{as_written, top_written};
 use super::{
-    one_room, Body, CELL, HEADROOM, MESS_DEPTH, MESS_LENGTHS, PARTITION, PARTITION_DEEP,
-    SHORT_FRONT, STEP, TABLE_HEIGHT,
+    Body, CELL, HEADROOM, MESS_DEPTH, MESS_LENGTHS, PARTITION_DEEP, SHORT_FRONT, STEP, TABLE_HEIGHT,
 };
-use crate::furniture_kind::{FurnitureKind, OVERMANTEL};
+use crate::furniture_kind::{FurnitureKind, OVERMANTEL, PARTITION};
+use crate::her_walls;
+use crate::panes::Pane;
 use crate::room_furniture::ON_FLOOR;
-use crate::room_walls::{RoomWalls, Wall};
-use crate::stair_steps::UNDER_A_FLOOR;
-use crate::wall_dresser::Pane;
-use crate::{room_walls, stair_steps};
+use crate::room_walls::{self, one_room, RoomWalls, Wall};
+use crate::stair_steps::{self, UNDER_A_FLOOR};
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -881,7 +880,7 @@ pub(super) fn solid_faces(
         let solid = &layout.blockers[found];
         let plan = solid.area;
         if solid.shape != BlockerShape::Box
-            || room_walls::is_wall(solid)
+            || her_walls::is_wall(solid)
             || solid.bottom > floor + 0.05
             || solid.top < floor + HEADROOM
         {

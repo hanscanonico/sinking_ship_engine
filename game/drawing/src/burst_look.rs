@@ -1,13 +1,11 @@
 //! A room under pressure as it is seen and felt, by the match's time alone (ADR 0322).
 
 use crate::axes::{point as glam_of, to_sim};
-use crate::burst_skin;
 use crate::cue_planner::STRAIN_EVERY;
 use crate::gash_planner;
-use crate::inner_pours::SLIVER;
 use crate::maths::{lerp, smoothstep, unit, GRAVITY};
 use crate::mesh_builder::MeshBuilder;
-use crate::pour_body::Body;
+use crate::pour_body::{Body, SLIVER};
 use crate::pour_spray::Blast;
 use glam::{Mat4, Quat, Vec2, Vec3};
 use sim::aabb::Aabb;
@@ -256,7 +254,7 @@ impl BurstLook {
             }
             let turn = std::f32::consts::TAU * (index as f32 * 0.618 + 0.1 * of(0));
             let by = Vec2::from_angle(turn) * lerp(0.35, 1.0, of(1));
-            let out = burst_skin::lifted(by / burst_skin::REACH).0 * bow;
+            let out = lifted(by / REACH).0 * bow;
             let mouth = self.at
                 + along * (by.x * self.half.x)
                 + over * (by.y * self.half.y)
@@ -522,6 +520,19 @@ impl Bursting<'_> {
         let left = self.looks.iter().map(|look| look.lamp(at, self.seconds));
         left.fold(1.0, f32::min)
     }
+}
+
+/// How far it bows, by what it opens: along her, and across.
+pub(crate) const REACH: Vec2 = Vec2::new(1.55, 2.0);
+
+/// 1 at its middle to none at 1 out, and how it changes there by `at`.
+pub(crate) fn lifted(at: Vec2) -> (f32, Vec2) {
+    let out = at.length_squared();
+    if out >= 1.0 {
+        return (0.0, Vec2::ZERO);
+    }
+    let left = 1.0 - out;
+    (left * left, at * (-4.0 * left))
 }
 
 #[cfg(test)]

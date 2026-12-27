@@ -1,11 +1,9 @@
 //! A working shirt's yoke and the waistcoat over it, laid close on chest and shoulders (ADR 0565).
 
-use crate::straps::Clothes;
+use crate::clothes::{at, between, cloth, mixed, Borne, Clothes};
 use crate::trimmings::smooth;
-use crate::worn_over::{at, between, cloth, mixed, Borne};
 use drawing::figure_look::FAR;
-use drawing::maths::root;
-use drawing::maths::smoothstep;
+use drawing::maths::{root, smoothstep};
 use glam::{Vec2, Vec3};
 use shoal_asset::figure::{Figure, FigurePart};
 use shoal_render::SkinnedVertex;

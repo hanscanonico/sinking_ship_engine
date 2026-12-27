@@ -1,15 +1,15 @@
 //! Unity's SteamLinesTests.TheSteamersStokeholdIsPipedAndHerFlatGrated, the gratings' half.
 
 use crate::common;
+use drawing::sorting;
 
 use drawing::engine_gratings::{self as gratings, Placed};
-use drawing::ship_drawing;
 use drawing::survey::Survey;
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
 
 fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
-    let indoors = ship_drawing::indoors(layout);
+    let indoors = sorting::indoors(layout);
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);

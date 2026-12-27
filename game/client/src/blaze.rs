@@ -1,6 +1,6 @@
 //! A furnace seen through its open mouth (ADR 0422): tongues of flame over its coals.
 
-use super::glare::glow;
+use crate::glare::glow;
 use drawing::maths::Draws;
 use drawing::sprites::Sprite;
 use glam::Vec3;

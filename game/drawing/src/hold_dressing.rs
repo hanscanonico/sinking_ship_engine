@@ -1,19 +1,19 @@
 //! Her working spaces stowed along their walls, the middle left to the sim's bodies (ADR 0046).
 
-use crate::axes;
 use crate::door_leaf::Leaf;
-use crate::fittings::{facing, stand_scaled, way, Coats, Fittings, Kit};
+use crate::fittings::{Coats, Fittings};
 use crate::house_dressing::crosses;
-use crate::machinery;
 use crate::maths::fnv1a;
 use crate::paint::Finish;
+use crate::part_kit::Kit;
 use crate::room_dressing::Dressed;
-use crate::room_furniture;
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_sides::{self, Side};
 use crate::stair_steps::{plan_between, UNDER_A_FLOOR};
+use crate::stands::{facing, stand_scaled, way};
 use crate::way_left::{away, WayLeft};
+use crate::{axes, machinery, room_furniture};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::geometry2d::Geometry2D;
 use sim::rect2::Rect2;
@@ -365,7 +365,7 @@ impl<'a> Stow<'a> {
             .iter()
             .filter(|b| {
                 b.shape == BlockerShape::Box
-                    && !crate::room_walls::is_wall(b)
+                    && !crate::her_walls::is_wall(b)
                     && b.bottom > floor + ROOF_LEAST
                     && b.area.intersects(near, false)
             })

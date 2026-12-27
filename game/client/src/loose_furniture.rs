@@ -1,7 +1,7 @@
 //! Her loose furniture drawn where the match has it (ADR 0255); outside a match, where it stood.
 
 use crate::her_frame::Placed;
-use crate::match_loop::Seen;
+use crate::seen::Seen;
 use drawing::{far_cull, struck_hand};
 use glam::{Mat4, Vec3};
 use shoal_render::DrawItem;

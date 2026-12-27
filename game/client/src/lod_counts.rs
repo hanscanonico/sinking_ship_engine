@@ -3,12 +3,15 @@
 //! cargo test --release -p last_one_dry lod_counts -- --ignored --nocapture
 //! ```
 
-use crate::dressing::{fittings, outside_camera, room_camera, ship_items, waterline};
+use crate::dressing::{fittings, outside_camera, room_camera, ship_items};
+use crate::waterline::waterline;
 use crate::{far, paints};
 use glam::{Mat4, Vec3};
 use shoal_jobs::JobPool;
-use shoal_render::{Camera, DrawItem, Lighting, Renderer};
-use shoal_render::{FrameStats, GpuContext, LodSettings, PassGeometry, RendererConfig};
+use shoal_render::{
+    Camera, DrawItem, FrameStats, GpuContext, Lighting, LodSettings, PassGeometry, Renderer,
+    RendererConfig,
+};
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
 

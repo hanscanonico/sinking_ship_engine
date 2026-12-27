@@ -3,8 +3,8 @@
 use super::plan::SinkingPlan;
 use drawing::bodywork::{Bodywork, Spread};
 use drawing::deck_wreck::DeckWreck;
-use drawing::ship_drawing::{self, BodyFrame};
-use drawing::{axes, funnel_dressing, MeshBuilder, ShipPaint};
+use drawing::sorting::BodyFrame;
+use drawing::{axes, funnel_dressing, her_measures, ship_drawing, MeshBuilder, ShipPaint};
 use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
@@ -128,7 +128,7 @@ pub fn funnel_meshes(
     let at = |height: f32| axes::point_of(blocker.centre.x, height as f64, blocker.centre.y);
     let bottom = blocker.bottom as f32;
     let foot_at = foot as f32;
-    let top = blocker.top as f32 - ship_drawing::BLOCKER_SHORT;
+    let top = blocker.top as f32 - her_measures::BLOCKER_SHORT;
     let casing = (foot_at > bottom).then(|| {
         let mut mesh = MeshBuilder::new(ship_drawing::PAINTS);
         ship_drawing::inside(layout, &mut mesh, frame);

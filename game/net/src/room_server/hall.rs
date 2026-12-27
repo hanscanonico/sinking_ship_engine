@@ -42,7 +42,7 @@ impl Hall {
 
     /// A private room's until its host makes others.
     pub(super) fn standard_choices(&self) -> RoomChoices {
-        let standard = RoomChoices::standard(&self.rules);
+        let standard = self.rules.standard_choices();
         self.offer.check(&standard, 0).unwrap_or(standard)
     }
 
@@ -55,7 +55,7 @@ impl Hall {
 
         let quick = RoomChoices {
             ship: ships[self.rotation % ships.len()].clone(),
-            ..RoomChoices::standard(&self.rules)
+            ..self.rules.standard_choices()
         };
         self.rotation = self.rotation.wrapping_add(1);
         match self.offer.check(&quick, 0) {

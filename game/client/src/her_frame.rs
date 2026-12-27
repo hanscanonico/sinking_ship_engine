@@ -1,6 +1,6 @@
 //! Her frame as one plain value (ADR 0133): made by `Dressing::frame`, written by `apply`.
 
-use crate::match_loop::Between;
+use crate::seen::Between;
 use crate::{her_lights, sinking, swinging};
 use drawing::burst_look::Bursting;
 use glam::{Mat4, Vec3};
@@ -165,7 +165,7 @@ mod tests {
     use super::*;
     use crate::dressing::Dressing;
     use crate::her_lights::{ids, tests::lights_of};
-    use crate::match_loop::Seen;
+    use crate::seen::Seen;
     use crate::sinking::tests::{config, first_tick, seen};
     use crate::sinking::SinkingShow;
     use shoal_render::{LightKind, MaterialHandle, MeshHandle, LAYER_INSIDE, LAYER_OPEN_AIR};
@@ -216,7 +216,7 @@ mod tests {
                 let (at, turn) = crate::view::place(game.then, game.now, 0, game.alpha);
                 crate::view::matrix(at, turn)
             }
-            None => Mat4::from_translation(Vec3::Y * -crate::dressing::waterline(&config.ship)),
+            None => Mat4::from_translation(Vec3::Y * -crate::waterline::waterline(&config.ship)),
         };
         Placed {
             ship,
@@ -333,7 +333,7 @@ mod tests {
         let schedule = config.schedule();
         let parted = first_tick(&schedule, EventKind::HullParted);
         let apart = (parted..parted + 4 * Ticks::RATE)
-            .find(|&tick| !drawing::sinking_fx::whole(&schedule.pose_at(tick)))
+            .find(|&tick| !drawing::fx_pieces::whole(&schedule.pose_at(tick)))
             .expect("she parts");
         let show = SinkingShow::new(&config, None);
         let mut her = dressed(&config, false);
@@ -365,7 +365,7 @@ mod tests {
         let schedule = config.schedule();
         let parted = first_tick(&schedule, EventKind::HullParted);
         let apart = (parted..parted + 4 * Ticks::RATE)
-            .find(|&tick| !drawing::sinking_fx::whole(&schedule.pose_at(tick)))
+            .find(|&tick| !drawing::fx_pieces::whole(&schedule.pose_at(tick)))
             .expect("she parts");
         let mut her = dressed(&config, false);
         let camera = Camera::default();

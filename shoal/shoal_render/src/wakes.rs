@@ -226,7 +226,7 @@ impl Wakes {
         let pipeline = |name: &str, entry: &str, layout: &wgpu::BindGroupLayout| {
             let module = crate::shader(device, name, name);
             let pl = bind::pipeline_layout(device, name, &[layout]);
-            crate::pipelines::compute_pipeline(device, entry, &pl, &module, entry)
+            crate::compute::compute_pipeline(device, entry, &pl, &module, entry)
         };
         Self {
             advance: pipeline("wakes", "advance", &layout),

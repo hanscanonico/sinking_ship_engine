@@ -1,11 +1,12 @@
 //! Which of her boxes are a room's furniture, and what each is, from her layout alone.
 
-use crate::deck_furniture::over_a_hatch;
+use crate::furniture_boxes::{BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH};
 use crate::furniture_kind::FurnitureKind;
-use crate::public_fittings::{self, Style};
+use crate::her_walls::is_wall;
+use crate::on_top::over_a_hatch;
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
-use crate::room_walls::is_wall;
+use crate::room_style::{self, Style};
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -25,11 +26,6 @@ pub(crate) const SETTEE_DEPTH: f64 = 0.7;
 pub(crate) const COUNTER_TOP: f64 = 0.9;
 pub(crate) const RANGE_DEPTH: f64 = 1.0;
 pub(crate) const APPARATUS_LENGTH: f64 = 2.0;
-
-/// RoomDressing.BERTH, CabinDressing.BERTH_RISE.
-pub(crate) const BERTH_LENGTH: f64 = 1.9;
-pub(crate) const BERTH_WIDTH: f64 = 0.7;
-pub(crate) const BERTH_RISE: f64 = 0.44;
 
 /// A berth cut short for a cabin too small for a whole one, down to this.
 pub(crate) const SHORT_BERTH: f64 = 1.5;
@@ -164,7 +160,7 @@ pub(crate) fn kind_of(blocker: &ShipBlocker, room: &ShipRoom, dining: bool) -> F
         if (dining || room_kinds::says(&room.name, Says::Crew)) && longer >= LONG * shorter {
             return FurnitureKind::MessTable;
         }
-        return match public_fittings::style_named(&room.name) {
+        return match room_style::style_named(&room.name) {
             Style::Smoking => FurnitureKind::CardTable,
             Style::Reading => FurnitureKind::WritingDesk,
             _ => FurnitureKind::Table,
@@ -216,12 +212,12 @@ fn use_of(layout: &ShipLayout, room: &ShipRoom, boxes: &[usize]) -> Use {
 
 /// FurnitureDressing._coverings.
 pub(crate) fn leathered(room: &ShipRoom) -> bool {
-    public_fittings::style_named(&room.name) == Style::Smoking
+    room_style::style_named(&room.name) == Style::Smoking
 }
 
 /// A café's armchairs are of cane (ADR 0265), and a parlour suite's promenade's (ADR 0412).
 pub(crate) fn wickered(room: &ShipRoom) -> bool {
-    public_fittings::style_named(&room.name) == Style::Cafe
+    room_style::style_named(&room.name) == Style::Cafe
         || room_kinds::says(&room.name, Says::Promenade)
 }
 
@@ -377,7 +373,7 @@ fn toward_its_stool(middle: Vec2, along: Vec2, pieces: &[Piece]) -> Vec2 {
 fn out_of_its_wall(piece: &Piece) -> Vec2 {
     let area = piece.blocker.area;
     let middle = area.get_center();
-    let made = crate::furniture_fittings::made(piece.kind);
+    let made = crate::furniture_boxes::made(piece.kind);
     let shape = (made.x / made.y) as f64;
     let ways = [
         Vec2::new(1.0, 0.0),

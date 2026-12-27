@@ -1,15 +1,14 @@
 //! A wall's outside face under a cell's eaves must not go indoors, black with the sun behind it.
 
 use crate::common;
+use drawing::her_measures::{self, BLOCKER_SHORT, GEAR_HEIGHT};
+use drawing::{inside, sorting};
 
-use drawing::axes;
-use drawing::cover;
 use drawing::deck_furniture::{self, Piece};
-use drawing::eaves;
 use drawing::hull_shape::HullShape;
 use drawing::mesh_builder::PROBE;
 use drawing::room_space::RoomSpace;
-use drawing::ship_drawing::{self, BLOCKER_SHORT, GEAR_HEIGHT};
+use drawing::{axes, cover, eaves};
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::sinking::cell_map::CellMap;
@@ -27,7 +26,7 @@ const PROBE_F: f64 = PROBE as f64;
 #[test]
 fn the_aft_wall_of_her_second_class_house_looks_at_the_open_air() {
     let layout = common::ship("titanic");
-    let indoors = ship_drawing::indoors(&layout).unwrap();
+    let indoors = sorting::indoors(&layout).unwrap();
 
     // The house's aft wall stands at x -74.875 under a roof, and a cell, out to -74.975.
     assert!(
@@ -48,7 +47,7 @@ fn the_aft_wall_of_her_second_class_house_looks_at_the_open_air() {
 /// Her A deck's house stands most of a metre in from its cell's side.
 #[test]
 fn her_promenade_under_her_boat_deck_looks_at_the_open_air() {
-    let indoors = ship_drawing::indoors(&common::ship("titanic")).unwrap();
+    let indoors = sorting::indoors(&common::ship("titanic")).unwrap();
     for x in [-10.0, -0.4, 2.5] {
         assert!(
             !indoors(axes::point_of(x, 6.9, 8.9125 + PROBE_F)),
@@ -65,7 +64,7 @@ fn her_promenade_under_her_boat_deck_looks_at_the_open_air() {
 /// Forward of her lounge her house steps in five metres inside the cell; as the Godot game draws.
 #[test]
 fn what_no_room_holds_on_her_promenade_is_the_open_air() {
-    let indoors = ship_drawing::indoors(&common::ship("titanic")).unwrap();
+    let indoors = sorting::indoors(&common::ship("titanic")).unwrap();
     for x in [5.0, 9.0, 13.0] {
         assert!(
             !indoors(axes::point_of(x, 6.9, 4.725 + PROBE_F)),
@@ -93,7 +92,7 @@ fn what_no_room_holds_on_her_promenade_is_the_open_air() {
 /// Forward of that a windowed wall along her side screens it, and no room holds it.
 #[test]
 fn her_screened_promenade_is_the_open_air() {
-    let indoors = ship_drawing::indoors(&common::ship("titanic")).unwrap();
+    let indoors = sorting::indoors(&common::ship("titanic")).unwrap();
     for x in [16.0, 20.0, 24.0] {
         assert!(
             !indoors(axes::point_of(x, 6.9, 4.725 + PROBE_F)),
@@ -155,7 +154,7 @@ fn every_wall_looks_into_what_stands_before_it() {
         let name = *name;
         let started = Instant::now();
         let layout = common::ship(name);
-        assert!(ship_drawing::indoors(&layout).is_some(), "{name} has cells");
+        assert!(sorting::indoors(&layout).is_some(), "{name} has cells");
         let walls: Vec<&ShipBlocker> = layout
             .blockers
             .iter()
@@ -175,7 +174,7 @@ fn every_wall_looks_into_what_stands_before_it() {
                     let layout = &layout;
                     let walls = &walls;
                     scope.spawn(move || {
-                        let indoors = ship_drawing::indoors(layout).unwrap();
+                        let indoors = sorting::indoors(layout).unwrap();
                         let outside = Outside::new(layout);
                         (worker..walls.len())
                             .step_by(workers)
@@ -523,8 +522,8 @@ impl Outside {
 fn what_stands_on_her_promenade_is_lit_as_its_deck_is() {
     let layout = common::ship("titanic");
     let cells = CellMap::new_standing(Arc::clone(layout.structure.as_ref().unwrap()), true);
-    let indoors = cover::Indoors::of(&layout).unwrap();
-    let sorted = ship_drawing::indoors(&layout).unwrap();
+    let indoors = inside::Indoors::of(&layout).unwrap();
+    let sorted = sorting::indoors(&layout).unwrap();
     for (x, z) in [(60.38, 9.69), (-10.0, 9.4), (2.5, -9.6), (30.0, 9.5)] {
         let chest = Vec3::new(x, 6.0, z);
         assert!(cover::covered(Some(&cells), chest), "{x}, {z} is in a cell");
@@ -536,9 +535,9 @@ fn what_stands_on_her_promenade_is_lit_as_its_deck_is() {
             !indoors.holds(Some(&cells), chest),
             "and so is what stands at {x}, {z}"
         );
-        assert!(!cover::inside(Some(&indoors), Some(&cells), chest));
+        assert!(!inside::inside(Some(&indoors), Some(&cells), chest));
         assert!(
-            cover::inside(None, Some(&cells), chest),
+            inside::inside(None, Some(&cells), chest),
             "unsorted, by her cells alone"
         );
     }
@@ -555,7 +554,7 @@ fn what_stands_on_her_promenade_is_lit_as_its_deck_is() {
 #[test]
 fn a_bench_on_her_promenade_walls_nothing_in() {
     let layout = common::ship("titanic");
-    let indoors = ship_drawing::indoors(&layout).unwrap();
+    let indoors = sorting::indoors(&layout).unwrap();
     for (y, what) in [(5.5 + PROBE_F, "the deck under"), (5.7, "the inside of")] {
         assert!(
             !indoors(axes::point_of(44.0, y, 9.5)),
@@ -577,7 +576,7 @@ fn a_bench_on_her_promenade_walls_nothing_in() {
 #[test]
 fn an_alcove_no_room_holds_off_her_deck_is_the_open_air() {
     let layout = common::ship("titanic");
-    let indoors = ship_drawing::indoors(&layout).unwrap();
+    let indoors = sorting::indoors(&layout).unwrap();
     for z in [8.8, -8.8] {
         for y in [5.8, 7.0] {
             assert!(
@@ -601,7 +600,7 @@ fn an_alcove_no_room_holds_off_her_deck_is_the_open_air() {
 #[test]
 fn under_her_forecastles_slope_is_indoors_and_over_it_the_open_air() {
     let layout = common::ship("titanic");
-    let indoors = ship_drawing::indoors(&layout).unwrap();
+    let indoors = sorting::indoors(&layout).unwrap();
     let slope = layout
         .ramps
         .iter()
@@ -609,7 +608,7 @@ fn under_her_forecastles_slope_is_indoors_and_over_it_the_open_air() {
         .expect("her slope");
     for (x, z) in [(110.8, -6.0), (111.6, -6.0), (111.6, 0.5), (111.2, 7.0)] {
         let deck = slope.height_at(x, z);
-        let under = deck - f64::from(ship_drawing::DECK_THICKNESS) - PROBE_F;
+        let under = deck - f64::from(her_measures::DECK_THICKNESS) - PROBE_F;
         assert!(indoors(axes::point_of(x, under, z)), "under it at {x}, {z}");
         let over = deck + PROBE_F;
         assert!(!indoors(axes::point_of(x, over, z)), "on it at {x}, {z}");

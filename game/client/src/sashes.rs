@@ -484,8 +484,8 @@ fn between(a: &Spot, b: &Spot, share: f32) -> Spot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::clothes::Clothes;
     use crate::people::{Crowd, Stand};
-    use crate::straps::Clothes;
     use crate::worst_poses::Pose;
     use drawing::figure_detail::Detail;
     use drawing::figure_look::{self, FigureLook};
@@ -504,7 +504,7 @@ mod tests {
             .map(|(at, (name, figure))| {
                 let look = (0..200).map(FigureLook::new).find(|look| look.figure == at);
                 let look = look.unwrap_or_else(|| panic!("{name}: nobody's"));
-                let (worn, _) = crate::people::worn_parts(figure, &look);
+                let (worn, _) = crate::worn_parts::worn_parts(figure, &look);
                 let trunk = Trunk::of(figure, &worn).unwrap_or_else(|| panic!("{name}: no trunk"));
                 (name.clone(), trunk, sleeves_of(&figure.skeleton))
             })

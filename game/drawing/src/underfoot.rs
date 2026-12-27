@@ -1,7 +1,7 @@
 //! What lies on her decks lower than a step, for a drawn foot to stand on (ADR 0531).
 
-use crate::axes;
-use crate::mooring_fittings::{self as mooring, Placed};
+use crate::mooring_fittings::Placed;
+use crate::{axes, mooring_fittings as mooring};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -28,7 +28,7 @@ pub struct Underfoot {
 }
 
 impl Underfoot {
-    /// Her chain cables, rope coils and bitts; `indoors` is `ship_drawing::indoors`.
+    /// Her chain cables, rope coils and bitts; `indoors` is `sorting::indoors`.
     pub fn of(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Underfoot {
         let placed = mooring::placements(layout, indoors);
         Underfoot {
@@ -80,7 +80,7 @@ fn lying(placed: &Placed) -> Option<Lying> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fittings::{stand, way};
+    use crate::stands::{stand, way};
     use sim::vec2::Vec2;
 
     #[test]

@@ -1,12 +1,11 @@
 //! The strip of a cell's box outside its walls; caches as it goes, so one sorting's own.
 
-use crate::cover;
 use crate::hull_shape::HullShape;
 use crate::plan_grid::PlanGrid;
 use crate::room_space::RoomSpace;
-use crate::room_walls;
 use crate::room_walls::plan_of;
 use crate::stair_steps::is_deck;
+use crate::{cover, her_walls};
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::ship_ramp::{RampAxis, ShipRamp};
@@ -199,7 +198,7 @@ impl Eaves {
                 }
                 // A screen along her side, as her A deck's forward of her lounge, windowed.
                 if blocker.bottom <= point.y && blocker.top > point.y {
-                    if screen.is_some_and(|s| s != index) || !room_walls::is_wall(blocker) {
+                    if screen.is_some_and(|s| s != index) || !her_walls::is_wall(blocker) {
                         return Out::No;
                     }
                     screen = Some(index);
@@ -351,7 +350,7 @@ fn walled(round: &Round, across: &[usize], point: Vec3, past: Vec3) -> bool {
 
 /// A locker, a bench, a coaming: what stands low on a deck walls nothing in (ADR 0195).
 fn stands_low(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
-    crate::ship_drawing::gear(layout, blocker, blocker.bottom as f32, blocker.top as f32)
+    crate::on_top::gear(layout, blocker, blocker.bottom as f32, blocker.top as f32)
 }
 
 fn plan(blocker: &ShipBlocker) -> (Vec2, Vec2) {

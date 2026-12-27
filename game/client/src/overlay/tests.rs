@@ -2,7 +2,7 @@ use super::heard::PadHeard;
 use super::*;
 use crate::bindings::KeyInput;
 use crate::flow::{Effect, ReplayPress, Setup};
-use crate::match_loop::Control;
+use crate::match_order::Control;
 use shell::main_menu::MenuInput;
 use shell::pause_menu::PauseChoice;
 use shoal_app::{KeyCode, PadButton};
@@ -367,7 +367,7 @@ fn a_pad_alone_plays_pauses_sets_and_resumes() {
 #[cfg(feature = "dev")]
 #[test]
 fn the_out_plates_skip_is_clicked_through() {
-    use crate::match_loop::Ending;
+    use crate::seen::Ending;
     use shell::match_results::{OutModel, ResultsPress, PRESS_GUARD};
     let (mut flow, folder) = flow("skip");
     let mut overlay = Overlay::new();
@@ -416,18 +416,17 @@ fn the_out_plates_skip_is_clicked_through() {
 #[test]
 fn the_finders_arrows_keep_clear_of_the_huds_boxes() {
     use crate::finder::FinderSeen;
-    use crate::match_loop::Shown;
     use crate::match_start;
     use drawing::finder_marks::Lying;
     let (mut flow, folder) = flow("finder");
-    let order = match_start::asked(flow.press(Press::Menu(MenuInput::Play)));
+    let order = crate::flow::asked(flow.press(Press::Menu(MenuInput::Play)));
     let local_seat = order.local_seat();
     let bonuses = order.config().bonus_rules.clone().expect("bonuses");
     let mut game = match_start::made_here(order).game;
     for _ in 0..3 {
         game.step();
     }
-    let shown = Shown::of(&game);
+    let shown = game.shown();
     let model = shown.now.hud.clone().expect("a HUD");
     assert!(model.readouts.is_some(), "the readouts' plate stands");
 
@@ -515,7 +514,7 @@ fn a_match_skipped_from_its_plate_reaches_its_results() {
         .position(|name| name.to_lowercase().contains("tug"))
         .expect("the tug");
     flow.press(Press::Menu(MenuInput::Ship(tug)));
-    let order = match_start::asked(flow.press(Press::Menu(MenuInput::Play)));
+    let order = crate::flow::asked(flow.press(Press::Menu(MenuInput::Play)));
     let mut made = match_start::made_here(order);
     flow.made(Ok(()));
     // The seat played stands still: stepped here until it is out.
@@ -607,8 +606,8 @@ fn a_match_skipped_from_its_plate_reaches_its_results() {
 
 #[test]
 fn the_replays_list_and_a_replays_plate_are_drawn_and_heard() {
-    use crate::match_loop::{Recording, Shown};
-    use crate::match_start::{self, Order};
+    use crate::match_order::{Order, Recording};
+    use crate::match_start;
     use shell::replays::ReplaysChoice;
     use sim::match_choices::MatchChoices;
 
@@ -682,12 +681,12 @@ fn the_replays_list_and_a_replays_plate_are_drawn_and_heard() {
     build(&mut overlay, &flow, &quiet);
     let (_, presses) = build(&mut overlay, &flow, &enter);
     assert_eq!(presses, [Press::Replays(ReplaysChoice::Watch(0))]);
-    let order = match_start::asked(flow.press(presses[0].clone()));
+    let order = crate::flow::asked(flow.press(presses[0].clone()));
     let mut game = match_start::made_here(order).game;
     game.step();
     flow.made(Ok(()));
     assert_eq!(flow.state(), State::Replaying);
-    let shown = Shown::of(&game);
+    let shown = game.shown();
     let mut frame = |heard: &Heard| {
         overlay.build(
             SIZE,

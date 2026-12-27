@@ -100,7 +100,7 @@ mod tests {
 
     #[test]
     fn the_fill_is_fainter_than_the_lamps_it_stands_in_for() {
-        const { assert!(LUMENS < crate::ship_lamps::LUMENS * 0.25) };
+        const { assert!(LUMENS < crate::lamp_places::LUMENS * 0.25) };
         const { assert!(LUMENS * EMERGENCY_SHARE > 0.0) };
     }
 

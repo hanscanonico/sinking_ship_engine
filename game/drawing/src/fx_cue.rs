@@ -1,5 +1,8 @@
 //! A particle cue in her ship space, played on the piece `fx_pieces::of` names.
 
+use sim::ship_pose::ShipPose;
+use sim::sim_event::SimEvent;
+use sim::sinking::ship_fitting::ShipFitting;
 use sim::vec3::Vec3;
 
 /// Godot's kinds not yet played here (Vent, Smoke, Sift, Well) carry nothing; lengths in metres.
@@ -228,4 +231,14 @@ impl FxCue {
 
 fn point(point: Vec3) -> String {
     format!("({:.2}, {:.2}, {:.2})", point.x, point.y, point.z)
+}
+
+/// Unity's `MachineryPlanner` (C2).
+pub trait MachineryCues {
+    /// Her funnel's top, ship space.
+    fn funnel(&self) -> Option<Vec3>;
+    /// The funnel whose falling it coughs for already.
+    fn funnel_fitting(&self) -> Option<&ShipFitting>;
+    fn standing(&self, pose: &ShipPose, tick: i32) -> bool;
+    fn plan(&mut self, from_tick: i32, tick: i32, events: &[SimEvent], cues: &mut Vec<FxCue>);
 }

@@ -1,9 +1,10 @@
 //! Her grand staircases as the kit draws them, a storey by the half landing it turns on (ADR 0404).
 
 use crate::axes;
-use crate::fittings::{Coats, Fittings, Kit, Pane};
+use crate::fittings::{Coats, Fittings, Pane};
+use crate::her_measures::DECK_THICKNESS;
 use crate::paint::Finish;
-use crate::ship_drawing::DECK_THICKNESS;
+use crate::part_kit::Kit;
 use crate::stair_steps::StairSteps;
 use glam::{Mat4, Vec3};
 use sim::geometry2d::Geometry2D;
@@ -740,6 +741,14 @@ fn domes(layout: &ShipLayout, storeys: &[Storey]) -> Vec<Dome> {
 }
 
 impl Grand {
+    /// Every ramp's as they are drawn, by its number.
+    pub fn stairs_drawn(layout: &ShipLayout) -> Vec<Option<StairSteps>> {
+        let grand = Grand::of(layout);
+        (layout.ramps.iter().enumerate())
+            .map(|(index, ramp)| (grand.steps(layout, index)).or_else(|| StairSteps::of(ramp)))
+            .collect()
+    }
+
     pub fn of(layout: &ShipLayout) -> Grand {
         let storeys = storeys(layout);
         if storeys.is_empty() {

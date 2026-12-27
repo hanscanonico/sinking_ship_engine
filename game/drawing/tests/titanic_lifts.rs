@@ -1,9 +1,11 @@
 //! Her lifts' shafts, dressed, lit and heard as none of the rooms they pass (ADR 0392).
 
 use crate::{common, sinking_common};
+use drawing::part_kit::EveryPart;
+use drawing::sorting;
 
 use drawing::cue_planner::CuePlanner;
-use drawing::fittings::{EveryPart, Fittings};
+use drawing::fittings::Fittings;
 use drawing::lift_look::{self, Shaft};
 use drawing::paint::ShipPaint;
 use drawing::room_daylight::RoomDaylight;
@@ -11,11 +13,11 @@ use drawing::room_lining::{self, RoomLining};
 use drawing::room_sound::{Carried, RoomSound};
 use drawing::ship_lamps::{self, ShipLamps};
 use drawing::sound_cue::{CueKind, Ground};
-use drawing::{axes, ship_drawing, ship_fittings};
+use drawing::{axes, ship_fittings};
 use sim::match_state::MatchPhase;
 use sim::ship_layout::ShipLayout;
-use sim::ship_lift::{LiftPose, ShipLift};
-use sim::ship_pose::ShipPose;
+use sim::ship_lift::ShipLift;
+use sim::ship_pose::{LiftPose, ShipPose};
 use sim::sinking::flood_cell::CellKind;
 use sim::snapshot_field::SnapValue;
 use sim::transform3d::Transform3D;
@@ -185,7 +187,7 @@ fn nothing_but_her_lifts_own_stands_in_their_shafts() {
     let layout = common::ship("titanic");
     let shafts = her_shafts(&layout);
     let held = |at: Vec3| shafts.iter().any(|shaft| shaft.holds(at));
-    let mut dressed = Fittings::new(&EveryPart, &layout, ship_drawing::indoors(&layout));
+    let mut dressed = Fittings::new(&EveryPart, &layout, sorting::indoors(&layout));
     ship_fittings::dress(&mut dressed);
     let mut strays: Vec<String> = Vec::new();
     for placed in &dressed.placements {

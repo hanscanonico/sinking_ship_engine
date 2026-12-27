@@ -4,16 +4,13 @@ use shoal_audio::{Bus, Controller, VoiceId, VoiceParams};
 
 use crate::kit::{Clips, SoundKit};
 use crate::mix::db_to_gain;
-use crate::score::Score;
+use crate::score::{Score, MUSIC_PRIORITY};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tune {
     Menu,
     Match,
 }
-
-/// Music never yields its voice to a cue.
-pub const MUSIC_PRIORITY: u8 = 255;
 
 /// Seconds a film's act gives way to the next, and is cut in.
 const ACT_FADES: f32 = 0.4;

@@ -1,26 +1,24 @@
 //! The seats as people (C5's SeatFigures). Braces ADR 0032, shading ADR 0039, wakes ADR 0030.
 
-mod bones;
+mod arms;
 mod crowd;
 mod figures;
 mod holds;
 mod outfit;
 mod posing;
-mod posture;
 mod stands;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub(crate) use bones::turn_at;
-pub use bones::{globals_into, palette_into, Bones};
+use crate::draw_layers::layers;
+use crate::grasp;
+use crate::seen::{Between, Seen};
 pub use crowd::{charge_sprites, Crowd};
+use drawing::inside::Indoors;
 #[cfg(test)]
 pub use figures::readied_unbound;
 pub use figures::{figure_paths, readied_figures, ready_figures_ahead};
-pub use outfit::faced;
-pub(crate) use outfit::worn_parts;
 pub use posing::Walls;
-pub use posture::Posture;
 #[cfg(test)]
 pub(crate) use stands::covered;
 pub(crate) use stands::stands_covered;
@@ -28,15 +26,13 @@ pub use stands::swell;
 #[cfg(any(test, feature = "dev"))]
 pub use stands::Stand;
 
-use crate::arms::Arms;
 use crate::extras::{Acted, Extras};
-use crate::match_loop::{Between, Seen};
 use crate::sashes::Trunk;
 use crate::sinking::water_look::crown_look;
 use crate::sinking::SinkingView;
 use crate::{extras, view};
+use arms::Arms;
 use drawing::brawl_marks::{Braced, BrawlMarks};
-use drawing::cover::Indoors;
 use drawing::figure_detail::{Detail, Eye};
 use drawing::figure_look::FigureLook;
 use drawing::first_person_arms::HeldRing;
@@ -50,7 +46,7 @@ use figures::{figure_library, shed_figures};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use holds::{carried, climbed_over, climbs_by, walked_at};
 use outfit::{dress, faces, Skins};
-use shoal_asset::figure::GpuFigure;
+use shoal_asset::gpu::GpuFigure;
 use shoal_render::{
     Camera, DrawItem, MaterialHandle, MeshData, MeshHandle, Renderer, RippleStir, SkinnedItem,
     SkinnedMeshHandle, WaterRing, Wet, LAYER_INSIDE, LAYER_MIRRORED_ONLY, LAYER_NO_SEA,
@@ -77,14 +73,6 @@ fn mirrored_only(own: bool) -> u32 {
         LAYER_MIRRORED_ONLY
     } else {
         0
-    }
-}
-
-pub fn layers(inside: bool) -> u32 {
-    if inside {
-        LAYER_INSIDE | LAYER_NO_SEA
-    } else {
-        LAYER_OPEN_AIR
     }
 }
 
@@ -485,7 +473,7 @@ impl People {
                 let water = self.wet.face().filter(|_| inside).unwrap_or(open);
                 self.arms.show(
                     r,
-                    &crate::arms::Own {
+                    &arms::Own {
                         seat,
                         then: &was,
                         now: &is,
@@ -871,7 +859,7 @@ impl People {
     }
 
     /// Where each of those last acted holds a thing, in their order.
-    pub fn grips(&self) -> &[extras::Grip] {
+    pub fn grips(&self) -> &[grasp::Grip] {
         self.extras.grips()
     }
 

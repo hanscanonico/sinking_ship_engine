@@ -1443,6 +1443,15 @@ fn tangent(normal: Vec3, along_u: Vec3, along_v: Vec3) -> Vec4 {
     t.extend(hand)
 }
 
+/// Tangents are the flow (way, m/s), uv foam and choppiness (1 to 2: a front), uv1 waves, depth.
+#[derive(Clone, Debug, Default)]
+pub struct FloodMesh {
+    pub vertices: Vec<DrawVertex>,
+    pub indices: Vec<u32>,
+    /// What falls from step to step, as a pour's corners are.
+    pub falls: (Vec<DrawVertex>, Vec<u32>),
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

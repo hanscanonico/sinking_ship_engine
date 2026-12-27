@@ -1,10 +1,9 @@
 //! Her funnels' smoke, each puff a function of the time alone (ADR 0162).
 
-use crate::axes;
-use crate::sail_rig;
+use crate::billows::{billowed, noise, BILLOWS};
 use crate::ship_looks::{self, Trade};
-use crate::spars;
 use crate::sprites::{wind, Sprite, SpriteLook};
+use crate::{axes, masts, spars};
 use glam::{Vec2, Vec3};
 use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
@@ -59,7 +58,7 @@ pub fn plumes(layout: &ShipLayout) -> Vec<Plume> {
     let mut plumes: Vec<Plume> = layout
         .blockers
         .iter()
-        .filter(|b| b.shape == BlockerShape::Cylinder && sail_rig::is_funnel(layout, b))
+        .filter(|b| b.shape == BlockerShape::Cylinder && masts::is_funnel(layout, b))
         .map(|funnel| Plume {
             mouth: spars::funnel(layout, funnel).map_or(
                 axes::point_of(funnel.centre.x, funnel.top, funnel.centre.y),
@@ -80,28 +79,7 @@ pub fn plumes(layout: &ShipLayout) -> Vec<Plume> {
     plumes
 }
 
-/// Billows a side of their picture, and its pixels a side.
-pub const BILLOWS: u32 = 2;
 pub const PICTURE_SIZE: usize = 256;
-
-fn lattice(x: i32, y: i32, stream: u32) -> f32 {
-    crate::maths::unit(stream, (x as i64) << 16 ^ (y as i64 & 0xffff)) as f32
-}
-
-fn noise(p: Vec2, stream: u32) -> f32 {
-    let (cell, within) = (p.floor(), p.fract_gl());
-    let s = within * within * (Vec2::splat(3.0) - 2.0 * within);
-    let at = |x: i32, y: i32| lattice(cell.x as i32 + x, cell.y as i32 + y, stream);
-    let row = |y: i32| at(0, y) + (at(1, y) - at(0, y)) * s.x;
-    row(0) + (row(1) - row(0)) * s.y
-}
-
-pub(crate) fn billowed(p: Vec2, stream: u32) -> f32 {
-    (0..4).fold(0.0, |sum, octave| {
-        let scale = (1 << octave) as f32;
-        sum + (noise(p * scale, stream + octave) - 0.5) / scale
-    })
-}
 
 /// Straight alpha, sRGB: round heads of smoke, ragged at their edges, shaded in their folds.
 pub fn picture() -> Vec<[u8; 4]> {

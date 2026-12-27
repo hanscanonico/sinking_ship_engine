@@ -1,9 +1,10 @@
 //! What stands of her stowed goods as solids, stack by stack, for her data (ADR 0486).
 
 use crate::data_text::number;
-use crate::fittings::{EveryPart, Fittings};
+use crate::fittings::Fittings;
 use crate::hold_dressing::{self, Piece};
 use crate::hold_fittings;
+use crate::part_kit::EveryPart;
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::ShipBlocker;
@@ -206,7 +207,7 @@ pub fn laid(layout: &Arc<ShipLayout>) -> Vec<ShipBlocker> {
 
 /// The netted shelves over her holds' goods, each with what it holds (ADR 0493).
 fn racks(layout: &Arc<ShipLayout>) -> Vec<ShipBlocker> {
-    let indoors = crate::ship_drawing::indoors(layout);
+    let indoors = crate::sorting::indoors(layout);
     let survey = crate::survey::Survey::new(layout);
     let indoors = indoors.as_ref().map(|i| &**i as &dyn Fn(GVec3) -> bool);
     let placed = hold_fittings::placements(layout, survey.kinds(), indoors);
@@ -240,11 +241,11 @@ fn racks(layout: &Arc<ShipLayout>) -> Vec<ShipBlocker> {
 
 /// Her goods, piece by piece, as they are drawn.
 pub fn drawn(layout: &Arc<ShipLayout>) -> Vec<Piece> {
-    let Some(indoors) = crate::ship_drawing::indoors(layout) else {
+    let Some(indoors) = crate::sorting::indoors(layout) else {
         return Vec::new();
     };
     // Her doors as they are drawn, leaves leant: goods keep clear of them.
-    let fittings = Fittings::new(&EveryPart, layout, crate::ship_drawing::indoors(layout));
+    let fittings = Fittings::new(&EveryPart, layout, crate::sorting::indoors(layout));
     let leaves = crate::door_fittings::lay(&fittings).map_or_else(Vec::new, |laid| laid.leaves);
     let survey = crate::survey::Survey::new(layout);
     hold_dressing::placements(&survey, &*indoors, &leaves)

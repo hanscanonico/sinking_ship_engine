@@ -25,18 +25,18 @@ mod system;
 mod tests;
 mod watching;
 
+use crate::local_time::utc_offset_seconds;
+use crate::match_order::{Control, Kind, Order};
 pub use crate::menus::ReplayPress;
+use crate::seen::Ending;
 pub use making::config_of;
 pub use system::{
-    credits_register, photos_folder, settings_folder, stamp_now, system_language,
-    utc_offset_seconds, REPLAYS_FOLDER,
+    credits_register, photos_folder, settings_folder, system_language, REPLAYS_FOLDER,
 };
 pub use watching::WatchedFrom;
 
 use crate::bindings::{KeyBindings, KeyInput};
 use crate::intro::Film;
-use crate::match_loop::{Control, Ending};
-use crate::match_start::{Kind, Order};
 use crate::online::SessionAsk;
 use drawing::maths::Draws;
 use online::Online;
@@ -284,6 +284,18 @@ pub struct Flow {
     online: Online,
 }
 
+/// The match the flow asked for among `effects`.
+#[cfg(test)]
+pub(crate) fn asked(effects: Vec<Effect>) -> Order {
+    effects
+        .into_iter()
+        .find_map(|effect| match effect {
+            Effect::StartMatch(order) => Some(order),
+            _ => None,
+        })
+        .expect("a match asked for")
+}
+
 impl Flow {
     pub fn new(setup: Setup) -> Result<Flow, String> {
         let root = setup.data_root.to_string_lossy().into_owned();
@@ -391,7 +403,7 @@ impl Flow {
     }
 
     /// The player's own seat watched for what a new player is yet to do.
-    pub fn teach(&mut self, shown: &crate::match_loop::Shown) {
+    pub fn teach(&mut self, shown: &crate::seen::Shown) {
         let now = &shown.now;
         // Whatever eyes are looked through: once it is out they are another's, and the tip must go.
         let Some(config) = now.config.as_ref().filter(|_| shown.local_seat >= 0) else {

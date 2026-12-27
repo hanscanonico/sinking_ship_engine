@@ -1,11 +1,9 @@
 //! Nothing reaches over STUB into the span or inboard, so nothing seems to bar the open gap.
 
-use crate::axes;
-use crate::balustrade;
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::ShipPaint;
 use crate::plan_grid::PlanGrid;
-use crate::rails;
+use crate::{axes, balustrade, her_measures};
 use sim::basis::Basis;
 use sim::ship_layout::ShipLayout;
 use sim::ship_railing::ShipRailing;
@@ -189,7 +187,7 @@ fn stubs(
     twist: f64,
     height: f64,
 ) {
-    let thickness = rails::RAIL_THICKNESS;
+    let thickness = her_measures::RAIL_THICKNESS;
     let droop = Basis::from_axis_angle(
         into.cross(Vec3::UP).normalized(),
         -DROOP * (1.0 + (twist * 0.3)),
@@ -225,14 +223,14 @@ fn stubs(
 
 fn snapped(mesh: &mut Torn, foot: Vec3, into: Vec3, twist: f64) {
     let top = foot + (Vec3::UP * (STUMP * (1.0 + (twist * 0.2))));
-    rod(mesh, foot, top, rails::RAIL_THICKNESS * 0.8, 8);
+    rod(mesh, foot, top, her_measures::RAIL_THICKNESS * 0.8, 8);
     torn(mesh, top, (Vec3::UP + (into * 0.3)).normalized(), twist);
 }
 
 fn bent(mesh: &mut Torn, foot: Vec3, outward: Vec3, height: f64) {
     let knee = foot + (Vec3::UP * 0.12);
     let lean = ((Vec3::UP * BENT_LEAN.cos()) + (outward * BENT_LEAN.sin())).normalized();
-    let thickness = rails::RAIL_THICKNESS * 0.8;
+    let thickness = her_measures::RAIL_THICKNESS * 0.8;
     rod(mesh, foot, knee, thickness, 8);
     rod(
         mesh,

@@ -2,9 +2,8 @@
 
 use crate::cover::covered;
 use crate::fx_cue::{FxCue, Piece, What};
-use crate::fx_pieces;
+use crate::fx_pieces::{self, whole};
 use crate::ship_drawing::LIFEBUOY;
-use crate::sinking_fx::whole;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;

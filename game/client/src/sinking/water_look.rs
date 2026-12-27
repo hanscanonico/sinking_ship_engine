@@ -148,8 +148,8 @@ pub fn fall_flow(
     let bend = 0.5 / down.max(0.02).sqrt();
     let way = -up * size.y + (right * (thrown.x * size.x) + forward * (thrown.z * size.z)) * bend;
     let way = way.normalize_or(-up);
-    let falls = drawing::inner_pours::falling_speed((down.clamp(0.0, 1.0) * size.y) as f64) as f32;
-    let across = drawing::inner_pours::thrown_speed((thrown.z * size.z) as f64, size.y as f64);
+    let falls = drawing::pour_body::falling_speed((down.clamp(0.0, 1.0) * size.y) as f64) as f32;
+    let across = drawing::pour_body::thrown_speed((thrown.z * size.z) as f64, size.y as f64);
     way.extend(falls.hypot(across as f32))
 }
 

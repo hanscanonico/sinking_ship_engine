@@ -1,15 +1,17 @@
 //! The drawing's model sizes held to assets/models/*.glb, each part in its own glTF space.
 
+use drawing::furniture_kind::OVERMANTEL;
+use drawing::machinery::{FRONT_CIRCLE, FRONT_DEPTH};
 use drawing::{
-    cabin_fittings as cabin, casements, corridor_fittings as corridor, deck_fittings as deck,
-    deck_life as life, door_fittings as door, engine_gratings, furniture_fittings as furniture,
-    furniture_kind::OVERMANTEL, gear_fittings as gear, hall_suites as halls, hold_dressing,
+    cabin_fittings as cabin, casement_places, corridor_fittings as corridor, deck_fittings as deck,
+    deck_life as life, door_fittings as door, engine_gratings, furniture_boxes,
+    furniture_fittings as furniture, gear_fittings as gear, hall_suites as halls, hold_dressing,
     hold_fittings as hold, house_dressing as houses, lower_fittings as lower,
-    machinery_fittings as machinery, mast_fittings as mast, mooring_fittings as mooring,
-    port_fittings as port, public_fittings as public, quadrant_davits as davits,
-    rig_fittings as rig, room_dressing, sail_rig as sail, service_fittings as service,
-    stair_fittings as stair, steam_lines, stern_gear as stern, titanic_fittings as titanic,
-    vent_fittings as vent, wall_dresser,
+    machinery_fittings as machinery, masts, mooring_fittings as mooring, poles,
+    port_fittings as port, port_parts, public_fittings as public, quadrant_davits as davits,
+    rig_fittings as rig, rig_line, room_dressing, room_style, sail_rig as sail,
+    service_fittings as service, stair_fittings as stair, steam_lines, stern_gear as stern,
+    titanic_fittings as titanic, vent_fittings as vent, wall_dresser,
 };
 use glam::{Mat4, Vec3};
 use std::collections::HashMap;
@@ -199,14 +201,14 @@ fn rows() -> Vec<Row> {
             0.01
         ),
         row!(
-            public::CHANDELIER_DROP,
+            room_style::CHANDELIER_DROP,
             "public",
             "chandelier",
             Drop,
             Covers
         ),
         row!(
-            public::CHANDELIER_REACH,
+            room_style::CHANDELIER_REACH,
             "public",
             "chandelier",
             Radius,
@@ -285,7 +287,7 @@ fn rows() -> Vec<Row> {
         row!(corridor::FRAME_SIDE, "doors", "wood_frame_bar", Left, Equal),
         // The rack's foot sits a few millimetres under its shelf.
         row!(
-            corridor::BUCKETS_FOOT,
+            wall_dresser::BUCKETS_FOOT,
             "machinery",
             "fire_buckets",
             Foot,
@@ -293,7 +295,7 @@ fn rows() -> Vec<Row> {
             0.01
         ),
         row!(
-            corridor::BUCKETS_FOOT + corridor::BUCKETS_HIGH,
+            wall_dresser::BUCKETS_FOOT + wall_dresser::BUCKETS_HIGH,
             "machinery",
             "fire_buckets",
             Top,
@@ -327,20 +329,8 @@ fn rows() -> Vec<Row> {
         ),
         // A lashing hook past the rack's one end.
         row!(hold::RACK_LENGTH, "holds", "cargo_rack", Long, Equal, 0.01),
-        row!(
-            machinery::FRONT_DEPTH,
-            "machinery",
-            "boiler_front",
-            Out,
-            Inside
-        ),
-        row!(
-            machinery::FRONT_CIRCLE,
-            "machinery",
-            "boiler_front",
-            Long,
-            Equal
-        ),
+        row!(FRONT_DEPTH, "machinery", "boiler_front", Out, Inside),
+        row!(FRONT_CIRCLE, "machinery", "boiler_front", Long, Equal),
         row!(
             machinery::SHELL_MADE,
             "machinery",
@@ -424,28 +414,28 @@ fn rows() -> Vec<Row> {
         ),
         // tools/models/masts.py, ports.py, vents.py
         row!(
-            mast::MADE_FOR + rig::CROSSTREE_REACH,
+            masts::MADE_FOR + rig::CROSSTREE_REACH,
             "masts",
             "mast_crosstree",
             Half,
             Equal
         ),
-        row!(port::WIDE, "ports", "window_broken", Long, Equal),
-        row!(port::HIGH, "ports", "window_broken", Tall, Equal),
+        row!(port_parts::WIDE, "ports", "window_broken", Long, Equal),
+        row!(port_parts::HIGH, "ports", "window_broken", Tall, Equal),
         row!(vent::COWL_TALL, "vents", "cowl_vent", Top, Inside),
         row!(vent::MUSHROOM_TALL, "vents", "mushroom_vent", Top, Equal),
         // tools/models/rigging.py, sails.py
-        row!(rig::LINE_MADE, "rigging", "rig_wire", Tall, Equal),
-        row!(rig::BOOM_MADE, "rigging", "derrick_boom", Tall, Equal),
+        row!(rig_line::LINE_MADE, "rigging", "rig_wire", Tall, Equal),
+        row!(rig_line::BOOM_MADE, "rigging", "derrick_boom", Tall, Equal),
         row!(
-            rig::SPREADER_MADE,
+            rig_line::SPREADER_MADE,
             "rigging",
             "aerial_spreader",
             Deep,
             Equal
         ),
         row!(
-            rig::GOOSENECK_TALL,
+            rig_line::GOOSENECK_TALL,
             "rigging",
             "gooseneck_band",
             Right,
@@ -456,7 +446,7 @@ fn rows() -> Vec<Row> {
         row!(sail::DEADEYE_SPAN, "sails", "deadeyes", Right, Equal),
         // The deadeyes' section is a polygon: its flats fall short of its round.
         row!(sail::DEADEYES_THICK, "sails", "deadeyes", Tall, Equal, 0.01),
-        row!(sail::YARD_MADE, "sails", "yard", Deep, Equal, 0.015),
+        row!(rig_line::YARD_MADE, "sails", "yard", Deep, Equal, 0.015),
         row!(sail::CHANNEL_MADE, "sails", "channel", Out, Equal),
         // Its iron rim stands outside TOP_HALF.
         row!(sail::TOP_HALF, "sails", "mast_top", Half, Equal, 0.025),
@@ -744,7 +734,7 @@ fn rows() -> Vec<Row> {
         0.07
     ));
     rows.push(row!(
-        life::STAFF_TALL,
+        poles::STAFF_TALL,
         "deck_life",
         "ensign_staff",
         Top,
@@ -752,7 +742,7 @@ fn rows() -> Vec<Row> {
         0.08
     ));
     rows.push(row!(
-        life::MAST_TALL,
+        poles::MAST_TALL,
         "deck_life",
         "signal_mast",
         Top,
@@ -760,7 +750,7 @@ fn rows() -> Vec<Row> {
         0.12
     ));
     rows.push(row!(
-        life::YARD_HALF,
+        poles::YARD_HALF,
         "deck_life",
         "signal_mast",
         Half,
@@ -771,8 +761,20 @@ fn rows() -> Vec<Row> {
     boxed!(rows, deck::SKYLIGHT_BOX, "deck", "skylight_bay", Equal);
     boxed!(rows, deck::END_BOX, "deck", "skylight_end", Equal);
     boxed!(rows, deck::LOCKER_BOX, "deck", "locker_bay", Equal);
-    rows.push(row!(deck::BENCH_BOX.x, "deck", "deck_bench", Long, Inside));
-    rows.push(row!(deck::BENCH_BOX.y, "deck", "deck_bench", Deep, Inside));
+    rows.push(row!(
+        furniture_boxes::BENCH_BOX.x,
+        "deck",
+        "deck_bench",
+        Long,
+        Inside
+    ));
+    rows.push(row!(
+        furniture_boxes::BENCH_BOX.y,
+        "deck",
+        "deck_bench",
+        Deep,
+        Inside
+    ));
     boxed!(rows, deck::HATCH_BOX, "deck", "hatch_cover", Equal);
     boxed!(rows, deck::POST_BOX, "deck", "towing_post", Inside);
     boxed!(rows, deck::CASING_BOX, "deck", "skylight_casing", Equal);
@@ -780,50 +782,62 @@ fn rows() -> Vec<Row> {
     // tools/models/furniture.py: a settee's and an armchair's backs stand over their seats.
     boxed!(
         rows,
-        furniture::CLOTH_BOX,
+        furniture_boxes::CLOTH_BOX,
         "furniture",
         "table_cloth",
         Equal
     );
     boxed!(
         rows,
-        furniture::CARD_TABLE_BOX,
+        furniture_boxes::CARD_TABLE_BOX,
         "furniture",
         "card_table",
         Equal
     );
     boxed!(
         rows,
-        furniture::DESK_BOX,
+        furniture_boxes::DESK_BOX,
         "furniture",
         "writing_desk",
         Equal
     );
-    boxed!(rows, furniture::MESS_BOX, "furniture", "mess_table", Equal);
-    boxed!(rows, furniture::SEAT_BOX, "furniture", "bench_seat", Equal);
+    boxed!(
+        rows,
+        furniture_boxes::MESS_BOX,
+        "furniture",
+        "mess_table",
+        Equal
+    );
+    boxed!(
+        rows,
+        furniture_boxes::SEAT_BOX,
+        "furniture",
+        "bench_seat",
+        Equal
+    );
     rows.push(row!(
-        furniture::SETTEE_BOX.x,
+        furniture_boxes::SETTEE_BOX.x,
         "furniture",
         "settee",
         Long,
         Equal
     ));
     rows.push(row!(
-        furniture::SETTEE_BOX.y,
+        furniture_boxes::SETTEE_BOX.y,
         "furniture",
         "settee",
         Deep,
         Equal
     ));
     rows.push(row!(
-        furniture::ARMCHAIR_BOX.x,
+        furniture_boxes::ARMCHAIR_BOX.x,
         "furniture",
         "armchair",
         Long,
         Equal
     ));
     rows.push(row!(
-        furniture::ARMCHAIR_BOX.y,
+        furniture_boxes::ARMCHAIR_BOX.y,
         "furniture",
         "armchair",
         Deep,
@@ -831,12 +845,18 @@ fn rows() -> Vec<Row> {
     ));
     boxed!(
         rows,
-        furniture::COUNTER_BOX,
+        furniture_boxes::COUNTER_BOX,
         "furniture",
         "counter_bay",
         Equal
     );
-    boxed!(rows, furniture::RANGE_BOX, "furniture", "range_bay", Equal);
+    boxed!(
+        rows,
+        furniture_boxes::RANGE_BOX,
+        "furniture",
+        "range_bay",
+        Equal
+    );
     rows.push(row!(
         room_dressing::SHELF_HALF,
         "furnishings",
@@ -854,69 +874,69 @@ fn rows() -> Vec<Row> {
     // tools/models/furnishings.py: each made to its box, the oven its doors' handles proud of it.
     boxed!(
         rows,
-        furniture::WATER_CLOSET_BOX,
+        furniture_boxes::WATER_CLOSET_BOX,
         "furnishings",
         "water_closet",
         Equal
     );
     boxed!(
         rows,
-        furniture::BATHTUB_BOX,
+        furniture_boxes::BATHTUB_BOX,
         "furnishings",
         "bathtub",
         Equal
     );
     boxed!(
         rows,
-        furniture::WASH_BASIN_BOX,
+        furniture_boxes::WASH_BASIN_BOX,
         "furnishings",
         "wash_basin",
         Equal
     );
     boxed!(
         rows,
-        furniture::LINEN_SHELVES_BOX,
+        furniture_boxes::LINEN_SHELVES_BOX,
         "furnishings",
         "linen_shelves",
         Equal
     );
     boxed!(
         rows,
-        furniture::GYM_ROWER_BOX,
+        furniture_boxes::GYM_ROWER_BOX,
         "furnishings",
         "gym_rower",
         Equal
     );
     boxed!(
         rows,
-        furniture::GYM_CYCLE_BOX,
+        furniture_boxes::GYM_CYCLE_BOX,
         "furnishings",
         "gym_cycle",
         Equal
     );
     boxed!(
         rows,
-        furniture::GYM_HORSE_BOX,
+        furniture_boxes::GYM_HORSE_BOX,
         "furnishings",
         "gym_horse",
         Equal
     );
     boxed!(
         rows,
-        furniture::BARBER_CHAIR_BOX,
+        furniture_boxes::BARBER_CHAIR_BOX,
         "furnishings",
         "barber_chair",
         Equal
     );
     rows.push(row!(
-        furniture::BAKE_OVEN_BOX.x,
+        furniture_boxes::BAKE_OVEN_BOX.x,
         "furnishings",
         "bake_oven",
         Long,
         Equal
     ));
     rows.push(row!(
-        furniture::BAKE_OVEN_BOX.z,
+        furniture_boxes::BAKE_OVEN_BOX.z,
         "furnishings",
         "bake_oven",
         Top,
@@ -924,19 +944,25 @@ fn rows() -> Vec<Row> {
     ));
     boxed!(
         rows,
-        furniture::CRATE_BOX,
+        furniture_boxes::CRATE_BOX,
         "furniture",
         "stores_crate",
         Equal
     );
     boxed!(
         rows,
-        furniture::APPARATUS_BOX,
+        furniture_boxes::APPARATUS_BOX,
         "furniture",
         "apparatus",
         Equal
     );
-    boxed!(rows, furniture::BERTH_BOX, "furniture", "berth", Equal);
+    boxed!(
+        rows,
+        furniture_boxes::BERTH_BOX,
+        "furniture",
+        "berth",
+        Equal
+    );
 
     // tools/models/holds.py and machinery.py
     boxed!(rows, lower::SHAFT_BOX, "holds", "shaft_run", Equal);
@@ -944,7 +970,14 @@ fn rows() -> Vec<Row> {
     boxed!(rows, lower::STEERING_BOX, "holds", "steering_engine", Equal);
     boxed!(rows, lower::BIN_BOX, "holds", "chain_bin", Equal);
     // A fitting on the tank's face, and the bay's, stands a few millimetres proud of its box.
-    boxed!(rows, lower::TANK_BOX, "holds", "tank_body", Inside, 0.01);
+    boxed!(
+        rows,
+        furniture_boxes::TANK_BOX,
+        "holds",
+        "tank_body",
+        Inside,
+        0.01
+    );
     boxed!(
         rows,
         machinery::BAY_BOX,
@@ -955,7 +988,7 @@ fn rows() -> Vec<Row> {
     );
     boxed!(
         rows,
-        machinery::AUXILIARY_BOX,
+        furniture_boxes::AUXILIARY_BOX,
         "machinery",
         "aux_machine",
         Equal
@@ -992,25 +1025,25 @@ fn rows() -> Vec<Row> {
     // tools/models/workrooms.py: a knob, a handle or a post's foot may stand a little proud.
     const PROUD: f64 = 0.055;
     for (value, part) in [
-        (furniture::BUNK_BOX, "crew_bunk"),
-        (furniture::STORE_RACK_BOX, "store_rack"),
-        (furniture::STORE_RACK_BOX, "rack_tins"),
-        (furniture::STORE_RACK_BOX, "rack_loaves"),
-        (furniture::STORE_RACK_BOX, "rack_bottles"),
-        (furniture::STORE_RACK_BOX, "rack_lamps"),
-        (furniture::STORE_RACK_BOX, "rack_paint"),
-        (furniture::BAR_COUNTER_BOX, "bar_counter"),
-        (furniture::COAT_RACK_BOX, "coat_rack"),
-        (furniture::WARDROBE_BOX, "wardrobe"),
-        (furniture::SINK_BOX, "scullery_sink"),
-        (furniture::PRINTING_PRESS_BOX, "printing_press"),
-        (furniture::TYPE_CABINET_BOX, "type_cabinet"),
-        (furniture::DRYING_HORSE_BOX, "drying_horse"),
-        (furniture::ASH_HOIST_BOX, "ash_hoist"),
-        (furniture::SAFE_BOX, "iron_safe"),
-        (furniture::BUTCHER_BLOCK_BOX, "butcher_block"),
-        (furniture::PHOTO_BENCH_BOX, "photo_bench"),
-        (furniture::DYNAMO_BOX, "dynamo_set"),
+        (furniture_boxes::BUNK_BOX, "crew_bunk"),
+        (furniture_boxes::STORE_RACK_BOX, "store_rack"),
+        (furniture_boxes::STORE_RACK_BOX, "rack_tins"),
+        (furniture_boxes::STORE_RACK_BOX, "rack_loaves"),
+        (furniture_boxes::STORE_RACK_BOX, "rack_bottles"),
+        (furniture_boxes::STORE_RACK_BOX, "rack_lamps"),
+        (furniture_boxes::STORE_RACK_BOX, "rack_paint"),
+        (furniture_boxes::BAR_COUNTER_BOX, "bar_counter"),
+        (furniture_boxes::COAT_RACK_BOX, "coat_rack"),
+        (furniture_boxes::WARDROBE_BOX, "wardrobe"),
+        (furniture_boxes::SINK_BOX, "scullery_sink"),
+        (furniture_boxes::PRINTING_PRESS_BOX, "printing_press"),
+        (furniture_boxes::TYPE_CABINET_BOX, "type_cabinet"),
+        (furniture_boxes::DRYING_HORSE_BOX, "drying_horse"),
+        (furniture_boxes::ASH_HOIST_BOX, "ash_hoist"),
+        (furniture_boxes::SAFE_BOX, "iron_safe"),
+        (furniture_boxes::BUTCHER_BLOCK_BOX, "butcher_block"),
+        (furniture_boxes::PHOTO_BENCH_BOX, "photo_bench"),
+        (furniture_boxes::DYNAMO_BOX, "dynamo_set"),
         (hold_dressing::COAL_SIZE, "coal_heap"),
         (hold_dressing::GOODS_SIZE, "goods_sack"),
     ] {
@@ -1033,7 +1066,7 @@ fn rows() -> Vec<Row> {
     // A vice stands out of the bench, a crank out of the cleaner, and the hamper has two handles.
     boxed!(
         rows,
-        furniture::WORK_BENCH_BOX,
+        furniture_boxes::WORK_BENCH_BOX,
         "workrooms",
         "work_bench",
         Inside,
@@ -1041,7 +1074,7 @@ fn rows() -> Vec<Row> {
     );
     boxed!(
         rows,
-        furniture::KNIFE_CLEANER_BOX,
+        furniture_boxes::KNIFE_CLEANER_BOX,
         "workrooms",
         "knife_cleaner",
         Inside,
@@ -1049,7 +1082,7 @@ fn rows() -> Vec<Row> {
     );
     boxed!(
         rows,
-        furniture::HAMPER_BOX,
+        furniture_boxes::HAMPER_BOX,
         "workrooms",
         "laundry_hamper",
         Inside,
@@ -1091,19 +1124,23 @@ fn rows() -> Vec<Row> {
 
     // tools/models/salons.py: a seat's box is only as high as its seat.
     for (value, part, tall) in [
-        (furniture::ARMCHAIR_BOX, halls::TUB_CHAIR, false),
-        (furniture::ARMCHAIR_BOX, halls::WING_CHAIR, false),
-        (furniture::ARMCHAIR_BOX, halls::CLUB_CHAIR, false),
-        (furniture::ARMCHAIR_BOX, halls::SALON_CHAIR, false),
-        (furniture::ARMCHAIR_BOX, halls::CANE_CHAIR, false),
-        (furniture::SETTEE_BOX, halls::LOUNGE_SETTEE, false),
-        (furniture::SETTEE_BOX, halls::CANE_SETTEE, false),
+        (furniture_boxes::ARMCHAIR_BOX, halls::TUB_CHAIR, false),
+        (furniture_boxes::ARMCHAIR_BOX, halls::WING_CHAIR, false),
+        (furniture_boxes::ARMCHAIR_BOX, halls::CLUB_CHAIR, false),
+        (furniture_boxes::ARMCHAIR_BOX, halls::SALON_CHAIR, false),
+        (furniture_boxes::ARMCHAIR_BOX, halls::CANE_CHAIR, false),
+        (furniture_boxes::SETTEE_BOX, halls::LOUNGE_SETTEE, false),
+        (furniture_boxes::SETTEE_BOX, halls::CANE_SETTEE, false),
         (halls::SMALL_TABLE_BOX, halls::LOUNGE_TABLE, true),
         (halls::SMALL_TABLE_BOX, halls::ROUND_TABLE, true),
-        (furniture::CARD_TABLE_BOX, halls::PEDESTAL_TABLE, true),
-        (halls::FIREPLACE_BOX, halls::FIREPLACE, false),
-        (halls::UPRIGHT_PIANO_BOX, halls::UPRIGHT_PIANO, true),
-        (halls::GRAND_PIANO_BOX, halls::GRAND_PIANO, false),
+        (furniture_boxes::CARD_TABLE_BOX, halls::PEDESTAL_TABLE, true),
+        (furniture_boxes::FIREPLACE_BOX, halls::FIREPLACE, false),
+        (
+            furniture_boxes::UPRIGHT_PIANO_BOX,
+            halls::UPRIGHT_PIANO,
+            true,
+        ),
+        (furniture_boxes::GRAND_PIANO_BOX, halls::GRAND_PIANO, false),
     ] {
         let mut sizes = vec![("x", value.x, Measure::Long), ("y", value.y, Measure::Deep)];
         if tall {
@@ -1156,20 +1193,40 @@ fn rows() -> Vec<Row> {
         ),
     ]);
     rows.push(row!(
-        casements::CURTAINED_REACH.half,
+        casement_places::CURTAINED_REACH.half,
         "salons",
         "casement_curtains",
         Half,
         Covers
     ));
     for (file, part, reach) in [
-        ("salons", casements::CASEMENT, casements::SQUARE_REACH),
-        ("salons", casements::ARCHED, casements::ARCHED_REACH),
-        ("salons", casements::LEADED, casements::ARCHED_REACH),
-        ("salons", casements::STAINED[0], casements::ARCHED_REACH),
-        ("salons", casements::STAINED[1], casements::ARCHED_REACH),
-        ("boatdeck", port::ARCH, port::HALL_REACH),
-        ("boatdeck", port::TALL, port::HALL_REACH),
+        (
+            "salons",
+            casement_places::CASEMENT,
+            casement_places::SQUARE_REACH,
+        ),
+        (
+            "salons",
+            casement_places::ARCHED,
+            casement_places::ARCHED_REACH,
+        ),
+        (
+            "salons",
+            casement_places::LEADED,
+            casement_places::ARCHED_REACH,
+        ),
+        (
+            "salons",
+            casement_places::STAINED[0],
+            casement_places::ARCHED_REACH,
+        ),
+        (
+            "salons",
+            casement_places::STAINED[1],
+            casement_places::ARCHED_REACH,
+        ),
+        ("boatdeck", port_parts::ARCH, port::HALL_REACH),
+        ("boatdeck", port_parts::TALL, port::HALL_REACH),
     ] {
         for (what, value, measure) in [
             ("half", reach.half, Measure::Half),

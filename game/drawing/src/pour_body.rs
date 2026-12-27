@@ -1,8 +1,7 @@
 //! Water through a side stove in, as drawn (ADR 0322): one thick tongue thrown out, not a sheet.
 
 use crate::axes::point as glam_of;
-use crate::inner_pours::{falling_speed, thrown_speed, SLIVER};
-use crate::maths::{lerp, unit, GRAVITY};
+use crate::maths::{lerp, unit, GRAVITY, GRAVITY_F64};
 use crate::pour_plan::Sheet;
 use glam::{Vec2, Vec3, Vec4};
 use sim::aabb::Aabb;
@@ -241,6 +240,22 @@ fn noise(at: Vec3) -> f32 {
     }
     sum
 }
+
+/// m/s.
+pub fn falling_speed(fall: f64) -> f64 {
+    (2.0 * GRAVITY_F64 * fall.max(0.0)).sqrt().max(LANDS_LEAST)
+}
+
+/// m/s: it crosses its throw in the time it takes to fall.
+pub fn thrown_speed(thrown: f64, fall: f64) -> f64 {
+    thrown.abs() / (2.0 * fall.max(0.05) / GRAVITY_F64).sqrt()
+}
+
+/// Metres: a pour falling less is a line drawn over the waves before it.
+pub const SLIVER: f64 = 0.12;
+
+/// m/s.
+pub(crate) const LANDS_LEAST: f64 = 0.5;
 
 #[cfg(test)]
 mod tests {

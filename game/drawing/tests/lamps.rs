@@ -42,8 +42,11 @@ fn lamps_of(layout: &Arc<ShipLayout>) -> ShipLamps {
 
 #[test]
 fn a_lamp_hung_high_reaches_the_floor() {
-    assert_eq!(ship_lamps::reaching(ship_lamps::HEIGHT), ship_lamps::RANGE);
-    assert_eq!(ship_lamps::reaching(1.0), ship_lamps::RANGE);
+    assert_eq!(
+        ship_lamps::reaching(lamp_places::HEIGHT),
+        lamp_places::RANGE
+    );
+    assert_eq!(ship_lamps::reaching(1.0), lamp_places::RANGE);
     assert!(
         ship_lamps::reaching(9.0) >= 9.0 + 3.0,
         "the floor of a boiler room"
@@ -107,7 +110,7 @@ fn no_lamp_lights_from_over_its_own_bulb() {
             let room = &layout.rooms[*room];
             for one in hung {
                 let (place, _) = places.next().expect("a place to each lamp");
-                let most = room.floor_height + ship_lamps::HEIGHT;
+                let most = room.floor_height + lamp_places::HEIGHT;
                 assert!(
                     place.y <= one.light.y && place.y <= most,
                     "{name}: {} is lit from {}, its bulb at {}",
@@ -337,7 +340,7 @@ fn a_big_room_is_lit_all_over() {
                 .map(|lamp| Vec2::new(lamp.light.x - x, lamp.light.z - z).length())
                 .fold(f64::MAX, f64::min);
             assert!(
-                nearest <= ship_lamps::RANGE as f64,
+                nearest <= lamp_places::RANGE as f64,
                 "its floor at {x}, {z} out of every lamp's reach"
             );
             z += 1.0;
@@ -412,7 +415,7 @@ fn her_great_rooms_are_lit_by_electroliers() {
             .iter()
             .map(|lamp| lamp.bulbs)
             .sum();
-    let lumens = bulbs as f64 * ship_lamps::LUMENS as f64 / saloon.area.get_area();
+    let lumens = bulbs as f64 * lamp_places::LUMENS as f64 / saloon.area.get_area();
     assert!(
         lumens >= lamp_places::LIGHTING * 0.8,
         "her dining saloon is lit to the square metre as a cabin: {lumens}"
@@ -421,7 +424,7 @@ fn her_great_rooms_are_lit_by_electroliers() {
 
 #[test]
 fn an_electrolier_is_sized_to_its_square() {
-    let height = ship_lamps::HEIGHT;
+    let height = lamp_places::HEIGHT;
     assert_eq!(
         lamp_places::bulbs(Vec2::new(3.0, 3.0), height),
         1,
@@ -438,7 +441,7 @@ fn an_electrolier_is_sized_to_its_square() {
     );
     assert_eq!(
         lamp_places::reaching(Vec2::new(1.0, 1.0), height),
-        ship_lamps::RANGE as f64,
+        lamp_places::RANGE as f64,
         "never under a lamp's own reach"
     );
     assert!(lamp_places::reaching(Vec2::new(8.0, 8.0), height) > (32.0f64 + 4.5).sqrt());

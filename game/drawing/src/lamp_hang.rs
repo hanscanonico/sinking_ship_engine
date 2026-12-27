@@ -1,25 +1,22 @@
 //! Her hanging lamps, each a pendulum about its mount pulled by what is felt there.
 
-use crate::axes;
 use crate::grand_stair::Flame;
 use crate::hall_suites::HallLamp;
 use crate::lamp_places::GLOBE_DROP;
 use crate::lamp_swing::LampSwing;
-use crate::public_fittings::CHANDELIER;
-use crate::rig_fittings;
+use crate::room_style::{CHANDELIER, CHANDELIER_LIGHT};
 use crate::ship_lamps::Lamp;
+use crate::{axes, rig_line};
 use glam::{Mat4, Quat, Vec3};
 
 /// Degrees off plumb to her deckhead.
 pub(crate) const MOST_SWING: f32 = 60.0;
 
-/// Under its mount: a chandelier's light, among its bulbs, and its weight's middle.
-pub const CHANDELIER_LIGHT: f32 = 0.2;
 pub(crate) const CHANDELIER_WEIGHT: f32 = 0.25;
 
 /// The part is made LINE_MADE thick.
 pub(crate) const CORD: f32 = 0.012;
-pub const CORD_PART: &str = rig_fittings::WIRE;
+pub const CORD_PART: &str = rig_line::WIRE;
 
 /// Shorter is none: the gallery is screwed to the deckhead.
 pub(crate) const LEAST_CORD: f32 = 0.01;
@@ -218,7 +215,7 @@ impl Pendant {
         if self.cord <= 0.0 {
             return None;
         }
-        let thick = CORD / rig_fittings::LINE_MADE as f32;
+        let thick = CORD / rig_line::LINE_MADE as f32;
         Some(Mat4::from_cols(
             (Vec3::NEG_Y * self.cord).extend(0.0),
             (Vec3::X * thick).extend(0.0),
@@ -242,7 +239,7 @@ mod tests {
         let mount = sim::Vec3::new(4.0, deckhead, 1.0);
         Lamp {
             room: 0,
-            place: sim::Vec3::new(4.0, crate::ship_lamps::HEIGHT, 1.0),
+            place: sim::Vec3::new(4.0, crate::lamp_places::HEIGHT, 1.0),
             hung: Hung::new(
                 mount + (sim::Vec3::DOWN * GLOBE_DROP),
                 mount,

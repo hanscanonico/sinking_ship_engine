@@ -1,8 +1,7 @@
 //! One deck's floor in squares: what of it walls shut in, with no way up, down or out (ADR 0412).
 
-use crate::furnishing;
-use crate::room_walls;
 use crate::stair_steps::plan_between;
+use crate::{furniture_kind, room_walls};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_opening::OpeningKind;
@@ -64,7 +63,7 @@ impl DeckFloor {
         }
         for blocker in &layout.blockers {
             let walls = blocker.bottom < height + WALLED.0 && blocker.top > height + WALLED.1;
-            if walls && !furnishing::is_furnished(blocker) {
+            if walls && !furniture_kind::is_furnished(blocker) {
                 floor.mark(&mut open, room_walls::plan_of(blocker).grow(CRACK), false);
             }
         }

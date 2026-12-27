@@ -1,6 +1,6 @@
 //! Where a script puts the free eye, and the ways a seat is turned.
 
-use crate::match_loop::{SeatSeen, Shown};
+use crate::seen::{SeatSeen, Shown};
 use sim::player_state::PlayerBody;
 
 /// Radians either side of the way `face` looks: about what the eye shows across.

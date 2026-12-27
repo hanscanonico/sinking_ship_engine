@@ -41,8 +41,7 @@ impl ProbeSh {
         );
         let module = crate::shader(device, "probe sh", "probe_sh");
         let pl = bind::pipeline_layout(device, "probe sh", &[&layout]);
-        let pipeline =
-            crate::pipelines::compute_pipeline(device, "probe sh", &pl, &module, "cs_sh");
+        let pipeline = crate::compute::compute_pipeline(device, "probe sh", &pl, &module, "cs_sh");
         ProbeSh {
             pipeline,
             group,

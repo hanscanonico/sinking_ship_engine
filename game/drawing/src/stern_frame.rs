@@ -1,12 +1,13 @@
 //! Her rudder, stern frame, bossings and screws as her builders drew them (ADR 0385).
 
 use crate::axes;
-use crate::fittings::{stand_scaled, Fittings};
-use crate::hull_drawing::BOOT_ABOVE;
+use crate::fittings::Fittings;
+use crate::her_measures::BOOT_ABOVE;
 use crate::hull_shape::HullShape;
 use crate::mesh_builder::{MeshBuilder, Ring};
 use crate::paint::ShipPaint;
-use crate::ship_looks;
+use crate::ship_looks::{self, FrameLooks, Screw};
+use crate::stands::stand_scaled;
 use crate::stern_gear::{self, by_height};
 use glam::{Vec2, Vec3};
 use sim::ship_layout::ShipLayout;
@@ -14,32 +15,6 @@ use std::f64::consts::PI;
 
 pub const WING_PROPELLER: &str = "wing_propeller";
 pub const MIDDLE_PROPELLER: &str = "middle_propeller";
-
-/// Metres, in her data's axes.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FrameLooks {
-    /// Its after edge (x, y), heel to head.
-    pub rudder: &'static [[f64; 2]],
-    /// The heights of its cast arms, and of its hinges on her sternpost.
-    pub arms: &'static [f64],
-    pub hinges: &'static [f64],
-    /// Her sternpost's after face, and its fore one, where the screw's aperture starts.
-    pub post: [f64; 2],
-    /// The aperture's fore end, its foot and its head.
-    pub aperture: [f64; 3],
-    pub screws: &'static [Screw],
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Screw {
-    /// The middle of its boss (x, y, z).
-    pub at: [f64; 3],
-    /// Out to its blades' tips.
-    pub reach: f64,
-}
-
-/// How far down the aperture's head is rounded into its sides.
-const ARCH_ROUND: f64 = 1.7;
 
 const POST_HALF: f64 = 0.27;
 const SOLE_DEPTH: f64 = 0.4;
@@ -79,30 +54,6 @@ const SHAFT_RADIUS: f64 = 0.33;
 
 /// Her propeller models' radius over their boss, which a screw is scaled by.
 const MODEL_REACH: f64 = stern_gear::BLADE_REACH + stern_gear::HUB;
-
-impl FrameLooks {
-    /// How high her shell is cut up for her middle screw; none clear of its aperture.
-    pub fn arch(&self, x: f64) -> Option<f64> {
-        let (aft, [fore, foot, head]) = (self.post[1], self.aperture);
-        if x <= aft || x >= fore {
-            return None;
-        }
-        let aside = ((x - aft) / (fore - aft) * 2.0 - 1.0).abs();
-        let down = ARCH_ROUND * (1.0 - (1.0 - aside.powi(3)).sqrt());
-        Some((head - down).max(foot))
-    }
-
-    /// Where her shell takes a station for the aperture, aft to fore, its ends whole.
-    pub(crate) fn arch_stations(&self) -> impl Iterator<Item = f64> {
-        const SHARES: [f64; 13] = [
-            0.0, 0.01, 0.04, 0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 0.96, 0.99, 1.0,
-        ];
-        let (aft, fore) = (self.post[1], self.aperture[0]);
-        SHARES
-            .into_iter()
-            .map(move |share| aft + (fore - aft) * share)
-    }
-}
 
 pub struct SternFrame<'s> {
     looks: &'static FrameLooks,

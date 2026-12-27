@@ -1,6 +1,6 @@
 //! GTAO with bent normals (Jimenez et al. 2016, after XeGTAO; ADR 0036), at half size.
 
-use crate::screen::{run, target, Common, Kit};
+use crate::screen_pass::{run, target, Common, Kit};
 use crate::timing::GpuTimer;
 
 /// Metres.

@@ -1,6 +1,6 @@
 //! Contact shadows (ADR 0036): a short depth march toward the sun and the nearest strong lamp.
 
-use crate::screen::{run, target, Common, Kit};
+use crate::screen_pass::{run, target, Common, Kit};
 use crate::timing::GpuTimer;
 
 /// 0 to 1.

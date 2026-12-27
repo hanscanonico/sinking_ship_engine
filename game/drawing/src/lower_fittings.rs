@@ -1,10 +1,13 @@
 //! Each part is scaled to the box it dresses, the box being what a body is held off.
 
-use crate::fittings::{stand_scaled, way, Fittings, Kit};
+use crate::fittings::Fittings;
+use crate::furniture_boxes::{AUXILIARY_BOX, TANK_BOX};
 use crate::furniture_kind::FurnitureKind;
-use crate::machinery_fittings::{AUXILIARY, AUXILIARY_BOX};
+use crate::machinery_fittings::AUXILIARY;
+use crate::part_kit::Kit;
 use crate::room_furniture;
 use crate::room_kind::RoomKind;
+use crate::stands::{stand_scaled, way};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -26,7 +29,6 @@ pub const SHAFT_BOX: GVec3 = GVec3::new(1.0, 0.45, 0.85);
 pub const PLUMMER_BOX: GVec3 = GVec3::new(0.35, 0.45, 0.85);
 pub const STEERING_BOX: GVec3 = GVec3::new(0.8, 1.6, 1.25);
 pub const BIN_BOX: GVec3 = GVec3::new(2.6, 0.45, 3.0);
-pub const TANK_BOX: GVec3 = GVec3::new(2.0, 2.0, 1.5);
 
 /// Metres of a low box in her steering gear room to each machine it is drawn as.
 const STEERING_BAY: f32 = 1.2;
@@ -83,7 +85,7 @@ pub fn boxes<'a>(
         }
         for (at, blocker) in layout.blockers.iter().enumerate() {
             if blocker.shape != BlockerShape::Box
-                || crate::room_walls::is_wall(blocker)
+                || crate::her_walls::is_wall(blocker)
                 || taken[at]
                 || FurnitureKind::named(&blocker.name).is_some()
                 || (blocker.bottom - room.floor_height).abs() >= room_furniture::ON_FLOOR
@@ -111,7 +113,7 @@ pub fn boxes<'a>(
 fn behind_a_wall(layout: &ShipLayout, past: Vec2, shaft: &ShipBlocker) -> bool {
     let over = |wall: &&ShipBlocker| wall.bottom < shaft.top && wall.top > shaft.top;
     let mut walls = layout.blockers.iter().filter(over);
-    walls.any(|wall| crate::room_walls::is_wall(wall) && wall.area.grow(SHAFT_WALL).has_point(past))
+    walls.any(|wall| crate::her_walls::is_wall(wall) && wall.area.grow(SHAFT_WALL).has_point(past))
 }
 
 fn is_tall(blocker: &ShipBlocker) -> bool {

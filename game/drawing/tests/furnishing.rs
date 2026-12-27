@@ -1,10 +1,10 @@
 //! Her plain rooms furnished in her data (ADR 0134).
 
 use crate::common;
+use drawing::furniture_boxes;
 
 use drawing::furnishing;
-use drawing::furniture_fittings;
-use drawing::furniture_kind::FurnitureKind;
+use drawing::furniture_kind::{self, FurnitureKind};
 use drawing::room_furniture::{self, FURNITURE_HEIGHT};
 use sim::brawl_rules::BrawlRules;
 use sim::ship_blocker::ShipBlocker;
@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 fn furnished(layout: &sim::ship_layout::ShipLayout) -> Vec<(usize, &ShipBlocker)> {
     let pieces = layout.blockers.iter().enumerate();
     pieces
-        .filter(|(_, blocker)| furnishing::is_furnished(blocker))
+        .filter(|(_, blocker)| furniture_kind::is_furnished(blocker))
         .collect()
 }
 
@@ -222,7 +222,7 @@ fn a_pantry_is_furnished_beside_her_own_presses_and_by_its_size() {
             .filter(|room| room.name == "first-class pantry")
     };
     let own = layout.blockers.iter().filter(|blocker| {
-        !furnishing::is_furnished(blocker)
+        !furniture_kind::is_furnished(blocker)
             && blocker.name.is_empty()
             && blocker.area.get_area() > 20.0
             && cells().any(|room| {
@@ -265,7 +265,7 @@ fn each_piece_stands_on_a_floor_clear_of_every_other_box() {
     let pieces = furnished(&layout);
     for &(index, piece) in &pieces {
         let kind = FurnitureKind::named(&piece.name);
-        let made = kind.map_or(0.0, |kind| f64::from(furniture_fittings::made(kind).z));
+        let made = kind.map_or(0.0, |kind| f64::from(furniture_boxes::made(kind).z));
         assert!(
             kind.is_none() || piece.top - piece.bottom <= made.max(FURNITURE_HEIGHT) + 0.001,
             "{index} ({}): taller than it is made",

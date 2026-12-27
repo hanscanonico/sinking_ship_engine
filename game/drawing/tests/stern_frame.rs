@@ -1,6 +1,7 @@
 //! Her rudder and screw on a stern frame (Unity's SternFrameTests), her anchors beside them.
 
 use crate::common;
+use drawing::sorting;
 
 use drawing::fittings::{Fittings, Placement};
 use drawing::hull_gear::{self, HullGear};
@@ -92,7 +93,7 @@ fn her_rudder_is_painted_by_height() {
         let shape = HullShape::of(&layout);
         let gear = SternGear::of(&layout, Some(&shape)).expect("her stern gear");
         let boot =
-            layout.structure.as_ref().unwrap().waterline_y + drawing::hull_drawing::BOOT_ABOVE;
+            layout.structure.as_ref().unwrap().waterline_y + drawing::her_measures::BOOT_ABOVE;
         let mut mesh = drawing::MeshBuilder::new(ship_drawing::PAINTS);
         gear.draw(&mut mesh);
         let (points, triangles) = mesh.to_mesh();
@@ -231,8 +232,8 @@ fn her_screw_and_her_anchors_are_dressed() {
             HullGear::of(&layout, Some(&shape)).is_some(),
             "{name}'s hull gear"
         );
-        let kit = drawing::fittings::EveryPart;
-        let mut fittings = Fittings::new(&kit, &layout, ship_drawing::indoors(&layout));
+        let kit = drawing::part_kit::EveryPart;
+        let mut fittings = Fittings::new(&kit, &layout, sorting::indoors(&layout));
         hull_gear::dress(&mut fittings);
         let placed: Vec<&Placement> = fittings.placements.iter().collect();
         let anchors = placed

@@ -1,6 +1,5 @@
 //! A room's match as its host chose it (ADR 0118 item 3); a host's choices are hostile input.
 
-use crate::server_rules::ServerRules;
 use indexmap::IndexMap;
 use sim::ai::bot_profile::BotProfile;
 use sim::fleet::Fleet;
@@ -67,16 +66,6 @@ impl RoomChoices {
             fast: choices.fast,
             bonuses: choices.bonuses,
             crowd: choices.crowd,
-            ..RoomChoices::default()
-        }
-    }
-
-    /// A room's until its host chooses, and a quick game's but for its ship.
-    pub fn standard(server_rules: &ServerRules) -> RoomChoices {
-        RoomChoices {
-            fast: server_rules.fast,
-            bonuses: server_rules.bonuses,
-            time: server_rules.time_of_day.clone(),
             ..RoomChoices::default()
         }
     }

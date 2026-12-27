@@ -1,11 +1,8 @@
 //! A film's shutter (ADR 0430): what moves is smeared along its way after TAA (`shutter.wgsl`).
 
-use crate::bind;
-use crate::raster;
-use crate::taa::TaaInputs;
-use crate::targets::Targets;
+use crate::targets::{TaaInputs, Targets};
 use crate::texture::{self, flat, DRAWN_AND_READ};
-use crate::HDR_FORMAT;
+use crate::{bind, raster, HDR_FORMAT};
 
 /// The longest streak of motion, in the picture's height: a whip of the eye stays readable.
 pub(crate) const LONGEST: f32 = 1.0 / 12.0;

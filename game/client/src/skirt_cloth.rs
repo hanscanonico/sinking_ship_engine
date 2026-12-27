@@ -1,7 +1,7 @@
 //! Where a posed skirt's cloth is, so her own hands hang outside it (ADR 0565).
 
-use crate::people::{self, Bones};
-use crate::straps::Clothes;
+use crate::bones::Bones;
+use crate::clothes::Clothes;
 use drawing::figure_look::SKIRT;
 use drawing::maths::smoothstep;
 use glam::{Mat4, Quat, Vec3};
@@ -143,7 +143,7 @@ pub fn hands_out(
     globals: &mut Vec<Mat4>,
 ) {
     let mut palette = Vec::new();
-    people::palette_into(skeleton, pose, globals, &mut palette);
+    crate::bones::palette_into(skeleton, pose, globals, &mut palette);
     let hung = skirt.posed(&palette);
     for side in 0..2 {
         let Some([upper, fore, hand]) = bones.arm(side) else {
@@ -165,7 +165,7 @@ pub fn hands_out(
         let (first, second) = drawing::arm_reach::reach(shoulder, elbow, wrist, wrist + by, hint);
         let kept: Quat = (second * first).inverse();
         for (node, turn) in [(upper, first), (fore, second), (hand, kept)] {
-            people::turn_at(skeleton, pose, node, turn);
+            crate::bones::turn_at(skeleton, pose, node, turn);
         }
     }
 }
@@ -178,7 +178,7 @@ mod tests {
     /// Fingers' joints within her skirt as it is posed.
     fn sunk(figure: &Figure, bones: &Bones, pose: &[Trs]) -> usize {
         let (mut globals, mut palette) = (Vec::new(), Vec::new());
-        people::palette_into(&figure.skeleton, pose, &mut globals, &mut palette);
+        crate::bones::palette_into(&figure.skeleton, pose, &mut globals, &mut palette);
         let part = figure.parts.iter().find(|part| part.name == SKIRT);
         let mut part = part.expect("a skirt").clone();
         for v in &mut part.vertices {

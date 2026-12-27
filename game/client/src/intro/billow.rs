@@ -1,7 +1,7 @@
 //! Soot, steam and coal dust rolling out of a wound of hers (ADR 0449), told by the shot's second.
 
+use drawing::billows::BILLOWS;
 use drawing::maths::Draws;
-use drawing::plumes::BILLOWS;
 use drawing::sprites::{Sprite, SpriteLook};
 use glam::{Mat4, Vec3, Vec4};
 use serde::Deserialize;

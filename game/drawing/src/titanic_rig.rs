@@ -1,10 +1,8 @@
 //! The Titanic's standing rigging and her aerial, where Plate III has them (ADR 0385).
 
-use crate::funnel_dressing;
-use crate::rig_fittings::{self, Line};
-use crate::sail_rig;
-use crate::ship_looks;
+use crate::rig_line::{self, Line};
 use crate::spars::{self, Funnel, Mast};
+use crate::{funnel_dressing, masts, ship_looks};
 use sim::brawl_rules::BrawlRules;
 use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
@@ -122,7 +120,7 @@ pub fn lines<'a>(shared: &'a Arc<ShipLayout>, rules: &BrawlRules) -> Option<Vec<
         .blockers
         .iter()
         .filter(|blocker| {
-            sail_rig::is_funnel(layout, blocker) || spars::mast(layout, blocker).is_some()
+            masts::is_funnel(layout, blocker) || spars::mast(layout, blocker).is_some()
         })
         .collect();
     let settled = lines
@@ -131,7 +129,7 @@ pub fn lines<'a>(shared: &'a Arc<ShipLayout>, rules: &BrawlRules) -> Option<Vec<
             spars: hers.clone(),
             ..line
         })
-        .filter_map(|line| rig_fittings::settled(layout, rules, line))
+        .filter_map(|line| rig_line::settled(layout, rules, line))
         .collect();
     Some(settled)
 }
@@ -143,7 +141,7 @@ fn face(mast: &Mast, height: f64, toward: Vec3) -> Vec3 {
     Vec3::new(at.x + way.x * half, height, at.z + way.y * half)
 }
 
-fn landing<'a>(foot: Vec3) -> rig_fittings::Outside<'a> {
+fn landing<'a>(foot: Vec3) -> rig_line::Outside<'a> {
     let foot = Vec2::new(foot.x, foot.z);
     Arc::new(move |at: Vec2| at.distance_to(foot) < FOOT)
 }
@@ -151,8 +149,8 @@ fn landing<'a>(foot: Vec3) -> rig_fittings::Outside<'a> {
 fn wire<'a>(from: Vec3, to: Vec3, thickness: f64, kind: &'static str) -> Line<'a> {
     Line {
         kind,
-        sag: rig_fittings::hang(from, to, rig_fittings::slack(kind)),
-        ..Line::new(from, to, thickness, rig_fittings::WIRE)
+        sag: rig_line::hang(from, to, rig_line::slack(kind)),
+        ..Line::new(from, to, thickness, rig_line::WIRE)
     }
 }
 
@@ -268,15 +266,15 @@ fn derrick<'a>(mast: &Mast) -> Vec<Line<'a>> {
     let [heel, head] = [0, 1].map(|end| after(DERRICK[end], DERRICK_OFF[end]));
     let boom = Line {
         kind: "boom",
-        ..Line::new(heel, head, DERRICK_THICK, rig_fittings::BOOM)
+        ..Line::new(heel, head, DERRICK_THICK, rig_line::BOOM)
     };
-    let lift = wire(head, after(DERRICK_LIFT, 0.0), rig_fittings::LIFT, "lift");
+    let lift = wire(head, after(DERRICK_LIFT, 0.0), rig_line::LIFT, "lift");
     let bands = DERRICK_BANDS.map(|y| {
-        let ends = [y, y + rig_fittings::GOOSENECK_TALL].map(|y| mast.axis.at(y));
+        let ends = [y, y + rig_line::GOOSENECK_TALL].map(|y| mast.axis.at(y));
         let round = mast.thick(y) * 0.5;
         Line {
             kind: "gooseneck",
-            ..Line::new(ends[0], ends[1], round, rig_fittings::BAND)
+            ..Line::new(ends[0], ends[1], round, rig_line::BAND)
         }
     });
     let foot = mast.axis.foot;
@@ -290,18 +288,18 @@ fn derrick<'a>(mast: &Mast) -> Vec<Line<'a>> {
 
 fn aerial<'a>(masts: &[Mast]) -> Vec<Line<'a>> {
     let ends = [MAIN, FORE].map(|which| face(&masts[which], AERIAL[which], Vec3::ZERO));
-    let half = rig_fittings::AERIAL_WIRES[3] * 2.0;
+    let half = rig_line::AERIAL_WIRES[3] * 2.0;
     let bars = [0, 1].map(|end| Vec3::new(SPREADERS[end], ends[end].y - SPREADER_DROP[end], 0.0));
     let mut lines = Vec::new();
     for end in 0..2 {
         let to_mast = if end == 0 { -1.0 } else { 1.0 };
         let apex = bars[end] + Vec3::new(to_mast * BRIDLE, 0.0, 0.0);
-        let mut single = wire(ends[end], apex, rig_fittings::AERIAL_WIRE, "aerial");
+        let mut single = wire(ends[end], apex, rig_line::AERIAL_WIRE, "aerial");
         single.sag = (ends[end] - apex).length() * SINGLE_HANGS;
         lines.push(single);
         for side in [-1.0, 1.0] {
             let tip = bars[end] + Vec3::new(0.0, 0.0, side * half);
-            lines.push(wire(apex, tip, rig_fittings::AERIAL_WIRE, "bridle"));
+            lines.push(wire(apex, tip, rig_line::AERIAL_WIRE, "bridle"));
         }
         let across = Vec3::new(0.0, 0.0, half + 0.1);
         lines.push(Line {
@@ -309,17 +307,17 @@ fn aerial<'a>(masts: &[Mast]) -> Vec<Line<'a>> {
             ..Line::new(
                 bars[end] - across,
                 bars[end] + across,
-                rig_fittings::AERIAL_SPREADER,
-                rig_fittings::SPREADER,
+                rig_line::AERIAL_SPREADER,
+                rig_line::SPREADER,
             )
         });
     }
-    for at in rig_fittings::AERIAL_WIRES {
+    for at in rig_line::AERIAL_WIRES {
         let out = Vec3::new(0.0, 0.0, at * 2.0);
         let mut line = wire(
             bars[0] + out,
             bars[1] + out,
-            rig_fittings::AERIAL_WIRE,
+            rig_line::AERIAL_WIRE,
             "aerial",
         );
         line.sag = (bars[1] - bars[0]).length() * AERIAL_HANGS;
@@ -328,7 +326,7 @@ fn aerial<'a>(masts: &[Mast]) -> Vec<Line<'a>> {
         let mut lead = wire(
             Vec3::new(x, y, z + at * 0.2),
             line.at(share),
-            rig_fittings::AERIAL_WIRE,
+            rig_line::AERIAL_WIRE,
             "lead",
         );
         lead.outside = Some(landing(Vec3::new(x, y, z)));

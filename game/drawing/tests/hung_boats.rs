@@ -1,11 +1,12 @@
 //! Lifeboats hung from their davits, held to her data.
 
 use crate::common;
+use drawing::boat_boxes;
+use drawing::part_kit::EveryPart;
 
-use drawing::boat_fittings;
-use drawing::fittings::{EveryPart, Fittings};
+use drawing::fittings::Fittings;
 use drawing::hinge_swing::{Swing, STEP};
-use drawing::hung_boats::{self as hung};
+use drawing::{boat_fittings, hung_boats as hung};
 use sim::vec2::Vec2;
 use std::f64::consts::PI;
 
@@ -71,7 +72,7 @@ fn a_boat_is_stowed_only_under_the_sky() {
     for ship in common::FLEET {
         let layout = common::ship(ship);
         for blocker in &layout.blockers {
-            if !boat_fittings::is_boat(&layout, blocker) {
+            if !boat_boxes::is_boat(&layout, blocker) {
                 continue;
             }
             for platform in &layout.platforms {

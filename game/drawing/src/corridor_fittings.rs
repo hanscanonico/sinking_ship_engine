@@ -2,14 +2,16 @@
 
 use crate::axes;
 use crate::door_leaf::{self, Leaf};
-use crate::fittings::{stand_scaled, way, Fittings, Kit};
-use crate::machinery_fittings::BUCKETS;
+use crate::fittings::Fittings;
+use crate::her_measures::DECK_THICKNESS;
+use crate::her_walls::{self, WALL_MAX};
 use crate::paint::Finish;
+use crate::part_kit::Kit;
 use crate::room_kind::RoomKind;
-use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OUTWARD, WALL_MAX};
-use crate::ship_drawing::DECK_THICKNESS;
+use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OUTWARD};
 use crate::sign_font::SignFont;
-use crate::wall_dresser;
+use crate::stands::{stand_scaled, way};
+use crate::wall_dresser::{self, BUCKETS, BUCKETS_FOOT, BUCKETS_HIGH};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_room::ShipRoom;
@@ -42,11 +44,7 @@ pub(crate) const RAIL_TOP: f64 = 2.4;
 /// Buckets' reach either side is `wall_dresser::BUCKETS_HALF` (MachineryFittings).
 pub(crate) const LIFEBELT_HEIGHT: f64 = 1.35;
 pub const LIFEBELT_RADIUS: f64 = 0.34;
-pub const BUCKETS_HIGH: f64 = 0.5;
 const BUCKETS_OUT: f64 = 0.3;
-
-/// The fire buckets' shelf under their rack's foot (PublicFittings.BucketsFoot).
-pub const BUCKETS_FOOT: f64 = 0.8;
 
 /// SIGN_HEIGHT the plate's middle at most; INK the letters' lift off the enamel.
 pub(crate) const SIGN_HEIGHT: f64 = 2.24;
@@ -378,7 +376,7 @@ fn sign_over(
     let mut head: Option<usize> = None;
     for found in walls.near(Rect2::new(line, Vec2::ZERO).grow(WALL_MAX)) {
         let blocker = &layout.blockers[found];
-        if room_walls::is_wall(blocker)
+        if her_walls::is_wall(blocker)
             && blocker.area.grow(0.01).has_point(line)
             && blocker.bottom > room.floor_height + 1.7
             && blocker.bottom < room.floor_height + SIGN_HEIGHT + PLATE_HIGH

@@ -6,9 +6,10 @@ use std::sync::Arc;
 
 use common::{matches, sims, sinking};
 use sim::bonus_rules::BonusRules;
+use sim::describe::Describe;
 use sim::match_args::{MatchArgs, RunMatch};
 use sim::match_choices::MatchChoices;
-use sim::match_config::{Describe, MatchConfig};
+use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 use sim::match_sim::MatchSim;
 use sim::ship_layout::ShipLayout;

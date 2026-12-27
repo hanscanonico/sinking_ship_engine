@@ -1,8 +1,7 @@
+use shoal_asset::baked::TexRole;
 use std::path::{Path, PathBuf};
 
-use shoal_asset::bake::{
-    load_or_bake_images, texture_cache_path, BakeOptions, ImageSource, TexRole,
-};
+use shoal_asset::bake::{load_or_bake_images, texture_cache_path, BakeOptions, ImageSource};
 use shoal_asset::bc::{Quality, TexFormat};
 
 fn scratch(name: &str) -> PathBuf {

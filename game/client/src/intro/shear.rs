@@ -1,7 +1,7 @@
 //! What is torn off along a line (ADR 0369): powder that hangs and is blown away, chips that fall.
 
+use drawing::billows::BILLOWS;
 use drawing::maths::Draws;
-use drawing::plumes::BILLOWS;
 use drawing::splash_picture::FRAMES;
 use drawing::sprites::{Sprite, SpriteLook};
 use glam::{Vec3, Vec4};

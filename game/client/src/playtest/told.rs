@@ -1,7 +1,7 @@
 //! The run's log: its events, the state's line, and what the match told since the last frame.
 
 use super::FrameNote;
-use crate::match_loop::Shown;
+use crate::seen::Shown;
 use sim::player_state::PlayerBody;
 use std::fmt::Write as _;
 use std::io::Write;

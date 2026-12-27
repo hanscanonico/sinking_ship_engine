@@ -1,11 +1,10 @@
 //! On the real figures in `assets/figures`, skipped when the LFS files are absent.
 
+use shoal_asset::baked::TexRole;
 use std::path::{Path, PathBuf};
 
 use glam::Vec3;
-use shoal_asset::bake::{
-    bake_all, find_models, load_figures, load_or_bake_figures, BakeOptions, TexRole,
-};
+use shoal_asset::bake::{bake_all, find_models, load_figures, load_or_bake_figures, BakeOptions};
 use shoal_asset::bc::Quality;
 use shoal_asset::figure::{load_figure, Clip, Figure};
 use shoal_asset::AssetError;

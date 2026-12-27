@@ -4,47 +4,13 @@ use glam::Vec4;
 
 use crate::batch::{
     add_to_batches, back_to_front, instance_normal, mend_order, order_into, read_list, Gather,
-    InstanceU, Instances, Scratch, Seen, SkinBatch, Stood, CASTS, DRAW_ARGS_SIZE,
+    InstanceU, Instances, Lookups, Scratch, Seen, SkinBatch, Stood, CASTS, DRAW_ARGS_SIZE,
     INSTANCES_PER_UPLOAD_JOB, INSTANCE_SIZE, MODEL_SIZE, SEEN_CLEAR, SEEN_PER_JOB, WATER,
 };
 use crate::{
     cull, lights, lod, motion, occlusion, skinned, Batch, DrawItem, FrameStats, MeshSlot,
     PassGeometry, Prepared, Renderer, SkinnedItem, Surface, CASCADES, SHADOW_SIZE,
 };
-
-/// Refilled each frame.
-#[derive(Default)]
-pub(crate) struct Lookups {
-    /// Generation and (casts a shadow, is seen through, is water).
-    looks: Vec<crate::batch::Look>,
-    /// `Flow::over`: the higher drawn after the lower.
-    overs: Vec<u8>,
-    /// None for a removed or empty mesh.
-    bounds: Vec<(u32, Option<Vec4>)>,
-    /// Pool page (ADR 0047), u32::MAX for own buffers: a page's depth draws are one multi-draw.
-    pages: Vec<u32>,
-    /// Index count, first index, base vertex, index into `levels` (u32::MAX: LOD0 only; ADR 0051).
-    ranges: Vec<[u32; 4]>,
-    levels: Vec<[[u32; 2]; 2 * lod::MAX_LEVELS]>,
-}
-
-impl Lookups {
-    /// Index count, first index and base vertex; nothing of a removed mesh, which culling leaves out.
-    fn range_of(&self, b: &Batch) -> [u32; 3] {
-        let mesh = self.ranges.get(b.mesh.index() as usize).copied();
-        let [mut index_count, mut first_index, base_vertex, at] = mesh.unwrap_or([0; 4]);
-        if b.lod != 0 && at != u32::MAX {
-            let depth = if b.lod & lod::DEPTH != 0 {
-                lod::MAX_LEVELS
-            } else {
-                0
-            };
-            [index_count, first_index] =
-                self.levels[at as usize][depth + (b.lod & !lod::DEPTH) as usize];
-        }
-        [index_count, first_index, base_vertex]
-    }
-}
 
 /// A pass's places in the batch order and its batches.
 type PassList = (Vec<u32>, Vec<Batch>);

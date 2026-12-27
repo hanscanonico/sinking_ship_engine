@@ -2,7 +2,9 @@
 
 use crate::axes;
 use crate::end_deck::{self, EndDeck};
-use crate::fittings::{stand, stand_scaled, way, Fittings, Kit};
+use crate::fittings::Fittings;
+use crate::part_kit::Kit;
+use crate::stands::{stand, stand_scaled, way};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;

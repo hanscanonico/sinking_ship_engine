@@ -1,8 +1,8 @@
 //! A room's kind: by its name when that says, else by its machinery, else by shape and place.
 
 use crate::furniture_kind::FurnitureKind;
+use crate::her_walls;
 use crate::room_kind::RoomKind;
-use crate::room_walls;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
@@ -133,7 +133,7 @@ pub fn of(
         .iter()
         .filter(|b| {
             b.shape == BlockerShape::Box
-                && !room_walls::is_wall(b)
+                && !her_walls::is_wall(b)
                 && b.top - b.bottom > FURNITURE_HEIGHT
                 && FurnitureKind::named(&b.name).is_none()
         })
@@ -445,4 +445,37 @@ fn kind_of(
     } else {
         RoomKind::Cabin
     }
+}
+
+/// CabinDressing.BERTH_COUNTS.
+const COUNTS: [(&str, i32); 9] = [
+    ("single", 1),
+    ("one", 1),
+    ("two", 2),
+    ("three", 3),
+    ("four", 4),
+    ("five", 5),
+    ("six", 6),
+    ("eight", 8),
+    ("ten", 10),
+];
+
+pub fn is_stateroom(room: &ShipRoom) -> bool {
+    says(&room.name, Says::Stateroom)
+}
+
+/// "three-berth …" gives 3; 0 when the name says none.
+pub fn berths_named(room: &ShipRoom) -> i32 {
+    let named = room.name.to_lowercase();
+    let Some(dash) = named.find("-berth") else {
+        return 0;
+    };
+    if dash == 0 {
+        return 0;
+    }
+    let first = &named[..dash];
+    COUNTS
+        .iter()
+        .find(|(word, _)| *word == first)
+        .map_or(0, |&(_, count)| count)
 }

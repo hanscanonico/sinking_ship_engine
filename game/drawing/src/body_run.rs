@@ -1,7 +1,6 @@
 //! What of her body one worker draws, in Body's order: runs appended in turn match one builder's.
 
-use crate::mesh_builder;
-use crate::ship_drawing;
+use crate::{her_measures, mesh_builder};
 use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
 
@@ -112,7 +111,7 @@ pub fn of(layout: &ShipLayout, shares: usize, alone: usize) -> Vec<BodyRun> {
             ITEM_PIECES
                 + pieces(
                     area.size.x,
-                    ship_drawing::DECK_THICKNESS as f64,
+                    her_measures::DECK_THICKNESS as f64,
                     area.size.y,
                 )
         })

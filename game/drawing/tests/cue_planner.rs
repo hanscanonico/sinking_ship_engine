@@ -1,8 +1,7 @@
 use crate::sinking_common;
 
 use drawing::cue_planner::CuePlanner;
-use drawing::fx_pieces;
-use drawing::sinking_fx::whole;
+use drawing::fx_pieces::{self, whole};
 use drawing::sound_cue::{CueKind, SoundCue};
 use sim::match_args::RunMatch;
 use sim::match_config::MatchConfig;

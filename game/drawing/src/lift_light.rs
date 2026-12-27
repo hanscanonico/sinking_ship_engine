@@ -1,8 +1,8 @@
 //! Her lifts' cars and shafts as light boxes of their own, lit through their gates (ADR 0392).
 
 use crate::lift_look::{self, Shaft, CEILING};
-use crate::room_daylight::{lining_albedo, ShownOpening, ShownRoom};
 use crate::room_lining;
+use crate::shown_room::{lining_albedo, ShownOpening, ShownRoom};
 use glam::Vec3;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;

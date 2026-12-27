@@ -1,11 +1,10 @@
 //! What her halls are furnished with, each as it was photographed (tools/models/salons.py).
 
-use crate::furniture_fittings::{ARMCHAIR_BOX, CARD_TABLE_BOX, SETTEE_BOX};
+use crate::furniture_boxes::{ARMCHAIR_BOX, CARD_TABLE_BOX, FIREPLACE_BOX, SETTEE_BOX};
 use crate::furniture_kind::FurnitureKind;
-use crate::lamp_hang::CHANDELIER_LIGHT;
-use crate::public_fittings::{self, Style};
 use crate::room_furniture::Piece;
 use crate::room_kinds::{self, Says};
+use crate::room_style::{self, Style, CHANDELIER_LIGHT};
 use glam::Vec3 as GVec3;
 
 pub const TUB_CHAIR: &str = "tub_chair";
@@ -26,12 +25,6 @@ pub const GRAND_PIANO: &str = "grand_piano";
 pub const PALM: &str = "palm_stand";
 
 pub const SMALL_TABLE_BOX: GVec3 = GVec3::new(0.7, 0.7, 0.7);
-/// To its shelf.
-pub const FIREPLACE_BOX: GVec3 = GVec3::new(1.9, 0.42, 1.2);
-pub const UPRIGHT_PIANO_BOX: GVec3 = GVec3::new(1.5, 0.62, 1.3);
-pub const GRAND_PIANO_BOX: GVec3 = GVec3::new(1.5, 2.1, 1.0);
-/// Its stand, its pot and the foot of its stems.
-pub const PALM_BOX: GVec3 = GVec3::new(0.45, 0.45, 1.0);
 /// Metres its leaves reach from its middle.
 pub const PALM_REACH: f64 = 0.69;
 
@@ -54,9 +47,9 @@ const fn lamp_of(part: &'static str, drop: f64, reach: f64, light: f64) -> HallL
 }
 
 pub const ELECTROLIER: HallLamp = lamp_of(
-    public_fittings::CHANDELIER,
-    public_fittings::CHANDELIER_DROP,
-    public_fittings::CHANDELIER_REACH,
+    room_style::CHANDELIER,
+    room_style::CHANDELIER_DROP,
+    room_style::CHANDELIER_REACH,
     CHANDELIER_LIGHT as f64,
 );
 pub const BOWL: HallLamp = lamp_of("bowl_light", 0.35, 0.335, 0.21);
@@ -94,7 +87,7 @@ pub fn part(piece: &Piece) -> Option<(&'static str, GVec3)> {
     if says(Says::ThirdClass) {
         return None;
     }
-    let style = public_fittings::style_named(name);
+    let style = room_style::style_named(name);
     let second = says(Says::SecondClass);
     match piece.kind {
         FurnitureKind::Armchair => {

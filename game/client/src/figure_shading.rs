@@ -1,15 +1,13 @@
 //! How a figure's materials are lit (ADR 0039); skin and hair carry their terms in the tangent.
 
+use crate::clothes::Clothes;
 use drawing::figure_look::{self, FigureLook, Figured, Matter};
-use drawing::maths::linear;
-use drawing::maths::root;
+use drawing::maths::{linear, root};
 use glam::{IVec3, Vec2, Vec3};
 use shoal_asset::figure::{Figure, FigurePart};
 use shoal_render::{Cloth, Eye, Folds, Hair, Pattern, Shading, Skin, TextureHandle, Vertex, Weave};
 use std::collections::{BTreeMap, HashMap};
 use std::f32::consts::{PI, TAU};
-
-use crate::straps::Clothes;
 
 /// Metres a thinness of 1/e stands for (shading_models.wgsl's SKIN_THIN_METRES).
 const THIN_METRES: f32 = 0.01;
@@ -732,7 +730,7 @@ fn thin_skin(part: &mut FigurePart) {
 
 /// A moustache from under the nose, brows from between them, a head of hair from its crown.
 fn root_of(slot: &str, part: &FigurePart) -> Vec3 {
-    let (low, high) = crate::trimmings::bounds(part.vertices.iter());
+    let (low, high) = crate::clothes::bounds(part.vertices.iter());
     let middle = (low + high) * 0.5;
     match figure_look::FigureLook::set_of(slot) {
         figure_look::MOUSTACHE => Vec3::new(middle.x, high.y + MOUSTACHE_ROOT, middle.z),

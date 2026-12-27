@@ -1,14 +1,12 @@
 //! Her bower anchors, keel bar and bilge keels, fitted to her drawn shell (ADR 0038).
 
-use crate::axes;
-use crate::cut_letters;
-use crate::fittings::{cross, stand_scaled, Fittings};
+use crate::fittings::Fittings;
 use crate::hull_shape::HullShape;
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::ShipPaint;
-use crate::ship_looks;
-use crate::stern_frame;
+use crate::stands::{cross, stand_scaled};
 use crate::stern_gear::{self, SCALE_DRAFT};
+use crate::{axes, cut_letters, ship_looks, stern_frame};
 use glam::Vec3 as GVec3;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_structure::ShipStructure;

@@ -1,12 +1,11 @@
 //! What each low box on her open decks is: a hatch over an opening or so named, else by shape.
 
 use crate::axes;
-use crate::room_walls::WALL_MAX;
+use crate::her_walls::WALL_MAX;
+use crate::on_top::{deck_on, over_a_hatch, SLIVER};
 use glam::Vec3 as GVec3;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
-use sim::sinking::ship_opening::OpeningKind;
-use sim::sinking::ship_structure::ShipStructure;
 use sim::vec2::Vec2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,10 +23,6 @@ pub const POST_SIDE: f64 = 0.7;
 pub(crate) const LOCKER_TOP: f64 = 0.5;
 pub(crate) const LOCKER_DEPTH: f64 = 0.7;
 pub(crate) const BENCH_LONGEST: f64 = 2.0;
-pub const SLIVER: f64 = 0.01;
-
-/// How near the deck a box stands on a hatch opening lies, to be its hatch.
-pub(crate) const HATCH_AT: f64 = 0.1;
 
 /// How far behind a bench's or a locker's long side a box has to stand to be its back.
 pub(crate) const BACK_REACH: f64 = 0.05;
@@ -61,7 +56,7 @@ pub fn of<'a>(layout: &'a ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -
         let height = blocker.top - blocker.bottom;
         if !blocker.name.is_empty()
             || area.size.x.min(area.size.y) <= WALL_MAX
-            || height > crate::ship_drawing::GEAR_HEIGHT as f64
+            || height > crate::her_measures::GEAR_HEIGHT as f64
             || height <= 0.0
         {
             continue;
@@ -80,7 +75,7 @@ pub fn of<'a>(layout: &'a ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -
         }
         if furnished[index]
             || deck_on(layout, blocker)
-            || crate::boat_fittings::is_boat(layout, blocker)
+            || crate::boat_boxes::is_boat(layout, blocker)
         {
             continue;
         }
@@ -117,24 +112,6 @@ pub fn piece_of(layout: &ShipLayout, blocker: &ShipBlocker) -> Piece {
         };
     }
     Piece::Skylight
-}
-
-/// Its top or underside level with the box's, as the Titanic's raised roofs on their casings.
-pub fn deck_on(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
-    layout.platforms.iter().any(|platform| {
-        let rests = (platform.height - blocker.top).abs() < 1e-4
-            || (platform.height - layout.deck_thickness - blocker.top).abs() < 1e-4;
-        rests && platform.area.grow(-SLIVER).intersects(blocker.area, false)
-    })
-}
-
-pub(crate) fn over_a_hatch(structure: &ShipStructure, blocker: &ShipBlocker) -> bool {
-    let area = blocker.area.grow(SLIVER);
-    structure.openings.iter().any(|opening| {
-        opening.kind == OpeningKind::Hatch
-            && (opening.centre.y - blocker.bottom).abs() <= HATCH_AT
-            && area.has_point(Vec2::new(opening.centre.x, opening.centre.z))
-    })
 }
 
 /// Toward a box as tall just behind it; else her centre line if along her, aft if across.

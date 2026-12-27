@@ -1,5 +1,7 @@
 //! The broken looks of her portholes and windows, shown once the pose has them given way.
 
+use crate::fittings::Fittings;
+use glam::Mat4;
 use sim::ship_pose::ShipPose;
 use sim::sinking::ship_opening::{OpeningKind, OpeningStart, ShipOpening};
 use std::collections::BTreeMap;
@@ -78,5 +80,18 @@ impl BrokenGlass {
 
         self.changed.append(&mut self.breaking);
         &self.changed
+    }
+}
+
+/// Set down apart under its opening's name, for BrokenGlass.
+pub(crate) fn broken(
+    fittings: &mut Fittings,
+    opening: &ShipOpening,
+    part: &'static str,
+    place: Mat4,
+    inside: bool,
+) {
+    if breaks(opening) && fittings.kit().has(part) {
+        fittings.apart(&opening.name).add(part, place, inside);
     }
 }

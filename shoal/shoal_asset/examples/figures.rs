@@ -3,8 +3,9 @@
 use std::time::Instant;
 
 use glam::{Mat4, Quat, Vec3, Vec4};
-use shoal_asset::bake::default_cache_dir;
-use shoal_asset::figure::{load_figure, load_figure_cached, GpuFigure};
+use shoal_asset::bake::{default_cache_dir, load_figure_cached};
+use shoal_asset::figure::load_figure;
+use shoal_asset::gpu::GpuFigure;
 use shoal_render::*;
 
 fn main() {

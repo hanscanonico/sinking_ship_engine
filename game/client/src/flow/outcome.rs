@@ -2,8 +2,8 @@
 
 use super::watching::WatchedFrom;
 use super::{Effect, Flow, State, Under, AHEAD_SETTLES};
-use crate::match_loop::{Control, Ending};
-use crate::match_start::Kind;
+use crate::match_order::{Control, Kind};
+use crate::seen::Ending;
 use shell::logbook::{Entry, Honour, Played};
 use shell::match_results::{
     OutModel, ResultsAction, ResultsModel, ResultsPress, ResultsScreen, WinModel,

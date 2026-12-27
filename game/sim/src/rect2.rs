@@ -249,7 +249,7 @@ fn held(value: Vec2) -> Vec2 {
 }
 
 // MatchConfig's describe walk, here where the private `end` can be named.
-crate::match_config::describe_fields!(crate::rect2::Rect2 {
+crate::describe::describe_fields!(crate::rect2::Rect2 {
     "Position=" => position,
     ",Size=" => size,
 } unhashed: end);

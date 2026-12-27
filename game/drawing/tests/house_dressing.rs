@@ -1,13 +1,13 @@
 //! A house's outside: its trim (ADR 0038) and its dressing (ADR 0043).
 
 use crate::common;
+use drawing::house_windows::{self, PortLights};
+use drawing::part_kit::EveryPart;
+use drawing::{panes, port_parts};
 
-use drawing::fittings::{EveryPart, Fittings, Indoors};
-use drawing::house_dressing;
-use drawing::house_trim::{self, PortLights};
-use drawing::port_fittings;
+use drawing::fittings::{Fittings, Indoors};
 use drawing::room_walls::RoomWalls;
-use drawing::wall_dresser;
+use drawing::{house_dressing, port_fittings};
 use sim::ship_layout::ShipLayout;
 use sim::sinking::cell_map::CellMap;
 use std::sync::Arc;
@@ -23,24 +23,24 @@ fn tally(layout: &ShipLayout) -> (usize, usize, usize, usize) {
     let lights = PortLights::new(layout);
     let (mut casings, mut houses, mut windows, mut roofs) = (0, 0, 0, 0);
     for wall in &layout.blockers {
-        if house_trim::is_roof(layout, wall, &*inside) {
+        if house_windows::is_roof(layout, wall, &*inside) {
             roofs += 1;
         }
-        for face in house_trim::faces(wall, Some(&*inside)) {
+        for face in house_windows::faces(wall, Some(&*inside)) {
             if !face.room {
                 casings += 1;
                 assert!(
-                    house_trim::windows(&face, &[], &lights).is_empty(),
+                    house_windows::windows(&face, &[], &lights).is_empty(),
                     "a casing has none"
                 );
                 continue;
             }
             houses += 1;
-            let lit = house_trim::ports_in(&face, &lights);
-            let made = house_trim::windows(&face, &lit, &lights);
+            let lit = house_windows::ports_in(&face, &lights);
+            let made = house_windows::windows(&face, &lit, &lights);
             for &along in &made {
-                assert!(along >= face.from + house_trim::PIER - 1e-9);
-                assert!(along <= face.to - house_trim::PIER + 1e-9);
+                assert!(along >= face.from + house_windows::PIER - 1e-9);
+                assert!(along <= face.to - house_windows::PIER + 1e-9);
             }
             if !lit.is_empty() {
                 assert!(made.is_empty(), "her data's lights stand alone");
@@ -136,8 +136,8 @@ fn a_room_knows_the_windows_made_for_its_house() {
     let layout = Arc::new(common::load_ship("titanic"));
     let inside = indoors(&layout);
     let mut walls = RoomWalls::new(Arc::clone(&layout));
-    let hers = wall_dresser::glass(&layout, &mut walls, None);
-    let all = wall_dresser::glass(&layout, &mut walls, Some(&*inside));
+    let hers = panes::glass(&layout, &mut walls, None);
+    let all = panes::glass(&layout, &mut walls, Some(&*inside));
     assert_eq!(&all[..hers.len()], &hers[..], "her data's lights first");
     let made = &all[hers.len()..];
     assert!(made.len() > 20, "{}", made.len());
@@ -195,7 +195,7 @@ fn her_houses_are_dressed_on_her_open_decks() {
     assert!(of(ship, house_dressing::LEAF) >= 6, "{ship}'s doors");
     assert!(of(ship, house_dressing::LAMP) >= 20, "{ship}'s lamps");
     assert!(
-        of(ship, drawing::deck_fittings::BENCH) >= 10,
+        of(ship, drawing::furniture_boxes::BENCH) >= 10,
         "{ship}'s benches"
     );
     // Her casings standing up through her raised roofs have ports.
@@ -226,14 +226,14 @@ fn the_dressing_keeps_clear_of_what_stands_before_it() {
         let inside = indoors(&layout);
         let lights = PortLights::new(&layout);
         for wall in &layout.blockers {
-            for face in house_trim::faces(wall, Some(&*inside)) {
-                let mut lit = house_trim::ports_in(&face, &lights);
-                lit.extend(house_trim::windows(&face, &lit, &lights));
+            for face in house_windows::faces(wall, Some(&*inside)) {
+                let mut lit = house_windows::ports_in(&face, &lights);
+                lit.extend(house_windows::windows(&face, &lit, &lights));
                 let d = house_dressing::dressing(&layout, &face, &lit, &*inside, &[]);
                 if face.room {
                     assert!(d.windows.is_empty() && d.doors.is_empty(), "{name}");
                 }
-                let half_window = port_fittings::WIDE as f64 * 0.5;
+                let half_window = port_parts::WIDE as f64 * 0.5;
                 let half_door = house_dressing::DOOR_WIDE * 0.5;
                 for &w in &d.windows {
                     for &door in &d.doors {
@@ -312,7 +312,7 @@ fn a_roofs_pieces_stand_on_it_clear_of_each_other() {
                 assert!(a.distance_to(b) > 0.6, "{a:?} and {b:?} apart");
             }
         }
-        assert!((roof.top - wall.top - house_trim::ROOF_THICK as f64).abs() < 1e-6);
+        assert!((roof.top - wall.top - house_windows::ROOF_THICK as f64).abs() < 1e-6);
     }
     assert!(roofs >= 7, "{roofs}");
 }

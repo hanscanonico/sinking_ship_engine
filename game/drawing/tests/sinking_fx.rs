@@ -4,11 +4,11 @@ use crate::sinking_common;
 
 use drawing::collapse_planner::{self, CollapsePlanner};
 use drawing::failure_planner::{self, FailurePlanner};
-use drawing::fx_cue::{FxCue, Kind, What};
-use drawing::fx_pieces;
-use drawing::gash_planner::{self as gash, GashPlanner};
+use drawing::fx_cue::{FxCue, Kind, MachineryCues, What};
+use drawing::fx_pieces::{self, whole};
+use drawing::gash_planner as gash;
+use drawing::gash_planner::GashPlanner;
 use drawing::sea_planner::{self, SeaPlanner};
-use drawing::sinking_fx::{whole, MachineryCues};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;

@@ -1,13 +1,11 @@
 //! What one garment lies on or goes in under bears it, so none parts from the other (ADR 0565).
 
-use crate::straps::Clothes;
+use crate::clothes::{add, at, between, cloth, heaviest, Borne, Clothes};
 use drawing::figure_look::{self, BELTED, FAR};
 use drawing::maths::smoothstep;
 use glam::Vec3;
 use shoal_asset::figure::{Figure, FigurePart};
 use shoal_render::SkinnedVertex;
-
-pub(crate) type Borne = ([u32; 4], [f32; 4]);
 
 /// Metres up her at which a skirt is fastened, its top, and where it hangs by its own bones alone.
 const WAIST: f32 = 1.0;
@@ -43,60 +41,6 @@ pub fn fit(figure: &mut Figure) {
     waist(figure);
     crate::waistcoat::lay(figure);
     starch(figure);
-}
-
-pub(crate) fn cloth(figure: &Figure, takes: impl Fn(&str) -> bool) -> Clothes {
-    let parts = figure.parts.iter().filter(|part| takes(&part.name));
-    Clothes::new(&parts.collect::<Vec<_>>())
-}
-
-pub(crate) fn at(v: &SkinnedVertex) -> Vec3 {
-    Vec3::from(v.base.pos)
-}
-
-/// `share` of the way from one's bones to the other's, the four heaviest kept.
-pub(crate) fn between(one: Borne, other: Borne, share: f32) -> Borne {
-    let mut sum: Vec<(u32, f32)> = Vec::with_capacity(8);
-    for ((joints, weights), share) in [(one, 1.0 - share), (other, share)] {
-        for (joint, weight) in joints.into_iter().zip(weights) {
-            add(&mut sum, joint, weight * share);
-        }
-    }
-    heaviest(sum)
-}
-
-/// All of them alike.
-pub(crate) fn mixed(all: impl Iterator<Item = Borne>) -> Option<Borne> {
-    let mut sum = Vec::new();
-    for (joints, weights) in all {
-        for (joint, weight) in joints.into_iter().zip(weights) {
-            add(&mut sum, joint, weight);
-        }
-    }
-    (!sum.is_empty()).then(|| heaviest(sum))
-}
-
-pub(crate) fn add(sum: &mut Vec<(u32, f32)>, joint: u32, weight: f32) {
-    if weight <= 0.0 {
-        return;
-    }
-    match sum.iter_mut().find(|(j, _)| *j == joint) {
-        Some((_, w)) => *w += weight,
-        None => sum.push((joint, weight)),
-    }
-}
-
-/// Of at least one: the four heaviest, made to sum to one.
-pub(crate) fn heaviest(mut sum: Vec<(u32, f32)>) -> Borne {
-    sum.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    sum.truncate(4);
-    let total: f32 = sum.iter().map(|(_, w)| w).sum();
-    let mut borne = ([0; 4], [0.0; 4]);
-    for (at, (joint, weight)) in sum.into_iter().enumerate() {
-        borne.0[at] = joint;
-        borne.1[at] = weight / total;
-    }
-    borne
 }
 
 /// Skirt, belt and blouse go as one ring at her waist: at a height the same bones all round it.
@@ -316,7 +260,9 @@ fn hidden(part: &mut FigurePart, coat: &Clothes) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::people::{tests::filed_figures, Bones, Posture};
+    use crate::bones::Bones;
+    use crate::people::tests::filed_figures;
+    use crate::posture::Posture;
     use drawing::figure_move::FigureMove;
     use drawing::figure_sway::Bend;
     use glam::Quat;

@@ -382,9 +382,10 @@ mod tests {
     // Unity's OnlineSessionTests: loopbacks to an in-process `RoomServer`, on the flat deck.
 
     use super::*;
-    use crate::match_loop::Control;
-    use crate::match_loop::{LocalInputSource, MatchLoop, Wish};
-    use crate::match_start::{Hookup, Kind, MatchStart, Online, Order};
+    use crate::match_loop::MatchLoop;
+    use crate::match_order::{Control, Kind, Online, Order};
+    use crate::match_start::{Hookup, MatchStart};
+    use crate::wish::{LocalInputSource, Wish};
     use net::{LoopbackTransport, NetClock, NetConditions, RoomServer, SeededDraws, ServerRules};
     use shell::room_text;
     use sim::data::{DataFiles, ShipLoaders, SinkingLoaders};

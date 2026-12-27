@@ -9,8 +9,7 @@ use crate::sinking::ship_opening::ShipOpening;
 use crate::sinking::ship_wall::ShipWall;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
-use std::sync::Arc;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// Never changed once built, so a reader on another thread sees a whole one.
 #[derive(Clone, Debug)]
@@ -558,7 +557,7 @@ fn by_scan(sections: &[HullSection], x: f64) -> Option<HullSection> {
 }
 
 // Its data hash's walk (MatchConfig.Describe), here where its private cache can be named.
-crate::match_config::describe_fields!(crate::sinking::ship_structure::ShipStructure {
+crate::describe::describe_fields!(crate::sinking::ship_structure::ShipStructure {
     "AddedMass=" => added_mass,
     ",Cells=" => cells,
     ",Fittings=" => fittings,

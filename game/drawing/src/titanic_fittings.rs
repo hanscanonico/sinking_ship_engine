@@ -1,10 +1,12 @@
 //! What the Titanic alone carries: her windows, bridge, crow's nest, crane (ADR 0385, 0434).
 
 use crate::axes::{self, BOW, STARBOARD};
-use crate::fittings::{facing, stand_scaled, Coats, Fittings, Kit};
+use crate::fittings::{Coats, Fittings};
 use crate::gear_fittings::{self, DOCKING_WHEEL};
 use crate::paint::Finish;
-use crate::{port_fittings, screens, spars};
+use crate::part_kit::Kit;
+use crate::stands::{facing, stand_scaled};
+use crate::{on_top, port_fittings, port_parts, screens, spars};
 use glam::{Mat4, Vec3};
 use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
@@ -176,7 +178,7 @@ pub fn lights(layout: &ShipLayout, window: &'static str) -> Vec<(&'static str, M
                 (house.area.end().y, STARBOARD),
             ] {
                 let on = axes::point_of(from + along, house.bottom + up, z);
-                placed.push((part, facing(on + out * port_fittings::PROUD, out, Vec3::Y)));
+                placed.push((part, facing(on + out * port_parts::PROUD, out, Vec3::Y)));
             }
         }
     }
@@ -220,7 +222,7 @@ pub fn placements(layout: &ShipLayout) -> Vec<(&'static str, Mat4)> {
                     placed.push((BOARD, facing(foot, -window.out, Vec3::Y)));
                 }
             }
-            screens::BRIDGE_ROOF => {
+            on_top::BRIDGE_ROOF => {
                 let area = blocker.area;
                 let edge = axes::point_of(area.end().x, blocker.top, area.get_center().y);
                 placed.push((BELL, facing(edge, BOW, Vec3::Y)));
