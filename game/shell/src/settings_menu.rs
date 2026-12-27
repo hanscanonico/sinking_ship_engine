@@ -141,6 +141,241 @@ fn percent(value: f32) -> String {
     format!("{}%", (value * 100.0).round() as i32)
 }
 
+fn slider(
+    lang: &Language,
+    setting: Setting,
+    name: &str,
+    (low, high): (f32, f32),
+    value: f32,
+    said: String,
+) -> Control {
+    Control::Slider {
+        setting,
+        name: lang.t(name),
+        low,
+        high,
+        value,
+        said,
+    }
+}
+
+/// From none to all of it.
+fn share(lang: &Language, setting: Setting, name: &str, value: f32) -> Control {
+    slider(lang, setting, name, (0.0, 1.0), value, percent(value))
+}
+
+fn toggle(lang: &Language, setting: Setting, name: &str, on: bool) -> Control {
+    Control::Toggle {
+        setting,
+        name: lang.t(name),
+        on,
+    }
+}
+
+fn list(
+    lang: &Language,
+    setting: Setting,
+    name: &str,
+    shown: Vec<String>,
+    index: usize,
+    hint: String,
+) -> Control {
+    Control::List {
+        setting,
+        name: lang.t(name),
+        shown,
+        index,
+        hint,
+    }
+}
+
+fn sounds(lang: &Language, settings: &GameSettings) -> Vec<Control> {
+    vec![
+        share(lang, Setting::Master, "Master volume", settings.master),
+        share(lang, Setting::Music, "Music", settings.music),
+        share(lang, Setting::Effects, "Effects", settings.effects),
+        toggle(
+            lang,
+            Setting::NightSound,
+            "Night mode",
+            settings.night_sound,
+        ),
+        toggle(lang, Setting::Mono, "Mono sound", settings.mono),
+        toggle(
+            lang,
+            Setting::MuteInBackground,
+            "Mute in background",
+            settings.mute_in_background,
+        ),
+        toggle(lang, Setting::Captions, "Sound captions", settings.captions),
+    ]
+}
+
+fn feel(lang: &Language, settings: &GameSettings) -> Vec<Control> {
+    vec![
+        slider(
+            lang,
+            Setting::Mouse,
+            "Mouse sensitivity",
+            (0.01, 0.5),
+            settings.mouse_deg_per_pixel,
+            lang.decimal(settings.mouse_deg_per_pixel as f64, 2, false) + "°",
+        ),
+        slider(
+            lang,
+            Setting::Stick,
+            "Stick sensitivity",
+            (STICK_MIN, STICK_MAX),
+            settings.stick_deg_per_second,
+            format!("{}°/s", settings.stick_deg_per_second.round() as i32),
+        ),
+        slider(
+            lang,
+            Setting::DeadZone,
+            "Stick dead zone",
+            (DEAD_ZONE_MIN, DEAD_ZONE_MAX),
+            settings.stick_dead_zone,
+            percent(settings.stick_dead_zone),
+        ),
+        toggle(
+            lang,
+            Setting::SwapSticks,
+            "Swap sticks",
+            settings.swap_sticks,
+        ),
+        toggle(lang, Setting::InvertY, "Invert Y", settings.invert_y),
+        slider(
+            lang,
+            Setting::Fov,
+            "Field of view",
+            (75.0, 110.0),
+            settings.fov_deg,
+            format!("{}°", settings.fov_deg.round() as i32),
+        ),
+        share(lang, Setting::ViewKick, "View kick", settings.view_kick),
+        share(lang, Setting::Vibration, "Vibration", settings.vibration),
+        toggle(
+            lang,
+            Setting::PressToHold,
+            "Toggle brace and grab",
+            settings.press_to_hold,
+        ),
+        toggle(
+            lang,
+            Setting::Tips,
+            "Tips for new players",
+            settings.learned != lessons::ALL,
+        ),
+    ]
+}
+
+fn picture(lang: &Language, settings: &GameSettings) -> Vec<Control> {
+    let preset = settings.preset();
+    vec![
+        list(
+            lang,
+            Setting::Window,
+            "Window mode",
+            WINDOWS.iter().map(|name| lang.t(name)).collect(),
+            settings.window as usize,
+            String::new(),
+        ),
+        toggle(lang, Setting::Vsync, "VSync", settings.vsync),
+        list(
+            lang,
+            Setting::MaxFps,
+            "Max FPS",
+            MAX_FPS_CHOICES
+                .iter()
+                .map(|fps| {
+                    if *fps == 0 {
+                        lang.t("Unlimited")
+                    } else {
+                        fps.to_string()
+                    }
+                })
+                .collect(),
+            MAX_FPS_CHOICES
+                .iter()
+                .position(|fps| *fps == settings.max_fps)
+                .unwrap_or(0),
+            String::new(),
+        ),
+        toggle(lang, Setting::ShowFps, "Show FPS", settings.show_fps),
+        list(
+            lang,
+            Setting::InterfaceSize,
+            "Interface size",
+            INTERFACE_SIZES
+                .iter()
+                .map(|size| format!("{size}%"))
+                .collect(),
+            INTERFACE_SIZES
+                .iter()
+                .position(|size| *size == settings.interface_size)
+                .unwrap_or(0),
+            String::new(),
+        ),
+        list(
+            lang,
+            Setting::Quality,
+            "Quality",
+            graphics_quality::ROWS
+                .iter()
+                .map(|row| lang.t(row.name))
+                .collect(),
+            preset as usize,
+            lang.t(graphics_quality::row(preset).summary),
+        ),
+        slider(
+            lang,
+            Setting::RenderScale,
+            "Render scale",
+            (graphics_quality::SCALE_MIN, graphics_quality::SCALE_MAX),
+            settings.render_scale(),
+            percent(settings.render_scale()),
+        ),
+        slider(
+            lang,
+            Setting::Brightness,
+            "Brightness",
+            (-BRIGHTNESS_MOST, BRIGHTNESS_MOST),
+            settings.brightness,
+            signed_tenths(settings.brightness),
+        ),
+        list(
+            lang,
+            Setting::TimeOfDay,
+            "Time of day",
+            dusk::NAMES.iter().map(|name| lang.t(name)).collect(),
+            settings.time_of_day() as usize,
+            String::new(),
+        ),
+    ]
+}
+
+fn languages(lang: &Language, settings: &GameSettings) -> Control {
+    let code = if settings.language.is_empty() {
+        lang.code()
+    } else {
+        &settings.language
+    };
+    list(
+        lang,
+        Setting::Language,
+        "Language",
+        language::NAMES
+            .iter()
+            .map(|(_, name)| name.to_string())
+            .collect(),
+        language::codes()
+            .iter()
+            .position(|c| *c == code)
+            .unwrap_or(0),
+        String::new(),
+    )
+}
+
 impl SettingsMenu {
     pub fn open(page: usize) -> SettingsMenu {
         SettingsMenu {
@@ -163,28 +398,6 @@ impl SettingsMenu {
         key_title: &dyn Fn(&str) -> String,
         pad_word: &dyn Fn(&str) -> String,
     ) -> Vec<Control> {
-        let t = |text: &str| lang.t(text);
-        let slider = |setting, name: &str, low, high, value: f32, said: String| Control::Slider {
-            setting,
-            name: t(name),
-            low,
-            high,
-            value,
-            said,
-        };
-        let toggle = |setting, name: &str, on| Control::Toggle {
-            setting,
-            name: t(name),
-            on,
-        };
-        let list =
-            |setting, name: &str, shown: Vec<String>, index: usize, hint: String| Control::List {
-                setting,
-                name: t(name),
-                shown,
-                index,
-                hint,
-            };
         let key = |action: &str, asked: &dyn Fn() -> String, word: &dyn Fn(&str) -> String| {
             let waiting = self.rebinding.as_deref() == Some(action);
             Control::Key {
@@ -195,110 +408,16 @@ impl SettingsMenu {
             }
         };
         let mut controls = match self.page {
-            0 => vec![
-                slider(
-                    Setting::Master,
-                    "Master volume",
-                    0.0,
-                    1.0,
-                    settings.master,
-                    percent(settings.master),
-                ),
-                slider(
-                    Setting::Music,
-                    "Music",
-                    0.0,
-                    1.0,
-                    settings.music,
-                    percent(settings.music),
-                ),
-                slider(
-                    Setting::Effects,
-                    "Effects",
-                    0.0,
-                    1.0,
-                    settings.effects,
-                    percent(settings.effects),
-                ),
-                toggle(Setting::NightSound, "Night mode", settings.night_sound),
-                toggle(Setting::Mono, "Mono sound", settings.mono),
-                toggle(
-                    Setting::MuteInBackground,
-                    "Mute in background",
-                    settings.mute_in_background,
-                ),
-                toggle(Setting::Captions, "Sound captions", settings.captions),
-            ],
-            1 => vec![
-                slider(
-                    Setting::Mouse,
-                    "Mouse sensitivity",
-                    0.01,
-                    0.5,
-                    settings.mouse_deg_per_pixel,
-                    lang.decimal(settings.mouse_deg_per_pixel as f64, 2, false) + "°",
-                ),
-                slider(
-                    Setting::Stick,
-                    "Stick sensitivity",
-                    STICK_MIN,
-                    STICK_MAX,
-                    settings.stick_deg_per_second,
-                    format!("{}°/s", settings.stick_deg_per_second.round() as i32),
-                ),
-                slider(
-                    Setting::DeadZone,
-                    "Stick dead zone",
-                    DEAD_ZONE_MIN,
-                    DEAD_ZONE_MAX,
-                    settings.stick_dead_zone,
-                    percent(settings.stick_dead_zone),
-                ),
-                toggle(Setting::SwapSticks, "Swap sticks", settings.swap_sticks),
-                toggle(Setting::InvertY, "Invert Y", settings.invert_y),
-                slider(
-                    Setting::Fov,
-                    "Field of view",
-                    75.0,
-                    110.0,
-                    settings.fov_deg,
-                    format!("{}°", settings.fov_deg.round() as i32),
-                ),
-                slider(
-                    Setting::ViewKick,
-                    "View kick",
-                    0.0,
-                    1.0,
-                    settings.view_kick,
-                    percent(settings.view_kick),
-                ),
-                slider(
-                    Setting::Vibration,
-                    "Vibration",
-                    0.0,
-                    1.0,
-                    settings.vibration,
-                    percent(settings.vibration),
-                ),
-                toggle(
-                    Setting::PressToHold,
-                    "Toggle brace and grab",
-                    settings.press_to_hold,
-                ),
-                toggle(
-                    Setting::Tips,
-                    "Tips for new players",
-                    settings.learned != lessons::ALL,
-                ),
-            ],
+            0 => sounds(lang, settings),
+            1 => feel(lang, settings),
             2 => ACTIONS
                 .iter()
                 .map(|action| {
                     key(
                         action,
                         &|| match self.refused {
-                            true => t("Replay's key"),
-                            false => t("Press a key…"),
+                            true => lang.t("Replay's key"),
+                            false => lang.t("Press a key…"),
                         },
                         key_word,
                     )
@@ -306,106 +425,11 @@ impl SettingsMenu {
                 .collect(),
             PAD_PAGE => PAD_ACTIONS
                 .iter()
-                .map(|action| key(action, &|| t("Press a button…"), pad_word))
+                .map(|action| key(action, &|| lang.t("Press a button…"), pad_word))
                 .collect(),
-            _ => {
-                let preset = settings.preset();
-                vec![
-                    list(
-                        Setting::Window,
-                        "Window mode",
-                        WINDOWS.iter().map(|name| t(name)).collect(),
-                        settings.window as usize,
-                        String::new(),
-                    ),
-                    toggle(Setting::Vsync, "VSync", settings.vsync),
-                    list(
-                        Setting::MaxFps,
-                        "Max FPS",
-                        MAX_FPS_CHOICES
-                            .iter()
-                            .map(|fps| {
-                                if *fps == 0 {
-                                    t("Unlimited")
-                                } else {
-                                    fps.to_string()
-                                }
-                            })
-                            .collect(),
-                        MAX_FPS_CHOICES
-                            .iter()
-                            .position(|fps| *fps == settings.max_fps)
-                            .unwrap_or(0),
-                        String::new(),
-                    ),
-                    toggle(Setting::ShowFps, "Show FPS", settings.show_fps),
-                    list(
-                        Setting::InterfaceSize,
-                        "Interface size",
-                        INTERFACE_SIZES
-                            .iter()
-                            .map(|size| format!("{size}%"))
-                            .collect(),
-                        INTERFACE_SIZES
-                            .iter()
-                            .position(|size| *size == settings.interface_size)
-                            .unwrap_or(0),
-                        String::new(),
-                    ),
-                    list(
-                        Setting::Quality,
-                        "Quality",
-                        graphics_quality::ROWS
-                            .iter()
-                            .map(|row| t(row.name))
-                            .collect(),
-                        preset as usize,
-                        t(graphics_quality::row(preset).summary),
-                    ),
-                    slider(
-                        Setting::RenderScale,
-                        "Render scale",
-                        graphics_quality::SCALE_MIN,
-                        graphics_quality::SCALE_MAX,
-                        settings.render_scale(),
-                        percent(settings.render_scale()),
-                    ),
-                    slider(
-                        Setting::Brightness,
-                        "Brightness",
-                        -BRIGHTNESS_MOST,
-                        BRIGHTNESS_MOST,
-                        settings.brightness,
-                        signed_tenths(settings.brightness),
-                    ),
-                    list(
-                        Setting::TimeOfDay,
-                        "Time of day",
-                        dusk::NAMES.iter().map(|name| t(name)).collect(),
-                        settings.time_of_day() as usize,
-                        String::new(),
-                    ),
-                ]
-            }
+            _ => picture(lang, settings),
         };
-        let code = if settings.language.is_empty() {
-            lang.code()
-        } else {
-            &settings.language
-        };
-        controls.push(list(
-            Setting::Language,
-            "Language",
-            language::NAMES
-                .iter()
-                .map(|(_, name)| name.to_string())
-                .collect(),
-            language::codes()
-                .iter()
-                .position(|c| *c == code)
-                .unwrap_or(0),
-            String::new(),
-        ));
+        controls.push(languages(lang, settings));
         controls
     }
 

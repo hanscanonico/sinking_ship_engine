@@ -715,19 +715,44 @@ impl Movement {
             }
         }
 
-        if self.rules.slam_speed > 0.0 && !self.ghost {
-            let taken = taken.borrow();
-            for &seat in &live {
-                let player = &state.seats[seat];
-                if taken[seat] >= self.rules.slam_speed && player.sent() {
-                    let (on, left) = (player.surface, player.stagger_ticks);
-                    events.push(SimEvent::slammed(tick, player.seat, on, left));
-                }
+        self.tell_slams(state, &live, &taken.borrow(), tick, events);
+        self.rest(state, &live, &began, &held.borrow(), pose_now);
+        self.ceilings(&mut state.seats, &live, &feet_before);
+        feet_before
+    }
+
+    /// Ours (ADR 0294). `taken` is by seat, the most m/s her walls and railings took of it.
+    fn tell_slams(
+        &self,
+        state: &MatchState,
+        live: &[usize],
+        taken: &[f64],
+        tick: i32,
+        events: &mut Vec<SimEvent>,
+    ) {
+        if self.rules.slam_speed <= 0.0 || self.ghost {
+            return;
+        }
+        for &seat in live {
+            let player = &state.seats[seat];
+            if taken[seat] >= self.rules.slam_speed && player.sent() {
+                let (on, left) = (player.surface, player.stagger_ticks);
+                events.push(SimEvent::slammed(tick, player.seat, on, left));
             }
         }
+    }
 
-        let mut put = vec![0.0; count];
-        for &seat in &live {
+    /// Ours (ADR 0264, 0271): the cornered stand still, and nobody is put far off its own way.
+    fn rest(
+        &self,
+        state: &mut MatchState,
+        live: &[usize],
+        began: &[(Vec3, Vec2)],
+        held: &[Vec<Vec2>],
+        pose_now: &Arc<ShipPose>,
+    ) {
+        let mut put = vec![0.0; state.seats.len()];
+        for &seat in live {
             let Some(&(from, wish)) = began.get(seat) else {
                 break;
             };
@@ -736,14 +761,14 @@ impl Movement {
             if player.body == PlayerBody::Grounded
                 && gone.length() < self.rules.corner_rest
                 && gone.dot(wish) <= 0.0
-                && Self::cornered(wish, &held.borrow()[seat])
+                && Self::cornered(wish, &held[seat])
             {
                 player.pos = from;
                 player.vel = Vec3::new(0.0, player.vel.y, 0.0);
             } else if self.rules.foot_round > 0.0 {
                 let back = player.body == PlayerBody::Swimming
                     && gone.dot(wish) < 0.0
-                    && !held.borrow()[seat].is_empty();
+                    && !held[seat].is_empty();
                 // Held where it stood free, a swimmer stays there: put past it, it swims in again.
                 if back && self.held_by(player, from, pose_now).is_empty() {
                     player.pos = Vec3::new(from.x, player.pos.y, from.z);
@@ -754,9 +779,6 @@ impl Movement {
         if let (Some(hazards), false) = (&self.hazards, self.ghost) {
             hazards.borrow_mut().eased = put;
         }
-
-        self.ceilings(&mut state.seats, &live, &feet_before);
-        feet_before
     }
 
     /// Ours: no more than `PART_STEP` beyond its own way, cut short or turned: the rest next tick.

@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-27), amended 2026-12-27
 
-Summary: repeated code is joined where it is one rule written twice, the sim included (its goldens and the soak's digests hold it), and left where only its shape is shared; every repeat of three lines or more in Rust and four in WGSL that holds more than arguments and data was read, joined or of a kind named here with why it stays, and so was every function and stretch of four lines or more of one shape whatever its names; shorter ones are joined when met, not hunted; the sim's long functions stay as the reference has them
+Summary: repeated code is joined where it is one rule written twice, the sim included (its goldens and the soak's digests hold it), and left where only its shape is shared; every repeat of three lines or more in Rust and four in WGSL that holds more than arguments and data was read, joined or of a kind named here with why it stays, and so was every function and stretch of four lines or more of one shape whatever its names; shorter ones are joined when met, not hunted; the sim's long functions stay as the reference has them, and the long ones elsewhere were read one by one, split where they did several jobs in turn, or left for a reason named here
 
 ## Context
 
@@ -108,3 +108,28 @@ Read once more one by one, each remaining repeat given its reason, ten that the 
 (`Shoelace`, written five times), the boxes round a hull's runs, equal bays along a wall, a gash's equal lengths, points spread over a
 room, a cell's bounds, a stereo sample between two, what a search has reached nearest first (`Nearest`). A kind excuses nothing by
 itself: name the reason for the pair.
+
+## Amendment (2026-12-27): the long functions, one by one
+
+Thirty-nine functions ran past 150 lines. Those outside the sim had only been measured; read, seventeen did several jobs one after
+another and are steps with names now, in the order they were in: her body (decks, walls, ladders, hull), the settings' pages, a
+house's face, a sinking's plan, a frame's instances. `Movement::move_` was not as the reference has it: slams (ADR 0294)
+and a body's coming to rest (ADR 0264, 0271) were ours, after its loop, and are steps of their own.
+
+Length alone is no fault. What stays whole outside the sim, each for its own reason:
+
+- `Renderer::made`: near half is the renderer's fields given their first values; the rest makes some thirty parts, most from the views
+  of those before, so any part of it taken out is handed them all.
+- `AirGpu::new`: the nine passes' bindings, each a list read beside its shader; its textures are made apart now.
+- `PourPlan::plan`: one sheet worked out from two heads, with five ways to be none at all; what a door leaves open is asked apart now.
+- `FloodMesher::corner`: run for every corner of the water every frame; which neighbours share the corner decides its place, its height and
+  its slope alike.
+- `script::parse` and `Playtest::obey`: one arm a command, most of one line; the first is the list of the commands and how each is
+  written, the second what each does.
+- Two of the client's tests, `a_match_played_is_kept_and_its_replay_plays_it_again` and
+  `the_replays_list_and_a_replays_plate_are_drawn_and_heard`: a player's way through, each step from the state the last one left; in
+  parts, each part would play the match again.
+
+The sim's thirteen were found whole in the reference's C# one by one: `gather`, both `problems`, `pow`, `kernel_rem_pi_over_2`, `lifted`,
+`shoves`, `stepped`, `downhill`, `newton_with`, `forces`, and the makers of `SinkSchedule` and `SinkStepper`. `gather` holds rules of
+ours too, but within the reference's two loops, not after them.

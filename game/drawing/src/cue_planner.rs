@@ -544,32 +544,10 @@ impl CuePlanner {
                 cues.push(self.at_seat(CueKind::Fall, tick, at));
             }
             (EventKind::Landed, Some(at)) => {
-                let mut landing = self.at_seat(CueKind::Landing, tick, at);
-                landing.gain = SimMath::lerp(
-                    LANDING_SOFT,
-                    1.0,
-                    (sim_event.stagger_ticks as f64 / LANDING_LOUD_TICKS as f64).min(1.0),
-                );
-                landing.on = self.ground_of(
-                    sim_event.surface,
-                    landing.position,
-                    &pose.of_piece(field(at, "piece").as_i32()),
-                );
-                cues.push(landing);
+                cues.push(self.come_down(sim_event, at, LANDING_SOFT, pose));
             }
             (EventKind::Slammed, Some(at)) => {
-                let mut thud = self.at_seat(CueKind::Landing, tick, at);
-                thud.gain = SimMath::lerp(
-                    SLAM_SOFT,
-                    1.0,
-                    (sim_event.stagger_ticks as f64 / LANDING_LOUD_TICKS as f64).min(1.0),
-                );
-                thud.on = self.ground_of(
-                    sim_event.surface,
-                    thud.position,
-                    &pose.of_piece(field(at, "piece").as_i32()),
-                );
-                cues.push(thud);
+                cues.push(self.come_down(sim_event, at, SLAM_SOFT, pose));
             }
             (EventKind::EnteredWater, Some(at)) => {
                 cues.push(self.at_seat(CueKind::Splash, tick, at));
@@ -681,6 +659,28 @@ impl CuePlanner {
             }
             _ => {}
         }
+    }
+
+    /// On what is under it, as loud as it is hard, `soft` at the least.
+    fn come_down(
+        &self,
+        event: &SimEvent,
+        at: &Snapshot,
+        soft: f64,
+        pose: &Arc<ShipPose>,
+    ) -> SoundCue {
+        let mut landing = self.at_seat(CueKind::Landing, event.tick, at);
+        landing.gain = SimMath::lerp(
+            soft,
+            1.0,
+            (event.stagger_ticks as f64 / LANDING_LOUD_TICKS as f64).min(1.0),
+        );
+        landing.on = self.ground_of(
+            event.surface,
+            landing.position,
+            &pose.of_piece(field(at, "piece").as_i32()),
+        );
+        landing
     }
 
     /// Her hull breaking, heard at her keel under the weak spot; once per piece and event.

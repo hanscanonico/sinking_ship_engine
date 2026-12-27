@@ -292,24 +292,8 @@ pub fn draw_hud(
     // .hud-bottom
     let mut bottom_h = 40.0f32;
     if !model.spectating.is_empty() {
-        let style = behind.words(look.hud(19.0, false).color(PAPER).align(Align::Center));
-        // Clear of the readouts at either side.
-        let words = pack(ui, &model.spectating, &style, area.w - 2.0 * 340.0);
-        let size = ui.measure(&words, &style, None);
-        let lift = if model.over_replay {
-            crate::menus::REPLAY_PLATE_H + 20.0
-        } else {
-            0.0
-        };
-        let plate = Rect::new(
-            c.x - size.x * 0.5 - 14.0,
-            area.bottom() - lift - size.y - 16.0,
-            size.x + 28.0,
-            size.y + 16.0,
-        );
-        bordered(ui, look, plate, EVEN, behind.dark(0.66));
-        ui.text_in(plate.inset_xy(14.0, 8.0), &words, &style, VAlign::Top);
-        bottom_h = bottom_h.max(plate.h + lift);
+        let (plate, high) = draw_spectating(ui, look, model, area, behind);
+        bottom_h = bottom_h.max(high);
         boxes.push(plate);
     }
     if !model.controls.is_empty() {
@@ -333,28 +317,7 @@ pub fn draw_hud(
 
     // .chips: the first lowest; dark half the blink.
     if !model.blink {
-        let style = look.hud(21.0, true).color(PAPER).letter_spacing(0.6);
-        let mut bottom = c.y - 70.0;
-        for chip in &model.chips {
-            let high = ui.measure(chip, &style, None).y + 14.0;
-            let r = worded(
-                ui,
-                look,
-                Vec2::new(c.x, bottom - high),
-                chip,
-                Align::Center,
-                &Worded {
-                    style: &style,
-                    pad: Vec2::new(16.0, 7.0),
-                    fade: EVEN,
-                    ink: BOOT.fade(0.94),
-                    icon: None,
-                    lined: true,
-                },
-            );
-            boxes.push(r);
-            bottom = r.y - 10.0;
-        }
+        boxes.extend(draw_chips(ui, look, &model.chips, c));
     }
 
     if let Some(readouts) = &model.readouts {
@@ -366,6 +329,61 @@ pub fn draw_hud(
     }
     if model.veil.breath < 1.0 {
         boxes.push(draw_breath(ui, look, &model.veil, &model.breath, c));
+    }
+    boxes
+}
+
+/// Who is watched, and how far up the plate reaches.
+fn draw_spectating(
+    ui: &mut Ui,
+    look: &UiLook,
+    model: &HudModel,
+    area: Rect,
+    behind: Behind,
+) -> (Rect, f32) {
+    let style = behind.words(look.hud(19.0, false).color(PAPER).align(Align::Center));
+    // Clear of the readouts at either side.
+    let words = pack(ui, &model.spectating, &style, area.w - 2.0 * 340.0);
+    let size = ui.measure(&words, &style, None);
+    let lift = if model.over_replay {
+        crate::menus::REPLAY_PLATE_H + 20.0
+    } else {
+        0.0
+    };
+    let plate = Rect::new(
+        ui.screen().center().x - size.x * 0.5 - 14.0,
+        area.bottom() - lift - size.y - 16.0,
+        size.x + 28.0,
+        size.y + 16.0,
+    );
+    bordered(ui, look, plate, EVEN, behind.dark(0.66));
+    ui.text_in(plate.inset_xy(14.0, 8.0), &words, &style, VAlign::Top);
+    (plate, plate.h + lift)
+}
+
+fn draw_chips(ui: &mut Ui, look: &UiLook, chips: &[String], c: Vec2) -> Vec<Rect> {
+    let mut boxes = Vec::new();
+    let style = look.hud(21.0, true).color(PAPER).letter_spacing(0.6);
+    let mut bottom = c.y - 70.0;
+    for chip in chips {
+        let high = ui.measure(chip, &style, None).y + 14.0;
+        let r = worded(
+            ui,
+            look,
+            Vec2::new(c.x, bottom - high),
+            chip,
+            Align::Center,
+            &Worded {
+                style: &style,
+                pad: Vec2::new(16.0, 7.0),
+                fade: EVEN,
+                ink: BOOT.fade(0.94),
+                icon: None,
+                lined: true,
+            },
+        );
+        boxes.push(r);
+        bottom = r.y - 10.0;
     }
     boxes
 }

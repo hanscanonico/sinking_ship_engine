@@ -367,10 +367,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
             Form::Wire => out.wires += 1,
         }
         let mirrored = p.mirrored();
-        let largest = p.scale().max_element();
-        let fitted = if p.fit_to_shell { fit } else { None };
-        let turned = p.place.inverse().transpose();
-        let hand = if mirrored { -1.0 } else { 1.0 };
+        let laid = Laid::of(p, fit);
         for (index, piece) in kit.at(part).pieces.iter().enumerate() {
             let Some(finish) = p.coats.finish_of(piece.finish) else {
                 continue;
@@ -437,51 +434,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                 .chunks
                 .entry(ChunkKey::of(p.at(), p.inside, glass, casts))
                 .or_default();
-            if p.stretched() {
-                corners.clear();
-                triangles.clear();
-                fittings::stretched(
-                    piece.faces(),
-                    Stretch {
-                        place: p.place,
-                        under: p.cut_under,
-                        over: p.cut_over,
-                        fit: fitted.map(|f| f as &dyn Fn(Vec3) -> Vec3),
-                    },
-                    &mut corners,
-                    &mut triangles,
-                );
-                chunk.append(finish, corners.iter().map(vertex), &triangles);
-                continue;
-            }
-            // Its own corners placed, its paint laid on as modelled at its size (Unity's Add).
-            let tiled = if finish.pictured() { 1.0 } else { largest };
-            let placed = piece.vertices.iter().map(|v| {
-                let point = p.place.transform_point3(Vec3::from(v.pos));
-                let along = p
-                    .place
-                    .transform_vector3(Vec3::from_slice(&v.tangent[..3]))
-                    .normalize_or(Vec3::X);
-                Vertex {
-                    pos: fitted.map_or(point, |f| f(point)).into(),
-                    normal: turned
-                        .transform_vector3(Vec3::from(v.normal))
-                        .normalize_or(Vec3::Y)
-                        .into(),
-                    tangent: along.extend(v.tangent[3] * hand).into(),
-                    uv: v.uv.map(|c| c * tiled),
-                    uv1: v.uv1,
-                }
-            });
-            triangles.clear();
-            for t in piece.indices.as_chunks::<3>().0 {
-                if mirrored {
-                    triangles.extend_from_slice(&[t[0], t[2], t[1]]);
-                } else {
-                    triangles.extend_from_slice(t);
-                }
-            }
-            chunk.append(finish, placed, &triangles);
+            laid.bake(chunk, piece, finish, &mut corners, &mut triangles);
         }
     }
     for quad in &fittings.quads {
@@ -491,6 +444,93 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
         out.aparts.insert(name.clone(), gather(kit, apart, fit));
     }
     out
+}
+
+/// How a placement's corners are placed one by one.
+struct Laid<'a> {
+    p: &'a Placement,
+    /// Onto her shell, for one that asks.
+    fitted: Option<Fit<'a>>,
+    turned: Mat4,
+    /// The longest way it is stretched.
+    largest: f32,
+    mirrored: bool,
+}
+
+impl<'a> Laid<'a> {
+    fn of(p: &'a Placement, fit: Option<Fit<'a>>) -> Self {
+        Laid {
+            p,
+            fitted: if p.fit_to_shell { fit } else { None },
+            turned: p.place.inverse().transpose(),
+            largest: p.scale().max_element(),
+            mirrored: p.mirrored(),
+        }
+    }
+
+    /// `corners` and `triangles` are scratch.
+    fn bake(
+        &self,
+        chunk: &mut Chunk,
+        piece: &crate::kit::Piece,
+        finish: Finish,
+        corners: &mut Vec<Corner>,
+        triangles: &mut Vec<u32>,
+    ) {
+        let Laid {
+            p,
+            fitted,
+            turned,
+            largest,
+            mirrored,
+        } = *self;
+        let hand = if mirrored { -1.0 } else { 1.0 };
+        if p.stretched() {
+            corners.clear();
+            triangles.clear();
+            fittings::stretched(
+                piece.faces(),
+                Stretch {
+                    place: p.place,
+                    under: p.cut_under,
+                    over: p.cut_over,
+                    fit: fitted.map(|f| f as &dyn Fn(Vec3) -> Vec3),
+                },
+                corners,
+                triangles,
+            );
+            chunk.append(finish, corners.iter().map(vertex), triangles);
+            return;
+        }
+        // Its own corners placed, its paint laid on as modelled at its size (Unity's Add).
+        let tiled = if finish.pictured() { 1.0 } else { largest };
+        let placed = piece.vertices.iter().map(|v| {
+            let point = p.place.transform_point3(Vec3::from(v.pos));
+            let along = p
+                .place
+                .transform_vector3(Vec3::from_slice(&v.tangent[..3]))
+                .normalize_or(Vec3::X);
+            Vertex {
+                pos: fitted.map_or(point, |f| f(point)).into(),
+                normal: turned
+                    .transform_vector3(Vec3::from(v.normal))
+                    .normalize_or(Vec3::Y)
+                    .into(),
+                tangent: along.extend(v.tangent[3] * hand).into(),
+                uv: v.uv.map(|c| c * tiled),
+                uv1: v.uv1,
+            }
+        });
+        triangles.clear();
+        for t in piece.indices.as_chunks::<3>().0 {
+            if mirrored {
+                triangles.extend_from_slice(&[t[0], t[2], t[1]]);
+            } else {
+                triangles.extend_from_slice(t);
+            }
+        }
+        chunk.append(finish, placed, triangles);
+    }
 }
 
 /// A flat quad of a finish's own picture, wound to face its normal (Unity's `AddQuad`).

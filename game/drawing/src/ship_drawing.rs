@@ -147,13 +147,6 @@ fn body_sorted(
     frame: Option<&BodyFrame>,
     sorting: Option<&mut Sorting>,
 ) {
-    let BodyScope {
-        apart,
-        stairs,
-        boats,
-        vents,
-        furnished,
-    } = scope;
     let whole = BodyRun::whole();
     let run = run.unwrap_or(&whole);
     let made_frame;
@@ -185,11 +178,60 @@ fn body_sorted(
 
     mesh.seams = frame.and_then(|frame| frame.seams.clone());
     tell("rooms' linings");
-    let grand = if stairs {
+    let grand = if scope.stairs {
         Grand::default()
     } else {
         Grand::of(layout)
     };
+    decks(mesh, layout, run, scope.apart, &grand);
+
+    tell("decks");
+    if let Some(sorting) = sorting.as_deref_mut() {
+        under_decks(mesh, layout, run, scope.apart, sorting, &mut tell);
+    }
+
+    if run.stairs {
+        for ramp in &layout.ramps {
+            if is_deck(ramp) {
+                climbing_deck(mesh, ramp);
+            } else if scope.stairs {
+                stair(mesh, ramp);
+            }
+        }
+    }
+
+    tell("stairs");
+
+    let lights = frame.and_then(|frame| frame.lights.as_ref());
+    let near = sorting.map(|sorting| &*sorting.parts().2);
+    walls(mesh, layout, run, &scope, &grand, near, lights);
+
+    tell("walls and blocks");
+    if !run.ladders && run.lofts_from >= run.lofts_to && !run.stern {
+        return;
+    }
+
+    // Her ladders hang outside her shell, and her shell is where it is.
+    mesh.seams = None;
+    mesh.fit = None;
+    if run.ladders {
+        ladders(mesh, layout, scope.apart);
+    }
+
+    tell("ladders");
+    if let Some(frame) = frame {
+        hull(mesh, layout, &frame.shell, run);
+        tell("hull");
+    }
+}
+
+fn decks(
+    mesh: &mut MeshBuilder,
+    layout: &ShipLayout,
+    run: &BodyRun,
+    apart: Option<&DrawnApart>,
+    grand: &Grand,
+) {
     let here = |index: usize| {
         apart.is_none_or(|apart| !apart.platforms.contains(&index)) && !grand.platform(index)
     };
@@ -204,55 +246,66 @@ fn body_sorted(
             joined(mesh, slab, next);
         }
     }
+}
 
-    tell("decks");
+/// The beams under them and the cornices round their rooms.
+fn under_decks(
+    mesh: &mut MeshBuilder,
+    layout: &Arc<ShipLayout>,
+    run: &BodyRun,
+    apart: Option<&DrawnApart>,
+    sorting: &mut Sorting,
+    tell: &mut dyn FnMut(&str),
+) {
     let rooms = layout.rooms.len();
-    if let Some(sorting) = sorting.as_deref_mut() {
-        if run.beams_from < run.beams_to.min(rooms) {
-            let (linings, cells, neighbourhood) = sorting.parts();
-            let beams = deckhead_beams::of(
-                layout,
-                &mut linings.lock().expect("linings"),
-                cells,
-                apart,
-                run.beams_from..run.beams_to,
-                Some(neighbourhood),
-                None,
-            );
-            deckhead_beams::draw(mesh, &beams);
-            tell("beams");
-        }
-
-        if run.cornices_from < run.cornices_to.min(rooms) {
-            let indoors = mesh.indoors.clone();
-            let (linings, cells, neighbourhood) = sorting.parts();
-            let runs = cornices::of(
-                layout,
-                &mut linings.lock().expect("linings"),
-                cells,
-                indoors.as_deref().map(|f| f as &dyn Fn(Vec3) -> bool),
-                apart,
-                run.cornices_from..run.cornices_to,
-                Some(neighbourhood),
-            );
-            cornices::draw(mesh, &runs);
-            tell("cornices");
-        }
+    if run.beams_from < run.beams_to.min(rooms) {
+        let (linings, cells, neighbourhood) = sorting.parts();
+        let beams = deckhead_beams::of(
+            layout,
+            &mut linings.lock().expect("linings"),
+            cells,
+            apart,
+            run.beams_from..run.beams_to,
+            Some(neighbourhood),
+            None,
+        );
+        deckhead_beams::draw(mesh, &beams);
+        tell("beams");
     }
 
-    if run.stairs {
-        for ramp in &layout.ramps {
-            if is_deck(ramp) {
-                climbing_deck(mesh, ramp);
-            } else if stairs {
-                stair(mesh, ramp);
-            }
-        }
+    if run.cornices_from < run.cornices_to.min(rooms) {
+        let indoors = mesh.indoors.clone();
+        let (linings, cells, neighbourhood) = sorting.parts();
+        let runs = cornices::of(
+            layout,
+            &mut linings.lock().expect("linings"),
+            cells,
+            indoors.as_deref().map(|f| f as &dyn Fn(Vec3) -> bool),
+            apart,
+            run.cornices_from..run.cornices_to,
+            Some(neighbourhood),
+        );
+        cornices::draw(mesh, &runs);
+        tell("cornices");
     }
+}
 
-    tell("stairs");
-
-    let lights = frame.and_then(|frame| frame.lights.as_ref());
+fn walls(
+    mesh: &mut MeshBuilder,
+    layout: &ShipLayout,
+    run: &BodyRun,
+    scope: &BodyScope,
+    grand: &Grand,
+    near: Option<&Neighbourhood>,
+    lights: Option<&PortLights>,
+) {
+    let BodyScope {
+        apart,
+        stairs,
+        boats,
+        vents,
+        furnished,
+    } = *scope;
     let cars = layout.cars();
     let drawn = |index: usize| {
         let blocker = &layout.blockers[index];
@@ -270,7 +323,6 @@ fn body_sorted(
             && !rails::on_a_roof(blocker)
             && !rim(layout, blocker)
     };
-    let near = sorting.map(|sorting| sorting.parts().2);
     let trim = house_trim::TrimPaints::of(layout);
     for index in run.blockers_from..run.blockers_to.min(layout.blockers.len()) {
         let blocker = &layout.blockers[index];
@@ -290,7 +342,7 @@ fn body_sorted(
                 continue;
             }
 
-            let sides = near.as_deref().map_or(Sides::ALL, |near| {
+            let sides = near.map_or(Sides::ALL, |near| {
                 wall_ends::shown(layout, near, index, &plain)
             });
             if grand.sunk(index) {
@@ -303,61 +355,49 @@ fn body_sorted(
             house_trim::trim(mesh, layout, blocker, trim, lights);
         }
     }
+}
 
-    tell("walls and blocks");
-    if !run.ladders && run.lofts_from >= run.lofts_to && !run.stern {
-        return;
-    }
-
-    // Her ladders hang outside her shell, and her shell is where it is.
-    mesh.seams = None;
-    mesh.fit = None;
-    if run.ladders {
-        let indoors = mesh.indoors.clone();
-        let beams = indoors.map_or_else(Vec::new, |indoors| {
-            open_beams::of(layout, indoors.as_ref(), apart)
-        });
-        mesh.with_outdoors(true, |mesh| {
-            for ladder in &layout.ladders {
-                self::ladder(mesh, layout, ladder);
-            }
-            bulwark::bands(mesh, layout);
-            deckhead_beams::draw(mesh, &beams);
-        });
-    }
-
-    tell("ladders");
-    if let Some(frame) = frame {
-        let shape = &frame.shell;
-        hull_drawing::into(
-            mesh,
-            layout,
-            shape,
-            run.lofts_from,
-            run.lofts_to,
-            body_run::LOFT_SHARES,
-            run.stern,
-        );
-        if run.stern {
-            mesh.with_outdoors(true, |mesh| {
-                if let Some(gear) = crate::stern_gear::SternGear::of(layout, Some(shape)) {
-                    gear.draw(mesh);
-                }
-                if let Some(frame) = crate::stern_frame::SternFrame::of(layout, Some(shape)) {
-                    frame.draw(mesh);
-                }
-                if let Some(gear) = crate::hull_gear::HullGear::of(layout, Some(shape)) {
-                    gear.draw(mesh);
-                }
-                let waterline = layout
-                    .structure
-                    .as_ref()
-                    .map_or(0.0, |structure| structure.waterline_y);
-                head_knee::draw(mesh, shape, waterline);
-            });
+fn ladders(mesh: &mut MeshBuilder, layout: &ShipLayout, apart: Option<&DrawnApart>) {
+    let indoors = mesh.indoors.clone();
+    let beams = indoors.map_or_else(Vec::new, |indoors| {
+        open_beams::of(layout, indoors.as_ref(), apart)
+    });
+    mesh.with_outdoors(true, |mesh| {
+        for ladder in &layout.ladders {
+            self::ladder(mesh, layout, ladder);
         }
+        bulwark::bands(mesh, layout);
+        deckhead_beams::draw(mesh, &beams);
+    });
+}
 
-        tell("hull");
+fn hull(mesh: &mut MeshBuilder, layout: &ShipLayout, shape: &HullShape, run: &BodyRun) {
+    hull_drawing::into(
+        mesh,
+        layout,
+        shape,
+        run.lofts_from,
+        run.lofts_to,
+        body_run::LOFT_SHARES,
+        run.stern,
+    );
+    if run.stern {
+        mesh.with_outdoors(true, |mesh| {
+            if let Some(gear) = crate::stern_gear::SternGear::of(layout, Some(shape)) {
+                gear.draw(mesh);
+            }
+            if let Some(frame) = crate::stern_frame::SternFrame::of(layout, Some(shape)) {
+                frame.draw(mesh);
+            }
+            if let Some(gear) = crate::hull_gear::HullGear::of(layout, Some(shape)) {
+                gear.draw(mesh);
+            }
+            let waterline = layout
+                .structure
+                .as_ref()
+                .map_or(0.0, |structure| structure.waterline_y);
+            head_knee::draw(mesh, shape, waterline);
+        });
     }
 }
 

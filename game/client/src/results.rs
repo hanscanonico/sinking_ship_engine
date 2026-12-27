@@ -173,31 +173,7 @@ pub fn draw_results(
             0.0
         };
 
-    let presses: Vec<(ResultsPress, &str, bool)> = [
-        (
-            ResultsPress::Again,
-            if view.online {
-                "Back to room"
-            } else {
-                "Play again"
-            },
-            view.ready && !view.baking,
-        ),
-        (
-            ResultsPress::WatchReplay,
-            "Watch replay",
-            view.ready && view.replay_playable,
-        ),
-        (
-            ResultsPress::Menu,
-            if view.online { "Leave room" } else { "Menu" },
-            view.ready,
-        ),
-        (ResultsPress::Quit, "Quit", view.ready),
-    ]
-    .into_iter()
-    .filter(|(press, _, _)| *press != ResultsPress::WatchReplay || view.replay_playable)
-    .collect();
+    let presses = offered(view);
     let button_text = look.menu(BUTTON);
     let labels: Vec<String> = presses.iter().map(|(_, l, _)| label(lang, l)).collect();
     let buttons = Buttons::measured(ui, &button_text, &labels);
@@ -293,6 +269,35 @@ pub fn draw_results(
         VAlign::Top,
     );
     pressed
+}
+
+/// Its buttons in their order, and whether each may be pressed yet.
+fn offered(view: &ResultsView) -> Vec<(ResultsPress, &'static str, bool)> {
+    [
+        (
+            ResultsPress::Again,
+            if view.online {
+                "Back to room"
+            } else {
+                "Play again"
+            },
+            view.ready && !view.baking,
+        ),
+        (
+            ResultsPress::WatchReplay,
+            "Watch replay",
+            view.ready && view.replay_playable,
+        ),
+        (
+            ResultsPress::Menu,
+            if view.online { "Leave room" } else { "Menu" },
+            view.ready,
+        ),
+        (ResultsPress::Quit, "Quit", view.ready),
+    ]
+    .into_iter()
+    .filter(|(press, _, _)| *press != ResultsPress::WatchReplay || view.replay_playable)
+    .collect()
 }
 
 /// A plate's buttons, side by side.

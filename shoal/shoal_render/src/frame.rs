@@ -560,34 +560,14 @@ impl Renderer {
         let mut marks = std::mem::take(&mut self.scratch.encode_marks);
         marks.clear();
         let mut mark = |name: &'static str| marks.push((name, clock.elapsed().as_secs_f64() * 1e3));
-        // A switch into TAA, or a cut, starts its history and the motion afresh.
-        if self.antialias != self.last_antialias {
-            self.reset |= self.antialias == Antialias::Taa;
-            self.last_antialias = self.antialias;
-        }
-        if self.reset {
-            self.motion.forget();
-            self.skin.forget_motion();
-            self.screen_gpu.forget();
-        }
-        self.since = match self.reset {
-            true => 0.0,
-            false => (self.clock - self.last_clock).clamp(0.0, 0.25),
-        };
-        self.last_clock = self.clock;
+        self.keep_or_forget();
         self.draw_mirrors(items, cam, light);
         let taa_frame = self.write_globals(cam, light);
         self.air.prepare(&self.ctx.queue, light, cam.position);
         self.exposure_gpu.begin(&self.ctx.queue, &self.exposure);
         self.exposure_gpu.balance = light.white_balance;
         mark("globals");
-        let now = std::time::Instant::now();
-        let dt = self.fixed_frame.unwrap_or_else(|| {
-            self.last_frame
-                .map(|t| (now - t).as_secs_f32().min(0.25))
-                .unwrap_or(1.0 / 60.0)
-        });
-        self.last_frame = Some(now);
+        let dt = self.frame_seconds();
         let mut stats = FrameStats::default();
         let aspect = self.width as f32 / self.height as f32;
         let lf = self.lights_gpu.prepare(
@@ -647,19 +627,7 @@ impl Renderer {
                 label: Some("frame tail"),
             });
         let tail_step = self.timer.begin_step(&mut tail, "tail");
-        if let Some(water) = &self.immersion {
-            let (eye, view_proj) = (cam.position, self.view.view_proj);
-            self.under_gpu.write(
-                &self.ctx.queue,
-                water,
-                (eye, cam.near),
-                view_proj,
-                self.clock,
-            );
-            let sea = self.ocean.is_some();
-            self.under_gpu
-                .encode(&mut tail, &self.targets, sea, &self.timer);
-        }
+        self.encode_under(&mut tail, cam);
         self.encode_tail(
             &mut tail,
             output,
@@ -712,34 +680,58 @@ impl Renderer {
         cmds.push(tail.finish());
         mark("finished");
         if profile {
-            let each: Vec<String> = runs
-                .iter()
-                .zip(&times)
-                .map(|(r, ms)| {
-                    let passes: Vec<String> = plan
-                        .pieces(r.clone())
-                        .map(|(p, s)| format!("{p:?}[{}..{}]", s.start, s.end))
-                        .collect();
-                    format!(
-                        "{ms:.2} ms, cost {}: {}",
-                        plan.run_cost(r.clone()),
-                        passes.join(" ")
-                    )
-                })
-                .collect();
-            eprintln!(
-                "shoal encode: {marks:?}; {} items, {} draws in {} runs (cost {})\n  {}",
-                items.len(),
-                stats.draw_calls,
-                runs.len(),
-                plan.cost(),
-                each.join("\n  ")
-            );
+            let drawn = (items.len(), stats.draw_calls);
+            say_encoded(&plan, &runs, &times, marks.as_slice(), drawn);
         }
         self.recycle(prep);
         self.scratch.encode_marks = marks;
         self.frame += 1;
         (cmds, stats)
+    }
+
+    /// What the last frame left, or none of it: how long since, its motion and its history.
+    fn keep_or_forget(&mut self) {
+        // A switch into TAA, or a cut, starts its history and the motion afresh.
+        if self.antialias != self.last_antialias {
+            self.reset |= self.antialias == Antialias::Taa;
+            self.last_antialias = self.antialias;
+        }
+        if self.reset {
+            self.motion.forget();
+            self.skin.forget_motion();
+            self.screen_gpu.forget();
+        }
+        self.since = match self.reset {
+            true => 0.0,
+            false => (self.clock - self.last_clock).clamp(0.0, 0.25),
+        };
+        self.last_clock = self.clock;
+    }
+
+    fn frame_seconds(&mut self) -> f32 {
+        let now = std::time::Instant::now();
+        let dt = self.fixed_frame.unwrap_or_else(|| {
+            self.last_frame
+                .map(|t| (now - t).as_secs_f32().min(0.25))
+                .unwrap_or(1.0 / 60.0)
+        });
+        self.last_frame = Some(now);
+        dt
+    }
+
+    fn encode_under(&mut self, tail: &mut wgpu::CommandEncoder, cam: &Camera) {
+        if let Some(water) = &self.immersion {
+            let (eye, view_proj) = (cam.position, self.view.view_proj);
+            self.under_gpu.write(
+                &self.ctx.queue,
+                water,
+                (eye, cam.near),
+                view_proj,
+                self.clock,
+            );
+            let sea = self.ocean.is_some();
+            self.under_gpu.encode(tail, &self.targets, sea, &self.timer);
+        }
     }
 
     /// `overlay` draws over the tonemapped frame. `None` when not drawn: window hidden, surface lost.
@@ -809,6 +801,39 @@ impl Renderer {
             surface.configure(&self.ctx.device, config);
         }
     }
+}
+
+/// `Profile::encode`'s lines: each step's time, then each run's with the passes in it.
+fn say_encoded(
+    plan: &record::Plan,
+    runs: &[std::ops::Range<usize>],
+    times: &[f64],
+    marks: &[(&'static str, f64)],
+    (items, draws): (usize, u32),
+) {
+    let each: Vec<String> = runs
+        .iter()
+        .zip(times)
+        .map(|(r, ms)| {
+            let passes: Vec<String> = plan
+                .pieces(r.clone())
+                .map(|(p, s)| format!("{p:?}[{}..{}]", s.start, s.end))
+                .collect();
+            format!(
+                "{ms:.2} ms, cost {}: {}",
+                plan.run_cost(r.clone()),
+                passes.join(" ")
+            )
+        })
+        .collect();
+    eprintln!(
+        "shoal encode: {marks:?}; {} items, {} draws in {} runs (cost {})\n  {}",
+        items,
+        draws,
+        runs.len(),
+        plan.cost(),
+        each.join("\n  ")
+    );
 }
 
 pub(crate) type SurfaceSetUp = (u32, u32, wgpu::TextureFormat, wgpu::PresentMode);

@@ -334,18 +334,7 @@ impl PourPlan {
         }
 
         let axis = opening.facing();
-        let mut open = 1.0 - pose.doors_shut.get(&opening.name).copied().unwrap_or(0.0);
-        let failed = pose.opened.get(&opening.name).copied().unwrap_or(0);
-        let mut seeping = false;
-        if failed == 2 {
-            open = 1.0;
-        } else if failed == 1 {
-            let leaf = if self.shut[index] { 0.0 } else { open };
-            seeping = leaf < TRICKLE;
-            open = leaf.max(TRICKLE);
-        } else if self.shut[index] {
-            open = 0.0;
-        }
+        let (open, seeping) = self.how_open(index, &opening, pose);
 
         let high = if head_first >= head_second { 0 } else { 1 };
         let low = 1 - high;
@@ -477,6 +466,23 @@ impl PourPlan {
         }
 
         Some(sheet)
+    }
+
+    /// Its share open, and whether it only leaks.
+    fn how_open(&self, index: usize, opening: &ShipOpening, pose: &ShipPose) -> (f64, bool) {
+        let mut open = 1.0 - pose.doors_shut.get(&opening.name).copied().unwrap_or(0.0);
+        let failed = pose.opened.get(&opening.name).copied().unwrap_or(0);
+        let mut seeping = false;
+        if failed == 2 {
+            open = 1.0;
+        } else if failed == 1 {
+            let leaf = if self.shut[index] { 0.0 } else { open };
+            seeping = leaf < TRICKLE;
+            open = leaf.max(TRICKLE);
+        } else if self.shut[index] {
+            open = 0.0;
+        }
+        (open, seeping)
     }
 
     pub fn height(&self, point: Vec3) -> f64 {

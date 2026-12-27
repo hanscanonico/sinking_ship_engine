@@ -146,25 +146,7 @@ impl SinkingPlan {
             Some(structure) if count > 1 => PieceStructure::span_of(structure),
             _ => Vec2::ZERO,
         };
-        let tear = config.sea().tear;
-        let layouts: Vec<Arc<ShipLayout>> = (0..count)
-            .map(|piece| {
-                if piece == 0 {
-                    Arc::clone(layout)
-                } else {
-                    let structure = schedule.structure_of(piece);
-                    Pieces::cut(
-                        layout,
-                        Some(&structure),
-                        schedule.span_of(piece),
-                        ends,
-                        tear,
-                        &mut Vec::new(),
-                        true,
-                    )
-                }
-            })
-            .collect();
+        let layouts = layouts_of(config, schedule, count, ends);
         let spans: Vec<Vec2> = (0..count)
             .map(|piece| {
                 if count > 1 {
@@ -174,104 +156,17 @@ impl SinkingPlan {
                 }
             })
             .collect();
-        let cuts = (spans.iter())
-            .map(|span| {
-                let sides = [(span.x, -1.0), (span.y, 1.0)].into_iter();
-                sides
-                    .filter(|&(at, _)| count > 1 && PieceStructure::cuts(at, ends))
-                    .map(|(at, toward)| Cut {
-                        at: at as f32,
-                        toward,
-                        tear: tear as f32,
-                    })
-                    .collect()
-            })
-            .collect();
+        let cuts = cuts_of(&spans, ends, config.sea().tear as f32);
         // Felled funnels are drawn apart (StructureView); the rest stay in her body.
         let whole = DrawnApart::of(layout, Some(schedule));
-        let ending = schedule.pose_at(schedule.end_tick());
-        let funnels: Vec<FunnelPlan> = whole
-            .funnels
-            .iter()
-            .filter_map(|(&blocker, fitting)| {
-                let fall = ending
-                    .falls
-                    .iter()
-                    .find(|fall| fall.fitting.name == fitting.name)?
-                    .clone();
-                let standing = &layout.blockers[blocker];
-                let foot = FunnelRest::breaks_at(layout, fitting)
-                    .clamp(standing.bottom, standing.top.max(standing.bottom));
-                Some(FunnelPlan {
-                    blocker,
-                    rest: FunnelRest::resting(layout, &fall, foot),
-                    foot,
-                    fall,
-                })
-            })
-            .collect();
-        let felled = |fitting: &ShipFitting| {
-            funnels
-                .iter()
-                .any(|funnel| funnel.fall.fitting.name == fitting.name)
-        };
+        let funnels = funnels_of(layout, schedule, &whole);
         let apart = layouts
             .iter()
-            .map(|part| {
-                let mut apart = DrawnApart::of(part, Some(schedule));
-                apart.funnels.retain(|_, fitting| felled(fitting));
-                let kept: Vec<usize> = apart.funnels.keys().copied().collect();
-                apart.blockers.retain(|blocker| kept.contains(blocker));
-                apart
-            })
+            .map(|part| apart_of(part, schedule, &funnels))
             .collect();
-        let decks = whole
-            .collapses
-            .iter()
-            .map(|(&index, scheduled)| {
-                let platform = layout.platforms[index].clone();
-                DeckPlan {
-                    index,
-                    floor: deck_wreck::floor_beneath(layout, &platform),
-                    at: scheduled.at,
-                    middle: platform.area.get_center().x,
-                    platform,
-                }
-            })
-            .collect();
-        // What her currents pass besides her structure's openings, as the sim's (`of_piece`).
-        let mut currents_more: Vec<ShipOpening> = Vec::new();
-        if let Some(damage) = schedule.damage() {
-            currents_more.extend(damage.openings.iter().cloned());
-        }
-        currents_more.extend(schedule.failing().iter().cloned());
+        let decks = decks_of(layout, &whole);
         let bursts = burst_look::looks(schedule, layout);
-        let waters = layouts
-            .iter()
-            .enumerate()
-            .map(|(piece, layout)| {
-                let structure = layout.structure.as_ref()?;
-                let mut passages = schedule.passages();
-                let mut failing = schedule.failing().to_vec();
-                let mut on_it = bursts.clone();
-                if piece != 0 {
-                    let span = schedule.span_of(piece as i32);
-                    on_it.retain(|burst| (span.x..=span.y).contains(&burst.x));
-                    passages = AirVents::kept(&passages, structure, span);
-                    failing = AirVents::kept(&failing, structure, span);
-                }
-                Some(WaterOf {
-                    layout: Arc::clone(layout),
-                    shell: Arc::new(HullShape::of(layout)),
-                    passages,
-                    failing,
-                    rules: Arc::clone(&config.rules),
-                    currents_more: currents_more.clone(),
-                    gravity: config.sea().gravity,
-                    bursts: on_it,
-                })
-            })
-            .collect();
+        let waters = waters_of(config, schedule, &layouts, &bursts);
         let iceberg = bergs.and_then(|bergs| {
             let model = |name: &str| bergs.get(name).cloned().unwrap_or_else(empty_model);
             Iceberg::make(schedule, layout, config.match_seed, &model).map(Arc::new)
@@ -312,6 +207,151 @@ impl SinkingPlan {
         }
         standing.first().copied().unwrap_or(0)
     }
+}
+
+fn layouts_of(
+    config: &MatchConfig,
+    schedule: &SinkSchedule,
+    count: i32,
+    ends: Vec2,
+) -> Vec<Arc<ShipLayout>> {
+    let layout = &config.ship;
+    let tear = config.sea().tear;
+    (0..count)
+        .map(|piece| {
+            if piece == 0 {
+                Arc::clone(layout)
+            } else {
+                let structure = schedule.structure_of(piece);
+                Pieces::cut(
+                    layout,
+                    Some(&structure),
+                    schedule.span_of(piece),
+                    ends,
+                    tear,
+                    &mut Vec::new(),
+                    true,
+                )
+            }
+        })
+        .collect()
+}
+
+/// Per piece, those of its ends that are not her own.
+fn cuts_of(spans: &[Vec2], ends: Vec2, tear: f32) -> Vec<Vec<Cut>> {
+    (spans.iter())
+        .map(|span| {
+            let sides = [(span.x, -1.0), (span.y, 1.0)].into_iter();
+            sides
+                .filter(|&(at, _)| spans.len() > 1 && PieceStructure::cuts(at, ends))
+                .map(|(at, toward)| Cut {
+                    at: at as f32,
+                    toward,
+                    tear,
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn funnels_of(
+    layout: &Arc<ShipLayout>,
+    schedule: &SinkSchedule,
+    whole: &DrawnApart,
+) -> Vec<FunnelPlan> {
+    let ending = schedule.pose_at(schedule.end_tick());
+    whole
+        .funnels
+        .iter()
+        .filter_map(|(&blocker, fitting)| {
+            let fall = ending
+                .falls
+                .iter()
+                .find(|fall| fall.fitting.name == fitting.name)?
+                .clone();
+            let standing = &layout.blockers[blocker];
+            let foot = FunnelRest::breaks_at(layout, fitting)
+                .clamp(standing.bottom, standing.top.max(standing.bottom));
+            Some(FunnelPlan {
+                blocker,
+                rest: FunnelRest::resting(layout, &fall, foot),
+                foot,
+                fall,
+            })
+        })
+        .collect()
+}
+
+/// Of its funnels, only those that will fall.
+fn apart_of(part: &ShipLayout, schedule: &SinkSchedule, funnels: &[FunnelPlan]) -> DrawnApart {
+    let felled = |fitting: &ShipFitting| {
+        funnels
+            .iter()
+            .any(|funnel| funnel.fall.fitting.name == fitting.name)
+    };
+
+    let mut apart = DrawnApart::of(part, Some(schedule));
+    apart.funnels.retain(|_, fitting| felled(fitting));
+    let kept: Vec<usize> = apart.funnels.keys().copied().collect();
+    apart.blockers.retain(|blocker| kept.contains(blocker));
+    apart
+}
+
+fn decks_of(layout: &ShipLayout, whole: &DrawnApart) -> Vec<DeckPlan> {
+    whole
+        .collapses
+        .iter()
+        .map(|(&index, scheduled)| {
+            let platform = layout.platforms[index].clone();
+            DeckPlan {
+                index,
+                floor: deck_wreck::floor_beneath(layout, &platform),
+                at: scheduled.at,
+                middle: platform.area.get_center().x,
+                platform,
+            }
+        })
+        .collect()
+}
+
+fn waters_of(
+    config: &MatchConfig,
+    schedule: &SinkSchedule,
+    layouts: &[Arc<ShipLayout>],
+    bursts: &[BurstLook],
+) -> Vec<Option<WaterOf>> {
+    // What her currents pass besides her structure's openings, as the sim's (`of_piece`).
+    let mut currents_more: Vec<ShipOpening> = Vec::new();
+    if let Some(damage) = schedule.damage() {
+        currents_more.extend(damage.openings.iter().cloned());
+    }
+    currents_more.extend(schedule.failing().iter().cloned());
+    layouts
+        .iter()
+        .enumerate()
+        .map(|(piece, layout)| {
+            let structure = layout.structure.as_ref()?;
+            let mut passages = schedule.passages();
+            let mut failing = schedule.failing().to_vec();
+            let mut on_it = bursts.to_vec();
+            if piece != 0 {
+                let span = schedule.span_of(piece as i32);
+                on_it.retain(|burst| (span.x..=span.y).contains(&burst.x));
+                passages = AirVents::kept(&passages, structure, span);
+                failing = AirVents::kept(&failing, structure, span);
+            }
+            Some(WaterOf {
+                layout: Arc::clone(layout),
+                shell: Arc::new(HullShape::of(layout)),
+                passages,
+                failing,
+                rules: Arc::clone(&config.rules),
+                currents_more: currents_more.clone(),
+                gravity: config.sea().gravity,
+                bursts: on_it,
+            })
+        })
+        .collect()
 }
 
 fn empty_model() -> Model {
