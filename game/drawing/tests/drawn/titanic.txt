@@ -11,7 +11,7 @@ lamps 2832 52ce691f7232d018
 deck lights 34 9440e300f64a1355
 furniture Armchair 311 AshHoist 3 BakeOven 5 BarCounter 5 BarberChair 4 Bathtub 145 Bench 13 Berth 1246 Bunk 230 ButcherBlock 2 CardTable 23 Chair 62 CoatRack 8 Counter 115 DryingHorse 14 Dynamo 2 Fireplace 5 GrandPiano 1 GymCycle 2 GymHorse 2 GymRower 2 Hamper 8 KnifeCleaner 2 LinenShelves 28 MessTable 102 Palm 23 PhotoBench 1 PrintingPress 1 Pump 4 Range 15 Safe 3 Settee 145 Sink 38 StoreRack 105 Table 98 Tank 7 TypeCabinet 1 UprightPiano 5 Wardrobe 17 WashBasin 222 WaterCloset 205 WorkBench 9 WritingDesk 72 67f0ddf6b7c05498
 fittings BoatFittings placements 384 quads 0 signs 0 panes 0 84af5ef0f5b64af7
-fittings CabinFittings placements 4099 quads 0 signs 0 panes 0 4ecf864c75ac81dd
+fittings CabinFittings placements 4099 quads 0 signs 0 panes 0 44bc954bed41cc0d
 fittings CorridorFittings placements 5943 quads 0 signs 0 panes 0 747dc05cc6e39615
 fittings DeckFittings placements 188 quads 0 signs 0 panes 0 99417cf2436721d1
 fittings DeckLife placements 68 quads 0 signs 0 panes 0 91164b572af513f8

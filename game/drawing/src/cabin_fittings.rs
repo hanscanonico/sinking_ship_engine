@@ -1031,8 +1031,11 @@ impl Cabins<'_> {
             .into_iter()
             .find(|&(from, to)| from < pane.along && pane.along < to)?;
         let room = (pane.along - from).min(to - pane.along);
-        let clear = (room * CURTAIN_INNER / CURTAIN_HALF - pane.wide * 0.5).min(FRAME_CLEAR);
-        (clear >= FRAME_COVERED).then_some(clear)
+        let clear = room * CURTAIN_INNER / CURTAIN_HALF - pane.wide * 0.5;
+        // Two widths alone: each is a mesh of its own, and a draw call.
+        [FRAME_CLEAR, FRAME_COVERED]
+            .into_iter()
+            .find(|&fits| clear >= fits)
     }
 
     /// Set down only where nothing stands before it.
