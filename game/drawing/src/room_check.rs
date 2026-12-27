@@ -144,14 +144,22 @@ pub fn check(layout: &Arc<ShipLayout>, rules: &BrawlRules, grid: &Arc<IndexRules
     found
 }
 
-/// Whether a body can walk into each of her rooms, read off the bots' walk graph.
-pub fn access(
+/// The ways into each of her whole rooms.
+struct Ways {
+    entered: Vec<bool>,
+    /// From a spawn, on foot.
+    reached: Vec<bool>,
+    gaps: Vec<i32>,
+    stairs: Vec<i32>,
+}
+
+/// Read off the bots' walk graph.
+fn ways_in(
     layout: &Arc<ShipLayout>,
     rules: &BrawlRules,
     grid: &Arc<IndexRules>,
-) -> Vec<Finding> {
-    let mut walls = Survey::new(layout).walls();
-    let whole = whole_of(layout, &mut walls);
+    whole: &[usize],
+) -> Ways {
     let surfaces = Shared::new(Surfaces::new(
         Arc::clone(layout),
         Some(Arc::clone(grid)),
@@ -183,30 +191,16 @@ pub fn access(
             }
         }
     }
-    let mut reached = vec![false; zones];
-    let mut queue: Vec<usize> = Vec::new();
-    for &spawn in &layout.spawns {
-        let surface = surfaces
-            .borrow()
-            .under(spawn, rules.step_height, Surfaces::NONE);
-        let zone = graph.zone_at(spawn, surface);
-        if zone >= 0 && (zone as usize) < zones && !reached[zone as usize] {
-            reached[zone as usize] = true;
-            queue.push(zone as usize);
-        }
-    }
-    while let Some(zone) = queue.pop() {
-        for &other in &next[zone] {
-            if !reached[other] {
-                reached[other] = true;
-                queue.push(other);
-            }
-        }
-    }
-    let mut whole_reached = vec![false; layout.rooms.len()];
-    for zone in 0..zones {
-        if let Some(room) = whole_at(zone as i32).filter(|_| reached[zone]) {
-            whole_reached[room] = true;
+    let spawned = layout.spawns.iter().filter_map(|&spawn| {
+        let under = surfaces.borrow();
+        let surface = under.under(spawn, rules.step_height, Surfaces::NONE);
+        usize::try_from(graph.zone_at(spawn, surface)).ok()
+    });
+    let spawned = spawned.filter(|&zone| zone < zones).collect();
+    let mut reached = vec![false; layout.rooms.len()];
+    for zone in spread(&next, spawned) {
+        if let Some(room) = whole_at(zone as i32) {
+            reached[room] = true;
         }
     }
     let mut gaps = vec![0; layout.rooms.len()];
@@ -237,6 +231,37 @@ pub fn access(
             ways[room] += 1;
         }
     }
+    Ways {
+        entered,
+        reached,
+        gaps,
+        stairs,
+    }
+}
+
+/// Every zone reached from those in `queue`, by each zone's `next`.
+fn spread(next: &[Vec<usize>], mut queue: Vec<usize>) -> BTreeSet<usize> {
+    let mut reached: BTreeSet<usize> = queue.iter().copied().collect();
+    while let Some(zone) = queue.pop() {
+        queue.extend(next[zone].iter().copied().filter(|&z| reached.insert(z)));
+    }
+    reached
+}
+
+/// Whether a body can walk into each of her rooms.
+pub fn access(
+    layout: &Arc<ShipLayout>,
+    rules: &BrawlRules,
+    grid: &Arc<IndexRules>,
+) -> Vec<Finding> {
+    let mut walls = Survey::new(layout).walls();
+    let whole = whole_of(layout, &mut walls);
+    let Ways {
+        entered,
+        reached,
+        gaps,
+        stairs,
+    } = ways_in(layout, rules, grid, &whole);
     let (frames, doors) = doors_of(layout, &whole);
     let kinds = Survey::new(layout).kinds().to_vec();
     let mut found = Vec::new();
@@ -267,7 +292,7 @@ pub fn access(
                 at,
                 says: format!("{:.1} m², no way in", area_of(layout, &whole, index)),
             });
-        } else if !whole_reached[index] && !layout.spawns.is_empty() {
+        } else if !reached[index] && !layout.spawns.is_empty() {
             found.push(Finding {
                 rule: Rule::CutOff,
                 room: index,

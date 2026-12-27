@@ -171,17 +171,9 @@ fn breaks_after(c: char) -> bool {
     c == ' ' || c == '\t' || c == '-' || c == '\u{2014}' || c == '/'
 }
 
-pub fn layout(
-    fonts: &mut Fonts,
-    text: &str,
-    style: &TextStyle,
-    max_width: Option<f32>,
-) -> TextLayout {
+fn shaped(fonts: &mut Fonts, text: &str, style: &TextStyle) -> Vec<Item> {
     let font = style.font;
     let size = style.size;
-    let metrics = fonts.metrics(font, size);
-    let line_h = metrics.line_height() * style.line_height;
-
     let tab_advance = if style.tabular_digits {
         ('0'..='9')
             .map(|c| {
@@ -230,13 +222,16 @@ pub fn layout(
         });
         prev = Some(glyph);
     }
+    items
+}
 
-    let spacing = style.letter_spacing;
+/// Each line's items, greedily filled to `max_width`.
+fn wrapped(items: &[Item], spacing: f32, max_width: Option<f32>) -> Vec<(usize, usize)> {
     let mut ranges: Vec<(usize, usize)> = Vec::new();
     let mut start = 0usize;
     let mut x = 0.0f32;
     let mut last_break: Option<usize> = None;
-    let width_of = |items: &[Item], s: usize, e: usize| -> f32 {
+    let width_of = |s: usize, e: usize| -> f32 {
         let mut x = 0.0;
         for (k, it) in items[s..e].iter().enumerate() {
             if k > 0 {
@@ -272,7 +267,7 @@ pub fn layout(
                     start += 1;
                 }
                 last_break = None;
-                x = width_of(&items, start, i.max(start));
+                x = width_of(start, i.max(start));
                 if start > i {
                     i = start;
                     continue;
@@ -287,6 +282,20 @@ pub fn layout(
         i += 1;
     }
     ranges.push((start, items.len()));
+    ranges
+}
+
+pub fn layout(
+    fonts: &mut Fonts,
+    text: &str,
+    style: &TextStyle,
+    max_width: Option<f32>,
+) -> TextLayout {
+    let metrics = fonts.metrics(style.font, style.size);
+    let line_h = metrics.line_height() * style.line_height;
+    let spacing = style.letter_spacing;
+    let items = shaped(fonts, text, style);
+    let ranges = wrapped(&items, spacing, max_width);
 
     let mut glyphs = Vec::with_capacity(items.len());
     let mut lines = Vec::with_capacity(ranges.len());

@@ -137,6 +137,13 @@ struct Plane {
     depth: f64,
 }
 
+impl Plane {
+    /// How far beyond it a point lies.
+    fn over(&self, p: Vec3) -> f64 {
+        self.facing.dot(p - self.at) + self.depth
+    }
+}
+
 /// What a fracture plane may not lay flat, bring nearer her than `front`, or cut past `budget`.
 struct Guard {
     blade: Option<f64>,
@@ -402,6 +409,7 @@ impl Welded {
         fresh
     }
 
+    /// Whether it was cut: nothing is changed where it may not be.
     fn slice_one(
         &mut self,
         plane: &Plane,
@@ -411,102 +419,18 @@ impl Welded {
         fresh: &mut Vec<f64>,
         marks: &mut Marks,
     ) -> bool {
-        let over = |i: u32| plane.facing.dot(self.points[i as usize] - plane.at) + plane.depth;
-        let start = self.faces[face]
-            .into_iter()
-            .max_by(|&x, &y| over(x).total_cmp(&over(y)))
-            .unwrap_or(0);
-        if over(start) <= 0.0 {
+        let Some(cap) = self.beyond(plane, face, guard, around, marks) else {
+            return false;
+        };
+        if !self.is_one_patch(&cap, around, marks) {
             return false;
         }
-        // What lies beyond the plane joined to where it was struck.
-        marks.next(self.points.len());
-        let mut cap = vec![start];
-        marks.set_beyond(start);
-        let mut next = 0;
-        while next < cap.len() {
-            let i = cap[next];
-            next += 1;
-            let p = self.points[i as usize];
-            let deep = over(i) > guard.deepest;
-            let far = p.distance_to(plane.at) > guard.furthest;
-            let overhung = self.normals[i as usize].dot(plane.facing) < CUT_STEEPEST;
-            let laid = p - plane.facing * over(i);
-            if deep
-                || far
-                || overhung
-                || !guard.allows(p, laid)
-                || cap.len() > self.points.len() / 4
-            {
-                return false;
-            }
-            for &j in around.of(i) {
-                if !marks.beyond(j) && over(j) > 0.0 {
-                    marks.set_beyond(j);
-                    cap.push(j);
-                }
-            }
-        }
-        // One patch without a hole (points - edges + faces = 1), or a hollow is left a dish.
-        let mut touched: Vec<u32> = cap
-            .iter()
-            .flat_map(|&i| around.faces_of(i))
-            .copied()
-            .collect();
-        touched.sort_unstable();
-        touched.dedup();
-        let mut faces = 0i64;
-        let mut sides = Vec::new();
-        for &f in &touched {
-            let [a, b, c] = self.faces[f as usize];
-            let [ia, ib, ic] = [a, b, c].map(|i| marks.beyond(i));
-            faces += i64::from(ia && ib && ic);
-            for (p, q, inside) in [(a, b, ia && ib), (b, c, ib && ic), (c, a, ic && ia)] {
-                if inside {
-                    sides.push(edge(p, q));
-                }
-            }
-        }
-        sides.sort_unstable();
-        sides.dedup();
-        if cap.len() as i64 - sides.len() as i64 + faces != 1 {
-            return false;
-        }
-        // Crossings near a corner snap to it, the rest split: no sliver left along the ridge.
-        let mut snapped = Vec::new();
-        for &a in &cap {
-            for &b in around.of(a) {
-                let (oa, ob) = (over(a), over(b));
-                if marks.beyond(b) || ob >= 0.0 || marks.snapped(b) {
-                    continue;
-                }
-                let t = oa / (oa - ob);
-                let p = self.points[b as usize];
-                if t > 1.0 - CROSS_SNAP && guard.allows(p, p - plane.facing * ob) {
-                    marks.set_snapped(b);
-                    snapped.push(b);
-                }
-            }
-        }
-        let mut crossings: Vec<(u32, u32, f64)> = Vec::new();
-        for &a in &cap {
-            for &b in around.of(a) {
-                let (oa, ob) = (over(a), over(b));
-                if marks.beyond(b) || ob >= 0.0 || marks.snapped(b) {
-                    continue;
-                }
-                let t = oa / (oa - ob);
-                if t >= CROSS_SNAP {
-                    crossings.push((a, b, t));
-                }
-            }
-        }
-        crossings.sort_by_key(|x| edge(x.0, x.1));
-        crossings.dedup_by(|x, y| edge(x.0, x.1) == edge(y.0, y.1));
+        let (snapped, crossings) = self.crossed(plane, &cap, guard, around, marks);
         if self.faces.len() + 2 * crossings.len() > guard.budget {
             return false;
         }
 
+        let over = |i: u32| plane.over(self.points[i as usize]);
         let laid: Vec<(u32, f64)> = cap.iter().chain(&snapped).map(|&i| (i, over(i))).collect();
         let mut middles: HashMap<(u32, u32), u32> = HashMap::new();
         for &(a, b, t) in &crossings {
@@ -541,6 +465,122 @@ impl Welded {
         }
 
         true
+    }
+
+    /// The points beyond the plane joined to the face it struck; none where one may not be laid.
+    fn beyond(
+        &self,
+        plane: &Plane,
+        face: usize,
+        guard: &Guard,
+        around: &Around,
+        marks: &mut Marks,
+    ) -> Option<Vec<u32>> {
+        let over = |i: u32| plane.over(self.points[i as usize]);
+        let start = self.faces[face]
+            .into_iter()
+            .max_by(|&x, &y| over(x).total_cmp(&over(y)))
+            .unwrap_or(0);
+        if over(start) <= 0.0 {
+            return None;
+        }
+        marks.next(self.points.len());
+        let mut cap = vec![start];
+        marks.set_beyond(start);
+        let mut next = 0;
+        while next < cap.len() {
+            let i = cap[next];
+            next += 1;
+            let p = self.points[i as usize];
+            let deep = over(i) > guard.deepest;
+            let far = p.distance_to(plane.at) > guard.furthest;
+            let overhung = self.normals[i as usize].dot(plane.facing) < CUT_STEEPEST;
+            let laid = p - plane.facing * over(i);
+            if deep
+                || far
+                || overhung
+                || !guard.allows(p, laid)
+                || cap.len() > self.points.len() / 4
+            {
+                return None;
+            }
+            for &j in around.of(i) {
+                if !marks.beyond(j) && over(j) > 0.0 {
+                    marks.set_beyond(j);
+                    cap.push(j);
+                }
+            }
+        }
+        Some(cap)
+    }
+
+    /// Without a hole (points - edges + faces = 1), or a hollow is left a dish.
+    fn is_one_patch(&self, cap: &[u32], around: &Around, marks: &Marks) -> bool {
+        let mut touched: Vec<u32> = cap
+            .iter()
+            .flat_map(|&i| around.faces_of(i))
+            .copied()
+            .collect();
+        touched.sort_unstable();
+        touched.dedup();
+        let mut faces = 0i64;
+        let mut sides = Vec::new();
+        for &f in &touched {
+            let [a, b, c] = self.faces[f as usize];
+            let [ia, ib, ic] = [a, b, c].map(|i| marks.beyond(i));
+            faces += i64::from(ia && ib && ic);
+            for (p, q, inside) in [(a, b, ia && ib), (b, c, ib && ic), (c, a, ic && ia)] {
+                if inside {
+                    sides.push(edge(p, q));
+                }
+            }
+        }
+        sides.sort_unstable();
+        sides.dedup();
+        cap.len() as i64 - sides.len() as i64 + faces == 1
+    }
+
+    /// Crossings near a corner snap to it, the rest split: no sliver left along the ridge.
+    fn crossed(
+        &self,
+        plane: &Plane,
+        cap: &[u32],
+        guard: &Guard,
+        around: &Around,
+        marks: &mut Marks,
+    ) -> (Vec<u32>, Vec<(u32, u32, f64)>) {
+        let over = |i: u32| plane.over(self.points[i as usize]);
+        let mut snapped = Vec::new();
+        for &a in cap {
+            for &b in around.of(a) {
+                let (oa, ob) = (over(a), over(b));
+                if marks.beyond(b) || ob >= 0.0 || marks.snapped(b) {
+                    continue;
+                }
+                let t = oa / (oa - ob);
+                let p = self.points[b as usize];
+                if t > 1.0 - CROSS_SNAP && guard.allows(p, p - plane.facing * ob) {
+                    marks.set_snapped(b);
+                    snapped.push(b);
+                }
+            }
+        }
+        let mut crossings: Vec<(u32, u32, f64)> = Vec::new();
+        for &a in cap {
+            for &b in around.of(a) {
+                let (oa, ob) = (over(a), over(b));
+                if marks.beyond(b) || ob >= 0.0 || marks.snapped(b) {
+                    continue;
+                }
+                let t = oa / (oa - ob);
+                if t >= CROSS_SNAP {
+                    crossings.push((a, b, t));
+                }
+            }
+        }
+        crossings.sort_by_key(|x| edge(x.0, x.1));
+        crossings.dedup_by(|x, y| edge(x.0, x.1) == edge(y.0, y.1));
+        (snapped, crossings)
     }
 
     /// Each face seen, with the sum of the areas of those up to it.

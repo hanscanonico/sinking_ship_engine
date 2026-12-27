@@ -1,7 +1,7 @@
 //! Clustered lights (ADR 0002); cube shadows cached in the light's frame, kept as she moves.
 
 use crate::bind;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3, Vec4};
@@ -240,6 +240,20 @@ struct SlotState {
     last_used: u64,
 }
 
+impl SlotState {
+    fn of(light: &LocalLight, drawn: bool, last_used: u64) -> Self {
+        let shadow = light.shadow.expect("shadowed");
+        SlotState {
+            id: light.id,
+            version: shadow.version,
+            frame: shadow.frame,
+            range: light.range,
+            drawn,
+            last_used,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct FaceJob {
     pub slot: usize,
@@ -248,6 +262,133 @@ pub(crate) struct FaceJob {
     pub light_pos: Vec3,
     pub range: f32,
     pub people: bool,
+}
+
+/// Which light holds each slot of the atlas, kept from frame to frame.
+pub(crate) struct ShadowSlots {
+    pub tiles: Tiles,
+    held: Vec<Option<SlotState>>,
+    frame_no: u64,
+}
+
+impl ShadowSlots {
+    fn new() -> Self {
+        Self {
+            tiles: Tiles::PLAIN,
+            held: vec![None; SHADOW_SLOTS],
+            frame_no: 0,
+        }
+    }
+
+    fn by_id(&self) -> HashMap<u64, usize> {
+        let held = self.held.iter().enumerate();
+        held.filter_map(|(s, st)| st.map(|st| (st.id, s))).collect()
+    }
+
+    fn drawn(&self, slot: usize) -> bool {
+        self.held[slot].is_some_and(|st| st.drawn)
+    }
+
+    /// Each light's slot where its caster holds one, none given. `casting`: (light, its caster).
+    fn kept(&self, lights: &[LocalLight], casting: &[(usize, usize)]) -> HashMap<usize, usize> {
+        let by_id = self.by_id();
+        let slot = |&(i, caster): &(usize, usize)| Some((i, *by_id.get(&lights[caster].id)?));
+        casting.iter().filter_map(slot).collect()
+    }
+
+    /// A slot for each of `wanted`, (light, its caster), nearest first: its own, or one given.
+    fn allot(&mut self, lights: &[LocalLight], wanted: &[(usize, usize)]) -> HashMap<usize, usize> {
+        let casters: Vec<(usize, usize)> =
+            (wanted.iter().copied().filter(|(i, caster)| i == caster)).collect();
+        let mut slot_of = self.kept(lights, &casters);
+        let in_use: HashSet<usize> = slot_of.values().copied().collect();
+        // Free slots first, then the ones unused longest.
+        let mut spare: Vec<usize> = (0..self.tiles.slots())
+            .filter(|s| !in_use.contains(s))
+            .collect();
+        spare.sort_by_key(|&s| (self.held[s].map(|st| st.last_used), s));
+        let needs = casters.iter().map(|&(i, _)| i);
+        let needs: Vec<usize> = needs.filter(|i| !slot_of.contains_key(i)).collect();
+        for (i, s) in needs.into_iter().zip(spare) {
+            self.held[s] = Some(SlotState::of(&lights[i], false, self.frame_no));
+            slot_of.insert(i, s);
+        }
+        for &(i, caster) in wanted {
+            if let Some(&s) = slot_of.get(&caster) {
+                slot_of.insert(i, s);
+            }
+        }
+        slot_of
+    }
+
+    /// The faces of the slots to draw again, nearest first: `most` lights' at most.
+    fn redraw(
+        &mut self,
+        lights: &[LocalLight],
+        wanted: &[(usize, usize)],
+        slot_of: &HashMap<usize, usize>,
+        most: usize,
+    ) -> Vec<FaceJob> {
+        let mut faces = Vec::new();
+        for &(i, _) in wanted.iter().filter(|(i, caster)| i == caster) {
+            let Some(&slot) = slot_of.get(&i) else {
+                continue;
+            };
+            let l = &lights[i];
+            let sh = l.shadow.expect("shadowed");
+            let st = self.held[slot].as_mut().expect("slot");
+            st.last_used = self.frame_no;
+            let stale = !st.drawn
+                || st.version != sh.version
+                || st.frame != sh.frame
+                || st.range != l.range;
+            if !stale || faces.len() == most * 6 {
+                continue;
+            }
+            *st = SlotState::of(l, true, self.frame_no);
+            faces.extend((0..6).map(|face| FaceJob {
+                slot,
+                face,
+                view_proj: face_matrix(self.tiles, l.position, sh.frame, face, l.range),
+                light_pos: l.position,
+                range: l.range,
+                people: sh.people,
+            }));
+        }
+        faces
+    }
+}
+
+fn light_row(l: &LocalLight, slot: Option<usize>) -> LocalLightU {
+    let held = slot.is_some() && l.shadow.is_some_and(|sh| sh.people);
+    let (kind, dir_w, inner) = match l.kind {
+        LightKind::Point => (0.0, -2.0, 1.0),
+        LightKind::Spot {
+            inner_cos,
+            outer_cos,
+        } => (1.0, outer_cos, inner_cos),
+    };
+    LocalLightU {
+        pos_range: l.position.extend(l.range).into(),
+        color: (l.color * l.intensity).extend(kind).into(),
+        dir: l.direction.normalize_or_zero().extend(dir_w).into(),
+        params: [
+            inner,
+            l.radius,
+            slot.map(|s| s as f32).unwrap_or(-1.0),
+            (l.layers | if held { HOLDS_PEOPLE } else { 0 }) as f32,
+        ],
+    }
+}
+
+fn slot_row(l: &LocalLight, tiles: Tiles) -> ShadowSlotU {
+    let rot = Mat4::from_quat(l.shadow.expect("shadowed").frame.inverse());
+    let (r0, r1, r2) = (rot.row(0), rot.row(1), rot.row(2));
+    ShadowSlotU {
+        rot0: [r0.x, r0.y, r0.z, SHADOW_NEAR],
+        rot1: [r1.x, r1.y, r1.z, l.range.max(SHADOW_NEAR * 2.0)],
+        rot2: [r2.x, r2.y, r2.z, tiles.tan()],
+    }
 }
 
 pub(crate) struct LightFrame {
@@ -271,11 +412,9 @@ pub(crate) struct LightsGpu {
     pub face_uniforms: wgpu::Buffer,
     pub face_group: wgpu::BindGroup,
     pub face_layout: wgpu::BindGroupLayout,
-    pub tiles: Tiles,
-    slots: Vec<Option<SlotState>>,
+    pub shadows: ShadowSlots,
     pub lights: Vec<LocalLight>,
     pub bodies: Vec<BodyShape>,
-    frame_no: u64,
     /// Faces drawn into the atlas at most per frame (six per light).
     pub face_budget: usize,
     /// How many lights at most keep shadows (nearest the eye first).
@@ -304,14 +443,14 @@ pub struct LightEye<'a> {
 impl LightsGpu {
     /// Every kept shadow, and whose turn it is.
     pub fn forget(&mut self) {
-        self.slots.fill(None);
-        self.frame_no = 0;
+        self.shadows.held.fill(None);
+        self.shadows.frame_no = 0;
     }
 
     pub fn share_out(&mut self, tiles: Tiles) {
-        if self.tiles != tiles {
-            self.tiles = tiles;
-            self.slots.fill(None);
+        if self.shadows.tiles != tiles {
+            self.shadows.tiles = tiles;
+            self.shadows.held.fill(None);
         }
     }
 
@@ -426,11 +565,9 @@ impl LightsGpu {
             face_uniforms,
             face_group,
             face_layout,
-            tiles: Tiles::PLAIN,
-            slots: vec![None; SHADOW_SLOTS],
+            shadows: ShadowSlots::new(),
             lights: Vec::new(),
             bodies: Vec::new(),
-            frame_no: 0,
             face_budget: 36,
             max_shadowed: SHADOW_SLOTS,
             shadow_distance: 14.0,
@@ -456,135 +593,29 @@ impl LightsGpu {
 
     /// Chooses this frame's lights and shadow slots, uploads them, and says which faces to draw.
     pub fn prepare(&mut self, queue: &wgpu::Queue, eye: LightEye) -> LightFrame {
-        let LightEye {
-            position: cam_pos,
-            view,
-            view_proj,
-            fov_y,
-            aspect,
-            size: (width, height),
-            origin,
-            allots,
-        } = eye;
-        self.frame_no += 1;
-        let frustum = Frustum::new(view_proj, true);
-        let mut visible: Vec<(f32, usize)> = self
-            .lights
-            .iter()
-            .enumerate()
-            .filter(|(_, l)| l.intensity > 0.0 && frustum.sees(l.position.extend(l.range)))
-            .map(|(i, l)| ((l.position - cam_pos).length_squared(), i))
-            .collect();
-        visible.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        let dropped = visible.len().saturating_sub(MAX_LIGHTS) as u32;
-        visible.truncate(MAX_LIGHTS);
-
-        // Shadow slots: the nearest shadowed lights within reach keep or get one.
-        let reach2 = self.shadow_distance * self.shadow_distance;
+        self.shadows.frame_no += 1;
+        let (visible, dropped) = self.visible(&eye);
         let casting = |most: usize, reach2: f32| {
             let near = (visible.iter()).filter(|(d2, _)| *d2 <= reach2);
             shadow_casters(&self.lights, near.map(|(_, i)| *i), most)
         };
-        let wanted = match allots {
-            true => casting(self.max_shadowed.min(self.tiles.slots()), reach2),
-            false => Vec::new(),
+        let (slot_of, faces) = if eye.allots {
+            let most = self.max_shadowed.min(self.shadows.tiles.slots());
+            let wanted = casting(most, self.shadow_distance * self.shadow_distance);
+            let slot_of = self.shadows.allot(&self.lights, &wanted);
+            let budget = self.face_budget.min(MAX_FACES_PER_FRAME) / 6;
+            let faces = (self.shadows).redraw(&self.lights, &wanted, &slot_of, budget);
+            (slot_of, faces)
+        } else {
+            let casting = casting(usize::MAX, f32::INFINITY);
+            (self.shadows.kept(&self.lights, &casting), Vec::new())
         };
-        let by_id: HashMap<u64, usize> = self
-            .slots
-            .iter()
-            .enumerate()
-            .filter_map(|(s, st)| st.map(|st| (st.id, s)))
-            .collect();
-        let mut slot_of: HashMap<usize, usize> = HashMap::new();
-        let mut needs_slot = Vec::new();
-        for &(i, _) in wanted.iter().filter(|(i, caster)| i == caster) {
-            match by_id.get(&self.lights[i].id) {
-                Some(&s) => {
-                    slot_of.insert(i, s);
-                }
-                None => needs_slot.push(i),
-            }
-        }
-        if !allots {
-            for (i, caster) in casting(usize::MAX, f32::INFINITY) {
-                if let Some(&s) = by_id.get(&self.lights[caster].id) {
-                    slot_of.insert(i, s);
-                }
-            }
-        }
-        let in_use: std::collections::HashSet<usize> = slot_of.values().copied().collect();
-        // Free slots first, then the ones unused longest.
-        let mut spare: Vec<usize> = (0..self.tiles.slots())
-            .filter(|s| !in_use.contains(s))
-            .collect();
-        spare.sort_by_key(|&s| {
-            (
-                self.slots[s].is_some(),
-                self.slots[s].map(|st| st.last_used).unwrap_or(0),
-                s,
-            )
-        });
-        for (i, s) in needs_slot.into_iter().zip(spare) {
-            let l = &self.lights[i];
-            let sh = l.shadow.expect("shadowed");
-            self.slots[s] = Some(SlotState {
-                id: l.id,
-                version: sh.version,
-                frame: sh.frame,
-                range: l.range,
-                drawn: false,
-                last_used: self.frame_no,
-            });
-            slot_of.insert(i, s);
-        }
-        // Which slots must be (re)drawn, nearest first, within the face budget.
-        let mut faces = Vec::new();
-        let budget = self.face_budget.min(MAX_FACES_PER_FRAME) / 6;
-        let mut drawn_now = 0;
-        for &(i, caster) in &wanted {
-            let Some(&s) = slot_of.get(&caster) else {
-                continue;
-            };
-            if i != caster {
-                slot_of.insert(i, s);
-                continue;
-            }
-            let l = self.lights[i];
-            let sh = l.shadow.expect("shadowed");
-            let st = self.slots[s].as_mut().expect("slot");
-            st.last_used = self.frame_no;
-            let stale = !st.drawn
-                || st.version != sh.version
-                || st.frame != sh.frame
-                || st.range != l.range;
-            if stale && drawn_now < budget {
-                drawn_now += 1;
-                *st = SlotState {
-                    id: l.id,
-                    version: sh.version,
-                    frame: sh.frame,
-                    range: l.range,
-                    drawn: true,
-                    last_used: self.frame_no,
-                };
-                for face in 0..6 {
-                    faces.push(FaceJob {
-                        slot: s,
-                        face,
-                        view_proj: face_matrix(self.tiles, l.position, sh.frame, face, l.range),
-                        light_pos: l.position,
-                        range: l.range,
-                        people: sh.people,
-                    });
-                }
-            }
-        }
 
         // Upload the lights, their view-space spheres and the slots.
         let mut gpu = Vec::with_capacity(visible.len());
         let mut spheres = Vec::with_capacity(visible.len());
         let mut slot_data = vec![ShadowSlotU::default(); SHADOW_SLOTS];
-        let shading = bodies::rows(&self.bodies, cam_pos);
+        let shading = bodies::rows(&self.bodies, eye.position);
         let bodies_shading = shading.len() / bodies::BODY_SLOTS;
         slot_data.extend((shading.into_iter()).map(|[rot0, rot1, rot2]| ShadowSlotU {
             rot0,
@@ -594,40 +625,13 @@ impl LightsGpu {
         let mut shadowed = 0;
         for &(_, i) in &visible {
             let l = &self.lights[i];
-            let slot = slot_of
-                .get(&i)
-                .filter(|&&s| self.slots[s].map(|st| st.drawn).unwrap_or(false))
-                .copied();
+            let slot = slot_of.get(&i).copied().filter(|&s| self.shadows.drawn(s));
             if let Some(s) = slot {
                 shadowed += 1;
-                let rot = Mat4::from_quat(l.shadow.expect("shadowed").frame.inverse());
-                let (r0, r1, r2) = (rot.row(0), rot.row(1), rot.row(2));
-                slot_data[s] = ShadowSlotU {
-                    rot0: [r0.x, r0.y, r0.z, SHADOW_NEAR],
-                    rot1: [r1.x, r1.y, r1.z, l.range.max(SHADOW_NEAR * 2.0)],
-                    rot2: [r2.x, r2.y, r2.z, self.tiles.tan()],
-                };
+                slot_data[s] = slot_row(l, self.shadows.tiles);
             }
-            let held = slot.is_some() && l.shadow.is_some_and(|sh| sh.people);
-            let (kind, dir_w, inner) = match l.kind {
-                LightKind::Point => (0.0, -2.0, 1.0),
-                LightKind::Spot {
-                    inner_cos,
-                    outer_cos,
-                } => (1.0, outer_cos, inner_cos),
-            };
-            gpu.push(LocalLightU {
-                pos_range: l.position.extend(l.range).into(),
-                color: (l.color * l.intensity).extend(kind).into(),
-                dir: l.direction.normalize_or_zero().extend(dir_w).into(),
-                params: [
-                    inner,
-                    l.radius,
-                    slot.map(|s| s as f32).unwrap_or(-1.0),
-                    (l.layers | if held { HOLDS_PEOPLE } else { 0 }) as f32,
-                ],
-            });
-            spheres.push(view.transform_point3(l.position).extend(l.range));
+            gpu.push(light_row(l, slot));
+            spheres.push(eye.view.transform_point3(l.position).extend(l.range));
         }
         if !gpu.is_empty() {
             queue.write_buffer(&self.lights_buf, 0, bytemuck::cast_slice(&gpu));
@@ -638,46 +642,7 @@ impl LightsGpu {
             );
         }
         queue.write_buffer(&self.slots_buf, 0, bytemuck::cast_slice(&slot_data));
-        let ty = (fov_y * 0.5).tan();
-        queue.write_buffer(
-            &self.cluster_params,
-            0,
-            bytemuck::bytes_of(&ClusterParamsU {
-                grid: [CLUSTERS.0, CLUSTERS.1, CLUSTERS.2, gpu.len() as u32],
-                depth: [
-                    CLUSTER_NEAR,
-                    CLUSTER_FAR,
-                    (CLUSTER_FAR / CLUSTER_NEAR).ln(),
-                    MAX_PER_CLUSTER as f32,
-                ],
-                proj: [ty * aspect, ty, 0.0, 0.0],
-            }),
-        );
-        queue.write_buffer(
-            &self.grid_buf,
-            0,
-            bytemuck::bytes_of(&LightGridU {
-                grid: [CLUSTERS.0, CLUSTERS.1, CLUSTERS.2, MAX_PER_CLUSTER],
-                depth: [
-                    CLUSTER_NEAR,
-                    CLUSTER_FAR,
-                    CLUSTERS.2 as f32 / (CLUSTER_FAR / CLUSTER_NEAR).ln(),
-                    self.tiles.per_row() as f32,
-                ],
-                tile: [
-                    (width as f32 / CLUSTERS.0 as f32).ceil(),
-                    (height as f32 / CLUSTERS.1 as f32).ceil(),
-                    1.0 / ATLAS_SIZE as f32,
-                    self.tiles.softest,
-                ],
-                origin: [
-                    origin.0,
-                    origin.1,
-                    bodies_shading as f32,
-                    SHADOW_SLOTS as f32,
-                ],
-            }),
-        );
+        self.write_grid(queue, &eye, gpu.len(), bodies_shading);
         // Every face's matrix at its stride, in one write.
         if !faces.is_empty() {
             let stride = FACE_UNIFORM_STRIDE as usize;
@@ -694,6 +659,66 @@ impl LightsGpu {
             shadowed,
             dropped,
         }
+    }
+
+    /// (its distance squared, its index) of each light seen, nearest first, and how many are left out.
+    fn visible(&self, eye: &LightEye) -> (Vec<(f32, usize)>, u32) {
+        let frustum = Frustum::new(eye.view_proj, true);
+        let mut visible: Vec<(f32, usize)> = self
+            .lights
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| l.intensity > 0.0 && frustum.sees(l.position.extend(l.range)))
+            .map(|(i, l)| ((l.position - eye.position).length_squared(), i))
+            .collect();
+        visible.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let dropped = visible.len().saturating_sub(MAX_LIGHTS) as u32;
+        visible.truncate(MAX_LIGHTS);
+        (visible, dropped)
+    }
+
+    fn write_grid(&self, queue: &wgpu::Queue, eye: &LightEye, lights: usize, bodies: usize) {
+        let ty = (eye.fov_y * 0.5).tan();
+        queue.write_buffer(
+            &self.cluster_params,
+            0,
+            bytemuck::bytes_of(&ClusterParamsU {
+                grid: [CLUSTERS.0, CLUSTERS.1, CLUSTERS.2, lights as u32],
+                depth: [
+                    CLUSTER_NEAR,
+                    CLUSTER_FAR,
+                    (CLUSTER_FAR / CLUSTER_NEAR).ln(),
+                    MAX_PER_CLUSTER as f32,
+                ],
+                proj: [ty * eye.aspect, ty, 0.0, 0.0],
+            }),
+        );
+        let (width, height) = eye.size;
+        queue.write_buffer(
+            &self.grid_buf,
+            0,
+            bytemuck::bytes_of(&LightGridU {
+                grid: [CLUSTERS.0, CLUSTERS.1, CLUSTERS.2, MAX_PER_CLUSTER],
+                depth: [
+                    CLUSTER_NEAR,
+                    CLUSTER_FAR,
+                    CLUSTERS.2 as f32 / (CLUSTER_FAR / CLUSTER_NEAR).ln(),
+                    self.shadows.tiles.per_row() as f32,
+                ],
+                tile: [
+                    (width as f32 / CLUSTERS.0 as f32).ceil(),
+                    (height as f32 / CLUSTERS.1 as f32).ceil(),
+                    1.0 / ATLAS_SIZE as f32,
+                    self.shadows.tiles.softest,
+                ],
+                origin: [
+                    eye.origin.0,
+                    eye.origin.1,
+                    bodies as f32,
+                    SHADOW_SLOTS as f32,
+                ],
+            }),
+        );
     }
 
     pub fn build_clusters(&self, enc: &mut wgpu::CommandEncoder, timer: &crate::timing::GpuTimer) {
@@ -774,9 +799,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn two_lights_of_one_lamp_share_its_shadow() {
-        let light = |id, x: f32, shadowed: bool| LocalLight {
+    fn light(id: u64, x: f32, shadowed: bool) -> LocalLight {
+        LocalLight {
             id,
             kind: LightKind::Point,
             position: Vec3::X * x,
@@ -792,7 +816,71 @@ mod tests {
             }),
             layers: 1,
             bounces: true,
-        };
+        }
+    }
+
+    /// A frame of the frame's own eye over `lights`: their slots, and the slots drawn.
+    fn frame(
+        slots: &mut ShadowSlots,
+        lights: &[LocalLight],
+        budget: usize,
+    ) -> (Vec<usize>, Vec<usize>) {
+        slots.frame_no += 1;
+        let wanted = shadow_casters(lights, 0..lights.len(), slots.tiles.slots());
+        let slot_of = slots.allot(lights, &wanted);
+        let faces = slots.redraw(lights, &wanted, &slot_of, budget);
+        assert!(faces.chunks(6).all(|six| six.len() == 6));
+        let held = (0..lights.len()).filter_map(|i| slot_of.get(&i).copied());
+        let drawn = faces.iter().step_by(6).map(|f| f.slot);
+        (held.collect(), drawn.collect())
+    }
+
+    #[test]
+    fn a_shadow_is_kept_until_what_is_around_its_light_changes() {
+        let mut slots = ShadowSlots::new();
+        let mut lights = vec![light(7, 1.0, true), light(8, 2.0, true)];
+        assert_eq!(frame(&mut slots, &lights, 6), (vec![0, 1], vec![0, 1]));
+        lights.reverse();
+        assert_eq!(frame(&mut slots, &lights, 6), (vec![1, 0], vec![]));
+        lights[0].shadow.as_mut().unwrap().version = 2;
+        assert_eq!(frame(&mut slots, &lights, 6), (vec![1, 0], vec![1]));
+    }
+
+    #[test]
+    fn past_the_budget_the_nearest_are_drawn_first_and_the_rest_next() {
+        let mut slots = ShadowSlots::new();
+        let lights = [1, 2, 3].map(|id| light(id, id as f32, true));
+        assert_eq!(frame(&mut slots, &lights, 2), (vec![0, 1, 2], vec![0, 1]));
+        assert!(!slots.drawn(2), "no shadow is read before it is drawn");
+        assert_eq!(frame(&mut slots, &lights, 2), (vec![0, 1, 2], vec![2]));
+    }
+
+    #[test]
+    fn with_every_slot_held_the_one_unused_longest_is_given() {
+        let mut slots = ShadowSlots::new();
+        slots.tiles = Tiles::of(1024);
+        let [a, b, c] = [1, 2, 3].map(|id| light(id, id as f32, true));
+        frame(&mut slots, &[a, b], 6);
+        frame(&mut slots, &[b], 6);
+        assert_eq!(frame(&mut slots, &[c, b], 6), (vec![0, 1], vec![0]));
+    }
+
+    #[test]
+    fn a_mirrors_eye_reads_the_shadows_there_are() {
+        let mut slots = ShadowSlots::new();
+        frame(&mut slots, &[light(1, 1.0, true)], 6);
+        let lights = [
+            light(9, 9.0, true),
+            light(1, 1.0, true),
+            light(2, 1.0, true),
+        ];
+        let casting = shadow_casters(&lights, 0..lights.len(), usize::MAX);
+        let kept = slots.kept(&lights, &casting);
+        assert_eq!(kept, HashMap::from([(1, 0), (2, 0)]));
+    }
+
+    #[test]
+    fn two_lights_of_one_lamp_share_its_shadow() {
         let lights = [
             light(0, 1.0, true),
             light(1, 1.0, true),
