@@ -229,6 +229,25 @@ fn args_read() -> args::Args {
     args
 }
 
+fn settings_argued(args: &args::Args) -> std::path::PathBuf {
+    use shell::game_settings::GameSettings;
+    if let Some(folder) = &args.settings {
+        return folder.clone();
+    }
+    if !args.playtest() {
+        return flow::settings_folder();
+    }
+    // Fresh at each playtest, in English: scripts press the UI's English words.
+    let folder = std::path::PathBuf::from("playtest-out/settings");
+    let _ = std::fs::remove_dir_all(&folder);
+    let mut fresh = GameSettings {
+        language: "en".into(),
+        ..Default::default()
+    };
+    let _ = fresh.save(&GameSettings::path_in(&folder));
+    folder
+}
+
 #[cfg(feature = "dev")]
 fn playtest_argued(args: &args::Args, clock: &Arc<dyn clock::Clock>) -> Option<playtest::Playtest> {
     args.playtest().then(|| {
@@ -310,7 +329,6 @@ pub fn run() {
     let beside = beside_argued(&args);
     #[cfg(not(feature = "dev"))]
     let beside: Option<String> = None;
-    let sun = args.sun.unwrap_or(applied::PLAIN_SUN);
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     // Half the threads at the frame's priority: more held frames back, lower slowed ticks (ADR 0044).
     let bots = (threads / 2).max(1);
@@ -325,21 +343,7 @@ pub fn run() {
         play_now: args.play || (driven && !args.menu && !args.intro && args.online.is_none()),
         scripted: args.frames.is_some() || args.grab.is_some() || driven,
         silent: beside.is_some(),
-        settings_folder: args.settings.clone().unwrap_or_else(|| {
-            if driven {
-                // Fresh at each playtest, in English: scripts press the UI's English words.
-                let folder = std::path::PathBuf::from("playtest-out/settings");
-                let _ = std::fs::remove_dir_all(&folder);
-                let mut fresh = shell::game_settings::GameSettings {
-                    language: "en".into(),
-                    ..Default::default()
-                };
-                let _ = fresh.save(&shell::game_settings::GameSettings::path_in(&folder));
-                folder
-            } else {
-                flow::settings_folder()
-            }
-        }),
+        settings_folder: settings_argued(&args),
         first: Vec::new(),
         studio: args.studio.clone(),
         speed: args.speed.unwrap_or(1.0),
@@ -364,54 +368,25 @@ pub fn run() {
     if flow.is_some() {
         her.prepare_ahead(&config, &pool, dev::renderer_config().lod_making());
     }
+    let dev = dev::Dev {
+        #[cfg(feature = "dev")]
+        playtest,
+        #[cfg(feature = "dev")]
+        grab: args.grab.clone(),
+        #[cfg(feature = "dev")]
+        recorder: args.record.as_deref().map(record::Recorder::new),
+        draft: args.draft,
+        #[cfg(feature = "dev")]
+        frames,
+        #[cfg(feature = "dev")]
+        view: args.view.unwrap_or_default(),
+        ..Default::default()
+    };
     let play = Play {
-        camera: dressing::outside_camera(&config.ship),
-        config,
-        pool,
-        light: applied::plain_day(sun),
-        her,
-        view: match_view::MatchView::new(),
-        drawn: Vec::new(),
-        grains: Vec::new(),
-        lit_shown: true,
-        mains: 1.0,
-        failing: Vec::new(),
         time_argued: args.time,
-        overlay: None,
-        audio: None,
-        ahead: None,
-        sun,
-        sky: applied::Sun::new(
-            args.time.unwrap_or(drawing::dusk::TimeOfDay::Afternoon),
-            args.sun,
-        ),
-        counted: play::Counted::default(),
         flow,
-        start,
-        dev: dev::Dev {
-            #[cfg(feature = "dev")]
-            playtest,
-            #[cfg(feature = "dev")]
-            grab: args.grab.clone(),
-            #[cfg(feature = "dev")]
-            recorder: args.record.as_deref().map(record::Recorder::new),
-            draft: args.draft,
-            #[cfg(feature = "dev")]
-            frames,
-            #[cfg(feature = "dev")]
-            view: args.view.unwrap_or_default(),
-            ..Default::default()
-        },
-        grab_asked: false,
-        photo: photo::Photo::default(),
-        report: bug_report::BugReport::default(),
-        session: None,
-        room_time: None,
-        bot_profiles: std::collections::HashMap::new(),
-        wet_eye: Default::default(),
-        feeling: Default::default(),
-        opening: None,
-        intro: None,
+        dev,
+        ..Play::new(config, pool, her, start, (args.time, args.sun))
     };
     #[cfg(feature = "dev")]
     if let Some(shots) = &shots {
@@ -423,7 +398,7 @@ pub fn run() {
         let fullscreen = !windowed && !play.start.scripted;
         (fullscreen, Some(splash::splash(flow.lang())))
     });
-    let steps = Some(Arc::clone(&play.view.steps));
+    let steps = Arc::clone(&play.view.steps);
     let made_on = Arc::clone(&play.view.made_on);
     let times = shoal_app::run(
         AppConfig {
@@ -444,11 +419,19 @@ pub fn run() {
         play,
     )
     .unwrap_or_else(|e| crash::fatal(&e.to_string()));
+    let made = made_on.load(std::sync::atomic::Ordering::Relaxed) as usize;
+    let steps = steps.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    print_times(&times, made, steps);
+    // A match left as the window closed is recorded on its own thread: waited for.
+    match_loop::finish_leaving();
+}
+
+/// `made`: the frame the match was made at, 0 for none; `steps`, each tick's ms.
+fn print_times(times: &shoal_app::FrameTimes, made: usize, mut steps: Vec<f32>) {
     let (med, p99, max) = times.summary();
     println!("frames: median {med:.2} ms, p99 {p99:.2} ms, max {max:.2} ms");
-    // From a second after the match was made: its load and first frames left out.
-    let made = made_on.load(std::sync::atomic::Ordering::Relaxed) as usize;
     if made > 0 {
+        // From a second after it was made: its load and first frames left out.
         let playing = times.since(made + 60);
         let (med, p99, max) = playing.summary();
         println!(
@@ -465,20 +448,15 @@ pub fn run() {
             );
         }
     }
-    if let Some(steps) = steps {
-        let mut steps = steps.lock().unwrap().clone();
-        steps.sort_by(f32::total_cmp);
-        if !steps.is_empty() {
-            let at = |q: f64| steps[((steps.len() - 1) as f64 * q) as usize];
-            println!(
-                "ticks: {} stepped, median {:.2} ms, p99 {:.2} ms, max {:.2} ms",
-                steps.len(),
-                at(0.5),
-                at(0.99),
-                at(1.0)
-            );
-        }
+    steps.sort_by(f32::total_cmp);
+    if !steps.is_empty() {
+        let at = |q: f64| steps[((steps.len() - 1) as f64 * q) as usize];
+        println!(
+            "ticks: {} stepped, median {:.2} ms, p99 {:.2} ms, max {:.2} ms",
+            steps.len(),
+            at(0.5),
+            at(0.99),
+            at(1.0)
+        );
     }
-    // A match left as the window closed is recorded on its own thread: waited for.
-    match_loop::finish_leaving();
 }
