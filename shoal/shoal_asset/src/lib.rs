@@ -351,11 +351,16 @@ pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
     })
 }
 
-/// No image read: every material's texture indices are `None` and `images` is empty.
-pub fn load_gltf_meshes(path: impl AsRef<Path>) -> Result<Model, AssetError> {
-    let path = path.as_ref();
+/// Its buffers read, and no image.
+fn opened(path: &Path) -> Result<(gltf::Document, Vec<gltf::buffer::Data>), AssetError> {
     let gltf::Gltf { document, blob } = gltf::Gltf::open(path)?;
     let buffers = gltf::import_buffers(&document, path.parent(), blob)?;
+    Ok((document, buffers))
+}
+
+/// No image read: every material's texture indices are `None` and `images` is empty.
+pub fn load_gltf_meshes(path: impl AsRef<Path>) -> Result<Model, AssetError> {
+    let (document, buffers) = opened(path.as_ref())?;
     let (parts, bounds_min, bounds_max) = read_parts(&document, &buffers)?;
     Ok(Model {
         parts,

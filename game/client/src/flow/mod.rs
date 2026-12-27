@@ -38,6 +38,7 @@ use crate::intro::Film;
 use crate::match_loop::{Control, Ending};
 use crate::match_start::{Kind, Order};
 use crate::online::SessionAsk;
+use drawing::maths::Draws;
 use online::Online;
 use outcome::Outcome;
 use settings::language_of;
@@ -264,7 +265,7 @@ pub struct Flow {
     lessons: Lessons,
     config: Option<Arc<MatchConfig>>,
     /// Xorshift.
-    seeds: u64,
+    seeds: Draws,
     /// Seconds; the results' press guard is read against it.
     now: f64,
     ship_due: Option<f64>,
@@ -345,7 +346,7 @@ impl Flow {
             last: None,
             lessons: Lessons::default(),
             config: None,
-            seeds: setup.seed | 1,
+            seeds: Draws::from_state(setup.seed | 1),
             now: 0.0,
             ship_due: None,
             fleet,

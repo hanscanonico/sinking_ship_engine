@@ -589,10 +589,7 @@ impl RoomWalls {
                 self.seen[index] = self.asked;
                 let slab = &self.filing.layout.blockers[index];
                 if plan_of(slab).intersects(near, true)
-                    && slab.shape == BlockerShape::Box
-                    && slab.top - slab.bottom <= WALL_MAX
-                    && !is_wall(slab)
-                    && slab.bottom > room.floor_height + SLIVER
+                    && is_slab_over(slab, room)
                     && slab.bottom < height
                     && slab.area.grow(INSIDE_BY).has_point(point)
                 {
@@ -620,11 +617,7 @@ impl RoomWalls {
         }
         for index in self.near(area.grow(SLAB_REACH)) {
             let slab = &self.filing.layout.blockers[index];
-            if slab.shape == BlockerShape::Box
-                && slab.top - slab.bottom <= WALL_MAX
-                && !is_wall(slab)
-                && slab.bottom > room.floor_height + SLIVER
-            {
+            if is_slab_over(slab, room) {
                 slabs.push(index);
             }
         }
@@ -715,6 +708,14 @@ impl RoomWalls {
         );
         blocker.top >= self.ceiling(room, at.x, at.y) - SLIVER
     }
+}
+
+/// Thin, lying, and clear of the room's floor.
+fn is_slab_over(slab: &ShipBlocker, room: &ShipRoom) -> bool {
+    slab.shape == BlockerShape::Box
+        && slab.top - slab.bottom <= WALL_MAX
+        && !is_wall(slab)
+        && slab.bottom > room.floor_height + SLIVER
 }
 
 pub fn is_wall(blocker: &ShipBlocker) -> bool {

@@ -1,5 +1,7 @@
 // Shared by every Shoal shader: frame globals, the sky, its clouds and the air (ADR 0035).
 
+#import sh
+
 struct Globals {
     view_proj: mat4x4<f32>,
     inv_view_proj: mat4x4<f32>,
@@ -276,17 +278,7 @@ fn cloud_sun_shadow(p: vec3<f32>) -> f32 {
 
 fn sh_irradiance(n: vec3<f32>) -> vec3<f32> {
     // Real SH bands 0..2, pre-convolved with the cosine lobe (atmosphere.wgsl, sky_sh).
-    let c = air_sh;
-    var r = c[0].rgb * 0.282095;
-    r += c[1].rgb * 0.488603 * n.y;
-    r += c[2].rgb * 0.488603 * n.z;
-    r += c[3].rgb * 0.488603 * n.x;
-    r += c[4].rgb * 1.092548 * n.x * n.y;
-    r += c[5].rgb * 1.092548 * n.y * n.z;
-    r += c[6].rgb * 0.315392 * (3.0 * n.z * n.z - 1.0);
-    r += c[7].rgb * 1.092548 * n.x * n.z;
-    r += c[8].rgb * 0.546274 * (n.x * n.x - n.y * n.y);
-    return max(r, vec3<f32>(0.0)) + g.fill.rgb * (0.7 + 0.3 * n.y);
+    return sh_sum(air_sh, n) + g.fill.rgb * (0.7 + 0.3 * n.y);
 }
 
 // Over absolute luminance, before pre-exposure: aerial perspective and fog (ADR 0035).
@@ -606,12 +598,18 @@ fn star_tint(h: f32) -> vec3<f32> {
     return c / dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
 }
 
-fn milky_way(dir: vec3<f32>) -> vec3<f32> {
+// Longitude and latitude (rad) from its plane.
+fn galactic(dir: vec3<f32>) -> vec2<f32> {
     let pole = normalize(MILKY_WAY_POLE);
     let east = normalize(cross(pole, vec3<f32>(0.0, 1.0, 0.0)));
     let north = cross(east, pole);
-    let b = asin(clamp(dot(dir, pole), -1.0, 1.0));
-    let l = atan2(dot(dir, north), dot(dir, east));
+    return vec2<f32>(atan2(dot(dir, north), dot(dir, east)), asin(clamp(dot(dir, pole), -1.0, 1.0)));
+}
+
+fn milky_way(dir: vec3<f32>) -> vec3<f32> {
+    let at = galactic(dir);
+    let l = at.x;
+    let b = at.y;
     let band = exp(-b * b / (2.0 * 0.13 * 0.13));
     let bulge = 1.0 + 2.0 * exp(-l * l / 0.5) * exp(-b * b / (2.0 * 0.22 * 0.22));
     let clouds = cloud_fbm(vec2<f32>(l * 5.0, b * 10.0) + vec2<f32>(3.1, 0.7), 4u, 0.0, vec2<f32>(0.0));
@@ -630,11 +628,9 @@ fn milky_specks(at: vec2<f32>, pixel: f32) -> f32 {
 
 // The same as a long exposure has it: a warm heart, dust drawn out, stars too faint to tell apart.
 fn milky_way_filmed(dir: vec3<f32>, pixel: f32) -> vec3<f32> {
-    let pole = normalize(MILKY_WAY_POLE);
-    let east = normalize(cross(pole, vec3<f32>(0.0, 1.0, 0.0)));
-    let north = cross(east, pole);
-    let b = asin(clamp(dot(dir, pole), -1.0, 1.0));
-    let l = atan2(dot(dir, north), dot(dir, east));
+    let at = galactic(dir);
+    let l = at.x;
+    let b = at.y;
     let still = vec2<f32>(0.0);
     let warp = cloud_fbm(vec2<f32>(l * 3.0, b * 5.0) + vec2<f32>(1.7, 9.2), 3u, 0.0, still) - 0.5;
     let frays = cloud_fbm(vec2<f32>(l * 9.0, b * 15.0) + vec2<f32>(7.3, 2.9), 4u, pixel * 15.0, still) - 0.5;

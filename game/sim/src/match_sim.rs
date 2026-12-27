@@ -1061,6 +1061,13 @@ impl MatchSim {
         }
     }
 
+    fn stagger(player: &mut PlayerState, tick: i32, ticks: i32) {
+        player.stagger_ticks = ticks;
+        player.staggered_at = tick;
+        player.bracing = false;
+        Self::enter(player, PlayerAction::Idle);
+    }
+
     fn enter(player: &mut PlayerState, action: PlayerAction) {
         player.action = action;
         player.action_ticks = 0;
@@ -1373,10 +1380,7 @@ impl MatchSim {
 
                 if staggers[s] > 0 {
                     let player = &mut self.state.seats[s];
-                    player.stagger_ticks = self.stagger_ticks + staggers[s] - 1;
-                    player.staggered_at = tick;
-                    player.bracing = false;
-                    Self::enter(player, PlayerAction::Idle);
+                    Self::stagger(player, tick, self.stagger_ticks + staggers[s] - 1);
                 }
             } else {
                 planar = planar + rock[s];
@@ -1473,13 +1477,11 @@ impl MatchSim {
         let away = if braced {
             away * (1.0 - self.rules.brace_reduction)
         } else {
-            player.stagger_ticks = SimMath::max_i32(
+            let ticks = SimMath::max_i32(
                 player.stagger_ticks,
                 Ticks::from_seconds(self.rules.burst_stagger),
             );
-            player.staggered_at = tick;
-            player.bracing = false;
-            Self::enter(player, PlayerAction::Idle);
+            Self::stagger(player, tick, ticks);
             away
         };
         let rise = player.vel.y;

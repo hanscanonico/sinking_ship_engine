@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-27), amended 2026-12-27
 
-Summary: repeated code is joined where it is one rule written twice, the sim included (its goldens and the soak's digests hold it), and left where only its shape is shared; every repeat of four lines or more that holds more than arguments and data was read, joined or of a kind named here with why it stays; shorter ones are joined when met, not hunted; the sim's long functions stay as the reference has them
+Summary: repeated code is joined where it is one rule written twice, the sim included (its goldens and the soak's digests hold it), and left where only its shape is shared; every repeat of three lines or more in Rust and four in WGSL that holds more than arguments and data was read, joined or of a kind named here with why it stays; shorter ones are joined when met, not hunted; the sim's long functions stay as the reference has them
 
 ## Context
 
@@ -29,8 +29,7 @@ short rule hides in it.
   - Threads sharing out work in `bodywork` and in `net`'s room: `net`'s goes on where a thread cannot be had.
 - Kept apart by their crates: `shoal_ui` depends on neither the meshes nor the renderer, so its sRGB curve and its bind entries are its
   own; `drawing` does not know the renderer, so its `Wave` is its own.
-- Kept until timed: nine sky harmonics summed in `common.wgsl` and in `indirect.wgsl`. A shared function takes the array by value, for
-  every pixel. The loops over the lamps in `lights.wgsl` share an opening WGSL has no way to hand a body to.
+- The loops over the lamps in `lights.wgsl` share an opening WGSL has no way to hand a body to.
 - In the tools: the two command hooks read here-documents each for itself, so one broken does not take the other; `flip.py`'s kernels
   are Warp's, each compiled alone; `noise` in `pack.py` and `film_berg.py` round differently, and what they made is committed; the
   figures' two cap peaks differ in every measure.
@@ -57,3 +56,26 @@ What stays at that length is of the kinds above, and:
 - `needless_pass_by_ref_mut` in the client: `&mut` there says that a call changes something.
 - `Spring` in `arm_life` and in `figure_spring`: one keeps its frequency, the other is given it at each step.
 - Structs copied across crates that do not know each other, as `Wave`: `Sprite`, `Stir`, a corner of a mesh, a cloth's pattern.
+
+## Amendment (2026-12-27): three lines, and the shaders
+
+Three lines gave some twenty more: how what a body or a crate touches holds it (`Contact::hold`), the xorshift written four times
+(`Draws`), a stagger, a moment read as `MM:SS`. What is left at three lines is chains of calls, fields and the heads of loops, so the
+reading ends there: under it a repeat is a statement.
+
+The scans had read Rust only. In the shaders the fog had its own copy of the lamps' grid and falloff and of the sun's cascades, and the
+Milky Way's angles, the Catmull-Rom weights, the screen's dither and the harmonics' basis stood two or three times each.
+
+The nine harmonics' sum was kept apart until timed, as a shared function takes the array by value for every pixel. Timed, it costs
+nothing (`sh_sum`; Titanic at 1600x900 on an RTX 5070 Laptop, four runs each way in turn, the lit pass): 6.385 ms against 6.391 in a room under the
+probe, 3.053 ms against 3.065 from over the sea.
+
+What stays:
+
+- `noise` in `film_water/pack.py` and in `models/film_berg.py`: each picks its corners' slopes otherwise, and each has made a film's
+  asset that is committed. `flip.py`'s kernels too: joined, they could be proved the same only by simulating the film's water again.
+- `strip_heredocs` in the two hooks: each hook is one file that must run alone, and each reads a here-document as strictly as it needs.
+- The Blender scripts' heads: each is run by itself, and finds `kit` from there.
+- `Placed` fields, the snapshot's seats asked for, `text` and `json` (a line feed is written otherwise): under a line of rule each.
+- A copy may lack a condition the other has. A house's windows and ports do not keep off its ends as its doors do: joined with them,
+  the Titanic lost 32 windows, and the drawn goldens said so.

@@ -31,17 +31,23 @@ fn plate_rand(c: vec2<i32>) -> f32 {
     return f32(h >> 8u) * (1.0 / 16777216.0);
 }
 
+// At a cell's corners: its own, the next in x, in y, in both.
+fn plate_corners(i: vec2<i32>) -> vec4<f32> {
+    return vec4<f32>(
+        plate_rand(i),
+        plate_rand(i + vec2<i32>(1, 0)),
+        plate_rand(i + vec2<i32>(0, 1)),
+        plate_rand(i + vec2<i32>(1, 1)),
+    );
+}
+
 // Value noise, 0..1, lattice points a unit apart.
 fn plate_noise(p: vec2<f32>) -> f32 {
     let c = floor(p);
     let f = p - c;
     let s = f * f * (3.0 - 2.0 * f);
-    let i = vec2<i32>(c);
-    let a = plate_rand(i);
-    let b = plate_rand(i + vec2<i32>(1, 0));
-    let d = plate_rand(i + vec2<i32>(0, 1));
-    let e = plate_rand(i + vec2<i32>(1, 1));
-    return mix(mix(a, b, s.x), mix(d, e, s.x), s.y);
+    let r = plate_corners(vec2<i32>(c));
+    return mix(mix(r.x, r.y, s.x), mix(r.z, r.w, s.x), s.y);
 }
 
 // Metres; domes h = r/2 (1 - q)²: height gradient (xy), occlusion ringing each foot (z).

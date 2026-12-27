@@ -322,24 +322,22 @@ fn fire(structure: &ShipStructure, x: f64, damage: &mut HitDamage) {
     }
 }
 
+/// No draw without a chance.
+fn flips(opening: &ShipOpening, sink_stream: &mut SimRng) -> bool {
+    opening.flip_chance > 0.0 && sink_stream.randf() < opening.flip_chance
+}
+
 /// Doors that jam, then shut openings left open: one draw each with a chance, in her order.
 fn fittings(structure: &ShipStructure, sink_stream: &mut SimRng, damage: &mut HitDamage) {
     for opening in &structure.openings {
-        if opening.shuts_at_hit
-            && opening.flip_chance > 0.0
-            && sink_stream.randf() < opening.flip_chance
-        {
+        if opening.shuts_at_hit && flips(opening, sink_stream) {
             damage.jammed.push(opening.name.clone());
         }
     }
 
     for opening in &structure.openings {
         let shut = opening.starts == OpeningStart::Shut;
-        if !opening.shuts_at_hit
-            && shut
-            && opening.flip_chance > 0.0
-            && sink_stream.randf() < opening.flip_chance
-        {
+        if !opening.shuts_at_hit && shut && flips(opening, sink_stream) {
             damage.left_open.push(opening.name.clone());
         }
     }

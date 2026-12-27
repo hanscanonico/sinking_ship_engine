@@ -39,6 +39,15 @@ struct Squares {
 impl CellMap {
     pub const NONE: i32 = -1;
 
+    /// Whether they are one map, or neither is there.
+    pub fn same_or_none(a: &Option<Arc<CellMap>>, b: &Option<Arc<CellMap>>) -> bool {
+        match (a, b) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+
     /// Metres of water over a cell's floor that count as dry.
     pub const DRY: f64 = 0.01;
 

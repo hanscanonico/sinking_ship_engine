@@ -192,10 +192,14 @@ impl RoomClient {
         self.send(&bytes);
         self.left = true;
         self.joining_code.clear();
+        self.drop_share();
+        self.back_in_the_lobby();
+    }
+
+    fn drop_share(&mut self) {
         self.share = None;
         self.awaiting = None;
         self.threaded = None;
-        self.back_in_the_lobby();
     }
 
     fn back_in_the_lobby(&mut self) {
@@ -440,9 +444,7 @@ impl RoomClient {
 
         self.state = ClientState::Closed;
         self.close_reason = reason;
-        self.share = None;
-        self.awaiting = None;
-        self.threaded = None;
+        self.drop_share();
         self.events.push(ClientEvent::Closed(reason));
     }
 }

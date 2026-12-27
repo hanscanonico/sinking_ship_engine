@@ -76,7 +76,7 @@ pub(crate) fn mixed(all: impl Iterator<Item = Borne>) -> Option<Borne> {
     (!sum.is_empty()).then(|| heaviest(sum))
 }
 
-fn add(sum: &mut Vec<(u32, f32)>, joint: u32, weight: f32) {
+pub(crate) fn add(sum: &mut Vec<(u32, f32)>, joint: u32, weight: f32) {
     if weight <= 0.0 {
         return;
     }
@@ -86,7 +86,8 @@ fn add(sum: &mut Vec<(u32, f32)>, joint: u32, weight: f32) {
     }
 }
 
-fn heaviest(mut sum: Vec<(u32, f32)>) -> Borne {
+/// Of at least one: the four heaviest, made to sum to one.
+pub(crate) fn heaviest(mut sum: Vec<(u32, f32)>) -> Borne {
     sum.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     sum.truncate(4);
     let total: f32 = sum.iter().map(|(_, w)| w).sum();

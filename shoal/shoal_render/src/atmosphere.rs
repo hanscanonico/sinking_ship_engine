@@ -997,7 +997,7 @@ mod tests {
     #[test]
     fn the_air_uniform_matches_the_wgsl_layout() {
         use std::mem::offset_of;
-        let src = include_str!("shaders/common.wgsl");
+        let src = &crate::wgsl::source("common");
         let module = naga::front::wgsl::parse_str(src).expect("common.wgsl parses");
         let (_, ty) = module
             .types

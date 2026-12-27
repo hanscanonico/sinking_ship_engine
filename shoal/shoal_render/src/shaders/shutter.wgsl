@@ -1,6 +1,7 @@
 // A film's shutter (ADR 0430): what moves is smeared along its way, past its own edge too.
 
 #import taa_common
+#import dither
 
 @group(0) @binding(0) var<uniform> ft: Taa;
 @group(0) @binding(1) var first: texture_2d<f32>;
@@ -93,18 +94,13 @@ fn whole(off: f32, half_long: f32) -> f32 {
     return 1.0 - smoothstep(0.95 * long, 1.05 * long, off);
 }
 
-// Interleaved gradient noise (Jimenez 2014), the same each frame.
-fn noise(px: vec2<f32>) -> f32 {
-    return fract(52.9829189 * fract(dot(px, vec2<f32>(0.06711056, 0.00583715))));
-}
-
 @fragment
 fn smeared(i: FullOut) -> @location(0) vec4<f32> {
     let px = vec2<i32>(i.clip.xy);
     let own = textureLoad(first, px, 0).rgb;
     let tiles = vec2<i32>(textureDimensions(third)) - 1;
     // Looked up a little aside, by noise, so the tiles have no borders.
-    let aside = (vec2<f32>(noise(i.clip.xy + 7.0), noise(i.clip.yx + 31.0)) - 0.5) * 0.5;
+    let aside = (vec2<f32>(dither(i.clip.xy + 7.0), dither(i.clip.yx + 31.0)) - 0.5) * 0.5;
     let tile = clamp(vec2<i32>(i.clip.xy / ft.finish.z + aside), vec2<i32>(0), tiles);
     let streak = textureLoad(third, tile, 0).xy;
     if (length(streak) < LEAST) { return vec4<f32>(own, 1.0); }
@@ -114,7 +110,7 @@ fn smeared(i: FullOut) -> @location(0) vec4<f32> {
     let mine = select(streak, me.xy, 2.0 * my_half > LEAST);
     var weight = f32(TAPS) / (OWN * max(2.0 * my_half, 1.0));
     var sum = own * weight;
-    let off = noise(i.clip.xy);
+    let off = dither(i.clip.xy);
     let most = vec2<i32>(ft.screen.xy) - 1;
     for (var k = 0; k < TAPS; k = k + 1) {
         let along = select(streak, mine, (k & 1) == 1);

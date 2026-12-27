@@ -404,8 +404,7 @@ impl SpatialIndex {
         top: f64,
         mut item: impl FnMut(i32) -> bool,
     ) -> bool {
-        let stretches =
-            SimMath::ceil_to_int(start.distance_to(end) / (self.side * Self::STRETCH_CELLS));
+        let stretches = self.stretches_of(start, end);
         if stretches <= 1 {
             return self.any_near(
                 Rect2::new(start, Vec2::ZERO).expand(end),
@@ -416,17 +415,25 @@ impl SpatialIndex {
         }
 
         for stretch in 0..stretches {
-            let from = start.lerp(end, stretch as f64 / stretches as f64);
-            let to = start.lerp(end, (stretch + 1) as f64 / stretches as f64);
-            let box_ = Rect2::new(from, Vec2::ZERO)
-                .expand(to)
-                .grow(Self::STRETCH_SLACK);
+            let box_ = Self::round_stretch(start, end, stretch, stretches);
             if self.any_near(box_, bottom, top, &mut item) {
                 return true;
             }
         }
 
         false
+    }
+
+    fn stretches_of(&self, start: Vec2, end: Vec2) -> i32 {
+        SimMath::ceil_to_int(start.distance_to(end) / (self.side * Self::STRETCH_CELLS))
+    }
+
+    fn round_stretch(start: Vec2, end: Vec2, stretch: i32, stretches: i32) -> Rect2 {
+        let from = start.lerp(end, stretch as f64 / stretches as f64);
+        let to = start.lerp(end, (stretch + 1) as f64 / stretches as f64);
+        Rect2::new(from, Vec2::ZERO)
+            .expand(to)
+            .grow(Self::STRETCH_SLACK)
     }
 
     fn kept_if_free(&self) -> Option<MutexGuard<'_, Kept>> {
@@ -448,23 +455,15 @@ impl SpatialIndex {
     }
 
     pub fn along_shared(&self, start: Vec2, end: Vec2, bottom: f64, top: f64) -> Arc<Vec<i32>> {
-        let stretches =
-            SimMath::ceil_to_int(start.distance_to(end) / (self.side * Self::STRETCH_CELLS));
+        let stretches = self.stretches_of(start, end);
         if stretches <= 1 {
             return self.near_shared(Rect2::new(start, Vec2::ZERO).expand(end), bottom, top);
         }
 
         let mut found = Vec::new();
         for stretch in 0..stretches {
-            let from = start.lerp(end, stretch as f64 / stretches as f64);
-            let to = start.lerp(end, (stretch + 1) as f64 / stretches as f64);
-            let near = self.near_shared(
-                Rect2::new(from, Vec2::ZERO)
-                    .expand(to)
-                    .grow(Self::STRETCH_SLACK),
-                bottom,
-                top,
-            );
+            let box_ = Self::round_stretch(start, end, stretch, stretches);
+            let near = self.near_shared(box_, bottom, top);
             found.extend_from_slice(&near);
         }
 

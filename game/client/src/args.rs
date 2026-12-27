@@ -359,13 +359,8 @@ fn read<T: std::str::FromStr>(name: &str, value: &str, what: &str) -> Result<T, 
 
 /// `MM:SS[.s]`, `H:MM:SS` or seconds, as seconds.
 fn clock(value: &str) -> Result<f64, String> {
-    let fine = value
-        .split(':')
-        .all(|part| part.trim().parse::<f64>().is_ok_and(|n| n >= 0.0));
-    if !fine {
-        return Err(format!("--at takes a moment as MM:SS[.s], not \"{value}\""));
-    }
-    Ok(sim::match_args::MatchArgs::clock_seconds(value))
+    sim::match_args::MatchArgs::read_clock(value)
+        .ok_or_else(|| format!("--at takes a moment as MM:SS[.s], not \"{value}\""))
 }
 
 fn eye(value: &str) -> Result<[f32; 6], String> {

@@ -163,17 +163,10 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VsOut
 }
 
 fn sun_shadow(world: vec3<f32>, n: vec3<f32>, view_z: f32) -> f32 {
-    var cascade = 3;
-    for (var i = 0; i < 4; i = i + 1) {
-        if (view_z < g.cascade_splits[i]) { cascade = i; break; }
-    }
     if (view_z > g.cascade_splits[3]) { return 1.0; }
+    let cascade = cascade_at(view_z);
     let texel_world = g.shadow_params.y * f32(1 << u32(cascade));
-    let lp = g.cascade_vp[cascade] * vec4<f32>(world + n * texel_world, 1.0);
-    let ndc = lp.xyz / lp.w;
-    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);
-    if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) || ndc.z > 1.0) { return 1.0; }
-    return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, cascade, ndc.z);
+    return sun_tap(world + n * texel_world, cascade);
 }
 
 // Spray, mist and dust scatter forward: lit from behind they shine rather than go dark.

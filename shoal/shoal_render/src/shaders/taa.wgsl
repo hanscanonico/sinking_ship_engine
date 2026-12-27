@@ -1,6 +1,7 @@
 // The resolve (taa.rs, ADR 0037).
 
 #import taa_common
+#import catmull_rom
 
 // Was minus is, in UV; `d` reverse-Z, so the sky (w 0) moves by the camera's turn alone.
 fn camera_motion(uv: vec2<f32>, d: f32) -> vec2<f32> {
@@ -54,14 +55,13 @@ fn history_at(uv: vec2<f32>) -> vec4<f32> {
     let pos = uv * size;
     let c1 = floor(pos - 0.5) + 0.5;
     let f = pos - c1;
-    let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
-    let w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
-    let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
-    let w3 = f * f * (-0.5 + 0.5 * f);
-    let w12 = w1 + w2;
+    let k = catmull_rom(f);
+    let w0 = k.w0;
+    let w12 = k.w12;
+    let w3 = k.w3;
     let tc0 = (c1 - 1.0) * t.screen.zw;
     let tc3 = (c1 + 2.0) * t.screen.zw;
-    let tc12 = (c1 + w2 / w12) * t.screen.zw;
+    let tc12 = (c1 + k.between) * t.screen.zw;
     var r = textureSampleLevel(history_tex, lin, vec2<f32>(tc12.x, tc0.y), 0.0) * (w12.x * w0.y);
     r += textureSampleLevel(history_tex, lin, vec2<f32>(tc0.x, tc12.y), 0.0) * (w0.x * w12.y);
     r += textureSampleLevel(history_tex, lin, vec2<f32>(tc12.x, tc12.y), 0.0) * (w12.x * w12.y);

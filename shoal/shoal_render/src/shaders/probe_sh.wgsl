@@ -4,7 +4,6 @@
 @group(0) @binding(1) var samp: sampler;
 @group(0) @binding(2) var<storage, read_write> out_sh: array<vec4<f32>, 9>;
 
-const PI: f32 = 3.14159265359;
 // SH_SIZE is probe.rs's PROBE_SIZE >> SH_MIP.
 const SH_MIP: f32 = 3.0;
 const SH_SIZE: u32 = 16u;
@@ -13,6 +12,7 @@ const THREADS: u32 = 64u;
 var<workgroup> part: array<array<vec4<f32>, 9>, 64>;
 
 #import cube_face
+#import sh
 
 @compute @workgroup_size(64)
 fn cs_sh(@builtin(local_invocation_index) li: u32) {
@@ -30,15 +30,10 @@ fn cs_sh(@builtin(local_invocation_index) li: u32) {
         let a = uv * 2.0 - 1.0;
         let sa = 4.0 / f32(per_face) / pow(1.0 + dot(a, a), 1.5);
         let w = col * sa;
-        acc[0] += vec4<f32>(w * 0.282095, 0.0);
-        acc[1] += vec4<f32>(w * (0.488603 * n.y), 0.0);
-        acc[2] += vec4<f32>(w * (0.488603 * n.z), 0.0);
-        acc[3] += vec4<f32>(w * (0.488603 * n.x), 0.0);
-        acc[4] += vec4<f32>(w * (1.092548 * n.x * n.y), 0.0);
-        acc[5] += vec4<f32>(w * (1.092548 * n.y * n.z), 0.0);
-        acc[6] += vec4<f32>(w * (0.315392 * (3.0 * n.z * n.z - 1.0)), 0.0);
-        acc[7] += vec4<f32>(w * (1.092548 * n.x * n.z), 0.0);
-        acc[8] += vec4<f32>(w * (0.546274 * (n.x * n.x - n.y * n.y)), 0.0);
+        var basis = sh_basis(n);
+        for (var k = 0u; k < 9u; k = k + 1u) {
+            acc[k] += vec4<f32>(w * basis[k], 0.0);
+        }
     }
     part[li] = acc;
     workgroupBarrier();
@@ -51,10 +46,8 @@ fn cs_sh(@builtin(local_invocation_index) li: u32) {
         workgroupBarrier();
     }
     if (li == 0u) {
-        // The cosine lobe: pi for band 0, 2 pi / 3 for band 1, pi / 4 for band 2.
         for (var k = 0u; k < 9u; k = k + 1u) {
-            let band = select(select(PI / 4.0, 2.0 * PI / 3.0, k < 4u), PI, k == 0u);
-            out_sh[k] = part[0][k] * band;
+            out_sh[k] = part[0][k] * sh_band(k);
         }
     }
 }

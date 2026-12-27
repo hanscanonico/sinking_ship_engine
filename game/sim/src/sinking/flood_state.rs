@@ -1,5 +1,7 @@
 //! The sinking physics' state at one moment, ship-local metres; never changed once given.
 
+use crate::vec3::Vec3;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct FloodState {
     pub seconds: f64,
@@ -44,6 +46,11 @@ pub struct FloodState {
 }
 
 impl FloodState {
+    /// How high a point of hers stands as she lies, over the origin its sea is measured from.
+    pub fn height_of(&self, point: Vec3) -> f64 {
+        (self.rotation[3] * point.x) + (self.rotation[4] * point.y) + (self.rotation[5] * point.z)
+    }
+
     /// m³.
     pub fn total(&self) -> f64 {
         let mut sum = 0.0;

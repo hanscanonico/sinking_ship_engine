@@ -408,12 +408,7 @@ impl Hazards {
         let here = pose.of_piece(self.piece);
         let slope = here.slope_deg();
         let all_hold = slope <= self.least_grip;
-        let same_cells = match (&here.cells, &self.looked_in) {
-            (Some(cells), Some(looked_in)) => Arc::ptr_eq(cells, looked_in),
-            (None, None) => true,
-            _ => false,
-        };
-        if !same_cells {
+        if !CellMap::same_or_none(&here.cells, &self.looked_in) {
             self.looked_in = here.cells.clone();
             for cell in self.rest_cells.iter_mut() {
                 *cell = Self::UNKNOWN_CELL;
@@ -1540,16 +1535,7 @@ impl Hazards {
     }
 
     fn hold(crate_: &mut PropState, contact: &surfaces::Contact) {
-        // Held as Godot's Vector3: in a corner, the last digit says which wall the next pass finds.
-        crate_.pos = (crate_.pos
-            + (Vec3::new(contact.normal.x, 0.0, contact.normal.y) * contact.depth))
-            .held();
-        let mut planar = Vec2::new(crate_.vel.x, crate_.vel.z);
-        let into = -planar.dot(contact.normal);
-        if into > 0.0 {
-            planar = planar + (contact.normal * into);
-            crate_.vel = Vec3::new(planar.x, crate_.vel.y, planar.y);
-        }
+        contact.hold(&mut crate_.pos, &mut crate_.vel);
     }
 
     /// A body on a crate's lid is not in its way, and a crate never comes down on a swimmer.

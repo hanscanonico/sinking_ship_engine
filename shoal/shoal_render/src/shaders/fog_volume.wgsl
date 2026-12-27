@@ -4,6 +4,7 @@
 #import lights
 
 #import shadow_map
+#import dither
 @group(1) @binding(0) var fog_scatter_out: texture_storage_3d<rgba16float, write>;
 @group(1) @binding(1) var fog_scatter: texture_3d<f32>;
 @group(1) @binding(2) var fog_out: texture_storage_3d<rgba16float, write>;
@@ -19,38 +20,15 @@ fn fog_density(p: vec3<f32>) -> f32 {
     return g.fog.x * exp(-g.fog.y * above);
 }
 
-// Interleaved gradient noise (Jimenez).
-fn fog_noise(p: vec2<f32>) -> f32 {
-    return fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
-}
-
-// One comparison tap; all of the sun beyond the cascades.
+// All of the sun beyond the cascades.
 fn fog_sun_shadow(p: vec3<f32>, z: f32) -> f32 {
     if (z > g.cascade_splits[3]) { return 1.0; }
-    var cascade = 3;
-    for (var i = 0; i < 4; i = i + 1) {
-        if (z < g.cascade_splits[i]) {
-            cascade = i;
-            break;
-        }
-    }
-    let lp = g.cascade_vp[cascade] * vec4<f32>(p, 1.0);
-    let ndc = lp.xyz / lp.w;
-    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);
-    if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) || ndc.z > 1.0) { return 1.0; }
-    return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, cascade, ndc.z);
+    return sun_tap(p, cascade_at(z));
 }
 
 fn fog_lamps(frag: vec2<f32>, z: f32, p: vec3<f32>, to_eye: vec3<f32>) -> vec3<f32> {
     if (z > lgrid.depth.y) { return vec3<f32>(0.0); }
-    let tx = min(u32(max(frag.x + lgrid.origin.x, 0.0) / lgrid.tile.x), lgrid.grid.x - 1u);
-    let ty = min(u32(max(frag.y + lgrid.origin.y, 0.0) / lgrid.tile.y), lgrid.grid.y - 1u);
-    var sl = 0u;
-    if (z > lgrid.depth.x) {
-        sl = min(u32(log(z / lgrid.depth.x) * lgrid.depth.z), lgrid.grid.z - 1u);
-    }
-    let cluster = (sl * lgrid.grid.y + ty) * lgrid.grid.x + tx;
-    let base = cluster * (lgrid.grid.w + 1u);
+    let base = lamps_near(frag, z);
     let count = cluster_items[base];
     var col = vec3<f32>(0.0);
     for (var k = 0u; k < count; k = k + 1u) {
@@ -61,12 +39,7 @@ fn fog_lamps(frag: vec2<f32>, z: f32, p: vec3<f32>, to_eye: vec3<f32>) -> vec3<f
         let r = li.pos_range.w;
         if (d2 >= r * r) { continue; }
         let l = to_light * inverseSqrt(max(d2, 1e-8));
-        let src = li.params.y;
-        let w = clamp(1.0 - (d2 * d2) / (r * r * r * r), 0.0, 1.0);
-        var atten = w * w / max(d2, src * src);
-        if (li.color.w > 0.5) {
-            atten *= smoothstep(li.dir.w, li.params.x, dot(-l, li.dir.xyz));
-        }
+        var atten = lamp_reaches(li, l, d2);
         if (atten <= 0.0) { continue; }
         if (li.params.z >= 0.0) {
             // Its disc unturned: the froxel's sample is scattered already (ADR 0037).
@@ -84,9 +57,9 @@ fn inject(@builtin(global_invocation_id) id: vec3<u32>) {
     if (any(id >= size)) { return; }
     let cell = vec3<f32>(id);
     let jitter = vec3<f32>(
-        fog_noise(cell.xy + vec2<f32>(cell.z * 5.588238, 0.0)),
-        fog_noise(cell.xy + vec2<f32>(17.0, 31.0 + cell.z * 5.588238)),
-        fog_noise(cell.xy * 1.7 + vec2<f32>(cell.z * 3.1, 7.0)),
+        dither(cell.xy + vec2<f32>(cell.z * 5.588238, 0.0)),
+        dither(cell.xy + vec2<f32>(17.0, 31.0 + cell.z * 5.588238)),
+        dither(cell.xy * 1.7 + vec2<f32>(cell.z * 3.1, 7.0)),
     );
     let uv = (cell.xy + 0.5 + (jitter.xy - 0.5) * FOG_JITTER_XY) / vec2<f32>(size.xy);
     let z = air_fog_slice_depth(cell.z + jitter.z);

@@ -221,9 +221,7 @@ impl ShipPower {
         let rotation = &state.rotation;
         let generator = self.generator.as_ref().expect("a generator");
         let foundation = generator.base;
-        let foot = (rotation[3] * foundation.x)
-            + (rotation[4] * foundation.y)
-            + (rotation[5] * foundation.z);
+        let foot = state.height_of(foundation);
         let list = SimMath::abs(rotation[7]);
         let trim = SimMath::abs(rotation[3]);
         let upright = rotation[4];

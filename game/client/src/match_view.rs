@@ -279,9 +279,7 @@ impl MatchView {
         self.carried = Head::default();
         if let (Some(game), Some(ghost)) = (&self.game, &mut self.ghost) {
             if ghost.walk.active {
-                self.duck = view::EyeDuck::default();
-                self.step = view::StepEase::default();
-                self.throw = view::ThrowEase::default();
+                (self.duck, self.step, self.throw) = Default::default();
                 let (yaw, pitch) = (ghost.yaw, ghost.pitch);
                 return Some(view::ghost_eye(
                     &game.then,
@@ -293,9 +291,7 @@ impl MatchView {
             }
         }
         let Some(seat) = self.eyes() else {
-            self.duck = view::EyeDuck::default();
-            self.step = view::StepEase::default();
-            self.throw = view::ThrowEase::default();
+            (self.duck, self.step, self.throw) = Default::default();
             return None;
         };
         let game = self.game.as_ref()?;

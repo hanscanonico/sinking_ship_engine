@@ -3,6 +3,7 @@
 #import common
 #import probe
 #import screen
+#import sh
 
 @group(0) @binding(4) var gtao_tex: texture_2d<f32>;
 @group(0) @binding(17) var ssr_tex: texture_2d<f32>;
@@ -147,26 +148,9 @@ fn bent_specular_occlusion(v: vec3<f32>, bent: vec3<f32>, n: vec3<f32>, ao: f32,
 
 // a: how much to take, its box's fade as its reflection's; 0 with no probe or outside its box.
 fn probe_irradiance(world: vec3<f32>, n: vec3<f32>) -> vec4<f32> {
-    if (probe.box_min.w < 0.5 || capturing()) {
-        return vec4<f32>(0.0);
-    }
-    let lo = world - probe.box_min.xyz;
-    let hi = probe.box_max.xyz - world;
-    let edge = min(min(min(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
-    if (edge <= 0.0) {
-        return vec4<f32>(0.0);
-    }
-    let c = probe_sh.c;
-    var r = c[0].rgb * 0.282095;
-    r += c[1].rgb * 0.488603 * n.y;
-    r += c[2].rgb * 0.488603 * n.z;
-    r += c[3].rgb * 0.488603 * n.x;
-    r += c[4].rgb * 1.092548 * n.x * n.y;
-    r += c[5].rgb * 1.092548 * n.y * n.z;
-    r += c[6].rgb * 0.315392 * (3.0 * n.z * n.z - 1.0);
-    r += c[7].rgb * 1.092548 * n.x * n.z;
-    r += c[8].rgb * 0.546274 * (n.x * n.x - n.y * n.y);
-    return vec4<f32>(max(r, vec3<f32>(0.0)), clamp(edge / probe.capture.w, 0.0, 1.0));
+    let share = probe_share(world);
+    if (share <= 0.0) { return vec4<f32>(0.0); }
+    return vec4<f32>(sh_sum(probe_sh.c, n), share);
 }
 
 // The screen's bounce and reflection where they met something, else irradiance, `more` and `env`.

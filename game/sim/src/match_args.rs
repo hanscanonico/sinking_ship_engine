@@ -42,6 +42,13 @@ impl MatchArgs {
         seconds
     }
 
+    /// None for what is no moment.
+    pub fn read_clock(text: &str) -> Option<f64> {
+        text.split(':')
+            .all(|part| part.trim().parse::<f64>().is_ok_and(|n| n >= 0.0))
+            .then(|| Self::clock_seconds(text))
+    }
+
     pub fn parse<S: AsRef<str>>(args: &[S]) -> MatchArgs {
         let mut parsed = MatchArgs::default();
         for arg in args {

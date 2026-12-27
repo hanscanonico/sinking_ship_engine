@@ -44,14 +44,10 @@ fn ice_noise(p: vec2<f32>) -> vec3<f32> {
     let f = p - c;
     let s = f * f * (3.0 - 2.0 * f);
     let ds = 6.0 * f * (1.0 - f);
-    let i = vec2<i32>(c);
-    let a = plate_rand(i);
-    let b = plate_rand(i + vec2<i32>(1, 0));
-    let d = plate_rand(i + vec2<i32>(0, 1));
-    let e = plate_rand(i + vec2<i32>(1, 1));
-    let k = a - b - d + e;
-    let value = a + (b - a) * s.x + (d - a) * s.y + k * s.x * s.y;
-    return vec3<f32>(value, ds * vec2<f32>(b - a + k * s.y, d - a + k * s.x));
+    let r = plate_corners(vec2<i32>(c));
+    let k = r.x - r.y - r.z + r.w;
+    let value = r.x + (r.y - r.x) * s.x + (r.z - r.x) * s.y + k * s.x * s.y;
+    return vec3<f32>(value, ds * vec2<f32>(r.y - r.x + k * s.y, r.z - r.x + k * s.x));
 }
 
 fn is_ice() -> bool {

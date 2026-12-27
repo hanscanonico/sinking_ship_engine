@@ -743,14 +743,8 @@ impl CuePlanner {
             return cut;
         }
 
-        let span = self.schedule.span_of(piece);
-        let low = span.x.max(self.hull_low.x);
-        let high = span.y.min(self.hull_high.x);
-        if low <= high {
-            (low + high) * 0.5
-        } else {
-            (self.hull_low.x + self.hull_high.x) * 0.5
-        }
+        let stretch = self.piece_stretch(piece);
+        (stretch.x + stretch.y) * 0.5
     }
 
     /// The highest deck over a point along her, or her keel where none is.
@@ -787,6 +781,14 @@ impl CuePlanner {
         }
 
         lowest
+    }
+
+    fn piece_of_opening(&self, pose: &ShipPose, index: usize) -> i32 {
+        fx_pieces::along(
+            &pose.standing,
+            &self.schedule,
+            self.openings[index].centre.x,
+        )
     }
 
     /// The stretch a piece runs along, cut to her decks' ends.
@@ -1162,12 +1164,7 @@ impl CuePlanner {
                 }
 
                 for index in 0..self.openings.len() {
-                    if fx_pieces::along(
-                        &pose.standing,
-                        &self.schedule,
-                        self.openings[index].centre.x,
-                    ) == piece
-                    {
+                    if self.piece_of_opening(pose, index) == piece {
                         reading.pouring[index] = pouring[index];
                     }
                 }
@@ -1200,13 +1197,7 @@ impl CuePlanner {
 
         for index in 0..self.openings.len() {
             pouring[index] = false;
-            if piece != -1
-                && fx_pieces::along(
-                    &pose.standing,
-                    &self.schedule,
-                    self.openings[index].centre.x,
-                ) != piece
-            {
+            if piece != -1 && self.piece_of_opening(pose, index) != piece {
                 continue;
             }
 

@@ -6,6 +6,13 @@ use glam::Vec4;
 pub const GRAVITY_F64: f64 = 9.81;
 pub(crate) const GRAVITY: f32 = GRAVITY_F64 as f32;
 
+/// splitmix64's last steps.
+fn stirred(mut mixed: u64) -> u64 {
+    mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    mixed ^ (mixed >> 31)
+}
+
 /// xorshift64*, presentation only.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Draws(u64);
@@ -13,15 +20,11 @@ pub struct Draws(u64);
 impl Draws {
     pub fn new(seed: u64) -> Draws {
         // splitmix64 of the seed: never zero, and near seeds far apart.
-        let mut mixed = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        mixed ^= mixed >> 31;
-        Draws::from_state(mixed)
+        Draws::from_state(stirred(seed.wrapping_add(0x9E37_79B9_7F4A_7C15)))
     }
 
     /// Unmixed; a zero state, which would draw zeros for ever, is replaced.
-    pub(crate) fn from_state(state: u64) -> Draws {
+    pub fn from_state(state: u64) -> Draws {
         Draws(if state == 0 {
             0x2545_F491_4F6C_DD1D
         } else {
@@ -29,7 +32,7 @@ impl Draws {
         })
     }
 
-    pub(crate) fn next_u64(&mut self) -> u64 {
+    pub fn next_u64(&mut self) -> u64 {
         self.0 ^= self.0 >> 12;
         self.0 ^= self.0 << 25;
         self.0 ^= self.0 >> 27;
@@ -41,20 +44,17 @@ impl Draws {
         (self.next_u64() >> 40) as f32 / (1u64 << 24) as f32
     }
 
-    pub(crate) fn share_f64(&mut self) -> f64 {
+    pub fn share_f64(&mut self) -> f64 {
         (self.next_u64() >> 11) as f64 / (1u64 << 53) as f64
     }
 }
 
 /// [0, 1), the same on every machine (splitmix64, where a sine hung on the platform's `sin`).
 pub fn unit(stream: u32, index: i64) -> f64 {
-    let mut mixed = (index as u64)
+    let mixed = (index as u64)
         ^ (stream as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93)
         ^ 0x9E37_79B9_7F4A_7C15;
-    mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    mixed ^= mixed >> 31;
-    (mixed >> 11) as f64 / (1u64 << 53) as f64
+    (stirred(mixed) >> 11) as f64 / (1u64 << 53) as f64
 }
 
 pub(crate) fn fnv1a(values: &[u64]) -> u32 {

@@ -3,6 +3,7 @@
 use super::device::Device;
 use super::labels::Label;
 use crate::match_loop::{SeatSeen, Shown, Wish};
+use drawing::maths::Draws;
 use shoal_app::KeyCode;
 use sim::input_frame::InputFrame;
 use sim::player_state::PlayerBody;
@@ -13,20 +14,19 @@ pub(super) fn let_go(wish: &mut Wish) {
     wish.buttons = 0;
 }
 
-/// xorshift64*: the same hands for the same seed.
-struct Dice(u64);
+/// The same hands for the same seed.
+struct Dice(Draws);
 
 impl Dice {
     fn seeded(seed: u64) -> Dice {
-        Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
+        Dice(Draws::from_state(
+            seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
+        ))
     }
 
     /// 0…1.
     fn roll(&mut self) -> f64 {
-        self.0 ^= self.0 >> 12;
-        self.0 ^= self.0 << 25;
-        self.0 ^= self.0 >> 27;
-        (self.0.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
+        self.0.share_f64()
     }
 
     fn pick<'a, T>(&mut self, from: &'a [T]) -> &'a T {

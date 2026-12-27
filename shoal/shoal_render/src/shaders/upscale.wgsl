@@ -4,6 +4,7 @@
 @group(0) @binding(1) var samp: sampler;
 
 #import fullscreen
+#import catmull_rom
 
 @fragment
 fn fs(i: FullOut) -> @location(0) vec4<f32> {
@@ -11,15 +12,14 @@ fn fs(i: FullOut) -> @location(0) vec4<f32> {
     let at = i.uv * size - 0.5;
     let base = floor(at);
     let f = at - base;
-    let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
-    let w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
-    let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
-    let w3 = f * f * (-0.5 + 0.5 * f);
-    let w12 = w1 + w2;
+    let taps = catmull_rom(f);
+    let w0 = taps.w0;
+    let w12 = taps.w12;
+    let w3 = taps.w3;
     // Five bilinear taps for the 4 x 4: t12 is the point between the two inner texels.
     let t0 = (base - 0.5) / size;
     let t3 = (base + 2.5) / size;
-    let t12 = (base + 0.5 + w2 / w12) / size;
+    let t12 = (base + 0.5 + taps.between) / size;
     let k = array<vec3<f32>, 5>(
         vec3<f32>(t12.x, t0.y, w12.x * w0.y),
         vec3<f32>(t0.x, t12.y, w0.x * w12.y),
