@@ -108,10 +108,11 @@ impl Toward {
     }
 }
 
-fn facing(fingers: Vec3, palm: Vec3) -> Quat {
-    let fingers = fingers.normalize_or(Vec3::Y);
-    let palm = (palm - fingers * palm.dot(fingers)).normalize_or(fingers.any_orthonormal_vector());
-    Quat::from_mat3(&Mat3::from_cols(fingers.cross(palm), fingers, palm))
+/// Its +Y along `up` and its +Z, as near as that lets it, to `ahead`.
+pub(crate) fn facing(up: Vec3, ahead: Vec3) -> Quat {
+    let up = up.normalize_or(Vec3::Y);
+    let ahead = (ahead - up * ahead.dot(up)).normalize_or(up.any_orthonormal_vector());
+    Quat::from_mat3(&Mat3::from_cols(up.cross(ahead), up, ahead))
 }
 
 /// The turn of an arm from one that hangs, its left that of the breast it is on.

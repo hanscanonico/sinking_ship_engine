@@ -1,5 +1,6 @@
 //! The berg she strikes, its pose a pure function of (hit, ship, seed, tick); spur along +z.
 
+use crate::gash_planner;
 use crate::maths::clamp01;
 use sim::basis::Basis;
 use sim::seed_streams::SeedStreams;
@@ -157,7 +158,7 @@ impl IcebergPlanner {
             .rev()
             .map(|p| Vec3::new(p.x, p.y - structure.waterline_y, p.z))
             .collect();
-        let line_length = length(&line);
+        let line_length = gash_planner::length(&line);
         let (aft, fore) = span(structure);
         let ship_length = fore - aft;
         let mut rng = SeedStreams::derive(match_seed, "iceberg");
@@ -285,9 +286,9 @@ impl IcebergPlanner {
         }
 
         if tick <= self.scrape_end as f64 {
-            return along(
+            return gash_planner::along(
                 &self.line,
-                (tick - hit) / ((self.scrape_end - self.hit_tick).max(1) as f64),
+                clamp01((tick - hit) / ((self.scrape_end - self.hit_tick).max(1) as f64)),
             );
         }
 
@@ -461,22 +462,4 @@ fn top_deck(layout: &ShipLayout) -> f64 {
     } else {
         top
     }
-}
-
-fn length(points: &[Vec3]) -> f64 {
-    points.windows(2).map(|w| w[0].distance_to(w[1])).sum()
-}
-
-fn along(points: &[Vec3], share: f64) -> Vec3 {
-    let mut left = length(points) * clamp01(share);
-    for w in points.windows(2) {
-        let step = w[0].distance_to(w[1]);
-        if left <= step && step > 0.0 {
-            return w[0].lerp(w[1], left / step);
-        }
-
-        left -= step;
-    }
-
-    points[points.len() - 1]
 }

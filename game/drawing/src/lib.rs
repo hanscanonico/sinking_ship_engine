@@ -148,7 +148,6 @@ pub(crate) mod plan_grid;
 pub mod plumes;
 pub mod pocket_plan;
 pub mod port_fittings;
-pub mod pose_parts;
 pub mod pour_body;
 pub mod pour_plan;
 pub mod pour_spray;

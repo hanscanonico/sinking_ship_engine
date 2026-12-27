@@ -1192,10 +1192,7 @@ impl GashFx {
         let falling = (wind + (Vec3::NEG_Y * RAIN_FALL)).normalize() * RAIN_SPEED;
         while self.rain_owed >= 1.0 {
             self.rain_owed -= 1.0;
-            let position = middle
-                + (across * (((self.next() * 2.0) - 1.0) * RAIN_BOX.x * 0.5))
-                + (Vec3::Y * (((self.next() * 2.0) - 1.0) * RAIN_BOX.y * 0.5))
-                + (self.rain_ahead * (((self.next() * 2.0) - 1.0) * RAIN_BOX.z * 0.5));
+            let position = self.scattered(middle, [across, Vec3::Y, self.rain_ahead], RAIN_BOX);
             let velocity = falling * lerp(0.85, 1.15, self.next());
             let size = RAIN_DROP * self.shown(position);
             self.grains.push(Grain {
@@ -1221,10 +1218,7 @@ impl GashFx {
             let middle = self.drift_eye - (away * DRIFT_BEHIND) + (Vec3::Y * DRIFT_OVER);
             while self.drift_owed >= 1.0 {
                 self.drift_owed -= 1.0;
-                let position = middle
-                    + (away * (((self.next() * 2.0) - 1.0) * DRIFT_BOX.x * 0.5))
-                    + (Vec3::Y * (((self.next() * 2.0) - 1.0) * DRIFT_BOX.y * 0.5))
-                    + (across * (((self.next() * 2.0) - 1.0) * DRIFT_BOX.z * 0.5));
+                let position = self.scattered(middle, [away, Vec3::Y, across], DRIFT_BOX);
                 let velocity =
                     self.spread(away, 18.0) * lerp(DRIFT_SPEED.x, DRIFT_SPEED.y, self.next());
                 let rotation = self.next() * 360.0;
@@ -1458,6 +1452,13 @@ impl GashFx {
         let y = (self.next() * 2.0) - 1.0;
         let z = (self.next() * 2.0) - 1.0;
         Vec3::new(x, y, z)
+    }
+
+    /// Anywhere in a box these ways round `middle`.
+    fn scattered(&mut self, middle: Vec3, [a, b, c]: [Vec3; 3], size: Vec3) -> Vec3 {
+        let [x, y, z] =
+            [size.x, size.y, size.z].map(|size| ((self.next() * 2.0) - 1.0) * size * 0.5);
+        middle + (a * x) + (b * y) + (c * z)
     }
 
     fn next(&mut self) -> f32 {

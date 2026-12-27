@@ -22,6 +22,7 @@ pub mod bot_throws;
 pub mod bot_view;
 pub mod cargo_dodge;
 pub mod floor_plan;
+pub mod open_set;
 pub mod seen_once;
 mod snap;
 pub mod walk_door_leaves;

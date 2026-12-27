@@ -845,22 +845,8 @@ impl Publics<'_> {
                 }
             }
             for (a, b) in stretches {
-                if b - a < TRELLIS_LEAST {
-                    continue;
-                }
-                let count = ((b - a) / TRELLIS_WIDE).round().max(1.0);
-                let wide = (b - a) / count;
-                for index in 0..count as usize {
-                    self.put(
-                        TRELLIS,
-                        room,
-                        wall.at(a + (index as f64 + 0.5) * wide, 0.0, 0.0),
-                        wall.right(),
-                        wall.normal(),
-                        GVec3::new((wide / TRELLIS_WIDE) as f32, 1.0, 1.0),
-                        false,
-                        None,
-                    );
+                if b - a >= TRELLIS_LEAST {
+                    self.fill(TRELLIS, (room, &wall), (a, b, 0.0), TRELLIS_WIDE, false);
                 }
             }
         }

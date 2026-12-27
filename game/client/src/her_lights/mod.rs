@@ -286,7 +286,7 @@ impl HerLights {
         let eye = now.camera.position;
         let along = now.ship.inverse().transform_point3(eye).x;
         let local = (now.piece)(along).inverse().transform_point3(eye);
-        let at = sim::Vec3::new(local.x as f64, local.y as f64, local.z as f64);
+        let at = drawing::axes::to_sim(local);
         let lit = Power::from_i32(pose.lit_at(at)).unwrap_or(Power::Main);
         let under = pose.water_height(at) > at.y;
         self.eye_fill.show(lit, now.fade, under);

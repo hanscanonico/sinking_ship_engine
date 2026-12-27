@@ -1,6 +1,7 @@
 //! Presentation only; where a sum is the sim's own (unclamped lerp), use `SimMath`.
 
 use glam::Vec4;
+use sim::sim_math::SimMath;
 
 /// The sim's (`data/physics/sea.json`), m/s².
 pub const GRAVITY_F64: f64 = 9.81;
@@ -93,13 +94,25 @@ pub fn clamp01(value: f64) -> f64 {
 
 /// `to` under `from` eases down.
 pub fn smoothstep(from: f32, to: f32, x: f32) -> f32 {
-    let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
+    ease(((x - from) / (to - from)).clamp(0.0, 1.0))
+}
+
+/// From 0 to 1 and still at both, as a smoothstep goes.
+pub fn ease(t: f32) -> f32 {
     t * t * (3.0 - (2.0 * t))
 }
 
+/// The first of those joined with `at`, each telling one nearer it; shortens the way it went.
+pub fn root(of: &mut [usize], mut at: usize) -> usize {
+    while of[at] != at {
+        of[at] = of[of[at]];
+        at = of[at];
+    }
+    at
+}
+
 pub(crate) fn smoothstep_f64(from: f64, to: f64, x: f64) -> f64 {
-    let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
-    t * t * (3.0 - (2.0 * t))
+    SimMath::ease(((x - from) / (to - from)).clamp(0.0, 1.0))
 }
 
 /// Unity's `Mathf.GammaToLinearSpace`: the sRGB curve.

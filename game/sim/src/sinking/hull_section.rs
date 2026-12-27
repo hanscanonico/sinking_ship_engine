@@ -22,6 +22,16 @@ impl Default for HullSection {
 }
 
 impl HullSection {
+    /// How far out it stands at that height, 0 where the outline does not reach it.
+    pub fn reach(&self, y: f64, side: i32) -> f64 {
+        let shell = self.shell_at(y, side);
+        if shell.is_nan() {
+            0.0
+        } else {
+            SimMath::abs(shell)
+        }
+    }
+
     /// Side 1 starboard, -1 port; NaN where the outline does not reach that height.
     pub fn shell_at(&self, y: f64, side: i32) -> f64 {
         let mut outermost = f64::NEG_INFINITY;

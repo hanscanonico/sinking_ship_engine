@@ -424,17 +424,19 @@ impl Hydrostatics {
     }
 }
 
+fn beyond(apex: &[f64; 3], points: &[f64], at: usize) -> [f64; 3] {
+    [
+        points[at] - apex[0],
+        points[at + 1] - apex[1],
+        points[at + 2] - apex[2],
+    ]
+}
+
 /// Signed volume of the tetrahedron from the apex to three points.
 fn tetrahedron(apex: &[f64; 3], points: &[f64], a: usize, b: usize, c: usize) -> f64 {
-    let ax = points[a] - apex[0];
-    let ay = points[a + 1] - apex[1];
-    let az = points[a + 2] - apex[2];
-    let bx = points[b] - apex[0];
-    let by = points[b + 1] - apex[1];
-    let bz = points[b + 2] - apex[2];
-    let cx = points[c] - apex[0];
-    let cy = points[c + 1] - apex[1];
-    let cz = points[c + 2] - apex[2];
+    let [ax, ay, az] = beyond(apex, points, a);
+    let [bx, by, bz] = beyond(apex, points, b);
+    let [cx, cy, cz] = beyond(apex, points, c);
     ((ax * ((by * cz) - (bz * cy))) - (ay * ((bx * cz) - (bz * cx)))
         + (az * ((bx * cy) - (by * cx))))
         / 6.0
@@ -442,12 +444,8 @@ fn tetrahedron(apex: &[f64; 3], points: &[f64], a: usize, b: usize, c: usize) ->
 
 /// The triangle's area as it faces the sea's up.
 fn facing_area(apex: &[f64; 3], points: &[f64], a: usize, b: usize, sea: &Sea) -> f64 {
-    let ax = points[a] - apex[0];
-    let ay = points[a + 1] - apex[1];
-    let az = points[a + 2] - apex[2];
-    let bx = points[b] - apex[0];
-    let by = points[b + 1] - apex[1];
-    let bz = points[b + 2] - apex[2];
+    let [ax, ay, az] = beyond(apex, points, a);
+    let [bx, by, bz] = beyond(apex, points, b);
     let nx = (ay * bz) - (az * by);
     let ny = (az * bx) - (ax * bz);
     let nz = (ax * by) - (ay * bx);

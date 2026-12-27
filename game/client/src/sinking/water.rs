@@ -3,6 +3,7 @@
 use super::plan::{SinkingPlan, WaterOf};
 use super::water_look::*;
 use crate::match_loop::Seen;
+use drawing::axes;
 use drawing::burst_look::BurstLook;
 use drawing::flood_field::{FloodField, Flooding, Head, Wader};
 use drawing::flood_mesh::{self, FloodMesh, FloodMesher, WetDecks};
@@ -372,16 +373,16 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
                 }
             });
             meshes.wet = WetDecks::read(flood);
-            meshes.ripples = flood_ripples::read(flood, glam_of(piece.seen));
-            meshes.soundings = Soundings::read(flood, glam_of(piece.seen));
-            let over = |at| meshes.soundings.over(glam_of(at));
+            meshes.ripples = flood_ripples::read(flood, axes::point(piece.seen));
+            meshes.soundings = Soundings::read(flood, axes::point(piece.seen));
+            let over = |at| meshes.soundings.over(axes::point(at));
             inner_pours::off_the_stairs(&mut poured.placed, |at| flood.on_stair(at));
             inner_pours::cut_to_drawn(&mut poured.placed, over);
             inner_pours::land_on_drawn(&mut poured, over);
         }
         for look in &water.bursts {
             let since = job.seconds - look.bursts;
-            let through = |body: &Body| body.opening >= 0 && look.holds(glam_of(body.mouth));
+            let through = |body: &Body| body.opening >= 0 && look.holds(axes::point(body.mouth));
             // Its levels are a tick ahead of the time drawn; till it bursts, only its leak runs.
             let leaks = |body: &Body| (body.width as f32) < look.half.x;
             poured
@@ -398,7 +399,7 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
         meshes.feet = pour_spray::feet(&poured);
         meshes.streams = pour_spray::streams(&poured);
         if let Some(flood) = &water.flood {
-            meshes.bursts = flood_spray::bursts(flood, glam_of(piece.seen));
+            meshes.bursts = flood_spray::bursts(flood, axes::point(piece.seen));
         }
         pour_meshes(&poured.placed, &mut meshes.pours);
         for (kind, (vertices, indices)) in [FALL, FALL + OUTDOOR].into_iter().zip(&stepped) {
@@ -536,7 +537,7 @@ impl SinkingWater {
                 })
                 .collect();
             let to_ship = matrix.inverse();
-            let up = sim_of(to_ship.transform_vector3(Vec3::Y).normalize_or(Vec3::Y));
+            let up = axes::to_sim(to_ship.transform_vector3(Vec3::Y).normalize_or(Vec3::Y));
             let rise = matrix.w_axis.y as f64;
             let mut waders = waders(then, now, alpha, piece);
             let (mut landings, mut heads, mut pours) = (Vec::new(), Vec::new(), Vec::new());
@@ -559,7 +560,7 @@ impl SinkingWater {
                 then: piece_then,
                 now: piece_now,
                 alpha,
-                seen: sim_of(to_ship.transform_point3(eye)),
+                seen: axes::to_sim(to_ship.transform_point3(eye)),
                 waders,
                 landings,
                 heads,
@@ -589,7 +590,7 @@ impl SinkingWater {
         self.throw_spray(seconds, eye);
         self.pocket = self.pocket_in.and_then(|(piece, at, reach)| {
             let matrix = matrices.get(piece)?;
-            Some((matrix.transform_point3(glam_of(at)), reach as f32))
+            Some((matrix.transform_point3(axes::point(at)), reach as f32))
         });
     }
 
@@ -759,12 +760,12 @@ pub fn pour_meshes(placed: &[Placed], out: &mut Vec<MeshData>) {
             Shape::Patch => FROTH,
         } + if sheet.outdoor { OUTDOOR } else { 0 };
         let mesh = &mut out[kind];
-        let right = glam_of(sheet.right);
-        let up = glam_of(sheet.up);
-        let forward = glam_of(sheet.forward);
-        let size = glam_of(sheet.size);
-        let at = glam_of(sheet.at);
-        let thrown = glam_of(sheet.thrown);
+        let right = axes::point(sheet.right);
+        let up = axes::point(sheet.up);
+        let forward = axes::point(sheet.forward);
+        let size = axes::point(sheet.size);
+        let at = axes::point(sheet.at);
+        let thrown = axes::point(sheet.thrown);
         let (corners, uvs, triangles, facing) = match sheet.shape {
             Shape::Fall => (&fall_corners, &fall_uv, &fall_triangles, -forward),
             Shape::Patch => (&patch_corners, &patch_uv, &patch_triangles, up),
@@ -776,8 +777,8 @@ pub fn pour_meshes(placed: &[Placed], out: &mut Vec<MeshData>) {
         };
         // Cut to its room: a pocket's bubbles lie on the water of the cell over it, no further.
         let room = (sheet.room.size.x < ROOMLESS).then(|| {
-            let low = glam_of(sheet.room.position) - Vec3::splat(ROOM_SLACK);
-            let high = glam_of(sheet.room.end()) + Vec3::splat(ROOM_SLACK);
+            let low = axes::point(sheet.room.position) - Vec3::splat(ROOM_SLACK);
+            let high = axes::point(sheet.room.end()) + Vec3::splat(ROOM_SLACK);
             (low, high)
         });
         for &side in sides {
@@ -854,8 +855,8 @@ fn is_shown(r: &mut Renderer, mesh: MeshHandle, data: &MeshData, fresh: bool) ->
 /// A body of water thrown through a side stove in, cut to its room.
 fn body_mesh(body: &Body, mesh: &mut MeshData) {
     let (corners, triangles) = body.mesh();
-    let low = glam_of(body.room.position) - Vec3::splat(ROOM_SLACK);
-    let high = glam_of(body.room.end()) + Vec3::splat(ROOM_SLACK);
+    let low = axes::point(body.room.position) - Vec3::splat(ROOM_SLACK);
+    let high = axes::point(body.room.end()) + Vec3::splat(ROOM_SLACK);
     let corners: Vec<Vertex> = corners
         .iter()
         .map(|corner| Vertex {
@@ -1110,14 +1111,6 @@ fn wet_map(wet: &WetDecks) -> WetMap {
             .collect(),
         texels: wet.columns.clone(),
     }
-}
-
-fn glam_of(v: sim::Vec3) -> Vec3 {
-    Vec3::new(v.x as f32, v.y as f32, v.z as f32)
-}
-
-fn sim_of(v: Vec3) -> sim::Vec3 {
-    sim::Vec3::new(v.x as f64, v.y as f64, v.z as f64)
 }
 
 #[cfg(test)]

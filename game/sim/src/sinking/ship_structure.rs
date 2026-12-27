@@ -460,7 +460,7 @@ impl ShipStructure {
         let count = self.sections.len();
         let last = &self.sections[count - 1];
         let section = &self.sections[index];
-        let here = reach(section, y, way);
+        let here = section.reach(y, way);
         if index == 0 && x <= section.x {
             return here;
         }
@@ -471,7 +471,7 @@ impl ShipStructure {
 
         let before = &self.sections[index - 1];
         let t = (x - before.x) / (section.x - before.x);
-        SimMath::lerp(reach(before, y, way), here, t)
+        SimMath::lerp(before.reach(y, way), here, t)
     }
 
     fn first_not_aft_of(&self, x: f64) -> i32 {
@@ -555,15 +555,6 @@ fn by_scan(sections: &[HullSection], x: f64) -> Option<HullSection> {
     }
 
     None
-}
-
-fn reach(section: &HullSection, y: f64, way: i32) -> f64 {
-    let z = section.shell_at(y, way);
-    if z.is_nan() {
-        0.0
-    } else {
-        SimMath::abs(z)
-    }
 }
 
 // Its data hash's walk (MatchConfig.Describe), here where its private cache can be named.

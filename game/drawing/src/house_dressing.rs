@@ -242,7 +242,7 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
         if high >= house_trim::WINDOW_WALL {
             let half = port_fittings::WIDE as f64 * 0.5;
             let top = house_trim::WINDOW_UP + port_fittings::HIGH as f64 * 0.5;
-            for at in pitched(face) {
+            for at in pitched(face, house_trim::WINDOW_END, house_trim::WINDOW_PITCH) {
                 if free(&taken, at - half, at + half)
                     && before.clear(at - half - 0.05, at + half + 0.05, 0.0, top, WINDOW_BEFORE)
                 {
@@ -257,24 +257,18 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
     if !face.room && (PORT_WALL..house_trim::WINDOW_WALL).contains(&high) {
         let port_up = high - PORT_UNDER_TOP;
         dressing.port_up = port_up;
-        let room = length - 2.0 * PORT_END;
-        if room >= 0.0 {
-            let count = (room / PORT_PITCH).floor() as usize + 1;
-            let first = middle - (count - 1) as f64 * PORT_PITCH * 0.5;
-            for index in 0..count {
-                let at = first + index as f64 * PORT_PITCH;
-                let (from, to) = (at - PORT_HALF, at + PORT_HALF);
-                if free(&taken, from, to)
-                    && before.clear(
-                        from - 0.05,
-                        to + 0.05,
-                        0.0,
-                        port_up + PORT_HALF,
-                        WINDOW_BEFORE,
-                    )
-                {
-                    dressing.ports.push(at);
-                }
+        for at in pitched(face, PORT_END, PORT_PITCH) {
+            let (from, to) = (at - PORT_HALF, at + PORT_HALF);
+            if free(&taken, from, to)
+                && before.clear(
+                    from - 0.05,
+                    to + 0.05,
+                    0.0,
+                    port_up + PORT_HALF,
+                    WINDOW_BEFORE,
+                )
+            {
+                dressing.ports.push(at);
             }
         }
     }
@@ -322,18 +316,10 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
             .iter()
             .map(|&at| (at - DOOR_WIDE * 0.5 - 0.5, at + DOOR_WIDE * 0.5 + 0.5))
             .collect();
-        let room = length - 2.0 * BENCH_END;
-        if room >= 0.0 {
-            let count = (room / BENCH_PITCH).floor() as usize + 1;
-            let first = middle - (count - 1) as f64 * BENCH_PITCH * 0.5;
-            for index in 0..count {
-                let at = first + index as f64 * BENCH_PITCH;
-                let (from, to) = (at - BENCH_LONG * 0.5 - 0.05, at + BENCH_LONG * 0.5 + 0.05);
-                if free(&doors, from, to)
-                    && before.clear(from, to, 0.0, 1.0, BENCH_DEEP + CLEAR_WAY)
-                {
-                    dressing.benches.push(at);
-                }
+        for at in pitched(face, BENCH_END, BENCH_PITCH) {
+            let (from, to) = (at - BENCH_LONG * 0.5 - 0.05, at + BENCH_LONG * 0.5 + 0.05);
+            if free(&doors, from, to) && before.clear(from, to, 0.0, 1.0, BENCH_DEEP + CLEAR_WAY) {
+                dressing.benches.push(at);
             }
         }
     }
@@ -370,12 +356,12 @@ fn runs(face: &Face, clear: impl Fn(f64, f64) -> bool) -> Vec<(f64, usize)> {
     runs
 }
 
-fn pitched(face: &Face) -> Vec<f64> {
-    let room = face.to - face.from - 2.0 * house_trim::WINDOW_END;
+/// As many as fit at `pitch`, their row in the middle, none nearer than `end` to an end.
+fn pitched(face: &Face, end: f64, pitch: f64) -> Vec<f64> {
+    let room = face.to - face.from - 2.0 * end;
     if room < 0.0 {
         return Vec::new();
     }
-    let pitch = house_trim::WINDOW_PITCH;
     let count = (room / pitch).floor() as usize + 1;
     let first = (face.from + face.to) * 0.5 - (count - 1) as f64 * pitch * 0.5;
     (0..count)

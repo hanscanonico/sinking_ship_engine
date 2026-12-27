@@ -1,5 +1,6 @@
 //! A lazy Dijkstra, ties to the lower zone, so an answer is the same whenever it is asked.
 
+use crate::ai::open_set::OpenSet;
 use crate::sim_math::SimMath;
 use crate::vec3::Vec3;
 use std::sync::Arc;
@@ -24,9 +25,7 @@ pub struct WalkSearch {
     came_from: Vec<i32>,
     arrived: Vec<Vec3>,
     done: Vec<u8>,
-    /// A binary heap of (cost, zone): cheapest first, ties to the lower zone.
-    heap_costs: Vec<f64>,
-    heap_zones: Vec<i32>,
+    open: OpenSet,
     seeds: Vec<i32>,
     reach: Vec<u8>,
     asked: bool,
@@ -52,8 +51,7 @@ impl WalkSearch {
             came_from: vec![Self::NONE; zones],
             arrived: vec![Vec3::ZERO; zones],
             done: vec![0; zones],
-            heap_costs: Vec::new(),
-            heap_zones: Vec::new(),
+            open: OpenSet::default(),
             seeds: Vec::new(),
             reach: Vec::new(),
             asked: false,
@@ -80,8 +78,8 @@ impl WalkSearch {
         self.cost.fill(f64::INFINITY);
         self.came_by.fill(Self::NONE);
         self.came_from.fill(Self::NONE);
-        self.heap_costs.clear();
-        self.heap_zones.clear();
+        self.open.costs.clear();
+        self.open.zones.clear();
         self.seeds.clear();
         self.asked = false;
     }
@@ -102,7 +100,7 @@ impl WalkSearch {
         self.came_by[index] = portal;
         self.arrived[index] = at.held();
         self.seeds.push(zone);
-        self.push(cost, zone);
+        self.open.push(cost, zone);
     }
 
     pub fn is_empty(&self) -> bool {
@@ -208,75 +206,16 @@ impl WalkSearch {
         single(SimMath::sqrt(squares))
     }
 
-    fn push(&mut self, cost: f64, zone: i32) {
-        let mut up = self.heap_zones.len();
-        self.heap_costs.push(cost);
-        self.heap_zones.push(zone);
-        while up > 0 {
-            let parent = (up - 1) >> 1;
-            let above = self.heap_costs[parent];
-            if above < cost || (above == cost && self.heap_zones[parent] < zone) {
-                break;
-            }
-
-            self.heap_costs[up] = above;
-            self.heap_zones[up] = self.heap_zones[parent];
-            up = parent;
-        }
-
-        self.heap_costs[up] = cost;
-        self.heap_zones[up] = zone;
-    }
-
     /// Until `goal` is settled (every zone for NONE) or the cheapest left costs more than `within`.
     fn settle(&mut self, goal: i32, within: f64) {
         let ways = Arc::clone(&self.ways);
         let closed = Arc::clone(&self.closed);
-        while !self.heap_zones.is_empty() && self.heap_costs[0] <= within {
+        while !self.open.is_empty() && self.open.costs[0] <= within {
             if goal != Self::NONE && self.done[goal as usize] == 1 {
                 break;
             }
 
-            let zone = self.heap_zones[0];
-            let last = self.heap_zones.len() - 1;
-            let sift_cost = self.heap_costs[last];
-            let sift_zone = self.heap_zones[last];
-            self.heap_costs.truncate(last);
-            self.heap_zones.truncate(last);
-            if last > 0 {
-                let heap_costs = &mut self.heap_costs;
-                let heap_zones = &mut self.heap_zones;
-                let mut down = 0;
-                loop {
-                    let mut child = (down * 2) + 1;
-                    if child >= last {
-                        break;
-                    }
-
-                    let right = child + 1;
-                    if right < last
-                        && (heap_costs[right] < heap_costs[child]
-                            || (heap_costs[right] == heap_costs[child]
-                                && heap_zones[right] < heap_zones[child]))
-                    {
-                        child = right;
-                    }
-
-                    if sift_cost < heap_costs[child]
-                        || (sift_cost == heap_costs[child] && sift_zone < heap_zones[child])
-                    {
-                        break;
-                    }
-
-                    heap_costs[down] = heap_costs[child];
-                    heap_zones[down] = heap_zones[child];
-                    down = child;
-                }
-
-                heap_costs[down] = sift_cost;
-                heap_zones[down] = sift_zone;
-            }
-
+            let zone = self.open.pop();
             let at_zone = zone as usize;
             if self.done[at_zone] == 1 {
                 continue;
@@ -302,7 +241,7 @@ impl WalkSearch {
                     self.came_by[to] = index;
                     self.came_from[to] = zone;
                     self.arrived[to] = ways.portal_exit[portal];
-                    self.push(through, other);
+                    self.open.push(through, other);
                 }
             }
         }

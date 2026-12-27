@@ -59,7 +59,7 @@ impl SnapshotEntries {
                 Arc::ptr_eq(ints, others) || ints == others
             }
             (SnapValue::Amounts(amounts), SnapValue::Amounts(those)) => {
-                Arc::ptr_eq(amounts, those) || Self::same_amounts(amounts, those)
+                Arc::ptr_eq(amounts, those) || amounts == those
             }
             (SnapValue::Double(one), SnapValue::Double(other)) => {
                 one == other || (one.is_nan() && other.is_nan())
@@ -71,10 +71,5 @@ impl SnapshotEntries {
             (SnapValue::Name(one), SnapValue::Name(other)) => one == other,
             _ => false,
         }
-    }
-
-    /// As Godot compares packed arrays.
-    pub fn same_amounts(a: &[f64], b: &[f64]) -> bool {
-        a.len() == b.len() && a.iter().zip(b).all(|(one, other)| one == other)
     }
 }

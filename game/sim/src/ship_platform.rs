@@ -41,8 +41,7 @@ impl ShipPlatform {
     }
 
     pub fn contains(&self, x: f64, z: f64) -> bool {
-        let end = self.area.end();
-        x >= self.area.position.x && x <= end.x && z >= self.area.position.y && z <= end.y
+        self.area.covers(x, z)
     }
 
     /// Approximate: corner plus size does not always land exactly in single precision.

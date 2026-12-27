@@ -7,6 +7,7 @@ use crate::surfaces;
 use crate::surfaces::{Contact, RailBody, RailReach, Surfaces};
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
+use crate::ShipRailing;
 
 pub struct RailContacts;
 
@@ -198,8 +199,7 @@ fn stand(
             }
 
             let railing = &s.railings[index as usize];
-            let deck = s.platforms[railing.platform as usize].height;
-            if deck > feet + step || feet >= deck + railing_height {
+            if !stands_beside(s, railing, (feet, step, railing_height)) {
                 continue;
             }
 
@@ -265,8 +265,7 @@ fn crossed(s: &Surfaces, came_from: Vec2, body: &RailBody) -> Vec<Contact> {
 
         met.push(index);
         let railing = &s.railings[index as usize];
-        let deck = s.platforms[railing.platform as usize].height;
-        if deck > feet + step || feet >= deck + railing_height {
+        if !stands_beside(s, railing, (feet, step, railing_height)) {
             continue;
         }
 
@@ -291,4 +290,11 @@ fn crossed(s: &Surfaces, came_from: Vec2, body: &RailBody) -> Vec<Contact> {
     }
 
     contacts
+}
+
+/// Whether a railing `high` over its deck is at a body's height, its feet able to rise `step`.
+#[inline]
+fn stands_beside(s: &Surfaces, railing: &ShipRailing, (feet, step, high): (f64, f64, f64)) -> bool {
+    let deck = s.platforms[railing.platform as usize].height;
+    deck <= feet + step && feet < deck + high
 }

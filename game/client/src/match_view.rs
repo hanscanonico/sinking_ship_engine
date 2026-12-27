@@ -210,7 +210,7 @@ impl MatchView {
         let Some(ghost) = &mut self.ghost else { return };
         let now = &game.now;
         let tried = [game.local_seat, now.eyes];
-        let ahead = sim::Vec3::new(forward.x as f64, forward.y as f64, forward.z as f64);
+        let ahead = drawing::axes::to_sim(forward);
         for seat in tried
             .into_iter()
             .filter_map(|seat| usize::try_from(seat).ok())

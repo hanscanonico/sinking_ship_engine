@@ -296,29 +296,12 @@ pub fn runs(
     from: Vec2,
     to: Vec2,
 ) -> Vec<(Vec2, Vec2)> {
-    let mut found = Vec::new();
     let length = from.distance_to(to);
-    let count = ((length / STEP).ceil() as i32).max(1);
-    let mut start = f64::NAN;
-    for i in 0..=count {
-        let along = length * i as f64 / count as f64;
-        let on = on_deck(layout, room, stairs, from.lerp(to, i as f64 / count as f64));
-        if on && start.is_nan() {
-            start = along;
-        }
-        if (!on || i == count) && !start.is_nan() {
-            let end = if on {
-                along
-            } else {
-                length * (i - 1) as f64 / count as f64
-            };
-            if end - start >= SHORTEST {
-                found.push((from.lerp(to, start / length), from.lerp(to, end / length)));
-            }
-            start = f64::NAN;
-        }
-    }
-    found
+    let on = |_, share| on_deck(layout, room, stairs, from.lerp(to, share));
+    room_sides::clear_runs((0.0, length), STEP, SHORTEST, on)
+        .into_iter()
+        .map(|(start, end)| (from.lerp(to, start / length), from.lerp(to, end / length)))
+        .collect()
 }
 
 fn paint(placed: &mut Vec<Placed>, room: &ShipRoom, index: usize, a: Vec2, b: Vec2) {

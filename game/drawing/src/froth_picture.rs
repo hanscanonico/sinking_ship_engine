@@ -2,7 +2,7 @@
 
 use crate::maths::{lerp, smoothstep};
 use crate::plumes::billowed;
-use crate::splash_picture::{leaning, wet};
+use crate::splash_picture::{framed, wet};
 use glam::Vec2;
 
 /// Frames along a side, played once over a lump's life, and pixels along the whole.
@@ -11,31 +11,11 @@ pub const PICTURE_SIZE: usize = 512;
 
 /// Linear: its normal across and up, how thick it is, and its cover.
 pub fn picture() -> Vec<[u8; 4]> {
-    let across = FRAMES as usize;
-    let tile = PICTURE_SIZE / across;
-    let last = (across * across - 1) as f32;
-    let high = |x: usize, y: usize| {
-        let age = (y / tile * across + x / tile) as f32 / last;
-        let within = Vec2::new((x % tile) as f32 + 0.5, (y % tile) as f32 + 0.5);
-        stands(within / tile as f32 * 2.0 - 1.0, age)
-    };
-    let heights: Vec<f32> = (0..PICTURE_SIZE * PICTURE_SIZE)
-        .map(|at| high(at % PICTURE_SIZE, at / PICTURE_SIZE))
-        .collect();
-    let at = |x: usize, y: usize| {
-        heights[y.min(PICTURE_SIZE - 1) * PICTURE_SIZE + x.min(PICTURE_SIZE - 1)]
-    };
-    let mut pixels = Vec::with_capacity(heights.len());
-    for y in 0..PICTURE_SIZE {
-        for x in 0..PICTURE_SIZE {
-            let here = at(x, y);
-            let lean = leaning(&at, (x, y), 2.0);
-            let thick = lerp(0.3, 0.95, smoothstep(0.1, 0.9, here));
-            // Soft to its edge: white is many of them, not one cut out.
-            pixels.push(wet(lean, thick, smoothstep(0.0, 1.5, here)));
-        }
-    }
-    pixels
+    framed(PICTURE_SIZE, FRAMES as usize, 2.0, stands, |lean, here| {
+        let thick = lerp(0.3, 0.95, smoothstep(0.1, 0.9, here));
+        // Soft to its edge: white is many of them, not one cut out.
+        wet(lean, thick, smoothstep(0.0, 1.5, here))
+    })
 }
 
 /// How high it stands at `p` of its tile, -1 to 1: heads on heads, torn round its edge.

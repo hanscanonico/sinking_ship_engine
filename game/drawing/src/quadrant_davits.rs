@@ -123,7 +123,7 @@ impl Davit {
                     + inward * row as f32;
                 let [x, inboard, y] = HEAD_BLOCK;
                 let head = self.at([x + part, inboard + row, y]);
-                let foot = Vec3::new(foot.x as f64, foot.y as f64, foot.z as f64);
+                let foot = crate::axes::to_sim(foot);
                 falls.push([head, foot]);
             }
         }

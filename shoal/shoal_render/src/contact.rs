@@ -23,7 +23,7 @@ pub(crate) struct Pipes {
 
 impl Pipes {
     pub fn new(device: &wgpu::Device, kit: &Kit) -> Pipes {
-        let module = kit.module(device, "contact", "contact");
+        let module = crate::shader(device, "contact", "contact");
         Pipes {
             march: kit.pipeline(device, &module, "fs_contact", FORMAT),
         }

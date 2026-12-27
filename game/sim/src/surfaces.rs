@@ -612,15 +612,10 @@ impl Surfaces {
         let cell = self.grid.cell_at(Vec2::new(x, z)) as usize;
         let floors = &self.floors[cell];
         for (index, &floor_surface) in floors.iter().enumerate() {
-            let area = self.areas[floor_surface as usize];
-            let end = area.end();
             if self.tops[floor_surface as usize] == ship_point.y
                 && step < self.floor_clearances[cell][index]
                 && self.gone[floor_surface as usize] == 0
-                && x >= area.position.x
-                && x <= end.x
-                && z >= area.position.y
-                && z <= end.y
+                && self.areas[floor_surface as usize].covers(x, z)
             {
                 best = floor_surface;
                 best_height = ship_point.y;
@@ -641,9 +636,7 @@ impl Surfaces {
                 }
 
                 let height = if self.level_rects[index] == 1 {
-                    let area = self.areas[index];
-                    let end = area.end();
-                    if !(x >= area.position.x && x <= end.x && z >= area.position.y && z <= end.y) {
+                    if !self.areas[index].covers(x, z) {
                         continue;
                     }
 
@@ -2130,12 +2123,7 @@ impl Surfaces {
                 <= blocker.radius;
         }
 
-        let area = self.areas[surface as usize];
-        let end = area.end();
-        ship_point.x >= area.position.x
-            && ship_point.x <= end.x
-            && ship_point.z >= area.position.y
-            && ship_point.z <= end.y
+        self.areas[surface as usize].covers(ship_point.x, ship_point.z)
     }
 
     /// A deck is a slab at its height, a ramp a solid wedge down to its base or open beneath.

@@ -316,6 +316,14 @@ pub struct PortLights {
     walls: Vec<(Rect2, f64, f64)>,
 }
 
+/// Of a porthole or a window: whether the first, and 2 looking to a side, 0 fore or aft.
+pub(crate) fn lit_through(opening: &ShipOpening) -> Option<(bool, i32)> {
+    let porthole = opening.kind == OpeningKind::Porthole;
+    let across = opening.facing();
+    ((porthole || opening.kind == OpeningKind::Window) && (across == 0 || across == 2))
+        .then_some((porthole, across))
+}
+
 impl PortLights {
     pub fn new(layout: &ShipLayout) -> PortLights {
         let rooms = layout.rooms.iter().filter(|room| room.name != WINDOWLESS);
@@ -328,15 +336,9 @@ impl PortLights {
             ..PortLights::default()
         };
         for opening in layout.structure.iter().flat_map(|s| &s.openings) {
-            let porthole = opening.kind == OpeningKind::Porthole;
-            if !porthole && opening.kind != OpeningKind::Window {
+            let Some((porthole, across)) = lit_through(opening) else {
                 continue;
-            }
-            // 2: looking to a side; 0: fore or aft.
-            let across = opening.facing();
-            if across != 0 && across != 2 {
-                continue;
-            }
+            };
             let into = if across == 0 {
                 &mut lights.across_x
             } else {

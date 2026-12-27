@@ -521,6 +521,13 @@ pub struct Renderer {
     since: f32,
 }
 
+/// In place of what `kept` held; how many were too many.
+fn keep_first<T: Copy>(kept: &mut Vec<T>, all: &[T], most: usize) -> u32 {
+    kept.clear();
+    kept.extend_from_slice(&all[..all.len().min(most)]);
+    (all.len() - kept.len()) as u32
+}
+
 impl Renderer {
     /// Offscreen (for captures) when the context has no surface.
     pub fn new(
@@ -1121,10 +1128,7 @@ impl Renderer {
 
     /// The first MAX_FOAM_PATCHES, the rest counted in `FrameStats::dropped`; kept until replaced.
     pub fn set_foam_patches(&mut self, patches: &[FoamPatch]) {
-        self.dropped.foam_patches = patches.len().saturating_sub(MAX_FOAM_PATCHES) as u32;
-        self.foam_patches.clear();
-        self.foam_patches
-            .extend_from_slice(&patches[..patches.len().min(MAX_FOAM_PATCHES)]);
+        self.dropped.foam_patches = keep_first(&mut self.foam_patches, patches, MAX_FOAM_PATCHES);
     }
 
     /// What moves in the sea's face, kept until replaced: the first [`MAX_STIRS`] near the eye.
@@ -1134,10 +1138,7 @@ impl Renderer {
 
     /// The first MAX_DRY_BOXES, the rest counted in `FrameStats::dropped`; kept until replaced.
     pub fn set_dry_boxes(&mut self, holds: &[DryBox]) {
-        self.dropped.dry_boxes = holds.len().saturating_sub(MAX_DRY_BOXES) as u32;
-        self.dry_boxes.clear();
-        self.dry_boxes
-            .extend_from_slice(&holds[..holds.len().min(MAX_DRY_BOXES)]);
+        self.dropped.dry_boxes = keep_first(&mut self.dry_boxes, holds, MAX_DRY_BOXES);
     }
 
     /// ADR 0048, 0066: the sea foams round it, and `Wet::sea` plating dries where it has left her.

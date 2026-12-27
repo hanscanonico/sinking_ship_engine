@@ -124,6 +124,15 @@ pub struct SinkStepper {
     law: OpeningFlow,
 }
 
+/// Of openings' two sides, the one that `cell` is not.
+pub(crate) fn other_side(first: &[i32], second: &[i32], index: usize, cell: i32) -> i32 {
+    if first[index] == cell {
+        second[index]
+    } else {
+        first[index]
+    }
+}
+
 impl SinkStepper {
     /// The other side of an opening to the sea or the sky.
     pub const OUTSIDE: i32 = -1;
@@ -807,11 +816,7 @@ impl SinkStepper {
 
     /// The cell, or OUTSIDE, on an opening's other side from `cell`.
     fn across(&self, index: usize, cell: i32) -> i32 {
-        if self.first[index] == cell {
-            self.second[index]
-        } else {
-            self.first[index]
-        }
+        other_side(&self.first, &self.second, index, cell)
     }
 
     /// Its bottom's height at the attitude last turned to.

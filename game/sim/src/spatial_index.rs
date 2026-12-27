@@ -1,6 +1,5 @@
 //! Near() answers in ascending item number, each once, so it decides as a scan of every item did.
 
-use crate::floor_clearances::cs_compare;
 use crate::rect2::Rect2;
 use crate::ship_blocker::BlockerShape;
 use crate::ship_layout::ShipLayout;
@@ -184,7 +183,7 @@ impl SpatialIndex {
             return Vec2::ZERO;
         }
 
-        heights.sort_by(cs_compare);
+        heights.sort_by(|a, b| SimMath::compare(*a, *b));
         Vec2::new(heights[0], heights[heights.len() - 1])
     }
 

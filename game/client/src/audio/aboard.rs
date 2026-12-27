@@ -1,8 +1,8 @@
 //! What of her sounds on and on: her engine, alarm, fires, seams, lifts, water and bonuses.
 
 use super::arriving::Arriving;
-use super::glam_of;
 use super::hearing::Latest;
+use drawing::axes;
 use drawing::plumes::{self, Plume};
 use drawing::sinking_fx::whole;
 use glam::Vec3;
@@ -35,15 +35,15 @@ impl Sources {
     /// All but the listener's own body and the pours.
     pub fn kept(&self, latest: &Latest, arriving: &Arriving) -> Kept<'static> {
         let fires = latest.fires.iter().map(|(at, piece, burns)| {
-            let heard = arriving.hear(CueKind::Quench, glam_of(*at), *piece);
+            let heard = arriving.hear(CueKind::Quench, axes::point(*at), *piece);
             (heard, *burns)
         });
         let seams = latest.straining.iter().map(|(at, piece, near)| {
-            let heard = arriving.hear(CueKind::Strain, glam_of(*at), *piece);
+            let heard = arriving.hear(CueKind::Strain, axes::point(*at), *piece);
             (heard, *near)
         });
         let lifts = latest.winding.iter().map(|lift| {
-            let heard = arriving.hear(CueKind::Gate, glam_of(lift.at), lift.piece);
+            let heard = arriving.hear(CueKind::Gate, axes::point(lift.at), lift.piece);
             (heard, lift.pace as f32)
         });
         Kept {
@@ -95,7 +95,7 @@ impl Sources {
 
 pub(super) fn bonuses(latest: &Latest, arriving: &Arriving) -> Vec<BonusAboard> {
     let hums = latest.hums.iter().map(|(bonus, on)| {
-        let heard = arriving.hear(CueKind::Hum, glam_of(bonus.at), *on);
+        let heard = arriving.hear(CueKind::Hum, axes::point(bonus.at), *on);
         BonusAboard {
             spot: bonus.spot,
             heard,
@@ -109,7 +109,7 @@ pub(super) fn bonuses(latest: &Latest, arriving: &Arriving) -> Vec<BonusAboard> 
 pub(super) fn pours(latest: &Latest, arriving: &Arriving) -> Vec<Pour> {
     let pours = latest.running.iter().map(|water| Pour {
         opening: water.opening,
-        heard: arriving.hear(CueKind::Pour, glam_of(water.at), water.piece),
+        heard: arriving.hear(CueKind::Pour, axes::point(water.at), water.piece),
         flow: water.flow as f32,
     });
     let mut pours: Vec<Pour> = pours.collect();
@@ -159,7 +159,7 @@ fn engines_of(ship: &ShipLayout) -> Vec<Engine> {
             let floor = sim::Vec3::new(middle.x, of.low.y, middle.z);
             Engine {
                 cell,
-                at: glam_of(floor) + Vec3::Y * 1.5,
+                at: axes::point(floor) + Vec3::Y * 1.5,
                 floor,
             }
         })

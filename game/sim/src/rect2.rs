@@ -192,6 +192,13 @@ impl Rect2 {
         )
     }
 
+    /// All its sides in.
+    #[inline]
+    pub fn covers(&self, x: f64, y: f64) -> bool {
+        let end = self.end();
+        x >= self.position.x && x <= end.x && y >= self.position.y && y <= end.y
+    }
+
     /// Its least sides in, its greatest out.
     pub fn has_point(&self, point: Vec2) -> bool {
         let end = self.end();

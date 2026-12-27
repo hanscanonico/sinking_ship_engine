@@ -1,6 +1,7 @@
 //! The lights on her open decks (C3's DeckLights), in the open air's layer (ADR 0035, 0042).
 
 use super::{ids, photometry};
+use drawing::axes;
 use drawing::deck_light_places::{self, Kind, Light};
 use drawing::deck_lights::{self, DeckLights};
 use drawing::paint::Finish;
@@ -19,10 +20,6 @@ const WELL_OUT: f64 = 0.127;
 
 /// In the order their materials are kept.
 const KINDS: [Kind; 4] = [Kind::Door, Kind::Port, Kind::Starboard, Kind::Stern];
-
-fn glam(v: sim::Vec3) -> Vec3 {
-    drawing::axes::point(v)
-}
 
 /// A lantern's glass's, or a door lamp's filament.
 fn colour(kind: Kind) -> Vec3 {
@@ -149,7 +146,7 @@ impl DeckLamps {
                 bodies.push(Body {
                     light: index,
                     kind: light.kind,
-                    place: boxed(glam(middle), glam(light.out), WELL_GLASS),
+                    place: boxed(axes::point(middle), axes::point(light.out), WELL_GLASS),
                     glows: true,
                     finish: Finish::Glow,
                     tint: None,
@@ -161,7 +158,11 @@ impl DeckLamps {
                 bodies.push(Body {
                     light: index,
                     kind: light.kind,
-                    place: boxed(glam(b.middle), glam(b.facing), glam(b.size)),
+                    place: boxed(
+                        axes::point(b.middle),
+                        axes::point(b.facing),
+                        axes::point(b.size),
+                    ),
                     glows: at == last,
                     finish: b.finish,
                     tint: b.tint,
@@ -234,7 +235,7 @@ impl DeckLamps {
                 continue;
             }
             let on = piece(light.mount.x as f32);
-            let position = on.transform_point3(glam(light.glass));
+            let position = on.transform_point3(axes::point(light.glass));
             if position.distance(camera.position) > deck_lights::REACH {
                 continue;
             }
@@ -267,7 +268,7 @@ impl DeckLamps {
             kind,
             position,
             direction: on
-                .transform_vector3(glam(deck_lights::facing(light)))
+                .transform_vector3(axes::point(deck_lights::facing(light)))
                 .normalize_or(Vec3::X),
             color: colour(light.kind),
             intensity: lumens_to_candela(self.lights.lumens(index) * mains),

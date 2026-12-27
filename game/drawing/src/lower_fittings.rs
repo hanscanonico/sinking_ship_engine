@@ -83,7 +83,7 @@ pub fn boxes<'a>(
         }
         for (at, blocker) in layout.blockers.iter().enumerate() {
             if blocker.shape != BlockerShape::Box
-                || room_furniture::is_wall(blocker)
+                || crate::room_walls::is_wall(blocker)
                 || taken[at]
                 || FurnitureKind::named(&blocker.name).is_some()
                 || (blocker.bottom - room.floor_height).abs() >= room_furniture::ON_FLOOR
@@ -111,7 +111,7 @@ pub fn boxes<'a>(
 fn behind_a_wall(layout: &ShipLayout, past: Vec2, shaft: &ShipBlocker) -> bool {
     let over = |wall: &&ShipBlocker| wall.bottom < shaft.top && wall.top > shaft.top;
     let mut walls = layout.blockers.iter().filter(over);
-    walls.any(|wall| room_furniture::is_wall(wall) && wall.area.grow(SHAFT_WALL).has_point(past))
+    walls.any(|wall| crate::room_walls::is_wall(wall) && wall.area.grow(SHAFT_WALL).has_point(past))
 }
 
 fn is_tall(blocker: &ShipBlocker) -> bool {

@@ -1,7 +1,6 @@
 //! The first-person HUD's marks that move with the eye; none shows through a wall.
 
 use crate::figure_look;
-use crate::pose_parts;
 use glam::{Vec2, Vec4};
 use sim::brawl_rules::BrawlRules;
 use sim::faces::Up;
@@ -132,10 +131,7 @@ pub fn prompt(
     surfaces: &Surfaces,
     reach: &mut Option<GrabReach>,
 ) -> Prompt {
-    if !pose_parts::whole(pose)
-        || field(me, "piece").as_i32() != 0
-        || field(me, "stagger").as_i32() > 0
-    {
+    if !pose.is_whole() || field(me, "piece").as_i32() != 0 || field(me, "stagger").as_i32() > 0 {
         return Prompt::None;
     }
 

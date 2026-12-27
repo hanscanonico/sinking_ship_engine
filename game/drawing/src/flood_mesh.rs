@@ -184,7 +184,7 @@ impl FloodMesher {
         self.lay(deck, pool, up, eye, out);
         self.run_on(deck, pool, up, &mut out.vertices[first..]);
         if runs {
-            let seen = Vec3::new(eye.x as f32, eye.y as f32, eye.z as f32);
+            let seen = crate::axes::point(eye);
             let stands = |x: f32, z: f32| {
                 let at = deck.column_of(x as f64, z as f64)?;
                 let face = self.face[at];
@@ -197,7 +197,7 @@ impl FloodMesher {
     fn stand(&mut self, deck: &Deck, pool: &Pool, up: Vec3, eye: sim::vec3::Vec3) {
         let (from, to) = pool.window;
         let (nx, nz) = (deck.along, deck.wide);
-        let seen = Vec3::new(eye.x as f32, eye.y as f32, eye.z as f32);
+        let seen = crate::axes::point(eye);
         let calm = Calm::round(deck, pool, up, seen);
         self.faces(deck, pool, calm.as_ref());
         self.flow.clear();
@@ -326,7 +326,7 @@ impl FloodMesher {
         let (nx, nz) = (deck.along, deck.wide);
         self.corners.clear();
         self.corners.resize((nx + 1) * (nz + 1), u32::MAX);
-        let seen = Vec3::new(eye.x as f32, eye.y as f32, eye.z as f32);
+        let seen = crate::axes::point(eye);
 
         // Water writes no depth: far to near, or the trough beyond a wave is drawn over its crest.
         for j in inward(0, nz, (eye.z / GRID).floor() as i64 - deck.low[1] as i64) {

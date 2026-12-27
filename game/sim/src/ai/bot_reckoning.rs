@@ -2,12 +2,13 @@
 
 use crate::ai::bot_footing::BotFooting;
 use crate::ai::bot_profile::BotProfile;
+use crate::ai::snap;
 use crate::brawl_rules::BrawlRules;
 use crate::input_frame::InputFrame;
 use crate::player_state::PlayerBody;
 use crate::shared::Shared;
 use crate::sim_math::SimMath;
-use crate::snapshot_field::{SnapValue, Snapshot};
+use crate::snapshot_field::Snapshot;
 use crate::surfaces;
 use crate::surfaces::RailBody;
 use crate::surfaces::Surfaces;
@@ -55,11 +56,11 @@ impl BotReckoning {
 
     /// Carried on by its seen velocity, its feet risen or sunk with the walk (a stair, a deck).
     pub fn reckon(&self, me: &Snapshot) -> Vec3 {
-        let seen_pos = Self::vec3_of(me, "pos");
-        let my_vel = Self::vec3_of(me, "vel");
+        let seen_pos = snap::vec3(me, "pos");
+        let my_vel = snap::vec3(me, "vel");
         let reaction_s = self.reaction_ticks as f64 * Ticks::SECONDS_PER_TICK;
         let mut now_pos = seen_pos + (Vec3::new(my_vel.x, 0.0, my_vel.z) * reaction_s);
-        if Self::int_of(me, "surface") != Surfaces::NONE {
+        if snap::int(me, "surface") != Surfaces::NONE {
             let footing = self.footing.as_ref().expect("stood on a footing");
             now_pos = now_pos.with_y(footing.borrow().feet_at(seen_pos, now_pos));
         }
@@ -87,7 +88,7 @@ impl BotReckoning {
             .as_ref()
             .expect("stood on its surfaces")
             .borrow();
-        let seen_pos = Self::vec3_of(me, "pos");
+        let seen_pos = snap::vec3(me, "pos");
         let height = self.rules.height_at(&surfaces, seen_pos);
         let pace = self.pace(height);
         let at = self.walked(&surfaces, me, seen_tick, pace, eased);
@@ -106,10 +107,10 @@ impl BotReckoning {
         pace: f64,
         eased: bool,
     ) -> Vec3 {
-        let seen_pos = Self::vec3_of(me, "pos");
-        let seen_vel = Self::vec3_of(me, "vel");
+        let seen_pos = snap::vec3(me, "pos");
+        let seen_vel = snap::vec3(me, "vel");
         let dt = Ticks::SECONDS_PER_TICK;
-        let mut surface = Self::int_of(me, "surface");
+        let mut surface = snap::int(me, "surface");
         let mut vel = Vec2::new(seen_vel.x, seen_vel.z);
         let mut at = seen_pos;
         let length = self.sent_ticks.len() as i32;
@@ -163,9 +164,9 @@ impl BotReckoning {
     }
 
     fn walking(me: &Snapshot) -> bool {
-        Self::int_of(me, "state") == PlayerBody::Grounded as i32
-            && Self::int_of(me, "stagger") == 0
-            && Self::int_of(me, "hitstop") == 0
+        snap::int(me, "state") == PlayerBody::Grounded as i32
+            && snap::int(me, "stagger") == 0
+            && snap::int(me, "hitstop") == 0
     }
 
     fn pace(&self, height: f64) -> f64 {
@@ -182,19 +183,5 @@ impl BotReckoning {
         self.footing
             .as_ref()
             .map_or(1.0, |footing| footing.borrow().seat_rules.pace)
-    }
-
-    fn int_of(me: &Snapshot, key: &str) -> i32 {
-        match me.get(key) {
-            Some(SnapValue::Int(value)) => *value,
-            other => panic!("a seat's {key}: {other:?}"),
-        }
-    }
-
-    fn vec3_of(me: &Snapshot, key: &str) -> Vec3 {
-        match me.get(key) {
-            Some(SnapValue::Vec3(value)) => *value,
-            other => panic!("a seat's {key}: {other:?}"),
-        }
     }
 }

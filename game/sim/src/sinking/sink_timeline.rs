@@ -1074,7 +1074,7 @@ fn seconds_of(microseconds: i64) -> f64 {
 }
 
 /// Godot's hex_encode.
-fn hex(bytes: &[u8]) -> String {
+pub fn hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut text = String::with_capacity(bytes.len() * 2);
     for &value in bytes {

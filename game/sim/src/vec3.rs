@@ -13,6 +13,12 @@ pub struct Vec3 {
     pub z: f64,
 }
 
+/// How far apart in her plan.
+#[inline]
+pub fn flat(a: Vec3, b: Vec3) -> f64 {
+    crate::vec2::Vec2::new(a.x - b.x, a.z - b.z).length()
+}
+
 impl Vec3 {
     pub const ZERO: Vec3 = Vec3::new(0.0, 0.0, 0.0);
     pub const UP: Vec3 = Vec3::new(0.0, 1.0, 0.0);

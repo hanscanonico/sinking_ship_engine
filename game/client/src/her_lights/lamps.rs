@@ -1,6 +1,7 @@
 //! Her lamps as Shoal lights (C3's ShipLamps), inside her only, at her mains' share (ADR 0042).
 
 use super::{ids, photometry};
+use drawing::axes;
 use drawing::ship_lamps::{self, Lamp, ShipLamps};
 use glam::{Mat4, Quat, Vec3};
 use shoal_render::{lumens_to_candela, Camera, LightKind, LightShadow, LocalLight, LAYER_INSIDE};
@@ -25,14 +26,6 @@ pub struct Lamps {
     waits: Vec<u32>,
     /// Per lamp that waits, whether what moved is on its own deck: a floor keeps most others' light.
     overhead: Vec<bool>,
-}
-
-fn sim(v: Vec3) -> sim::Vec3 {
-    sim::Vec3::new(v.x as f64, v.y as f64, v.z as f64)
-}
-
-fn glam(v: sim::Vec3) -> Vec3 {
-    Vec3::new(v.x as f32, v.y as f32, v.z as f32)
 }
 
 impl Lamps {
@@ -104,7 +97,7 @@ impl Lamps {
 
     /// Where it stands or hangs at rest, in her ship space.
     pub fn place(&self, index: usize) -> Vec3 {
-        glam(self.lamps.lamp(index).place)
+        axes::point(self.lamps.lamp(index).place)
     }
 
     /// `mains`: what reaches a lamp at a place of hers; `hung`: a hanging one's light, swung.
@@ -122,7 +115,8 @@ impl Lamps {
             .transform_vector3(camera.forward())
             .normalize_or_zero();
         let (_, turn, _) = ship.to_scale_rotation_translation();
-        self.lamps.shade(sim(eye), sim(facing), turn);
+        self.lamps
+            .shade(axes::to_sim(eye), axes::to_sim(facing), turn);
         let lit: Vec<(usize, Vec3, Quat, Mat4)> = (0..self.lamps.count())
             .filter(|&index| self.lamps.lamp_on(index) && mains(self.place(index)) > 0.0)
             .map(|index| {

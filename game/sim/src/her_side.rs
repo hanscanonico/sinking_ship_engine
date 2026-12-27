@@ -4,7 +4,6 @@ use crate::faces::Faces;
 use crate::geometry2d::Geometry2D;
 use crate::ship_layout::ShipLayout;
 use crate::sim_math::SimMath;
-use crate::sinking::hull_section::HullSection;
 use crate::sinking::ship_opening::{OpeningKind, ShipOpening};
 use crate::sinking::ship_structure::ShipStructure;
 use crate::surfaces::Contact;
@@ -111,7 +110,7 @@ impl HerSide {
         };
 
         let stern = first.x - (first.length * 0.5);
-        let aft = breadth(first, y, way);
+        let aft = first.reach(y, way);
         if aft > 0.0 {
             if !layout.torn[0] {
                 meet(Vec2::new(stern, 0.0), side(stern, aft), true);
@@ -124,12 +123,12 @@ impl HerSide {
                 continue;
             }
 
-            let (from, to) = (breadth(&pair[0], y, way), breadth(&pair[1], y, way));
+            let (from, to) = (pair[0].reach(y, way), pair[1].reach(y, way));
             if from > 0.0 || to > 0.0 {
                 meet(side(pair[0].x, from), side(pair[1].x, to), false);
             }
         }
-        let fore = breadth(last, y, way);
+        let fore = last.reach(y, way);
         if fore > 0.0 && !layout.torn[1] {
             let stem = Vec2::new(last.x + (last.length * 0.5), 0.0);
             meet(side(last.x, fore), stem, true);
@@ -157,14 +156,5 @@ impl HerSide {
                 && high > door.centre.y - half.y
                 && low < door.centre.y + half.y
         })
-    }
-}
-
-fn breadth(section: &HullSection, y: f64, way: i32) -> f64 {
-    let shell = section.shell_at(y, way);
-    if shell.is_nan() {
-        0.0
-    } else {
-        SimMath::abs(shell)
     }
 }

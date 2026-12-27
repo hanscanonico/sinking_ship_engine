@@ -1,6 +1,7 @@
 //! A film's person as they are drawn from farther off (ADR 0550): fewer faces and ribbons of hair.
 
 use drawing::figure_look::{is_built, BROW_LOCKS, LOCKS, MOUSTACHE_LOCKS};
+use drawing::maths::root;
 use glam::Vec3;
 use shoal_asset::figure::{FigurePart, MorphTarget};
 use shoal_render::{simplified, SkinnedVertex};
@@ -57,24 +58,16 @@ struct Piece {
     faces: usize,
 }
 
-fn root(of: &mut [u32], mut at: u32) -> u32 {
-    while of[at as usize] != at {
-        of[at as usize] = of[of[at as usize] as usize];
-        at = of[at as usize];
-    }
-    at
-}
-
 /// Of each corner, the first one it hangs together with.
-fn pieces(part: &FigurePart) -> Vec<u32> {
-    let mut of: Vec<u32> = (0..part.vertices.len() as u32).collect();
+fn pieces(part: &FigurePart) -> Vec<usize> {
+    let mut of: Vec<usize> = (0..part.vertices.len()).collect();
     for &[a, b, c] in part.indices.as_chunks::<3>().0 {
         for (a, b) in [(a, b), (b, c)] {
-            let (a, b) = (root(&mut of, a), root(&mut of, b));
-            of[a.max(b) as usize] = a.min(b);
+            let (a, b) = (root(&mut of, a as usize), root(&mut of, b as usize));
+            of[a.max(b)] = a.min(b);
         }
     }
-    (0..of.len() as u32).map(|at| root(&mut of, at)).collect()
+    (0..of.len()).map(|at| root(&mut of, at)).collect()
 }
 
 /// Whether these are two edges, corner by corner, of a strip as film_hair.py lays one.
@@ -96,7 +89,7 @@ impl Farther {
     /// `part` with less of it, each corner's own ways to move still its own.
     pub fn worn(&self, part: &FigurePart) -> FigurePart {
         let of = pieces(part);
-        let mut each: BTreeMap<u32, Piece> = BTreeMap::new();
+        let mut each: BTreeMap<usize, Piece> = BTreeMap::new();
         if part.name.ends_with(LOCKS) {
             for (corner, &first) in of.iter().enumerate() {
                 let piece = each.entry(first).or_default();
@@ -116,7 +109,7 @@ impl Farther {
         let mut indices = Vec::new();
         let mut ribbons = 0;
         for (&first, piece) in &each {
-            let span = first as usize..piece.last + 1;
+            let span = first..piece.last + 1;
             let corners = &part.vertices[span.clone()];
             if piece.corners != span.len() || !is_ribbon(corners, piece.faces) {
                 continue;
@@ -136,8 +129,8 @@ impl Farther {
                 let [at, to] = [a, b].map(|edge| Vec3::from(corners[edge].base.pos));
                 let half = (to - at) * (0.5 * wide);
                 let middle = (at + to) * 0.5;
-                left.push((first + a as u32, middle - half));
-                left.push((first + b as u32, middle + half));
+                left.push(((first + a) as u32, middle - half));
+                left.push(((first + b) as u32, middle + half));
             }
             for a in (begins..left.len() as u32 - 2).step_by(2) {
                 indices.extend([a, a + 1, a + 3, a, a + 3, a + 2]);

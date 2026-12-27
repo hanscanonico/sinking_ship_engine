@@ -213,6 +213,47 @@ pub struct Asked {
     pub buttons: i32,
 }
 
+/// The player's in place of the first `like` it, then the game's that no other action was given.
+pub(crate) fn answering<T: Copy + PartialEq>(
+    chosen: &BTreeMap<String, T>,
+    action: &str,
+    mut others: Vec<T>,
+    like: impl Fn(T, T) -> bool,
+) -> Vec<T> {
+    let mut all = Vec::new();
+    if let Some(&mine) = chosen.get(action) {
+        all.push(mine);
+        if !others.is_empty() {
+            others.remove(others.iter().position(|&k| like(mine, k)).unwrap_or(0));
+        }
+    }
+    for one in others {
+        let elsewhere = chosen
+            .iter()
+            .any(|(other, given)| other != action && *given == one);
+        if !elsewhere && !all.contains(&one) {
+            all.push(one);
+        }
+    }
+    all
+}
+
+/// The action that was shown with `input` gets the `old` one of the action now given it.
+pub(crate) fn exchange<T>(
+    chosen: &mut BTreeMap<String, T>,
+    (action, input): (&str, T),
+    other: Option<&str>,
+    old: Option<T>,
+) {
+    if let Some(other) = other {
+        match old {
+            Some(old) => chosen.insert(other.to_string(), old),
+            None => chosen.remove(other),
+        };
+    }
+    chosen.insert(action.to_string(), input);
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KeyBindings {
     chosen: BTreeMap<String, KeyInput>,
@@ -235,24 +276,9 @@ impl KeyBindings {
 
     /// The player's in place of the game's first of its kind, so the arrows still move.
     pub fn keys_of(&self, action: &str) -> Vec<KeyInput> {
-        let mut keys = Vec::new();
-        let mut others = defaults_of(action);
-        if let Some(&mine) = self.chosen.get(action) {
-            keys.push(mine);
-            if !others.is_empty() {
-                let first = others
-                    .iter()
-                    .position(|k| k.is_mouse() == mine.is_mouse())
-                    .unwrap_or(0);
-                others.remove(first);
-            }
-        }
-        for key in others {
-            if !self.given_elsewhere(action, key) && !keys.contains(&key) {
-                keys.push(key);
-            }
-        }
-        keys
+        answering(&self.chosen, action, defaults_of(action), |mine, key| {
+            key.is_mouse() == mine.is_mouse()
+        })
     }
 
     /// The hints': the first it answers to.
@@ -291,30 +317,14 @@ impl KeyBindings {
     /// The action shown with `input` gets `action`'s old key.
     fn put(&mut self, action: &str, input: KeyInput) {
         let old = self.shown(action);
-        if let Some(other) = ACTIONS
+        let other = ACTIONS
             .iter()
-            .find(|other| **other != action && self.shown(other) == Some(input))
-        {
-            match old {
-                Some(old) => {
-                    self.chosen.insert(other.to_string(), old);
-                }
-                None => {
-                    self.chosen.remove(*other);
-                }
-            }
-        }
-        self.chosen.insert(action.to_string(), input);
+            .find(|other| **other != action && self.shown(other) == Some(input));
+        exchange(&mut self.chosen, (action, input), other.copied(), old);
     }
 
     pub fn reset(&mut self) {
         self.chosen.clear();
-    }
-
-    fn given_elsewhere(&self, action: &str, key: KeyInput) -> bool {
-        self.chosen
-            .iter()
-            .any(|(other, chosen)| other != action && *chosen == key)
     }
 
     pub fn held(&self, action: &str, down: &dyn Fn(KeyInput) -> bool) -> bool {

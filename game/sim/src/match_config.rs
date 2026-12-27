@@ -9,6 +9,7 @@ use crate::prop_kind::PropKind;
 use crate::prop_kinds::PropKinds;
 use crate::seed_streams::SeedStreams;
 use crate::shape_stock::ShapeStock;
+use crate::shared::same_or_none;
 use crate::shared::Shared;
 use crate::ship_layout::ShipLayout;
 use crate::sim_math::SimMath;
@@ -565,22 +566,15 @@ impl MatchConfig {
 
     /// Without walking her ship: rules, ship, bonus rules by pointer; scenario, sea, grid by value.
     pub fn holds(&self, fields: &DataFields) -> bool {
-        fn same<T>(mine: &Option<Arc<T>>, theirs: &Option<Arc<T>>) -> bool {
-            match (mine, theirs) {
-                (None, None) => true,
-                (Some(mine), Some(theirs)) => Arc::ptr_eq(mine, theirs),
-                _ => false,
-            }
-        }
-
         fn alike<T: Describe + 'static>(mine: &Option<Arc<T>>, theirs: &Option<Arc<T>>) -> bool {
-            same(mine, theirs) || MatchConfig::describe(mine) == MatchConfig::describe(theirs)
+            same_or_none(mine, theirs)
+                || MatchConfig::describe(mine) == MatchConfig::describe(theirs)
         }
 
         Arc::ptr_eq(&self.rules, &fields.rules)
             && Arc::ptr_eq(&self.ship, &fields.ship)
             && self.countdown_ticks == fields.countdown_ticks
-            && same(&self.bonus_rules, &fields.bonus_rules)
+            && same_or_none(&self.bonus_rules, &fields.bonus_rules)
             && alike(&self.sea_if_any(), &fields.sea)
             && alike(&self.grid_if_any(), &fields.grid)
             && (Arc::ptr_eq(&self.scenario, &fields.scenario)

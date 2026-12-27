@@ -130,14 +130,9 @@ pub fn dress(fittings: &mut Fittings) {
         .chain(others.iter().map(|light| light.centre))
         .collect();
     for opening in &structure.openings {
-        let porthole = opening.kind == OpeningKind::Porthole;
-        if !porthole && opening.kind != OpeningKind::Window {
+        let Some((porthole, axis)) = house_trim::lit_through(opening) else {
             continue;
-        }
-        let axis = opening.facing();
-        if axis != 0 && axis != 2 {
-            continue;
-        }
+        };
         let along_x = axis == 2;
         let each = if porthole {
             ports(layout, opening)

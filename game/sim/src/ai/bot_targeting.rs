@@ -551,15 +551,19 @@ impl BotTargeting {
         )
     }
 
+    /// Not itself, and seen now, not remembered.
+    fn sees_another(&self, entry: &Snapshot, state: PlayerBody) -> bool {
+        snap::int(entry, "seat") != self.seat
+            && snap::int(entry, "state") == state as i32
+            && !entry.contains_key(BotView::REMEMBERED)
+    }
+
     /// A swimmer within guard_range_m may climb out at the bot's feet; -1 for none.
     pub fn swimmer_near(&self, seen: &Snapshot, my_pos: Vec3) -> i32 {
         let mut nearest = -1;
         let mut best = self.profile.guard_range_m;
         for entry in snap::records(seen, "seats").iter() {
-            if snap::int(entry, "seat") == self.seat
-                || snap::int(entry, "state") != PlayerBody::Swimming as i32
-                || entry.contains_key(BotView::REMEMBERED)
-            {
+            if !self.sees_another(entry, PlayerBody::Swimming) {
                 continue;
             }
 
@@ -587,10 +591,7 @@ impl BotTargeting {
             self.rules.height_at(&surfaces, my_pos),
         );
         for entry in snap::records(seen, "seats").iter() {
-            if snap::int(entry, "seat") == self.seat
-                || snap::int(entry, "state") != PlayerBody::Grounded as i32
-                || entry.contains_key(BotView::REMEMBERED)
-            {
+            if !self.sees_another(entry, PlayerBody::Grounded) {
                 continue;
             }
 

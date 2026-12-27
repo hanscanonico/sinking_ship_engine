@@ -7,7 +7,7 @@ use drawing::figure_look::{is_built, FigureLook, GILT};
 use drawing::figure_sway::Bend;
 use drawing::grand_stair::Grand;
 use drawing::people_fx;
-use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
+use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_asset::figure::{Clip, Figure, FigurePart, GpuFigure};
 use shoal_render::{MaterialHandle, Renderer, SkinnedItem, SkinnedMeshHandle, SkinnedVertex, Wet};
 use sim::surfaces::Surfaces;
@@ -391,13 +391,6 @@ impl Posed {
     }
 }
 
-/// A figure looks along its own +Z.
-fn stood(up: Vec3, ahead: Vec3) -> Quat {
-    let up = up.normalize_or(Vec3::Y);
-    let ahead = (ahead - up * ahead.dot(up)).normalize_or(up.any_orthonormal_vector());
-    Quat::from_mat3(&Mat3::from_cols(up.cross(ahead), up, ahead))
-}
-
 /// Between two turns by the way its rest lies: the short way leaps as they come half a turn apart.
 fn mixed(rest: Quat, into: Quat, from: Quat, share: f32) -> Quat {
     let near = |turn: Quat| Vec4::from(if rest.dot(turn) < 0.0 { -turn } else { turn });
@@ -411,7 +404,7 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
     let bones = &set.bones[hired.which];
     let skeleton = &figure.skeleton;
     let scale = hired.look.height;
-    let turn = stood(one.up, one.ahead);
+    let turn = crate::grasp::facing(one.up, one.ahead);
     let mut feet = one.feet;
     let hers = one
         .her
@@ -631,7 +624,7 @@ mod tests {
     fn a_figure_stands_the_way_up_it_is_told_and_faces_ahead() {
         let ahead = Vec3::new(3.0, 0.4, 1.0);
         let up = Vec3::new(0.1, 1.0, 0.0).normalize();
-        let turn = stood(up, ahead);
+        let turn = crate::grasp::facing(up, ahead);
         assert!((turn * Vec3::Y).distance(up) < 1e-5);
         assert!((turn * Vec3::Z).dot(ahead.normalize()) > 0.95);
         assert!((turn * Vec3::Z).dot(up).abs() < 1e-5);

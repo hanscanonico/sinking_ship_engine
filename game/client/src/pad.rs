@@ -7,7 +7,7 @@ use shell::keys::PAD_ACTIONS;
 use shell::{KeyWords, Language};
 use shoal_app::{PadButton, PadFamily};
 
-use crate::bindings::Asked;
+use crate::bindings::{answering, exchange, Asked};
 
 pub const BUTTONS: [PadButton; 16] = [
     PadButton::South,
@@ -66,20 +66,12 @@ impl PadBindings {
 
     /// The player's first, then the game's others that no other action was given.
     pub fn buttons_of(&self, action: &str) -> Vec<PadButton> {
-        let mut buttons = Vec::new();
-        let mut others = defaults_of(action).to_vec();
-        if let Some(&mine) = self.chosen.get(action) {
-            buttons.push(mine);
-            if !others.is_empty() {
-                others.remove(0);
-            }
-        }
-        for button in others {
-            if !self.given_elsewhere(action, button) && !buttons.contains(&button) {
-                buttons.push(button);
-            }
-        }
-        buttons
+        answering(
+            &self.chosen,
+            action,
+            defaults_of(action).to_vec(),
+            |_, _| true,
+        )
     }
 
     pub fn shown(&self, action: &str) -> Option<PadButton> {
@@ -92,27 +84,15 @@ impl PadBindings {
             return false;
         }
         let old = self.shown(action);
-        if let Some(other) = PAD_ACTIONS
+        let other = PAD_ACTIONS
             .iter()
-            .find(|other| **other != action && self.shown(other) == Some(button))
-        {
-            match old {
-                Some(old) => self.chosen.insert(other.to_string(), old),
-                None => self.chosen.remove(*other),
-            };
-        }
-        self.chosen.insert(action.to_string(), button);
+            .find(|other| **other != action && self.shown(other) == Some(button));
+        exchange(&mut self.chosen, (action, button), other.copied(), old);
         true
     }
 
     pub fn reset(&mut self) {
         self.chosen.clear();
-    }
-
-    fn given_elsewhere(&self, action: &str, button: PadButton) -> bool {
-        self.chosen
-            .iter()
-            .any(|(other, chosen)| other != action && *chosen == button)
     }
 
     pub fn held(&self, pad: &shoal_app::Pad, action: &str) -> bool {

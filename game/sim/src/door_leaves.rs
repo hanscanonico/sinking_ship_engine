@@ -206,6 +206,15 @@ impl DoorLeaves {
         self.names[door as usize].clone()
     }
 
+    /// Metres along its wall where a line crosses it.
+    #[inline]
+    fn along_at(&self, door: usize, start: Vec2, end: Vec2) -> Option<f64> {
+        let axis = if self.axes[door] == 0 { 0 } else { 1 };
+        let a = start[axis] - self.planes[door];
+        let b = end[axis] - self.planes[door];
+        (a * b <= 0.0 && a != b).then(|| start.lerp(end, a / (a - b))[1 - axis])
+    }
+
     /// `crossed` with the leaf all the way across: a line this says no to no shut ever crosses.
     pub fn may_cross(&self, door: i32, start: Vec2, end: Vec2, low: f64, high: f64) -> bool {
         let door = door as usize;
@@ -213,14 +222,9 @@ impl DoorLeaves {
             return false;
         }
 
-        let axis = if self.axes[door] == 0 { 0 } else { 1 };
-        let a = start[axis] - self.planes[door];
-        let b = end[axis] - self.planes[door];
-        if a * b > 0.0 || a == b {
+        let Some(along) = self.along_at(door, start, end) else {
             return false;
-        }
-
-        let along = start.lerp(end, a / (a - b))[1 - axis];
+        };
         along >= self.jambs[door] && along <= self.jambs[door] + self.widths[door]
     }
 
@@ -240,14 +244,9 @@ impl DoorLeaves {
                 continue;
             }
 
-            let axis = if self.axes[door] == 0 { 0 } else { 1 };
-            let a = start[axis] - self.planes[door];
-            let b = end[axis] - self.planes[door];
-            if a * b > 0.0 || a == b {
+            let Some(along) = self.along_at(door, start, end) else {
                 continue;
-            }
-
-            let along = start.lerp(end, a / (a - b))[1 - axis];
+            };
             if self.off_leaf(door, along) <= 0.0 {
                 return true;
             }

@@ -1,7 +1,7 @@
 //! The bug report (ADR 0205): F8 writes the frame, the words, the match and the log.
 
+use crate::written_off::WrittenOff;
 use std::path::{Path, PathBuf};
-use std::thread::JoinHandle;
 
 use crate::match_loop::Control;
 use crate::play::Play;
@@ -33,13 +33,7 @@ struct Open {
 pub struct BugReport {
     open: Option<Open>,
     told: Option<(f64, String)>,
-    writing: Vec<JoinHandle<()>>,
-}
-
-impl Drop for BugReport {
-    fn drop(&mut self) {
-        self.join();
-    }
+    writing: WrittenOff,
 }
 
 /// What the overlay draws of it.
@@ -65,7 +59,7 @@ impl BugReport {
         };
         open.shot_due = false;
         let path = open.folder.join(SHOT);
-        self.write(move || {
+        self.writing.start(move || {
             if let Err(why) = image::save_buffer(&path, &px, w, h, image::ExtendedColorType::Rgba8)
             {
                 log::warn!("bug report: {}: {why}", path.display());
@@ -85,17 +79,6 @@ impl BugReport {
             .filter(|open| !open.shot_due)
             .map(|open| open.text.clone());
         (text.is_some() || told.is_some()).then_some(Panel { text, told })
-    }
-
-    fn write(&mut self, work: impl FnOnce() + Send + 'static) {
-        self.writing.retain(|writing| !writing.is_finished());
-        self.writing.push(std::thread::spawn(work));
-    }
-
-    fn join(&mut self) {
-        for writing in self.writing.drain(..) {
-            let _ = writing.join();
-        }
     }
 }
 
@@ -219,7 +202,7 @@ impl Play {
         let watched = self.flow.as_ref().and_then(|f| f.watching()).cloned();
         if let Some(file) = watched {
             let path = replay;
-            self.report.write(move || {
+            self.report.writing.start(move || {
                 if let Err(why) = shell::files::write_whole(&path, &file.to_bytes()) {
                     log::warn!("bug report: {}: {why}", path.display());
                 }
@@ -229,7 +212,7 @@ impl Play {
         }
         if let Some(log) = crate::logs::current().map(Path::to_path_buf) {
             let path = folder.join("log.txt");
-            self.report.write(move || {
+            self.report.writing.start(move || {
                 let kept = std::fs::read_to_string(&log).map(|log| tail(&log, LOG_LINES));
                 if let Err(why) = kept.and_then(|kept| std::fs::write(&path, kept)) {
                     log::warn!("bug report: {}: {why}", path.display());
@@ -278,7 +261,7 @@ impl Play {
         if open.grabbed {
             ctx.grab_cursor(self.grab_asked);
         }
-        self.report.join();
+        self.report.writing.join();
         let told = if keep {
             let path = open.folder.join("report.md");
             let report = written(&open.text, &open.context, &open.folder);

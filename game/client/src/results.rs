@@ -200,14 +200,9 @@ pub fn draw_results(
     .collect();
     let button_text = look.menu(BUTTON);
     let labels: Vec<String> = presses.iter().map(|(_, l, _)| label(lang, l)).collect();
-    let button_ws: Vec<f32> = labels
-        .iter()
-        .map(|l| ui.measure(l, &button_text, None).x + 44.0)
-        .collect();
-    let buttons_width: f32 = button_ws.iter().sum::<f32>() + 16.0 * button_ws.len() as f32;
-    let button_h = ui.measure("Ag", &button_text, None).y + 16.0;
+    let buttons = Buttons::measured(ui, &button_text, &labels);
 
-    let inner_w = tables_width.max(buttons_width).max(420.0);
+    let inner_w = tables_width.max(buttons.width).max(420.0);
     let title_h = ui.measure(&model.title, &title, Some(inner_w)).y;
     let rows_h = table_height(ui, look, model.rows.len());
     let session_h = model.session.as_ref().map_or(0.0, |(t, _, rows)| {
@@ -228,7 +223,7 @@ pub fn draw_results(
         + 4.0
         + seed_h
         + 18.0
-        + button_h
+        + buttons.high
         + 12.0
         + hint_h;
     let plate = Rect::centered(screen.center(), Vec2::new(inner_w + 72.0, inner_h + 56.0));
@@ -289,18 +284,8 @@ pub fn draw_results(
     }
     y += seed_h + 18.0;
 
-    let mut pressed = None;
-    let mut x = inner.center().x - buttons_width * 0.5 + 8.0;
-    let row = presses.iter().zip(labels.iter().zip(&button_ws));
-    for (at, ((press, _, enabled), (text, w))) in row.enumerate() {
-        let r = Rect::new(x, y, *w, button_h);
-        let style = button_style(look, *enabled, at == 0);
-        if ui.button(button_id(*press), r, text, &style).clicked && *enabled {
-            pressed = Some(*press);
-        }
-        x += w + 16.0;
-    }
-    y += button_h + 12.0;
+    let pressed = buttons.drawn(ui, look, &presses, (inner.center().x, y), button_id);
+    y += buttons.high + 12.0;
     ui.text_in(
         Rect::new(inner.x, y, inner.w, hint_h),
         &model.hint,
@@ -308,6 +293,52 @@ pub fn draw_results(
         VAlign::Top,
     );
     pressed
+}
+
+/// A plate's buttons, side by side.
+struct Buttons<'l> {
+    labels: &'l [String],
+    widths: Vec<f32>,
+    width: f32,
+    high: f32,
+}
+
+impl Buttons<'_> {
+    fn measured<'l>(ui: &mut Ui, text: &TextStyle, labels: &'l [String]) -> Buttons<'l> {
+        let widths: Vec<f32> = labels
+            .iter()
+            .map(|label| ui.measure(label, text, None).x + 44.0)
+            .collect();
+        Buttons {
+            labels,
+            width: widths.iter().sum::<f32>() + 16.0 * widths.len() as f32,
+            high: ui.measure("Ag", text, None).y + 16.0,
+            widths,
+        }
+    }
+
+    /// The one pressed, if any.
+    fn drawn(
+        &self,
+        ui: &mut Ui,
+        look: &UiLook,
+        presses: &[(ResultsPress, &str, bool)],
+        (middle, y): (f32, f32),
+        id: fn(ResultsPress) -> Id,
+    ) -> Option<ResultsPress> {
+        let mut pressed = None;
+        let mut x = middle - self.width * 0.5 + 8.0;
+        let row = presses.iter().zip(self.labels.iter().zip(&self.widths));
+        for (at, ((press, _, enabled), (text, w))) in row.enumerate() {
+            let r = Rect::new(x, y, *w, self.high);
+            let style = button_style(look, *enabled, at == 0);
+            if ui.button(id(*press), r, text, &style).clicked && *enabled {
+                pressed = Some(*press);
+            }
+            x += w + 16.0;
+        }
+        pressed
+    }
 }
 
 /// While the match goes on (ADR 0108).
@@ -387,18 +418,13 @@ fn plate(
     let fate = fate_style(look);
     let hint = small_style(look, 15.0);
     let button_text = look.menu(BUTTON);
-    let ws: Vec<f32> = labels
-        .iter()
-        .map(|l| ui.measure(l, &button_text, None).x + 44.0)
-        .collect();
-    let buttons_w: f32 = ws.iter().sum::<f32>() + 16.0 * ws.len() as f32;
-    let button_h = ui.measure("Ag", &button_text, None).y + 16.0;
+    let buttons = Buttons::measured(ui, &button_text, labels);
     let title_size = ui.measure(title_text, &title, Some(900.0));
     let line_w = ui.measure(line, &fate, Some(900.0)).x;
-    let inner_w = title_size.x.max(buttons_w).max(line_w).max(360.0);
+    let inner_w = title_size.x.max(buttons.width).max(line_w).max(360.0);
     let fate_h = ui.measure(line, &fate, Some(inner_w)).y;
     let hint_h = ui.measure(hint_text, &hint, Some(inner_w)).y;
-    let inner_h = title_size.y + 8.0 + fate_h + 4.0 + 12.0 + hint_h + 16.0 + button_h;
+    let inner_h = title_size.y + 8.0 + fate_h + 4.0 + 12.0 + hint_h + 16.0 + buttons.high;
     let plate = Rect::centered(screen.center(), Vec2::new(inner_w + 60.0, inner_h + 40.0));
     look.plaque(ui, plate);
     let inner = plate.inset_xy(30.0, 20.0);
@@ -424,18 +450,7 @@ fn plate(
         VAlign::Top,
     );
     y += hint_h + 16.0;
-    let mut pressed = None;
-    let mut x = inner.center().x - buttons_w * 0.5 + 8.0;
-    let row = presses.iter().zip(labels.iter().zip(&ws));
-    for (at, ((press, _, enabled), (text, w))) in row.enumerate() {
-        let r = Rect::new(x, y, *w, button_h);
-        let style = button_style(look, *enabled, at == 0);
-        if ui.button(id(*press), r, text, &style).clicked && *enabled {
-            pressed = Some(*press);
-        }
-        x += w + 16.0;
-    }
-    pressed
+    buttons.drawn(ui, look, presses, (inner.center().x, y), id)
 }
 
 #[cfg(test)]

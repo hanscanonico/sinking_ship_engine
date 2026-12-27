@@ -506,7 +506,7 @@ impl<'a> Look<'a> {
         if let Some(piece) = self.pieces.iter().find(|piece| piece.index == blocker) {
             return piece.kind.name().to_owned();
         }
-        if room_furniture::is_wall(box_) {
+        if room_walls::is_wall(box_) {
             return "a wall".to_owned();
         }
         if box_.name.is_empty() {
@@ -566,10 +566,10 @@ impl<'a> Look<'a> {
                     let at = doorway.point(along, across, doorway.sill);
                     Vec2::new(at.x, at.z)
                 };
-                let lane = span(plan(gap.0, near), plan(gap.1, far)).grow(-SLIVER);
+                let lane = Rect2::between(plan(gap.0, near), plan(gap.1, far)).grow(-SLIVER);
                 let rails = layout.railings.iter().filter(on_sill);
                 let taken: Vec<(f64, f64)> = rails
-                    .filter(|rail| span(rail.from, rail.to).intersects(lane, true))
+                    .filter(|rail| Rect2::between(rail.from, rail.to).intersects(lane, true))
                     .map(|rail| (along(rail.from), along(rail.to)))
                     .map(|(a, b)| (a.min(b).max(gap.0), a.max(b).min(gap.1)))
                     .collect();
@@ -609,12 +609,12 @@ impl<'a> Look<'a> {
                     }
                     let a = room_walls::on_side(room, side, gap.0, 0.0);
                     let b = room_walls::on_side(room, side, gap.1, self.lane);
-                    let door = span(a, b);
+                    let door = Rect2::between(a, b);
                     let mut taken: Vec<(f64, f64, String)> = Vec::new();
                     for blocker in self.walls.near(door) {
                         let box_ = &layout.blockers[blocker];
                         let plan = room_walls::plan_of(box_);
-                        if room_furniture::is_wall(box_)
+                        if room_walls::is_wall(box_)
                             || box_.in_a_stair()
                             || box_.top <= floor + self.shin
                             || box_.bottom >= floor + self.head
@@ -781,14 +781,14 @@ impl<'a> Look<'a> {
                     if apart >= CUBICLE {
                         continue;
                     }
-                    let between = span(one.get_center(), two.get_center()).grow(0.01);
+                    let between = Rect2::between(one.get_center(), two.get_center()).grow(0.01);
                     let parted = self
                         .walls
                         .near(between)
                         .into_iter()
                         .map(|index| &self.layout.blockers[index])
                         .any(|box_| {
-                            room_furniture::is_wall(box_)
+                            room_walls::is_wall(box_)
                                 && box_.bottom <= floor + SLIVER
                                 && box_.top >= floor + PARTITION
                                 && box_.area.intersects(between, false)
@@ -939,11 +939,6 @@ fn gather(fittings: &Fittings<'_>, rooms: &RoomIndex, into: &mut [Vec<Drawn>]) {
     }
 }
 
-fn span(a: Vec2, b: Vec2) -> Rect2 {
-    Rect2::new(Vec2::new(a.x.min(b.x), a.y.min(b.y)), Vec2::ZERO)
-        .expand(Vec2::new(a.x.max(b.x), a.y.max(b.y)))
-}
-
 /// The strip before a box's side that `facing` points out of, from `near` to `far` off it.
 fn before(area: Rect2, facing: Vec2, near: f64, far: f64) -> Rect2 {
     let middle = area.get_center();
@@ -951,7 +946,7 @@ fn before(area: Rect2, facing: Vec2, near: f64, far: f64) -> Rect2 {
     let along = Vec2::new(facing.y.abs(), facing.x.abs());
     let half_long = along.dot(area.size).abs() * 0.5 - SLIVER;
     let face = middle + facing * half_deep;
-    span(
+    Rect2::between(
         face + facing * near - along * half_long,
         face + facing * far + along * half_long,
     )

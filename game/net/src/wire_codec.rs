@@ -417,7 +417,7 @@ impl WireCodec {
 
     /// Godot's hex_encode.
     pub fn hex_encode(bytes: &[u8]) -> String {
-        bytes.iter().map(|value| format!("{value:02x}")).collect()
+        sim::sinking::sink_timeline::hex(bytes)
     }
 
     /// Godot's hex_decode: none for a text it cannot read.
@@ -912,7 +912,7 @@ fn put_amounts(
     kept: &mut Kept,
     pushed: &mut Vec<String>,
 ) {
-    if !SnapshotEntries::same_amounts(amounts, &kept.amounts) || kept.amount_numbers.is_empty() {
+    if *amounts != kept.amounts[..] || kept.amount_numbers.is_empty() {
         let mut walked = Values::new(Vec::new());
         let given = SnapValue::Amounts(Arc::new(amounts.to_vec()));
         put_field(&mut walked, Some(&given), field, pushed);

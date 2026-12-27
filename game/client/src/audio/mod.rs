@@ -449,7 +449,3 @@ impl Drop for Audio {
         }
     }
 }
-
-fn glam_of(v: sim::Vec3) -> Vec3 {
-    Vec3::new(v.x as f32, v.y as f32, v.z as f32)
-}

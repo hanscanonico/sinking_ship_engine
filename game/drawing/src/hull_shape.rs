@@ -663,10 +663,13 @@ impl HullShape {
         points
     }
 
+    fn past_ends(&self, x: f64) -> bool {
+        x < self.stations[0] || x > self.stations[self.stations.len() - 1]
+    }
+
     /// `way` 1 starboard, -1 port; NaN past her ends, keel or sheer.
     pub fn breadth(&self, x: f64, y: f64, way: i32) -> f64 {
-        let stations = &self.stations;
-        if x < stations[0] || x > stations[stations.len() - 1] {
+        if self.past_ends(x) {
             return f64::NAN;
         }
         let fore = self.fore(x);
@@ -741,8 +744,7 @@ impl HullShape {
 
     /// NaN past her ends.
     pub fn keel(&self, x: f64) -> f64 {
-        let stations = &self.stations;
-        if x < stations[0] || x > stations[stations.len() - 1] {
+        if self.past_ends(x) {
             return f64::NAN;
         }
         let fore = self.fore(x);

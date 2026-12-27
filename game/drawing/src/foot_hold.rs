@@ -90,7 +90,7 @@ impl FootHolds {
                 Foot::Free => to,
                 Foot::Held(at) => at,
                 Foot::Stepping { off, lifted, on } => {
-                    let left = 1.0 - on * on * (3.0 - 2.0 * on);
+                    let left = 1.0 - crate::maths::ease(on);
                     let share = (off.length() / LEFT).min(1.0) * f32::from(lifted);
                     to + off * left + Vec3::Y * (LIFT * share * (PI * on).sin())
                 }

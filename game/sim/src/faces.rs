@@ -390,7 +390,7 @@ impl Faces {
     }
 
     pub fn holds(&self, up: i32, shut: &[f64]) -> bool {
-        self.surfaces.contains_key(&up) && Self::same_shares(&self.shut[&up], shut)
+        self.surfaces.contains_key(&up) && self.shut[&up] == *shut
     }
 
     /// All open without a pose (DoorLeaves.ShutIn).
@@ -615,9 +615,5 @@ impl Faces {
     /// Godot's Basis(x, y, z): the three as columns.
     fn columns(x: Vec3, y: Vec3, z: Vec3) -> Basis {
         Basis::new(x, y, z).transposed()
-    }
-
-    fn same_shares(a: &[f64], b: &[f64]) -> bool {
-        a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x == y)
     }
 }
