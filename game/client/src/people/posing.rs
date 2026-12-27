@@ -1,17 +1,17 @@
 //! One seat's figure posed: its clips, then all that holds a body off what is about it, in order.
 
-use super::crowd::{Crowd, Shown};
 use super::holds::on_ring;
+use super::kept::{figure_of, Kept, Poise, Shown};
 use super::stands::{Stand, HEAD};
 use crate::bones::{blend, over_legs, Bones, Marks};
 use crate::grasp::{self, Reach};
 use crate::posture::{
     drawn_in, held_or_eased, out_of_body, parted, Posture, MOST_GIVEN, WRIST_OFF,
 };
+use crate::skirt_cloth::SkirtCloth;
 use drawing::axes::{point, to_sim};
 use drawing::figure_detail::Detail;
 use drawing::figure_move::FigureMove;
-use drawing::foot_hold::FootHolds;
 use drawing::grand_stair::Grand;
 use drawing::seat_figure::FigureFrame;
 use drawing::underfoot::Underfoot;
@@ -91,24 +91,6 @@ impl Walls<'_> {
     }
 }
 
-/// How a body was held off what is about it when last posed, all in its piece's space.
-#[derive(Clone, Copy, Debug, Default)]
-pub(super) struct Poise {
-    /// How far the figure is moved from a wall an upright back still passes.
-    pub backed: Vec3,
-    /// How far its back is held short of its bend by a wall (`Posture::hold_crown`).
-    unbent: Vec3,
-    /// Over its feet: its crown before it gives way to another's.
-    pub crown: Option<Vec3>,
-    /// Its hips, neck and crown as drawn, over its feet; `None` off them.
-    trunk: Option<[Vec3; 3]>,
-    /// How far its head gives way to others.
-    given: Vec3,
-    /// How far each hand is held short of its clip's place by a wall.
-    arms: [Vec3; 2],
-    holds: FootHolds,
-}
-
 pub(super) struct Posed {
     pub seat: usize,
     pub palette: Vec<Mat4>,
@@ -118,16 +100,31 @@ pub(super) struct Posed {
 
 /// The posing of a frame's seats: each reads what the others were last frame, so none waits.
 pub(super) struct Posing<'a> {
-    pub crowd: &'a Crowd,
+    pub figures: &'a [Figure],
+    pub bones: &'a [Bones],
+    pub skirts: &'a [Option<SkirtCloth>],
+    /// By seat.
+    pub kept: &'a [Kept],
+    /// Metres her steps go up at most.
+    pub step: f64,
     pub stands: &'a [Stand],
     pub walls: Option<&'a Walls<'a>>,
     pub seconds: f32,
 }
 
 impl Posing<'_> {
+    fn figure_of(&self, seat: usize) -> usize {
+        figure_of(&self.kept[seat].look, self.figures.len())
+    }
+
+    fn built(&self, seat: usize) -> (&Figure, &Bones) {
+        let which = self.figure_of(seat);
+        (&self.figures[which], &self.bones[which])
+    }
+
     pub fn pose(&self, shown: &Shown) -> Posed {
         let stand = &self.stands[shown.stand];
-        let (figure, bones) = self.crowd.built(stand.seat);
+        let (figure, bones) = self.built(stand.seat);
         let frame = &shown.frame;
         let mut posture = played(figure, bones, frame);
         let (_, turned, _) = (stand.piece * frame.transform).to_scale_rotation_translation();
@@ -137,7 +134,7 @@ impl Posing<'_> {
         let on_feet = stand.held && !afloat;
         let stood_by = self.walls.filter(|_| on_feet);
         let swum_by = self.walls.filter(|_| stand.swims && afloat);
-        let was = &self.crowd.kept(stand.seat).poise;
+        let was = &self.kept[stand.seat].poise;
         let mut poise = Poise::default();
         if on_feet {
             self.give_way(stand, frame.transform, &mut posture, &mut poise);
@@ -213,7 +210,7 @@ impl Posing<'_> {
 
     /// Its head out of the way of those beside it.
     fn give_way(&self, stand: &Stand, figure: Mat4, posture: &mut Posture, poise: &mut Poise) {
-        let was = self.crowd.kept(stand.seat).poise.given;
+        let was = self.kept[stand.seat].poise.given;
         // From where each would have its head, not where it gave way to: none hunts.
         let own = &mut poise.crown;
         let gives = |crown: Vec3| {
@@ -221,7 +218,7 @@ impl Posing<'_> {
             let wanted: Vec3 = self
                 .beside(stand, HEADS_REACH)
                 .filter_map(|other| {
-                    let theirs = other.feet + self.crowd.kept(other.seat).poise.crown?;
+                    let theirs = other.feet + self.kept[other.seat].poise.crown?;
                     Some(parted([stand.feet, other.feet], [crown, theirs]))
                 })
                 .sum();
@@ -240,7 +237,7 @@ impl Posing<'_> {
         posture: &mut Posture,
         poise: &mut Poise,
     ) -> Vec3 {
-        let was = self.crowd.kept(stand.seat).poise.unbent;
+        let was = self.kept[stand.seat].poise.unbent;
         let held = |crown| held_or_eased(was, walls.hold(stand.feet, crown), self.ease());
         let crown;
         (poise.unbent, crown) = posture.hold_crown(figure, 0.0, held);
@@ -261,7 +258,7 @@ impl Posing<'_> {
         posture: &mut Posture,
         hold: impl FnOnce([Vec3; 2], [Option<f32>; 2]) -> [Vec3; 2],
     ) {
-        let step = self.crowd.rules().step_height;
+        let step = self.step;
         let short = |ankle: Vec3| ankle + walls.hold_foot(stand.feet, ankle);
         posture.plant_feet(
             on_her,
@@ -282,7 +279,7 @@ impl Posing<'_> {
     ) {
         let beside = self.beside(stand, ARMS_REACH).filter(|_| stand.held);
         let trunk_of = |other: &Stand| {
-            let trunk = self.crowd.kept(other.seat).poise.trunk?;
+            let trunk = self.kept[other.seat].poise.trunk?;
             Some(trunk.map(|at| other.feet + at))
         };
         let trunks: Vec<[Vec3; 3]> = beside.filter_map(trunk_of).collect();
@@ -297,7 +294,7 @@ impl Posing<'_> {
 
     /// Its hands out of its skirt, if it wears one, short of any wall.
     fn clear_skirt(&self, stand: &Stand, on_her: Mat4, posture: &mut Posture) {
-        let Some(skirt) = self.crowd.skirt(stand.seat) else {
+        let Some(skirt) = &self.skirts[self.figure_of(stand.seat)] else {
             return;
         };
         let back = on_her.inverse();
@@ -312,14 +309,14 @@ impl Posing<'_> {
 
     /// Its hands on the ring it carries, else on what it climbs, its feet lifted over the edge.
     fn take_hold(&self, stand: &Stand, told: FigureMove, on_her: Mat4, posture: &mut Posture) {
-        let whole = self.crowd.built(stand.seat);
+        let whole = self.built(stand.seat);
         let placed = (stand.piece * on_her, (Vec3::Y * HEAD, Quat::IDENTITY));
         if let Some(ring) = stand.ring.as_ref().filter(|_| !strikes(told)) {
             grasp::bring(whole, placed, &on_ring(ring), &[], &mut posture.pose);
         } else if let Some(climbs) = &stand.climbs {
             let lifted = |ankles: [Vec3; 2], _| ankles.map(|ankle| climbs.lifted(ankle));
             posture.plant_feet(on_her, climbs.ahead, |_| None, lifted);
-            let taken = self.crowd.kept(stand.seat).climbing;
+            let taken = self.kept[stand.seat].climbing;
             let reaches = climbs.hands.clone().map(|reach| {
                 vec![Reach {
                     share: reach.share * taken,

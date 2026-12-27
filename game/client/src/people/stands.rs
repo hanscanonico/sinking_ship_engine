@@ -1,6 +1,6 @@
 //! Where each seat stands this frame, and whether that is under cover.
 
-use super::holds::Climbs;
+use super::climbs::Climbs;
 use crate::seen::{Between, Seen};
 use crate::view;
 use drawing::first_person_arms::HeldRing;

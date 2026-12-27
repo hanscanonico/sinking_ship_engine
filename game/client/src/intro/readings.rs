@@ -1,6 +1,7 @@
 //! What a frame of the film, or its log, reads of a shot.
 
-use super::reel::{placed, Hers, Lamp, On, Set, Shot};
+use super::reel::{Lamp, Shot};
+use super::spaces::{placed, Hers, On, Set};
 use super::{cast, looks, COOLED, FILAMENT};
 use crate::her_lights::ids;
 use drawing::sprites::Sprite;

@@ -1,7 +1,7 @@
 //! What a shot needs that no ship carries (ADR 0369): parts of the models set down, held or shed.
 
-use super::cast::eased;
-use super::reel::{placed, Hers, On, Reel, Shot};
+use super::motion::eased;
+use super::spaces::{placed, Hers, On};
 use crate::grasp::Grip;
 #[cfg(test)]
 use crate::grasp::Palm;
@@ -331,6 +331,14 @@ pub struct Lump {
 }
 
 impl Shed {
+    /// The parts it lets fall: ice where it names none.
+    pub fn asks(&self) -> Vec<String> {
+        if self.parts.is_empty() {
+            return LUMPS.map(str::to_owned).to_vec();
+        }
+        self.parts.clone()
+    }
+
     /// None before it comes.
     pub fn lump(&self, index: usize, seconds: f64) -> Option<Lump> {
         let mut draws = Draws::new(0x1912 + index as u64 * 7919 + self.count as u64);
@@ -559,10 +567,10 @@ fn worked(turns: &[(f32, [f32; 3])], seconds: f32) -> Vec3 {
 }
 
 impl Prop {
-    /// In the world, in the shot it is told in.
-    pub fn stands(&self, shot: &Shot, hers: &Hers, seconds: f64) -> Mat4 {
-        let space = hers.space(shot.on, self.piece, self.rides);
-        self.place(space, shot.steams, seconds)
+    /// In the world, in a shot told `on` that, where she steams so fast.
+    pub fn stands(&self, (on, steams): (On, f32), hers: &Hers, seconds: f64) -> Mat4 {
+        let space = hers.space(on, self.piece, self.rides);
+        self.place(space, steams, seconds)
     }
 
     fn place(&self, (on, her): (On, Mat4), steams: f32, seconds: f64) -> Mat4 {
@@ -719,26 +727,15 @@ impl Props {
         }
     }
 
-    /// Every part a reel asks for made ahead of its shots, one a frame.
-    pub fn ready(&mut self, r: &mut Renderer, finishes: &Finishes, reel: &Reel) {
-        let shot = |shot: &Shot| {
-            let props = shot.props.iter().map(|prop| prop.part.clone());
-            let held = shot.extras.iter().flat_map(|extra| &extra.holds);
-            let shed = shot.sheds.iter().flat_map(|shed| {
-                let ice = LUMPS.iter().filter(|_| shed.parts.is_empty());
-                let ice = ice.map(|&lump| lump.to_owned());
-                shed.parts.iter().cloned().chain(ice)
-            });
-            let borne = shot.torrents.iter().flat_map(|torrent| &torrent.bears);
-            props
-                .chain(held.map(|held| held.part.clone()))
-                .chain(shed)
-                .chain(borne.map(|borne| borne.part.clone()))
-                .collect::<Vec<_>>()
-        };
+    /// Every part `asked` for made ahead of its shot, one a frame.
+    pub fn ready(
+        &mut self,
+        r: &mut Renderer,
+        finishes: &Finishes,
+        mut asked: impl Iterator<Item = String>,
+    ) {
         self.broken.read();
         let waits = self.broken.is_coming();
-        let mut asked = reel.shots.iter().flat_map(shot);
         let of_ice = |part: &str| part == BERG || LUMPS.contains(&part);
         let next = asked.find(|part| !self.parts.contains_key(part) && !(waits && of_ice(part)));
         if let Some(next) = next {
@@ -785,25 +782,15 @@ impl Props {
         seen.then(|| space * last.fallen(floor, seconds))
     }
 
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "a frame's: where, when and to what"
-    )]
-    pub fn draw(
+    /// What `holders` hold, each in its hand or fallen from it.
+    pub fn draw_held(
         &mut self,
         r: &mut Renderer,
         finishes: &Finishes,
-        shot: &Shot,
         holders: &[Holder],
-        hers: &Hers,
         seconds: f64,
         items: &mut Vec<DrawItem>,
-        grains: &mut Vec<Sprite>,
     ) {
-        for prop in shot.props.iter().filter(|prop| seconds >= prop.from) {
-            let place = prop.stands(shot, hers, seconds);
-            self.put(r, finishes, (&prop.part, prop.inside), place, items);
-        }
         let all = holders.iter();
         let all = all.flat_map(|holder| holder.holds.iter().map(move |held| (held, holder)));
         let all: Vec<_> = all.collect();
@@ -813,12 +800,24 @@ impl Props {
                 self.put(r, finishes, (&held.part, holder.grip.inside), place, items);
             }
         }
-        for shed in &shot.sheds {
+    }
+
+    /// What `sheds` let fall, in the space they are told in.
+    pub fn draw_shed(
+        &mut self,
+        r: &mut Renderer,
+        finishes: &Finishes,
+        (sheds, on, her): (&[Shed], On, Mat4),
+        seconds: f64,
+        items: &mut Vec<DrawItem>,
+        grains: &mut Vec<Sprite>,
+    ) {
+        for shed in sheds {
             for index in 0..shed.count {
                 let Some(lump) = shed.lump(index, seconds) else {
                     continue;
                 };
-                let place = |at: Vec3| placed(shot.on, at.to_array(), hers.her);
+                let place = |at: Vec3| placed(on, at.to_array(), her);
                 if lump.sunk {
                     lump.splash(index, grains, place);
                     continue;

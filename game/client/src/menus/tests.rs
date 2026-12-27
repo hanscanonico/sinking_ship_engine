@@ -14,13 +14,14 @@ use sim::match_choices::MatchChoices;
 use sim::match_rules::MatchRules;
 
 use super::main_menu::MENU_W;
+use super::parts::TILE_TEXT_MIN;
 use super::parts::{fitted, BORDER, CHOICE, FIELD_W, MAIN_H, PAD_X, PAD_Y, QUIET_H};
 use super::replays::replay_timeline;
 use super::settings::{
     control_id, into_view, key_field_w, key_word_size, language_apart, list_field_w,
     row_name_style, setting_id, settings_room, KEY_ROOM, KEY_WORD, NAME_W, SETTINGS_EDGE,
 };
-use super::tiles::{tile_w, tile_words, FLEET_COLUMNS, TILE_TEXT_MIN};
+use super::tiles::{tile_w, tile_words, FLEET_COLUMNS};
 use super::*;
 use crate::ui_look::UiLook;
 

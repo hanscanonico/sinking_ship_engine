@@ -10,6 +10,7 @@ pub mod gape;
 pub mod gush;
 pub mod heard;
 pub mod looks;
+mod motion;
 pub mod pace;
 pub mod plate;
 pub mod plunge;
@@ -18,6 +19,7 @@ mod readings;
 pub mod reel;
 pub mod rocket;
 pub mod shear;
+pub mod spaces;
 pub mod sparks;
 pub mod studio;
 pub mod take;
@@ -37,12 +39,13 @@ use plate::{Line, Plate};
 use props::Props;
 use readings::frames_told;
 pub(crate) use readings::{clear_of_the_lens, cleared, lit, nearest};
-use reel::{Hers, How, On, Reel, Shot, EXTRAS};
+use reel::{How, Reel, Shot, EXTRAS};
 use shoal_jobs::JobPool;
 use shoal_render::Renderer;
 use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::ticks::Ticks;
+use spaces::{Hers, On, MOST_BOATS};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::Arc;
 use studio::Studio;
@@ -167,7 +170,7 @@ pub struct Intro {
     pub(crate) nearest: Vec<f32>,
     pub(crate) sea: Option<SeaNow>,
     /// Where its boats are this frame, in the world.
-    pub(crate) boats: [Option<Mat4>; boat::MOST],
+    pub(crate) boats: [Option<Mat4>; MOST_BOATS],
     pub(crate) props: Props,
     pub(crate) torrents: Torrents,
     pub(crate) breaths: Breaths,
@@ -207,7 +210,7 @@ impl Intro {
             eyes: Vec::new(),
             nearest: Vec::new(),
             sea: None,
-            boats: [None; boat::MOST],
+            boats: [None; MOST_BOATS],
             props: Props::default(),
             torrents: Torrents::default(),
             breaths: Breaths::default(),
@@ -232,7 +235,7 @@ impl Intro {
         sea.map_or(0.0, |sea| sea.swell.height_with(&sea.fine, at, sea.second))
     }
 
-    pub(crate) fn boats_now(&self, her: Mat4) -> [Option<Mat4>; boat::MOST] {
+    pub(crate) fn boats_now(&self, her: Mat4) -> [Option<Mat4>; MOST_BOATS] {
         std::array::from_fn(|index| {
             let shot = self.shot()?;
             let seconds = if self.loads() { 0.0 } else { self.seconds };
@@ -483,7 +486,7 @@ impl Intro {
         };
         let props = shot.props.iter();
         let props: Vec<Mat4> = props
-            .map(|prop| prop.stands(shot, hers, self.seconds))
+            .map(|prop| prop.stands((shot.on, shot.steams), hers, self.seconds))
             .collect();
         let acted = shot.extras.iter().enumerate().filter_map(|(index, extra)| {
             let who = self.hired.keys().position(|name| *name == extra.who)?;
@@ -607,7 +610,7 @@ impl Reel {
 mod tests {
     use super::cast::Hold;
     use super::readings::{glows, nearest};
-    use super::reel::Set;
+    use super::spaces::Set;
     use super::*;
     use crate::match_start::Hookup;
     use sim::match_rules::MatchRules;
@@ -639,7 +642,7 @@ mod tests {
         let hers = Hers {
             her: whole,
             pieces: [whole; 3],
-            boats: [whole; boat::MOST],
+            boats: [whole; MOST_BOATS],
         };
         let set = Set {
             her: whole,

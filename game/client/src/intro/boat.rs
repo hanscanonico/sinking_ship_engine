@@ -1,12 +1,10 @@
 //! A boat of the film's (ADR 0369): what `rides` it heaves, rolls and is let down with it.
 
-use super::reel::On;
+use super::spaces::On;
 use glam::{Mat4, Quat, Vec2, Vec3};
 use serde::Deserialize;
 use std::f32::consts::TAU;
 
-/// Boats a shot may have.
-pub const MOST: usize = 4;
 /// Seconds of its heave, its roll and its pitch.
 const PERIODS: [f32; 3] = [4.3, 3.1, 5.2];
 const PITCHES: f32 = 0.35;

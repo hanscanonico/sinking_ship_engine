@@ -1,6 +1,5 @@
 //! A great water simulated ahead (tools/film_water, ADR 0398), played back by the second.
 
-use super::reel::Reel;
 use crate::sinking::water_look::flood_look;
 use drawing::sprites::{clot_frame, Sprite, SpriteLook};
 use flate2::read::ZlibDecoder;
@@ -538,9 +537,9 @@ pub struct Torrents {
 }
 
 impl Torrents {
-    /// Reads those a reel names, and again any written since.
-    pub fn read(&mut self, reel: &Reel) {
-        for torrent in reel.shots.iter().flat_map(|shot| &shot.torrents) {
+    /// Reads `named`, and again any written since.
+    pub fn read<'a>(&mut self, named: impl Iterator<Item = &'a Torrent>) {
+        for torrent in named {
             let name = &torrent.water;
             let written = std::fs::metadata(path(name)).and_then(|file| file.modified());
             let written = written.ok();
@@ -1104,7 +1103,7 @@ mod tests {
 
     #[test]
     fn the_reels_torrents_are_whole() {
-        let reel = Reel::load().expect("the reel");
+        let reel = super::super::reel::Reel::load().expect("the reel");
         for torrent in reel.shots.iter().flat_map(|shot| &shot.torrents) {
             let pour = Pour::load(&torrent.water).expect(&torrent.water);
             let (low, high) = (Vec3::from(pour.head.low), Vec3::from(pour.head.high));

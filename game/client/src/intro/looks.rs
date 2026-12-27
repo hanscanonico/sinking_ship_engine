@@ -1,6 +1,7 @@
 //! How a shot is lit, exposed, graded and focused, as its reel says (ADR 0368).
 
-use super::reel::{placed, turned, On, Set};
+use super::motion::wander;
+use super::spaces::{placed, turned, On, Set};
 use crate::her_lights::Failing;
 use glam::{Mat4, Vec2, Vec3, Vec3Swizzles};
 use serde::Deserialize;
@@ -359,19 +360,6 @@ pub fn strays(seconds: f64, by: f32) -> (Vec2, Vec3) {
 pub fn flicker(seconds: f64) -> f32 {
     let t = seconds as f32;
     (0.5 + 0.35 * wander(t * 5.0, 11.0) + 0.3 * wander(t * 13.0, 12.0)).clamp(0.0, 1.0)
-}
-
-/// Smooth noise along a line of its own, -1 to 1.
-pub fn wander(t: f32, line: f32) -> f32 {
-    let cell = t.floor();
-    let slope = |cell: f32| {
-        let x = (cell * 127.1 + line * 311.7).sin() * 43_758.547;
-        (x - x.floor()) * 2.0 - 1.0
-    };
-    let (a, b) = (t - cell, t - cell - 1.0);
-    let ease = a * a * a * (a * (a * 6.0 - 15.0) + 10.0);
-    let (from, to) = (slope(cell) * a, slope(cell + 1.0) * b);
-    (from + (to - from) * ease) * 2.0
 }
 
 #[cfg(test)]

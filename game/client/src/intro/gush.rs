@@ -1,6 +1,6 @@
 //! Water, steam and spray thrown for a shot (ADR 0369): the match's own effects, cued by its reel.
 
-use super::reel::On;
+use super::spaces::On;
 use drawing::axes::to_sim;
 use drawing::fx_cue::{FxCue, What};
 use glam::{Mat4, Vec3};

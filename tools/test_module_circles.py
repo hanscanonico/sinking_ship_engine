@@ -8,13 +8,13 @@ from pathlib import Path
 import module_circles
 
 
-def circles_of(files):
+def circles_of(files, inside=""):
     with tempfile.TemporaryDirectory() as folder:
         for name, text in files.items():
             file = Path(folder) / "src" / name
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(text, encoding="utf-8")
-        found = module_circles.links(Path(folder))
+        found = module_circles.links(Path(folder) / "src" / inside, Path(folder) / "src")
         return found, module_circles.circles(found)
 
 
@@ -44,6 +44,15 @@ class Circles(unittest.TestCase):
         self.assertEqual(found["a"]["b"], {"B"})
         files["b.rs"] = "use crate::a::x::X;\n"
         self.assertEqual(circles_of(files)[1], [["a", "b"]])
+
+    def test_a_folders_files_are_held_too_but_not_to_the_folder(self):
+        files = {"a/mod.rs": "mod x;\nmod y;\nuse x::X;\n", "a/y.rs": "use super::{x::X, A};\n"}
+        for back in ("use super::y::Y;\n", "use crate::a::y;\n", "fn f() { super::y::go(); }\n"):
+            files["a/x.rs"] = back
+            self.assertEqual(circles_of(files)[1], [], back)
+            self.assertEqual(circles_of(files, "a")[1], [["x", "y"]], back)
+        files["a/x.rs"] = "use super::A;\nuse super::super::y::Y;\n"
+        self.assertEqual(circles_of(files, "a")[1], [])
 
     def test_tests_and_comments_need_nothing(self):
         tests = "#[cfg(test)]\nmod tests {\n    use crate::a::A;\n}\n"

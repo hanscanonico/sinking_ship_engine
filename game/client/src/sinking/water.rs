@@ -47,6 +47,9 @@ fn water_layers(open: bool) -> u32 {
     LAYER_NO_SEA | if open { LAYER_OPEN_AIR } else { LAYER_INSIDE }
 }
 
+/// Seconds back from the last frame's match time that make a seek.
+pub(super) const SEEK: f64 = 1.0;
+
 /// Pour mesh kinds: a fall or froth, plus `OUTDOOR` for the open air.
 pub const POURS: usize = 4;
 pub const FALL: usize = 0;
@@ -504,7 +507,7 @@ impl SinkingWater {
         let tick = then.tick as f64 + alpha * (now.tick - then.tick) as f64;
         let seconds = tick * Ticks::SECONDS_PER_TICK;
         let (poured, clear_pours) = match self.poured_at {
-            Some(at) if seconds < at - super::scene::SEEK => (0.0, true),
+            Some(at) if seconds < at - SEEK => (0.0, true),
             Some(at) => ((seconds - at).clamp(0.0, MOST_POURED), false),
             None => (0.0, false),
         };

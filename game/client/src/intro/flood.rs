@@ -1,6 +1,8 @@
 //! Her water as a shot has it (ADR 0369): how high it stands in her, where it falls, who wades it.
 
-use super::reel::{On, Shot};
+use super::cast::Extra;
+use super::pace::Pace;
+use super::spaces::On;
 use crate::sinking::water::{Pour, Stands, Told, WADER_HEIGHT, WADER_RADIUS};
 use drawing::axes::to_sim;
 use drawing::flood_field::{Head, Wader};
@@ -84,21 +86,21 @@ impl Flood {
 }
 
 /// None for a shot that leaves her water to the match.
-pub fn told(shot: &Shot, seconds: f64) -> Option<Told> {
-    if shot.on != On::Her || shot.floods.is_empty() {
+pub fn told(on: On, floods: &[Flood], extras: &[Extra], pace: &Pace, seconds: f64) -> Option<Told> {
+    if on != On::Her || floods.is_empty() {
         return None;
     }
     let point = |at: [f32; 3]| to_sim(Vec3::from(at));
-    let stands = shot.floods.iter().filter_map(|flood| {
+    let stands = floods.iter().filter_map(|flood| {
         let [x, z] = flood.by;
         Some(Stands {
             within: flood.within.map(point),
             face: point([x, flood.stands(seconds)?, z]),
         })
     });
-    let falls = shot.floods.iter().flat_map(|flood| &flood.lands);
+    let falls = floods.iter().flat_map(|flood| &flood.lands);
     let falls = falls.filter(|fall| (fall.from..fall.from + fall.seconds).contains(&seconds));
-    let dams = shot.floods.iter().flat_map(|flood| &flood.dams);
+    let dams = floods.iter().flat_map(|flood| &flood.dams);
     let dams = dams.filter(|dam| (dam.from..dam.from + dam.seconds).contains(&seconds));
     let heads = dams.map(|dam| {
         let [low, high] = dam.within.map(Vec3::from);
@@ -110,7 +112,7 @@ pub fn told(shot: &Shot, seconds: f64) -> Option<Told> {
             comes: to_sim(Vec3::from(dam.goes)),
         }
     });
-    let bursts = shot.floods.iter().flat_map(|flood| &flood.bursts);
+    let bursts = floods.iter().flat_map(|flood| &flood.bursts);
     let bursts = bursts.filter(|burst| (burst.from..burst.from + burst.seconds).contains(&seconds));
     let pours = bursts.map(|burst| Pour {
         mouth: point(burst.at),
@@ -118,11 +120,11 @@ pub fn told(shot: &Shot, seconds: f64) -> Option<Told> {
         width: burst.size[0],
         deep: burst.size[1],
         thrown: burst.carries,
-        since: shot.pace.ran(seconds) - shot.pace.ran(burst.from),
+        since: pace.ran(seconds) - pace.ran(burst.from),
     });
     // Her water runs by the match's clock, its people by the shot's.
-    let paced = PACED * shot.pace.at(seconds);
-    let wades = shot.extras.iter().map(|extra| {
+    let paced = PACED * pace.at(seconds);
+    let wades = extras.iter().map(|extra| {
         let (was, is) = (extra.feet(seconds - PACED), extra.feet(seconds));
         Wader {
             feet: to_sim(is),
@@ -142,6 +144,7 @@ pub fn told(shot: &Shot, seconds: f64) -> Option<Told> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::reel::Shot;
     use super::*;
 
     fn shot(more: &str) -> Shot {
@@ -163,7 +166,7 @@ mod tests {
                     "dams": [{"from": 3, "seconds": 9, "within": [[7, -1, 0], [9, 1, 9]], "stands": 2,
                         "goes": [-2, 0, 0]}]}]"#,
         );
-        let heads = |seconds| told(&shot, seconds).expect("a flood").heads;
+        let heads = |seconds| shot.water(seconds).expect("a flood").heads;
         assert!(heads(2.9).is_empty());
         let head = |seconds: f64| {
             let Head { within, face, .. } = heads(seconds)[0];
@@ -171,12 +174,12 @@ mod tests {
         };
         assert_eq!(head(3.0), (7.0, 9.0, 8.0, 2.0));
         assert_eq!(head(4.0), (5.0, 9.0, 6.0, 2.0), "it does not come on");
-        let face = |seconds| told(&shot, seconds).expect("a flood").stands[0].face;
+        let face = |seconds| shot.water(seconds).expect("a flood").stands[0].face;
         assert_eq!([face(0.0).y, face(2.0).y, face(9.0).y], [0.5, 1.5, 2.5]);
         assert_eq!((face(0.0).x, face(0.0).z), (4.0, 5.0));
-        let now = told(&shot, 2.0).expect("a flood");
+        let now = shot.water(2.0).expect("a flood");
         assert_eq!(now.falls.len(), 1);
-        assert!(told(&shot, 3.5).expect("a flood").falls.is_empty());
+        assert!(shot.water(3.5).expect("a flood").falls.is_empty());
         // 8 m in four of the shot's seconds, two of the match's.
         assert!(
             (4.0..5.5).contains(&now.waders[0].vel.x),
@@ -187,6 +190,6 @@ mod tests {
 
     #[test]
     fn a_shot_that_says_nothing_of_it_leaves_it_to_the_match() {
-        assert!(told(&shot(""), 1.0).is_none());
+        assert!(shot("").water(1.0).is_none());
     }
 }
