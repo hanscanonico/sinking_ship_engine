@@ -30,7 +30,6 @@ use shoal_render::{DrawItem, LocalLight, MaterialHandle, OceanSettings, Renderer
 use sim::match_config::MatchConfig;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
-use std::thread::JoinHandle;
 pub use tick::SinkingTick;
 
 #[derive(Clone, Debug)]
@@ -187,7 +186,7 @@ pub struct SinkingView {
     pub show: SinkingShow,
     gpu: gpu::SinkingGpu,
     lifts: LiftLooks,
-    building: Option<JoinHandle<Bodies>>,
+    building: Option<Task<Bodies>>,
     /// Carved and its levels made on a thread of its own, uploaded once done.
     berg: Option<Task<gpu::BergMade>>,
     pub left_out: LeftOut,
@@ -281,10 +280,9 @@ impl SinkingView {
         if plan.redraws_body() {
             let (plan, making) = (Arc::clone(plan), Some(r.lod_making()));
             let torn = !self.left_out.torn;
-            self.building = std::thread::Builder::new()
-                .name("sinking bodies".into())
-                .spawn(move || Bodies::of(&plan, torn, &drawing::bodywork::half_threads, making))
-                .ok();
+            self.building = Some(Task::spawn("sinking bodies", move || {
+                Bodies::of(&plan, torn, &drawing::bodywork::half_threads, making)
+            }));
         }
     }
 
@@ -296,10 +294,13 @@ impl SinkingView {
                 Err(why) => log::error!("sinking: no iceberg drawn, its carving failed: {why}"),
             }
         }
-        if self.building.as_ref().is_some_and(JoinHandle::is_finished) {
-            if let Some(Ok(bodies)) = self.building.take().map(JoinHandle::join) {
-                self.gpu.take_bodies(bodies);
+        let built = self.building.take_if(|building| building.is_done());
+        match built.and_then(|built| built.take()) {
+            Some(Ok(bodies)) => self.gpu.take_bodies(bodies),
+            Some(Err(why)) => {
+                log::error!("sinking: she is drawn whole, her torn body failed: {why}");
             }
+            None => {}
         }
         self.gpu.upload_some(r);
     }
@@ -380,7 +381,7 @@ impl SinkingView {
     /// Frees all it put on the GPU but her paints, which were given it (ADR 0016).
     pub fn free(mut self, r: &mut Renderer) {
         if let Some(building) = self.building.take() {
-            let _ = building.join();
+            let _ = building.wait();
         }
         self.lifts.free(r);
         self.gpu.free(r);
