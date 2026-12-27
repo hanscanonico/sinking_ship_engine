@@ -1126,7 +1126,7 @@ impl<'a> Stow<'a> {
     }
 
     fn cars(&self, slot: &Slot, seed: u32, pieces: &mut Vec<Piece>) {
-        let (across, inward) = frame(&slot.side);
+        let (across, _) = frame(&slot.side);
         for (count, off) in [0.08, 0.2].into_iter().enumerate() {
             let start = slot.side_start(slot.from + 0.1 + 0.15 * count as f64);
             let at = point(&slot.side, start, slot.off + off, 0.0);
@@ -1158,11 +1158,10 @@ impl<'a> Stow<'a> {
                 cut_under: f32::NAN,
             });
         }
-        let _ = inward;
     }
 
     fn chest(&self, slot: &Slot, seed: u32, pieces: &mut Vec<Piece>) {
-        let (across, inward) = frame(&slot.side);
+        let (across, _) = frame(&slot.side);
         let at = point(
             &slot.side,
             slot.middle(),
@@ -1182,7 +1181,6 @@ impl<'a> Stow<'a> {
             room: self.index,
             cut_under: f32::NAN,
         });
-        let _ = inward;
     }
 }
 

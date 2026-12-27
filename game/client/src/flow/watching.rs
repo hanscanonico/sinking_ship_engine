@@ -168,8 +168,12 @@ impl Flow {
         let mut file = (*replay).clone();
         // Over the ships read already, as a match played is (`Flow::here`).
         file.choices = file.choices.as_ref().map(|choices| self.here(choices));
-        let Ok(mut opened) = Replay::open(file, &self.rules, &build_id()) else {
-            return Vec::new();
+        let mut opened = match Replay::open(file, &self.rules, &build_id()) {
+            Ok(opened) => opened,
+            Err(why) => {
+                log::warn!("a replay cannot be watched: {why:?}");
+                return Vec::new();
+            }
         };
         // From the results it is the match just played: its sinking is not baked again.
         if let Some(played) = &self.config {

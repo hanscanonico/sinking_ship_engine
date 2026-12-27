@@ -663,6 +663,56 @@ fn every_settings_page_stands_inside_the_smallest_screen_in_every_language() {
 }
 
 #[test]
+fn the_online_menu_stands_inside_the_smallest_screen_whatever_it_says_in_every_language() {
+    use shell::online_link::{refusal, AWAY, LOST, NO_CONNECTION, NO_DATA, REFUSALS};
+    let (mut ctx, look) = UiLook::context().expect("fonts");
+    let root = PathBuf::from(bots::data_root());
+    let rules = net::ServerRules::load_default(&bots::data_root()).expect("the server's rules");
+    let [wide, tall] = crate::ui_look::ROOM;
+    let mut said = 0;
+    for code in shell::language::codes() {
+        let lang = Language::load(code, &root);
+        let view = OnlineView {
+            rule: shell::online_menu::OnlineMenu::rule(&rules, &lang),
+            ..OnlineView::default()
+        };
+        let notes = (0..=REFUSALS.len() as i32).map(|reason| refusal(&lang, reason));
+        let others = [NO_DATA, NO_CONNECTION, LOST, AWAY].map(|note| lang.t(note));
+        for note in notes.chain(others) {
+            let mut menu = shell::online_menu::OnlineMenu::new("", "Ada");
+            menu.open(&note, "ABCDEF");
+            // The labels are the frame before last's.
+            for _ in 0..2 {
+                let mut ui = ctx.begin([wide as u32, tall as u32], 1.0, Input::default());
+                draw_online(&mut ui, &look, &lang, &menu, &view);
+                ui.finish();
+            }
+            let labels = ctx.labels();
+            assert!(
+                labels.iter().any(|label| label.text == note),
+                "{code}: {note}"
+            );
+            for label in labels {
+                let r = label.rect;
+                assert!(
+                    r.x >= 0.0 && r.y >= 0.0 && r.right() <= wide && r.bottom() <= tall,
+                    "{code}, {note:?}: {:?} at {r:?}",
+                    label.text
+                );
+                let button = ctx.measure(&label.text, &look.button(21.0).text, None).x;
+                assert!(
+                    !label.pressable || button <= r.w,
+                    "{code}: {:?} is {button} in {r:?}",
+                    label.text
+                );
+            }
+            said += 1;
+        }
+    }
+    assert!(said >= 5 * 24, "{said} said");
+}
+
+#[test]
 fn a_settings_page_taller_than_the_screen_scrolls_by_the_wheel_and_after_the_focus() {
     let (mut ctx, look) = UiLook::context().expect("fonts");
     let lang = Language::english();
