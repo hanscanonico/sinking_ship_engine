@@ -410,7 +410,10 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
         col += window_kept(window_through(i.world, v, normalize(i.normal), i.uv));
     }
 
-    col = apply_fog_lit(col, i.world, sky);
+    // A room's air shows in the room's own light: in the sky's, its dark corners turned navy.
+    let bright = max(dot(room.irr, vec3<f32>(0.2126, 0.7152, 0.0722)), 1e-9);
+    let fog = fog_lit(i.world, sky);
+    col = mix(col, fog.rgb * mix(vec3<f32>(1.0), room.irr / bright, room.w), fog.a);
     return hdr_out(col);
 }
 
