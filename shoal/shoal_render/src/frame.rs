@@ -846,7 +846,7 @@ mod tests {
     #[test]
     fn globals_match_the_wgsl_layout() {
         use std::mem::offset_of;
-        let src = include_str!("shaders/common.wgsl");
+        let src = &crate::wgsl::source("common");
         let module = naga::front::wgsl::parse_str(src)
             .unwrap_or_else(|e| panic!("common: {}", e.emit_to_string(src)));
         let (_, ty) = module
