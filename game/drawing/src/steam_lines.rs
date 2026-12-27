@@ -250,7 +250,7 @@ fn mains<'a>(layout: &ShipLayout, spaces: &[Space<'a>], lamps: &[Vec3]) -> Vec<R
         let (chosen, mains) = plant.lines(layout, lamps, height)?;
         let (mut routes, forward) = plant.branches(height, &chosen);
         for (main, forward) in mains.into_iter().zip(forward) {
-            routes.extend(forward.map(|forward| plant.from_its_boiler(main, forward)));
+            routes.extend(forward.map(|forward| plant.cut_to_its_boiler(main, forward)));
         }
         Some(routes)
     };
@@ -415,7 +415,7 @@ impl<'s, 'a> Plant<'s, 'a> {
     }
 
     /// From its forward boiler's branch, a stop valve before the engine room's bulkhead.
-    fn from_its_boiler(&self, mut main: Route<'a>, forward: f64) -> Route<'a> {
+    fn cut_to_its_boiler(&self, mut main: Route<'a>, forward: f64) -> Route<'a> {
         main.points[0] = main.points[0].with_x(forward);
         let jog = main.points[1].x;
         for space in &self.boiler_rooms {
