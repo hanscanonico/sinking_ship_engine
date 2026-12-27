@@ -651,11 +651,7 @@ impl Play {
             }
             Turn::Into(folder) => self.dev.record_into(&folder),
             Turn::Quit => ctx.exit(),
-            Turn::Over => {
-                let effects =
-                    (self.flow.as_mut()).map_or(Vec::new(), |f| f.press(Press::SkipIntro));
-                self.perform(ctx, effects);
-            }
+            Turn::Over => self.ask_flow(ctx, |flow| flow.press(Press::SkipIntro)),
         }
         if self.intro.as_ref().is_some_and(|i| i.stage == Stage::Done) {
             self.end_film(ctx.renderer);
@@ -717,9 +713,7 @@ impl Play {
             }
             Some(Err(why)) => {
                 log::error!("the intro ends early, a shot's match failed: {why}");
-                let effects =
-                    (self.flow.as_mut()).map_or(Vec::new(), |f| f.press(Press::SkipIntro));
-                self.perform(ctx, effects);
+                self.ask_flow(ctx, |flow| flow.press(Press::SkipIntro));
             }
             None => {}
         }

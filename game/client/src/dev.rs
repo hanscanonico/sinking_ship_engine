@@ -248,11 +248,7 @@ impl Play {
         };
         if let Some(ask) = asked.online {
             let ask = shell::online_link::Ask::named(&ask);
-            let effects = self
-                .flow
-                .as_mut()
-                .map_or(Vec::new(), |flow| flow.go_online(ask));
-            self.perform(ctx, effects);
+            self.ask_flow(ctx, |flow| flow.go_online(ask));
         }
         driven
     }
