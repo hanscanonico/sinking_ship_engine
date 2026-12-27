@@ -264,8 +264,17 @@ pub(crate) fn read_figure(
         .skins()
         .next()
         .ok_or_else(|| AssetError::Unsupported("no skin".into()))?;
+    let (skeleton, remap) = read_skeleton(doc, buffers, &skin);
+    let clips = read_clips(doc, buffers, &remap);
+    Ok((skeleton, clips, read_parts(doc, buffers, &skin)))
+}
 
-    // Nodes in parents-first order.
+/// Its nodes parents first, and the place there of each node of the file.
+fn read_skeleton(
+    doc: &gltf::Document,
+    buffers: &[gltf::buffer::Data],
+    skin: &gltf::Skin,
+) -> (Skeleton, Vec<usize>) {
     let n = doc.nodes().count();
     let mut parent: Vec<Option<usize>> = vec![None; n];
     for node in doc.nodes() {
@@ -319,9 +328,11 @@ pub(crate) fn read_figure(
             }
         },
     };
+    (skeleton, remap)
+}
 
-    let clips = doc
-        .animations()
+fn read_clips(doc: &gltf::Document, buffers: &[gltf::buffer::Data], remap: &[usize]) -> Vec<Clip> {
+    doc.animations()
         .map(|a| {
             let mut duration = 0.0f32;
             let tracks = a
@@ -367,8 +378,14 @@ pub(crate) fn read_figure(
                 tracks,
             }
         })
-        .collect();
+        .collect()
+}
 
+fn read_parts(
+    doc: &gltf::Document,
+    buffers: &[gltf::buffer::Data],
+    skin: &gltf::Skin,
+) -> Vec<FigurePart> {
     let mut parts = Vec::new();
     for node in doc.nodes() {
         let (Some(mesh), Some(s)) = (node.mesh(), node.skin()) else {
@@ -440,7 +457,7 @@ pub(crate) fn read_figure(
             });
         }
     }
-    Ok((skeleton, clips, parts))
+    parts
 }
 
 /// Sparse: a vertex is kept when any bit of its deltas is set.

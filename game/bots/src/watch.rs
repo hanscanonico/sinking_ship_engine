@@ -155,6 +155,57 @@ struct SeatWatch {
     eye_in: Option<String>,
 }
 
+impl SeatWatch {
+    /// An out seat stays out, its tick and place as they were.
+    fn knocked_out(&mut self, p: &PlayerState, tick: i32, seats: usize) -> Option<What> {
+        let was_out = std::mem::replace(&mut self.was_out, p.is_out());
+        if !p.is_out() {
+            return was_out.then(|| What::Knockouts("came back from out".to_owned()));
+        }
+        let then = std::mem::replace(&mut self.out_tick, p.out_tick);
+        let (now, place) = (p.out_tick, p.place);
+        let sound = (0..=tick).contains(&now) && (1..=seats as i32).contains(&place);
+        let words = if !was_out && !sound {
+            format!("out with out_tick={now} place={place}")
+        } else if was_out && now != then {
+            format!("out_tick moved from {then} to {now}")
+        } else {
+            return None;
+        };
+        Some(What::Knockouts(words))
+    }
+
+    fn outside(&mut self, sim: &MatchSim, hull: Rect2, p: &PlayerState) -> Option<What> {
+        let metres = checks::outside(hull, p.pos);
+        if p.body != PlayerBody::Grounded || metres <= 1.0 {
+            self.outside = 0;
+            return None;
+        }
+        self.outside += 1;
+        Some(What::OutsideHull {
+            metres,
+            run: self.outside,
+            place: checks::place(&sim.config, p),
+        })
+    }
+
+    fn off_floor(&mut self, sim: &MatchSim, p: &PlayerState) -> Option<What> {
+        let stands = p.body == PlayerBody::Grounded && !p.is_climbing();
+        let Some(why) = stands.then(|| checks::off_floor(sim, p)).flatten() else {
+            self.off_floor = 0;
+            return None;
+        };
+        if self.off_floor == 0 {
+            self.off_why = why;
+        }
+        self.off_floor += 1;
+        (self.off_floor == OFF_FLOOR_TICKS).then(|| What::OffFloor {
+            why: std::mem::take(&mut self.off_why),
+            place: checks::place(&sim.config, p),
+        })
+    }
+}
+
 /// Fed the match after each step, it keeps what runs across ticks and tells what went wrong.
 pub struct Watcher {
     hull: Rect2,
@@ -202,7 +253,39 @@ impl Watcher {
         let live = state.phase != MatchPhase::Countdown;
         let mut found = Vec::new();
         let mut add = |seat: i32, what: What| found.push(Finding { tick, seat, what });
+        self.count(sim, &mut add);
 
+        for (i, p) in state.seats.iter().enumerate() {
+            let w = &mut self.seats[i];
+            let mut add = |what: Option<What>| what.into_iter().for_each(|what| add(p.seat, what));
+            let finite = finite(p);
+            add((!finite).then_some(What::NonFinite {
+                pos: p.pos,
+                vel: p.vel,
+                body: p.body,
+            }));
+            add(w.knocked_out(p, tick, state.seats.len()));
+            if p.is_out() || !finite || !live {
+                continue;
+            }
+            if left_world(self.hull, p) {
+                add(Some(What::LeftWorld {
+                    body: p.body,
+                    place: checks::place(&sim.config, p),
+                }));
+                continue;
+            }
+            add(w.outside(sim, self.hull, p));
+            add(w.off_floor(sim, p));
+            add(self.eye_in_solid(sim, i, p));
+        }
+        found
+    }
+
+    /// Who is left, against the tick before and whether the match is won.
+    fn count(&mut self, sim: &MatchSim, add: &mut impl FnMut(i32, What)) {
+        let state = &sim.state;
+        let live = state.phase != MatchPhase::Countdown;
         let left = state.remaining();
         if left > self.left {
             add(
@@ -226,7 +309,7 @@ impl Watcher {
                 );
             }
         }
-        self.epilogue(sim, &mut add);
+        self.epilogue(sim, add);
         if sim.is_over() {
             let winner = state.winner();
             if winner >= 0 && state.seats[winner as usize].is_out() && left > 0 {
@@ -242,152 +325,44 @@ impl Watcher {
                 );
             }
         }
+    }
 
-        for (i, p) in state.seats.iter().enumerate() {
-            let w = &mut self.seats[i];
-            let seat = p.seat;
-            let finite = finite(p);
-            if !finite {
-                add(
-                    seat,
-                    What::NonFinite {
-                        pos: p.pos,
-                        vel: p.vel,
-                        body: p.body,
+    fn eye_in_solid(&mut self, sim: &MatchSim, index: usize, p: &PlayerState) -> Option<What> {
+        let w = &mut self.seats[index];
+        let Some(hit) = self.eye.check(sim, p) else {
+            w.eye_in = None;
+            return None;
+        };
+        let entered = w.eye_in.as_ref() != Some(&hit.place);
+        w.eye_in = Some(hit.place.clone());
+        let place = checks::place(&sim.config, p);
+        let deep = hit.clip.over_underside;
+        let first_here = match self.eye_places.get_mut(&hit.place) {
+            Some(e) => {
+                e.ticks += 1;
+                e.deepest = e.deepest.max(deep);
+                false
+            }
+            None => {
+                self.eye_places.insert(
+                    hit.place.clone(),
+                    EyePlace {
+                        ticks: 1,
+                        first_tick: sim.state.tick - 1,
+                        first_seat: p.seat,
+                        deepest: deep,
+                        detail: eye_words(&hit, &place),
                     },
                 );
+                true
             }
-
-            // An out seat stays out, its tick and place as they were.
-            if p.is_out() {
-                if !w.was_out {
-                    w.was_out = true;
-                    w.out_tick = p.out_tick;
-                    if p.out_tick < 0
-                        || p.out_tick > tick
-                        || p.place < 1
-                        || p.place > state.seats.len() as i32
-                    {
-                        add(
-                            seat,
-                            What::Knockouts(format!(
-                                "out with out_tick={} place={}",
-                                p.out_tick, p.place
-                            )),
-                        );
-                    }
-                } else if p.out_tick != w.out_tick {
-                    add(
-                        seat,
-                        What::Knockouts(format!(
-                            "out_tick moved from {} to {}",
-                            w.out_tick, p.out_tick
-                        )),
-                    );
-                    w.out_tick = p.out_tick;
-                }
-                continue;
-            }
-            if w.was_out {
-                add(seat, What::Knockouts("came back from out".to_owned()));
-                w.was_out = false;
-            }
-            if !finite || !live {
-                continue;
-            }
-
-            if left_world(self.hull, p) {
-                add(
-                    seat,
-                    What::LeftWorld {
-                        body: p.body,
-                        place: checks::place(&sim.config, p),
-                    },
-                );
-                continue;
-            }
-
-            let grounded = p.body == PlayerBody::Grounded;
-            let outside = checks::outside(self.hull, p.pos);
-            if grounded && outside > 1.0 {
-                w.outside += 1;
-                add(
-                    seat,
-                    What::OutsideHull {
-                        metres: outside,
-                        run: w.outside,
-                        place: checks::place(&sim.config, p),
-                    },
-                );
-            } else {
-                w.outside = 0;
-            }
-
-            let off = if grounded && !p.is_climbing() {
-                checks::off_floor(sim, p)
-            } else {
-                None
-            };
-            match off {
-                Some(why) => {
-                    if w.off_floor == 0 {
-                        w.off_why = why;
-                    }
-                    w.off_floor += 1;
-                    if w.off_floor == OFF_FLOOR_TICKS {
-                        add(
-                            seat,
-                            What::OffFloor {
-                                why: std::mem::take(&mut w.off_why),
-                                place: checks::place(&sim.config, p),
-                            },
-                        );
-                    }
-                }
-                None => w.off_floor = 0,
-            }
-
-            let Some(hit) = self.eye.check(sim, p) else {
-                w.eye_in = None;
-                continue;
-            };
-            let entered = w.eye_in.as_ref() != Some(&hit.place);
-            w.eye_in = Some(hit.place.clone());
-            let place = checks::place(&sim.config, p);
-            let deep = hit.clip.over_underside;
-            let first_here = match self.eye_places.get_mut(&hit.place) {
-                Some(e) => {
-                    e.ticks += 1;
-                    e.deepest = e.deepest.max(deep);
-                    false
-                }
-                None => {
-                    self.eye_places.insert(
-                        hit.place.clone(),
-                        EyePlace {
-                            ticks: 1,
-                            first_tick: tick,
-                            first_seat: seat,
-                            deepest: deep,
-                            detail: eye_words(&hit, &place),
-                        },
-                    );
-                    true
-                }
-            };
-            if first_here || entered {
-                add(
-                    seat,
-                    What::EyeInSolid {
-                        hit,
-                        place,
-                        first_here,
-                        entered,
-                    },
-                );
-            }
-        }
-        found
+        };
+        (first_here || entered).then_some(What::EyeInSolid {
+            hit,
+            place,
+            first_here,
+            entered,
+        })
     }
 
     /// Once won, the result stays as told while play goes on to the winner out or her end (0107).

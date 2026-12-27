@@ -2,7 +2,7 @@
 
 use crate::fittings::{cross, stand_scaled, Fittings, Kit};
 use crate::lamp_places::{self, Overhead};
-use crate::machinery::{self, Piece, Space};
+use crate::machinery::{self, Found, Piece, Space};
 use crate::machinery_fittings;
 use crate::room_kind::RoomKind;
 use crate::room_sides::HEADROOM;
@@ -244,207 +244,183 @@ fn from_bulkhead<'a>(layout: &ShipLayout, space: &Space<'a>) -> Vec<Route<'a>> {
 
 /// A liner's mains over her boilers to her largest engines abaft them, and each boiler's branch.
 fn mains<'a>(layout: &ShipLayout, spaces: &[Space<'a>], lamps: &[Vec3]) -> Vec<Route<'a>> {
-    let mut routes = Vec::new();
-    let boiler_rooms: Vec<&Space<'a>> = spaces
-        .iter()
-        .filter(|space| {
-            space.kind == RoomKind::Boiler
-                && space
-                    .machines
-                    .iter()
-                    .any(|found| found.piece == Piece::Boiler)
-        })
-        .collect();
-    if boiler_rooms.is_empty() {
-        return routes;
-    }
-
-    let mut aftmost = f64::INFINITY;
-    let mut reach = f64::NEG_INFINITY;
-    let mut top = f64::NEG_INFINITY;
-    for room in &boiler_rooms {
-        aftmost = aftmost.min(room.room.area.position.x);
-        reach = reach.max(room.room.area.end().x);
-        for boiler in &room.machines {
-            top = top.max(boiler.blocker.top);
+    let laid = || {
+        let plant = Plant::of(spaces)?;
+        let height = plant.height(layout, lamps)?;
+        let (chosen, mains) = plant.lines(layout, lamps, height)?;
+        let (mut routes, forward) = plant.branches(height, &chosen);
+        for (main, forward) in mains.into_iter().zip(forward) {
+            routes.extend(forward.map(|forward| plant.cut_to_its_boiler(main, forward)));
         }
-    }
-
-    let mut engines: Option<&Space<'a>> = None;
-    for space in spaces {
-        if space.kind == RoomKind::Engine
-            && space.room.area.end().x <= aftmost + 0.5
-            && space
-                .machines
-                .iter()
-                .any(|found| found.piece == Piece::Engine)
-            && engines.is_none_or(|engines| space.room.area.end().x > engines.room.area.end().x)
-        {
-            engines = Some(space);
-        }
-    }
-
-    let Some(engines) = engines else {
-        return routes;
+        Some(routes)
     };
+    laid().unwrap_or_default()
+}
 
-    let mut largest: Option<&machinery::Found> = None;
-    for found in &engines.machines {
-        largest = if found.piece == Piece::Engine
-            && largest.is_none_or(|largest| {
-                found.blocker.area.get_area() > largest.blocker.area.get_area()
-            }) {
-            Some(found)
-        } else {
-            largest
+/// What a liner's mains run from and to.
+struct Plant<'s, 'a> {
+    boiler_rooms: Vec<&'s Space<'a>>,
+    engine_room: &'s Space<'a>,
+    /// Her largest engines, across her.
+    served: Vec<&'s Found<'a>>,
+    /// Her tallest boiler's.
+    top: f64,
+}
+
+impl<'s, 'a> Plant<'s, 'a> {
+    fn of(spaces: &'s [Space<'a>]) -> Option<Plant<'s, 'a>> {
+        let with = |kind: RoomKind, piece: Piece| {
+            let has = move |space: &&Space| space.machines.iter().any(|found| found.piece == piece);
+            (spaces.iter()).filter(move |space| space.kind == kind && has(space))
         };
-    }
-    let largest = largest.expect("the engine room has an engine");
+        let boiler_rooms: Vec<&Space<'a>> = with(RoomKind::Boiler, Piece::Boiler).collect();
+        let aftmost = boiler_rooms
+            .iter()
+            .map(|space| space.room.area.position.x)
+            .min_by(f64::total_cmp)?;
+        let forward = |space: &Space| space.room.area.end().x;
+        let engine_room = with(RoomKind::Engine, Piece::Engine)
+            .filter(|space| forward(space) <= aftmost + 0.5)
+            .reduce(|a, b| if forward(b) > forward(a) { b } else { a })?;
 
-    let r = MAIN_RADIUS;
-    let mut height = top + MAIN_RISE;
-    for room in &boiler_rooms {
-        let middle = room.room.area.get_center();
-        let deck = machinery::deckhead(layout, middle, room.room.floor_height);
-        if !deck.is_nan() {
-            height = height.min(deck - machinery::BEAMS - r - 0.05);
-        }
-    }
-
-    let mut served: Vec<&machinery::Found> = engines
-        .machines
-        .iter()
-        .filter(|found| {
-            found.piece == Piece::Engine && machinery::alike(found.blocker, largest.blocker)
+        let engines = || {
+            let machines = engine_room.machines.iter();
+            machines.filter(|found| found.piece == Piece::Engine)
+        };
+        let size = |found: &Found| found.blocker.area.get_area();
+        let largest = engines().reduce(|a, b| if size(b) > size(a) { b } else { a })?;
+        let mut served: Vec<&Found> = engines()
+            .filter(|found| machinery::alike(found.blocker, largest.blocker))
+            .collect();
+        served.sort_by(|a, b| middle(a).y.total_cmp(&middle(b).y));
+        let tops = boiler_rooms.iter().flat_map(|space| &space.machines);
+        Some(Plant {
+            top: tops.fold(f64::NEG_INFINITY, |top, found| top.max(found.blocker.top)),
+            boiler_rooms,
+            engine_room,
+            served,
         })
-        .collect();
-    served.sort_by(|a, b| {
-        a.blocker
-            .area
-            .get_center()
-            .y
-            .total_cmp(&b.blocker.area.get_center().y)
-    });
-    let mut lines = Vec::new();
-    for engine in &served {
+    }
+
+    /// Over her boilers, under every deck and lamp on the way: none where there is no room.
+    fn height(&self, layout: &ShipLayout, lamps: &[Vec3]) -> Option<f64> {
+        let r = MAIN_RADIUS;
+        let mut height = self.top + MAIN_RISE;
+        let mut reach = f64::NEG_INFINITY;
+        for space in &self.boiler_rooms {
+            let area = space.room.area;
+            reach = reach.max(area.end().x);
+            let deck = machinery::deckhead(layout, area.get_center(), space.room.floor_height);
+            if !deck.is_nan() {
+                height = height.min(deck - machinery::BEAMS - r - 0.05);
+            }
+        }
         // Into its engine's forward face over a head's height, clear over her boilers.
-        if height - r <= top
-            || height + r >= engine.blocker.top - 0.1
-            || height - r <= engine.blocker.bottom + HEADROOM
-        {
-            return routes;
-        }
-
-        lines.push(engine.blocker.area.get_center().y);
-    }
-
-    if lines.is_empty() {
-        return routes;
-    }
-
-    // Under every deck and lamp over a line, by its flanges and a globe.
-    for &y in &lines {
-        let plan = Rect2::new(Vec2::new(served[0].blocker.area.end().x, y), Vec2::ZERO)
-            .expand(Vec2::new(reach, y))
-            .grow(r * FLARE);
-        for platform in &layout.platforms {
-            if platform.height > top + 0.1 && platform.area.intersects(plan, false) {
-                height = height.min(platform.height - machinery::BEAMS - (r * FLARE) - 0.03);
-            }
-        }
-
-        for lamp in lamps {
-            if lamp.y > height
-                && (lamp.z - y).abs() < r + 0.3
-                && lamp.x > served[0].blocker.area.end().x - 0.3
-                && lamp.x < reach
-            {
-                height = height.min(lamp.y - LAMP_CLEAR - (r * FLARE) - 0.01);
-            }
-        }
-    }
-
-    if height - top < VALVE_LENGTH + (BRANCH_RADIUS * 2.0) {
-        return Vec::new();
-    }
-
-    // Each line nearest its engine's middle that is clear, jogged to it inside the bulkhead.
-    let mut fore = f64::NEG_INFINITY;
-    for room in &boiler_rooms {
-        for boiler in &room.machines {
-            fore = fore.max(boiler.blocker.area.get_center().x);
-        }
-    }
-
-    let bulkhead = engines.room.area.end().x;
-    let mut chosen: Vec<f64> = Vec::new();
-    let mut main_routes: Vec<Route<'a>> = Vec::new();
-    for index in 0..lines.len() {
-        let face = served[index].blocker.area.end().x;
-        let mut found: Option<Route<'a>> = None;
-        let mut step = 0;
-        while step <= 2 * SEARCH && found.is_none() {
-            let y = lines[index]
-                + (((step + 1) / 2) as f64 * SEARCH_STEP * if step % 2 == 1 { 1.0 } else { -1.0 });
-            step += 1;
-            if chosen.iter().any(|other| (other - y).abs() < LINES_APART) {
-                continue;
-            }
-
-            let mut main = Route::new(r, engines.room, Vec3::new(0.0, 0.0, 1.0));
-            main.main = true;
-            main.capped = true;
-            let jog = (bulkhead + face) * 0.5;
-            add(&mut main.points, Vec3::new(fore, height, y));
-            add(&mut main.points, Vec3::new(jog, height, y));
-            add(&mut main.points, Vec3::new(jog, height, lines[index]));
-            add(&mut main.points, Vec3::new(face, height, lines[index]));
-            if clear(layout, &main, lamps) {
-                found = Some(main);
-                chosen.push(y);
-            }
-        }
-
-        let Some(found) = found else {
-            return routes;
+        let enters = |engine: &&Found| {
+            height - r > self.top
+                && height + r < engine.blocker.top - 0.1
+                && height - r > engine.blocker.bottom + HEADROOM
         };
-
-        main_routes.push(found);
-    }
-
-    let mut forward = vec![f64::NEG_INFINITY; main_routes.len()];
-    for room in &boiler_rooms {
-        for boiler in &room.machines {
-            let at = boiler.blocker.area.get_center();
-            let line = nearest(&chosen, at.y);
-            let y = if (at.y - chosen[line]).abs() <= 0.3 {
-                chosen[line]
-            } else {
-                at.y
-            };
-            let mut branch = Route::new(BRANCH_RADIUS, room.room, Vec3::new(1.0, 0.0, 0.0));
-            branch.flanged = false;
-            add(&mut branch.points, Vec3::new(at.x, boiler.blocker.top, y));
-            add(&mut branch.points, Vec3::new(at.x, height, y));
-            add(&mut branch.points, Vec3::new(at.x, height, chosen[line]));
-            branch.valve_leg = 0;
-            branch.valve_at = VALVE_LENGTH * branch.radius / MADE_RADIUS * 0.5;
-            routes.push(branch);
-            forward[line] = forward[line].max(at.x);
-        }
-    }
-
-    for (index, mut main) in main_routes.into_iter().enumerate() {
-        if forward[index] == f64::NEG_INFINITY {
-            continue;
+        if !self.served.iter().all(enters) {
+            return None;
         }
 
-        // From its forward boiler's branch, a stop valve before the engine room's bulkhead.
-        main.points[0] = main.points[0].with_x(forward[index]);
+        // Under every deck and lamp over a line, by its flanges and a globe.
+        let aft = self.served[0].blocker.area.end().x;
+        for y in self.served.iter().map(|engine| middle(engine).y) {
+            let plan = Rect2::new(Vec2::new(aft, y), Vec2::ZERO)
+                .expand(Vec2::new(reach, y))
+                .grow(r * FLARE);
+            for platform in &layout.platforms {
+                if platform.height > self.top + 0.1 && platform.area.intersects(plan, false) {
+                    height = height.min(platform.height - machinery::BEAMS - (r * FLARE) - 0.03);
+                }
+            }
+
+            for lamp in lamps {
+                if lamp.y > height
+                    && (lamp.z - y).abs() < r + 0.3
+                    && lamp.x > aft - 0.3
+                    && lamp.x < reach
+                {
+                    height = height.min(lamp.y - LAMP_CLEAR - (r * FLARE) - 0.01);
+                }
+            }
+        }
+        (height - self.top >= VALVE_LENGTH + (BRANCH_RADIUS * 2.0)).then_some(height)
+    }
+
+    /// Each line nearest its engine's middle that is clear, jogged to it inside the bulkhead.
+    fn lines(
+        &self,
+        layout: &ShipLayout,
+        lamps: &[Vec3],
+        height: f64,
+    ) -> Option<(Vec<f64>, Vec<Route<'a>>)> {
+        let boilers = self.boiler_rooms.iter().flat_map(|space| &space.machines);
+        let fore = boilers.fold(f64::NEG_INFINITY, |fore, found| fore.max(middle(found).x));
+        let mut chosen: Vec<f64> = Vec::new();
+        let mut mains = Vec::new();
+        for engine in &self.served {
+            let face = engine.blocker.area.end().x;
+            let jog = (self.bulkhead() + face) * 0.5;
+            let to = middle(engine).y;
+            let (y, main) = (0..=2 * SEARCH).find_map(|step| {
+                let way = if step % 2 == 1 { 1.0 } else { -1.0 };
+                let y = to + (((step + 1) / 2) as f64 * SEARCH_STEP * way);
+                if chosen.iter().any(|other| (other - y).abs() < LINES_APART) {
+                    return None;
+                }
+                let side = Vec3::new(0.0, 0.0, 1.0);
+                let mut main = Route::new(MAIN_RADIUS, self.engine_room.room, side);
+                main.main = true;
+                main.capped = true;
+                for (x, y) in [(fore, y), (jog, y), (jog, to), (face, to)] {
+                    add(&mut main.points, Vec3::new(x, height, y));
+                }
+                clear(layout, &main, lamps).then_some((y, main))
+            })?;
+            chosen.push(y);
+            mains.push(main);
+        }
+        Some((chosen, mains))
+    }
+
+    /// Each boiler's to its nearest line, and how far forward each line is joined.
+    fn branches(&self, height: f64, lines: &[f64]) -> (Vec<Route<'a>>, Vec<Option<f64>>) {
+        let mut routes = Vec::new();
+        let mut forward: Vec<Option<f64>> = vec![None; lines.len()];
+        for space in &self.boiler_rooms {
+            for boiler in &space.machines {
+                let at = middle(boiler);
+                let index = nearest(lines, at.y);
+                let line = lines[index];
+                let y = if (at.y - line).abs() <= 0.3 {
+                    line
+                } else {
+                    at.y
+                };
+                let mut branch = Route::new(BRANCH_RADIUS, space.room, Vec3::new(1.0, 0.0, 0.0));
+                branch.flanged = false;
+                add(&mut branch.points, Vec3::new(at.x, boiler.blocker.top, y));
+                add(&mut branch.points, Vec3::new(at.x, height, y));
+                add(&mut branch.points, Vec3::new(at.x, height, line));
+                branch.valve_leg = 0;
+                branch.valve_at = VALVE_LENGTH * branch.radius / MADE_RADIUS * 0.5;
+                routes.push(branch);
+                forward[index] = Some(forward[index].map_or(at.x, |x| x.max(at.x)));
+            }
+        }
+        (routes, forward)
+    }
+
+    /// From its forward boiler's branch, a stop valve before the engine room's bulkhead.
+    fn cut_to_its_boiler(&self, mut main: Route<'a>, forward: f64) -> Route<'a> {
+        main.points[0] = main.points[0].with_x(forward);
         let jog = main.points[1].x;
-        for room in &boiler_rooms {
-            for wall in [room.room.area.position.x, room.room.area.end().x] {
-                if wall < forward[index] - 0.5
+        for space in &self.boiler_rooms {
+            for wall in [space.room.area.position.x, space.room.area.end().x] {
+                if wall < forward - 0.5
                     && wall > jog + 0.3
                     && !main.bulkheads.iter().any(|each| (each - wall).abs() < 0.3)
                 {
@@ -453,16 +429,21 @@ fn mains<'a>(layout: &ShipLayout, spaces: &[Space<'a>], lamps: &[Vec3]) -> Vec<R
             }
         }
 
-        let valve = bulkhead + 1.0;
-        if valve < forward[index] - (VALVE_LENGTH * r / MADE_RADIUS) {
+        let valve = self.bulkhead() + 1.0;
+        if valve < forward - (VALVE_LENGTH * main.radius / MADE_RADIUS) {
             main.valve_leg = 0;
-            main.valve_at = forward[index] - valve;
+            main.valve_at = forward - valve;
         }
-
-        routes.push(main);
+        main
     }
 
-    routes
+    fn bulkhead(&self) -> f64 {
+        self.engine_room.room.area.end().x
+    }
+}
+
+fn middle(found: &Found) -> Vec2 {
+    found.blocker.area.get_center()
 }
 
 /// Level legs a head over decks and stairs, every leg clear of lamps and under the beams.

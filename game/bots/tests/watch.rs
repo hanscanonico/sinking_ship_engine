@@ -196,6 +196,34 @@ fn only_the_eye_in_her_solids_is_soft() {
 }
 
 #[test]
+fn an_out_seat_stays_out_its_tick_and_place_sound() {
+    let mut runner = past_countdown();
+    let seat = standing(&runner);
+    let mut watcher = Watcher::new(&runner.sim.config);
+    let tick = runner.sim.state.tick - 1;
+    let mut told = |body, out_tick, place| -> Vec<String> {
+        let p = &mut runner.sim.state.seats[seat];
+        (p.body, p.out_tick, p.place) = (body, out_tick, place);
+        let found = watcher.watch(&runner.sim);
+        let mine = of(&found, Kind::Knockouts, seat);
+        mine.iter().map(Finding::detail).collect()
+    };
+    let (out, up) = (PlayerBody::Out, PlayerBody::Grounded);
+    assert!(told(out, tick, 4).is_empty());
+    assert!(told(out, tick, 4).is_empty());
+    let moved = format!("out_tick moved from {tick} to {}", tick - 1);
+    assert_eq!(told(out, tick - 1, 4), [moved], "told once");
+    assert!(told(out, tick - 1, 4).is_empty());
+    assert_eq!(told(up, -1, 0), ["came back from out"]);
+    assert!(told(up, -1, 0).is_empty());
+    for (at, place) in [(-1, 4), (tick + 1, 4), (tick, 0), (tick, 5)] {
+        let words = format!("out with out_tick={at} place={place}");
+        assert_eq!(told(out, at, place), [words]);
+        told(up, -1, 0);
+    }
+}
+
+#[test]
 fn a_seat_far_off_her_has_left_the_world_and_nothing_else() {
     let mut runner = past_countdown();
     let seat = standing(&runner);
