@@ -484,7 +484,7 @@ fn the_out_plate_is_due_once_the_seat_is_out_and_the_match_goes_on() {
 
 #[test]
 fn a_press_is_heard_once_the_guard_is_past_and_only_where_it_does_something() {
-    let mut screen = ResultsScreen::new();
+    let mut screen = ResultsScreen::default();
     screen.update(10.0, true, false);
     assert!(screen.out_up());
     assert_eq!(
