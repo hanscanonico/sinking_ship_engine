@@ -5,11 +5,11 @@
 //! ```
 
 use glam::{Mat4, Vec3, Vec4};
-use last_one_dry::portraits::Portraits;
+use last_one_dry::portraits::{Portraits, Pose};
 use shoal_render::*;
 
 struct Shot {
-    name: &'static str,
+    name: String,
     eye: Vec3,
     at: Vec3,
     fov: f32,
@@ -18,7 +18,19 @@ struct Shot {
     row: usize,
     turn: f32,
     wet: bool,
+    pose: Pose,
+    /// Kinds of bonus each holds, so sashes worn.
+    held: usize,
 }
+
+const POSES: [(&str, Pose); 6] = [
+    ("reel", Pose::Reel),
+    ("shove", Pose::Shove),
+    ("brace", Pose::Brace),
+    ("fall", Pose::Fall),
+    ("hang", Pose::Hang),
+    ("swim", Pose::Swim),
+];
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -67,8 +79,8 @@ fn main() {
     let shade = || Lighting::from_sun_elevation(20.0, 330.0);
     let dusk = || Lighting::from_sun_elevation(4.0, 110.0);
     let head = Vec3::new(0.0, 1.55, 0.0);
-    let face = |name, light, turn| Shot {
-        name,
+    let face = |name: &str, light, turn| Shot {
+        name: name.to_owned(),
         eye: Vec3::new(0.0, 1.6, 3.4),
         at: head,
         fov: 13.0,
@@ -76,16 +88,18 @@ fn main() {
         row: 2,
         turn,
         wet: false,
+        pose: Pose::Rest,
+        held: 0,
     };
-    let close = |name, light, turn| Shot {
+    let close = |name: &str, light, turn| Shot {
         eye: Vec3::new(0.0, 1.56, 2.0),
         at: Vec3::new(0.0, 1.53, 0.0),
         fov: 13.0,
         row: 1,
         ..face(name, light, turn)
     };
-    let whole = |name, light, turn, wet| Shot {
-        name,
+    let whole = |name: &str, light, turn, wet| Shot {
+        name: name.to_owned(),
         eye: Vec3::new(0.0, 1.3, 5.0),
         at: Vec3::new(0.0, 0.88, 0.0),
         fov: 23.0,
@@ -93,7 +107,31 @@ fn main() {
         row: 4,
         turn,
         wet,
+        pose: Pose::Rest,
+        held: 0,
     };
+    let sashed = |name: &str, light, turn, held, pose| Shot {
+        eye: Vec3::new(0.0, 1.3, 3.6),
+        at: Vec3::new(0.0, 1.05, 0.0),
+        held,
+        pose,
+        ..whole(name, light, turn, false)
+    };
+    let below = |name: &str, turn, pose| Shot {
+        eye: Vec3::new(0.0, 1.2, 1.9),
+        at: Vec3::new(0.0, 1.42, 0.0),
+        fov: 24.0,
+        pose,
+        ..close(name, day(), turn)
+    };
+    let mut posed = Vec::new();
+    for (name, pose) in POSES {
+        for (side, turn) in [("front", 0.3), ("side", 1.4), ("back", 2.8)] {
+            let named = format!("sash_{name}_{side}");
+            posed.push(sashed(&named, day(), turn, 3, pose));
+        }
+        posed.push(below(&format!("jaw_{name}"), 1.2, pose));
+    }
     let shots = [
         face("faces_day", day(), 0.35),
         face("faces_shade", shade(), -0.3),
@@ -104,8 +142,14 @@ fn main() {
         whole("whole_back", shade(), 2.8, false),
         whole("whole_dusk", dusk(), 0.3, false),
         whole("whole_wet", day(), 0.3, true),
+        sashed("sash_one", day(), 0.3, 1, Pose::Rest),
+        sashed("sash_front", day(), 0.3, 4, Pose::Rest),
+        sashed("sash_side", day(), 1.4, 4, Pose::Rest),
+        sashed("sash_back", day(), 2.8, 4, Pose::Rest),
+        sashed("sash_most", day(), 0.3, 11, Pose::Rest),
+        below("jaw_rest", 1.2, Pose::Rest),
         Shot {
-            name: "hands",
+            name: "hands".to_owned(),
             eye: Vec3::new(0.0, 1.0, 2.4),
             at: Vec3::new(0.0, 0.88, 0.0),
             fov: 20.0,
@@ -113,6 +157,8 @@ fn main() {
             row: 2,
             turn: 0.4,
             wet: false,
+            pose: Pose::Rest,
+            held: 0,
         },
     ];
     let numbers = |key: &str, or: &[f32]| -> Vec<f32> {
@@ -147,8 +193,8 @@ fn main() {
     if !clips.is_empty() {
         return;
     }
-    for shot in shots {
-        if !only.is_empty() && !only.iter().any(|o| o == shot.name) {
+    for shot in shots.into_iter().chain(posed) {
+        if !only.is_empty() && !only.contains(&shot.name) {
             continue;
         }
         for (turn, row) in seats.chunks(shot.row).enumerate() {
@@ -161,7 +207,7 @@ fn main() {
             } else {
                 Wet::DRY
             };
-            people.sit(&mut r, row, shot.turn, wet);
+            people.sit(&mut r, row, shot.turn, (shot.pose, shot.held), wet);
             let mut camera = Camera::look_at(shot.eye, shot.at);
             camera.fov_y = shot.fov.to_radians();
             let (w, h, px, _) = r.capture(&floor, &camera, &shot.light);

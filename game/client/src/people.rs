@@ -1331,8 +1331,8 @@ pub struct People {
     match_step: f32,
     /// By figure and the parts worn; none where no sash goes round.
     trunks: HashMap<(usize, Vec<usize>), Option<Trunk>>,
-    /// And by a band's height and depth.
-    sashes: HashMap<(usize, Vec<usize>, [u32; 2]), SkinnedMeshHandle>,
+    /// And by a band's height and depth, and whether over a thinned figure.
+    sashes: HashMap<(usize, Vec<usize>, [u32; 2], bool), SkinnedMeshHandle>,
     band_coats: HashMap<i32, MaterialHandle>,
     marks: BrawlMarks,
     /// Our own copy of her surfaces (the sim's are its thread's), made off the frame (~30 ms).
@@ -1627,7 +1627,7 @@ impl People {
         });
         let pool = Arc::clone(r.job_pool());
         self.ground(now);
-        let local = hidden.zip(camera.map(|camera| camera.forward()));
+        let local = hidden.zip(camera.map(|camera| (camera.position, camera.forward())));
         let rings = self.surfaces.as_ref().map_or_else(Vec::new, |surfaces| {
             carried(between, surfaces, local, &self.borne.0)
         });
@@ -1729,7 +1729,9 @@ impl People {
             None => self.arms.hide(),
         }
         self.wet.hands(self.arms.hands(), seconds);
-        self.wear_bands(r, now);
+        if let Some(rules) = now.bonuses.as_deref() {
+            self.wear_bands(r, &rules.kinds);
+        }
         r.set_skinned(&self.items, &self.palette);
         r.set_bodies(&self.crowd.shapes);
     }
@@ -1761,14 +1763,21 @@ impl People {
         }
     }
 
-    /// Only these, whole and at rest, with no match behind them (`portraits`).
+    /// Only these, whole, `seconds` on, with no match behind them (`portraits`).
     #[cfg(feature = "dev")]
-    pub fn show_standing(&mut self, r: &mut Renderer, stands: &[Stand], wet: Wet) {
-        self.crowd.pose_on(stands, &[], None, 1.0, None, None);
+    pub fn show_standing(
+        &mut self,
+        r: &mut Renderer,
+        (stands, seconds): (&[Stand], f32),
+        kinds: &[Arc<sim::bonus_kind::BonusKind>],
+        wet: Wet,
+    ) {
+        self.crowd.pose_on(stands, &[], None, seconds, None, None);
         self.dress_placed();
         for item in &mut self.items {
             item.wet = wet;
         }
+        self.wear_bands(r, kinds);
         r.set_skinned(&self.items, &self.palette);
     }
 
@@ -1946,10 +1955,7 @@ impl People {
     }
 
     /// Unity's `SeatCharge.Wear`, as sashes on the figures' own joints (ADR 0510).
-    fn wear_bands(&mut self, r: &mut Renderer, now: &Seen) {
-        let Some(kinds) = now.bonuses.as_deref().map(|rules| &rules.kinds) else {
-            return;
-        };
+    fn wear_bands(&mut self, r: &mut Renderer, kinds: &[Arc<sim::bonus_kind::BonusKind>]) {
         // About 5 ms each: one a frame before any is needed, not all as bonuses are taken.
         let mut ahead = 1;
         for placed in self.crowd.placed().iter().filter(|placed| !placed.own) {
@@ -1978,16 +1984,16 @@ impl People {
                     r.add_material(&shoal_render::MaterialDesc {
                         base_color: drawing::maths::linear(colour),
                         roughness: 0.75,
-                        // As a loose bonus: Unity's BAND_GLOW blows out on Shoal's exposure.
-                        emissive: glow.truncate()
-                            * (drawing::loose_view::BONUS_GLOW / drawing::seat_charge::BAND_GLOW),
+                        emissive: glow.truncate(),
+                        shading: figure_shading::sash(),
                         casts_shadow: false,
                         ..Default::default()
                     })
                 });
-                let sash = (which, worn.clone(), [share, deep].map(f32::to_bits));
+                let far = placed.detail != Detail::Near;
+                let sash = (which, worn.clone(), [share, deep].map(f32::to_bits), far);
                 let mesh = *self.sashes.entry(sash).or_insert_with(|| {
-                    let (vertices, indices) = trunk.sash(share, deep);
+                    let (vertices, indices) = trunk.sash((share, deep), far);
                     r.add_skinned_mesh(&vertices, &indices)
                 });
                 self.items.push(SkinnedItem {
@@ -2166,11 +2172,11 @@ fn climbed_over(now: &Seen, surfaces: &Surfaces, seat: usize, is: &Snapshot) -> 
     Some(bulwark.unwrap_or(0.0) as f32)
 }
 
-/// Each seat's lifebuoy held, where `place_rings` draws it; `local`: whose eyes, and ahead.
+/// Each seat's lifebuoy held, where `place_rings` draws it; `local`: whose eye, where, and ahead.
 fn carried(
     between: Between,
     surfaces: &Surfaces,
-    local: Option<(usize, Vec3)>,
+    local: Option<(usize, (Vec3, Vec3))>,
     borne: &[f32],
 ) -> Vec<(usize, HeldRing)> {
     let Between { then, now, alpha } = between;
@@ -2182,10 +2188,10 @@ fn carried(
     if !(props.iter()).any(|prop| field(prop, "state").as_i32() == held) {
         return Vec::new();
     }
-    let local = local.map(|(seat, ahead)| {
-        let (_, turn) = view::place(then, now, now.seats[seat].piece, alpha);
-        let ahead = turn.inverse() * ahead.as_dvec3();
-        (seat as i32, ahead.z.atan2(ahead.x))
+    let borne_up = |seat: usize| Vec3::Y * borne.get(seat).copied().unwrap_or(0.0);
+    let own = local.and_then(|(seat, (eye, ahead))| {
+        let (at, turn) = view::place(then, now, now.seats.get(seat)?.piece, alpha);
+        drawing::loose_view::Own::of(seat, view::matrix(at, turn), eye - borne_up(seat), ahead)
     });
     let rings = drawing::loose_view::rings(
         surfaces.layout(),
@@ -2193,14 +2199,13 @@ fn carried(
         &then.snapshot,
         &now.snapshot,
         alpha,
-        local,
+        own,
     );
     let held = rings.into_iter().flatten().filter_map(|ring| {
         let seat = ring.holder.filter(|&seat| seat < now.seats.len())?;
         let (at, turn) = view::place(then, now, now.seats[seat].piece, alpha);
-        let up = Vec3::Y * borne.get(seat).copied().unwrap_or(0.0);
         let held = HeldRing {
-            middle: (at + (turn * view::dvec(ring.middle))).as_vec3() + up,
+            middle: (at + (turn * view::dvec(ring.middle))).as_vec3() + borne_up(seat),
             up: turn.as_quat() * (ring.turn() * Vec3::Y),
             facing: (turn * view::dvec(ring.facing)).as_vec3(),
         };

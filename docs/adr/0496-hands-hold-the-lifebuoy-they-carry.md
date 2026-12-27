@@ -1,6 +1,6 @@
 # 0496 — Hands hold the lifebuoy they carry
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); revised by 0566
 
 Summary: A seat's own hands lie over the top of the ring it carries, where it is drawn, and stay there at rest, at a wall, in the air, swimming and staggered (`ArmMove::Carry`, `arm_poses::carrying`); another's figure has a palm on either side of it (`people::on_ring`, by `grasp::bring`); the ring is held 0.32 m ahead of the feet, its tube within a body's radius, so no wall cuts it, and further ahead and lower before another's chest at a run
 
