@@ -8,6 +8,7 @@ use crate::match_loop::{Between, Seen};
 use crate::sashes::Trunk;
 use crate::sinking::water_look::crown_look;
 use crate::sinking::SinkingView;
+use crate::skirt_cloth::{self, SkirtCloth};
 use crate::view;
 use drawing::brawl_marks::{Braced, BrawlMarks};
 use drawing::cover::Indoors;
@@ -295,6 +296,7 @@ fn ready_figure(figure: &mut Figure) {
 }
 
 fn dress_figure(figure: &mut Figure) {
+    crate::worn_over::fit(figure);
     crate::straps::lay_braces(figure);
     figure_shading::ready(figure);
     crate::trimmings::lay(figure);
@@ -565,6 +567,8 @@ pub struct Crowd {
     /// Shared with `readied_figures`: never a copy a match.
     figures: Arc<Vec<Figure>>,
     bones: Vec<Bones>,
+    /// By figure: none a man's.
+    skirts: Vec<Option<SkirtCloth>>,
     looks: Vec<FigureLook>,
     seats: SeatFigures,
     near: Vec<Vec<usize>>,
@@ -756,6 +760,7 @@ impl Crowd {
             bodies: Vec::new(),
             shapes: Vec::new(),
             bones,
+            skirts: figures.iter().map(SkirtCloth::of).collect(),
             figures,
             looks,
             near,
@@ -1158,6 +1163,19 @@ impl Crowd {
                 &mut blended,
                 &mut globals,
             );
+            let holds_on = stand.climbs.is_some() || (stand.ring.is_some() && !strikes);
+            if let Some(skirt) = self.skirts[which].as_ref().filter(|_| !afloat && !holds_on) {
+                let back = on_her.inverse();
+                let short = |wrist: Vec3| {
+                    let at = on_her.transform_point3(wrist);
+                    let by = walls.map_or(Vec3::ZERO, |walls| {
+                        walls.hold_limb(stand.feet, at, WRIST_OFF)
+                    });
+                    back.transform_vector3(by)
+                };
+                let whom = (&figure.skeleton, &self.bones[which], skirt);
+                skirt_cloth::hands_out(whom, short, &mut blended, &mut globals);
+            }
             palette_into(&figure.skeleton, &blended, &mut globals, &mut palette);
             let marks = marks_of(&globals, &self.bones[which], self.rest_heads[which]);
             let trunk = (stand.held && !afloat).then(|| {
@@ -1751,6 +1769,18 @@ impl People {
         for item in &mut self.items {
             item.wet = wet;
         }
+        r.set_skinned(&self.items, &self.palette);
+    }
+
+    /// Only these of those hired, with no match behind them (`portraits`).
+    #[cfg(feature = "dev")]
+    pub fn show_acted(&mut self, r: &mut Renderer, acted: &[Acted]) {
+        let mut extras = std::mem::take(&mut self.extras);
+        extras.stand(r, acted, &self.extras_set(), |_| false);
+        self.items.clear();
+        self.palette.clear();
+        extras.draw(&mut self.items, &mut self.palette);
+        self.extras = extras;
         r.set_skinned(&self.items, &self.palette);
     }
 

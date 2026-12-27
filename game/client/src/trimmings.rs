@@ -50,6 +50,8 @@ const OVER_EARS: f32 = 0.015;
 const TEMPLE: f32 = 0.072;
 
 const BELT_HIGH: f32 = 0.021;
+/// Metres its middle lies off what it is fastened round, over that one's folds.
+const BELT_OFF: f32 = 0.0035;
 const BELT_STEPS: usize = 64;
 const CHAIN_THICK: f32 = 0.0019;
 /// Half a lens across and up, and metres it stands before the eye.
@@ -327,7 +329,7 @@ fn fold(part: &mut FigurePart, splits: usize) {
 }
 
 /// Normals made anew from the faces, over uv seams, but not over an edge turned past 70 degrees.
-fn smooth(vertices: &mut [SkinnedVertex], indices: &[u32]) {
+pub(crate) fn smooth(vertices: &mut [SkinnedVertex], indices: &[u32]) {
     let key = |p: [f32; 3]| p.map(|c| (c * 2e4).round() as i32);
     let mut faces: HashMap<[i32; 3], Vec<Vec3>> = HashMap::new();
     for t in indices.as_chunks::<3>().0 {
@@ -492,38 +494,47 @@ fn belt(waist: &Clothes) -> (FigurePart, FigurePart) {
                 met(waist, to, to + way * 0.5).map(|(at, _)| (at - middle).dot(way))
             };
             // Leant from the skirt's width to the blouse's, and over what stands out between.
-            let (low, high) = (out(-0.9)?, out(0.9)?);
+            let (low, high) = (out(-1.0)?, out(0.9)?);
             let across = Vec3::Y * BELT_HIGH + way * ((high - low) * 0.5);
             let out = ((low + high) * 0.5).max(out(0.0)?);
+            let off = (way - across * across.dot(way) / across.length_squared()).normalize();
             Some(Ring {
-                at: middle + way * (out + 0.0015),
+                at: middle + way * out + off * BELT_OFF,
                 across,
-                out: way * 0.0035,
+                out: off * 0.0035,
             })
         })
         .collect();
     let (mut belt, mut buckle) = (Made::default(), Made::default());
-    let Some(front) = rings.first().map(|ring| ring.at + Vec3::Z * 0.005) else {
+    let Some(&ahead) = rings.first() else {
         return (belt.part(), buckle.part());
     };
+    let off = ahead.out.normalize_or(Vec3::Z);
+    let front = ahead.at + off * 0.005;
+    // Up it, leant as the belt is.
+    let up = ahead.across.normalize_or(Vec3::Y);
     belt.sweep(&rings, 8, true, waist);
+    // Its lower edge by the skirt's bones there: borne whole, it cut into the cloth as she bends.
+    for v in &mut belt.vertices {
+        (v.joints, v.weights) = skin_at(waist, v.base.pos.into());
+    }
     let frame: Vec<Ring> = (0..28)
         .map(|step| {
             let (s, c) = (TAU * step as f32 / 28.0).sin_cos();
             // A rectangle, its corners rounded off.
             let square = |x: f32| x.signum() * x.abs().powf(0.45);
             Ring {
-                at: front + Vec3::new(square(c) * 0.022, square(s) * 0.027, 0.0),
-                across: Vec3::new(c, s, 0.0) * 0.003,
-                out: Vec3::Z * 0.0026,
+                at: front + Vec3::X * square(c) * 0.022 + up * square(s) * 0.027,
+                across: (Vec3::X * c + up * s) * 0.003,
+                out: off * 0.0026,
             }
         })
         .collect();
     buckle.sweep(&frame, 6, true, waist);
     let tongue = [-1.0, 1.0].map(|k| Ring {
-        at: front + Vec3::new(0.021 * k, 0.0, 0.001),
-        across: Vec3::Y * 0.0018,
-        out: Vec3::Z * 0.0018,
+        at: front + Vec3::X * 0.021 * k + off * 0.001,
+        across: up * 0.0018,
+        out: off * 0.0018,
     });
     buckle.sweep(&tongue, 6, false, waist);
     (belt.part(), buckle.part())
