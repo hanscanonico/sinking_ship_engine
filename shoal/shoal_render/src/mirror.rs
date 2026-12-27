@@ -1,5 +1,7 @@
 //! Flat mirrors' pictures (ADR 0189): the scene drawn again from the eye's image behind each glass.
 
+use crate::raster::{self, Raster};
+use crate::texture::{self, layered};
 use crate::Camera;
 use bytemuck::{Pod, Zeroable};
 use glam::camera::rh::proj::directx;
@@ -392,21 +394,14 @@ struct Sized {
 
 fn sized(device: &wgpu::Device, (width, height): (u32, u32)) -> Sized {
     let texture = |label, format, usage, layers| {
-        device.create_texture(&wgpu::TextureDescriptor {
-            label: Some(label),
-            size: wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: layers,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+        texture::made(
+            device,
+            label,
+            layered(width, height, layers),
+            1,
             format,
             usage,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
+        )
     };
     let target = wgpu::TextureUsages::RENDER_ATTACHMENT;
     let view = |label, format| texture(label, format, target, 1).create_view(&Default::default());
@@ -453,28 +448,21 @@ impl MirrorGpu {
         });
         let size = picture_size(scene);
         let s = sized(device, size);
-        let opens = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("mirror windows"),
+        let opens = Raster {
+            label: "mirror windows",
             layout: None,
-            vertex: wgpu::VertexState {
-                module: &crate::shader(device, "mirror windows", "fullscreen"),
-                entry_point: Some("vs_full"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: crate::DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Always),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
+            module: &crate::shader(device, "mirror windows", "fullscreen"),
+            vertex: "vs_full",
+            corners: &[],
+            cull: None,
+            depth: Some(raster::depth(
+                crate::DEPTH_FORMAT,
+                true,
+                wgpu::CompareFunction::Always,
+            )),
             fragment: None,
-            multiview_mask: None,
-            cache: None,
-        });
+        }
+        .made(device);
         Self {
             opens,
             mirrors: Vec::new(),

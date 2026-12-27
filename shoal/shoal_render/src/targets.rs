@@ -1,6 +1,7 @@
 //! Screen-sized render targets, rebuilt on resize.
 
 use crate::bind;
+use crate::texture::{self, flat, DRAWN_AND_READ};
 use crate::{DEPTH_FORMAT, HDR_FORMAT};
 use wgpu::util::DeviceExt;
 
@@ -30,11 +31,10 @@ impl Targets {
 
     pub fn hold_front(&mut self, device: &wgpu::Device) {
         let size = self.depth_view.texture().size();
-        let usage = wgpu::TextureUsages::COPY_DST
-            | wgpu::TextureUsages::RENDER_ATTACHMENT
-            | wgpu::TextureUsages::TEXTURE_BINDING;
-        self.front_depth_view
-            .get_or_insert_with(|| target(device, "front depth", size, DEPTH_FORMAT, usage));
+        let usage = DRAWN_AND_READ | wgpu::TextureUsages::COPY_DST;
+        self.front_depth_view.get_or_insert_with(|| {
+            texture::target(device, "front depth", size, DEPTH_FORMAT, usage)
+        });
     }
 
     pub fn before_sea<'a>(&'a self, sampler: &'a wgpu::Sampler) -> crate::ocean::SceneViews<'a> {
@@ -51,13 +51,8 @@ impl Targets {
     }
 
     pub fn new(device: &wgpu::Device, w: u32, h: u32) -> Self {
-        let size = wgpu::Extent3d {
-            width: w,
-            height: h,
-            depth_or_array_layers: 1,
-        };
-        let make = |label, format, usage| target(device, label, size, format, usage);
-        let rt = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
+        let make = |label, format, usage| texture::target(device, label, flat(w, h), format, usage);
+        let rt = DRAWN_AND_READ;
         let copy = wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING;
         Self {
             hdr_view: make("hdr", HDR_FORMAT, rt | wgpu::TextureUsages::COPY_SRC),
@@ -71,28 +66,6 @@ impl Targets {
             front_depth_view: None,
         }
     }
-}
-
-pub(crate) fn target(
-    device: &wgpu::Device,
-    label: &str,
-    size: wgpu::Extent3d,
-    format: wgpu::TextureFormat,
-    usage: wgpu::TextureUsages,
-) -> wgpu::TextureView {
-    device
-        .create_texture(&wgpu::TextureDescriptor {
-            label: Some(label),
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
-        .create_view(&Default::default())
 }
 
 pub(crate) fn copy_whole(
@@ -124,30 +97,16 @@ impl BloomChain {
     ) -> Self {
         let (bw, bh) = ((w / 2).max(1), (h / 2).max(1));
         let levels = 6u32.min(32 - bw.min(bh).leading_zeros()).max(1);
-        let tex = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("bloom"),
-            size: wgpu::Extent3d {
-                width: bw,
-                height: bh,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: levels,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: HDR_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
-        let mip_views: Vec<wgpu::TextureView> = (0..levels)
-            .map(|i| {
-                tex.create_view(&wgpu::TextureViewDescriptor {
-                    base_mip_level: i,
-                    mip_level_count: Some(1),
-                    ..Default::default()
-                })
-            })
-            .collect();
+        let tex = texture::made(
+            device,
+            "bloom",
+            flat(bw, bh),
+            levels,
+            HDR_FORMAT,
+            DRAWN_AND_READ,
+        );
+        let mip_views: Vec<wgpu::TextureView> =
+            (0..levels).map(|i| texture::level(&tex, i)).collect();
         let params = |texel: [f32; 2], first: bool| {
             let data: [f32; 4] = [
                 texel[0],

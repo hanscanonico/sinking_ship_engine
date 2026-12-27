@@ -2,6 +2,7 @@
 
 use crate::bind;
 use crate::shutter;
+use crate::texture::{self, flat, DRAWN_AND_READ};
 use bytemuck::{Pod, Zeroable};
 #[cfg(test)]
 use glam::Vec3;
@@ -265,26 +266,8 @@ impl Taa {
         [wgpu::BindGroup; 2],
         [wgpu::BindGroup; 2],
     ) {
-        let make = |label| {
-            device
-                .create_texture(&wgpu::TextureDescriptor {
-                    label: Some(label),
-                    size: wgpu::Extent3d {
-                        width: w,
-                        height: h,
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format: crate::HDR_FORMAT,
-                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                        | wgpu::TextureUsages::TEXTURE_BINDING,
-                    view_formats: &[],
-                    texture_binding_view_dimension: None,
-                })
-                .create_view(&Default::default())
-        };
+        let make =
+            |label| texture::target(device, label, flat(w, h), crate::HDR_FORMAT, DRAWN_AND_READ);
         let history = [make("taa history 0"), make("taa history 1")];
         let resolve_group = |read: &wgpu::TextureView| {
             bind::group(

@@ -1,6 +1,7 @@
 //! Local exposure (ADR 0096): a room seen from the deck lifted, the day seen from a room lowered.
 
 use crate::bind;
+use crate::texture::{self, flat, DRAWN_AND_READ};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LocalExposure {
@@ -117,25 +118,7 @@ impl LocalGpu {
         scene: (u32, u32),
     ) -> ([wgpu::TextureView; 2], [wgpu::BindGroup; 3]) {
         let (w, h) = Self::size_for(scene);
-        let target = |label| {
-            let tex = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(label),
-                size: wgpu::Extent3d {
-                    width: w,
-                    height: h,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            });
-            tex.create_view(&Default::default())
-        };
+        let target = |label| texture::target(device, label, flat(w, h), FORMAT, DRAWN_AND_READ);
         let views = [target("local"), target("local across")];
         let apart = (h as f32 / HEIGHT).max(1.0);
         let group = |view: &wgpu::TextureView, step: [f32; 2]| {

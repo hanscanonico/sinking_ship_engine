@@ -198,38 +198,34 @@ impl<'a> Ui<'a> {
         Rect::new(c[0] / s, c[1] / s, (c[2] - c[0]) / s, (c[3] - c[1]) / s)
     }
 
-    pub fn rect(&mut self, rect: Rect, color: Color, radius: f32) {
+    /// `width`: its border's, 0 for the whole of it filled.
+    fn upright(
+        &mut self,
+        rect: Rect,
+        radius: f32,
+        width: f32,
+        color: Color,
+        image: Option<(ImageId, [f32; 4])>,
+    ) {
         let s = self.scale;
-        self.painter.shape(
-            TurnedBox {
-                center: rect.center() * s,
-                axis: Vec2::X,
-                half: rect.size() * 0.5 * s,
-            },
-            radius * s,
-            0.0,
-            color,
-            None,
-        );
+        let upright = TurnedBox {
+            center: rect.center() * s,
+            axis: Vec2::X,
+            half: rect.size() * 0.5 * s,
+        };
+        self.painter
+            .shape(upright, radius * s, width * s, color, image);
+    }
+
+    pub fn rect(&mut self, rect: Rect, color: Color, radius: f32) {
+        self.upright(rect, radius, 0.0, color, None);
     }
 
     /// Inside `rect`'s edge.
     pub fn rect_border(&mut self, rect: Rect, color: Color, radius: f32, width: f32) {
-        if width <= 0.0 {
-            return;
+        if width > 0.0 {
+            self.upright(rect, radius, width, color, None);
         }
-        let s = self.scale;
-        self.painter.shape(
-            TurnedBox {
-                center: rect.center() * s,
-                axis: Vec2::X,
-                half: rect.size() * 0.5 * s,
-            },
-            radius * s,
-            width * s,
-            color,
-            None,
-        );
     }
 
     pub fn panel(
@@ -306,18 +302,7 @@ impl<'a> Ui<'a> {
         tint: Color,
         radius: f32,
     ) {
-        let s = self.scale;
-        self.painter.shape(
-            TurnedBox {
-                center: rect.center() * s,
-                axis: Vec2::X,
-                half: rect.size() * 0.5 * s,
-            },
-            radius * s,
-            0.0,
-            tint,
-            Some((image, uv)),
-        );
+        self.upright(rect, radius, 0.0, tint, Some((image, uv)));
     }
 
     /// The whole image, `size` logical pixels, its right turned by `turned` radians (clockwise).

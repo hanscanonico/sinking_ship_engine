@@ -1,6 +1,7 @@
 //! The scene drawn smaller brought up to the window, after bloom, before the tonemap (ADR 0063).
 
 use crate::bind;
+use crate::texture::{self, flat, DRAWN_AND_READ};
 use crate::{fullscreen_pipeline, HDR_FORMAT};
 
 /// Under it the scene is too few pixels to read.
@@ -59,24 +60,13 @@ impl Upscale {
         sampler: &wgpu::Sampler,
         (width, height): (u32, u32),
     ) -> Upscale {
-        let view = device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("upscaled"),
-                size: wgpu::Extent3d {
-                    width,
-                    height,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: HDR_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            })
-            .create_view(&Default::default());
+        let view = texture::target(
+            device,
+            "upscaled",
+            flat(width, height),
+            HDR_FORMAT,
+            DRAWN_AND_READ,
+        );
         let group = bind::group(
             device,
             "upscale",

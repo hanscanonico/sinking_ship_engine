@@ -1,6 +1,7 @@
 //! How fast the GPU is, timed on a pass with work like a frame's (ADR 0560).
 
 use crate::bind;
+use crate::texture::{self, flat, DRAWN_AND_READ};
 use std::time::{Duration, Instant};
 
 use crate::{fullscreen_pipeline, shader, GpuContext, HDR_FORMAT as FORMAT};
@@ -52,23 +53,8 @@ struct Work {
 impl Work {
     fn new(device: &wgpu::Device) -> Work {
         let target = |width, height| {
-            let texture = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("speed"),
-                size: wgpu::Extent3d {
-                    width,
-                    height,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            });
-            texture.create_view(&Default::default())
+            let size = flat(width, height);
+            texture::target(device, "speed", size, FORMAT, DRAWN_AND_READ)
         };
         let noise = target(NOISE, NOISE);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {

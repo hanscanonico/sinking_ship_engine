@@ -1,6 +1,7 @@
 //! Clustered lights (ADR 0002); cube shadows cached in the light's frame, kept as she moves.
 
 use crate::bind;
+use crate::texture::{self, flat, DRAWN_AND_READ};
 use std::collections::{HashMap, HashSet};
 
 use bytemuck::{Pod, Zeroable};
@@ -522,21 +523,14 @@ impl LightsGpu {
         let cluster_pipeline =
             crate::pipelines::compute_pipeline(device, "clusters", &pl, &module, "build");
 
-        let atlas = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("point shadow atlas"),
-            size: wgpu::Extent3d {
-                width: ATLAS_SIZE,
-                height: ATLAS_SIZE,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Depth32Float,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
+        let atlas = texture::made(
+            device,
+            "point shadow atlas",
+            flat(ATLAS_SIZE, ATLAS_SIZE),
+            1,
+            wgpu::TextureFormat::Depth32Float,
+            DRAWN_AND_READ,
+        );
         let atlas_view = atlas.create_view(&Default::default());
 
         // Face draws: the shadow shader with a dynamic-offset matrix per face.

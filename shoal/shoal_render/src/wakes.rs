@@ -1,6 +1,7 @@
 //! The sea disturbed near the eye: a window of waves and foam stepped on the GPU (ADR 0167).
 
 use crate::bind;
+use crate::texture::{self, flat};
 use std::sync::{Mutex, MutexGuard};
 
 use bytemuck::{Pod, Zeroable};
@@ -164,28 +165,15 @@ impl Wakes {
         let storage = wgpu::BufferUsages::STORAGE;
         let states = [0, 1].map(|_| buffer("wakes state", cells * 16, storage));
         let foams = [0, 1].map(|_| buffer("wakes foam", cells * 4, storage));
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("wakes"),
-            size: wgpu::Extent3d {
-                width: SIZE as u32,
-                height: SIZE as u32,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: MIPS,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: FORMAT,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::STORAGE_BINDING,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
-        let level = |m: u32| {
-            texture.create_view(&wgpu::TextureViewDescriptor {
-                base_mip_level: m,
-                mip_level_count: Some(1),
-                ..Default::default()
-            })
-        };
+        let texture = texture::made(
+            device,
+            "wakes",
+            flat(SIZE as u32, SIZE as u32),
+            MIPS,
+            FORMAT,
+            wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::STORAGE_BINDING,
+        );
+        let level = |m: u32| texture::level(&texture, m);
 
         let drawn = |binding| bind::COMPUTE.image(binding, FORMAT, wgpu::TextureViewDimension::D2);
         let layout = bind::layout(

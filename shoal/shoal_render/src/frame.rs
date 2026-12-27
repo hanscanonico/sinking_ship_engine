@@ -375,16 +375,7 @@ impl Renderer {
                 part: None,
                 shut: false,
             };
-            let shape = targets.shape(&prep, false);
-            let plan = record::Plan::new(
-                &prep,
-                &shape,
-                0,
-                |a, b| self.same_buffers(a, b),
-                self.multi_draw,
-            );
-            let runs = plan.runs(self.record_jobs, self.jobs.threads());
-            let (cmds, _, _) = self.record_runs(&plan, &runs, &prep, &targets, &mut stats, true);
+            let cmds = self.record_aside(&prep, &targets, &mut stats);
             self.recycle(prep);
             self.ctx.queue.submit(cmds);
         }
@@ -532,16 +523,7 @@ impl Renderer {
             part: Some(size),
             shut: !rects.is_empty(),
         };
-        let shape = targets.shape(&prep, false);
-        let plan = record::Plan::new(
-            &prep,
-            &shape,
-            0,
-            |a, b| self.same_buffers(a, b),
-            self.multi_draw,
-        );
-        let runs = plan.runs(self.record_jobs, self.jobs.threads());
-        let (drawn, _, _) = self.record_runs(&plan, &runs, &prep, &targets, &mut stats, true);
+        let drawn = self.record_aside(&prep, &targets, &mut stats);
         self.recycle(prep);
         let encoder = |label| {
             let desc = wgpu::CommandEncoderDescriptor { label: Some(label) };
@@ -562,9 +544,8 @@ impl Renderer {
     }
 
     /// Parts of one `add_mesh_parts`, or meshes in one page of the pool.
-    fn same_buffers(&self, a: MeshHandle, b: MeshHandle) -> bool {
-        let (a, b) = (self.mesh_gpu(a), self.mesh_gpu(b));
-        a.vertices == b.vertices && a.indices == b.indices
+    pub(crate) fn same_buffers(&self, a: MeshHandle, b: MeshHandle) -> bool {
+        record::same_buffers(self.mesh_gpu(a), self.mesh_gpu(b))
     }
 
     /// Its command buffers are to be submitted in this order.

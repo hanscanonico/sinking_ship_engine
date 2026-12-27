@@ -1,6 +1,7 @@
 //! The passes' shaders and pipelines, and the bind group layouts they share.
 
 use crate::bind;
+use crate::raster::{self, Raster};
 use crate::SHADOW_FORMAT;
 use crate::{
     frame_group, screen, taa, Vertex, VertexLayout, DEPTH_FORMAT, HDR_FORMAT, SEA_MASK_FORMAT,
@@ -146,72 +147,45 @@ impl Pipelines {
         let pbr_module = shader_with(device, "pbr", "pbr", extension);
         let pbr_layout = bind::pipeline_layout(device, "pbr", &[frame_layout, material_layout]);
         let pbr = || {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("pbr"),
+            Raster {
+                label: "pbr",
                 layout: Some(&pbr_layout),
-                vertex: wgpu::VertexState {
-                    module: &pbr_module,
-                    entry_point: Some("vs"),
-                    compilation_options: Default::default(),
-                    buffers: &[Some(Vertex::LAYOUT)],
-                },
-                primitive: wgpu::PrimitiveState {
-                    cull_mode: Some(wgpu::Face::Back),
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(false),
-                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: Default::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &pbr_module,
-                    entry_point: Some("fs"),
-                    compilation_options: Default::default(),
-                    targets: &[Some(HDR_FORMAT.into())],
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
+                module: &pbr_module,
+                vertex: "vs",
+                corners: &[Some(Vertex::LAYOUT)],
+                cull: Some(wgpu::Face::Back),
+                depth: Some(raster::depth(
+                    DEPTH_FORMAT,
+                    false,
+                    wgpu::CompareFunction::GreaterEqual,
+                )),
+                fragment: Some(("fs", &[Some(HDR_FORMAT.into())])),
+            }
+            .made(device)
         };
         let pbr_depth = || {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("pbr depth"),
+            Raster {
+                label: "pbr depth",
                 layout: Some(&pbr_layout),
-                vertex: wgpu::VertexState {
-                    module: &pbr_module,
-                    entry_point: Some("vs"),
-                    compilation_options: Default::default(),
-                    buffers: &[Some(Vertex::LAYOUT)],
-                },
-                primitive: wgpu::PrimitiveState {
-                    cull_mode: Some(wgpu::Face::Back),
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::Greater),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: Default::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &pbr_module,
-                    entry_point: Some("fs_depth"),
-                    compilation_options: Default::default(),
-                    targets: &[
+                module: &pbr_module,
+                vertex: "vs",
+                corners: &[Some(Vertex::LAYOUT)],
+                cull: Some(wgpu::Face::Back),
+                depth: Some(raster::depth(
+                    DEPTH_FORMAT,
+                    true,
+                    wgpu::CompareFunction::Greater,
+                )),
+                fragment: Some((
+                    "fs_depth",
+                    &[
                         Some(SEA_MASK_FORMAT.into()),
                         Some(screen::NORMAL_FORMAT.into()),
                         Some(taa::VELOCITY_FORMAT.into()),
                     ],
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
+                )),
+            }
+            .made(device)
         };
         beside.both(pbr, pbr_depth)
     }
@@ -260,36 +234,21 @@ impl Pipelines {
                     },
                 })
             });
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
+            Raster {
+                label,
                 layout: Some(&clear_pl),
-                vertex: wgpu::VertexState {
-                    module: &clear_module,
-                    entry_point: Some(vertex),
-                    compilation_options: Default::default(),
-                    buffers: &[Some(Vertex::LAYOUT)],
-                },
-                primitive: wgpu::PrimitiveState {
-                    cull_mode,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(depth_alone),
-                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: Default::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &clear_module,
-                    entry_point: Some(fragment),
-                    compilation_options: Default::default(),
-                    targets: &targets,
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
+                module: &clear_module,
+                vertex,
+                corners: &[Some(Vertex::LAYOUT)],
+                cull: cull_mode,
+                depth: Some(raster::depth(
+                    DEPTH_FORMAT,
+                    depth_alone,
+                    wgpu::CompareFunction::GreaterEqual,
+                )),
+                fragment: Some((fragment, &targets)),
+            }
+            .made(device)
         };
         // Seen from under, her water is not drawn: it hides nothing.
         let hides = Some(wgpu::Face::Back);
@@ -308,33 +267,21 @@ impl Pipelines {
         let frame_layout = &layouts.frame;
         let sky_module = shader(device, "sky", "sky");
         let sky_pl = bind::pipeline_layout(device, "sky", &[frame_layout]);
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("sky"),
+        Raster {
+            label: "sky",
             layout: Some(&sky_pl),
-            vertex: wgpu::VertexState {
-                module: &sky_module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            primitive: Default::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &sky_module,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(HDR_FORMAT.into())],
-            }),
-            multiview_mask: None,
-            cache: None,
-        })
+            module: &sky_module,
+            vertex: "vs",
+            corners: &[],
+            cull: None,
+            depth: Some(raster::depth(
+                DEPTH_FORMAT,
+                false,
+                wgpu::CompareFunction::GreaterEqual,
+            )),
+            fragment: Some(("fs", &[Some(HDR_FORMAT.into())])),
+        }
+        .made(device)
     }
 
     /// The sun's shadows and the lamps' (cube faces): one module.
@@ -347,36 +294,25 @@ impl Pipelines {
         let shadow_module = shader(device, "shadow", "shadow");
         let shadow_pl = bind::pipeline_layout(device, "shadow", &[shadow_layout]);
         let shadow = || {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("shadow"),
+            Raster {
+                label: "shadow",
                 layout: Some(&shadow_pl),
-                vertex: wgpu::VertexState {
-                    module: &shadow_module,
-                    entry_point: Some("vs"),
-                    compilation_options: Default::default(),
-                    buffers: &[Some(Vertex::LAYOUT)],
-                },
-                primitive: wgpu::PrimitiveState {
-                    // Thin geometry (decks, plates) must shadow from both sides.
-                    cull_mode: None,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: SHADOW_FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                    stencil: Default::default(),
+                module: &shadow_module,
+                vertex: "vs",
+                corners: &[Some(Vertex::LAYOUT)],
+                // Thin geometry (decks, plates) must shadow from both sides.
+                cull: None,
+                depth: Some(wgpu::DepthStencilState {
                     bias: wgpu::DepthBiasState {
                         constant: 2,
                         slope_scale: 2.0,
                         clamp: SUN_CASTER_MOST,
                     },
+                    ..raster::depth(SHADOW_FORMAT, true, wgpu::CompareFunction::LessEqual)
                 }),
-                multisample: Default::default(),
                 fragment: None,
-                multiview_mask: None,
-                cache: None,
-            })
+            }
+            .made(device)
         };
 
         // Cube faces of local lights, drawn into tiles of the atlas.
@@ -387,35 +323,28 @@ impl Pipelines {
         );
         let point_pl = bind::pipeline_layout(device, "point shadow", &[&face_layout_tmp]);
         let point_shadow = || {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("point shadow"),
+            Raster {
+                label: "point shadow",
                 layout: Some(&point_pl),
-                vertex: wgpu::VertexState {
-                    module: &shadow_module,
-                    entry_point: Some("vs"),
-                    compilation_options: Default::default(),
-                    buffers: &[Some(Vertex::LAYOUT)],
-                },
-                primitive: wgpu::PrimitiveState {
-                    cull_mode: None,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: wgpu::TextureFormat::Depth32Float,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                    stencil: Default::default(),
+                module: &shadow_module,
+                vertex: "vs",
+                corners: &[Some(Vertex::LAYOUT)],
+                cull: None,
+                depth: Some(wgpu::DepthStencilState {
                     bias: wgpu::DepthBiasState {
                         constant: 4,
                         slope_scale: 2.5,
                         clamp: 0.0,
                     },
+                    ..raster::depth(
+                        wgpu::TextureFormat::Depth32Float,
+                        true,
+                        wgpu::CompareFunction::LessEqual,
+                    )
                 }),
-                multisample: Default::default(),
                 fragment: None,
-                multiview_mask: None,
-                cache: None,
-            })
+            }
+            .made(device)
         };
         beside.both(shadow, point_shadow)
     }
@@ -423,28 +352,21 @@ impl Pipelines {
     fn tile_clear(device: &wgpu::Device) -> wgpu::RenderPipeline {
         let clear_module = shader(device, "tile clear", "tile_clear");
         let clear_pl = bind::pipeline_layout(device, "tile clear", &[]);
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("tile clear"),
+        Raster {
+            label: "tile clear",
             layout: Some(&clear_pl),
-            vertex: wgpu::VertexState {
-                module: &clear_module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            primitive: Default::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Always),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
+            module: &clear_module,
+            vertex: "vs",
+            corners: &[],
+            cull: None,
+            depth: Some(raster::depth(
+                wgpu::TextureFormat::Depth32Float,
+                true,
+                wgpu::CompareFunction::Always,
+            )),
             fragment: None,
-            multiview_mask: None,
-            cache: None,
-        })
+        }
+        .made(device)
     }
 }
 
@@ -495,31 +417,24 @@ pub(crate) fn fullscreen_pipeline(
     format: wgpu::TextureFormat,
     blend: Option<wgpu::BlendState>,
 ) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some(label),
+    Raster {
+        label,
         layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module,
-            entry_point: Some("vs_full_uv"),
-            compilation_options: Default::default(),
-            buffers: &[],
-        },
-        primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        fragment: Some(wgpu::FragmentState {
-            module,
-            entry_point: Some(fs),
-            compilation_options: Default::default(),
-            targets: &[Some(wgpu::ColorTargetState {
+        module,
+        vertex: "vs_full_uv",
+        corners: &[],
+        cull: None,
+        depth: None,
+        fragment: Some((
+            fs,
+            &[Some(wgpu::ColorTargetState {
                 format,
                 blend,
                 write_mask: wgpu::ColorWrites::ALL,
             })],
-        }),
-        multiview_mask: None,
-        cache: None,
-    })
+        )),
+    }
+    .made(device)
 }
 
 /// In turn on DX12 when wgpu holds the one DXC compiler, which takes a thread at a time (ADR 0093).

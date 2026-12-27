@@ -1,5 +1,6 @@
 //! What indoor water has wet: frame bindings 16 and 29, `wet_map.wgsl` (ADR 0159).
 
+use crate::texture::{self, layered};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec2, Vec3};
 
@@ -96,21 +97,14 @@ pub(crate) struct WetMapGpu {
 
 impl WetMapGpu {
     pub fn new(device: &wgpu::Device) -> Self {
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("wet map"),
-            size: wgpu::Extent3d {
-                width: WET_WIDE as u32,
-                height: WET_HIGH as u32,
-                depth_or_array_layers: WET_LAYERS as u32,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rg8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
+        let texture = texture::made(
+            device,
+            "wet map",
+            layered(WET_WIDE as u32, WET_HIGH as u32, WET_LAYERS as u32),
+            1,
+            wgpu::TextureFormat::Rg8Unorm,
+            wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        );
         let view = texture.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
             ..Default::default()

@@ -359,6 +359,24 @@ fn laid(prop: &ShipProp, at: Vec3, share: f32, fell: i32) -> Mat4 {
         * Mat4::from_translation(-at - Vec3::Y * (tall * 0.5))
 }
 
+/// Its state, its point and how far along her floor from where her data stood it; None as below.
+fn standing(
+    prop: &ShipProp,
+    then: &Snapshot,
+    now: &Snapshot,
+    alpha: f64,
+) -> Option<(PropBody, SimVec3, f64)> {
+    let state = PropBody::from_i32(field(now, "state").as_i32())?;
+    if matches!(state, PropBody::Lost | PropBody::Hung | PropBody::Held) {
+        return None;
+    }
+    let pos = field(then, "pos")
+        .as_vec3()
+        .lerp(field(now, "pos").as_vec3(), alpha);
+    let moved = (pos.x - prop.pos.x).hypot(pos.z - prop.pos.z);
+    Some((state, pos, moved))
+}
+
 /// Where it stands in her ship space, and a unit box's matrix there; None gone, hung or held.
 pub fn prop_stood(
     prop: &ShipProp,
@@ -368,14 +386,7 @@ pub fn prop_stood(
     alpha: f64,
     time: f64,
 ) -> Option<(SimVec3, Mat4)> {
-    let state = PropBody::from_i32(field(now, "state").as_i32())?;
-    if matches!(state, PropBody::Lost | PropBody::Hung | PropBody::Held) {
-        return None;
-    }
-    let pos = field(then, "pos")
-        .as_vec3()
-        .lerp(field(now, "pos").as_vec3(), alpha);
-    let moved = (pos.x - prop.pos.x).hypot(pos.z - prop.pos.z);
+    let (state, pos, moved) = standing(prop, then, now, alpha)?;
     // Her data's facings go round from +X to +Z, against the right hand.
     let hand = -hand;
     let over = fallen(now, time);
@@ -461,14 +472,7 @@ pub fn furniture_moved(
     alpha: f64,
     time: f64,
 ) -> Option<(SimVec3, Mat4)> {
-    let state = PropBody::from_i32(field(now, "state").as_i32())?;
-    if matches!(state, PropBody::Lost | PropBody::Hung | PropBody::Held) {
-        return None;
-    }
-    let pos = field(then, "pos")
-        .as_vec3()
-        .lerp(field(now, "pos").as_vec3(), alpha);
-    let moved = (pos.x - prop.pos.x).hypot(pos.z - prop.pos.z);
+    let (state, pos, moved) = standing(prop, then, now, alpha)?;
     let over = fallen(now, time);
     // Going over it turns back square to her, where its box lies, and afloat leans no more.
     let upright = over.map_or(1.0, |(share, _)| f64::from(1.0 - share));

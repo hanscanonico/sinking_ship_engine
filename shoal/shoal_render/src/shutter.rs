@@ -2,7 +2,8 @@
 
 use crate::bind;
 use crate::taa::TaaInputs;
-use crate::targets::{target, Targets};
+use crate::targets::Targets;
+use crate::texture::{self, flat, DRAWN_AND_READ};
 use crate::HDR_FORMAT;
 
 /// The longest streak of motion, in the picture's height: a whip of the eye stays readable.
@@ -127,14 +128,8 @@ impl Sized {
             scene: (width, height),
         } = over;
         let make = |label, width, height| {
-            let size = wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            };
-            let usage =
-                wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
-            target(device, label, size, HDR_FORMAT, usage)
+            let size = flat(width, height);
+            texture::target(device, label, size, HDR_FORMAT, DRAWN_AND_READ)
         };
         let side = tile(*height);
         let tiled = || make("shutter tiles", width.div_ceil(side), height.div_ceil(side));

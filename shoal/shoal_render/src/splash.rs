@@ -1,6 +1,7 @@
 //! Shown while the renderer's shaders compile, a loader swept on it (ADR 0091, 0147).
 
 use crate::bind;
+use crate::texture;
 use crate::{fullscreen_pipeline, GpuContext};
 use std::sync::Arc;
 
@@ -279,26 +280,14 @@ struct Drawn {
 impl Drawn {
     fn new(ctx: &GpuContext, picture: &SplashPicture, target: wgpu::TextureFormat) -> Drawn {
         let device = &ctx.device;
-        let size = wgpu::Extent3d {
-            width: picture.width,
-            height: picture.height,
-            depth_or_array_layers: 1,
+        let size = texture::flat(picture.width, picture.height);
+        // Read as light for an sRGB target, as its bytes for another: the same picture.
+        let format = match target.has_srgb_suffix() {
+            true => wgpu::TextureFormat::Rgba8UnormSrgb,
+            false => wgpu::TextureFormat::Rgba8Unorm,
         };
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("splash"),
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            // Read as light for an sRGB target, as its bytes for another: the same picture.
-            format: match target.has_srgb_suffix() {
-                true => wgpu::TextureFormat::Rgba8UnormSrgb,
-                false => wgpu::TextureFormat::Rgba8Unorm,
-            },
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
+        let usage = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
+        let texture = texture::made(device, "splash", size, 1, format, usage);
         ctx.queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &texture,
