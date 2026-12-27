@@ -1,11 +1,12 @@
 //! The room probe's irradiance as nine SH, each a vec4 (ADR 0036, ADR 0004).
 
 use crate::bind;
+use crate::compute::{ComputeShader, Covers, Step};
 
 const SIZE: u64 = 9 * 16;
 
 pub(crate) struct ProbeSh {
-    pipeline: wgpu::ComputePipeline,
+    step: Step,
     group: wgpu::BindGroup,
     /// Zeros before a capture.
     pub buffer: wgpu::Buffer,
@@ -39,11 +40,10 @@ impl ProbeSh {
                 bind::whole(2, &buffer),
             ],
         );
-        let module = crate::shader(device, "probe sh", "probe_sh");
+        let shader = ComputeShader::new(device, "probe sh", "probe_sh");
         let pl = bind::pipeline_layout(device, "probe sh", &[&layout]);
-        let pipeline = crate::compute::compute_pipeline(device, "probe sh", &pl, &module, "cs_sh");
         ProbeSh {
-            pipeline,
+            step: shader.step(device, "probe sh", &pl, "cs_sh"),
             group,
             buffer,
         }
@@ -54,9 +54,8 @@ impl ProbeSh {
             label: Some("probe sh"),
             timestamp_writes: timer.compute("probe sh"),
         });
-        pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.group, &[]);
-        pass.dispatch_workgroups(1, 1, 1);
+        self.step.run(&mut pass, Covers::Groups([1; 3]));
     }
 }
 

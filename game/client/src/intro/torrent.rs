@@ -1,6 +1,7 @@
 //! A great water simulated ahead (tools/film_water, ADR 0398), played back by the second.
 
 use crate::sinking::water_look::flood_look;
+use drawing::maths::GRAVITY;
 use drawing::sprites::{clot_frame, Sprite, SpriteLook};
 use flate2::read::ZlibDecoder;
 use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
@@ -20,8 +21,7 @@ use std::time::SystemTime;
 const MAGIC: &[u8; 4] = b"POUR";
 /// Metres a step of a drop's size is (tools/film_water/pack.py's own).
 const GRAIN: f32 = 1e-4;
-/// m/s² its drops fall at, seconds they are seen, and seconds of their way a room's is drawn long.
-const GRAVITY: f32 = 9.81;
+/// Seconds its drops are seen, and seconds of their way a room's is drawn long.
 const DROPS_LAST: f32 = 0.85;
 const ROOM_SHUTTER: f32 = 1.0 / 110.0;
 const DROP: Vec4 = Vec4::new(0.86, 0.92, 0.92, 0.8);

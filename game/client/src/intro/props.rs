@@ -8,7 +8,7 @@ use crate::grasp::Palm;
 use crate::kit::{Finishes, PieceKey};
 use crate::sinking::broken_ice as ice;
 use crate::sinking::ice_look::ice_look;
-use drawing::maths::Draws;
+use drawing::maths::{Draws, GRAVITY};
 use drawing::paint::Finish;
 use drawing::splash_picture::FRAMES;
 use drawing::sprites::{Sprite, SpriteLook};
@@ -61,7 +61,6 @@ const LIT_THROUGH: Cloth = Cloth {
     specular: 0.3,
     ..Cloth::LINEN
 };
-const GRAVITY: f32 = 9.81;
 /// The share of its fall a lump leaps up again with, and of its way along that it keeps.
 const LEAPS: f32 = 0.24;
 const SLIDES: f32 = 0.62;

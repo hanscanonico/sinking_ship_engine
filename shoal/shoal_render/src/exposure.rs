@@ -1,6 +1,7 @@
 //! Camera exposure: fixed EV100, or metered on the GPU each frame (ADR 0002).
 
 use crate::bind;
+use crate::compute::{ComputeShader, Covers, Step};
 use bytemuck::{Pod, Zeroable};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -159,8 +160,8 @@ pub(crate) struct ExposureGpu {
     params: wgpu::Buffer,
     layout: wgpu::BindGroupLayout,
     group: wgpu::BindGroup,
-    build: wgpu::ComputePipeline,
-    average: wgpu::ComputePipeline,
+    build: Step,
+    average: Step,
     size: (u32, u32),
     /// Adapt at once on the next metered frame (first frame, captures, cuts).
     pub snap: bool,
@@ -207,12 +208,10 @@ impl ExposureGpu {
                 bind::COMPUTE.uniform(3),
             ],
         );
-        let module = crate::shader(device, "exposure", "exposure");
+        let shader = ComputeShader::new(device, "exposure", "exposure");
         let pl = bind::pipeline_layout(device, "exposure", &[&layout]);
-        let pipe =
-            |entry: &str| crate::compute::compute_pipeline(device, entry, &pl, &module, entry);
-        let build = pipe("build");
-        let average = pipe("average");
+        let build = shader.step(device, "build", &pl, "build");
+        let average = shader.step(device, "average", &pl, "average");
         let group = Self::group(device, &layout, hdr, &hist, &state, &params);
         Self {
             state,
@@ -329,12 +328,10 @@ impl ExposureGpu {
         });
         let mut laps = timer.laps(&mut pass);
         pass.set_bind_group(0, &self.group, &[]);
-        pass.set_pipeline(&self.build);
         let (w, h) = (self.size.0.div_ceil(2), self.size.1.div_ceil(2));
-        pass.dispatch_workgroups(w.div_ceil(16), h.div_ceil(16), 1);
+        self.build.run(&mut pass, Covers::Texels([w, h, 1]));
         laps.lap(&mut pass, "exposure: histogram");
-        pass.set_pipeline(&self.average);
-        pass.dispatch_workgroups(1, 1, 1);
+        self.average.run(&mut pass, Covers::Groups([1; 3]));
         laps.lap(&mut pass, "exposure: average");
     }
 }

@@ -3,7 +3,7 @@
 use super::rocket::Shines;
 use super::spaces::{placed, turned, Hers, On};
 use crate::glare::{glare, glow};
-use drawing::maths::Draws;
+use drawing::maths::{Draws, GRAVITY};
 use drawing::sprites::Sprite;
 use glam::{Mat4, Vec3};
 use serde::Deserialize;
@@ -14,9 +14,8 @@ const LASTS: f32 = 1.7;
 /// Seconds an arc's flash dies away in, and those after which it strikes again.
 const FLASH: f32 = 0.05;
 const STRIKES: [(f32, f32); 3] = [(0.0, 1.0), (0.085, 0.65), (0.21, 0.4)];
-/// How the air holds a spark back (a second), and what draws it down.
+/// How the air holds a spark back, a second.
 const DRAG: f32 = 1.1;
-const GRAVITY: f32 = 9.81;
 /// Seconds of its way a spark is drawn along.
 const STREAK: f32 = 0.05;
 /// The flash itself: metres across, and how bright.

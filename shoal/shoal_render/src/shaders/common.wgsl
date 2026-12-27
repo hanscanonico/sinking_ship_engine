@@ -355,7 +355,7 @@ struct Air {
 const SUN_LIMB: vec3<f32> = vec3<f32>(0.397, 0.503, 0.652);
 // The most a pixel of the sun's disc holds, pre-exposed: a bloom, not a half float's overflow.
 const SUN_DISC_MOST: f32 = 3000.0;
-// How far the air lifts the sun's disc at the horizon, radians (atmosphere.rs's AIR_REFRACTION).
+// How far the air lifts the sun's disc at the horizon, radians (air.rs's AIR_REFRACTION).
 const AIR_REFRACTION: f32 = 0.0099;
 // Airglow and starlight, nits straight up, six times the true sky's so a deck reads by it.
 const NIGHT_SKY_NITS: f32 = 0.0012;

@@ -1,12 +1,11 @@
 //! Something great strikes the sea (ADR 0369): its walls of water, their mist and its foam.
 
-use drawing::maths::Draws;
+use drawing::maths::{Draws, GRAVITY};
 use drawing::sprites::{clot_frame, Sprite, SpriteLook};
 use glam::{Vec2, Vec3};
 use serde::Deserialize;
 use shoal_render::FoamPatch;
 
-const GRAVITY: f32 = 9.81;
 /// Seconds its foam comes up in, and lies till it is gone.
 const FOAMS: f32 = 0.7;
 const LIES: f32 = 14.0;

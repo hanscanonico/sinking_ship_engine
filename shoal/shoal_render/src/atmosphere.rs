@@ -2,6 +2,7 @@
 
 use crate::air::smoothstep;
 use crate::bind;
+use crate::compute::{ComputeShader, Covers, Step};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
@@ -203,7 +204,7 @@ pub(crate) struct AirGpu {
 }
 
 struct Pass {
-    pipeline: wgpu::ComputePipeline,
+    step: Step,
     groups: [wgpu::BindGroup; 2],
 }
 
@@ -266,7 +267,7 @@ fn compute_group(
 
 fn compute_pass(
     device: &wgpu::Device,
-    module: &wgpu::ShaderModule,
+    shader: &ComputeShader,
     entry: &str,
     group0: &[(u32, Bind)],
     group1: &[(u32, Bind)],
@@ -274,9 +275,8 @@ fn compute_pass(
     let (l0, g0) = compute_group(device, entry, group0);
     let (l1, g1) = compute_group(device, entry, group1);
     let layout = bind::pipeline_layout(device, entry, &[&l0, &l1]);
-    let pipeline = crate::compute::compute_pipeline(device, entry, &layout, module, entry);
     Pass {
-        pipeline,
+        step: shader.step(device, entry, &layout, entry),
         groups: [g0, g1],
     }
 }
@@ -387,12 +387,12 @@ impl AirGpu {
             ..texture::linear("cloud billows")
         });
 
-        let air_module = crate::shader(device, "atmosphere", "atmosphere");
-        let fog_module = crate::shader(device, "fog volume", "fog_volume");
+        let air_steps = ComputeShader::new(device, "atmosphere", "atmosphere");
+        let fog_steps = ComputeShader::new(device, "fog volume", "fog_volume");
         use wgpu::TextureViewDimension::{D2Array, D2, D3};
         let mut cloud_pass = compute_pass(
             device,
-            &air_module,
+            &air_steps,
             "clouds",
             &[
                 (0, Bind::Uniform(globals)),
@@ -403,7 +403,7 @@ impl AirGpu {
             ],
             &Self::clouds_out(&clouds, depth, &billow, &wrap),
         );
-        let clouds_out = cloud_pass.pipeline.get_bind_group_layout(1);
+        let clouds_out = cloud_pass.step.layout(1);
         cloud_pass.groups[1] = bind::group(
             device,
             "clouds",
@@ -413,14 +413,14 @@ impl AirGpu {
         let passes = Passes {
             transmittance: compute_pass(
                 device,
-                &air_module,
+                &air_steps,
                 "transmittance",
                 &[(B_AIR, Bind::Uniform(&uniform))],
                 &[(0, Bind::Store(&transmittance, D2))],
             ),
             multi: compute_pass(
                 device,
-                &air_module,
+                &air_steps,
                 "multi_scattering",
                 &[
                     (B_AIR, Bind::Uniform(&uniform)),
@@ -431,7 +431,7 @@ impl AirGpu {
             ),
             sky_view: compute_pass(
                 device,
-                &air_module,
+                &air_steps,
                 "sky_view",
                 &[
                     (B_AIR, Bind::Uniform(&uniform)),
@@ -443,7 +443,7 @@ impl AirGpu {
             ),
             sky_sh: compute_pass(
                 device,
-                &air_module,
+                &air_steps,
                 "sky_sh",
                 &[
                     (0, Bind::Uniform(globals)),
@@ -457,7 +457,7 @@ impl AirGpu {
             clouds: cloud_pass,
             aerial: compute_pass(
                 device,
-                &air_module,
+                &air_steps,
                 "aerial",
                 &[
                     (0, Bind::Uniform(globals)),
@@ -470,7 +470,7 @@ impl AirGpu {
             ),
             inject: compute_pass(
                 device,
-                &fog_module,
+                &fog_steps,
                 "inject",
                 &[
                     (0, Bind::Uniform(globals)),
@@ -489,7 +489,7 @@ impl AirGpu {
             ),
             integrate: compute_pass(
                 device,
-                &fog_module,
+                &fog_steps,
                 "integrate",
                 &[
                     (0, Bind::Uniform(globals)),
@@ -499,7 +499,7 @@ impl AirGpu {
             ),
             flat: compute_pass(
                 device,
-                &fog_module,
+                &fog_steps,
                 "flat",
                 &[
                     (0, Bind::Uniform(globals)),
@@ -625,69 +625,54 @@ impl AirGpu {
         });
         // Each dispatch a part of the air's time (ADR 0050).
         let mut laps = timer.laps(&mut pass);
-        let mut run = |p: &Pass, groups: (u32, u32, u32), label: &'static str| {
-            pass.set_pipeline(&p.pipeline);
+        let mut run = |p: &Pass, covers: Covers, label: &'static str| {
             pass.set_bind_group(0, &p.groups[0], &[]);
             pass.set_bind_group(1, &p.groups[1], &[]);
-            pass.dispatch_workgroups(groups.0, groups.1, groups.2);
+            p.step.run(&mut pass, covers);
             laps.lap(&mut pass, label);
         };
+        let flat = |(wide, high)| [wide, high, 1];
         let p = &self.passes;
         if self.bake {
             run(
                 &p.transmittance,
-                (
-                    TRANSMITTANCE_SIZE.0.div_ceil(8),
-                    TRANSMITTANCE_SIZE.1.div_ceil(8),
-                    1,
-                ),
+                Covers::Texels(flat(TRANSMITTANCE_SIZE)),
                 "air: transmittance",
             );
             // A workgroup a texel, a thread a direction.
             run(
                 &p.multi,
-                (MULTI_SIZE, MULTI_SIZE, 1),
+                Covers::Groups([MULTI_SIZE, MULTI_SIZE, 1]),
                 "air: multiple scattering",
             );
         }
         run(
             &p.sky_view,
-            (SKY_VIEW_SIZE.0.div_ceil(8), SKY_VIEW_SIZE.1.div_ceil(8), 1),
+            Covers::Texels(flat(SKY_VIEW_SIZE)),
             "air: sky view",
         );
-        run(&p.sky_sh, (1, 1, 1), "air: sky sh");
+        run(&p.sky_sh, Covers::Groups([1; 3]), "air: sky sh");
         if self.cloudy {
-            let texels = (
-                CLOUD_VIEW_SIZE.0.div_ceil(8),
-                CLOUD_VIEW_SIZE.1.div_ceil(8),
-                1,
-            );
+            let texels = Covers::Texels(flat(CLOUD_VIEW_SIZE));
             run(&p.clouds, texels, "air: clouds");
         }
         run(
             &p.aerial,
-            (AERIAL_SIZE.0.div_ceil(8), AERIAL_SIZE.1.div_ceil(8), 1),
+            Covers::Texels([AERIAL_SIZE.0, AERIAL_SIZE.1, 1]),
             "air: aerial perspective",
         );
+        // A thread walks its whole column.
+        let columns = [FOG_SIZE.0, FOG_SIZE.1, 1];
         if !volumetrics {
-            let columns = (FOG_SIZE.0.div_ceil(8), FOG_SIZE.1.div_ceil(8), 1);
-            run(&p.flat, columns, "air: fog flat");
+            run(&p.flat, Covers::Texels(columns), "air: fog flat");
             return;
         }
         run(
             &p.inject,
-            (
-                FOG_SIZE.0.div_ceil(4),
-                FOG_SIZE.1.div_ceil(4),
-                FOG_SIZE.2.div_ceil(4),
-            ),
+            Covers::Texels(FOG_SIZE.into()),
             "air: fog inject",
         );
-        run(
-            &p.integrate,
-            (FOG_SIZE.0.div_ceil(8), FOG_SIZE.1.div_ceil(8), 1),
-            "air: fog integrate",
-        );
+        run(&p.integrate, Covers::Texels(columns), "air: fog integrate");
     }
 }
 

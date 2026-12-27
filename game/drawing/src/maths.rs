@@ -5,7 +5,7 @@ use sim::sim_math::SimMath;
 
 /// The sim's (`data/physics/sea.json`), m/s².
 pub const GRAVITY_F64: f64 = 9.81;
-pub(crate) const GRAVITY: f32 = GRAVITY_F64 as f32;
+pub const GRAVITY: f32 = GRAVITY_F64 as f32;
 
 /// splitmix64's last steps.
 fn stirred(mut mixed: u64) -> u64 {

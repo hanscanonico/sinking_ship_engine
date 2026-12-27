@@ -1,13 +1,12 @@
 //! What is torn off along a line (ADR 0369): powder that hangs and is blown away, chips that fall.
 
 use drawing::billows::BILLOWS;
-use drawing::maths::Draws;
+use drawing::maths::{Draws, GRAVITY};
 use drawing::splash_picture::FRAMES;
 use drawing::sprites::{Sprite, SpriteLook};
 use glam::{Vec3, Vec4};
 use serde::Deserialize;
 
-const GRAVITY: f32 = 9.81;
 /// Seconds every other puff of ice is seen torn into sheets of grains, too.
 const TORN: f32 = 0.5;
 /// Seconds a puff is seen, and a chip.
