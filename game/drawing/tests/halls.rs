@@ -33,7 +33,7 @@ fn halls_of(layout: &Arc<ShipLayout>) -> Halls {
     let lamps = public::hung(layout);
     let survey = Survey::new(layout);
     Halls {
-        placed: public::placements(&survey, sorting, Some(&lamps), None, None),
+        placed: public::placements(&survey, sorting, Some(&lamps), None),
         lights: survey.panes(sorting).to_vec(),
         casements: survey.casements(sorting).to_vec(),
     }

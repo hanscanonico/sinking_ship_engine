@@ -312,8 +312,9 @@ impl Dressing {
         let (pieces, items) = loose.counts();
         log::info!("{pieces} pieces of her furniture stand loose, in {items} items");
         her.loose = Some(loose);
-        let mirrors = crate::mirrors::Mirrors::new(&config.ship, &gathered.glass);
-        log::info!("{} mirrors hang in her rooms", mirrors.count());
+        let mirrors = crate::mirrors::Mirrors::new(&config.ship, &gathered.glass, &gathered.daylit);
+        let (hung, panes) = mirrors.counts();
+        log::info!("{hung} mirrors hang in her rooms, {panes} panes show what lies past them");
         her.mirrors = Some(mirrors);
         let finishes = her.finishes.as_ref();
         her.aloft = finishes.map(|finishes| aloft::Aloft::new(r, &config, finishes));

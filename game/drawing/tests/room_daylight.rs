@@ -34,6 +34,39 @@ fn room_named(layout: &sim::ship_layout::ShipLayout, found: &RoomDaylight, named
         .unwrap_or_else(|| panic!("no box for {named}"))
 }
 
+/// Her stokehold, open up through the galleries, had no way in for any light (ADR 0564).
+#[test]
+fn a_room_under_an_open_well_ends_at_its_deckhead_and_is_lit_down_the_well() {
+    let (layout, found) = rooms_of("steamer");
+    let named = |k: usize| layout.rooms[found.boxes()[k].room].name.as_str();
+    let stokehold = room_named(&layout, &found, "stokehold");
+    let gallery = room_named(&layout, &found, "port engine room gallery");
+    let floor = found.boxes()[gallery].min.y;
+    assert_eq!(found.boxes()[stokehold].max.y, floor);
+    let down: Vec<_> = (found.openings().iter())
+        .filter(|o| o.room == stokehold && o.up.y == 0.0 && o.corner.y == floor)
+        .collect();
+    let through: f32 = down.iter().map(|o| o.through).sum();
+    assert!((through - 1.0).abs() < 1e-3, "{through}");
+    for lit_by in ["engine room", "port engine room gallery"] {
+        let beyond = |o: &&&drawing::room_daylight::Opening| matches!(o.beyond, Beyond::Room(k) if named(k) == lit_by);
+        assert!(down.iter().any(|o| beyond(&o)), "none from the {lit_by}");
+    }
+}
+
+/// Her bow's end lies past her car deck's own, and was in no room (ADR 0564).
+#[test]
+fn the_ferrys_car_deck_is_lit_to_its_far_wall() {
+    let (layout, found) = rooms_of("ferry");
+    let deck = &found.boxes()[room_named(&layout, &found, "car deck")];
+    let end = layout.rooms[deck.room].area.end().x as f32;
+    assert!(
+        deck.max.x > end + 3.0 && deck.max.x < 22.0,
+        "{}",
+        deck.max.x
+    );
+}
+
 /// It opens aft onto her towing deck.
 #[test]
 fn the_tugs_casing_door_lets_the_day_in() {

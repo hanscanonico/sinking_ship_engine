@@ -245,10 +245,7 @@ pub fn drawn(layout: &Arc<ShipLayout>) -> Vec<Piece> {
     };
     // Her doors as they are drawn, leaves leant: goods keep clear of them.
     let fittings = Fittings::new(&EveryPart, layout, crate::ship_drawing::indoors(layout));
-    let leaves: Vec<(Rect2, f64)> = crate::door_fittings::lay(&fittings)
-        .map_or_else(Vec::new, |laid| {
-            laid.leaves.into_iter().zip(laid.leaves_at).collect()
-        });
+    let leaves = crate::door_fittings::lay(&fittings).map_or_else(Vec::new, |laid| laid.leaves);
     let survey = crate::survey::Survey::new(layout);
     hold_dressing::placements(&survey, &*indoors, &leaves)
 }

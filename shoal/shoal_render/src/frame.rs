@@ -25,6 +25,8 @@ pub(crate) struct ViewState {
     pub reach: Vec<Vec<Vec4>>,
     /// `LAYER_*` bits: an item with any is not drawn from here.
     pub hidden: u32,
+    /// And one with any of these throws no shadow of the sun's here.
+    pub shadeless: u32,
     /// A mirror's picture ends there: nothing wholly behind the plane is drawn.
     pub far: Option<glam::Vec4>,
     /// The sun's cascades drawn from here: the rest are not culled for.
@@ -47,6 +49,7 @@ impl Default for ViewState {
             cascade_mats: [Mat4::IDENTITY; CASCADES],
             reach: Vec::new(),
             hidden: crate::LAYER_MIRRORED_ONLY,
+            shadeless: 0,
             far: None,
             cascades: CASCADES,
             windows: Vec::new(),
@@ -175,6 +178,7 @@ impl Renderer {
         self.view.reach.clear();
         self.view.least_pixels = 0.0;
         self.view.cascades = CASCADES;
+        self.view.shadeless = 0;
         self.view.hidden = match setup.capture {
             true => crate::LAYER_NOT_MIRRORED,
             false => crate::LAYER_MIRRORED_ONLY,
@@ -483,6 +487,7 @@ impl Renderer {
             light,
         );
         self.mirror_gpu.drawing(&self.ctx.queue, slot);
+        self.view.shadeless = eye.shadeless;
         self.view.far = Some(eye.far);
         self.view.windows = eye.sides();
         self.view.least_pixels = mirror::LEAST_SHOWN * mirror::DETAIL;

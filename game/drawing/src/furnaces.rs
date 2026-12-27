@@ -48,7 +48,7 @@ impl Fire<'_> {
 /// In the order MachineryFittings sets the fronts down.
 pub fn of(layout: &sim::ship_layout::ShipLayout) -> Vec<Fire<'_>> {
     let mut fires = Vec::new();
-    for placed in machinery_fittings::placements(layout, None) {
+    for placed in machinery_fittings::placements(layout, None, &[]) {
         if !machinery_fittings::is_front(placed.part) {
             continue;
         }

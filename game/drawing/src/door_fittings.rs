@@ -2,6 +2,7 @@
 
 use crate::axes;
 use crate::cabin_fittings;
+use crate::door_leaf::Leaf;
 use crate::fittings::{stand, stand_scaled, Coats, Fittings};
 use crate::hinge_swing::{self, Hinge};
 use crate::paint::Finish;
@@ -275,8 +276,7 @@ pub struct Laid {
     pub lean: Vec<f32>,
     /// The cloth of the curtain hung where no leaf has a wall to lie against (ADR 0412).
     pub curtains: Vec<Option<Finish>>,
-    pub leaves: Vec<Rect2>,
-    pub leaves_at: Vec<f64>,
+    pub leaves: Vec<Leaf>,
 }
 
 impl Laid {
@@ -390,8 +390,8 @@ pub fn dress(fittings: &mut Fittings) {
     let Some(laid) = lay(fittings) else {
         return;
     };
-    for (leaf, &at) in laid.leaves.iter().zip(&laid.leaves_at) {
-        fittings.add_leaf(*leaf, at);
+    for &leaf in &laid.leaves {
+        fittings.add_leaf(leaf);
     }
     dress_run(fittings, &laid, 0, laid.doorways.len());
 }
@@ -674,10 +674,9 @@ const KEPT: [&str; 3] = [
 /// The leaves leant (from `first`, at the doorways `leant`) taken back where they cost a room one.
 fn give_way(fittings: &Fittings, laid: &mut Laid, first: usize, leant: &[usize]) {
     let sorting = fittings.sorting();
-    let kept = |leaves: &[Rect2], leaves_at: &[f64]| {
+    let kept = |leaves: &[Leaf]| {
         let mut rooms: HashMap<usize, usize> = HashMap::new();
-        let placed =
-            cabin_fittings::placements(fittings.survey(), sorting, Some(leaves), Some(leaves_at));
+        let placed = cabin_fittings::placements(fittings.survey(), sorting, Some(leaves));
         for placed in placed {
             if KEPT.contains(&placed.part) {
                 *rooms.entry(placed.room).or_insert(0) += 1;
@@ -685,12 +684,12 @@ fn give_way(fittings: &Fittings, laid: &mut Laid, first: usize, leant: &[usize])
         }
         rooms
     };
-    let without = kept(&laid.leaves[..first], &laid.leaves_at[..first]);
-    let with = kept(&laid.leaves, &laid.leaves_at);
+    let without = kept(&laid.leaves[..first]);
+    let with = kept(&laid.leaves);
     let rooms = &fittings.layout().rooms;
     for (nth, &at) in leant.iter().enumerate().rev() {
-        let middle = laid.leaves[first + nth].get_center();
-        let sill = laid.leaves_at[first + nth];
+        let Leaf { lies, sill, .. } = laid.leaves[first + nth];
+        let middle = lies.get_center();
         let costs = rooms.iter().enumerate().any(|(index, room)| {
             (room.floor_height - sill).abs() < 0.3
                 && room.area.grow(0.05).has_point(middle)
@@ -699,7 +698,6 @@ fn give_way(fittings: &Fittings, laid: &mut Laid, first: usize, leant: &[usize])
         });
         if costs {
             laid.leaves.remove(first + nth);
-            laid.leaves_at.remove(first + nth);
             laid.faces[at] = -1;
             laid.open[at] = Open::Back;
             laid.lean[at] = 0.0;
@@ -719,21 +717,12 @@ fn lean(fittings: &Fittings, laid: &mut Laid, at: usize, standing: &Standing) ->
             let Some((lies, past)) = leant(standing, &doorway, side, at_from) else {
                 continue;
             };
-            let (taken, taken_at) = (&laid.leaves, &laid.leaves_at);
             let windows = Some(WINDOW_WIDE);
-            if !clear(
-                layout,
-                standing,
-                lies,
-                doorway.sill,
-                taken,
-                taken_at,
-                windows,
-            ) {
+            if !clear(layout, standing, lies, doorway.sill, &laid.leaves, windows) {
                 continue;
             }
-            laid.leaves.push(lies);
-            laid.leaves_at.push(doorway.sill);
+            laid.leaves
+                .push(leaf(&doorway, lies, (side, at_from), doorway.width()));
             laid.faces[at] = side;
             laid.at_from[at] = at_from;
             laid.open[at] = Open::Leant;
@@ -857,23 +846,14 @@ fn try_open(
             let Some(lies) = lies_of(standing, &doorway, side, at_from, open) else {
                 continue;
             };
-            let free = |leaf: &Rect2| {
-                let (taken, taken_at) = (&laid.leaves, &laid.leaves_at);
-                clear(
-                    layout,
-                    standing,
-                    *leaf,
-                    doorway.sill,
-                    taken,
-                    taken_at,
-                    windows,
-                )
+            let free = |&(leaf, ..): &(Rect2, bool, f64)| {
+                clear(layout, standing, leaf, doorway.sill, &laid.leaves, windows)
             };
             if !lies.iter().all(free) {
                 continue;
             }
-            laid.leaves_at.extend(lies.iter().map(|_| doorway.sill));
-            laid.leaves.extend(lies);
+            let hung = |(lies, at_from, wide)| leaf(&doorway, lies, (side, at_from), wide);
+            laid.leaves.extend(lies.into_iter().map(hung));
             laid.faces[at] = side;
             laid.at_from[at] = at_from;
             laid.open[at] = open;
@@ -902,28 +882,48 @@ fn inward_first(fittings: &Fittings, doorway: &Doorway) -> [i32; 2] {
     }
 }
 
-/// Where a leaf, or a pair's two, would lie open; None where it has no wall to rest on.
+fn leaf(doorway: &Doorway, lies: Rect2, (side, at_from): (i32, bool), wide: f64) -> Leaf {
+    let face = if side == 0 { doorway.low } else { doorway.high };
+    let away = if side == 0 { -1.0 } else { 1.0 };
+    let jamb = if at_from { doorway.from } else { doorway.to };
+    let into = if at_from { 1.0 } else { -1.0 };
+    let pin = doorway.point(jamb, face, 0.0);
+    let quarter = span(
+        doorway,
+        (jamb, jamb + into * wide),
+        (face, face + away * wide),
+    );
+    Leaf {
+        lies,
+        sill: doorway.sill,
+        pin: Vec2::new(pin.x, pin.z),
+        wide,
+        swings: quarter.merge(lies),
+    }
+}
+
+/// Where a leaf, or a pair's two, would lie open, whether at the From jamb, and how wide each.
 fn lies_of(
     standing: &Standing,
     doorway: &Doorway,
     side: i32,
     at_from: bool,
     open: Open,
-) -> Option<Vec<Rect2>> {
+) -> Option<Vec<(Rect2, bool, f64)>> {
     let wood = doorway.kind == Kind::Wood;
     let off = if wood { 0.1 } else { LEAF_OFF };
     let face = if side == 0 { doorway.low } else { doorway.high };
     let away = if side == 0 { -1.0 } else { 1.0 };
     let flat = (face + away * 0.015, face + away * off);
     let width = doorway.width();
+    let back = |at_from: bool, wide: f64| {
+        folded_back(doorway, flat, at_from, wide).map(|lies| (lies, at_from, wide))
+    };
     match open {
-        Open::Back => Some(vec![folded_back(doorway, flat, at_from, width)?]),
+        Open::Back => Some(vec![back(at_from, width)?]),
         Open::Pair if at_from => {
             let first = split(doorway)?;
-            Some(vec![
-                folded_back(doorway, flat, true, first)?,
-                folded_back(doorway, flat, false, width - first)?,
-            ])
+            Some(vec![back(true, first)?, back(false, width - first)?])
         }
         Open::Pair => None,
         Open::Square if wood => {
@@ -940,10 +940,11 @@ fn lies_of(
             ) {
                 return None;
             }
-            Some(vec![span(
-                doorway,
-                (jamb + into * 0.015, jamb + into * off),
-                (flat.0, reach),
+            let along = (jamb + into * 0.015, jamb + into * off);
+            Some(vec![(
+                span(doorway, along, (flat.0, reach)),
+                at_from,
+                width,
             )])
         }
         // A steel leaf's pin stands aside in its frame, where a side wall would be.
@@ -1168,8 +1169,7 @@ fn clear(
     standing: &Standing,
     lies: Rect2,
     sill: f64,
-    taken: &[Rect2],
-    taken_at: &[f64],
+    taken: &[Leaf],
     windows: Option<f64>,
 ) -> bool {
     let middle = lies.get_center();
@@ -1190,8 +1190,8 @@ fn clear(
             return false;
         }
     }
-    for index in 0..taken.len() {
-        if (taken_at[index] - sill).abs() < 2.0 && taken[index].intersects(lies, false) {
+    for leaf in taken {
+        if (leaf.sill - sill).abs() < 2.0 && leaf.lies.intersects(lies, false) {
             return false;
         }
     }

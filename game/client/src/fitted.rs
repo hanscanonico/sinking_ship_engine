@@ -180,6 +180,8 @@ pub struct Gathered {
     pub flames: Vec<Flame>,
     /// Her mirrors' faces, in her ship space (ADR 0189).
     pub glass: Vec<crate::kit::Glass>,
+    /// The panes that show the day, as `glass` (ADR 0564).
+    pub daylit: Vec<crate::kit::Glass>,
 }
 
 /// Here and apart.
@@ -373,9 +375,13 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
             let Some(finish) = p.coats.finish_of(piece.finish) else {
                 continue;
             };
-            if finish == Finish::Mirror && p.inside && p.hinge.is_none() {
-                out.glass
-                    .extend(piece.flat_glass().map(|glass| glass.placed(p.place)));
+            let shows = match finish {
+                Finish::Mirror => Some(&mut out.glass),
+                Finish::Daylight => Some(&mut out.daylit),
+                _ => None,
+            };
+            if let Some(shows) = shows.filter(|_| p.inside && p.hinge.is_none()) {
+                shows.extend(piece.flat_glass().map(|glass| glass.placed(p.place)));
             }
             let glass = Coats::is_glass(finish);
             let casts = p.casts && !glass;
@@ -1179,14 +1185,14 @@ mod tests {
         }
     }
 
-    /// ADR 0038, 0043, 0046, reworked (0117, 0149, 0328, 0412, 0434); her decks lived on (0162).
+    /// ADR 0038, 0043, 0046, reworked (0117, 0149, 0328, 0412, 0434, 0564); her decks lived on (0162).
     const STEAMER: Counts = Counts {
-        placements: 2508,
-        instances: 2728,
-        instanced_triangles: 1_961_564,
-        shape_triangles: 166_580,
-        chunk_items: 45,
-        baked_triangles: 62_308,
+        placements: 2504,
+        instances: 2736,
+        instanced_triangles: 1_950_656,
+        shape_triangles: 172_736,
+        chunk_items: 41,
+        baked_triangles: 61_388,
     };
 
     /// Timed: run with --release --nocapture.

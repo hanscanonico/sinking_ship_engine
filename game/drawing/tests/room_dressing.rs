@@ -19,7 +19,7 @@ fn placed(layout: &Arc<ShipLayout>) -> Vec<Placed> {
     let cells = CellMap::new(layout.structure.clone().expect("a structure"));
     let inside =
         move |point: glam::Vec3| cells.cell_at(drawing::axes::to_sim(point)) != CellMap::NONE;
-    room_dressing::placements(&Survey::new(layout), Some(&inside), None, None)
+    room_dressing::placements(&Survey::new(layout), Some(&inside), None)
 }
 
 #[test]

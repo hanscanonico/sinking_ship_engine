@@ -1,6 +1,7 @@
 //! Her working spaces stowed along their walls, the middle left to the sim's bodies (ADR 0046).
 
 use crate::axes;
+use crate::door_leaf::Leaf;
 use crate::fittings::{facing, stand_scaled, way, Coats, Fittings, Kit};
 use crate::machinery;
 use crate::maths::fnv1a;
@@ -222,14 +223,8 @@ pub fn dress(fittings: &mut Fittings) {
     let Some(indoors) = fittings.indoors() else {
         return;
     };
-    let leaves: Vec<(Rect2, f64)> = fittings
-        .leaves()
-        .iter()
-        .copied()
-        .zip(fittings.leaves_at().iter().copied())
-        .collect();
     let layout = fittings.shared();
-    let pieces = placements(fittings.survey(), &*indoors, &leaves);
+    let pieces = placements(fittings.survey(), &*indoors, fittings.leaves());
     let mut inside = (usize::MAX, false);
     fittings.keeping_cuts(|fittings| {
         for piece in pieces {
@@ -246,11 +241,11 @@ pub fn dress(fittings: &mut Fittings) {
     });
 }
 
-/// Room by room in her rooms' order; her doors' leaves lie open over `leaves`, at their sills.
+/// Room by room in her rooms' order.
 pub fn placements(
     survey: &crate::survey::Survey,
     indoors: &dyn Fn(GVec3) -> bool,
-    leaves: &[(Rect2, f64)],
+    leaves: &[Leaf],
 ) -> Vec<Piece> {
     let layout = survey.layout();
     let kinds = survey.kinds();
@@ -266,23 +261,18 @@ pub fn placements(
     }
     // Her washstands and lockers on the chests' floors, kept clear of.
     let cabin: Vec<(usize, Vec2)> = if stowed.iter().any(|&(_, s)| s == Stowage::Chests) {
-        crate::cabin_fittings::placements(
-            survey,
-            Some(indoors),
-            Some(&leaves.iter().map(|l| l.0).collect::<Vec<_>>()),
-            Some(&leaves.iter().map(|l| l.1).collect::<Vec<_>>()),
-        )
-        .into_iter()
-        .filter(|placed| {
-            let room = &layout.rooms[placed.room];
-            !placed.overhead
-                && (placed.place.w_axis.y as f64) < room.floor_height + room_sides::HEADROOM
-        })
-        .map(|placed| {
-            let at = placed.place.w_axis;
-            (placed.room, Vec2::new(at.x as f64, at.z as f64))
-        })
-        .collect()
+        crate::cabin_fittings::placements(survey, Some(indoors), Some(leaves))
+            .into_iter()
+            .filter(|placed| {
+                let room = &layout.rooms[placed.room];
+                !placed.overhead
+                    && (placed.place.w_axis.y as f64) < room.floor_height + room_sides::HEADROOM
+            })
+            .map(|placed| {
+                let at = placed.place.w_axis;
+                (placed.room, Vec2::new(at.x as f64, at.z as f64))
+            })
+            .collect()
     } else {
         Vec::new()
     };
@@ -355,7 +345,7 @@ impl<'a> Stow<'a> {
         room: &'a ShipRoom,
         index: usize,
         indoors: &'a dyn Fn(GVec3) -> bool,
-        leaves: &[(Rect2, f64)],
+        leaves: &[Leaf],
     ) -> Stow<'a> {
         let floor = room.floor_height;
         let near = room.area.grow(1.0);
@@ -435,8 +425,8 @@ impl<'a> Stow<'a> {
         }
         let leaves = leaves
             .iter()
-            .filter(|(leaf, at)| (at - floor).abs() < 0.5 && leaf.intersects(near, false))
-            .map(|(leaf, _)| leaf.grow(0.1))
+            .filter(|leaf| (leaf.sill - floor).abs() < 0.5 && leaf.lies.intersects(near, false))
+            .map(|leaf| leaf.lies.grow(0.1))
             .collect();
         let props = layout
             .props

@@ -10,8 +10,8 @@ rooms linings 00b3c69e2bde2e70
 lamps 38 faa2c44a1c396384
 deck lights 8 cbe2d2746ec1791d
 furniture  cbf29ce484222325
-fittings CabinFittings placements 51 quads 0 signs 0 panes 0 dbcd69cd6e476460
-fittings CorridorFittings placements 21 quads 0 signs 0 panes 0 11dcb64963c0154a
+fittings CabinFittings placements 48 quads 0 signs 0 panes 0 58f51b6c1619922e
+fittings CorridorFittings placements 20 quads 0 signs 0 panes 0 6e6cca018787aca2
 fittings DeckFittings placements 20 quads 0 signs 0 panes 0 c26fac20e7eae7ad
 fittings DeckLife placements 21 quads 0 signs 0 panes 0 db317092212cf839
 fittings DoorFittings placements 849 quads 0 signs 0 panes 0 f2feb84cbd1247af
@@ -27,7 +27,7 @@ fittings MooringFittings placements 20 quads 0 signs 0 panes 0 188cc9008d4195a9
 fittings PortFittings placements 101 quads 0 signs 0 panes 0 a7c0ab7bf229438a
 fittings RigFittings placements 15 quads 0 signs 0 panes 0 dad4b9936382fcf1
 fittings ServiceFittings placements 3 quads 0 signs 0 panes 0 8041dcc5bb6a4739
-fittings StairFittings placements 820 quads 0 signs 0 panes 0 ba2fd56f7a76d8ed
+fittings StairFittings placements 820 quads 0 signs 0 panes 0 1fcd96bda781e6c9
 fittings lit panes of cell 0004/PortFittings placements 14 quads 0 signs 0 panes 0 589dc0458bd3cbcf
 fittings lit panes of cell 0007/PortFittings placements 10 quads 0 signs 0 panes 0 d52c15381878a1df
 fittings lit panes of cell 0009/PortFittings placements 4 quads 0 signs 0 panes 0 37d4d527a757b3a1
