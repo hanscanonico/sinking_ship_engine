@@ -1,4 +1,4 @@
-//! A power's band as a sash wound round the clothes, skinned as they are (ADR 0510, 0566).
+//! A power's band as a sash wound round the clothes, skinned as they are (ADR 0510, 0570).
 
 use crate::straps::outward;
 use drawing::seat_charge::{BAND_AT, BAND_DEEP, BAND_LOWEST};
@@ -6,6 +6,7 @@ use glam::{Mat4, Vec2, Vec3};
 use shoal_asset::figure::{Figure, FigurePart, Skeleton};
 use shoal_render::{SkinnedVertex, Vertex};
 use std::f32::consts::TAU;
+use std::ops::Range;
 
 /// Metres between the levels the clothes are cut at, and corners round each.
 const LEVEL: f32 = 0.01;
@@ -97,12 +98,20 @@ impl Trunk {
         let lowest = hips.y + BAND_LOWEST * spine - MARGIN;
         let highest = hips.y + BAND_AT * spine + MARGIN;
         let count = ((highest - lowest) / LEVEL).ceil().max(0.0) as usize + 1;
-        let middle = Vec2::new(hips.x + neck.x, hips.z + neck.z) * 0.5;
+        // Not her spine's, which is at her back: its corners would crowd there.
+        let cloth = worn.iter().flat_map(|&part| {
+            let faces = trunk_faces(&figure.parts[part], &sleeves, lowest..highest);
+            faces.flatten().map(|v| spot(v).at)
+        });
+        let (low, high) = cloth.fold((Vec2::MAX, Vec2::MIN), |(low, high), at| {
+            (low.min(at), high.max(at))
+        });
+        let middle = (low + high) * 0.5;
         let mut cuts: Vec<Met> = vec![vec![None; AROUND]; count];
         for &part in worn {
             cut(&figure.parts[part], &sleeves, (lowest, middle), &mut cuts);
         }
-        let levels = cuts
+        let mut levels = cuts
             .into_iter()
             .map(|met| {
                 let mixed = |line: Line| between(&line.a.spot(), &line.b.spot(), line.share);
@@ -110,6 +119,9 @@ impl Trunk {
                 Some(eased(&taut(&closed(spots)?, middle)))
             })
             .collect::<Option<Vec<_>>>()?;
+        for &part in worn {
+            clear(&mut levels, &figure.parts[part], &sleeves, (lowest, middle));
+        }
         Some(Trunk {
             hips: hips.y,
             spine,
@@ -239,6 +251,29 @@ fn sleeves_of(skeleton: &Skeleton) -> Vec<bool> {
         .collect()
 }
 
+fn on_arms(v: &SkinnedVertex, sleeves: &[bool]) -> f32 {
+    let held = v.joints.iter().zip(&v.weights);
+    held.filter(|(&joint, _)| sleeves.get(joint as usize).is_some_and(|&arm| arm))
+        .map(|(_, weight)| weight)
+        .sum()
+}
+
+/// A part's faces at these heights that are no sleeve's.
+fn trunk_faces<'a, 'b>(
+    part: &'a FigurePart,
+    sleeves: &'b [bool],
+    heights: Range<f32>,
+) -> impl Iterator<Item = [&'a SkinnedVertex; 3]> + use<'a, 'b> {
+    let faces = part.indices.as_chunks::<3>().0.iter();
+    let faces = faces.map(|face| face.map(|i| &part.vertices[i as usize]));
+    faces.filter(move |face| {
+        let ys = face.map(|v| v.base.pos[1]);
+        let over = ys.iter().all(|&y| y > heights.end);
+        let under = ys.iter().all(|&y| y < heights.start);
+        !over && !under && face.iter().all(|v| on_arms(v, sleeves) <= SLEEVE)
+    })
+}
+
 /// Where each triangle crosses each level, kept where it is the outermost.
 fn cut<'a>(
     part: &'a FigurePart,
@@ -246,20 +281,8 @@ fn cut<'a>(
     (lowest, middle): (f32, Vec2),
     cuts: &mut [Met<'a>],
 ) {
-    let on_arms = |v: &SkinnedVertex| {
-        let held = v.joints.iter().zip(&v.weights);
-        held.filter(|(&joint, _)| sleeves.get(joint as usize).is_some_and(|&arm| arm))
-            .map(|(_, weight)| weight)
-            .sum::<f32>()
-            > SLEEVE
-    };
-    let sleeved: Vec<bool> = part.vertices.iter().map(on_arms).collect();
-    for triangle in part.indices.as_chunks::<3>().0 {
-        let corners = triangle.map(|i| i as usize);
-        if corners.iter().any(|&corner| sleeved[corner]) {
-            continue;
-        }
-        let corners = corners.map(|i| &part.vertices[i]);
+    let highest = lowest + (cuts.len() - 1) as f32 * LEVEL;
+    for corners in trunk_faces(part, sleeves, lowest..highest) {
         let heights = corners.map(|v| v.base.pos[1]);
         let (from, to) = heights
             .iter()
@@ -305,6 +328,47 @@ fn pass<'a>(met: &mut Met<'a>, middle: Vec2, a: End<'a>, b: End<'a>) {
         if met[at].is_none_or(|was| was.reach < reach) {
             met[at] = Some(Line { reach, a, b, share });
         }
+    }
+}
+
+/// Let out where a fold's edge, between two corners and two levels, stands through the outline.
+fn clear(
+    levels: &mut [Vec<Spot>],
+    part: &FigurePart,
+    sleeves: &[bool],
+    (lowest, middle): (f32, Vec2),
+) {
+    let mut let_out = vec![[1.0f32; AROUND]; levels.len()];
+    let highest = lowest + (levels.len() - 1) as f32 * LEVEL;
+    let cloth = trunk_faces(part, sleeves, lowest..highest).flat_map(|face| {
+        let [a, b, c] = face.map(|v| Vec3::from(v.base.pos));
+        [a, b, c, a.midpoint(b), b.midpoint(c), c.midpoint(a)]
+    });
+    for on in cloth {
+        let up = (on.y - lowest) / LEVEL;
+        if up < 0.0 || up >= (levels.len() - 1) as f32 {
+            continue;
+        }
+        let out = Vec2::new(on.x, on.z) - middle;
+        let turn = out.to_angle().rem_euclid(TAU);
+        let corner = (turn / TAU * AROUND as f32) as usize % AROUND;
+        let next = (corner + 1) % AROUND;
+        let level = up as usize;
+        let [low, high] = [level, level + 1].map(|level| {
+            let spots = &levels[level];
+            crossed(middle, turn, spots[corner].at, spots[next].at).map(|(_, reach)| reach)
+        });
+        let (Some(low), Some(high)) = (low, high) else {
+            continue;
+        };
+        let by = out.length() / (low + (high - low) * up.fract()).max(1e-3);
+        for level in &mut let_out[level..=level + 1] {
+            level[corner] = level[corner].max(by);
+            level[next] = level[next].max(by);
+        }
+    }
+    for (spot, by) in levels.iter_mut().flatten().zip(let_out.iter().flatten()) {
+        spot.at = middle + (spot.at - middle) * by;
     }
 }
 
@@ -420,8 +484,16 @@ fn between(a: &Spot, b: &Spot, share: f32) -> Spot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::people::{Crowd, Stand};
+    use crate::portraits::Pose;
+    use crate::straps::Clothes;
+    use drawing::figure_detail::Detail;
     use drawing::figure_look::{self, FigureLook};
     use drawing::seat_charge::band_rows;
+
+    const SEATS: usize = 8;
+    /// The share a face is borne by an arm past which it is the arm's own.
+    const ARM: f32 = 0.6;
 
     fn trunks() -> Vec<(String, Trunk, Vec<bool>)> {
         let figures = crate::people::tests::filed_figures();
@@ -437,6 +509,166 @@ mod tests {
                 (name.clone(), trunk, sleeves_of(&figure.skeleton))
             })
             .collect()
+    }
+
+    /// Each of the first eight seats' palettes in each of `Pose::ALL`, as a match poses them.
+    fn posed(crowd: &mut Crowd) -> Vec<(String, usize, Vec<Mat4>)> {
+        let mut caught = Vec::new();
+        for pose in Pose::ALL {
+            for step in 0..8 {
+                let (state, seconds) = pose.entry();
+                let entry = std::sync::Arc::new(state.to_dict());
+                let stands: Vec<Stand> = (0..SEATS)
+                    .map(|seat| Stand {
+                        seat,
+                        piece: Mat4::IDENTITY,
+                        feet: Vec3::X * seat as f32 * 4.0,
+                        stands: glam::Quat::IDENTITY,
+                        entry: std::sync::Arc::clone(&entry),
+                        sea: if pose == Pose::Swim { 1.5 } else { 0.0 },
+                        inside: false,
+                        up: Vec3::Y,
+                        held: false,
+                        swims: false,
+                        own: false,
+                        ring: None,
+                        climbs: None,
+                    })
+                    .collect();
+                // From the last pose into this one, then on through its clip.
+                let seconds = [0.15, seconds, 0.13, 0.17, 0.23, 0.31, 0.19, 0.29][step];
+                crowd.pose_on(&stands, &[], None, seconds, None, None);
+                for placed in crowd.placed() {
+                    let joints = crowd.figures()[crowd.figure_of(placed.seat)]
+                        .skeleton
+                        .joint_nodes
+                        .len();
+                    let from = placed.palette_offset as usize;
+                    let palette = crowd.palette()[from..from + joints].to_vec();
+                    caught.push((format!("{pose:?} {step}"), placed.seat, palette));
+                }
+            }
+        }
+        caught
+    }
+
+    fn moved(v: &SkinnedVertex, palette: &[Mat4]) -> SkinnedVertex {
+        let mut to = Mat4::ZERO;
+        for (&joint, &weight) in v.joints.iter().zip(&v.weights) {
+            to += palette[joint as usize] * weight;
+        }
+        let mut v = *v;
+        v.base.pos = to.transform_point3(Vec3::from(v.base.pos)).into();
+        let n = to.transform_vector3(Vec3::from(v.base.normal));
+        v.base.normal = n.normalize_or_zero().into();
+        v
+    }
+
+    #[test]
+    fn no_cloth_comes_through_a_sash() {
+        let figures = crate::people::readied_figures();
+        let mut crowd = Crowd::new(figures, SEATS, sim::brawl_rules::BrawlRules::default());
+        let sashes: Vec<Vec<FigurePart>> = (0..SEATS)
+            .map(|seat| {
+                let figure = &crowd.figures()[crowd.figure_of(seat)];
+                let trunk = Trunk::of(figure, crowd.parts(seat, Detail::Near)).expect("a trunk");
+                let rows = [4, 11].map(|kinds| band_rows(&vec![1.0; kinds], trunk.spine()));
+                rows.concat()
+                    .into_iter()
+                    .map(|row| {
+                        let (vertices, indices) = trunk.sash(row, false);
+                        // Its hems go in under the cloth.
+                        let hem = AROUND * 6;
+                        bare(vertices, indices[hem..indices.len() - hem].to_vec())
+                    })
+                    .collect()
+            })
+            .collect();
+        let worn: Vec<FigurePart> = (0..SEATS).map(|seat| round_sashes(&crowd, seat)).collect();
+        let caught = posed(&mut crowd);
+        let through = |(pose, seat, palette): &(String, usize, Vec<Mat4>)| {
+            let cloth = stood(&worn[*seat], palette);
+            let clothes = Clothes::new(&[&cloth]);
+            let ripped = sashes[*seat].iter().map(|sash| {
+                let sash = stood(sash, palette);
+                crossing(&cloth, &Clothes::new(&[&sash])) + crossing(&sash, &clothes)
+            });
+            (pose.clone(), *seat, ripped.max().unwrap_or(0))
+        };
+        let found: Vec<_> = std::thread::scope(|scope| {
+            let threads: Vec<_> = caught
+                .chunks(caught.len().div_ceil(8))
+                .map(|some| scope.spawn(|| some.iter().map(through).collect::<Vec<_>>()))
+                .collect();
+            let done = threads.into_iter();
+            done.flat_map(|t| t.join().expect("counted")).collect()
+        });
+        for (pose, seat, faces) in found {
+            // Bent this far, a coat folds in on itself, and on what is round it.
+            let doubled = pose.starts_with("Run") || pose.starts_with("Fall");
+            let grazed = if pose.starts_with("Swim") { 4 } else { 0 };
+            let most = if doubled { 150 } else { grazed };
+            assert!(faces <= most, "seat {seat}, {pose}: {faces} faces cross");
+        }
+        for (seat, sashes) in sashes.iter().enumerate() {
+            let clothes = Clothes::new(&[&worn[seat]]);
+            for sash in sashes {
+                let on = sash.vertices.iter().map(|v| Vec3::from(v.base.pos));
+                let off = on.map(|p| clothes.nearest(p).map_or(0.08, |(_, off)| off));
+                let mean = off.sum::<f32>() / sash.vertices.len() as f32;
+                assert!(mean < 0.009, "seat {seat}: {mean} m off the clothes");
+            }
+        }
+    }
+
+    /// The trunk's clothes by the sashes, as one; a sleeve itself may lie on a sash.
+    fn round_sashes(crowd: &Crowd, seat: usize) -> FigurePart {
+        let figure = &crowd.figures()[crowd.figure_of(seat)];
+        let sleeves = sleeves_of(&figure.skeleton);
+        let hips = bound_at(&figure.skeleton, "spine_01").expect("hips").y;
+        let near = hips - 0.1..hips + 0.45;
+        let mut vertices = Vec::new();
+        for &part in crowd.parts(seat, Detail::Near) {
+            let part = &figure.parts[part];
+            for face in part.indices.as_chunks::<3>().0 {
+                let face = face.map(|i| part.vertices[i as usize]);
+                let arm = face.iter().map(|v| on_arms(v, &sleeves)).sum::<f32>() / 3.0;
+                if arm < ARM && face.iter().any(|v| near.contains(&v.base.pos[1])) {
+                    vertices.extend(face);
+                }
+            }
+        }
+        let indices = (0..vertices.len() as u32).collect();
+        bare(vertices, indices)
+    }
+
+    fn bare(vertices: Vec<SkinnedVertex>, indices: Vec<u32>) -> FigurePart {
+        FigurePart {
+            name: String::new(),
+            vertices,
+            indices,
+            material: None,
+            morphs: Vec::new(),
+        }
+    }
+
+    fn stood(part: &FigurePart, palette: &[Mat4]) -> FigurePart {
+        let vertices = part.vertices.iter().map(|v| moved(v, palette)).collect();
+        bare(vertices, part.indices.clone())
+    }
+
+    /// How many faces of `part` have a side that goes through `other`.
+    fn crossing(part: &FigurePart, other: &Clothes) -> usize {
+        let faces = part.indices.as_chunks::<3>().0.iter();
+        let through = faces.filter(|face| {
+            let corners = face.map(|i| Vec3::from(part.vertices[i as usize].base.pos));
+            (0..3).any(|side| {
+                let (from, to) = (corners[side], corners[(side + 1) % 3]);
+                let way = (to - from).normalize_or(Vec3::Y);
+                other.meets(from, way, from.distance(to))
+            })
+        });
+        through.count()
     }
 
     #[test]

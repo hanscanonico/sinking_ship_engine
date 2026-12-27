@@ -37,9 +37,9 @@ pub(crate) const LINE_LOW: f32 = -0.85;
 pub(crate) const LINE_HIGH: f32 = 0.2;
 pub(crate) const LINE_SIDE: f32 = 0.35;
 
-/// Its share up the spine from hips to neck, clear of the armpits; the next BAND_STEP lower.
-pub const BAND_AT: f32 = 0.54;
-pub(crate) const BAND_STEP: f32 = 0.15;
+/// Its share up the spine from hips to neck, under what an arm lifts; the next BAND_STEP lower.
+pub const BAND_AT: f32 = 0.42;
+pub(crate) const BAND_STEP: f32 = 0.125;
 pub const BAND_DEEP: f32 = 0.042;
 /// Nits: told apart in the dark, where the eye makes any more a lamp, and nothing by day.
 pub const BAND_GLOW: f32 = 0.025;
