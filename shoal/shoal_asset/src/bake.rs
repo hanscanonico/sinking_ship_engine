@@ -552,7 +552,7 @@ pub struct BakedFigure {
 
 impl BakedFigure {
     /// Copies the vertex arrays out of the file.
-    pub fn from_baked(model: &BakedModel) -> Result<Self, AssetError> {
+    fn from_baked(model: &BakedModel) -> Result<Self, AssetError> {
         let (skeleton, clips, parts) = cache::read_figure_chunks(model)?
             .ok_or_else(|| AssetError::Unsupported("no skin: not a figure".into()))?;
         let materials = model.materials.clone();

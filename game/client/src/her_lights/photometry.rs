@@ -7,7 +7,7 @@ use sim::sinking::ship_power::Power;
 use std::f32::consts::PI;
 
 /// Under this share of her mains' light a lamp's glass glows as on her emergency power.
-pub const MAINS_DIM: f32 = 0.4;
+const MAINS_DIM: f32 = 0.4;
 
 pub fn lamp_colour() -> Vec3 {
     kelvin(ship_lamps::KELVIN)

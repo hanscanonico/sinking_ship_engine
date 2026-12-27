@@ -51,7 +51,7 @@ pub struct SeatRules {
 
 impl SeatRules {
     /// Where a stack of bonuses stops: past it a slope means any face at all.
-    pub const ANY_FACE_DEG: f64 = 90.0;
+    const ANY_FACE_DEG: f64 = 90.0;
 
     /// Each copy brings its whole change; capped only where the physics needs it.
     pub fn of(

@@ -75,7 +75,7 @@ pub struct Track {
 }
 
 /// Half a second.
-pub const TRACK_EVERY: i32 = 15;
+const TRACK_EVERY: i32 = 15;
 
 impl Track {
     /// Each place as `placed_at` has it (the timeline alone), else her pose.

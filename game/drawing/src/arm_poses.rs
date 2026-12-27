@@ -25,8 +25,6 @@ const LOWERED: f32 = 0.2;
 pub const SHOULDERS: Vec3 = Vec3::new(0.0, -0.26, 0.05);
 
 pub(crate) const SHOULDER_HALF: f32 = 0.19;
-pub const UPPER_ARM: f32 = 0.29;
-pub const FOREARM: f32 = 0.26;
 
 /// Straight down, a little out; the right's is its mirror.
 pub(crate) const LEFT_ELBOW: Vec3 = Vec3::new(-0.08, -1.0, -0.05);
@@ -492,21 +490,6 @@ pub(crate) fn elbow(shoulder: Vec3, wrist: Vec3, bend: Vec3, upper: f32, fore: f
     shoulder + (along * (upper * cos)) + (aside * (upper * sin))
 }
 
-/// In canvas pixels from its top-left corner; none for a point not ahead of the eye.
-pub fn on_canvas(point: Vec3, horizontal_fov_deg: f32, aspect: f32) -> Option<Vec2> {
-    if point.z <= 1e-3 {
-        return None;
-    }
-
-    let across = (horizontal_fov_deg * 0.5).to_radians().tan();
-    let up = across / aspect;
-    let width = CANVAS_HEIGHT * aspect;
-    Some(Vec2::new(
-        width * 0.5 * (1.0 + (point.x / point.z / across)),
-        CANVAS_HEIGHT * 0.5 * (1.0 - (point.y / point.z / up)),
-    ))
-}
-
 pub fn clear(spot: Vec2, aspect: f32, about: f32) -> bool {
     let middle = Vec2::new(CANVAS_HEIGHT * aspect * 0.5, CANVAS_HEIGHT * 0.5);
     let crosshair = (spot.x - middle.x).abs() < CROSSHAIR_CLEAR.x + about
@@ -524,6 +507,24 @@ pub fn clear(spot: Vec2, aspect: f32, about: f32) -> bool {
 mod tests {
     use super::*;
     use sim::player_state::PlayerState;
+
+    const UPPER_ARM: f32 = 0.29;
+    const FOREARM: f32 = 0.26;
+
+    /// In canvas pixels from its top-left corner; none for a point not ahead of the eye.
+    fn on_canvas(point: Vec3, horizontal_fov_deg: f32, aspect: f32) -> Option<Vec2> {
+        if point.z <= 1e-3 {
+            return None;
+        }
+
+        let across = (horizontal_fov_deg * 0.5).to_radians().tan();
+        let up = across / aspect;
+        let width = CANVAS_HEIGHT * aspect;
+        Some(Vec2::new(
+            width * 0.5 * (1.0 + (point.x / point.z / across)),
+            CANVAS_HEIGHT * 0.5 * (1.0 - (point.y / point.z / up)),
+        ))
+    }
 
     const ASPECTS: [f32; 2] = [16.0 / 9.0, 16.0 / 10.0];
     /// MatchView.HorizontalFov.

@@ -12,10 +12,10 @@ use sim::sinking::ship_fitting::FittingKind;
 
 pub const SCREEN_WINDOW: &str = "screen_window";
 pub const BRIDGE_WINDOW: &str = "bridge_window";
-pub const WING_CAB: &str = "wing_cab";
-pub const TELEGRAPH: &str = "engine_telegraph";
-pub const BELL: &str = "ships_bell";
-pub const NEST: &str = "crows_nest";
+const WING_CAB: &str = "wing_cab";
+const TELEGRAPH: &str = "engine_telegraph";
+const BELL: &str = "ships_bell";
+const NEST: &str = "crows_nest";
 /// Under each window of her bridge's front, and before its wheel (tools/models/boatdeck.py).
 pub const BOARD: &str = "bridge_board";
 pub const BINNACLE: &str = "binnacle";
@@ -50,13 +50,13 @@ pub const CAB_WALL: &str = "wing cab";
 const CAB_ROOF: &str = "wing cab roof";
 const TELEGRAPH_STAND: &str = "engine telegraph";
 const WHEEL_STAND: &str = "bridge wheel";
-pub const CRANE_POST: &str = "anchor crane";
-pub const SPARE_CROWN: &str = "spare anchor";
-pub const COMPASS_FLOOR: &str = "compass platform";
+const CRANE_POST: &str = "anchor crane";
+const SPARE_CROWN: &str = "spare anchor";
+const COMPASS_FLOOR: &str = "compass platform";
 pub const FAN_HOOD: &str = "fan hood";
 pub const COLLAPSIBLE: &str = "collapsible boat";
 /// What else of them a body meets; a davit's toe stands in past the box of a cutter.
-pub const LIMBS: [&str; 5] = [
+const LIMBS: [&str; 5] = [
     "davit",
     "anchor crane jib",
     "spare anchor arms",
@@ -64,13 +64,13 @@ pub const LIMBS: [&str; 5] = [
     "compass platform legs",
 ];
 /// Two houses on her roofs, drawn as any other but for their lights.
-pub const LIFT_HOUSE: &str = "lift house";
-pub const ENGINE_SKYLIGHT: &str = "engine skylight";
+const LIFT_HOUSE: &str = "lift house";
+const ENGINE_SKYLIGHT: &str = "engine skylight";
 
 /// tools/models/titanic.py's sizes: a window's hole and wall, a box's long, deep and high.
 pub const SCREEN_MADE: Vec3 = Vec3::new(0.74, 0.2, 0.98);
 pub const BRIDGE_MADE: Vec3 = Vec3::new(0.66, 0.2, 0.8);
-pub const CAB_MADE: Vec3 = Vec3::new(2.1, 1.9, 2.125);
+const CAB_MADE: Vec3 = Vec3::new(2.1, 1.9, 2.125);
 pub const TELEGRAPH_MADE: Vec3 = Vec3::new(0.34, 0.34, 1.25);
 
 /// The bell on her foremast, over the deck it stands on.
@@ -87,7 +87,7 @@ const BELL_OUT: f32 = 0.72;
 const BINNACLE_AHEAD: f64 = 0.21;
 
 /// From the roof her standard compass's platform stands on to under its floor (boatdeck.py).
-pub const COMPASS_UP: f64 = 2.78;
+const COMPASS_UP: f64 = 2.78;
 
 /// The lift house's port to each side, from its after end and up; the skylight's windows, up.
 const LIFT_PORT: [f64; 2] = [1.125, 1.64];
@@ -150,7 +150,7 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-pub fn lookouts_bell(layout: &ShipLayout) -> Option<Mat4> {
+fn lookouts_bell(layout: &ShipLayout) -> Option<Mat4> {
     let masts = spars::masts(layout);
     let at = masts.last()?.over_nest(BELL_OVER_NEST) + BOW * BELL_OUT;
     Some(facing(at, BOW, Vec3::Y))

@@ -290,7 +290,7 @@ impl Remote {
 }
 
 /// A runner here (played, watched), a replay held to its checkpoints, or a server (ADR 0120).
-pub enum Stepper {
+enum Stepper {
     Here(Box<MatchRunner>),
     Replay(Box<ReplayedMatch>),
     Online(Box<Remote>),
@@ -370,7 +370,7 @@ pub struct Ending {
 }
 
 /// On the match thread: the shell's MatchHud and results need the sim itself (ADR 0007).
-pub struct Shell {
+struct Shell {
     lang: Language,
     keys: KeyWords,
     seats: Seats,

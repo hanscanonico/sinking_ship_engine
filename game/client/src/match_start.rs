@@ -69,7 +69,7 @@ impl Kind {
     }
 
     /// A watcher's eye flies free; a replay's is in a seat's eyes.
-    pub fn eye_starts_free(self, local_seat: i32) -> bool {
+    fn eye_starts_free(self, local_seat: i32) -> bool {
         local_seat < 0 && self != Kind::Replay
     }
 

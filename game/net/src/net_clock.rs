@@ -17,10 +17,6 @@ impl NetClock {
         *self.now.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub fn set_now(&self, value: f64) {
-        *self.now.lock().unwrap_or_else(PoisonError::into_inner) = value;
-    }
-
     pub fn advance(&self, seconds: f64) {
         *self.now.lock().unwrap_or_else(PoisonError::into_inner) += seconds;
     }
@@ -37,7 +33,5 @@ mod tests {
         clock.advance(0.5);
         held.advance(0.25);
         assert_eq!(clock.now(), 0.75);
-        held.set_now(2.0);
-        assert_eq!(clock.now(), 2.0);
     }
 }

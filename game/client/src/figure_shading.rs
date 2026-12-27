@@ -12,7 +12,7 @@ use std::f32::consts::{PI, TAU};
 use crate::straps::Clothes;
 
 /// Metres a thinness of 1/e stands for (shading_models.wgsl's SKIN_THIN_METRES).
-pub const THIN_METRES: f32 = 0.01;
+const THIN_METRES: f32 = 0.01;
 
 /// Metres: past it the skin is thick.
 const THIN_REACH: f32 = 0.04;
@@ -141,7 +141,7 @@ fn flushes(uv: [f32; 2]) -> f32 {
     .fold(0.0, f32::max)
 }
 
-pub fn shading_of(matter: Matter) -> Shading {
+fn shading_of(matter: Matter) -> Shading {
     match matter {
         Matter::Skin => Shading::Skin(Skin {
             relief: RELIEF,
@@ -705,7 +705,7 @@ fn opens(flesh: &Clothes, at: Vec3, out: Vec3) -> f32 {
 }
 
 /// Tangent w = 2 + exp(-thickness / THIN_METRES), less in a hollow or before one: a mouth's lining.
-pub fn thin_skin(part: &mut FigurePart) {
+fn thin_skin(part: &mut FigurePart) {
     let flesh = Clothes::new(&[&*part]);
     let thin: Vec<f32> = part
         .vertices
@@ -767,7 +767,7 @@ fn along_locks(part: &mut FigurePart) {
 }
 
 /// Tangent along the strand from `root`; w = 2 + nearness to the root (1 at it, 0 furthest).
-pub fn comb(part: &mut FigurePart, root: Vec3) {
+fn comb(part: &mut FigurePart, root: Vec3) {
     let furthest = part
         .vertices
         .iter()

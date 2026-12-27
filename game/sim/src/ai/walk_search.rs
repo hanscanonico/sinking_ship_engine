@@ -177,7 +177,7 @@ impl WalkSearch {
         legs
     }
 
-    pub fn way_into(&mut self, zone: i32, legs: &mut Vec<i32>) {
+    fn way_into(&mut self, zone: i32, legs: &mut Vec<i32>) {
         legs.clear();
         if self.cost_to(zone, f64::INFINITY) == f64::INFINITY {
             return;

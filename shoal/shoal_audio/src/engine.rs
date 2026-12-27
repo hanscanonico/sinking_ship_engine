@@ -85,7 +85,7 @@ impl AudioEngine {
         AudioEngine::silent(config)
     }
 
-    pub fn with_device(config: EngineConfig) -> Result<AudioEngine, AudioError> {
+    fn with_device(config: EngineConfig) -> Result<AudioEngine, AudioError> {
         let device = default_device()?;
         let supported = device
             .default_output_config()

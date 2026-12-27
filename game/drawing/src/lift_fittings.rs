@@ -12,7 +12,7 @@ const GEAR: &str = "lift_gear";
 pub(crate) const CASTING: &[&str] = &["lift_bay", MIDDLE_BAY, "second_lift_front", GEAR];
 
 /// Her blockers a winding engine stands in, by name, and tools/models/lifts.py's size of one.
-pub const ENGINE: &str = "winding engine";
+const ENGINE: &str = "winding engine";
 const ENGINE_MADE: Vec3 = Vec3::new(1.6, 0.84, 1.05);
 
 pub fn has(kit: &dyn Kit) -> bool {

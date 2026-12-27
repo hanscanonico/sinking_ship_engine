@@ -33,7 +33,7 @@ impl Default for MatchArgs {
 
 impl MatchArgs {
     /// mm:ss, h:mm:ss or plain seconds.
-    pub fn clock_seconds(text: &str) -> f64 {
+    fn clock_seconds(text: &str) -> f64 {
         let mut seconds = 0.0;
         for part in text.split(':') {
             seconds = (seconds * 60.0) + Self::to_float(part);
@@ -80,7 +80,7 @@ impl MatchArgs {
     }
 
     /// As Godot reads one: every digit up to the first point, whatever lies between; 0 for none.
-    pub fn to_int(text: &str) -> i32 {
+    fn to_int(text: &str) -> i32 {
         let mut number: i64 = 0;
         let mut negative = false;
         let mut any = false;
@@ -105,7 +105,7 @@ impl MatchArgs {
     }
 
     /// Read as far as it is a number; 0 for none.
-    pub fn to_float(text: &str) -> f64 {
+    fn to_float(text: &str) -> f64 {
         let mut number = String::new();
         let mut point = false;
         for glyph in text.trim().chars() {
@@ -128,7 +128,7 @@ impl MatchArgs {
 pub struct RunMatch;
 
 impl RunMatch {
-    pub const DEFAULT_SEED: i64 = 1701;
+    const DEFAULT_SEED: i64 = 1701;
 
     pub fn choices(args: &MatchArgs) -> MatchChoices {
         let chosen = &args.choices;

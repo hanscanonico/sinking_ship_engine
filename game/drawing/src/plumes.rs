@@ -20,7 +20,7 @@ pub struct Plume {
 }
 
 /// Seconds a puff lasts, and between two from one funnel.
-pub const LIFE: f32 = 8.0;
+const LIFE: f32 = 8.0;
 const PITCH: f32 = 0.22;
 /// How much longer it is seen for each m/s she steams at, laid out behind her.
 const TRAILS: f32 = 0.09;

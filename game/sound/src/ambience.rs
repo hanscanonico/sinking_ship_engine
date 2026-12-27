@@ -7,11 +7,11 @@ use crate::mix::{self, db_to_gain};
 use crate::rng::Rng;
 
 /// Seconds the mix takes from open deck to enclosed.
-pub const ENCLOSE_SECONDS: f32 = 0.25;
+const ENCLOSE_SECONDS: f32 = 0.25;
 /// Seconds the cues take to go muffled as the ears go under (and clear as they surface).
-pub const UNDER_SECONDS: f32 = 0.15;
+const UNDER_SECONDS: f32 = 0.15;
 /// Beds are never stolen for a cue.
-pub const BED_PRIORITY: u8 = 250;
+const BED_PRIORITY: u8 = 250;
 /// Seconds a bed's level glides to each frame's (hides the frame steps).
 pub const BED_RAMP: f32 = 0.05;
 

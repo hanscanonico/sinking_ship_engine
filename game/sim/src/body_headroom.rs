@@ -13,7 +13,7 @@ pub struct BodyHeadroom;
 
 impl BodyHeadroom {
     /// Step between ceiling looks ahead: half the thinnest lintel, so none slips between.
-    pub const DUCK_LOOK: f64 = 0.1;
+    const DUCK_LOOK: f64 = 0.1;
 
     /// Also under lintels ahead, so it ducks a flooded door; a deck it came up onto is no ceiling.
     pub fn swimming(

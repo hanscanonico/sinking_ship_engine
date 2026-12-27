@@ -23,11 +23,11 @@ pub const BEARING_DEG: f32 = 118.0;
 /// Metres.
 pub const HEIGHT: f32 = 3.5;
 /// Metres over her middle the eye aims.
-pub const AIM_UP: f32 = 2.0;
+const AIM_UP: f32 = 2.0;
 /// The eye's slow drift, degrees.
-pub const DRIFT_DEG: f32 = 9.0;
+const DRIFT_DEG: f32 = 9.0;
 /// Metres.
-pub const DRIFT_RISE: f32 = 1.2;
+const DRIFT_RISE: f32 = 1.2;
 pub const DRIFT_SECONDS: f32 = 70.0;
 
 /// The share of the screen's width the menu's plate takes on the left.

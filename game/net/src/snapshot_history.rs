@@ -12,7 +12,7 @@ pub struct SnapshotHistory {
 
 impl SnapshotHistory {
     /// How far behind the newest a snapshot is kept.
-    pub const KEPT_TICKS: i32 = Ticks::RATE;
+    const KEPT_TICKS: i32 = Ticks::RATE;
 
     /// `first` must hold every seat.
     pub fn new(first: Arc<Snapshot>) -> SnapshotHistory {

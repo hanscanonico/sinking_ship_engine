@@ -40,9 +40,9 @@ pub struct TiltedBox {
 
 impl TiltedBox {
     /// Three spreads count while b·c² ≥ this·a³ (two while b² ≥ NARROW_TWO·a²): sums keep digits.
-    pub const NARROW_THREE: f64 = 1e-9;
+    const NARROW_THREE: f64 = 1e-9;
 
-    pub const NARROW_TWO: f64 = 1e-8;
+    const NARROW_TWO: f64 = 1e-8;
 
     /// A share of the box's height along the up.
     pub const TOLERANCE: f64 = 1e-12;

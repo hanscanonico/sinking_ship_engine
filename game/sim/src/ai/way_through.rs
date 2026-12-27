@@ -316,4 +316,4 @@ pub struct Doorway<'a> {
 }
 
 /// WalkDoors.Begins; called with Surfaces unborrowed, so it may ask it itself.
-pub type Begins<'a> = &'a dyn Fn(Vec3, i32, Vec2) -> bool;
+type Begins<'a> = &'a dyn Fn(Vec3, i32, Vec2) -> bool;

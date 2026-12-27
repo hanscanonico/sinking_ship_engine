@@ -189,7 +189,7 @@ impl BotFooting {
     }
 
     /// Metres deeper than where it stands in water that is still no danger to it (ADR 0228).
-    pub const DEEPER: f64 = 0.1;
+    const DEEPER: f64 = 0.1;
 
     /// Past the shallows itself, and that ahead no deeper by Deeper: no more a danger than here.
     fn as_deep(my_pos: Vec3, probe: Vec3, pose: &ShipPose) -> bool {

@@ -7,23 +7,23 @@ use shoal_render::MaterialHandle;
 use sim::sinking::ship_power::Power;
 
 /// A change of `ports_lit` too small to rewrite her shell's materials for.
-pub const PORTS_SETTLED: f32 = 0.01;
+const PORTS_SETTLED: f32 = 0.01;
 
 /// Against a lit port of her shell (`photometry::port_glow`).
-pub const CURTAINED_GLOW: f32 = 0.35;
-pub const BLIND_GLOW: f32 = 0.9;
+const CURTAINED_GLOW: f32 = 0.35;
+const BLIND_GLOW: f32 = 0.9;
 
 /// A filament lamp in a well glass, lit.
-pub const DECK_LAMP_NITS: f32 = 2500.0;
+const DECK_LAMP_NITS: f32 = 2500.0;
 
 /// A dome's milk glass, the lamps over it lit.
-pub const DOME_NITS: f32 = 60.0;
+const DOME_NITS: f32 = 60.0;
 
 /// Stained glass, the lamps behind it lit: the smoking room's glowed after dark.
-pub const STAINED_NITS: f32 = 45.0;
+const STAINED_NITS: f32 = 45.0;
 
 /// A small lamp's silk shade, its bulb lit under it.
-pub const SHADE_NITS: f32 = 70.0;
+const SHADE_NITS: f32 = 70.0;
 
 /// Glow lit (linear RGB, nits); emission is `ports_lit` times it.
 pub fn with_her_ports() -> [(Finish, Vec3); 8] {

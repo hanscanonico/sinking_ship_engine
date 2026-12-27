@@ -52,7 +52,7 @@ pub struct SinkAir {
 }
 
 /// Cell, other side, heads.
-pub type LiftHook = dyn Fn(i32, i32, &[f64]) -> f64 + Send + Sync;
+type LiftHook = dyn Fn(i32, i32, &[f64]) -> f64 + Send + Sync;
 
 impl SinkAir {
     /// FloodState.Air of a cell whose air is free.

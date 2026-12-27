@@ -26,7 +26,7 @@ impl Squeeze {
     };
 
     /// dB it adds to a mix at `db`.
-    pub fn gain_db(&self, db: f32) -> f32 {
+    fn gain_db(&self, db: f32) -> f32 {
         let over = db - self.over_db;
         let held = if over <= -KNEE / 2.0 {
             0.0

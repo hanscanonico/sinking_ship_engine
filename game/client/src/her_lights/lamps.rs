@@ -10,10 +10,10 @@ use sim::ship_pose::ShipPose;
 use std::sync::Arc;
 
 /// Metres a hanging lamp swings off its kept shadow's eye before that shadow is drawn again.
-pub const SWAY_REDRAW: f32 = 0.02;
-pub const SWAYED_A_FRAME: usize = 2;
+const SWAY_REDRAW: f32 = 0.02;
+const SWAYED_A_FRAME: usize = 2;
 /// Lamps a frame whose kept shadows are drawn again for what was moved in their light.
-pub const STIRRED_A_FRAME: usize = 2;
+const STIRRED_A_FRAME: usize = 2;
 /// Metres a lamp hangs at most over what stands on its own deck.
 const STOREY: f32 = 3.0;
 
@@ -216,7 +216,7 @@ impl Lamps {
     }
 
     #[cfg(test)]
-    pub fn show_resting(&mut self, pose: &ShipPose) {
+    fn show_resting(&mut self, pose: &ShipPose) {
         self.lamps.show(pose, None);
     }
 }

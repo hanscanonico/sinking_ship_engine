@@ -75,7 +75,7 @@ impl GpuModel {
     }
 
     /// Its textures must already be on the GPU (`textures` by key).
-    pub fn upload_baked(
+    fn upload_baked(
         model: &BakedModel,
         textures: &HashMap<u64, TextureHandle>,
         r: &mut Renderer,
@@ -216,7 +216,7 @@ impl GpuFigure {
     }
 
     /// Its textures must already be on the GPU; [`FigureLibrary::upload`] does both.
-    pub fn upload_baked(
+    fn upload_baked(
         fig: &BakedFigure,
         textures: &HashMap<u64, TextureHandle>,
         r: &mut Renderer,

@@ -24,22 +24,22 @@ use crate::hud_text::{self, OutLine, ViewLine, Words};
 use crate::language::Language;
 
 /// Seconds the sinking's banner stands once its phase begins.
-pub const BANNER_SECONDS: f64 = 4.0;
+const BANNER_SECONDS: f64 = 4.0;
 
 /// Ticks a chip is lit, then dark, blinking.
 pub const BLINK_TICKS: i32 = 6;
 
 /// The warmth bar turns to freezing under this share of the meter.
-pub const COLD_LOW: f64 = 0.35;
+const COLD_LOW: f64 = 0.35;
 
 /// Metres over the sea.
-pub const LOW_OVER_SEA: f64 = 1.0;
+const LOW_OVER_SEA: f64 = 1.0;
 
 /// SwimVeil.Levels.
 pub const VEIL_LEVELS: i32 = 24;
 
 /// A share of a full breath (SwimVeil.BreathLow).
-pub const BREATH_LOW: f32 = 0.35;
+const BREATH_LOW: f32 = 0.35;
 
 /// Linear RGBA.
 pub mod colours {
@@ -196,12 +196,12 @@ pub struct HudModel {
 }
 
 /// SwimVeil.Step.
-pub fn veil_step(share: f32) -> i32 {
+fn veil_step(share: f32) -> i32 {
     ((share * VEIL_LEVELS as f32).ceil() as i32).clamp(0, VEIL_LEVELS)
 }
 
 /// 0…1: the share of its cold meter gone while it swims (SwimVeil.ColdGone).
-pub fn cold_gone(swimming: bool, out: bool, cold: f64, cold_meter: f64) -> f32 {
+fn cold_gone(swimming: bool, out: bool, cold: f64, cold_meter: f64) -> f32 {
     if !swimming || out {
         0.0
     } else {
@@ -210,7 +210,7 @@ pub fn cold_gone(swimming: bool, out: bool, cold: f64, cold_meter: f64) -> f32 {
 }
 
 /// 0…1; a full one for a seat out (SwimVeil.BreathLeft).
-pub fn breath_left(out: bool, breath: f64, breath_meter: f64) -> f32 {
+fn breath_left(out: bool, breath: f64, breath_meter: f64) -> f32 {
     if out {
         1.0
     } else {

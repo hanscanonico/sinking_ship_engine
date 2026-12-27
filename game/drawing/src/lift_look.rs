@@ -10,8 +10,8 @@ use sim::ship_layout::ShipLayout;
 use sim::ship_lift::{LiftPose, ShipLift};
 use sim::vec2::Vec2 as Plan;
 
-pub const POINTER: &str = "lift_pointer";
-pub const CABLES: &str = "lift_cables";
+const POINTER: &str = "lift_pointer";
+const CABLES: &str = "lift_cables";
 
 /// Every part `moving` places, in the order the client keeps them.
 pub const MOVING: [&str; 6] = [

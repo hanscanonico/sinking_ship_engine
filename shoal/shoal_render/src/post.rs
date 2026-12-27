@@ -4,7 +4,7 @@ use glam::Vec3;
 
 pub const LUT_SIZE: u32 = 32;
 
-pub const LUT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgb10a2Unorm;
+const LUT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgb10a2Unorm;
 
 /// Pre-exposed; 0 lets all in, which conserves the picture's light (bloom moves it, adds none).
 pub const BLOOM_THRESHOLD: f32 = 0.0;
@@ -69,13 +69,13 @@ impl Grade {
 }
 
 /// Red in the low ten bits, alpha (1) on top.
-pub fn pack_rgb10a2(c: Vec3) -> u32 {
+fn pack_rgb10a2(c: Vec3) -> u32 {
     let q = |v: f32| (v.clamp(0.0, 1.0) * 1023.0).round() as u32;
     q(c.x) | (q(c.y) << 10) | (q(c.z) << 20) | (3 << 30)
 }
 
 #[cfg(test)]
-pub fn unpack_rgb10a2(t: u32) -> Vec3 {
+fn unpack_rgb10a2(t: u32) -> Vec3 {
     let f = |s: u32| ((t >> s) & 1023) as f32 / 1023.0;
     Vec3::new(f(0), f(10), f(20))
 }

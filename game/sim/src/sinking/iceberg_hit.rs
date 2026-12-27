@@ -52,7 +52,7 @@ impl Default for IcebergHit {
 }
 
 impl IcebergHit {
-    pub const WIDTH_BITS: i32 = 32;
+    const WIDTH_BITS: i32 = 32;
 
     pub fn draw(bands: &Arc<HitBands>, sink_stream: &mut SimRng) -> IcebergHit {
         // In C#'s order, fixed: each draw is the stream's next.

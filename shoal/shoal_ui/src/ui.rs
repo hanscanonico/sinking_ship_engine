@@ -40,7 +40,7 @@ impl UiContext {
         Self::with_atlas(fonts, ATLAS_SIZE, ATLAS_MAX_SIZE)
     }
 
-    pub fn with_atlas(fonts: Fonts, size: u32, max_size: u32) -> Self {
+    fn with_atlas(fonts: Fonts, size: u32, max_size: u32) -> Self {
         Self {
             fonts,
             glyphs: GlyphCache::new(size, max_size),

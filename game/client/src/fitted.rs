@@ -26,13 +26,13 @@ pub const STRETCH_ALONG: f32 = 16.0;
 pub const STRETCH_UP: f32 = 6.0;
 
 /// How far off its own size an even scale may be and still share its piece's mesh.
-pub const SCALE_KEPT: f32 = 1e-3;
+const SCALE_KEPT: f32 = 1e-3;
 
 /// Triangles sharing must spare to earn a mesh and a draw call: 24 boilers' fronts do.
-pub const SHARE_SAVING: usize = 2000;
+const SHARE_SAVING: usize = 2000;
 
 /// Triangles of a shape drawn once that earn it a mesh: only a mesh has coarser levels (ADR 0328).
-pub const LEVELS_FROM: usize = 2500;
+const LEVELS_FROM: usize = 2500;
 
 /// How far from square a placement's axes may be and its shape still be shared.
 const SQUARE: f32 = 1e-4;
@@ -124,7 +124,7 @@ impl Chunk {
     }
 
     /// Unity's `Gathered.Key`.
-    pub fn share_key(&self) -> Key {
+    fn share_key(&self) -> Key {
         let mut hash = Hasher::default();
         for v in &self.vertices {
             hash.add_floats(&v.pos);
@@ -729,7 +729,7 @@ pub fn spread_on<'a>(pool: &JobPool) -> impl Fn(&mut [Fittings<'a>], &[Family]) 
 }
 
 /// None for a ship with no structure.
-pub fn shell_of(layout: &ShipLayout) -> Option<HullShape> {
+fn shell_of(layout: &ShipLayout) -> Option<HullShape> {
     layout.structure.as_ref().map(|_| HullShape::of(layout))
 }
 

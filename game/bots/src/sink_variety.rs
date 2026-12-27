@@ -60,7 +60,7 @@ impl Sinking {
     pub const LEVEL_DEG: f64 = 8.0;
 
     pub const FAST_SECONDS: f64 = 1200.0;
-    pub const SLOW_SECONDS: f64 = 3600.0;
+    const SLOW_SECONDS: f64 = 3600.0;
 
     pub fn of(choice: &Choice) -> Sinking {
         let timeline = choice.timeline.as_ref().expect("a baked choice");
@@ -79,7 +79,7 @@ impl Sinking {
         sinking
     }
 
-    pub fn of_timeline(timeline: &Arc<SinkTimeline>) -> Sinking {
+    fn of_timeline(timeline: &Arc<SinkTimeline>) -> Sinking {
         let labels = OutcomeClassifier::labels(timeline);
         let gone_at = timeline.gone_by();
         let plunges = timeline

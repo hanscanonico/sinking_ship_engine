@@ -70,7 +70,7 @@ impl SinkBake {
     pub const REACHED: f64 = 1e-3;
 
     /// Guesses by false position at a landing, once per ceiling or sill.
-    pub const LAND_TRIES: i32 = 4;
+    const LAND_TRIES: i32 = 4;
 
     pub const EVERY_STEP: i64 = 1 << 62;
 

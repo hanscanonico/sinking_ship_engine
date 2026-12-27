@@ -16,7 +16,7 @@ pub struct BotHeadway {
 }
 
 impl BotHeadway {
-    pub const BEEN: i32 = 2;
+    const BEEN: i32 = 2;
 
     pub fn new(rules: Arc<BrawlRules>) -> Self {
         BotHeadway {

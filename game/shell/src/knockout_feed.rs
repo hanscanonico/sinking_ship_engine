@@ -17,7 +17,7 @@ pub const MAX_LINES: usize = 4;
 
 pub const LINE_SECONDS: f32 = 5.0;
 
-pub const FADE_SECONDS: f32 = 1.0;
+const FADE_SECONDS: f32 = 1.0;
 
 /// How far toward white a bonus's line is written from its kind's mark.
 pub const INK_LIGHTER: f32 = 0.3;

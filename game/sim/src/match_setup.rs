@@ -45,7 +45,7 @@ impl Warm {
 }
 
 /// Built in seat order on the making thread, after every bot's floors are made.
-pub type Wrap<'w> = Box<dyn FnMut(i32, BotInputSource) -> Box<dyn InputSource> + 'w>;
+type Wrap<'w> = Box<dyn FnMut(i32, BotInputSource) -> Box<dyn InputSource> + 'w>;
 
 /// The seat plan: every seat a bot of the match's tier unless given; warmed ahead, made in turn.
 pub struct MatchSetup<'w> {

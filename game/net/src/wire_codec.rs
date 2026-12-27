@@ -173,11 +173,11 @@ impl Writer {
         self.bytes.push(value as u8);
     }
 
-    pub fn put8(&mut self, value: i32) {
+    fn put8(&mut self, value: i32) {
         self.bytes.push(value as i8 as u8);
     }
 
-    pub fn put_u16(&mut self, value: i32) {
+    fn put_u16(&mut self, value: i32) {
         self.bytes.push(value as u8);
         self.bytes.push((value >> 8) as u8);
     }
@@ -356,10 +356,10 @@ impl WireCodec {
     pub const PROTOCOL_VERSION: i32 = 16;
 
     /// A second of snapshots: a client further behind is sent the whole of the next.
-    pub const BODIES_HELD: usize = 32;
+    const BODIES_HELD: usize = 32;
 
     /// Numbers a bit of a changed snapshot's mask stands for.
-    pub const DELTA_CHUNK: usize = 8;
+    const DELTA_CHUNK: usize = 8;
 
     /// Bump by hand when sim, bots or net would play the same data differently: in every hash.
     pub const SIM_BUILD: i32 = 12;
@@ -367,13 +367,13 @@ impl WireCodec {
     pub const HASH_BYTES: usize = 8;
 
     /// A rounding on each side, and a single-precision Vector3's error at tens of metres.
-    pub const QUANTA_APART: f64 = 1.01;
+    const QUANTA_APART: f64 = 1.01;
 
     /// As 64-bit words, so a forged count cannot ask for more.
-    pub const MOST_BYTES: i64 = 1 << 20;
+    const MOST_BYTES: i64 = 1 << 20;
 
     /// Props asked at once whether they are as kept: a saloon at rest is a few questions.
-    pub const KEPT_RUN: usize = 16;
+    const KEPT_RUN: usize = 16;
 
     pub const KIND_COUNT: i32 = 17;
 

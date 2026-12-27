@@ -72,7 +72,7 @@ fn plain(colour: Vec3, roughness: f32, glow: Vec3) -> MaterialDesc {
 }
 
 /// Nits a glass of `kind` glows on her emergency power, then on her generator.
-pub fn glass_glow(kind: Kind) -> [Vec3; 2] {
+fn glass_glow(kind: Kind) -> [Vec3; 2] {
     let area = if kind == Kind::Door {
         photometry::disc((WELL_GLASS.y * WELL_GLASS.z).sqrt())
     } else {

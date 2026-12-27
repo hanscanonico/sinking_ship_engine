@@ -141,13 +141,13 @@ pub fn detail(eye: &Eye, middle: Vec3, scale: f32, was: Detail) -> Detail {
     }
 }
 
-pub fn distance_at(share: f32, fov_y: f32) -> f32 {
-    SIZE / (2.0 * share * (fov_y * 0.5).tan())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn distance_at(share: f32, fov_y: f32) -> f32 {
+        SIZE / (2.0 * share * (fov_y * 0.5).tan())
+    }
 
     fn eye() -> Eye {
         Eye::new(Vec3::ZERO, Vec3::NEG_Z, 70f32.to_radians(), 16.0 / 9.0)

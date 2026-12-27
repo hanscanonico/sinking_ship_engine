@@ -31,7 +31,7 @@ pub struct FunnelMeshes {
 }
 
 /// StructureView's FunnelSides.
-pub const FUNNEL_SIDES: usize = 32;
+const FUNNEL_SIDES: usize = 32;
 
 pub struct Bodies {
     pub pieces: Vec<PieceBody>,

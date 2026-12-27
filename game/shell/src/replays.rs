@@ -115,11 +115,11 @@ pub fn winner(lang: &Language, winner: i32, ended: bool, watched: bool) -> Strin
 }
 
 /// In English, each asked under [`MONTH_CONTEXT`] ("Mar" is "mars" in French, "mar." in Spanish).
-pub const MONTHS: [&str; 12] = [
+const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-pub const MONTH_CONTEXT: &str = "month";
+const MONTH_CONTEXT: &str = "month";
 
 /// "7 Mar 2026, 14:05".
 pub fn when(lang: &Language, at: Stamp) -> String {

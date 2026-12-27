@@ -18,7 +18,7 @@ use std::sync::Arc;
 pub const ATMOSPHERE: f64 = 10.0;
 
 /// A window that stops taking steps (minimised) drops the oldest past this, but what stays torn.
-pub const MAX_STEPS: usize = 90;
+const MAX_STEPS: usize = 90;
 
 pub struct SinkingTick {
     pub(super) config: Arc<MatchConfig>,

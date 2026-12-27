@@ -1,7 +1,7 @@
 //! A wrapping picture of billows, inverted Worley noise, that the clouds' faces are worn by.
 
-pub const BILLOW_SIZE: u32 = 64;
-pub const BILLOW_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg8Unorm;
+const BILLOW_SIZE: u32 = 64;
+const BILLOW_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg8Unorm;
 
 /// Cells a side, each octave's: the great billows' then the small ones'.
 const GREAT: [(u32, f32); 3] = [(4, 0.6), (8, 0.27), (16, 0.13)];

@@ -52,11 +52,11 @@ const LAMPS_ABOUT: f32 = 14.0;
 const LAMPS_OUT: f32 = 0.35;
 const LAMPS_BACK: f32 = 2.4;
 
-pub const SHARDS: usize = 28;
+const SHARDS: usize = 28;
 /// How far aside of straight out they fly, and metres of her space no deck of hers is under.
 const SHARDS_WIDE: f32 = 0.75;
 const LOST: f32 = -80.0;
-pub const RIVETS: usize = 10;
+const RIVETS: usize = 10;
 /// Seconds what is thrown lies about for.
 pub const LIES: f32 = 45.0;
 /// Of the speed it meets her floor at, what a piece keeps up and along.
@@ -331,7 +331,7 @@ impl BurstLook {
     }
 
     /// Seconds of the match at which a rivet goes.
-    pub fn rivet_goes(&self, index: usize) -> f64 {
+    fn rivet_goes(&self, index: usize) -> f64 {
         let share = ((index as f64 + 0.6) / RIVETS as f64).sqrt();
         self.warned + (self.bursts - self.warned) * share
     }

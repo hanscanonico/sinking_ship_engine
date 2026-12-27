@@ -16,7 +16,7 @@ pub struct SwimMeters;
 
 impl SwimMeters {
     /// Held down by a deck with no air under it, or dunked by dive or pour; never when climbing.
-    pub fn head_under(
+    fn head_under(
         player: &PlayerState,
         height: f64,
         surfaces: &Surfaces,

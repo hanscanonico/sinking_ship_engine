@@ -4,7 +4,7 @@ use crate::language::Language;
 
 pub const NAME: &str = "Last One Dry";
 
-pub const PREFACE: &str = "A brawl aboard a sinking steamer, made with Shoal, an engine written for it in Rust. Every texture, model, figure, sound and typeface in it, and where it came from:";
+const PREFACE: &str = "A brawl aboard a sinking steamer, made with Shoal, an engine written for it in Rust. Every texture, model, figure, sound and typeface in it, and where it came from:";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

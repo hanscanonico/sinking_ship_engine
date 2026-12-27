@@ -59,7 +59,7 @@ pub const NIGHT_HIGHLIGHTS: (f32, f32, f32) = (0.95, 3.5, 1.5);
 pub const DAY_LOCAL_EXPOSURE: [(f32, f32, f32); 2] = [(0.75, 3.0, 5.0), (0.5, 2.0, 3.0)];
 
 /// ADR 0097: its dark left as it is (ADR 0042), only what her lamps light lowered.
-pub const NIGHT_LOCAL_EXPOSURE: [(f32, f32, f32); 2] = [(0.0, 0.0, 0.0), (0.5, 2.0, 3.0)];
+const NIGHT_LOCAL_EXPOSURE: [(f32, f32, f32); 2] = [(0.0, 0.0, 0.0), (0.5, 2.0, 3.0)];
 
 /// The share of her lamps' cast an eye takes for white, the stops of warmth left, the most, 1/s.
 pub const LAMPS_TAKEN_FOR_WHITE: (f32, f32, f32, f32) = (0.6, 0.7, 1.3, 1.0);
@@ -191,17 +191,17 @@ pub struct Film {
 }
 
 /// AgX alone is a flat negative: each time of day printed on a film of its own.
-pub const AFTERNOON_FILM: Film = Film {
+const AFTERNOON_FILM: Film = Film {
     slope: [1.02, 1.0, 0.985],
     power: 1.16,
     saturation: 1.14,
 };
-pub const DUSK_FILM: Film = Film {
+const DUSK_FILM: Film = Film {
     slope: [1.0, 1.0, 1.0],
     power: 1.14,
     saturation: 1.08,
 };
-pub const NIGHT_FILM: Film = Film {
+const NIGHT_FILM: Film = Film {
     slope: [1.06, 1.03, 1.02],
     power: 1.0,
     saturation: 1.0,

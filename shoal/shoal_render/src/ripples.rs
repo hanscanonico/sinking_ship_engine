@@ -15,13 +15,13 @@ pub(crate) const TEXEL: f32 = 0.04;
 const MIPS: u32 = 5;
 /// Columns a side of what a deck is given by, and `u32`s each.
 pub const RIPPLE_COLUMNS: usize = 96;
-pub const RIPPLE_WORDS: usize = 3;
+const RIPPLE_WORDS: usize = 3;
 /// m/s and metres a column's flow and depth are packed over.
 const FLOW_MOST: f32 = 8.0;
 const DEPTH_MOST: f32 = 8.0;
 /// Decks stepped at once.
 pub const RIPPLE_DECKS: usize = 3;
-pub const RIPPLE_STIRS: usize = 24;
+const RIPPLE_STIRS: usize = 24;
 const STEP: f32 = 1.0 / 60.0;
 const STEPS_MOST: usize = 3;
 /// Seconds for waves to gather in a window that began at rest.

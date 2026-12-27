@@ -54,16 +54,16 @@ pub const MOST_LAMPS: usize = 96;
 /// Behind the eye, past LEEWAY, a lamp or room counts up to BEHIND times as far (ADR 0073).
 pub const BEHIND: f64 = 3.0;
 pub(crate) const LEEWAY: f64 = 4.0;
-pub const BEHIND_RAMP: f64 = 8.0;
+const BEHIND_RAMP: f64 = 8.0;
 /// In a room no open way leads to from the eye's, a lamp or room counts this many times as far.
-pub const UNSEEN: f64 = 3.0;
+const UNSEEN: f64 = 3.0;
 /// Seconds a room takes to count as seen, and to stop: a lamp ranked by it fades, never blinks.
 pub const SEEN_RISE: f32 = 1.5;
 pub const SEEN_FALL: f32 = 3.0;
 
 /// A lamp fades in over FADE metres, or FADE_SHARE of the way, short of the cut (ADR 0073).
 pub const FADE: f64 = 4.0;
-pub const FADE_SHARE: f64 = 0.25;
+const FADE_SHARE: f64 = 0.25;
 
 /// Metres over the floor a lamp hangs with no fittings.
 pub const HEIGHT: f64 = 2.12;

@@ -16,7 +16,7 @@ pub const FILE_NAME: &str = "key_bindings.json";
 const PAD_ENTRY: &str = "pad";
 
 /// A file players pass round, so read with care.
-pub const MAX_BYTES: u64 = 4096;
+const MAX_BYTES: u64 = 4096;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum KeyInput {
@@ -40,7 +40,7 @@ impl KeyInput {
 }
 
 /// Not Escape (stops the listening, is Back), Tab (free camera), F12 (quits), system keys.
-pub const BINDABLE: &[KeyCode] = &[
+const BINDABLE: &[KeyCode] = &[
     KeyCode::KeyA,
     KeyCode::KeyB,
     KeyCode::KeyC,
@@ -133,7 +133,7 @@ pub const BINDABLE: &[KeyCode] = &[
 ];
 
 /// Act in replays too, where a replay's own keys are heard first.
-pub const IN_REPLAYS: [&str; 5] = [
+const IN_REPLAYS: [&str; 5] = [
     "spectate_previous",
     "spectate_next",
     "spectate_free",
@@ -142,7 +142,7 @@ pub const IN_REPLAYS: [&str; 5] = [
 ];
 
 /// Space stands it still, Escape leaves it (the Godot game's), Left and Right seek (ADR 0199).
-pub const REPLAY_KEYS: [KeyCode; 4] = [
+const REPLAY_KEYS: [KeyCode; 4] = [
     KeyCode::Space,
     KeyCode::Escape,
     KeyCode::ArrowLeft,

@@ -956,7 +956,7 @@ fn drawn_cell_found(layout: &ShipLayout, shell: &HullShape, at: SimVec3, found: 
     CellMap::NONE
 }
 
-pub struct Lined {
+struct Lined {
     pub linings: Arc<Mutex<RoomLining>>,
     pub cells: Arc<CellMap>,
     pub coat: CoatFn,

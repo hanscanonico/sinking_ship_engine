@@ -75,7 +75,7 @@ pub struct RoomClient {
 
 impl RoomClient {
     /// More bake steps than any sinking takes (`MatchConfig::sinking` bakes as many).
-    pub const WHOLE_BAKE: i64 = 1 << 62;
+    const WHOLE_BAKE: i64 = 1 << 62;
 
     /// The wire is shared: the caller keeps its own clone to poll a socket.
     pub fn new(

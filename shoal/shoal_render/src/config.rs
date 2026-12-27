@@ -51,7 +51,7 @@ impl RendererConfig {
         Self::from_vars(|name| std::env::var(name).ok())
     }
 
-    pub fn from_vars(var: impl Fn(&str) -> Option<String>) -> RendererConfig {
+    fn from_vars(var: impl Fn(&str) -> Option<String>) -> RendererConfig {
         let d = RendererConfig::default();
         let is = |name: &str, value: &str| var(name).is_some_and(|v| v == value);
         let record_jobs = if var("SHOAL_SERIAL_RECORD").is_some_and(|v| v != "0") {
@@ -104,7 +104,7 @@ impl GpuOptions {
         Self::from_vars(|name| std::env::var(name).ok())
     }
 
-    pub fn from_vars(var: impl Fn(&str) -> Option<String>) -> GpuOptions {
+    fn from_vars(var: impl Fn(&str) -> Option<String>) -> GpuOptions {
         GpuOptions {
             fallback_adapter: var("SHOAL_FALLBACK_ADAPTER").is_some_and(|v| v != "0"),
             low_power: var("SHOAL_LOW_POWER").is_some_and(|v| v != "0"),

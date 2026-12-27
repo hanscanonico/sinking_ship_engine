@@ -2,13 +2,13 @@
 
 use crate::texture;
 
-pub const NOISE_SIZE: usize = 64;
+const NOISE_SIZE: usize = 64;
 
 /// Pixels: the Gaussian a point's crowding is measured with.
 const SIGMA: f32 = 1.9;
 
 /// Ranks 0 .. 64² - 1, one per pixel, row by row.
-pub fn blue_noise_ranks() -> Vec<u32> {
+fn blue_noise_ranks() -> Vec<u32> {
     let n = NOISE_SIZE;
     let cells = n * n;
     let mut kernel = vec![0.0f32; cells];
@@ -93,7 +93,7 @@ pub fn blue_noise_ranks() -> Vec<u32> {
 }
 
 /// Rank / 16, as the shaders read it.
-pub fn blue_noise_bytes() -> Vec<u8> {
+fn blue_noise_bytes() -> Vec<u8> {
     let per = (NOISE_SIZE * NOISE_SIZE / 256) as u32;
     blue_noise_ranks()
         .iter()

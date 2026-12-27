@@ -146,12 +146,12 @@ impl Hazards {
     const SQUARE_ON: f64 = 0.02;
 
     /// World metres a resting crate stays clear of its cell's water and ceiling: past any rounding.
-    pub const DRY_MARGIN: f64 = 0.01;
+    const DRY_MARGIN: f64 = 0.01;
 
-    pub const UNKNOWN_CELL: i32 = -2;
+    const UNKNOWN_CELL: i32 = -2;
 
     /// Metres past a crate's reach: past any float32 rounding of the offset (RunIntoBodies).
-    pub const REACH_SLACK: f64 = 0.001;
+    const REACH_SLACK: f64 = 0.001;
 
     pub fn new(
         config: Arc<MatchConfig>,

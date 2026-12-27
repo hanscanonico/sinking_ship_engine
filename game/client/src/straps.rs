@@ -6,8 +6,8 @@ use shoal_asset::figure::{Figure, FigurePart};
 use shoal_render::SkinnedVertex;
 use std::collections::HashMap;
 
-pub const BRACES: &str = "Braces";
-pub const FAR_BRACES: &str = "Braces_LOD1";
+const BRACES: &str = "Braces";
+const FAR_BRACES: &str = "Braces_LOD1";
 
 /// The parts braces are worn over.
 pub const UNDER: [&str; 3] = ["Hand", "HandFront", "HandBand"];

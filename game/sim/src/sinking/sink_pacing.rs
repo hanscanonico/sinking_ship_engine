@@ -128,7 +128,7 @@ impl SinkPacing {
     }
 
     /// The plunge's included.
-    pub fn end_share(&self) -> f64 {
+    fn end_share(&self) -> f64 {
         1.0 - self.opening_share - self.middle_share
     }
 

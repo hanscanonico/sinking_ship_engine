@@ -33,7 +33,7 @@ pub(crate) const SPLASH_FALL: f32 = 7.0;
 pub const SPLASH_LEAST: f32 = 0.2;
 /// Along her bow's way, up, across.
 pub const PLANK: Vec3 = Vec3::new(1.1, 0.07, 0.16);
-pub const CRATE_SIDE: f32 = 0.62;
+const CRATE_SIDE: f32 = 0.62;
 pub(crate) const CRATE_ABOVE: f32 = 0.14;
 pub(crate) const BATTEN: f32 = 0.06;
 /// The least and most corner of the kit's chair adrift: its seat awash, its back out of the water.

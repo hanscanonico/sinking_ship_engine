@@ -127,7 +127,7 @@ impl Baking {
 }
 
 /// The bots' floors made on threads of their own, gathered by seat; each tick's seats in turn.
-pub struct SideBySide;
+struct SideBySide;
 
 impl Spread for SideBySide {
     fn each(&self, seats: &mut [SeatSlot], work: &(dyn Fn(&mut SeatSlot) + Sync)) {

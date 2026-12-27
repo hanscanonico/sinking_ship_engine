@@ -15,11 +15,11 @@ pub const VERSION: i64 = 1;
 
 /// Degrees.
 pub const FOV_MIN: f32 = 75.0;
-pub const FOV_MAX: f32 = 110.0;
+const FOV_MAX: f32 = 110.0;
 
 /// Degrees a pixel.
 pub const MOUSE_MIN: f32 = 0.01;
-pub const MOUSE_MAX: f32 = 1.0;
+const MOUSE_MAX: f32 = 1.0;
 
 /// Degrees a second, a pad's right stick at its rim.
 pub const STICK_MIN: f32 = 60.0;

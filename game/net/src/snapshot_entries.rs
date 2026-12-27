@@ -28,7 +28,7 @@ impl SnapshotEntries {
         }
     }
 
-    pub fn same_list(
+    fn same_list(
         a: &[Arc<Snapshot>],
         from_a: usize,
         b: &[Arc<Snapshot>],

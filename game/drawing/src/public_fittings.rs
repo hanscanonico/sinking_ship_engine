@@ -180,9 +180,9 @@ pub(crate) const MIRROR_PITCH: f64 = 2.5;
 pub(crate) const BASKET_PITCH: f64 = 3.0;
 
 /// A trellis as made: a metre wide, its laths from just over the skirting to a door's head.
-pub const TRELLIS_WIDE: f64 = 1.0;
-pub const TRELLIS_FOOT: f64 = 0.1;
-pub const TRELLIS_TOP: f64 = 2.1;
+const TRELLIS_WIDE: f64 = 1.0;
+const TRELLIS_FOOT: f64 = 0.1;
+const TRELLIS_TOP: f64 = 2.1;
 /// A stretch of wall narrower than this is left bare.
 pub(crate) const TRELLIS_LEAST: f64 = 0.5;
 const TRELLIS_STEP: f64 = 0.1;

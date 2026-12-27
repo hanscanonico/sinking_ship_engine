@@ -5,10 +5,10 @@ use shoal_ui::{
     ToggleStyle, Ui, UiContext, Vec2,
 };
 
-pub const REFERENCE_HEIGHT: f32 = 1080.0;
+const REFERENCE_HEIGHT: f32 = 1080.0;
 
 /// 15 px words never under 11 physical pixels.
-pub const MIN_SCALE: f32 = 0.75;
+const MIN_SCALE: f32 = 0.75;
 
 /// Physical pixels per logical one.
 pub fn ui_scale(size: [u32; 2]) -> f32 {
@@ -39,9 +39,9 @@ pub const PLATE: Color = Color::rgb(34, 37, 43);
 pub const FIELD: Color = Color::rgb(52, 36, 24);
 pub const FIELD_BORDER: Color = Color::rgb(120, 94, 38);
 /// A slider's brass knob: its edge, the light on it, its dimple.
-pub const KNOB_EDGE: Color = Color::rgb(38, 25, 12);
-pub const KNOB_LIGHT: Color = Color::rgb(240, 214, 140);
-pub const KNOB_DIMPLE: Color = Color::rgb(112, 80, 28);
+const KNOB_EDGE: Color = Color::rgb(38, 25, 12);
+const KNOB_LIGHT: Color = Color::rgb(240, 214, 140);
+const KNOB_DIMPLE: Color = Color::rgb(112, 80, 28);
 /// The tagline's and the fold's.
 pub const SAND: Color = Color::rgb(222, 203, 160);
 /// Hover.

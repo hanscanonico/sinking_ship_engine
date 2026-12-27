@@ -23,7 +23,7 @@ use crate::vec2::Vec2;
 pub struct ShipLoaders;
 
 impl ShipLoaders {
-    pub fn read_ship_platform(value: &JsonValue, where_: &str) -> Result<ShipPlatform, DataError> {
+    fn read_ship_platform(value: &JsonValue, where_: &str) -> Result<ShipPlatform, DataError> {
         let mut reader = DataReader::new(value, "ShipPlatform", where_)?;
         let platform = ShipPlatform {
             name: reader.read_string("name")?,
@@ -36,7 +36,7 @@ impl ShipLoaders {
         Ok(platform)
     }
 
-    pub fn read_ship_ramp(value: &JsonValue, where_: &str) -> Result<ShipRamp, DataError> {
+    fn read_ship_ramp(value: &JsonValue, where_: &str) -> Result<ShipRamp, DataError> {
         let mut reader = DataReader::new(value, "ShipRamp", where_)?;
         let ramp = ShipRamp {
             area: reader.read_rect2("area")?,
@@ -54,7 +54,7 @@ impl ShipLoaders {
         Ok(ramp)
     }
 
-    pub fn read_ship_blocker(value: &JsonValue, where_: &str) -> Result<ShipBlocker, DataError> {
+    fn read_ship_blocker(value: &JsonValue, where_: &str) -> Result<ShipBlocker, DataError> {
         let mut reader = DataReader::new(value, "ShipBlocker", where_)?;
         let blocker = ShipBlocker {
             shape: if reader.read_enum("shape", 2)? == 0 {
@@ -77,7 +77,7 @@ impl ShipLoaders {
     }
 
     /// A box of her goods, told by its area and heights alone.
-    pub fn read_ship_stow(value: &JsonValue, where_: &str) -> Result<ShipBlocker, DataError> {
+    fn read_ship_stow(value: &JsonValue, where_: &str) -> Result<ShipBlocker, DataError> {
         let mut reader = DataReader::new(value, "ShipStow", where_)?;
         let stow = ShipBlocker {
             area: reader.read_rect2("area")?,
@@ -90,7 +90,7 @@ impl ShipLoaders {
         Ok(stow)
     }
 
-    pub fn read_ship_railing(value: &JsonValue, where_: &str) -> Result<ShipRailing, DataError> {
+    fn read_ship_railing(value: &JsonValue, where_: &str) -> Result<ShipRailing, DataError> {
         let mut reader = DataReader::new(value, "ShipRailing", where_)?;
         let railing = ShipRailing {
             platform: reader.read_int("platform")?,
@@ -101,7 +101,7 @@ impl ShipLoaders {
         Ok(railing)
     }
 
-    pub fn read_ship_ladder(value: &JsonValue, where_: &str) -> Result<ShipLadder, DataError> {
+    fn read_ship_ladder(value: &JsonValue, where_: &str) -> Result<ShipLadder, DataError> {
         let mut reader = DataReader::new(value, "ShipLadder", where_)?;
         let ladder = ShipLadder {
             platform: reader.read_int("platform")?,
@@ -112,10 +112,7 @@ impl ShipLoaders {
         Ok(ladder)
     }
 
-    pub fn read_ship_bonus_spot(
-        value: &JsonValue,
-        where_: &str,
-    ) -> Result<ShipBonusSpot, DataError> {
+    fn read_ship_bonus_spot(value: &JsonValue, where_: &str) -> Result<ShipBonusSpot, DataError> {
         let mut reader = DataReader::new(value, "ShipBonusSpot", where_)?;
         let spot = ShipBonusSpot {
             point: reader.read_vec3("point")?,
@@ -125,7 +122,7 @@ impl ShipLoaders {
         Ok(spot)
     }
 
-    pub fn read_ship_lift(value: &JsonValue, where_: &str) -> Result<ShipLift, DataError> {
+    fn read_ship_lift(value: &JsonValue, where_: &str) -> Result<ShipLift, DataError> {
         let mut reader = DataReader::new(value, "ShipLift", where_)?;
         let lift = ShipLift {
             name: reader.read_string("name")?,
@@ -187,7 +184,7 @@ impl ShipLoaders {
         Ok(layout)
     }
 
-    pub fn read_ship_room(value: &JsonValue, where_: &str) -> Result<ShipRoom, DataError> {
+    fn read_ship_room(value: &JsonValue, where_: &str) -> Result<ShipRoom, DataError> {
         let mut reader = DataReader::new(value, "ShipRoom", where_)?;
         let room = ShipRoom {
             name: reader.read_string("name")?,
@@ -199,7 +196,7 @@ impl ShipLoaders {
         Ok(room)
     }
 
-    pub fn read_ship_prop(value: &JsonValue, where_: &str) -> Result<ShipProp, DataError> {
+    fn read_ship_prop(value: &JsonValue, where_: &str) -> Result<ShipProp, DataError> {
         let mut reader = DataReader::new(value, "ShipProp", where_)?;
         let made = ShipProp {
             kind: reader.read_string("kind")?,

@@ -27,11 +27,11 @@ pub struct ShippedWater {
 
 impl ShippedWater {
     /// Metres: an edge whose depth changes by less is taken at its middle's depth.
-    pub const LEVEL_STRETCH: f64 = 1e-6;
+    const LEVEL_STRETCH: f64 = 1e-6;
 
-    pub const TURN_TOLERANCE: f64 = 1e-6;
+    const TURN_TOLERANCE: f64 = 1e-6;
 
-    pub const TURN_STEPS: i32 = 60;
+    const TURN_STEPS: i32 = 60;
 
     pub fn new(structure: &ShipStructure, wave_height: f64, sea: &SeaPhysics) -> Self {
         let mut made = ShippedWater {

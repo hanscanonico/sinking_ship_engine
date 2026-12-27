@@ -13,8 +13,8 @@ use sim::sinking::ship_structure::ShipStructure;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-pub const STRAIN_TICKS: i32 = 9;
-pub const POUR_TICKS: i32 = gash_planner::BREACH_TICKS;
+const STRAIN_TICKS: i32 = 9;
+const POUR_TICKS: i32 = gash_planner::BREACH_TICKS;
 
 /// Metres.
 const LEAST_SPOUT: f64 = 0.35;

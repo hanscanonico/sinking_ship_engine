@@ -65,7 +65,7 @@ impl PadBindings {
     }
 
     /// The player's first, then the game's others that no other action was given.
-    pub fn buttons_of(&self, action: &str) -> Vec<PadButton> {
+    fn buttons_of(&self, action: &str) -> Vec<PadButton> {
         answering(
             &self.chosen,
             action,

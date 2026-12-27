@@ -23,7 +23,7 @@ pub const OFF_WALL: f64 = 0.12;
 pub const OFF_SHELL: f64 = 0.4;
 pub const MOST_THROW: f64 = 1.6;
 /// Through a side stove in: her rooms are cut to, so it lands on what stands in its way.
-pub const BURST_THROW: f64 = 5.5;
+const BURST_THROW: f64 = 5.5;
 /// How much of its width a leaking opening's trickle is.
 pub const TRICKLE: f64 = 0.12;
 /// How far over its foot a shut opening's leak is forced through, m.

@@ -8,7 +8,7 @@ use crate::atmosphere::Atmosphere;
 pub const SUN_LUX: f32 = 120_000.0;
 
 /// The sea's diffuse albedo under the horizon (its mirror of the sky is the ocean's own).
-pub const SEA_ALBEDO: f32 = 0.08;
+const SEA_ALBEDO: f32 = 0.08;
 
 #[derive(Clone, Debug)]
 pub struct Lighting {
@@ -172,13 +172,6 @@ impl Lighting {
     pub fn air(&self) -> Atmosphere {
         Atmosphere::EARTH.with_haze(self.haze)
     }
-
-    /// `sun_color` again, for a light whose sun or air changed after it was made.
-    pub fn sun_at_sea(&self) -> Vec3 {
-        let elevation = self.sun_dir.normalize_or(Vec3::Y).y.clamp(-1.0, 1.0).asin();
-        self.air()
-            .sun_light(self.sun_lux, elevation, 0.0, self.sun_angular_radius)
-    }
 }
 
 /// Real SH basis, bands 0..2, in the order the shader evaluates.
@@ -219,7 +212,6 @@ mod tests {
         );
         assert!(low.sun_color.z < low.sun_color.x * 0.3, "{}", low.sun_color);
         assert_eq!(set.sun_color, Vec3::ZERO);
-        assert!((noon.sun_at_sea() - noon.sun_color).length() < 1.0);
     }
 
     #[test]

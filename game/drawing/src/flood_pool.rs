@@ -55,7 +55,7 @@ const MARK_SINKS: f32 = 0.006;
 const SLAPS: f32 = 0.3;
 /// m/s it runs at from where it slaps so to where it does whole.
 const SLAPS_FROM: [f32; 2] = [0.4, 1.2];
-pub const DRIES: f32 = 150.0;
+const DRIES: f32 = 150.0;
 /// Of a floor's wetness, what each column further from the water loses: it laps ahead of its edge.
 const LAPS_LESS: f32 = 0.3;
 /// Soaks a wet edge takes to lap as far as it goes from water just shown.

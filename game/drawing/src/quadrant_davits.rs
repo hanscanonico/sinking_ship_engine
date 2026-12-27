@@ -17,9 +17,9 @@ pub const ENDS: f64 = 0.12;
 
 /// tools/models/boatdeck.py's measures: across, away from its boat; in from the deck's edge; up.
 pub const HEAD: [f64; 3] = [0.0, 1.8, 3.93];
-pub const HEAD_BLOCK: [f64; 3] = [-0.2, 1.8, 3.36];
+const HEAD_BLOCK: [f64; 3] = [-0.2, 1.8, 3.36];
 /// Where the fall comes onto its post's sheave.
-pub const LEAD: [f64; 3] = [-0.5, 3.08, 1.125];
+const LEAD: [f64; 3] = [-0.5, 3.08, 1.125];
 pub const TOE: f64 = 3.12;
 /// The lower block's top over the ring it hooks.
 pub const BLOCK_TALL: f64 = 0.36;

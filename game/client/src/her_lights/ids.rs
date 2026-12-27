@@ -7,7 +7,7 @@ pub const DECK: Range<u64> = 1 << 36..1 << 41;
 pub const FIRES: Range<u64> = 1 << 41..1 << 42;
 pub const POCKET: Range<u64> = 1 << 42..(1 << 42) + 1;
 pub const CARS: Range<u64> = 1 << 43..1 << 44;
-pub const EYE_FILL: Range<u64> = 1 << 44..(1 << 44) + 1;
+const EYE_FILL: Range<u64> = 1 << 44..(1 << 44) + 1;
 pub const FILM: Range<u64> = 1 << 45..1 << 46;
 
 fn within(range: Range<u64>, n: u64) -> u64 {

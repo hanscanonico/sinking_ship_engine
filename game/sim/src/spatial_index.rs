@@ -71,15 +71,15 @@ impl Clone for SpatialIndex {
 
 impl SpatialIndex {
     /// Sight lines, seldom asked twice, would pile up: past this many all are forgotten.
-    pub const KEPT_BLOCKS: i32 = 1024;
+    const KEPT_BLOCKS: i32 = 1024;
 
     /// A caller's own sums of heights may round a hair past a query's ends.
-    pub const ROUNDING: f64 = 0.000001;
+    const ROUNDING: f64 = 0.000001;
 
-    pub const STRETCH_CELLS: f64 = 2.0;
+    const STRETCH_CELLS: f64 = 2.0;
 
     /// Well past what rounding moves a point of the line by.
-    pub const STRETCH_SLACK: f64 = 0.001;
+    const STRETCH_SLACK: f64 = 0.001;
 
     /// A query reaching more than `scan_over` cells gets every item.
     pub fn new(bounds: Rect2, side: f64, heights: Vec2, band: f64, scan_over: f64) -> Self {

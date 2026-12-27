@@ -6,7 +6,7 @@ use sim::snapshot_field::{field, Snapshot};
 use sim::ticks::Ticks;
 
 /// Copies show stronger, up to five (ADR 0112).
-pub const COPY_DEEPER: f32 = 0.5;
+const COPY_DEEPER: f32 = 0.5;
 pub const MOST_DEEPER: f32 = 3.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

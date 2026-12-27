@@ -63,12 +63,12 @@ impl Outcome {
 pub struct OutcomeClassifier;
 
 impl OutcomeClassifier {
-    pub const OUTCOME_COUNT: i32 = 15;
+    const OUTCOME_COUNT: i32 = 15;
 
     /// The census's own marks (est.).
     pub const HEAVY_LIST_DEG: f64 = 15.0;
 
-    pub const HEAVY_LIST_SECONDS: f64 = 300.0;
+    const HEAVY_LIST_SECONDS: f64 = 300.0;
 
     pub const FAST_SECONDS: f64 = 1200.0;
 

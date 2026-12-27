@@ -8,7 +8,7 @@ use sim::ship_layout::ShipLayout;
 use sim::sinking::flood_cell::CellKind;
 use sim::sinking::ship_structure::ShipStructure;
 
-pub const BOXES: usize = 12;
+const BOXES: usize = 12;
 
 /// Heights tried up each stretch of her for how wide she is.
 const HEIGHTS: usize = 8;

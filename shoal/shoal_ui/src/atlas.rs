@@ -1,6 +1,6 @@
 //! A shelf-packed atlas: a full page doubles to `max_size`, then the LRU shelf is reused.
 
-pub const PADDING: u32 = 1; // so linear filtering never reads a neighbour
+const PADDING: u32 = 1; // so linear filtering never reads a neighbour
 
 /// Atlas pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,7 +41,6 @@ pub struct Atlas<K> {
     frame: u64,
     dirty: Option<(u32, u32)>,
     remade: bool,
-    evictions: u64,
 }
 
 impl<K: Clone> Atlas<K> {
@@ -56,7 +55,6 @@ impl<K: Clone> Atlas<K> {
             frame: 1,
             dirty: None,
             remade: true,
-            evictions: 0,
         }
     }
 
@@ -66,11 +64,6 @@ impl<K: Clone> Atlas<K> {
 
     pub fn pixels(&self) -> &[u8] {
         &self.pixels
-    }
-
-    /// Shelves emptied to make room so far.
-    pub fn evictions(&self) -> u64 {
-        self.evictions
     }
 
     pub fn next_frame(&mut self) {
@@ -135,7 +128,6 @@ impl<K: Clone> Atlas<K> {
             let evicted = std::mem::take(&mut s.keys);
             s.cursor = 0;
             s.last_used = self.frame;
-            self.evictions += 1;
             let slot = self.place(victim, key, pw, ph);
             return Some((slot, evicted));
         }
@@ -271,7 +263,6 @@ mod tests {
         let (slot, evicted) = atlas.alloc(99, 15, 7).unwrap();
         assert_eq!(slot.shelf, 2);
         assert_eq!(evicted, vec![8, 9, 10, 11]);
-        assert_eq!(atlas.evictions(), 1);
         // Now nothing may be evicted this frame.
         for s in &first {
             atlas.touch(s.shelf);

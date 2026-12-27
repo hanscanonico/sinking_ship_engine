@@ -85,7 +85,7 @@ impl Default for ShipLayout {
 
 impl ShipLayout {
     /// A ladder whose outward normal is this near square to her centreline faces her side.
-    pub const SIDE_FACING: f64 = 0.999;
+    const SIDE_FACING: f64 = 0.999;
 
     /// The kind of prop a loose blocker becomes: data/props/furniture.json.
     pub const FURNITURE: &str = "furniture";

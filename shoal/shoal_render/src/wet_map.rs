@@ -54,7 +54,7 @@ pub const WATER_RINGS: usize = 24;
 /// Past the map itself in its uniform: written on its own.
 const RINGS_AT: u64 = std::mem::size_of::<WetMapU>() as u64;
 const RINGS_SIZE: u64 = (WATER_RINGS * 32) as u64;
-pub const WATER_BODIES: usize = 8;
+const WATER_BODIES: usize = 8;
 const BODIES_AT: u64 = RINGS_AT + RINGS_SIZE;
 const BODIES_SIZE: u64 = (WATER_BODIES * 16) as u64;
 

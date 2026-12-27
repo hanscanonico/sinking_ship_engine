@@ -570,7 +570,7 @@ impl Surfaces {
             .then(|| &self.ramps[(surface - self.first_ramp) as usize])
     }
 
-    pub fn is_blocker_top(&self, surface: i32) -> bool {
+    fn is_blocker_top(&self, surface: i32) -> bool {
         surface >= self.first_top && surface < self.first_lid
     }
 
@@ -1893,12 +1893,12 @@ impl Surfaces {
     }
 
     /// A funnel or a mast: nothing a swimmer climbs onto.
-    pub fn is_round_top(&self, surface: i32) -> bool {
+    fn is_round_top(&self, surface: i32) -> bool {
         self.is_blocker_top(surface) && self.blocker_ref(surface).shape != BlockerShape::Box
     }
 
     /// A fallen funnel's where it broke off (`FallenFunnels::top_of`); a lift's car's, its floor.
-    pub fn blocker_top(&self, blocker: usize) -> f64 {
+    fn blocker_top(&self, blocker: usize) -> f64 {
         self.tops[self.first_top as usize + blocker]
     }
 

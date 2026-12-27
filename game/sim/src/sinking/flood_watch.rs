@@ -117,7 +117,7 @@ impl FloodWatch {
     pub const SLIGHT: f64 = 1e-9;
 
     /// Breaches of each law kept word for word.
-    pub const KEPT_COUNT: i32 = 8;
+    const KEPT_COUNT: i32 = 8;
 
     pub const NAMES: &'static [&str] = &[
         "conserved",

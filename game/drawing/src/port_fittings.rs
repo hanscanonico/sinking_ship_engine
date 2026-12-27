@@ -25,7 +25,7 @@ pub const INNER: &str = "porthole_inner";
 pub const WINDOW: &str = "window_frame";
 /// A liner's houses' own, in teak: from outside, and from the room behind it.
 pub const CASEMENT: &str = "house_window";
-pub const SASH: &str = "house_sash";
+const SASH: &str = "house_sash";
 /// A public room's from outside, arched, or square over a transom (tools/models/boatdeck.py).
 pub const ARCH: &str = "house_arch";
 pub const TALL: &str = "house_tall";

@@ -20,7 +20,7 @@ use shoal_render::{
 use std::collections::BTreeMap;
 
 /// The iceberg close to, in the match's own one's place.
-pub const BERG: &str = "hero_berg";
+const BERG: &str = "hero_berg";
 const LUMPS: [&str; 4] = ["ice_shard_a", "ice_shard_b", "ice_shard_c", "ice_shard_d"];
 /// Times as fine as the iceberg's own is the picture on what breaks off it.
 const FINER: f32 = 3.2;

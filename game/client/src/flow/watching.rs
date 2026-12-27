@@ -33,7 +33,7 @@ pub(super) struct Watching {
 }
 
 /// Times its own pace; the plate's button steps through them (ADR 0101).
-pub const REPLAY_PACES: [f64; 3] = [1.0, 2.0, 4.0];
+const REPLAY_PACES: [f64; 3] = [1.0, 2.0, 4.0];
 
 impl Flow {
     pub fn replays(&self) -> &ReplaysMenu {

@@ -23,7 +23,7 @@ pub const RUN: f64 = 2.8125;
 pub const DEEP: f64 = 1.8125;
 /// How far on from the first step its foot's newels stand, and how far off her centreline.
 pub const FOOT: f64 = 0.6875;
-pub const FAN: f64 = 2.75;
+const FAN: f64 = 2.75;
 /// About a step's rise, and the radius a fan's fronts and a narrow flight's are bowed to.
 const RISER: f64 = 0.175;
 const BOWED: [f64; 2] = [8.0, 40.0];

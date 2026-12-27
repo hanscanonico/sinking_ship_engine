@@ -7,34 +7,34 @@ pub const SEA_NEAR_HZ: f64 = 16000.0;
 pub const SEA_FAR_HZ: f64 = 1500.0;
 
 /// The wind low over the water, and at its loudest `WIND_HIGH_M` above it.
-pub const WIND_LOW_DB: f64 = -24.0;
+const WIND_LOW_DB: f64 = -24.0;
 pub const WIND_HIGH_DB: f64 = -11.0;
-pub const WIND_HIGH_M: f64 = 12.0;
+const WIND_HIGH_M: f64 = 12.0;
 
 /// The sea rushing in at its loudest once she settles this fast, m/s…
 pub const RUSH_FULL_RATE: f64 = 0.15;
 /// …at this level…
 pub const RUSH_FULL_DB: f64 = -5.0;
 /// …fading to this share of it `SEA_FAR_M` above the water.
-pub const RUSH_FAR_SHARE: f64 = 0.35;
+const RUSH_FAR_SHARE: f64 = 0.35;
 
 /// The water rushing into the listener's own cell at its loudest once it rises this fast, m/s…
-pub const CELL_RUSH_FULL_RATE: f64 = 0.25;
+const CELL_RUSH_FULL_RATE: f64 = 0.25;
 /// …and this much quieter heard from under it.
-pub const CELL_RUSH_UNDER_DB: f64 = -6.0;
+const CELL_RUSH_UNDER_DB: f64 = -6.0;
 
 /// None below `LAP_FROM_M`, full to `LAP_DEEP_FROM_M`, `LAP_DEEP_SHARE` of it by `LAP_DEEP_M`.
 pub const LAP_DB: f64 = -12.0;
-pub const LAP_FROM_M: f64 = 0.02;
-pub const LAP_FULL_M: f64 = 0.3;
-pub const LAP_DEEP_FROM_M: f64 = 1.2;
-pub const LAP_DEEP_M: f64 = 3.0;
-pub const LAP_DEEP_SHARE: f64 = 0.25;
+const LAP_FROM_M: f64 = 0.02;
+const LAP_FULL_M: f64 = 0.3;
+const LAP_DEEP_FROM_M: f64 = 1.2;
+const LAP_DEEP_M: f64 = 3.0;
+const LAP_DEEP_SHARE: f64 = 0.25;
 
 /// Her insides at rest, deep in her.
-pub const HULL_DB: f64 = -20.0;
+const HULL_DB: f64 = -20.0;
 /// The water round the ears themselves.
-pub const UNDER_DB: f64 = -12.0;
+const UNDER_DB: f64 = -12.0;
 
 /// Quieter than this is off.
 pub const SILENT_DB: f64 = -60.0;

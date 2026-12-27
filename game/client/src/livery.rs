@@ -10,7 +10,7 @@ const ROWS_AT: usize = 16;
 /// Two ports to a vec4.
 const PLACES_AT: usize = ROWS_AT + ROWS;
 const DARK_AT: usize = PLACES_AT + PLACES / 2;
-pub const VEC4S: usize = DARK_AT + 1;
+const VEC4S: usize = DARK_AT + 1;
 
 /// A row's side, 3 more if drawn far only, packed so many times over its count (livery.wgsl).
 const ROW_SIDE: f32 = 4096.0;
@@ -30,7 +30,7 @@ pub fn extension() -> MaterialExtension {
 }
 
 /// A character's code is one more than its place here (0 is a space).
-pub const ALPHABET: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+const ALPHABET: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 #[cfg(test)]
 const GLYPHS: [&str; 36] = [
     "01110 10001 10001 11111 10001 10001 10001",

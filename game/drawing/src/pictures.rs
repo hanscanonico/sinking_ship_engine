@@ -6,7 +6,7 @@ use glam::Vec3;
 use std::borrow::Cow;
 
 /// `saloon.glb`'s, each `picture`'s box (tools/models/saloon.py).
-pub const SEASCAPES: [&str; 8] = [
+const SEASCAPES: [&str; 8] = [
     "picture_0",
     "picture_1",
     "picture_2",

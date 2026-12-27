@@ -90,7 +90,7 @@ impl Intent {
 
 /// `heedless` ignores open drops, never the water.
 #[derive(Clone, Debug)]
-pub struct Steer {
+struct Steer {
     pub move_: Vec2,
     pub watch: Vec2,
     pub buttons: i32,

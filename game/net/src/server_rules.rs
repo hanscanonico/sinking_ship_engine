@@ -108,7 +108,7 @@ impl ServerRules {
     pub const RULES_PATH: &'static str = "net/server.json";
 
     /// The extra ones are told SERVER_FULL before they close (ours, ADR 0118).
-    pub const SOCKETS_PER_CONNECTION: usize = 2;
+    const SOCKETS_PER_CONNECTION: usize = 2;
 
     /// When the data has none (the reference's server bakes on the beat).
     pub const DEFAULT_MAX_BAKES: i32 = 2;

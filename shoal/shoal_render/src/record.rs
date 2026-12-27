@@ -103,7 +103,7 @@ impl PassTargets<'_> {
     }
 
     /// When so, the sprites are drawn there, after the see-through items, not in the lit pass.
-    pub fn draws_clear(&self, prep: &Prepared) -> bool {
+    fn draws_clear(&self, prep: &Prepared) -> bool {
         self.clear.is_some() && (self.always_clear || !prep.clear.is_empty() || prep.fringed)
     }
 

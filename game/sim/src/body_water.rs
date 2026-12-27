@@ -63,7 +63,7 @@ impl BodyWater {
     }
 
     /// Without it a swimmer at a stair head flickers in and out of the water. NaN for none.
-    pub fn hung_in(rules: &Arc<BrawlRules>, pose: &Arc<ShipPose>, feet: Vec3) -> f64 {
+    fn hung_in(rules: &Arc<BrawlRules>, pose: &Arc<ShipPose>, feet: Vec3) -> f64 {
         let over = Vec3::new(feet.x, feet.y + rules.step_height, feet.z);
         let cell = pose.cell_at(over);
         if cell == CellMap::NONE || cell == pose.cell_at(feet) {

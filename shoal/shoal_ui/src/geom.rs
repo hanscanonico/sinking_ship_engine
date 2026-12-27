@@ -53,13 +53,6 @@ impl Rect {
         p.x >= self.x && p.y >= self.y && p.x < self.right() && p.y < self.bottom()
     }
 
-    /// Zero size when they do not meet.
-    pub fn intersect(&self, o: &Rect) -> Rect {
-        let min = self.min().max(o.min());
-        let max = self.max().min(o.max()).max(min);
-        Rect::from_min_max(min, max)
-    }
-
     pub fn is_empty(&self) -> bool {
         self.w <= 0.0 || self.h <= 0.0
     }
@@ -189,11 +182,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn intersect_and_contain() {
+    fn a_corner_is_in_and_the_far_edge_out() {
         let a = Rect::new(0.0, 0.0, 10.0, 10.0);
-        let b = Rect::new(5.0, 5.0, 10.0, 10.0);
-        assert_eq!(a.intersect(&b), Rect::new(5.0, 5.0, 5.0, 5.0));
-        assert!(a.intersect(&Rect::new(20.0, 20.0, 1.0, 1.0)).is_empty());
         assert!(a.contains(Vec2::new(0.0, 0.0)));
         assert!(!a.contains(Vec2::new(10.0, 5.0)));
     }

@@ -58,7 +58,7 @@ pub(crate) const APEX_LEAST: f64 = 1.2;
 pub(crate) const APEX_MOST: f64 = 3.0;
 
 /// Bounces in place: speed kept across the deck could bounce it off the deck it was aimed at.
-pub const BOUNCE: f64 = 0.3;
+const BOUNCE: f64 = 0.3;
 pub(crate) const BOUNCES: i32 = 2;
 
 /// A piece comes down only where its deck reaches this far round it.

@@ -38,7 +38,7 @@ pub struct WalkDoors {
 impl WalkDoors {
     pub const NONE: i32 = -1;
 
-    pub const ON_A_RAMP: i32 = -2;
+    const ON_A_RAMP: i32 = -2;
 
     /// Metres along her length per stretch her stairs are sorted into (`by_stairs_of`).
     pub const STRETCH: f64 = 4.0;

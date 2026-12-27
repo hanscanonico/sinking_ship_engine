@@ -77,10 +77,6 @@ impl HerMotion {
         self.spin
     }
 
-    pub fn spin_rate(&self) -> Vec3 {
-        self.spin_rate
-    }
-
     pub fn shove(&self) -> Vec3 {
         self.shove
     }
@@ -162,9 +158,9 @@ mod tests {
             motion.tick(t, Quat::from_rotation_x(angle), Vec3::ZERO);
         }
         assert!(
-            (motion.spin_rate().x - 0.2).abs() < 1e-2,
+            (motion.spin_rate.x - 0.2).abs() < 1e-2,
             "{}",
-            motion.spin_rate()
+            motion.spin_rate
         );
         let turn = motion.turn_at(3.0 * TICK).expect("turned");
         let high = motion.felt(turn, Vec3::new(0.0, 15.0, 0.0));
@@ -184,7 +180,7 @@ mod tests {
             Vec3::new(0.0, 30.0, 0.0),
         );
         assert!(motion.shove().length() <= MOST_SHOVE + 1e-4);
-        assert!(motion.spin_rate().length() <= MOST_SPIN_RATE + 1e-4);
+        assert!(motion.spin_rate.length() <= MOST_SPIN_RATE + 1e-4);
     }
 
     #[test]

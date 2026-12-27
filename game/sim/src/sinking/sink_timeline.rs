@@ -382,9 +382,9 @@ impl SinkTimeline {
 
     pub const PER_METRE: f64 = 1e3;
 
-    pub const PER_UNIT: f64 = 1e6;
+    const PER_UNIT: f64 = 1e6;
 
-    pub const PER_DEGREE: f64 = 1e6;
+    const PER_DEGREE: f64 = 1e6;
 
     pub const PER_FLOW: f64 = 1e2;
 
@@ -394,9 +394,9 @@ impl SinkTimeline {
     pub const FORMAT: i32 = 7;
 
     /// Per leaf in a page: the sea up it, then its quaternion.
-    pub const QUATERNION: i32 = 4;
+    const QUATERNION: i32 = 4;
 
-    pub const POSE: i32 = 1 + Self::QUATERNION;
+    const POSE: i32 = 1 + Self::QUATERNION;
 
     pub fn bake(stepper: Shared<SinkStepper>, sea: &Arc<SeaPhysics>, cap: f64) -> SinkTimeline {
         let mut bake = SinkBake::new(stepper, Arc::clone(sea), cap, None);
@@ -496,7 +496,7 @@ impl SinkTimeline {
     }
 
     /// SHA-256 of the header, then of each page's SHA-256: a client checks each page as it comes.
-    pub fn digest_of(sections: &[Vec<u8>]) -> String {
+    fn digest_of(sections: &[Vec<u8>]) -> String {
         if sections.is_empty() {
             return String::new();
         }
@@ -507,20 +507,6 @@ impl SinkTimeline {
         }
 
         hex(&sha256(&hashed))
-    }
-
-    /// share rounded to its SUNK_STEPS-th; -1 for never.
-    pub fn sunk_at(&self, share: f64) -> f64 {
-        let step = SimMath::clamp_i32(
-            SimMath::round_to_int(share * Self::SUNK_STEPS as f64) - 1,
-            0,
-            Self::SUNK_STEPS - 1,
-        );
-        if (step as usize) < self.sunk.len() {
-            self.sunk[step as usize]
-        } else {
-            -1.0
-        }
     }
 
     pub fn count(&self) -> i32 {
@@ -1183,8 +1169,6 @@ mod tests {
         assert_eq!(made.frame_at(100.0), 3);
         assert_eq!(made.lit(2, 1), 3);
         assert_eq!(made.flow(1, 2, 0), 22.0 / SinkTimeline::PER_FLOW);
-        assert_eq!(made.sunk_at(0.5), 5.0);
-        assert_eq!(made.sunk_at(0.0), 0.25);
     }
 
     #[test]

@@ -202,13 +202,13 @@ fn needed(data_root: Option<&str>) -> &str {
 
 impl SinkSchedule {
     /// Phase marks (est.); listing against trimmed, whichever lean is more of its own mark.
-    pub const CAPSIZING_DEG: f64 = 30.0;
+    const CAPSIZING_DEG: f64 = 30.0;
 
-    pub const LISTING_DEG: f64 = 5.0;
+    const LISTING_DEG: f64 = 5.0;
 
     pub const TRIMMED_DEG: f64 = 2.0;
 
-    pub const KEPT_POSES: i32 = 8;
+    const KEPT_POSES: i32 = 8;
 
     /// A lurch is told of, to players and bots, this long before: her warning can run minutes.
     pub const LURCH_SOON_S: f64 = 5.0;

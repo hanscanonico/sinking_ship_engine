@@ -80,7 +80,7 @@ pub struct TallyLine {
     pub rank: i32,
 }
 
-pub const TALLY_HEADINGS: [&str; 3] = ["Rank", "Seat", "Points"];
+const TALLY_HEADINGS: [&str; 3] = ["Rank", "Seat", "Points"];
 
 /// Kept across rematches of the same seat count, begun again by any other match.
 #[derive(Clone, Debug)]

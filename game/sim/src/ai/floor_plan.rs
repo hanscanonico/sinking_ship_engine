@@ -30,7 +30,7 @@ impl FloorPlan {
     pub const SLACK: f64 = 0.000001;
 
     /// A square's side must be a whole number of these parts of a metre (Lattice).
-    pub const FINEST: f64 = 1024.0;
+    const FINEST: f64 = 1024.0;
 
     /// Metres: under twice this, a whole number of FINEST's parts is a 32-bit float to the bit.
     pub const REACH: f64 = 4096.0;

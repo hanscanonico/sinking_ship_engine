@@ -70,7 +70,7 @@ pub(crate) const LAMP_LOWEST: f64 = 1.95;
 pub(crate) const LAMP_PITCH: f64 = 5.0;
 pub(crate) const LAMP_FACE: f64 = 2.0;
 /// From a lamp to the middle of a window as high as it, and how one is moved for that.
-pub const LAMP_ASIDE: f64 = port_fittings::HALL_REACH.half + 0.09;
+const LAMP_ASIDE: f64 = port_fittings::HALL_REACH.half + 0.09;
 const LAMP_STEP: f64 = 0.05;
 const LAMP_STEPS: usize = 16;
 

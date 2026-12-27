@@ -56,10 +56,10 @@ use crate::ui_art::UiArt;
 use crate::ui_look::{color, pack, UiLook, BOOT, GOLD, HUD_INK, HUD_PLATE, KEY_INK, LIT, PAPER};
 
 /// `.hud`'s padding.
-pub const PAD: Vec2 = Vec2::new(32.0, 24.0);
-pub const DIAL: f32 = 84.0;
+const PAD: Vec2 = Vec2::new(32.0, 24.0);
+const DIAL: f32 = 84.0;
 /// `.feed`.
-pub const FEED_WIDTH: f32 = 420.0;
+const FEED_WIDTH: f32 = 420.0;
 
 /// The widest the HUD's corners stand apart, to the screen's height: 21:9 (ADR 0222).
 const WIDEST: f32 = 21.0 / 9.0;

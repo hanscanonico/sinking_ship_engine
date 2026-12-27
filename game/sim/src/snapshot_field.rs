@@ -75,19 +75,19 @@ pub struct SnapshotField;
 
 impl SnapshotField {
     /// 1 mm.
-    pub const LENGTH_QUANTUM: f64 = 0.001;
+    const LENGTH_QUANTUM: f64 = 0.001;
 
     /// 1 cm/s.
-    pub const SPEED_QUANTUM: f64 = 0.01;
+    const SPEED_QUANTUM: f64 = 0.01;
 
     /// 0.01°, in radians.
-    pub const ANGLE_QUANTUM: f64 = SimMath::TAU / 36000.0;
+    const ANGLE_QUANTUM: f64 = SimMath::TAU / 36000.0;
 
     /// 0.01°.
-    pub const DEGREES_QUANTUM: f64 = 0.01;
+    const DEGREES_QUANTUM: f64 = 0.01;
 
     /// Stamina, cold and breath seconds and a railing's hits left.
-    pub const AMOUNT_QUANTUM: f64 = 0.001;
+    const AMOUNT_QUANTUM: f64 = 0.001;
 
     /// The finest a field of a kind is told apart in the digest; 0 for exact.
     pub fn quantum(kind: Kind) -> f64 {

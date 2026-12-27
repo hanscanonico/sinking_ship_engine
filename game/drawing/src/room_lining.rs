@@ -91,7 +91,7 @@ pub const FIRST: Lining = plain(
 );
 
 /// Its passages' and corridors'.
-pub const FIRST_PASSAGE: Lining = plain(
+const FIRST_PASSAGE: Lining = plain(
     ShipPaint::WhitePanels,
     ShipPaint::Carpet,
     ShipPaint::Plaster,

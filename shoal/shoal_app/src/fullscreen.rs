@@ -15,7 +15,7 @@ pub fn exclusive(window: &Window) -> Fullscreen {
 }
 
 /// At the desktop's size, so nothing is stretched (else its largest), then fastest, deepest.
-pub fn exclusive_mode(monitor: &MonitorHandle) -> Option<VideoModeHandle> {
+fn exclusive_mode(monitor: &MonitorHandle) -> Option<VideoModeHandle> {
     let size = monitor.size();
     let modes: Vec<VideoModeHandle> = monitor.video_modes().collect();
     let rank = |mode: &VideoModeHandle| {
