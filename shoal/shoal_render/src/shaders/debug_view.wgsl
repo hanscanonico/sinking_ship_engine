@@ -1,6 +1,7 @@
 // The buffers a frame is drawn from, each shown in the frame's place (debug_view.rs, ADR 0136).
 
 #import fullscreen
+#import oct
 
 @group(0) @binding(0) var hdr: texture_2d<f32>;
 @group(0) @binding(1) var hiz: texture_2d<f32>;
@@ -80,15 +81,6 @@ fn luma(c: vec3<f32>) -> f32 {
 fn plain(c: vec3<f32>) -> vec3<f32> {
     let k = max(c * PLAIN_GAIN, vec3<f32>(0.0));
     return k / (1.0 + k);
-}
-
-fn oct_decode(e: vec2<f32>) -> vec3<f32> {
-    let f = e * 2.0 - 1.0;
-    var n = vec3<f32>(f, 1.0 - abs(f.x) - abs(f.y));
-    let t = max(-n.z, 0.0);
-    n.x += select(t, -t, n.x >= 0.0);
-    n.y += select(t, -t, n.y >= 0.0);
-    return normalize(n);
 }
 
 fn hue(h: f32) -> vec3<f32> {

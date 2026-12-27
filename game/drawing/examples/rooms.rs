@@ -1,5 +1,7 @@
 //! Her rooms checked for sense (ADR 0148): `-- [SHIP...] [--rule a,b] [--room TEXT|#N] [--show]`.
 
+mod her_data;
+
 use drawing::room_check::{self, Finding, Rule};
 use drawing::room_kind::RoomKind;
 use drawing::survey::Survey;
@@ -19,7 +21,7 @@ struct Asked {
     show: bool,
 }
 
-fn asked(root: &str) -> Asked {
+fn asked() -> Asked {
     let mut asked = Asked {
         ships: Vec::new(),
         rules: Rule::ALL.to_vec(),
@@ -57,30 +59,9 @@ fn asked(root: &str) -> Asked {
         }
     }
     if asked.ships.is_empty() {
-        let mut all: Vec<String> = std::fs::read_dir(format!("{root}/ships"))
-            .expect("data/ships")
-            .filter_map(|entry| {
-                let name = entry.ok()?.file_name().into_string().ok()?;
-                name.strip_suffix(".json").map(str::to_owned)
-            })
-            .collect();
-        all.sort();
-        asked.ships = all;
+        asked.ships = her_data::every_ship();
     }
     asked
-}
-
-fn load(root: &str, name: &str) -> Arc<ShipLayout> {
-    let relative = format!("ships/{name}.json");
-    let kinds = Arc::new(sim::prop_kinds::PropKinds::load(root).expect("prop kinds"));
-    let value = sim::data::data_files::DataFiles::new(root)
-        .file(&relative)
-        .unwrap_or_else(|e| panic!("{relative}: {e}"));
-    let mut layout =
-        sim::data::ship_loaders::ShipLoaders::read_ship_layout(&value, &relative, Some(&kinds))
-            .unwrap_or_else(|e| panic!("{e}"));
-    layout.resource_name = name.to_owned();
-    Arc::new(layout)
 }
 
 /// A room by words of its name, or `#N` by its index.
@@ -151,13 +132,13 @@ fn json_text(text: &str) -> String {
 }
 
 fn main() -> ExitCode {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data");
-    let asked = asked(root);
+    let root = her_data::ROOT;
+    let asked = asked();
     let rules = sim::brawl_rules::BrawlRules::load_default(root).expect("brawl rules");
     let grid = Arc::new(sim::IndexRules::load_default(root).expect("the grid"));
     if asked.show {
         for name in &asked.ships {
-            let layout = load(root, name);
+            let layout = Arc::new(her_data::layout(name));
             println!("{name}:");
             show(&layout, Survey::new(&layout).kinds(), &asked, &rules);
         }
@@ -171,7 +152,7 @@ fn main() -> ExitCode {
     let mut rooms_total = 0;
     let mut per_ship = Vec::new();
     for name in &asked.ships {
-        let layout = load(root, name);
+        let layout = Arc::new(her_data::layout(name));
         let kinds = Survey::new(&layout).kinds().to_vec();
         let found: Vec<Finding> = room_check::check(&layout, &rules, &grid)
             .into_iter()

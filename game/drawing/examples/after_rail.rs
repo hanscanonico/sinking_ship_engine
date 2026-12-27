@@ -1,24 +1,17 @@
 //! Where the open rails of a ship lie near a place on her; `-- SHIP X Z RADIUS`.
 
+mod her_data;
+
 use drawing::rail_paths::{self, RailPaths};
 use drawing::{balustrade, bulwark::Bulwarks};
-use std::sync::Arc;
 
 fn main() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data");
     let args: Vec<String> = std::env::args().skip(1).collect();
     let near: Vec<f64> = args[1..]
         .iter()
         .map(|a| a.parse().expect("metres"))
         .collect();
-    let kinds = Arc::new(sim::prop_kinds::PropKinds::load(root).expect("prop kinds"));
-    let relative = format!("ships/{}.json", args[0]);
-    let value = sim::data::data_files::DataFiles::new(root)
-        .file(&relative)
-        .unwrap_or_else(|e| panic!("{relative}: {e}"));
-    let read = sim::data::ship_loaders::ShipLoaders::read_ship_layout;
-    let mut layout = read(&value, &relative, Some(&kinds)).unwrap_or_else(|e| panic!("{e}"));
-    layout.resource_name = args[0].clone();
+    let layout = her_data::layout(&args[0]);
     let paths = RailPaths::of(&layout);
     let bulwarks = Bulwarks::of(&layout, &paths);
     let open = paths.eased(|span| {

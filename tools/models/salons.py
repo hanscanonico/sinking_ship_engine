@@ -89,6 +89,7 @@ from kit import (  # noqa: E402
     triangles,
     tube,
     turned,
+    woven,
 )
 
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -863,23 +864,7 @@ def salon_chair(at):
     return owner
 
 
-def woven(point, along, canes, wrap=False):
-    """A sheet of basketwork: point(a, b) gives its middle and its outward way over 0 to 1, its canes
-    one over another, each before a stake and behind the next, its two faces and its edges closed."""
-    sheets = []
-    for hand in (1.0, -1.0):
-        rows = []
-        for row in range(2 * canes + 1):
-            line = []
-            for column in range(along + (0 if wrap else 1)):
-                place, out = point(column / along, row / (2 * canes))
-                over = hand if (column // 2 + row // 2) % 2 else -hand
-                proud = 0.0075 + 0.0030 * over if row % 2 else 0.0030
-                line.append(Vector(place) + Vector(out) * hand * proud)
-            rows.append(line)
-        sheets.append(rows)
-    outer, inner = sheets
-    return loft([*outer, *reversed(inner), outer[0]], first=False, last=False, closed=wrap)
+CANE = (0.0075, 0.0030, 0.0030)
 
 
 def ringed_leg(points, girth):
@@ -938,8 +923,8 @@ def cane_seat(owner, plan, top, legs, along, pads):
     def strip(low, high):
         return lambda a, b: wall(a, low + (high - low) * b)
 
-    canes = [woven(strip(0.0, 0.36), along, 5), woven(strip(0.50, 1.0), along, 7)]
-    dark = [woven(strip(0.36, 0.50), along, 2)]
+    canes = [woven(strip(0.0, 0.36), along, 5, CANE), woven(strip(0.50, 1.0), along, 7, CANE)]
+    dark = [woven(strip(0.36, 0.50), along, 2, CANE)]
     # The front below its seat, woven too.
     x0, y0 = line[0].x, line[0].y
 
@@ -949,7 +934,7 @@ def cane_seat(owner, plan, top, legs, along, pads):
             (0.0, -1.0, 0.0)
         )
 
-    canes.append(woven(front, max(16, along // 3), 4))
+    canes.append(woven(front, max(16, along // 3), 4, CANE))
     rim = [wall(k / (2 * count), 1.0)[0] for k in range(2 * count + 1)]
     down = [Vector((end.x * 0.985, y0 - 0.006, 0.300)) for end in (rim[0], rim[-1])]
     canes.append(tube([down[0], *rim, down[1]], 0.0185, 8))
@@ -1115,7 +1100,7 @@ def round_table(at):
             0.0,
         )
 
-    canes, dark = [woven(skirt, 52, 4, wrap=True)], []
+    canes, dark = [woven(skirt, 52, 4, CANE, wrap=True)], []
     for r, z, girth in ((0.334, 0.666, 0.011), (0.304, 0.574, 0.0085), (0.206, 0.205, 0.0085)):
         dark.append(
             tube(

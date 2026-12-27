@@ -507,6 +507,27 @@ def loop(x0, x1, y0, y1, radius=0.0, steps=3):
     return rounded(x0, y0, x1, y1, radius, steps)
 
 
+def woven(point, along, canes, cane, wrap=False):
+    """A sheet of basketwork: point(a, b) gives its middle and its outward way over 0 to 1, its canes
+    one over another, each before a stake and behind the next, its two faces and its edges closed.
+    `cane`: half its thickness, what it bends round a stake, and half its thickness between canes."""
+    out_by, weave, thin = cane
+    sheets = []
+    for hand in (1.0, -1.0):
+        rows = []
+        for row in range(2 * canes + 1):
+            line = []
+            for column in range(along + (0 if wrap else 1)):
+                place, out = point(column / along, row / (2 * canes))
+                over = hand if (column // 2 + row // 2) % 2 else -hand
+                proud = out_by + weave * over if row % 2 else thin
+                line.append(Vector(place) + Vector(out) * hand * proud)
+            rows.append(line)
+        sheets.append(rows)
+    outer, inner = sheets
+    return loft([*outer, *reversed(inner), outer[0]], first=False, last=False, closed=wrap)
+
+
 def spline(points, steps=4):
     """A smooth line through points (Catmull-Rom), so many steps between each two."""
     points = [Vector(point) for point in points]

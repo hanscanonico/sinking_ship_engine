@@ -56,7 +56,7 @@ impl PropKinds {
 }
 
 /// Sorted as C#'s `StringComparer.Ordinal`; none where there is no such folder.
-pub(crate) fn json_names(directory: &Path) -> Vec<String> {
+pub fn json_names(directory: &Path) -> Vec<String> {
     let mut found = Vec::new();
     if let Ok(entries) = std::fs::read_dir(directory) {
         for entry in entries.flatten() {

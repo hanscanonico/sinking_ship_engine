@@ -31,6 +31,17 @@ const PANE_TURNED: f32 = 0.97;
 // Metres past a pane its picture is taken to show, for the glass's waves and an eye that moved on.
 const PANE_PAST: f32 = 8.0;
 
+// Slot `k`'s picture at a point: a 0 past its edge, black outside the glass it was drawn through.
+fn pictured(k: u32, at: vec3<f32>) -> vec4<f32> {
+    let c = mirrors.slot[k].view_proj * vec4<f32>(at, 1.0);
+    let uv = c.xy / c.w * vec2<f32>(0.5, -0.5) + 0.5;
+    if (c.w <= 0.0 || any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
+        return vec4<f32>(0.0);
+    }
+    let shown = textureSampleLevel(mirror_tex, probe_sampler, uv * mirrors.slot[k].on.yz, k, 0.0);
+    return vec4<f32>(shown.rgb, 1.0);
+}
+
 // What lies past a window's pane along `d` (rgb absolute, a 1), where a picture of it is drawn.
 fn open_air_seen(world: vec3<f32>, n: vec3<f32>, d: vec3<f32>) -> vec4<f32> {
     for (var k = 0u; k < 4u; k = k + 1u) {
@@ -41,15 +52,9 @@ fn open_air_seen(world: vec3<f32>, n: vec3<f32>, d: vec3<f32>) -> vec4<f32> {
         if (abs(dot(plane.xyz, world) + plane.w) > PANE_ON || dot(n, plane.xyz) < PANE_TURNED) {
             continue;
         }
-        let c = mirrors.slot[k].view_proj * vec4<f32>(world + d * PANE_PAST, 1.0);
-        let uv = c.xy / c.w * vec2<f32>(0.5, -0.5) + 0.5;
-        if (c.w <= 0.0 || any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
-            continue;
-        }
-        let shown = textureSampleLevel(mirror_tex, probe_sampler, uv * mirrors.slot[k].on.yz, k, 0.0).rgb;
-        // Black: outside the panes its picture was drawn through.
-        if (any(shown > vec3<f32>(0.0))) {
-            return vec4<f32>(shown, 1.0);
+        let shown = pictured(k, world + d * PANE_PAST);
+        if (shown.a > 0.0 && any(shown.rgb > vec3<f32>(0.0))) {
+            return shown;
         }
     }
     return vec4<f32>(0.0);
@@ -69,14 +74,11 @@ fn mirror_seen(world: vec3<f32>, n: vec3<f32>, r: vec3<f32>, rough: f32) -> vec4
         if (abs(off) > MIRROR_ON || dot(n, plane.xyz) < MIRROR_TURNED) {
             continue;
         }
-        let c = mirrors.slot[k].view_proj * vec4<f32>(world, 1.0);
-        let uv = c.xy / c.w * vec2<f32>(0.5, -0.5) + 0.5;
+        let shown = pictured(k, world);
         // Glass its picture was not cut to keeps the screen's echo.
-        if (c.w <= 0.0 || any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
-            continue;
+        if (shown.a > 0.0) {
+            return shown;
         }
-        let at = uv * mirrors.slot[k].on.yz;
-        return vec4<f32>(textureSampleLevel(mirror_tex, probe_sampler, at, k, 0.0).rgb, 1.0);
     }
     // A glass seen in a mirror, with no picture of its own: the room as that mirror last showed it.
     let k = u32(max(mirrors.now.x, 1.0)) - 1u;
@@ -84,15 +86,9 @@ fn mirror_seen(world: vec3<f32>, n: vec3<f32>, r: vec3<f32>, rough: f32) -> vec4
         return vec4<f32>(0.0);
     }
     for (var t = 0u; t < 2u; t = t + 1u) {
-        let c = mirrors.slot[k].view_proj * vec4<f32>(world + r * (MIRROR_TAP / f32(t + 1u)), 1.0);
-        let uv = c.xy / c.w * vec2<f32>(0.5, -0.5) + 0.5;
-        if (c.w <= 0.0 || any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
-            continue;
-        }
-        let shown = textureSampleLevel(mirror_tex, probe_sampler, uv * mirrors.slot[k].on.yz, k, 0.0).rgb;
-        // Black: outside the glass its picture was drawn through.
-        if (any(shown > vec3<f32>(0.0))) {
-            return vec4<f32>(shown, 1.0);
+        let shown = pictured(k, world + r * (MIRROR_TAP / f32(t + 1u)));
+        if (shown.a > 0.0 && any(shown.rgb > vec3<f32>(0.0))) {
+            return shown;
         }
     }
     return vec4<f32>(0.0);

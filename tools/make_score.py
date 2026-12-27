@@ -56,6 +56,14 @@ HYMN = "F#4 2 E4 1 D4 1 | D4 1.5 B3 .5 B3 2 | A3 2 D4 1 F#4 1 | E4 4"
 HYMN_HOME = "F#4 2 E4 1 D4 1 | D4 1.5 B3 .5 B3 2 | A3 2 C#4 1 E4 1 | D4 4"
 
 
+def phrase(notes, first, last):
+    return [(b, n, d) for b, n, d in notes if first * 4 <= b < last * 4]
+
+
+def raised(notes, by):
+    return [(b, n + by, d) for b, n, d in notes]
+
+
 def tune(written, up=0):
     """(beat, note, beats) of each note; a bar that is not four beats is a slip of the pen."""
     out, at = [], 0.0
@@ -291,25 +299,44 @@ def voyage(o, seed=11):
     pad(mix, "seconds", o.violins, HARMONY, midi("D4"), midi("A3"), midi("F4"), soft, level=-3)
     roots(mix, "basses", o.basses, HARMONY, midi("E1"), lambda bar: 0.28, level=-2)
     theme = tune(THEME)
-    part = lambda first, last: [(b, n, d) for b, n, d in theme if first * 4 <= b < last * 4]  # noqa: E731
-    up = lambda notes, by: [(b, n + by, d) for b, n, d in notes]  # noqa: E731
     sing(
         mix,
         "solo",
         o.violin,
-        up(part(0, 8), 12),
+        raised(phrase(theme, 0, 8), 12),
         [(0, 0.42), (20, 0.62), (32, 0.40)],
         desks=1,
         level=-1,
     )
-    sing(mix, "clarinet", o.clarinet, part(8, 16), [(32, 0.45), (48, 0.66), (64, 0.4)], desks=1)
-    sing(mix, "flute", o.flute, up(part(16, 24), 12), [(64, 0.5), (84, 0.72), (96, 0.5)], desks=1)
-    sing(mix, "violins", o.violins, part(16, 24), [(64, 0.36), (84, 0.55), (96, 0.36)], level=-3)
+    sing(
+        mix,
+        "clarinet",
+        o.clarinet,
+        phrase(theme, 8, 16),
+        [(32, 0.45), (48, 0.66), (64, 0.4)],
+        desks=1,
+    )
+    sing(
+        mix,
+        "flute",
+        o.flute,
+        raised(phrase(theme, 16, 24), 12),
+        [(64, 0.5), (84, 0.72), (96, 0.5)],
+        desks=1,
+    )
+    sing(
+        mix,
+        "violins",
+        o.violins,
+        phrase(theme, 16, 24),
+        [(64, 0.36), (84, 0.55), (96, 0.36)],
+        level=-3,
+    )
     sing(
         mix,
         "solo",
         o.violin,
-        up(part(24, 32), 12),
+        raised(phrase(theme, 24, 32), 12),
         [(96, 0.5), (116, 0.7), (128, 0.4)],
         desks=1,
         level=-1,
@@ -318,7 +345,7 @@ def voyage(o, seed=11):
         mix,
         "clarinet",
         o.clarinet,
-        up(part(24, 32), -12),
+        raised(phrase(theme, 24, 32), -12),
         [(96, 0.4), (116, 0.55), (128, 0.35)],
         desks=1,
         level=-3,
@@ -549,16 +576,14 @@ def last(o, seed=15):
     """The last ones aboard: her theme entire, horns and trombones, then trumpets over the violins."""
     mix = Mix(BARS * BAR, TEMPO, loop=True, seed=seed)
     theme = tune(THEME)
-    part = lambda first, last: [(b, n, d) for b, n, d in theme if first * 4 <= b < last * 4]  # noqa: E731
-    up = lambda notes, by: [(b, n + by, d) for b, n, d in notes]  # noqa: E731
     first = [(0, 0.80), (24, 0.95), (32, 0.82), (56, 1.0), (64, 0.88)]
-    sing(mix, "horns", o.horns, part(0, 16), first, desks=3, level=2)
-    sing(mix, "trombones", o.trombones, up(part(0, 16), -12), first, level=0)
+    sing(mix, "horns", o.horns, phrase(theme, 0, 16), first, desks=3, level=2)
+    sing(mix, "trombones", o.trombones, raised(phrase(theme, 0, 16), -12), first, level=0)
     second = [(64, 0.86), (88, 1.0), (96, 0.88), (120, 1.0), (128, 0.95)]
-    sing(mix, "trumpets", o.trumpets, part(16, 32), second, level=0)
-    sing(mix, "horns", o.horns, up(part(16, 32), -12), second, desks=3, level=2)
-    sing(mix, "violins", o.violins, up(part(16, 32), 12), second, level=2)
-    sing(mix, "seconds", o.violins, part(16, 32), second, level=1)
+    sing(mix, "trumpets", o.trumpets, phrase(theme, 16, 32), second, level=0)
+    sing(mix, "horns", o.horns, raised(phrase(theme, 16, 32), -12), second, desks=3, level=2)
+    sing(mix, "violins", o.violins, raised(phrase(theme, 16, 32), 12), second, level=2)
+    sing(mix, "seconds", o.violins, phrase(theme, 16, 32), second, level=1)
     high = arch(0.55, 0.85)
     pad(
         mix,
@@ -652,13 +677,11 @@ def menu(o, seed=21):
     pad(mix, "seconds", o.violins, chords, midi("D4"), midi("A3"), midi("F4"), swell, level=-2)
     roots(mix, "basses", o.basses, chords, midi("E1"), swell)
     theme = tune(THEME)
-    part = lambda first, last: [(b, n, d) for b, n, d in theme if first * 4 <= b < last * 4]  # noqa: E731
-    up = lambda notes, by: [(b, n + by, d) for b, n, d in notes]  # noqa: E731
     sing(
         mix,
         "solo",
         o.violin,
-        up(part(0, 8), 12),
+        raised(phrase(theme, 0, 8), 12),
         [(0, 0.46), (22, 0.66), (32, 0.44)],
         start,
         desks=1,
@@ -667,7 +690,7 @@ def menu(o, seed=21):
         mix,
         "clarinet",
         o.clarinet,
-        part(8, 16),
+        phrase(theme, 8, 16),
         [(32, 0.45), (52, 0.62), (64, 0.5)],
         start,
         desks=1,
@@ -676,17 +699,17 @@ def menu(o, seed=21):
         mix,
         "horns",
         o.horns,
-        up(part(8, 16), -12),
+        raised(phrase(theme, 8, 16), -12),
         [(32, 0.30), (52, 0.55), (64, 0.62)],
         start,
         desks=2,
     )
     arc = [(64, 0.74), (88, 0.96), (96, 0.84), (120, 1.0), (128, 0.6)]
-    sing(mix, "violins", o.violins, up(part(16, 32), 12), arc, start, level=2)
-    sing(mix, "seconds", o.violins, part(16, 32), arc, start)
-    sing(mix, "horns", o.horns, up(part(16, 32), -12), arc, start, desks=3, level=1)
-    sing(mix, "trumpets", o.trumpets, part(24, 32), arc, start, level=-3)
-    sing(mix, "flute", o.flute, up(part(16, 24), 12), arc, start, desks=1, level=-2)
+    sing(mix, "violins", o.violins, raised(phrase(theme, 16, 32), 12), arc, start, level=2)
+    sing(mix, "seconds", o.violins, phrase(theme, 16, 32), arc, start)
+    sing(mix, "horns", o.horns, raised(phrase(theme, 16, 32), -12), arc, start, desks=3, level=1)
+    sing(mix, "trumpets", o.trumpets, phrase(theme, 24, 32), arc, start, level=-3)
+    sing(mix, "flute", o.flute, raised(phrase(theme, 16, 24), 12), arc, start, desks=1, level=-2)
     for bar in range(18, 34):
         chord, d = chords[bar], swell(bar)
         for n in tones(chord, midi("A2"), midi("A3"))[:3]:
