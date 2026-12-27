@@ -1,6 +1,6 @@
 //! Where each of her rooms bursts under pressure, laid into her data by the `bursts` example.
 
-use crate::furnishing::number;
+use crate::data_text::{number, List};
 use sim::rect2::Rect2;
 use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
@@ -351,9 +351,6 @@ fn rounded(value: f64) -> f64 {
 
 /// Her data's text with `bursts` in place of any it had, after her other openings.
 pub fn burst_text(text: &str, bursts: &[ShipOpening]) -> String {
-    const OPEN: &str = "\n    \"openings\": [\n";
-    const SPLIT: &str = "\n      },\n";
-    const CLOSE: &str = "\n      }";
     let mark = format!("\n        \"kind\": {},", OpeningKind::Burst as i32);
     let three = |v: Vec3| format!("[{}, {}, {}]", number(v.x), number(v.y), number(v.z));
     let made = bursts.iter().map(|one| {
@@ -376,18 +373,8 @@ pub fn burst_text(text: &str, bursts: &[ShipOpening]) -> String {
             one.opens_toward,
         )
     });
-    let start = text.find(OPEN).expect("her openings") + OPEN.len();
-    let end = start + text[start..].find("\n    ]").expect("her openings' end");
-    let all: Vec<String> = text[start..end]
-        .split(SPLIT)
-        .filter(|entry| !entry.contains(&mark))
-        .map(|entry| entry.trim_end_matches(CLOSE).to_owned())
-        .chain(made)
-        .collect();
-    format!(
-        "{}{}{CLOSE}{}",
-        &text[..start],
-        all.join(SPLIT),
-        &text[end..]
-    )
+    let mut openings = List::of(text, 4, "openings");
+    openings.entries.retain(|entry| !entry.contains(&mark));
+    openings.entries.extend(made);
+    openings.written()
 }

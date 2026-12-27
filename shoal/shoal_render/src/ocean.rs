@@ -1,6 +1,7 @@
 //! The open sea (ADR 0033): GPU FFT cascades (`ocean_sim`) displacing a camera-centred grid.
 
 use crate::bind;
+use crate::raster::{self, Raster};
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
@@ -412,40 +413,25 @@ impl OceanGpu {
         let bind_group = group(device, &layout, &parts, scene);
         let module = crate::shader(device, "ocean", "ocean");
         let pl = bind::pipeline_layout(device, "ocean", &[frame_layout, &layout]);
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("ocean"),
+        let pipeline = Raster {
+            label: "ocean",
             layout: Some(&pl),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: 8,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x2],
-                })],
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: crate::DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Greater),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(crate::HDR_FORMAT.into())],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+            module: &module,
+            vertex: "vs",
+            corners: &[Some(wgpu::VertexBufferLayout {
+                array_stride: 8,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![0 => Float32x2],
+            })],
+            cull: None,
+            depth: Some(raster::depth(
+                crate::DEPTH_FORMAT,
+                true,
+                wgpu::CompareFunction::Greater,
+            )),
+            fragment: Some(("fs", &[Some(crate::HDR_FORMAT.into())])),
+        }
+        .made(device);
         let (verts, idx) = polar_grid(GRID_RADIUS, 256);
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("ocean grid"),

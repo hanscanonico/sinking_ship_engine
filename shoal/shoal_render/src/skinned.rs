@@ -1,6 +1,7 @@
 //! Skinned meshes: vertices with four joint weights, drawn with a per-instance joint palette.
 
 use crate::bind;
+use crate::raster::{self, Raster};
 use std::collections::BTreeMap;
 
 use glam::{Mat4, Vec3, Vec4};
@@ -161,72 +162,45 @@ impl SkinGpu {
             &[frame_layout, material_layout, &palette_layout],
         );
         let depth = Sided::new(|cull_mode| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("pbr skinned depth"),
+            Raster {
+                label: "pbr skinned depth",
                 layout: Some(&pl),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("vs_skinned"),
-                    compilation_options: Default::default(),
-                    buffers: &[Some(SkinnedVertex::LAYOUT)],
-                },
-                primitive: wgpu::PrimitiveState {
-                    cull_mode,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: crate::DEPTH_FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::Greater),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: Default::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some("fs_depth"),
-                    compilation_options: Default::default(),
-                    targets: &[
+                module: &module,
+                vertex: "vs_skinned",
+                corners: &[Some(SkinnedVertex::LAYOUT)],
+                cull: cull_mode,
+                depth: Some(raster::depth(
+                    crate::DEPTH_FORMAT,
+                    true,
+                    wgpu::CompareFunction::Greater,
+                )),
+                fragment: Some((
+                    "fs_depth",
+                    &[
                         Some(crate::SEA_MASK_FORMAT.into()),
                         Some(crate::screen::NORMAL_FORMAT.into()),
                         Some(crate::taa::VELOCITY_FORMAT.into()),
                     ],
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
+                )),
+            }
+            .made(device)
         });
         let pbr = Sided::new(|cull_mode| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("pbr skinned"),
+            Raster {
+                label: "pbr skinned",
                 layout: Some(&pl),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("vs_skinned"),
-                    compilation_options: Default::default(),
-                    buffers: &[Some(SkinnedVertex::LAYOUT)],
-                },
-                primitive: wgpu::PrimitiveState {
-                    cull_mode,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: crate::DEPTH_FORMAT,
-                    depth_write_enabled: Some(false),
-                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: Default::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some("fs"),
-                    compilation_options: Default::default(),
-                    targets: &[Some(crate::HDR_FORMAT.into())],
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
+                module: &module,
+                vertex: "vs_skinned",
+                corners: &[Some(SkinnedVertex::LAYOUT)],
+                cull: cull_mode,
+                depth: Some(raster::depth(
+                    crate::DEPTH_FORMAT,
+                    false,
+                    wgpu::CompareFunction::GreaterEqual,
+                )),
+                fragment: Some(("fs", &[Some(crate::HDR_FORMAT.into())])),
+            }
+            .made(device)
         });
         let blended = |format, write_mask| {
             Some(wgpu::ColorTargetState {
@@ -235,73 +209,54 @@ impl SkinGpu {
                 write_mask,
             })
         };
-        let fringe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("hair's fringe"),
+        let fringe = Raster {
+            label: "hair's fringe",
             layout: Some(&pl),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_skinned"),
-                compilation_options: Default::default(),
-                buffers: &[Some(SkinnedVertex::LAYOUT)],
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: crate::DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                // Not where the prepass drew the same strand whole.
-                depth_compare: Some(wgpu::CompareFunction::Greater),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_fringe"),
-                compilation_options: Default::default(),
-                targets: &[
+            module: &module,
+            vertex: "vs_skinned",
+            corners: &[Some(SkinnedVertex::LAYOUT)],
+            cull: None,
+            // Not where the prepass drew the same strand whole.
+            depth: Some(raster::depth(
+                crate::DEPTH_FORMAT,
+                false,
+                wgpu::CompareFunction::Greater,
+            )),
+            fragment: Some((
+                "fs_fringe",
+                &[
                     blended(crate::HDR_FORMAT, wgpu::ColorWrites::ALL),
                     blended(crate::taa::REACTIVE_FORMAT, wgpu::ColorWrites::empty()),
                     blended(crate::taa::VELOCITY_FORMAT, wgpu::ColorWrites::ALL),
                 ],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+            )),
+        }
+        .made(device);
         let smod = crate::shader(device, "shadow skinned", "skin_shadow");
         let casting = |label, layout| {
             let spl = bind::pipeline_layout(device, label, &[layout, &palette_layout]);
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
+            Raster {
+                label,
                 layout: Some(&spl),
-                vertex: wgpu::VertexState {
-                    module: &smod,
-                    entry_point: Some("vs"),
-                    compilation_options: Default::default(),
-                    buffers: &[Some(SkinnedVertex::LAYOUT)],
-                },
-                primitive: wgpu::PrimitiveState {
-                    cull_mode: None,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: wgpu::TextureFormat::Depth32Float,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                    stencil: Default::default(),
+                module: &smod,
+                vertex: "vs",
+                corners: &[Some(SkinnedVertex::LAYOUT)],
+                cull: None,
+                depth: Some(wgpu::DepthStencilState {
                     bias: wgpu::DepthBiasState {
                         constant: 2,
                         slope_scale: 2.0,
                         clamp: 0.0,
                     },
+                    ..raster::depth(
+                        wgpu::TextureFormat::Depth32Float,
+                        true,
+                        wgpu::CompareFunction::LessEqual,
+                    )
                 }),
-                multisample: Default::default(),
                 fragment: None,
-                multiview_mask: None,
-                cache: None,
-            })
+            }
+            .made(device)
         };
         let shadow = casting("shadow skinned", shadow_layout);
         let lamp_shadow = casting("point shadow skinned", lamp_face_layout);

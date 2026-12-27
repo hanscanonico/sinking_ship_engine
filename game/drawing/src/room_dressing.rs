@@ -4,7 +4,7 @@ use crate::cabin_fittings::{COAT, PICTURE};
 use crate::door_leaf::Leaf;
 use crate::fittings::{Fittings, Kit};
 use crate::furniture_kind::FurnitureKind;
-use crate::public_fittings::{MIRROR, NOTICES};
+use crate::public_fittings::{MIRROR, NOTICES, NOTICE_BOARD};
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_walls::Wall;
@@ -188,17 +188,6 @@ fn coat() -> WallPart {
     }
 }
 
-fn notices() -> WallPart {
-    WallPart {
-        part: NOTICES,
-        height: crate::public_fittings::NOTICES_HEIGHT,
-        half: crate::public_fittings::NOTICES_HALF,
-        low: 1.15,
-        high: 1.75,
-        scale: GVec3::ONE,
-    }
-}
-
 /// Its foot over a basin's splashback.
 fn mirror(scale: f32) -> WallPart {
     let by = f64::from(scale);
@@ -310,7 +299,7 @@ impl PlainRooms<'_> {
             let glass = self.glass_of(room);
             match dressed {
                 Dressed::Mess => {
-                    self.hang(room, notices(), 1, &glass);
+                    self.hang(room, NOTICE_BOARD, 1, &glass);
                     self.hang(room, picture(), 2, &glass);
                     self.hang(room, coat(), 1, &glass);
                 }

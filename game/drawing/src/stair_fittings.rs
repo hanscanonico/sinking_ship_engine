@@ -71,24 +71,32 @@ pub fn dress(fittings: &mut Fittings) {
         let Some(steps) = StairSteps::of(ramp) else {
             continue;
         };
-        let StairSteps {
-            corner,
-            uphill,
-            across,
-            wide,
-            run,
-            rise,
-            count,
-            going,
-            step,
-            ..
-        } = steps;
-        let area = ramp.area;
-        let low = ramp.start_height.min(ramp.end_height);
-        let up = Vec3::Y;
+        let stuff = Stuff::of(fittings, cells.as_ref(), ramp, steps.rise);
+        lay_treads(fittings, ramp, &steps, &stuff);
+        for far in [false, true] {
+            if !shared(layout, ramp, far) {
+                rail_side(fittings, ramp, &steps, &stuff, far);
+            }
+        }
+    }
+}
 
-        // What it is made of, by where a body on its middle is, or its head's underside if in the open.
-        let middle = area.get_center();
+/// What a stair is made of.
+struct Stuff {
+    inside: bool,
+    /// Among her cabins and saloons.
+    lived: bool,
+    /// In her working spaces.
+    plate: bool,
+    hall: bool,
+}
+
+impl Stuff {
+    /// By where a body on its middle is, or its head's underside if that is in the open.
+    fn of(fittings: &Fittings, cells: Option<&CellMap>, ramp: &ShipRamp, rise: f32) -> Stuff {
+        let layout = fittings.layout();
+        let middle = ramp.area.get_center();
+        let low = ramp.start_height.min(ramp.end_height);
         let over_foot = |y: f64| SimVec3::new(middle.x, low + y, middle.y);
         let on_it = over_foot(rise as f64 * 0.5 + 1.0);
         let under_head = over_foot(rise as f64 - UNDER_ITS_HEAD);
@@ -97,143 +105,147 @@ pub fn dress(fittings: &mut Fittings) {
         } else {
             under_head
         };
-        let cell = cells
-            .as_ref()
-            .map_or(CellMap::NONE, |cells| cells.cell_at(probe));
-        let inside = fittings.inside(axes::point(probe));
+        let cell = cells.map_or(CellMap::NONE, |cells| cells.cell_at(probe));
         let lived = cell != CellMap::NONE
             && layout.structure.as_ref().is_some_and(|structure| {
                 structure.cells[cell as usize].kind == CellKind::Accommodation
             });
-        let plate = cell != CellMap::NONE && !lived;
-        let wood = lived.then_some(Finish::Wood);
-        let iron = if lived {
-            Some(Finish::Brass)
-        } else {
-            plate.then_some(Finish::Iron)
-        };
-        let side = if lived {
-            Some(Finish::Wood)
-        } else {
-            plate.then_some(Finish::Iron)
-        };
-        let painted = |finish: Option<Finish>| Coats {
-            painted: finish,
-            ..Coats::default()
-        };
-        let hall = lived && in_a_hall(layout, ramp);
-        let (spacing, upright) = if hall {
-            (BALUSTER_SPACING, Some(Finish::Iron))
-        } else {
-            (POST_SPACING, iron)
-        };
-        let rails: &[(f32, f32, Option<Finish>)] = if hall {
-            &[(TOP_RAIL, OAK_RAIL, Some(Finish::Wood))]
-        } else {
-            &[(TOP_RAIL, 1.0, iron), (MID_RAIL, 0.7, iron)]
-        };
+        Stuff {
+            inside: fittings.inside(axes::point(probe)),
+            lived,
+            plate: cell != CellMap::NONE && !lived,
+            hall: lived && in_a_hall(layout, ramp),
+        }
+    }
 
-        // Two flights side by side meet tread to tread: no stringer stands between them.
-        let webs = [false, true].map(|far| if shared(layout, ramp, far) { 0.0 } else { WEB });
-        let inner = wide - webs[0] - webs[1];
-        let treads = corner + across * webs[0];
-        let deep = Vec3::new(inner, (going + LAP) / TREAD_DEEP, 1.0);
-        for index in 0..count {
-            let top = steps.top(index);
-            let at = treads + uphill * (going * index as f32) + up * top;
+    /// `lived` where people live, iron in her working spaces, else the part's own.
+    fn finish(&self, lived: Finish) -> Option<Finish> {
+        match self.lived {
+            true => Some(lived),
+            false => self.plate.then_some(Finish::Iron),
+        }
+    }
+}
+
+fn painted(finish: Option<Finish>) -> Coats {
+    Coats {
+        painted: finish,
+        ..Coats::default()
+    }
+}
+
+fn lay_treads(fittings: &mut Fittings, ramp: &ShipRamp, steps: &StairSteps, stuff: &Stuff) {
+    let layout = fittings.layout();
+    let (uphill, across, going, up) = (steps.uphill, steps.across, steps.going, Vec3::Y);
+    // Two flights side by side meet tread to tread: no stringer stands between them.
+    let webs = [false, true].map(|far| if shared(layout, ramp, far) { 0.0 } else { WEB });
+    let inner = steps.wide - webs[0] - webs[1];
+    let foot = steps.corner + across * webs[0];
+    let deep = Vec3::new(inner, (going + LAP) / TREAD_DEEP, 1.0);
+    let wood = stuff.lived.then_some(Finish::Wood);
+    for index in 0..steps.count {
+        let top = steps.top(index);
+        let at = foot + uphill * (going * index as f32) + up * top;
+        fittings.add_coated(
+            if stuff.plate { PLATE_TREAD } else { TREAD },
+            stand_scaled(at, across, -uphill, up, deep),
+            stuff.inside,
+            painted(wood),
+        );
+        let under = if index == 0 { 0.0 } else { top - steps.step };
+        let closes = top - TREAD_THICK - under;
+        if stuff.lived && closes > 0.01 {
+            let at = foot + uphill * (going * index as f32 + 0.012) + up * under;
+            let size = Vec3::new(inner, 1.0, closes);
             fittings.add_coated(
-                if plate { PLATE_TREAD } else { TREAD },
-                stand_scaled(at, across, -uphill, up, deep),
-                inside,
+                RISER,
+                stand_scaled(at, across, -uphill, up, size),
+                stuff.inside,
                 painted(wood),
             );
-            let under = if index == 0 { 0.0 } else { top - step };
-            let closes = top - TREAD_THICK - under;
-            if lived && closes > 0.01 {
-                fittings.add_coated(
-                    RISER,
-                    stand_scaled(
-                        treads + uphill * (going * index as f32 + 0.012) + up * under,
-                        across,
-                        -uphill,
-                        up,
-                        Vec3::new(inner, 1.0, closes),
-                    ),
-                    inside,
-                    painted(wood),
-                );
-            }
         }
+    }
+}
 
-        let pitch = uphill * run + up * rise;
-        let length = pitch.length();
-        let square = (up * run - uphill * rise).normalize();
-        for which in 0..2 {
-            if shared(layout, ramp, which == 1) {
-                continue;
-            }
-            // Its rail begins where her data's holds a body (ADR 0295): none walks through a post.
-            let first = END_POST.max(unrailed(layout, ramp, which == 1));
-            let last = END_POST.max(unrailed_head(layout, ramp, which == 1));
-            let railed = run - first - last;
-            let posts = 2.max((railed / spacing).ceil() as i32 + 1);
-            let inward = if which == 0 { across } else { -across };
-            let edge_foot = corner + across * if which == 0 { 0.0 } else { wide };
-            fittings.keeping_cuts(|fittings| {
-                fittings.cut_under = low as f32;
-                fittings.cut_over = low as f32 + rise;
-                fittings.add_coated(
-                    STRINGER,
-                    stand_scaled(
-                        edge_foot,
-                        pitch / length,
-                        inward,
-                        up,
-                        Vec3::new(length, 1.0, 1.0),
-                    ),
-                    inside,
-                    painted(side),
-                );
-                // Its posts stand on the flight, cut under it only.
-                fittings.cut_over = f32::NAN;
-                for post in 0..posts {
-                    if railed < RAIL_LEAST {
-                        break;
-                    }
-                    let along = first + railed * post as f32 / (posts - 1) as f32;
-                    fittings.add_coated(
-                        "stair_stanchion",
-                        stand(
-                            edge_foot + uphill * along + up * (rise * along / run),
-                            uphill,
-                            inward,
-                            up,
-                        ),
-                        inside,
-                        painted(upright),
-                    );
-                }
-            });
-            let span = length * railed / run;
-            let start = edge_foot + inward * POST + uphill * first + up * (rise * first / run);
-            for &(height, thick, finish) in rails {
-                if railed < RAIL_LEAST {
-                    break;
-                }
-                fittings.add_coated(
-                    "stair_rail",
-                    stand_scaled(
-                        start + up * height,
-                        pitch / length,
-                        inward,
-                        square,
-                        Vec3::new(span, thick, thick),
-                    ),
-                    inside,
-                    painted(finish),
-                );
-            }
+/// A side's stringer, stanchions and rails.
+fn rail_side(
+    fittings: &mut Fittings,
+    ramp: &ShipRamp,
+    steps: &StairSteps,
+    stuff: &Stuff,
+    far: bool,
+) {
+    let layout = fittings.layout();
+    let &StairSteps {
+        corner,
+        uphill,
+        across,
+        wide,
+        run,
+        rise,
+        ..
+    } = steps;
+    let up = Vec3::Y;
+    let low = ramp.start_height.min(ramp.end_height) as f32;
+    let metal = stuff.finish(Finish::Brass);
+    let (spacing, upright) = match stuff.hall {
+        true => (BALUSTER_SPACING, Some(Finish::Iron)),
+        false => (POST_SPACING, metal),
+    };
+    let rails: &[(f32, f32, Option<Finish>)] = match stuff.hall {
+        true => &[(TOP_RAIL, OAK_RAIL, Some(Finish::Wood))],
+        false => &[(TOP_RAIL, 1.0, metal), (MID_RAIL, 0.7, metal)],
+    };
+
+    let pitch = uphill * run + up * rise;
+    let length = pitch.length();
+    let square = (up * run - uphill * rise).normalize();
+    // Its rail begins where her data's holds a body (ADR 0295): none walks through a post.
+    let first = END_POST.max(unrailed(layout, ramp, far));
+    let last = END_POST.max(unrailed_head(layout, ramp, far));
+    let railed = run - first - last;
+    let inward = if far { -across } else { across };
+    let foot = corner + across * if far { wide } else { 0.0 };
+    let over = |along: f32| uphill * along + up * (rise * along / run);
+    fittings.keeping_cuts(|fittings| {
+        fittings.cut_under = low;
+        fittings.cut_over = low + rise;
+        let size = Vec3::new(length, 1.0, 1.0);
+        fittings.add_coated(
+            STRINGER,
+            stand_scaled(foot, pitch / length, inward, up, size),
+            stuff.inside,
+            painted(stuff.finish(Finish::Wood)),
+        );
+        if railed < RAIL_LEAST {
+            return;
         }
+        // Its posts stand on the flight, cut under it only.
+        fittings.cut_over = f32::NAN;
+        let posts = 2.max((railed / spacing).ceil() as i32 + 1);
+        for post in 0..posts {
+            let along = first + railed * post as f32 / (posts - 1) as f32;
+            fittings.add_coated(
+                "stair_stanchion",
+                stand(foot + over(along), uphill, inward, up),
+                stuff.inside,
+                painted(upright),
+            );
+        }
+    });
+    if railed < RAIL_LEAST {
+        return;
+    }
+    let span = length * railed / run;
+    let start = foot + inward * POST + over(first);
+    for &(height, thick, finish) in rails {
+        let size = Vec3::new(span, thick, thick);
+        fittings.add_coated(
+            "stair_rail",
+            stand_scaled(start + up * height, pitch / length, inward, square, size),
+            stuff.inside,
+            painted(finish),
+        );
     }
 }
 

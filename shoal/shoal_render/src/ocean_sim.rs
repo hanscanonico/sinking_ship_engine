@@ -1,6 +1,7 @@
 //! The sea's waves inverse-FFT'd on the GPU each frame, a texture layer a cascade (ADR 0033).
 
 use crate::bind;
+use crate::texture::{self, layered};
 use std::sync::{Arc, Mutex};
 
 use bytemuck::{Pod, Zeroable};
@@ -93,21 +94,14 @@ impl OceanSim {
         let fft = buffer("ocean fft", texels * 32, storage);
         let foam = buffer("ocean foam", texels * 4, storage);
         let texture = |label| {
-            device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(label),
-                size: wgpu::Extent3d {
-                    width: SIZE as u32,
-                    height: SIZE as u32,
-                    depth_or_array_layers: CASCADES as u32,
-                },
-                mip_level_count: MIPS,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: FORMAT,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::STORAGE_BINDING,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            })
+            texture::made(
+                device,
+                label,
+                layered(SIZE as u32, SIZE as u32, CASCADES as u32),
+                MIPS,
+                FORMAT,
+                wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::STORAGE_BINDING,
+            )
         };
         let disp = texture("ocean displacement");
         let deriv = texture("ocean derivatives");

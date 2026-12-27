@@ -1,7 +1,9 @@
 //! A film's lens (ADR 0368): depth of field over the HDR target, before the bloom (`lens.wgsl`).
 
 use crate::bind;
+use crate::raster::{self, Raster};
 use crate::targets::Targets;
+use crate::texture::{self, flat, DRAWN_AND_READ};
 use crate::HDR_FORMAT;
 use bytemuck::{Pod, Zeroable};
 
@@ -124,27 +126,17 @@ impl LensGpu {
         let pl = bind::pipeline_layout(device, "lens", &[&layout]);
         let step = |label: &'static str, entry: &str, outputs: usize| Step {
             label,
-            pipeline: device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
+            pipeline: Raster {
+                label,
                 layout: Some(&pl),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("vs_full_uv"),
-                    compilation_options: Default::default(),
-                    buffers: &[],
-                },
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some(entry),
-                    compilation_options: Default::default(),
-                    targets: &vec![Some(HDR_FORMAT.into()); outputs],
-                }),
-                multiview_mask: None,
-                cache: None,
-            }),
+                module: &module,
+                vertex: "vs_full_uv",
+                corners: &[],
+                cull: None,
+                depth: None,
+                fragment: Some((entry, &vec![Some(HDR_FORMAT.into()); outputs])),
+            }
+            .made(device),
         };
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("lens"),
@@ -212,9 +204,7 @@ impl LensGpu {
                 timestamp_writes: timer.render(step.label),
                 ..Default::default()
             });
-            pass.set_pipeline(&step.pipeline);
-            pass.set_bind_group(0, group, &[]);
-            pass.draw(0..3, 0..1);
+            raster::cover(&mut pass, &step.pipeline, group);
         };
         run(&self.halved, &s.halved, &[&s.levels[0]]);
         for (group, into) in s.shrunk.iter().zip(&s.levels[1..]) {
@@ -240,33 +230,12 @@ impl Sized {
         let half = (width.div_ceil(2).max(1), height.div_ceil(2).max(1));
         let levels = LEVELS.min(half.0.min(half.1).ilog2() + 1);
         let make = |label, (w, h): (u32, u32), mips| {
-            device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(label),
-                size: wgpu::Extent3d {
-                    width: w,
-                    height: h,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: mips,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: HDR_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            })
+            texture::made(device, label, flat(w, h), mips, HDR_FORMAT, DRAWN_AND_READ)
         };
         let picture = make("lens half", half, levels);
         let whole = picture.create_view(&Default::default());
         let levels: Vec<_> = (0..levels)
-            .map(|level| {
-                picture.create_view(&wgpu::TextureViewDescriptor {
-                    base_mip_level: level,
-                    mip_level_count: Some(1),
-                    ..Default::default()
-                })
-            })
+            .map(|level| texture::level(&picture, level))
             .collect();
         let tiled = (half.0.div_ceil(TILE), half.1.div_ceil(TILE));
         let one = |label, size| make(label, size, 1).create_view(&Default::default());

@@ -1,5 +1,6 @@
 //! Frames drawn offscreen and read back: stills, benchmark frames, the exposure.
 
+use crate::texture::{self, flat};
 use crate::{
     taa, Antialias, Camera, DrawItem, Exposure, FrameStats, Lighting, OverlayTarget, Renderer,
 };
@@ -34,21 +35,14 @@ impl Renderer {
         light: &Lighting,
     ) -> (FrameStats, std::time::Duration, std::time::Duration) {
         if self.bench_target.as_ref().map(|(w, h, _)| (*w, *h)) != Some((self.width, self.height)) {
-            let tex = self.ctx.device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("bench target"),
-                size: wgpu::Extent3d {
-                    width: self.width,
-                    height: self.height,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: self.output_format,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            });
+            let tex = texture::made(
+                &self.ctx.device,
+                "bench target",
+                flat(self.width, self.height),
+                1,
+                self.output_format,
+                wgpu::TextureUsages::RENDER_ATTACHMENT,
+            );
             self.bench_target = Some((
                 self.width,
                 self.height,
@@ -132,21 +126,14 @@ impl Renderer {
     }
 
     fn capture_target(&self) -> wgpu::Texture {
-        self.ctx.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("capture"),
-            size: wgpu::Extent3d {
-                width: self.width,
-                height: self.height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: self.output_format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
+        texture::made(
+            &self.ctx.device,
+            "capture",
+            flat(self.width, self.height),
+            1,
+            self.output_format,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        )
     }
 
     /// Submits `cmds`, which draw `tex`, and waits for its pixels.

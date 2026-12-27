@@ -1,8 +1,10 @@
 //! A film's shutter (ADR 0430): what moves is smeared along its way after TAA (`shutter.wgsl`).
 
 use crate::bind;
+use crate::raster;
 use crate::taa::TaaInputs;
-use crate::targets::{target, Targets};
+use crate::targets::Targets;
+use crate::texture::{self, flat, DRAWN_AND_READ};
 use crate::HDR_FORMAT;
 
 /// The longest streak of motion, in the picture's height: a whip of the eye stays readable.
@@ -96,23 +98,8 @@ impl ShutterGpu {
         targets.copy_color(enc);
         let into = [&s.moved, &s.tiles[0], &s.tiles[1], &targets.hdr_view];
         for (((label, pipeline), group), view) in self.steps.iter().zip(&s.groups).zip(into) {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some(label),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                timestamp_writes: timer.render(label),
-                ..Default::default()
-            });
-            pass.set_pipeline(pipeline);
-            pass.set_bind_group(0, group, &[]);
-            pass.draw(0..3, 0..1);
+            let mut pass = raster::begin(enc, label, view, raster::CLEARED, timer.render(label));
+            raster::cover(&mut pass, pipeline, group);
         }
     }
 }
@@ -127,14 +114,8 @@ impl Sized {
             scene: (width, height),
         } = over;
         let make = |label, width, height| {
-            let size = wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            };
-            let usage =
-                wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
-            target(device, label, size, HDR_FORMAT, usage)
+            let size = flat(width, height);
+            texture::target(device, label, size, HDR_FORMAT, DRAWN_AND_READ)
         };
         let side = tile(*height);
         let tiled = || make("shutter tiles", width.div_ceil(side), height.div_ceil(side));

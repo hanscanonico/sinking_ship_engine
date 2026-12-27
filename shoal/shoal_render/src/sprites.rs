@@ -1,6 +1,7 @@
 //! Lit transparent cards drawn back to front after sky and sea, premultiplied (ADR 0011, 0401).
 
 use crate::bind;
+use crate::raster::{self, Raster};
 use crate::TextureHandle;
 use bytemuck::Zeroable;
 use glam::{Vec3, Vec4};
@@ -351,36 +352,21 @@ impl SpritesGpu {
             alpha: blend,
         });
         let make = |label, entry, targets: &[Option<wgpu::ColorTargetState>]| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
+            Raster {
+                label,
                 layout: Some(&pl),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("vs"),
-                    compilation_options: Default::default(),
-                    buffers: &[],
-                },
-                primitive: wgpu::PrimitiveState {
-                    cull_mode: None,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: crate::DEPTH_FORMAT,
-                    depth_write_enabled: Some(false),
-                    depth_compare: Some(wgpu::CompareFunction::Greater),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: Default::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some(entry),
-                    compilation_options: Default::default(),
-                    targets,
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
+                module: &module,
+                vertex: "vs",
+                corners: &[],
+                cull: None,
+                depth: Some(raster::depth(
+                    crate::DEPTH_FORMAT,
+                    false,
+                    wgpu::CompareFunction::Greater,
+                )),
+                fragment: Some((entry, targets)),
+            }
+            .made(device)
         };
         let hdr = wgpu::ColorTargetState {
             format: crate::HDR_FORMAT,

@@ -1,6 +1,8 @@
 //! Screen-space indirect light (ADR 0036). Fixed 4x4 noise: a still view stays still.
 
 use crate::bind;
+use crate::raster::{self, Raster};
+use crate::texture::{self, flat, DRAWN_AND_READ};
 use crate::timing::GpuTimer;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
@@ -266,30 +268,8 @@ pub(crate) fn chain(
     format: wgpu::TextureFormat,
     mips: u32,
 ) -> Chain {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some(label),
-        size: wgpu::Extent3d {
-            width: w,
-            height: h,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: mips,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
-    let mips = (0..mips)
-        .map(|m| {
-            texture.create_view(&wgpu::TextureViewDescriptor {
-                base_mip_level: m,
-                mip_level_count: Some(1),
-                ..Default::default()
-            })
-        })
-        .collect();
+    let texture = texture::made(device, label, flat(w, h), mips, format, DRAWN_AND_READ);
+    let mips = (0..mips).map(|m| texture::level(&texture, m)).collect();
     Chain {
         view: texture.create_view(&Default::default()),
         mips,
@@ -406,27 +386,17 @@ fn fullscreen(
     entry: &str,
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some(entry),
+    Raster {
+        label: entry,
         layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module,
-            entry_point: Some("vs_full"),
-            compilation_options: Default::default(),
-            buffers: &[],
-        },
-        primitive: Default::default(),
-        depth_stencil: None,
-        multisample: Default::default(),
-        fragment: Some(wgpu::FragmentState {
-            module,
-            entry_point: Some(entry),
-            compilation_options: Default::default(),
-            targets: &[Some(format.into())],
-        }),
-        multiview_mask: None,
-        cache: None,
-    })
+        module,
+        vertex: "vs_full",
+        corners: &[],
+        cull: None,
+        depth: None,
+        fragment: Some((entry, &[Some(format.into())])),
+    }
+    .made(device)
 }
 
 /// With no `draw`, only the clear.
@@ -438,24 +408,15 @@ pub(crate) fn run(
     draw: Option<(&wgpu::RenderPipeline, &wgpu::BindGroup)>,
     clear: wgpu::Color,
 ) {
-    let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-        label: Some(label),
-        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-            view: target,
-            resolve_target: None,
-            depth_slice: None,
-            ops: wgpu::Operations {
-                load: wgpu::LoadOp::Clear(clear),
-                store: wgpu::StoreOp::Store,
-            },
-        })],
-        timestamp_writes: timer.render(label),
-        ..Default::default()
-    });
+    let mut pass = raster::begin(
+        enc,
+        label,
+        target,
+        wgpu::LoadOp::Clear(clear),
+        timer.render(label),
+    );
     if let Some((pipe, group)) = draw {
-        pass.set_pipeline(pipe);
-        pass.set_bind_group(0, group, &[]);
-        pass.draw(0..3, 0..1);
+        raster::cover(&mut pass, pipe, group);
     }
 }
 

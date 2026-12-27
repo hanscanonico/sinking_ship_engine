@@ -4,7 +4,7 @@ use crate::common;
 use crate::sinking_common;
 
 use drawing::ice_carving;
-use drawing::iceberg::{self, Iceberg};
+use drawing::iceberg::Iceberg;
 use drawing::iceberg_planner::{self as planner_mod, IcebergPlanner, Model};
 use sim::ship_layout::ShipLayout;
 use sim::sinking::iceberg_hit::IcebergHit;
@@ -42,7 +42,7 @@ fn kit() -> &'static BTreeMap<String, Model> {
                 &mut corners,
                 &mut normals,
             );
-            parts.insert(name.to_string(), iceberg::model_of(corners, normals));
+            parts.insert(name.to_string(), Model::new(corners, normals));
         }
 
         parts

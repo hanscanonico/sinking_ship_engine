@@ -826,32 +826,8 @@ impl Work<'_> {
                 let left = middle + wide * 0.5 + 0.3;
                 if to - left >= 1.6 {
                     let spot = left + 0.4;
-                    self.wall_part(
-                        WallPart {
-                            part: public::NOTICES,
-                            height: public::NOTICES_HEIGHT,
-                            half: public::NOTICES_HALF,
-                            low: 1.15,
-                            high: 1.75,
-                            scale: GVec3::ONE,
-                        },
-                        &wall,
-                        spot,
-                        glass,
-                    );
-                    self.wall_part(
-                        WallPart {
-                            part: public::CLOCK,
-                            height: 2.05,
-                            half: public::CLOCK_RADIUS,
-                            low: 1.85,
-                            high: 2.25,
-                            scale: GVec3::ONE,
-                        },
-                        &wall,
-                        spot,
-                        glass,
-                    );
+                    self.wall_part(public::NOTICE_BOARD, &wall, spot, glass);
+                    self.wall_part(public::PLAIN_CLOCK, &wall, spot, glass);
                     self.wall_part(
                         WallPart {
                             part: PLAQUE,
@@ -891,33 +867,9 @@ impl Work<'_> {
             let (mut from, to) = self.widest(wall, glass, 0.9, 1.8);
             if *wall == board
                 && to - from >= 2.2
-                && self.wall_part(
-                    WallPart {
-                        part: public::NOTICES,
-                        height: public::NOTICES_HEIGHT,
-                        half: public::NOTICES_HALF,
-                        low: 1.15,
-                        high: 1.75,
-                        scale: GVec3::ONE,
-                    },
-                    wall,
-                    from + 0.45,
-                    glass,
-                )
+                && self.wall_part(public::NOTICE_BOARD, wall, from + 0.45, glass)
             {
-                self.wall_part(
-                    WallPart {
-                        part: public::CLOCK,
-                        height: 2.05,
-                        half: public::CLOCK_RADIUS,
-                        low: 1.85,
-                        high: 2.25,
-                        scale: GVec3::ONE,
-                    },
-                    wall,
-                    from + 0.45,
-                    glass,
-                );
+                self.wall_part(public::PLAIN_CLOCK, wall, from + 0.45, glass);
                 from += 0.95;
             }
             let bays = (2.4f64.min(to - from - 0.1) / HOLE_BAY).floor() as i32;

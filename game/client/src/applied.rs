@@ -516,8 +516,8 @@ mod tests {
     }
 
     #[test]
-    fn every_governed_part_is_mapped_or_said_unswitched() {
-        use graphics_quality::Part;
+    fn every_part_low_turns_off_is_mapped_or_said_unswitched() {
+        use graphics_quality::{Part, Preset};
         let mapped = [
             Part::Ssgi,
             Part::Ssr,
@@ -527,7 +527,7 @@ mod tests {
             Part::Volumetrics,
             Part::TransparentSsr,
         ];
-        for part in graphics_quality::governed() {
+        for part in graphics_quality::row(Preset::Low).off {
             assert!(
                 mapped.contains(part) != UNSWITCHED.contains(part),
                 "{part:?}: mapped or unswitched, not both"

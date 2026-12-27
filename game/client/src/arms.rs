@@ -227,99 +227,97 @@ impl Rig {
                 set_turn(skeleton, pose, globals, side.hand, hand);
             }
 
-            self.close(skeleton, pose, globals, side, fist, p.spread);
-        }
-    }
-
-    /// Its bone turned already; each joint as `arms_job::closing` has it.
-    fn close(
-        &self,
-        skeleton: &Skeleton,
-        pose: &mut [Trs],
-        globals: &mut Vec<Mat4>,
-        side: &Side,
-        fist: f32,
-        spread: f32,
-    ) {
-        // The fingers bend from the hand's ways as its bone now has them, not the pose's.
-        let turned = rotation(&globals[side.hand]);
-        let along = turned * side.own_fingers;
-        let palm = turned * side.own_palm;
-        let across = place(globals, side.fingers[0][0]) - place(globals, side.fingers[3][0]);
-        let aside_sign = palm.cross(along).dot(across).signum();
-        let muscles = arms_job::fingers(fist, spread);
-        for (finger, joints) in side.fingers.iter().enumerate() {
-            let muscle = muscles[finger + 1];
-            let aside =
-                Quat::from_axis_angle(palm, (aside_sign * muscle.aside * SPREAD).to_radians());
-            turn(skeleton, pose, globals, joints[0], aside);
-            let way = place(globals, joints[1]) - place(globals, joints[0]);
-            let Some(bend) = way.cross(palm).try_normalize() else {
-                continue;
-            };
-            let straight = palm.cross(bend);
-            // Each bone set at its summed angle from straight, whatever the rig's rest curls it.
-            let mut wanted = 0.0;
-            for (j, close) in arms_job::closing(finger, muscle.curl)
-                .into_iter()
-                .enumerate()
-            {
-                wanted += close;
-                let end = if j < 2 {
-                    place(globals, joints[j + 1])
-                } else {
-                    tip(globals, joints)
-                };
-                let bone = end - place(globals, joints[j]);
-                let now = bone.dot(palm).atan2(bone.dot(straight)).to_degrees();
-                let by = Quat::from_axis_angle(bend, (wanted - now).to_radians());
-                turn(skeleton, pose, globals, joints[j], by);
-            }
-        }
-
-        // The thumb's tip in a fist: over the index and middle fingers' middle bones, past them.
-        let index = &side.fingers[0];
-        let middle =
-            |joints: &[usize; 3]| (place(globals, joints[1]) + place(globals, joints[2])) * 0.5;
-        let index_length = (place(globals, index[1]) - place(globals, index[0])).length()
-            + (place(globals, index[2]) - place(globals, index[1])).length() * (1.0 + END_BONE);
-        let mid = (middle(index) + middle(&side.fingers[1])) * 0.5;
-        let front = side.fingers[..2]
-            .iter()
-            .flat_map(|joints| {
-                [
-                    place(globals, joints[1]),
-                    place(globals, joints[2]),
-                    tip(globals, joints),
-                ]
-            })
-            .map(|point| (point - mid).dot(palm))
-            .fold(0.0, f32::max);
-        let over = mid + palm * (front + index_length * THUMB_OVER);
-        let thumb = side.thumb;
-        let way = place(globals, thumb[2]) - place(globals, thumb[1]);
-        if let Some(bend) = way.cross(over - place(globals, thumb[1])).try_normalize() {
-            for (&joint, close) in thumb[1..]
-                .iter()
-                .zip(arms_job::thumb_closing(muscles[0].curl))
-            {
-                let by = Quat::from_axis_angle(bend, close.to_radians());
-                turn(skeleton, pose, globals, joint, by);
-            }
-        }
-        let root = place(globals, thumb[0]);
-        let (from, to) = (tip(globals, &thumb) - root, over - root);
-        if let (Some(from), Some(to)) = (from.try_normalize(), to.try_normalize()) {
-            // It comes over late, the fingers mostly closed, so as not to cross them closing.
-            let share = fist.clamp(0.0, 1.0).powi(2);
-            let swing = Quat::IDENTITY.slerp(Quat::from_rotation_arc(from, to), share);
-            turn(skeleton, pose, globals, thumb[0], swing);
+            close(skeleton, pose, globals, side, fist, p.spread);
         }
     }
 }
 
 fn arm_poses_shoulders() -> Vec3 {
     drawing::arm_poses::SHOULDERS
+}
+
+/// Its bone turned already; each joint as `arms_job::closing` has it.
+fn close(
+    skeleton: &Skeleton,
+    pose: &mut [Trs],
+    globals: &mut Vec<Mat4>,
+    side: &Side,
+    fist: f32,
+    spread: f32,
+) {
+    // The fingers bend from the hand's ways as its bone now has them, not the pose's.
+    let turned = rotation(&globals[side.hand]);
+    let along = turned * side.own_fingers;
+    let palm = turned * side.own_palm;
+    let across = place(globals, side.fingers[0][0]) - place(globals, side.fingers[3][0]);
+    let aside_sign = palm.cross(along).dot(across).signum();
+    let muscles = arms_job::fingers(fist, spread);
+    for (finger, joints) in side.fingers.iter().enumerate() {
+        let muscle = muscles[finger + 1];
+        let aside = Quat::from_axis_angle(palm, (aside_sign * muscle.aside * SPREAD).to_radians());
+        turn(skeleton, pose, globals, joints[0], aside);
+        let way = place(globals, joints[1]) - place(globals, joints[0]);
+        let Some(bend) = way.cross(palm).try_normalize() else {
+            continue;
+        };
+        let straight = palm.cross(bend);
+        // Each bone set at its summed angle from straight, whatever the rig's rest curls it.
+        let mut wanted = 0.0;
+        for (j, close) in arms_job::closing(finger, muscle.curl)
+            .into_iter()
+            .enumerate()
+        {
+            wanted += close;
+            let end = if j < 2 {
+                place(globals, joints[j + 1])
+            } else {
+                tip(globals, joints)
+            };
+            let bone = end - place(globals, joints[j]);
+            let now = bone.dot(palm).atan2(bone.dot(straight)).to_degrees();
+            let by = Quat::from_axis_angle(bend, (wanted - now).to_radians());
+            turn(skeleton, pose, globals, joints[j], by);
+        }
+    }
+
+    // The thumb's tip in a fist: over the index and middle fingers' middle bones, past them.
+    let index = &side.fingers[0];
+    let middle =
+        |joints: &[usize; 3]| (place(globals, joints[1]) + place(globals, joints[2])) * 0.5;
+    let index_length = (place(globals, index[1]) - place(globals, index[0])).length()
+        + (place(globals, index[2]) - place(globals, index[1])).length() * (1.0 + END_BONE);
+    let mid = (middle(index) + middle(&side.fingers[1])) * 0.5;
+    let front = side.fingers[..2]
+        .iter()
+        .flat_map(|joints| {
+            [
+                place(globals, joints[1]),
+                place(globals, joints[2]),
+                tip(globals, joints),
+            ]
+        })
+        .map(|point| (point - mid).dot(palm))
+        .fold(0.0, f32::max);
+    let over = mid + palm * (front + index_length * THUMB_OVER);
+    let thumb = side.thumb;
+    let way = place(globals, thumb[2]) - place(globals, thumb[1]);
+    if let Some(bend) = way.cross(over - place(globals, thumb[1])).try_normalize() {
+        for (&joint, close) in thumb[1..]
+            .iter()
+            .zip(arms_job::thumb_closing(muscles[0].curl))
+        {
+            let by = Quat::from_axis_angle(bend, close.to_radians());
+            turn(skeleton, pose, globals, joint, by);
+        }
+    }
+    let root = place(globals, thumb[0]);
+    let (from, to) = (tip(globals, &thumb) - root, over - root);
+    if let (Some(from), Some(to)) = (from.try_normalize(), to.try_normalize()) {
+        // It comes over late, the fingers mostly closed, so as not to cross them closing.
+        let share = fist.clamp(0.0, 1.0).powi(2);
+        let swing = Quat::IDENTITY.slerp(Quat::from_rotation_arc(from, to), share);
+        turn(skeleton, pose, globals, thumb[0], swing);
+    }
 }
 
 /// Metres from a wrist to the middle of its hand.

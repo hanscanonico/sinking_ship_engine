@@ -93,11 +93,6 @@ pub const ROWS: [Row; 3] = [
     },
 ];
 
-/// Low turns off every part any preset does.
-pub fn governed() -> &'static [Part] {
-    ROWS[Preset::Low as usize].off
-}
-
 pub fn of(chosen: i32) -> Preset {
     match chosen.clamp(Preset::Low as i32, Preset::High as i32) {
         0 => Preset::Low,
@@ -131,7 +126,6 @@ mod tests {
             assert!(turns_off(Preset::Low, part), "{part:?}");
         }
 
-        assert_eq!(governed(), row(Preset::Low).off);
         assert_eq!(row(Preset::Low).render_scale, SCALE_MIN);
         assert_eq!(of(99), Preset::High);
         assert_eq!(of(-7), Preset::Low);

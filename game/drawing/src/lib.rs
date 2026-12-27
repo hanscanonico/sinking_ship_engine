@@ -35,6 +35,7 @@ pub mod cover;
 pub mod crown;
 pub mod cue_planner;
 pub mod cut_letters;
+mod data_text;
 pub mod deck_debris;
 pub mod deck_fittings;
 pub(crate) mod deck_floor;

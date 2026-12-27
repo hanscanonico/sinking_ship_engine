@@ -2,6 +2,7 @@
 
 use crate::bind;
 use crate::ocean_spectrum::PATCHES;
+use crate::raster::{self, Raster};
 use crate::targets::Targets;
 use crate::HDR_FORMAT;
 use bytemuck::{Pod, Zeroable};
@@ -71,27 +72,17 @@ impl UnderGpu {
         );
         let module = crate::shader(device, "under", "under");
         let pl = bind::pipeline_layout(device, "under", &[&layout]);
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("under"),
+        let pipeline = Raster {
+            label: "under",
             layout: Some(&pl),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(HDR_FORMAT.into())],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+            module: &module,
+            vertex: "vs",
+            corners: &[],
+            cull: None,
+            depth: None,
+            fragment: Some(("fs", &[Some(HDR_FORMAT.into())])),
+        }
+        .made(device);
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("under"),
             size: std::mem::size_of::<UnderU>() as u64,
@@ -155,23 +146,14 @@ impl UnderGpu {
         if !sea {
             targets.copy_depth(enc);
         }
-        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("under"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &targets.hdr_view,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            timestamp_writes: timer.render("under"),
-            ..Default::default()
-        });
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.group, &[]);
-        pass.draw(0..3, 0..1);
+        let mut pass = raster::begin(
+            enc,
+            "under",
+            &targets.hdr_view,
+            wgpu::LoadOp::Load,
+            timer.render("under"),
+        );
+        raster::cover(&mut pass, &self.pipeline, &self.group);
     }
 }
 

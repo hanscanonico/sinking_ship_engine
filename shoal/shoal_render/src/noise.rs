@@ -1,5 +1,7 @@
 //! Wrapping blue noise by Ulichney's void and cluster (ADR 0037): shadow error TAA averages away.
 
+use crate::texture;
+
 pub const NOISE_SIZE: usize = 64;
 
 /// Pixels: the Gaussian a point's crowding is measured with.
@@ -105,17 +107,14 @@ pub(crate) fn blue_noise_view(device: &wgpu::Device, queue: &wgpu::Queue) -> wgp
         height: NOISE_SIZE as u32,
         depth_or_array_layers: 1,
     };
-    let tex = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("blue noise"),
+    let tex = texture::made(
+        device,
+        "blue noise",
         size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::R8Unorm,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
+        1,
+        wgpu::TextureFormat::R8Unorm,
+        wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+    );
     queue.write_texture(
         tex.as_image_copy(),
         &blue_noise_bytes(),

@@ -171,31 +171,33 @@ pub fn into(
     if !rest {
         return;
     }
+    // Open where her hull parted (TornAft).
+    if !shape.torn_aft {
+        transom(mesh, shape, &seams, &cuts, boot);
+    }
+    plating(mesh, layout, shape);
+    if bulwark::has_teak_rails(layout) {
+        returns(mesh, layout, shape, cuts);
+    }
+}
 
-    // Flat across her stern where she does not round in; open where her hull parted (TornAft).
-    let transom = cuts.paints(stations[0], f64::NEG_INFINITY);
-    let (rows, starboard_ring, port_ring) =
-        rings((&lines[0][0], &transom), (&lines[1][0], &transom));
+/// Flat across her stern where she does not round in.
+fn transom(mesh: &mut MeshBuilder, shape: &HullShape, seams: &Seams, cuts: &Cuts, boot: f64) {
+    let (stern, lines) = (shape.stations[0], &shape.lines);
+    let bands = cuts.paints(stern, f64::NEG_INFINITY);
+    let (rows, starboard_ring, port_ring) = rings((&lines[0][0], &bands), (&lines[1][0], &bands));
     let paints: Vec<ShipPaint> = rows
         .iter()
         .flat_map(|&(count, paint)| std::iter::repeat_n(paint, count))
         .collect();
-    let mut point = 0;
-    while point + 1 < starboard_ring.len() && !shape.torn_aft {
+    let at = |on: Vec2| axes::point_of(stern, on.y, on.x);
+    for point in 0..starboard_ring.len().saturating_sub(1) {
         let paint = paints[point];
         let [a, b, c, d] = [
-            axes::point_of(stations[0], port_ring[point].y, port_ring[point].x),
-            axes::point_of(
-                stations[0],
-                starboard_ring[point].y,
-                starboard_ring[point].x,
-            ),
-            axes::point_of(
-                stations[0],
-                starboard_ring[point + 1].y,
-                starboard_ring[point + 1].x,
-            ),
-            axes::point_of(stations[0], port_ring[point + 1].y, port_ring[point + 1].x),
+            at(port_ring[point]),
+            at(starboard_ring[point]),
+            at(starboard_ring[point + 1]),
+            at(port_ring[point + 1]),
         ];
         let place = |p: Vec3| GVec2::new(p.z + TRANSOM_U, p.y - boot as f32);
         let facing = |ring: &[Vec2], side: usize, up: usize| {
@@ -215,12 +217,6 @@ pub fn into(
             }
         });
         mesh.quad(ShipPaint::Ceiling.index(), a, b, c, d, BOW);
-        point += 1;
-    }
-
-    plating(mesh, layout, shape);
-    if bulwark::has_teak_rails(layout) {
-        returns(mesh, layout, shape, cuts);
     }
 }
 

@@ -5,6 +5,7 @@ use crate::debug_view::{DebugGpu, DebugView, Sources};
 use crate::frame::PostU;
 use crate::lens::LensGpu;
 use crate::local::LocalGpu;
+use crate::raster;
 use crate::shutter::{self, ShutterGpu};
 use crate::targets::{BloomChain, Targets};
 use crate::{fullscreen_pipeline, post, taa, Antialias, Renderer, HDR_FORMAT};
@@ -252,54 +253,8 @@ impl Renderer {
             self.post_gpu.local.encode(enc, &self.timer);
         }
 
-        let levels = if bloom {
-            self.post_gpu.bloom.mip_views.len()
-        } else {
-            0
-        };
-        for i in 0..levels {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("bloom down"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &self.post_gpu.bloom.mip_views[i],
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                timestamp_writes: self.timer.render("bloom down"),
-                ..Default::default()
-            });
-            pass.set_pipeline(&self.post_gpu.bloom_down);
-            pass.set_bind_group(0, &self.post_gpu.bloom.down_groups[i], &[]);
-            pass.draw(0..3, 0..1);
-        }
-        for i in (0..levels.saturating_sub(1)).rev() {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("bloom up"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &self.post_gpu.bloom.mip_views[i],
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                timestamp_writes: self.timer.render("bloom up"),
-                ..Default::default()
-            });
-            pass.set_pipeline(&self.post_gpu.bloom_up);
-            pass.set_blend_constant(wgpu::Color {
-                r: post::BLOOM_SCATTER,
-                g: post::BLOOM_SCATTER,
-                b: post::BLOOM_SCATTER,
-                a: post::BLOOM_SCATTER,
-            });
-            pass.set_bind_group(0, &self.post_gpu.bloom.up_groups[i], &[]);
-            pass.draw(0..3, 0..1);
+        if bloom {
+            self.encode_bloom(enc);
         }
 
         if let (Some(up), Some(pipe)) = (&self.upscale, &self.upscale_pipe) {
@@ -307,58 +262,73 @@ impl Renderer {
         }
 
         if self.debug_view != DebugView::Off {
-            let device = &self.ctx.device;
-            let format = self.output_format;
-            let gpu = self
-                .debug_gpu
-                .get_or_insert_with(|| DebugGpu::new(device, format));
-            let sources = Sources {
-                hdr: &self.targets.hdr_view,
-                hiz: self.screen_gpu.hiz_view(),
-                normals: &self.targets.normal_view,
-                gtao: self.screen_gpu.gtao_view(),
-                ssr: self.screen_gpu.ssr_view(),
-                ssgi: self.screen_gpu.ssgi_view(),
-                contact: self.screen_gpu.contact_view(),
-                velocity: &self.targets.velocity_view,
-                reactive: &self.targets.reactive_view,
-                sea_mask: &self.targets.sea_mask_view,
-                local: self.post_gpu.local.view(),
-                bloom: &self.post_gpu.bloom.mip_views[0],
-                screen: &self.screen_gpu.uniform,
-            };
-            gpu.encode(
-                device,
-                &self.ctx.queue,
-                enc,
-                output,
-                self.debug_view,
-                &sources,
-            );
+            self.encode_debug_view(enc, output);
             return;
         }
         let fxaa = self.antialias == Antialias::Fxaa;
         let tonemapped = if fxaa { &self.fxaa.ldr_view } else { output };
-        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("tonemap"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: tonemapped,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            timestamp_writes: self.timer.render("tonemap"),
-            ..Default::default()
-        });
-        pass.set_pipeline(&self.post_gpu.tonemap_pipeline);
-        pass.set_bind_group(0, &self.post_gpu.tonemap_group, &[]);
-        pass.draw(0..3, 0..1);
+        let times = self.timer.render("tonemap");
+        let mut pass = raster::begin(enc, "tonemap", tonemapped, raster::CLEARED, times);
+        raster::cover(
+            &mut pass,
+            &self.post_gpu.tonemap_pipeline,
+            &self.post_gpu.tonemap_group,
+        );
         drop(pass);
         if fxaa {
             self.fxaa.encode(enc, output, &self.timer);
         }
+    }
+
+    fn encode_bloom(&self, enc: &mut wgpu::CommandEncoder) {
+        let bloom = &self.post_gpu.bloom;
+        for (view, group) in bloom.mip_views.iter().zip(&bloom.down_groups) {
+            let times = self.timer.render("bloom down");
+            let mut pass = raster::begin(enc, "bloom down", view, raster::CLEARED, times);
+            raster::cover(&mut pass, &self.post_gpu.bloom_down, group);
+        }
+        let ups = bloom.mip_views.len().saturating_sub(1);
+        for (view, group) in (bloom.mip_views[..ups].iter().zip(&bloom.up_groups)).rev() {
+            let times = self.timer.render("bloom up");
+            let mut pass = raster::begin(enc, "bloom up", view, wgpu::LoadOp::Load, times);
+            pass.set_blend_constant(wgpu::Color {
+                r: post::BLOOM_SCATTER,
+                g: post::BLOOM_SCATTER,
+                b: post::BLOOM_SCATTER,
+                a: post::BLOOM_SCATTER,
+            });
+            raster::cover(&mut pass, &self.post_gpu.bloom_up, group);
+        }
+    }
+
+    fn encode_debug_view(&mut self, enc: &mut wgpu::CommandEncoder, output: &wgpu::TextureView) {
+        let device = &self.ctx.device;
+        let format = self.output_format;
+        let gpu = self
+            .debug_gpu
+            .get_or_insert_with(|| DebugGpu::new(device, format));
+        let sources = Sources {
+            hdr: &self.targets.hdr_view,
+            hiz: self.screen_gpu.hiz_view(),
+            normals: &self.targets.normal_view,
+            gtao: self.screen_gpu.gtao_view(),
+            ssr: self.screen_gpu.ssr_view(),
+            ssgi: self.screen_gpu.ssgi_view(),
+            contact: self.screen_gpu.contact_view(),
+            velocity: &self.targets.velocity_view,
+            reactive: &self.targets.reactive_view,
+            sea_mask: &self.targets.sea_mask_view,
+            local: self.post_gpu.local.view(),
+            bloom: &self.post_gpu.bloom.mip_views[0],
+            screen: &self.screen_gpu.uniform,
+        };
+        gpu.encode(
+            device,
+            &self.ctx.queue,
+            enc,
+            output,
+            self.debug_view,
+            &sources,
+        );
     }
 }

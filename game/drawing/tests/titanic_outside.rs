@@ -3,7 +3,6 @@
 use crate::common;
 
 use drawing::axes;
-use drawing::bodywork;
 use drawing::fittings::{EveryPart, Fittings, Placement};
 use drawing::hull_gear;
 use drawing::hull_shape::HullShape;
@@ -285,7 +284,7 @@ fn nothing_of_her_stands_out_through_her_counter() {
             assert!(z.abs() < side + 0.35, "{} at {x}: {z} of {side}", room.name);
         }
     }
-    let body = ship_drawing::body_builder(&layout, &bodywork::threads);
+    let body = common::body(&layout);
     let mut asked = 0;
     for corner in body.to_mesh().0 {
         let at = axes::to_sim(corner.pos.into());

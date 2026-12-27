@@ -223,7 +223,7 @@ impl InnerWater {
     }
 
     /// The flow at each corner (ADR 0055): its way in the tangent, its speed in `w`.
-    fn carry(&mut self, builder: &mut MeshBuilder, cell: usize) {
+    fn carry(&self, builder: &mut MeshBuilder, cell: usize) {
         let still = |tangent: Tangent| {
             if tangent.truncate().length_squared() > 1e-12 {
                 tangent.truncate().extend(0.0)

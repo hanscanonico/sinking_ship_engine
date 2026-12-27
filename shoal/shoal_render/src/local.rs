@@ -1,6 +1,8 @@
 //! Local exposure (ADR 0096): a room seen from the deck lifted, the day seen from a room lowered.
 
 use crate::bind;
+use crate::raster;
+use crate::texture::{self, flat, DRAWN_AND_READ};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LocalExposure {
@@ -117,25 +119,7 @@ impl LocalGpu {
         scene: (u32, u32),
     ) -> ([wgpu::TextureView; 2], [wgpu::BindGroup; 3]) {
         let (w, h) = Self::size_for(scene);
-        let target = |label| {
-            let tex = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(label),
-                size: wgpu::Extent3d {
-                    width: w,
-                    height: h,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            });
-            tex.create_view(&Default::default())
-        };
+        let target = |label| texture::target(device, label, flat(w, h), FORMAT, DRAWN_AND_READ);
         let views = [target("local"), target("local across")];
         let apart = (h as f32 / HEIGHT).max(1.0);
         let group = |view: &wgpu::TextureView, step: [f32; 2]| {
@@ -177,23 +161,14 @@ impl LocalGpu {
             (&self.blur, &self.views[0], &self.groups[2]),
         ];
         for (pipeline, view, group) in passes {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("local exposure"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                timestamp_writes: timer.render("local exposure"),
-                ..Default::default()
-            });
-            pass.set_pipeline(pipeline);
-            pass.set_bind_group(0, group, &[]);
-            pass.draw(0..3, 0..1);
+            let mut pass = raster::begin(
+                enc,
+                "local exposure",
+                view,
+                raster::CLEARED,
+                timer.render("local exposure"),
+            );
+            raster::cover(&mut pass, pipeline, group);
         }
     }
 }

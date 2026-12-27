@@ -217,6 +217,24 @@ enum Builder {
 }
 
 impl Builder {
+    /// Whether it took the job, and what is built; aside it takes one once the last is back.
+    fn give(&mut self, job: Job, framed: bool) -> (bool, Vec<Built>) {
+        match self {
+            Builder::InTurn(pieces) => (true, vec![build(pieces, job)]),
+            Builder::Aside { jobs, built, busy } => {
+                let mut came: Vec<Built> = built.try_iter().collect();
+                *busy &= came.is_empty();
+                let sent = !*busy && !job.pieces.is_empty() && jobs.send(job).is_ok();
+                if sent {
+                    let done = if framed { built.recv().ok() } else { None };
+                    *busy = done.is_none();
+                    came.extend(done);
+                }
+                (sent, came)
+            }
+        }
+    }
+
     /// The newest job first, one waiting behind it dropped; ends when the water is dropped.
     fn aside(mut pieces: Vec<Option<PieceWater>>, waters: Vec<Option<WaterOf>>) -> Builder {
         let (jobs, inbox) = std::sync::mpsc::channel::<Job>();
@@ -550,30 +568,11 @@ impl SinkingWater {
             self.drawn.push((index, matrix));
         }
 
-        // Sent only when the last has come back: the pours are aged from the seconds sent.
-        let mut came = Vec::new();
-        let sent = match self.builder.as_mut() {
-            Some(Builder::InTurn(pieces)) => {
-                came.push(build(pieces, job));
-                true
-            }
-            Some(Builder::Aside { jobs, built, busy }) => {
-                while let Ok(done) = built.try_recv() {
-                    came.push(done);
-                    *busy = false;
-                }
-                let send = !*busy && !job.pieces.is_empty();
-                if send && jobs.send(job).is_ok() {
-                    let done = if self.framed { built.recv().ok() } else { None };
-                    *busy = done.is_none();
-                    came.extend(done);
-                    true
-                } else {
-                    false
-                }
-            }
-            None => false,
-        };
+        let framed = self.framed;
+        let builder = self.builder.as_mut();
+        let (sent, came) =
+            builder.map_or_else(Default::default, |builder| builder.give(job, framed));
+        // The pours are aged from the seconds sent.
         if sent {
             self.poured_at = Some(seconds);
         }

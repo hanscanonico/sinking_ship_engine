@@ -1,6 +1,6 @@
 //! Her sinking on the CPU, by the match's clock (the wreckage afloat by the sea's), for `gpu`.
 
-use super::plan::SinkingPlan;
+use super::plan::{DeckPlan, FunnelPlan, SinkingPlan};
 use super::water::SinkingWater;
 use super::{Played, Step};
 use crate::match_loop::Seen;
@@ -794,36 +794,18 @@ impl SinkingScene {
         frame.chunks.clear();
         for (piece, debris) in self.debris.iter().enumerate() {
             let ship = matrices[piece];
-            for drawn in debris.pieces() {
-                frame.splinters.push(
-                    ship * Mat4::from_scale_rotation_translation(
-                        Vec3::splat(drawn.scale),
-                        drawn.turn,
-                        drawn.at,
-                    ),
-                );
-            }
-            let falling = (!self.throws_unseen).then(|| debris.chunks());
-            for drawn in falling.into_iter().flatten() {
-                frame.chunks.push(
-                    ship * Mat4::from_scale_rotation_translation(
-                        Vec3::splat(drawn.scale),
-                        drawn.turn,
-                        drawn.at,
-                    ),
-                );
-            }
-        }
-
-        frame.rents.clear();
-        if let Some(plan) = &self.plan {
-            for (slot, rent) in self.rents.torn().iter().enumerate() {
-                if rent.shown {
-                    let piece = plan.along(standing, rent.x) as usize;
-                    frame
-                        .rents
-                        .push((slot, matrices.get(piece).copied().unwrap_or(matrices[0])));
-                }
+            let placed = |scale: f32, turn: Quat, at: Vec3| {
+                ship * Mat4::from_scale_rotation_translation(Vec3::splat(scale), turn, at)
+            };
+            let splinters = debris.pieces().into_iter();
+            frame
+                .splinters
+                .extend(splinters.map(|drawn| placed(drawn.scale, drawn.turn, drawn.at)));
+            if !self.throws_unseen {
+                let chunks = debris.chunks().into_iter();
+                frame
+                    .chunks
+                    .extend(chunks.map(|drawn| placed(drawn.scale, drawn.turn, drawn.at)));
             }
         }
 
@@ -842,69 +824,30 @@ impl SinkingScene {
             }
         }
 
+        frame.rents.clear();
         frame.decks.clear();
         frame.funnels.clear();
         frame.fires.clear();
         frame.iceberg = None;
         if let Some(plan) = &self.plan {
-            for (index, deck) in plan.decks.iter().enumerate() {
-                let fallen = if tick < deck.at as f64 {
-                    0.0
-                } else {
-                    ((tick - deck.at as f64) * Ticks::SECONDS_PER_TICK / FALL_SECONDS)
-                        .clamp(0.0, 1.0)
-                };
-                let piece = plan.along(standing, deck.middle) as usize;
-                let ship = matrices.get(piece).copied().unwrap_or(matrices[0]);
-                let wrecked = deck_wreck::wrecked(&deck.platform, deck.floor, fallen);
-                let wreck = &self.wrecks[index];
-                let apart = DeckWreck::apart(fallen) as f32;
-                let shards = wreck
-                    .rests
-                    .iter()
-                    .map(|rest| {
-                        let rest = mat4_of(rest);
-                        let (_, turn, at) = rest.to_scale_rotation_translation();
-                        Mat4::from_rotation_translation(
-                            Quat::IDENTITY.slerp(turn, apart),
-                            Vec3::ZERO.lerp(at, apart),
-                        )
-                    })
-                    .collect();
-                frame.decks.push(DeckShown {
-                    deck: index,
-                    node: ship * mat4_of(&wrecked),
-                    piece: ship,
-                    rim: !wreck.breaks || fallen <= 0.0,
-                    torn: wreck.breaks && fallen > 0.0,
-                    loose: wreck.breaks && fallen >= 1.0,
-                    shards,
-                    lit: now.pose.collapsing.contains(&deck.platform.name)
-                        && (now.tick / BLINK_TICKS) % 2 == 0,
-                });
-            }
-
-            for (index, funnel) in plan.funnels.iter().enumerate() {
+            let ship_at = |x: f64| {
+                let piece = plan.along(standing, x) as usize;
+                matrices.get(piece).copied().unwrap_or(matrices[0])
+            };
+            let torn = self.rents.torn().iter().enumerate();
+            let torn = torn.filter(|(_, rent)| rent.shown);
+            frame
+                .rents
+                .extend(torn.map(|(slot, rent)| (slot, ship_at(rent.x))));
+            let decks = plan.decks.iter().zip(&self.wrecks).enumerate();
+            frame.decks.extend(decks.map(|(index, (deck, wreck))| {
+                deck_shown(index, deck, wreck, ship_at(deck.middle), tick, now)
+            }));
+            let funnels = plan.funnels.iter().enumerate();
+            frame.funnels.extend(funnels.map(|(index, funnel)| {
                 let blocker = &plan.layouts[0].blockers[funnel.blocker];
-                let piece = plan.along(standing, blocker.centre.x) as usize;
-                let ship = matrices.get(piece).copied().unwrap_or(matrices[0]);
-                // Standing until the pose has its fall (warned), as Unity's did.
-                let falling = now
-                    .pose
-                    .falls
-                    .iter()
-                    .any(|fall| fall.fitting.name == funnel.fall.fitting.name);
-                let turned = if falling {
-                    funnel_turned(&funnel.fall, tick, funnel.rest, funnel.foot)
-                } else {
-                    Mat4::IDENTITY
-                };
-                frame.funnels.push(FunnelShown {
-                    funnel: index,
-                    piece: ship,
-                    standing: ship * turned,
-                });
-            }
+                funnel_shown(index, funnel, ship_at(blocker.centre.x), tick, now)
+            }));
 
             let changed = self.fires.waver(
                 tick * Ticks::SECONDS_PER_TICK,
@@ -919,8 +862,7 @@ impl SinkingScene {
                 if !on || level <= 0.0 {
                     continue;
                 }
-                let piece = plan.along(standing, fire.mouth.x) as usize;
-                let ship = matrices.get(piece).copied().unwrap_or(matrices[0]);
+                let ship = ship_at(fire.mouth.x);
                 frame.fires.push(FireShown {
                     fire: index,
                     level,
@@ -946,6 +888,57 @@ impl SinkingScene {
         self.water.sprites(&mut frame.sprites);
         frame.foam.clear();
         self.fx.foam(&mut frame.foam);
+    }
+}
+
+fn deck_shown(
+    index: usize,
+    deck: &DeckPlan,
+    wreck: &DeckWreck,
+    ship: Mat4,
+    tick: f64,
+    now: &Seen,
+) -> DeckShown {
+    let fallen = ((tick - deck.at as f64) * Ticks::SECONDS_PER_TICK / FALL_SECONDS).clamp(0.0, 1.0);
+    let wrecked = deck_wreck::wrecked(&deck.platform, deck.floor, fallen);
+    let apart = DeckWreck::apart(fallen) as f32;
+    let shard = |rest| {
+        let (_, turn, at) = mat4_of(rest).to_scale_rotation_translation();
+        Mat4::from_rotation_translation(
+            Quat::IDENTITY.slerp(turn, apart),
+            Vec3::ZERO.lerp(at, apart),
+        )
+    };
+    DeckShown {
+        deck: index,
+        node: ship * mat4_of(&wrecked),
+        piece: ship,
+        rim: !wreck.breaks || fallen <= 0.0,
+        torn: wreck.breaks && fallen > 0.0,
+        loose: wreck.breaks && fallen >= 1.0,
+        shards: wreck.rests.iter().map(shard).collect(),
+        lit: now.pose.collapsing.contains(&deck.platform.name) && (now.tick / BLINK_TICKS) % 2 == 0,
+    }
+}
+
+/// Standing until the pose has its fall (warned), as Unity's did.
+fn funnel_shown(
+    index: usize,
+    funnel: &FunnelPlan,
+    ship: Mat4,
+    tick: f64,
+    now: &Seen,
+) -> FunnelShown {
+    let name = &funnel.fall.fitting.name;
+    let mut falls = now.pose.falls.iter();
+    let turned = match falls.any(|fall| fall.fitting.name == *name) {
+        true => funnel_turned(&funnel.fall, tick, funnel.rest, funnel.foot),
+        false => Mat4::IDENTITY,
+    };
+    FunnelShown {
+        funnel: index,
+        piece: ship,
+        standing: ship * turned,
     }
 }
 

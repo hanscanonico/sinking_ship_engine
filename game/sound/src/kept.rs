@@ -326,7 +326,7 @@ impl KeptSounds {
         if beats > 0.0 && self.beat <= 0.0 {
             self.beat = 1.0 / lerp(HEART_SLOW, HEART_QUICK, beats);
             let spec = &kit.kept.heart;
-            self.inward(ctl, clips, rng, spec, beats, 1.0);
+            inward(ctl, clips, rng, spec, beats, 1.0);
         }
 
         if body.under {
@@ -339,7 +339,7 @@ impl KeptSounds {
             self.breathes_in = false;
             self.breath = BREATH_QUICK;
             let spec = &kit.kept.breath_in;
-            self.inward(ctl, clips, rng, spec, 1.0, 0.92 * body.voice);
+            inward(ctl, clips, rng, spec, 1.0, 0.92 * body.voice);
         }
         self.held = 0.0;
         self.breath -= dt;
@@ -351,33 +351,7 @@ impl KeptSounds {
                 &kit.kept.breath_out
             };
             self.breathes_in = !self.breathes_in;
-            self.inward(ctl, clips, rng, spec, breathes, body.voice);
-        }
-    }
-
-    /// Heard in the head, `share` 0…1 of its hardest.
-    fn inward(
-        &self,
-        ctl: &mut Controller,
-        clips: &mut Clips,
-        rng: &mut Rng,
-        spec: &KeptSpec,
-        share: f32,
-        voice: f32,
-    ) {
-        let Some(name) = spec.files.get(rng.below(spec.files.len().max(1))) else {
-            return;
-        };
-        if let Ok(clip) = clips.load(name) {
-            let gain = db_to_gain(spec.db + lerp(GENTLE_DB, 0.0, share));
-            ctl.play(
-                &clip,
-                VoiceParams::on(Bus::Sfx)
-                    .gain(gain)
-                    .pitch(spec.pitch * voice * rng.range(0.96, 1.04))
-                    .priority(spec.priority)
-                    .send(spec.send),
-            );
+            inward(ctl, clips, rng, spec, breathes, body.voice);
         }
     }
 
@@ -398,6 +372,31 @@ impl KeptSounds {
         for (_, voice) in self.pours.drain() {
             ctl.stop(voice, 0.5);
         }
+    }
+}
+
+/// Heard in the head, `share` 0…1 of its hardest.
+fn inward(
+    ctl: &mut Controller,
+    clips: &mut Clips,
+    rng: &mut Rng,
+    spec: &KeptSpec,
+    share: f32,
+    voice: f32,
+) {
+    let Some(name) = spec.files.get(rng.below(spec.files.len().max(1))) else {
+        return;
+    };
+    if let Ok(clip) = clips.load(name) {
+        let gain = db_to_gain(spec.db + lerp(GENTLE_DB, 0.0, share));
+        ctl.play(
+            &clip,
+            VoiceParams::on(Bus::Sfx)
+                .gain(gain)
+                .pitch(spec.pitch * voice * rng.range(0.96, 1.04))
+                .priority(spec.priority)
+                .send(spec.send),
+        );
     }
 }
 

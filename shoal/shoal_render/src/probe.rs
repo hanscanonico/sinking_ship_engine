@@ -1,6 +1,8 @@
 //! The eye's room as a box-projected cube map (Unity's EyeReflection); lights `LAYER_INSIDE` only.
 
 use crate::bind;
+use crate::raster::{self, Raster};
+use crate::texture::{self, flat};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
@@ -129,41 +131,21 @@ impl ProbeGpu {
                 ..Default::default()
             })
         };
-        let depth_view = device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("probe depth"),
-                size: wgpu::Extent3d {
-                    width: PROBE_SIZE,
-                    height: PROBE_SIZE,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: crate::DEPTH_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            })
-            .create_view(&Default::default());
+        let depth_view = texture::target(
+            device,
+            "probe depth",
+            flat(PROBE_SIZE, PROBE_SIZE),
+            crate::DEPTH_FORMAT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT,
+        );
         let attachment = |label, format| {
-            device
-                .create_texture(&wgpu::TextureDescriptor {
-                    label: Some(label),
-                    size: wgpu::Extent3d {
-                        width: PROBE_SIZE,
-                        height: PROBE_SIZE,
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format,
-                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                    view_formats: &[],
-                    texture_binding_view_dimension: None,
-                })
-                .create_view(&Default::default())
+            texture::target(
+                device,
+                label,
+                flat(PROBE_SIZE, PROBE_SIZE),
+                format,
+                wgpu::TextureUsages::RENDER_ATTACHMENT,
+            )
         };
         let mask_view = attachment("probe sea mask", crate::SEA_MASK_FORMAT);
         let normal_view = attachment("probe normals", crate::screen::NORMAL_FORMAT);
@@ -215,27 +197,17 @@ impl ProbeGpu {
         let module = crate::shader(device, "probe filter", "probe_filter");
         let pl = bind::pipeline_layout(device, "probe filter", &[&layout]);
         let pipe = |entry: &str| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(entry),
+            Raster {
+                label: entry,
                 layout: Some(&pl),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("vs_full"),
-                    compilation_options: Default::default(),
-                    buffers: &[],
-                },
-                primitive: Default::default(),
-                depth_stencil: None,
-                multisample: Default::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some(entry),
-                    compilation_options: Default::default(),
-                    targets: &[Some(FORMAT.into())],
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
+                module: &module,
+                vertex: "vs_full",
+                corners: &[],
+                cull: None,
+                depth: None,
+                fragment: Some((entry, &[Some(FORMAT.into())])),
+            }
+            .made(device)
         };
         let down = pipe("fs_down");
         let ggx = pipe("fs_ggx");
@@ -346,20 +318,13 @@ impl ProbeGpu {
                     &self.raw_mip_groups[m as usize - 1],
                 )
             };
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("probe filter"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: target,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                timestamp_writes: timer.render("probe filter"),
-                ..Default::default()
-            });
+            let mut pass = raster::begin(
+                enc,
+                "probe filter",
+                target,
+                raster::CLEARED,
+                timer.render("probe filter"),
+            );
             pass.set_pipeline(pipe);
             pass.set_bind_group(0, group, &[off]);
             pass.draw(0..3, 0..1);

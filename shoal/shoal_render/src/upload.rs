@@ -1,5 +1,6 @@
 //! Uploads of data baked offline (`shoal_asset::bake`): meshes, and textures with their mips.
 
+use crate::texture::{self, flat};
 use glam::Vec4;
 use wgpu::util::DeviceExt;
 
@@ -565,21 +566,14 @@ impl Renderer {
         block_bytes: u32,
     ) -> TextureHandle {
         let device = &self.ctx.device;
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("material texture"),
-            size: wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: mips.len() as u32,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+        let texture = texture::made(
+            device,
+            "material texture",
+            flat(width, height),
+            mips.len() as u32,
             format,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
+            wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        );
         for (level, data) in mips.iter().enumerate() {
             let (w, h) = ((width >> level).max(1), (height >> level).max(1));
             // Copies of compressed levels cover whole blocks (the level's physical size).

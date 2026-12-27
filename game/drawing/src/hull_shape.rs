@@ -673,12 +673,7 @@ impl HullShape {
         let side = if way > 0 { 0 } else { 1 };
         let aft_reach = self.line_at(side, fore - 1, y, way);
         let fore_reach = self.line_at(side, fore, y, way);
-        let span = stations[fore] - stations[fore - 1];
-        let share = if span > 0.0 {
-            (x - stations[fore - 1]) / span
-        } else {
-            0.0
-        };
+        let share = self.share(x, fore);
         if aft_reach.is_nan() || fore_reach.is_nan() {
             return if share <= 0.5 { aft_reach } else { fore_reach };
         }
@@ -692,13 +687,7 @@ impl HullShape {
             return false;
         }
         let fore = self.fore(x);
-        let span = stations[fore] - stations[fore - 1];
-        let share = if span > 0.0 {
-            (x - stations[fore - 1]) / span
-        } else {
-            0.0
-        };
-        self.reaches_between(fore, share, y, way)
+        self.reaches_between(fore, self.share(x, fore), y, way)
     }
 
     /// Asked millions of times on a Titanic: stations searched once for both (Eaves.OpenAir).
@@ -709,15 +698,8 @@ impl HullShape {
             return false;
         }
         let fore = self.fore(x);
-        let span = stations[fore] - stations[fore - 1];
-        let share = if span > 0.0 {
-            (x - stations[fore - 1]) / span
-        } else {
-            0.0
-        };
-        let aft_keel = self.lines[0][fore - 1][0].y;
-        let fore_keel = self.lines[0][fore][0].y;
-        let keel = aft_keel + (fore_keel - aft_keel) * share;
+        let share = self.share(x, fore);
+        let keel = self.keel_between(fore, share);
         !keel.is_nan() && y > keel && !self.reaches_between(fore, share, y, way)
     }
 
@@ -764,16 +746,22 @@ impl HullShape {
             return f64::NAN;
         }
         let fore = self.fore(x);
+        self.keel_between(fore, self.share(x, fore))
+    }
+
+    fn keel_between(&self, fore: usize, share: f64) -> f64 {
         let aft_keel = self.lines[0][fore - 1][0].y;
         let fore_keel = self.lines[0][fore][0].y;
-        let span = stations[fore] - stations[fore - 1];
-        aft_keel
-            + (fore_keel - aft_keel)
-                * if span > 0.0 {
-                    (x - stations[fore - 1]) / span
-                } else {
-                    0.0
-                }
+        aft_keel + (fore_keel - aft_keel) * share
+    }
+
+    /// How far `x` lies from the station before `fore` to it.
+    fn share(&self, x: f64, fore: usize) -> f64 {
+        let (aft, fore) = (self.stations[fore - 1], self.stations[fore]);
+        match fore > aft {
+            true => (x - aft) / (fore - aft),
+            false => 0.0,
+        }
     }
 
     /// From the second on, by halves: a long ship has hundreds, asked at every point sorted.

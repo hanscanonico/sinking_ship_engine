@@ -1,6 +1,8 @@
 //! TAA (ADR 0037) before the tonemap; FXAA after it but before any overlay, so the UI stays sharp.
 
 use crate::bind;
+use crate::raster;
+use crate::texture::{self, flat, DRAWN_AND_READ};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Antialias {
@@ -67,24 +69,7 @@ impl Fxaa {
         w: u32,
         h: u32,
     ) -> (wgpu::TextureView, wgpu::BindGroup) {
-        let view = device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("tonemapped"),
-                size: wgpu::Extent3d {
-                    width: w,
-                    height: h,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            })
-            .create_view(&Default::default());
+        let view = texture::target(device, "tonemapped", flat(w, h), format, DRAWN_AND_READ);
         let group = bind::group(
             device,
             "fxaa",
@@ -100,22 +85,7 @@ impl Fxaa {
         output: &wgpu::TextureView,
         timer: &crate::timing::GpuTimer,
     ) {
-        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("fxaa"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: output,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            timestamp_writes: timer.render("fxaa"),
-            ..Default::default()
-        });
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.group, &[]);
-        pass.draw(0..3, 0..1);
+        let mut pass = raster::begin(enc, "fxaa", output, raster::CLEARED, timer.render("fxaa"));
+        raster::cover(&mut pass, &self.pipeline, &self.group);
     }
 }

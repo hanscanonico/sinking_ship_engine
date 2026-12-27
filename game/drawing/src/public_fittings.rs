@@ -116,6 +116,15 @@ const LARGE_PICTURE: WallPart = WallPart {
     scale: GVec3::splat(PICTURE_SCALE),
 };
 
+const WALL_SCONCE: WallPart = WallPart {
+    part: SCONCE,
+    height: SCONCE_HEIGHT,
+    half: SCONCE_HALF,
+    low: SCONCE_HEIGHT - 0.12,
+    high: SCONCE_HEIGHT + 0.17,
+    scale: GVec3::ONE,
+};
+
 const LARGE_MIRROR: WallPart = WallPart {
     part: MIRROR,
     height: MIRROR_HEIGHT,
@@ -138,8 +147,17 @@ const HUNG_TAPESTRY: WallPart = WallPart {
     scale: GVec3::ONE,
 };
 
+pub(crate) const NOTICE_BOARD: WallPart = WallPart {
+    part: NOTICES,
+    height: NOTICES_HEIGHT,
+    half: NOTICES_HALF,
+    low: 1.15,
+    high: 1.75,
+    scale: GVec3::ONE,
+};
+
 /// Over a door's head.
-const PLAIN_CLOCK: WallPart = WallPart {
+pub(crate) const PLAIN_CLOCK: WallPart = WallPart {
     part: CLOCK,
     height: 2.05,
     half: CLOCK_RADIUS,
@@ -461,19 +479,7 @@ impl Publics<'_> {
                 continue;
             }
             for along in bays(&posts) {
-                self.wall_part(
-                    WallPart {
-                        part: SCONCE,
-                        height: SCONCE_HEIGHT,
-                        half: SCONCE_HALF,
-                        low: SCONCE_HEIGHT - 0.12,
-                        high: SCONCE_HEIGHT + 0.17,
-                        scale: GVec3::ONE,
-                    },
-                    wall,
-                    along,
-                    glass,
-                );
+                self.wall_part(WALL_SCONCE, wall, along, glass);
             }
             if wall.length() >= SIDEBOARD_RUN && !self.outdoors_beyond(wall) {
                 self.wall_part(
@@ -677,19 +683,7 @@ impl Publics<'_> {
         let mut boarded = None;
         'walls: for (at, wall) in clear.iter().enumerate() {
             for along in spots(wall, 1.6, 0.6, 1.2) {
-                if self.wall_part(
-                    WallPart {
-                        part: NOTICES,
-                        height: NOTICES_HEIGHT,
-                        half: NOTICES_HALF,
-                        low: 1.15,
-                        high: 1.75,
-                        scale: GVec3::ONE,
-                    },
-                    wall,
-                    along,
-                    glass,
-                ) {
+                if self.wall_part(NOTICE_BOARD, wall, along, glass) {
                     self.wall_part(PLAIN_CLOCK, wall, along, glass);
                     boarded = Some(at);
                     break 'walls;
@@ -964,19 +958,7 @@ impl Publics<'_> {
     fn sconces(&mut self, wall: &Wall, pitch: f64, taken: &[Range<f64>], glass: &[Pane]) {
         for along in self.places(wall, pitch, SCONCE_HALF, 0.25, On::Stile) {
             if !taken.iter().any(|taken| taken.contains(&along)) {
-                self.wall_part(
-                    WallPart {
-                        part: SCONCE,
-                        height: SCONCE_HEIGHT,
-                        half: SCONCE_HALF,
-                        low: SCONCE_HEIGHT - 0.12,
-                        high: SCONCE_HEIGHT + 0.17,
-                        scale: GVec3::ONE,
-                    },
-                    wall,
-                    along,
-                    glass,
-                );
+                self.wall_part(WALL_SCONCE, wall, along, glass);
             }
         }
     }

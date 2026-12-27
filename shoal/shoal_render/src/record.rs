@@ -1,5 +1,6 @@
 //! A frame's passes cut into runs recorded in parallel, submitted in row order (ADR 0018).
 
+use crate::raster;
 use std::ops::Range;
 
 use crate::occlusion::List;
@@ -300,6 +301,16 @@ impl<'a> Bound<'a> {
     }
 }
 
+fn draw_body(pass: &mut wgpu::RenderPass<'_>, m: &crate::GpuMesh, b: &crate::batch::SkinBatch) {
+    pass.set_vertex_buffer(0, m.vertices.slice(..));
+    pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+    pass.draw_indexed(
+        m.first_index..m.first_index + m.index_count,
+        0,
+        b.start..b.start + b.count,
+    );
+}
+
 /// Batch `b` drawn alone, at its level of detail (ADR 0051).
 fn draw(pass: &mut wgpu::RenderPass<'_>, m: &crate::MeshSlot, b: &crate::Batch) {
     let (first, count) = m.range(b.lod);
@@ -310,7 +321,7 @@ fn draw(pass: &mut wgpu::RenderPass<'_>, m: &crate::MeshSlot, b: &crate::Batch) 
     );
 }
 
-fn same_buffers(a: &crate::GpuMesh, b: &crate::GpuMesh) -> bool {
+pub(crate) fn same_buffers(a: &crate::GpuMesh, b: &crate::GpuMesh) -> bool {
     a.vertices == b.vertices && a.indices == b.indices
 }
 
@@ -429,6 +440,20 @@ impl Renderer {
             commands += 1;
         }
         commands
+    }
+
+    /// A picture beside the frame's own: the probe's face, a mirror's.
+    pub(crate) fn record_aside(
+        &self,
+        prep: &Prepared,
+        targets: &PassTargets,
+        stats: &mut FrameStats,
+    ) -> Vec<wgpu::CommandBuffer> {
+        let shape = targets.shape(prep, false);
+        let same = |a, b| self.same_buffers(a, b);
+        let plan = Plan::new(prep, &shape, 0, same, self.multi_draw);
+        let runs = plan.runs(self.record_jobs, self.jobs.threads());
+        self.record_runs(&plan, &runs, prep, targets, stats, true).0
     }
 
     /// In parallel on the pool, or in turn to time each alone; the buffers come in row order.
@@ -576,13 +601,7 @@ impl Renderer {
                 let Some(m) = self.skin.mesh(b.mesh).filter(|_| casts) else {
                     continue;
                 };
-                pass.set_vertex_buffer(0, m.vertices.slice(..));
-                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(
-                    m.first_index..m.first_index + m.index_count,
-                    0,
-                    b.start..b.start + b.count,
-                );
+                draw_body(&mut pass, m, b);
                 stats.draw_calls += 1;
                 commands += 1;
             }
@@ -669,13 +688,7 @@ impl Renderer {
                 };
                 pass.set_pipeline(self.skin.depth.of(self.fringes(b)));
                 pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
-                pass.set_vertex_buffer(0, m.vertices.slice(..));
-                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(
-                    m.first_index..m.first_index + m.index_count,
-                    0,
-                    b.start..b.start + b.count,
-                );
+                draw_body(&mut pass, m, b);
                 stats.draw_calls += 1;
                 commands += 1;
             }
@@ -753,13 +766,7 @@ impl Renderer {
                 };
                 pass.set_pipeline(self.skin.pbr.of(self.fringes(b)));
                 pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
-                pass.set_vertex_buffer(0, m.vertices.slice(..));
-                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(
-                    m.first_index..m.first_index + m.index_count,
-                    0,
-                    b.start..b.start + b.count,
-                );
+                draw_body(&mut pass, m, b);
                 stats.draw_calls += 1;
                 stats.instances += b.count;
                 stats.triangles += u64::from(m.index_count / 3) * u64::from(b.count);
@@ -778,9 +785,7 @@ impl Renderer {
             self.ocean_gpu.draw(&mut pass, &self.frame_bind_group);
             laps.lap(&mut pass, "main: sea");
         }
-        pass.set_pipeline(&self.pipelines.sky);
-        pass.set_bind_group(0, &self.frame_bind_group, &[]);
-        pass.draw(0..3, 0..1);
+        raster::cover(&mut pass, &self.pipelines.sky, &self.frame_bind_group);
         laps.lap(&mut pass, "main: sky");
         if t.sprites && !t.draws_clear(prep) {
             self.record_sprites(&mut pass, stats, false);
@@ -843,13 +848,7 @@ impl Renderer {
                 continue;
             };
             pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
-            pass.set_vertex_buffer(0, m.vertices.slice(..));
-            pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(
-                m.first_index..m.first_index + m.index_count,
-                0,
-                b.start..b.start + b.count,
-            );
+            draw_body(pass, m, b);
             stats.draw_calls += 1;
             commands += 1;
         }

@@ -1,6 +1,7 @@
 //! The sun's cascaded shadow map.
 
 use crate::bind;
+use crate::texture::{self, layered, DRAWN_AND_READ};
 use crate::{CASCADES, SHADOW_FORMAT, SHADOW_SIZE};
 
 pub(crate) struct ShadowGpu {
@@ -19,21 +20,14 @@ impl ShadowGpu {
         layout: &wgpu::BindGroupLayout,
         instances: &wgpu::Buffer,
     ) -> ShadowGpu {
-        let shadow_map = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("shadow map"),
-            size: wgpu::Extent3d {
-                width: SHADOW_SIZE,
-                height: SHADOW_SIZE,
-                depth_or_array_layers: CASCADES as u32,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: SHADOW_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
+        let shadow_map = texture::made(
+            device,
+            "shadow map",
+            layered(SHADOW_SIZE, SHADOW_SIZE, CASCADES as u32),
+            1,
+            SHADOW_FORMAT,
+            DRAWN_AND_READ,
+        );
         let shadow_array_view = shadow_map.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
             ..Default::default()

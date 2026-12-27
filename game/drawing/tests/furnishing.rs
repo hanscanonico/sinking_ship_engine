@@ -346,12 +346,3 @@ fn the_drawing_takes_each_furnished_box_for_its_kind() {
         );
     }
 }
-
-#[test]
-fn her_numbers_are_written_as_her_data_writes_them() {
-    assert_eq!(furnishing::number(5.0), "5.0");
-    assert_eq!(furnishing::number(-0.0), "0.0");
-    assert_eq!(furnishing::number(-5.9375), "-5.9375");
-    assert_eq!(furnishing::number(0.700_000_000_1), "0.7");
-    assert_eq!(furnishing::number(-116.717_549), "-116.7175");
-}

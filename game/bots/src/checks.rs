@@ -12,7 +12,6 @@ use sim::ticks::Ticks;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 /// On end: a shove or a step may leave feet a tick or two off, the next grounding settles them.
 pub const OFF_FLOOR_TICKS: i32 = 15;
@@ -173,14 +172,7 @@ impl EyeCheck {
         let surfaces = faces.borrow_mut().surfaces(up, None);
         let (eye, clip) = {
             let held = surfaces.borrow();
-            let same = Arc::ptr_eq(held.layout(), &layout);
-            let top_of = |blocker: usize, top: f64| {
-                if same {
-                    held.blocker_top(blocker)
-                } else {
-                    top
-                }
-            };
+            let top_of = held.tops_of(&layout);
             // The highest the view puts it: its ease, and a crawler's eye, only ever lower.
             let height = room.eye_height_with(feet, rules.step_height, &top_of);
             let rise = eye_clearance::rise(world_up.y, height);
