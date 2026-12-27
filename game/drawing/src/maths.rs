@@ -92,7 +92,7 @@ pub fn clamp01(value: f64) -> f64 {
 }
 
 /// `to` under `from` eases down.
-pub(crate) fn smoothstep(from: f32, to: f32, x: f32) -> f32 {
+pub fn smoothstep(from: f32, to: f32, x: f32) -> f32 {
     let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
     t * t * (3.0 - (2.0 * t))
 }
