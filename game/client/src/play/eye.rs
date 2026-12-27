@@ -247,13 +247,8 @@ impl Play {
                 .is_some_and(|f| f.settings().press_to_hold);
             self.view.wish(input, look, (keys, press_to_hold), dt);
         }
-        self.view.spectate(input, keys, self.camera.forward());
+        self.view.spectate(input, keys, &self.camera);
         self.view.walk_ghost(input, look, keys, dt);
-        if let Some(game) = &self.view.game {
-            let mut wish = game.wish();
-            wish.free = self.view.free;
-            wish.ghost = self.view.ghost_walks();
-        }
         if self.view.free && !was_free && game && !placed {
             // Out of a seat's eyes: stepped back from its head, now drawn, over its shoulder.
             let back = self.camera.forward() * 2.5 - Vec3::Y * 0.3;
@@ -262,8 +257,21 @@ impl Play {
         if placed || !self.view.free {
             self.view.flown = false;
         }
+        let mut by_hand = placed;
         if self.view.free {
-            self.view.flown |= match_view::fly(&mut self.camera, look, input, dt);
+            let follows = self.view.follows();
+            let taken = |code| follows && match_view::switches(keys, code);
+            let flown = match_view::fly(&mut self.camera, look, input, dt, taken);
+            self.view.flown |= flown;
+            by_hand |= flown;
+        }
+        let eye = self.camera.position;
+        self.camera.position = self.view.trailed(eye, by_hand, dt as f32);
+        if let Some(game) = &self.view.game {
+            let mut wish = game.wish();
+            wish.free = self.view.free;
+            wish.following = self.view.follows();
+            wish.ghost = self.view.ghost_walks();
         }
         if self.view.flown && game {
             self.keep_over_sea(ctx.renderer, self.counted.drawn(ctx.time), dt as f32);

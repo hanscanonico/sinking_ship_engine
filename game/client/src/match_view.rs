@@ -5,6 +5,7 @@ use crate::her_frame::Placed;
 use crate::match_loop::Ticking;
 use crate::match_start::MatchStart;
 use crate::seen::{self, Between, Shown};
+use crate::trail::Trail;
 use crate::waterline::waterline;
 use crate::{applied, rebinding, sinking, view, wish};
 use drawing::burst_look;
@@ -65,6 +66,7 @@ pub struct MatchView {
     /// Flown by the keys, not put by a script: kept out of the open sea (ADR 0100).
     pub flown: bool,
     pub ghost: Option<Ghost>,
+    trail: Trail,
     /// Shown, whose eyes, ghost: a change is a cut, starting the renderer's history (ADR 0037).
     pub seen_from: Option<(bool, Option<usize>, bool)>,
     pub alpha: f64,
@@ -96,6 +98,7 @@ impl MatchView {
             free: true,
             flown: false,
             ghost: None,
+            trail: Trail::default(),
             seen_from: None,
             alpha: 0.0,
             made_on: Arc::default(),
@@ -399,7 +402,7 @@ impl MatchView {
     }
 
     /// MatchView's spectating keys, once the local seat is out; `forward` in the world.
-    pub fn spectate(&mut self, input: &Input, keys: &KeyBindings, forward: Vec3) {
+    pub fn spectate(&mut self, input: &Input, keys: &KeyBindings, camera: &Camera) {
         let Some(game) = &self.game else { return };
         let me = usize::try_from(game.local_seat)
             .ok()
@@ -416,7 +419,7 @@ impl MatchView {
         let pressed = |action: Action| {
             let key = keys.keys_of(action).into_iter().any(|k| match k {
                 KeyInput::Key(code) => input.pressed(code),
-                KeyInput::Mouse(_) => false,
+                KeyInput::Mouse(button) => input.grabbed && input.mouse_pressed(button),
             });
             key || (input.grabbed && keys.pad.pressed(&input.pad, action))
         };
@@ -424,19 +427,47 @@ impl MatchView {
             i32::from(pressed(Action::SpectateNext)) - i32::from(pressed(Action::SpectatePrevious));
         let free = pressed(Action::SpectateFree);
         let ghost = pressed(Action::SpectateGhost);
+        let follow = pressed(Action::SpectateFollow);
         if step != 0 {
             if let Some(game) = &self.game {
                 game.wish().cycle += step;
             }
-            self.free = false;
+            // Following, it goes on to the seat switched to.
+            self.free &= self.trail.follows();
             self.leave_ghost();
         }
         if free {
             self.free = !self.free;
             self.leave_ghost();
         } else if ghost && may_walk {
-            self.toggle_ghost(forward);
+            self.toggle_ghost(camera.forward());
+        } else if let (true, true, Some(head)) = (follow, self.free, self.watched_head()) {
+            self.trail.toggle(camera.position, head);
         }
+    }
+
+    /// Of the seat watched, in the world, whether or not the view is out of its eyes.
+    fn watched_head(&self) -> Option<Vec3> {
+        let game = self.game.as_ref()?;
+        let seat = usize::try_from(game.now.eyes)
+            .ok()
+            .filter(|seat| *seat < game.now.seats.len())?;
+        let height = view::EYE_HEIGHT;
+        let eye = view::eye(&game.then, &game.now, seat, 0.0, 0.0, height, self.alpha);
+        Some(eye.position)
+    }
+
+    pub fn follows(&self) -> bool {
+        self.trail.follows()
+    }
+
+    /// The free eye drawn after the seat it follows; moved `by_hand`, it lets go.
+    pub fn trailed(&mut self, eye: Vec3, by_hand: bool, dt: f32) -> Vec3 {
+        if by_hand || !self.free {
+            self.trail.let_go();
+        }
+        self.watched_head()
+            .map_or(eye, |head| self.trail.step(eye, head, dt))
     }
 
     pub fn stop(&mut self) {
@@ -444,6 +475,7 @@ impl MatchView {
         self.ticking = None;
         self.game = None;
         self.ghost = None;
+        self.trail.let_go();
         self.lit = -1;
         self.latch = bindings::Latch::default();
         self.kick = ViewKick::default();
@@ -479,8 +511,21 @@ fn hands(input: &Input, keys: &KeyBindings, sticks: applied::Sticks) -> rebindin
     }
 }
 
-/// WASD, E up, Q down, Shift faster; a pad's left stick, RT up, LT down, LB faster.
-pub fn fly(camera: &mut Camera, look: applied::Look, input: &Input, dt: f64) -> bool {
+/// Whether a key only switches the seat followed (E and Q, unless rebound), and does not fly.
+pub fn switches(keys: &KeyBindings, code: KeyCode) -> bool {
+    [Action::SpectateNext, Action::SpectatePrevious]
+        .into_iter()
+        .any(|action| keys.keys_of(action).contains(&KeyInput::Key(code)))
+}
+
+/// WASD, E up, Q down, Shift faster, unless `taken`; a pad's left stick, RT up, LT down, LB faster.
+pub fn fly(
+    camera: &mut Camera,
+    look: applied::Look,
+    input: &Input,
+    dt: f64,
+    taken: impl Fn(KeyCode) -> bool,
+) -> bool {
     (camera.yaw, camera.pitch) = look.flown(camera.yaw, camera.pitch, look.counts(input, dt));
     let held = |b| input.grabbed && input.pad.held(b);
     let speed = if input.key(KeyCode::ShiftLeft) || held(PadButton::LeftShoulder) {
@@ -499,7 +544,7 @@ pub fn fly(camera: &mut Camera, look: applied::Look, input: &Input, dt: f64) -> 
         (KeyCode::KeyE, Vec3::Y),
         (KeyCode::KeyQ, -Vec3::Y),
     ] {
-        if input.key(key) {
+        if input.key(key) && !taken(key) {
             mv += way;
         }
     }
@@ -520,6 +565,108 @@ pub fn fly(camera: &mut Camera, look: applied::Look, input: &Input, dt: f64) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::match_loop::MatchLoop;
+    use crate::wish::Wish;
+    use shoal_app::MouseButton;
+    use sim::match_args::{MatchArgs, RunMatch};
+    use std::sync::Mutex;
+
+    /// The bots' match watched, `ticks` in, its eye free at 5 m from the head it watches.
+    fn watched(ticks: i32) -> (MatchView, MatchLoop, Camera) {
+        let args = ["--ship=trawler", "--seed=1701", "--seats=4"].map(str::to_owned);
+        let args = [&args[..], &[format!("--data={}", bots::data_root())]].concat();
+        let mut problems = Vec::new();
+        let config = RunMatch::chosen_config(&MatchArgs::parse(&args), &mut problems)
+            .unwrap_or_else(|| panic!("no match: {}", problems.join("; ")));
+        let runner = bots::bots_only(&config, None);
+        let mut game = MatchLoop::of(runner, -1, Arc::new(Mutex::new(Wish::default())), None);
+        for _ in 0..ticks {
+            game.step();
+        }
+        let mut view = MatchView::new();
+        view.game = Some(game.shown());
+        let head = view.watched_head().expect("a seat watched");
+        let camera = Camera {
+            position: head + Vec3::new(3.0, 4.0, 0.0),
+            ..Camera::default()
+        };
+        (view, game, camera)
+    }
+
+    fn key(code: KeyCode) -> Input {
+        let mut input = Input::default();
+        input.inject_key(code, true);
+        input
+    }
+
+    #[test]
+    fn the_free_eye_follows_the_seat_watched_until_flown_or_let_go() {
+        let (mut view, mut game, camera) = watched(30);
+        let keys = KeyBindings::new();
+        let follow = key(KeyCode::KeyV);
+        let off = camera.position - view.watched_head().expect("a seat");
+        view.spectate(&follow, &keys, &camera);
+        assert!(view.follows() && view.free);
+
+        // Ten seconds on the bots have run about: the eye is where it stood from the head.
+        for _ in 0..300 {
+            game.step();
+        }
+        view.game = Some(game.shown());
+        let head = view.watched_head().expect("a seat");
+        assert!(head.distance(camera.position - off) > 0.5, "it stood still");
+        let eye = view.trailed(camera.position, false, 1.0);
+        assert!(eye.distance(head + off) < 1e-3, "{eye} beside {head}");
+        let nearer = view.trailed(camera.position, false, 1.0 / 60.0);
+        assert!(
+            nearer.distance(eye) < camera.position.distance(eye),
+            "eased"
+        );
+
+        view.spectate(&follow, &keys, &camera);
+        assert!(!view.follows() && view.free, "let go, and free still");
+        view.spectate(&follow, &keys, &camera);
+        assert_eq!(view.trailed(eye, true, 1.0), eye, "flown by hand");
+        assert!(!view.follows());
+    }
+
+    #[test]
+    fn a_seat_switched_to_is_followed_on_and_only_leaves_the_free_eye_unfollowed() {
+        let (mut view, _game, camera) = watched(30);
+        let keys = KeyBindings::new();
+        view.spectate(&key(KeyCode::KeyV), &keys, &camera);
+        view.spectate(&key(KeyCode::KeyE), &keys, &camera);
+        assert!(view.free && view.follows());
+        assert_eq!(view.game.as_ref().expect("a game").wish().cycle, 1);
+
+        // The key that switches does not fly it too, or it would let go.
+        let look = applied::Look::default();
+        let mut flown = camera;
+        let taken = |code| switches(&keys, code);
+        assert!(!fly(&mut flown, look, &key(KeyCode::KeyE), 0.1, taken));
+        assert!(fly(&mut flown, look, &key(KeyCode::KeyW), 0.1, taken));
+
+        view.trail.let_go();
+        view.spectate(&key(KeyCode::KeyE), &keys, &camera);
+        assert!(!view.free, "back to a seat's eyes");
+        view.spectate(&key(KeyCode::KeyV), &keys, &camera);
+        assert!(!view.follows(), "only the free eye follows");
+    }
+
+    #[test]
+    fn a_view_key_put_on_the_mouse_is_heard_while_the_pointer_is_held() {
+        let (mut view, _game, camera) = watched(1);
+        let mut keys = KeyBindings::new();
+        assert!(keys.bind(Action::SpectateNext, KeyInput::Mouse(MouseButton::Back)));
+        let mut input = Input::default();
+        input.inject_mouse((0.0, 0.0), Some((MouseButton::Back, true)));
+        let cycled = |view: &MatchView| view.game.as_ref().expect("a game").wish().cycle;
+        view.spectate(&input, &keys, &camera);
+        assert_eq!(cycled(&view), 0, "the pointer is the menus'");
+        input.grabbed = true;
+        view.spectate(&input, &keys, &camera);
+        assert_eq!(cycled(&view), 1);
+    }
 
     #[test]
     fn the_flown_eye_is_lifted_out_of_the_open_sea_but_not_out_of_her_hull() {

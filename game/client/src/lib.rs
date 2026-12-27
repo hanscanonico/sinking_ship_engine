@@ -80,6 +80,7 @@ mod splash;
 pub mod spray;
 mod straps;
 mod swinging;
+mod trail;
 mod trimmings;
 pub mod ui_art;
 pub mod ui_look;
