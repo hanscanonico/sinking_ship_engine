@@ -147,8 +147,17 @@ const HUNG_TAPESTRY: WallPart = WallPart {
     scale: GVec3::ONE,
 };
 
+pub(crate) const NOTICE_BOARD: WallPart = WallPart {
+    part: NOTICES,
+    height: NOTICES_HEIGHT,
+    half: NOTICES_HALF,
+    low: 1.15,
+    high: 1.75,
+    scale: GVec3::ONE,
+};
+
 /// Over a door's head.
-const PLAIN_CLOCK: WallPart = WallPart {
+pub(crate) const PLAIN_CLOCK: WallPart = WallPart {
     part: CLOCK,
     height: 2.05,
     half: CLOCK_RADIUS,
@@ -674,19 +683,7 @@ impl Publics<'_> {
         let mut boarded = None;
         'walls: for (at, wall) in clear.iter().enumerate() {
             for along in spots(wall, 1.6, 0.6, 1.2) {
-                if self.wall_part(
-                    WallPart {
-                        part: NOTICES,
-                        height: NOTICES_HEIGHT,
-                        half: NOTICES_HALF,
-                        low: 1.15,
-                        high: 1.75,
-                        scale: GVec3::ONE,
-                    },
-                    wall,
-                    along,
-                    glass,
-                ) {
+                if self.wall_part(NOTICE_BOARD, wall, along, glass) {
                     self.wall_part(PLAIN_CLOCK, wall, along, glass);
                     boarded = Some(at);
                     break 'walls;

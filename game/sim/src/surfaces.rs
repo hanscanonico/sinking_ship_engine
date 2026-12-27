@@ -1886,6 +1886,15 @@ impl Surfaces {
         self.tops[self.first_top as usize + blocker]
     }
 
+    /// `blocker_top` for the blockers of `layout`: their data's own where these surfaces are another's.
+    pub fn tops_of(&self, layout: &Arc<ShipLayout>) -> impl Fn(usize, f64) -> f64 + '_ {
+        let same = Arc::ptr_eq(&self.layout, layout);
+        move |blocker, top| match same {
+            true => self.blocker_top(blocker),
+            false => top,
+        }
+    }
+
     /// Whose car's floor it is, numbered in ShipLayout.lifts.
     pub fn lift_of(&self, surface: i32) -> Option<usize> {
         self.is_blocker_top(surface)
