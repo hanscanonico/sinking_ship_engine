@@ -4,6 +4,7 @@ use crate::pour_plan::{self, Burst, ANYWHERE, FROTH_LIFT};
 use sim::aabb::Aabb;
 use sim::air_vents::AirVents;
 use sim::ship_pose::ShipPose;
+use sim::sim_math::SimMath;
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::ship_opening::ShipOpening;
 use sim::sinking::ship_structure::ShipStructure;
@@ -188,8 +189,8 @@ impl PocketPlan {
         if axis == 0 || axis == 2 {
             let flood = &self.structure.cells[cell];
             let middle = (flood.low[axis] + flood.high[axis]) * 0.5;
-            let way = crate::sea_planner::sign(middle - at[axis])
-                * if under == cell as i32 { 1.0 } else { -1.0 };
+            let way =
+                SimMath::sign(middle - at[axis]) * if under == cell as i32 { 1.0 } else { -1.0 };
             at = if axis == 0 {
                 Vec3::new(at.x + way * VENT_BURST * 0.4, at.y, at.z)
             } else {

@@ -5,7 +5,7 @@ use crate::figure_move::FigureMove;
 use crate::figure_moves;
 use crate::fx_pieces;
 use crate::lift_look::{self, Shaft};
-use crate::sea_planner::{records, sign};
+use crate::sea_planner::records;
 use crate::seat_figure::{RUN_SECONDS, RUN_STRIDE, WALK_SECONDS, WALK_STRIDE};
 use crate::sinking_fx::whole;
 use crate::sound_cue::{CueKind, Ground, SoundCue};
@@ -810,10 +810,10 @@ impl CuePlanner {
             pose.of_piece(piece)
         };
         let stretch = self.piece_stretch(if is_whole { 0 } else { piece });
-        let x =
-            ((stretch.x + stretch.y) * 0.5) + (sign(own.trim_deg) * (stretch.y - stretch.x) * 0.5);
+        let x = ((stretch.x + stretch.y) * 0.5)
+            + (SimMath::sign(own.trim_deg) * (stretch.y - stretch.x) * 0.5);
         let z = ((self.hull_low.y + self.hull_high.y) * 0.5)
-            + (sign(own.heel_deg) * (self.hull_high.y - self.hull_low.y) * 0.25);
+            + (SimMath::sign(own.heel_deg) * (self.hull_high.y - self.hull_low.y) * 0.25);
         Vec3::new(x, self.keel, z)
     }
 

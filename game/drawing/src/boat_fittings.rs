@@ -6,6 +6,7 @@ use glam::Vec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
+use sim::sim_math::SimMath;
 use sim::sinking::ship_fitting::FittingKind;
 
 pub const BOAT: &str = "stowed_boat";
@@ -24,17 +25,6 @@ pub(crate) const BOAT_OFF: f32 = 0.45;
 pub(crate) const DAVIT_IN: f32 = 0.7;
 
 pub const SLIVER: f64 = 1e-6;
-
-/// C#'s `Math.Sign`: 0 for 0.
-pub(crate) fn sign(value: f64) -> f64 {
-    if value > 0.0 {
-        1.0
-    } else if value < 0.0 {
-        -1.0
-    } else {
-        0.0
-    }
-}
 
 pub fn dress(fittings: &mut Fittings) {
     let layout = fittings.layout();
@@ -68,7 +58,7 @@ pub fn stowed(layout: &ShipLayout) -> Vec<(Stowed, Vec3)> {
     boats
         .map(|blocker| {
             let area = blocker.area;
-            let side = sign(area.get_center().y);
+            let side = SimMath::sign(area.get_center().y);
             let tall = blocker.top - blocker.bottom;
             let scale = scale(area, tall as f32);
             let boat = Stowed {
@@ -115,7 +105,7 @@ pub fn is_boat(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     if area.size.y < BOAT_OFF as f64 + BOAT_BEAM as f64 * 0.5 {
         return false;
     }
-    let side = sign(area.get_center().y) as i32;
+    let side = SimMath::sign(area.get_center().y) as i32;
     let mut station = false;
     for fitting in &structure.fittings {
         if fitting.kind == FittingKind::Lifeboat && fitting.side == side {

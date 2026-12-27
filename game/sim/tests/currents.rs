@@ -2,6 +2,7 @@
 
 use crate::common;
 
+use common::flooding::{cell, opening_of};
 use common::{deck, matches, sims, sinking};
 use sim::brawl_rules::BrawlRules;
 use sim::match_sim::MatchSim;
@@ -16,7 +17,6 @@ use sim::sim_event::{EventKind, SimEvent};
 use sim::sim_math::SimMath;
 use sim::sink_schedule::{SinkSchedule, SinkScheduleHooks};
 use sim::sinking::cell_map::CellMap;
-use sim::sinking::flood_cell::FloodCell;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::sinking::ship_structure::ShipStructure;
 use sim::ticks::Ticks;
@@ -89,32 +89,6 @@ impl SinkScheduleHooks for Flowing {
     }
 }
 
-fn cell(cell_name: &str, low: Vec3, high: Vec3) -> FloodCell {
-    FloodCell {
-        name: cell_name.to_string(),
-        low,
-        high,
-        ..FloodCell::default()
-    }
-}
-
-fn opening(
-    opening_name: &str,
-    kind: OpeningKind,
-    joins: &[&str],
-    centre: Vec3,
-    size: Vec3,
-) -> ShipOpening {
-    ShipOpening {
-        name: opening_name.to_string(),
-        kind,
-        joins: joins.iter().map(|join| join.to_string()).collect(),
-        centre,
-        size,
-        ..ShipOpening::default()
-    }
-}
-
 /// Its door "to the sky" lies under the sea here, as her decks' do in the plunge.
 fn structure() -> ShipStructure {
     let mut made = ShipStructure::default();
@@ -128,28 +102,28 @@ fn structure() -> ShipStructure {
         ),
     ];
     made.openings = vec![
-        opening(
+        opening_of(
             "door",
             OpeningKind::Door,
             &["aft", "fore"],
             Vec3::new(0.0, DOOR_TALL * 0.5, 0.0),
             Vec3::new(0.0, DOOR_TALL, DOOR_WIDE),
         ),
-        opening(
+        opening_of(
             "gash",
             OpeningKind::Gash,
             &["hold", ShipOpening::SEA],
             Vec3::new(-5.0, -4.0, -4.0),
             Vec3::new(2.0, 1.0, 0.0),
         ),
-        opening(
+        opening_of(
             "sky_door",
             OpeningKind::Door,
             &["hold", ShipOpening::SKY],
             Vec3::new(-5.0, -4.0, 4.0),
             Vec3::new(2.0, 1.0, 0.0),
         ),
-        opening(
+        opening_of(
             "stair",
             OpeningKind::Stairwell,
             &["hold", "aft"],

@@ -494,22 +494,9 @@ impl SpatialIndex {
     fn cell_of(&self, point: Vec2) -> Vec2i {
         let at = (point - self.origin) / self.side;
         Vec2i::new(
-            Self::held(at.x, self.size.x - 1),
-            Self::held(at.y, self.size.y - 1),
+            SimMath::cell_within(at.x, self.size.x - 1),
+            SimMath::cell_within(at.y, self.size.y - 1),
         )
-    }
-
-    /// Godot's clampi(floori()), clamped first so a value past 32 bits still gives `most`.
-    fn held(value: f64, most: i32) -> i32 {
-        if value.is_nan() || value <= 0.0 {
-            return 0;
-        }
-
-        if value >= most as f64 {
-            most
-        } else {
-            SimMath::floor_to_int(value)
-        }
     }
 
     /// The nearest band for a height above or below them all.

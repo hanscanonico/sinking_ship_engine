@@ -62,8 +62,6 @@ pub const KEY_INK: Color = Color::rgb(44, 34, 24);
 /// The results' tables' headings.
 pub const MUTED: Color = Color::rgb(150, 162, 176);
 pub const LOCAL: Color = Color::rgb(255, 217, 77);
-/// Chips, a low height.
-pub const WARN: Color = Color::rgb(255, 64, 51);
 
 /// The shell's RGBA floats 0..1, read as sRGB as the Unity game's panels read a `Color`.
 pub fn color(c: [f32; 4]) -> Color {

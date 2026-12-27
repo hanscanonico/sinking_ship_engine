@@ -13,6 +13,7 @@ use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use sim::sim_event::{EventKind, SimEvent};
+use sim::sim_math::SimMath;
 use sim::sink_schedule::SinkSchedule;
 use sim::sinking::ship_fitting::ShipFitting;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
@@ -952,7 +953,7 @@ fn the_strike_throws_white_water_along_her_waterline() {
         );
         assert!((0.0..=1.0).contains(&sheet.strength));
         assert_eq!(
-            sea_planner::sign(sheet.position.z),
+            SimMath::sign(sheet.position.z),
             side,
             "on the side she is struck"
         );

@@ -1,13 +1,11 @@
 //! TitanicHoleRailsTests, from the Godot test_titanic_hole_rails.gd (#486, #489).
 
-use std::sync::OnceLock;
-
-use crate::common::sinking;
+use crate::titanic_decks::layout;
 use crate::titanic_decks::text::hundredths;
 use sim::ship_blocker::BlockerShape;
 use sim::ship_ramp::RampAxis;
 use sim::sim_math::SimMath;
-use sim::{ShipLayout, ShipPlatform, ShipRamp, Vec2};
+use sim::{ShipPlatform, ShipRamp, Vec2};
 
 /// The least a flight climbs to leave a hole a body falls into: what a body steps up.
 const FLIGHT_RISE: f64 = 0.35;
@@ -22,16 +20,6 @@ const SLACK: f64 = 0.01;
 const WALL: f64 = 1.0;
 /// Ours (0.1 there): no body stands between, and a railing would pin one to the wall (ADR 0451).
 const LINES: f64 = 0.45;
-
-fn layout() -> &'static ShipLayout {
-    static LAYOUT: OnceLock<ShipLayout> = OnceLock::new();
-    LAYOUT.get_or_init(|| {
-        sinking::fleet()
-            .layout("titanic")
-            .unwrap_or_else(|error| panic!("{error}"))
-            .expect("the titanic")
-    })
-}
 
 fn decks(height: f64) -> Vec<&'static ShipPlatform> {
     layout()
