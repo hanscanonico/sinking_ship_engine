@@ -2,7 +2,7 @@ livery scheme hull - bottom - house - funnel 620,150,80 funnel_top 120,120,120 a
 livery lines sheer 920,910,860 80 150 boot - upper -
 livery names "VIGILANT" "VIGILANT" "LIVERPOOL" in 920,910,860
 livery bow "VIGILANT" at 10060 foot 1910 high 280
-livery stern "VIGILANT" at 1000000 foot 210 high 280
+livery stern "VIGILANT" at 1000000 foot 385 high 280
 livery port_of -
 livery laid 1 bands 1 port rows 12fcc35cbeb4540a
 rooms 5 Engine 2 Helm 1 Service 1 Steerage 1

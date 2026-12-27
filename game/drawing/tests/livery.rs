@@ -163,6 +163,13 @@ fn every_ship_wears_her_types_livery() {
             let at = shape.stern_u().map_or(TRANSOM_U, |u| u as f32);
             assert_eq!(stern.at, at, "{name}");
             assert!(stern.foot > 0.0, "{name}");
+            let line = &shape.lines[0][0];
+            let top = line.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
+            let over = top - l.boot as f64 - (stern.foot + stern.height) as f64;
+            assert!(
+                over <= stern.foot as f64 + 1e-6,
+                "{name}: low on her stern: {stern:?}, {over:.2} over it"
+            );
             if let Some(port) = &l.port_of {
                 assert!(port.foot < stern.foot && port.foot > 0.0, "{name}");
             }

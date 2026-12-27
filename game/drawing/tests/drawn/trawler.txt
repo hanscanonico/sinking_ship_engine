@@ -2,7 +2,7 @@ livery scheme hull - bottom - house - funnel 120,120,120 funnel_top 120,120,120 
 livery lines sheer - boot - upper -
 livery names "GY 207" "NORTHERN GEM" "GRIMSBY" in 920,910,860
 livery bow "GY 207" at 13300 foot 2310 high 280
-livery stern -
+livery stern "NORTHERN GEM" at 1000000 foot 325 high 200
 livery port_of -
 livery laid 0 bands 1 port rows 157522a4e880645f
 rooms 11 Engine 1 Helm 1 Hold 2 Saloon 1 Service 1 Steering 1 Tank 4

@@ -369,7 +369,9 @@ fn stern_names(
     let mut height = cap;
     let least = cap * 0.66;
     while height >= least {
-        let foot = top - height - (NAME_UNDER_SHEER * height).max(NAME_UNDER_LEAST);
+        let under_sheer = top - height - (NAME_UNDER_SHEER * height).max(NAME_UNDER_LEAST);
+        // On a stern as low as a tug's, midway up it: clear of her boot-top.
+        let foot = under_sheer.max(0.5 * (boot + top - height));
         if fits(scheme.stern, height, foot) {
             let name = Lettered {
                 words: scheme.stern.to_owned(),
