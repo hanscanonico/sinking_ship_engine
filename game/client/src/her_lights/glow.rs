@@ -109,7 +109,14 @@ mod tests {
     fn her_glow_runs_her_length_over_her_decks_and_is_cut_at_the_sea() {
         let layout = bots::config("titanic", 1, 4).ship.clone();
         let line = GlowLine::of(&layout).expect("her decks");
-        let length = dusk::length_of(&layout).expect("her length") as f32;
+        let ends = layout
+            .platforms
+            .iter()
+            .map(|p| (p.area.position.x, p.area.end().x));
+        let (aft, fore) = ends.fold((f64::MAX, f64::MIN), |(a, f), (x, end)| {
+            (a.min(x), f.max(end))
+        });
+        let length = (fore - aft) as f32;
         assert!((line.fore.x - line.aft.x - length).abs() < 1e-3);
         // Her ship space has its own zero: afloat, she is lifted by her waterline's depth.
         let lift = -crate::waterline::waterline(&layout);

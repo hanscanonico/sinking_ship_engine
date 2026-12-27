@@ -274,16 +274,16 @@ impl Sun {
     }
 
     /// Azimuth in degrees from her bow toward starboard; `end_tick` -1 for none.
-    pub fn at(&self, tick: i32, end_tick: i32, length: Option<f64>) -> (f32, f32) {
-        let sky = dusk::sky(self.time, tick, end_tick, length);
+    pub fn at(&self, tick: i32, end_tick: i32) -> (f32, f32) {
+        let sky = dusk::sky(self.time, tick, end_tick);
         let height = self.argued.unwrap_or(sky.sun_elevation_deg) + self.nudge;
         (height.clamp(SUN_LOWEST, SUN_HIGHEST), sky.sun_azimuth_deg)
     }
 
-    pub fn lighting(&self, tick: i32, end_tick: i32, length: Option<f64>) -> (Lighting, f32) {
-        let (height, azimuth) = self.at(tick, end_tick, length);
+    pub fn lighting(&self, tick: i32, end_tick: i32) -> (Lighting, f32) {
+        let (height, azimuth) = self.at(tick, end_tick);
         let mut light = Lighting::from_sun_elevation(height, azimuth);
-        let sky = dusk::sky(self.time, tick, end_tick, length);
+        let sky = dusk::sky(self.time, tick, end_tick);
         light.cloud_cover = sky.cloud_cover;
         if let Some(thickness) = sky.cloud_thickness {
             light.cloud_thickness = thickness;
@@ -295,8 +295,8 @@ impl Sun {
     }
 
     /// Kept within SUN_LOWEST..SUN_HIGHEST in all.
-    pub fn nudge_by(&mut self, degrees: f32, tick: i32, end_tick: i32, length: Option<f64>) {
-        let base = self.at(tick, end_tick, length).0 - self.nudge;
+    pub fn nudge_by(&mut self, degrees: f32, tick: i32, end_tick: i32) {
+        let base = self.at(tick, end_tick).0 - self.nudge;
         self.nudge = (self.nudge + degrees).clamp(SUN_LOWEST - base, SUN_HIGHEST - base);
     }
 }
@@ -537,35 +537,27 @@ mod tests {
     #[test]
     fn the_time_of_day_is_the_suns_height_and_bearing() {
         let afternoon = Sun::new(TimeOfDay::Afternoon, None);
-        let (height, azimuth) = afternoon.at(0, -1, None);
+        let (height, azimuth) = afternoon.at(0, -1);
         assert_eq!(height, dusk::AFTERNOON_DEG);
         assert_eq!(
             azimuth,
             dusk::azimuth_of_bearing(dusk::AFTERNOON_BEARING_DEG)
         );
-        assert_eq!(
-            afternoon.at(9000, 9000, Some(269.0)),
-            (height, azimuth),
-            "it stands"
-        );
+        assert_eq!(afternoon.at(9000, 9000), (height, azimuth), "it stands");
 
         let dusk_sun = Sun::new(TimeOfDay::Dusk, None);
-        let (low, bearing) = dusk_sun.at(0, 9000, Some(100.0));
+        let (low, bearing) = dusk_sun.at(0, 9000);
         assert_eq!(low, dusk::HIGH_DEG);
         assert_eq!(bearing, dusk::azimuth_of_bearing(dusk::BEARING_DEG));
-        let (lower, _) = dusk_sun.at(9000, 9000, Some(100.0));
+        let (lower, _) = dusk_sun.at(9000, 9000);
         assert!(
             (lower - dusk::LOW_DEG).abs() < 0.2,
             "down as she goes: {lower}"
         );
-        assert_eq!(
-            dusk_sun.at(5000, -1, None).0,
-            dusk::HIGH_DEG,
-            "no end, no gloom"
-        );
+        assert_eq!(dusk_sun.at(5000, -1).0, dusk::HIGH_DEG, "no end, no gloom");
 
-        let (noon, _) = afternoon.lighting(0, -1, None);
-        let (evening, _) = dusk_sun.lighting(0, 9000, None);
+        let (noon, _) = afternoon.lighting(0, -1);
+        let (evening, _) = dusk_sun.lighting(0, 9000);
         assert!(noon.sun_dir.y > 0.5 && evening.sun_dir.y < 0.1);
         assert!(noon.sun_color.length() > evening.sun_color.length());
         assert!(evening.sun_color.z < evening.sun_color.x * 0.8, "warm");
@@ -577,27 +569,27 @@ mod tests {
 
         // The command line's height over the time's; the nudge on top, kept to the sky's.
         let mut argued = Sun::new(TimeOfDay::Dusk, Some(20.0));
-        assert_eq!(argued.at(0, 9000, None).0, 20.0);
-        argued.nudge_by(5.0, 0, 9000, None);
-        assert_eq!(argued.at(0, 9000, None).0, 25.0);
-        argued.nudge_by(500.0, 0, 9000, None);
-        assert_eq!(argued.at(0, 9000, None).0, 89.0);
-        argued.nudge_by(-500.0, 0, 9000, None);
-        assert_eq!(argued.at(0, 9000, None).0, SUN_LOWEST);
+        assert_eq!(argued.at(0, 9000).0, 20.0);
+        argued.nudge_by(5.0, 0, 9000);
+        assert_eq!(argued.at(0, 9000).0, 25.0);
+        argued.nudge_by(500.0, 0, 9000);
+        assert_eq!(argued.at(0, 9000).0, 89.0);
+        argued.nudge_by(-500.0, 0, 9000);
+        assert_eq!(argued.at(0, 9000).0, SUN_LOWEST);
     }
 
     #[test]
     fn the_night_is_its_own_sun_clouds_and_exposure() {
         let night = Sun::new(TimeOfDay::Night, None);
-        let (height, _) = night.at(4000, 9000, Some(269.0));
+        let (height, _) = night.at(4000, 9000);
         assert_eq!(height, dusk::NIGHT_DEG);
-        let (light, _) = night.lighting(4000, 9000, Some(269.0));
+        let (light, _) = night.lighting(4000, 9000);
         assert_eq!(light.sun_color, glam::Vec3::ZERO, "no sun");
         assert_eq!(light.cloud_cover, dusk::NIGHT_CLOUDS);
         assert_eq!(light.cloud_thickness, dusk::NIGHT_CLOUD_THICKNESS);
         assert_eq!(light.moon_lux, 0.0, "moonless");
         assert!(light.purkinje > 0.0);
-        let (day, _) = Sun::new(TimeOfDay::Afternoon, None).lighting(0, -1, None);
+        let (day, _) = Sun::new(TimeOfDay::Afternoon, None).lighting(0, -1);
         assert_eq!(day.purkinje, 0.0);
         assert_eq!(day.cloud_thickness, Lighting::default().cloud_thickness);
 
@@ -628,7 +620,7 @@ mod tests {
     #[test]
     fn the_day_and_the_dusk_expose_their_regions_apart_and_the_night_only_its_lit_ones() {
         for time in [TimeOfDay::Afternoon, TimeOfDay::Dusk] {
-            let (light, _) = Sun::new(time, None).lighting(0, 9000, None);
+            let (light, _) = Sun::new(time, None).lighting(0, 9000);
             let local = light.local_exposure.expect("the day's local exposure");
             let [lift, lower] = dusk::DAY_LOCAL_EXPOSURE;
             assert_eq!((local.lift.share, local.lift.spare, local.lift.most), lift);
@@ -641,7 +633,7 @@ mod tests {
             assert!(-9.0 + local.stops(-9.0) >= -5.0 && local.stops(8.0) <= -2.0);
         }
         // The night's dark is meant: nothing is lifted, however dark; what is lit is lowered.
-        let (night, _) = Sun::new(TimeOfDay::Night, None).lighting(0, 9000, None);
+        let (night, _) = Sun::new(TimeOfDay::Night, None).lighting(0, 9000);
         let local = night.local_exposure.expect("the night's local exposure");
         assert_eq!(local.stops(-12.0), 0.0);
         assert!(local.stops(8.0) <= -2.0 && local.stops(1.5) == 0.0);

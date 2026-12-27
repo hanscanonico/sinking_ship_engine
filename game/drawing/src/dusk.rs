@@ -25,18 +25,9 @@ pub const LOW_DEG: f32 = -1.5;
 /// Degrees about the up, as Unity turned it: the sun off her port bow.
 pub const BEARING_DEG: f32 = 140.0;
 
-/// As SceneAuthoring set it (Unity's Euler 38°, 35°); SUN_LUX in lux.
+/// As SceneAuthoring set it (Unity's Euler 38°, 35°).
 pub const AFTERNOON_DEG: f32 = 38.0;
 pub const AFTERNOON_BEARING_DEG: f32 = 35.0;
-pub(crate) const SUN_LUX: f32 = 120_000.0;
-
-/// Metres, for a ship up to HAZE_LENGTH; a longer one's is her length over HAZE_SPAN times.
-pub(crate) const HAZE_METRES: f64 = 1600.0;
-pub(crate) const HAZE_LENGTH: f64 = 72.0;
-pub(crate) const HAZE_SPAN: f64 = 30.0;
-
-/// SceneAuthoring's fog mean free path, in metres.
-pub(crate) const AFTERNOON_HAZE: f64 = 9000.0;
 
 /// Shoal's `Lighting::cloud_cover`, 0 clear to 1 overcast.
 pub const AFTERNOON_CLOUDS: f32 = 0.4;
@@ -154,29 +145,6 @@ fn flicker_roll(run: i32) -> f32 {
     (h >> 8) as f32 / 16_777_216.0
 }
 
-pub(crate) fn haze_for(length: f64) -> f64 {
-    HAZE_METRES
-        * if length <= HAZE_LENGTH {
-            1.0
-        } else {
-            length / HAZE_SPAN
-        }
-}
-
-pub fn length_of(layout: &sim::ship_layout::ShipLayout) -> Option<f64> {
-    let aft = layout
-        .platforms
-        .iter()
-        .map(|p| p.area.position.x)
-        .fold(f64::MAX, f64::min);
-    let fore = layout
-        .platforms
-        .iter()
-        .map(|p| p.area.end().x)
-        .fold(f64::MIN, f64::max);
-    (fore > aft).then_some(fore - aft)
-}
-
 /// Shoal's azimuth (from her bow, +X, toward starboard, +Z, toward the sun) of a Unity bearing.
 pub fn azimuth_of_bearing(bearing_deg: f32) -> f32 {
     (bearing_deg + 180.0).rem_euclid(360.0)
@@ -220,29 +188,21 @@ pub struct Sky {
     /// Degrees; the azimuth from her bow toward starboard (Shoal's).
     pub sun_elevation_deg: f32,
     pub sun_azimuth_deg: f32,
-    pub sun_lux: f32,
-    pub haze_metres: f64,
-    pub exposure_ev100: (f32, f32),
     /// 0 clear to 1 overcast; a thickness of None is Shoal's own.
     pub cloud_cover: f32,
     pub cloud_thickness: Option<f32>,
-    pub gloom: f64,
     pub purkinje: f32,
     pub local_exposure: Option<[(f32, f32, f32); 2]>,
 }
 
-/// SkyClock's; a `length` of None gives her haze as the afternoon's.
-pub fn sky(time: TimeOfDay, tick: i32, end_tick: i32, length: Option<f64>) -> Sky {
+/// SkyClock's.
+pub fn sky(time: TimeOfDay, tick: i32, end_tick: i32) -> Sky {
     match time {
         TimeOfDay::Afternoon => Sky {
             sun_elevation_deg: AFTERNOON_DEG,
             sun_azimuth_deg: azimuth_of_bearing(AFTERNOON_BEARING_DEG),
-            sun_lux: SUN_LUX,
-            haze_metres: AFTERNOON_HAZE,
-            exposure_ev100: DAY_EXPOSURE,
             cloud_cover: AFTERNOON_CLOUDS,
             cloud_thickness: None,
-            gloom: 0.0,
             purkinje: 0.0,
             local_exposure: Some(DAY_LOCAL_EXPOSURE),
         },
@@ -251,13 +211,9 @@ pub fn sky(time: TimeOfDay, tick: i32, end_tick: i32, length: Option<f64>) -> Sk
             Sky {
                 sun_elevation_deg: sun_deg(gloom),
                 sun_azimuth_deg: azimuth_of_bearing(BEARING_DEG),
-                sun_lux: SUN_LUX,
-                haze_metres: length.map_or(HAZE_METRES, haze_for),
-                exposure_ev100: DAY_EXPOSURE,
                 cloud_cover: DUSK_CLOUDS.0
                     + (DUSK_CLOUDS.1 - DUSK_CLOUDS.0) * (gloom / GLOOM).clamp(0.0, 1.0) as f32,
                 cloud_thickness: None,
-                gloom,
                 purkinje: 0.0,
                 local_exposure: Some(DAY_LOCAL_EXPOSURE),
             }
@@ -265,12 +221,8 @@ pub fn sky(time: TimeOfDay, tick: i32, end_tick: i32, length: Option<f64>) -> Sk
         TimeOfDay::Night => Sky {
             sun_elevation_deg: NIGHT_DEG,
             sun_azimuth_deg: azimuth_of_bearing(NIGHT_BEARING_DEG),
-            sun_lux: SUN_LUX,
-            haze_metres: AFTERNOON_HAZE,
-            exposure_ev100: NIGHT_EXPOSURE,
             cloud_cover: NIGHT_CLOUDS,
             cloud_thickness: Some(NIGHT_CLOUD_THICKNESS),
-            gloom: 0.0,
             purkinje: NIGHT_PURKINJE,
             local_exposure: Some(NIGHT_LOCAL_EXPOSURE),
         },
@@ -298,19 +250,18 @@ mod tests {
 
     #[test]
     fn the_night_is_moonless_and_dark_and_the_sun_far_under() {
-        let night = sky(TimeOfDay::Night, 4500, 9000, Some(269.0));
+        let night = sky(TimeOfDay::Night, 4500, 9000);
         assert!(
             night.sun_elevation_deg < -18.0,
             "past astronomical twilight"
         );
         assert!(
-            night.exposure_ev100.0 < DAY_EXPOSURE.0 - 4.0,
+            NIGHT_EXPOSURE.0 < DAY_EXPOSURE.0 - 4.0,
             "the eye opens far wider"
         );
-        assert!(night.exposure_ev100.1 >= 6.4, "and her rooms still read");
+        assert!(NIGHT_EXPOSURE.1 >= 6.4, "and her rooms still read");
         assert!(night.cloud_cover < AFTERNOON_CLOUDS, "few clouds");
         assert!(night.purkinje > 0.0);
-        assert_eq!(night.gloom, 0.0);
         assert_eq!(code(TimeOfDay::Night), "night");
         assert_eq!(NAMES[TimeOfDay::Night as usize], "Night");
     }
@@ -387,22 +338,14 @@ mod tests {
         };
     }
 
-    #[test]
-    fn the_haze_reaches_as_far_as_her_length_asks() {
-        assert_eq!(haze_for(40.0), HAZE_METRES);
-        assert_eq!(haze_for(HAZE_LENGTH), HAZE_METRES);
-        assert!((haze_for(269.0) - HAZE_METRES * 269.0 / HAZE_SPAN).abs() < 1e-9);
-    }
-
     /// Toward her bow (+X) and to port (−Z).
     #[test]
     fn the_dusk_sun_stands_off_her_port_bow() {
-        let at = sky(TimeOfDay::Dusk, 0, 9000, Some(100.0));
+        let at = sky(TimeOfDay::Dusk, 0, 9000);
         let a = at.sun_azimuth_deg.to_radians();
         assert!(a.cos() > 0.5 && a.sin() < -0.5, "{}", at.sun_azimuth_deg);
         assert_eq!(at.sun_elevation_deg, HIGH_DEG);
-        assert_eq!(at.haze_metres, haze_for(100.0));
-        let noon = sky(TimeOfDay::Afternoon, 4500, 9000, None);
+        let noon = sky(TimeOfDay::Afternoon, 4500, 9000);
         assert_eq!(noon.sun_elevation_deg, AFTERNOON_DEG);
         let a = noon.sun_azimuth_deg.to_radians();
         assert!(a.cos() < 0.0 && a.sin() < 0.0, "high astern of her to port");

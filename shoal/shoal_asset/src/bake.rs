@@ -457,7 +457,6 @@ pub fn load_or_bake_figures(
 #[derive(Clone, Debug)]
 pub struct ModelReport {
     pub source: PathBuf,
-    pub cache_file: PathBuf,
     pub up_to_date: bool,
     /// The model file only; textures are reported apart.
     pub seconds: f64,
@@ -801,7 +800,6 @@ fn bake_model(scan: &Scan, plan: &Plan, recipe: u64) -> Result<ModelReport, Asse
     Ok(ModelReport {
         figure,
         source: scan.glb.clone(),
-        cache_file: plan.cache_path.clone(),
         up_to_date: false,
         seconds: t0.elapsed().as_secs_f64(),
         source_bytes: plan.stamps.iter().map(|s| s.len).sum(),
@@ -885,7 +883,6 @@ fn missing<'a>(plans: &'a [Plan], cache_dir: &Path) -> Vec<&'a TexJob> {
 fn up_to_date(scan: &Scan, plan: &Plan) -> ModelReport {
     ModelReport {
         source: scan.glb.clone(),
-        cache_file: plan.cache_path.clone(),
         up_to_date: true,
         seconds: 0.0,
         source_bytes: plan.stamps.iter().map(|s| s.len).sum(),

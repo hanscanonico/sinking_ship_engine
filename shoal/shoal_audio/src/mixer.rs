@@ -231,7 +231,6 @@ pub struct MixerStats {
     frames: AtomicU64,
     /// Nanoseconds of sound made, at whatever rate.
     clock: AtomicU64,
-    last_ns: AtomicU64,
     max_ns: AtomicU64,
     total_ns: AtomicU64,
     active: AtomicU32,
@@ -243,7 +242,6 @@ pub struct MixerStats {
 pub struct StatsSnapshot {
     pub renders: u64,
     pub frames: u64,
-    pub last_render_us: f64,
     pub max_render_us: f64,
     pub mean_render_us: f64,
     pub active_voices: u32,
@@ -260,7 +258,6 @@ impl MixerStats {
         StatsSnapshot {
             renders,
             frames: self.frames.load(Ordering::Relaxed),
-            last_render_us: self.last_ns.load(Ordering::Relaxed) as f64 / 1000.0,
             max_render_us: self.max_ns.load(Ordering::Relaxed) as f64 / 1000.0,
             mean_render_us: if renders == 0 {
                 0.0
@@ -662,7 +659,6 @@ impl Mixer {
         stats
             .clock
             .store((self.clock * 1e9) as u64, Ordering::Relaxed);
-        stats.last_ns.store(ns, Ordering::Relaxed);
         stats.max_ns.fetch_max(ns, Ordering::Relaxed);
         stats.total_ns.fetch_add(ns, Ordering::Relaxed);
         stats.active.store(
