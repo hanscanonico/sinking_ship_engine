@@ -138,9 +138,7 @@ pub fn dress(fittings: &mut Fittings) {
         )
     };
     for placed in placed {
-        let room = &layout.rooms[placed.room];
-        let inside = fittings.inside_room(room);
-        fittings.add(placed.part, placed.place, inside);
+        fittings.add_in_room(placed.part, placed.place, placed.room);
     }
 }
 

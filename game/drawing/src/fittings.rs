@@ -5,6 +5,7 @@ use crate::hinge_swing::Hinge;
 use crate::paint::Finish;
 use glam::{Mat4, Vec2, Vec3, Vec4};
 use sim::brawl_rules::BrawlRules;
+use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
@@ -441,6 +442,13 @@ impl<'a> Fittings<'a> {
         &self.leaves
     }
 
+    /// The floor each leaf lies open over, and its sill.
+    pub(crate) fn leaf_floors(&self) -> Vec<(Rect2, f64)> {
+        (self.leaves().iter())
+            .map(|leaf| (leaf.lies, leaf.sill))
+            .collect()
+    }
+
     pub fn add_leaf(&mut self, leaf: Leaf) {
         self.leaves.push(leaf);
     }
@@ -509,6 +517,17 @@ impl<'a> Fittings<'a> {
 
     pub fn add(&mut self, part: impl Into<Cow<'static, str>>, place: Mat4, inside: bool) {
         self.place(part.into(), place, inside, Coats::default(), None);
+    }
+
+    /// `room`: numbered in ShipLayout.rooms.
+    pub(crate) fn add_in_room(
+        &mut self,
+        part: impl Into<Cow<'static, str>>,
+        place: Mat4,
+        room: usize,
+    ) {
+        let inside = self.inside_room(&self.layout.rooms[room]);
+        self.add(part, place, inside);
     }
 
     pub(crate) fn add_coated(

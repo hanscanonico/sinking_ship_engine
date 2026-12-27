@@ -5,7 +5,9 @@ use drawing::ShipPaint;
 use glam::{Vec3, Vec4};
 use shoal_asset::bake::{self, BakeOptions, BakedTexture, ImageSource, TexRole};
 use shoal_asset::AssetError;
-use shoal_render::{MaterialDesc, MaterialHandle, Planking, Plating, Renderer, TextureHandle};
+use shoal_render::{
+    srgb_curve, MaterialDesc, MaterialHandle, Planking, Plating, Renderer, TextureHandle,
+};
 use std::path::PathBuf;
 
 /// A paint's look, as its `.mat` has it.
@@ -177,7 +179,7 @@ pub fn plating(paint: ShipPaint) -> Option<Plating> {
         frame: p.frame,
         relief: p.relief,
         weather: p.weather,
-        grime: Vec3::from(p.grime.map(linear)),
+        grime: Vec3::from(p.grime.map(srgb_curve)),
         tide: p.tide,
     })
 }
@@ -189,23 +191,14 @@ pub fn planking(paint: ShipPaint) -> Option<Planking> {
         long: 5.6,
         varied: 0.7,
         weather: 0.6,
-        silver: Vec3::from([0.6, 0.57, 0.52].map(linear)),
+        silver: Vec3::from([0.6, 0.57, 0.52].map(srgb_curve)),
     })
-}
-
-/// Unity's `Mathf.GammaToLinearSpace`.
-pub fn linear(srgb: f32) -> f32 {
-    if srgb <= 0.04045 {
-        srgb / 12.92
-    } else {
-        ((srgb + 0.055) / 1.055).powf(2.4)
-    }
 }
 
 /// The v scale is negative: Shoal reads pictures down from their head where Unity's `v` ran up.
 pub fn desc(paint: ShipPaint) -> MaterialDesc {
     let look = look(paint);
-    let [r, g, b] = look.tint.map(linear);
+    let [r, g, b] = look.tint.map(srgb_curve);
     let tile = 1.0 / tile(paint);
     MaterialDesc {
         base_color: Vec4::new(r, g, b, 1.0),
@@ -346,7 +339,7 @@ pub fn dressed(paint: ShipPaint, mut d: MaterialDesc, livery: Option<&ShipLivery
         _ => None,
     };
     if let Some(tint) = tint {
-        let [r, g, b] = tint.map(linear);
+        let [r, g, b] = tint.map(srgb_curve);
         d.base_color = Vec4::new(r, g, b, 1.0);
     }
     if let Some(plating) = d.plating.as_mut() {
@@ -360,12 +353,13 @@ pub fn dressed(paint: ShipPaint, mut d: MaterialDesc, livery: Option<&ShipLivery
 }
 
 fn linear3(srgb: Srgb) -> Vec3 {
-    Vec3::from(srgb.map(linear))
+    Vec3::from(srgb.map(srgb_curve))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use shoal_render::srgb_to_linear;
 
     fn close(a: f32, b: f32) -> bool {
         (a - b).abs() < 1e-6
@@ -587,7 +581,7 @@ mod tests {
             .to_rgb8();
         let mut sum = Vec3::ZERO;
         for p in picture.pixels() {
-            sum += Vec3::from(p.0.map(|c| linear(c as f32 / 255.0)));
+            sum += Vec3::from(p.0.map(srgb_to_linear));
         }
         let albedo = sum / picture.pixels().len() as f32 * d.base_color.truncate();
         let luminance = albedo.dot(Vec3::new(0.2126, 0.7152, 0.0722));

@@ -1796,7 +1796,7 @@ impl BotBrain {
 
     /// In order of claim; None is the C#'s -1.
     fn urgent(
-        &mut self,
+        &self,
         seen: &Snapshot,
         me: &Snapshot,
         mark: Option<&Snapshot>,
@@ -2066,7 +2066,7 @@ impl BotBrain {
 
     /// Uphill, away from where the slope would carry it.
     fn recover(
-        &mut self,
+        &self,
         steer: &mut Steer,
         me: &Snapshot,
         mark: Option<&Snapshot>,
@@ -2645,7 +2645,7 @@ impl BotBrain {
 
     /// And lets go of a brace: rooted, it would be knocked down.
     fn out_of_cargo(
-        &mut self,
+        &self,
         steer: &mut Steer,
         seen: &Snapshot,
         now_pos: Vec3,

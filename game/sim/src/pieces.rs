@@ -2,6 +2,7 @@
 
 use crate::basis::Basis;
 use crate::faces::Faces;
+use crate::match_config::MatchConfig;
 use crate::player_state::PlayerState;
 use crate::prop_state::PropState;
 use crate::rect2::Rect2;
@@ -33,6 +34,51 @@ struct CutPiece {
 impl CutPiece {
     pub fn new(layout: Arc<ShipLayout>, rails: Vec<i32>) -> Self {
         CutPiece { layout, rails }
+    }
+}
+
+/// What a match's bodies stand on: her decks, their faces as she turns, and her pieces.
+pub struct Floors {
+    pub surfaces: Shared<Surfaces>,
+    pub faces: Shared<Faces>,
+    pub pieces: Shared<Pieces>,
+}
+
+impl Floors {
+    /// From the match's stock of shapes.
+    pub fn of_match(config: &MatchConfig, schedule: &Arc<SinkSchedule>, keep_deg: f64) -> Floors {
+        let stock = config.shapes();
+        let grid = config.grid();
+        let deck = ShapeStock::deck_of(&stock, &config.ship, &grid);
+        let surfaces = Shared::new(Surfaces::new(
+            Arc::clone(&config.ship),
+            Some(grid),
+            Some(&deck),
+        ));
+        let sea = config.sea();
+        let turns = sea.capsized_movement;
+        let faces = Shared::new(Faces::new(
+            Arc::clone(&config.ship),
+            surfaces.clone(),
+            keep_deg,
+            turns,
+            Some(Arc::clone(&stock)),
+            0,
+        ));
+        let pieces = Shared::new(Pieces::new(
+            Arc::clone(&config.ship),
+            Arc::clone(schedule),
+            faces.clone(),
+            keep_deg,
+            turns,
+            sea,
+            Some(stock),
+        ));
+        Floors {
+            surfaces,
+            faces,
+            pieces,
+        }
     }
 }
 

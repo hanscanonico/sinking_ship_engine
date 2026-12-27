@@ -194,24 +194,18 @@ impl WaterFronts {
 
     /// -1 before it starts.
     pub fn reach_of(&self, front: i32, seconds: f64) -> f64 {
-        let mut low = self.from[front as usize] as usize;
-        let mut high = self.from[front as usize + 1] as usize - 1;
-        if seconds < self.times[low] {
+        let first = self.from[front as usize] as usize;
+        let last = self.from[front as usize + 1] as usize - 1;
+        if seconds < self.times[first] {
             return -1.0;
         }
 
-        if seconds >= self.times[high] {
-            return self.reaches[high];
+        if seconds >= self.times[last] {
+            return self.reaches[last];
         }
 
-        while high - low > 1 {
-            let middle = (low + high) >> 1;
-            if self.times[middle] <= seconds {
-                low = middle;
-            } else {
-                high = middle;
-            }
-        }
+        let low = first + SimMath::stretch_of(&self.times[first..=last], seconds);
+        let high = low + 1;
 
         let span = self.times[high] - self.times[low];
         let weight = if span > 0.0 {

@@ -65,6 +65,7 @@ from kit import (  # noqa: E402
     spline,
     stage,
     strand,
+    telegraph_pedestal,
     triangles,
     tube,
 )
@@ -328,35 +329,11 @@ def wing_cab(at):
 def engine_telegraph(at):
     owner = part("engine_telegraph", at)
     axle = 1.0
-    white, brass, wood, dial, iron = [], [], [], [], []
-    foot = [
-        (0.0, 0.0),
-        (0.15, 0.0),
-        (0.152, 0.014),
-        (0.146, 0.03),
-        (0.11, 0.045),
-        (0.1, 0.06),
-        (0.0, 0.062),
-    ]
-    brass.append(lathe(foot, 28))
+    wood, dial, iron = [], [], []
+    brass, white = telegraph_pedestal(28, 24)
     for k in range(4):
         a = math.pi / 4 + math.pi / 2 * k
         brass.append(nut_on((0.128 * math.cos(a), 0.128 * math.sin(a), 0.03), 0.02, 0.008))
-    column = [
-        (0.092, 0.05),
-        (0.075, 0.09),
-        (0.062, 0.16),
-        (0.056, 0.4),
-        (0.052, 0.7),
-        (0.056, 0.76),
-    ]
-    white.append(lathe(column, 24))
-    for z, wide in ((0.2, 0.07), (0.73, 0.066)):
-        collar = [(0.05, -0.016), (wide, -0.012), (wide + 0.004, 0.0), (wide, 0.012), (0.05, 0.016)]
-        brass.append(move(lathe(collar, 24), (0.0, 0.0, z)))
-    brass.append(
-        lathe([(0.05, 0.745), (0.075, 0.76), (0.09, 0.79), (0.095, 0.84), (0.05, 0.86)], 24)
-    )
     # The drum, its axle athwart, a dial on each end under its rim.
     radius, half = 0.17, 0.085
     drum = [

@@ -56,6 +56,22 @@ pub(crate) fn depth(
     }
 }
 
+/// A shadow map's, its casters pushed off by so much, or it would shade them.
+pub(crate) fn shadow_depth(constant: i32, slope_scale: f32) -> wgpu::DepthStencilState {
+    wgpu::DepthStencilState {
+        bias: wgpu::DepthBiasState {
+            constant,
+            slope_scale,
+            clamp: 0.0,
+        },
+        ..depth(
+            wgpu::TextureFormat::Depth32Float,
+            true,
+            wgpu::CompareFunction::LessEqual,
+        )
+    }
+}
+
 pub(crate) const CLEARED: wgpu::LoadOp<wgpu::Color> = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
 
 /// A pass onto one target, with no depth.

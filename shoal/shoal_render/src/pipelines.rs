@@ -330,18 +330,7 @@ impl Pipelines {
                 vertex: "vs",
                 corners: &[Some(Vertex::LAYOUT)],
                 cull: None,
-                depth: Some(wgpu::DepthStencilState {
-                    bias: wgpu::DepthBiasState {
-                        constant: 4,
-                        slope_scale: 2.5,
-                        clamp: 0.0,
-                    },
-                    ..raster::depth(
-                        wgpu::TextureFormat::Depth32Float,
-                        true,
-                        wgpu::CompareFunction::LessEqual,
-                    )
-                }),
+                depth: Some(raster::shadow_depth(4, 2.5)),
                 fragment: None,
             }
             .made(device)

@@ -2,6 +2,21 @@
 
 use wgpu::{BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, ShaderStages};
 
+/// Nothing written in it yet.
+pub(crate) fn bare_buffer(
+    device: &wgpu::Device,
+    label: &str,
+    size: u64,
+    usage: wgpu::BufferUsages,
+) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some(label),
+        size,
+        usage,
+        mapped_at_creation: false,
+    })
+}
+
 /// The stages a layout's entries are seen from: `bind::FRAGMENT.texture(1, D2)`.
 #[derive(Clone, Copy)]
 pub(crate) struct Stages(ShaderStages);

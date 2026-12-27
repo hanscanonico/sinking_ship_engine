@@ -987,10 +987,10 @@ impl Movement {
     }
 
     fn swum_from(&self, feet: Vec3, pose_now: &Arc<ShipPose>, came: f64) -> f64 {
-        let mut surfaces = self.surfaces.borrow_mut();
+        let surfaces = self.surfaces.borrow_mut();
         let sea = BodyWater::height(&surfaces, &self.rules, pose_now, feet);
         if self.rules.foot_round <= 0.0 {
-            return self.swim_step(&mut surfaces, feet, sea);
+            return self.swim_step(&surfaces, feet, sea);
         }
 
         // Ours: a deck or a panel by its body is over its head, not only one over its middle.
@@ -1597,7 +1597,7 @@ impl Movement {
     }
 
     /// Up to `stand_depth` under the sea, its head clear of the deck over it; `step_height` at least.
-    fn swim_step(&self, surfaces: &mut Surfaces, feet: Vec3, sea: f64) -> f64 {
+    fn swim_step(&self, surfaces: &Surfaces, feet: Vec3, sea: f64) -> f64 {
         let height = self.rules.height_at(surfaces, feet);
         let clearance = height - self.rules.step_height;
         let overhead = surfaces.ceiling(feet, clearance) - height;
@@ -1869,6 +1869,17 @@ impl Movement {
         (player.climb_to.y + legs, rising)
     }
 
+    /// Across to where it climbs, no more than the ticks left could not walk.
+    fn climbing_stride(&self, player: &PlayerState) -> Vec2 {
+        let across = Vec2::new(
+            player.climb_to.x - player.pos.x,
+            player.climb_to.z - player.pos.z,
+        );
+        let later =
+            self.rules.walk_speed * Ticks::SECONDS_PER_TICK * (player.climb_left - 1) as f64;
+        across.limit_length(SimMath::max(across.length() - later, 0.0))
+    }
+
     /// Outside her shell; where the deck is gone the climber lets go, back into the sea.
     pub fn climb(&self, player: &mut PlayerState, tick: i32, events: &mut Vec<SimEvent>) {
         let ground =
@@ -1895,13 +1906,7 @@ impl Movement {
                 player.pos = player.pos + Vec3::new(slid.x, 0.0, slid.y);
             }
         }
-        let across = Vec2::new(
-            player.climb_to.x - player.pos.x,
-            player.climb_to.z - player.pos.z,
-        );
-        let later =
-            self.rules.walk_speed * Ticks::SECONDS_PER_TICK * (player.climb_left - 1) as f64;
-        let stride = across.limit_length(SimMath::max(across.length() - later, 0.0));
+        let stride = self.climbing_stride(player);
         player.pos = player.pos + Vec3::new(stride.x, 0.0, stride.y);
         let structure = self
             .faces
@@ -2168,13 +2173,7 @@ impl Movement {
         player.pos = player
             .pos
             .with_y(player.pos.y + ((player.climb_to.y - player.pos.y) / player.climb_left as f64));
-        let across = Vec2::new(
-            player.climb_to.x - player.pos.x,
-            player.climb_to.z - player.pos.z,
-        );
-        let later =
-            self.rules.walk_speed * Ticks::SECONDS_PER_TICK * (player.climb_left - 1) as f64;
-        let stride = across.limit_length(SimMath::max(across.length() - later, 0.0));
+        let stride = self.climbing_stride(player);
         player.pos = player.pos + Vec3::new(stride.x, 0.0, stride.y);
         player.climb_left -= 1;
         if player.climb_left > 0 {

@@ -818,12 +818,7 @@ pub fn pour_meshes(placed: &[Placed], out: &mut Vec<MeshData>) {
                     for triangle in turned {
                         let corners = triangle.map(|i| made[i as usize]);
                         let kept = clipped(&corners, low, high);
-                        let first = mesh.vertices.len() as u32;
-                        for fan in 1..kept.len().saturating_sub(1) as u32 {
-                            mesh.indices
-                                .extend_from_slice(&[first, first + fan, first + fan + 1]);
-                        }
-                        mesh.vertices.extend(kept);
+                        fanned(kept, mesh);
                     }
                 }
                 _ => {
@@ -836,6 +831,16 @@ pub fn pour_meshes(placed: &[Placed], out: &mut Vec<MeshData>) {
             }
         }
     }
+}
+
+/// A cut triangle's corners as a fan from the first.
+fn fanned(kept: Vec<Vertex>, mesh: &mut MeshData) {
+    let first = mesh.vertices.len() as u32;
+    for fan in 1..kept.len().saturating_sub(1) as u32 {
+        mesh.indices
+            .extend_from_slice(&[first, first + fan, first + fan + 1]);
+    }
+    mesh.vertices.extend(kept);
 }
 
 /// A body of water thrown through a side stove in, cut to its room.
@@ -856,12 +861,7 @@ fn body_mesh(body: &Body, mesh: &mut MeshData) {
         .collect();
     for triangle in triangles.as_chunks::<3>().0 {
         let kept = clipped(&triangle.map(|i| corners[i as usize]), low, high);
-        let first = mesh.vertices.len() as u32;
-        for fan in 1..kept.len().saturating_sub(1) as u32 {
-            mesh.indices
-                .extend_from_slice(&[first, first + fan, first + fan + 1]);
-        }
-        mesh.vertices.extend(kept);
+        fanned(kept, mesh);
     }
 }
 

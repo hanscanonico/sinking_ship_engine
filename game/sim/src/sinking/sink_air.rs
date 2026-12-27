@@ -195,11 +195,7 @@ impl SinkAir {
                 at += 1;
                 for &index in &self.touching[cell] {
                     let index = index as usize;
-                    let other = if self.first[index] == cell as i32 {
-                        self.second[index]
-                    } else {
-                        self.first[index]
-                    };
+                    let other = self.across(index, cell as i32);
                     if other == Self::OUTSIDE
                         || state.air[other as usize] < 0.0
                         || self.pocket[other as usize] != -1
@@ -286,6 +282,15 @@ impl SinkAir {
         }
     }
 
+    /// The cell, or OUTSIDE, on an opening's other side from `cell`.
+    fn across(&self, index: usize, cell: i32) -> i32 {
+        if self.first[index] == cell {
+            self.second[index]
+        } else {
+            self.first[index]
+        }
+    }
+
     /// The pocket's cells and those an opening joins to them: no other flow moves with its push.
     pub fn reached(&self, cell: i32) -> Vec<u8> {
         let mut found = vec![0u8; self.boxes.len()];
@@ -293,11 +298,7 @@ impl SinkAir {
             found[member as usize] = 1;
             for &index in &self.touching[member as usize] {
                 let index = index as usize;
-                let other = if self.first[index] == member {
-                    self.second[index]
-                } else {
-                    self.first[index]
-                };
+                let other = self.across(index, member);
                 if other != Self::OUTSIDE {
                     found[other as usize] = 1;
                 }
@@ -461,11 +462,7 @@ impl SinkAir {
 
                 for &index in &self.touching[cell] {
                     let index = index as usize;
-                    let other = if self.first[index] == cell as i32 {
-                        self.second[index]
-                    } else {
-                        self.first[index]
-                    };
+                    let other = self.across(index, cell as i32);
                     if (other == Self::OUTSIDE || free[other as usize] == 1)
                         && self.reaches(cell as i32, other, index, state)
                     {

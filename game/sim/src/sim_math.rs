@@ -296,6 +296,22 @@ impl SimMath {
         }
     }
 
+    /// Which stretch between neighbours of a rising list `at` lies in: the last not over it.
+    pub fn stretch_of(rising: &[f64], at: f64) -> usize {
+        let mut low = 0;
+        let mut high = rising.len() - 1;
+        while high - low > 1 {
+            let middle = (low + high) >> 1;
+            if rising[middle] <= at {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+
+        low
+    }
+
     pub fn lerp(from: f64, to: f64, weight: f64) -> f64 {
         from + ((to - from) * weight)
     }

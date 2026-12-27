@@ -1,11 +1,11 @@
 //! A seat's own arms kept alive between poses; springs stepped at a fixed STEP, frame-rate free.
 
 use crate::arm_move::ArmMove;
+use crate::figure_spring::Springy;
 use glam::{Quat, Vec3};
 use sim::player_state::PlayerBody;
 use sim::snapshot_field::{field, Snapshot};
 use std::f32::consts::TAU;
-use std::ops::{Add, Mul, Sub};
 
 /// Seconds.
 pub const STEP: f32 = 1.0 / 240.0;
@@ -40,16 +40,6 @@ pub(crate) const HEEL_MOST_ROLL: f32 = 4.0;
 /// Metres of the pose (drawn squashed), up and ahead; clocks in cycles a second.
 pub(crate) const DRIFT: Vec3 = Vec3::new(0.0, 0.004, 0.0025);
 pub(crate) const DRIFT_HZ: [f32; 4] = [0.27, 0.19, 0.23, 0.17];
-
-pub(crate) trait Springy:
-    Copy + Default + Add<Output = Self> + Sub<Output = Self> + Mul<f32, Output = Self>
-{
-}
-
-impl<T> Springy for T where
-    T: Copy + Default + Add<Output = T> + Sub<Output = T> + Mul<f32, Output = T>
-{
-}
 
 /// Critically damped.
 #[derive(Clone, Copy, Debug, PartialEq)]

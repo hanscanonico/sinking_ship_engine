@@ -17,14 +17,13 @@ use crate::match_state::MatchPhase;
 use crate::match_state::MatchState;
 use crate::match_verdict::MatchVerdict;
 use crate::movement::Movement;
-use crate::pieces::Pieces;
+use crate::pieces::{Floors, Pieces};
 use crate::player_state::{Cause, PlayerAction, PlayerBody, PlayerState};
 use crate::prop_kind::PropKind;
 use crate::prop_state::{PropBody, PropState};
 use crate::rect2::Rect2;
 use crate::seat_rules::SeatRules;
 use crate::seed_streams::SeedStreams;
-use crate::shape_stock::ShapeStock;
 use crate::shared::Shared;
 use crate::ship_pose::ShipPose;
 use crate::shove_resolver::{self, ShoveResolver};
@@ -99,32 +98,12 @@ impl MatchSim {
         let config = match_config;
         let rules = Arc::clone(&config.rules);
         let schedule = config.schedule();
-        let stock = config.shapes();
         let grid = config.grid();
-        let deck = ShapeStock::deck_of(&stock, &config.ship, &grid);
-        let surfaces = Shared::new(Surfaces::new(
-            Arc::clone(&config.ship),
-            Some(Arc::clone(&grid)),
-            Some(&deck),
-        ));
-        let turns = config.sea().capsized_movement;
-        let faces = Shared::new(Faces::new(
-            Arc::clone(&config.ship),
-            surfaces.clone(),
-            rules.brace_holds_to,
-            turns,
-            Some(Arc::clone(&stock)),
-            0,
-        ));
-        let pieces = Shared::new(Pieces::new(
-            Arc::clone(&config.ship),
-            Arc::clone(&schedule),
-            faces.clone(),
-            rules.brace_holds_to,
-            turns,
-            config.sea(),
-            Some(Arc::clone(&stock)),
-        ));
+        let Floors {
+            surfaces,
+            faces,
+            pieces,
+        } = Floors::of_match(&config, &schedule, rules.brace_holds_to);
         let currents = Currents::of_piece(&config, &schedule, 0).map(Shared::new);
         let hazards = Shared::new(Hazards::new(
             Arc::clone(&config),
@@ -1571,15 +1550,7 @@ impl MatchSim {
                 if !in_the_sea && !self.swept(seat, pose_now) {
                     // Under the sea in a piece gone, its air is no shelter from the cold (ADR 0288).
                     if held_under {
-                        let mine = Arc::clone(&self.rules_by_seat[s]);
-                        SwimMeters::chill(
-                            &mut self.state.seats[s],
-                            height,
-                            &mine,
-                            &self.rules,
-                            pose_now,
-                        );
-                        if self.spent(seat, tick, events) {
+                        if self.chilled_out(seat, height, pose_now, tick, events) {
                             exits.push(seat);
                         }
                         continue;
@@ -1649,19 +1620,32 @@ impl MatchSim {
             }
 
             let height = movement.borrow().height_of(&self.state.seats[s]);
-            SwimMeters::chill(
-                &mut self.state.seats[s],
-                height,
-                &mine,
-                &self.rules,
-                pose_now,
-            );
-            if self.spent(seat, tick, events) {
+            if self.chilled_out(seat, height, pose_now, tick, events) {
                 exits.push(seat);
             }
         }
 
         exits
+    }
+
+    /// A tick's cold of the water taken off it; true when that puts it out.
+    fn chilled_out(
+        &mut self,
+        seat: i32,
+        height: f64,
+        pose_now: &Arc<ShipPose>,
+        tick: i32,
+        events: &mut Vec<SimEvent>,
+    ) -> bool {
+        let s = seat as usize;
+        SwimMeters::chill(
+            &mut self.state.seats[s],
+            height,
+            &self.rules_by_seat[s],
+            &self.rules,
+            pose_now,
+        );
+        self.spent(seat, tick, events)
     }
 
     /// Out once its cold or its breath is gone, unless a spare life fills them again.

@@ -53,9 +53,9 @@ pub struct SeaStir {
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct StirU {
-    at: [f32; 4],
-    going: [f32; 4],
+pub(crate) struct StirU {
+    pub at: [f32; 4],
+    pub going: [f32; 4],
 }
 
 #[repr(C)]
@@ -151,14 +151,7 @@ pub(crate) struct SeaRead<'a> {
 impl Wakes {
     pub fn new(device: &wgpu::Device, sea: &SeaRead) -> Self {
         let cells = (SIZE * SIZE) as u64;
-        let buffer = |label, size, usage| {
-            device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some(label),
-                size,
-                usage,
-                mapped_at_creation: false,
-            })
-        };
+        let buffer = |label, size, usage| bind::bare_buffer(device, label, size, usage);
         let uniform_use = wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST;
         let uniform = buffer("wakes", UNIFORM_STRIDE * STEPS_MOST as u64, uniform_use);
         let view_uniform = buffer("wakes window", 16, uniform_use);

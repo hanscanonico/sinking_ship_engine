@@ -1,5 +1,9 @@
 //! Meshes as plain data, no GPU: shared by `shoal_asset` and `shoal_render` (which re-exports).
 
+mod srgb;
+
+pub use srgb::{linear_to_srgb, srgb_curve, srgb_to_linear};
+
 use std::mem::{offset_of, size_of};
 
 use bytemuck::{Pod, Zeroable};

@@ -105,6 +105,7 @@ pub use sea_contact::{HullAfloat, LightsAlong, HULL_LIGHTS, HULL_PAST, HULL_STAT
 pub use shaders_kept::keep_shaders;
 pub use shading::{Cloth, Eye, Folds, Hair, Pattern, Shading, Skin, Weave};
 pub use shoal_jobs::JobPool;
+pub use shoal_mesh::{linear_to_srgb, srgb_curve, srgb_to_linear};
 pub use skinned::{SkinnedItem, SkinnedMeshHandle};
 pub use speed::pass_ms;
 pub use splash::{Showing, Splash, SplashBar, SplashDraw, SplashPicture};

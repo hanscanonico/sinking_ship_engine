@@ -1089,6 +1089,36 @@ def preview(owner, matrix, name="preview", sheared=False):
     return holder
 
 
+def telegraph_pedestal(foot_around, around):
+    """An engine order telegraph's, to where its drum stands: its brass and its white."""
+    brass, white = [], []
+    foot = [
+        (0.0, 0.0),
+        (0.15, 0.0),
+        (0.152, 0.014),
+        (0.146, 0.03),
+        (0.11, 0.045),
+        (0.1, 0.06),
+        (0.0, 0.062),
+    ]
+    brass.append(lathe(foot, foot_around))
+    column = [
+        (0.092, 0.05),
+        (0.075, 0.09),
+        (0.062, 0.16),
+        (0.056, 0.4),
+        (0.052, 0.7),
+        (0.056, 0.76),
+    ]
+    white.append(lathe(column, around))
+    for z, wide in ((0.2, 0.07), (0.73, 0.066)):
+        collar = [(0.05, -0.016), (wide, -0.012), (wide + 0.004, 0.0), (wide, 0.012), (0.05, 0.016)]
+        brass.append(move(lathe(collar, around), (0.0, 0.0, z)))
+    neck = [(0.05, 0.745), (0.075, 0.76), (0.09, 0.79), (0.095, 0.84), (0.05, 0.86)]
+    brass.append(lathe(neck, around))
+    return brass, white
+
+
 def save(name):
     """The file as art/models/NAME/NAME.blend, where tools/export_assets.py finds it."""
     here = os.path.dirname(os.path.abspath(__file__))

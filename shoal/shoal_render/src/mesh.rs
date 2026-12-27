@@ -1,6 +1,6 @@
 pub use shoal_mesh::{AttrFormat, MaterialFactors, MeshData, SkinnedVertex, Vertex, VertexAttr};
 
-use crate::MaterialDesc;
+use crate::{MaterialDesc, Shading, Surface};
 
 /// Held to the type's `ATTRIBUTES`, which the asset cache's layout hash is made from.
 pub trait VertexLayout {
@@ -41,7 +41,16 @@ impl From<MaterialFactors> for MaterialDesc {
             uv_scale: f.uv_scale,
             uv_offset: f.uv_offset,
             casts_shadow: f.casts_shadow,
-            ..Default::default()
+            base_color_tex: None,
+            normal_tex: None,
+            orm_tex: None,
+            plating: None,
+            planking: None,
+            surface: Surface::Opaque,
+            ice: None,
+            shading: Shading::Standard,
+            extension: None,
+            wear: None,
         }
     }
 }
@@ -72,14 +81,5 @@ mod tests {
     fn the_layouts_are_the_attributes_the_cache_hashes() {
         held_to::<Vertex>(Vertex::SIZE, &Vertex::ATTRIBUTES);
         held_to::<SkinnedVertex>(SkinnedVertex::SIZE, &SkinnedVertex::ATTRIBUTES);
-    }
-
-    #[test]
-    fn default_factors_make_the_default_material() {
-        let (a, b) = (
-            MaterialDesc::from(MaterialFactors::default()),
-            MaterialDesc::default(),
-        );
-        assert_eq!(format!("{a:?}"), format!("{b:?}"));
     }
 }

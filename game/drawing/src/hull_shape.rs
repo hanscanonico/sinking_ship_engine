@@ -854,7 +854,8 @@ fn blend_heights(one: &[Vec2], other: &[Vec2], foot: f64, top: f64) -> Vec<f64> 
     sorted_set(heights)
 }
 
-fn blend(one: &[Vec2], other: &[Vec2], share: f64) -> Vec<Vec2> {
+/// Which side of her a line between two is on, its foot, and the heights it is worked out at.
+fn blended_over(one: &[Vec2], other: &[Vec2], share: f64) -> (f64, f64, Vec<f64>) {
     let side = if widest(one) > LEVEL {
         SimMath::sign(outermost(one))
     } else {
@@ -862,7 +863,11 @@ fn blend(one: &[Vec2], other: &[Vec2], share: f64) -> Vec<Vec2> {
     };
     let foot = one[0].y + (other[0].y - one[0].y) * share;
     let top = top(one).min(top(other));
-    let heights = blend_heights(one, other, foot, top);
+    (side, foot, blend_heights(one, other, foot, top))
+}
+
+fn blend(one: &[Vec2], other: &[Vec2], share: f64) -> Vec<Vec2> {
+    let (side, foot, heights) = blended_over(one, other, share);
 
     let mut blended = vec![Vec2::new(0.0, foot)];
     for y in heights {
@@ -956,14 +961,7 @@ pub(crate) fn along(line: &[Vec2], share: f64) -> Vec2 {
 fn fair_line(four: [&Vec<Vec2>; 4], xs: [f64; 4], share: f64) -> Vec<Vec2> {
     let one = four[1];
     let other = four[2];
-    let side = if widest(one) > LEVEL {
-        SimMath::sign(outermost(one))
-    } else {
-        SimMath::sign(outermost(other))
-    };
-    let foot = one[0].y + (other[0].y - one[0].y) * share;
-    let top = top(one).min(top(other));
-    let heights = blend_heights(one, other, foot, top);
+    let (side, foot, heights) = blended_over(one, other, share);
 
     let span = xs[2] - xs[1];
     let mut faired = vec![Vec2::new(0.0, foot)];

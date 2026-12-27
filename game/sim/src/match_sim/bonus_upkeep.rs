@@ -205,6 +205,11 @@ impl MatchSim {
             return -1;
         }
 
+        self.unless_gone(piece, tick)
+    }
+
+    /// -1 once it is gone.
+    fn unless_gone(&self, piece: i32, tick: i32) -> i32 {
         let gone = self.schedule.piece_gone_tick(piece);
         if gone != -1 && tick >= gone {
             -1
@@ -242,12 +247,7 @@ impl MatchSim {
             return -1;
         }
 
-        let gone = self.schedule.piece_gone_tick(piece);
-        if gone != -1 && tick >= gone {
-            -1
-        } else {
-            piece
-        }
+        self.unless_gone(piece, tick)
     }
 
     /// Afloat alongside her from sea_from while fewer than sea_least float, or with no place open.

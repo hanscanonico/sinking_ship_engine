@@ -242,18 +242,7 @@ impl SkinGpu {
                 vertex: "vs",
                 corners: &[Some(SkinnedVertex::LAYOUT)],
                 cull: None,
-                depth: Some(wgpu::DepthStencilState {
-                    bias: wgpu::DepthBiasState {
-                        constant: 2,
-                        slope_scale: 2.0,
-                        clamp: 0.0,
-                    },
-                    ..raster::depth(
-                        wgpu::TextureFormat::Depth32Float,
-                        true,
-                        wgpu::CompareFunction::LessEqual,
-                    )
-                }),
+                depth: Some(raster::shadow_depth(2, 2.0)),
                 fragment: None,
             }
             .made(device)

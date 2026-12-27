@@ -913,7 +913,7 @@ impl SinkSchedule {
             .collect();
         let rises: Vec<f64> = (0..timeline.count())
             .map(|frame| {
-                let standing = self.standing_at(timeline, 0, timeline.times[frame as usize]);
+                let standing = Self::standing_at(timeline, 0, timeline.times[frame as usize]);
                 let leaf = timeline.leaf_of(standing);
                 self.freeboard - (timeline.sea_of(frame, leaf) - timeline.rest)
             })
@@ -958,7 +958,7 @@ impl SinkSchedule {
             frame,
             frame,
             0.0,
-            timeline.leaf_of(self.standing_at(timeline, 0, seconds)),
+            timeline.leaf_of(Self::standing_at(timeline, 0, seconds)),
         ));
         let box_ = baked.cells.box_of(cell);
         let mut lowest = f64::INFINITY;
@@ -978,7 +978,7 @@ impl SinkSchedule {
         };
         let timeline = &baked.timeline;
         let (frame, next, weight, seconds) = self.reading(timeline, tick);
-        let leaf = timeline.leaf_of(self.standing_at(timeline, 0, seconds));
+        let leaf = timeline.leaf_of(Self::standing_at(timeline, 0, seconds));
         Self::leans_of(Basis::from_quat(timeline.blend(frame, next, weight, leaf)))
     }
 
@@ -1023,7 +1023,7 @@ impl SinkSchedule {
         weight: f64,
         seconds: f64,
     ) -> ShipPose {
-        let standing = self.standing_at(timeline, piece, seconds);
+        let standing = Self::standing_at(timeline, piece, seconds);
         let leaf = timeline.leaf_of(standing);
         let sea = SimMath::lerp(
             timeline.sea_of(frame, leaf),
@@ -1080,7 +1080,7 @@ impl SinkSchedule {
     }
 
     /// Its ancestor standing then, or once broken the first it broke into: whose place it has.
-    fn standing_at(&self, timeline: &SinkTimeline, piece: i32, seconds: f64) -> i32 {
+    fn standing_at(timeline: &SinkTimeline, piece: i32, seconds: f64) -> i32 {
         let mut at = piece;
         while timeline.born[at as usize] > seconds {
             at = timeline.parents[at as usize];

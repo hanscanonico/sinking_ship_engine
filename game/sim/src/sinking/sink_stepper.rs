@@ -401,7 +401,7 @@ impl SinkStepper {
         }
 
         self.turn(&state.rotation);
-        if !same(&state.opened, &self.opened) {
+        if state.opened != self.opened {
             self.touch(&state.opened);
         }
 
@@ -546,16 +546,8 @@ impl SinkStepper {
             let by_held = (first >= 0 && self.held[first as usize] == 1)
                 || (second >= 0 && self.held[second as usize] == 1);
             let standing: &[f64] = if by_held { &solved } else { heads };
-            if (if first == Self::OUTSIDE {
-                sea
-            } else {
-                standing[first as usize]
-            }) <= self.bottom[index]
-                && (if second == Self::OUTSIDE {
-                    sea
-                } else {
-                    standing[second as usize]
-                }) <= self.bottom[index]
+            if Self::head_of(first, standing, sea) <= self.bottom[index]
+                && Self::head_of(second, standing, sea) <= self.bottom[index]
             {
                 next.moved[index] = 0.0;
                 continue;
@@ -808,6 +800,24 @@ impl SinkStepper {
         Vec2i::new(self.first[index as usize], self.second[index as usize])
     }
 
+    /// How high the water stands on a side of an opening: the sea's outside.
+    fn head_of(side: i32, heads: &[f64], sea: f64) -> f64 {
+        if side == Self::OUTSIDE {
+            sea
+        } else {
+            heads[side as usize]
+        }
+    }
+
+    /// The cell, or OUTSIDE, on an opening's other side from `cell`.
+    fn across(&self, index: usize, cell: i32) -> i32 {
+        if self.first[index] == cell {
+            self.second[index]
+        } else {
+            self.first[index]
+        }
+    }
+
     /// Its bottom's height at the attitude last turned to.
     pub fn sill_of(&self, index: i32) -> f64 {
         self.bottom[index as usize]
@@ -842,16 +852,8 @@ impl SinkStepper {
         let index = index as usize;
         let first = self.first[index];
         let second = self.second[index];
-        let mut first_head = if first == Self::OUTSIDE {
-            sea
-        } else {
-            heads[first as usize]
-        };
-        let mut second_head = if second == Self::OUTSIDE {
-            sea
-        } else {
-            heads[second as usize]
-        };
+        let mut first_head = Self::head_of(first, heads, sea);
+        let mut second_head = Self::head_of(second, heads, sea);
         let bottom = self.bottom[index];
         if first_head <= bottom && second_head <= bottom {
             return 0.0;
@@ -1023,7 +1025,7 @@ impl SinkStepper {
     }
 
     fn turn(&mut self, rotation: &[f64]) {
-        if same(rotation, &self.turned) {
+        if rotation == self.turned {
             return;
         }
 
@@ -1137,16 +1139,8 @@ impl SinkStepper {
             let mut near = f64::INFINITY;
             for &index in &self.touching[cell] {
                 let index = index as usize;
-                let other = if self.first[index] == cell as i32 {
-                    self.second[index]
-                } else {
-                    self.first[index]
-                };
-                let beyond = if other == Self::OUTSIDE {
-                    sea
-                } else {
-                    heads[other as usize]
-                };
+                let other = self.across(index, cell as i32);
+                let beyond = Self::head_of(other, heads, sea);
                 let bottom = self.bottom[index];
                 let share = self.shares[index];
                 let spills = share > 0.0 && beyond <= bottom;
@@ -1181,11 +1175,7 @@ impl SinkStepper {
             at += 1;
             for &index in &self.touching[cell] {
                 let index = index as usize;
-                let other = if self.first[index] == cell as i32 {
-                    self.second[index]
-                } else {
-                    self.first[index]
-                };
+                let other = self.across(index, cell as i32);
                 if other == Self::OUTSIDE
                     || self.held[other as usize] == 1
                     || state.water[other as usize] < self.capacity[other as usize]
@@ -1225,11 +1215,7 @@ impl SinkStepper {
                 at += 1;
                 for &index in &self.touching[cell] {
                     let index = index as usize;
-                    let other = if self.first[index] == cell as i32 {
-                        self.second[index]
-                    } else {
-                        self.first[index]
-                    };
+                    let other = self.across(index, cell as i32);
                     if other == Self::OUTSIDE
                         || self.held[other as usize] == 0
                         || placed[other as usize] == 1
@@ -1400,11 +1386,7 @@ impl SinkStepper {
 
                 for &index in &self.touching[cell] {
                     let index = index as usize;
-                    let other = if self.first[index] == cell as i32 {
-                        self.second[index]
-                    } else {
-                        self.first[index]
-                    };
+                    let other = self.across(index, cell as i32);
                     if other == Self::OUTSIDE || self.rows[other as usize] < 0 {
                         continue;
                     }
@@ -1546,19 +1528,8 @@ impl SinkStepper {
         );
         for &index in &self.touching[cell] {
             let index = index as usize;
-            let other = if self.first[index] == cell as i32 {
-                self.second[index]
-            } else {
-                self.first[index]
-            };
-            high = SimMath::max(
-                high,
-                if other == Self::OUTSIDE {
-                    sea
-                } else {
-                    heads[other as usize]
-                },
-            );
+            let other = self.across(index, cell as i32);
+            high = SimMath::max(high, Self::head_of(other, heads, sea));
         }
 
         let start = SimMath::clamp(heads[cell], low, high);
@@ -1669,19 +1640,9 @@ impl SinkStepper {
         let mut into = 0.0;
         for touched in 0..self.touching[cell].len() {
             let index = self.touching[cell][touched] as usize;
-            let other = if self.first[index] == cell as i32 {
-                self.second[index]
-            } else {
-                self.first[index]
-            };
+            let other = self.across(index, cell as i32);
             let bottom = self.bottom[index];
-            if at <= bottom
-                && (if other == Self::OUTSIDE {
-                    sea
-                } else {
-                    heads[other as usize]
-                }) <= bottom
-            {
+            if at <= bottom && Self::head_of(other, heads, sea) <= bottom {
                 if let Some(flows) = flows.as_deref_mut() {
                     flows[index] = 0.0;
                 }
@@ -1742,11 +1703,7 @@ impl SinkStepper {
         }
 
         if up_held {
-            let high = (if up == Self::OUTSIDE {
-                sea
-            } else {
-                heads[up as usize]
-            }) + lifted;
+            let high = Self::head_of(up, heads, sea) + lifted;
             let down = down as usize;
             return SimMath::max(
                 self.boxes[down].volume(high) - self.boxes[down].volume(heads[down]),
@@ -1756,11 +1713,7 @@ impl SinkStepper {
 
         let up = up as usize;
         let water = self.boxes[up].volume(heads[up]);
-        let mut level = (if down == Self::OUTSIDE {
-            sea
-        } else {
-            heads[down as usize]
-        }) - lifted;
+        let mut level = Self::head_of(down, heads, sea) - lifted;
         if !down_held {
             let down = down as usize;
             self.breaks[0] = self.floor[up];
@@ -1801,18 +1754,4 @@ fn two_of(boxes: &mut [TiltedBox], a: usize, b: usize) -> (&mut TiltedBox, &mut 
         let (low, high) = boxes.split_at_mut(a);
         (&mut high[0], &mut low[b])
     }
-}
-
-fn same(a: &[f64], b: &[f64]) -> bool {
-    if a.len() != b.len() {
-        return false;
-    }
-
-    for index in 0..a.len() {
-        if a[index] != b[index] {
-            return false;
-        }
-    }
-
-    true
 }

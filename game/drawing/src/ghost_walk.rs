@@ -6,11 +6,10 @@ use sim::input_frame::InputFrame;
 use sim::match_config::MatchConfig;
 use sim::match_state::{MatchPhase, MatchState};
 use sim::movement::Movement;
-use sim::pieces::Pieces;
+use sim::pieces::{Floors, Pieces};
 use sim::player_state::{PlayerBody, PlayerState};
 use sim::prop_state::PropState;
 use sim::seat_rules::SeatRules;
-use sim::shape_stock::ShapeStock;
 use sim::shared::Shared;
 use sim::ship_pose::ShipPose;
 use sim::sim_event::SimEvent;
@@ -266,41 +265,11 @@ impl GhostWalk {
         surfaces
     }
 
-    /// Made once as MatchSim makes hers, from the match's stock of shapes.
+    /// Made once, as the match's own.
     fn ship(&mut self) -> Shared<Pieces> {
-        if let Some(pieces) = &self.pieces {
-            return pieces.clone();
-        }
-
-        let config = &self.config;
-        let stock = config.shapes();
-        let grid = config.grid();
-        let deck = ShapeStock::deck_of(&stock, &config.ship, &grid);
-        let surfaces = Shared::new(Surfaces::new(
-            Arc::clone(&config.ship),
-            Some(Arc::clone(&grid)),
-            Some(&deck),
-        ));
-        let turns = config.sea().capsized_movement;
-        let faces = Shared::new(Faces::new(
-            Arc::clone(&config.ship),
-            surfaces,
-            self.rules.brace_holds_to,
-            turns,
-            Some(Arc::clone(&stock)),
-            0,
-        ));
-        let pieces = Shared::new(Pieces::new(
-            Arc::clone(&config.ship),
-            Arc::clone(&self.schedule),
-            faces,
-            self.rules.brace_holds_to,
-            turns,
-            config.sea(),
-            Some(stock),
-        ));
-        self.pieces = Some(pieces.clone());
-        pieces
+        let (config, schedule, rules) = (&self.config, &self.schedule, &self.rules);
+        let made = || Floors::of_match(config, schedule, rules.brace_holds_to).pieces;
+        self.pieces.get_or_insert_with(made).clone()
     }
 
     fn movement_of(&mut self, piece: i32) -> Shared<Movement> {

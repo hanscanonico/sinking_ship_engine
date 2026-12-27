@@ -2,7 +2,7 @@
 
 use drawing::livery::{Lettered, PortRow, ShipLivery, DRAFT_WHITE, PLACES, ROWS};
 use glam::Vec3;
-use shoal_render::MaterialExtension;
+use shoal_render::{srgb_curve, MaterialExtension};
 
 const LETTERS: usize = 16;
 
@@ -115,7 +115,7 @@ fn header(row: &PortRow, first: usize) -> [f32; 4] {
 
 /// Unlit (`light`); `rust` and `glow` (a lit room's light through a port, nits) linear.
 pub fn block(l: &ShipLivery, rust: Vec3, glow: Vec3) -> Vec<[f32; 4]> {
-    let linear = |srgb: [f32; 3]| Vec3::from(srgb.map(crate::paints::linear));
+    let linear = |srgb: [f32; 3]| Vec3::from(srgb.map(srgb_curve));
     let mut out = vec![[0.0; 4]; VEC4S];
     // Her last three bands, her sheer line over the rest.
     let mut bands = [(0.0, 0.0, Vec3::ZERO); 3];
