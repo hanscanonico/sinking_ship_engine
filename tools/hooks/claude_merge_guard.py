@@ -4,9 +4,10 @@
 Refused, with the reason on stderr and exit 2:
 
 - `gh pr merge N` unless every check of N has ended and passed, asked of GitHub as the command is
-  about to run. `--auto` and `--admin` are held to the same: main is not protected, so neither
-  waits. Checks still running pass where the command itself waits on them and merges only if they
-  pass: `gh pr checks N --watch && gh pr merge N`, `if gh pr checks N; then gh pr merge N; fi`.
+  about to run. `--auto` and `--admin` are held to the same: `--admin` would go
+  past the protection of main. Checks still running pass where the command itself waits on them and
+  merges only if they pass: `gh pr checks N --watch && gh pr merge N`,
+  `if gh pr checks N; then gh pr merge N; fi`.
 - `gh pr merge N` when N changes what a check outside CI judges (`OWED`) and its description says
   nothing of that check: neither its result nor why it was not run.
 - `git reset --soft origin/main` (or --mixed): main moves under a worktree, and the commit made
