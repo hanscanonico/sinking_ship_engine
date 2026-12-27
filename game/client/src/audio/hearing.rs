@@ -1,9 +1,8 @@
 //! The match thread's half: what a step gives to hear.
 
-use crate::match_loop::Seen;
+use crate::seen::Seen;
 use drawing::cue_planner::{CuePlanner, RunningWater, WindingLift};
-use drawing::fx_pieces;
-use drawing::sinking_fx::whole;
+use drawing::fx_pieces::{self, whole};
 use drawing::sound_cue::SoundCue;
 use sim::match_config::MatchConfig;
 use sim::ship_pose::ShipPose;

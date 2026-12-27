@@ -1,14 +1,12 @@
 //! The beams under each room's deckhead, kept clear of the lamps hung under it (`HungLamps`).
 
-use crate::axes;
 use crate::drawn_apart::DrawnApart;
 use crate::mesh_builder::MeshBuilder;
 use crate::neighbourhood::Neighbourhood;
 use crate::paint::ShipPaint;
 use crate::room_kind::RoomKind;
 use crate::room_lining::{self, RoomLining};
-use crate::room_sides;
-use crate::ship_drawing;
+use crate::{axes, her_measures, room_sides};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::BlockerShape;
@@ -39,7 +37,7 @@ pub(crate) const LOWER_SPACING: f64 = 0.6;
 pub const SPACING: f64 = 1.0;
 
 /// Under the deck's underside: down to Machinery.Beams under its top.
-pub const DEPTH: f64 = MACHINERY_BEAMS - ship_drawing::DECK_THICKNESS as f64;
+pub const DEPTH: f64 = MACHINERY_BEAMS - her_measures::DECK_THICKNESS as f64;
 
 pub(crate) const WEB: f64 = 0.012;
 pub(crate) const FLANGE: f64 = 0.085;
@@ -255,7 +253,7 @@ pub fn of(
                     let from = area.position.y.max(start - gap * 0.5).max(least);
                     let to = area.end().y.min(z - gap * 0.5).min(most);
                     let beam = Rect2::from_xywh(x - half, from, half * 2.0, to - from);
-                    let top = height - ship_drawing::DECK_THICKNESS as f64;
+                    let top = height - her_measures::DECK_THICKNESS as f64;
                     let bottom = height - MACHINERY_BEAMS;
                     if to - from >= SHORTEST
                         && underfoot(&near, beam, bottom) + room_sides::HEADROOM <= bottom

@@ -2,8 +2,10 @@
 
 use super::Play;
 use crate::dressing::{outside_camera, Dressed};
-use crate::match_loop::{LocalInputSource, Ticking, Wish};
-use crate::match_start::{self, Hookup, MatchStart, Order};
+use crate::match_loop::Ticking;
+use crate::match_order::{self, Order};
+use crate::match_start::{self, Hookup, MatchStart};
+use crate::wish::{LocalInputSource, Wish};
 use crate::{applied, audio, flow, sinking};
 use shell::online_link::OnlineLink;
 use shoal_app::Ctx;
@@ -188,7 +190,7 @@ impl Play {
             let keys = LocalInputSource::new(seat, Arc::clone(&wish));
             Some(Box::new(keys) as Box<dyn InputSource>)
         };
-        let online = match_start::Online {
+        let online = match_order::Online {
             played: session.play(source),
             names: shell::room_text::seat_names(flow.lang(), config.seats, seat, &begun.players),
             correction_time: flow.net_rules().map_or(0.1, |n| n.correction_time),

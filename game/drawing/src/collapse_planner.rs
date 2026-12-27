@@ -1,10 +1,9 @@
 //! The cues of a deck giving way and of loose gear sliding at her lurches; presentation only.
 
 use crate::deck_wreck;
-use crate::fx_cue::{FxCue, Piece, What};
-use crate::fx_pieces;
+use crate::fx_cue::{FxCue, MachineryCues, Piece, What};
+use crate::fx_pieces::{self, whole};
 use crate::sea_planner::{self, LANDING_SPLINTERS};
-use crate::sinking_fx::{whole, MachineryCues};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::ship_platform::ShipPlatform;

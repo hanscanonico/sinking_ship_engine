@@ -1,15 +1,18 @@
 //! The walls of the rooms no other family dresses (`room_dressing`); flat or high, so drawn only.
 
-use crate::cabin_fittings::{COAT, PICTURE};
+use crate::cabin_fittings::COAT;
 use crate::door_leaf::Leaf;
-use crate::fittings::{Fittings, Kit};
+use crate::fittings::Fittings;
 use crate::furniture_kind::FurnitureKind;
+use crate::panes::Pane;
+use crate::part_kit::Kit;
+use crate::pictures::PICTURE;
 use crate::public_fittings::{MIRROR, NOTICES, NOTICE_BOARD};
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_walls::Wall;
 use crate::survey::Survey;
-use crate::wall_dresser::{Pane, WallDresser, WallPart};
+use crate::wall_dresser::{WallDresser, WallPart};
 use glam::Vec3 as GVec3;
 use sim::ship_room::ShipRoom;
 use std::sync::Arc;

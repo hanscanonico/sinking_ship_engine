@@ -39,7 +39,7 @@ fn plays(config: &mut MatchConfig, kinds: Vec<Arc<BonusKind>>) -> bool {
     config.problems().is_empty()
 }
 
-fn described<T: sim::match_config::Describe>(value: &T) -> String {
+fn described<T: sim::describe::Describe>(value: &T) -> String {
     MatchConfig::describe(value)
 }
 

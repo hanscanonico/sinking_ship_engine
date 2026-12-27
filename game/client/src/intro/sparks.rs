@@ -1,8 +1,8 @@
 //! Arcs where her wires part and steel tears, and the sparks they throw (ADR 0369).
 
-use super::glare::{glare, glow};
 use super::reel::{placed, turned, Hers, On};
 use super::rocket::Shines;
+use crate::glare::{glare, glow};
 use drawing::maths::Draws;
 use drawing::sprites::Sprite;
 use glam::{Mat4, Vec3};

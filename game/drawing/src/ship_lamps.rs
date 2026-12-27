@@ -1,6 +1,6 @@
 //! A lamp in every room a body stands in, lit as the pose has its cell; 1912 bulbs, real units.
 
-use crate::lamp_places::{self, Hung, Overhead};
+use crate::lamp_places::{self, Hung, Overhead, HEIGHT, LUMENS, RANGE};
 use crate::maths::first_of;
 use crate::room_kinds;
 use glam::{Quat, Vec3 as GVec3};
@@ -15,12 +15,8 @@ use sim::vec3::Vec3;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// A filament lamp of some seventy candlepower in an opal globe.
-pub const LUMENS: f32 = 900.0;
 pub const EMERGENCY_LUMENS: f32 = 80.0;
 pub const KELVIN: f32 = 3400.0;
-
-pub const RANGE: f32 = 6.0;
 
 /// The light's own width, and the sphere drawn for it.
 pub const GLOBE: f32 = 0.12;
@@ -64,9 +60,6 @@ pub const SEEN_FALL: f32 = 3.0;
 /// A lamp fades in over FADE metres, or FADE_SHARE of the way, short of the cut (ADR 0073).
 pub const FADE: f64 = 4.0;
 const FADE_SHARE: f64 = 0.25;
-
-/// Metres over the floor a lamp hangs with no fittings.
-pub const HEIGHT: f64 = 2.12;
 
 /// Emergency power's colour, over the filament's.
 pub const EMERGENCY: GVec3 = GVec3::new(1.0, 0.16, 0.08);

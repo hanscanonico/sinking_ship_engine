@@ -1,13 +1,12 @@
 //! Her ensign, house flag, signals, bunting and washing: where each hangs, and how it waves.
 
-use crate::axes;
-use crate::deck_life::{self, Pole, Poles, MAST_TALL, STAFF_TALL, YARD_HALF, YARD_UP};
 use crate::flag_pictures::{Picture, GARMENTS, PENNANTS, SIGNALS};
 use crate::maths::fnv1a;
 use crate::mesh_builder::DrawVertex;
-use crate::rig_fittings::{self, Line};
-use crate::sail_rig;
+use crate::poles::{self, Pole, Poles, MAST_TALL, STAFF_TALL, YARD_HALF, YARD_UP};
+use crate::rig_line::{self, Line};
 use crate::ship_looks::{self, Trade};
+use crate::{axes, masts};
 use glam::{Quat, Vec2 as GVec2, Vec3 as GVec3};
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -66,7 +65,7 @@ fn spars(layout: &ShipLayout) -> Vec<&ShipBlocker> {
         .iter()
         .filter(|b| {
             b.shape == BlockerShape::Cylinder
-                && (sail_rig::is_mast(layout, b) || sail_rig::is_funnel(layout, b))
+                && (masts::is_mast(layout, b) || masts::is_funnel(layout, b))
         })
         .collect();
     spars.sort_by(|a, b| b.centre.x.total_cmp(&a.centre.x));
@@ -101,7 +100,7 @@ fn clear(layout: &ShipLayout, line: &Line, drop: f64) -> bool {
 /// Her strings of bunting, or her washing line.
 pub fn lines<'a>(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec<Line<'a>> {
     match ship_looks::of(&layout.resource_name).trade {
-        Trade::Excursion => dressed_overall(layout, &deck_life::poles(layout, indoors)),
+        Trade::Excursion => dressed_overall(layout, &poles::poles(layout, indoors)),
         Trade::Sail | Trade::Fishing => washing(layout).into_iter().collect(),
         _ => Vec::new(),
     }
@@ -110,8 +109,8 @@ pub fn lines<'a>(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -
 fn line<'a>(from: Vec3, to: Vec3, kind: &'static str, slack: f64) -> Line<'a> {
     Line {
         kind,
-        sag: rig_fittings::hang(from, to, slack),
-        ..Line::new(from, to, LINE_THICK, rig_fittings::ROPE)
+        sag: rig_line::hang(from, to, slack),
+        ..Line::new(from, to, LINE_THICK, rig_line::ROPE)
     }
 }
 
@@ -130,7 +129,7 @@ fn dressed_overall<'a>(layout: &ShipLayout, poles: &Poles) -> Vec<Line<'a>> {
     // Under the ensign's foot, so the two never foul.
     pole(&poles.ensign, STAFF_TALL - 0.35 - ENSIGN as f64);
     for spar in spars(layout) {
-        let masted = sail_rig::is_mast(layout, spar);
+        let masted = masts::is_mast(layout, spar);
         let up = spar.top - if masted { 0.2 } else { 0.45 };
         let at = |side: f64| Vec3::new(spar.centre.x + side * spar.radius, up, spar.centre.y);
         stops.push((at(1.0), at(-1.0)));
@@ -147,7 +146,7 @@ fn dressed_overall<'a>(layout: &ShipLayout, poles: &Poles) -> Vec<Line<'a>> {
 fn washing<'a>(layout: &ShipLayout) -> Option<Line<'a>> {
     let mut found: Option<(f64, Line)> = None;
     for room in layout.rooms.iter().filter(|r| r.floor_height > -0.1) {
-        let Some(top) = deck_life::walls_top(layout, room) else {
+        let Some(top) = poles::walls_top(layout, room) else {
             continue;
         };
         let middle = room.area.get_center();
@@ -204,7 +203,7 @@ pub fn cloths(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> V
             held: [head.x; 2],
         });
     };
-    let poles = deck_life::poles(layout, indoors);
+    let poles = poles::poles(layout, indoors);
     let size = poles.ensign.map_or(1.0, |pole| pole.size);
     if let Some(pole) = poles.ensign {
         let picture = match trade {
@@ -219,7 +218,7 @@ pub fn cloths(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> V
         let head = pole.at(STAFF_TALL - 0.15);
         fly(head, pole.up, high, 2.0, picture);
     }
-    let masts = sail_rig::masts(layout);
+    let masts = masts::masts(layout);
     // Aft to fore: her house's on her main, on a liner's fore the land she is bound for's.
     let main = usize::from(masts.len() > 2);
     for (index, mast) in masts.iter().enumerate() {

@@ -1,14 +1,15 @@
 //! Her door frames and open leaves; no leaf stands where a body's centre can come.
 
-use crate::axes;
-use crate::cabin_fittings;
 use crate::door_leaf::Leaf;
-use crate::fittings::{stand, stand_scaled, Coats, Fittings};
+use crate::fittings::{Coats, Fittings};
 use crate::hinge_swing::{self, Hinge};
 use crate::paint::Finish;
+use crate::part_kit::EveryPart;
 use crate::plan_grid::PlanGrid;
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
+use crate::stands::{stand, stand_scaled};
+use crate::{axes, cabin_fittings, sorting};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
@@ -19,6 +20,7 @@ use sim::sinking::ship_opening::OpeningKind;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// The doorway the models were made for, which a leaf is scaled from.
 pub const WIDE: f32 = 1.1;
@@ -78,7 +80,7 @@ const NARROW_LEAF: f64 = 0.4;
 const WINDOW_CLEAR: f64 = 0.35;
 
 /// Past where port_fittings sees a window's face as behind a leaf, its wall REACH off its middle.
-const WINDOW_WIDE: f64 = crate::port_fittings::REACH + WALL_THICK + 0.3;
+const WINDOW_WIDE: f64 = REACH + WALL_THICK + 0.3;
 
 /// A ladder falling further than this, metres, goes down past the next deck.
 const TRUNK_DEEP: f64 = 5.0;
@@ -304,7 +306,7 @@ pub fn lay(fittings: &Fittings) -> Option<Laid> {
 }
 
 /// As her furnisher laid them on her bare floors: her data was furnished before any leaf leant.
-pub(crate) fn lay_unleant(fittings: &Fittings) -> Option<Laid> {
+fn lay_unleant(fittings: &Fittings) -> Option<Laid> {
     lay_as(fittings, false)
 }
 
@@ -676,7 +678,7 @@ fn square_or_pair(fittings: &Fittings, laid: &mut Laid, at: usize, standing: &St
 
 /// What a cabin is for: a leaf leant never costs a room one of these.
 const KEPT: [&str; 3] = [
-    crate::furniture_fittings::BERTH,
+    crate::furniture_boxes::BERTH,
     cabin_fittings::FOLDED,
     cabin_fittings::WASHSTAND,
 ];
@@ -1358,6 +1360,20 @@ fn same_line(a: &ShipBlocker, b: &ShipBlocker, along_x: bool) -> bool {
         (a.area.position.x - b.area.position.x).abs() < NEAR
             && (a.area.end().x - b.area.end().x).abs() < NEAR
     }
+}
+
+/// How far from an opening's plane the wall it is in may stand.
+pub const REACH: f64 = 0.26;
+
+/// Where her doors' leaves lie open on her bare floors, with their sills: kept free for them.
+pub(crate) fn door_leaves(layout: &Arc<ShipLayout>) -> Vec<(Rect2, f64)> {
+    let fittings = Fittings::new(&EveryPart, layout, sorting::indoors(layout));
+    lay_unleant(&fittings).map_or_else(Vec::new, |laid| {
+        laid.leaves
+            .iter()
+            .map(|leaf| (leaf.lies, leaf.sill))
+            .collect()
+    })
 }
 
 #[cfg(test)]

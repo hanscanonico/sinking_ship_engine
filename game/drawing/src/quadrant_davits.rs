@@ -1,10 +1,11 @@
 //! Welin's quadrant davits at her boats' ends, their falls and the span between their heads.
 
-use crate::axes;
-use crate::fittings::{stand, Coats, Fittings, Kit, MadeFast};
+use crate::fittings::{Coats, Fittings, MadeFast};
 use crate::paint::Finish;
-use crate::rig_fittings::{self, Line};
-use crate::ship_looks;
+use crate::part_kit::Kit;
+use crate::rig_line::{self, Line};
+use crate::stands::stand;
+use crate::{axes, ship_looks};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::ship_layout::ShipLayout;
 use sim::vec3::Vec3;
@@ -137,8 +138,8 @@ impl Davit {
 pub fn span(pair: &[Davit; 2]) -> Line<'static> {
     let [from, to] = pair.map(|davit| davit.at(HEAD));
     Line {
-        sag: rig_fittings::hang(from, to, SPAN_HANGS),
-        ..Line::new(from, to, SPAN, rig_fittings::WIRE)
+        sag: rig_line::hang(from, to, SPAN_HANGS),
+        ..Line::new(from, to, SPAN, rig_line::WIRE)
     }
 }
 
@@ -148,7 +149,7 @@ pub fn dress(fittings: &mut Fittings, boat: &Stowed) {
         fittings.add(DAVIT, davit.stands(), false);
         fittings.add(BLOCK, davit.block(), false);
         for [from, to] in davit.falls() {
-            let line = Line::new(from, to, FALL, rig_fittings::ROPE);
+            let line = Line::new(from, to, FALL, rig_line::ROPE);
             run(
                 fittings,
                 &line,
@@ -164,7 +165,7 @@ fn run(fittings: &mut Fittings, line: &Line, coats: Coats) {
         ends: [line.from, line.to].map(|end| end.x as f32),
         funnel: None,
     };
-    for place in rig_fittings::places(line) {
+    for place in rig_line::places(line) {
         fittings.add_made_fast(line.part, place, to, coats.clone());
     }
 }

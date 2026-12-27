@@ -1,10 +1,10 @@
 //! What every family of her fittings reads of one layout, worked out once and shared.
 
-use crate::casements::{self, Casement};
+use crate::casement_places::{self, Casement};
 use crate::hull_shape::HullShape;
+use crate::panes::{self, Pane};
 use crate::room_kind::RoomKind;
 use crate::room_walls::RoomWalls;
-use crate::wall_dresser::{self, Pane};
 use glam::Vec3 as GVec3;
 use sim::ship_layout::ShipLayout;
 use std::sync::{Arc, OnceLock};
@@ -63,8 +63,8 @@ impl Survey {
     fn windows(&self, indoors: Option<&dyn Fn(GVec3) -> bool>) -> &(Vec<Pane>, Vec<Casement>) {
         self.windows.get_or_init(|| {
             let mut walls = self.walls();
-            let lights = wall_dresser::glass(&self.layout, &mut walls, indoors);
-            casements::hang(&self.layout, &mut walls, lights)
+            let lights = panes::glass(&self.layout, &mut walls, indoors);
+            casement_places::hang(&self.layout, &mut walls, lights)
         })
     }
 

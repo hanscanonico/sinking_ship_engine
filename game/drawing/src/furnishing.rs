@@ -5,7 +5,8 @@ mod grid;
 mod plans;
 mod text;
 
-use crate::maths::root;
+use crate::panes::Pane;
+use crate::sorting;
 pub use text::loosened_text;
 
 use fitter::Fitter;
@@ -13,26 +14,18 @@ use grid::Grid;
 use plans::*;
 use text::{furnished_text, spotted_text};
 
-use crate::door_fittings;
-use crate::fittings::{EveryPart, Fittings};
-use crate::furniture_kind::FurnitureKind;
-use crate::lift_look;
-use crate::room_furniture;
-use crate::room_kinds;
-use crate::room_walls::RoomWalls;
-use crate::service_fittings;
-use crate::ship_drawing;
+use crate::door_fittings::door_leaves;
+use crate::furniture_kind::{is_furnished, FurnitureKind};
+use crate::room_walls::{whole_rooms, RoomWalls};
 use crate::survey::Survey;
-use crate::wall_dresser::Pane;
+use crate::{lift_look, room_furniture, service_fittings};
 use glam::Vec3 as GVec3;
 use sim::ai::bot_floor_way::BotFloorWay;
 use sim::brawl_rules::BrawlRules;
 use sim::rect2::Rect2;
 use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
-use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 const STEP: f64 = 0.05;
@@ -50,8 +43,6 @@ const MESS_DEPTH: f64 = 0.9;
 const TABLE_HEIGHT: f64 = 0.75;
 const MESS_LENGTHS: [f64; 7] = [4.0, 3.5, 3.0, 2.5, 2.0, 1.5, 1.2];
 
-/// A WC's cubicle: a partition either side, standing out from its wall past the WC's front.
-pub const PARTITION: &str = "wc_partition";
 /// Out from its wall, the deepest that fits; the WC is 0.7 deep.
 const PARTITION_DEEP: [f64; 3] = [1.2, 1.0, 0.9];
 
@@ -78,16 +69,6 @@ impl Body {
             head: rules.body_height,
         }
     }
-}
-
-/// Every box her data names for a piece of furniture: all of them this module's own.
-pub fn is_furnished(blocker: &ShipBlocker) -> bool {
-    FurnitureKind::named(&blocker.name).is_some() || blocker.name == PARTITION
-}
-
-/// One of those that leaves what hangs on the wall behind it seen: any but a fireplace.
-pub(crate) fn stands_before(blocker: &ShipBlocker) -> bool {
-    is_furnished(blocker) && blocker.name != FurnitureKind::Fireplace.name()
 }
 
 /// Her data's text furnished afresh, and the boxes it now holds.
@@ -127,7 +108,7 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
     let mut leaves = door_leaves(layout);
     leaves.extend(wall_bars(&survey, layout, body));
     leaves.extend(lift_landings(layout, body));
-    let indoors = ship_drawing::indoors(layout);
+    let indoors = sorting::indoors(layout);
     let indoors = indoors.as_ref().map(|i| &**i as &dyn Fn(GVec3) -> bool);
     let panes = survey.panes(indoors);
     let mut made = Vec::new();
@@ -448,70 +429,4 @@ fn cut_short(fitters: &mut [Fitter], walls: &mut RoomWalls, spec: Spec) {
         let mut fitters = fitters.iter_mut();
         fitters.any(|fitter| fitter.place_up_to(walls, cut) == 1)
     });
-}
-
-/// Where her doors' leaves lie open on her bare floors, with their sills: kept free for them.
-pub(crate) fn door_leaves(layout: &Arc<ShipLayout>) -> Vec<(Rect2, f64)> {
-    let fittings = Fittings::new(&EveryPart, layout, ship_drawing::indoors(layout));
-    door_fittings::lay_unleant(&fittings).map_or_else(Vec::new, |laid| {
-        laid.leaves
-            .iter()
-            .map(|leaf| (leaf.lies, leaf.sill))
-            .collect()
-    })
-}
-
-/// Wider than any of her doorways, and a step's height: cells so open to each other are one room.
-const WIDE_OPEN: f64 = 1.6;
-const ONE_STEP: f64 = 0.35;
-
-/// Whether `gap` parts two cells of one room: of one name, or of names that differ in whereabouts.
-fn one_room(a: &ShipRoom, b: &ShipRoom, gap: (f64, f64)) -> bool {
-    let step = (a.floor_height - b.floor_height).abs();
-    let wide = gap.1 - gap.0 > WIDE_OPEN;
-    (a.name == b.name && step < 0.05)
-        || (wide
-            && step < ONE_STEP
-            && room_kinds::plain_name(&a.name) == room_kinds::plain_name(&b.name))
-}
-
-/// Her rooms whole: the pieces of one name open to each other, largest first.
-pub(crate) fn whole_rooms(layout: &ShipLayout, walls: &mut RoomWalls) -> Vec<Vec<usize>> {
-    let rooms = &layout.rooms;
-    let mut whole_of: Vec<usize> = (0..rooms.len()).collect();
-    for (index, room) in rooms.iter().enumerate() {
-        for side in 0..4 {
-            for gap in walls.gaps(index, side) {
-                let beyond = walls.beyond(index, side, gap);
-                if beyond < 0 {
-                    continue;
-                }
-                if one_room(room, &rooms[beyond as usize], gap) {
-                    let (a, b) = (
-                        root(&mut whole_of, index),
-                        root(&mut whole_of, beyond as usize),
-                    );
-                    whole_of[a.max(b)] = a.min(b);
-                }
-            }
-        }
-    }
-    let mut whole: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for index in 0..rooms.len() {
-        let at = root(&mut whole_of, index);
-        whole.entry(at).or_default().push(index);
-    }
-    whole
-        .into_values()
-        .map(|mut room| {
-            room.sort_by(|&a, &b| {
-                rooms[b]
-                    .area
-                    .get_area()
-                    .total_cmp(&rooms[a].area.get_area())
-                    .then(a.cmp(&b))
-            });
-            room
-        })
-        .collect()
 }

@@ -1,12 +1,12 @@
 //! The glass the sinking breaks (C4): Unity's BrokenGlassTests.
 
 use crate::common;
+use drawing::part_kit::EveryPart;
 
 use drawing::broken_glass::{self, BrokenGlass};
-use drawing::fittings::{EveryPart, Fittings, Indoors};
-use drawing::port_fittings;
+use drawing::fittings::{Fittings, Indoors};
 use drawing::pour_plan::{self, PourPlan};
-use drawing::shell_lining;
+use drawing::{port_fittings, shell_lining};
 use sim::basis::Basis;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
@@ -36,7 +36,6 @@ fn only_shut_glass_that_can_fail_breaks() {
         ..Default::default()
     };
     assert!(broken_glass::breaks(&port));
-    assert!(port_fittings::breaks(&port), "the fittings ask the same");
     let mut open = port.copy();
     open.starts = OpeningStart::Open;
     assert!(

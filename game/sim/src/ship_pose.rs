@@ -2,7 +2,6 @@
 
 use crate::basis::Basis;
 use crate::funnel_fall::FunnelFall;
-use crate::ship_lift::LiftPose;
 use crate::sim_math::SimMath;
 use crate::sinking::cell_map::CellMap;
 use crate::sinking::flood_cell::CellKind;
@@ -371,6 +370,31 @@ impl ShipPose {
         self.cells
             .as_deref()
             .expect("a pose with water levels keeps her cells")
+    }
+}
+
+/// Where a lift's car is at a tick, and its gates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LiftPose {
+    pub floor: f64,
+    /// The landing whose gate is not shut; every other one's is.
+    pub landing: Option<usize>,
+    /// How far shut that gate is.
+    pub shut: f64,
+}
+
+impl LiftPose {
+    /// Its gate open wide enough, or nearly, for a body to be on its way through.
+    pub fn lets_through(&self) -> bool {
+        self.landing.is_some() && self.shut < 0.25
+    }
+
+    pub fn gate_shut(&self, landing: usize) -> f64 {
+        if self.landing == Some(landing) {
+            self.shut
+        } else {
+            1.0
+        }
     }
 }
 

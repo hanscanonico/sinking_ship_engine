@@ -1,49 +1,13 @@
 //! What glows as her ports are lit (ADR 0043): her shell's livery and the finishes behind ports.
 
-use super::{photometry, Emission};
-use drawing::paint::Finish;
+use super::Emission;
+use crate::photometry;
 use glam::Vec3;
 use shoal_render::MaterialHandle;
 use sim::sinking::ship_power::Power;
 
 /// A change of `ports_lit` too small to rewrite her shell's materials for.
 const PORTS_SETTLED: f32 = 0.01;
-
-/// Against a lit port of her shell (`photometry::port_glow`).
-const CURTAINED_GLOW: f32 = 0.35;
-const BLIND_GLOW: f32 = 0.9;
-
-/// A filament lamp in a well glass, lit.
-const DECK_LAMP_NITS: f32 = 2500.0;
-
-/// A dome's milk glass, the lamps over it lit.
-const DOME_NITS: f32 = 60.0;
-
-/// Stained glass, the lamps behind it lit: the smoking room's glowed after dark.
-const STAINED_NITS: f32 = 45.0;
-
-/// A small lamp's silk shade, its bulb lit under it.
-const SHADE_NITS: f32 = 70.0;
-
-/// Glow lit (linear RGB, nits); emission is `ports_lit` times it.
-pub fn with_her_ports() -> [(Finish, Vec3); 8] {
-    let port = photometry::port_glow();
-    let filament = photometry::lamp_colour();
-    let stained = |tint: Vec3| filament * tint * STAINED_NITS;
-    [
-        (Finish::Curtained, port * CURTAINED_GLOW),
-        (Finish::Blind, port * BLIND_GLOW),
-        (Finish::DeckLamp, filament * DECK_LAMP_NITS),
-        (Finish::Milk, filament * DOME_NITS),
-        (Finish::PaleGlass, stained(Vec3::new(1.0, 0.86, 0.58))),
-        (Finish::AmberGlass, stained(Vec3::new(1.0, 0.36, 0.06))),
-        (Finish::SeaGlass, stained(Vec3::new(0.10, 0.42, 0.52))),
-        (
-            Finish::RoseSilk,
-            filament * Vec3::new(1.0, 0.42, 0.4) * SHADE_NITS,
-        ),
-    ]
-}
 
 /// As `lit_panes::glow`, on the share of her cells lit (`lit` empty: all of them).
 pub fn ports_lit(sun_degrees: f32, lit: &[u8]) -> f32 {
@@ -106,6 +70,7 @@ impl Ports {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use drawing::paint::Finish;
 
     #[test]
     fn her_ports_glow_at_night_as_her_lamps_are_lit() {
@@ -119,7 +84,7 @@ mod tests {
 
     #[test]
     fn what_glows_behind_her_ports_is_dark_by_day_and_warm_lit() {
-        for (finish, glow) in with_her_ports() {
+        for (finish, glow) in photometry::with_her_ports() {
             assert!(glow.min_element() > 0.0, "{finish:?}");
             assert_eq!(glow.x > glow.z, finish != Finish::SeaGlass, "{finish:?}");
         }

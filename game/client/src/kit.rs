@@ -1,10 +1,12 @@
 //! The models her fittings are drawn with: meshes named PART.FINISH under their part (ADR 0003).
 
-use drawing::fittings::{Faces, Kit};
+use drawing::fittings::Faces;
 use drawing::paint::Finish;
+use drawing::part_kit::Kit;
 use glam::{Mat4, Vec2, Vec3, Vec4};
-use shoal_asset::bake::{self, AssetLibrary, BakeOptions, BakedTexture, ImageSource, TexRole};
-use shoal_asset::AssetError;
+use shoal_asset::bake::{self, AssetLibrary, BakeOptions, ImageSource};
+use shoal_asset::baked::{BakedTexture, TexRole};
+use shoal_asset::{gpu, AssetError};
 use shoal_render::{
     MaterialDesc, MaterialHandle, MeshHandle, MeshLevels, Renderer, Surface, TextureHandle, Vertex,
     Wear, Window,
@@ -774,9 +776,9 @@ impl KitGpu {
         keys.sort_unstable();
         let textures: BTreeMap<u64, TextureHandle> = keys
             .into_iter()
-            .map(|k| (k, bake::upload_texture(&kit.textures[&k], r)))
+            .map(|k| (k, gpu::upload_texture(&kit.textures[&k], r)))
             .collect();
-        let wear = kit.wear.as_ref().map(|t| bake::upload_texture(t, r));
+        let wear = kit.wear.as_ref().map(|t| gpu::upload_texture(t, r));
         let materials = Finish::ALL
             .iter()
             .map(|&finish| {
@@ -814,7 +816,7 @@ impl KitGpu {
     }
 
     pub fn lit_with_her_ports(&self) -> Vec<(MaterialHandle, Vec3)> {
-        crate::her_lights::with_her_ports()
+        crate::photometry::with_her_ports()
             .into_iter()
             .flat_map(|(finish, glow)| {
                 [false, true].map(|casts| (self.material(finish, casts), glow))
@@ -1178,7 +1180,7 @@ pub(crate) mod tests {
             .see_through());
         assert!(finish_desc(kit, Finish::Glass, false).base_color.x < 0.1);
         // Dark till her ports are lit.
-        for (finish, _) in crate::her_lights::with_her_ports() {
+        for (finish, _) in crate::photometry::with_her_ports() {
             assert_eq!(finish_desc(kit, finish, false).emissive, Vec3::ZERO);
         }
         // Read without textures; a tarpaulin borrows canvas's factors.

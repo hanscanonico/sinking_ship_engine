@@ -3,11 +3,10 @@
 use crate::flood_calm::{self, Calm};
 use crate::flood_field::FloodField;
 use crate::flood_plan::{Deck, Link, GRID};
-use crate::flood_pool::{Pool, DX, SEEN};
-use crate::flood_spray;
-use crate::flood_stairs;
+use crate::flood_pool::{self, Pool, DX, SEEN};
 use crate::maths::smoothstep;
-use crate::mesh_builder::DrawVertex;
+use crate::mesh_builder::{DrawVertex, FloodMesh};
+use crate::{flood_spray, flood_stairs};
 use glam::{Vec2, Vec3};
 
 /// Metres the face of the water runs under a floor it has not reached, so its edge is cut by it.
@@ -35,15 +34,6 @@ const EYE_CLEAR: (f32, f32) = (0.25, 1.4);
 
 /// Metres of water that uv1.y tells apart; `RIPPLE_DEEP` in `clear.wgsl`.
 const DEEP: f32 = 0.5;
-
-/// Tangents are the flow (way, m/s), uv foam and choppiness (1 to 2: a front), uv1 waves, depth.
-#[derive(Clone, Debug, Default)]
-pub struct FloodMesh {
-    pub vertices: Vec<DrawVertex>,
-    pub indices: Vec<u32>,
-    /// What falls from step to step, as a pour's corners are.
-    pub falls: (Vec<DrawVertex>, Vec<u32>),
-}
 
 /// Reused between frames.
 #[derive(Default)]
@@ -217,8 +207,8 @@ impl FloodMesher {
             for i in from..to {
                 let c = j * nx + i;
                 if pool.h[c] >= SEEN {
-                    if let Some(tumbles) = flood_spray::front(deck, pool, i, j) {
-                        let (di, dj) = flood_spray::way(self.flow[c]).1;
+                    if let Some(tumbles) = flood_pool::front(deck, pool, i, j) {
+                        let (di, dj) = flood_pool::way(self.flow[c]).1;
                         let leads = c.wrapping_add_signed(dj * nx as isize + di);
                         // The thin slow column that leads it is as much its front, or it ends bare.
                         for at in [c, leads] {
@@ -243,11 +233,11 @@ impl FloodMesher {
             for i in from..to {
                 let c = j * nx + i;
                 let marked = self.broken[c][1] > 1.0;
-                if !marked || flood_spray::front(deck, pool, i, j).is_none() {
+                if !marked || flood_pool::front(deck, pool, i, j).is_none() {
                     continue;
                 }
                 let flow = Vec2::from(self.flow[c]);
-                let (di, dj) = flood_spray::way(self.flow[c]).1;
+                let (di, dj) = flood_pool::way(self.flow[c]).1;
                 let sills = if dj == 0 { &pool.east } else { &pool.south };
                 let level = pool.bed[c] + pool.h[c];
                 let ahead = (1..=PUSHED).map_while(|k| {
@@ -1405,7 +1395,7 @@ mod tests {
             }
         }
         let (row, eye) = (SIDE * (SIDE / 2), sim::vec3::Vec3::new(1.5, 1.6, 1.5));
-        assert!(flood_spray::front(&deck, &pool, 5, SIDE / 2).is_none());
+        assert!(flood_pool::front(&deck, &pool, 5, SIDE / 2).is_none());
         let mut mesher = FloodMesher::default();
         mesher.stand(&deck, &pool, Vec3::Y, eye);
         let [behind, leads] = [4, 5].map(|i| mesher.broken[row + i][1]);

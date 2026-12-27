@@ -1,17 +1,16 @@
 //! Unity's `DeckheadTrimTests`: beams, cornices and the dado rail (MeshBuilder.dado_rail).
 
 use crate::common;
+use drawing::{her_measures, sorting};
 
-use drawing::axes;
-use drawing::cornices;
 use drawing::deckhead_beams::{self, Make};
 use drawing::mesh_builder::{self, Bare, MeshBuilder};
 use drawing::paint::ShipPaint;
 use drawing::room_kind::RoomKind;
 use drawing::room_lining::{self, RoomLining};
-use drawing::room_sides;
 use drawing::set_out::SetOut;
 use drawing::ship_drawing::{self, BodyScope, PAINTS};
+use drawing::{axes, cornices, room_sides};
 use glam::{Vec2, Vec3};
 use sim::brawl_rules::BrawlRules;
 use sim::ship_layout::ShipLayout;
@@ -124,7 +123,7 @@ fn a_cornice_runs_along_a_fine_rooms_walls_at_its_deckhead() {
     let layout = common::ship("titanic");
     let mut linings = RoomLining::new(Arc::clone(&layout), None);
     let cells = cells(&layout);
-    let indoors = ship_drawing::indoors(&layout).unwrap();
+    let indoors = sorting::indoors(&layout).unwrap();
     let runs = cornices::of(
         &layout,
         &mut linings,
@@ -147,7 +146,7 @@ fn a_cornice_runs_along_a_fine_rooms_walls_at_its_deckhead() {
         let point = SimVec2::new(run.from.x, run.from.z) + (run.inward * 0.05);
         let over = deckhead_beams::over(&layout, point, room.floor_height).expect("a deck over it");
         assert!(
-            (run.from.y - (over.height - ship_drawing::DECK_THICKNESS as f64)).abs() < 1e-6,
+            (run.from.y - (over.height - her_measures::DECK_THICKNESS as f64)).abs() < 1e-6,
             "at the deckhead's underside"
         );
         found += usize::from(run.room == smoking);

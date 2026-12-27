@@ -1,22 +1,16 @@
 //! The Titanic's boat deck, roofs, bridge and forecastle, as her builders drew them (ADR 0434).
 
 use crate::common;
+use drawing::part_kit::EveryPart;
+use drawing::{on_top, port_parts, sorting};
 
-use drawing::axes;
-use drawing::boat_fittings;
-use drawing::fittings::{EveryPart, Fittings, Placement};
-use drawing::house_dressing;
-use drawing::mooring_fittings;
-use drawing::port_fittings;
-use drawing::quadrant_davits as davits;
-use drawing::rails;
+use drawing::fittings::{Fittings, Placement};
 use drawing::room_kind::RoomKind;
 use drawing::room_lining::{self, RoomLining};
-use drawing::screens;
-use drawing::ship_drawing;
-use drawing::ship_fittings;
-use drawing::ship_looks;
-use drawing::titanic_fittings as titanic;
+use drawing::{
+    axes, boat_fittings, house_dressing, mooring_fittings, port_fittings,
+    quadrant_davits as davits, rails, ship_fittings, ship_looks, titanic_fittings as titanic,
+};
 use sim::brawl_rules::BrawlRules;
 use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
@@ -35,7 +29,7 @@ impl Ship {
     fn dressed(name: &str) -> Ship {
         let layout = common::ship(name);
         let rules = BrawlRules::load_default(&common::data_root()).expect("the rules");
-        let indoors = ship_drawing::indoors(&layout);
+        let indoors = sorting::indoors(&layout);
         let mut fittings = Fittings::new(&EveryPart, &layout, indoors).with_rules(&rules);
         ship_fittings::dress(&mut fittings);
         let placed = std::mem::take(&mut fittings.placements);
@@ -128,8 +122,8 @@ fn what_is_hers_alone_is_on_no_other_ship() {
     let hers = [
         davits::DAVIT,
         port_fittings::CASEMENT,
-        port_fittings::ARCH,
-        port_fittings::TALL,
+        port_parts::ARCH,
+        port_parts::TALL,
         house_dressing::RAIL,
         titanic::BOARD,
         titanic::HOOD,
@@ -153,7 +147,7 @@ fn what_is_hers_alone_is_on_no_other_ship() {
 fn her_halls_show_tall_windows_on_her_decks() {
     let her = her();
     let mut gymnasium: Vec<f64> = her
-        .all(port_fittings::ARCH)
+        .all(port_parts::ARCH)
         .into_iter()
         .map(foot)
         .filter(|at| at.z > 0.0 && at.y > 9.0 && (12.0..25.4).contains(&at.x))
@@ -166,7 +160,7 @@ fn her_halls_show_tall_windows_on_her_decks() {
     let sill = port_fittings::HALL_UP - reach.under;
     assert!(sill > house_dressing::RAIL_UP + 0.05, "over the storm rail");
     let lamps = her.all(house_dressing::LAMP);
-    let halls = [port_fittings::ARCH, port_fittings::TALL].map(|part| her.all(part));
+    let halls = [port_parts::ARCH, port_parts::TALL].map(|part| her.all(part));
     assert!(halls.iter().all(|windows| windows.len() >= 12));
     for window in halls.into_iter().flatten() {
         let (at, out) = (foot(window), looks(window));
@@ -281,7 +275,7 @@ fn her_wheelhouse_is_white_and_its_walls_end_under_its_roof() {
     let layout = &her().layout;
     let walls = layout.blockers.iter();
     let under = walls
-        .filter(|wall| screens::roofs_over(layout, wall))
+        .filter(|wall| on_top::roofs_over(layout, wall))
         .count();
     assert!(under >= 4, "{under}");
     let of = |name: &str| {

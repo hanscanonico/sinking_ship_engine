@@ -1,11 +1,8 @@
 //! Where a stair's treads lie: what draws them and the water that runs down them read it here.
 
 use crate::axes;
-use crate::grand_stair::Grand;
-use crate::stair_fittings::{GOING, STEP_RISE, WEB};
 use glam::Vec3;
 use sim::rect2::Rect2;
-use sim::ship_layout::ShipLayout;
 use sim::ship_ramp::{RampAxis, ShipRamp};
 
 #[derive(Clone, Copy, Debug)]
@@ -110,14 +107,6 @@ impl StairSteps {
         })
     }
 
-    /// Every ramp's as they are drawn, by its number.
-    pub fn drawn(layout: &ShipLayout) -> Vec<Option<StairSteps>> {
-        let grand = Grand::of(layout);
-        (layout.ramps.iter().enumerate())
-            .map(|(index, ramp)| (grand.steps(layout, index)).or_else(|| StairSteps::of(ramp)))
-            .collect()
-    }
-
     /// Metres from its foot a step's front is, so far across it.
     pub fn front(&self, index: usize, across: f32) -> f32 {
         let bowed = self.bow.map_or(0.0, |[radius, middle]| {
@@ -131,3 +120,10 @@ impl StairSteps {
         self.first[1] + self.step * index as f32
     }
 }
+
+/// The highest step, and the going a shallow stair is given steps for.
+pub(crate) const STEP_RISE: f64 = 0.2;
+pub const GOING: f64 = 0.28;
+
+/// In from the stair's edge: where its treads start, and its stanchions and rails stand.
+pub(crate) const WEB: f32 = 0.06;

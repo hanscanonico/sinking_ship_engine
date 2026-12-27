@@ -3,35 +3,31 @@
 mod eye_heights;
 mod ticking;
 
+use crate::match_order::{Kind, Recording};
+use crate::seen::{Ending, SeatSeen, Seen, Shown};
+use crate::wish::Wish;
 pub(crate) use eye_heights::EyeHeights;
-pub use ticking::{finish_leaving, Control, Ticking};
+pub use ticking::{finish_leaving, Ticking};
 
 use ticking::lock;
 
-use crate::match_start::Kind;
 use drawing::correction_smoother::CorrectionSmoother;
 use drawing::seat_marks::{self, Prompt};
 use net::{PlayedMatch, RemoteMatch};
 use shell::knockout_feed::{FeedLine, KnockoutFeed};
 use shell::logbook::Entry;
 use shell::match_hud::{HudModel, HudView, MatchHud};
-use shell::match_results::{self, OutModel, ResultsModel, WinModel};
 use shell::replays::{ReplayStore, Stamp};
 use shell::session::SessionTally;
-use shell::{KeyWords, Language, Seats, Words};
-use sim::faces::Faces;
+use shell::{match_results, KeyWords, Language, Seats, Words};
 use sim::grab_reach::GrabReach;
-use sim::input_frame::InputFrame;
-use sim::input_source::InputSource;
-use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
-use sim::match_rules::MatchRules;
 use sim::match_runner::MatchRunner;
 use sim::match_setup::MatchSetup;
 use sim::match_sim::MatchSim;
 use sim::match_state::{MatchPhase, MatchState};
 use sim::match_stats::MatchStats;
-use sim::player_state::{PlayerBody, PlayerState};
+use sim::player_state::PlayerState;
 use sim::replay_file::ReplayFile;
 use sim::replayed::{ReplayedMatch, Verdict};
 use sim::shape_warmer::Rest;
@@ -40,174 +36,14 @@ use sim::ship_pose::ShipPose;
 use sim::sim_event::SimEvent;
 use sim::snapshot_field::{field, Snapshot};
 use sim::spectate_order::SpectateOrder;
-use sim::{Vec2, Vec3};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-
-/// LocalInputSource.PitchLimit.
-pub const PITCH_LIMIT: f64 = 80.0 * std::f64::consts::PI / 180.0;
-
-/// Written by the window each frame, read by the seat's source when the runner asks.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Wish {
-    /// Radians round her up axis in the seat's frame; 0 looks to her bow.
-    pub yaw: f64,
-    /// Radians above the horizon: presentation only, never in a frame.
-    pub pitch: f64,
-    /// Screen-relative: x right, y down, no longer than one.
-    pub stick: Vec2,
-    pub buttons: i32,
-    /// The seat stands still, its look kept (a menu is up).
-    pub held: bool,
-    /// Steps through the dry seats since the last tick (Q / E once out): never in a frame.
-    pub cycle: i32,
-    pub free: bool,
-    pub ghost: bool,
-    #[cfg(feature = "dev")]
-    pub gifts: [Gift; 16],
-    #[cfg(feature = "dev")]
-    pub puts: [Put; 16],
-}
-
-/// A playtest's `put`: a seat dropped at a point of piece 0 to stage a shot; leaves it unrecorded.
-#[cfg(feature = "dev")]
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Put {
-    pub seat: i32,
-    pub at: [f64; 3],
-    pub due: bool,
-}
-
-/// A playtest's `give` (ADR 0112): not in the input log, so a match given one is not recorded.
-#[cfg(feature = "dev")]
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Gift {
-    pub seat: i32,
-    pub kind: i32,
-    pub count: i32,
-}
-
-#[cfg(feature = "dev")]
-impl Wish {
-    /// False while sixteen wait already.
-    pub fn give(&mut self, gift: Gift) -> bool {
-        match self.gifts.iter_mut().find(|slot| slot.count <= 0) {
-            Some(slot) => {
-                *slot = gift;
-                true
-            }
-            None => false,
-        }
-    }
-
-    /// False while sixteen wait already.
-    pub fn put(&mut self, put: Put) -> bool {
-        match self.puts.iter_mut().find(|slot| !slot.due) {
-            Some(slot) => {
-                *slot = put;
-                true
-            }
-            None => false,
-        }
-    }
-}
-
-/// Its frame is the wish as it stands.
-pub struct LocalInputSource {
-    seat: i32,
-    wish: Arc<Mutex<Wish>>,
-}
-
-impl LocalInputSource {
-    pub fn new(seat: i32, wish: Arc<Mutex<Wish>>) -> LocalInputSource {
-        LocalInputSource { seat, wish }
-    }
-}
-
-impl InputSource for LocalInputSource {
-    fn next_frame(&mut self, tick: i32) -> Option<InputFrame> {
-        let wish = *self.wish.lock().unwrap_or_else(|e| e.into_inner());
-        let look = InputFrame::quantize_yaw(wish.yaw);
-        if wish.held {
-            return Some(InputFrame::new(
-                self.seat,
-                tick,
-                Default::default(),
-                0,
-                look,
-            ));
-        }
-        Some(InputFrame::new(
-            self.seat,
-            tick,
-            InputFrame::from_screen(wish.stick.limit_length(1.0), look),
-            wish.buttons,
-            look,
-        ))
-    }
-}
 
 /// The view off every seat's eyes, as the window last wrote it.
 #[derive(Debug, Clone, Copy, Default)]
 struct Detached {
     free: bool,
     ghost: bool,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct SeatSeen {
-    pub piece: i32,
-    /// Faces.Up: its look turns with it.
-    pub up: i32,
-    /// In her piece's ship space.
-    pub feet: Vec3,
-    pub facing: f64,
-    pub body: PlayerBody,
-    /// It stands on a ramp: its feet rise as it walks, by no step (ADR 0269).
-    pub sloped: bool,
-    /// In her piece's ship space, a second.
-    pub vel: Vec3,
-    /// Moved by no speed of its own: a scramble's script, a hit-stop's hold.
-    pub carried: bool,
-}
-
-/// `alpha` of the way from `then` to `now`.
-#[derive(Clone, Copy)]
-pub struct Between<'s> {
-    pub then: &'s Seen,
-    pub now: &'s Seen,
-    pub alpha: f64,
-}
-
-#[derive(Clone)]
-pub struct Seen {
-    pub tick: i32,
-    /// -1 for none; the dusk's sun goes down by it.
-    pub end_tick: i32,
-    pub pose: Arc<ShipPose>,
-    pub seats: Vec<SeatSeen>,
-    pub snapshot: Arc<sim::snapshot_field::Snapshot>,
-    pub hud: Option<Arc<HudModel>>,
-    pub feed: Arc<Vec<FeedLine>>,
-    /// Empty for nothing, and while the eyes are not the local seat's.
-    pub prompt: Arc<str>,
-    /// How far a shove reaches, for the HUD's warnings (`seat_marks::wedges`).
-    pub rules: Arc<sim::brawl_rules::BrawlRules>,
-    /// The colours of the bands round the chests of those holding one.
-    pub bonuses: Option<Arc<sim::bonus_rules::BonusRules>>,
-    /// What the people's copy of her surfaces is made from; none in a scene staged without one.
-    pub config: Option<Arc<sim::match_config::MatchConfig>>,
-    pub ending: Ending,
-    /// The local seat's while dry, then the best-placed dry seat's or the one cycled to; -1 none.
-    pub eyes: i32,
-    /// The share of its lean the eye may take: 1 where nothing is near, less by a wall.
-    pub eye_hold: f64,
-    /// `EYE_HEIGHT`, or less under what is low over it (ADR 0079).
-    pub eye_room: f64,
-    /// Lower yet for what it is going under, or where it crawls.
-    pub eye_wanted: f64,
-    /// The shoves and her sinking's events the view kick feels.
-    pub events: Arc<[SimEvent]>,
 }
 
 /// A runner's own seats, or an online client's view (`Remote`): the server's, but this one's.
@@ -295,13 +131,13 @@ enum Stepper {
     Replay(Box<ReplayedMatch>),
     Online(Box<Remote>),
     /// A shot of the intro (ADR 0344): never decided, never over.
-    Staged(Box<MatchRunner>),
+    Staged(Box<MatchRunner>, fn(&mut MatchRunner) -> Vec<SimEvent>),
 }
 
 impl Stepper {
     fn shows(&self) -> Shows<'_> {
         match self {
-            Stepper::Here(runner) | Stepper::Staged(runner) => Shows::of(runner),
+            Stepper::Here(runner) | Stepper::Staged(runner, _) => Shows::of(runner),
             Stepper::Replay(replayed) => Shows::of(replayed.runner()),
             Stepper::Online(remote) => remote.shows(),
         }
@@ -318,7 +154,7 @@ impl Stepper {
                 stepped.events
             }
             Stepper::Online(remote) => remote.step(),
-            Stepper::Staged(runner) => crate::intro::take::step(runner),
+            Stepper::Staged(runner, step) => step(runner),
         }
     }
 
@@ -328,13 +164,13 @@ impl Stepper {
             Stepper::Here(runner) => runner.is_over(),
             Stepper::Replay(replayed) => replayed.done(),
             Stepper::Online(remote) => remote.played.client().is_over(),
-            Stepper::Staged(_) => false,
+            Stepper::Staged(..) => false,
         }
     }
 
     fn here(&self) -> Option<&MatchRunner> {
         match self {
-            Stepper::Here(runner) | Stepper::Staged(runner) => Some(runner),
+            Stepper::Here(runner) | Stepper::Staged(runner, _) => Some(runner),
             Stepper::Replay(replayed) => Some(replayed.runner()),
             Stepper::Online(_) => None,
         }
@@ -344,29 +180,9 @@ impl Stepper {
     fn here_mut(&mut self) -> Option<&mut MatchRunner> {
         match self {
             Stepper::Here(runner) => Some(runner),
-            Stepper::Replay(_) | Stepper::Online(_) | Stepper::Staged(_) => None,
+            Stepper::Replay(_) | Stepper::Online(_) | Stepper::Staged(..) => None,
         }
     }
-}
-
-/// Made on the match thread from its `MatchStats` (ADR 0007); cheap to copy, the models shared.
-#[derive(Clone, Debug, Default)]
-pub struct Ending {
-    /// Nothing more is stepped here (ADR 0107: the epilogue over, or left).
-    pub over: bool,
-    /// Won, or all out (`MatchStats::ended`).
-    pub decided: bool,
-    /// The seat played plays on until the results are asked for or the epilogue ends (0107).
-    pub won: bool,
-    pub win: Option<Arc<WinModel>>,
-    pub out_due: bool,
-    pub out: Option<Arc<OutModel>>,
-    /// Made once as the match was decided, its session counted first.
-    pub results: Option<Arc<ResultsModel>>,
-    /// None where it was never recorded or its choices no longer make it, and for a replay.
-    pub replay: Option<Arc<ReplayFile>>,
-    /// For the logbook, once the seat played has its place; none for a replay or a match watched.
-    pub entry: Option<Arc<Entry>>,
 }
 
 /// On the match thread: the shell's MatchHud and results need the sim itself (ADR 0007).
@@ -582,15 +398,6 @@ impl Shell {
     }
 }
 
-/// A replay is rebuilt from `choices`.
-#[derive(Clone, Debug)]
-pub struct Recording {
-    pub choices: MatchChoices,
-    pub rules: Arc<MatchRules>,
-    pub store: ReplayStore,
-    pub keep_newest: i32,
-}
-
 pub struct MatchLoop {
     stepper: Stepper,
     shell: Shell,
@@ -688,6 +495,18 @@ impl Drop for Warming {
 }
 
 impl MatchLoop {
+    /// As the window would be handed it, between no two ticks.
+    #[cfg(any(test, feature = "dev"))]
+    pub fn shown(&self) -> Shown {
+        Shown {
+            then: self.then.clone(),
+            now: self.now.clone(),
+            local_seat: self.local_seat,
+            alpha: 0.0,
+            wish: Arc::clone(&self.wish),
+        }
+    }
+
     /// English and the default keys until told.
     pub fn speak(&mut self, lang: Language, keys: KeyWords) {
         let seats = self.stepper.shows().sim.config.seats;
@@ -868,7 +687,7 @@ impl MatchLoop {
         let choices = MatchSetup::chosen(&recording.choices);
         let mut file = ReplayStore::record(&choices, runner, &recording.rules, at, &build_id());
         let kept = file.playable(&recording.rules).then(|| {
-            let stamp = Stamp::of_unix(at, crate::flow::utc_offset_seconds());
+            let stamp = Stamp::of_unix(at, crate::local_time::utc_offset_seconds());
             match recording.store.save(&file, recording.keep_newest, stamp) {
                 Some(path) => log::info!(
                     "replay: saved {} in {:.0} ms",
@@ -983,9 +802,9 @@ impl MatchLoop {
     }
 
     /// A shot of the intro (ADR 0344), watched from no seat; nothing counted or recorded.
-    pub(crate) fn staged(runner: MatchRunner) -> Self {
+    pub(crate) fn staged(runner: MatchRunner, step: fn(&mut MatchRunner) -> Vec<SimEvent>) -> Self {
         let shell = Shell::new(&Arc::clone(&runner.sim.config), -1, None);
-        let stepper = Stepper::Staged(Box::new(runner));
+        let stepper = Stepper::Staged(Box::new(runner), step);
         Self::stepped(stepper, Kind::Staged, shell, -1, Arc::default())
     }
 
@@ -1197,62 +1016,18 @@ pub(crate) fn seen(
     }
 }
 
-/// Faces.ToShip of Axes.Ahead: flat on her decks; across her on a wall she has rolled onto.
-pub fn ahead(up: i32, yaw: f64) -> Vec3 {
-    Faces::to_ship(up) * Vec3::new(yaw.cos(), 0.0, yaw.sin())
-}
-
-/// What the window draws a frame from (ADR 0007).
-pub struct Shown {
-    pub then: Seen,
-    pub now: Seen,
-    /// -1 where the match is watched.
-    pub local_seat: i32,
-    pub alpha: f64,
-    wish: Arc<Mutex<Wish>>,
-}
-
-impl Shown {
-    /// Unity's `SeatMarks.Wedges`: shoves coming from outside the view, while the eyes are dry.
-    pub fn wedges(&self, fov_deg: f32) -> Vec<drawing::seat_marks::Wedge> {
-        let wish = *self.wish();
-        let eyes = self.now.eyes;
-        let seats = field(&self.now.snapshot, "seats").as_records();
-        let Some(me) = usize::try_from(eyes).ok().and_then(|seat| seats.get(seat)) else {
-            return Vec::new();
-        };
-        if wish.free || field(me, "out").as_bool() {
-            return Vec::new();
-        }
-        let yaw = if eyes == self.local_seat {
-            wish.yaw
-        } else {
-            field(me, "facing").as_f64()
-        };
-        seat_marks::wedges(&self.now.rules, seats, eyes, yaw, fov_deg as f64)
-    }
-
-    #[cfg(any(test, feature = "dev"))]
-    pub fn of(game: &MatchLoop) -> Self {
-        Shown {
-            then: game.then.clone(),
-            now: game.now.clone(),
-            local_seat: game.local_seat,
-            alpha: 0.0,
-            wish: Arc::clone(&game.wish),
-        }
-    }
-
-    pub fn wish(&self) -> std::sync::MutexGuard<'_, Wish> {
-        self.wish.lock().unwrap_or_else(|e| e.into_inner())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::clock::Frames;
+    use crate::match_order::Control;
+    #[cfg(feature = "dev")]
+    use crate::wish::Gift;
     use shoal_jobs::JobPool;
+    use sim::input_frame::InputFrame;
+    use sim::input_source::InputSource;
+    use sim::match_choices::MatchChoices;
+    use sim::match_rules::MatchRules;
     use sim::match_setup::Warm;
 
     struct Breaks {

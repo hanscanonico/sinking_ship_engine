@@ -1,12 +1,10 @@
-//! Skinned figures; [`load_figure`] takes about a second each, [`load_figure_cached`] far less.
+//! Skinned figures: [`load_figure`] takes about a second each, baked ones far less.
 
 use std::path::Path;
 
 use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_mesh::{SkinnedVertex, Vertex};
 
-#[cfg(feature = "gpu")]
-pub use crate::gpu::GpuFigure;
 use crate::{tangent_along, AssetError, Image, ModelMaterial};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -238,19 +236,6 @@ pub fn load_figure_meshes(path: impl AsRef<Path>) -> Result<Figure, AssetError> 
         materials: crate::bare_materials(&document),
         images: Vec::new(),
     })
-}
-
-/// Baked first (default options) when missing or stale.
-pub fn load_figure_cached(
-    path: impl AsRef<Path>,
-    cache_dir: &Path,
-) -> Result<crate::bake::FigureLibrary, AssetError> {
-    crate::bake::load_or_bake_figures(
-        &[path.as_ref().to_path_buf()],
-        cache_dir,
-        crate::bake::BakeOptions::default(),
-    )
-    .map(|(lib, _)| lib)
 }
 
 /// Shared by [`load_figure`] and the baker.

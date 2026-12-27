@@ -1,13 +1,12 @@
 //! Each room's lining, kept once worked out: a builder's closures hold it behind a mutex.
 
-use crate::axes;
 use crate::lift_look::{self, Shaft};
-use crate::paint::{Lay, Lining, ShipPaint};
-use crate::public_fittings::{self, Style};
+use crate::paint::{Finish, Lay, Lining, ShipPaint};
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
+use crate::room_style::{self, Style};
 use crate::set_out::{self, SetOut};
-use crate::ship_looks;
+use crate::{axes, ship_looks};
 use sim::rect2::Rect2;
 use sim::room_index::RoomIndex;
 use sim::ship_layout::ShipLayout;
@@ -401,7 +400,7 @@ fn public(name: &str) -> Lining {
     use ShipPaint as P;
     let first = room_kinds::says(name, Says::FirstClass);
     let second = room_kinds::says(name, Says::SecondClass);
-    match public_fittings::style_named(name) {
+    match room_style::style_named(name) {
         Style::Third if room_kinds::says(name, Says::Smoking) => {
             plain(P::OakPanels, P::CabinFloor, P::CabinWall)
         }
@@ -423,4 +422,18 @@ fn public(name: &str) -> Lining {
         Style::Reception => plain(P::WhitePanels, P::ReceptionCarpet, P::Strapwork),
         Style::Saloon => CABIN,
     }
+}
+
+/// What a pilaster in the room is made of: its panels' wood, none where they are white.
+pub(crate) fn wood_of(room: &ShipRoom) -> Option<Finish> {
+    match panelling_of(room)? {
+        ShipPaint::OakPanels => Some(Finish::Oak),
+        ShipPaint::WalnutPanels | ShipPaint::InlaidPanels => Some(Finish::Wood),
+        _ => None,
+    }
+}
+
+pub(crate) fn panelling_of(room: &ShipRoom) -> Option<ShipPaint> {
+    let kind = room_kinds::named(&room.name)?;
+    Some(for_room(kind, &room.name, CellKind::Accommodation).wall)
 }

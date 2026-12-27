@@ -178,8 +178,8 @@ impl SkinGpu {
                     "fs_depth",
                     &[
                         Some(crate::SEA_MASK_FORMAT.into()),
-                        Some(crate::screen::NORMAL_FORMAT.into()),
-                        Some(crate::taa::VELOCITY_FORMAT.into()),
+                        Some(crate::targets::NORMAL_FORMAT.into()),
+                        Some(crate::targets::VELOCITY_FORMAT.into()),
                     ],
                 )),
             }
@@ -226,8 +226,8 @@ impl SkinGpu {
                 "fs_fringe",
                 &[
                     blended(crate::HDR_FORMAT, wgpu::ColorWrites::ALL),
-                    blended(crate::taa::REACTIVE_FORMAT, wgpu::ColorWrites::empty()),
-                    blended(crate::taa::VELOCITY_FORMAT, wgpu::ColorWrites::ALL),
+                    blended(crate::targets::REACTIVE_FORMAT, wgpu::ColorWrites::empty()),
+                    blended(crate::targets::VELOCITY_FORMAT, wgpu::ColorWrites::ALL),
                 ],
             )),
         }

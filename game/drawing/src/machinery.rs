@@ -293,11 +293,7 @@ fn set_in_bulkhead(layout: &ShipLayout, space: &mut Space, machines: &[usize]) {
         for at in 0..count {
             let along = side.from + side.length() * (at as f64 + 0.5) / count as f64;
             let low = side.at(along - radius, 0.0, 0.0);
-            let high = side.at(
-                along + radius,
-                0.0,
-                crate::machinery_fittings::set_in_depth(radius),
-            );
+            let high = side.at(along + radius, 0.0, set_in_depth(radius));
             let front = Rect2::new(
                 Vec2::new(low.x.min(high.x), low.z.min(high.z)),
                 Vec2::new(0.0, 0.0),
@@ -321,4 +317,16 @@ fn set_in_bulkhead(layout: &ShipLayout, space: &mut Space, machines: &[usize]) {
             }
         }
     }
+}
+
+/// Out of the shell's end; a front is as wide and high as its shell.
+pub const FRONT_DEPTH: f32 = 0.12;
+pub const FRONT_CIRCLE: f32 = 4.7;
+
+/// Metres a bulkhead boiler's shell stands out before its front; the shell as made is SHELL_MADE.
+pub(crate) const STUB: f32 = 0.09;
+
+/// Front and all.
+fn set_in_depth(radius: f64) -> f64 {
+    STUB as f64 + radius * FRONT_DEPTH as f64 * 2.0 / FRONT_CIRCLE as f64
 }

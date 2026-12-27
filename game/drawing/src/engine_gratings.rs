@@ -1,9 +1,9 @@
 //! Her machinery galleries' gratings (the Godot game lays none), flush: nothing stood on moves.
 
-use crate::axes;
-use crate::fittings::{stand_scaled, Fittings};
-use crate::machinery;
+use crate::fittings::Fittings;
 use crate::room_kind::RoomKind;
+use crate::stands::stand_scaled;
+use crate::{axes, machinery};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;

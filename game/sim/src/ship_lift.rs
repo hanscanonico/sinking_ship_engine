@@ -1,6 +1,6 @@
 //! A lift: its car goes its round from landing to landing until her power fails (ADR 0392).
 
-use crate::ship_pose::ShipPose;
+use crate::ship_pose::{LiftPose, ShipPose};
 use crate::sim_math::SimMath;
 use crate::sinking::ship_power::Power;
 use crate::ticks::Ticks;
@@ -19,31 +19,6 @@ pub struct ShipLift {
     pub gate_height: f64,
     /// Share of its round gone as the match begins.
     pub ahead: f64,
-}
-
-/// Where a lift's car is at a tick, and its gates.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct LiftPose {
-    pub floor: f64,
-    /// The landing whose gate is not shut; every other one's is.
-    pub landing: Option<usize>,
-    /// How far shut that gate is.
-    pub shut: f64,
-}
-
-impl LiftPose {
-    /// Its gate open wide enough, or nearly, for a body to be on its way through.
-    pub fn lets_through(&self) -> bool {
-        self.landing.is_some() && self.shut < 0.25
-    }
-
-    pub fn gate_shut(&self, landing: usize) -> f64 {
-        if self.landing == Some(landing) {
-            self.shut
-        } else {
-            1.0
-        }
-    }
 }
 
 /// A stop and the way on from it.

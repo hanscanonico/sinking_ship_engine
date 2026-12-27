@@ -148,8 +148,8 @@ impl ProbeGpu {
             )
         };
         let mask_view = attachment("probe sea mask", crate::SEA_MASK_FORMAT);
-        let normal_view = attachment("probe normals", crate::screen::NORMAL_FORMAT);
-        let velocity_view = attachment("probe velocity", crate::taa::VELOCITY_FORMAT);
+        let normal_view = attachment("probe normals", crate::targets::NORMAL_FORMAT);
+        let velocity_view = attachment("probe velocity", crate::targets::VELOCITY_FORMAT);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..texture::linear("probe")

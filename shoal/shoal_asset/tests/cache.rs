@@ -1,10 +1,10 @@
 //! The baked cache against the real art in `assets/` (skipped when the LFS files are absent).
 
+use shoal_asset::baked::TexRole;
 use std::path::{Path, PathBuf};
 
 use shoal_asset::bake::{
-    bake, bake_all, load_all, load_baked, load_or_bake, load_texture, model_cache_path,
-    BakeOptions, TexRole,
+    bake, bake_all, load_all, load_baked, load_or_bake, load_texture, model_cache_path, BakeOptions,
 };
 use shoal_asset::bc::{self, psnr, Quality, TexFormat};
 use shoal_asset::{load_gltf, AssetError, Image};
@@ -203,7 +203,7 @@ fn a_changed_source_invalidates_the_cache() {
     assert_eq!(rebaked.textures[0].role, TexRole::Orm);
     let after = load_baked(&glb, &cache).unwrap();
     assert_ne!(before.key, after.key);
-    let orm_key = |m: &shoal_asset::bake::BakedModel| {
+    let orm_key = |m: &shoal_asset::baked::BakedModel| {
         m.textures
             .iter()
             .find(|t| t.role == TexRole::Orm)

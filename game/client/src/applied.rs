@@ -1,5 +1,6 @@
 //! The settings as the window applies them, pure so the tests hold the mappings.
 
+use crate::wish::PITCH_LIMIT;
 use drawing::dusk::{self, TimeOfDay};
 use drawing::graphics_quality;
 use shell::GameSettings;
@@ -7,8 +8,6 @@ use shoal_render::{
     Antialias, Exposure, Grade, Highlights, IndirectQuality, IndirectSettings, Lighting,
     LocalExposure, LocalSide, WhiteBalance,
 };
-
-use crate::match_loop::PITCH_LIMIT;
 
 /// Radians.
 const FLY_PITCH_LIMIT: f32 = 1.5;

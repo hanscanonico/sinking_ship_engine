@@ -1,14 +1,19 @@
 //! Baths, squash court, service rooms and wheelhouse dressed (tools/models/service.py).
 
-use crate::axes;
 use crate::door_leaf::Leaf;
-use crate::fittings::{stand_scaled, way, Fittings, Kit};
-use crate::public_fittings::{self as public, Lamps};
+use crate::fittings::Fittings;
+use crate::lamp_places::Lamps;
+use crate::panes::Pane;
+use crate::part_kit::Kit;
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_walls::{RoomWalls, Wall, HEADROOM, OUTWARD};
+use crate::stands::{stand_scaled, way};
 use crate::survey::Survey;
-use crate::wall_dresser::{equal_bays, unglazed, Pane, WallDresser, WallPart, BESIDE, GLASS_CLEAR};
+use crate::wall_dresser::{
+    equal_bays, unglazed, WallDresser, WallPart, BESIDE, BUCKETS, GLASS_CLEAR,
+};
+use crate::{axes, public_fittings as public};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_room::ShipRoom;
@@ -66,7 +71,7 @@ const PARTS: [&str; 24] = [
     VOICE_PIPE,
     public::CLOCK,
     public::NOTICES,
-    public::BUCKETS,
+    BUCKETS,
     public::MIRROR,
 ];
 

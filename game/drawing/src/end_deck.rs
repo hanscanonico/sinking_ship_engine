@@ -1,7 +1,6 @@
 //! The open deck at one of her ends, its pieces joined (her generators cut decks round openings).
 
-use crate::axes;
-use crate::room_walls;
+use crate::{axes, room_walls};
 use glam::Vec3;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -188,4 +187,13 @@ pub(crate) fn side_rail(layout: &ShipLayout, from: Vec2, to: Vec2, height: f64) 
         .find(|&inward| {
             decked(middle + inward * 0.3, true) && !decked(middle - inward * 0.3, false)
         })
+}
+
+pub(crate) fn span(layout: &ShipLayout) -> (f64, f64) {
+    layout.platforms.iter().fold((0.0, 0.0), |(low, high), p| {
+        (
+            f64::min(low, p.area.position.x),
+            f64::max(high, p.area.end().x),
+        )
+    })
 }

@@ -1,11 +1,11 @@
 //! The seats' figures posed on the CPU each frame, side by side; no GPU in it.
 
-use super::bones::{globals_into, Bones, Marks, COLLAR};
 use super::holds::HOLD_TAKEN;
-use super::outfit::worn_parts;
 use super::posing::{Poise, Posing, Walls};
 use super::stands::{Head, Stand, HEAD};
+use crate::bones::{globals_into, Bones, Marks, COLLAR};
 use crate::skirt_cloth::SkirtCloth;
+use crate::worn_parts::worn_parts;
 use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::FigureLook;
 use drawing::figure_move::FigureMove;

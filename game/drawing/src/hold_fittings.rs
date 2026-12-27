@@ -1,9 +1,11 @@
 //! Her holds' and lower spaces' hull sides (tools/models/holds.py); none without `indoors`.
 
-use crate::fittings::{stand_scaled, way, Fittings, Kit};
+use crate::fittings::Fittings;
 use crate::machinery;
+use crate::part_kit::Kit;
 use crate::room_kind::RoomKind;
 use crate::room_sides::{self, Side, HEADROOM};
+use crate::stands::{stand_scaled, way};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;

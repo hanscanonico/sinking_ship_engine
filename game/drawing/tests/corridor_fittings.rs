@@ -1,10 +1,10 @@
 use crate::common;
+use drawing::her_measures::DECK_THICKNESS;
+use drawing::wall_dresser::{self, BUCKETS};
 
 use drawing::corridor_fittings::{self as corridors, Placed};
-use drawing::machinery_fittings::BUCKETS;
 use drawing::room_kind::RoomKind;
 use drawing::room_walls::{RoomWalls, HEADROOM};
-use drawing::ship_drawing::DECK_THICKNESS;
 use drawing::sign_font::{Rect, SignFont};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -47,7 +47,7 @@ fn a_passages_fire_buckets_hang_under_its_deckhead() {
         let room = &layout.rooms[placed.room];
         let at = placed.place.w_axis.truncate();
         let ceiling = walls.ceiling(room, at.x as f64, at.z as f64) - DECK_THICKNESS as f64;
-        let top = at.y as f64 + corridors::BUCKETS_FOOT + corridors::BUCKETS_HIGH;
+        let top = at.y as f64 + wall_dresser::BUCKETS_FOOT + wall_dresser::BUCKETS_HIGH;
         assert!(
             top <= ceiling + TOLERANCE,
             "{ship}: the buckets in {} reach {top} over its deckhead at {ceiling}",

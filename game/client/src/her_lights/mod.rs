@@ -7,18 +7,17 @@ mod hanging;
 pub mod ids;
 mod lamps;
 mod panes;
-pub mod photometry;
 mod ports;
 mod stirred;
 
+use crate::seen::Between;
 pub use deck::{DeckLamps, DeckLooks};
 pub use glow::Glow;
 pub use hanging::Hanging;
 pub use panes::Panes;
-pub use ports::{with_her_ports, Ports};
+pub use ports::Ports;
 
 use crate::kit::{KitGpu, ModelKit};
-use crate::match_loop::Between;
 use crate::swinging::Rolling;
 use daylight::Daylight;
 use drawing::burst_look::Bursting;
@@ -176,7 +175,7 @@ impl HerLights {
         ports: Ports,
         layout: &ShipLayout,
     ) -> HerLights {
-        let resting = crate::dressing::resting(layout);
+        let resting = crate::waterline::resting(layout);
         // Lit as she rests, before any match.
         deck.tick(&resting, 0.0);
         HerLights {
@@ -412,7 +411,7 @@ pub(crate) mod tests {
     }
 
     fn resting_ship(layout: &ShipLayout) -> Mat4 {
-        Mat4::from_translation(Vec3::Y * -crate::dressing::waterline(layout))
+        Mat4::from_translation(Vec3::Y * -crate::waterline::waterline(layout))
     }
 
     /// At rest at night, the eye at `eye` in her ship space; what all its frames wrote.
@@ -477,7 +476,8 @@ pub(crate) mod tests {
     fn no_two_of_her_lights_share_an_id_and_each_is_in_its_range() {
         for name in ["titanic", "tug"] {
             let mut her = her(name);
-            her.lights.tick(&crate::dressing::resting(&her.layout), 0.0);
+            her.lights
+                .tick(&crate::waterline::resting(&her.layout), 0.0);
             let eye = her.on_deck;
             let (lit, _) = frame(&mut her, eye, 1.0, true, None);
             let ids = ids_of(&lit);
@@ -505,7 +505,8 @@ pub(crate) mod tests {
     #[test]
     fn her_mains_out_leave_her_lamps_glass_panes_and_ports_dark() {
         let mut her = her("titanic");
-        her.lights.tick(&crate::dressing::resting(&her.layout), 0.0);
+        her.lights
+            .tick(&crate::waterline::resting(&her.layout), 0.0);
         let eye = her.on_deck;
         let (on, items) = frame(&mut her, eye, 1.0, true, None);
         assert!(count(&items, 12) > 0, "her globes lit on her generator");
@@ -530,7 +531,8 @@ pub(crate) mod tests {
     #[test]
     fn some_of_her_lamps_fail_and_the_rest_burn_on() {
         let mut her = her("titanic");
-        her.lights.tick(&crate::dressing::resting(&her.layout), 0.0);
+        her.lights
+            .tick(&crate::waterline::resting(&her.layout), 0.0);
         let eye = her.on_deck;
         let (whole, items) = frame(&mut her, eye, 1.0, true, None);
         let (burn, dark) = (count(&items, 12), count(&items, 10));
@@ -619,7 +621,7 @@ pub(crate) mod tests {
         let eye = Vec3::new(lamp.x as f32, lamp.y as f32 - 1.0, lamp.z as f32);
         let (before, _) = frame(&mut her, eye, 1.0, true, None);
         assert!(before.rooms.is_empty() && before.eye_fill.is_none());
-        let resting = crate::dressing::resting(&her.layout);
+        let resting = crate::waterline::resting(&her.layout);
         let (shown, _) = frame(&mut her, eye, 1.0, true, Some(&resting));
         assert!(!shown.rooms.is_empty(), "the rooms round the eye");
         assert!(shown.apertures.iter().all(|a| a.room < shown.rooms.len()));
@@ -637,7 +639,7 @@ pub(crate) mod tests {
         let mut her = her("titanic");
         let lamp = her.lights.lamps.planned()[her.lights.lamps.count() / 2].place;
         let eye = Vec3::new(lamp.x as f32, lamp.y as f32 - 1.0, lamp.z as f32);
-        let mut dark = crate::dressing::resting(&her.layout);
+        let mut dark = crate::waterline::resting(&her.layout);
         let structure = Arc::clone(her.layout.structure.as_ref().expect("her structure"));
         let cells = structure.cells.len();
         dark.levels = vec![-100.0; cells];

@@ -1,7 +1,8 @@
 //! A bulkhead's top standing a little over a deck, drawn as the sill her water is held by.
 
-use crate::fittings::{stand_scaled, Coats, Fittings};
+use crate::fittings::{Coats, Fittings};
 use crate::paint::Finish;
+use crate::stands::stand_scaled;
 use glam::Vec3 as GVec3;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;

@@ -1,6 +1,7 @@
 //! [`load_gltf`] is slow (decodes images, no mips); [`bake`] caches ready-to-upload buffers.
 
 pub mod bake;
+pub mod baked;
 pub mod bc;
 mod cache;
 mod hash;
@@ -8,7 +9,7 @@ pub mod mips;
 
 pub mod figure;
 #[cfg(feature = "gpu")]
-mod gpu;
+pub mod gpu;
 #[cfg(feature = "gpu")]
 pub use gpu::GpuModel;
 

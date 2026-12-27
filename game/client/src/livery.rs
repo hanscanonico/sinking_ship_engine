@@ -181,7 +181,8 @@ pub fn lit(block: &[[f32; 4]]) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use drawing::livery::{scheme, Band, Draft};
+    use drawing::livery::{Band, Draft};
+    use drawing::ship_looks::scheme;
 
     /// A draft mark's numeral: Roman, as a British ship's were.
     fn roman(n: u32) -> String {

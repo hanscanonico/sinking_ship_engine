@@ -1,12 +1,14 @@
 //! Her grand staircases held to her data and to the models they are drawn with (ADR 0404).
 
 use crate::common;
+use drawing::part_kit::EveryPart;
+use drawing::sorting;
 
-use drawing::fittings::{EveryPart, Fittings, Pane};
+use drawing::fittings::{Fittings, Pane};
 use drawing::grand_stair::{self, Grand, Storey, DEEP, RUN};
 use drawing::lamp_places::{self, Overhead};
 use drawing::room_daylight::{Beyond, RoomDaylight};
-use drawing::{room_kinds, ship_drawing};
+use drawing::room_kinds;
 use glam::Vec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::ShipBlocker;
@@ -21,7 +23,7 @@ const FORWARD: f64 = 30.8125;
 const AFTER: f64 = -41.3125;
 
 fn dressed(layout: &Arc<ShipLayout>) -> (BTreeMap<String, usize>, Vec<Pane>) {
-    let mut fittings = Fittings::new(&EveryPart, layout, ship_drawing::indoors(layout));
+    let mut fittings = Fittings::new(&EveryPart, layout, sorting::indoors(layout));
     grand_stair::dress(&mut fittings);
     let mut counts = BTreeMap::new();
     for placed in &fittings.placements {

@@ -1,7 +1,6 @@
 //! Unity's `NetRules` (D11): authored in seconds in `data/net/net.json`, stepped in ticks.
 
-use crate::net_loaders::NetLoaders;
-use sim::data::{DataError, DataFiles};
+use sim::data::{DataError, DataFiles, DataReader, JsonValue};
 use sim::ticks::Ticks;
 
 /// C#'s boxed `object` in `Fields`.
@@ -34,9 +33,25 @@ pub struct NetRules {
 impl NetRules {
     pub const RULES_PATH: &'static str = "net/net.json";
 
+    pub fn read(value: &JsonValue, where_: &str) -> Result<NetRules, DataError> {
+        let mut reader = DataReader::new(value, "NetRules", where_)?;
+        let made = NetRules {
+            snapshot_interval: reader.read_int("snapshot_interval")?,
+            interp_delay: reader.read_double("interp_delay")?,
+            input_redundancy: reader.read_int("input_redundancy")?,
+            lead_buffer: reader.read_double("lead_buffer")?,
+            lead_slack: reader.read_double("lead_slack")?,
+            prediction_cap: reader.read_double("prediction_cap")?,
+            trust_limit: reader.read_double("trust_limit")?,
+            correction_time: reader.read_double("correction_time")?,
+        };
+        reader.end()?;
+        Ok(made)
+    }
+
     pub fn load_default(data_root: &str) -> Result<NetRules, DataError> {
         let value = DataFiles::new(data_root).file(Self::RULES_PATH)?;
-        NetLoaders::read_net_rules(&value, Self::RULES_PATH)
+        Self::read(&value, Self::RULES_PATH)
     }
 
     pub fn copy(&self) -> NetRules {

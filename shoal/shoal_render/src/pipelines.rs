@@ -1,10 +1,9 @@
 //! The passes' shaders and pipelines, and the bind group layouts they share.
 
-use crate::bind;
 use crate::raster::{self, Raster};
-use crate::SHADOW_FORMAT;
 use crate::{
-    frame_group, screen, taa, Vertex, VertexLayout, DEPTH_FORMAT, HDR_FORMAT, SEA_MASK_FORMAT,
+    bind, frame_group, targets, Vertex, VertexLayout, DEPTH_FORMAT, HDR_FORMAT, SEA_MASK_FORMAT,
+    SHADOW_FORMAT,
 };
 
 /// Of a cascade's depth, 430 to 870 m: 5 to 10 cm, a deck being no thicker.
@@ -180,8 +179,8 @@ impl Pipelines {
                     "fs_depth",
                     &[
                         Some(SEA_MASK_FORMAT.into()),
-                        Some(screen::NORMAL_FORMAT.into()),
-                        Some(taa::VELOCITY_FORMAT.into()),
+                        Some(targets::NORMAL_FORMAT.into()),
+                        Some(targets::VELOCITY_FORMAT.into()),
                     ],
                 )),
             }
@@ -220,8 +219,8 @@ impl Pipelines {
         // The colour, the cover into TAA's reactive mask, and simulated water's own motion.
         let targets = [
             (HDR_FORMAT, premultiplied),
-            (taa::REACTIVE_FORMAT, premultiplied),
-            (taa::VELOCITY_FORMAT, wgpu::BlendState::ALPHA_BLENDING),
+            (targets::REACTIVE_FORMAT, premultiplied),
+            (targets::VELOCITY_FORMAT, wgpu::BlendState::ALPHA_BLENDING),
         ];
         let make = |label, (vertex, fragment), depth_alone: bool, cull_mode| {
             let targets = targets.map(|(format, blend)| {
@@ -377,23 +376,6 @@ pub(crate) fn shader_with(
     device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(label),
         source: wgpu::ShaderSource::Wgsl(crate::wgsl::source_with(name, extension).into()),
-    })
-}
-
-pub(crate) fn compute_pipeline(
-    device: &wgpu::Device,
-    label: &str,
-    layout: &wgpu::PipelineLayout,
-    module: &wgpu::ShaderModule,
-    entry: &str,
-) -> wgpu::ComputePipeline {
-    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-        label: Some(label),
-        layout: Some(layout),
-        module,
-        entry_point: Some(entry),
-        compilation_options: Default::default(),
-        cache: None,
     })
 }
 

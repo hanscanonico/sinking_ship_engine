@@ -192,7 +192,7 @@ it is written: do not pack while it does.
   too; ADR 0407).
 - The band's fiddles are built by `film_fiddle.py` on the lines in `fiddle.py`, and `tools/varnish_violin.py` paints
   their picture by the same (18 s; ADR 0479).
-- What shines in a shot is laid with `glare` (`intro/glare.rs`), never a bright drop: that has an edge.
+- What shines in a shot is laid with `glare` (`glare.rs`), never a bright drop: that has an edge.
 - A track a shot and the music's four acts are laid to the reel (ADR 0370): `docs/tools/sound.md`.
   A shot made longer, or something in it moved, needs its track and its act made again. A new shot needs its track in
   `make_film_sound.py` (`TRACKS`, `LOUD`) and two entries in `assets/audio/soundkit.json`: without them it is silent.

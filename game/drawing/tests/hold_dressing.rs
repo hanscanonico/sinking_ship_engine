@@ -1,12 +1,12 @@
 //! Her working spaces stowed (ADR 0046).
 
 use crate::common;
+use drawing::part_kit::EveryPart;
 
-use drawing::fittings::{EveryPart, Fittings, Indoors};
+use drawing::fittings::{Fittings, Indoors};
 use drawing::hold_dressing::{self, Piece, Stowage};
-use drawing::room_kinds;
-use drawing::stowed;
 use drawing::survey::Survey;
+use drawing::{room_kinds, stowed};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::cell_map::CellMap;

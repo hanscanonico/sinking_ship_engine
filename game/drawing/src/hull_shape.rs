@@ -1,9 +1,7 @@
 //! Her shell as drawn, in the sim's (z, y) section plane: nothing here goes through `axes`.
 
-use crate::livery::WhiteLine;
-use crate::sail_rig;
-use crate::ship_looks::{self, ShipLooks};
-use crate::stern_frame::FrameLooks;
+use crate::masts;
+use crate::ship_looks::{self, FrameLooks, ShipLooks, WhiteLine};
 use sim::ship_layout::ShipLayout;
 use sim::ship_platform::ShipPlatform;
 use sim::sim_math::SimMath;
@@ -317,7 +315,7 @@ impl HullShape {
                 .structure
                 .as_ref()
                 .expect("a layout with a structure"),
-            sail_rig::under_sail(layout),
+            masts::under_sail(layout),
             false,
             Some(&layout.platforms),
             Some(ship_looks::of(&layout.resource_name)),
@@ -1121,4 +1119,83 @@ fn lifted(line: &[Vec2], inboard: &[Vec2], way: f64) -> Vec<Vec2> {
 
 fn narrowed(line: &[Vec2], share: f64) -> Vec<Vec2> {
     line.iter().map(|p| Vec2::new(p.x * share, p.y)).collect()
+}
+
+pub(crate) fn crossing(under: Vec2, over: Vec2, height: f64) -> Vec2 {
+    under + (over - under) * ((height - under.y) / (over.y - under.y))
+}
+
+pub(crate) fn below(line: &[Vec2], height: f64) -> Vec<Vec2> {
+    let mut kept = vec![line[0]];
+    for index in 1..line.len() {
+        if line[index].y > height + LEVEL {
+            let under = line[index - 1];
+            if line[index].y > under.y {
+                kept.push(crossing(under, line[index], height));
+            }
+            break;
+        }
+        kept.push(line[index]);
+    }
+    kept
+}
+
+fn boot_girth(line: &[Vec2], boot: f64) -> f64 {
+    length(&split(line, boot).0)
+}
+
+/// Its girth down from her boot line, or how high it stands over that: one from station to station.
+pub(crate) fn foot_v(line: &[Vec2], boot: f64) -> f64 {
+    if line[0].y > boot {
+        line[0].y - boot
+    } else {
+        -boot_girth(line, boot)
+    }
+}
+
+/// The v her paint has at a height up her side, as `into` lays it; `way` 1 starboard, -1 port.
+pub fn paint_v(shape: &HullShape, x: f64, y: f64, way: i32, boot: f64) -> f64 {
+    let fore = shape.fore(x);
+    let (from, to) = (shape.stations[fore - 1], shape.stations[fore]);
+    let lines = &shape.lines[usize::from(way < 0)];
+    let ends = [&lines[fore - 1], &lines[fore]];
+    let [aft_v, fore_v] = ends.map(|line| foot_v(line, boot) + length(&below(line, y)));
+    let share = if to > from {
+        ((x - from) / (to - from)).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    aft_v + (fore_v - aft_v) * share
+}
+
+pub(crate) fn above(line: &[Vec2], height: f64) -> Vec<Vec2> {
+    let mut kept = Vec::new();
+    for index in 1..line.len() {
+        if line[index].y <= height + LEVEL {
+            continue;
+        }
+        if kept.is_empty() {
+            let under = line[index - 1];
+            kept.push(if line[index].y > under.y {
+                crossing(under, line[index], height)
+            } else {
+                under
+            });
+        }
+        kept.push(line[index]);
+    }
+    kept
+}
+
+pub(crate) fn split(line: &[Vec2], boot: f64) -> (Vec<Vec2>, Vec<Vec2>) {
+    let mut under = below(line, boot);
+    let mut over = above(line, boot);
+    if over.is_empty() {
+        over = vec![under[under.len() - 1]];
+    }
+    if line[0].y > boot {
+        under = vec![line[0]];
+        over = line.to_vec();
+    }
+    (under, over)
 }

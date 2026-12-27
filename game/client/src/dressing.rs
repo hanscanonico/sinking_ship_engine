@@ -1,9 +1,11 @@
 //! Her drawing, built once a ship: CPU half on a thread, GPU half sewn on the window's.
 
 use crate::her_frame::{Asked, HerFrame, Placed};
-use crate::match_loop::Seen;
-use crate::{afloat, aloft, bursting, crash, dry, far, fitted, her_lights, kit};
-use crate::{paints, people, railings, rigging, sinking, spray, swinging, view};
+use crate::seen::Seen;
+use crate::{
+    afloat, aloft, bursting, crash, dry, far, fitted, her_lights, kit, paints, people, railings,
+    rigging, sinking, spray, swinging, view,
+};
 use drawing::burst_look::Bursting;
 use drawing::torn_end::Cut;
 use glam::{Mat4, Vec3};
@@ -210,7 +212,7 @@ impl Dressing {
     fn hull_afloat(&self, at: &Placed) -> Option<shoal_render::HullAfloat> {
         match (at.sinking, at.game) {
             (Some(show), Some(game)) => {
-                if !drawing::sinking_fx::whole(&game.now.pose) {
+                if !drawing::fx_pieces::whole(&game.now.pose) {
                     return None;
                 }
                 let tick =
@@ -585,14 +587,6 @@ impl Her {
     }
 }
 
-/// In her own space.
-pub fn waterline(layout: &ShipLayout) -> f32 {
-    layout
-        .structure
-        .as_ref()
-        .map_or(layout.freeboard, |s| s.waterline_y) as f32
-}
-
 /// In her own space: the frame places them.
 #[cfg(test)]
 pub(crate) fn ship_items(
@@ -708,19 +702,6 @@ fn sew_fittings(
         panes,
         gpu,
     }
-}
-
-/// On her waterline before any match: lit throughout, dry.
-pub fn resting(layout: &ShipLayout) -> sim::ship_pose::ShipPose {
-    sim::ship_pose::ShipPose::new(
-        0.0,
-        0.0,
-        0.0,
-        sim::transform3d::Transform3D::new(
-            sim::basis::Basis::IDENTITY,
-            sim::Vec3::new(0.0, -waterline(layout) as f64, 0.0),
-        ),
-    )
 }
 
 /// Off her starboard quarter, her whole length in view.

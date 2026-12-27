@@ -1,19 +1,18 @@
 //! A 1912 deckhouse's dressing beyond its trim (ADR 0043), clear of what her data stands there.
 
-use crate::axes;
-use crate::boat_fittings;
-use crate::deck_fittings;
-use crate::deck_light_places;
-use crate::door_fittings;
-use crate::fittings::{facing, stand, stand_scaled, way, Coats, Fittings, Kit};
-use crate::house_trim::{self, Face, PortLights};
+use crate::fittings::{Coats, Fittings};
+use crate::house_windows::{self, PortLights};
 use crate::maths::fnv1a;
 use crate::paint::Finish;
-use crate::port_fittings;
-use crate::rails;
-use crate::room_sides;
-use crate::vent_fittings;
+use crate::part_kit::Kit;
+use crate::port_fittings::{self, RAISED_MOST};
+use crate::stands::{facing, stand, stand_scaled, way};
+use crate::traced_lights::Face;
 use crate::wall_dresser::BUCKETS_HALF;
+use crate::{
+    axes, boat_boxes, deck_fittings, deck_light_places, door_fittings, furniture_boxes, port_parts,
+    rails, room_sides, vent_fittings,
+};
 use glam::{Vec2 as GVec2, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_blocker::ShipBlocker;
@@ -26,7 +25,7 @@ pub(crate) const FRAME_BAR: &str = "wood_frame_bar";
 pub(crate) const FRAME_BLOCK: &str = "wood_frame_block";
 pub(crate) const SILL: &str = "wood_sill";
 pub const LAMP: &str = crate::lamp_fittings::CAGED;
-pub const BUCKETS: &str = crate::machinery_fittings::BUCKETS;
+pub const BUCKETS: &str = crate::wall_dresser::BUCKETS;
 const PARTS: [&str; 12] = [
     port_fittings::OUTER,
     port_fittings::WINDOW,
@@ -36,7 +35,7 @@ const PARTS: [&str; 12] = [
     SILL,
     LAMP,
     BUCKETS,
-    deck_fittings::BENCH,
+    furniture_boxes::BENCH,
     deck_fittings::SKYLIGHT_BAY,
     deck_fittings::SKYLIGHT_END,
     vent_fittings::MUSHROOM,
@@ -100,9 +99,6 @@ pub(crate) const PORT_PITCH: f64 = 1.4;
 pub(crate) const PORT_END: f64 = 0.6;
 pub(crate) const PORT_HALF: f64 = 0.21;
 
-/// How high a raised roof round her wall may lie and still be the deck before its face.
-pub(crate) const RAISED_MOST: f64 = 1.5;
-
 pub(crate) const FACE_END: f64 = 0.4;
 
 /// A rail along the wall and the turn its ends are made fast by (tools/models/boatdeck.py).
@@ -154,7 +150,7 @@ pub struct Dressing {
 
 /// Not a boat (BoatFittings draws it), nor a named piece of her gear (a crane's house).
 pub fn dressed(layout: &ShipLayout, wall: &ShipBlocker) -> bool {
-    wall.name.is_empty() && !boat_fittings::is_boat(layout, wall)
+    wall.name.is_empty() && !boat_boxes::is_boat(layout, wall)
 }
 
 /// A casing's face gets doors, windows and buckets too; a house's with a room has her data's.
@@ -184,8 +180,8 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
         .iter()
         .map(|&at| {
             (
-                at - port_fittings::WIDE as f64 * 0.5,
-                at + port_fittings::WIDE as f64 * 0.5,
+                at - port_parts::WIDE as f64 * 0.5,
+                at + port_parts::WIDE as f64 * 0.5,
             )
         })
         .collect();
@@ -208,10 +204,10 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
         }
 
         // Windows, at house_trim's pitch, where nothing stands before them.
-        if high >= house_trim::WINDOW_WALL {
-            let half = port_fittings::WIDE as f64 * 0.5;
-            let top = house_trim::WINDOW_UP + port_fittings::HIGH as f64 * 0.5;
-            for at in pitched(face, house_trim::WINDOW_END, house_trim::WINDOW_PITCH) {
+        if high >= house_windows::WINDOW_WALL {
+            let half = port_parts::WIDE as f64 * 0.5;
+            let top = house_windows::WINDOW_UP + port_parts::HIGH as f64 * 0.5;
+            for at in pitched(face, house_windows::WINDOW_END, house_windows::WINDOW_PITCH) {
                 if free(&taken, at - half, at + half)
                     && before.clear(at - half - 0.05, at + half + 0.05, 0.0, top, WINDOW_BEFORE)
                 {
@@ -223,7 +219,7 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
     }
 
     // A casing standing up through a raised roof: too low for windows.
-    if !face.room && (PORT_WALL..house_trim::WINDOW_WALL).contains(&high) {
+    if !face.room && (PORT_WALL..house_windows::WINDOW_WALL).contains(&high) {
         let port_up = high - PORT_UNDER_TOP;
         dressing.port_up = port_up;
         for at in pitched(face, PORT_END, PORT_PITCH) {
@@ -250,7 +246,7 @@ pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) 
         dressing.lamps = lamps_on(before, lights, lamp_up, looks.white_houses);
     }
 
-    if looks.white_houses && face.along_x && high >= house_trim::WINDOW_WALL {
+    if looks.white_houses && face.along_x && high >= house_windows::WINDOW_WALL {
         let half = DOOR_WIDE * 0.5 + 0.1;
         let doors: Vec<(f64, f64)> = (dressing.doors.iter())
             .map(|&at| (at - half, at + half))
@@ -482,7 +478,7 @@ impl<'a> Before<'a> {
                 } else {
                     (opening.centre.x, opening.centre.z, opening.size.z)
                 };
-                if (plane - face.plane).abs() > house_trim::PORT_REACH {
+                if (plane - face.plane).abs() > house_windows::PORT_REACH {
                     continue;
                 }
                 let low = opening.centre.y - opening.size.y * 0.5 - floor;
@@ -595,20 +591,20 @@ pub struct RoofDressing {
     pub mushrooms: Vec<Vec2>,
 }
 
-/// For `house_trim::is_roof`'s roofs.
+/// For `house_windows::is_roof`'s roofs.
 pub fn roof(
     layout: &ShipLayout,
     wall: &ShipBlocker,
     indoors: &dyn Fn(GVec3) -> bool,
 ) -> Option<RoofDressing> {
-    if !dressed(layout, wall) || !house_trim::is_roof(layout, wall, indoors) {
+    if !dressed(layout, wall) || !house_windows::is_roof(layout, wall, indoors) {
         return None;
     }
     let area = wall.area;
     if area.size.x.min(area.size.y) < ROOF_NARROWEST {
         return None;
     }
-    let top = wall.top + house_trim::ROOF_THICK as f64;
+    let top = wall.top + house_windows::ROOF_THICK as f64;
     let on: Vec<Rect2> = layout
         .blockers
         .iter()
@@ -716,9 +712,9 @@ pub fn dress(fittings: &mut Fittings) {
         if !dressed(layout, wall) {
             continue;
         }
-        for face in house_trim::faces(wall, Some(&*indoors)) {
-            let mut lit = house_trim::ports_in(&face, &lights);
-            lit.extend(house_trim::windows(&face, &lit, &lights));
+        for face in house_windows::faces(wall, Some(&*indoors)) {
+            let mut lit = house_windows::ports_in(&face, &lights);
+            lit.extend(house_windows::windows(&face, &lit, &lights));
             let dressing = dressing(layout, &face, &lit, &*indoors, &leaves);
             set_face(fittings, &face, &dressing, index);
         }
@@ -777,7 +773,7 @@ impl<'a> Front<'a> {
         let Front {
             outward, across, ..
         } = *self;
-        let proud = port_fittings::PROUD;
+        let proud = port_parts::PROUD;
         for &at in doors {
             let middle = self.on(at, 0.0);
             let half = across * (DOOR_WIDE as f32 * 0.5);
@@ -835,8 +831,8 @@ impl<'a> Front<'a> {
         let Front {
             outward, across, ..
         } = *self;
-        let proud = port_fittings::PROUD;
-        let up = house_trim::WINDOW_UP;
+        let proud = port_parts::PROUD;
+        let up = house_windows::WINDOW_UP;
         let window = port_fittings::window_parts(fittings)[0];
         for (count, &at) in windows.iter().enumerate() {
             let middle = self.on(at, up) + outward * proud;
@@ -889,7 +885,7 @@ fn set_face(fittings: &mut Fittings, face: &Face, dressing: &Dressing, index: us
         outward, across, ..
     } = front;
     let on = |along: f64, up: f64| front.on(along, up);
-    let proud = port_fittings::PROUD;
+    let proud = port_parts::PROUD;
 
     front.doors(fittings, &dressing.doors);
     front.rails(fittings, &dressing.rails);
@@ -921,10 +917,10 @@ fn set_face(fittings: &mut Fittings, face: &Face, dressing: &Dressing, index: us
         );
     }
 
-    let bench_out = (BENCH_DEEP * 0.5) as f32 + house_trim::COAMING_PROUD + 0.02;
+    let bench_out = (BENCH_DEEP * 0.5) as f32 + house_windows::COAMING_PROUD + 0.02;
     for &at in &dressing.benches {
         fittings.add(
-            deck_fittings::BENCH,
+            furniture_boxes::BENCH,
             stand(on(at, 0.0) + outward * bench_out, across, outward, GVec3::Y),
             false,
         );

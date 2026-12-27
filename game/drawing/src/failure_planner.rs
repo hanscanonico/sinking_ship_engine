@@ -1,9 +1,8 @@
 //! What things giving way show: openings bursting, funnels straining, falling and landing.
 
 use crate::fx_cue::{FxCue, What};
-use crate::fx_pieces;
+use crate::fx_pieces::{self, whole};
 use crate::sea_planner::LANDING_SPLINTERS;
-use crate::sinking_fx::whole;
 use sim::funnel_fall::FunnelFall;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;

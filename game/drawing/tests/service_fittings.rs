@@ -1,16 +1,16 @@
 //! A liner's baths, courts and service rooms and a wheelhouse (ServiceFittings), held to her data.
 
 use crate::common;
+use drawing::sorting;
 
 use drawing::service_fittings::{self as service, Placed};
-use drawing::ship_drawing;
 use drawing::survey::Survey;
 use sim::ship_layout::ShipLayout;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
-    let indoors = ship_drawing::indoors(layout);
+    let indoors = sorting::indoors(layout);
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
@@ -39,7 +39,7 @@ fn the_turkish_baths_tiles_stay_behind_its_couches() {
     let furnished = common::ship("titanic");
     let mut bare = (*furnished).clone();
     bare.blockers
-        .retain(|blocker| !drawing::furnishing::is_furnished(blocker));
+        .retain(|blocker| !drawing::furniture_kind::is_furnished(blocker));
     assert!(bare.blockers.len() < furnished.blockers.len());
     let bare = Arc::new(bare);
     let with = count(&furnished, &placements(&furnished), "turkish bath, ");
@@ -61,7 +61,7 @@ fn runs_tiled(ship: &str) -> usize {
     let layout = common::ship(ship);
     let placed = placements(&layout);
     let survey = Survey::new(&layout);
-    let indoors = ship_drawing::indoors(&layout);
+    let indoors = sorting::indoors(&layout);
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);

@@ -1,8 +1,9 @@
 //! A match heard with no device, for `listen` and the tests.
 
-use super::{Audio, Heard};
-use crate::match_loop::{MatchLoop, Wish};
+use crate::audio::{Audio, Heard};
+use crate::match_loop::MatchLoop;
 use crate::view;
+use crate::wish::Wish;
 use glam::Vec3;
 use shoal_audio::{Bus, Mixer, Space};
 use sim::match_config::MatchConfig;
@@ -50,7 +51,7 @@ impl Recorded {
             stood: None,
             wheels: drawing::gulls::wheeling(
                 &config.ship,
-                crate::dressing::waterline(&config.ship),
+                crate::waterline::waterline(&config.ship),
             ),
             buffer: vec![0.0; frames * 2],
         })

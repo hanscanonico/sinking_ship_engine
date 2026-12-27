@@ -1,44 +1,16 @@
 //! Her bulwarks: a deck's side plated under a teak cap, pillars to the deck over (ADR 0385).
 
-use crate::axes;
-use crate::balustrade;
-use crate::hull_drawing;
-use crate::hull_shape::HullShape;
-use crate::livery;
+use crate::her_measures::{self, DECK_THICKNESS};
+use crate::hull_shape::{self, HullShape};
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::ShipPaint;
 use crate::rail_paths::RailPaths;
-use crate::railing_remains;
-use crate::ship_drawing::DECK_THICKNESS;
-use crate::ship_looks;
+use crate::ship_looks::{self, looks_of, BulwarkLooks, Stretch};
+use crate::{axes, balustrade, railing_remains};
 use glam::{Vec2 as GVec2, Vec3};
 use sim::ship_layout::ShipLayout;
 use sim::ship_railing::ShipRailing;
 use sim::vec2::Vec2;
-
-/// A deck of hers by its name, from one place along her to another.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Stretch {
-    pub deck: &'static str,
-    pub from: f64,
-    pub to: f64,
-}
-
-/// From a bulwark's cap up to her side beyond it, the plate swept in a quarter round.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Sweep {
-    pub on: Stretch,
-    /// Its head over the deck; None at the deck over it.
-    pub up: Option<f64>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct BulwarkLooks {
-    pub plated: &'static [Stretch],
-    pub sweeps: &'static [Sweep],
-    /// Where her deck's edge shows as a deep white band.
-    pub banded: &'static [Stretch],
-}
 
 /// The rules' `railing_height`, for what is drawn with no rules by.
 pub const HIGH: f32 = 1.0;
@@ -376,12 +348,12 @@ impl Side<'_> {
     }
 
     fn skin(&self, deck: f64, ends: [Vec2; 2]) -> Option<Skin> {
-        let white = livery::scheme(&self.layout.resource_name).white_line?;
+        let white = ship_looks::scheme(&self.layout.resource_name).white_line?;
         let waterline = self.layout.structure.as_deref()?.waterline_y;
-        let boot = waterline + hull_drawing::BOOT_ABOVE;
+        let boot = waterline + her_measures::BOOT_ABOVE;
         let place = |at: Vec2| {
             let way = if at.y < 0.0 { -1 } else { 1 };
-            let v = hull_drawing::paint_v(&self.shell, at.x, deck, way, boot);
+            let v = hull_shape::paint_v(&self.shell, at.x, deck, way, boot);
             GVec2::new(self.shell.paint_u(at.x) as f32, v as f32)
         };
         let black = |at: Vec2| (waterline + white.over_water(at.x) - white.gilt - deck) as f32;
@@ -397,15 +369,6 @@ impl Side<'_> {
 fn faces_aft(lines: &[(Line, Option<Skin>)]) -> bool {
     let way: Vec3 = lines.iter().map(|(line, _)| line.out * line.length).sum();
     way.normalize_or_zero().dot(axes::BOW) < -0.5
-}
-
-fn looks_of(layout: &ShipLayout) -> Option<&'static BulwarkLooks> {
-    ship_looks::of(&layout.resource_name).bulwarks.as_ref()
-}
-
-/// Whether her open rails have a teak top rail over iron rods.
-pub fn has_teak_rails(layout: &ShipLayout) -> bool {
-    looks_of(layout).is_some()
 }
 
 impl Bulwarks {

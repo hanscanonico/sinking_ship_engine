@@ -1,6 +1,6 @@
 //! The match drawn between its ticks, from what the ticks showed, nothing live.
 
-use crate::match_loop::{self, Seen};
+use crate::seen::{self, Seen};
 use drawing::MeshBuilder;
 use glam::{DMat3, DQuat, DVec3, Mat4, Quat, Vec3, Vec4};
 use shoal_render::{Camera, DrawItem, MaterialDesc, MaterialHandle, MeshHandle, Renderer, Vertex};
@@ -327,7 +327,7 @@ fn looking_from(
     height: f64,
     hold: f64,
 ) -> Camera {
-    let ahead = turn * dvec(match_loop::ahead(up, yaw));
+    let ahead = turn * dvec(seen::ahead(up, yaw));
     let body_up = turn * dvec(Faces::to_ship(up) * sim::Vec3::new(0.0, 1.0, 0.0));
     let reach = sim::eye_clearance::reach(body_up.y, height);
     let mut eye = at + turn * feet + DVec3::Y * reach;
@@ -517,7 +517,7 @@ pub(crate) mod tests {
             tick: 0,
             end_tick: -1,
             pose: Arc::new(ShipPose::new(0.0, 0.0, 0.0, Transform3D::IDENTITY)),
-            seats: vec![match_loop::SeatSeen {
+            seats: vec![seen::SeatSeen {
                 piece,
                 up: 0,
                 feet: sim::Vec3::new(3.0, 2.0, 1.0),

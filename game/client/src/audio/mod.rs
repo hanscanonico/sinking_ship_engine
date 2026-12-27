@@ -4,14 +4,12 @@ mod aboard;
 mod arriving;
 mod hearing;
 mod match_audio;
-mod recorded;
 #[cfg(test)]
 mod tests;
 mod turns;
 
 pub use hearing::Hearing;
 pub use match_audio::MatchAudio;
-pub use recorded::Recorded;
 
 use glam::{Mat4, Vec3};
 use shell::GameSettings;
@@ -19,15 +17,13 @@ use shoal_audio::{
     AudioEngine, Bus, Controller, EngineConfig, Listener, Mixer, MixerConfig, Space, Squeeze,
 };
 use sim::match_config::MatchConfig;
-use sound::acoustics;
 use sound::ambience::Surroundings;
 use sound::captions::Caption;
 use sound::film::Film;
 use sound::kept::Kept;
 use sound::music::{Music, Tune};
-use sound::readings;
 use sound::ui::UiEvent;
-use sound::{Clips, Ears, MatchSound, SoundKit};
+use sound::{acoustics, readings, Clips, Ears, MatchSound, SoundKit};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -55,7 +51,7 @@ pub fn kit_dir() -> PathBuf {
     crate::asset_path("audio")
 }
 
-enum Output {
+pub(crate) enum Output {
     /// The sound card, or the silent backend with none.
     Engine(AudioEngine),
     /// The caller pulls the mixer.
@@ -71,7 +67,7 @@ impl Output {
         }
     }
 
-    fn ctl(&mut self) -> &mut Controller {
+    pub(crate) fn ctl(&mut self) -> &mut Controller {
         match self {
             Output::Engine(engine) => engine,
             Output::Offline(ctl) => ctl,
@@ -88,7 +84,7 @@ impl Output {
 
 #[derive(Clone)]
 pub struct Loaded {
-    kit: SoundKit,
+    pub(crate) kit: SoundKit,
     clips: Clips,
 }
 
@@ -124,10 +120,10 @@ impl Heard {
 }
 
 pub struct Audio {
-    out: Output,
+    pub(crate) out: Output,
     loading: Option<JoinHandle<Result<Loaded, String>>>,
-    loaded: Option<Loaded>,
-    music: Music,
+    pub(crate) loaded: Option<Loaded>,
+    pub(crate) music: Music,
     /// The menu's sea and wind, while no match is heard.
     menu: Option<MatchSound>,
     pub game: Option<MatchAudio>,
@@ -415,7 +411,7 @@ impl Audio {
         self.out.update();
     }
 
-    fn heard(&self) -> Heard {
+    pub(crate) fn heard(&self) -> Heard {
         self.game
             .as_ref()
             .map(|g| g.heard.clone())

@@ -2,7 +2,9 @@
 
 use super::scene::{Eye, Frame};
 use super::*;
-use crate::match_loop::{MatchLoop, Seen, Wish};
+use crate::match_loop::MatchLoop;
+use crate::seen::Seen;
+use crate::wish::Wish;
 use sim::match_args::{MatchArgs, RunMatch};
 use sim::match_state::MatchPhase;
 use sim::sim_event::EventKind;
@@ -155,7 +157,7 @@ fn a_splash_waits_for_the_feet_drawn_to_be_in_the_sea() {
     let to_ship = scene::piece_matrix(&then, &now, 0, 0.0).inverse();
     let falls = |mut seen: Seen, over: f32| {
         let at = to_ship.transform_point3(Vec3::new(30.0, over, 30.0));
-        seen.seats = vec![crate::match_loop::SeatSeen {
+        seen.seats = vec![crate::seen::SeatSeen {
             piece: 0,
             up: 0,
             feet: sim::Vec3::new(at.x.into(), at.y.into(), at.z.into()),
@@ -1021,7 +1023,7 @@ fn a_seat_on_her_roofed_promenade_is_lit_by_the_sky() {
     use sim::Vec3;
     let config = config("titanic", 1701, true);
     let pose = config.schedule().pose_at(0);
-    let indoors = drawing::cover::Indoors::of(&config.ship);
+    let indoors = drawing::inside::Indoors::of(&config.ship);
     let feet = Vec3::new(60.38, 5.5, 9.69);
     assert!(
         crate::people::stands_covered(&pose, None, feet),

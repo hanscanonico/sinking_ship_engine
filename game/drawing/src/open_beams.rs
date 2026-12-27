@@ -1,12 +1,11 @@
 //! The beams under a deck that shelters an open one: her promenades' deckheads (ADR 0385).
 
-use crate::axes;
 use crate::bulwark::OVERHEAD;
 use crate::deckhead_beams::{self, Beam, Make};
 use crate::drawn_apart::DrawnApart;
+use crate::her_measures::DECK_THICKNESS;
 use crate::paint::ShipPaint;
-use crate::ship_drawing::DECK_THICKNESS;
-use crate::ship_looks;
+use crate::{axes, ship_looks};
 use glam::Vec3;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;

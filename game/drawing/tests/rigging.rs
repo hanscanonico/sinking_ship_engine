@@ -1,11 +1,14 @@
 //! Her rigging and a barque's, held to her data and rules.
 
 use crate::common;
+use drawing::part_kit::EveryPart;
+use drawing::rig_line::{self, Line};
+use drawing::{masts, sorting};
 
-use drawing::fittings::{EveryPart, Fittings};
+use drawing::fittings::Fittings;
 use drawing::hull_shape::HullShape;
-use drawing::rig_fittings::{self as rig, Line};
-use drawing::{sail_rig, ship_drawing, stern_gear::SternGear};
+use drawing::stern_gear::SternGear;
+use drawing::{rig_fittings as rig, sail_rig};
 use glam::Vec3 as GVec3;
 use sim::brawl_rules::BrawlRules;
 use sim::vec2::Vec2;
@@ -43,7 +46,7 @@ fn every_line_clears_a_body_and_her_masts_are_rigged() {
         for line in &lines {
             if line.kind != "gooseneck" {
                 assert!(
-                    rig::clears(&layout, rules, line),
+                    rig_line::clears(&layout, rules, line),
                     "{ship}: a {} from {} in a body's way",
                     line.kind,
                     line.from
@@ -54,7 +57,7 @@ fn every_line_clears_a_body_and_her_masts_are_rigged() {
         let masts = layout
             .blockers
             .iter()
-            .filter(|blocker| sail_rig::is_mast(&layout, blocker))
+            .filter(|blocker| masts::is_mast(&layout, blocker))
             .count();
         assert!(count(&lines, "halyard") <= 4 * masts, "{ship}: halyards");
         if masts > 0 {
@@ -74,9 +77,9 @@ fn a_lines_part_is_drawn_from_its_one_end_to_the_other() {
         Vec3::new(1.0, 5.0, 2.0),
         Vec3::new(4.0, 9.0, -1.0),
         0.04,
-        rig::WIRE,
+        rig_line::WIRE,
     );
-    let place = rig::place(&line);
+    let place = rig_line::place(&line);
     let from = place.transform_point3(GVec3::ZERO);
     let to = place.transform_point3(GVec3::X);
     assert!(from.distance(drawing::axes::point(line.from)) < 1e-4);
@@ -84,7 +87,7 @@ fn a_lines_part_is_drawn_from_its_one_end_to_the_other() {
 
     // The model's line is LINE_MADE thick.
     let across = place.transform_vector3(GVec3::Y);
-    assert!((across.length() - (0.04 / rig::LINE_MADE) as f32).abs() < 1e-4);
+    assert!((across.length() - (0.04 / rig_line::LINE_MADE) as f32).abs() < 1e-4);
     assert!(across.dot(to - from).abs() < 1e-4);
 
     assert!(place.determinant() > 0.0, "a line drawn mirrored");
@@ -101,11 +104,7 @@ fn only_the_barque_goes_under_sail() {
         ("freighter", false),
         ("titanic", false),
     ] {
-        assert_eq!(
-            sail_rig::under_sail(&common::load_ship(ship)),
-            sail,
-            "{ship}"
-        );
+        assert_eq!(masts::under_sail(&common::load_ship(ship)), sail, "{ship}");
     }
 }
 
@@ -114,11 +113,11 @@ fn the_barque_is_rigged_as_one() {
     let layout = common::ship("barque");
     let rules = rules();
     let lines = rig::lines(&layout, rules);
-    let masts = sail_rig::masts(&layout).len();
+    let masts = masts::masts(&layout).len();
     assert_eq!(masts, 3);
     for line in &lines {
         assert!(
-            rig::clears(&layout, rules, line),
+            rig_line::clears(&layout, rules, line),
             "a {} from {} in a body's way",
             line.kind,
             line.from
@@ -227,9 +226,9 @@ fn a_yard_stands_upright_along_its_line() {
         Vec3::new(2.0, 12.0, -8.0),
         Vec3::new(2.0, 12.0, 8.0),
         0.24,
-        sail_rig::YARD,
+        rig_line::YARD,
     );
-    let place = rig::place(&line);
+    let place = rig_line::place(&line);
     assert!(
         place
             .transform_point3(GVec3::ZERO)
@@ -245,7 +244,7 @@ fn a_yard_stands_upright_along_its_line() {
 
     let up = place.transform_vector3(GVec3::Y);
     assert!(up.angle_between(GVec3::Y).to_degrees() < 1e-3);
-    assert!((up.length() - (0.24 / sail_rig::YARD_MADE) as f32).abs() < 1e-4);
+    assert!((up.length() - (0.24 / rig_line::YARD_MADE) as f32).abs() < 1e-4);
 }
 
 #[test]
@@ -253,11 +252,10 @@ fn she_is_rigged_by_the_rules_her_fittings_are_told() {
     for ship in ["steamer", "barque"] {
         let layout = common::ship(ship);
         let kit = EveryPart;
-        let mut told =
-            Fittings::new(&kit, &layout, ship_drawing::indoors(&layout)).with_rules(rules());
+        let mut told = Fittings::new(&kit, &layout, sorting::indoors(&layout)).with_rules(rules());
         told.family = "RigFittings";
         rig::dress_by_rules(&mut told);
-        let mut untold = Fittings::new(&kit, &layout, ship_drawing::indoors(&layout));
+        let mut untold = Fittings::new(&kit, &layout, sorting::indoors(&layout));
         rig::dress_by_rules(&mut untold);
         assert!(told.placements.len() > 5, "{ship} rigged");
         assert!(untold.placements.is_empty(), "{ship} rigged by no rules");
@@ -274,18 +272,18 @@ fn a_slack_line_hangs_in_pieces_along_its_curve() {
         Vec3::new(0.0, 30.0, 0.0),
         Vec3::new(60.0, 32.0, 1.0),
         0.02,
-        rig::WIRE,
+        rig_line::WIRE,
     );
-    line.sag = rig::hang(line.from, line.to, rig::AERIAL_SLACK);
-    assert!((line.sag - (rig::AERIAL_SLACK * 3601.0f64.sqrt())).abs() < 1e-9);
+    line.sag = rig_line::hang(line.from, line.to, rig_line::AERIAL_SLACK);
+    assert!((line.sag - (rig_line::AERIAL_SLACK * 3601.0f64.sqrt())).abs() < 1e-9);
     let middle = line.at(0.5);
     assert!((middle.y - (31.0 - line.sag)).abs() < 1e-9);
     assert!((middle.x - 30.0).abs() < 1e-9 && (middle.z - 0.5).abs() < 1e-9);
 
-    let places = rig::places(&line);
-    let count = rig::pieces(&line);
+    let places = rig_line::places(&line);
+    let count = rig_line::pieces(&line);
     assert_eq!(places.len(), count);
-    assert!(count > 1 && count <= rig::MOST_PIECES);
+    assert!(count > 1 && count <= rig_line::MOST_PIECES);
     let point = |share: f64| drawing::axes::point(line.at(share));
     for (index, place) in places.iter().enumerate() {
         let from = place.transform_point3(GVec3::ZERO);
@@ -304,19 +302,19 @@ fn a_slack_line_hangs_in_pieces_along_its_curve() {
         );
         let off = ((from + to) * 0.5).distance(point((a + b) * 0.5));
         assert!(
-            off <= rig::SAG_KEPT as f32 + 1e-4,
+            off <= rig_line::SAG_KEPT as f32 + 1e-4,
             "piece {index} {off} m off"
         );
     }
 
-    line.sag = rig::SAG_KEPT * 0.5;
-    assert_eq!(rig::places(&line).len(), 1, "a line hanging so little");
+    line.sag = rig_line::SAG_KEPT * 0.5;
+    assert_eq!(rig_line::places(&line).len(), 1, "a line hanging so little");
     line.sag = 3.0;
-    line.part = rig::BOOM;
-    assert_eq!(rig::places(&line).len(), 1, "a spar");
+    line.part = rig_line::BOOM;
+    assert_eq!(rig_line::places(&line).len(), 1, "a spar");
 }
 
-/// Each line no slacker than its kind (`rig::slack`, `sail_rig::slack`), clear of a body.
+/// Each line no slacker than its kind (`rig_line::slack`, `sail_rig::slack`), clear of a body.
 #[test]
 fn her_aerial_hangs_slack_and_her_stays_taut() {
     let span = |line: &Line| {
@@ -330,14 +328,14 @@ fn her_aerial_hangs_slack_and_her_stays_taut() {
             let slack = if ship == "barque" {
                 sail_rig::slack(line.kind)
             } else {
-                rig::slack(line.kind)
+                rig_line::slack(line.kind)
             };
             assert!(line.sag >= 0.0 && line.sag <= (slack * span(line)) + 1e-9);
             match line.kind {
                 "runner" | "shroud" | "ratline" | "futtock" | "chain" | "spreader" => {
                     assert_eq!(line.sag, 0.0, "{ship}: a {} hangs straight", line.kind);
                 }
-                "stay" => assert!(line.sag <= (span(line) * rig::TAUT) + 1e-9),
+                "stay" => assert!(line.sag <= (span(line) * rig_line::TAUT) + 1e-9),
                 _ => {}
             }
         }
@@ -346,20 +344,20 @@ fn her_aerial_hangs_slack_and_her_stays_taut() {
                 "{ship}: an aerial wire over {:.1} m hangs {:.2} m in {} pieces",
                 span(line),
                 line.sag,
-                rig::pieces(line)
+                rig_line::pieces(line)
             );
             assert!(
-                line.sag > span(line) * rig::TAUT * 2.0,
+                line.sag > span(line) * rig_line::TAUT * 2.0,
                 "{ship}: a slack aerial"
             );
-            assert!(rig::pieces(line) > 2);
+            assert!(rig_line::pieces(line) > 2);
         }
         for line in lines.iter().filter(|line| line.kind == "stay") {
             println!(
                 "{ship}: a stay over {:.1} m hangs {:.2} m in {} pieces",
                 span(line),
                 line.sag,
-                rig::pieces(line)
+                rig_line::pieces(line)
             );
         }
     }
@@ -368,5 +366,5 @@ fn her_aerial_hangs_slack_and_her_stays_taut() {
         .filter(|line| line.kind == "aerial")
         .count();
     let to_masts = 2;
-    assert_eq!(aerials, rig::AERIAL_WIRES.len() + to_masts);
+    assert_eq!(aerials, rig_line::AERIAL_WIRES.len() + to_masts);
 }

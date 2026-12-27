@@ -1,12 +1,11 @@
 //! What runs down a deck's stairs: a film on each tread, over its nosing and down to the next.
 
-use crate::flood_mesh::FloodMesh;
 use crate::flood_plan::Deck;
 use crate::flood_pool::{Pool, SEEN};
 use crate::maths::{lerp, GRAVITY};
-use crate::mesh_builder::DrawVertex;
-use crate::stair_fittings::{TREAD_THICK, WEB};
-use crate::stair_steps::StairSteps;
+use crate::mesh_builder::{DrawVertex, FloodMesh};
+use crate::stair_fittings::TREAD_THICK;
+use crate::stair_steps::{StairSteps, WEB};
 use glam::Vec3;
 
 /// Metres between the lines down a stair its water is laid on.

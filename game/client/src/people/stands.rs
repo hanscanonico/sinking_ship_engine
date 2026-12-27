@@ -1,10 +1,10 @@
 //! Where each seat stands this frame, and whether that is under cover.
 
 use super::holds::Climbs;
-use crate::match_loop::{Between, Seen};
+use crate::seen::{Between, Seen};
 use crate::view;
-use drawing::cover::Indoors;
 use drawing::first_person_arms::HeldRing;
+use drawing::inside::Indoors;
 use drawing::seat_place;
 use glam::{Mat4, Quat, Vec2, Vec3};
 use shoal_render::Wave;
@@ -80,7 +80,7 @@ pub(super) fn eye_inside(
 
 /// Lit as her inside is, by her lamps: as her faces there are sorted (`drawing::cover`).
 pub(crate) fn covered(pose: &ShipPose, indoors: Option<&Indoors>, at: sim::Vec3) -> bool {
-    !pose.levels.is_empty() && drawing::cover::inside(indoors, pose.cells.as_deref(), at)
+    !pose.levels.is_empty() && drawing::inside::inside(indoors, pose.cells.as_deref(), at)
 }
 
 /// Metres: a deck is the top of the cell below it, so feet on it fall either side by a rounding.

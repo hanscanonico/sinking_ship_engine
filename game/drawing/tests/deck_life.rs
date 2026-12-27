@@ -1,16 +1,15 @@
 //! What lies about her decks and flies over them (DeckLife, flags), held to her data.
 
 use crate::common;
+use drawing::sorting;
 
-use drawing::axes;
-use drawing::cover;
-use drawing::deck_life::{self as life, Placed};
+use drawing::deck_life::Placed;
 use drawing::flag_pictures::Picture;
 use drawing::flags::{self, Hold};
 use drawing::gulls::{self, Sitting};
-use drawing::ship_drawing;
 use drawing::ship_looks::{self, Trade};
 use drawing::survey::Survey;
+use drawing::{axes, cover, deck_life as life};
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -21,7 +20,7 @@ use std::sync::Arc;
 type Sorting = Arc<dyn Fn(glam::Vec3) -> bool + Send + Sync>;
 
 fn sorting(layout: &Arc<ShipLayout>) -> Sorting {
-    ship_drawing::indoors(layout).unwrap_or_else(|| Arc::new(|_| false))
+    sorting::indoors(layout).unwrap_or_else(|| Arc::new(|_| false))
 }
 
 fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {

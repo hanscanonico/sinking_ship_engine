@@ -1,12 +1,12 @@
 //! The meshes a ship is drawn with (ShipDrawing), held to her data.
 
 use crate::common;
+use drawing::{her_measures, her_walls, on_top, sorting};
 
 use drawing::axes::{self, STARBOARD};
 use drawing::hull_shape::HullShape;
 use drawing::mesh_builder::{self, MeshBuilder};
 use drawing::paint::ShipPaint;
-use drawing::room_walls;
 use drawing::ship_drawing::{self, BodyScope, PAINTS};
 use drawing::stair_fittings;
 use glam::{Vec2, Vec3};
@@ -126,8 +126,8 @@ fn the_wall_over_a_door_is_a_wall_not_gear() {
         let mut heads = 0;
         for blocker in &layout.blockers {
             if blocker.shape != BlockerShape::Box
-                || !drawing::deck_furniture::deck_on(&layout, blocker)
-                || blocker.top - blocker.bottom >= ship_drawing::GEAR_HEIGHT as f64
+                || !drawing::on_top::deck_on(&layout, blocker)
+                || blocker.top - blocker.bottom >= her_measures::GEAR_HEIGHT as f64
             {
                 continue;
             }
@@ -142,7 +142,7 @@ fn the_wall_over_a_door_is_a_wall_not_gear() {
             }
             heads += 1;
             assert!(
-                !ship_drawing::gear(&layout, blocker, blocker.bottom as f32, blocker.top as f32),
+                !on_top::gear(&layout, blocker, blocker.bottom as f32, blocker.top as f32),
                 "{ship}: the wall over a doorway at {:?}",
                 blocker.area
             );
@@ -153,12 +153,7 @@ fn the_wall_over_a_door_is_a_wall_not_gear() {
             .iter()
             .filter(|blocker| {
                 blocker.shape == BlockerShape::Box
-                    && ship_drawing::gear(
-                        &layout,
-                        blocker,
-                        blocker.bottom as f32,
-                        blocker.top as f32,
-                    )
+                    && on_top::gear(&layout, blocker, blocker.bottom as f32, blocker.top as f32)
             })
             .count();
         assert!(gear > 0, "{ship}'s gear on her decks is still gear");
@@ -183,13 +178,10 @@ fn a_roofs_rim_stands_proud_of_the_walls_under_it() {
     }
 
     assert!(
-        ship_drawing::rim(&titanic, rim.expect("the rim")),
+        on_top::rim(&titanic, rim.expect("the rim")),
         "the deckhouse's rim"
     );
-    assert!(
-        !ship_drawing::rim(&titanic, wall.expect("the wall")),
-        "a wall"
-    );
+    assert!(!on_top::rim(&titanic, wall.expect("the wall")), "a wall");
     let steamer = common::ship("steamer");
     let mut gear = 0;
     for blocker in &steamer.blockers {
@@ -201,7 +193,7 @@ fn a_roofs_rim_stands_proud_of_the_walls_under_it() {
         {
             gear += 1;
             assert!(
-                !ship_drawing::rim(&steamer, blocker),
+                !on_top::rim(&steamer, blocker),
                 "what stands on a deck is no rim"
             );
         }
@@ -219,7 +211,7 @@ fn a_roofs_rim_stands_over_the_tops_of_its_walls() {
         let mut tops = 0;
         for rim in &layout.blockers {
             // Under a deck (decked) a rim's top is the deck's to show, not its own.
-            if !ship_drawing::rim(&layout, rim) || ship_drawing::decked(&layout, rim) {
+            if !on_top::rim(&layout, rim) || on_top::decked(&layout, rim) {
                 continue;
             }
 
@@ -260,8 +252,7 @@ fn a_doorways_head_under_a_roof_leaves_its_top_to_the_roof() {
         let meshes = [flats(&open), flats(&indoor)];
         let mut heads = 0;
         for head in &layout.blockers {
-            if !ship_drawing::roofed(&layout, head) || head.top - head.bottom > room_walls::WALL_MAX
-            {
+            if !on_top::roofed(&layout, head) || head.top - head.bottom > her_walls::WALL_MAX {
                 continue;
             }
 
@@ -290,15 +281,13 @@ fn a_doorways_head_under_a_roof_leaves_its_top_to_the_roof() {
 fn a_roofs_lip_looks_down_into_the_open_air() {
     let layout = common::ship("titanic");
     let mut open = MeshBuilder::new(PAINTS);
-    open.indoors = ship_drawing::indoors(&layout);
+    open.indoors = sorting::indoors(&layout);
     open.indoor = Some(Box::new(MeshBuilder::new(PAINTS)));
     // A roof's rim, not a header over a doorway or an opening: a metre and more each way.
     let roofs: Vec<&ShipBlocker> = layout
         .blockers
         .iter()
-        .filter(|rim| {
-            ship_drawing::rim(&layout, rim) && rim.area.size.x > 1.0 && rim.area.size.y > 1.0
-        })
+        .filter(|rim| on_top::rim(&layout, rim) && rim.area.size.x > 1.0 && rim.area.size.y > 1.0)
         .collect();
     for rim in &roofs {
         ship_drawing::blocker(&mut open, &layout, rim);
@@ -437,7 +426,7 @@ fn a_roof_with_no_deck_on_it_is_whole_and_its_top_out_of_doors() {
         .iter()
         .find(|each| each.bottom == 5.3 && each.top == 5.4 && each.area.size.x > 10.0)
         .expect("the officers' cabins' roof");
-    assert!(!ship_drawing::decked(&layout, roof));
+    assert!(!on_top::decked(&layout, roof));
     let (open, indoor) = drawn(&layout);
     let centre = roof.area.get_center();
     let over = axes::point_of(centre.x, roof.top, centre.y);
@@ -449,7 +438,7 @@ fn a_roof_with_no_deck_on_it_is_whole_and_its_top_out_of_doors() {
         layout
             .blockers
             .iter()
-            .any(|each| ship_drawing::decked(&layout, each)),
+            .any(|each| on_top::decked(&layout, each)),
         "a blocker a deck stands on"
     );
 }
@@ -631,7 +620,7 @@ fn a_funnel_under_a_roof_is_drawn_with_its_room() {
     let mut roofed = Vec::new();
     for ship in common::FLEET {
         let layout = common::ship(ship);
-        let Some(frame) = ship_drawing::BodyFrame::bare(&layout) else {
+        let Some(frame) = sorting::BodyFrame::bare(&layout) else {
             continue;
         };
         for blocker in &layout.blockers {

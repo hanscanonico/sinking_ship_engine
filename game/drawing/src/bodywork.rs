@@ -2,7 +2,8 @@
 
 use crate::body_run::{self, BodyRun};
 use crate::mesh_builder::MeshBuilder;
-use crate::ship_drawing::{self, BodyFrame, BodyScope, Sorting, PAINTS};
+use crate::ship_drawing::{self, BodyScope, PAINTS};
+use crate::sorting::{BodyFrame, Sorting};
 use sim::ship_layout::ShipLayout;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

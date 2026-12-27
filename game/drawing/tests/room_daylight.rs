@@ -1,8 +1,9 @@
 //! Her rooms and their openings to the day (ADR 0045).
 
 use crate::common;
+use drawing::shown_room::ShownRoom;
 
-use drawing::room_daylight::{Beyond, Gate, RoomDaylight, ShownRoom};
+use drawing::room_daylight::{Beyond, Gate, RoomDaylight};
 use glam::Vec3 as GVec3;
 use sim::ship_pose::ShipPose;
 use sim::ship_ramp::RampAxis;
@@ -95,7 +96,7 @@ trait Doorway {
     fn area_is_doorway(&self) -> bool;
 }
 
-impl Doorway for drawing::room_daylight::ShownOpening {
+impl Doorway for drawing::shown_room::ShownOpening {
     fn area_is_doorway(&self) -> bool {
         self.along.cross(self.up).length() > 1.5
     }
@@ -216,7 +217,7 @@ fn her_reception_room_is_lit_from_side_to_side() {
     }
     assert!(openings.len() <= 256, "{} openings", openings.len());
     // Its parts have no wall between: their light runs together across each seam.
-    let blent = |o: &&drawing::room_daylight::ShownOpening| {
+    let blent = |o: &&drawing::shown_room::ShownOpening| {
         reception.contains(&o.room) && o.beyond.is_some_and(|other| reception.contains(&other))
     };
     let seams: Vec<_> = openings.iter().filter(blent).collect();
@@ -276,7 +277,7 @@ fn a_seams_light_ends_at_the_seam_across_the_room() {
 fn the_eyes_room_is_lit_first_and_the_rest_by_the_way_to_them() {
     let (layout, found) = rooms_of("titanic");
     let (shown, _) = found.show(&resting(&layout), IN_RECEPTION);
-    let held = |s: &drawing::room_daylight::ShownRoom| {
+    let held = |s: &drawing::shown_room::ShownRoom| {
         IN_RECEPTION.cmpge(s.min).all() && IN_RECEPTION.cmple(s.max).all()
     };
     let own = shown.iter().find(|s| !s.apart).expect("a room");

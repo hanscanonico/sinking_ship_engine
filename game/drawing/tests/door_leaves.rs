@@ -2,19 +2,17 @@
 
 use crate::common;
 use crate::model_sizes::{self, Bounds};
+use drawing::furniture_boxes::BERTH;
+use drawing::part_kit::EveryPart;
+use drawing::{sorting, wall_dresser};
 
-use drawing::axes;
-use drawing::cabin_fittings::{self as cabins, FOLDED, WASHSTAND};
+use drawing::cabin_fittings::{FOLDED, WASHSTAND};
 use drawing::door_fittings::{self, Kind, Laid, Open};
 use drawing::door_leaf::Leaf;
-use drawing::fittings::{EveryPart, Fittings};
-use drawing::furniture_fittings::BERTH;
+use drawing::fittings::Fittings;
 use drawing::hinge_swing::Hinge;
-use drawing::machinery_fittings;
-use drawing::room_kinds;
-use drawing::ship_drawing;
-use drawing::ship_fittings;
 use drawing::survey::Survey;
+use drawing::{axes, cabin_fittings as cabins, machinery_fittings, room_kinds, ship_fittings};
 use glam::{Quat, Vec3};
 use sim::rect2::Rect2;
 use sim::ship_blocker::BlockerShape;
@@ -28,7 +26,7 @@ use std::sync::Arc;
 const BODY: f64 = 0.4;
 
 fn laid(layout: &Arc<ShipLayout>) -> Laid {
-    let fittings = Fittings::new(&EveryPart, layout, ship_drawing::indoors(layout));
+    let fittings = Fittings::new(&EveryPart, layout, sorting::indoors(layout));
     door_fittings::lay(&fittings).expect("her doors laid")
 }
 
@@ -167,7 +165,7 @@ fn a_leaf_leant_costs_no_room_a_berth_or_its_washstand() {
         .filter(|&&open| open == Open::Leant)
         .count();
     let unleant = laid.leaves.len() - leant;
-    let indoors = ship_drawing::indoors(&layout);
+    let indoors = sorting::indoors(&layout);
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
@@ -228,7 +226,7 @@ const HANGERS: [&str; 6] = [
 ];
 
 /// Of a machinery space only these hang: its pipes and frames run along the hull behind all else.
-const HUNG_BELOW: [&str; 2] = [machinery_fittings::GAUGE_BOARD, machinery_fittings::BUCKETS];
+const HUNG_BELOW: [&str; 2] = [machinery_fittings::GAUGE_BOARD, wall_dresser::BUCKETS];
 
 /// Thinner than a leaf keeps off its wall: a tile frieze or a dado, part of the wall.
 const LINING: f32 = 0.06;
@@ -302,7 +300,7 @@ fn nothing_hangs_where_a_door_swings_nor_across_its_doorway() {
         if layout.structure.is_none() {
             continue;
         }
-        let mut fittings = Fittings::new(&EveryPart, &layout, ship_drawing::indoors(&layout));
+        let mut fittings = Fittings::new(&EveryPart, &layout, sorting::indoors(&layout));
         ship_fittings::dress(&mut fittings);
         let laid = laid(&layout);
         let hung = hung(&fittings, &models);

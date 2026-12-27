@@ -1,5 +1,6 @@
 //! [`UiContext`] lives between frames; [`Ui`] is one frame's drawing, in logical pixels.
 
+use crate::memory::{Input, WidgetMemory};
 use glam::Vec2;
 
 use crate::draw::{DrawList, ImageId, Painter, TurnedBox};
@@ -7,7 +8,6 @@ use crate::font::Fonts;
 use crate::geom::{Color, Rect};
 use crate::glyphs::{Effect, GlyphCache, GlyphKey, SUBPIXEL_STEPS};
 use crate::text::{self, TextLayout, TextStyle, VAlign};
-use crate::widgets::{Input, WidgetMemory};
 
 /// Doubles up to ATLAS_MAX_SIZE before it evicts.
 pub const ATLAS_SIZE: u32 = 1024;
@@ -113,16 +113,16 @@ impl UiContext {
             .collect()
     }
 
-    pub fn focused(&self) -> Option<crate::widgets::Id> {
+    pub fn focused(&self) -> Option<crate::memory::Id> {
         self.mem.focused
     }
 
     /// In the frame last built.
-    pub fn hovered(&self) -> Option<crate::widgets::Id> {
+    pub fn hovered(&self) -> Option<crate::memory::Id> {
         self.mem.hovered
     }
 
-    pub fn set_focus(&mut self, id: Option<crate::widgets::Id>) {
+    pub fn set_focus(&mut self, id: Option<crate::memory::Id>) {
         self.mem.focused = id;
     }
 }

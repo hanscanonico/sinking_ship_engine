@@ -1,29 +1,24 @@
 //! A ship under sail rigged as a barque; lines clear a body inboard of her rail (ADR 0025).
 
-use crate::fittings::{stand_scaled, Fittings, Kit};
+use crate::fittings::Fittings;
 use crate::hull_shape::HullShape;
-use crate::mast_fittings;
-use crate::rig_fittings::{self, Line, Outside};
+use crate::masts::{self, masts, widest_at};
+use crate::part_kit::Kit;
+use crate::rig_line::{self, Line, Outside, DEADEYES, FURL, YARD};
+use crate::stands::stand_scaled;
 use glam::{Mat4, Vec3 as GVec3};
 use sim::brawl_rules::BrawlRules;
-use sim::ship_blocker::{BlockerShape, ShipBlocker};
+use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
-use sim::sinking::ship_fitting::FittingKind;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-pub const YARD: &str = "yard";
-pub(crate) const FURL: &str = "furled_sail";
 pub(crate) const TOP: &str = "mast_top";
-pub(crate) const DEADEYES: &str = "deadeyes";
 pub(crate) const CHANNEL: &str = "channel";
 
 const PARTS: [&str; 5] = [YARD, FURL, TOP, DEADEYES, CHANNEL];
 
-/// The thickness each part is made at (sails.py).
-pub const YARD_MADE: f64 = 0.2;
-pub(crate) const FURL_MADE: f64 = 0.32;
 pub const DEADEYE_SPAN: f64 = 0.5;
 pub const DEADEYES_THICK: f64 = 0.2;
 
@@ -97,56 +92,6 @@ pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
 }
 
-/// A mast at least this many times her breadth carries sail.
-pub(crate) const SAIL_TALL: f64 = 2.0;
-
-/// A funnel, where she has no funnel fittings (Unity's `ShipDrawing.FunnelRadius`).
-pub(crate) const FUNNEL_RADIUS: f64 = 0.5;
-
-/// A cylinder no taller than this is a vent (Unity's `VentFittings.MastFrom`).
-pub(crate) const MAST_FROM: f64 = 5.0;
-
-/// A cylinder taller than this is a mast (Unity's `MastFittings.VentTallest`).
-pub(crate) const VENT_TALLEST: f64 = 5.0;
-
-/// Her masts, aft to fore (Unity's `SailRig.Masts`).
-pub fn masts(layout: &ShipLayout) -> Vec<&ShipBlocker> {
-    let mut masts: Vec<&ShipBlocker> = layout
-        .blockers
-        .iter()
-        .filter(|b| is_mast(layout, b))
-        .collect();
-    masts.sort_by(|a, b| a.centre.x.total_cmp(&b.centre.x));
-    masts
-}
-
-/// Her data has no sail plan: no funnel and a mast SAIL_TALL times her breadth means sail.
-pub fn under_sail(layout: &ShipLayout) -> bool {
-    let Some(structure) = &layout.structure else {
-        return false;
-    };
-    if structure
-        .fittings
-        .iter()
-        .any(|f| f.kind == FittingKind::Funnel)
-    {
-        return false;
-    }
-    for blocker in &layout.blockers {
-        if blocker.shape == BlockerShape::Cylinder
-            && blocker.name.is_empty()
-            && !is_vent(layout, blocker)
-            && is_funnel(layout, blocker)
-        {
-            return false;
-        }
-    }
-    let breadth = 2.0 * half_breadth(layout, None, f64::NAN, f64::NAN);
-    masts(layout)
-        .iter()
-        .any(|mast| mast.top - mast.bottom >= SAIL_TALL * breadth)
-}
-
 /// The shell's at `height` (NaN: under her sheer), else her sections' widest; x NaN: all of her.
 pub fn half_breadth(layout: &ShipLayout, shell: Option<&HullShape>, x: f64, height: f64) -> f64 {
     if let Some(shell) = shell {
@@ -162,61 +107,7 @@ pub fn half_breadth(layout: &ShipLayout, shell: Option<&HullShape>, x: f64, heig
             }
         }
     }
-    let mut widest: f64 = 0.0;
-    if let Some(structure) = &layout.structure {
-        for section in &structure.sections {
-            if !x.is_nan() && (section.x - x).abs() > section.length * 0.5 {
-                continue;
-            }
-            for point in &section.outline {
-                widest = widest.max(point.x.abs());
-            }
-        }
-    }
-    for platform in &layout.platforms {
-        let area = platform.area;
-        if x.is_nan() || (area.position.x <= x && area.end().x >= x) {
-            widest = widest.max(area.position.y.abs()).max(area.end().y.abs());
-        }
-    }
-    widest
-}
-
-/// Unity's `VentFittings.IsVent`, but never her funnel: a tug's is as slim and low as a vent.
-pub(crate) fn is_vent(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
-    !is_funnel(layout, blocker)
-        && blocker.shape == BlockerShape::Cylinder
-        && blocker.radius < FUNNEL_RADIUS
-        && blocker.top - blocker.bottom <= MAST_FROM
-        && blocker.name.is_empty()
-}
-
-/// Unity's `MastFittings.IsMast`.
-pub fn is_mast(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
-    blocker.shape == BlockerShape::Cylinder
-        && !is_funnel(layout, blocker)
-        && blocker.top - blocker.bottom > VENT_TALLEST
-        && blocker.name.is_empty()
-}
-
-/// By her Funnel fittings where she has any: the liner's mainmast is as stout as a small funnel.
-pub(crate) fn is_funnel(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
-    let mut fitted = false;
-    if let Some(structure) = &layout.structure {
-        for fitting in &structure.fittings {
-            if fitting.kind != FittingKind::Funnel {
-                continue;
-            }
-            fitted = true;
-            let centre: Vec2 = blocker.centre;
-            if (fitting.base.x - centre.x).abs() <= blocker.radius
-                && (fitting.base.z - centre.y).abs() <= blocker.radius
-            {
-                return true;
-            }
-        }
-    }
-    !fitted && blocker.radius >= FUNNEL_RADIUS
+    widest_at(layout, x)
 }
 
 pub fn lines<'a>(layout: &'a ShipLayout, rules: &BrawlRules) -> Vec<Line<'a>> {
@@ -235,7 +126,7 @@ pub fn dress(fittings: &mut Fittings, rules: &BrawlRules) {
     let mut whole = Vec::new();
     let survey = std::sync::Arc::clone(fittings.survey());
     for line in rig(fittings.layout(), rules, survey.shell(), Some(&mut whole)) {
-        rig_fittings::set_down(fittings, &line, &[]);
+        rig_line::set_down(fittings, &line, &[]);
     }
 
     for placed in whole {
@@ -277,18 +168,18 @@ fn rig<'a>(
     }
 
     for line in all {
-        lines.extend(rig_fittings::settled(layout, rules, line));
+        lines.extend(rig_line::settled(layout, rules, line));
     }
 
     lines
 }
 
-/// A running line: slacker than her standing wire (`rig_fittings::TAUT`).
+/// A running line: slacker than her standing wire (`rig_line::TAUT`).
 pub(crate) const LIFT_SLACK: f64 = 0.012;
 
 pub fn slack(kind: &str) -> f64 {
     match kind {
-        "stay" | "backstay" | "bobstay" => rig_fittings::TAUT,
+        "stay" | "backstay" | "bobstay" => rig_line::TAUT,
         "lift" => LIFT_SLACK,
         _ => 0.0,
     }
@@ -311,7 +202,7 @@ fn make<'a>(
         kind,
         spars: vec![mast],
         outside: outside.cloned(),
-        sag: rig_fittings::hang(from, to, slack(kind)),
+        sag: rig_line::hang(from, to, slack(kind)),
         whole: None,
     }
 }
@@ -321,7 +212,7 @@ fn level(mast: &ShipBlocker, share: f64) -> f64 {
 }
 
 fn crosstree(mast: &ShipBlocker) -> f64 {
-    level(mast, 1.0 - mast_fittings::CROSSTREE_DOWN)
+    level(mast, 1.0 - masts::CROSSTREE_DOWN)
 }
 
 fn deck_at(layout: &ShipLayout, x: f64, z: f64, none: f64) -> f64 {
@@ -373,7 +264,7 @@ fn standing<'a>(
     let bow = GVec3::X;
     let starboard = GVec3::Z;
     if let Some(whole) = whole.as_deref_mut() {
-        let across = (radius / mast_fittings::MADE_FOR) as f32;
+        let across = (radius / masts::MADE_FOR) as f32;
         whole.push(Placed {
             part: TOP,
             place: stand_scaled(
@@ -431,7 +322,7 @@ fn standing<'a>(
 
         if tried.iter().all(|line| {
             (line.kind != "shroud" && line.kind != "backstay")
-                || rig_fittings::settled(layout, rules, line.clone()).is_some()
+                || rig_line::settled(layout, rules, line.clone()).is_some()
         }) {
             break;
         }
@@ -514,7 +405,7 @@ fn side_of<'a>(
             foot + up,
             head,
             SHROUD_THICK,
-            rig_fittings::WIRE,
+            rig_line::WIRE,
             kind,
             mast,
             Some(&outside),
@@ -532,7 +423,7 @@ fn side_of<'a>(
             foot,
             edge,
             CHAIN_THICK,
-            rig_fittings::WIRE,
+            rig_line::WIRE,
             "chain",
             mast,
             Some(&outside),
@@ -541,7 +432,7 @@ fn side_of<'a>(
             edge,
             bolt,
             CHAIN_THICK,
-            rig_fittings::WIRE,
+            rig_line::WIRE,
             "chain",
             mast,
             Some(&outside),
@@ -603,7 +494,7 @@ fn topmast<'a>(mast: &'a ShipBlocker, side: f64, lines: &mut Vec<Line<'a>>) {
         let at = Vec3::new(
             centre.x + 0.3 - (index * 0.35),
             top + 0.04,
-            centre.y + (side * (TOP_HALF - 0.08) * radius / mast_fittings::MADE_FOR),
+            centre.y + (side * (TOP_HALF - 0.08) * radius / masts::MADE_FOR),
         );
         let head = Vec3::new(
             centre.x + ((1.0 - index) * 0.1),
@@ -616,7 +507,7 @@ fn topmast<'a>(mast: &'a ShipBlocker, side: f64, lines: &mut Vec<Line<'a>>) {
             at,
             head,
             SHROUD_THICK * 0.8,
-            rig_fittings::WIRE,
+            rig_line::WIRE,
             "topmast shroud",
             mast,
             None,
@@ -629,7 +520,7 @@ fn topmast<'a>(mast: &'a ShipBlocker, side: f64, lines: &mut Vec<Line<'a>>) {
                 centre.y + (side * radius),
             ),
             SHROUD_THICK * 0.8,
-            rig_fittings::WIRE,
+            rig_line::WIRE,
             "futtock",
             mast,
             None,
@@ -665,7 +556,7 @@ fn ratlines<'a>(
             along(first, height),
             along(last, height),
             RATLINE_THICK,
-            rig_fittings::WIRE,
+            rig_line::WIRE,
             "ratline",
             mast,
             outside,
@@ -723,7 +614,7 @@ fn yards<'a>(
                     centre.y + (side * mast.radius * 0.5),
                 ),
                 LIFT_THICK,
-                rig_fittings::WIRE,
+                rig_line::WIRE,
                 "lift",
                 mast,
                 None,
@@ -761,12 +652,12 @@ fn spanker<'a>(
             Vec3::new(heel, low, centre.y),
             Vec3::new(end, low + rise, centre.y),
             BOOM_THICK,
-            rig_fittings::BOOM,
+            rig_line::BOOM,
             "spanker boom",
             mast,
             None,
         );
-        if rig_fittings::clears(layout, rules, &tried) {
+        if rig_line::clears(layout, rules, &tried) {
             boom = Some(tried);
             break;
         }
@@ -793,7 +684,7 @@ fn spanker<'a>(
         throat,
         tip,
         GAFF_THICK,
-        rig_fittings::BOOM,
+        rig_line::BOOM,
         "gaff",
         mast,
         None,
@@ -824,7 +715,7 @@ fn spanker<'a>(
         boom_to,
         Vec3::new(heel, crosstree(mast) - 0.4, centre.y),
         LIFT_THICK,
-        rig_fittings::WIRE,
+        rig_line::WIRE,
         "lift",
         mast,
         None,
@@ -842,7 +733,7 @@ fn stays<'a>(
     let from = |height: f64| Vec3::new(aft.centre.x + aft.radius, height, aft.centre.y);
     let to = |height: f64| Vec3::new(fore.centre.x - fore.radius, height, fore.centre.y);
     let stay = |from: Vec3, to: Vec3| {
-        let mut stay = make(from, to, STAY_THICK, rig_fittings::WIRE, "stay", aft, None);
+        let mut stay = make(from, to, STAY_THICK, rig_line::WIRE, "stay", aft, None);
         stay.spars.push(fore);
         stay
     };
@@ -851,7 +742,7 @@ fn stays<'a>(
     let lower = from(level(aft, TOP_AT) - 0.3);
     let mut height = fore.bottom + 1.0;
     while height < fore_top - 0.5 {
-        if let Some(tried) = rig_fittings::settled(layout, rules, stay(lower, to(height))) {
+        if let Some(tried) = rig_line::settled(layout, rules, stay(lower, to(height))) {
             lines.push(tried);
             break;
         }
@@ -919,13 +810,7 @@ fn bowsprit<'a>(
         make(from, to, thick, part, kind, foremast, Some(&outside))
     };
 
-    lines.push(spar(
-        heel,
-        cap,
-        BOWSPRIT_THICK,
-        rig_fittings::BOOM,
-        "bowsprit",
-    ));
+    lines.push(spar(heel, cap, BOWSPRIT_THICK, rig_line::BOOM, "bowsprit"));
     let head = rail + KNIGHTHEAD;
     let mut foot = shell.sheer(head);
     foot = if foot.is_nan() {
@@ -939,7 +824,7 @@ fn bowsprit<'a>(
             Vec3::new(head, foot - 0.3, z),
             Vec3::new(head, heel.y + (BOWSPRIT_THICK * 0.5) + 0.15, z),
             KNIGHTHEAD_THICK,
-            rig_fittings::BOOM,
+            rig_line::BOOM,
             "knighthead",
         ));
     }
@@ -951,7 +836,7 @@ fn bowsprit<'a>(
         jib_heel,
         jib_end,
         JIB_BOOM_THICK,
-        rig_fittings::BOOM,
+        rig_line::BOOM,
         "jib-boom",
     ));
 
@@ -986,7 +871,7 @@ fn bowsprit<'a>(
         cap,
         Vec3::new(cutwater, low, 0.0),
         STAY_THICK * 1.5,
-        rig_fittings::WIRE,
+        rig_line::WIRE,
         "bobstay",
     ));
     let face = Vec3::new(foremast.centre.x + foremast.radius, 0.0, foremast.centre.y);
@@ -994,28 +879,28 @@ fn bowsprit<'a>(
         face.with_y(level(foremast, TOP_AT) - 0.3),
         heel.lerp(cap, 0.75),
         STAY_THICK,
-        rig_fittings::WIRE,
+        rig_line::WIRE,
         "stay",
     ));
     lines.push(spar(
         face.with_y(crosstree(foremast) - 0.25),
         cap + lift,
         STAY_THICK,
-        rig_fittings::WIRE,
+        rig_line::WIRE,
         "stay",
     ));
     lines.push(spar(
         face.with_y(level(foremast, TOPGALLANT_AT)),
         jib_heel.lerp(jib_end, 0.6),
         STAY_THICK,
-        rig_fittings::WIRE,
+        rig_line::WIRE,
         "stay",
     ));
     lines.push(spar(
         face.with_y(foremast.top - 0.25),
         jib_end,
         STAY_THICK,
-        rig_fittings::WIRE,
+        rig_line::WIRE,
         "stay",
     ));
 }

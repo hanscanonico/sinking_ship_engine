@@ -2,12 +2,13 @@
 
 use super::scene::{piece_matrix, standing, Eye};
 use super::SinkingPlan;
-use crate::her_lights::{ids, photometry};
+use crate::her_lights::ids;
 use crate::kit::Finishes;
-use crate::match_loop::Seen;
+use crate::photometry;
+use crate::seen::Seen;
 use drawing::lift_look::{self, Moment, Shaft, LAMP, MOVING};
 use drawing::paint::Finish;
-use drawing::ship_lamps;
+use drawing::{lamp_places, ship_lamps};
 use glam::{Mat4, Vec3};
 use shoal_render::{
     lumens_to_candela, DrawItem, LightKind, LightShadow, LocalLight, MaterialHandle, MeshHandle,
@@ -204,7 +205,7 @@ impl LiftLooks {
         let glass = photometry::lamp_glass(photometry::disc(BOWL));
         let bowls = glass.map(|emissive| {
             let mut desc = (r.material_desc(finishes.material(Finish::Opal, false))).clone();
-            desc.emissive = emissive * (LUMENS / ship_lamps::LUMENS);
+            desc.emissive = emissive * (LUMENS / lamp_places::LUMENS);
             r.add_material(&desc)
         });
         LiftLooks {
@@ -214,7 +215,7 @@ impl LiftLooks {
     }
 
     pub fn items(&self, lifts: &Lifts, out: &mut Vec<DrawItem>) {
-        let layers = crate::fitted::layers(true);
+        let layers = crate::draw_layers::layers(true);
         for shown in &lifts.shown {
             let Some(parts) = self.parts.get(shown.part) else {
                 continue;

@@ -1,8 +1,11 @@
 //! Deck furniture's models dress its boxes; the box, not the model, is what holds a body off.
 
 use crate::deck_furniture::{self, Found, Piece};
-use crate::fittings::{stand_scaled, way, Coats, Fittings, Kit};
+use crate::fittings::{Coats, Fittings};
+use crate::furniture_boxes::{BENCH, BENCH_BOX};
 use crate::paint::Finish;
+use crate::part_kit::Kit;
+use crate::stands::{stand_scaled, way};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::ship_layout::ShipLayout;
 use sim::vec2::Vec2;
@@ -10,7 +13,6 @@ use sim::vec2::Vec2;
 pub const SKYLIGHT_BAY: &str = "skylight_bay";
 pub(crate) const SKYLIGHT_END: &str = "skylight_end";
 pub(crate) const LOCKER_BAY: &str = "locker_bay";
-pub const BENCH: &str = "deck_bench";
 pub const HATCH: &str = "hatch_cover";
 pub(crate) const CLEAT: &str = "hatch_cleat";
 pub(crate) const POST: &str = "towing_post";
@@ -31,7 +33,6 @@ const PARTS: [&str; 8] = [
 pub const SKYLIGHT_BOX: GVec3 = GVec3::new(1.0, 1.0, 0.6);
 pub const END_BOX: GVec3 = GVec3::new(0.06, 1.0, 0.6);
 pub const LOCKER_BOX: GVec3 = GVec3::new(0.9, 0.5, 0.45);
-pub const BENCH_BOX: GVec3 = GVec3::new(1.8, 0.55, 0.45);
 pub const HATCH_BOX: GVec3 = GVec3::new(2.0, 2.0, 0.6);
 pub const POST_BOX: GVec3 = GVec3::new(0.6, 0.6, 1.0);
 pub const CASING_BOX: GVec3 = GVec3::new(1.0, 1.0, 0.5);

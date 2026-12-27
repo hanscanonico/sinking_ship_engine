@@ -1,8 +1,8 @@
 //! What glows is a thing of its own (`Glow`), so ShipLamps can light each as its room is lit.
 
 use crate::axes;
-use crate::fittings::facing;
 pub use crate::lamp_places::Hung;
+use crate::stands::facing;
 use glam::{Mat4, Vec3};
 
 pub const GLOBE: &str = "deckhead_light";

@@ -3,7 +3,7 @@
 use super::{MatchLoop, Seen, Shown, Wish};
 use crate::clock::Clock;
 use crate::crash::Caught;
-use crate::match_start::Kind;
+use crate::match_order::{Control, Kind};
 use shell::{KeyWords, Language};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -12,24 +12,6 @@ pub(super) struct Published {
     then: Seen,
     now: Seen,
     at: Instant,
-}
-
-/// What the window asks of a running match (ADR 0132); its kind says which it may be asked.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Control {
-    Pause(bool),
-    /// Times the pace it was started at, from its next tick (ADR 0101).
-    Pace(f64),
-    /// Skip to result (ADR 0108): as fast as the CPU goes, unseen and unheard.
-    Skip(bool),
-    /// The winner's results asked for in the epilogue (ADR 0107): stepped no further.
-    Finish,
-    /// `Wish::held`.
-    Hold(bool),
-    /// The settings' language and keys, from its next step.
-    Speak(Box<(Language, KeyWords)>),
-    /// The match so far written there as a replay (ADR 0205).
-    Snapshot(std::path::PathBuf),
 }
 
 /// The one pipe between the window and its match thread: what is asked, what is told back.

@@ -1,11 +1,13 @@
 //! Her main steam pipes, boilers to engines: drawn only, no body is held off one.
 
-use crate::fittings::{cross, stand_scaled, Fittings, Kit};
+use crate::fittings::Fittings;
 use crate::lamp_places::{self, Overhead};
 use crate::machinery::{self, Found, Piece, Space};
 use crate::machinery_fittings;
+use crate::part_kit::Kit;
 use crate::room_kind::RoomKind;
 use crate::room_sides::HEADROOM;
+use crate::stands::{cross, stand_scaled};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -188,7 +190,7 @@ fn from_bulkhead<'a>(layout: &ShipLayout, space: &Space<'a>) -> Vec<Route<'a>> {
     let beside = area.grow(0.25);
     for boiler in &space.boilers {
         let side = &space.sides[boiler.side];
-        let scale = boiler.radius * 2.0 / machinery_fittings::FRONT_CIRCLE as f64;
+        let scale = boiler.radius * 2.0 / machinery::FRONT_CIRCLE as f64;
         let start = side.at(
             boiler.along,
             (machinery_fittings::SHELL_BOX.z as f64 * scale) + 0.02,

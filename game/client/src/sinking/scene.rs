@@ -3,9 +3,8 @@
 use super::plan::{DeckPlan, FunnelPlan, SinkingPlan};
 use super::water::SinkingWater;
 use super::{Played, Step};
-use crate::match_loop::Seen;
+use crate::seen::Seen;
 use crate::view;
-use drawing::axes;
 use drawing::deck_debris::DeckDebris;
 use drawing::deck_wreck::{self, DeckWreck};
 use drawing::flotsam::{self, Flot, Flotsam};
@@ -16,8 +15,8 @@ use drawing::gash_rents::GashRents;
 use drawing::sea_stir::Stir;
 use drawing::sinking_fx::{self, RAIN_HOLD, RAIN_SEEN};
 use drawing::sprites::{FoamPatch, Sprite};
-use drawing::struck_hand;
 use drawing::swell::Swell;
+use drawing::{axes, struck_hand};
 use glam::{Affine3A, DMat3, DVec3, Mat4, Quat, Vec3};
 use sim::basis::Basis;
 use sim::funnel_fall::FunnelFall;
@@ -204,7 +203,7 @@ impl SinkingScene {
     fn inside(&self, on: i32, at: sim::Vec3) -> bool {
         let indoors = self.plan.as_ref().and_then(|plan| plan.indoors.as_ref());
         let cells = self.cells.get(on as usize).and_then(Option::as_ref);
-        drawing::cover::inside(indoors, cells, at)
+        drawing::inside::inside(indoors, cells, at)
     }
 
     pub fn set_plan(&mut self, plan: Arc<SinkingPlan>) {

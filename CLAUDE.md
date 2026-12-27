@@ -84,7 +84,8 @@ on; in four jobs side by side on Linux, five on Windows), the quick soak
 `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`; beside it, `python tools/lint.py
 --strict` (ADR 0075: ruff on `tools/`, typos, actionlint, shellcheck, PSScriptAnalyzer, the
 Markdown's links, no `shoal/*` crate depending on a `game/*` one, cargo-machete,
-`tools/feature_sets.py`: a library has the same features whichever crates are built, ADR 0380) and
+`tools/feature_sets.py`: a library has the same features whichever crates are built, ADR 0380,
+`tools/module_circles.py`: no modules of a crate need each other in a circle, ADR 0580) and
 `cargo deny check` (licences, advisories: `deny.toml`). Miri on `shoal_jobs`'s unit and pool tests
 (four seeds side by side) is a workflow of its own, run when that crate changes (ADR 0345). A lint
 silenced in Rust says why, as `#[expect(lint, reason = "…")]`

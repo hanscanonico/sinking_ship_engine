@@ -1,6 +1,6 @@
 //! The Finder's marks gathered for a frame, for the seat the view is in (ADR 0112).
 
-use crate::match_loop::Shown;
+use crate::seen::Shown;
 use crate::view;
 use drawing::finder_marks::{self, Carrier, FinderMarks, Lying};
 use glam::{Mat4, Vec2, Vec3};

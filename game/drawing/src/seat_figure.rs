@@ -4,7 +4,7 @@ use crate::figure_look::FigureLook;
 use crate::figure_move::FigureMove;
 use crate::figure_moves;
 use crate::figure_spring::{self, Spring};
-use crate::figure_sway::Bend;
+use crate::figure_sway::{model_turn, Bend};
 use glam::{Mat4, Quat, Vec3};
 
 /// Metres a stride of the library's own figure covers; scaled by LIBRARY_SCALES and height.
@@ -53,11 +53,6 @@ pub(crate) const TREAD_BOB: f32 = 0.025;
 pub(crate) const LIBRARY_SCALES: [f32; 7] = [
     1.0618004, 1.0875026, 1.0637131, 1.067432, 1.0635875, 1.0862017, 1.0893475,
 ];
-
-/// The baked figure faces +Z at rest (ADR 0003); a body facing nowhere faces her bow, +X.
-pub(crate) fn model_turn() -> Quat {
-    Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)
-}
 
 /// Unity's `Mathf.Repeat`.
 pub fn repeat(t: f32, length: f32) -> f32 {

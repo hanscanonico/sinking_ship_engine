@@ -1,22 +1,20 @@
 //! The intro (ADR 0344): a reel of shots of her sinking before the menu, skipped by any key.
 
 pub mod billow;
-pub mod blaze;
 pub mod boat;
 pub mod boil;
 mod breath;
 pub mod cast;
 pub mod flood;
 pub mod gape;
-pub mod glare;
 pub mod gush;
 pub mod heard;
 pub mod looks;
-mod on_play;
 pub mod pace;
 pub mod plate;
 pub mod plunge;
 pub mod props;
+mod readings;
 pub mod reel;
 pub mod rocket;
 pub mod shear;
@@ -27,17 +25,18 @@ pub mod torrent;
 pub mod wake;
 
 use crate::extras::Acted;
-use crate::flow::Flow;
-use crate::match_start::{MatchStart, Order};
+use crate::match_order::Order;
+use crate::match_start::MatchStart;
 use crate::people::People;
 use breath::Breaths;
 use cast::Person;
 use drawing::swell::{Swell, Wave};
 use glam::{Mat4, Vec2, Vec3};
 use looks::Looks;
-use on_play::frames_told;
 use plate::{Line, Plate};
 use props::Props;
+use readings::frames_told;
+pub(crate) use readings::{clear_of_the_lens, cleared, lit, nearest};
 use reel::{Hers, How, On, Reel, Shot, EXTRAS};
 use shoal_jobs::JobPool;
 use shoal_render::Renderer;
@@ -67,15 +66,15 @@ const ASKED_AHEAD: f64 = 1.0 / 30.0;
 /// Seconds into its first shot that how to skip it is still said.
 const HINTED: f64 = 4.0;
 /// The lookouts', of tools/models/film.py: one in a shot takes the place of the ship's.
-const NEST_BELL: &str = "nest_bell";
+pub(crate) const NEST_BELL: &str = "nest_bell";
 /// Metres over its feet a standing seat's eyes are.
-const EYES: f32 = 1.62;
+pub(crate) const EYES: f32 = 1.62;
 /// Seconds a filament takes to glow and to go out, and the share of its kelvins it has left then.
-const FILAMENT: f64 = 0.12;
-const COOLED: f32 = 0.72;
+pub(crate) const FILAMENT: f64 = 0.12;
+pub(crate) const COOLED: f32 = 0.72;
 /// Metres off which a rocket still lights anything.
-const ROCKET_REACHES: f32 = 420.0;
-const ARC_REACHES: f32 = 60.0;
+pub(crate) const ROCKET_REACHES: f32 = 420.0;
+pub(crate) const ARC_REACHES: f32 = 60.0;
 
 pub struct Film {
     pub reel: Reel,
@@ -83,12 +82,14 @@ pub struct Film {
 }
 
 impl Film {
-    pub fn load(flow: &Flow) -> Result<Film, String> {
+    pub fn load(
+        struck: impl FnOnce(&MatchChoices, f64) -> Result<Arc<MatchConfig>, String>,
+    ) -> Result<Film, String> {
         let reel = Reel::load()?;
         let mut choices = MatchChoices::new().with_seed(&reel.seed.to_string());
         choices.ship.clone_from(&reel.ship);
         choices.watch = true;
-        let config = flow.struck_config(&choices, reel.struck)?;
+        let config = struck(&choices, reel.struck)?;
         if reel.seats() > config.seats as usize {
             return Err(format!("a cast of {} for {}", reel.seats(), config.seats));
         }
@@ -98,14 +99,14 @@ impl Film {
     fn take(&self, shot: usize, pool: &Arc<JobPool>) -> MatchStart {
         let order = Order::Staged {
             config: Arc::clone(&self.config),
-            staged: Staged::of(&self.reel.shots[shot]),
+            staged: Staged::of(&self.reel.shots[shot]).ordered(),
         };
         MatchStart::begin(order, pool, false)
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Stage {
+pub(crate) enum Stage {
     /// The card on black; a shot with water in her run once under it, for her drawing to be made.
     Opening {
         warming: bool,
@@ -119,7 +120,7 @@ enum Stage {
 }
 
 /// What the window does for a frame of it.
-enum Turn {
+pub(crate) enum Turn {
     Rolls,
     /// Another match in the one shown's place.
     Cut(MatchStart),
@@ -131,48 +132,48 @@ enum Turn {
 }
 
 /// The sea's waves this frame.
-struct SeaNow {
-    swell: Swell,
+pub(crate) struct SeaNow {
+    pub(crate) swell: Swell,
     /// Only where a shot has something small afloat.
-    fine: Vec<Wave>,
-    second: f32,
+    pub(crate) fine: Vec<Wave>,
+    pub(crate) second: f32,
 }
 
 pub struct Intro {
-    film: Film,
+    pub(crate) film: Film,
     pool: Arc<JobPool>,
-    stage: Stage,
+    pub(crate) stage: Stage,
     /// Into the stage; a shot's by the tick shown, so what shakes the eye is what is seen.
-    seconds: f64,
+    pub(crate) seconds: f64,
     /// As the frame before had it.
-    was: f64,
+    pub(crate) was: f64,
     /// Real seconds the shot has been up: more than its own where its match cannot keep up.
     took: f64,
     /// Those of each of its frames, told with `PROFILE=1`.
     frames: Vec<f64>,
     /// Up to which the shot's sounds were made.
-    sounded: f64,
+    pub(crate) sounded: f64,
     /// Seconds its card was up before its first shot opened.
     carded: f64,
     /// The act of its music that plays.
-    act: Option<String>,
+    pub(crate) act: Option<String>,
     /// The shot's over the film's.
-    looks: Looks,
+    pub(crate) looks: Looks,
     /// The reel's people as they were last dressed.
     hired: BTreeMap<String, Person>,
     /// Where the shot's extras have their eyes this frame, in the world.
-    eyes: Vec<Vec3>,
+    pub(crate) eyes: Vec<Vec3>,
     /// `Acted::nearest` of each, once the shot's eye was first in its place.
-    nearest: Vec<f32>,
-    sea: Option<SeaNow>,
+    pub(crate) nearest: Vec<f32>,
+    pub(crate) sea: Option<SeaNow>,
     /// Where its boats are this frame, in the world.
-    boats: [Option<Mat4>; boat::MOST],
-    props: Props,
-    torrents: Torrents,
-    breaths: Breaths,
+    pub(crate) boats: [Option<Mat4>; boat::MOST],
+    pub(crate) props: Props,
+    pub(crate) torrents: Torrents,
+    pub(crate) breaths: Breaths,
     /// Her half breadth by where along and up her it was asked: worked out for each only once.
-    halves: HashMap<[u32; 2], f32>,
-    studio: Option<Studio>,
+    pub(crate) halves: HashMap<[u32; 2], f32>,
+    pub(crate) studio: Option<Studio>,
     /// The tick its shot opened at.
     from: f64,
     takes: VecDeque<(usize, MatchStart)>,
@@ -220,7 +221,7 @@ impl Intro {
         }
     }
 
-    fn sea_at(&self, at: Vec2) -> f32 {
+    pub(crate) fn sea_at(&self, at: Vec2) -> f32 {
         let sea = self.sea.as_ref();
         sea.map_or(0.0, |sea| sea.swell.height(at, sea.second))
     }
@@ -231,7 +232,7 @@ impl Intro {
         sea.map_or(0.0, |sea| sea.swell.height_with(&sea.fine, at, sea.second))
     }
 
-    fn boats_now(&self, her: Mat4) -> [Option<Mat4>; boat::MOST] {
+    pub(crate) fn boats_now(&self, her: Mat4) -> [Option<Mat4>; boat::MOST] {
         std::array::from_fn(|index| {
             let shot = self.shot()?;
             let seconds = if self.loads() { 0.0 } else { self.seconds };
@@ -240,7 +241,7 @@ impl Intro {
         })
     }
 
-    fn shot(&self) -> Option<&Shot> {
+    pub(crate) fn shot(&self) -> Option<&Shot> {
         match self.stage {
             Stage::Opening { warming: true } => self.film.reel.shots.get(self.film.reel.warms()),
             Stage::Shot(shot) => self.film.reel.shots.get(shot),
@@ -253,7 +254,7 @@ impl Intro {
         self.loads() || matches!(self.stage, Stage::Shot(_))
     }
 
-    fn loads(&self) -> bool {
+    pub(crate) fn loads(&self) -> bool {
         matches!(self.stage, Stage::Opening { .. } | Stage::Idle)
     }
 
@@ -279,7 +280,7 @@ impl Intro {
     }
 
     /// The act of its music due; none leaves on what plays.
-    fn act_due(&self) -> Option<&str> {
+    pub(crate) fn act_due(&self) -> Option<&str> {
         match self.stage {
             _ if self.studio.is_some() => None,
             Stage::Opening { .. } => Some(&self.film.reel.card.score),
@@ -316,7 +317,7 @@ impl Intro {
     }
 
     /// `made`: her drawing for the menu or the film; `held`: what else of the film's is not.
-    fn step(&mut self, dt: f64, made: bool, held: Option<&str>) -> Turn {
+    pub(crate) fn step(&mut self, dt: f64, made: bool, held: Option<&str>) -> Turn {
         self.cut = false;
         self.took += dt;
         self.frames.push(dt);
@@ -465,7 +466,7 @@ impl Intro {
     }
 
     /// The tick on screen, once a frame: where in its shot it stands.
-    fn at(&mut self, tick: f64) {
+    pub(crate) fn at(&mut self, tick: f64) {
         if let Stage::Shot(shot) = self.stage {
             let ran = (tick - self.from) / f64::from(Ticks::RATE);
             if !self.cut {
@@ -476,7 +477,7 @@ impl Intro {
     }
 
     /// The shot's extras as they stand now, each looking at `eyes` of another; none on the card.
-    fn acted(&self, hers: &Hers, eyes: &[Vec3]) -> Vec<Acted> {
+    pub(crate) fn acted(&self, hers: &Hers, eyes: &[Vec3]) -> Vec<Acted> {
         let Some(shot) = self.shot().filter(|_| !self.loads()) else {
             return Vec::new();
         };
@@ -498,7 +499,7 @@ impl Intro {
     }
 
     /// Its people dressed, if they are others than before, and where the shot's have their eyes.
-    fn call(&mut self, r: &mut Renderer, people: &mut People, hers: &Hers) {
+    pub(crate) fn call(&mut self, r: &mut Renderer, people: &mut People, hers: &Hers) {
         if self.hired != self.film.reel.people {
             self.hired.clone_from(&self.film.reel.people);
             people.hire(r, self.hired.values().map(Person::look).collect());
@@ -514,7 +515,7 @@ impl Intro {
     }
 
     /// The shot's looks and its points' space.
-    fn seen(&self) -> Option<(&Looks, On)> {
+    pub(crate) fn seen(&self) -> Option<(&Looks, On)> {
         self.shot().map(|shot| (&self.looks, shot.on))
     }
 
@@ -586,7 +587,7 @@ impl Intro {
 }
 
 /// A seat's, or an extra's from `EXTRAS` up.
-fn eyes_of(whom: usize, seats: &[Option<Vec3>], extras: &[Vec3]) -> Option<Vec3> {
+pub(crate) fn eyes_of(whom: usize, seats: &[Option<Vec3>], extras: &[Vec3]) -> Option<Vec3> {
     match whom.checked_sub(EXTRAS) {
         Some(extra) => extras.get(extra).copied(),
         None => seats.get(whom).copied().flatten(),
@@ -605,7 +606,7 @@ impl Reel {
 #[cfg(test)]
 mod tests {
     use super::cast::Hold;
-    use super::on_play::{glows, nearest};
+    use super::readings::{glows, nearest};
     use super::reel::Set;
     use super::*;
     use crate::match_start::Hookup;
@@ -772,7 +773,7 @@ mod tests {
 
     fn film(told: &str) -> Film {
         let folder = std::env::temp_dir().join(format!("intro-{told}-{}", std::process::id()));
-        let flow = Flow::new(crate::flow::Setup {
+        let flow = crate::flow::Flow::new(crate::flow::Setup {
             data_root: bots::data_root().into(),
             settings_folder: folder.clone(),
             photos: folder.clone(),
@@ -780,7 +781,8 @@ mod tests {
             seed: 1,
             system_language: String::new(),
         });
-        let film = Film::load(&flow.expect("the flow")).expect("the intro");
+        let flow = flow.expect("the flow");
+        let film = Film::load(|c, at| flow.struck_config(c, at)).expect("the intro");
         let _ = std::fs::remove_dir_all(&folder);
         film
     }

@@ -1,9 +1,8 @@
 //! Her rooms bursting, as cues (ADR 0311): dust from a straining deck, plate torn, a spout up.
 
 use crate::fx_cue::{FxCue, What};
-use crate::fx_pieces;
+use crate::fx_pieces::{self, whole};
 use crate::gash_planner;
-use crate::sinking_fx::whole;
 use sim::room_burst::RoomBurst;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;

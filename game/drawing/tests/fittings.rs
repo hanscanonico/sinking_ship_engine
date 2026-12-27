@@ -1,15 +1,15 @@
 //! Unity's digests were taken in mirrored axes, so only their structural facts are asserted.
 
 use crate::common;
+use drawing::part_kit::EveryPart;
+use drawing::sorting;
 
-use drawing::fittings::{EveryPart, Fittings, Indoors, Placement};
+use drawing::fittings::{Fittings, Indoors, Placement};
 use drawing::furniture_kind::FurnitureKind;
 use drawing::lower_fittings::{self, SHAFT_END};
 use drawing::machinery::{self, Piece};
-use drawing::room_furniture;
 use drawing::room_kind::RoomKind;
-use drawing::ship_drawing;
-use drawing::ship_fittings;
+use drawing::{room_furniture, ship_fittings};
 use sim::brawl_rules::BrawlRules;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
@@ -25,7 +25,7 @@ use std::time::Instant;
 
 /// C1's `ShipDrawing.Indoors`: her eaves kept out.
 fn indoors(layout: &Arc<ShipLayout>) -> Option<Indoors<'static>> {
-    ship_drawing::indoors(layout)
+    sorting::indoors(layout)
 }
 
 fn boxed(area: Rect2, top: f64, name: &str) -> ShipBlocker {
@@ -123,7 +123,7 @@ fn a_wall_or_her_gear_is_never_furniture() {
         let layout = common::load_ship(name);
         for piece in room_furniture::of(&layout) {
             assert!(
-                !drawing::room_walls::is_wall(piece.blocker),
+                !drawing::her_walls::is_wall(piece.blocker),
                 "{name}: a wall in {}",
                 piece.room.name
             );

@@ -2,7 +2,8 @@
 
 use super::device::Device;
 use super::labels::Label;
-use crate::match_loop::{SeatSeen, Shown, Wish};
+use crate::seen::{SeatSeen, Shown};
+use crate::wish::Wish;
 use drawing::maths::Draws;
 use shoal_app::KeyCode;
 use sim::input_frame::InputFrame;

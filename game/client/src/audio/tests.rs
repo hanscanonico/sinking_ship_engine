@@ -1,7 +1,9 @@
 use super::hearing::{Past, MAX_PENDING};
 use super::*;
-use crate::match_loop::{MatchLoop, Wish};
+use crate::match_loop::MatchLoop;
+use crate::recorded::Recorded;
 use crate::view;
+use crate::wish::Wish;
 use drawing::sound_cue::SoundCue;
 use sim::match_args::{MatchArgs, RunMatch};
 use sim::ship_pose::ShipPose;

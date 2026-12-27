@@ -3,8 +3,8 @@
 //! cargo run --release -p last_one_dry --example water_shots -- [out_dir [width height]] [old] [fast]
 //! ```
 
-use drawing::inner_pours;
 use drawing::pour_spray::{Foot, PourSpray};
+use drawing::{inner_pours, pour_body};
 use glam::{Mat4, Vec2, Vec3, Vec4};
 use last_one_dry::sinking::water_look::*;
 use shoal_render::*;
@@ -290,7 +290,7 @@ fn flow_at(x: f32, z: f32) -> Vec2 {
         let fade = ((reach - r) / (reach * 0.25)).min(1.0);
         let splash = drawing::water_flow::SPLASH as f32;
         let speed = (POURED as f32 / (std::f32::consts::TAU * r.max(splash) * LEVEL))
-            .min(inner_pours::falling_speed(2.0) as f32)
+            .min(pour_body::falling_speed(2.0) as f32)
             * fade;
         sum += out / r * speed;
         fastest = fastest.max(speed);

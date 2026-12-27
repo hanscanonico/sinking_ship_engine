@@ -1,7 +1,6 @@
 //! One deck's shallow water, stepped with its momentum kept (Stelling & Duinmeijer 2003, ADR 0159).
 
 use crate::flood_plan::{Deck, GRID};
-use crate::flood_spray;
 use crate::maths::{smoothstep, GRAVITY_F64};
 
 pub(crate) const G: f32 = GRAVITY_F64 as f32;
@@ -501,10 +500,10 @@ impl Pool {
                 if self.h[deck.at(i, j)] < SEEN {
                     continue;
                 }
-                let Some(tumbles) = flood_spray::front(deck, self, i, j) else {
+                let Some(tumbles) = front(deck, self, i, j) else {
                     continue;
                 };
-                let (di, dj) = flood_spray::way(self.flow(deck, i, j)).1;
+                let (di, dj) = way(self.flow(deck, i, j)).1;
                 let sills = if dj == 0 { &self.east } else { &self.south };
                 let mut last = deck.at(i, j);
                 for (k, white) in (1..).zip(TRAILS) {
@@ -672,6 +671,66 @@ struct Around {
     east: bool,
     north: bool,
     south: bool,
+}
+
+/// A flood's front over a dry floor tumbles: from what m/s, and before how deep a bank (m).
+const FRONT_RUNS: [f32; 2] = [0.5, 1.2];
+const FRONT_BANKS: [f32; 2] = [0.02, 0.06];
+
+/// Of its bank, how deep it runs over: whole, and none; of its speed, from what that is its own.
+const FRONT_OVER: [f32; 2] = [0.25, 0.65];
+const FRONT_OWN: f32 = 0.3;
+
+/// The speed a flow mostly runs at along her lattice (m/s), and its step from column to column.
+pub(crate) fn way([u, v]: [f32; 2]) -> (f32, (isize, isize)) {
+    if u.abs() > v.abs() {
+        (u, (u.signum() as isize, 0))
+    } else {
+        (v, (0, v.signum() as isize))
+    }
+}
+
+/// How hard a column tumbles as a flood's front: dry floor before it, a bank of water behind.
+pub(crate) fn front(deck: &Deck, pool: &Pool, i: usize, j: usize) -> Option<f32> {
+    let [u, v] = pool.flow(deck, i, j);
+    if u.abs().max(v.abs()) < FRONT_RUNS[0] {
+        return None;
+    }
+    let (along, step) = way([u, v]);
+    let there = |k: isize| {
+        let (i, j) = (
+            i.checked_add_signed(k * step.0)?,
+            j.checked_add_signed(k * step.1)?,
+        );
+        let c = (i < deck.along && j < deck.wide).then(|| deck.at(i, j))?;
+        pool.bed[c].is_finite().then_some(c)
+    };
+    // A dry room beyond a wall is no floor before it.
+    let level = pool.bed[deck.at(i, j)] + pool.h[deck.at(i, j)];
+    let runs_to = |from: usize, to: usize| {
+        let sills = if step.0 == 0 { &pool.south } else { &pool.east };
+        sills[from.min(to)] < level
+    };
+    let next = there(1).filter(|&c| runs_to(deck.at(i, j), c))?;
+    let after = there(2).filter(|&c| runs_to(next, c));
+    let bank = pool.h[there(-1)?];
+    // Two that meet would both end in a frame: a thin water not running with it is as good as dry.
+    let lies = |c: usize| {
+        let [u, v] = pool.flow(deck, c % deck.along, c / deck.along);
+        let on = u * step.0 as f32 + v * step.1 as f32;
+        if pool.h[c] < SEEN {
+            0.0
+        } else if on < FRONT_OWN * along.abs() {
+            pool.h[c] / bank.max(SEEN)
+        } else {
+            f32::INFINITY
+        }
+    };
+    let over = after.map_or(f32::INFINITY, lies).min(lies(next));
+    let hard = smoothstep(FRONT_RUNS[0], FRONT_RUNS[1], along.abs())
+        * smoothstep(FRONT_BANKS[0], FRONT_BANKS[1], bank)
+        * (1.0 - smoothstep(FRONT_OVER[0], FRONT_OVER[1], over));
+    (hard > 0.02).then_some(hard)
 }
 
 #[cfg(test)]

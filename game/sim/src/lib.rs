@@ -2,6 +2,7 @@
 
 pub mod ai;
 pub mod data;
+pub mod sha256;
 pub mod sinking;
 
 pub mod aabb;
@@ -18,6 +19,7 @@ pub mod brawl_rules;
 pub mod byte_cursor;
 pub mod crowd;
 pub mod currents;
+pub mod describe;
 pub mod door_leaves;
 pub mod exact_math;
 pub mod eye_clearance;

@@ -2,7 +2,6 @@
 
 use crate::paint::{Lay, Lining};
 use crate::room_lining::RoomLining;
-use crate::ship_drawing::Seam;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::cell_map::CellMap;
 use sim::vec3::Vec3;
@@ -72,4 +71,18 @@ fn starts_afresh(lining: &Lining) -> bool {
         .chain([lining.dado])
         .flatten()
         .any(|paint| paint.lay() != Lay::Hers)
+}
+
+/// A plane where what a face looks into changes: indoors to the open air, a room to the next.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Seam {
+    /// The axis the plane stands across (0 x, 2 z).
+    pub(crate) axis: usize,
+    pub(crate) at: f32,
+
+    /// Span along the other level axis.
+    pub(crate) from: f32,
+    pub(crate) to: f32,
+    pub(crate) low: f32,
+    pub(crate) high: f32,
 }

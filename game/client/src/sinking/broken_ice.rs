@@ -3,8 +3,9 @@
 use crate::paints::textures_dir;
 use drawing::ice_carving::CARRIER;
 use glam::Vec3;
-use shoal_asset::bake::{self, BakeOptions, BakedTexture, ImageSource, TexRole};
-use shoal_asset::AssetError;
+use shoal_asset::bake::{self, BakeOptions, ImageSource};
+use shoal_asset::baked::{BakedTexture, TexRole};
+use shoal_asset::{gpu, AssetError};
 use shoal_jobs::Task;
 use shoal_render::{Ice, LodMaking, MaterialDesc, MeshLevels, Renderer, TextureHandle, Vertex};
 use std::collections::HashMap;
@@ -286,7 +287,7 @@ impl Broken {
         if let Some(coming) = self.coming.take() {
             match coming.wait() {
                 Ok(Ok(read)) => {
-                    self.on = read.iter().map(|t| bake::upload_texture(t, r)).collect();
+                    self.on = read.iter().map(|t| gpu::upload_texture(t, r)).collect();
                 }
                 Ok(Err(why)) => log::error!("the ice's pictures: {why}"),
                 Err(why) => log::error!("the ice's pictures: {why}"),

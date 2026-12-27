@@ -3,7 +3,7 @@
 use super::Play;
 use crate::bindings::KeyBindings;
 use crate::dressing::outside_camera;
-use crate::match_loop::Seen;
+use crate::seen::Seen;
 use crate::{applied, match_view, menu_view, opening, sinking, wet_eye};
 use glam::{Mat4, Vec3};
 use shell::GameSettings;

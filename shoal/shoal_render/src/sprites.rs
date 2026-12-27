@@ -1,9 +1,7 @@
 //! Lit transparent cards drawn back to front after sky and sea, premultiplied (ADR 0011, 0401).
 
-use crate::bind;
 use crate::raster::{self, Raster};
-use crate::texture;
-use crate::TextureHandle;
+use crate::{bind, texture, TextureHandle};
 use bytemuck::Zeroable;
 use glam::{Vec3, Vec4};
 use shoal_jobs::JobPool;
@@ -372,13 +370,13 @@ impl SpritesGpu {
             write_mask: wgpu::ColorWrites::ALL,
         };
         let reactive = wgpu::ColorTargetState {
-            format: crate::taa::REACTIVE_FORMAT,
+            format: crate::targets::REACTIVE_FORMAT,
             blend: premultiplied,
             write_mask: wgpu::ColorWrites::ALL,
         };
         // That pass's third target is simulated water's motion, which no card touches.
         let motion = wgpu::ColorTargetState {
-            format: crate::taa::VELOCITY_FORMAT,
+            format: crate::targets::VELOCITY_FORMAT,
             blend: None,
             write_mask: wgpu::ColorWrites::empty(),
         };

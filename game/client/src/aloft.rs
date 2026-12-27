@@ -1,8 +1,8 @@
 //! Her flags, smoke and gulls each frame, in the world (ADR 0162).
 
-use crate::dressing::waterline;
 use crate::her_frame::Placed;
 use crate::kit::{Finishes, PieceKey};
+use crate::waterline::waterline;
 use drawing::axes;
 use drawing::flag_pictures::{self, Picture};
 use drawing::flags::{self, Cloth, Weave};
@@ -130,7 +130,7 @@ impl Aloft {
     /// What it adds is freed with her dressing.
     pub fn new(r: &mut Renderer, config: &MatchConfig, finishes: &Finishes) -> Aloft {
         let layout = &config.ship;
-        let indoors = drawing::ship_drawing::indoors(layout);
+        let indoors = drawing::sorting::indoors(layout);
         let sorting = indoors
             .as_ref()
             .map(|i| i.as_ref() as &dyn Fn(Vec3) -> bool);

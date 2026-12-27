@@ -12,7 +12,8 @@ use drawing::fx_cue::Piece;
 use drawing::paint::Finish;
 use drawing::{gash_rents, MeshBuilder, ShipPaint};
 use glam::{Mat4, Vec3, Vec4};
-use shoal_asset::bake::{upload_texture, BakedTexture};
+use shoal_asset::baked::BakedTexture;
+use shoal_asset::gpu::upload_texture;
 use shoal_jobs::Task;
 use shoal_render::{
     lumens_to_candela, srgb_curve, DrawItem, LightKind, LocalLight, LodMaking, MaterialDesc,
@@ -627,16 +628,16 @@ impl SinkingGpu {
             place(out, &look.parts, at * look.fit, LAYER_OPEN_AIR);
         }
         for &(at, inside) in &frame.rings {
-            place(out, &self.ring, at, crate::fitted::layers(inside));
+            place(out, &self.ring, at, crate::draw_layers::layers(inside));
         }
         for &(at, kind, inside) in &frame.props {
             if let Some(look) = self.props.get(kind) {
-                let layers = crate::fitted::layers(inside);
+                let layers = crate::draw_layers::layers(inside);
                 place(out, &look.parts, at * look.fit, layers);
             }
         }
         for &(at, inside) in &frame.leaves {
-            place(out, &self.leaf, at, crate::fitted::layers(inside));
+            place(out, &self.leaf, at, crate::draw_layers::layers(inside));
         }
         for &(at, kind, inside) in &frame.bonuses {
             if let Some(look) = self.bonuses.get(kind) {
@@ -644,7 +645,7 @@ impl SinkingGpu {
                     out,
                     &look.parts,
                     at * look.fit,
-                    crate::fitted::layers(inside),
+                    crate::draw_layers::layers(inside),
                 );
             }
         }

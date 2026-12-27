@@ -1,8 +1,7 @@
 //! The matches made of the choices, and what is made ahead of them.
 
 use super::{Effect, Flow, OnMatch, State};
-use crate::match_loop::{Control, Recording};
-use crate::match_start::{Kind, Order};
+use crate::match_order::{Control, Kind, Order, Recording};
 use drawing::maths::Draws;
 use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;

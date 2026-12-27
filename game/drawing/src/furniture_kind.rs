@@ -1,5 +1,6 @@
 //! A room's floor box as drawn (Godot's FurnitureDressing.Piece, Unity's `FurnitureKind`).
 
+use sim::ship_blocker::ShipBlocker;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum FurnitureKind {
     Table,
@@ -232,4 +233,17 @@ impl FurnitureKind {
             FurnitureKind::UprightPiano | FurnitureKind::GrandPiano
         )
     }
+}
+
+/// A WC's cubicle: a partition either side, standing out from its wall past the WC's front.
+pub const PARTITION: &str = "wc_partition";
+
+/// Every box her data names for a piece of furniture: all of them this module's own.
+pub fn is_furnished(blocker: &ShipBlocker) -> bool {
+    FurnitureKind::named(&blocker.name).is_some() || blocker.name == PARTITION
+}
+
+/// One of those that leaves what hangs on the wall behind it seen: any but a fireplace.
+pub(crate) fn stands_before(blocker: &ShipBlocker) -> bool {
+    is_furnished(blocker) && blocker.name != FurnitureKind::Fireplace.name()
 }

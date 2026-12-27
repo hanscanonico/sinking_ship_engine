@@ -1,8 +1,8 @@
 //! Where a room's lamp hangs, from her layout alone; held to the C# to the bit.
 
 use crate::grand_stair::Grand;
+use crate::her_measures::DECK_THICKNESS;
 use crate::room_kind::RoomKind;
-use crate::ship_drawing::DECK_THICKNESS;
 use sim::rect2::Rect2;
 use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
@@ -127,18 +127,15 @@ pub fn great(kind: RoomKind) -> bool {
 }
 
 pub fn bulbs(square: Vec2, drop: f64) -> i32 {
-    let over = f64::max(1.0, drop / crate::ship_lamps::HEIGHT);
-    let bulbs = square.x * square.y * LIGHTING / crate::ship_lamps::LUMENS as f64 * over * over;
+    let over = f64::max(1.0, drop / HEIGHT);
+    let bulbs = square.x * square.y * LIGHTING / LUMENS as f64 * over * over;
     // C#'s Math.Round: half to even.
     (bulbs.round_ties_even() as i32).clamp(1, MOST_BULBS)
 }
 
 pub fn reaching(square: Vec2, drop: f64) -> f64 {
     let far = ((square.x * square.x * 0.25) + (square.y * square.y * 0.25) + (drop * drop)).sqrt();
-    f64::max(
-        crate::ship_lamps::RANGE as f64,
-        f64::min(REACH_MOST, far * MARGIN),
-    )
+    f64::max(RANGE as f64, f64::min(REACH_MOST, far * MARGIN))
 }
 
 pub fn all_of_kind(
@@ -576,3 +573,13 @@ fn blockers_of<'a>(
     let count = near.map_or(layout.blockers.len(), <[i32]>::len);
     (0..count).map(move |at| &layout.blockers[near.map_or(at, |n| n[at] as usize)])
 }
+
+/// A filament lamp of some seventy candlepower in an opal globe.
+pub const LUMENS: f32 = 900.0;
+pub const RANGE: f32 = 6.0;
+
+/// Metres over the floor a lamp hangs with no fittings.
+pub const HEIGHT: f64 = 2.12;
+
+/// By room index (C3's `LampPlaces.All`).
+pub type Lamps<'l> = &'l dyn Fn(usize) -> Vec<Hung>;

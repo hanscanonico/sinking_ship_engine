@@ -1,14 +1,12 @@
 //! A step's sounds and bonus hums; plan on the drawing's thread: the schedule serves one.
 
-use crate::broken_glass;
 use crate::figure_move::FigureMove;
-use crate::figure_moves;
-use crate::fx_pieces;
+use crate::fx_pieces::{self, whole};
 use crate::lift_look::{self, Shaft};
 use crate::sea_planner::records;
 use crate::seat_figure::{RUN_SECONDS, RUN_STRIDE, WALK_SECONDS, WALK_STRIDE};
-use crate::sinking_fx::whole;
 use crate::sound_cue::{CueKind, Ground, SoundCue};
+use crate::{broken_glass, figure_moves};
 use sim::brawl_rules::BrawlRules;
 use sim::match_config::MatchConfig;
 use sim::match_state::MatchPhase;

@@ -1,6 +1,8 @@
 use crate::common;
+use drawing::part_kit::EveryPart;
+use drawing::sorting;
 
-use drawing::fittings::{EveryPart, Fittings};
+use drawing::fittings::Fittings;
 use drawing::grand_stair::Grand;
 use drawing::mesh_builder::MeshBuilder;
 use drawing::paint::Finish;
@@ -17,7 +19,7 @@ fn a_stringer_is_a_plate_not_a_wall() {
     for name in common::FLEET {
         let layout = common::ship(name);
         let kit = EveryPart;
-        let mut fittings = Fittings::new(&kit, &layout, ship_drawing::indoors(&layout));
+        let mut fittings = Fittings::new(&kit, &layout, sorting::indoors(&layout));
         stair_fittings::dress(&mut fittings);
         let mut stringers = 0;
         for placed in &fittings.placements {
@@ -156,7 +158,7 @@ fn her_body_leaves_to_a_kit_what_its_models_draw() {
 
 struct Without(&'static str);
 
-impl drawing::fittings::Kit for Without {
+impl drawing::part_kit::Kit for Without {
     fn has(&self, part: &str) -> bool {
         part != self.0
     }
@@ -165,8 +167,8 @@ impl drawing::fittings::Kit for Without {
 /// What the families' fold says of a kit short of one part: what the hand list said (ADR 0141).
 #[test]
 fn her_body_leaves_to_each_family_what_its_models_draw() {
-    use drawing::fittings::NoParts;
     use drawing::kit_says::KitSays;
+    use drawing::part_kit::NoParts;
 
     let every = KitSays::of(Some(&EveryPart));
     let all = KitSays {
@@ -243,7 +245,7 @@ fn a_stair_in_an_oak_lined_hall_has_one_thick_oak_rail() {
     for name in common::FLEET {
         let layout = common::ship(name);
         let kit = EveryPart;
-        let mut fittings = Fittings::new(&kit, &layout, ship_drawing::indoors(&layout));
+        let mut fittings = Fittings::new(&kit, &layout, sorting::indoors(&layout));
         stair_fittings::dress(&mut fittings);
         let (mut oak, mut plain) = (0, 0);
         for placed in &fittings.placements {
@@ -349,7 +351,7 @@ fn a_ramp_far_broader_than_long_is_a_deck_climbing_and_has_no_steps() {
         let layout = common::ship(name);
         let climbing: Vec<_> = layout.ramps.iter().filter(|r| is_deck(r)).collect();
         assert_eq!(climbing.len(), usize::from(name == "titanic"), "{name}");
-        let mut fittings = Fittings::new(&EveryPart, &layout, ship_drawing::indoors(&layout));
+        let mut fittings = Fittings::new(&EveryPart, &layout, sorting::indoors(&layout));
         stair_fittings::dress(&mut fittings);
         for ramp in climbing {
             assert!(StairSteps::of(ramp).is_none());
@@ -368,7 +370,7 @@ fn a_ramp_far_broader_than_long_is_a_deck_climbing_and_has_no_steps() {
 #[test]
 fn a_short_stair_under_an_open_deck_is_lit_as_the_room_it_stands_in() {
     let layout = common::ship("trawler");
-    let mut fittings = Fittings::new(&EveryPart, &layout, ship_drawing::indoors(&layout));
+    let mut fittings = Fittings::new(&EveryPart, &layout, sorting::indoors(&layout));
     stair_fittings::dress(&mut fittings);
     let mut treads = 0;
     for tread in &fittings.placements {
@@ -388,7 +390,7 @@ fn two_flights_side_by_side_meet_tread_to_tread() {
     let (port, starboard) = (&layout.ramps[23], &layout.ramps[24]);
     let side = port.area.end().y;
     assert_eq!(side, starboard.area.position.y);
-    let mut fittings = Fittings::new(&EveryPart, &layout, ship_drawing::indoors(&layout));
+    let mut fittings = Fittings::new(&EveryPart, &layout, sorting::indoors(&layout));
     stair_fittings::dress(&mut fittings);
     for ramp in [port, starboard] {
         let mut treads = 0;

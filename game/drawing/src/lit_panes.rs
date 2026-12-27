@@ -1,6 +1,7 @@
 //! Her panes from outside: glowing as their cell is lit, dark once water is over the lowest.
 
-use crate::ship_lamps::{EMERGENCY_LUMENS, LUMENS};
+use crate::lamp_places::LUMENS;
+use crate::ship_lamps::EMERGENCY_LUMENS;
 use crate::window_daylight::{DAY_NITS, THROUGH};
 use glam::Vec3 as GVec3;
 use sim::ship_pose::ShipPose;

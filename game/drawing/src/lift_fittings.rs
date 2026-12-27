@@ -1,8 +1,10 @@
 //! What of her lifts stands still: fronts and dials, shaft rails, winding engines (ADR 0392).
 
 use crate::axes;
-use crate::fittings::{facing, stand_scaled, Fittings, Kit};
+use crate::fittings::Fittings;
 use crate::lift_look::{self, Shaft};
+use crate::part_kit::Kit;
+use crate::stands::{facing, stand_scaled};
 use glam::{Mat4, Vec3};
 use sim::ship_layout::ShipLayout;
 

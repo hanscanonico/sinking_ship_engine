@@ -1,9 +1,8 @@
 //! The iceberg's strike as cues: white water outside, the sea jetting in (`breach`), the rents.
 
 use crate::fx_cue::{FxCue, What};
-use crate::fx_pieces;
+use crate::fx_pieces::{self, whole};
 use crate::maths::clamp01;
-use crate::sinking_fx::whole;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;

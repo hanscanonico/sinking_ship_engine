@@ -169,9 +169,7 @@ impl OceanSim {
         let pipelines = |label: &str, name: &str, layout: &wgpu::BindGroupLayout| {
             let module = crate::shader(device, label, name);
             let pl = bind::pipeline_layout(device, label, &[layout]);
-            move |entry: &str| {
-                crate::pipelines::compute_pipeline(device, entry, &pl, &module, entry)
-            }
+            move |entry: &str| crate::compute::compute_pipeline(device, entry, &pl, &module, entry)
         };
         let sim = pipelines("ocean sim", "ocean_sim", &sim_layout);
         let mip = pipelines("ocean mips", "ocean_mips", &mip_layout);

@@ -1,40 +1,15 @@
 //! Her funnels and masts as they are drawn, raked and shaped by her looks (ADR 0385).
 
-use crate::axes;
 use crate::mesh_builder::{MeshBuilder, Ring};
 use crate::paint::ShipPaint;
-use crate::sail_rig;
-use crate::ship_looks;
+use crate::ship_looks::{self, MastLooks};
+use crate::{axes, masts};
 use glam::Vec3 as GVec3;
 use sim::fallen_funnels::FallenFunnels;
 use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_fitting::FittingKind;
 use sim::vec3::Vec3;
-
-/// Metres, and metres aft for each metre up.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FunnelLooks {
-    pub rake: f64,
-    pub long: f64,
-    pub wide: f64,
-    /// The share of her height painted black.
-    pub black: f64,
-}
-
-/// Metres, and metres aft for each metre up.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct MastLooks {
-    pub rake: f64,
-    /// Its head's height over her waterline.
-    pub truck: f64,
-    /// Across at her deck, and at its head.
-    pub foot: f64,
-    pub head: f64,
-    /// Her crow's nest's floor and her masthead light, over her waterline, on the foremast.
-    pub nest: f64,
-    pub light: f64,
-}
 
 /// The line up a spar's middle, straight up to where it leaves her uppermost deck, raked over it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -106,7 +81,7 @@ pub struct Funnel {
 
 pub fn funnel(layout: &ShipLayout, blocker: &ShipBlocker) -> Option<Funnel> {
     let looks = ship_looks::of(&layout.resource_name).funnels?;
-    if !sail_rig::is_funnel(layout, blocker) {
+    if !masts::is_funnel(layout, blocker) {
         return None;
     }
     let (long, wide) = (looks.long * 0.5, looks.wide * 0.5);
@@ -229,7 +204,7 @@ impl Mast {
 pub fn mast(layout: &ShipLayout, blocker: &ShipBlocker) -> Option<Mast> {
     let looks = ship_looks::of(&layout.resource_name).masts?;
     let structure = layout.structure.as_deref()?;
-    if !sail_rig::is_mast(layout, blocker) {
+    if !masts::is_mast(layout, blocker) {
         return None;
     }
     let deck = layout
@@ -252,7 +227,7 @@ pub fn mast(layout: &ShipLayout, blocker: &ShipBlocker) -> Option<Mast> {
 
 /// Aft to fore.
 pub fn masts(layout: &ShipLayout) -> Vec<Mast> {
-    sail_rig::masts(layout)
+    masts::masts(layout)
         .into_iter()
         .filter_map(|blocker| mast(layout, blocker))
         .collect()

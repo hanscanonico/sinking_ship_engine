@@ -1,20 +1,20 @@
 //! Her furnaces' fires, her engine room's steam and her funnel's soot as she sinks.
 
-use crate::common;
-use crate::sinking_common;
+use crate::{common, sinking_common};
+use drawing::fx_pieces::whole;
+use drawing::part_kit::EveryPart;
+use drawing::{panes, sorting};
 
-use drawing::door_fittings;
-use drawing::fittings::{EveryPart, Fittings};
+use drawing::fittings::Fittings;
 use drawing::furnace_fires::{self, FurnaceFires};
-use drawing::furnaces;
-use drawing::fx_cue::{FxCue, Kind, What};
-use drawing::machinery;
-use drawing::machinery_fittings;
-use drawing::machinery_planner::{self as planner, MachineryPlanner};
+use drawing::fx_cue::{FxCue, Kind, MachineryCues, What};
+use drawing::machinery_planner::MachineryPlanner;
 use drawing::room_walls::RoomWalls;
-use drawing::ship_drawing;
-use drawing::sinking_fx::{whole, MachineryCues, SinkingFx};
-use drawing::wall_dresser;
+use drawing::sinking_fx::SinkingFx;
+use drawing::{
+    door_fittings, furnaces, machinery, machinery_fittings, machinery_planner as planner,
+    wall_dresser,
+};
 use sim::sim_event::{EventKind, SimEvent};
 use sim::ticks::Ticks;
 use sim::vec2::Vec2;
@@ -26,18 +26,18 @@ fn every_engine_and_boiler_room_has_a_gauge_board_and_buckets_on_a_wall_clear_of
     let mut dressed = 0;
     for ship in common::FLEET {
         let layout = common::ship(ship);
-        let fittings = Fittings::new(&EveryPart, &layout, ship_drawing::indoors(&layout));
+        let fittings = Fittings::new(&EveryPart, &layout, sorting::indoors(&layout));
         let leaves = door_fittings::lay(&fittings).map_or_else(Vec::new, |laid| laid.leaves);
-        let indoors = ship_drawing::indoors(&layout);
+        let indoors = sorting::indoors(&layout);
         let indoors = indoors.as_deref().map(|f| f as &dyn Fn(glam::Vec3) -> bool);
         let placed = machinery_fittings::placements(&layout, indoors, &leaves);
         let mut walls = RoomWalls::new(layout.clone());
-        let panes = wall_dresser::glass(&layout, &mut walls, indoors);
+        let panes = panes::glass(&layout, &mut walls, indoors);
         for space in machinery::of(&layout, indoors) {
             let room = space.room;
             let parts = [
                 (machinery_fittings::GAUGE_BOARD, 0.4, 1.45),
-                (machinery_fittings::BUCKETS, 0.45, 1.05),
+                (wall_dresser::BUCKETS, 0.45, 1.05),
             ];
             for (part, half, height) in parts {
                 let mut hung =

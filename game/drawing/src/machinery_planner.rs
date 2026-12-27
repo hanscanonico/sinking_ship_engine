@@ -1,11 +1,9 @@
 //! Steam and soot from her machinery and funnel as she sinks. Presentation only.
 
-use crate::cover;
 use crate::furnace_fires::Fire;
-use crate::furnaces;
-use crate::fx_cue::{FxCue, What};
-use crate::fx_pieces;
-use crate::sinking_fx::{whole, MachineryCues};
+use crate::fx_cue::{FxCue, MachineryCues, What};
+use crate::fx_pieces::{self, whole};
+use crate::{cover, furnaces};
 use sim::fallen_funnels::FallenFunnels;
 use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;

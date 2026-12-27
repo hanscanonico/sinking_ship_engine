@@ -1,7 +1,6 @@
 //! The piece of her an effect is on once her hull has parted, drawn as that piece stands.
 
 use crate::fx_cue::FxCue;
-use crate::sinking_fx::whole;
 use sim::match_state::MatchState;
 use sim::rect2::Rect2;
 use sim::ship_pose::ShipPose;
@@ -87,4 +86,9 @@ pub fn of(
     }
 
     along(&pose.standing, schedule, cue.position.x)
+}
+
+/// The Godot game's PieceViews.whole: one that can break stands as its first piece till it parts.
+pub fn whole(pose: &ShipPose) -> bool {
+    pose.pieces.is_empty() || pose.is_whole()
 }

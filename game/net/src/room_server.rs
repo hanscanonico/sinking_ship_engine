@@ -21,11 +21,10 @@ use sim::snapshot_digest::sha256_hex;
 use sim::ticks::Ticks;
 use std::any::Any;
 use std::collections::{BTreeSet, VecDeque};
-use std::fs;
-use std::io;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::{fs, io};
 
 /// C#'s events, a queue the caller drains in the order they happened.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -308,7 +307,7 @@ impl RoomServer {
             }
 
             let offer = RoomOffer::new(match_rules);
-            let standard = RoomChoices::standard(server_rules);
+            let standard = server_rules.standard_choices();
             if let Err(why) = offer
                 .check(&standard, 0)
                 .and_then(|own| offer.config(&own, 0))

@@ -1,6 +1,8 @@
 //! The full walls round her rooms; rooms, blockers and platforms named by layout index.
 
 use crate::furniture_kind::{FurnitureKind, OVERMANTEL};
+use crate::her_walls::{is_wall, WALL_MAX};
+use crate::maths::root;
 use crate::plan_grid::PlanGrid;
 use crate::room_kind::RoomKind;
 use crate::room_kinds;
@@ -11,10 +13,9 @@ use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
+use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
-/// ShipSpace.WALL_MAX; FULL_WALL tall is a full wall whatever its deckhead.
-pub const WALL_MAX: f64 = 0.3;
 pub(crate) const FULL_WALL: f64 = 1.9;
 
 pub(crate) const INSIDE_BY: f64 = 0.02;
@@ -556,7 +557,7 @@ impl RoomWalls {
     pub fn deckhead(&mut self, room: &ShipRoom, x: f64, z: f64) -> f64 {
         match self.roof(room, x, z) {
             (_, Roof::Open) => f64::NAN,
-            (height, Roof::Deck) => height - crate::ship_drawing::DECK_THICKNESS as f64,
+            (height, Roof::Deck) => height - crate::her_measures::DECK_THICKNESS as f64,
             (height, Roof::Slab) => height,
         }
     }
@@ -718,10 +719,6 @@ fn is_slab_over(slab: &ShipBlocker, room: &ShipRoom) -> bool {
         && slab.bottom > room.floor_height + SLIVER
 }
 
-pub fn is_wall(blocker: &ShipBlocker) -> bool {
-    blocker.shape == BlockerShape::Box && blocker.area.size.x.min(blocker.area.size.y) <= WALL_MAX
-}
-
 /// A box's own but for a fireplace's, whose overmantel is over it.
 pub(crate) fn drawn_top(blocker: &ShipBlocker) -> f64 {
     if blocker.name == FurnitureKind::Fireplace.name() {
@@ -835,6 +832,61 @@ pub(crate) fn plan_of(blocker: &ShipBlocker) -> Rect2 {
         blocker.centre - Vec2::new(blocker.radius, blocker.radius),
         Vec2::new(blocker.radius * 2.0, blocker.radius * 2.0),
     )
+}
+
+/// Wider than any of her doorways, and a step's height: cells so open to each other are one room.
+const WIDE_OPEN: f64 = 1.6;
+const ONE_STEP: f64 = 0.35;
+
+/// Whether `gap` parts two cells of one room: of one name, or of names that differ in whereabouts.
+pub(crate) fn one_room(a: &ShipRoom, b: &ShipRoom, gap: (f64, f64)) -> bool {
+    let step = (a.floor_height - b.floor_height).abs();
+    let wide = gap.1 - gap.0 > WIDE_OPEN;
+    (a.name == b.name && step < 0.05)
+        || (wide
+            && step < ONE_STEP
+            && room_kinds::plain_name(&a.name) == room_kinds::plain_name(&b.name))
+}
+
+/// Her rooms whole: the pieces of one name open to each other, largest first.
+pub(crate) fn whole_rooms(layout: &ShipLayout, walls: &mut RoomWalls) -> Vec<Vec<usize>> {
+    let rooms = &layout.rooms;
+    let mut whole_of: Vec<usize> = (0..rooms.len()).collect();
+    for (index, room) in rooms.iter().enumerate() {
+        for side in 0..4 {
+            for gap in walls.gaps(index, side) {
+                let beyond = walls.beyond(index, side, gap);
+                if beyond < 0 {
+                    continue;
+                }
+                if one_room(room, &rooms[beyond as usize], gap) {
+                    let (a, b) = (
+                        root(&mut whole_of, index),
+                        root(&mut whole_of, beyond as usize),
+                    );
+                    whole_of[a.max(b)] = a.min(b);
+                }
+            }
+        }
+    }
+    let mut whole: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for index in 0..rooms.len() {
+        let at = root(&mut whole_of, index);
+        whole.entry(at).or_default().push(index);
+    }
+    whole
+        .into_values()
+        .map(|mut room| {
+            room.sort_by(|&a, &b| {
+                rooms[b]
+                    .area
+                    .get_area()
+                    .total_cmp(&rooms[a].area.get_area())
+                    .then(a.cmp(&b))
+            });
+            room
+        })
+        .collect()
 }
 
 #[cfg(test)]

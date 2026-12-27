@@ -1,10 +1,11 @@
 //! Lifeboats hung from davits, swinging plumb as she lists till her side stops them.
 
-use crate::axes;
-use crate::boat_fittings;
-use crate::fittings::{stand_scaled, Coats, Fittings, Kit};
+use crate::fittings::{Coats, Fittings};
 use crate::hinge_swing::{self, Hinge};
 use crate::paint::Finish;
+use crate::part_kit::Kit;
+use crate::stands::stand_scaled;
+use crate::{axes, boat_fittings};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;

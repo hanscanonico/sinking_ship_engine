@@ -1,11 +1,11 @@
 //! Her shell's paint laid up her girth from her boot line, v = 0 on it (ADR 0026).
 
 use crate::common;
+use drawing::her_measures::BOOT_ABOVE;
 
-use drawing::hull_drawing::{self, BOOT_ABOVE};
 use drawing::hull_shape::HullShape;
 use drawing::ship_drawing::PAINTS;
-use drawing::{MeshBuilder, ShipPaint};
+use drawing::{hull_drawing, MeshBuilder, ShipPaint};
 use std::collections::BTreeMap;
 
 #[test]

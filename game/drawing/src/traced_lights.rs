@@ -1,8 +1,8 @@
 //! Her ports and windows where her builders drew them (ADR 0385): drawn only, no way for the sea.
 
-use crate::house_trim::Face;
 use crate::ship_looks;
 use sim::data::{Json, JsonKind, JsonValue};
+use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::vec3::Vec3;
@@ -191,4 +191,18 @@ pub fn others(layout: &ShipLayout) -> Vec<ShipOpening> {
         }
     }
     others
+}
+
+#[derive(Clone, Debug)]
+pub struct Face {
+    pub wall: ShipBlocker,
+    /// Runs along her length, looking to a side; else across her, looking fore or aft.
+    pub along_x: bool,
+    /// ±1 along the axis across the wall.
+    pub side: i32,
+    pub plane: f64,
+    pub from: f64,
+    pub to: f64,
+    /// Else a casing's, solid.
+    pub room: bool,
 }

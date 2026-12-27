@@ -1,12 +1,11 @@
 //! Her rudder and propeller on a stern frame, drawn only, never read for the match (ADR 0041).
 
-use crate::axes;
-use crate::fittings::{stand_scaled, Fittings};
+use crate::fittings::Fittings;
 use crate::hull_shape::HullShape;
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::ShipPaint;
-use crate::sail_rig;
-use crate::ship_looks;
+use crate::stands::stand_scaled;
+use crate::{axes, masts, ship_looks};
 use glam::Vec3 as GVec3;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_structure::ShipStructure;
@@ -137,7 +136,7 @@ impl SternGear {
             sole_from: 0.0,
             bottoms: bottoms(shape),
             keel,
-            boot: waterline + crate::hull_drawing::BOOT_ABOVE,
+            boot: waterline + crate::her_measures::BOOT_ABOVE,
         };
         let stern = gear.bottoms[0].x;
         let mut chord = RUDDER_CHORD * scale;
@@ -214,11 +213,7 @@ impl SternGear {
         }
         let structure = layout.structure.as_ref()?;
         let shape = shape.filter(|shape| !shape.torn_aft)?;
-        Some(SternGear::new(
-            structure,
-            shape,
-            !sail_rig::under_sail(layout),
-        ))
+        Some(SternGear::new(structure, shape, !masts::under_sail(layout)))
     }
 
     pub fn draw(&self, mesh: &mut MeshBuilder) {

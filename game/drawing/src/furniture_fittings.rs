@@ -1,14 +1,17 @@
 //! Room furniture's models dress its boxes; the box, not the model, is what holds a body off.
 
-use crate::deck_fittings::{BENCH as DECK_BENCH, BENCH_BOX as DECK_BENCH_BOX};
-use crate::fittings::{stand_scaled, Coats, Fittings, Kit};
+use crate::fittings::{Coats, Fittings};
+use crate::furniture_boxes::{
+    made, ARMCHAIR_BOX, BENCH as DECK_BENCH, BENCH_BOX as DECK_BENCH_BOX, BERTH, CHAIR_BOX,
+    CLOTH_BOX, CRATE_BOX, SEAT_BOX, SETTEE_BOX,
+};
 use crate::furniture_kind::FurnitureKind;
-use crate::hall_suites;
-use crate::lower_fittings;
-use crate::machinery_fittings;
 use crate::paint::Finish;
+use crate::part_kit::Kit;
 use crate::room_furniture::{self, Piece};
 use crate::room_kinds::{self, Says};
+use crate::stands::stand_scaled;
+use crate::{hall_suites, lower_fittings, machinery_fittings};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -29,7 +32,6 @@ pub(crate) const COUNTER: &str = "counter_bay";
 pub const RANGE: &str = "range_bay";
 pub const CRATE: &str = "stores_crate";
 pub(crate) const APPARATUS: &str = "apparatus";
-pub const BERTH: &str = "berth";
 const WATER_CLOSET: &str = "water_closet";
 pub const BATHTUB: &str = "bathtub";
 const WASH_BASIN: &str = "wash_basin";
@@ -122,52 +124,6 @@ pub(crate) const CASTING: &[&str] = &[
     hall_suites::PALM,
 ];
 
-/// Long (its X), deep (its Y) and high, as tools/models/furniture.py makes each part.
-pub const CLOTH_BOX: GVec3 = GVec3::new(0.8, 0.8, 0.72);
-pub const CARD_TABLE_BOX: GVec3 = GVec3::new(0.9, 0.9, 0.75);
-pub const DESK_BOX: GVec3 = GVec3::new(1.2, 0.65, 0.76);
-pub const MESS_BOX: GVec3 = GVec3::new(4.0, 1.0, 0.75);
-pub const SEAT_BOX: GVec3 = GVec3::new(1.0, 0.5, 0.45);
-pub const SETTEE_BOX: GVec3 = GVec3::new(2.0, 0.8, 0.45);
-pub const ARMCHAIR_BOX: GVec3 = GVec3::new(0.8, 0.8, 0.45);
-pub const COUNTER_BOX: GVec3 = GVec3::new(1.0, 0.7, 1.0);
-pub const RANGE_BOX: GVec3 = GVec3::new(1.2, 1.2, 0.9);
-pub const CRATE_BOX: GVec3 = GVec3::new(0.7, 0.7, 0.6);
-pub const APPARATUS_BOX: GVec3 = GVec3::new(1.5, 0.7, 1.0);
-pub const WATER_CLOSET_BOX: GVec3 = GVec3::new(0.5, 0.7, 1.0);
-pub const BATHTUB_BOX: GVec3 = GVec3::new(1.7, 0.75, 0.6);
-pub const WASH_BASIN_BOX: GVec3 = GVec3::new(0.6, 0.5, 1.0);
-pub const LINEN_SHELVES_BOX: GVec3 = GVec3::new(1.0, 0.5, 1.15);
-pub const BAKE_OVEN_BOX: GVec3 = GVec3::new(1.6, 1.2, 1.2);
-pub const GYM_ROWER_BOX: GVec3 = GVec3::new(2.0, 0.7, 0.6);
-pub const GYM_CYCLE_BOX: GVec3 = GVec3::new(1.5, 0.5, 1.2);
-pub const GYM_HORSE_BOX: GVec3 = GVec3::new(1.2, 0.6, 1.15);
-const CHAIR_BOX: GVec3 = GVec3::new(0.41, 0.43, 0.91);
-pub const BARBER_CHAIR_BOX: GVec3 = GVec3::new(0.66, 0.86, 1.16);
-/// As tools/models/workrooms.py makes them.
-pub const BUNK_BOX: GVec3 = GVec3::new(1.9, 0.7, 1.6);
-pub const STORE_RACK_BOX: GVec3 = GVec3::new(1.0, 0.45, 1.9);
-pub const BAR_COUNTER_BOX: GVec3 = GVec3::new(1.0, 0.6, 1.1);
-pub const COAT_RACK_BOX: GVec3 = GVec3::new(1.2, 0.5, 1.85);
-pub const WARDROBE_BOX: GVec3 = GVec3::new(1.0, 0.55, 2.0);
-pub const WORK_BENCH_BOX: GVec3 = GVec3::new(1.8, 0.7, 0.95);
-pub const SINK_BOX: GVec3 = GVec3::new(1.4, 0.6, 1.15);
-pub const PRINTING_PRESS_BOX: GVec3 = GVec3::new(0.95, 1.0, 1.45);
-pub const TYPE_CABINET_BOX: GVec3 = GVec3::new(0.9, 0.55, 1.15);
-pub const DRYING_HORSE_BOX: GVec3 = GVec3::new(1.5, 0.5, 1.7);
-pub const HAMPER_BOX: GVec3 = GVec3::new(0.8, 0.55, 0.65);
-pub const ASH_HOIST_BOX: GVec3 = GVec3::new(1.0, 0.9, 1.6);
-pub const KNIFE_CLEANER_BOX: GVec3 = GVec3::new(0.7, 0.55, 1.3);
-pub const SAFE_BOX: GVec3 = GVec3::new(0.75, 0.7, 1.25);
-pub const BUTCHER_BLOCK_BOX: GVec3 = GVec3::new(0.9, 0.65, 0.95);
-pub const PHOTO_BENCH_BOX: GVec3 = GVec3::new(1.4, 0.6, 1.2);
-pub const DYNAMO_BOX: GVec3 = GVec3::new(2.4, 1.0, 1.5);
-pub const BERTH_BOX: GVec3 = GVec3::new(
-    room_furniture::BERTH_LENGTH as f32,
-    room_furniture::BERTH_WIDTH as f32,
-    room_furniture::BERTH_RISE as f32,
-);
-
 /// As made: the cloth's hem over the floor, and a leg's height.
 pub const CLOTH_HEM: f32 = 0.15;
 pub const LEG_MADE: f32 = 0.16;
@@ -203,57 +159,6 @@ pub struct Placed<'a> {
 
 pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
-}
-
-/// One bay's box for a piece drawn in bays.
-pub fn made(kind: FurnitureKind) -> GVec3 {
-    match kind {
-        FurnitureKind::Table => CLOTH_BOX,
-        FurnitureKind::CardTable => CARD_TABLE_BOX,
-        FurnitureKind::WritingDesk => DESK_BOX,
-        FurnitureKind::MessTable => MESS_BOX,
-        FurnitureKind::Bench => SEAT_BOX,
-        FurnitureKind::Settee => SETTEE_BOX,
-        FurnitureKind::Armchair => ARMCHAIR_BOX,
-        FurnitureKind::Counter => COUNTER_BOX,
-        FurnitureKind::Range => RANGE_BOX,
-        FurnitureKind::Apparatus => APPARATUS_BOX,
-        FurnitureKind::Stores => CRATE_BOX,
-        FurnitureKind::Berth => BERTH_BOX,
-        FurnitureKind::WaterCloset => WATER_CLOSET_BOX,
-        FurnitureKind::Bathtub => BATHTUB_BOX,
-        FurnitureKind::WashBasin => WASH_BASIN_BOX,
-        FurnitureKind::LinenShelves => LINEN_SHELVES_BOX,
-        FurnitureKind::BakeOven => BAKE_OVEN_BOX,
-        FurnitureKind::GymRower => GYM_ROWER_BOX,
-        FurnitureKind::GymCycle => GYM_CYCLE_BOX,
-        FurnitureKind::GymHorse => GYM_HORSE_BOX,
-        FurnitureKind::Chair => CHAIR_BOX,
-        FurnitureKind::BarberChair => BARBER_CHAIR_BOX,
-        FurnitureKind::Bunk => BUNK_BOX,
-        FurnitureKind::StoreRack => STORE_RACK_BOX,
-        FurnitureKind::BarCounter => BAR_COUNTER_BOX,
-        FurnitureKind::CoatRack => COAT_RACK_BOX,
-        FurnitureKind::Wardrobe => WARDROBE_BOX,
-        FurnitureKind::WorkBench => WORK_BENCH_BOX,
-        FurnitureKind::Sink => SINK_BOX,
-        FurnitureKind::PrintingPress => PRINTING_PRESS_BOX,
-        FurnitureKind::TypeCabinet => TYPE_CABINET_BOX,
-        FurnitureKind::DryingHorse => DRYING_HORSE_BOX,
-        FurnitureKind::Hamper => HAMPER_BOX,
-        FurnitureKind::AshHoist => ASH_HOIST_BOX,
-        FurnitureKind::KnifeCleaner => KNIFE_CLEANER_BOX,
-        FurnitureKind::Safe => SAFE_BOX,
-        FurnitureKind::ButcherBlock => BUTCHER_BLOCK_BOX,
-        FurnitureKind::PhotoBench => PHOTO_BENCH_BOX,
-        FurnitureKind::Dynamo => DYNAMO_BOX,
-        FurnitureKind::Pump => machinery_fittings::AUXILIARY_BOX,
-        FurnitureKind::Tank => lower_fittings::TANK_BOX,
-        FurnitureKind::Fireplace => hall_suites::FIREPLACE_BOX,
-        FurnitureKind::UprightPiano => hall_suites::UPRIGHT_PIANO_BOX,
-        FurnitureKind::GrandPiano => hall_suites::GRAND_PIANO_BOX,
-        FurnitureKind::Palm => hall_suites::PALM_BOX,
-    }
 }
 
 /// The one part a piece is drawn with, scaled to its box; None where it takes more to draw.

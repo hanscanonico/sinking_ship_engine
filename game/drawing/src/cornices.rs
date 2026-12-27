@@ -1,7 +1,5 @@
 //! The cornice hiding a fine room's wall-to-deckhead seam, in the deckhead's paint.
 
-use crate::axes;
-use crate::deckhead_beams;
 use crate::drawn_apart::DrawnApart;
 use crate::mesh_builder::{MeshBuilder, Section};
 use crate::neighbourhood::Neighbourhood;
@@ -9,7 +7,7 @@ use crate::paint::ShipPaint;
 use crate::room_kind::RoomKind;
 use crate::room_lining::RoomLining;
 use crate::room_sides::{self, Side};
-use crate::ship_drawing;
+use crate::{axes, deckhead_beams, her_measures};
 use glam::Vec2 as GVec2;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::cell_map::CellMap;
@@ -98,7 +96,7 @@ pub fn of(
                     room,
                     point.x,
                     point.z,
-                    point.y + DROP + 0.05 + ship_drawing::DECK_THICKNESS as f64,
+                    point.y + DROP + 0.05 + her_measures::DECK_THICKNESS as f64,
                 )
             };
             along(
@@ -151,7 +149,7 @@ fn along(
                         .unwrap();
                     apart.platforms.contains(&platform_indices[at])
                 });
-                let deckhead = over.height - ship_drawing::DECK_THICKNESS as f64;
+                let deckhead = over.height - her_measures::DECK_THICKNESS as f64;
                 if !over.slab && !drawn_apart && mine(Vec3::new(at.x, deckhead - DROP - 0.05, at.z))
                 {
                     under = deckhead;

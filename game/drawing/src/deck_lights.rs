@@ -1,9 +1,9 @@
 //! Her open decks' lights: each burns as its cell is lit and goes out once water reaches its glass.
 
 use crate::deck_light_places::{self, Kind, Light, LANTERN, LANTERN_CAP, LANTERN_GLASS};
-use crate::lamp_places::{self};
+use crate::lamp_places::{self, LUMENS};
 use crate::paint::Finish;
-use crate::ship_lamps::{self, EMERGENCY_LUMENS, LUMENS};
+use crate::ship_lamps::{self, EMERGENCY_LUMENS};
 use glam::Vec3 as GVec3;
 use sim::ship_pose::ShipPose;
 use sim::sinking::cell_map::CellMap;

@@ -1,7 +1,8 @@
 //! What the files lack, made as each is bound, +Z ahead: beards, belts, chains, folds (ADR 0163).
 
+use crate::clothes::{bounds, Clothes};
 use crate::figure_shading::{face_at, moustache, BEARD_LINE};
-use crate::straps::{outward, split, Clothes};
+use crate::straps::{outward, split};
 use drawing::figure_look::{self, FAR};
 use glam::{Vec2, Vec3};
 use shoal_asset::figure::{Figure, FigurePart, MorphTarget};
@@ -198,16 +199,6 @@ fn named<'a>(figure: &'a Figure, names: &[&str]) -> Vec<&'a FigurePart> {
 
 fn worn(figure: &Figure, names: &[&str]) -> Clothes {
     Clothes::new(&named(figure, names))
-}
-
-pub(crate) fn bounds<'a>(vertices: impl Iterator<Item = &'a SkinnedVertex>) -> (Vec3, Vec3) {
-    vertices.fold(
-        (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
-        |(low, high), v| {
-            let p = Vec3::from(v.base.pos);
-            (low.min(p), high.max(p))
-        },
-    )
 }
 
 /// The middles of the two eyes, right then left, at their fronts.

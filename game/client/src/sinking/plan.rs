@@ -1,13 +1,13 @@
 //! What her sinking draws, read once off her schedule on the match thread, which alone asks it.
 
 use drawing::burst_look::{self, BurstLook};
-use drawing::cover::Indoors;
 use drawing::deck_wreck;
 use drawing::drawn_apart::DrawnApart;
 use drawing::furnace_fires::Fire;
 use drawing::hull_shape::HullShape;
 use drawing::iceberg::Iceberg;
 use drawing::iceberg_planner::{self, Model};
+use drawing::inside::Indoors;
 use drawing::torn_end::Cut;
 use glam::{DQuat, DVec3};
 use sim::air_vents::AirVents;

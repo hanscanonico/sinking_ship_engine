@@ -5,7 +5,7 @@ use shoal_asset::figure::{Figure, Skeleton, Trs};
 use shoal_render::{BodyShape, Limb};
 
 /// Metres over the feet, for a figure whose file has no neck.
-pub(super) const COLLAR: f32 = 1.45;
+pub(crate) const COLLAR: f32 = 1.45;
 
 /// Metres over the head's joint, along the head.
 const CROWN: f32 = 0.2;
@@ -15,20 +15,20 @@ const SHOULDERS: f32 = 0.35;
 
 /// In the figure's own space as last posed.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Marks {
-    pub(super) neck: Vec3,
-    pub(super) head: Vec3,
-    pub(super) head_turn: Quat,
-    pub(super) hands: [Vec3; 2],
-    pub(super) shoulders: [Vec3; 2],
-    pub(super) chest: Vec3,
-    pub(super) hips: Vec3,
-    pub(super) feet: [Vec3; 2],
+pub(crate) struct Marks {
+    pub(crate) neck: Vec3,
+    pub(crate) head: Vec3,
+    pub(crate) head_turn: Quat,
+    pub(crate) hands: [Vec3; 2],
+    pub(crate) shoulders: [Vec3; 2],
+    pub(crate) chest: Vec3,
+    pub(crate) hips: Vec3,
+    pub(crate) feet: [Vec3; 2],
 }
 
 /// Metres round about a body's bones, as it shades her lamps.
-pub(super) const HEAD_ROUND: f32 = 0.115;
-pub(super) const TRUNK_ROUND: f32 = 0.16;
+pub(crate) const HEAD_ROUND: f32 = 0.115;
+pub(crate) const TRUNK_ROUND: f32 = 0.16;
 const ARM_ROUND: f32 = 0.045;
 const LEG_ROUND: f32 = 0.085;
 const SKIRT_ROUND: f32 = 0.15;
@@ -36,12 +36,12 @@ const SKIRT_ROUND: f32 = 0.15;
 const SOLE: f32 = 0.05;
 
 impl Marks {
-    pub(super) fn crown(&self) -> Vec3 {
+    pub(crate) fn crown(&self) -> Vec3 {
         self.head + self.head_turn * (Vec3::Y * CROWN)
     }
 
     /// What it shades her lamps with, `to` the world.
-    pub(super) fn shape(&self, to: Mat4, skirted: bool) -> BodyShape {
+    pub(crate) fn shape(&self, to: Mat4, skirted: bool) -> BodyShape {
         let limb = |from: Vec3, end: Vec3, radius: f32| Limb {
             from: to.transform_point3(from),
             to: to.transform_point3(end),
@@ -65,7 +65,7 @@ impl Marks {
 }
 
 /// Any mark the figure lacks is guessed from its neck.
-pub(super) fn marks_of(globals: &[Mat4], bones: &Bones) -> Marks {
+pub(crate) fn marks_of(globals: &[Mat4], bones: &Bones) -> Marks {
     let at = |node: Option<usize>| {
         node.and_then(|n| globals.get(n))
             .map(|m| m.w_axis.truncate())
@@ -99,27 +99,27 @@ pub(super) fn marks_of(globals: &[Mat4], bones: &Bones) -> Marks {
 /// Nodes, left before right, spine parents first; any a figure lacks is left be.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Bones {
-    pub(super) spine: Vec<usize>,
+    pub(crate) spine: Vec<usize>,
     /// By node: the back and all it carries.
     upper: Vec<bool>,
-    pub(super) neck: Option<usize>,
-    pub(super) head: Option<usize>,
-    pub(super) arms: [Option<usize>; 2],
-    pub(super) forearms: [Option<usize>; 2],
-    pub(super) legs: [Option<usize>; 2],
-    pub(super) shins: [Option<usize>; 2],
-    pub(super) feet: [Option<usize>; 2],
-    pub(super) hands: [Option<usize>; 2],
+    pub(crate) neck: Option<usize>,
+    pub(crate) head: Option<usize>,
+    pub(crate) arms: [Option<usize>; 2],
+    pub(crate) forearms: [Option<usize>; 2],
+    pub(crate) legs: [Option<usize>; 2],
+    pub(crate) shins: [Option<usize>; 2],
+    pub(crate) feet: [Option<usize>; 2],
+    pub(crate) hands: [Option<usize>; 2],
     /// And back from how it is turned at rest.
     breast: Option<(usize, Quat)>,
     /// Out of each palm, in its hand's own space.
     palms: [Vec3; 2],
     fingers: [Vec<usize>; 2],
-    pub(super) skirt: Option<Skirt>,
+    pub(crate) skirt: Option<Skirt>,
     /// How its head's bone is turned at rest.
     rest_head: Quat,
     /// Its ankles over its soles at rest, in its own metres.
-    pub(super) sole: f32,
+    pub(crate) sole: f32,
 }
 
 /// Metres an ankle stands over its sole, whatever a figure's rest says.
@@ -272,13 +272,13 @@ pub fn blend(
 }
 
 /// A node's turn in the figure's own space.
-pub(super) fn turn_of(skeleton: &Skeleton, pose: &[Trs], node: usize) -> Quat {
+pub(crate) fn turn_of(skeleton: &Skeleton, pose: &[Trs], node: usize) -> Quat {
     let above = std::iter::successors(skeleton.parents[node], |&up| skeleton.parents[up]);
     above.fold(pose[node].r, |turn, up| pose[up].r * turn)
 }
 
 /// Hips and legs by a mix of their own, turned to their left; the back over them faces as it did.
-pub(super) fn over_legs(
+pub(crate) fn over_legs(
     figure: &Figure,
     bones: &Bones,
     (legs, turned): (&[drawing::seat_figure::ClipPlay], f32),

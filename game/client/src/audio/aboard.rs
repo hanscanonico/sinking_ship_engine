@@ -3,8 +3,8 @@
 use super::arriving::Arriving;
 use super::hearing::Latest;
 use drawing::axes;
+use drawing::fx_pieces::whole;
 use drawing::plumes::{self, Plume};
-use drawing::sinking_fx::whole;
 use glam::Vec3;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;

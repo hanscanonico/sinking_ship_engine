@@ -2,7 +2,7 @@
 
 use crate::flood_field::FloodField;
 use crate::flood_plan::{Deck, GRID};
-use crate::flood_pool::{Pool, SEEN};
+use crate::flood_pool::{front, Pool};
 use crate::gash_fx::System;
 use crate::maths::{lerp, smoothstep, Draws, GRAVITY};
 use crate::particles::{Drawn, Grain, ParticleSystem};
@@ -36,12 +36,6 @@ const SLAPS_WHITE: f32 = 0.45;
 /// Metres off the eye from where a wall throws only drops to all its froth: near, lumps are flakes.
 const WHITE_OFF: [f32; 2] = [1.6, 4.0];
 const MOST: usize = 320;
-/// A flood's front over a dry floor tumbles: from what m/s, and before how deep a bank (m).
-const FRONT_RUNS: [f32; 2] = [0.5, 1.2];
-const FRONT_BANKS: [f32; 2] = [0.02, 0.06];
-/// Of its bank, how deep it runs over: whole, and none; of its speed, from what that is its own.
-const FRONT_OVER: [f32; 2] = [0.25, 0.65];
-const FRONT_OWN: f32 = 0.3;
 /// How much faster its edge goes than its water; its froth, clumps a second and rise (m/s).
 const FRONT_OUTRUNS: f32 = 1.8;
 const FRONT_FROTH: f32 = 0.3;
@@ -185,58 +179,6 @@ pub(crate) fn tongue(at: Vec2, flow: Vec2) -> f32 {
     };
     let share = flow.x * flow.x / flow.length_squared().max(1e-6);
     FRONT_TONGUES * lerp(ragged(at.y, at.x + 5.0), ragged(at.x, at.y), share)
-}
-
-/// The speed a flow mostly runs at along her lattice (m/s), and its step from column to column.
-pub(crate) fn way([u, v]: [f32; 2]) -> (f32, (isize, isize)) {
-    if u.abs() > v.abs() {
-        (u, (u.signum() as isize, 0))
-    } else {
-        (v, (0, v.signum() as isize))
-    }
-}
-
-/// How hard a column tumbles as a flood's front: dry floor before it, a bank of water behind.
-pub(crate) fn front(deck: &Deck, pool: &Pool, i: usize, j: usize) -> Option<f32> {
-    let [u, v] = pool.flow(deck, i, j);
-    if u.abs().max(v.abs()) < FRONT_RUNS[0] {
-        return None;
-    }
-    let (along, step) = way([u, v]);
-    let there = |k: isize| {
-        let (i, j) = (
-            i.checked_add_signed(k * step.0)?,
-            j.checked_add_signed(k * step.1)?,
-        );
-        let c = (i < deck.along && j < deck.wide).then(|| deck.at(i, j))?;
-        pool.bed[c].is_finite().then_some(c)
-    };
-    // A dry room beyond a wall is no floor before it.
-    let level = pool.bed[deck.at(i, j)] + pool.h[deck.at(i, j)];
-    let runs_to = |from: usize, to: usize| {
-        let sills = if step.0 == 0 { &pool.south } else { &pool.east };
-        sills[from.min(to)] < level
-    };
-    let next = there(1).filter(|&c| runs_to(deck.at(i, j), c))?;
-    let after = there(2).filter(|&c| runs_to(next, c));
-    let bank = pool.h[there(-1)?];
-    // Two that meet would both end in a frame: a thin water not running with it is as good as dry.
-    let lies = |c: usize| {
-        let [u, v] = pool.flow(deck, c % deck.along, c / deck.along);
-        let on = u * step.0 as f32 + v * step.1 as f32;
-        if pool.h[c] < SEEN {
-            0.0
-        } else if on < FRONT_OWN * along.abs() {
-            pool.h[c] / bank.max(SEEN)
-        } else {
-            f32::INFINITY
-        }
-    };
-    let over = after.map_or(f32::INFINITY, lies).min(lies(next));
-    let hard = smoothstep(FRONT_RUNS[0], FRONT_RUNS[1], along.abs())
-        * smoothstep(FRONT_BANKS[0], FRONT_BANKS[1], bank)
-        * (1.0 - smoothstep(FRONT_OVER[0], FRONT_OVER[1], over));
-    (hard > 0.02).then_some(hard)
 }
 
 fn on_deck(deck: &Deck, pool: &Pool, up: Vec3, eye: Vec3) -> Vec<Burst> {

@@ -1,7 +1,7 @@
 //! A wall's sides that another wall holds or is flush with: drawn, the two fight for one plane.
 
 use crate::neighbourhood::Neighbourhood;
-use crate::ship_drawing;
+use crate::on_top;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 
@@ -82,8 +82,8 @@ pub fn shown(
         for side in SIDES {
             if hides(&layout.blockers[other], wall, side, first)
                 && plain(other)
-                && ship_drawing::top_of(layout, &layout.blockers[other])
-                    >= ship_drawing::top_of(layout, wall) - FLUSH as f32
+                && on_top::top_of(layout, &layout.blockers[other])
+                    >= on_top::top_of(layout, wall) - FLUSH as f32
             {
                 sides.hide(side);
             }

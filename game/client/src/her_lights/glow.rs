@@ -1,6 +1,6 @@
 //! Her lit ports and lamps seen from without at night, as one line of light (ADR 0042, 0099).
 
-use super::photometry;
+use crate::photometry;
 use drawing::dusk;
 use glam::{Mat4, Vec3};
 use shoal_render::Lighting;
@@ -112,7 +112,7 @@ mod tests {
         let length = dusk::length_of(&layout).expect("her length") as f32;
         assert!((line.fore.x - line.aft.x - length).abs() < 1e-3);
         // Her ship space has its own zero: afloat, she is lifted by her waterline's depth.
-        let lift = -crate::dressing::waterline(&layout);
+        let lift = -crate::waterline::waterline(&layout);
         assert!(line.aft.y + lift > ABOVE_DECK, "over her decks");
         let resting = Mat4::from_translation(Vec3::Y * lift);
         let afloat = line.placed(|_| resting).expect("afloat");

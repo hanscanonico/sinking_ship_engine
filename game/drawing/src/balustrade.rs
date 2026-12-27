@@ -3,7 +3,7 @@
 use crate::axes;
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::ShipPaint;
-use crate::public_fittings::{self, Style};
+use crate::room_style::{self, Style};
 use glam::Vec3;
 use sim::ship_layout::ShipLayout;
 use sim::ship_railing::ShipRailing;
@@ -43,7 +43,7 @@ const ROOM_SLACK: f64 = 0.2;
 pub fn is_one(layout: &ShipLayout, railing: &ShipRailing) -> bool {
     rooms_of(layout, railing).any(|room| {
         matches!(
-            public_fittings::style_named(&room.name),
+            room_style::style_named(&room.name),
             Style::Landing | Style::Entrance
         )
     })

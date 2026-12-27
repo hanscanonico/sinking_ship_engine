@@ -1,7 +1,8 @@
 //! Her lit panes (C3's LitPanes), a group to a cell, a material to a power (ADR 0042).
 
-use super::{photometry, Emission};
+use super::Emission;
 use crate::fitted::Gathered;
+use crate::photometry;
 use drawing::broken_glass::BrokenGlass;
 use drawing::lit_panes;
 use glam::{Mat4, Vec3};

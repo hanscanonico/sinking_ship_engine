@@ -3,12 +3,11 @@
 use crate::body;
 use crate::fitted::BayPiece;
 use crate::kit::ModelKit;
-use drawing::far_cull;
 use drawing::grand_stair::{self, Grand};
 use drawing::mesh_builder::IndoorsFn;
 use drawing::rails::Rails;
 use drawing::torn_end::Cut;
-use drawing::{railing_remains, ship_drawing, MeshBuilder};
+use drawing::{far_cull, railing_remains, ship_drawing, sorting, MeshBuilder};
 use glam::{Mat4, Vec3};
 use shoal_render::{DrawItem, MaterialHandle, Renderer, Vertex};
 use sim::match_state::MatchState;
@@ -123,7 +122,7 @@ impl Railings {
             height,
             filed: railing_remains::filed(layout),
             rails: Rails::of(layout),
-            indoors: ship_drawing::indoors(layout),
+            indoors: sorting::indoors(layout),
             bins,
             bin_of,
             kit,

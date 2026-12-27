@@ -1,8 +1,7 @@
 //! The sky is a physically based atmosphere (ADR 0035): sun, sky and SH from the same air.
 
+use crate::air::{Atmosphere, HAZE_EARTH};
 use glam::Vec3;
-
-use crate::atmosphere::Atmosphere;
 
 /// Outside the atmosphere, lux (HDRP's, and Unity's `SUN_LUX`); ~100 000 reach the sea (ADR 0002).
 pub const SUN_LUX: f32 = 120_000.0;
@@ -113,7 +112,7 @@ impl Lighting {
     pub fn from_sun_elevation(elevation_deg: f32, azimuth_deg: f32) -> Self {
         let (e, a) = (elevation_deg.to_radians(), azimuth_deg.to_radians());
         let dir = Vec3::new(e.cos() * a.cos(), e.sin(), e.cos() * a.sin());
-        let haze = crate::atmosphere::HAZE_EARTH;
+        let haze = HAZE_EARTH;
         let sun_angular_radius = 0.0047 * 1.6;
         Self {
             sun_dir: dir,
@@ -187,11 +186,6 @@ pub fn sh_basis(n: Vec3) -> [f32; 9] {
         1.092548 * n.x * n.z,
         0.546274 * (n.x * n.x - n.y * n.y),
     ]
-}
-
-pub fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
-    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
 
 #[cfg(test)]

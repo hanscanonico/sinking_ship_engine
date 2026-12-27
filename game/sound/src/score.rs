@@ -4,7 +4,6 @@ use shoal_audio::{Bus, Controller, VoiceId, VoiceParams};
 
 use crate::kit::{Clips, LayerSpec, SoundKit};
 use crate::mix::db_to_gain;
-use crate::music::MUSIC_PRIORITY;
 use crate::CueKind;
 
 /// Seconds in a bar of the piece: 100 beats a minute, four to the bar.
@@ -372,3 +371,6 @@ impl Score {
         self.playing = false;
     }
 }
+
+/// Music never yields its voice to a cue.
+pub const MUSIC_PRIORITY: u8 = 255;

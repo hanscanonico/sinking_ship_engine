@@ -1,17 +1,19 @@
 //! The game in its window (`shoal_app::Game`): the flow's screens over her and the match.
 
 mod asked;
+mod driven;
 mod eye;
+mod filming;
 mod frame;
+mod reporting;
 
 use crate::clock::Clock;
 use crate::dev::Dev;
 use crate::dressing::{outside_camera, Her};
 use crate::her_frame::{Asked, HerFrame, Moment};
-use crate::match_loop::Between;
-use crate::match_start;
 use crate::match_view::MatchView;
-use crate::{aloft, applied, audio, bursting, flow, opening, overlay, wet_eye};
+use crate::seen::Between;
+use crate::{aloft, applied, audio, bursting, flow, match_start, opening, overlay, wet_eye};
 use shoal_app::{Ctx, Game};
 use shoal_jobs::JobPool;
 use shoal_render::{Camera, DrawItem, Lighting, OceanSettings, PostFx, Renderer};

@@ -1,7 +1,6 @@
 //! The intro's shots as data (`assets/film/intro.json`): moments of her sinking, an eye, a cast.
 
 use super::billow::Billow;
-use super::blaze::Blaze;
 use super::boat::{self, Boat};
 use super::boil::Boil;
 use super::cast::{Extra, Person};
@@ -17,6 +16,7 @@ use super::shear::Shear;
 use super::sparks::Sparks;
 use super::torrent::Torrent;
 use super::wake::Ring;
+use crate::blaze::Blaze;
 use glam::{Mat4, Vec2, Vec3};
 use serde::Deserialize;
 use shoal_render::Camera;

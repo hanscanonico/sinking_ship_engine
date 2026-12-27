@@ -7,7 +7,6 @@ use crate::match_choices::MatchChoices;
 use crate::match_config::MatchConfig;
 use crate::match_rules::MatchRules;
 use crate::match_runner::MatchRunner;
-use crate::replayed::Unplayable;
 use crate::snapshot_digest::Checkpoint;
 use std::sync::Arc;
 
@@ -229,4 +228,13 @@ impl ReplayFile {
 
         Some(file)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unplayable {
+    Unreadable,
+    /// Its log starts after tick 0.
+    Midway,
+    /// Its choices no longer make a match, or not the one its log was played under.
+    Changed,
 }

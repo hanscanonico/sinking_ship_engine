@@ -1,6 +1,7 @@
 //! A shot's match: her sinking's clock put at its moment, its cast on their marks, no bot thinking.
 
 use super::reel::{Act, Part, Shot};
+use crate::match_order;
 use sim::input_frame::InputFrame;
 use sim::input_source::{IdleSource, InputSource};
 use sim::match_config::MatchConfig;
@@ -55,6 +56,13 @@ impl Staged {
             settles: Ticks::from_seconds(shot.settle),
             bare: shot.pace.most() > BARE_OVER,
             cast: shot.cast.clone(),
+        }
+    }
+
+    pub fn ordered(self) -> match_order::Staged {
+        match_order::Staged {
+            made: Box::new(move |config| self.runner(config)),
+            step,
         }
     }
 

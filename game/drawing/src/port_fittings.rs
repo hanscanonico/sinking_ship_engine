@@ -1,15 +1,15 @@
 //! Fittings on a surface, no hole cut; a house's face with no light gets windows (ADR 0038).
 
-use crate::axes;
-use crate::casements::{Hung, Reach};
-use crate::fittings::{cross, stand, stand_scaled, Coats, Fittings, Pane};
-use crate::house_dressing::RAISED_MOST;
-use crate::house_trim;
+use crate::broken_glass::broken;
+use crate::casement_places::Reach;
+use crate::casements::Hung;
+use crate::door_fittings::REACH;
+use crate::fittings::{Coats, Fittings, Pane};
 use crate::hull_shape::HullShape;
-use crate::livery;
 use crate::paint::Finish;
-use crate::ship_looks;
-use crate::traced_lights;
+use crate::port_parts::{HIGH, PROUD, WIDE, WINDOW_BROKEN};
+use crate::stands::{cross, stand, stand_scaled};
+use crate::{axes, black_line, house_windows, ship_looks, traced_lights};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -18,7 +18,7 @@ use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
-pub use crate::house_trim::ports;
+pub use crate::house_windows::ports;
 
 pub const OUTER: &str = "porthole_outer";
 pub const INNER: &str = "porthole_inner";
@@ -26,9 +26,6 @@ pub const WINDOW: &str = "window_frame";
 /// A liner's houses' own, in teak: from outside, and from the room behind it.
 pub const CASEMENT: &str = "house_window";
 const SASH: &str = "house_sash";
-/// A public room's from outside, arched, or square over a transom (tools/models/boatdeck.py).
-pub const ARCH: &str = "house_arch";
-pub const TALL: &str = "house_tall";
 /// The foot of its glass over the deck before it, over the storm rail; all of it from there.
 pub const HALL_UP: f64 = 1.125;
 pub const HALL_REACH: Reach = Reach {
@@ -45,23 +42,15 @@ const OFF_DECK: f64 = 0.06;
 /// Set over the whole pane at its place (tools/models/ports.py).
 pub(crate) const OUTER_BROKEN: &str = "porthole_outer_broken";
 pub(crate) const INNER_BROKEN: &str = "porthole_inner_broken";
-pub(crate) const WINDOW_BROKEN: &str = "window_broken";
 
 /// The porthole models' glass; WIDE and HIGH the window the frame was made for.
 pub(crate) const GLASS: f32 = 0.32;
-pub const WIDE: f32 = 0.55;
-pub const HIGH: f32 = 0.60;
 /// How far over the inner porthole's middle its deadlight is hooked up.
 pub const DEADLIGHT: f32 = 0.666;
 /// To the middle of the deadlight there, and from that to a frame's it does not cover.
 const HOOKED: f64 = DEADLIGHT as f64 - 0.18;
 const COVERS: f64 = 0.42;
 
-/// Off its surface, so the two are never one face.
-pub(crate) const PROUD: f32 = 0.003;
-
-/// How far from an opening's plane the wall it is in may stand.
-pub const REACH: f64 = 0.26;
 /// From her shell itself, where a traced light stands, to the lining inside it.
 const TRACED_REACH: f64 = 0.6;
 pub(crate) const WALL_THICK: f64 = 0.3;
@@ -75,11 +64,6 @@ pub const LIT_PROUD: f32 = 0.002;
 /// Unity's `LitPanes.Key`.
 pub fn lit_key(cell: i32) -> String {
     format!("lit panes of cell {cell:04}")
-}
-
-/// Unity's `BrokenGlass.Breaks`.
-pub fn breaks(opening: &ShipOpening) -> bool {
-    crate::broken_glass::breaks(opening)
 }
 
 /// What a window is drawn as from the open air, and from a room.
@@ -100,7 +84,7 @@ pub(crate) fn rim(fittings: &Fittings, at: Vec3) -> Coats {
     if window_parts(fittings)[0] == WINDOW {
         return Coats::default();
     }
-    let paint = if at.y < livery::black_at(layout, at.x) {
+    let paint = if at.y < black_line::black_at(layout, at.x) {
         Finish::Iron
     } else {
         Finish::White
@@ -124,13 +108,13 @@ pub fn dress(fittings: &mut Fittings) {
         Some(_) => traced_lights::others(layout),
         None => Vec::new(),
     };
-    let hers = house_trim::PortLights::new(layout);
+    let hers = house_windows::PortLights::new(layout);
     let hers = hers.across(2).iter().copied();
     let lights: Vec<Vec3> = hers
         .chain(others.iter().map(|light| light.centre))
         .collect();
     for opening in &structure.openings {
-        let Some((porthole, axis)) = house_trim::lit_through(opening) else {
+        let Some((porthole, axis)) = house_windows::lit_through(opening) else {
             continue;
         };
         let along_x = axis == 2;
@@ -165,13 +149,13 @@ pub fn dress(fittings: &mut Fittings) {
     hung.draw(fittings);
 }
 
-/// `house_trim::windows`, ADR 0038.
+/// `house_windows::windows`, ADR 0038.
 fn house_windows(fittings: &mut Fittings, hung: &mut Hung, cells: &CellMap) {
     let Some(indoors) = fittings.indoors() else {
         return;
     };
     let layout = fittings.layout();
-    for (opening, index, along_x) in house_trim::house_windows(layout, &*indoors) {
+    for (opening, index, along_x) in house_windows::house_windows(layout, &*indoors) {
         on_a_wall(
             fittings,
             hung,
@@ -260,7 +244,7 @@ fn on_her_side(
     });
     let mut inward = -outward;
     let mut within = on_shell;
-    let inset = crate::ship_drawing::SHELL_INSET;
+    let inset = crate::her_measures::SHELL_INSET;
     if lined < breadth - inset as f64 {
         inward = axes::point_of(0.0, 0.0, -side as f64);
         up = GVec3::Y;
@@ -464,19 +448,6 @@ fn face(opening: &ShipOpening, wall: &ShipBlocker, along_x: bool, which: usize, 
     }
 }
 
-/// Set down apart under its opening's name, for BrokenGlass.
-pub(crate) fn broken(
-    fittings: &mut Fittings,
-    opening: &ShipOpening,
-    part: &'static str,
-    place: Mat4,
-    inside: bool,
-) {
-    if breaks(opening) && fittings.kit().has(part) {
-        fittings.apart(&opening.name).add(part, place, inside);
-    }
-}
-
 /// The pane again, a hair proud, set apart under its cell's `lit_key` for LitPanes to light.
 fn lit(
     fittings: &mut Fittings,
@@ -525,7 +496,7 @@ fn hall_window(
     let teak = window_parts(fittings)[0] == CASEMENT && fittings.kit().has(part);
     let deck = deck_before(fittings.layout(), wall, on + looks * WALL_THICK);
     let foot = Vec3::new(on.x, deck + HALL_UP, on.z);
-    let fits = foot.y + HALL_REACH.over + f64::from(house_trim::CAPPING_DEEP) < wall.top;
+    let fits = foot.y + HALL_REACH.over + f64::from(house_windows::CAPPING_DEEP) < wall.top;
     let covered = behind(fittings, foot + looks * 0.06, HALL_REACH.half);
     (teak && fits && !covered).then(|| (part, axes::point(foot) + axes::point(looks) * PROUD))
 }
@@ -619,3 +590,6 @@ fn slope(ahead: f64, behind: f64, here: f64) -> f64 {
     let behind = if behind.is_nan() { here } else { behind };
     (ahead - behind) / (2.0 * STEP)
 }
+
+/// How high a raised roof round her wall may lie and still be the deck before its face.
+pub(crate) const RAISED_MOST: f64 = 1.5;

@@ -1,7 +1,9 @@
 //! Her ventilators (tools/models/vents.py), scaled to the cylinder a body is held off.
 
-use crate::fittings::{stand_scaled, Fittings, Kit};
-use crate::sail_rig::is_vent;
+use crate::fittings::Fittings;
+use crate::masts::is_vent;
+use crate::part_kit::Kit;
+use crate::stands::stand_scaled;
 use glam::Vec3;
 
 pub const COWL: &str = "cowl_vent";

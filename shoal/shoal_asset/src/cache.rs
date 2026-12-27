@@ -26,15 +26,16 @@
 //!       u32 n, u8 has_normals, u32 vertices[n], f32x3 positions[n], f32x3 normals[n]?))
 //! ```
 
+use crate::baked::{
+    BakedModel, BakedPart, BakedTexture, Blob, TexRole, TextureRef, EXT_ANIMATIONS, EXT_MORPHS,
+    EXT_SKIN,
+};
 use std::ops::Range;
 
 use bytemuck::Pod;
 use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_mesh::{MaterialFactors, SkinnedVertex, Vertex, VertexAttr};
 
-use crate::bake::{
-    BakedModel, BakedPart, BakedTexture, TexRole, TextureRef, EXT_ANIMATIONS, EXT_MORPHS, EXT_SKIN,
-};
 use crate::bc::TexFormat;
 use crate::figure::{Channel, Clip, FigurePart, MorphTarget, Skeleton, Track, Trs};
 use crate::hash::combine;
@@ -69,39 +70,6 @@ fn layouts_hash(layouts: &[(usize, &[VertexAttr])]) -> u64 {
         }
     }
     h
-}
-
-/// 16-byte aligned so arrays inside can be cast in place.
-pub struct Blob(BlobInner);
-
-enum BlobInner {
-    Bytes(Vec<u8>),
-    /// The allocator gave unaligned bytes (never seen in practice): one copy into words.
-    Words(Vec<u128>, usize),
-}
-
-impl Blob {
-    pub fn new(bytes: Vec<u8>) -> Self {
-        if (bytes.as_ptr() as usize).is_multiple_of(16) {
-            return Blob(BlobInner::Bytes(bytes));
-        }
-        let mut words = vec![0u128; bytes.len().div_ceil(16)];
-        bytemuck::cast_slice_mut::<u128, u8>(&mut words)[..bytes.len()].copy_from_slice(&bytes);
-        Blob(BlobInner::Words(words, bytes.len()))
-    }
-
-    pub fn bytes(&self) -> &[u8] {
-        match &self.0 {
-            BlobInner::Bytes(b) => b,
-            BlobInner::Words(w, n) => &bytemuck::cast_slice(w)[..*n],
-        }
-    }
-}
-
-impl std::fmt::Debug for Blob {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Blob({} bytes)", self.bytes().len())
-    }
 }
 
 #[derive(Default)]

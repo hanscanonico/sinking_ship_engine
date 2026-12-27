@@ -137,7 +137,7 @@ impl Occlusion {
         let module = crate::shader(device, "occlusion", "occlusion");
         let made = |entry: &str, groups: &[&wgpu::BindGroupLayout]| {
             let layout = bind::pipeline_layout(device, "occlusion", groups);
-            crate::pipelines::compute_pipeline(device, entry, &layout, &module, entry)
+            crate::compute::compute_pipeline(device, entry, &layout, &module, entry)
         };
         let lists = [&lists_layout];
         let both = [&lists_layout, &depth_layout];

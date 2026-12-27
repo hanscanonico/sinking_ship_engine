@@ -5,10 +5,10 @@ use crate::common;
 use common::deck;
 use sim::eye_clearance::{
     footprint, settled, solids, EyeRoom, Solid, CRAWL_EYE, DUCK_CLEAR, DUCK_FULL, DUCK_REACH,
-    EYE_HEIGHT, NEAR, NEEDED, STAIR_DEPTH, STOOP,
+    EYE_HEIGHT, NEAR, NEEDED, STOOP,
 };
 use sim::ship_blocker::BlockerShape;
-use sim::ship_ramp::RampAxis;
+use sim::ship_ramp::{RampAxis, STAIR_DEPTH};
 use sim::sim_math::SimMath;
 use sim::{BrawlRules, ShipLayout, Surfaces, Vec3};
 use std::collections::BTreeMap;

@@ -15,7 +15,7 @@ pub mod water_look;
 #[cfg(test)]
 pub(crate) mod tests;
 
-use crate::match_loop::{Between, Seen};
+use crate::seen::{Between, Seen};
 use bodies::Bodies;
 use drawing::fx_cue::FxCue;
 use drawing::sprites::{FoamPatch, Sprite, SpriteLook};

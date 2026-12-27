@@ -3,17 +3,14 @@
 use crate::burst_planner::BurstPlanner;
 use crate::collapse_planner::CollapsePlanner;
 use crate::failure_planner::FailurePlanner;
-use crate::fx_cue::FxCue;
+use crate::fx_cue::{FxCue, MachineryCues};
 use crate::gash_planner::GashPlanner;
 use crate::sea_planner::{tick_of, SeaPlanner};
 use sim::ship_layout::ShipLayout;
-use sim::ship_pose::ShipPose;
 use sim::sim_event::{EventKind, SimEvent};
 use sim::sink_schedule::SinkSchedule;
-use sim::sinking::ship_fitting::ShipFitting;
 use sim::snapshot_field::Snapshot;
 use sim::ticks::Ticks;
-use sim::vec3::Vec3;
 use std::sync::Arc;
 
 /// Seconds: a tick's cue, and a little over.
@@ -33,21 +30,6 @@ pub const ON_DECK: f64 = 0.6;
 pub const RUNNEL_LEAST: f64 = 1.0;
 pub const RUNNEL_HOLD: f32 = crate::collapse_planner::SLIDE_TICKS as f32 / Ticks::RATE as f32;
 pub const RUNNEL_LIFT: f64 = 0.015;
-
-/// Unity's `MachineryPlanner` (C2).
-pub trait MachineryCues {
-    /// Her funnel's top, ship space.
-    fn funnel(&self) -> Option<Vec3>;
-    /// The funnel whose falling it coughs for already.
-    fn funnel_fitting(&self) -> Option<&ShipFitting>;
-    fn standing(&self, pose: &ShipPose, tick: i32) -> bool;
-    fn plan(&mut self, from_tick: i32, tick: i32, events: &[SimEvent], cues: &mut Vec<FxCue>);
-}
-
-/// The Godot game's PieceViews.whole: one that can break stands as its first piece till it parts.
-pub fn whole(pose: &ShipPose) -> bool {
-    pose.pieces.is_empty() || pose.is_whole()
-}
 
 pub struct SinkingFx {
     pub gash: GashPlanner,

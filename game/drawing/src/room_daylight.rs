@@ -1,21 +1,20 @@
 //! Day let into her rooms through doorways, panes and deck openings, and bounced (ADR 0045).
 
-use crate::axes;
 use crate::door_fittings::{self, Kind};
 pub use crate::fittings::Pane;
 use crate::grand_stair::{Dome, Grand, Storey, DEEP};
+use crate::her_measures::DECK_THICKNESS;
 use crate::hull_shape::HullShape;
 use crate::lamp_places::Overhead;
 use crate::lift_light::LiftLight;
 use crate::maths::first_of;
 use crate::nearest::{Nearest, Reached};
-use crate::paint::{Lining, ShipPaint};
+use crate::paint::Lining;
 use crate::plan_grid::PlanGrid;
-use crate::room_lining::{self, RoomLining};
-use crate::room_walls;
-use crate::ship_drawing::DECK_THICKNESS;
+use crate::room_lining::RoomLining;
+use crate::shown_room::{lining_albedo, ShownOpening, ShownRoom};
 use crate::stair_steps::{plan_between, UNDER_A_FLOOR};
-use crate::window_daylight;
+use crate::{axes, room_walls, window_daylight};
 use glam::Vec3;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -206,48 +205,6 @@ const STAIR_WAY: f32 = 20.0;
 const SEEN_REACH: f32 = 40.0;
 const SEEN_FADE: f32 = 0.25;
 
-/// Luminance, as the paint's picture and tint come to on average.
-pub fn albedo(paint: ShipPaint) -> f32 {
-    use ShipPaint as P;
-    match paint {
-        P::Ceiling | P::House | P::Rail => 0.7,
-        P::WhitePanels | P::Plaster | P::PanelledPlaster | P::Strapwork => 0.7,
-        P::CabinWall => 0.65,
-        P::WallTile => 0.75,
-        P::HallLino | P::GymLino => 0.55,
-        P::Timbered => 0.5,
-        P::FloorTile | P::Chequers => 0.45,
-        P::Pine => 0.45,
-        P::EngineWall => 0.4,
-        P::Deck | P::Tread => 0.35,
-        P::HoldWall | P::EngineFloor => 0.3,
-        P::HoldFloor | P::OakPanels | P::Oak | P::SaloonLino => 0.25,
-        P::CabinFloor | P::QuarryTile | P::HoldLining => 0.2,
-        P::SmokingLino | P::SecondLino | P::LoungeCarpet => 0.2,
-        P::PlainCarpet => 0.15,
-        P::WalnutPanels | P::InlaidPanels | P::Mahogany => 0.12,
-        P::Steel | P::Hull | P::FunnelTop | P::Carpet => 0.08,
-        P::ReceptionCarpet => 0.08,
-        _ => 0.3,
-    }
-}
-
-/// By area.
-pub(crate) fn lining_albedo(lining: &Lining, min: Vec3, max: Vec3) -> f32 {
-    let s = max - min;
-    let floor = s.x * s.z;
-    let walls = 2.0 * (s.x + s.z) * s.y;
-    let dado = match lining.dado {
-        Some(paint) => {
-            let low = (room_lining::DADO_HEIGHT as f32 / s.y.max(1e-3)).min(1.0);
-            low * albedo(paint) + (1.0 - low) * albedo(lining.wall)
-        }
-        None => albedo(lining.wall),
-    };
-    (floor * (albedo(lining.floor) + albedo(lining.overhead)) + walls * dado)
-        / (2.0 * floor + walls).max(1e-3)
-}
-
 const DECK_STEP: f64 = 0.4;
 
 /// The highest of each point's lowest deck, so a slot up into a casing stays in (ADR 0072).
@@ -373,27 +330,6 @@ impl Opening {
     fn narrowest(&self) -> f32 {
         self.along.length().min(self.up.length())
     }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct ShownRoom {
-    pub min: Vec3,
-    pub max: Vec3,
-    pub albedo: f32,
-    /// A lift's car or shaft: what it holds is in none of the rooms it passes.
-    pub apart: bool,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct ShownOpening {
-    pub room: usize,
-    pub corner: Vec3,
-    pub along: Vec3,
-    pub up: Vec3,
-    /// `None` the open air, else a shown room.
-    pub beyond: Option<usize>,
-    pub through: f32,
-    pub blend: f32,
 }
 
 pub struct RoomDaylight {
@@ -1476,20 +1412,6 @@ fn covered(layout: &ShipLayout, x: f64, y: f64, z: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_lining_is_as_light_as_its_paints_by_their_areas() {
-        let plain = Lining::new(
-            ShipPaint::CabinWall,
-            ShipPaint::CabinWall,
-            ShipPaint::CabinWall,
-            None,
-        );
-        let a = lining_albedo(&plain, Vec3::ZERO, Vec3::new(4.0, 2.5, 3.0));
-        assert!((a - albedo(ShipPaint::CabinWall)).abs() < 1e-5);
-        let dark = lining_albedo(&room_lining::HOLD, Vec3::ZERO, Vec3::new(4.0, 2.5, 3.0));
-        assert!(dark < a);
-    }
 
     #[test]
     fn a_box_measures_distance_from_outside_only() {

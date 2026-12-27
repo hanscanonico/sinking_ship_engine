@@ -420,8 +420,8 @@ fn sized(device: &wgpu::Device, (width, height): (u32, u32)) -> Sized {
         ),
         depth_view: view("mirror depth", crate::DEPTH_FORMAT),
         mask_view: view("mirror sea mask", crate::SEA_MASK_FORMAT),
-        normal_view: view("mirror normals", crate::screen::NORMAL_FORMAT),
-        velocity_view: view("mirror velocity", crate::taa::VELOCITY_FORMAT),
+        normal_view: view("mirror normals", crate::targets::NORMAL_FORMAT),
+        velocity_view: view("mirror velocity", crate::targets::VELOCITY_FORMAT),
     }
 }
 

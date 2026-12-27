@@ -1,12 +1,13 @@
 //! What each kind of room is furnished with, and the halls whose pieces stand at set places.
 
 use super::{MESS_DEPTH, SHORT_FRONT, STEP, TABLE_HEIGHT};
+use crate::furniture_boxes::{BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH};
 use crate::furniture_kind::FurnitureKind;
 use crate::hall_suites::PALM_REACH;
-use crate::room_furniture::{BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH, SHORT_BERTH};
+use crate::room_furniture::SHORT_BERTH;
 use crate::room_kind::RoomKind;
+use crate::room_kinds;
 use crate::room_kinds::Says;
-use crate::{cabin_fittings, room_kinds};
 use sim::rect2::Rect2;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
@@ -731,9 +732,9 @@ pub(super) fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
     }
     match kind {
         RoomKind::Cabin => {
-            let stateroom = cabin_fittings::is_stateroom(room);
+            let stateroom = room_kinds::is_stateroom(room);
             Some(Plan::Sleeping {
-                berths: cabin_fittings::berths_named(room).max(1) as usize,
+                berths: room_kinds::berths_named(room).max(1) as usize,
                 desk: !stateroom,
             })
         }

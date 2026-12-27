@@ -1,13 +1,12 @@
 //! What a pad's buttons do, the player's choices over the game's, and what the hints call them.
 
+use crate::rebinding::{answering, exchange, Asked};
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 use shell::keys::PAD_ACTIONS;
 use shell::{KeyWords, Language};
 use shoal_app::{PadButton, PadFamily};
-
-use crate::bindings::{answering, exchange, Asked};
 
 pub const BUTTONS: [PadButton; 16] = [
     PadButton::South,
@@ -109,7 +108,7 @@ impl PadBindings {
         let (x, y) = (asked.stick.0 + x, asked.stick.1 + y);
         let long = x.hypot(y).max(1.0);
         let mut buttons = asked.buttons;
-        for (action, bit) in crate::bindings::HANDS {
+        for (action, bit) in crate::rebinding::HANDS {
             if self.held(pad, action) {
                 buttons |= bit;
             }
@@ -231,7 +230,7 @@ mod tests {
             );
         }
         let mut seen = Vec::new();
-        for (action, _) in crate::bindings::HANDS {
+        for (action, _) in crate::rebinding::HANDS {
             for button in defaults_of(action) {
                 assert!(!seen.contains(button), "{button:?} twice");
                 seen.push(*button);

@@ -2,13 +2,11 @@
 
 use crate::axes;
 use crate::axes::BOW;
-use crate::bulwark;
-use crate::hull_shape::{self, along, length, shares, HullShape};
-use crate::livery::WhiteLine;
+use crate::her_measures::{self, BOOT_ABOVE, TRANSOM_U};
+use crate::hull_shape::{self, above, along, below, foot_v, length, shares, split, HullShape};
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::ShipPaint;
-use crate::ship_drawing;
-use crate::ship_looks;
+use crate::ship_looks::{self, WhiteLine};
 use crate::stair_steps::is_deck;
 use glam::{Vec2 as GVec2, Vec3};
 use sim::rect2::Rect2;
@@ -22,8 +20,6 @@ use sim::vec3::Vec3 as SimVec3;
 /// A sheer this much higher than the next section's is a step.
 pub const STEP: f64 = 0.05;
 
-pub const BOOT_ABOVE: f64 = 0.35;
-
 /// A deck's plating lies this far under its planks' top.
 pub(crate) const PLATE_DROP: f64 = 0.011;
 
@@ -31,9 +27,6 @@ pub(crate) const PLATE_STEP: f64 = 0.5;
 
 /// A deck over her `white_above`: her houses' white over it (Godot's OPEN_ROOM_HEIGHT).
 pub(crate) const SUPERSTRUCTURE: f64 = 2.5;
-
-/// Far along `u`, so a livery's lettering on her sides never falls on her flat stern (ADR 0038).
-pub const TRANSOM_U: f32 = 1000.0;
 
 /// A deck this near her sheer covers her there: no lid.
 pub(crate) const LID_SLACK: f64 = 0.35;
@@ -64,7 +57,7 @@ const RETURN_SLACK: f64 = 0.7;
 const RETURN_WALL: f64 = 0.35;
 
 /// Past the plate's thickness a deck is brought in by (ShipDrawing.ShellInset), under its edge.
-pub(crate) const SEAM: f64 = ship_drawing::SHELL_INSET as f64 + 0.02;
+pub(crate) const SEAM: f64 = her_measures::SHELL_INSET as f64 + 0.02;
 
 pub fn draw(mesh: &mut MeshBuilder, layout: &ShipLayout, shape: &HullShape) {
     into(mesh, layout, shape, 0, 1, 1, true);
@@ -176,7 +169,7 @@ pub fn into(
         transom(mesh, shape, &seams, &cuts, boot);
     }
     plating(mesh, layout, shape);
-    if bulwark::has_teak_rails(layout) {
+    if ship_looks::has_teak_rails(layout) {
         returns(mesh, layout, shape, cuts);
     }
 }
@@ -778,44 +771,6 @@ impl Skin {
     }
 }
 
-fn crossing(under: Vec2, over: Vec2, height: f64) -> Vec2 {
-    under + (over - under) * ((height - under.y) / (over.y - under.y))
-}
-
-fn below(line: &[Vec2], height: f64) -> Vec<Vec2> {
-    let mut kept = vec![line[0]];
-    for index in 1..line.len() {
-        if line[index].y > height + hull_shape::LEVEL {
-            let under = line[index - 1];
-            if line[index].y > under.y {
-                kept.push(crossing(under, line[index], height));
-            }
-            break;
-        }
-        kept.push(line[index]);
-    }
-    kept
-}
-
-fn above(line: &[Vec2], height: f64) -> Vec<Vec2> {
-    let mut kept = Vec::new();
-    for index in 1..line.len() {
-        if line[index].y <= height + hull_shape::LEVEL {
-            continue;
-        }
-        if kept.is_empty() {
-            let under = line[index - 1];
-            kept.push(if line[index].y > under.y {
-                crossing(under, line[index], height)
-            } else {
-                under
-            });
-        }
-        kept.push(line[index]);
-    }
-    kept
-}
-
 /// Each ring, in (z, y), keeps every corner of its own line, each paint's foot a row's.
 fn rings(aft: (&[Vec2], &Paints), fore: (&[Vec2], &Paints)) -> (Rows, Vec<Vec2>, Vec<Vec2>) {
     let parts = |(line, paints): (&[Vec2], &Paints)| -> Vec<Vec<Vec2>> {
@@ -887,47 +842,6 @@ fn parted(line: &[Vec2], reach: f64) -> (Vec<Vec2>, Vec<Vec2>) {
     let mut over = vec![at];
     over.extend_from_slice(&line[kept..]);
     (under, over)
-}
-
-fn split(line: &[Vec2], boot: f64) -> (Vec<Vec2>, Vec<Vec2>) {
-    let mut under = below(line, boot);
-    let mut over = above(line, boot);
-    if over.is_empty() {
-        over = vec![under[under.len() - 1]];
-    }
-    if line[0].y > boot {
-        under = vec![line[0]];
-        over = line.to_vec();
-    }
-    (under, over)
-}
-
-fn boot_girth(line: &[Vec2], boot: f64) -> f64 {
-    length(&split(line, boot).0)
-}
-
-/// Its girth down from her boot line, or how high it stands over that: one from station to station.
-fn foot_v(line: &[Vec2], boot: f64) -> f64 {
-    if line[0].y > boot {
-        line[0].y - boot
-    } else {
-        -boot_girth(line, boot)
-    }
-}
-
-/// The v her paint has at a height up her side, as `into` lays it; `way` 1 starboard, -1 port.
-pub fn paint_v(shape: &HullShape, x: f64, y: f64, way: i32, boot: f64) -> f64 {
-    let fore = shape.fore(x);
-    let (from, to) = (shape.stations[fore - 1], shape.stations[fore]);
-    let lines = &shape.lines[usize::from(way < 0)];
-    let ends = [&lines[fore - 1], &lines[fore]];
-    let [aft_v, fore_v] = ends.map(|line| foot_v(line, boot) + length(&below(line, y)));
-    let share = if to > from {
-        ((x - from) / (to - from)).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    aft_v + (fore_v - aft_v) * share
 }
 
 /// Her houses' white is laid out up from her waterline's datum, as a house's wall is.

@@ -10,9 +10,9 @@ use sim::match_args::RunMatch;
 use sim::match_choices::MatchChoices;
 use sim::match_rules::MatchRules;
 use sim::match_setup::Warm;
-use sim::replay_file::ReplayFile;
+use sim::replay_file::{ReplayFile, Unplayable};
 use sim::replay_listing::ReplayListing;
-use sim::replayed::{Replay, ReplayedMatch, Unplayable, Verdict};
+use sim::replayed::{Replay, ReplayedMatch, Verdict};
 use sim::snapshot_digest::Checkpoint;
 use sim::ticks::Ticks;
 

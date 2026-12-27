@@ -1,6 +1,8 @@
 //! Her deck gear's models scaled to their blockers' boxes, which they only dress.
 
-use crate::fittings::{stand_scaled, Fittings, Kit};
+use crate::fittings::Fittings;
+use crate::part_kit::Kit;
+use crate::stands::stand_scaled;
 use glam::{Mat4, Vec3 as GVec3};
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;

@@ -1,12 +1,14 @@
 //! A body drawn in runs on workers gives one builder's faces, in the same order, to the bit.
 
 use crate::common;
+use drawing::her_measures;
+use drawing::sorting::{self, BodyFrame};
 
 use drawing::body_run::{self, BodyRun};
 use drawing::bodywork::{self, Bodywork};
 use drawing::drawn_apart::DrawnApart;
 use drawing::mesh_builder::MeshBuilder;
-use drawing::ship_drawing::{self, BodyFrame, BodyScope, PAINTS};
+use drawing::ship_drawing::{self, BodyScope, PAINTS};
 use glam::Vec3;
 use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
@@ -177,7 +179,7 @@ fn her_runs_hold_everything_once_in_order() {
 #[test]
 fn a_run_leaves_its_builder_as_it_was_given() {
     let layout = common::ship("titanic");
-    let frame = ship_drawing::BodyFrame::of(&layout).expect("her frame");
+    let frame = sorting::BodyFrame::of(&layout).expect("her frame");
     for run in body_run::of(&layout, 40, 300) {
         let mut open = MeshBuilder::new(PAINTS);
         ship_drawing::body(
@@ -217,8 +219,8 @@ fn her_frames_seams_are_those_one_sorting_finds() {
     for name in ["titanic", "steamer"] {
         let layout = common::ship(name);
         let shared = BodyFrame::of(&layout).unwrap().seams;
-        let indoors = ship_drawing::indoors(&layout);
-        let one = ship_drawing::seams(
+        let indoors = sorting::indoors(&layout);
+        let one = sorting::seams(
             &layout,
             indoors.as_deref().map(|f| f as &dyn Fn(Vec3) -> bool),
         );
@@ -236,7 +238,7 @@ fn her_frames_seams_are_those_one_sorting_finds() {
             boxes.push((
                 drawing::axes::point_of(
                     platform.area.position.x,
-                    platform.height - ship_drawing::DECK_THICKNESS as f64,
+                    platform.height - her_measures::DECK_THICKNESS as f64,
                     platform.area.position.y,
                 ),
                 drawing::axes::point_of(

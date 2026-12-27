@@ -1,13 +1,13 @@
 //! One seat's figure posed: its clips, then all that holds a body off what is about it, in order.
 
-use super::bones::{blend, over_legs, Bones, Marks};
 use super::crowd::{Crowd, Shown};
 use super::holds::on_ring;
-use super::posture::{
+use super::stands::{Stand, HEAD};
+use crate::bones::{blend, over_legs, Bones, Marks};
+use crate::grasp::{self, Reach};
+use crate::posture::{
     drawn_in, held_or_eased, out_of_body, parted, Posture, MOST_GIVEN, WRIST_OFF,
 };
-use super::stands::{Stand, HEAD};
-use crate::grasp::{self, Reach};
 use drawing::axes::{point, to_sim};
 use drawing::figure_detail::Detail;
 use drawing::figure_move::FigureMove;

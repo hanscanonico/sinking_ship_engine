@@ -1,22 +1,18 @@
 //! The Titanic's outside held to her builders' plates and her photographs (ADR 0385).
 
 use crate::common;
+use drawing::part_kit::EveryPart;
+use drawing::sorting;
 
-use drawing::axes;
-use drawing::fittings::{EveryPart, Fittings, Placement};
-use drawing::hull_gear;
+use drawing::fittings::{Fittings, Placement};
 use drawing::hull_shape::HullShape;
-use drawing::open_beams;
 use drawing::rail_paths::RailPaths;
-use drawing::rig_fittings as rig;
-use drawing::screens;
-use drawing::ship_drawing;
-use drawing::ship_looks;
-use drawing::spars;
 use drawing::stern_frame::{SternFrame, MIDDLE_PROPELLER, WING_PROPELLER};
 use drawing::stern_gear::{SternGear, PROPELLER};
-use drawing::titanic_fittings;
-use drawing::traced_lights;
+use drawing::{
+    axes, hull_gear, open_beams, rig_fittings as rig, screens, ship_looks, spars, titanic_fittings,
+    traced_lights,
+};
 use sim::brawl_rules::BrawlRules;
 use sim::ship_layout::ShipLayout;
 use sim::vec2::Vec2;
@@ -30,7 +26,7 @@ fn her() -> Arc<ShipLayout> {
 }
 
 fn hull_dressed(layout: &Arc<ShipLayout>) -> Vec<Placement> {
-    let mut fittings = Fittings::new(&EveryPart, layout, ship_drawing::indoors(layout));
+    let mut fittings = Fittings::new(&EveryPart, layout, sorting::indoors(layout));
     hull_gear::dress(&mut fittings);
     fittings.placements
 }
@@ -258,7 +254,7 @@ fn her_poops_rail_is_one_curve_with_its_posts_evenly_along_it() {
 #[test]
 fn beams_run_over_her_open_promenades_only() {
     let layout = her();
-    let indoors = ship_drawing::indoors(&layout).expect("her cells");
+    let indoors = sorting::indoors(&layout).expect("her cells");
     let beams = open_beams::of(&layout, &*indoors, None);
     assert!(beams.len() > 150, "{}", beams.len());
     for beam in &beams {

@@ -1,10 +1,9 @@
 //! Surfaces' working of what holds a body back in the deck plane; it keeps nothing.
 
-use crate::eye_clearance::STAIR_DEPTH;
 use crate::plane_shapes::PlaneShapes;
 use crate::rect2::Rect2;
 use crate::ship_blocker::BlockerShape;
-use crate::ship_ramp::{RampAxis, ShipRamp};
+use crate::ship_ramp::{RampAxis, ShipRamp, STAIR_DEPTH};
 use crate::sim_math::SimMath;
 use crate::surfaces;
 use crate::surfaces::{Contact, Foot, ObstacleBody, Surfaces};

@@ -2,10 +2,10 @@
 
 use crate::flood_plan::{self, Deck, Link, GRID};
 use crate::flood_pool::{Pool, DX, FASTEST, FILM, G, ROUGHNESS, SEEN};
+use crate::grand_stair::Grand;
 use crate::hull_shape::HullShape;
 use crate::inner_water;
 use crate::maths::smoothstep;
-use crate::stair_steps::StairSteps;
 use crate::water_flow::Landing;
 use sim::currents::{Currents, Joining};
 use sim::ship_layout::ShipLayout;
@@ -190,7 +190,7 @@ impl FloodField {
         currents: Currents,
     ) -> FloodField {
         let mut decks = Vec::new();
-        let stepped = StairSteps::drawn(layout);
+        let stepped = Grand::stairs_drawn(layout);
         for cell in 0..structure.cells.len() {
             decks.extend(flood_plan::decks(layout, &stepped, &structure, shell, cell));
         }

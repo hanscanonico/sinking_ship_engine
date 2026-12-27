@@ -1,6 +1,7 @@
 //! Her lamps as Shoal lights (C3's ShipLamps), inside her only, at her mains' share (ADR 0042).
 
-use super::{ids, photometry};
+use super::ids;
+use crate::photometry;
 use drawing::axes;
 use drawing::ship_lamps::{self, Lamp, ShipLamps};
 use glam::{Mat4, Quat, Vec3};

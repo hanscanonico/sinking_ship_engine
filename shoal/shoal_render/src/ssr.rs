@@ -1,6 +1,6 @@
 //! Screen-space reflections at half size (ADR 0036), over the probe, sky or window view.
 
-use crate::screen::{run, target, Common, Kit};
+use crate::screen_pass::{run, target, Common, Kit};
 use crate::timing::GpuTimer;
 
 pub const SSR_STRENGTH: f32 = 1.0;

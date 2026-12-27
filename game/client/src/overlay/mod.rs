@@ -5,14 +5,13 @@ mod screens;
 #[cfg(test)]
 mod tests;
 
+use crate::seen::Shown;
 pub use heard::Heard;
 
 use crate::flow::{Flow, Press, State};
-use crate::hud;
-use crate::match_loop::Shown;
 use crate::menus::{self, Screen};
-use crate::results;
 use crate::ui_look::{self, UiLook};
+use crate::{hud, results};
 use heard::Listening;
 use screens::{Presses, Screens, Scrolls};
 use shell::match_hud::Veil;

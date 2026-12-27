@@ -1,26 +1,28 @@
 //! A liner's dining saloons, public rooms and landings dressed (tools/models/public.py).
 
-use crate::cabin_fittings::PICTURE;
 use crate::door_leaf::Leaf;
-use crate::fittings::{Fittings, Kit};
+use crate::fittings::Fittings;
 use crate::grand_stair::Grand;
 use crate::hall_suites::{self, HallLamp};
+use crate::her_walls::{self, WALL_MAX};
 use crate::lamp_fittings::Hung;
-use crate::paint::{Finish, Lay, ShipPaint};
+use crate::lamp_places::Lamps;
+use crate::paint::{Finish, Lay};
+use crate::panes::Pane;
+use crate::part_kit::Kit;
+use crate::pictures::PICTURE;
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
-use crate::room_lining;
-use crate::room_walls::{self, Wall, HEADROOM, SLIVER, WALL_MAX};
+use crate::room_lining::{panelling_of, wood_of};
+use crate::room_style::{style_named, style_of, Style, CHANDELIER};
+use crate::room_walls::{Wall, HEADROOM, SLIVER};
 use crate::set_out;
 use crate::survey::Survey;
-use crate::wall_dresser::{
-    equal_bays, Pane, WallDresser, WallPart, BESIDE, BODY_REACH, GLASS_CLEAR,
-};
+use crate::wall_dresser::{equal_bays, WallDresser, WallPart, BESIDE, BODY_REACH, GLASS_CLEAR};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
-use sim::sinking::flood_cell::CellKind;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::ops::Range;
@@ -39,7 +41,6 @@ pub(crate) const SIDEBOARD: &str = "sideboard";
 pub const HATCH: &str = "serving_hatch";
 pub const NOTICES: &str = "notice_board";
 pub(crate) const BASKET: &str = "hanging_basket";
-pub const CHANDELIER: &str = "chandelier";
 /// Made here (tools/models/furnishings.py): hung only where the kit holds it.
 pub const TRELLIS: &str = "trellis";
 pub(crate) const CASTING: &[&str] = &[BOOKCASE, SIDEBOARD];
@@ -47,38 +48,6 @@ pub(crate) const CASTING: &[&str] = &[BOOKCASE, SIDEBOARD];
 const PARTS: [&str; 14] = [
     BASE, SHAFT, CAPITAL, SCONCE, MIRROR, BOOKCASE, CLOCK, SIDEBOARD, HATCH, BUCKETS, NOTICES,
     BASKET, CHANDELIER, PICTURE,
-];
-
-/// LinerPublic.Style.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Style {
-    Saloon,
-    Landing,
-    Entrance,
-    Smoking,
-    Lounge,
-    Reading,
-    Cafe,
-    Restaurant,
-    Reception,
-    Third,
-}
-
-/// The first a room's name holds, any case, says its Style (LinerPublic.STYLES).
-const STYLES: [(&str, Style); 13] = [
-    ("third-class entrance", Style::Third),
-    ("third-class smoking", Style::Third),
-    ("staircase", Style::Landing),
-    ("entrance", Style::Entrance),
-    ("smoking", Style::Smoking),
-    ("lounge", Style::Lounge),
-    ("reading", Style::Reading),
-    ("library", Style::Reading),
-    ("café", Style::Cafe),
-    ("restaurant", Style::Restaurant),
-    ("reception", Style::Reception),
-    ("general room", Style::Third),
-    ("open space", Style::Third),
 ];
 
 /// As made in tools/models/public.py: reach along the wall either side of the pivot, heights.
@@ -103,8 +72,6 @@ pub const NOTICES_HALF: f64 = 0.33;
 pub(crate) const NOTICES_HEIGHT: f64 = 1.45;
 pub const BASKET_DROP: f64 = 0.67;
 pub const BASKET_REACH: f64 = 0.3;
-pub const CHANDELIER_DROP: f64 = 0.44;
-pub const CHANDELIER_REACH: f64 = 0.55;
 
 /// Over the cabins' picture.
 pub(crate) const PICTURE_SCALE: f32 = 3.2;
@@ -194,9 +161,6 @@ pub(crate) const BAY: f64 = 1.3;
 /// The lounge's bookcase, either side of its middle.
 const LOUNGE_BOOKS: f64 = 1.3;
 
-/// By room index (C3's `LampPlaces.All`).
-pub type Lamps<'l> = &'l dyn Fn(usize) -> Vec<Hung>;
-
 /// Of no cells, indexed once first asked (Unity's `LampIndex`, `LampPlaces.Overhead`).
 pub fn hung(layout: &ShipLayout) -> impl Fn(usize) -> Vec<Hung> + '_ {
     let overhead = std::sync::OnceLock::new();
@@ -250,32 +214,6 @@ pub fn dress(fittings: &mut Fittings) {
             },
         );
     }
-}
-
-/// What a pilaster in the room is made of: its panels' wood, none where they are white.
-pub(crate) fn wood_of(room: &ShipRoom) -> Option<Finish> {
-    match panelling_of(room)? {
-        ShipPaint::OakPanels => Some(Finish::Oak),
-        ShipPaint::WalnutPanels | ShipPaint::InlaidPanels => Some(Finish::Wood),
-        _ => None,
-    }
-}
-
-fn panelling_of(room: &ShipRoom) -> Option<ShipPaint> {
-    let kind = room_kinds::named(&room.name)?;
-    Some(room_lining::for_room(kind, &room.name, CellKind::Accommodation).wall)
-}
-
-pub fn style_of(room: &ShipRoom) -> Style {
-    style_named(&room.name)
-}
-
-pub(crate) fn style_named(name: &str) -> Style {
-    let named = name.to_lowercase();
-    STYLES
-        .iter()
-        .find(|(word, _)| named.contains(word))
-        .map_or(Style::Saloon, |&(_, style)| style)
 }
 
 /// No lamps given, no chandelier hung.
@@ -883,7 +821,7 @@ impl Publics<'_> {
                 let under = Rect2::new(at, Vec2::ZERO).grow(BASKET_REACH + BODY_REACH);
                 for index in self.walls.near(under) {
                     let piece = &layout.blockers[index];
-                    if !room_walls::is_wall(piece)
+                    if !her_walls::is_wall(piece)
                         && piece.top < the_room.floor_height + 1.5
                         && piece.top > the_room.floor_height + SLIVER
                     {

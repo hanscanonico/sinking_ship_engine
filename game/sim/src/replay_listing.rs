@@ -1,7 +1,7 @@
 //! The menu only lays these words out, and dates them itself.
 
 use crate::match_rules::MatchRules;
-use crate::replay_file::ReplayFile;
+use crate::replay_file::{ReplayFile, Unplayable};
 use std::sync::Arc;
 
 pub struct ReplayListing;
@@ -52,5 +52,16 @@ impl ReplayListing {
         }
 
         String::new()
+    }
+}
+
+impl Unplayable {
+    /// As the Replays list words it.
+    pub fn reason(self) -> &'static str {
+        match self {
+            Unplayable::Unreadable => ReplayListing::UNREADABLE,
+            Unplayable::Midway => ReplayListing::MIDWAY,
+            Unplayable::Changed => ReplayListing::CHANGED,
+        }
     }
 }

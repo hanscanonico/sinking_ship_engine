@@ -284,7 +284,7 @@ impl Ripples {
             .collect();
         let pipeline = |module: &wgpu::ShaderModule, entry: &str, layout| {
             let layout = bind::pipeline_layout(device, entry, &[layout]);
-            crate::pipelines::compute_pipeline(device, entry, &layout, module, entry)
+            crate::compute::compute_pipeline(device, entry, &layout, module, entry)
         };
         let stepper = crate::shader(device, "ripples", "ripples");
         let halver = crate::shader(device, "ripples mips", "ripples_mips");

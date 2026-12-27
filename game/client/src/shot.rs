@@ -2,10 +2,11 @@
 
 use crate::args::Args;
 use crate::her_frame::{self, Moment};
-use crate::match_loop::{Between, Shown};
-use crate::match_start::{Hookup, MatchStart, Order};
+use crate::match_order::Order;
+use crate::match_start::{Hookup, MatchStart};
 use crate::match_view::MatchView;
 use crate::play::Play;
+use crate::seen::Between;
 use crate::{applied, config_argued, crash, sinking, spray, view};
 use drawing::dusk::TimeOfDay;
 use glam::Vec3;
@@ -191,7 +192,7 @@ fn step_to(play: &mut Play, args: &Args, ticks: i32) {
         game.now.tick,
         game.now.pose.transform.origin
     );
-    play.view.game = Some(Shown::of(&game));
+    play.view.game = Some(game.shown());
 }
 
 fn place_eye(play: &mut Play, args: &Args) {

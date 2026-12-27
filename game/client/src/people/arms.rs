@@ -1,11 +1,13 @@
 //! Your own arms in first person; the pose's Unity left-handed axes mirrored across x (`MIRROR`).
 
-use crate::people::{self, globals_into, palette_into, Crowd};
-use drawing::arm_reach;
-use drawing::arms_job;
+use crate::bones::{globals_into, palette_into};
+use crate::draw_layers::layers;
+use crate::people::{self, Crowd};
 use drawing::first_person_arms::{self, ArmsFrame, ArmsView, FirstPersonArms};
+use drawing::{arm_reach, arms_job};
 use glam::{Mat3, Mat4, Quat, Vec3};
-use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
+use shoal_asset::figure::{Figure, Skeleton, Trs};
+use shoal_asset::gpu::GpuFigure;
 use shoal_render::{Camera, MaterialHandle, Renderer, SkinnedItem, Wet, LAYER_NOT_MIRRORED};
 use sim::brawl_rules::BrawlRules;
 use sim::snapshot_field::Snapshot;
@@ -447,7 +449,7 @@ impl Arms {
                 material,
                 transform,
                 palette_offset,
-                layers: people::layers(frame.inside) | LAYER_NOT_MIRRORED,
+                layers: layers(frame.inside) | LAYER_NOT_MIRRORED,
                 wet: if own.damp.reach > ARMS_WET {
                     Wet::all(own.damp.amount)
                 } else {

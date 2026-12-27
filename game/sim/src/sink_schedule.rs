@@ -8,39 +8,35 @@ use crate::match_config::MatchConfig;
 use crate::room_burst::RoomBurst;
 use crate::seed_streams::SeedStreams;
 use crate::ship_layout::ShipLayout;
-use crate::ship_lift::{LiftPose, ShipLift};
-use crate::ship_pose::ShipPose;
+use crate::ship_lift::ShipLift;
+use crate::ship_pose::{LiftPose, ShipPose};
 use crate::sim_event::SimEvent;
 use crate::sim_math::SimMath;
 use crate::sim_rng::SimRng;
-use crate::sink_event;
-use crate::sink_event::SinkEvent;
+use crate::sink_event::{self, SinkEvent};
 use crate::sink_keyframe::SinkKeyframe;
 use crate::sink_scenario::SinkScenario;
 use crate::sinking::cell_map::CellMap;
 use crate::sinking::hit_damage::HitDamage;
 use crate::sinking::iceberg_hit::IcebergHit;
-use crate::sinking::must_sink;
-use crate::sinking::must_sink::MustSink;
+use crate::sinking::must_sink::{self, MustSink};
 use crate::sinking::paced_clock::PacedClock;
 use crate::sinking::piece_structure::PieceStructure;
 use crate::sinking::sea_physics::SeaPhysics;
-use crate::sinking::ship_opening::OpeningStart;
-use crate::sinking::ship_opening::ShipOpening;
+use crate::sinking::ship_opening::{OpeningStart, ShipOpening};
 use crate::sinking::ship_structure::ShipStructure;
 use crate::sinking::sink_failures::SinkFailures;
 use crate::sinking::sink_openings::SinkOpenings;
-use crate::sinking::sink_timeline::SinkTimeline;
-use crate::sinking::sink_timeline::TimelineEnd;
-use crate::sinking::sink_timeline::{Event as TimelineEvent, EventKind as TimelineEventKind};
+use crate::sinking::sink_timeline::{
+    Event as TimelineEvent, EventKind as TimelineEventKind, SinkTimeline, TimelineEnd,
+};
 use crate::sinking::water_fronts::WaterFronts;
 use crate::surfaces::Surfaces;
 use crate::ticks::Ticks;
 use crate::transform3d::Transform3D;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
-use std::sync::Arc;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Debug)]
 pub struct Scheduled {

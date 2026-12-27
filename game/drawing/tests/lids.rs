@@ -1,10 +1,11 @@
 //! Her lids: what keeps the drawn sea off her open decks and waist while they are clear of it.
 
 use crate::common;
+use drawing::her_measures;
+use drawing::part_kit::EveryPart;
 
 use drawing::axes;
 use drawing::bodywork::{self, Bodywork};
-use drawing::fittings::EveryPart;
 use drawing::hull_drawing::BULWARK;
 use drawing::kit_says::KitSays;
 use drawing::mesh_builder::MeshBuilder;
@@ -117,7 +118,7 @@ fn no_lid_is_drawn_within_a_bulwark_over_a_deck() {
             let height = sheet[0].y as f64;
             // A deck's top, or its underside DECK_THICKNESS under it.
             let a_deck = layout.platforms.iter().any(|platform| {
-                let under = platform.height - f64::from(ship_drawing::DECK_THICKNESS);
+                let under = platform.height - f64::from(her_measures::DECK_THICKNESS);
                 (platform.height - height).abs() < 0.05 || (under - height).abs() < 0.05
             });
             let a_blocker = layout.blockers.iter().any(|blocker| {

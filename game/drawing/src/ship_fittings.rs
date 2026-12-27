@@ -1,13 +1,16 @@
 //! Everything she is dressed with that never moves, but her lamps.
 
-use crate::fittings::{Fittings, Kit};
-use crate::kit_says::{Blockers, BodyPart, Takes};
+use crate::body_parts::{Blockers, BodyPart, Takes};
+use crate::fittings::Fittings;
+use crate::part_kit::Kit;
 use crate::{
     boat_fittings, cabin_fittings, deck_fittings, door_fittings, furniture_fittings, gear_fittings,
     grand_stair, hold_fittings, lift_fittings, lower_fittings, machinery, machinery_fittings,
-    public_fittings, rig_fittings, service_fittings, stair_fittings, titanic_fittings,
+    public_fittings, rig_fittings, rig_line, service_fittings, stair_fittings, titanic_fittings,
     vent_fittings,
 };
+use std::collections::HashSet;
+use std::sync::LazyLock;
 
 /// What the kit, the body and the shadows read of a family is gathered from here (ADR 0141).
 #[derive(Clone, Copy)]
@@ -142,7 +145,7 @@ pub const FAMILIES: [Family; 29] = [
         .leaving_out(|at| lower_fittings::drawn(at.layout, at.survey.kinds())),
     family("VehicleFittings", crate::vehicle_fittings::dress, false),
     family("HoldDressing", crate::hold_dressing::dress, true),
-    family("RigFittings", rig_fittings::dress_by_rules, false).with_wires(rig_fittings::WIRES),
+    family("RigFittings", rig_fittings::dress_by_rules, false).with_wires(rig_line::WIRES),
 ];
 
 /// Unity's families, in its order, that `FAMILIES` does not have yet.
@@ -152,6 +155,30 @@ pub const TO_COME: [&str; 0] = [];
 pub fn every() -> impl Iterator<Item = &'static Family> {
     const ALL: &[Family] = &FAMILIES;
     std::iter::once(&DOORS).chain(ALL)
+}
+
+/// Gathered once from the families' own lists (`Family::casting`).
+static CASTING: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
+    let families = every();
+    families
+        .flat_map(|family| family.casting.iter().copied())
+        .collect()
+});
+
+static WIRES: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
+    let families = every();
+    families
+        .flat_map(|family| family.wires.iter().copied())
+        .collect()
+});
+
+/// Its glass never casts, whatever this says.
+pub fn casts(part: &str) -> bool {
+    CASTING.contains(part)
+}
+
+pub fn is_wire(part: &str) -> bool {
+    WIRES.contains(part)
 }
 
 pub fn dress(fittings: &mut Fittings) {
@@ -209,7 +236,6 @@ pub fn in_turn(into: &mut [Fittings], families: &[Family]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fittings::{casts, is_wire};
     use std::collections::BTreeMap;
 
     #[test]

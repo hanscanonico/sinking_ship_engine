@@ -1,10 +1,12 @@
 //! Her paints as Unity's `.mat`s drew them, plated (ADR 0026) and in livery (ADR 0038, 0066).
 
-use drawing::livery::{ShipLivery, Srgb};
+use drawing::livery::ShipLivery;
+use drawing::ship_looks::Srgb;
 use drawing::ShipPaint;
 use glam::{Vec3, Vec4};
-use shoal_asset::bake::{self, BakeOptions, BakedTexture, ImageSource, TexRole};
-use shoal_asset::AssetError;
+use shoal_asset::bake::{self, BakeOptions, ImageSource};
+use shoal_asset::baked::{BakedTexture, TexRole};
+use shoal_asset::{gpu, AssetError};
 use shoal_render::{
     srgb_curve, MaterialDesc, MaterialHandle, Planking, Plating, Renderer, TextureHandle,
 };
@@ -292,7 +294,7 @@ pub fn upload(r: &mut Renderer, textures: &PaintTextures) -> Uploaded {
         handles: textures
             .textures
             .iter()
-            .map(|t| bake::upload_texture(t, r))
+            .map(|t| gpu::upload_texture(t, r))
             .collect(),
         of: textures.of.clone(),
     }
@@ -346,7 +348,7 @@ pub fn dressed(paint: ShipPaint, mut d: MaterialDesc, livery: Option<&ShipLivery
         plating.weather *= WEATHER_NEW + WEATHER_PER_AGE * scheme.age;
     }
     if matches!(paint, ShipPaint::Hull | ShipPaint::HullBottom) {
-        let glow = crate::her_lights::photometry::port_glow();
+        let glow = crate::photometry::port_glow();
         d.extension = Some(crate::livery::block(livery, linear3(RUST), glow));
     }
     d
@@ -748,7 +750,7 @@ mod tests {
         assert_eq!(hull.base_color, desc(ShipPaint::Hull).base_color);
         let steamer = ship("steamer");
         let hers = dressed(ShipPaint::Hull, desc(ShipPaint::Hull), Some(&steamer));
-        let name = drawing::livery::scheme("steamer").bow;
+        let name = drawing::ship_looks::scheme("steamer").bow;
         let l = hers.extension.expect("her shell's livery");
         assert_eq!(l[11][3], name.len() as f32, "her bow's name's count");
         assert!(l[0][1] > l[0][0] || l[0][3] > l[0][2] || l[1][1] > l[1][0]);

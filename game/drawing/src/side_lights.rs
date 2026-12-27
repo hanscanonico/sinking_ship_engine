@@ -1,8 +1,8 @@
 //! Her ports and outside windows as the sea at her side mirrors them (ADR 0168).
 
-use crate::hull_drawing::BOOT_ABOVE;
+use crate::her_measures::BOOT_ABOVE;
 use crate::livery::{ShipLivery, PORT_RADIUS};
-use crate::{axes, house_trim};
+use crate::{axes, house_windows};
 use glam::Vec3;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
@@ -33,7 +33,7 @@ pub fn of(layout: &ShipLayout) -> Vec<SideLight> {
     for opening in structure.openings.iter().filter(outside) {
         match opening.kind {
             OpeningKind::Porthole => {
-                let ports = house_trim::ports(layout, opening);
+                let ports = house_windows::ports(layout, opening);
                 lights.extend(ports.iter().map(|port| SideLight {
                     at: axes::point(port.centre),
                     area: port_area,
