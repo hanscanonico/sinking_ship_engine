@@ -1,5 +1,6 @@
 //! Camera exposure: fixed EV100, or metered on the GPU each frame (ADR 0002).
 
+use crate::bind;
 use bytemuck::{Pod, Zeroable};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -196,51 +197,20 @@ impl ExposureGpu {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let cs = wgpu::ShaderStages::COMPUTE;
-        let storage_rw = |binding| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: cs,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Storage { read_only: false },
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("exposure"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: cs,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                storage_rw(1),
-                storage_rw(2),
-                crate::uniform_entry(3, cs),
+        let layout = bind::layout(
+            device,
+            "exposure",
+            &[
+                bind::COMPUTE.texels(0, wgpu::TextureViewDimension::D2),
+                bind::COMPUTE.written(1),
+                bind::COMPUTE.written(2),
+                bind::COMPUTE.uniform(3),
             ],
-        });
+        );
         let module = crate::shader(device, "exposure", "exposure");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("exposure"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let pipe = |entry: &str| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(entry),
-                layout: Some(&pl),
-                module: &module,
-                entry_point: Some(entry),
-                compilation_options: Default::default(),
-                cache: None,
-            })
-        };
+        let pl = bind::pipeline_layout(device, "exposure", &[&layout]);
+        let pipe =
+            |entry: &str| crate::pipelines::compute_pipeline(device, entry, &pl, &module, entry);
         let build = pipe("build");
         let average = pipe("average");
         let group = Self::group(device, &layout, hdr, &hist, &state, &params);
@@ -267,28 +237,17 @@ impl ExposureGpu {
         state: &wgpu::Buffer,
         params: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("exposure"),
+        bind::group(
+            device,
+            "exposure",
             layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(hdr),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: hist.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: state.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: params.as_entire_binding(),
-                },
+            &[
+                bind::view(0, hdr),
+                bind::whole(1, hist),
+                bind::whole(2, state),
+                bind::whole(3, params),
             ],
-        })
+        )
     }
 
     pub fn resize(&mut self, device: &wgpu::Device, hdr: &wgpu::TextureView, w: u32, h: u32) {

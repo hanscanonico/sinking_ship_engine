@@ -1,6 +1,7 @@
 //! Shown while the renderer's shaders compile, a loader swept on it (ADR 0091, 0147).
 
-use crate::{fullscreen_pipeline, sampler_entry, texture_entry, uniform_entry, GpuContext};
+use crate::bind;
+use crate::{fullscreen_pipeline, GpuContext};
 use std::sync::Arc;
 
 /// Seconds a loader takes to sweep its bar once.
@@ -255,25 +256,11 @@ impl Bar {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("splash bar"),
-            entries: &[uniform_entry(0, wgpu::ShaderStages::FRAGMENT)],
-        });
+        let layout = bind::layout(device, "splash bar", &[bind::FRAGMENT.uniform(0)]);
         let module = crate::shader(device, "splash bar", "splash_bar");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("splash bar"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
+        let pl = bind::pipeline_layout(device, "splash bar", &[&layout]);
         let pipeline = fullscreen_pipeline(device, "splash bar", &module, &pl, "fs", target, None);
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("splash bar"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            }],
-        });
+        let group = bind::group(device, "splash bar", &layout, &[bind::whole(0, &buffer)]);
         Bar {
             at: bar.at,
             uniform,
@@ -333,37 +320,27 @@ impl Drawn {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("splash"),
-            entries: &[
-                texture_entry(0, wgpu::TextureViewDimension::D2),
-                sampler_entry(1, wgpu::SamplerBindingType::Filtering),
+        let layout = bind::layout(
+            device,
+            "splash",
+            &[
+                bind::FRAGMENT.texture(0, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.sampler(1),
             ],
-        });
+        );
         let module = crate::shader(device, "splash", "splash");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("splash"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
+        let pl = bind::pipeline_layout(device, "splash", &[&layout]);
         let blend = Some(wgpu::BlendState::ALPHA_BLENDING);
         let pipeline = fullscreen_pipeline(device, "splash", &module, &pl, "fs", target, blend);
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("splash"),
-            layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(
-                        &texture.create_view(&Default::default()),
-                    ),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
+        let group = bind::group(
+            device,
+            "splash",
+            &layout,
+            &[
+                bind::view(0, &texture.create_view(&Default::default())),
+                bind::sampler(1, &sampler),
             ],
-        });
+        );
         Drawn { pipeline, group }
     }
 }

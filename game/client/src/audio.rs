@@ -214,8 +214,7 @@ impl Hearing {
             };
             let now = drawing::furnaces::burning(&on, *grate);
             if now < QUENCHED && *was >= QUENCHED {
-                let mut quench =
-                    SoundCue::new(drawing::sound_cue::CueKind::Quench, current.tick, -1);
+                let mut quench = SoundCue::new(sound::CueKind::Quench, current.tick, -1);
                 (quench.position, quench.positional, quench.piece) = (*grate, true, piece);
                 cues.push(quench);
             }
@@ -825,15 +824,12 @@ impl MatchAudio {
         };
         for cue in &cues {
             self.heard.cues += 1;
-            *self.heard.kinds.entry(cue.kind.name().into()).or_default() += 1;
-            let Some(mut mapped) = readings::cue_of(cue, Vec3::ZERO) else {
-                *self
-                    .heard
-                    .missing
-                    .entry(cue.kind.name().into())
-                    .or_default() += 1;
-                continue;
-            };
+            *self
+                .heard
+                .kinds
+                .entry(format!("{:?}", cue.kind))
+                .or_default() += 1;
+            let mut mapped = readings::cue_of(cue, Vec3::ZERO);
             if let Some(ends) = Moment::of(mapped.kind).filter(|_| !self.musicless) {
                 self.heard.sounded += 1;
                 self.moments.push((ends, 0.0));
@@ -1741,7 +1737,7 @@ mod tests {
             let mut game = bots_match(&config);
             game.hearing = audio.hearing();
             game.step();
-            let won = SoundCue::new(drawing::sound_cue::CueKind::WinSting, 1, -1);
+            let won = SoundCue::new(sound::CueKind::WinSting, 1, -1);
             let shared = Arc::clone(&audio.game.as_ref().unwrap().shared);
             shared.published().cues = vec![won];
             audio.on_frame(0.016, Vec3::Y, Vec3::NEG_Z, Some(&|_| Mat4::IDENTITY));

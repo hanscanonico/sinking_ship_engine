@@ -1,15 +1,13 @@
 //! After the HDR target: TAA, exposure, bloom, the upscale (ADR 0063), the tonemap and FXAA.
 
+use crate::bind;
 use crate::debug_view::{DebugGpu, DebugView, Sources};
 use crate::frame::PostU;
 use crate::lens::LensGpu;
 use crate::local::LocalGpu;
 use crate::shutter::{self, ShutterGpu};
 use crate::targets::{BloomChain, Targets};
-use crate::{
-    fullscreen_pipeline, post, sampler_entry, storage_entry, taa, texture_entry, uniform_entry,
-    Antialias, Renderer, HDR_FORMAT,
-};
+use crate::{fullscreen_pipeline, post, taa, Antialias, Renderer, HDR_FORMAT};
 
 pub(crate) struct PostGpu {
     /// `PostU`.
@@ -37,32 +35,30 @@ impl PostGpu {
         exposure: &wgpu::Buffer,
         (width, height): (u32, u32),
     ) -> PostGpu {
-        let tonemap_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("tonemap"),
-            entries: &[
-                texture_entry(0, wgpu::TextureViewDimension::D2),
-                texture_entry(1, wgpu::TextureViewDimension::D2),
-                sampler_entry(2, wgpu::SamplerBindingType::Filtering),
-                uniform_entry(3, wgpu::ShaderStages::FRAGMENT),
-                texture_entry(4, wgpu::TextureViewDimension::D3),
-                storage_entry(5, wgpu::ShaderStages::FRAGMENT),
-                texture_entry(6, wgpu::TextureViewDimension::D2),
+        let tonemap_layout = bind::layout(
+            device,
+            "tonemap",
+            &[
+                bind::FRAGMENT.texture(0, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.texture(1, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.sampler(2),
+                bind::FRAGMENT.uniform(3),
+                bind::FRAGMENT.texture(4, wgpu::TextureViewDimension::D3),
+                bind::FRAGMENT.storage(5),
+                bind::FRAGMENT.texture(6, wgpu::TextureViewDimension::D2),
             ],
-        });
-        let bloom_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("bloom"),
-            entries: &[
-                texture_entry(0, wgpu::TextureViewDimension::D2),
-                sampler_entry(1, wgpu::SamplerBindingType::Filtering),
-                uniform_entry(2, wgpu::ShaderStages::FRAGMENT),
+        );
+        let bloom_layout = bind::layout(
+            device,
+            "bloom",
+            &[
+                bind::FRAGMENT.texture(0, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.sampler(1),
+                bind::FRAGMENT.uniform(2),
             ],
-        });
+        );
         let tonemap_module = crate::shader(device, "tonemap", "tonemap");
-        let tonemap_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("tonemap"),
-            bind_group_layouts: &[Some(&tonemap_layout)],
-            immediate_size: 0,
-        });
+        let tonemap_pl = bind::pipeline_layout(device, "tonemap", &[&tonemap_layout]);
         let tonemap_pipeline = fullscreen_pipeline(
             device,
             "tonemap",
@@ -74,11 +70,7 @@ impl PostGpu {
         );
 
         let bloom_module = crate::shader(device, "bloom", "bloom");
-        let bloom_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("bloom"),
-            bind_group_layouts: &[Some(&bloom_layout)],
-            immediate_size: 0,
-        });
+        let bloom_pl = bind::pipeline_layout(device, "bloom", &[&bloom_layout]);
         let bloom_down = fullscreen_pipeline(
             device,
             "bloom-down",
@@ -200,40 +192,20 @@ fn make_tonemap_bind_group(
     grade: &post::GradeLut,
     exposure: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("tonemap"),
+    bind::group(
+        device,
+        "tonemap",
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(hdr),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::TextureView(&bloom.mip_views[0]),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::Sampler(sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 3,
-                resource: post.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 4,
-                resource: wgpu::BindingResource::TextureView(&grade.view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 5,
-                resource: exposure.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 6,
-                resource: wgpu::BindingResource::TextureView(local),
-            },
+        &[
+            bind::view(0, hdr),
+            bind::view(1, &bloom.mip_views[0]),
+            bind::sampler(2, sampler),
+            bind::whole(3, post),
+            bind::view(4, &grade.view),
+            bind::whole(5, exposure),
+            bind::view(6, local),
         ],
-    })
+    )
 }
 
 impl Renderer {

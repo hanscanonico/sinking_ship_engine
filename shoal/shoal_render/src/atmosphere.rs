@@ -1,5 +1,6 @@
 //! The air (ADR 0035): Hillaire (2020)'s sky tables, SH sky irradiance and froxel height fog.
 
+use crate::bind;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
@@ -355,67 +356,32 @@ fn compute_group(
     label: &str,
     binds: &[(u32, Bind)],
 ) -> (wgpu::BindGroupLayout, wgpu::BindGroup) {
+    let at = bind::COMPUTE;
     let entries: Vec<wgpu::BindGroupLayoutEntry> = binds
         .iter()
-        .map(|(binding, b)| wgpu::BindGroupLayoutEntry {
-            binding: *binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: match b {
-                Bind::Uniform(_) => wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                Bind::Storage(_, write) => wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: !*write },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                Bind::Texture(_, dim) => wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: *dim,
-                    multisampled: false,
-                },
-                Bind::Depth(_, dim) => wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Depth,
-                    view_dimension: *dim,
-                    multisampled: false,
-                },
-                Bind::Store(_, dim) => wgpu::BindingType::StorageTexture {
-                    access: wgpu::StorageTextureAccess::WriteOnly,
-                    format: AIR_FORMAT,
-                    view_dimension: *dim,
-                },
-                Bind::Sampler(_) => wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                Bind::Compare(_) => {
-                    wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison)
-                }
-            },
-            count: None,
+        .map(|&(binding, ref bound)| match *bound {
+            Bind::Uniform(_) => at.uniform(binding),
+            Bind::Storage(_, true) => at.written(binding),
+            Bind::Storage(_, false) => at.storage(binding),
+            Bind::Texture(_, dim) => at.texture(binding, dim),
+            Bind::Depth(_, dim) => at.depth(binding, dim),
+            Bind::Store(_, dim) => at.image(binding, AIR_FORMAT, dim),
+            Bind::Sampler(_) => at.sampler(binding),
+            Bind::Compare(_) => at.comparison(binding),
         })
         .collect();
-    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some(label),
-        entries: &entries,
-    });
     let resources: Vec<wgpu::BindGroupEntry> = binds
         .iter()
-        .map(|(binding, b)| wgpu::BindGroupEntry {
-            binding: *binding,
-            resource: match b {
-                Bind::Uniform(buf) | Bind::Storage(buf, _) => buf.as_entire_binding(),
-                Bind::Texture(v, _) | Bind::Depth(v, _) | Bind::Store(v, _) => {
-                    wgpu::BindingResource::TextureView(v)
-                }
-                Bind::Sampler(s) | Bind::Compare(s) => wgpu::BindingResource::Sampler(s),
-            },
+        .map(|&(binding, ref bound)| match *bound {
+            Bind::Uniform(buffer) | Bind::Storage(buffer, _) => bind::whole(binding, buffer),
+            Bind::Texture(view, _) | Bind::Depth(view, _) | Bind::Store(view, _) => {
+                bind::view(binding, view)
+            }
+            Bind::Sampler(sampler) | Bind::Compare(sampler) => bind::sampler(binding, sampler),
         })
         .collect();
-    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some(label),
-        layout: &layout,
-        entries: &resources,
-    });
+    let layout = bind::layout(device, label, &entries);
+    let group = bind::group(device, label, &layout, &resources);
     (layout, group)
 }
 
@@ -428,19 +394,8 @@ fn compute_pass(
 ) -> Pass {
     let (l0, g0) = compute_group(device, entry, group0);
     let (l1, g1) = compute_group(device, entry, group1);
-    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some(entry),
-        bind_group_layouts: &[Some(&l0), Some(&l1)],
-        immediate_size: 0,
-    });
-    let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-        label: Some(entry),
-        layout: Some(&layout),
-        module,
-        entry_point: Some(entry),
-        compilation_options: Default::default(),
-        cache: None,
-    });
+    let layout = bind::pipeline_layout(device, entry, &[&l0, &l1]);
+    let pipeline = crate::pipelines::compute_pipeline(device, entry, &layout, module, entry);
     Pass {
         pipeline,
         groups: [g0, g1],
@@ -572,11 +527,12 @@ impl AirGpu {
             &Self::clouds_out(&clouds, depth, &billow, &wrap),
         );
         let clouds_out = cloud_pass.pipeline.get_bind_group_layout(1);
-        cloud_pass.groups[1] = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("clouds"),
-            layout: &clouds_out,
-            entries: &Self::clouds_out_entries(&clouds, depth, &billow, &wrap),
-        });
+        cloud_pass.groups[1] = bind::group(
+            device,
+            "clouds",
+            &clouds_out,
+            &Self::clouds_out_entries(&clouds, depth, &billow, &wrap),
+        );
         let passes = Passes {
             transmittance: compute_pass(
                 device,
@@ -717,98 +673,51 @@ impl AirGpu {
         billow: &'a wgpu::TextureView,
         wrap: &'a wgpu::Sampler,
     ) -> [wgpu::BindGroupEntry<'a>; 4] {
-        let view = |binding, v| wgpu::BindGroupEntry {
-            binding,
-            resource: wgpu::BindingResource::TextureView(v),
-        };
-        let wrap = wgpu::BindGroupEntry {
-            binding: 5,
-            resource: wgpu::BindingResource::Sampler(wrap),
-        };
-        [view(0, clouds), view(3, depth), view(4, billow), wrap]
+        let wrap = bind::sampler(5, wrap);
+        [
+            bind::view(0, clouds),
+            bind::view(3, depth),
+            bind::view(4, billow),
+            wrap,
+        ]
     }
 
     /// After a resize: the clouds' pass tests by the prepass's depth.
     pub fn set_depth(&mut self, device: &wgpu::Device, depth: &wgpu::TextureView) {
-        self.passes.clouds.groups[1] = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("clouds"),
-            layout: &self.clouds_out,
-            entries: &Self::clouds_out_entries(&self.clouds, depth, &self.billow, &self.wrap),
-        });
+        self.passes.clouds.groups[1] = bind::group(
+            device,
+            "clouds",
+            &self.clouds_out,
+            &Self::clouds_out_entries(&self.clouds, depth, &self.billow, &self.wrap),
+        );
     }
 
     pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 8] {
-        let stages = wgpu::ShaderStages::VERTEX_FRAGMENT;
-        let texture = |binding, dim| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: stages,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                view_dimension: dim,
-                multisampled: false,
-            },
-            count: None,
-        };
+        let texture = |binding, dim| bind::BOTH.texture(binding, dim);
         let [u, t, s, a, f, smp, sh, c] = FRAME_BINDINGS;
         [
-            wgpu::BindGroupLayoutEntry {
-                binding: u,
-                visibility: stages,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
+            bind::BOTH.uniform(u),
             texture(t, wgpu::TextureViewDimension::D2),
             texture(s, wgpu::TextureViewDimension::D2),
             texture(a, wgpu::TextureViewDimension::D3),
             texture(f, wgpu::TextureViewDimension::D3),
-            wgpu::BindGroupLayoutEntry {
-                binding: smp,
-                visibility: stages,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: sh,
-                visibility: stages,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
+            bind::BOTH.sampler(smp),
+            bind::BOTH.storage(sh),
             texture(c, wgpu::TextureViewDimension::D2),
         ]
     }
 
     pub fn group_entries(&self) -> [wgpu::BindGroupEntry<'_>; 8] {
         let [u, t, s, a, f, smp, sh, c] = FRAME_BINDINGS;
-        let view = |binding, v| wgpu::BindGroupEntry {
-            binding,
-            resource: wgpu::BindingResource::TextureView(v),
-        };
         [
-            wgpu::BindGroupEntry {
-                binding: u,
-                resource: self.uniform.as_entire_binding(),
-            },
-            view(t, &self.transmittance),
-            view(s, &self.sky_view),
-            view(a, &self.aerial),
-            view(f, &self.fog),
-            wgpu::BindGroupEntry {
-                binding: smp,
-                resource: wgpu::BindingResource::Sampler(&self.sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: sh,
-                resource: self.sh.as_entire_binding(),
-            },
-            view(c, &self.clouds),
+            bind::whole(u, &self.uniform),
+            bind::view(t, &self.transmittance),
+            bind::view(s, &self.sky_view),
+            bind::view(a, &self.aerial),
+            bind::view(f, &self.fog),
+            bind::sampler(smp, &self.sampler),
+            bind::whole(sh, &self.sh),
+            bind::view(c, &self.clouds),
         ]
     }
 

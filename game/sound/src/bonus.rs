@@ -7,8 +7,9 @@ use shoal_audio::{Bus, Controller, Spatial, VoiceId, VoiceParams};
 
 use crate::acoustics::Arrival;
 use crate::ambience::BED_RAMP;
-use crate::kit::{Clips, CueKind, SoundKit};
+use crate::kit::{Clips, SoundKit};
 use crate::mix::db_to_gain;
+use crate::CueKind;
 
 /// Metres from the listener's feet to the bonus past which nothing pings.
 pub const RANGE: f64 = 30.0;

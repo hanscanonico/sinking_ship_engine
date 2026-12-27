@@ -1,5 +1,6 @@
 //! The sea disturbed near the eye: a window of waves and foam stepped on the GPU (ADR 0167).
 
+use crate::bind;
 use std::sync::{Mutex, MutexGuard};
 
 use bytemuck::{Pod, Zeroable};
@@ -117,13 +118,6 @@ pub(crate) fn turn(last: Option<f32>, now: f32, owed: f32) -> Turn {
     }
 }
 
-fn whole(binding: u32, buffer: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
-    wgpu::BindGroupEntry {
-        binding,
-        resource: buffer.as_entire_binding(),
-    }
-}
-
 pub(crate) struct Wakes {
     uniform: wgpu::Buffer,
     view_uniform: wgpu::Buffer,
@@ -193,144 +187,65 @@ impl Wakes {
             })
         };
 
-        let cs = wgpu::ShaderStages::COMPUTE;
-        let seen = |entry: wgpu::BindGroupLayoutEntry| wgpu::BindGroupLayoutEntry {
-            visibility: cs,
-            ..entry
-        };
-        let storing = |binding, read_only| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: cs,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Storage { read_only },
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let drawn = |binding| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: cs,
-            ty: wgpu::BindingType::StorageTexture {
-                access: wgpu::StorageTextureAccess::WriteOnly,
-                format: FORMAT,
-                view_dimension: wgpu::TextureViewDimension::D2,
-            },
-            count: None,
-        };
-        let stepped = wgpu::BindGroupLayoutEntry {
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: true,
-                min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<WakesU>() as u64),
-            },
-            ..crate::uniform_entry(0, cs)
-        };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("wakes"),
-            entries: &[
-                stepped,
-                storing(1, true),
-                storing(2, false),
-                storing(3, true),
-                storing(4, false),
+        let drawn = |binding| bind::COMPUTE.image(binding, FORMAT, wgpu::TextureViewDimension::D2);
+        let layout = bind::layout(
+            device,
+            "wakes",
+            &[
+                bind::COMPUTE.stepped(0, std::mem::size_of::<WakesU>() as u64),
+                bind::COMPUTE.storage(1),
+                bind::COMPUTE.written(2),
+                bind::COMPUTE.storage(3),
+                bind::COMPUTE.written(4),
                 drawn(5),
-                crate::uniform_entry(34, cs),
-                seen(crate::texture_entry(
-                    35,
-                    wgpu::TextureViewDimension::D2Array,
-                )),
-                seen(crate::sampler_entry(
-                    36,
-                    wgpu::SamplerBindingType::Filtering,
-                )),
+                bind::COMPUTE.uniform(34),
+                bind::COMPUTE.texture(35, wgpu::TextureViewDimension::D2Array),
+                bind::COMPUTE.sampler(36),
             ],
-        });
+        );
         let finest = level(0);
         let groups = [0, 1].map(|read| {
             let write = 1 - read;
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("wakes"),
-                layout: &layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                            buffer: &uniform,
-                            offset: 0,
-                            size: wgpu::BufferSize::new(std::mem::size_of::<WakesU>() as u64),
-                        }),
-                    },
-                    whole(1, &states[read]),
-                    whole(2, &states[write]),
-                    whole(3, &foams[read]),
-                    whole(4, &foams[write]),
-                    wgpu::BindGroupEntry {
-                        binding: 5,
-                        resource: wgpu::BindingResource::TextureView(&finest),
-                    },
-                    whole(34, sea.contact),
-                    wgpu::BindGroupEntry {
-                        binding: 35,
-                        resource: wgpu::BindingResource::TextureView(sea.cascades),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 36,
-                        resource: wgpu::BindingResource::Sampler(sea.sampler),
-                    },
+            bind::group(
+                device,
+                "wakes",
+                &layout,
+                &[
+                    bind::part(0, &uniform, 0, std::mem::size_of::<WakesU>() as u64),
+                    bind::whole(1, &states[read]),
+                    bind::whole(2, &states[write]),
+                    bind::whole(3, &foams[read]),
+                    bind::whole(4, &foams[write]),
+                    bind::view(5, &finest),
+                    bind::whole(34, sea.contact),
+                    bind::view(35, sea.cascades),
+                    bind::sampler(36, sea.sampler),
                 ],
-            })
+            )
         });
-        let mip_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("wakes mips"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: cs,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
+        let mip_layout = bind::layout(
+            device,
+            "wakes mips",
+            &[
+                bind::COMPUTE.texels(0, wgpu::TextureViewDimension::D2),
                 drawn(1),
             ],
-        });
+        );
         let mips = (1..MIPS)
             .map(|m| {
                 let (finer, coarser) = (level(m - 1), level(m));
-                device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("wakes mip"),
-                    layout: &mip_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::TextureView(&finer),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::TextureView(&coarser),
-                        },
-                    ],
-                })
+                bind::group(
+                    device,
+                    "wakes mip",
+                    &mip_layout,
+                    &[bind::view(0, &finer), bind::view(1, &coarser)],
+                )
             })
             .collect();
         let pipeline = |name: &str, entry: &str, layout: &wgpu::BindGroupLayout| {
             let module = crate::shader(device, name, name);
-            let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some(name),
-                bind_group_layouts: &[Some(layout)],
-                immediate_size: 0,
-            });
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(entry),
-                layout: Some(&pl),
-                module: &module,
-                entry_point: Some(entry),
-                compilation_options: Default::default(),
-                cache: None,
-            })
+            let pl = bind::pipeline_layout(device, name, &[layout]);
+            crate::pipelines::compute_pipeline(device, entry, &pl, &module, entry)
         };
         Self {
             advance: pipeline("wakes", "advance", &layout),

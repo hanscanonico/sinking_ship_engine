@@ -1,5 +1,6 @@
 //! The open sea (ADR 0033): GPU FFT cascades (`ocean_sim`) displacing a camera-centred grid.
 
+use crate::bind;
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
@@ -356,48 +357,25 @@ impl OceanGpu {
         scene: &SceneViews,
     ) -> Self {
         use wgpu::util::DeviceExt;
-        let vf = wgpu::ShaderStages::VERTEX_FRAGMENT;
-        let seen = |entry: wgpu::BindGroupLayoutEntry| wgpu::BindGroupLayoutEntry {
-            visibility: vf,
-            ..entry
-        };
-        let cascades = |binding| {
-            seen(crate::texture_entry(
-                binding,
-                wgpu::TextureViewDimension::D2Array,
-            ))
-        };
-        let filtering = |binding| {
-            seen(crate::sampler_entry(
-                binding,
-                wgpu::SamplerBindingType::Filtering,
-            ))
-        };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("ocean"),
-            entries: &[
-                crate::uniform_entry(0, vf),
-                crate::texture_entry(1, wgpu::TextureViewDimension::D2),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Depth,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
+        let cascades = |binding| bind::BOTH.texture(binding, wgpu::TextureViewDimension::D2Array);
+        let filtering = |binding| bind::BOTH.sampler(binding);
+        let layout = bind::layout(
+            device,
+            "ocean",
+            &[
+                bind::BOTH.uniform(0),
+                bind::FRAGMENT.texture(1, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.depth(2, wgpu::TextureViewDimension::D2),
                 cascades(3),
                 cascades(4),
                 filtering(5),
-                crate::texture_entry(6, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.texture(6, wgpu::TextureViewDimension::D2),
                 filtering(7),
-                seen(crate::texture_entry(8, wgpu::TextureViewDimension::D2)),
-                crate::uniform_entry(9, vf),
-                crate::texture_entry(10, wgpu::TextureViewDimension::D2),
+                bind::BOTH.texture(8, wgpu::TextureViewDimension::D2),
+                bind::BOTH.uniform(9),
+                bind::FRAGMENT.texture(10, wgpu::TextureViewDimension::D2),
             ],
-        });
+        );
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ocean"),
             size: std::mem::size_of::<OceanU>() as u64,
@@ -433,11 +411,7 @@ impl OceanGpu {
         };
         let bind_group = group(device, &layout, &parts, scene);
         let module = crate::shader(device, "ocean", "ocean");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("ocean"),
-            bind_group_layouts: &[Some(frame_layout), Some(&layout)],
-            immediate_size: 0,
-        });
+        let pl = bind::pipeline_layout(device, "ocean", &[frame_layout, &layout]);
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("ocean"),
             layout: Some(&pl),
@@ -593,32 +567,24 @@ fn group(
     parts: &Parts,
     scene: &SceneViews,
 ) -> wgpu::BindGroup {
-    let view = |binding, view| wgpu::BindGroupEntry {
-        binding,
-        resource: wgpu::BindingResource::TextureView(view),
-    };
-    let sampler = |binding, sampler| wgpu::BindGroupEntry {
-        binding,
-        resource: wgpu::BindingResource::Sampler(sampler),
-    };
-    let whole = |binding, resource| wgpu::BindGroupEntry { binding, resource };
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("ocean"),
+    bind::group(
+        device,
+        "ocean",
         layout,
-        entries: &[
-            whole(0, parts.uniform.as_entire_binding()),
-            view(1, scene.mask),
-            view(2, scene.depth),
-            view(3, &parts.sim.disp_view),
-            view(4, &parts.sim.deriv_view),
-            sampler(5, parts.sampler),
-            view(6, scene.color),
-            sampler(7, scene.sampler),
-            view(8, parts.wakes.face()),
-            whole(9, parts.wakes.window().as_entire_binding()),
-            view(10, parts.foam),
+        &[
+            bind::whole(0, parts.uniform),
+            bind::view(1, scene.mask),
+            bind::view(2, scene.depth),
+            bind::view(3, &parts.sim.disp_view),
+            bind::view(4, &parts.sim.deriv_view),
+            bind::sampler(5, parts.sampler),
+            bind::view(6, scene.color),
+            bind::sampler(7, scene.sampler),
+            bind::view(8, parts.wakes.face()),
+            bind::whole(9, parts.wakes.window()),
+            bind::view(10, parts.foam),
         ],
-    })
+    )
 }
 
 #[cfg(test)]

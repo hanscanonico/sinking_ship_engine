@@ -1,5 +1,6 @@
 //! The passes' shaders and pipelines, and the bind group layouts they share.
 
+use crate::bind;
 use crate::SHADOW_FORMAT;
 use crate::{
     frame_group, screen, taa, Vertex, VertexLayout, DEPTH_FORMAT, HDR_FORMAT, SEA_MASK_FORMAT,
@@ -19,56 +20,43 @@ pub(crate) struct Layouts {
 
 impl Layouts {
     pub fn new(device: &wgpu::Device) -> Layouts {
-        let vs_fs = wgpu::ShaderStages::VERTEX_FRAGMENT;
         let frame_layout = frame_group::layout(device);
-        let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("material"),
-            entries: &[
-                uniform_entry(0, vs_fs),
-                texture_entry(1, wgpu::TextureViewDimension::D2),
-                texture_entry(2, wgpu::TextureViewDimension::D2),
-                texture_entry(3, wgpu::TextureViewDimension::D2),
-                sampler_entry(4, wgpu::SamplerBindingType::Filtering),
+        let material_layout = bind::layout(
+            device,
+            "material",
+            &[
+                bind::BOTH.uniform(0),
+                bind::FRAGMENT.texture(1, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.texture(2, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.texture(3, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.sampler(4),
                 // Its block for the material extension (ADR 0066), or the renderer's zeros.
-                uniform_entry(5, wgpu::ShaderStages::FRAGMENT),
+                bind::FRAGMENT.uniform(5),
                 // Its wear's picture (`Wear::map`), or one texel of none, and its sampler.
-                texture_entry(6, wgpu::TextureViewDimension::D2),
-                sampler_entry(7, wgpu::SamplerBindingType::Filtering),
+                bind::FRAGMENT.texture(6, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.sampler(7),
             ],
-        });
-        let shadow_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("shadow"),
-            entries: &[
-                uniform_entry(0, wgpu::ShaderStages::VERTEX),
-                storage_entry(1, wgpu::ShaderStages::VERTEX),
-            ],
-        });
+        );
+        let shadow_layout = bind::layout(
+            device,
+            "shadow",
+            &[bind::VERTEX.uniform(0), bind::VERTEX.storage(1)],
+        );
         // The transparent pass's (ADR 0028): the scene's colour and depth, the foam's picture.
-        let clear_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("clear"),
-            entries: &[
-                texture_entry(0, wgpu::TextureViewDimension::D2),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Depth,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                sampler_entry(2, wgpu::SamplerBindingType::Filtering),
-                texture_entry(3, wgpu::TextureViewDimension::D2),
+        let clear_layout = bind::layout(
+            device,
+            "clear",
+            &[
+                bind::FRAGMENT.texture(0, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.depth(1, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.sampler(2),
+                bind::FRAGMENT.texture(3, wgpu::TextureViewDimension::D2),
                 // The ripples (ADR 0312): her water's corners stand by them, its pixels lean.
-                wgpu::BindGroupLayoutEntry {
-                    visibility: vs_fs,
-                    ..texture_entry(4, wgpu::TextureViewDimension::D2Array)
-                },
-                storage_entry(5, vs_fs),
-                texture_entry(6, wgpu::TextureViewDimension::D2),
+                bind::BOTH.texture(4, wgpu::TextureViewDimension::D2Array),
+                bind::BOTH.storage(5),
+                bind::FRAGMENT.texture(6, wgpu::TextureViewDimension::D2),
             ],
-        });
+        );
         Layouts {
             frame: frame_layout,
             material: material_layout,
@@ -156,11 +144,7 @@ impl Pipelines {
     ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
         let (frame_layout, material_layout) = (&layouts.frame, &layouts.material);
         let pbr_module = shader_with(device, "pbr", "pbr", extension);
-        let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("pbr"),
-            bind_group_layouts: &[Some(frame_layout), Some(material_layout)],
-            immediate_size: 0,
-        });
+        let pbr_layout = bind::pipeline_layout(device, "pbr", &[frame_layout, material_layout]);
         let pbr = || {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("pbr"),
@@ -245,15 +229,11 @@ impl Pipelines {
         let (frame_layout, material_layout) = (&layouts.frame, &layouts.material);
         let clear_layout = &layouts.clear;
         let clear_module = shader_with(device, "clear", "clear", extension);
-        let clear_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("clear"),
-            bind_group_layouts: &[
-                Some(frame_layout),
-                Some(material_layout),
-                Some(clear_layout),
-            ],
-            immediate_size: 0,
-        });
+        let clear_pl = bind::pipeline_layout(
+            device,
+            "clear",
+            &[frame_layout, material_layout, clear_layout],
+        );
         let premultiplied = wgpu::BlendComponent {
             src_factor: wgpu::BlendFactor::One,
             dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
@@ -327,11 +307,7 @@ impl Pipelines {
     fn sky(device: &wgpu::Device, layouts: &Layouts) -> wgpu::RenderPipeline {
         let frame_layout = &layouts.frame;
         let sky_module = shader(device, "sky", "sky");
-        let sky_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("sky"),
-            bind_group_layouts: &[Some(frame_layout)],
-            immediate_size: 0,
-        });
+        let sky_pl = bind::pipeline_layout(device, "sky", &[frame_layout]);
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("sky"),
             layout: Some(&sky_pl),
@@ -369,11 +345,7 @@ impl Pipelines {
     ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
         let shadow_layout = &layouts.shadow;
         let shadow_module = shader(device, "shadow", "shadow");
-        let shadow_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("shadow"),
-            bind_group_layouts: &[Some(shadow_layout)],
-            immediate_size: 0,
-        });
+        let shadow_pl = bind::pipeline_layout(device, "shadow", &[shadow_layout]);
         let shadow = || {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("shadow"),
@@ -408,27 +380,12 @@ impl Pipelines {
         };
 
         // Cube faces of local lights, drawn into tiles of the atlas.
-        let face_layout_tmp = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("point shadow face"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: true,
-                        min_binding_size: wgpu::BufferSize::new(64),
-                    },
-                    count: None,
-                },
-                storage_entry(1, wgpu::ShaderStages::VERTEX),
-            ],
-        });
-        let point_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("point shadow"),
-            bind_group_layouts: &[Some(&face_layout_tmp)],
-            immediate_size: 0,
-        });
+        let face_layout_tmp = bind::layout(
+            device,
+            "point shadow face",
+            &[bind::VERTEX.stepped(0, 64), bind::VERTEX.storage(1)],
+        );
+        let point_pl = bind::pipeline_layout(device, "point shadow", &[&face_layout_tmp]);
         let point_shadow = || {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("point shadow"),
@@ -465,11 +422,7 @@ impl Pipelines {
 
     fn tile_clear(device: &wgpu::Device) -> wgpu::RenderPipeline {
         let clear_module = shader(device, "tile clear", "tile_clear");
-        let clear_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("tile clear"),
-            bind_group_layouts: &[],
-            immediate_size: 0,
-        });
+        let clear_pl = bind::pipeline_layout(device, "tile clear", &[]);
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("tile clear"),
             layout: Some(&clear_pl),
@@ -516,71 +469,21 @@ pub(crate) fn shader_with(
     })
 }
 
-pub(crate) fn uniform_entry(binding: u32, vis: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: vis,
-        ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Uniform,
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-        count: None,
-    }
-}
-
-pub(crate) fn storage_entry(binding: u32, vis: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: vis,
-        ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Storage { read_only: true },
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-        count: None,
-    }
-}
-
-pub(crate) fn texture_entry(
-    binding: u32,
-    dim: wgpu::TextureViewDimension,
-) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            view_dimension: dim,
-            multisampled: false,
-        },
-        count: None,
-    }
-}
-
-pub(crate) fn depth_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Depth,
-            view_dimension: wgpu::TextureViewDimension::D2,
-            multisampled: false,
-        },
-        count: None,
-    }
-}
-
-pub(crate) fn sampler_entry(
-    binding: u32,
-    ty: wgpu::SamplerBindingType,
-) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Sampler(ty),
-        count: None,
-    }
+pub(crate) fn compute_pipeline(
+    device: &wgpu::Device,
+    label: &str,
+    layout: &wgpu::PipelineLayout,
+    module: &wgpu::ShaderModule,
+    entry: &str,
+) -> wgpu::ComputePipeline {
+    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some(label),
+        layout: Some(layout),
+        module,
+        entry_point: Some(entry),
+        compilation_options: Default::default(),
+        cache: None,
+    })
 }
 
 pub(crate) fn fullscreen_pipeline(

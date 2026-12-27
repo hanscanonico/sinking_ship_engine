@@ -1,8 +1,9 @@
 //! A film's shutter (ADR 0430): what moves is smeared along its way after TAA (`shutter.wgsl`).
 
+use crate::bind;
 use crate::taa::TaaInputs;
 use crate::targets::{target, Targets};
-use crate::{depth_entry, sampler_entry, texture_entry, uniform_entry, HDR_FORMAT};
+use crate::HDR_FORMAT;
 
 /// The longest streak of motion, in the picture's height: a whip of the eye stays readable.
 pub(crate) const LONGEST: f32 = 1.0 / 12.0;
@@ -39,27 +40,23 @@ pub(crate) struct ShutterGpu {
 
 impl ShutterGpu {
     pub fn new(device: &wgpu::Device) -> ShutterGpu {
-        let frag = wgpu::ShaderStages::FRAGMENT;
-        let picture = |binding| texture_entry(binding, wgpu::TextureViewDimension::D2);
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("shutter"),
-            entries: &[
-                uniform_entry(0, frag),
+        let picture = |binding| bind::FRAGMENT.texture(binding, wgpu::TextureViewDimension::D2);
+        let layout = bind::layout(
+            device,
+            "shutter",
+            &[
+                bind::FRAGMENT.uniform(0),
                 picture(1),
                 picture(2),
                 picture(3),
-                depth_entry(4),
-                depth_entry(5),
-                depth_entry(6),
-                sampler_entry(7, wgpu::SamplerBindingType::Filtering),
+                bind::FRAGMENT.depth(4, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.depth(5, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.depth(6, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.sampler(7),
             ],
-        });
+        );
         let module = crate::shader(device, "shutter", "shutter");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("shutter"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
+        let pl = bind::pipeline_layout(device, "shutter", &[&layout]);
         let step = |label: &'static str, entry| {
             let made =
                 crate::fullscreen_pipeline(device, label, &module, &pl, entry, HDR_FORMAT, None);
@@ -146,30 +143,21 @@ impl Sized {
         let scene = &targets.scene_color_view;
         let front = targets.front_depth_view.as_ref();
         let group = |first, second, third| {
-            let entry = |binding, view| wgpu::BindGroupEntry {
-                binding,
-                resource: wgpu::BindingResource::TextureView(view),
-            };
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("shutter"),
+            bind::group(
+                device,
+                "shutter",
                 layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: taa.as_entire_binding(),
-                    },
-                    entry(1, first),
-                    entry(2, second),
-                    entry(3, third),
-                    entry(4, inputs.depth),
-                    entry(5, inputs.scene_depth),
-                    entry(6, front.unwrap_or(inputs.depth)),
-                    wgpu::BindGroupEntry {
-                        binding: 7,
-                        resource: wgpu::BindingResource::Sampler(inputs.sampler),
-                    },
+                &[
+                    bind::whole(0, taa),
+                    bind::view(1, first),
+                    bind::view(2, second),
+                    bind::view(3, third),
+                    bind::view(4, inputs.depth),
+                    bind::view(5, inputs.scene_depth),
+                    bind::view(6, front.unwrap_or(inputs.depth)),
+                    bind::sampler(7, inputs.sampler),
                 ],
-            })
+            )
         };
         Sized {
             // A step's own target is bound by none of its slots: the rest take the scene.

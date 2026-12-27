@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use drawing::sound_cue::{CueKind as DrawnKind, Ground as DrawnGround, SoundCue};
+use drawing::sound_cue::SoundCue;
 use sim::faces::Up;
 use sim::match_args::{MatchArgs, RunMatch};
 use sim::match_config::MatchConfig;
@@ -214,80 +214,35 @@ fn the_surroundings_are_the_ears_height_over_the_sea() {
     assert_eq!(Sinking::default().cell_depth, f64::NEG_INFINITY);
 }
 
-const DRAWN: [DrawnKind; 34] = [
-    DrawnKind::Footstep,
-    DrawnKind::Grunt,
-    DrawnKind::Whoosh,
-    DrawnKind::Impact,
-    DrawnKind::Vault,
-    DrawnKind::Fall,
-    DrawnKind::Landing,
-    DrawnKind::Splash,
-    DrawnKind::WinSting,
-    DrawnKind::LossSting,
-    DrawnKind::Creak,
-    DrawnKind::Groan,
-    DrawnKind::Flood,
-    DrawnKind::Horn,
-    DrawnKind::Collapse,
-    DrawnKind::Stroke,
-    DrawnKind::Scrape,
-    DrawnKind::Thud,
-    DrawnKind::Crack,
-    DrawnKind::Holed,
-    DrawnKind::Pour,
-    DrawnKind::Grab,
-    DrawnKind::BonusTaken,
-    DrawnKind::DoubleLifeSpent,
-    DrawnKind::Hum,
-    DrawnKind::Seek,
-    DrawnKind::Glass,
-    DrawnKind::PowerDown,
-    DrawnKind::PowerUp,
-    DrawnKind::Quench,
-    DrawnKind::Gull,
-    DrawnKind::Strain,
-    DrawnKind::Burst,
-    DrawnKind::Gate,
-];
-
 #[test]
-fn every_cue_cueplanner_makes_is_a_kind_of_the_kit_with_files() {
+fn every_cue_is_heard_as_its_kind_on_its_ground_and_the_kit_has_files_for_it() {
     let kit = SoundKit::load(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/audio"))
         .expect("the kit");
-    let mut kinds = std::collections::BTreeSet::new();
-    for drawn in DRAWN {
-        for ground in [DrawnGround::Wood, DrawnGround::Metal, DrawnGround::Wet] {
-            let mut cue = SoundCue::new(drawn, 7, 2);
+    for kind in CueKind::ALL {
+        for ground in [Ground::Wood, Ground::Metal, Ground::Wet] {
+            let mut cue = SoundCue::new(kind, 7, 2);
             cue.on = ground;
             cue.gain = 0.5;
             cue.heavy = true;
-            let mapped = cue_of(&cue, glam::Vec3::X).expect("a kind of the kit");
-            assert_eq!(format!("{:?}", mapped.kind), drawn.name());
-            assert_eq!(format!("{:?}", mapped.on), ground.name());
+            let heard = cue_of(&cue, glam::Vec3::X);
+            assert_eq!((heard.kind, heard.on), (kind, ground));
             assert_eq!(
-                (mapped.seat, mapped.gain, mapped.heavy, mapped.positional),
+                (heard.seat, heard.gain, heard.heavy, heard.positional),
                 (Some(2), 0.5, true, false)
             );
-            assert_eq!(mapped.at, glam::Vec3::ZERO, "in the head");
-            let files = kit.files(mapped.kind, mapped.on);
-            assert!(!files.is_empty(), "{drawn:?} on {ground:?} has files");
+            assert_eq!(heard.at, glam::Vec3::ZERO, "in the head");
+            let files = kit.files(kind, ground);
+            assert!(!files.is_empty(), "{kind:?} on {ground:?} has files");
             for name in files {
                 assert!(kit.path(name).is_some_and(|p| p.is_file()), "{name}");
             }
-            kinds.insert(mapped.kind);
         }
     }
-    // A cry is drawn from the blow it answers.
-    assert!(kinds.insert(CueKind::Hurt));
-    assert_eq!(kinds.len(), CueKind::ALL.len(), "one to one");
-    let mut placed = SoundCue::new(DrawnKind::Groan, 1, -1);
+    let mut placed = SoundCue::new(CueKind::Groan, 1, -1);
     placed.positional = true;
-    let mapped = cue_of(&placed, glam::Vec3::new(1.0, 2.0, 3.0)).unwrap();
+    let mapped = cue_of(&placed, glam::Vec3::new(1.0, 2.0, 3.0));
     assert_eq!(
         (mapped.seat, mapped.at, mapped.on),
         (None, glam::Vec3::new(1.0, 2.0, 3.0), Ground::Wood)
     );
-    assert_eq!(Ground::from_name("Mud"), None);
-    assert_eq!(CueKind::from_name("footstep"), None, "by C#'s names");
 }

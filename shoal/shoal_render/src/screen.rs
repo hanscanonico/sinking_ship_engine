@@ -1,5 +1,6 @@
 //! Screen-space indirect light (ADR 0036). Fixed 4x4 noise: a still view stays still.
 
+use crate::bind;
 use crate::timing::GpuTimer;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
@@ -322,36 +323,22 @@ pub(crate) struct Kit {
 
 impl Kit {
     fn new(device: &wgpu::Device) -> Kit {
-        let frag = wgpu::ShaderStages::FRAGMENT;
-        let float = |binding, filterable| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: frag,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable },
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("screen pass"),
-            entries: &[
-                crate::uniform_entry(0, frag),
-                crate::storage_entry(6, frag),
-                crate::uniform_entry(15, frag),
-                float(20, false),
-                float(30, true),
-                float(31, true),
-                crate::sampler_entry(34, wgpu::SamplerBindingType::Filtering),
-                crate::storage_entry(35, frag),
-                crate::uniform_entry(36, frag),
+        let layout = bind::layout(
+            device,
+            "screen pass",
+            &[
+                bind::FRAGMENT.uniform(0),
+                bind::FRAGMENT.storage(6),
+                bind::FRAGMENT.uniform(15),
+                bind::FRAGMENT.texels(20, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.texture(30, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.texture(31, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.sampler(34),
+                bind::FRAGMENT.storage(35),
+                bind::FRAGMENT.uniform(36),
             ],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("screen pass"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
+        );
+        let pipeline_layout = bind::pipeline_layout(device, "screen pass", &[&layout]);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("screen pass"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -393,34 +380,22 @@ impl Kit {
             contents: bytemuck::cast_slice(&params),
             usage: wgpu::BufferUsages::UNIFORM,
         });
-        let view = |binding, v| wgpu::BindGroupEntry {
-            binding,
-            resource: wgpu::BindingResource::TextureView(v),
-        };
-        fn buffer(binding: u32, b: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
-            wgpu::BindGroupEntry {
-                binding,
-                resource: b.as_entire_binding(),
-            }
-        }
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("screen pass"),
-            layout: &self.layout,
-            entries: &[
-                buffer(0, c.globals),
-                buffer(6, c.exposure),
-                buffer(15, c.uniform),
-                view(20, c.hiz),
-                view(30, c.normal),
-                view(31, input),
-                wgpu::BindGroupEntry {
-                    binding: 34,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
-                },
-                buffer(35, c.history_exposure),
-                buffer(36, &params),
+        bind::group(
+            device,
+            "screen pass",
+            &self.layout,
+            &[
+                bind::whole(0, c.globals),
+                bind::whole(6, c.exposure),
+                bind::whole(15, c.uniform),
+                bind::view(20, c.hiz),
+                bind::view(30, c.normal),
+                bind::view(31, input),
+                bind::sampler(34, &self.sampler),
+                bind::whole(35, c.history_exposure),
+                bind::whole(36, &params),
             ],
-        })
+        )
     }
 }
 
@@ -546,40 +521,19 @@ impl ScreenGpu {
             contents: bytemuck::cast_slice(&[1.0f32, 0.0, 0.0, 0.0]),
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
         });
-        let frag = wgpu::ShaderStages::FRAGMENT;
-        let hiz_first_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("hiz first"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 33,
-                visibility: frag,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Depth,
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            }],
-        });
-        let hiz_down_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("hiz down"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 32,
-                visibility: frag,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            }],
-        });
+        let hiz_first_layout = bind::layout(
+            device,
+            "hiz first",
+            &[bind::FRAGMENT.depth(33, wgpu::TextureViewDimension::D2)],
+        );
+        let hiz_down_layout = bind::layout(
+            device,
+            "hiz down",
+            &[bind::FRAGMENT.texels(32, wgpu::TextureViewDimension::D2)],
+        );
         let hiz_module = crate::shader(device, "hiz", "hiz");
         let hiz_pipe = |layout: &wgpu::BindGroupLayout, entry: &str| {
-            let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("hiz"),
-                bind_group_layouts: &[Some(layout)],
-                immediate_size: 0,
-            });
+            let pl = bind::pipeline_layout(device, "hiz", &[layout]);
             fullscreen(device, &pl, &hiz_module, entry, HIZ_FORMAT)
         };
         let hiz_first = hiz_pipe(&hiz_first_layout, "fs_first");
@@ -624,25 +578,21 @@ impl ScreenGpu {
         (w, h): (u32, u32),
     ) -> Sized {
         let hiz = chain(device, "hiz", (w, h), HIZ_FORMAT, mip_count(w, h));
-        let hiz_first = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("hiz first"),
-            layout: &pipes.hiz_first_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 33,
-                resource: wgpu::BindingResource::TextureView(f.depth),
-            }],
-        });
+        let hiz_first = bind::group(
+            device,
+            "hiz first",
+            &pipes.hiz_first_layout,
+            &[bind::view(33, f.depth)],
+        );
         let hiz_down = hiz.mips[..hiz.mips.len() - 1]
             .iter()
             .map(|above| {
-                device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("hiz down"),
-                    layout: &pipes.hiz_down_layout,
-                    entries: &[wgpu::BindGroupEntry {
-                        binding: 32,
-                        resource: wgpu::BindingResource::TextureView(above),
-                    }],
-                })
+                bind::group(
+                    device,
+                    "hiz down",
+                    &pipes.hiz_down_layout,
+                    &[bind::view(32, above)],
+                )
             })
             .collect();
         let history = chain(

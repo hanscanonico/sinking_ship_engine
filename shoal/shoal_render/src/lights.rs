@@ -1,5 +1,6 @@
 //! Clustered lights (ADR 0002); cube shadows cached in the light's frame, kept as she moves.
 
+use crate::bind;
 use std::collections::HashMap;
 
 use bytemuck::{Pod, Zeroable};
@@ -358,57 +359,29 @@ impl LightsGpu {
             std::mem::size_of::<ClusterParamsU>() as u64,
         );
 
-        let cs = wgpu::ShaderStages::COMPUTE;
-        let buf_entry = |binding, read_only| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: cs,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Storage { read_only },
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let cl_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("clusters"),
-            entries: &[
-                crate::uniform_entry(0, cs),
-                buf_entry(1, true),
-                buf_entry(2, false),
+        let cl_layout = bind::layout(
+            device,
+            "clusters",
+            &[
+                bind::COMPUTE.uniform(0),
+                bind::COMPUTE.storage(1),
+                bind::COMPUTE.written(2),
             ],
-        });
-        let cluster_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("clusters"),
-            layout: &cl_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: cluster_params.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: spheres_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: clusters_buf.as_entire_binding(),
-                },
+        );
+        let cluster_group = bind::group(
+            device,
+            "clusters",
+            &cl_layout,
+            &[
+                bind::whole(0, &cluster_params),
+                bind::whole(1, &spheres_buf),
+                bind::whole(2, &clusters_buf),
             ],
-        });
+        );
         let module = crate::shader(device, "clusters", "clusters");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("clusters"),
-            bind_group_layouts: &[Some(&cl_layout)],
-            immediate_size: 0,
-        });
-        let cluster_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("clusters"),
-            layout: Some(&pl),
-            module: &module,
-            entry_point: Some("build"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+        let pl = bind::pipeline_layout(device, "clusters", &[&cl_layout]);
+        let cluster_pipeline =
+            crate::pipelines::compute_pipeline(device, "clusters", &pl, &module, "build");
 
         let atlas = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("point shadow atlas"),
@@ -428,22 +401,11 @@ impl LightsGpu {
         let atlas_view = atlas.create_view(&Default::default());
 
         // Face draws: the shadow shader with a dynamic-offset matrix per face.
-        let face_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("point shadow face"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: true,
-                        min_binding_size: wgpu::BufferSize::new(64),
-                    },
-                    count: None,
-                },
-                crate::storage_entry(1, wgpu::ShaderStages::VERTEX),
-            ],
-        });
+        let face_layout = bind::layout(
+            device,
+            "point shadow face",
+            &[bind::VERTEX.stepped(0, 64), bind::VERTEX.storage(1)],
+        );
         let face_uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("point shadow faces"),
             size: FACE_UNIFORM_STRIDE * MAX_FACES_PER_FRAME as u64,
@@ -481,24 +443,15 @@ impl LightsGpu {
         face_uniforms: &wgpu::Buffer,
         instances: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("point shadow face"),
+        bind::group(
+            device,
+            "point shadow face",
             layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                        buffer: face_uniforms,
-                        offset: 0,
-                        size: wgpu::BufferSize::new(64),
-                    }),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: instances.as_entire_binding(),
-                },
+            &[
+                bind::part(0, face_uniforms, 0, 64),
+                bind::whole(1, instances),
             ],
-        })
+        )
     }
 
     /// Chooses this frame's lights and shadow slots, uploads them, and says which faces to draw.

@@ -1,5 +1,7 @@
 //! Local exposure (ADR 0096): a room seen from the deck lifted, the day seen from a room lowered.
 
+use crate::bind;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LocalExposure {
     pub lift: LocalSide,
@@ -75,11 +77,7 @@ impl LocalGpu {
         size: (u32, u32),
     ) -> LocalGpu {
         let module = crate::shader(device, "local", "local");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("local"),
-            bind_group_layouts: &[Some(layout)],
-            immediate_size: 0,
-        });
+        let pl = bind::pipeline_layout(device, "local", &[layout]);
         let pipeline =
             |label, fs| crate::fullscreen_pipeline(device, label, &module, &pl, fs, FORMAT, None);
         let (views, groups) = Self::over(device, layout, sampler, hdr, size);
@@ -148,24 +146,16 @@ impl LocalGpu {
                 contents: bytemuck::cast_slice(&data),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("local"),
+            bind::group(
+                device,
+                "local",
                 layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: params.as_entire_binding(),
-                    },
+                &[
+                    bind::view(0, view),
+                    bind::sampler(1, sampler),
+                    bind::whole(2, &params),
                 ],
-            })
+            )
         };
         let groups = [
             // The gather's step is a texel of the scene.

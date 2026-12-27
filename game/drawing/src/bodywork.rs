@@ -4,26 +4,36 @@ use crate::body_run::{self, BodyRun};
 use crate::mesh_builder::MeshBuilder;
 use crate::ship_drawing::{self, BodyFrame, BodyScope, Sorting, PAINTS};
 use sim::ship_layout::ShipLayout;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// Runs a count of works, each given its number, and returns once all are done.
 pub type Spread<'a> = &'a (dyn Fn(usize, &(dyn Fn(usize) + Sync)) + Sync);
 
 pub fn threads(count: usize, work: &(dyn Fn(usize) + Sync)) {
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let width = std::thread::available_parallelism()
-        .map_or(1, |n| n.get())
-        .min(count)
-        .max(1);
+    spread_over(cores(), count, work);
+}
+
+/// Half the threads: a match and its bots run on the rest.
+pub fn half_threads(count: usize, work: &(dyn Fn(usize) + Sync)) {
+    spread_over(cores() / 2, count, work);
+}
+
+fn cores() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get())
+}
+
+fn spread_over(width: usize, count: usize, work: &(dyn Fn(usize) + Sync)) {
+    let next = AtomicUsize::new(0);
     let take = || loop {
-        let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let at = next.fetch_add(1, Ordering::Relaxed);
         if at >= count {
             break;
         }
         work(at);
     };
     std::thread::scope(|scope| {
-        for _ in 1..width {
+        for _ in 1..width.min(count) {
             scope.spawn(take);
         }
         take();

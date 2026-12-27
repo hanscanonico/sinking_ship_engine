@@ -1,5 +1,6 @@
 //! TAA (ADR 0037): Halton jitter, motion vectors, YCoCg clipping, then CAS.
 
+use crate::bind;
 use crate::shutter;
 use bytemuck::{Pod, Zeroable};
 #[cfg(test)]
@@ -169,35 +170,28 @@ pub(crate) struct TaaInputs<'a> {
 
 impl Taa {
     pub fn new(device: &wgpu::Device, inputs: &TaaInputs, w: u32, h: u32) -> Self {
-        let frag = wgpu::ShaderStages::FRAGMENT;
-        let float = |binding| crate::texture_entry(binding, wgpu::TextureViewDimension::D2);
-        let resolve_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("taa resolve"),
-            entries: &[
+        let float = |binding| bind::FRAGMENT.texture(binding, wgpu::TextureViewDimension::D2);
+        let resolve_layout = bind::layout(
+            device,
+            "taa resolve",
+            &[
                 float(0),
                 float(1),
-                crate::depth_entry(2),
-                crate::depth_entry(3),
+                bind::FRAGMENT.depth(2, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.depth(3, wgpu::TextureViewDimension::D2),
                 float(4),
                 float(5),
-                crate::sampler_entry(6, wgpu::SamplerBindingType::Filtering),
-                crate::uniform_entry(7, frag),
-                crate::storage_entry(8, frag),
+                bind::FRAGMENT.sampler(6),
+                bind::FRAGMENT.uniform(7),
+                bind::FRAGMENT.storage(8),
             ],
-        });
-        let finish_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("taa finish"),
-            entries: &[float(0), crate::uniform_entry(1, frag)],
-        });
+        );
+        let finish_layout =
+            bind::layout(device, "taa finish", &[float(0), bind::FRAGMENT.uniform(1)]);
         let resolve_module = crate::shader(device, "taa resolve", "taa");
         let finish_module = crate::shader(device, "taa finish", "taa_finish");
-        let layout = |label, group: &wgpu::BindGroupLayout| {
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some(label),
-                bind_group_layouts: &[Some(group)],
-                immediate_size: 0,
-            })
-        };
+        let layout =
+            |label, group: &wgpu::BindGroupLayout| bind::pipeline_layout(device, label, &[group]);
         let resolve = crate::fullscreen_pipeline(
             device,
             "taa resolve",
@@ -293,28 +287,30 @@ impl Taa {
         };
         let history = [make("taa history 0"), make("taa history 1")];
         let resolve_group = |read: &wgpu::TextureView| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("taa resolve"),
-                layout: resolve_layout,
-                entries: &[
-                    entry(0, view(inputs.color)),
-                    entry(1, view(read)),
-                    entry(2, view(inputs.depth)),
-                    entry(3, view(inputs.scene_depth)),
-                    entry(4, view(inputs.velocity)),
-                    entry(5, view(inputs.reactive)),
-                    entry(6, wgpu::BindingResource::Sampler(inputs.sampler)),
-                    entry(7, params.as_entire_binding()),
-                    entry(8, inputs.exposure.as_entire_binding()),
+            bind::group(
+                device,
+                "taa resolve",
+                resolve_layout,
+                &[
+                    bind::view(0, inputs.color),
+                    bind::view(1, read),
+                    bind::view(2, inputs.depth),
+                    bind::view(3, inputs.scene_depth),
+                    bind::view(4, inputs.velocity),
+                    bind::view(5, inputs.reactive),
+                    bind::sampler(6, inputs.sampler),
+                    bind::whole(7, params),
+                    bind::whole(8, inputs.exposure),
                 ],
-            })
+            )
         };
         let finish_group = |read: &wgpu::TextureView| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("taa finish"),
-                layout: finish_layout,
-                entries: &[entry(0, view(read)), entry(1, params.as_entire_binding())],
-            })
+            bind::group(
+                device,
+                "taa finish",
+                finish_layout,
+                &[bind::view(0, read), bind::whole(1, params)],
+            )
         };
         // Writing history 0 reads history 1, and the other way round.
         let resolve_groups = [resolve_group(&history[1]), resolve_group(&history[0])];
@@ -403,14 +399,6 @@ impl Taa {
         self.next = 1 - next;
         self.valid = true;
     }
-}
-
-fn entry(binding: u32, resource: wgpu::BindingResource<'_>) -> wgpu::BindGroupEntry<'_> {
-    wgpu::BindGroupEntry { binding, resource }
-}
-
-fn view(v: &wgpu::TextureView) -> wgpu::BindingResource<'_> {
-    wgpu::BindingResource::TextureView(v)
 }
 
 #[cfg(test)]

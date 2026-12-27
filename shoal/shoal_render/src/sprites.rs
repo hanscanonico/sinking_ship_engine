@@ -1,5 +1,6 @@
 //! Lit transparent cards drawn back to front after sky and sea, premultiplied (ADR 0011, 0401).
 
+use crate::bind;
 use crate::TextureHandle;
 use bytemuck::Zeroable;
 use glam::{Vec3, Vec4};
@@ -323,17 +324,14 @@ pub(crate) struct SpritesGpu {
 impl SpritesGpu {
     pub fn new(device: &wgpu::Device, frame_layout: &wgpu::BindGroupLayout) -> Self {
         let mut entries = vec![
-            crate::storage_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT),
-            crate::storage_entry(1, wgpu::ShaderStages::VERTEX),
-            crate::sampler_entry(2, wgpu::SamplerBindingType::Filtering),
+            bind::BOTH.storage(0),
+            bind::VERTEX.storage(1),
+            bind::FRAGMENT.sampler(2),
         ];
         let pictures = (0..PICTURES as u32)
-            .map(|i| crate::texture_entry(3 + i, wgpu::TextureViewDimension::D2));
+            .map(|i| bind::FRAGMENT.texture(3 + i, wgpu::TextureViewDimension::D2));
         entries.extend(pictures);
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("sprites"),
-            entries: &entries,
-        });
+        let layout = bind::layout(device, "sprites", &entries);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("sprites"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -342,11 +340,7 @@ impl SpritesGpu {
             ..Default::default()
         });
         let module = crate::shader(device, "sprites", "sprites");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("sprites"),
-            bind_group_layouts: &[Some(frame_layout), Some(&layout)],
-            immediate_size: 0,
-        });
+        let pl = bind::pipeline_layout(device, "sprites", &[frame_layout, &layout]);
         let blend = wgpu::BlendComponent {
             src_factor: wgpu::BlendFactor::One,
             dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
@@ -471,32 +465,16 @@ impl SpritesGpu {
                 .map(|i| view_of(*bound.get(i).unwrap_or(&bound[0])).expect("a picture held"))
                 .collect();
             let mut entries = vec![
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: self.cards.buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: self.order.buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
-                },
+                bind::whole(0, &self.cards.buffer),
+                bind::whole(1, &self.order.buffer),
+                bind::sampler(2, &self.sampler),
             ];
             entries.extend(
                 (3..)
                     .zip(&views)
-                    .map(|(binding, view)| wgpu::BindGroupEntry {
-                        binding,
-                        resource: wgpu::BindingResource::TextureView(view),
-                    }),
+                    .map(|(binding, view)| bind::view(binding, view)),
             );
-            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("sprites"),
-                layout: &self.layout,
-                entries: &entries,
-            });
+            let group = bind::group(device, "sprites", &self.layout, &entries);
             self.groups.truncate(page);
             self.groups.push((bound.to_vec(), group));
         }

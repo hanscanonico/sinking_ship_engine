@@ -4,7 +4,7 @@ use drawing::room_sound::{Carried, RoomShape, Round};
 use glam::Vec3;
 use shoal_audio::{Space, REACH_MOST};
 
-use crate::kit::CueKind;
+use crate::CueKind;
 
 /// Seconds from one room's answer to the next's.
 pub const SPACE_RAMP: f32 = 0.35;

@@ -633,46 +633,8 @@ impl Renderer {
         } else {
             wgpu::TextureFormat::Rgba8Unorm
         };
-        let device = &self.ctx.device;
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("material texture"),
-            size: wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: mips.len() as u32,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
-        for (level, (w, h, data)) in mips.iter().enumerate() {
-            self.ctx.queue.write_texture(
-                wgpu::TexelCopyTextureInfo {
-                    texture: &texture,
-                    mip_level: level as u32,
-                    origin: wgpu::Origin3d::ZERO,
-                    aspect: wgpu::TextureAspect::All,
-                },
-                data,
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(w * 4),
-                    rows_per_image: Some(*h),
-                },
-                wgpu::Extent3d {
-                    width: *w,
-                    height: *h,
-                    depth_or_array_layers: 1,
-                },
-            );
-        }
-        self.staged(mips.iter().map(|(_, _, level)| level.len()).sum());
-        let view = texture.create_view(&Default::default());
-        TextureHandle::of(self.tables.textures.insert(GpuTexture { view }))
+        let levels: Vec<&[u8]> = mips.iter().map(|(_, _, level)| level.as_slice()).collect();
+        self.upload_levels(format, width, height, &levels, 1, 4)
     }
 
     /// Centre (xyz) and radius (w), in its own space.

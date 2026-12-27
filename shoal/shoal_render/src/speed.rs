@@ -1,10 +1,9 @@
 //! How fast the GPU is, timed on a pass with work like a frame's (ADR 0560).
 
+use crate::bind;
 use std::time::{Duration, Instant};
 
-use crate::{
-    fullscreen_pipeline, sampler_entry, shader, texture_entry, GpuContext, HDR_FORMAT as FORMAT,
-};
+use crate::{fullscreen_pipeline, shader, GpuContext, HDR_FORMAT as FORMAT};
 
 const WIDTH: u32 = 1920;
 const HEIGHT: u32 = 1080;
@@ -80,39 +79,28 @@ impl Work {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("speed"),
-            entries: &[
-                texture_entry(0, wgpu::TextureViewDimension::D2),
-                sampler_entry(1, wgpu::SamplerBindingType::Filtering),
+        let layout = bind::layout(
+            device,
+            "speed",
+            &[
+                bind::FRAGMENT.texture(0, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.sampler(1),
             ],
-        });
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("speed"),
-            layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&noise),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-            ],
-        });
+        );
+        let group = bind::group(
+            device,
+            "speed",
+            &layout,
+            &[bind::view(0, &noise), bind::sampler(1, &sampler)],
+        );
         let module = shader(device, "speed", "speed");
-        let pipeline = |fs: &str, groups: &[Option<&wgpu::BindGroupLayout>]| {
-            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("speed"),
-                bind_group_layouts: groups,
-                immediate_size: 0,
-            });
+        let pipeline = |fs: &str, groups: &[&wgpu::BindGroupLayout]| {
+            let layout = bind::pipeline_layout(device, "speed", groups);
             fullscreen_pipeline(device, "speed", &module, &layout, fs, FORMAT, None)
         };
         Work {
             filling: pipeline("fs_fill", &[]),
-            timed: pipeline("fs", &[Some(&layout)]),
+            timed: pipeline("fs", &[&layout]),
             target: target(WIDTH, HEIGHT),
             noise,
             group,

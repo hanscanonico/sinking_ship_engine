@@ -283,7 +283,7 @@ impl SinkingView {
             let torn = !self.left_out.torn;
             self.building = std::thread::Builder::new()
                 .name("sinking bodies".into())
-                .spawn(move || Bodies::of(&plan, torn, &bodies::half_threads, making))
+                .spawn(move || Bodies::of(&plan, torn, &drawing::bodywork::half_threads, making))
                 .ok();
         }
     }

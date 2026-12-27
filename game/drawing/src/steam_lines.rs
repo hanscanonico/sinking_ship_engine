@@ -105,12 +105,7 @@ pub fn dress(fittings: &mut Fittings) {
     }
 
     for placed in placements(fittings.layout()) {
-        let middle = placed.room.area.get_center();
-        let inside = fittings.inside(crate::axes::point_of(
-            middle.x,
-            placed.room.floor_height + 1.0,
-            middle.y,
-        ));
+        let inside = fittings.inside_room(placed.room);
         fittings.add(placed.part, placed.place, inside);
     }
 }

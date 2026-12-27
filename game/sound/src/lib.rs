@@ -16,8 +16,9 @@ pub mod rng;
 pub mod score;
 pub mod ui;
 
+pub use drawing::sound_cue::{CueKind, Ground};
 pub use events::{Cue, Ears};
-pub use kit::{Clips, CueKind, Ground, SoundKit};
+pub use kit::{Clips, SoundKit};
 
 use std::collections::HashMap;
 

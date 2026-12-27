@@ -1,5 +1,6 @@
 //! Ripples: the waves and foam of water in rooms, stepped on the GPU a deck at a time (ADR 0312).
 
+use crate::bind;
 use std::sync::{Mutex, MutexGuard};
 
 use bytemuck::{Pod, Zeroable};
@@ -229,64 +230,30 @@ impl Ripples {
             texture_binding_view_dimension: None,
         });
 
-        let cs = wgpu::ShaderStages::COMPUTE;
-        let storing = |binding, read_only| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: cs,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Storage { read_only },
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let drawn = |binding| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: cs,
-            ty: wgpu::BindingType::StorageTexture {
-                access: wgpu::StorageTextureAccess::WriteOnly,
-                format: FORMAT,
-                view_dimension: wgpu::TextureViewDimension::D2,
-            },
-            count: None,
-        };
+        let drawn = |binding| bind::COMPUTE.image(binding, FORMAT, wgpu::TextureViewDimension::D2);
         let uniform_size = std::mem::size_of::<RipplesU>() as u64;
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("ripples"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: true,
-                        min_binding_size: wgpu::BufferSize::new(uniform_size),
-                    },
-                    ..crate::uniform_entry(0, cs)
-                },
-                storing(1, true),
-                storing(2, false),
-                storing(3, true),
+        let layout = bind::layout(
+            device,
+            "ripples",
+            &[
+                bind::COMPUTE.stepped(0, uniform_size),
+                bind::COMPUTE.storage(1),
+                bind::COMPUTE.written(2),
+                bind::COMPUTE.storage(3),
                 drawn(4),
-                storing(5, true),
-                storing(6, false),
+                bind::COMPUTE.storage(5),
+                bind::COMPUTE.written(6),
                 drawn(7),
             ],
-        });
-        let mip_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("ripples mips"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: cs,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
+        );
+        let mip_layout = bind::layout(
+            device,
+            "ripples mips",
+            &[
+                bind::COMPUTE.texels(0, wgpu::TextureViewDimension::D2),
                 drawn(1),
             ],
-        });
+        );
         let part = |buffer, offset, size| {
             wgpu::BindingResource::Buffer(wgpu::BufferBinding {
                 buffer,
@@ -336,19 +303,8 @@ impl Ripples {
             })
             .collect();
         let pipeline = |module: &wgpu::ShaderModule, entry: &str, layout| {
-            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some(entry),
-                bind_group_layouts: &[Some(layout)],
-                immediate_size: 0,
-            });
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(entry),
-                layout: Some(&layout),
-                module,
-                entry_point: Some(entry),
-                compilation_options: Default::default(),
-                cache: None,
-            })
+            let layout = bind::pipeline_layout(device, entry, &[layout]);
+            crate::pipelines::compute_pipeline(device, entry, &layout, module, entry)
         };
         let stepper = crate::shader(device, "ripples", "ripples");
         let halver = crate::shader(device, "ripples mips", "ripples_mips");
@@ -572,11 +528,7 @@ fn group<const N: usize>(
             resource,
         }
     });
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some(label),
-        layout,
-        entries: &entries,
-    })
+    bind::group(device, label, layout, &entries)
 }
 
 #[cfg(test)]

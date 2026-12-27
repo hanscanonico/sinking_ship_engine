@@ -1,80 +1,41 @@
 //! The frame's bind group (group 0): what every pass drawing the scene binds.
 
+use crate::bind;
 use crate::{
-    atmosphere, lights, mirror, motion, ocean, probe, probe_sh, ripples, rooms, sampler_entry,
-    screen, sea_contact, shadow, storage_entry, texture_entry, uniform_entry, wet_map, Renderer,
-    Targets,
+    atmosphere, lights, mirror, motion, ocean, probe, probe_sh, ripples, rooms, screen,
+    sea_contact, shadow, wet_map, Renderer, Targets,
 };
 
 /// Each binding as the shaders declare it (common.wgsl and its fellows).
 pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    let vs_fs = wgpu::ShaderStages::VERTEX_FRAGMENT;
     let air_entries = atmosphere::AirGpu::layout_entries();
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("frame"),
-        entries: &[
-            uniform_entry(0, vs_fs),
-            storage_entry(1, wgpu::ShaderStages::VERTEX),
-            wgpu::BindGroupLayoutEntry {
-                binding: 2,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Depth,
-                    view_dimension: wgpu::TextureViewDimension::D2Array,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                visibility: vs_fs,
-                ..sampler_entry(3, wgpu::SamplerBindingType::Comparison)
-            },
-            texture_entry(4, wgpu::TextureViewDimension::D2),
-            sampler_entry(5, wgpu::SamplerBindingType::Filtering),
-            wgpu::BindGroupLayoutEntry {
-                binding: 6,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
+    bind::layout(
+        device,
+        "frame",
+        &[
+            bind::BOTH.uniform(0),
+            bind::VERTEX.storage(1),
+            bind::FRAGMENT.depth(2, wgpu::TextureViewDimension::D2Array),
+            bind::BOTH.comparison(3),
+            bind::FRAGMENT.texture(4, wgpu::TextureViewDimension::D2),
+            bind::FRAGMENT.sampler(5),
+            bind::FRAGMENT.storage(6),
             // The lamps and their shadows, which light a sprite at its corners.
-            storage_entry(7, vs_fs),
-            storage_entry(8, vs_fs),
-            storage_entry(9, vs_fs),
-            uniform_entry(10, vs_fs),
-            wgpu::BindGroupLayoutEntry {
-                binding: 11,
-                visibility: vs_fs,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Depth,
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            texture_entry(12, wgpu::TextureViewDimension::Cube),
-            uniform_entry(13, wgpu::ShaderStages::FRAGMENT),
-            sampler_entry(14, wgpu::SamplerBindingType::Filtering),
+            bind::BOTH.storage(7),
+            bind::BOTH.storage(8),
+            bind::BOTH.storage(9),
+            bind::BOTH.uniform(10),
+            bind::BOTH.depth(11, wgpu::TextureViewDimension::D2),
+            bind::FRAGMENT.texture(12, wgpu::TextureViewDimension::Cube),
+            bind::FRAGMENT.uniform(13),
+            bind::FRAGMENT.sampler(14),
             // The screen's indirect light (ADR 0036): 15, 17 to 21; GTAO's result is binding 4.
-            uniform_entry(15, wgpu::ShaderStages::FRAGMENT),
-            texture_entry(17, wgpu::TextureViewDimension::D2),
-            texture_entry(18, wgpu::TextureViewDimension::D2),
-            texture_entry(19, wgpu::TextureViewDimension::D2),
-            wgpu::BindGroupLayoutEntry {
-                binding: 20,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            uniform_entry(21, wgpu::ShaderStages::FRAGMENT),
+            bind::FRAGMENT.uniform(15),
+            bind::FRAGMENT.texture(17, wgpu::TextureViewDimension::D2),
+            bind::FRAGMENT.texture(18, wgpu::TextureViewDimension::D2),
+            bind::FRAGMENT.texture(19, wgpu::TextureViewDimension::D2),
+            bind::FRAGMENT.texels(20, wgpu::TextureViewDimension::D2),
+            bind::FRAGMENT.uniform(21),
             // The air (ADR 0035): bindings 22 to 28.
             air_entries[0],
             air_entries[1],
@@ -84,27 +45,27 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             air_entries[5],
             air_entries[6],
             // Motion (motion.wgsl) and the shadows' blue noise (ADR 0037): bindings 30 to 32.
-            uniform_entry(30, wgpu::ShaderStages::VERTEX),
-            storage_entry(31, wgpu::ShaderStages::VERTEX),
-            texture_entry(32, wgpu::TextureViewDimension::D2),
+            bind::VERTEX.uniform(30),
+            bind::VERTEX.storage(31),
+            bind::FRAGMENT.texture(32, wgpu::TextureViewDimension::D2),
             // Her rooms lit through their openings (ADR 0045): binding 33.
-            uniform_entry(33, vs_fs),
+            bind::BOTH.uniform(33),
             // Where the sea meets her (ADR 0048): bindings 34 to 36.
-            uniform_entry(34, wgpu::ShaderStages::VERTEX_FRAGMENT),
-            texture_entry(35, wgpu::TextureViewDimension::D2Array),
-            sampler_entry(36, wgpu::SamplerBindingType::Filtering),
+            bind::BOTH.uniform(34),
+            bind::FRAGMENT.texture(35, wgpu::TextureViewDimension::D2Array),
+            bind::FRAGMENT.sampler(36),
             // The clouds' view (ADR 0078): binding 37.
             air_entries[7],
             // What indoor water has wet (ADR 0159): bindings 16 and 29.
-            texture_entry(16, wgpu::TextureViewDimension::D2Array),
-            uniform_entry(29, wgpu::ShaderStages::FRAGMENT),
+            bind::FRAGMENT.texture(16, wgpu::TextureViewDimension::D2Array),
+            bind::FRAGMENT.uniform(29),
             // A mirror's picture (ADR 0189): bindings 38 and 39.
-            texture_entry(38, wgpu::TextureViewDimension::D2Array),
-            uniform_entry(39, wgpu::ShaderStages::FRAGMENT),
+            bind::FRAGMENT.texture(38, wgpu::TextureViewDimension::D2Array),
+            bind::FRAGMENT.uniform(39),
             // The camera's instances, those hidden left out (ADR 0559): binding 40.
-            storage_entry(40, wgpu::ShaderStages::VERTEX),
+            bind::VERTEX.storage(40),
         ],
-    })
+    )
 }
 
 pub(crate) struct FrameInputs<'a> {
@@ -153,84 +114,33 @@ pub(crate) fn make(
         drawn,
     } = *inputs;
     let (shadow_view, shadow_sampler) = (&shadow.array_view, &shadow.sampler);
-    let view = |binding, v| wgpu::BindGroupEntry {
-        binding,
-        resource: wgpu::BindingResource::TextureView(v),
-    };
     let [a0, a1, a2, a3, a4, a5, a6, clouds] = air.group_entries();
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("frame"),
+    bind::group(
+        device,
+        "frame",
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: globals.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: instances.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::TextureView(shadow_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 3,
-                resource: wgpu::BindingResource::Sampler(shadow_sampler),
-            },
-            view(4, screen.gtao_view()),
-            wgpu::BindGroupEntry {
-                binding: 5,
-                resource: wgpu::BindingResource::Sampler(linear_sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 6,
-                resource: exposure_state.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 7,
-                resource: lights.lights_buf.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 8,
-                resource: lights.clusters_buf.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 9,
-                resource: lights.slots_buf.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 10,
-                resource: lights.grid_buf.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 11,
-                resource: wgpu::BindingResource::TextureView(&lights.atlas_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 12,
-                resource: wgpu::BindingResource::TextureView(&probe.cube_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 13,
-                resource: probe.uniform.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 14,
-                resource: wgpu::BindingResource::Sampler(&probe.sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 15,
-                resource: screen.uniform.as_entire_binding(),
-            },
-            view(17, screen.ssr_view()),
-            view(18, screen.ssgi_view()),
-            view(19, screen.contact_view()),
-            view(20, screen.hiz_view()),
-            wgpu::BindGroupEntry {
-                binding: 21,
-                resource: probe_sh.buffer.as_entire_binding(),
-            },
+        &[
+            bind::whole(0, globals),
+            bind::whole(1, instances),
+            bind::view(2, shadow_view),
+            bind::sampler(3, shadow_sampler),
+            bind::view(4, screen.gtao_view()),
+            bind::sampler(5, linear_sampler),
+            bind::whole(6, exposure_state),
+            bind::whole(7, &lights.lights_buf),
+            bind::whole(8, &lights.clusters_buf),
+            bind::whole(9, &lights.slots_buf),
+            bind::whole(10, &lights.grid_buf),
+            bind::view(11, &lights.atlas_view),
+            bind::view(12, &probe.cube_view),
+            bind::whole(13, &probe.uniform),
+            bind::sampler(14, &probe.sampler),
+            bind::whole(15, &screen.uniform),
+            bind::view(17, screen.ssr_view()),
+            bind::view(18, screen.ssgi_view()),
+            bind::view(19, screen.contact_view()),
+            bind::view(20, screen.hiz_view()),
+            bind::whole(21, &probe_sh.buffer),
             // The air (ADR 0035): bindings 22 to 28.
             a0,
             a1,
@@ -240,48 +150,24 @@ pub(crate) fn make(
             a5,
             a6,
             // Motion and the shadows' blue noise (ADR 0037): bindings 30 to 32.
-            wgpu::BindGroupEntry {
-                binding: 30,
-                resource: motion.uniform.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 31,
-                resource: motion.prev_models.as_entire_binding(),
-            },
-            view(32, &motion.noise_view),
+            bind::whole(30, &motion.uniform),
+            bind::whole(31, &motion.prev_models),
+            bind::view(32, &motion.noise_view),
             // Her rooms (ADR 0045).
-            wgpu::BindGroupEntry {
-                binding: 33,
-                resource: rooms.buffer.as_entire_binding(),
-            },
+            bind::whole(33, &rooms.buffer),
             // Where the sea meets her (ADR 0048).
-            wgpu::BindGroupEntry {
-                binding: 34,
-                resource: contact.uniform.as_entire_binding(),
-            },
-            view(35, ocean.disp_view()),
-            wgpu::BindGroupEntry {
-                binding: 36,
-                resource: wgpu::BindingResource::Sampler(ocean.sampler()),
-            },
+            bind::whole(34, &contact.uniform),
+            bind::view(35, ocean.disp_view()),
+            bind::sampler(36, ocean.sampler()),
             // The clouds' view (ADR 0078).
             clouds,
-            view(16, &wet_map.view),
-            wgpu::BindGroupEntry {
-                binding: 29,
-                resource: wet_map.uniform.as_entire_binding(),
-            },
-            view(38, &mirror.seen_view),
-            wgpu::BindGroupEntry {
-                binding: 39,
-                resource: mirror.uniform.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 40,
-                resource: drawn.as_entire_binding(),
-            },
+            bind::view(16, &wet_map.view),
+            bind::whole(29, &wet_map.uniform),
+            bind::view(38, &mirror.seen_view),
+            bind::whole(39, &mirror.uniform),
+            bind::whole(40, drawn),
         ],
-    })
+    )
 }
 
 /// The transparent pass's copies of the scene's colour and depth, and the foams' pictures.
@@ -293,40 +179,20 @@ pub(crate) fn make_clear_group(
     [foam, veil]: [&wgpu::TextureView; 2],
     ripples: &ripples::Ripples,
 ) -> wgpu::BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("clear"),
+    bind::group(
+        device,
+        "clear",
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&targets.scene_color_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::TextureView(&targets.scene_depth_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::Sampler(sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 3,
-                resource: wgpu::BindingResource::TextureView(foam),
-            },
-            wgpu::BindGroupEntry {
-                binding: 4,
-                resource: wgpu::BindingResource::TextureView(ripples.face()),
-            },
-            wgpu::BindGroupEntry {
-                binding: 5,
-                resource: ripples.seen().as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 6,
-                resource: wgpu::BindingResource::TextureView(veil),
-            },
+        &[
+            bind::view(0, &targets.scene_color_view),
+            bind::view(1, &targets.scene_depth_view),
+            bind::sampler(2, sampler),
+            bind::view(3, foam),
+            bind::view(4, ripples.face()),
+            bind::whole(5, ripples.seen()),
+            bind::view(6, veil),
         ],
-    })
+    )
 }
 
 impl Renderer {

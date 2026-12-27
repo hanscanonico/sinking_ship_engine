@@ -1,5 +1,7 @@
 //! The room probe's irradiance as nine SH, each a vec4 (ADR 0036, ADR 0004).
 
+use crate::bind;
+
 const SIZE: u64 = 9 * 16;
 
 pub(crate) struct ProbeSh {
@@ -12,76 +14,35 @@ pub(crate) struct ProbeSh {
 impl ProbeSh {
     /// `raw` is the capture's cube with its box-filtered mips.
     pub fn new(device: &wgpu::Device, raw: &wgpu::TextureView, sampler: &wgpu::Sampler) -> ProbeSh {
-        let compute = wgpu::ShaderStages::COMPUTE;
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("probe sh"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: compute,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::Cube,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: compute,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: compute,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: false },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
+        let layout = bind::layout(
+            device,
+            "probe sh",
+            &[
+                bind::COMPUTE.texture(0, wgpu::TextureViewDimension::Cube),
+                bind::COMPUTE.sampler(1),
+                bind::COMPUTE.written(2),
             ],
-        });
+        );
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("probe sh"),
             size: SIZE,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::UNIFORM,
             mapped_at_creation: false,
         });
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("probe sh"),
-            layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(raw),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: buffer.as_entire_binding(),
-                },
+        let group = bind::group(
+            device,
+            "probe sh",
+            &layout,
+            &[
+                bind::view(0, raw),
+                bind::sampler(1, sampler),
+                bind::whole(2, &buffer),
             ],
-        });
+        );
         let module = crate::shader(device, "probe sh", "probe_sh");
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("probe sh"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("probe sh"),
-            layout: Some(&pl),
-            module: &module,
-            entry_point: Some("cs_sh"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+        let pl = bind::pipeline_layout(device, "probe sh", &[&layout]);
+        let pipeline =
+            crate::pipelines::compute_pipeline(device, "probe sh", &pl, &module, "cs_sh");
         ProbeSh {
             pipeline,
             group,
