@@ -501,7 +501,7 @@ mod tests {
         };
         let press = frame(&mut ctx, &look, &ready, enter);
         assert_eq!(press, Some(ResultsPress::Again));
-        let mut screen = ResultsScreen::new();
+        let mut screen = ResultsScreen::default();
         screen.update(0.0, false, true);
         assert_eq!(
             screen.press(1.0, press.unwrap(), false, false),
