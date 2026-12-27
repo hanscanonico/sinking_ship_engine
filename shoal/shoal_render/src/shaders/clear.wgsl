@@ -2000,7 +2000,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let airy = hides / (hides + absorb.g + 1e-4);
     let leans = clamp(MURK_SHAPES * nv * dot(n - geo, eyeward), -AIR_SHAPED, AIR_SHAPED);
     let leant = 1.0 + airy * leans;
-    let paled = AIR_HUE * mix(AIR_PALES.x, AIR_PALES.y, saturate(face.air));
+    // Under the sky it is the sea's: in a room's hue it is mud beside it by day, black by night.
+    let paled = select(AIR_HUE, scatter, field && !torrent && !inside) * mix(AIR_PALES.x, AIR_PALES.y, saturate(face.air));
     // Lit as from the lamps ahead and over it, by its waves: by the mesh alone foam is a sheet.
     let ahead = normalize(vec3<f32>(-v.x, 0.0, -v.z) + vec3<f32>(1e-5, 0.0, 0.0));
     let lamp = normalize(ahead * FORM_AHEAD + cross(ahead, vec3<f32>(0.0, 1.0, 0.0)) * FORM_ASIDE + vec3<f32>(0.0, 1.0, 0.0));

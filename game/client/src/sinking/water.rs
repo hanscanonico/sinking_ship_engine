@@ -41,6 +41,11 @@ pub fn sea_wet(layers: u32) -> Wet {
     }
 }
 
+/// Lit as her rooms are, water on a deck under the sky is black at night.
+fn water_layers(open: bool) -> u32 {
+    LAYER_NO_SEA | if open { LAYER_OPEN_AIR } else { LAYER_INSIDE }
+}
+
 /// Pour mesh kinds: a fall or froth, plus `OUTDOOR` for the open air.
 pub const POURS: usize = 4;
 pub const FALL: usize = 0;
@@ -61,7 +66,7 @@ struct PieceWater {
 pub struct WaterMeshes {
     pub sheets: Vec<MeshData>,
     pub pours: Vec<MeshData>,
-    /// The water running over her decks near the eye, that under a pocket (ADR 0159), and the fouled.
+    /// Her decks' water near the eye: a room's, a pocket's (ADR 0159), the fouled, that under the sky.
     pub flood: [MeshData; FLOODS],
     pub wet: WetDecks,
     pub ripples: Vec<flood_ripples::RippleDeck>,
@@ -73,7 +78,8 @@ pub struct WaterMeshes {
     pub bursts: Vec<Burst>,
 }
 
-pub const FLOODS: usize = 3;
+pub const FLOODS: usize = 4;
+pub const OPEN_FLOOD: usize = 3;
 
 struct PieceJob {
     index: usize,
@@ -321,10 +327,12 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
         let straining = water.bursts.iter();
         let needles = straining.flat_map(|look| look.needles(job.seconds));
         poured.bodies.extend(needles.chain(piece.pours));
-        let mut stepped = (Vec::new(), Vec::new());
+        let mut stepped = [(Vec::new(), Vec::new()), (Vec::new(), Vec::new())];
         if let Some(flood) = &water.flood {
             let look_of = |cell: usize| {
-                if piece.now.pockets.get(cell).is_some_and(|&held| held > 0.0) {
+                if flood.open(cell) {
+                    OPEN_FLOOD
+                } else if piece.now.pockets.get(cell).is_some_and(|&held| held > 0.0) {
                     1
                 } else if flood.fouled(cell) {
                     2
@@ -333,12 +341,13 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
                 }
             };
             water.mesher.read(flood, piece.seen);
-            meshes.flood = [0, 1, 2].map(|look| {
+            meshes.flood = [0, 1, 2, OPEN_FLOOD].map(|look| {
                 let mut made = FloodMesh::default();
                 let takes = |cell| look_of(cell) == look;
-                made.falls = std::mem::take(&mut stepped);
+                let falls = &mut stepped[usize::from(look == OPEN_FLOOD)];
+                made.falls = std::mem::take(falls);
                 water.mesher.add(flood, piece.seen, takes, &mut made);
-                stepped = std::mem::take(&mut made.falls);
+                *falls = std::mem::take(&mut made.falls);
                 MeshData {
                     vertices: bytemuck::cast_slice(&made.vertices).to_vec(),
                     indices: made.indices,
@@ -374,15 +383,17 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
             meshes.bursts = flood_spray::bursts(flood, glam_of(piece.seen));
         }
         pour_meshes(&poured.placed, &mut meshes.pours);
-        let falls = &mut meshes.pours[FALL];
-        let first = falls.vertices.len() as u32;
-        falls
-            .vertices
-            .extend_from_slice(bytemuck::cast_slice(&stepped.0));
-        falls.indices.extend(stepped.1.iter().map(|i| first + i));
+        for (kind, (vertices, indices)) in [FALL, FALL + OUTDOOR].into_iter().zip(&stepped) {
+            let falls = &mut meshes.pours[kind];
+            let first = falls.vertices.len() as u32;
+            falls
+                .vertices
+                .extend_from_slice(bytemuck::cast_slice(vertices));
+            falls.indices.extend(indices.iter().map(|i| first + i));
+        }
         // Last of the mesh, so drawn over the steps' falls under it.
         for body in &poured.bodies {
-            body_mesh(body, falls);
+            body_mesh(body, &mut meshes.pours[FALL]);
         }
         if built.pocket.is_none() {
             if let Some((at, reach)) = water.pours.light_pocket(piece.seen) {
@@ -933,12 +944,19 @@ impl WaterGpu {
             r.add_material(&froth_look(false)),
             r.add_material(&pocketed(sheet_look())),
             r.add_material(&fouled(sheet_look())),
+            r.add_material(&shipped(sheet_look())),
+            r.add_material(&froth_look(false)),
         ];
         let pours = [
             r.add_material(&fall_look()),
             r.add_material(&froth_look(true)),
         ];
-        let looks = [flood_look(), pocketed(flood_look()), fouled(flood_look())];
+        let looks = [
+            flood_look(),
+            pocketed(flood_look()),
+            fouled(flood_look()),
+            shipped(flood_look()),
+        ];
         let floods = looks.map(|look| r.add_material(&look));
         WaterGpu {
             sheets,
@@ -974,13 +992,13 @@ impl WaterGpu {
                     floods: made(FLOODS),
                 }
             });
-            for ((&mesh, data), &paint) in floods.iter().zip(&made.flood).zip(&self.floods) {
+            for (look, (&mesh, data)) in floods.iter().zip(&made.flood).enumerate() {
                 if fresh {
                     r.update_mesh(mesh, data);
                 }
                 if !data.indices.is_empty() {
-                    let item = DrawItem::new(mesh, paint, matrix);
-                    out.push(item.with_layers(LAYER_INSIDE | LAYER_NO_SEA));
+                    let item = DrawItem::new(mesh, self.floods[look], matrix);
+                    out.push(item.with_layers(water_layers(look == OPEN_FLOOD)));
                 }
             }
             for (paint, (&mesh, data)) in sheets.iter().zip(&made.sheets).enumerate() {
@@ -988,10 +1006,10 @@ impl WaterGpu {
                     r.update_mesh(mesh, data);
                 }
                 if !data.indices.is_empty() {
-                    out.push(
-                        DrawItem::new(mesh, self.sheets[paint], matrix)
-                            .with_layers(LAYER_INSIDE | LAYER_NO_SEA),
-                    );
+                    let open =
+                        matches!(paint, inner_water::OPEN_PAINT | inner_water::OPEN_LIP_PAINT);
+                    let item = DrawItem::new(mesh, self.sheets[paint], matrix);
+                    out.push(item.with_layers(water_layers(open)));
                 }
             }
             for (kind, (&mesh, data)) in pours.iter().zip(&made.pours).enumerate() {

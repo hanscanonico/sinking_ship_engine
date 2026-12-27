@@ -27,11 +27,13 @@ pub(crate) const SHALLOW: f64 = 0.4;
 pub const LIP: f64 = 0.3;
 pub(crate) const LIP_LIFT: f64 = 0.004;
 pub const CLEAR: f64 = 0.008;
-/// Shallow, deep, a front's lip, under a pocket, fouled.
-pub const PAINTS: usize = 5;
+/// Shallow, deep, a front's lip, under a pocket, fouled, and under the sky: its water and its lip.
+pub const PAINTS: usize = 7;
 pub const LIP_PAINT: usize = 2;
 pub(crate) const POCKET_PAINT: usize = 3;
 pub const FOULED_PAINT: usize = 4;
+pub const OPEN_PAINT: usize = 5;
+pub const OPEN_LIP_PAINT: usize = 6;
 /// Water further than `NEAR` from the eye is redrawn one frame in `EVERY`, kept between.
 pub const NEAR: f64 = 30.0;
 pub const EVERY: usize = 6;
@@ -198,10 +200,10 @@ impl InnerWater {
                         &mut self.reaches,
                     )
                 });
-                let own = if pocket {
-                    Some(POCKET_PAINT)
-                } else {
-                    fouled(self.structure.cells[cell].kind).then_some(FOULED_PAINT)
+                let own = match self.structure.cells[cell].kind {
+                    kind if open(kind) => Some(OPEN_PAINT),
+                    _ if pocket => Some(POCKET_PAINT),
+                    kind => fouled(kind).then_some(FOULED_PAINT),
                 };
                 for aabb in left.into_iter().flatten() {
                     if masked {
@@ -370,7 +372,12 @@ impl InnerWater {
         let level = level.max(lowest(aabb, aabb.position.y + CellMap::DRY, up) + CLEAR);
         let paint = own.unwrap_or_else(|| paint_of(aabb, level, up));
         self.layer(builder, aabb, level, up, paint, 0.0);
-        self.layer(builder, aabb, level, up, LIP_PAINT, LIP);
+        let lip = if paint == OPEN_PAINT {
+            OPEN_LIP_PAINT
+        } else {
+            LIP_PAINT
+        };
+        self.layer(builder, aabb, level, up, lip, LIP);
     }
 
     /// Where spans part or join between stations, the strip is squared off at its middle.
@@ -611,6 +618,11 @@ fn on_level(level: f64, up: Vec3, bow: f64, starboard: f64) -> glam::Vec3 {
 /// Whether the water in such a cell is fouled with its bilge's oil and rust.
 pub fn fouled(kind: CellKind) -> bool {
     kind == CellKind::Machinery
+}
+
+/// Whether such a cell is a deck under the sky, which lights the water on it.
+pub fn open(kind: CellKind) -> bool {
+    kind == CellKind::OpenWell
 }
 
 fn paint_of(aabb: Aabb, level: f64, up: Vec3) -> usize {
