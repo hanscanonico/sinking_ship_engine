@@ -2,7 +2,7 @@ livery scheme hull - bottom - house - funnel 620,150,80 funnel_top 120,120,120 a
 livery lines sheer 920,910,860 80 150 boot - upper -
 livery names "VIGILANT" "VIGILANT" "LIVERPOOL" in 920,910,860
 livery bow "VIGILANT" at 10060 foot 1910 high 280
-livery stern "VIGILANT" at 1000000 foot 330 high 240
+livery stern "VIGILANT" at 1000000 foot 385 high 280
 livery port_of -
 livery laid 1 bands 1 port rows 12fcc35cbeb4540a
 rooms 5 Engine 2 Helm 1 Service 1 Steerage 1
@@ -16,8 +16,8 @@ fittings DoorFittings placements 285 quads 0 signs 0 panes 0 8489a666929c7234
 fittings EngineGratings placements 17 quads 0 signs 0 panes 0 c425425504302131
 fittings HoldDressing placements 4 quads 0 signs 0 panes 0 1e10eeeac955d7eb
 fittings HouseDressing placements 9 quads 0 signs 0 panes 0 338b19916dd4cdea
-fittings HullGear placements 3 quads 0 signs 0 panes 0 9cd058f91f38affd
-fittings MachineryFittings placements 54 quads 0 signs 0 panes 0 87169068b782386a
+fittings HullGear placements 3 quads 0 signs 0 panes 0 4428a197c7c683a5
+fittings MachineryFittings placements 54 quads 0 signs 0 panes 0 bbd1782b2abd88bf
 fittings MooringFittings placements 16 quads 0 signs 0 panes 0 028e0c09c9ab593b
 fittings PortFittings placements 19 quads 0 signs 0 panes 0 cc6cf13b1562fbce
 fittings ServiceFittings placements 57 quads 0 signs 0 panes 0 c75407992f9a5fa8

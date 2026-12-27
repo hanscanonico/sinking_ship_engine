@@ -36,6 +36,8 @@ pub const PLANK: Vec3 = Vec3::new(1.1, 0.07, 0.16);
 pub const CRATE_SIDE: f32 = 0.62;
 pub(crate) const CRATE_ABOVE: f32 = 0.14;
 pub(crate) const BATTEN: f32 = 0.06;
+/// The least and most corner of the kit's chair adrift: its seat awash, its back out of the water.
+pub const CHAIR: [Vec3; 2] = [Vec3::new(-0.7, -0.45, -0.28), Vec3::new(0.7, 0.4, 0.28)];
 pub(crate) const BELT_RADIUS: f32 = 0.3;
 pub(crate) const BELT_THICK: f32 = 0.075;
 pub(crate) const BELT_AROUND: usize = 20;

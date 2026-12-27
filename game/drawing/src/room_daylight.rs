@@ -112,6 +112,52 @@ fn out_to_her_shell(
     )
 }
 
+/// Metres past a room's end its box is taken out over a recess in no room, looked along by steps.
+const RECESS_MOST: f32 = 6.0;
+const RECESS_STEP: f32 = 0.1;
+
+/// A box's x at each end, taken out to the wall where her deck goes on past the room's own end.
+fn out_to_its_ends(
+    layout: &ShipLayout,
+    cells: &CellMap,
+    room: usize,
+    (min, max): (Vec3, Vec3),
+) -> (f32, f32) {
+    let floor = layout.rooms[room].floor_height;
+    let area = layout.rooms[room].area;
+    let open_at = |x: f32, across: f64| -> bool {
+        let at = Vec2::new(x as f64, area.position.y + area.size.y * across);
+        let z = at.y;
+        let cell = cells.cell_at(sim::vec3::Vec3::new(at.x, floor + SIDE_HEIGHT, z));
+        let in_her = cell != CellMap::NONE
+            && cells.structure().cells[cell as usize].kind != CellKind::OpenWell;
+        let level = |height: f64| (height - floor).abs() < FLOOR_OVER as f64;
+        let decked = (layout.platforms.iter())
+            .any(|p| (p.height - floor).abs() < COVER_NEAR && p.contains(at.x, z));
+        let taken = (layout.rooms.iter().enumerate())
+            .any(|(k, r)| k != room && level(r.floor_height) && r.area.has_point(at));
+        let walled = layout.blockers.iter().any(|b| {
+            room_walls::plan_of(b).grow(0.05).has_point(at)
+                && b.bottom < floor + SIDE_HEIGHT
+                && b.top > floor + SIDE_HEIGHT
+        });
+        in_her && decked && !taken && !walled
+    };
+    // Half its breadth, so a doorway does not take it on into what lies past its wall.
+    let open = |x: f32| {
+        [0.25, 0.4, 0.5, 0.6, 0.75]
+            .into_iter()
+            .all(|k| open_at(x, k))
+    };
+    let reach = |from: f32, way: f32| -> f32 {
+        let steps = 1..=(RECESS_MOST / RECESS_STEP) as i32;
+        let far = steps.map(|k| k as f32 * RECESS_STEP);
+        let far = far.take_while(|d| open(from + way * d)).last();
+        from + way * far.unwrap_or(0.0)
+    };
+    (reach(min.x, -1.0), reach(max.x, 1.0))
+}
+
 /// Shoal's MAX_ROOMS.
 pub const MOST: usize = 64;
 pub const REACH: f32 = 30.0;
@@ -378,6 +424,7 @@ impl RoomDaylight {
             let (mut min, mut max) = box_of(room, &cells);
             max.y = max.y.min(deck_over(layout, &overhead, room));
             (min.z, max.z) = out_to_her_shell(layout, &shape, index, (min, max));
+            (min.x, max.x) = out_to_its_ends(layout, &cells, index, (min, max));
             boxes.push(RoomBox {
                 room: index,
                 min,
@@ -385,6 +432,7 @@ impl RoomDaylight {
                 albedo: lining_albedo(&linings.of_room(index, &cells), min, max),
             });
         }
+        let wells = wells(layout, &mut boxes);
         let halls = boxes.len();
         let grand = Grand::of(layout);
         for storey in &grand.storeys {
@@ -494,6 +542,28 @@ impl RoomDaylight {
         }
 
         seams(layout, &boxes[..decks], &mut openings);
+        for &(under, well) in &wells {
+            let (min, size) = (boxes[well].min, boxes[well].max - boxes[well].min);
+            // Lit by the rooms round it, each by its side of it: light is carried one room on alone.
+            let round = openings.iter().filter(|o| o.room == well);
+            let round: Vec<(Beyond, f32)> = round.map(|o| (o.beyond, o.area())).collect();
+            let sides: f32 = round.iter().map(|(_, area)| area).sum();
+            let mut ways = vec![(well, Beyond::Room(under), 1.0)];
+            ways.extend(round.iter().map(|&(k, area)| (under, k, area / sides)));
+            if round.is_empty() {
+                ways.push((under, Beyond::Room(well), 1.0));
+            }
+            openings.extend(ways.into_iter().map(|(room, beyond, through)| Opening {
+                room,
+                corner: min,
+                along: Vec3::X * size.x,
+                up: Vec3::Z * size.z,
+                beyond,
+                through,
+                gate: Gate::Open,
+                blend: size.x.min(size.z).min(SEAM_BLEND),
+            }));
+        }
         for (hall, dome) in domes {
             let (min, size) = (boxes[dome].min, boxes[dome].max - boxes[dome].min);
             for (room, beyond, through) in [(hall, dome, DRUM_SEEN), (dome, hall, 1.0)] {
@@ -625,7 +695,8 @@ impl RoomDaylight {
             };
             let known =
                 |opening: &Opening| opening.room == below && opening.beyond == Beyond::Room(above);
-            if below == above || openings.iter().any(known) {
+            let well = wells.contains(&(below, above));
+            if below == above || well || openings.iter().any(known) {
                 continue;
             }
             for (room, beyond) in [(below, above), (above, below)] {
@@ -1047,6 +1118,127 @@ fn share_of(under: &RoomBox, corner: Vec3, along: Vec3, up: Vec3) -> Option<[Vec
         let corner = Vec3::new(min.x, corner.y, min.z);
         [corner, Vec3::X * long, Vec3::Z * wide]
     })
+}
+
+/// Least of a room under another's floor, metres either way, for that floor to be its deckhead.
+const WELL_ROOM: f32 = 1.0;
+/// Share of a room's plan open over it at most: more, and the floor partway up is a gallery.
+const WELL_MOST: f32 = 0.5;
+
+/// A room ends under a floor over most of it, its open well a box of its own (ADR 0564).
+fn wells(layout: &ShipLayout, boxes: &mut Vec<RoomBox>) -> Vec<(usize, usize)> {
+    let rooms = boxes.len();
+    let mut found = Vec::new();
+    let mut at = 0;
+    while at < boxes.len() {
+        let floor = floor_partway_up(&boxes[at], &boxes[..rooms]);
+        let size = boxes[at].max - boxes[at].min;
+        let decked = |y: &f32| {
+            let bare = open_at(layout, &boxes[at], *y, &[]);
+            let area: f32 = bare.iter().map(|(a, b)| (*b - *a).element_product()).sum();
+            area < WELL_MOST * size.x * size.z
+        };
+        if let Some(y) = floor.filter(decked) {
+            let open = open_at(layout, &boxes[at], y, boxes);
+            let top = std::mem::replace(&mut boxes[at].max.y, y);
+            for (from, to) in open {
+                let well = RoomBox {
+                    min: Vec3::new(from.x, y, from.y),
+                    max: Vec3::new(to.x, top, to.y),
+                    ..boxes[at].clone()
+                };
+                found.push((at, boxes.len()));
+                boxes.push(well);
+            }
+        }
+        at += 1;
+    }
+    found
+}
+
+/// The lowest floor of another room's laid over part of a box, partway up it.
+fn floor_partway_up(under: &RoomBox, rooms: &[RoomBox]) -> Option<f32> {
+    let over = |b: &&RoomBox| {
+        let shared = under.max.min(b.max) - under.min.max(b.min);
+        b.min.y - under.min.y > SEAM_STEP
+            && under.max.y - b.min.y > SEAM_HIGH
+            && shared.x > WELL_ROOM
+            && shared.z > WELL_ROOM
+    };
+    let floors = rooms.iter().filter(over).map(|b| b.min.y);
+    floors.min_by(f32::total_cmp)
+}
+
+/// What of a box's plan has no deck up to a height and no room at it, in rectangles.
+fn open_at(
+    layout: &ShipLayout,
+    under: &RoomBox,
+    y: f32,
+    boxes: &[RoomBox],
+) -> Vec<(glam::Vec2, glam::Vec2)> {
+    let (least, most) = (under.min.y + DECK_LEAST as f32, y + SEAM_STEP);
+    let decks = layout.platforms.iter().filter(|p| {
+        let height = p.height as f32;
+        !p.in_a_stair() && height > least && height < most
+    });
+    let decks = decks
+        .map(|p| (p.area.position, p.area.end()))
+        .map(|(a, b)| {
+            let corner = |v: Vec2| glam::Vec2::new(v.x as f32, v.y as f32);
+            (corner(a), corner(b))
+        });
+    let level = boxes.iter().filter(|b| (b.min.y - y).abs() < SEAM_STEP);
+    let level = level.map(|b| {
+        let plan = |v: Vec3| glam::Vec2::new(v.x, v.z);
+        (plan(b.min), plan(b.max))
+    });
+    let shut: Vec<(glam::Vec2, glam::Vec2)> = decks.chain(level).collect();
+    let cuts = |axis: usize, from: f32, to: f32| {
+        let edges = shut.iter().flat_map(|(a, b)| [a[axis], b[axis]]);
+        let mut cuts: Vec<f32> = edges.filter(|&c| c > from && c < to).collect();
+        cuts.extend([from, to]);
+        cuts.sort_by(f32::total_cmp);
+        cuts.dedup_by(|a, b| *a - *b < 0.01);
+        cuts
+    };
+    let across = cuts(0, under.min.x, under.max.x);
+    let along = cuts(1, under.min.z, under.max.z);
+    let (wide, deep) = (across.len() - 1, along.len() - 1);
+    let mut free = vec![false; wide * deep];
+    for i in 0..wide {
+        for j in 0..deep {
+            let middle = glam::Vec2::new(
+                (across[i] + across[i + 1]) * 0.5,
+                (along[j] + along[j + 1]) * 0.5,
+            );
+            let holds = |(a, b): &(glam::Vec2, glam::Vec2)| {
+                middle.cmpge(*a).all() && middle.cmple(*b).all()
+            };
+            free[i * deep + j] = !shut.iter().any(holds);
+        }
+    }
+    let mut found = Vec::new();
+    for i in 0..wide {
+        for j in 0..deep {
+            if !free[i * deep + j] {
+                continue;
+            }
+            let last = (j..deep).take_while(|&k| free[i * deep + k]).count() + j;
+            let whole = |k: &usize| (j..last).all(|n| free[k * deep + n]);
+            let end = (i..wide).take_while(whole).count() + i;
+            for k in i..end {
+                free[k * deep + j..k * deep + last].fill(false);
+            }
+            let (from, to) = (
+                glam::Vec2::new(across[i], along[j]),
+                glam::Vec2::new(across[end], along[last]),
+            );
+            if (to - from).min_element() >= SEAM_LEAST {
+                found.push((from, to));
+            }
+        }
+    }
+    found
 }
 
 /// Openings both ways where two rooms meet with no wall between; a doorway's own are kept.

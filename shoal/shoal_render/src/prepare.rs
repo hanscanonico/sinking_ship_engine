@@ -109,7 +109,8 @@ impl Renderer {
             items,
             &order,
             &lookups,
-            (&cam_f, &cascade_f, self.view.hidden),
+            (&cam_f, &cascade_f),
+            (self.view.hidden, self.view.shadeless),
             &mut scratch,
         );
         mark("seen");
@@ -678,7 +679,8 @@ fn cull_items(
     items: &[DrawItem],
     order: &[u32],
     lookups: &Lookups,
-    (cam_f, cascade_f, hidden): (&cull::Frustum, &[cull::Frustum], u32),
+    (cam_f, cascade_f): (&cull::Frustum, &[cull::Frustum]),
+    (hidden, shadeless): (u32, u32),
     scratch: &mut Scratch,
 ) {
     let n = order.len();
@@ -695,8 +697,13 @@ fn cull_items(
                 for ((out, model), &i) in places.zip(&order[from..]) {
                     let it = &items[i as usize];
                     *model = it.transform.to_cols_array_2d();
+                    let shades = if it.layers & shadeless == 0 {
+                        cascade_f
+                    } else {
+                        &[]
+                    };
                     *out = match it.layers & hidden {
-                        0 => Seen::of(it, bounds, looks, cam_f, cascade_f),
+                        0 => Seen::of(it, bounds, looks, cam_f, shades),
                         _ => Seen::hidden(it),
                     };
                 }

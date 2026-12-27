@@ -28,7 +28,7 @@ fn font() -> SignFont {
 
 fn placements(layout: &Arc<sim::ship_layout::ShipLayout>) -> (RoomWalls, Vec<Placed>) {
     let mut walls = RoomWalls::new(Arc::clone(layout));
-    let placed = corridors::placements(&mut walls, None, None);
+    let placed = corridors::placements(&mut walls, None);
     (walls, placed)
 }
 

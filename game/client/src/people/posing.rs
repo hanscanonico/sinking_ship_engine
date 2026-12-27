@@ -3,7 +3,9 @@
 use super::bones::{blend, over_legs, Bones, Marks};
 use super::crowd::{Crowd, Shown};
 use super::holds::on_ring;
-use super::posture::{drawn_in, held_or_eased, out_of_body, parted, Posture, MOST_GIVEN};
+use super::posture::{
+    drawn_in, held_or_eased, out_of_body, parted, Posture, MOST_GIVEN, WRIST_OFF,
+};
 use super::stands::{Stand, HEAD};
 use crate::grasp::{self, Reach};
 use drawing::axes::{point, to_sim};
@@ -180,6 +182,9 @@ impl Posing<'_> {
                 self.stand_on(walls, stand, on_her, posture, drawn_in(stand.feet));
             }
         });
+        if !afloat && !holds_on(stand, frame.figure_move) {
+            self.clear_skirt(stand, on_her, &mut posture);
+        }
 
         let (palette, marks) = posture.finished();
         poise.trunk = on_feet.then(|| {
@@ -290,12 +295,26 @@ impl Posing<'_> {
         posture.hold_arms(on_her, held, (arms, self.ease()));
     }
 
+    /// Its hands out of its skirt, if it wears one, short of any wall.
+    fn clear_skirt(&self, stand: &Stand, on_her: Mat4, posture: &mut Posture) {
+        let Some(skirt) = self.crowd.skirt(stand.seat) else {
+            return;
+        };
+        let back = on_her.inverse();
+        posture.hands_out(skirt, |wrist| {
+            let at = on_her.transform_point3(wrist);
+            let by = self.walls.map_or(Vec3::ZERO, |walls| {
+                walls.hold_limb(stand.feet, at, WRIST_OFF)
+            });
+            back.transform_vector3(by)
+        });
+    }
+
     /// Its hands on the ring it carries, else on what it climbs, its feet lifted over the edge.
     fn take_hold(&self, stand: &Stand, told: FigureMove, on_her: Mat4, posture: &mut Posture) {
         let whole = self.crowd.built(stand.seat);
         let placed = (stand.piece * on_her, (Vec3::Y * HEAD, Quat::IDENTITY));
-        let strikes = matches!(told, FigureMove::Windup | FigureMove::Shove);
-        if let Some(ring) = stand.ring.as_ref().filter(|_| !strikes) {
+        if let Some(ring) = stand.ring.as_ref().filter(|_| !strikes(told)) {
             grasp::bring(whole, placed, &on_ring(ring), &[], &mut posture.pose);
         } else if let Some(climbs) = &stand.climbs {
             let lifted = |ankles: [Vec3; 2], _| ankles.map(|ankle| climbs.lifted(ankle));
@@ -310,6 +329,15 @@ impl Posing<'_> {
             grasp::bring(whole, placed, &reaches, &[], &mut posture.pose);
         }
     }
+}
+
+fn strikes(told: FigureMove) -> bool {
+    matches!(told, FigureMove::Windup | FigureMove::Shove)
+}
+
+/// Its hands have hold of something (`Posing::take_hold`).
+fn holds_on(stand: &Stand, told: FigureMove) -> bool {
+    stand.climbs.is_some() || (stand.ring.is_some() && !strikes(told))
 }
 
 /// Its clips, its legs' own where a move goes over going legs, and its bend.

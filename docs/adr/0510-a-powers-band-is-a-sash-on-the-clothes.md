@@ -1,6 +1,6 @@
 # 0510 — A power's band is a sash on the clothes
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); revised by 0570
 
 Summary: The band a seat wears for each kind of bonus it holds is a sash drawn taut round the clothes it wears and skinned as they are (`sashes::Trunk`), so it bends, leans and turns with the body and goes under the arms; it was a rigid hoop that stood off the chest and cut through the arms
 

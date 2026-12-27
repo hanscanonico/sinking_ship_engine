@@ -14,6 +14,7 @@ use glam::{Vec2 as GVec2, Vec3};
 use sim::rect2::Rect2;
 use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
+use sim::ship_platform::ShipPlatform;
 use sim::ship_ramp::{RampAxis, ShipRamp};
 use sim::vec2::Vec2;
 use sim::vec3::Vec3 as SimVec3;
@@ -38,6 +39,14 @@ pub const TRANSOM_U: f32 = 1000.0;
 pub(crate) const LID_SLACK: f64 = 0.35;
 
 pub(crate) const GAP_LEAST: f64 = 0.01;
+
+/// Share of her breadth a section's floor crosses her boot line at and is flat (`level`).
+const FLOOR_BROAD: f64 = 0.5;
+/// How far over her boot line such a floor may stand and still wear her bottom's paint.
+const FLOOR_RISE: f64 = 0.12;
+
+/// How far short of her end a deck may stop and still be hers there (`run_out`).
+const END_SHORT: f64 = 1.0;
 
 /// A side no higher than this over her highest deck is a bulwark, not a space to close over.
 pub const BULWARK: f64 = 1.3;
@@ -95,10 +104,8 @@ pub fn into(
             let (aft_below, fore_below) = (&strip.aft_below, &strip.fore_below);
             let aft_ring = seams.held(station, side, &strip.aft);
             let fore_ring = seams.held(station + 1, side, &strip.fore);
-            // Her counter, between two stations both wholly over her boot line, by its height.
-            let counter = aft_below[0].y > boot && fore_below[0].y > boot;
-            let aft_from = foot_v(aft_below, boot, counter);
-            let fore_from = foot_v(fore_below, boot, counter);
+            let [aft_from, fore_from] =
+                [&strip.aft, &strip.fore].map(|ring| strip.foot_v(ring, boot));
             let aft_skin = Skin::new(shape, side, station, aft, &aft_ring, aft_from)
                 .seamed(&seams, side, station, aft, &aft_ring);
             let fore_skin = Skin::new(shape, side, station + 1, fore, &fore_ring, fore_from)
@@ -116,7 +123,7 @@ pub fn into(
             }) = &strip.over[0]
             {
                 let ring = seams.held(station, side, ring);
-                let girth = over_v(aft_line, aft_below, aft_from, boot, counter);
+                let girth = aft_from + length(aft_below);
                 loft(
                     mesh,
                     &Skin::new(shape, side, station, aft, &ring, girth)
@@ -134,7 +141,7 @@ pub fn into(
             }) = &strip.over[1]
             {
                 let ring = seams.held(station + 1, side, ring);
-                let girth = over_v(fore_line, fore_below, fore_from, boot, counter);
+                let girth = fore_from + length(fore_below);
                 loft(
                     mesh,
                     &Skin::new(shape, side, station + 1, halfway, cut, girth),
@@ -154,6 +161,7 @@ pub fn into(
         lid(
             mesh,
             layout,
+            shape,
             (aft + fore) * 0.5,
             [tops[1][0], tops[0][0], tops[0][1], tops[1][1]],
         );
@@ -423,6 +431,19 @@ impl Strip {
             aft_below,
             fore_below,
             over,
+        }
+    }
+
+    /// As `foot_v`, down from where this strip's bottom paint ends on the ring.
+    fn foot_v(&self, ring: &[Vec2], boot: f64) -> f64 {
+        let bottom = self.rows.iter();
+        let bottom = bottom.take_while(|(_, paint)| *paint == ShipPaint::HullBottom);
+        let count: usize = bottom.map(|(count, _)| count).sum();
+        let under = length(&ring[..=count]);
+        if under > 0.0 {
+            -under
+        } else {
+            foot_v(ring, boot)
         }
     }
 }
@@ -812,7 +833,9 @@ fn rings(aft: (&[Vec2], &Paints), fore: (&[Vec2], &Paints)) -> (Rows, Vec<Vec2>,
         parts.push(rest);
         parts
     };
-    let (aft_parts, fore_parts) = (parts(aft), parts(fore));
+    let (mut aft_parts, mut fore_parts) = (parts(aft), parts(fore));
+    level(&mut aft_parts, &fore_parts);
+    level(&mut fore_parts, &aft_parts);
     let mut rows = Vec::with_capacity(aft_parts.len());
     let mut aft_points = vec![aft.0[0]];
     let mut fore_points = vec![fore.0[0]];
@@ -828,6 +851,46 @@ fn rings(aft: (&[Vec2], &Paints), fore: (&[Vec2], &Paints)) -> (Rows, Vec<Vec2>,
         }
     }
     (rows, aft_points, fore_points)
+}
+
+/// A flat floor rising out of the lowest paint keeps its share of it, or it lofts up her side.
+fn level(parts: &mut [Vec<Vec2>], other: &[Vec<Vec2>]) {
+    if parts.len() < 2 || parts[0].len() > 1 || other[0].len() < 2 {
+        return;
+    }
+    // Her boot line, where the other's bottom paint ends.
+    let boot = other[0][other[0].len() - 1].y;
+    if parts[0][0].y - boot > FLOOR_RISE {
+        return;
+    }
+    let reach = |parts: &[Vec<Vec2>]| parts.iter().map(|part| length(part)).sum::<f64>();
+    let floor = other[0][other[0].len() - 1].x.abs();
+    let broadest = other.iter().flatten().map(|point| point.x.abs());
+    if floor < FLOOR_BROAD * broadest.fold(0.0, f64::max) {
+        return;
+    }
+    let up = reach(parts) * length(&other[0]) / reach(other);
+    if up < length(&parts[1]) {
+        let (under, over) = parted(&parts[1], up);
+        parts[0] = under;
+        parts[1] = over;
+    }
+}
+
+/// A line in two, so far along it.
+fn parted(line: &[Vec2], reach: f64) -> (Vec<Vec2>, Vec<Vec2>) {
+    let mut gone = 0.0;
+    let kept = line.windows(2).take_while(|span| {
+        gone += span[1].distance_to(span[0]);
+        gone < reach
+    });
+    let kept = kept.count() + 1;
+    let at = along(line, reach / length(line));
+    let mut under = line[..kept].to_vec();
+    under.push(at);
+    let mut over = vec![at];
+    over.extend_from_slice(&line[kept..]);
+    (under, over)
 }
 
 fn split(line: &[Vec2], boot: f64) -> (Vec<Vec2>, Vec<Vec2>) {
@@ -847,21 +910,12 @@ fn boot_girth(line: &[Vec2], boot: f64) -> f64 {
     length(&split(line, boot).0)
 }
 
-/// On her counter its height instead, so a livery band runs round her counter, not down it.
-fn foot_v(line: &[Vec2], boot: f64, counter: bool) -> f64 {
-    if counter {
-        (line[line.len() - 1].y - boot - length(line)).max(0.0)
+/// Its girth down from her boot line, or how high it stands over that: one from station to station.
+fn foot_v(line: &[Vec2], boot: f64) -> f64 {
+    if line[0].y > boot {
+        line[0].y - boot
     } else {
         -boot_girth(line, boot)
-    }
-}
-
-/// On her counter on from the top of `below` (its foot's v `from`), else from her boot line.
-fn over_v(line: &[Vec2], below: &[Vec2], from: f64, boot: f64, counter: bool) -> f64 {
-    if counter {
-        from + length(below)
-    } else {
-        length(below) - boot_girth(line, boot)
     }
 }
 
@@ -871,15 +925,7 @@ pub fn paint_v(shape: &HullShape, x: f64, y: f64, way: i32, boot: f64) -> f64 {
     let (from, to) = (shape.stations[fore - 1], shape.stations[fore]);
     let lines = &shape.lines[usize::from(way < 0)];
     let ends = [&lines[fore - 1], &lines[fore]];
-    let shared = ends
-        .iter()
-        .map(|line| line[line.len() - 1].y)
-        .fold(f64::INFINITY, f64::min);
-    let counter = ends.iter().all(|line| line[0].y > boot);
-    let [aft_v, fore_v] = ends.map(|line| {
-        let foot = foot_v(&below(line, shared), boot, counter);
-        foot + length(&below(line, y))
-    });
+    let [aft_v, fore_v] = ends.map(|line| foot_v(line, boot) + length(&below(line, y)));
     let share = if to > from {
         ((x - from) / (to - from)).clamp(0.0, 1.0)
     } else {
@@ -898,12 +944,19 @@ fn loft(mesh: &mut MeshBuilder, aft: &Skin, fore: &Skin, parts: &[(usize, ShipPa
         } else {
             0.0
         };
+        let bottom = paint == ShipPaint::HullBottom;
         for _ in 0..count {
             if row + 1 >= aft.points.len() {
                 return;
             }
             let paint = paint.index();
-            for corners in plates(&aft.edge(row), &fore.edge(row)) {
+            for mut corners in plates(&aft.edge(row), &fore.edge(row)) {
+                // It ends in a point on a foot that has risen over her boot line.
+                if bottom {
+                    corners
+                        .iter_mut()
+                        .for_each(|c| c.place.y = c.place.y.min(0.0));
+                }
                 plate(mesh, paint, corners, lift);
             }
             row += 1;
@@ -921,12 +974,12 @@ fn plate(mesh: &mut MeshBuilder, paint: usize, corners: [Corner; 3], lift: f32) 
 }
 
 /// Not where `lidded` says she is open to the sky (a trawler's working deck).
-fn lid(mesh: &mut MeshBuilder, layout: &ShipLayout, x: f64, corners: [Vec3; 4]) {
+fn lid(mesh: &mut MeshBuilder, layout: &ShipLayout, shape: &HullShape, x: f64, corners: [Vec3; 4]) {
     let [aft_port, aft_starboard, fore_starboard, fore_port] = corners;
     let sheer = (aft_starboard.y + fore_starboard.y) as f64 * 0.5;
     let rise = (aft_starboard.y - fore_starboard.y).abs() as f64;
     let (deck, ceiling) = (ShipPaint::Deck.index(), ShipPaint::Ceiling.index());
-    if lidded(layout, x, sheer, rise) {
+    if lidded(layout, shape, x, sheer, rise) {
         mesh.sheet(
             deck,
             ceiling,
@@ -939,8 +992,8 @@ fn lid(mesh: &mut MeshBuilder, layout: &ShipLayout, x: f64, corners: [Vec3; 4]) 
     // The lid closes past a deck stopping short, or a slot opens at her forecastle's end wall.
     let aft = aft_starboard.x as f64;
     let fore = fore_starboard.x as f64;
-    for gap in gaps(layout, aft, fore, sheer, rise) {
-        if !open(layout, (gap.x + gap.y) * 0.5) {
+    for gap in gaps(layout, shape, [aft, fore], sheer, rise) {
+        if !open(layout, shape, (gap.x + gap.y) * 0.5) {
             continue;
         }
         let from = ((gap.x - aft) / (fore - aft)) as f32;
@@ -959,9 +1012,33 @@ fn lid(mesh: &mut MeshBuilder, layout: &ShipLayout, x: f64, corners: [Vec3; 4]) 
     }
 }
 
+/// A deck's plan, carried on to her very end where it stops short of a bulwark standing round it.
+fn run_out(shape: &HullShape, deck: &ShipPlatform) -> Rect2 {
+    let mut area = deck.area;
+    let (from, to) = (area.position.x, area.end().x);
+    let bulwarked = |end: f64| {
+        let over = shape.sheer(end) - deck.height;
+        !deck.in_a_stair() && over > LID_SLACK && over <= BULWARK
+    };
+    let (aft, fore) = (shape.stations[0], shape.stations[shape.stations.len() - 1]);
+    if !shape.torn_aft && from > aft && from - aft < END_SHORT && bulwarked(aft) {
+        area.position.x = aft;
+        area.size.x += from - aft;
+    }
+    if !shape.torn_fore && to < fore && fore - to < END_SHORT && bulwarked(fore) {
+        area.size.x += fore - to;
+    }
+    area
+}
+
 /// Her decks where they cross a station's x: each one's plan and height, a climbing one's there.
-fn decks_at(layout: &ShipLayout, x: f64) -> impl Iterator<Item = (Rect2, f64)> + '_ {
-    let flat = layout.platforms.iter().map(|p| (p.area, p.height));
+fn decks_at<'a>(
+    layout: &'a ShipLayout,
+    shape: &'a HullShape,
+    x: f64,
+) -> impl Iterator<Item = (Rect2, f64)> + 'a {
+    let flat = layout.platforms.iter();
+    let flat = flat.map(move |p| (run_out(shape, p), p.height));
     let climbing = layout.ramps.iter().filter(|ramp| is_deck(ramp));
     flat.chain(climbing.map(move |ramp| {
         let middle = ramp.area.get_center();
@@ -969,9 +1046,15 @@ fn decks_at(layout: &ShipLayout, x: f64) -> impl Iterator<Item = (Rect2, f64)> +
     }))
 }
 
-fn gaps(layout: &ShipLayout, aft: f64, fore: f64, sheer: f64, rise: f64) -> Vec<Vec2> {
+fn gaps(
+    layout: &ShipLayout,
+    shape: &HullShape,
+    [aft, fore]: [f64; 2],
+    sheer: f64,
+    rise: f64,
+) -> Vec<Vec2> {
     let mut covered = Vec::new();
-    for (area, height) in decks_at(layout, (aft + fore) * 0.5) {
+    for (area, height) in decks_at(layout, shape, (aft + fore) * 0.5) {
         if (height - sheer).abs() < LID_SLACK + rise && area.end().x > aft && area.position.x < fore
         {
             covered.push(Vec2::new(aft.max(area.position.x), fore.min(area.end().x)));
@@ -992,14 +1075,14 @@ fn gaps(layout: &ShipLayout, aft: f64, fore: f64, sheer: f64, rise: f64) -> Vec<
     gaps
 }
 
-fn open(layout: &ShipLayout, x: f64) -> bool {
-    !decks_at(layout, x).any(|(area, _)| area.position.x <= x && area.end().x >= x)
+fn open(layout: &ShipLayout, shape: &HullShape, x: f64) -> bool {
+    !decks_at(layout, shape, x).any(|(area, _)| area.position.x <= x && area.end().x >= x)
 }
 
 /// Over a bulwark only: else a lid is a second deck at chest height over the one people stand on.
-pub(crate) fn lidded(layout: &ShipLayout, x: f64, sheer: f64, rise: f64) -> bool {
+fn lidded(layout: &ShipLayout, shape: &HullShape, x: f64, sheer: f64, rise: f64) -> bool {
     let mut highest = f64::NEG_INFINITY;
-    for (area, height) in decks_at(layout, x) {
+    for (area, height) in decks_at(layout, shape, x) {
         if area.position.x > x || area.end().x < x {
             continue;
         }
@@ -1076,16 +1159,24 @@ fn plating(mesh: &mut MeshBuilder, layout: &ShipLayout, shape: &HullShape) {
     for step in 0..=steps {
         ends.push(aft_end + (fore_end - aft_end) * step as f64 / steps as f64);
     }
+    for deck in decks() {
+        let out = run_out(shape, deck);
+        if out.size.x != deck.area.size.x {
+            ends.extend([deck.area.position.x, deck.area.end().x]);
+        }
+    }
     ends.sort_by(f64::total_cmp);
     ends.dedup();
 
     for ramp in layout.ramps.iter().filter(|ramp| is_deck(ramp)) {
         climbing_plate(mesh, shape, ramp, &ends);
     }
-    let mut level: Vec<Rect2> = Vec::new();
+    // Each deck's plan, and as it is run out.
+    let mut level: Vec<[Rect2; 2]> = Vec::new();
     for height in heights {
         level.clear();
-        level.extend(decks().filter(|p| p.height == height).map(|p| p.area));
+        let decks = decks().filter(|p| p.height == height);
+        level.extend(decks.map(|p| [p.area, run_out(shape, p)]));
 
         let y = height - PLATE_DROP;
         for step in 0..ends.len().saturating_sub(1) {
@@ -1094,9 +1185,12 @@ fn plating(mesh: &mut MeshBuilder, layout: &ShipLayout, shape: &HullShape) {
             let x = (from + to) * 0.5;
             for way in [-1i32, 1] {
                 let mut edge = f64::NEG_INFINITY;
-                for area in &level {
-                    if area.position.x <= x && area.end().x >= x {
-                        edge = edge.max(if way > 0 {
+                for [area, out] in &level {
+                    if out.position.x <= x && out.end().x >= x {
+                        // Past the deck's own end nothing is laid: plated whole, from her middle.
+                        edge = edge.max(if x < area.position.x || x > area.end().x {
+                            0.0
+                        } else if way > 0 {
                             area.end().y
                         } else {
                             -area.position.y

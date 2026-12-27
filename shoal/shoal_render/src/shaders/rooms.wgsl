@@ -45,6 +45,8 @@ const BOUNCE_LEAN: f32 = 0.3;
 // Strengths for tuning: through the openings, and the bounce.
 const ROOM_DAYLIGHT: f32 = 1.0;
 const ROOM_BOUNCE: f32 = 0.5;
+// The sky's light once off wood and cream paint, of the same luminance: less blue than it came.
+const BOUNCE_HUE: vec3<f32> = vec3<f32>(1.17, 1.0, 0.64);
 // Past a seam's ends a metre counts this many: a wall in its line keeps its room's light.
 const SEAM_ASIDE: f32 = 3.0;
 // From beside it: metres it stands before a face, and its slant, at which it is wholly seen.
@@ -80,13 +82,13 @@ fn lining_met(at: u32, world: vec3<f32>, r: vec3<f32>) -> f32 {
     return mix(on_wall, LINING.z, smoothstep(-0.4, 0.4, high - 2.0 * box.half.y));
 }
 
-// Nine weights over the sky's SH coefficients and a colour of its own.
-fn room_radiance(b0: vec4<f32>, b1: vec4<f32>, b2: vec4<f32>) -> vec3<f32> {
-    var c = b2.yzw;
+// Nine weights over the sky's SH coefficients, of a hue, and a colour of its own.
+fn room_radiance(b0: vec4<f32>, b1: vec4<f32>, b2: vec4<f32>, hue: vec3<f32>) -> vec3<f32> {
+    var c = b2.yzw / hue;
     c += air_sh[0].rgb * b0.x + air_sh[1].rgb * b0.y + air_sh[2].rgb * b0.z + air_sh[3].rgb * b0.w;
     c += air_sh[4].rgb * b1.x + air_sh[5].rgb * b1.y + air_sh[6].rgb * b1.z + air_sh[7].rgb * b1.w;
     c += air_sh[8].rgb * b2.x;
-    return max(c, vec3<f32>(0.0));
+    return max(c * hue, vec3<f32>(0.0));
 }
 
 // An edge's angle along its plane's normal (Hill and Heitz's fit of θ / sin θ).
@@ -163,7 +165,7 @@ fn room_centre(k: u32) -> vec3<f32> {
 // A room's lining's radiosity.
 fn room_bounce(k: u32) -> vec3<f32> {
     let b = rooms.room[k].bounce;
-    return room_radiance(b[0], b[1], b[2]) * ROOM_BOUNCE;
+    return room_radiance(b[0], b[1], b[2], BOUNCE_HUE) * ROOM_BOUNCE;
 }
 
 struct Through {
@@ -180,7 +182,8 @@ fn room_through(world: vec3<f32>, n: vec3<f32>, r: vec3<f32>, a: u32, centre: ve
     if (dot(f, f) <= 0.0) {
         return o;
     }
-    let l = room_radiance(rooms.aperture[a].light[0], rooms.aperture[a].light[1], rooms.aperture[a].light[2]) * ROOM_DAYLIGHT;
+    let hue = select(BOUNCE_HUE, vec3<f32>(1.0), rooms.aperture[a].up.w > 0.5);
+    let l = room_radiance(rooms.aperture[a].light[0], rooms.aperture[a].light[1], rooms.aperture[a].light[2], hue) * ROOM_DAYLIGHT;
     o.irr = l * max(dot(f, n), 0.0);
     o.env = l * (max(dot(f, r), 0.0) / PI);
     return o;

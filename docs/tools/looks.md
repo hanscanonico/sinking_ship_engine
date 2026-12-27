@@ -27,9 +27,13 @@ python tools/looks.py --accept     # the changed shots just taken become the bas
 Every run of the game keeps its compiled shaders in `%APPDATA%\LastOneDry\shaders` (ADR 0334):
 only the first after a change to a shader compiles, and its log says how many.
 
-The people close up (GPU; ADR 0163): every seat's face, body, back, hands and wet clothes, to
-compare before and after a change to them:
+The people close up (GPU; ADR 0163): every seat's face, body, back, hands and wet clothes, and
+since ADR 0570 its sashes (`sash_front`) and its worst poses (`sash_reel_side`, `jaw_reel`: reel,
+shove, brace, fall, hang, swim, run; `_front`, `_side`, `_left`, `_back`), to compare before and after a change to them:
 
 ```sh
 cargo run --profile play -p last_one_dry --example portraits -- OUT_DIR [only=close_day,hands] [seats=0,1]
 ```
+
+With `clips=Stagger@0.3,Walk@0.5` it takes those moves at those seconds instead, from each of `turns=0.4,2.8`
+(radians), the camera at `body=1.25,0.4` (metres up, metres high), `thrown=10,25` bending back and head (degrees).

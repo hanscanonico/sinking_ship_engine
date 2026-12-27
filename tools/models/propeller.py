@@ -163,7 +163,8 @@ def screw(name, at, blades, first, broad, bolted=True):
                     @ Matrix.Translation((0.073 * math.cos(angle), 0.073 * math.sin(angle), 0.0)),
                 )
             )
-    mesh(owner, "Brass", join(*pieces), 42.0)
+    # Dulled by the sea: as polished brass it shone gold through it.
+    mesh(owner, "Bronze", join(*pieces), 42.0)
     return owner
 
 

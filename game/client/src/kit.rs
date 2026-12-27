@@ -401,10 +401,10 @@ pub const PANE_THROUGH: Vec3 = Vec3::new(0.78, 0.82, 0.8);
 
 /// Day kept to PANE_KNEE, then PANE_KEEP a stop: a sky 8 stops over her room still shows clouds.
 pub const PANE_KNEE: f32 = 0.25;
-pub const PANE_KEEP: f32 = 0.3;
+pub const PANE_KEEP: f32 = 0.4;
 
 /// Radians her old glass's waves turn the view; PANE_HAZE the share of day its salt scatters.
-pub const PANE_WAVE: f32 = 0.006;
+pub const PANE_WAVE: f32 = 0.002;
 pub const PANE_HAZE: f32 = 0.03;
 
 pub const PANE: Window = Window {

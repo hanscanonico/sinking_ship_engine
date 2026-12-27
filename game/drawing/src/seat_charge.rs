@@ -37,13 +37,14 @@ pub(crate) const LINE_LOW: f32 = -0.85;
 pub(crate) const LINE_HIGH: f32 = 0.2;
 pub(crate) const LINE_SIDE: f32 = 0.35;
 
-/// Its share up the spine from hips to neck; the next BAND_STEP lower. BAND_GLOW in nits.
-pub const BAND_AT: f32 = 0.66;
-pub(crate) const BAND_STEP: f32 = 0.15;
-pub const BAND_DEEP: f32 = 0.055;
-pub const BAND_GLOW: f32 = 40.0;
-/// With many kinds worn, so every kind still shows apart (ADR 0112).
-pub const BAND_LOWEST: f32 = 0.08;
+/// Its share up the spine from hips to neck, under what an arm lifts; the next BAND_STEP lower.
+pub const BAND_AT: f32 = 0.42;
+pub(crate) const BAND_STEP: f32 = 0.125;
+pub const BAND_DEEP: f32 = 0.042;
+/// Nits: told apart in the dark, where the eye makes any more a lamp, and nothing by day.
+pub const BAND_GLOW: f32 = 0.025;
+/// With many kinds worn, so every kind still shows apart (ADR 0112), and over a skirt's belt.
+pub const BAND_LOWEST: f32 = 0.17;
 pub(crate) const BAND_FILL: f32 = 0.85;
 
 pub(crate) const MOST_SPARKS: usize = 400;

@@ -1,6 +1,6 @@
 # 0041 — Her stern rounded in plan, her rudder a blade
 
-Status: accepted (2026-12-06); revised by 0385 (no stern rounded in plan by rule; the Titanic's frame)
+Status: accepted (2026-12-06); revised by 0385 (no stern rounded in plan by rule; the Titanic's frame), 0563 (her rudder under her stern, her stem raked)
 
 Summary: Her stern rounded in plan, her rudder a blade
 

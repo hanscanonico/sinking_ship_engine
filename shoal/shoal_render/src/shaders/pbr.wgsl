@@ -33,6 +33,8 @@ struct VsOut {
     @location(8) was: vec4<f32>,
     // Its place on the material's wear picture (wear.wgsl).
     @location(9) uv1: vec2<f32>,
+    // Its height in its mesh's own space (plating.wgsl).
+    @location(10) high: f32,
 };
 
 // A wet band fades over WET_EDGE metres; a soaked face is this rough (lib.rs's).
@@ -159,6 +161,7 @@ fn placed(v: VsIn, ii: u32) -> VsOut {
     o.tangent = vec4<f32>(normalize((inst.model * vec4<f32>(v.tangent.xyz, 0.0)).xyz), v.tangent.w);
     o.uv = uv * mat.uv_xform.xy + mat.uv_xform.zw;
     o.uv1 = v.uv1;
+    o.high = v.pos.y;
     o.view_z = -(g.view * world).z;
     o.layers = u32(inst.normal[3].y);
     o.wet = vec3<f32>(inst.normal[3].x, inst.normal[3].z, inst.normal[0].w);
@@ -290,7 +293,7 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
         orm = mix(orm, textureSampleGrad(t_orm, s_mat, other.uv, other.dx, other.dy), other.share);
     }
     let base = base_s * mat.base_color;
-    let plated = detail_at(i.uv, i.world, normalize(i.normal), i.tangent.w, other.share);
+    let plated = detail_at(i.uv, i.high, i.world, normalize(i.normal), i.tangent.w, other.share);
     var ao = mix(1.0, orm.r, mat.params.w) * plated.ao;
     let soaked = soaked_by_all(i, front, true);
     let finished = plated.finish.x * select(1.0, orm.g, is_ice());
@@ -352,7 +355,10 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     let least = shade_shadow_least();
     if (least > 0.0) { touched = contact_spread(i.clip.xy, least, shadow_turn(i.clip.xy)); }
     var col = vec3<f32>(0.0);
+    // Inside a ship the sky barely reaches (Unity's Inside rendering layer).
+    let inside = (i.layers & 2u) != 0u;
     if (nl > 0.0 || shade_wraps()) {
+        under_decks = inside && !shade_wraps();
         // A face turned from the sun gets none however its normal map leans; wrapping moves that.
         var sh = sun_shadow_soft(shade_shadow_from(i.world, geo, l), shade_shadow_normal(geo, l), i.view_z, i.clip.xy, shade_shadow_least())
             * shade_terminator(dot(geo, l));
@@ -379,8 +385,6 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     let spec_env = mix(sky_reflected(r, r_wide), irr / PI, smoothstep(0.1, 0.8, rough));
     // Horizon occlusion: reflections pointing into the surface see nothing.
     let horizon = clamp(1.0 + dot(r, normalize(i.normal)), 0.0, 1.0);
-    // Inside a ship the sky barely reaches (Unity's Inside rendering layer).
-    let inside = (i.layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);
     var env = spec_env * sky;
     // Inside: its room lit through its openings (ADR 0045), then its probe (Unity's EyeReflection).
@@ -409,7 +413,10 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
         col += window_kept(window_through(i.world, v, normalize(i.normal), i.uv));
     }
 
-    col = apply_fog_lit(col, i.world, sky);
+    // A room's air shows in the room's own light: in the sky's, its dark corners turned navy.
+    let bright = max(dot(room.irr, vec3<f32>(0.2126, 0.7152, 0.0722)), 1e-9);
+    let fog = fog_lit(i.world, sky);
+    col = mix(col, fog.rgb * mix(vec3<f32>(1.0), room.irr / bright, room.w), fog.a);
     return hdr_out(col);
 }
 

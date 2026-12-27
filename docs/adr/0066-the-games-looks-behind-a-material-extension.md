@@ -1,6 +1,6 @@
 # 0066 — The game's looks behind a material extension; the sea's dry boxes and the hull afloat named as Shoal's
 
-Status: accepted (2026-12-09)
+Status: accepted (2026-12-09); revised by 0563 (told the height)
 
 Summary: The game's looks behind a material extension (her livery moved to the client); the sea's dry boxes and the hull afloat named as Shoal's
 

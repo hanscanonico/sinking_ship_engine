@@ -124,8 +124,8 @@ pub struct People {
     match_step: f32,
     /// By figure and the parts worn; none where no sash goes round.
     trunks: HashMap<(usize, Vec<usize>), Option<Trunk>>,
-    /// And by a band's height and depth.
-    sashes: HashMap<(usize, Vec<usize>, [u32; 2]), SkinnedMeshHandle>,
+    /// And by a band's height and depth, and whether over a thinned figure.
+    sashes: HashMap<(usize, Vec<usize>, [u32; 2], bool), SkinnedMeshHandle>,
     band_coats: HashMap<i32, MaterialHandle>,
     marks: BrawlMarks,
     /// Our own copy of her surfaces (the sim's are its thread's), made off the frame (~30 ms).
@@ -420,7 +420,7 @@ impl People {
         });
         let pool = Arc::clone(r.job_pool());
         self.ground(now);
-        let local = hidden.zip(camera.map(|camera| camera.forward()));
+        let local = hidden.zip(camera.map(|camera| (camera.position, camera.forward())));
         let rings = self.surfaces.as_ref().map_or_else(Vec::new, |surfaces| {
             carried(between, surfaces, local, &self.borne.0)
         });
@@ -522,7 +522,9 @@ impl People {
             None => self.arms.hide(),
         }
         self.wet.hands(self.arms.hands(), seconds);
-        self.wear_bands(r, now);
+        if let Some(rules) = now.bonuses.as_deref() {
+            self.wear_bands(r, &rules.kinds);
+        }
         r.set_skinned(&self.items, &self.palette);
         r.set_bodies(&self.crowd.shapes);
     }
@@ -554,14 +556,33 @@ impl People {
         }
     }
 
-    /// Only these, whole and at rest, with no match behind them (`portraits`).
+    /// Only these, whole, `seconds` on, with no match behind them (`portraits`).
     #[cfg(feature = "dev")]
-    pub fn show_standing(&mut self, r: &mut Renderer, stands: &[Stand], wet: Wet) {
-        self.crowd.pose_on(stands, &[], None, 1.0, None, None);
+    pub fn show_standing(
+        &mut self,
+        r: &mut Renderer,
+        (stands, seconds): (&[Stand], f32),
+        kinds: &[Arc<sim::bonus_kind::BonusKind>],
+        wet: Wet,
+    ) {
+        self.crowd.pose_on(stands, &[], None, seconds, None, None);
         self.dress_placed();
         for item in &mut self.items {
             item.wet = wet;
         }
+        self.wear_bands(r, kinds);
+        r.set_skinned(&self.items, &self.palette);
+    }
+
+    /// Only these of those hired, with no match behind them (`portraits`).
+    #[cfg(feature = "dev")]
+    pub fn show_acted(&mut self, r: &mut Renderer, acted: &[Acted]) {
+        let mut extras = std::mem::take(&mut self.extras);
+        extras.stand(r, acted, &self.extras_set(), |_| false);
+        self.items.clear();
+        self.palette.clear();
+        extras.draw(&mut self.items, &mut self.palette);
+        self.extras = extras;
         r.set_skinned(&self.items, &self.palette);
     }
 
@@ -727,10 +748,7 @@ impl People {
     }
 
     /// Unity's `SeatCharge.Wear`, as sashes on the figures' own joints (ADR 0510).
-    fn wear_bands(&mut self, r: &mut Renderer, now: &Seen) {
-        let Some(kinds) = now.bonuses.as_deref().map(|rules| &rules.kinds) else {
-            return;
-        };
+    fn wear_bands(&mut self, r: &mut Renderer, kinds: &[Arc<sim::bonus_kind::BonusKind>]) {
         // About 5 ms each: one a frame before any is needed, not all as bonuses are taken.
         let mut ahead = 1;
         for placed in self.crowd.placed().iter().filter(|placed| !placed.own) {
@@ -762,16 +780,16 @@ impl People {
                     r.add_material(&shoal_render::MaterialDesc {
                         base_color: drawing::maths::linear(colour),
                         roughness: 0.75,
-                        // As a loose bonus: Unity's BAND_GLOW blows out on Shoal's exposure.
-                        emissive: glow.truncate()
-                            * (drawing::loose_view::BONUS_GLOW / drawing::seat_charge::BAND_GLOW),
+                        emissive: glow.truncate(),
+                        shading: crate::figure_shading::sash(),
                         casts_shadow: false,
                         ..Default::default()
                     })
                 });
-                let sash = (which, worn.to_vec(), [share, deep].map(f32::to_bits));
+                let far = placed.detail != Detail::Near;
+                let sash = (which, worn.to_vec(), [share, deep].map(f32::to_bits), far);
                 let mesh = *self.sashes.entry(sash).or_insert_with(|| {
-                    let (vertices, indices) = trunk.sash(share, deep);
+                    let (vertices, indices) = trunk.sash((share, deep), far);
                     r.add_skinned_mesh(&vertices, &indices)
                 });
                 self.items.push(SkinnedItem {

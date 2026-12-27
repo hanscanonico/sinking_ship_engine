@@ -45,6 +45,7 @@ pub mod deck_lights;
 pub mod deck_wreck;
 pub mod deckhead_beams;
 pub mod door_fittings;
+pub mod door_leaf;
 pub mod drawn_apart;
 pub mod dusk;
 pub mod eaves;

@@ -1,6 +1,7 @@
 //! Her passages and corridors dressed, doorways signed (tools/models/corridors.py). Drawn only.
 
 use crate::axes;
+use crate::door_leaf::{self, Leaf};
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
 use crate::machinery_fittings::BUCKETS;
 use crate::paint::Finish;
@@ -42,6 +43,7 @@ pub(crate) const RAIL_TOP: f64 = 2.4;
 pub(crate) const LIFEBELT_HEIGHT: f64 = 1.35;
 pub const LIFEBELT_RADIUS: f64 = 0.34;
 pub const BUCKETS_HIGH: f64 = 0.5;
+const BUCKETS_OUT: f64 = 0.3;
 
 /// The fire buckets' shelf under their rack's foot (PublicFittings.BucketsFoot).
 pub const BUCKETS_FOOT: f64 = 0.8;
@@ -97,11 +99,7 @@ pub fn dress(fittings: &mut Fittings) {
     }
     let layout = fittings.shared();
     let mut walls = fittings.survey().walls();
-    for placed in placements(
-        &mut walls,
-        Some(fittings.leaves()),
-        Some(fittings.leaves_at()),
-    ) {
+    for placed in placements(&mut walls, Some(fittings.leaves())) {
         let inside = fittings.inside(probe(&layout.rooms[placed.room]));
         fittings.add(placed.part, placed.place, inside);
     }
@@ -126,29 +124,19 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-pub fn placements(
-    walls: &mut RoomWalls,
-    leaves: Option<&[Rect2]>,
-    leaves_at: Option<&[f64]>,
-) -> Vec<Placed> {
+pub fn placements(walls: &mut RoomWalls, leaves: Option<&[Leaf]>) -> Vec<Placed> {
     let mut placed = Vec::new();
     let kinds = walls.kinds().to_vec();
     for (index, kind) in kinds.iter().enumerate() {
         if matches!(kind, RoomKind::Passage | RoomKind::FirstCorridor) {
-            passage(walls, index, &mut placed, leaves, leaves_at);
+            passage(walls, index, &mut placed, leaves);
         }
     }
     placed
 }
 
 /// Rails on long walls, a lifebelt on the longest clear of a stair, buckets across.
-fn passage(
-    walls: &mut RoomWalls,
-    index: usize,
-    placed: &mut Vec<Placed>,
-    leaves: Option<&[Rect2]>,
-    leaves_at: Option<&[f64]>,
-) {
+fn passage(walls: &mut RoomWalls, index: usize, placed: &mut Vec<Placed>, leaves: Option<&[Leaf]>) {
     let layout = Arc::clone(walls.layout());
     let room = &layout.rooms[index];
     let along_x = room.area.size.x >= room.area.size.y;
@@ -158,7 +146,7 @@ fn passage(
         if wall.along_x() != along_x || wall.length() < 0.5 {
             continue;
         }
-        handrail(walls, wall, placed, &leaves_along(wall, leaves, leaves_at));
+        handrail(walls, wall, placed, &leaves_along(wall, leaves));
         if stair_beside(walls, wall) || longest.is_some_and(|l| wall.length() <= l.length()) {
             continue;
         }
@@ -182,7 +170,7 @@ fn passage(
             room.floor_height + 0.05,
             room.floor_height + LIFEBELT_HEIGHT + LIFEBELT_RADIUS,
         )
-        && !leaf_over(leaves, leaves_at, spot, room.floor_height)
+        && !swept(leaves, spot, room.floor_height)
     {
         // Over its handrail, clear of it.
         put(
@@ -199,14 +187,13 @@ fn passage(
         if wall.side != (longest.side + 2) % 4 || wall.length() < 1.0 || stair_beside(walls, wall) {
             continue;
         }
-        let at = wall.at(wall.middle(), HEADROOM, 0.15);
+        let Some(along) = buckets_along(wall, leaves) else {
+            continue;
+        };
+        let at = wall.at(along, HEADROOM, 0.15);
         let ceiling = walls.ceiling(room, at.x, at.z) - DECK_THICKNESS as f64;
-        let shelf = wall.rect(
-            wall.middle() - wall_dresser::BUCKETS_HALF,
-            wall.middle() + wall_dresser::BUCKETS_HALF,
-            0.0,
-            0.3,
-        );
+        let half = wall_dresser::BUCKETS_HALF;
+        let shelf = wall.rect(along - half, along + half, 0.0, BUCKETS_OUT);
         if ceiling >= room.floor_height + HEADROOM + BUCKETS_HIGH
             && walls.clear(
                 shelf,
@@ -219,7 +206,7 @@ fn passage(
                 placed,
                 BUCKETS,
                 index,
-                wall.at(wall.middle(), HEADROOM - BUCKETS_FOOT, 0.0),
+                wall.at(along, HEADROOM - BUCKETS_FOOT, 0.0),
                 wall.right(),
                 wall.normal(),
                 true,
@@ -227,6 +214,19 @@ fn passage(
             return;
         }
     }
+}
+
+/// Nearest the wall's middle that no door swings through them.
+fn buckets_along(wall: &Wall, leaves: Option<&[Leaf]>) -> Option<f64> {
+    let half = wall_dresser::BUCKETS_HALF;
+    let strip = wall.rect(wall.from, wall.to, 0.0, BUCKETS_OUT);
+    let (all, whole) = (leaves.unwrap_or_default(), (wall.from, wall.to));
+    let free = door_leaf::unswept(all, whole, strip, wall.floor, wall.along_x());
+    let middle = wall.middle();
+    free.into_iter()
+        .filter(|(from, to)| to - from >= 2.0 * half)
+        .map(|(from, to)| middle.clamp(from + half, to - half))
+        .min_by(|a, b| (a - middle).abs().total_cmp(&(b - middle).abs()))
 }
 
 /// Handrail.build, but none where a leaf lies open against the wall (Godot has no leaves).
@@ -500,27 +500,19 @@ fn letter(fittings: &mut Fittings, font: &SignFont, sign: &Sign, right: Vec2, in
     );
 }
 
-fn leaves_along(
-    wall: &Wall,
-    leaves: Option<&[Rect2]>,
-    leaves_at: Option<&[f64]>,
-) -> Vec<(f64, f64)> {
-    let (Some(leaves), Some(leaves_at)) = (leaves, leaves_at) else {
-        return Vec::new();
-    };
+fn leaves_along(wall: &Wall, leaves: Option<&[Leaf]>) -> Vec<(f64, f64)> {
     let strip = wall.rect(wall.from, wall.to, 0.0, 0.25);
     leaves
+        .unwrap_or_default()
         .iter()
-        .zip(leaves_at)
-        .filter_map(|(leaf, &at)| {
-            let leaf = leaf.grow(0.05);
-            ((at - wall.floor).abs() < 0.3 && leaf.intersects(strip, false)).then(|| {
-                if wall.along_x() {
-                    (leaf.position.x, leaf.end().x)
-                } else {
-                    (leaf.position.y, leaf.end().y)
-                }
-            })
+        .filter(|leaf| leaf.over(strip, wall.floor))
+        .map(|leaf| {
+            let lies = leaf.lies.grow(0.05);
+            if wall.along_x() {
+                (lies.position.x, lies.end().x)
+            } else {
+                (lies.position.y, lies.end().y)
+            }
         })
         .collect()
 }
@@ -533,19 +525,9 @@ fn stair_beside(walls: &RoomWalls, wall: &Wall) -> bool {
     )
 }
 
-fn leaf_over(
-    leaves: Option<&[Rect2]>,
-    leaves_at: Option<&[f64]>,
-    strip: Rect2,
-    floor: f64,
-) -> bool {
-    let (Some(leaves), Some(leaves_at)) = (leaves, leaves_at) else {
-        return false;
-    };
-    leaves
-        .iter()
-        .zip(leaves_at)
-        .any(|(leaf, &at)| (at - floor).abs() < 0.3 && leaf.grow(0.05).intersects(strip, false))
+fn swept(leaves: Option<&[Leaf]>, area: Rect2, floor: f64) -> bool {
+    let mut leaves = leaves.unwrap_or_default().iter();
+    leaves.any(|leaf| leaf.sweeps(area, floor))
 }
 
 fn probe(room: &ShipRoom) -> GVec3 {

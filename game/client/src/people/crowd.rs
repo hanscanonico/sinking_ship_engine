@@ -5,6 +5,7 @@ use super::holds::HOLD_TAKEN;
 use super::outfit::worn_parts;
 use super::posing::{Poise, Posing, Walls};
 use super::stands::{Head, Stand, HEAD};
+use crate::skirt_cloth::SkirtCloth;
 use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::FigureLook;
 use drawing::figure_move::FigureMove;
@@ -103,6 +104,8 @@ pub struct Crowd {
     /// Shared with `readied_figures`: never a copy a match.
     pub(super) figures: Arc<Vec<Figure>>,
     pub(super) bones: Vec<Bones>,
+    /// By figure: none a man's.
+    skirts: Vec<Option<SkirtCloth>>,
     /// By figure, as `beats_of`.
     pub(super) beats: Vec<[[f32; 2]; 2]>,
     pub(super) seats: SeatFigures,
@@ -228,6 +231,7 @@ impl Crowd {
             kept: (0..seats).map(|seat| Kept::new(seat, &figures)).collect(),
             rules,
             bones,
+            skirts: figures.iter().map(SkirtCloth::of).collect(),
             figures,
             frame: 0,
             shoving: Vec::new(),
@@ -258,6 +262,10 @@ impl Crowd {
     pub(super) fn built(&self, seat: usize) -> (&Figure, &Bones) {
         let which = self.figure_of(seat);
         (&self.figures[which], &self.bones[which])
+    }
+
+    pub(super) fn skirt(&self, seat: usize) -> Option<&SkirtCloth> {
+        self.skirts[self.figure_of(seat)].as_ref()
     }
 
     pub(super) fn kept(&self, seat: usize) -> &Kept {

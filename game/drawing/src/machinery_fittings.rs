@@ -1,5 +1,6 @@
 //! Her machinery spaces dressed (tools/models/machinery.py), each part inside its box.
 
+use crate::door_leaf::Leaf;
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
 use crate::house_trim;
 use crate::machinery::{self, Found, Piece};
@@ -115,7 +116,7 @@ pub fn dress(fittings: &mut Fittings) {
         .structure
         .as_ref()
         .is_some_and(|s| s.sections.len() > 1);
-    let placed = placements(layout, fittings.sorting());
+    let placed = placements(layout, fittings.sorting(), fittings.leaves());
     fittings.keeping_cuts(|fittings| {
         fittings.fit_to_shell = fit;
         for placed in placed {
@@ -131,6 +132,7 @@ pub fn dress(fittings: &mut Fittings) {
 pub fn placements<'a>(
     layout: &'a ShipLayout,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
+    leaves: &[Leaf],
 ) -> Vec<Placed<'a>> {
     let mut placed = Vec::new();
     let mut panes = None;
@@ -167,7 +169,7 @@ pub fn placements<'a>(
             );
         }
         let panes = panes.get_or_insert_with(|| glass(layout, indoors));
-        walls(layout, &space, panes, &mut placed);
+        walls(layout, &space, panes, leaves, &mut placed);
     }
     let fronts = placed.iter_mut().filter(|placed| placed.part == FRONT);
     for (_, front) in fronts.enumerate().filter(|(at, _)| at % FIRED_IN < 2) {
@@ -317,6 +319,7 @@ fn walls<'a>(
     layout: &ShipLayout,
     space: &machinery::Space<'a>,
     panes: &[ShipOpening],
+    leaves: &[Leaf],
     placed: &mut Vec<Placed<'a>>,
 ) {
     let room = space.room;
@@ -348,7 +351,7 @@ fn walls<'a>(
             coal_face(placed, room, side);
         }
     }
-    hung(layout, space, panes, boilers, placed);
+    hung(layout, space, panes, leaves, boilers, placed);
 }
 
 /// Metres: half its width, what of the wall must back it, off the side's middle.
@@ -382,12 +385,14 @@ const HUNG_STEP: f64 = 0.2;
 
 /// Metres in front of a bulkhead a machine must leave free for a fitting to hang there.
 const HUNG_FRONT: f64 = 0.6;
+const HUNG_OUT: f64 = 0.2;
 
 /// A gauge board and fire buckets: aft, else forward, else on a side (ADR 0276).
 fn hung<'a>(
     layout: &ShipLayout,
     space: &machinery::Space<'a>,
     panes: &[ShipOpening],
+    leaves: &[Leaf],
     boilers: bool,
     placed: &mut Vec<Placed<'a>>,
 ) {
@@ -428,6 +433,10 @@ fn hung<'a>(
                         .iter()
                         .any(|&(on, was, wide)| on == index && (at - was).abs() < half + wide + 0.1)
                     && free(layout, space, panes, index, at, half, low, high)
+                    && !leaves.iter().any(|leaf| {
+                        let before = before(side, at - half, at + half, HUNG_OUT);
+                        leaf.sweeps(before, side.floor)
+                    })
             };
             let start = side.middle() + off;
             let steps = (side.length() / HUNG_STEP).ceil() as i32;
@@ -507,21 +516,23 @@ fn free(
     if space.boilers.iter().any(set_in) {
         return false;
     }
-    let (near, far) = (
-        side.at(at - half, 0.0, 0.0),
-        side.at(at + half, 0.0, HUNG_FRONT),
-    );
-    let front = Rect2::new(
-        Vec2::new(near.x.min(far.x), near.z.min(far.z)),
-        Vec2::new((far.x - near.x).abs(), (far.z - near.z).abs()),
-    );
-    let before = |found: &Found| {
+    let front = before(side, at - half, at + half, HUNG_FRONT);
+    let stands = |found: &Found| {
         let blocker = found.blocker;
         blocker.bottom < side.floor + high
             && blocker.top > side.floor + low
             && blocker.area.intersects(front, false)
     };
-    !space.machines.iter().any(before)
+    !space.machines.iter().any(stands)
+}
+
+/// The plan before a stretch of a side, `deep` out of it.
+fn before(side: &Side, from: f64, to: f64, deep: f64) -> Rect2 {
+    let (near, far) = (side.at(from, 0.0, 0.0), side.at(to, 0.0, deep));
+    Rect2::new(
+        Vec2::new(near.x.min(far.x), near.z.min(far.z)),
+        Vec2::new((far.x - near.x).abs(), (far.z - near.z).abs()),
+    )
 }
 
 fn pipe<'a>(

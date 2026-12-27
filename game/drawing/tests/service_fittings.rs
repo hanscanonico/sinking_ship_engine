@@ -16,7 +16,7 @@ fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
     // As C3's LampPlaces.All hangs them, as `dress` gives them.
     let lamps = drawing::public_fittings::hung(layout);
-    service::placements(&Survey::new(layout), sorting, Some(&lamps), None, None)
+    service::placements(&Survey::new(layout), sorting, Some(&lamps), None)
 }
 
 fn count(layout: &ShipLayout, placed: &[Placed], word: &str) -> BTreeMap<&'static str, usize> {

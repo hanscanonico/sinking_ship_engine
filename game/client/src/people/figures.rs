@@ -80,6 +80,7 @@ pub(super) fn ready_figure(figure: &mut Figure) {
 }
 
 fn dress_figure(figure: &mut Figure) {
+    crate::worn_over::fit(figure);
     crate::straps::lay_braces(figure);
     figure_shading::ready(figure);
     crate::trimmings::lay(figure);

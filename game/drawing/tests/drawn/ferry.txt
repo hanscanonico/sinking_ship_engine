@@ -1,10 +1,10 @@
 livery scheme hull 70,100,200 bottom - house - funnel - funnel_top - age 600
 livery lines sheer - boot - upper 1000,990,950 2400
-livery names "PRINCESS MAY" "PRINCESS MAY" "STRANRAER" in 920,910,860
+livery names "PRINCESS MAY" "PRINCESS MAY" "STRANRAER" in 70,100,200
 livery bow "PRINCESS MAY" at 27300 foot 5010 high 280
 livery stern "PRINCESS MAY" at 1000000 foot 5010 high 280
 livery port_of "STRANRAER" at 1000000 foot 4702 high 168
-livery laid 1 bands 0 port rows fe19cafd45c3bc27
+livery laid 1 bands 0 port rows dc377bfeb391d828
 rooms 7 Berths 1 Engine 1 Helm 1 Public 1 Saloon 1 Service 1 Vehicle 1
 rooms linings 6de7712f2defdc0b
 lamps 33 67867c7a7b363f38
@@ -22,7 +22,7 @@ fittings MachineryFittings placements 59 quads 0 signs 0 panes 0 5e7090c0f26fd91
 fittings MooringFittings placements 20 quads 0 signs 0 panes 0 37b31d8c5dce36d9
 fittings PortFittings placements 170 quads 0 signs 0 panes 0 a253f032e14b0464
 fittings PublicFittings placements 7 quads 0 signs 0 panes 0 3cd7d224b26a8be8
-fittings ServiceFittings placements 67 quads 0 signs 0 panes 0 7ed98a8928e350cb
+fittings ServiceFittings placements 66 quads 0 signs 0 panes 0 cc2044f807c5760f
 fittings StairFittings placements 308 quads 0 signs 0 panes 0 f95ab5c98cd21604
 fittings VehicleFittings placements 343 quads 0 signs 0 panes 0 0f2a4330817f177a
 fittings lit panes of cell 0012/PortFittings placements 56 quads 0 signs 0 panes 0 a6a717dd78082493

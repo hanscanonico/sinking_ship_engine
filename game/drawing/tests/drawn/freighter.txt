@@ -1,16 +1,16 @@
 livery scheme hull - bottom - house - funnel 420,200,100 funnel_top 120,120,120 age 1100
 livery lines sheer 920,910,860 100 200 boot 360,90,60 450 upper -
 livery names "ARDMORE" "ARDMORE" "CARDIFF" in 920,910,860
-livery bow "ARDMORE" at 81900 foot 4032 high 306
+livery bow "ARDMORE" at 81900 foot 1232 high 306
 livery stern "ARDMORE" at 1000000 foot 1232 high 306
 livery port_of -
-livery laid 2 bands 0 port rows f71107c0eba4c194
+livery laid 2 bands 0 port rows e418918bf68fbd19
 rooms 8 Berths 3 Engine 1 Helm 1 Hold 1 Saloon 1 Service 1
 rooms linings 7a035fdffbc16808
 lamps 36 0f39c606b35da21d
 deck lights 17 15d051addd4ce63c
 furniture Bench 24 Table 12 27c46c764bc6ede9
-fittings CabinFittings placements 144 quads 0 signs 0 panes 0 274b88526357b19d
+fittings CabinFittings placements 138 quads 0 signs 0 panes 0 b0944bdcde8d9349
 fittings DeckFittings placements 880 quads 0 signs 0 panes 0 d20c4c3ca8b1a05d
 fittings DeckLife placements 74 quads 0 signs 0 panes 0 64774ada1cad64cd
 fittings DoorFittings placements 974 quads 0 signs 0 panes 0 5716d0321e35497c
@@ -18,11 +18,11 @@ fittings FurnitureFittings placements 172 quads 0 signs 0 panes 0 68f576905a514f
 fittings HoldDressing placements 291 quads 0 signs 0 panes 0 ded8f29d856fd5c2
 fittings HoldFittings placements 193 quads 0 signs 0 panes 0 5aaa0a193d20ca05
 fittings HouseDressing placements 50 quads 0 signs 0 panes 0 c99fbabef81aa813
-fittings HullGear placements 3 quads 0 signs 0 panes 0 aeda5d99556847ad
+fittings HullGear placements 3 quads 0 signs 0 panes 0 a6e655fe7058df20
 fittings MachineryFittings placements 99 quads 0 signs 0 panes 0 8e3943060fce9099
 fittings MooringFittings placements 20 quads 0 signs 0 panes 0 2b8cfd5aaca63b25
 fittings PortFittings placements 246 quads 0 signs 0 panes 0 64d81f8951a3a70f
-fittings ServiceFittings placements 103 quads 0 signs 0 panes 0 8ff094903c3cbffe
+fittings ServiceFittings placements 103 quads 0 signs 0 panes 0 3b5f094af83cd542
 fittings StairFittings placements 340 quads 0 signs 0 panes 0 b0d733da061f9bfc
 fittings lit panes of cell 0016/PortFittings placements 41 quads 0 signs 0 panes 0 6264282d0ffe0eeb
 fittings lit panes of cell 0017/PortFittings placements 32 quads 0 signs 0 panes 0 1b4296c846f64c6d

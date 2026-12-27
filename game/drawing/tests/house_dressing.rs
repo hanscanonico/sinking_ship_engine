@@ -155,8 +155,8 @@ fn a_room_knows_the_windows_made_for_its_house() {
 fn dressed(layout: &Arc<ShipLayout>) -> Fittings<'_> {
     let mut fittings = Fittings::new(&EveryPart, layout, Some(indoors(layout)));
     if let Some(laid) = drawing::door_fittings::lay(&fittings) {
-        for (leaf, &at) in laid.leaves.iter().zip(&laid.leaves_at) {
-            fittings.add_leaf(*leaf, at);
+        for &leaf in &laid.leaves {
+            fittings.add_leaf(leaf);
         }
     }
     fittings.family = "HouseDressing";
