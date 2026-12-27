@@ -23,7 +23,9 @@ struct Shot {
     held: usize,
 }
 
-const POSES: [(&str, Pose); 6] = [
+const POSES: [(&str, Pose); 8] = [
+    ("rest", Pose::Rest),
+    ("run", Pose::Run),
     ("reel", Pose::Reel),
     ("shove", Pose::Shove),
     ("brace", Pose::Brace),
@@ -126,11 +128,13 @@ fn main() {
     };
     let mut posed = Vec::new();
     for (name, pose) in POSES {
-        for (side, turn) in [("front", 0.3), ("side", 1.4), ("back", 2.8)] {
+        for (side, turn) in [("front", 0.3), ("side", 1.4), ("left", -1.4), ("back", 2.8)] {
             let named = format!("sash_{name}_{side}");
             posed.push(sashed(&named, day(), turn, 3, pose));
         }
-        posed.push(below(&format!("jaw_{name}"), 1.2, pose));
+        if pose != Pose::Rest {
+            posed.push(below(&format!("jaw_{name}"), 1.2, pose));
+        }
     }
     let shots = [
         face("faces_day", day(), 0.35),

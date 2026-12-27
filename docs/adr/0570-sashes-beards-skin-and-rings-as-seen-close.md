@@ -1,8 +1,8 @@
-# 0566 — Sashes, beards, skin and a held ring as seen close
+# 0570 — Sashes, beards, skin and a held ring as seen close
 
 Status: accepted (2026-12-27)
 
-Summary: a bonus's sash keeps to the clothes' own outline, 4.5 mm off them, pleated and woven, clear of the armpits and a skirt's belt, and hardly glows; a beard lies along the jaw, thin by the ear and at its edges, its tips lagging behind a thrown-back head; flesh as thick as a finger lets next to no light through; the lifebuoy a seat holds keeps its place before its eye as she lists or the eye ducks, and another's at the eye is not drawn
+Summary: a bonus's sash keeps to the clothes' own outline, 4.5 mm off them, pleated and woven, under all that an arm lifts and over a skirt's belt, with no cloth coming through it but where a run or a fall folds the coat, and hardly glows; a beard lies along the jaw, thin by the ear and at its edges, its tips lagging behind a thrown-back head; flesh as thick as a finger lets next to no light through; the lifebuoy a seat holds keeps its place before its eye as she lists or the eye ducks, and another's at the eye is not drawn
 
 Changes: revises 0510 (the sash's outline, thickness, place and light), 0496 (where one's own ring is), 0039 (light through skin), 0163 (beards)
 
@@ -25,9 +25,14 @@ A look at every person close up, in a match and in portraits, found four faults:
 - **The sash follows the outermost cloth at each turn**, not the convex outline. It is drawn straight only over what is
   hollow within 25 degrees to either side (a lapel, the spine) and where a sleeve was left out. It is 4.2 cm deep, 4.5 mm
   off the cloth (1 cm on a figure thinned with distance, whose cloth is coarser), with pleats and hems that wander,
-  no two alike, and a twill weave. The highest lies at 0.54 of the spine (0.66), so it goes round under the arms, and the lowest
+  no two alike, and a twill weave. The highest lies at 0.42 of the spine (0.66), and the lowest
   at 0.17 (0.08), over a skirt's belt. It keeps the cloth's weights, a share of the arm's too: without them a raised arm
   lifted the coat over it.
+- **No cloth comes through it** but in a run or a fall (Consequences). At 0.54, where it was first put, the highest lay on cloth that an arm bears a part of:
+  with the arms ahead or over the head that cloth folded out through it, by up to 3 cm. At 0.46 it still did in a swimmer's
+  stroke, at 0.42 it does not. A sharp fold also stood through it, by up to 3 mm, between two of its 72 corners: the outline is let
+  out wherever a face's corner, or the middle of its side, stands past it, there alone. The outline is taken about the middle of the
+  clothes, not of the spine, which is 3 cm from a woman's back, where its corners crowded into a notch.
 - **It glows at 0.025 nits** (5): seen on a dark deck, nothing by day.
 - **A beard narrows and thins toward the ear**, its hairs laid down along the skin rather than out from it, sparser by
   degrees to its edges. Its tips take up to a tenth of the neck's weight at the chin, so they lag as the head goes back.
@@ -43,6 +48,11 @@ A look at every person close up, in a match and in portraits, found four faults:
 ## Consequences
 
 - A sash has 1,152 triangles, not 560; making a trunk still takes 5 ms.
+- Eleven kinds at once are 1 cm deep each: the room between the highest and the lowest is 0.25 of the spine (0.37).
+- `no_cloth_comes_through_a_sash` counts the faces of cloth and sash that cross, over eight seats, eight poses at
+  eight moments each, with four and with eleven kinds: 331,316 before, 6,433 after. There are none at rest, in a shove, a reel, a brace or
+  a hang, 8 in all in a swim. The rest are in a run and a fall, where a back bent far over folds the coat in on itself at the
+  belly, and on the sash with it.
 - As she lists, one's own ring may stand past the wall or rail its seat is against, as the eye itself leans over it.
 - A beard's hairs do not swing: they lag with the head's turn alone.
 - Looks with faces, hands or sashes in them change.

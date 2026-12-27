@@ -25,11 +25,23 @@ pub enum Pose {
     /// Hung by the hands, arms up.
     Hang,
     Swim,
+    Run,
 }
 
 impl Pose {
+    pub const ALL: [Pose; 8] = [
+        Pose::Rest,
+        Pose::Reel,
+        Pose::Shove,
+        Pose::Brace,
+        Pose::Fall,
+        Pose::Hang,
+        Pose::Swim,
+        Pose::Run,
+    ];
+
     /// Its entry, and the seconds it has been in it.
-    fn entry(self) -> (PlayerState, f32) {
+    pub(crate) fn entry(self) -> (PlayerState, f32) {
         let mut state = PlayerState::new(0);
         let seconds = match self {
             Pose::Rest => 1.0,
@@ -58,6 +70,10 @@ impl Pose {
                 state.body = PlayerBody::Swimming;
                 state.vel = sim::Vec3::new(2.0, 0.0, 0.0);
                 1.0
+            }
+            Pose::Run => {
+                state.vel = sim::Vec3::new(5.0, 0.0, 0.0);
+                0.3
             }
         };
         (state, seconds)
