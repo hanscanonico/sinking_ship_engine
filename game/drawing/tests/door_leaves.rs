@@ -21,7 +21,7 @@ use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
 use sim::ship_ramp::ShipRamp;
 use sim::vec2::Vec2;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 /// The rules' body radius.
@@ -233,9 +233,6 @@ const HUNG_BELOW: [&str; 2] = [machinery_fittings::GAUGE_BOARD, machinery_fittin
 /// Thinner than a leaf keeps off its wall: a tile frieze or a dado, part of the wall.
 const LINING: f32 = 0.06;
 
-/// In the Titanic's cabins with no other place for one: clear of the door as it lies open.
-const BERTHS_BEHIND: usize = 32;
-
 /// All that hangs in her rooms and is no solid of her data, each part by its model's own size.
 fn hung(fittings: &Fittings, models: &HashMap<String, Bounds>) -> Vec<Hangs> {
     let mut found = Vec::new();
@@ -300,7 +297,6 @@ fn swept(hinge: &Hinge, open: f32, tall: f32) -> Vec<Vec3> {
 fn nothing_hangs_where_a_door_swings_nor_across_its_doorway() {
     let models = model_sizes::every_part();
     let mut wrong: BTreeMap<String, usize> = BTreeMap::new();
-    let mut behind = BTreeSet::new();
     for name in common::FLEET {
         let layout = common::ship(name);
         if layout.structure.is_none() {
@@ -355,12 +351,6 @@ fn nothing_hangs_where_a_door_swings_nor_across_its_doorway() {
                 }
             }
             for (each, how) in at_fault {
-                let berth = each.what == "CabinFittings berth";
-                if berth && name == "titanic" && how != "struck as she rolls by" {
-                    let at = each.bulk.low * 100.0;
-                    behind.insert((at.x as i32, at.y as i32, at.z as i32));
-                    continue;
-                }
                 println!(
                     "{name}: {} {how} the doorway {passage:?}: {:?}",
                     each.what, each.bulk
@@ -376,9 +366,4 @@ fn nothing_hangs_where_a_door_swings_nor_across_its_doorway() {
         .map(|(what, n)| format!("{n} {what}"))
         .collect();
     assert!(wrong.is_empty(), "\n{}", list.join("\n"));
-    assert_eq!(
-        behind.len(),
-        BERTHS_BEHIND,
-        "berths slung where a door would shut"
-    );
 }

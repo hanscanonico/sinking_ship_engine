@@ -12,7 +12,7 @@ struct MirrorU {
 };
 struct MirrorsU {
     slot: array<MirrorU, 4>,
-    // x: in a mirror's picture, one more than its slot; 0 in the frame.
+    // x: in a mirror's picture, one more than its slot, 0 in the frame; y: 1 where none is ever drawn.
     now: vec4<f32>,
 };
 @group(0) @binding(38) var mirror_tex: texture_2d_array<f32>;

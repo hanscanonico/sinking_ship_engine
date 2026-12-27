@@ -21,6 +21,8 @@ const WINDOW_UNDER_FADE: f32 = 0.12;
 // Metres.
 const WINDOW_WAVE_LENGTH: f32 = 0.09;
 const WINDOW_F0: f32 = 0.04;
+// Where no picture is ever drawn (Low): a bare sea in it belied the open door beside it.
+const WINDOW_HAZED: f32 = 0.85;
 // The room behind a lit pane, metres from the pane's middle; its panels' and its lamps' pitch.
 const ROOM_DEEP: f32 = 3.6;
 const ROOM_HIGH: f32 = 1.05;
@@ -93,7 +95,10 @@ fn window_through(world: vec3<f32>, v: vec3<f32>, n: vec3<f32>, uv: vec2<f32>) -
     var beyond = vec4<f32>(0.0);
     if (world.y > WINDOW_SEA_LEVEL) { beyond = open_air_seen(world, n, d); }
     var seen = beyond.rgb;
-    if (beyond.a < 0.5) { seen = window_outside(world, d, true); }
+    if (beyond.a < 0.5) {
+        seen = window_outside(world, d, true);
+        seen = mix(seen, sh_irradiance(-n) / PI, WINDOW_HAZED * mirrors.now.y);
+    }
     // The salt on its outer face, lit by the day it faces.
     seen += sh_irradiance(-n) / PI * mat.see_scatter.w;
     let nv = clamp(dot(n, v), 0.0, 1.0);

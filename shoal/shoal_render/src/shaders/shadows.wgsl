@@ -23,6 +23,10 @@ const SUN_MOST_SLOPE: f32 = 4.0;
 const SUN_MOST_LEAN: f32 = 0.02;
 // Texels down its own wall a face inside her looks from: right under a deck the biases saw past it.
 const SUN_UNDER_DECK: f32 = 2.0;
+// The casters' own depth bias at most, a share of a cascade's depth, as `pipelines.rs` has it.
+const SUN_CASTER_MOST: f32 = 1.1e-4;
+// Metres the biases see past her side from a floor within: made up for, but no more than this.
+const SUN_MOST_INWARD: f32 = 0.12;
 // Set for a face inside her, where decks are what keeps the sun out.
 var<private> under_decks: bool = false;
 // Share of a cascade's range, at its far end, blended into the next.
@@ -49,14 +53,19 @@ fn sun_through(world: vec3<f32>, geo: vec3<f32>, c: i32, turn: f32, least: f32) 
     let sin_t = sqrt(1.0 - cos_t * cos_t);
     let slope = min(sin_t / cos_t, SUN_MOST_SLOPE);
     var p = world + geo * (texel * SUN_NORMAL_OFFSET * sin_t);
-    if (under_decks) { p += (geo * geo.y - vec3<f32>(0.0, 1.0, 0.0)) * (texel * SUN_UNDER_DECK); }
+    let lean = min(SUN_SLOPE_BIAS * slope * texel, SUN_MOST_LEAN);
+    if (under_decks) {
+        p += (geo * geo.y - vec3<f32>(0.0, 1.0, 0.0)) * (texel * SUN_UNDER_DECK);
+        let seen_past = (SUN_CONSTANT_BIAS + SUN_MIN_TEXELS) * texel + lean + SUN_CASTER_MOST * depth_m;
+        let inward = select(0.0, seen_past, seen_past < SUN_MOST_INWARD);
+        p -= (l - geo * dot(geo, l)) * (max(geo.y, 0.0) * inward);
+    }
     let lp = g.cascade_vp[c] * vec4<f32>(p, 1.0);
     let ndc = lp.xyz / lp.w;
     let uv = vec2<f32>(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);
     if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) || ndc.z > 1.0) { return 1.0; }
     let ts = g.shadow_params.x;
     let size = vec2<i32>(textureDimensions(shadow_map));
-    let lean = min(SUN_SLOPE_BIAS * slope * texel, SUN_MOST_LEAN);
     let z = ndc.z - (SUN_CONSTANT_BIAS * texel + lean) / depth_m;
 
     let tan_sun = tan(g.sun_dir.w * SUN_SOFTNESS);

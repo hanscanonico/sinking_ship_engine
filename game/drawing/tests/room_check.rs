@@ -94,7 +94,9 @@ fn the_steamer_holds_to_every_rule() {
 }
 
 /// What her rooms still break, by ship and rule (ADR 0236): put a room right, lower its count.
-const STILL_WRONG: [(&str, Rule, usize); 5] = [
+const STILL_WRONG: [(&str, Rule, usize); 6] = [
+    // Two cabins 1.1 m wide, whose door swings at every wall a berth would fit.
+    ("titanic", Rule::Missing, 2),
     ("barque", Rule::Missing, 2),
     ("ferry", Rule::Missing, 1),
     ("freighter", Rule::Missing, 1),

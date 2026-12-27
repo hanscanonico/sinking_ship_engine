@@ -453,7 +453,8 @@ impl Renderer {
             let Some(eye) = eyes[k] else { continue };
             self.draw_mirror(items, light, (cam.fov_y, aspect), (eye, slot));
         }
-        self.mirror_gpu.write(&self.ctx.queue, &seen);
+        self.mirror_gpu
+            .write(&self.ctx.queue, &seen, self.indirect.reflections);
     }
 
     /// The scene from the eye's image behind a glass, kept as `slot`'s (ADR 0189).
