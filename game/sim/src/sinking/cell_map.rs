@@ -396,18 +396,8 @@ impl CellMap {
     }
 }
 
-/// C#'s double.CompareTo: NaN first, then by value.
-fn compare_doubles(a: f64, b: f64) -> Ordering {
-    match a.partial_cmp(&b) {
-        Some(order) => order,
-        None if a.is_nan() && b.is_nan() => Ordering::Equal,
-        None if a.is_nan() => Ordering::Less,
-        None => Ordering::Greater,
-    }
-}
-
 fn compare_spans(a: &Vec2, b: &Vec2) -> Ordering {
-    compare_doubles(a.x, b.x).then_with(|| compare_doubles(a.y, b.y))
+    SimMath::compare(a.x, b.x).then_with(|| SimMath::compare(a.y, b.y))
 }
 
 fn in_section(section: Option<&HullSection>, ship_point: Vec3) -> bool {

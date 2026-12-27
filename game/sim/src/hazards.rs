@@ -274,9 +274,7 @@ impl Hazards {
 
         self.broken = state.broken_railings();
         let rolled = state.up[self.piece as usize] != Up::Deck as i32;
-        let shapes = self.surfaces.borrow().shapes;
-        if shapes != self.shapes {
-            self.shapes = shapes;
+        if self.is_reshaped() {
             self.unrest();
         }
 
@@ -340,10 +338,8 @@ impl Hazards {
         }
 
         self.stand(state, pose);
-        let shapes = self.surfaces.borrow().shapes;
-        if shapes != self.shapes {
+        if self.is_reshaped() {
             // Her shape changed as the crates were told where they stand: none rests.
-            self.shapes = shapes;
             self.unrest();
             crates.clear();
             crates.extend_from_slice(loose);
@@ -690,6 +686,12 @@ impl Hazards {
         })
     }
 
+    /// Whether her shape changed since it was last asked.
+    fn is_reshaped(&mut self) -> bool {
+        let shapes = self.surfaces.borrow().shapes;
+        std::mem::replace(&mut self.shapes, shapes) != shapes
+    }
+
     /// On this piece and its feet, not climbing nor swimming.
     fn may_strike(&self, player: &PlayerState) -> bool {
         player.piece == self.piece
@@ -807,11 +809,7 @@ impl Hazards {
                 let away = aside
                     * (if off.dot(aside) >= 0.0 { 1.0 } else { -1.0 })
                     * self.rules.struck_knockback;
-                let moving = if player.is_frozen() {
-                    player.held_vel
-                } else {
-                    player.vel
-                };
+                let moving = player.moving();
                 player.stagger_ticks = SimMath::max_i32(player.stagger_ticks, self.struck_ticks);
                 player.bracing = false;
                 player.freeze(Vec3::new(away.x, moving.y, away.y), self.hitstop_ticks);
@@ -1749,11 +1747,7 @@ impl Hazards {
     ) {
         let mass = self.props[crate_.prop as usize].mass;
         let total = mass + self.rules.body_mass;
-        let moving = if player.is_frozen() {
-            player.held_vel
-        } else {
-            player.vel
-        };
+        let moving = player.moving();
         let mut body_planar = Vec2::new(moving.x, moving.z);
         let mut crate_planar = Vec2::new(crate_.vel.x, crate_.vel.z);
         let closing = (crate_planar - body_planar).dot(normal);

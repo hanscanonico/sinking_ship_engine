@@ -12,7 +12,7 @@ use sim::sim_event::{EventKind, SimEvent};
 use sim::sim_math::SimMath;
 use sim::sink_schedule::SinkSchedule;
 use sim::sinking::cell_map::CellMap;
-use sim::snapshot_field::{SnapValue, Snapshot};
+use sim::snapshot_field::Snapshot;
 use sim::ticks::Ticks;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
@@ -66,12 +66,7 @@ pub(crate) fn tick_of(snapshot: &Snapshot) -> i32 {
     sim::snapshot_field::field(snapshot, "tick").as_i32()
 }
 
-pub fn records<'a>(snapshot: &'a Snapshot, key: &str) -> &'a [Arc<Snapshot>] {
-    match snapshot.get(key) {
-        Some(SnapValue::Records(records)) => records,
-        _ => &[],
-    }
-}
+pub use sim::snapshot_field::records;
 
 pub struct SeaPlanner {
     layout: Arc<ShipLayout>,

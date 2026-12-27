@@ -800,12 +800,7 @@ impl Cabins<'_> {
     fn snug_spots(&mut self, room: usize, long: f64) -> Vec<Spot> {
         let area = self.layout.rooms[room].area;
         let mut walls = self.walls.of(room);
-        walls.sort_by(|a, b| {
-            b.length()
-                .total_cmp(&a.length())
-                .then(a.side.cmp(&b.side))
-                .then(a.from.total_cmp(&b.from))
-        });
+        walls.sort_by(Wall::longest_first);
         let mut found = Vec::new();
         let mut lain: Vec<Rect2> = Vec::new();
         for wall in walls {

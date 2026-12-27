@@ -541,6 +541,15 @@ impl SinkTimeline {
         SimMath::stretch_of(&self.times, seconds) as i32
     }
 
+    /// Seconds; infinity if she never is.
+    pub fn gone_by(&self) -> f64 {
+        if self.is_gone() {
+            self.gone_at
+        } else {
+            f64::INFINITY
+        }
+    }
+
     pub fn is_gone(&self) -> bool {
         self.end == TimelineEnd::Gone
     }

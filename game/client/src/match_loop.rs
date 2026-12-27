@@ -407,11 +407,7 @@ impl Shell {
 
     /// Seats named as recorded: seat 0 You where it was played here, all bots where watched.
     fn replay(config: &MatchConfig, watched: bool) -> Self {
-        let seats = if watched {
-            Seats::watching()
-        } else {
-            Seats::offline()
-        };
+        let seats = Seats::replayed(watched);
         Self::named(config, seats, -1, None, true)
     }
 

@@ -11,6 +11,15 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
+/// A piece's own once she has parted, until then hers.
+pub(crate) fn own_pose(pose: &Arc<ShipPose>, piece: i32) -> Arc<ShipPose> {
+    if whole(pose) {
+        Arc::clone(pose)
+    } else {
+        pose.of_piece(piece)
+    }
+}
+
 pub fn along(standing: &[i32], schedule: &SinkSchedule, x: f64) -> i32 {
     for at in (1..standing.len()).rev() {
         if x >= schedule.span_of(standing[at]).x {

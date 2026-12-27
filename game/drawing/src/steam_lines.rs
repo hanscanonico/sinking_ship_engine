@@ -722,11 +722,7 @@ fn clamp(value: f64, low: f64, high: f64) -> f64 {
 }
 
 fn intersection(a: Rect2, b: Rect2) -> Rect2 {
-    let low = Vec2::new(
-        a.position.x.max(b.position.x),
-        a.position.y.max(b.position.y),
-    );
-    let high = Vec2::new(a.end().x.min(b.end().x), a.end().y.min(b.end().y));
+    let (low, high) = Rect2::shared(a, b);
     Rect2::new(
         low,
         Vec2::new(0.0f64.max(high.x - low.x), 0.0f64.max(high.y - low.y)),

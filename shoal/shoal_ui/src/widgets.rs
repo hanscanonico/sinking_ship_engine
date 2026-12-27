@@ -290,6 +290,17 @@ pub struct ListResponse {
 }
 
 impl<'a> Ui<'a> {
+    /// The focus shown first, then the pointer over it.
+    fn edge_of(&self, r: &Response, focus: Color, hover: Color, rest: Color) -> Color {
+        if r.focused && self.show_focus() {
+            focus
+        } else if r.hovered {
+            hover
+        } else {
+            rest
+        }
+    }
+
     /// `focusable` puts it in the keyboard order.
     pub fn interact(&mut self, id: Id, rect: Rect, focusable: bool) -> Response {
         let clip = self.clip_rect();
@@ -352,13 +363,7 @@ impl<'a> Ui<'a> {
             style.fill
         };
         let lit = r.hovered || (r.focused && self.show_focus());
-        let border = if r.focused && self.show_focus() {
-            style.border_focus
-        } else if r.hovered {
-            style.border_hover
-        } else {
-            style.border
-        };
+        let border = self.edge_of(&r, style.border_focus, style.border_hover, style.border);
         let edge = (style.border_width, style.radius);
         self.skinned(rect, fill, border, edge, style.skin.as_ref());
         let text = style.text.color(if lit {
@@ -466,13 +471,7 @@ impl<'a> Ui<'a> {
         }
         let b = style.box_size;
         let bx = Rect::new(rect.x, rect.center().y - b * 0.5, b, b);
-        let border = if r.focused && self.show_focus() {
-            style.focus
-        } else if r.hovered {
-            style.border_hover
-        } else {
-            style.border
-        };
+        let border = self.edge_of(&r, style.focus, style.border_hover, style.border);
         let edge = (1.0, style.radius);
         self.skinned(bx, style.fill, border, edge, style.skin.as_ref());
         if *value {

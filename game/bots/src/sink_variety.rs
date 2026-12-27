@@ -81,11 +81,7 @@ impl Sinking {
 
     pub fn of_timeline(timeline: &Arc<SinkTimeline>) -> Sinking {
         let labels = OutcomeClassifier::labels(timeline);
-        let gone_at = if timeline.is_gone() {
-            timeline.gone_at
-        } else {
-            f64::INFINITY
-        };
+        let gone_at = timeline.gone_by();
         let plunges = timeline
             .events
             .iter()

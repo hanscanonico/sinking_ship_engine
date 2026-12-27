@@ -61,6 +61,30 @@ impl Rect2 {
         )
     }
 
+    /// Round it from its least.
+    pub fn corners(&self) -> [Vec2; 4] {
+        [
+            self.position,
+            Vec2::new(self.end.x, self.position.y),
+            self.end,
+            Vec2::new(self.position.x, self.end.y),
+        ]
+    }
+
+    /// The least and the greatest corner of what two share; past each other if nothing.
+    pub fn shared(a: Rect2, b: Rect2) -> (Vec2, Vec2) {
+        (
+            Vec2::new(
+                SimMath::max(a.position.x, b.position.x),
+                SimMath::max(a.position.y, b.position.y),
+            ),
+            Vec2::new(
+                SimMath::min(a.end.x, b.end.x),
+                SimMath::min(a.end.y, b.end.y),
+            ),
+        )
+    }
+
     pub fn get_area(&self) -> f64 {
         SimMath::round_to_single(self.size.x * self.size.y)
     }

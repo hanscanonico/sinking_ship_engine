@@ -524,12 +524,19 @@ impl ShipMotion {
         ]
     }
 
+    /// From her centre to her lift's.
+    fn arm_of(&self, lift: &[f64]) -> [f64; 3] {
+        [
+            lift[Self::LIFT_X as usize] - self.centre[0],
+            lift[Self::LIFT_Y as usize] - self.centre[1],
+            lift[Self::LIFT_Z as usize] - self.centre[2],
+        ]
+    }
+
     /// Lift up, her weight down and the lift's moments, plus her water's push (held).
     fn pushed(&self, rotation: &[f64], lift: &[f64], held: &[f64]) -> [f64; 3] {
         let volume = lift[Self::LIFT_VOLUME as usize];
-        let bx = lift[Self::LIFT_X as usize] - self.centre[0];
-        let by = lift[Self::LIFT_Y as usize] - self.centre[1];
-        let bz = lift[Self::LIFT_Z as usize] - self.centre[2];
+        let [bx, by, bz] = self.arm_of(lift);
 
         // Lift ahead of her centre raises her bow; abeam to starboard, her starboard side.
         let pitching = volume * Attitude::ahead(rotation, bx, by, bz);
@@ -544,9 +551,7 @@ impl ShipMotion {
     /// Three by three, times g, negated: her lift's push change per rise, pitch and roll.
     fn stiffness(&self, rotation: &[f64], lift: &[f64]) -> [f64; 9] {
         let volume = lift[Self::LIFT_VOLUME as usize];
-        let bx = lift[Self::LIFT_X as usize] - self.centre[0];
-        let by = lift[Self::LIFT_Y as usize] - self.centre[1];
-        let bz = lift[Self::LIFT_Z as usize] - self.centre[2];
+        let [bx, by, bz] = self.arm_of(lift);
         let ahead = Attitude::ahead(rotation, bx, by, bz);
         let abeam = Attitude::abeam(rotation, bx, by, bz);
         let high = (rotation[3] * bx) + (rotation[4] * by) + (rotation[5] * bz);

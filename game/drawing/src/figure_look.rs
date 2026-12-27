@@ -462,12 +462,14 @@ pub fn is_head_in_locks(part: &str) -> bool {
         .is_some_and(|style| IN_LOCKS.contains(&style))
 }
 
+/// What follows a slot's set and its dot, or all of it.
+fn part_of(slot: &str) -> &str {
+    slot.split_once('.').map_or(slot, |(_, part)| part)
+}
+
 /// By the word after the dot, as `FigureLook::tint` reads it; the same on every seat.
 pub fn matter_of(slot: &str) -> Matter {
-    let part = match slot.find('.') {
-        Some(dot) => &slot[dot + 1..],
-        None => slot,
-    };
+    let part = part_of(slot);
     match part {
         SKIN_SLOT => Matter::Skin,
         "Eyes" => Matter::Eye,
@@ -729,10 +731,7 @@ impl FigureLook {
 
     /// Its base colour's factor: white for a slot drawn in its own colours.
     pub fn tint(&self, slot: &str) -> Vec4 {
-        let part = match slot.find('.') {
-            Some(dot) => &slot[dot + 1..],
-            None => slot,
-        };
+        let part = part_of(slot);
         match part {
             "Coat" | "Bodice" => Self::over(self.upper),
             "Shirt" => match Self::set_of(slot) {
@@ -809,10 +808,7 @@ impl FigureLook {
     }
 
     pub fn woven(&self, slot: &str) -> Woven {
-        let part = match slot.find('.') {
-            Some(dot) => &slot[dot + 1..],
-            None => slot,
-        };
+        let part = part_of(slot);
         if self.costume.is_some_and(|costume| costume.plain) {
             return PLAIN;
         }

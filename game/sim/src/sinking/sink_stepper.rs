@@ -637,9 +637,7 @@ impl SinkStepper {
         for &cell in group {
             if self.air.borrow().holds(cell) {
                 let cell = cell as usize;
-                let balanced =
-                    self.balanced(cell, state.water[cell], heads, sea, state.seconds, seconds);
-                heads[cell] = balanced;
+                self.balance(cell, state, heads, sea, seconds);
             }
         }
     }
@@ -664,9 +662,7 @@ impl SinkStepper {
         for _ in 0..sweeps {
             for &cell in held {
                 let cell = cell as usize;
-                let balanced =
-                    self.balanced(cell, state.water[cell], heads, sea, state.seconds, seconds);
-                heads[cell] = balanced;
+                self.balance(cell, state, heads, sea, seconds);
             }
 
             let found = self.surpluses(held, state, heads, sea, seconds);
@@ -1093,9 +1089,7 @@ impl SinkStepper {
         for group in self.groups(&held, heads) {
             if group.len() == 1 {
                 let cell = group[0] as usize;
-                let balanced =
-                    self.balanced(cell, state.water[cell], heads, sea, state.seconds, seconds);
-                heads[cell] = balanced;
+                self.balance(cell, state, heads, sea, seconds);
             } else if !self.solve_together(&group, state, heads, sea, seconds) {
                 self.release(&group, state, heads, sea, seconds);
             }
@@ -1507,6 +1501,17 @@ impl SinkStepper {
             self.flow_pass.fill(0);
             self.pass = 1;
         }
+    }
+
+    fn balance(
+        &mut self,
+        cell: usize,
+        state: &FloodState,
+        heads: &mut [f64],
+        sea: f64,
+        seconds: f64,
+    ) {
+        heads[cell] = self.balanced(cell, state.water[cell], heads, sea, state.seconds, seconds);
     }
 
     fn balanced(

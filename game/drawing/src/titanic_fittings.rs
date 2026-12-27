@@ -6,7 +6,7 @@ use crate::gear_fittings::{self, DOCKING_WHEEL};
 use crate::paint::Finish;
 use crate::{port_fittings, screens, spars};
 use glam::{Mat4, Vec3};
-use sim::ship_blocker::{BlockerShape, ShipBlocker};
+use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_fitting::FittingKind;
 
@@ -247,11 +247,7 @@ pub fn placements(layout: &ShipLayout) -> Vec<(&'static str, Mat4)> {
 }
 
 fn foot(blocker: &ShipBlocker) -> Vec3 {
-    let middle = if blocker.shape == BlockerShape::Box {
-        blocker.area.get_center()
-    } else {
-        blocker.centre
-    };
+    let middle = blocker.middle();
     axes::point_of(middle.x, blocker.bottom, middle.y)
 }
 

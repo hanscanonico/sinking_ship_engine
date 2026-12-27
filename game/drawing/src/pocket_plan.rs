@@ -154,11 +154,7 @@ impl PocketPlan {
         }
 
         let flood = &self.structure.cells[cell as usize];
-        let middle = Vec3::new(
-            (flood.low.x + flood.high.x) * 0.5,
-            flood.low.y,
-            (flood.low.z + flood.high.z) * 0.5,
-        );
+        let middle = flood.middle_of_floor();
         let at = middle + up * (levels[cell as usize] + FROTH_LIFT - (up.dot(middle) + rise));
         let longer = (flood.high.x - flood.low.x).max(flood.high.z - flood.low.z) * SPAN;
         Some((at, longer.clamp(REACH_LEAST, REACH_MOST)))

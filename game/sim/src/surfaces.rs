@@ -1383,14 +1383,7 @@ impl Surfaces {
             }
 
             let area = self.area(surface);
-            let end = area.end();
-            let corners = [
-                area.position,
-                Vec2::new(end.x, area.position.y),
-                end,
-                Vec2::new(area.position.x, end.y),
-            ];
-            for corner in corners {
+            for corner in area.corners() {
                 let mut at = Vec3::new(corner.x, 0.0, corner.y);
                 at = at.with_y(self.height_at(surface, at));
                 if pose.world_height(at) > -depth {

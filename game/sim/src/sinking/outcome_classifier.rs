@@ -79,11 +79,7 @@ impl OutcomeClassifier {
     /// In Outcome's order.
     pub fn labels(timeline: &Arc<SinkTimeline>) -> Vec<Outcome> {
         let mut found = [false; Self::OUTCOME_COUNT as usize];
-        let gone_at = if timeline.is_gone() {
-            timeline.gone_at
-        } else {
-            f64::INFINITY
-        };
+        let gone_at = timeline.gone_by();
         let mut heels = vec![0.0; timeline.count() as usize];
         for frame in 0..timeline.count() {
             let leans = Self::leans_at(timeline, frame);

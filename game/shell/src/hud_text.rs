@@ -34,6 +34,15 @@ pub struct Seats {
 }
 
 impl Seats {
+    /// As recorded: its player's own, or nobody's where it was watched.
+    pub fn replayed(watched: bool) -> Seats {
+        if watched {
+            Seats::watching()
+        } else {
+            Seats::offline()
+        }
+    }
+
     pub fn offline() -> Seats {
         Seats {
             local: 0,

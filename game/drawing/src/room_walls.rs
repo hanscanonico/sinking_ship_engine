@@ -71,6 +71,13 @@ pub struct Wall {
 }
 
 impl Wall {
+    pub(crate) fn longest_first(a: &Wall, b: &Wall) -> std::cmp::Ordering {
+        b.length()
+            .total_cmp(&a.length())
+            .then(a.side.cmp(&b.side))
+            .then(a.from.total_cmp(&b.from))
+    }
+
     pub fn middle(&self) -> f64 {
         (self.from + self.to) * 0.5
     }
@@ -442,9 +449,7 @@ impl RoomWalls {
     pub fn beyond(&mut self, room: usize, side: usize, gap: (f64, f64)) -> i32 {
         let layout = Arc::clone(&self.filing.layout);
         let of = &layout.rooms[room];
-        let middle = (gap.0 + gap.1) * 0.5;
-        let here = on_side(of, side, middle, PAST);
-        let past = on_side(of, side, middle, -PAST);
+        let (here, past) = both_sides(of, side, gap);
         if self.walled_between(here, past, of.floor_height, of.floor_height + FULL_WALL) {
             return -1;
         }
@@ -457,9 +462,7 @@ impl RoomWalls {
     pub(crate) fn opens(&mut self, room: usize, side: usize, gap: (f64, f64)) -> bool {
         let layout = Arc::clone(&self.filing.layout);
         let of = &layout.rooms[room];
-        let middle = (gap.0 + gap.1) * 0.5;
-        let here = on_side(of, side, middle, PAST);
-        let past = on_side(of, side, middle, -PAST);
+        let (here, past) = both_sides(of, side, gap);
         let (bottom, top) = (of.floor_height, of.floor_height + FULL_WALL);
         if self.walled_between(here, past, bottom, top) {
             return false;
@@ -792,6 +795,15 @@ fn spans(area: Rect2, along_x: bool) -> [(f64, f64); 2] {
     } else {
         [z, x]
     }
+}
+
+/// Just in and just out of a room, at the middle of a gap in its side.
+fn both_sides(of: &ShipRoom, side: usize, gap: (f64, f64)) -> (Vec2, Vec2) {
+    let middle = (gap.0 + gap.1) * 0.5;
+    (
+        on_side(of, side, middle, PAST),
+        on_side(of, side, middle, -PAST),
+    )
 }
 
 /// In plan, a hair off its edge not in it.

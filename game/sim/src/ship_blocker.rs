@@ -46,6 +46,14 @@ impl Default for ShipBlocker {
 }
 
 impl ShipBlocker {
+    /// In plan.
+    pub fn middle(&self) -> Vec2 {
+        match self.shape {
+            BlockerShape::Box => self.area.get_center(),
+            BlockerShape::Cylinder => self.centre,
+        }
+    }
+
     /// A staircase's own (ADR 0404): its balustrades, and what shuts the space under its lowest.
     pub const STAIR_RAIL: &'static str = "stair rail";
     pub const STAIR_SPANDREL: &'static str = "stair spandrel";

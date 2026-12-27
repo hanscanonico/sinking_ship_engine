@@ -524,13 +524,15 @@ fn crawls_under(s: &Surfaces, surface: i32, body: &ObstacleBody, reach: f64, sta
     }
 
     let at = Vec3::new(under_it.x, feet + step, under_it.y);
-    let ground = s.highest_at_or_below(at, s.first_top, Surfaces::NONE);
-    if ground == Surfaces::NONE {
+    let Some(height) = floor_under(s, at) else {
         return false;
-    }
-
-    let height = s.height_at(ground, at);
+    };
     height >= low - step && underside - height >= crawl_height
+}
+
+fn floor_under(s: &Surfaces, at: Vec3) -> Option<f64> {
+    let ground = s.highest_at_or_below(at, s.first_top, Surfaces::NONE);
+    (ground != Surfaces::NONE).then(|| s.height_at(ground, at))
 }
 
 /// Whether a body come up to `level` has a floor there to duck to under the surface.
@@ -540,12 +542,9 @@ fn ducks_at(s: &Surfaces, surface: i32, body: &ObstacleBody, reach: f64, level: 
     let closest = point.clamp(area.position, area.end());
     let under_it = closest + ((closest - point).normalized() * reach);
     let at = Vec3::new(under_it.x, level + body.step, under_it.y);
-    let ground = s.highest_at_or_below(at, s.first_top, Surfaces::NONE);
-    if ground == Surfaces::NONE {
+    let Some(height) = floor_under(s, at) else {
         return false;
-    }
-
-    let height = s.height_at(ground, at);
+    };
     height >= level - body.step && s.bottoms[surface as usize] - height >= body.crawl_height
 }
 

@@ -51,6 +51,13 @@ pub struct BotBonuses {
     target_far: f64,
 }
 
+fn aboard(seen: &Snapshot) -> Vec<BonusState> {
+    snap::records(seen, "bonuses")
+        .iter()
+        .map(|entry| BonusState::from_dict(entry))
+        .collect()
+}
+
 impl BotBonuses {
     pub fn new(
         seat: i32,
@@ -368,10 +375,7 @@ impl BotBonuses {
         let cold = snap::double(me, "cold") + self.spare(me);
         let mut best = 0.0;
         let mut chosen: Option<(usize, Vec3)> = None;
-        let aboard: Vec<BonusState> = snap::records(seen, "bonuses")
-            .iter()
-            .map(|entry| BonusState::from_dict(entry))
-            .collect();
+        let aboard = aboard(seen);
         for (index, bonus) in aboard.iter().enumerate() {
             let worth = self.worth(bonus.kind);
             if !bonus.afloat || bonus.piece != piece || worth <= 0.0 {
@@ -430,10 +434,7 @@ impl BotBonuses {
             return 0;
         }
 
-        let aboard: Vec<BonusState> = snap::records(seen, "bonuses")
-            .iter()
-            .map(|entry| BonusState::from_dict(entry))
-            .collect();
+        let aboard = aboard(seen);
         let mut player = PlayerState::from_dict(me);
         player.facing = InputFrame::yaw_angle(look);
         let mut from = vec![now_pos];

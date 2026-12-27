@@ -132,17 +132,11 @@ impl<'a> Fitter<'a> {
         leaves: &[(Rect2, f64)],
     ) -> Fitter<'a> {
         let room = &layout.rooms[index];
-        let longest_first = |a: &Wall, b: &Wall| {
-            b.length()
-                .total_cmp(&a.length())
-                .then(a.side.cmp(&b.side))
-                .then(a.from.total_cmp(&b.from))
-        };
         let mut runs = walls.of(index);
         let faces = solid_faces(layout, walls, index, &runs);
         runs.extend(faces);
         let mut runs = flush(runs);
-        runs.sort_by(longest_first);
+        runs.sort_by(Wall::longest_first);
         let mut ways = Vec::new();
         let mut seeds = Vec::new();
         for side in 0..4 {

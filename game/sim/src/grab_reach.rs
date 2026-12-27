@@ -272,23 +272,23 @@ impl GrabReach {
     }
 }
 
-fn grabs(player: &PlayerState, up: i32) -> bool {
+/// Free, and her deck still its floor.
+fn has_hands(player: &PlayerState, up: i32) -> bool {
     up == faces::Up::Deck as i32
-        && player.body == PlayerBody::Grounded
         && player.action == PlayerAction::Idle
         && !player.is_staggered()
         && !player.is_frozen()
+}
+
+fn grabs(player: &PlayerState, up: i32) -> bool {
+    has_hands(player, up) && player.body == PlayerBody::Grounded
 }
 
 /// Swimming takes one afloat, but not while climbing out (ADR 0105).
 fn takes_bonus(player: &PlayerState, up: i32) -> bool {
     let body = player.body == PlayerBody::Grounded
         || (player.body == PlayerBody::Swimming && !player.is_climbing());
-    up == faces::Up::Deck as i32
-        && body
-        && player.action == PlayerAction::Idle
-        && !player.is_staggered()
-        && !player.is_frozen()
+    has_hands(player, up) && body
 }
 
 /// Edge to edge; infinity out of reach or no nearer than `nearest`.

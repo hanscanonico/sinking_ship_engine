@@ -337,11 +337,7 @@ pub fn poles(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Po
     let size = staff_size(layout);
     let staff = |toward: f64| {
         let deck = EndDeck::of(layout, indoors, toward)?;
-        let end = if toward > 0.0 {
-            deck.spread.end().x
-        } else {
-            deck.spread.position.x
-        };
+        let end = deck.end(toward);
         let x = end - toward * STAFF_IN;
         let (port, starboard) = deck.across(x)?;
         let rake = RAKE.to_radians();

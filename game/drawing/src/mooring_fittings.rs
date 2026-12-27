@@ -274,11 +274,7 @@ fn moorings(
     placed: &mut Vec<Placed>,
     kept: &[Rect2],
 ) {
-    let end = if toward > 0.0 {
-        deck.spread.end().x
-    } else {
-        deck.spread.position.x
-    };
+    let end = deck.end(toward);
     for side in [-1.0, 1.0] {
         for step in 0..BITTS_TRIES {
             let x = end - toward * (BITTS_FROM_END + BITTS_STEP * step as f64);

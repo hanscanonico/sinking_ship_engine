@@ -200,10 +200,7 @@ impl Play {
     fn open_report(&mut self, ctx: &mut Ctx) {
         let reports = self.start.settings_folder.join(FOLDER);
         let reports = std::path::absolute(&reports).unwrap_or(reports);
-        let at = shell::replays::Stamp::of_unix(
-            shell::replays::unix_now(),
-            crate::flow::utc_offset_seconds(),
-        );
+        let at = crate::flow::stamp_now();
         let folder = folder_for(&reports, at);
         if let Err(why) = std::fs::create_dir_all(&folder) {
             log::warn!("bug report: {}: {why}", folder.display());

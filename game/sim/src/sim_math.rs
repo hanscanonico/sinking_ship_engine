@@ -1,5 +1,7 @@
 //! The only door to std's float maths: just sqrt, floor, ceil, abs, exact by IEEE 754 everywhere.
 
+use std::cmp::Ordering;
+
 use crate::exact_math::ExactMath;
 
 /// Godot's built-ins and the sim's rounding (C# `SimMath`).
@@ -62,6 +64,16 @@ impl SimMath {
             -rounded
         } else {
             rounded
+        }
+    }
+
+    /// C#'s `double.CompareTo`: NaN before every number and equal to itself, -0 equal to 0.
+    pub fn compare(a: f64, b: f64) -> Ordering {
+        match a.partial_cmp(&b) {
+            Some(order) => order,
+            None if a.is_nan() && b.is_nan() => Ordering::Equal,
+            None if a.is_nan() => Ordering::Less,
+            None => Ordering::Greater,
         }
     }
 

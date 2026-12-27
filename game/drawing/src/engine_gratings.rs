@@ -8,7 +8,6 @@ use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
-use sim::vec2::Vec2;
 
 pub(crate) const GRATING: &str = "floor_grating";
 
@@ -124,11 +123,7 @@ fn lay(area: Rect2, height: f64, room: usize, placed: &mut Vec<Placed>) {
 }
 
 fn overlap(a: Rect2, b: Rect2) -> Option<Rect2> {
-    let low = Vec2::new(
-        a.position.x.max(b.position.x),
-        a.position.y.max(b.position.y),
-    );
-    let high = Vec2::new(a.end().x.min(b.end().x), a.end().y.min(b.end().y));
+    let (low, high) = Rect2::shared(a, b);
     if high.x - low.x < 0.01 || high.y - low.y < 0.01 {
         return None;
     }

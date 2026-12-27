@@ -178,11 +178,7 @@ impl ReplayPlate {
         let last = replay.log.as_ref().map_or(0, |log| log.last_tick() + 1);
         let at_end = tick >= last;
         let watched = replay.choices.as_ref().is_some_and(|c| c.watch);
-        let seats = if watched {
-            Seats::watching()
-        } else {
-            Seats::offline()
-        };
+        let seats = Seats::replayed(watched);
         let words = Words::new(lang, keys, &seats);
         let seat = if eyes < 0 {
             String::new()

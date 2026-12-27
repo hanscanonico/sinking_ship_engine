@@ -202,25 +202,6 @@ pub struct WalkGraph {
     own_search: WalkSearch,
 }
 
-/// C#'s `double.CompareTo`: NaN before every number and equal to itself, -0 equal to 0.
-fn compare_doubles(a: f64, b: f64) -> Ordering {
-    if a < b {
-        Ordering::Less
-    } else if a > b {
-        Ordering::Greater
-    } else if a == b {
-        Ordering::Equal
-    } else if a.is_nan() {
-        if b.is_nan() {
-            Ordering::Equal
-        } else {
-            Ordering::Less
-        }
-    } else {
-        Ordering::Greater
-    }
-}
-
 impl WalkGraph {
     pub const NONE: i32 = -1;
 
@@ -766,14 +747,7 @@ impl WalkGraph {
     }
 
     fn add_corners(corners: &mut Vec<Vec3>, area: Rect2, height: f64) {
-        let end = area.end();
-        let flat = [
-            area.position,
-            Vec2::new(end.x, area.position.y),
-            end,
-            Vec2::new(area.position.x, end.y),
-        ];
-        for corner in flat {
+        for corner in area.corners() {
             corners.push(Vec3::new(corner.x, height, corner.y));
         }
     }
@@ -1114,14 +1088,14 @@ impl WalkGraph {
         // A run per height, which IsEqualApprox's tolerance about one height spans whole.
         let mut by_height: Vec<usize> = (0..count).collect();
         by_height.sort_by(|&one, &other| {
-            compare_doubles(heights[platform_at[one]], heights[platform_at[other]])
+            SimMath::compare(heights[platform_at[one]], heights[platform_at[other]])
                 .then(one.cmp(&other))
         });
         let mut run_starts: Vec<usize> = Vec::new();
         let mut run_of = vec![0usize; count];
         for sorted in 0..count {
             if sorted == 0
-                || compare_doubles(
+                || SimMath::compare(
                     heights[platform_at[by_height[sorted]]],
                     heights[platform_at[by_height[sorted - 1]]],
                 ) != Ordering::Equal

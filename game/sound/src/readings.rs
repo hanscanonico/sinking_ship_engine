@@ -1,5 +1,6 @@
 //! What the sound reads off a snapshot, her layout and her poses; nothing here reaches the sim.
 
+use sim::snapshot_field::records;
 use std::sync::Arc;
 
 use drawing::sound_cue::SoundCue;
@@ -23,13 +24,6 @@ use crate::score::Stakes;
 
 /// MatchView.EyeHeight: the sim's (ADR 0054).
 pub const EYE_HEIGHT: f64 = sim::eye_clearance::EYE_HEIGHT;
-
-fn records<'a>(snapshot: &'a Snapshot, key: &str) -> &'a [Arc<Snapshot>] {
-    match snapshot.get(key) {
-        Some(SnapValue::Records(records)) => records,
-        _ => &[],
-    }
-}
 
 /// None for no seat (-1), one past the seats, or one out.
 fn seat_in(snapshot: &Snapshot, seat: i32) -> Option<&Snapshot> {

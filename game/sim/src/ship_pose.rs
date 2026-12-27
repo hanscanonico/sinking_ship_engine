@@ -64,6 +64,15 @@ pub struct ShipPose {
 }
 
 impl ShipPose {
+    /// The one about to come, or else the one on; 0 for none.
+    pub fn lurch_felt(&self) -> f64 {
+        if self.lurch_soon != 0.0 {
+            self.lurch_soon
+        } else {
+            self.lurch
+        }
+    }
+
     pub fn new(
         pose_sink: f64,
         pose_trim_deg: f64,

@@ -267,40 +267,37 @@ fn take_in(dir: &Path, side: Side, who: &str) -> Result<(File, Option<String>), 
     }
 }
 
-/// Who holds a lock just now, without keeping it.
-fn held((lock, holder): &(PathBuf, PathBuf)) -> Option<String> {
-    let file = OpenOptions::new()
+fn opened(lock: &Path) -> std::io::Result<File> {
+    OpenOptions::new()
         .create(true)
         .truncate(false)
         .write(true)
         .open(lock)
-        .ok()?;
+}
+
+fn named(holder: &Path) -> String {
+    let read = std::fs::read_to_string(holder).unwrap_or_default();
+    read.trim().to_string()
+}
+
+/// Who holds a lock just now, without keeping it.
+fn held((lock, holder): &(PathBuf, PathBuf)) -> Option<String> {
+    let file = opened(lock).ok()?;
     match file.try_lock() {
-        Err(TryLockError::WouldBlock) => {
-            let read = std::fs::read_to_string(holder).unwrap_or_default();
-            Some(read.trim().to_string())
-        }
+        Err(TryLockError::WouldBlock) => Some(named(holder)),
         _ => None,
     }
 }
 
 /// `who` goes in a file beside: a locked file cannot be read on Windows.
 fn lock_at(lock: &Path, holder: &Path, who: &str) -> Result<File, Taken> {
-    let file = OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(lock)
-        .map_err(Taken::Unknown)?;
+    let file = opened(lock).map_err(Taken::Unknown)?;
     match file.try_lock() {
         Ok(()) => {
             let _ = std::fs::write(holder, format!("{who}\n"));
             Ok(file)
         }
-        Err(TryLockError::WouldBlock) => {
-            let read = std::fs::read_to_string(holder).unwrap_or_default();
-            Err(Taken::By(read.trim().to_string()))
-        }
+        Err(TryLockError::WouldBlock) => Err(Taken::By(named(holder))),
         Err(TryLockError::Error(e)) => Err(Taken::Unknown(e)),
     }
 }

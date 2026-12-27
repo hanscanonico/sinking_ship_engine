@@ -110,6 +110,14 @@ pub struct Writer {
 }
 
 impl Writer {
+    /// Its index, then what that points into, which starts at a multiple of 16.
+    fn ended(mut self, meta: &Writer, bulk: &Writer) -> Vec<u8> {
+        self.buf.extend_from_slice(&meta.buf);
+        self.align16();
+        self.buf.extend_from_slice(&bulk.buf);
+        self.buf
+    }
+
     pub fn u8(&mut self, v: u8) {
         self.buf.push(v);
     }
@@ -328,10 +336,7 @@ pub fn write_model(m: &ModelOut) -> Vec<u8> {
     out.u64(m.key);
     out.u64(meta.buf.len() as u64);
     out.u64(vertex_layouts());
-    out.buf.extend_from_slice(&meta.buf);
-    out.align16();
-    out.buf.extend_from_slice(&bulk.buf);
-    out.buf
+    out.ended(&meta, &bulk)
 }
 
 fn range(base: usize, off: u64, len: usize, total: usize) -> Result<Range<usize>, AssetError> {
@@ -570,10 +575,7 @@ fn write_skin(skeleton: &Skeleton, parts: &[FigurePart]) -> Vec<u8> {
     out.u32(FIGURE_CHUNK_VERSION);
     out.u32(0);
     out.u64(meta.buf.len() as u64);
-    out.buf.extend_from_slice(&meta.buf);
-    out.align16();
-    out.buf.extend_from_slice(&bulk.buf);
-    out.buf
+    out.ended(&meta, &bulk)
 }
 
 fn write_animations(clips: &[Clip]) -> Vec<u8> {

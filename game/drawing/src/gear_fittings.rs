@@ -143,11 +143,7 @@ pub fn dress(fittings: &mut Fittings) {
     let layout = fittings.layout();
     for placed in placements(layout) {
         let blocker = &layout.blockers[placed.blocker];
-        let middle = if blocker.shape == BlockerShape::Box {
-            blocker.area.get_center()
-        } else {
-            blocker.centre
-        };
+        let middle = blocker.middle();
         let probe = crate::axes::point_of(middle.x, (blocker.bottom + blocker.top) * 0.5, middle.y);
         let inside = fittings.inside(probe);
         fittings.add(placed.part, placed.place, inside);

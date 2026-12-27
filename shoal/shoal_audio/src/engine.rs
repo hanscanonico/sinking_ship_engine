@@ -153,10 +153,7 @@ impl AudioEngine {
         }
         let reopened = match &mut self.output {
             Output::Silent { stop, thread } => {
-                stop.store(true, Ordering::Relaxed);
-                if let Some(thread) = thread.take() {
-                    let _ = thread.join();
-                }
+                hush(stop, thread);
                 let (new_stop, new_thread) = silently(&self.mixer, self.config);
                 *stop = new_stop;
                 *thread = Some(new_thread);
@@ -234,10 +231,7 @@ impl Drop for AudioEngine {
     fn drop(&mut self) {
         match &mut self.output {
             Output::Silent { stop, thread } => {
-                stop.store(true, Ordering::Relaxed);
-                if let Some(thread) = thread.take() {
-                    let _ = thread.join();
-                }
+                hush(stop, thread);
             }
             Output::Device { watcher, .. } => {
                 if let Some((stop, _)) = watcher.take() {
@@ -344,6 +338,14 @@ fn watch(opened: String, lost: &Arc<AtomicBool>) -> (Arc<AtomicBool>, JoinHandle
             .expect("spawn the audio device's watcher")
     };
     (stop, thread)
+}
+
+/// Ends the thread that plays to no device.
+fn hush(stop: &AtomicBool, thread: &mut Option<JoinHandle<()>>) {
+    stop.store(true, Ordering::Relaxed);
+    if let Some(thread) = thread.take() {
+        let _ = thread.join();
+    }
 }
 
 fn silently(mixer: &SharedMixer, config: EngineConfig) -> (Arc<AtomicBool>, JoinHandle<()>) {

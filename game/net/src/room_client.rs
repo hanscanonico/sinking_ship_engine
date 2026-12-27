@@ -195,6 +195,10 @@ impl RoomClient {
         self.share = None;
         self.awaiting = None;
         self.threaded = None;
+        self.back_in_the_lobby();
+    }
+
+    fn back_in_the_lobby(&mut self) {
         self.state = ClientState::Lobby;
         self.roster = None;
         self.events.push(ClientEvent::RosterChanged(None));
@@ -341,9 +345,7 @@ impl RoomClient {
         self.joining_code.clear();
         if reason == Refusal::RoomClosed as i32 {
             self.share = None;
-            self.state = ClientState::Lobby;
-            self.roster = None;
-            self.events.push(ClientEvent::RosterChanged(None));
+            self.back_in_the_lobby();
         }
 
         self.events.push(ClientEvent::Refused(reason));

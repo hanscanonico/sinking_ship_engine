@@ -140,12 +140,7 @@ pub fn glow(now: Power, was: Power, since: f64, clock: f64) -> Power {
 
 /// Unity's `Quaternion.Angle`.
 pub fn angle_deg(a: Quat, b: Quat) -> f32 {
-    let dot = a.dot(b).abs().min(1.0);
-    if dot > 1.0 - 1e-6 {
-        0.0
-    } else {
-        (dot.acos() * 2.0).to_degrees()
-    }
+    crate::seat_figure::angle_between(a, b)
 }
 
 /// Unity's `ShipLamps.Planned`: per lit room its lamps; per lamp its place and deckhead.

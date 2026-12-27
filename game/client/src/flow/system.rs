@@ -5,6 +5,10 @@ use std::path::{Path, PathBuf};
 /// In the settings folder.
 pub const REPLAYS_FOLDER: &str = "replays";
 
+pub fn stamp_now() -> shell::replays::Stamp {
+    shell::replays::Stamp::of_unix(shell::replays::unix_now(), utc_offset_seconds())
+}
+
 /// For replays' names, in the player's own time; UTC off Windows.
 pub fn utc_offset_seconds() -> i64 {
     #[cfg(windows)]
