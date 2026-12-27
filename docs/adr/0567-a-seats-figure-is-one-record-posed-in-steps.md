@@ -34,7 +34,8 @@ to how a body is held harder than the change itself:
 
 ## Consequences
 
-- Nothing drawn changes: the looks are the same to the pixel.
+- Nothing drawn changes: in the looks no pixel over the tolerance differs outside the HUD's
+  corner, where ADR 0562's words are not in the baseline yet.
 - What is held from frame to frame is a field of `Poise`, and nothing else.
 - No cost was found, on a machine too busy to rule out a small one: over ten runs each in
   balanced order, the least time of the six cases of `crowd_posing_bench` that pose by this code
