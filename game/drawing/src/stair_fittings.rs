@@ -28,6 +28,8 @@ pub(crate) fn has(kit: &dyn Kit) -> bool {
 /// The highest step, and the going a shallow stair is given steps for.
 pub(crate) const STEP_RISE: f64 = 0.2;
 pub const GOING: f64 = 0.28;
+/// Of a short stair, a body on its middle stands out over the deck it comes up through.
+const UNDER_ITS_HEAD: f64 = 0.15;
 
 /// With its nosing; LAP of it lies under the next.
 pub const TREAD_DEEP: f32 = 0.28;
@@ -85,9 +87,16 @@ pub fn dress(fittings: &mut Fittings) {
         let low = ramp.start_height.min(ramp.end_height);
         let up = Vec3::Y;
 
-        // What it is made of, by where its middle is.
+        // What it is made of, by where a body on its middle is, or its head's underside if in the open.
         let middle = area.get_center();
-        let probe = SimVec3::new(middle.x, low + rise as f64 * 0.5 + 1.0, middle.y);
+        let over_foot = |y: f64| SimVec3::new(middle.x, low + y, middle.y);
+        let on_it = over_foot(rise as f64 * 0.5 + 1.0);
+        let under_head = over_foot(rise as f64 - UNDER_ITS_HEAD);
+        let probe = if fittings.inside(axes::point(on_it)) || on_it.y < under_head.y {
+            on_it
+        } else {
+            under_head
+        };
         let cell = cells
             .as_ref()
             .map_or(CellMap::NONE, |cells| cells.cell_at(probe));

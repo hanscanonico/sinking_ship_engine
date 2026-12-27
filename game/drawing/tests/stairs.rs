@@ -364,6 +364,23 @@ fn a_ramp_far_broader_than_long_is_a_deck_climbing_and_has_no_steps() {
     }
 }
 
+/// Out over the deck they come up through, one's head was: they glowed in the whole sky (ADR 0564).
+#[test]
+fn a_short_stair_under_an_open_deck_is_lit_as_the_room_it_stands_in() {
+    let layout = common::ship("trawler");
+    let mut fittings = Fittings::new(&EveryPart, &layout, ship_drawing::indoors(&layout));
+    stair_fittings::dress(&mut fittings);
+    let mut treads = 0;
+    for tread in &fittings.placements {
+        if !tread.part.ends_with("tread") || tread.at().y > -0.2 {
+            continue;
+        }
+        treads += 1;
+        assert!(tread.inside, "a tread in the open at {:?}", tread.at());
+    }
+    assert!(treads > 30, "{treads} treads");
+}
+
 /// Each kept its own stringer's width off their common side: a dark slot up the middle (ADR 0412).
 #[test]
 fn two_flights_side_by_side_meet_tread_to_tread() {
