@@ -6,7 +6,7 @@ mod frame;
 
 use crate::clock::Clock;
 use crate::dev::Dev;
-use crate::dressing::Her;
+use crate::dressing::{outside_camera, Her};
 use crate::her_frame::{Asked, HerFrame, Moment};
 use crate::match_loop::Between;
 use crate::match_start;
@@ -115,6 +115,51 @@ fn hidden(view: &MatchView, opening: Option<&(Camera, f32)>) -> Option<usize> {
 }
 
 impl Play {
+    /// `time` and the sun's height in degrees, as argued.
+    pub fn new(
+        config: Arc<MatchConfig>,
+        pool: Arc<JobPool>,
+        her: Her,
+        start: Start,
+        (time, sun): (Option<drawing::dusk::TimeOfDay>, Option<f32>),
+    ) -> Play {
+        let high = sun.unwrap_or(applied::PLAIN_SUN);
+        let time = time.unwrap_or(drawing::dusk::TimeOfDay::Afternoon);
+        Play {
+            camera: outside_camera(&config.ship),
+            config,
+            pool,
+            light: applied::plain_day(high),
+            her,
+            view: MatchView::new(),
+            drawn: Vec::new(),
+            grains: Vec::new(),
+            lit_shown: true,
+            mains: 1.0,
+            failing: Vec::new(),
+            time_argued: None,
+            overlay: None,
+            audio: None,
+            ahead: None,
+            sun: high,
+            sky: applied::Sun::new(time, sun),
+            counted: Counted::default(),
+            flow: None,
+            start,
+            dev: Dev::default(),
+            grab_asked: false,
+            photo: Default::default(),
+            report: Default::default(),
+            session: None,
+            room_time: None,
+            bot_profiles: Default::default(),
+            wet_eye: Default::default(),
+            feeling: Default::default(),
+            opening: None,
+            intro: None,
+        }
+    }
+
     pub fn ship_matrix(&self) -> glam::Mat4 {
         self.view.ship_matrix(&self.config.ship)
     }
