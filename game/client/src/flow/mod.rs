@@ -501,6 +501,24 @@ impl Flow {
         matches!(self.state, State::Making { .. }) || self.seeking()
     }
 
+    /// Something is played, watched or waited for, so the screen stays on (ADR 0594).
+    pub fn goes_on(&self) -> bool {
+        match self.state {
+            State::Making { .. } | State::Playing | State::Room | State::Joining | State::Intro => {
+                true
+            }
+            State::Replaying => !self.replay_paused(),
+            State::Menu
+            | State::Credits
+            | State::Settings { .. }
+            | State::Paused
+            | State::Photo
+            | State::Results
+            | State::Replays
+            | State::Online => false,
+        }
+    }
+
     #[cfg(test)]
     pub fn paused(&self) -> bool {
         pause_menu::shown(self.state == State::Paused, false, false)

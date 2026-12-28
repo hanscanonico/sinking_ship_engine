@@ -448,6 +448,7 @@ fn menu_play_pause_resume_results_again_and_back_to_the_menu() {
     // Made: played, the pointer taken, the seat given back.
     let effects = flow.made(Ok(()));
     assert_eq!(flow.state(), State::Playing);
+    assert!(flow.goes_on());
     assert!(!flow.menu().baking);
     assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(true))));
     assert!(asks(&effects, Control::Hold(false)));
@@ -458,7 +459,7 @@ fn menu_play_pause_resume_results_again_and_back_to_the_menu() {
     // Esc pauses: the match stands still, the seat held, the pointer free.
     let effects = flow.press(Press::PauseKey);
     assert_eq!(flow.state(), State::Paused);
-    assert!(flow.paused());
+    assert!(flow.paused() && !flow.goes_on());
     assert!(asks(&effects, Control::Pause(true)));
     assert!(asks(&effects, Control::Hold(true)));
     assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(false))));
@@ -1334,9 +1335,10 @@ fn a_match_played_is_kept_and_its_replay_plays_it_again() {
     };
     assert!(flow.update(now, Some(&ended)).is_empty());
     assert_eq!(flow.state(), State::Replaying);
+    assert!(flow.goes_on());
     let effects = flow.press(Press::Replay(ReplayPress::Pause));
     assert!(asks(&effects, Control::Pause(true)));
-    assert!(flow.replay_paused());
+    assert!(flow.replay_paused() && !flow.goes_on());
     // A picture of it, paused or not: the next frame, kept beside the settings.
     let effects = flow.press(Press::Replay(ReplayPress::Photo));
     let [Effect::Photo(path)] = effects.as_slice() else {

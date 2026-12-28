@@ -2,6 +2,7 @@
 
 use super::Play;
 use crate::dev::Driven;
+use crate::flow::Flow;
 use crate::her_frame::{self, HerFrame, Moment};
 use crate::intro::Intro;
 use crate::seen::Between;
@@ -76,6 +77,9 @@ impl Play {
         };
         if let Some(flow) = &mut self.flow {
             flow.in_hand(input.on_pad.then_some(input.pad.family));
+        }
+        if self.flow.as_ref().is_none_or(Flow::goes_on) {
+            ctx.keep_screen_on();
         }
         if input.pad.lost() {
             self.ask_flow(ctx, |flow| flow.pad_lost());
