@@ -102,8 +102,8 @@ pub const PAD_ACTIONS: [Action; 9] = [
 pub struct KeyWords {
     /// The hints name the left stick for moving.
     pub pad: bool,
-    /// The free eye's own keys, never bound: W A S D, then Q and E, as the keyboard prints them.
-    pub flying: [String; 6],
+    /// The free eye's own keys, never bound: down and up.
+    pub rising: [String; 2],
     /// Q or E switches the eyes too: a free eye takes them to fly.
     pub switch_flies: bool,
     words: BTreeMap<Action, (String, String)>,
@@ -125,7 +125,7 @@ impl KeyWords {
         let left = lang.small_noun(&lang.t("Left click"));
         let right = lang.small_noun(&lang.t("Right click"));
         let mut words = KeyWords::new(false);
-        words.flying = ["W", "A", "S", "D", "Q", "E"].map(str::to_string);
+        words.rising = ["Q", "E"].map(str::to_string);
         words.switch_flies = true;
         for (action, word) in [
             (Action::MoveUp, "W".to_string()),

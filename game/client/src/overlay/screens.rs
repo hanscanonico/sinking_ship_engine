@@ -274,9 +274,10 @@ impl<'a> Screens<'a, '_> {
                 lang.f(super::PHOTO_BUTTONS, &said)
             }
             None => {
-                let [w, a, s, d, q, e] = flow.keys().flying.clone();
-                let walk = [w, a, s, d].join(" ");
-                lang.f(super::PHOTO_KEYS, &[walk.into(), q.into(), e.into()])
+                let walk = crate::bindings::WALKS.map(|way| flow.keys().word(way));
+                let [down, up] = flow.keys().rising.clone();
+                let said = [walk.join(" ").into(), down.into(), up.into()];
+                lang.f(super::PHOTO_KEYS, &said)
             }
         };
         hud::draw_photo_line(self.ui, self.look, &line);

@@ -245,7 +245,7 @@ impl<'a> Words<'a> {
     /// Q and E, the free eye's own keys, fly it until it follows a seat.
     fn switching(&self, view: &ViewLine) -> String {
         if view.free && !view.following && self.keys.switch_flies {
-            let [.., down, up] = &self.keys.flying;
+            let [down, up] = &self.keys.rising;
             f!(self.lang, "%s / %s fly down and up", down, up)
         } else {
             f!(

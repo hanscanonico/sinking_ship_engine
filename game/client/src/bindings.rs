@@ -159,6 +159,17 @@ const IN_REPLAYS: [Action; 5] = [
     Action::SpectateGhost,
 ];
 
+/// The free eye flies by them too.
+pub const WALKS: [Action; 4] = [
+    Action::MoveUp,
+    Action::MoveLeft,
+    Action::MoveDown,
+    Action::MoveRight,
+];
+
+/// The free eye's own: down and up.
+pub const RISING: [(KeyCode, f32); 2] = [(KeyCode::KeyQ, -1.0), (KeyCode::KeyE, 1.0)];
+
 /// Space stands it still, Escape leaves it (the Godot game's), the arrows seek (ADR 0199, 0584).
 pub const REPLAY_KEYS: [KeyCode; 6] = [
     KeyCode::Space,
@@ -346,10 +357,20 @@ impl KeyBindings {
         let [q, e] = [KeyCode::KeyQ, KeyCode::KeyE].map(KeyInput::Key);
         words.switch_flies = self.shown(Action::SpectatePrevious) == Some(q)
             || self.shown(Action::SpectateNext) == Some(e);
-        let [w, a, s, d] =
-            [KeyCode::KeyW, KeyCode::KeyA, KeyCode::KeyS, KeyCode::KeyD].map(KeyInput::Key);
-        words.flying = [w, a, s, d, q, e].map(|key| said(&key));
+        words.rising = RISING.map(|(code, _)| {
+            if self.rises(code) {
+                said(&KeyInput::Key(code))
+            } else {
+                NOTHING.to_string()
+            }
+        });
         words
+    }
+
+    /// Whether it takes the free eye down or up: Q and E, unless the player walks with them.
+    pub fn rises(&self, code: KeyCode) -> bool {
+        let walks = |way| self.keys_of(way).contains(&KeyInput::Key(code));
+        RISING.iter().any(|(key, _)| *key == code) && !WALKS.into_iter().any(walks)
     }
 
     /// In the settings screen's order.
@@ -764,7 +785,7 @@ mod tests {
         let walk = [Action::MoveUp, Action::MoveLeft, Action::MoveDown];
         assert_eq!(walk.map(|way| words.word(way)), ["Z", "Q", "S"]);
         assert_eq!(words.word(Action::SpectatePrevious), "A");
-        assert_eq!(words.flying, ["Z", "Q", "S", "D", "A", "E"]);
+        assert_eq!(words.rising, ["A", "E"]);
         assert!(words.switch_flies, "the same keys, whatever they print");
         keys.bind(Action::Grab, Key(KeyCode::Semicolon));
         let words = keys.words(&english(), &azerty);
