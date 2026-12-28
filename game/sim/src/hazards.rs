@@ -577,20 +577,40 @@ impl Hazards {
                 crate_.vel = Vec3::ZERO;
             }
 
-            if crate_.body != PropBody::Grounded
-                || crate_.vel != Vec3::ZERO
-                || crate_.surface < 0
-                || crate_.surface >= self.surfaces.borrow().count()
-                || self.surfaces.borrow().is_car(crate_.surface)
-                || (!pinned && self.touches(crate_))
-            {
-                continue;
-            }
+            self.settle_one(crate_, pinned);
+        }
+    }
 
-            self.at_rest.shape(crate_);
-            self.at_rest.put(crate_.prop, crate_.pos);
-            self.rested_on[crate_.prop as usize] = crate_.surface;
-            self.rest_cells[crate_.prop as usize] = Self::UNKNOWN_CELL;
+    fn settle_one(&mut self, crate_: &PropState, pinned: bool) {
+        if crate_.body != PropBody::Grounded
+            || crate_.vel != Vec3::ZERO
+            || crate_.surface < 0
+            || crate_.surface >= self.surfaces.borrow().count()
+            || self.surfaces.borrow().is_car(crate_.surface)
+            || (!pinned && self.touches(crate_))
+        {
+            return;
+        }
+
+        self.at_rest.shape(crate_);
+        self.at_rest.put(crate_.prop, crate_.pos);
+        self.rested_on[crate_.prop as usize] = crate_.surface;
+        self.rest_cells[crate_.prop as usize] = Self::UNKNOWN_CELL;
+    }
+
+    /// What rested as a snapshot was taken; `last`: her pose at the tick it was taken after.
+    pub fn recall(&mut self, state: &MatchState, last: &Arc<ShipPose>) {
+        self.shape(state);
+        self.is_reshaped();
+        self.by_moved_doors();
+        self.slope = last.of_piece(self.piece).slope_deg();
+        for crate_ in &state.props {
+            // Still where her slope pulled it, a prop was held there: any other had set off.
+            let pinned = crate_.body == PropBody::Grounded
+                && crate_.vel == Vec3::ZERO
+                && self.slope > self.grips[crate_.prop as usize];
+            self.pinned[crate_.prop as usize] = u8::from(pinned);
+            self.settle_one(crate_, pinned);
         }
     }
 

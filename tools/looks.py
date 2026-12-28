@@ -129,7 +129,11 @@ SHOTS = [
         ["--ship", "trawler", "--ticks", "200", "--room", "fish hold"],
         "the trawler's fish hold",
     ),
-    ("tug-deck", ["--ship", "tug", "--seats", "6", "--ticks", "200"], "the tug"),
+    (
+        "tug-deck",
+        ["--ship", "tug", "--seats", "6", "--ticks", "200", "--eye", "-11,1.7,-2.5,-4,1.6,0"],
+        "the tug: her towing deck and the door into her casing",
+    ),
     ("barque-deck", ["--ship", "barque", "--ticks", "200"], "the barque"),
     ("ferry-car-deck", ["--ship", "ferry", "--ticks", "200"], "the ferry"),
     ("freighter-deck", ["--ship", "freighter", "--ticks", "200"], "the freighter"),

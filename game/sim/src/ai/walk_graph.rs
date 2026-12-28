@@ -586,7 +586,9 @@ impl WalkGraph {
         for leg in legs {
             let wet = {
                 let deck = self.surfaces.borrow();
-                deck.wet(leg.entry, pose) || deck.wet(leg.exit, pose)
+                let over_shallows = Vec3::UP * Self::SHALLOW;
+                deck.wet(leg.entry + over_shallows, pose)
+                    || deck.wet(leg.exit + over_shallows, pose)
             };
             if wet || self.flooded(leg.to_zone, pose) || self.doomed(leg.to_zone, pose) {
                 return false;
@@ -684,9 +686,24 @@ impl WalkGraph {
         pose: &Arc<ShipPose>,
         wade: bool,
     ) -> Vec<Portal> {
-        let again = std::mem::take(&mut self.own_search);
+        self.route_round(from_pos, from_surface, goal, pose, wade, &[])
+    }
+
+    /// As `route`, a detour's length more by each of `dear` (WalkSearch.dear).
+    pub fn route_round(
+        &mut self,
+        from_pos: Vec3,
+        from_surface: i32,
+        goal: i32,
+        pose: &Arc<ShipPose>,
+        wade: bool,
+        dear: &[i32],
+    ) -> Vec<Portal> {
+        let mut again = std::mem::take(&mut self.own_search);
+        again.dear = dear.to_vec();
         let mut found = self.search(from_pos, from_surface, pose, false, wade, Some(again));
         let legs = self.route_in(&mut found, goal);
+        found.dear.clear();
         self.own_search = found;
         legs
     }
@@ -706,6 +723,21 @@ impl WalkGraph {
         });
 
         let legs = self.route_in(&mut found, nearest);
+        self.own_search = found;
+        legs
+    }
+
+    /// Through wet portals to the highest zone, however low: off a stair with both ends under.
+    pub fn wade_up(
+        &mut self,
+        from_pos: Vec3,
+        from_surface: i32,
+        pose: &Arc<ShipPose>,
+    ) -> Vec<Portal> {
+        let again = std::mem::take(&mut self.own_search);
+        let mut found = self.search(from_pos, from_surface, pose, false, true, Some(again));
+        let highest = self.highest_in(&mut found, pose);
+        let legs = self.route_in(&mut found, highest);
         self.own_search = found;
         legs
     }
@@ -1282,6 +1314,22 @@ impl WalkGraph {
         Vec3::new(middle.x, data.floor_height, middle.y)
     }
 
+    /// The leg's own portal and the one back through it.
+    pub fn both_ways(&self, leg: &Portal) -> Vec<i32> {
+        let same = |portal: &Portal| {
+            portal.ramp == leg.ramp
+                && (leg.ramp != Self::NONE
+                    || (portal.entry == leg.entry
+                        && [portal.from_zone, portal.to_zone].contains(&leg.from_zone)
+                        && [portal.from_zone, portal.to_zone].contains(&leg.to_zone)))
+        };
+        (0..)
+            .zip(self.portals.iter())
+            .filter(|(_, portal)| same(portal))
+            .map(|(index, _)| index)
+            .collect()
+    }
+
     /// Lazy Dijkstra in metres walked; `again`, a search nobody reads, is reused and handed back.
     pub fn search(
         &mut self,
@@ -1337,14 +1385,17 @@ impl WalkGraph {
                     continue;
                 }
 
+                // As from the deck (`ends`): else it starts down it and turns back up, for good.
+                let over_shallows = exit + (Vec3::UP * Self::SHALLOW);
                 if !swim
                     && (self.flooded(zone, pose)
-                        || (!wade && self.surfaces.borrow().wet(exit, pose)))
+                        || (!wade && self.surfaces.borrow().wet(over_shallows, pose)))
                 {
                     continue;
                 }
 
-                found.reach(zone, WalkSearch::apart(from_pos, exit), exit, portal);
+                let cost = WalkSearch::apart(from_pos, exit) + found.more_by(portal);
+                found.reach(zone, cost, exit, portal);
             }
         } else {
             let zone = self.zone_at(from_pos, from_surface);

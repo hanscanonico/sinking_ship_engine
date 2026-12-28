@@ -1,6 +1,7 @@
 //! A bot is a player: it reads a BotView and answers an InputFrame, rolling only its own stream.
 
 use crate::ai::bot_bonuses::BotBonuses;
+use crate::ai::bot_chase::BotChase;
 use crate::ai::bot_floor_way::BotFloorWay;
 use crate::ai::bot_floors::BotFloors;
 use crate::ai::bot_footing::{BotFooting, Margin};
@@ -16,6 +17,7 @@ use crate::ai::bot_stair::BotStair;
 use crate::ai::bot_swim::BotSwim;
 use crate::ai::bot_targeting::{BotTargeting, Stakes};
 use crate::ai::bot_throws::{BotThrows, Throw};
+use crate::ai::bot_unstick::{BotUnstick, Try};
 use crate::ai::bot_view::BotView;
 use crate::ai::cargo_dodge::CargoDodge;
 use crate::ai::snap;
@@ -99,7 +101,85 @@ struct Steer {
     pub watch: Vec2,
     pub buttons: i32,
     pub heedless: bool,
+    pub wades: bool,
     pub hold_fire: bool,
+}
+
+/// The seat it last shoved, where that stood, and the shoves it has stood there through.
+struct Pinned {
+    seat: i32,
+    at: Vec3,
+    shoves: i32,
+    let_be_until: i32,
+}
+
+impl Default for Pinned {
+    fn default() -> Self {
+        Pinned {
+            seat: -1,
+            at: Vec3::INF,
+            shoves: 0,
+            let_be_until: -1,
+        }
+    }
+}
+
+/// Where it last got a body's radius on as it walked away from something, and which way.
+struct GivesWay {
+    from: Vec3,
+    way: Vec2,
+    since: i32,
+    asked: i32,
+}
+
+impl GivesWay {
+    /// Seconds a body's radius from nowhere before it stands: a crate's pin is left sooner.
+    const HELD_S: f64 = 1.0;
+
+    /// Seconds unasked before it tries the same way again: a line that comes and goes is one line.
+    const AFRESH_S: f64 = 4.0;
+
+    /// Cosine of the turn past which it is another way, to be tried afresh.
+    const SAME_WAY: f64 = 0.5;
+
+    fn done() -> Self {
+        GivesWay {
+            from: Vec3::INF,
+            way: Vec2::ZERO,
+            since: 0,
+            asked: 0,
+        }
+    }
+
+    fn walks(&self) -> bool {
+        self.from != Vec3::INF
+    }
+
+    /// Sent back within a stride and seconds of the way it was sent: between two things, it stands.
+    fn between(&mut self, at: Vec3, way: Vec2, radius: f64, tick: i32) -> bool {
+        let back = self.way.dot(way) < 0.0
+            && flat(at, self.from) < radius
+            && tick - self.asked < Ticks::from_seconds(Self::AFRESH_S);
+        if back {
+            self.asked = tick;
+        }
+
+        back
+    }
+
+    /// Held by a wall or a rail it is as far off as it gets that way: it stands.
+    fn held(&mut self, at: Vec3, way: Vec2, radius: f64, tick: i32) -> bool {
+        let gone = flat(at, self.from) >= radius
+            || tick - self.asked >= Ticks::from_seconds(Self::AFRESH_S);
+        self.asked = tick;
+        if gone || self.way.dot(way.normalized()) < Self::SAME_WAY {
+            self.from = at;
+            self.way = way.normalized();
+            self.since = tick;
+        }
+
+        tick - self.since >= Ticks::from_seconds(Self::HELD_S)
+    }
 }
 
 /// Each think: the first urgent intent whose reason holds, else the best scored, with hysteresis.
@@ -193,15 +273,32 @@ pub struct BotBrain {
     stood_at: Vec3,
     walking: bool,
     stuck: i32,
-    /// Where it last got a body's radius on as it walked from her low side (INF: not walking so).
-    rode_from: Vec3,
-    rode_since: i32,
+    /// From her low side as she lurches, from the others on its perch, and from an edge it stood by.
+    rides: GivesWay,
+    keeps_off: GivesWay,
+    off_edges: GivesWay,
+    /// From what a seat about could shove it over as it stands, and off that seat's line.
+    bends: GivesWay,
+    asides: GivesWay,
     /// Where it last got a body's radius on, its ticks walked since; a jump's ticks left and way.
     mount_from: Vec3,
     mount_walked: i32,
     prop_reach: Vec<f64>,
     mount_left: i32,
     mount_way: Vec2,
+    unstick: BotUnstick,
+    /// The doors and stairs it could not get to, let be a while.
+    shut: BotChase,
+    /// To the prop it is to shove out of its way, zero for none, and the ticks it has for it.
+    moves: Vec2,
+    moves_left: i32,
+    pinned: Pinned,
+    /// The last push off an edge while it stood, where the first of its run was, and when it was.
+    pushed: Vec2,
+    pushed_from: Vec3,
+    pushed_at: i32,
+    /// Until it is held off the way it wades, in this swim.
+    wades_on: bool,
     walked_from: i32,
     others_at: IndexMap<i32, Vec3>,
     /// Jiggling against a wall is no headway.
@@ -359,6 +456,7 @@ impl Steer {
             watch: Vec2::ZERO,
             buttons: 0,
             heedless: false,
+            wades: false,
             hold_fire: false,
         }
     }
@@ -433,6 +531,7 @@ impl BotBrain {
             Arc::clone(&rules),
             &rng,
         );
+        let unstick = BotUnstick::new(Arc::clone(&rules));
         let pacing = BotPacing::new(Arc::clone(&profile), parts.targeting.carry);
         let charge_full_ticks = Ticks::from_seconds(rules.charge_full);
         let windup_ticks = Ticks::from_seconds(rules.shove_windup);
@@ -505,8 +604,11 @@ impl BotBrain {
             stood_at: Vec3::INF,
             walking: false,
             stuck: 0,
-            rode_from: Vec3::INF,
-            rode_since: 0,
+            rides: GivesWay::done(),
+            keeps_off: GivesWay::done(),
+            off_edges: GivesWay::done(),
+            bends: GivesWay::done(),
+            asides: GivesWay::done(),
             mount_from: Vec3::INF,
             prop_reach: layout
                 .props
@@ -516,6 +618,15 @@ impl BotBrain {
             mount_walked: 0,
             mount_left: 0,
             mount_way: Vec2::ZERO,
+            unstick,
+            shut: BotChase::default(),
+            moves: Vec2::ZERO,
+            moves_left: 0,
+            pinned: Pinned::default(),
+            pushed: Vec2::ZERO,
+            pushed_from: Vec3::INF,
+            pushed_at: -1_000,
+            wades_on: true,
             walked_from: 0,
             others_at: IndexMap::new(),
             headway,
@@ -585,6 +696,7 @@ impl BotBrain {
         if self.does == Intent::SwimOut {
             // Out of the sea: a fresh look round on deck.
             self.think_in = 0;
+            self.wades_on = true;
         } else if let Some(seen_mark) = &mark {
             if seen_mark.contains_key(BotView::REMEMBERED)
                 && flat(now_pos, snap::vec3(seen_mark, "pos")) < self.rules.body_radius * 4.0
@@ -689,10 +801,13 @@ impl BotBrain {
             steer.buttons = 0;
             steer.hold_fire = false;
             steer.heedless = self.lapse_heedless;
+        } else if self.rests_first(&steer, me, now_pos, pose) {
+            steer.move_ = Vec2::ZERO;
         }
 
         if self.leaves_a_lift(&mut steer, me, mark, now_pos, pose)
             || self.mounts(&mut steer, seen, me, now_pos, pose)
+            || self.unsticks(&mut steer, seen, me, now_pos, pose)
         {
             return steer;
         }
@@ -723,11 +838,34 @@ impl BotBrain {
             steer.heedless = true;
         }
 
-        self.footing.borrow_mut().heed_water = !self.wading || self.lapse > 0;
+        self.footing.borrow_mut().heed_water = !(self.wading || steer.wades) || self.lapse > 0;
         let edge_from = self.edge_from;
+        let own = steer.move_;
         self.keep_off_edges(&mut steer, me, mark, edge_from, pose);
+        let since = self.seen_tick - self.pushed_at;
+        let just = since <= Ticks::from_seconds(Self::PUSHED_S);
+        if own == Vec2::ZERO && steer.move_ != Vec2::ZERO {
+            // Off one side, then off the other: there is no room for its margin, so it stands.
+            if steer.move_.dot(self.pushed) < 0.0 {
+                self.pinned_at = edge_from;
+            }
+
+            if !just {
+                self.pushed_from = edge_from;
+            }
+
+            self.pushed = steer.move_;
+            self.pushed_at = self.seen_tick;
+        } else if just && !self.legs.is_empty() && own.dot(self.pushed) < 0.0 {
+            // Off its goal, and its route leads back there: no room for its margin there either.
+            self.pinned_at = self.pushed_from;
+        }
+
         steer
     }
+
+    /// Seconds after an edge's push in which a way back against it is its goal's, too narrow.
+    const PUSHED_S: f64 = 1.0;
 
     /// Not while its target is in the car with it: there it fights.
     fn leaves_a_lift(
@@ -751,8 +889,8 @@ impl BotBrain {
         true
     }
 
-    /// Of its way, tried in turn when it does not move: to either side, then back.
-    const WRIGGLES: [f64; 3] = [0.5, -0.5, 1.0];
+    /// Of its way, tried in turn when it does not move: to either side, back, then its own again.
+    const WRIGGLES: [f64; 4] = [0.5, -0.5, 1.0, 0.0];
 
     /// Ticks a wriggle is held, and more each time over, whatever its think period.
     const WRIGGLE_TICKS: i32 = 8;
@@ -763,7 +901,7 @@ impl BotBrain {
             self.wriggle_left -= 1;
         } else if self.stuck * self.profile.think_period >= Self::WRIGGLE_TICKS
             && steer.move_ != Vec2::ZERO
-            && (self.does != Intent::Ride || self.rode_from == Vec3::INF)
+            && (self.does != Intent::Ride || !self.rides.walks())
         {
             let turn = Self::WRIGGLES[self.wriggled as usize % Self::WRIGGLES.len()];
             let more = SimMath::min_i32(self.wriggled, 6) * Self::WRIGGLE_MORE;
@@ -781,8 +919,15 @@ impl BotBrain {
     const ASIDE_TICKS: i32 = 8;
     const TURN_REST: i32 = 7;
 
+    /// Of a stick's throw, under which no thumb holds one: it is at rest.
+    const RESTS: f64 = 0.05;
+
     /// No hand flips a stick back and forth a tick: too soon to turn back again, it stands.
     fn settle(&mut self, steer: &mut Steer, tick: i32) {
+        if steer.move_.length() < Self::RESTS {
+            steer.move_ = Vec2::ZERO;
+        }
+
         if steer.move_ == Vec2::ZERO || self.wriggle_left > 0 || self.mount_left > 0 {
             return;
         }
@@ -828,13 +973,18 @@ impl BotBrain {
             return;
         }
 
+        let (radius, tick) = (self.rules.body_radius, self.seen_tick);
         if self.wits < self.profile.back_read {
             let reach = self.profile.back_reach_m;
-            if let Some(step) = self.throws.off_the_line(seen, me, now_pos, reach, pose) {
-                self.aside = step;
-                self.aside_left = Self::ASIDE_TICKS;
-                steer.move_ = step;
-                return;
+            match self.throws.off_the_line(seen, me, now_pos, reach, pose) {
+                None => (),
+                Some(step) if self.asides.held(now_pos, step, radius, tick) => (),
+                Some(step) => {
+                    self.aside = step;
+                    self.aside_left = Self::ASIDE_TICKS;
+                    steer.move_ = step;
+                    return;
+                }
             }
         }
 
@@ -851,6 +1001,14 @@ impl BotBrain {
 
         // Somebody about: its way bends off what it could be shoved over.
         let inboard = self.throws.inboard(me, now_pos, pose) * self.profile.inboard_weight;
+        if steer.move_ != Vec2::ZERO {
+            self.bends = GivesWay::done();
+        } else if self.bends.between(now_pos, inboard, radius, tick)
+            || self.bends.held(now_pos, inboard, radius, tick)
+        {
+            return;
+        }
+
         if inboard != Vec2::ZERO {
             let bent = (steer.move_ + inboard).limit_length(1.0);
             steer.move_ = self.footing.borrow().clear_heading(
@@ -927,6 +1085,128 @@ impl BotBrain {
         steer.heedless = true;
         steer.hold_fire = true;
         true
+    }
+
+    /// Ticks it turns to a prop in its way before it lets it be.
+    const MOVES_TICKS: i32 = 15;
+
+    /// Walking and nowhere for seconds, it tries what a player would (BotUnstick, ADR 0598).
+    fn unsticks(
+        &mut self,
+        steer: &mut Steer,
+        seen: &Snapshot,
+        me: &Snapshot,
+        now_pos: Vec3,
+        pose: &Arc<ShipPose>,
+    ) -> bool {
+        let seen_at = snap::vec3(me, "pos");
+        let tick = snap::int(seen, "tick");
+        let free = snap::int(me, "state") == PlayerBody::Grounded as i32
+            && snap::int(me, "action") == PlayerAction::Idle as i32
+            && snap::int(me, "stagger") == 0
+            && self.lapse == 0
+            && self.charge_held == 0;
+        let walks = free && steer.move_ != Vec2::ZERO && steer.buttons & InputFrame::BRACE == 0;
+        let tries = self.unstick.tries(seen_at, walks);
+        let wish = steer.move_.normalized();
+        let crowded = self.targeting.anyone_within(seen, now_pos, Self::ALONE_M);
+        match tries {
+            Some(Try::Shove) if !crowded => {
+                self.moves = self.prop_in_way(seen, seen_at, wish);
+                self.moves_left = Self::MOVES_TICKS;
+            }
+            Some(Try::Another) => self.goes_another_way(tick),
+            Some(Try::Leap) if !crowded && !snap::flag(me, "exhausted") => {
+                let slides = self.footing.borrow().slides(pose);
+                let surfaces = self.surfaces.borrow();
+                if let Some(way) = self.unstick.leap(&surfaces, seen_at, wish) {
+                    if !slides {
+                        self.mount_left = Self::MOUNT_TICKS;
+                        self.mount_way = way;
+                    }
+                }
+            }
+            Some(Try::BackOut) => {
+                let aim = self.legs.first().map(|leg| leg.entry);
+                let surfaces = self.surfaces.borrow();
+                self.unstick.backs_out(&surfaces, seen_at, aim, tick);
+            }
+            _ => {}
+        }
+
+        let mut buttons = 0;
+        if self.mount_left > 0 {
+            steer.move_ = self.mount_way;
+        } else if self.moves_left > 0 && self.moves != Vec2::ZERO {
+            self.moves_left -= 1;
+            steer.move_ = Vec2::ZERO;
+            steer.watch = self.moves;
+            let look = Vec2::from_angle(InputFrame::yaw_angle(self.look));
+            let aimed = SimMath::abs(look.angle_to(self.moves)) < Self::MOVES_AIM;
+            if aimed && self.moves_left > self.windup_ticks {
+                // Its look held there till the windup is over, for that is when a shove goes.
+                buttons = InputFrame::SHOVE;
+                self.moves_left = self.windup_ticks;
+            }
+        } else if let Some(way) = self.unstick.out(now_pos, tick) {
+            steer.move_ = way;
+        } else {
+            return false;
+        }
+
+        steer.buttons = buttons;
+        steer.heedless = true;
+        steer.hold_fire = true;
+        true
+    }
+
+    /// Metres round it with nobody in them before it shoves at a prop or jumps out of a slot.
+    const ALONE_M: f64 = 1.3;
+
+    /// Radians off a prop its look may be as it shoves it.
+    const MOVES_AIM: f64 = 0.2;
+
+    /// The way to the nearest solid prop within a shove's reach, ahead of it or beside its way.
+    fn prop_in_way(&self, seen: &Snapshot, from: Vec3, wish: Vec2) -> Vec2 {
+        let mut nearest = self.rules.shove_reach + self.rules.body_radius;
+        let mut way = Vec2::ZERO;
+        let props = snap::records(seen, "props");
+        for (entry, reach) in props.iter().zip(&self.prop_reach) {
+            let at = snap::vec3(entry, "pos");
+            let off = Vec2::new(at.x - from.x, at.z - from.z);
+            let far = off.length() - reach;
+            if snap::int(entry, "state") == PropBody::Grounded as i32
+                && self.props.is_solid(snap::int(entry, "prop"))
+                && (at.y - from.y).abs() < self.rules.body_height * 0.5
+                && off.normalized().dot(wish) > 0.0
+                && far < nearest
+            {
+                nearest = far;
+                way = off.normalized();
+            }
+        }
+
+        way
+    }
+
+    /// The door or stair it cannot get to counts a detour longer a while; so does whom it goes at.
+    fn goes_another_way(&mut self, tick: i32) {
+        match self.legs.first() {
+            Some(leg) => {
+                for portal in self.walk_graph.borrow().both_ways(leg) {
+                    let until = self.shut.until(portal, tick, &self.profile);
+                    self.shut.let_be(portal, until);
+                }
+
+                self.legs.clear();
+            }
+            None if matches!(self.does, Intent::Hunt | Intent::LineUp) && self.target != -1 => {
+                self.targeting.lets_be(self.target, tick);
+            }
+            None => return,
+        }
+
+        self.think_in = 0;
     }
 
     fn boxed_by_cargo(&self, seen: &Snapshot, from: Vec3) -> bool {
@@ -1226,6 +1506,8 @@ impl BotBrain {
         self.refuges = parts.refuges;
         self.roam.stand_on(self.walk_graph.clone());
         self.legs.clear();
+        self.shut.forget();
+        self.unstick.forget();
         self.perch = WalkGraph::NONE;
         self.goal = WalkGraph::NONE;
         self.refuge = WalkGraph::NONE;
@@ -1252,6 +1534,18 @@ impl BotBrain {
         pose: &Arc<ShipPose>,
         tick: i32,
     ) -> InputFrame {
+        let presses =
+            snap::int(me, "climb") == 0 && (self.bonuses.swims() || self.swim.goal() != Vec3::INF);
+        if self.swim.gets_nowhere(now_pos, tick, presses) && !self.bonuses.swims_in_vain(tick) {
+            if self.wades_on && self.wading {
+                self.wades_on = false;
+            } else {
+                self.swim.lets_be(tick);
+            }
+
+            self.think_in = 0;
+        }
+
         if self.think_in <= 0 {
             // By its own rules: a ring slows the cold, a spare meter adds time.
             let seat_rules = Arc::clone(&self.footing.borrow().seat_rules);
@@ -1308,7 +1602,9 @@ impl BotBrain {
             }
         }
 
-        let toward = self.swim.goal();
+        let toward = self
+            .wades_on(me, now_pos, pose)
+            .unwrap_or_else(|| self.swim.goal());
         if snap::int(me, "climb") > 0 || toward == Vec3::INF {
             return InputFrame::new(self.seat, tick, Vec2i::ZERO, 0, self.look);
         }
@@ -1316,6 +1612,19 @@ impl BotBrain {
         let wish = Vec2::new(toward.x - now_pos.x, toward.z - now_pos.z).normalized();
         self.turn_toward(wish);
         InputFrame::new(self.seat, tick, InputFrame::quantize(wish), 0, self.look)
+    }
+
+    /// In over its head on the way it chose to wade: it swims on along it while it is warm.
+    fn wades_on(&mut self, me: &Snapshot, now_pos: Vec3, pose: &Arc<ShipPose>) -> Option<Vec3> {
+        let warm = snap::double(me, "cold") + self.bonuses.spare(me) > self.rules.cold_meter * 0.5;
+        if !self.wades_on || !self.wading || self.legs.is_empty() || !warm {
+            return None;
+        }
+
+        let sea = now_pos.with_y(pose.water_height(now_pos));
+        let bottom = self.surfaces.borrow().landing(sea, Surfaces::NONE);
+        let zone = self.walk_graph.borrow().zone_at(now_pos, bottom);
+        self.waypoint(now_pos, bottom, zone, pose)
     }
 
     /// Undertow (ADR 0111): turns to a seat its shove reaches up to, pressing once it would land.
@@ -1538,7 +1847,9 @@ impl BotBrain {
         pose: &Arc<ShipPose>,
         seen_tick: i32,
     ) -> Ground {
-        let again = std::mem::take(&mut self.found);
+        let mut again = std::mem::take(&mut self.found);
+        self.shut.remember(seen_tick);
+        again.dear = self.shut.all_let_be();
         let mut found = self.walk_graph.borrow_mut().search(
             my_pos,
             my_surface,
@@ -1668,6 +1979,7 @@ impl BotBrain {
             self.climbing = false;
         }
 
+        let climbed = self.climbing;
         self.climbing = self.climbing
             || (my_zone != WalkGraph::NONE
                 && ground.refuge != my_zone
@@ -1679,6 +1991,35 @@ impl BotBrain {
                             .route_in(&mut ground.found, ground.refuge);
                         self.refuges.going_under(&legs, pose, ground.feet)
                     })));
+        if self.climbing && !climbed {
+            self.refuges.calls_up(self.seen_tick);
+        }
+    }
+
+    /// Called back up twice, it leaves what lies off its own deck till the water has said more.
+    fn stays_up(&self, scores: &mut [f64], sight: &Sight<'_>) {
+        let my_zone = self.zone_of(Some(sight.me));
+        let at = |aim: Vec<Vec3>| {
+            aim.first()
+                .map_or(WalkGraph::NONE, |&stand| self.zone_to(stand))
+        };
+        for (does, zone) in [
+            (Intent::Hunt, self.zone_of(sight.mark)),
+            (Intent::LineUp, self.zone_of(sight.mark)),
+            (Intent::TakeBuoy, at(self.props.aim(sight.seen))),
+            (Intent::TakeBonus, at(self.bonuses.aim(sight.seen))),
+            (Intent::Roam, self.roam.zone()),
+        ] {
+            if zone != my_zone {
+                scores[does as usize] = 0.0;
+            }
+        }
+    }
+
+    fn zone_to(&self, stand: Vec3) -> i32 {
+        let step = self.rules.step_height;
+        let under = self.surfaces.borrow().under(stand, step, Surfaces::NONE);
+        self.walk_graph.borrow().zone_at(stand, under)
     }
 
     fn press(
@@ -1733,22 +2074,17 @@ impl BotBrain {
 
     fn set_goal(&mut self, view: &mut BotView, seen: &Snapshot, ground: &Ground) {
         match self.does {
-            Intent::SeekHigh => self.goal = ground.highest,
-            Intent::ClimbOut | Intent::Flee => self.goal = ground.refuge,
+            Intent::SeekHigh if !self.refuges.stays_up(self.seen_tick) => {
+                self.goal = ground.highest;
+            }
+            Intent::SeekHigh | Intent::ClimbOut | Intent::Flee => self.goal = ground.refuge,
             Intent::Guard => self.goal = WalkGraph::NONE,
             Intent::Roam => self.goal = self.roam.zone(),
             Intent::TakeBuoy | Intent::TakeBonus => {
                 // Gone since it chose to take it: no goal, and `take` hunts in its place.
                 self.goal = match self.aim(seen).first() {
                     None => WalkGraph::NONE,
-                    Some(&stand) => {
-                        let under = self.surfaces.borrow().under(
-                            stand,
-                            self.rules.step_height,
-                            Surfaces::NONE,
-                        );
-                        self.walk_graph.borrow().zone_at(stand, under)
-                    }
+                    Some(&stand) => self.zone_to(stand),
                 };
             }
             _ => {
@@ -1863,6 +2199,10 @@ impl BotBrain {
             );
         }
 
+        if self.refuges.stays_up(self.seen_tick) {
+            self.stays_up(&mut scores, sight);
+        }
+
         let mut kept = self.does;
         if off_perch || !Self::SCORED.contains(&kept) {
             kept = Intent::SeekHigh;
@@ -1964,14 +2304,22 @@ impl BotBrain {
         now_pos: Vec3,
         pose: &Arc<ShipPose>,
     ) {
-        if self.follow_route(steer, me, now_pos, pose) {
+        if self.follow_route(steer, me, now_pos, pose)
+            || (self.goal == WalkGraph::NONE && self.up_its_stair(steer, me, now_pos, pose))
+        {
             return;
         }
 
         if self.profile.keep_off_m > 0.0 {
             let away = self.targeting.away_from_all(seen, now_pos);
-            if away != Vec2::ZERO {
-                steer.watch = -away;
+            if away == Vec2::ZERO {
+                self.keeps_off = GivesWay::done();
+                return;
+            }
+
+            steer.watch = -away;
+            let (radius, tick) = (self.rules.body_radius, self.seen_tick);
+            if !self.keeps_off.held(now_pos, away, radius, tick) {
                 steer.move_ = self.footing.borrow().clear_heading(
                     now_pos,
                     away.normalized(),
@@ -1991,6 +2339,33 @@ impl BotBrain {
                 steer.watch = Vec2::new(mark_pos.x - now_pos.x, mark_pos.z - now_pos.z);
             }
         }
+    }
+
+    /// Every way off it under: to the end that stands highest, not down into the sea again.
+    fn up_its_stair(
+        &self,
+        steer: &mut Steer,
+        me: &Snapshot,
+        now_pos: Vec3,
+        pose: &Arc<ShipPose>,
+    ) -> bool {
+        let surfaces = self.surfaces.borrow();
+        let Some(ramp) = surfaces.ramp(snap::int(me, "surface")) else {
+            return false;
+        };
+
+        let (start, end) = (ramp.end_point(0), ramp.end_point(1));
+        let (top, foot) = if pose.above_water(start) > pose.above_water(end) {
+            (start, end)
+        } else {
+            (end, start)
+        };
+        // Past its head, or it would stand on the slope, deeper than the deck a step on.
+        let on = Vec2::new(top.x - foot.x, top.z - foot.z).normalized() * self.rules.body_radius;
+        let way = Vec2::new(top.x + on.x - now_pos.x, top.z + on.y - now_pos.z);
+        steer.move_ = way.normalized();
+        steer.wades = true;
+        true
     }
 
     /// Where it stands to take it, then where it lies; empty once it is gone.
@@ -2229,9 +2604,6 @@ impl BotBrain {
         }
     }
 
-    /// Seconds a body's radius from nowhere before it stands: a crate's pin is left sooner.
-    const HELD_S: f64 = 1.0;
-
     /// Away from the low side within ride_margin_m; else, the deck swinging, a brace; else hunt.
     fn ride(
         &mut self,
@@ -2243,22 +2615,16 @@ impl BotBrain {
     ) {
         let lurch = pose.lurch_felt();
         let away = lurch != 0.0 && self.near_low_side(me, now_pos, pose, lurch);
+        let way = -ShipPose::low_side(lurch);
+        let (radius, tick) = (self.rules.body_radius, self.seen_tick);
+        let held = away && self.rides.held(now_pos, way, radius, tick);
         if !away {
-            self.rode_from = Vec3::INF;
-        } else if flat(now_pos, self.rode_from) >= self.rules.body_radius {
-            self.rode_from = now_pos;
-            self.rode_since = self.seen_tick;
-        }
-
-        // Held by a wall it is as far from the low side as it gets there: it stands.
-        let held = away && self.seen_tick - self.rode_since >= Ticks::from_seconds(Self::HELD_S);
-        if away && !held {
-            steer.move_ = self.footing.borrow().clear_heading(
-                now_pos,
-                -ShipPose::low_side(lurch),
-                &Self::NO_KEEP,
-                &Self::NO_KEEP,
-            );
+            self.rides = GivesWay::done();
+        } else if !held {
+            steer.move_ =
+                self.footing
+                    .borrow()
+                    .clear_heading(now_pos, way, &Self::NO_KEEP, &Self::NO_KEEP);
             return;
         }
 
@@ -2432,12 +2798,13 @@ impl BotBrain {
         now_pos: Vec3,
         pose: &Arc<ShipPose>,
     ) {
-        if !self.edges_near {
+        if !self.edges_near || self.out_of_the_wet(steer.move_, now_pos, pose) {
             return;
         }
 
         // On a walk too narrow for its margin it stands, not pushed off one side into the other.
-        if steer.move_ == Vec2::ZERO {
+        let stood = steer.move_ == Vec2::ZERO;
+        if stood {
             if self.stuck * self.profile.think_period >= Self::WRIGGLE_TICKS {
                 self.pinned_at = now_pos;
             }
@@ -2526,11 +2893,87 @@ impl BotBrain {
             move_ = cleared;
         }
 
+        // Walls hold it as far off as it gets; on a deck that slides, the push is what holds it.
+        let (radius, tick) = (self.rules.body_radius, self.seen_tick);
+        if stood && !footing.slides(pose) && self.off_edges.held(now_pos, move_, radius, tick) {
+            return;
+        }
+
         let reaction_s = self.profile.reaction_ticks as f64 * Ticks::SECONDS_PER_TICK;
         let top = self.rules.walk_speed * footing.seat_rules.pace;
         let stop_s = top / self.rules.ground_friction;
         let escape_speed = footing.margin / (reaction_s + stop_s);
+
+        // Up a deck that slides it, slow is no safer: it would be carried back down (ADR 0598).
+        let gravity = pose.ship_gravity(self.rules.gravity);
+        let climbs = move_.dot(Vec2::new(gravity.x, gravity.z)) < 0.0;
+        if climbs && footing.slides(pose) && !footing.danger_toward(&margin, move_) {
+            steer.move_ = move_;
+            return;
+        }
+
         steer.move_ = move_.limit_length(escape_speed / top);
+    }
+
+    /// Its feet in the water and its way to where it is less deep: wet all round, that is no edge.
+    fn out_of_the_wet(&self, move_: Vec2, now_pos: Vec3, pose: &Arc<ShipPose>) -> bool {
+        let here = pose.above_water(now_pos);
+        if here >= 0.0 || move_ == Vec2::ZERO {
+            return false;
+        }
+
+        let way = move_.normalized();
+        let ahead = now_pos + (Vec3::new(way.x, 0.0, way.y) * self.footing.borrow().margin);
+        let surfaces = self.surfaces.borrow();
+        let on = surfaces.under(ahead, self.rules.step_height, Surfaces::NONE);
+        on != Surfaces::NONE
+            && pose.above_water(ahead.with_y(BotFooting::feet_on(&surfaces, on, ahead))) > here
+            && !surfaces.drops(now_pos, ahead, self.rules.step_height)
+    }
+
+    /// Of a whole cold meter: rested enough for a swim.
+    const RESTED: f64 = 0.95;
+
+    /// Metres over the water it rests at: lower, the next swell takes its feet first.
+    const RESTS_OVER: f64 = 0.1;
+
+    /// Dry, where its way leads off into water too deep to walk: it warms up before the swim.
+    fn rests_first(
+        &mut self,
+        steer: &Steer,
+        me: &Snapshot,
+        now_pos: Vec3,
+        pose: &Arc<ShipPose>,
+    ) -> bool {
+        let goes = matches!(
+            self.does,
+            Intent::SeekHigh | Intent::ClimbOut | Intent::Roam | Intent::Recover
+        );
+        let way = steer.move_.normalized();
+        if !goes || way == Vec2::ZERO || pose.above_water(now_pos) < Self::RESTS_OVER {
+            return false;
+        }
+
+        let surfaces = self.surfaces.borrow();
+        let radius = self.rules.body_radius;
+        let deep = [2.0, 4.0, 6.0].iter().any(|far| {
+            let ahead = now_pos + (Vec3::new(way.x, 0.0, way.y) * (radius * far));
+            let floor = surfaces.landing(ahead, Surfaces::NONE);
+            floor != Surfaces::NONE && {
+                let on = ahead.with_y(BotFooting::feet_on(&surfaces, floor, ahead));
+                pose.above_water(on) < -self.rules.wade_depth
+            }
+        });
+        if !deep {
+            return false;
+        }
+
+        if snap::double(me, "cold") < self.rules.cold_meter * Self::RESTED {
+            return true;
+        }
+
+        self.swim.leaves(snap::int(me, "surface"), self.seen_tick);
+        false
     }
 
     /// None while its view predates its last press, while busy, or while a spar forbids it.
@@ -2613,6 +3056,11 @@ impl BotBrain {
             }
         }
 
+        // A throw it reads too: four that moved nobody were misread.
+        if !self.moves_it(victim, tick) {
+            return 0;
+        }
+
         self.pressed_at = tick;
         self.sends_way = Vec2::ZERO;
         if self.pacing.spar > 0.0 {
@@ -2633,6 +3081,41 @@ impl BotBrain {
         }
 
         InputFrame::SHOVE
+    }
+
+    /// Shoves at a seat that stays within a stride of one place before it sees they do nothing.
+    const FUTILE: i32 = 4;
+
+    /// Whether shoves send it anywhere: one pinned to a wall is let be, not held there (ADR 0598).
+    fn moves_it(&mut self, victim: &Snapshot, tick: i32) -> bool {
+        let seat = snap::int(victim, "seat");
+        let at = snap::vec3(victim, "pos");
+        let same = seat == self.pinned.seat;
+        if same && tick < self.pinned.let_be_until {
+            return false;
+        }
+
+        let stands = same
+            && flat(at, self.pinned.at) < self.rules.body_radius * 2.0
+            && tick - self.pressed_at < Ticks::RATE * 3;
+        if !stands {
+            self.pinned = Pinned {
+                seat,
+                at,
+                shoves: 0,
+                let_be_until: -1,
+            };
+        }
+
+        self.pinned.shoves += 1;
+        if self.pinned.shoves <= Self::FUTILE {
+            return true;
+        }
+
+        self.pinned.let_be_until = tick + Ticks::from_seconds(self.profile.spar_release_s);
+        self.targeting.lets_be(seat, tick);
+        self.think_in = 0;
+        false
     }
 
     /// Held till full, or let go once its view shows the press went unheeded.
@@ -2748,12 +3231,14 @@ impl BotBrain {
                 break;
             }
 
-            self.legs = self.walk_graph.borrow_mut().route(
+            // The ways it lets be count here too: else the two searches send it to and fro.
+            self.legs = self.walk_graph.borrow_mut().route_round(
                 my_pos,
                 my_surface,
                 self.goal,
                 pose,
                 self.wading,
+                &self.shut.all_let_be(),
             );
             self.replans += 1;
             break;

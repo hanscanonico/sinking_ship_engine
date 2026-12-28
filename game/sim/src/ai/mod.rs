@@ -2,7 +2,7 @@
 
 pub mod bot_bonuses;
 pub mod bot_brain;
-mod bot_chase;
+pub mod bot_chase;
 pub mod bot_floor_way;
 pub mod bot_floors;
 pub mod bot_footing;
@@ -21,6 +21,7 @@ pub mod bot_swim;
 pub mod bot_targeting;
 pub mod bot_temper;
 pub mod bot_throws;
+pub mod bot_unstick;
 pub mod bot_view;
 pub mod cargo_dodge;
 pub mod floor_plan;

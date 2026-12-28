@@ -42,6 +42,8 @@ pub struct BotBonuses {
     chase: BotChase,
     /// Metres.
     target_far: f64,
+    /// BonusState.id of the one afloat it swims for.
+    swims_for: Option<i32>,
 }
 
 fn aboard(seen: &Snapshot) -> Vec<BonusState> {
@@ -89,6 +91,7 @@ impl BotBonuses {
             pressed_at: -1,
             chase: BotChase::default(),
             target_far: f64::INFINITY,
+            swims_for: None,
         }
     }
 
@@ -304,6 +307,21 @@ impl BotBonuses {
         }
     }
 
+    /// The one it swims for, held off it by her side or a crowd (ADR 0598); false for none.
+    pub fn swims_in_vain(&mut self, tick: i32) -> bool {
+        let Some(id) = self.swims_for.take() else {
+            return false;
+        };
+
+        let until = self.chase.until(id, tick, &self.profile);
+        self.chase.let_be(id, until);
+        true
+    }
+
+    pub fn swims(&self) -> bool {
+        self.swims_for.is_some()
+    }
+
     /// Only one its cold lasts the swim to twice over; none: make for a way out instead.
     #[expect(
         clippy::too_many_arguments,
@@ -329,10 +347,16 @@ impl BotBonuses {
         let cold = snap::double(me, "cold") + self.spare(me);
         let mut best = 0.0;
         let mut chosen: Option<(usize, Vec3)> = None;
+        self.chase.remember(tick);
         let aboard = aboard(seen);
+        let walled = |at: Vec3| {
+            let (height, step) = (self.rules.body_height, self.rules.step_height);
+            surfaces.blocked(now_pos, at.with_y(now_pos.y), height, step)
+        };
         for (index, bonus) in aboard.iter().enumerate() {
             let worth = self.worth(bonus.kind);
-            if !bonus.afloat || bonus.piece != piece || worth <= 0.0 {
+            if !bonus.afloat || bonus.piece != piece || worth <= 0.0 || self.chase.lets_be(bonus.id)
+            {
                 continue;
             }
 
@@ -346,12 +370,13 @@ impl BotBonuses {
             }
 
             let score = worth * (1.0 - (self.profile.bonus_walk_share * far / range));
-            if score > best {
+            if score > best && !walled(bonus.pos) {
                 best = score;
                 chosen = Some((index, bonus.pos));
             }
         }
 
+        self.swims_for = chosen.map(|(index, _)| aboard[index].id);
         let (index, at) = chosen?;
         if snap::int(seen, "tick") <= self.pressed_at {
             return Some((at, 0));

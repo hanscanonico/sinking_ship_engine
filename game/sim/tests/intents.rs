@@ -767,14 +767,19 @@ fn on_a_dry_ship_a_bot_goes_below_decks_after_its_target() {
     let mut nearest = f64::INFINITY;
     for _ in 0..20 * Ticks::RATE {
         runner.step();
-        nearest = SimMath::min(
-            nearest,
-            runner.seat().pos.distance_to(runner.sim.state.seats[1].pos),
-        );
+        // Cornered, it is let be after a few shoves that move it nowhere (ADR 0598).
+        if runner.bot.brain.target == 1 && runner.bot.brain.does == Intent::Hunt {
+            nearest = SimMath::min(
+                nearest,
+                runner.seat().pos.distance_to(runner.sim.state.seats[1].pos),
+            );
+        }
     }
 
-    assert_eq!(runner.bot.brain.target, 1, "it went after its target");
-    assert!(nearest < 1.5, "and came at it below decks: {nearest}");
+    assert!(
+        nearest < 1.5,
+        "it went after its target below decks, and came at it: {nearest}"
+    );
 }
 
 /// In the air it stands in no zone, which is not where it was making for.

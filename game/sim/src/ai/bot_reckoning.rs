@@ -156,7 +156,7 @@ impl BotReckoning {
             let under = surfaces.under(at, self.rules.step_height, Surfaces::NONE);
             if under != Surfaces::NONE {
                 surface = under;
-                at = at.with_y(surfaces.height_at(under, at));
+                at = at.with_y(BotFooting::feet_on(surfaces, under, at));
             }
         }
 

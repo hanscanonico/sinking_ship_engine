@@ -16,7 +16,7 @@ use sim::replayed::{ReplayedMatch, Verdict};
 use sim::ship_platform::ShipPlatform;
 use sim::sim_event::EventKind;
 use sim::sim_math::SimMath;
-use sim::snapshot_field::Snapshot;
+use sim::snapshot_field::{SnapValue, Snapshot};
 use sim::{InputFrame, MatchConfig, MatchRunner, MatchSim, MatchState, Ticks, Vec2, Vec3};
 
 /// Past the hit, into the flooding.
@@ -35,6 +35,30 @@ type Frames<'a> = &'a dyn Fn(i32) -> Vec<Option<InputFrame>>;
 
 fn row(log: &InputLog, tick: i32, seats: i32) -> Vec<Option<InputFrame>> {
     (0..seats).map(|seat| log.frame(tick, seat)).collect()
+}
+
+/// With each prop a rounding off laid where it was: whether one packed in rested is not told.
+fn but_a_rounding(resumed: &Snapshot, played: &Snapshot) -> Snapshot {
+    let steps = |one: f64, other: f64| {
+        let bits = |number: f64| i64::from((number as f32).to_bits());
+        one == other || (one.signum() == other.signum() && (bits(one) - bits(other)).abs() <= 1)
+    };
+    let mut laid = resumed.clone();
+    let (mine, theirs) = (resumed["props"].as_records(), played["props"].as_records());
+    let props = mine.iter().zip(theirs.iter()).map(|(prop, other)| {
+        let (at, was) = (prop["pos"].as_vec3(), other["pos"].as_vec3());
+        let mut prop = Snapshot::clone(prop);
+        if steps(at.x, was.x) && steps(at.y, was.y) && steps(at.z, was.z) {
+            prop.insert("pos".into(), SnapValue::Vec3(was));
+        }
+
+        Arc::new(prop)
+    });
+    laid.insert(
+        "props".into(),
+        SnapValue::Records(Arc::new(props.collect())),
+    );
+    laid
 }
 
 /// Rebuilt at `start`, stepped up to a second on against the recorded snapshots.
@@ -57,7 +81,8 @@ fn continues(
     for offset in 1..=most {
         let tick = (start + offset - 1) as i32;
         resumed.step(&frames_at(tick));
-        let differs = snapshots::differs(&resumed.snapshot(), &snapshots_[start + offset]);
+        let played = &snapshots_[start + offset];
+        let differs = snapshots::differs(&but_a_rounding(&resumed.snapshot(), played), played);
         assert!(
             differs.is_empty(),
             "continuation from tick {start} diverged at tick {tick}: {differs}"

@@ -10,7 +10,7 @@ use crate::shared::Shared;
 use crate::ship_pose::ShipPose;
 use crate::sim_math::SimMath;
 use crate::surfaces;
-use crate::surfaces::Surfaces;
+use crate::surfaces::{ClimbAsked, Surfaces};
 use crate::ticks::Ticks;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
@@ -35,10 +35,22 @@ pub struct BotSwim {
     /// Per point `round` tries, the reach already asked: a second round asks only past it.
     tried: Vec<f64>,
     climb_reach: f64,
+    /// Where its strokes last got it anywhere, since which tick, and the last tick it swam.
+    got_to: Vec3,
+    presses_from: i32,
+    pressed_at: i32,
+    /// Where it pressed in vain, each with the tick till which it lets it be.
+    barred: Vec<(Vec3, i32)>,
+    /// The surface it left for the swim, or NONE, and the tick till which it swims on from it.
+    left: (i32, i32),
 }
 
 impl BotSwim {
     pub const PROBES: i32 = 8;
+
+    /// A climb starts the tick it is touched, or a second late after a fall back in.
+    const VAIN_TICKS: i32 = Ticks::RATE;
+    const BARRED_TICKS: i32 = Ticks::RATE * 8;
 
     /// Metres between the open-water points tried for a way round.
     const SWIM_LEG: f64 = 1.5;
@@ -70,7 +82,17 @@ impl BotSwim {
             leaving: -1,
             tried: vec![0.0; (Self::PROBES * 3) as usize],
             climb_reach: 0.0,
+            got_to: Vec3::INF,
+            presses_from: 0,
+            pressed_at: 0,
+            barred: Vec::new(),
+            left: (Surfaces::NONE, 0),
         }
+    }
+
+    /// Off a dry place for a better one: not up it again at once, unless the cold turns it back.
+    pub fn leaves(&mut self, surface: i32, tick: i32) {
+        self.left = (surface, tick + Self::BARRED_TICKS);
     }
 
     /// Through `via` first; INF when it waits or found nowhere.
@@ -116,17 +138,64 @@ impl BotSwim {
         }
     }
 
+    /// Whether, pressing on somewhere (`presses`), it is held off it (ADR 0598).
+    pub fn gets_nowhere(&mut self, now_pos: Vec3, tick: i32, presses: bool) -> bool {
+        self.barred.retain(|&(_, until)| until > tick);
+        if self.left.1 <= tick {
+            self.left.0 = Surfaces::NONE;
+        }
+
+        let gets_on = now_pos.distance_to(self.got_to) >= self.rules.body_radius;
+        if !presses || gets_on || tick - self.pressed_at > 1 {
+            self.got_to = now_pos;
+            self.presses_from = tick;
+        }
+
+        self.pressed_at = tick;
+        let nowhere = tick - self.presses_from >= Self::VAIN_TICKS;
+        if nowhere {
+            self.presses_from = tick;
+        }
+
+        nowhere
+    }
+
+    /// Where it swims to: another way out is looked for.
+    pub fn lets_be(&mut self, tick: i32) {
+        self.barred.push((self.goal(), tick + Self::BARRED_TICKS));
+    }
+
     fn find_out(&mut self, reach: f64, now_pos: Vec3, pose: &Arc<ShipPose>) {
+        if reach < self.rules.cold_meter * self.rules.swim_speed * 0.5 {
+            self.left.0 = Surfaces::NONE;
+        }
+
+        self.look_for(reach, now_pos, pose);
+
+        // Every way let be: the first of them again, rather than none.
+        let lets_be = !self.barred.is_empty() || self.left.0 != Surfaces::NONE;
+        if self.way_out.is_none() && self.via == Vec3::INF && lets_be {
+            self.left.0 = Surfaces::NONE;
+            self.barred.clear();
+            self.look_for(reach, now_pos, pose);
+        }
+    }
+
+    fn look_for(&mut self, reach: f64, now_pos: Vec3, pose: &Arc<ShipPose>) {
         self.via = Vec3::INF;
         self.legs = Vec::new();
-        self.way_out = self.surfaces.borrow().nearest_climb(
-            now_pos,
-            pose,
-            &self.rules,
-            reach,
-            self.climb_reach,
-            0.0,
-        );
+        let but: Vec<Vec3> = self.barred.iter().map(|&(at, _)| at).collect();
+        let asked = ClimbAsked {
+            within: reach,
+            climb_reach: self.climb_reach,
+            tried: 0.0,
+            but: &but,
+            but_on: self.left.0,
+        };
+        self.way_out = self
+            .surfaces
+            .borrow()
+            .nearest_climb_but(now_pos, pose, &self.rules, &asked);
         if self.way_out.is_some() {
             return;
         }
@@ -163,6 +232,7 @@ impl BotSwim {
         let mut best = f64::INFINITY;
         let surfaces = self.surfaces.clone();
         let surfaces = surfaces.borrow();
+        let but: Vec<Vec3> = self.barred.iter().map(|&(at, _)| at).collect();
         for ring in 1..4 {
             // Its leg alone as long as the best, no point of this ring or past finds a shorter.
             if (Self::SWIM_LEG * ring as f64) - Self::RING_SLACK >= best {
@@ -173,21 +243,27 @@ impl BotSwim {
                 let direction = Vec2::from_angle(SimMath::TAU * index as f64 / Self::PROBES as f64);
                 let point = now_pos
                     + (Vec3::new(direction.x, 0.0, direction.y) * Self::SWIM_LEG * ring as f64);
-                if !surfaces.line_of_sight(now_pos + eye, point + eye, pose) {
+                let (height, step) = (self.rules.body_height, self.rules.step_height);
+                if !surfaces.line_of_sight(now_pos + eye, point + eye, pose)
+                    || surfaces.blocked(now_pos, point, height, step)
+                    || but
+                        .iter()
+                        .any(|at| point.distance_to(*at) < Self::SWIM_LEG * 0.5)
+                {
                     continue;
                 }
 
                 let leg = now_pos.distance_to(point);
                 let probe = (((ring - 1) * Self::PROBES) + index) as usize;
                 let tried = if again { self.tried[probe] } else { 0.0 };
-                let climb = surfaces.nearest_climb(
-                    point,
-                    pose,
-                    &self.rules,
-                    within - leg,
-                    self.climb_reach,
+                let asked = ClimbAsked {
+                    within: within - leg,
+                    climb_reach: self.climb_reach,
                     tried,
-                );
+                    but: &but,
+                    but_on: self.left.0,
+                };
+                let climb = surfaces.nearest_climb_but(point, pose, &self.rules, &asked);
                 self.tried[probe] = SimMath::max(tried, within - leg);
                 let Some(climb) = climb else {
                     continue;

@@ -240,6 +240,11 @@ impl MatchSim {
     pub fn from_snapshot(snapshot: &Snapshot, match_config: &Arc<MatchConfig>) -> MatchSim {
         let mut sim = MatchSim::new(Arc::clone(match_config));
         sim.restore(snapshot);
+        if sim.state.tick > 0 && sim.pose().is_whole() {
+            let last = sim.schedule.pose_at(sim.state.tick - 1);
+            sim.hazards.borrow_mut().recall(&sim.state, &last);
+        }
+
         sim
     }
 
@@ -1504,7 +1509,7 @@ impl MatchSim {
         pose_now: &Arc<ShipPose>,
         tick: i32,
         events: &mut Vec<SimEvent>,
-        feet_before: &[f64],
+        feet_before: &[Vec3],
         held_under: bool,
     ) -> Vec<i32> {
         let dt = Ticks::SECONDS_PER_TICK;
@@ -1570,10 +1575,10 @@ impl MatchSim {
 
             movement
                 .borrow()
-                .come_to_rest(&mut self.state.seats[s], feet_before[s], pose_now);
+                .come_to_rest(&mut self.state.seats[s], feet_before[s].y, pose_now);
             let left = movement.borrow().leaves_water(
                 &mut self.state.seats[s],
-                feet_before[s],
+                feet_before[s].y,
                 pose_now,
                 tick,
                 events,

@@ -37,7 +37,7 @@ use std::sync::Arc;
 #[derive(Clone, Copy)]
 struct Moving<'a> {
     live: &'a [usize],
-    feet_before: &'a [f64],
+    feet_before: &'a [Vec3],
     came_from: &'a [Vec2],
     /// By seat, the normals of what held it this tick; None while no corner rests a body.
     held: Option<&'a RefCell<Vec<Vec<Vec2>>>>,
@@ -597,7 +597,7 @@ impl Movement {
         moving
     }
 
-    /// Returns feet heights before the move (a fast tick's last step: ADR 0110); never in a wall.
+    /// Returns the feet before the move (a fast tick's last step: ADR 0110); never in a wall.
     pub fn move_(
         &mut self,
         state: &mut MatchState,
@@ -605,10 +605,10 @@ impl Movement {
         pose_now: &Arc<ShipPose>,
         tick: i32,
         events: &mut Vec<SimEvent>,
-    ) -> Vec<f64> {
+    ) -> Vec<Vec3> {
         let live = Self::moving_seats(state, live_seats);
         let count = state.seats.len();
-        let mut feet_before = vec![0.0; count];
+        let mut feet_before = vec![Vec3::ZERO; count];
         let mut came_from = vec![Vec2::ZERO; count];
         let resting = self.rules.corner_rest > 0.0;
         let mut began = vec![(Vec3::ZERO, Vec2::ZERO); if resting { count } else { 0 }];
@@ -619,7 +619,7 @@ impl Movement {
         let mut fastest: f64 = 0.0;
         for &index in &live {
             let player = &state.seats[index];
-            feet_before[player.seat as usize] = player.pos.y;
+            feet_before[player.seat as usize] = player.pos;
             came_from[player.seat as usize] = Vec2::new(player.pos.x, player.pos.z);
             if resting {
                 began[index] = (player.pos, Vec2::new(player.vel.x, player.vel.z));
@@ -656,7 +656,7 @@ impl Movement {
                 let player = &mut state.seats[seat];
                 stepped_from[index] = player.pos;
                 if fine {
-                    feet_before[player.seat as usize] = player.pos.y;
+                    feet_before[player.seat as usize] = player.pos;
                 }
 
                 if player.body == PlayerBody::Airborne || player.body == PlayerBody::Swimming {
@@ -826,7 +826,7 @@ impl Movement {
         &self,
         player: &mut PlayerState,
         from: Vec3,
-        feet_before: &[f64],
+        feet_before: &[Vec3],
         pose_now: &Arc<ShipPose>,
         came_from: &[Vec2],
     ) {
@@ -847,11 +847,11 @@ impl Movement {
         &self,
         player: &PlayerState,
         at: Vec3,
-        feet_before: &[f64],
+        feet_before: &[Vec3],
         pose_now: &Arc<ShipPose>,
         came_from: &[Vec2],
     ) -> bool {
-        let feet = Vec3::new(at.x, feet_before[player.seat as usize], at.z);
+        let feet = at.with_y(feet_before[player.seat as usize].y);
         let mut pressing = self.held_by(player, feet, pose_now);
         let planar = Vec2::new(player.vel.x, player.vel.z);
         let vault = self.vault_of(player.seat);
@@ -880,18 +880,14 @@ impl Movement {
     }
 
     /// Feet rounding up into the underside, as float32 can, step down till clear (MatchSimGoldens).
-    fn ceilings(&self, seats: &mut [PlayerState], live: &[usize], feet_before: &[f64]) {
+    fn ceilings(&self, seats: &mut [PlayerState], live: &[usize], feet_before: &[Vec3]) {
         for &seat in live {
             let player = &mut seats[seat];
             if player.body != PlayerBody::Airborne || player.vel.y <= 0.0 {
                 continue;
             }
 
-            let feet = Vec3::new(
-                player.pos.x,
-                feet_before[player.seat as usize],
-                player.pos.z,
-            );
+            let feet = player.pos.with_y(feet_before[player.seat as usize].y);
             let surfaces = self.surfaces.borrow();
             let tall = self.height_of(player);
             let highest = if self.rules.foot_round > 0.0 {
@@ -945,11 +941,7 @@ impl Movement {
 
             let contacts = {
                 let player = &state.seats[seat];
-                let feet = Vec3::new(
-                    player.pos.x,
-                    feet_before[player.seat as usize],
-                    player.pos.z,
-                );
+                let feet = player.pos.with_y(feet_before[player.seat as usize].y);
                 let contacts = self.held_by(player, feet, pose_now);
                 if contacts.is_empty() {
                     clear[player.seat as usize] = Some(player.pos);
@@ -1391,7 +1383,7 @@ impl Movement {
         live: &[i32],
         tick: i32,
         events: &mut Vec<SimEvent>,
-        feet_before: &[f64],
+        feet_before: &[Vec3],
     ) {
         let surfaces = self.surfaces.borrow();
         for &index in live {
@@ -1431,18 +1423,18 @@ impl Movement {
                 true => Self::LAND_HAIR,
                 false => 0.0,
             };
-            let was = feet_before[player.seat as usize] + hair;
+            let came_from = feet_before[player.seat as usize];
+            let was = came_from.y + hair;
             let mut below =
                 surfaces.landing(Vec3::new(player.pos.x, was, player.pos.z), Surfaces::NONE);
             if hair > 0.0 {
                 // A stair that rose over where the feet were as the body came on up it (ADR 0289).
-                let gone = Vec2::new(player.vel.x, player.vel.z) * Ticks::SECONDS_PER_TICK;
-                let risen = Vec3::new(player.pos.x, was + gone.length(), player.pos.z);
+                let gone = player.pos.with_y(came_from.y) - came_from;
+                let risen = player.pos.with_y(was + gone.length());
                 let stair = surfaces.landing(risen, Surfaces::NONE);
-                let from = Vec3::new(player.pos.x - gone.x, was, player.pos.z - gone.y);
                 if stair != below
                     && surfaces.is_ramp(stair)
-                    && surfaces.height_at(stair, from) <= was
+                    && surfaces.height_at(stair, came_from) <= was
                 {
                     below = stair;
                 }

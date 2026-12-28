@@ -4,7 +4,8 @@ use crate::common;
 
 use std::sync::Arc;
 
-use common::{deck, matches, sims};
+use common::{bots, deck, matches, sims};
+use indexmap::IndexMap;
 use sim::ai::bot_footing::Margin;
 use sim::ai::{BotFooting, BotProfile, WalkGraph};
 use sim::sink_scenario::SinkScenario;
@@ -369,4 +370,58 @@ fn a_bot_standing_in_water_takes_water_no_deeper_for_no_danger() {
         danger(brink, Vec2::new(0.0, deeper)),
         "deeper than that it is the danger it was"
     );
+}
+
+/// Off the barque's stair, 0.11 m under her deck: 0.22 m of water on it read 0.33, over SHALLOW.
+#[test]
+fn a_deck_awash_is_no_deeper_from_the_stair_under_it() {
+    let layout = deck::layout("barque");
+    let last_tread = Vec3::new(11.87, -0.11, -2.7);
+    let danger = |sea: f64| {
+        let below = IndexMap::from([("tween_deck", vec![-2.4])]);
+        let pose = bots::flooded(&layout, sea, &below);
+        let (surfaces, graph) = graph_of(layout.clone());
+        let on = surfaces
+            .borrow()
+            .under(last_tread, deck::rules().step_height, Surfaces::NONE);
+        assert!(surfaces.borrow().is_ramp(on), "it stands on the stair");
+        let footing = footing(&surfaces, &graph);
+        assert!(pose.above_water(last_tread) > 1.0, "dry in the stairwell");
+        footing.danger_toward(
+            &Margin {
+                my_pos: last_tread,
+                my_surface: on,
+                pose: &pose,
+                mark: None,
+                stair_ahead: Vec2::ZERO,
+                heed_drops: true,
+                beyond: 0.0,
+            },
+            Vec2::RIGHT,
+        )
+    };
+    assert!(!danger(0.22), "it wades that, from here as from the deck");
+    assert!(danger(0.5), "deeper, it is a danger");
+}
+
+/// On a roof whose height rounds up, unrounded feet are in the room under it (ADR 0598).
+#[test]
+fn a_bots_feet_are_in_the_cell_the_sim_has_a_body_in() {
+    let mut astray = 0;
+    for name in ["barque", "ferry", "steamer", "trawler", "tug", "freighter"] {
+        let layout = Arc::new(deck::layout(name));
+        let pose = bots::dry(&layout);
+        let surfaces = deck::match_surfaces(&layout, &pose);
+        for surface in 0..layout.platforms.len() as i32 {
+            let middle = layout.platforms[surface as usize].area.get_center();
+            let at = Vec3::new(middle.x, 0.0, middle.y);
+            let height = surfaces.height_at(surface, at);
+            let body = pose.cell_at(at.with_y(height).held());
+            let feet = at.with_y(BotFooting::feet_on(&surfaces, surface, at));
+            assert_eq!(pose.cell_at(feet), body, "{name}'s platform {surface}");
+            astray += i32::from(pose.cell_at(at.with_y(height)) != body);
+        }
+    }
+
+    assert!(astray > 0, "unrounded, some would be in another");
 }

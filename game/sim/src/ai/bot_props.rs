@@ -16,6 +16,7 @@ use crate::prop_state::{PropBody, PropState};
 use crate::seat_rules::SeatRules;
 use crate::ship_layout::ShipLayout;
 use crate::ship_pose::ShipPose;
+use crate::sim_math::SimMath;
 use crate::snapshot_field::Snapshot;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
@@ -135,7 +136,12 @@ impl BotProps {
         }
 
         let my_pos = snap::vec3(me, "pos");
-        let lowest = pose.above_water(my_pos) - self.rules.body_height;
+        let mut lowest = pose.above_water(my_pos) - self.rules.body_height;
+        if pose.slope_deg() > self.rules(seen).grip_angle_deg {
+            // Down a deck that slides it, one in the water is taken from the sea.
+            lowest = SimMath::max(lowest, 0.0);
+        }
+
         let mut nearest = self.profile.buoy_range_m;
         let props = snap::records(seen, "props");
         let surfaces = graph.surfaces();
@@ -256,6 +262,10 @@ impl BotProps {
 
         self.pressed_at = tick;
         InputFrame::GRAB
+    }
+
+    pub fn is_solid(&self, prop: i32) -> bool {
+        self.kind_of(prop).solid
     }
 
     fn kind_of(&self, prop: i32) -> Arc<PropKind> {

@@ -206,6 +206,21 @@ pub struct Climb {
     pub aim: Vec3,
 }
 
+/// `tried`: a distance already searched in vain from there; `but`: climbs' aims to pass over.
+pub struct ClimbAsked<'a> {
+    pub within: f64,
+    pub climb_reach: f64,
+    pub tried: f64,
+    pub but: &'a [Vec3],
+    /// And the surface to pass over, or NONE.
+    pub but_on: i32,
+}
+
+impl ClimbAsked<'_> {
+    /// Metres round one passed over that count as it: the edge beside it is another.
+    pub const BY_IT: f64 = 1.0;
+}
+
 impl Climb {
     pub fn new(feet: Vec3, onto: i32) -> Self {
         Climb {
@@ -1555,6 +1570,30 @@ impl Surfaces {
         climb_reach: f64,
         tried: f64,
     ) -> Option<Climb> {
+        let asked = ClimbAsked {
+            within,
+            climb_reach,
+            tried,
+            but: &[],
+            but_on: Self::NONE,
+        };
+        self.nearest_climb_but(feet, pose, rules, &asked)
+    }
+
+    pub fn nearest_climb_but(
+        &self,
+        feet: Vec3,
+        pose: &ShipPose,
+        rules: &BrawlRules,
+        asked: &ClimbAsked,
+    ) -> Option<Climb> {
+        let &ClimbAsked {
+            within,
+            climb_reach,
+            tried,
+            but,
+            but_on,
+        } = asked;
         if tried >= within {
             return None;
         }
@@ -1622,7 +1661,15 @@ impl Surfaces {
         };
         Self::first_way_out(
             order.iter().map(|nearest| nearest.y as usize),
-            |index| self.climb_out(from(index), towards[index], pose, rules, climb_reach),
+            |index| {
+                self.climb_out(from(index), towards[index], pose, rules, climb_reach)
+                    .filter(|climb| {
+                        climb.surface != but_on
+                            && !but
+                                .iter()
+                                .any(|at| climb.aim.distance_to(*at) < ClimbAsked::BY_IT)
+                    })
+            },
             |index| {
                 let (height, step) = (rules.body_height, rules.step_height);
                 self.blocked_hinted(feet, from(index), height, step, &mut across)

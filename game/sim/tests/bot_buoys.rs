@@ -30,7 +30,10 @@ fn tier(name: &str) -> Arc<BotProfile> {
 
 /// By the head, the sea over her middle, her aft end with the rings still dry.
 fn going_under() -> SinkScenario {
-    let trim = 5.0;
+    under_by(5.0)
+}
+
+fn under_by(trim: f64) -> SinkScenario {
     sinking::scenario_of(
         &[[
             0.0,
@@ -266,6 +269,20 @@ fn a_bot_reaching_a_ring_presses_grab_and_not_shove() {
     let frame = source.next_frame(sim.state.tick).expect("a frame");
     assert!(frame.is_held(InputFrame::GRAB), "it presses Grab");
     assert!(!frame.is_held(InputFrame::SHOVE), "and not Shove with it");
+}
+
+/// It would slide on past it into the sea (ADR 0598).
+#[test]
+fn a_bot_leaves_a_ring_in_the_water_down_a_deck_that_slides_it() {
+    for (trim, buoy) in [(5.0, 0), (deck::rules().grip_angle_deg + 2.0, -1)] {
+        let ring = deck::lifebuoy(Vec3::new(5.0, 0.0, 0.0), -1);
+        let mut sim = sim_of(2, vec![ring], under_by(trim));
+        sims::place(&mut sim, 0, Vec3::new(1.0, 0.0, 0.0), 0.0);
+        sims::place(&mut sim, 1, Vec3::new(-13.0, 0.0, 3.0), 0.0);
+        let mut source = shown(&mut sim, tier("normal"));
+        source.next_frame(sim.state.tick);
+        assert_eq!(source.brain.props().buoy, buoy, "at {trim} degrees");
+    }
 }
 
 #[test]
