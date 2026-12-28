@@ -1076,9 +1076,9 @@ mod tests {
         assert!(near(a.1, b.1, 0.05), "breath {a:?} {b:?}");
     }
 
-    /// The worst crowd: 128 in reach, half struggling in the sea. `--ignored --nocapture`.
+    /// The worst crowd: 128 in reach, half struggling in the sea.
     #[test]
-    #[ignore]
+    #[ignore = "a benchmark: --ignored --nocapture"]
     fn crowd_fx_bench() {
         let crowd: Vec<Vec<Body>> = (0..240)
             .map(|frame| {

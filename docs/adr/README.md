@@ -20,7 +20,7 @@ Changes: revises 0114 (which part), extends 0303
 `Changes:` is left out when it changes none. The ADR writes nothing anywhere else but in the status
 line of every ADR it changes, after its date: `superseded in part by N` (its main decision
 replaced), `revised by N` (a part of it changed), `amended DATE` (an amendment section added in
-place). `python tools/adr.py renumber OLD` moves one whose number another branch took first (ADR
+place). `find` and `list` tell what revised an ADR whose own line does not say. `python tools/adr.py renumber OLD` moves one whose number another branch took first (ADR
 0119). There is no table of them here (ADR 0364): two branches adding a row to it could not be
 merged on GitHub.
 

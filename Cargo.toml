@@ -49,6 +49,7 @@ flat_map_option = "warn"
 verbose_file_reads = "warn"
 # A silenced lint says why; `#[expect]` where it holds in every build, so a stale one shows.
 allow_attributes_without_reason = "warn"
+ignore_without_reason = "warn"
 # One unsafe operation a block, each with its own SAFETY.
 multiple_unsafe_ops_per_block = "warn"
 unnecessary_safety_comment = "warn"

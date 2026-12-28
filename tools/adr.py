@@ -2,7 +2,8 @@
 """The ADRs (ADR 0119): `python tools/adr.py find WORD...|list|next|check|renumber OLD [NEW]`.
 
 find      the ADRs whose name, status, summary or changes hold every WORD (any case; a WORD
-          may be a number), each as number, date, status and summary (ADR 0303)
+          may be a number), each as number, date, status and summary (ADR 0303); an ADR that
+          says it revises or replaces one is told beside it, whether or not that one says so
 list      every ADR so: the index, read from the ADRs themselves (ADR 0364)
 next      the number for a new ADR: one past the highest any branch, remote or worktree of
           this repository holds, committed or not, or another worktree cites with its ADR
@@ -33,6 +34,7 @@ SHARED = {"0055": 2}
 AHEAD = 20
 # How long a number asked for and not written is kept from the others.
 HELD = 12
+REVISES = re.compile(r"\b(?:revises|replaces|supersedes)\b((?:(?!\bextend|\brevised|\bamend|;).)*)")
 MENTION = re.compile(r"\bADRs? \d{4}(?:(?:,| and| or|, and) \d{4})*")
 
 
@@ -145,10 +147,26 @@ def said(name, word):
     return re.findall(rf"^{word}: *(\S.*)$", head, re.MULTILINE)
 
 
+def revisers():
+    """{number: [the ADRs whose `Status:` or `Changes:` say they revise or replace it]}."""
+    found = {}
+    for number, names in adrs().items():
+        for name in names:
+            changes = "; ".join(said(name, "Status") + said(name, "Changes"))
+            # What stands in brackets is which part, and may name others.
+            changes = DATE.sub("", re.sub(r"\([^()]*\)", "", changes))
+            for clause in REVISES.findall(changes):
+                for old in re.findall(r"\b\d{4}\b", clause):
+                    if number not in found.setdefault(old, []):
+                        found[old].append(number)
+    return found
+
+
 def find(words):
     """The ADRs holding every one of `words`: (number, date, status, summary)."""
     wanted = [w.lower() for w in words]
     found = []
+    later = revisers()
     for number, names in adrs().items():
         for name in names:
             status, summary, changes = (
@@ -156,8 +174,11 @@ def find(words):
             )
             if all(w in f"{name} {status} {summary} {changes}".lower() for w in wanted):
                 date = DATE.search(status)
-                since = status.split("); ", 1)[1:] or ["accepted"]
-                found.append((number, date.group() if date else "undated", since[0], summary))
+                since = (status.split("); ", 1)[1:] or ["accepted"])[0]
+                unsaid = [n for n in later.get(number, []) if n not in since]
+                if unsaid:
+                    since += f"; revised by {', '.join(unsaid)}"
+                found.append((number, date.group() if date else "undated", since, summary))
     return found
 
 
