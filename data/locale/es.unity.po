@@ -1916,3 +1916,30 @@ msgstr "foso del ascensor"
 
 msgid "stair tread"
 msgstr "peldaño"
+
+# Keys and mouse buttons a player may choose; "Kp" is the numeric keypad's
+msgid "Mouse 4"
+msgstr "Ratón 4"
+
+msgid "Mouse 5"
+msgstr "Ratón 5"
+
+msgctxt "key"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgctxt "key"
+msgid "Alt"
+msgstr "Alt"
+
+msgctxt "key"
+msgid "Tab"
+msgstr "Tab"
+
+msgctxt "key"
+msgid "Kp Enter"
+msgstr "Num Intro"
+
+msgctxt "key"
+msgid "Kp %s"
+msgstr "Num %s"

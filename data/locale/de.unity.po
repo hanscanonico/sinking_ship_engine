@@ -1917,3 +1917,30 @@ msgstr "Aufzugsgrube"
 
 msgid "stair tread"
 msgstr "Treppenstufe"
+
+# Keys and mouse buttons a player may choose; "Kp" is the numeric keypad's
+msgid "Mouse 4"
+msgstr "Maustaste 4"
+
+msgid "Mouse 5"
+msgstr "Maustaste 5"
+
+msgctxt "key"
+msgid "Ctrl"
+msgstr "Strg"
+
+msgctxt "key"
+msgid "Alt"
+msgstr "Alt"
+
+msgctxt "key"
+msgid "Tab"
+msgstr "Tab"
+
+msgctxt "key"
+msgid "Kp Enter"
+msgstr "Num Eingabe"
+
+msgctxt "key"
+msgid "Kp %s"
+msgstr "Num %s"
