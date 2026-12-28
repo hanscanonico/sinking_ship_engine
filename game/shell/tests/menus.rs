@@ -295,11 +295,17 @@ fn the_pause_lists_the_keys_and_its_buttons_ask_the_game() {
     let en = Language::english();
     let keys = KeyWords::keyboard(&en);
     let seats = Seats::offline();
-    let model = pause_menu::model(&Words::new(&en, &keys, &seats));
+    let words = Words::new(&en, &keys, &seats);
+    let model = pause_menu::model(&words, false);
     assert_eq!(model.title, "Paused");
     assert!(model
         .controls
         .ends_with("\nQ / E to switch once you are out"));
+    let out = pause_menu::model(&words, true);
+    assert_eq!(
+        out.controls, "Q / E to switch   ·   C free camera\nB ghost   ·   V follow",
+        "a watcher's keys are the view's"
+    );
     assert!(pause_menu::shown(true, false, false));
     assert!(!pause_menu::shown(true, true, false), "not over the menu");
     assert_eq!(pause_menu::choose(PauseChoice::Menu), PauseAction::ToMenu);

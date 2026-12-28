@@ -259,7 +259,11 @@ impl Play {
         let seeking = flow.as_ref().is_some_and(|f| f.seeking());
         let result = made.map(|made| {
             if !seeking {
-                self.view.free = made.eye_free();
+                self.view.begin(made.eye_free());
+                if self.view.game.is_some() {
+                    // Not where the eye was left in the match before.
+                    self.camera = outside_camera(&self.config.ship);
+                }
             }
             let _ = self.view.made_on.compare_exchange(
                 0,

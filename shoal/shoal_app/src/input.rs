@@ -105,6 +105,25 @@ impl Input {
         self.on_pad = true;
     }
 
+    /// A copy that hears none of these, held or pressed.
+    pub fn without(&self, keys: &[KeyCode], mice: &[MouseButton], buttons: &[PadButton]) -> Input {
+        let mut left = self.clone();
+        for key in keys {
+            left.down.remove(key);
+            left.pressed_tick.remove(key);
+            left.pressed_frame.remove(key);
+        }
+        for id in mice.iter().map(|button| button_id(*button)) {
+            left.buttons.remove(&id);
+            left.buttons_pressed_tick.remove(&id);
+            left.buttons_pressed_frame.remove(&id);
+        }
+        for button in buttons {
+            left.pad.unhear(*button);
+        }
+        left
+    }
+
     pub(crate) fn grab(&mut self, grab: bool) {
         if grab && !self.grabbed {
             // The button that chose Resume does not also jump.
@@ -215,6 +234,27 @@ mod tests {
         input.pad.hold(PadButton::South, true);
         input.grab(true);
         assert!(input.pad.held(PadButton::South), "grabbed already");
+    }
+
+    #[test]
+    fn a_copy_without_some_keys_hears_the_others_alone() {
+        let mut input = Input::default();
+        input.inject_key(KeyCode::Space, true);
+        input.inject_key(KeyCode::KeyW, true);
+        input.inject_mouse((0.0, 0.0), Some((MouseButton::Right, true)));
+        input.inject_pad(PadButton::South, true);
+        input.inject_pad(PadButton::North, true);
+        let left = input.without(
+            &[KeyCode::Space],
+            &[MouseButton::Right],
+            &[PadButton::South],
+        );
+        assert!(!left.key(KeyCode::Space) && !left.pressed(KeyCode::Space));
+        assert!(left.key(KeyCode::KeyW) && left.pressed(KeyCode::KeyW));
+        assert!(!left.mouse(MouseButton::Right) && !left.mouse_pressed(MouseButton::Right));
+        assert!(!left.pad.held(PadButton::South) && !left.pad.pressed(PadButton::South));
+        assert!(left.pad.pressed(PadButton::North));
+        assert!(input.pressed(KeyCode::Space), "the input itself is whole");
     }
 
     #[test]

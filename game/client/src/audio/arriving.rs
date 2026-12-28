@@ -26,12 +26,15 @@ impl<'a> Arriving<'a> {
     pub fn new(
         rooms: Option<&'a RoomSound>,
         latest: Option<&'a Latest>,
-        seat: i32,
+        (seat, under): (i32, i32),
         eye: Vec3,
         piece: &'a dyn Fn(i32) -> Mat4,
     ) -> Arriving<'a> {
-        let on = latest.map_or(0, |latest| {
-            readings::eye_piece(&latest.snapshot, seat, &latest.pose)
+        let on = latest.map_or(0, |latest| match seat {
+            // Till the match heard has parted as the one seen has.
+            ..0 if under as usize > latest.pose.pieces.len() => 0,
+            ..0 => under,
+            _ => readings::eye_piece(&latest.snapshot, seat, &latest.pose),
         });
         let ears = piece(on).inverse().transform_point3(eye);
         let listening = rooms.zip(latest);

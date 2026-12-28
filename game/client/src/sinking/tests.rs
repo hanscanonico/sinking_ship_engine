@@ -535,6 +535,59 @@ fn a_step_taken_before_its_tick_is_drawn_clears_nothing() {
     assert!(alone.show.scene.rents.count() > 0, "her rents kept");
 }
 
+#[test]
+fn what_she_threw_comes_down_after_her_matchs_last_tick() {
+    let config = config("trawler", 1701, true);
+    let hit = config.schedule().hit_tick();
+    let mut alone = Alone::new(&config, hit - 2);
+    through(&mut alone, hit + Ticks::RATE / 2, off_her(), |_, _| {});
+    let mut stands = |ran_on: f64| {
+        alone.show.scene.ran_on = ran_on;
+        alone.show.show(&alone.then, &alone.now, 1.0, off_her());
+        alone.show.scene.counts().0
+    };
+    let thrown = stands(0.0);
+    assert!(thrown > 0);
+    assert_eq!(stands(0.0), thrown, "a paused match holds them");
+    let left = (1..=600)
+        .map(|frame| stands(f64::from(frame) / 30.0))
+        .last();
+    assert!(
+        left.is_some_and(|left| left * 4 < thrown),
+        "{thrown} thrown, {left:?} up 20 s on"
+    );
+}
+
+/// A free eye by either half of her: her water and her rooms' sound are that half's.
+#[test]
+fn a_flown_eye_is_on_the_piece_of_her_it_is_nearest() {
+    let config = config("freighter", 1656700529, true);
+    let schedule = config.schedule();
+    let parted = first_tick(&schedule, EventKind::HullParted) + 4 * Ticks::RATE;
+    let on = |tick: i32, piece: i32, x: f64| {
+        let mut now = seen(&schedule, tick);
+        now.config = Some(Arc::clone(&config));
+        let ship = scene::piece_matrix(&now, &now, piece, 1.0);
+        let mut view = crate::match_view::MatchView::new();
+        view.game = Some(crate::seen::Shown {
+            then: now.clone(),
+            now,
+            local_seat: -1,
+            alpha: 1.0,
+            wish: Arc::default(),
+        });
+        view.piece_under(ship.transform_point3(Vec3::new(x as f32, 2.0, 1.0)))
+    };
+    assert_eq!(on(schedule.hit_tick(), 0, 0.0), 0, "whole");
+    let standing = schedule.pose_at(parted).standing.clone();
+    assert!(standing.len() > 1, "she has parted");
+    for piece in standing {
+        let span = schedule.span_of(piece);
+        let middle = (span.x.max(-60.0) + span.y.min(60.0)) * 0.5;
+        assert_eq!(on(parted, piece, middle), piece);
+    }
+}
+
 /// Minimised as a room bursts, the window drops its oldest steps, never what stays torn.
 #[test]
 fn a_room_burst_while_nothing_was_drawn_is_found_torn() {

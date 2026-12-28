@@ -33,7 +33,7 @@ impl Words<'_> {
             self.keys,
             Action::Restart,
             "play again",
-            "R or Start — play again   ·   Q — quit",
+            "R or Start — play again",
         )
     }
 

@@ -146,17 +146,15 @@ pub(super) fn stands(
         });
         let own = Some(seat) == hidden;
         let turned = seat_place::stands(shown.up, facing);
+        // On a slope it is drawn between square to her deck and upright.
+        let square = piece.transform_vector3(turned * Vec3::Y);
+        let filled = |eye: Vec3, along: Vec3| {
+            let (radius, height) = (rules.body_radius as f32, rules.body_height as f32);
+            drawing::eye::inside_body(eye, world, along, radius, height)
+        };
         if !own
             && eye.is_some_and(|eye| {
-                drawing::eye::inside_body(
-                    eye,
-                    world,
-                    piece
-                        .transform_vector3(turned * Vec3::Y)
-                        .normalize_or(Vec3::Y),
-                    rules.body_radius as f32,
-                    rules.body_height as f32,
-                )
+                filled(eye, square.normalize_or(Vec3::Y)) || filled(eye, Vec3::Y)
             })
         {
             continue;

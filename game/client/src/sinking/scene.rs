@@ -130,6 +130,8 @@ pub struct SinkingScene {
     pub framed: bool,
     /// What she throws as she breaks is not drawn till it is afloat.
     pub throws_unseen: bool,
+    /// Seconds since its match's last tick, the sea still moving: what was thrown comes down.
+    pub ran_on: f64,
     plan: Option<Arc<SinkingPlan>>,
     fx: GashFx,
     pub rents: GashRents,
@@ -170,6 +172,7 @@ impl SinkingScene {
         SinkingScene {
             framed: false,
             throws_unseen: false,
+            ran_on: 0.0,
             plan: None,
             fx: GashFx::new(seed, None),
             rents: GashRents::new(),
@@ -346,7 +349,8 @@ impl SinkingScene {
                 }
             }
         }
-        self.to(seconds);
+        self.to(seconds + self.ran_on);
+        self.water.ran_on = self.ran_on;
         for (played, told) in std::mem::take(&mut self.splashes) {
             if tick < f64::from(told + SPLASH_WAITS) && self.over_sea(&played, then, now, alpha) {
                 self.splashes.push((played, told));

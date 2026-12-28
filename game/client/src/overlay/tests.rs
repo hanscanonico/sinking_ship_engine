@@ -2,6 +2,7 @@ use super::heard::PadHeard;
 use super::*;
 use crate::bindings::KeyInput;
 use crate::flow::{Effect, ReplayPress, Setup};
+use crate::hears;
 use crate::match_order::Control;
 use shell::keys::Action;
 use shell::main_menu::MenuInput;
@@ -729,11 +730,23 @@ fn the_replays_list_and_a_replays_plate_are_drawn_and_heard() {
         [Press::Replay(ReplayPress::Pause)],
         "once: not its plate's button too"
     );
-    let up = on_pad(Nav {
+    let with = |button| Heard {
+        pad: PadHeard {
+            button: Some(button),
+            ..PadHeard::default()
+        },
+        ..Heard::default()
+    };
+    assert_eq!(
+        frame(&with(hears::PACE)).1,
+        [Press::Replay(ReplayPress::Pace)]
+    );
+    let stick = on_pad(Nav {
         up: true,
+        left: true,
         ..Nav::default()
     });
-    assert_eq!(frame(&up).1, [Press::Replay(ReplayPress::Pace)]);
+    assert_eq!(frame(&stick).1, [], "the left stick flies the eye");
     let east = on_pad(Nav {
         back: true,
         ..Nav::default()
@@ -757,12 +770,9 @@ fn the_replays_list_and_a_replays_plate_are_drawn_and_heard() {
         seat,
     };
     assert_eq!(frame(&right).1, [Press::Replay(on)]);
-    let left = on_pad(Nav {
-        left: true,
-        ..Nav::default()
-    });
+    assert_eq!(frame(&with(hears::ON)).1, [Press::Replay(on)]);
     let back = ReplayPress::Seek { tick: 0, seat };
-    assert_eq!(frame(&left).1, [Press::Replay(back)]);
+    assert_eq!(frame(&with(hears::BACK)).1, [Press::Replay(back)]);
     flow.press(Press::Replay(ReplayPress::Leave));
     assert_eq!(flow.state(), State::Replays);
 

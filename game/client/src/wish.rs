@@ -26,6 +26,8 @@ pub struct Wish {
     /// The free eye keeps beside the seat watched.
     pub following: bool,
     pub ghost: bool,
+    /// Free only since a ghost was asked for and had nowhere to stand.
+    pub no_floor: bool,
     #[cfg(feature = "dev")]
     pub gifts: [Gift; 16],
     #[cfg(feature = "dev")]

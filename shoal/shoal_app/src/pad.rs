@@ -169,6 +169,12 @@ impl Pad {
         self.held &= !button.bit();
     }
 
+    /// Neither held nor pressed, whatever it is.
+    pub(crate) fn unhear(&mut self, button: PadButton) {
+        self.release(button);
+        self.pressed &= !button.bit();
+    }
+
     /// x right, y down, raw.
     pub fn push(&mut self, left: (f32, f32), right: (f32, f32)) {
         self.left = left;

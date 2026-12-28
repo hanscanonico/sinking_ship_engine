@@ -1343,6 +1343,19 @@ fn a_match_played_is_kept_and_its_replay_plays_it_again() {
     assert!(asks(&effects, Control::Pace(2.0)));
     assert_eq!(flow.watched_from(), Some(WatchedFrom::List));
 
+    // Played again from its end: from the first tick, and not standing still there.
+    let effects = flow.press(Press::Replay(ReplayPress::Again { seat: 2 }));
+    let [Effect::StartMatch(Order::Replay { at, .. })] = effects.as_slice() else {
+        panic!("the replay made again, nothing else");
+    };
+    let first = At {
+        tick: 0,
+        seat: 2,
+        paused: false,
+    };
+    assert_eq!(*at, Some(first));
+    assert!(asks(&flow.made(Ok(())), Control::Pause(false)));
+
     let effects = flow.press(Press::Replay(ReplayPress::Leave));
     assert_eq!(flow.state(), State::Replays, "back to the list");
     assert!(has(&effects, |e| matches!(e, Effect::StopMatch)));

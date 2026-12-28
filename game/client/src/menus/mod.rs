@@ -20,7 +20,7 @@ pub use parts::Typed;
 pub use pause::{draw_leave, draw_pause, leave_focus};
 pub use replays::{
     draw_replay_plate, draw_replays, replays_focus, ReplayPlate, ReplayPress, REPLAY_PLATE_H,
-    REPLAY_STEP,
+    REPLAY_PLATE_W, REPLAY_STEP,
 };
 pub use room::draw_room;
 pub use settings::{draw_settings, key_title, PageScroll};

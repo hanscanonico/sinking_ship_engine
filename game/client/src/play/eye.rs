@@ -3,16 +3,20 @@
 use super::Play;
 use crate::bindings::KeyBindings;
 use crate::dressing::outside_camera;
+use crate::hears::{self, Hears};
 use crate::seen::Seen;
 use crate::{applied, match_view, menu_view, opening, sinking, wet_eye};
 use glam::{Mat4, Vec3};
 use shell::GameSettings;
-use shoal_app::{Ctx, Input, KeyCode};
+use shoal_app::{Ctx, Input, KeyCode, PadButton};
 use shoal_render::{Camera, Renderer};
 use sim::ticks::Ticks;
 
 /// Metres either side of the eye its water's lean is taken over.
 const LEANS_OVER: f32 = 0.1;
+
+/// Lines of a wheel a second, a pad's button held.
+const PAD_ZOOM: f32 = 12.0;
 
 impl Play {
     /// A seat's, a film's or flown, its lens and what kicks it; the menu's with no match shown.
@@ -148,11 +152,38 @@ impl Play {
         r.set_immersion(water);
     }
 
-    /// The piece of her the eye is on, its seat's or a film's, and the world in that piece's space.
+    /// The piece of her the eye and the ears are on.
+    pub(super) fn eye_piece(&self) -> i32 {
+        if self.intro.is_some() {
+            self.film_piece()
+        } else {
+            self.view.piece_under(self.camera.position)
+        }
+    }
+
+    /// Metres it may go from its seat's head before a wall or a deck of hers, 0.3 kept off it.
+    fn room_behind(&self, way: Vec3, most: f32) -> f32 {
+        const STEP: f32 = 0.1;
+        const OFF: f32 = 0.3;
+        let Some(((now, piece, to_ship), people)) = self.eye_aboard().zip(self.her.people.as_ref())
+        else {
+            return most;
+        };
+        let held = |at: Vec3| drawing::axes::to_sim(to_ship.transform_point3(at));
+        let from = self.camera.position;
+        let clear =
+            |metres: f32| people.in_the_clear(now, piece, held(from), held(from + way * metres));
+        let steps = (most / STEP).round() as i32;
+        let gone = (1..=steps)
+            .map(|step| step as f32 * STEP)
+            .take_while(|metres| clear(metres + OFF));
+        gone.last().unwrap_or(0.0)
+    }
+
+    /// The piece of her the eye is on, and the world in that piece's space.
     fn eye_aboard(&self) -> Option<(&Seen, i32, Mat4)> {
         let game = self.view.game.as_ref()?;
-        let seated = self.view.eyes().map(|seat| game.now.seats[seat].piece);
-        let piece = seated.unwrap_or_else(|| self.film_piece());
+        let piece = self.eye_piece();
         let (at, turn) = crate::view::place(&game.then, &game.now, piece, self.view.alpha);
         let to_ship = crate::view::matrix(at, turn).inverse();
         Some((&game.now, piece, to_ship))
@@ -215,10 +246,9 @@ impl Play {
     ) {
         let nudge = self.dev_keys(ctx, input);
         let game = self.view.game.is_some();
-        let framing = self
-            .flow
-            .as_ref()
-            .is_some_and(|flow| flow.state() == crate::flow::State::Photo);
+        let hears = Hears::of(self.flow.as_ref());
+        let framing = hears == Hears::Photo;
+        self.look_round(ctx, input, hears);
         if let Some(free) = self
             .photo
             .turned(framing, self.view.free, self.camera.fov_y)
@@ -226,8 +256,12 @@ impl Play {
             self.view.free = free;
         }
         if framing {
-            self.photo.zoom(input.scroll);
+            let held = |button| f32::from(u8::from(input.pad.held(button)));
+            let closer = held(PadButton::DpadUp) - held(PadButton::DpadDown);
+            self.photo
+                .zoom(input.scroll + closer * PAD_ZOOM * dt as f32);
         }
+        let (flight, input) = (hears.flight(input), &hears.seat(input));
         if (input.pressed(KeyCode::Tab) && self.view.may_fly_free() && !framing) || !game {
             // Out of the ghost too: Tab frees the eye from it (`MatchView::spectate`'s C).
             self.view.free = !self.view.free || !game;
@@ -249,17 +283,18 @@ impl Play {
         self.view.walk_ghost(input, look, keys, dt);
         if self.view.free && !was_free && game && !placed {
             // Out of a seat's eyes: stepped back from its head, now drawn, over its shoulder.
-            let back = self.camera.forward() * 2.5 - Vec3::Y * 0.3;
-            self.camera.position -= back;
+            let back = Vec3::Y * 0.3 - self.camera.forward() * 2.5;
+            let way = back.normalize();
+            self.camera.position += way * self.room_behind(way, back.length());
         }
         if placed || !self.view.free {
             self.view.flown = false;
         }
         let mut by_hand = placed;
         if self.view.free {
-            let follows = self.view.follows();
+            let follows = self.view.follows() && !framing;
             let taken = |code| follows && match_view::switches(keys, code);
-            let flown = match_view::fly(&mut self.camera, look, input, dt, taken);
+            let flown = match_view::fly(&mut self.camera, look, &flight, dt, taken);
             self.view.flown |= flown;
             by_hand |= flown;
         }
@@ -270,11 +305,21 @@ impl Play {
             wish.free = self.view.free;
             wish.following = self.view.follows();
             wish.ghost = self.view.ghost_walks();
+            wish.no_floor = self.view.free && self.view.no_floor;
         }
         if self.view.flown && game {
             self.keep_over_sea(ctx.renderer, self.counted.drawn(ctx.time), dt as f32);
         }
         self.light_sky(nudge * 10.0 * dt as f32);
+    }
+
+    /// Over a replay the pointer is its plate's: the mouse turns the look while a button is held.
+    fn look_round(&mut self, ctx: &mut Ctx, input: &Input, hears: Hears) {
+        let looks = hears == Hears::Replay && self.view.detached() && input.mouse(hears::LOOKS);
+        if looks != self.looking {
+            self.looking = looks;
+            ctx.grab_cursor(self.grabs());
+        }
     }
 
     /// Over the open sea's waves, but free within her hull's dry boxes (ADR 0100).

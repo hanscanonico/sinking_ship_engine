@@ -30,6 +30,7 @@ mod glare;
 #[cfg(feature = "dev")]
 mod gpu_lock;
 mod grasp;
+mod hears;
 mod her_frame;
 mod her_lights;
 pub mod hud;

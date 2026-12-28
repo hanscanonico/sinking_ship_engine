@@ -170,7 +170,7 @@ impl Play {
         self.film_glass(r, seconds);
         let mut grains = std::mem::take(&mut self.grains);
         grains.clear();
-        let sunk = self.sink(r, &mut frame, &mut grains);
+        let sunk = self.sink(r, seconds, &mut frame, &mut grains);
         laps.sinking = laps.lap();
         her_frame::apply(r, &frame, &sunk, &mut self.light);
         self.film_glow();
@@ -204,6 +204,7 @@ impl Play {
     fn sink(
         &mut self,
         r: &mut Renderer,
+        dt: f32,
         frame: &mut HerFrame,
         grains: &mut Vec<Sprite>,
     ) -> Vec<LocalLight> {
@@ -212,7 +213,13 @@ impl Play {
         if let (Some(view), Some(game)) = (&mut self.her.sinking, &self.view.game) {
             let camera = &self.camera;
             let eye = sinking::eye(camera.position, camera.forward(), self.view.eyes());
-            view.show.scene.water.told = told;
+            let scene = &mut view.show.scene;
+            scene.water.told = told;
+            scene.ran_on = if game.now.ending.over {
+                scene.ran_on + f64::from(dt)
+            } else {
+                0.0
+            };
             for (cue, on) in &gushes {
                 view.show.scene.throw(cue, *on, camera.position);
             }
@@ -341,6 +348,7 @@ impl Play {
 
     fn hear(&mut self, dt: f64) {
         let eyes = self.view.eyes();
+        let under = self.eye_piece();
         let Some(audio) = &mut self.audio else {
             return;
         };
@@ -353,6 +361,7 @@ impl Play {
         });
         if let Some(heard) = &mut audio.game {
             heard.set_listener_seat(eyes);
+            heard.under = under;
             let ticking = self.view.ticking.as_ref();
             heard.pace = ticking.map_or(1.0, |ticking| ticking.pace() as f32);
         }

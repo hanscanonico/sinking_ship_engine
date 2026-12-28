@@ -144,12 +144,14 @@ const IN_REPLAYS: [Action; 5] = [
     Action::SpectateGhost,
 ];
 
-/// Space stands it still, Escape leaves it (the Godot game's), Left and Right seek (ADR 0199).
-const REPLAY_KEYS: [KeyCode; 4] = [
+/// Space stands it still, Escape leaves it (the Godot game's), the arrows seek (ADR 0199, 0584).
+pub const REPLAY_KEYS: [KeyCode; 6] = [
     KeyCode::Space,
     KeyCode::Escape,
     KeyCode::ArrowLeft,
     KeyCode::ArrowRight,
+    KeyCode::ArrowUp,
+    KeyCode::ArrowDown,
 ];
 
 const MICE: [MouseButton; 5] = [
@@ -585,6 +587,7 @@ mod tests {
         assert!(!keys.bind(Action::SpectateFree, Key(KeyCode::Space)));
         assert!(!keys.bind(Action::SpectateGhost, Key(KeyCode::Space)));
         assert!(!keys.bind(Action::SpectatePrevious, Key(KeyCode::Escape)));
+        assert!(!keys.bind(Action::SpectateFollow, Key(KeyCode::ArrowUp)));
         assert!(keys.is_default(), "nothing moved");
         assert!(keys.clashes_in_replays(Action::SpectatePrevious, Key(KeyCode::Space)));
         assert!(!keys.clashes_in_replays(Action::SpectatePrevious, Key(KeyCode::KeyZ)));

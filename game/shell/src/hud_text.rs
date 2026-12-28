@@ -210,11 +210,31 @@ impl<'a> Words<'a> {
         }
     }
 
-    pub fn whose_view(&self, seat: i32) -> String {
-        if seat == self.seats.local {
-            self.lang.t("through your own eyes")
+    /// How the match is seen: "through Bot 3's eyes", "following Bot 3", "free camera", "ghost".
+    pub fn viewing(&self, view: &ViewLine) -> String {
+        let named = self.results_name(view.eyes, self.seats.local < 0);
+        if view.free {
+            return if view.following {
+                f!(self.lang, "following %s", &named)
+            } else if view.no_floor {
+                self.lang.t("free camera (no floor for a ghost here)")
+            } else {
+                self.free_view()
+            };
+        }
+        if view.ghost {
+            return self.ghost_view();
+        }
+        let whose = match (view.eyes == self.seats.local, view.observer) {
+            (true, true) => self.lang.t("watching you"),
+            (true, false) => self.lang.t("through your own eyes"),
+            (false, true) => f!(self.lang, "watching %s", &named),
+            (false, false) => f!(self.lang, "through %s's eyes", &named),
+        };
+        if view.out {
+            f!(self.lang, "%s (out)", &whose)
         } else {
-            f!(self.lang, "through %s's eyes", self.seat_name(seat))
+            whose
         }
     }
 
@@ -222,12 +242,41 @@ impl<'a> Words<'a> {
         self.lang.t("free camera")
     }
 
-    fn observing(&self, seat: i32) -> String {
-        if seat == self.seats.local {
-            self.lang.t("watching you")
+    /// Q and E, the free eye's own keys, fly it until it follows a seat.
+    fn switching(&self, view: &ViewLine) -> String {
+        let flies = !self.keys.pad && (self.before_key() == "Q" || self.after_key() == "E");
+        if view.free && !view.following && flies {
+            self.lang.t("Q / E fly down and up")
         } else {
-            f!(self.lang, "watching %s", self.seat_name(seat))
+            f!(
+                self.lang,
+                "%s / %s to switch",
+                self.before_key(),
+                self.after_key()
+            )
         }
+    }
+
+    /// The view's keys, and what each does as it is seen now.
+    pub fn view_keys(&self, view: &ViewLine) -> String {
+        let mut keys = self.switching(view);
+        if !view.observer {
+            keys += "   ·   ";
+            keys += self.keys.word(Action::SpectateFree);
+            keys += " ";
+            keys += &if view.free {
+                self.lang.t("eyes")
+            } else {
+                self.free_view()
+            };
+        }
+        keys + &self.last_line(view.free, view.following, !view.observer, view.ghost)
+    }
+
+    /// A watcher's, as the pause lists them.
+    pub fn watching_controls(&self) -> String {
+        let keys = self.view_keys(&ViewLine::default());
+        format!("{keys}   ·   {}", self.follow(false))
     }
 
     pub fn follow(&self, following: bool) -> String {
@@ -252,75 +301,21 @@ impl<'a> Words<'a> {
 
     /// The Godot game's spectating_text.
     pub fn spectating_from(&self, out: &OutLine, view: &ViewLine) -> String {
-        let whose = if view.free {
-            self.free_view()
-        } else if view.ghost {
-            self.ghost_view()
-        } else if view.observer {
-            self.observing(view.eyes)
-        } else {
-            self.whose_view(view.eyes)
-        };
-        let mut text = f!(
+        let said = f!(
             self.lang,
-            "%s — %s of %d   ·   %s\n%s / %s to switch",
+            "%s — %s of %d   ·   %s",
             self.out_word(out.cause, out.aboard),
             self.ordinal(out.place),
             out.seats,
-            whose,
-            self.before_key(),
-            self.after_key()
+            self.viewing(view)
         );
-        if !view.observer {
-            text += "   ·   ";
-            text += self.keys.word(Action::SpectateFree);
-            text += " ";
-            text += &if view.free {
-                self.lang.t("eyes")
-            } else {
-                self.free_view()
-            };
-        }
-        text + &self.last_line(view.free, view.following, !view.observer, view.ghost)
+        format!("{said}\n{}", self.view_keys(view))
     }
 
     /// The Godot game's watching_text.
     pub fn watching(&self, view: &ViewLine) -> String {
-        let named = self.results_name(view.eyes, true);
-        if view.observer {
-            return f!(
-                self.lang,
-                "Watching   ·   %s\n%s / %s to switch",
-                f!(self.lang, "watching %s", &named),
-                self.before_key(),
-                self.after_key()
-            );
-        }
-        let whose = if view.free {
-            if view.following {
-                f!(self.lang, "following %s", &named)
-            } else {
-                self.free_view()
-            }
-        } else if view.ghost {
-            self.ghost_view()
-        } else {
-            f!(self.lang, "through %s's eyes", &named)
-        };
-        let text = f!(
-            self.lang,
-            "Watching   ·   %s\n%s / %s to switch   ·   %s %s",
-            whose,
-            self.before_key(),
-            self.after_key(),
-            self.keys.word(Action::SpectateFree),
-            if view.free {
-                self.lang.t("eyes")
-            } else {
-                self.free_view()
-            }
-        );
-        text + &self.last_line(view.free, view.following, true, view.ghost)
+        let said = f!(self.lang, "Watching   ·   %s", self.viewing(view));
+        format!("{said}\n{}", self.view_keys(view))
     }
 
     fn last_line(&self, free: bool, following: bool, offered: bool, ghost: bool) -> String {
@@ -442,9 +437,13 @@ pub struct ViewLine {
     pub eyes: i32,
     /// `--observer`.
     pub observer: bool,
+    /// The seat of `eyes` is out.
+    pub out: bool,
     pub free: bool,
     pub following: bool,
     pub ghost: bool,
+    /// Free only since a ghost was asked for and had nowhere to stand.
+    pub no_floor: bool,
 }
 
 /// Through the countdown and [`HINT_SECONDS`] past it; never with no countdown.

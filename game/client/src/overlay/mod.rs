@@ -295,16 +295,6 @@ impl Overlay {
     }
 }
 
-/// The out's, the win's or the results' words, a pause over them or not.
-fn plate_up(flow: &Flow) -> bool {
-    let screen = flow.results_screen();
-    let results = matches!(
-        flow.state(),
-        State::Results | State::Making { rematch: true }
-    );
-    results || screen.out_up() || screen.won_up()
-}
-
 /// The match's HUD, feed and words; whether the tip up is done.
 fn draw_match(
     ui: &mut Ui,
@@ -325,9 +315,14 @@ fn draw_match(
             // The tip says its own key: the line of them all gives way.
             model.to_mut().controls = String::new();
         }
-        if view.flow.is_some_and(plate_up) {
+        if let Some(flow) = view.flow.filter(|flow| flow.plate_up()) {
             // Another's cold, behind words about the player's own match.
             model.to_mut().veil = Veil::default();
+            if flow.keys().pad {
+                // A pad's buttons are the plate's, so whose eyes it is in and no more.
+                let whose = model.spectating.lines().next().unwrap_or_default();
+                model.to_mut().spectating = whose.to_owned();
+            }
         }
         boxes = hud::draw_hud(ui, look, &model, veils);
     }
@@ -385,6 +380,8 @@ fn captioned(lang: &shell::Language, captions: &[Caption]) -> Vec<(String, Side,
         .collect()
 }
 
-/// Said while the photo mode waits; the pad's sticks and triggers fly it too.
+/// Said while the photo mode waits.
 const PHOTO_KEYS: &str =
     "Photo mode · W A S D, Q, E fly · Shift faster · Wheel zooms · Space takes it · Esc back";
+const PHOTO_BUTTONS: &str =
+    "Photo mode · %s, %s, %s fly · %s faster · %s, %s zoom · %s takes it · %s back";
