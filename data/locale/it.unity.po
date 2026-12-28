@@ -107,8 +107,23 @@ msgstr "%s / %s per cambiare visuale una volta fuori"
 msgid "Her decks are being laid out"
 msgstr "Allestimento dei suoi ponti in corso"
 
-msgid "Watching   ·   %s\n%s / %s to switch"
-msgstr "Spettatore   ·   %s\n%s / %s per cambiare"
+msgid "%s — %s of %d   ·   %s"
+msgstr "%s — %s su %d   ·   %s"
+
+msgid "Watching   ·   %s"
+msgstr "Spettatore   ·   %s"
+
+msgid "%s / %s to switch"
+msgstr "%s / %s per cambiare"
+
+msgid "Q / E fly down and up"
+msgstr "Q / E per scendere e salire"
+
+msgid "%s (out)"
+msgstr "%s (eliminato)"
+
+msgid "free camera (no floor for a ghost here)"
+msgstr "visuale libera (qui non c'è pavimento per un fantasma)"
 
 msgid "LURCH TO STARBOARD"
 msgstr "SBANDATA A TRIBORDO"
@@ -121,8 +136,8 @@ msgstr "SBANDATA A BABORDO"
 msgid "Play again"
 msgstr "Rigioca"
 
-msgid "R or Start — play again   ·   Q — quit"
-msgstr "R o Start — rigioca   ·   Q — esci"
+msgid "R or Start — play again"
+msgstr "R o Start — rigioca"
 
 # Replays: the plate's keys
 
@@ -1790,6 +1805,9 @@ msgstr "Modalità foto"
 
 msgid "Photo mode · W A S D, Q, E fly · Shift faster · Wheel zooms · Space takes it · Esc back"
 msgstr "Modalità foto · W A S D, Q, E per volare · Maiusc più veloce · Rotella per lo zoom · Spazio per scattare · Esc per tornare"
+
+msgid "Photo mode · %s, %s, %s fly · %s faster · %s, %s zoom · %s takes it · %s back"
+msgstr "Modalità foto · %s, %s, %s per volare · %s più veloce · %s, %s per lo zoom · %s per scattare · %s per tornare"
 
 msgid "Saved to %s"
 msgstr "Salvata in %s"

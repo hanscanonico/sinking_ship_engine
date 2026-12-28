@@ -94,6 +94,8 @@ pub struct Play {
     pub dev: Dev,
     /// Taken again as the focus comes back.
     pub grab_asked: bool,
+    /// Over a replay, while the mouse's button that looks round is held.
+    pub looking: bool,
     pub photo: crate::photo::Photo,
     pub report: crate::bug_report::BugReport,
     /// Polled each frame whatever screen is up (ADR 0120).
@@ -150,6 +152,7 @@ impl Play {
             start,
             dev: Dev::default(),
             grab_asked: false,
+            looking: false,
             photo: Default::default(),
             report: Default::default(),
             session: None,
@@ -296,11 +299,12 @@ impl Play {
 
     /// Whether the mouse is the game's: asked for, and no report being typed.
     pub(crate) fn grabs(&self) -> bool {
-        self.grab_asked && !self.report.is_open()
+        (self.grab_asked || self.looking) && !self.report.is_open()
     }
 
     /// Unfocused, the seat lets go at once: no frame may come to read the keys (ADR 0074).
     fn focus_changed(&mut self, ctx: &mut Ctx, focused: bool) {
+        self.looking = false;
         if focused {
             if self.grabs() {
                 ctx.grab_cursor(true);

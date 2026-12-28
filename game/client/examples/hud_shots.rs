@@ -384,7 +384,7 @@ fn main() {
         },
     );
 
-    let pause = pause_menu::model(&words);
+    let pause = pause_menu::model(&words, false);
     shoot(
         (&mut ctx, &images),
         behind,

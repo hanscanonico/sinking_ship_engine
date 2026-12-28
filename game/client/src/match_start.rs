@@ -164,6 +164,10 @@ fn finish(mut game: MatchLoop, at: Option<At>, hookup: Hookup) -> Made {
         steps,
     } = hookup;
     game.sinking = sinking;
+    // Before it is stepped anywhere: its feed is put in words as it goes.
+    if let Some((lang, keys)) = words {
+        game.speak(lang, keys);
+    }
     // Stepped there before it is heard, so no sound is owed.
     if let Some(at) = at {
         let skipping = Instant::now();
@@ -176,9 +180,6 @@ fn finish(mut game: MatchLoop, at: Option<At>, hookup: Hookup) -> Made {
         );
     }
     game.hearing = hearing;
-    if let Some((lang, keys)) = words {
-        game.speak(lang, keys);
-    }
     let kind = game.kind();
     log::info!(
         "{} made: {} seats, you at seat {}, {:.2} s since start",

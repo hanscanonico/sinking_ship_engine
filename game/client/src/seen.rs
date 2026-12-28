@@ -115,7 +115,7 @@ impl Shown {
         let Some(me) = usize::try_from(eyes).ok().and_then(|seat| seats.get(seat)) else {
             return Vec::new();
         };
-        if wish.free || field(me, "out").as_bool() {
+        if wish.free || wish.ghost || field(me, "out").as_bool() {
             return Vec::new();
         }
         let yaw = if eyes == self.local_seat {

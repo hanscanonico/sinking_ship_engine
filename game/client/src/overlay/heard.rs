@@ -16,7 +16,6 @@ pub struct Heard {
     pub typed: Typed,
     pub escape: bool,
     pub again: bool,
-    pub quit: bool,
     /// The primary button held with the pointer free: a click on the world takes it.
     pub click: bool,
     pub space: bool,
@@ -117,7 +116,6 @@ impl Heard {
             },
             escape: pressed(&[KeyCode::Escape]),
             again: pressed(&[KeyCode::KeyR]),
-            quit: pressed(&[KeyCode::KeyQ]),
             click: left && !input.grabbed,
             space: pressed(&[KeyCode::Space]),
             wheel: input.scroll,
@@ -174,6 +172,17 @@ impl Heard {
             Some(State::Paused | State::Settings { .. }) => {
                 nav = self.moves();
                 nav.back |= self.pad.start;
+            }
+            // The plates' buttons stand in a row, which the focus goes along as down a column.
+            Some(State::Playing | State::Results | State::Making { rematch: true }) => {
+                let moves = self.moves();
+                nav = Nav {
+                    up: moves.up || moves.left,
+                    down: moves.down || moves.right,
+                    left: false,
+                    right: false,
+                    ..moves
+                };
             }
             _ => nav = self.moves(),
         }

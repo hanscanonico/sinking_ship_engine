@@ -40,11 +40,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// The view off every seat's eyes, as the window last wrote it.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Detached {
     free: bool,
     following: bool,
     ghost: bool,
+    no_floor: bool,
 }
 
 impl Detached {
@@ -53,6 +54,7 @@ impl Detached {
             free: wish.free,
             following: wish.following,
             ghost: wish.ghost,
+            no_floor: wish.no_floor,
         }
     }
 }
@@ -208,6 +210,8 @@ struct Shell {
     /// Eyes any seat, out or not (`SpectateOrder::every`); no out plate, results or session.
     replay: bool,
     chosen: i32,
+    /// As the HUD last made says it.
+    seen_as: Detached,
     /// Shared with the window's flow.
     session: Option<Arc<Mutex<SessionTally>>>,
     ending: Ending,
@@ -254,6 +258,7 @@ impl Shell {
             spectate: SpectateOrder::new(local_seat, stats.clone()),
             replay,
             chosen: 0,
+            seen_as: Detached::default(),
             stats,
             lang,
             keys,
@@ -381,6 +386,7 @@ impl Shell {
 
     /// Whose eyes, `cycle` steps on (a replay's through every seat, out or not), and the HUD.
     fn view(&mut self, shows: Shows, cycle: i32, free: Detached) -> (Option<Arc<HudModel>>, i32) {
+        self.seen_as = free;
         let snapshot = shows.snapshot;
         let eyes = if self.replay {
             if cycle != 0 {
@@ -400,6 +406,7 @@ impl Shell {
             free: free.free,
             following: free.following,
             ghost: free.ghost,
+            no_floor: free.no_floor,
             replay: self.replay,
             ..HudView::default()
         };
@@ -937,13 +944,10 @@ impl MatchLoop {
         }
     }
 
-    /// A replay standing still (paused, at its end) still moves its eyes as Q / E asks.
+    /// A match standing still (paused, at its end) is still seen as the view's keys ask.
     pub fn look_again(&mut self) -> bool {
-        if !self.is_replay() {
-            return false;
-        }
         let (cycle, free, _) = self.take_cycle();
-        if cycle == 0 {
+        if cycle == 0 && free == self.shell.seen_as {
             return false;
         }
         self.see_again(cycle, free);

@@ -92,6 +92,8 @@ pub struct HudView {
     pub free: bool,
     pub following: bool,
     pub ghost: bool,
+    /// Free only since a ghost was asked for and had nowhere to stand.
+    pub no_floor: bool,
     /// The HUD stays up to the replay's last tick.
     pub replay: bool,
     /// A capture run: no watcher's line.
@@ -181,8 +183,8 @@ pub struct HudModel {
     pub spectating: String,
     /// The spectating line sits over a replay's plate.
     pub over_replay: bool,
-    /// The eye flies free of every seat.
-    pub free_eye: bool,
+    /// How the match is seen ("through Bot 3's eyes", "ghost"), for a replay's plate.
+    pub viewing: String,
     pub dials: Dials,
     /// A lurch, a deck going.
     pub chips: Vec<String>,
@@ -244,18 +246,30 @@ pub fn before_a_burst(
     })
 }
 
+fn view_line(seats: &[Arc<Snapshot>], view: &HudView) -> ViewLine {
+    let seen = usize::try_from(view.viewed).ok();
+    let seen = seen.and_then(|seat| seats.get(seat));
+    ViewLine {
+        eyes: view.viewed,
+        observer: view.observer,
+        out: seen.is_some_and(|seat| field(seat, "out").as_bool()),
+        free: view.free,
+        following: view.free && view.following,
+        ghost: view.ghost,
+        no_floor: view.no_floor,
+    }
+}
+
 /// What an own seat that is out reads, or a watcher; empty for a seat still in.
 fn spectating(words: &Words, seats: &[Arc<Snapshot>], view: &HudView) -> String {
     if view.viewed < 0 {
         return String::new();
     }
-    let line = ViewLine {
-        eyes: view.viewed,
-        observer: view.observer,
-        free: view.free,
-        following: view.free && view.following,
-        ghost: view.ghost,
-    };
+    let line = view_line(seats, view);
+    if view.replay {
+        // Its plate says whose eyes.
+        return words.view_keys(&line);
+    }
     let Ok(local) = usize::try_from(words.seats.local) else {
         return match view.capture {
             true => String::new(),
@@ -367,7 +381,9 @@ impl MatchHud {
             String::new()
         };
 
+        // A ghost and a free eye have no room, meters or cold of the seat they left.
         let eyes = usize::try_from(view.eye_seat).ok();
+        let eyes = eyes.filter(|_| !view.free && !view.ghost);
         let seeing = eyes.and_then(|eyes| seats.get(eyes));
         let seeing = seeing.filter(|seat| !field(seat, "out").as_bool());
         let mut chips = Vec::new();
@@ -400,7 +416,7 @@ impl MatchHud {
             hints,
             spectating: spectating(words, seats, view),
             over_replay: view.replay,
-            free_eye: view.free,
+            viewing: words.viewing(&view_line(seats, view)),
             dials,
             chips,
             blink: tick / BLINK_TICKS % 2 == 1,

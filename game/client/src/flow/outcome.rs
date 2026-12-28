@@ -49,6 +49,12 @@ impl Flow {
         self.outcome.win.as_ref()
     }
 
+    /// The out's, the win's or the results' words, a pause over them or not.
+    pub fn plate_up(&self) -> bool {
+        let results = matches!(self.state, State::Results | State::Making { rematch: true });
+        results || self.outcome.plate_up()
+    }
+
     pub fn skipping(&self) -> bool {
         self.outcome.skipping
     }

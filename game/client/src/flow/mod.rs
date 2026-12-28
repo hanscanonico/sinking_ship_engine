@@ -547,10 +547,12 @@ impl Flow {
                 names: None,
                 online: true,
             };
-            return pause_menu::online_model(&shell::Words::new(&self.lang, &self.keys, &seats));
+            let words = shell::Words::new(&self.lang, &self.keys, &seats);
+            return pause_menu::online_model(&words, self.out().is_some());
         }
         let seats = shell::Seats::offline();
-        pause_menu::model(&shell::Words::new(&self.lang, &self.keys, &seats))
+        let watching = self.kind() == Some(Kind::Watched) || self.out().is_some();
+        pause_menu::model(&shell::Words::new(&self.lang, &self.keys, &seats), watching)
     }
 
     /// A server's match (ADR 0120): no pause, no skip, no replay.

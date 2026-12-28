@@ -107,8 +107,23 @@ msgstr "%s / %s zum Wechseln, sobald du raus bist"
 msgid "Her decks are being laid out"
 msgstr "Ihre Decks werden aufgebaut"
 
-msgid "Watching   ·   %s\n%s / %s to switch"
-msgstr "Zuschauer   ·   %s\n%s / %s zum Wechseln"
+msgid "%s — %s of %d   ·   %s"
+msgstr "%s — %s von %d   ·   %s"
+
+msgid "Watching   ·   %s"
+msgstr "Zuschauer   ·   %s"
+
+msgid "%s / %s to switch"
+msgstr "%s / %s zum Wechseln"
+
+msgid "Q / E fly down and up"
+msgstr "Q / E zum Sinken und Steigen"
+
+msgid "%s (out)"
+msgstr "%s (ausgeschieden)"
+
+msgid "free camera (no floor for a ghost here)"
+msgstr "freie Kamera (hier kein Boden für einen Geist)"
 
 msgid "LURCH TO STARBOARD"
 msgstr "RUCK NACH STEUERBORD"
@@ -121,8 +136,8 @@ msgstr "RUCK NACH BACKBORD"
 msgid "Play again"
 msgstr "Nochmal"
 
-msgid "R or Start — play again   ·   Q — quit"
-msgstr "R oder Start — nochmal   ·   Q — beenden"
+msgid "R or Start — play again"
+msgstr "R oder Start — nochmal"
 
 # Replays: the plate's keys
 
@@ -1790,6 +1805,9 @@ msgstr "Fotomodus"
 
 msgid "Photo mode · W A S D, Q, E fly · Shift faster · Wheel zooms · Space takes it · Esc back"
 msgstr "Fotomodus · W A S D, Q, E fliegen · Umschalt schneller · Mausrad zoomt · Leertaste löst aus · Esc zurück"
+
+msgid "Photo mode · %s, %s, %s fly · %s faster · %s, %s zoom · %s takes it · %s back"
+msgstr "Fotomodus · %s, %s, %s fliegen · %s schneller · %s, %s zoomen · %s löst aus · %s zurück"
 
 msgid "Saved to %s"
 msgstr "Gespeichert in %s"

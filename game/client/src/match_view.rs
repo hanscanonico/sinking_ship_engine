@@ -66,6 +66,8 @@ pub struct MatchView {
     /// Flown by the keys, not put by a script: kept out of the open sea (ADR 0100).
     pub flown: bool,
     pub ghost: Option<Ghost>,
+    /// A ghost was asked for and had nowhere to stand: the eye is free for want of one.
+    pub no_floor: bool,
     trail: Trail,
     /// Shown, whose eyes, ghost: a change is a cut, starting the renderer's history (ADR 0037).
     pub seen_from: Option<(bool, Option<usize>, bool)>,
@@ -98,6 +100,7 @@ impl MatchView {
             free: true,
             flown: false,
             ghost: None,
+            no_floor: false,
             trail: Trail::default(),
             seen_from: None,
             alpha: 0.0,
@@ -238,6 +241,7 @@ impl MatchView {
             }
         }
         self.free = true;
+        self.no_floor = true;
     }
 
     /// Walked off her, the eye flies free from where it was.
@@ -282,7 +286,8 @@ impl MatchView {
     pub fn follow(&mut self, dt: f64, strength: f32) -> Option<Camera> {
         self.carried = Head::default();
         if let (Some(game), Some(ghost)) = (&self.game, &mut self.ghost) {
-            if ghost.walk.active {
+            // The photo mode's free eye leaves a ghost standing where it was.
+            if ghost.walk.active && !self.free {
                 (self.duck, self.step, self.throw) = Default::default();
                 let (yaw, pitch) = (ghost.yaw, ghost.pitch);
                 return Some(view::ghost_eye(
@@ -416,18 +421,25 @@ impl MatchView {
         if !out {
             return;
         }
-        let pressed = |action: Action| {
+        let flies = self.free && !self.trail.follows();
+        let heard = |action: Action, taken: &dyn Fn(KeyCode) -> bool| {
             let key = keys.keys_of(action).into_iter().any(|k| match k {
-                KeyInput::Key(code) => input.pressed(code),
+                KeyInput::Key(code) => input.pressed(code) && !taken(code),
                 KeyInput::Mouse(button) => input.grabbed && input.mouse_pressed(button),
             });
             key || (input.grabbed && keys.pad.pressed(&input.pad, action))
         };
-        let step =
-            i32::from(pressed(Action::SpectateNext)) - i32::from(pressed(Action::SpectatePrevious));
+        let pressed = |action| heard(action, &|_| false);
+        // A key that flies the free eye switches no seat until the eye follows one.
+        let switched = |action| heard(action, &|code| flies && FLYING.contains(&code));
+        let step = i32::from(switched(Action::SpectateNext))
+            - i32::from(switched(Action::SpectatePrevious));
         let free = pressed(Action::SpectateFree);
         let ghost = pressed(Action::SpectateGhost);
         let follow = pressed(Action::SpectateFollow);
+        if step != 0 || free || ghost || follow {
+            self.no_floor = false;
+        }
         if step != 0 {
             if let Some(game) = &self.game {
                 game.wish().cycle += step;
@@ -470,6 +482,20 @@ impl MatchView {
             .map_or(eye, |head| self.trail.step(eye, head, dt))
     }
 
+    /// A match newly made: seen from its seat, or by an eye that is nobody's yet.
+    pub fn begin(&mut self, free: bool) {
+        self.free = free;
+        self.flown = false;
+        self.no_floor = false;
+        self.leave_ghost();
+        self.trail.let_go();
+    }
+
+    /// Out of every seat's eyes, so the look is the watcher's own.
+    pub fn detached(&self) -> bool {
+        self.free || self.ghost_walks()
+    }
+
     pub fn stop(&mut self) {
         self.starting = None;
         self.ticking = None;
@@ -510,6 +536,15 @@ fn hands(input: &Input, keys: &KeyBindings, sticks: applied::Sticks) -> rebindin
         asked
     }
 }
+
+const FLYING: [KeyCode; 6] = [
+    KeyCode::KeyW,
+    KeyCode::KeyA,
+    KeyCode::KeyS,
+    KeyCode::KeyD,
+    KeyCode::KeyE,
+    KeyCode::KeyQ,
+];
 
 /// Whether a key only switches the seat followed (E and Q, unless rebound), and does not fly.
 pub fn switches(keys: &KeyBindings, code: KeyCode) -> bool {
@@ -648,9 +683,31 @@ mod tests {
 
         view.trail.let_go();
         view.spectate(&key(KeyCode::KeyE), &keys, &camera);
-        assert!(!view.free, "back to a seat's eyes");
+        assert!(view.free, "it flies up, and leaves no free eye");
+        assert_eq!(view.game.as_ref().expect("a game").wish().cycle, 1);
+        let mut pad = Input::default();
+        pad.inject_pad(PadButton::DpadRight, true);
+        pad.grabbed = true;
+        view.spectate(&pad, &keys, &camera);
+        assert!(!view.free, "a pad's, which flies nothing: a seat's eyes");
         view.spectate(&key(KeyCode::KeyV), &keys, &camera);
         assert!(!view.follows(), "only the free eye follows");
+    }
+
+    #[test]
+    fn a_match_newly_made_is_seen_by_no_ghost_of_the_one_before() {
+        let (mut view, _game, camera) = watched(30);
+        view.free = false;
+        view.spectate(&key(KeyCode::KeyB), &KeyBindings::new(), &camera);
+        assert!(view.ghost_walks() && !view.free);
+        assert!(view.follow(0.016, 0.0).is_some());
+
+        // Framed for a photo, the eye flies off and the ghost stands.
+        view.free = true;
+        assert!(view.ghost_walks() && view.follow(0.016, 0.0).is_none());
+
+        view.begin(true);
+        assert!(view.free && !view.ghost_walks() && !view.follows());
     }
 
     #[test]

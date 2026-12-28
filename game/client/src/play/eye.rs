@@ -3,16 +3,20 @@
 use super::Play;
 use crate::bindings::KeyBindings;
 use crate::dressing::outside_camera;
+use crate::hears::{self, Hears};
 use crate::seen::Seen;
 use crate::{applied, match_view, menu_view, opening, sinking, wet_eye};
 use glam::{Mat4, Vec3};
 use shell::GameSettings;
-use shoal_app::{Ctx, Input, KeyCode};
+use shoal_app::{Ctx, Input, KeyCode, PadButton};
 use shoal_render::{Camera, Renderer};
 use sim::ticks::Ticks;
 
 /// Metres either side of the eye its water's lean is taken over.
 const LEANS_OVER: f32 = 0.1;
+
+/// Lines of a wheel a second, a pad's button held.
+const PAD_ZOOM: f32 = 12.0;
 
 impl Play {
     /// A seat's, a film's or flown, its lens and what kicks it; the menu's with no match shown.
@@ -215,10 +219,9 @@ impl Play {
     ) {
         let nudge = self.dev_keys(ctx, input);
         let game = self.view.game.is_some();
-        let framing = self
-            .flow
-            .as_ref()
-            .is_some_and(|flow| flow.state() == crate::flow::State::Photo);
+        let hears = Hears::of(self.flow.as_ref());
+        let framing = hears == Hears::Photo;
+        self.look_round(ctx, input, hears);
         if let Some(free) = self
             .photo
             .turned(framing, self.view.free, self.camera.fov_y)
@@ -226,8 +229,12 @@ impl Play {
             self.view.free = free;
         }
         if framing {
-            self.photo.zoom(input.scroll);
+            let held = |button| f32::from(u8::from(input.pad.held(button)));
+            let closer = held(PadButton::DpadUp) - held(PadButton::DpadDown);
+            self.photo
+                .zoom(input.scroll + closer * PAD_ZOOM * dt as f32);
         }
+        let (flight, input) = (hears.flight(input), &hears.seat(input));
         if (input.pressed(KeyCode::Tab) && self.view.may_fly_free() && !framing) || !game {
             // Out of the ghost too: Tab frees the eye from it (`MatchView::spectate`'s C).
             self.view.free = !self.view.free || !game;
@@ -257,9 +264,9 @@ impl Play {
         }
         let mut by_hand = placed;
         if self.view.free {
-            let follows = self.view.follows();
+            let follows = self.view.follows() && !framing;
             let taken = |code| follows && match_view::switches(keys, code);
-            let flown = match_view::fly(&mut self.camera, look, input, dt, taken);
+            let flown = match_view::fly(&mut self.camera, look, &flight, dt, taken);
             self.view.flown |= flown;
             by_hand |= flown;
         }
@@ -270,11 +277,21 @@ impl Play {
             wish.free = self.view.free;
             wish.following = self.view.follows();
             wish.ghost = self.view.ghost_walks();
+            wish.no_floor = self.view.free && self.view.no_floor;
         }
         if self.view.flown && game {
             self.keep_over_sea(ctx.renderer, self.counted.drawn(ctx.time), dt as f32);
         }
         self.light_sky(nudge * 10.0 * dt as f32);
+    }
+
+    /// Over a replay the pointer is its plate's: the mouse turns the look while a button is held.
+    fn look_round(&mut self, ctx: &mut Ctx, input: &Input, hears: Hears) {
+        let looks = hears == Hears::Replay && self.view.detached() && input.mouse(hears::LOOKS);
+        if looks != self.looking {
+            self.looking = looks;
+            ctx.grab_cursor(self.grabs());
+        }
     }
 
     /// Over the open sea's waves, but free within her hull's dry boxes (ADR 0100).

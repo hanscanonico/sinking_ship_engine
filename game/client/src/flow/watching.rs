@@ -108,6 +108,10 @@ impl Flow {
                 vec![Effect::Control(Control::Pace(REPLAY_PACES[watching.pace]))]
             }
             ReplayPress::Seek { tick, seat } => self.seek(tick, seat),
+            ReplayPress::Again { seat } => {
+                watching.paused = false;
+                self.seek(0, seat)
+            }
             ReplayPress::Photo => self.take_photo(),
             ReplayPress::Leave => {
                 let from = watching.from;

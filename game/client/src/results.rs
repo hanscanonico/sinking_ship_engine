@@ -484,7 +484,7 @@ mod tests {
             rows: vec![row("1st", true), row("2nd", false)],
             fate: "Steamer · sinks · 100% of her sinking played".into(),
             session: None,
-            hint: "R or Start — play again   ·   Q — quit".into(),
+            hint: "R or Start — play again".into(),
         }
     }
 

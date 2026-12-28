@@ -4,6 +4,7 @@ use super::heard::{Heard, Listening};
 use super::View;
 use crate::bindings::KeyInput;
 use crate::flow::{Flow, Press, ReplayPress, State, WatchedFrom};
+use crate::hears;
 use crate::hud;
 use crate::menus::{self, MenuView, PageScroll, ReplayPlate};
 use crate::results::{self, ResultsView};
@@ -12,6 +13,7 @@ use shell::keys::Action;
 use shell::match_results::ResultsPress;
 use shell::pause_menu::PauseChoice;
 use shell::Language;
+use shoal_app::PadButton;
 use shoal_ui::Ui;
 use sim::match_transcript::MatchTranscript;
 
@@ -129,13 +131,18 @@ impl<'a> Screens<'a, '_> {
     fn replaying(&mut self) {
         let heard = self.heard();
         let mut seek = None;
+        let mut play = ReplayPress::Pause;
         if let Some(plate) = self.replay_plate() {
             let lang = self.lang();
             let pressed = menus::draw_replay_plate(self.ui, self.look, lang, &plate);
             self.clicked(pressed.map(Press::Replay));
-            let moves = heard.moves();
-            let step = i32::from(moves.right) - i32::from(moves.left);
-            if step != 0 && plate.stepped {
+            play = plate.play_press();
+            let (on, back) = (
+                heard.nav.right || heard.pad.button == Some(hears::ON),
+                heard.nav.left || heard.pad.button == Some(hears::BACK),
+            );
+            let step = i32::from(on) - i32::from(back);
+            if step != 0 && plate.eyes >= 0 {
                 let (tick, last) = plate.ticks;
                 seek = Some(ReplayPress::Seek {
                     tick: (tick + step * menus::REPLAY_STEP).clamp(0, last),
@@ -147,8 +154,8 @@ impl<'a> Screens<'a, '_> {
         let press = if heard.escape || pad.start || pad.nav.back {
             Some(ReplayPress::Leave)
         } else if heard.space || pad.nav.activate {
-            Some(ReplayPress::Pause)
-        } else if pad.nav.up {
+            Some(play)
+        } else if pad.button == Some(hears::PACE) {
             Some(ReplayPress::Pace)
         } else {
             seek
@@ -161,13 +168,22 @@ impl<'a> Screens<'a, '_> {
     fn replay_plate(&self) -> Option<ReplayPlate> {
         let (lang, flow) = (self.lang(), self.flow);
         let (replay, shown) = flow.watching().zip(self.view.shown)?;
-        let free = shown.now.hud.as_ref().is_some_and(|hud| hud.free_eye);
+        let hud = shown.now.hud.as_ref();
+        let viewing = hud.map_or("", |hud| hud.viewing.as_str());
+        let steps = if flow.keys().pad {
+            let family = self.heard().pad.family;
+            [hears::BACK, hears::ON]
+                .map(|button| crate::pad::word_of(button, lang, family))
+                .join(" ")
+        } else {
+            "← →".to_owned()
+        };
         let mut plate = ReplayPlate::of(
             lang,
-            flow.keys(),
+            (flow.keys(), &steps),
             replay,
             shown.now.tick,
-            (shown.now.eyes, free),
+            (shown.now.eyes, viewing),
             (flow.replay_paused(), flow.replay_pace()),
             flow.watched_from() == Some(WatchedFrom::List),
         );
@@ -239,6 +255,24 @@ impl<'a> Screens<'a, '_> {
         let (heard, lang, flow) = (self.heard(), self.lang(), self.flow);
         let line = match flow.photo_saved() {
             Some(path) => lang.f("Saved to %s", &[path.display().to_string().into()]),
+            None if flow.keys().pad => {
+                let named = |button| crate::pad::word_of(button, lang, heard.pad.family);
+                let mut said = vec![lang.t("Left stick")];
+                said.extend(
+                    [
+                        PadButton::LeftTrigger,
+                        PadButton::RightTrigger,
+                        PadButton::LeftShoulder,
+                        PadButton::DpadUp,
+                        PadButton::DpadDown,
+                        PadButton::South,
+                        PadButton::East,
+                    ]
+                    .map(named),
+                );
+                let said: Vec<_> = said.into_iter().map(Into::into).collect();
+                lang.f(super::PHOTO_BUTTONS, &said)
+            }
             None => lang.t(super::PHOTO_KEYS),
         };
         hud::draw_photo_line(self.ui, self.look, &line);
@@ -318,13 +352,10 @@ impl<'a> Screens<'a, '_> {
         }
     }
 
-    /// The results' keys that are not the UI's: R plays again, Q quits.
+    /// The results' key that is not the UI's.
     fn results_keys(&mut self) {
         if self.heard().again {
             self.keyed(Press::Results(ResultsPress::Again));
-        }
-        if self.heard().quit {
-            self.keyed(Press::Results(ResultsPress::Quit));
         }
     }
 }

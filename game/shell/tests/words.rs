@@ -387,7 +387,9 @@ fn both_languages_say_the_same_texts_and_the_ports_own_are_its_own() {
 
 /// The literals of `.t`, `.t_in` and `f!` calls (rustfmt's line breaks read as spaces).
 fn asked(source: &str, asked: &mut Vec<(String, String)>) {
-    let flat: String = source.split_whitespace().collect::<Vec<_>>().join(" ");
+    // Line breaks alone: a text's own runs of spaces are kept.
+    let lines: Vec<&str> = source.lines().map(str::trim).collect();
+    let flat = lines.join(" ").replace("( ", "(");
     let literal_at = |from: usize| -> Option<(String, usize)> {
         let rest = &flat[from..];
         if !rest.starts_with('"') {
@@ -480,7 +482,9 @@ fn every_text_the_code_asks_for_is_in_each_catalogue() {
         "follow",
         "eyes",
         "ghost",
-        "R or Start — play again   ·   Q — quit",
+        "R or Start — play again",
+        "Photo mode · %s, %s, %s fly · %s faster · %s, %s zoom · %s takes it · %s back",
+        "random",
         "Esc — watch   ·   R — rematch",
         "play again",
         "watch",
@@ -692,8 +696,30 @@ fn the_detached_views_name_their_keys() {
         };
         assert_eq!(
             words.spectating_from(&out, &free),
-            "Overboard — 5th of 8   ·   free camera\nQ / E to switch   ·   C eyes\nV follow   ·   B ghost"
+            "Overboard — 5th of 8   ·   free camera\nQ / E fly down and up   ·   C eyes\nV follow   ·   B ghost"
         );
+        let following = hud_text::ViewLine {
+            following: true,
+            ..free
+        };
+        assert!(
+            words.view_keys(&following).starts_with("Q / E to switch"),
+            "beside a seat they go from one to the next"
+        );
+        let no_floor = hud_text::ViewLine {
+            no_floor: true,
+            ..free
+        };
+        assert_eq!(
+            words.viewing(&no_floor),
+            "free camera (no floor for a ghost here)"
+        );
+        let gone = hud_text::ViewLine {
+            eyes: 2,
+            out: true,
+            ..Default::default()
+        };
+        assert_eq!(words.viewing(&gone), "through Bot 2's eyes (out)");
         let watched = hud_text::ViewLine {
             eyes: 2,
             ..Default::default()

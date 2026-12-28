@@ -181,7 +181,7 @@ pub fn draw(ui: &mut Ui, look: &UiLook, panel: &Panel) {
         ui.text(Vec2::new(inside.x, plate.bottom() - 40.0), KEYS, &keys);
     }
     if let Some(told) = &panel.told {
-        crate::hud::draw_photo_line(ui, look, told);
+        crate::hud::draw_note(ui, look, told);
     }
 }
 

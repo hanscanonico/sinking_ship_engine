@@ -36,17 +36,22 @@ pub fn shown(paused: bool, in_menu: bool, station: bool) -> bool {
     paused && !in_menu && !station
 }
 
-pub fn model(words: &Words) -> PauseModel {
+/// `watching`: nobody's seat, or one that is out.
+pub fn model(words: &Words, watching: bool) -> PauseModel {
     PauseModel {
         title: words.lang.t("Paused"),
         leave: words.lang.t("Menu"),
-        controls: format!("{}\n{}", words.controls(), words.switch_once_out()),
+        controls: if watching {
+            words.watching_controls()
+        } else {
+            format!("{}\n{}", words.controls(), words.switch_once_out())
+        },
         photo: true,
     }
 }
 
 /// Pauses nothing; leaving hands the seat to a bot.
-pub fn online_model(words: &Words) -> PauseModel {
+pub fn online_model(words: &Words, out: bool) -> PauseModel {
     let watching = words.seats.local < 0;
     PauseModel {
         title: words.lang.t(if watching {
@@ -56,7 +61,7 @@ pub fn online_model(words: &Words) -> PauseModel {
         }),
         leave: words.lang.t("Leave match"),
         photo: false,
-        ..model(words)
+        ..model(words, watching || out)
     }
 }
 

@@ -4,7 +4,7 @@ use super::parts::{listing, scroll_bar, MAIN_H, QUIET_H};
 use crate::ui_look::{UiLook, FIELD, FIELD_BORDER, GOLD, LIT, PAPER, SAND};
 use shell::keys::Action;
 use shell::replays::{ReplaysChoice, ReplaysMenu};
-use shell::{KeyWords, Language, Seats, Words};
+use shell::{KeyWords, Language};
 use shoal_ui::{Align, Id, Rect, TextStyle, Ui, VAlign, Vec2};
 use sim::match_transcript::MatchTranscript;
 use sim::replay_file::ReplayFile;
@@ -22,6 +22,10 @@ pub enum ReplayPress {
     /// To `tick` of its match, the eyes kept in `seat` (ADR 0199).
     Seek {
         tick: i32,
+        seat: i32,
+    },
+    /// From its first tick, played whether or not it stood still.
+    Again {
         seat: i32,
     },
 }
@@ -161,36 +165,32 @@ pub struct ReplayPlate {
     pub ticks: (i32, i32),
     /// The seat whose eyes it is in, or was before the eye flew free.
     pub eyes: i32,
-    /// Left and Right step it: not while they fly a free eye.
-    pub stepped: bool,
 }
 
 impl ReplayPlate {
-    /// `to_list`: Escape goes back to the replays' list, not the menu.
+    /// What its first button does, at the end as well.
+    pub fn play_press(&self) -> ReplayPress {
+        let (tick, last) = self.ticks;
+        if tick >= last && last > 0 {
+            ReplayPress::Again { seat: self.eyes }
+        } else {
+            ReplayPress::Pause
+        }
+    }
+
+    /// `steps`: the keys ten seconds back and on; `to_list`: left for the list, not the menu.
     pub fn of(
         lang: &Language,
-        keys: &KeyWords,
+        (keys, steps): (&KeyWords, &str),
         replay: &ReplayFile,
         tick: i32,
-        (eyes, free): (i32, bool),
+        (eyes, viewing): (i32, &str),
         (paused, pace): (bool, f64),
         to_list: bool,
     ) -> ReplayPlate {
         let last = replay.log.as_ref().map_or(0, |log| log.last_tick() + 1);
         let at_end = tick >= last;
         let watched = replay.choices.as_ref().is_some_and(|c| c.watch);
-        let seats = Seats::replayed(watched);
-        let words = Words::new(lang, keys, &seats);
-        let seat = if eyes < 0 {
-            String::new()
-        } else if watched {
-            shell::language::capital(&lang.f(
-                "through %s's eyes",
-                &[words.results_name(eyes, true).into()],
-            ))
-        } else {
-            shell::language::capital(&words.whose_view(eyes))
-        };
         let result = if at_end && replay.ended {
             shell::replays::winner(lang, replay.winner, replay.ended, watched)
         } else {
@@ -203,22 +203,11 @@ impl ReplayPlate {
         } else {
             (lang.key("Space"), lang.key("Esc"))
         };
-        let mut hints = vec![
+        let hints = [
             hint(&pause, "pause"),
-            hint(
-                &format!(
-                    "{} {}",
-                    keys.word(Action::SpectatePrevious),
-                    keys.word(Action::SpectateNext)
-                ),
-                "seat",
-            ),
+            format!("{steps} 10 s"),
+            hint(&leave, if to_list { "back" } else { "menu" }),
         ];
-        let stepped = eyes >= 0 && !free;
-        if stepped {
-            hints.push("← → 10 s".to_string());
-        }
-        hints.push(hint(&leave, if to_list { "back" } else { "menu" }));
         let hints = hints.join(crate::ui_look::SEPARATOR);
         ReplayPlate {
             clock: format!(
@@ -226,7 +215,7 @@ impl ReplayPlate {
                 MatchTranscript::clock(tick.min(last)),
                 MatchTranscript::clock(last)
             ),
-            seat,
+            seat: shell::language::capital(viewing),
             result,
             hints,
             play: if paused || at_end {
@@ -237,11 +226,11 @@ impl ReplayPlate {
             pace: format!("{pace}×"),
             ticks: (tick.min(last), last),
             eyes,
-            stepped,
         }
     }
 }
 
+pub const REPLAY_PLATE_W: f32 = 660.0;
 /// The replay's plate, its timeline's row included.
 pub const REPLAY_PLATE_H: f32 = 130.0 + REPLAY_LINE_H;
 const REPLAY_LINE_H: f32 = 16.0;
@@ -258,7 +247,7 @@ pub fn draw_replay_plate(
     plate: &ReplayPlate,
 ) -> Option<ReplayPress> {
     let screen = ui.screen();
-    let size = Vec2::new(660.0, REPLAY_PLATE_H);
+    let size = Vec2::new(REPLAY_PLATE_W, REPLAY_PLATE_H);
     let outer = Rect::new(
         (screen.w - size.x) * 0.5,
         screen.h - 20.0 - size.y,
@@ -294,7 +283,7 @@ pub fn draw_replay_plate(
         .button("replay.play", play, &plate.play, &look.button(18.0))
         .clicked
     {
-        pressed = Some(ReplayPress::Pause);
+        pressed = Some(plate.play_press());
     }
     let pace = Rect::new(play.right() + 8.0, inner.y, 56.0, QUIET_H);
     if ui

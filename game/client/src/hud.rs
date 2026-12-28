@@ -58,6 +58,8 @@ use crate::ui_look::{color, pack, UiLook, BOOT, GOLD, HUD_INK, HUD_PLATE, KEY_IN
 /// `.hud`'s padding.
 const PAD: Vec2 = Vec2::new(32.0, 24.0);
 const DIAL: f32 = 84.0;
+/// Kept for the readouts at either side of what stands in the middle.
+const READOUTS_W: f32 = 340.0;
 /// `.feed`.
 const FEED_WIDTH: f32 = 420.0;
 
@@ -307,7 +309,7 @@ pub fn draw_hud(
             look,
             &model.hints,
             Vec2::new(c.x, foot),
-            area.w - 2.0 * 340.0,
+            area.w - 2.0 * READOUTS_W,
         );
         bottom_h = bottom_h.max(area.bottom() - keys.y);
         boxes.push(keys);
@@ -325,7 +327,12 @@ pub fn draw_hud(
         if model.countdown.is_empty() {
             crosshair(ui, c, readouts.crosshair_lit);
         }
-        boxes.push(draw_readouts(ui, look, readouts, area, behind));
+        let mut foot = area;
+        if model.over_replay && area.w < crate::menus::REPLAY_PLATE_W + 2.0 * READOUTS_W {
+            // A narrow window: over the replay's plate, not under it.
+            foot.h -= crate::menus::REPLAY_PLATE_H + 20.0;
+        }
+        boxes.push(draw_readouts(ui, look, readouts, foot, behind));
     }
     if model.veil.breath < 1.0 {
         boxes.push(draw_breath(ui, look, &model.veil, &model.breath, c));
@@ -343,7 +350,7 @@ fn draw_spectating(
 ) -> (Rect, f32) {
     let style = behind.words(look.hud(19.0, false).color(PAPER).align(Align::Center));
     // Clear of the readouts at either side.
-    let words = pack(ui, &model.spectating, &style, area.w - 2.0 * 340.0);
+    let words = pack(ui, &model.spectating, &style, area.w - 2.0 * READOUTS_W);
     let size = ui.measure(&words, &style, None);
     let lift = if model.over_replay {
         crate::menus::REPLAY_PLATE_H + 20.0
@@ -1294,13 +1301,23 @@ pub fn draw_captions(ui: &mut Ui, look: &UiLook, told: &[(String, Side, f32)]) -
 
 /// The photo mode's one line, low on the frame; never in the picture saved.
 pub fn draw_photo_line(ui: &mut Ui, look: &UiLook, text: &str) {
-    let screen = ui.screen();
+    let high = ui.measure(text, &look.heading(17.0), None).y + 12.0;
+    let foot = ui.screen().h - 26.0;
+    draw_line(ui, look, text, foot - high);
+}
+
+/// What the game tells for a few seconds, under the clock and its banner, clear of every plate.
+pub fn draw_note(ui: &mut Ui, look: &UiLook, text: &str) {
+    draw_line(ui, look, text, 136.0);
+}
+
+fn draw_line(ui: &mut Ui, look: &UiLook, text: &str, top: f32) {
     let style = look.heading(17.0);
-    let high = ui.measure(text, &style, None).y + 12.0;
+    let middle = ui.screen().center().x;
     worded(
         ui,
         look,
-        Vec2::new(screen.center().x, screen.h - 26.0 - high),
+        Vec2::new(middle, top),
         text,
         Align::Center,
         &Worded {
@@ -1496,7 +1513,7 @@ mod tests {
             ],
             spectating: String::new(),
             over_replay: false,
-            free_eye: false,
+            viewing: String::new(),
             dials: match_hud::Dials {
                 heel_deg: 31.0,
                 trim_deg: -4.0,

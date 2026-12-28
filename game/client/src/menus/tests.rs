@@ -413,7 +413,7 @@ fn pause_frame(ctx: &mut UiContext, look: &UiLook, input: Input) -> Option<Pause
     let lang = Language::english();
     let keys = KeyWords::keyboard(&lang);
     let seats = Seats::offline();
-    let model = pause_menu::model(&Words::new(&lang, &keys, &seats));
+    let model = pause_menu::model(&Words::new(&lang, &keys, &seats), false);
     let mut ui = ctx.begin(SIZE, 1.0, input);
     let choice = draw_pause(&mut ui, look, &lang, &model);
     ui.finish();
@@ -881,7 +881,6 @@ fn a_click_on_the_replays_timeline_asks_for_its_moment() {
         pace: "1×".into(),
         ticks: (300, 3000),
         eyes: 3,
-        stepped: true,
     };
     let (w, h) = (SIZE[0] as f32, SIZE[1] as f32);
     let outer = Rect::new(

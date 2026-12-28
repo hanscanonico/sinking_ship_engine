@@ -54,7 +54,8 @@ fn custom_match(
     let indent = |r: Rect| Rect::new(r.x + 16.0, r.y, r.w - 16.0, r.h);
     let r = indent(col.next(CHOICE));
     let r = choice(ui, look, r, &lang.t("Seed"), FIELD_W);
-    let seed = (menu.seed.as_str(), "random");
+    let none = lang.t("random");
+    let seed = (menu.seed.as_str(), none.as_str());
     if let Some(seed) = text_field(ui, look, "menu.seed", r, seed, typed) {
         out.push(MenuInput::Seed(seed));
     }
