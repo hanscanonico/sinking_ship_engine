@@ -242,22 +242,29 @@ impl KeyBindings {
 
     /// The action shown with it takes the old key in exchange; one with it as an alternate drops it.
     pub fn bind(&mut self, action: Action, input: KeyInput) -> bool {
-        if !input.bindable() || !ACTIONS.contains(&action) || self.clashes_in_replays(action, input)
-        {
+        if !input.bindable() || !ACTIONS.contains(&action) || self.clashes(action, input) {
             return false;
         }
         self.put(action, input);
         true
     }
 
-    /// Whether it, its exchange included, leaves a switch of view on a key a replay hears first.
-    pub fn clashes_in_replays(&self, action: Action, input: KeyInput) -> bool {
+    /// Whether it, or what it hands on in exchange, falls on a key heard as something else first.
+    pub fn clashes(&self, action: Action, input: KeyInput) -> bool {
         if !ACTIONS.contains(&action) {
             return false;
         }
         let mut trial = self.clone();
         trial.put(action, input);
-        trial.a_switch_on_a_replays_key()
+        trial.a_switch_on_a_replays_key() || trial.the_pauses_escape_given_away()
+    }
+
+    /// Escape pauses whatever is bound, so on another action it would do both (ADR 0588).
+    fn the_pauses_escape_given_away(&self) -> bool {
+        let escape = KeyInput::Key(KeyCode::Escape);
+        ACTIONS
+            .into_iter()
+            .any(|action| action != Action::Pause && self.keys_of(action).contains(&escape))
     }
 
     fn a_switch_on_a_replays_key(&self) -> bool {
@@ -365,7 +372,21 @@ impl KeyBindings {
                 }
             }
         }
+        bindings.give_back_the_last_keys();
         bindings
+    }
+
+    /// An action left with no key, its own given to another and none in exchange, has it again.
+    fn give_back_the_last_keys(&mut self) {
+        let bare = |keys: &KeyBindings| {
+            ACTIONS
+                .into_iter()
+                .find(|action| keys.keys_of(*action).is_empty())
+        };
+        while let Some(action) = bare(self) {
+            let its_own = defaults_of(action);
+            self.chosen.retain(|_, given| !its_own.contains(given));
+        }
     }
 
     /// The game's for none, or for a file over [`MAX_BYTES`].
@@ -591,8 +612,30 @@ mod tests {
         assert!(!keys.bind(Action::SpectatePrevious, Key(KeyCode::Escape)));
         assert!(!keys.bind(Action::SpectateFollow, Key(KeyCode::ArrowUp)));
         assert!(keys.is_default(), "nothing moved");
-        assert!(keys.clashes_in_replays(Action::SpectatePrevious, Key(KeyCode::Space)));
-        assert!(!keys.clashes_in_replays(Action::SpectatePrevious, Key(KeyCode::KeyZ)));
+        assert!(keys.clashes(Action::SpectatePrevious, Key(KeyCode::Space)));
+        assert!(!keys.clashes(Action::SpectatePrevious, Key(KeyCode::KeyZ)));
+    }
+
+    #[test]
+    fn the_pause_hands_its_escape_to_no_action() {
+        let mut keys = KeyBindings::new();
+        assert!(!keys.bind(Action::Pause, Key(KeyCode::Space)));
+        assert!(keys.clashes(Action::Pause, Key(KeyCode::Space)));
+        assert!(keys.is_default(), "nothing moved");
+        assert!(keys.bind(Action::Jump, Key(KeyCode::KeyJ)));
+        assert!(
+            keys.bind(Action::Pause, Key(KeyCode::Space)),
+            "free once the jump has another"
+        );
+        assert_eq!(keys.shown(Action::Jump), Some(Key(KeyCode::KeyJ)));
+
+        // As files were saved before: the jump had no key left.
+        let mended = parse(
+            r#"{"jump": {"key": "Escape"}, "pause": {"key": "Space"}, "grab": {"key": "KeyH"}}"#,
+        );
+        assert_eq!(mended.shown(Action::Jump), Some(Key(KeyCode::Space)));
+        assert_eq!(mended.shown(Action::Pause), Some(Key(KeyCode::Escape)));
+        assert_eq!(mended.shown(Action::Grab), Some(Key(KeyCode::KeyH)));
     }
 
     #[test]
@@ -600,7 +643,7 @@ mod tests {
         // The pause on E would hand the next view Esc, and the jump on Q the previous Space.
         let mut keys = KeyBindings::new();
         assert!(!keys.bind(Action::Pause, Key(KeyCode::KeyE)));
-        assert!(keys.clashes_in_replays(Action::Pause, Key(KeyCode::KeyE)));
+        assert!(keys.clashes(Action::Pause, Key(KeyCode::KeyE)));
         assert!(!keys.bind(Action::Pause, Key(KeyCode::KeyQ)));
         assert!(!keys.bind(Action::Jump, Key(KeyCode::KeyQ)));
         assert!(keys.is_default(), "nothing moved");

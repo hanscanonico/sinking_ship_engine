@@ -273,6 +273,9 @@ msgstr "Mando"
 msgid "Reset buttons"
 msgstr "Restablecer los botones"
 
+msgid "Key in use"
+msgstr "Tecla en uso"
+
 msgid "Replay's key"
 msgstr "Tecla de repetición"
 

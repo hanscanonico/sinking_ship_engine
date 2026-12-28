@@ -273,6 +273,9 @@ msgstr "Manette"
 msgid "Reset buttons"
 msgstr "Rétablir les boutons par défaut"
 
+msgid "Key in use"
+msgstr "Touche déjà prise"
+
 msgid "Replay's key"
 msgstr "Touche des replays"
 
