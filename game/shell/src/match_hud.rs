@@ -45,8 +45,6 @@ const BREATH_LOW: f32 = 0.35;
 /// Linear RGBA.
 pub mod colours {
     pub const INK: [f32; 4] = [0.06, 0.09, 0.13, 0.9];
-    /// The text and the hull drawn on a dial.
-    pub const TEXT: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
     /// A dial while her slope is too steep to grip.
     pub const STEEP: [f32; 4] = [1.0, 0.72, 0.2, 1.0];
     pub const AIM: [f32; 4] = [1.0, 1.0, 1.0, 0.75];
