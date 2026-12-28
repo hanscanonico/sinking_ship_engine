@@ -635,6 +635,12 @@ mod tests {
             u.rooms[0].span[1] + u.rooms[1].span[1],
             MAX_APERTURES as u32
         );
+
+        // The last room loses its own, though the first's are given after them.
+        given.sort_by_key(|a| std::cmp::Reverse(a.room));
+        let (all, most) = (given.len() as u32 / 2, MAX_APERTURES as u32);
+        let u = pack(&rooms, &given, &[], &noon());
+        assert_eq!([0, 1].map(|k| u.rooms[k].span[1]), [all, most - all]);
     }
 
     #[test]
