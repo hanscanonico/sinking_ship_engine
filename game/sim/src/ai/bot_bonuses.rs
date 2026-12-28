@@ -1,5 +1,6 @@
 //! A bot and the bonuses as its delayed view shows them; nothing here rolls the bot's stream.
 
+use crate::ai::bot_chase::BotChase;
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::snap;
 use crate::ai::walk_graph::WalkGraph;
@@ -38,15 +39,7 @@ pub struct BotBonuses {
     kinds: Vec<Arc<BonusKind>>,
     holdable: Vec<i32>,
     pressed_at: i32,
-    /// With its shortest way so far, when it last got nearer, and those it lets be (ADR 0113).
-    chasing: i32,
-    nearest: f64,
-    nearer_at: i32,
-    /// The tick it left off going for it, or -1.
-    paused_at: i32,
-    forsaken: Vec<(i32, i32)>,
-    /// By bonus, the times it gave one up: each time it lets it be twice as long (ADR 0306).
-    gave_up: Vec<(i32, u32)>,
+    chase: BotChase,
     /// Metres.
     target_far: f64,
 }
@@ -94,12 +87,7 @@ impl BotBonuses {
             kinds,
             holdable,
             pressed_at: -1,
-            chasing: -1,
-            nearest: f64::INFINITY,
-            nearer_at: 0,
-            paused_at: -1,
-            forsaken: Vec::new(),
-            gave_up: Vec::new(),
+            chase: BotChase::default(),
             target_far: f64::INFINITY,
         }
     }
@@ -115,65 +103,34 @@ impl BotBonuses {
         going: bool,
     ) -> f64 {
         let now = snap::int(seen, "tick");
-        self.forsaken.retain(|&(_, until)| until > now);
+        self.chase.remember(now);
         let best = self.choose_among(seen, me, found, graph, pose);
-        // Doing something else a while (a brace) stops the count: it does not start it again.
-        if !going && self.target != -1 && self.target == self.chasing {
-            if self.paused_at == -1 {
-                self.paused_at = now;
-            }
-
+        let after = (self.target, self.target_far);
+        let Some(until) = self.chase.gives_up(after, going, now, &self.profile) else {
             return best;
-        }
+        };
 
-        if self.target == -1 || !going || self.target != self.chasing {
-            self.chasing = if going { self.target } else { -1 };
-            self.nearest = self.target_far;
-            self.nearer_at = now;
-            self.paused_at = -1;
-            return best;
-        }
-
-        if self.paused_at != -1 {
-            self.nearer_at += now - self.paused_at;
-            self.paused_at = -1;
-        }
-
-        if self.target_far < self.nearest - self.profile.bonus_nearer_m {
-            self.nearest = self.target_far;
-            self.nearer_at = now;
-        } else if self.profile.bonus_give_up_s > 0.0
-            && now - self.nearer_at >= Ticks::from_seconds(self.profile.bonus_give_up_s)
-        {
-            // And every other lying by it: what kept it off one keeps it off them.
-            let times = self.given_up_again(self.target);
-            let long = Ticks::from_seconds(self.profile.bonus_forsake_s) << (times - 1);
-            let until = now + long;
-            let bonuses = snap::records(seen, "bonuses");
-            let at_of = |entry: &Snapshot| BonusState::point_of(entry, &self.layout);
-            let given_up = bonuses
-                .iter()
-                .find(|entry| snap::int(entry, "id") == self.target)
-                .and_then(|entry| at_of(entry));
-            for entry in bonuses.iter() {
-                let by_it = match (given_up, at_of(entry)) {
-                    (Some(given_up), Some(at)) => {
-                        at.distance_to(given_up) <= self.profile.bonus_by_it_m
-                    }
-                    _ => false,
-                };
-                let id = snap::int(entry, "id");
-                if id == self.target || by_it {
-                    self.forsaken.push((id, until));
+        // And every other lying by it: what kept it off one keeps it off them.
+        let bonuses = snap::records(seen, "bonuses");
+        let at_of = |entry: &Snapshot| BonusState::point_of(entry, &self.layout);
+        let given_up = bonuses
+            .iter()
+            .find(|entry| snap::int(entry, "id") == self.target)
+            .and_then(|entry| at_of(entry));
+        for entry in bonuses.iter() {
+            let by_it = match (given_up, at_of(entry)) {
+                (Some(given_up), Some(at)) => {
+                    at.distance_to(given_up) <= self.profile.bonus_by_it_m
                 }
+                _ => false,
+            };
+            let id = snap::int(entry, "id");
+            if id == self.target || by_it {
+                self.chase.let_be(id, until);
             }
-
-            self.chasing = -1;
-            self.paused_at = -1;
-            return self.choose_among(seen, me, found, graph, pose);
         }
 
-        best
+        self.choose_among(seen, me, found, graph, pose)
     }
 
     /// Metres round a bonus within which others nearer to it than itself make a crowd.
@@ -206,23 +163,6 @@ impl BotBonuses {
                 && snap::int(other, "state") == PlayerBody::Grounded as i32
                 && snap::vec3(other, "pos").distance_to(at) < mine
         })
-    }
-
-    /// Most doublings of the time it lets a bonus be: 15 s grows to 16 minutes, past any match.
-    const MOST_DOUBLINGS: u32 = 7;
-
-    /// How many times it has now given this one up.
-    fn given_up_again(&mut self, id: i32) -> u32 {
-        match self.gave_up.iter_mut().find(|(one, _)| *one == id) {
-            Some((_, times)) => {
-                *times = (*times + 1).min(Self::MOST_DOUBLINGS);
-                *times
-            }
-            None => {
-                self.gave_up.push((id, 1));
-                1
-            }
-        }
     }
 
     /// Best by worth less distance, its way clear of the water; always none off her decks.
@@ -267,7 +207,7 @@ impl BotBonuses {
                 .under(at, self.rules.step_height, Surfaces::NONE);
             let zone = graph.zone_at(at, on);
             let id = snap::int(entry, "id");
-            let let_be = self.forsaken.iter().any(|&(forsaken, _)| forsaken == id);
+            let let_be = self.chase.lets_be(id);
             if gain <= 0.0 || zone == WalkGraph::NONE || let_be || self.crowded(seen, at, my_pos) {
                 continue;
             }

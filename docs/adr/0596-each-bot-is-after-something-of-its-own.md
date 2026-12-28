@@ -4,7 +4,7 @@ Status: accepted (2026-12-28); revises 0356 (its tempers)
 
 Summary: Ten tempers in place of four, each after something of its own: bruiser, stalker, survivor, scavenger, thief, avenger, vulture, rover, warden, king; dealt by the match's seed, none twice till all ten sit; a draw brings a bot off its perch after one seat, a roam walks it round her rooms, and ground others stand on counts for less; past 30% of her decks under all play for their lives; the `tempers` tool counts what each does
 
-Changes: revises 0356 (point 7: four tempers that leaned a few knobs each)
+Changes: revises 0356 (point 7: four tempers that leaned a few knobs each), extends 0113 (a lifebuoy is given up as a bonus is)
 
 ## Context
 
@@ -54,6 +54,10 @@ A temper only multiplied a few knobs, so it changed none of the three.
    within earshot, or one as last seen. What a thief reads, a player sees too, as the bands a
    seat's bonuses show as (ADR 0112); within earshot it reads them through a wall, which a player
    cannot.
+
+8. **A ring it gets no nearer to is let be** (`BotChase`), by the count a bonus had (ADR 0113,
+   0306). Bots that walk her rooms met one slid behind a stairwell's railing, and walked at that
+   railing to the end of the match, as main's would have.
 
 The new knobs are 0 in every tier and set by tempers alone, so they are not in `data/bots`. A
 `temper_spread` of 0 gives the tier as it was.

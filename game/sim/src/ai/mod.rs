@@ -2,6 +2,7 @@
 
 pub mod bot_bonuses;
 pub mod bot_brain;
+mod bot_chase;
 pub mod bot_floor_way;
 pub mod bot_floors;
 pub mod bot_footing;

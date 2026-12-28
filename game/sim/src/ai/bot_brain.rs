@@ -1622,9 +1622,10 @@ impl BotBrain {
             || self.aim(seen).is_empty()
         {
             let graph = self.walk_graph.borrow();
+            let to_a_buoy = (self.does == Intent::TakeBuoy, ground.under);
             self.buoy_score =
                 self.props
-                    .choose(seen, me, &mut ground.found, &graph, ground.under, pose);
+                    .choose(seen, me, &mut ground.found, &graph, to_a_buoy, pose);
             let going = self.does == Intent::TakeBonus;
             self.bonus_score =
                 self.bonuses

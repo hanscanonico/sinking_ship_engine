@@ -1,5 +1,6 @@
 //! A bot and her props as its delayed view shows them; nothing here rolls the bot's stream.
 
+use crate::ai::bot_chase::BotChase;
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::snap;
 use crate::ai::walk_graph::WalkGraph;
@@ -33,6 +34,7 @@ pub struct BotProps {
     holdable: Vec<i32>,
     /// Index in the layout's props; -1 for none.
     pub buoy: i32,
+    chase: BotChase,
     pressed_at: i32,
     /// buoy_from of her decks under water and its hands empty, at the last think.
     wanting: bool,
@@ -55,6 +57,7 @@ impl BotProps {
             bonus_rules,
             holdable,
             buoy: -1,
+            chase: BotChase::default(),
             pressed_at: -1,
             wanting: false,
         }
@@ -85,8 +88,34 @@ impl BotProps {
         prop != -1 && self.kind_of(prop).loose_on_charge
     }
 
-    /// Never one a body's height nearer the sea than its feet; its score (buoy_weight), or 0.
+    /// `going`: no nearer for a while, it lets that one be, as it does a bonus; score or 0.
     pub fn choose(
+        &mut self,
+        seen: &Snapshot,
+        me: &Snapshot,
+        found: &mut WalkSearch,
+        graph: &WalkGraph,
+        (going, under): (bool, f64),
+        pose: &Arc<ShipPose>,
+    ) -> f64 {
+        let now = snap::int(seen, "tick");
+        self.chase.remember(now);
+        let mut far = self.choose_nearest(seen, me, found, graph, under, pose);
+        let after = (self.buoy, far);
+        if let Some(until) = self.chase.gives_up(after, going, now, &self.profile) {
+            self.chase.let_be(self.buoy, until);
+            far = self.choose_nearest(seen, me, found, graph, under, pose);
+        }
+
+        if far < f64::INFINITY {
+            self.profile.buoy_weight * under
+        } else {
+            0.0
+        }
+    }
+
+    /// Never one a body's height nearer the sea than its feet; metres to it, infinite for none.
+    fn choose_nearest(
         &mut self,
         seen: &Snapshot,
         me: &Snapshot,
@@ -102,7 +131,7 @@ impl BotProps {
             || snap::int(me, "state") != PlayerBody::Grounded as i32
             || found.is_empty()
         {
-            return 0.0;
+            return f64::INFINITY;
         }
 
         let my_pos = snap::vec3(me, "pos");
@@ -116,7 +145,8 @@ impl BotProps {
                 continue;
             }
 
-            if !self.kind_of(snap::int(entry, "prop")).afloat {
+            let prop = snap::int(entry, "prop");
+            if !self.kind_of(prop).afloat || self.chase.lets_be(prop) {
                 continue;
             }
 
@@ -142,14 +172,14 @@ impl BotProps {
             let far = walked + Vec2::new(stand.x - my_pos.x, stand.z - my_pos.z).length();
             if far <= nearest {
                 nearest = far;
-                self.buoy = snap::int(entry, "prop");
+                self.buoy = prop;
             }
         }
 
         if self.buoy != -1 {
-            self.profile.buoy_weight * under
+            nearest
         } else {
-            0.0
+            f64::INFINITY
         }
     }
 
