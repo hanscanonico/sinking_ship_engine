@@ -273,6 +273,9 @@ msgstr "Controller"
 msgid "Reset buttons"
 msgstr "Ripristina i pulsanti"
 
+msgid "Key in use"
+msgstr "Tasto già in uso"
+
 msgid "Replay's key"
 msgstr "Tasto del replay"
 

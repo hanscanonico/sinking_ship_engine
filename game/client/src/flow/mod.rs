@@ -20,6 +20,8 @@ mod making;
 mod online;
 mod outcome;
 mod settings;
+#[cfg(test)]
+mod settings_walked;
 mod system;
 #[cfg(test)]
 mod tests;

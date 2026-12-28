@@ -79,7 +79,7 @@ pub enum Control {
     Key {
         action: Action,
         title: String,
-        /// The key or button as bound, or "Press a key…", or "Replay's key" when refused.
+        /// The key or button as bound, or "Press a key…", or why the one pressed was refused.
         said: String,
         waiting: bool,
     },
@@ -93,7 +93,7 @@ pub enum SettingsInput {
     List(Setting, usize),
     /// A key's row pressed: it waits for a key.
     Listen(Action),
-    /// Refused unbound when it clashes with a replay's key.
+    /// Unbound, `clashes` says the row tells why: a replay's key, or for the pause one in use.
     Heard {
         bound: bool,
         clashes: bool,
@@ -125,7 +125,7 @@ pub struct SettingsMenu {
     pub page: usize,
     /// The action whose row waits for a key, if any.
     pub rebinding: Option<Action>,
-    /// The key last heard clashed with a replay's.
+    /// The key last heard clashed (`SettingsInput::Heard`).
     pub refused: bool,
 }
 
@@ -416,6 +416,7 @@ impl SettingsMenu {
                     key(
                         action,
                         &|| match self.refused {
+                            true if action == Action::Pause => lang.t("Key in use"),
                             true => lang.t("Replay's key"),
                             false => lang.t("Press a key…"),
                         },

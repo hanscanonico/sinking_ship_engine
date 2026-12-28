@@ -273,6 +273,9 @@ msgstr "Gamepad"
 msgid "Reset buttons"
 msgstr "Gamepad-Tasten zurücksetzen"
 
+msgid "Key in use"
+msgstr "Taste belegt"
+
 msgid "Replay's key"
 msgstr "Replay-Taste"
 

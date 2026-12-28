@@ -85,7 +85,7 @@ impl Flow {
         let Some(action) = waiting.filter(|_| !self.settings_menu.hears_pad()) else {
             return Vec::new();
         };
-        let clashes = self.bindings.clashes_in_replays(action, key);
+        let clashes = self.bindings.clashes(action, key);
         let bound = self.bindings.bind(action, key);
         self.heard_for_row(under, bound, clashes)
     }
