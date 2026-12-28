@@ -350,11 +350,8 @@ impl KeyBindings {
     }
 
     /// Leaves out the unbindable, actions not on the settings screen, and inputs already held.
-    pub fn parse(text: &str) -> KeyBindings {
+    fn of_saved(saved: &Map<String, Value>) -> KeyBindings {
         let mut bindings = KeyBindings::new();
-        let Ok(Value::Object(saved)) = serde_json::from_str::<Value>(text) else {
-            return bindings;
-        };
         bindings.pad = PadBindings::of_value(saved.get(PAD_ENTRY));
         for action in ACTIONS {
             let Some(input) = saved.get(action.name()).and_then(input_of) else {
@@ -374,10 +371,8 @@ impl KeyBindings {
     /// The game's for none, or for a file over [`MAX_BYTES`].
     pub fn read(path: &Path) -> KeyBindings {
         let small_enough = std::fs::metadata(path).is_ok_and(|m| m.len() <= MAX_BYTES);
-        match std::fs::read_to_string(path) {
-            Ok(text) if small_enough => KeyBindings::parse(&text),
-            _ => KeyBindings::new(),
-        }
+        let saved = small_enough.then(|| shell::files::read_saved(path));
+        (saved.flatten()).map_or_else(KeyBindings::new, |saved| KeyBindings::of_saved(&saved))
     }
 
     /// Whole or not at all.
@@ -488,6 +483,13 @@ mod tests {
 
     fn english() -> Language {
         Language::english()
+    }
+
+    fn parse(text: &str) -> KeyBindings {
+        match serde_json::from_str(text) {
+            Ok(Value::Object(saved)) => KeyBindings::of_saved(&saved),
+            _ => KeyBindings::new(),
+        }
     }
 
     #[test]
@@ -708,11 +710,11 @@ mod tests {
         let text = keys.to_json();
         assert!(text.contains("\"key\": \"KeyJ\""), "{text}");
         assert!(!text.contains("pad"), "none chosen: {text}");
-        assert_eq!(KeyBindings::parse(&text), keys);
+        assert_eq!(parse(&text), keys);
         assert!(keys.pad.bind(Action::Jump, shoal_app::PadButton::East));
         let text = keys.to_json();
         assert!(text.contains("\"jump\": \"East\""), "{text}");
-        assert_eq!(KeyBindings::parse(&text), keys);
+        assert_eq!(parse(&text), keys);
         keys.reset();
         assert!(!keys.is_default(), "the keys' reset leaves the pad's");
         assert!(keys.pad.bind(Action::Jump, shoal_app::PadButton::South));
@@ -737,9 +739,9 @@ mod tests {
             r#"{"jump": "KeyJ"}"#,
             r#"{"spectate_next": {"key": "Space"}}"#,
         ] {
-            assert!(KeyBindings::parse(bad).is_default(), "{bad}");
+            assert!(parse(bad).is_default(), "{bad}");
         }
-        let twice = KeyBindings::parse(r#"{"jump": {"key": "KeyJ"}, "grab": {"key": "KeyJ"}}"#);
+        let twice = parse(r#"{"jump": {"key": "KeyJ"}, "grab": {"key": "KeyJ"}}"#);
         assert_eq!(twice.shown(Action::Jump), Some(Key(KeyCode::KeyJ)));
         assert_eq!(
             twice.shown(Action::Grab),

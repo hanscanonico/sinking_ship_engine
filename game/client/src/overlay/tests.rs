@@ -163,7 +163,8 @@ fn the_photo_modes_words_are_translated() {
     let root = std::path::PathBuf::from(bots::data_root());
     for code in ["fr", "es", "de", "it"] {
         let lang = shell::Language::load(code, &root);
-        for words in ["Photo mode", PHOTO_KEYS, "Saved to %s"] {
+        let lost = "The picture could not be saved: %s";
+        for words in ["Photo mode", PHOTO_KEYS, "Saved to %s", lost] {
             assert_ne!(lang.t(words), words, "{code}: {words}");
         }
     }

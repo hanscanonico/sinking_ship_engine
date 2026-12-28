@@ -166,10 +166,8 @@ impl GameSettings {
     /// Over the defaults, kept to their ranges.
     pub fn read(path: &Path) -> GameSettings {
         let mut settings = GameSettings::default();
-        if let Ok(text) = std::fs::read_to_string(path) {
-            if let Ok(Value::Object(saved)) = serde_json::from_str::<Value>(&text) {
-                settings.overwrite(&saved);
-            }
+        if let Some(saved) = crate::files::read_saved(path) {
+            settings.overwrite(&saved);
         }
         settings.clamp();
         settings

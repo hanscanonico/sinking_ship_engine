@@ -173,9 +173,7 @@ impl Logbook {
 
     /// Empty where none is kept or it does not read.
     pub fn read(path: &Path) -> Logbook {
-        let saved = std::fs::read_to_string(path)
-            .ok()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok());
+        let saved = crate::files::read_saved(path).map(Value::Object);
         saved.map_or_else(Logbook::default, |saved| Logbook::from_json(&saved))
     }
 

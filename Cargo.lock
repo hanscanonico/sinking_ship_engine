@@ -2295,6 +2295,7 @@ dependencies = [
  "bots",
  "drawing",
  "indexmap",
+ "log",
  "net",
  "serde_json",
  "sim",
