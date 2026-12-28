@@ -1161,6 +1161,15 @@ msgstr "Avvia"
 msgid "Starting…"
 msgstr "Avvio…"
 
+msgid "Esc — watch"
+msgstr "Esc — guarda"
+
+msgid "R or Start — back to room"
+msgstr "R o Start — torna alla stanza"
+
+msgid "back to room"
+msgstr "torna alla stanza"
+
 msgid "Leave room"
 msgstr "Esci dalla stanza"
 
