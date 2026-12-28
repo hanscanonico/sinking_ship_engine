@@ -38,11 +38,8 @@ impl Default for EngineConfig {
 }
 
 enum Output {
-    /// Dropping the stream closes the device; None while lost and none other is open.
-    Device {
-        stream: Option<cpal::Stream>,
-        watcher: Option<(Arc<AtomicBool>, JoinHandle<()>)>,
-    },
+    /// Dropping the stream closes the device; None only while another is opened.
+    Device(Option<cpal::Stream>),
     Silent {
         stop: Arc<AtomicBool>,
         thread: Option<JoinHandle<()>>,
@@ -65,12 +62,14 @@ pub struct AudioEngine {
     config: EngineConfig,
     /// Raised by the stream's error callback or the default device's watcher.
     lost: Arc<AtomicBool>,
+    /// Stops the watcher; None where the engine is silent by choice.
+    watcher: Option<Arc<AtomicBool>>,
     retry_at: Option<Instant>,
     rebuilt: u32,
 }
 
 impl AudioEngine {
-    /// The default output device, else the silent backend.
+    /// The default output device, else silent until there is one.
     pub fn new(config: EngineConfig) -> AudioEngine {
         let silent =
             std::env::var(SILENT_ENV).is_ok_and(|v| matches!(v.as_str(), "silent" | "0" | "off"));
@@ -79,6 +78,7 @@ impl AudioEngine {
                 Ok(engine) => return engine,
                 Err(error) => {
                     eprintln!("shoal_audio: no output device ({error}); playing silently");
+                    return AudioEngine::waiting(config);
                 }
             }
         }
@@ -98,20 +98,25 @@ impl AudioEngine {
         let mixer = Arc::new(Mutex::new(mixer));
         let lost = Arc::new(AtomicBool::new(false));
         let (stream, backend) = open(&device, &mixer, &lost)?;
-        let watcher = watch(device_name(&device), &lost);
+        let watcher = watch(Some(device_name(&device)), &lost);
         Ok(AudioEngine {
             controller,
             backend,
-            output: Output::Device {
-                stream: Some(stream),
-                watcher: Some(watcher),
-            },
+            output: Output::Device(Some(stream)),
             mixer,
             config,
             lost,
+            watcher: Some(watcher),
             retry_at: None,
             rebuilt: 0,
         })
+    }
+
+    /// Silent until the system has an output device.
+    fn waiting(config: EngineConfig) -> AudioEngine {
+        let mut engine = AudioEngine::silent(config);
+        engine.watcher = Some(watch(None, &engine.lost));
+        engine
     }
 
     /// A thread renders and discards frames at a device's pace: for tests, benchmarks and CI.
@@ -134,6 +139,7 @@ impl AudioEngine {
             mixer,
             config,
             lost: Arc::new(AtomicBool::new(false)),
+            watcher: None,
             retry_at: None,
             rebuilt: 0,
         }
@@ -151,47 +157,68 @@ impl AudioEngine {
         {
             return false;
         }
-        let reopened = match &mut self.output {
-            Output::Silent { stop, thread } => {
-                hush(stop, thread);
-                let (new_stop, new_thread) = silently(&self.mixer, self.config);
-                *stop = new_stop;
-                *thread = Some(new_thread);
-                Ok(())
-            }
-            Output::Device { stream, watcher } => {
-                // The old stream closed first: its device may be gone, or still sounding.
-                *stream = None;
-                if let Some((stop, _)) = watcher.take() {
-                    stop.store(true, Ordering::Relaxed);
-                }
-                self.lost.store(false, Ordering::Relaxed);
-                default_device()
-                    .and_then(|device| {
-                        let (opened, backend) = open(&device, &self.mixer, &self.lost)?;
-                        *watcher = Some(watch(device_name(&device), &self.lost));
-                        Ok((opened, backend))
-                    })
-                    .map(|(opened, backend)| {
-                        *stream = Some(opened);
-                        self.backend = backend;
-                    })
-            }
-        };
-        match reopened {
-            Ok(()) => {
-                self.lost.store(false, Ordering::Relaxed);
+        let by_choice = self.watcher.is_none();
+        self.unwatch();
+        // The old stream closed first: its device may be gone, or still sounding.
+        if let Output::Device(stream) = &mut self.output {
+            *stream = None;
+        }
+        self.lost.store(false, Ordering::Relaxed);
+        if by_choice {
+            self.play_silently();
+            self.rebuilt += 1;
+            return true;
+        }
+        let opened = default_device().and_then(|device| {
+            let (stream, backend) = open(&device, &self.mixer, &self.lost)?;
+            Ok((stream, backend, device_name(&device)))
+        });
+        match opened {
+            Ok((stream, backend, name)) => {
+                self.hush();
+                self.output = Output::Device(Some(stream));
+                self.backend = backend;
+                self.watcher = Some(watch(Some(name), &self.lost));
                 self.retry_at = None;
                 self.rebuilt += 1;
                 eprintln!("shoal_audio: output opened anew: {}", self.backend);
                 true
             }
             Err(error) => {
-                eprintln!("shoal_audio: no output device yet ({error})");
-                self.lost.store(true, Ordering::Relaxed);
+                if matches!(self.output, Output::Device(_)) {
+                    eprintln!("shoal_audio: no output device ({error}); playing silently");
+                    self.play_silently();
+                }
+                self.watcher = Some(watch(None, &self.lost));
                 self.retry_at = Some(Instant::now() + RETRY_EVERY);
                 false
             }
+        }
+    }
+
+    /// The voices go on and end as aloud, so none wait for a device to be heard late.
+    fn play_silently(&mut self) {
+        self.hush();
+        let (stop, thread) = silently(&self.mixer, self.config);
+        self.output = Output::Silent {
+            stop,
+            thread: Some(thread),
+        };
+    }
+
+    /// Ends the thread that plays to no device.
+    fn hush(&mut self) {
+        if let Output::Silent { stop, thread } = &mut self.output {
+            stop.store(true, Ordering::Relaxed);
+            if let Some(thread) = thread.take() {
+                let _ = thread.join();
+            }
+        }
+    }
+
+    fn unwatch(&mut self) {
+        if let Some(stop) = self.watcher.take() {
+            stop.store(true, Ordering::Relaxed);
         }
     }
 
@@ -229,16 +256,8 @@ impl DerefMut for AudioEngine {
 
 impl Drop for AudioEngine {
     fn drop(&mut self) {
-        match &mut self.output {
-            Output::Silent { stop, thread } => {
-                hush(stop, thread);
-            }
-            Output::Device { watcher, .. } => {
-                if let Some((stop, _)) = watcher.take() {
-                    stop.store(true, Ordering::Relaxed);
-                }
-            }
-        }
+        self.unwatch();
+        self.hush();
     }
 }
 
@@ -317,35 +336,25 @@ fn open(
     Ok((stream, backend))
 }
 
-/// Raises `lost` once the default output device is no longer the one named `opened`.
-fn watch(opened: String, lost: &Arc<AtomicBool>) -> (Arc<AtomicBool>, JoinHandle<()>) {
+/// Raises `lost` once the default output device is no longer the one named `opened`, None for none.
+fn watch(opened: Option<String>, lost: &Arc<AtomicBool>) -> Arc<AtomicBool> {
     let stop = Arc::new(AtomicBool::new(false));
-    let thread = {
-        let (stop, lost) = (Arc::clone(&stop), Arc::clone(lost));
-        std::thread::Builder::new()
-            .name("shoal_audio device watch".into())
-            .spawn(move || {
-                let host = cpal::default_host();
-                while !stop.load(Ordering::Relaxed) {
-                    std::thread::sleep(WATCH_EVERY);
-                    let now = host.default_output_device().map(|d| device_name(&d));
-                    if !stop.load(Ordering::Relaxed) && now.as_deref() != Some(opened.as_str()) {
-                        lost.store(true, Ordering::Relaxed);
-                        return;
-                    }
+    let (stopped, lost) = (Arc::clone(&stop), Arc::clone(lost));
+    std::thread::Builder::new()
+        .name("shoal_audio device watch".into())
+        .spawn(move || {
+            let host = cpal::default_host();
+            while !stopped.load(Ordering::Relaxed) {
+                std::thread::sleep(WATCH_EVERY);
+                let now = host.default_output_device().map(|d| device_name(&d));
+                if !stopped.load(Ordering::Relaxed) && now != opened {
+                    lost.store(true, Ordering::Relaxed);
+                    return;
                 }
-            })
-            .expect("spawn the audio device's watcher")
-    };
-    (stop, thread)
-}
-
-/// Ends the thread that plays to no device.
-fn hush(stop: &AtomicBool, thread: &mut Option<JoinHandle<()>>) {
-    stop.store(true, Ordering::Relaxed);
-    if let Some(thread) = thread.take() {
-        let _ = thread.join();
-    }
+            }
+        })
+        .expect("spawn the audio device's watcher");
+    stop
 }
 
 fn silently(mixer: &SharedMixer, config: EngineConfig) -> (Arc<AtomicBool>, JoinHandle<()>) {
@@ -433,6 +442,25 @@ mod tests {
         assert_eq!(other_channels.sample_rate().0, 44_100, "its own default");
         let none = pick_config(default, [], 48_000);
         assert_eq!(none.sample_rate().0, 44_100);
+    }
+
+    /// On a machine with a device it is opened; on one with none the engine goes on waiting.
+    #[test]
+    fn started_with_no_device_it_plays_silently_until_there_is_one() {
+        let mut audio = AudioEngine::waiting(EngineConfig::default());
+        assert!(audio.backend().starts_with("silent"));
+        let clip = Clip::from_interleaved(1, 48_000, &[0.0; 480], audio.sample_rate());
+        let voice = audio.play(&clip, VoiceParams::on(Bus::Sfx));
+        let there = default_device().is_ok_and(|d| d.default_output_config().is_ok());
+        let started = Instant::now();
+        while started.elapsed() < WATCH_EVERY * 4 && (audio.rebuilt() == 0 || !there) {
+            audio.update();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!audio.is_playing(voice), "ended meanwhile, unheard");
+        assert_eq!(audio.rebuilt() == 1, there);
+        assert_eq!(matches!(audio.output, Output::Device(Some(_))), there);
+        assert!(audio.watcher.is_some(), "still watched");
     }
 
     #[test]
