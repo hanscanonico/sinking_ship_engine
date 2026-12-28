@@ -8,12 +8,16 @@ use crate::online_link::{self, Ask, OnlineLink};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CodeEdit {
-    /// The slot pressed takes the letters typed from now.
+    /// The focus came to it: it takes the letters typed from now.
     Slot(usize),
+    /// Pressed: up and down turn its letter, until it is pressed again.
+    TakeUp(usize),
+    PutDown,
     Type(char),
     Erase,
-    /// The wheel, a pad's up and down.
     Turn(i32),
+    /// The slot taken up put down for the next (1) or the one before (-1).
+    Beside(i32),
     Paste(String),
 }
 
@@ -47,6 +51,8 @@ pub struct OnlineMenu {
     pub slots: CodeSlots,
     /// The slot taking the letters typed; the count for none (Join's).
     pub slot: usize,
+    /// Whether that slot is taken up.
+    pub taken_up: bool,
     /// What went wrong, or that it connects; "" for none.
     pub status: String,
     /// Editing the name or the code clears it.
@@ -81,6 +87,7 @@ impl OnlineMenu {
 
     pub fn connecting(&mut self, lang: &Language) {
         self.busy = true;
+        self.taken_up = false;
         self.rejoin.clear();
         self.say(&lang.t("Connecting to the server…"), false);
     }
@@ -154,10 +161,16 @@ impl OnlineMenu {
         Some(OnlineAction::Connect(link))
     }
 
-    fn edit(&mut self, edit: CodeEdit) {
+    pub fn edit(&mut self, edit: CodeEdit) {
         let count = self.slots.count();
+        let was_up = std::mem::take(&mut self.taken_up);
         match edit {
             CodeEdit::Slot(at) => self.slot = at.min(count),
+            CodeEdit::TakeUp(at) => {
+                self.taken_up = !(was_up && self.slot == at);
+                self.slot = at.min(count - 1);
+            }
+            CodeEdit::PutDown => {}
             CodeEdit::Type(typed) => {
                 let at = self.slot.min(count - 1);
                 if let Ok(next) = usize::try_from(self.slots.type_letter(at, typed)) {
@@ -165,7 +178,15 @@ impl OnlineMenu {
                 }
             }
             CodeEdit::Erase => self.slot = self.slots.erase(self.slot.min(count - 1)),
-            CodeEdit::Turn(step) => self.slots.turn(self.slot.min(count - 1), step),
+            CodeEdit::Turn(step) => {
+                self.taken_up = was_up;
+                self.slots.turn(self.slot.min(count - 1), step);
+            }
+            CodeEdit::Beside(step) => {
+                self.taken_up = was_up;
+                let beside = self.slot.saturating_add_signed(step as isize);
+                self.slot = beside.min(count - 1);
+            }
             CodeEdit::Paste(text) => {
                 self.slots.set(&code_slots::letters(&text));
                 self.slot = self.slots.code().len().min(count);

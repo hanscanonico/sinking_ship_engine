@@ -10,14 +10,14 @@ use shell::match_results::{OutModel, ResultsModel, WinModel, PRESS_GUARD};
 use shell::online_link::{self, Ask};
 use shell::settings_menu::Setting;
 
-pub(super) fn temp_folder(name: &str) -> PathBuf {
+pub(crate) fn temp_folder(name: &str) -> PathBuf {
     let folder =
         std::env::temp_dir().join(format!("last_one_dry-flow-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     folder
 }
 
-pub(super) fn flow(folder: &Path) -> Flow {
+pub(crate) fn flow(folder: &Path) -> Flow {
     Flow::new(Setup {
         data_root: PathBuf::from(bots::data_root()),
         settings_folder: folder.to_path_buf(),
@@ -49,7 +49,7 @@ fn started(effects: &[Effect]) -> (Arc<MatchConfig>, i32) {
         .expect("a match started")
 }
 
-pub(super) fn over() -> Ending {
+pub(crate) fn over() -> Ending {
     Ending {
         over: true,
         out_due: false,
@@ -1459,7 +1459,7 @@ fn a_match_left_early_is_kept_and_replays_to_where_it_stood() {
 }
 
 /// A second of the tug watched, saved with the replays.
-pub(super) fn keep_a_replay(flow: &Flow, seed: &str) -> Arc<ReplayFile> {
+pub(crate) fn keep_a_replay(flow: &Flow, seed: &str) -> Arc<ReplayFile> {
     let mut choices = MatchChoices::new().with_seed(seed);
     choices.ship = "tug".into();
     choices.watch = true;
@@ -1500,7 +1500,7 @@ fn the_replays_kept_are_the_newest_so_many() {
 }
 
 /// In a room this player hosts.
-pub(super) fn in_room(phase: Phase) -> SessionShown {
+pub(crate) fn in_room(phase: Phase) -> SessionShown {
     use net::room_roster::Player;
     SessionShown {
         phase,

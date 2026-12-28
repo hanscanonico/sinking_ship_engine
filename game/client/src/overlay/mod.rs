@@ -1,9 +1,13 @@
 //! The flow's screens, HUD and feed over the frame; it draws models and gives back [`Press`]es.
 
+#[cfg(test)]
+mod code_typed;
 mod heard;
 mod screens;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod walked_by_keys;
 
 use crate::seen::Shown;
 pub use heard::Heard;
@@ -352,11 +356,16 @@ fn draw_match(
     lesson.is_some_and(|(_, done)| done)
 }
 
-/// As UiSounds: no click for a slider dragged, a seed typed, nor a key's row hearing its key.
+/// As UiSounds: no click for a slider dragged, a word typed, nor a key's row hearing its key.
 fn clicks(press: &Press) -> bool {
+    use shell::online_menu::{CodeEdit, OnlineInput};
+    if let Press::Online(OnlineInput::Code(edit)) = press {
+        return matches!(edit, CodeEdit::TakeUp(_));
+    }
     !matches!(
         press,
         Press::Menu(shell::main_menu::MenuInput::Seed(_))
+            | Press::Online(OnlineInput::Server(_) | OnlineInput::Name(_))
             | Press::Settings(
                 shell::settings_menu::SettingsInput::Slider(..)
                     | shell::settings_menu::SettingsInput::Heard { .. }

@@ -24,7 +24,7 @@ mod settings;
 mod settings_walked;
 mod system;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 mod walked;
 mod watching;
