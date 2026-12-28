@@ -83,7 +83,8 @@ know leaves the game without its film (`WARN no intro: …`), so run
   way its fingers go and its palm looks, told as `on` is (for a point in the shot's own axes, whichever way
   that one faces), `shape` a clip whose fingers it has. A palm comes no further than 62 cm from its
   shoulder. A pointing arm is foreshortened to nothing toward what stands behind it: put what it points at
-  to a side of the head, and swing the arm across the picture to end on it. `ways` with no `on` turns a hand
+  to a side of the head, and swing the arm across the picture to end on it. His other hand comes in to something near
+  him, or two arms out are a scarecrow, and his body turns with his head, or it snaps round alone. `ways` with no `on` turns a hand
   where its clip has it, told in its own breast's space, and with neither it lets go (ADR 0479). A clip of
   `film_acts.py` is played `once`; `shivers` is 0 to 1; `holds` hands a thing over by `during`, and with
   `drops`, the floor's height, lets it fall there when that ends; with `over` it glides in so many seconds from the hand
