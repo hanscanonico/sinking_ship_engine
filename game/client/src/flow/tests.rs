@@ -1768,6 +1768,31 @@ fn a_hosts_choices_are_asked_of_the_room_and_a_guest_only_reads_them() {
 }
 
 #[test]
+fn the_rooms_next_match_is_gone_on_to_from_the_last_ones_results() {
+    let folder = temp_folder("online-next");
+    let mut flow = flow(&folder);
+    flow.set_name("Ada");
+    flow.go_online(Ask::Quick);
+    flow.session(&in_room(Phase::Room));
+    flow.session(&in_room(Phase::Begun(0)));
+    flow.made(Ok(()));
+    assert!(
+        flow.session(&in_room(Phase::Begun(0))).is_empty(),
+        "not while one is played"
+    );
+    flow.update(1.0, Some(&over()));
+    assert_eq!(flow.state(), State::Results);
+    let next = flow.session(&in_room(Phase::Begun(0)));
+    assert!(has(&next, |e| matches!(e, Effect::StopMatch)));
+    assert!(has(&next, |e| matches!(e, Effect::PlayOnline)));
+    assert_eq!(flow.state(), State::Joining);
+    flow.made(Ok(()));
+    assert_eq!(flow.state(), State::Playing);
+    assert!(flow.is_online());
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
 fn leaving_a_match_or_losing_the_server_ends_on_the_online_screen() {
     let folder = temp_folder("online-end");
     let mut flow = flow(&folder);

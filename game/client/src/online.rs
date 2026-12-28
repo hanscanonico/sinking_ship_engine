@@ -241,7 +241,8 @@ impl OnlineSession {
                 let soon = self
                     .began_ms
                     .is_some_and(|at| self.now_ms - at < MIN_BUILD_GAP_MS);
-                if self.client.roster.is_none() || soon || self.playing {
+                // Kept at the last match's results too: the flow goes on to it from there.
+                if self.client.roster.is_none() || soon {
                     return;
                 }
                 self.began_ms = Some(self.now_ms);
@@ -386,13 +387,19 @@ mod tests {
     use crate::match_order::{Control, Kind, Online, Order};
     use crate::match_start::{Hookup, MatchStart};
     use crate::wish::{LocalInputSource, Wish};
-    use net::{LoopbackTransport, NetClock, NetConditions, RoomServer, SeededDraws, ServerRules};
+    use net::{
+        LoopbackTransport, NetClock, NetConditions, RoomCodec, RoomServer, SeededDraws, ServerRules,
+    };
     use shell::room_text;
     use sim::data::{DataFiles, ShipLoaders, SinkingLoaders};
+    use sim::input_frame::InputFrame;
     use sim::prop_kinds::PropKinds;
     use sim::seed_streams::SeedStreams;
     use sim::sim_rng::SimRng;
+    use sim::sink_keyframe::SinkKeyframe;
+    use sim::sink_scenario::SinkScenario;
     use sim::ticks::Ticks;
+    use sim::vec2i::Vec2i;
 
     const SERVER_PEER: i32 = 1;
     const SEED: i64 = 1701;
@@ -439,6 +446,10 @@ mod tests {
 
     impl Fixture {
         fn new() -> Fixture {
+            Fixture::of(flat_rules())
+        }
+
+        fn of(rules: MatchRules) -> Fixture {
             let root = root();
             let clock = NetClock::new();
             let end = LoopbackTransport::new(
@@ -448,7 +459,7 @@ mod tests {
                 SeedStreams::derive_seat(SEED, 0),
             );
             let server_end = Arc::new(Mutex::new(end));
-            let rules = Arc::new(flat_rules());
+            let rules = Arc::new(rules);
             let net = NetRules::load_default(&root).expect("the net rules");
             let server_rules = ServerRules::load_default(&root).expect("the server's rules");
             let wire: Arc<Mutex<dyn Transport + Send>> = server_end.clone();
@@ -676,6 +687,48 @@ mod tests {
         assert_eq!(begun.time, "night");
         assert_eq!(begun.config.seats, 3);
         assert!(begun.config.bonus_rules.is_none(), "no bonuses");
+    }
+
+    /// The room's next match, one player back in the room and the other still at the results.
+    #[test]
+    fn the_next_match_is_handed_to_one_still_at_the_last_ones_results() {
+        let keyframe = |at, sink| SinkKeyframe {
+            at,
+            sink,
+            ..SinkKeyframe::default()
+        };
+        let mut rules = flat_rules();
+        rules.sinking = Some(Arc::new(SinkScenario {
+            keyframes: vec![keyframe(0.0, 0.0), keyframe(1.0, 10.0)],
+            ..SinkScenario::default()
+        }));
+        let mut fixture = Fixture::of(rules);
+        let hash = RoomServer::data_hash(&fixture.rules, &fixture.net).expect("readable data");
+        let idle = InputFrame::new(0, 0, Vec2i::new(0, 0), 0, 0);
+        let idle = RoomCodec::new(&hash).wire.encode_inputs(&[idle]);
+        let (mut ada, mut bea) = room_of_two(&mut fixture);
+        ada.ask(SessionAsk::Start);
+        fixture.beat(2, &mut [&mut ada, &mut bea], &mut []);
+        assert!(ada.take_begun().is_some() && bea.take_begun().is_some());
+        for end in &fixture.ends {
+            net::shared_source::held(end).send(SERVER_PEER, &idle);
+        }
+        let on = |session: &OnlineSession| session.shown().roster.is_some_and(|r| r.playing);
+        let mut beats = 0;
+        while on(&ada) {
+            fixture.beat(1, &mut [&mut ada, &mut bea], &mut []);
+            beats += 1;
+            assert!(beats < 120 * Ticks::RATE, "the match ends");
+        }
+
+        ada.ask(SessionAsk::BackToRoom);
+        fixture.beat(10 * Ticks::RATE, &mut [&mut ada, &mut bea], &mut []);
+        assert_eq!(bea.shown().phase, Phase::Playing, "at the results");
+        ada.ask(SessionAsk::Start);
+        fixture.beat(2, &mut [&mut ada, &mut bea], &mut []);
+        assert_eq!(ada.shown().phase, Phase::Begun(0));
+        assert_eq!(bea.shown().phase, Phase::Begun(1));
+        assert!(bea.take_begun().is_some());
     }
 
     #[test]
