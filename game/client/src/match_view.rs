@@ -459,7 +459,7 @@ impl MatchView {
         };
         let pressed = |action| heard(action, &|_| false);
         // A key that flies the free eye switches no seat until the eye follows one.
-        let switched = |action| heard(action, &|code| flies && FLYING.contains(&code));
+        let switched = |action| heard(action, &|code| flies && keys.rises(code));
         let step = i32::from(switched(Action::SpectateNext))
             - i32::from(switched(Action::SpectatePrevious));
         let free = pressed(Action::SpectateFree);
@@ -552,12 +552,17 @@ pub fn over_sea(eye: Vec3, sea: f32, dry: &[DryBox], dt: f32) -> Vec3 {
     eye.with_y((eye.y + LIFT * dt.max(0.0)).min(least))
 }
 
-/// The mouse's buttons and the pad are the menus' while the pointer is free.
-fn hands(input: &Input, keys: &KeyBindings, sticks: applied::Sticks) -> rebinding::Asked {
-    let asked = keys.wish(&|k| match k {
+/// The mouse's buttons are the menus' while the pointer is free.
+fn down(input: &Input, key: KeyInput) -> bool {
+    match key {
         KeyInput::Key(code) => input.touched(code),
         KeyInput::Mouse(button) => input.grabbed && input.mouse_touched(button),
-    });
+    }
+}
+
+/// The pad too is the menus' while the pointer is free.
+fn hands(input: &Input, keys: &KeyBindings, sticks: applied::Sticks) -> rebinding::Asked {
+    let asked = keys.wish(&|k| down(input, k));
     if input.grabbed {
         keys.pad.join(asked, &input.pad, sticks.walk(&input.pad))
     } else {
@@ -565,29 +570,20 @@ fn hands(input: &Input, keys: &KeyBindings, sticks: applied::Sticks) -> rebindin
     }
 }
 
-const FLYING: [KeyCode; 6] = [
-    KeyCode::KeyW,
-    KeyCode::KeyA,
-    KeyCode::KeyS,
-    KeyCode::KeyD,
-    KeyCode::KeyE,
-    KeyCode::KeyQ,
-];
-
 /// Whether a key only switches the seat followed (E and Q, unless rebound), and does not fly.
-pub fn switches(keys: &KeyBindings, code: KeyCode) -> bool {
+fn switches(keys: &KeyBindings, code: KeyCode) -> bool {
     [Action::SpectateNext, Action::SpectatePrevious]
         .into_iter()
         .any(|action| keys.keys_of(action).contains(&KeyInput::Key(code)))
 }
 
-/// WASD, E up, Q down, Shift faster, unless `taken`; a pad's left stick, RT up, LT down, LB faster.
+/// The keys walked by, E up, Q down, Shift faster; a pad's left stick, RT up, LT down, LB faster.
 pub fn fly(
     camera: &mut Camera,
     look: applied::Look,
     input: &Input,
     dt: f64,
-    taken: impl Fn(KeyCode) -> bool,
+    (keys, follows): (&KeyBindings, bool),
 ) -> bool {
     (camera.yaw, camera.pitch) = look.flown(camera.yaw, camera.pitch, look.counts(input, dt));
     let held = |b| input.grabbed && input.pad.held(b);
@@ -598,17 +594,11 @@ pub fn fly(
     } * dt as f32;
     let f = camera.forward();
     let right = f.cross(Vec3::Y).normalize();
-    let mut mv = Vec3::ZERO;
-    for (key, way) in [
-        (KeyCode::KeyW, f),
-        (KeyCode::KeyS, -f),
-        (KeyCode::KeyD, right),
-        (KeyCode::KeyA, -right),
-        (KeyCode::KeyE, Vec3::Y),
-        (KeyCode::KeyQ, -Vec3::Y),
-    ] {
-        if input.key(key) && !taken(key) {
-            mv += way;
+    let (x, y) = keys.wish(&|k| down(input, k)).stick;
+    let mut mv = right * x as f32 - f * y as f32;
+    for (key, way) in bindings::RISING {
+        if input.touched(key) && keys.rises(key) && !(follows && switches(keys, key)) {
+            mv += Vec3::Y * way;
         }
     }
     if input.grabbed {
@@ -706,9 +696,9 @@ mod tests {
         // The key that switches does not fly it too, or it would let go.
         let look = applied::Look::default();
         let mut flown = camera;
-        let taken = |code| switches(&keys, code);
-        assert!(!fly(&mut flown, look, &key(KeyCode::KeyE), 0.1, taken));
-        assert!(fly(&mut flown, look, &key(KeyCode::KeyW), 0.1, taken));
+        let follows = (&keys, true);
+        assert!(!fly(&mut flown, look, &key(KeyCode::KeyE), 0.1, follows));
+        assert!(fly(&mut flown, look, &key(KeyCode::KeyW), 0.1, follows));
 
         view.trail.let_go();
         view.spectate(&key(KeyCode::KeyE), &keys, &camera);
@@ -721,6 +711,37 @@ mod tests {
         assert!(!view.free, "a pad's, which flies nothing: a seat's eyes");
         view.spectate(&key(KeyCode::KeyV), &keys, &camera);
         assert!(!view.follows(), "only the free eye follows");
+    }
+
+    #[test]
+    fn the_free_eye_flies_by_the_keys_the_player_walks_with() {
+        let mut keys = KeyBindings::new();
+        let moved = |keys: &KeyBindings, code| {
+            let mut eye = Camera::default();
+            let from = eye.position;
+            let ahead = eye.forward();
+            fly(
+                &mut eye,
+                applied::Look::default(),
+                &key(code),
+                0.1,
+                (keys, false),
+            );
+            let by = eye.position - from;
+            (by.dot(ahead) > 0.5, by.y.abs() > 0.5)
+        };
+        assert_eq!(moved(&keys, KeyCode::KeyW), (true, false));
+        assert_eq!(moved(&keys, KeyCode::ArrowUp), (true, false));
+        assert_eq!(moved(&keys, KeyCode::KeyE), (false, true));
+
+        assert!(keys.bind(Action::MoveUp, KeyInput::Key(KeyCode::KeyI)));
+        assert_eq!(moved(&keys, KeyCode::KeyI), (true, false));
+        assert_eq!(moved(&keys, KeyCode::KeyW), (false, false));
+
+        // Walked with, E goes ahead and no longer up.
+        assert!(keys.bind(Action::MoveUp, KeyInput::Key(KeyCode::KeyE)));
+        assert_eq!(moved(&keys, KeyCode::KeyE), (true, false));
+        assert!(!keys.rises(KeyCode::KeyE) && keys.rises(KeyCode::KeyQ));
     }
 
     #[test]

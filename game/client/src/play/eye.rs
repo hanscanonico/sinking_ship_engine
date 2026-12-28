@@ -293,8 +293,7 @@ impl Play {
         let mut by_hand = placed;
         if self.view.free {
             let follows = self.view.follows() && !framing;
-            let taken = |code| follows && match_view::switches(keys, code);
-            let flown = match_view::fly(&mut self.camera, look, &flight, dt, taken);
+            let flown = match_view::fly(&mut self.camera, look, &flight, dt, (keys, follows));
             self.view.flown |= flown;
             by_hand |= flown;
         }
