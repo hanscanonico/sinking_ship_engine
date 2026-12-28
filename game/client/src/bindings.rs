@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
-use shell::keys::{Action, KeyWords, ACTIONS};
+use shell::keys::{Action, KeyWords, ACTIONS, NOTHING};
 use shell::language::Language;
 use shoal_app::{KeyCode, MouseButton};
 use sim::input_frame::InputFrame;
@@ -39,6 +39,21 @@ impl KeyInput {
             KeyInput::Mouse(MouseButton::Other(_)) => false,
             KeyInput::Mouse(_) => true,
         }
+    }
+}
+
+/// What the keyboard in use prints on its keys; none held, a US one's.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Marks(BTreeMap<KeyCode, char>);
+
+impl Marks {
+    /// Latin alone, which the font draws; a digit's key keeps its digit (AZERTY types & on it).
+    pub fn of_keyboard() -> Marks {
+        let latin = |mark: &char| ('!'..='\u{24f}').contains(mark);
+        let types =
+            |code: &&KeyCode| format!("{code:?}").starts_with("Key") || sign(**code).is_some();
+        let marked = |code: &KeyCode| Some((*code, shoal_app::key_mark(*code).filter(latin)?));
+        Marks(BINDABLE.iter().filter(types).filter_map(marked).collect())
     }
 }
 
@@ -310,29 +325,30 @@ impl KeyBindings {
         }
     }
 
-    /// The game's own words (`KeyWords::keyboard`) for every action left as it was.
-    pub fn words(&self, lang: &Language) -> KeyWords {
+    /// `KeyWords::keyboard` for the game's own keys on a US keyboard.
+    pub fn words(&self, lang: &Language, marks: &Marks) -> KeyWords {
+        let said = |input: &KeyInput| word_of(*input, lang, marks);
         let mut words = KeyWords::keyboard(lang);
         for action in ACTIONS {
-            if !self.keys_of(action).iter().eq(defaults_of(action).iter()) {
-                let keys = self.keys_of(action);
-                let word = keys
-                    .first()
-                    .map_or(shell::keys::NOTHING.to_string(), |k| word_of(*k, lang));
-                // The two ways in, the key's first: "F / left click".
-                let key = keys.iter().find(|k| !k.is_mouse());
-                let mouse = keys.iter().find(|k| k.is_mouse());
-                let both = match (key, mouse) {
-                    (Some(key), Some(mouse)) => format!(
-                        "{} / {}",
-                        word_of(*key, lang),
-                        lang.small_noun(&word_of(*mouse, lang))
-                    ),
-                    _ => word.clone(),
-                };
-                words.set(action, &word, &both);
-            }
+            let keys = self.keys_of(action);
+            let word = keys.first().map_or(NOTHING.to_string(), said);
+            // The two ways in, the key's first: "F / left click".
+            let key = keys.iter().find(|k| !k.is_mouse());
+            let mouse = keys.iter().find(|k| k.is_mouse());
+            let both = match (key, mouse) {
+                (Some(key), Some(mouse)) => {
+                    format!("{} / {}", said(key), lang.small_noun(&said(mouse)))
+                }
+                _ => word.clone(),
+            };
+            words.set(action, &word, &both);
         }
+        let [q, e] = [KeyCode::KeyQ, KeyCode::KeyE].map(KeyInput::Key);
+        words.switch_flies = self.shown(Action::SpectatePrevious) == Some(q)
+            || self.shown(Action::SpectateNext) == Some(e);
+        let [w, a, s, d] =
+            [KeyCode::KeyW, KeyCode::KeyA, KeyCode::KeyS, KeyCode::KeyD].map(KeyInput::Key);
+        words.flying = [w, a, s, d, q, e].map(|key| said(&key));
         words
     }
 
@@ -450,8 +466,26 @@ fn named(code: KeyCode) -> Option<&'static str> {
     })
 }
 
+/// A US keyboard's.
+fn sign(code: KeyCode) -> Option<&'static str> {
+    Some(match code {
+        KeyCode::Comma => ",",
+        KeyCode::Period => ".",
+        KeyCode::Slash => "/",
+        KeyCode::Backslash => "\\",
+        KeyCode::Semicolon => ";",
+        KeyCode::Quote => "'",
+        KeyCode::Backquote => "`",
+        KeyCode::BracketLeft => "[",
+        KeyCode::BracketRight => "]",
+        KeyCode::Minus => "-",
+        KeyCode::Equal => "=",
+        _ => return None,
+    })
+}
+
 /// The key's name ("Space", "Shift", "Up"), else what it is marked.
-pub fn word_of(input: KeyInput, lang: &Language) -> String {
+pub fn word_of(input: KeyInput, lang: &Language, marks: &Marks) -> String {
     let code = match input {
         KeyInput::Mouse(button) => {
             return match button {
@@ -468,22 +502,11 @@ pub fn word_of(input: KeyInput, lang: &Language) -> String {
     if let Some(name) = named(code) {
         return lang.key(name);
     }
-    let marked = match code {
-        KeyCode::Comma => ",",
-        KeyCode::Period => ".",
-        KeyCode::Slash => "/",
-        KeyCode::Backslash => "\\",
-        KeyCode::Semicolon => ";",
-        KeyCode::Quote => "'",
-        KeyCode::Backquote => "`",
-        KeyCode::BracketLeft => "[",
-        KeyCode::BracketRight => "]",
-        KeyCode::Minus => "-",
-        KeyCode::Equal => "=",
-        _ => "",
-    };
-    if !marked.is_empty() {
-        return marked.to_string();
+    if let Some(mark) = marks.0.get(&code) {
+        return mark.to_string();
+    }
+    if let Some(sign) = sign(code) {
+        return sign.to_string();
     }
     let name = format!("{code:?}");
     if let Some(letter) = name.strip_prefix("Key") {
@@ -505,6 +528,8 @@ mod tests {
     fn english() -> Language {
         Language::english()
     }
+
+    const US: Marks = Marks(BTreeMap::new());
 
     fn parse(text: &str) -> KeyBindings {
         match serde_json::from_str(text) {
@@ -558,7 +583,7 @@ mod tests {
         );
         assert!(keys.keys_of(Action::Restart).is_empty());
         assert!(keys.uses(Key(KeyCode::KeyF)) && !keys.uses(Key(KeyCode::KeyR)));
-        assert_eq!(keys.words(&english()), KeyWords::keyboard(&english()));
+        assert_eq!(keys.words(&english(), &US), KeyWords::keyboard(&english()));
     }
 
     #[test]
@@ -711,17 +736,44 @@ mod tests {
         keys.bind(Action::Jump, Key(KeyCode::KeyJ));
         keys.bind(Action::Brace, Key(KeyCode::ControlLeft));
         keys.bind(Action::Shove, Mouse(MouseButton::Middle));
-        let words = keys.words(&english());
+        let words = keys.words(&english(), &US);
         assert_eq!(words.word(Action::Jump), "J");
         assert_eq!(words.word(Action::Brace), "Ctrl");
         assert_eq!(words.both(Action::Brace), "Ctrl / right click");
         assert_eq!(words.word(Action::Shove), "Middle click");
         assert_eq!(words.both(Action::Shove), "F / middle click");
         assert_eq!(words.word(Action::Grab), "G", "left as it was");
-        assert_eq!(word_of(Key(KeyCode::Digit4), &english()), "4");
-        assert_eq!(word_of(Key(KeyCode::Numpad7), &english()), "Kp 7");
-        assert_eq!(word_of(Key(KeyCode::ArrowLeft), &english()), "Left");
-        assert_eq!(word_of(Key(KeyCode::Semicolon), &english()), ";");
+        assert_eq!(word_of(Key(KeyCode::Digit4), &english(), &US), "4");
+        assert_eq!(word_of(Key(KeyCode::Numpad7), &english(), &US), "Kp 7");
+        assert_eq!(word_of(Key(KeyCode::ArrowLeft), &english(), &US), "Left");
+        assert_eq!(word_of(Key(KeyCode::Semicolon), &english(), &US), ";");
+    }
+
+    #[test]
+    fn the_hints_say_what_the_keyboard_prints_where_the_keys_lie() {
+        let azerty = [
+            (KeyCode::KeyW, 'Z'),
+            (KeyCode::KeyA, 'Q'),
+            (KeyCode::KeyQ, 'A'),
+            (KeyCode::KeyM, ','),
+            (KeyCode::Semicolon, 'M'),
+        ];
+        let azerty = Marks(BTreeMap::from(azerty));
+        let mut keys = KeyBindings::new();
+        let words = keys.words(&english(), &azerty);
+        let walk = [Action::MoveUp, Action::MoveLeft, Action::MoveDown];
+        assert_eq!(walk.map(|way| words.word(way)), ["Z", "Q", "S"]);
+        assert_eq!(words.word(Action::SpectatePrevious), "A");
+        assert_eq!(words.flying, ["Z", "Q", "S", "D", "A", "E"]);
+        assert!(words.switch_flies, "the same keys, whatever they print");
+        keys.bind(Action::Grab, Key(KeyCode::Semicolon));
+        let words = keys.words(&english(), &azerty);
+        assert_eq!(words.word(Action::Grab), "M");
+        keys.bind(Action::SpectatePrevious, Key(KeyCode::Digit1));
+        keys.bind(Action::SpectateNext, Key(KeyCode::Digit2));
+        let words = keys.words(&english(), &azerty);
+        assert_eq!(words.word(Action::SpectateNext), "2");
+        assert!(!words.switch_flies);
     }
 
     #[test]
@@ -736,13 +788,16 @@ mod tests {
             }
             let lang = Language::load(code, &root);
             for button in MICE.map(Mouse) {
-                let (said, english) = (word_of(button, &lang), word_of(button, &english()));
+                let (said, english) = (
+                    word_of(button, &lang, &US),
+                    word_of(button, &english(), &US),
+                );
                 assert_ne!(said, english, "{code}: a mouse button");
             }
         }
         let german = Language::load("de", &root);
-        assert_eq!(word_of(Key(KeyCode::ControlLeft), &german), "Strg");
-        assert_eq!(word_of(Key(KeyCode::Numpad7), &german), "Num 7");
+        assert_eq!(word_of(Key(KeyCode::ControlLeft), &german, &US), "Strg");
+        assert_eq!(word_of(Key(KeyCode::Numpad7), &german, &US), "Num 7");
     }
 
     #[test]

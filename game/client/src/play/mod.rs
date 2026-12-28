@@ -7,6 +7,7 @@ mod filming;
 mod frame;
 mod reporting;
 
+use crate::bindings::Marks;
 use crate::clock::Clock;
 use crate::dev::Dev;
 use crate::dressing::{outside_camera, Her};
@@ -332,6 +333,7 @@ impl Game for Play {
         // A scripted run draws the look as tuned, on any GPU and beside any other run.
         if let Some(flow) = self.flow.as_mut().filter(|_| window) {
             flow.suit_gpu(ctx.renderer);
+            flow.on_keyboard(Marks::of_keyboard());
         }
         self.perform(ctx, vec![flow::Effect::ApplySettings { window }]);
         self.perform(ctx, start);
@@ -345,6 +347,14 @@ impl Game for Play {
 
     fn focus(&mut self, ctx: &mut Ctx, focused: bool) {
         self.focus_changed(ctx, focused);
+        // Another keyboard may have been picked meanwhile; a script's hints are a US one's.
+        if let Some(flow) = self
+            .flow
+            .as_mut()
+            .filter(|_| focused && !self.start.scripted)
+        {
+            flow.on_keyboard(Marks::of_keyboard());
+        }
         if let (Some(audio), Some(flow)) = (&mut self.audio, &self.flow) {
             audio.window_in_front(focused, flow.settings());
         }
