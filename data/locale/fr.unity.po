@@ -1897,3 +1897,22 @@ msgstr "Naufrage du jour · meilleur %s · %s jour de suite"
 # The interface's size (ADR 0193)
 msgid "Interface size"
 msgstr "Taille de l'interface"
+
+# The steamer's galleries, and floors of the Titanic's stairs and lifts
+msgid "forward engine room gallery"
+msgstr "galerie avant de la salle des machines"
+
+msgid "port engine room gallery"
+msgstr "galerie bâbord de la salle des machines"
+
+msgid "starboard engine room gallery"
+msgstr "galerie tribord de la salle des machines"
+
+msgid "half landing"
+msgstr "palier intermédiaire"
+
+msgid "lift pit"
+msgstr "fosse de l'ascenseur"
+
+msgid "stair tread"
+msgstr "marche d'escalier"
