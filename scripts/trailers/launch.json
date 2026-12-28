@@ -1,0 +1,22 @@
+{
+  "out": "trailers-out/last_one_dry_launch.mp4",
+  "fps": 30,
+  "size": [1920, 1080],
+  "music": {"file": "assets/audio/music/drive.ogg", "from": 0, "gain_db": -9, "fade_in": 0, "fade_out": 2.5},
+  "clips": [
+    {"shot": "trailers-out/launch/steamer/fight", "from": 0.2, "to": 3.9, "sound_db": 3,
+     "text": "A brawl on a sinking ship.", "text_from": 0, "text_to": 2.6, "text_fade": 0.2},
+    {"shot": "trailers-out/launch/steamer/shove", "from": 0.4, "to": 2.3, "sound_db": 3},
+    {"shot": "trailers-out/launch/titanic/sinking", "from": 0.3, "to": 4.3, "sound_db": 6,
+     "text": "She really goes down."},
+    {"shot": "trailers-out/launch/freighter/deck", "from": 0.1, "to": 2.6, "sound_db": 0},
+    {"shot": "trailers-out/launch/freighter/overboard", "from": 0.2, "to": 3.2, "sound_db": 1},
+    {"shot": "trailers-out/launch/freighter/lights", "from": 0.7, "to": 2.9, "sound_db": 0,
+     "text": "Then the lights go."},
+    {"shot": "trailers-out/launch/freighter/roll", "from": 0, "to": 1.7, "sound_db": 0},
+    {"shot": "trailers-out/launch/freighter/roll", "from": 4.7, "to": 10.0, "sound_db": -2,
+     "text": "Last one dry wins.", "text_from": 1.2, "text_to": 4.6},
+    {"card": "title", "seconds": 3.6, "dissolve": 0.5, "fade_out": 0.5, "lines_size": 27,
+     "lines": ["Free for Windows. Alone against bots, or online.", "hanscanonico.itch.io/last-one-dry"]}
+  ]
+}

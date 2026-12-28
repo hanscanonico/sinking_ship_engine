@@ -14,10 +14,12 @@ Edit list (JSON):
        {"card": "words", "seconds": 3, "lines": ["Every ship goes down."]},
        {"shot": "trailers-out/x/s01", "from": 0, "to": 6, "speed": 1,
         "dissolve": 0.5, "fade_in": 0, "fade_out": 0,
-        "text": "Shove.", "text_from": 1, "text_to": 4, "text_at": "low"},
-       {"card": "title", "seconds": 5, "lines": ["Coming soon"]}]}
-A clip's `dissolve` is how long it overlaps the one before (seconds); `--sheet` saves a
-contact sheet of the cut instead of encoding it; `--from S --seconds N` encodes only a part.
+        "text": "Shove.", "text_from": 1, "text_to": 4, "text_at": "low", "sound_db": 0},
+       {"card": "title", "seconds": 5, "lines": ["Coming soon"], "lines_size": 15}]}
+A clip's `dissolve` is how long it overlaps the one before (seconds); its `sound_db` plays the
+shot's own sound (`sound.wav` beside its frames) at that gain, and at `speed` 1 only; `--sheet`
+saves a contact sheet of the cut instead of encoding it; `--from S --seconds N` encodes only a
+part.
 """
 
 from __future__ import annotations
@@ -82,13 +84,13 @@ class Clip:
         return len(self.frames)
 
 
-def words_layer(size, lines, style):
+def words_layer(size, lines, style, lines_size=15):
     """Words on a clear layer the frame's size: `low` (lower third), `mid`, or a card's."""
     w, h = size
     layer = Image.new("RGBA", size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
     if style == "title":
-        return title_layer(size, lines)
+        return title_layer(size, lines, lines_size)
     big = style in ("mid", "card")
     face = font("playfair_display.ttf", int(h * (0.075 if big else 0.06)), bold=True)
     small = font("playfair_display_italic.ttf", int(h * 0.035))
@@ -111,7 +113,7 @@ def words_layer(size, lines, style):
     return Image.alpha_composite(shadow, layer)
 
 
-def title_layer(size, lines):
+def title_layer(size, lines, lines_size):
     """The menu's wordmark, centred: its name, the gold-boot-gold rule, the tagline; then the
     lines given, smaller."""
     w, h = size
@@ -120,7 +122,7 @@ def title_layer(size, lines):
     draw = ImageDraw.Draw(layer)
     name = font("playfair_display.ttf", int(84 * k), bold=True)
     tag = font("playfair_display_italic.ttf", int(22 * k))
-    more = font("inter.ttf", int(15 * k))
+    more = font("inter.ttf", int(lines_size * k))
     nb = draw.textbbox((0, 0), "Last One Dry", font=name)
     nw, nh = nb[2] - nb[0], nb[3] - nb[1]
     x = (w - nw) // 2
@@ -201,7 +203,9 @@ class Cut:
                 style = c.get("text_at", "low")
                 lines = [c["text"]] if isinstance(c.get("text"), str) else c.get("text", [])
             self.layers[key] = (
-                words_layer(self.size, lines, style) if lines or style == "title" else None
+                words_layer(self.size, lines, style, c.get("lines_size", 15))
+                if lines or style == "title"
+                else None
             )
         return self.layers[key]
 
@@ -267,6 +271,21 @@ class Cut:
                 f"adelay={delay}|{delay},apad[s{k}]"
             )
             mixed.append(f"[s{k}]")
+        for k, clip in enumerate(self.clips):
+            c = clip.spec
+            if "sound_db" not in c:
+                continue
+            length = len(clip) / self.fps
+            wav = self.base / c["shot"] / "sound.wav"
+            inputs += ["-ss", str(c.get("from", 0)), "-t", f"{length:.3f}", "-i", str(wav)]
+            n = sum(1 for a in inputs if a == "-i")
+            delay = int(clip.start * 1000 / self.fps)
+            chains.append(
+                f"[{n}:a]aresample=48000,volume={c['sound_db']}dB,afade=t=in:d=0.04,"
+                f"afade=t=out:st={max(0.0, length - 0.08):.3f}:d=0.08,"
+                f"adelay={delay}|{delay},apad[c{k}]"
+            )
+            mixed.append(f"[c{k}]")
         if not mixed:
             return [], []
         mix = "".join(mixed) + f"amix=inputs={len(mixed)}:normalize=0:duration=longest"

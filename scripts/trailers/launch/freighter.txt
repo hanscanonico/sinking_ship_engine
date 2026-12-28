@@ -1,0 +1,18 @@
+# The launch clip, night: the freighter's deck, a fall overboard, her lights failing, her roll.
+hud off
+pace 50
+at 181; pace 1
+at 186.8; rec overboard
+at 190; rec off; pace 5
+at 199; pace 1; rec deck
+at 201.8; rec off
+at 206; pace 5
+at 220; pace 1
+at 228; pace 5
+at 237; pace 1
+at 249.6; rec lights
+at 253.8; rec off
+at 258; pace 5
+at 275; pace 1
+at 276; rec roll
+at 289; rec off; quit
