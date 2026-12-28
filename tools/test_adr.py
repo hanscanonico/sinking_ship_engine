@@ -66,6 +66,20 @@ class Adr(unittest.TestCase):
         self.assertEqual([row[2] for row in adr.find(["drawn"])], ["revised by 0002"])
         self.assertEqual(adr.find(["sky"]), [])
 
+    def test_find_tells_what_revised_an_adr_that_does_not_say_so(self):
+        third = (
+            "# 0003 — Third\n\nStatus: accepted (2026-12-07), revises ADR 0002 (as 0001 had it)\n"
+        )
+        fourth = "# 0004 — Fourth\n\nStatus: accepted (2026-12-08)\n\nSummary: Foam lies\n\n"
+        self.write("0003-third.md", third + "\nSummary: Foam runs\n")
+        self.write(
+            "0004-fourth.md", fourth + "Changes: extends 0001, replaces 0002; amended 0003\n"
+        )
+        since = {row[0]: row[2] for row in adr.find(["0"])}
+        self.assertEqual(since["0001"], "revised by 0002", "said once, and extended is not revised")
+        self.assertEqual(since["0002"], "accepted; revised by 0003, 0004")
+        self.assertEqual(since["0003"], "accepted")
+
     def test_what_check_finds(self):
         self.write("0002-twin.md", SECOND)
         self.write("0003-untitled.md", "Nothing\n")

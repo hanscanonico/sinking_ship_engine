@@ -1173,9 +1173,8 @@ fn the_figures_are_readied_once_as_they_are_in_turn() {
     assert_eq!(figures, figure_look::FIGURES.len());
 }
 
-/// Run with `--ignored --nocapture`.
 #[test]
-#[ignore]
+#[ignore = "a benchmark: --ignored --nocapture"]
 fn crowd_posing_bench() {
     let (library, _) = load_or_bake_figures(
         &figure_paths(),
