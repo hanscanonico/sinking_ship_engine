@@ -891,6 +891,84 @@ impl WalkGraph {
         best
     }
 
+    /// Metres higher another perch must stand for a bot to leave the one it has.
+    const PERCH_KEEP: f64 = 1.0;
+
+    /// By WorldHeight less what `taken` puts on a zone, `clear` over the water; `top` when none is.
+    pub fn highest_apart(
+        &mut self,
+        found: &mut WalkSearch,
+        pose: &Arc<ShipPose>,
+        taken: &IndexMap<i32, f64>,
+        (kept, top): (i32, i32),
+        clear: f64,
+    ) -> i32 {
+        let mut best = top;
+        let mut best_height = f64::NEG_INFINITY;
+        for (zone, &reach) in found.reached().iter().enumerate() {
+            let zone = zone as i32;
+            if reach == 0 {
+                continue;
+            }
+
+            let less = taken.get(&zone).copied().unwrap_or(0.0);
+            let keep = if zone == kept { Self::PERCH_KEEP } else { 0.0 };
+            let height = self.world_height(zone, pose) - less + keep;
+            if height > best_height
+                && !self.doomed(zone, pose)
+                && self.lowest_above_water(zone, pose) >= clear
+            {
+                best = zone;
+                best_height = height;
+            }
+        }
+
+        best
+    }
+
+    /// The open deck nearest the water that stands `clear` over it; `top` when none does.
+    pub fn waterside(
+        &mut self,
+        found: &mut WalkSearch,
+        pose: &Arc<ShipPose>,
+        (kept, top): (i32, i32),
+        clear: f64,
+    ) -> i32 {
+        let mut best = top;
+        let mut best_height = f64::INFINITY;
+        for (zone, &reach) in found.reached().iter().enumerate() {
+            let zone = zone as i32;
+            if reach == 0 || self.is_room(zone) || self.doomed(zone, pose) {
+                continue;
+            }
+
+            let height = self.lowest_above_water(zone, pose);
+            let keep = if zone == kept { Self::PERCH_KEEP } else { 0.0 };
+            if height >= clear && height - keep < best_height {
+                best = zone;
+                best_height = height - keep;
+            }
+        }
+
+        best
+    }
+
+    /// A zone's places to walk to: a room's middle, or each of a deck's platforms'.
+    pub fn stops(&self, zone: i32) -> Vec<Vec3> {
+        if self.is_room(zone) {
+            return vec![self.room_middle(self.room_of(zone))];
+        }
+
+        self.zone_platforms[zone as usize]
+            .iter()
+            .map(|&platform| {
+                let deck = &self.layout.platforms[platform as usize];
+                let middle = deck.area.get_center();
+                Vec3::new(middle.x, deck.height, middle.y)
+            })
+            .collect()
+    }
+
     /// Out by the stair's end in the zone; None when neither end is.
     pub fn way_off(&self, ramp_surface: i32, zone: i32) -> Option<Portal> {
         let ramp = (ramp_surface - self.surfaces.borrow().platform_count()) as usize;

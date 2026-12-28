@@ -14,6 +14,7 @@ pub mod bot_profile;
 pub mod bot_props;
 pub mod bot_reckoning;
 pub mod bot_refuge;
+pub mod bot_roam;
 pub mod bot_stair;
 pub mod bot_swim;
 pub mod bot_targeting;

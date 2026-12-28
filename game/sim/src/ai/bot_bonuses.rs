@@ -198,6 +198,16 @@ impl BotBonuses {
         nearer >= Self::CROWD
     }
 
+    /// Another seat it sees is nearer to a bonus, and so likely to have it first.
+    fn nearer(&self, seen: &Snapshot, at: Vec3, my_pos: Vec3) -> bool {
+        let mine = at.distance_to(my_pos);
+        snap::records(seen, "seats").iter().any(|other| {
+            snap::int(other, "seat") != self.seat
+                && snap::int(other, "state") == PlayerBody::Grounded as i32
+                && snap::vec3(other, "pos").distance_to(at) < mine
+        })
+    }
+
     /// Most doublings of the time it lets a bonus be: 15 s grows to 16 minutes, past any match.
     const MOST_DOUBLINGS: u32 = 7;
 
@@ -277,7 +287,11 @@ impl BotBonuses {
             }
 
             let walk = self.profile.bonus_walk_share * far / range;
-            let score = self.profile.bonus_weight * gain * (1.0 - walk);
+            let mut score = self.profile.bonus_weight * gain * (1.0 - walk);
+            if self.profile.bonus_yield > 0.0 && self.nearer(seen, at, my_pos) {
+                score *= 1.0 - self.profile.bonus_yield;
+            }
+
             if score > best {
                 best = score;
                 self.target = id;
@@ -502,7 +516,7 @@ impl BotBonuses {
     }
 
     /// Its room's floor and every room and portal end on the route, bonus_margin_m above water.
-    fn clear(
+    pub fn clear(
         &self,
         graph: &WalkGraph,
         found: &mut WalkSearch,

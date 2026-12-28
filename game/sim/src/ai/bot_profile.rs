@@ -98,6 +98,25 @@ pub struct BotProfile {
     pub watch_near_m: f64,
     /// How far a seat's temper leans it from its tier, 0…1 (BotTemper).
     pub temper_spread: f64,
+    /// To anyone, off its perch too; from here to roam_m a temper alone sets them, no tier's file.
+    pub brawl_draw: f64,
+    /// As much again for each bonus the target is seen to hold.
+    pub prize_draw: f64,
+    /// With nobody else near the target.
+    pub lone_draw: f64,
+    /// Staggered, off its breath, or at blows with another.
+    pub weak_draw: f64,
+    /// On its ground it keeps this far from everyone.
+    pub keep_off_m: f64,
+    /// Metres of height it gives up for each other seat on a perch: 3 is about a deck.
+    pub perch_share_m: f64,
+    /// Over 0, its perch is the lowest open deck clear of the water, where swimmers climb out.
+    pub waterside: f64,
+    /// Less a bonus that another seat is nearer to, 0…1.
+    pub bonus_yield: f64,
+    /// Score for walking her rooms and decks, to places roam_m off at most (BotRoam).
+    pub roam_weight: f64,
+    pub roam_m: f64,
     /// No headway to a stair across open deck this long: it goes round through the rooms.
     pub detour_after_s: f64,
     /// Stairs no wider walked by their middle (BotStair), not by margins; 0 for none.
@@ -205,6 +224,16 @@ impl Default for BotProfile {
             grudge_s: 0.0,
             watch_near_m: 0.0,
             temper_spread: 0.0,
+            brawl_draw: 0.0,
+            prize_draw: 0.0,
+            lone_draw: 0.0,
+            weak_draw: 0.0,
+            keep_off_m: 0.0,
+            perch_share_m: 0.0,
+            waterside: 0.0,
+            bonus_yield: 0.0,
+            roam_weight: 0.0,
+            roam_m: 0.0,
             detour_after_s: 0.0,
             narrow_stair_m: 0.0,
             mistake_rate: 0.0,
@@ -277,6 +306,9 @@ impl BotProfile {
         "buoy_from",
         "bonus_walk_share",
         "climb_across",
+        "waterside",
+        "bonus_yield",
+        "roam_weight",
     ];
 
     pub const NON_NEGATIVE: &'static [&str] = &[
@@ -288,6 +320,13 @@ impl BotProfile {
         "inboard_from_m",
         "grudge_s",
         "watch_near_m",
+        "brawl_draw",
+        "prize_draw",
+        "lone_draw",
+        "weak_draw",
+        "keep_off_m",
+        "perch_share_m",
+        "roam_m",
         "edge_margin_m",
         "late_hunt_gain",
         "spar_margin_m",
@@ -490,6 +529,16 @@ impl BotProfile {
         "grudge_s" => grudge_s,
         "watch_near_m" => watch_near_m,
         "temper_spread" => temper_spread,
+        "brawl_draw" => brawl_draw,
+        "prize_draw" => prize_draw,
+        "lone_draw" => lone_draw,
+        "weak_draw" => weak_draw,
+        "keep_off_m" => keep_off_m,
+        "perch_share_m" => perch_share_m,
+        "waterside" => waterside,
+        "bonus_yield" => bonus_yield,
+        "roam_weight" => roam_weight,
+        "roam_m" => roam_m,
         "lineup_weight" => lineup_weight,
         "hunt_weight" => hunt_weight,
         "wander_weight" => wander_weight,

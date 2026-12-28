@@ -11,6 +11,7 @@ use crate::ai::bot_profile::BotProfile;
 use crate::ai::bot_props::BotProps;
 use crate::ai::bot_reckoning::BotReckoning;
 use crate::ai::bot_refuge::BotRefuge;
+use crate::ai::bot_roam::BotRoam;
 use crate::ai::bot_stair::BotStair;
 use crate::ai::bot_swim::BotSwim;
 use crate::ai::bot_targeting::{BotTargeting, Stakes};
@@ -62,11 +63,13 @@ pub enum Intent {
     SwimOut = 9,
     TakeBuoy = 10,
     TakeBonus = 11,
+    /// Ours (ADR 0596): from here on none is the reference's.
+    Roam = 12,
 }
 
 impl Intent {
     /// C#'s `...Count` beside an enum.
-    pub const COUNT: i32 = 12;
+    pub const COUNT: i32 = 13;
 
     /// As C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<Intent> {
@@ -83,6 +86,7 @@ impl Intent {
             9 => Some(Intent::SwimOut),
             10 => Some(Intent::TakeBuoy),
             11 => Some(Intent::TakeBonus),
+            12 => Some(Intent::Roam),
             _ => None,
         }
     }
@@ -111,6 +115,10 @@ pub struct BotBrain {
     buoy_score: f64,
     bonuses: BotBonuses,
     bonus_score: f64,
+    roam: BotRoam,
+    roam_score: f64,
+    /// The ground it last chose to stand on, kept till another is clearly better.
+    perch: i32,
     floors: Shared<BotFloors>,
     up: i32,
     surfaces: Shared<Surfaces>,
@@ -364,20 +372,22 @@ impl BotBrain {
         (self.goal, self.climbing, self.wading, leg)
     }
 
-    const INTENTS: i32 = 12;
-
-    const SCORED: [Intent; 5] = [
+    const SCORED: [Intent; 6] = [
         Intent::SeekHigh,
         Intent::LineUp,
         Intent::Hunt,
         Intent::TakeBuoy,
         Intent::TakeBonus,
+        Intent::Roam,
     ];
 
     const NO_KEEP: [i32; 0] = [];
 
     /// A perch's m² a bot spars on: less, and every shove there would send somebody off it.
     const SPAR_ROOM: f64 = 4.0;
+
+    /// Metres over the water of the lowest ground a temper stands on of its own accord.
+    const PERCH_CLEAR: f64 = 1.2;
 
     /// rng is the seat's own SeedStreams stream; bonus rules None without bonuses (C#: null).
     pub fn new(
@@ -416,6 +426,13 @@ impl BotBrain {
         let walk_graph = floors.borrow_mut().graph(up, None);
         let parts = FloorParts::new(bot_seat, up, &profile, &rules, &walk_graph);
         reckoning.stand_on(parts.footing.clone(), parts.surfaces.clone());
+        let roam = BotRoam::new(
+            bot_seat,
+            walk_graph.clone(),
+            Arc::clone(&profile),
+            Arc::clone(&rules),
+            &rng,
+        );
         let pacing = BotPacing::new(Arc::clone(&profile), parts.targeting.carry);
         let charge_full_ticks = Ticks::from_seconds(rules.charge_full);
         let windup_ticks = Ticks::from_seconds(rules.shove_windup);
@@ -431,6 +448,9 @@ impl BotBrain {
             buoy_score: 0.0,
             bonuses,
             bonus_score: 0.0,
+            roam,
+            roam_score: 0.0,
+            perch: WalkGraph::NONE,
             floors,
             up,
             surfaces: parts.surfaces,
@@ -790,7 +810,12 @@ impl BotBrain {
     ) {
         let fights = matches!(
             self.does,
-            Intent::Hunt | Intent::LineUp | Intent::SeekHigh | Intent::TakeBonus | Intent::Brace
+            Intent::Hunt
+                | Intent::LineUp
+                | Intent::SeekHigh
+                | Intent::TakeBonus
+                | Intent::Roam
+                | Intent::Brace
         );
         if !fights || self.lapse > 0 || steer.heedless || steer.buttons & InputFrame::BRACE != 0 {
             self.aside_left = 0;
@@ -1199,7 +1224,9 @@ impl BotBrain {
         self.throws = parts.throws;
         self.swim = parts.swim;
         self.refuges = parts.refuges;
+        self.roam.stand_on(self.walk_graph.clone());
         self.legs.clear();
+        self.perch = WalkGraph::NONE;
         self.goal = WalkGraph::NONE;
         self.refuge = WalkGraph::NONE;
         self.climbing = false;
@@ -1465,6 +1492,43 @@ impl BotBrain {
         }
     }
 
+    /// The ground its temper stands on: her highest, one of its own, or a deck by the water.
+    fn own_perch(
+        &self,
+        seen: &Snapshot,
+        found: &mut WalkSearch,
+        pose: &Arc<ShipPose>,
+        (top, under): (i32, f64),
+    ) -> i32 {
+        let less = self.profile.perch_share_m;
+        let by_water = self.profile.waterside > 0.0;
+        if top == WalkGraph::NONE || (less == 0.0 && !by_water) {
+            return top;
+        }
+
+        let kept = (self.perch, top);
+        if by_water {
+            let mut graph = self.walk_graph.borrow_mut();
+            return graph.waterside(found, pose, kept, Self::PERCH_CLEAR);
+        }
+
+        let mut taken: IndexMap<i32, f64> = IndexMap::new();
+        for entry in snap::records(seen, "seats").iter() {
+            if snap::int(entry, "seat") != self.seat && !snap::flag(entry, "out") {
+                *taken.entry(self.zone_of(Some(entry))).or_insert(0.0) += less;
+            }
+        }
+
+        // As she founders, a low deck would only be left again.
+        let clear = if under < self.profile.refuge_from {
+            Self::PERCH_CLEAR
+        } else {
+            self.rules.body_height * 2.0
+        };
+        let mut graph = self.walk_graph.borrow_mut();
+        graph.highest_apart(found, pose, &taken, kept, clear)
+    }
+
     fn read_ground(
         &mut self,
         seen: &Snapshot,
@@ -1486,6 +1550,8 @@ impl BotBrain {
         let under = self.footing.borrow().flooded_share(pose);
         let top = self.walk_graph.borrow_mut().highest_in(&mut found, pose);
         let highest = self.with_room(seen, me, &mut found, pose, top);
+        let highest = self.own_perch(seen, &mut found, pose, (highest, under));
+        self.perch = highest;
 
         // As the ship founders, the highest ground now may be where the water comes fastest.
         let mut refuge = highest;
@@ -1564,6 +1630,17 @@ impl BotBrain {
                 self.bonuses
                     .choose(seen, me, &mut ground.found, &graph, pose, going);
         }
+
+        let stalled = self.headway.stalled_for(snap::int(seen, "tick"))
+            > Ticks::from_seconds(self.profile.detour_after_s) * 3;
+        self.roam_score = self.roam.choose(
+            seen,
+            me,
+            &mut ground.found,
+            pose,
+            &self.bonuses,
+            (self.does == Intent::Roam, stalled, ground.under),
+        );
     }
 
     /// From a floor near the water, until in its goal or, not foundering, a body's height clear.
@@ -1658,6 +1735,7 @@ impl BotBrain {
             Intent::SeekHigh => self.goal = ground.highest,
             Intent::ClimbOut | Intent::Flee => self.goal = ground.refuge,
             Intent::Guard => self.goal = WalkGraph::NONE,
+            Intent::Roam => self.goal = self.roam.zone(),
             Intent::TakeBuoy | Intent::TakeBonus => {
                 // Gone since it chose to take it: no goal, and `take` hunts in its place.
                 self.goal = match self.aim(seen).first() {
@@ -1747,7 +1825,7 @@ impl BotBrain {
             return urgent;
         }
 
-        let mut scores = [0.0; Self::INTENTS as usize];
+        let mut scores = [0.0; Intent::COUNT as usize];
         if mark.is_none() {
             scores[Intent::SeekHigh as usize] = self.profile.wander_weight;
         } else if self.zone_of(Some(me)) != highest
@@ -1769,10 +1847,15 @@ impl BotBrain {
 
         scores[Intent::TakeBuoy as usize] = self.buoy_score;
         scores[Intent::TakeBonus as usize] = self.bonus_score;
+        scores[Intent::Roam as usize] = self.roam_score;
         let off_perch = self.targeting.off_perch(mark);
         if off_perch {
             scores[Intent::LineUp as usize] *= self.profile.survival_hunt_scale;
             scores[Intent::Hunt as usize] *= self.profile.survival_hunt_scale;
+        }
+
+        // One that keeps off the others stands its ground, with one of them on it or not.
+        if off_perch || self.profile.keep_off_m > 0.0 {
             scores[Intent::SeekHigh as usize] = SimMath::max(
                 scores[Intent::SeekHigh as usize],
                 self.profile.wander_weight,
@@ -1853,8 +1936,9 @@ impl BotBrain {
         let mut steer = Steer::new();
         match self.does {
             Intent::SeekHigh | Intent::ClimbOut | Intent::Flee => {
-                self.make_for_goal(&mut steer, me, mark, now_pos, pose);
+                self.make_for_goal(&mut steer, seen, me, mark, now_pos, pose);
             }
+            Intent::Roam => self.walk_her(&mut steer, me, now_pos, pose),
             Intent::LineUp => self.line_up(&mut steer, me, mark, now_pos, pose),
             Intent::Guard => self.walk_at(&mut steer, me, mark, now_pos, pose),
             Intent::Brace => self.brace(&mut steer, seen, me, mark, now_pos, pose),
@@ -1873,12 +1957,28 @@ impl BotBrain {
     fn make_for_goal(
         &mut self,
         steer: &mut Steer,
+        seen: &Snapshot,
         me: &Snapshot,
         mark: Option<&Snapshot>,
         now_pos: Vec3,
         pose: &Arc<ShipPose>,
     ) {
         if self.follow_route(steer, me, now_pos, pose) {
+            return;
+        }
+
+        if self.profile.keep_off_m > 0.0 {
+            let away = self.targeting.away_from_all(seen, now_pos);
+            if away != Vec2::ZERO {
+                steer.watch = -away;
+                steer.move_ = self.footing.borrow().clear_heading(
+                    now_pos,
+                    away.normalized(),
+                    &Self::NO_KEEP,
+                    &Self::NO_KEEP,
+                );
+            }
+
             return;
         }
 
@@ -1901,7 +2001,51 @@ impl BotBrain {
         }
     }
 
+    /// To its roam's stop, where it stands a while and looks about.
+    fn walk_her(&mut self, steer: &mut Steer, me: &Snapshot, now_pos: Vec3, pose: &Arc<ShipPose>) {
+        if let Some(looks) = self.roam.looks() {
+            steer.watch = looks;
+            return;
+        }
+
+        if !self.stair.through(&self.legs, now_pos) && self.follow_route(steer, me, now_pos, pose) {
+            return;
+        }
+
+        if let Some(stop) = self.roam.stop() {
+            self.walk_onto(steer, me, now_pos, stop);
+        }
+    }
+
     /// At a pace reaching it in two view lags, so reckoning does not carry it round for good.
+    fn walk_onto(&mut self, steer: &mut Steer, me: &Snapshot, now_pos: Vec3, stand: Vec3) {
+        let off = flat(now_pos, stand);
+        if off <= self.rules.body_radius * 0.5 {
+            return;
+        }
+
+        let on = self
+            .surfaces
+            .borrow()
+            .under(now_pos, self.rules.step_height, Surfaces::NONE);
+        let surface = if on == Surfaces::NONE {
+            snap::int(me, "surface")
+        } else {
+            on
+        };
+        let way = self.floor_way.toward(now_pos, surface, None, stand);
+        let wish = Vec2::new(way.x - now_pos.x, way.z - now_pos.z).normalized();
+        let lags = self.profile.reaction_ticks as f64
+            * Ticks::SECONDS_PER_TICK
+            * self.rules.walk_speed
+            * 2.0;
+        steer.move_ =
+            self.footing
+                .borrow()
+                .clear_heading(now_pos, wish, &Self::NO_KEEP, &Self::NO_KEEP)
+                * SimMath::min(1.0, off / lags);
+    }
+
     fn take(
         &mut self,
         steer: &mut Steer,
@@ -1923,29 +2067,7 @@ impl BotBrain {
         let stand = aim[0];
         let at = aim[1];
         steer.watch = Vec2::new(at.x - now_pos.x, at.z - now_pos.z);
-        let off = flat(now_pos, stand);
-        if off > self.rules.body_radius * 0.5 {
-            let on = self
-                .surfaces
-                .borrow()
-                .under(now_pos, self.rules.step_height, Surfaces::NONE);
-            let surface = if on == Surfaces::NONE {
-                snap::int(me, "surface")
-            } else {
-                on
-            };
-            let way = self.floor_way.toward(now_pos, surface, None, stand);
-            let wish = Vec2::new(way.x - now_pos.x, way.z - now_pos.z).normalized();
-            let lags = self.profile.reaction_ticks as f64
-                * Ticks::SECONDS_PER_TICK
-                * self.rules.walk_speed
-                * 2.0;
-            steer.move_ =
-                self.footing
-                    .borrow()
-                    .clear_heading(now_pos, wish, &Self::NO_KEEP, &Self::NO_KEEP)
-                    * SimMath::min(1.0, off / lags);
-        }
+        self.walk_onto(steer, me, now_pos, stand);
     }
 
     fn hunt(
