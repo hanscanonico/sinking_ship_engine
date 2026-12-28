@@ -40,13 +40,34 @@ pub fn photos_folder(settings: &Path) -> PathBuf {
     desktop().unwrap_or(in_settings)
 }
 
+/// As Windows has it: OneDrive's backup moves it, and may name it in the player's language.
+#[cfg(windows)]
 fn desktop() -> Option<PathBuf> {
-    // OneDrive's backup moves the desktop out of the profile.
-    ["USERPROFILE", "OneDrive", "HOME"]
-        .into_iter()
-        .filter_map(std::env::var_os)
-        .map(|home| PathBuf::from(home).join("Desktop"))
-        .find(|desk| desk.is_dir())
+    use std::os::windows::ffi::OsStringExt;
+
+    const DESKTOP_DIRECTORY: i32 = 0x10;
+    #[link(name = "shell32")]
+    extern "system" {
+        fn SHGetFolderPathW(
+            window: isize,
+            folder: i32,
+            token: isize,
+            flags: u32,
+            path: *mut u16,
+        ) -> i32;
+    }
+    let mut path = [0u16; 260];
+    // SAFETY: the buffer holds MAX_PATH (260) UTF-16 units, as the call asks; no window, no token.
+    let failed = unsafe { SHGetFolderPathW(0, DESKTOP_DIRECTORY, 0, 0, path.as_mut_ptr()) };
+    let len = path.iter().position(|unit| *unit == 0)?;
+    let desk = PathBuf::from(std::ffi::OsString::from_wide(&path[..len]));
+    (failed == 0 && desk.is_dir()).then_some(desk)
+}
+
+#[cfg(not(windows))]
+fn desktop() -> Option<PathBuf> {
+    let desk = PathBuf::from(std::env::var_os("HOME")?).join("Desktop");
+    desk.is_dir().then_some(desk)
 }
 
 pub fn settings_folder() -> PathBuf {
