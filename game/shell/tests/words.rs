@@ -258,8 +258,12 @@ fn english_is_as_the_code_writes_it() {
         online: true,
         ..Seats::offline()
     };
-    let controls = Words::new(&en, &keys, &online).controls();
+    let words = Words::new(&en, &keys, &online);
+    let controls = words.controls();
     assert!(controls.ends_with("G grab  ·  Esc menu"), "{controls}");
+    // Nor is there a rematch: the results lead back to the room.
+    assert_eq!(words.out_hint(), "Esc — watch");
+    assert_eq!(words.results_hint(), "R or Start — back to room");
     assert_eq!(
         dial_text::lurch(&en, 1.0, "Shift"),
         "LURCH TO STARBOARD — BRACE (Shift)"
@@ -486,6 +490,9 @@ fn every_text_the_code_asks_for_is_in_each_catalogue() {
         "Photo mode · %s, %s, %s fly · %s faster · %s, %s zoom · %s takes it · %s back",
         "random",
         "Esc — watch   ·   R — rematch",
+        "Esc — watch",
+        "R or Start — back to room",
+        "back to room",
         "play again",
         "watch",
     ]);

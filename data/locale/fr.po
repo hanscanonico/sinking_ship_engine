@@ -1161,6 +1161,15 @@ msgstr "Lancer"
 msgid "Starting…"
 msgstr "Lancement…"
 
+msgid "Esc — watch"
+msgstr "Échap — regarder"
+
+msgid "R or Start — back to room"
+msgstr "R ou Start — retour au salon"
+
+msgid "back to room"
+msgstr "retour au salon"
+
 msgid "Leave room"
 msgstr "Quitter le salon"
 

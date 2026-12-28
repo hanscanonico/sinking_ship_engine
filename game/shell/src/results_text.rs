@@ -28,23 +28,22 @@ impl Words<'_> {
 
     /// On a pad only what plays again.
     pub fn results_hint(&self) -> String {
-        hint_on(
-            self,
-            self.keys,
-            Action::Restart,
-            "play again",
-            "R or Start — play again",
-        )
+        let (what, keyboard) = if self.seats.online {
+            ("back to room", "R or Start — back to room")
+        } else {
+            ("play again", "R or Start — play again")
+        };
+        hint_on(self, self.keys, Action::Restart, what, keyboard)
     }
 
+    /// A server's match offers no rematch.
     pub fn out_hint(&self) -> String {
-        hint_on(
-            self,
-            self.keys,
-            Action::Pause,
-            "watch",
-            "Esc — watch   ·   R — rematch",
-        )
+        let keyboard = if self.seats.online {
+            "Esc — watch"
+        } else {
+            "Esc — watch   ·   R — rematch"
+        };
+        hint_on(self, self.keys, Action::Pause, "watch", keyboard)
     }
 
     pub fn win_hint(&self) -> String {
