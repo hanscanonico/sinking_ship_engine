@@ -202,7 +202,7 @@ impl<'a> Screens<'a, '_> {
         let (heard, lang, flow) = (self.heard(), self.lang(), self.flow);
         let menu = flow.settings_menu();
         // Each page's rows bind its own device, whatever is in hand.
-        let keys = flow.bindings().words(lang);
+        let keys = flow.keyboard_words();
         let buttons = flow.bindings().pad.words(lang, heard.pad.family);
         let controls = menu.controls(
             lang,
@@ -273,7 +273,11 @@ impl<'a> Screens<'a, '_> {
                 let said: Vec<_> = said.into_iter().map(Into::into).collect();
                 lang.f(super::PHOTO_BUTTONS, &said)
             }
-            None => lang.t(super::PHOTO_KEYS),
+            None => {
+                let [w, a, s, d, q, e] = flow.keys().flying.clone();
+                let walk = [w, a, s, d].join(" ");
+                lang.f(super::PHOTO_KEYS, &[walk.into(), q.into(), e.into()])
+            }
         };
         hud::draw_photo_line(self.ui, self.look, &line);
         let left = KeyInput::Mouse(shoal_app::MouseButton::Left);

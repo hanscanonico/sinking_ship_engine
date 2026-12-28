@@ -561,7 +561,8 @@ fn every_key_and_button_is_said_whole_in_its_field_beside_its_name_in_every_lang
     let mut rows = 0;
     for code in shell::language::codes() {
         let lang = Language::load(code, &root);
-        let keys = crate::bindings::KeyBindings::new().words(&lang);
+        let keys =
+            crate::bindings::KeyBindings::new().words(&lang, &crate::bindings::Marks::default());
         for family in [
             shoal_app::PadFamily::Xbox,
             shoal_app::PadFamily::PlayStation,

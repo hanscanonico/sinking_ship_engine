@@ -39,7 +39,7 @@ pub use system::{
 };
 pub use watching::WatchedFrom;
 
-use crate::bindings::{KeyBindings, KeyInput};
+use crate::bindings::{KeyBindings, KeyInput, Marks};
 use crate::intro::Film;
 use crate::online::SessionAsk;
 use drawing::maths::Draws;
@@ -250,6 +250,7 @@ pub struct Flow {
     settings_path: PathBuf,
     settings_menu: SettingsMenu,
     bindings: KeyBindings,
+    marks: Marks,
     bindings_path: PathBuf,
     session: Option<Arc<Mutex<SessionTally>>>,
     credits_path: PathBuf,
@@ -312,7 +313,8 @@ impl Flow {
         let lang = language_of(&settings, &setup.system_language, &setup.data_root);
         let bindings_path = KeyBindings::path_in(&setup.settings_folder);
         let bindings = KeyBindings::read(&bindings_path);
-        let keys = bindings.words(&lang);
+        let marks = Marks::default();
+        let keys = bindings.words(&lang, &marks);
         // The ships the menu reads to list them are the fleet's kept ones.
         let fleet = MatchChoices::new();
         let menu = MainMenu::new(&setup.data_root, &rules, &fleet, settings.time_of_day());
@@ -348,6 +350,7 @@ impl Flow {
             settings_path,
             settings_menu: SettingsMenu::open(0),
             bindings,
+            marks,
             bindings_path,
             session,
             credits_path: setup.credits,

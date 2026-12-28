@@ -1,7 +1,7 @@
 //! The player's settings and keys, changed and kept.
 
 use super::{Effect, Flow, State, Under};
-use crate::bindings::KeyInput;
+use crate::bindings::{KeyInput, Marks};
 use shell::settings_menu::{SettingsAction, SettingsInput, SettingsMenu};
 use shell::{GameSettings, Language};
 use shoal_app::PadButton;
@@ -11,13 +11,26 @@ impl Flow {
     pub(super) fn say_keys(&mut self) {
         self.keys = match self.pad {
             Some(family) => self.bindings.pad.words(&self.lang, family),
-            None => self.bindings.words(&self.lang),
+            None => self.keyboard_words(),
         };
         if self.pad.is_some() && self.settings.swap_sticks {
             let stick = self.lang.t("Right stick");
             for way in shell::keys::WALKING {
                 self.keys.set(way, &stick, &stick);
             }
+        }
+    }
+
+    /// The keys', whatever is in hand.
+    pub fn keyboard_words(&self) -> shell::KeyWords {
+        self.bindings.words(&self.lang, &self.marks)
+    }
+
+    /// The hints name the keys as the keyboard in use prints them (ADR 0592).
+    pub fn on_keyboard(&mut self, marks: Marks) {
+        if marks != self.marks {
+            self.marks = marks;
+            self.say_keys();
         }
     }
 

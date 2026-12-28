@@ -3,6 +3,7 @@
 mod fixed_step;
 pub mod fullscreen;
 pub mod input;
+mod key_marks;
 pub mod pacing;
 pub mod pad;
 
@@ -11,6 +12,7 @@ use std::time::{Duration, Instant};
 
 pub use fixed_step::FixedStep;
 pub use input::Input;
+pub use key_marks::key_mark;
 pub use pacing::FramePacer;
 pub use pad::{Pad, PadButton, PadFamily};
 use shoal_render::{GpuContext, GpuError, GpuOptions, JobPool, Renderer, RendererConfig};

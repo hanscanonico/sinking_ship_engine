@@ -115,8 +115,8 @@ msgstr "Spectateur   ·   %s"
 msgid "%s / %s to switch"
 msgstr "%s / %s pour changer"
 
-msgid "Q / E fly down and up"
-msgstr "Q / E pour descendre et monter"
+msgid "%s / %s fly down and up"
+msgstr "%s / %s pour descendre et monter"
 
 msgid "%s (out)"
 msgstr "%s (éliminé)"
@@ -1802,8 +1802,8 @@ msgstr "Photo"
 msgid "Photo mode"
 msgstr "Mode photo"
 
-msgid "Photo mode · W A S D, Q, E fly · Shift faster · Wheel zooms · Space takes it · Esc back"
-msgstr "Mode photo · W A S D, Q, E pour voler · Maj plus vite · Molette pour zoomer · Espace pour la prendre · Échap pour revenir"
+msgid "Photo mode · %s, %s, %s fly · Shift faster · Wheel zooms · Space takes it · Esc back"
+msgstr "Mode photo · %s, %s, %s pour voler · Maj plus vite · Molette pour zoomer · Espace pour la prendre · Échap pour revenir"
 
 msgid "Photo mode · %s, %s, %s fly · %s faster · %s, %s zoom · %s takes it · %s back"
 msgstr "Mode photo · %s, %s, %s pour voler · %s plus vite · %s, %s pour zoomer · %s pour la prendre · %s pour revenir"

@@ -393,6 +393,6 @@ fn captioned(lang: &shell::Language, captions: &[Caption]) -> Vec<(String, Side,
 
 /// Said while the photo mode waits.
 const PHOTO_KEYS: &str =
-    "Photo mode · W A S D, Q, E fly · Shift faster · Wheel zooms · Space takes it · Esc back";
+    "Photo mode · %s, %s, %s fly · Shift faster · Wheel zooms · Space takes it · Esc back";
 const PHOTO_BUTTONS: &str =
     "Photo mode · %s, %s, %s fly · %s faster · %s, %s zoom · %s takes it · %s back";
