@@ -5,7 +5,7 @@ use glam::{Mat3, Mat4, Quat, Vec3};
 use shoal_asset::figure::{Figure, Trs};
 
 /// Metres from a wrist to the middle of its palm.
-const PALM: f32 = 0.085;
+pub(crate) const PALM: f32 = 0.085;
 /// Of a hand's turn about its forearm, what the forearm takes.
 const TWISTS: f32 = 0.5;
 /// Degrees an arm is raised from hanging, from where its shoulder goes up with it to where no more.
@@ -144,17 +144,50 @@ pub fn palms(bones: &Bones, globals: &[Mat4]) -> [Palm; 2] {
     [0, 1].map(|side| palm(side).unwrap_or_default())
 }
 
+/// Where one reach has a palm, in the figure's own space.
+#[derive(Clone, Copy, Debug)]
+pub struct Goal {
+    pub palm: Palm,
+    /// The way its elbow is told to be out.
+    pub elbow: Option<Vec3>,
+    pub share: f32,
+}
+
+/// An arm about to be bent, in the figure's own space, its shoulder already where it goes.
+pub struct Asked<'a> {
+    pub side: usize,
+    /// Its breast's turn from rest.
+    pub leant: Quat,
+    /// Its shoulder, elbow and wrist, and its palm, as its clip has them.
+    pub limb: [Vec3; 3],
+    pub own: Palm,
+    /// Each over those before it.
+    pub goals: &'a [Goal],
+    /// All of its goals in one, told by its wrist, and the way its elbow is out.
+    whole: (Palm, Vec3),
+}
+
 /// Arms bent, wrists turned, fingers closed; `head` its joint and turn from rest, in its own space.
 pub fn bring(
-    (figure, bones): (&Figure, &Bones),
-    (transform, head): (Mat4, (Vec3, Quat)),
+    whole: (&Figure, &Bones),
+    placed: (Mat4, (Vec3, Quat)),
     reaches: &[Vec<Reach>; 2],
     stood: &[Grip],
     pose: &mut [Trs],
 ) {
-    if reaches.iter().all(Vec::is_empty) {
-        return;
+    if reaches.iter().any(|reaches| !reaches.is_empty()) {
+        bring_by(whole, placed, (reaches, stood), pose, bend);
     }
+}
+
+/// The same, each arm bent by `bends`, whether it reaches for a thing or not.
+pub fn bring_by(
+    (figure, bones): (&Figure, &Bones),
+    (transform, head): (Mat4, (Vec3, Quat)),
+    (reaches, stood): (&[Vec<Reach>; 2], &[Grip]),
+    pose: &mut [Trs],
+    bends: impl Fn((&Figure, &Bones), &Asked, &mut [Trs]),
+) {
     let skeleton = &figure.skeleton;
     let mut globals = Vec::new();
     crate::bones::globals_into(skeleton, pose, &mut globals);
@@ -183,6 +216,7 @@ pub fn bring(
         let mut goal = held;
         let own_bend = (elbow - shoulder).normalize_or_zero();
         let (mut bend, mut holds) = (own_bend, 0.0f32);
+        let mut goals = Vec::with_capacity(reaches[side].len());
         for reach in &reaches[side] {
             let own = Own {
                 palm: held,
@@ -205,23 +239,53 @@ pub fn bring(
             bend = bend.lerp(out.normalize_or(own_bend), reach.share);
             let is_held = !matches!(reach.to, Toward::Own);
             holds += (f32::from(is_held) - holds) * reach.share;
+            goals.push(Goal {
+                palm: Palm {
+                    at: back.transform_point3(at),
+                    turn: body.inverse() * turn,
+                },
+                elbow: reach.elbow.map(|way| leant * way),
+                share: reach.share,
+            });
         }
         let turn = body.inverse() * goal.turn;
         let wrist_to = back.transform_point3(goal.at) - turn * Vec3::Y * PALM;
         let lifted = Quat::IDENTITY.slerp(rises(wrist_to), holds);
         crate::bones::turn_at(skeleton, pose, collar, lifted);
-        let [shoulder, elbow, wrist] = limb.map(|at| root + lifted * (at - root));
-        let bends = shoulder + bend;
-        let (first, second) = drawing::arm_reach::reach(shoulder, elbow, wrist, wrist_to, bends);
-        crate::bones::turn_at(skeleton, pose, upper, first);
-        crate::bones::turn_at(skeleton, pose, fore, second);
-        let forearm = second * first * (wrist - elbow);
-        let left = turn * own.turn.inverse() * (second * first * lifted).inverse();
-        let rolled = Quat::IDENTITY.slerp(about(left, forearm), TWISTS);
-        crate::bones::turn_at(skeleton, pose, fore, rolled);
-        crate::bones::turn_at(skeleton, pose, hand, left * rolled.inverse());
+        let lift = |at: Vec3| root + lifted * (at - root);
+        let asked = Asked {
+            side,
+            leant,
+            limb: limb.map(lift),
+            own: Palm {
+                at: lift(own.at),
+                turn: lifted * own.turn,
+            },
+            goals: &goals,
+            whole: (Palm { at: wrist_to, turn }, bend),
+        };
+        bends((figure, bones), &asked, pose);
         close((figure, bones), side, &reaches[side], pose);
     }
+}
+
+/// Straight to where it is told, whatever its wrist has to do for it.
+pub(crate) fn bend((figure, bones): (&Figure, &Bones), asked: &Asked, pose: &mut [Trs]) {
+    let Some([upper, fore, hand]) = bones.arm(asked.side) else {
+        return;
+    };
+    let skeleton = &figure.skeleton;
+    let [shoulder, elbow, wrist] = asked.limb;
+    let (Palm { at: wrist_to, turn }, bend) = asked.whole;
+    let bends = shoulder + bend;
+    let (first, second) = drawing::arm_reach::reach(shoulder, elbow, wrist, wrist_to, bends);
+    crate::bones::turn_at(skeleton, pose, upper, first);
+    crate::bones::turn_at(skeleton, pose, fore, second);
+    let forearm = second * first * (wrist - elbow);
+    let left = turn * asked.own.turn.inverse() * (second * first).inverse();
+    let rolled = Quat::IDENTITY.slerp(about(left, forearm), TWISTS);
+    crate::bones::turn_at(skeleton, pose, fore, rolled);
+    crate::bones::turn_at(skeleton, pose, hand, left * rolled.inverse());
 }
 
 /// A collarbone's turn about its root as its arm is raised to there, over what its clip gave it.

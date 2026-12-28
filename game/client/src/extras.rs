@@ -3,15 +3,16 @@
 use crate::bones::Bones;
 use crate::draw_layers::layers;
 use crate::farther::FARTHER;
-use crate::grasp::{self, Grip, Palm, Reach};
+use crate::grasp::{self, Asked, Grip, Palm, Reach};
 use crate::posture::Posture;
 use crate::worn_parts;
+use crate::wrists;
 use drawing::figure_look::{is_built, FigureLook, GILT};
 use drawing::figure_sway::Bend;
 use drawing::grand_stair::Grand;
 use drawing::people_fx;
 use glam::{Mat4, Quat, Vec3, Vec4};
-use shoal_asset::figure::{Clip, Figure, FigurePart};
+use shoal_asset::figure::{Clip, Figure, FigurePart, Trs};
 use shoal_asset::gpu::GpuFigure;
 use shoal_render::{MaterialHandle, Renderer, SkinnedItem, SkinnedMeshHandle, SkinnedVertex, Wet};
 use sim::surfaces::Surfaces;
@@ -339,6 +340,35 @@ impl Extras {
     pub fn grips(&self) -> &[Grip] {
         &self.grips
     }
+
+    /// Of each that `stand` stood, how far its palms are from where told; none for one on its way.
+    pub fn astray(&self, acted: &[Acted], set: &Set) -> Vec<[Option<Astray>; 2]> {
+        let hired = |one: &Acted| self.hired.get(one.who);
+        let stood = acted.iter().filter_map(|one| Some((one, hired(one)?)));
+        let astray = stood
+            .zip(&self.grips)
+            .enumerate()
+            .map(|(n, ((one, hired), is))| {
+                let told = posed_by(one, hired, set, &self.grips[..n], grasp::bend).grip(true);
+                [0, 1].map(|side| {
+                    let held = one.reaches[side].last()?.share >= 1.0;
+                    let [is, told] = [is.palms[side], told.palms[side]];
+                    let looks = |palm: Palm| palm.turn * Vec3::Z;
+                    held.then(|| Astray {
+                        degrees: looks(is).angle_between(looks(told)).to_degrees(),
+                        metres: is.at.distance(told.at),
+                    })
+                })
+            });
+        astray.collect()
+    }
+}
+
+/// How far a palm ends from where its hold is told, by an arm that can do no more.
+#[derive(Clone, Copy, Debug)]
+pub struct Astray {
+    pub degrees: f32,
+    pub metres: f32,
 }
 
 struct Posed {
@@ -386,6 +416,16 @@ fn mixed(rest: Quat, into: Quat, from: Quat, share: f32) -> Quat {
 
 /// `stood` those before it: a hand may hold one of theirs.
 fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed {
+    posed_by(one, hired, set, stood_before, wrists::ease)
+}
+
+fn posed_by(
+    one: &Acted,
+    hired: &Hired,
+    set: &Set,
+    stood_before: &[Grip],
+    bends: impl Fn((&Figure, &Bones), &Asked, &mut [Trs]),
+) -> Posed {
     let figure = &set.figures[hired.which];
     let bones = &set.bones[hired.which];
     let skeleton = &figure.skeleton;
@@ -474,12 +514,12 @@ fn posed(one: &Acted, hired: &Hired, set: &Set, stood_before: &[Grip]) -> Posed 
     };
     planted(&mut posture);
     let placed = (transform, head(posture.globals()));
-    grasp::bring(
+    grasp::bring_by(
         (figure, bones),
         placed,
-        &one.reaches,
-        stood_before,
+        (&one.reaches, stood_before),
         &mut posture.pose,
+        bends,
     );
     posture.hang_skirt(transform, false, planted);
     let palette = posture.palette();

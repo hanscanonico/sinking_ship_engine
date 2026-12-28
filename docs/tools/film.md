@@ -92,6 +92,11 @@ know leaves the game without its film (`WARN no intro: …`), so run
 - A grasp may also hold an arm, `on: {"extra": n, "arm": "left", "along": 0.7, "off": [left, up, ahead]}`: 1 is its
   elbow, 2 its wrist. `elbow: [left, up, ahead]` is the way the holder's own is out; an arm raised past 50 degrees lifts
   its shoulder by itself.
+- Every arm of the film is kept to what a wrist and an elbow can do (`wrists.rs`, ADR 0597): a hold no arm can make
+  comes out with its palm turned from how it was told, and the studio's log says `astray` of it, by how much and when.
+  Try its `elbow` before its `ways`: an arm nearly straight with none told turns its hand over in a frame. Give all
+  the holds of one hand the same or nearly, and the grasp that lets go too; told inward, across the breast, it tears
+  the sleeve at the armpit.
 - The studio's log prints every head and hand of a frame: a hand that is not where it was told is out of reach. A lifebelt
   stands 0.29 m before a man's breast (0.31 a stout one's), 0.25 before a woman's, a bare coat 0.22: told nearer, a hand
   is sunk in it, and a pointing or pleading one is a stump.

@@ -867,6 +867,11 @@ impl People {
         self.extras.grips()
     }
 
+    /// How far the palms of those last acted are from where they are told.
+    pub fn astray(&self, acted: &[Acted]) -> Vec<[Option<extras::Astray>; 2]> {
+        self.extras.astray(acted, &self.extras_set())
+    }
+
     /// Where each of these would have its eyes.
     pub fn eyes_of(&self, acted: &[Acted]) -> Vec<Vec3> {
         self.extras.eyes(acted, &self.extras_set())

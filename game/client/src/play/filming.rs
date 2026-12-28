@@ -350,6 +350,21 @@ impl Play {
                     extra.who
                 );
             }
+            for (extra, astray) in shot.extras.iter().zip(people.astray(&acted)) {
+                for (hand, astray) in ["left", "right"].into_iter().zip(astray) {
+                    let Some(astray) = astray.filter(|by| by.degrees > 15.0 || by.metres > 0.03)
+                    else {
+                        continue;
+                    };
+                    log::info!(
+                        "studio: {} astray at {:.2}: its {hand} palm {:.0} degrees, {:.3} m",
+                        extra.who,
+                        intro.seconds,
+                        astray.degrees,
+                        astray.metres
+                    );
+                }
+            }
             // What falls and sinks, for a water simulated about it (tools/film_water/paths.py).
             let sinking = self.her.sinking.as_ref();
             let funnels = sinking.map_or(&[][..], |view| &view.show.scene.frame.funnels);

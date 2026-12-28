@@ -1,6 +1,6 @@
 # 0556 — A film's hand lies on what it holds
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25); revised by 0597
 
 Summary: intro film's hands: a stick lies aslant across a palm (22 degrees, its middle 8.5 cm from the wrist), an arm can be held (`{"extra": n, "arm": …, "along": …}`), an elbow told which way it is out (`elbow`), and an arm raised past 50 degrees lifts its shoulder (`grasp.rs`); how far a belt and a coat stand before a breast is measured; a cheek is held by a curled hand 5 cm out from the skin; rank rings, shirt cuffs and lace are laid on cuts of the sleeve they go round (`film_wear.py`)
 

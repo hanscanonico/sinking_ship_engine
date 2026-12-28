@@ -95,6 +95,7 @@ mod worn_over;
 mod worn_parts;
 #[cfg(any(test, feature = "dev"))]
 mod worst_poses;
+mod wrists;
 mod written_off;
 
 pub use intro::heard::film_heard;

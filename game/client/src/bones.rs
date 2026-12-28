@@ -114,6 +114,8 @@ pub struct Bones {
     breast: Option<(usize, Quat)>,
     /// Out of each palm, in its hand's own space.
     palms: [Vec3; 2],
+    /// How each upper arm and forearm is turned at rest.
+    rest_arms: [[Quat; 2]; 2],
     fingers: [Vec<usize>; 2],
     pub(crate) skirt: Option<Skirt>,
     /// How its head's bone is turned at rest.
@@ -168,6 +170,10 @@ impl Bones {
             // At rest they look down.
             palms: hands
                 .map(|hand| hand.map_or(Vec3::Z, |hand| turned(hand).inverse() * Vec3::NEG_Y)),
+            rest_arms: ["_l", "_r"].map(|side| {
+                ["upperarm", "lowerarm"]
+                    .map(|part| node(&format!("{part}{side}")).map_or(Quat::IDENTITY, turned))
+            }),
             fingers: ["_l", "_r"].map(|side| {
                 let of_it = |name: &str| {
                     let mut names = ["thumb", "index", "middle", "ring", "pinky"].iter();
@@ -196,6 +202,11 @@ impl Bones {
     /// And the way out of its palm, in its own space.
     pub fn wrist(&self, side: usize) -> Option<(usize, Vec3)> {
         Some((self.hands[side]?, self.palms[side]))
+    }
+
+    /// How its upper arm and forearm are turned at rest.
+    pub fn rest_arm(&self, side: usize) -> [Quat; 2] {
+        self.rest_arms[side]
     }
 
     pub fn fingers(&self, side: usize) -> &[usize] {
@@ -234,13 +245,23 @@ pub(crate) fn turn_at(skeleton: &Skeleton, pose: &mut [Trs], node: usize, by: Qu
     if by == Quat::IDENTITY {
         return;
     }
+    let over = turned_over(skeleton, pose, node);
+    pose[node].r = (over.inverse() * by * over * pose[node].r).normalize();
+}
+
+/// A node turned so in the figure's own space, all under it with it.
+pub(crate) fn turn_to(skeleton: &Skeleton, pose: &mut [Trs], node: usize, to: Quat) {
+    pose[node].r = (turned_over(skeleton, pose, node).inverse() * to).normalize();
+}
+
+fn turned_over(skeleton: &Skeleton, pose: &[Trs], node: usize) -> Quat {
     let mut over = Quat::IDENTITY;
     let mut at = skeleton.parents[node];
     while let Some(parent) = at {
         over = pose[parent].r * over;
         at = skeleton.parents[parent];
     }
-    pose[node].r = (over.inverse() * by * over * pose[node].r).normalize();
+    over
 }
 
 pub fn blend(
