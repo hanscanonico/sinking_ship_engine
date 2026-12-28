@@ -16,6 +16,8 @@ pub const FILE_NAME: &str = "key_bindings.json";
 
 const PAD_ENTRY: &str = "pad";
 
+const ON_THE_KEYPAD: &str = "Kp %s";
+
 /// A file players pass round, so read with care.
 const MAX_BYTES: u64 = 4096;
 
@@ -403,7 +405,34 @@ fn input_of(entry: &Value) -> Option<KeyInput> {
     }
 }
 
-/// The key's name as the Godot game gives it ("Space", "Shift", "Up"), else what it is marked.
+/// As the Godot game names it, and as the catalogues know it.
+fn named(code: KeyCode) -> Option<&'static str> {
+    Some(match code {
+        KeyCode::Escape => "Esc",
+        KeyCode::Space => "Space",
+        KeyCode::ShiftLeft | KeyCode::ShiftRight => "Shift",
+        KeyCode::ControlLeft | KeyCode::ControlRight => "Ctrl",
+        KeyCode::AltLeft | KeyCode::AltRight => "Alt",
+        KeyCode::Enter => "Enter",
+        KeyCode::NumpadEnter => "Kp Enter",
+        KeyCode::Backspace => "Backspace",
+        KeyCode::Delete => "Delete",
+        KeyCode::Home => "Home",
+        KeyCode::End => "End",
+        KeyCode::PageUp => "PageUp",
+        KeyCode::PageDown => "PageDown",
+        KeyCode::Insert => "Insert",
+        KeyCode::CapsLock => "CapsLock",
+        KeyCode::Tab => "Tab",
+        KeyCode::ArrowUp => "Up",
+        KeyCode::ArrowDown => "Down",
+        KeyCode::ArrowLeft => "Left",
+        KeyCode::ArrowRight => "Right",
+        _ => return None,
+    })
+}
+
+/// The key's name ("Space", "Shift", "Up"), else what it is marked.
 pub fn word_of(input: KeyInput, lang: &Language) -> String {
     let code = match input {
         KeyInput::Mouse(button) => {
@@ -418,30 +447,7 @@ pub fn word_of(input: KeyInput, lang: &Language) -> String {
         }
         KeyInput::Key(code) => code,
     };
-    let named = match code {
-        KeyCode::Escape => Some("Esc"),
-        KeyCode::Space => Some("Space"),
-        KeyCode::ShiftLeft | KeyCode::ShiftRight => Some("Shift"),
-        KeyCode::ControlLeft | KeyCode::ControlRight => Some("Ctrl"),
-        KeyCode::AltLeft | KeyCode::AltRight => Some("Alt"),
-        KeyCode::Enter => Some("Enter"),
-        KeyCode::NumpadEnter => Some("Kp Enter"),
-        KeyCode::Backspace => Some("Backspace"),
-        KeyCode::Delete => Some("Delete"),
-        KeyCode::Home => Some("Home"),
-        KeyCode::End => Some("End"),
-        KeyCode::PageUp => Some("PageUp"),
-        KeyCode::PageDown => Some("PageDown"),
-        KeyCode::Insert => Some("Insert"),
-        KeyCode::CapsLock => Some("CapsLock"),
-        KeyCode::Tab => Some("Tab"),
-        KeyCode::ArrowUp => Some("Up"),
-        KeyCode::ArrowDown => Some("Down"),
-        KeyCode::ArrowLeft => Some("Left"),
-        KeyCode::ArrowRight => Some("Right"),
-        _ => None,
-    };
-    if let Some(name) = named {
+    if let Some(name) = named(code) {
         return lang.key(name);
     }
     let marked = match code {
@@ -467,7 +473,7 @@ pub fn word_of(input: KeyInput, lang: &Language) -> String {
     } else if let Some(digit) = name.strip_prefix("Digit") {
         digit.to_string()
     } else if let Some(pad) = name.strip_prefix("Numpad") {
-        format!("Kp {pad}")
+        lang.format(&lang.key(ON_THE_KEYPAD), &[pad.into()])
     } else {
         name
     }
@@ -668,6 +674,27 @@ mod tests {
         assert_eq!(word_of(Key(KeyCode::Numpad7), &english()), "Kp 7");
         assert_eq!(word_of(Key(KeyCode::ArrowLeft), &english()), "Left");
         assert_eq!(word_of(Key(KeyCode::Semicolon), &english()), ";");
+    }
+
+    #[test]
+    fn every_key_and_button_that_can_be_bound_is_named_in_each_language() {
+        let root = PathBuf::from(bots::data_root());
+        for code in ["fr", "es", "de", "it"] {
+            let catalog = shell::language::load_catalog(&root, code);
+            let names = BINDABLE.iter().filter_map(|key| named(*key));
+            for name in names.chain([ON_THE_KEYPAD]) {
+                let said = catalog.find(name, shell::language::KEY_CONTEXT);
+                assert!(said.is_some(), "{code} lacks the key {name}");
+            }
+            let lang = Language::load(code, &root);
+            for button in MICE.map(Mouse) {
+                let (said, english) = (word_of(button, &lang), word_of(button, &english()));
+                assert_ne!(said, english, "{code}: a mouse button");
+            }
+        }
+        let german = Language::load("de", &root);
+        assert_eq!(word_of(Key(KeyCode::ControlLeft), &german), "Strg");
+        assert_eq!(word_of(Key(KeyCode::Numpad7), &german), "Num 7");
     }
 
     #[test]

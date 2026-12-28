@@ -1916,3 +1916,30 @@ msgstr "fosse de l'ascenseur"
 
 msgid "stair tread"
 msgstr "marche d'escalier"
+
+# Keys and mouse buttons a player may choose; "Kp" is the numeric keypad's
+msgid "Mouse 4"
+msgstr "Souris 4"
+
+msgid "Mouse 5"
+msgstr "Souris 5"
+
+msgctxt "key"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgctxt "key"
+msgid "Alt"
+msgstr "Alt"
+
+msgctxt "key"
+msgid "Tab"
+msgstr "Tab"
+
+msgctxt "key"
+msgid "Kp Enter"
+msgstr "Pavé Entrée"
+
+msgctxt "key"
+msgid "Kp %s"
+msgstr "Pavé %s"
