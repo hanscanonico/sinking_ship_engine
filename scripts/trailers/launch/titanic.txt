@@ -1,0 +1,7 @@
+# The launch clip: the Titanic going down, sped up 40 times.
+hud off
+fov 43
+pace 50
+at 450; pace 1; camera 20 9 -175 45 16 0
+at 451; pace 40; rec sinking
+at 645; rec off; quit

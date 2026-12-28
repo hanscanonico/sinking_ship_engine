@@ -1,0 +1,10 @@
+# The launch clip, dusk: a brawl round the steamer's funnel (shoot.sh films it).
+hud off
+pace 50
+at 60.5; pace 1
+at 69; pace 50
+at 170.5; pace 1
+at 182.4; rec fight
+at 186.8; rec off
+at 195.0; rec shove
+at 197.6; rec off; quit
