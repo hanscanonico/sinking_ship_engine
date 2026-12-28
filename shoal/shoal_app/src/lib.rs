@@ -264,7 +264,6 @@ impl<G: Game> App<G> {
         let tick = self.clock.tick();
         for _ in 0..self.clock.advance(dt) {
             self.ctx_call(|g, c| g.tick(c, tick));
-            self.input.end_tick();
         }
         let alpha = self.clock.alpha();
         self.rumble = (0.0, 0.0);
@@ -384,7 +383,6 @@ impl<G: Game> App<G> {
     fn redraw(&mut self, el: &ActiveEventLoop) {
         if !self.take_renderer() {
             // What was pressed meanwhile presses nothing of a menu not yet seen.
-            self.input.end_tick();
             self.input.end_frame();
             self.pads.skip();
             self.sweep_splash();

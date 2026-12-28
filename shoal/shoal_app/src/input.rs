@@ -1,4 +1,4 @@
-//! Keyboard, mouse and pad state, read by the game once per tick and per frame.
+//! Keyboard, mouse and pad state, read by the game once per frame.
 
 use std::collections::HashSet;
 
@@ -13,10 +13,8 @@ const MOUSE_DRIFT: f64 = 4.0;
 #[derive(Default, Debug, Clone)]
 pub struct Input {
     down: HashSet<KeyCode>,
-    pressed_tick: HashSet<KeyCode>,
     pressed_frame: HashSet<KeyCode>,
     buttons: HashSet<u8>,
-    buttons_pressed_tick: HashSet<u8>,
     buttons_pressed_frame: HashSet<u8>,
     /// Raw, since the last frame; only meaningful while grabbed.
     pub mouse_delta: (f64, f64),
@@ -59,6 +57,13 @@ impl Input {
     pub fn mouse_pressed(&self, b: MouseButton) -> bool {
         self.buttons_pressed_frame.contains(&button_id(b))
     }
+    /// Held, or pressed and let go since the last frame: a touchpad's tap is.
+    pub fn touched(&self, k: KeyCode) -> bool {
+        self.key(k) || self.pressed(k)
+    }
+    pub fn mouse_touched(&self, b: MouseButton) -> bool {
+        self.mouse(b) || self.mouse_pressed(b)
+    }
     /// Since the last frame, in no order (a key being bound).
     pub fn pressed_keys(&self) -> impl Iterator<Item = KeyCode> + '_ {
         self.pressed_frame.iter().copied()
@@ -68,7 +73,6 @@ impl Input {
     pub fn inject_key(&mut self, k: KeyCode, fresh: bool) {
         self.down.insert(k);
         if fresh {
-            self.pressed_tick.insert(k);
             self.pressed_frame.insert(k);
         }
     }
@@ -81,10 +85,15 @@ impl Input {
             let id = button_id(b);
             self.buttons.insert(id);
             if fresh {
-                self.buttons_pressed_tick.insert(id);
                 self.buttons_pressed_frame.insert(id);
             }
         }
+    }
+
+    /// Pressed and let go within the frame, as a touchpad's tap.
+    pub fn inject_tap(&mut self, at: (f64, f64), b: MouseButton) {
+        self.inject_mouse(at, None);
+        self.buttons_pressed_frame.insert(button_id(b));
     }
 
     /// As [`Input::inject_key`].
@@ -110,12 +119,10 @@ impl Input {
         let mut left = self.clone();
         for key in keys {
             left.down.remove(key);
-            left.pressed_tick.remove(key);
             left.pressed_frame.remove(key);
         }
         for id in mice.iter().map(|button| button_id(*button)) {
             left.buttons.remove(&id);
-            left.buttons_pressed_tick.remove(&id);
             left.buttons_pressed_frame.remove(&id);
         }
         for button in buttons {
@@ -148,7 +155,6 @@ impl Input {
                     match event.state {
                         ElementState::Pressed => {
                             if !event.repeat {
-                                self.pressed_tick.insert(code);
                                 self.pressed_frame.insert(code);
                             }
                             self.down.insert(code);
@@ -165,7 +171,6 @@ impl Input {
                     ElementState::Pressed => {
                         self.on_pad = false;
                         self.buttons.insert(id);
-                        self.buttons_pressed_tick.insert(id);
                         self.buttons_pressed_frame.insert(id);
                     }
                     ElementState::Released => {
@@ -203,11 +208,6 @@ impl Input {
                 self.mouse_delta.1 += delta.1;
             }
         }
-    }
-
-    pub(crate) fn end_tick(&mut self) {
-        self.pressed_tick.clear();
-        self.buttons_pressed_tick.clear();
     }
 
     pub(crate) fn end_frame(&mut self) {
@@ -255,6 +255,22 @@ mod tests {
         assert!(!left.pad.held(PadButton::South) && !left.pad.pressed(PadButton::South));
         assert!(left.pad.pressed(PadButton::North));
         assert!(input.pressed(KeyCode::Space), "the input itself is whole");
+    }
+
+    #[test]
+    fn a_click_over_within_a_frame_is_touched_for_that_frame() {
+        let mut input = Input::default();
+        for state in [ElementState::Pressed, ElementState::Released] {
+            input.window_event(&WindowEvent::MouseInput {
+                device_id: winit::event::DeviceId::dummy(),
+                state,
+                button: MouseButton::Left,
+            });
+        }
+        assert!(!input.mouse(MouseButton::Left), "let go");
+        assert!(input.mouse_touched(MouseButton::Left));
+        input.end_frame();
+        assert!(!input.mouse_touched(MouseButton::Left));
     }
 
     #[test]

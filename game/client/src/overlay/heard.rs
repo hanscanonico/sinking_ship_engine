@@ -80,7 +80,8 @@ impl Listening {
 impl Heard {
     pub fn of(input: &shoal_app::Input) -> Heard {
         let pressed = |keys: &[KeyCode]| keys.iter().any(|k| input.pressed(*k));
-        let left = input.mouse(shoal_app::MouseButton::Left);
+        // A touchpad's tap is let go within its frame: down for this one, up the next.
+        let left = input.mouse_touched(shoal_app::MouseButton::Left);
         Heard {
             mouse: if input.grabbed { None } else { input.cursor },
             mouse_down: left && !input.grabbed,

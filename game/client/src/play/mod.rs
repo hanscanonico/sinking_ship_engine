@@ -311,9 +311,7 @@ impl Play {
             }
         } else if let Some(game) = &self.view.game {
             if !self.driven() {
-                let mut wish = game.wish();
-                wish.stick = sim::Vec2::new(0.0, 0.0);
-                wish.buttons = 0;
+                game.wish().let_go();
             }
         }
     }

@@ -18,6 +18,8 @@ pub struct Wish {
     /// Screen-relative: x right, y down, no longer than one.
     pub stick: Vec2,
     pub buttons: i32,
+    /// Pressed since the last tick, held still or not.
+    pub tapped: i32,
     /// The seat stands still, its look kept (a menu is up).
     pub held: bool,
     /// Steps through the dry seats since the last tick (Q / E once out): never in a frame.
@@ -77,7 +79,25 @@ impl Wish {
     }
 }
 
-/// Its frame is the wish as it stands.
+impl Wish {
+    /// This frame's hands: a press is kept for the next tick, however short.
+    pub fn hands(&mut self, stick: Vec2, buttons: i32) {
+        self.tapped = if self.held {
+            0
+        } else {
+            self.tapped | (buttons & !self.buttons)
+        };
+        self.stick = stick;
+        self.buttons = buttons;
+    }
+
+    pub fn let_go(&mut self) {
+        self.stick = Vec2::new(0.0, 0.0);
+        (self.buttons, self.tapped) = (0, 0);
+    }
+}
+
+/// Its frame is the wish as it stands, and what was pressed since the last.
 pub struct LocalInputSource {
     seat: i32,
     wish: Arc<Mutex<Wish>>,
@@ -91,7 +111,11 @@ impl LocalInputSource {
 
 impl InputSource for LocalInputSource {
     fn next_frame(&mut self, tick: i32) -> Option<InputFrame> {
-        let wish = *self.wish.lock().unwrap_or_else(|e| e.into_inner());
+        let (wish, tapped) = {
+            let mut wish = self.wish.lock().unwrap_or_else(|e| e.into_inner());
+            let tapped = std::mem::take(&mut wish.tapped);
+            (*wish, tapped)
+        };
         let look = InputFrame::quantize_yaw(wish.yaw);
         if wish.held {
             return Some(InputFrame::new(
@@ -106,7 +130,7 @@ impl InputSource for LocalInputSource {
             self.seat,
             tick,
             InputFrame::from_screen(wish.stick.limit_length(1.0), look),
-            wish.buttons,
+            wish.buttons | tapped,
             look,
         ))
     }
