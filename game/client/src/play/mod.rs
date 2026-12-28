@@ -294,10 +294,15 @@ impl Play {
         }
     }
 
+    /// Whether the mouse is the game's: asked for, and no report being typed.
+    pub(crate) fn grabs(&self) -> bool {
+        self.grab_asked && !self.report.is_open()
+    }
+
     /// Unfocused, the seat lets go at once: no frame may come to read the keys (ADR 0074).
     fn focus_changed(&mut self, ctx: &mut Ctx, focused: bool) {
         if focused {
-            if self.grab_asked {
+            if self.grabs() {
                 ctx.grab_cursor(true);
             }
         } else if let Some(game) = &self.view.game {
@@ -345,5 +350,40 @@ impl Game for Play {
 
     fn frame(&mut self, ctx: &mut Ctx, dt: f64, _alpha: f64) {
         self.show_frame(ctx, dt);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_report_being_typed_keeps_the_mouse_from_the_game() {
+        let start = Start {
+            play_now: false,
+            first: Vec::new(),
+            scripted: true,
+            silent: true,
+            settings_folder: std::path::PathBuf::new(),
+            studio: None,
+            speed: 1.0,
+            clock: Arc::new(crate::clock::Wall),
+        };
+        let config = bots::config("trawler", 1701, 8);
+        let pool = Arc::new(JobPool::new(1));
+        let mut play = Play::new(config, pool, Her::default(), start, (None, None));
+        assert!(!play.grabs(), "the menu's");
+        play.grab_asked = true;
+        assert!(play.grabs(), "a match's");
+        play.report.open = Some(crate::bug_report::Open {
+            text: String::new(),
+            folder: std::path::PathBuf::new(),
+            context: String::new(),
+            shot_due: false,
+            paused_it: false,
+        });
+        assert!(!play.grabs(), "asked for still, but a report is typed");
+        play.report.open = None;
+        assert!(play.grabs(), "the match's again");
     }
 }

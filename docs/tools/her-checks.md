@@ -5,7 +5,7 @@ before and after a change.
 
 ## Her water inside (ADR 0159)
 
-`cargo run --release -p last_one_dry --example flood_map -- [SHIP [X Y Z [FROM TO EVERY]]]`
+`cargo run --profile play -p last_one_dry --example flood_map -- [SHIP [X Y Z [FROM TO EVERY]]]`
 runs the drawn field round an eye at X Y Z, says how far each deck's water lies from the sim's,
 and draws it from above into `flood-out/`.
 

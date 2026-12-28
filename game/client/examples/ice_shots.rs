@@ -1,6 +1,6 @@
 //! The berg's and a growler's ice alone over the sea (ADR 0031, 0042, 0049); WARP may never end.
 //! ```sh
-//! cargo run --release -p last_one_dry --example ice_shots -- [out_dir [width height]] [fast] [plain] [only=terms,berg] [berg=berg_wedge] [ev=14.5] [frames=300]
+//! cargo run --profile play -p last_one_dry --example ice_shots -- [out_dir [width height]] [fast] [plain] [only=terms,berg] [berg=berg_wedge] [ev=14.5] [frames=300]
 //! ```
 
 use glam::{Mat4, Vec3};

@@ -1,9 +1,9 @@
 //! Bots-only matches played out, every tick checked (ADR 0020); a repro is ship, seed and seats.
 //! ```sh
-//! cargo run --release -p bots --example soak -- --quick
-//! cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64
-//! cargo run --release -p bots --example soak -- --ships steamer --seeds 3 --seats 8   # one repro
-//! cargo run --release -p bots --example soak -- --ships steamer --seeds 4 --seats 8 --trace 8600..8700 --trace-seats 6
+//! cargo run --profile play -p bots --example soak -- --quick
+//! cargo run --profile play -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64
+//! cargo run --profile play -p bots --example soak -- --ships steamer --seeds 3 --seats 8   # one repro
+//! cargo run --profile play -p bots --example soak -- --ships steamer --seeds 4 --seats 8 --trace 8600..8700 --trace-seats 6
 //! ```
 //! ```text
 //! --ships a,b|all       the fleet's ships (all)

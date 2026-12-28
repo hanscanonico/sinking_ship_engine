@@ -117,7 +117,7 @@ fn the_fleet_breaks_its_rules_as_often_as_is_written_and_no_more() {
             assert_eq!(
                 found,
                 written,
-                "{name} {0}: cargo run --release -p drawing --example rooms -- {name} --rule {0}",
+                "{name} {0}: cargo run --profile play -p drawing --example rooms -- {name} --rule {0}",
                 rule.name()
             );
         }

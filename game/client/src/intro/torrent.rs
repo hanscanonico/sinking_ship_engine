@@ -1,5 +1,6 @@
 //! A great water simulated ahead (tools/film_water, ADR 0398), played back by the second.
 
+use crate::draw_layers::layers;
 use crate::sinking::water_look::flood_look;
 use drawing::maths::GRAVITY;
 use drawing::sprites::{clot_frame, Sprite, SpriteLook};
@@ -9,7 +10,7 @@ use serde::Deserialize;
 use shoal_jobs::{JobPool, Task};
 use shoal_render::{
     DrawItem, Flow, MaterialDesc, MaterialHandle, MeshData, MeshHandle, Renderer, Surface, Vertex,
-    Water, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    Water,
 };
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -617,11 +618,8 @@ impl Torrents {
             }
             r.update_mesh(mesh, &self.mesh);
             if !self.mesh.indices.is_empty() {
-                let layers = match seen.sea {
-                    true => LAYER_OPEN_AIR,
-                    false => LAYER_INSIDE | LAYER_NO_SEA,
-                };
-                items.push(DrawItem::new(mesh, material, seen.place).with_layers(layers));
+                let water = DrawItem::new(mesh, material, seen.place);
+                items.push(water.with_layers(layers(!seen.sea)));
             }
             if !self.core.indices.is_empty() {
                 let (mesh, material) = *kept.core.get_or_insert_with(|| {
@@ -636,7 +634,7 @@ impl Torrents {
                 });
                 r.update_mesh(mesh, &self.core);
                 let core = DrawItem::new(mesh, material, seen.place);
-                items.push(core.with_layers(LAYER_OPEN_AIR));
+                items.push(core.with_layers(layers(false)));
             }
         }
     }

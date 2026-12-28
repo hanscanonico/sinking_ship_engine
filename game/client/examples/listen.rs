@@ -1,7 +1,7 @@
 //! A match of bots heard by one seat, or the intro, written to a WAV with no window (ADR 0176).
 //! ```sh
-//! cargo run --release -p last_one_dry --example listen -- [OUT.wav] [--ship=titanic] [--seed=1] [--seats=8] [from=0] [to=120] [seat=0] [at=X,Y,Z] [night] [mono] [only=NAME,NAME]
-//! cargo run --release -p last_one_dry --example listen -- [OUT.wav] film [night] [mono]
+//! cargo run --profile play -p last_one_dry --example listen -- [OUT.wav] [--ship=titanic] [--seed=1] [--seats=8] [from=0] [to=120] [seat=0] [at=X,Y,Z] [night] [mono] [only=NAME,NAME]
+//! cargo run --profile play -p last_one_dry --example listen -- [OUT.wav] film [night] [mono]
 //! ```
 
 use last_one_dry::Recorded;

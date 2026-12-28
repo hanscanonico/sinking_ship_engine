@@ -51,8 +51,7 @@ use outfit::{dress, faces, Skins};
 use shoal_asset::gpu::GpuFigure;
 use shoal_render::{
     Camera, DrawItem, MaterialHandle, MeshData, MeshHandle, Renderer, RippleStir, SkinnedItem,
-    SkinnedMeshHandle, WaterRing, Wet, LAYER_INSIDE, LAYER_MIRRORED_ONLY, LAYER_NO_SEA,
-    LAYER_OPEN_AIR, WATER_RINGS,
+    SkinnedMeshHandle, WaterRing, Wet, LAYER_MIRRORED_ONLY, WATER_RINGS,
 };
 use sim::brawl_rules::BrawlRules;
 use sim::faces::Up;
@@ -334,12 +333,8 @@ impl People {
                     indices,
                 },
             );
-            let layers = if inside {
-                LAYER_INSIDE | LAYER_NO_SEA
-            } else {
-                LAYER_OPEN_AIR
-            };
-            out.push(DrawItem::new(mesh, self.crown_look, Mat4::IDENTITY).with_layers(layers));
+            let crowns = DrawItem::new(mesh, self.crown_look, Mat4::IDENTITY);
+            out.push(crowns.with_layers(layers(inside)));
         }
     }
 

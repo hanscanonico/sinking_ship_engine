@@ -1,6 +1,6 @@
 //! Her water flowing (ADR 0055) in a room, each shot twice `GAP` apart to see it move.
 //! ```sh
-//! cargo run --release -p last_one_dry --example water_shots -- [out_dir [width height]] [old] [fast]
+//! cargo run --profile play -p last_one_dry --example water_shots -- [out_dir [width height]] [old] [fast]
 //! ```
 
 use drawing::pour_spray::{Foot, PourSpray};

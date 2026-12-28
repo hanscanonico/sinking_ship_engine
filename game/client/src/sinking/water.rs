@@ -1025,14 +1025,8 @@ impl WaterGpu {
             }
             for (kind, (&mesh, data)) in pours.iter().zip(&made.pours).enumerate() {
                 if is_shown(r, mesh, data, fresh) {
-                    let layers = if kind >= OUTDOOR {
-                        LAYER_OPEN_AIR
-                    } else {
-                        LAYER_INSIDE | LAYER_NO_SEA
-                    };
-                    out.push(
-                        DrawItem::new(mesh, self.pours[kind % OUTDOOR], matrix).with_layers(layers),
-                    );
+                    let pour = DrawItem::new(mesh, self.pours[kind % OUTDOOR], matrix);
+                    out.push(pour.with_layers(crate::draw_layers::layers(kind < OUTDOOR)));
                 }
             }
         }
