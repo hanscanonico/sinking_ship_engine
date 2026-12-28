@@ -340,6 +340,35 @@ impl Extras {
     pub fn grips(&self) -> &[Grip] {
         &self.grips
     }
+
+    /// Of each that `stand` stood, how far its palms are from where they are told, a hand let go none.
+    pub fn astray(&self, acted: &[Acted], set: &Set) -> Vec<[Option<Astray>; 2]> {
+        let hired = |one: &Acted| self.hired.get(one.who);
+        let stood = acted.iter().filter_map(|one| Some((one, hired(one)?)));
+        let astray = stood
+            .zip(&self.grips)
+            .enumerate()
+            .map(|(n, ((one, hired), is))| {
+                let told = posed_by(one, hired, set, &self.grips[..n], grasp::bend).grip(true);
+                [0, 1].map(|side| {
+                    let held = one.reaches[side].last()?.share >= 1.0;
+                    let [is, told] = [is.palms[side], told.palms[side]];
+                    let looks = |palm: Palm| palm.turn * Vec3::Z;
+                    held.then(|| Astray {
+                        degrees: looks(is).angle_between(looks(told)).to_degrees(),
+                        metres: is.at.distance(told.at),
+                    })
+                })
+            });
+        astray.collect()
+    }
+}
+
+/// How far a palm ends from where its hold is told, by an arm that can do no more.
+#[derive(Clone, Copy, Debug)]
+pub struct Astray {
+    pub degrees: f32,
+    pub metres: f32,
 }
 
 struct Posed {
@@ -709,15 +738,8 @@ mod tests {
         assert!(goes(1.0, 1.0)[1][0] < 0.6);
     }
 
-    struct Seen<'a> {
-        one: &'a Acted,
-        grip: Grip,
-        /// The same, its hands just as its reel tells them, whatever that does to a wrist.
-        told: &'a dyn Fn() -> Grip,
-    }
-
     /// Each frame of a shot's people, posed off her floors: where each holds and looks.
-    fn played(reel: &Reel, shot: &Shot, set: &Set, mut seen: impl FnMut(f64, usize, Seen)) {
+    fn played(reel: &Reel, shot: &Shot, set: &Set, mut seen: impl FnMut(f64, usize, &Grip)) {
         let whole = Mat4::IDENTITY;
         let hers = Hers {
             her: whole,
@@ -761,12 +783,8 @@ mod tests {
             let eyes = people.eyes(&acted(&guessed.collect::<Vec<_>>()), set);
             let mut grips = Vec::new();
             for (index, one) in acted(&eyes).iter().enumerate() {
-                let hired = &people.hired[index];
-                let grip = posed(one, hired, set, &grips).grip(true);
-                let told = || posed_by(one, hired, set, &grips, grasp::bend).grip(true);
-                let told = &told;
-                seen(seconds, index, Seen { one, grip, told });
-                grips.push(grip);
+                grips.push(posed(one, &people.hired[index], set, &grips).grip(true));
+                seen(seconds, index, &grips[index]);
             }
         }
     }
@@ -818,19 +836,16 @@ mod tests {
                 }
             }
             let mut before: Vec<Option<Grip>> = vec![None; shot.extras.len()];
-            played(&reel, shot, &set, |seconds, index, Seen { grip, .. }| {
-                if let Some(was) = before[index].replace(grip) {
+            played(&reel, shot, &set, |seconds, index, grip| {
+                if let Some(was) = before[index].replace(*grip) {
                     let rate = FILMED as f32;
                     let about = |grip: &Grip, hand: usize| grip.palms[hand].at - grip.breast.0;
                     let fast = [
                         ("head", was.looks.angle_between(grip.looks) * rate / 9.0),
-                        (
-                            "left",
-                            about(&was, 0).distance(about(&grip, 0)) * rate / 5.0,
-                        ),
+                        ("left", about(&was, 0).distance(about(grip, 0)) * rate / 5.0),
                         (
                             "right",
-                            about(&was, 1).distance(about(&grip, 1)) * rate / 5.0,
+                            about(&was, 1).distance(about(grip, 1)) * rate / 5.0,
                         ),
                         ("body", was.breast.0.distance(grip.breast.0) * rate / 9.0),
                     ];
@@ -848,48 +863,6 @@ mod tests {
         found.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (times, what, seconds) in &found {
             println!("FAST {times:.2} at {seconds:.2} {what}");
-        }
-    }
-
-    #[test]
-    #[ignore = "a report: which hold of the reel no arm can make, and how far from it the hand is"]
-    fn the_films_holds_out_of_an_arms_power() {
-        let reel = Reel::load().expect("the reel");
-        let figures = crate::people::readied_figures();
-        let bones: Vec<Bones> = figures.iter().map(|f| Bones::of(&f.skeleton)).collect();
-        let set = Set {
-            figures: &figures,
-            bones: &bones,
-            floors: None,
-            step: 0.5,
-        };
-        let mut worst = BTreeMap::new();
-        for shot in &reel.shots {
-            played(&reel, shot, &set, |seconds, index, seen| {
-                for (side, reaches) in seen.one.reaches.iter().enumerate() {
-                    if reaches.last().is_none_or(|reach| reach.share < 1.0) {
-                        continue;
-                    }
-                    let [is, told] = [seen.grip, (seen.told)()].map(|grip| grip.palms[side]);
-                    let looks = |palm: Palm| palm.turn * Vec3::Z;
-                    let turned = looks(is).angle_between(looks(told)).to_degrees();
-                    let off = is.at.distance(told.at) * 100.0;
-                    let hold = (shot.name.clone(), index, side, reaches.len());
-                    let was = worst.entry(hold).or_insert((0.0, 0.0, 0.0));
-                    if turned + off > was.0 + was.1 {
-                        *was = (turned, off, seconds);
-                    }
-                }
-            });
-        }
-        for ((shot, index, side, hold), (turned, off, seconds)) in worst {
-            if turned > 15.0 || off > 3.0 {
-                let who = ["left", "right"][side];
-                println!(
-                    "HOLD {shot} {index} {who}, its {hold}: at {seconds:.2} its palm looks \
-                     {turned:.0} degrees and is {off:.1} cm from where it is told"
-                );
-            }
         }
     }
 

@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-28)
 
-Summary: intro film's hands: every arm of its people, whether it holds a thing or plays its clip, is bent within what a wrist, a forearm and an elbow can do (`wrists.rs`): wrist limits, the elbow swung to where they are easier, one hold blended into the next by the joints and not by the shortest turn in the room; holds no arm could make are told anew in the reel, and a report names those left; matches keep the straight bend (`grasp::bend`)
+Summary: intro film's hands: every arm of its people, whether it holds a thing or plays its clip, is bent within what a wrist, a forearm and an elbow can do (`wrists.rs`): wrist limits, the elbow swung to where they are easier, one hold blended into the next by the joints and not by the shortest turn in the room; holds no arm could make are told anew in the reel or given an `elbow`, and the studio's log names a palm `astray`; matches keep the straight bend (`grasp::bend`)
 
 Changes: revises 0431 (how a hand is brought to what it holds) and 0556 (an elbow told where it shows)
 
@@ -23,15 +23,16 @@ From one hold to the next a hand went by the shortest turn in the room, which ma
   Only then does the palm turn from how it was told.
 - **Between two holds the joints are blended**, and the hand swings round its shoulder: two sound arms have a
   sound one between them.
-- **A hold no arm can make is told anew in the reel**, not forced: 36 were, over twelve shots.
+- **A hold no arm can make is told anew in the reel**, not forced. Many needed only their `elbow` told: in an arm
+  nearly straight the clip's elbow is out by a hair, now up and now down, and a hand that goes by it turns over
+  within a frame.
 - **Matches are left alone.** `grasp::bring` bends as it did; only `extras.rs` hands it `wrists::ease`.
 
 ## Consequences
 
 - No arm of the film is past those limits in any frame.
-- `cargo test --profile play -p last_one_dry --lib -- --ignored --nocapture out_of_an_arms_power` lists the
-  holds whose palm ends over 15 degrees or 3 cm from where it is told. 17 are left near enough to be seen, the
-  most 34 degrees off, and read as hands do. 33 more, some turned right over, are of far people
-  in `gone`, whose hands are too small to be made out, and were left.
+- The studio's log says `astray` of a palm over 15 degrees or 3 cm from where its hold is told. A test cannot: it
+  has her level, and at the stern, where she stands on end, holds that were sound in it were 107 degrees off.
+- The people of `gone` have holds turned right over still: they are far off, and their hands too small to be made out.
 - An elbow is no longer where a clip has it to the centimetre: where it passes over a rail or another's arm,
   tell it by `elbow`, on a hold or on the letting go after it.
