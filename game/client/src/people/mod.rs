@@ -616,6 +616,13 @@ impl People {
         }
     }
 
+    /// No wall or deck of hers from one point of `piece`'s space to another; so till they are made.
+    pub fn in_the_clear(&self, now: &Seen, piece: i32, from: sim::Vec3, to: sim::Vec3) -> bool {
+        self.surfaces
+            .as_ref()
+            .is_none_or(|surfaces| surfaces.line_of_sight(from, to, &now.pose.of_piece(piece)))
+    }
+
     /// Every body's wetness, by the match's clock: a pause stops the drops too.
     fn soak(
         &mut self,

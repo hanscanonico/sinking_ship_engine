@@ -182,6 +182,34 @@ impl MatchView {
         (!self.free && !self.ghost_walks() && seat < game.now.seats.len()).then_some(seat)
     }
 
+    /// The piece of her `eye` is on: its seat's, the ghost's, or the nearest to one that flies.
+    pub fn piece_under(&self, eye: Vec3) -> i32 {
+        let Some(game) = &self.game else { return 0 };
+        if let Some(seat) = self.eyes() {
+            return game.now.seats[seat].piece;
+        }
+        if let Some(ghost) = self.ghost.as_ref().filter(|ghost| ghost.walk.active) {
+            return ghost.walk.piece();
+        }
+        let standing = sinking::scene::standing(&game.now);
+        let (Some(config), true) = (&game.now.config, standing.len() > 1) else {
+            return standing[0];
+        };
+        let schedule = config.schedule();
+        let keel = Vec3::Y * waterline(&config.ship);
+        let away = |piece: i32| {
+            let (at, turn) = view::place(&game.then, &game.now, piece, self.alpha);
+            let held = view::matrix(at, turn).inverse().transform_point3(eye);
+            let span = schedule.span_of(piece);
+            let along = held.x.clamp(span.x as f32, span.y as f32);
+            held.distance(keel + Vec3::X * along)
+        };
+        let nearest = standing
+            .iter()
+            .min_by(|a, b| away(**a).total_cmp(&away(**b)));
+        nearest.copied().unwrap_or(0)
+    }
+
     pub fn ghost_walks(&self) -> bool {
         self.ghost.as_ref().is_some_and(|ghost| ghost.walk.active)
     }

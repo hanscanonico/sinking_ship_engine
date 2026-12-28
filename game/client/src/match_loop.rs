@@ -1313,6 +1313,21 @@ mod tests {
         let _ = std::fs::remove_dir_all(&store);
     }
 
+    #[test]
+    fn a_paused_match_says_at_once_how_it_is_seen() {
+        let (mut game, ..) = watched("tug", Vec::new());
+        game.step();
+        let viewing = |game: &MatchLoop| game.now.hud.as_ref().map(|hud| hud.viewing.clone());
+        let (tick, eyes) = (game.now.tick, viewing(&game));
+        assert!(!game.look_again(), "nothing asked");
+        for (ghost, said) in [(true, Some("ghost".to_owned())), (false, eyes)] {
+            game.shown().wish().ghost = ghost;
+            assert!(game.look_again());
+            assert_eq!(viewing(&game), said);
+        }
+        assert_eq!(game.now.tick, tick, "it stood all the while");
+    }
+
     /// ADR 0108: its clock standing, a skip steps on; let go, the clock steps it again.
     #[test]
     fn a_match_skipped_runs_ahead_of_its_clock() {

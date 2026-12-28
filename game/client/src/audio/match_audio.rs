@@ -72,6 +72,8 @@ pub struct MatchAudio {
     pub(super) watched: bool,
     /// Match seconds a second heard.
     pub pace: f32,
+    /// The piece of her that ears of no seat are on.
+    pub under: i32,
     pub(super) shared: Arc<Shared>,
     pub(crate) sound: Option<MatchSound>,
     pub(crate) rooms: Arc<OnceLock<RoomSound>>,
@@ -98,6 +100,7 @@ impl MatchAudio {
             local_seat,
             watched,
             pace: 1.0,
+            under: 0,
             shared: Arc::new(Shared::new(local_seat)),
             sound: None,
             rooms: rooms_of(config),
@@ -151,7 +154,8 @@ impl MatchAudio {
         let latest = latest.as_deref();
         let seat = self.shared.listener_seat.load(Ordering::Relaxed);
         let rooms = Arc::clone(&self.rooms);
-        let arriving = Arriving::new(rooms.get(), latest, seat, eye, piece);
+        let ears = (seat, self.under.max(0));
+        let arriving = Arriving::new(rooms.get(), latest, ears, eye, piece);
         let mut told = ForScore::default();
 
         self.start(ctl, loaded);

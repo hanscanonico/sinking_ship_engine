@@ -1331,22 +1331,30 @@ fn a_body_the_eye_stands_inside_is_not_stood() {
         None,
     );
     let (then, now) = (&game.then, &game.now);
-    let all = |eye: Option<Vec3>| {
-        let (stands, _) = stands(
-            Between {
-                then,
-                now,
-                alpha: 1.0,
-            },
-            &config.rules,
-            4,
-            Some(0),
-            &[],
-            eye,
-            None,
-        );
-        stands
+    let stands_in = |then, now, eye: Option<Vec3>| {
+        let between = Between {
+            then,
+            now,
+            alpha: 1.0,
+        };
+        stands(between, &config.rules, 4, Some(0), &[], eye, None).0
     };
+    let all = |eye: Option<Vec3>| stands_in(then, now, eye);
+
+    // Up on end, its head is over its feet and not square to her deck.
+    let schedule = config.schedule();
+    let steep = (0..schedule.end_tick()).find(|&tick| schedule.pose_at(tick).slope_deg() > 25.0);
+    let mut sloped = now.clone();
+    sloped.pose = schedule.pose_at(steep.expect("she goes down steep"));
+    let (at, turn) = view::place(&sloped, &sloped, now.seats[2].piece, 1.0);
+    let (feet, _) = view::seat_between(&sloped, &sloped, 2, 1.0);
+    let head = view::matrix(at, turn).transform_point3(feet.as_vec3()) + Vec3::Y * 1.6;
+    let kept = stands_in(&sloped, &sloped, Some(head));
+    assert!(
+        kept.iter().all(|stand| stand.seat != 2),
+        "nor an eye in its head on a slope"
+    );
+
     let stood = |eye: Option<Vec3>| -> Vec<usize> {
         let others = all(eye).into_iter().filter(|stand| !stand.own);
         others.map(|stand| stand.seat).collect()

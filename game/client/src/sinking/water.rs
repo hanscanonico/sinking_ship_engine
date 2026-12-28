@@ -448,6 +448,8 @@ pub struct SinkingWater {
     poured_at: Option<f64>,
     spray: Option<(PourSpray, FloodSpray)>,
     sprayed_at: f64,
+    /// `SinkingScene::ran_on`.
+    pub ran_on: f64,
     /// Per piece.
     room_bursts: Vec<Vec<BurstLook>>,
     flooding: bool,
@@ -596,7 +598,7 @@ impl SinkingWater {
             self.flooding = done.flooding;
             self.made += 1;
         }
-        self.throw_spray(seconds, eye);
+        self.throw_spray(seconds + self.ran_on, eye);
         self.pocket = self.pocket_in.and_then(|(piece, at, reach)| {
             let matrix = matrices.get(piece)?;
             Some((matrix.transform_point3(axes::point(at)), reach as f32))
@@ -632,7 +634,9 @@ impl SinkingWater {
             let streams: Vec<Stream> = streams.map(|stream| stream.to(matrix)).collect();
             pours.shed(&streams, eye, aged);
             for look in &self.room_bursts[index] {
-                if (seconds - step..seconds).contains(&look.bursts) {
+                let now = (seconds - step..seconds).contains(&look.bursts);
+                // Past its match's end no room of hers bursts.
+                if now && self.ran_on == 0.0 {
                     pours.blast(&look.blast().to(matrix), eye);
                 }
             }

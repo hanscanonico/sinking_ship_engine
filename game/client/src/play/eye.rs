@@ -152,11 +152,38 @@ impl Play {
         r.set_immersion(water);
     }
 
-    /// The piece of her the eye is on, its seat's or a film's, and the world in that piece's space.
+    /// The piece of her the eye and the ears are on.
+    pub(super) fn eye_piece(&self) -> i32 {
+        if self.intro.is_some() {
+            self.film_piece()
+        } else {
+            self.view.piece_under(self.camera.position)
+        }
+    }
+
+    /// Metres it may go from its seat's head before a wall or a deck of hers, 0.3 kept off it.
+    fn room_behind(&self, way: Vec3, most: f32) -> f32 {
+        const STEP: f32 = 0.1;
+        const OFF: f32 = 0.3;
+        let Some(((now, piece, to_ship), people)) = self.eye_aboard().zip(self.her.people.as_ref())
+        else {
+            return most;
+        };
+        let held = |at: Vec3| drawing::axes::to_sim(to_ship.transform_point3(at));
+        let from = self.camera.position;
+        let clear =
+            |metres: f32| people.in_the_clear(now, piece, held(from), held(from + way * metres));
+        let steps = (most / STEP).round() as i32;
+        let gone = (1..=steps)
+            .map(|step| step as f32 * STEP)
+            .take_while(|metres| clear(metres + OFF));
+        gone.last().unwrap_or(0.0)
+    }
+
+    /// The piece of her the eye is on, and the world in that piece's space.
     fn eye_aboard(&self) -> Option<(&Seen, i32, Mat4)> {
         let game = self.view.game.as_ref()?;
-        let seated = self.view.eyes().map(|seat| game.now.seats[seat].piece);
-        let piece = seated.unwrap_or_else(|| self.film_piece());
+        let piece = self.eye_piece();
         let (at, turn) = crate::view::place(&game.then, &game.now, piece, self.view.alpha);
         let to_ship = crate::view::matrix(at, turn).inverse();
         Some((&game.now, piece, to_ship))
@@ -256,8 +283,9 @@ impl Play {
         self.view.walk_ghost(input, look, keys, dt);
         if self.view.free && !was_free && game && !placed {
             // Out of a seat's eyes: stepped back from its head, now drawn, over its shoulder.
-            let back = self.camera.forward() * 2.5 - Vec3::Y * 0.3;
-            self.camera.position -= back;
+            let back = Vec3::Y * 0.3 - self.camera.forward() * 2.5;
+            let way = back.normalize();
+            self.camera.position += way * self.room_behind(way, back.length());
         }
         if placed || !self.view.free {
             self.view.flown = false;

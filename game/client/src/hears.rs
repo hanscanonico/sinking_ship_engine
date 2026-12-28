@@ -1,5 +1,6 @@
 //! What the view hears of the keys, the mouse and the pad, by the screen over the match (ADR 0584).
 
+use crate::bindings::REPLAY_KEYS;
 use crate::flow::{Flow, State};
 use shoal_app::{Input, KeyCode, MouseButton, PadButton};
 
@@ -51,7 +52,6 @@ impl Hears {
             Hears::All => input.clone(),
             Hears::Plate => input.without(&ARROWS, &[], &[]),
             Hears::Replay => {
-                let keys = [&ARROWS[..], &[KeyCode::Space, KeyCode::Escape]].concat();
                 let mice = [MouseButton::Left, LOOKS];
                 let buttons = [
                     PadButton::South,
@@ -61,7 +61,7 @@ impl Hears {
                     BACK,
                     ON,
                 ];
-                let mut heard = input.without(&keys, &mice, &buttons);
+                let mut heard = input.without(&REPLAY_KEYS, &mice, &buttons);
                 // The pointer is free for the plate, which the rest was taken from.
                 heard.grabbed = true;
                 heard

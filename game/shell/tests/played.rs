@@ -78,6 +78,16 @@ fn a_played_match_is_shown_fed_and_resulted() {
                 !mine_out,
                 "the readouts are the eyes' while in"
             );
+            for (free, ghost) in [(true, false), (false, true)] {
+                let off = HudView {
+                    free,
+                    ghost,
+                    ..view
+                };
+                let model = MatchHud::new().model(&words, &runner.sim, &snapshot, &off);
+                assert!(model.readouts.is_none(), "not of the seat left");
+                assert_eq!(model.veil, match_hud::Veil::default());
+            }
             assert_eq!(
                 !model.spectating.is_empty(),
                 mine_out,
