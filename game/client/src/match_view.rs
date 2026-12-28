@@ -167,12 +167,12 @@ impl MatchView {
         } else {
             hands(input, keys, look.sticks)
         };
-        wish.stick = sim::Vec2::new(asked.stick.0, asked.stick.1);
-        wish.buttons = if press_to_hold {
+        let buttons = if press_to_hold {
             self.latch.through(asked.buttons)
         } else {
             asked.buttons
         };
+        wish.hands(sim::Vec2::new(asked.stick.0, asked.stick.1), buttons);
     }
 
     /// None while the eye flies free or the ghost walks: every seat is drawn then.
@@ -555,8 +555,8 @@ pub fn over_sea(eye: Vec3, sea: f32, dry: &[DryBox], dt: f32) -> Vec3 {
 /// The mouse's buttons and the pad are the menus' while the pointer is free.
 fn hands(input: &Input, keys: &KeyBindings, sticks: applied::Sticks) -> rebinding::Asked {
     let asked = keys.wish(&|k| match k {
-        KeyInput::Key(code) => input.key(code),
-        KeyInput::Mouse(button) => input.grabbed && input.mouse(button),
+        KeyInput::Key(code) => input.touched(code),
+        KeyInput::Mouse(button) => input.grabbed && input.mouse_touched(button),
     });
     if input.grabbed {
         keys.pad.join(asked, &input.pad, sticks.walk(&input.pad))
@@ -629,8 +629,9 @@ pub fn fly(
 mod tests {
     use super::*;
     use crate::match_loop::MatchLoop;
-    use crate::wish::Wish;
+    use crate::wish::{LocalInputSource, Wish};
     use shoal_app::MouseButton;
+    use sim::input_source::InputSource;
     use sim::match_args::{MatchArgs, RunMatch};
     use std::sync::Mutex;
 
@@ -736,6 +737,43 @@ mod tests {
 
         view.begin(true);
         assert!(view.free && !view.ghost_walks() && !view.follows());
+    }
+
+    /// A frame, its input as given, of a seat played.
+    fn heard(view: &mut MatchView, input: &Input, press_to_hold: bool) {
+        view.free = false;
+        let keys = KeyBindings::new();
+        view.wish(
+            input,
+            applied::Look::default(),
+            (&keys, press_to_hold),
+            0.004,
+        );
+    }
+
+    #[test]
+    fn a_press_let_go_before_the_next_tick_is_still_given_once() {
+        let (mut view, _game, _) = watched(1);
+        let wish = Arc::clone(&view.game.as_ref().expect("a game").wish);
+        let mut seat = LocalInputSource::new(0, wish);
+        let mut given = || seat.next_frame(1).expect("a frame").buttons;
+        heard(&mut view, &key(KeyCode::Space), false);
+        heard(&mut view, &Input::default(), false);
+        assert_eq!(given(), InputFrame::JUMP);
+        assert_eq!(given(), 0, "once");
+
+        // Held over the ticks it is as before, and let go at the first after.
+        heard(&mut view, &key(KeyCode::Space), false);
+        assert_eq!((given(), given()), (InputFrame::JUMP, InputFrame::JUMP));
+        heard(&mut view, &Input::default(), false);
+        assert_eq!(given(), 0);
+
+        // Pressed as a menu comes up: nothing is left for when it goes.
+        heard(&mut view, &key(KeyCode::Space), false);
+        view.game.as_ref().expect("a game").wish().held = true;
+        heard(&mut view, &Input::default(), false);
+        view.game.as_ref().expect("a game").wish().held = false;
+        assert_eq!(given(), 0);
     }
 
     #[test]

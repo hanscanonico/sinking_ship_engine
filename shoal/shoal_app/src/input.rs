@@ -59,6 +59,13 @@ impl Input {
     pub fn mouse_pressed(&self, b: MouseButton) -> bool {
         self.buttons_pressed_frame.contains(&button_id(b))
     }
+    /// Held, or pressed and let go since the last frame: a touchpad's tap is.
+    pub fn touched(&self, k: KeyCode) -> bool {
+        self.key(k) || self.pressed(k)
+    }
+    pub fn mouse_touched(&self, b: MouseButton) -> bool {
+        self.mouse(b) || self.mouse_pressed(b)
+    }
     /// Since the last frame, in no order (a key being bound).
     pub fn pressed_keys(&self) -> impl Iterator<Item = KeyCode> + '_ {
         self.pressed_frame.iter().copied()
@@ -255,6 +262,22 @@ mod tests {
         assert!(!left.pad.held(PadButton::South) && !left.pad.pressed(PadButton::South));
         assert!(left.pad.pressed(PadButton::North));
         assert!(input.pressed(KeyCode::Space), "the input itself is whole");
+    }
+
+    #[test]
+    fn a_click_over_within_a_frame_is_touched_for_that_frame() {
+        let mut input = Input::default();
+        for state in [ElementState::Pressed, ElementState::Released] {
+            input.window_event(&WindowEvent::MouseInput {
+                device_id: winit::event::DeviceId::dummy(),
+                state,
+                button: MouseButton::Left,
+            });
+        }
+        assert!(!input.mouse(MouseButton::Left), "let go");
+        assert!(input.mouse_touched(MouseButton::Left));
+        input.end_frame();
+        assert!(!input.mouse_touched(MouseButton::Left));
     }
 
     #[test]

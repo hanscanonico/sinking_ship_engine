@@ -95,8 +95,10 @@ impl PadBindings {
         self.chosen.clear();
     }
 
-    pub fn held(&self, pad: &shoal_app::Pad, action: Action) -> bool {
-        self.buttons_of(action).iter().any(|b| pad.held(*b))
+    /// Let go since the last frame or not.
+    fn touched(&self, pad: &shoal_app::Pad, action: Action) -> bool {
+        let touched = |b| pad.held(b) || pad.pressed(b);
+        self.buttons_of(action).into_iter().any(touched)
     }
 
     pub fn pressed(&self, pad: &shoal_app::Pad, action: Action) -> bool {
@@ -110,7 +112,7 @@ impl PadBindings {
         let long = x.hypot(y).max(1.0);
         let mut buttons = asked.buttons;
         for (action, bit) in crate::rebinding::HANDS {
-            if self.held(pad, action) {
+            if self.touched(pad, action) {
                 buttons |= bit;
             }
         }

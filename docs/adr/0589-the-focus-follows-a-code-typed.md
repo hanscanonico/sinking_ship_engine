@@ -1,6 +1,7 @@
-# 0589. The focus follows a room's code as it is typed, and is never lost
+# 0589 — The focus follows a room's code as it is typed, and is never lost
 
-Status: accepted, 2026-12-28
+Status: accepted (2026-12-28)
+
 Summary: On the Online screen the focus goes on with each letter of a room's code, past the last to Join; a slot pressed is taken up, and only then do up and down turn its letter; and a control that goes from a screen leaves the focus to the one in its place
 
 ## Context
