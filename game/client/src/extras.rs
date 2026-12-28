@@ -341,7 +341,7 @@ impl Extras {
         &self.grips
     }
 
-    /// Of each that `stand` stood, how far its palms are from where they are told, a hand let go none.
+    /// Of each that `stand` stood, how far its palms are from where told; none for one on its way.
     pub fn astray(&self, acted: &[Acted], set: &Set) -> Vec<[Option<Astray>; 2]> {
         let hired = |one: &Acted| self.hired.get(one.who);
         let stood = acted.iter().filter_map(|one| Some((one, hired(one)?)));
