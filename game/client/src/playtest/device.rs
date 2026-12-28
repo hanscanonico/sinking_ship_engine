@@ -17,7 +17,7 @@ pub(super) struct Device {
     /// Pulled out this frame.
     unplugged: bool,
     pointer: Option<(f64, f64)>,
-    /// Down this frame, up the next.
+    /// Tapped this frame.
     clicked: bool,
     keyed: bool,
 }
@@ -124,7 +124,11 @@ impl Device {
         input.typed.push_str(&self.typed);
         if let Some((x, y)) = self.pointer {
             let at = (x * f64::from(size.0), y * f64::from(size.1));
-            input.inject_mouse(at, self.clicked.then_some((MouseButton::Left, true)));
+            if self.clicked {
+                input.inject_tap(at, MouseButton::Left);
+            } else {
+                input.inject_mouse(at, None);
+            }
         }
         if self.on_pad {
             // The match's or the menus' as the flow has it, whatever window has the focus.

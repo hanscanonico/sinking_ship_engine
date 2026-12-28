@@ -40,7 +40,7 @@ fn a_script_waits_for_its_words_and_presses_them_for_one_frame() {
         let quit = playtest.frame(None, 1.0 / 60.0, note).quit;
         let real = shoal_app::Input::default();
         let input = playtest.input(&real, (1600, 900), false);
-        let pressed = input.is_some_and(|i| i.mouse(shoal_app::MouseButton::Left));
+        let pressed = input.is_some_and(|i| i.mouse_pressed(shoal_app::MouseButton::Left));
         (pressed, quit)
     };
     assert_eq!(frame(0.0, &["Loading"]), (false, false));

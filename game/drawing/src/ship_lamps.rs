@@ -311,10 +311,9 @@ pub struct ShipLamps {
     /// SHADOWED, but while a bench weighs what they cost.
     pub shadowed_now: usize,
     pub redraw_turned: bool,
-    /// Lamps the last `show` wrote to, shadows redrawn as she turned and in all.
+    /// Lamps the last `show` wrote to, and shadows redrawn as she turned.
     pub written: usize,
     pub turned_redraws: usize,
-    pub redraws: usize,
 }
 
 impl ShipLamps {
@@ -373,7 +372,6 @@ impl ShipLamps {
             redraw_turned: true,
             written: 0,
             turned_redraws: 0,
-            redraws: 0,
         }
     }
 
@@ -698,7 +696,6 @@ impl ShipLamps {
             let state = &mut self.states[index];
             state.version += 1;
             state.drawn_at = turn;
-            self.redraws += 1;
             self.turned_redraws += 1;
         }
         self.scratch.turned = turned;
@@ -709,7 +706,6 @@ impl ShipLamps {
         let state = &mut self.states[index];
         if state.shadow {
             state.version += 1;
-            self.redraws += 1;
         }
     }
 }

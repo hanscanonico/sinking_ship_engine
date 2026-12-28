@@ -97,6 +97,28 @@ fn the_menus_ask_for_their_sounds() {
 }
 
 #[test]
+fn a_touchpads_tap_presses_a_button_of_the_menus() {
+    let (flow, folder) = flow("tap");
+    let mut overlay = Overlay::new();
+    build(&mut overlay, &flow, &Heard::default());
+    build(&mut overlay, &flow, &Heard::default());
+    let labels = overlay.ctx.labels();
+    let settings = labels.iter().find(|label| label.text == "Settings");
+    let at = settings.expect("Settings on the menu").rect.center();
+    let scale = f64::from(ui_look::sized(SIZE, flow.settings().interface_size));
+    let at = (f64::from(at.x) * scale, f64::from(at.y) * scale);
+    let mut input = shoal_app::Input::default();
+    input.inject_tap(at, shoal_app::MouseButton::Left);
+    assert!(!input.mouse(shoal_app::MouseButton::Left), "let go already");
+    let (_, down) = build(&mut overlay, &flow, &Heard::of(&input));
+    let mut over = shoal_app::Input::default();
+    over.inject_mouse(at, None);
+    let (_, up) = build(&mut overlay, &flow, &Heard::of(&over));
+    assert_eq!((down, up), (vec![], vec![Press::Menu(MenuInput::Settings)]));
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
 fn every_caption_is_translated_and_says_what_is_over_or_under() {
     let root = std::path::PathBuf::from(bots::data_root());
     let told: Vec<&str> = sound::CueKind::ALL
