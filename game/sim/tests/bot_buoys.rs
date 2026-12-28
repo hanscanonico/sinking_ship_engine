@@ -223,6 +223,34 @@ fn a_hard_bot_does_not_charge_for_a_ring_on_a_dry_ship() {
     );
 }
 
+/// As one across a railing would, it gets no nearer: the bot leaves it be, then tries again.
+#[test]
+fn a_bot_held_off_a_ring_lets_it_be_a_while() {
+    let profile = tier("normal");
+    let mut sim = sim_of(
+        2,
+        vec![deck::lifebuoy(Vec3::new(-9.0, 0.0, 0.0), -1)],
+        going_under(),
+    );
+    let start = Vec3::new(-12.0, 0.0, 0.0);
+    sims::place(&mut sim, 0, start, 0.0);
+    sims::place(&mut sim, 1, Vec3::new(-13.0, 0.0, 3.0), 0.0);
+    let mut duel = BotMatch::new(sim, Arc::clone(&profile));
+    let held = |duel: &mut BotMatch, seconds: f64| {
+        for _ in 0..Ticks::from_seconds(seconds) {
+            sims::place(&mut duel.sim, 0, start, 0.0);
+            duel.step();
+        }
+
+        duel.bot.brain.props().buoy
+    };
+    assert_eq!(held(&mut duel, 1.0), 0, "it goes for it");
+    let let_be = held(&mut duel, profile.bonus_give_up_s + 1.0);
+    assert_eq!(let_be, -1, "no nearer, it lets it be");
+    let again = held(&mut duel, profile.bonus_forsake_s);
+    assert_eq!(again, 0, "then goes for it again");
+}
+
 /// A shove pressed with Grab would start its windup and leave the press to nothing.
 #[test]
 fn a_bot_reaching_a_ring_presses_grab_and_not_shove() {

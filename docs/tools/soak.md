@@ -75,3 +75,17 @@ cargo run --profile play -p bots --example rivals -- --seeds 1..15 --set back_re
 cargo run --profile play -p bots --example rivals -- --mine hard --theirs hard@DIR     # against the tiers of another data folder (its fields must be ours)
 cargo run --profile play -p bots --example rivals -- --lone 1 --mine normal            # one normal seat among hard bots
 ```
+
+## Tempers: do the bots of a match play differently?
+
+`tempers` plays bots-only matches (CPU, no window) and says, for the seats of each temper (ADR
+0596): wins, places, knockouts, shoves, bonuses taken and knocked loose, metres walked, how many
+others stand within 4 m and how often none is within 8 m, the share of its time each intent has;
+then how full the fullest place is, minute by minute, and who fell in unshoved most, with the ship
+and seed to trace. Fifty matches take half a minute; a temper sits in four of five, so its wins
+are ±6% there. `--plain 1` plays the same matches with every temper left out.
+
+```sh
+cargo run --profile play -p bots --example tempers -- --ships barque,ferry,steamer,trawler,tug --seeds 1..10
+cargo run --profile play -p bots --example tempers -- --tier hard --seeds 1..10
+```

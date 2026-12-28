@@ -7,7 +7,7 @@ use std::sync::Arc;
 use common::bots::BotMatch;
 use common::{bots, deck, sims};
 use sim::ai::bot_throws::{Struck, Throw};
-use sim::ai::{BotFooting, BotProfile, BotTemper, BotThrows};
+use sim::ai::{BotFooting, BotThrows};
 use sim::input_frame::InputFrame;
 use sim::match_sim::MatchSim;
 use sim::sim_event::EventKind;
@@ -129,27 +129,6 @@ fn it_steps_off_the_line_of_a_seat_that_could_put_it_over() {
         let inboard = duel.inboard(&me, mine, &pose);
         assert_eq!(inboard.y < -0.1, exposed, "in from the side: {inboard:?}");
     }
-}
-
-#[test]
-fn every_temper_sits_in_a_match_and_leans_within_a_knobs_range() {
-    let hard = Arc::new(
-        BotProfile::for_tier(&deck::root(), "hard")
-            .unwrap()
-            .unwrap(),
-    );
-    for seed in 0..20 {
-        let dealt: Vec<BotTemper> = (0..4).map(|seat| BotTemper::of(seed, seat)).collect();
-        for temper in BotTemper::ALL {
-            assert!(dealt.contains(&temper), "seed {seed}: {dealt:?}");
-            assert_eq!(temper.lean(&hard).problems(), Vec::<String>::new());
-        }
-    }
-
-    let mut plain = (*hard).clone();
-    plain.temper_spread = 0.0;
-    let plain = Arc::new(plain);
-    assert!(Arc::ptr_eq(&BotTemper::Bruiser.lean(&plain), &plain));
 }
 
 /// Nose to nose with a seat that throws nothing, by a railing no spar shoves at.

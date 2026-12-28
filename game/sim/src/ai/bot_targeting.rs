@@ -2,6 +2,7 @@
 
 use crate::ai::bot_footing::BotFooting;
 use crate::ai::bot_profile::BotProfile;
+use crate::ai::bot_temper::BotTemper;
 use crate::ai::bot_throws::{BotThrows, Struck};
 use crate::ai::bot_view::BotView;
 use crate::ai::snap;
@@ -52,6 +53,8 @@ pub struct BotTargeting {
     let_be: IndexMap<i32, i32>,
     /// The seat it means to pay a shove back, its feud when none is fresh; -1 for none.
     grudge: i32,
+    /// This think's draws, by seat: what of it brings a bot of this temper off its perch after it.
+    draws: IndexMap<i32, f64>,
     /// This think's looks round seats: where each stood, and its probes' distances to a drop.
     looked_from: IndexMap<i32, Vec3>,
     looked: IndexMap<i32, Vec<f64>>,
@@ -84,6 +87,7 @@ impl BotTargeting {
             sparing: vec![-1, 0, 0],
             let_be: IndexMap::new(),
             grudge: -1,
+            draws: IndexMap::new(),
             looked_from: IndexMap::new(),
             looked: IndexMap::new(),
         }
@@ -111,6 +115,7 @@ impl BotTargeting {
             self.fights.push(perch);
         }
 
+        self.draws.clear();
         self.looked_from.clear();
         self.looked.clear();
         let my_pos = snap::vec3(me, "pos");
@@ -155,6 +160,11 @@ impl BotTargeting {
                 {
                     continue;
                 }
+            }
+
+            let draw = self.draw(seen, entry);
+            if draw > 0.0 && under < BotTemper::UNTIL {
+                self.draws.insert(seat, draw);
             }
 
             candidates.push(entry.clone());
@@ -349,6 +359,10 @@ impl BotTargeting {
                 base_score += self.profile.grudge_weight;
             }
 
+            if let Some(draw) = self.draws.get(&snap::int(entry, "seat")) {
+                base_score += draw;
+            }
+
             let mut bound = base_score;
             if self.profile.exposure_weight > 0.0 && distance < self.carry * 2.0 {
                 bound += self.profile.exposure_weight;
@@ -486,6 +500,74 @@ impl BotTargeting {
         edges
     }
 
+    /// Bonuses past which a seat draws a thief no more.
+    const PRIZES: usize = 3;
+
+    /// Metres round a seat with nobody else in them, for it to be on its own.
+    const LONE_M: f64 = 7.0;
+
+    /// Metres between two seats at blows.
+    const BLOWS_M: f64 = 2.0;
+
+    fn draw(&self, seen: &Snapshot, entry: &Snapshot) -> f64 {
+        let profile = &self.profile;
+        let mut draw = profile.brawl_draw;
+        // As last seen: past earshot it looks at a body once a think, and remembers it between.
+        if profile.prize_draw > 0.0 {
+            let holds = snap::ints(entry, "bonuses").len().min(Self::PRIZES);
+            draw += profile.prize_draw * holds as f64;
+        }
+
+        if profile.lone_draw > 0.0 && !self.another_within(seen, entry, Self::LONE_M) {
+            draw += profile.lone_draw;
+        }
+
+        let weak = profile.weak_draw > 0.0
+            && (snap::int(entry, "stagger") > 0
+                || snap::flag(entry, "exhausted")
+                || (snap::int(entry, "action") != PlayerAction::Idle as i32
+                    && self.another_within(seen, entry, Self::BLOWS_M)));
+        if weak {
+            draw += profile.weak_draw;
+        }
+
+        draw
+    }
+
+    /// A third seat, neither the bot nor `entry`, on its feet near `entry`.
+    fn another_within(&self, seen: &Snapshot, entry: &Snapshot, reach: f64) -> bool {
+        let pos = snap::vec3(entry, "pos");
+        let seat = snap::int(entry, "seat");
+        snap::records(seen, "seats").iter().any(|other| {
+            let third = snap::int(other, "seat");
+            third != self.seat
+                && third != seat
+                && !snap::flag(other, "out")
+                && snap::int(other, "state") != PlayerBody::Swimming as i32
+                && snap::vec3(other, "pos").distance_to(pos) < reach
+        })
+    }
+
+    /// Off everyone on its level within keep_off_m, the nearer the more; zero with none there.
+    pub fn away_from_all(&self, seen: &Snapshot, now_pos: Vec3) -> Vec2 {
+        let keep = self.profile.keep_off_m;
+        let mut away = Vec2::ZERO;
+        for entry in snap::records(seen, "seats").iter() {
+            if !self.sees_another(entry, PlayerBody::Grounded) {
+                continue;
+            }
+
+            let off = now_pos - snap::vec3(entry, "pos");
+            let level = Vec2::new(off.x, off.z);
+            let far = level.length();
+            if far < keep && SimMath::abs(off.y) < self.rules.body_height {
+                away = away + (level.normalized() * (1.0 - (far / keep)));
+            }
+        }
+
+        away
+    }
+
     /// Someone nearer the seat than the bot is at it already.
     fn fought(&self, seen: &Snapshot, entry: &Snapshot, distance: f64) -> bool {
         let pos = snap::vec3(entry, "pos");
@@ -531,7 +613,10 @@ impl BotTargeting {
 
     /// Going at it off the zones it fights over, or before it fights at all.
     pub fn off_perch(&self, entry: Option<&Snapshot>) -> bool {
-        let owed = entry.is_some_and(|entry| snap::int(entry, "seat") == self.grudge);
+        let owed = entry.is_some_and(|entry| {
+            let seat = snap::int(entry, "seat");
+            seat == self.grudge || self.draws.contains_key(&seat)
+        });
         if self.holds && !owed {
             return true;
         }

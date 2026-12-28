@@ -595,9 +595,19 @@ charged. A bot reads one before it shoves.
 _Avoid_: kill, finisher, ring-out
 
 **Temper**:
-The way a seat's bot leans from its tier: bruiser, stalker, survivor or scavenger. Every
-temper sits in a match of four bots or more.
+What a seat's bot is after, whatever its tier: bruiser, stalker, survivor, scavenger, thief,
+avenger, vulture, rover, warden or king. None sits twice in a match of ten bots or fewer.
 _Avoid_: personality, archetype, class, role
+
+**Draw**:
+What of a seat brings a bot off its own ground after it: the bonuses it holds, that it is alone,
+out of breath or at blows. Each temper has its own.
+_Avoid_: aggro, bait, lure
+
+**Roam**:
+A bot's walk round her rooms and decks of its own accord, a stop at a time. One that hides goes
+to the stop farthest from the others and stays till somebody comes.
+_Avoid_: patrol, wander, explore
 
 **Grudge**:
 A bot's leaning to the seat that shoved it lately. A feud is the grudge it bears, until
