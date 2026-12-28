@@ -473,7 +473,7 @@ pub struct Renderer {
     pub post_fx: PostFx,
     /// Read every frame: of the picture's height, how much something lies over at either end.
     pub barred: f32,
-    /// Neutral by default; `Grade::NIGHT` and `Grade::INTERIOR` for the game to blend between.
+    /// Neutral until the game sets its own.
     pub grade: Grade,
     post_gpu: tail::PostGpu,
     exposure_gpu: exposure::ExposureGpu,

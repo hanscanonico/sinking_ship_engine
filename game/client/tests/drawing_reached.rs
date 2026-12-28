@@ -525,7 +525,7 @@ struct Defined {
 
 impl Defined {
     fn path(&self) -> String {
-        // A crate root's own (`lib.rs`) go without a module: `MatchSound::on_events`.
+        // A crate root's own (`lib.rs`) go without a module: `MatchSound::play_cue`.
         let module = match self.module.as_str() {
             "" => String::new(),
             m => format!("{m}::"),
