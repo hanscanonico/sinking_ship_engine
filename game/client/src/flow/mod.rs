@@ -255,8 +255,8 @@ pub struct Flow {
     logbook: Logbook,
     logbook_path: PathBuf,
     photos: PathBuf,
-    /// When the last picture was taken, and where to.
-    photo: Option<(f64, PathBuf)>,
+    /// When the last picture was taken, and where to, or why it was not saved.
+    photo: Option<(f64, Result<PathBuf, String>)>,
     night: bool,
     /// The day whose sinking the match played is, if it is one (ADR 0190).
     daily: Option<u32>,
@@ -521,10 +521,16 @@ impl Flow {
         }
     }
 
-    /// Where the last picture went, for the few seconds its line says so.
-    pub fn photo_saved(&self) -> Option<&Path> {
-        let (at, path) = self.photo.as_ref()?;
-        (self.now - at < PHOTO_SAID).then_some(path.as_path())
+    /// Where the last picture went, or why it did not, for the few seconds its line says so.
+    pub fn photo_told(&self) -> Option<Result<&Path, &str>> {
+        let (at, told) = self.photo.as_ref()?;
+        let told = told.as_deref().map_err(String::as_str);
+        (self.now - at < PHOTO_SAID).then_some(told)
+    }
+
+    /// Known only once it is packed, its line up already.
+    pub fn photo_lost(&mut self, why: String) {
+        self.photo = Some((self.now, Err(why)));
     }
 
     pub fn asking(&self) -> Option<PauseChoice> {
@@ -772,7 +778,7 @@ impl Flow {
     fn take_photo(&mut self) -> Vec<Effect> {
         let name = photo_name(now_unix(), utc_offset_seconds());
         let path = self.photos.join(name);
-        self.photo = Some((self.now, path.clone()));
+        self.photo = Some((self.now, Ok(path.clone())));
         vec![Effect::Photo(path)]
     }
 

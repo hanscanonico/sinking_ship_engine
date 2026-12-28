@@ -327,7 +327,7 @@ fn the_photo_mode_opens_from_the_pause_takes_pictures_and_goes_back() {
         !has(&effects, |e| matches!(e, Effect::Control(_))),
         "the match stays held as the pause held it"
     );
-    assert_eq!(flow.photo_saved(), None);
+    assert_eq!(flow.photo_told(), None);
 
     let effects = flow.press(Press::Shutter);
     let [Effect::Photo(path)] = effects.as_slice() else {
@@ -335,9 +335,11 @@ fn the_photo_mode_opens_from_the_pause_takes_pictures_and_goes_back() {
     };
     assert_eq!(path.parent(), Some(folder.join(PHOTOS_FOLDER).as_path()));
     assert_eq!(path.extension().and_then(|e| e.to_str()), Some("png"));
-    assert_eq!(flow.photo_saved(), Some(path.as_path()));
+    assert_eq!(flow.photo_told(), Some(Ok(path.as_path())));
+    flow.photo_lost("no room".into());
+    assert_eq!(flow.photo_told(), Some(Err("no room")));
     flow.update(PHOTO_SAID + 1.0, Some(&Ending::default()));
-    assert_eq!(flow.photo_saved(), None, "its line goes after a while");
+    assert_eq!(flow.photo_told(), None, "its line goes after a while");
 
     let effects = flow.press(Press::PauseKey);
     assert_eq!(flow.state(), State::Paused);
@@ -1307,7 +1309,7 @@ fn a_match_played_is_kept_and_its_replay_plays_it_again() {
         panic!("one picture");
     };
     assert!(path.starts_with(folder.join(PHOTOS_FOLDER)));
-    assert_eq!(flow.photo_saved(), Some(path.as_path()));
+    assert_eq!(flow.photo_told(), Some(Ok(path.as_path())));
     assert_eq!(flow.state(), State::Replaying);
     let effects = flow.press(Press::Replay(ReplayPress::Pause));
     assert!(asks(&effects, Control::Pause(false)));

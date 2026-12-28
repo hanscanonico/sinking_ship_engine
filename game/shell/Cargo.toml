@@ -12,6 +12,7 @@ drawing = { path = "../drawing" }
 # The online screens' models read the rooms' rosters and the server's rules (ADR 0118).
 net = { path = "../net" }
 indexmap.workspace = true
+log.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]

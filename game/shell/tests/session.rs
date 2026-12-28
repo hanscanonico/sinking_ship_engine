@@ -134,6 +134,7 @@ fn a_file_that_is_not_settings_is_the_defaults() {
     let file = TempFile::new("garbage");
     file.write("not json at all");
     assert_eq!(GameSettings::read(file.path()).music, 0.6);
+    let _ = std::fs::remove_file(shell::files::aside(file.path()));
 }
 
 #[test]

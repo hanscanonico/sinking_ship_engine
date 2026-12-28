@@ -1812,6 +1812,9 @@ msgstr "Modalità foto · %s, %s, %s per volare · %s più veloce · %s, %s per 
 msgid "Saved to %s"
 msgstr "Salvata in %s"
 
+msgid "The picture could not be saved: %s"
+msgstr "Impossibile salvare la foto: %s"
+
 # Sound captions
 msgid "Sound captions"
 msgstr "Sottotitoli dei suoni"

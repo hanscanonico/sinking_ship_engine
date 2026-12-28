@@ -187,8 +187,8 @@ impl<'a> Screens<'a, '_> {
             (flow.replay_paused(), flow.replay_pace()),
             flow.watched_from() == Some(WatchedFrom::List),
         );
-        if let Some(path) = flow.photo_saved() {
-            plate.hints = lang.f("Saved to %s", &[short(path).into()]);
+        if let Some(told) = flow.photo_told() {
+            plate.hints = photo_line(lang, told.map(short));
         }
         if flow.seeking() {
             if let Some((_, whole)) = plate.clock.split_once(" / ") {
@@ -253,8 +253,8 @@ impl<'a> Screens<'a, '_> {
 
     fn photo(&mut self) {
         let (heard, lang, flow) = (self.heard(), self.lang(), self.flow);
-        let line = match flow.photo_saved() {
-            Some(path) => lang.f("Saved to %s", &[path.display().to_string().into()]),
+        let line = match flow.photo_told() {
+            Some(told) => photo_line(lang, told.map(|path| path.display().to_string())),
             None if flow.keys().pad => {
                 let named = |button| crate::pad::word_of(button, lang, heard.pad.family);
                 let mut said = vec![lang.t("Left stick")];
@@ -357,6 +357,13 @@ impl<'a> Screens<'a, '_> {
         if self.heard().again {
             self.keyed(Press::Results(ResultsPress::Again));
         }
+    }
+}
+
+fn photo_line(lang: &Language, told: Result<String, &str>) -> String {
+    match told {
+        Ok(path) => lang.f("Saved to %s", &[path.into()]),
+        Err(why) => lang.f("The picture could not be saved: %s", &[why.into()]),
     }
 }
 

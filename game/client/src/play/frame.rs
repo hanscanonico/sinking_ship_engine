@@ -274,6 +274,9 @@ impl Play {
         shots: &[String],
         input: &Input,
     ) -> (Vec<crate::flow::Press>, Option<FrameStats>) {
+        if let (Some(why), Some(flow)) = (self.photo.lost(), &mut self.flow) {
+            flow.photo_lost(why);
+        }
         let r = &mut *ctx.renderer;
         let finder = self.finder_seen();
         let overlay = self.overlay.get_or_insert_with(overlay::Overlay::new);

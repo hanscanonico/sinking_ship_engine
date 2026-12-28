@@ -1,6 +1,7 @@
 //! The photo mode's eye (ADR 0186): free while it frames, a lens the wheel zooms.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::written_off::WrittenOff;
 
@@ -17,16 +18,15 @@ pub struct Photo {
     framing: Option<(bool, f32)>,
     /// Photos being packed and written off the frame: a large one takes it a second.
     writing: WrittenOff,
+    /// Why the last one that could not be saved was not.
+    lost: Arc<Mutex<Option<String>>>,
 }
 
-fn save(path: &Path, px: &[u8], w: u32, h: u32) {
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    match image::save_buffer(path, px, w, h, image::ExtendedColorType::Rgba8) {
-        Ok(()) => log::info!("{}: a photo of {w} by {h}", path.display()),
-        Err(e) => log::error!("{}: {e}", path.display()),
-    }
+fn save(path: &Path, px: &[u8], w: u32, h: u32) -> Result<(), String> {
+    let folder = path.parent().map_or(Ok(()), std::fs::create_dir_all);
+    folder.map_err(|why| why.to_string())?;
+    image::save_buffer(path, px, w, h, image::ExtendedColorType::Rgba8)
+        .map_err(|why| why.to_string())
 }
 
 impl Photo {
@@ -54,7 +54,20 @@ impl Photo {
 
     /// RGBA8 `px` of `w` by `h` saved at `path`, without holding the frame.
     pub fn write(&mut self, path: PathBuf, px: Vec<u8>, w: u32, h: u32) {
-        self.writing.start(move || save(&path, &px, w, h));
+        let lost = Arc::clone(&self.lost);
+        self.writing.start(move || match save(&path, &px, w, h) {
+            Ok(()) => log::info!("{}: a photo of {w} by {h}", path.display()),
+            Err(why) => {
+                log::error!("{}: {why}", path.display());
+                *lost.lock().unwrap_or_else(PoisonError::into_inner) = Some(why);
+            }
+        });
+    }
+
+    /// Once for a photo that could not be saved: why.
+    pub fn lost(&self) -> Option<String> {
+        let mut lost = self.lost.lock().unwrap_or_else(PoisonError::into_inner);
+        lost.take()
     }
 
     pub fn lens(&self) -> Option<f32> {
@@ -93,6 +106,18 @@ mod tests {
         assert_eq!((read.width(), read.height()), (64, 48));
         assert_eq!(read.into_raw(), px);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_photo_that_could_not_be_saved_says_why_once() {
+        let dir = std::env::temp_dir().join(format!("lod_photo_lost_{}", std::process::id()));
+        std::fs::write(&dir, b"a file where its folder is to be").expect("written");
+        let mut photo = Photo::default();
+        photo.write(dir.join("a.png"), vec![0; 4], 1, 1);
+        photo.writing.join();
+        assert!(photo.lost().is_some());
+        assert_eq!(photo.lost(), None);
+        let _ = std::fs::remove_file(dir);
     }
 
     #[test]
