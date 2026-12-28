@@ -605,6 +605,48 @@ fn the_out_plate_skips_to_the_result() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+/// ADR 0585.
+#[test]
+fn a_match_watched_on_is_skipped_from_the_pause() {
+    let folder = temp_folder("skip-later");
+    let mut flow = flow(&folder);
+    flow.press(Press::Menu(MenuInput::Play));
+    flow.made(Ok(()));
+    flow.press(Press::PauseKey);
+    assert!(!flow.pause_model().skip, "still in it");
+    assert!(flow.press(Press::Pause(PauseChoice::Skip)).is_empty());
+    flow.press(Press::Pause(PauseChoice::Resume));
+    let out = Ending {
+        out_due: true,
+        out: Some(Arc::new(OutModel {
+            title: "Overboard".into(),
+            hint: String::new(),
+        })),
+        ..Ending::default()
+    };
+    flow.update(1.0, Some(&out));
+    flow.update(1.0 + PRESS_GUARD, Some(&out));
+    flow.press(Press::Results(ResultsPress::Pause));
+    assert!(!flow.results_screen().out_up(), "watched on");
+
+    flow.press(Press::PauseKey);
+    assert!(flow.pause_model().skip);
+    let effects = flow.press(Press::Pause(PauseChoice::Skip));
+    assert!(asks(&effects, Control::Pause(false)));
+    assert!(asks(&effects, Control::Skip(true)));
+    assert!(matches!(effects.last(), Some(Effect::GrabCursor(false))));
+    assert_eq!(flow.state(), State::Playing);
+    flow.update(5.0, Some(&out));
+    assert!(flow.skipping() && flow.results_screen().out_up());
+
+    // The plate stops it, as when the skip was asked there.
+    flow.update(5.0 + PRESS_GUARD, Some(&out));
+    let effects = flow.press(Press::Results(ResultsPress::Pause));
+    assert!(asks(&effects, Control::Skip(false)));
+    assert!(!flow.skipping() && !flow.results_screen().out_up());
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 /// ADR 0107.
 #[test]
 fn the_win_plate_offers_continue_and_results() {

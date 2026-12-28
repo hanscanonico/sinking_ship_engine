@@ -8,6 +8,7 @@ use shell::logbook::{Entry, Honour, Played};
 use shell::match_results::{
     OutModel, ResultsAction, ResultsModel, ResultsPress, ResultsScreen, WinModel,
 };
+use shell::pause_menu::PauseChoice;
 use std::sync::Arc;
 
 /// A match newly made, or none, has told nothing: `Outcome::default()`.
@@ -168,6 +169,18 @@ impl Flow {
         if let Err(why) = self.logbook.save(&self.logbook_path) {
             log::warn!("the logbook is not kept: {why}");
         }
+    }
+
+    /// The out plate comes back with it, to say how far the skip has got and to stop it.
+    pub(super) fn skip_from_pause(&mut self) -> Vec<Effect> {
+        let mut effects = self.pause_press(PauseChoice::Resume);
+        self.outcome.screen.reopen_out(self.now);
+        self.outcome.skipping = true;
+        effects.extend([
+            Effect::Control(Control::Skip(true)),
+            Effect::GrabCursor(false),
+        ]);
+        effects
     }
 
     /// Online, Again is Back to room and Menu leaves the room; nothing is skipped or replayed.

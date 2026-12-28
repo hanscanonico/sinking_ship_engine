@@ -552,7 +552,11 @@ impl Flow {
         }
         let seats = shell::Seats::offline();
         let watching = self.kind() == Some(Kind::Watched) || self.out().is_some();
-        pause_menu::model(&shell::Words::new(&self.lang, &self.keys, &seats), watching)
+        let words = shell::Words::new(&self.lang, &self.keys, &seats);
+        pause_menu::PauseModel {
+            skip: self.out().is_some(),
+            ..pause_menu::model(&words, watching)
+        }
     }
 
     /// A server's match (ADR 0120): no pause, no skip, no replay.
@@ -747,6 +751,8 @@ impl Flow {
                 ]);
                 effects
             }
+            PauseAction::Skip if self.pause_model().skip => self.skip_from_pause(),
+            PauseAction::Skip => Vec::new(),
             PauseAction::ToMenu if self.is_online() => self.leave(),
             PauseAction::ToMenu => self.back_to_menu(),
             PauseAction::OpenSettings => {

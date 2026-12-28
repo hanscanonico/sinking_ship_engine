@@ -813,7 +813,11 @@ impl RoomDaylight {
                 apart: false,
             }
         }));
+        // Nearest first, as the rooms: the renderer leaves out the last past its table.
         let mut lit = Vec::new();
+        for (k, lift) in lifts.iter().enumerate() {
+            lit.extend(lift.gates(pose, 2 * k, shown_as));
+        }
         for (shown, &k) in (first..).zip(&near) {
             for opening in self.of(k) {
                 let beyond = match opening.beyond {
@@ -837,9 +841,6 @@ impl RoomDaylight {
                     blend: opening.blend,
                 });
             }
-        }
-        for (k, lift) in lifts.iter().enumerate() {
-            lit.extend(lift.gates(pose, 2 * k, shown_as));
         }
         (rooms, lit)
     }

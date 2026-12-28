@@ -220,6 +220,13 @@ impl ResultsScreen {
         }
     }
 
+    /// Skipped to the result from the pause: the plate says how far it has got.
+    pub fn reopen_out(&mut self, now: f64) {
+        if self.out_offered && !self.shown() && !self.won() {
+            self.out_at = Some(now);
+        }
+    }
+
     /// The out plate is offered once a match; `now` in seconds.
     pub fn update(&mut self, now: f64, out_due: bool, over: bool) {
         if !out_due {
