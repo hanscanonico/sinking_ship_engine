@@ -429,7 +429,7 @@ fn varint(bytes: &[u8], at: &mut usize) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
-    //! C#'s InputLogTests without a config, header set by hand; the rest in `tests/input_log.rs`.
+    //! C#'s InputLogTests without a config, header set by hand; the rest in `tests/replay_matches.rs`.
 
     use super::*;
 
