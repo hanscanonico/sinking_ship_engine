@@ -18,6 +18,7 @@ mod room_codec;
 mod room_fixtures;
 mod room_log;
 mod rooms;
+mod rooms_walked;
 mod secure_draws;
 mod server_rules;
 mod untrusted_peers;
