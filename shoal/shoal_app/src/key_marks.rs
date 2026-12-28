@@ -18,12 +18,11 @@ pub fn key_mark(key: KeyCode) -> Option<char> {
         fn MapVirtualKeyExW(code: u32, kind: u32, layout: isize) -> u32;
     }
     let scan = key.to_scancode()?;
-    // SAFETY: plain values in and out; 0 is the calling thread, whose layout is always one.
-    let said = unsafe {
-        let layout = GetKeyboardLayout(0);
-        let virtual_key = MapVirtualKeyExW(scan, SCAN_TO_KEY, layout);
-        MapVirtualKeyExW(virtual_key, KEY_TO_CHAR, layout)
-    };
+    // SAFETY: a plain value in and out; 0 is the calling thread.
+    let layout = unsafe { GetKeyboardLayout(0) };
+    // SAFETY: plain values in and out, the layout as the system just gave it.
+    let mapped = |code, kind| unsafe { MapVirtualKeyExW(code, kind, layout) };
+    let said = mapped(mapped(scan, SCAN_TO_KEY), KEY_TO_CHAR);
     let mark = char::from_u32(said & !DEAD)?;
     let printed = !mark.is_control() && !mark.is_whitespace();
     printed.then(|| mark.to_ascii_uppercase())
