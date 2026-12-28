@@ -321,6 +321,27 @@ fn the_code_is_typed_erased_turned_and_pasted() {
 }
 
 #[test]
+fn a_slot_taken_up_is_put_down_by_what_is_no_turn_of_it() {
+    let (rules, lang) = (rules(), english());
+    let mut menu = OnlineMenu::new(SERVER, "Ada");
+    let mut edit = |edit| {
+        menu.input(OnlineInput::Code(edit), &rules, &lang);
+        (menu.slot, menu.taken_up)
+    };
+    assert_eq!(edit(CodeEdit::TakeUp(2)), (2, true));
+    assert_eq!(edit(CodeEdit::Turn(1)), (2, true));
+    assert_eq!(edit(CodeEdit::Beside(1)), (3, true));
+    assert_eq!(edit(CodeEdit::Beside(1)), (3, true), "none past the last");
+    assert_eq!(edit(CodeEdit::TakeUp(3)), (3, false), "pressed again");
+    assert_eq!(edit(CodeEdit::TakeUp(3)), (3, true));
+    assert_eq!(edit(CodeEdit::TakeUp(0)), (0, true), "another's instead");
+    assert_eq!(edit(CodeEdit::Beside(-1)), (0, true));
+    assert_eq!(edit(CodeEdit::Type('k')), (1, false));
+    assert_eq!(edit(CodeEdit::TakeUp(1)), (1, true));
+    assert_eq!(edit(CodeEdit::PutDown), (1, false));
+}
+
+#[test]
 fn a_session_ended_says_why_and_offers_its_room_back() {
     let (rules, lang) = (rules(), english());
     let mut menu = OnlineMenu::new(SERVER, "Ada");

@@ -128,10 +128,11 @@ impl WidgetMemory {
             // Pressed on no widget: until release, nothing else lights up or takes the press.
             self.active = Some(Id::BACKGROUND);
         }
-        if let Some(f) = self.focused {
-            if !self.order.contains(&f) {
-                self.focused = None;
-            }
+        if let Some(gone) = self.focused.filter(|f| !self.order.contains(f)) {
+            // A row deleted, a button withdrawn: the focus stays where it stood in the order.
+            let stood = self.prev_order.iter().position(|id| *id == gone);
+            let last = self.order.len().checked_sub(1);
+            self.focused = stood.zip(last).map(|(at, last)| self.order[at.min(last)]);
         }
     }
 }

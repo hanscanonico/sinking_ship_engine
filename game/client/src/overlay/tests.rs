@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 const SIZE: [u32; 2] = [1600, 900];
 
-fn flow(test: &str) -> (Flow, PathBuf) {
+pub(super) fn flow(test: &str) -> (Flow, PathBuf) {
     flow_seeded(test, 3)
 }
 
@@ -35,7 +35,7 @@ fn flow_seeded(test: &str, seed: u64) -> (Flow, PathBuf) {
     (flow, folder)
 }
 
-fn build(overlay: &mut Overlay, flow: &Flow, heard: &Heard) -> (DrawList, Vec<Press>) {
+pub(super) fn build(overlay: &mut Overlay, flow: &Flow, heard: &Heard) -> (DrawList, Vec<Press>) {
     overlay.build(
         SIZE,
         &View {

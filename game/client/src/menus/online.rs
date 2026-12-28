@@ -2,12 +2,20 @@
 
 use super::parts::{choice, text_field, Typed, BORDER, CHOICE, FIELD_W, MAIN_H, PAD_X, QUIET_H};
 use super::wordmark::plate_under_the_mark;
-use crate::ui_look::{UiLook, AMBER, FIELD_BORDER, FOCUS, GOLD, PAPER, WORKING};
+use crate::ui_look::{UiLook, AMBER, FIELD_BORDER, FOCUS, GOLD, LIT, PAPER, WORKING};
 use shell::online_menu::{CodeEdit, OnlineInput, OnlineMenu};
 use shell::Language;
-use shoal_ui::{Align, Column, Id, Rect, TextStyle, Ui, VAlign, Vec2};
+use shoal_ui::{Align, Color, Column, Id, Rect, TextStyle, Ui, VAlign, Vec2};
 
-/// The Unity game's CodePicker.
+fn slot_id(at: usize) -> Id {
+    Id::new(&format!("online.slot{at}"))
+}
+
+/// `.code-slot-up`.
+const TAKEN_UP: Color = Color::rgb(97, 63, 37);
+const JOIN: &str = "online.join";
+
+/// The Unity game's CodePicker: a slot pressed is taken up, and up and down then turn its letter.
 fn code_slots(
     ui: &mut Ui,
     look: &UiLook,
@@ -16,39 +24,82 @@ fn code_slots(
     typed: &Typed,
 ) -> Vec<CodeEdit> {
     let mut edits = Vec::new();
-    let count = menu.slots.count();
-    let cells = rect.columns(count, 6.0);
+    let mut focused = None;
+    let cells = rect.columns(menu.slots.count(), 6.0);
     for (at, cell) in cells.into_iter().enumerate() {
-        let r = ui.interact(Id::new(&format!("online.slot{at}")), cell, true);
-        if r.clicked || (r.focused && menu.slot != at && !typed.text.is_empty()) {
-            edits.push(CodeEdit::Slot(at));
-        }
-        let taking = r.focused || (menu.slot == at && !ui.show_focus());
-        let border = if taking {
-            FOCUS
-        } else if r.hovered {
-            GOLD
-        } else {
-            FIELD_BORDER
-        };
-        look.field(ui, cell.inset_xy(0.0, 2.0), border);
-        let letter = menu.slots.get(at).map(String::from).unwrap_or_default();
-        let words = look.menu(22.0).align(Align::Center);
-        ui.text_in(cell, &letter, &words, VAlign::Middle);
+        let r = ui.interact(slot_id(at), cell, true);
         if r.focused {
-            let nav = ui.input().nav;
-            if nav.up {
-                edits.push(CodeEdit::Turn(1));
-            } else if nav.down {
-                edits.push(CodeEdit::Turn(-1));
-            }
-            if typed.backspace {
-                edits.push(CodeEdit::Erase);
-            }
-            edits.extend(typed.text.chars().map(CodeEdit::Type));
+            focused = Some(at);
         }
+        if r.clicked {
+            edits.push(CodeEdit::TakeUp(at));
+        }
+        let field = cell.inset_xy(0.0, 2.0);
+        let taken_up = r.focused && menu.taken_up && menu.slot == at;
+        let (border, ink) = if taken_up {
+            (LIT, LIT)
+        } else if r.focused {
+            (FOCUS, PAPER)
+        } else if r.hovered {
+            (GOLD, PAPER)
+        } else {
+            (FIELD_BORDER, PAPER)
+        };
+        look.field(ui, field, border);
+        if taken_up {
+            ui.panel(field.inset(1.0), TAKEN_UP, LIT, 2.0, 4.0);
+        }
+        let letter = menu.slots.get(at).map(String::from).unwrap_or_default();
+        let words = look.menu(22.0).color(ink).align(Align::Center);
+        ui.text_in(cell, &letter, &words, VAlign::Middle);
     }
+    let Some(at) = focused else {
+        return if menu.taken_up {
+            vec![CodeEdit::PutDown]
+        } else {
+            edits
+        };
+    };
+    if edits.is_empty() && menu.slot != at {
+        edits.push(CodeEdit::Slot(at));
+    } else if edits.is_empty() && menu.taken_up {
+        let nav = ui.input().nav;
+        let moves = [
+            (nav.up, CodeEdit::Turn(1)),
+            (nav.down, CodeEdit::Turn(-1)),
+            (nav.left, CodeEdit::Beside(-1)),
+            (nav.right, CodeEdit::Beside(1)),
+        ];
+        edits.extend(moves.into_iter().filter(|m| m.0).map(|m| m.1));
+    }
+    if typed.backspace {
+        edits.push(CodeEdit::Erase);
+    }
+    edits.extend(typed.text.chars().map(CodeEdit::Type));
+    follow(ui, menu, &edits);
     edits
+}
+
+/// The focus goes where the code's edits leave it: on the next slot, past the last on Join.
+fn follow(ui: &mut Ui, menu: &OnlineMenu, edits: &[CodeEdit]) {
+    if menu.busy {
+        return;
+    }
+    let mut after = menu.clone();
+    for edit in edits {
+        after.edit(edit.clone());
+    }
+    let id = if after.slot < after.slots.count() {
+        slot_id(after.slot)
+    } else {
+        Id::new(JOIN)
+    };
+    if ui.focused() != Some(id) {
+        ui.move_focus_to(id);
+    }
+    if after.taken_up {
+        ui.keep_up_and_down(id);
+    }
 }
 
 /// What the Online screen shows that its model does not hold.
@@ -164,11 +215,14 @@ pub fn draw_online(
             .map(OnlineInput::Code),
     );
     col.next(6.0);
-    if ui
-        .button("online.join", col.next(MAIN_H), &lang.t("Join"), &plain)
-        .clicked
-    {
+    let join = ui.button(JOIN, col.next(MAIN_H), &lang.t("Join"), &plain);
+    if join.clicked {
         out.push(OnlineInput::Join);
+    } else if join.focused && view.typed.backspace {
+        // A letter typed too many: the last one goes, from where the typing led.
+        let edits = [CodeEdit::Slot(menu.slots.count() - 1), CodeEdit::Erase];
+        follow(ui, menu, &edits);
+        out.extend(edits.map(OnlineInput::Code));
     }
     if rejoin {
         col.next(6.0);
@@ -189,9 +243,14 @@ pub fn draw_online(
     if ui
         .button("online.back", back, &lang.t("Back"), &look.button_quiet())
         .clicked
-        || ui.input().nav.back
     {
         out.push(OnlineInput::Back);
+    } else if ui.input().nav.back {
+        out.push(if menu.taken_up {
+            OnlineInput::Code(CodeEdit::PutDown)
+        } else {
+            OnlineInput::Back
+        });
     }
     out
 }

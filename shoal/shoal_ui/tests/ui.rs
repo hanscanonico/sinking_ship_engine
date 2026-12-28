@@ -385,6 +385,32 @@ fn a_toggle_flips_on_click_and_enter() {
 }
 
 #[test]
+fn a_control_gone_leaves_the_focus_to_the_one_in_its_place() {
+    let (mut ctx, inter) = context();
+    let style = ButtonStyle::new(TextStyle::new(inter, 16.0, Color::WHITE));
+    let mut frame = |names: &[&str], input: Input| {
+        let mut ui = ctx.begin([400, 300], 1.0, input);
+        for (at, name) in names.iter().enumerate() {
+            let rect = Rect::new(0.0, 40.0 * at as f32, 100.0, 30.0);
+            ui.button(*name, rect, name, &style);
+        }
+        ui.finish();
+        ctx.focused()
+    };
+    frame(&["a", "b", "c"], Input::default());
+    frame(&["a", "b", "c"], nav(DOWN));
+    assert_eq!(frame(&["a", "b", "c"], nav(DOWN)), Some(Id::new("b")));
+    assert_eq!(frame(&["a", "c"], Input::default()), Some(Id::new("c")));
+    assert_eq!(frame(&["a"], Input::default()), Some(Id::new("a")));
+    assert_eq!(frame(&[], Input::default()), None);
+    assert_eq!(
+        frame(&["a"], Input::default()),
+        None,
+        "nothing up: forgotten"
+    );
+}
+
+#[test]
 fn a_focused_list_takes_up_and_down_until_its_ends() {
     let (mut ctx, inter) = context();
     let style = ListStyle::new(TextStyle::new(inter, 16.0, Color::WHITE));

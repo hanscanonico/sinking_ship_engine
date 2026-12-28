@@ -215,6 +215,17 @@ impl<'a> Ui<'a> {
         self.ctx.mem.focused
     }
 
+    /// From the next frame, and shown: moved there by what was typed.
+    pub fn move_focus_to(&mut self, id: Id) {
+        self.ctx.mem.focused = Some(id);
+        self.ctx.mem.show_focus = true;
+    }
+
+    /// The next frame's up and down are the widget's own, and leave the focus on it.
+    pub fn keep_up_and_down(&mut self, id: Id) {
+        self.ctx.mem.capture = Some((id, true, true));
+    }
+
     pub fn button(
         &mut self,
         id: impl Into<Id>,
