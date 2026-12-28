@@ -213,6 +213,11 @@ fn the_hud_speaks_french() {
         "Cabine de première classe à deux couchettes, pont C",
         "the Titanic's rooms (#233)"
     );
+    assert_eq!(
+        fr.titled("bar, D deck"),
+        "Bar, pont D",
+        "a word spelled alike in both is known"
+    );
 }
 
 #[test]
@@ -526,6 +531,39 @@ fn every_wound_s_words_are_in_each_catalogue() {
             assert!(catalog.find(text, "").is_some(), "{code} lacks \"{text}\"");
         }
     }
+}
+
+/// What `Words::place` and `Words::grab` name: a room, a floor, a lift's kind, what hands hold.
+#[test]
+fn every_name_aboard_is_in_each_catalogue() {
+    let fleet = sim::Fleet::new(&data_root().to_string_lossy(), None);
+    let mut names = std::collections::BTreeSet::new();
+    for ship in fleet.names() {
+        let layout = fleet.layout(&ship).unwrap().expect("a ship of the fleet");
+        let layout = Arc::new(layout);
+        let spaced = |name: &str| (String::new(), name.replace('_', " "));
+        names.extend(layout.rooms.iter().map(|room| spaced(&room.name)));
+        names.extend(layout.platforms.iter().map(|floor| spaced(&floor.name)));
+        let kinds = layout.lifts.iter().map(|lift| lift.name.split(", ").next());
+        names.extend(kinds.flatten().map(spaced));
+        for held in sim::GrabReach::holdable_of(&layout) {
+            let kind = layout.props[held as usize].kind.replace('_', " ");
+            names.insert(("the".to_string(), kind));
+        }
+    }
+    assert!(names.len() > 600, "the fleet's names: {}", names.len());
+
+    let mut missing = Vec::new();
+    for code in ["fr", "es", "de", "it"] {
+        let catalog = language::load_catalog(&data_root(), code);
+        for (context, name) in names.iter().filter(|(_, name)| !name.is_empty()) {
+            let has = |part: &str| catalog.find(part, context).is_some();
+            if !has(name) && !name.split(", ").all(has) {
+                missing.push(format!("{code} [{context}] {name}"));
+            }
+        }
+    }
+    assert!(missing.is_empty(), "a catalogue lacks: {missing:#?}");
 }
 
 #[test]

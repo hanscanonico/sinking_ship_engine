@@ -1898,3 +1898,22 @@ msgstr "Naufragio del giorno · miglior posto %s · %s giorno di fila"
 # The interface's size (ADR 0193)
 msgid "Interface size"
 msgstr "Dimensione interfaccia"
+
+# The steamer's galleries, and floors of the Titanic's stairs and lifts
+msgid "forward engine room gallery"
+msgstr "galleria di prua della sala macchine"
+
+msgid "port engine room gallery"
+msgstr "galleria di babordo della sala macchine"
+
+msgid "starboard engine room gallery"
+msgstr "galleria di tribordo della sala macchine"
+
+msgid "half landing"
+msgstr "pianerottolo intermedio"
+
+msgid "lift pit"
+msgstr "fossa dell'ascensore"
+
+msgid "stair tread"
+msgstr "gradino"

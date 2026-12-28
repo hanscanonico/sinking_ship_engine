@@ -184,12 +184,13 @@ impl Language {
 
     /// `context` tells two uses of one text apart.
     pub fn t_in(&self, text: &str, context: &str) -> String {
-        match &self.catalog {
-            Some(catalog) if !text.is_empty() => {
-                catalog.find(text, context).unwrap_or(text).to_string()
-            }
-            _ => text.to_string(),
-        }
+        self.found(text, context).unwrap_or(text).to_string()
+    }
+
+    /// Never the empty text, under which a catalogue keeps its header.
+    fn found(&self, text: &str, context: &str) -> Option<&str> {
+        let catalog = self.catalog.as_ref().filter(|_| !text.is_empty())?;
+        catalog.find(text, context)
     }
 
     pub fn f(&self, pattern: &str, args: &[Arg]) -> String {
@@ -345,19 +346,12 @@ impl Language {
 
     /// Else from its parts between commas ("grand staircase, B deck"), English unless all known.
     pub fn named(&self, words: &str) -> String {
-        let whole = self.t(words);
-        if whole != words || !words.contains(", ") {
-            return whole;
+        if let Some(whole) = self.found(words, "") {
+            return whole.to_string();
         }
-        let mut parts = Vec::new();
-        for part in words.split(", ") {
-            let said = self.t(part);
-            if said == part {
-                return words.to_string();
-            }
-            parts.push(said);
-        }
-        parts.join(", ")
+        // Found, not changed: "bar" is as good French as English.
+        let parts: Option<Vec<&str>> = words.split(", ").map(|part| self.found(part, "")).collect();
+        parts.map_or_else(|| words.to_string(), |parts| parts.join(", "))
     }
 }
 
