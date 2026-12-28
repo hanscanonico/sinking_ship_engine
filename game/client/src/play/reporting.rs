@@ -68,10 +68,6 @@ impl Play {
                 }
             });
         }
-        let grabbed = ctx.input.grabbed;
-        if grabbed {
-            ctx.grab_cursor(false);
-        }
         log::info!("bug report: opened in {}", folder.display());
         self.report.open = Some(Open {
             text: String::new(),
@@ -79,8 +75,8 @@ impl Play {
             folder,
             shot_due: true,
             paused_it,
-            grabbed,
         });
+        ctx.grab_cursor(self.grabs());
     }
 
     fn report_typed(&mut self, ctx: &mut Ctx, input: &Input) {
@@ -107,9 +103,7 @@ impl Play {
                 ticking.control(Control::Pause(false));
             }
         }
-        if open.grabbed {
-            ctx.grab_cursor(self.grab_asked);
-        }
+        ctx.grab_cursor(self.grabs());
         self.report.writing.join();
         let told = if keep {
             let path = open.folder.join("report.md");
@@ -208,7 +202,7 @@ impl Play {
             lines.push(String::new());
             lines.push("```sh".into());
             lines.push(format!(
-                "cargo run --release -p bots --example replay_check -- \"{{replay}}\" --dump-at {clock} --seat {seat}"
+                "cargo run --profile play -p bots --example replay_check -- \"{{replay}}\" --dump-at {clock} --seat {seat}"
             ));
             lines.push(format!(
                 "last_one_dry --replay \"{{replay}}\" --at {clock} --seat {seat}"

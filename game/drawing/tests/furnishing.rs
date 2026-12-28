@@ -29,7 +29,7 @@ fn her_data_is_what_the_furnisher_writes() {
     assert!(
         furnishing::refurnished(&text, &layout, &rules()).0 == text,
         "data/ships/titanic.json is not as the furnisher leaves it: \
-         cargo run --release -p drawing --example furnish"
+         cargo run --profile play -p drawing --example furnish"
     );
 }
 

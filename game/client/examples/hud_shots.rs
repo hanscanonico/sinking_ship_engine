@@ -1,6 +1,6 @@
 //! The game's UI drawn on the CPU (`shoal_ui`'s software rasterizer) into `captures/ui/`.
 //! ```sh
-//! cargo run --release -p last_one_dry --example hud_shots [-- out_dir [ship [backdrop.png]]]
+//! cargo run --profile play -p last_one_dry --example hud_shots [-- out_dir [ship [backdrop.png]]]
 //! ```
 
 use shell::keys::Action;

@@ -24,7 +24,6 @@ pub(crate) struct Open {
     /// The frame as it was seen, HUD and all, is taken this frame.
     pub(crate) shot_due: bool,
     pub(crate) paused_it: bool,
-    pub(crate) grabbed: bool,
 }
 
 #[derive(Default)]

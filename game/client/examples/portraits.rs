@@ -1,7 +1,7 @@
 //! The people close up, sixteen seats' looks, for judging skin, hair, eyes and cloth.
 //! ```sh
-//! cargo run --release -p last_one_dry --example portraits -- [out_dir] [only=faces_day,hands] [seats=0,1]
-//! cargo run --release -p last_one_dry --example portraits -- [out_dir] clips=Stagger@0.4,Walk@0.3 [thrown=BACK,HEAD] [turns=0.4,2.8] [body=HEIGHT,HIGH]
+//! cargo run --profile play -p last_one_dry --example portraits -- [out_dir] [only=faces_day,hands] [seats=0,1]
+//! cargo run --profile play -p last_one_dry --example portraits -- [out_dir] clips=Stagger@0.4,Walk@0.3 [thrown=BACK,HEAD] [turns=0.4,2.8] [body=HEIGHT,HIGH]
 //! ```
 
 use glam::{Mat4, Vec3, Vec4};

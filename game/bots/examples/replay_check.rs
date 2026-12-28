@@ -1,10 +1,10 @@
 //! A replay checked tick by tick on the CPU, as the soak checks a match (ADR 0054, 0057, 0140).
 //! ```sh
-//! cargo run --release -p bots --example replay_check -- FILE.replay [--seat 0] [--every 1]
+//! cargo run --profile play -p bots --example replay_check -- FILE.replay [--seat 0] [--every 1]
 //! # WHEN as the game's --at (MM:SS[.s] or seconds) or tick:N; repeatable, or A..B every --every
-//! cargo run --release -p bots --example replay_check -- FILE.replay --dump-at 01:01.5 [--seat 0]
+//! cargo run --profile play -p bots --example replay_check -- FILE.replay --dump-at 01:01.5 [--seat 0]
 //! # each seat dumped (all, or --seat) has a shadow bot fed its snapshots, for its intent
-//! cargo run --release -p bots --example replay_check -- FILE.replay --dump-at 1:00..1:10 --every 0.5 [--no-bots]
+//! cargo run --profile play -p bots --example replay_check -- FILE.replay --dump-at 1:00..1:10 --every 0.5 [--no-bots]
 //! ```
 
 use bots::checks::{self, clock};

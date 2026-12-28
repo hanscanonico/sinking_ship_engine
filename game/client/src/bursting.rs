@@ -1,14 +1,12 @@
 //! Her rooms bursting in her walls' own paints: sides bowed, then torn, and what flies (ADR 0322).
 
+use crate::draw_layers::layers;
 use crate::her_frame::Placed;
-use drawing::burst_look::{self, BurstLook, Bursting, Felt};
+use drawing::burst_look::{self, Bursting, Felt};
 use drawing::burst_skin::Skin;
 use drawing::{MeshBuilder, ShipPaint};
 use glam::{Mat4, Vec3};
-use shoal_render::{
-    DrawItem, MaterialHandle, MeshHandle, Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA,
-    LAYER_OPEN_AIR,
-};
+use shoal_render::{DrawItem, MaterialHandle, MeshHandle, Renderer, Vertex};
 use sim::ship_layout::ShipLayout;
 
 const SHARD_KINDS: usize = 3;
@@ -133,7 +131,7 @@ impl Bursts {
                 continue;
             }
             let on = piece(look.x as f32);
-            let layers = layers(look);
+            let layers = layers(look.inside);
             let mut put = |mesh: MeshHandle, material: MaterialHandle, at: Mat4| {
                 items.push(DrawItem::new(mesh, material, at).with_layers(layers));
             };
@@ -166,14 +164,5 @@ impl Bursts {
         for mesh in meshes.chain(self.shards).chain([self.rivet]) {
             r.remove_mesh(mesh);
         }
-    }
-}
-
-/// As her body's faces there are drawn.
-fn layers(look: &BurstLook) -> u32 {
-    if look.inside {
-        LAYER_INSIDE | LAYER_NO_SEA
-    } else {
-        LAYER_OPEN_AIR
     }
 }

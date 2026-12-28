@@ -36,7 +36,7 @@ impl Play {
                 }
                 Effect::GrabCursor(grab) => {
                     self.grab_asked = grab;
-                    ctx.grab_cursor(grab);
+                    ctx.grab_cursor(self.grabs());
                 }
                 Effect::ApplySettings { window } => self.apply_settings(ctx, window),
                 Effect::ShowShip(config) => {

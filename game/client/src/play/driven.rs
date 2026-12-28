@@ -77,7 +77,7 @@ impl Play {
         let driven = Driven {
             shots: asked.shots,
             injected: (self.dev.playtest.as_ref())
-                .and_then(|p| p.input(ctx.input, size, self.grab_asked)),
+                .and_then(|p| p.input(ctx.input, size, self.grabs())),
             placed: asked.place.is_some(),
         };
         if let Some(ask) = asked.online {

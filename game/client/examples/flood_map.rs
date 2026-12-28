@@ -1,6 +1,6 @@
 //! Her water inside as `FloodField` runs it, from above, by the CPU alone (ADR 0159).
 //! ```sh
-//! cargo run --release -p last_one_dry --example flood_map -- [ship [X Y Z [FROM TO EVERY]]]
+//! cargo run --profile play -p last_one_dry --example flood_map -- [ship [X Y Z [FROM TO EVERY]]]
 //! ```
 
 use drawing::flood_field::{FloodField, Flooding};
