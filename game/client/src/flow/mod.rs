@@ -23,6 +23,8 @@ mod settings;
 mod system;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod walked;
 mod watching;
 
 use crate::local_time::utc_offset_seconds;
@@ -751,9 +753,11 @@ impl Flow {
             PauseAction::Resume => {
                 self.state = State::Playing;
                 let mut effects = self.pause_asked(false);
+                // Online a plate may have come up under the pause.
+                let won = self.outcome.screen.won_up();
                 effects.extend([
-                    Effect::Control(Control::Hold(self.holds_seat())),
-                    Effect::GrabCursor(true),
+                    Effect::Control(Control::Hold(won || self.holds_seat())),
+                    Effect::GrabCursor(!self.outcome.plate_up()),
                 ]);
                 effects
             }

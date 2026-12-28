@@ -10,14 +10,14 @@ use shell::match_results::{OutModel, ResultsModel, WinModel, PRESS_GUARD};
 use shell::online_link::{self, Ask};
 use shell::settings_menu::Setting;
 
-fn temp_folder(name: &str) -> PathBuf {
+pub(super) fn temp_folder(name: &str) -> PathBuf {
     let folder =
         std::env::temp_dir().join(format!("last_one_dry-flow-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     folder
 }
 
-fn flow(folder: &Path) -> Flow {
+pub(super) fn flow(folder: &Path) -> Flow {
     Flow::new(Setup {
         data_root: PathBuf::from(bots::data_root()),
         settings_folder: folder.to_path_buf(),
@@ -49,7 +49,7 @@ fn started(effects: &[Effect]) -> (Arc<MatchConfig>, i32) {
         .expect("a match started")
 }
 
-fn over() -> Ending {
+pub(super) fn over() -> Ending {
     Ending {
         over: true,
         out_due: false,
@@ -1458,34 +1458,38 @@ fn a_match_left_early_is_kept_and_replays_to_where_it_stood() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+/// A second of the tug watched, saved with the replays.
+pub(super) fn keep_a_replay(flow: &Flow, seed: &str) -> Arc<ReplayFile> {
+    let mut choices = MatchChoices::new().with_seed(seed);
+    choices.ship = "tug".into();
+    choices.watch = true;
+    let config = config_of(flow.rules(), &choices).expect("the tug");
+    let recording = Recording {
+        choices,
+        rules: Arc::clone(flow.rules()),
+        store: flow.replay_store().clone(),
+        keep_newest: 2,
+    };
+    let order = Order::Played {
+        config,
+        seat: -1,
+        session: None,
+        recording: Some(Box::new(recording)),
+    };
+    let mut game = match_start::made_here(order).game;
+    for _ in 0..30 {
+        game.step();
+    }
+    game.record().expect("kept")
+}
+
 #[test]
 fn the_replays_kept_are_the_newest_so_many() {
     let folder = temp_folder("kept");
     let flow = flow(&folder);
     let mut saved = Vec::new();
     for seed in ["1", "2", "3"] {
-        let mut choices = MatchChoices::new().with_seed(seed);
-        choices.ship = "tug".into();
-        choices.watch = true;
-        let config = config_of(flow.rules(), &choices).expect("the tug");
-        let recording = Recording {
-            choices,
-            rules: Arc::clone(flow.rules()),
-            store: flow.replay_store().clone(),
-            keep_newest: 2,
-        };
-        let order = Order::Played {
-            config,
-            seat: -1,
-            session: None,
-            recording: Some(Box::new(recording)),
-        };
-        let mut game = match_start::made_here(order).game;
-        for _ in 0..30 {
-            game.step();
-        }
-        let file = game.record().expect("kept");
-        assert_eq!(file.ticks, 30);
+        assert_eq!(keep_a_replay(&flow, seed).ticks, 30);
         saved.push(flow.replay_store().list()[0].clone());
     }
     let kept = flow.replay_store().list();
@@ -1496,7 +1500,7 @@ fn the_replays_kept_are_the_newest_so_many() {
 }
 
 /// In a room this player hosts.
-fn in_room(phase: Phase) -> SessionShown {
+pub(super) fn in_room(phase: Phase) -> SessionShown {
     use net::room_roster::Player;
     SessionShown {
         phase,
@@ -1642,6 +1646,62 @@ fn an_online_match_goes_from_the_room_and_back_to_it() {
     )));
     assert!(has(&back, |e| matches!(e, Effect::StopMatch)));
     assert_eq!(flow.state(), State::Room);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn the_out_plate_of_an_online_match_keeps_the_pointer_and_stays_up() {
+    let folder = temp_folder("online-out");
+    let mut flow = flow(&folder);
+    flow.set_name("Ada");
+    flow.go_online(Ask::Quick);
+    flow.session(&in_room(Phase::Room));
+    flow.session(&in_room(Phase::Begun(0)));
+    flow.made(Ok(()));
+    let out = Ending {
+        out_due: true,
+        ..Ending::default()
+    };
+
+    flow.press(Press::PauseKey);
+    flow.update(1.0, Some(&out));
+    let resumed = flow.press(Press::Pause(PauseChoice::Resume));
+    assert_eq!(flow.state(), State::Playing);
+    assert!(flow.results_screen().out_up(), "out under the pause");
+    assert!(!has(&resumed, |e| matches!(e, Effect::GrabCursor(true))));
+
+    flow.update(1.0 + PRESS_GUARD + 0.1, Some(&out));
+    for unoffered in [ResultsPress::Again, ResultsPress::Skip] {
+        assert!(flow.press(Press::Results(unoffered)).is_empty());
+        assert!(flow.results_screen().out_up(), "{unoffered:?} closes it");
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn the_win_plate_of_an_online_match_holds_the_seat_and_gives_the_results() {
+    let folder = temp_folder("online-won");
+    let mut flow = flow(&folder);
+    flow.set_name("Ada");
+    flow.go_online(Ask::Quick);
+    flow.session(&in_room(Phase::Room));
+    flow.session(&in_room(Phase::Begun(0)));
+    flow.made(Ok(()));
+    let won = Ending {
+        won: true,
+        ..Ending::default()
+    };
+
+    flow.press(Press::PauseKey);
+    flow.update(1.0, Some(&won));
+    let resumed = flow.press(Press::Pause(PauseChoice::Resume));
+    assert!(flow.results_screen().won_up(), "won under the pause");
+    assert!(asks(&resumed, Control::Hold(true)));
+    assert!(!has(&resumed, |e| matches!(e, Effect::GrabCursor(true))));
+
+    flow.update(1.0 + PRESS_GUARD + 0.1, Some(&won));
+    let results = flow.press(Press::Results(ResultsPress::Again));
+    assert!(asks(&results, Control::Finish));
     let _ = std::fs::remove_dir_all(&folder);
 }
 

@@ -189,12 +189,15 @@ impl Flow {
         let baking = !online && self.baking();
         let playable = !online && !baking && self.replay_playable();
         let screen = &mut self.outcome.screen;
+        let unoffered = matches!(press, ResultsPress::Again | ResultsPress::Skip);
+        if online && unoffered && screen.out_up() {
+            return Vec::new();
+        }
         let Some(action) = screen.press(self.now, press, playable, baking) else {
             return Vec::new();
         };
         match action {
-            ResultsAction::Again if online && self.state == State::Results => self.back_to_room(),
-            ResultsAction::Again | ResultsAction::Skip if online => Vec::new(),
+            ResultsAction::Again if online => self.back_to_room(),
             ResultsAction::Menu if online => self.leave(),
             ResultsAction::Again => match self.last.clone() {
                 Some(choices) => {
