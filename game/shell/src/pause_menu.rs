@@ -11,11 +11,14 @@ pub struct PauseModel {
     pub controls: String,
     /// Offered where the match stands still under the pause.
     pub photo: bool,
+    /// "Skip to result", offered once the seat played is out (ADR 0108).
+    pub skip: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PauseChoice {
     Resume,
+    Skip,
     Menu,
     Settings,
     Photo,
@@ -25,6 +28,7 @@ pub enum PauseChoice {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PauseAction {
     Resume,
+    Skip,
     /// MatchLoop.ToMenu.
     ToMenu,
     OpenSettings,
@@ -47,6 +51,7 @@ pub fn model(words: &Words, watching: bool) -> PauseModel {
             format!("{}\n{}", words.controls(), words.switch_once_out())
         },
         photo: true,
+        skip: false,
     }
 }
 
@@ -68,6 +73,7 @@ pub fn online_model(words: &Words, out: bool) -> PauseModel {
 pub fn choose(choice: PauseChoice) -> PauseAction {
     match choice {
         PauseChoice::Resume => PauseAction::Resume,
+        PauseChoice::Skip => PauseAction::Skip,
         PauseChoice::Menu => PauseAction::ToMenu,
         PauseChoice::Settings => PauseAction::OpenSettings,
         PauseChoice::Photo => PauseAction::Photo,
