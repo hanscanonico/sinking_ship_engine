@@ -6,6 +6,7 @@ pub mod input;
 mod key_marks;
 pub mod pacing;
 pub mod pad;
+mod screen_on;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -34,6 +35,7 @@ pub struct Ctx<'a> {
     exit: &'a mut bool,
     grab: &'a mut Option<bool>,
     rumble: &'a mut (f32, f32),
+    screen_on: &'a mut bool,
     pacer: &'a mut FramePacer,
 }
 
@@ -48,6 +50,10 @@ impl Ctx<'_> {
     /// The pad in hand's strong motor and its weak one, 0 to 1, until the next frame.
     pub fn rumble(&mut self, strong: f32, weak: f32) {
         *self.rumble = (strong, weak);
+    }
+    /// Until the next frame, while the window is in front.
+    pub fn keep_screen_on(&mut self) {
+        *self.screen_on = true;
     }
     pub fn set_vsync(&mut self, vsync: bool) {
         self.renderer.set_vsync(vsync);
@@ -205,6 +211,9 @@ struct App<G: Game> {
     pads: pad::Pads,
     /// Asked for by the frame being made.
     rumble: (f32, f32),
+    /// As `rumble`.
+    screen_asked: bool,
+    screen: screen_on::ScreenOn,
     /// Pads speak to every window, so another's presses are left to it.
     focused: bool,
     start: Instant,
@@ -238,6 +247,7 @@ impl<G: Game> App<G> {
             exit: &mut self.exit,
             grab: &mut grab,
             rumble: &mut self.rumble,
+            screen_on: &mut self.screen_asked,
             pacer: &mut self.pacer,
         };
         f(&mut self.game, &mut ctx);
@@ -271,7 +281,9 @@ impl<G: Game> App<G> {
         }
         let alpha = self.clock.alpha();
         self.rumble = (0.0, 0.0);
+        self.screen_asked = false;
         self.ctx_call(|g, c| g.frame(c, dt, alpha));
+        self.screen.keep(self.screen_asked && self.focused);
         self.pads.rumble(if self.focused {
             self.rumble
         } else {
@@ -362,6 +374,7 @@ impl<G: Game> App<G> {
             return;
         }
         if self.hidden() {
+            self.screen.keep(false);
             el.set_control_flow(ControlFlow::Wait);
         } else {
             el.set_control_flow(ControlFlow::Poll);
@@ -544,6 +557,8 @@ pub fn run<G: Game>(config: AppConfig, game: G) -> Result<FrameTimes, AppError> 
         input: Input::default(),
         pads: pad::Pads::none(),
         rumble: (0.0, 0.0),
+        screen_asked: false,
+        screen: screen_on::ScreenOn::default(),
         focused,
         start: Instant::now(),
         last: Instant::now(),
