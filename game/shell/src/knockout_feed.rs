@@ -4,13 +4,12 @@ use sim::bonus_kind::BonusKind;
 use sim::match_sim::MatchSim;
 use sim::room_index::RoomIndex;
 use sim::sim_event::{EventKind, SimEvent};
-use sim::sinking::cell_map::CellMap;
-use sim::snapshot_field::{field, Snapshot};
-use sim::surfaces::Surfaces;
+use sim::snapshot_field::Snapshot;
 
 use crate::feed_text;
 use crate::hud_text::Words;
 use crate::language::Language;
+use crate::seat_room;
 
 /// A newer line pushes the oldest off.
 pub const MAX_LINES: usize = 4;
@@ -21,9 +20,6 @@ const FADE_SECONDS: f32 = 1.0;
 
 /// How far toward white a bonus's line is written from its kind's mark.
 pub const INK_LIGHTER: f32 = 0.3;
-
-/// Metres: feet this near a surface went out standing on it.
-pub const STOOD: f64 = 0.02;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct FeedLine {
@@ -204,34 +200,10 @@ impl KnockoutFeed {
         }
     }
 
-    /// Out in one of her rooms or on a deck the water reached: the cold, not the sea (SeatRoom).
     fn out_aboard(&mut self, sim: &MatchSim, snapshot: &Snapshot, seat: i32) -> bool {
-        let Some(seats) = snapshot.get("seats") else {
-            return false;
-        };
-        let seats = seats.as_records();
-        if seat < 0
-            || seat as usize >= seats.len()
-            || !field(&seats[seat as usize], "out").as_bool()
-        {
-            return false;
-        }
-        let mine = &seats[seat as usize];
-        let feet = field(mine, "pos").as_vec3();
-        if sim.surfaces.borrow().under(feet, STOOD, -1) != Surfaces::NONE {
-            return true;
-        }
         let rooms = self
             .rooms
             .get_or_insert_with(|| RoomIndex::new(sim.config.ship.clone()));
-        let step = sim.config.rules.step_height;
-        if rooms.room_at(feet, step) != -1 {
-            return true;
-        }
-        let pose = sim
-            .schedule
-            .pose_at(field(snapshot, "tick").as_i32())
-            .of_piece(field(mine, "piece").as_i32());
-        pose.cell_at(feet) != CellMap::NONE && rooms.room_around(feet, step) != -1
+        seat_room::out_aboard(rooms, sim, snapshot, seat)
     }
 }

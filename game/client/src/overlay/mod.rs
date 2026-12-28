@@ -2,6 +2,8 @@
 
 #[cfg(test)]
 mod code_typed;
+#[cfg(test)]
+mod files_broken;
 mod heard;
 mod screens;
 #[cfg(test)]

@@ -548,11 +548,13 @@ impl SettingsMenu {
                 Some(SettingsAction::ResetKeys)
             }
             SettingsInput::Defaults => {
-                // A reset of the look and the sound does not unsay the menu's language, nor the GPU.
+                // What is not this screen's look, sound or feel stays: a name typed, a GPU timed.
                 *settings = GameSettings {
                     language: settings.language.clone(),
                     timed_gpu: settings.timed_gpu.clone(),
                     automatic: settings.automatic,
+                    player_name: settings.player_name.clone(),
+                    server_url: settings.server_url.clone(),
                     ..GameSettings::default()
                 };
                 Some(SettingsAction::Apply { window: true })

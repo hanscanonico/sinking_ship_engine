@@ -64,6 +64,8 @@ pub trait Game {
     fn frame(&mut self, ctx: &mut Ctx, frame_dt: f64, alpha: f64);
     /// Lost, the pointer is already let go and the keys cleared; no frame follows while hidden.
     fn focus(&mut self, _ctx: &mut Ctx, _focused: bool) {}
+    /// Once, however the run ends: its own exit or the window closed.
+    fn closing(&mut self) {}
 }
 
 #[derive(Clone, Debug)]
@@ -553,7 +555,9 @@ pub fn run<G: Game>(config: AppConfig, game: G) -> Result<FrameTimes, AppError> 
         occluded: false,
         error: None,
     };
-    el.run_app(&mut app).map_err(AppError::EventLoop)?;
+    let ran = el.run_app(&mut app);
+    app.game.closing();
+    ran.map_err(AppError::EventLoop)?;
     // Let the GPU finish before the device drops (avoids teardown races in drivers).
     if let Some(r) = &app.renderer {
         let _ = r.ctx.device.poll(wgpu::PollType::Wait {

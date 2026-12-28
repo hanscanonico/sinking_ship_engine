@@ -353,6 +353,12 @@ impl Game for Play {
     fn frame(&mut self, ctx: &mut Ctx, dt: f64, _alpha: f64) {
         self.show_frame(ctx, dt);
     }
+
+    fn closing(&mut self) {
+        if let Some(flow) = &mut self.flow {
+            flow.closing();
+        }
+    }
 }
 
 #[cfg(test)]

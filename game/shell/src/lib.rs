@@ -25,6 +25,7 @@ pub mod replays;
 pub mod results_text;
 pub mod room_screen;
 pub mod room_text;
+mod seat_room;
 pub mod session;
 pub mod settings_menu;
 
