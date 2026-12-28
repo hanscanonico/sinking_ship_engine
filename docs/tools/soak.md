@@ -58,8 +58,15 @@ beside the sessions' games. What it finds does not depend on how many play at on
 
 `--tier hard` soaks another tier than the match's own, normal; its digests are held to nothing.
 A bot `hung` by its hands 6 s over a dry floor is a soft finding, as `stuck` is, which counts only
-bots on their feet. Read `panic` too: a tier's data changed under a running soak panics its matches.
-Soak hard too after a change to the bots: a think of 2 ticks sticks where one of 4 does not.
+bots on their feet. In the water it is `treads` (4 s of strokes that get nowhere) and `bobs` (into
+it four times in 20 s with nobody shoving, off a deck a body can stand on; the detail tells the ticks
+it stood, the metres it walked and the depth, each time); ADR 0598.
+Read `panic` too: a tier's data changed under a running soak panics its matches.
+Soak hard too after a change to the bots: a think of 2 ticks sticks where one of 4 does not, so
+a thousand hard matches are needed to see one (ADR 0598 left none in 1,000).
+
+To see why a bot is held, `--trace FROM..TO --trace-seats N` ends on a map of the floor round it, 0.1 m
+a square: `@` the bot, `.` a body stands, `:` only a leaner one, `r` a railing holds it, `#` none.
 
 ## Rivals: is a change to the bots any better?
 
@@ -82,8 +89,11 @@ cargo run --profile play -p bots --example rivals -- --lone 1 --mine normal     
 0596): wins, places, knockouts, shoves, bonuses taken and knocked loose, metres walked, how many
 others stand within 4 m and how often none is within 8 m, the share of its time each intent has;
 then how full the fullest place is, minute by minute, and who fell in unshoved most, with the ship
-and seed to trace. Fifty matches take half a minute; a temper sits in four of five, so its wins
-are ±6% there. `--plain 1` plays the same matches with every temper left out.
+and seed to trace. Then how they go out: by the cold, drowned or with her, by a shove or of
+themselves, and where; what a bot was doing as it fell in or was sent in; and how far the nearest way
+out was as each swim began, with the share of those swims that were its last. Fifty matches take
+half a minute; a temper sits in four of five, so its wins are ±6% there. `--plain 1` plays the same
+matches with every temper left out.
 
 ```sh
 cargo run --profile play -p bots --example tempers -- --ships barque,ferry,steamer,trawler,tug --seeds 1..10

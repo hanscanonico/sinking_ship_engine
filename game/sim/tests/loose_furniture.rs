@@ -632,6 +632,28 @@ fn a_seat_falling_onto_a_stair_that_rises_before_it_lands_on_it() {
     }
 }
 
+/// Stopped by the deck at the stair's head the tick it lands, it fell through the steps (ADR 0598).
+#[test]
+fn a_seat_thrown_up_a_stair_at_the_deck_over_it_lands_on_the_stair() {
+    let (foot, head) = (Vec3::new(-10.4, -2.5, -2.55), Vec3::new(-7.4, 0.0, -2.55));
+    let tread = |x: f64| foot.y + (x - foot.x) * (head.y - foot.y) / (head.x - foot.x);
+    for step in 0..60 {
+        let x = -8.4 + 0.01 * f64::from(step);
+        let from = Vec3::new(x, tread(x) + 0.01, foot.z);
+        let mut sim = sims::sim(1, None, Some(deck::layout("barque")));
+        sims::fly(&mut sim, 0, from, Vec3::new(7.8, -4.66, 0.0));
+        for tick in 0..10 {
+            sims::step_ticks(&mut sim, 1);
+            let at = sim.state.seats[0].pos;
+            assert!(
+                at.x < foot.x || at.x > head.x || at.y > tread(at.x) - 1e-3,
+                "thrown from {:.2}, tick {tick}: under the steps at {at:.2?}",
+                from.x
+            );
+        }
+    }
+}
+
 /// Hung a head over the deck below, it let a body low on the stair lean out under it.
 #[test]
 fn a_stairs_rail_holds_a_seat_on_the_stair_from_its_first_panel_and_throws_it_nowhere() {

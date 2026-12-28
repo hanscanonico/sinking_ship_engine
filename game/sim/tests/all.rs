@@ -57,6 +57,8 @@ mod bot_swim;
 mod bot_temper;
 #[path = "bot_throws.rs"]
 mod bot_throws;
+#[path = "bot_unstick.rs"]
+mod bot_unstick;
 #[path = "bot_view.rs"]
 mod bot_view;
 #[path = "brawl.rs"]

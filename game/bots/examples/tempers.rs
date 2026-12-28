@@ -16,12 +16,15 @@ use sim::input_source::InputSource;
 use sim::match_setup::{MatchSetup, Warm};
 use sim::match_state::MatchPhase;
 use sim::match_stats::MatchStats;
-use sim::player_state::{PlayerAction, PlayerBody, PlayerState};
+use sim::player_state::{Cause, PlayerAction, PlayerBody, PlayerState};
 use sim::ship_pose::ShipPose;
 use sim::sim_event::EventKind;
+use sim::sinking::CellMap;
 use sim::snapshot_field::Snapshot;
 use sim::ticks::Ticks;
+use sim::vec2::Vec2;
 use sim::vec3::Vec3;
+use sim::BodyWater;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Arc;
@@ -168,6 +171,9 @@ struct Played {
     /// Ticks to the win.
     lasted: f64,
     falls: Vec<Fall>,
+    outs: Vec<Out>,
+    hits: Vec<Hit>,
+    swims: Vec<Swim>,
 }
 
 /// A seat into the sea with nobody's shove behind it.
@@ -177,6 +183,121 @@ struct Fall {
     tick: i32,
     does: i32,
     at: Vec3,
+}
+
+/// A shove that landed on a seat, and whether it sent it into the water.
+#[derive(Clone, Copy)]
+struct Hit {
+    seat: usize,
+    does: i32,
+    from_behind: bool,
+    braced: bool,
+    sent_in: bool,
+}
+
+/// By what the one hit was doing: how often it is hit then, how often sent in, and from behind.
+fn print_hits(played: &[Played], all: &Deeds) {
+    let hits: Vec<&Hit> = played.iter().flat_map(|one| &one.hits).collect();
+    let share = |some: usize, of: usize| 100.0 * some as f64 / of.max(1) as f64;
+    println!("\nhit while      time  hits/min  sent in  behind  braced  of all sent in");
+    let sent = hits.iter().filter(|hit| hit.sent_in).count();
+    for intent in 0..Intent::COUNT {
+        let such: Vec<&&Hit> = hits.iter().filter(|hit| hit.does == intent).collect();
+        let into: Vec<&&&Hit> = such.iter().filter(|hit| hit.sent_in).collect();
+        let time = all.does[intent as usize];
+        println!(
+            "{:<11} {:>6.1}% {:>8.1} {:>7.1}% {:>6.0}% {:>6.0}% {:>9.1}%",
+            format!("{:?}", Intent::from_i32(intent).expect("an intent")),
+            100.0 * time / all.samples.max(1.0),
+            60.0 * such.len() as f64 / time.max(1.0),
+            share(into.len(), such.len()),
+            share(
+                into.iter().filter(|hit| hit.from_behind).count(),
+                into.len()
+            ),
+            share(into.iter().filter(|hit| hit.braced).count(), into.len()),
+            share(into.len(), sent),
+        );
+    }
+}
+
+/// How a seat went out: by what, and how it had last got into that water.
+#[derive(Clone, Copy)]
+struct Out {
+    cause: Cause,
+    by_a_shove: bool,
+    in_the_sea: bool,
+    wet_s: f64,
+    at_s: f64,
+}
+
+fn print_outs(played: &[Played]) {
+    let outs: Vec<&Out> = played.iter().flat_map(|one| &one.outs).collect();
+    println!("\nout by      into it by      where     share  s wet  s in");
+    for cause in [Cause::Cold, Cause::Drowned, Cause::WithHer] {
+        for (by_a_shove, by) in [(true, "a shove"), (false, "itself")] {
+            for (in_the_sea, place) in [(true, "the sea"), (false, "her rooms")] {
+                let such: Vec<&&Out> = outs
+                    .iter()
+                    .filter(|out| {
+                        out.cause == cause
+                            && out.by_a_shove == by_a_shove
+                            && out.in_the_sea == in_the_sea
+                    })
+                    .collect();
+                let mean = |of: fn(&Out) -> f64| {
+                    such.iter().map(|out| of(out)).sum::<f64>() / such.len().max(1) as f64
+                };
+                println!(
+                    "{:<11} {by:<15} {place:<9} {:>4.1}% {:>6.0} {:>5.0}",
+                    format!("{cause:?}"),
+                    100.0 * such.len() as f64 / outs.len().max(1) as f64,
+                    mean(|out| out.wet_s),
+                    mean(|out| out.at_s)
+                );
+            }
+        }
+    }
+}
+
+/// A swim in the sea: straight metres to the nearest way out as it began, and how it ended.
+#[derive(Clone, Copy)]
+struct Swim {
+    seat: usize,
+    by_a_shove: bool,
+    way_out_m: Option<f64>,
+    went_out: bool,
+}
+
+/// How far off a way out lay as each swim began, and how many of them it took: near ones are waste.
+fn print_swims(played: &[Played]) {
+    let swims: Vec<&Swim> = played.iter().flat_map(|one| &one.swims).collect();
+    let bands = [0.0, 2.0, 4.0, 7.0, 11.0, 18.0, f64::INFINITY];
+    println!("\nway out as a swim began   swims  went out  by a shove");
+    for band in bands.windows(2).chain([[f64::INFINITY; 2].as_slice()]) {
+        let none = band[0] == f64::INFINITY;
+        let such: Vec<&&Swim> = swims
+            .iter()
+            .filter(|swim| match swim.way_out_m {
+                Some(far) => !none && far >= band[0] && far < band[1],
+                None => none,
+            })
+            .collect();
+        let count = such.len().max(1) as f64;
+        let went = such.iter().filter(|swim| swim.went_out).count() as f64;
+        let shoved = such.iter().filter(|swim| swim.by_a_shove).count() as f64;
+        let told = if none {
+            "none in reach".to_string()
+        } else {
+            format!("{:>4} to {:>4} m", band[0], band[1])
+        };
+        println!(
+            "{told:<24} {:>5.1}% {:>8.1}% {:>10.1}%",
+            100.0 * such.len() as f64 / swims.len().max(1) as f64,
+            100.0 * went / count,
+            100.0 * shoved / count,
+        );
+    }
 }
 
 /// What the seats that fell were doing, and the seats that fell most, to trace with the soak.
@@ -308,6 +429,9 @@ fn main() {
             sum.apart / sum.samples.max(1.0)
         );
     }
+    print_hits(&played, &all);
+    print_swims(&played);
+    print_outs(&played);
     print_falls(&games, &played);
 }
 
@@ -361,6 +485,10 @@ fn play(ship: &str, seed: u64, seats: usize, profile: &Arc<BotProfile>) -> Playe
     let mut did = vec![PlayerAction::Idle; count];
     let mut stood: Vec<Vec3> = runner.sim.state.seats.iter().map(|s| s.pos).collect();
     let mut falls: Vec<Fall> = Vec::new();
+    let mut outs: Vec<Out> = Vec::new();
+    let mut entered = vec![(0, false, false); count];
+    let mut hits: Vec<Hit> = Vec::new();
+    let mut swims: Vec<Swim> = Vec::new();
     let mut seen: Vec<BTreeSet<(i32, i32, i32)>> = vec![BTreeSet::new(); count];
     let window = Ticks::from_seconds(config.rules.credit_window);
     while !runner.is_over() && !stats.ended && runner.tick() < LONGEST {
@@ -371,7 +499,43 @@ fn play(ship: &str, seed: u64, seats: usize, profile: &Arc<BotProfile>) -> Playe
                 EventKind::EnteredWater => {
                     let seat = &runner.sim.state.seats[event.seat as usize];
                     let mine = temper_of[event.seat as usize];
-                    if seat.last_hit_by >= 0 && tick - seat.last_hit_at < window {
+                    let shoved = seat.last_hit_by >= 0 && tick - seat.last_hit_at < window;
+                    let surfaces = runner.sim.surfaces.borrow();
+                    let pose = runner.sim.pose();
+                    let sea = pose.cell_at(seat.pos) == CellMap::NONE
+                        || BodyWater::outside(&surfaces, &pose, seat.pos);
+                    entered[event.seat as usize] = (tick, shoved, sea);
+                    if sea {
+                        let rules = &config.rules;
+                        let reach = seat.cold * rules.swim_speed;
+                        let out = surfaces.nearest_climb(
+                            seat.pos,
+                            &pose,
+                            rules,
+                            reach,
+                            rules.climb_reach,
+                            0.0,
+                        );
+                        swims.push(Swim {
+                            seat: event.seat as usize,
+                            by_a_shove: shoved,
+                            way_out_m: out.map(|climb| {
+                                Vec2::new(climb.aim.x - seat.pos.x, climb.aim.z - seat.pos.z)
+                                    .length()
+                            }),
+                            went_out: false,
+                        });
+                    }
+
+                    if shoved {
+                        let last = hits
+                            .iter_mut()
+                            .rev()
+                            .find(|hit| hit.seat == event.seat as usize);
+                        if let Some(hit) = last {
+                            hit.sent_in = true;
+                        }
+
                         deeds[mine].was_sent += 1.0;
                         deeds[temper_of[seat.last_hit_by as usize]].sent_others += 1.0;
                     } else {
@@ -383,6 +547,34 @@ fn play(ship: &str, seed: u64, seats: usize, profile: &Arc<BotProfile>) -> Playe
                             at: seat.pos,
                         });
                     }
+                }
+                EventKind::ShoveLanded => {
+                    let seats = &runner.sim.state.seats;
+                    let (by, hit) = (&seats[event.seat as usize], &seats[event.target as usize]);
+                    let off = Vec2::new(by.pos.x - hit.pos.x, by.pos.z - hit.pos.z);
+                    hits.push(Hit {
+                        seat: event.target as usize,
+                        does: does[event.target as usize].load(Ordering::Relaxed),
+                        from_behind: Vec2::from_angle(hit.facing).dot(off) < 0.0,
+                        braced: hit.bracing,
+                        sent_in: false,
+                    });
+                }
+                EventKind::SeatOut => {
+                    let (since, by_a_shove, in_the_sea) = entered[event.seat as usize];
+                    let seat = event.seat as usize;
+                    let last = swims.iter_mut().rev().find(|swim| swim.seat == seat);
+                    if let Some(swim) = last.filter(|_| in_the_sea) {
+                        swim.went_out = true;
+                    }
+
+                    outs.push(Out {
+                        cause: event.cause,
+                        by_a_shove,
+                        in_the_sea,
+                        wet_s: f64::from(tick - since) * Ticks::SECONDS_PER_TICK,
+                        at_s: f64::from(tick) * Ticks::SECONDS_PER_TICK,
+                    });
                 }
                 EventKind::BonusTaken => deeds[temper_of[event.seat as usize]].bonuses += 1.0,
                 EventKind::BonusKnockedLoose if event.credit >= 0 => {
@@ -463,5 +655,8 @@ fn play(ship: &str, seed: u64, seats: usize, profile: &Arc<BotProfile>) -> Playe
         close,
         lasted: f64::from(runner.tick()),
         falls,
+        outs,
+        hits,
+        swims,
     }
 }

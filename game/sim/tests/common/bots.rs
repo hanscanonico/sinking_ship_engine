@@ -99,6 +99,16 @@ pub fn dry(layout: &ShipLayout) -> Arc<ShipPose> {
     flooded(layout, -layout.freeboard, &IndexMap::new())
 }
 
+/// The same pose with her rooms in it, no water in any: a plain scenario's is all sea.
+pub fn dry_within(layout: &ShipLayout, pose: &ShipPose) -> Arc<ShipPose> {
+    let structure = layout.structure.as_ref().expect("a structure");
+    let mut made = pose.clone();
+    made.levels = vec![-100.0; structure.cells.len()];
+    made.pockets = vec![0.0; structure.cells.len()];
+    made.cells = Some(Arc::new(CellMap::new(Arc::clone(structure))));
+    Arc::new(made)
+}
+
 pub fn graph_of(layout: &Arc<ShipLayout>) -> Shared<WalkGraph> {
     let surfaces = Shared::new(deck::surfaces(layout));
     Shared::new(WalkGraph::new(

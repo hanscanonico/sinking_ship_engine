@@ -25,9 +25,18 @@ pub struct BotRefuge {
     now: Option<LowestSeen>,
     now_tick: i32,
     marked: u64,
+    /// The tick the water last called it back up, and the one it stays up till.
+    called: i32,
+    stays: i32,
 }
 
 impl BotRefuge {
+    /// Seconds within which a second call back up is of the same going down.
+    const AGAIN_S: f64 = 10.0;
+
+    /// Seconds it then stays up: the rule that sends it down and the one that calls it disagree.
+    const STAYS_S: f64 = 8.0;
+
     pub fn new(graph: Shared<WalkGraph>, profile: Arc<BotProfile>) -> Self {
         BotRefuge {
             graph,
@@ -41,7 +50,22 @@ impl BotRefuge {
             now: None,
             now_tick: -1,
             marked: 0,
+            called: -1,
+            stays: -1,
         }
+    }
+
+    /// The water calls it back up: the second time in seconds, it is to stay there a while.
+    pub fn calls_up(&mut self, tick: i32) {
+        if self.called != -1 && tick - self.called < Ticks::from_seconds(Self::AGAIN_S) {
+            self.stays = tick + Ticks::from_seconds(Self::STAYS_S);
+        }
+
+        self.called = tick;
+    }
+
+    pub fn stays_up(&self, tick: i32) -> bool {
+        tick < self.stays
     }
 
     /// `kept`: its refuge till now, or WalkGraph::NONE.
@@ -109,8 +133,11 @@ impl BotRefuge {
             return Vec::new();
         }
 
-        let trapped = refuge != WalkGraph::NONE
-            && graph.room_of(refuge) != WalkGraph::NONE
+        if refuge == WalkGraph::NONE {
+            return graph.wade_up(at, surface, pose);
+        }
+
+        let trapped = graph.room_of(refuge) != WalkGraph::NONE
             && graph.lowest_above_water(refuge, pose) < self.clear_by;
         if !trapped && !onward {
             return Vec::new();

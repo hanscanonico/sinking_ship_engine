@@ -32,6 +32,8 @@ pub struct WalkSearch {
     queue: Vec<i32>,
     closed: Arc<Vec<u8>>,
     ways: Arc<WalkWays>,
+    /// Portals its bot could not get through, each a detour's length longer; kept by a reset.
+    pub dear: Vec<i32>,
 }
 
 impl Default for WalkSearch {
@@ -58,6 +60,18 @@ impl WalkSearch {
             queue: Vec::new(),
             closed: Arc::new(Vec::new()),
             ways: Arc::new(WalkWays::default()),
+            dear: Vec::new(),
+        }
+    }
+
+    /// Metres more by a dear portal: another way is taken if there is one, else still this one.
+    const DEAR_M: f64 = 60.0;
+
+    pub fn more_by(&self, portal: i32) -> f64 {
+        if self.dear.contains(&portal) {
+            Self::DEAR_M
+        } else {
+            0.0
         }
     }
 
@@ -235,7 +249,8 @@ impl WalkSearch {
 
                 let through = so_far
                     + (Self::apart(at, ways.portal_entry[portal]) * pace)
-                    + ways.portal_length[portal];
+                    + ways.portal_length[portal]
+                    + self.more_by(index);
                 if through < self.cost[to] {
                     self.cost[to] = through;
                     self.came_by[to] = index;

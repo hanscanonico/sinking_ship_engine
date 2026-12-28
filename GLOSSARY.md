@@ -620,7 +620,14 @@ _Avoid_: stalemate, deadlock, stare-down
 
 **Stuck**:
 Said of a bot that asks to walk and goes nowhere for twenty seconds on a floor it grips.
+In the water a bot **treads** that swims on and gets nowhere, and **bobs** that climbs out and
+is back in it time after time, with nobody shoving.
 _Avoid_: frozen, idle, jammed
+
+**Let be**:
+What a bot does with a thing it cannot get to, a bonus, a door, a ledge or a seat: it leaves it
+for another, for longer each time.
+_Avoid_: blacklist, ignore, cooldown
 
 **Autopilot**:
 A bot playing in the player's own seat.

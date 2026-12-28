@@ -22,7 +22,7 @@
 //! --cold                her shapes built by their first readers, on their ticks, not ahead
 //! --accept              this run's digests become the baseline's
 //! hard: non_finite left_world off_floor outside_hull knockouts unended panic leak replay
-//! soft: stuck hung eye_in_solid thrown lifted shaken (ADR 0054, 0278, 0375, 0409). Exits 1 on a hard finding, or CHANGED unless --accept.
+//! soft: stuck hung treads bobs eye_in_solid thrown lifted shaken (ADR 0054, 0278, 0375, 0409, 0598). Exits 1 on a hard finding, or CHANGED unless --accept.
 //! ```
 
 use bots::checks;
@@ -45,7 +45,7 @@ use sim::ship_pose::ShipPose;
 use sim::snapshot_digest::Checkpoint;
 use sim::snapshot_field::Snapshot;
 use sim::spread::{SeatSlot, Spread};
-use sim::surfaces::Surfaces;
+use sim::surfaces::{ObstacleBody, Surfaces};
 use sim::ticks::Ticks;
 use sim::transform3d::Transform3D;
 use sim::vec2::Vec2;
@@ -688,6 +688,21 @@ impl Shake {
     }
 }
 
+/// Back into the water: the ticks it stood, how deep, and how far from where it came out.
+#[derive(Clone)]
+struct Dip {
+    tick: i32,
+    stood: i32,
+    depth: f64,
+    walked: f64,
+}
+
+impl Dip {
+    fn told(&self) -> String {
+        format!("{}t {:.1}m {:.2}", self.stood, self.walked, self.depth)
+    }
+}
+
 /// Per seat, the stuck window carried from tick to tick.
 #[derive(Clone)]
 struct Watch {
@@ -702,6 +717,15 @@ struct Watch {
     steep: i32,
     /// Ticks on end hung by its hands with a dry floor under its feet.
     hung: i32,
+    /// Where its strokes last got it anywhere, the ticks since, and those it swam on in.
+    swam_to: Vec2,
+    swims: i32,
+    strokes: i32,
+    /// The times nobody shoved it into the water, the last BOBS of them.
+    dips: Vec<Dip>,
+    /// When and where it last swam.
+    wet_at: i32,
+    out_at: Vec2,
     intents: [i32; Intent::COUNT as usize],
     /// Where it stood a tick ago: its place, speed, piece, frame, body and whether it climbed.
     last: Option<(Vec3, Vec3, i32, i32, PlayerBody, bool)>,
@@ -718,6 +742,12 @@ impl Watch {
             grounded: 0,
             steep: 0,
             hung: 0,
+            swam_to: Vec2::new(f64::NAN, f64::NAN),
+            swims: 0,
+            strokes: 0,
+            dips: Vec::new(),
+            wet_at: 0,
+            out_at: Vec2::ZERO,
             intents: [0; Intent::COUNT as usize],
             last: None,
         }
@@ -735,6 +765,13 @@ impl Watch {
 }
 
 const HUNG_SECONDS: i32 = 6;
+
+/// Seconds a swimmer presses on and gets under the stuck metres; a whole cold meter is 8.
+const TREADS_SECONDS: i32 = 4;
+
+/// Into the water of itself this often within so many seconds.
+const BOBS: usize = 4;
+const BOBS_SECONDS: i32 = 20;
 
 fn hangs_over_a_dry_floor(sim: &MatchSim, pose: &Arc<ShipPose>, p: &PlayerState) -> bool {
     if !p.is_hanging() || p.is_climbing() || p.body != PlayerBody::Airborne {
@@ -962,8 +999,71 @@ impl Checker {
                 });
             }
 
-            // Stuck: grounded, asking to walk, going nowhere.
             let at = Vec2::new(p.pos.x, p.pos.z);
+            let swims = p.body == PlayerBody::Swimming && !climbs;
+            let gets_on = (at - w.swam_to).length() >= self.stuck_metres;
+            if !swims || gets_on || w.swims == 0 {
+                w.swam_to = at;
+                w.swims = i32::from(swims);
+                w.strokes = 0;
+            } else {
+                w.swims += 1;
+                w.strokes += i32::from(seen[i].walking);
+                if w.swims == TREADS_SECONDS * Ticks::RATE && w.strokes * 2 > w.swims {
+                    out.add(Finding {
+                        kind: "treads",
+                        hard: false,
+                        tick,
+                        seat,
+                        detail: format!(
+                            "swims on {TREADS_SECONDS} s and gets nowhere; {}",
+                            checks::place(&sim.config, p)
+                        ),
+                    });
+                }
+            }
+
+            let shoved = p.last_hit_by >= 0
+                && tick - p.last_hit_at < Ticks::from_seconds(rules.credit_window);
+            let dips = before.is_some_and(|(_, _, _, _, was, _)| was != PlayerBody::Swimming);
+            // Too steep to stand on, a deck slides back in whoever climbs onto it.
+            let up = state.up.get(p.piece as usize).copied().unwrap_or(0);
+            let steep = slope_of(&pose, p.piece, up);
+            let wet = p.body == PlayerBody::Swimming;
+            if wet && dips && !shoved && steep < rules.stand_limit_deg {
+                let dip = Dip {
+                    tick,
+                    stood: tick - w.wet_at,
+                    depth: pose.of_piece(p.piece).water_height(p.pos) - p.pos.y,
+                    walked: (at - w.out_at).length(),
+                };
+                w.dips.push(dip);
+                w.dips
+                    .retain(|dip| tick - dip.tick < BOBS_SECONDS * Ticks::RATE);
+                if w.dips.len() == BOBS {
+                    let told: Vec<String> = w.dips.drain(..).map(|dip| dip.told()).collect();
+                    out.add(Finding {
+                        kind: "bobs",
+                        hard: false,
+                        tick,
+                        seat,
+                        detail: format!(
+                            "into the water {BOBS} times in {BOBS_SECONDS} s, nobody shoving; does={:?} [{}] on {:.0} deg; {}",
+                            seen[i].does,
+                            told.join(", "),
+                            steep,
+                            checks::place(&sim.config, p)
+                        ),
+                    });
+                }
+            }
+
+            if wet {
+                w.wet_at = tick;
+                w.out_at = at;
+            }
+
+            // Stuck: grounded, asking to walk, going nowhere.
             let moved = (at - w.anchor).length();
             // A window not yet opened has a NaN anchor: NaN is never under the metres.
             let within = moved.partial_cmp(&self.stuck_metres) == Some(std::cmp::Ordering::Less);
@@ -1118,7 +1218,54 @@ fn trace(runner: &MatchRunner, seen: &[Seen], from: i32, to: i32, seats: &[i32])
                 "({x:.2},{y:.2},{z:.2})->{zone}"
             )),
         );
+        if tick == to {
+            eprint!("{}", room_about(runner, p));
+        }
     }
+}
+
+/// Her bow right, 0.1 m a square: `.` a body stands, `:` only a leaner one, `r` a railing holds it.
+fn room_about(runner: &MatchRunner, p: &PlayerState) -> String {
+    const SIDE: f64 = 0.1;
+    const REACH: i32 = 18;
+    let rules = &runner.sim.config.rules;
+    let surfaces = runner.sim.surfaces.borrow();
+    let mut map = String::new();
+    for down in -REACH..=REACH {
+        for across in -REACH..=REACH {
+            let mut at = p.pos + Vec3::new(across as f64 * SIDE, 0.0, down as f64 * SIDE);
+            let on = surfaces.under(at, rules.step_height, Surfaces::NONE);
+            let stands = |radius: f64, at: Vec3| {
+                !surfaces.any_obstacle(&ObstacleBody::on_foot(at, radius, rules))
+            };
+            map.push(if on == Surfaces::NONE {
+                '#'
+            } else {
+                at.y = surfaces.height_at(on, at);
+                if down == 0 && across == 0 {
+                    '@'
+                } else if surfaces.any_rail(
+                    at,
+                    rules.body_radius - 0.02,
+                    on,
+                    rules.step_height,
+                    rules.railing_height,
+                ) {
+                    'r'
+                } else if stands(rules.body_radius - 0.02, at) {
+                    '.'
+                } else if stands(rules.body_radius * 0.7, at) {
+                    ':'
+                } else {
+                    '#'
+                }
+            });
+        }
+
+        map.push('\n');
+    }
+
+    map
 }
 
 /// Under Crowd mode's fewest, a ship that takes fewer plays her most (a tug's 6 for 8).

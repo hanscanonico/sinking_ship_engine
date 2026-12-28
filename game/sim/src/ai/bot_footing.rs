@@ -197,6 +197,17 @@ impl BotFooting {
         mine < -WalkGraph::SHALLOW && pose.above_water(probe) >= mine - Self::DEEPER
     }
 
+    /// Up on a floor a step over it: from a stair's last treads a deck awash reads too deep to wade.
+    fn stepped_up(&self, surfaces: &Surfaces, probe: Vec3) -> Vec3 {
+        let on = surfaces.under(probe, self.rules.step_height, Surfaces::NONE);
+        if on == Surfaces::NONE {
+            return probe;
+        }
+
+        let floor = Self::feet_on(surfaces, on, probe);
+        probe.with_y(SimMath::max(probe.y, floor))
+    }
+
     /// Even a step down: a trench is an edge. Safe past a railing or lined up for a shove.
     pub fn danger_toward(&self, margin: &Margin<'_>, direction: Vec2) -> bool {
         let Margin {
@@ -210,9 +221,10 @@ impl BotFooting {
         } = *margin;
         let probe = my_pos + (Vec3::new(direction.x, 0.0, direction.y) * (self.margin + beyond));
         let surfaces = self.surfaces.borrow();
-        let over_shallows = probe + (Vec3::UP * WalkGraph::SHALLOW);
+        let drowns = |feet: Vec3| surfaces.wet(feet + (Vec3::UP * WalkGraph::SHALLOW), pose);
         if self.heed_water
-            && surfaces.wet(over_shallows, pose)
+            && drowns(probe)
+            && drowns(self.stepped_up(&surfaces, probe))
             && !Self::as_deep(my_pos, probe, pose)
         {
             let guarding = mark.is_some_and(|mark| snap::int(mark, "climb") > 0);
@@ -268,7 +280,7 @@ impl BotFooting {
                 surfaces.under(at, self.rules.step_height, Surfaces::NONE)
             };
             if under != Surfaces::NONE {
-                feet = surfaces.height_at(under, at);
+                feet = Self::feet_on(&surfaces, under, at);
                 if !walked.contains(&under) {
                     walked.push(under);
                 }
@@ -310,10 +322,15 @@ impl BotFooting {
                 break;
             }
 
-            feet = surfaces.height_at(surface, point);
+            feet = Self::feet_on(&surfaces, surface, point);
         }
 
         feet
+    }
+
+    /// As the sim holds a body's: on a roof unrounded they are in the room under it, and its water.
+    pub fn feet_on(surfaces: &Surfaces, surface: i32, at: Vec3) -> f64 {
+        SimMath::round_to_single(surfaces.height_at(surface, at))
     }
 
     /// As the sim asks it of a body on its feet, which ducks under what it can crawl under.
