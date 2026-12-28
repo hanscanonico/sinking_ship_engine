@@ -10,7 +10,8 @@ use sim::match_args::RunMatch;
 use sim::match_jump::MatchJump;
 use sim::match_sim::MatchSim;
 use sim::match_stats::MatchStats;
-use sim::sim_event::EventKind;
+use sim::player_state::{Cause, PlayerBody};
+use sim::sim_event::{EventKind, SimEvent};
 use sim::snapshot_field::field;
 use sim::vec3::Vec3;
 
@@ -130,6 +131,44 @@ fn a_played_match_is_shown_fed_and_resulted() {
     assert_eq!(rows[0].cells[2], "20", "the winner twice");
     if let Some(plate) = out_plate {
         assert!(plate.title.starts_with("Survived "), "{}", plate.title);
+    }
+}
+
+#[test]
+fn a_seat_the_cold_got_aboard_is_told_frozen_as_the_feed_tells_it() {
+    let config = bots::config("steamer", 1701, 3);
+    let lang = Language::english();
+    let keys = KeyWords::keyboard(&lang);
+    let seats = Seats::offline();
+    let words = Words::new(&lang, &keys, &seats);
+    let view = HudView {
+        eye_seat: 1,
+        viewed: 1,
+        ..HudView::default()
+    };
+    let mut sim = MatchSim::create(&config);
+    let on_deck = sim.state.seats[0].pos;
+    let at_sea = Vec3::new(on_deck.x, 0.0, 60.0);
+    sim.state.seats[0].body = PlayerBody::Out;
+    sim.state.seats[0].out_cause = Cause::Cold;
+    let out = SimEvent::seat_out(0, 0, 3, Cause::Cold, -1, -1);
+    for (pos, fed, said) in [
+        (on_deck, "The cold got you", "Frozen — "),
+        (at_sea, "You went into the sea", "Overboard — "),
+    ] {
+        sim.state.seats[0].pos = pos;
+        let snapshot = sim.snapshot();
+        let mut feed = KnockoutFeed::new();
+        feed.setup(&words, config.seats);
+        feed.add(&words, Some(&sim), &snapshot, std::slice::from_ref(&out));
+        assert_eq!(feed.lines()[0].text, fed);
+        let mut hud = MatchHud::new();
+        let line = hud.model(&words, &sim, &snapshot, &view).spectating;
+        assert!(line.starts_with(said), "{line}");
+        sim.state.seats[0].pos = at_sea;
+        let later = sim.snapshot();
+        let line = hud.model(&words, &sim, &later, &view).spectating;
+        assert!(line.starts_with(said), "as it went out: {line}");
     }
 }
 

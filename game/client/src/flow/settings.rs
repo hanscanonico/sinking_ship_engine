@@ -49,6 +49,7 @@ impl Flow {
             Some(SettingsAction::Apply { window }) => {
                 // The sticks swapped: the hints name the other.
                 self.say_keys();
+                self.menu.time = self.settings.time_of_day();
                 vec![Effect::ApplySettings { window }]
             }
             Some(SettingsAction::UseLanguage(code)) => {
@@ -57,8 +58,7 @@ impl Flow {
                 vec![Effect::ApplySettings { window: false }]
             }
             Some(SettingsAction::Close) => {
-                self.save_settings();
-                self.save_bindings();
+                self.save_chosen();
                 self.state = match under {
                     Under::Menu => State::Menu,
                     Under::Pause => State::Paused,
@@ -105,6 +105,18 @@ impl Flow {
             self.say_keys();
         }
         self.settings_input(under, SettingsInput::Heard { bound, clashes })
+    }
+
+    /// The game closes: settings still open are kept as if Back were pressed.
+    pub fn closing(&mut self) {
+        if matches!(self.state, State::Settings { .. }) {
+            self.save_chosen();
+        }
+    }
+
+    fn save_chosen(&mut self) {
+        self.save_settings();
+        self.save_bindings();
     }
 
     pub(super) fn save_settings(&mut self) {

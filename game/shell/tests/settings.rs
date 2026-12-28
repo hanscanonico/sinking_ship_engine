@@ -171,6 +171,8 @@ fn a_change_is_kept_to_its_range_and_asks_to_be_applied() {
         Some(SettingsAction::UseLanguage("fr".into()))
     );
     assert_eq!(settings.language, "fr");
+    settings.player_name = "Ada".into();
+    settings.server_url = "ws://lan:8080".into();
     assert_eq!(
         menu.input(&mut settings, SettingsInput::Defaults),
         Some(SettingsAction::Apply { window: true })
@@ -180,6 +182,8 @@ fn a_change_is_kept_to_its_range_and_asks_to_be_applied() {
         settings.language, "fr",
         "a reset does not unsay the language"
     );
+    let online = (settings.player_name.as_str(), settings.server_url.as_str());
+    assert_eq!(online, ("Ada", "ws://lan:8080"), "nor what is not shown");
     assert_eq!(
         menu.input(&mut settings, SettingsInput::Back),
         Some(SettingsAction::Close)

@@ -767,6 +767,40 @@ fn settings_changed_are_saved_and_read_back() {
 }
 
 #[test]
+fn a_time_of_day_set_or_reset_in_the_settings_is_the_menus_too() {
+    let folder = temp_folder("time-set");
+    let mut flow = flow(&folder);
+    flow.press(Press::Menu(MenuInput::Settings));
+    let night = SettingsInput::List(Setting::TimeOfDay, 2);
+    flow.press(Press::Settings(night));
+    assert_eq!(flow.menu().time, TimeOfDay::Night);
+    flow.press(Press::Settings(SettingsInput::Defaults));
+    assert_eq!(flow.menu().time, TimeOfDay::Afternoon);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn settings_still_open_as_the_game_closes_are_saved() {
+    use crate::bindings::KeyInput;
+
+    let folder = temp_folder("settings-closed");
+    let mut flow = flow(&folder);
+    flow.closing();
+    assert!(!folder.exists(), "nothing changed, nothing written");
+    flow.press(Press::Menu(MenuInput::Settings));
+    flow.press(Press::Settings(SettingsInput::Slider(Setting::Fov, 90.0)));
+    flow.press(Press::Settings(SettingsInput::Page(2)));
+    flow.press(Press::Settings(SettingsInput::Listen(Action::Jump)));
+    let key = KeyInput::Key(shoal_app::KeyCode::KeyJ);
+    flow.press(Press::Bind(key));
+    flow.closing();
+    let again = self::flow(&folder);
+    assert_eq!(again.settings().fov_deg, 90.0);
+    assert_eq!(again.keys().word(Action::Jump), "J");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
 fn a_match_thread_that_died_returns_to_the_menu_saying_so() {
     let folder = temp_folder("failed");
     let mut flow = flow(&folder);

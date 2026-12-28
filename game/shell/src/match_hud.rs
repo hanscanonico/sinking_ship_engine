@@ -23,6 +23,7 @@ use crate::dial_text;
 use crate::f;
 use crate::hud_text::{self, OutLine, ViewLine, Words};
 use crate::language::Language;
+use crate::seat_room;
 
 /// Seconds the sinking's banner stands once its phase begins.
 const BANNER_SECONDS: f64 = 4.0;
@@ -261,7 +262,7 @@ fn view_line(seats: &[Arc<Snapshot>], view: &HudView) -> ViewLine {
 }
 
 /// What an own seat that is out reads, or a watcher; empty for a seat still in.
-fn spectating(words: &Words, seats: &[Arc<Snapshot>], view: &HudView) -> String {
+fn spectating(words: &Words, seats: &[Arc<Snapshot>], view: &HudView, aboard: bool) -> String {
     if view.viewed < 0 {
         return String::new();
     }
@@ -282,7 +283,7 @@ fn spectating(words: &Words, seats: &[Arc<Snapshot>], view: &HudView) -> String 
             cause: Cause::from_i32(field(mine, "out_cause").as_i32()).unwrap_or_default(),
             place: field(mine, "place").as_i32(),
             seats: seats.len(),
-            aboard: false,
+            aboard,
         };
         words.spectating_from(&out, &line)
     })
@@ -312,15 +313,31 @@ pub struct MatchHud {
     rooms: Option<RoomIndex>,
     place_shown: String,
     place_seat: i32,
+    /// Whether the local seat went out aboard, as she lay then; None while it is in.
+    out_aboard: Option<bool>,
 }
 
 impl MatchHud {
     pub fn new() -> MatchHud {
         MatchHud {
-            rooms: None,
-            place_shown: String::new(),
             place_seat: -1,
+            ..MatchHud::default()
         }
+    }
+
+    fn went_out_aboard(&mut self, sim: &MatchSim, snapshot: &Snapshot, local: i32) -> bool {
+        let seats = field(snapshot, "seats").as_records();
+        let mine = usize::try_from(local).ok().and_then(|seat| seats.get(seat));
+        if !mine.is_some_and(|mine| field(mine, "out").as_bool()) {
+            self.out_aboard = None;
+            return false;
+        }
+        let rooms = self
+            .rooms
+            .get_or_insert_with(|| RoomIndex::new(sim.config.ship.clone()));
+        *self
+            .out_aboard
+            .get_or_insert_with(|| seat_room::out_aboard(rooms, sim, snapshot, local))
     }
 
     /// Down once the match has ended, but a replay keeps it up to its last tick.
@@ -404,6 +421,7 @@ impl MatchHud {
         }
         let readouts = seeing.map(|seat| self.readouts(words, sim, snapshot, seat, &pose));
         let veil = seeing.map_or_else(Veil::default, |seat| veil_of(seat, &config.rules));
+        let aboard = self.went_out_aboard(sim, snapshot, local);
 
         HudModel {
             tick,
@@ -414,7 +432,7 @@ impl MatchHud {
             goal,
             controls,
             hints,
-            spectating: spectating(words, seats, view),
+            spectating: spectating(words, seats, view, aboard),
             over_replay: view.replay,
             viewing: words.viewing(&view_line(seats, view)),
             dials,
