@@ -107,6 +107,8 @@ pub struct GameSettings {
     pub timed_gpu: Option<TimedGpu>,
     /// The preset where `quality` is [`AUTOMATIC`]: found at each start (`suit`), never saved.
     pub automatic: Preset,
+    /// Low's own render scale on this GPU and window, found with it.
+    pub low_scale: f32,
     /// [`AUTOMATIC`] for the preset's.
     pub render_scale: f32,
     /// Stops over the frame's own exposure, within [`BRIGHTNESS_MOST`].
@@ -148,6 +150,7 @@ impl Default for GameSettings {
             quality: AUTOMATIC,
             timed_gpu: None,
             automatic: graphics_quality::UNTIMED,
+            low_scale: graphics_quality::row(Preset::Low).render_scale,
             render_scale: AUTOMATIC as f32,
             brightness: 0.0,
             language: String::new(),
@@ -369,6 +372,7 @@ impl GameSettings {
             pass_ms = pass_ms.min(time());
         }
         self.automatic = suited(pass_ms);
+        self.low_scale = graphics_quality::low_scale(pass_ms, pixels);
         self.timed_gpu = Some(TimedGpu {
             name: gpu.to_string(),
             pass_ms,
@@ -376,10 +380,12 @@ impl GameSettings {
     }
 
     pub fn render_scale(&self) -> f32 {
-        if self.render_scale <= 0.0 {
-            graphics_quality::row(self.preset()).render_scale
-        } else {
+        if self.render_scale > 0.0 {
             graphics_quality::scale(self.render_scale)
+        } else if self.preset() == Preset::Low {
+            self.low_scale
+        } else {
+            graphics_quality::row(self.preset()).render_scale
         }
     }
 

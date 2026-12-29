@@ -67,6 +67,8 @@ pub(crate) struct SkinBatch {
     pub(crate) count: u32,
     /// The passes that see any of them, as `Seen::mask`'s.
     pub(crate) seen: u8,
+    /// Every `LAYER_*` bit they have.
+    pub(crate) layers: u32,
 }
 
 impl SkinBatch {
@@ -93,6 +95,8 @@ pub(crate) struct Batch {
     pub(crate) draw: u32,
     /// ADR 0051: 0 the mesh as added.
     pub(crate) lod: u8,
+    /// Every `LAYER_*` bit its instances have, told of the camera's alone.
+    pub(crate) layers: u32,
 }
 
 #[repr(C)]
@@ -129,6 +133,7 @@ pub(crate) struct Seen {
     pub(crate) fixed: bool,
     /// ADR 0063: seen by no pass, and counted.
     pub(crate) stale: bool,
+    pub(crate) layers: u32,
 }
 
 impl Seen {
@@ -139,6 +144,7 @@ impl Seen {
         mask: 0,
         fixed: false,
         stale: false,
+        layers: 0,
     };
 
     /// Of a layer not drawn from this eye.
@@ -199,6 +205,7 @@ impl Seen {
             mask,
             fixed: it.wire,
             stale: false,
+            layers: it.layers,
         }
     }
 }
@@ -262,7 +269,15 @@ pub(crate) fn add_to_batches(
             count: 1,
             draw: 0,
             lod,
+            layers: 0,
         }),
+    }
+}
+
+pub(crate) fn tell_layers(batches: &mut [Batch], slots: &[u32], seen: &[Seen]) {
+    for b in batches {
+        let mine = &slots[b.start as usize..(b.start + b.count) as usize];
+        b.layers = (mine.iter()).fold(0, |all, &k| all | seen[k as usize].layers);
     }
 }
 

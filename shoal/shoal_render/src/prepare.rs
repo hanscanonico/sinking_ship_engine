@@ -3,8 +3,8 @@
 use glam::Vec4;
 
 use crate::batch::{
-    add_to_batches, back_to_front, instance_normal, mend_order, order_into, read_list, Gather,
-    InstanceU, Instances, Lookups, Scratch, Seen, SkinBatch, Stood, CASTS, DRAW_ARGS_SIZE,
+    add_to_batches, back_to_front, instance_normal, mend_order, order_into, read_list, tell_layers,
+    Gather, InstanceU, Instances, Lookups, Scratch, Seen, SkinBatch, Stood, CASTS, DRAW_ARGS_SIZE,
     INSTANCES_PER_UPLOAD_JOB, INSTANCE_SIZE, MODEL_SIZE, SEEN_CLEAR, SEEN_PER_JOB, WATER,
 };
 use crate::{
@@ -421,6 +421,7 @@ impl Renderer {
                 Some(b) if b.mesh == it.mesh && b.material == it.material => {
                     b.count += 1;
                     b.seen |= seen;
+                    b.layers |= it.layers;
                 }
                 _ => skin_batches.push(SkinBatch {
                     mesh: it.mesh,
@@ -428,6 +429,7 @@ impl Renderer {
                     start: n,
                     count: 1,
                     seen,
+                    layers: it.layers,
                 }),
             }
         }
@@ -788,6 +790,8 @@ fn pass_batches(
         // Depth only, so any order: by page then mesh, shared buffers bound once (ADR 0018, 0047).
         if p > 0 {
             by_buffers(pages, batches);
+        } else {
+            tell_layers(batches, slots, seen);
         }
     });
     left_out

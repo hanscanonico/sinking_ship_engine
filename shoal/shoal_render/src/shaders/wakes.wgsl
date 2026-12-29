@@ -135,16 +135,23 @@ fn advance(
     let dt = wakes.step.x;
     let old = was_at(source);
     let mid = vec2<i32>(local.xy) + REACH;
+    let c = mid.y * TILE + mid.x;
     var rise = 0.0;
-    for (var y = -REACH; y <= REACH; y = y + 1) {
-        for (var x = -REACH; x <= REACH; x = x + 1) {
-            let a = max(abs(x), abs(y));
-            let b = min(abs(x), abs(y));
+    // Those of one weight added before it is taken: a third of what each on its own costs.
+    for (var a = 0; a <= REACH; a = a + 1) {
+        for (var b = 0; b <= a; b = b + 1) {
+            var alike = tile[c + a * TILE + b].x;
+            if (a > 0) {
+                alike += tile[c - a * TILE - b].x + tile[c + b * TILE - a].x + tile[c - b * TILE + a].x;
+            }
+            if (b > 0 && b < a) {
+                alike += tile[c + a * TILE - b].x + tile[c - a * TILE + b].x + tile[c + b * TILE + a].x + tile[c - b * TILE - a].x;
+            }
             let at = a * (a + 1) / 2 + b;
-            rise += wakes.kernel[at / 4][at % 4] * tile[(mid.y + y) * TILE + mid.x + x].x;
+            rise += wakes.kernel[at / 4][at % 4] * alike;
         }
     }
-    let here = tile[mid.y * TILE + mid.x];
+    let here = tile[c];
     let east = tile[mid.y * TILE + mid.x + 1];
     let west = tile[mid.y * TILE + mid.x - 1];
     let south = tile[(mid.y + 1) * TILE + mid.x];

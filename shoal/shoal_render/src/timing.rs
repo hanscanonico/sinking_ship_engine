@@ -566,6 +566,7 @@ fn frame_times(ticks: &[u64], spans: &[Span], period: f64) -> Option<FrameTimes>
     if let Some((ra, rb)) = run {
         busy += ms(ra, rb);
     }
+    let good = passes_in_turn(good);
     let passes: Vec<(u64, u64)> = good
         .iter()
         .filter(|g| g.0.kind == Kind::Pass)
@@ -595,6 +596,17 @@ fn frame_times(ticks: &[u64], spans: &[Span], period: f64) -> Option<FrameTimes>
         passes: passes.iter().map(|(a, b)| ms(*a, *b)).sum(),
         each,
     })
+}
+
+/// A tile GPU's passes overlap, their vertices drawn early: each counts from the last one's end.
+fn passes_in_turn(mut good: Vec<(Span, u64, u64)>) -> Vec<(Span, u64, u64)> {
+    good.sort_by_key(|g| (g.2, g.1));
+    let mut done = 0;
+    for (_, a, b) in good.iter_mut().filter(|g| g.0.kind == Kind::Pass) {
+        *a = (*a).max(done);
+        done = *b;
+    }
+    good
 }
 
 /// A head line, then a line per pass, step and part by cost, then the probe's steps.
@@ -733,6 +745,21 @@ mod tests {
         );
         assert!(!f.each.iter().any(|e| e.0 .2 == "lost"));
         assert!(frame_times(&[0, 0], &spans[..1], 1.0).is_none());
+    }
+
+    #[test]
+    fn a_tile_gpus_overlapping_passes_are_each_told_their_own_time() {
+        // Two passes' vertices drawn early, their pixels one pass after the other.
+        let ticks = vec![1000, 5000, 1500, 9000, 9500, 10_000];
+        let spans = [
+            span("depth", Kind::Pass, 0),
+            span("main", Kind::Pass, 2),
+            span("tonemap", Kind::Pass, 4),
+        ];
+        let f = frame_times(&ticks, &spans, 1000.0).expect("times");
+        let told: Vec<(&str, f64)> = f.each.iter().map(|e| (e.0 .2, e.1)).collect();
+        assert_eq!(told, [("depth", 4.0), ("main", 4.0), ("tonemap", 0.5)]);
+        assert!((f.passes - 8.5).abs() < 1e-9 && (f.busy - 8.5).abs() < 1e-9);
     }
 
     #[test]

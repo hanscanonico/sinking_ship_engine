@@ -25,6 +25,11 @@ struct Material {
     wear_edge: vec4<f32>,         // rgb, roughness
     wear_grime: vec4<f32>,        // rgb, roughness
 };
+// False in a pipeline whose materials never ask for it, its code left out (`made.rs`, ADR 0606).
+override HAS_WINDOW: bool = true;
+override HAS_ICE: bool = true;
+override HAS_PLATING: bool = true;
+
 @group(1) @binding(0) var<uniform> mat: Material;
 @group(1) @binding(1) var t_base: texture_2d<f32>;
 @group(1) @binding(2) var t_normal: texture_2d<f32>;

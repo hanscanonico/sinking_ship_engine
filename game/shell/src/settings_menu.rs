@@ -553,6 +553,7 @@ impl SettingsMenu {
                     language: settings.language.clone(),
                     timed_gpu: settings.timed_gpu.clone(),
                     automatic: settings.automatic,
+                    low_scale: settings.low_scale,
                     player_name: settings.player_name.clone(),
                     server_url: settings.server_url.clone(),
                     ..GameSettings::default()

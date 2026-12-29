@@ -354,9 +354,9 @@ fn clear_mirrored(world: vec3<f32>, r: vec3<f32>, geo: vec3<f32>, rough: f32, la
     return env * horizon * horizon;
 }
 
-fn clear_room(world: vec3<f32>, geo: vec3<f32>, r: vec3<f32>, inside: bool) -> RoomLit {
+fn clear_room(i: VsOut, geo: vec3<f32>, r: vec3<f32>, inside: bool) -> RoomLit {
     if (inside) {
-        return room_lit(world, geo, geo, r);
+        return room_lit(i.world, geo, geo, r, rooms_near(i.clip.xy, i.view_z));
     }
     return RoomLit(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
 }
@@ -1632,7 +1632,7 @@ fn froth_out(i: VsOut, face: Face) -> vec4<f32> {
     let sky = select(1.0, g.sky_params.w, inside);
     let sun = clear_sun(i.world, geo, i.view_z);
     let l = normalize(g.sun_dir.xyz);
-    let room = clear_room(i.world, geo, reflect(-v, face.n), inside);
+    let room = clear_room(i, geo, reflect(-v, face.n), inside);
     let falling = mix(sh_irradiance(geo) * sky, room.irr, room.w) / PI + g.sun_color.rgb * max(dot(geo, l), 0.0) * sun / PI;
     let white = WHITEWATER * face.tone;
     var lit = white * falling;
@@ -2018,7 +2018,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let sun = clear_sun(i.world, geo, i.view_z);
     let l = normalize(g.sun_dir.xyz);
     if (field && !torrent) { lining_told = 1.0 - smoothstep(AIRY_NEAR.x, AIRY_NEAR.y, dist); }
-    let room = clear_room(i.world, geo, r, inside);
+    let room = clear_room(i, geo, r, inside);
     let falling = mix(sh_irradiance(geo) * sky, room.irr, room.w) / PI + g.sun_color.rgb * max(dot(geo, l), 0.0) * sun / PI;
     // Thrown a little aside, another way each frame: what parts rays side by side then blurs.
     let turn = shadow_turn(i.clip.xy);
@@ -2132,7 +2132,7 @@ fn glass_out(i: VsOut, front: bool, base: vec4<f32>, aa_rough: f32) -> vec4<f32>
     let body = base.rgb * cover;
     let sun = clear_sun(i.world, geo, i.view_z);
     let l = normalize(g.sun_dir.xyz);
-    let room = clear_room(i.world, geo, reflect(-v, geo), inside);
+    let room = clear_room(i, geo, reflect(-v, geo), inside);
     let falling = mix(sh_irradiance(geo) * sky, room.irr, room.w) / PI + g.sun_color.rgb * max(dot(geo, l), 0.0) * sun / PI;
     var lit = clear_mirrored(i.world, reflect(-v, geo), geo, rough, i.layers, room) * fv;
     lit += clear_glint(geo, v, vec3<f32>(0.04), rough) * sun;

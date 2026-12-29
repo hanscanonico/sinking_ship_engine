@@ -227,8 +227,8 @@ msgstr "jugar de nuevo"
 
 # Graphics
 
-msgid "Half the 3D resolution, and none of the light bounced between surfaces, the reflections worked out on the screen, the clouds and fog with depth, the shadows where things touch or the glow."
-msgstr "La mitad de la resolución 3D, y nada de la luz rebotada entre superficies, los reflejos calculados en pantalla, las nubes y la niebla con volumen, las sombras donde las cosas se tocan ni el resplandor."
+msgid "At most half the 3D resolution, and none of the light bounced between surfaces, the reflections worked out on the screen, the clouds and fog with depth, the shadows where things touch or the glow."
+msgstr "Como mucho la mitad de la resolución 3D, y nada de la luz rebotada entre superficies, los reflejos calculados en pantalla, las nubes y la niebla con volumen, las sombras donde las cosas se tocan ni el resplandor."
 
 msgid "Every part of the look but the light bounced between surfaces and the shadows where things touch, at the full resolution."
 msgstr "Todo el aspecto salvo la luz rebotada entre superficies y las sombras donde las cosas se tocan, a resolución completa."

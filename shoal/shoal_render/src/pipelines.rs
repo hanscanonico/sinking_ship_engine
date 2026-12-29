@@ -1,5 +1,6 @@
 //! The passes' shaders and pipelines, and the bind group layouts they share.
 
+use crate::made::{self, Made};
 use crate::raster::{self, Raster};
 use crate::{
     bind, frame_group, targets, Vertex, VertexLayout, DEPTH_FORMAT, HDR_FORMAT, SEA_MASK_FORMAT,
@@ -67,8 +68,8 @@ impl Layouts {
 }
 
 pub(crate) struct Pipelines {
-    pub pbr: wgpu::RenderPipeline,
-    pub pbr_depth: wgpu::RenderPipeline,
+    pub pbr: Made,
+    pub pbr_depth: Made,
     pub clear: wgpu::RenderPipeline,
     /// The depth alone of simulated water, before `clear`: what lies behind it is left out.
     pub clear_front: wgpu::RenderPipeline,
@@ -141,11 +142,12 @@ impl Pipelines {
         layouts: &Layouts,
         extension: &str,
         beside: Beside,
-    ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
+    ) -> (Made, Made) {
         let (frame_layout, material_layout) = (&layouts.frame, &layouts.material);
-        let pbr_module = shader_with(device, "pbr", "pbr", extension);
-        let pbr_layout = bind::pipeline_layout(device, "pbr", &[frame_layout, material_layout]);
-        let pbr = || {
+        let module = shader_with(device, "pbr", "pbr", extension);
+        let layout = bind::pipeline_layout(device, "pbr", &[frame_layout, material_layout]);
+        let (pbr_module, pbr_layout) = (module.clone(), layout.clone());
+        let pbr = move |device: &wgpu::Device, constants: &[(&str, f64)]| {
             Raster {
                 label: "pbr",
                 layout: Some(&pbr_layout),
@@ -160,13 +162,13 @@ impl Pipelines {
                 )),
                 fragment: Some(("fs", &[Some(HDR_FORMAT.into())])),
             }
-            .made(device)
+            .made_with(device, constants)
         };
-        let pbr_depth = || {
+        let pbr_depth = move |device: &wgpu::Device, constants: &[(&str, f64)]| {
             Raster {
                 label: "pbr depth",
-                layout: Some(&pbr_layout),
-                module: &pbr_module,
+                layout: Some(&layout),
+                module: &module,
                 vertex: "vs",
                 corners: &[Some(Vertex::LAYOUT)],
                 cull: Some(wgpu::Face::Back),
@@ -184,9 +186,9 @@ impl Pipelines {
                     ],
                 )),
             }
-            .made(device)
+            .made_with(device, constants)
         };
-        beside.both(pbr, pbr_depth)
+        beside.both(|| Made::new(device, pbr), || Made::new(device, pbr_depth))
     }
 
     // ADR 0028: premultiplied, both faces (water culls its own); the other two write depth alone.
@@ -360,10 +362,21 @@ impl Pipelines {
 
 /// The module whose root is the shader file `name`, its imports put in.
 pub(crate) fn shader(device: &wgpu::Device, label: &str, name: &str) -> wgpu::ShaderModule {
-    device.create_shader_module(wgpu::ShaderModuleDescriptor {
+    module(device, label, crate::wgsl::source(name))
+}
+
+fn module(device: &wgpu::Device, label: &str, source: String) -> wgpu::ShaderModule {
+    let desc = wgpu::ShaderModuleDescriptor {
         label: Some(label),
-        source: wgpu::ShaderSource::Wgsl(crate::wgsl::source(name).into()),
-    })
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    };
+    // On Metal a counter kept in every loop is dear (ADR 0606).
+    let checks = wgpu::ShaderRuntimeChecks {
+        force_loop_bounding: !made::pays(device),
+        ..wgpu::ShaderRuntimeChecks::checked()
+    };
+    // SAFETY: every loop in our shaders ends, by a count or a value stepped towards its end.
+    unsafe { device.create_shader_module_trusted(desc, checks) }
 }
 
 /// As `shader`, with the material extension put in (ADR 0066): pbr, clear, skin_pbr.
@@ -373,10 +386,7 @@ pub(crate) fn shader_with(
     name: &str,
     extension: &str,
 ) -> wgpu::ShaderModule {
-    device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some(label),
-        source: wgpu::ShaderSource::Wgsl(crate::wgsl::source_with(name, extension).into()),
-    })
+    module(device, label, crate::wgsl::source_with(name, extension))
 }
 
 pub(crate) fn fullscreen_pipeline(

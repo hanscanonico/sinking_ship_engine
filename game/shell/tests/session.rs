@@ -207,6 +207,23 @@ fn a_preset_picked_is_kept_whatever_the_gpu() {
 }
 
 #[test]
+fn a_weak_gpu_draws_less_of_a_large_window_until_a_scale_is_picked() {
+    const LAPTOP: u32 = 2560 * 1600;
+    let mut settings = GameSettings::default();
+    settings.suit("weak", LAPTOP, || SLOW);
+    assert_eq!(settings.render_scale(), 0.35);
+    let mut menu = SettingsMenu::open(0);
+    menu.input(&mut settings, SettingsInput::Defaults);
+    assert_eq!(settings.render_scale(), 0.35, "the defaults are this GPU's");
+    settings.quality = Preset::Low as i32;
+    assert_eq!(settings.render_scale(), 0.35, "Low, picked, is that Low");
+    settings.quality = Preset::Medium as i32;
+    assert_eq!(settings.render_scale(), 1.0);
+    settings.render_scale = 0.5;
+    assert_eq!(settings.render_scale(), 0.5, "the player's own");
+}
+
+#[test]
 fn a_gpu_time_that_is_none_is_not_read() {
     let file = TempFile::new("gpu_none");
     for said in ["null", "0", "-3", "\"fast\""] {
@@ -235,7 +252,7 @@ fn a_preset_brings_its_render_scale_until_one_is_picked() {
 #[test]
 fn graphics_out_of_their_range_are_kept_to_them() {
     let file = TempFile::new("graphics_range");
-    file.write("{\"quality\": 9, \"renderScale\": 0.1, \"maxFps\": 75}");
+    file.write("{\"quality\": 9, \"renderScale\": 0.05, \"maxFps\": 75}");
     let read = GameSettings::read(file.path());
     assert_eq!(read.preset(), Preset::High);
     assert_eq!(read.render_scale, graphics_quality::SCALE_MIN);

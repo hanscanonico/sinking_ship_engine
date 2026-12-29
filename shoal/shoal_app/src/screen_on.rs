@@ -1,4 +1,4 @@
-//! The screen kept on while a game is played: Windows counts no pad's press as someone being there.
+//! The screen kept on while a game is played: a pad's press is not counted as someone being there.
 
 #[derive(Debug, Default)]
 pub struct ScreenOn {
@@ -37,8 +37,76 @@ fn tell(on: bool) {
     }
 }
 
-#[cfg(not(windows))]
+/// The system lets go of it by itself as the game ends.
+#[cfg(target_os = "macos")]
+fn tell(on: bool) {
+    use crate::mac::Held;
+    use std::ffi::c_void;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    const ON: u32 = 255;
+    /// What the system knows our asking by; 0 for none.
+    static ASKED: AtomicU32 = AtomicU32::new(0);
+
+    #[link(name = "IOKit", kind = "framework")]
+    extern "C" {
+        fn IOPMAssertionCreateWithName(
+            kind: *const c_void,
+            level: u32,
+            reason: *const c_void,
+            id: *mut u32,
+        ) -> i32;
+        fn IOPMAssertionRelease(id: u32) -> i32;
+    }
+
+    let was = ASKED.swap(0, Ordering::Relaxed);
+    if was != 0 {
+        // SAFETY: a number the system gave, released once: ours was swapped for 0.
+        unsafe { IOPMAssertionRelease(was) };
+    }
+    if !on {
+        return;
+    }
+    let mut id = 0;
+    let words = [c"PreventUserIdleDisplaySleep", c"a match is played"].map(Held::text);
+    if let [Some(kind), Some(reason)] = &words {
+        // SAFETY: both strings are held, and `id` outlives the call.
+        unsafe { IOPMAssertionCreateWithName(kind.get(), ON, reason.get(), &raw mut id) };
+    }
+    if id == 0 {
+        eprintln!("shoal: the system would not keep the screen on");
+    }
+    ASKED.store(id, Ordering::Relaxed);
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn tell(_on: bool) {}
+
+#[cfg(all(test, target_os = "macos"))]
+mod mac_tests {
+    use super::*;
+
+    fn asked() -> bool {
+        let ours = format!("pid {}(", std::process::id());
+        let told = std::process::Command::new("pmset")
+            .args(["-g", "assertions"])
+            .output()
+            .expect("pmset is on every Mac");
+        String::from_utf8_lossy(&told.stdout)
+            .lines()
+            .any(|line| line.contains(&ours) && line.contains("PreventUserIdleDisplaySleep"))
+    }
+
+    #[test]
+    fn the_system_is_asked_to_keep_the_screen_on_and_then_not() {
+        let mut screen = ScreenOn::default();
+        assert!(!asked());
+        screen.keep(true);
+        assert!(asked());
+        screen.keep(false);
+        assert!(!asked());
+    }
+}
 
 #[cfg(all(test, windows))]
 mod tests {

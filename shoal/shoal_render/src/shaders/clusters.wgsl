@@ -1,13 +1,33 @@
-// Light clusters: one invocation per froxel lists the lights whose spheres touch it.
+// Light clusters: one invocation per froxel lists the lights whose spheres touch it, and the rooms.
+
+#import room_box
 
 struct ClusterParams {
     grid: vec4<u32>,     // tiles x, tiles y, slices, light count
     depth: vec4<f32>,    // near, far, log(far / near), max lights per cluster
-    proj: vec4<f32>,     // tan(fov_x / 2), tan(fov_y / 2), -, -
+    proj: vec4<f32>,     // tan(fov_x / 2), tan(fov_y / 2), metres a pixel may lie past its froxel for each it is off, -
+    to_world: array<vec4<f32>, 3>, // the eye's space to the world, by rows
 };
 @group(0) @binding(0) var<uniform> cp: ClusterParams;
 @group(0) @binding(1) var<storage, read> spheres: array<vec4<f32>>;   // view-space centre, range
 @group(0) @binding(2) var<storage, read_write> cluster_items: array<u32>;
+@group(0) @binding(3) var<uniform> rooms: RoomsU;
+
+// Every room `room_lit` could find a face in that is seen between `lo` and `hi`, a bit each.
+fn rooms_in(lo: vec3<f32>, hi: vec3<f32>, far: f32) -> vec2<u32> {
+    let middle = vec4<f32>(0.5 * (lo + hi), 1.0);
+    let p = vec4<f32>(dot(cp.to_world[0], middle), dot(cp.to_world[1], middle), dot(cp.to_world[2], middle), 1.0);
+    let reach = 0.5 * distance(lo, hi) + cp.proj.z * far + ROOM_PUSH + ROOM_MARGIN;
+    var about = vec2<u32>(0u);
+    for (var k = 0u; k < min(rooms.head.x, 64u); k = k + 1u) {
+        let q = vec3<f32>(dot(rooms.room[k].rows[0], p), dot(rooms.room[k].rows[1], p), dot(rooms.room[k].rows[2], p));
+        if (all(abs(q) <= rooms.room[k].half.xyz + reach)) {
+            let bit = 1u << (k % 32u);
+            about |= select(vec2<u32>(bit, 0u), vec2<u32>(0u, bit), k >= 32u);
+        }
+    }
+    return about;
+}
 
 fn slice_depth(s: u32) -> f32 {
     if (s == 0u) { return 0.0; }
@@ -49,4 +69,8 @@ fn build(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
     cluster_items[cluster * stride] = n;
+    let about = rooms_in(lo, hi, zf);
+    let told = cp.grid.x * cp.grid.y * cp.grid.z * stride + 2u * cluster;
+    cluster_items[told] = about.x;
+    cluster_items[told + 1u] = about.y;
 }

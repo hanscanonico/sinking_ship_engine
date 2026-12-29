@@ -1,6 +1,6 @@
 # 0592 — A key is named as the keyboard prints it
 
-Status: accepted (2026-12-28)
+Status: accepted (2026-12-28); extended by 0606
 
 Summary: The hints, the settings and the tips name a key by what the keyboard in use prints on it (`shoal_app::key_mark`, `Marks`): "ZQSD" on an AZERTY keyboard, not "WASD"; where a key lies still decides what it does, and scripted runs keep a US keyboard's names
 

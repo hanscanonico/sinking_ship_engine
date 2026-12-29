@@ -11,6 +11,15 @@
 
 #import material
 
+// As material.wgsl's: whether a draw may stand inside her, be lit by lamps, have pixels left out.
+override HAS_INSIDE: bool = true;
+override HAS_LAMPS: bool = true;
+override HAS_CUTS: bool = true;
+
+fn stands_inside(layers: u32) -> bool {
+    return HAS_INSIDE && (layers & 2u) != 0u;
+}
+
 struct VsIn {
     @location(0) pos: vec3<f32>,
     @location(1) normal: vec3<f32>,
@@ -106,7 +115,7 @@ fn soft_in_eye(i: VsOut, way: vec3<f32>) -> vec3<f32> {
 fn soaked_by_all(i: VsOut, front: bool, live: bool) -> Soaked {
     var all = Soaked(0.0, 0.0, 0.0, 0.0, 0.0);
     let body = i.wet.z < -0.5;
-    if ((i.layers & 2u) != 0u && !body) {
+    if (stands_inside(i.layers) && !body) {
         let geo = normalize(i.normal);
         all = soaked_at(i.world, select(-geo, geo, front), i.view_z * 2.0 * g.screen.w, linear_clamp);
     }
@@ -210,6 +219,7 @@ struct PrepassOut {
 
 // Whether the opaque passes leave this out, both alike; `alpha` its picture's.
 fn parted(i: VsOut, alpha: f32) -> bool {
+    if (!HAS_CUTS) { return false; }
     if (hair_fringed()) {
         let share = hair_cover(i.uv, alpha, body_wet(i));
         return share < hair_core;
@@ -250,7 +260,7 @@ fn prepass_normal(i: VsOut, front: bool) -> vec4<f32> {
         rough_own = wear_roughness(rough_own, wear_at(i.uv1, i.uv));
     }
     let rough = clamp(wet_roughness(rough_own, soaked), 0.045, 1.0);
-    return vec4<f32>(oct_encode(sn), rough, select(0.0, 1.0, (i.layers & 2u) != 0u));
+    return vec4<f32>(oct_encode(sn), rough, select(0.0, 1.0, stands_inside(i.layers)));
 }
 
 
@@ -357,7 +367,7 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     if (least > 0.0) { touched = contact_spread(i.clip.xy, least, shadow_turn(i.clip.xy)); }
     var col = vec3<f32>(0.0);
     // Inside a ship the sky barely reaches (Unity's Inside rendering layer).
-    let inside = (i.layers & 2u) != 0u;
+    let inside = stands_inside(i.layers);
     if (nl > 0.0 || shade_wraps()) {
         under_decks = inside && !shade_wraps();
         // A face turned from the sun gets none however its normal map leans; wrapping moves that.
@@ -376,7 +386,9 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     lamp_contact = touched.y;
     lamp_contact_at = ss.lamp;
     under_bodies = i.wet.z > -0.5;
-    col += local_light_radiance(i.clip.xy, i.view_z, i.world, n, geo, v, f0, diffuse_col, rough, i.layers);
+    if (HAS_LAMPS) {
+        col += local_light_radiance(i.clip.xy, i.view_z, i.world, n, geo, v, f0, diffuse_col, rough, i.layers);
+    }
     col += plated.glow;
     // Ambient: SH irradiance for diffuse, the sky along the reflection, blurred as roughness grows.
     let irr = sh_irradiance(n);
@@ -391,7 +403,7 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     // Inside: its room lit through its openings (ADR 0045), then its probe (Unity's EyeReflection).
     var room = RoomLit(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
     if (inside) {
-        room = room_lit(i.world, geo, scr.bent, r);
+        room = room_lit(i.world, geo, scr.bent, r, rooms_near(i.clip.xy, i.view_z));
         env = mix(env, room.env, room.w);
         let pr = probe_reflection(i.world, r, rough);
         env = mix(env, pr.rgb, pr.a);

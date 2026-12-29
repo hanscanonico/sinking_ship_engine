@@ -1,6 +1,7 @@
 //! Skinned meshes: vertices with four joint weights, drawn with a per-instance joint palette.
 
 use crate::bind;
+use crate::made::Made;
 use crate::raster::{self, Raster};
 use std::collections::BTreeMap;
 
@@ -27,12 +28,12 @@ pub struct SkinnedItem {
 
 /// A pass's pipeline for a body, whose skin is seen from without, and for hair, from both sides.
 pub(crate) struct Sided {
-    body: wgpu::RenderPipeline,
-    hair: wgpu::RenderPipeline,
+    body: Made,
+    hair: Made,
 }
 
 impl Sided {
-    fn new(made: impl Fn(Option<wgpu::Face>) -> wgpu::RenderPipeline) -> Sided {
+    fn new(made: impl Fn(Option<wgpu::Face>) -> Made) -> Sided {
         Sided {
             body: made(Some(wgpu::Face::Back)),
             // A lock is a strip that turns as it hangs: from one side, a dotted line.
@@ -40,7 +41,7 @@ impl Sided {
         }
     }
 
-    pub fn of(&self, hair: bool) -> &wgpu::RenderPipeline {
+    pub fn of(&self, hair: bool) -> &Made {
         match hair {
             true => &self.hair,
             false => &self.body,
@@ -162,45 +163,51 @@ impl SkinGpu {
             &[frame_layout, material_layout, &palette_layout],
         );
         let depth = Sided::new(|cull_mode| {
-            Raster {
-                label: "pbr skinned depth",
-                layout: Some(&pl),
-                module: &module,
-                vertex: "vs_skinned",
-                corners: &[Some(SkinnedVertex::LAYOUT)],
-                cull: cull_mode,
-                depth: Some(raster::depth(
-                    crate::DEPTH_FORMAT,
-                    true,
-                    wgpu::CompareFunction::Greater,
-                )),
-                fragment: Some((
-                    "fs_depth",
-                    &[
-                        Some(crate::SEA_MASK_FORMAT.into()),
-                        Some(crate::targets::NORMAL_FORMAT.into()),
-                        Some(crate::targets::VELOCITY_FORMAT.into()),
-                    ],
-                )),
-            }
-            .made(device)
+            let (layout, lit) = (pl.clone(), module.clone());
+            Made::new(device, move |device, constants| {
+                Raster {
+                    label: "pbr skinned depth",
+                    layout: Some(&layout),
+                    module: &lit,
+                    vertex: "vs_skinned",
+                    corners: &[Some(SkinnedVertex::LAYOUT)],
+                    cull: cull_mode,
+                    depth: Some(raster::depth(
+                        crate::DEPTH_FORMAT,
+                        true,
+                        wgpu::CompareFunction::Greater,
+                    )),
+                    fragment: Some((
+                        "fs_depth",
+                        &[
+                            Some(crate::SEA_MASK_FORMAT.into()),
+                            Some(crate::targets::NORMAL_FORMAT.into()),
+                            Some(crate::targets::VELOCITY_FORMAT.into()),
+                        ],
+                    )),
+                }
+                .made_with(device, constants)
+            })
         });
         let pbr = Sided::new(|cull_mode| {
-            Raster {
-                label: "pbr skinned",
-                layout: Some(&pl),
-                module: &module,
-                vertex: "vs_skinned",
-                corners: &[Some(SkinnedVertex::LAYOUT)],
-                cull: cull_mode,
-                depth: Some(raster::depth(
-                    crate::DEPTH_FORMAT,
-                    false,
-                    wgpu::CompareFunction::GreaterEqual,
-                )),
-                fragment: Some(("fs", &[Some(crate::HDR_FORMAT.into())])),
-            }
-            .made(device)
+            let (layout, lit) = (pl.clone(), module.clone());
+            Made::new(device, move |device, constants| {
+                Raster {
+                    label: "pbr skinned",
+                    layout: Some(&layout),
+                    module: &lit,
+                    vertex: "vs_skinned",
+                    corners: &[Some(SkinnedVertex::LAYOUT)],
+                    cull: cull_mode,
+                    depth: Some(raster::depth(
+                        crate::DEPTH_FORMAT,
+                        false,
+                        wgpu::CompareFunction::GreaterEqual,
+                    )),
+                    fragment: Some(("fs", &[Some(crate::HDR_FORMAT.into())])),
+                }
+                .made_with(device, constants)
+            })
         });
         let blended = |format, write_mask| {
             Some(wgpu::ColorTargetState {

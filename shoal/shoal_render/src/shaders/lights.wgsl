@@ -4,6 +4,9 @@
 #import lit
 #import shading_models
 
+// As material.wgsl's: false where no lamp that may light a draw has a shadow.
+override HAS_LAMP_SHADOWS: bool = true;
+
 struct LocalLightU {
     pos_range: vec4<f32>,   // world position, range (m)
     color: vec4<f32>,       // linear rgb x candela, w = kind (0 point, 1 spot)
@@ -197,16 +200,26 @@ fn wide_cosine(nl: f32, src: f32, d2: f32) -> f32 {
     return pow(max(nl + half_angle, 0.0) / (1.0 + half_angle), 1.0 + half_angle);
 }
 
-// Where in `cluster_items` a pixel's lamps are told: how many, and then each.
-fn lamps_near(frag_xy: vec2<f32>, view_z: f32) -> u32 {
+fn cluster_at(frag_xy: vec2<f32>, view_z: f32) -> u32 {
     let tx = min(u32(max(frag_xy.x + lgrid.origin.x, 0.0) / lgrid.tile.x), lgrid.grid.x - 1u);
     let ty = min(u32(max(frag_xy.y + lgrid.origin.y, 0.0) / lgrid.tile.y), lgrid.grid.y - 1u);
     var sl = 0u;
     if (view_z > lgrid.depth.x) {
         sl = min(u32(log(view_z / lgrid.depth.x) * lgrid.depth.z), lgrid.grid.z - 1u);
     }
-    let cluster = (sl * lgrid.grid.y + ty) * lgrid.grid.x + tx;
-    return cluster * (lgrid.grid.w + 1u);
+    return (sl * lgrid.grid.y + ty) * lgrid.grid.x + tx;
+}
+
+// Where in `cluster_items` a pixel's lamps are told: how many, and then each.
+fn lamps_near(frag_xy: vec2<f32>, view_z: f32) -> u32 {
+    return cluster_at(frag_xy, view_z) * (lgrid.grid.w + 1u);
+}
+
+// The rooms a pixel may stand in, a bit each: told after every cluster's lamps.
+fn rooms_near(frag_xy: vec2<f32>, view_z: f32) -> vec2<u32> {
+    let first = lgrid.grid.x * lgrid.grid.y * lgrid.grid.z * (lgrid.grid.w + 1u);
+    let at = first + 2u * cluster_at(frag_xy, view_z);
+    return vec2<u32>(cluster_items[at], cluster_items[at + 1u]);
 }
 
 // Windowed inverse square (Karis), no nearer than the bulb's own radius, and a spot's cone.
@@ -298,6 +311,27 @@ fn local_light_on_air(
     return col / PI;
 }
 
+// The share of a lamp with a shadow slot that a face sees, past her and the bodies in `near`.
+fn lamp_seen(
+    li: LocalLightU, frag_xy: vec2<f32>, world: vec3<f32>, geo_n: vec3<f32>, l: vec3<f32>, d2: f32, near: u32,
+) -> f32 {
+    let src = li.params.y;
+    // Offset along the normal by ~1.5 shadow texels here, plus the filter's reach.
+    let dist = sqrt(d2);
+    let s = shadow_slots[u32(li.params.z)];
+    let texel = 2.0 * dist * s.rot2.w / (1.0 / lgrid.tile.z / lgrid.depth.w);
+    let p = shade_shadow_from(world, geo_n, l)
+        + shade_shadow_normal(geo_n, l) * texel * (1.5 + POINT_PCF_TEXELS * 0.5);
+    // As wide as the lamp seen past an edge half way to it.
+    let reach = clamp(src / texel, POINT_PCF_TEXELS, max(lgrid.tile.w, POINT_PCF_TEXELS));
+    var seen = point_shadow(u32(li.params.z), p - li.pos_range.xyz, geo_n, shadow_turn(frag_xy), reach);
+    if (seen > 0.0 && near != 0u && dist < LAMP_FADES.y && (u32(li.params.w) & HOLDS_PEOPLE) == 0u) {
+        let past = past_bodies(near, world, l, dist, src);
+        seen *= mix(past, 1.0, smoothstep(LAMP_FADES.x, LAMP_FADES.y, dist));
+    }
+    return seen;
+}
+
 fn local_light_radiance(
     frag_xy: vec2<f32>, view_z: f32, world: vec3<f32>, n: vec3<f32>, geo_n: vec3<f32>,
     v: vec3<f32>, f0: vec3<f32>, diffuse_col: vec3<f32>, rough: f32, layers: u32,
@@ -306,6 +340,8 @@ fn local_light_radiance(
     let count = cluster_items[base];
     let nv = max(dot(n, v), 1e-4);
     let near = bodies_about(world);
+    // The last lamp's width, slot and layers, and its share seen: one place's come in a row.
+    var told = vec4<f32>(-1.0);
     var col = vec3<f32>(0.0);
     for (var k = 0u; k < count; k = k + 1u) {
         let li = local_lights[cluster_items[base + 1u + k]];
@@ -330,21 +366,12 @@ fn local_light_radiance(
         // A face turned from the lamp gets none of it, whatever its normal map says.
         atten *= shade_terminator(dot(geo_n, l));
         if (atten <= 0.0) { continue; }
-        if (li.params.z >= 0.0) {
-            // Offset along the normal by ~1.5 shadow texels here, plus the filter's reach.
-            let dist = sqrt(d2);
-            let s = shadow_slots[u32(li.params.z)];
-            let texel = 2.0 * dist * s.rot2.w / (1.0 / lgrid.tile.z / lgrid.depth.w);
-            let p = shade_shadow_from(world, geo_n, l)
-                + shade_shadow_normal(geo_n, l) * texel * (1.5 + POINT_PCF_TEXELS * 0.5);
-            if (near != 0u && dist < LAMP_FADES.y && (u32(li.params.w) & HOLDS_PEOPLE) == 0u) {
-                let seen = past_bodies(near, world, l, dist, src);
-                atten *= mix(seen, 1.0, smoothstep(LAMP_FADES.x, LAMP_FADES.y, dist));
-                if (atten <= 0.0) { continue; }
+        if (HAS_LAMP_SHADOWS && li.params.z >= 0.0) {
+            if (any(told.xyz != li.params.yzw)) {
+                told = vec4<f32>(li.params.yzw, lamp_seen(li, frag_xy, world, geo_n, l, d2, near));
             }
-            // As wide as the lamp seen past an edge half way to it.
-            let reach = clamp(src / texel, POINT_PCF_TEXELS, max(lgrid.tile.w, POINT_PCF_TEXELS));
-            atten *= point_shadow(u32(li.params.z), p - li.pos_range.xyz, geo_n, shadow_turn(frag_xy), reach);
+            atten *= told.w;
+            if (atten <= 0.0) { continue; }
         }
         if (lamp_contact_at.w > 0.5 && all(li.pos_range.xyz == lamp_contact_at.xyz)) {
             atten *= shade_contact(lamp_contact, geo_n, l);

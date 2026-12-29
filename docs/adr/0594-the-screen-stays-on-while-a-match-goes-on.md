@@ -1,6 +1,6 @@
 # 0594 — The screen stays on while a match goes on
 
-Status: accepted (2026-12-28)
+Status: accepted (2026-12-28); extended by 0606
 
 Summary: While a match, a replay, the intro film or an online room is on in front, the system is asked to keep the screen on and the machine awake (`Ctx::keep_screen_on`), since Windows counts no pad's press as someone being there; menus, pauses and a window behind let it sleep
 
