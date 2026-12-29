@@ -1,0 +1,187 @@
+{
+ "out": "trailers-out/teasers/reviews.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": 2.0,
+ "music": [
+  {
+   "file": "assets/audio/music/voyage.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -7,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 7.4
+  },
+  {
+   "file": "assets/audio/music/dread.ogg",
+   "from": 0,
+   "at": 7.4,
+   "gain_db": -8,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 2.6
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 10.0,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/ui/select.wav",
+   "at": 0,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/ui/select.wav",
+   "at": 1.8,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/ui/select.wav",
+   "at": 3.7,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/ui/select.wav",
+   "at": 5.5,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/ui/select.wav",
+   "at": 7.4,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/brawl/impact_2.wav",
+   "at": 2.42,
+   "gain_db": -2
+  },
+  {
+   "file": "assets/audio/ship/groan_2.wav",
+   "at": 3.8,
+   "gain_db": -6
+  },
+  {
+   "file": "assets/audio/brawl/impact_4.wav",
+   "at": 6.0,
+   "gain_db": -2
+  },
+  {
+   "file": "assets/audio/ship/horn.wav",
+   "at": 8.4,
+   "gain_db": -12
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 10.3,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 10.3,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 10.9,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/social/corr_flood",
+   "from": 3.0,
+   "to": 4.8,
+   "sound_db": 0
+  },
+  {
+   "shot": "trailers-out/teasers/w9",
+   "from": 0.4,
+   "to": 2.3,
+   "sound_db": 2
+  },
+  {
+   "shot": "trailers-out/social/ti_split",
+   "from": 2.7,
+   "to": 4.5,
+   "sound_db": 2
+  },
+  {
+   "shot": "trailers-out/teasers/kv2",
+   "from": 1.1,
+   "to": 3.0,
+   "sound_db": 2
+  },
+  {
+   "shot": "trailers-out/teasers/omw",
+   "from": 1.0,
+   "to": 3.6,
+   "lift": 0.7
+  },
+  {
+   "card": "date",
+   "seconds": 2.8,
+   "shot": "trailers-out/teasers/omw",
+   "from": 3.6,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "12 January",
+    "Bring your own stars."
+   ],
+   "lift": 0.7
+  }
+ ],
+ "words": [],
+ "cards": [
+  {
+   "kind": "review",
+   "from": 0,
+   "to": 1.8,
+   "stars": 1,
+   "text": "The pool was in my room.",
+   "by": "Cabin 12"
+  },
+  {
+   "kind": "review",
+   "from": 1.8,
+   "to": 3.7,
+   "stars": 2,
+   "text": "Met new people. They pushed me.",
+   "by": "Cabin 7"
+  },
+  {
+   "kind": "review",
+   "from": 3.7,
+   "to": 5.5,
+   "stars": 1,
+   "text": "My half left without me.",
+   "by": "Cabin 40"
+  },
+  {
+   "kind": "review",
+   "from": 5.5,
+   "to": 7.4,
+   "stars": 5,
+   "text": "Would push again.",
+   "by": "Kevin"
+  },
+  {
+   "kind": "review",
+   "from": 7.4,
+   "to": 10.0,
+   "stars": 5,
+   "text": "It went down well.",
+   "by": "The iceberg"
+  }
+ ]
+}

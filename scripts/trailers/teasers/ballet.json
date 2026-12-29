@@ -1,0 +1,135 @@
+{
+ "out": "trailers-out/teasers/ballet.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": 3.3,
+ "music": [
+  {
+   "file": "assets/audio/music/voyage.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -5,
+   "fade_in": 0.3,
+   "fade_out": 0.1,
+   "seconds": 10.6
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 10.6,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/brawl/splash_4.wav",
+   "at": 5.1,
+   "gain_db": -10
+  },
+  {
+   "file": "assets/audio/brawl/splash_1.wav",
+   "at": 9.0,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 10.9,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 10.9,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 11.5,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/teasers/slow_out1",
+   "from": 0.2,
+   "to": 2.6,
+   "fade_in": 0.4
+  },
+  {
+   "shot": "trailers-out/teasers/slow_dance1",
+   "from": 0.6,
+   "to": 4.3
+  },
+  {
+   "shot": "trailers-out/teasers/slow_dance2",
+   "from": 0.0,
+   "to": 4.5
+  },
+  {
+   "card": "date",
+   "seconds": 3.4,
+   "shot": "trailers-out/teasers/slow_dance2",
+   "from": 4.5,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "Out now",
+    "Bring a tutu.",
+    "hanscanonico.itch.io/last-one-dry"
+   ],
+   "lands": [
+    0.0,
+    0.3,
+    0.9,
+    1.4
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": [
+    "Act I",
+    "The Push"
+   ],
+   "from": 0.3,
+   "to": 2.2,
+   "at": "top",
+   "fade": 0.35,
+   "scale": 1.05
+  },
+  {
+   "text": [
+    "Act II",
+    "The Leap"
+   ],
+   "from": 2.6,
+   "to": 4.2,
+   "at": "low",
+   "fade": 0.35,
+   "scale": 1.05
+  },
+  {
+   "text": [
+    "Act III",
+    "The Swan"
+   ],
+   "from": 6.3,
+   "to": 8.2,
+   "at": "low",
+   "fade": 0.35,
+   "scale": 1.05
+  },
+  {
+   "text": "Bravo",
+   "from": 9.1,
+   "to": 10.6,
+   "at": "top",
+   "fade": 0.35,
+   "scale": 1.4
+  }
+ ]
+}

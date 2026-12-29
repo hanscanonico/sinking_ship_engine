@@ -1,0 +1,159 @@
+{
+ "out": "trailers-out/teasers/cruise.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": -2.0,
+ "music": [
+  {
+   "file": "assets/audio/music/voyage.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -14,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 10.95
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 10.95,
+   "gain_db": -10,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "scripts/trailers/teasers/voice/cruise_winter.ogg",
+   "at": 0.3,
+   "gain_db": 2
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/cruise_yourself.ogg",
+   "at": 1.5,
+   "gain_db": 2
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/cruise_view.ogg",
+   "at": 3.35,
+   "gain_db": 2
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/cruise_people.ogg",
+   "at": 6.7,
+   "gain_db": 2
+  },
+  {
+   "file": "assets/audio/brawl/impact_5.wav",
+   "at": 8.55,
+   "gain_db": -4
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/cruise_goodbye.ogg",
+   "at": 8.8,
+   "gain_db": 2
+  },
+  {
+   "file": "assets/audio/brawl/splash_1.wav",
+   "at": 10.6,
+   "gain_db": -6
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 11.25,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 11.25,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 11.85,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/teasers/ti_proud",
+   "from": 0,
+   "to": 3.95
+  },
+  {
+   "shot": "trailers-out/social/corr_flood",
+   "from": 3.6,
+   "to": 6.1,
+   "sound_db": -8
+  },
+  {
+   "shot": "trailers-out/social/bf_trawl",
+   "from": 1.9,
+   "to": 4.0,
+   "sound_db": -8
+  },
+  {
+   "shot": "trailers-out/teasers/slow_out1",
+   "from": 0.1,
+   "to": 6.1,
+   "speed": 2.5
+  },
+  {
+   "card": "date",
+   "seconds": 2.8,
+   "shot": "trailers-out/teasers/slow_out1",
+   "from": 6.2,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "12 January",
+    "All inclusive."
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "This winter,\ntreat yourself",
+   "from": 0.3,
+   "to": 2.7,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "A sea view",
+   "from": 3.1,
+   "to": 3.95,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "from every room",
+   "from": 3.95,
+   "to": 6.0,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "Meet new people",
+   "from": 6.45,
+   "to": 8.4,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "And say goodbye\nto them",
+   "from": 8.6,
+   "to": 10.9,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  }
+ ]
+}

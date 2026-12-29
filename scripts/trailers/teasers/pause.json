@@ -1,0 +1,493 @@
+{
+ "out": "trailers-out/teasers/pause.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": 5.8,
+ "music": [
+  {
+   "file": "assets/audio/music/pulse.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 5.15
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 6.9,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 0.9,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 1.07,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 1.24,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 1.41,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 1.58,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 1.75,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 1.92,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 2.09,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 2.26,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 2.43,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 2.6,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 2.77,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 2.94,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 3.11,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 3.28,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 3.45,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 3.62,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 3.79,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 3.96,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 4.13,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 4.3,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 4.47,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 4.64,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 4.81,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 4.98,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 5.15,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/brawl/impact_5.wav",
+   "at": 7.2,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 9.6,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 9.6,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 10.2,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/teasers/slow_drop",
+   "from": 0.4,
+   "to": 5.55
+  },
+  {
+   "shot": "trailers-out/social/v_s1_204",
+   "from": 1.2,
+   "to": 1.23
+  },
+  {
+   "shot": "trailers-out/social/v_s1_204",
+   "from": 1.2,
+   "hold": 1.72,
+   "zoom": [
+    1.0,
+    1.8
+   ],
+   "about": [
+    0.02,
+    0.12
+   ],
+   "zoom_over": 0.35
+  },
+  {
+   "shot": "trailers-out/social/v_s1_204",
+   "from": 1.3,
+   "to": 3.7,
+   "sound_db": 4
+  },
+  {
+   "card": "date",
+   "seconds": 2.8,
+   "shot": "trailers-out/social/v_s1_204",
+   "from": 3.7,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "12 January",
+    "Bring better luck."
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "Pause to see\nhow you lose",
+   "from": 0,
+   "to": 5.15,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "Pushed\nby Kevin",
+   "from": 0.9,
+   "to": 1.07,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Said\n\"watch this\"",
+   "from": 1.07,
+   "to": 1.24,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Stopped for\na selfie",
+   "from": 1.24,
+   "to": 1.41,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Slipped\non a fish",
+   "from": 1.41,
+   "to": 1.5799999999999998,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Trusted\nKevin",
+   "from": 1.58,
+   "to": 1.75,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Read the\nsafety card",
+   "from": 1.75,
+   "to": 1.92,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Went back\nfor a hat",
+   "from": 1.92,
+   "to": 2.09,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Tried to hug\nthe iceberg",
+   "from": 2.09,
+   "to": 2.26,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Brought\nsoup",
+   "from": 2.26,
+   "to": 2.4299999999999997,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Pushed by\nyour mum",
+   "from": 2.43,
+   "to": 2.6,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Hid in\nthe fridge",
+   "from": 2.6,
+   "to": 2.77,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Actually\nsurvived",
+   "from": 2.77,
+   "to": 2.94,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Waited for\nthe lift",
+   "from": 2.94,
+   "to": 3.11,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Hit by\na chair",
+   "from": 3.11,
+   "to": 3.28,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Pushed\nby Kevin",
+   "from": 3.28,
+   "to": 3.4499999999999997,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Said\n\"watch this\"",
+   "from": 3.45,
+   "to": 3.62,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Stopped for\na selfie",
+   "from": 3.62,
+   "to": 3.79,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Slipped\non a fish",
+   "from": 3.79,
+   "to": 3.96,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Trusted\nKevin",
+   "from": 3.96,
+   "to": 4.13,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Read the\nsafety card",
+   "from": 4.13,
+   "to": 4.3,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Went back\nfor a hat",
+   "from": 4.3,
+   "to": 4.47,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Tried to hug\nthe iceberg",
+   "from": 4.47,
+   "to": 4.64,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Brought\nsoup",
+   "from": 4.64,
+   "to": 4.81,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Pushed by\nyour mum",
+   "from": 4.81,
+   "to": 4.9799999999999995,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Hid in\nthe fridge",
+   "from": 4.98,
+   "to": 5.15,
+   "at": "mid",
+   "face": "plain",
+   "pop": false,
+   "scale": 1.05,
+   "fade": 0
+  },
+  {
+   "text": "Too slow.\nPushed by Kevin",
+   "from": 5.15,
+   "to": 6.9,
+   "at": "mid",
+   "face": "plain",
+   "pop": true,
+   "scale": 1.0
+  }
+ ]
+}

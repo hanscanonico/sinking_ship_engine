@@ -1,0 +1,156 @@
+{
+ "out": "trailers-out/teasers/please_hold.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": -4.0,
+ "music": [
+  {
+   "file": "assets/audio/music/voyage.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -15,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 10.9,
+   "phone": true
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 10.9,
+   "gain_db": -10,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "scripts/trailers/teasers/voice/hold_thank.ogg",
+   "at": 0.35,
+   "gain_db": 3
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/hold_call.ogg",
+   "at": 2.4,
+   "gain_db": 3
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/hold_queue.ogg",
+   "at": 4.95,
+   "gain_db": 4
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/hold_know.ogg",
+   "at": 7.5,
+   "gain_db": 3
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/hold_website.ogg",
+   "at": 8.5,
+   "gain_db": 3
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 11.2,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 11.2,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 11.8,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/teasers/ti_leak",
+   "from": 0.2,
+   "to": 4.2,
+   "sound_db": -12,
+   "zoom": [
+    1.3,
+    1.42
+   ],
+   "about": [
+    0.25,
+    0.42
+   ]
+  },
+  {
+   "shot": "trailers-out/social/ti_split",
+   "from": 0.55,
+   "to": 3.75,
+   "sound_db": -7
+  },
+  {
+   "shot": "trailers-out/social/ti_late",
+   "from": 2.2,
+   "to": 5.9,
+   "sound_db": -8
+  },
+  {
+   "card": "date",
+   "seconds": 2.8,
+   "shot": "trailers-out/social/ti_late",
+   "from": 5.9,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "12 January",
+    "Please hold."
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "Thank you for calling\nthe coast guard",
+   "from": 0.3,
+   "to": 2.3,
+   "at": "top",
+   "face": "plain",
+   "pop": true,
+   "scale": 0.88
+  },
+  {
+   "text": "Your call is\nimportant to us",
+   "from": 2.4,
+   "to": 4.0,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "You are number 94\nin the queue",
+   "from": 4.9,
+   "to": 7.1,
+   "at": "top",
+   "face": "plain",
+   "pop": true,
+   "scale": 0.95
+  },
+  {
+   "text": "Did you know?",
+   "from": 7.4,
+   "to": 8.4,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "You can also visit\nour website",
+   "from": 8.4,
+   "to": 10.8,
+   "at": "top",
+   "face": "plain",
+   "pop": true,
+   "scale": 0.95
+  }
+ ]
+}

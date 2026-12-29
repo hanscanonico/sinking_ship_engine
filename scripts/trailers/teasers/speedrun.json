@@ -1,0 +1,167 @@
+{
+ "out": "trailers-out/teasers/speedrun.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": 2.0,
+ "music": [
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 0.9,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 2.3
+  },
+  {
+   "file": "assets/audio/music/voyage.ogg",
+   "from": 0,
+   "at": 3.2,
+   "gain_db": -6,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 4.2
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 7.4,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 0.0,
+   "gain_db": 2
+  },
+  {
+   "file": "assets/audio/ui/click.wav",
+   "at": 0.45,
+   "gain_db": 2
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 0.9,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_5.wav",
+   "at": 1.42,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 2.33,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/brawl/whoosh_1.wav",
+   "at": 3.2,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/brawl/impact_6.wav",
+   "at": 4.1,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/splash_2.wav",
+   "at": 6.4,
+   "gain_db": -6
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 7.7,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 7.7,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 8.3,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/teasers/w3",
+   "from": 0.3,
+   "hold": 0.9
+  },
+  {
+   "shot": "trailers-out/teasers/w3",
+   "from": 0.3,
+   "to": 2.6,
+   "sound_db": 4
+  },
+  {
+   "shot": "trailers-out/teasers/slow_out3",
+   "from": 1.4,
+   "to": 5.6
+  },
+  {
+   "card": "date",
+   "seconds": 2.8,
+   "shot": "trailers-out/teasers/slow_out3",
+   "from": 5.6,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "12 January",
+    "Beat his time."
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "New world record!",
+   "from": 2.5,
+   "to": 3.2,
+   "at": "low",
+   "face": "plain",
+   "pop": true,
+   "scale": 0.95
+  },
+  {
+   "text": "Replay",
+   "from": 3.4,
+   "to": 7.2,
+   "at": "low",
+   "face": "plain",
+   "pop": true
+  }
+ ],
+ "cards": [
+  {
+   "kind": "splits",
+   "from": 0,
+   "to": 3.2,
+   "title": "Boat trip, any%",
+   "starts": 0.9,
+   "ends": 2.33,
+   "splits": [
+    {
+     "at": 1.1,
+     "name": "Get on the boat"
+    },
+    {
+     "at": 1.42,
+     "name": "Meet everyone"
+    },
+    {
+     "at": 2.33,
+     "name": "Get off the boat"
+    }
+   ]
+  }
+ ]
+}

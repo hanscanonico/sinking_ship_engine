@@ -1,0 +1,174 @@
+{
+ "out": "trailers-out/teasers/satnav.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": -2.4,
+ "music": [
+  {
+   "file": "assets/audio/music/dread.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -17,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 6.5
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 11.25,
+   "gain_db": -11,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "scripts/trailers/teasers/voice/satnav_metres.ogg",
+   "at": 0.5,
+   "gain_db": 2
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/satnav_left.ogg",
+   "at": 3.7,
+   "gain_db": 2
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/satnav_now.ogg",
+   "at": 5.45,
+   "gain_db": 2
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/satnav_arrived.ogg",
+   "at": 9.1,
+   "gain_db": 2
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/satnav_again.ogg",
+   "at": 12.7,
+   "gain_db": 2
+  },
+  {
+   "file": "assets/audio/film/bow.ogg",
+   "at": 0,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/film/shape.ogg",
+   "at": 2.9,
+   "gain_db": 2
+  },
+  {
+   "file": "assets/audio/film/helm.ogg",
+   "at": 5.0,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/film/grinds.ogg",
+   "at": 6.4,
+   "gain_db": 1
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 11.55,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 11.55,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 12.15,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/teasers/bow",
+   "from": 0.4,
+   "to": 3.4,
+   "lift": 0.75
+  },
+  {
+   "shot": "trailers-out/teasers/shape",
+   "from": 0.5,
+   "to": 2.6,
+   "lift": 0.8
+  },
+  {
+   "shot": "trailers-out/teasers/helm",
+   "from": 0.1,
+   "to": 1.6,
+   "lift": 0.85
+  },
+  {
+   "shot": "trailers-out/teasers/grinds",
+   "from": 0.2,
+   "to": 2.6,
+   "lift": 0.85
+  },
+  {
+   "shot": "trailers-out/teasers/grinds",
+   "from": 2.0,
+   "to": 2.9,
+   "speed": 0.4,
+   "lift": 0.85
+  },
+  {
+   "card": "date",
+   "seconds": 3.4,
+   "shot": "trailers-out/teasers/grinds",
+   "from": 2.9,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "12 January",
+    "Bring a map."
+   ],
+   "lift": 0.85
+  }
+ ],
+ "words": [],
+ "cards": [
+  {
+   "kind": "route",
+   "from": 0.4,
+   "to": 3.4,
+   "turns": "left",
+   "text": "200 m"
+  },
+  {
+   "kind": "route",
+   "from": 3.4,
+   "to": 5.4,
+   "turns": "left",
+   "text": "50 m"
+  },
+  {
+   "kind": "route",
+   "from": 5.4,
+   "to": 7.0,
+   "turns": "left",
+   "text": "NOW"
+  },
+  {
+   "kind": "route",
+   "from": 7.0,
+   "to": 9.1,
+   "turns": "left",
+   "text": "0 m"
+  },
+  {
+   "kind": "route",
+   "from": 9.1,
+   "to": 11.25,
+   "turns": "arrived",
+   "text": "Arrived"
+  }
+ ]
+}

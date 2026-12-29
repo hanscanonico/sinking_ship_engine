@@ -1,0 +1,146 @@
+{
+ "out": "trailers-out/teasers/captain_again.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": 0,
+ "music": [
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 9.4,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 0.0,
+   "gain_db": -9
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/captain_again.ogg",
+   "at": 0.4,
+   "gain_db": 6
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/captain_pool.ogg",
+   "at": 3.05,
+   "gain_db": 7
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/captain_deck.ogg",
+   "at": 5.5,
+   "gain_db": 7
+  },
+  {
+   "file": "assets/audio/film/staircase.ogg",
+   "at": 5.6,
+   "gain_db": -6
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/captain_restaurant.ogg",
+   "at": 7.15,
+   "gain_db": 7
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 9.7,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 9.7,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 10.3,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/teasers/ti_calm",
+   "from": 0.5,
+   "to": 3.1,
+   "sound_db": -12
+  },
+  {
+   "shot": "trailers-out/social/corr_flood",
+   "from": 5.0,
+   "to": 7.5,
+   "sound_db": -9
+  },
+  {
+   "shot": "trailers-out/teasers/staircase",
+   "from": 0.2,
+   "to": 1.9
+  },
+  {
+   "shot": "trailers-out/social/ti_split",
+   "from": 2.6,
+   "to": 5.2,
+   "sound_db": -6
+  },
+  {
+   "card": "date",
+   "seconds": 3.4,
+   "shot": "trailers-out/social/ti_split",
+   "from": 5.2,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "Out now",
+    "Dinner is at eight.",
+    "hanscanonico.itch.io/last-one-dry"
+   ],
+   "lands": [
+    0.0,
+    0.3,
+    0.9,
+    1.4
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "This is your\ncaptain again",
+   "from": 0.4,
+   "to": 2.7,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "The swimming pool\nis now open",
+   "from": 3.0,
+   "to": 5.1,
+   "at": "top",
+   "face": "plain",
+   "pop": true,
+   "scale": 0.95
+  },
+  {
+   "text": "On every deck",
+   "from": 5.4,
+   "to": 6.8,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "The restaurant is\nin the other half",
+   "from": 7.1,
+   "to": 9.4,
+   "at": "top",
+   "face": "plain",
+   "pop": true,
+   "scale": 0.95
+  }
+ ]
+}

@@ -1,0 +1,119 @@
+{
+ "out": "trailers-out/teasers/pressure.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": -0.5,
+ "music": [
+  {
+   "file": "assets/audio/music/voyage.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -8,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 2.7
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 6.25,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/film/boilers.ogg",
+   "at": 1.55,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/film/staircase.ogg",
+   "at": 3.3,
+   "gain_db": 2
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 6.55,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 6.55,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 7.15,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/teasers/salon",
+   "from": 0.3,
+   "to": 3.0,
+   "focus": 0.5
+  },
+  {
+   "shot": "trailers-out/teasers/boilers",
+   "from": 1.15,
+   "to": 2.6
+  },
+  {
+   "shot": "trailers-out/teasers/staircase",
+   "from": 0.9,
+   "to": 3.0
+  },
+  {
+   "card": "date",
+   "seconds": 3.4,
+   "shot": "trailers-out/teasers/staircase",
+   "from": 3.0,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "Out now",
+    "Bring your CV.",
+    "hanscanonico.itch.io/last-one-dry"
+   ],
+   "lands": [
+    0.0,
+    0.3,
+    0.9,
+    1.4
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "Can you work\nunder pressure?",
+   "from": 0.2,
+   "to": 2.7,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "Me, day one:",
+   "from": 2.7,
+   "to": 4.15,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "You're hired",
+   "from": 4.9,
+   "to": 6.25,
+   "at": "low",
+   "face": "plain",
+   "pop": true,
+   "scale": 1.1
+  }
+ ]
+}
