@@ -1,4 +1,4 @@
-//! Your own arms in first person: hung from the eyes, headless (NO_HEAD), casting no shadow.
+//! Your own arms in first person: hung from the eyes, headless (`NO_HEAD`), casting no shadow.
 
 use crate::arm_life::{self, ArmLife};
 use crate::arm_move::ArmMove;
@@ -55,7 +55,7 @@ const HOLD_TIME: f32 = 0.08;
 /// Seconds a shove's hands take to go after a chest that moves.
 const FOLLOW_TIME: f32 = 0.08;
 
-/// A head's scale: none drawn.
+/// The scale of a neck and its head: none drawn.
 pub const NO_HEAD: f32 = 1e-4;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
