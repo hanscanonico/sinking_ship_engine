@@ -82,10 +82,7 @@ pub struct GpuContext {
 fn dx12_compiler() -> wgpu::Dx12Compiler {
     let dll = shoal_paths::find(
         "dxcompiler.dll",
-        concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../vendor/dxc/dxcompiler.dll"
-        ),
+        shoal_paths::checkout!("/../../vendor/dxc/dxcompiler.dll"),
     );
     if dll.is_file() {
         #[cfg(windows)]

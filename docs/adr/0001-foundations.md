@@ -8,8 +8,8 @@ Summary: Foundations
 
 *Last One Dry* (working title *Sinking Ship*) exists twice already:
 
-- `hanscanonico/sinking_ship` — Godot 4.7, the reference for behaviour (deterministic 30 Hz sim in `core/`, bots in `ai/`).
-- `hanscanonico/sinking_ship_unity` — Unity 6 HDRP, a file-for-file C# port held to the Godot game's answers by golden tests, with the realistic look.
+- `sinking_ship` — Godot 4.7, the reference for behaviour (deterministic 30 Hz sim in `core/`, bots in `ai/`).
+- `sinking_ship_unity` — Unity 6 HDRP, a file-for-file C# port held to the Godot game's answers by golden tests, with the realistic look.
 
 Both struggle on the Titanic: 95–170 s cold load, ~36 fps in Unity (47k draw calls), and sim + bots p99 21 ms in Godot against an 8 ms target.
 
@@ -28,7 +28,7 @@ Both struggle on the Titanic: 95–170 s cold load, ~36 fps in Unity (47k draw c
 8. **No online play in the first release** — solo vs bots, with replays. Keep the `InputFrame` boundary clean for later.
 9. **Resource discipline:** at most one GPU process at a time (lock file `target/gpu.lock`); sub-agents do CPU work in worktrees; benchmarks run only when nothing else builds.
 10. **Toolchain:** rustup, host `x86_64-pc-windows-gnullvm`, linking with the existing llvm-mingw. No MSVC unless a crate forces it. No Vulkan SDK. The linker's path is the machine's own, so it lives in the user's `~/.cargo/config.toml` (`[target.x86_64-pc-windows-gnullvm] linker = ".../llvm-mingw/bin/x86_64-w64-mingw32-clang.exe"`), not in the repo.
-11. **Repo:** public `hanscanonico/sinking_ship_engine`, MIT.
+11. **Repo:** public `sinking_ship_engine`, MIT.
 
 ## Definition of done (first release)
 

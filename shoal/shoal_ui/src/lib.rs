@@ -42,6 +42,6 @@ pub use glam::Vec2;
 pub fn fonts_dir() -> std::path::PathBuf {
     shoal_paths::find(
         "assets/fonts",
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts"),
+        shoal_paths::checkout!("/../../assets/fonts"),
     )
 }

@@ -114,9 +114,7 @@ static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::n
 pub fn asset_path(rel: &str) -> std::path::PathBuf {
     shoal_paths::find(
         std::path::Path::new("assets").join(rel),
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../assets")
-            .join(rel),
+        std::path::Path::new(shoal_paths::checkout!("/../../assets")).join(rel),
     )
 }
 

@@ -1,6 +1,6 @@
 # Art sources
 
-Most of what is under `assets/` is the Unity port's art (`hanscanonico/sinking_ship_unity`,
+Most of what is under `assets/` is the Unity port's art (`sinking_ship_unity`,
 `Assets/Art`), re-exported for this engine (ADR 0001, decision 7): the textures, the people and
 their moves. Made here are her models (under Models: ADR 0076, 0123, 0328), much of what the people
 wear (under People: ADR 0333), the fittings' baked wear

@@ -1,8 +1,8 @@
 # Sound sources
 
-The first table's files came with the Unity port (`hanscanonico/sinking_ship_unity`,
+The first table's files came with the Unity port (`sinking_ship_unity`,
 `Assets/Audio`, copied byte for byte on 2026-12-05), which had them from the Godot game
-(`hanscanonico/sinking_ship`, `assets/audio`); its last two rows were made here. The score and the
+(`sinking_ship`, `assets/audio`); its last two rows were made here. The score and the
 sounds cut from recordings, most of what is heard, follow it.
 
 **Every sound but that table's last two rows' is CC0 1.0** (public-domain dedication), or the project's own

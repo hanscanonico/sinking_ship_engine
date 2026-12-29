@@ -35,7 +35,7 @@ impl Default for ServerArgs {
 
 /// Beside the executable (a shipped server's, the image's), else this checkout's.
 pub fn default_data() -> String {
-    shoal_paths::find("data", concat!(env!("CARGO_MANIFEST_DIR"), "/../../data"))
+    shoal_paths::find("data", shoal_paths::checkout!("/../../data"))
         .to_string_lossy()
         .into_owned()
 }

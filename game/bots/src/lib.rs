@@ -50,7 +50,7 @@ pub fn bots_only(config: &Arc<MatchConfig>, pool: Option<&Arc<JobPool>>) -> Matc
 
 /// `data/` beside a shipped game's executable, else this checkout's.
 pub fn data_root() -> String {
-    shoal_paths::find("data", concat!(env!("CARGO_MANIFEST_DIR"), "/../../data"))
+    shoal_paths::find("data", shoal_paths::checkout!("/../../data"))
         .to_string_lossy()
         .into_owned()
 }

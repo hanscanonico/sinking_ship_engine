@@ -1,13 +1,26 @@
 //! Beside a shipped executable, since `CARGO_MANIFEST_DIR` points nowhere on another machine.
 //! ```no_run
-//! let models = shoal_paths::find(
-//!     "assets/models",
-//!     concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/models"),
-//! );
+//! let models = shoal_paths::find("assets/models", shoal_paths::checkout!("/../../assets/models"));
 //! ```
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+
+/// scripts/package.ps1 sets `SHOAL_SHIPPED`: every file is then beside the executable.
+const TO_SHIP: bool = option_env!("SHOAL_SHIPPED").is_some();
+
+/// A path from the calling crate's folder, left out of a build to ship: it names its maker's.
+#[macro_export]
+macro_rules! checkout {
+    ($rel:literal) => {
+        const {
+            match option_env!("SHOAL_SHIPPED") {
+                Some(_) => "",
+                None => concat!(env!("CARGO_MANIFEST_DIR"), $rel),
+            }
+        }
+    };
+}
 
 fn exe_dir() -> Option<&'static Path> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
@@ -22,12 +35,12 @@ fn exe_dir() -> Option<&'static Path> {
 
 /// The executable's folder when an `assets` folder is beside it.
 pub fn shipped() -> Option<&'static Path> {
-    exe_dir().filter(|dir| dir.join("assets").is_dir())
+    exe_dir().filter(|dir| TO_SHIP || dir.join("assets").is_dir())
 }
 
 /// `rel` beside the executable when it is there, else `source`.
 pub fn find(rel: impl AsRef<Path>, source: impl Into<PathBuf>) -> PathBuf {
-    find_from(exe_dir(), rel.as_ref(), source.into())
+    find_from(TO_SHIP, exe_dir(), rel.as_ref(), source.into())
 }
 
 /// Beside a [`shipped`] executable whether `rel` is there yet or not, else `source`.
@@ -38,9 +51,9 @@ pub fn made(rel: impl AsRef<Path>, source: impl Into<PathBuf>) -> PathBuf {
     }
 }
 
-fn find_from(dir: Option<&Path>, rel: &Path, source: PathBuf) -> PathBuf {
+fn find_from(to_ship: bool, dir: Option<&Path>, rel: &Path, source: PathBuf) -> PathBuf {
     dir.map(|dir| dir.join(rel))
-        .filter(|beside| beside.exists())
+        .filter(|beside| to_ship || beside.exists())
         .unwrap_or(source)
 }
 
@@ -50,17 +63,34 @@ mod tests {
 
     #[test]
     fn beside_the_executable_first_then_the_source_tree() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let dir = Path::new(checkout!(""));
         let source = PathBuf::from("elsewhere/src");
         assert_eq!(
-            find_from(Some(dir), Path::new("src"), source.clone()),
+            find_from(false, Some(dir), Path::new("src"), source.clone()),
             dir.join("src")
         );
         assert_eq!(
-            find_from(Some(dir), Path::new("no-such-folder"), source.clone()),
+            find_from(
+                false,
+                Some(dir),
+                Path::new("no-such-folder"),
+                source.clone()
+            ),
             source
         );
-        assert_eq!(find_from(None, Path::new("src"), source.clone()), source);
+        assert_eq!(
+            find_from(false, None, Path::new("src"), source.clone()),
+            source
+        );
+    }
+
+    #[test]
+    fn a_build_to_ship_names_the_place_beside_it_even_of_a_missing_file() {
+        let dir = Path::new(checkout!(""));
+        assert_eq!(
+            find_from(true, Some(dir), Path::new("no-such-folder"), PathBuf::new()),
+            dir.join("no-such-folder")
+        );
     }
 
     #[test]
