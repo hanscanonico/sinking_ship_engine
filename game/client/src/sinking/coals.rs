@@ -10,6 +10,7 @@ use drawing::sprites::Sprite;
 use glam::{Vec3, Vec4};
 use shoal_render::{DrawItem, MaterialDesc, MaterialHandle, MeshHandle, Renderer};
 
+pub const FRONTS: [&str; 2] = [FRONT, FIRED_FRONT];
 /// Shades of a fire going out, for a material is one brightness.
 const STEPS: usize = 16;
 /// Metres from the eye flames are drawn within.
@@ -41,20 +42,14 @@ impl Coals {
             })
         });
         let glows = glows.collect();
-        let kit = finishes.map(|finishes| &finishes.kit);
-        let beds = [FRONT, FIRED_FRONT]
-            .into_iter()
-            .filter_map(|name| Some((name, kit?.at(kit?.part(name)?))))
-            .map(|(name, part)| {
-                let burning = (part.pieces.iter()).filter(|piece| piece.finish == Finish::Fire);
-                // Every front is stood mirrored (`fittings::stand_scaled`).
-                let meshes = burning.map(|piece| {
-                    let (vertices, indices) = piece.mirrored();
-                    r.add_mesh_slices(&vertices, &indices)
-                });
-                (name, meshes.collect())
-            })
-            .collect();
+        let beds = FRONTS.into_iter().filter_map(|name| {
+            let kit = &finishes?.kit;
+            // Every front is stood mirrored (`fittings::stand_scaled`).
+            let pieces = kit.pieces(kit.part(name)?, true);
+            let burning = pieces.filter(|(_, finish)| *finish == Finish::Fire);
+            Some((name, burning.map(|(key, _)| kit.upload(r, key)).collect()))
+        });
+        let beds = beds.collect();
         Coals { beds, glows }
     }
 

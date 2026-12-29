@@ -1,8 +1,10 @@
 //! GashFx's grains as Shoal's sprites (ADR 0011).
 
+use crate::ahead::Ahead;
 use drawing::sprites::{Sprite as Grain, SpriteLook};
 use glam::Vec3;
 use shoal_render::{Renderer, Sprite, SpriteShape, TextureHandle, LAYER_INSIDE, LAYER_OPEN_AIR};
+use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -42,59 +44,87 @@ const LOOKS: [SpriteLook; 21] = [
 
 const SOLE_SIZE: usize = 64;
 
+pub struct Picture {
+    size: (u32, u32),
+    rgba: Vec<u8>,
+    srgb: bool,
+}
+
+impl Picture {
+    fn square<const N: usize>(size: usize, rows: &[[u8; N]], srgb: bool) -> Picture {
+        Picture {
+            size: (size as u32, size as u32),
+            rgba: rows.concat(),
+            srgb,
+        }
+    }
+
+    fn of(look: SpriteLook) -> Result<Picture, String> {
+        use drawing::{froth_picture, plumes, splash_picture, sprites, wet_bodies};
+        Ok(match look {
+            SpriteLook::Scuff => scuffs()?,
+            SpriteLook::Smoke => Picture::square(plumes::PICTURE_SIZE, &plumes::picture(), true),
+            SpriteLook::Splash => Picture::square(
+                splash_picture::PICTURE_SIZE,
+                &splash_picture::picture(),
+                false,
+            ),
+            SpriteLook::Froth => Picture::square(
+                froth_picture::PICTURE_SIZE,
+                &froth_picture::picture(),
+                false,
+            ),
+            SpriteLook::Glow => Picture::square(sprites::GLOW_SIZE, &sprites::glow_picture(), true),
+            SpriteLook::PrintLeft | SpriteLook::PrintRight => {
+                let sole = wet_bodies::sole(SOLE_SIZE, look == SpriteLook::PrintLeft);
+                Picture::square(SOLE_SIZE, &sole, true)
+            }
+            _ => {
+                let path = look.texture();
+                let img =
+                    image::open(crate::asset_path(path)).map_err(|e| format!("{path}: {e}"))?;
+                let img = img.into_rgba8();
+                Picture {
+                    size: img.dimensions(),
+                    rgba: img.into_raw(),
+                    srgb: true,
+                }
+            }
+        })
+    }
+
+    fn upload(&self, r: &mut Renderer) -> TextureHandle {
+        r.add_texture_rgba8(self.size.0, self.size.1, &self.rgba, self.srgb)
+    }
+}
+
+/// By their looks' textures, and the drop's.
+pub type Pictures = (HashMap<&'static str, Picture>, Picture);
+
+/// Half a second's work.
+pub static PICTURES: Ahead<Result<Pictures, String>> = Ahead::new("the spray's pictures", || {
+    let mut pictures = HashMap::new();
+    for look in LOOKS {
+        if let Entry::Vacant(new) = pictures.entry(look.texture()) {
+            new.insert(Picture::of(look)?);
+        }
+    }
+    let size = drawing::splash_picture::DROP_SIZE;
+    let drop = Picture::square(size, &drawing::splash_picture::drop(), false);
+    Ok((pictures, drop))
+});
+
 impl Spray {
     pub fn new(r: &mut Renderer) -> Result<Self, String> {
-        let mut pictures = HashMap::new();
-        for look in LOOKS {
+        let (pictures, drop) = PICTURES.take()?;
+        let mut up = HashMap::new();
+        let pictures = LOOKS.map(|look| {
             let path = look.texture();
-            if pictures.contains_key(path) {
-                continue;
-            }
-            let baked = match look {
-                SpriteLook::Scuff => Some(scuffs(r)?),
-                SpriteLook::Smoke => {
-                    let size = drawing::plumes::PICTURE_SIZE as u32;
-                    let billows = drawing::plumes::picture().concat();
-                    Some(r.add_texture_rgba8(size, size, &billows, true))
-                }
-                SpriteLook::Splash => {
-                    let size = drawing::splash_picture::PICTURE_SIZE as u32;
-                    let torn = drawing::splash_picture::picture().concat();
-                    Some(r.add_texture_rgba8(size, size, &torn, false))
-                }
-                SpriteLook::Froth => {
-                    let size = drawing::froth_picture::PICTURE_SIZE as u32;
-                    let lumps = drawing::froth_picture::picture().concat();
-                    Some(r.add_texture_rgba8(size, size, &lumps, false))
-                }
-                SpriteLook::Glow => {
-                    let size = drawing::sprites::GLOW_SIZE as u32;
-                    let glow = drawing::sprites::glow_picture().concat();
-                    Some(r.add_texture_rgba8(size, size, &glow, true))
-                }
-                SpriteLook::PrintLeft | SpriteLook::PrintRight => {
-                    let sole = drawing::wet_bodies::sole(SOLE_SIZE, look == SpriteLook::PrintLeft);
-                    let size = SOLE_SIZE as u32;
-                    Some(r.add_texture_rgba8(size, size, &sole.concat(), true))
-                }
-                _ => None,
-            };
-            if let Some(picture) = baked {
-                pictures.insert(path, picture);
-                continue;
-            }
-            let img = image::open(crate::asset_path(path))
-                .map_err(|e| format!("{path}: {e}"))?
-                .to_rgba8();
-            let handle = r.add_texture_rgba8(img.width(), img.height(), img.as_raw(), true);
-            pictures.insert(path, handle);
-        }
-        let size = drawing::splash_picture::DROP_SIZE as u32;
-        let drop = drawing::splash_picture::drop().concat();
-        let drop = r.add_texture_rgba8(size, size, &drop, false);
+            *up.entry(path).or_insert_with(|| pictures[path].upload(r))
+        });
         Ok(Spray {
-            pictures: LOOKS.map(|look| pictures[look.texture()]).to_vec(),
-            drop,
+            pictures: pictures.to_vec(),
+            drop: drop.upload(r),
         })
     }
 
@@ -116,7 +146,7 @@ impl Spray {
 }
 
 /// The bracing scuffs' picture over the rules' brace arc: straight alpha, row 0 at its back.
-fn scuffs(r: &mut Renderer) -> Result<TextureHandle, String> {
+fn scuffs() -> Result<Picture, String> {
     use drawing::brawl_marks::{picture, PICTURE_SIZE};
     let rules = sim::match_rules::MatchRules::load(
         &bots::data_root(),
@@ -126,9 +156,8 @@ fn scuffs(r: &mut Renderer) -> Result<TextureHandle, String> {
     // The brace covers its arc either side of its facing (`brawl_marks::fitted`'s half arc).
     let brawl = rules.rules.ok_or("the brace's arc: no brawl rules")?;
     let half_arc = brawl.brace_arc_deg.to_radians();
-    let pixels: Vec<u8> = picture(PICTURE_SIZE, half_arc).concat();
-    let size = PICTURE_SIZE as u32;
-    Ok(r.add_texture_rgba8(size, size, &pixels, true))
+    let pixels = picture(PICTURE_SIZE, half_arc);
+    Ok(Picture::square(PICTURE_SIZE, &pixels, true))
 }
 
 /// A drop inside her, near enough to see through; the sea's spray is white from afar.

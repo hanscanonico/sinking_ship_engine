@@ -7,14 +7,15 @@ use glam::{Mat4, Vec2, Vec3, Vec4};
 use shoal_asset::bake::{self, AssetLibrary, BakeOptions, ImageSource};
 use shoal_asset::baked::{BakedTexture, TexRole};
 use shoal_asset::{gpu, AssetError};
+use shoal_jobs::JobPool;
 use shoal_render::{
-    MaterialDesc, MaterialHandle, MeshHandle, MeshLevels, Renderer, Surface, TextureHandle, Vertex,
-    Wear, Window,
+    LodMaking, MaterialDesc, MaterialHandle, MeshHandle, MeshLevels, Renderer, Surface,
+    TextureHandle, Vertex, Wear, Window,
 };
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// Metres: a mirror's glass is a slab no thicker, its lesser side at least `GLASS_LEAST`.
 const GLASS_THIN: f32 = 0.02;
@@ -153,6 +154,8 @@ pub struct ModelKit {
     wear: Option<BakedTexture>,
     /// Meshes not named PART.FINISH (a figure's, an iceberg's).
     pub unnamed: Vec<String>,
+    /// Of the pieces drawn apart from her fittings: made anew at each match, they froze its start.
+    levels: Mutex<HashMap<PieceKey, Arc<MeshLevels>>>,
 }
 
 pub fn models_dir() -> PathBuf {
@@ -183,6 +186,7 @@ impl ModelKit {
             textures: HashMap::new(),
             wear: None,
             unnamed: Vec::new(),
+            levels: Mutex::default(),
         }
     }
 
@@ -376,6 +380,51 @@ impl ModelKit {
                 Cow::Borrowed(&piece.indices),
             )
         }
+    }
+
+    /// All of a part's, in their order.
+    pub fn pieces(&self, part: usize, mirrored: bool) -> impl Iterator<Item = (PieceKey, Finish)> {
+        let pieces = self.at(part).pieces.iter().enumerate();
+        let keys = pieces.map(move |(piece, made)| {
+            let key = PieceKey {
+                part: part as u32,
+                piece: piece as u32,
+                mirrored,
+            };
+            (key, made.finish)
+        });
+        keys.collect::<Vec<_>>().into_iter()
+    }
+
+    /// Once a process, on any thread.
+    fn levels_of(&self, key: PieceKey, making: LodMaking) -> Arc<MeshLevels> {
+        let held = || self.levels.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(levels) = held().get(&key) {
+            return Arc::clone(levels);
+        }
+        let (vertices, indices) = self.piece_mesh(key);
+        let levels = Arc::new(MeshLevels::of_one(&vertices, &indices, making));
+        Arc::clone(held().entry(key).or_insert(levels))
+    }
+
+    /// Those `named` made ahead, as they stand and mirrored, for `upload` on the window's thread.
+    pub fn ready_levels(&self, named: &[String], making: LodMaking, pool: &JobPool) {
+        let parts: BTreeSet<usize> = named.iter().filter_map(|name| self.part(name)).collect();
+        let keys: Vec<PieceKey> = (parts.into_iter())
+            .flat_map(|part| [false, true].map(|mirrored| self.pieces(part, mirrored)))
+            .flatten()
+            .map(|(key, _)| key)
+            .collect();
+        pool.par_map(&keys, 1, |&key| {
+            self.levels_of(key, making);
+        });
+    }
+
+    /// A mesh of its own, the caller's to free.
+    pub fn upload(&self, r: &mut Renderer, key: PieceKey) -> MeshHandle {
+        let (vertices, indices) = self.piece_mesh(key);
+        let levels = self.levels_of(key, r.lod_making());
+        r.add_mesh_slices_made(&vertices, &indices, &levels)
     }
 
     fn finish_look(&self, finish: Finish) -> Option<&FinishLook> {
@@ -714,6 +763,23 @@ fn textured(
     desc.orm_tex = tex(orm);
     desc.wear = wear.zip(finish_wear(finish)).map(|(map, w)| w.on(map));
     desc
+}
+
+/// Read once a process, baked into the asset cache the first time; who else asks meanwhile waits.
+pub fn model_kit() -> Result<Arc<ModelKit>, String> {
+    static KIT: Mutex<Option<Arc<ModelKit>>> = Mutex::new(None);
+    let mut held = KIT.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(kit) = &*held {
+        return Ok(Arc::clone(kit));
+    }
+    let t = std::time::Instant::now();
+    let kit = ModelKit::load(&models_dir()).map_err(|e| format!("her fittings' models: {e:?}"))?;
+    let wear = if kit.has_wear() { "with" } else { "without" };
+    log::info!(
+        "the model kit read in {:?}, {wear} its wear picture ({WEAR_PICTURE})",
+        t.elapsed()
+    );
+    Ok(Arc::clone(held.insert(Arc::new(kit))))
 }
 
 /// Unity's `MeshShare` for the pieces: one mesh each, however many times it is set down.

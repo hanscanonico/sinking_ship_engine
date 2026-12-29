@@ -14,7 +14,7 @@ use shoal_render::{Camera, DrawItem, MaterialHandle, Renderer};
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 #[derive(Default)]
 pub struct Dressing {
@@ -294,7 +294,6 @@ impl Dressing {
         her.rigging = Some(rigging);
         her.bell = dressed.bell;
         let looks = her_lights::DeckLooks::sew(r);
-        let deck = her_lights::DeckLamps::new(&config.ship, config.rules.railing_height, looks);
         let shell = [drawing::ShipPaint::Hull, drawing::ShipPaint::HullBottom]
             .map(|paint| paints[paint.index()]);
         let ports = her_lights::Ports::new(shell, dressed.lit_with_her_ports);
@@ -302,7 +301,7 @@ impl Dressing {
             lights,
             dressed.hanging,
             dressed.panes,
-            deck,
+            looks,
             ports,
             &config.ship,
         );
@@ -363,10 +362,71 @@ impl Prepared {
     ) -> Result<Prepared, String> {
         let t = std::time::Instant::now();
         let layout = &config.ship;
+        std::thread::scope(|beside| {
+            let body = beside.spawn(|| Body::of(layout, making));
+            // Read for `SinkingView::new`, on the window's thread.
+            beside.spawn(sinking::plan::bergs);
+            let kit = kit::model_kit()?;
+            if let Some(making) = making {
+                kit.ready_levels(&parts_apart(&config), making, pool);
+            }
+            let gathered = gather(&config, &kit, pool);
+            let panes = gathered.panes.clone();
+            let height = config.rules.railing_height;
+            let lights = beside.spawn(move || her_lights::Planned::of(layout, height, panes));
+            let levels = making.map_or_else(kit::Levels::default, |making| {
+                let t = std::time::Instant::now();
+                let levels = fitted::levels(&gathered, &kit, making, pool);
+                log::info!(
+                    "fittings: {} meshes' levels made in {:?}",
+                    levels.len(),
+                    t.elapsed()
+                );
+                levels
+            });
+            let Body { chunked, walls } = joined(body);
+            Ok(Prepared {
+                body: chunked,
+                kit,
+                gathered,
+                levels,
+                lights: joined(lights),
+                dry: dry::DryHull::of(layout),
+                afloat: afloat::HullPlan::of(layout),
+                walls,
+                took: t.elapsed(),
+                config: Arc::clone(&config),
+            })
+        })
+    }
+}
+
+/// The kit's parts uploaded beside her fittings, on the window's thread.
+fn parts_apart(config: &MatchConfig) -> Vec<String> {
+    let kinds = (config.bonus_rules.as_ref()).map_or(&[][..], |rules| &rules.kinds[..]);
+    let mut parts = sinking::gpu::kit_parts(kinds);
+    parts.extend(aloft::PARTS.map(str::to_owned));
+    parts
+}
+
+/// A panic there is this thread's own.
+fn joined<T>(work: std::thread::ScopedJoinHandle<T>) -> T {
+    work.join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+struct Body {
+    chunked: crate::body::Chunked,
+    walls: Vec<drawing::burst_skin::Skin>,
+}
+
+impl Body {
+    fn of(layout: &Arc<ShipLayout>, making: Option<shoal_render::LodMaking>) -> Body {
+        let t = std::time::Instant::now();
         let built = crate::body::build(layout);
         let (corners, triangles) = built.counts();
         let (inner_corners, inner_triangles) = built.indoor.as_ref().map_or((0, 0), |b| b.counts());
-        let body = match making {
+        let chunked = match making {
             Some(making) => {
                 crate::body::chunked_with_levels(&built, making, &drawing::bodywork::threads)
             }
@@ -377,31 +437,10 @@ impl Prepared {
             layout.resource_name,
             t.elapsed()
         );
-        let kit = model_kit()?;
-        let gathered = gather(&config, &kit, pool);
-        let levels = making.map_or_else(kit::Levels::default, |making| {
-            let t = std::time::Instant::now();
-            let levels = fitted::levels(&gathered, &kit, making, pool);
-            log::info!(
-                "fittings: {} meshes' levels made in {:?}",
-                levels.len(),
-                t.elapsed()
-            );
-            levels
-        });
-        let lights = her_lights::Planned::of(layout, gathered.panes.clone());
-        Ok(Prepared {
-            body,
-            kit,
-            gathered,
-            levels,
-            lights,
-            dry: dry::DryHull::of(layout),
-            afloat: afloat::HullPlan::of(layout),
+        Body {
+            chunked,
             walls: bursting::skins(layout, &built),
-            took: t.elapsed(),
-            config,
-        })
+        }
     }
 }
 
@@ -419,8 +458,10 @@ pub enum Dressed {
 /// What lives as long as a ship and a seat count are shown.
 #[derive(Default)]
 pub struct Her {
-    /// Ship and seats.
-    dressed: Option<(String, i32)>,
+    /// Her ship's name.
+    dressed: Option<String>,
+    /// Whom `figures` and `people` are made for.
+    seats: Option<i32>,
     pending: Option<(Arc<MatchConfig>, Preparing)>,
     /// Uploaded once.
     uploaded: Option<paints::Uploaded>,
@@ -464,7 +505,7 @@ impl Her {
             // Another ship asked for meanwhile: what was being prepared is let go.
             _ => self.pending = None,
         }
-        if self.dressed.as_ref().is_some_and(|(worn, _)| worn == ship) {
+        if self.dressed.as_ref() == Some(ship) {
             self.wear(r, config, "kept");
             return Dressed::Kept;
         }
@@ -492,9 +533,16 @@ impl Her {
         self.pending = Some((Arc::clone(config), made));
     }
 
-    /// The config she was dressed for, once worn.
-    pub fn sew(&mut self, r: &mut Renderer) -> Option<Arc<MatchConfig>> {
-        let prepared = self.pending.as_ref()?.1.take()?;
+    /// The config she was dressed for, once worn; `unmoving`: no one would see the screen stop.
+    pub fn sew(&mut self, r: &mut Renderer, unmoving: bool) -> Option<Arc<MatchConfig>> {
+        let (config, preparing) = self.pending.as_ref()?;
+        let Some(prepared) = preparing.take() else {
+            if unmoving && self.people.is_none() && people::are_figures_readied() {
+                let config = Arc::clone(config);
+                self.seat(r, &config);
+            }
+            return None;
+        };
         let (config, _) = self.pending.take()?;
         self.sew_in(r, &config, prepared);
         Some(config)
@@ -555,28 +603,33 @@ impl Her {
     /// Her sinking drawn anew from its own seed and schedule, never the last config's.
     fn wear(&mut self, r: &mut Renderer, config: &Arc<MatchConfig>, how: &str) {
         let made = std::time::Instant::now();
-        let wanted = (config.ship.resource_name.clone(), config.seats);
-        let was = self.dressed.replace(wanted.clone());
-        let seats_too = was.is_none_or(|was| was.1 != wanted.1);
+        let ship = &config.ship.resource_name;
+        self.dressed = Some(ship.clone());
         self.fresh_sinking(r, config);
-        if seats_too {
-            let seats = config.seats as usize;
-            // The film's own people, if any, go with those they stood among.
-            if let Some(people) = &mut self.people {
-                people.hire(r, Vec::new());
-            }
-            self.figures = Some(view::Figures::new(r, seats));
-            self.people = Some(people::People::new(r, seats, (*config.rules).clone()));
-        }
-        if how != "kept" || seats_too {
+        let seated = self.seat(r, config);
+        if how != "kept" || seated {
             log::info!(
-                "dressed {} for {} seats (her {how}, the seats {}) in {:?}",
-                wanted.0,
-                wanted.1,
-                if seats_too { "anew" } else { "kept" },
+                "dressed {ship} for {} seats (her {how}, the seats {}) in {:?}",
+                config.seats,
+                if seated { "anew" } else { "kept" },
                 made.elapsed()
             );
         }
+    }
+
+    /// Whoever sits in its seats made, unless as many were: whether they were not.
+    fn seat(&mut self, r: &mut Renderer, config: &MatchConfig) -> bool {
+        if self.seats.replace(config.seats) == Some(config.seats) {
+            return false;
+        }
+        let seats = config.seats as usize;
+        // The film's own people, if any, go with those they stood among.
+        if let Some(people) = &mut self.people {
+            people.hire(r, &[]);
+        }
+        self.figures = Some(view::Figures::new(r, seats));
+        self.people = Some(people::People::new(r, seats, (*config.rules).clone()));
+        true
     }
 
     /// When a match is made: only the menu goes back and forth.
@@ -622,24 +675,6 @@ pub(crate) struct Fittings {
     gpu: kit::KitGpu,
 }
 
-/// Read once a process, baked into the asset cache the first time.
-fn model_kit() -> Result<Arc<kit::ModelKit>, String> {
-    static KIT: OnceLock<Arc<kit::ModelKit>> = OnceLock::new();
-    if let Some(kit) = KIT.get() {
-        return Ok(Arc::clone(kit));
-    }
-    let t = std::time::Instant::now();
-    let kit = kit::ModelKit::load(&kit::models_dir())
-        .map_err(|e| format!("her fittings' models: {e:?}"))?;
-    let wear = if kit.has_wear() { "with" } else { "without" };
-    log::info!(
-        "the model kit read in {:?}, {wear} its wear picture ({})",
-        t.elapsed(),
-        kit::WEAR_PICTURE
-    );
-    Ok(Arc::clone(KIT.get_or_init(|| Arc::new(kit))))
-}
-
 fn gather(config: &MatchConfig, kit: &kit::ModelKit, pool: &JobPool) -> fitted::Gathered {
     let t = std::time::Instant::now();
     let gathered = fitted::gather_ship(
@@ -659,9 +694,13 @@ fn gather(config: &MatchConfig, kit: &kit::ModelKit, pool: &JobPool) -> fitted::
 /// All at once, for the tests and the counts.
 #[cfg(test)]
 pub(crate) fn fittings(r: &mut Renderer, config: &MatchConfig, pool: &JobPool) -> Fittings {
-    let kit = model_kit().unwrap_or_else(|why| crash::fatal(&why));
+    let kit = kit::model_kit().unwrap_or_else(|why| crash::fatal(&why));
     let gathered = gather(config, &kit, pool);
-    let lights = her_lights::Planned::of(&config.ship, gathered.panes.clone());
+    let lights = her_lights::Planned::of(
+        &config.ship,
+        config.rules.railing_height,
+        gathered.panes.clone(),
+    );
     sew_fittings(r, &kit, &gathered, kit::Levels::default(), &lights)
 }
 
@@ -758,7 +797,21 @@ mod tests {
         assert_eq!(prepared.config.ship.resource_name, "trawler");
         assert!(!prepared.gathered.instances.is_empty(), "her fittings");
         assert!(prepared.lights.lamp_count() > 0, "her lamps");
-        let again = model_kit().expect("the kit");
+        let again = kit::model_kit().expect("the kit");
         assert!(Arc::ptr_eq(&prepared.kit, &again), "read once");
+    }
+
+    #[test]
+    #[ignore = "times what the film's card waits for, optimised, on a quiet machine: --ignored --nocapture"]
+    fn her_drawing_is_timed() {
+        let config = bots::config("titanic", 1912, 8);
+        let half = std::thread::available_parallelism().map_or(4, |n| n.get()) / 2;
+        let pool = JobPool::new(half.max(1));
+        let making = crate::dev::renderer_config().lod_making();
+        kit::model_kit().expect("the kit");
+        for _ in 0..3 {
+            let made = Prepared::of(Arc::clone(&config), &pool, Some(making));
+            println!("prepared in {:?}", made.expect("prepared").took);
+        }
     }
 }

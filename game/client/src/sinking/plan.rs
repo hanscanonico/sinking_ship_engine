@@ -25,7 +25,7 @@ use sim::sinking::ship_opening::ShipOpening;
 use sim::vec2::Vec2;
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// A deck the schedule collapses (StructureView's `Deck`), in her whole layout.
 #[derive(Clone, Debug)]
@@ -355,8 +355,15 @@ fn empty_model() -> Model {
     Model::new(Vec::new(), Vec::new())
 }
 
+/// Read once a process; none without `icebergs.glb`.
+pub fn bergs() -> Option<Arc<Bergs>> {
+    static BERGS: OnceLock<Option<Arc<Bergs>>> = OnceLock::new();
+    let read = || read_bergs(&crate::kit::models_dir()).map(Arc::new);
+    BERGS.get_or_init(read).clone()
+}
+
 /// Each model in its top node's frame, which the file leaves unmoved.
-pub fn read_bergs(models: &Path) -> Option<Bergs> {
+fn read_bergs(models: &Path) -> Option<Bergs> {
     let model = shoal_asset::load_gltf_meshes(models.join("icebergs.glb")).ok()?;
     let mut corners: BTreeMap<String, (Vec<sim::Vec3>, Vec<sim::Vec3>)> = BTreeMap::new();
     for part in &model.parts {

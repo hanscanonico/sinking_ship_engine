@@ -112,7 +112,7 @@ pub use shoal_jobs::JobPool;
 pub use shoal_mesh::{linear_to_srgb, srgb_curve, srgb_to_linear};
 pub use skinned::{SkinnedItem, SkinnedMeshHandle};
 pub use speed::pass_ms;
-pub use splash::{Showing, Splash, SplashBar, SplashDraw, SplashPicture};
+pub use splash::{sweep_phase, Showing, Splash, SplashBar, SplashDraw, SplashPicture};
 pub use sprites::{Sprite, SpriteShape};
 pub use taa::PostFx;
 pub use timing::{timing_features, GpuSummary, Profile};

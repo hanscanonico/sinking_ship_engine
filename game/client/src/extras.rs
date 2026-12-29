@@ -14,10 +14,10 @@ use drawing::people_fx;
 use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_asset::figure::{Clip, Figure, FigurePart, Trs};
 use shoal_asset::gpu::GpuFigure;
+use shoal_jobs::JobPool;
 use shoal_render::{MaterialHandle, Renderer, SkinnedItem, SkinnedMeshHandle, SkinnedVertex, Wet};
 use sim::surfaces::Surfaces;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
 /// One stood this frame, in the world.
 #[derive(Clone, Debug)]
@@ -161,6 +161,73 @@ fn without_rank(figure: &Figure, part: &FigurePart, look: &FigureLook) -> Option
     (left.len() < part.indices.len()).then_some(left)
 }
 
+/// What the film's people wear, worked out on any thread for `Extras::hire` to upload.
+#[derive(Default)]
+pub struct Fitted {
+    /// As `Extras::less`.
+    less: BTreeMap<(usize, usize), [FigurePart; FARTHER.len()]>,
+    people: Vec<FittedOne>,
+}
+
+struct FittedOne {
+    look: FigureLook,
+    which: usize,
+    worn: Vec<usize>,
+    /// As `Hired::seen`, one to each of `worn`: none is the figure's own part as it is.
+    seen: [Vec<Option<Shape>>; SEEN],
+}
+
+/// A `Mask` with no mesh yet.
+struct Shape {
+    still: Vec<SkinnedVertex>,
+    /// Its faces, where some of the part's are left out.
+    left: Option<Vec<u32>>,
+}
+
+impl Fitted {
+    pub fn of(figures: &[Figure], looks: &[FigureLook], pool: &JobPool) -> Fitted {
+        let which = |look: &FigureLook| look.figure.min(figures.len() - 1);
+        let wears = |look: &FigureLook| worn_parts::worn_parts(&figures[which(look)], look).0;
+        let asked: BTreeSet<(usize, usize)> = (looks.iter())
+            .flat_map(|look| wears(look).into_iter().map(|part| (which(look), part)))
+            .collect();
+        let asked: Vec<_> = asked.into_iter().collect();
+        let made = pool.par_map(&asked, 1, |&(which, part)| {
+            FARTHER.map(|less| less.worn(&figures[which].parts[part]))
+        });
+        let less: BTreeMap<_, _> = asked.into_iter().zip(made).collect();
+        let people = pool.par_map(looks, 1, |look| {
+            let (which, worn) = (which(look), wears(look));
+            let figure = &figures[which];
+            let seen = std::array::from_fn(|cut| {
+                let speaks = cut == 0 || FARTHER[cut - 1].speaks;
+                let shape = |&part: &usize| {
+                    let of = match cut {
+                        0 => &figure.parts[part],
+                        _ => &less[&(which, part)][cut - 1],
+                    };
+                    let still = worn_parts::faced(of, look);
+                    let left = without_rank(figure, of, look);
+                    let moves = speaks && of.morphs.iter().any(|way| !is_built(&way.name));
+                    let own = still.is_some() || left.is_some() || moves;
+                    own.then(|| Shape {
+                        still: still.unwrap_or_else(|| of.vertices.clone()),
+                        left,
+                    })
+                };
+                worn.iter().map(shape).collect()
+            });
+            FittedOne {
+                look: look.clone(),
+                which,
+                worn,
+                seen,
+            }
+        });
+        Fitted { less, people }
+    }
+}
+
 #[derive(Default)]
 pub struct Extras {
     hired: Vec<Hired>,
@@ -177,47 +244,37 @@ impl Extras {
     /// `dress` gives a look its figure's materials, a part each.
     pub fn hire(
         r: &mut Renderer,
-        looks: Vec<FigureLook>,
+        fitted: Fitted,
         (figures, gpu): (&[Figure], &[GpuFigure]),
         mut dress: impl FnMut(&mut Renderer, &FigureLook) -> Vec<MaterialHandle>,
     ) -> Extras {
-        let which = |look: &FigureLook| look.figure.min(figures.len() - 1);
-        let wears = |look: &FigureLook| worn_parts::worn_parts(&figures[which(look)], look).0;
-        let asked: BTreeSet<(usize, usize)> = (looks.iter())
-            .flat_map(|look| wears(look).into_iter().map(|part| (which(look), part)))
-            .collect();
-        let asked: Vec<_> = asked.into_iter().collect();
-        let made = Arc::clone(r.job_pool()).par_map(&asked, 1, |&(which, part)| {
-            FARTHER.map(|less| less.worn(&figures[which].parts[part]))
-        });
         let mut held = |part: FigurePart| {
             let mesh = r.add_skinned_mesh(&part.vertices, &part.indices);
             (part, mesh)
         };
-        let made = made.into_iter().map(|parts| parts.map(&mut held));
-        let less: BTreeMap<_, _> = asked.into_iter().zip(made).collect();
-        let hired = looks.into_iter().map(|look| {
-            let (which, worn) = (which(&look), wears(&look));
-            let figure = &figures[which];
+        let less = fitted.less.into_iter();
+        let less: BTreeMap<_, _> = less.map(|(of, parts)| (of, parts.map(&mut held))).collect();
+        let hired = fitted.people.into_iter().map(|one| {
+            let FittedOne {
+                look,
+                which,
+                worn,
+                mut seen,
+            } = one;
             let seen = std::array::from_fn(|cut| {
-                let speaks = cut == 0 || FARTHER[cut - 1].speaks;
                 let mut own = Cut::default();
-                for &part in &worn {
+                for (&part, shape) in worn.iter().zip(std::mem::take(&mut seen[cut])) {
                     let (of, shared) = match cut {
-                        0 => (&figure.parts[part], gpu[which].parts[part].1),
+                        0 => (&figures[which].parts[part], gpu[which].parts[part].1),
                         _ => {
                             let (of, shared) = &less[&(which, part)][cut - 1];
                             (of, *shared)
                         }
                     };
-                    let still = worn_parts::faced(of, &look);
-                    let left = without_rank(figure, of, &look);
-                    let moves = speaks && of.morphs.iter().any(|way| !is_built(&way.name));
-                    if still.is_none() && left.is_none() && !moves {
+                    let Some(Shape { still, left }) = shape else {
                         own.meshes.push(shared);
                         continue;
-                    }
-                    let still = still.unwrap_or_else(|| of.vertices.clone());
+                    };
                     let mesh = r.add_skinned_mesh(&still, left.as_ref().unwrap_or(&of.indices));
                     own.meshes.push(mesh);
                     own.masks.push(Mask {

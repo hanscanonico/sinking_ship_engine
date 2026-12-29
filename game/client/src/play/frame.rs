@@ -50,7 +50,7 @@ impl Play {
         self.dev.frame_at(ctx.time);
         self.sew(ctx.renderer);
         self.take_made(ctx);
-        self.roll(ctx, dt);
+        self.roll(ctx);
         self.take_shown(ctx);
         self.film_gape();
         let ending = self.view.game.as_ref().map(|g| g.now.ending.clone());

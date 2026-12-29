@@ -5,7 +5,7 @@ use super::spaces::{placed, Hers, On};
 use crate::grasp::Grip;
 #[cfg(test)]
 use crate::grasp::Palm;
-use crate::kit::{Finishes, PieceKey};
+use crate::kit::{model_kit, Finishes, ModelKit};
 use crate::sinking::broken_ice as ice;
 use crate::sinking::ice_look::ice_look;
 use drawing::maths::{Draws, GRAVITY};
@@ -14,10 +14,14 @@ use drawing::splash_picture::FRAMES;
 use drawing::sprites::{Sprite, SpriteLook};
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use serde::Deserialize;
+use shoal_jobs::{JobPool, Task};
 use shoal_render::{
-    Cloth, DrawItem, MaterialDesc, MaterialHandle, MeshHandle, Renderer, Shading, Surface,
+    Cloth, DrawItem, LodMaking, MaterialDesc, MaterialHandle, MeshHandle, MeshLevels, Renderer,
+    Shading, Surface, Vertex,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 /// The iceberg close to, in the match's own one's place.
 const BERG: &str = "hero_berg";
@@ -254,9 +258,41 @@ fn whole() -> f32 {
 
 type Pieces = Vec<(MeshHandle, MaterialHandle)>;
 
+/// A frame's time that goes to uploading what was made ahead.
+const UPLOADS: Duration = Duration::from_millis(8);
+
+/// One of a part's meshes, worked out on any thread.
+struct PieceMade {
+    /// Of ice: its corners laid with its picture. None is the kit's own mesh.
+    creased: Option<(Vec<Vertex>, Vec<u32>)>,
+    levels: MeshLevels,
+}
+
+/// None for a part the models have not.
+fn made(kit: &ModelKit, part: &str, making: LodMaking) -> Option<Vec<PieceMade>> {
+    let made = kit.pieces(kit.part(part)?, false).map(|(key, finish)| {
+        let (vertices, indices) = kit.piece_mesh(key);
+        let creased = (finish == Finish::Ice).then(|| ice::creased(&vertices, &indices));
+        let (corners, order) = match &creased {
+            Some((corners, order)) => (&corners[..], &order[..]),
+            None => (&*vertices, &*indices),
+        };
+        PieceMade {
+            levels: MeshLevels::of_one(corners, order, making),
+            creased,
+        }
+    });
+    Some(made.collect())
+}
+
 /// The parts asked for so far, on the GPU.
 #[derive(Default)]
 pub struct Props {
+    /// Every part of the film's, and those of them not yet on the GPU.
+    ahead: Option<Task<BTreeMap<String, Vec<PieceMade>>>>,
+    made: BTreeMap<String, Vec<PieceMade>>,
+    /// All `ready` was asked for is there.
+    whole: bool,
     parts: BTreeMap<String, Pieces>,
     /// Their own; every other material of theirs is her fittings'.
     paints: Vec<MaterialHandle>,
@@ -669,6 +705,7 @@ impl Props {
 
     fn part(&mut self, r: &mut Renderer, finishes: &Finishes, part: &str) -> &Pieces {
         let Props {
+            made: ahead,
             parts,
             paints,
             burning,
@@ -676,38 +713,37 @@ impl Props {
             ..
         } = self;
         parts.entry(part.to_owned()).or_insert_with(|| {
-            let Some(index) = finishes.kit.part(part) else {
+            let kit = &finishes.kit;
+            let ahead = (ahead.remove(part)).or_else(|| made(kit, part, r.lod_making()));
+            let (Some(index), Some(ahead)) = (kit.part(part), ahead) else {
                 log::error!("intro: no part {part} in the models");
                 return Vec::new();
             };
-            let pieces = finishes.kit.at(index).pieces.iter().enumerate();
-            let made = pieces.map(|(piece, of)| {
-                let (vertices, indices) = finishes.kit.piece_mesh(PieceKey {
-                    part: index as u32,
-                    piece: piece as u32,
-                    mirrored: false,
-                });
-                let paint = paint_of(part, of.finish, finishes).map(|look| match part {
+            let pieces = kit.pieces(index, false).zip(ahead);
+            let up = pieces.map(|((key, finish), PieceMade { creased, levels })| {
+                let mesh = match creased {
+                    Some((corners, order)) => r.add_mesh_slices_made(&corners, &order, &levels),
+                    None => {
+                        let (vertices, indices) = kit.piece_mesh(key);
+                        r.add_mesh_slices_made(&vertices, &indices, &levels)
+                    }
+                };
+                let paint = paint_of(part, finish, finishes).map(|look| match part {
                     BERG => broken.over(r, look, 1.0),
                     _ if LUMPS.contains(&part) => broken.over(r, look, FINER),
                     _ => look,
                 });
                 let Some(look) = paint else {
-                    let mesh = r.add_mesh_slices(&vertices, &indices);
-                    return (mesh, finishes.material(of.finish, true));
+                    return (mesh, finishes.material(finish, true));
                 };
                 let paint = r.add_material(&look);
                 paints.push(paint);
                 if look.emissive != Vec3::ZERO {
                     burning.push((paint, look));
                 }
-                if of.finish != Finish::Ice {
-                    return (r.add_mesh_slices(&vertices, &indices), paint);
-                }
-                let (corners, order) = ice::creased(&vertices, &indices);
-                (r.add_mesh_slices(&corners, &order), paint)
+                (mesh, paint)
             });
-            made.collect()
+            up.collect()
         })
     }
 
@@ -726,20 +762,53 @@ impl Props {
         }
     }
 
-    /// Every part `asked` for made ahead of its shot, one a frame.
+    /// Every part `asked` for worked out off the window's thread, for `ready` to upload.
+    pub fn begin(&mut self, asked: BTreeSet<String>, making: LodMaking, pool: &Arc<JobPool>) {
+        self.broken.read();
+        let pool = Arc::clone(pool);
+        self.ahead = Some(Task::spawn("the film's things", move || {
+            let kit = match model_kit() {
+                Ok(kit) => kit,
+                Err(why) => panic!("{why}"),
+            };
+            let asked: Vec<String> = asked.into_iter().collect();
+            let all = pool.par_map(&asked, 1, |part| made(&kit, part, making));
+            let all = asked.into_iter().zip(all);
+            all.filter_map(|(part, made)| Some((part, made?))).collect()
+        }));
+    }
+
+    /// What was asked of `ready` is not all there yet.
+    pub fn waits(&self) -> bool {
+        !self.whole
+    }
+
+    /// Every part `asked` for on the GPU ahead of its shot, a few a frame.
     pub fn ready(
         &mut self,
         r: &mut Renderer,
         finishes: &Finishes,
-        mut asked: impl Iterator<Item = String>,
+        asked: impl Iterator<Item = String>,
     ) {
+        self.whole = false;
         self.broken.read();
-        let waits = self.broken.is_coming();
-        let of_ice = |part: &str| part == BERG || LUMPS.contains(&part);
-        let next = asked.find(|part| !self.parts.contains_key(part) && !(waits && of_ice(part)));
-        if let Some(next) = next {
-            self.part(r, finishes, &next);
+        if let Some(ahead) = self.ahead.take_if(|ahead| ahead.is_done()) {
+            match ahead.wait() {
+                Ok(made) => self.made = made,
+                Err(why) => log::error!("the film's things are made as they are met: {why}"),
+            }
         }
+        if self.ahead.is_some() || self.broken.is_coming() {
+            return;
+        }
+        let begun = Instant::now();
+        for part in asked {
+            if begun.elapsed() > UPLOADS {
+                return;
+            }
+            self.part(r, finishes, &part);
+        }
+        self.whole = true;
     }
 
     pub fn put(

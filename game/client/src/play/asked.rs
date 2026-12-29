@@ -2,6 +2,7 @@
 
 use super::Play;
 use crate::dressing::{outside_camera, Dressed};
+use crate::intro::Intro;
 use crate::match_loop::Ticking;
 use crate::match_order::{self, Order};
 use crate::match_start::{self, Hookup, MatchStart};
@@ -226,7 +227,9 @@ impl Play {
     }
 
     pub(super) fn sew(&mut self, r: &mut Renderer) {
-        if let Some(config) = self.her.sew(r) {
+        let drawn = self.counted.shown > 1;
+        let unmoving = self.intro.as_ref().map_or(drawn, Intro::card_stands);
+        if let Some(config) = self.her.sew(r, unmoving) {
             self.wear(config);
         }
     }

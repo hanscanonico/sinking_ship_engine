@@ -12,13 +12,13 @@ use crate::intro::rocket::Shines;
 use crate::intro::spaces::{placed, Hers, On, Set, MOST_BOATS};
 use crate::intro::studio::Studio;
 use crate::intro::{
-    boil, clear_of_the_lens, cleared, eyes_of, gush, lit, nearest, plate, wake, Film, Intro,
+    boil, clear_of_the_lens, cleared, eyes_of, gush, lit, nearest, plate, wake, Film, Held, Intro,
     SeaNow, Stage, Turn, ARC_REACHES, EYES, NEST_BELL, ROCKET_REACHES,
 };
 use crate::match_order::Control;
 use crate::match_start::{Hookup, MatchStart};
 use crate::sinking::water::Told;
-use crate::sinking::{self, LeftOut};
+use crate::sinking::{self, LeftOut, SinkingView};
 use drawing::dusk::TimeOfDay;
 use drawing::fx_cue::FxCue;
 use drawing::sprites::Sprite;
@@ -49,7 +49,9 @@ impl Play {
             audio.begin_film();
         }
         let studio = self.start.studio.as_deref().map(Studio::new);
-        self.intro = Some(Intro::begin(film, &self.pool, studio));
+        let mut intro = Intro::begin(film, &self.pool, studio);
+        intro.make_ahead(ctx.renderer.lod_making());
+        self.intro = Some(intro);
     }
 
     pub fn filming(&self) -> bool {
@@ -57,18 +59,31 @@ impl Play {
     }
 
     /// The film's own step, before the match shown is read.
-    pub fn roll(&mut self, ctx: &mut Ctx, dt: f64) {
+    pub fn roll(&mut self, ctx: &mut Ctx) {
         let Some(intro) = &mut self.intro else {
             return;
         };
+        let dressed = !self.her.is_pending();
         let sinking = self.her.sinking.as_ref();
-        let held = sinking.and_then(|view| match view.show.track() {
-            Some(_) => view.held_by(),
-            None => Some("her plan"),
-        });
+        let planned = sinking.is_none_or(|view| view.show.track().is_some());
         let mute = self.audio.as_mut().is_some_and(Audio::loads);
-        let held = held.or(mute.then_some("its sounds"));
-        match intro.step(dt, !self.her.is_pending(), held) {
+        let mut held = Held {
+            every: (!planned)
+                .then_some("her plan")
+                .or(intro.held_by())
+                .or(mute.then_some("its sounds")),
+            struck: sinking.and_then(SinkingView::held_by),
+        };
+        // Frames told by the clock outrun what is made behind them, and a studio asks for any shot.
+        if self.start.clock.framed() || intro.studio.is_some() {
+            held.every = held.every.or(held.struck);
+        }
+        // Its card is not up before the first frame is, which may be seconds in coming.
+        let dt = match self.counted.shown {
+            0 => 0.0,
+            _ => intro.since(self.start.clock.now()),
+        };
+        match intro.step(dt, dressed, held) {
             Turn::Rolls if self.start.clock.framed() && intro.loads() => {
                 // A film's frames outrun what is loaded: its card is held in real time.
                 std::thread::sleep(std::time::Duration::from_millis(80));

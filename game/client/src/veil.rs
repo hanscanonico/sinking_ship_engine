@@ -1,5 +1,6 @@
 //! A swimmer's frost and dark over the screen (Unity's SwimVeil), made once per step.
 
+use crate::ahead::Ahead;
 use drawing::maths::ease;
 use shell::match_hud;
 use shoal_ui::ImageId;
@@ -19,6 +20,14 @@ const OPACITY: f32 = 0.78;
 const FROST: [f32; 3] = [0.66, 0.77, 0.88];
 const RIME: [f32; 3] = [0.93, 0.97, 1.0];
 
+/// The frost's and the dark's, as `VeilImages` has them.
+pub static PICTURES: Ahead<[Vec<Vec<u8>>; 2]> = Ahead::new("the veils' pictures", || {
+    let steps = 1..=match_hud::VEIL_LEVELS;
+    let pane = pane();
+    let frost = steps.clone().map(|step| frost(step, &pane)).collect();
+    [frost, steps.map(dark).collect()]
+});
+
 /// A step's at `[step - 1]`.
 pub struct VeilImages {
     pub frost: Vec<ImageId>,
@@ -28,15 +37,10 @@ pub struct VeilImages {
 impl VeilImages {
     /// `add` takes width, height and sRGB RGBA.
     pub fn make(mut add: impl FnMut(u32, u32, &[u8]) -> ImageId) -> VeilImages {
-        let steps = 1..=match_hud::VEIL_LEVELS;
-        let pane = pane();
-        VeilImages {
-            frost: steps
-                .clone()
-                .map(|step| add(WIDE, HIGH, &frost(step, &pane)))
-                .collect(),
-            dark: steps.map(|step| add(DARK.0, DARK.1, &dark(step))).collect(),
-        }
+        let [frost, dark] = PICTURES.take();
+        let frost = frost.iter().map(|rgba| add(WIDE, HIGH, rgba)).collect();
+        let dark = dark.iter().map(|rgba| add(DARK.0, DARK.1, rgba)).collect();
+        VeilImages { frost, dark }
     }
 
     /// `step` from 1.

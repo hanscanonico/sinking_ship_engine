@@ -19,6 +19,10 @@ know leaves the game without its film (`WARN no intro: …`), so run
   has no bars (`--size 1080x1920`). End it before a build or `cargo test -p last_one_dry`: it holds the exe.
   With `--view grid`, or one buffer's name, it films what the shot is drawn from (`playtest.md`): a
   black patch is found there to be shut in, or only turned from every light.
+- **How soon it begins** (ADR 0607): `PROFILE=1 last_one_dry --intro --alone --drive "until NORTH 900; wait 14; quit"`. The log
+  tells what the card waits for (`intro: waits for …`), when it is let go (`its card up`), and each long frame's cause. Measure it
+  twice, with no build on: another session's halves the pace. To see it on a weak processor, run it `--unseen` with
+  `ProcessorAffinity` 15 (four threads).
 - At which second she floods, breaks and drops her funnels: `cargo test --profile play -p
   last_one_dry -- the_films_sinking_is_told --nocapture`. A shot named `after` one of those keeps
   its time when she sinks otherwise (ADR 0399). A told flood may not cross her breaking.

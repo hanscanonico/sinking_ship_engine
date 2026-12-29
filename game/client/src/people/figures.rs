@@ -1,11 +1,16 @@
 //! The people's figures as read and readied, once for the process.
 
+use crate::ahead::Ahead;
 use crate::figure_shading;
 use drawing::figure_look;
 use shoal_asset::bake::{default_cache_dir, load_or_bake_figures, BakeOptions, FigureLibrary};
 use shoal_asset::figure::Figure;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+
+/// The readied figures drop their textures: read again for the upload.
+pub(super) static LIBRARY: Ahead<FigureLibrary> =
+    Ahead::new("the people's pictures", figure_library);
 
 pub(super) fn figure_library() -> FigureLibrary {
     let read = load_or_bake_figures(
@@ -49,6 +54,11 @@ pub fn readied_figures() -> Arc<Vec<Figure>> {
         );
         Arc::new(figures)
     }))
+}
+
+/// Whether `readied_figures` would give them at once.
+pub fn are_figures_readied() -> bool {
+    FIGURES.try_lock().is_ok_and(|held| held.is_some())
 }
 
 /// `readied_figures` from now on, for matches alone.
@@ -101,6 +111,7 @@ pub fn readied_unbound() -> Vec<Figure> {
 /// Begun ahead of the first match's `People::new`, which waits for what is left.
 pub fn ready_figures_ahead(film: bool) {
     FILM_AHEAD.store(film, Ordering::Relaxed);
+    LIBRARY.begin();
     let spawned = std::thread::Builder::new()
         .name("the people's figures".into())
         .spawn(|| drop(readied_figures()));

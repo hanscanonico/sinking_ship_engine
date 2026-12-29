@@ -6,7 +6,8 @@ use crate::her_lights::ids;
 use crate::kit::Finishes;
 use crate::photometry;
 use crate::seen::Seen;
-use drawing::lift_look::{self, Moment, Shaft, LAMP, MOVING};
+pub use drawing::lift_look::MOVING;
+use drawing::lift_look::{self, Moment, Shaft, LAMP};
 use drawing::paint::Finish;
 use drawing::{lamp_places, ship_lamps};
 use glam::{Mat4, Vec3};
@@ -193,11 +194,11 @@ impl LiftLooks {
                     log::warn!("sinking: no {name} in the kit, her lifts drawn without it");
                     return Vec::new();
                 };
-                (finishes.kit.at(part).pieces.iter())
-                    .map(|piece| {
-                        let mesh = r.add_mesh_slices(&piece.vertices, &piece.indices);
-                        let casts = !matches!(piece.finish, Finish::Opal | Finish::Clear);
-                        (piece.finish, mesh, finishes.material(piece.finish, casts))
+                (finishes.kit.pieces(part, false))
+                    .map(|(key, finish)| {
+                        let mesh = finishes.kit.upload(r, key);
+                        let casts = !matches!(finish, Finish::Opal | Finish::Clear);
+                        (finish, mesh, finishes.material(finish, casts))
                     })
                     .collect()
             })

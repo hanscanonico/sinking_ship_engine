@@ -103,7 +103,7 @@ fn channels(srgb: bool, [r, g, b]: [u8; 3]) -> [f64; 3] {
 }
 
 /// How far through its sweep a loader is, `seconds` after it began.
-fn sweep_phase(seconds: f32) -> f32 {
+pub fn sweep_phase(seconds: f32) -> f32 {
     (seconds.max(0.0) / SWEEP_SECONDS).fract()
 }
 
