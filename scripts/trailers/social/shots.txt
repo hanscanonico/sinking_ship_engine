@@ -1,0 +1,36 @@
+# The social videos' shots, for shoot.sh: SHAPE NAME MATCH AT SEAT TIME; what is done before `rec` | while it records.
+# SHAPE: tall (1080x1920) or wide (1920x1080). MATCH: a replay film_scout makes, SHIP_SEATS_SEED. AT: seconds of match.
+# A change to the sim or the bots moves the fights: scout again, then pick the moments anew.
+tall k_long steamer_8_3 356.8 6 dusk; fov 80; wait 0.3 | wait 8
+tall k_vic steamer_8_3 356.8 2 dusk; fov 80; wait 0.3 | wait 4.2
+tall v_f4_186 freighter_12_4 183.4 11 dusk; fov 80; wait 0.3 | wait 4.5
+tall v_f4_404 freighter_12_4 402.4 6 dusk; fov 80; wait 0.3 | wait 4
+tall v_s1_204 steamer_8_1 201 7 dusk; fov 80; wait 0.3 | wait 4.5
+tall bf_steam steamer_8_8 75.9 0 dusk; fov 80; wait 0.3 | wait 5
+tall bf_trawl trawler_8_6 298.4 1 dusk; fov 80; wait 0.3 | wait 6
+tall tr_out trawler_8_6 300 1 dusk; fov 45; camera -21 8 16.3 -3 5 0; glide 8 -17 7 13 -4 5 0; wait 0.6 | wait 4
+tall tr_t313 trawler_8_6 313 4 dusk; fov 80; wait 0.3 | wait 4.2
+tall tr_a trawler_8_6 317.5 3 dusk; fov 80; wait 0.3 | wait 6
+tall tr_t383 trawler_8_6 383.2 7 dusk; fov 80; wait 0.3 | wait 5.2
+tall fl_tug tug_6_3 88 0 dusk; fov 45; camera -33 5 23 0 3 0; pace 9 | wait 6
+tall fl_trawler trawler_8_1 200 0 afternoon; fov 45; camera -38 7 28 0 4 0; pace 9 | wait 6
+tall fl_barque barque_8_3 238 0 dusk; fov 45; camera -60 7 41 2 9 0; pace 9 | wait 5.5
+tall fl_steamer steamer_8_2 520 0 afternoon; fov 45; camera -56 7 30 -14 7 0; pace 11 | wait 4.6
+tall fl_ferry ferry_10_3 300 0 afternoon; fov 45; camera -62 7 44 0 6 0; pace 11 | wait 6
+tall fl_freighter freighter_12_8 158 0 dusk; fov 45; camera -25 10 62 52 9 0; pace 10 | wait 5.5
+tall ti_split titanic_16_2 278 0 dusk; fov 55; camera 22 15 -55 0 2 0; pace 4 | wait 6
+tall ti_brawl titanic_16_2 301.5 5 dusk; fov 80; wait 0.3 | wait 6
+tall ti_397 titanic_16_2 393 4 dusk; fov 80; wait 0.3 | wait 4.5
+tall ti_456 titanic_16_2 453.9 0 dusk; fov 80; wait 0.3 | wait 5
+tall ti_fall titanic_16_2 453.9 0 dusk; fov 60; track 0 7 3; wait 0.3 | wait 5
+tall ti_late titanic_16_2 440 0 dusk; fov 42; camera -240 14 110 -95 28 0; pace 10 | wait 8
+wide ti_split titanic_16_2 278 0 dusk; fov 42; camera 22 15 -55 -2 2 0; pace 4 | wait 6
+wide ti_brawl titanic_16_2 301.5 5 dusk; fov 62; wait 0.3 | wait 6
+wide ti_397 titanic_16_2 393 4 dusk; fov 62; wait 0.3 | wait 4.5
+wide ti_456 titanic_16_2 453.9 0 dusk; fov 62; wait 0.3 | wait 5
+wide ti_late titanic_16_2 440 0 dusk; fov 34; camera -240 14 110 -85 22 0; pace 10 | wait 8
+# One frame's layers, a beat each. `engine_live` is drawn once a frame, as the window draws: averaged, `motion` is black.
+tall engine steamer_8_8 71.5 0 dusk; fov 62; camera 14 8 -9.5 6.5 4.8 -2; glide 15 9.5 7 -11.5 6 4.8 -2; wait 0.7 | wait 13.6
+tall engine_live steamer_8_8 71.5 0 dusk; fov 62; camera 14 8 -9.5 6.5 4.8 -2; glide 15 9.5 7 -11.5 6 4.8 -2; wait 0.7 | LAYERS
+wide engine steamer_8_8 71.5 0 dusk; fov 46; camera 14 8 -9.5 6.5 4.6 -2; glide 15 9.5 7 -11.5 6 4.6 -2; wait 0.7 | wait 13.6
+wide engine_live steamer_8_8 71.5 0 dusk; fov 46; camera 14 8 -9.5 6.5 4.6 -2; glide 15 9.5 7 -11.5 6 4.6 -2; wait 0.7 | LAYERS

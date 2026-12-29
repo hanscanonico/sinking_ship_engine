@@ -60,7 +60,10 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
   What the run sounds like goes beside the frames, as `DIR/NAME/sound.wav`.
   `python tools/trailer.py scripts/trailers/NAME.json` cuts a trailer from the shots (Pillow,
   ffmpeg from imageio-ffmpeg); the shots' scripts are beside it (`epic/shoot.sh` films the
-  trailer's).
+  trailer's, `social/shoot.sh` the short tall videos). To find what to film, `film_scout` (an
+  example of `bots`) plays hard bots' matches into replays, each with its hits, throws and breaks
+  listed by the second; film one through any seat's eyes with `--replay F --at T --seat N`, two
+  runs at a time (three at 1080x1920 fill 8 GB of video memory and slow each other).
 - The intro film, whole or a shot at a time: `docs/tools/film.md`.
 - Read the log with `python tools/log.py [--log FILE]`: a summary (kinds, banners, body, results,
   slow frames, shots, problems); `--kind feed,banner --seat N --from 1:30 --to 2:00 --grep TEXT`

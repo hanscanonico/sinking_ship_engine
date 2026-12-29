@@ -15,7 +15,14 @@ Edit list (JSON):
        {"shot": "trailers-out/x/s01", "from": 0, "to": 6, "speed": 1,
         "dissolve": 0.5, "fade_in": 0, "fade_out": 0,
         "text": "Shove.", "text_from": 1, "text_to": 4, "text_at": "low", "sound_db": 0},
-       {"card": "title", "seconds": 5, "lines": ["Coming soon"], "lines_size": 15}]}
+       {"card": "title", "seconds": 5, "lines": ["Coming soon"], "lines_size": 15,
+        "shot": "trailers-out/x/s02", "from": 3, "dim": 0.55}],
+     "words": [{"text": "Then the lights go.", "from": 4, "to": 6.5, "at": "top"}]}
+`words` lie over the whole cut, by its own clock: `top`, `mid` or `low`, `scale` times their size. In a frame taller than
+wide they are wrapped, and kept off where TikTok, Reels and Shorts draw their buttons and
+captions. A shot of another shape is cropped to fill the frame, round its `focus` (0 to 1
+across, 0.5). A title card with a `shot` lies over it, dimmed by `dim`.
+The whole sound is put `gain_db` up or down (social networks play at about -14 LUFS).
 A clip's `dissolve` is how long it overlaps the one before (seconds); its `sound_db` plays the
 shot's own sound (`sound.wav` beside its frames) at that gain, and at `speed` 1 only; `--sheet`
 saves a contact sheet of the cut instead of encoding it; `--from S --seconds N` encodes only a
@@ -33,7 +40,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 FONTS = ROOT / "assets" / "fonts"
@@ -84,32 +91,62 @@ class Clip:
         return len(self.frames)
 
 
-def words_layer(size, lines, style, lines_size=15):
-    """Words on a clear layer the frame's size: `low` (lower third), `mid`, or a card's."""
+def wrapped(draw, text, face, width):
+    """The words broken into lines no wider than `width`; a line break in them is kept."""
+    lines = []
+    for part in text.split("\n"):
+        line = ""
+        for word in part.split():
+            longer = f"{line} {word}".strip()
+            if line and draw.textlength(longer, font=face) > width:
+                lines.append(line)
+                longer = word
+            line = longer
+        lines.append(line)
+    return lines
+
+
+def laid(frame, layer, share):
+    """A clear layer over a frame, at `share` of its strength."""
+    if share <= 0:
+        return frame
+    if share < 1:
+        layer = layer.copy()
+        layer.putalpha(layer.getchannel("A").point(lambda v: int(v * share)))
+    return Image.alpha_composite(frame.convert("RGBA"), layer).convert("RGB")
+
+
+def words_layer(size, lines, style, lines_size=15, scale=1.0):
+    """Words on a clear layer the frame's size: `top`, `mid`, `low` (lower third), or a card's."""
     w, h = size
-    layer = Image.new("RGBA", size, (0, 0, 0, 0))
-    draw = ImageDraw.Draw(layer)
     if style == "title":
         return title_layer(size, lines, lines_size)
+    layer = Image.new("RGBA", size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    tall = h > w
     big = style in ("mid", "card")
-    face = font("playfair_display.ttf", int(h * (0.075 if big else 0.06)), bold=True)
-    small = font("playfair_display_italic.ttf", int(h * 0.035))
-    boxes = []
+    k = scale * (w * 0.092 if tall else h * (0.075 if big else 0.06))
+    face = font("playfair_display.ttf", int(k), bold=True)
+    small = font("playfair_display_italic.ttf", int(w * 0.066 if tall else h * 0.035), bold=tall)
+    rows = []
     for i, line in enumerate(lines):
         f = face if i == 0 else small
-        boxes.append((line, f, draw.textbbox((0, 0), line, font=f)))
-    gap = int(h * 0.02)
-    total = sum(b[3] - b[1] for _, _, b in boxes) + gap * (len(boxes) - 1)
-    y = (h - total) // 2 if big else int(h * 0.78) - total // 2
+        rows += [(row, f, i) for row in wrapped(draw, line, f, w * (0.82 if tall else 0.86))]
+    heights = [sum(f.getmetrics()) * 0.92 for _, f, _ in rows]
+    total = sum(heights)
+    middle = {"mid": 0.5, "card": 0.5, "top": 0.22 if tall else 0.16}.get(
+        style, 0.64 if tall else 0.78
+    )
+    y = h * middle - total / 2
     shadow = Image.new("RGBA", size, (0, 0, 0, 0))
     sdraw = ImageDraw.Draw(shadow)
-    for i, (line, f, b) in enumerate(boxes):
-        x = (w - (b[2] - b[0])) // 2 - b[0]
+    for (row, f, i), height in zip(rows, heights):
+        x = (w - draw.textlength(row, font=f)) / 2
         colour = PAPER if i == 0 else SAND
-        sdraw.text((x + 3, y - b[1] + 4), line, font=f, fill=(10, 12, 16, 200))
-        draw.text((x, y - b[1]), line, font=f, fill=colour + (255,))
-        y += b[3] - b[1] + gap
-    shadow = shadow.filter(ImageFilter.GaussianBlur(h * 0.006))
+        sdraw.text((x + 2, y + 3), row, font=f, fill=(10, 12, 16, 235), stroke_width=int(k * 0.07))
+        draw.text((x, y), row, font=f, fill=colour + (255,))
+        y += height
+    shadow = shadow.filter(ImageFilter.GaussianBlur(k * 0.09))
     return Image.alpha_composite(shadow, layer)
 
 
@@ -117,7 +154,7 @@ def title_layer(size, lines, lines_size):
     """The menu's wordmark, centred: its name, the gold-boot-gold rule, the tagline; then the
     lines given, smaller."""
     w, h = size
-    k = h / 1080 * 1.6
+    k = min(h / 1080 * 1.6, w / 1080 * 1.62)
     layer = Image.new("RGBA", size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
     name = font("playfair_display.ttf", int(84 * k), bold=True)
@@ -147,9 +184,9 @@ def title_layer(size, lines, lines_size):
         fill=SAND + (255,),
     )
     y = ty + (tb[3] - tb[1]) + int(40 * k)
-    for line in lines:
-        b = draw.textbbox((0, 0), line, font=more)
-        draw.text(((w - (b[2] - b[0])) // 2 - b[0], y - b[1]), line, font=more, fill=PAPER + (230,))
+    for row in [row for line in lines for row in wrapped(draw, line, more, w * 0.8)]:
+        b = draw.textbbox((0, 0), row, font=more)
+        draw.text(((w - (b[2] - b[0])) // 2 - b[0], y - b[1]), row, font=more, fill=PAPER + (230,))
         y += (b[3] - b[1]) + int(14 * k)
     shadow = shadow.filter(ImageFilter.GaussianBlur(h * 0.006))
     return Image.alpha_composite(shadow, layer)
@@ -168,7 +205,7 @@ class Cut:
         at = 0
         for c in spec["clips"]:
             clip = Clip(c)
-            if "card" in c:
+            if "card" in c and "shot" not in c:
                 clip.frames = [None] * round(c["seconds"] * self.fps)
             else:
                 folder = base / c["shot"]
@@ -179,6 +216,8 @@ class Cut:
                 last = round(c["to"] * self.fps) if "to" in c else len(shot)
                 speed = c.get("speed", 1)
                 count = int((min(last, len(shot)) - first) / speed)
+                if "card" in c:
+                    count = round(c["seconds"] * self.fps)
                 clip.frames = [
                     shot[min(first + int(i * speed), len(shot) - 1)] for i in range(count)
                 ]
@@ -212,12 +251,17 @@ class Cut:
     def clip_frame(self, clip: Clip, i: int) -> Image.Image:
         """A clip's `i`th frame, faded and worded."""
         c = clip.spec
-        if "card" in c:
+        if clip.frames[i] is None:
             frame = Image.new("RGB", self.size, tuple(c.get("colour", NIGHT)))
         else:
             frame = Image.open(clip.frames[i]).convert("RGB")
             if frame.size != self.size:
-                frame = frame.resize(self.size, Image.LANCZOS)
+                frame = ImageOps.fit(
+                    frame, self.size, Image.LANCZOS, centering=(c.get("focus", 0.5), 0.5)
+                )
+            if "card" in c:
+                night = Image.new("RGB", self.size, tuple(c.get("colour", NIGHT)))
+                frame = Image.blend(frame, night, c.get("dim", 0.55))
         t = i / self.fps
         length = len(clip) / self.fps
         layer = self.layer(clip)
@@ -226,10 +270,7 @@ class Cut:
             text_to = c.get("text_to", length - 0.15)
             fade = c.get("text_fade", 0.4)
             a = min(1.0, (t - text_from) / fade, (text_to - t) / fade) if fade > 0 else 1.0
-            if a > 0:
-                faded = layer.copy()
-                faded.putalpha(faded.getchannel("A").point(lambda v, a=a: int(v * a)))
-                frame = Image.alpha_composite(frame.convert("RGBA"), faded).convert("RGB")
+            frame = laid(frame, layer, a)
         dim = 1.0
         if c.get("fade_in", 0) > 0:
             dim = min(dim, t / c["fade_in"])
@@ -247,7 +288,24 @@ class Cut:
             nxt = shown[1]
             a = (n - nxt.start + 1) / (nxt.dissolve + 1)
             out = Image.blend(out, self.clip_frame(nxt, n - nxt.start), a)
+        t = n / self.fps
+        for words in self.spec.get("words", []):
+            if words["from"] <= t < words["to"]:
+                fade = words.get("fade", 0.12)
+                a = min(1.0, (t - words["from"]) / fade + 0.25, (words["to"] - t) / fade)
+                out = laid(out, self.words(words), a)
         return out
+
+    def words(self, words: dict):
+        """Words over the whole cut, drawn once."""
+        key = id(words)
+        if key not in self.layers:
+            text = words["text"]
+            lines = [text] if isinstance(text, str) else text
+            self.layers[key] = words_layer(
+                self.size, lines, words.get("at", "top"), scale=words.get("scale", 1.0)
+            )
+        return self.layers[key]
 
     def audio_args(self, total: float) -> tuple[list[str], list[str]]:
         """ffmpeg's inputs and filter for the music and sounds under `total` seconds."""
@@ -289,7 +347,8 @@ class Cut:
         if not mixed:
             return [], []
         mix = "".join(mixed) + f"amix=inputs={len(mixed)}:normalize=0:duration=longest"
-        mix += f",atrim=0:{total:.3f},alimiter=limit=0.95[a]"
+        mix += f",atrim=0:{total:.3f},volume={self.spec.get('gain_db', 0)}dB"
+        mix += ",alimiter=limit=0.79:level=false[a]"
         return inputs, ["-filter_complex", ";".join([*chains, mix]), "-map", "[a]"]
 
 
@@ -372,7 +431,8 @@ def main() -> None:
 
 def sheet(cut: Cut, path: Path) -> None:
     """Every second of the cut, small, in rows of eight: the edit seen at a glance."""
-    w, h = 240, 135
+    w, h = cut.size
+    w, h = (240, 240 * h // w) if w > h else (180, 180 * h // w)
     seconds = int(cut.seconds())
     rows = (seconds + 7) // 8
     out = Image.new("RGB", (8 * w, rows * h))

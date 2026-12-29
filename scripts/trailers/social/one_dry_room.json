@@ -1,0 +1,94 @@
+{
+ "out": "trailers-out/social/one_dry_room.mp4",
+ "gain_db": -1.5,
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "music": {
+  "file": "assets/audio/music/pulse.ogg",
+  "from": 19.2,
+  "gain_db": -9,
+  "fade_in": 0,
+  "fade_out": 1.2
+ },
+ "clips": [
+  {
+   "shot": "trailers-out/social/tr_out",
+   "from": 0.7,
+   "to": 3.1,
+   "sound_db": 4
+  },
+  {
+   "shot": "trailers-out/social/bf_trawl",
+   "from": 0.3,
+   "to": 3.9,
+   "sound_db": 3
+  },
+  {
+   "shot": "trailers-out/social/tr_t313",
+   "from": 0.4,
+   "to": 4.0,
+   "sound_db": 3
+  },
+  {
+   "shot": "trailers-out/social/tr_a",
+   "from": 0.6,
+   "to": 3.0,
+   "sound_db": 3
+  },
+  {
+   "shot": "trailers-out/social/tr_t383",
+   "from": 1.2,
+   "to": 4.8,
+   "sound_db": 3
+  },
+  {
+   "card": "title",
+   "seconds": 2.7,
+   "shot": "trailers-out/social/tr_t383",
+   "from": 4.8,
+   "dim": 0.6,
+   "dissolve": 0.3,
+   "fade_out": 0.3,
+   "lines_size": 28,
+   "lines": [
+    "Free for Windows",
+    "hanscanonico.itch.io/last-one-dry"
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "This ship has\none dry room left",
+   "from": 0,
+   "to": 2.3,
+   "at": "top"
+  },
+  {
+   "text": "Everyone knows it",
+   "from": 2.5,
+   "to": 4.6,
+   "at": "top"
+  },
+  {
+   "text": "It is getting\ncrowded",
+   "from": 6.1,
+   "to": 7.9,
+   "at": "top"
+  },
+  {
+   "text": "Wait your turn",
+   "from": 9.7,
+   "to": 11.6,
+   "at": "top"
+  },
+  {
+   "text": "Next!",
+   "from": 12.9,
+   "to": 14.0,
+   "at": "top"
+  }
+ ]
+}

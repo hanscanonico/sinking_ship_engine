@@ -1,0 +1,80 @@
+{
+ "out": "trailers-out/social/saturday.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "music": {
+  "file": "assets/audio/music/drive.ogg",
+  "from": 0,
+  "gain_db": -9,
+  "fade_in": 0,
+  "fade_out": 1.2
+ },
+ "clips": [
+  {
+   "shot": "trailers-out/social/bf_steam",
+   "from": 0.3,
+   "to": 2.7,
+   "sound_db": 3
+  },
+  {
+   "shot": "trailers-out/social/v_f4_404",
+   "from": 1.2,
+   "to": 3.6,
+   "sound_db": 3
+  },
+  {
+   "shot": "trailers-out/social/tr_t313",
+   "from": 0.6,
+   "to": 3.6,
+   "sound_db": 3
+  },
+  {
+   "shot": "trailers-out/social/ti_late",
+   "from": 3.0,
+   "to": 6.6,
+   "sound_db": 4
+  },
+  {
+   "card": "title",
+   "seconds": 3.6,
+   "shot": "trailers-out/social/ti_late",
+   "from": 6.6,
+   "dim": 0.6,
+   "dissolve": 0.3,
+   "fade_out": 0.3,
+   "lines_size": 29,
+   "lines": [
+    "Saturday 16 January, 19:00 UTC",
+    "hanscanonico.itch.io/last-one-dry"
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "Saturday, we sink\na ship together",
+   "from": 0,
+   "to": 2.3,
+   "at": "top"
+  },
+  {
+   "text": "Shove strangers\ninto the sea",
+   "from": 2.5,
+   "to": 4.7,
+   "at": "top"
+  },
+  {
+   "text": [
+    "16 January\n19:00 UTC",
+    "20:00 Paris",
+    "14:00 New York",
+    "11:00 Los Angeles"
+   ],
+   "from": 5.0,
+   "to": 11.2,
+   "at": "top"
+  }
+ ]
+}

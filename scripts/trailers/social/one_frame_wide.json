@@ -1,0 +1,108 @@
+{
+ "out": "trailers-out/social/one_frame_wide.mp4",
+ "gain_db": 3,
+ "fps": 30,
+ "size": [
+  1920,
+  1080
+ ],
+ "music": {
+  "file": "assets/audio/music/voyage.ogg",
+  "from": 0,
+  "gain_db": -7,
+  "fade_in": 0,
+  "fade_out": 1.2
+ },
+ "clips": [
+  {
+   "shot": "trailers-out/social_wide/engine",
+   "from": 0,
+   "to": 2.4,
+   "sound_db": 0
+  },
+  {
+   "shot": "trailers-out/social_wide/engine_live",
+   "from": 2.4,
+   "to": 9.6,
+   "sound_db": 0
+  },
+  {
+   "shot": "trailers-out/social_wide/engine",
+   "from": 9.6,
+   "to": 13.6,
+   "sound_db": 0
+  },
+  {
+   "card": "title",
+   "seconds": 3.0,
+   "shot": "trailers-out/social_wide/engine",
+   "from": 13.5,
+   "dim": 0.6,
+   "dissolve": 0.3,
+   "fade_out": 0.3,
+   "lines_size": 24,
+   "lines": [
+    "Its own engine: Rust and wgpu",
+    "hanscanonico.itch.io/last-one-dry"
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "How this game draws a fight",
+   "from": 0,
+   "to": 2.2,
+   "at": "low",
+   "scale": 1.35
+  },
+  {
+   "text": "Depth",
+   "from": 2.4,
+   "to": 3.55,
+   "at": "low",
+   "scale": 1.35
+  },
+  {
+   "text": "Which way it faces",
+   "from": 3.6,
+   "to": 4.75,
+   "at": "low",
+   "scale": 1.35
+  },
+  {
+   "text": "How rough it is",
+   "from": 4.8,
+   "to": 5.95,
+   "at": "low",
+   "scale": 1.35
+  },
+  {
+   "text": "Where light can't reach",
+   "from": 6.0,
+   "to": 7.15,
+   "at": "low",
+   "scale": 1.35
+  },
+  {
+   "text": "How bright it is",
+   "from": 7.2,
+   "to": 8.35,
+   "at": "low",
+   "scale": 1.35
+  },
+  {
+   "text": "What moves",
+   "from": 8.4,
+   "to": 9.55,
+   "at": "low",
+   "scale": 1.35
+  },
+  {
+   "text": "All of it, every frame",
+   "from": 9.7,
+   "to": 13.1,
+   "at": "low",
+   "scale": 1.35
+  }
+ ]
+}

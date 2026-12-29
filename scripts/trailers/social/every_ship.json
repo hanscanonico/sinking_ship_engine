@@ -1,0 +1,118 @@
+{
+ "out": "trailers-out/social/every_ship.mp4",
+ "gain_db": -1.5,
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "music": {
+  "file": "assets/audio/music/drive.ogg",
+  "from": 38.4,
+  "gain_db": -8,
+  "fade_in": 0,
+  "fade_out": 1.2
+ },
+ "clips": [
+  {
+   "shot": "trailers-out/social/fl_tug",
+   "from": 3.0,
+   "to": 5.1,
+   "sound_db": 5
+  },
+  {
+   "shot": "trailers-out/social/fl_trawler",
+   "from": 3.6,
+   "to": 5.7,
+   "sound_db": 5
+  },
+  {
+   "shot": "trailers-out/social/fl_barque",
+   "from": 3.0,
+   "to": 5.1,
+   "sound_db": 5
+  },
+  {
+   "shot": "trailers-out/social/fl_steamer",
+   "from": 2.4,
+   "to": 4.5,
+   "sound_db": 5
+  },
+  {
+   "shot": "trailers-out/social/fl_ferry",
+   "from": 0.9,
+   "to": 3.0,
+   "sound_db": 5
+  },
+  {
+   "shot": "trailers-out/social/fl_freighter",
+   "from": 1.2,
+   "to": 3.3,
+   "sound_db": 5
+  },
+  {
+   "shot": "trailers-out/social/ti_late",
+   "from": 4.6,
+   "to": 7.6,
+   "sound_db": 4
+  },
+  {
+   "card": "title",
+   "seconds": 2.7,
+   "shot": "trailers-out/social/ti_late",
+   "from": 7.5,
+   "dim": 0.6,
+   "dissolve": 0.3,
+   "fade_out": 0.3,
+   "lines_size": 28,
+   "lines": [
+    "Free for Windows",
+    "hanscanonico.itch.io/last-one-dry"
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "Seven ships.\nAll of them sink.",
+   "from": 0,
+   "to": 2.0,
+   "at": "top"
+  },
+  {
+   "text": "The trawler",
+   "from": 2.15,
+   "to": 4.1,
+   "at": "top"
+  },
+  {
+   "text": "The barque",
+   "from": 4.25,
+   "to": 6.2,
+   "at": "top"
+  },
+  {
+   "text": "The steamer",
+   "from": 6.35,
+   "to": 8.3,
+   "at": "top"
+  },
+  {
+   "text": "The ferry",
+   "from": 8.45,
+   "to": 10.4,
+   "at": "top"
+  },
+  {
+   "text": "The freighter",
+   "from": 10.55,
+   "to": 12.5,
+   "at": "top"
+  },
+  {
+   "text": "And the Titanic",
+   "from": 12.65,
+   "to": 15.3,
+   "at": "top"
+  }
+ ]
+}
