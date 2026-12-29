@@ -93,7 +93,7 @@ impl<'a> Arriving<'a> {
 pub(super) fn rooms_of(config: &Arc<MatchConfig>) -> Arc<OnceLock<RoomSound>> {
     let rooms = Arc::new(OnceLock::new());
     let (made, ship) = (Arc::clone(&rooms), Arc::clone(&config.ship));
-    let spawned = std::thread::Builder::new()
+    let spawned = shoal_os::thread::Builder::new()
         .name("her rooms' sound".into())
         .spawn(move || {
             let _ = made.set(RoomSound::new(&ship));

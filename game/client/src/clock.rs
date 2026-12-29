@@ -1,12 +1,12 @@
 //! The run's clock (ADR 0132): the wall's, or a recorded run's frames' (ADR 0121).
 
 #[cfg(any(test, feature = "dev"))]
+use shoal_os::time::Duration;
+use shoal_os::time::Instant;
+#[cfg(any(test, feature = "dev"))]
 use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(any(test, feature = "dev"))]
 use std::sync::Arc;
-#[cfg(any(test, feature = "dev"))]
-use std::time::Duration;
-use std::time::Instant;
 
 pub trait Clock: Send + Sync {
     fn now(&self) -> Instant;

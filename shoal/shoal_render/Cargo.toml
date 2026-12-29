@@ -12,6 +12,8 @@ description = "wgpu renderer: PBR, HDR, cascaded shadows, IBL, GTAO, SSR, SSGI, 
 ignored = ["meshopt-pure", "indexmap", "num-traits", "thiserror"]
 
 [dependencies]
+# Threads, the clock and files, in a browser too (ADR 0604).
+shoal_os = { path = "../shoal_os" }
 wgpu.workspace = true
 glam.workspace = true
 bytemuck.workspace = true

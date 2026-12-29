@@ -556,7 +556,7 @@ impl Renderer {
         light: &Lighting,
         output: &wgpu::TextureView,
     ) -> (Vec<wgpu::CommandBuffer>, FrameStats) {
-        let clock = std::time::Instant::now();
+        let clock = shoal_os::time::Instant::now();
         let mut marks = std::mem::take(&mut self.scratch.encode_marks);
         marks.clear();
         let mut mark = |name: &'static str| marks.push((name, clock.elapsed().as_secs_f64() * 1e3));
@@ -597,7 +597,7 @@ impl Renderer {
             &self.lights_gpu.lights,
         );
         let profile = self.profile.encode && self.frame.is_multiple_of(60);
-        let preparing = std::time::Instant::now();
+        let preparing = shoal_os::time::Instant::now();
         let prep = self.prepare_instances(items, &lf.faces, &mut stats, true);
         self.timings.prepared_in = preparing.elapsed();
         if self.simulated(&prep).next().is_some() {
@@ -706,7 +706,7 @@ impl Renderer {
     }
 
     fn frame_seconds(&mut self) -> f32 {
-        let now = std::time::Instant::now();
+        let now = shoal_os::time::Instant::now();
         let dt = self.fixed_frame.unwrap_or_else(|| {
             self.last_frame
                 .map(|t| (now - t).as_secs_f32().min(0.25))
@@ -747,7 +747,7 @@ impl Renderer {
         if self.surface_lost || self.device_failure().is_some() {
             return None;
         }
-        let acquiring = std::time::Instant::now();
+        let acquiring = shoal_os::time::Instant::now();
         let acquired = surface.get_current_texture();
         self.timings.acquired_in = acquiring.elapsed();
         let (frame, suboptimal) = match acquired {
@@ -770,18 +770,18 @@ impl Renderer {
             format: Some(self.output_format),
             ..Default::default()
         });
-        let encoding = std::time::Instant::now();
+        let encoding = shoal_os::time::Instant::now();
         self.timer.open(&self.ctx.device);
         let (mut cmds, stats) = self.encode(items, cam, light, &view);
         self.timings.encoded_in = encoding.elapsed();
         let over = self.overlay_commands(&view, overlay);
         cmds.push(over);
         cmds.extend(self.timer.close(&self.ctx.device));
-        let submitting = std::time::Instant::now();
+        let submitting = shoal_os::time::Instant::now();
         self.ctx.queue.submit(cmds);
         self.timings.queued_in = submitting.elapsed();
         self.timer.submitted();
-        let presenting = std::time::Instant::now();
+        let presenting = shoal_os::time::Instant::now();
         self.ctx.queue.present(frame);
         self.timings.presented_in = presenting.elapsed();
         self.timings.submitted_in = self.timings.queued_in + self.timings.presented_in;

@@ -23,6 +23,14 @@ pool.scope(|s| {
 - A panic in any job is resumed on the caller after the other jobs finish; the pool stays usable.
 - Benchmark: `cargo run -p shoal_jobs --release --example bots` (128 bots × ~0.2 ms of A* per tick, plus fork-join overhead); `--example tail` times the fork-join whose workers were asleep, its worst rounds counted.
 
+## shoal_os
+
+Threads, a clock and files under std's own names (`shoal_os::{thread, time, fs}`): natively std's
+themselves, in a browser workers, the page's clock, and files fetched as they are read
+([ADR 0604](../docs/adr/0604-played-in-a-browser.md)). `web::begin` is given the list of the files
+shipped; a worker's whole life is `web::thread::serve`. What is written under `web::fs::KEPT` is the
+page's to keep.
+
 ## shoal_audio
 
 Sounds, a mixer on the audio callback, buses, 3D voices; output through `cpal` (WASAPI on Windows) or a silent backend.

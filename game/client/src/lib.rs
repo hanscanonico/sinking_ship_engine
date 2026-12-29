@@ -109,7 +109,7 @@ use sim::match_config::MatchConfig;
 use std::sync::Arc;
 
 /// The cold load is timed from it.
-static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+static STARTED: std::sync::OnceLock<shoal_os::time::Instant> = std::sync::OnceLock::new();
 
 /// Beside a shipped game's executable, else this checkout's.
 pub fn asset_path(rel: &str) -> std::path::PathBuf {
@@ -119,21 +119,26 @@ pub fn asset_path(rel: &str) -> std::path::PathBuf {
     )
 }
 
+/// One of the game's pictures, its path from `assets`.
+fn picture_opened(rel: &str) -> Result<image::RgbaImage, String> {
+    let path = asset_path(rel);
+    let read = shoal_os::fs::read(&path).map_err(image::ImageError::IoError);
+    let picture = read.and_then(|bytes| image::load_from_memory(&bytes));
+    let picture = picture.map_err(|why| format!("{}: {why}", path.display()))?;
+    Ok(picture.into_rgba8())
+}
+
 /// `--bake`, no window: a release is packed with its cache made this way.
-fn bake() {
-    let t = std::time::Instant::now();
+#[cfg(not(target_family = "wasm"))]
+pub fn bake() {
+    let t = shoal_os::time::Instant::now();
     kit::ModelKit::load(&kit::models_dir())
         .unwrap_or_else(|e| crash::fatal(&format!("her fittings' models: {e:?}")));
     paints::PaintTextures::load()
         .unwrap_or_else(|e| crash::fatal(&format!("her paints' textures: {e}")));
     sinking::broken_ice::pictures()
         .unwrap_or_else(|e| crash::fatal(&format!("the ice's pictures: {e}")));
-    shoal_asset::bake::load_or_bake_figures(
-        &people::figure_paths(),
-        &shoal_asset::bake::default_cache_dir(),
-        shoal_asset::bake::BakeOptions::default(),
-    )
-    .unwrap_or_else(|e| crash::fatal(&format!("the people's figures: {e:?}")));
+    people::bake().unwrap_or_else(|e| crash::fatal(&format!("the people's skins: {e:?}")));
     println!(
         "asset cache {} ready in {:.2} s",
         shoal_asset::bake::default_cache_dir().display(),
@@ -179,8 +184,8 @@ fn opens_on_the_film(args: &args::Args, start: &play::Start) -> bool {
 
 /// Made before the window is.
 fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
-    let seed = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    let seed = shoal_os::time::SystemTime::now()
+        .duration_since(shoal_os::time::UNIX_EPOCH)
         .map_or(1, |d| d.as_nanos() as u64);
     let mut flow = flow::Flow::new(flow::Setup {
         data_root: bots::data_root().into(),
@@ -198,7 +203,7 @@ fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
         flow.set_name(name);
     }
     start.first = if let Some(path) = &args.replay {
-        let bytes = std::fs::read(path)
+        let bytes = shoal_os::fs::read(path)
             .unwrap_or_else(|why| crash::fatal(&format!("--replay {}: {why}", path.display())));
         let at = match_order::At::argued(args.at, args.seat);
         flow.watch_file(&bytes, at)
@@ -229,10 +234,9 @@ fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
     flow
 }
 
-fn args_read() -> args::Args {
-    let given: Vec<String> = std::env::args().skip(1).collect();
+fn args_read(given: &[String]) -> args::Args {
     log::info!("arguments: {given:?}");
-    let args = args::Args::parse(&given).unwrap_or_else(|why| {
+    let args = args::Args::parse(given).unwrap_or_else(|why| {
         log::error!("{why}");
         eprintln!("\n{}", args::usage());
         crash::tell(&format!("{why}\n\n{}", args::usage()), true);
@@ -256,7 +260,7 @@ fn settings_argued(args: &args::Args) -> std::path::PathBuf {
     }
     // Fresh at each playtest, in English: scripts press the UI's English words.
     let folder = std::path::PathBuf::from("playtest-out/settings");
-    let _ = std::fs::remove_dir_all(&folder);
+    let _ = shoal_os::fs::remove_dir_all(&folder);
     let mut fresh = GameSettings {
         language: "en".into(),
         ..Default::default()
@@ -315,10 +319,14 @@ pub fn keep_shaders() {
     shoal_render::keep_shaders(flow::settings_folder().join("shaders"));
 }
 
-pub fn run() {
-    STARTED.get_or_init(std::time::Instant::now);
+/// Its log and its crash reports from here on.
+fn begun(given: &[String]) -> args::Args {
+    STARTED.get_or_init(shoal_os::time::Instant::now);
     let player_folder = flow::settings_folder();
-    let log_file = logs::start(&player_folder, cfg!(feature = "dev"));
+    let log_file = logs::start(
+        &player_folder,
+        cfg!(any(feature = "dev", target_family = "wasm")),
+    );
     crash::install(player_folder);
     log::info!(
         "Last One Dry {} on {} {}; log {}",
@@ -327,31 +335,33 @@ pub fn run() {
         std::env::consts::ARCH,
         log_file.map_or_else(|| "on stderr only".into(), |p| p.display().to_string())
     );
-    let args = args_read();
-    if args.bake {
-        return bake();
-    }
-    keep_shaders();
-    // A recorded run's clock is its frames' from the start: the match steps to each.
-    let fixed_frame =
-        (cfg!(feature = "dev") && args.record.is_some()).then(|| 1.0 / args.fps.unwrap_or(30.0));
+    args_read(given)
+}
+
+/// The bots' half, at the frame's priority: more held frames back, lower slowed ticks (ADR 0044).
+fn threads_shared() -> (usize, usize) {
+    let threads = shoal_os::thread::available_parallelism().map_or(4, |n| n.get());
+    let bots = (threads / 2).max(1);
+    (bots, (threads - bots).max(1))
+}
+
+/// A recorded run's clock is its frames' from the start: the match steps to each.
+fn frame_fixed(args: &args::Args) -> Option<f64> {
+    (cfg!(feature = "dev") && args.record.is_some()).then(|| 1.0 / args.fps.unwrap_or(30.0))
+}
+
+/// The game made ready to be shown; `beside`, who a scripted run goes beside.
+fn readied(args: &args::Args, beside: Option<&str>) -> Play {
     #[cfg(feature = "dev")]
-    let frames = fixed_frame.map(|_| clock::Frames::new());
+    let frames = frame_fixed(args).map(|_| clock::Frames::new());
     let run_clock: Arc<dyn clock::Clock> = Arc::new(clock::Wall);
     #[cfg(feature = "dev")]
     let run_clock = frames
         .clone()
         .map_or(run_clock, |f| f as Arc<dyn clock::Clock>);
+    let pool = Arc::new(JobPool::with_priority(threads_shared().0, Priority::Normal));
     #[cfg(feature = "dev")]
-    let beside = beside_argued(&args);
-    #[cfg(not(feature = "dev"))]
-    let beside: Option<String> = None;
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    // Half the threads at the frame's priority: more held frames back, lower slowed ticks (ADR 0044).
-    let bots = (threads / 2).max(1);
-    let pool = Arc::new(JobPool::with_priority(bots, Priority::Normal));
-    #[cfg(feature = "dev")]
-    let playtest = playtest_argued(&args, &run_clock).map(|p| match &beside {
+    let playtest = playtest_argued(args, &run_clock).map(|p| match beside {
         Some(who) => p.beside(who),
         None => p,
     });
@@ -360,28 +370,28 @@ pub fn run() {
         play_now: args.play || (driven && !args.menu && !args.intro && args.online.is_none()),
         scripted: args.frames.is_some() || args.grab.is_some() || driven,
         silent: beside.is_some(),
-        settings_folder: settings_argued(&args),
+        settings_folder: settings_argued(args),
         first: Vec::new(),
         studio: args.studio.clone(),
         speed: args.speed.unwrap_or(1.0),
         clock: run_clock,
     };
     // The flow first, so the first ship is prepared while the window is made; a shot has none.
-    let made = std::time::Instant::now();
+    let made = shoal_os::time::Instant::now();
     let shot = cfg!(feature = "dev") && args.stills();
     // Readied while the window and its renderer are made: half a second no match waits for.
-    people::ready_figures_ahead(!shot && opens_on_the_film(&args, &start));
+    people::ready_figures_ahead(!shot && opens_on_the_film(args, &start));
     spray::PICTURES.begin();
     veil::PICTURES.begin();
     ui_art::PICTURES.begin();
     #[cfg(feature = "dev")]
-    let shots = shot.then(|| shot::argued(&args));
-    let flow = (!shot).then(|| flow_begun(&args, &mut start));
+    let shots = shot.then(|| shot::argued(args));
+    let flow = (!shot).then(|| flow_begun(args, &mut start));
     let shown = start.first.iter().find_map(flow::Effect::shown).cloned();
     #[cfg(feature = "dev")]
-    let first = shots.as_ref().map_or(&args, |shots| &shots[0]);
+    let first = shots.as_ref().map_or(args, |shots| &shots[0]);
     #[cfg(not(feature = "dev"))]
-    let first = &args;
+    let first = args;
     let config = shown.unwrap_or_else(|| config_argued(first, flow.as_ref()));
     log::info!("config in {:?}", made.elapsed());
     let mut her = dressing::Her::default();
@@ -402,43 +412,68 @@ pub fn run() {
         view: args.view.unwrap_or_default(),
         ..Default::default()
     };
-    let play = Play {
+    Play {
         time_argued: args.time,
         flow,
         dev,
         ..Play::new(config, pool, her, start, (args.time, args.sun))
-    };
-    #[cfg(feature = "dev")]
-    if let Some(shots) = &shots {
-        return shot::shoot(play, shots);
     }
-    // As the settings have it from the start, the wordmark on it meanwhile (ADR 0091).
+}
+
+/// As the settings have it from the start, the wordmark on it meanwhile (ADR 0091).
+fn shown_as(args: &args::Args, play: &Play, unseen: bool) -> AppConfig {
     let (fullscreen, splash) = play.flow.as_ref().map_or((false, None), |flow| {
         let windowed = flow.settings().window == shell::game_settings::Window::Windowed;
         let fullscreen = !windowed && !play.start.scripted;
         (fullscreen, Some(splash::splash(flow.lang())))
     });
+    AppConfig {
+        title: "Last One Dry".into(),
+        max_frames: args.frames,
+        gpu: dev::gpu_options(),
+        renderer: dev::renderer_config(),
+        // On the threads the bots leave: sharing a core held frame jobs back (ADR 0044, 0086).
+        jobs: Some(Arc::new(JobPool::new(threads_shared().1))),
+        fullscreen,
+        splash,
+        fixed_frame: frame_fixed(args),
+        unseen,
+        width: args.size.map_or(1600, |s| s.0),
+        height: args.size.map_or(900, |s| s.1),
+        ..Default::default()
+    }
+}
+
+/// On a page (ADR 0604): `given` as on a command line; the page asks for the frames after.
+#[cfg(target_family = "wasm")]
+pub fn run_on_page(gpu: shoal_render::GpuContext, size: (u32, u32), given: &[String]) {
+    let args = begun(given);
+    let play = readied(&args, None);
+    let config = shown_as(&args, &play, false);
+    shoal_app::web::run(config, play, gpu, size);
+}
+
+#[cfg(not(target_family = "wasm"))]
+pub fn run() {
+    let given: Vec<String> = std::env::args().skip(1).collect();
+    let args = begun(&given);
+    if args.bake {
+        return bake();
+    }
+    keep_shaders();
+    #[cfg(feature = "dev")]
+    let beside = beside_argued(&args);
+    #[cfg(not(feature = "dev"))]
+    let beside: Option<String> = None;
+    let play = readied(&args, beside.as_deref());
+    #[cfg(feature = "dev")]
+    if args.stills() {
+        return shot::shoot(play, &shot::argued(&args));
+    }
     let steps = Arc::clone(&play.view.steps);
     let made_on = Arc::clone(&play.view.made_on);
-    let times = shoal_app::run(
-        AppConfig {
-            title: "Last One Dry".into(),
-            max_frames: args.frames,
-            gpu: dev::gpu_options(),
-            renderer: dev::renderer_config(),
-            // On the threads the bots leave: sharing a core held frame jobs back (ADR 0044, 0086).
-            jobs: Some(Arc::new(JobPool::new((threads - bots).max(1)))),
-            fullscreen,
-            splash,
-            fixed_frame,
-            unseen: beside.is_some(),
-            width: args.size.map_or(1600, |s| s.0),
-            height: args.size.map_or(900, |s| s.1),
-            ..Default::default()
-        },
-        play,
-    )
-    .unwrap_or_else(|e| crash::fatal(&e.to_string()));
+    let times = shoal_app::run(shown_as(&args, &play, beside.is_some()), play)
+        .unwrap_or_else(|e| crash::fatal(&e.to_string()));
     let made = made_on.load(std::sync::atomic::Ordering::Relaxed) as usize;
     let steps = steps.lock().unwrap_or_else(|e| e.into_inner()).clone();
     print_times(&times, made, steps);
@@ -447,6 +482,7 @@ pub fn run() {
 }
 
 /// `made`: the frame the match was made at, 0 for none; `steps`, each tick's ms.
+#[cfg(not(target_family = "wasm"))]
 fn print_times(times: &shoal_app::FrameTimes, made: usize, mut steps: Vec<f32>) {
     let (med, p99, max) = times.summary();
     println!("frames: median {med:.2} ms, p99 {p99:.2} ms, max {max:.2} ms");

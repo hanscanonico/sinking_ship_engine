@@ -8,11 +8,11 @@ use crate::sinking::SinkingTick;
 use crate::wish::{LocalInputSource, Wish};
 use shell::{KeyWords, Language};
 use shoal_jobs::{JobPool, Task};
+use shoal_os::time::Instant;
 use sim::match_config::MatchConfig;
 use sim::match_setup::{self, MatchSetup, Warm};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 /// What the window hands a match made: her sinking's half before a skip, the sounds after.
 pub struct Hookup {
@@ -229,7 +229,7 @@ fn choose_sinking(config: &MatchConfig) {
 }
 
 fn bake_width() -> usize {
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let threads = shoal_os::thread::available_parallelism().map_or(4, |n| n.get());
     (threads / 2).clamp(1, 4)
 }
 
@@ -244,7 +244,7 @@ impl BakeAhead {
     pub fn begin(config: Arc<MatchConfig>) -> Option<BakeAhead> {
         let stop = Arc::new(AtomicBool::new(false));
         let (baked, until) = (Arc::clone(&config), Arc::clone(&stop));
-        let spawned = std::thread::Builder::new()
+        let spawned = shoal_os::thread::Builder::new()
             .name("sinking ahead".into())
             .spawn(move || {
                 let began = Instant::now();

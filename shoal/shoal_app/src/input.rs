@@ -2,8 +2,12 @@
 
 use std::collections::HashSet;
 
-use winit::event::{DeviceEvent, ElementState, MouseButton, WindowEvent};
-use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::event::MouseButton;
+#[cfg(not(target_family = "wasm"))]
+use winit::event::{DeviceEvent, ElementState, WindowEvent};
+use winit::keyboard::KeyCode;
+#[cfg(not(target_family = "wasm"))]
+use winit::keyboard::PhysicalKey;
 
 use crate::pad::{Pad, PadButton};
 
@@ -139,74 +143,88 @@ impl Input {
         self.grabbed = grab;
     }
 
+    pub(crate) fn key_went(&mut self, code: KeyCode, down: bool, again: bool) {
+        if !down {
+            self.down.remove(&code);
+            return;
+        }
+        self.on_pad = false;
+        self.backspace |= code == KeyCode::Backspace;
+        if !again {
+            self.pressed_frame.insert(code);
+        }
+        self.down.insert(code);
+    }
+
+    pub(crate) fn type_in(&mut self, text: &str) {
+        self.typed.extend(text.chars().filter(|c| !c.is_control()));
+    }
+
+    pub(crate) fn button_went(&mut self, button: MouseButton, down: bool) {
+        let id = button_id(button);
+        if down {
+            self.on_pad = false;
+            self.buttons.insert(id);
+            self.buttons_pressed_frame.insert(id);
+        } else {
+            self.buttons.remove(&id);
+        }
+    }
+
+    pub(crate) fn wheel(&mut self, lines: f32) {
+        self.on_pad = false;
+        self.scroll += lines;
+    }
+
+    pub(crate) fn moved(&mut self, by: (f64, f64)) {
+        if self.grabbed {
+            if by.0.hypot(by.1) >= MOUSE_DRIFT {
+                self.on_pad = false;
+            }
+            self.mouse_delta.0 += by.0;
+            self.mouse_delta.1 += by.1;
+        }
+    }
+
+    pub(crate) fn let_go(&mut self) {
+        self.down.clear();
+        self.buttons.clear();
+        self.pad.let_go();
+    }
+
+    #[cfg(not(target_family = "wasm"))]
     pub(crate) fn window_event(&mut self, ev: &WindowEvent) {
         match ev {
             WindowEvent::KeyboardInput { event, .. } => {
-                if event.state == ElementState::Pressed {
+                let down = event.state == ElementState::Pressed;
+                if down {
                     self.on_pad = false;
-                    if let Some(text) = &event.text {
-                        self.typed.extend(text.chars().filter(|c| !c.is_control()));
-                    }
-                    if event.physical_key == PhysicalKey::Code(KeyCode::Backspace) {
-                        self.backspace = true;
-                    }
+                    self.type_in(event.text.as_deref().unwrap_or_default());
                 }
                 if let PhysicalKey::Code(code) = event.physical_key {
-                    match event.state {
-                        ElementState::Pressed => {
-                            if !event.repeat {
-                                self.pressed_frame.insert(code);
-                            }
-                            self.down.insert(code);
-                        }
-                        ElementState::Released => {
-                            self.down.remove(&code);
-                        }
-                    }
+                    self.key_went(code, down, event.repeat);
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
-                let id = button_id(*button);
-                match state {
-                    ElementState::Pressed => {
-                        self.on_pad = false;
-                        self.buttons.insert(id);
-                        self.buttons_pressed_frame.insert(id);
-                    }
-                    ElementState::Released => {
-                        self.buttons.remove(&id);
-                    }
-                }
+                self.button_went(*button, *state == ElementState::Pressed);
             }
-            WindowEvent::MouseWheel { delta, .. } => {
-                self.on_pad = false;
-                self.scroll += match delta {
-                    winit::event::MouseScrollDelta::LineDelta(_, y) => *y,
-                    winit::event::MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.0,
-                };
-            }
+            WindowEvent::MouseWheel { delta, .. } => self.wheel(match delta {
+                winit::event::MouseScrollDelta::LineDelta(_, y) => *y,
+                winit::event::MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.0,
+            }),
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor = Some((position.x, position.y));
             }
             WindowEvent::CursorLeft { .. } => self.cursor = None,
-            WindowEvent::Focused(false) => {
-                self.down.clear();
-                self.buttons.clear();
-                self.pad.let_go();
-            }
+            WindowEvent::Focused(false) => self.let_go(),
             _ => {}
         }
     }
 
+    #[cfg(not(target_family = "wasm"))]
     pub(crate) fn device_event(&mut self, ev: &DeviceEvent) {
         if let DeviceEvent::MouseMotion { delta } = ev {
-            if self.grabbed {
-                if delta.0.hypot(delta.1) >= MOUSE_DRIFT {
-                    self.on_pad = false;
-                }
-                self.mouse_delta.0 += delta.0;
-                self.mouse_delta.1 += delta.1;
-            }
+            self.moved(*delta);
         }
     }
 

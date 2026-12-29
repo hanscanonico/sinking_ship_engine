@@ -16,6 +16,7 @@ use shell::GameSettings;
 use shoal_audio::{
     AudioEngine, Bus, Controller, EngineConfig, Listener, Mixer, MixerConfig, Space, Squeeze,
 };
+use shoal_os::thread::JoinHandle;
 use sim::match_config::MatchConfig;
 use sound::ambience::Surroundings;
 use sound::captions::Caption;
@@ -27,7 +28,6 @@ use sound::{acoustics, readings, Clips, MatchSound, SoundKit};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::thread::JoinHandle;
 
 /// A freighter's thickest seconds pass Unity's 64 (ADR 0182).
 pub const VOICES: usize = 96;
@@ -90,7 +90,7 @@ pub struct Loaded {
 
 impl Loaded {
     fn read(rate: u32) -> Result<Loaded, String> {
-        let started = std::time::Instant::now();
+        let started = shoal_os::time::Instant::now();
         let kit = SoundKit::load(kit_dir())?;
         let mut clips = Clips::new(&kit, rate);
         for failed in clips.preload() {
@@ -171,7 +171,7 @@ impl Audio {
         let read = Loaded::read;
         #[cfg(test)]
         let read = tests::read_once;
-        let loading = std::thread::Builder::new()
+        let loading = shoal_os::thread::Builder::new()
             .name("audio load".into())
             .spawn(move || read(rate))
             .map_err(|why| log::warn!("audio: no thread to load the kit on: {why}"))

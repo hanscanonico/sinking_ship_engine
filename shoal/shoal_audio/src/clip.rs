@@ -55,7 +55,7 @@ impl Clip {
     pub fn load(path: impl AsRef<Path>, sample_rate: u32) -> Result<Clip, AudioError> {
         let path = path.as_ref();
         let bytes =
-            std::fs::read(path).map_err(|e| AudioError::Io(path.display().to_string(), e))?;
+            shoal_os::fs::read(path).map_err(|e| AudioError::Io(path.display().to_string(), e))?;
         Clip::decode(&bytes, sample_rate).map_err(|e| match e {
             AudioError::Decode(why) => AudioError::Decode(format!("{}: {why}", path.display())),
             other => other,

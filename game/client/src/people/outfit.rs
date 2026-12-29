@@ -7,9 +7,10 @@ use drawing::figure_look;
 use drawing::figure_look::FigureLook;
 use shoal_asset::bake;
 use shoal_asset::bake::{default_cache_dir, BakeOptions, ImageSource};
-use shoal_asset::baked::TexRole;
+use shoal_asset::baked::{BakedTexture, TexRole};
 use shoal_asset::figure::Figure;
 use shoal_asset::gpu::GpuFigure;
+use shoal_asset::AssetError;
 use shoal_render::{MaterialHandle, Renderer, Shading, SkinnedMeshHandle};
 use std::collections::HashMap;
 
@@ -23,50 +24,60 @@ pub(super) struct Skins {
     folds: Option<shoal_render::TextureHandle>,
 }
 
-impl Skins {
-    pub(super) fn load(r: &mut Renderer, figures: &[Figure]) -> Skins {
-        let mut sets: Vec<String> = Vec::new();
-        for material in figures.iter().flat_map(|f| &f.materials) {
-            for set in &material.look.skins {
-                if !sets.contains(set) {
-                    sets.push(set.clone());
-                }
+type Baked = Result<Vec<BakedTexture>, AssetError>;
+
+/// The sets of skin the figures wear, and a picture each.
+pub(super) fn skins_baked<'a>(figures: impl Iterator<Item = &'a Figure>) -> (Vec<String>, Baked) {
+    let mut sets: Vec<String> = Vec::new();
+    for material in figures.flat_map(|f| &f.materials) {
+        for set in &material.look.skins {
+            if !sets.contains(set) {
+                sets.push(set.clone());
             }
         }
-        let textures = crate::paints::textures_dir();
-        let sources: Vec<ImageSource> = sets
-            .iter()
-            .map(|set| ImageSource::new(skin_map(&textures.join(set)), TexRole::BaseColor))
-            .collect();
-        let by_set =
-            match bake::load_or_bake_images(&sources, &default_cache_dir(), BakeOptions::default())
-            {
-                Ok(baked) => sets
-                    .into_iter()
-                    .zip(baked.iter().map(|t| shoal_asset::gpu::upload_texture(t, r)))
-                    .collect(),
-                Err(e) => {
-                    log::warn!("the figures' skins: {e}; each drawn in its file's own");
-                    HashMap::new()
-                }
-            };
+    }
+    let textures = crate::paints::textures_dir();
+    let sources: Vec<ImageSource> = sets
+        .iter()
+        .map(|set| ImageSource::new(skin_map(&textures.join(set)), TexRole::BaseColor))
+        .collect();
+    let baked = bake::load_or_bake_images(&sources, &default_cache_dir(), BakeOptions::default());
+    (sets, baked)
+}
+
+pub(super) fn folds_baked() -> Baked {
+    let folds = crate::paints::textures_dir().join("garment_folds/folds.png");
+    let folds = ImageSource::new(folds, TexRole::Orm);
+    bake::load_or_bake_images(&[folds], &default_cache_dir(), BakeOptions::default())
+}
+
+impl Skins {
+    pub(super) fn load(r: &mut Renderer, figures: &[Figure]) -> Skins {
+        let (sets, baked) = skins_baked(figures.iter());
+        let by_set = match baked {
+            Ok(baked) => sets
+                .into_iter()
+                .zip(baked.iter().map(|t| shoal_asset::gpu::upload_texture(t, r)))
+                .collect(),
+            Err(e) => {
+                log::warn!("the figures' skins: {e}; each drawn in its file's own");
+                HashMap::new()
+            }
+        };
+        let folds = match folds_baked() {
+            Ok(baked) => baked
+                .first()
+                .map(|t| shoal_asset::gpu::upload_texture(t, r)),
+            Err(e) => {
+                log::warn!("how clothes fold: {e}; the film's drawn pressed flat");
+                None
+            }
+        };
         let parts = |figure: &Figure| -> Vec<Option<f32>> {
             let pool = r.job_pool();
             pool.par_map(&figure.parts, 1, figure_shading::metres_a_unit)
         };
         let metres = figures.iter().map(parts).collect();
-        let folds = ImageSource::new(textures.join("garment_folds/folds.png"), TexRole::Orm);
-        let folds =
-            match bake::load_or_bake_images(&[folds], &default_cache_dir(), BakeOptions::default())
-            {
-                Ok(baked) => baked
-                    .first()
-                    .map(|t| shoal_asset::gpu::upload_texture(t, r)),
-                Err(e) => {
-                    log::warn!("how clothes fold: {e}; the film's drawn pressed flat");
-                    None
-                }
-            };
         Skins {
             by_set,
             metres,
@@ -79,7 +90,7 @@ fn skin_map(dir: &std::path::Path) -> std::path::PathBuf {
     ["jpg", "png"]
         .iter()
         .map(|x| dir.join(format!("base_color.{x}")))
-        .find(|p| p.exists())
+        .find(|p| shoal_os::exists(p))
         .unwrap_or_else(|| dir.join("base_color.jpg"))
 }
 

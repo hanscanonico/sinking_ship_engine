@@ -226,7 +226,7 @@ fn map_of(set: &str, map: &str) -> PathBuf {
     ["jpg", "png"]
         .iter()
         .map(|x| dir.join(format!("{map}.{x}")))
-        .find(|p| p.exists())
+        .find(|p| shoal_os::exists(p))
         .unwrap_or_else(|| dir.join(format!("{map}.png")))
 }
 

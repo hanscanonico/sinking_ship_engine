@@ -12,6 +12,7 @@ pub mod figure;
 pub mod gpu;
 #[cfg(feature = "gpu")]
 pub use gpu::GpuModel;
+pub use hash::par_map;
 
 use std::path::Path;
 
@@ -122,7 +123,7 @@ impl From<gltf::Error> for AssetError {
 }
 
 pub(crate) fn read_file(path: &Path) -> Result<Vec<u8>, AssetError> {
-    std::fs::read(path).map_err(|e| AssetError::Io(path.display().to_string(), e))
+    shoal_os::fs::read(path).map_err(|e| AssetError::Io(path.display().to_string(), e))
 }
 
 fn to_rgba8(img: &gltf::image::Data) -> Result<Image, AssetError> {
@@ -339,7 +340,9 @@ pub(crate) fn materials_and_images(
 
 /// Every node's primitives baked to model space.
 pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
-    let (doc, buffers, images) = gltf::import(path.as_ref())?;
+    let path = path.as_ref();
+    let (doc, buffers) = opened(path)?;
+    let images = gltf::import_images(&doc, path.parent(), &buffers)?;
     let (materials, out_images) = materials_and_images(&doc, &images)?;
 
     let (parts, bounds_min, bounds_max) = read_parts(&doc, &buffers)?;
@@ -354,7 +357,8 @@ pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
 
 /// Its buffers read, and no image.
 fn opened(path: &Path) -> Result<(gltf::Document, Vec<gltf::buffer::Data>), AssetError> {
-    let gltf::Gltf { document, blob } = gltf::Gltf::open(path)?;
+    let bytes = shoal_os::fs::read(path).map_err(gltf::Error::Io)?;
+    let gltf::Gltf { document, blob } = gltf::Gltf::from_slice(&bytes)?;
     let buffers = gltf::import_buffers(&document, path.parent(), blob)?;
     Ok((document, buffers))
 }

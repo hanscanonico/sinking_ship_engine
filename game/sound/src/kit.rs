@@ -248,7 +248,7 @@ impl SoundKit {
         let root = root.as_ref();
         let path = root.join("soundkit.json");
         let text =
-            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            shoal_os::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         SoundKit::parse(&text, root)
     }
 
@@ -401,7 +401,8 @@ impl Clips {
             .map(|(name, file)| (name, self.kit_root.join(file)))
             .collect();
         let next = AtomicUsize::new(0);
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(DECODERS));
+        let threads =
+            shoal_os::thread::available_parallelism().map_or(1, |n| n.get().min(DECODERS));
         let rate = self.sample_rate;
         let decode = || {
             let mut made = Vec::new();
@@ -413,7 +414,7 @@ impl Clips {
             }
             made
         };
-        let made: Vec<_> = std::thread::scope(|scope| {
+        let made: Vec<_> = shoal_os::thread::scope(|scope| {
             let decoding: Vec<_> = (0..threads).map(|_| scope.spawn(decode)).collect();
             decoding
                 .into_iter()

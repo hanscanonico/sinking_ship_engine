@@ -35,10 +35,10 @@ jobs:
           - part: engine
             os: windows-latest
             cache: engine-alone
-            packages: --workspace --exclude sim --exclude bots --exclude drawing --exclude shell --exclude sound --exclude last_one_dry --exclude net --exclude server
+            packages: --workspace --exclude sim --exclude bots --exclude drawing --exclude shell --exclude sound --exclude last_one_dry --exclude last_one_dry_web --exclude net --exclude server
           - part: client
             os: windows-latest
-            packages: -p last_one_dry -p net -p server
+            packages: -p last_one_dry -p last_one_dry_web -p net -p server
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -154,6 +154,21 @@ jobs:
       # Bots-only matches played to their end, every tick checked (ADR 0020): ~10 s.
       - if: matrix.part == 'game'
         run: cargo run --profile ci -p bots --example soak -- --quick
+
+  # What a browser runs (ADR 0604): its half of each crate is compiled nowhere else.
+  web:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # std's own source: it is built again, with threads.
+      - run: rustup toolchain install && rustup component add rust-src
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target/web"
+          key: web
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: python3 tools/web.py check
 
   # What is not Rust (ADR 0075): the Python tools (ruff), spelling (typos), this file
   # (actionlint), the sh and PowerShell scripts (shellcheck, PSScriptAnalyzer), the Markdown's

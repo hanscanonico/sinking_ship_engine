@@ -424,8 +424,8 @@ impl MatchChoices {
                     .map_err(|error| error.to_string())?
                     .map(Arc::new);
             }
-        } else if !self.fixtures.is_empty() && Path::new(&self.scenario).is_file() {
-            let text = std::fs::read_to_string(&self.scenario)
+        } else if !self.fixtures.is_empty() && shoal_os::is_file(&self.scenario) {
+            let text = shoal_os::fs::read_to_string(&self.scenario)
                 .map_err(|error| format!("{}: {error}", self.scenario))?;
             let value = Json::parse(&text).map_err(|error| error.to_string())?;
             if DataReader::class_of(&value) == "SinkScenario" {
@@ -467,17 +467,17 @@ impl MatchChoices {
                     format!("{owner}_{}.json", self.hit)
                 };
                 path = Path::new(&self.fixtures).join(Self::HITS).join(file);
-                if path.is_file() {
+                if shoal_os::is_file(&path) {
                     break;
                 }
             }
         }
 
-        if !path.is_file() {
+        if !shoal_os::is_file(&path) {
             return Ok(None);
         }
 
-        let Ok(text) = std::fs::read_to_string(&path) else {
+        let Ok(text) = shoal_os::fs::read_to_string(&path) else {
             return Ok(None);
         };
         let value = Json::parse(&text).map_err(|error| error.to_string())?;
@@ -506,10 +506,11 @@ impl MatchChoices {
     /// BotProfile.ForTier.
     fn has_tier(&self, match_rules: &MatchRules) -> bool {
         Self::is_plain(&self.bot_tier)
-            && Path::new(&match_rules.data_root)
-                .join("bots")
-                .join(format!("{}.json", self.bot_tier))
-                .is_file()
+            && shoal_os::is_file(
+                Path::new(&match_rules.data_root)
+                    .join("bots")
+                    .join(format!("{}.json", self.bot_tier)),
+            )
     }
 
     fn fleet_names(&self, match_rules: &MatchRules) -> String {

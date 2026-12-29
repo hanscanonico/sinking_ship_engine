@@ -9,9 +9,9 @@ use crate::seen::Between;
 use crate::{overlay, sinking, spray};
 use drawing::sprites::Sprite;
 use shoal_app::{Ctx, Input};
+use shoal_os::time::{Duration, Instant};
 use shoal_render::{FrameStats, LocalLight, OverlayTarget, Renderer};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 /// A frame's parts timed, for `PROFILE=1`.
 struct Laps {
@@ -312,6 +312,16 @@ impl Play {
             }
         };
         let reported = self.report.shot_due();
+        #[cfg(target_family = "wasm")]
+        let (photo, reported) = {
+            if let Some(name) = photo.as_ref().and_then(|path| path.file_name()) {
+                shoal_app::web::photo(&name.to_string_lossy());
+            }
+            if reported {
+                self.report.took_none();
+            }
+            (None::<std::path::PathBuf>, false)
+        };
         let still = !shots.is_empty() || photo.is_some() || reported;
         let recording = self.dev.recording();
         let (items, camera, light) = (&frame.items, &self.camera, &self.light);

@@ -73,10 +73,7 @@ pub struct Picture {
 }
 
 fn read(name: &str) -> Result<Picture, String> {
-    let path = crate::asset_path(&format!("ui/{name}.png"));
-    let picture = image::open(&path)
-        .map_err(|e| format!("{}: {e}", path.display()))?
-        .into_rgba8();
+    let picture = crate::picture_opened(&format!("ui/{name}.png"))?;
     Ok(Picture {
         size: picture.dimensions(),
         rgba: picture.into_raw(),

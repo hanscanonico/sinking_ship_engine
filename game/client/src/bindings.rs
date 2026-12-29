@@ -428,7 +428,7 @@ impl KeyBindings {
 
     /// The game's for none, or for a file over [`MAX_BYTES`].
     pub fn read(path: &Path) -> KeyBindings {
-        let small_enough = std::fs::metadata(path).is_ok_and(|m| m.len() <= MAX_BYTES);
+        let small_enough = shoal_os::fs::metadata(path).is_ok_and(|m| m.len() <= MAX_BYTES);
         let saved = small_enough.then(|| shell::files::read_saved(path));
         (saved.flatten()).map_or_else(KeyBindings::new, |saved| KeyBindings::of_saved(&saved))
     }

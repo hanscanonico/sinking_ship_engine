@@ -245,7 +245,7 @@ impl Builder {
         let (outbox, built) = std::sync::mpsc::channel();
         // A Titanic's fields take seconds to plan.
         let (made, fields) = std::sync::mpsc::channel();
-        let planning = std::thread::Builder::new()
+        let planning = shoal_os::thread::Builder::new()
             .name("her decks' water".into())
             .spawn(move || {
                 for (index, of) in waters.iter().enumerate() {
@@ -258,7 +258,7 @@ impl Builder {
         if let Err(why) = planning {
             log::error!("water: no thread to plan her decks' water, none spreads on them: {why}");
         }
-        let building = std::thread::Builder::new()
+        let building = shoal_os::thread::Builder::new()
             .name("her water".into())
             .spawn(move || {
                 while let Ok(mut job) = inbox.recv() {

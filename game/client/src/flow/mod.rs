@@ -318,7 +318,7 @@ impl Flow {
         // The ships the menu reads to list them are the fleet's kept ones.
         let fleet = MatchChoices::new();
         let menu = MainMenu::new(&setup.data_root, &rules, &fleet, settings.time_of_day());
-        let session = setup.data_root.join(POINTS_FILE).exists().then(|| {
+        let session = shoal_os::exists(setup.data_root.join(POINTS_FILE)).then(|| {
             Arc::new(Mutex::new(SessionTally::new(SessionPoints::load(
                 &setup.data_root,
             ))))
@@ -857,7 +857,7 @@ impl Flow {
                 Vec::new()
             }
             MenuAction::OpenCredits => {
-                let register = std::fs::read_to_string(&self.credits_path).unwrap_or_default();
+                let register = shoal_os::fs::read_to_string(&self.credits_path).unwrap_or_default();
                 self.credits = credits::lines(&self.lang, &register);
                 self.page = "Credits";
                 self.state = State::Credits;

@@ -1,6 +1,6 @@
 //! The frame cap, on a grid of deadlines so the rate holds whatever the sleep's granularity.
 
-use std::time::{Duration, Instant};
+use shoal_os::time::{Duration, Instant};
 
 #[derive(Clone, Debug, Default)]
 pub struct FramePacer {

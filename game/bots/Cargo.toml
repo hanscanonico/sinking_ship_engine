@@ -10,6 +10,8 @@ description = "The bots, ported from the Godot game's ai/, thinking in parallel 
 autotests = false
 
 [dependencies]
+# Threads, the clock and files, in a browser too (ADR 0604).
+shoal_os = { path = "../../shoal/shoal_os" }
 sim = { path = "../sim" }
 shoal_jobs = { path = "../../shoal/shoal_jobs" }
 # Her data beside a shipped executable, else this checkout's (`data_root`).

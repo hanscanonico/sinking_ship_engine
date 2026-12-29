@@ -14,6 +14,8 @@
 //! ```
 
 mod clip;
+#[cfg_attr(target_family = "wasm", path = "page.rs")]
+mod device;
 mod engine;
 mod limiter;
 mod mixer;

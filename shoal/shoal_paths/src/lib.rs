@@ -2,6 +2,7 @@
 //! ```no_run
 //! let models = shoal_paths::find("assets/models", shoal_paths::checkout!("/../../assets/models"));
 //! ```
+#![allow(clippy::disallowed_methods, reason = "a page's paths are made without")]
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -38,13 +39,19 @@ pub fn shipped() -> Option<&'static Path> {
     exe_dir().filter(|dir| TO_SHIP || dir.join("assets").is_dir())
 }
 
-/// `rel` beside the executable when it is there, else `source`.
+/// `rel` beside the executable when it is there, else `source`; a page's files lie as a checkout's.
 pub fn find(rel: impl AsRef<Path>, source: impl Into<PathBuf>) -> PathBuf {
+    if cfg!(target_family = "wasm") {
+        return Path::new("/").join(rel);
+    }
     find_from(TO_SHIP, exe_dir(), rel.as_ref(), source.into())
 }
 
 /// Beside a [`shipped`] executable whether `rel` is there yet or not, else `source`.
 pub fn made(rel: impl AsRef<Path>, source: impl Into<PathBuf>) -> PathBuf {
+    if cfg!(target_family = "wasm") {
+        return Path::new("/target").join(rel);
+    }
     match shipped() {
         Some(dir) => dir.join(rel),
         None => source.into(),

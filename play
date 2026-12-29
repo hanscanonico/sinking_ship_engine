@@ -1,6 +1,6 @@
 #!/bin/sh
 # ./play from a shell: the same as play.ps1 (./play help for what it does). On a Mac, which has no
-# PowerShell of its own, the game by itself: ./play, ./play now, ./play bot [SPEED].
+# PowerShell of its own, the game by itself: ./play, ./play now, ./play bot [SPEED], ./play web.
 if [ "$(uname)" != Darwin ]; then
     exec pwsh -NoProfile -File "$(dirname "$0")/play.ps1" "$@"
 fi
@@ -20,8 +20,9 @@ bot)
     esac
     set -- --autopilot --drive scripts/playtests/autopilot.txt --speed "$speed" "$@"
     ;;
+web) exec python3 tools/web.py "$@" ;;
 *)
-    echo "on a Mac: ./play, ./play now [FLAGS] or ./play bot [SPEED] [FLAGS]" >&2
+    echo "on a Mac: ./play, ./play now [FLAGS], ./play bot [SPEED] [FLAGS] or ./play web" >&2
     echo "the rest by hand: docs/tools, and CLAUDE.md's commands" >&2
     exit 2
     ;;

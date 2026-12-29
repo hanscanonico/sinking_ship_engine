@@ -14,6 +14,7 @@ use crate::shared_source::held;
 use crate::wire_codec::{Kind, Mismatch, WireCodec};
 use indexmap::IndexMap;
 use shoal_net::{Packet, Transport};
+use shoal_os::fs;
 use sim::ai::bot_profile::BotProfile;
 use sim::match_choices::MatchChoices;
 use sim::match_rules::MatchRules;
@@ -21,10 +22,10 @@ use sim::snapshot_digest::sha256_hex;
 use sim::ticks::Ticks;
 use std::any::Any;
 use std::collections::{BTreeSet, VecDeque};
+use std::io;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::{fs, io};
 
 /// C#'s events, a queue the caller drains in the order they happened.
 #[derive(Clone, Debug, PartialEq, Eq)]

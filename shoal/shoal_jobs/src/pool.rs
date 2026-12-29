@@ -1,13 +1,13 @@
 //! The pool itself: worker threads, their queues, stealing, and parking.
 
+use shoal_os::thread::{self, JoinHandle, Thread};
+use shoal_os::time::{Duration, Instant};
 use std::cell::Cell;
 use std::collections::VecDeque;
 use std::hint;
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
-use std::thread::{self, JoinHandle, Thread};
-use std::time::{Duration, Instant};
 
 /// Lifetimes erased by [`crate::Scope::spawn`], which runs the job before its borrows end.
 pub(crate) type Job = Box<dyn FnOnce() + Send + 'static>;

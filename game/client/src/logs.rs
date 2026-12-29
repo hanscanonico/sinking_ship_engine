@@ -1,9 +1,9 @@
 //! The `log` macros into this run's file in the settings' `logs/`, and stderr in dev (ADR 0058).
 
+use shoal_os::time::Instant;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Instant;
 
 /// Runs whose logs are kept, this one's among them.
 pub const KEPT: usize = 5;
@@ -31,7 +31,7 @@ const OURS: [&str; 7] = [
 ];
 
 struct FileLog {
-    file: Option<Mutex<std::fs::File>>,
+    file: Option<Mutex<shoal_os::fs::File>>,
     echo: bool,
     started: Instant,
 }
@@ -65,7 +65,7 @@ impl log::Log for FileLog {
         };
         let line = format!("{at:9.3} {:5} {from}{}", record.level(), record.args());
         if self.echo {
-            let _ = writeln!(std::io::stderr(), "{line}");
+            shoal_os::say(&line);
         }
         if let Some(file) = &self.file {
             let mut file = file.lock().unwrap_or_else(|e| e.into_inner());
@@ -85,7 +85,7 @@ fn name_of(at: shell::replays::Stamp, pid: u32) -> String {
 
 /// Logs past the newest `keep` deleted (their names sort by when).
 fn prune(folder: &Path, keep: usize) {
-    let Ok(entries) = std::fs::read_dir(folder) else {
+    let Ok(entries) = shoal_os::fs::read_dir(folder) else {
         return;
     };
     let mut logs: Vec<PathBuf> = entries
@@ -99,18 +99,20 @@ fn prune(folder: &Path, keep: usize) {
     logs.sort();
     let over = logs.len().saturating_sub(keep);
     for old in &logs[..over] {
-        let _ = std::fs::remove_file(old);
+        let _ = shoal_os::fs::remove_file(old);
     }
 }
 
 /// Where the file cannot be made, the log goes on to stderr alone.
 pub fn start(settings: &Path, echo: bool) -> Option<PathBuf> {
     let folder = settings.join(FOLDER);
-    let file = std::fs::create_dir_all(&folder).ok().and_then(|()| {
+    let file = shoal_os::fs::create_dir_all(&folder).ok().and_then(|()| {
         prune(&folder, KEPT - 1);
         let at = crate::local_time::stamp_now();
-        let path = folder.join(name_of(at, std::process::id()));
-        std::fs::File::create(&path).ok().map(|file| (path, file))
+        let path = folder.join(name_of(at, shoal_os::process_id()));
+        shoal_os::fs::File::create(&path)
+            .ok()
+            .map(|file| (path, file))
     });
     let (path, file) = file.unzip();
     if let Some(path) = &path {

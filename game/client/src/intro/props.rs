@@ -15,13 +15,13 @@ use drawing::sprites::{Sprite, SpriteLook};
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use serde::Deserialize;
 use shoal_jobs::{JobPool, Task};
+use shoal_os::time::{Duration, Instant};
 use shoal_render::{
     Cloth, DrawItem, LodMaking, MaterialDesc, MaterialHandle, MeshHandle, MeshLevels, Renderer,
     Shading, Surface, Vertex,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 /// The iceberg close to, in the match's own one's place.
 const BERG: &str = "hero_berg";

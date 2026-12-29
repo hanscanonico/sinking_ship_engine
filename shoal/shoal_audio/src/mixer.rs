@@ -1,10 +1,10 @@
 //! Ended voices' clips are dropped by the game, never in the callback (`tests/no_alloc.rs`).
 
+use shoal_os::time::Instant;
 use std::collections::{HashSet, VecDeque};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError};
-use std::sync::Arc;
-use std::time::Instant;
+use std::sync::{Arc, Mutex};
 
 use glam::Vec3;
 
@@ -16,6 +16,9 @@ use crate::spatial::{
     air_hz, distance_gain, one_pole_coefficient, pan_gains, Ears, Listener, Spatial, EAR_GAP_MOST,
     OPEN_HZ, SPATIAL_WIDTH,
 };
+
+/// The callback only tries the lock; the engine takes it to hand the voices to a new stream.
+pub(crate) type SharedMixer = Arc<Mutex<Mixer>>;
 
 /// Frames between updates of a voice's gains (2.7 ms at 48 kHz), ramped across so nothing zips.
 pub const BLOCK_FRAMES: usize = 128;

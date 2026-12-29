@@ -7,6 +7,7 @@
     ./play test NAME|"CMDS"   a playtest: scripts/playtests/NAME.txt, or commands inline
     ./play list               the playtest scripts there are
     ./play soak               bots-only matches checked tick by tick (CPU, ~10 s)
+    ./play web                the game in a browser, built and served at localhost:8390 (docs/tools/web.md)
     ./play looks              the fixed shots compared with looks/baseline, pixel by pixel
     ./play check [--all]      what CI runs: fmt, clippy, tests (ci profile), quick soak, glTF, comments, docs, lint;
                               a line per step, the errors of a failed one, logs in check-out/
@@ -132,6 +133,10 @@ switch ($What) {
         Write-Host "report: soak-out/report.md"
         exit $code
     }
+    "web" {
+        python tools/web.py @Rest
+        exit $LASTEXITCODE
+    }
     "looks" {
         python tools/looks.py @Rest
         exit $LASTEXITCODE
@@ -153,6 +158,7 @@ switch ($What) {
             "comments"      = { python tools/comment_blocks.py }
             "looks-tests"   = { python tools/test_looks.py; if ($?) { python tools/test_flicker.py }; if ($?) { python tools/test_sheet.py } }
             "doc"           = { $env:RUSTDOCFLAGS = "-D warnings"; cargo doc --workspace --no-deps }
+            "web"           = { python tools/web.py check }
             "lint"          = { python tools/lint.py }
         }
         Invoke-Check $steps ($Rest -contains "--all")

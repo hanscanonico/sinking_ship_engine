@@ -84,7 +84,7 @@ fn dx12_compiler() -> wgpu::Dx12Compiler {
         "dxcompiler.dll",
         shoal_paths::checkout!("/../../vendor/dxc/dxcompiler.dll"),
     );
-    if dll.is_file() {
+    if shoal_os::is_file(&dll) {
         #[cfg(windows)]
         let dll = crate::shaders_kept::stand_in(&dll).unwrap_or(dll);
         wgpu::Dx12Compiler::DynamicDxc {
@@ -101,6 +101,14 @@ impl GpuContext {
     }
 
     pub fn with_options(
+        target: Option<wgpu::SurfaceTarget<'static>>,
+        options: GpuOptions,
+    ) -> Result<Self, GpuError> {
+        pollster::block_on(Self::open(target, options))
+    }
+
+    /// Awaited in a browser, which answers only a worker that is let go.
+    pub async fn open(
         target: Option<wgpu::SurfaceTarget<'static>>,
         options: GpuOptions,
     ) -> Result<Self, GpuError> {
@@ -122,18 +130,20 @@ impl GpuContext {
             .map(|t| instance.create_surface(t))
             .transpose()
             .map_err(GpuError::Surface)?;
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            // Optimus laptops: the discrete GPU unless the integrated one is asked for.
-            power_preference: if options.low_power {
-                wgpu::PowerPreference::LowPower
-            } else {
-                wgpu::PowerPreference::HighPerformance
-            },
-            compatible_surface: surface.as_ref(),
-            force_fallback_adapter: options.fallback_adapter,
-            ..Default::default()
-        }))
-        .map_err(GpuError::Adapter)?;
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                // Optimus laptops: the discrete GPU unless the integrated one is asked for.
+                power_preference: if options.low_power {
+                    wgpu::PowerPreference::LowPower
+                } else {
+                    wgpu::PowerPreference::HighPerformance
+                },
+                compatible_surface: surface.as_ref(),
+                force_fallback_adapter: options.fallback_adapter,
+                ..Default::default()
+            })
+            .await
+            .map_err(GpuError::Adapter)?;
         let ai = adapter.get_info();
         let info = GpuInfo {
             name: ai.name.clone(),
@@ -146,15 +156,17 @@ impl GpuContext {
         if options.timestamps {
             features |= crate::timing::timing_features(adapter.features());
         }
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("shoal"),
-            required_features: features,
-            required_limits: required_limits(&adapter.limits()),
-            // Blocks of 4 to 64 MB: those of 128 and 256 kept 0.6 GB unused, and drew no faster.
-            memory_hints: wgpu::MemoryHints::MemoryUsage,
-            ..Default::default()
-        }))
-        .map_err(GpuError::Device)?;
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some("shoal"),
+                required_features: features,
+                required_limits: required_limits(&adapter.limits()),
+                // Blocks of 4 to 64 MB: those of 128 and 256 kept 0.6 GB unused, and drew no faster.
+                memory_hints: wgpu::MemoryHints::MemoryUsage,
+                ..Default::default()
+            })
+            .await
+            .map_err(GpuError::Device)?;
         Ok(Self {
             instance,
             flags,

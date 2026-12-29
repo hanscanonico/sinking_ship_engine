@@ -3,6 +3,7 @@
 use crate::ice_carving::{self, Carving};
 use crate::iceberg_planner::{IcebergPlanner, Model};
 use crate::mesh_builder::DrawVertex;
+use shoal_os::thread::JoinHandle;
 use sim::basis::Basis;
 use sim::seed_streams::SeedStreams;
 use sim::ship_layout::ShipLayout;
@@ -11,7 +12,6 @@ use sim::transform3d::Transform3D;
 use sim::vec3::Vec3;
 use std::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock, PoisonError};
-use std::thread::JoinHandle;
 
 pub struct Iceberg {
     planner: IcebergPlanner,
@@ -90,7 +90,7 @@ impl Iceberg {
         };
         let carved = OnceLock::new();
         // Where no thread can be had, carved here.
-        let carving = match std::thread::Builder::new()
+        let carving = match shoal_os::thread::Builder::new()
             .name("berg ice".into())
             .spawn(carve.clone())
         {

@@ -1,9 +1,10 @@
 //! The baked asset cache: models, figures and pictures as files that load in one read each.
 
 use crate::baked::{BakedModel, BakedTexture, Blob, TexRole, TextureRef};
-use std::collections::HashMap;
+use shoal_os::time::{Instant, UNIX_EPOCH};
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::time::{Instant, UNIX_EPOCH};
+use std::sync::{Mutex, PoisonError};
 
 use crate::bc::{self, Quality, TexFormat};
 use crate::cache::{self, SourceStamp};
@@ -66,7 +67,7 @@ pub fn default_cache_dir() -> PathBuf {
 }
 
 fn canonical(p: &Path) -> PathBuf {
-    std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
+    shoal_os::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
 }
 
 /// Absolute, `.` and `..` folded, without the file system: the cache's folder may not exist yet.
@@ -121,12 +122,12 @@ pub fn find_models(root: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&dir) else {
+        let Ok(rd) = shoal_os::fs::read_dir(&dir) else {
             continue;
         };
         for e in rd.flatten() {
             let p = e.path();
-            if p.is_dir() {
+            if shoal_os::is_dir(&p) {
                 stack.push(p);
             } else if p
                 .extension()
@@ -140,7 +141,7 @@ pub fn find_models(root: &Path) -> Vec<PathBuf> {
     out
 }
 
-fn mtime_ns(md: &std::fs::Metadata) -> u64 {
+fn mtime_ns(md: &shoal_os::fs::Metadata) -> u64 {
     md.modified()
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
@@ -155,12 +156,12 @@ fn io_err(p: &Path) -> impl FnOnce(std::io::Error) -> AssetError + '_ {
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), AssetError> {
     static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     if let Some(d) = path.parent() {
-        std::fs::create_dir_all(d).map_err(io_err(d))?;
+        shoal_os::fs::create_dir_all(d).map_err(io_err(d))?;
     }
     let n = WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let tmp = path.with_extension(format!("tmp{}-{n}", std::process::id()));
-    std::fs::write(&tmp, bytes).map_err(io_err(&tmp))?;
-    std::fs::rename(&tmp, path).map_err(io_err(path))
+    let tmp = path.with_extension(format!("tmp{}-{n}", shoal_os::process_id()));
+    shoal_os::fs::write(&tmp, bytes).map_err(io_err(&tmp))?;
+    shoal_os::fs::rename(&tmp, path).map_err(io_err(path))
 }
 
 fn percent_decode(s: &str) -> String {
@@ -184,9 +185,13 @@ fn percent_decode(s: &str) -> String {
 
 /// Size and mtime first, the content hash only if they differ.
 fn check_sources(dir: &Path, sources: &[SourceStamp]) -> Result<(), AssetError> {
+    if cfg!(target_family = "wasm") {
+        // Checked as they were packed: the page has no source to hash.
+        return Ok(());
+    }
     for s in sources {
         let p = dir.join(&s.path);
-        let md = std::fs::metadata(&p)
+        let md = shoal_os::fs::metadata(&p)
             .map_err(|_| AssetError::Stale(format!("{} is gone", p.display())))?;
         if md.len() == s.len && mtime_ns(&md) == s.mtime {
             continue;
@@ -198,10 +203,37 @@ fn check_sources(dir: &Path, sources: &[SourceStamp]) -> Result<(), AssetError> 
     Ok(())
 }
 
+static READ: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+
+fn noted(file: &Path) {
+    let mut read = READ.lock().unwrap_or_else(PoisonError::into_inner);
+    read.insert(file.to_path_buf());
+}
+
+/// The cache's files read by now: what is of use in it, for whoever ships it (ADR 0604).
+pub fn files_read() -> Vec<PathBuf> {
+    let read = READ.lock().unwrap_or_else(PoisonError::into_inner);
+    read.iter().cloned().collect()
+}
+
+/// A texture's file without its levels over `most` texels a side.
+pub fn smaller(file: Vec<u8>, most: u32) -> Result<Vec<u8>, AssetError> {
+    let t = cache::read_texture(Blob::new(file))?;
+    let last = t.mip_count() - 1;
+    let from = (0..last).find(|&level| {
+        let (width, height) = t.mip_size(level);
+        width.max(height) <= most
+    });
+    let from = from.unwrap_or(last);
+    let mips: Vec<Vec<u8>> = (from..=last).map(|level| t.mip(level).to_vec()).collect();
+    let (width, height) = t.mip_size(from);
+    Ok(cache::write_texture(t.key, t.format, width, height, &mips))
+}
+
 /// [`AssetError::Stale`] if missing or out of date.
 pub fn load_baked(glb: &Path, cache_dir: &Path) -> Result<BakedModel, AssetError> {
     let path = model_cache_path(cache_dir, glb);
-    let bytes = match std::fs::read(&path) {
+    let bytes = match shoal_os::fs::read(&path) {
         Ok(b) => b,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return Err(AssetError::Stale(format!("{} is not baked", glb.display())))
@@ -210,12 +242,13 @@ pub fn load_baked(glb: &Path, cache_dir: &Path) -> Result<BakedModel, AssetError
     };
     let (model, sources) = cache::read_model(Blob::new(bytes))?;
     check_sources(glb.parent().unwrap_or(Path::new("")), &sources)?;
+    noted(&path);
     Ok(model)
 }
 
 pub fn load_texture(cache_dir: &Path, key: u64) -> Result<BakedTexture, AssetError> {
     let path = texture_cache_path(cache_dir, key);
-    let bytes = match std::fs::read(&path) {
+    let bytes = match shoal_os::fs::read(&path) {
         Ok(b) => b,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return Err(AssetError::Stale(format!(
@@ -224,6 +257,7 @@ pub fn load_texture(cache_dir: &Path, key: u64) -> Result<BakedTexture, AssetErr
         }
         Err(e) => return Err(AssetError::Io(path.display().to_string(), e)),
     };
+    noted(&path);
     let t = cache::read_texture(Blob::new(bytes))?;
     if t.key != key {
         return Err(AssetError::Corrupt(format!(
@@ -330,10 +364,11 @@ fn image_stamp_path(cache_dir: &Path, path: &Path) -> PathBuf {
 
 /// The stamp's hash while size and mtime hold, else hashed afresh (and the bytes given back).
 fn image_hash(path: &Path, cache_dir: &Path) -> Result<(u64, Option<Vec<u8>>), AssetError> {
-    let md = std::fs::metadata(path).map_err(io_err(path))?;
+    let md = shoal_os::fs::metadata(path).map_err(io_err(path))?;
     let mtime = mtime_ns(&md);
     let stamp = image_stamp_path(cache_dir, path);
-    if let Ok(b) = std::fs::read(&stamp) {
+    noted(&stamp);
+    if let Ok(b) = shoal_os::fs::read(&stamp) {
         if let Ok(words) = <[u8; 24]>::try_from(b.as_slice()) {
             let word = |i: usize| u64::from_le_bytes(words[i * 8..i * 8 + 8].try_into().unwrap());
             if word(0) == md.len() && word(1) == mtime {
@@ -527,7 +562,7 @@ struct Scan {
 }
 
 fn scan(glb: &Path) -> Result<Scan, AssetError> {
-    let md = std::fs::metadata(glb).map_err(io_err(glb))?;
+    let md = shoal_os::fs::metadata(glb).map_err(io_err(glb))?;
     let bytes = read_file(glb)?;
     let stamp = SourceStamp {
         path: glb
@@ -659,13 +694,13 @@ fn plan(
 
     let cache_path = model_cache_path(cache_dir, &scan.glb);
     // The stamps must match exactly too: stale mtimes would make every load rehash.
-    let up_to_date = std::fs::read(&cache_path)
+    let up_to_date = shoal_os::fs::read(&cache_path)
         .ok()
         .and_then(|b| cache::read_model(Blob::new(b)).ok())
         .is_some_and(|(m, s)| m.key == key && s == stamps)
         && textures
             .iter()
-            .all(|t| texture_cache_path(cache_dir, t.key).exists());
+            .all(|t| shoal_os::exists(texture_cache_path(cache_dir, t.key)));
     Plan {
         key,
         stamps,
@@ -841,7 +876,7 @@ fn distinct_images(scans: &[Scan]) -> (Vec<Unread>, Vec<Vec<usize>>) {
 fn read_image((path, embedded): &Unread) -> Result<ImageEntry, AssetError> {
     match (path, embedded) {
         (Some(p), _) => {
-            let md = std::fs::metadata(p).map_err(io_err(p))?;
+            let md = shoal_os::fs::metadata(p).map_err(io_err(p))?;
             let bytes = read_file(p)?;
             Ok(ImageEntry {
                 path: Some(p.clone()),
@@ -868,7 +903,7 @@ fn missing<'a>(plans: &'a [Plan], cache_dir: &Path) -> Vec<&'a TexJob> {
     for p in plans.iter().filter(|p| !p.up_to_date) {
         for j in &p.jobs {
             if !jobs.iter().any(|o| o.key == j.key)
-                && !texture_cache_path(cache_dir, j.key).exists()
+                && !shoal_os::exists(texture_cache_path(cache_dir, j.key))
             {
                 jobs.push(j);
             }
@@ -884,7 +919,7 @@ fn up_to_date(scan: &Scan, plan: &Plan) -> ModelReport {
         up_to_date: true,
         seconds: 0.0,
         source_bytes: plan.stamps.iter().map(|s| s.len).sum(),
-        cache_bytes: std::fs::metadata(&plan.cache_path).map_or(0, |m| m.len()),
+        cache_bytes: shoal_os::fs::metadata(&plan.cache_path).map_or(0, |m| m.len()),
         parts: 0,
         vertices: 0,
         triangles: 0,
@@ -901,7 +936,7 @@ fn texture_bytes(plans: &[Plan], cache_dir: &Path) -> u64 {
     keys.sort_unstable();
     keys.dedup();
     keys.iter()
-        .map(|&k| std::fs::metadata(texture_cache_path(cache_dir, k)).map_or(0, |m| m.len()))
+        .map(|&k| shoal_os::fs::metadata(texture_cache_path(cache_dir, k)).map_or(0, |m| m.len()))
         .sum()
 }
 

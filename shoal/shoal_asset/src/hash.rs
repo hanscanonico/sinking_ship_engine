@@ -68,7 +68,7 @@ pub fn combine(h: u64, v: u64) -> u64 {
 }
 
 pub fn threads() -> usize {
-    std::thread::available_parallelism().map_or(4, |n| n.get())
+    shoal_os::thread::available_parallelism().map_or(4, |n| n.get())
 }
 
 /// Shared by every load and bake; its workers park between them.

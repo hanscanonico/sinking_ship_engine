@@ -39,7 +39,7 @@ impl Recorded {
         if let Some(heard) = &audio.game {
             heard.set_listener_seat(Some(seat));
             while heard.rooms.get().is_none() {
-                std::thread::yield_now();
+                shoal_os::thread::yield_now();
             }
         }
         let frames = (f64::from(rate) * Ticks::SECONDS_PER_TICK) as usize;

@@ -64,6 +64,9 @@ and the looks' baseline are taken on Windows.
 it and plays; `sh scripts/mac_app.sh` makes `dist/Last One Dry.app` to open from the Finder or keep in the Dock. The app
 reads this checkout's art and asset cache, so the checkout has to stay. No CI runs on a Mac: run the tests there after a change.
 
+**In a browser** ([ADR 0604](docs/adr/0604-played-in-a-browser.md)): `./play web` builds the game for Chrome or Edge and
+serves it at `http://localhost:8390/`. [docs/tools/web.md](docs/tools/web.md) says what it needs and how to host it.
+
 ## Running it
 
 ```sh
@@ -158,8 +161,8 @@ GPU: NVIDIA GeForce RTX 5070 Laptop GPU (Dx12), at 1600×900, on the same machin
 
 ## Layout
 
-- `shoal/`: the engine. `shoal_jobs` (work-stealing pool), `shoal_mesh` (vertex layouts, meshes and material factors as plain data), `shoal_asset` (glTF and the baked cache; its upload behind the feature `gpu`), `shoal_render`, `shoal_audio`, `shoal_ui`, `shoal_app` (window and loop), `shoal_paths` (where a shipped game's files are).
-- `game/`: the game. `sim` (the deterministic match), `bots` (the bots, side by side), `drawing` (her drawing, the people, effects, as data), `sound`, `shell` (menus, HUD, settings, words), `client` (the executable).
+- `shoal/`: the engine. `shoal_jobs` (work-stealing pool), `shoal_mesh` (vertex layouts, meshes and material factors as plain data), `shoal_asset` (glTF and the baked cache; its upload behind the feature `gpu`), `shoal_render`, `shoal_audio`, `shoal_ui`, `shoal_app` (window and loop), `shoal_paths` (where a shipped game's files are), `shoal_os` (threads, a clock and files, std's or a browser's).
+- `game/`: the game. `sim` (the deterministic match), `bots` (the bots, side by side), `drawing` (her drawing, the people, effects, as data), `sound`, `shell` (menus, HUD, settings, words), `client` (the executable), `web` (the page it runs on in a browser).
 - `data/`: ships, rules, bots and words, as JSON. `assets/`: the art and sounds (Git LFS).
 - `docs/adr/`: architecture decisions, how they are kept in [docs/adr/README.md](docs/adr/README.md), listed by `python tools/adr.py list`. `scripts/`: setup, benchmarks and packaging. `tools/`: the looks, the art pipeline, the git hook. `looks/baseline`: the accepted shots.
 

@@ -5,8 +5,8 @@ use crate::clock::Clock;
 use crate::crash::Caught;
 use crate::match_order::{Control, Kind};
 use shell::{KeyWords, Language};
+use shoal_os::time::{Duration, Instant};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 pub(super) struct Published {
     then: Seen,
@@ -44,7 +44,7 @@ pub struct Ticking {
     clock: Arc<dyn Clock>,
     from: Instant,
     failed: Arc<Mutex<Option<Caught>>>,
-    thread: Option<std::thread::JoinHandle<()>>,
+    thread: Option<shoal_os::thread::JoinHandle<()>>,
     told: (String, KeyWords),
 }
 
@@ -60,7 +60,7 @@ pub(super) fn nanos(since: Duration) -> u64 {
 pub(super) const SKIP_SLICE: Duration = Duration::from_millis(100);
 
 /// Told to stop and not yet joined.
-pub(super) static LEAVING: Mutex<Vec<std::thread::JoinHandle<()>>> = Mutex::new(Vec::new());
+pub(super) static LEAVING: Mutex<Vec<shoal_os::thread::JoinHandle<()>>> = Mutex::new(Vec::new());
 
 /// Waits for the matches left to be recorded (as the game ends).
 pub fn finish_leaving() {
@@ -108,7 +108,7 @@ impl Ticking {
                 Arc::clone(&failed),
             );
             let clock = Arc::clone(&clock);
-            std::thread::Builder::new()
+            shoal_os::thread::Builder::new()
                 .name("match".into())
                 .spawn(move || {
                     let mut game = game;
@@ -217,7 +217,7 @@ impl Ticking {
             && self.thread.as_ref().is_some_and(|t| !t.is_finished())
             && waited.elapsed().as_secs() < 10
         {
-            std::thread::sleep(Duration::from_micros(200));
+            shoal_os::thread::sleep(Duration::from_micros(200));
         }
     }
 
@@ -308,13 +308,13 @@ pub(super) fn run(
             let mut asked = lock(controls);
             asked.still = asked.paused;
             drop(asked);
-            std::thread::sleep(Duration::from_millis(if framed { 1 } else { 10 }));
+            shoal_os::thread::sleep(Duration::from_millis(if framed { 1 } else { 10 }));
             due = clock.now() + tick();
             continue;
         }
         if at < due {
             let poll = if framed { 1 } else { 5 };
-            std::thread::sleep((due - at).min(Duration::from_millis(poll)));
+            shoal_os::thread::sleep((due - at).min(Duration::from_millis(poll)));
             continue;
         }
         let started = Instant::now();

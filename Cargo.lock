@@ -205,6 +205,7 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
  "shoal_jobs",
+ "shoal_os",
  "shoal_paths",
  "sim",
 ]
@@ -550,6 +551,7 @@ dependencies = [
  "glam",
  "gltf",
  "serde_json",
+ "shoal_os",
  "sim",
 ]
 
@@ -1065,11 +1067,28 @@ dependencies = [
  "shoal_audio",
  "shoal_jobs",
  "shoal_net",
+ "shoal_os",
  "shoal_paths",
  "shoal_render",
  "shoal_ui",
  "sim",
  "sound",
+ "wgpu",
+]
+
+[[package]]
+name = "last_one_dry_web"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "last_one_dry",
+ "lzma-rust2",
+ "shoal_asset",
+ "shoal_os",
+ "shoal_render",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
  "wgpu",
 ]
 
@@ -1175,6 +1194,12 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "lzma-rust2"
+version = "0.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "20067898f0c218545f6e00c366a15d9e266ef4214de13dd68923f4d57a62ce9f"
 
 [[package]]
 name = "mach2"
@@ -1337,6 +1362,7 @@ dependencies = [
  "getrandom 0.4.3",
  "indexmap",
  "shoal_net",
+ "shoal_os",
  "sim",
 ]
 
@@ -2298,6 +2324,7 @@ dependencies = [
  "log",
  "net",
  "serde_json",
+ "shoal_os",
  "sim",
 ]
 
@@ -2312,7 +2339,9 @@ name = "shoal_app"
 version = "0.1.0"
 dependencies = [
  "gilrs",
+ "shoal_os",
  "shoal_render",
+ "wasm-bindgen",
  "wgpu",
  "winit",
 ]
@@ -2329,6 +2358,7 @@ dependencies = [
  "serde_json",
  "shoal_jobs",
  "shoal_mesh",
+ "shoal_os",
  "shoal_paths",
  "shoal_render",
 ]
@@ -2341,11 +2371,16 @@ dependencies = [
  "glam",
  "hound",
  "lewton",
+ "shoal_os",
+ "wasm-bindgen",
 ]
 
 [[package]]
 name = "shoal_jobs"
 version = "0.1.0"
+dependencies = [
+ "shoal_os",
+]
 
 [[package]]
 name = "shoal_mesh"
@@ -2366,6 +2401,17 @@ dependencies = [
  "rustls-native-certs",
  "sha1_smol",
  "tungstenite",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "shoal_os"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "lzma-rust2",
+ "wasm-bindgen",
+ "web-time",
 ]
 
 [[package]]
@@ -2387,6 +2433,7 @@ dependencies = [
  "pollster",
  "shoal_jobs",
  "shoal_mesh",
+ "shoal_os",
  "shoal_paths",
  "thiserror 2.0.21",
  "wgpu",
@@ -2403,6 +2450,7 @@ dependencies = [
  "glam",
  "image",
  "naga",
+ "shoal_os",
  "shoal_paths",
  "shoal_render",
  "ttf-parser",
@@ -2415,6 +2463,7 @@ version = "0.1.0"
 dependencies = [
  "hashbrown 0.17.2",
  "indexmap",
+ "shoal_os",
 ]
 
 [[package]]
@@ -2503,6 +2552,7 @@ dependencies = [
  "serde",
  "serde_json",
  "shoal_audio",
+ "shoal_os",
  "sim",
 ]
 

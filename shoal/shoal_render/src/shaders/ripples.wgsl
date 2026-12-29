@@ -136,7 +136,7 @@ struct Ripples {
 @group(0) @binding(7) var drift_out: texture_storage_2d<rgba16float, write>;
 
 fn hashed(p: vec2<i32>, k: i32) -> f32 {
-    var h = u32(p.x) * 0x9E3779B1u ^ u32(p.y) * 0x85EBCA77u ^ u32(k) * 0xC2B2AE3Du;
+    var h = (u32(p.x) * 0x9E3779B1u) ^ (u32(p.y) * 0x85EBCA77u) ^ (u32(k) * 0xC2B2AE3Du);
     h = (h ^ (h >> 15u)) * 0x2C1B3C6Du;
     h = (h ^ (h >> 12u)) * 0x297A2D39u;
     return f32((h ^ (h >> 15u)) >> 8u) / 16777215.0;

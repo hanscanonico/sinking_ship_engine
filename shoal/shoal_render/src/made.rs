@@ -3,6 +3,8 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, OnceLock};
 
+use wgpu::WasmNotSend;
+
 use crate::{MaterialDesc, Shading, Surface, LAYER_INSIDE};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +66,10 @@ impl Asks {
     }
 
     /// The shaders' `HAS_*` constants, as wgpu takes them.
+    #[cfg_attr(
+        target_family = "wasm",
+        expect(dead_code, reason = "a page makes none apart")
+    )]
     pub fn constants(self) -> [(&'static str, f64); 8] {
         [
             ("HAS_PLATING", self.kind == Kind::Plated),
@@ -97,16 +103,19 @@ struct Apart {
     asked: [AtomicBool; MOST],
     orders: Option<mpsc::Sender<Asks>>,
     over: Arc<AtomicBool>,
-    maker: Option<std::thread::JoinHandle<()>>,
+    maker: Option<shoal_os::thread::JoinHandle<()>>,
 }
 
 impl Made {
     /// `make` is given the constants to make one with, none for all there is.
     pub fn new(
         device: &wgpu::Device,
-        make: impl Fn(&wgpu::Device, &[(&str, f64)]) -> wgpu::RenderPipeline + Send + 'static,
+        make: impl Fn(&wgpu::Device, &[(&str, f64)]) -> wgpu::RenderPipeline + WasmNotSend + 'static,
     ) -> Made {
         let all = make(device, &[]);
+        #[cfg(target_family = "wasm")]
+        let apart: Option<Option<Apart>> = None;
+        #[cfg(not(target_family = "wasm"))]
         let apart = pays(device).then(|| Apart::new(device.clone(), make));
         Made {
             all,
@@ -123,6 +132,7 @@ impl Made {
 
 impl Apart {
     /// None where the system gives no thread.
+    #[cfg(not(target_family = "wasm"))]
     fn new(
         device: wgpu::Device,
         make: impl Fn(&wgpu::Device, &[(&str, f64)]) -> wgpu::RenderPipeline + Send + 'static,
@@ -131,7 +141,7 @@ impl Apart {
         let over = Arc::new(AtomicBool::new(false));
         let (orders, taken) = mpsc::channel::<Asks>();
         let (into, ends) = (made.clone(), over.clone());
-        let maker = std::thread::Builder::new()
+        let maker = shoal_os::thread::Builder::new()
             .name("lit pipelines".into())
             .spawn(move || {
                 for asks in taken {

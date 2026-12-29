@@ -39,8 +39,7 @@ impl Fleet {
         json_names(&Path::new(&self.data_root).join(Self::SHIPS))
             .into_iter()
             .filter(|ship_name| {
-                self.scenario_file(&format!("{ship_name}{}", Self::OPEN_SEA))
-                    .is_file()
+                shoal_os::is_file(self.scenario_file(&format!("{ship_name}{}", Self::OPEN_SEA)))
             })
             .collect()
     }
@@ -85,15 +84,15 @@ impl Fleet {
     fn tested(&self, ship_name: &str) -> bool {
         !self.ship_of(ship_name).is_empty()
             && self.test_ships.as_ref().is_some_and(|folder| {
-                Path::new(folder)
-                    .join(format!("{ship_name}.json"))
-                    .is_file()
+                shoal_os::is_file(Path::new(folder).join(format!("{ship_name}.json")))
             })
     }
 
     /// Named hers and the setting's, as steamer_coast.
     pub fn setting(&self, scenario_name: &str) -> Result<Option<SinkScenario>, DataError> {
-        if self.ship_of(scenario_name).is_empty() || !self.scenario_file(scenario_name).is_file() {
+        if self.ship_of(scenario_name).is_empty()
+            || !shoal_os::is_file(self.scenario_file(scenario_name))
+        {
             return Ok(None);
         }
 
@@ -132,7 +131,7 @@ impl Fleet {
 
 /// Anywhere, as a test-only ship lies outside the Data folder.
 fn read_json(file: &Path, relative: &str) -> Result<JsonValue, DataError> {
-    let text = std::fs::read_to_string(file)
+    let text = shoal_os::fs::read_to_string(file)
         .map_err(|error| DataError::new(format!("{relative}: {error}")))?;
     Json::parse(text.strip_prefix('\u{FEFF}').unwrap_or(&text))
 }

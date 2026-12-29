@@ -8,6 +8,8 @@ rust-version.workspace = true
 description = "Last One Dry's shell, engine-free: the HUD's words, the menus' choices, the session and the language, as data the client draws (the Unity game's MatchHud, HudText, the menus, GameSettings, SessionTally, Language and the rest)."
 
 [dependencies]
+# Threads, the clock and files, in a browser too (ADR 0604).
+shoal_os = { path = "../../shoal/shoal_os" }
 sim = { path = "../sim" }
 drawing = { path = "../drawing" }
 # The online screens' models read the rooms' rosters and the server's rules (ADR 0118).

@@ -252,7 +252,7 @@ impl RoomOffer {
 
     fn scenarios_of(match_rules: &MatchRules, ships: &[String]) -> Vec<String> {
         let folder = Path::new(&match_rules.data_root).join(Fleet::SCENARIOS);
-        let Ok(entries) = std::fs::read_dir(folder) else {
+        let Ok(entries) = shoal_os::fs::read_dir(folder) else {
             return Vec::new();
         };
 
@@ -263,7 +263,7 @@ impl RoomOffer {
                     .extension()
                     .is_some_and(|extension| extension == "json");
                 let name = path.file_stem()?.to_str()?.to_string();
-                (json && path.is_file() && is_name(&name)).then_some(name)
+                (json && shoal_os::is_file(&path) && is_name(&name)).then_some(name)
             })
             .filter(|name| {
                 ships

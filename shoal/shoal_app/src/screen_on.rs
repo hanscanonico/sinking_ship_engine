@@ -79,7 +79,10 @@ fn tell(on: bool) {
     ASKED.store(id, Ordering::Relaxed);
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(target_family = "wasm")]
+use crate::page::screen_on as tell;
+
+#[cfg(not(any(windows, target_os = "macos", target_family = "wasm")))]
 fn tell(_on: bool) {}
 
 #[cfg(all(test, target_os = "macos"))]

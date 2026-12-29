@@ -71,7 +71,7 @@ pub fn load_catalog(data_root: &Path, code: &str) -> PoCatalog {
         return catalog;
     }
     for path in catalog_paths(data_root, code) {
-        if let Ok(text) = std::fs::read_to_string(&path) {
+        if let Ok(text) = shoal_os::fs::read_to_string(&path) {
             catalog.merge(PoCatalog::parse(&text));
         }
     }

@@ -66,14 +66,14 @@ impl DataFiles {
         }
 
         let file = self.root.join(relative);
-        if !file.is_file() {
+        if !shoal_os::is_file(&file) {
             return Err(DataError::new(format!(
                 "{relative}: no such file under {}",
                 self.root.display()
             )));
         }
 
-        let text = std::fs::read_to_string(&file)
+        let text = shoal_os::fs::read_to_string(&file)
             .map_err(|error| DataError::new(format!("{relative}: {error}")))?;
         // C#'s File.ReadAllText drops a byte-order mark.
         let text = text.strip_prefix('\u{FEFF}').unwrap_or(&text);

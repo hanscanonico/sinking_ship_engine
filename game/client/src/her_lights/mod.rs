@@ -48,7 +48,7 @@ pub struct Planned {
 
 impl Planned {
     pub fn of(layout: &Arc<ShipLayout>, railing_height: f64, panes: Vec<Pane>) -> Planned {
-        let t = std::time::Instant::now();
+        let t = shoal_os::time::Instant::now();
         let lamps = Lamps::new(layout);
         log::info!("{} lamps planned in {:?}", lamps.count(), t.elapsed());
         let daylight = Daylight::new(layout, panes);

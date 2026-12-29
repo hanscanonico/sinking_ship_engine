@@ -9,11 +9,17 @@ autotests = false
 description = "Online play (ADR 0118): the Unity port's Runtime/Net translated: the wire codec, the host and the predicting client, rooms and the server's rules."
 
 [dependencies]
+# Threads, the clock and files, in a browser too (ADR 0604).
+shoal_os = { path = "../../shoal/shoal_os" }
 sim = { path = "../sim" }
 shoal_net = { path = "../../shoal/shoal_net" }
 indexmap.workspace = true
 # A server's room codes and match seeds (SecureDraws), from the operating system.
 getrandom = "0.4"
+
+# A browser is asked by the page's own means.
+[target.'cfg(target_family = "wasm")'.dependencies]
+getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [dev-dependencies]
 # Its times of day, which a room's travel by (`room_choices::TIMES`).

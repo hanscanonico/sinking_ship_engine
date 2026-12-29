@@ -9,8 +9,8 @@ pub const REPLAYS_FOLDER: &str = "replays";
 pub const PHOTOS_FOLDER: &str = "photos";
 
 pub(super) fn now_unix() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    shoal_os::time::SystemTime::now()
+        .duration_since(shoal_os::time::UNIX_EPOCH)
         .map_or(0, |since| {
             i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
         })
@@ -46,9 +46,15 @@ fn desktop() -> Option<PathBuf> {
         .into_iter()
         .filter_map(std::env::var_os)
         .map(|home| PathBuf::from(home).join("Desktop"))
-        .find(|desk| desk.is_dir())
+        .find(|desk| shoal_os::is_dir(desk))
 }
 
+#[cfg(target_family = "wasm")]
+pub fn settings_folder() -> PathBuf {
+    Path::new(shoal_os::web::fs::KEPT).join("LastOneDry")
+}
+
+#[cfg(not(target_family = "wasm"))]
 pub fn settings_folder() -> PathBuf {
     let per_user = std::env::var_os("APPDATA")
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
@@ -86,7 +92,9 @@ pub fn system_language() -> String {
     if let Some(first) = shoal_app::first_language() {
         return first;
     }
-    #[cfg(not(windows))]
+    #[cfg(target_family = "wasm")]
+    return shoal_app::first_language();
+    #[cfg(not(any(windows, target_family = "wasm")))]
     {
         ["LC_ALL", "LC_MESSAGES", "LANG"]
             .iter()

@@ -80,10 +80,7 @@ impl Picture {
                 Picture::square(SOLE_SIZE, &sole, true)
             }
             _ => {
-                let path = look.texture();
-                let img =
-                    image::open(crate::asset_path(path)).map_err(|e| format!("{path}: {e}"))?;
-                let img = img.into_rgba8();
+                let img = crate::picture_opened(look.texture())?;
                 Picture {
                     size: img.dimensions(),
                     rgba: img.into_raw(),
