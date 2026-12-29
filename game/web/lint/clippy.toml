@@ -1,0 +1,32 @@
+# What std offers and a browser has not: it compiles, and fails as it is played (ADR 0604).
+# Read by `tools/web.py check` alone: natively shoal_os is std's own.
+disallowed-types = [
+    { path = "std::time::Instant", reason = "shoal_os::time" },
+    { path = "std::time::SystemTime", reason = "shoal_os::time" },
+    { path = "std::thread::Builder", reason = "shoal_os::thread" },
+    { path = "std::fs::File", reason = "shoal_os::fs" },
+    { path = "std::fs::OpenOptions", reason = "shoal_os::fs" },
+]
+disallowed-methods = [
+    { path = "std::thread::spawn", reason = "shoal_os::thread" },
+    { path = "std::thread::scope", reason = "shoal_os::thread" },
+    { path = "std::thread::available_parallelism", reason = "shoal_os::thread" },
+    { path = "std::fs::read", reason = "shoal_os::fs" },
+    { path = "std::fs::read_to_string", reason = "shoal_os::fs" },
+    { path = "std::fs::read_dir", reason = "shoal_os::fs" },
+    { path = "std::fs::write", reason = "shoal_os::fs" },
+    { path = "std::fs::rename", reason = "shoal_os::fs" },
+    { path = "std::fs::metadata", reason = "shoal_os::fs" },
+    { path = "std::fs::canonicalize", reason = "shoal_os::fs" },
+    { path = "std::fs::create_dir_all", reason = "shoal_os::fs" },
+    { path = "std::fs::remove_file", reason = "shoal_os::fs" },
+    { path = "std::fs::remove_dir_all", reason = "shoal_os::fs" },
+    { path = "std::path::Path::exists", reason = "shoal_os::exists" },
+    { path = "std::path::Path::is_file", reason = "shoal_os::is_file" },
+    { path = "std::path::Path::is_dir", reason = "shoal_os::is_dir" },
+    { path = "std::sync::mpsc::Receiver::recv_timeout", reason = "shoal_os::received_within" },
+    { path = "std::sync::Condvar::wait_timeout_while", reason = "it asks std for the time" },
+    { path = "std::process::id", reason = "shoal_os::process_id" },
+    { path = "image::open", reason = "read by shoal_os::fs, then image::load_from_memory" },
+    { path = "gltf::import", reason = "read by shoal_os::fs, then gltf::import_slice" },
+]

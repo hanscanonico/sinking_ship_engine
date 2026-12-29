@@ -134,7 +134,7 @@ impl Fonts {
         path: impl AsRef<Path>,
         weight: Option<f32>,
     ) -> Result<FontId, FontError> {
-        let bytes = std::fs::read(path).map_err(FontError::Io)?;
+        let bytes = shoal_os::fs::read(path).map_err(FontError::Io)?;
         if bytes.starts_with(b"version https://git-lfs") {
             return Err(FontError::Invalid(
                 "a Git LFS pointer, not a font: run `git lfs pull`".into(),

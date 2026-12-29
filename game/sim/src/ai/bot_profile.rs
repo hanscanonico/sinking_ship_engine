@@ -386,7 +386,7 @@ impl BotProfile {
     /// `bots/TIER.json` under the Data folder; `None` where there is no such file.
     pub fn for_tier(data_root: &str, tier: &str) -> Result<Option<BotProfile>, DataError> {
         let relative = format!("{}/{tier}.json", Self::DIRECTORY);
-        if !Path::new(data_root).join(&relative).is_file() {
+        if !shoal_os::is_file(Path::new(data_root).join(&relative)) {
             return Ok(None);
         }
 

@@ -1,11 +1,19 @@
 //! A wire between a host and its peers, maybe hostile (Unity's `Transport`, ADR 0118).
 
+mod limits;
+#[cfg(not(target_family = "wasm"))]
 mod web_socket;
+#[cfg(target_family = "wasm")]
+mod web_socket_page;
 
-pub use web_socket::{
-    accept_of, key_of, Limits, WebSocketTransport, WireError, CLOSE_TIMEOUT, DEFAULT_BUFFER_BYTES,
-    DEFAULT_HANDSHAKE_TIMEOUT, DEFAULT_QUEUED_PACKETS, REQUEST_BYTES, SERVER_PEER,
+pub use limits::{
+    Limits, WireError, DEFAULT_BUFFER_BYTES, DEFAULT_HANDSHAKE_TIMEOUT, DEFAULT_QUEUED_PACKETS,
+    SERVER_PEER,
 };
+#[cfg(not(target_family = "wasm"))]
+pub use web_socket::{accept_of, key_of, WebSocketTransport, CLOSE_TIMEOUT, REQUEST_BYTES};
+#[cfg(target_family = "wasm")]
+pub use web_socket_page::WebSocketTransport;
 
 use std::sync::{Arc, Mutex, MutexGuard};
 

@@ -49,6 +49,14 @@ impl BugReport {
         self.open.as_ref().is_some_and(|open| open.shot_due)
     }
 
+    /// On a page, where no frame's pixels can be waited for: its words alone.
+    #[cfg(target_family = "wasm")]
+    pub fn took_none(&mut self) {
+        if let Some(open) = &mut self.open {
+            open.shot_due = false;
+        }
+    }
+
     /// RGBA8, the frame shown as it was opened.
     pub fn took(&mut self, px: Vec<u8>, w: u32, h: u32) {
         let Some(open) = &mut self.open else {
@@ -110,7 +118,7 @@ pub(crate) fn folder_for(reports: &Path, at: shell::replays::Stamp) -> PathBuf {
     );
     let mut folder = reports.join(&name);
     for n in 2..100 {
-        if !folder.exists() {
+        if !shoal_os::exists(&folder) {
             break;
         }
         folder = reports.join(format!("{name}-{n}"));
@@ -130,7 +138,7 @@ pub(crate) fn written(text: &str, context: &str, folder: &Path) -> String {
     } else {
         text.trim_end()
     };
-    let frame = if folder.join(SHOT).exists() {
+    let frame = if shoal_os::exists(folder.join(SHOT)) {
         format!("![The frame as it was seen]({SHOT})\n\n")
     } else {
         "(no frame was kept)\n\n".to_string()
@@ -141,7 +149,7 @@ pub(crate) fn written(text: &str, context: &str, folder: &Path) -> String {
         ("match.replay", "the match up to the report"),
         ("log.txt", "the last lines of the game's log"),
     ] {
-        if folder.join(name).exists() {
+        if shoal_os::exists(folder.join(name)) {
             files.push_str(&format!("- [`{name}`]({name}): {what}\n"));
         }
     }

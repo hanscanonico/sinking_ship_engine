@@ -1,7 +1,7 @@
 //! For work longer than a frame (her meshes, a sinking baked); the pool is for work within one.
 
+use shoal_os::thread;
 use std::sync::{Arc, Condvar, Mutex};
-use std::thread;
 
 enum State<T> {
     Running,

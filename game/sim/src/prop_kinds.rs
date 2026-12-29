@@ -58,10 +58,10 @@ impl PropKinds {
 /// Sorted as C#'s `StringComparer.Ordinal`; none where there is no such folder.
 pub fn json_names(directory: &Path) -> Vec<String> {
     let mut found = Vec::new();
-    if let Ok(entries) = std::fs::read_dir(directory) {
+    if let Ok(entries) = shoal_os::fs::read_dir(directory) {
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.is_file() && path.extension().is_some_and(|ending| ending == "json") {
+            if shoal_os::is_file(&path) && path.extension().is_some_and(|ending| ending == "json") {
                 if let Some(stem) = path.file_stem() {
                     found.push(stem.to_string_lossy().into_owned());
                 }

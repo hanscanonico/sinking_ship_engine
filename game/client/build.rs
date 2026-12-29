@@ -1,5 +1,7 @@
 //! The build's commit, for the menu's corner, the logs and the crash reports (ADR 0058).
 
+#![allow(clippy::disallowed_methods, reason = "it runs on the desktop")]
+
 use std::process::Command;
 
 fn git(args: &[&str]) -> Option<String> {

@@ -25,7 +25,7 @@ pub fn sinking_beside_until(config: &MatchConfig, width: usize, stop: &AtomicBoo
         return true;
     };
     let _host = HOST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    std::thread::scope(|scope| {
+    shoal_os::thread::scope(|scope| {
         let (ended, back) = mpsc::channel::<(usize, Bake)>();
         let mut running: Vec<(usize, Arc<AtomicBool>)> = Vec::new();
         let mut keys = 0;
@@ -39,7 +39,7 @@ pub fn sinking_beside_until(config: &MatchConfig, width: usize, stop: &AtomicBoo
                 keys += 1;
                 let wanted = Arc::new(AtomicBool::new(true));
                 let (still, ended) = (Arc::clone(&wanted), ended.clone());
-                let spawned = std::thread::Builder::new()
+                let spawned = shoal_os::thread::Builder::new()
                     .name("her sinking".into())
                     .spawn_scoped(scope, move || {
                         while still.load(Ordering::Acquire) {
@@ -58,7 +58,7 @@ pub fn sinking_beside_until(config: &MatchConfig, width: usize, stop: &AtomicBoo
             if running.is_empty() {
                 break;
             }
-            let first = match back.recv_timeout(LOOK) {
+            let first = match shoal_os::received_within(&back, LOOK) {
                 Ok(first) => Some(first),
                 Err(mpsc::RecvTimeoutError::Timeout) => None,
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,

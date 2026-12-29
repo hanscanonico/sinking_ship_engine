@@ -18,6 +18,8 @@ code, data, ADRs and commits in them, and add a word there when a change settles
 
 - `game/sim` is engine-free and deterministic: no floats from hashing order, no wall clock, no thread-count-dependent results.
 - Engine crates (`shoal/*`) never depend on `game/*`.
+- What a match runs asks `shoal_os` for threads, files and the time, never std: a browser has none
+  of std's (ADR 0604).
 - The GPU is shared by one game played by hand and up to three scripted runs (playtests, shots,
   films; ADR 0290), and a `--replay` takes no place (ADR 0244): a run that finds the owner
   playing, or another run on, goes unseen (no window shown, no sound, no pad or cursor taken,
@@ -70,6 +72,7 @@ cargo clippy -p last_one_dry --no-default-features --all-targets -- -D warnings 
 cargo run -p last_one_dry         # the game (add `--frames N` to quit after N frames)
 python tools/lint.py [NAME...]    # what is not Rust, linted (below); a linter not installed is skipped (CI: --strict)
 ./play [now|bot|test NAME]        # build profile `play` (release without LTO, incremental: ADR 0114) and play; target/play
+./play web                        # the game in a browser, at localhost:8390 (ADR 0604)
 ./play check [--all]              # what CI runs, in its order (below): a line a step, a failed one's errors, logs in check-out/
 ```
 
@@ -118,6 +121,8 @@ in a change of its own that CI has passed.
   inside: `docs/tools/her-checks.md` (contacts, rooms, wares, bursts, flood_map).
 - A change to her sound or the score: `docs/tools/sound.md` (`listen`, `tools/make_score.py`,
   `tools/make_foley.py`).
+- The game in a browser, or a change to `shoal_os`, a thread, a file read, the window, the sound
+  card or a shader's syntax: `docs/tools/web.md` (`python tools/web.py`, its `check` as CI runs it).
 - A change to the intro film (a shot, its people, light, water or sound): `docs/tools/film.md`.
 
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.

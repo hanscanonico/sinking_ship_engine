@@ -119,7 +119,7 @@ pub fn encode(format: TexFormat, level: &Image, quality: Quality, threads: usize
     if strips <= 1 {
         encode_strip(&mut out, &src);
     } else {
-        std::thread::scope(|s| {
+        shoal_os::thread::scope(|s| {
             for (dst, src) in out.chunks_mut(per * row_bytes).zip(src.chunks(src_strip)) {
                 s.spawn(move || encode_strip(dst, src));
             }

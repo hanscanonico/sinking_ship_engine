@@ -13,6 +13,7 @@ use crate::shared_transport::SharedTransport;
 use crate::wire_codec::WireCodec;
 use indexmap::IndexMap;
 use shoal_net::Transport;
+use shoal_os::thread::JoinHandle;
 use sim::ai::bot_profile::BotProfile;
 use sim::match_config::MatchConfig;
 use sim::match_setup::{MatchSetup, Warm};
@@ -23,7 +24,6 @@ use sim::spread::{InOrder, SeatSlot, Spread};
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::thread::JoinHandle;
 
 /// The server's injected clock (C#'s `Func<long>`; Godot's Time.get_ticks_usec): never the sim's.
 pub type Microseconds = Arc<dyn Fn() -> i64 + Send + Sync>;
@@ -91,7 +91,7 @@ impl Baking {
         warmed: bool,
     ) -> std::io::Result<Baking> {
         let (baked, bake) = (Arc::clone(config), Arc::clone(bake));
-        let thread = std::thread::Builder::new()
+        let thread = shoal_os::thread::Builder::new()
             .name(format!("bake {code}"))
             .spawn(move || {
                 bake(&baked);
@@ -143,11 +143,11 @@ impl Spread for SideBySide {
             }
             work(at);
         };
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(count));
-        std::thread::scope(|scope| {
+        let threads = shoal_os::thread::available_parallelism().map_or(1, |n| n.get().min(count));
+        shoal_os::thread::scope(|scope| {
             for _ in 1..threads {
                 // A thread not had leaves its share to the others.
-                let _ = std::thread::Builder::new()
+                let _ = shoal_os::thread::Builder::new()
                     .name("bots' floors".into())
                     .spawn_scoped(scope, take);
             }

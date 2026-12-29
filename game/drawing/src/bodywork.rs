@@ -21,7 +21,7 @@ pub fn half_threads(count: usize, work: &(dyn Fn(usize) + Sync)) {
 }
 
 fn cores() -> usize {
-    std::thread::available_parallelism().map_or(1, |n| n.get())
+    shoal_os::thread::available_parallelism().map_or(1, |n| n.get())
 }
 
 fn spread_over(width: usize, count: usize, work: &(dyn Fn(usize) + Sync)) {
@@ -33,7 +33,7 @@ fn spread_over(width: usize, count: usize, work: &(dyn Fn(usize) + Sync)) {
         }
         work(at);
     };
-    std::thread::scope(|scope| {
+    shoal_os::thread::scope(|scope| {
         for _ in 1..width.min(count) {
             scope.spawn(take);
         }

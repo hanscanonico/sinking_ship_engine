@@ -14,6 +14,8 @@ autotests = false
 ignored = ["hashbrown"]
 
 [dependencies]
+# Her data's files alone: std's, and in a browser those it fetches (ADR 0604).
+shoal_os = { path = "../../shoal/shoal_os" }
 indexmap.workspace = true
 # Not used here: indexmap's own, with the features the game has it with, so the sim is built once (ADR 0380).
 hashbrown = { version = "0.17", default-features = false, features = ["default-hasher", "inline-more"] }

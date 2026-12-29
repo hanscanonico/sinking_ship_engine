@@ -10,6 +10,8 @@ description = "Her meshes, plans and poses made from the sim's data: the Unity v
 autotests = false
 
 [dependencies]
+# Threads, the clock and files, in a browser too (ADR 0604).
+shoal_os = { path = "../../shoal/shoal_os" }
 bytemuck.workspace = true
 glam.workspace = true
 sim = { path = "../sim" }

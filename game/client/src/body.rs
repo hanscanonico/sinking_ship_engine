@@ -136,7 +136,7 @@ impl Drop for Uploading {
     fn drop(&mut self) {
         let chunked = std::mem::take(&mut self.chunked);
         // Where no thread is to be had, the closure is dropped here, and they with it.
-        let _ = std::thread::Builder::new()
+        let _ = shoal_os::thread::Builder::new()
             .name("freeing a body".into())
             .spawn(move || drop(chunked));
     }

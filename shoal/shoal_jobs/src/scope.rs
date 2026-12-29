@@ -1,13 +1,13 @@
 //! Scoped fork-join: jobs that may borrow from the caller's stack.
 
+use shoal_os::thread::{self, Thread};
+use shoal_os::time::{Duration, Instant};
 use std::any::Any;
 use std::hint;
 use std::marker::PhantomData;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::thread::{self, Thread};
-use std::time::{Duration, Instant};
 
 use crate::pool::{Job, JobPool, Shared};
 

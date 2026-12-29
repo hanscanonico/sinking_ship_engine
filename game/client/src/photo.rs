@@ -23,7 +23,7 @@ pub struct Photo {
 }
 
 fn save(path: &Path, px: &[u8], w: u32, h: u32) -> Result<(), String> {
-    let folder = path.parent().map_or(Ok(()), std::fs::create_dir_all);
+    let folder = path.parent().map_or(Ok(()), shoal_os::fs::create_dir_all);
     folder.map_err(|why| why.to_string())?;
     image::save_buffer(path, px, w, h, image::ExtendedColorType::Rgba8)
         .map_err(|why| why.to_string())

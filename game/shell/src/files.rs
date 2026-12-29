@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 fn temp_beside(path: &Path) -> PathBuf {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(format!(".{}.tmp", std::process::id()));
+    name.push(format!(".{}.tmp", shoal_os::process_id()));
     path.with_file_name(name)
 }
 
@@ -19,7 +19,7 @@ pub fn aside(path: &Path) -> PathBuf {
 
 /// None where there is no file, or one that does not read: put aside, or the next save is over it.
 pub fn read_saved(path: &Path) -> Option<Map<String, Value>> {
-    let why = match std::fs::read(path) {
+    let why = match shoal_os::fs::read(path) {
         Ok(bytes) => match serde_json::from_slice(&bytes) {
             Ok(Value::Object(saved)) => return Some(saved),
             Ok(_) => "no JSON object".to_string(),
@@ -29,7 +29,7 @@ pub fn read_saved(path: &Path) -> Option<Map<String, Value>> {
         Err(why) => why.to_string(),
     };
     let aside = aside(path);
-    match std::fs::rename(path, &aside) {
+    match shoal_os::fs::rename(path, &aside) {
         Ok(()) => log::warn!(
             "{}: {why}; put aside as {}",
             path.display(),
@@ -43,18 +43,18 @@ pub fn read_saved(path: &Path) -> Option<Map<String, Value>> {
 /// Written to a file beside it, flushed to the disk, then renamed over it.
 pub fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(folder) = path.parent().filter(|f| !f.as_os_str().is_empty()) {
-        std::fs::create_dir_all(folder)?;
+        shoal_os::fs::create_dir_all(folder)?;
     }
     let temp = temp_beside(path);
     let written = (|| {
-        let mut file = std::fs::File::create(&temp)?;
+        let mut file = shoal_os::fs::File::create(&temp)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         drop(file);
-        std::fs::rename(&temp, path)
+        shoal_os::fs::rename(&temp, path)
     })();
     if written.is_err() {
-        let _ = std::fs::remove_file(&temp);
+        let _ = shoal_os::fs::remove_file(&temp);
     }
     written
 }

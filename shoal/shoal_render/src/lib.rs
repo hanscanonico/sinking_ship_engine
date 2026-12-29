@@ -112,6 +112,8 @@ pub use shoal_jobs::JobPool;
 pub use shoal_mesh::{linear_to_srgb, srgb_curve, srgb_to_linear};
 pub use skinned::{SkinnedItem, SkinnedMeshHandle};
 pub use speed::pass_ms;
+#[cfg(target_family = "wasm")]
+pub use speed::time_passes;
 pub use splash::{sweep_phase, Showing, Splash, SplashBar, SplashDraw, SplashPicture};
 pub use sprites::{Sprite, SpriteShape};
 pub use taa::PostFx;
@@ -123,7 +125,7 @@ pub use wakes::{SeaStir, MAX_STIRS};
 pub use wet_map::{WaterRing, WetLayer, WetMap, WATER_RINGS, WET_HIGH, WET_LAYERS, WET_WIDE};
 pub use wgsl::broken_shaders;
 
-use std::time::Duration;
+use shoal_os::time::Duration;
 
 use glam::{Mat4, Vec4};
 
@@ -482,7 +484,7 @@ pub struct Renderer {
     probe_gpu: probe::ProbeGpu,
     mirror_gpu: mirror::MirrorGpu,
     rooms_gpu: rooms::RoomsGpu,
-    last_frame: Option<std::time::Instant>,
+    last_frame: Option<shoal_os::time::Instant>,
     bench_target: Option<(u32, u32, wgpu::TextureView)>,
 
     tables: SceneTables,
@@ -1220,12 +1222,16 @@ impl Renderer {
 
 /// For a caller with no pool of its own to share (tools, examples).
 pub fn pool_per_core() -> std::sync::Arc<JobPool> {
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let threads = shoal_os::thread::available_parallelism().map_or(4, |n| n.get());
     std::sync::Arc::new(JobPool::new(threads))
 }
 
 /// On D3D12 the first instance reaches the shader only through `VALIDATION_INDIRECT_CALL`.
 fn multi_draw_supported(ctx: &GpuContext) -> bool {
+    if cfg!(target_family = "wasm") {
+        // A browser makes one indirect draw of each, and an Intel chip hung on them (ADR 0604).
+        return false;
+    }
     let first_instance = ctx
         .device
         .features()
@@ -1254,10 +1260,17 @@ fn configure_surface(
                 .get_default_config(&ctx.adapter, width, height)
                 .expect("surface config");
             config.format = format;
+            // A canvas has no sRGB format of its own: it is drawn through one's view.
+            let drawn = if cfg!(target_family = "wasm") {
+                config.view_formats = vec![format.add_srgb_suffix()];
+                format.add_srgb_suffix()
+            } else {
+                format
+            };
             config.present_mode = present_mode(true);
             config.desired_maximum_frame_latency = 2;
             surface.configure(&ctx.device, &config);
-            (Some(config), format)
+            (Some(config), drawn)
         }
         None => (None, wgpu::TextureFormat::Rgba8UnormSrgb),
     }

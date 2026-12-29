@@ -34,24 +34,24 @@ fn report_name(at: shell::replays::Stamp) -> String {
 }
 
 fn write_report(folder: &Path, report: &str) -> Option<PathBuf> {
-    std::fs::create_dir_all(folder).ok()?;
+    shoal_os::fs::create_dir_all(folder).ok()?;
     let at = crate::local_time::stamp_now();
     let mut path = folder.join(report_name(at));
     // Two panics in one second (a thread's, then the window's): the second beside the first.
     for n in 2..100 {
-        if !path.exists() {
+        if !shoal_os::exists(&path) {
             break;
         }
         path = folder.join(report_name(at).replace(".txt", &format!("-{n}.txt")));
     }
-    std::fs::write(&path, report).ok()?;
+    shoal_os::fs::write(&path, report).ok()?;
     Some(path)
 }
 
 /// `folder`: the settings folder.
 pub fn install(folder: PathBuf) {
     std::panic::set_hook(Box::new(move |info| {
-        let thread = std::thread::current();
+        let thread = shoal_os::thread::current();
         let thread = thread.name().unwrap_or("unnamed").to_string();
         let text = panic_text(info.payload());
         let place = info
@@ -70,7 +70,9 @@ pub fn install(folder: PathBuf) {
             .map_or_else(|| "none written".into(), |p| p.display().to_string());
         log::error!("thread '{thread}' panicked at {place}: {text} (report: {named})");
         WRITTEN.with(|w| *w.borrow_mut() = written.clone());
-        if thread == "main" && !CATCHING.with(Cell::get) {
+        // In a browser no panic is caught, and none of its threads has a name.
+        let ends = cfg!(target_family = "wasm") || thread == "main";
+        if ends && !CATCHING.with(Cell::get) {
             tell(
                 &format!(
                     "Last One Dry has crashed: {text}\n\nA report was written to\n{named}\n\
@@ -100,10 +102,14 @@ pub fn catching<T>(f: impl FnOnce() -> T) -> Result<T, Caught> {
     })
 }
 
-/// A message box where there is no console (Windows, no `dev`); else the log said it.
+/// A message box where there is no console (Windows, no `dev`), the page; else the log said it.
 pub fn tell(text: &str, error: bool) {
     #[cfg(all(windows, not(feature = "dev")))]
     message_box(text, error);
+    #[cfg(target_family = "wasm")]
+    if error {
+        shoal_app::web::over(text);
+    }
     #[cfg(not(all(windows, not(feature = "dev"))))]
     let _ = (text, error);
 }

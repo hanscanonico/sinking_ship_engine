@@ -244,7 +244,7 @@ impl ModelKit {
     #[cfg(test)]
     pub fn read(dir: &Path) -> Result<ModelKit, AssetError> {
         let glbs = bake::find_models(dir);
-        let models = std::thread::scope(|s| {
+        let models = shoal_os::thread::scope(|s| {
             let jobs: Vec<_> = glbs
                 .iter()
                 .map(|g| s.spawn(move || shoal_asset::load_gltf_meshes(g)))
@@ -641,7 +641,7 @@ fn baked_wear(
     cache: &Path,
     options: BakeOptions,
 ) -> Result<Option<BakedTexture>, AssetError> {
-    if !picture.is_file() {
+    if !shoal_os::is_file(picture) {
         return Ok(None);
     }
     let source = ImageSource::new(picture, TexRole::Orm);
@@ -772,7 +772,7 @@ pub fn model_kit() -> Result<Arc<ModelKit>, String> {
     if let Some(kit) = &*held {
         return Ok(Arc::clone(kit));
     }
-    let t = std::time::Instant::now();
+    let t = shoal_os::time::Instant::now();
     let kit = ModelKit::load(&models_dir()).map_err(|e| format!("her fittings' models: {e:?}"))?;
     let wear = if kit.has_wear() { "with" } else { "without" };
     log::info!(

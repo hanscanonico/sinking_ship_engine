@@ -143,7 +143,7 @@ impl Flow {
 
     /// No file written for the game's own keys where there was none.
     fn save_bindings(&self) {
-        if self.bindings.is_default() && !self.bindings_path.exists() {
+        if self.bindings.is_default() && !shoal_os::exists(&self.bindings_path) {
             return;
         }
         if let Err(why) = self.bindings.save(&self.bindings_path) {

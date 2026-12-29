@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "shoal/shoal_os",
     "shoal/shoal_jobs",
     "shoal/shoal_mesh",
     "shoal/shoal_asset",
@@ -18,6 +19,7 @@ members = [
     "game/shell",
     "game/net",
     "game/server",
+    "game/web",
 ]
 
 [workspace.package]
@@ -122,6 +124,12 @@ inherits = "release"
 lto = false
 codegen-units = 16
 incremental = true
+
+# What tools/web.py ships to a browser (ADR 0604); a panic there ends the game, whatever thread's.
+[profile.web]
+inherits = "release"
+debug = false
+panic = "abort"
 
 # What scripts/package.ps1 ships: the release build without its line tables (127 MiB of them).
 [profile.dist]

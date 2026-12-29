@@ -3,7 +3,7 @@
 use crate::bind;
 use crate::raster;
 use crate::texture::{self, flat, DRAWN_AND_READ};
-use std::time::{Duration, Instant};
+use shoal_os::time::{Duration, Instant};
 
 use crate::{fullscreen_pipeline, shader, GpuContext, HDR_FORMAT as FORMAT};
 
@@ -24,8 +24,12 @@ pub fn pass_ms(ctx: &GpuContext) -> Option<f32> {
     if ctx.adapter.get_info().device_type == wgpu::DeviceType::Cpu {
         return None;
     }
+    #[cfg(target_family = "wasm")]
+    if let Some(timed) = TIMED.get() {
+        return Some(*timed);
+    }
     let work = Work::new(&ctx.device);
-    work.fill(ctx)?;
+    finished(ctx, work.filled(ctx))?;
     let start = Instant::now();
     let mut passes = 1;
     let mut best = f32::INFINITY;
@@ -37,6 +41,56 @@ pub fn pass_ms(ctx: &GpuContext) -> Option<f32> {
         }
         passes = passes_for(each);
     }
+}
+
+#[cfg(target_family = "wasm")]
+static TIMED: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+
+/// For [`pass_ms`] in a browser, which answers only a worker that is let go: once, at the start.
+#[cfg(target_family = "wasm")]
+pub async fn time_passes(ctx: &GpuContext) {
+    let work = Work::new(&ctx.device);
+    through(ctx, work.filled(ctx)).await;
+    let start = Instant::now();
+    let (mut passes, mut best) = (1, f32::MAX);
+    while start.elapsed() < WARM {
+        let round = Instant::now();
+        through(ctx, work.passed(ctx, passes)).await;
+        let each = round.elapsed().as_secs_f32() * 1000.0 / passes as f32;
+        best = best.min(each);
+        passes = passes_for(each);
+    }
+    let _ = TIMED.set(best);
+}
+
+/// Submitted, and awaited until the GPU is through it.
+#[cfg(target_family = "wasm")]
+async fn through(ctx: &GpuContext, enc: wgpu::CommandEncoder) {
+    use std::sync::{Arc, Mutex, PoisonError};
+    use std::task::{Poll, Waker};
+
+    #[derive(Default)]
+    struct Done(bool, Option<Waker>);
+
+    ctx.queue.submit([enc.finish()]);
+    let done = Arc::new(Mutex::new(Done::default()));
+    let tell = Arc::clone(&done);
+    ctx.queue.on_submitted_work_done(move || {
+        let mut done = tell.lock().unwrap_or_else(PoisonError::into_inner);
+        let waiting = std::mem::replace(&mut *done, Done(true, None)).1;
+        drop(done);
+        waiting.into_iter().for_each(Waker::wake);
+    });
+    std::future::poll_fn(|cx| {
+        let mut done = done.lock().unwrap_or_else(PoisonError::into_inner);
+        done.1 = Some(cx.waker().clone());
+        if done.0 {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
+    })
+    .await;
 }
 
 fn passes_for(each_ms: f32) -> u32 {
@@ -91,22 +145,27 @@ impl Work {
         }
     }
 
-    fn fill(&self, ctx: &GpuContext) -> Option<()> {
+    fn filled(&self, ctx: &GpuContext) -> wgpu::CommandEncoder {
         let mut enc = ctx.device.create_command_encoder(&Default::default());
         let mut pass = begin(&mut enc, &self.noise);
         pass.set_pipeline(&self.filling);
         pass.draw(0..3, 0..1);
         drop(pass);
-        finished(ctx, enc)
+        enc
     }
 
-    /// Milliseconds from its submission until the GPU is through it.
-    fn round(&self, ctx: &GpuContext, passes: u32) -> Option<f32> {
+    fn passed(&self, ctx: &GpuContext, passes: u32) -> wgpu::CommandEncoder {
         let mut enc = ctx.device.create_command_encoder(&Default::default());
         for _ in 0..passes {
             let mut pass = begin(&mut enc, &self.target);
             raster::cover(&mut pass, &self.timed, &self.group);
         }
+        enc
+    }
+
+    /// Milliseconds from its submission until the GPU is through it.
+    fn round(&self, ctx: &GpuContext, passes: u32) -> Option<f32> {
+        let enc = self.passed(ctx, passes);
         let start = Instant::now();
         finished(ctx, enc)?;
         Some(start.elapsed().as_secs_f32() * 1000.0)

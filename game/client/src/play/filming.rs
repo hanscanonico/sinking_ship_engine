@@ -86,7 +86,7 @@ impl Play {
         match intro.step(dt, dressed, held) {
             Turn::Rolls if self.start.clock.framed() && intro.loads() => {
                 // A film's frames outrun what is loaded: its card is held in real time.
-                std::thread::sleep(std::time::Duration::from_millis(80));
+                shoal_os::thread::sleep(std::time::Duration::from_millis(80));
             }
             Turn::Rolls => {}
             Turn::Cut(take) => self.cut_to(ctx, take),

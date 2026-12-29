@@ -33,7 +33,11 @@ impl Renderer {
         items: &[DrawItem],
         cam: &Camera,
         light: &Lighting,
-    ) -> (FrameStats, std::time::Duration, std::time::Duration) {
+    ) -> (
+        FrameStats,
+        shoal_os::time::Duration,
+        shoal_os::time::Duration,
+    ) {
         if self.bench_target.as_ref().map(|(w, h, _)| (*w, *h)) != Some((self.width, self.height)) {
             let tex = texture::made(
                 &self.ctx.device,
@@ -50,7 +54,7 @@ impl Renderer {
             ));
         }
         let view = self.bench_target.as_ref().expect("bench target").2.clone();
-        let t0 = std::time::Instant::now();
+        let t0 = shoal_os::time::Instant::now();
         self.timer.open(&self.ctx.device);
         let (mut cmds, stats) = self.encode(items, cam, light, &view);
         let cpu = t0.elapsed();

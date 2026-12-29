@@ -262,7 +262,7 @@ impl Dressing {
 
     /// Her paints' materials over `uploaded`.
     fn sewn(r: &mut Renderer, prepared: Prepared, uploaded: &paints::Uploaded) -> Dressing {
-        let t = std::time::Instant::now();
+        let t = shoal_os::time::Instant::now();
         let Prepared {
             config,
             body,
@@ -350,7 +350,7 @@ pub(crate) struct Prepared {
     dry: dry::DryHull,
     afloat: afloat::HullPlan,
     walls: Vec<drawing::burst_skin::Skin>,
-    took: std::time::Duration,
+    took: shoal_os::time::Duration,
 }
 
 impl Prepared {
@@ -360,9 +360,9 @@ impl Prepared {
         pool: &JobPool,
         making: Option<shoal_render::LodMaking>,
     ) -> Result<Prepared, String> {
-        let t = std::time::Instant::now();
+        let t = shoal_os::time::Instant::now();
         let layout = &config.ship;
-        std::thread::scope(|beside| {
+        shoal_os::thread::scope(|beside| {
             let body = beside.spawn(|| Body::of(layout, making));
             // Read for `SinkingView::new`, on the window's thread.
             beside.spawn(sinking::plan::bergs);
@@ -375,7 +375,7 @@ impl Prepared {
             let height = config.rules.railing_height;
             let lights = beside.spawn(move || her_lights::Planned::of(layout, height, panes));
             let levels = making.map_or_else(kit::Levels::default, |making| {
-                let t = std::time::Instant::now();
+                let t = shoal_os::time::Instant::now();
                 let levels = fitted::levels(&gathered, &kit, making, pool);
                 log::info!(
                     "fittings: {} meshes' levels made in {:?}",
@@ -410,7 +410,7 @@ fn parts_apart(config: &MatchConfig) -> Vec<String> {
 }
 
 /// A panic there is this thread's own.
-fn joined<T>(work: std::thread::ScopedJoinHandle<T>) -> T {
+fn joined<T>(work: shoal_os::thread::ScopedJoinHandle<T>) -> T {
     work.join()
         .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
@@ -422,7 +422,7 @@ struct Body {
 
 impl Body {
     fn of(layout: &Arc<ShipLayout>, making: Option<shoal_render::LodMaking>) -> Body {
-        let t = std::time::Instant::now();
+        let t = shoal_os::time::Instant::now();
         let built = crate::body::build(layout);
         let (corners, triangles) = built.counts();
         let (inner_corners, inner_triangles) = built.indoor.as_ref().map_or((0, 0), |b| b.counts());
@@ -602,7 +602,7 @@ impl Her {
 
     /// Her sinking drawn anew from its own seed and schedule, never the last config's.
     fn wear(&mut self, r: &mut Renderer, config: &Arc<MatchConfig>, how: &str) {
-        let made = std::time::Instant::now();
+        let made = shoal_os::time::Instant::now();
         let ship = &config.ship.resource_name;
         self.dressed = Some(ship.clone());
         self.fresh_sinking(r, config);
@@ -647,7 +647,7 @@ pub(crate) fn ship_items(
     layout: &Arc<ShipLayout>,
     paints: &[MaterialHandle],
 ) -> Vec<DrawItem> {
-    let t = std::time::Instant::now();
+    let t = shoal_os::time::Instant::now();
     let built = crate::body::build(layout);
     let items = crate::body::upload_painted(r, &built, Mat4::IDENTITY, paints);
     let (corners, triangles) = built.counts();
@@ -676,7 +676,7 @@ pub(crate) struct Fittings {
 }
 
 fn gather(config: &MatchConfig, kit: &kit::ModelKit, pool: &JobPool) -> fitted::Gathered {
-    let t = std::time::Instant::now();
+    let t = shoal_os::time::Instant::now();
     let gathered = fitted::gather_ship(
         &config.ship,
         kit,
@@ -711,7 +711,7 @@ fn sew_fittings(
     levels: kit::Levels,
     lights: &her_lights::Planned,
 ) -> Fittings {
-    let t = std::time::Instant::now();
+    let t = shoal_os::time::Instant::now();
     let mut gpu = kit::KitGpu::new(r, kit);
     gpu.made = levels;
     let mut fitted = fitted::upload(r, &mut gpu, kit, gathered);
@@ -805,7 +805,7 @@ mod tests {
     #[ignore = "times what the film's card waits for, optimised, on a quiet machine: --ignored --nocapture"]
     fn her_drawing_is_timed() {
         let config = bots::config("titanic", 1912, 8);
-        let half = std::thread::available_parallelism().map_or(4, |n| n.get()) / 2;
+        let half = shoal_os::thread::available_parallelism().map_or(4, |n| n.get()) / 2;
         let pool = JobPool::new(half.max(1));
         let making = crate::dev::renderer_config().lod_making();
         kit::model_kit().expect("the kit");

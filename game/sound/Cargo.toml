@@ -8,6 +8,8 @@ rust-version.workspace = true
 description = "Last One Dry as heard: the Unity game's MatchAudio, SoundBank, AmbienceMix, MusicPlayer and UiSounds on shoal_audio."
 
 [dependencies]
+# Threads, the clock and files, in a browser too (ADR 0604).
+shoal_os = { path = "../../shoal/shoal_os" }
 shoal_audio = { path = "../../shoal/shoal_audio" }
 glam.workspace = true
 serde.workspace = true

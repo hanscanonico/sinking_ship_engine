@@ -19,7 +19,7 @@ pub const POINTS_FILE: &str = "match/session_points.json";
 impl SessionPoints {
     /// None where the file is missing or unreadable.
     pub fn load(data_root: &Path) -> SessionPoints {
-        let by_place = std::fs::read_to_string(data_root.join(POINTS_FILE))
+        let by_place = shoal_os::fs::read_to_string(data_root.join(POINTS_FILE))
             .ok()
             .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
             .and_then(|read| {

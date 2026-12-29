@@ -19,8 +19,8 @@ pub const EXTENSION: &str = ".replay";
 
 /// Unix seconds by the wall clock: the shell's, never the sim's.
 pub fn unix_now() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    shoal_os::time::SystemTime::now()
+        .duration_since(shoal_os::time::UNIX_EPOCH)
         .map(|since| since.as_secs() as i64)
         .unwrap_or(0)
 }
@@ -71,13 +71,13 @@ impl ReplayStore {
     }
 
     pub fn load(&self, path: &Path) -> Option<ReplayFile> {
-        let bytes = std::fs::read(path).ok()?;
+        let bytes = shoal_os::fs::read(path).ok()?;
         ReplayFile::from_bytes(&bytes, "")
     }
 
     /// Newest first, by name, which starts with the date.
     pub fn list(&self) -> Vec<PathBuf> {
-        let Ok(entries) = std::fs::read_dir(&self.folder) else {
+        let Ok(entries) = shoal_os::fs::read_dir(&self.folder) else {
             return Vec::new();
         };
         let mut found: Vec<PathBuf> = entries
@@ -94,7 +94,7 @@ impl ReplayStore {
     }
 
     pub fn delete(&self, path: &Path) -> bool {
-        std::fs::remove_file(path).is_ok()
+        shoal_os::fs::remove_file(path).is_ok()
     }
 }
 

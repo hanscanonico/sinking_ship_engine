@@ -213,7 +213,9 @@ impl Figure {
 
 /// Its first skin only, and the meshes bound to it.
 pub fn load_figure(path: impl AsRef<Path>) -> Result<Figure, AssetError> {
-    let (doc, buffers, images) = gltf::import(path.as_ref())?;
+    let path = path.as_ref();
+    let (doc, buffers) = crate::opened(path)?;
+    let images = gltf::import_images(&doc, path.parent(), &buffers)?;
     let (materials, images) = crate::materials_and_images(&doc, &images)?;
     let (skeleton, clips, parts) = read_figure(&doc, &buffers)?;
     Ok(Figure {

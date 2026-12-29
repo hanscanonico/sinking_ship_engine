@@ -141,7 +141,11 @@ impl Default for GameSettings {
             fov_deg: 100.0,
             view_kick: 1.0,
             vibration: 1.0,
-            window: Window::Borderless,
+            // A page takes the whole screen only at a click: the setting's own.
+            window: match cfg!(target_family = "wasm") {
+                true => Window::Windowed,
+                false => Window::Borderless,
+            },
             vsync: true,
             max_fps: 0,
             show_fps: false,

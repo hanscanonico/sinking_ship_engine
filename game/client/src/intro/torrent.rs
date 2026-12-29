@@ -8,6 +8,7 @@ use flate2::read::ZlibDecoder;
 use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
 use serde::Deserialize;
 use shoal_jobs::{JobPool, Task};
+use shoal_os::time::SystemTime;
 use shoal_render::{
     DrawItem, Flow, MaterialDesc, MaterialHandle, MeshData, MeshHandle, Renderer, Surface, Vertex,
     Water,
@@ -17,7 +18,6 @@ use std::io::Read;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::SystemTime;
 
 const MAGIC: &[u8; 4] = b"POUR";
 /// Metres a step of a drop's size is (tools/film_water/pack.py's own).
@@ -321,7 +321,7 @@ impl Head {
 
 impl Pour {
     fn load(name: &str) -> Result<Pour, String> {
-        let raw = std::fs::read(path(name)).map_err(|e| e.to_string())?;
+        let raw = shoal_os::fs::read(path(name)).map_err(|e| e.to_string())?;
         let mut left = Bytes(&raw);
         if left.take(4)? != MAGIC {
             return Err("not a pour".into());
@@ -542,7 +542,7 @@ impl Torrents {
     pub fn read<'a>(&mut self, named: impl Iterator<Item = &'a Torrent>) {
         for torrent in named {
             let name = &torrent.water;
-            let written = std::fs::metadata(path(name)).and_then(|file| file.modified());
+            let written = shoal_os::fs::metadata(path(name)).and_then(|file| file.modified());
             let written = written.ok();
             let kept = self.kept.get(name);
             if kept.is_none_or(|kept| kept.written != written) {

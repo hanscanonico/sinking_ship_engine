@@ -8,6 +8,8 @@ rust-version.workspace = true
 description = "Work-stealing job system: fork-join over all cores with deterministic result ordering."
 
 [dependencies]
+# Threads, the clock and files, in a browser too (ADR 0604).
+shoal_os = { path = "../shoal_os" }
 
 [lints]
 workspace = true

@@ -476,7 +476,13 @@ impl Renderer {
         let shape = targets.shape(prep, false);
         let same = |a, b| self.same_buffers(a, b);
         let plan = Plan::new(prep, &shape, 0, same, self.multi_draw);
-        let runs = plan.runs(self.record_jobs, self.jobs.threads());
+        // A browser's GPU is one worker's: one run, in turn.
+        let jobs = if cfg!(target_family = "wasm") {
+            1
+        } else {
+            self.record_jobs
+        };
+        let runs = plan.runs(jobs, self.jobs.threads());
         self.record_runs(&plan, &runs, prep, targets, stats, true).0
     }
 
@@ -491,7 +497,7 @@ impl Renderer {
         parallel: bool,
     ) -> (Vec<wgpu::CommandBuffer>, u32, Vec<f64>) {
         let record = |run: &Range<usize>| {
-            let clock = std::time::Instant::now();
+            let clock = shoal_os::time::Instant::now();
             let mut enc = self
                 .ctx
                 .device
@@ -504,10 +510,17 @@ impl Renderer {
             let cmd = enc.finish();
             (cmd, drawn, commands, clock.elapsed().as_secs_f64() * 1e3)
         };
-        let recorded = if parallel {
+        let in_turn = || runs.iter().map(&record).collect();
+        #[cfg(target_family = "wasm")]
+        let recorded: Vec<_> = {
+            let _ = parallel;
+            in_turn()
+        };
+        #[cfg(not(target_family = "wasm"))]
+        let recorded: Vec<_> = if parallel {
             self.jobs.par_map(runs, 1, record)
         } else {
-            runs.iter().map(record).collect()
+            in_turn()
         };
         let mut cmds = Vec::with_capacity(recorded.len());
         let mut times = Vec::with_capacity(recorded.len());

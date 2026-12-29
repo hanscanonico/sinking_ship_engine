@@ -306,8 +306,8 @@ impl Reel {
     }
 
     pub fn read(path: &Path) -> Result<Reel, String> {
-        let text =
-            std::fs::read_to_string(path).map_err(|why| format!("{}: {why}", path.display()))?;
+        let text = shoal_os::fs::read_to_string(path)
+            .map_err(|why| format!("{}: {why}", path.display()))?;
         let reel: Reel =
             serde_json::from_str(&text).map_err(|why| format!("{}: {why}", path.display()))?;
         let problems = reel.problems();

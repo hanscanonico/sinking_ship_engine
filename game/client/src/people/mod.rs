@@ -17,9 +17,11 @@ use crate::grasp;
 use crate::seen::{Between, Seen};
 pub use crowd::{charge_sprites, Crowd};
 use drawing::inside::Indoors;
+#[cfg(not(target_family = "wasm"))]
+pub use figures::bake;
+pub use figures::{are_figures_readied, readied_figures, ready_figures_ahead};
 #[cfg(test)]
-pub use figures::readied_unbound;
-pub use figures::{are_figures_readied, figure_paths, readied_figures, ready_figures_ahead};
+pub use figures::{figure_paths, readied_unbound};
 pub use posing::Walls;
 #[cfg(test)]
 pub(crate) use stands::covered;
@@ -192,7 +194,7 @@ impl People {
     }
 
     pub fn new(r: &mut Renderer, seats: usize, rules: BrawlRules) -> Self {
-        let made = std::time::Instant::now();
+        let made = shoal_os::time::Instant::now();
         let figures = readied_figures();
         let mut library = LIBRARY.take();
         for (baked, readied) in library.figures.iter_mut().zip(figures.iter()) {

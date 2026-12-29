@@ -24,7 +24,7 @@ impl Renderer {
         stats: &mut FrameStats,
         motion: bool,
     ) -> Prepared {
-        let clock = std::time::Instant::now();
+        let clock = shoal_os::time::Instant::now();
         let mut marks = std::mem::take(&mut self.timings.prepare_marks);
         marks.clear();
         let mut mark = |name: &'static str| marks.push((name, clock.elapsed().as_secs_f64() * 1e3));
@@ -488,7 +488,7 @@ impl Renderer {
         let Some(size) = wgpu::BufferSize::new((total * INSTANCE_SIZE) as u64) else {
             return;
         };
-        let staging = std::time::Instant::now();
+        let staging = shoal_os::time::Instant::now();
         let mut view = self
             .ctx
             .queue
@@ -748,6 +748,21 @@ fn see_through_batches(
     refracts
 }
 
+/// What the culling reads of the meshes, from any thread.
+struct Shapes<'a>(&'a crate::slots::Slots<MeshSlot>);
+
+// SAFETY: a browser's buffers are one worker's, and `of` gives none of a slot's.
+#[cfg(target_family = "wasm")]
+unsafe impl Sync for Shapes<'_> {}
+
+impl<'a> Shapes<'a> {
+    /// Its chain, its chain for depth alone, its bounds.
+    fn of(&self, mesh: crate::MeshHandle) -> Option<(&'a lod::Chain, &'a lod::Chain, Vec4)> {
+        let slot = self.0.get(mesh.key())?;
+        Some((&slot.chain, &slot.depth, slot.bounds))
+    }
+}
+
 /// Mask bit 0 the camera, 1 + c a cascade; returns each pass's items too small (ADR 0051).
 fn pass_batches(
     jobs: &shoal_jobs::JobPool,
@@ -763,6 +778,7 @@ fn pass_batches(
     let (masks, seen) = (&scratch.masks, &scratch.seen);
     let passes = scratch.passes.iter_mut().zip(left_out.iter_mut());
     let mut passes: Vec<_> = passes.collect();
+    let shapes = &Shapes(meshes);
     jobs.par_chunks_mut(&mut passes, 1, |p, pass| {
         let ((slots, batches), out) = &mut pass[0];
         slots.clear();
@@ -774,10 +790,10 @@ fn pass_batches(
                 continue;
             }
             let s = &seen[k];
-            let lod = match meshes.get(s.mesh.key()) {
-                Some(m) => {
-                    let chain = if p == 0 { &m.chain } else { &m.depth };
-                    choosing.choose(p, s.sphere, m.bounds.w, chain, s.fixed)
+            let lod = match shapes.of(s.mesh) {
+                Some((lit, depth, bounds)) => {
+                    let chain = if p == 0 { lit } else { depth };
+                    choosing.choose(p, s.sphere, bounds.w, chain, s.fixed)
                 }
                 None => lod::Choice::Level(0),
             };

@@ -447,13 +447,13 @@ pub struct MatchLoop {
 /// Built on its own thread, taken in between steps by `Rest::by`: the match plays the same (0020).
 pub struct Warming {
     rest: Arc<Rest>,
-    thread: Option<std::thread::JoinHandle<i32>>,
+    thread: Option<shoal_os::thread::JoinHandle<i32>>,
     stop: Arc<AtomicBool>,
 }
 
 impl Warming {
     /// `Warm::Ahead`'s rest, from her match's making; `made` when that began.
-    pub fn of(rest: Option<Rest>, made: std::time::Instant) -> Option<Warming> {
+    pub fn of(rest: Option<Rest>, made: shoal_os::time::Instant) -> Option<Warming> {
         let rest = rest?;
         log::info!(
             "shapes: her first minutes warmed, her match made in {:.0} ms, the rest by tick {}",
@@ -471,7 +471,7 @@ impl Warming {
     fn before(&mut self, tick: i32) -> bool {
         let Some(thread) = &self.thread else {
             let (rest, stop) = (Arc::clone(&self.rest), Arc::clone(&self.stop));
-            let spawned = std::thread::Builder::new()
+            let spawned = shoal_os::thread::Builder::new()
                 .name("her shapes".into())
                 .spawn(move || rest.warm(Some(&|| stop.load(Ordering::Relaxed))));
             match spawned {
@@ -487,13 +487,13 @@ impl Warming {
         if tick < self.rest.by() && !thread.is_finished() {
             return false;
         }
-        let waited = std::time::Instant::now();
+        let waited = shoal_os::time::Instant::now();
         let how = if thread.is_finished() {
             "warmed"
         } else {
             "waited for"
         };
-        let Some(Ok(built)) = self.thread.take().map(std::thread::JoinHandle::join) else {
+        let Some(Ok(built)) = self.thread.take().map(shoal_os::thread::JoinHandle::join) else {
             log::warn!("shapes: the rest of her shapes failed to warm");
             return true;
         };
@@ -696,7 +696,7 @@ impl MatchLoop {
             return None;
         }
         let at = shell::replays::unix_now();
-        let started = std::time::Instant::now();
+        let started = shoal_os::time::Instant::now();
         let choices = MatchSetup::chosen(&recording.choices);
         let mut file = ReplayStore::record(&choices, runner, &recording.rules, at, &build_id());
         let kept = file.playable(&recording.rules).then(|| {
@@ -875,7 +875,7 @@ impl MatchLoop {
         if self.done() {
             return;
         }
-        let t0 = std::time::Instant::now();
+        let t0 = shoal_os::time::Instant::now();
         let tick = self.stepper.shows().state.tick;
         if self.warming.as_mut().is_some_and(|w| w.before(tick)) {
             self.warming = None;
@@ -892,14 +892,14 @@ impl MatchLoop {
             // Recorded as it ends: its replay goes out with the ending that says so.
             self.shell.ending.replay = self.record();
         }
-        let t1 = std::time::Instant::now();
+        let t1 = shoal_os::time::Instant::now();
         let (cycle, free, yaw) = self.take_cycle();
         let shows = self.stepper.shows();
         let (hud, feed, ending, eyes) = self.shell.tick(shows, &events, (cycle, free), over);
         self.remember();
         let shows = self.stepper.shows();
         let prompt = self.shell.prompt(shows, eyes, free.free, yaw);
-        let t2 = std::time::Instant::now();
+        let t2 = shoal_os::time::Instant::now();
         let mut now = seen(shows, hud, feed, ending, eyes, &mut self.eye);
         now.prompt = prompt;
         if let Some(notice) = self.replay_notice() {
@@ -907,17 +907,18 @@ impl MatchLoop {
         }
         now.events = Arc::from(events.as_slice());
         self.then = std::mem::replace(&mut self.now, now);
-        let t3 = std::time::Instant::now();
+        let t3 = shoal_os::time::Instant::now();
         let heard = if self.quiet { &[][..] } else { &events[..] };
         if let Some(hearing) = self.hearing.as_mut().filter(|_| !self.quiet || over) {
             hearing.on_tick(&self.then, &self.now, heard);
         }
-        let t4 = std::time::Instant::now();
+        let t4 = shoal_os::time::Instant::now();
         if let Some(sinking) = self.sinking.as_mut().filter(|_| !self.quiet || over) {
             sinking.on_tick(&self.then, &self.now, heard);
         }
-        let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_secs_f64() * 1e3;
-        if ms(t0, std::time::Instant::now()) > 250.0 {
+        let ms =
+            |a: shoal_os::time::Instant, b: shoal_os::time::Instant| (b - a).as_secs_f64() * 1e3;
+        if ms(t0, shoal_os::time::Instant::now()) > 250.0 {
             log::warn!(
                 "match: tick {} parts: runner {:.0} ms, shell {:.0}, seen {:.0}, hearing {:.0}, sinking {:.0}",
                 self.now.tick,
@@ -925,7 +926,7 @@ impl MatchLoop {
                 ms(t1, t2),
                 ms(t2, t3),
                 ms(t3, t4),
-                ms(t4, std::time::Instant::now())
+                ms(t4, shoal_os::time::Instant::now())
             );
         }
     }

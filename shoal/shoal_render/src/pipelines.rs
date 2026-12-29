@@ -1,5 +1,7 @@
 //! The passes' shaders and pipelines, and the bind group layouts they share.
 
+use wgpu::WasmNotSend;
+
 use crate::made::{self, Made};
 use crate::raster::{self, Raster};
 use crate::{
@@ -365,7 +367,11 @@ pub(crate) fn shader(device: &wgpu::Device, label: &str, name: &str) -> wgpu::Sh
     module(device, label, crate::wgsl::source(name))
 }
 
-fn module(device: &wgpu::Device, label: &str, source: String) -> wgpu::ShaderModule {
+fn module(device: &wgpu::Device, label: &str, mut source: String) -> wgpu::ShaderModule {
+    if cfg!(target_family = "wasm") {
+        // A browser refuses a slope taken in a branch, which naga lets by: drawn as on a desktop.
+        source.insert_str(0, "diagnostic(off, derivative_uniformity);\n");
+    }
     let desc = wgpu::ShaderModuleDescriptor {
         label: Some(label),
         source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -436,16 +442,24 @@ impl Beside {
         match asked.map(str::trim) {
             Some("1") => true,
             Some("0") => false,
+            _ if backend == wgpu::Backend::BrowserWebGpu => false,
             _ => a_compiler_a_call || backend != wgpu::Backend::Dx12,
         }
     }
 
     /// The first on a thread of its own while the caller makes the second; its panic is carried.
-    pub fn both<A: Send, B>(self, a: impl FnOnce() -> A + Send, b: impl FnOnce() -> B) -> (A, B) {
+    pub fn both<A: WasmNotSend, B>(
+        self,
+        a: impl FnOnce() -> A + WasmNotSend,
+        b: impl FnOnce() -> B,
+    ) -> (A, B) {
         if !self.0 {
             return (a(), b());
         }
-        std::thread::scope(|s| {
+        #[cfg(target_family = "wasm")]
+        unreachable!("a browser's GPU is one worker's");
+        #[cfg(not(target_family = "wasm"))]
+        shoal_os::thread::scope(|s| {
             let a = s.spawn(a);
             let b = b();
             let a = a
@@ -456,23 +470,36 @@ impl Beside {
     }
 
     /// A making begun on a thread of its own, or made here and now.
-    pub fn aside<T: Send + 'static>(
+    #[cfg_attr(
+        target_family = "wasm",
+        expect(unused_variables, reason = "no thread to name")
+    )]
+    pub fn aside<T: WasmNotSend + 'static>(
         self,
         name: &str,
-        make: impl FnOnce() -> T + Send + 'static,
+        make: impl FnOnce() -> T + WasmNotSend + 'static,
     ) -> Aside<T> {
         if !self.0 {
             return Aside::Made(make());
         }
-        let thread = std::thread::Builder::new().name(name.to_string());
-        Aside::Making(thread.spawn(make).expect("a thread to make it on"))
+        #[cfg(target_family = "wasm")]
+        unreachable!("a browser's GPU is one worker's");
+        #[cfg(not(target_family = "wasm"))]
+        {
+            let thread = shoal_os::thread::Builder::new().name(name.to_string());
+            Aside::Making(thread.spawn(make).expect("a thread to make it on"))
+        }
     }
 }
 
 /// A making begun aside (`Beside::aside`), taken when the caller comes to need it.
 pub(crate) enum Aside<T> {
     Made(T),
-    Making(std::thread::JoinHandle<T>),
+    #[cfg_attr(
+        target_family = "wasm",
+        expect(dead_code, reason = "a page makes none aside")
+    )]
+    Making(shoal_os::thread::JoinHandle<T>),
 }
 
 impl<T> Aside<T> {

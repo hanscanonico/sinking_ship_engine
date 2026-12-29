@@ -1,10 +1,10 @@
 //! Data-parallel helpers whose results never depend on the thread count.
 
+use shoal_os::thread;
 use std::mem;
 use std::ops::Range;
 use std::ptr;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::thread;
 
 use crate::JobPool;
 

@@ -34,7 +34,7 @@ impl Play {
         let reports = std::path::absolute(&reports).unwrap_or(reports);
         let at = crate::local_time::stamp_now();
         let folder = folder_for(&reports, at);
-        if let Err(why) = std::fs::create_dir_all(&folder) {
+        if let Err(why) = shoal_os::fs::create_dir_all(&folder) {
             log::warn!("bug report: {}: {why}", folder.display());
             self.report.told = Some((ctx.time, format!("No bug report: {why}")));
             return;
@@ -62,8 +62,8 @@ impl Play {
         if let Some(log) = crate::logs::current().map(Path::to_path_buf) {
             let path = folder.join("log.txt");
             self.report.writing.start(move || {
-                let kept = std::fs::read_to_string(&log).map(|log| tail(&log, LOG_LINES));
-                if let Err(why) = kept.and_then(|kept| std::fs::write(&path, kept)) {
+                let kept = shoal_os::fs::read_to_string(&log).map(|log| tail(&log, LOG_LINES));
+                if let Err(why) = kept.and_then(|kept| shoal_os::fs::write(&path, kept)) {
                     log::warn!("bug report: {}: {why}", path.display());
                 }
             });
@@ -108,7 +108,7 @@ impl Play {
         let told = if keep {
             let path = open.folder.join("report.md");
             let report = written(&open.text, &open.context, &open.folder);
-            match std::fs::write(&path, report) {
+            match shoal_os::fs::write(&path, report) {
                 Ok(()) => {
                     log::info!("bug report: saved {}", path.display());
                     format!("Bug report saved in {}", slashed(&open.folder))
@@ -116,7 +116,7 @@ impl Play {
                 Err(why) => format!("The bug report could not be saved: {why}"),
             }
         } else {
-            let _ = std::fs::remove_dir_all(&open.folder);
+            let _ = shoal_os::fs::remove_dir_all(&open.folder);
             "Bug report dropped".to_string()
         };
         self.report.told = Some((ctx.time, told));

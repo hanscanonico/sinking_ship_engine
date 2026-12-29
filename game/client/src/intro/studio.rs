@@ -1,8 +1,8 @@
 //! `--studio FILE`: shots filmed as FILE is written, a line each, `SHOT FOLDER [S | S..S]…`.
 
+use shoal_os::time::{Duration, Instant, SystemTime};
 use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::time::{Duration, Instant, SystemTime};
 
 /// It holds the GPU's memory and one of its places: left so long unasked, it ends.
 const PATIENCE: Duration = Duration::from_secs(150);
@@ -90,11 +90,11 @@ impl Studio {
 
     /// The file read again if it was written since.
     fn next_at(&mut self, now: Instant) -> Option<Line> {
-        let written = std::fs::metadata(&self.file).and_then(|m| m.modified());
+        let written = shoal_os::fs::metadata(&self.file).and_then(|m| m.modified());
         if let Ok(written) = written {
             if self.read != Some(written) {
                 self.read = Some(written);
-                let text = std::fs::read_to_string(&self.file).unwrap_or_default();
+                let text = shoal_os::fs::read_to_string(&self.file).unwrap_or_default();
                 for line in parse(&text) {
                     match line {
                         Line::Take(asked) => self.asked.push_back(asked),

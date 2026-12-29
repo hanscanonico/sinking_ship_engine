@@ -22,6 +22,14 @@ pub(super) fn figure_library() -> FigureLibrary {
         .0
 }
 
+/// All that is read of them, made where it is missing.
+#[cfg(not(target_family = "wasm"))]
+pub fn bake() -> Result<(), shoal_asset::AssetError> {
+    let library = figure_library();
+    super::outfit::skins_baked(library.figures.iter().map(|baked| &baked.figure)).1?;
+    super::outfit::folds_baked().map(drop)
+}
+
 pub(super) static FIGURES: Mutex<Option<Arc<Vec<Figure>>>> = Mutex::new(None);
 /// Whether a film may yet play: what only its people wear is kept that long.
 static FILM_AHEAD: AtomicBool = AtomicBool::new(true);
@@ -30,7 +38,7 @@ static FILM_AHEAD: AtomicBool = AtomicBool::new(true);
 pub fn readied_figures() -> Arc<Vec<Figure>> {
     let mut held = FIGURES.lock().unwrap_or_else(PoisonError::into_inner);
     Arc::clone(held.get_or_insert_with(|| {
-        let made = std::time::Instant::now();
+        let made = shoal_os::time::Instant::now();
         let mut figures: Vec<Figure> = figure_library()
             .figures
             .into_iter()
@@ -40,7 +48,7 @@ pub fn readied_figures() -> Arc<Vec<Figure>> {
         if !FILM_AHEAD.load(Ordering::Relaxed) {
             shed(&mut figures);
         }
-        std::thread::scope(|scope| {
+        shoal_os::thread::scope(|scope| {
             for figure in &mut figures {
                 scope.spawn(|| {
                     ready_figure(figure);
@@ -112,7 +120,7 @@ pub fn readied_unbound() -> Vec<Figure> {
 pub fn ready_figures_ahead(film: bool) {
     FILM_AHEAD.store(film, Ordering::Relaxed);
     LIBRARY.begin();
-    let spawned = std::thread::Builder::new()
+    let spawned = shoal_os::thread::Builder::new()
         .name("the people's figures".into())
         .spawn(|| drop(readied_figures()));
     if let Err(why) = spawned {

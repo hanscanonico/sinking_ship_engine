@@ -8,10 +8,18 @@ rust-version.workspace = true
 description = "Window, input, the fixed-step game loop and frame timing."
 
 [dependencies]
+# Threads, the clock and files, in a browser too (ADR 0604).
+shoal_os = { path = "../shoal_os" }
 wgpu.workspace = true
 winit.workspace = true
 shoal_render = { path = "../shoal_render" }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
 gilrs = "0.11.2"
+
+# What a page tells its worker (src/web.rs); its pads are the browser's.
+[target.'cfg(target_family = "wasm")'.dependencies]
+wasm-bindgen = "0.2.130"
 
 [lints]
 workspace = true
