@@ -107,10 +107,11 @@ On the mini PC (`ssh mini-pc@mini-pc`, over Tailscale):
 step 2 creates, which the game offers when the player has saved no other server. A new name
 goes there, and in the builds released after it.
 
-## Once the repo is private
+## The key it reads the repo with
 
-`git fetch` over HTTPS is then refused: give the mini PC a key that reads this repo and nothing
-else, before or after the switch. On the mini PC:
+The mini PC fetches with a key that reads this repo and nothing else (set up 2026-12-29), so it goes
+on when the repo is private, whatever becomes of the `gh` login there. To make it again, on the mini
+PC:
 
 ```sh
 ssh-keygen -t ed25519 -N '' -C 'mini-pc, reads only' -f ~/.ssh/sinking_ship_engine

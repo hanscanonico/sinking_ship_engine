@@ -31,4 +31,4 @@ change. The repo stays public until that day, when the owner makes it private.
 - While the repo is public, GitHub's terms let anyone see it and fork it there.
 - Once it is private, CI is no longer free: a run is about 24 minutes on Linux and 33 on Windows,
   some $0.47 at GitHub's prices, and the free plan holds $12 a month, about 25 runs. The mini PC
-  needs a key of its own to fetch it (`deploy/README.md`).
+  fetches it with a key of its own that only reads (`deploy/README.md`).
