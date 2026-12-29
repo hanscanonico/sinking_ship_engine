@@ -106,10 +106,9 @@ Settings and replays are kept in %APPDATA%\LastOneDry, the last runs' logs in it
 folder. If the game crashes it writes a crash-<date>.txt report there and says where:
 please send it with what you were doing.
 
-Code: MIT (LICENSE); the Rust crates it is built from: THIRD-PARTY-NOTICES.txt; the DXC
-shader compiler: licenses/dxc. Art: CC0, the fonts under the SIL Open Font License 1.1
-(assets/fonts/OFL*.txt); all credited in assets/SOURCES.md.
-Source: https://github.com/hanscanonico/sinking_ship_engine
+All rights reserved: LICENSE says what you may do with it. What others made keeps its own
+licence: the Rust crates (THIRD-PARTY-NOTICES.txt), the DXC shader compiler (licenses/dxc), the
+fonts (assets/fonts/OFL*.txt), the art and sounds (assets/SOURCES.md, assets/audio/SOURCES.md).
 "@ | Set-Content -Path (Join-Path $game 'RUN.txt') -Encoding utf8
 
 if (-not $NoCache) {

@@ -2,7 +2,8 @@
 name = "net"
 version = "0.1.0"
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
+publish.workspace = true
 rust-version.workspace = true
 autotests = false
 description = "Online play (ADR 0118): the Unity port's Runtime/Net translated: the wire codec, the host and the predicting client, rooms and the server's rules."

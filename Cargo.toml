@@ -22,7 +22,8 @@ members = [
 
 [workspace.package]
 edition = "2021"
-license = "MIT"
+license-file = "LICENSE"
+publish = false
 rust-version = "1.100.1"
 
 # Every member's (`[lints] workspace = true`), held at -D warnings by CI; a crate's own stricter

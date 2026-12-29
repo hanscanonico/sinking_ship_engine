@@ -1,21 +1,38 @@
-MIT License
+Last One Dry and its engine, Shoal
+Copyright (c) 2026 hanscanonico. All rights reserved.
 
-Copyright (c) 2026 hanscanonico
+This covers the game, its source code and everything else in this repository
+that was made for them. You may not copy, change, publish, pass on, rent or
+sell any of it, whole or in part, as source or as a built game, without the
+written permission of the copyright holder, except as said here.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Playing it
+  If you got the game from the copyright holder, or from a shop where they
+  offer it, you may install it and play it on your own devices. You may record
+  it, stream it and share pictures and videos of it, and earn money from them.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+What others made
+  Some parts come from others and keep their own licences, which nothing here
+  changes or limits:
+  - the art and sounds listed as theirs in assets/SOURCES.md and
+    assets/audio/SOURCES.md, most of them CC0 1.0;
+  - the fonts, under the SIL Open Font License 1.1 (assets/fonts/OFL*.txt);
+  - the Rust crates, listed with their licences in THIRD-PARTY-NOTICES.txt
+    beside a released game;
+  - the DirectX shader compiler (vendor/dxc, licenses/dxc beside a released
+    game);
+  - source code that carries a notice of its own, such as fdlibm's in
+    game/sim/src/exact_math.rs.
+  Whatever those two lists give as CC0 1.0 stays CC0 1.0, the game's own music
+  and some of its own sounds among it.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Earlier versions
+  What was published before this notice took its place was under the MIT
+  License, and stays under it.
+
+THE GAME AND ITS SOURCE CODE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. AS FAR
+AS THE LAW ALLOWS, THE COPYRIGHT HOLDER IS NOT LIABLE FOR ANY CLAIM, DAMAGES
+OR OTHER LIABILITY ARISING FROM THEM OR FROM THEIR USE. NOTHING HERE TAKES
+AWAY RIGHTS THE LAW GIVES YOU AS A BUYER.

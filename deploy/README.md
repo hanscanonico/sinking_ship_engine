@@ -107,6 +107,26 @@ On the mini PC (`ssh mini-pc@mini-pc`, over Tailscale):
 step 2 creates, which the game offers when the player has saved no other server. A new name
 goes there, and in the builds released after it.
 
+## Once the repo is private
+
+`git fetch` over HTTPS is then refused: give the mini PC a key that reads this repo and nothing
+else, before or after the switch. On the mini PC:
+
+```sh
+ssh-keygen -t ed25519 -N '' -C 'mini-pc, reads only' -f ~/.ssh/sinking_ship_engine
+cat ~/.ssh/sinking_ship_engine.pub
+```
+
+Add that line on GitHub (the repo's Settings → Deploy keys → Add deploy key), "Allow write access"
+left off. Then, on the mini PC:
+
+```sh
+cd ~/Documents/sinking_ship_engine
+git remote set-url origin git@github.com:hanscanonico/sinking_ship_engine.git
+git config core.sshCommand 'ssh -i ~/.ssh/sinking_ship_engine -o IdentitiesOnly=yes'
+git fetch
+```
+
 ## Deploying
 
 ```sh

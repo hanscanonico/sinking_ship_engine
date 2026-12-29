@@ -13,6 +13,8 @@ ignore = [
 [licenses]
 version = 2
 confidence-threshold = 0.9
+# Ours are `publish = false`, all rights reserved (ADR 0602).
+private = { ignore = true }
 allow = [
     "0BSD",
     "Apache-2.0",

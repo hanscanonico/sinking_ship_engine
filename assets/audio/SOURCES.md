@@ -6,7 +6,7 @@ The first table's files came with the Unity port (`hanscanonico/sinking_ship_uni
 sounds cut from recordings, most of what is heard, follow it.
 
 **Every sound but that table's last two rows' is CC0 1.0** (public-domain dedication), or the project's own
-work dedicated CC0: redistribution in this MIT repo is allowed and no attribution is required. It is given
+work dedicated CC0: redistribution here is allowed and no attribution is required. It is given
 anyway. Nothing here was left out for its licence.
 
 What was done to them before (in the Godot repo): one-shots were cut, faded, mixed down to mono
@@ -29,11 +29,11 @@ sound names) merged with the levels, distances, pitches and file lists of its
 | `beds/wind.ogg` (0–41 s) | dhallcomposer, [Looping Gentle Wind Ambience on an Open Desert Plain](https://freesound.org/people/dhallcomposer/sounds/697217/) | CC0 1.0 |
 | `beds/rush.ogg` (60–103 s) | AugustSandberg, [Sailboat Sailing Interior 2](https://freesound.org/people/AugustSandberg/sounds/252670/) | CC0 1.0 |
 | `bonus/hum.wav`, `bonus/double_life.wav`, `bonus/seek.wav` | The Godot game's own, synthesised by its `tools/bonus_sounds.py` (2026-10-25, 2026-11-08) | CC0 1.0 (the project's own, dedicated) |
-| `ship/glass_0`–`2.wav`, `ship/gull_0`–`2.wav`, `ship/power_down.wav`, `ship/power_up.wav`, `ship/strain_0`–`2.wav`, `body/heart.wav` | This repo's own, made by `tools/make_sounds.py` (2026-12-17, ADR 0178, 0180, 0182, 0311, 0322): synthesised | the repo's (MIT) |
-| `ship/lift.wav`, `ship/gate_0`–`2.wav`, `ship/lift_door_0`–`1.wav` | This repo's own, made by `tools/make_sounds.py` (2026-12-23, ADR 0392): synthesised | the repo's (MIT) |
-| `voice/iceberg.wav` | Made for this repo on 2026-12-25 (ADR 0558): "Iceberg!!! Right ahead!!!" yelled by [Qwen3-TTS VoiceDesign 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Alibaba's Qwen team, Apache-2.0; revision `5ecdb673`, seed 11, temperature 1.0, top-p 0.95), a voice made from a description of a frightened young English sailor and nobody's own, with the gasp between the cries of another of its takes (seed 32) laid before it, brought to one loudness and given a faint echo off her upper works with numpy | the repo's (MIT) |
-| `voice/order.wav` | Made for this repo on 2026-12-22 (ADR 0370): "HARD A-STARBOARD!" said by [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) (Resemble AI, MIT) in its built-in voice (seed 302, exaggeration 1.0, CFG 0.3, temperature 0.8), then lowered, driven and given a small panelled room with numpy. It carries the model's inaudible Perth watermark, which marks speech as generated | the repo's (MIT) |
-| `voice/gate.wav` | Made for this repo on 2026-12-25 (ADR 0549): "OPEN THE GATE!! Help us!!" said by the same model in the same voice (seed 520, exaggeration 1.6, CFG 0.3, temperature 0.9), then lowered a little, driven, dulled and set at the foot of a stairwell with numpy. It carries the same watermark | the repo's (MIT) |
+| `ship/glass_0`–`2.wav`, `ship/gull_0`–`2.wav`, `ship/power_down.wav`, `ship/power_up.wav`, `ship/strain_0`–`2.wav`, `body/heart.wav` | This repo's own, made by `tools/make_sounds.py` (2026-12-17, ADR 0178, 0180, 0182, 0311, 0322): synthesised | the repo's |
+| `ship/lift.wav`, `ship/gate_0`–`2.wav`, `ship/lift_door_0`–`1.wav` | This repo's own, made by `tools/make_sounds.py` (2026-12-23, ADR 0392): synthesised | the repo's |
+| `voice/iceberg.wav` | Made for this repo on 2026-12-25 (ADR 0558): "Iceberg!!! Right ahead!!!" yelled by [Qwen3-TTS VoiceDesign 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Alibaba's Qwen team, Apache-2.0; revision `5ecdb673`, seed 11, temperature 1.0, top-p 0.95), a voice made from a description of a frightened young English sailor and nobody's own, with the gasp between the cries of another of its takes (seed 32) laid before it, brought to one loudness and given a faint echo off her upper works with numpy | the repo's |
+| `voice/order.wav` | Made for this repo on 2026-12-22 (ADR 0370): "HARD A-STARBOARD!" said by [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) (Resemble AI, MIT) in its built-in voice (seed 302, exaggeration 1.0, CFG 0.3, temperature 0.8), then lowered, driven and given a small panelled room with numpy. It carries the model's inaudible Perth watermark, which marks speech as generated | the repo's |
+| `voice/gate.wav` | Made for this repo on 2026-12-25 (ADR 0549): "OPEN THE GATE!! Help us!!" said by the same model in the same voice (seed 520, exaggeration 1.6, CFG 0.3, temperature 0.9), then lowered a little, driven, dulled and set at the foot of a stairwell with numpy. It carries the same watermark | the repo's |
 
 ## The score
 

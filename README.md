@@ -159,6 +159,6 @@ GPU: NVIDIA GeForce RTX 5070 Laptop GPU (Dx12), at 1600×900, on the same machin
 - `data/`: ships, rules, bots and words, as JSON. `assets/`: the art and sounds (Git LFS).
 - `docs/adr/`: architecture decisions, how they are kept in [docs/adr/README.md](docs/adr/README.md), listed by `python tools/adr.py list`. `scripts/`: setup, benchmarks and packaging. `tools/`: the looks, the art pipeline, the git hook. `looks/baseline`: the accepted shots.
 
-## License
+## Licence
 
-MIT for the code. The art is CC0 or made for the game, except the fonts (Playfair Display, Inter), under the SIL Open Font License 1.1 (`assets/fonts/OFL*.txt`); every source is listed in [assets/SOURCES.md](assets/SOURCES.md). The Rust crates' licences ship in a release's `THIRD-PARTY-NOTICES.txt`.
+All rights reserved ([LICENSE](LICENSE), [ADR 0602](docs/adr/0602-all-rights-reserved.md)); what was published before under the MIT licence stays under it. The art is CC0 or made for the game, except the fonts (Playfair Display, Inter), under the SIL Open Font License 1.1 (`assets/fonts/OFL*.txt`); every source is listed in [assets/SOURCES.md](assets/SOURCES.md). The Rust crates' licences ship in a release's `THIRD-PARTY-NOTICES.txt`.
