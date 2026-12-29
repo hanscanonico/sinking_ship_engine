@@ -1,0 +1,151 @@
+{
+ "out": "trailers-out/teasers/captain.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": 1,
+ "music": [
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 12.5,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 0.0,
+   "gain_db": -9
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/captain_evening.ogg",
+   "at": 0.55,
+   "gain_db": 6
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/captain_leak.ogg",
+   "at": 4.05,
+   "gain_db": 8
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/captain_calm.ogg",
+   "at": 7.0,
+   "gain_db": 8
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/captain_lifeboat.ogg",
+   "at": 9.75,
+   "gain_db": 7
+  },
+  {
+   "file": "assets/audio/ship/crack_1.wav",
+   "at": 6.2,
+   "gain_db": -6
+  },
+  {
+   "file": "assets/audio/ship/collapse_1.wav",
+   "at": 6.3,
+   "gain_db": -14
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 12.8,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 12.8,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 13.4,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/teasers/ti_leak",
+   "from": 0.2,
+   "to": 3.8,
+   "sound_db": -8,
+   "zoom": [
+    1.3,
+    1.42
+   ],
+   "about": [
+    0.25,
+    0.42
+   ]
+  },
+  {
+   "shot": "trailers-out/social/corr_flood",
+   "from": 2.4,
+   "to": 5.0,
+   "sound_db": -7
+  },
+  {
+   "shot": "trailers-out/social/ti_split",
+   "from": 0.6,
+   "to": 3.6,
+   "sound_db": -6
+  },
+  {
+   "shot": "trailers-out/social/ti_late",
+   "from": 2.6,
+   "to": 5.9,
+   "sound_db": -6
+  },
+  {
+   "card": "date",
+   "seconds": 2.8,
+   "shot": "trailers-out/social/ti_late",
+   "from": 5.9,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "12 January",
+    "Bring a towel."
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "This is your\ncaptain speaking",
+   "from": 0.5,
+   "to": 3.6,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "We have a very\nsmall leak",
+   "from": 3.9,
+   "to": 6.2,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "Please\nremain calm",
+   "from": 6.9,
+   "to": 9.2,
+   "at": "low",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "I am already\nin the lifeboat",
+   "from": 9.6,
+   "to": 12.5,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  }
+ ]
+}

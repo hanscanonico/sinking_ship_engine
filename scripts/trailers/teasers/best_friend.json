@@ -1,0 +1,112 @@
+{
+ "out": "trailers-out/teasers/best_friend.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": 1.5,
+ "music": [
+  {
+   "file": "assets/audio/music/voyage.ogg",
+   "from": 19.2,
+   "at": 0,
+   "gain_db": -5,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 1.47
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 4.3,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/body/heart.wav",
+   "at": 1.5,
+   "gain_db": 2
+  },
+  {
+   "file": "assets/audio/brawl/impact_5.wav",
+   "at": 2.68,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 4.6,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 4.6,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 5.2,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/social/v_f4_404",
+   "from": 0,
+   "to": 1.47,
+   "sound_db": 0
+  },
+  {
+   "shot": "trailers-out/social/v_f4_404",
+   "from": 1.47,
+   "hold": 1.2,
+   "zoom": [
+    1.05,
+    1.5
+   ],
+   "about": [
+    0.72,
+    0.4
+   ]
+  },
+  {
+   "shot": "trailers-out/social/v_f4_404",
+   "from": 1.47,
+   "to": 3.1,
+   "sound_db": 5
+  },
+  {
+   "card": "date",
+   "seconds": 2.8,
+   "shot": "trailers-out/social/v_f4_404",
+   "from": 3.1,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "12 January",
+    "Bring your best friend."
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "Me: I can't swim",
+   "from": 0,
+   "to": 1.47,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "My best friend:",
+   "from": 1.47,
+   "to": 2.67,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  }
+ ]
+}

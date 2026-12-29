@@ -22,6 +22,13 @@ Edit list (JSON):
 wide they are wrapped, and kept off where TikTok, Reels and Shorts draw their buttons and
 captions. A shot of another shape is cropped to fill the frame, round its `focus` (0 to 1
 across, 0.5). A title card with a `shot` lies over it, dimmed by `dim`.
+Words take `face`: `plain` (the outlined sans of a joke), and `pop` (they land). A clip may `hold` its
+`from` for so many seconds (a freeze), run back (`to` before `from`), be drawn `grey`, have its dark lifted (`lift`, a power: 0.7), and go
+in from one `zoom` to another ([1, 1.2], about `about`, 0 to 1 across and down). `{"card": "date",
+"lines": ["12 January", "Bring a towel."]}` is the name small, the first line big, then the rest,
+each landing at its second of `lands`. `music` may be a list, each with `at` and `seconds`.
+`chat` is a thread of messages over the cut: {"from", "to", "top", "with", "messages": [{"at",
+"mine": true, "text"}]}; a message of "..." is one being typed, and gives way to the next; the last four show.
 The whole sound is put `gain_db` up or down (social networks play at about -14 LUFS).
 A clip's `dissolve` is how long it overlaps the one before (seconds); its `sound_db` plays the
 shot's own sound (`sound.wav` beside its frames) at that gain, and at `speed` 1 only; `--sheet`
@@ -78,6 +85,13 @@ def font(name: str, size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
     return face
 
 
+def plain(size: int, weight: int = 800) -> ImageFont.FreeTypeFont:
+    """Inter at a size, heavy: a joke's words, and a chat's."""
+    face = ImageFont.truetype(str(FONTS / "inter.ttf"), size)
+    face.set_variation_by_axes([32, weight])
+    return face
+
+
 @dataclass
 class Clip:
     """A stretch of a shot or a card, and how it comes in and goes."""
@@ -114,6 +128,140 @@ def laid(frame, layer, share):
         layer = layer.copy()
         layer.putalpha(layer.getchannel("A").point(lambda v: int(v * share)))
     return Image.alpha_composite(frame.convert("RGBA"), layer).convert("RGB")
+
+
+def landed(layer, since):
+    """A layer as it lands: bigger at first, its own size a tenth of a second on."""
+    k = 1 + 0.22 * max(0.0, 1 - since / 0.1) ** 2
+    if k < 1.004:
+        return layer
+    w, h = layer.size
+    grown = layer.resize((round(w * k), round(h * k)), Image.BILINEAR)
+    x, y = (grown.width - w) // 2, (grown.height - h) // 2
+    return grown.crop((x, y, x + w, y + h))
+
+
+def plain_layer(size, lines, style, scale=1.0):
+    """A joke's words: heavy, white, outlined, in the middle of the frame's width."""
+    w, h = size
+    tall = h > w
+    layer = Image.new("RGBA", size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    k = int(scale * (w * 0.096 if tall else h * 0.084))
+    face = plain(k)
+    rows = [row for line in lines for row in wrapped(draw, line, face, w * 0.9)]
+    step = k * 1.18
+    middle = {"mid": 0.5, "top": 0.23 if tall else 0.17}.get(style, 0.66 if tall else 0.8)
+    y = h * middle - step * len(rows) / 2
+    for row in rows:
+        x = (w - draw.textlength(row, font=face)) / 2
+        draw.text(
+            (x, y),
+            row,
+            font=face,
+            fill=(255, 255, 255, 255),
+            stroke_width=max(2, int(k * 0.09)),
+            stroke_fill=(8, 10, 14, 255),
+        )
+        y += step
+    return layer
+
+
+def date_layers(size, lines):
+    """A date card's: the name, small, then a layer for each line, the first the biggest."""
+    w, h = size
+    tall = h > w
+    k = w / 1080 if tall else h / 1080
+    name = Image.new("RGBA", size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(name)
+    face = font("playfair_display.ttf", int(92 * k), bold=True)
+    nw = draw.textlength("Last One Dry", font=face)
+    x, y = (w - nw) / 2, h * (0.27 if tall else 0.2)
+    draw.text((x + 2 * k, y + 3 * k), "Last One Dry", font=face, fill=(10, 12, 16, 200))
+    draw.text((x, y), "Last One Dry", font=face, fill=PAPER + (255,))
+    ry = y + sum(face.getmetrics()) + 6 * k
+    for height, colour, margin in ((2, GOLD, 0), (8, BOOT, 3), (2, GOLD, 0)):
+        ry += margin * k
+        draw.rectangle([x, ry, x + nw, ry + height * k - 1], fill=colour + (255,))
+        ry += (height + margin) * k
+    layers = [name]
+    y = ry + (70 if tall else 50) * k
+    for i, line in enumerate(lines):
+        layer = Image.new("RGBA", size, (0, 0, 0, 0))
+        draw = ImageDraw.Draw(layer)
+        if i == 0:
+            face = plain(int(168 * k), 900)
+            while draw.textlength(line, font=face) > w * 0.86:
+                face = plain(face.size - 4, 900)
+        else:
+            face = font("playfair_display_italic.ttf", int(70 * k), bold=True)
+        lw = draw.textlength(line, font=face)
+        fill = PAPER if i == 0 else SAND
+        draw.text(
+            ((w - lw) / 2, y),
+            line,
+            font=face,
+            fill=fill + (255,),
+            stroke_width=int(5 * k),
+            stroke_fill=(10, 12, 16, 200),
+        )
+        y += sum(face.getmetrics()) + 18 * k
+        layers.append(layer)
+    return layers
+
+
+def chat_layer(size, chat, shown):
+    """A phone's thread over the frame: who it is with, then the messages come so far."""
+    w, h = size
+    k = min(w, h) / 1080
+    layer = Image.new("RGBA", size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    face, small = plain(int(62 * k), 560), plain(int(36 * k), 700)
+    wide = min(w * 0.86, 930 * k)
+    left = (w - wide) / 2
+    y = h * chat.get("top", 0.12)
+    draw.rounded_rectangle(
+        [left, y, left + wide, y + 92 * k], radius=46 * k, fill=(16, 20, 28, 225)
+    )
+    r = 32 * k
+    draw.ellipse(
+        [left + 16 * k, y + 14 * k, left + 16 * k + 2 * r, y + 14 * k + 2 * r],
+        fill=(120, 170, 205, 255),
+    )
+    draw.text(
+        (left + 16 * k + r, y + 14 * k + r),
+        chat["with"][0],
+        font=small,
+        fill=(12, 20, 30, 255),
+        anchor="mm",
+    )
+    draw.text(
+        (left + 100 * k, y + 46 * k),
+        chat["with"],
+        font=small,
+        fill=(255, 255, 255, 255),
+        anchor="lm",
+    )
+    y += 116 * k
+    for message in shown:
+        rows = wrapped(draw, message["text"], face, wide * 0.72)
+        mine = message.get("mine", False)
+        step = 76 * k
+        bw = max(max(draw.textlength(row, font=face) for row in rows) + 64 * k, 120 * k)
+        bh = step * len(rows) + 34 * k
+        x = left + wide - bw if mine else left
+        draw.rounded_rectangle(
+            [x, y, x + bw, y + bh],
+            radius=40 * k,
+            fill=(24, 119, 242, 250) if mine else (232, 234, 238, 250),
+        )
+        ink = (255, 255, 255, 255) if mine else (18, 22, 30, 255)
+        for i, row in enumerate(rows):
+            draw.text(
+                (x + 32 * k, y + 17 * k + step * (i + 0.5)), row, font=face, fill=ink, anchor="lm"
+            )
+        y += bh + 16 * k
+    return layer
 
 
 def words_layer(size, lines, style, lines_size=15, scale=1.0):
@@ -218,8 +366,12 @@ class Cut:
                 count = int((min(last, len(shot)) - first) / speed)
                 if "card" in c:
                     count = round(c["seconds"] * self.fps)
+                if "to" in c and c["to"] < c.get("from", 0):
+                    count, speed = int((first - last) / speed), -speed
+                if "hold" in c:
+                    count, speed = round(c["hold"] * self.fps), 0
                 clip.frames = [
-                    shot[min(first + int(i * speed), len(shot) - 1)] for i in range(count)
+                    shot[max(0, min(first + int(i * speed), len(shot) - 1))] for i in range(count)
                 ]
             clip.dissolve = round(c.get("dissolve", 0) * self.fps) if self.clips else 0
             clip.start = at - clip.dissolve
@@ -235,6 +387,9 @@ class Cut:
         key = id(clip)
         if key not in self.layers:
             c = clip.spec
+            if c.get("card") == "date":
+                self.layers[key] = date_layers(self.size, c["lines"])
+                return self.layers[key]
             if "card" in c:
                 style = "title" if c["card"] == "title" else "card"
                 lines = c.get("lines", [])
@@ -264,8 +419,24 @@ class Cut:
                 frame = Image.blend(frame, night, c.get("dim", 0.55))
         t = i / self.fps
         length = len(clip) / self.fps
+        if "lift" in c:
+            frame = frame.point([round(255 * (v / 255) ** c["lift"]) for v in range(256)] * 3)
+        if c.get("grey"):
+            frame = Image.blend(frame, ImageOps.grayscale(frame).convert("RGB"), c["grey"])
+        if "zoom" in c:
+            a, b = c["zoom"]
+            z = a + (b - a) * min(1.0, t / c.get("zoom_over", length))
+            w, h = self.size
+            x, y = c.get("about", [0.5, 0.5])
+            left, top = x * w * (1 - 1 / z), y * h * (1 - 1 / z)
+            frame = frame.resize(self.size, Image.BICUBIC, (left, top, left + w / z, top + h / z))
         layer = self.layer(clip)
-        if layer is not None:
+        if isinstance(layer, list):
+            lands = c.get("lands", [0.0, 0.3, 0.9])
+            for one, at in zip(layer, lands):
+                if t >= at:
+                    frame = laid(frame, landed(one, t - at) if at > 0 else one, 1.0)
+        elif layer is not None:
             text_from = c.get("text_from", 0.15 if "card" not in c else 0.0)
             text_to = c.get("text_to", length - 0.15)
             fade = c.get("text_fade", 0.4)
@@ -291,9 +462,20 @@ class Cut:
         t = n / self.fps
         for words in self.spec.get("words", []):
             if words["from"] <= t < words["to"]:
+                if words.get("pop"):
+                    out = laid(out, landed(self.words(words), t - words["from"]), 1.0)
+                    continue
                 fade = words.get("fade", 0.12)
                 a = min(1.0, (t - words["from"]) / fade + 0.25, (words["to"] - t) / fade)
                 out = laid(out, self.words(words), a)
+        chat = self.spec.get("chat")
+        if chat and chat["from"] <= t < chat["to"]:
+            come = [m for m in chat["messages"] if m["at"] <= t]
+            shown = ([m for m in come[:-1] if m["text"] != "..."] + come[-1:])[-4:]
+            key = len(come)
+            if ("chat", key) not in self.layers:
+                self.layers["chat", key] = chat_layer(self.size, chat, shown)
+            out = laid(out, self.layers["chat", key], 1.0)
         return out
 
     def words(self, words: dict):
@@ -302,7 +484,8 @@ class Cut:
         if key not in self.layers:
             text = words["text"]
             lines = [text] if isinstance(text, str) else text
-            self.layers[key] = words_layer(
+            layer = plain_layer if words.get("face") == "plain" else words_layer
+            self.layers[key] = layer(
                 self.size, lines, words.get("at", "top"), scale=words.get("scale", 1.0)
             )
         return self.layers[key]
@@ -310,16 +493,20 @@ class Cut:
     def audio_args(self, total: float) -> tuple[list[str], list[str]]:
         """ffmpeg's inputs and filter for the music and sounds under `total` seconds."""
         inputs, chains, mixed = [], [], []
-        music = self.spec.get("music")
-        if music:
-            inputs += ["-ss", str(music.get("from", 0)), "-i", str(self.base / music["file"])]
-            fade_out = music.get("fade_out", 2)
-            chain = f"[1:a]aresample=48000,volume={music.get('gain_db', 0)}dB"
-            if music.get("fade_in", 0) > 0:
-                chain += f",afade=t=in:d={music['fade_in']}"
-            chain += f",afade=t=out:st={max(0.0, total - fade_out):.3f}:d={fade_out}"
-            chains.append(chain + "[m]")
-            mixed.append("[m]")
+        music = self.spec.get("music") or []
+        for k, one in enumerate(music if isinstance(music, list) else [music]):
+            at = one.get("at", 0)
+            length = min(one.get("seconds", total), total - at)
+            inputs += ["-ss", str(one.get("from", 0)), "-t", f"{length:.3f}"]
+            inputs += ["-i", str(self.base / one["file"])]
+            fade_out = one.get("fade_out", 2)
+            chain = f"[{k + 1}:a]aresample=48000,volume={one.get('gain_db', 0)}dB"
+            if one.get("fade_in", 0) > 0:
+                chain += f",afade=t=in:d={one['fade_in']}"
+            chain += f",afade=t=out:st={max(0.0, length - fade_out):.3f}:d={fade_out}"
+            chain += f",adelay={int(at * 1000)}|{int(at * 1000)},apad"
+            chains.append(chain + f"[m{k}]")
+            mixed.append(f"[m{k}]")
         for k, sound in enumerate(self.spec.get("sounds", [])):
             inputs += ["-i", str(self.base / sound["file"])]
             n = sum(1 for a in inputs if a == "-i")

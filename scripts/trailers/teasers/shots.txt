@@ -1,0 +1,8 @@
+# The countdown teasers' own shots, for shoot.sh: NAME MATCH AT SEAT TIME FPS; what is done before `rec` | while it records.
+# FPS over 30 is slow motion: 75 plays two and a half times slower. The rest of their shots are social/shots.txt's.
+ti_proud titanic_16_2 6 0 dusk 30; fov 45; camera 158 24 30 60 14 0; glide 9 146 28 20 60 15 0; wait 1 | wait 5
+ti_calm titanic_16_2 3 0 dusk 30; fov 45; camera -214 6 100 -62 14 0; glide 12 -204 7 92 -58 14 0; wait 1 | wait 6
+ti_leak titanic_16_2 228 0 dusk 30; fov 45; camera 196 11 104 44 8 0; glide 12 184 9 96 44 7 0; wait 1 | wait 6
+slow_trawl trawler_8_6 298.4 1 dusk 75; fov 80; wait 0.3 | wait 5
+slow_room trawler_8_6 317.5 3 dusk 75; fov 80; wait 0.3 | wait 5.6
+slow_intern trawler_8_6 383.2 7 dusk 75; fov 80; wait 1.9 | wait 3.4

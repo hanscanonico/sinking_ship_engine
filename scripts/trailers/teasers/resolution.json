@@ -1,0 +1,94 @@
+{
+ "out": "trailers-out/teasers/resolution.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": 3,
+ "music": [
+  {
+   "file": "assets/audio/music/voyage.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -5,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 1.55
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 4.4,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/brawl/impact_5.wav",
+   "at": 1.5,
+   "gain_db": -2
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 4.7,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 4.7,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 5.3,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/social/v_f4_186",
+   "from": 0,
+   "to": 1.55,
+   "sound_db": 0
+  },
+  {
+   "shot": "trailers-out/social/v_f4_186",
+   "from": 1.55,
+   "to": 4.4,
+   "sound_db": 5
+  },
+  {
+   "card": "date",
+   "seconds": 2.8,
+   "shot": "trailers-out/social/v_f4_186",
+   "from": 4.4,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "12 January",
+    "Bring a towel."
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "2027 resolution:\nstay dry",
+   "from": 0,
+   "to": 1.55,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "Lasted: 2 seconds",
+   "from": 2.95,
+   "to": 4.4,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  }
+ ]
+}
