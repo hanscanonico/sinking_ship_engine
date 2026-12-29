@@ -2,7 +2,8 @@
 name = "shoal_ui"
 version = "0.1.0"
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
+publish.workspace = true
 rust-version.workspace = true
 description = "Immediate-mode 2D UI drawn over the tonemapped frame: text, panels, images, menu widgets."
 

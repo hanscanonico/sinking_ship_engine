@@ -1,6 +1,6 @@
 ## The game
 
-Last One Dry and its engine, Shoal, are by hanscanonico. Copyright 2026, under the MIT licence.
+Last One Dry and its engine, Shoal, are by hanscanonico. Copyright 2026, all rights reserved.
 
 Her ships, their fittings and their rooms were modelled in Blender for the game. Its patterned carpets, tapestry, brocade and paintings were drawn for it.
 

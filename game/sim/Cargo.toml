@@ -2,7 +2,8 @@
 name = "sim"
 version = "0.1.0"
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
+publish.workspace = true
 rust-version.workspace = true
 description = "Deterministic 30 Hz match simulation ported from the Godot game's core/, engine-free."
 # The integration tests are one binary, its folders included (tests/all.rs, ADR 0071, 0128).
