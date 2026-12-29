@@ -151,7 +151,7 @@ switch ($What) {
             "guard-tests"   = { python tools/test_main_checkout_guard.py; if ($?) { python tools/test_scripted_edit_guard.py }; if ($?) { python tools/test_merge_guard.py }; if ($?) { python tools/test_worktrees.py } }
             "hook-tests"    = { python tools/test_after_edit.py; if ($?) { python tools/test_adr.py }; if ($?) { python tools/test_module_circles.py } }
             "comments"      = { python tools/comment_blocks.py }
-            "looks-tests"   = { python tools/test_looks.py; if ($?) { python tools/test_flicker.py } }
+            "looks-tests"   = { python tools/test_looks.py; if ($?) { python tools/test_flicker.py }; if ($?) { python tools/test_sheet.py } }
             "doc"           = { $env:RUSTDOCFLAGS = "-D warnings"; cargo doc --workspace --no-deps }
             "lint"          = { python tools/lint.py }
         }

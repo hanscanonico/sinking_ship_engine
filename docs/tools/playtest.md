@@ -64,6 +64,14 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
   example of `bots`) plays hard bots' matches into replays, each with its hits, throws and breaks
   listed by the second; film one through any seat's eyes with `--replay F --at T --seat N`, two
   runs at a time (three at 1080x1920 fill 8 GB of video memory and slow each other).
+- Look at pictures with `python tools/sheet.py PICTURE... [--out FILE]` (ADR 0603), then read the
+  sheet it names (`playtest-out/sheet.jpg` if not told): files, globs or folders of frames, each
+  named, as large as one read shows them.
+  - Two films in step, one under the other: `playtest-out/{old,new}/rec/eyes#39,41,60`. `#60-90/10`
+    takes every tenth frame, `#60-/10` to the end; a folder alone gives 12 spread over it.
+  - A part, enlarged up to 4 times: `a.png@500,450,1300,900` (left, top, right, bottom; or shares,
+    `@0.2,0.25,0.65,0.65`); `--crop` for the same part of every picture.
+  - `--bare` leaves the names off: for blind reviewers, who must not read which build is which.
 - The intro film, whole or a shot at a time: `docs/tools/film.md`.
 - Read the log with `python tools/log.py [--log FILE]`: a summary (kinds, banners, body, results,
   slow frames, shots, problems); `--kind feed,banner --seat N --from 1:30 --to 2:00 --grep TEXT`
