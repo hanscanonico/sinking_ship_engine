@@ -196,17 +196,17 @@ impl BotThrows {
     }
 
     /// Away from every edge a shove could put it over from here, the nearer the more; zero, safe.
-    pub fn inboard(&self, me: &Snapshot, now_pos: Vec3, pose: &Arc<ShipPose>) -> Vec2 {
+    pub fn inboard(&self, me: &Snapshot, now_pos: Vec3, speed: f64, pose: &Arc<ShipPose>) -> Vec2 {
         let mine = Struck {
             at: now_pos,
             surface: snap::int(me, "surface"),
             guarded: false,
         };
-        let carry = self.carried(self.rules.knockback, false, 0.0);
+        let carry = self.carried(speed, false, 0.0);
         let mut push = Vec2::ZERO;
         for index in 0..BotFooting::PROBES {
             let way = BotFooting::probe(index);
-            let edge = self.sent_over(&mine, way, self.rules.knockback, pose);
+            let edge = self.sent_over(&mine, way, speed, pose);
             if edge < f64::INFINITY {
                 push = push - (way * SimMath::max(1.0 - (edge / carry), 0.2));
             }

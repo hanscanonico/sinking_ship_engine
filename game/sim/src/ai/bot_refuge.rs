@@ -129,7 +129,12 @@ impl BotRefuge {
         onward: bool,
     ) -> Vec<walk_graph::Portal> {
         let mut graph = self.graph.borrow_mut();
-        if zone == WalkGraph::NONE || graph.floor_height(zone, at, pose) >= self.clear_by {
+        if zone == WalkGraph::NONE {
+            return Vec::new();
+        }
+
+        // Up a stair its feet are clear before it is out: no way but back down is dry (ADR 0601).
+        if !onward && graph.floor_height(zone, at, pose) >= self.clear_by {
             return Vec::new();
         }
 

@@ -24,6 +24,9 @@ pub struct CargoDodge {
 }
 
 impl CargoDodge {
+    /// Metres on, where what holds it is met.
+    const HELD_M: f64 = 0.1;
+
     pub fn new(profile: Arc<BotProfile>, rules: Arc<BrawlRules>, cargo: Vec<ShipProp>) -> Self {
         let dodged = cargo
             .iter()
@@ -102,6 +105,15 @@ impl CargoDodge {
                 continue;
             }
 
+            if self.held(
+                &self.cargo[snap::int(entry, "prop") as usize],
+                pos,
+                way,
+                surfaces,
+            ) {
+                continue;
+            }
+
             nearest = ahead;
             dodge = if aside != Vec2::ZERO {
                 aside.normalized()
@@ -111,5 +123,15 @@ impl CargoDodge {
         }
 
         dodge
+    }
+
+    /// Against a rail or a wall that way it rolls at nobody, however steep she lies (ADR 0601).
+    fn held(&self, prop: &ShipProp, pos: Vec3, way: Vec2, surfaces: &Surfaces) -> bool {
+        let (step, railing) = (self.rules.step_height, self.rules.railing_height);
+        let way = Vec3::new(way.x, 0.0, way.y);
+        let on = surfaces.under(pos, step, Surfaces::NONE);
+        let side = pos + way * (prop.radius + Self::HELD_M);
+        surfaces.any_rail(pos + way * Self::HELD_M, prop.radius, on, step, railing)
+            || surfaces.blocked(pos, side, prop.height, step)
     }
 }

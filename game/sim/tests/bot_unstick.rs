@@ -8,11 +8,14 @@ use common::bots::{self, flooded, goes_at_anyone, tier, BotMatch};
 use common::{deck, matches, sims, sinking};
 use indexmap::IndexMap;
 use sim::ai::bot_chase::BotChase;
+use sim::ai::bot_headway::BotHeadway;
 use sim::ai::bot_unstick::{BotUnstick, Try};
 use sim::ai::{BotRefuge, WalkGraph};
 use sim::bonus_state::BonusState;
 use sim::player_state::PlayerBody;
+use sim::prop_state::PropBody;
 use sim::sim_event::EventKind;
+use sim::sim_math::SimMath;
 use sim::{InputFrame, MatchSim, Surfaces, Ticks, Vec2, Vec3};
 use sim::{Rect2, ShipLayout, ShipPlatform, ShipRamp, ShipRoom};
 
@@ -60,6 +63,26 @@ fn it_tries_one_thing_after_another_until_it_gets_on() {
         "two metres on, it is not stuck"
     );
     assert_eq!(tried(&mut unstick, on, 0.2), [Try::Shove], "then it is");
+    for (slope, what) in [(0.0, "a floor"), (0.87, "the ferry's stair")] {
+        let mut paces = BotUnstick::new(Arc::new(deck::rules()));
+        let to_and_fro = |tick: i32| {
+            let off = f64::from((tick % 18 - 9).abs()) * 0.16;
+            here + Vec3::new(off, off * slope, 0.0)
+        };
+        let tried: Vec<Try> = (0..Ticks::from_seconds(7.0))
+            .filter_map(|tick| paces.tries(to_and_fro(tick), true))
+            .collect();
+        assert_eq!(tried, first, "to and fro on {what} is getting nowhere too");
+    }
+
+    let mut falls = BotUnstick::new(Arc::new(deck::rules()));
+    assert_eq!(tried(&mut falls, here, 1.9), []);
+    let under = here + Vec3::new(0.1, -2.5, 0.0);
+    assert_eq!(
+        tried(&mut falls, under, 1.9),
+        [],
+        "it fell to another floor"
+    );
     let stands = (0..Ticks::from_seconds(20.0)).all(|_| unstick.tries(on, false).is_none());
     assert!(stands, "standing of its own will, it tries nothing");
 }
@@ -146,6 +169,140 @@ fn a_bot_lets_be_a_seat_its_shoves_do_not_move() {
     }
 
     assert!((2..=5).contains(&landed), "{landed} shoves landed in 8 s");
+}
+
+/// Leaning off one edge and then off another took it a stride each way, to the end of the match.
+#[test]
+fn a_bot_leaning_off_edges_comes_to_stand() {
+    let sinking = sims::scenario_of(
+        &[[0.0, 0.96, 2.64, 0.0], [sims::HELD, 0.96, 2.64, 0.0]],
+        0.0,
+    );
+    let mut swaying = Vec::new();
+    for z in [-1.25, -1.1, -0.95] {
+        let layout = deck::layout("barque");
+        let mut sim = sims::sim(2, Some(sinking.clone()), Some(layout));
+        for (prop, seat) in [(2, 1), (3, 0)] {
+            sim.state.props[prop].body = PropBody::Held;
+            sim.state.props[prop].holder = seat;
+        }
+
+        sims::place(&mut sim, 0, Vec3::new(-16.5, 2.2, z), 180.0);
+        let mut hard = tier("hard");
+        hard.spar_until = 0.0;
+        hard.hunt_weight = 0.0;
+        let mut duel = BotMatch::new(sim, Arc::new(hard));
+        let mut walked = 0;
+        for tick in 0..Ticks::from_seconds(10.0) {
+            sims::place(&mut duel.sim, 1, Vec3::new(-20.5, 2.2, 0.3), 0.0);
+            duel.step();
+            let settled = tick >= Ticks::from_seconds(5.0);
+            walked += i32::from(settled && duel.seat().last_move != sim::Vec2i::ZERO);
+        }
+
+        swaying.push((z, walked, duel.seat().pos));
+    }
+
+    let most = Ticks::RATE;
+    assert!(
+        swaying.iter().all(|(_, walked, _)| *walked < most),
+        "ticks walked of the last five seconds: {swaying:.2?}"
+    );
+}
+
+/// On the Titanic's C deck, its door leaves a body a lane of 8 cm that no search found.
+#[test]
+fn a_bot_comes_out_of_a_niche_by_a_door_a_body_just_fits() {
+    let sinking = sims::scenario_of(
+        &[[0.0, 6.88, -1.41, 0.0], [sims::HELD, 6.88, -1.41, 0.0]],
+        0.0,
+    );
+    let layout = deck::layout("titanic");
+    let mut sim = sims::sim(2, Some(sinking), Some(layout));
+    let niche = Vec3::new(92.9, 1.5625, 2.8125);
+    sims::place(&mut sim, 0, niche, 90.0);
+    let mut duel = BotMatch::new(sim, Arc::new(tier("hard")));
+    let mut out_at = None;
+    for tick in 0..Ticks::from_seconds(20.0) {
+        sims::place(&mut duel.sim, 1, Vec3::new(-60.0, 8.375, -9.0), 0.0);
+        duel.step();
+        let at = duel.seat().pos;
+        if out_at.is_none() && at.x < 91.0 {
+            out_at = Some(tick);
+        }
+    }
+
+    let out_at = out_at.map(Ticks::to_seconds);
+    assert!(
+        out_at.is_some_and(|after| after < 8.0),
+        "out of it after {out_at:?} s"
+    );
+}
+
+/// The shortest way over the deck is through the galley, whose own way back was out by the door.
+#[test]
+fn a_bot_goes_through_a_room_to_what_lies_on_its_own_deck() {
+    let mut sim = sims::sim(2, None, Some(deck::layout("barque")));
+    let there = Vec3::new(0.8, 0.0, 2.55);
+    sims::place(&mut sim, 0, Vec3::new(-6.6, 0.0, 0.0), 0.0);
+    let mut duel = BotMatch::new(sim, Arc::new(goes_at_anyone(tier("hard"))));
+    let mut nearest = f64::INFINITY;
+    for _ in 0..Ticks::from_seconds(8.0) {
+        sims::place(&mut duel.sim, 1, there, 180.0);
+        duel.step();
+        nearest = SimMath::min(nearest, duel.seat().pos.distance_to(there));
+    }
+
+    assert!(nearest < 1.5, "never nearer than {nearest:.2} m");
+}
+
+/// The way it found standing on the stair led back over it, and off it a bot was sent up again.
+#[test]
+fn a_bot_shoved_onto_a_stair_goes_round_it_once_off() {
+    let mut stood = Vec::new();
+    for (x, z) in [(4.2, -3.1), (3.9, -2.8), (4.4, -3.2)] {
+        let mut sim = sims::sim(2, None, Some(deck::layout("trawler")));
+        let there = Vec3::new(-5.0, 0.0, 1.2);
+        sims::place(&mut sim, 0, Vec3::new(x, (x - 4.6) * 0.815, z), 180.0);
+        let mut duel = BotMatch::new(sim, Arc::new(goes_at_anyone(tier("hard"))));
+        let mut nearest = f64::INFINITY;
+        for _ in 0..Ticks::from_seconds(10.0) {
+            sims::place(&mut duel.sim, 1, there, 180.0);
+            duel.step();
+            nearest = SimMath::min(nearest, duel.seat().pos.distance_to(there));
+        }
+
+        stood.push(nearest);
+    }
+
+    assert!(
+        stood.iter().all(|off| *off < 1.5),
+        "never nearer than {stood:.2?} m"
+    );
+}
+
+#[test]
+fn pacing_round_one_place_is_no_headway() {
+    let mut headway = BotHeadway::new(Arc::new(deck::rules()));
+    let second = Ticks::RATE;
+    // A metre and back, a step of 0.16 m a tick.
+    let at = |tick: i32| Vec3::new(f64::from((tick % 12 - 6).abs()) * 0.16, 0.0, 0.0);
+    for tick in 0..second * 4 {
+        headway.saw(at(tick), true, tick);
+        let held = headway.stalled_for(tick) >= second;
+        assert_eq!(held, tick >= second * 3, "tick {tick}");
+    }
+
+    headway.goes_round(second * 4);
+    assert!(
+        headway.stalled_for(second * 4 + 1) < second,
+        "it tries anew"
+    );
+    let mut walks = BotHeadway::new(Arc::new(deck::rules()));
+    for tick in 0..second * 4 {
+        walks.saw(Vec3::new(f64::from(tick) * 0.16, 0.0, 0.0), true, tick);
+        assert!(walks.stalled_for(tick) < second, "a walk is headway");
+    }
 }
 
 #[test]

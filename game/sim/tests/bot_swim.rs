@@ -6,12 +6,15 @@ use std::sync::Arc;
 
 use common::bots::BotMatch as Duel;
 use common::bots::{self, bot, flooded};
-use common::{deck, sims, sinking};
+use common::{deck, matches, sims, sinking};
 use indexmap::IndexMap;
-use sim::ai::WalkGraph;
+use sim::ai::{BotRefuge, BotSwim, WalkGraph};
+use sim::bonus_state::BonusState;
 use sim::player_state::PlayerBody;
+use sim::seat_rules::SeatRules;
+use sim::shared::Shared;
 use sim::sim_math::SimMath;
-use sim::{MatchSim, Ticks, Vec3};
+use sim::{MatchSim, Surfaces, Ticks, Vec2, Vec3};
 
 const SEED: i64 = 1701;
 
@@ -51,6 +54,45 @@ fn a_swimmer_in_a_flooded_corridor_swims_out_up_the_stair() {
 
     assert!(!duel.seat().is_out(), "the cold did not take it");
     assert!(dry, "it stood on the main deck: at {:?}", duel.seat().pos);
+}
+
+/// Its feet clear on the stair, it turned back down it, and up again at the foot, for minutes.
+#[test]
+fn a_bot_wading_goes_on_up_a_stair_its_feet_are_clear_on() {
+    let layout = deck::layout("steamer");
+    let settled = sinking::scenario_of(&[[0.0, 2.0, -5.0, 0.0]], 0.0);
+    let sim = sims::sim(2, Some(settled), Some(layout.clone()));
+    let pose = Arc::new(sim.pose());
+    let surfaces = sim.surfaces;
+    let hard = Arc::new(bots::tier("hard"));
+    let graph = Shared::new(WalkGraph::new(
+        Arc::new(layout),
+        surfaces.clone(),
+        Arc::new(deck::rules()),
+    ));
+    let refuges = BotRefuge::new(graph.clone(), Arc::clone(&hard));
+
+    // Her main deck's low end awash, up the after stair to her poop.
+    let zone_at = |at: Vec3| {
+        let on = surfaces.borrow().under(at, 0.35, Surfaces::NONE);
+        (graph.borrow().zone_at(at, on), on)
+    };
+    let (foot, head) = (Vec3::new(-11.0, 0.0, -3.8), Vec3::new(-14.0, 1.2, -3.8));
+    let (up, _) = zone_at(Vec3::new(-14.5, 1.2, -3.8));
+    for share in [0.2, 0.3, 0.4] {
+        let at = foot.lerp(head, share);
+        let (zone, on) = zone_at(at);
+        let clear = graph.borrow_mut().floor_height(zone, at, &pose);
+        assert!(
+            clear >= hard.climb_margin_m,
+            "{share}: its feet {clear} m clear"
+        );
+        let mut found = graph.borrow_mut().search(at, on, &pose, false, false, None);
+        let refuge = graph.borrow_mut().highest_in(&mut found, &pose);
+        let way = |onward| refuges.wade_out(zone, at, on, &pose, refuge, onward);
+        assert!(way(false).is_empty(), "{share}: it sets out on no wade");
+        assert_eq!(way(true).last().map(|leg| leg.to_zone), Some(up), "{share}");
+    }
 }
 
 /// It waits until its meter is down to what the swim to the boat deck costs.
@@ -188,4 +230,189 @@ fn a_bot_trapped_below_deck_wades_out() {
         "it got up to the main deck: at {:?}",
         duel.seat().pos
     );
+}
+
+/// Up a dry stair onto a deck awash, it swam at its ladder over the stairwell and fell back in.
+#[test]
+fn a_swimmer_on_its_route_goes_round_a_dry_stairwell() {
+    let layout = deck::layout("barque");
+    for sink in [0.9, 1.1, 1.3, 1.5] {
+        let mut sim =
+            MatchSim::create(&Arc::new(sims::config(2, None, SEED, Some(layout.clone()))));
+        bots::hold(&mut sim, &flooded(&layout, sink, &IndexMap::new()));
+        sims::place(&mut sim, 1, Vec3::new(18.0, 2.2, 0.0), 0.0);
+        sims::place(&mut sim, 0, Vec3::new(-7.61, -0.175, -2.87), 0.0);
+        let mut duel = Duel::new(sim, Arc::new(bots::tier("hard")));
+        let mut dips = 0;
+        let mut was = PlayerBody::Grounded;
+        for _ in 0..Ticks::from_seconds(15.0) {
+            duel.step();
+            let now = duel.seat().body;
+            dips += i32::from(now == PlayerBody::Swimming && was != now);
+            was = now;
+        }
+
+        let at = duel.seat().pos;
+        assert!(
+            dips <= 2 && at.y > 2.0,
+            "{sink} m down: {dips} dips, then at {at:?}"
+        );
+    }
+}
+
+/// Seen from one stroke and hidden from the next, it swam to and fro between them for 45 s.
+#[test]
+fn a_swimmer_holds_to_a_way_out_hidden_a_stroke_on() {
+    let rules = Arc::new(deck::rules());
+    let mine = Arc::new(SeatRules::of(&rules, None, None));
+    let layout = deck::layout("ferry");
+    let settled = sinking::scenario_of(&[[0.0, 2.35, -5.2, 6.5]], 0.0);
+    let sim = sims::sim(2, Some(settled), Some(layout.clone()));
+    let pose = Arc::new(sim.pose());
+    let graph = Shared::new(WalkGraph::new(
+        Arc::new(layout),
+        sim.surfaces,
+        Arc::clone(&rules),
+    ));
+    let profile = Arc::new(bots::tier("hard"));
+    let swimmer = || BotSwim::new(graph.clone(), Arc::clone(&rules), Arc::clone(&profile));
+    let afloat = |x: f64, z: f64| {
+        let at = Vec3::new(x, 0.0, z);
+        at.with_y(pose.water_height(at) - rules.swim_depth)
+    };
+    let straight = |at: Vec3| {
+        let mut swim = swimmer();
+        swim.find(rules.cold_meter, at, &pose, &mine);
+        let aim = swim.way_out.map(|climb| climb.aim);
+        aim.filter(|_| swim.via == Vec3::INF)
+    };
+    let mut held = 0;
+    for step in 0..16 {
+        let here = afloat(-30.0 + (f64::from(step) * 0.4), 7.0);
+        let Some(aim) = straight(here) else { continue };
+        let stroke = Vec2::new(aim.x - here.x, aim.z - here.z).normalized() * 0.3;
+        let on = afloat(here.x + stroke.x, here.z + stroke.y);
+        if straight(on).is_some() {
+            continue;
+        }
+
+        let mut swim = swimmer();
+        swim.gets_nowhere(here, 1, true);
+        swim.find(rules.cold_meter, here, &pose, &mine);
+        swim.gets_nowhere(on, 2, true);
+        swim.find(rules.cold_meter, on, &pose, &mine);
+        assert_eq!(swim.goal(), aim, "a stroke on from {here:?}");
+        swim.lets_be(3);
+        swim.find(rules.cold_meter, on, &pose, &mine);
+        assert_ne!(swim.goal(), aim, "held off it, it lets it be: {on:?}");
+        held += 1;
+    }
+
+    assert!(held > 0, "no way out was hidden a stroke on");
+}
+
+/// To and fro over 1.7 m it is off its last place for good, and gets nowhere.
+#[test]
+fn a_swimmer_lets_be_what_it_paces_round() {
+    let rules = Arc::new(deck::rules());
+    let layout = deck::layout("ferry");
+    let settled = sinking::scenario_of(&[[0.0, 2.35, -5.2, 6.5]], 0.0);
+    let sim = sims::sim(2, Some(settled), Some(layout.clone()));
+    let graph = Shared::new(WalkGraph::new(
+        Arc::new(layout),
+        sim.surfaces,
+        Arc::clone(&rules),
+    ));
+    let mut swim = BotSwim::new(graph, Arc::clone(&rules), Arc::new(bots::tier("hard")));
+    let to_and_fro = |tick: i32| Vec3::new(-14.0 + (f64::from(tick % 30) * 0.06), 1.57, 7.4);
+    let paces = (0..Ticks::from_seconds(4.0))
+        .position(|tick| swim.gets_nowhere(to_and_fro(tick), tick, true));
+    assert_eq!(paces, Some(Ticks::from_seconds(3.0) as usize));
+    let on = |tick: i32| Vec3::new(-14.0 + (f64::from(tick) * 0.07), 1.57, 7.4);
+    let mut swim_on = (1000..1400).filter(|tick| swim.gets_nowhere(on(*tick), *tick, true));
+    assert_eq!(swim_on.next(), None, "swimming on, it gets somewhere");
+}
+
+/// The barque's after stairwell to port: x and z from, then to.
+const STAIRWELL: [f64; 4] = [-10.4, -3.1, -7.4, -2.0];
+
+#[test]
+fn a_swimmer_swims_round_by_no_dry_stairwell() {
+    let rules = Arc::new(deck::rules());
+    let mine = Arc::new(SeatRules::of(&rules, None, None));
+    let layout = deck::layout("barque");
+    let mut sim = sims::sim(2, None, Some(layout.clone()));
+    bots::hold(&mut sim, &flooded(&layout, 1.6, &IndexMap::new()));
+    let pose = Arc::new(sim.pose());
+    let graph = Shared::new(WalkGraph::new(
+        Arc::new(layout),
+        sim.surfaces.clone(),
+        Arc::clone(&rules),
+    ));
+    let profile = Arc::new(bots::tier("hard"));
+    let [west, north, east, south] = STAIRWELL;
+    let over = |at: Vec2, by: f64| {
+        at.x > west - by && at.x < east + by && at.y > north - by && at.y < south + by
+    };
+    let (mut round, mut legs) = (0, Vec::new());
+    for along in 0..34 {
+        for across in 0..16 {
+            let at = Vec2::new(
+                -12.1 + (f64::from(along) * 0.3),
+                -4.8 + (f64::from(across) * 0.3),
+            );
+            if over(at, rules.body_radius * 2.0) {
+                continue;
+            }
+
+            let here = Vec3::new(at.x, 0.0, at.y);
+            let here = here.with_y(pose.water_height(here) - rules.swim_depth);
+            let mut swim = BotSwim::new(graph.clone(), Arc::clone(&rules), Arc::clone(&profile));
+            swim.find(rules.cold_meter, here, &pose, &mine);
+            if swim.via == Vec3::INF || swim.way_out.is_none() {
+                continue;
+            }
+
+            round += 1;
+            let to = Vec2::new(swim.via.x, swim.via.z);
+            if (0..=40).any(|part| over(at.lerp(to, f64::from(part) / 40.0), 0.1)) {
+                legs.push((at, to));
+            }
+        }
+    }
+
+    assert!(round > 0, "no swimmer there went round by open water");
+    assert!(legs.is_empty(), "over the stairwell: {legs:?}");
+}
+
+/// It falls down the stairwell on the way, climbs out and is as far off as before.
+#[test]
+fn a_swimmer_that_falls_in_short_of_a_bonus_lets_it_be() {
+    let layout = deck::layout("barque");
+    let rules = matches::bonus_rules_of(600.0, 45.0, 0.0, Some(vec![matches::double_life()]));
+    for past in [-11.6, -12.6, -13.6] {
+        let mut sim = sims::bonus_sim(Some(rules.clone()), 2, Some(layout.clone()), None);
+        bots::hold(&mut sim, &flooded(&layout, 1.3, &IndexMap::new()));
+        sims::place(&mut sim, 1, Vec3::new(18.0, 2.2, 0.0), 0.0);
+        sims::place(&mut sim, 0, Vec3::new(-7.61, -0.175, -2.55), 0.0);
+        let at = Vec3::new(past, 0.0, -2.55);
+        let id = sim.state.next_bonus_id();
+        let sea = sim.pose().water_height(at);
+        let bonus = BonusState::loose(0, id, 0, at.with_y(sea), true);
+        sim.state.bonuses.push(bonus);
+        let mut duel = Duel::new(sim, Arc::new(bots::tier("hard")));
+        let (mut dips, mut was) = (0, PlayerBody::Grounded);
+        for _ in 0..Ticks::from_seconds(15.0) {
+            duel.step();
+            let now = duel.seat().body;
+            dips += i32::from(now == PlayerBody::Swimming && was != now);
+            was = now;
+        }
+
+        let at = duel.seat().pos;
+        assert!(
+            dips <= 3 && at.y > 2.0,
+            "{past}: {dips} dips, then at {at:?}"
+        );
+    }
 }

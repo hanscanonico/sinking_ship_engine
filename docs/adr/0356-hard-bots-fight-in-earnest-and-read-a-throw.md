@@ -1,6 +1,6 @@
 # 0356 — Hard bots fight in earnest from the time she goes, and read a throw
 
-Status: accepted (2026-12-22); revised by 0596 (its tempers); revises 0056 (when a bot spars), 0081 (what breaks its patience) and 0106 (a bot hanging off her)
+Status: accepted (2026-12-22); revised by 0596 (its tempers), 0600 (its charges, and the edges it keeps off); revises 0056 (when a bot spars), 0081 (what breaks its patience) and 0106 (a bot hanging off her)
 
 Summary: Hard bots fight in earnest from 13% of her decks under, not 45%, and read a throw (`BotThrows`): whom a shove would put over an edge or a vaulted railing, straight, aside or charged, and where they could be thrown themselves; stand-offs broken off, grudges, tempers, steadier hands; `rivals` plays two profiles in one match, the soak takes `--tier`; 71% of wins against the hard bots before
 

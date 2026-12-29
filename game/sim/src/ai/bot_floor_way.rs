@@ -44,6 +44,8 @@ pub struct BotFloorWay {
     short: bool,
     /// RoundAbout since its last search: it looks for a way though a walk straight holds.
     asked: bool,
+    /// A square holds a body that stands anywhere in it, not in its middle alone.
+    nudges: bool,
     /// Cell's found none from beyond Narrow: it looks again only within Narrow (#567).
     beyond: bool,
     /// In a lane no square fits (ADR 0225): it makes for the nearest that a body stands on.
@@ -196,6 +198,9 @@ impl BotFloorWay {
     /// Of a body's radius, a walk straight's: a doorway's jamb it lines up on blocks no walk.
     pub const LEAN: f64 = 0.5;
 
+    /// Of a stride, where a walk straight is looked at for a stair as well.
+    const PARTS: [f64; 3] = [0.25, 0.5, 0.75];
+
     /// The most ways it looks for along one leg once off the last it found.
     const FINDS: i32 = 4;
 
@@ -242,6 +247,7 @@ impl BotFloorWay {
             way_to: Vec3::INF,
             short: false,
             asked: false,
+            nudges: false,
             beyond: false,
             pinched: false,
             settled: 0,
@@ -326,7 +332,7 @@ impl BotFloorWay {
 
     /// Within Near of its way round: through whatever zones, it is still on its leg.
     pub fn holds(&self, leg: Option<&walk_graph::Portal>, from: Vec3) -> bool {
-        leg.is_some() && Self::same_leg(self.way_leg.as_ref(), leg) && self.nearest(from) != -1
+        Self::same_leg(self.way_leg.as_ref(), leg) && self.nearest(from) != -1
     }
 
     /// The C#'s ReferenceEquals of two legs.
@@ -451,6 +457,13 @@ impl BotFloorWay {
             self.way = self.toward_end(look, end, true, narrow);
         }
 
+        if self.way.is_empty() && self.settled > 1 {
+            // Her 0.84 m ones leave a lane of 8 cm, between Finer's middles too (ADR 0601).
+            self.nudges = true;
+            self.way = self.toward_end(look, end, true, narrow);
+            self.nudges = false;
+        }
+
         self.way_to = end;
         // Its own square settled and no other: none beside it holds a body.
         self.pinched = self.way.is_empty() && self.settled == 1;
@@ -496,18 +509,14 @@ impl BotFloorWay {
 
     /// A square a body stands on with two beside it: a search from it has somewhere to go.
     fn open_floor(&self, deck: &Surfaces, point: Vec3, side: f64, keep: &[i32]) -> bool {
-        let holds = |at: Vec3| {
-            let surface = deck.under(at, self.rules.step_height, Surfaces::NONE);
-            self.stands(deck, at, surface, keep, self.snug)
-        };
-        if !holds(point) {
+        if !self.stands_at(deck, point, keep) {
             return false;
         }
 
         let beside = [(side, 0.0), (-side, 0.0), (0.0, side), (0.0, -side)];
         let mut held = 0;
         for (dx, dz) in beside {
-            if holds(Vec3::new(point.x + dx, point.y, point.z + dz)) {
+            if self.stands_at(deck, Vec3::new(point.x + dx, point.y, point.z + dz), keep) {
                 held += 1;
             }
         }
@@ -537,12 +546,14 @@ impl BotFloorWay {
             deck,
             from,
             surface,
+            leg,
             keep,
             ..
         } = *look;
         let short_by = if narrow { 0.0 } else { Self::LOOK };
         let mut way = self.find_on(deck, from, end, keep, fine, short_by);
-        if !way.is_empty() && way[way.len() - 1] != end {
+        // To a point of its own zone it goes by any room and stays on its way (BotBrain::route).
+        if leg.is_some() && !way.is_empty() && way[way.len() - 1] != end {
             way = self.in_its_zone(deck, way, from, surface, end);
         }
 
@@ -663,8 +674,19 @@ impl BotFloorWay {
         let steps = SimMath::ceil_to_int(length / stride);
         let mut feet = from.y;
         for index in 1..steps + 1 {
-            let at = Vec2::new(from.x, from.z) + (way * (length * index as f64 / steps as f64));
-            let point = Vec3::new(at.x, feet, at.y);
+            let stepped = |part: f64| {
+                let at = way * (length * (index as f64 - 1.0 + part) / steps as f64);
+                Vec3::new(from.x + at.x, feet, from.z + at.y)
+            };
+            // Between two strides, the corner of a stairwell: past it, a bot is sent up again.
+            for part in Self::PARTS {
+                let on = deck.under(stepped(part), self.rules.step_height, Surfaces::NONE);
+                if deck.is_ramp(on) && !keep.contains(&on) {
+                    return false;
+                }
+            }
+
+            let point = stepped(1.0);
             let surface = deck.under(point, self.rules.step_height, Surfaces::NONE);
             if !self.stands(deck, point, surface, keep, self.lean) {
                 return false;
@@ -877,8 +899,7 @@ impl BotFloorWay {
 
         let mut back = reached;
         while back != -1 {
-            let middle = grid.middle(back);
-            way.push(Vec3::new(middle.x, from.y, middle.y));
+            way.push(self.point_in(deck, back, &grid, from.y, keep));
             back = self.came[back as usize];
         }
 
@@ -942,7 +963,7 @@ impl BotFloorWay {
         if let Some((column, row)) = grid.lattice {
             let square = (column + (cell % grid.width), row + (cell / grid.width));
             if let Some(stands) = self.plans.stands(deck, grid.fine, grid.side, square, feet) {
-                return stands;
+                return stands || self.nudged(deck, cell, grid, feet, keep).is_some();
             }
         }
 
@@ -950,6 +971,44 @@ impl BotFloorWay {
         let point = Vec3::new(middle.x, feet, middle.y);
         let surface = deck.under(point, self.rules.step_height, Surfaces::NONE);
         self.plans.stood_on(deck, surface);
+        self.stands(deck, point, surface, keep, self.snug)
+            || self.nudged(deck, cell, grid, feet, keep).is_some()
+    }
+
+    /// Off its middle, where a body stands: a third of a square, so no wider lane falls between.
+    fn nudged(
+        &self,
+        deck: &Surfaces,
+        cell: i32,
+        grid: &Grid,
+        feet: f64,
+        keep: &[i32],
+    ) -> Option<Vec3> {
+        if !self.nudges {
+            return None;
+        }
+
+        let middle = grid.middle(cell);
+        let off = grid.side / 3.0;
+        [(off, 0.0), (-off, 0.0), (0.0, off), (0.0, -off)]
+            .into_iter()
+            .map(|(dx, dz)| Vec3::new(middle.x + dx, feet, middle.y + dz))
+            .find(|point| self.stands_at(deck, *point, keep))
+    }
+
+    /// Where its way goes through a square: its middle, unless only off it a body stands.
+    fn point_in(&self, deck: &Surfaces, cell: i32, grid: &Grid, feet: f64, keep: &[i32]) -> Vec3 {
+        let middle = grid.middle(cell);
+        let point = Vec3::new(middle.x, feet, middle.y);
+        if !self.nudges || self.stands_at(deck, point, keep) {
+            return point;
+        }
+
+        self.nudged(deck, cell, grid, feet, keep).unwrap_or(point)
+    }
+
+    fn stands_at(&self, deck: &Surfaces, point: Vec3, keep: &[i32]) -> bool {
+        let surface = deck.under(point, self.rules.step_height, Surfaces::NONE);
         self.stands(deck, point, surface, keep, self.snug)
     }
 
