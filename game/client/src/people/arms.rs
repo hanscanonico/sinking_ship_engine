@@ -119,8 +119,10 @@ impl Rig {
         if let Some(idle) = figure.clip("Idle") {
             idle.sample(0.0, true, &mut base);
         }
-        if let Some(head) = node("head".into()) {
-            base[head].s *= first_person_arms::NO_HEAD;
+        // Down in the chest with the head: a neck left standing is drawn up to a point under the eye.
+        if let Some(neck) = node("neck_01".into()) {
+            base[neck].t = Vec3::ZERO;
+            base[neck].s *= first_person_arms::NO_HEAD;
         }
         let mut globals = Vec::new();
         globals_into(skeleton, &base, &mut globals);
@@ -1044,6 +1046,35 @@ mod tests {
                         "{}: tip {thumb} tucked",
                         what(4)
                     );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn no_neck_stands_up_before_the_eye() {
+        for (name, figure) in crate::people::tests::filed_figures() {
+            let skeleton = &figure.skeleton;
+            let rig = Rig::new(figure, 0).expect("two arms");
+            let (mut globals, mut joints) = (Vec::new(), Vec::new());
+            palette_into(skeleton, &rig.base, &mut globals, &mut joints);
+            let above = ["neck_01", "head"].map(|bone| node(figure, bone));
+            for part in figure.parts.iter().filter(|p| p.name == "Body") {
+                for v in &part.vertices {
+                    let bones = || v.joints.iter().map(|&j| j as usize).zip(v.weights);
+                    let hung: f32 = bones()
+                        .filter(|(j, _)| above.contains(&skeleton.joint_nodes[*j]))
+                        .map(|(_, weight)| weight)
+                        .sum();
+                    if hung < 0.5 {
+                        continue;
+                    }
+                    let rest = Vec3::from(v.base.pos);
+                    let at: Vec3 = bones()
+                        .map(|(j, weight)| joints[j].transform_point3(rest) * weight)
+                        .sum();
+                    let over = at.y - rig.shoulders.y;
+                    assert!(over < 0.0, "{name}: skin {over:.3} m over its shoulders");
                 }
             }
         }
