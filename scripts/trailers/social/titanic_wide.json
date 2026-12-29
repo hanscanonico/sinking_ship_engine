@@ -1,0 +1,105 @@
+{
+ "out": "trailers-out/social/titanic_wide.mp4",
+ "gain_db": 1.5,
+ "fps": 30,
+ "size": [
+  1920,
+  1080
+ ],
+ "music": {
+  "file": "assets/audio/music/last.ogg",
+  "from": 0,
+  "gain_db": -7,
+  "fade_in": 0,
+  "fade_out": 1.2
+ },
+ "clips": [
+  {
+   "shot": "trailers-out/social_wide/ti_split",
+   "from": 0.9,
+   "to": 4.5,
+   "sound_db": 5
+  },
+  {
+   "shot": "trailers-out/social_wide/ti_brawl",
+   "from": 0.1,
+   "to": 1.9,
+   "sound_db": 3
+  },
+  {
+   "shot": "trailers-out/social_wide/ti_brawl",
+   "from": 2.2,
+   "to": 4.0,
+   "sound_db": 3
+  },
+  {
+   "shot": "trailers-out/social_wide/ti_397",
+   "from": 1.2,
+   "to": 4.2,
+   "sound_db": 3
+  },
+  {
+   "shot": "trailers-out/social_wide/ti_456",
+   "from": 1.8,
+   "to": 4.2,
+   "sound_db": 3
+  },
+  {
+   "shot": "trailers-out/social_wide/ti_late",
+   "from": 1.0,
+   "to": 4.6,
+   "sound_db": 4
+  },
+  {
+   "card": "title",
+   "seconds": 3.0,
+   "shot": "trailers-out/social_wide/ti_late",
+   "from": 4.6,
+   "dim": 0.6,
+   "dissolve": 0.3,
+   "fade_out": 0.3,
+   "lines_size": 24,
+   "lines": [
+    "Free for Windows",
+    "hanscanonico.itch.io/last-one-dry"
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "The Titanic breaks in two",
+   "from": 0,
+   "to": 3.3,
+   "at": "low",
+   "scale": 1.35
+  },
+  {
+   "text": "Nobody stops fighting",
+   "from": 3.7,
+   "to": 6.9,
+   "at": "low",
+   "scale": 1.35
+  },
+  {
+   "text": "Hold on",
+   "from": 7.35,
+   "to": 8.4,
+   "at": "low",
+   "scale": 1.35
+  },
+  {
+   "text": "Too late",
+   "from": 9.6,
+   "to": 11.6,
+   "at": "low",
+   "scale": 1.35
+  },
+  {
+   "text": "Last one dry wins",
+   "from": 12.9,
+   "to": 15.9,
+   "at": "low",
+   "scale": 1.35
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "out": "trailers-out/social/take_the_stairs.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "music": {
+  "file": "assets/audio/music/pulse.ogg",
+  "from": 0,
+  "gain_db": -9,
+  "fade_in": 0,
+  "fade_out": 1.2
+ },
+ "clips": [
+  {
+   "shot": "trailers-out/social/corr_front",
+   "from": 0.3,
+   "to": 4.5,
+   "sound_db": 5
+  },
+  {
+   "shot": "trailers-out/social/corr_flood",
+   "from": 0.3,
+   "to": 9.9,
+   "sound_db": 4
+  },
+  {
+   "card": "title",
+   "seconds": 2.7,
+   "shot": "trailers-out/social/corr_flood",
+   "from": 9.8,
+   "dim": 0.6,
+   "dissolve": 0.3,
+   "fade_out": 0.3,
+   "lines_size": 28,
+   "lines": [
+    "Free for Windows",
+    "hanscanonico.itch.io/last-one-dry"
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "The Titanic.\nE deck.",
+   "from": 0,
+   "to": 2.2,
+   "at": "top"
+  },
+  {
+   "text": "You hear\nsomething",
+   "from": 2.4,
+   "to": 4.1,
+   "at": "top"
+  },
+  {
+   "text": "The stairs are\nright there",
+   "from": 5.0,
+   "to": 7.4,
+   "at": "top"
+  },
+  {
+   "text": "Take the stairs",
+   "from": 8.4,
+   "to": 10.2,
+   "at": "top"
+  },
+  {
+   "text": "You did not\ntake the stairs",
+   "from": 11.0,
+   "to": 13.6,
+   "at": "top"
+  }
+ ]
+}
