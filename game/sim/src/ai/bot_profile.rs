@@ -83,9 +83,16 @@ pub struct BotProfile {
     /// Chance per think to step off the line of a seat within back_reach_m that could throw it.
     pub back_read: f64,
     pub back_reach_m: f64,
+    /// Chance per think to charge at a seat out of reach, within ambush_m, that it would throw.
+    pub ambush_read: f64,
+    pub ambush_m: f64,
+    /// Held this long at most for somebody to come in reach.
+    pub ambush_s: f64,
     /// Its way bends this much off edges it could be shoved over, a seat within inboard_from_m.
     pub inboard_weight: f64,
     pub inboard_from_m: f64,
+    /// The shove it keeps off edges for: 0 a quick one, 1 a charged one.
+    pub throw_fear: f64,
     /// Chance per think to shove a charging seat before it lets go, where a brace would break.
     pub charge_answer: f64,
     /// Braced this long at a seat that throws nothing, it lets go for brace_rest_s; 0: never.
@@ -215,8 +222,12 @@ impl Default for BotProfile {
             throw_read: 0.0,
             back_read: 0.0,
             back_reach_m: 0.0,
+            ambush_read: 0.0,
+            ambush_m: 0.0,
+            ambush_s: 0.0,
             inboard_weight: 0.0,
             inboard_from_m: 0.0,
+            throw_fear: 0.0,
             charge_answer: 0.0,
             brace_most_s: 0.0,
             brace_rest_s: 0.0,
@@ -286,6 +297,8 @@ impl BotProfile {
         "shove_lead",
         "throw_read",
         "back_read",
+        "ambush_read",
+        "throw_fear",
         "charge_answer",
         "grudge_weight",
         "temper_spread",
@@ -314,6 +327,8 @@ impl BotProfile {
     pub const NON_NEGATIVE: &'static [&str] = &[
         "aim_error_deg",
         "back_reach_m",
+        "ambush_m",
+        "ambush_s",
         "brace_most_s",
         "brace_rest_s",
         "inboard_weight",
@@ -520,8 +535,12 @@ impl BotProfile {
         "throw_read" => throw_read,
         "back_read" => back_read,
         "back_reach_m" => back_reach_m,
+        "ambush_read" => ambush_read,
+        "ambush_m" => ambush_m,
+        "ambush_s" => ambush_s,
         "inboard_weight" => inboard_weight,
         "inboard_from_m" => inboard_from_m,
+        "throw_fear" => throw_fear,
         "charge_answer" => charge_answer,
         "brace_most_s" => brace_most_s,
         "brace_rest_s" => brace_rest_s,

@@ -1,6 +1,6 @@
 # 0598 — A bot held where it goes tries something else
 
-Status: accepted (2026-12-28)
+Status: accepted (2026-12-28); revised by 0600 (a lean that gets a bot nowhere), 0601 (pacing is no headway)
 
 Summary: A bot walking nowhere tries what a player would, one thing after another (`BotUnstick`): shoves the crate, takes another door or stair, leaps out of a slot, backs out of the corner; what holds a nudge (off an edge, off the others, off a shove's line) for a second is stood at; a swim, a bonus, a ledge or a seat got nowhere with is let be; its feet are rounded as the sim's are, so on a wet roof it knows they are wet and climbs on hands and feet; a stair whose foot is awash is open from the stair as from the deck, and a deck awash is as deep as it is, not as it reads from a tread below it; called back up by the water twice in ten seconds, it stays up for eight; a body stopped by a deck's edge the tick it falls onto a stair lands on the stair, not under it; a match resumed from a snapshot recalls which crates rested; the soak counts `treads` and `bobs`
 

@@ -10,7 +10,8 @@ use sim::ai::bot_throws::{Struck, Throw};
 use sim::ai::{BotFooting, BotThrows};
 use sim::input_frame::InputFrame;
 use sim::match_sim::MatchSim;
-use sim::sim_event::EventKind;
+use sim::player_state::PlayerAction;
+use sim::sim_event::{EventKind, SimEvent};
 use sim::ticks::Ticks;
 use sim::{ShipPose, SimMath, Vec2, Vec3};
 
@@ -126,9 +127,119 @@ fn it_steps_off_the_line_of_a_seat_that_could_put_it_over() {
         let me = bots::seat_of(&seen, 0);
         let step = duel.off_the_line(&seen, &me, mine, 1.6, &pose);
         assert_eq!(step.is_some(), exposed, "{z} m off the middle");
-        let inboard = duel.inboard(&me, mine, &pose);
+        let inboard = duel.inboard(&me, mine, 8.0, &pose);
         assert_eq!(inboard.y < -0.1, exposed, "in from the side: {inboard:?}");
     }
+}
+
+/// Seat 1 stands `off` metres past the bot's edge, by the side a charge would send it over.
+fn beside_the_rail(sim: &mut MatchSim, off: f64) {
+    let gap = (deck::rules().body_radius * 2.0) + off;
+    let at = Vec3::new(-6.0, 0.0, 2.7);
+    sims::place(sim, 0, at - Vec3::new(0.0, 0.0, gap), 90.0);
+    sims::place(sim, 1, at, -90.0);
+}
+
+#[test]
+fn it_charges_before_a_seat_is_in_reach_and_lets_go_once_it_is() {
+    let mut hard = bots::goes_at_anyone(bots::tier("hard"));
+    hard.spar_until = 0.0;
+    let most = Ticks::from_seconds(hard.ambush_s);
+    let mut sim = MatchSim::create(&Arc::new(sims::config(2, Some(sims::calm()), 1, None)));
+    beside_the_rail(&mut sim, 2.2);
+    let mut duel = BotMatch::new(sim, Arc::new(hard));
+    let full = Ticks::from_seconds(deck::rules().charge_full);
+    for _ in 0..full + 20 {
+        beside_the_rail(&mut duel.sim, 2.2);
+        duel.step();
+    }
+    assert_eq!(duel.seat().action, PlayerAction::Charge, "it holds one");
+
+    beside_the_rail(&mut duel.sim, 0.5);
+    let mut landed = None;
+    for tick in 0..most {
+        let events = duel.step_events();
+        let lands = |event: &SimEvent| event.kind == EventKind::ShoveLanded && event.seat == 0;
+        if landed.is_none() && events.iter().any(lands) {
+            landed = Some((tick, duel.seat().is_charged()));
+        }
+        if events.iter().any(|event| {
+            event.seat == 1 && matches!(event.kind, EventKind::Vaulted | EventKind::Fell)
+        }) {
+            let (tick, charged) = landed.expect("sent by a shove");
+            assert!(charged && tick <= 10, "a whole charge, at once: {tick}");
+            return;
+        }
+    }
+
+    panic!("nobody went over: landed {landed:?}");
+}
+
+#[test]
+fn a_charge_nobody_comes_to_is_let_go() {
+    let mut hard = bots::goes_at_anyone(bots::tier("hard"));
+    hard.spar_until = 0.0;
+    let most = Ticks::from_seconds(hard.ambush_s);
+    let mut sim = MatchSim::create(&Arc::new(sims::config(2, Some(sims::calm()), 1, None)));
+    beside_the_rail(&mut sim, 2.2);
+    let mut duel = BotMatch::new(sim, Arc::new(hard));
+    let (mut run, mut longest) = (0, 0);
+    for _ in 0..most * 2 {
+        beside_the_rail(&mut duel.sim, 2.2);
+        duel.step();
+        let holds = duel.seat().action == PlayerAction::Charge;
+        run = if holds { run + 1 } else { 0 };
+        longest = longest.max(run);
+    }
+
+    assert!(
+        longest > most / 2 && longest <= most,
+        "{longest} ticks of {most}"
+    );
+}
+
+/// It hears a seat through a wall, and would tell it so by charging at the wall.
+#[test]
+fn it_charges_at_nobody_behind_a_wall() {
+    for (walled, charges) in [(false, true), (true, false)] {
+        let mut layout = deck::layout("flat_deck");
+        if walled {
+            layout.blockers.push(sim::ShipBlocker {
+                area: sim::Rect2::from_xywh(-9.0, 1.2, 6.0, 0.2),
+                top: 2.4,
+                ..sim::ShipBlocker::default()
+            });
+        }
+
+        let mut hard = bots::goes_at_anyone(bots::tier("hard"));
+        hard.spar_until = 0.0;
+        let calm = Some(sims::calm());
+        let mut sim = MatchSim::create(&Arc::new(sims::config(2, calm, 1, Some(layout))));
+        beside_the_rail(&mut sim, 2.2);
+        let mut duel = BotMatch::new(sim, Arc::new(hard));
+        let mut charged = false;
+        for _ in 0..Ticks::RATE * 2 {
+            beside_the_rail(&mut duel.sim, 2.2);
+            duel.step();
+            charged |= duel.seat().action == PlayerAction::Charge;
+        }
+
+        assert_eq!(charged, charges, "a wall between: {walled}");
+    }
+}
+
+#[test]
+fn it_keeps_off_an_edge_a_charge_would_reach() {
+    let (duel, pose) = duel();
+    let rules = deck::rules();
+    let mine = Vec3::new(-6.0, 0.0, 1.0);
+    let mut sim = MatchSim::create(&Arc::new(sims::config(2, Some(sims::calm()), 1, None)));
+    sims::place(&mut sim, 0, mine, -90.0);
+    let me = bots::seat_of(&sim.snapshot(), 0);
+    let quick = duel.inboard(&me, mine, rules.knockback, &pose);
+    let charged = duel.inboard(&me, mine, rules.charged_knockback, &pose);
+    assert_eq!(quick, Vec2::ZERO, "no quick shove reaches the side");
+    assert!(charged.y < -0.1, "a charge does: {charged:?}");
 }
 
 /// Nose to nose with a seat that throws nothing, by a railing no spar shoves at.

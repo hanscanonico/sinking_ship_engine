@@ -112,40 +112,48 @@ impl Lobby {
 /// The seats it sees come from the framing all share; those it remembers are framed here.
 #[test]
 fn every_bot_is_shown_what_it_would_have_framed_alone() {
-    // Seven, from the first tier: a match in which some ride the half she turns (ADR 0374).
-    let mut lobby = Lobby::new(7);
-    let once = SeenOnce::of(&lobby.sim.config);
-    let (mut turned, mut partly, mut remembered, mut ticks) = (0u64, 0u64, 0u64, 0u64);
-    while lobby.step() {
-        ticks += 1;
-        for bot in &mut lobby.bots {
-            let shown = bot.view.snapshot();
-            let (plain, frame) = bot.view.unframed().expect("perceived by now");
-            let alone = Faces::framed_snapshot(&plain, frame);
-            let at = format!("tick {ticks}, frame {frame}");
-            assert_eq!(differs(&shown, &alone, &at), "");
-            if frame == DECK_UP {
-                continue;
-            }
+    let (mut turned, mut partly, mut remembered, mut parted) = (0u64, 0u64, 0u64, 0u64);
+    // Match after match till bots have ridden the half she turns and seen, and missed, enough there.
+    for seats in [7, 8, 6, 5, 4] {
+        let mut lobby = Lobby::new(seats);
+        let once = SeenOnce::of(&lobby.sim.config);
+        let (mut ticks, before) = (0u64, turned);
+        while lobby.step() {
+            ticks += 1;
+            for bot in &mut lobby.bots {
+                let shown = bot.view.snapshot();
+                let (plain, frame) = bot.view.unframed().expect("perceived by now");
+                let alone = Faces::framed_snapshot(&plain, frame);
+                let at = format!("{seats} seats, tick {ticks}, frame {frame}");
+                assert_eq!(differs(&shown, &alone, &at), "");
+                if frame == DECK_UP {
+                    continue;
+                }
 
-            turned += 1;
-            let seats = shown["seats"].as_records();
-            partly += u64::from((seats.len() as i32) < lobby.sim.config.seats);
-            let memories = seats
-                .iter()
-                .filter(|seat| seat.contains_key(BotView::REMEMBERED));
-            remembered += memories.count() as u64;
+                turned += 1;
+                let seen = shown["seats"].as_records();
+                partly += u64::from((seen.len() as i32) < lobby.sim.config.seats);
+                let memories = seen
+                    .iter()
+                    .filter(|seat| seat.contains_key(BotView::REMEMBERED));
+                remembered += memories.count() as u64;
+            }
+        }
+
+        let (_, carried, framed) = once.made();
+        let here = turned - before;
+        assert!(
+            here == 0 || (framed > 0 && framed * 2 < here),
+            "{framed} framings made for {here} shown in {ticks} ticks"
+        );
+        parted += u64::from(carried > 0);
+        if turned > 0 && partly > 0 && remembered > 0 && parted > 0 {
+            return;
         }
     }
 
-    let (_, carried, framed) = once.made();
-    assert!(turned > 0, "no bot ever stood in a frame she turned onto");
-    assert!(partly > 0, "no bot there saw less than every seat");
-    assert!(remembered > 0, "no bot there remembered a seat");
-    assert!(carried > 0, "she never parted under a bot");
-    assert!(
-        framed > 0 && framed * 2 < turned,
-        "{framed} framings made for {turned} shown in {ticks} ticks"
+    panic!(
+        "in no match: turned {turned}, saw less {partly}, remembered {remembered}, parted {parted}"
     );
 }
 

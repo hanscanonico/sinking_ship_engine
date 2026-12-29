@@ -46,8 +46,8 @@ impl BotUnstick {
         (11.0, Try::BackOut),
     ];
 
-    /// Body's radii from where it began that are headway: a wriggle's to and fro is none.
-    const HEADWAY: f64 = 1.75;
+    /// Body's radii from where it began that are headway: pacing to and fro is none (ADR 0601).
+    const HEADWAY: f64 = 4.5;
 
     /// Of a body's radius: one it stands in with no more than a wall's touch.
     const WHOLE: f64 = 0.95;
@@ -86,8 +86,9 @@ impl BotUnstick {
     /// What to try now, its body seen at `at`; `walks`: its stick is out and nothing else holds it.
     pub fn tries(&mut self, at: Vec3, walks: bool) -> Option<Try> {
         let off = Vec2::new(at.x - self.from.x, at.z - self.from.z).length();
+        // To another floor, not up and down the one stair: none is steeper than one in one.
         let gone = off >= self.rules.body_radius * Self::HEADWAY
-            || SimMath::abs(at.y - self.from.y) > self.rules.body_height * 0.5;
+            || SimMath::abs(at.y - self.from.y) > off + (self.rules.body_height * 0.5);
         if self.from == Vec3::INF || gone {
             self.from = at;
             self.walked = 0;

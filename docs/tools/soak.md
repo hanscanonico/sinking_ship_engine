@@ -58,12 +58,14 @@ beside the sessions' games. What it finds does not depend on how many play at on
 
 `--tier hard` soaks another tier than the match's own, normal; its digests are held to nothing.
 A bot `hung` by its hands 6 s over a dry floor is a soft finding, as `stuck` is, which counts only
-bots on their feet. In the water it is `treads` (4 s of strokes that get nowhere) and `bobs` (into
+bots on their feet. `stuck` is under 0.5 m in 20 s; `paces`, under 1.5 m in 40 s, is the one that goes
+to and fro between two decisions, and looks busy (ADR 0601): read both, and which share of the time
+it asked to walk (over 85% is a fault, under it often a fight on a full perch). In the water it is `treads` (4 s of strokes that get nowhere) and `bobs` (into
 it four times in 20 s with nobody shoving, off a deck a body can stand on; the detail tells the ticks
 it stood, the metres it walked and the depth, each time); ADR 0598.
 Read `panic` too: a tier's data changed under a running soak panics its matches.
 Soak hard too after a change to the bots: a think of 2 ticks sticks where one of 4 does not, so
-a thousand hard matches are needed to see one (ADR 0598 left none in 1,000).
+a thousand hard matches are needed to see one (ADR 0598, 0601).
 
 To see why a bot is held, `--trace FROM..TO --trace-seats N` ends on a map of the floor round it, 0.1 m
 a square: `@` the bot, `.` a body stands, `:` only a leaner one, `r` a railing holds it, `#` none.
@@ -74,7 +76,9 @@ a square: `@` the bot, `.` a body stands, `:` only a leaner one, `r` a railing h
 seed again with the sides swapped (ADR 0356). It says each side's share of wins with its error,
 places, knockouts credited, shoves thrown and landed, who was sent into the sea, how often a
 stick turned back on itself (dithering) and the seconds spent in a stand-off. 150 matches tell
-60% from 50%; anything nearer needs more. Two sides alike come out at 50.0% ±0.0: seen where a
+60% from 50%; anything nearer needs more. Read `places ahead` first, with its own error: every seat
+is in it, where a win is one seat's, so it tells the same change in fewer matches (ADR 0600). A value
+picked out of several is confirmed on seeds none of them was tried on. Two sides alike come out at 50.0% ±0.0: seen where a
 knob was meant to differ, the knob does nothing.
 
 ```sh

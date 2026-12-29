@@ -13,7 +13,9 @@ use sim::prop_state::PropBody;
 use sim::sim_event::EventKind;
 use sim::sim_math::SimMath;
 use sim::surfaces::Surfaces;
-use sim::{InputFrame, MatchConfig, MatchSim, Shared, ShipLayout, ShipPose, Ticks, Vec2, Vec3};
+use sim::{
+    InputFrame, MatchConfig, MatchSim, Shared, ShipLayout, ShipPose, ShipRailing, Ticks, Vec2, Vec3,
+};
 
 // ---- BotCargoTests: the crate seen through the delayed view (D10), the deck felt as it is now.
 
@@ -90,13 +92,25 @@ fn an_easy_bot_does_not_dodge_cargo() {
 }
 
 /// Tilted past a crate's grip, short of a body's; returns sim, downhill, aside, bot, target.
-fn tilted_with_a_crate() -> (MatchSim, Vec2, Vec2, Vec2, Vec2) {
+fn tilted_with_a_crate(railed: bool) -> (MatchSim, Vec2, Vec2, Vec2, Vec2) {
     let crate_ = deck::crate_at(Vec3::ZERO);
     let tilt = (crate_.grip_angle_deg + deck::rules().grip_angle_deg) * 0.5;
+    let mut layout = deck::layout("flat_deck");
+    if railed {
+        let lies = sims::sim(1, Some(sims::tilted(tilt, 0.0)), None);
+        let gravity = lies.pose().ship_gravity(1.0);
+        let downhill = Vec2::new(gravity.x, gravity.z).normalized();
+        let (at, along) = (downhill * (crate_.radius + 0.02), downhill.orthogonal());
+        layout.railings.push(ShipRailing {
+            platform: 0,
+            from: at - along,
+            to: at + along,
+        });
+    }
     let mut sim = sims::sim(
         2,
         Some(sims::tilted(tilt, 0.0)),
-        Some(deck::crated(vec![crate_], None)),
+        Some(deck::crated(vec![crate_], Some(layout))),
     );
     let gravity = sim.pose().ship_gravity(1.0);
     let downhill = Vec2::new(gravity.x, gravity.z).normalized();
@@ -115,7 +129,7 @@ fn tilted_with_a_crate() -> (MatchSim, Vec2, Vec2, Vec2, Vec2) {
 
 #[test]
 fn a_crate_seen_still_on_a_deck_tilted_past_its_grip_is_coming() {
-    let (mut sim, _, aside, _, _) = tilted_with_a_crate();
+    let (mut sim, _, aside, _, _) = tilted_with_a_crate(false);
     let move_ = first_move(&mut sim, 0, None).normalized();
     assert!(
         move_.dot(aside) > 0.9,
@@ -123,9 +137,22 @@ fn a_crate_seen_still_on_a_deck_tilted_past_its_grip_is_coming() {
     );
 }
 
+/// Over a stairwell, a barrel its railing held turned a bot back down the stair for good.
+#[test]
+fn a_crate_a_railing_holds_is_no_matter() {
+    let (mut sim, ..) = tilted_with_a_crate(true);
+    let held = first_move(&mut sim, 0, None);
+    sim.state.props[0].body = PropBody::Lost;
+    let gone = first_move(&mut sim, 0, None);
+    assert_eq!(
+        held, gone,
+        "it cannot come: the bot walks as with none there"
+    );
+}
+
 #[test]
 fn a_floating_crate_seen_still_on_a_tilted_deck_is_no_matter() {
-    let (mut sim, downhill, aside, bot, mark) = tilted_with_a_crate();
+    let (mut sim, downhill, aside, bot, mark) = tilted_with_a_crate(false);
     sim.state.props[0].body = PropBody::Floating;
     let move_ = first_move(&mut sim, 0, None).normalized();
     assert!(

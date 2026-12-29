@@ -22,7 +22,7 @@
 //! --cold                her shapes built by their first readers, on their ticks, not ahead
 //! --accept              this run's digests become the baseline's
 //! hard: non_finite left_world off_floor outside_hull knockouts unended panic leak replay
-//! soft: stuck hung treads bobs eye_in_solid thrown lifted shaken (ADR 0054, 0278, 0375, 0409, 0598). Exits 1 on a hard finding, or CHANGED unless --accept.
+//! soft: stuck paces hung treads bobs eye_in_solid thrown lifted shaken (ADR 0054, 0278, 0375, 0409, 0598, 0601). Exits 1 on a hard finding, or CHANGED unless --accept.
 //! ```
 
 use bots::checks;
@@ -703,11 +703,9 @@ impl Dip {
     }
 }
 
-/// Per seat, the stuck window carried from tick to tick.
+/// While a seat keeps within so many metres of where it opened: what it asked for meanwhile.
 #[derive(Clone)]
-struct Watch {
-    shake: Shake,
-    /// Where the seat stood when the stuck window opened.
+struct Window {
     anchor: Vec2,
     anchor_piece: i32,
     since: i32,
@@ -715,6 +713,93 @@ struct Watch {
     grounded: i32,
     /// Ticks steeper than a body grips (SeatRules): it slides, then walks only along its corner.
     steep: i32,
+    intents: [i32; Intent::COUNT as usize],
+}
+
+/// A seat's tick, as its windows are told it.
+struct Stand {
+    at: Vec2,
+    piece: i32,
+    tick: i32,
+    asks: bool,
+    grounded: bool,
+    steep: bool,
+    does: Intent,
+    /// It took a bonus at its feet: what it walked for, though it went nowhere (ADR 0601).
+    took: bool,
+}
+
+impl Window {
+    fn new() -> Self {
+        Window {
+            anchor: Vec2::new(f64::NAN, f64::NAN),
+            anchor_piece: -1,
+            since: 0,
+            asked: 0,
+            grounded: 0,
+            steep: 0,
+            intents: [0; Intent::COUNT as usize],
+        }
+    }
+
+    fn reopen(&mut self, stand: &Stand) {
+        *self = Window {
+            anchor: stand.at,
+            anchor_piece: stand.piece,
+            since: stand.tick,
+            ..Window::new()
+        };
+    }
+
+    /// Asked to walk most of `ticks` on its feet and never `metres` off: what is told of it.
+    fn holds(&mut self, stand: &Stand, metres: f64, ticks: i32) -> Option<String> {
+        let moved = (stand.at - self.anchor).length();
+        // A window not yet opened has a NaN anchor: NaN is never under the metres.
+        let within = moved.partial_cmp(&metres) == Some(std::cmp::Ordering::Less);
+        if stand.piece != self.anchor_piece || !within || stand.took {
+            self.reopen(stand);
+            return None;
+        }
+
+        self.asked += i32::from(stand.asks);
+        self.grounded += i32::from(stand.grounded);
+        self.steep += i32::from(stand.steep);
+        self.intents[stand.does as usize] += 1;
+        let span = stand.tick - self.since;
+        if span < ticks {
+            return None;
+        }
+
+        // Most of the window asking, on its feet, on a floor it grips: steeper may pin it.
+        let held = self.asked * 2 > span && self.grounded * 2 > span && self.steep * 2 <= span;
+        let told = held.then(|| {
+            let mut intents: Vec<(usize, i32)> = self.intents.into_iter().enumerate().collect();
+            intents.retain(|(_, n)| *n > 0);
+            intents.sort_by_key(|(i, n)| (std::cmp::Reverse(*n), *i));
+            let intents: Vec<String> = intents
+                .iter()
+                .map(|(i, n)| format!("{}:{}", intent_name(*i), n))
+                .collect();
+            format!(
+                "moved {moved:.2} m in {:.0} s, asked to walk {}% of it; does={:?} intents=[{}]",
+                Ticks::to_seconds(span),
+                self.asked * 100 / span.max(1),
+                stand.does,
+                intents.join(",")
+            )
+        });
+        self.reopen(stand);
+        told
+    }
+}
+
+/// Per seat, its windows carried from tick to tick.
+#[derive(Clone)]
+struct Watch {
+    shake: Shake,
+    stuck: Window,
+    paces: Window,
+    carried: usize,
     /// Ticks on end hung by its hands with a dry floor under its feet.
     hung: i32,
     /// Where its strokes last got it anywhere, the ticks since, and those it swam on in.
@@ -726,7 +811,6 @@ struct Watch {
     /// When and where it last swam.
     wet_at: i32,
     out_at: Vec2,
-    intents: [i32; Intent::COUNT as usize],
     /// Where it stood a tick ago: its place, speed, piece, frame, body and whether it climbed.
     last: Option<(Vec3, Vec3, i32, i32, PlayerBody, bool)>,
 }
@@ -735,12 +819,9 @@ impl Watch {
     fn new() -> Self {
         Watch {
             shake: Shake::default(),
-            anchor: Vec2::new(f64::NAN, f64::NAN),
-            anchor_piece: -1,
-            since: 0,
-            asked: 0,
-            grounded: 0,
-            steep: 0,
+            stuck: Window::new(),
+            paces: Window::new(),
+            carried: 0,
             hung: 0,
             swam_to: Vec2::new(f64::NAN, f64::NAN),
             swims: 0,
@@ -748,23 +829,16 @@ impl Watch {
             dips: Vec::new(),
             wet_at: 0,
             out_at: Vec2::ZERO,
-            intents: [0; Intent::COUNT as usize],
             last: None,
         }
-    }
-
-    fn reopen(&mut self, at: Vec2, piece: i32, tick: i32) {
-        self.anchor = at;
-        self.anchor_piece = piece;
-        self.since = tick;
-        self.asked = 0;
-        self.grounded = 0;
-        self.steep = 0;
-        self.intents = [0; Intent::COUNT as usize];
     }
 }
 
 const HUNG_SECONDS: i32 = 6;
+
+/// To and fro round one place this long, never as many metres off it (ADR 0601).
+const PACES_SECONDS: i32 = 40;
+const PACES_METRES: f64 = 1.5;
 
 /// Seconds a swimmer presses on and gets under the stuck metres; a whole cold meter is 8.
 const TREADS_SECONDS: i32 = 4;
@@ -1063,56 +1137,40 @@ impl Checker {
                 w.out_at = at;
             }
 
-            // Stuck: grounded, asking to walk, going nowhere.
-            let moved = (at - w.anchor).length();
-            // A window not yet opened has a NaN anchor: NaN is never under the metres.
-            let within = moved.partial_cmp(&self.stuck_metres) == Some(std::cmp::Ordering::Less);
-            if p.piece != w.anchor_piece || !within {
-                w.reopen(at, p.piece, tick);
-                continue;
-            }
-            let s = seen[i];
-            w.asked += i32::from(s.walking);
-            w.grounded += i32::from(grounded);
             let up = state.up.get(p.piece as usize).copied().unwrap_or(0);
             let depth = pose.of_piece(p.piece).water_height(p.pos) - p.pos.y;
             let grip = rules.wet_angle(rules.grip_angle_deg, depth.max(0.0));
-            w.steep += i32::from(slope_of(&pose, p.piece, up) > grip);
-            w.intents[s.does as usize] += 1;
-            let span = tick - w.since;
-            if span >= self.stuck_ticks {
-                // Most of the window asking, on its feet, on a floor it grips: steeper may pin it.
-                if w.asked * 2 > span && w.grounded * 2 > span && w.steep * 2 <= span {
-                    let mut intents: Vec<(usize, i32)> = w
-                        .intents
-                        .iter()
-                        .copied()
-                        .enumerate()
-                        .filter(|(_, n)| *n > 0)
-                        .collect();
-                    intents.sort_by_key(|(i, n)| (std::cmp::Reverse(*n), *i));
-                    let intents = intents
-                        .iter()
-                        .map(|(i, n)| format!("{}:{}", intent_name(*i), n))
-                        .collect::<Vec<_>>()
-                        .join(",");
-                    out.add(Finding {
-                        kind: "stuck",
-                        hard: false,
-                        tick,
-                        seat,
-                        detail: format!(
-                            "moved {moved:.2} m in {:.0} s, asked to walk {}% of it; does={:?} target={} intents=[{intents}]; {:?} {}",
-                            span as f64 / Ticks::RATE as f64,
-                            w.asked * 100 / span.max(1),
-                            s.does,
-                            s.target,
-                            p.body,
-                            checks::place(&sim.config, p)
-                        ),
-                    });
-                }
-                w.reopen(at, p.piece, tick);
+            let stand = Stand {
+                at,
+                piece: p.piece,
+                tick,
+                asks: seen[i].walking,
+                grounded,
+                steep: slope_of(&pose, p.piece, up) > grip,
+                does: seen[i].does,
+                took: p.bonuses.len() > w.carried,
+            };
+            w.carried = p.bonuses.len();
+            let stuck = w.stuck.holds(&stand, self.stuck_metres, self.stuck_ticks);
+            let paces = w
+                .paces
+                .holds(&stand, PACES_METRES, PACES_SECONDS * Ticks::RATE);
+            for (kind, told) in [("stuck", stuck), ("paces", paces)] {
+                let Some(told) = told else {
+                    continue;
+                };
+                out.add(Finding {
+                    kind,
+                    hard: false,
+                    tick,
+                    seat,
+                    detail: format!(
+                        "{told} target={}; {:?} {}",
+                        seen[i].target,
+                        p.body,
+                        checks::place(&sim.config, p)
+                    ),
+                });
             }
         }
     }

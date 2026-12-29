@@ -155,6 +155,10 @@ _Avoid_: hit, punch, attack, push
 A shove held before it is let go, which lands harder.
 _Avoid_: heavy attack, held shove, power shove
 
+**Ambush**:
+A charge held for a seat still out of reach, and let go once it would land.
+_Avoid_: pre-charge, camping
+
 **Brace**:
 A stance that takes the force out of a shove met from the front and holds a body on a
 steeper deck.
@@ -620,6 +624,7 @@ _Avoid_: stalemate, deadlock, stare-down
 
 **Stuck**:
 Said of a bot that asks to walk and goes nowhere for twenty seconds on a floor it grips.
+A bot **paces** that walks to and fro round one place for forty.
 In the water a bot **treads** that swims on and gets nowhere, and **bobs** that climbs out and
 is back in it time after time, with nobody shoving.
 _Avoid_: frozen, idle, jammed

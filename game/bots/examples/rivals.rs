@@ -156,14 +156,25 @@ fn main() {
 
     let count = games.len() as f64;
     // A seed's two swapped matches are one draw: the error is over seeds.
-    let shares: Vec<f64> = played
-        .chunks(2)
-        .map(|pair| (pair[0][0].wins + pair[1][0].wins) / 2.0)
-        .collect();
-    let mean = shares.iter().sum::<f64>() / shares.len() as f64;
-    let spread = shares.iter().map(|won| (won - mean).powi(2)).sum::<f64>();
-    let error = (spread / (shares.len() as f64 - 1.0).max(1.0) / shares.len() as f64).sqrt();
-    println!("all, {count} matches, wins ±{:.1}%", 100.0 * error);
+    let over_seeds = |of: fn(&[Side; 2]) -> f64| {
+        let draws: Vec<f64> = played
+            .chunks(2)
+            .map(|pair| (of(&pair[0]) + of(&pair[1])) / 2.0)
+            .collect();
+        let mean = draws.iter().sum::<f64>() / draws.len() as f64;
+        let spread = draws.iter().map(|one| (one - mean).powi(2)).sum::<f64>();
+        let count = draws.len() as f64;
+        (mean, (spread / (count - 1.0).max(1.0) / count).sqrt())
+    };
+    let (_, wins) = over_seeds(|sides| sides[0].wins);
+    // Every seat's place tells, not the winner's alone: the steadier of the two.
+    let (ahead, places) = over_seeds(|[mine, theirs]| {
+        (theirs.places / theirs.seats.max(1.0)) - (mine.places / mine.seats.max(1.0))
+    });
+    println!(
+        "all, {count} matches, wins ±{:.1}%, {ahead:+.2} ±{places:.2} places ahead",
+        100.0 * wins
+    );
     all[0].print("mine", count);
     all[1].print("theirs", count);
 }
