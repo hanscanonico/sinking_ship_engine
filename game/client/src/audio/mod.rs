@@ -135,6 +135,8 @@ pub struct Audio {
     film: Option<Film>,
     /// The settings have the music at none.
     musicless: bool,
+    /// The log has said that the device took nothing for a while.
+    stall_told: bool,
 }
 
 impl Audio {
@@ -185,6 +187,7 @@ impl Audio {
             ears: (Vec3::ZERO, Vec3::NEG_Z),
             film: None,
             musicless: false,
+            stall_told: false,
         }
     }
 
@@ -341,6 +344,10 @@ impl Audio {
         self.is_loaded();
         self.ears = (eye, forward.normalize_or(Vec3::NEG_Z));
         let ctl = self.out.ctl();
+        if ctl.dropped() > 0 && !self.stall_told {
+            self.stall_told = true;
+            log::warn!("audio: the device took nothing for a while, and sounds were lost");
+        }
         ctl.set_listener(Listener {
             position: eye,
             forward: forward.normalize_or(Vec3::NEG_Z),
