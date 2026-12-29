@@ -26,9 +26,13 @@ Words take `face`: `plain` (the outlined sans of a joke), and `pop` (they land).
 `from` for so many seconds (a freeze), run back (`to` before `from`), be drawn `grey`, have its dark lifted (`lift`, a power: 0.7), and go
 in from one `zoom` to another ([1, 1.2], about `about`, 0 to 1 across and down). `{"card": "date",
 "lines": ["12 January", "Bring a towel."]}` is the name small, the first line big, then the rest,
-each landing at its second of `lands`. `music` may be a list, each with `at` and `seconds`.
+each landing at its second of `lands`. `music` may be a list, each with `at` and `seconds`, and heard down a `phone`.
 `chat` is a thread of messages over the cut: {"from", "to", "top", "with", "messages": [{"at",
-"mine": true, "text"}]}; a message of "..." is one being typed, and gives way to the next; the last four show.
+"mine": true, "text"}]}; a message of "..." is one being typed, and gives way to the next; the last four show
+(`shows`). In a group's, a message says `who` wrote it, and one of `note` alone is the thread's own word (who left).
+A clip's `turn` ([[second, degrees], ...]) turns the picture about its middle: film it square, for its corners.
+`cards` are what tools/trailer_cards.py draws: error windows, a speedrun's stopwatch, reviews,
+a satnav's next turn.
 The whole sound is put `gain_db` up or down (social networks play at about -14 LUFS).
 A clip's `dissolve` is how long it overlaps the one before (seconds); its `sound_db` plays the
 shot's own sound (`sound.wav` beside its frames) at that gain, and at `speed` 1 only; `--sheet`
@@ -40,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -47,7 +52,9 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import trailer_cards
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+from trailer_cards import plain, wrapped
 
 ROOT = Path(__file__).resolve().parent.parent
 FONTS = ROOT / "assets" / "fonts"
@@ -57,6 +64,8 @@ GOLD = (184, 145, 58)
 BOOT = (142, 43, 34)
 SAND = (222, 203, 160)
 NIGHT = (9, 13, 19)
+# What a telephone leaves of a tune.
+PHONE = ",highpass=f=420,lowpass=f=2900,acompressor=threshold=-24dB:ratio=6:makeup=4"
 
 
 def ffmpeg() -> str:
@@ -85,13 +94,6 @@ def font(name: str, size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
     return face
 
 
-def plain(size: int, weight: int = 800) -> ImageFont.FreeTypeFont:
-    """Inter at a size, heavy: a joke's words, and a chat's."""
-    face = ImageFont.truetype(str(FONTS / "inter.ttf"), size)
-    face.set_variation_by_axes([32, weight])
-    return face
-
-
 @dataclass
 class Clip:
     """A stretch of a shot or a card, and how it comes in and goes."""
@@ -103,21 +105,6 @@ class Clip:
 
     def __len__(self) -> int:
         return len(self.frames)
-
-
-def wrapped(draw, text, face, width):
-    """The words broken into lines no wider than `width`; a line break in them is kept."""
-    lines = []
-    for part in text.split("\n"):
-        line = ""
-        for word in part.split():
-            longer = f"{line} {word}".strip()
-            if line and draw.textlength(longer, font=face) > width:
-                lines.append(line)
-                longer = word
-            line = longer
-        lines.append(line)
-    return lines
 
 
 def laid(frame, layer, share):
@@ -139,6 +126,27 @@ def landed(layer, since):
     grown = layer.resize((round(w * k), round(h * k)), Image.BILINEAR)
     x, y = (grown.width - w) // 2, (grown.height - h) // 2
     return grown.crop((x, y, x + w, y + h))
+
+
+def eased(keys, t):
+    """A value between its keys ([[second, value], ...]) at `t`, easing into and out of each."""
+    if t <= keys[0][0]:
+        return keys[0][1]
+    for (a, x), (b, y) in zip(keys, keys[1:]):
+        if t < b:
+            s = (t - a) / (b - a)
+            return x + (y - x) * s * s * (3 - 2 * s)
+    return keys[-1][1]
+
+
+def turned(frame, size, degrees):
+    """The picture turned about its middle, close enough in that no turn of it shows a corner."""
+    w, h = size
+    k = min(frame.size) / math.hypot(w, h)
+    c, s = k * math.cos(math.radians(degrees)), k * math.sin(math.radians(degrees))
+    x, y = frame.width / 2, frame.height / 2
+    across = (c, s, x - c * w / 2 - s * h / 2, -s, c, y + s * w / 2 - c * h / 2)
+    return frame.transform(size, Image.AFFINE, across, Image.BICUBIC)
 
 
 def plain_layer(size, lines, style, scale=1.0):
@@ -189,14 +197,14 @@ def date_layers(size, lines):
     for i, line in enumerate(lines):
         layer = Image.new("RGBA", size, (0, 0, 0, 0))
         draw = ImageDraw.Draw(layer)
-        if i == 0:
-            face = plain(int(168 * k), 900)
+        if i == 0 or "/" in line:
+            face = plain(int((168 if i == 0 else 48) * k), 900 if i == 0 else 700)
             while draw.textlength(line, font=face) > w * 0.86:
                 face = plain(face.size - 4, 900)
         else:
             face = font("playfair_display_italic.ttf", int(70 * k), bold=True)
         lw = draw.textlength(line, font=face)
-        fill = PAPER if i == 0 else SAND
+        fill = PAPER if i == 0 or "/" in line else SAND
         draw.text(
             ((w - lw) / 2, y),
             line,
@@ -244,6 +252,29 @@ def chat_layer(size, chat, shown):
     )
     y += 116 * k
     for message in shown:
+        if "note" in message:
+            draw.text(
+                (w / 2, y + 26 * k),
+                message["note"],
+                font=small,
+                fill=(255, 255, 255, 235),
+                stroke_width=int(5 * k),
+                stroke_fill=(10, 14, 20, 200),
+                anchor="mm",
+            )
+            y += 68 * k
+            continue
+        if "who" in message:
+            draw.text(
+                (left + 30 * k, y + 18 * k),
+                message["who"],
+                font=small,
+                fill=tuple(message.get("ink", (150, 205, 245))) + (255,),
+                stroke_width=int(4 * k),
+                stroke_fill=(10, 14, 20, 200),
+                anchor="lm",
+            )
+            y += 46 * k
         rows = wrapped(draw, message["text"], face, wide * 0.72)
         mine = message.get("mine", False)
         step = 76 * k
@@ -410,6 +441,8 @@ class Cut:
             frame = Image.new("RGB", self.size, tuple(c.get("colour", NIGHT)))
         else:
             frame = Image.open(clip.frames[i]).convert("RGB")
+            if "turn" in c:
+                frame = turned(frame, self.size, eased(c["turn"], i / self.fps))
             if frame.size != self.size:
                 frame = ImageOps.fit(
                     frame, self.size, Image.LANCZOS, centering=(c.get("focus", 0.5), 0.5)
@@ -465,13 +498,20 @@ class Cut:
                 if words.get("pop"):
                     out = laid(out, landed(self.words(words), t - words["from"]), 1.0)
                     continue
-                fade = words.get("fade", 0.12)
-                a = min(1.0, (t - words["from"]) / fade + 0.25, (words["to"] - t) / fade)
+                fade, a = words.get("fade", 0.12), 1.0
+                if fade > 0:
+                    a = min(1.0, (t - words["from"]) / fade + 0.25, (words["to"] - t) / fade)
                 out = laid(out, self.words(words), a)
+        for card in self.spec.get("cards", []):
+            if card["from"] <= t < card["to"]:
+                layer = trailer_cards.drawn(self.size, card, t)
+                since = t - trailer_cards.landed_at(card, t)
+                out = laid(out, landed(layer, since) if card["kind"] == "review" else layer, 1.0)
         chat = self.spec.get("chat")
         if chat and chat["from"] <= t < chat["to"]:
             come = [m for m in chat["messages"] if m["at"] <= t]
-            shown = ([m for m in come[:-1] if m["text"] != "..."] + come[-1:])[-4:]
+            said = [m for m in come[:-1] if m.get("text") != "..."] + come[-1:]
+            shown = said[-chat.get("shows", 4) :]
             key = len(come)
             if ("chat", key) not in self.layers:
                 self.layers["chat", key] = chat_layer(self.size, chat, shown)
@@ -501,6 +541,8 @@ class Cut:
             inputs += ["-i", str(self.base / one["file"])]
             fade_out = one.get("fade_out", 2)
             chain = f"[{k + 1}:a]aresample=48000,volume={one.get('gain_db', 0)}dB"
+            if one.get("phone"):
+                chain += PHONE
             if one.get("fade_in", 0) > 0:
                 chain += f",afade=t=in:d={one['fade_in']}"
             chain += f",afade=t=out:st={max(0.0, length - fade_out):.3f}:d={fade_out}"

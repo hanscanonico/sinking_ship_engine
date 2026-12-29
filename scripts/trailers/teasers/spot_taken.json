@@ -1,0 +1,135 @@
+{
+ "out": "trailers-out/teasers/spot_taken.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": 4.0,
+ "music": [
+  {
+   "file": "assets/audio/music/voyage.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -5,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 1.6
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 1.95,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/brawl/impact_5.wav",
+   "at": 1.95,
+   "gain_db": -5
+  },
+  {
+   "file": "assets/audio/brawl/whoosh_3.wav",
+   "at": 2.0,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/brawl/impact_6.wav",
+   "at": 2.65,
+   "gain_db": -6
+  },
+  {
+   "file": "assets/audio/brawl/splash_5.wav",
+   "at": 4.85,
+   "gain_db": -2
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 5.65,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 5.65,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 6.25,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/social/tr_t313",
+   "from": 0.75,
+   "to": 1.35,
+   "sound_db": -2
+  },
+  {
+   "shot": "trailers-out/social/tr_t313",
+   "from": 1.35,
+   "hold": 1.0,
+   "zoom": [
+    1.0,
+    1.2
+   ],
+   "about": [
+    0.5,
+    0.35
+   ]
+  },
+  {
+   "shot": "trailers-out/teasers/kv5",
+   "from": 1.5,
+   "to": 2.45,
+   "sound_db": 5
+  },
+  {
+   "shot": "trailers-out/teasers/slow_out2",
+   "from": 0.2,
+   "to": 7.2,
+   "speed": 2.5
+  },
+  {
+   "card": "date",
+   "seconds": 3.4,
+   "shot": "trailers-out/teasers/slow_out2",
+   "from": 7.2,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "Out now",
+    "Bring manners.",
+    "hanscanonico.itch.io/last-one-dry"
+   ],
+   "lands": [
+    0.0,
+    0.3,
+    0.9,
+    1.4
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "Excuse me, is this\nspot taken?",
+   "from": 0,
+   "to": 1.6,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "Not any more",
+   "from": 2.0,
+   "to": 4.4,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  }
+ ]
+}

@@ -1,0 +1,140 @@
+{
+ "out": "trailers-out/teasers/out_now.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": 4.1,
+ "music": [
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 9.5,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 0.0,
+   "gain_db": -9
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/captain_good.ogg",
+   "at": 0.45,
+   "gain_db": 6
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/captain_speaking.ogg",
+   "at": 1.7,
+   "gain_db": 6
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/captain_out.ogg",
+   "at": 4.45,
+   "gain_db": 7
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/captain_still.ogg",
+   "at": 6.9,
+   "gain_db": 7
+  },
+  {
+   "file": "assets/audio/film/rocket.ogg",
+   "at": 5.5,
+   "gain_db": -6
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 9.8,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 9.8,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 10.4,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/social/ti_late",
+   "from": 0.6,
+   "to": 4.8,
+   "sound_db": -8
+  },
+  {
+   "shot": "trailers-out/social/ti_split",
+   "from": 2.2,
+   "to": 4.2,
+   "sound_db": -6
+  },
+  {
+   "shot": "trailers-out/teasers/rocket",
+   "from": 0.7,
+   "to": 4.0,
+   "lift": 0.8
+  },
+  {
+   "card": "date",
+   "seconds": 3.4,
+   "shot": "trailers-out/teasers/rocket",
+   "from": 4.0,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "Out now",
+    "Bring a towel.",
+    "hanscanonico.itch.io/last-one-dry"
+   ],
+   "lands": [
+    0.0,
+    0.3,
+    0.9,
+    1.4
+   ],
+   "lift": 0.8
+  }
+ ],
+ "words": [
+  {
+   "text": "Good evening",
+   "from": 0.4,
+   "to": 1.5,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "This is your\ncaptain speaking",
+   "from": 1.5,
+   "to": 4.1,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "The game is out",
+   "from": 4.3,
+   "to": 6.1,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "I am still\nin the lifeboat",
+   "from": 6.6,
+   "to": 9.4,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  }
+ ]
+}

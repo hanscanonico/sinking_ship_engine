@@ -1,0 +1,180 @@
+{
+ "out": "trailers-out/teasers/recipe.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": 0.5,
+ "music": [
+  {
+   "file": "assets/audio/music/voyage.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -6,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 5.2
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 6.7,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/ui/select.wav",
+   "at": 1.5,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/ui/select.wav",
+   "at": 2.7,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/ui/select.wav",
+   "at": 3.9,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/film/grinds.ogg",
+   "at": 4.9,
+   "gain_db": 2
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 6.75,
+   "gain_db": -2
+  },
+  {
+   "file": "assets/audio/brawl/splash_0.wav",
+   "at": 7.5,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 8.8,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 8.8,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 9.4,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/teasers/ti_calm",
+   "from": 0,
+   "to": 1.5
+  },
+  {
+   "shot": "trailers-out/teasers/ti_proud",
+   "from": 1.0,
+   "to": 2.2
+  },
+  {
+   "shot": "trailers-out/teasers/lurks",
+   "from": 0.6,
+   "to": 1.8,
+   "lift": 0.65
+  },
+  {
+   "shot": "trailers-out/social/bf_steam",
+   "from": 2.6,
+   "to": 3.9,
+   "sound_db": -2
+  },
+  {
+   "shot": "trailers-out/teasers/grinds",
+   "from": 0.5,
+   "to": 2.0,
+   "lift": 0.85
+  },
+  {
+   "shot": "trailers-out/teasers/w5",
+   "from": 1.1,
+   "to": 2.9,
+   "sound_db": 3
+  },
+  {
+   "card": "date",
+   "seconds": 3.4,
+   "shot": "trailers-out/teasers/w5",
+   "from": 2.9,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "Out now",
+    "Serves eight.",
+    "hanscanonico.itch.io/last-one-dry"
+   ],
+   "lands": [
+    0.0,
+    0.3,
+    0.9,
+    1.4
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "Recipe for a\nlovely evening",
+   "from": 0,
+   "to": 1.5,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "1 large ship",
+   "from": 1.5,
+   "to": 2.7,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "1 iceberg",
+   "from": 2.7,
+   "to": 3.9,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "8 friends",
+   "from": 3.9,
+   "to": 5.2,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "Shake well",
+   "from": 5.2,
+   "to": 6.7,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "Serve cold",
+   "from": 6.7,
+   "to": 8.5,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  }
+ ]
+}

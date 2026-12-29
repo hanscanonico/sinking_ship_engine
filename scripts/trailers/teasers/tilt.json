@@ -1,0 +1,189 @@
+{
+ "out": "trailers-out/teasers/tilt.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": -0.9,
+ "music": [
+  {
+   "file": "assets/audio/music/pulse.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -8,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 7.3
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 9.5,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/ship/creak_2.wav",
+   "at": 1.4,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/ship/groan_1.wav",
+   "at": 3.4,
+   "gain_db": -2
+  },
+  {
+   "file": "assets/audio/ship/groan_3.wav",
+   "at": 5.2,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/ship/strain_1.wav",
+   "at": 6.2,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/brawl/splash_3.wav",
+   "at": 7.3,
+   "gain_db": 2
+  },
+  {
+   "file": "assets/audio/ship/collapse_2.wav",
+   "at": 7.3,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ship/gull_1.wav",
+   "at": 8.4,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 9.8,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 9.8,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 10.4,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/teasers/tilt_up",
+   "from": 0.3,
+   "to": 7.6,
+   "turn": [
+    [
+     1.2,
+     0
+    ],
+    [
+     2.8,
+     32
+    ],
+    [
+     3.4,
+     32
+    ],
+    [
+     4.9,
+     -34
+    ],
+    [
+     5.2,
+     -34
+    ],
+    [
+     6.0,
+     40
+    ],
+    [
+     6.3,
+     40
+    ],
+    [
+     7.2,
+     -60
+    ]
+   ]
+  },
+  {
+   "shot": "trailers-out/teasers/tilt_over",
+   "from": 0.2,
+   "to": 2.4,
+   "turn": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "card": "date",
+   "seconds": 2.8,
+   "shot": "trailers-out/teasers/tilt_over",
+   "from": 2.4,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "12 January",
+    "Bring better balance."
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "Tilt your phone\nto save the ship",
+   "from": 0,
+   "to": 2.6,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  },
+  {
+   "text": "Other way!",
+   "from": 3.4,
+   "to": 4.9,
+   "at": "top",
+   "face": "plain",
+   "pop": true,
+   "scale": 1.2
+  },
+  {
+   "text": "OTHER WAY",
+   "from": 5.2,
+   "to": 6.1,
+   "at": "top",
+   "face": "plain",
+   "pop": true,
+   "scale": 1.25
+  },
+  {
+   "text": "NO",
+   "from": 6.3,
+   "to": 7.3,
+   "at": "top",
+   "face": "plain",
+   "pop": true,
+   "scale": 1.8
+  },
+  {
+   "text": "You had one job.",
+   "from": 7.9,
+   "to": 9.5,
+   "at": "top",
+   "face": "plain",
+   "pop": true
+  }
+ ]
+}

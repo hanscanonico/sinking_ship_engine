@@ -1,0 +1,178 @@
+{
+ "out": "trailers-out/teasers/documentary.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": -4.3,
+ "music": [
+  {
+   "file": "assets/audio/music/menu.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -16,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 14.0
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 14.0,
+   "gain_db": -10,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "scripts/trailers/teasers/voice/nature_deck.ogg",
+   "at": 0.35,
+   "gain_db": 4
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/nature_find.ogg",
+   "at": 2.2,
+   "gain_db": 4
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/nature_calm.ogg",
+   "at": 4.2,
+   "gain_db": 4
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/nature_dry.ogg",
+   "at": 5.35,
+   "gain_db": 4
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/nature_idea.ogg",
+   "at": 6.5,
+   "gain_db": 4
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 7.7,
+   "gain_db": -6
+  },
+  {
+   "file": "assets/audio/brawl/impact_5.wav",
+   "at": 9.8,
+   "gain_db": -4
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/nature_goes.ogg",
+   "at": 10.0,
+   "gain_db": 4
+  },
+  {
+   "file": "assets/audio/brawl/splash_1.wav",
+   "at": 12.3,
+   "gain_db": -8
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/nature_beautiful.ogg",
+   "at": 12.65,
+   "gain_db": 4
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 14.3,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 14.3,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 14.9,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/social/fl_freighter",
+   "from": 1.2,
+   "to": 4.3,
+   "sound_db": -14
+  },
+  {
+   "shot": "trailers-out/teasers/slow_nature",
+   "from": 0,
+   "to": 10.9
+  },
+  {
+   "card": "date",
+   "seconds": 2.8,
+   "shot": "trailers-out/teasers/slow_nature",
+   "from": 10.9,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "12 January",
+    "Bring binoculars."
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "Here, on the\nupper deck",
+   "from": 0.3,
+   "to": 2.1,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "we find a\nlone passenger",
+   "from": 2.2,
+   "to": 4.1,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "She is calm",
+   "from": 4.2,
+   "to": 5.3,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "She is dry",
+   "from": 5.35,
+   "to": 6.45,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "She has no idea",
+   "from": 6.5,
+   "to": 7.75,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "And there\nshe goes",
+   "from": 9.95,
+   "to": 12.0,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "Nature\nis beautiful",
+   "from": 12.65,
+   "to": 14.0,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  }
+ ]
+}

@@ -1,0 +1,219 @@
+{
+ "out": "trailers-out/teasers/group_chat.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": 5.3,
+ "music": [
+  {
+   "file": "assets/audio/music/voyage.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -8,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 3.3
+  },
+  {
+   "file": "assets/audio/music/dread.ogg",
+   "from": 0,
+   "at": 7.0,
+   "gain_db": -8,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 2.1
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 9.1,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/bonus/seek.wav",
+   "at": 0.3,
+   "gain_db": -10
+  },
+  {
+   "file": "assets/audio/bonus/seek.wav",
+   "at": 1.4,
+   "gain_db": -10
+  },
+  {
+   "file": "assets/audio/ui/select.wav",
+   "at": 2.3,
+   "gain_db": -2
+  },
+  {
+   "file": "assets/audio/bonus/seek.wav",
+   "at": 4.4,
+   "gain_db": -10
+  },
+  {
+   "file": "assets/audio/bonus/seek.wav",
+   "at": 7.0,
+   "gain_db": -10
+  },
+  {
+   "file": "assets/audio/ship/thud_1.wav",
+   "at": 5.5,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/ship/thud_2.wav",
+   "at": 6.0,
+   "gain_db": -4
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 8.2,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/brawl/impact_5.wav",
+   "at": 9.1,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 11.7,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 11.7,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 12.3,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/teasers/tilt_up",
+   "from": 0.3,
+   "to": 8.3
+  },
+  {
+   "shot": "trailers-out/social/v_s1_204",
+   "from": 1.0,
+   "to": 1.2,
+   "sound_db": 0
+  },
+  {
+   "shot": "trailers-out/social/v_s1_204",
+   "from": 1.2,
+   "hold": 0.9,
+   "zoom": [
+    1.0,
+    1.8
+   ],
+   "about": [
+    0.02,
+    0.12
+   ],
+   "zoom_over": 0.35
+  },
+  {
+   "shot": "trailers-out/social/v_s1_204",
+   "from": 1.2,
+   "to": 3.5,
+   "sound_db": 4
+  },
+  {
+   "card": "date",
+   "seconds": 3.4,
+   "shot": "trailers-out/social/v_s1_204",
+   "from": 3.5,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "Tonight",
+    "19:00 UTC. Kevin is coming.",
+    "hanscanonico.itch.io/last-one-dry"
+   ],
+   "lands": [
+    0.0,
+    0.3,
+    0.9,
+    1.4
+   ]
+  }
+ ],
+ "words": [],
+ "chat": {
+  "from": 0.2,
+  "to": 8.2,
+  "top": 0.11,
+  "with": "Boat trip",
+  "shows": 6,
+  "messages": [
+   {
+    "at": 0.3,
+    "who": "Ana",
+    "text": "boat tonight?"
+   },
+   {
+    "at": 1.4,
+    "who": "Tom",
+    "text": "I'm in",
+    "ink": [
+     160,
+     225,
+     160
+    ]
+   },
+   {
+    "at": 2.3,
+    "mine": true,
+    "text": "me too!"
+   },
+   {
+    "at": 3.3,
+    "who": "Kevin",
+    "text": "...",
+    "ink": [
+     255,
+     176,
+     128
+    ]
+   },
+   {
+    "at": 4.4,
+    "who": "Kevin",
+    "text": "me three :)",
+    "ink": [
+     255,
+     176,
+     128
+    ]
+   },
+   {
+    "at": 5.5,
+    "note": "Ana left the group"
+   },
+   {
+    "at": 6.0,
+    "note": "Tom left the group"
+   },
+   {
+    "at": 7.0,
+    "who": "Kevin",
+    "text": "just us then",
+    "ink": [
+     255,
+     176,
+     128
+    ]
+   }
+  ]
+ }
+}

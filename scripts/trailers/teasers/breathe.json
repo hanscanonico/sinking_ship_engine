@@ -1,0 +1,189 @@
+{
+ "out": "trailers-out/teasers/breathe.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": 1.3,
+ "music": [
+  {
+   "file": "assets/audio/music/voyage.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -13,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 4.4
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 11.3,
+   "gain_db": -10,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "scripts/trailers/teasers/voice/calm_close.ogg",
+   "at": 0.5,
+   "gain_db": 3
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/calm_in.ogg",
+   "at": 2.5,
+   "gain_db": 3
+  },
+  {
+   "file": "assets/audio/body/in_0.wav",
+   "at": 3.4,
+   "gain_db": -6
+  },
+  {
+   "file": "assets/audio/brawl/impact_5.wav",
+   "at": 4.4,
+   "gain_db": -2
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/calm_hold.ogg",
+   "at": 4.6,
+   "gain_db": 5
+  },
+  {
+   "file": "assets/audio/brawl/splash_1.wav",
+   "at": 6.3,
+   "gain_db": -2
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/calm_keep.ogg",
+   "at": 7.1,
+   "gain_db": 5
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/calm_keeping.ogg",
+   "at": 8.75,
+   "gain_db": 5
+  },
+  {
+   "file": "assets/audio/body/heart.wav",
+   "at": 7.0,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/body/heart.wav",
+   "at": 8.0,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/body/heart.wav",
+   "at": 8.9,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/body/heart.wav",
+   "at": 9.7,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/body/heart.wav",
+   "at": 10.4,
+   "gain_db": 0
+  },
+  {
+   "file": "scripts/trailers/teasers/voice/calm_well.ogg",
+   "at": 9.95,
+   "gain_db": 5
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 11.6,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 11.6,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 12.2,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/teasers/ti_calm",
+   "from": 0,
+   "to": 4.4
+  },
+  {
+   "shot": "trailers-out/teasers/slow_under",
+   "from": 3.0,
+   "to": 9.9
+  },
+  {
+   "card": "date",
+   "seconds": 2.8,
+   "shot": "trailers-out/teasers/slow_under",
+   "from": 9.9,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "12 January",
+    "Bring a snorkel."
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "Close your eyes",
+   "from": 0.5,
+   "to": 2.3,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "Breathe in",
+   "from": 2.5,
+   "to": 4.3,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "And hold",
+   "from": 4.6,
+   "to": 6.2,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "Keep holding",
+   "from": 7.1,
+   "to": 8.4,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "Keep holding",
+   "from": 8.8,
+   "to": 10.0,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  },
+  {
+   "text": "You are doing\nso well",
+   "from": 9.95,
+   "to": 11.2,
+   "at": "top",
+   "fade": 0.3,
+   "scale": 1.14
+  }
+ ]
+}
