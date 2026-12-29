@@ -1,6 +1,7 @@
 //! Last One Dry, drawn by Shoal; the shipped build has no `dev` (ADR 0058).
 
 mod afloat;
+pub mod ahead;
 mod aloft;
 mod applied;
 mod args;
@@ -370,6 +371,9 @@ pub fn run() {
     let shot = cfg!(feature = "dev") && args.stills();
     // Readied while the window and its renderer are made: half a second no match waits for.
     people::ready_figures_ahead(!shot && opens_on_the_film(&args, &start));
+    spray::PICTURES.begin();
+    veil::PICTURES.begin();
+    ui_art::PICTURES.begin();
     #[cfg(feature = "dev")]
     let shots = shot.then(|| shot::argued(&args));
     let flow = (!shot).then(|| flow_begun(&args, &mut start));

@@ -13,9 +13,12 @@ use shoal_asset::gpu::GpuFigure;
 use shoal_render::{MaterialHandle, Renderer, Shading, SkinnedMeshHandle};
 use std::collections::HashMap;
 
-/// `FigureLook::skin`'s six: a man's young, grown and old, then a woman's.
+/// What every look is dressed from.
 pub(super) struct Skins {
+    /// `FigureLook::skin`'s six: a man's young, grown and old, then a woman's.
     by_set: HashMap<String, shoal_render::TextureHandle>,
+    /// `metres_a_unit` of each figure's parts, a sort of all its faces: once, not at each look.
+    metres: Vec<Vec<Option<f32>>>,
     /// How what the film's people wear is folded (tools/figures/film_folds.py).
     folds: Option<shoal_render::TextureHandle>,
 }
@@ -47,6 +50,11 @@ impl Skins {
                     HashMap::new()
                 }
             };
+        let parts = |figure: &Figure| -> Vec<Option<f32>> {
+            let pool = r.job_pool();
+            pool.par_map(&figure.parts, 1, figure_shading::metres_a_unit)
+        };
+        let metres = figures.iter().map(parts).collect();
         let folds = ImageSource::new(textures.join("garment_folds/folds.png"), TexRole::Orm);
         let folds =
             match bake::load_or_bake_images(&[folds], &default_cache_dir(), BakeOptions::default())
@@ -59,7 +67,11 @@ impl Skins {
                     None
                 }
             };
-        Skins { by_set, folds }
+        Skins {
+            by_set,
+            metres,
+            folds,
+        }
     }
 }
 
@@ -97,12 +109,12 @@ pub(super) fn dress(
         .parts
         .iter()
         .zip(&gpu[which].parts)
-        .map(|(part, (_, _, own))| {
+        .zip(&skins.metres[which])
+        .map(|((part, (_, _, own)), &metres)| {
             let Some(index) = part.material else {
                 return *own;
             };
             let slot = figure.materials[index].name.as_str();
-            let metres = figure_shading::metres_a_unit(part);
             // The film's people are seen from nearer than a match ever shows one.
             let folds = skins.folds.filter(|_| look.costume.is_some());
             let shading = figure_shading::dressed(look, slot, metres, folds);

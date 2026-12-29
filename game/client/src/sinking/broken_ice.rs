@@ -410,7 +410,7 @@ mod tests {
     #[test]
     fn a_carved_face_has_one_way_round_and_lies_one_way() {
         use drawing::ice_carving::{carve, Carving};
-        let models = super::super::plan::read_bergs(&crate::kit::models_dir()).expect("the bergs");
+        let models = super::super::plan::bergs().expect("the bergs");
         for name in drawing::iceberg_planner::BERGS {
             let model = &models[name];
             let carving = Carving {

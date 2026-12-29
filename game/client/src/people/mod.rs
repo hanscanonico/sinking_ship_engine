@@ -19,7 +19,7 @@ pub use crowd::{charge_sprites, Crowd};
 use drawing::inside::Indoors;
 #[cfg(test)]
 pub use figures::readied_unbound;
-pub use figures::{figure_paths, readied_figures, ready_figures_ahead};
+pub use figures::{are_figures_readied, figure_paths, readied_figures, ready_figures_ahead};
 pub use posing::Walls;
 #[cfg(test)]
 pub(crate) use stands::covered;
@@ -28,7 +28,7 @@ pub use stands::swell;
 #[cfg(any(test, feature = "dev"))]
 pub use stands::Stand;
 
-use crate::extras::{Acted, Extras};
+use crate::extras::{Acted, Extras, Fitted};
 use crate::sashes::Trunk;
 use crate::sinking::water_look::crown_look;
 use crate::sinking::SinkingView;
@@ -44,7 +44,7 @@ use drawing::sprites::{Sprite, SpriteLook};
 use drawing::underfoot::Underfoot;
 use drawing::wet_bodies::{Damp, Walker, WetBodies};
 use drawing::{crown, figure_look};
-use figures::{figure_library, shed_figures};
+use figures::{shed_figures, LIBRARY};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use holds::{carried, climbed_over, climbs_by, walked_at};
 use outfit::{dress, faces, Skins};
@@ -194,8 +194,7 @@ impl People {
     pub fn new(r: &mut Renderer, seats: usize, rules: BrawlRules) -> Self {
         let made = std::time::Instant::now();
         let figures = readied_figures();
-        // The readied figures drop their textures: read again for the upload.
-        let mut library = figure_library();
+        let mut library = LIBRARY.take();
         for (baked, readied) in library.figures.iter_mut().zip(figures.iter()) {
             baked.figure = readied.clone();
         }
@@ -838,10 +837,16 @@ impl People {
     }
 
     /// The film's own people, whom no seat stands behind; those of before let go.
-    pub fn hire(&mut self, r: &mut Renderer, looks: Vec<FigureLook>) {
+    pub fn hire(&mut self, r: &mut Renderer, looks: &[FigureLook]) {
+        let pool = Arc::clone(r.job_pool());
+        self.hire_fitted(r, Fitted::of(&self.crowd.figures, looks, &pool));
+    }
+
+    /// `fitted` on `readied_figures`, which are this one's.
+    pub fn hire_fitted(&mut self, r: &mut Renderer, fitted: Fitted) {
         let figures = Arc::clone(&self.crowd.figures);
         let (gpu, skins, mut made) = (&self.gpu, &self.skins, HashMap::new());
-        let mut hired = Extras::hire(r, looks, (&figures, gpu), |r, look| {
+        let mut hired = Extras::hire(r, fitted, (&figures, gpu), |r, look| {
             dress(r, look, &figures, gpu, skins, &mut made)
         });
         hired.paints = made.into_values().collect();
@@ -850,7 +855,7 @@ impl People {
 
     /// The film over: they go, and what no seat wears goes with them.
     pub fn dismiss(&mut self, r: &mut Renderer) {
-        self.hire(r, Vec::new());
+        self.hire(r, &[]);
         for (figure, gpu) in self.crowd.figures().iter().zip(&self.gpu) {
             for (part, (_, mesh, _)) in figure.parts.iter().zip(&gpu.parts) {
                 if figure_look::filmed_only(&part.name) {

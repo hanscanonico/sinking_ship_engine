@@ -9,6 +9,14 @@ type Told = (&'static str, &'static str);
 const SAME: &[(Told, Told)] = &[
     (("render/wakes.wgsl", "REACH"), ("render/wakes.rs", "REACH")),
     (
+        ("render/splash_bar.wgsl", "LIT"),
+        ("client/intro/plate.rs", "LIT"),
+    ),
+    (
+        ("render/splash_bar.wgsl", "SOFT"),
+        ("client/intro/plate.rs", "SOFT"),
+    ),
+    (
         ("render/common.wgsl", "AIR_REFRACTION"),
         ("render/air.rs", "AIR_REFRACTION"),
     ),

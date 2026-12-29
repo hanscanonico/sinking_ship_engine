@@ -1,7 +1,7 @@
 //! Her flags, smoke and gulls each frame, in the world (ADR 0162).
 
 use crate::her_frame::Placed;
-use crate::kit::{Finishes, PieceKey};
+use crate::kit::Finishes;
 use crate::waterline::waterline;
 use drawing::axes;
 use drawing::flag_pictures::{self, Picture};
@@ -45,26 +45,16 @@ struct GullMeshes {
     perched: Parts,
 }
 
+/// The kit's parts drawn here.
+pub const PARTS: [&str; 4] = [gulls::BODY, gulls::WING, gulls::TIP, gulls::PERCHED];
+
 impl GullMeshes {
     fn of(r: &mut Renderer, finishes: &Finishes) -> Option<GullMeshes> {
+        let kit = &finishes.kit;
         let mut made = |part: &str, mirrored: bool| -> Option<Parts> {
-            let index = finishes.kit.part(part)?;
-            let pieces = &finishes.kit.at(index).pieces;
-            Some(
-                pieces
-                    .iter()
-                    .enumerate()
-                    .map(|(piece, made_in)| {
-                        let (vertices, indices) = finishes.kit.piece_mesh(PieceKey {
-                            part: index as u32,
-                            piece: piece as u32,
-                            mirrored,
-                        });
-                        let mesh = r.add_mesh_slices(&vertices, &indices);
-                        (mesh, finishes.material(made_in.finish, false))
-                    })
-                    .collect(),
-            )
+            let pieces = kit.pieces(kit.part(part)?, mirrored);
+            let up = pieces.map(|(key, of)| (kit.upload(r, key), finishes.material(of, false)));
+            Some(up.collect())
         };
         Some(GullMeshes {
             body: made(gulls::BODY, false)?,

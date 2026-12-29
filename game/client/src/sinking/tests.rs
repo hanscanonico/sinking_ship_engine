@@ -482,7 +482,7 @@ fn a_bot_match_shows_her_sinking() {
     let config = config("trawler", 1701, true);
     let runner = bots::bots_only(&config, None);
     let mut game = MatchLoop::of(runner, 0, Arc::new(Mutex::new(Wish::default())), None);
-    let mut show = SinkingShow::new(&config, plan::read_bergs(&crate::kit::models_dir()));
+    let mut show = SinkingShow::new(&config, plan::bergs());
     game.sinking = Some(show.ticker());
     let hit = config.schedule().hit_tick();
     let (mut sprites, mut berg) = (0, false);

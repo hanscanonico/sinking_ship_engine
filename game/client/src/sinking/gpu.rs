@@ -760,14 +760,11 @@ fn bonus_looks(
         };
         let part = finishes.kit.at(index);
         let uploaded = pieces.entry(index).or_insert_with(|| {
-            part.pieces
-                .iter()
-                .map(|piece| {
-                    let mesh = r.add_mesh_slices(&piece.vertices, &piece.indices);
-                    meshes.push(mesh);
-                    (piece.finish, mesh)
-                })
-                .collect()
+            let pieces = finishes.kit.pieces(index, false);
+            let up = pieces.map(|(key, finish)| (finish, finishes.kit.upload(r, key)));
+            let up: Vec<_> = up.collect();
+            meshes.extend(up.iter().map(|&(_, mesh)| mesh));
+            up
         });
         let paint = |finish: Finish| match finish {
             Finish::Glow => coat,
@@ -787,21 +784,20 @@ fn prop_looks(r: &mut Renderer, finishes: Option<&Finishes>) -> (Vec<LooseLook>,
     let looks = drawing::loose_view::LOOKS
         .iter()
         .map(|look| {
-            let found = finishes.and_then(|f| Some((f, f.kit.at(f.kit.part(look.part)?))));
-            let Some((finishes, part)) = found else {
+            let found = finishes.and_then(|f| Some((f, f.kit.part(look.part)?)));
+            let Some((finishes, index)) = found else {
                 log::warn!("sinking: no {} in the kit to draw", look.part);
                 return LooseLook {
                     parts: Vec::new(),
                     fit: Mat4::IDENTITY,
                 };
             };
-            let laid = look.laid.and_then(|laid| finishes.kit.part(laid));
-            let parts: Parts = (part.pieces.iter())
-                .chain(laid.into_iter().flat_map(|at| &finishes.kit.at(at).pieces))
-                .map(|piece| {
-                    let mesh = r.add_mesh_slices(&piece.vertices, &piece.indices);
-                    (mesh, finishes.material(piece.finish, true))
-                })
+            let kit = &finishes.kit;
+            let part = kit.at(index);
+            let laid = look.laid.and_then(|laid| kit.part(laid));
+            let parts: Parts = (kit.pieces(index, false))
+                .chain(laid.into_iter().flat_map(|at| kit.pieces(at, false)))
+                .map(|(key, finish)| (kit.upload(r, key), finishes.material(finish, true)))
                 .collect();
             meshes.extend(parts.iter().map(|&(mesh, _)| mesh));
             LooseLook {
@@ -813,6 +809,27 @@ fn prop_looks(r: &mut Renderer, finishes: Option<&Finishes>) -> (Vec<LooseLook>,
     (looks, meshes)
 }
 
+/// The kit's parts drawn of her sinking, for their levels to be made ahead of a match.
+pub fn kit_parts(kinds: &[Arc<BonusKind>]) -> Vec<String> {
+    let props = drawing::loose_view::LOOKS.iter();
+    let props = props
+        .flat_map(|look| [Some(look.part), look.laid])
+        .flatten();
+    let named = props
+        .chain([BOARD_SHORT, BOARD, CRATE, CHAIR])
+        .chain(super::lifts::MOVING)
+        .chain(super::coals::FRONTS);
+    let bonuses = kinds
+        .iter()
+        .map(|kind| drawing::loose_view::bonus_part(kind));
+    named.map(str::to_owned).chain(bonuses).collect()
+}
+
+const BOARD_SHORT: &str = "broken_board_short";
+const BOARD: &str = "broken_board";
+const CRATE: &str = "stores_crate";
+const CHAIR: &str = "steamer_chair";
+
 /// Splinter, falling plank, and afloat a plank, a crate and a chair: the kit's, else plain boards.
 fn wreck_looks(
     r: &mut Renderer,
@@ -822,15 +839,15 @@ fn wreck_looks(
     use drawing::deck_debris::DeckDebris;
     let [plank, crate_, chair, _] = drawing::flotsam::meshes();
     let made = [
-        ("broken_board_short", DeckDebris::piece_mesh(), None),
-        ("broken_board", DeckDebris::chunk_mesh(), None),
-        ("broken_board_short", plank, None),
-        ("stores_crate", crate_, None),
-        ("steamer_chair", chair, Some(drawing::flotsam::CHAIR)),
+        (BOARD_SHORT, DeckDebris::piece_mesh(), None),
+        (BOARD, DeckDebris::chunk_mesh(), None),
+        (BOARD_SHORT, plank, None),
+        (CRATE, crate_, None),
+        (CHAIR, chair, Some(drawing::flotsam::CHAIR)),
     ];
     made.map(|(part, boards, room)| {
-        let found = finishes.and_then(|f| Some((f, f.kit.at(f.kit.part(part)?))));
-        let Some((finishes, part)) = found else {
+        let found = finishes.and_then(|f| Some((f, f.kit.part(part)?)));
+        let Some((finishes, index)) = found else {
             log::warn!("sinking: no {part} in the kit to draw");
             return LooseLook {
                 parts: upload(r, &boards, &[paints[ShipPaint::Tread as usize]]),
@@ -843,11 +860,11 @@ fn wreck_looks(
                 [low.min(at), high.max(at)]
             })
         });
+        let part = finishes.kit.at(index);
         let scale = (high - low) / (part.max - part.min).max(Vec3::splat(1e-3));
-        let pieces = part.pieces.iter().map(|piece| {
-            let mesh = r.add_mesh_slices(&piece.vertices, &piece.indices);
-            (mesh, finishes.material(piece.finish, false))
-        });
+        let pieces = finishes.kit.pieces(index, false);
+        let pieces =
+            pieces.map(|(key, of)| (finishes.kit.upload(r, key), finishes.material(of, false)));
         LooseLook {
             parts: pieces.collect(),
             fit: Mat4::from_translation(low)

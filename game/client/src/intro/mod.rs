@@ -26,28 +26,30 @@ pub mod take;
 pub mod torrent;
 pub mod wake;
 
-use crate::extras::Acted;
+use crate::extras::{Acted, Fitted};
 use crate::match_order::Order;
 use crate::match_start::MatchStart;
-use crate::people::People;
+use crate::people::{readied_figures, People};
 use breath::Breaths;
 use cast::Person;
+use drawing::figure_look::FigureLook;
 use drawing::swell::{Swell, Wave};
 use glam::{Mat4, Vec2, Vec3};
 use looks::Looks;
-use plate::{Line, Plate};
+use plate::{Line, Loader, Plate};
 use props::Props;
 use readings::frames_told;
 pub(crate) use readings::{clear_of_the_lens, cleared, lit, nearest};
 use reel::{How, Reel, Shot, EXTRAS};
-use shoal_jobs::JobPool;
-use shoal_render::Renderer;
+use shoal_jobs::{JobPool, Task};
+use shoal_render::{LodMaking, Renderer};
 use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::ticks::Ticks;
 use spaces::{Hers, On, MOST_BOATS};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::Arc;
+use std::time::Instant;
 use studio::Studio;
 use take::Staged;
 use torrent::Torrents;
@@ -56,7 +58,7 @@ use torrent::Torrents;
 const AHEAD: usize = 2;
 /// Seconds the black takes to lift off the menu.
 const LIFTS: f64 = 1.1;
-/// Seconds her berg and her torn body are waited for under the card, at most.
+/// Seconds what is still being made is waited for under the card or at a cut, at most.
 const PATIENCE: f64 = 25.0;
 /// Seconds after the blow by which she holds water to be drawn.
 const HOLDS_WATER: f64 = 10.0;
@@ -70,6 +72,10 @@ const ASKED_AHEAD: f64 = 1.0 / 30.0;
 const HINTED: f64 = 4.0;
 /// The lookouts', of tools/models/film.py: one in a shot takes the place of the ship's.
 pub(crate) const NEST_BELL: &str = "nest_bell";
+/// Seconds by which the card's words have come up.
+const CARD_COMES: f64 = 2.0;
+/// Seconds a loader takes to come up, and that a black menu is waited for without one.
+const LOADER_COMES: f64 = 0.5;
 /// Metres over its feet a standing seat's eyes are.
 pub(crate) const EYES: f32 = 1.62;
 /// Seconds a filament takes to glow and to go out, and the share of its kelvins it has left then.
@@ -142,6 +148,15 @@ pub(crate) struct SeaNow {
     pub(crate) second: f32,
 }
 
+/// What is still being made for it, by name.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Held {
+    /// That no shot goes without.
+    pub every: Option<&'static str>,
+    /// Her torn body and her water: only the shots of her struck have them.
+    pub struck: Option<&'static str>,
+}
+
 pub struct Intro {
     pub(crate) film: Film,
     pool: Arc<JobPool>,
@@ -158,12 +173,17 @@ pub struct Intro {
     pub(crate) sounded: f64,
     /// Seconds its card was up before its first shot opened.
     carded: f64,
+    /// Seconds of those its loader swept.
+    swept: f64,
+    /// When its last frame was.
+    stepped: Option<Instant>,
     /// The act of its music that plays.
     pub(crate) act: Option<String>,
     /// The shot's over the film's.
     pub(crate) looks: Looks,
-    /// The reel's people as they were last dressed.
+    /// The reel's people as they were last dressed, and those being fitted out.
     hired: BTreeMap<String, Person>,
+    fitting: Option<Task<Fitted>>,
     /// Where the shot's extras have their eyes this frame, in the world.
     pub(crate) eyes: Vec<Vec3>,
     /// `Acted::nearest` of each, once the shot's eye was first in its place.
@@ -184,6 +204,12 @@ pub struct Intro {
     next: usize,
     /// The cut due waits for its match, on black.
     late: bool,
+    /// Until which second of its card what is still being made is waited for.
+    patience: f64,
+    /// What the card was last said to wait for.
+    held: Option<&'static str>,
+    /// Her torn body and her water were made once: no cut waits for them again.
+    whole: bool,
     /// On the frame a shot opens.
     pub cut: bool,
 }
@@ -204,9 +230,12 @@ impl Intro {
             took: 0.0,
             frames: Vec::new(),
             carded: 0.0,
+            swept: 0.0,
+            stepped: None,
             act: None,
             looks,
             hired: BTreeMap::new(),
+            fitting: None,
             eyes: Vec::new(),
             nearest: Vec::new(),
             sea: None,
@@ -220,8 +249,39 @@ impl Intro {
             takes,
             next: 1,
             late: false,
+            patience: PATIENCE,
+            held: None,
+            whole: false,
             cut: false,
         }
+    }
+
+    /// What only the film needs, made off the window's thread while its card is up.
+    pub(crate) fn make_ahead(&mut self, making: LodMaking) {
+        let shots = &self.film.reel.shots;
+        let parts = shots.iter().flat_map(Shot::parts).collect();
+        self.props.begin(parts, making, &self.pool);
+        let torrents = shots.iter().flat_map(|shot| &shot.torrents);
+        self.torrents.read(torrents);
+        self.fitting = Some(self.fit_out());
+    }
+
+    fn fit_out(&self) -> Task<Fitted> {
+        let people = self.film.reel.people.values();
+        let looks: Vec<FigureLook> = people.map(Person::look).collect();
+        let pool = Arc::clone(&self.pool);
+        Task::spawn("the film's people", move || {
+            Fitted::of(&readied_figures(), &looks, &pool)
+        })
+    }
+
+    /// What of its own is still being made.
+    pub(crate) fn held_by(&self) -> Option<&'static str> {
+        let held = [
+            (self.hired != self.film.reel.people, "its people"),
+            (self.props.waits(), "its things"),
+        ];
+        held.iter().find(|(holds, _)| *holds).map(|(_, what)| *what)
     }
 
     pub(crate) fn sea_at(&self, at: Vec2) -> f32 {
@@ -298,6 +358,7 @@ impl Intro {
     fn put(&mut self, stage: Stage) {
         if matches!(self.stage, Stage::Opening { .. }) {
             self.carded = self.seconds;
+            self.swept = self.took - self.film.reel.card.seconds;
         }
         if let (Stage::Shot(shot), None) = (self.stage, &self.studio) {
             let Shot { name, seconds, .. } = &self.film.reel.shots[shot];
@@ -319,8 +380,14 @@ impl Intro {
         }
     }
 
+    /// Seconds since the last frame, however long it took: what is waited for goes by them.
+    pub(crate) fn since(&mut self, now: Instant) -> f64 {
+        let last = self.stepped.replace(now).unwrap_or(now);
+        now.saturating_duration_since(last).as_secs_f64()
+    }
+
     /// `made`: her drawing for the menu or the film; `held`: what else of the film's is not.
-    pub(crate) fn step(&mut self, dt: f64, made: bool, held: Option<&str>) -> Turn {
+    pub(crate) fn step(&mut self, dt: f64, made: bool, held: Held) -> Turn {
         self.cut = false;
         self.took += dt;
         self.frames.push(dt);
@@ -330,6 +397,7 @@ impl Intro {
                 self.seconds += dt;
                 if made && self.takes.front().is_some_and(|(_, take)| take.is_made()) {
                     self.stage = Stage::Opening { warming: true };
+                    self.patience = self.took + PATIENCE;
                     if let Some((_, take)) = self.takes.pop_front() {
                         self.takes.push_back((0, self.film.take(0, &self.pool)));
                         return Turn::Cut(take);
@@ -338,14 +406,19 @@ impl Intro {
                 Turn::Rolls
             }
             Stage::Opening { warming: true } => {
+                let held = held.every;
                 self.begin_takes();
                 self.seconds += dt;
-                let read = self.seconds >= self.film.reel.card.seconds;
-                if read && (held.is_none() || self.seconds > PATIENCE) {
+                if held != self.held {
+                    log::info!("intro: waits for {}", held.unwrap_or("nothing"));
+                    self.held = held;
+                }
+                let read = self.card_stands() && self.took >= self.film.reel.card.seconds;
+                if read && (held.is_none() || self.took > self.patience) {
                     if let Some(what) = held {
                         log::warn!("intro: begun without {what}, not made in {PATIENCE} s");
                     }
-                    log::info!("intro: its card up {:.1} s", self.seconds);
+                    log::info!("intro: its card up {:.1} s", self.took);
                     if self.studio.is_some() {
                         self.takes.clear();
                         self.put(Stage::Idle);
@@ -358,6 +431,7 @@ impl Intro {
             }
             Stage::Idle => self.studios_next(),
             Stage::Shot(shot) => {
+                self.whole |= held.every.or(held.struck).is_none();
                 self.begin_takes();
                 let shown = &self.film.reel.shots[shot];
                 let studio = self.studio.as_mut().and_then(|s| s.now.as_ref());
@@ -453,7 +527,9 @@ impl Intro {
             self.cut = true;
             return Turn::Pace(pace);
         }
-        let made = |(at, take): &mut (usize, MatchStart)| *at == shot && take.is_made();
+        let shown = self.shot().map_or(0.0, |shown| shown.seconds);
+        let hers = self.whole || self.took > shown + PATIENCE || !self.film.reel.has_struck(shot);
+        let made = |(at, take): &mut (usize, MatchStart)| *at == shot && hers && take.is_made();
         match self.takes.pop_front_if(made) {
             Some((_, take)) => {
                 self.from = self.opens(shot);
@@ -503,10 +579,7 @@ impl Intro {
 
     /// Its people dressed, if they are others than before, and where the shot's have their eyes.
     pub(crate) fn call(&mut self, r: &mut Renderer, people: &mut People, hers: &Hers) {
-        if self.hired != self.film.reel.people {
-            self.hired.clone_from(&self.film.reel.people);
-            people.hire(r, self.hired.values().map(Person::look).collect());
-        }
+        self.hire(r, people);
         let guessed = self.shot().map_or(Vec::new(), |shot| {
             let eyes = shot.extras.iter().map(|one| {
                 let (on, her) = hers.space(shot.on, one.piece, one.rides);
@@ -515,6 +588,28 @@ impl Intro {
             eyes.collect()
         });
         self.eyes = people.eyes_of(&self.acted(hers, &guessed));
+    }
+
+    /// Once fitted out; a shot already on waits for them.
+    fn hire(&mut self, r: &mut Renderer, people: &mut People) {
+        if self.hired == self.film.reel.people {
+            return;
+        }
+        let fitting = self.fitting.take().unwrap_or_else(|| self.fit_out());
+        if self.loads() && !(fitting.is_done() && self.card_stands()) {
+            self.fitting = Some(fitting);
+            return;
+        }
+        match fitting.wait() {
+            Ok(fitted) => people.hire_fitted(r, fitted),
+            Err(why) => log::error!("intro: nobody to play it: {why}"),
+        }
+        self.hired.clone_from(&self.film.reel.people);
+    }
+
+    /// Its words have all come up: little on it moves.
+    pub(crate) fn card_stands(&self) -> bool {
+        self.seconds >= CARD_COMES
     }
 
     /// The shot's looks and its points' space.
@@ -585,7 +680,26 @@ impl Intro {
             barred: self.rolls(),
             lines,
             hint,
+            loader: self.loader(),
         })
+    }
+
+    /// Once the card has been read, and on the black over a menu whose ship is not made yet.
+    fn loader(&self) -> Option<Loader> {
+        let read = self.film.reel.card.seconds;
+        let (since, shows) = match self.stage {
+            Stage::Opening { .. } => (self.took - read, 1.0),
+            Stage::Shot(0) if !self.late => (self.swept, 1.0 - self.seconds / LOADER_COMES),
+            Stage::Shot(shot) if self.late => {
+                let up = self.film.reel.shots[shot].seconds;
+                (self.took - up - LOADER_COMES, 1.0)
+            }
+            Stage::Lifting if self.seconds == 0.0 => (self.took - LOADER_COMES, 1.0),
+            _ => return None,
+        };
+        let shows = shows.min(since / LOADER_COMES).clamp(0.0, 1.0) as f32;
+        let since = since as f32;
+        (shows > 0.0).then_some(Loader { shows, since })
     }
 }
 
@@ -603,6 +717,12 @@ impl Reel {
         (self.shots.iter())
             .position(|shot| shot.after.is_some() || shot.at.is_some_and(|at| at >= holds))
             .unwrap_or(0)
+    }
+
+    /// Whether a shot has her struck, her water coming in or her torn.
+    fn has_struck(&self, shot: usize) -> bool {
+        let shot = &self.shots[shot];
+        shot.after.is_some() || shot.at.is_some_and(|at| at >= self.struck)
     }
 }
 
@@ -661,7 +781,12 @@ mod tests {
         let reel = Reel::load().expect("the intro's reel");
         let kit = sound::SoundKit::load(crate::audio::kit_dir()).expect("the kit");
         let root = std::path::PathBuf::from(bots::data_root());
-        let mut words = vec![plate::SKIP, &reel.card.words, &reel.card.under];
+        let mut words = vec![
+            plate::SKIP,
+            plate::LOADING,
+            &reel.card.words,
+            &reel.card.under,
+        ];
         let mut acts = vec![&reel.card.score];
         for shot in &reel.shots {
             acts.extend(&shot.score);
@@ -713,29 +838,34 @@ mod tests {
         }
     }
 
-    #[test]
-    fn it_opens_on_the_card_cuts_through_its_shots_and_lifts_off_the_menu() {
+    /// `shots` played by a tug.
+    fn tugs(shots: &str) -> Film {
         let rules = MatchRules::load(&bots::data_root(), MatchRules::DEFAULT_PATH);
         let rules = Arc::new(rules.expect("the rules"));
         let mut choices = MatchChoices::new().with_seed("1701");
         choices.ship = "tug".into();
         choices.watch = true;
         let config = crate::flow::config_of(&rules, &choices).expect("the tug's match");
+        let mut reel = Reel::load().expect("the reel");
+        reel.shots = serde_json::from_str(shots).expect("shots");
+        reel.card.seconds = 1.0;
+        Film { reel, config }
+    }
+
+    #[test]
+    fn it_opens_on_the_card_cuts_through_its_shots_and_lifts_off_the_menu() {
         let shots = r#"[
             {"name": "a", "at": 5, "seconds": 1, "eye": [[0,0,0]], "look": [[1,0,0]], "fov": [40,40]},
             {"name": "b", "seconds": 1, "pace": 2, "eye": [[0,0,0]], "look": [[1,0,0]], "fov": [40,40]},
             {"name": "c", "at": 9, "seconds": 1, "eye": [[0,0,0]], "look": [[1,0,0]], "fov": [40,40]}
         ]"#;
-        let mut reel = Reel::load().expect("the reel");
-        reel.shots = serde_json::from_str(shots).expect("shots");
-        reel.card.seconds = 1.0;
         let pool = Arc::new(JobPool::new(2));
-        let mut intro = Intro::begin(Film { reel, config }, &pool, None);
+        let mut intro = Intro::begin(tugs(shots), &pool, None);
 
         let (mut cuts, mut paces, mut over) = (Vec::new(), Vec::new(), false);
         let mut tick = 0.0;
         for _ in 0..60_000 {
-            match intro.step(0.05, true, None) {
+            match intro.step(0.05, true, Held::default()) {
                 Turn::Rolls => {}
                 Turn::Cut(mut take) => {
                     let made = take.poll(Hookup::default);
@@ -862,20 +992,65 @@ mod tests {
     }
 
     #[test]
+    fn only_a_shot_of_her_struck_waits_for_her_torn_body_and_her_water() {
+        let mut film = tugs(
+            r#"[
+            {"name": "a", "at": 5, "seconds": 1, "eye": [[0,0,0]], "look": [[1,0,0]], "fov": [40,40]},
+            {"name": "b", "at": 9, "seconds": 1, "eye": [[0,0,0]], "look": [[1,0,0]], "fov": [40,40]}
+        ]"#,
+        );
+        film.reel.struck = 9.0;
+        let mut intro = Intro::begin(film, &Arc::new(JobPool::new(2)), None);
+        let mut roll = |struck: Option<&'static str>, till: &dyn Fn(&Intro) -> bool| {
+            let held = Held {
+                every: None,
+                struck,
+            };
+            for _ in 0..60_000 {
+                intro.step(0.05, true, held);
+                if let Stage::Shot(_) = intro.stage {
+                    intro.at(intro.from + (intro.seconds + 0.05) * f64::from(Ticks::RATE));
+                }
+                if till(&intro) {
+                    return (
+                        intro.stage,
+                        intro.plate().is_some_and(|p| p.loader.is_some()),
+                    );
+                }
+                std::thread::sleep(std::time::Duration::from_micros(200));
+            }
+            panic!("still in {:?}", intro.stage);
+        };
+        let opened = roll(Some("her water"), &|intro| intro.stage == Stage::Shot(0));
+        assert_eq!(opened.0, Stage::Shot(0), "with her water still being made");
+        let waits = roll(Some("her water"), &|intro| intro.took > 5.0);
+        assert_eq!(waits, (Stage::Shot(0), true), "on black, its loader up");
+        let cut = roll(None, &|intro| intro.stage == Stage::Shot(1));
+        assert_eq!(cut, (Stage::Shot(1), false));
+    }
+
+    #[test]
     fn a_film_skipped_under_its_card_leaves_no_shot_to_come() {
         let film = film("skipped");
         let mut intro = Intro::begin(film, &Arc::new(JobPool::new(2)), None);
         intro.over();
         assert!(intro.takes.is_empty());
         for _ in 0..40 {
-            assert!(matches!(intro.step(0.05, false, None), Turn::Rolls));
+            assert!(matches!(
+                intro.step(0.05, false, Held::default()),
+                Turn::Rolls
+            ));
         }
         assert!(
             intro.plate().is_some_and(|plate| plate.black == 1.0),
             "her menu still made"
         );
+        assert!(intro.plate().is_some_and(|plate| plate.loader.is_some()));
         for _ in 0..40 {
-            assert!(matches!(intro.step(0.05, true, None), Turn::Rolls));
+            assert!(matches!(
+                intro.step(0.05, true, Held::default()),
+                Turn::Rolls
+            ));
         }
         assert!(intro.plate().is_none());
     }

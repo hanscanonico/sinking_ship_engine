@@ -126,23 +126,28 @@ fn out_to_its_ends(
 ) -> (f32, f32) {
     let floor = layout.rooms[room].floor_height;
     let area = layout.rooms[room].area;
+    let height = floor + SIDE_HEIGHT;
+    // Of her whole deck, what is on this floor: asked again for each point looked at.
+    let decks: Vec<_> = (layout.platforms.iter())
+        .filter(|p| (p.height - floor).abs() < COVER_NEAR)
+        .collect();
+    let others: Vec<Rect2> = (layout.rooms.iter().enumerate())
+        .filter(|(k, r)| *k != room && (r.floor_height - floor).abs() < FLOOR_OVER as f64)
+        .map(|(_, r)| r.area)
+        .collect();
+    let walls: Vec<Rect2> = (layout.blockers.iter())
+        .filter(|b| b.bottom < height && b.top > height)
+        .map(|b| room_walls::plan_of(b).grow(0.05))
+        .collect();
     let open_at = |x: f32, across: f64| -> bool {
         let at = Vec2::new(x as f64, area.position.y + area.size.y * across);
-        let z = at.y;
-        let cell = cells.cell_at(sim::vec3::Vec3::new(at.x, floor + SIDE_HEIGHT, z));
+        let cell = cells.cell_at(sim::vec3::Vec3::new(at.x, height, at.y));
         let in_her = cell != CellMap::NONE
             && cells.structure().cells[cell as usize].kind != CellKind::OpenWell;
-        let level = |height: f64| (height - floor).abs() < FLOOR_OVER as f64;
-        let decked = (layout.platforms.iter())
-            .any(|p| (p.height - floor).abs() < COVER_NEAR && p.contains(at.x, z));
-        let taken = (layout.rooms.iter().enumerate())
-            .any(|(k, r)| k != room && level(r.floor_height) && r.area.has_point(at));
-        let walled = layout.blockers.iter().any(|b| {
-            room_walls::plan_of(b).grow(0.05).has_point(at)
-                && b.bottom < floor + SIDE_HEIGHT
-                && b.top > floor + SIDE_HEIGHT
-        });
-        in_her && decked && !taken && !walled
+        in_her
+            && decks.iter().any(|p| p.contains(at.x, at.y))
+            && !others.iter().any(|other| other.has_point(at))
+            && !walls.iter().any(|wall| wall.has_point(at))
     };
     // Half its breadth, so a doorway does not take it on into what lies past its wall.
     let open = |x: f32| {

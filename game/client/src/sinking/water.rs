@@ -205,8 +205,8 @@ struct Built {
     meshes: Vec<(usize, WaterMeshes)>,
     /// The eye's pocket: its piece, its point in that piece's ship space, its reach.
     pocket: Option<(usize, sim::Vec3, f64)>,
-    /// Every piece's `FloodField` was made.
-    flooding: bool,
+    /// Per piece, whether its `FloodField` was made.
+    flooding: Vec<bool>,
 }
 
 /// Aside in the game (a Titanic's flooded cells take ms to sheet), in turn in the tests.
@@ -300,7 +300,9 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
     let mut built = Built {
         meshes: Vec::with_capacity(job.pieces.len()),
         pocket: None,
-        flooding: pieces.iter().flatten().all(|piece| piece.flood.is_some()),
+        flooding: (pieces.iter())
+            .map(|piece| piece.as_ref().is_some_and(|piece| piece.flood.is_some()))
+            .collect(),
     };
     for piece in job.pieces {
         let Some(Some(water)) = pieces.get_mut(piece.index) else {
@@ -452,7 +454,7 @@ pub struct SinkingWater {
     pub ran_on: f64,
     /// Per piece.
     room_bursts: Vec<Vec<BurstLook>>,
-    flooding: bool,
+    flooding: Vec<bool>,
     /// Each frame waits for its own build.
     pub framed: bool,
     /// Per piece, its cells' lowest and highest corners.
@@ -497,9 +499,10 @@ impl SinkingWater {
         }
     }
 
-    /// A build wanted and none whole back yet: a shot waits for it.
+    /// A piece drawn whose water has not come back whole yet: a shot waits for it.
     pub fn waiting(&self) -> bool {
-        !self.flooding && self.has.iter().any(|&has| has) && !self.drawn.is_empty()
+        let made = |piece: usize| self.flooding.get(piece).copied().unwrap_or(false);
+        self.drawn.iter().any(|&(piece, _)| !made(piece))
     }
 
     /// The meshes drawn are the last build's: a build or two behind the frame.

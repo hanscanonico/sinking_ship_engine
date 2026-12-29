@@ -1151,11 +1151,14 @@ fn each_seat_is_in_its_own_skin() {
 fn the_figures_are_readied_once_as_they_are_in_turn() {
     let readied = readied_figures();
     assert!(Arc::ptr_eq(&readied, &readied_figures()), "once");
-    let in_turn = figure_library().figures.into_iter().map(|baked| {
-        let mut figure = baked.figure;
-        ready_figure(&mut figure);
-        figure
-    });
+    let in_turn = super::figures::figure_library()
+        .figures
+        .into_iter()
+        .map(|baked| {
+            let mut figure = baked.figure;
+            ready_figure(&mut figure);
+            figure
+        });
     let mut figures = 0;
     for (beside, in_turn) in readied.iter().zip(in_turn) {
         assert_eq!(beside.parts.len(), in_turn.parts.len());

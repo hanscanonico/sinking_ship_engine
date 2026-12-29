@@ -27,7 +27,7 @@ const HEIGHT: f32 = 0.5;
 const RISE: f32 = 0.42;
 
 /// The gold's share in the bar's unlit track, the rest the splash's colour.
-const TRACK: f32 = 0.22;
+pub const TRACK: f32 = 0.22;
 
 pub fn splash(lang: &Language) -> Splash {
     let lang = lang.clone();

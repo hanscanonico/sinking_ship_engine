@@ -85,8 +85,8 @@ impl Portraits {
         [back, head]: [f32; 2],
     ) {
         if !self.hired {
-            let looks = (0..self.seats as i32).map(FigureLook::new).collect();
-            self.people.hire(r, looks);
+            let looks: Vec<_> = (0..self.seats as i32).map(FigureLook::new).collect();
+            self.people.hire(r, &looks);
             self.hired = true;
         }
         let thrown = |degrees: f32| Quat::from_rotation_x(-degrees.to_radians());

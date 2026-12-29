@@ -76,11 +76,11 @@ pub struct SinkingShow {
 }
 
 impl SinkingShow {
-    pub fn new(config: &Arc<MatchConfig>, bergs: Option<Bergs>) -> Self {
+    pub fn new(config: &Arc<MatchConfig>, bergs: Option<Arc<Bergs>>) -> Self {
         SinkingShow {
             config: Arc::clone(config),
             shared: Arc::default(),
-            bergs: bergs.map(Arc::new),
+            bergs,
             scene: SinkingScene::new(config.match_seed as u64),
             lifts: Lifts::new(&config.ship),
             steps: Vec::new(),
@@ -223,7 +223,7 @@ impl SinkingView {
         paints: Vec<MaterialHandle>,
         finishes: Option<&crate::kit::Finishes>,
     ) -> Self {
-        let bergs = plan::read_bergs(&crate::kit::models_dir());
+        let bergs = plan::bergs();
         if bergs.is_none() {
             log::warn!("sinking: no icebergs.glb, no iceberg drawn");
         }
@@ -276,6 +276,7 @@ impl SinkingView {
     fn build_for(&mut self, r: &Renderer, plan: &Arc<SinkingPlan>) {
         let making = r.lod_making();
         self.berg = (plan.iceberg.clone())
+            .filter(|_| !self.left_out.berg)
             .map(|berg| Task::spawn("berg levels", move || gpu::BergMade::of(berg, making)));
         if plan.redraws_body() {
             let (plan, making) = (Arc::clone(plan), Some(r.lod_making()));

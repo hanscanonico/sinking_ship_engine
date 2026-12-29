@@ -1,5 +1,6 @@
 //! The HUD's pictures and the menus' (`tools/hud_art.py`, `tools/menu_art.py`; ADR 0174, 0177).
 
+use crate::ahead::Ahead;
 use shoal_ui::{ImageId, Skin, Slice};
 use sim::bonus_kind::BonusKind;
 
@@ -66,7 +67,7 @@ pub struct UiArt {
     icons: [ImageId; ICONS.len()],
 }
 
-struct Picture {
+pub struct Picture {
     size: (u32, u32),
     rgba: Vec<u8>,
 }
@@ -82,9 +83,9 @@ fn read(name: &str) -> Result<Picture, String> {
     })
 }
 
-impl UiArt {
-    /// `add` takes width, height and sRGB RGBA; it is given nothing unless every file is read.
-    pub fn load(mut add: impl FnMut(u32, u32, &[u8]) -> ImageId) -> Result<UiArt, String> {
+/// Its shapes, cards and icons.
+pub static PICTURES: Ahead<Result<[Vec<Picture>; 3], String>> =
+    Ahead::new("the UI's pictures", || {
         let shapes = [
             "dial",
             "glass",
@@ -108,8 +109,17 @@ impl UiArt {
         let whole = |pictures: Vec<Result<Picture, String>>| {
             pictures.into_iter().collect::<Result<Vec<_>, _>>()
         };
-        let (shapes, icons) = (whole(shapes.into())?, whole(icons.into())?);
-        let cards = whole(cards.into())?;
+        Ok([
+            whole(shapes.into())?,
+            whole(cards.into())?,
+            whole(icons.into())?,
+        ])
+    });
+
+impl UiArt {
+    /// `add` takes width, height and sRGB RGBA; it is given nothing unless every file is read.
+    pub fn load(mut add: impl FnMut(u32, u32, &[u8]) -> ImageId) -> Result<UiArt, String> {
+        let [shapes, cards, icons] = PICTURES.take()?;
         let mut add = |p: &Picture| add(p.size.0, p.size.1, &p.rgba);
         let slice = |image, size: u32, border| Slice {
             image,

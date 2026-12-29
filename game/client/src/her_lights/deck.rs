@@ -11,7 +11,6 @@ use shoal_render::{
     lumens_to_candela, Camera, DrawItem, LightKind, LocalLight, MaterialDesc, MaterialHandle,
     MeshData, MeshHandle, Renderer, LAYER_OPEN_AIR,
 };
-use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 
 /// Half a door lamp's well glass in its cage (`bulkhead_light`), out of its wall last.
@@ -136,8 +135,7 @@ impl DeckLooks {
 }
 
 impl DeckLamps {
-    pub fn new(layout: &ShipLayout, railing_height: f64, looks: DeckLooks) -> DeckLamps {
-        let placed = deck_light_places::all(layout, railing_height);
+    pub fn new(placed: Vec<Light>, looks: DeckLooks) -> DeckLamps {
         let mut bodies = Vec::new();
         for (index, light) in placed.iter().enumerate() {
             let boxes = deck_lights::lantern(light);
