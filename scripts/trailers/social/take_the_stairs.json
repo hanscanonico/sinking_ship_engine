@@ -1,5 +1,6 @@
 {
  "out": "trailers-out/social/take_the_stairs.mp4",
+ "gain_db": 1.8,
  "fps": 30,
  "size": [
   1080,
