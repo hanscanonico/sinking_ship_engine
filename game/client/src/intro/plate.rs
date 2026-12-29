@@ -34,6 +34,10 @@ pub struct Line {
 
 /// Of the height of a screen so many times as wide as high, how much a bar at either end takes.
 pub fn barred(aspect: f32) -> f32 {
+    let filmed_tall = aspect < 1.0;
+    if filmed_tall {
+        return 0.0;
+    }
     ((1.0 - aspect / WIDE) * 0.5).max(0.0)
 }
 
@@ -170,8 +174,8 @@ mod tests {
     use shoal_ui::Input;
 
     #[test]
-    fn a_screen_as_wide_as_the_film_has_no_bars() {
-        assert_eq!([WIDE, 3.2].map(barred), [0.0, 0.0]);
+    fn a_screen_as_wide_as_the_film_or_a_tall_one_has_no_bars() {
+        assert_eq!([WIDE, 3.2, 9.0 / 16.0].map(barred), [0.0; 3]);
         assert!((barred(16.0 / 9.0) - 0.128).abs() < 1e-3);
     }
 

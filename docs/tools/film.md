@@ -15,7 +15,8 @@ know leaves the game without its film (`WARN no intro: …`), so run
 - **A shot at a time**: `--unseen --intro --studio FILE --record DIR` keeps one game open and films
   each line written to FILE, `SHOT FOLDER [S | S..S]...`, to `DIR/FOLDER`, the reel read anew: a
   still in a few seconds, a shot whole when no second is named. `quit` closes it, and so do 150 s
-  with nothing asked. End it before a build or `cargo test -p last_one_dry`: it holds the exe.
+  with nothing asked (so write `quit` last: read with the others, it goes before them). Filmed taller than wide, a shot
+  has no bars (`--size 1080x1920`). End it before a build or `cargo test -p last_one_dry`: it holds the exe.
   With `--view grid`, or one buffer's name, it films what the shot is drawn from (`playtest.md`): a
   black patch is found there to be shut in, or only turned from every light.
 - At which second she floods, breaks and drops her funnels: `cargo test --profile play -p

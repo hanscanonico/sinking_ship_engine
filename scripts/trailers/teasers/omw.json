@@ -1,0 +1,156 @@
+{
+ "out": "trailers-out/teasers/omw.mp4",
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "gain_db": 1.4,
+ "music": [
+  {
+   "file": "assets/audio/music/dread.ogg",
+   "from": 0,
+   "at": 0,
+   "gain_db": -10,
+   "fade_in": 0,
+   "fade_out": 0.05,
+   "seconds": 7.0
+  },
+  {
+   "file": "assets/audio/music/drive.ogg",
+   "from": 0,
+   "at": 9.4,
+   "gain_db": -9,
+   "fade_in": 0,
+   "fade_out": 0.8
+  }
+ ],
+ "sounds": [
+  {
+   "file": "assets/audio/bonus/seek.wav",
+   "at": 0.4,
+   "gain_db": -10
+  },
+  {
+   "file": "assets/audio/ui/select.wav",
+   "at": 1.7,
+   "gain_db": -2
+  },
+  {
+   "file": "assets/audio/bonus/seek.wav",
+   "at": 3.7,
+   "gain_db": -10
+  },
+  {
+   "file": "assets/audio/ui/select.wav",
+   "at": 4.8,
+   "gain_db": -2
+  },
+  {
+   "file": "assets/audio/bonus/seek.wav",
+   "at": 6.2,
+   "gain_db": -10
+  },
+  {
+   "file": "assets/audio/film/looms.ogg",
+   "at": 0,
+   "gain_db": -6
+  },
+  {
+   "file": "assets/audio/voice/iceberg.wav",
+   "at": 6.75,
+   "gain_db": -2
+  },
+  {
+   "file": "assets/audio/film/grinds.ogg",
+   "at": 7.0,
+   "gain_db": 0
+  },
+  {
+   "file": "assets/audio/brawl/thump.wav",
+   "at": 9.7,
+   "gain_db": -3
+  },
+  {
+   "file": "assets/audio/ship/bell.wav",
+   "at": 9.7,
+   "gain_db": -8
+  },
+  {
+   "file": "assets/audio/brawl/impact_3.wav",
+   "at": 10.3,
+   "gain_db": -9
+  }
+ ],
+ "clips": [
+  {
+   "shot": "trailers-out/teasers/omw",
+   "from": 0,
+   "to": 5.0,
+   "lift": 0.7
+  },
+  {
+   "shot": "trailers-out/teasers/lurks",
+   "from": 0.3,
+   "to": 2.3,
+   "lift": 0.7
+  },
+  {
+   "shot": "trailers-out/teasers/grinds",
+   "from": 0.2,
+   "to": 2.6,
+   "lift": 0.85
+  },
+  {
+   "card": "date",
+   "seconds": 2.8,
+   "shot": "trailers-out/teasers/grinds",
+   "from": 2.6,
+   "dim": 0.62,
+   "fade_out": 0.25,
+   "lines": [
+    "12 January",
+    "Bring ice."
+   ]
+  }
+ ],
+ "words": [],
+ "chat": {
+  "from": 0.3,
+  "to": 7.0,
+  "top": 0.11,
+  "with": "Unknown number",
+  "messages": [
+   {
+    "at": 0.4,
+    "text": "hey big ship"
+   },
+   {
+    "at": 1.7,
+    "mine": true,
+    "text": "who is this"
+   },
+   {
+    "at": 2.7,
+    "text": "..."
+   },
+   {
+    "at": 3.7,
+    "text": "omw"
+   },
+   {
+    "at": 4.8,
+    "mine": true,
+    "text": "WHO IS THIS"
+   },
+   {
+    "at": 5.7,
+    "text": "..."
+   },
+   {
+    "at": 6.2,
+    "text": "look ahead"
+   }
+  ]
+ }
+}
