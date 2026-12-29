@@ -380,6 +380,42 @@ fn a_film_alone_is_heard_and_the_menu_after_it() {
     assert_eq!(mixer.active_voices(), before, "no film, no track of it");
 }
 
+/// Headphones waking take nothing for seconds, and the act on the film's card loops.
+#[test]
+fn a_film_skipped_while_the_device_stalls_is_not_heard_in_the_match() {
+    let (mut audio, mut mixer) = Audio::offline(RATE);
+    assert!(audio.wait_loaded());
+    audio.begin_film();
+    audio.film_score(Some("film_card"));
+    menu_frames(&mut audio, &mut mixer, 2);
+    assert_eq!(mixer.active_voices(), 1, "the act");
+
+    let unheard = |audio: &mut Audio| {
+        for _ in 0..1100 {
+            audio.on_frame(0.005, Vec3::Y, Vec3::NEG_Z, None);
+        }
+    };
+    unheard(&mut audio);
+    audio.end_film();
+    unheard(&mut audio);
+    let config = trawler();
+    audio.begin_match(&config, 0);
+    let mut game = bots_match(&config);
+    game.hearing = audio.hearing();
+    game.step();
+    audio.on_frame(0.005, Vec3::Y, Vec3::NEG_Z, Some(&|_| Mat4::IDENTITY));
+    assert_eq!(audio.music.current(), Some(Tune::Match));
+
+    audio.end_match();
+    audio.music.leave_match(audio.out.ctl());
+    let mut buffer = vec![0.0f32; RATE as usize / 5];
+    for _ in 0..30 {
+        audio.out.update();
+        mixer.render(&mut buffer);
+    }
+    assert_eq!(mixer.active_voices(), 0, "nothing of the film or the menu");
+}
+
 #[test]
 fn a_control_pressed_or_pointed_at_is_heard() {
     let (mut audio, mut mixer) = Audio::offline(RATE);

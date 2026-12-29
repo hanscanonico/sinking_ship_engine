@@ -1,6 +1,6 @@
 //! Ended voices' clips are dropped by the game, never in the callback (`tests/no_alloc.rs`).
 
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError};
 use std::sync::Arc;
@@ -219,6 +219,27 @@ enum Command {
     },
 }
 
+impl Command {
+    /// Nobody says it again: lost, a loop would never end, or a volume never change.
+    fn is_said_once(&self) -> bool {
+        match self {
+            Command::Play { params, .. } => params.looping,
+            Command::Stop { .. }
+            | Command::StopBus { .. }
+            | Command::BusVolume { .. }
+            | Command::Space { .. }
+            | Command::Squeeze(_)
+            | Command::Mono(_) => true,
+            Command::Gain { .. }
+            | Command::Pitch { .. }
+            | Command::Position { .. }
+            | Command::Lowpass { .. }
+            | Command::Listener(_)
+            | Command::ListenerLowpass(_) => false,
+        }
+    }
+}
+
 /// A clip on its way back to be dropped where freeing is allowed.
 struct Returned {
     id: u64,
@@ -284,6 +305,7 @@ pub fn mixer(config: MixerConfig) -> (Controller, Mixer) {
         live: HashSet::with_capacity(returns),
         sample_rate: config.sample_rate,
         dropped: 0,
+        late: VecDeque::new(),
         stats: stats.clone(),
     };
     let mixer = Mixer {
@@ -319,21 +341,49 @@ pub struct Controller {
     live: HashSet<u64>,
     sample_rate: u32,
     dropped: u64,
+    /// Said once and refused by a full queue: sent, in order, before anything else is.
+    late: VecDeque<Command>,
     stats: Arc<MixerStats>,
 }
 
 impl Controller {
     fn send(&mut self, command: Command) -> bool {
-        match self.tx.try_send(command) {
-            Ok(()) => true,
-            Err(TrySendError::Full(_)) | Err(TrySendError::Disconnected(_)) => {
+        self.send_late();
+        let refused = if self.late.is_empty() {
+            match self.tx.try_send(command) {
+                Ok(()) => return true,
+                Err(refused) => refused,
+            }
+        } else {
+            TrySendError::Full(command)
+        };
+        match refused {
+            TrySendError::Full(command) if command.is_said_once() => {
+                self.late.push_back(command);
+                true
+            }
+            _ => {
                 self.dropped += 1;
                 false
             }
         }
     }
 
-    /// If the command queue is full the voice never starts: not [`Controller::is_playing`].
+    fn send_late(&mut self) {
+        while let Some(command) = self.late.pop_front() {
+            if let Err(TrySendError::Full(command)) = self.tx.try_send(command) {
+                self.late.push_front(command);
+                return;
+            }
+        }
+    }
+
+    /// Commands lost to a full queue: a device that takes nothing for a while fills it.
+    pub fn dropped(&self) -> u64 {
+        self.dropped
+    }
+
+    /// If the command queue is full only a loop waits to start; else not [`Controller::is_playing`].
     pub fn play(&mut self, clip: &Clip, params: VoiceParams) -> VoiceId {
         self.update();
         let id = self.next_id;
@@ -412,6 +462,7 @@ impl Controller {
 
     /// Drops the clips of voices that ended. Called by [`Controller::play`]; call it each frame.
     pub fn update(&mut self) {
+        self.send_late();
         while let Ok(returned) = self.back.try_recv() {
             self.live.remove(&returned.id);
         }
@@ -1333,6 +1384,31 @@ mod tests {
         pull(&mut mix, 128);
         ctl.update();
         assert!(!ctl.is_playing(id));
+    }
+
+    #[test]
+    fn what_is_said_once_waits_for_room_in_a_full_queue() {
+        let (mut ctl, mut mix) = setup(8);
+        let clip = dc(100, 0.25);
+        let looped = VoiceParams::on(Bus::Music).looping();
+        let before = ctl.play(&clip, looped);
+        pull(&mut mix, 128);
+        for _ in 0..100 {
+            ctl.set_position(before, Vec3::ZERO);
+        }
+        assert_eq!(ctl.dropped(), 36);
+        ctl.stop(before, 0.0);
+        let after = ctl.play(&clip, looped);
+        let cue = ctl.play(&clip, VoiceParams::on(Bus::Sfx));
+        ctl.set_bus_volume(Bus::Music, 0.5, 0.0);
+        assert!(ctl.is_playing(after) && !ctl.is_playing(cue));
+        pull(&mut mix, 128);
+        ctl.update();
+        let out = pull(&mut mix, 4096);
+        ctl.update();
+        assert!(!ctl.is_playing(before), "stopped, if late");
+        assert!((out[out.len() - 1] - 0.125).abs() < 1e-6, "{out:?}");
+        assert_eq!((mix.active_voices(), ctl.dropped()), (1, 37));
     }
 
     #[test]
