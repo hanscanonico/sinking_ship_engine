@@ -1,6 +1,6 @@
 # 0014 — A shipped game finds its files beside its executable
 
-Status: accepted (2026-12-06)
+Status: accepted (2026-12-06); revised by 0605
 
 Summary: A shipped game finds its files beside its executable
 

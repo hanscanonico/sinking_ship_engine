@@ -6,8 +6,8 @@ This time the game runs on **Shoal**, an engine written from scratch in Rust on 
 
 | Version | Engine | Repo |
 |---|---|---|
-| 1 | Godot 4.7 | [sinking_ship](https://github.com/hanscanonico/sinking_ship) |
-| 2 | Unity 6 HDRP | [sinking_ship_unity](https://github.com/hanscanonico/sinking_ship_unity) |
+| 1 | Godot 4.7 | `sinking_ship` |
+| 2 | Unity 6 HDRP | `sinking_ship_unity` |
 | 3 | Shoal (this repo) | — |
 
 ## Status

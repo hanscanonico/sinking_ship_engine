@@ -61,7 +61,7 @@ impl AssetLibrary {
 pub fn default_cache_dir() -> PathBuf {
     shoal_paths::made(
         "asset-cache",
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/asset-cache"),
+        shoal_paths::checkout!("/../../target/asset-cache"),
     )
 }
 

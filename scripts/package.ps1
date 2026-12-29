@@ -58,10 +58,20 @@ if ($LASTEXITCODE -ne 0 -or -not $commit) { $commit = 'unknown' }
 $name = "LastOneDry-$version-$commit-windows-x64"
 Write-Host "== $name"
 
+# The executable names no folder of whoever builds it (ADR 0605).
+$env:SHOAL_SHIPPED = '1'
+$env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$HOME=home", "--remap-path-prefix=$root=shoal" -join [char]0x1f
 & $cargo build --profile dist -p last_one_dry --no-default-features
-if ($LASTEXITCODE -ne 0) { throw 'the game did not build' }
+$built = $LASTEXITCODE
+Remove-Item Env:SHOAL_SHIPPED, Env:CARGO_ENCODED_RUSTFLAGS
+if ($built -ne 0) { throw 'the game did not build' }
 $target = (& $cargo metadata --format-version 1 --no-deps | ConvertFrom-Json).target_directory
 $exe = Join-Path $target 'dist/last_one_dry.exe'
+$held = [IO.File]::ReadAllText($exe, [Text.Encoding]::GetEncoding(28591)).Replace('\', '/')
+foreach ($folder in $HOME, $root) {
+    $told = (Split-Path -NoQualifier $folder).Replace('\', '/')
+    if ($held.IndexOf($told, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "the executable names $folder" }
+}
 
 $dist = Join-Path $root 'dist'
 $stage = Join-Path $dist $name
