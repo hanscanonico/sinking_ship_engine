@@ -406,6 +406,7 @@ mod tests {
             count,
             draw: 0,
             lod: 2,
+            layers: 0,
         };
         let mut batches = vec![batch(0, 3), batch(3, 38), batch(41, 16)];
         cut_batches(&mut batches, &mut Vec::new());

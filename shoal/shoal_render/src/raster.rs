@@ -15,6 +15,15 @@ pub(crate) struct Raster<'a> {
 
 impl Raster<'_> {
     pub fn made(self, device: &wgpu::Device) -> wgpu::RenderPipeline {
+        self.made_with(device, &[])
+    }
+
+    /// `constants`: the fragment stage's, over what its shader's `override`s have.
+    pub fn made_with(
+        self,
+        device: &wgpu::Device,
+        constants: &[(&str, f64)],
+    ) -> wgpu::RenderPipeline {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(self.label),
             layout: self.layout,
@@ -33,7 +42,10 @@ impl Raster<'_> {
             fragment: self.fragment.map(|(entry, targets)| wgpu::FragmentState {
                 module: self.module,
                 entry_point: Some(entry),
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants,
+                    ..Default::default()
+                },
                 targets,
             }),
             multiview_mask: None,

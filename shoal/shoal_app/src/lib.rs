@@ -4,6 +4,8 @@ mod fixed_step;
 pub mod fullscreen;
 pub mod input;
 mod key_marks;
+#[cfg(target_os = "macos")]
+mod mac;
 pub mod pacing;
 pub mod pad;
 mod screen_on;
@@ -14,6 +16,8 @@ use std::time::{Duration, Instant};
 pub use fixed_step::FixedStep;
 pub use input::Input;
 pub use key_marks::key_mark;
+#[cfg(target_os = "macos")]
+pub use mac::first_language;
 pub use pacing::FramePacer;
 pub use pad::{Pad, PadButton, PadFamily};
 use shoal_render::{GpuContext, GpuError, GpuOptions, JobPool, Renderer, RendererConfig};

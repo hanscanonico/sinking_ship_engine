@@ -34,7 +34,7 @@ const ROOM_LAMPS: f32 = 2.6;
 const ROOM_MEAN: vec3<f32> = vec3<f32>(0.96, 0.85, 0.71);
 
 fn window_kind() -> bool {
-    return mat.see_absorb.w > SEE_WINDOW - 0.5;
+    return HAS_WINDOW && mat.see_absorb.w > SEE_WINDOW - 0.5;
 }
 
 // Lagarde's rough Schlick, F0 0.02, as the ocean's.

@@ -51,7 +51,7 @@ fn ice_noise(p: vec2<f32>) -> vec3<f32> {
 }
 
 fn is_ice() -> bool {
-    return mat.plate.x < 0.0;
+    return HAS_ICE && mat.plate.x < 0.0;
 }
 
 // The bitangent's way from tangent w, in which ice and cloth carry more.

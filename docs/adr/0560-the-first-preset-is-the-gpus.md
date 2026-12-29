@@ -1,6 +1,6 @@
 # 0560 — The first preset is the GPU's
 
-Status: accepted (2026-12-26)
+Status: accepted (2026-12-26); revised by 0606
 
 Summary: a graphics quality left to the game (automatic) is Low, Medium or High by the graphics card, timed at start on a pass of its own (`shoal_render::pass_ms`, 0.3 s) and by the window's pixels (`graphics_quality::suited`); the best time is kept in the settings by the GPU's name; scripted runs, shots and tests stay on High; `SHOAL_LOW_POWER=1` runs a dev build on the integrated GPU
 

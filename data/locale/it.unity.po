@@ -228,8 +228,8 @@ msgstr "rigioca"
 
 # Graphics
 
-msgid "Half the 3D resolution, and none of the light bounced between surfaces, the reflections worked out on the screen, the clouds and fog with depth, the shadows where things touch or the glow."
-msgstr "Metà della risoluzione 3D, e niente luce rimbalzata tra le superfici, né riflessi calcolati sullo schermo, né nuvole e nebbia in volume, né ombre dove le cose si toccano, né bagliore."
+msgid "At most half the 3D resolution, and none of the light bounced between surfaces, the reflections worked out on the screen, the clouds and fog with depth, the shadows where things touch or the glow."
+msgstr "Al massimo metà della risoluzione 3D, e niente luce rimbalzata tra le superfici, né riflessi calcolati sullo schermo, né nuvole e nebbia in volume, né ombre dove le cose si toccano, né bagliore."
 
 msgid "Every part of the look but the light bounced between surfaces and the shadows where things touch, at the full resolution."
 msgstr "Tutta la resa tranne la luce rimbalzata tra le superfici e le ombre dove le cose si toccano, a piena risoluzione."

@@ -82,6 +82,10 @@ pub fn system_language() -> String {
         let len = usize::try_from(written).unwrap_or(0).saturating_sub(1);
         String::from_utf16_lossy(&name[..len.min(name.len())])
     }
+    #[cfg(target_os = "macos")]
+    if let Some(first) = shoal_app::first_language() {
+        return first;
+    }
     #[cfg(not(windows))]
     {
         ["LC_ALL", "LC_MESSAGES", "LANG"]

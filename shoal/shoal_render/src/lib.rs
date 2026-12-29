@@ -25,6 +25,7 @@ mod lighting;
 mod lights;
 mod local;
 mod lod;
+mod made;
 mod material;
 mod mesh;
 mod mirror;
@@ -617,12 +618,12 @@ impl Renderer {
             &exposure_gpu.state,
             scene,
         );
-        let lights_gpu = lights::LightsGpu::new(device, &instances.buffer);
+        let rooms_gpu = rooms::RoomsGpu::new(device);
+        let lights_gpu = lights::LightsGpu::new(device, &instances.buffer, &rooms_gpu.buffer);
         let probe_gpu = probe::ProbeGpu::new(device);
         probe_gpu.write(&ctx.queue, false);
         let mirror_gpu = mirror::MirrorGpu::new(device, scene);
         mirror_gpu.write(&ctx.queue, &[], true);
-        let rooms_gpu = rooms::RoomsGpu::new(device);
         let motion = motion::MotionGpu::new(device, &ctx.queue, instances.capacity);
         let occlusion = occlusion::Occlusion::new(
             device,

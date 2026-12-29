@@ -3,6 +3,9 @@
 #import common
 #import lit
 
+// As material.wgsl's: false where every material is standard.
+override HAS_SHADING: bool = true;
+
 const SHADE_STANDARD: u32 = 0u;
 const SHADE_SKIN: u32 = 1u;
 const SHADE_HAIR: u32 = 2u;
@@ -156,7 +159,7 @@ fn shade_begin(
     p: vec4<f32>, q: vec4<f32>, uv_xform: vec4<f32>, n: vec3<f32>, geo: vec3<f32>,
     tangent: vec4<f32>, world: vec3<f32>, uv: vec2<f32>, wet: f32,
 ) -> vec3<f32> {
-    if (u32(p.x + 0.5) == SHADE_STANDARD) {
+    if (!HAS_SHADING || u32(p.x + 0.5) == SHADE_STANDARD) {
         return n;
     }
     shade.wet = wet;

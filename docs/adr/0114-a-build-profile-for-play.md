@@ -1,6 +1,6 @@
 # 0114 — A build profile for play
 
-Status: accepted (2026-12-12); revised by 0360
+Status: accepted (2026-12-12); revised by 0360; extended by 0606
 
 Summary: A build profile for play: `./play` builds `play` (release without LTO, 16 codegen units, incremental): a change to the game playable in 2 s, to the sim in 13 s, against 76 s and 4 min; `./play looks` still builds `release`
 

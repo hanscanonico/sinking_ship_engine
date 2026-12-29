@@ -1,39 +1,14 @@
 // Daylight through her rooms' openings, and each room's bounce (ADR 0045, rooms.rs).
 
 #import common
+#import room_box
 
-struct RoomU {
-    // World to the box's own space (centred), by rows.
-    rows: array<vec4<f32>, 3>,
-    // w: 1 where it is apart from the boxes it stands in.
-    half: vec4<f32>,
-    // First opening, how many.
-    span: vec4<u32>,
-    // Nine weights over air_sh, a colour of its own.
-    bounce: array<vec4<f32>, 3>,
-};
-struct ApertureU {
-    // w: metres either side over which its two rooms' light runs together (a seam's; else 0).
-    corner: vec4<f32>,
-    // w: the room beyond.
-    along: vec4<f32>,
-    // w: 1 onto the open air.
-    up: vec4<f32>,
-    // Radiance into the room, given as the bounce is.
-    light: array<vec4<f32>, 3>,
-};
-struct RoomsU {
-    // Rooms, openings.
-    head: vec4<u32>,
-    room: array<RoomU, 64>,
-    aperture: array<ApertureU, 256>,
-};
 @group(0) @binding(33) var<uniform> rooms: RoomsU;
 
-// Metres: reach past the box, fade-in width, how far off its face a point is looked for.
-const ROOM_MARGIN: f32 = 0.3;
+// A bit each, for `room_lit` where no cluster tells which are near (`rooms_near`).
+const ALL_ROOMS: vec2<u32> = vec2<u32>(0xffffffffu);
+// Metres of its box's margin it fades in over.
 const ROOM_FADE: f32 = 0.2;
-const ROOM_PUSH: f32 = 0.1;
 // rooms.rs's FLOOR_OVER: a box may reach up through the deck over it.
 const ROOM_OVER: f32 = 1.0;
 // rooms.rs's DEPTH_TIE.
@@ -205,8 +180,8 @@ fn room_before(e: f32, h: f32, best: f32, best_h: f32) -> bool {
     return e > best + ROOM_TIE;
 }
 
-// `geo` its own normal, `n` the ambient lookup normal, `r` its reflection.
-fn room_lit(world: vec3<f32>, geo: vec3<f32>, n: vec3<f32>, r: vec3<f32>) -> RoomLit {
+// `geo` its own normal, `n` the ambient lookup's, `r` its reflection, `about` the rooms tried.
+fn room_lit(world: vec3<f32>, geo: vec3<f32>, n: vec3<f32>, r: vec3<f32>, about: vec2<u32>) -> RoomLit {
     var o: RoomLit;
     o.irr = vec3<f32>(0.0);
     o.env = vec3<f32>(0.0);
@@ -220,7 +195,15 @@ fn room_lit(world: vec3<f32>, geo: vec3<f32>, n: vec3<f32>, r: vec3<f32>) -> Roo
     var best = -1.0;
     var best_h = 0.0;
     var at = 0u;
-    for (var k = 0u; k < count; k = k + 1u) {
+    var untried = about;
+    while (any(untried != vec2<u32>(0u))) {
+        // By halves: FXC takes no write to a component picked as it runs.
+        let low = untried.x != 0u;
+        let word = select(untried.y, untried.x, low);
+        let k = firstTrailingBit(word) + select(32u, 0u, low);
+        if (k >= count) { break; }
+        let left = word & (word - 1u);
+        untried = select(vec2<u32>(0u, left), vec2<u32>(left, untried.y), low);
         let q = vec3<f32>(dot(rooms.room[k].rows[0], p), dot(rooms.room[k].rows[1], p), dot(rooms.room[k].rows[2], p));
         let d = rooms.room[k].half.xyz + vec3<f32>(ROOM_MARGIN) - abs(q);
         let e = min(min(d.x, d.y), d.z);

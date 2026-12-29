@@ -151,6 +151,7 @@ fn packets_go_each_way_whole_and_in_order_under_tls() {
 }
 
 #[test]
+#[cfg_attr(target_os = "macos", ignore = "a Mac answers to 127.0.0.1 alone")]
 fn a_server_whose_certificate_names_another_is_never_opened() {
     let mut server = server();
     let mut client = dialled(Ipv4Addr::new(127, 0, 0, 2), &server);

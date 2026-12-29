@@ -228,8 +228,8 @@ msgstr "nochmal"
 
 # Graphics
 
-msgid "Half the 3D resolution, and none of the light bounced between surfaces, the reflections worked out on the screen, the clouds and fog with depth, the shadows where things touch or the glow."
-msgstr "Halbe 3D-Auflösung, und ohne das zwischen Flächen zurückgeworfene Licht, die im Bild berechneten Spiegelungen, Wolken und Nebel mit Tiefe, die Schatten, wo Dinge sich berühren, und das Leuchten."
+msgid "At most half the 3D resolution, and none of the light bounced between surfaces, the reflections worked out on the screen, the clouds and fog with depth, the shadows where things touch or the glow."
+msgstr "Höchstens die halbe 3D-Auflösung, und ohne das zwischen Flächen zurückgeworfene Licht, die im Bild berechneten Spiegelungen, Wolken und Nebel mit Tiefe, die Schatten, wo Dinge sich berühren, und das Leuchten."
 
 msgid "Every part of the look but the light bounced between surfaces and the shadows where things touch, at the full resolution."
 msgstr "Das ganze Bild bis auf das zwischen Flächen zurückgeworfene Licht und die Schatten, wo Dinge sich berühren, in voller Auflösung."

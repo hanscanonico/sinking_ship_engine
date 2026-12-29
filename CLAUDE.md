@@ -121,7 +121,7 @@ in a change of its own that CI has passed.
 - A change to the intro film (a shot, its people, light, water or sound): `docs/tools/film.md`.
 
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.
-Once per clone, `pwsh scripts/setup.ps1` (or `sh scripts/setup.sh` on Linux): Git LFS's art,
+Once per clone, `pwsh scripts/setup.ps1` (or `sh scripts/setup.sh` on Linux and macOS): Git LFS's art,
 the pre-commit hook (`tools/hooks/install.sh`: staged Rust files held to rustfmt and staged
 .rs and .wgsl files to the comment check, as CI holds them), the pinned toolchain with rust-analyzer (for Claude Code's
 `rust-analyzer-lsp` plugin, enabled in `.claude/settings.json`: an LSP tool and diagnostics

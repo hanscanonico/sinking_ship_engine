@@ -10,6 +10,7 @@ use std::f32::consts::PI;
 /// The first given are lit; the game hands the rooms nearest the eye first.
 pub const MAX_ROOMS: usize = 64;
 pub const MAX_APERTURES: usize = 256;
+const _: () = assert!(MAX_ROOMS <= crate::lights::ROOM_BITS);
 
 /// The rest lands on its reveal, or is shaded by what stands outside, which the CPU cannot see.
 const SUN_IN: f32 = 0.6;

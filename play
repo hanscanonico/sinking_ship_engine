@@ -1,3 +1,30 @@
 #!/bin/sh
-# ./play from Git Bash: the same as play.ps1 (./play help for what it does).
-exec pwsh -NoProfile -File "$(dirname "$0")/play.ps1" "$@"
+# ./play from a shell: the same as play.ps1 (./play help for what it does). On a Mac, which has no
+# PowerShell of its own, the game by itself: ./play, ./play now, ./play bot [SPEED].
+if [ "$(uname)" != Darwin ]; then
+    exec pwsh -NoProfile -File "$(dirname "$0")/play.ps1" "$@"
+fi
+set -e
+cd "$(dirname "$0")"
+command -v cargo >/dev/null || export PATH="$HOME/.cargo/bin:/opt/homebrew/opt/rustup/bin:$PATH"
+
+what="${1:-}"
+[ $# -eq 0 ] || shift
+case "$what" in
+"") ;;
+now) set -- --play "$@" ;;
+bot)
+    speed=3
+    case "${1:-}" in
+    [0-9]*) speed="$1" && shift ;;
+    esac
+    set -- --autopilot --drive scripts/playtests/autopilot.txt --speed "$speed" "$@"
+    ;;
+*)
+    echo "on a Mac: ./play, ./play now [FLAGS] or ./play bot [SPEED] [FLAGS]" >&2
+    echo "the rest by hand: docs/tools, and CLAUDE.md's commands" >&2
+    exit 2
+    ;;
+esac
+cargo build --profile play -p last_one_dry
+exec target/play/last_one_dry "$@"

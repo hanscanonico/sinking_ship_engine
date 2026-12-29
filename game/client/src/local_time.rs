@@ -4,7 +4,7 @@ pub fn stamp_now() -> shell::replays::Stamp {
     shell::replays::Stamp::of_unix(shell::replays::unix_now(), utc_offset_seconds())
 }
 
-/// For replays' names, in the player's own time; UTC off Windows.
+/// For replays' names, in the player's own time; UTC on Linux.
 pub fn utc_offset_seconds() -> i64 {
     #[cfg(windows)]
     {
@@ -45,8 +45,41 @@ pub fn utc_offset_seconds() -> i64 {
         // UTC = local + bias, in minutes.
         -i64::from(bias) * 60
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        #[repr(C)]
+        struct Local {
+            fields: [i32; 9],
+            offset: i64,
+            zone: *const std::ffi::c_char,
+        }
+        extern "C" {
+            fn localtime_r(at: *const i64, into: *mut Local) -> *mut Local;
+        }
+        let now = shell::replays::unix_now();
+        let mut local = Local {
+            fields: [0; 9],
+            offset: 0,
+            zone: std::ptr::null(),
+        };
+        // SAFETY: laid out as the system's `struct tm`, which the call only fills in.
+        unsafe { localtime_r(&raw const now, &raw mut local) };
+        local.offset
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         0
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    #[test]
+    fn the_offset_is_the_one_the_system_tells() {
+        let told = std::process::Command::new("date").arg("+%z").output();
+        let told = String::from_utf8(told.expect("a Mac has date").stdout).unwrap();
+        let told: i64 = told.trim().parse().unwrap();
+        let seconds = (told / 100 * 60 + told % 100) * 60;
+        assert_eq!(super::utc_offset_seconds(), seconds);
     }
 }

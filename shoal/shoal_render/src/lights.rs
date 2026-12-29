@@ -13,6 +13,8 @@ use crate::cull::Frustum;
 
 const MAX_LIGHTS: usize = 1024;
 const MAX_PER_CLUSTER: u32 = 96;
+/// The rooms a cluster tells of, a bit each, after every cluster's lamps.
+pub(crate) const ROOM_BITS: usize = 64;
 const CLUSTERS: (u32, u32, u32) = (16, 9, 24);
 const CLUSTER_NEAR: f32 = 0.5;
 const CLUSTER_FAR: f32 = 400.0;
@@ -125,6 +127,17 @@ struct ClusterParamsU {
     grid: [u32; 4],
     depth: [f32; 4],
     proj: [f32; 4],
+    /// The eye's space to the world, by rows.
+    to_world: [[f32; 4]; 3],
+}
+
+/// How far past its froxel a pixel may lie, metres for each it is off: tiles are whole pixels wide.
+fn strays(size: (u32, u32), tan: (f32, f32)) -> f32 {
+    let past = |pixels: u32, tiles: u32, tan: f32| {
+        let over = pixels.div_ceil(tiles) * tiles - pixels + 2;
+        2.0 * tan * over as f32 / pixels as f32
+    };
+    past(size.0, CLUSTERS.0, tan.0) + past(size.1, CLUSTERS.1, tan.1)
 }
 
 #[repr(C)]
@@ -441,6 +454,17 @@ impl LightsGpu {
         self.shadows.frame_no = 0;
     }
 
+    pub fn lit(&self) -> crate::made::Lit {
+        let mut lit = crate::made::Lit::default();
+        for l in &self.lights {
+            lit.any |= l.layers;
+            if l.shadow.is_some() {
+                lit.shadowed |= l.layers;
+            }
+        }
+        lit
+    }
+
     pub fn share_out(&mut self, tiles: Tiles) {
         if self.shadows.tiles != tiles {
             self.shadows.tiles = tiles;
@@ -448,7 +472,7 @@ impl LightsGpu {
         }
     }
 
-    pub fn new(device: &wgpu::Device, instances: &wgpu::Buffer) -> Self {
+    pub fn new(device: &wgpu::Device, instances: &wgpu::Buffer, rooms: &wgpu::Buffer) -> Self {
         let storage = |label, size: u64, extra: wgpu::BufferUsages| {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
@@ -470,7 +494,7 @@ impl LightsGpu {
         );
         let clusters_buf = storage(
             "light clusters",
-            clusters * (MAX_PER_CLUSTER as u64 + 1) * 4,
+            clusters * ((MAX_PER_CLUSTER as u64 + 1) * 4 + ROOM_BITS as u64 / 8),
             wgpu::BufferUsages::empty(),
         );
         let slots_buf = storage(
@@ -499,6 +523,7 @@ impl LightsGpu {
                 bind::COMPUTE.uniform(0),
                 bind::COMPUTE.storage(1),
                 bind::COMPUTE.written(2),
+                bind::COMPUTE.uniform(3),
             ],
         );
         let cluster_group = bind::group(
@@ -509,6 +534,7 @@ impl LightsGpu {
                 bind::whole(0, &cluster_params),
                 bind::whole(1, &spheres_buf),
                 bind::whole(2, &clusters_buf),
+                bind::whole(3, rooms),
             ],
         );
         let shader = ComputeShader::new(device, "clusters", "clusters");
@@ -658,6 +684,8 @@ impl LightsGpu {
 
     fn write_grid(&self, queue: &wgpu::Queue, eye: &LightEye, lights: usize, bodies: usize) {
         let ty = (eye.fov_y * 0.5).tan();
+        let tan = (ty * eye.aspect, ty);
+        let to_world = eye.view.inverse();
         queue.write_buffer(
             &self.cluster_params,
             0,
@@ -669,7 +697,8 @@ impl LightsGpu {
                     (CLUSTER_FAR / CLUSTER_NEAR).ln(),
                     MAX_PER_CLUSTER as f32,
                 ],
-                proj: [ty * eye.aspect, ty, 0.0, 0.0],
+                proj: [tan.0, tan.1, strays(eye.size, tan), 0.0],
+                to_world: [0, 1, 2].map(|k| to_world.row(k).into()),
             }),
         );
         let (width, height) = eye.size;
@@ -721,6 +750,26 @@ mod tests {
         assert!(warm.x == 1.0 && warm.y < 0.6 && warm.z < warm.y, "{warm:?}");
         let day = kelvin(6500.0);
         assert!(day.min_element() > 0.9, "{day:?}");
+    }
+
+    #[test]
+    fn a_pixel_strays_no_further_from_its_froxel_than_its_rooms_are_looked_for() {
+        let tan = 0.8;
+        for pixels in [16_u32, 17, 300, 850, 864, 1920, 2881] {
+            let tile = pixels.div_ceil(CLUSTERS.0);
+            let across = |share: f32| (share * 2.0 - 1.0) * tan;
+            let furthest = (0..pixels)
+                .map(|px| {
+                    let k = (px / tile).min(CLUSTERS.0 - 1) as f32;
+                    let at = across((px as f32 + 0.5) / pixels as f32);
+                    let from = across(k / CLUSTERS.0 as f32);
+                    let to = across((k + 1.0) / CLUSTERS.0 as f32);
+                    (from - at).max(at - to)
+                })
+                .fold(0.0, f32::max);
+            let told = strays((pixels, 900), (tan, 0.0));
+            assert!(furthest <= told, "{pixels}: {furthest} past {told}");
+        }
     }
 
     #[test]

@@ -248,7 +248,7 @@ fn figure_detail(
 ) -> FigureDetail {
     var o = FigureDetail(n, albedo, 1.0, wet);
     let kind = u32(mat.shading.x + 0.5);
-    if (kind == SHADE_STANDARD) {
+    if (!HAS_SHADING || kind == SHADE_STANDARD) {
         return o;
     }
     let uv0 = figure_uv(uv);

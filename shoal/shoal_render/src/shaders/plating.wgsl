@@ -58,7 +58,7 @@ fn plating_at(uv: vec2<f32>, high: f32, normal: vec3<f32>, hand: f32) -> Plated 
     // Metres a pixel spans; derivatives taken before any branch.
     let fw = fwidth(uv) / max(abs(scale), vec2<f32>(1e-6));
     let height = vec2<f32>(high, fwidth(high));
-    if (mat.plate.x <= 0.0) {
+    if (!HAS_PLATING || mat.plate.x <= 0.0) {
         return o;
     }
     let p = (uv - mat.uv_xform.zw) / scale;

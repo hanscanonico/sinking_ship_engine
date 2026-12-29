@@ -253,8 +253,14 @@ fn apart(name: &str, a: f64, b: f64, platforms: f64) -> u64 {
     }
 
     let apart = place(ours).wrapping_sub(place(platforms)).unsigned_abs();
+    // Apple's own tangent lies up to 2.6 units off the true one, where ours lies within one.
+    let most = if cfg!(target_os = "macos") && name == "tan" {
+        3
+    } else {
+        1
+    };
     assert!(
-        apart <= 1,
+        apart <= most,
         "{name} {} {}: {}, the platform's {}",
         hex(a),
         hex(b),

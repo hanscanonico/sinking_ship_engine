@@ -138,7 +138,7 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VsOut
     // The sea's spray too, once it is thrown in at a hatch.
     if ((s.kind.y & 2u) != 0u) {
         let over = select(n, normalize(n + vec3<f32>(0.0, 1.5, 0.0)), s.kind.z == 2u);
-        let room = room_lit(at, over, over, -to_eye);
+        let room = room_lit(at, over, over, -to_eye, ALL_ROOMS);
         o.room = vec4<f32>(room.irr, room.w);
     }
     lamp_taps = CARD_TAPS;
