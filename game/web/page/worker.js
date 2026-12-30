@@ -25,7 +25,7 @@ self.shoal = {
         asked.responseType = "arraybuffer";
         asked.send();
         if (asked.status === 200) {
-          tell("read", { bytes: asked.response.byteLength });
+          tell("read", { url, bytes: asked.response.byteLength });
           return new Uint8Array(asked.response);
         }
       } catch (why) {
