@@ -17,8 +17,9 @@ a cabin whose ports are under the sea, a ship that rolls over.
 ## Decision
 
 - **The water over a point** is `ShipPose::water_over`: world metres, straight up, none in no
-  room. `water_height` walks up her own upright, which lies on its side past 60° and points down past
-  90°: there the room's own level tells it. The rules of the match still ask `water_height`.
+  room. It is the greater of the room's own level and `water_height`'s walk up through full rooms;
+  that walk goes along her own upright, which lies on its side near 90° and points down past it, so
+  there the room's level alone tells it. The rules of the match still ask `water_height`.
 - **Drawn soundings** (`FloodSoundings`) tell a room's water only from under its own floor above:
   10 cm for a deck, 40 cm in a hatch, where the water does hang through.
 - **In her** is within her plating or a house (`Bulk`, one answer for the eye and the wreckage). The dry boxes stay:
