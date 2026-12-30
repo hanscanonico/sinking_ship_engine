@@ -4,6 +4,7 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import web
@@ -28,6 +29,13 @@ class Port(unittest.TestCase):
     def test_a_port_served_already_is_refused(self):
         with web.Server(("127.0.0.1", 0), web.Page) as first, self.assertRaises(OSError):
             web.Server(first.server_address, web.Page)
+
+    def test_a_port_taken_is_said_before_anything_is_built(self):
+        with web.Server(("127.0.0.1", 0), web.Page) as first:
+            words = ["web.py", "--port", str(first.server_port)]
+            with mock.patch.object(sys, "argv", words), mock.patch.object(web, "build") as build:
+                self.assertRaises(SystemExit, web.main)
+        build.assert_not_called()
 
 
 if __name__ == "__main__":

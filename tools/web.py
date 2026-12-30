@@ -235,16 +235,20 @@ def open_window(port):
     )
 
 
-def serve(port, opened):
-    if not (SITE / "index.html").exists():
-        sys.exit("nothing built yet: python tools/web.py build")
-    Page.extensions_map |= {".wasm": "application/wasm", ".js": "text/javascript"}
+def bound(port):
     try:
-        server = Server(("127.0.0.1", port), partial(Page, directory=str(SITE)))
+        return Server(("127.0.0.1", port), partial(Page, directory=str(SITE)))
     except OSError as why:
         sys.exit(
             f"port {port} is taken, by a page served already perhaps (--port N for another): {why}"
         )
+
+
+def serve(server, opened):
+    if not (SITE / "index.html").exists():
+        sys.exit("nothing built yet: python tools/web.py build")
+    Page.extensions_map |= {".wasm": "application/wasm", ".js": "text/javascript"}
+    port = server.server_port
     print(f"http://localhost:{port}/  (Ctrl+C ends it)", flush=True)
     if opened:
         open_window(port)
@@ -293,14 +297,16 @@ def asked(words):
 
 def main():
     args = asked(sys.argv[1:])
+    # Before the build: a port taken is said at once, and a page opened early waits for the game.
+    server = bound(args.port) if "serve" in args.what else None
     if "check" in args.what:
         check()
     if "build" in args.what:
         build(not args.no_pack, args.most)
     if "zip" in args.what:
         zipped()
-    if "serve" in args.what:
-        serve(args.port, args.open)
+    if server:
+        serve(server, args.open)
 
 
 if __name__ == "__main__":
