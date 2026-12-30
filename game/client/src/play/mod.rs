@@ -6,6 +6,7 @@ mod eye;
 mod filming;
 mod frame;
 mod reporting;
+mod under_way;
 
 use crate::bindings::Marks;
 use crate::clock::Clock;
@@ -219,7 +220,7 @@ impl Play {
             seconds,
             dt,
             night: self.sky.time == drawing::dusk::TimeOfDay::Night,
-            past: self.film_wind(),
+            past: self.wind_of_her_way(),
         };
         self.her.worn.fly(r, &at, &when, items, grains);
         if let Some(audio) = &mut self.audio {

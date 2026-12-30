@@ -521,6 +521,8 @@ pub struct GashFx {
     random: Draws,
     /// The drawn sea's face under a world point; none for its mean plane.
     sea_at: Option<SeaAt>,
+    /// `Swell::going`.
+    pub sea_going: glam::Vec2,
     wash_owed: f32,
     eye: Option<Vec3>,
     inside: bool,
@@ -560,6 +562,7 @@ impl GashFx {
             blows: Blows::default(),
             random: Draws::new(seed),
             sea_at,
+            sea_going: glam::Vec2::ZERO,
             wash_owed: 0.0,
             eye: None,
             inside: false,
@@ -763,6 +766,8 @@ impl GashFx {
             thin(lay);
             lay.patch.middle += lay.off * (FROTH_DRIFT * seconds);
             if lay.splash {
+                let gone = self.sea_going * seconds;
+                lay.patch.middle += Vec3::new(gone.x, 0.0, gone.y);
                 continue;
             }
 
