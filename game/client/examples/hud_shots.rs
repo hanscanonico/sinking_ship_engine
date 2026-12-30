@@ -1,6 +1,6 @@
 //! The game's UI drawn on the CPU (`shoal_ui`'s software rasterizer) into `captures/ui/`.
 //! ```sh
-//! cargo run --profile play -p last_one_dry --example hud_shots [-- out_dir [ship [backdrop.png]]]
+//! [SHOT_LANG=fr] cargo run --profile play -p last_one_dry --example hud_shots [-- out_dir [ship [backdrop.png]]]
 //! ```
 
 use shell::keys::Action;
@@ -229,7 +229,8 @@ fn main() {
         images.insert(id, soft::SoftImage::mipped([w, h], frame.into_raw()));
         id
     });
-    let lang = Language::english();
+    let code = std::env::var("SHOT_LANG").unwrap_or_else(|_| "en".into());
+    let lang = Language::load(&code, &PathBuf::from(bots::data_root()));
     let keys = KeyWords::keyboard(&lang);
     let buttons = KeyWords::new(true);
     // Seat 0 played; and, for the mid-match picture, the last seat played (it stands longest).

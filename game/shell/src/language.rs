@@ -282,6 +282,15 @@ impl Language {
         }
     }
 
+    /// Between clauses: French puts a no-break space before it.
+    pub fn semicolon(&self) -> &'static str {
+        if self.code() == "fr" {
+            "\u{a0}; "
+        } else {
+            "; "
+        }
+    }
+
     /// For "grab the %s": the catalogue's own, else the noun, English supplying "the".
     pub fn with_article(&self, noun: &str) -> String {
         self.t_in(noun, WITH_ARTICLE_CONTEXT)

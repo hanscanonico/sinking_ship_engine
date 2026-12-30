@@ -146,7 +146,7 @@ impl Words<'_> {
     /// "Struck head-on, her bow crushed; her seams sprang: 3 compartments open." (ADR 0146)
     pub fn wounds(&self, told: &[String], holed: usize) -> String {
         let causes: Vec<String> = told.iter().map(|cause| self.lang.t(cause)).collect();
-        let causes = crate::language::capital(&causes.join("; "));
+        let causes = crate::language::capital(&causes.join(self.lang.semicolon()));
         if holed == 1 {
             f!(self.lang, "%s: 1 compartment open.", causes)
         } else {

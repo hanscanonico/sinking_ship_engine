@@ -16,7 +16,7 @@ msgstr ""
 # Credits
 
 msgid "A brawl aboard a sinking steamer, made with Shoal, an engine written for it in Rust. Every texture, model, figure, sound and typeface in it, and where it came from:"
-msgstr "Une bagarre à bord d'un vapeur qui sombre, faite avec Shoal, un moteur écrit pour elle en Rust. Chaque texture, modèle, personnage, son et police de caractères qu'elle contient, et d'où ils viennent :"
+msgstr "Une bagarre à bord d'un vapeur en plein naufrage, créée avec Shoal, un moteur écrit en Rust pour ce jeu. Voici toutes ses textures, tous ses modèles, personnages, sons et polices de caractères, et leur provenance :"
 
 # Settings
 
@@ -36,7 +36,7 @@ msgid "Stick sensitivity"
 msgstr "Sensibilité du stick"
 
 msgid "Reset all settings"
-msgstr "Rétablir les réglages par défaut"
+msgstr "Rétablir les paramètres par défaut"
 
 # Replays: a month as a replay's row shortens it
 
@@ -91,10 +91,10 @@ msgstr "déc."
 # Main menu: the match thread stopped by a bug
 
 msgid "The match stopped on an error. Its report:"
-msgstr "La partie s'est arrêtée sur une erreur. Son rapport :"
+msgstr "Une erreur a interrompu la partie. Le rapport :"
 
 msgid "The match stopped on an error:"
-msgstr "La partie s'est arrêtée sur une erreur :"
+msgstr "Une erreur a interrompu la partie :"
 
 # Pause
 
@@ -104,7 +104,7 @@ msgstr "%s / %s pour changer de vue une fois éliminé"
 # Match HUD
 
 msgid "Her decks are being laid out"
-msgstr "Mise en place de ses ponts"
+msgstr "Mise en place des ponts"
 
 msgid "%s — %s of %d   ·   %s"
 msgstr "%s — %s sur %d   ·   %s"
@@ -125,10 +125,10 @@ msgid "free camera (no floor for a ghost here)"
 msgstr "caméra libre (pas de sol ici pour un fantôme)"
 
 msgid "LURCH TO STARBOARD"
-msgstr "EMBARDÉE SUR TRIBORD"
+msgstr "COUP DE GÎTE À TRIBORD"
 
 msgid "LURCH TO PORT"
-msgstr "EMBARDÉE SUR BÂBORD"
+msgstr "COUP DE GÎTE À BÂBORD"
 
 # Results
 
@@ -154,7 +154,7 @@ msgstr "joueur"
 
 # The plate a seat gets as it goes out, the match going on (OutPlate)
 msgid "Esc — watch   ·   R — rematch"
-msgstr "Échap — regarder   ·   R — rejouer"
+msgstr "Échap — regarder   ·   R — revanche"
 
 # Online
 
@@ -162,31 +162,31 @@ msgid "Online"
 msgstr "En ligne"
 
 msgid "Play with others on a server: make a room, join one by its code, or a quick game"
-msgstr "Jouer avec d'autres sur un serveur : créer un salon, en rejoindre un par son code, ou une partie rapide"
+msgstr "Jouer avec d'autres sur un serveur : créer un salon, en rejoindre un par son code, ou une partie rapide"
 
 msgid "Server"
 msgstr "Serveur"
 
 msgid "The server to play on: ws:// or wss://, a host and a port"
-msgstr "Le serveur où jouer : ws:// ou wss://, un hôte et un port"
+msgstr "L'adresse du serveur de jeu : ws:// ou wss://, un hôte et un port"
 
 msgid "Play with everyone else asking for one: no code needed"
-msgstr "Jouer avec tous ceux qui en demandent une : aucun code requis"
+msgstr "Jouer avec tous ceux qui cherchent une partie : aucun code requis"
 
 msgid "Room"
 msgstr "Salon"
 
 msgid "Watch the match without a seat"
-msgstr "Regarder la partie sans siège"
+msgstr "Regarder la partie sans jouer"
 
 msgid "Back to room"
 msgstr "Retour au salon"
 
 msgid "This game stalled too long, and the server let it go."
-msgstr "Ce jeu s'est figé trop longtemps, et le serveur l'a laissé partir."
+msgstr "Le jeu est resté figé trop longtemps et le serveur l'a déconnecté."
 
 msgid "Type the code, or press a letter and turn it with up and down"
-msgstr "Tapez le code, ou appuyez sur une lettre et faites-la tourner avec haut et bas"
+msgstr "Tapez le code, ou appuyez sur une lettre et changez-la avec haut et bas"
 
 # A pad's buttons as the hints name them (InputPrompts): Xbox's, and a PlayStation's
 
@@ -228,13 +228,13 @@ msgstr "rejouer"
 # Graphics
 
 msgid "At most half the 3D resolution, and none of the light bounced between surfaces, the reflections worked out on the screen, the clouds and fog with depth, the shadows where things touch or the glow."
-msgstr "Au plus la moitié de la résolution 3D, et ni la lumière renvoyée d'une surface à l'autre, ni les reflets calculés à l'écran, ni les nuages et le brouillard en volume, ni les ombres là où les choses se touchent, ni le halo."
+msgstr "Résolution 3D réduite au moins de moitié, sans lumière indirecte, ni reflets calculés à l'écran, ni nuages et brouillard volumétriques, ni ombres de contact, ni halo."
 
 msgid "Every part of the look but the light bounced between surfaces and the shadows where things touch, at the full resolution."
-msgstr "Tout le rendu sauf la lumière renvoyée d'une surface à l'autre et les ombres là où les choses se touchent, à pleine résolution."
+msgstr "Tous les effets sauf la lumière indirecte et les ombres de contact, en pleine résolution."
 
 msgid "The look as tuned, whatever it costs: light bounced between surfaces, reflections, clouds and fog with depth, shadows where things touch and glow."
-msgstr "Le rendu tel qu'il a été réglé, quoi qu'il coûte : la lumière renvoyée d'une surface à l'autre, les reflets, les nuages et le brouillard en volume, les ombres là où les choses se touchent et le halo."
+msgstr "Le rendu complet, quoi qu'il en coûte : lumière indirecte, reflets, nuages et brouillard volumétriques, ombres de contact et halo."
 
 # Time of day
 
@@ -251,7 +251,7 @@ msgid "Night"
 msgstr "Nuit"
 
 msgid "The light matches are played in: a clear afternoon, or a dusk that darkens as she goes down"
-msgstr "La lumière où se jouent les parties : un après-midi clair, ou un crépuscule qui s'assombrit à mesure que le navire sombre"
+msgstr "L'éclairage des parties : un après-midi clair, ou un crépuscule qui s'assombrit à mesure que le navire sombre"
 
 # The car deck's notices (VehicleFittings)
 
@@ -259,7 +259,7 @@ msgid "No smoking"
 msgstr "Défense de fumer"
 
 msgid "Passengers must not remain on the car deck at sea"
-msgstr "Il est interdit aux passagers de rester sur le pont garage en mer"
+msgstr "Il est interdit aux passagers de rester sur le pont-garage en mer"
 
 # The Titanic's rooms, as the HUD and her door plates name them: a name of hers is said
 # part by part between its commas (Language.Named), so each part is here.
@@ -361,7 +361,7 @@ msgid "E deck working passage"
 msgstr "coursive de service du pont E"
 
 msgid "E.B. beef store"
-msgstr "magasin à bœuf E.B."
+msgstr "réserve de bœuf E.B."
 
 msgid "F deck aft"
 msgstr "pont F arrière"
@@ -418,7 +418,7 @@ msgid "G deck passage"
 msgstr "coursive du pont G"
 
 msgid "G deck stores"
-msgstr "magasins du pont G"
+msgstr "réserves du pont G"
 
 msgid "Marconi operators' bedroom"
 msgstr "chambre des opérateurs Marconi"
@@ -481,7 +481,7 @@ msgid "Turkish bath lobby"
 msgstr "vestibule du bain turc"
 
 msgid "W.B. beef store"
-msgstr "magasin à bœuf W.B."
+msgstr "réserve de bœuf W.B."
 
 msgid "abaft D"
 msgstr "en arrière de D"
@@ -538,7 +538,7 @@ msgid "after hold"
 msgstr "cale arrière"
 
 msgid "after peak stores"
-msgstr "magasins du coqueron arrière"
+msgstr "réserves du coqueron arrière"
 
 msgid "after peak tank"
 msgstr "coqueron arrière"
@@ -568,7 +568,7 @@ msgid "assistant second engineers' room"
 msgstr "chambre des seconds mécaniciens adjoints"
 
 msgid "assistant second steward's room"
-msgstr "chambre du second maître d'hôtel adjoint"
+msgstr "chambre du second steward adjoint"
 
 msgid "assistant stewards' quarters"
 msgstr "logement des stewards adjoints"
@@ -586,7 +586,7 @@ msgid "bacon"
 msgstr "lard"
 
 msgid "bacon store"
-msgstr "magasin à lard"
+msgstr "réserve de lard"
 
 msgid "bake house"
 msgstr "fournil"
@@ -664,7 +664,7 @@ msgid "brine tank room"
 msgstr "local des bacs à saumure"
 
 msgid "bulk store"
-msgstr "magasin de vrac"
+msgstr "réserve en vrac"
 
 msgid "butcher's room"
 msgstr "chambre du boucher"
@@ -709,7 +709,7 @@ msgid "chef's room"
 msgstr "chambre du chef"
 
 msgid "chief baker's and second chef's room"
-msgstr "chambre du chef boulanger et du second chef"
+msgstr "chambre du chef boulanger et du second de cuisine"
 
 msgid "chief engineer's lavatory"
 msgstr "toilettes du chef mécanicien"
@@ -721,7 +721,7 @@ msgid "chief officer's cabin"
 msgstr "cabine du second capitaine"
 
 msgid "chief steward's room"
-msgstr "chambre du maître d'hôtel en chef"
+msgstr "chambre du chef steward"
 
 msgid "chief storekeeper's room"
 msgstr "chambre du magasinier en chef"
@@ -781,7 +781,7 @@ msgid "darkroom"
 msgstr "chambre noire"
 
 msgid "deck chair store"
-msgstr "magasin des chaises longues"
+msgstr "réserve des chaises longues"
 
 msgid "deck men's berths"
 msgstr "couchettes des matelots de pont"
@@ -793,10 +793,10 @@ msgid "drying room"
 msgstr "séchoir"
 
 msgid "egg and potato store"
-msgstr "magasin à œufs et pommes de terre"
+msgstr "réserve d'œufs et de pommes de terre"
 
 msgid "egg store"
-msgstr "magasin à œufs"
+msgstr "réserve d'œufs"
 
 msgid "eight-berth third-class room"
 msgstr "cabine de troisième classe à huit couchettes"
@@ -814,13 +814,13 @@ msgid "electric room double bottom"
 msgstr "double fond de la salle des dynamos"
 
 msgid "electrical store"
-msgstr "magasin électrique"
+msgstr "réserve de matériel électrique"
 
 msgid "emergency dynamos"
 msgstr "dynamos de secours"
 
 msgid "empties store"
-msgstr "magasin des vides"
+msgstr "réserve des emballages vides"
 
 msgid "engineers' lavatory"
 msgstr "toilettes des mécaniciens"
@@ -841,19 +841,19 @@ msgid "engineers' room"
 msgstr "chambre des mécaniciens"
 
 msgid "engineers' store"
-msgstr "magasin des mécaniciens"
+msgstr "réserve des mécaniciens"
 
 msgid "enquiry office"
-msgstr "bureau des renseignements"
+msgstr "bureau de renseignements"
 
 msgid "extra second officer's cabin"
 msgstr "cabine du second lieutenant supplémentaire"
 
 msgid "fan store"
-msgstr "magasin des ventilateurs"
+msgstr "réserve des ventilateurs"
 
 msgid "fan tank room"
-msgstr "local des ventilateurs et des caisses"
+msgstr "local des ventilateurs et des réservoirs"
 
 msgid "fifth engineers' room"
 msgstr "chambre des cinquièmes mécaniciens"
@@ -925,19 +925,19 @@ msgid "first-class stewards' quarters"
 msgstr "logement des stewards de première classe"
 
 msgid "fish store"
-msgstr "magasin à poisson"
+msgstr "réserve de poisson"
 
 msgid "five-berth third-class room"
 msgstr "cabine de troisième classe à cinq couchettes"
 
 msgid "flour store"
-msgstr "magasin à farine"
+msgstr "réserve de farine"
 
 msgid "forecastle stores"
-msgstr "magasins du gaillard"
+msgstr "réserves du gaillard"
 
 msgid "forepeak stores"
-msgstr "magasins du coqueron avant"
+msgstr "réserves du coqueron avant"
 
 msgid "forepeak tank"
 msgstr "coqueron avant"
@@ -976,16 +976,16 @@ msgid "fourth officer's cabin"
 msgstr "cabine du quatrième lieutenant"
 
 msgid "fruit and flowers store"
-msgstr "magasin à fruits et à fleurs"
+msgstr "réserve de fruits et de fleurs"
 
 msgid "fruit and vegetable store"
-msgstr "magasin à fruits et légumes"
+msgstr "réserve de fruits et légumes"
 
 msgid "fruit store"
-msgstr "magasin à fruits"
+msgstr "réserve de fruits"
 
 msgid "galley store"
-msgstr "magasin de la cuisine"
+msgstr "réserve de la cuisine"
 
 msgid "gentlemen's lavatory"
 msgstr "toilettes des messieurs"
@@ -1003,16 +1003,16 @@ msgid "greasers' quarters"
 msgstr "logement des graisseurs"
 
 msgid "grocery bulk store"
-msgstr "magasin d'épicerie en vrac"
+msgstr "réserve d'épicerie en vrac"
 
 msgid "grocery store"
-msgstr "magasin d'épicerie"
+msgstr "réserve d'épicerie"
 
 msgid "gymnasium"
 msgstr "gymnase"
 
 msgid "ham and cheese store"
-msgstr "magasin à jambons et fromages"
+msgstr "réserve de jambons et de fromages"
 
 msgid "head waiter's room"
 msgstr "chambre du maître d'hôtel"
@@ -1027,7 +1027,7 @@ msgid "hot room"
 msgstr "étuve"
 
 msgid "ice cream store"
-msgstr "magasin à glaces"
+msgstr "réserve de glaces"
 
 msgid "ice making machine store"
 msgstr "local de la machine à glace"
@@ -1042,7 +1042,7 @@ msgid "instrument room"
 msgstr "local des instruments"
 
 msgid "junior second engineer's room"
-msgstr "chambre du second mécanicien cadet"
+msgstr "chambre du second mécanicien junior"
 
 msgid "knives"
 msgstr "couteaux"
@@ -1102,7 +1102,7 @@ msgid "masters-at-arms' room"
 msgstr "chambre des capitaines d'armes"
 
 msgid "meat and poultry store"
-msgstr "magasin à viande et volaille"
+msgstr "réserve de viande et de volaille"
 
 msgid "men's lavatory"
 msgstr "toilettes des hommes"
@@ -1114,13 +1114,13 @@ msgid "mess stewards' room"
 msgstr "chambre des garçons de carré"
 
 msgid "milk and butter store"
-msgstr "magasin à lait et beurre"
+msgstr "réserve de lait et de beurre"
 
 msgid "milk store"
-msgstr "magasin à lait"
+msgstr "réserve de lait"
 
 msgid "mineral water store"
-msgstr "magasin à eaux minérales"
+msgstr "réserve d'eaux minérales"
 
 msgid "musicians' quarters"
 msgstr "logement des musiciens"
@@ -1129,7 +1129,7 @@ msgid "musicians' room"
 msgstr "salle des musiciens"
 
 msgid "mutton store"
-msgstr "magasin à mouton"
+msgstr "réserve de mouton"
 
 msgid "navigating room"
 msgstr "salle de navigation"
@@ -1162,7 +1162,7 @@ msgid "officers' smoking room"
 msgstr "fumoir des officiers"
 
 msgid "officers' store"
-msgstr "magasin des officiers"
+msgstr "réserve des officiers"
 
 msgid "one-berth first-class stateroom"
 msgstr "cabine de première classe à une couchette"
@@ -1171,7 +1171,7 @@ msgid "orlop"
 msgstr "faux-pont"
 
 msgid "paint store"
-msgstr "magasin à peinture"
+msgstr "soute à peinture"
 
 msgid "pantry"
 msgstr "office"
@@ -1213,7 +1213,7 @@ msgid "potato washing room"
 msgstr "salle de lavage des pommes de terre"
 
 msgid "poultry and game store"
-msgstr "magasin à volaille et gibier"
+msgstr "réserve de volaille et de gibier"
 
 msgid "printer's room"
 msgstr "imprimerie"
@@ -1291,7 +1291,7 @@ msgid "second officer's cabin"
 msgstr "cabine du deuxième lieutenant"
 
 msgid "second steward's room"
-msgstr "chambre du second maître d'hôtel"
+msgstr "chambre du second steward"
 
 msgid "second-class barber shop"
 msgstr "salon de coiffure de deuxième classe"
@@ -1393,7 +1393,7 @@ msgid "steward's room"
 msgstr "chambre du steward"
 
 msgid "stewardesses' room"
-msgstr "chambre des femmes de cabine"
+msgstr "chambre des stewardesses"
 
 msgid "stewards' cabin"
 msgstr "cabine des stewards"
@@ -1408,13 +1408,13 @@ msgid "stewards' pantry"
 msgstr "office des stewards"
 
 msgid "stewards' working stores"
-msgstr "magasins de service des stewards"
+msgstr "réserves de service des stewards"
 
 msgid "store"
-msgstr "magasin"
+msgstr "réserve"
 
 msgid "store entry"
-msgstr "entrée du magasin"
+msgstr "entrée de la réserve"
 
 msgid "storekeepers' quarters"
 msgstr "logement des magasiniers"
@@ -1429,7 +1429,7 @@ msgid "switchboard platform"
 msgstr "plateforme du tableau électrique"
 
 msgid "tank room"
-msgstr "local des caisses"
+msgstr "local des réservoirs"
 
 msgid "temperate room"
 msgstr "salle tempérée"
@@ -1537,7 +1537,7 @@ msgid "vegetable preparing room"
 msgstr "légumerie"
 
 msgid "vegetable store"
-msgstr "magasin à légumes"
+msgstr "réserve de légumes"
 
 msgid "verandah café"
 msgstr "café véranda"
@@ -1567,7 +1567,7 @@ msgid "workshop"
 msgstr "atelier"
 
 msgid "writers' room"
-msgstr "chambre des écrivains"
+msgstr "chambre des commis aux écritures"
 
 msgid "à la carte restaurant"
 msgstr "restaurant à la carte"
@@ -1580,10 +1580,10 @@ msgid "%s knocked %s loose from you"
 msgstr "%s vous a fait lâcher %s"
 
 msgid "You knocked %s loose from %s"
-msgstr "Vous avez fait tomber %s des mains de %s"
+msgstr "Vous avez fait lâcher %s à %s"
 
 msgid "%s knocked %s loose from %s"
-msgstr "%s a fait tomber %s des mains de %s"
+msgstr "%s a fait lâcher %s à %s"
 
 msgid "You dropped %s"
 msgstr "Vous avez lâché %s"
@@ -1599,13 +1599,13 @@ msgid "Slide tackle"
 msgstr "Tacle glissé"
 
 msgid "Brace kick"
-msgstr "Coup de pied d'appui"
+msgstr "Ruade"
 
 msgid "Undertow"
 msgstr "Ressac"
 
 msgid "Heavy hands"
-msgstr "Mains lourdes"
+msgstr "Main lourde"
 
 msgid "Finder"
 msgstr "Flair"
@@ -1653,22 +1653,22 @@ msgid "%s to jump over what is in your way"
 msgstr "%s pour sauter par-dessus ce qui vous gêne"
 
 msgid "%s to shove whoever is in front of you"
-msgstr "%s pour pousser qui se trouve devant vous"
+msgstr "%s pour pousser la personne devant vous"
 
 msgid "Hold %s, then let go, to shove harder"
 msgstr "Maintenez %s, puis relâchez, pour pousser plus fort"
 
 msgid "Hold %s to brace: a shove from ahead hardly moves you"
-msgstr "Maintenez %s pour tenir bon : une poussée de face vous déplace à peine"
+msgstr "Maintenez %s pour tenir bon : une poussée de face vous fait à peine reculer"
 
 msgid "%s to take a bonus, or grab what stands on deck"
 msgstr "%s pour prendre un bonus, ou saisir ce qui traîne sur le pont"
 
 msgid "The cold is killing you: swim to her and climb out"
-msgstr "Le froid vous tue : nagez jusqu'au navire et hissez-vous hors de l'eau"
+msgstr "Le froid vous tue : nagez jusqu'au navire et hissez-vous hors de l'eau"
 
 msgid "The water only rises: find the stairs and go up"
-msgstr "L'eau ne fait que monter : trouvez l'escalier et montez"
+msgstr "L'eau ne fait que monter : trouvez un escalier et montez"
 
 msgid "Tips for new players"
 msgstr "Conseils aux nouveaux joueurs"
@@ -1691,7 +1691,7 @@ msgid "Matches played · %d"
 msgstr "Parties jouées · %d"
 
 msgid "Won · %d (%d%%)"
-msgstr "Gagnées · %d (%d %%)"
+msgstr "Gagnées · %d (%d %%)"
 
 msgid "In the first three · %d"
 msgstr "Dans les trois premiers · %d"
@@ -1709,10 +1709,10 @@ msgid "Time dry · %d h %d min"
 msgstr "Temps au sec · %d h %d min"
 
 msgid "Longest dry · %s"
-msgstr "Plus longtemps au sec · %s"
+msgstr "Record au sec · %s"
 
 msgid "%s · played %d · won %d · best %s · longest dry %s"
-msgstr "%s · jouées %d · gagnées %d · meilleure place %s · au sec %s"
+msgstr "%s · jouées %d · gagnées %d · meilleur rang %s · record au sec %s"
 
 msgid "Honours · %d of %d"
 msgstr "Distinctions · %d sur %d"
@@ -1721,7 +1721,7 @@ msgid "Nothing entered yet. Your first match will be."
 msgstr "Rien d'inscrit pour l'instant. Votre première partie le sera."
 
 msgid "Entered in your logbook: %s"
-msgstr "Inscrit dans votre journal de bord : %s"
+msgstr "Inscrit dans votre journal de bord : %s"
 
 msgid "Last one dry"
 msgstr "Dernier au sec"
@@ -1739,7 +1739,7 @@ msgid "Brawler"
 msgstr "Bagarreur"
 
 msgid "Knock three out in one match."
-msgstr "Éliminez-en trois dans une même partie."
+msgstr "Éliminez trois joueurs dans une même partie."
 
 msgid "Clean hands"
 msgstr "Mains propres"
@@ -1803,16 +1803,16 @@ msgid "Photo mode"
 msgstr "Mode photo"
 
 msgid "Photo mode · %s, %s, %s fly · Shift faster · Wheel zooms · Space takes it · Esc back"
-msgstr "Mode photo · %s, %s, %s pour voler · Maj plus vite · Molette pour zoomer · Espace pour la prendre · Échap pour revenir"
+msgstr "Mode photo · %s, %s, %s pour voler · Maj pour accélérer · Molette pour zoomer · Espace pour photographier · Échap pour revenir"
 
 msgid "Photo mode · %s, %s, %s fly · %s faster · %s, %s zoom · %s takes it · %s back"
-msgstr "Mode photo · %s, %s, %s pour voler · %s plus vite · %s, %s pour zoomer · %s pour la prendre · %s pour revenir"
+msgstr "Mode photo · %s, %s, %s pour voler · %s pour accélérer · %s, %s pour zoomer · %s pour photographier · %s pour revenir"
 
 msgid "Saved to %s"
 msgstr "Enregistrée dans %s"
 
 msgid "The picture could not be saved: %s"
-msgstr "La photo n'a pas pu être enregistrée : %s"
+msgstr "La photo n'a pas pu être enregistrée : %s"
 
 # Sound captions
 msgid "Sound captions"
@@ -1828,7 +1828,7 @@ msgid "Footsteps"
 msgstr "Des pas"
 
 msgid "A shove swung"
-msgstr "Une poussée lancée"
+msgstr "Quelqu'un pousse"
 
 msgid "Someone falls"
 msgstr "Quelqu'un tombe"
@@ -1840,7 +1840,7 @@ msgid "Someone swimming"
 msgstr "Quelqu'un nage"
 
 msgid "Her hull groans"
-msgstr "Sa coque gémit"
+msgstr "La coque gémit"
 
 msgid "Water rushes in"
 msgstr "L'eau s'engouffre"
@@ -1849,19 +1849,19 @@ msgid "Water pours in"
 msgstr "L'eau se déverse"
 
 msgid "Her horn: a lurch is coming"
-msgstr "Sa corne : une embardée arrive"
+msgstr "La corne : un coup de gîte arrive"
 
 msgid "A deck collapses"
 msgstr "Un pont s'effondre"
 
 msgid "She cracks"
-msgstr "Elle craque"
+msgstr "La coque craque"
 
 msgid "Her hull is holed"
-msgstr "Sa coque est percée"
+msgstr "La coque est percée"
 
 msgid "Wreckage scrapes"
-msgstr "Des débris raclent"
+msgstr "Raclement de débris"
 
 msgid "Something heavy lands"
 msgstr "Quelque chose de lourd tombe"
@@ -1870,28 +1870,28 @@ msgid "Glass breaks"
 msgstr "Du verre se brise"
 
 msgid "Her lights fail"
-msgstr "Ses lumières s'éteignent"
+msgstr "Les lumières s'éteignent"
 
 msgid "Her lights come back"
-msgstr "Ses lumières reviennent"
+msgstr "Les lumières reviennent"
 
 msgid "PRESSURE — STAND CLEAR"
 msgstr "PRESSION — ÉCARTEZ-VOUS"
 
 msgid "Her plates strain"
-msgstr "Ses tôles gémissent"
+msgstr "Les tôles grincent"
 
 msgid "A room bursts"
-msgstr "Une salle éclate"
+msgstr "Une salle cède sous la pression"
 
 msgid "A furnace is drowned"
-msgstr "Une chaudière est noyée"
+msgstr "Un foyer est noyé"
 
 msgid "A second life is spent"
-msgstr "Une seconde vie est dépensée"
+msgstr "Une seconde vie est utilisée"
 
 msgid "The finder pings"
-msgstr "Le détecteur sonne"
+msgstr "Signal d'un bonus proche"
 
 # The day's sinking
 msgid "Seven tides"
@@ -1904,16 +1904,16 @@ msgid "Days' sinkings played · %d"
 msgstr "Naufrages du jour joués · %d"
 
 msgid "Most days running · %d"
-msgstr "Plus longue suite de jours · %d"
+msgstr "Record de jours d'affilée · %d"
 
 msgid "Today's sinking · %s"
 msgstr "Naufrage du jour · %s"
 
 msgid "Today's sinking · %s · best %s"
-msgstr "Naufrage du jour · %s · meilleur %s"
+msgstr "Naufrage du jour · %s · meilleur rang %s"
 
 msgid "Today's sinking · best %s · %s day running"
-msgstr "Naufrage du jour · meilleur %s · %s jour de suite"
+msgstr "Naufrage du jour · meilleur rang %s · %s jour de suite"
 
 # The interface's size (ADR 0193)
 msgid "Interface size"
