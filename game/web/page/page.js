@@ -299,8 +299,12 @@ async function fullscreen({ on }) {
 // ---- What the workers ask.
 
 let fetched = 0;
+const counted = new Set();
 
-function fetchedMore(bytes) {
+// Two workers may read one file: it is counted once.
+function fetchedMore(url, bytes) {
+  if (counted.has(url)) return;
+  counted.add(url);
   fetched += bytes;
   bar.value = fetched;
   small.textContent = `Loading: ${Math.round(fetched / 1e6)} of ${Math.round(bar.max / 1e6)} MB`;
@@ -331,7 +335,7 @@ const asked = {
     for (let n = 0; n < AHEAD; n++) addWorker();
     openSpeaker(m).catch((why) => console.warn("no sound:", why));
   },
-  read: ({ bytes }) => fetchedMore(bytes),
+  read: ({ url, bytes }) => fetchedMore(url, bytes),
   async keep({ path, bytes }) {
     (await files("readwrite"))?.put(bytes, path);
   },
@@ -403,7 +407,7 @@ async function begin() {
   const [bundled, all] = list.slice(0, cut).split(" ");
   bar.max = Number(all);
   const bundle = await (await fetchedWhole(`files/${bundled}`)).arrayBuffer();
-  fetchedMore(bundle.byteLength);
+  fetchedMore(bundled, bundle.byteLength);
   const inside = new SharedArrayBuffer(bundle.byteLength);
   new Uint8Array(inside).set(new Uint8Array(bundle));
   Object.assign(start, {
