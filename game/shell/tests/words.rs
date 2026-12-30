@@ -248,7 +248,7 @@ fn english_is_as_the_code_writes_it() {
     say(&en, |words| {
         assert_eq!(
             words.controls(),
-            "WASD move  ·  Space jump  ·  F / left click shove  ·  Shift / right click brace  ·  G grab  ·  Esc pause"
+            "WASD move  ·  Space jump  ·  F / left click shove  ·  Shift / right click brace  ·  E grab  ·  Esc pause"
         );
         assert_eq!(words.switch_once_out(), "Q / E to switch once you are out");
     });
@@ -260,7 +260,7 @@ fn english_is_as_the_code_writes_it() {
     };
     let words = Words::new(&en, &keys, &online);
     let controls = words.controls();
-    assert!(controls.ends_with("G grab  ·  Esc menu"), "{controls}");
+    assert!(controls.ends_with("E grab  ·  Esc menu"), "{controls}");
     // Nor is there a rematch: the results lead back to the room.
     assert_eq!(words.out_hint(), "Esc — watch");
     assert_eq!(words.results_hint(), "R or Start — back to room");

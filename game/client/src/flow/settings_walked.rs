@@ -94,12 +94,16 @@ fn settings_changed_at_random_read_back_and_no_key_does_two_things() {
             let mut again = flow.settings.clone();
             again.clamp();
             assert_eq!(again, flow.settings, "kept to its ranges twice: {told}");
-            let mut held = BTreeSet::new();
+            let mut held: Vec<(Action, KeyInput)> = Vec::new();
             for action in ACTIONS {
                 let keys = flow.bindings.keys_of(action);
                 assert!(!keys.is_empty(), "{action} has no key: {told}");
                 for key in keys {
-                    assert!(held.insert(format!("{key:?}")), "{key:?} twice: {told}");
+                    let twice = held.iter().any(|(other, taken)| {
+                        *taken == key && !crate::bindings::share_a_key(action, *other)
+                    });
+                    assert!(!twice, "{key:?} twice: {told}");
+                    held.push((action, key));
                 }
             }
             let mut held = BTreeSet::new();

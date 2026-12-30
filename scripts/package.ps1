@@ -98,7 +98,7 @@ Run last_one_dry.exe. It needs a DirectX 12 GPU; it opens a window and the defau
 device.
 
 Click to take the mouse, Esc to free it. WASD to walk, Space to jump, left click or F to
-shove, right click or Shift to brace, G to grab. Once you are out, or watching a replay,
+shove, right click or Shift to brace, E to grab. Once you are out, or watching a replay,
 Tab flies a free camera.
 
 The first start times your graphics card and picks the graphics quality for it: Low, Medium or
