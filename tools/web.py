@@ -228,17 +228,22 @@ def zipped():
     print(f"{out}: {out.stat().st_size / 1e6:.0f} MB")
 
 
-def main():
+def asked(words):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument(
-        "what", nargs="*", choices=["build", "serve", "zip", "check"], default=["build", "serve"]
-    )
+    parser.add_argument("what", nargs="*", choices=["build", "serve", "zip", "check"])
     parser.add_argument("--no-pack", action="store_true")
     parser.add_argument("--most", type=int, default=1024)
     parser.add_argument("--port", type=int, default=8390)
-    args = parser.parse_args()
+    args = parser.parse_args(words)
+    # Not argparse's `default`: a list there is itself held to `choices`, and refused.
+    args.what = args.what or ["build", "serve"]
+    return args
+
+
+def main():
+    args = asked(sys.argv[1:])
     if "check" in args.what:
         check()
     if "build" in args.what:

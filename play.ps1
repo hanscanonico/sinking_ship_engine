@@ -158,7 +158,7 @@ switch ($What) {
             "comments"      = { python tools/comment_blocks.py }
             "looks-tests"   = { python tools/test_looks.py; if ($?) { python tools/test_flicker.py }; if ($?) { python tools/test_sheet.py } }
             "doc"           = { $env:RUSTDOCFLAGS = "-D warnings"; cargo doc --workspace --no-deps }
-            "web"           = { python tools/web.py check }
+            "web"           = { python tools/test_web.py; if ($?) { python tools/web.py check } }
             "lint"          = { python tools/lint.py }
         }
         Invoke-Check $steps ($Rest -contains "--all")

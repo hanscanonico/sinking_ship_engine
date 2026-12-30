@@ -168,7 +168,7 @@ jobs:
           workspaces: ". -> target/web"
           key: web
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: python3 tools/web.py check
+      - run: python3 tools/test_web.py && python3 tools/web.py check
 
   # What is not Rust (ADR 0075): the Python tools (ruff), spelling (typos), this file
   # (actionlint), the sh and PowerShell scripts (shellcheck, PSScriptAnalyzer), the Markdown's
