@@ -167,13 +167,60 @@ fn it_looms_ahead_off_the_struck_side_and_closes_in() {
         }
 
         assert!(
-            (p.spur_at(0.0).distance_to(fore) - planner_mod::LOOM_LEAST).abs() < 0.01,
-            "in sight at the start"
-        );
-        assert!(
             p.pose_at(0.0).origin.length() < CAMERA_FAR,
             "short of the far plane"
         );
+    }
+}
+
+/// Metres a second along her.
+fn her_speed(p: &IcebergPlanner, tick: i32) -> f64 {
+    let along = |tick: i32| p.spur_at(tick as f64).x;
+    (along(tick) - along(tick + 1)) * Ticks::RATE as f64
+}
+
+#[test]
+fn she_comes_to_the_ice_as_fast_as_a_ship_steams_and_slows_till_she_strikes() {
+    for name in SHIPS {
+        let layout = common::load_ship(name);
+        let p = planner(&layout, 1, SEED, f64::INFINITY);
+        let scrapes = her_speed(&p, HIT_TICK + 30);
+        let cruise = her_speed(&p, 0);
+        assert!(
+            (planner_mod::CRUISE_LEAST - 0.01..12.0).contains(&cruise),
+            "{name}: {cruise} m/s"
+        );
+        assert!((her_speed(&p, 600) - cruise).abs() < 1e-6, "{name}: steady");
+        let mut last = cruise;
+        for tick in (HIT_TICK - 240..HIT_TICK).step_by(30) {
+            let speed = her_speed(&p, tick);
+            assert!(speed <= last + 1e-6, "{name}: slowing, {speed} at {tick}");
+            last = speed;
+        }
+        let strikes = her_speed(&p, HIT_TICK - 1);
+        assert!((strikes - scrapes).abs() < 0.1, "{name}: no jump");
+        assert!(p.way(0.0) > 0.99, "{name}: at her full way");
+        assert!(p.way(HIT_TICK as f64 + 36_000.0) < 0.01, "{name}: at rest");
+    }
+}
+
+#[test]
+fn the_sea_goes_by_her_as_the_ice_in_it_does() {
+    let (config, schedule) = sinking_common::sim("steamer", "1701");
+    let berg = Iceberg::make(&schedule, &config.ship, config.match_seed, &model)
+        .expect("the steamer is struck");
+    let lies = |tick: f64| {
+        let at = berg.show(tick).berg.origin;
+        glam::Vec2::new(at.x as f32, at.z as f32) - berg.stream(tick).gone
+    };
+    let struck = schedule.hit_tick() as f64;
+    assert_eq!(berg.stream(0.0).gone, glam::Vec2::ZERO);
+    for tick in [0.0, 100.5, struck, struck + 100.0, struck + 3000.0] {
+        let off = lies(tick).distance(lies(0.0));
+        assert!(off < 1e-3, "it lies still in the water: {off} m at {tick}");
+        let (here, next) = (berg.stream(tick), berg.stream(tick + 1.0));
+        let went = (next.gone - here.gone) * Ticks::RATE as f32;
+        assert!(went.distance(here.going) < 0.01, "as fast as it is told");
     }
 }
 

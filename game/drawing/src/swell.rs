@@ -35,6 +35,8 @@ pub struct Swell {
     pub level: f32,
     pub wind: Vec2,
     pub waves: Vec<Wave>,
+    /// The whole sea's, as it goes by her: world x, z, m/s.
+    pub going: Vec2,
     pub fade_start: f32,
     pub fade_end: f32,
 }
@@ -51,6 +53,7 @@ impl Swell {
             level,
             wind: Vec2::X,
             waves: Vec::new(),
+            going: Vec2::ZERO,
             fade_start: f32::MAX,
             fade_end: f32::MAX,
         }

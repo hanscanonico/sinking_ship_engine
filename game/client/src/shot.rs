@@ -91,11 +91,15 @@ fn take(play: &mut Play, r: &mut Renderer, args: &Args) {
     play.expose(r);
     play.follow(0.0);
     let seconds = (play.view.game.as_ref()).map_or(0.0, |g| g.now.tick as f32 / 30.0);
+    if let (Some(view), Some(_)) = (&mut play.her.sinking, &play.view.game) {
+        view.take_plan(r);
+    }
+    play.make_way(r);
     play.bear(r, seconds, 0.0);
     place_eye(play, args);
     play.fit_lens(1600.0 / 900.0);
     let (mut drawn, mut lit, mut grains) = (Vec::new(), Vec::new(), Vec::new());
-    r.set_foam_patches(&[]);
+    let mut foam = Vec::new();
     if let (Some(view), Some(game)) = (&mut play.her.sinking, &play.view.game) {
         // Her pieces' bodies are built beside the shot, and one without them is another picture.
         let eye = sinking::eye(play.camera.position, play.camera.forward(), None);
@@ -128,8 +132,7 @@ fn take(play: &mut Play, r: &mut Renderer, args: &Args) {
         }
         let cuts = view.cuts(&game.now);
         play.her.worn.break_railings(r, Some(&game.now), cuts);
-        let foam: Vec<_> = view.foam().iter().map(spray::foam).collect();
-        r.set_foam_patches(&foam);
+        foam.extend(view.foam().iter().map(spray::foam));
         if std::env::var_os("SPRAY_DEBUG").is_some() {
             log_grains(&grains);
         }
@@ -140,6 +143,8 @@ fn take(play: &mut Play, r: &mut Renderer, args: &Args) {
         );
     }
     let mut frame = play.her_frame(Moment::Still, None);
+    play.leave_wake(&frame, &mut foam);
+    r.set_foam_patches(&foam);
     frame.items.extend(drawn);
     play.fly(r, r.time, 0.0, &mut frame.items, &mut grains);
     if let Some(spray) = &mut play.her.spray {

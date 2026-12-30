@@ -43,10 +43,11 @@ def program(name):
     return found
 
 
-def run(command):
-    """A command's exit code and what it said."""
+def run(command, told=None):
+    """A command's exit code and what it said, `told` given to it on its standard input."""
     done = subprocess.run(
         command,
+        input=told,
         cwd=ROOT,
         check=False,
         stdout=subprocess.PIPE,
@@ -101,7 +102,9 @@ def pwsh():
 
 
 def links():
-    return run([program("lychee"), "--offline", "--no-progress", *tracked("*.md")])
+    # Not as arguments: the ADRs' names alone fill the 32,767 characters Windows has for them.
+    command = [program("lychee"), "--offline", "--no-progress", "--files-from", "-"]
+    return run(command, "\n".join(tracked("*.md")))
 
 
 def layers():

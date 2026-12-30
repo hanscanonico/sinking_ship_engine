@@ -89,6 +89,7 @@ pub mod ui_look;
 pub mod veil;
 mod view;
 mod waistcoat;
+mod wake;
 mod waterline;
 mod wet_eye;
 pub mod wish;
