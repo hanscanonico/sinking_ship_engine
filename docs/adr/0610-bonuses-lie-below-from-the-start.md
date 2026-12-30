@@ -4,7 +4,7 @@ Status: accepted (2026-12-30)
 
 Summary: Bonuses lie in her low rooms as play begins, one to two seats (`below_per_seat`), mostly the strong kinds (`below_odds`), at spots her data marks (`from_start`), never in a room wet within 20 s (`below_dry`); the water takes those nobody fetched; one feed line tells of them (`BonusesBelow`); bots look twice as far for them (`below_range_share`); a bot reads a room's corner that lies in no cell of hers in the room's own, no longer as the sea (the trawler's engine room read as flooded); the `below` tool measures who fetches them
 
-Changes: extends 0104 (the supply itself is as it was)
+Changes: extends 0104 (the supply's times and kinds are as they were)
 
 ## Context
 
@@ -15,7 +15,9 @@ anybody down into the rooms the water reaches first.
 ## Decision
 
 1. **One to two seats**, rounded up, laid as the match is made (`MatchSim::lay_below`), by a seed stream of its own (`"bonus below"`):
-   the plan's draws, and so the supply, are what they were.
+   the
+   plan's draws are what they were, so the supply comes when it did and of the kinds it did. Only its place may shift, as a spot that holds
+   one of these is not free.
 2. **Where her data says.** A spot's `from_start` is 0 (never), 1 (also: the supply comes there too) or 2 (only from the start: a second
    spot in a big hold, which the supply leaves alone, so that its share below stays what it was). A room still has one spot of the supply.
    Marked are her lowest rooms that are not crawled in. On the Titanic it is 16 halls, passages and stairs' feet on E and F decks, all
