@@ -4611,12 +4611,44 @@
     {
       "class": "ShipBonusSpot",
       "point": [-74, -5, 0],
-      "room": 0
+      "room": 0,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
       "point": [0, -9, 0],
-      "room": 7
+      "room": 7,
+      "from_start": 1
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [-18, -9, 3.5],
+      "room": 7,
+      "from_start": 2
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [17, -9, -3.5],
+      "room": 7,
+      "from_start": 2
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [9, -9, 4.5],
+      "room": 7,
+      "from_start": 2
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [-9, -9, -4.5],
+      "room": 7,
+      "from_start": 2
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [-67, -5, 4],
+      "room": 0,
+      "from_start": 2
     }
   ],
   "dressed": false,

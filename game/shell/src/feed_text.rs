@@ -86,6 +86,11 @@ pub fn came_loose(lang: &Language, kind: &BonusKind) -> String {
     f!(lang, "%s is up for grabs", lang.t(&kind.title))
 }
 
+/// As play begins, of those lying in her low rooms (ADR 0610).
+pub fn below(lang: &Language) -> String {
+    lang.t("Bonuses lie below, until the water takes them")
+}
+
 /// Each case's words are its own, for the translations.
 enum Told<'a> {
     ToYou { by: &'a str },

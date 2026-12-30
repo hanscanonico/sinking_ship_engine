@@ -290,7 +290,13 @@ impl ShipPose {
 
     /// For bots: as AboveWater, but infinity inside her while all under it are dry.
     pub fn above_water_held(&self, ship_point: Vec3) -> f64 {
-        let cell = self.cell_at(ship_point);
+        self.above_water_held_in(ship_point, CellMap::NONE)
+    }
+
+    /// The same, a point in no cell read in `room_cell`, its room's.
+    pub fn above_water_held_in(&self, ship_point: Vec3, room_cell: i32) -> f64 {
+        let own = self.cell_at(ship_point);
+        let cell = if own == CellMap::NONE { room_cell } else { own };
         if cell == CellMap::NONE {
             return self.world_height(ship_point);
         }

@@ -9,7 +9,7 @@ use crate::data::sinking_loaders::SinkingLoaders;
 use crate::prop_kind::{Loosened, PropKind};
 use crate::prop_kinds::PropKinds;
 use crate::ship_blocker::{BlockerShape, ShipBlocker};
-use crate::ship_bonus_spot::ShipBonusSpot;
+use crate::ship_bonus_spot::{FromStart, ShipBonusSpot};
 use crate::ship_ladder::ShipLadder;
 use crate::ship_layout::ShipLayout;
 use crate::ship_lift::ShipLift;
@@ -117,6 +117,10 @@ impl ShipLoaders {
         let spot = ShipBonusSpot {
             point: reader.read_vec3("point")?,
             room: reader.read_int("room")?,
+            from_start: match reader.has("from_start") {
+                true => FromStart::ALL[reader.read_enum("from_start", 3)? as usize],
+                false => FromStart::No,
+            },
         };
         reader.end()?;
         Ok(spot)

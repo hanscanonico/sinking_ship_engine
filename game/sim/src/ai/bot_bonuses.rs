@@ -192,13 +192,17 @@ impl BotBonuses {
 
         let my_pos = snap::vec3(me, "pos");
         let my_piece = snap::int(me, "piece");
-        let range = self.range * self.finding(me);
+        let usual = self.range * self.finding(me);
+        let below = usual * (1.0 + self.profile.below_range_share);
         let surfaces = graph.surfaces();
         let mut best = 0.0;
         for entry in snap::records(seen, "bonuses").iter() {
             if snap::flag(entry, "afloat") || snap::int(entry, "piece") != my_piece {
                 continue;
             }
+
+            let from_the_start = BonusState::from_dict(entry).from_the_start(&self.layout);
+            let range = if from_the_start { below } else { usual };
 
             // Every copy gives the whole of what one gives (ADR 0104).
             let gain = self.worth(snap::int(entry, "kind"));
@@ -471,10 +475,13 @@ impl BotBonuses {
             end,
             Vec2::new(inside.position.x, end.y),
         ];
+        let on_floor = |at: Vec2| Vec3::new(at.x, room.floor_height, at.y);
+        // Her hull's sections part by 0.1 mm here and there: no sea stands in that (ADR 0610).
+        let room_cell = pose.cell_at(on_floor(inside.get_center()));
         let mut lowest = f64::INFINITY;
         for corner in corners {
-            let point = Vec3::new(corner.x, room.floor_height, corner.y);
-            lowest = SimMath::min(lowest, pose.above_water_held(point));
+            let above = pose.above_water_held_in(on_floor(corner), room_cell);
+            lowest = SimMath::min(lowest, above);
         }
 
         lowest

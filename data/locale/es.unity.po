@@ -1576,6 +1576,10 @@ msgstr "restaurante a la carta"
 msgid "%s is up for grabs"
 msgstr "%s está libre"
 
+# Bonuses lying in her low rooms from the start (ADR 0610).
+msgid "Bonuses lie below, until the water takes them"
+msgstr "Hay bonus abajo, hasta que el agua se los lleve"
+
 msgid "%s knocked %s loose from you"
 msgstr "%s te ha hecho soltar %s"
 

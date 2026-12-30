@@ -4,7 +4,7 @@ use crate::common;
 
 use common::{deck, sinking};
 use sim::rect2::Rect2;
-use sim::ship_bonus_spot::ShipBonusSpot;
+use sim::ship_bonus_spot::{FromStart, ShipBonusSpot};
 use sim::ship_room::ShipRoom;
 use sim::{Vec2, Vec3};
 
@@ -33,7 +33,9 @@ fn every_ship_of_the_fleet_has_her_bonus_spots() {
             .layout(ship)
             .expect("the fleet's data")
             .expect("a ship of the fleet");
-        assert_eq!(layout.bonus_spots.len(), spots, "{ship}");
+        let supplied = layout.bonus_spots.iter();
+        let supplied = supplied.filter(|spot| spot.from_start != FromStart::Only);
+        assert_eq!(supplied.count(), spots, "{ship}");
     }
 }
 
@@ -52,6 +54,7 @@ fn a_bonus_spot_names_one_of_her_rooms() {
         .map(|room| ShipBonusSpot {
             point: Vec3::new(0.0, -2.0, 0.0),
             room,
+            ..ShipBonusSpot::default()
         })
         .collect();
     assert_eq!(

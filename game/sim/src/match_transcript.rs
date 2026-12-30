@@ -168,6 +168,7 @@ impl MatchTranscript {
                     self.titled(sim_event.bonus),
                     Self::lies(sim_event)
                 ),
+                EventKind::BonusesBelow => format!("{at} bonuses lie below"),
                 EventKind::BonusTaken => format!(
                     "{at} seat {seat} takes {} · {}",
                     self.titled(sim_event.bonus),

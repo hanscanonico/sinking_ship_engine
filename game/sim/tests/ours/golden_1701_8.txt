@@ -1,149 +1,287 @@
 hit 00:19.9 · starboard · x -15.6…-9.2 m · 0.205 m² · sea 0.9 m
 must 1 thrown · 1 bakes · drawn
+00:03.0 bonuses lie below
 00:08.0 Strong arms aboard · loose
-00:17.9 seat 3 takes Strong arms · loose
+00:09.0 seat 5 takes Tireless · spot 24
+00:10.0 seat 6 takes Double life · spot 22
+00:11.7 seat 4 takes Strong arms · loose
+00:13.6 seat 2 takes Sure footing · spot 16
+00:13.9 seat 6's Double life knocked loose by seat 0
+00:16.2 seat 0 takes Double life · loose
+00:17.5 seat 4's Strong arms knocked loose by seat 2
 00:20.1 lurch coming · heel +24°
+00:20.5 seat 4 takes Strong arms · loose
 00:20.6 aft_peak flooding
 00:20.6 aft_bilge_s flooding
 00:20.6 hold_bilge flooding
 00:20.6 hold_wing_s flooding
 00:20.6 forepeak flooding
+00:20.8 seat 5's Tireless knocked loose by seat 1
 00:21.4 engine_room flooding
+00:22.6 seat 0's Double life knocked loose by seat 4
+00:22.6 seat 2's Sure footing knocked loose by seat 4
+00:23.1 seat 1 takes Tireless · loose
+00:23.6 seat 1's Tireless knocked loose by seat 5
+00:25.0 seat 4 takes Double life · loose
+00:25.6 seat 5 takes Tireless · loose
+00:26.4 seat 4 takes Sure footing · loose
 00:26.8 Sprint aboard · spot 13
+00:32.9 seat 5's Tireless knocked loose by seat 2
+00:33.8 seat 4's Strong arms knocked loose by seat 5
+00:35.3 Undertow lost · spot 17
+00:35.4 seat 4's Sure footing knocked loose by seat 2
+00:37.0 seat 2 takes Tireless · loose
+00:37.1 seat 5 takes Sure footing · loose
+00:37.4 seat 2's Tireless knocked loose by seat 4
+00:37.5 seat 5 takes Strong arms · loose
+00:39.2 seat 5 takes Tireless · loose
+00:39.4 seat 4's Double life knocked loose by seat 5
 00:40.5 Undertow aboard · spot 18
 00:40.9 railing 12 broke
 00:40.9 prop 5 lost
+00:41.4 seat 5 takes Double life · loose
 00:41.4 prop 0 lost
-00:53.7 seat 4 takes Undertow · spot 18
+00:41.7 seat 5's Tireless knocked loose by seat 4
+00:42.7 seat 1 takes Tireless · loose
+00:44.1 seat 1's Tireless knocked loose by seat 5
+00:46.2 seat 4 takes Tireless · loose
+00:48.4 seat 5's Strong arms knocked loose by seat 4
+00:48.5 seat 4's Tireless knocked loose by seat 1
+00:49.5 seat 5 takes Tireless · loose
+00:52.2 seat 4 takes Strong arms · loose
+00:53.4 seat 5's Tireless knocked loose by seat 4
+00:55.5 seat 4's Strong arms knocked loose by seat 6
+00:56.3 seat 4 takes Tireless · loose
+00:57.8 seat 5 takes Strong arms · loose
+00:58.0 seat 5's Strong arms knocked loose by seat 2
 00:59.4 Heavy hands aboard · loose
+00:59.5 seat 6 takes Strong arms · loose
 01:00.5 aft_bilge_p flooding
-01:03.2 seat 1 takes Heavy hands · loose
+01:01.8 seat 6's Strong arms knocked loose by seat 5
+01:02.7 seat 5's Double life knocked loose by seat 4
+01:03.8 seat 5 takes Strong arms · loose
+01:04.1 seat 6 takes Double life · loose
+01:04.2 seat 5's Sure footing knocked loose by seat 4
+01:04.2 seat 6's Double life knocked loose by seat 4
+01:04.3 seat 4's Tireless knocked loose by seat 2
+01:04.6 seat 7 takes Heavy hands · loose
+01:06.1 seat 5 takes Double life · loose
+01:07.0 seat 5's Double life knocked loose by seat 2
+01:07.9 seat 5 takes Sure footing · loose
+01:08.7 seat 5 takes Tireless · loose
+01:09.5 seat 5's Tireless knocked loose by seat 2
+01:10.3 seat 2 takes Double life · loose
+01:10.5 seat 2's Double life knocked loose by seat 5
+01:11.8 seat 4 takes Double life · loose
+01:12.2 seat 5's Sure footing knocked loose by seat 2
+01:12.8 seat 4 takes Tireless · loose
+01:14.4 seat 4's Double life knocked loose by seat 5
+01:14.4 seat 7's Heavy hands knocked loose by seat 6
+01:15.2 seat 4's Tireless knocked loose by seat 5
+01:16.4 seat 2 takes Sure footing · loose
+01:16.9 seat 6 takes Heavy hands · loose
+01:16.9 seat 5's Strong arms knocked loose by seat 2
+01:17.7 seat 5 takes Double life · loose
+01:17.8 seat 5's Double life knocked loose by seat 4
 01:17.9 Steady aboard · spot 14
 01:18.5 port boats useless
+01:18.6 seat 4 takes Strong arms · loose
+01:18.9 seat 2 takes Double life · loose
+01:19.7 seat 5 takes Tireless · loose
+01:21.2 seat 6's Heavy hands knocked loose by seat 7
+01:22.6 seat 4's Strong arms knocked loose by seat 5
+01:23.5 seat 0 takes Heavy hands · loose
+01:25.3 seat 5 takes Strong arms · loose
+01:25.8 seat 5's Strong arms knocked loose by seat 4
+01:26.0 seat 0's Heavy hands knocked loose by seat 7
+01:27.8 seat 4 takes Strong arms · loose
+01:28.1 seat 2's Double life knocked loose by seat 0
+01:28.1 seat 7 takes Heavy hands · loose
+01:28.9 seat 7's Heavy hands knocked loose by seat 0
 01:29.4 Heavy hands aboard · loose
-01:34.2 seat 4 takes Heavy hands · loose
+01:30.7 seat 2's Sure footing knocked loose by seat 7
+01:32.5 seat 2 takes Double life · loose
+01:32.7 seat 4's Strong arms knocked loose by seat 0
+01:33.9 seat 5 takes Strong arms · loose
+01:34.5 seat 5's Strong arms knocked loose by seat 4
+01:34.9 seat 2 takes Sure footing · loose
+01:35.3 seat 4 takes Heavy hands · loose
+01:35.3 seat 5's Tireless knocked loose by seat 0
+01:36.7 seat 4 takes Strong arms · loose
+01:36.9 seat 2's Sure footing knocked loose by seat 1
+01:36.9 seat 4's Strong arms knocked loose by seat 0
+01:37.7 seat 4 takes Tireless · loose
+01:38.1 seat 2's Double life knocked loose by seat 1
+01:38.4 seat 4's Tireless knocked loose by seat 0
+01:39.2 seat 0 takes Strong arms · loose
+01:39.5 seat 4's Heavy hands knocked loose by seat 0
 01:39.5 High jump aboard · spot 5
-01:45.6 seat 4's Undertow knocked loose by seat 6
+01:39.9 seat 5 takes Sure footing · loose
+01:40.4 seat 0 takes Tireless · loose
+01:41.1 seat 5 takes Double life · loose
+01:41.2 seat 5's Double life knocked loose by seat 1
+01:41.5 seat 0 takes Heavy hands · loose
+01:42.6 seat 5's Sure footing knocked loose by seat 2
+01:44.4 seat 1 takes Sure footing · loose
+01:44.5 seat 5 takes Double life · loose
+01:45.9 seat 5's Double life knocked loose by seat 1
+01:47.0 seat 1's Sure footing knocked loose by seat 2
+01:47.9 seat 1 takes Double life · loose
+01:48.2 seat 1's Double life knocked loose by seat 5
+01:49.0 seat 5 takes Sure footing · loose
 01:49.0 aft_cabins flooding
+01:50.4 seat 5's Sure footing knocked loose by seat 2
+01:51.3 seat 5 takes Double life · loose
+01:51.8 seat 6 takes Heavy hands · loose
 01:52.7 engine_bilge_s flooding
-01:52.7 seat 1's Heavy hands knocked loose by seat 5
-01:54.4 seat 5 takes Undertow · loose
+01:53.2 seat 0's Heavy hands knocked loose by seat 2
+01:53.6 seat 0's Tireless knocked loose by seat 5
+01:55.5 seat 5 takes Sure footing · loose
+01:55.8 seat 0's Strong arms knocked loose by seat 5
+01:56.6 seat 5 takes Heavy hands · loose
+01:59.0 seat 0 takes Strong arms · loose
+01:59.3 seat 0's Strong arms knocked loose by seat 5
 01:59.5 Strong arms aboard · loose
-02:08.1 seat 7 takes Strong arms · loose
+02:00.0 seat 5 takes Tireless · loose
+02:00.5 seat 5's Double life knocked loose by seat 0
+02:02.2 seat 5 takes Strong arms · loose
+02:03.5 seat 5 takes Double life · loose
+02:04.9 seat 5's Sure footing knocked loose by seat 0
+02:07.4 seat 0 takes Sure footing · loose
+02:09.2 seat 5 takes Strong arms · loose
+02:09.4 seat 5's Strong arms knocked loose by seat 7
+02:11.1 seat 0's Sure footing knocked loose by seat 7
+02:12.4 seat 5 takes Strong arms · loose
 02:13.4 Heavy hands aboard · spot 19
+02:15.0 seat 5's Strong arms knocked loose by seat 7
+02:15.5 seat 0 takes Sure footing · loose
+02:16.3 seat 0's Sure footing knocked loose by seat 5
+02:17.5 seat 5's Double life knocked loose by seat 0
+02:18.4 seat 5's Tireless knocked loose by seat 0
+02:19.2 seat 5 takes Sure footing · loose
+02:20.5 seat 5 takes Double life · loose
+02:21.0 seat 5's Double life knocked loose by seat 0
+02:21.8 seat 0 takes Tireless · loose
+02:21.9 seat 5's Heavy hands knocked loose by seat 0
+02:22.1 seat 0's Tireless knocked loose by seat 5
+02:23.4 seat 5's Sure footing knocked loose by seat 0
 02:23.8 Finder aboard · spot 21
-02:25.2 seat 5's Undertow knocked loose by seat 1
-02:28.0 seat 1 takes Undertow · loose
-02:28.3 seat 7's Strong arms knocked loose by seat 5
+02:24.2 seat 0 takes Double life · loose
+02:24.4 seat 0 takes Heavy hands · loose
+02:24.5 seat 0's Heavy hands knocked loose by seat 5
+02:25.2 seat 5 takes Tireless · loose
+02:25.4 seat 0's Double life knocked loose by seat 5
+02:27.2 seat 5's Tireless knocked loose by seat 0
+02:27.4 seat 7 out · cold · place 8
+02:28.4 seat 0 takes Double life · loose
+02:28.6 seat 5's Strong arms knocked loose by seat 0
+02:29.4 seat 5 takes Heavy hands · loose
+02:29.7 seat 5's Heavy hands knocked loose by seat 0
+02:30.5 seat 5 takes Sure footing · loose
+02:30.7 seat 0 takes Strong arms · loose
+02:31.1 seat 0 takes Tireless · loose
+02:31.5 seat 5's Sure footing knocked loose by seat 0
 02:31.7 funnel creaking
-02:36.8 seat 5 takes Strong arms · loose
+02:32.3 seat 0 takes Heavy hands · loose
+02:32.4 seat 0's Double life knocked loose by seat 5
+02:34.4 seat 5 takes Double life · loose
+02:37.5 seat 0's Heavy hands knocked loose by seat 5
+02:38.3 seat 0 takes Sure footing · loose
+02:38.4 seat 0's Strong arms knocked loose by seat 5
+02:39.4 seat 5's Double life knocked loose by seat 0
+02:40.4 seat 5 takes Heavy hands · loose
+02:40.5 seat 5's Heavy hands knocked loose by seat 0
+02:41.4 seat 0 takes Strong arms · loose
 02:42.6 Finder aboard · loose
-02:43.5 seat 1's Undertow knocked loose by seat 7
-02:44.5 seat 5 takes Undertow · loose
-02:44.6 seat 5's Strong arms knocked loose by seat 1
-02:48.0 seat 5 takes Strong arms · loose
+02:42.9 seat 0 takes Double life · loose
+02:43.2 seat 0's Double life knocked loose by seat 5
+02:43.9 seat 5 takes Heavy hands · loose
+02:45.2 seat 5 takes Double life · loose
+02:49.2 seat 0's Tireless knocked loose by seat 2
+02:49.3 seat 1 takes Undertow · spot 18
+02:50.2 seat 5's Heavy hands knocked loose by seat 0
+02:50.6 seat 5's Double life knocked loose by seat 2
 02:52.2 hold_bilge lamps drowned
+02:53.7 seat 5 takes Double life · loose
 02:53.7 generator stopped
-02:54.0 seat 4's Heavy hands knocked loose by seat 3
-02:57.4 seat 3's Strong arms knocked loose by seat 4
+02:54.2 seat 5 takes Heavy hands · loose
+02:54.6 seat 5 takes Tireless · loose
+02:58.7 seat 1's Undertow knocked loose by seat 5
 02:58.7 Steady aboard · loose
-02:59.3 seat 3 takes Steady · loose
-02:59.8 prop 10 afloat
-03:00.4 seat 1 takes Strong arms · loose
-03:00.6 seat 4 takes Finder · loose
-03:00.6 seat 1's Strong arms knocked loose by seat 7
-03:00.6 prop 10 lost
-03:00.7 seat 2 takes Heavy hands · loose
 03:01.0 hold flooding
-03:02.9 seat 4's Finder knocked loose by seat 2
-03:03.6 seat 1 takes Strong arms · loose
-03:05.5 seat 2's Heavy hands knocked loose by seat 7
-03:07.5 prop 9 afloat
-03:08.2 prop 9 lost
-03:08.9 seat 7 takes Heavy hands · loose
+03:05.7 seat 5's Heavy hands knocked loose by seat 1
 03:09.8 Brace kick aboard · spot 3
-03:10.0 seat 5's Undertow knocked loose by seat 2
-03:10.0 seat 7's Heavy hands knocked loose by seat 4
-03:11.2 seat 4 takes Undertow · loose
-03:11.8 seat 5 takes Finder · loose
-03:14.0 seat 4's Undertow knocked loose by seat 2
-03:16.0 seat 6 out · cold · place 8
+03:13.1 seat 2 out · cold · place 7
+03:14.0 seat 6 takes Steady · loose
+03:15.7 prop 10 afloat
 03:17.1 water through over_bulkhead_hold_to_hold_wing_s
 03:17.1 saloon flooding
-03:19.1 seat 5 takes Undertow · loose
-03:19.8 seat 5's Finder knocked loose by seat 7
+03:19.0 seat 4 takes Heavy hands · loose
+03:20.4 seat 4 takes Strong arms · loose
 03:20.7 funnel falling
-03:20.9 seat 2 takes Finder · loose
 03:21.3 railing 9 broke
 03:21.3 railing 67 broke
 03:21.3 High jump aboard · loose
-03:22.4 prop 8 afloat
-03:25.2 seat 5's Strong arms knocked loose by seat 2
-03:25.7 prop 7 afloat
+03:21.5 prop 8 afloat
+03:24.7 seat 5's Tireless knocked loose by seat 1
+03:25.2 seat 4 drops Strong arms
+03:25.2 seat 4 drops Heavy hands
+03:25.2 seat 4 out · cold · place 6
+03:25.7 seat 6 takes Tireless · loose
 03:25.9 deckhouse_hall flooding
-03:26.7 seat 5's Undertow knocked loose by seat 7
-03:27.7 prop 8 afloat
-03:27.7 Steady aboard · loose
+03:26.9 prop 8 afloat
+03:27.8 prop 7 afloat
 03:28.0 Steady aboard · loose
-03:29.4 prop 7 lost
-03:29.4 seat 4 out · cold · place 7
+03:28.8 prop 9 afloat
 03:29.6 Steady lost · spot 14
-03:32.7 seat 5 takes Heavy hands · loose
-03:34.0 prop 8 lost
-03:34.3 seat 5's Heavy hands knocked loose by seat 7
-03:37.3 seat 7 takes Undertow · loose
+03:30.2 seat 0's Sure footing knocked loose by seat 1
+03:31.5 prop 8 lost
+03:32.0 seat 3 out · cold · place 5
+03:33.9 prop 10 lost
+03:34.1 seat 0 takes Sure footing · loose
+03:35.3 seat 0's Sure footing knocked loose by seat 1
+03:35.9 prop 7 lost
 03:39.0 High jump aboard · spot 18
-03:40.3 seat 7 takes Strong arms · loose
-03:40.4 seat 2's Finder knocked loose by seat 5
+03:40.4 prop 9 lost
 03:42.9 Heavy hands lost · spot 19
 03:43.0 deckhouse_cabins flooding
+03:43.4 seat 0's Strong arms knocked loose by seat 1
+03:43.4 seat 6's Heavy hands knocked loose by seat 0
 03:44.1 engine_bilge_s lamps drowned
-03:45.0 seat 3 takes Steady · loose
 03:45.0 door_hold_fwd_top_s leaking
 03:46.4 hold_wing_s lamps drowned
 03:46.9 hold_fwd_top flooding
 03:47.8 water through stair_hold_sky
-03:48.5 seat 1's Strong arms knocked loose by seat 2
-03:49.3 seat 3 drops Steady
-03:49.3 seat 3 drops Steady
-03:49.3 seat 3 out · cold · place 6
 03:49.7 water through over_bulkhead_hold_to_hold
-03:51.6 seat 1 takes Steady · loose
-03:51.7 seat 5 takes Strong arms · loose
 03:51.7 aft_bilge_s lamps drowned
-03:51.8 seat 1 takes Steady · loose
+03:52.7 prop 1 afloat
 03:56.9 Finder aboard · loose
-03:57.9 seat 1 drops Steady
-03:57.9 seat 1 drops Steady
-03:57.9 seat 1 out · cold · place 5
-04:04.2 prop 1 afloat
+03:59.4 seat 5's Double life spent
+04:00.4 seat 5 takes Strong arms · loose
 04:06.2 hold_wing_s full
-04:11.2 seat 5 takes Steady · loose
-04:11.5 seat 5 takes Steady · loose
+04:10.4 prop 1 lost
 04:16.0 Heavy hands aboard · spot 4
-04:16.1 seat 5 drops Steady
-04:16.1 seat 5 drops Steady
-04:16.1 seat 5 drops Strong arms
-04:16.1 seat 5 out · cold · place 4
 04:17.3 door_hold_fwd_top_s gave way
 04:17.3 Sprint aboard · loose
-04:19.1 seat 7 takes Steady · loose
-04:19.3 seat 7 takes Steady · loose
-04:19.7 seat 7 takes Strong arms · loose
-04:20.2 prop 1 lost
-04:22.7 seat 7 drops Steady
-04:22.7 seat 7 drops Steady
-04:22.7 seat 7 drops Strong arms
-04:22.7 seat 7 drops Strong arms
-04:22.7 seat 7 drops Undertow
-04:22.7 seat 7 out · cold · place 3
-04:22.9 seat 0 out · cold · place 2
+04:17.4 seat 5 drops Strong arms
+04:17.4 seat 5 out · cold · place 4
+04:19.5 seat 0 takes Heavy hands · loose
+04:21.2 seat 1 takes Strong arms · loose
+04:23.1 seat 0 drops Heavy hands
+04:23.1 seat 0 out · cold · place 3
 04:23.9 lurched · heel +24°
 04:30.8 Tireless aboard · loose
-04:42.2 Slide tackle aboard · spot 11
-04:46.1 seat 2 out · cold · place 1
-winner seat 2 at 04:22.9 · played on to 04:46.1 · digest e0d915e736dcfca7
+04:31.5 seat 6 drops Steady
+04:31.5 seat 6 drops Tireless
+04:31.5 seat 6 out · cold · place 2
+04:35.0 seat 1 takes Steady · loose
+04:35.3 seat 1 takes Tireless · loose
+04:41.4 seat 1 drops Steady
+04:41.4 seat 1 drops Strong arms
+04:41.4 seat 1 drops Tireless
+04:41.4 seat 1 out · cold · place 1
+winner seat 1 at 04:31.5 · played on to 04:41.4 · digest 9d7231ceeb840fb0
 no plunge while the match played
-sinking at the end of the match: physics 0:11:58 (on the paced clock, Q20) · seen 91% · sea 2.60 m up her · trim +3.6° · list +43.8° · aft_peak 3.81 m · aft_bilge_p 0.53 m · aft_bilge_s 4.14 m · aft_cabins 3.52 m · engine_bilge_s 2.79 m · engine_room 4.27 m · hold_bilge 6.04 m · hold 2.85 m · hold_wing_s full · hold_fwd_top 1.30 m · forepeak 5.41 m · deckhouse_cabins 1.16 m · deckhouse_hall 1.46 m · saloon 1.66 m
+sinking at the end of the match: physics 0:11:59 (on the paced clock, Q20) · seen 91% · sea 2.76 m up her · trim +3.9° · list +47.1° · aft_peak 3.84 m · aft_bilge_p 0.55 m · aft_bilge_s 4.27 m · aft_cabins 3.65 m · engine_bilge_s 2.94 m · engine_room 4.39 m · hold_bilge 6.27 m · hold 3.26 m · hold_wing_s full · hold_fwd_top 1.98 m · forepeak 5.44 m · deckhouse_cabins 1.35 m · deckhouse_hall 1.67 m · saloon 1.91 m
 not played: gone at 0:13:06 · trim +87.6° · list +101.4° · founders by the head · capsized · heavy list · fast · port boats useless · starboard boats useless · lights out · funnel fell
 bending peak 0.03 of strength, x +1.5 m, sagging

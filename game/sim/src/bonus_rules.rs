@@ -19,6 +19,12 @@ pub struct BonusRules {
     pub jitter: f64,
     /// Also at her spawns, dry and standing, beside her rooms' bonus spots.
     pub deck_spots: bool,
+    /// Lying in her low rooms from the start, to a seat, rounded up (ADR 0610).
+    pub below_per_seat: f64,
+    /// `odds` for those.
+    pub below_odds: Vec<f64>,
+    /// Seconds into play their room must stay dry, or it gets none.
+    pub below_dry: f64,
     /// Per landed shove, drawn from a stream of their own.
     pub knocked_loose: i32,
     /// Metres along the shove.
@@ -70,6 +76,9 @@ impl Default for BonusRules {
             interval: 0.0,
             jitter: 0.0,
             deck_spots: false,
+            below_per_seat: 0.0,
+            below_odds: Default::default(),
+            below_dry: 0.0,
             knocked_loose: 0,
             knock_flight: 1.5,
             loose_settle: 0.0,
@@ -156,6 +165,20 @@ impl BonusRules {
         if self.interval <= 0.0 || self.jitter < 0.0 || self.jitter >= self.interval {
             found
                 .push("bonus rules: a positive interval, its jitter 0 or more and under it".into());
+        }
+
+        let some_below = self.below_per_seat > 0.0;
+        if self.below_per_seat < 0.0
+            || self.below_dry < 0.0
+            || self.below_odds.iter().any(|odd| *odd < 0.0)
+            || (some_below
+                && (self.below_odds.len() != self.kinds.len()
+                    || self.below_odds.iter().sum::<f64>() <= 0.0))
+        {
+            found.push(
+                "bonus rules: below from the start, 0 or more to a seat, dry 0 or more seconds, odds for each kind"
+                    .into(),
+            );
         }
 
         let chances = [

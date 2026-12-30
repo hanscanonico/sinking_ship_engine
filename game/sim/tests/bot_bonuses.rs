@@ -11,7 +11,7 @@ use sim::ai::{BotBonuses, BotInputSource, BotProfile};
 use sim::bonus_rules::BonusRules;
 use sim::player_state::PlayerBody;
 use sim::rect2::Rect2;
-use sim::ship_bonus_spot::ShipBonusSpot;
+use sim::ship_bonus_spot::{FromStart, ShipBonusSpot};
 use sim::sim_math::SimMath;
 use sim::sink_scenario::SinkScenario;
 use sim::snapshot_field::{SnapValue, Snapshot};
@@ -749,6 +749,34 @@ fn each_tier_goes_only_within_its_range() {
     }
 }
 
+/// ADR 0610.
+#[test]
+fn each_tier_goes_farther_for_one_below_from_the_start() {
+    for name in tiers() {
+        let profile = tier(&name);
+        let wider = profile.bonus_range_m * (1.0 + profile.below_range_share);
+        assert!(wider > profile.bonus_range_m, "{name}");
+        for (off, goes_) in [(profile.bonus_range_m + 0.5, true), (wider + 0.5, false)] {
+            let at = Vec3::new(14.0 - off, sims::HOLD_FLOOR, 0.0);
+            let mut layout = long_hold();
+            if !layout.rooms[0].area.has_point(Vec2::new(at.x, at.z)) {
+                continue;
+            }
+
+            layout.bonus_spots[0].from_start = FromStart::Also;
+            assert_eq!(
+                goes(
+                    &mut in_the_hold(-1.0, None, Some(layout)),
+                    profile.clone(),
+                    at
+                ),
+                goes_,
+                "{name}, {off} m off"
+            );
+        }
+    }
+}
+
 fn worth(
     rules: &BonusRules,
     first: f64,
@@ -811,6 +839,7 @@ fn a_bot_weighs_a_bonus_against_the_walk_to_it() {
         layout.bonus_spots.push(ShipBonusSpot {
             point: bot_at - Vec3::new(1.0, 0.0, 0.0),
             room: 0,
+            ..ShipBonusSpot::default()
         });
         let mut sim = in_the_hold(-1.0, Some(rules.clone()), Some(layout));
         sims::bring_aboard(&mut sim, 1, 1);
@@ -827,6 +856,32 @@ fn a_bot_weighs_a_bonus_against_the_walk_to_it() {
         };
         assert_eq!(sign, way, "the Double life {off} m off");
     }
+}
+
+/// The trawler's engine room read as sea: its corners lay in a crack in her hull (ADR 0610).
+#[test]
+fn a_bot_reads_every_room_of_a_whole_ship_as_dry() {
+    let mut wet = Vec::new();
+    for ship in ["barque", "ferry", "freighter", "steamer", "trawler", "tug"] {
+        let layout = Arc::new(deck::layout(ship));
+        let sinking = unstruck(&format!("{ship}_open_sea"));
+        let config = sims::config(1, Some(sinking), 1, Some((*layout).clone()));
+        let bonuses = BotBonuses::new(
+            0,
+            Arc::new(tier("normal")),
+            Arc::new(deck::rules()),
+            Arc::clone(&layout),
+            Some(Arc::new(double_life_rules())),
+        );
+        let pose = config.schedule().pose_at(0);
+        for (index, room) in layout.rooms.iter().enumerate() {
+            let held = bonuses.floor_held(index as i32, Vec3::ZERO, &pose);
+            if held < 0.0 {
+                wet.push(format!("{ship}'s {}: {held:.2}", room.name));
+            }
+        }
+    }
+    assert_eq!(wet, Vec::<String>::new());
 }
 
 #[test]

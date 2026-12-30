@@ -70,6 +70,7 @@
   "bonus_margin_m": 0.7,
   "bonus_swim_m": 10.0,
   "finder_range_share": 0.5,
+  "below_range_share": 1.0,
   "bonus_give_up_s": 6.0,
   "bonus_forsake_s": 15.0,
   "bonus_nearer_m": 0.25,

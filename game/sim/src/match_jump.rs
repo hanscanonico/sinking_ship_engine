@@ -30,6 +30,11 @@ impl MatchJump {
             sim.state.phase = MatchPhase::Live;
         }
 
+        // Those below from the start are fetched or drowned by then (ADR 0610).
+        if tick > config.countdown_ticks {
+            sim.state.bonuses.clear();
+        }
+
         let pose = sim.schedule.pose_at(tick);
         let step = config.rules.step_height;
         let mut placed: IndexMap<i32, i32> = IndexMap::new();

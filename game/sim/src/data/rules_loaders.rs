@@ -228,6 +228,12 @@ impl RulesLoaders {
         made.interval = reader.read_double("interval")?;
         made.jitter = reader.read_double("jitter")?;
         made.deck_spots = reader.read_bool("deck_spots")?;
+        if reader.has("below_per_seat") {
+            made.below_per_seat = reader.read_double("below_per_seat")?;
+            made.below_odds = reader.read_double_array("below_odds")?;
+            made.below_dry = reader.read_double("below_dry")?;
+        }
+
         made.knocked_loose = reader.read_int("knocked_loose")?;
         made.knock_flight = reader.read_double("knock_flight")?;
         made.loose_settle = reader.read_double("loose_settle")?;

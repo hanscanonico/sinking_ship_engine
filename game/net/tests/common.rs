@@ -313,6 +313,7 @@ pub fn below_decks() -> ShipLayout {
     made.bonus_spots.push(ShipBonusSpot {
         point: Vec3::new(-9.5, -2.0, 0.0),
         room: 0,
+        ..ShipBonusSpot::default()
     });
     made
 }

@@ -2702,12 +2702,38 @@
     {
       "class": "ShipBonusSpot",
       "point": [-17, -2.6, 0],
-      "room": 0
+      "room": 0,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
       "point": [-2, -2.6, 0],
-      "room": 1
+      "room": 1,
+      "from_start": 1
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [-12.2, -2.6, 3.6],
+      "room": 0,
+      "from_start": 2
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [-22, -2.6, -3.8],
+      "room": 0,
+      "from_start": 2
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [-6.5, -2.6, -2.8],
+      "room": 1,
+      "from_start": 2
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [-1, -2.6, 3],
+      "room": 1,
+      "from_start": 2
     }
   ],
   "dressed": false,

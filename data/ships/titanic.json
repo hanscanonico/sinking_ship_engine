@@ -200169,7 +200169,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [-112.125, -5.9375, 0.1437],
-      "room": 1057
+      "room": 1057,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -200374,7 +200375,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [-92.1937, -5.9375, 0.1875],
-      "room": 1098
+      "room": 1098,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -200619,7 +200621,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [-68.3125, -5.9375, 0.125],
-      "room": 1147
+      "room": 1147,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -201014,7 +201017,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [-38.1719, -5.9375, -7.9688],
-      "room": 1226
+      "room": 1226,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -201169,7 +201173,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [-20.2812, -5.9375, -4.4062],
-      "room": 1257
+      "room": 1257,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -201489,7 +201494,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [62.3828, -5.9375, -4.4375],
-      "room": 1321
+      "room": 1321,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -201629,7 +201635,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [32.25, -5.9375, 1.875],
-      "room": 1349
+      "room": 1349,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -202379,7 +202386,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [93.8125, -5.9375, -6.1125],
-      "room": 1499
+      "room": 1499,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -202494,7 +202502,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [79.975, -5.9375, 9.6],
-      "room": 1522
+      "room": 1522,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -202894,7 +202903,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [-113.9688, -8.5625, 0.9812],
-      "room": 1602
+      "room": 1602,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -203009,7 +203019,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [-91.2812, -8.5625, 0],
-      "room": 1625
+      "room": 1625,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -203279,7 +203290,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [-68.7742, -8.5625, -0.0625],
-      "room": 1679
+      "room": 1679,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -203854,7 +203866,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [3.125, -8.5625, 0.7812],
-      "room": 1794
+      "room": 1794,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -203939,7 +203952,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [34.7305, -8.5625, 0.2812],
-      "room": 1811
+      "room": 1811,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -203969,7 +203983,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [29.3125, -8.5625, 10.0875],
-      "room": 1817
+      "room": 1817,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -204559,7 +204574,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [97.0625, -8.5625, 0],
-      "room": 1935
+      "room": 1935,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",

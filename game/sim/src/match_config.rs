@@ -847,6 +847,10 @@ describe_fields!(crate::bonus_rules::BonusRules {
     ",SpillParted=" => spill_parted,
     ",SpillPour=" => spill_pour,
     ",SpillSpread=" => spill_spread,
+} newer: {
+    ",BelowDry=" => below_dry,
+    ",BelowOdds=" => below_odds,
+    ",BelowPerSeat=" => below_per_seat,
 } unhashed: finder_seat_range);
 
 describe_fields!(crate::ship_platform::ShipPlatform {
@@ -922,6 +926,8 @@ describe_fields!(crate::ship_room::ShipRoom {
 describe_fields!(crate::ship_bonus_spot::ShipBonusSpot {
     "Point=" => point,
     ",Room=" => room,
+} newer: {
+    ",FromStart=" => from_start,
 });
 
 describe_fields!(crate::sink_keyframe::SinkKeyframe {
@@ -1201,6 +1207,7 @@ describe_fields!(crate::index_rules::IndexRules {
 
 describe_enums!(
     crate::ship_blocker::BlockerShape,
+    crate::ship_bonus_spot::FromStart,
     crate::sinking::flood_cell::CellKind,
     crate::sink_event::EventKind,
     crate::sinking::ship_fitting::FittingKind,

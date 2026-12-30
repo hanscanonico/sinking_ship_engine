@@ -1576,6 +1576,10 @@ msgstr "restaurant à la carte"
 msgid "%s is up for grabs"
 msgstr "%s est à prendre"
 
+# Bonuses lying in her low rooms from the start (ADR 0610).
+msgid "Bonuses lie below, until the water takes them"
+msgstr "Des bonus vous attendent en bas, jusqu'à ce que l'eau les prenne"
+
 msgid "%s knocked %s loose from you"
 msgstr "%s vous a fait lâcher %s"
 

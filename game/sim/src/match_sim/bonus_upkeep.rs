@@ -8,6 +8,7 @@ use crate::faces::{Faces, Up};
 use crate::rect2::Rect2;
 use crate::seed_streams::SeedStreams;
 use crate::shared::Shared;
+use crate::ship_bonus_spot::FromStart;
 use crate::ship_pose::ShipPose;
 use crate::sim_event::{EventKind, SimEvent};
 use crate::sim_math::SimMath;
@@ -356,6 +357,10 @@ impl MatchSim {
     fn open_places(&self, pose_now: &Arc<ShipPose>, tick: i32, decks: bool) -> Vec<Place> {
         let mut open = Vec::new();
         for (spot, at) in self.config.ship.bonus_spots.iter().enumerate() {
+            if at.from_start == FromStart::Only {
+                continue;
+            }
+
             let spot = spot as i32;
             let lies = self.state.bonuses.iter().any(|bonus| bonus.spot == spot);
             let piece = if lies {

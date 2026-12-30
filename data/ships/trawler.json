@@ -2148,12 +2148,14 @@
     {
       "class": "ShipBonusSpot",
       "point": [-6.75, -2.2, 0.3],
-      "room": 0
+      "room": 0,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
       "point": [2, -2.2, 0],
-      "room": 1
+      "room": 1,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -2168,7 +2170,8 @@
     {
       "class": "ShipBonusSpot",
       "point": [-12.3, -2.2, 0],
-      "room": 7
+      "room": 7,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
@@ -2183,7 +2186,14 @@
     {
       "class": "ShipBonusSpot",
       "point": [8, -2.2, -0.9],
-      "room": 10
+      "room": 10,
+      "from_start": 1
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [5.4, -2.2, 0.9],
+      "room": 1,
+      "from_start": 2
     }
   ],
   "dressed": false,
