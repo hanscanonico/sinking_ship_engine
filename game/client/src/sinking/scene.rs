@@ -12,6 +12,7 @@ use drawing::furnace_fires::{self, FurnaceFires};
 use drawing::fx_cue::{FxCue, Piece, What};
 use drawing::gash_fx::{GashFx, Holder};
 use drawing::gash_rents::GashRents;
+use drawing::her_bulk::Bulk;
 use drawing::sea_stir::Stir;
 use drawing::sinking_fx::{self, RAIN_HOLD, RAIN_SEEN};
 use drawing::sprites::{FoamPatch, Sprite};
@@ -143,7 +144,9 @@ pub struct SinkingScene {
     /// Seats' splashes told, each with its tick, until the feet drawn are in the sea.
     splashes: Vec<(Played, i32)>,
     debris: Vec<DeckDebris>,
+    /// Per piece, as `bulks`.
     cells: Vec<Option<CellMap>>,
+    bulks: Vec<Option<Bulk>>,
     wrecks: Vec<DeckWreck>,
     fires: FurnaceFires,
     lit_fires: Vec<(bool, f32)>,
@@ -182,6 +185,7 @@ impl SinkingScene {
             splashes: Vec::new(),
             debris: Vec::new(),
             cells: Vec::new(),
+            bulks: Vec::new(),
             wrecks: Vec::new(),
             fires: FurnaceFires::new(Vec::new()),
             lit_fires: Vec::new(),
@@ -220,6 +224,7 @@ impl SinkingScene {
                     .map(|s| CellMap::new(Arc::clone(s)))
             })
             .collect();
+        self.bulks = plan.layouts.iter().map(|part| Bulk::of(part)).collect();
         self.wrecks = plan
             .decks
             .iter()
@@ -361,6 +366,19 @@ impl SinkingScene {
         }
         self.flotsam.see_from(eye.at);
         self.flotsam.ride(self.sea_time);
+        let hers: Vec<(&Bulk, Mat4)> = standing
+            .iter()
+            .filter_map(|&piece| {
+                let bulk = self.bulks.get(piece as usize)?.as_ref()?;
+                Some((bulk, matrices.get(piece as usize)?.inverse()))
+            })
+            .collect();
+        self.flotsam.keep_out(|at, margin| {
+            hers.iter().any(|(bulk, to_ship)| {
+                let at = axes::to_sim(to_ship.transform_point3(at));
+                bulk.holds(at, f64::from(margin))
+            })
+        });
         for entry in self.flotsam.take_entries() {
             self.fx.splash(entry.at, entry.strength, entry.size);
         }
@@ -660,14 +678,18 @@ impl SinkingScene {
                     self.laid.push(slot);
                 }
             }
-            What::Flotsam { wreck } => {
+            What::Flotsam { wreck, risen } => {
                 // A piece from under the sea starts from the sea.
                 let mut from = ship.transform_point3(axes::point(cue.position));
                 from.y = from.y.max(0.0);
                 let to = ship.transform_point3(axes::point(cue.end));
                 let away = ship.transform_vector3(axes::point(cue.toward));
-                self.flotsam
-                    .throw(wreck, from, to, glam::Vec2::new(away.x, away.z));
+                let away = glam::Vec2::new(away.x, away.z);
+                if risen {
+                    self.flotsam.rise(wreck, to, away);
+                } else {
+                    self.flotsam.throw(wreck, from, to, away);
+                }
             }
             What::Planks | What::Slide | What::Chunks => {
                 self.on_decks(played, piece, ship, collapsed, eye, seen);
@@ -880,11 +902,37 @@ impl SinkingScene {
             }
         }
 
-        frame.sprites.clear();
-        self.fx.sprites(&mut frame.sprites);
-        self.water.sprites(&mut frame.sprites);
         frame.foam.clear();
         self.fx.foam(&mut frame.foam);
+        let mut sprites = std::mem::take(&mut frame.sprites);
+        sprites.clear();
+        self.fx.sprites(&mut sprites);
+        self.keep_sea_out(&mut sprites, standing, matrices);
+        self.water.sprites(&mut sprites);
+        self.frame.sprites = sprites;
+    }
+
+    /// The open sea's grains go through her decks and sides: those in her rooms are not drawn.
+    fn keep_sea_out(&self, grains: &mut Vec<Sprite>, standing: &[i32], matrices: &[Mat4]) {
+        let Some(plan) = &self.plan else {
+            return;
+        };
+        let Some(indoors) = &plan.indoors else {
+            return;
+        };
+        let placed = |&piece: &i32| {
+            let cells = self.cells.get(piece as usize)?.as_ref()?;
+            Some((piece, cells, matrices.get(piece as usize)?.inverse()))
+        };
+        let hers: Vec<(i32, &CellMap, Mat4)> = standing.iter().filter_map(placed).collect();
+        grains.retain(|grain| {
+            let of_the_sea = !grain.inside && grain.look.is_water();
+            !of_the_sea
+                || !hers.iter().any(|&(piece, cells, to_ship)| {
+                    let at = axes::to_sim(to_ship.transform_point3(grain.at));
+                    plan.along(standing, at.x) == piece && indoors.holds_grain(Some(cells), at)
+                })
+        });
     }
 }
 

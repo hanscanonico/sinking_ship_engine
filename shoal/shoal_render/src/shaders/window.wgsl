@@ -61,9 +61,10 @@ fn window_sea(origin: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
 fn window_outside(origin: vec3<f32>, d: vec3<f32>, sun: bool) -> vec3<f32> {
     let deep = WINDOW_SEA_LEVEL - origin.y;
     if (deep > 0.0) {
-        let sky_irr = sh_irradiance(vec3<f32>(0.0, 1.0, 0.0));
+        // Sun and sky mixed light the water nearly white: the sky's blue alone left no green in it.
+        let day = dot(sh_irradiance(vec3<f32>(0.0, 1.0, 0.0)), vec3<f32>(0.2126, 0.7152, 0.0722));
         let up = 0.35 + 0.65 * clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
-        return WINDOW_SEA_SCATTER * sky_irr / PI * (WINDOW_UNDER * up * exp(-WINDOW_UNDER_FADE * deep));
+        return WINDOW_SEA_SCATTER * (day / PI * WINDOW_UNDER * up * exp(-WINDOW_UNDER_FADE * deep));
     }
     if (d.y < 0.0) {
         return window_sea(origin, d);
@@ -92,15 +93,17 @@ fn window_through(world: vec3<f32>, v: vec3<f32>, n: vec3<f32>, uv: vec2<f32>) -
     let wave = vec2<f32>(cloud_noise(p), cloud_noise(p + vec2<f32>(17.3, 5.1))) - 0.5;
     let d = normalize(-v + (e1 * wave.x + e2 * wave.y) * (2.0 * mat.see_scatter.z));
     // Her decks and all on them (ADR 0564); with no picture, or under the sea, the sky and sea alone.
+    let dry = world.y > WINDOW_SEA_LEVEL;
     var beyond = vec4<f32>(0.0);
-    if (world.y > WINDOW_SEA_LEVEL) { beyond = open_air_seen(world, n, d); }
+    if (dry) { beyond = open_air_seen(world, n, d); }
     var seen = beyond.rgb;
-    if (beyond.a < 0.5) {
-        seen = window_outside(world, d, true);
-        seen = mix(seen, sh_irradiance(-n) / PI, WINDOW_HAZED * mirrors.now.y);
+    if (beyond.a < 0.5) { seen = window_outside(world, d, true); }
+    // The salt on its outer face, lit by the day it faces: under the sea it is washed off.
+    if (dry) {
+        let day = sh_irradiance(-n) / PI;
+        if (beyond.a < 0.5) { seen = mix(seen, day, WINDOW_HAZED * mirrors.now.y); }
+        seen += day * mat.see_scatter.w;
     }
-    // The salt on its outer face, lit by the day it faces.
-    seen += sh_irradiance(-n) / PI * mat.see_scatter.w;
     let nv = clamp(dot(n, v), 0.0, 1.0);
     let mirrored = WINDOW_F0 + (1.0 - WINDOW_F0) * pow(saturate(1.0 - nv), 5.0);
     return seen * through * (1.0 - mirrored);

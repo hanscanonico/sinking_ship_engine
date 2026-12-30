@@ -16,7 +16,7 @@ use drawing::view_kick::ViewKick;
 use glam::{Mat4, Vec3};
 use shell::keys::Action;
 use shoal_app::{Input, KeyCode, PadButton};
-use shoal_render::{Camera, DryBox};
+use shoal_render::Camera;
 use sim::brawl_rules::BrawlRules;
 use sim::input_frame::InputFrame;
 use sim::match_config::MatchConfig;
@@ -542,11 +542,10 @@ impl MatchView {
 pub const OVER_SEA: f32 = 0.4;
 pub const LIFT: f32 = 30.0;
 
-/// Within one of her `dry` boxes the eye is left alone.
-pub fn over_sea(eye: Vec3, sea: f32, dry: &[DryBox], dt: f32) -> Vec3 {
+/// `in_hull`, where the sea is held off, the eye is left alone.
+pub fn over_sea(eye: Vec3, sea: f32, in_hull: bool, dt: f32) -> Vec3 {
     let least = sea + OVER_SEA;
-    let held = |b: &DryBox| b.to_local.transform_point3(eye).abs().cmple(b.half).all();
-    if eye.y >= least || dry.iter().any(held) {
+    if eye.y >= least || in_hull {
         return eye;
     }
     eye.with_y((eye.y + LIFT * dt.max(0.0)).min(least))
@@ -814,27 +813,17 @@ mod tests {
 
     #[test]
     fn the_flown_eye_is_lifted_out_of_the_open_sea_but_not_out_of_her_hull() {
-        // Her hull: a box 40 m long, 10 wide, from 4 m under the sea to 2 over, moved 100 m off.
-        let hull = DryBox {
-            to_local: Mat4::from_translation(-Vec3::new(100.0, -1.0, 0.0)),
-            half: Vec3::new(20.0, 3.0, 5.0),
-        };
         let sea = 0.3;
         let least = sea + OVER_SEA;
 
         let over = Vec3::new(0.0, 5.0, 0.0);
-        assert_eq!(over_sea(over, sea, &[hull], 0.016), over, "over the sea");
-        let within = Vec3::new(95.0, -3.0, 2.0);
-        assert_eq!(over_sea(within, sea, &[hull], 0.016), within, "in her hull");
+        assert_eq!(over_sea(over, sea, false, 0.016), over, "over the sea");
+        let under = Vec3::new(0.0, -6.0, 0.0);
+        assert_eq!(over_sea(under, sea, true, 0.016), under, "in her hull");
 
         // Under the open sea: lifted at LIFT, and no higher than OVER_SEA over it.
-        let under = Vec3::new(0.0, -6.0, 0.0);
-        let lifted = over_sea(under, sea, &[hull], 0.1);
+        let lifted = over_sea(under, sea, false, 0.1);
         assert_eq!(lifted, Vec3::new(0.0, -6.0 + LIFT * 0.1, 0.0));
-        assert_eq!(over_sea(under, sea, &[hull], 1.0).y, least);
-        assert_eq!(over_sea(under, sea, &[], 1.0).y, least, "no hull at all");
-        // Beside her hull, as deep as her keel: the sea is not held off there.
-        let beside = Vec3::new(95.0, -3.0, 5.5);
-        assert_eq!(over_sea(beside, sea, &[hull], 1.0).y, least);
+        assert_eq!(over_sea(under, sea, false, 1.0).y, least);
     }
 }

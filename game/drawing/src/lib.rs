@@ -108,6 +108,7 @@ pub mod gulls;
 pub mod hall_suites;
 pub(crate) mod head_knee;
 pub mod head_motion;
+pub mod her_bulk;
 pub mod her_measures;
 pub mod her_motion;
 pub mod her_walls;

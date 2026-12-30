@@ -1,6 +1,6 @@
 # 0161 — The eye under water, and the water left on it
 
-Status: accepted (2026-12-16); revised by 0167, 0171, 0179
+Status: accepted (2026-12-16); revised by 0167, 0171, 0179, 0612
 
 Summary: The eye under water, and the water left on it: a pass of murk, caustics and the face from below while the eye is in water (`Immersion`, `under.wgsl`); beads and runs on the lens for 6 s after (`lens_wet`)
 

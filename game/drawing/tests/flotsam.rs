@@ -99,6 +99,29 @@ fn coming_down_it_plunges_under_its_float_line_and_pops_back() {
     }
 }
 
+#[test]
+fn out_of_a_boil_it_comes_up_through_the_face_and_never_hangs_over_it() {
+    for piece in [Piece::Plank, Piece::Crate, Piece::Chair, Piece::Lifebelt] {
+        let mut flotsam = Flotsam::new();
+        flotsam.ride(0.0);
+        flotsam.rise(piece, Vec3::new(2.0, 9.0, -1.0), Vec2::X);
+        let start = flotsam.pieces()[0];
+        assert_eq!(start.state, State::Afloat);
+        assert!(start.at.y < -0.1, "{piece:?} from under it: {}", start.at.y);
+        let (mut highest, mut entries) = (f32::MIN, 0);
+        for frame in 1..=120 * 6 {
+            run(&mut flotsam, 120, frame - 1, 1, &mut entries);
+            highest = highest.max(flotsam.pieces()[0].at.y);
+        }
+        assert!(
+            (0.0..0.15).contains(&highest),
+            "{piece:?} breaks the face by {highest}"
+        );
+        assert!(flotsam.pieces()[0].at.y.abs() < 0.01, "{piece:?} settled");
+        assert_eq!(entries, 0, "{piece:?} falls in from nowhere");
+    }
+}
+
 fn normal(swell: &Swell, at: Vec3, t: f32) -> Vec3 {
     let h = |x: f32, z: f32| swell.height(Vec2::new(x, z), t);
     let d = 0.05;

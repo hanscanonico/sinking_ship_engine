@@ -14,6 +14,8 @@ use sim::ticks::Ticks;
 
 /// Metres either side of the eye its water's lean is taken over.
 const LEANS_OVER: f32 = 0.1;
+/// Metres its faces there may differ: more is the flooded deck's over the room, not a slope.
+const SAME_WATER: f32 = 0.3;
 
 /// Lines of a wheel a second, a pad's button held.
 const PAD_ZOOM: f32 = 12.0;
@@ -200,13 +202,20 @@ impl Play {
     fn water_over_eye(&self, r: &Renderer) -> Option<wet_eye::Over> {
         let (now, piece, to_ship) = self.eye_aboard()?;
         let eye = self.camera.position;
-        let drawn = self.her.sinking.as_ref();
+        let pose = now.pose.of_piece(piece);
+        let held = drawing::axes::to_sim(to_ship.transform_point3(eye));
+        let in_room = pose.water_over(held);
+        // Her floors as drawn reach past her plating where she narrows: out there is the sea.
+        let aboard = in_room.is_some() || self.eye_in_hull();
+        let drawn = self.her.sinking.as_ref().filter(|_| aboard);
         let over_at = |aside: Vec3| {
             drawn.and_then(|view| view.water_over(piece, to_ship.transform_point3(eye + aside)))
         };
         if let Some(over) = over_at(Vec3::ZERO) {
-            let lean = |way: Vec3| match (over_at(way * LEANS_OVER), over_at(-way * LEANS_OVER)) {
-                (Some(ahead), Some(behind)) if ahead.is_finite() && behind.is_finite() => {
+            let same = |aside: &f32| (aside - over).abs() < SAME_WATER;
+            let beside = |way: Vec3| over_at(way * LEANS_OVER).filter(same);
+            let lean = |way: Vec3| match (beside(way), beside(-way)) {
+                (Some(ahead), Some(behind)) => {
                     ((ahead - behind) / (2.0 * LEANS_OVER)).clamp(-1.0, 1.0)
                 }
                 _ => 0.0,
@@ -214,11 +223,8 @@ impl Play {
             let lean = glam::Vec2::new(lean(Vec3::X), lean(Vec3::Z));
             return Some(wet_eye::Over::Room(over, lean));
         }
-        let pose = now.pose.of_piece(piece);
-        let held = drawing::axes::to_sim(to_ship.transform_point3(eye));
-        if pose.cell_at(held) != sim::sinking::cell_map::CellMap::NONE {
-            let over = (pose.water_height(held) - held.y) as f32;
-            return Some(wet_eye::Over::Room(over, glam::Vec2::ZERO));
+        if let Some(over) = in_room {
+            return Some(wet_eye::Over::Room(over as f32, glam::Vec2::ZERO));
         }
         let sea = r.ocean.as_ref()?;
         let face = sinking::swell_of(sea).height(glam::Vec2::new(eye.x, eye.z), r.time);
@@ -321,17 +327,20 @@ impl Play {
         }
     }
 
-    /// Over the open sea's waves, but free within her hull's dry boxes (ADR 0100).
+    /// Over the open sea's waves, but free within her hull (ADR 0100).
     fn keep_over_sea(&mut self, r: &Renderer, time: f32, dt: f32) {
         let Some(ocean) = &r.ocean else {
             return;
         };
         let eye = self.camera.position;
         let sea = ocean.height_at(glam::Vec2::new(eye.x, eye.z), time);
+        self.camera.position = match_view::over_sea(eye, sea, self.eye_in_hull(), dt);
+    }
+
+    fn eye_in_hull(&self) -> bool {
         let at = self
             .view
             .placed(&self.config.ship, self.her.sinking.as_ref());
-        let dry = self.her.worn.dry_boxes(&at);
-        self.camera.position = match_view::over_sea(eye, sea, &dry, dt);
+        self.her.worn.in_hull(&at, self.camera.position)
     }
 }

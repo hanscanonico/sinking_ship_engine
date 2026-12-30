@@ -262,6 +262,28 @@ impl ShipPose {
         -((basis.x().y * x) + (basis.z().y * z) + self.transform.origin.y - level) / basis.y().y
     }
 
+    /// World metres of a room's water over a point in it, below 0 over its face; None in no room.
+    pub fn water_over(&self, ship_point: Vec3) -> Option<f64> {
+        let cell = self.cell_at(ship_point);
+        if cell == CellMap::NONE {
+            return None;
+        }
+
+        let own = if self.reached(cell, ship_point) {
+            self.levels[cell as usize] - self.world_height(ship_point)
+        } else {
+            f64::NEG_INFINITY
+        };
+        // Rolled past a right angle, the cell over it by her own upright lies under it.
+        let upright = self.transform.basis.y().y;
+        if upright <= 0.0 {
+            return Some(own);
+        }
+
+        let stacked = (self.water_height(ship_point) - ship_point.y) * upright;
+        Some(SimMath::max(own, stacked))
+    }
+
     /// World metres over the first wet cell down, else the sea; below 0, under water.
     pub fn above_water(&self, ship_point: Vec3) -> f64 {
         let level = self.level_under(ship_point, self.cell_at(ship_point));

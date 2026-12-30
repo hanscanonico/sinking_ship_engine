@@ -3,8 +3,9 @@
 use crate::sinking_common;
 
 use drawing::collapse_planner::{self, CollapsePlanner};
+use drawing::cover::covered;
 use drawing::failure_planner::{self, FailurePlanner};
-use drawing::fx_cue::{FxCue, Kind, MachineryCues, What};
+use drawing::fx_cue::{FxCue, Kind, MachineryCues, Piece, What};
 use drawing::fx_pieces::{self, whole};
 use drawing::gash_planner as gash;
 use drawing::gash_planner::GashPlanner;
@@ -15,6 +16,7 @@ use sim::ship_pose::ShipPose;
 use sim::sim_event::{EventKind, SimEvent};
 use sim::sim_math::SimMath;
 use sim::sink_schedule::SinkSchedule;
+use sim::sinking::cell_map::CellMap;
 use sim::sinking::ship_fitting::ShipFitting;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::snapshot_field::SnapValue;
@@ -595,6 +597,84 @@ fn her_sinking_washes_her_decks_and_throws_spray() {
         wrecks >= sea_planner::WRECKAGE,
         "leaving her wreckage on the sea"
     );
+}
+
+/// The point of the sea straight under or over one of hers, in her space.
+fn on_the_sea(pose: &ShipPose, point: Vec3) -> Vec3 {
+    let basis = pose.transform.basis;
+    let sky = Vec3::new(basis.x().y, basis.y().y, basis.z().y);
+    point - sky * pose.world_height(point)
+}
+
+#[test]
+fn the_seas_sheets_rise_outside_her_rooms_however_she_lies() {
+    for (ship, seed) in [
+        ("ferry", "13"),
+        ("trawler", "7"),
+        ("barque", "21"),
+        ("steamer", "5"),
+    ] {
+        let (config, schedule) = sim(ship, seed);
+        let structure = config.ship.structure.as_ref().expect("her structure");
+        let cells = CellMap::new(Arc::clone(structure));
+        let mut planner = SeaPlanner::new(Arc::clone(&config.ship), Arc::clone(&schedule));
+        let (mut sheets, mut most_heel) = (0, 0.0f64);
+        for tick in (0..=schedule.end_tick()).step_by(5) {
+            let pose = schedule.pose_at(tick);
+            if !whole(&pose) {
+                break;
+            }
+            let mut lurch = event(EventKind::ShipLurched, tick);
+            lurch.heel_deg = pose.heel_deg;
+            let mut cues = Vec::new();
+            planner.plan(&at_tick(tick - 1), &at_tick(tick), &[lurch], &mut cues);
+            for cue in of(&cues, Kind::Spray) {
+                if cue.end == cue.position {
+                    continue;
+                }
+                sheets += 1;
+                most_heel = most_heel.max(pose.heel_deg.abs());
+                for share in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                    let at = on_the_sea(&pose, cue.position.lerp(cue.end, share));
+                    assert!(
+                        !covered(Some(&cells), at),
+                        "{ship} at {tick}, heeled {:.0}, trimmed {:.0}: in her at {at:?}",
+                        pose.heel_deg,
+                        pose.trim_deg
+                    );
+                }
+            }
+        }
+        assert!(sheets > 0, "{ship} throws none");
+        assert!(most_heel > 10.0, "{ship} heels {most_heel} at most");
+    }
+}
+
+#[test]
+fn what_boils_up_astern_comes_out_of_the_sea_and_what_breaks_off_her_is_thrown() {
+    let (config, schedule) = sim("tug", "12");
+    let mut planner = SeaPlanner::new(Arc::clone(&config.ship), Arc::clone(&schedule));
+    let plunge = schedule.plunge_tick();
+    assert!(plunge > 0);
+    let mut cues = Vec::new();
+    for tick in plunge..=schedule.end_tick() {
+        planner.plan(&at_tick(tick - 1), &at_tick(tick), &[], &mut cues);
+    }
+    let pieces = of(&cues, Kind::Flotsam);
+    assert!(pieces.len() > sea_planner::WRECKAGE as usize);
+    for piece in pieces {
+        assert!(
+            matches!(piece.what, What::Flotsam { risen: true, .. }),
+            "{}",
+            piece.describe()
+        );
+    }
+
+    let mut thrown = Vec::new();
+    let from = Vec3::new(0.0, 2.0, 0.0);
+    let out = Vec3::new(0.0, 0.0, 1.0);
+    planner.throw(Piece::Crate, from, out, plunge, &mut thrown);
+    assert!(matches!(thrown[0].what, What::Flotsam { risen: false, .. }));
 }
 
 // --- FxPiecesTests ---

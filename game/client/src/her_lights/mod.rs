@@ -291,7 +291,8 @@ impl HerLights {
         let local = (now.piece)(along).inverse().transform_point3(eye);
         let at = drawing::axes::to_sim(local);
         let lit = Power::from_i32(pose.lit_at(at)).unwrap_or(Power::Main);
-        let under = pose.water_height(at) > at.y;
+        let over = pose.water_over(at);
+        let under = over.unwrap_or_else(|| -pose.world_height(at)) > 0.0;
         self.eye_fill.show(lit, now.fade, under);
         self.eye_fill.on().then(|| LocalLight {
             id: ids::eye_fill(),
