@@ -80,7 +80,7 @@ The first start bakes the asset cache (`target/asset-cache`, about 45 s on 20 th
 
 The graphics quality is chosen for you: the first start times the graphics card and picks Low, Medium or High ([ADR 0560](docs/adr/0560-the-first-preset-is-the-gpus.md)). On Low, a card too weak for the window also gets a smaller 3D resolution, down to about 960x540 ([ADR 0606](docs/adr/0606-played-on-a-mac.md)). Settings → Graphics changes both.
 
-Click to take the mouse, Esc to free it. WASD to walk (the keys that lie there: ZQSD on an AZERTY keyboard), Space to jump, left click or F to shove, right click or Shift to brace, G to grab. Tab flies a free camera, F12 quits.
+Click to take the mouse, Esc to free it. WASD to walk (the keys that lie there: ZQSD on an AZERTY keyboard), Space to jump, left click or F to shove, right click or Shift to brace, E to grab. Tab flies a free camera, F12 quits.
 
 On a gamepad ([ADR 0164](docs/adr/0164-a-gamepad-plays-the-whole-game.md)): the left stick walks, the right looks, A jumps, RT or X shoves, LT or RB braces, LB grabs, Start pauses. The d-pad or the left stick goes through the menus, A chooses, B goes back. The hints on screen name the buttons of the device last touched, and the stick's speed is in Settings → Controls.
 

@@ -271,7 +271,7 @@ fn main() {
             hud::draw_wedges(ui, &look, &[wedge(1.1, 2), wedge(-1.9, 5), wedge(2.8, 3)]);
             hud::draw_hud(ui, &look, mid, None);
             hud::draw_feed(ui, &look, mid_feed);
-            hud::draw_prompt(ui, &look, "G to grab the lifebuoy");
+            hud::draw_prompt(ui, &look, "E to grab the lifebuoy");
             hud::draw_fps(ui, &look, 60.0);
         },
     );

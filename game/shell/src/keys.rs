@@ -97,7 +97,7 @@ pub const PAD_ACTIONS: [Action; 9] = [
     Action::SpectateGhost,
 ];
 
-/// Each action's first control ("G") and its two ways in ("F / left click"), by the last device.
+/// Each action's first control ("E") and its two ways in ("F / left click"), by the last device.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KeyWords {
     /// The hints name the left stick for moving.
@@ -133,7 +133,7 @@ impl KeyWords {
             (Action::MoveLeft, "A".to_string()),
             (Action::MoveRight, "D".to_string()),
             (Action::Jump, key("Space")),
-            (Action::Grab, "G".to_string()),
+            (Action::Grab, "E".to_string()),
             (Action::Pause, key("Esc")),
             (Action::SpectatePrevious, "Q".to_string()),
             (Action::SpectateNext, "E".to_string()),

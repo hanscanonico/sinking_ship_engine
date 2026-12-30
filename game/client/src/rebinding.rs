@@ -20,12 +20,13 @@ pub struct Asked {
     pub buttons: i32,
 }
 
-/// The player's in place of the first `like` it, then the game's that no other action was given.
+/// The player's in place of the first `like` it, then the game's that no `rival` was given.
 pub(crate) fn answering<T: Copy + PartialEq>(
     chosen: &BTreeMap<Action, T>,
     action: Action,
     mut others: Vec<T>,
     like: impl Fn(T, T) -> bool,
+    rival: impl Fn(Action) -> bool,
 ) -> Vec<T> {
     let mut all = Vec::new();
     if let Some(&mine) = chosen.get(&action) {
@@ -37,7 +38,7 @@ pub(crate) fn answering<T: Copy + PartialEq>(
     for one in others {
         let elsewhere = chosen
             .iter()
-            .any(|(other, given)| *other != action && *given == one);
+            .any(|(other, given)| *other != action && *given == one && rival(*other));
         if !elsewhere && !all.contains(&one) {
             all.push(one);
         }
@@ -45,14 +46,14 @@ pub(crate) fn answering<T: Copy + PartialEq>(
     all
 }
 
-/// The action that was shown with `input` gets the `old` one of the action now given it.
-pub(crate) fn exchange<T>(
+/// The actions that were shown with `input` get the `old` one of the action now given it.
+pub(crate) fn exchange<T: Copy>(
     chosen: &mut BTreeMap<Action, T>,
     (action, input): (Action, T),
-    other: Option<Action>,
+    others: impl IntoIterator<Item = Action>,
     old: Option<T>,
 ) {
-    if let Some(other) = other {
+    for other in others {
         match old {
             Some(old) => chosen.insert(other, old),
             None => chosen.remove(&other),

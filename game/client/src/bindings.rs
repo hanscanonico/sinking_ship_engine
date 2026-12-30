@@ -199,15 +199,22 @@ pub fn defaults_of(action: Action) -> Vec<KeyInput> {
         Action::Jump => vec![Key(KeyCode::Space)],
         Action::Shove => vec![Mouse(MouseButton::Left), Key(KeyCode::KeyF)],
         Action::Brace => vec![Key(KeyCode::ShiftLeft), Mouse(MouseButton::Right)],
-        Action::Grab => vec![Key(KeyCode::KeyG)],
+        Action::Grab => vec![Key(KeyCode::KeyE)],
         Action::Pause => vec![Key(KeyCode::Escape)],
         Action::SpectatePrevious => vec![Key(KeyCode::KeyQ)],
-        Action::SpectateNext => vec![Key(KeyCode::KeyE)],
+        // G for when E is given to another key of play.
+        Action::SpectateNext => vec![Key(KeyCode::KeyE), Key(KeyCode::KeyG)],
         Action::SpectateFree => vec![Key(KeyCode::KeyC)],
         Action::SpectateFollow => vec![Key(KeyCode::KeyV)],
         Action::SpectateGhost => vec![Key(KeyCode::KeyB)],
         Action::Restart | Action::Back | Action::ReplayPause => Vec::new(),
     }
+}
+
+/// One key may be both: a dry seat grabs, one that is out switches its view (ADR 0609).
+pub fn share_a_key(one: Action, other: Action) -> bool {
+    let apart = |grab, switch| grab == Action::Grab && IN_REPLAYS.contains(&switch);
+    apart(one, other) || apart(other, one)
 }
 
 /// Brace and grab held by one press and let go by the next (ADR 0210).
@@ -250,9 +257,13 @@ impl KeyBindings {
 
     /// The player's in place of the game's first of its kind, so the arrows still move.
     pub fn keys_of(&self, action: Action) -> Vec<KeyInput> {
-        answering(&self.chosen, action, defaults_of(action), |mine, key| {
-            key.is_mouse() == mine.is_mouse()
-        })
+        answering(
+            &self.chosen,
+            action,
+            defaults_of(action),
+            |mine, key| key.is_mouse() == mine.is_mouse(),
+            |other| !share_a_key(action, other),
+        )
     }
 
     pub fn uses(&self, key: KeyInput) -> bool {
@@ -282,7 +293,27 @@ impl KeyBindings {
         }
         let mut trial = self.clone();
         trial.put(action, input);
-        trial.a_switch_on_a_replays_key() || trial.the_pauses_escape_given_away()
+        trial.a_switch_on_a_replays_key()
+            || trial.the_pauses_escape_given_away()
+            || trial.a_shared_key_given_away()
+    }
+
+    /// The grab's old key handed to one that cannot share it, from under a switch of view, or back.
+    fn a_shared_key_given_away(&self) -> bool {
+        let taken = |(action, key): (&Action, &KeyInput)| self.taken_by_a_rival(*action, *key);
+        self.bare().is_some() || self.chosen.iter().any(taken)
+    }
+
+    fn taken_by_a_rival(&self, action: Action, key: KeyInput) -> bool {
+        self.chosen
+            .iter()
+            .any(|(other, given)| *other != action && *given == key && !share_a_key(action, *other))
+    }
+
+    /// An action with no key left.
+    fn bare(&self) -> Option<Action> {
+        let mut all = ACTIONS.into_iter();
+        all.find(|action| self.keys_of(*action).is_empty())
     }
 
     /// Escape pauses whatever is bound, so on another action it would do both (ADR 0588).
@@ -301,13 +332,14 @@ impl KeyBindings {
         })
     }
 
-    /// The action shown with `input` gets `action`'s old key.
+    /// The actions shown with `input` that cannot share it get `action`'s old key.
     fn put(&mut self, action: Action, input: KeyInput) {
         let old = self.shown(action);
-        let other = ACTIONS
-            .into_iter()
-            .find(|other| *other != action && self.shown(*other) == Some(input));
-        exchange(&mut self.chosen, (action, input), other, old);
+        let mut others = ACTIONS.to_vec();
+        others.retain(|other| {
+            *other != action && !share_a_key(action, *other) && self.shown(*other) == Some(input)
+        });
+        exchange(&mut self.chosen, (action, input), others, old);
     }
 
     pub fn reset(&mut self) {
@@ -401,7 +433,7 @@ impl KeyBindings {
             let Some(input) = saved.get(action.name()).and_then(input_of) else {
                 continue;
             };
-            if input.bindable() && !bindings.chosen.values().any(|held| *held == input) {
+            if input.bindable() && !bindings.taken_by_a_rival(action, input) {
                 let mut trial = bindings.clone();
                 trial.chosen.insert(action, input);
                 if !trial.a_switch_on_a_replays_key() {
@@ -415,12 +447,7 @@ impl KeyBindings {
 
     /// An action left with no key, its own given to another and none in exchange, has it again.
     fn give_back_the_last_keys(&mut self) {
-        let bare = |keys: &KeyBindings| {
-            ACTIONS
-                .into_iter()
-                .find(|action| keys.keys_of(*action).is_empty())
-        };
-        while let Some(action) = bare(self) {
+        while let Some(action) = self.bare() {
             let its_own = defaults_of(action);
             self.chosen.retain(|_, given| !its_own.contains(given));
         }
@@ -632,10 +659,10 @@ mod tests {
     #[test]
     fn an_action_shown_with_the_key_takes_the_old_one_in_exchange() {
         let mut keys = KeyBindings::new();
-        assert!(keys.bind(Action::Jump, Key(KeyCode::KeyG)));
-        assert_eq!(keys.shown(Action::Jump), Some(Key(KeyCode::KeyG)));
+        assert!(keys.bind(Action::Jump, Key(KeyCode::ShiftLeft)));
+        assert_eq!(keys.shown(Action::Jump), Some(Key(KeyCode::ShiftLeft)));
         assert_eq!(
-            keys.shown(Action::Grab),
+            keys.shown(Action::Brace),
             Some(Key(KeyCode::Space)),
             "swapped"
         );
@@ -643,6 +670,48 @@ mod tests {
         assert!(keys.bind(Action::Grab, Key(KeyCode::ArrowUp)));
         assert_eq!(keys.keys_of(Action::MoveUp), vec![Key(KeyCode::KeyW)]);
         assert_eq!(keys.shown(Action::Grab), Some(Key(KeyCode::ArrowUp)));
+    }
+
+    #[test]
+    fn the_grab_and_a_switch_of_view_share_a_key() {
+        let [e, g, h] = [KeyCode::KeyE, KeyCode::KeyG, KeyCode::KeyH].map(Key);
+        let mut keys = KeyBindings::new();
+        assert_eq!(keys.shown(Action::Grab), Some(e));
+        assert_eq!(keys.shown(Action::SpectateNext), Some(e));
+        assert!(!keys.keys_of(Action::Grab).contains(&g), "no longer G");
+
+        // Either moves and leaves the other.
+        assert!(keys.bind(Action::Grab, h));
+        assert_eq!(keys.shown(Action::SpectateNext), Some(e));
+        assert!(keys.bind(Action::SpectateNext, h));
+        assert_eq!(keys.shown(Action::Grab), Some(h), "shared again");
+        assert_eq!(parse(&keys.to_json()), keys);
+
+        // One that cannot share it takes it from both.
+        assert!(keys.bind(Action::Shove, h));
+        let left = Some(Mouse(MouseButton::Left));
+        assert_eq!(keys.shown(Action::Grab), left);
+        assert_eq!(keys.shown(Action::SpectateNext), left);
+        assert_eq!(parse(&keys.to_json()), keys);
+
+        // The grab's E handed to the jump: the next view goes to G.
+        keys.reset();
+        assert!(keys.bind(Action::Grab, Key(KeyCode::Space)));
+        assert_eq!(keys.shown(Action::Jump), Some(e));
+        assert_eq!(keys.keys_of(Action::SpectateNext), vec![g]);
+        // Nothing would be left to grab with.
+        keys.reset();
+        assert!(!keys.bind(Action::SpectateNext, Key(KeyCode::ShiftLeft)));
+        assert!(keys.is_default(), "nothing moved");
+
+        // As files were saved while the grab was on G.
+        let swapped = parse(r#"{"grab": {"key": "KeyE"}, "spectate_next": {"key": "KeyG"}}"#);
+        assert_eq!(swapped.shown(Action::Grab), Some(e));
+        assert_eq!(swapped.shown(Action::SpectateNext), Some(g));
+        let jumps = parse(r#"{"jump": {"key": "KeyG"}, "grab": {"key": "Space"}}"#);
+        assert_eq!(jumps.shown(Action::Jump), Some(g));
+        assert_eq!(jumps.shown(Action::Grab), Some(Key(KeyCode::Space)));
+        assert_eq!(jumps.shown(Action::SpectateNext), Some(e));
     }
 
     #[test]
@@ -734,7 +803,7 @@ mod tests {
             Mouse(MouseButton::Left),
             Key(KeyCode::ShiftLeft),
             Key(KeyCode::Space),
-            Key(KeyCode::KeyG),
+            Key(KeyCode::KeyE),
         ]));
         assert_eq!(
             asked.buttons,
@@ -763,7 +832,7 @@ mod tests {
         assert_eq!(words.both(Action::Brace), "Ctrl / right click");
         assert_eq!(words.word(Action::Shove), "Middle click");
         assert_eq!(words.both(Action::Shove), "F / middle click");
-        assert_eq!(words.word(Action::Grab), "G", "left as it was");
+        assert_eq!(words.word(Action::Grab), "E", "left as it was");
         assert_eq!(word_of(Key(KeyCode::Digit4), &english(), &US), "4");
         assert_eq!(word_of(Key(KeyCode::Numpad7), &english(), &US), "Kp 7");
         assert_eq!(word_of(Key(KeyCode::ArrowLeft), &english(), &US), "Left");
@@ -864,7 +933,7 @@ mod tests {
         assert_eq!(twice.shown(Action::Jump), Some(Key(KeyCode::KeyJ)));
         assert_eq!(
             twice.shown(Action::Grab),
-            Some(Key(KeyCode::KeyG)),
+            Some(Key(KeyCode::KeyE)),
             "held already"
         );
     }

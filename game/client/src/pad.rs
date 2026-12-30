@@ -71,6 +71,7 @@ impl PadBindings {
             action,
             defaults_of(action).to_vec(),
             |_, _| true,
+            |_| true,
         )
     }
 

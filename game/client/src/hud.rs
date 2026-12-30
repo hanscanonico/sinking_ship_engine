@@ -1508,7 +1508,7 @@ mod tests {
                 hint("Space", "jump"),
                 hint("F / left click", "shove"),
                 hint("Shift / right click", "brace"),
-                hint("G", "grab"),
+                hint("E", "grab"),
                 hint("Esc", "pause"),
             ],
             spectating: String::new(),
