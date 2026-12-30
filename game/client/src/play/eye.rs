@@ -14,6 +14,8 @@ use sim::ticks::Ticks;
 
 /// Metres either side of the eye its water's lean is taken over.
 const LEANS_OVER: f32 = 0.1;
+/// Metres its faces there may differ: more is the flooded deck's over the room, not a slope.
+const SAME_WATER: f32 = 0.3;
 
 /// Lines of a wheel a second, a pad's button held.
 const PAD_ZOOM: f32 = 12.0;
@@ -210,8 +212,10 @@ impl Play {
             drawn.and_then(|view| view.water_over(piece, to_ship.transform_point3(eye + aside)))
         };
         if let Some(over) = over_at(Vec3::ZERO) {
-            let lean = |way: Vec3| match (over_at(way * LEANS_OVER), over_at(-way * LEANS_OVER)) {
-                (Some(ahead), Some(behind)) if ahead.is_finite() && behind.is_finite() => {
+            let same = |aside: &f32| (aside - over).abs() < SAME_WATER;
+            let beside = |way: Vec3| over_at(way * LEANS_OVER).filter(same);
+            let lean = |way: Vec3| match (beside(way), beside(-way)) {
+                (Some(ahead), Some(behind)) => {
                     ((ahead - behind) / (2.0 * LEANS_OVER)).clamp(-1.0, 1.0)
                 }
                 _ => 0.0,
