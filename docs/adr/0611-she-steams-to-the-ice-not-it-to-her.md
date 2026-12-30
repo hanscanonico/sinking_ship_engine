@@ -42,5 +42,8 @@ The film has had the answer since ADR 0420: a hull held still, and the whole sea
 
 - The sim knows nothing of it. Whoever goes overboard in the first half minute stays beside her as before,
   the sea running past them. Leaving them astern would be a rule of play, and is the owner's to ask for.
+- With the sea filling the picture the GPU is busy 5.04 ms a frame where it was 4.71 (the steamer from
+  off her quarter, an RTX 5070 laptop, alone; the sea's pass 2.04 from 1.82), till she has all but
+  stopped: a wake under a fiftieth of her full way is not laid.
 - Until her plan comes, on the match's first tick, the sea lies still.
 - The menu's ship lies still.

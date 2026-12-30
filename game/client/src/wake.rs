@@ -8,6 +8,8 @@ const ASIDE: usize = 10;
 const ASTERN: usize = 8;
 /// How far a patch lies out from her side for its way aft.
 const SPREADS: f32 = 0.09;
+/// Of her full way: a wake fainter than this costs the sea its patches and shows nothing.
+const LEAST_SEEN: f32 = 0.02;
 /// Metres aft of her stem `tools/film_water`'s `stem` ends.
 pub const TOLD_TO: f32 = 52.0;
 
@@ -29,7 +31,7 @@ fn at(her: Mat4, x: f32, aside: f32) -> Vec2 {
 /// `way`: of her full way; `told` where a simulated water has her stem's foam, to where it ends.
 pub fn foam(hull: &HullAfloat, her: Mat4, way: f32, told: bool) -> Vec<FoamPatch> {
     let full = way.clamp(0.0, 1.0);
-    if full <= 0.0 {
+    if full < LEAST_SEEN {
         return Vec::new();
     }
     let mut out = Vec::new();
@@ -98,7 +100,7 @@ mod tests {
     fn her_wake_lies_outside_her_and_there_is_none_when_she_lies_still() {
         let hull = hull();
         let laid = |way: f32, told: bool| foam(&hull, Mat4::IDENTITY, way, told);
-        assert!(laid(0.0, false).is_empty());
+        assert!(laid(0.0, false).is_empty() && laid(0.01, false).is_empty());
         let foremost = |told: bool| {
             let along = laid(0.96, told).into_iter().map(|patch| patch.middle.x);
             hull.fore - along.fold(0.0, f32::max)
