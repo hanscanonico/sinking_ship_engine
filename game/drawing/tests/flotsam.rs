@@ -234,6 +234,20 @@ fn the_waves_carry_it_to_and_fro_and_the_wind_and_her_drift_take_it_on() {
 }
 
 #[test]
+fn a_sea_that_goes_by_her_takes_it_along() {
+    let swell = Swell {
+        going: Vec2::new(-5.0, 1.0),
+        ..Swell::flat(0.0)
+    };
+    let mut flotsam = thrown(Piece::Crate, swell);
+    let mut entries = 0;
+    run(&mut flotsam, 30, 0, 30 * 12, &mut entries);
+    let goes = flotsam.pieces()[0].velocity();
+    let off = Vec2::new(goes.x, goes.z).distance(Vec2::new(-5.0, 1.0));
+    assert!(off < 0.4, "with the water, but for wind and drift: {goes}");
+}
+
+#[test]
 fn it_moves_the_same_at_any_frame_rate() {
     let swell = Swell {
         waves: vec![

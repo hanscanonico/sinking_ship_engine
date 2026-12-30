@@ -416,6 +416,11 @@ _Avoid_: mission, mode, setting
 The moment she is wounded, from which her sinking runs.
 _Avoid_: hit, impact, collision, crash
 
+**Her way**:
+How fast she steams through the sea till the strike, and what is left of it after; drawn only: the
+sea and the ice in it go by her, who is held still.
+_Avoid_: headway, ship speed, scrolling
+
 **Wound**:
 One breach made in her at the strike.
 _Avoid_: hit, hole, damage, leak

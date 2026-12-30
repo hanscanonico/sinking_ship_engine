@@ -249,6 +249,7 @@ impl SinkingScene {
     /// The sea as the ocean draws it this frame, for the wreckage afloat to ride.
     pub fn set_sea(&mut self, swell: Option<Swell>, time: f32) {
         if let Some(swell) = swell {
+            self.fx.sea_going = swell.going;
             if self.flotsam.swell() != &swell {
                 self.flotsam.set_swell(swell);
             }

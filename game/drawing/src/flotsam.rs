@@ -489,7 +489,8 @@ impl Flotsam {
         flot.yaw_rate += pull * STEP;
         flot.yaw += flot.yaw_rate * STEP;
 
-        let water = flow + self.swell.wind * (WIND_DRIFT * hull.windage) + flot.away * AWAY;
+        let wind = self.swell.wind * (WIND_DRIFT * hull.windage);
+        let water = flow + self.swell.going + wind + flot.away * AWAY;
         let keep = (-STEP / hull.drag).exp();
         let across = water + (Vec2::new(flot.velocity.x, flot.velocity.z) - water) * keep;
         flot.velocity.x = across.x;

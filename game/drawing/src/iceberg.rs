@@ -8,6 +8,7 @@ use sim::basis::Basis;
 use sim::seed_streams::SeedStreams;
 use sim::ship_layout::ShipLayout;
 use sim::sink_schedule::SinkSchedule;
+use sim::ticks::Ticks;
 use sim::transform3d::Transform3D;
 use sim::vec3::Vec3;
 use std::collections::BTreeMap;
@@ -33,6 +34,17 @@ type Mesh = (Vec<DrawVertex>, Vec<u32>);
 pub struct Shown {
     pub berg: Transform3D,
     pub growlers: Vec<Transform3D>,
+}
+
+/// The sea going by her, in the world's x and z.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Stream {
+    /// Metres since the match began.
+    pub gone: glam::Vec2,
+    /// Metres a second.
+    pub going: glam::Vec2,
+    /// Of her own full way, how fast she goes ahead.
+    pub way: f32,
 }
 
 impl Iceberg {
@@ -141,6 +153,20 @@ impl Iceberg {
                     Transform3D::new(turn, at)
                 })
                 .collect(),
+        }
+    }
+
+    /// The water it lies in, which goes by her as it does (ADR 0611).
+    pub fn stream(&self, tick: f64) -> Stream {
+        let lies = |tick: f64| {
+            let at = self.sea_to_world * self.planner.pose_at(tick).origin;
+            glam::DVec2::new(at.x, at.z)
+        };
+        let here = lies(tick);
+        Stream {
+            gone: (here - lies(0.0)).as_vec2(),
+            going: ((lies(tick + 1.0) - here) * Ticks::RATE as f64).as_vec2(),
+            way: self.planner.way(tick) as f32,
         }
     }
 

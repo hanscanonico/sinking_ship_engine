@@ -23,7 +23,7 @@ struct Ocean {
     deep: vec4<f32>,        // rgb deep water colour
     shallow: vec4<f32>,     // rgb scatter colour, w foam amount
     params: vec4<f32>,      // x sea level, y fade start (m), z fade end (m), w roughness
-    patches: array<FoamPatchU, 32>,
+    patches: array<FoamPatchU, 64>,
     patch_count: vec4<f32>, // x how many, y how many rings
     dry_boxes: array<DryBoxU, 40>,
     dry_box_count: vec4<f32>,  // x how many; none: LAYER_NO_SEA holds it off wherever nearest
@@ -838,6 +838,7 @@ fn patch_foam(p: vec2<f32>, water: vec2<f32>) -> vec2<f32> {
         let half = max(f.size_strength.xy * 0.5, vec2<f32>(0.05));
         // A superellipse (1 at the rectangle's edges), its rim wandering by a fifth of its reach.
         let q = local / half;
+        if (max(q.x, q.y) >= 1.0) { continue; }
         let r = pow(pow(q.x, PATCH_ROUND) + pow(q.y, PATCH_ROUND) + 1e-6, 1.0 / PATCH_ROUND);
         let rag = value_noise(water * 0.9 + f.middle_along.xy) * 0.6
             + value_noise(water * 2.3 + vec2<f32>(5.2, 1.3)) * 0.4;

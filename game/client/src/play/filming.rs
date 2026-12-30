@@ -534,7 +534,7 @@ impl Play {
         gush::thrown(&shot.gushes, space, intro.was, intro.seconds)
     }
 
-    /// The wind her own way through a shot makes, m/s: none in a match, where she lies still.
+    /// The wind her own way through a shot makes, m/s.
     pub fn film_wind(&self) -> Vec3 {
         let shot = self.intro.as_ref().and_then(Intro::shot);
         let Some(shot) = shot.filter(|shot| shot.steams > 0.0) else {
@@ -579,7 +579,8 @@ impl Play {
             plunge.spray(intro.seconds, grains);
         }
         if let Some(hull) = &frame.afloat {
-            foam.extend(wake::foam(hull, her, shot.steams, told));
+            let way = shot.steams / wake::FULL_AHEAD;
+            foam.extend(crate::wake::foam(hull, her, way, told));
         }
     }
 

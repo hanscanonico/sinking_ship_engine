@@ -18,6 +18,7 @@ pub(crate) mod tests;
 use crate::seen::{Between, Seen};
 use bodies::Bodies;
 use drawing::fx_cue::FxCue;
+use drawing::iceberg::Stream;
 use drawing::sprites::{FoamPatch, Sprite, SpriteLook};
 use drawing::swell::{Swell, Wave};
 use drawing::torn_end::Cut;
@@ -388,6 +389,12 @@ impl SinkingView {
         self.gpu.free(r);
     }
 
+    /// The sea as it goes by her; none where nothing strikes her, or before her plan comes.
+    pub fn stream(&self, tick: f64) -> Option<Stream> {
+        let plan = self.show.scene.plan()?;
+        Some(plan.iceberg.as_ref()?.stream(tick))
+    }
+
     pub fn foam(&self) -> &[FoamPatch] {
         &self.show.scene.frame.foam
     }
@@ -407,7 +414,8 @@ pub fn swell_of(ocean: &OceanSettings) -> Swell {
     Swell {
         level: ocean.sea_level,
         wind: ocean.wind_dir.normalize_or(glam::Vec2::X),
-        waves: gone_by(ocean, &ocean.waves()),
+        waves: ocean.waves().iter().map(wave).collect(),
+        going: ocean.going,
         fade_start: ocean.fade_start,
         fade_end: ocean.fade_end,
     }
@@ -415,19 +423,18 @@ pub fn swell_of(ocean: &OceanSettings) -> Swell {
 
 /// `Swell::height_with`'s.
 pub fn fine_swell_of(ocean: &OceanSettings) -> Vec<Wave> {
-    gone_by(ocean, &ocean.fine_waves())
+    ocean.fine_waves().iter().map(wave).collect()
 }
 
-fn gone_by(ocean: &OceanSettings, waves: &[shoal_render::Wave]) -> Vec<Wave> {
-    let gone = |w: &shoal_render::Wave| Wave {
+fn wave(w: &shoal_render::Wave) -> Wave {
+    Wave {
         dir: w.dir,
         k: w.k,
         omega: w.omega,
         amplitude: w.amplitude,
         steepness: w.steepness,
-        phase: w.phase - w.k * w.dir.dot(ocean.gone),
-    };
-    waves.iter().map(gone).collect()
+        phase: w.phase,
+    }
 }
 
 /// `seat`: none for the free camera.

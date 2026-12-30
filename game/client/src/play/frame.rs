@@ -128,6 +128,7 @@ impl Play {
     fn float(&mut self, ctx: &mut Ctx, dt: f32) {
         let r = &mut *ctx.renderer;
         r.time = self.counted.drawn(ctx.time);
+        self.make_way(r);
         self.bear(r, r.time, dt);
         self.film_eye(r);
         let left_out = self.film_leaves_out();
@@ -235,6 +236,7 @@ impl Play {
             view.frame(r, between, eye, &mut frame.items, &mut lights, grains);
             foam.extend(view.foam().iter().map(spray::foam));
         }
+        self.leave_wake(frame, &mut foam);
         self.film_wake(r, frame, &mut foam, grains);
         r.set_foam_patches(&foam);
         self.film_lamps(&mut lights);

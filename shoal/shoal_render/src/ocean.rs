@@ -35,7 +35,7 @@ const FOAM_FADE: f32 = 3.0;
 const SCATTERING: f32 = 1.0;
 pub const SEED: u32 = 1912;
 
-pub const MAX_FOAM_PATCHES: usize = 32;
+pub const MAX_FOAM_PATCHES: usize = 64;
 
 /// `size.y` long along unit `along`, `size.x` across, round `middle` (world x, z).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -213,13 +213,14 @@ impl OceanSettings {
             omega: c.omega,
             amplitude: c.amplitude,
             steepness: self.choppiness,
-            phase: c.phase,
+            phase: c.phase - c.k * c.dir.dot(self.gone),
         };
         waves.iter().map(choppy).collect()
     }
 
     /// Approximate: the first cascade alone, without its sideways shift.
     pub fn height_at(&self, xz: Vec2, t: f32) -> f32 {
+        let xz = xz - self.gone;
         self.sea_level
             + self
                 .spectrum()
@@ -593,6 +594,24 @@ mod tests {
             .sum();
         assert!((o.height_at(at, 9.0) - 0.3 - sum).abs() < 1e-5);
         assert!(waves[0].amplitude > 0.03 && waves[0].amplitude < 0.5);
+    }
+
+    #[test]
+    fn a_sea_gone_by_has_its_waves_as_far_on() {
+        let still = OceanSettings::default();
+        let gone = OceanSettings {
+            gone: Vec2::new(-40.0, 6.0),
+            ..still.clone()
+        };
+        let at = Vec2::new(12.0, 3.0);
+        let then = still.height_at(at - gone.gone, 5.0);
+        assert!((gone.height_at(at, 5.0) - then).abs() < 1e-5);
+        let sum: f32 = gone
+            .waves()
+            .iter()
+            .map(|w| w.amplitude * (w.k * w.dir.dot(at) - w.omega * 5.0 + w.phase).sin())
+            .sum();
+        assert!((sum - then).abs() < 1e-3, "{sum}, {then}");
     }
 
     #[test]

@@ -14,14 +14,20 @@ use sim::vec3::Vec3;
 use std::f64::consts::PI;
 
 pub const GASH_SECONDS: f64 = 7.0;
-/// Off the gash's fore end, at least in metres and in her lengths; bearing off her bow line.
-pub const LOOM_LEAST: f64 = 150.0;
-pub(crate) const LOOM_LENGTHS: f64 = 1.4;
+/// Her way till the ice is near, m/s: at least, and by the root of her length in metres (ADR 0611).
+pub const CRUISE_LEAST: f64 = 4.5;
+pub const CRUISE_BY_LENGTH: f64 = 0.7;
+/// Seconds her engines go astern before it strikes.
+pub(crate) const ASTERN_SECONDS: f64 = 8.0;
+/// Off her bow line: as it comes to the gash, as it leaves it, and once she is clear of it.
 pub(crate) const LOOM_BEARING_DEG: f64 = 22.0;
-/// Astern of the gash's aft end, like the loom; the least speed gathered toward, in m/s.
+pub(crate) const DRIFT_BEARING_DEG: f64 = 15.0;
+pub(crate) const RUNS_BEARING_DEG: f64 = 4.0;
+/// Of her length, how far from the gash she is clear of it.
+pub(crate) const CLEAR_LENGTHS: f64 = 0.5;
+/// Metres astern of the gash's aft end at least, in her lengths; the least m/s gathered toward.
 pub const DRIFT_LEAST: f64 = 110.0;
 pub(crate) const DRIFT_LENGTHS: f64 = 1.0;
-pub(crate) const DRIFT_BEARING_DEG: f64 = 18.0;
 pub(crate) const DRIFT_SPEED: f64 = 2.5;
 pub(crate) const DRIFT_TURN_DEG: f64 = 35.0;
 /// In her top deck's height over the sea; its draught in its own height, capped by the sea's.
@@ -123,8 +129,10 @@ pub struct IcebergPlanner {
     pub depth: f64,
     side: i32,
     line: Vec<Vec3>,
-    loom: f64,
+    clear: f64,
     drift: f64,
+    /// Metres a tick.
+    cruise: f64,
     scrape_speed: f64,
     reach: f64,
     blade_low: f64,
@@ -183,6 +191,8 @@ impl IcebergPlanner {
         let blade_high = (shallowest + BLADE_OVER)
             .min(BLADE_TOP)
             .max(blade_low + 0.2);
+        let scrape_speed = line_length / (scrape_end - struck).max(1) as f64;
+        let cruise = CRUISE_LEAST.max(CRUISE_BY_LENGTH * ship_length.sqrt()) / Ticks::RATE as f64;
         let mut planner = IcebergPlanner {
             hit_tick: struck,
             scrape_end,
@@ -190,9 +200,11 @@ impl IcebergPlanner {
             radius,
             depth,
             side,
-            loom: LOOM_LEAST.max(ship_length * LOOM_LENGTHS),
+            clear: (ship_length * CLEAR_LENGTHS).max(1.0),
             drift: DRIFT_LEAST.max(ship_length * DRIFT_LENGTHS),
-            scrape_speed: line_length / (scrape_end - struck).max(1) as f64,
+            // A long gash is run along faster than she would steam.
+            cruise: cruise.max(scrape_speed),
+            scrape_speed,
             line,
             reach: 0.0,
             blade_low,
@@ -274,13 +286,9 @@ impl IcebergPlanner {
     pub fn spur_at(&self, tick: f64) -> Vec3 {
         let hit = self.hit_tick as f64;
         if tick < hit {
-            let share = clamp01((hit - tick) / hit.max(1.0));
-            // Closing in at the speed it scrapes at when it strikes, and faster further off.
-            let even = clamp01(self.scrape_speed * hit.max(1.0) / self.loom);
-            let off = self.loom * (even * share + (1.0 - even) * share * share);
-            let bearing = LOOM_BEARING_DEG * PI / 180.0;
-            return self.line[0]
-                + Vec3::new(bearing.cos(), 0.0, self.side as f64 * bearing.sin()) * off;
+            let ahead = self.ahead(hit - tick);
+            let aside = self.aside(ahead, LOOM_BEARING_DEG);
+            return self.line[0] + Vec3::new(ahead, 0.0, self.side as f64 * aside);
         }
 
         if tick <= self.scrape_end as f64 {
@@ -291,9 +299,29 @@ impl IcebergPlanner {
         }
 
         let gone = self.drift * self.gone(tick);
-        let away = DRIFT_BEARING_DEG * PI / 180.0;
-        self.line[self.line.len() - 1]
-            + Vec3::new(-away.cos(), 0.0, self.side as f64 * away.sin()) * gone
+        let aside = self.aside(gone, DRIFT_BEARING_DEG);
+        self.line[self.line.len() - 1] + Vec3::new(-gone, 0.0, self.side as f64 * aside)
+    }
+
+    /// Metres she has yet to go to the ice, `left` ticks before it strikes.
+    fn ahead(&self, left: f64) -> f64 {
+        let astern = ASTERN_SECONDS * Ticks::RATE as f64;
+        let slowing = left.min(astern);
+        let faster = slowing * slowing / (2.0 * astern) + left - slowing;
+        self.scrape_speed * left + (self.cruise - self.scrape_speed) * faster
+    }
+
+    /// Metres off her side, so far along her from the gash: she turns to clear it, then runs on.
+    fn aside(&self, along: f64, bearing_deg: f64) -> f64 {
+        let slope = |degrees: f64| (degrees * PI / 180.0).tan();
+        let runs = slope(RUNS_BEARING_DEG);
+        let turned = clamp01(along / self.clear);
+        runs * along + (slope(bearing_deg) - runs) * self.clear * turned * (1.0 - 0.5 * turned)
+    }
+
+    /// Of her own full way, how fast she goes ahead: 0 at rest.
+    pub fn way(&self, tick: f64) -> f64 {
+        clamp01((self.pose_at(tick).origin.x - self.pose_at(tick + 1.0).origin.x) / self.cruise)
     }
 
     /// Of its drift, 0..1: 1 − e^(−kt)·(1 + (k − a)t), leaving at the speed it scraped.
