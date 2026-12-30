@@ -3,7 +3,7 @@
 ADR 0604. Built, packed and served on this machine, at <http://localhost:8390/>:
 
 ```sh
-python tools/web.py                  # build, then serve (./play web the same)
+python tools/web.py                  # build, then serve; with --open, as ./play web, its window opens too
 python tools/web.py build --no-pack  # the program and the page only, 1 to 2 minutes: the files packed before are kept
 python tools/web.py serve            # what is built
 python tools/web.py zip              # dist/LastOneDry-web.zip, held to itch.io's limits (needs cargo-about)
@@ -19,7 +19,8 @@ browser's console. Settings and replays are in its IndexedDB (`last-one-dry`); a
 ## Trying a change
 
 - **Which GPU**: on a laptop with two, Chrome takes the small one, on which the game picks Low. Windows' Settings, System,
-  Display, Graphics gives Chrome the other; a test of its own starts Chrome with `--force_high_performance_gpu`.
+  Display, Graphics gives Chrome the other, and so does `--force_high_performance_gpu` as Chrome starts: `./play web`
+  opens a window so, its settings and replays kept in `target/web/browser`, apart from the owner's Chrome.
 - **It takes no place among the scripted runs** (ADR 0290): see first that the owner is not playing. It asks 4 GB.
 - **By a script**: Chrome headless draws and plays it (`puppeteer-core`, with `--mute-audio`). Click `#play`, wait until
   `#cover` is hidden, then send keys and clicks. `--disable-frame-rate-limit --disable-gpu-vsync` to time frames.

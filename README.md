@@ -64,8 +64,8 @@ and the looks' baseline are taken on Windows.
 it and plays; `sh scripts/mac_app.sh` makes `dist/Last One Dry.app` to open from the Finder or keep in the Dock. The app
 reads this checkout's art and asset cache, so the checkout has to stay. No CI runs on a Mac: run the tests there after a change.
 
-**In a browser** ([ADR 0604](docs/adr/0604-played-in-a-browser.md)): `./play web` builds the game for Chrome or Edge and
-serves it at `http://localhost:8390/`. [docs/tools/web.md](docs/tools/web.md) says what it needs and how to host it.
+**In a browser** ([ADR 0604](docs/adr/0604-played-in-a-browser.md)): `./play web` builds the game for Chrome or Edge,
+serves it at `http://localhost:8390/` and opens a window on it. [docs/tools/web.md](docs/tools/web.md) says what it needs and how to host it.
 
 ## Running it
 

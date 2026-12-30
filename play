@@ -20,7 +20,7 @@ bot)
     esac
     set -- --autopilot --drive scripts/playtests/autopilot.txt --speed "$speed" "$@"
     ;;
-web) exec python3 tools/web.py "$@" ;;
+web) exec python3 tools/web.py --open "$@" ;;
 *)
     echo "on a Mac: ./play, ./play now [FLAGS], ./play bot [SPEED] [FLAGS] or ./play web" >&2
     echo "the rest by hand: docs/tools, and CLAUDE.md's commands" >&2
