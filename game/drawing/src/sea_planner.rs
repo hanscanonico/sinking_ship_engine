@@ -40,6 +40,10 @@ pub(crate) const PLUNGE_LEAN: f64 = 0.3;
 pub(crate) const LURCH_RISE: f64 = 2.4;
 pub(crate) const LURCH_SPACING: f64 = 6.0;
 pub(crate) const SHEET_CLEAR: f64 = 0.3;
+/// Metres along her between the places a sheet's stretch is measured at.
+const SHEET_STEP: f64 = 1.0;
+/// Metres under the sea and over it: a sheet stands outside all of her between them.
+const NEAR_SEA: Vec2 = Vec2::new(-SWALLOW, 1.5);
 /// Air blown out of her boils up off her stern all through the plunge.
 pub(crate) const ASTERN_TICKS: i32 = 50;
 pub(crate) const CLEAR_ASTERN: f64 = 3.0;
@@ -141,7 +145,7 @@ impl SeaPlanner {
         let plunging = plunged >= 0 && plunged <= tick;
         for told in events {
             if told.kind == EventKind::ShipLurched {
-                self.lurch(told.heel_deg, told.tick, cues);
+                self.lurch(&now, told.heel_deg, told.tick, cues);
             } else if matches!(told.kind, EventKind::Landed | EventKind::Slammed) && told.seat >= 0
             {
                 let seats = records(current, "seats");
@@ -221,16 +225,14 @@ impl SeaPlanner {
         (0..sheets).map(move |index| (aft + length * (index as f64 + 0.5), length))
     }
 
-    fn lurch(&self, heel_deg: f64, tick: i32, cues: &mut Vec<FxCue>) {
+    fn lurch(&self, pose: &Arc<ShipPose>, heel_deg: f64, tick: i32, cues: &mut Vec<FxCue>) {
         let side = ShipPose::low_side(heel_deg).y;
         if side == 0.0 {
             return;
         }
 
         for (x, length) in self.stretches() {
-            let mut sheet = self.side_sheet(x, length, side, LURCH_RISE, tick);
-            sheet.toward = Vec3::new(0.0, 2.0, side).normalized();
-            cues.push(sheet);
+            cues.extend(self.side_sheet(pose, (x, length), side, (LURCH_RISE, 1.0), tick));
         }
     }
 
@@ -251,9 +253,8 @@ impl SeaPlanner {
                     continue;
                 }
 
-                let mut sheet = self.side_sheet(x, length, side, PLUNGE_RISE, tick);
-                sheet.toward = Vec3::new(0.0, 2.0, -side * PLUNGE_LEAN).normalized();
-                cues.push(sheet);
+                let thrown = (PLUNGE_RISE, -PLUNGE_LEAN);
+                cues.extend(self.side_sheet(pose, (x, length), side, thrown, tick));
             }
         }
     }
@@ -276,12 +277,12 @@ impl SeaPlanner {
                 0.0,
                 SimMath::sin(turn) * self.hull.size.y * 0.5,
             );
-            let wreck = Piece::of(index);
-            let mut piece = FxCue::new(What::Flotsam { wreck }, tick, self.centre + reach * 0.5);
-            piece.end = self.centre + reach * 1.6;
-            piece.toward = reach.normalized();
-            piece.on_sea = true;
-            cues.push(piece);
+            cues.push(risen(
+                Piece::of(index),
+                self.centre + reach * 1.6,
+                reach,
+                tick,
+            ));
         }
     }
 
@@ -321,21 +322,7 @@ impl SeaPlanner {
         boil.strength = 1.0;
         cues.push(boil);
         let away = Vec3::new(at.x - self.centre.x, 0.0, at.z - self.centre.z);
-        let mut piece = FxCue::new(
-            What::Flotsam {
-                wreck: Piece::of(turn),
-            },
-            tick,
-            at,
-        );
-        piece.end = at;
-        piece.toward = if away.length() > 0.0 {
-            away.normalized()
-        } else {
-            Vec3::new(-1.0, 0.0, 0.0)
-        };
-        piece.on_sea = true;
-        cues.push(piece);
+        cues.push(risen(Piece::of(turn), at, away, tick));
     }
 
     /// Every corner of every deck still standing under the sea.
@@ -365,47 +352,69 @@ impl SeaPlanner {
         2.max((self.hull.size.x / LURCH_SPACING) as i32)
     }
 
-    /// `side` -1 or 1 in ship z; `SHEET_CLEAR` outside the widest her shell or decks stand.
-    fn side_sheet(&self, x: f64, length: f64, side: f64, rise: f64, tick: i32) -> FxCue {
-        let mut z: f64 = 0.0;
-        for at in [x - length * 0.5, x, x + length * 0.5] {
-            let mut reach = self.shell_reach(at, side);
-            if let Some(edge) = self.edge_at(at, side) {
-                reach = if side > 0.0 {
-                    reach.max(edge.z)
-                } else {
-                    reach.min(edge.z)
-                };
-            }
-
-            z = if side > 0.0 {
-                z.max(reach)
-            } else {
-                z.min(reach)
-            };
+    /// On the sea along a stretch of her, `SHEET_CLEAR` outside all of her near it; none where none is.
+    fn side_sheet(
+        &self,
+        pose: &Arc<ShipPose>,
+        (x, length): (f64, f64),
+        side: f64,
+        (rise, lean): (f64, f64),
+        tick: i32,
+    ) -> Option<FxCue> {
+        let pose = fx_pieces::at(&self.schedule, pose, Vec3::new(x, 0.0, 0.0));
+        let sea = SeaLine::of(&pose, side);
+        let edge = self.edge_at(x, side)?;
+        // Under the deck's edge or over it: as she trims, another stretch's sea.
+        let middle = edge - sea.sky * pose.world_height(edge);
+        if (middle.x - x).abs() > length * 0.5 {
+            return None;
         }
 
-        z += side * SHEET_CLEAR;
-        let mut sheet = FxCue::new(
-            What::Spray { rise },
-            tick,
-            Vec3::new(x - length * 0.5, 0.0, z),
-        );
-        sheet.end = Vec3::new(x + length * 0.5, 0.0, z);
+        let half = sea.along * (length * 0.5);
+        let steps = (length / SHEET_STEP).ceil().max(1.0) as i32;
+        let reach = (0..=steps)
+            .map(|step| middle.x + half.x * (f64::from(2 * step) / f64::from(steps) - 1.0))
+            .filter_map(|at| self.reach(&sea, &pose, at, side))
+            .reduce(f64::max)?;
+        let middle = middle + sea.out * (reach + SHEET_CLEAR - sea.out.dot(middle));
+        let mut sheet = FxCue::new(What::Spray { rise }, tick, middle - half);
+        sheet.end = middle + half;
+        sheet.toward = (sea.sky * 2.0 + sea.out * lean).normalized();
         sheet.on_sea = true;
         sheet.strength = 1.0;
-        sheet
+        Some(sheet)
     }
 
-    fn shell_reach(&self, x: f64, side: f64) -> f64 {
-        let mut reach: f64 = 0.0;
+    /// How far out along the sea her shell or a deck's edge stands at x, near the sea.
+    fn reach(&self, sea: &SeaLine, pose: &ShipPose, x: f64, side: f64) -> Option<f64> {
+        let mut most: Option<f64> = None;
+        let mut stands = |a: Vec3, b: Vec3| {
+            let (over_a, over_b) = (pose.world_height(a), pose.world_height(b));
+            let share = |over: f64| ((over - over_a) / (over_b - over_a)).clamp(0.0, 1.0);
+            if over_a.max(over_b) < NEAR_SEA.x || over_a.min(over_b) > NEAR_SEA.y {
+                return;
+            }
+            let ends = if (over_b - over_a).abs() < 1e-9 {
+                [0.0, 1.0]
+            } else {
+                [share(NEAR_SEA.x), share(NEAR_SEA.y)]
+            };
+            for end in ends {
+                let out = sea.out.dot(a.lerp(b, end));
+                most = Some(most.map_or(out, |most| most.max(out)));
+            }
+        };
         if let Some(section) = self.layout.structure.as_ref().and_then(|s| s.section_at(x)) {
-            for point in &section.outline {
-                reach = reach.max(point.x * side);
+            let points = &section.outline;
+            for (index, a) in points.iter().enumerate() {
+                let b = points[(index + 1) % points.len()];
+                stands(Vec3::new(x, a.y, a.x), Vec3::new(x, b.y, b.x));
             }
         }
-
-        reach * side
+        if let Some(edge) = self.edge_at(x, side) {
+            stands(edge, edge);
+        }
+        most
     }
 
     fn edge_at(&self, x: f64, side: f64) -> Option<Vec3> {
@@ -565,6 +574,35 @@ impl SeaPlanner {
     }
 }
 
+/// The sea along one side of her as she lies: ways in her space, each square to the others.
+struct SeaLine {
+    /// Straight up.
+    sky: Vec3,
+    /// Level, across her to that side.
+    out: Vec3,
+    /// Level, along that side to her fore end.
+    along: Vec3,
+}
+
+impl SeaLine {
+    /// `side` -1 or 1 in ship z.
+    fn of(pose: &ShipPose, side: f64) -> SeaLine {
+        let basis = pose.transform.basis;
+        let sky = Vec3::new(basis.x().y, basis.y().y, basis.z().y);
+        let across = Vec3::new(0.0, -sky.z, sky.y);
+        // Stood on end, every way across her is level.
+        let out = if across.length() > 1e-6 {
+            across.normalized()
+        } else {
+            Vec3::new(0.0, 0.0, 1.0)
+        };
+        let out = if out.z * side < 0.0 { -out } else { out };
+        let along = out.cross(sky).normalized();
+        let along = if along.x < 0.0 { -along } else { along };
+        SeaLine { sky, out, along }
+    }
+}
+
 /// From a point in ship space along a unit way out in her plane, over the deck's edge.
 pub fn throw(
     layout: &ShipLayout,
@@ -574,11 +612,27 @@ pub fn throw(
     tick: i32,
     cues: &mut Vec<FxCue>,
 ) {
-    let mut cue = FxCue::new(What::Flotsam { wreck: piece }, tick, from);
+    let what = What::Flotsam {
+        wreck: piece,
+        risen: false,
+    };
+    let mut cue = FxCue::new(what, tick, from);
     cue.end = overboard_from(layout, from, outward);
     cue.toward = outward;
     cue.on_sea = true;
     cues.push(cue);
+}
+
+/// Out of a boil on the sea at `at`: in her space that point may stand high over it as she plunges.
+fn risen(wreck: Piece, at: Vec3, away: Vec3, tick: i32) -> FxCue {
+    let mut cue = FxCue::new(What::Flotsam { wreck, risen: true }, tick, at);
+    cue.toward = if away.length() > 0.0 {
+        away.normalized()
+    } else {
+        Vec3::new(-1.0, 0.0, 0.0)
+    };
+    cue.on_sea = true;
+    cue
 }
 
 fn overboard_from(layout: &ShipLayout, from: Vec3, outward: Vec3) -> Vec3 {

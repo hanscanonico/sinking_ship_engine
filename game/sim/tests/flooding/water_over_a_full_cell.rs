@@ -172,6 +172,25 @@ fn a_full_topmost_cell_tops_at_its_ceiling_over_the_sea_and_at_the_sea_under_it(
     within(lifted.water_height(over), TALL, 1e-9, "full to its ceiling");
 }
 
+/// Rolled past a right angle, water 4 m under a point was told as metres over it (ADR 0612).
+#[test]
+fn the_water_over_a_point_is_told_straight_up_however_she_lies() {
+    let at = Vec3::new(1.0, 1.0, 0.5);
+    for heel in [0.0, 40.0, 88.0, 92.0, 140.0, 180.0] {
+        let rolled = Basis::from_axis_angle(Vec3::new(1.0, 0.0, 0.0), SimMath::deg_to_rad(heel));
+        let mut pose = pose(1, &[0.0], 0.0);
+        pose.transform = Transform3D::new(rolled, Vec3::new(0.0, 6.0, 0.0));
+        let height = pose.world_height(at);
+        for over in [-4.0, 0.2] {
+            pose.levels = vec![height + over];
+            let told = pose.water_over(at).expect("in the room");
+            within(told, over, 1e-9, &format!("at {heel}°"));
+        }
+    }
+    let dry = pose(1, &[ROOM_LEVEL], 0.0);
+    assert_eq!(dry.water_over(at.with_y(9.0)), None, "in no room of hers");
+}
+
 #[test]
 fn a_chair_afloat_in_a_full_room_under_a_dry_deck_is_not_set_down() {
     let chairs = vec![sims::chair(Vec3::new(FULL_X, 0.0, 0.0), 0.0)];

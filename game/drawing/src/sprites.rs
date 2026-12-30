@@ -126,6 +126,18 @@ impl SpriteLook {
         }
     }
 
+    /// What `GashFx` throws of the sea and of what pours into her.
+    pub fn is_water(self) -> bool {
+        matches!(
+            self,
+            SpriteLook::Water
+                | SpriteLook::Stream
+                | SpriteLook::Rain
+                | SpriteLook::Mist
+                | SpriteLook::Churn
+        )
+    }
+
     /// Linear share of white, added before pre-exposure is undone; none inside her.
     pub fn glow(self, inside: bool) -> Vec3 {
         if inside {

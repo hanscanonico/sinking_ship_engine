@@ -1,6 +1,6 @@
 # 0024 — Wreckage afloat on the drawn sea, on the sea's clock
 
-Status: accepted (2026-12-06); revised by 0033
+Status: accepted (2026-12-06); revised by 0033, 0612
 
 Summary: Wreckage afloat on the drawn sea, on the sea's clock
 
@@ -56,4 +56,4 @@ drawn at time 0.
   with wreckage in it changes.
 - The cost is four samples of up to twelve waves (three passes each) per piece per step: at most
   18 pieces, two steps a frame at 60 Hz. Waves the shader drops far off are skipped.
-- A piece does not know her hull: one drifting back toward her passes through it, as before.
+- A piece did not know her hull: one drifting back toward her passed through it (till ADR 0612).

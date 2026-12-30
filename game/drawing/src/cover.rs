@@ -5,11 +5,16 @@ use sim::sinking::flood_cell::CellKind;
 use sim::vec3::Vec3;
 
 pub fn covered(cells: Option<&CellMap>, point: Vec3) -> bool {
-    let Some(cells) = cells else {
-        return false;
-    };
-    let cell = cells.cell_at(point);
-    cell != CellMap::NONE && cells.structure().cells[cell as usize].kind != CellKind::OpenWell
+    covering(cells, point).is_some()
+}
+
+/// The cell a point is covered in: its place among hers, its least corner and its most.
+pub(crate) fn covering(cells: Option<&CellMap>, point: Vec3) -> Option<(i32, Vec3, Vec3)> {
+    let cells = cells?;
+    let index = cells.cell_at(point);
+    let structure = cells.structure();
+    let cell = structure.cells.get(usize::try_from(index).ok()?)?;
+    (cell.kind != CellKind::OpenWell).then_some((index, cell.low, cell.high))
 }
 
 /// Metres: a promenade's answer costs 30 µs, so each is kept by the cube of this side it is in.

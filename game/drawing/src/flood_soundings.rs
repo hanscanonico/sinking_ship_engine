@@ -6,18 +6,20 @@ use crate::flood_plan::GRID;
 use crate::flood_pool::SEEN;
 use glam::Vec3;
 
-/// Metres under a deck's floor a point may lie and still be on it.
-const UNDER_FLOOR: f32 = 0.4;
+/// Metres under a deck's floor a point may lie and still be on it, and in a hole of it.
+const UNDER_FLOOR: f32 = 0.1;
+const UNDER_HOLE: f32 = 0.4;
 
 #[derive(Clone, Debug, Default)]
 struct Sounded {
     low: [i32; 2],
     along: usize,
     wide: usize,
-    floor: f32,
     top: f32,
     /// Along `up`, each column; -∞ where dry, NaN in a wall.
     faces: Vec<f32>,
+    /// Ship y each column's water is told from: under it is the deck below's.
+    from: Vec<f32>,
 }
 
 /// The water's face over every deck near the eye, in her ship space.
@@ -37,9 +39,18 @@ impl Soundings {
             let along = to - from;
             let calm = Calm::round(deck, pool, up, eye);
             let mut faces = Vec::with_capacity(along * deck.wide);
+            let mut told_from = Vec::with_capacity(along * deck.wide);
+            let floor = deck.floor as f32;
             for j in 0..deck.wide {
                 for i in from..to {
                     let at = deck.at(i, j);
+                    let column = &deck.columns[at];
+                    told_from.push(if column.hole {
+                        floor - UNDER_HOLE
+                    } else {
+                        // A column in no room has no bed: `min` leaves out a NaN.
+                        floor.min(column.bed) - UNDER_FLOOR
+                    });
                     faces.push(if pool.bed[at].is_infinite() {
                         f32::NAN
                     } else if pool.h[at] >= SEEN {
@@ -53,9 +64,9 @@ impl Soundings {
                 low: [deck.low[0] + from as i32, deck.low[1]],
                 along,
                 wide: deck.wide,
-                floor: deck.floor as f32,
                 top: deck.top as f32,
                 faces,
+                from: told_from,
             });
         }
         Soundings { up, decks }
@@ -65,7 +76,7 @@ impl Soundings {
     pub fn over(&self, at: Vec3) -> Option<f32> {
         let mut best: Option<f32> = None;
         for deck in &self.decks {
-            if at.y < deck.floor - UNDER_FLOOR || at.y >= deck.top {
+            if at.y >= deck.top || !deck.tells(at) {
                 continue;
             }
             if let Some(face) = deck.face(at) {
@@ -78,15 +89,31 @@ impl Soundings {
 }
 
 impl Sounded {
+    /// In columns from its first, along and across.
+    fn place(&self, at: Vec3) -> (f32, f32) {
+        let grid = GRID as f32;
+        (
+            at.x / grid - self.low[0] as f32,
+            at.z / grid - self.low[1] as f32,
+        )
+    }
+
+    fn column(&self, i: i32, j: i32) -> Option<usize> {
+        let (i, j) = (usize::try_from(i).ok()?, usize::try_from(j).ok()?);
+        (i < self.along && j < self.wide).then(|| j * self.along + i)
+    }
+
+    /// Else the point is under this deck's floor, and its water is over another's ceiling.
+    fn tells(&self, at: Vec3) -> bool {
+        let (x, z) = self.place(at);
+        let own = self.column(x.floor() as i32, z.floor() as i32);
+        own.is_some_and(|own| at.y >= self.from[own])
+    }
+
     /// Between its column's corners, each the mean of the wet columns round it, as it is drawn.
     fn face(&self, at: Vec3) -> Option<f32> {
-        let grid = GRID as f32;
-        let x = at.x / grid - self.low[0] as f32;
-        let z = at.z / grid - self.low[1] as f32;
-        let read = |i: i32, j: i32| {
-            let (i, j) = (usize::try_from(i).ok()?, usize::try_from(j).ok()?);
-            (i < self.along && j < self.wide).then(|| self.faces[j * self.along + i])
-        };
+        let (x, z) = self.place(at);
+        let read = |i: i32, j: i32| Some(self.faces[self.column(i, j)?]);
         let (i, j) = (x.floor() as i32, z.floor() as i32);
         let own = read(i, j)?;
         if own == f32::NEG_INFINITY {
@@ -122,11 +149,32 @@ mod tests {
                 low: [4, 8],
                 along: 3,
                 wide: faces.len() / 3,
-                floor: 2.0,
                 top: 5.0,
+                from: vec![2.0 - UNDER_FLOOR; faces.len()],
                 faces,
             }],
         }
+    }
+
+    #[test]
+    fn under_a_flooded_deck_the_room_below_tells_the_depth_but_not_in_its_hatch() {
+        let mut water = sounded(vec![3.0, 3.0, 3.0]);
+        water.decks[0].from[2] = 2.0 - UNDER_HOLE;
+        let at = |column: f32, y: f32| Vec3::new((4.0 + column) * 0.25, y, 8.5 * 0.25);
+        assert_eq!(water.over(at(0.5, 1.7)), None, "0.3 under its floor");
+        assert!(water.over(at(0.5, 1.95)).is_some(), "its floor underfoot");
+        assert!((water.over(at(2.5, 1.7)).unwrap() - 1.3).abs() < 1e-4);
+
+        let mut below = water.decks[0].clone();
+        (below.top, below.faces) = (2.0, vec![0.4; 3]);
+        below.from = vec![0.0; 3];
+        water.decks.push(below);
+        assert!((water.over(at(0.5, 1.7)).unwrap() + 1.3).abs() < 1e-4);
+        let deep = water.over(at(2.5, 1.7)).unwrap();
+        assert!(
+            (deep - 1.3).abs() < 1e-4,
+            "in the hatch the deepest: {deep}"
+        );
     }
 
     #[test]

@@ -31,6 +31,14 @@ pub(crate) const YAW_DRAG: f32 = 1.2;
 /// m/s for a full splash; SPLASH_LEAST is the least share of full.
 pub(crate) const SPLASH_FALL: f32 = 7.0;
 pub const SPLASH_LEAST: f32 = 0.2;
+/// m/s, about, at which what comes up out of the sea breaks its face.
+const RISES: f32 = 1.6;
+/// m/s a piece slides out of her at most: over her side as she rolls, not at once off a deck.
+const ASIDE_SPEED: f32 = 4.0;
+/// The least and the most metres a piece is set aside, out of her, and the ways tried.
+const ASIDE_LEAST: f32 = 0.02;
+const ASIDE_MOST: f32 = 24.0;
+const ASIDE_WAYS: usize = 16;
 /// Along her bow's way, up, across.
 pub const PLANK: Vec3 = Vec3::new(1.1, 0.07, 0.16);
 const CRATE_SIDE: f32 = 0.62;
@@ -196,6 +204,8 @@ pub struct Flotsam {
     flying_at_ride: i64,
     ridden: Option<i64>,
     sea_time: f32,
+    /// Seconds of the sea's clock its last ride took.
+    rode: f32,
     entries: Vec<Entry>,
 }
 
@@ -217,6 +227,7 @@ impl Flotsam {
             flying_at_ride: 0,
             ridden: None,
             sea_time: 0.0,
+            rode: 0.0,
             entries: Vec::new(),
         }
     }
@@ -270,13 +281,57 @@ impl Flotsam {
             spin,
             tumble,
             yaw_rate: turning,
-            away: if away.length_squared() > 0.0 {
-                away.normalize()
-            } else {
-                Vec2::X
-            },
+            away: away.normalize_or(Vec2::X),
             ..Flot::default()
         };
+    }
+
+    /// Up out of the sea at a place of its face, from as deep as brings it up at `RISES`.
+    pub fn rise(&mut self, piece: Piece, to: Vec3, away: Vec2) {
+        let index = self.free();
+        let sea = self.face_at(Vec2::new(to.x, to.z), self.sea_time);
+        let yaw = self.next(0.0, std::f32::consts::TAU);
+        let turn = turned(yaw, Vec2::ZERO);
+        let at = Vec3::new(to.x, sea - RISES / hull(piece).heave, to.z);
+        self.pieces[index] = Flot {
+            state: State::Afloat,
+            piece,
+            at,
+            turn,
+            body: at,
+            yaw,
+            yaw_rate: self.next(-TURN, TURN),
+            away: away.normalize_or(Vec2::X),
+            stepped: self.match_step(),
+            was: (at, turn),
+            now: (at, turn),
+            ..Flot::default()
+        };
+    }
+
+    /// The sea's time the match has reached: its own last ridden, and the match's since.
+    fn match_step(&self) -> i64 {
+        self.ridden.unwrap_or(0) + (self.flying_steps - self.flying_at_ride).clamp(0, MOST_STEPS)
+    }
+
+    /// Pieces afloat slide out from where she has come over them; `holds`: hers, with a margin.
+    pub fn keep_out(&mut self, holds: impl Fn(Vec3, f32) -> bool) {
+        let most = ASIDE_SPEED * self.rode;
+        for flot in &mut self.pieces {
+            if flot.state != State::Afloat {
+                continue;
+            }
+            let reach = hull(flot.piece).half.length();
+            let by = out_of(flot.at, |at| holds(at, reach)).clamp_length_max(most);
+            for at in [
+                &mut flot.at,
+                &mut flot.body,
+                &mut flot.was.0,
+                &mut flot.now.0,
+            ] {
+                *at += by;
+            }
+        }
     }
 
     pub fn clear(&mut self) {
@@ -319,6 +374,7 @@ impl Flotsam {
             _ => target,
         };
         let from = ridden.max(target - MOST_STEPS);
+        self.rode = (target - from) as f32 * STEP;
         self.ridden = Some(target);
         self.sea_time = sea_time;
         self.flying_at_ride = self.flying_steps;
@@ -359,9 +415,7 @@ impl Flotsam {
         flot.age += STEP;
         let at = flot.body + flot.velocity * STEP + Vec3::NEG_Y * (GRAVITY * STEP * STEP * 0.5);
         flot.velocity.y -= GRAVITY * STEP;
-        // The sea's time the match has reached: its own last ridden, and the match's since.
-        let stepped = self.ridden.unwrap_or(0)
-            + (self.flying_steps - self.flying_at_ride).clamp(0, MOST_STEPS);
+        let stepped = self.match_step();
         let sea = self.face_at(Vec2::new(at.x, at.z), stepped as f32 * STEP);
         flot.spin = Quat::from_axis_angle(flot.tumble, TUMBLE * STEP) * flot.spin;
         if at.y > sea || flot.velocity.y > 0.0 {
@@ -509,6 +563,42 @@ impl Flotsam {
     fn next(&mut self, least: f32, most: f32) -> f32 {
         least + (most - least) * self.random.share()
     }
+}
+
+/// The shortest way level out of what `holds`, about; none where it does not hold or has no end.
+fn out_of(at: Vec3, holds: impl Fn(Vec3) -> bool) -> Vec3 {
+    if !holds(at) {
+        return Vec3::ZERO;
+    }
+    let mut within = 0.0;
+    let mut reach = ASIDE_LEAST;
+    while reach <= ASIDE_MOST {
+        let ways = (0..ASIDE_WAYS).map(|way| {
+            let turn = way as f32 * std::f32::consts::TAU / ASIDE_WAYS as f32;
+            Vec3::new(turn.cos(), 0.0, turn.sin())
+        });
+        let nearest = ways
+            .filter(|&way| !holds(at + way * reach))
+            .map(|way| {
+                let (mut held, mut free) = (within, reach);
+                while free - held > ASIDE_LEAST * 0.25 {
+                    let middle = (held + free) * 0.5;
+                    if holds(at + way * middle) {
+                        held = middle;
+                    } else {
+                        free = middle;
+                    }
+                }
+                way * free
+            })
+            .min_by(|a, b| a.length().total_cmp(&b.length()));
+        if let Some(out) = nearest {
+            return out;
+        }
+        within = reach;
+        reach *= 1.6;
+    }
+    Vec3::ZERO
 }
 
 /// Heading about the up, then pitch about its across, then roll about its length.

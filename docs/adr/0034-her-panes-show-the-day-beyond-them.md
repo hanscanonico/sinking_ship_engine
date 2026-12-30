@@ -1,6 +1,6 @@
 # 0034 — Her panes show the day beyond them
 
-Status: accepted (2026-12-06); revised by 0045, 0400, 0564
+Status: accepted (2026-12-06); revised by 0045, 0400, 0564, 0612
 
 Summary: Her panes show the day beyond them
 

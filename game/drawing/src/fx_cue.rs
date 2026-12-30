@@ -30,8 +30,10 @@ pub enum What {
     Splinters,
     /// Falls `radius` to the floor beneath; `end` is its half-extent.
     Chunks,
+    /// Thrown off her from `position` to `end`; `risen`, it comes up out of the sea at `end`.
     Flotsam {
         wreck: Piece,
+        risen: bool,
     },
     Smoke,
     Belch,

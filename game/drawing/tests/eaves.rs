@@ -61,6 +61,37 @@ fn her_promenade_under_her_boat_deck_looks_at_the_open_air() {
     assert!(indoors(axes::point_of(-0.4, 6.9, 8.5)), "in the house");
 }
 
+/// Spray falls on her promenades, and none in her rooms.
+#[test]
+fn a_grain_is_told_indoors_as_all_else_is() {
+    let layout = common::ship("titanic");
+    let structure = layout.structure.as_ref().unwrap();
+    let cells = CellMap::new(Arc::clone(structure));
+    let indoors = inside::Indoors::of(&layout).unwrap();
+    let held = |x: f64, y: f64, z: f64| indoors.holds_grain(Some(&cells), Vec3::new(x, y, z));
+    assert!(held(-0.4, 6.9, 8.0), "in the house");
+    assert!(held(-70.0, 9.5, 0.0), "in the second class house");
+    assert!(!held(-10.0, 6.9, 9.6), "her starboard promenade");
+    assert!(!held(9.0, 6.9, 6.5), "her promenade forward");
+    assert!(!held(0.0, 40.0, 0.0), "over her");
+
+    let (mut asked, mut unlike) = (0, 0);
+    for cell in &structure.cells {
+        let size = cell.high - cell.low;
+        for share in 0..60 {
+            let along = |k: f64| (f64::from(share) * k + 0.013) % 1.0;
+            let at = cell.low + size * Vec3::new(along(0.618), along(0.382), along(0.755));
+            asked += 1;
+            let told = indoors.holds_grain(Some(&cells), at);
+            unlike += i32::from(told != indoors.holds(Some(&cells), at));
+        }
+    }
+    assert!(
+        unlike * 50 < asked,
+        "{unlike} of {asked} told unlike the rest"
+    );
+}
+
 /// Forward of her lounge her house steps in five metres inside the cell; as the Godot game draws.
 #[test]
 fn what_no_room_holds_on_her_promenade_is_the_open_air() {

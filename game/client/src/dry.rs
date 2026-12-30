@@ -16,7 +16,9 @@ const HEIGHTS: usize = 8;
 /// In her ship space.
 #[derive(Clone, Debug, Default)]
 pub struct DryHull {
+    /// Her shell's, then her houses'.
     boxes: Vec<(Vec3, Vec3)>,
+    shell: Option<(HullShape, usize)>,
 }
 
 impl DryHull {
@@ -25,7 +27,9 @@ impl DryHull {
         let Some(structure) = &layout.structure else {
             return DryHull::default();
         };
-        let mut hull = DryHull::of_shell(&HullShape::of(layout));
+        let shell = HullShape::of(layout);
+        let mut hull = DryHull::of_shell(&shell);
+        hull.shell = Some((shell, hull.boxes.len()));
         hull.hold_houses(structure);
         hull
     }
@@ -81,7 +85,7 @@ impl DryHull {
             );
             boxes.push((middle, half));
         }
-        DryHull { boxes }
+        DryHull { boxes, shell: None }
     }
 
     pub fn count(&self) -> usize {
@@ -97,6 +101,26 @@ impl DryHull {
                 half,
             })
             .collect()
+    }
+
+    /// Whether a point of the world is within her plating or one of her houses.
+    pub fn within(&self, piece: impl Fn(f32) -> Mat4, point: Vec3) -> bool {
+        let plated = self.shell.as_ref().map_or(0, |(_, boxes)| *boxes);
+        self.boxes.iter().enumerate().any(|(k, &(middle, half))| {
+            let at = piece(middle.x).inverse().transform_point3(point);
+            let held = (at - middle).abs().cmple(half).all();
+            held && !(k < plated && self.past_plating(at))
+        })
+    }
+
+    /// Her shell tells nothing over her sheer: a point there is not past it.
+    fn past_plating(&self, at: Vec3) -> bool {
+        let Some((shell, _)) = &self.shell else {
+            return false;
+        };
+        let (x, y) = (f64::from(at.x), f64::from(at.y));
+        let way = if at.z >= 0.0 { 1 } else { -1 };
+        y < shell.keel(x) || f64::from(at.z.abs()) > shell.breadth(x, y, way).abs()
     }
 }
 
@@ -159,6 +183,24 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn beside_her_narrow_bow_a_point_in_a_box_is_out_of_her() {
+        let layout = std::sync::Arc::clone(&bots::config("ferry", 1, 4).ship);
+        let hull = DryHull::of(&layout);
+        let still = |_| Mat4::IDENTITY;
+        let beside = Vec3::new(22.5, 1.7, 5.25);
+        let boxed = hull.holds(still).iter().any(|h| {
+            let q = h.to_local.transform_point3(beside);
+            q.abs().cmple(h.half).all()
+        });
+        assert!(boxed, "her box there reaches past her plating");
+        assert!(!hull.within(still, beside));
+        assert!(!hull.within(still, beside * Vec3::new(1.0, 1.0, -1.0)));
+        assert!(hull.within(still, beside.with_z(3.5)), "in her car deck");
+        assert!(hull.within(still, Vec3::new(0.0, 6.0, 0.0)), "in her house");
+        assert!(!hull.within(still, Vec3::new(0.0, 60.0, 0.0)));
     }
 
     #[test]

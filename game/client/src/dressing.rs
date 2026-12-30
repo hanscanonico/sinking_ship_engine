@@ -208,6 +208,11 @@ impl Dressing {
         self.dry.holds(|x| at.piece(x))
     }
 
+    /// Within her plating or her houses: her dry boxes reach past it where she narrows.
+    pub fn in_hull(&self, at: &Placed, point: glam::Vec3) -> bool {
+        self.dry.within(|x| at.piece(x), point)
+    }
+
     /// ADR 0048; none once she has parted, the sea's foam being her whole hull's.
     fn hull_afloat(&self, at: &Placed) -> Option<shoal_render::HullAfloat> {
         match (at.sinking, at.game) {
