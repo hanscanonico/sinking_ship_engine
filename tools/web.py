@@ -5,7 +5,8 @@ by default. docs/tools/web.md tells how it is tried.
 build   target/web/site/: the page (game/web/page), the game as WebAssembly, its files packed.
         --no-pack keeps the files packed before; --most N holds a texture to N texels a side.
 serve   that folder at http://localhost:8390/ (--port N), with the two headers a page needs for
-        its workers to share memory. Whoever hosts it elsewhere sends them too.
+        its workers to share memory. Whoever hosts it elsewhere sends them too. --open also opens it
+        in a Chrome or Edge window of its own, on the strong GPU of a machine with two (./play web).
 zip     dist/LastOneDry-web.zip of it, for itch.io ("SharedArrayBuffer support" ticked there);
         needs cargo-about, as scripts/package.ps1.
 check   clippy on what a browser runs, as CI does: nothing else builds it.
@@ -192,14 +193,61 @@ class Server(http.server.ThreadingHTTPServer):
     # The game reads on every core at once: five waiting, the default, had the rest refused.
     request_queue_size = 256
     daemon_threads = True
+    # On Windows it would let two servers share a port, and either answer.
+    allow_reuse_address = os.name != "nt"
 
 
-def serve(port):
+def browser():
+    folders = [
+        os.environ.get(name) for name in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")
+    ]
+    programs = ["Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe"]
+    places = [Path(folder) / program for program in programs for folder in folders if folder]
+    places += [
+        Path(f"/Applications/{name}.app/Contents/MacOS/{name}")
+        for name in ("Google Chrome", "Microsoft Edge")
+    ]
+    names = ("google-chrome", "chromium", "microsoft-edge")
+    on_path = (shutil.which(name) for name in names)
+    return next((place for place in places if place.exists()), None) or next(
+        filter(None, on_path), None
+    )
+
+
+def open_window(port):
+    found = browser()
+    if not found:
+        print("no Chrome or Edge found: open the address in one", flush=True)
+        return
+    # The GPU is chosen as a browser starts: one already running takes no flag, a profile apart does.
+    subprocess.Popen(
+        [
+            str(found),
+            f"--user-data-dir={TARGET / 'browser'}",
+            "--force_high_performance_gpu",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--start-maximized",
+            f"--app=http://localhost:{port}/",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
+def serve(port, opened):
     if not (SITE / "index.html").exists():
         sys.exit("nothing built yet: python tools/web.py build")
     Page.extensions_map |= {".wasm": "application/wasm", ".js": "text/javascript"}
-    server = Server(("127.0.0.1", port), partial(Page, directory=str(SITE)))
+    try:
+        server = Server(("127.0.0.1", port), partial(Page, directory=str(SITE)))
+    except OSError as why:
+        sys.exit(
+            f"port {port} is taken, by a page served already perhaps (--port N for another): {why}"
+        )
     print(f"http://localhost:{port}/  (Ctrl+C ends it)", flush=True)
+    if opened:
+        open_window(port)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -236,6 +284,7 @@ def asked(words):
     parser.add_argument("--no-pack", action="store_true")
     parser.add_argument("--most", type=int, default=1024)
     parser.add_argument("--port", type=int, default=8390)
+    parser.add_argument("--open", action="store_true")
     args = parser.parse_args(words)
     # Not argparse's `default`: a list there is itself held to `choices`, and refused.
     args.what = args.what or ["build", "serve"]
@@ -251,7 +300,7 @@ def main():
     if "zip" in args.what:
         zipped()
     if "serve" in args.what:
-        serve(args.port)
+        serve(args.port, args.open)
 
 
 if __name__ == "__main__":

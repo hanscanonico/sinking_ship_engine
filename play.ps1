@@ -7,7 +7,7 @@
     ./play test NAME|"CMDS"   a playtest: scripts/playtests/NAME.txt, or commands inline
     ./play list               the playtest scripts there are
     ./play soak               bots-only matches checked tick by tick (CPU, ~10 s)
-    ./play web                the game in a browser, built and served at localhost:8390 (docs/tools/web.md)
+    ./play web                the game in a browser: built, served at localhost:8390, a window opened (docs/tools/web.md)
     ./play looks              the fixed shots compared with looks/baseline, pixel by pixel
     ./play check [--all]      what CI runs: fmt, clippy, tests (ci profile), quick soak, glTF, comments, docs, lint;
                               a line per step, the errors of a failed one, logs in check-out/
@@ -134,7 +134,7 @@ switch ($What) {
         exit $code
     }
     "web" {
-        python tools/web.py @Rest
+        python tools/web.py --open @Rest
         exit $LASTEXITCODE
     }
     "looks" {

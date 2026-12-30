@@ -20,6 +20,15 @@ class Asked(unittest.TestCase):
     def test_a_step_named_is_the_only_one(self):
         self.assertEqual(web.asked(["serve"]).what, ["serve"])
 
+    def test_a_window_is_opened_only_when_asked(self):
+        self.assertEqual([web.asked(words).open for words in ([], ["--open"])], [False, True])
+
+
+class Port(unittest.TestCase):
+    def test_a_port_served_already_is_refused(self):
+        with web.Server(("127.0.0.1", 0), web.Page) as first, self.assertRaises(OSError):
+            web.Server(first.server_address, web.Page)
+
 
 if __name__ == "__main__":
     unittest.main()
