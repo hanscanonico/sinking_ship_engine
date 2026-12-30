@@ -1,6 +1,7 @@
 //! The match as an engine-free fixed-tick sim: `snapshot` is the whole truth.
 
 mod bonus_upkeep;
+mod bonuses_below;
 
 use crate::bonus_plan::BonusPlan;
 use crate::bonus_rules::BonusRules;
@@ -234,6 +235,7 @@ impl MatchSim {
         }
 
         sim.state = match_state;
+        sim.lay_below();
         sim
     }
 
@@ -394,6 +396,7 @@ impl MatchSim {
         // Once every press is done, the sea takes its own and the plan brings what is due.
         self.bonuses_kept(&pose_now, tick, &mut events);
         self.bonuses_come(&pose_now, tick, &mut events);
+        self.tell_below(tick, &mut events);
         if playing {
             self.carry(&pose_now, &live);
             let left: Vec<i32> = self

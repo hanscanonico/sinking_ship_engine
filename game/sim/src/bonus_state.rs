@@ -1,6 +1,7 @@
 //! A bonus lying at a spot, loose on a piece of her, or afloat (ADR 0105).
 
 use crate::bonus_rules::BonusRules;
+use crate::ship_bonus_spot::FromStart;
 use crate::ship_layout::ShipLayout;
 use crate::snapshot_field;
 use crate::snapshot_field::field;
@@ -98,6 +99,13 @@ impl BonusState {
         }
 
         self.loosed + wait
+    }
+
+    /// By no plan, at a spot that holds one from the start: laid as the match was made (ADR 0610).
+    pub fn from_the_start(&self, layout: &ShipLayout) -> bool {
+        let spot = usize::try_from(self.spot).ok();
+        let spot = spot.and_then(|spot| layout.bonus_spots.get(spot));
+        self.planned == -1 && spot.is_some_and(|spot| spot.from_start != FromStart::No)
     }
 
     pub fn point(&self, layout: &ShipLayout) -> Vec3 {

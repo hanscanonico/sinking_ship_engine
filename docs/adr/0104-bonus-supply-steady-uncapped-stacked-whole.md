@@ -1,6 +1,6 @@
 # 0104 — Bonus supply: steady, uncapped, stacked whole, on her open decks too
 
-Status: accepted (2026-12-11)
+Status: accepted (2026-12-11); extended by 0610 (those that lie below from the start)
 
 Summary: Bonus supply: steady, uncapped, stacked whole, on her open decks too: the first 8 s in, then every 15 ± 5 s; a planned bonus may come to her spawns as well as her rooms' spots; no ceiling aboard (`most_aboard` gone); every bonus held adds the whole of what one gives (`stack_share` gone), clamped only where the physics needs it (slopes to 90°, a shove's share to none); a kind checked for any count; old bonus replays refused
 

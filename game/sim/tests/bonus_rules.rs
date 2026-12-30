@@ -88,6 +88,19 @@ fn the_match_data_plays_twelve_kinds_on_the_default_bonus_rules() {
         "a steady supply from the first minute (ADR 0104)"
     );
     assert!(rules.deck_spots, "on her open decks too");
+    assert_eq!(rules.below_per_seat, 0.5, "one below to two seats");
+    let strong = [
+        "Double life",
+        "Steady",
+        "Strong arms",
+        "Sprint",
+        "Heavy hands",
+    ];
+    let odds = titles.iter().zip(&rules.below_odds);
+    let odds = odds.filter(|(title, _)| strong.contains(title));
+    let odds: f64 = odds.map(|(_, odd)| odd).sum();
+    let all: f64 = rules.below_odds.iter().sum();
+    assert!(odds / all > 0.6, "mostly the strong ones: {odds} of {all}");
     assert_eq!(rules.knocked_loose, 1, "a landed shove knocks one loose");
     assert!(rules.drop_on_out, "a seat going out drops all");
     assert_eq!(rules.sea_least, 2, "a few afloat alongside her late");
@@ -212,6 +225,12 @@ fn a_match_is_checked_for_its_bonus_rules_and_kinds() {
         ("no interval", |rules, _| rules.interval = 0.0),
         ("jitter past it", |rules, _| rules.jitter = rules.interval),
         ("negative jitter", |rules, _| rules.jitter = -1.0),
+        ("fewer than none below", |rules, _| {
+            rules.below_per_seat = -0.5;
+        }),
+        ("no odds for those below", |rules, _| {
+            rules.below_odds.clear();
+        }),
         ("a spill past certain", |rules, _| rules.spill_pour = 1.5),
         ("spills of none", |rules, _| rules.spill_most = 0),
         ("a negative knock", |rules, _| rules.knocked_loose = -1),
@@ -230,6 +249,7 @@ fn a_match_is_checked_for_its_bonus_rules_and_kinds() {
         let mut kind = (*matches::double_life().copy()).clone();
         rules.kinds = vec![Arc::new(kind.clone())];
         rules.odds = vec![1.0];
+        rules.below_odds = vec![1.0];
         config.bonus_rules = Some(Arc::new(rules.clone()));
         assert!(config.problems().is_empty(), "{what}: whole before it");
         how(&mut rules, &mut kind);

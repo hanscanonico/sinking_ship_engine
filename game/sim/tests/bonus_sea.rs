@@ -108,6 +108,7 @@ fn broken(rules: BonusRules) -> (Arc<MatchConfig>, i32) {
     kept.push(ShipBonusSpot {
         point: Vec3::new(schedule.span_of(fore).x, 0.0, 0.0).held(),
         room: kept[0].room,
+        ..ShipBonusSpot::default()
     });
     layout.bonus_spots = kept;
     config.ship = Arc::new(layout);

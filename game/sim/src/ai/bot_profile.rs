@@ -168,6 +168,8 @@ pub struct BotProfile {
     pub bonus_swim_m: f64,
     /// Each Finder held widens its bonus range and swim by this share (ADR 0111).
     pub finder_range_share: f64,
+    /// Its range is this share wider for a bonus lying below from the start (ADR 0610).
+    pub below_range_share: f64,
     /// No nearer by its way this long: it lets that bonus be for bonus_forsake_s (ADR 0113).
     pub bonus_give_up_s: f64,
     pub bonus_forsake_s: f64,
@@ -272,6 +274,7 @@ impl Default for BotProfile {
             bonus_margin_m: 0.0,
             bonus_swim_m: 0.0,
             finder_range_share: 0.0,
+            below_range_share: 0.0,
             bonus_give_up_s: 0.0,
             bonus_forsake_s: 0.0,
             bonus_nearer_m: 0.25,
@@ -368,6 +371,7 @@ impl BotProfile {
         "bonus_weight",
         "bonus_swim_m",
         "finder_range_share",
+        "below_range_share",
         "bonus_give_up_s",
         "bonus_forsake_s",
         "bonus_nearer_m",
@@ -603,6 +607,7 @@ impl BotProfile {
         "bonus_margin_m" => bonus_margin_m,
         "bonus_swim_m" => bonus_swim_m,
         "finder_range_share" => finder_range_share,
+        "below_range_share" => below_range_share,
         "bonus_give_up_s" => bonus_give_up_s,
         "bonus_forsake_s" => bonus_forsake_s,
         "bonus_nearer_m" => bonus_nearer_m,

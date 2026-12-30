@@ -140,6 +140,7 @@ impl KnockoutFeed {
                 };
                 Some((text, Some(kind)))
             }
+            EventKind::BonusesBelow => Some((feed_text::below(lang), None)),
             // Only those the own seat is in: two bots trading a bonus never fill it (ADR 0113).
             EventKind::BonusTaken if in_it(seat) => {
                 let kind = bonus()?;

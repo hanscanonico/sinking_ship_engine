@@ -27,6 +27,8 @@ mod bonus_sea;
 mod bonus_spots;
 #[path = "bonus_taking.rs"]
 mod bonus_taking;
+#[path = "bonuses_below.rs"]
+mod bonuses_below;
 #[path = "bot_bonuses.rs"]
 mod bot_bonuses;
 #[path = "bot_brain.rs"]

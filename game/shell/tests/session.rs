@@ -726,6 +726,26 @@ fn bonus_lines_are_the_own_seats_alone() {
     );
 }
 
+/// Those below from the start are told in one line, in every language (ADR 0610).
+#[test]
+fn bonuses_below_are_told_in_one_line() {
+    let below = [SimEvent::new(EventKind::BonusesBelow, 90, -1)];
+    let mut told = std::collections::BTreeSet::new();
+    for language in ["en", "de", "es", "fr", "it"] {
+        let lang = Language::load(language, std::path::Path::new(&bots::data_root()));
+        let keys = KeyWords::keyboard(&lang);
+        let seats = Seats::offline();
+        let words = Words::new(&lang, &keys, &seats);
+        let mut feed = KnockoutFeed::new();
+        feed.setup_named(names(), 0);
+        feed.add(&words, None, &Snapshot::new(), &below);
+        assert_eq!(feed.lines().len(), 1, "{language}");
+        told.insert(feed.lines()[0].text.clone());
+    }
+    assert!(told.contains("Bonuses lie below, until the water takes them"));
+    assert_eq!(told.len(), 5, "each in its own words: {told:?}");
+}
+
 #[test]
 fn lines_stand_four_at_most_and_fade_and_go() {
     let en = Language::english();

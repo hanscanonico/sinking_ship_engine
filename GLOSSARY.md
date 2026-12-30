@@ -247,6 +247,11 @@ _Avoid_: ability, buff, perk, skill
 A point on a room's floor where a bonus may come.
 _Avoid_: spawn point, pickup location
 
+**Below from the start**:
+Said of the bonuses lying in her low rooms as play begins, one to two seats, each at a spot her data
+marks for it, until a seat fetches it or the water takes it.
+_Avoid_: treasure, stash, starting items
+
 **Loose**:
 Said of a bonus knocked out of a seat's hands or spilled, lying where it fell until taken.
 _Avoid_: dropped, free

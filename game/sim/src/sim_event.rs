@@ -136,10 +136,12 @@ pub enum EventKind {
     RoomStraining = 53,
     /// `cell` names its opening, `heel_deg` the metres of sea that pressed on it.
     RoomBurst = 54,
+    /// As play begins, bonuses lie in her low rooms (ADR 0610).
+    BonusesBelow = 55,
 }
 
 impl EventKind {
-    pub const COUNT: i32 = EventKind::RoomBurst as i32 + 1;
+    pub const COUNT: i32 = EventKind::BonusesBelow as i32 + 1;
 
     pub fn from_i32(value: i32) -> Option<EventKind> {
         match value {
@@ -198,6 +200,7 @@ impl EventKind {
             52 => Some(EventKind::Slammed),
             53 => Some(EventKind::RoomStraining),
             54 => Some(EventKind::RoomBurst),
+            55 => Some(EventKind::BonusesBelow),
             _ => None,
         }
     }

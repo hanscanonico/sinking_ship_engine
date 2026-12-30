@@ -83,6 +83,8 @@ impl Staged {
         let opens = self.opening(config);
         let from = (opens - self.settles).max(0);
         sim.state.tick = from;
+        // A film has no game's bonuses lying about her passages (ADR 0610).
+        sim.state.bonuses.clear();
         go_on(&mut sim.state, config);
         if self.bare {
             for prop in &mut sim.state.props {
@@ -278,6 +280,8 @@ mod tests {
         for seat in &runner.sim.state.seats[1..] {
             assert!(seat.is_out(), "seat {} is in no part", seat.seat);
         }
+        let mut bonuses = runner.sim.state.bonuses.iter();
+        assert!(!bonuses.any(|bonus| bonus.from_the_start(&config.ship)));
         for _ in 0..45 {
             step(&mut runner);
         }

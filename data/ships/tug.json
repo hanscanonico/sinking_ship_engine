@@ -1107,12 +1107,26 @@
     {
       "class": "ShipBonusSpot",
       "point": [-2.5, -2.6, 0],
-      "room": 0
+      "room": 0,
+      "from_start": 1
     },
     {
       "class": "ShipBonusSpot",
       "point": [5.75, -2.6, 0],
-      "room": 1
+      "room": 1,
+      "from_start": 1
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [3.2, -2.6, -1.4],
+      "room": 0,
+      "from_start": 2
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [-5.4, -2.6, 2],
+      "room": 0,
+      "from_start": 2
     }
   ],
   "dressed": false,

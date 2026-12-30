@@ -13,7 +13,7 @@ use sim::ai::WalkGraph;
 use sim::plane_shapes::PlaneShapes;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
-use sim::ship_bonus_spot::ShipBonusSpot;
+use sim::ship_bonus_spot::{FromStart, ShipBonusSpot};
 use sim::ship_platform::ShipPlatform;
 use sim::ship_ramp::{RampAxis, ShipRamp};
 use sim::ship_room::ShipRoom;
@@ -245,10 +245,11 @@ fn in_a_blocker(layout: &ShipLayout, point: Vec3, step: f64) -> bool {
     })
 }
 
-/// #312.
+/// #312; those of the start alone are left out (ADR 0610).
 fn room_spot_problems(layout: &ShipLayout) -> Vec<String> {
     let mut spots = vec![0; layout.rooms.len()];
-    for spot in &layout.bonus_spots {
+    let supplied = layout.bonus_spots.iter();
+    for spot in supplied.filter(|spot| spot.from_start != FromStart::Only) {
         if spot.room >= 0 && (spot.room as usize) < layout.rooms.len() {
             spots[spot.room as usize] += 1;
         }
@@ -664,7 +665,11 @@ fn the_bonus_spot_rule_bites() {
                 ..ShipRoom::default()
             },
         ];
-        layout.bonus_spots = vec![ShipBonusSpot { point, room }];
+        layout.bonus_spots = vec![ShipBonusSpot {
+            point,
+            room,
+            ..ShipBonusSpot::default()
+        }];
         layout
     };
     assert!(
@@ -722,6 +727,7 @@ fn the_one_spot_per_room_rule_bites() {
             .map(|_| ShipBonusSpot {
                 point: Vec3::new(-2.0, -4.4, -1.0).held(),
                 room: 1,
+                ..ShipBonusSpot::default()
             })
             .collect();
         assert_eq!(room_spot_problems(&layout), *told, "{count} in the hold");

@@ -102,6 +102,7 @@ pub fn below_decks(holds: i32) -> ShipLayout {
         layout.bonus_spots.push(ShipBonusSpot {
             point: hold_spot(index),
             room: index,
+            ..ShipBonusSpot::default()
         });
     }
 

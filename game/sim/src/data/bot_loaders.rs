@@ -90,6 +90,10 @@ impl BotLoaders {
             bonus_margin_m: reader.read_double("bonus_margin_m")?,
             bonus_swim_m: reader.read_double("bonus_swim_m")?,
             finder_range_share: reader.read_double("finder_range_share")?,
+            below_range_share: match reader.has("below_range_share") {
+                true => reader.read_double("below_range_share")?,
+                false => 0.0,
+            },
             bonus_give_up_s: reader.read_double("bonus_give_up_s")?,
             bonus_forsake_s: reader.read_double("bonus_forsake_s")?,
             bonus_nearer_m: reader.read_double("bonus_nearer_m")?,

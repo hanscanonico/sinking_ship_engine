@@ -87,6 +87,23 @@ cargo run --profile play -p bots --example rivals -- --mine hard --theirs hard@D
 cargo run --profile play -p bots --example rivals -- --lone 1 --mine normal            # one normal seat among hard bots
 ```
 
+## Below: who fetches the bonuses lying below from the start?
+
+`below` plays the first two minutes of bots-only matches (CPU, no window) and says, for each ship, how
+many of the bonuses below from the start (ADR 0610) are fetched, when the first tenth, half and nine
+tenths of them are, how many the water takes, how many bots went below and how many of those were out
+by then; last, which tempers fetched them and of which kinds. `--bare 1` plays the same matches with
+none below: read what changed, as some bots go below and die there anyway. `--rooms 1` counts them by
+spot (none from a spot in thirty: the bots cannot get there, or think so). `--spots 1` plays nothing
+and says how far each marked spot is on foot from her spawns and how long its floor stays dry: run it
+after marking one. Some 40 s for 40 seeds of the six smaller ships.
+
+```sh
+cargo run --profile play -p bots --example below -- --seeds 1..40 [--tier hard] [--rooms 1]
+cargo run --profile play -p bots --example below -- --ships titanic --seats 16 --seeds 1..6
+cargo run --profile play -p bots --example below -- --ships tug --spots 1
+```
+
 ## Tempers: do the bots of a match play differently?
 
 `tempers` plays bots-only matches (CPU, no window) and says, for the seats of each temper (ADR
