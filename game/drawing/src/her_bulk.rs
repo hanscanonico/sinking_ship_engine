@@ -1,4 +1,4 @@
-//! What of her nothing afloat on the open sea drifts through: her plating and her closed houses.
+//! What of her keeps the open sea and all afloat on it out: her plating and her closed houses.
 
 use sim::ship_layout::ShipLayout;
 use sim::sinking::flood_cell::CellKind;
@@ -65,6 +65,18 @@ mod tests {
         for (low, high) in &bulk.houses {
             assert!(bulk.holds((*low + *high) * 0.5, 0.0));
         }
+    }
+
+    #[test]
+    fn beside_her_narrow_bow_a_point_is_out_of_her() {
+        let bulk = Bulk::of(&bots::config("ferry", 1, 4).ship).expect("her structure");
+        assert!(!bulk.holds(Vec3::new(22.5, 1.7, 5.25), 0.0));
+        assert!(!bulk.holds(Vec3::new(22.5, 1.7, -5.25), 0.0));
+        assert!(
+            bulk.holds(Vec3::new(22.5, 1.7, 3.5), 0.0),
+            "in her car deck"
+        );
+        assert!(bulk.holds(Vec3::new(0.0, 6.0, 0.0), 0.0), "in her house");
     }
 
     #[test]

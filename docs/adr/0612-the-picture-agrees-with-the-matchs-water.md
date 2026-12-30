@@ -21,7 +21,7 @@ a cabin whose ports are under the sea, a ship that rolls over.
   90°: there the room's own level tells it. The rules of the match still ask `water_height`.
 - **Drawn soundings** (`FloodSoundings`) tell a room's water only from under its own floor above:
   10 cm for a deck, 40 cm in a hatch, where the water does hang through.
-- **In her** is within her plating or a house (`DryHull::within`). The dry boxes stay as they are:
+- **In her** is within her plating or a house (`Bulk`, one answer for the eye and the wreckage). The dry boxes stay:
   they hold the sea's drawing off, and must be boxes.
 - **A pane under the sea** has no salt (it is washed off), and its water is lit by the day's
   brightness, not the sky's blue.

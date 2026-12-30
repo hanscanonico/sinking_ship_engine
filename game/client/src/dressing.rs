@@ -7,6 +7,7 @@ use crate::{
     rigging, sinking, spray, swinging, view,
 };
 use drawing::burst_look::Bursting;
+use drawing::her_bulk::Bulk;
 use drawing::torn_end::Cut;
 use glam::{Mat4, Vec3};
 use shoal_jobs::{JobPool, Task};
@@ -39,6 +40,7 @@ pub struct Dressing {
     /// Her body and fittings, freed with her.
     ship_added: Option<shoal_render::Added>,
     dry: dry::DryHull,
+    bulk: Option<Bulk>,
     /// ADR 0048.
     afloat: afloat::HullPlan,
 }
@@ -209,8 +211,10 @@ impl Dressing {
     }
 
     /// Within her plating or her houses: her dry boxes reach past it where she narrows.
-    pub fn in_hull(&self, at: &Placed, point: glam::Vec3) -> bool {
-        self.dry.within(|x| at.piece(x), point)
+    pub fn in_hull(&self, at: &Placed, point: Vec3) -> bool {
+        let held = at.aboard(point).inverse().transform_point3(point);
+        let held = drawing::axes::to_sim(held);
+        (self.bulk.as_ref()).is_some_and(|bulk| bulk.holds(held, 0.0))
     }
 
     /// ADR 0048; none once she has parted, the sea's foam being her whole hull's.
@@ -260,6 +264,7 @@ impl Dressing {
             swinging: Some(swinging::Swinging::new(Vec::new())),
             lights,
             dry: dry::DryHull::of(&config.ship),
+            bulk: Bulk::of(&config.ship),
             afloat: afloat::HullPlan::of(&config.ship),
             ..Dressing::default()
         }
@@ -325,6 +330,7 @@ impl Dressing {
         let finishes = her.finishes.as_ref();
         her.aloft = finishes.map(|finishes| aloft::Aloft::new(r, &config, finishes));
         her.dry = dry;
+        her.bulk = Bulk::of(&config.ship);
         log::info!("her hull held dry in {} boxes", her.dry.count());
         her.afloat = afloat;
         her.ship_added = Some(r.take_added());
