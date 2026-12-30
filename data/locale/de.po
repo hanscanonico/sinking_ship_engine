@@ -4,6 +4,9 @@
 # every %s, %d and %.1f of it, in the same order. A msgctxt tells two uses of one
 # English text apart: "pad" a pad's button, "key" a key's name, "the" a noun with its
 # article, as "grab the %s" takes it.
+#
+# The ship is "das Schiff", never "sie"; her player is "du". A whole sentence after a
+# colon begins with a capital, and a no-break space goes before %.
 msgid ""
 msgstr ""
 "Project-Id-Version: Last One Dry\n"
@@ -63,16 +66,16 @@ msgid "How hard the bots fight"
 msgstr "Wie hart die Bots kämpfen"
 
 msgid "Off: the last one dry wins. On: nobody wins, stay aboard as long as she floats"
-msgstr "Aus: Wer als Letzter trocken ist, gewinnt. An: Niemand gewinnt, bleib an Bord, solange sie schwimmt"
+msgstr "Aus: Wer als Letzter trocken ist, gewinnt. An: Niemand gewinnt, bleib an Bord, solange das Schiff schwimmt"
 
 msgid "The same seed gives the same hit and the same sinking; empty, each match has its own"
-msgstr "Derselbe Seed ergibt denselben Treffer und denselben Untergang; bleibt er leer, hat jede Partie ihren eigenen"
+msgstr "Derselbe Seed ergibt denselben Aufprall und denselben Untergang; bleibt das Feld leer, hat jede Partie ihren eigenen"
 
 msgid "She goes down several times faster"
-msgstr "Sie geht um ein Vielfaches schneller unter"
+msgstr "Das Schiff sinkt um ein Vielfaches schneller"
 
 msgid "Bonuses come aboard during the match: walk up to one and grab it"
-msgstr "Boni kommen während der Partie an Bord: geh zu einem hin und greif zu"
+msgstr "Boni tauchen während der Partie an Bord auf: Geh zu einem hin und greif zu"
 
 msgid "Bots play every seat; watch from any seat's eyes or the free camera"
 msgstr "Bots spielen auf allen Plätzen; schau durch die Augen eines Spielers zu oder mit der freien Kamera"
@@ -126,7 +129,7 @@ msgid "hard"
 msgstr "schwer"
 
 msgid "Her sinking is being worked out"
-msgstr "Ihr Untergang wird berechnet"
+msgstr "Der Untergang wird berechnet"
 
 # Pause
 
@@ -158,7 +161,7 @@ msgid "Still watching"
 msgstr "Die Partie läuft weiter"
 
 msgid "An online match never pauses: it goes on while this is open."
-msgstr "Eine Online-Partie pausiert nie: sie läuft weiter, solange dies hier offen ist."
+msgstr "Eine Online-Partie pausiert nie: Sie läuft weiter, auch wenn dieses Menü offen ist."
 
 msgid "Leave match"
 msgstr "Partie verlassen"
@@ -199,7 +202,7 @@ msgid "Invert Y"
 msgstr "Y-Achse umkehren"
 
 msgid "Toggle brace and grab"
-msgstr "Halten per Tastendruck"
+msgstr "Einmal drücken statt halten"
 
 msgid "Field of view"
 msgstr "Sichtfeld"
@@ -378,7 +381,7 @@ msgid "follow the seat"
 msgstr "dem Spieler folgen"
 
 msgid "ghost: walk her decks"
-msgstr "Geist: über ihre Decks gehen"
+msgstr "Geist: über die Decks gehen"
 
 msgid "fly"
 msgstr "fliegen"
@@ -503,10 +506,10 @@ msgid "Go!"
 msgstr "Los!"
 
 msgid "Stay aboard as long as she floats."
-msgstr "Bleib an Bord, solange sie schwimmt."
+msgstr "Bleib an Bord, solange das Schiff schwimmt."
 
 msgid "They stay aboard as long as she floats."
-msgstr "Alle bleiben an Bord, solange sie schwimmt."
+msgstr "Alle bleiben an Bord, solange das Schiff schwimmt."
 
 msgid "watching you"
 msgstr "Blick auf dich"
@@ -605,10 +608,10 @@ msgid "At the waterline"
 msgstr "An der Wasserlinie"
 
 msgid "%s m under the sea"
-msgstr "%s m unter dem Meer"
+msgstr "%s m unter der Wasserlinie"
 
 msgid "%s m above the sea"
-msgstr "%s m über dem Meer"
+msgstr "%s m über der Wasserlinie"
 
 msgid "Stamina"
 msgstr "Ausdauer"
@@ -669,10 +672,10 @@ msgid "dining chair"
 msgstr "den Stuhl"
 
 msgid "Double life"
-msgstr "Doppeltes Leben"
+msgstr "Zweites Leben"
 
 msgid "High jump"
-msgstr "Hochsprung"
+msgstr "Supersprung"
 
 msgid "Steady"
 msgstr "Seebeine"
@@ -681,7 +684,7 @@ msgid "Strong arms"
 msgstr "Starke Arme"
 
 msgid "Sure footing"
-msgstr "Fester Tritt"
+msgstr "Trittsicher"
 
 msgid "Holed"
 msgstr "Leckgeschlagen"
@@ -702,7 +705,7 @@ msgid "By the stern"
 msgstr "Hecklastig"
 
 msgid "Breaking"
-msgstr "Bricht"
+msgstr "Bricht auseinander"
 
 msgid "Aground"
 msgstr "Auf Grund"
@@ -729,10 +732,10 @@ msgid "%s took %s"
 msgstr "%s hat %s genommen"
 
 msgid "You went down with her"
-msgstr "Du bist mit ihr untergegangen"
+msgstr "Du bist mit dem Schiff untergegangen"
 
 msgid "%s went down with her"
-msgstr "%s ist mit ihr untergegangen"
+msgstr "%s ist mit dem Schiff untergegangen"
 
 msgid "You drowned"
 msgstr "Du bist ertrunken"
@@ -773,7 +776,7 @@ msgid "Survived"
 msgstr "Überlebt"
 
 msgid "Shoves landed"
-msgstr "Schubser gelandet"
+msgstr "Schubser"
 
 msgid "Knock-outs"
 msgstr "Rauswürfe"
@@ -791,16 +794,16 @@ msgid "Lasted longest: %s · %s"
 msgstr "Am längsten durchgehalten: %s · %s"
 
 msgid "Survived %s · %s"
-msgstr "Überlebt %s · %s"
+msgstr "%s überlebt · %s"
 
 msgid " — sunk with her"
-msgstr " — mit ihr gesunken"
+msgstr " — mit dem Schiff gesunken"
 
 msgid "Session · match %d"
 msgstr "Sitzung · Partie %d"
 
 msgid "%s · %s · %.0f%% of her sinking played"
-msgstr "%s · %s · %.0f %% ihres Untergangs gespielt"
+msgstr "%s · %s · %.0f %% des Untergangs gespielt"
 
 msgid "breaks in three"
 msgstr "bricht in drei Teile"
@@ -836,28 +839,28 @@ msgid "%s: %d compartments open."
 msgstr "%s: %d Abteilungen offen."
 
 msgid "the iceberg scraped along her side"
-msgstr "der Eisberg schrammte an ihrer Seite entlang"
+msgstr "der Eisberg schrammte an der Bordwand entlang"
 
 msgid "she struck something along her side"
-msgstr "sie streifte etwas mit der Seite"
+msgstr "das Schiff streifte etwas mit der Seite"
 
 msgid "struck head-on, her bow crushed"
-msgstr "frontal aufgelaufen, der Bug eingedrückt"
+msgstr "Frontalaufprall, Bug eingedrückt"
 
 msgid "an underwater spur raked her bottom"
-msgstr "ein Unterwassersporn riss ihren Boden auf"
+msgstr "ein Eissporn unter Wasser riss den Schiffsboden auf"
 
 msgid "her stern swung into the berg"
-msgstr "ihr Heck schwang gegen den Eisberg"
+msgstr "das Heck schwang gegen den Eisberg"
 
 msgid "her seams sprang"
-msgstr "ihre Nähte platzten auf"
+msgstr "die Nähte des Rumpfs platzten auf"
 
 msgid "a boiler burst through her bottom"
-msgstr "ein Kessel durchschlug ihren Boden"
+msgstr "ein Kessel explodierte und durchschlug den Schiffsboden"
 
 msgid "another ship rammed her"
-msgstr "ein anderes Schiff rammte sie"
+msgstr "von einem anderen Schiff gerammt"
 
 msgid "a bunker fire had weakened a bulkhead"
 msgstr "ein Bunkerbrand hatte ein Schott geschwächt"
@@ -914,7 +917,7 @@ msgid "Results"
 msgstr "Ergebnisse"
 
 msgid "The last one in: nothing from here on changes it"
-msgstr "Als Letzter noch dabei: daran ändert jetzt nichts mehr"
+msgstr "Als Letzter noch dabei: Daran ändert jetzt nichts mehr"
 
 msgid "Esc — continue   ·   R — results"
 msgstr "Esc — weiter   ·   R — Ergebnisse"
@@ -931,7 +934,7 @@ msgstr "Ergebnisse"
 # Replays
 
 msgid "No replays yet: every match played here is kept, the newest %d."
-msgstr "Noch keine Replays: jede hier gespielte Partie wird aufbewahrt, die neuesten %d."
+msgstr "Noch keine Replays: Hier gespielte Partien werden aufbewahrt, bis zu den neuesten %d."
 
 msgid "%d seats"
 msgstr "%d Spieler"
@@ -958,7 +961,7 @@ msgid "the match data has changed since"
 msgstr "die Spieldaten haben sich seither geändert"
 
 msgid "not a replay the game can read"
-msgstr "kein Replay, das das Spiel lesen kann"
+msgstr "das Spiel kann dieses Replay nicht lesen"
 
 msgid "Delete"
 msgstr "Löschen"
@@ -1021,10 +1024,10 @@ msgid "Quick game"
 msgstr "Schnelle Partie"
 
 msgid "Plays with everyone else waiting for one, bots on the empty seats."
-msgstr "Spielt mit allen, die auch auf eine warten, Bots auf den freien Plätzen."
+msgstr "Du spielst mit allen, die auch auf eine Partie warten; Bots füllen die freien Plätze."
 
 msgid "Quick game: it starts in %d s with everyone aboard. Bots take the rest."
-msgstr "Schnelle Partie: sie beginnt in %d s mit allen an Bord. Bots übernehmen den Rest."
+msgstr "Schnelle Partie: Sie beginnt in %d s mit allen an Bord. Bots übernehmen die übrigen Plätze."
 
 msgid "Quick game: starting…"
 msgstr "Schnelle Partie: startet…"
@@ -1051,13 +1054,13 @@ msgid "Connecting to the server…"
 msgstr "Verbindung zum Server…"
 
 msgid "The page's address is too long to read."
-msgstr "Die Adresse der Seite ist zu lang zum Lesen."
+msgstr "Die Adresse der Seite ist zu lang, um gelesen zu werden."
 
 msgid "The address names %s more than once."
-msgstr "Die Adresse nennt %s mehr als einmal."
+msgstr "Die Adresse enthält %s mehr als einmal."
 
 msgid "create takes 1, as in create=1."
-msgstr "create nimmt 1, wie in create=1."
+msgstr "create nimmt nur den Wert 1, wie in create=1."
 
 msgid "The server must be a ws:// or wss:// address."
 msgstr "Der Server muss eine Adresse mit ws:// oder wss:// sein."
@@ -1066,7 +1069,7 @@ msgid "Create a room or join one, not both."
 msgstr "Erstelle einen Raum oder tritt einem bei, nicht beides."
 
 msgid "Name a room to join, or create one."
-msgstr "Nenne einen Raum zum Beitreten oder erstelle einen."
+msgstr "Gib einen Raum zum Beitreten an oder erstelle einen."
 
 msgid "A room code is %d letters, as the room's host sees it."
 msgstr "Ein Raumcode hat %d Buchstaben, so wie ihn der Gastgeber des Raums sieht."
@@ -1078,70 +1081,70 @@ msgid "1 to %d letters, digits, spaces or %s"
 msgstr "1 bis %d Buchstaben, Ziffern, Leerzeichen oder %s"
 
 msgid "This game is another version than the server's: update it."
-msgstr "Dieses Spiel hat eine andere Version als der Server: aktualisiere es."
+msgstr "Deine Spielversion ist nicht die des Servers: Aktualisiere das Spiel."
 
 msgid "This game's match data is not the server's: update it."
-msgstr "Die Spieldaten dieses Spiels sind nicht die des Servers: aktualisiere es."
+msgstr "Die Spieldaten sind nicht die des Servers: Aktualisiere das Spiel."
 
 msgid "The server could not read what this game sent it."
-msgstr "Der Server konnte nicht lesen, was dieses Spiel ihm geschickt hat."
+msgstr "Der Server konnte nicht lesen, was das Spiel ihm geschickt hat."
 
 msgid "The server does not take that name: choose another."
-msgstr "Der Server nimmt diesen Namen nicht an: wähle einen anderen."
+msgstr "Der Server nimmt diesen Namen nicht an: Wähle einen anderen."
 
 msgid "The server stopped hearing from this game and let it go."
-msgstr "Der Server hörte nichts mehr von diesem Spiel und hat es getrennt."
+msgstr "Der Server hat nichts mehr vom Spiel gehört und die Verbindung getrennt."
 
 msgid "Too many tries at room codes: wait a minute and try again."
-msgstr "Zu viele Versuche mit Raumcodes: warte eine Minute und versuch es dann erneut."
+msgstr "Zu viele Raumcodes ausprobiert: Warte eine Minute und versuch es dann erneut."
 
 msgid "This game sent the server too much at once and was let go."
-msgstr "Dieses Spiel hat dem Server zu viel auf einmal geschickt und wurde getrennt."
+msgstr "Das Spiel hat dem Server zu viele Daten auf einmal geschickt, und der Server hat die Verbindung getrennt."
 
 msgid "This game fell behind the server and was let go."
-msgstr "Dieses Spiel ist hinter den Server zurückgefallen und wurde getrennt."
+msgstr "Das Spiel kam dem Server nicht mehr hinterher, und der Server hat die Verbindung getrennt."
 
 msgid "The server's sinking did not check out: this game left it."
-msgstr "Der Untergang des Servers ließ sich nicht bestätigen: dieses Spiel hat ihn verlassen."
+msgstr "Der vom Server gesendete Untergang stimmt nicht: Das Spiel hat die Verbindung getrennt."
 
 msgid "The server is full: try again later."
-msgstr "Der Server ist voll: versuch es später noch einmal."
+msgstr "Der Server ist voll: Versuch es später noch einmal."
 
 msgid "No room has that code: check it with the room's host."
-msgstr "Kein Raum hat diesen Code: frag beim Gastgeber des Raums nach."
+msgstr "Kein Raum hat diesen Code: Frag beim Gastgeber des Raums nach."
 
 msgid "That room is full."
 msgstr "Dieser Raum ist voll."
 
 msgid "That room's match is on: try again once it ends."
-msgstr "In diesem Raum läuft die Partie: versuch es wieder, wenn sie vorbei ist."
+msgstr "In diesem Raum läuft gerade eine Partie: Versuch es wieder, wenn sie vorbei ist."
 
 msgid "Only the room's host can start the match."
 msgstr "Nur der Gastgeber des Raums kann die Partie starten."
 
 msgid "This game is in a room already."
-msgstr "Dieses Spiel ist schon in einem Raum."
+msgstr "Das Spiel ist schon in einem Raum."
 
 msgid "The room has closed."
 msgstr "Der Raum wurde geschlossen."
 
 msgid "The server is busy: try again in a moment."
-msgstr "Der Server ist beschäftigt: versuch es gleich noch einmal."
+msgstr "Der Server ist beschäftigt: Versuch es gleich noch einmal."
 
 msgid "Everyone here watches: someone has to play."
-msgstr "Hier schauen alle zu: irgendwer muss spielen."
+msgstr "Hier schauen alle zu: Irgendwer muss spielen."
 
 msgid "The server refused this game."
-msgstr "Der Server hat dieses Spiel abgelehnt."
+msgstr "Der Server hat die Verbindung abgelehnt."
 
 msgid "Could not reach the server: try again later."
-msgstr "Server nicht erreichbar: versuch es später noch einmal."
+msgstr "Server nicht erreichbar: Versuch es später noch einmal."
 
 msgid "The connection to the server was lost."
 msgstr "Die Verbindung zum Server ist abgerissen."
 
 msgid "This game was hidden too long, and the server let it go."
-msgstr "Dieses Spiel war zu lange verborgen, und der Server hat es getrennt."
+msgstr "Das Spiel war zu lange im Hintergrund, und der Server hat die Verbindung getrennt."
 
 msgid "Your room"
 msgstr "Dein Raum"
@@ -1183,7 +1186,7 @@ msgid "The match"
 msgstr "Die Partie"
 
 msgid "Steady sinking"
-msgstr "Ruhiger Untergang"
+msgstr "Normaler Untergang"
 
 msgid "No bonuses"
 msgstr "Ohne Boni"
@@ -1192,28 +1195,28 @@ msgid "Scenario"
 msgstr "Szenario"
 
 msgid "This game's online data does not read: reinstall it."
-msgstr "Die Online-Daten dieses Spiels sind nicht lesbar: installiere es neu."
+msgstr "Die Online-Daten des Spiels sind nicht lesbar: Installiere das Spiel neu."
 
 msgid "The server does not take these choices: choose others."
-msgstr "Der Server nimmt diese Auswahl nicht an: wähle anders."
+msgstr "Der Server nimmt diese Auswahl nicht an: Wähle etwas anderes."
 
 msgid "A match is on in this room: it waits for that one to end."
-msgstr "In diesem Raum läuft eine Partie: er wartet, bis sie endet."
+msgstr "In diesem Raum läuft eine Partie: Er wartet, bis sie endet."
 
 msgid "That match is over: the room opens again in a moment."
-msgstr "Diese Partie ist vorbei: der Raum öffnet gleich wieder."
+msgstr "Diese Partie ist vorbei: Der Raum öffnet gleich wieder."
 
 msgid "The match begins: it shows in a moment."
-msgstr "Die Partie beginnt: gleich ist sie zu sehen."
+msgstr "Die Partie beginnt: Gleich ist sie zu sehen."
 
 msgid "You host: start when everyone is aboard. Bots take the empty seats."
-msgstr "Du bist Gastgeber: starte, wenn alle an Bord sind. Bots übernehmen die freien Plätze."
+msgstr "Du bist Gastgeber: Starte die Partie, wenn alle an Bord sind. Bots übernehmen die freien Plätze."
 
 msgid "Waiting for the host to start."
-msgstr "Warten, bis der Gastgeber startet."
+msgstr "Warten, bis der Gastgeber die Partie startet."
 
 msgid " You watch: you take no seat."
-msgstr " Du schaust zu: du belegst keinen Platz."
+msgstr " Du schaust zu: Du belegst keinen Platz."
 
 msgid "Aboard · %d of %d"
 msgstr "An Bord · %d von %d"
@@ -1228,7 +1231,7 @@ msgid "%s left"
 msgstr "%s ist gegangen"
 
 msgid "%s left: a bot plays on"
-msgstr "%s ist gegangen: ein Bot spielt weiter"
+msgstr "%s ist gegangen: Ein Bot spielt weiter"
 
 msgid "gone · a bot plays"
 msgstr "weg · ein Bot spielt"
@@ -1362,7 +1365,7 @@ msgid "orlop deck"
 msgstr "Orlopdeck"
 
 msgid "engine room floor"
-msgstr "Maschinenraumflur"
+msgstr "Maschinenraumboden"
 
 msgid "raised roof over the smoking room"
 msgstr "erhöhtes Dach über dem Rauchsalon"
@@ -1374,7 +1377,7 @@ msgid "lower orlop deck"
 msgstr "unteres Orlopdeck"
 
 msgid "docking bridge"
-msgstr "Dockbrücke"
+msgstr "Manöverbrücke"
 
 msgid "hold"
 msgstr "Laderaum"

@@ -29,6 +29,7 @@ use sim::match_choices::MatchChoices;
 use sim::match_rules::MatchRules;
 use sim::match_stats::MatchStats;
 use sim::snapshot_field::field;
+use sound::{captions, CueKind};
 
 const BACKGROUND: Color = Color::rgb(22, 36, 56);
 const SIZES: [[u32; 2]; 2] = [[1600, 900], [1280, 720]];
@@ -310,6 +311,55 @@ fn main() {
             hud::draw_hud(ui, &look, &busy, None);
             hud::draw_feed(ui, &look, mid_feed);
             hud::draw_lesson(ui, &look, "Hold F, then let go: a harder shove", false);
+        },
+    );
+    let up = lang.t_in("d-pad up", "pad");
+    let down = lang.t_in("d-pad down", "pad");
+    let by_pad = [
+        &lang.t("Left stick"),
+        "LT",
+        "RT",
+        "LB",
+        &up,
+        &down,
+        "A",
+        "B",
+    ];
+    let photo_lines = [
+        lang.f(
+            "Photo mode · %s, %s, %s fly · Shift faster · Wheel zooms · Space takes it · Esc back",
+            &["W A S D", "Q", "E"].map(shell::Arg::from),
+        ),
+        lang.f(
+            "Photo mode · %s, %s, %s fly · %s faster · %s, %s zoom · %s takes it · %s back",
+            &by_pad.map(shell::Arg::from),
+        ),
+    ];
+    let heard = [CueKind::Horn, CueKind::Burst, CueKind::Holed, CueKind::Seek];
+    let told: Vec<_> = heard
+        .into_iter()
+        .filter_map(captions::words)
+        .map(|said| (lang.t(said), captions::Side::Around(0.8), 1.0))
+        .collect();
+    shoot(
+        (&mut ctx, &images),
+        behind,
+        &out,
+        "photo",
+        none,
+        &mut |ui| {
+            hud::draw_note(ui, &look, &photo_lines[0]);
+            hud::draw_photo_line(ui, &look, &photo_lines[1]);
+        },
+    );
+    shoot(
+        (&mut ctx, &images),
+        behind,
+        &out,
+        "captions",
+        none,
+        &mut |ui| {
+            hud::draw_captions(ui, &look, &told);
         },
     );
     if mid.chips.is_empty() {
