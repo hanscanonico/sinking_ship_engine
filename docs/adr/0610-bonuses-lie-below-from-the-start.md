@@ -54,6 +54,9 @@ anybody down into the rooms the water reaches first.
   after, seats that pace 3 → 2 and 0 → 1, a match as long (500 → 502 s, 496 → 502 s), bonuses taken 108 → 132 and 104 → 130 a match.
   Swimmers bob and are shaken in a few seats more (bob 227 → 235 and 135 → 159, shaken 36 → 47 and 18 → 35, of some 7,300 seats): no
   cause found.
+- On the Titanic (32 matches of 16 seats a side) 2 seats paced on main and 3 here, all on the two stairs from B deck up to A deck by
+  x -89.5: their foot lies 19 cm from a railing, and a bot finds no way off it. An old fault, left. Her ticks cost 6% more at the median
+  in the first 90 s, the slowest no more.
 - Her hull's sections part by 0.05 or 0.1 mm where her data rounds them: one place on the trawler, two on the ferry, some twenty on the
   freighter, a hundred on the Titanic. Left as it is: with the cracks closed in `ShipStructure::section_at` the freighter's sinkings
   left the reference's, which the sim is held to.
