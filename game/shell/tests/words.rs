@@ -158,7 +158,7 @@ fn the_hud_speaks_french() {
         assert_eq!(words.seat_name(3), "Bot 3");
         assert_eq!(words.ordinal(1), "1er");
         assert_eq!(words.ordinal(4), "4e");
-        assert_eq!(words.goal(true), "Restez à bord tant qu'il flotte.");
+        assert_eq!(words.goal(true), "Restez à bord tant que le navire flotte.");
         assert_eq!(
             words.spectating_from(
                 &hud_text::OutLine {
@@ -172,7 +172,7 @@ fn the_hud_speaks_french() {
                     ..Default::default()
                 }
             ),
-            "À la mer — 5e sur 8   ·   par les yeux de Bot 3\nQ / E pour changer   ·   C caméra libre\nB fantôme"
+            "À la mer — 5e sur 8   ·   à travers les yeux de Bot 3\nQ / E pour changer   ·   C caméra libre\nB fantôme"
         );
         assert!(words.controls().starts_with(
             "WASD se déplacer  ·  Espace sauter  ·  F / clic gauche pousser  ·  Maj / clic droit tenir bon"
@@ -187,12 +187,12 @@ fn the_hud_speaks_french() {
     assert_eq!(dial_text::trim(&fr, 0.01), "Assiette +0,0°\nà plat");
     let height = dial_text::height(&fr, -2.25);
     assert!(
-        height == "2,3 m sous la mer" || height == "2,2 m sous la mer",
+        height == "2,3 m sous la flottaison" || height == "2,2 m sous la flottaison",
         "{height}"
     );
     assert_eq!(
         dial_text::lurch(&fr, -1.0, &fr.key("Shift")),
-        "EMBARDÉE SUR BÂBORD — TENEZ BON (Maj)"
+        "COUP DE GÎTE À BÂBORD — TENEZ BON (Maj)"
     );
     assert_eq!(fr.with_article("lifebuoy"), "la bouée");
     assert_eq!(menu_text::shown(&fr, "freighter"), "Cargo");
@@ -595,8 +595,8 @@ fn the_wounds_lead_the_fate_line() {
     });
     say(&french(), |words| {
         assert_eq!(
-            words.wounds(&told[..1], 4),
-            "Heurtée de plein fouet, la proue écrasée : 4 compartiments ouverts."
+            words.wounds(&told, 4),
+            "Choc frontal, proue écrasée\u{a0}; les coutures de la coque ont cédé\u{a0}: 4 compartiments ouverts."
         );
     });
 }
