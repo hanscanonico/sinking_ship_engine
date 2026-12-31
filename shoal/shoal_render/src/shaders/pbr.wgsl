@@ -60,6 +60,8 @@ const CLUNG_WHITE: vec3<f32> = vec3<f32>(0.79, 0.83, 0.88);
 const CLUNG_ROUGH: f32 = 0.5;
 // Metres it stands off her where it is whitest.
 const CLUNG_HIGH: f32 = 0.004;
+// Its white in a dip, which sees less of the sky.
+const CLUNG_DIPS: vec3<f32> = vec3<f32>(0.40, 0.48, 0.56);
 const CLUNG_STEEPEST: f32 = 0.5;
 
 // `n` leaned by foam that stands `high` metres off her there; asked of every pixel, for its slopes.
@@ -359,7 +361,7 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     n = normalize(t * tn.x + b * tn.y + n * tn.z);
     n = normalize(mix(n, geo, soaked.film * FILM_LEVELS));
     n = normalize(n + cross(vec3<f32>(0.0, 1.0, 0.0), geo) * soaked.sheds);
-    let heaped = clung_leans(normalize(mix(n, geo, clung)), i.world, CLUNG_HIGH * clung);
+    let heaped = clung_leans(normalize(mix(n, geo, clung)), i.world, CLUNG_HIGH * clung * (0.5 + 2.0 * foam_clung_stands));
     if (clung > 0.0) { n = heaped; }
     let own = figure_detail(n, i.world, i.uv, i.uv1, i.tangent.w, painted, soaked.wet);
     n = own.n;
@@ -381,7 +383,8 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     let a = rough * rough + 0.5 * g.sun_dir.w * air.eye.w;
 
     // Wet: darker, as water fills the surface's pores (its albedo toward its square).
-    let albedo = shade_albedo(mix(mix(painted, painted * painted, soaked.dark), CLUNG_WHITE, clung));
+    let foamed = mix(CLUNG_DIPS, CLUNG_WHITE, foam_clung_stands);
+    let albedo = shade_albedo(mix(mix(painted, painted * painted, soaked.dark), foamed, clung));
     let aired = mix(1.0, DROWNED_MIRRORS, soaked.drowned * (1.0 - metal));
     let f0 = shade_f0(mix(vec3<f32>(0.04 * aired), albedo, metal));
     let diffuse_col = albedo * (1.0 - metal);
