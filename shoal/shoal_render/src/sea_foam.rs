@@ -100,14 +100,25 @@ pub(crate) fn picture() -> Vec<[u8; 2]> {
 
 /// The open sea's own (`tools/make_sea_lace.py`): bubbles gathered by water that wells and turns.
 const LACE: &[u8] = include_bytes!("pictures/sea_lace.png");
-const LACE_SIZE: usize = 1024;
+/// And near the eye (`tools/make_sea_froth.py`): how late it tears, how open it lies, its climbs.
+const FROTH: &[u8] = include_bytes!("pictures/sea_froth.png");
+const DRAWN_SIZE: usize = 1024;
+
+fn drawn(png: &[u8]) -> image::DynamicImage {
+    let picture = image::load_from_memory_with_format(png, image::ImageFormat::Png)
+        .expect("src/pictures is fetched by git lfs pull");
+    let side = DRAWN_SIZE as u32;
+    assert_eq!((picture.width(), picture.height()), (side, side));
+    picture
+}
 
 pub(crate) fn lace() -> Vec<[u8; 1]> {
-    let read = image::load_from_memory_with_format(LACE, image::ImageFormat::Png);
-    let picture = read.expect("pictures/sea_lace.png is fetched by git lfs pull");
-    let grey = picture.into_luma8().into_raw();
-    assert_eq!(grey.len(), LACE_SIZE * LACE_SIZE, "the lace's side");
+    let grey = drawn(LACE).into_luma8().into_raw();
     grey.into_iter().map(|late| [late]).collect()
+}
+
+pub(crate) fn froth() -> Vec<[u8; 4]> {
+    drawn(FROTH).into_rgba8().pixels().map(|p| p.0).collect()
 }
 
 /// Each level half the last, its texels' means, down to one.
@@ -204,12 +215,37 @@ mod tests {
     fn a_threshold_covers_what_it_says() {
         covers_what_it_says(&picture());
         covers_what_it_says(&lace());
+        let late: Vec<[u8; 1]> = froth().iter().map(|texel| [texel[0]]).collect();
+        covers_what_it_says(&late);
     }
 
     #[test]
-    fn both_pictures_tile() {
+    fn its_pictures_tile() {
         tiles(&picture());
         tiles(&lace());
+        tiles(&froth());
+    }
+
+    #[test]
+    fn the_froth_is_level_in_all_and_read_as_it_was_drawn() {
+        let froth = froth();
+        for c in [2, 3] {
+            let sum: u64 = froth.iter().map(|texel| u64::from(texel[c])).sum();
+            let mean = sum as f32 / froth.len() as f32;
+            assert!((mean - 127.5).abs() < 1.0, "{mean}");
+        }
+        let tool = include_str!("../../../tools/make_sea_froth.py");
+        let shader = include_str!("shaders/ocean.wgsl");
+        for (drawn, read) in [("TILE", "FROTH_TILE"), ("STEEPEST", "FROTH_STEEPEST")] {
+            let told = tool
+                .lines()
+                .find_map(|l| l.strip_prefix(&format!("{drawn} = ")))
+                .expect("the tool tells it");
+            assert!(
+                shader.contains(&format!("const {read}: f32 = {told};")),
+                "{read}"
+            );
+        }
     }
 
     #[test]

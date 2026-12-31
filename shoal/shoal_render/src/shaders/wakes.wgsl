@@ -22,6 +22,10 @@ const HIGHEST: f32 = 0.55;
 const HEAP_LOW: f32 = 0.06;
 const HEAP_HIGH: f32 = 0.25;
 const HEAP_FALLS: f32 = 22.0;
+// So does a peak, by how far (m) it stands over the water round it, and whitens (a second).
+const PEAK_STANDS: f32 = 0.07;
+const PEAK_FALLS: f32 = 0.17;
+const PEAK_FOAM: f32 = 5.0;
 
 // Share of the sea's own chop her side throws back, and how deep in her it is driven (m).
 const THROWN_BACK: f32 = 0.75;
@@ -164,14 +168,18 @@ fn advance(
 
     let edge = f32(min(min(p.x, p.y), min(WAKE_SIZE - 1 - p.x, WAKE_SIZE - 1 - p.y)));
     let heaped = smoothstep(HEAP_LOW, HEAP_HIGH, here.x) * smoothstep(0.2, 0.7, foam_at(source));
-    let calms = CALMS + RIM_CALMS * (1.0 - smoothstep(0.0, RIM, edge)) + HEAP_FALLS * heaped;
+    // Over the mean of the water half a metre round it, by which a cone is told from a swell.
+    let about = 0.125 * (tile[c + 5].x + tile[c - 5].x + tile[c + 5 * TILE].x + tile[c - 5 * TILE].x
+        + tile[c + 4 * TILE + 4].x + tile[c + 4 * TILE - 4].x + tile[c - 4 * TILE + 4].x + tile[c - 4 * TILE - 4].x);
+    let peaks = smoothstep(PEAK_STANDS, PEAK_FALLS, here.x - about) * step(sea_contact.told.z, 0.5);
+    let calms = CALMS + RIM_CALMS * (1.0 - smoothstep(0.0, RIM, edge)) + HEAP_FALLS * max(heaped, peaks);
     var h = here.x + smoothed * exp(-calms * dt) - GRAVITY / WAKE_TEXEL * dt * dt * rise;
     h *= exp(-0.5 * calms * dt);
 
     let rest = (vec2<f32>(wakes.window.xy + p) + 0.5) * WAKE_TEXEL;
     let stood = riding(rest);
     var flow = old.zw * exp(-dt / FLOW_LASTS);
-    var made = 0.0;
+    var made = PEAK_FOAM * peaks;
     for (var k = 0u; k < u32(wakes.step.z); k = k + 1u) {
         let stir = wakes.stirs[k];
         let d = (stood.xy - stir.at.xy) / stir.at.z;

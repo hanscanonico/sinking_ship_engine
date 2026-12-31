@@ -18,7 +18,6 @@ mod exposure;
 mod foam_veil;
 mod frame;
 mod frame_group;
-mod froth;
 mod gpu;
 mod gtao;
 mod lens;

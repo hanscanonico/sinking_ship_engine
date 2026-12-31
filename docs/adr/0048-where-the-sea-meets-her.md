@@ -1,6 +1,6 @@
 # 0048 — Where the sea meets her
 
-Status: accepted (2026-12-07); revised by 0167, 0420, 0613 (foam torn both ways), 0617 (what is wet)
+Status: accepted (2026-12-07); revised by 0167, 0420, 0613 (foam torn both ways), 0617 (what is wet), 0628 (what of the foam slides)
 
 Summary: Where the sea meets her
 

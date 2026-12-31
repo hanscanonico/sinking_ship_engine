@@ -181,7 +181,6 @@ mod tests {
     fn its_climbs_are_told_over_what_the_shader_takes_them_for() {
         let told = format!("const VEIL_CLIMB: f32 = {};", CLIMB as f32 / SIZE as f32);
         assert!(include_str!("shaders/clear.wgsl").contains(&told), "{told}");
-        assert!(include_str!("shaders/ocean.wgsl").contains(&told), "{told}");
         let mean = |c: usize| {
             let sum: u64 = picture().iter().map(|texel| u64::from(texel[c])).sum();
             sum as f32 / (SIZE * SIZE) as f32
