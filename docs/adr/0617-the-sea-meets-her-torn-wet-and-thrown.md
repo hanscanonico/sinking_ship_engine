@@ -1,6 +1,6 @@
 # 0617 — The sea meets her torn, wet and thrown
 
-Status: accepted (2026-12-31); revised by 0618 (the white of what clings, and of the spray), 0620 (what is thrown: sheets)
+Status: accepted (2026-12-31); revised by 0618 (the white of what clings, and of the spray), 0620 (what is thrown: sheets), 0621 (the hem that clings)
 
 Summary: in a match the open sea strikes her: her bow throws it up in bursts, and crests slap her as she lies still (`side_spray.rs`: clots along the way they are thrown, and drops); foam clings to her plating in a torn hem over the line (`clings` in `sea_wash.wgsl`), a band over it is wet from the crests gone by, both by the sea as drawn, her wash and all; her wash ends in tongues; none of it in a film
 

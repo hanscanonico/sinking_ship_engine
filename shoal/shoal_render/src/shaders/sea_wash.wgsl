@@ -282,15 +282,30 @@ fn clings(p: vec3<f32>, along_by: vec2<f32>, over: f32, foot: f32) -> f32 {
     // Here it has just been thrown up and there it lies low: of one height all along, it was a fringe.
     let surges = mix(0.6, 1.9, smoothstep(0.2, 0.8, value_noise(vec2<f32>(along_by.y * 0.27, 13.0))));
     let hem = CLINGS_HIGH * white * surges * mix(0.3, 1.0, smoothstep(0.25, 0.75, lap));
-    let on = vec2<f32>(along_by.x, p.y * 0.7);
     // Finer than a pixel each stands at its mean.
     let seen = 1.0 - smoothstep(vec4<f32>(0.03, 0.012, 0.005, 0.002), vec4<f32>(0.10, 0.04, 0.016, 0.007), vec4<f32>(foot));
-    let torn = 0.5 + (value_noise(on * 7.0) - 0.5) * 0.7 * seen.x + (value_noise(on * 19.0 + 5.0) - 0.5) * 0.6 * seen.y
-        + (value_noise(on * 47.0 + 11.0) - 0.5) * 0.5 * seen.z + (value_noise(on * 121.0 + 17.0) - 0.5) * 0.4 * seen.w;
+    // Bent, and each size of it turned from the last: upright, a swimmer saw the noise's own squares.
+    var on = vec2<f32>(along_by.x, p.y * 0.62);
+    let sways = vec2<f32>(clings_of(on * 8.0, 0.8, 0.6), clings_of(on * 8.0 + 31.0, 0.6, 0.8)) * seen.x;
+    on += 0.05 * sways;
+    let curls = vec2<f32>(clings_of(on * 34.0, 0.28, 0.96), clings_of(on * 34.0 + 11.0, 0.96, 0.28)) * seen.y;
+    let bent = on + 0.011 * curls;
+    let grain = clings_of(bent * 147.0, 0.96, -0.28) * 0.34 * seen.w
+        + clings_of(bent * 360.0, 0.6, 0.8) * 0.2 * (1.0 - smoothstep(0.0008, 0.0025, foot));
+    let torn = 0.5 + clings_of(on * 9.0, 0.6, 0.8) * 0.75 * seen.x + clings_of(bent * 23.0, 0.8, -0.6) * 0.6 * seen.y
+        + clings_of(bent * 59.0, 0.28, 0.96) * 0.45 * seen.z + grain;
     let share = max(over, 0.0) / max(hem, 1e-3);
     // Thick at the sea, a film higher up: as white to its top it was cut out of paper.
-    let lace = smoothstep(0.36, 0.84, torn + 0.34 - 0.55 * share) * (0.45 + 0.6 * torn) * mix(1.0, 0.45, saturate(share));
-    let runs = value_noise(vec2<f32>(along_by.x * 41.0, p.y * 1.3)) * 0.65 + value_noise(on * vec2<f32>(97.0, 5.0)) * 0.35;
-    let run = smoothstep(0.62, 0.95, runs) * (1.0 - smoothstep(0.4, 2.2, share)) * (0.35 * torn) * seen.y;
+    let thick = torn + 0.40 - 0.62 * share;
+    let body = 0.42 + 0.55 * smoothstep(0.35, 1.05, thick) + 0.32 * grain;
+    let lace = smoothstep(0.30, 0.62, thick) * body * mix(1.0, 0.6, saturate(share));
+    let falls = value_noise(vec2<f32>(along_by.x * 37.0 + 1.6 * sways.x + 0.8 * curls.x, p.y * 1.6)) * 0.6
+        + value_noise(vec2<f32>(along_by.x * 83.0 + 2.1 * sways.x, p.y * 3.7)) * 0.4;
+    let run = smoothstep(0.60, 0.92, falls) * (1.0 - smoothstep(0.5, 2.4, share)) * 0.3 * seen.y;
     return clamp(max(lace, run), 0.0, 1.0) * smoothstep(0.03, 0.25, white) * (1.0 - smoothstep(0.06, 0.2, foot));
+}
+
+// About none, its lattice turned by an angle's cosine and sine.
+fn clings_of(p: vec2<f32>, c: f32, s: f32) -> f32 {
+    return value_noise(vec2<f32>(p.x * c - p.y * s, p.x * s + p.y * c)) - 0.5;
 }
