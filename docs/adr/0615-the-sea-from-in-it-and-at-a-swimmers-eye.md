@@ -1,6 +1,6 @@
 # 0615 — The sea from in it, and at a swimmer's eye
 
-Status: accepted (2026-12-31); extended by 0616 (its line on the eye, foam from below); revised by 0623 (that line)
+Status: accepted (2026-12-31); extended by 0616 (its line on the eye, foam from below), 0632 (finer ripples still); revised by 0623 (that line)
 
 Summary: with the eye in the open sea a pass of its own (`under_sea.wgsl`) draws the day going down through it, shafts of sun her hull stands in the way of, and the sea's face as drawn from below, by the frame's own sun, sky and clouds; `under.wgsl` is left her water inside; both had read the waves without what the sea has gone by her, so a swimmer over it saw only murk; near the eye the sea has ripples finer than its cascades and no sparks, which were white sequins there; no line of sky is ruled across a near wave
 

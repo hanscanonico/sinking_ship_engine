@@ -1,6 +1,6 @@
 # 0625 — Water full of air is lit by its ripples
 
-Status: accepted (2026-12-31)
+Status: accepted (2026-12-31); revised by 0632 (darker near the eye)
 
 Summary: the pale water between the sea's foam takes the sun by the way it leans (`AIRED_LEANS` in `ocean.wgsl`), no longer by the sun's height alone, which made it one flat turquoise; near the eye beaten water ripples more than the calm (`STIRRED`), not less; in a match only
 
