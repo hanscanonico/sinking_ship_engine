@@ -1,7 +1,7 @@
 //! Motion vectors' inputs (ADR 0037): a thing's last model is its own though others come and go.
 
 use bytemuck::{Pod, Zeroable};
-use glam::Mat4;
+use glam::{Mat4, Vec2};
 
 pub(crate) type Model = [[f32; 4]; 4];
 
@@ -29,6 +29,8 @@ pub(crate) struct MotionGpu {
     pub noise_view: wgpu::TextureView,
     /// Unjittered.
     prev_view_proj: Option<Mat4>,
+    /// How far the sea had gone by.
+    sea_gone: Option<Vec2>,
     /// Last frame's list hash and length; its models the renderer keeps.
     items: Option<(u64, usize)>,
 }
@@ -41,6 +43,16 @@ pub(crate) fn prev_model(last: &[Model], now: Model, place: u32) -> Model {
 fn apart(one: &Model, other: &Model) -> f32 {
     let along = |axis: usize| one[3][axis] - other[3][axis];
     along(0).hypot(along(1)).hypot(along(2))
+}
+
+/// None on the first frame, or where it jumped (a replay sought, a new match).
+fn went_by(before: Option<Vec2>, gone: Vec2) -> Vec2 {
+    let went = gone - before.unwrap_or(gone);
+    if went.length() < REACH {
+        went
+    } else {
+        Vec2::ZERO
+    }
 }
 
 /// Each place's in last frame's order where the lists differ: names (material, mesh) rise in both.
@@ -109,6 +121,7 @@ impl MotionGpu {
             capacity,
             noise_view: crate::noise::blue_noise_view(device, queue),
             prev_view_proj: None,
+            sea_gone: None,
             items: None,
         }
     }
@@ -142,9 +155,15 @@ impl MotionGpu {
         prev
     }
 
+    /// Metres it went by since the last frame.
+    pub fn sea_went(&mut self, gone: Vec2) -> Vec2 {
+        went_by(self.sea_gone.replace(gone), gone)
+    }
+
     /// Nothing moved before the next frame: a cut, or a jump of the eye.
     pub fn forget(&mut self) {
         self.prev_view_proj = None;
+        self.sea_gone = None;
         self.items = None;
     }
 
@@ -195,6 +214,15 @@ mod tests {
     fn what_is_new_has_no_motion_and_what_is_known_has_its_own() {
         assert_eq!(prev_model(&[at(2.0)], at(1.0), NEW), at(1.0));
         assert_eq!(prev_model(&[at(2.0)], at(1.0), 0), at(2.0));
+    }
+
+    #[test]
+    fn the_sea_goes_by_a_step_at_a_time_and_never_by_a_jump() {
+        let at = Vec2::new(40.0, -3.0);
+        assert_eq!(went_by(None, at), Vec2::ZERO);
+        let step = Vec2::new(0.1, -0.02);
+        assert!((went_by(Some(at), at + step) - step).length() < 1e-4);
+        assert_eq!(went_by(Some(at), Vec2::ZERO), Vec2::ZERO);
     }
 
     #[test]

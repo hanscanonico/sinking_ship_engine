@@ -32,6 +32,8 @@ const SLAP_FOAM: f32 = 1.6;
 const PUSH_FOAM: f32 = 2.2;
 const PUSH_FULL: f32 = 0.06;
 const BOW_HEAPS: f32 = 2.6;
+// Metres off her side its farthest tongues are made.
+const SIDE_REACH: f32 = 8.5;
 // Seconds white water lasts, and the lace it leaves.
 const FOAM_WHITE: f32 = 2.6;
 const FOAM_LACE: f32 = 11.0;
@@ -188,7 +190,8 @@ fn advance(
     if (hull_given()) {
         let there = stood.xy + sea_contact.stream.xy;
         let hull = off_hull(there);
-        if (hull.x < 4.0) {
+        let filmed = sea_contact.told.z > 0.5;
+        if (hull.x < select(SIDE_REACH, 4.0, filmed)) {
             // Her side throws the sea's chop back: it stands twice as high against her.
             let within = smoothstep(0.0, -0.3, hull.x) * smoothstep(-2.0 * WALL, -WALL, hull.x);
             h = mix(h, stood.z * THROWN_BACK, within);
@@ -202,7 +205,11 @@ fn advance(
             let slap = max(abs(h - here.x) / dt - SLAPS, 0.0);
             let ragged = contact_noise2(stood.xy * 1.9);
             made += close * slap * SLAP_FOAM * (0.3 + 1.4 * ragged);
-            let wide = exp(-max(hull.x, 0.0) * mix(1.2, 0.45, churn)) * step(-0.6, hull.x);
+            // To a wandering line: cut at one distance with a sixth of it left, it ended ruled.
+            let wanders = 0.65 * contact_noise2(stood.xy * 0.13 + 40.0) + 0.35 * contact_noise2(stood.xy * 0.41 + 11.0);
+            let runs = mix(2.4, SIDE_REACH, smoothstep(0.28, 0.72, wanders));
+            let ends = select(1.0 - smoothstep(0.65 * runs, runs, hull.x), 1.0, filmed);
+            let wide = exp(-max(hull.x, 0.0) * mix(1.2, select(0.36, 0.45, filmed), churn)) * step(-0.6, hull.x) * ends;
             made += wide * churn * PUSH_FOAM * (0.4 + 1.2 * ragged);
             h += dt * push * close * (ragged - 0.5) * 3.0;
             // Under way, her bow heaps the sea up along her.

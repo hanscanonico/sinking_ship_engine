@@ -41,7 +41,7 @@ const CLOTS: f32 = 60.0;
 const DROPS: f32 = 340.0;
 
 /// Linear, strength as alpha. Much bluer it was smoke beside the foam, much warmer it was dust.
-const CLOT: Vec4 = Vec4::new(1.2, 1.19, 1.17, 0.74);
+const CLOT: Vec4 = Vec4::new(1.24, 1.27, 1.29, 0.74);
 const DROP: Vec4 = Vec4::new(1.0, 1.0, 1.0, 0.9);
 /// A clot's length along its way, of its width.
 const LONG: f32 = 1.8;

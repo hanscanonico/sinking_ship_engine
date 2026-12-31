@@ -4,11 +4,13 @@
 #import catmull_rom
 
 // Was minus is, in UV; `d` reverse-Z, so the sky (w 0) moves by the camera's turn alone.
-fn camera_motion(uv: vec2<f32>, d: f32) -> vec2<f32> {
+fn camera_motion(uv: vec2<f32>, d: f32, sea: bool) -> vec2<f32> {
     let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
     let h = t.inv_view_proj * vec4<f32>(ndc, d, 1.0);
     let now = t.view_proj * h;
-    let was = t.prev_view_proj * h;
+    // The sea that streams by her was elsewhere: looked for where it is now, its foam was smeared.
+    let streams = sea && abs(h.y - t.went.y * h.w) < t.went.w * h.w;
+    let was = t.prev_view_proj * select(h, h - vec4<f32>(t.went.x, 0.0, t.went.z, 0.0) * h.w, streams);
     let a = now.xy / now.w;
     let b = was.xy / was.w;
     return (b - a) * vec2<f32>(0.5, -0.5);
@@ -33,9 +35,10 @@ fn over_prepass(px: vec2<i32>) -> bool {
 // Its item's from the prepass, else the camera's.
 fn motion_at(px: vec2<i32>) -> vec2<f32> {
     let v = textureLoad(velocity_tex, px, 0).xy;
-    if (v.x < NO_VELOCITY * 0.5 && !over_prepass(px)) { return v; }
+    let sea = over_prepass(px);
+    if (v.x < NO_VELOCITY * 0.5 && !sea) { return v; }
     let uv = (vec2<f32>(px) + 0.5) * t.screen.zw;
-    return camera_motion(uv, textureLoad(depth_tex, px, 0));
+    return camera_motion(uv, textureLoad(depth_tex, px, 0), sea);
 }
 
 @group(0) @binding(0) var color_tex: texture_2d<f32>;

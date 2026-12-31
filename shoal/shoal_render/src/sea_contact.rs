@@ -135,8 +135,10 @@ impl SeaContactGpu {
         queue: &wgpu::Queue,
         sea: Option<&OceanSettings>,
         hull: Option<&HullAfloat>,
+        filmed: f32,
     ) {
-        let u = uniform(sea, hull);
+        let mut u = uniform(sea, hull);
+        u.told[2] = filmed;
         queue.write_buffer(&self.uniform, 0, &bytemuck::bytes_of(&u)[..WINDOW as usize]);
     }
 }
