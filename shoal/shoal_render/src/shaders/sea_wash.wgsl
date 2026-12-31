@@ -213,6 +213,8 @@ fn wash_high(water: vec2<f32>, foot: f32) -> f32 {
 
 // How white the foam it left clings to her where `sea_wetness` was last asked.
 var<private> foam_clung: f32 = 0.0;
+// And there, from its dips to its tops, how far it stands: all as white, it was cut-out paper.
+var<private> foam_clung_stands: f32 = 1.0;
 
 // `live` off in the depth prepass, which runs before the cascades: the mean sea there.
 fn sea_wetness(p: vec3<f32>, n: vec3<f32>, reach: f32, foot: f32, live: bool) -> f32 {
@@ -300,10 +302,17 @@ fn clings(p: vec3<f32>, along_by: vec2<f32>, over: f32, foot: f32) -> f32 {
     // Thick at the sea, a film higher up: as white to its top it was cut out of paper.
     let thick = torn + 0.40 - 0.62 * share;
     let body = 0.42 + 0.55 * smoothstep(0.35, 1.05, thick) + 0.32 * grain;
-    let lace = smoothstep(0.30, 0.62, thick) * body * mix(1.0, 0.6, saturate(share));
+    // Its edge softer and its plate seen through it the higher it is: cut hard, its top was flames.
+    let thins = saturate(share);
+    let lace = smoothstep(0.30, 0.62 + 0.45 * thins, thick) * body * mix(1.0, 0.5, thins);
     let falls = value_noise(vec2<f32>(along_by.x * 37.0 + 1.6 * sways.x + 0.8 * curls.x, p.y * 1.6)) * 0.6
         + value_noise(vec2<f32>(along_by.x * 83.0 + 2.1 * sways.x, p.y * 3.7)) * 0.4;
-    let run = smoothstep(0.60, 0.92, falls) * (1.0 - smoothstep(0.5, 2.4, share)) * 0.3 * seen.y;
+    foam_clung_stands = smoothstep(0.05, 1.0, torn);
+    // Close to, each run is a sheaf of threads: whole, it was a blurred beam.
+    let threads = value_noise(vec2<f32>(along_by.x * 230.0 + 4.0 * sways.x, p.y * 5.0)) * 0.6
+        + value_noise(vec2<f32>(along_by.x * 510.0 + 7.0 * sways.x, p.y * 13.0)) * 0.4;
+    let parted = mix(1.0, 2.0 * smoothstep(0.52, 0.82, threads), 1.0 - smoothstep(0.0008, 0.0024, foot));
+    let run = smoothstep(0.60, 0.92, falls) * (1.0 - smoothstep(0.5, 2.4, share)) * 0.3 * seen.y * parted;
     let under = smoothstep(-CLINGS_UNDER, -0.6 * CLINGS_UNDER, over);
     return clamp(max(lace, run), 0.0, 1.0) * under * smoothstep(0.03, 0.25, white) * (1.0 - smoothstep(0.06, 0.2, foot));
 }
