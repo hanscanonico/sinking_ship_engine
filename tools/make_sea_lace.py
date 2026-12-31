@@ -45,11 +45,11 @@ def soft_by(values, texels):
     return np.fft.ifft2(np.fft.fft2(values) * np.exp(-2 * (np.pi * far * texels) ** 2)).real
 
 
-def gathered(dice, all_cells, bubbles, steps_on):
-    """How many bubbles lie on each texel in the end."""
+def gathered(dice, all_cells, bubbles, steps_on, tall=1.0):
+    """How many bubbles lie on each texel in the end; its cells so many times as tall as wide."""
     steps = np.fft.fftfreq(SIDE, 1 / SIDE)
     kx, ky = np.meshgrid(steps, steps)
-    far = np.hypot(kx, ky)
+    far = np.hypot(kx, ky * tall)
     far[0, 0] = 1
     x = dice.random(bubbles, dtype=np.float32) * SIDE
     y = dice.random(bubbles, dtype=np.float32) * SIDE
@@ -61,8 +61,8 @@ def gathered(dice, all_cells, bubbles, steps_on):
             turn = 2 * np.pi * step / steps_on * (cells / 9) ** 0.6
             sx, sy = slopes(one * np.cos(turn) + other * np.sin(turn), kx, ky)
             wx, wy = slopes(up * np.cos(0.6 * turn) + up_too * np.sin(0.6 * turn), kx, ky)
-            east += pace * (wells * wx - (1 - wells) * sy)
-            south += pace * (wells * wy + (1 - wells) * sx)
+            east += pace / tall**0.3 * (wells * wx - (1 - wells) * sy)
+            south += pace * tall**0.3 * (wells * wy + (1 - wells) * sx)
         at = texel(x, y)
         shaken = [dice.normal(0, JITTER, bubbles).astype(np.float32) for _ in range(2)]
         x = (x + east.ravel()[at].astype(np.float32) + shaken[0]) % SIDE

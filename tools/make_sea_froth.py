@@ -42,23 +42,29 @@ def creased(dice, cells, far):
     return np.minimum(np.abs(field) / (1.6 * field.std()), 1)
 
 
-def piled(dice, heap, whole):
+def piled(dice, heap, whole, sizes, mm):
     """The top of them all (mm)."""
     top = (heap - 0.8).ravel()
-    for wide, strewn in PILED:
+    for wide, strewn in sizes:
         x, y = dice.random((2, strewn)) * SIDE
         lands = dice.random(strewn) < np.clip(1.3 * whole.ravel()[texel(x, y)], 0.05, 1)
         x, y = x[lands], y[lands]
         by = wide * dice.uniform(0.85, 1.15, len(x))
-        middle = heap.ravel()[texel(x, y)] + by * MM * dice.uniform(-1.5, -0.25, len(x))
+        middle = heap.ravel()[texel(x, y)] + by * mm * dice.uniform(-1.5, -0.25, len(x))
         reach = int(np.ceil(1.15 * wide)) + 1
         for down in range(-reach, reach + 1):
             for across in range(-reach, reach + 1):
                 at_x, at_y = np.floor(x) + across, np.floor(y) + down
                 left = by**2 - (at_x + 0.5 - x) ** 2 - (at_y + 0.5 - y) ** 2
                 on = left > 0
-                np.maximum.at(top, texel(at_x[on], at_y[on]), middle[on] + MM * np.sqrt(left[on]))
+                np.maximum.at(top, texel(at_x[on], at_y[on]), middle[on] + mm * np.sqrt(left[on]))
     return top.reshape(SIDE, SIDE)
+
+
+def packed(late, opens, top, mm):
+    climbs = [(np.roll(top, -1, a) - np.roll(top, 1, a)) / (2 * mm) for a in (1, 0)]
+    told = [(opens - 0.25) / 0.9] + [0.5 + c / (2 * STEEPEST) for c in climbs]
+    return np.dstack([late] + [(t.clip(0, 1) * 255).round().astype(np.uint8) for t in told])
 
 
 def picture():
@@ -69,12 +75,10 @@ def picture():
     lies = gathered(dice, CELLS, GATHERS, STEPS) * (SIDE * SIDE / GATHERS)
     whole = 1 - np.exp(-(0.45 * soft_by(lies, 2.2) + 0.55 * soft_by(lies, 9)).clip(0) / WHOLE)
     heaps = sum(share * creased(dice, cells, far) for cells, share in CREASES)
-    top = piled(dice, SHEET * whole + HEAPS * heaps * whole**2, whole)
+    top = piled(dice, SHEET * whole + HEAPS * heaps * whole**2, whole, PILED, MM)
     late = ranked(9 * soft_by(whole, 1) + 0.22 * soft_by(top, 0.8) + 0.2 * top)
     opens = 0.75 + 0.055 * (top - soft_by(top, 6)) + 0.03 * (top - soft_by(top, 24))
-    climbs = [(np.roll(top, -1, a) - np.roll(top, 1, a)) / (2 * MM) for a in (1, 0)]
-    told = [(opens - 0.25) / 0.9] + [0.5 + c / (2 * STEEPEST) for c in climbs]
-    return np.dstack([late] + [(t.clip(0, 1) * 255).round().astype(np.uint8) for t in told])
+    return packed(late, opens, top, MM)
 
 
 if __name__ == "__main__":
