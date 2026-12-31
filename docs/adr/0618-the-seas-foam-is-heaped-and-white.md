@@ -1,6 +1,6 @@
 # 0618 — The sea's foam is heaped and white, and ends in tongues
 
-Status: accepted (2026-12-31)
+Status: accepted (2026-12-31); revised by 0619 (lace only where it thins)
 
 Summary: the sea's foam has heaps and dips told from its own picture (`Foam::stands`), a dip losing the sun before the sky, so far apart that the tonemap keeps them; a high sun's light whitens in it, a low one's gold stays; its picture is read by the pixel's own shape (an anisotropic sampler); her side makes it out to a line that wanders from 2.4 to 8.5 m, where it was cut at 4; TAA looks for the sea where it was before it streamed by her
 
