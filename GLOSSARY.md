@@ -497,6 +497,10 @@ Her water's small waves and the foam that rides them, run near the eye over the 
 stirred by bodies, thrown back by walls. Drawn only: no rule reads them.
 _Avoid_: wakes (the sea's own), waves (the sea's), water simulation
 
+**Her wash**:
+The sea she has beaten white as she goes: along each side of her, closing astern into her wake.
+_Avoid_: trail, skirt (the foam round a ship that lies still)
+
 **Veil**:
 The foam on her water: a sheet full of bubbles, torn by holes, whole on crests and gone where her
 water is calm.

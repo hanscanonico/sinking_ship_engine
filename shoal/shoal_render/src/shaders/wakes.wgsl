@@ -181,7 +181,7 @@ fn advance(
         let away = d * (stir.at.w * 0.8);
         flow += (stir.going.xy * 0.7 + away - flow) * near * min(dt * 6.0, 1.0);
         // Ragged, so a body's foam is never a disc.
-        let rag = 0.35 + 1.3 * contact_noise(stood.x * 2.7 + stood.y * 1.9 + f32(k) * 7.0) * contact_noise(stood.y * 3.3 - stood.x * 1.3);
+        let rag = 0.2 + 0.95 * contact_noise2(stood.xy * 3.3 + f32(k) * 7.0);
         made += stir.going.z * near * rag;
     }
 
@@ -200,7 +200,7 @@ fn advance(
             let churn = 1.0 - exp(-push / PUSH_FULL);
             let close = exp(-max(hull.x, 0.0) * 1.4) * step(-0.6, hull.x);
             let slap = max(abs(h - here.x) / dt - SLAPS, 0.0);
-            let ragged = contact_noise((stood.x + stood.y) * 1.1 + dot(stood.xy, vec2<f32>(0.3, -0.9)) * 2.1);
+            let ragged = contact_noise2(stood.xy * 1.9);
             made += close * slap * SLAP_FOAM * (0.3 + 1.4 * ragged);
             let wide = exp(-max(hull.x, 0.0) * mix(1.2, 0.45, churn)) * step(-0.6, hull.x);
             made += wide * churn * PUSH_FOAM * (0.4 + 1.2 * ragged);

@@ -33,6 +33,8 @@ meshopt-pure = { version = "1.3", default-features = false }
 indexmap.workspace = true
 num-traits = "0.2"
 thiserror = "2"
+# Reads the sea's foam (ADR 0613).
+image.workspace = true
 
 # DXC stood in for, its shaders kept on disk (ADR 0334): the versions wgpu has already.
 [target.'cfg(windows)'.dependencies]
@@ -46,9 +48,6 @@ windows = { version = "0.62", features = [
     "System_Power",
 ] }
 windows-core = "0.62"
-
-[dev-dependencies]
-image.workspace = true
 
 [lints]
 workspace = true

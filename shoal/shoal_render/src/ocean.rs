@@ -16,21 +16,21 @@ use crate::wakes::{SeaRead, SeaStir, Wakes};
 
 pub const MAX_WAVES: usize = spec::SHARED_WAVES;
 
-/// Ten metres up, m/s; 6 is the top of Beaufort 3 (a gentle breeze, scattered whitecaps).
-const WIND_SPEED: f32 = 6.0;
-/// Metres; past about 80 km at 6 m/s the sea is fully developed.
-const FETCH: f32 = 50_000.0;
+/// Ten metres up, m/s; 7.5 is Beaufort 4 (a moderate breeze, whitecaps fairly often).
+const WIND_SPEED: f32 = 7.5;
+/// Metres; past about 125 km at 7.5 m/s the sea is fully developed.
+const FETCH: f32 = 45_000.0;
 /// Metres, metres, radians off the wind's.
-const SWELL_HEIGHT: f32 = 0.4;
-const SWELL_WAVELENGTH: f32 = 120.0;
+const SWELL_HEIGHT: f32 = 0.5;
+const SWELL_WAVELENGTH: f32 = 90.0;
 const SWELL_ANGLE: f32 = 0.45;
 /// A Gerstner wave's steepness: sharper crests, flatter troughs.
 const CHOPPINESS: f32 = 0.8;
 const FOAM: f32 = 0.7;
 /// Foam where the Jacobian falls under `FOAM_BELOW`; it fades to a third in `FOAM_FADE` s.
-const FOAM_BELOW: f32 = 0.82;
-const FOAM_WIDTH: f32 = 0.25;
-const FOAM_FADE: f32 = 3.0;
+const FOAM_BELOW: f32 = 0.88;
+const FOAM_WIDTH: f32 = 0.08;
+const FOAM_FADE: f32 = 3.5;
 /// HDRP's scattering colour's strength: thin crests glow with the light through them.
 const SCATTERING: f32 = 1.0;
 pub const SEED: u32 = 1912;
@@ -116,6 +116,8 @@ pub struct OceanSettings {
     pub going: Vec2,
     /// Metres aft of a hull's stem that another water has its foam: the sea lays none there.
     pub told: f32,
+    /// Of a hull's full way: how strong a wash and wake the sea draws of its going.
+    pub wash: f32,
     /// The first `MAX_SEA_RINGS` are drawn.
     pub rings: Vec<SeaRing>,
 }
@@ -142,6 +144,7 @@ impl Default for OceanSettings {
             gone: Vec2::ZERO,
             going: Vec2::ZERO,
             told: 0.0,
+            wash: 0.0,
             rings: Vec::new(),
         }
     }
@@ -331,7 +334,9 @@ const GRID_RADIUS: f32 = 100_000.0;
 pub(crate) struct OceanGpu {
     sim: OceanSim,
     wakes: Wakes,
+    /// Her water's inside; the open sea's is `lace`.
     pub foam: wgpu::TextureView,
+    lace: wgpu::TextureView,
     pipeline: wgpu::RenderPipeline,
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
@@ -393,12 +398,13 @@ impl OceanGpu {
             },
         );
         let foam = crate::sea_foam::texture(device, queue, "sea foam", crate::sea_foam::picture());
+        let lace = crate::sea_foam::texture(device, queue, "sea lace", crate::sea_foam::lace());
         let parts = Parts {
             uniform: &uniform,
             sim: &sim,
             sampler: &sampler,
             wakes: &wakes,
-            foam: &foam,
+            lace: &lace,
         };
         let bind_group = group(device, &layout, &parts, scene);
         let module = crate::shader(device, "ocean", "ocean");
@@ -437,6 +443,7 @@ impl OceanGpu {
             sim,
             wakes,
             foam,
+            lace,
             pipeline,
             vertices,
             indices,
@@ -503,7 +510,7 @@ impl OceanGpu {
             sim: &self.sim,
             sampler: &self.sampler,
             wakes: &self.wakes,
-            foam: &self.foam,
+            lace: &self.lace,
         };
         self.bind_group = group(device, &self.layout, &parts, scene);
     }
@@ -534,7 +541,7 @@ struct Parts<'a> {
     sim: &'a OceanSim,
     sampler: &'a wgpu::Sampler,
     wakes: &'a Wakes,
-    foam: &'a wgpu::TextureView,
+    lace: &'a wgpu::TextureView,
 }
 
 fn group(
@@ -558,7 +565,7 @@ fn group(
             bind::sampler(7, scene.sampler),
             bind::view(8, parts.wakes.face()),
             bind::whole(9, parts.wakes.window()),
-            bind::view(10, parts.foam),
+            bind::view(10, parts.lace),
         ],
     )
 }

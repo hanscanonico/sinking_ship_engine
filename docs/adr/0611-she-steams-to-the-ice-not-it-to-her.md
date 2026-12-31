@@ -1,6 +1,6 @@
 # 0611 — She steams to the ice, not it to her
 
-Status: accepted (2026-12-30)
+Status: accepted (2026-12-30); revised by 0613 (her wake in a match)
 
 Summary: a match's sea goes by her as the iceberg in it does, so that she is seen to steam up to the ice and not the ice to come at her: the berg lies still in the water (`Iceberg::stream` gives `OceanSettings.gone` and `going`), waves, foam, wreckage, smoke and flags go with it, and she leaves the film's wake (`wake.rs`, one home for both); she cruises at 0.7 of the root of her length in m/s, 4.5 at least (`CRUISE_*`), has her engines astern for the last 8 s, and comes to rest after the scrape; the sim's bodies in the sea still stay beside her
 

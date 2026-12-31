@@ -236,7 +236,6 @@ impl Play {
             view.frame(r, between, eye, &mut frame.items, &mut lights, grains);
             foam.extend(view.foam().iter().map(spray::foam));
         }
-        self.leave_wake(frame, &mut foam);
         self.film_wake(r, frame, &mut foam, grains);
         r.set_foam_patches(&foam);
         self.film_lamps(&mut lights);
