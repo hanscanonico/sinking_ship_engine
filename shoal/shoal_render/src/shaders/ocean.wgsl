@@ -163,6 +163,9 @@ const PORTS_MOST: f32 = 5.0;
 const CONTACT_LINE: f32 = 0.16;
 // Metres off her plates the sea thins over, by the mean of its rags.
 const JOINS_HER: f32 = 0.14;
+// How white the sea is churned at her foot, and metres off her by the mean.
+const CHURNED: f32 = 0.95;
+const CHURNED_WIDE: f32 = 0.9;
 const CONTACT_FOAM: f32 = 0.4;
 // Metres of wash about what stands in the sea: ice, a boat, wreckage.
 const WASH: f32 = 2.8;
@@ -862,6 +865,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     var joins = vec2<f32>(0.0);
     // Bubbles drift out a metre or two under its edge: cut off with it, the foam was a decal.
     let fringe = select(wakes_at(i.rest, FRINGE).w, 0.0, air.eye.w > 0.5);
+    let beside = max(max(fringe, wake.w), max(wash.foam, bow.foam));
     if (drawn) {
         let uv = i.clip.xy * g.screen.zw;
         let here = behind_at(uv);
@@ -887,6 +891,10 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
                 // By her lines too, less what she flares: a hand's or a rivet's edge alone scratched the sea.
                 let from_her = max(off, abs(hers.z) - hull_section(hers.x).x - 0.25);
                 joins = 1.0 - smoothstep(vec2<f32>(0.25, 0.0), vec2<f32>(1.0, 0.14), vec2<f32>(from_her / (JOINS_HER * (0.15 + 1.7 * ragged))));
+                // What falls back off her is churned white at her foot: bare, the sea was cut there with a knife.
+                let heaps = 0.6 * value_noise(vec2<f32>(by * 1.1, 0.25 * t + 17.0)) + 0.4 * ragged;
+                let churned = smoothstep(0.02, 0.25, beside);
+                line = max(line, CHURNED * churned * (1.0 - smoothstep(0.15, 1.0, from_her / (CHURNED_WIDE * (0.2 + 1.6 * heaps) + 0.5 * foot))));
                 // No deeper than the foam on her goes, and to her plates alone: a fender stands off her.
                 let hung = hull_local(here.xyz);
                 joins *= (1.0 - smoothstep(0.03, 0.12, foot)) * (1.0 - smoothstep(0.05, 0.11, i.world.y - here.y))

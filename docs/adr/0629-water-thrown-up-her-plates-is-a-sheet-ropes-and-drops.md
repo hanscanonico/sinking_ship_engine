@@ -1,6 +1,6 @@
 # 0629 — Water thrown up her plates is a sheet, ropes and drops
 
-Status: accepted (2026-12-31)
+Status: accepted (2026-12-31); revised by 0634 (near the eye: small, thin and hardly leant)
 
 Summary: in a match the water that clings to her plating is read from a picture of its own (`tools/make_sea_splash.py`, `sea_foam::splash`, `clings` in `sea_wash.wgsl`): the froth's piled bubbles (0628) on a sheet drawn out into ropes, with drops that flew off it; as the water drops, the thin of the sheet goes first, then its ropes, the drops last, and a film stays between them; it stands on her plates, leans their light by its own climbs, and is read again wider and, a hand from the eye, finer
 
