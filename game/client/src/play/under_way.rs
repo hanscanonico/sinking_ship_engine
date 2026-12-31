@@ -1,11 +1,9 @@
 //! Her way through a match's sea, which goes by her as the ice in it does (ADR 0611).
 
 use super::Play;
-use crate::her_frame::HerFrame;
-use crate::wake;
 use drawing::iceberg::Stream;
 use glam::Vec3;
-use shoal_render::{FoamPatch, Renderer};
+use shoal_render::Renderer;
 
 impl Play {
     /// None in a film, whose shots tell their own.
@@ -23,13 +21,7 @@ impl Play {
         if let Some(sea) = r.ocean.as_mut().filter(|_| self.intro.is_none()) {
             let stream = self.stream();
             (sea.gone, sea.going) = (stream.gone, stream.going);
-        }
-    }
-
-    pub fn leave_wake(&self, frame: &HerFrame, out: &mut Vec<FoamPatch>) {
-        if let Some(hull) = &frame.afloat {
-            let way = self.stream().way;
-            out.extend(wake::foam(hull, self.ship_matrix(), way, false));
+            sea.wash = stream.way.clamp(0.0, 1.0);
         }
     }
 

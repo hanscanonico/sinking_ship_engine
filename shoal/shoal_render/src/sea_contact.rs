@@ -72,7 +72,7 @@ pub(crate) fn uniform(sea: Option<&OceanSettings>, hull: Option<&HullAfloat>) ->
     let mut u = SeaContactU {
         sea: [level, drawn, height, 0.0],
         stream: sea.map_or([0.0; 4], |o| [o.gone.x, o.gone.y, o.going.x, o.going.y]),
-        told: [sea.map_or(0.0, |o| o.told), 0.0, 0.0, 0.0],
+        told: sea.map_or([0.0; 4], |o| [o.told, o.wash, 0.0, 0.0]),
         cascades: PATCHES.map(|p| [1.0 / p, p / SIZE as f32, 0.0, 0.0]),
         to_hull: Mat4::IDENTITY.to_cols_array_2d(),
         ends: [0.0, 1.0, 0.0, 0.0],

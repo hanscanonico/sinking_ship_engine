@@ -98,10 +98,22 @@ pub(crate) fn picture() -> Vec<[u8; 2]> {
     rafts.into_iter().zip(fine).map(|(r, f)| [r, f]).collect()
 }
 
+/// The open sea's own (`tools/make_sea_lace.py`): bubbles gathered by water that wells and turns.
+const LACE: &[u8] = include_bytes!("pictures/sea_lace.png");
+const LACE_SIZE: usize = 1024;
+
+pub(crate) fn lace() -> Vec<[u8; 1]> {
+    let read = image::load_from_memory_with_format(LACE, image::ImageFormat::Png);
+    let picture = read.expect("pictures/sea_lace.png is fetched by git lfs pull");
+    let grey = picture.into_luma8().into_raw();
+    assert_eq!(grey.len(), LACE_SIZE * LACE_SIZE, "the lace's side");
+    grey.into_iter().map(|late| [late]).collect()
+}
+
 /// Each level half the last, its texels' means, down to one.
 fn levels<const N: usize>(picture: Vec<[u8; N]>) -> Vec<Vec<u8>> {
+    let mut side = picture.len().isqrt();
     let mut levels = vec![picture];
-    let mut side = SIZE;
     while side > 1 {
         let last = levels.last().expect("the level over it");
         let half = side / 2;
@@ -118,7 +130,7 @@ fn levels<const N: usize>(picture: Vec<[u8; N]>) -> Vec<Vec<u8>> {
     levels.into_iter().map(|l| l.concat()).collect()
 }
 
-/// Of two bytes a texel, or of four.
+/// Square, of one byte a texel, of two or of four.
 pub(crate) fn texture<const N: usize>(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -126,8 +138,10 @@ pub(crate) fn texture<const N: usize>(
     picture: Vec<[u8; N]>,
 ) -> wgpu::TextureView {
     use wgpu::util::DeviceExt;
+    let side = picture.len().isqrt() as u32;
     let levels = levels(picture);
     let format = match N {
+        1 => wgpu::TextureFormat::R8Unorm,
         2 => wgpu::TextureFormat::Rg8Unorm,
         _ => wgpu::TextureFormat::Rgba8Unorm,
     };
@@ -137,8 +151,8 @@ pub(crate) fn texture<const N: usize>(
             &wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
-                    width: SIZE as u32,
-                    height: SIZE as u32,
+                    width: side,
+                    height: side,
                     depth_or_array_layers: 1,
                 },
                 mip_level_count: levels.len() as u32,
@@ -159,10 +173,8 @@ pub(crate) fn texture<const N: usize>(
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_threshold_covers_what_it_says() {
-        let picture = picture();
-        for c in 0..2 {
+    fn covers_what_it_says<const N: usize>(picture: &[[u8; N]]) {
+        for c in 0..N {
             for cover in [0.1f32, 0.4, 0.8] {
                 let least = ((1.0 - cover) * 256.0) as u8;
                 let over = picture.iter().filter(|p| p[c] >= least).count();
@@ -172,21 +184,32 @@ mod tests {
         }
     }
 
-    #[test]
-    fn it_tiles() {
-        let picture = picture();
+    fn tiles<const N: usize>(picture: &[[u8; N]]) {
+        let size = picture.len().isqrt();
         let step = |a: usize, b: usize| (f32::from(picture[a][0]) - f32::from(picture[b][0])).abs();
         let mean = |pairs: &dyn Fn(usize) -> (usize, usize)| {
-            let sum: f32 = (0..SIZE).map(pairs).map(|(a, b)| step(a, b)).sum();
-            sum / SIZE as f32
+            let sum: f32 = (0..size).map(pairs).map(|(a, b)| step(a, b)).sum();
+            sum / size as f32
         };
-        let inside = mean(&|y| (y * SIZE + 200, y * SIZE + 201));
-        let seam = mean(&|y| (y * SIZE + SIZE - 1, y * SIZE));
-        let below = mean(&|x| ((SIZE - 1) * SIZE + x, x));
+        let inside = mean(&|y| (y * size + 200, y * size + 201));
+        let seam = mean(&|y| (y * size + size - 1, y * size));
+        let below = mean(&|x| ((size - 1) * size + x, x));
         assert!(
             seam < inside * 2.0 && below < inside * 2.0,
             "{inside} {seam} {below}"
         );
+    }
+
+    #[test]
+    fn a_threshold_covers_what_it_says() {
+        covers_what_it_says(&picture());
+        covers_what_it_says(&lace());
+    }
+
+    #[test]
+    fn both_pictures_tile() {
+        tiles(&picture());
+        tiles(&lace());
     }
 
     #[test]

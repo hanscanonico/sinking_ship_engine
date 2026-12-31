@@ -5,7 +5,7 @@ struct SeaContact {
     sea: vec4<f32>,
     // How far its water has gone by (xy, m) and how fast it goes (zw, m/s), world x and z.
     stream: vec4<f32>,
-    // x metres aft of a hull's stem that another water has its foam.
+    // x metres aft of a hull's stem that another water has its foam, y of its full way (`wash`).
     told: vec4<f32>,
     // Per cascade: x 1 / its patch (m), y its texel (m).
     cascades: array<vec4<f32>, 3>,
@@ -111,6 +111,11 @@ fn hull_section(x: f32) -> vec3<f32> {
     return mix(a, b, f);
 }
 
+// How far her wash has taken over from what a hull that lies still beats up.
+fn under_way() -> f32 {
+    return smoothstep(0.1, 0.35, sea_contact.told.y);
+}
+
 // How fast the water going by runs into her side there (m/s): her bow's flare, none amidships.
 fn hull_meets(q: vec3<f32>) -> f32 {
     let going = sea_contact.stream.zw;
@@ -138,6 +143,16 @@ fn contact_noise(x: f32) -> f32 {
     let f = fract(x);
     let u = f * f * (3.0 - 2.0 * f);
     return mix(contact_hash(c), contact_hash(c + 1), u);
+}
+
+fn contact_noise2(p: vec2<f32>) -> f32 {
+    let c = vec2<i32>(floor(p));
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let row = c.y * 7919;
+    let near = mix(contact_hash(c.x + row), contact_hash(c.x + 1 + row), u.x);
+    let far = mix(contact_hash(c.x + row + 7919), contact_hash(c.x + 1 + row + 7919), u.x);
+    return mix(near, far, u.y);
 }
 
 // `live` off in the depth prepass, which runs before the cascades: the mean sea there.

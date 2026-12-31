@@ -143,7 +143,6 @@ fn take(play: &mut Play, r: &mut Renderer, args: &Args) {
         );
     }
     let mut frame = play.her_frame(Moment::Still, None);
-    play.leave_wake(&frame, &mut foam);
     r.set_foam_patches(&foam);
     frame.items.extend(drawn);
     play.fly(r, r.time, 0.0, &mut frame.items, &mut grains);
