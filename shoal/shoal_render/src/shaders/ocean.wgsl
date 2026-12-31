@@ -121,6 +121,8 @@ const CROSSED: vec2<f32> = vec2<f32>(0.8253, 0.5647);
 const FINE_NEAR: vec2<f32> = vec2<f32>(0.003, 0.014);
 const FINE_SMALL: vec2<f32> = vec2<f32>(3.7, 9.3);
 const FINE_LEANS: f32 = 0.6;
+// And how much steeper in beaten water, by a gust's measure.
+const STIRRED: f32 = 1.6;
 // And the variance of the slopes between them.
 const FINE_ROUGH: f32 = 0.00008;
 // The cover of the lace a broken crest leaves behind it.
@@ -219,6 +221,8 @@ const FOAM_WRAP: f32 = 0.25;
 // White light come back up through a metre of the sea from the air beaten into it.
 const AIRED: vec3<f32> = vec3<f32>(0.13, 0.28, 0.28);
 const AIRED_WHITENS: f32 = 0.7;
+// How its light goes by the way the water leans: how much, and between what shares.
+const AIRED_LEANS: vec3<f32> = vec3<f32>(2.2, 0.15, 1.45);
 // Metres the air under her foam is spread over.
 const FRINGE: f32 = 1.6;
 // The foam's picture is drawn out along her by so much.
@@ -699,7 +703,10 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         stands += f.y * select(1.0, SWELL_THIN, c == 0u);
         if (c == 1u) { broad = slope; }
     }
-    if (drawn && air.eye.w < 0.5) { slope += fine_ripples(i.rest, foam_foot) * gust * (1.0 - 0.5 * wash.smoothed); }
+    if (drawn && air.eye.w < 0.5) {
+        let calmed = gust * (1.0 - 0.5 * wash.smoothed);
+        slope += fine_ripples(i.rest, foam_foot) * mix(calmed, STIRRED, smoothstep(0.05, 0.5, max(wake.w, wash.foam)));
+    }
     slope *= fade;
     stretch *= fade;
     // The shifted surface's normal: the slopes over how much the shift stretched it.
@@ -821,12 +828,15 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let bubbled = smoothstep(0.05, 0.35, max(wake.w, max(wash.foam, bow.foam)));
     let in_reach = select((1.0 - smoothstep(0.003, 0.012, foam_foot)) * bubbled, 0.0, air.eye.w > 0.5);
     if (in_reach > 0.0 && airy > 0.0) {
-        let clouds = value_noise(i.rest * 5.1 - t * 0.15) * 0.6 + value_noise(i.rest * 14.0 + t * 0.2) * 0.4;
+        let clouds = value_noise(i.rest * 5.1 - t * 0.15) * 0.45 + value_noise(i.rest * 14.0 + t * 0.2) * 0.33 + value_noise(i.rest * 41.0) * 0.22;
         airy *= mix(1.0, 1.7 * smoothstep(0.25, 0.8, clouds) + 0.25, in_reach);
     }
     // A low sun's gold through it was bottle green.
     let in_air = mix(g.sun_color.rgb, vec3<f32>(dot(g.sun_color.rgb, vec3<f32>(0.2126, 0.7152, 0.0722))), select(AIRED_WHITENS, 0.0, air.eye.w > 0.5));
-    let pale = AIRED * (sky_irr / PI + in_air * (sun_up * 0.3 * sun_in)) + body * 0.6;
+    // Lit just under its skin, by the way that leans: by the sun's height alone it was flat paint.
+    let more = clamp(1.0 + AIRED_LEANS.x * (dot(n, l) - sun_up) / max(sun_up, 0.3), AIRED_LEANS.y, AIRED_LEANS.z);
+    let leant = sun_up * select(more, 1.0, air.eye.w > 0.5);
+    let pale = AIRED * (sky_irr / PI + in_air * (leant * 0.3 * sun_in)) + body * 0.6;
     body = mix(body, pale, airy * 0.6);
 
     // The sun's glitter: GGX no finer than its disc, all but that near the eye; Smith's masking.

@@ -1,6 +1,6 @@
 # 0624 — Foam near the eye has height, and holes
 
-Status: accepted (2026-12-31)
+Status: accepted (2026-12-31); revised by 0625 (the water in its holes)
 
 Summary: the sea's foam stands 6 to 10 cm over the water, and the eye's ray goes on into it until it strikes a heap (`foam_sunk` in `ocean.wgsl`), so that one hides the dip behind it; where it is thick near the eye it opens in holes a hand to a metre wide (`opened`), for whole over some metres it was a dune; in a match only
 

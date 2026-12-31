@@ -1,6 +1,6 @@
 # 0619 — Her wash boils by her, and opens into lace
 
-Status: accepted (2026-12-31); revised by 0624 (thick foam opens near the eye)
+Status: accepted (2026-12-31); revised by 0624 (thick foam opens near the eye), 0625 (its bubbles' clouds, and how the pale water is lit)
 
 Summary: the sea's foam is heaps without holes where it is freshly beaten (`foam_boils`, by its cover) and lace only where it thins; her wash's cover gathers and opens in clumps that go by with the water (`clumped`), which take nothing from it under way; the pale water full of air lies under the foam and 1.6 m past it (`FRINGE`), not in a ring of ten metres round her; no light comes green through beaten water
 
