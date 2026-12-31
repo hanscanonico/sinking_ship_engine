@@ -168,7 +168,7 @@ const FOAM_ALBEDO: f32 = 0.72;
 // Foam near the eye: a pixel's metres it is whole and gone at, its veil's tiles and bubbles' (m).
 const FROTH_NEAR: vec2<f32> = vec2<f32>(0.0025, 0.0085);
 const FROTH_WIDE: vec2<f32> = vec2<f32>(1.3, 0.53);
-const FROTH_BUBBLES: vec2<f32> = vec2<f32>(0.092, 0.036);
+const FROTH_BUBBLES: vec2<f32> = vec2<f32>(0.061, 0.026);
 // A pixel's metres between which its bubbles are taken twice as wide.
 const BUBBLES_GROW: vec2<f32> = vec2<f32>(0.00035, 0.0008);
 // How far it tears the lace, how soft its edge is, how far past it bubbles lie one deep.
@@ -179,6 +179,10 @@ const FROTH_HIGH: f32 = 0.018;
 // How dark the widest bubbles are of themselves, and the dips between heaps.
 const FROTH_DARK: vec2<f32> = vec2<f32>(0.22, 0.32);
 const DOMES: f32 = 0.55;
+// Its small bubbles' domes of the wide ones', its heaps' metres high, how dark their creases are.
+const SMALL_DOMES: f32 = 0.35;
+const WHIPPED_HIGH: f32 = 0.006;
+const WHIPPED_DARK: f32 = 0.22;
 const CELLS_STEEPEST: f32 = 2.0;
 const FOAM_WET: f32 = 0.24;
 const FOAM_GLINT_MOST: f32 = 40.0;
@@ -1055,6 +1059,8 @@ struct Froth {
     walls: f32,
     wide: f32,
     climbs: vec2<f32>,
+    // How high on its own small heaps, 0 in a crease.
+    whipped: f32,
 };
 
 // How far on the water the pixel to the right and the one under it are (`fs` tells it).
@@ -1084,7 +1090,7 @@ fn froth_at(p: vec2<f32>, foot: f32, thin: f32) -> Froth {
     let turns = (fine.zw - 0.5) * (0.3 / (FROTH_WIDE.y * VEIL_CLIMB));
     let climbs = across + vec2<f32>(turns.x * 0.8 + turns.y * 0.6, turns.y * 0.8 - turns.x * 0.6);
     // The wide ones float out to its rims: all over it, they were a lizard's skin.
-    let coarse = smoothstep(0.58, 0.66, value_noise(p * 6.1 + 4.1) * 0.65 + value_noise(p * 23.0) * 0.35 + 0.34 * (thin - 0.6));
+    let coarse = smoothstep(0.64, 0.74, value_noise(p * 6.1 + 4.1) * 0.65 + value_noise(turned * 23.0) * 0.35 + 0.9 * (thin - 0.8));
     let beaten = smoothstep(0.45, 0.8, value_noise(p * 1.3 + 11.7));
     // Farther off only the wide ones are seen: at one size they were plates close to, or a blur here.
     let off = smoothstep(BUBBLES_GROW.x, BUBBLES_GROW.y, foot);
@@ -1100,8 +1106,51 @@ fn froth_at(p: vec2<f32>, foot: f32, thin: f32) -> Froth {
     out.tears = 0.7 * wide.x + 0.3 * fine.x - 0.5;
     out.walls = mix(0.45, mix(small.x, big.x, coarse), kept);
     out.wide = mix(0.25 * small.w, big.w, coarse) * kept;
-    out.climbs = FROTH_HIGH * climbs + mix(domes_small, domes_big, coarse) * (DOMES * kept);
+    // All of one size and as round, its small ones were scales: heaps a thumb wide lie over them.
+    let whips = 1.0 - smoothstep(0.0015, 0.006, foot);
+    out.whipped = 0.6;
+    out.climbs = FROTH_HIGH * climbs + mix(domes_small * SMALL_DOMES, domes_big, coarse) * (DOMES * kept);
+    if (whips > 0.0) {
+        let heaps = whipped(p);
+        out.whipped = mix(0.6, heaps.x, whips);
+        out.climbs += heaps.yz * (WHIPPED_HIGH * whips * (1.0 - 0.7 * coarse));
+    }
     return out;
+}
+
+// Froth's own heaps, a thumb wide and less, each size turned from the last; and how they climb.
+fn whipped(p: vec2<f32>) -> vec3<f32> {
+    let bent = p + 0.012 * vec2<f32>(value_noise(p * 31.0), value_noise(p * 31.0 + 7.3));
+    let once = vec2<f32>(bent.x * 0.8 - bent.y * 0.6, bent.x * 0.6 + bent.y * 0.8);
+    let twice = vec2<f32>(bent.x * 0.28 - bent.y * 0.96, bent.x * 0.96 + bent.y * 0.28);
+    let wide = noise_climbs(once * 23.0 + 3.0);
+    let mid = noise_climbs(twice * 67.0 + 17.0);
+    let fine = noise_climbs(once * 163.0 + 29.0);
+    // `heaped_by`, on the wide ones only: creased at every size it was a maze.
+    let off = 2.0 * wide.x - 1.0;
+    let round = sqrt(off * off + 0.012);
+    let once_by = wide.yz * (0.4 * 23.0 * 1.55 * 2.0 * off / round) + fine.yz * (0.26 * 163.0);
+    let twice_by = mid.yz * (0.34 * 67.0);
+    return vec3<f32>(
+        min(1.55 * (round - 0.06), 1.0) * 0.4 + mid.x * 0.34 + fine.x * 0.26,
+        vec2<f32>(once_by.x * 0.8 + once_by.y * 0.6, once_by.y * 0.8 - once_by.x * 0.6)
+            + vec2<f32>(twice_by.x * 0.28 + twice_by.y * 0.96, twice_by.y * 0.28 - twice_by.x * 0.96),
+    );
+}
+
+// `value_noise`, and how it climbs along x and y.
+fn noise_climbs(p: vec2<f32>) -> vec3<f32> {
+    let c = vec2<i32>(floor(p));
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let du = 6.0 * f * (1.0 - f);
+    let a = foam_hash01(c);
+    let b = foam_hash01(c + vec2<i32>(1, 0));
+    let e = foam_hash01(c + vec2<i32>(0, 1));
+    let h = foam_hash01(c + vec2<i32>(1, 1));
+    let near = mix(a, b, u.x);
+    let far = mix(e, h, u.x);
+    return vec3<f32>(mix(near, far, u.y), mix(b - a, h - e, u.y) * du.x, (far - near) * du.y);
 }
 
 fn foam_raft(p: vec2<f32>, foot: f32) -> f32 {
@@ -1165,7 +1214,7 @@ fn foam_at(p: vec2<f32>, flow: vec2<f32>, t: f32, cover: f32, foot: f32) -> Foam
     var edge = mix(0.17, 0.5, blur);
     let least = 1.05 - 1.15 * cover;
     var f: Foam;
-    var froth = Froth(0.0, 0.0, 0.0, vec2<f32>(0.0));
+    var froth = Froth(0.0, 0.0, 0.0, vec2<f32>(0.0), 0.0);
     let bumps = vec2<f32>(east - here, south - here);
     let near = select(1.0 - smoothstep(FROTH_NEAR.x, FROTH_NEAR.y, foot), 0.0, air.eye.w > 0.5);
     f.stands = 0.0;
@@ -1193,7 +1242,8 @@ fn foam_at(p: vec2<f32>, flow: vec2<f32>, t: f32, cover: f32, foot: f32) -> Foam
         let threads = smoothstep(1.0 - 0.9 * left, 1.25 - 0.6 * left, froth.walls) * 0.8 * left + 0.08 * left;
         f.cover = mix(f.cover, max(heaped_so, threads) * 0.97 * smoothstep(0.0, 0.08, cover), near);
         let lump = smoothstep(0.25, 0.7, foam_raft(at, 0.05));
-        f.tone = 1.0 - near * (FROTH_DARK.x * froth.wide * (1.0 - froth.walls) + FROTH_DARK.y * (1.0 - lump));
+        let creased = WHIPPED_DARK * (1.0 - smoothstep(0.1, 0.6, froth.whipped));
+        f.tone = 1.0 - near * (FROTH_DARK.x * froth.wide * (1.0 - froth.walls) + FROTH_DARK.y * (1.0 - lump) + creased);
     }
     // Heaps as well as bubbles: what is white is lit and shaded across, or it lies like paint.
     let heap = max(FOAM_HEAPS, 2.0 * foot);
