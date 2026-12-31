@@ -46,8 +46,16 @@ const DRAWN_FOOT: f32 = 0.12;
 const CUT_WITHIN: f32 = 0.04;
 const CUT_LOOKS: u32 = 10u;
 const LAPS_OVER: f32 = 0.0004;
-// How much thinner its line on the eye is than her rooms', whose face laps.
-const LINE_THIN: f32 = 2.4;
+// How high it laps up the glass over the cut, and half its line's width there, metres.
+const LAPS: f32 = 0.0026;
+const LINE: f32 = 0.001;
+const LINE_DARK: f32 = 0.55;
+const LINE_BENDS: f32 = 0.0015;
+// The bubbles she beats down: how far off they are looked for, what a metre of them hides.
+const CLOUD_FAR: f32 = 5.0;
+const CLOUD_STEPS: u32 = 12u;
+const CLOUD_HIDES: f32 = 3.0;
+const CLOUD_LIGHT: f32 = 0.32;
 
 struct Sea {
     @builtin(position) clip: vec4<f32>,
@@ -160,14 +168,80 @@ fn cut_at(along: f32, upright: bool, zero: f32, grown: vec2<f32>) -> vec2<f32> {
     return vec2<f32>(0.5 * (low + high) + LAPS_OVER, f32(low > least && high < most && seen > 0.2));
 }
 
-fn cut_off(i: Sea, uv: vec2<f32>) -> f32 {
+fn cut_of(i: Sea, k: i32) -> f32 {
     var a = i.cut_a;
     var b = i.cut_b;
-    let at = clamp(select(uv.x, uv.y, i.upright > 0u) * 8.0 - 0.5, 0.0, 6.999);
-    let k = u32(at);
-    let one = select(a[k % 4u], b[k % 4u], k > 3u);
-    let two = select(a[(k + 1u) % 4u], b[(k + 1u) % 4u], k > 2u);
-    return mix(one, two, fract(at));
+    let at = u32(clamp(k, 0, 7));
+    return select(a[at % 4u], b[at % 4u], at > 3u);
+}
+
+// Curved through its eight places: joined straight, the line had corners.
+fn cut_off(i: Sea, along: f32) -> f32 {
+    let at = clamp(along * 8.0 - 0.5, 0.0, 7.0);
+    let k = min(i32(at), 6);
+    let f = at - f32(k);
+    let a = cut_of(i, k - 1);
+    let b = cut_of(i, k);
+    let c = cut_of(i, k + 1);
+    let d = cut_of(i, k + 2);
+    return b + 0.5 * f * (c - a + f * (2.0 * a - 5.0 * b + 4.0 * c - d + f * (3.0 * (b - c) + d - a)));
+}
+
+// The line on the glass `along` it: metres it has climbed, half its width, and how it glints.
+fn glass_line(along: f32, t: f32) -> vec3<f32> {
+    let slow = noise(vec2<f32>(along * 5.0 + t * 0.9, t * 0.7));
+    let quick = noise(vec2<f32>(along * 14.0 - t * 1.3, t * 1.6 + 5.0));
+    let fine = noise(vec2<f32>(along * 41.0 + t * 0.6, t * 2.1 + 9.0));
+    let wide = noise(vec2<f32>(along * 9.0 - t * 0.8, t * 0.5 + 3.0));
+    let glints = noise(vec2<f32>(along * 23.0 + t, t * 1.4));
+    return vec3<f32>(LAPS * (1.1 * slow * slow + 0.35 * quick + 0.12 * fine), LINE * (0.5 + 1.1 * wide), smoothstep(0.45, 0.8, glints));
+}
+
+// Thin and dark where the glass bends the light away, with a broken bright thread on its lip.
+fn sea_lined(clear: vec4<f32>, seen: vec3<f32>, over: f32, line: vec3<f32>, round: vec3<f32>) -> vec4<f32> {
+    let at = over / line.y;
+    let c = mix(seen, clear.rgb, smoothstep(-0.35, 0.35, at));
+    let dark = exp(-(at + 0.3) * (at + 0.3) * 4.0);
+    let lip = exp(-(at - 0.55) * (at - 0.55) * 12.0) * line.z;
+    return vec4<f32>(c * (1.0 - LINE_DARK * dark) + round * 1.3 * lip, clear.a);
+}
+
+fn solid_noise(p: vec3<f32>) -> f32 {
+    let k = floor(p.z);
+    let f = p.z - k;
+    let turn = vec2<f32>(37.0, 17.0);
+    return mix(value_noise(p.xy + k * turn), value_noise(p.xy + (k + 1.0) * turn), f * f * (3.0 - 2.0 * f));
+}
+
+// What the bubbles she beats down send along a look, and how much of what is past them they hide.
+fn bubbles_seen(i: Sea, eye: vec3<f32>, dir: vec3<f32>, path: f32, first: f32, t: f32) -> vec4<f32> {
+    let most = min(path, CLOUD_FAR);
+    var clear = 1.0;
+    var light = vec3<f32>(0.0);
+    var last = 0.0;
+    for (var k = 0u; k < CLOUD_STEPS; k = k + 1u) {
+        // Nearly in sheets: looked for anywhere along the way, they were a blur.
+        let s = most * pow((f32(k) + mix(0.5, first, 0.3)) / f32(CLOUD_STEPS), 1.4);
+        let p = eye + dir * s;
+        let level = i.face.x + dot(i.face.yz, p.xz - eye.xz);
+        let deep = max(mix(level, sea_contact.sea.x, smoothstep(0.8, 4.0, s)) - p.y, 0.0);
+        let water = p.xz - sea_contact.stream.xy;
+        let white = max(wakes_at(water, 0.15).w, way_wash(p.xz, 0.15).foam);
+        if (white > 0.03) {
+            // They billow down and rise again as they go by with the water.
+            let at = vec3<f32>(dot(water, vec2<f32>(0.8, 0.6)), p.y - 0.09 * t, dot(water, vec2<f32>(-0.6, 0.8)));
+            let round = solid_noise(at * 2.7) * 0.44 + solid_noise(at.zxy * 6.9 + 9.0) * 0.31 + solid_noise(at.yzx * 18.0 + 3.0) * 0.25;
+            let plume = smoothstep(0.47, 0.64, round);
+            let goes = white * (0.05 + 0.42 * plume);
+            // None against the eye: there they are single, and as a cloud they were fog.
+            let thick = white * smoothstep(0.1, 0.5, white) * exp(-deep / goes) * (0.08 + plume) * smoothstep(0.25, 0.9, s);
+            let kept = exp(-CLOUD_HIDES * thick * (s - last));
+            light += i.day * exp(-DOWN * deep * 2.0 - SEEN * s) * (clear * (1.0 - kept));
+            clear *= kept;
+        }
+        last = s;
+    }
+    return vec4<f32>(light * CLOUD_LIGHT * pre_exposure(), clear);
 }
 
 @vertex
@@ -316,10 +390,18 @@ fn fs(i: Sea) -> @location(0) vec4<f32> {
     let t = under.scatter.w;
     let eye = under.eye.xyz;
     let clear = textureSampleLevel(scene, samp, i.uv, 0.0);
-    let over = (over_plane(i.uv, i.face) - cut_off(i, i.uv)) * LINE_THIN;
-    if (over > MENISCUS) { return clear; }
+    let along = select(i.uv.x, i.uv.y, i.upright > 0u);
+    let line = glass_line(along, t);
+    let raised = over_plane(i.uv, i.face) - cut_off(i, along);
+    let over = raised - line.x;
+    if (over > 2.0 * line.y) { return clear; }
 
-    let uv = clamp(i.uv + swayed(i.uv, t) * SWAY + vec2<f32>(0.0, on_line(over) * 0.05), vec2<f32>(0.001), vec2<f32>(0.999));
+    // Climbed over the cut, it shows what lies as far under it: over it the frame has the air.
+    let zero = over_plane(vec2<f32>(0.0), i.face);
+    let grown = vec2<f32>(over_plane(vec2<f32>(1.0, 0.0), i.face), over_plane(vec2<f32>(0.0, 1.0), i.face)) - zero;
+    let sinks = 2.6 * max(raised, 0.0) + LINE_BENDS * smoothstep(-0.005, 0.0, raised);
+    let bent = i.uv + swayed(i.uv, t) * SWAY - grown * (sinks / dot(grown, grown));
+    let uv = clamp(bent, vec2<f32>(0.001), vec2<f32>(0.999));
     let dir = normalize(world_at(uv, 0.5) - eye);
     let z = depth_at(uv);
     var far = FARTHEST;
@@ -360,5 +442,6 @@ fn fs(i: Sea) -> @location(0) vec4<f32> {
     let each = whole / (SHAFT_LOST * f32(SHAFT_STEPS));
     seen += i.sun * SENT * shafts * (each * sun_phase(dot(dir, l)) * pre_exposure());
     seen += (i.day + i.sun) * SENT * exp(-DOWN * sunk) * (MOTE_LIGHT * pre_exposure() * motes(eye, dir, path, t));
-    return lined(clear, seen, over, i.round);
+    let cloud = bubbles_seen(i, eye, dir, path, first, t);
+    return sea_lined(clear, seen * cloud.w + cloud.rgb, over, line, i.round);
 }
