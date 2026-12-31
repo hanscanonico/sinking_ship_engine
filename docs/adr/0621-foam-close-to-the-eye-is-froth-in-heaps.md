@@ -1,6 +1,6 @@
 # 0621 — Foam close to the eye is froth in heaps
 
-Status: accepted (2026-12-31)
+Status: accepted (2026-12-31); revised by 0622 (the hem ends under the sea)
 
 Summary: a swimmer sees the sea's foam as froth in heaps a thumb wide and less (`whipped` in `ocean.wgsl`), its small bubbles' domes a third as high and its wide bubbles only on the thin rims and two thirds as wide; the foam that clings to her plates is bent, each size of its noise turned from the last, and drains in crooked runs, where the noise's squares were seen; in a match only
 
