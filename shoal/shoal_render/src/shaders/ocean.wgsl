@@ -67,8 +67,6 @@ fn under_her_deck(p: vec3<f32>) -> bool {
 @group(1) @binding(10) var foam_picture: texture_2d<f32>;
 // The froth near the eye: x how late it tears, y how open it lies, zw how it climbs.
 @group(1) @binding(11) var foam_froth: texture_2d<f32>;
-// The cascades', but by the shape of a pixel that lies long on the water.
-@group(1) @binding(12) var foam_sampler: sampler;
 
 const CASCADE_SIZE: f32 = 256.0;
 const LAST_MIP: f32 = 8.0;

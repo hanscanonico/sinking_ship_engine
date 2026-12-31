@@ -340,13 +340,16 @@ pub(crate) struct OceanGpu {
     /// `foam_veil.rs`'s, for her water inside.
     pub veil: wgpu::TextureView,
     froth: wgpu::TextureView,
+    /// Water thrown up her plates; the frame's binding 42.
+    pub splash: wgpu::TextureView,
     pipeline: wgpu::RenderPipeline,
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     index_count: u32,
     uniform: wgpu::Buffer,
     sampler: wgpu::Sampler,
-    foam_sampler: wgpu::Sampler,
+    /// The same, but by the shape of a pixel that lies long; the frame's binding 43.
+    pub foam_sampler: wgpu::Sampler,
     layout: wgpu::BindGroupLayout,
     bind_group: wgpu::BindGroup,
 }
@@ -376,7 +379,6 @@ impl OceanGpu {
                 bind::FRAGMENT.sampler(7),
                 bind::FRAGMENT.texture(10, wgpu::TextureViewDimension::D2),
                 bind::FRAGMENT.texture(11, wgpu::TextureViewDimension::D2),
-                bind::FRAGMENT.sampler(12),
             ],
         );
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
@@ -413,11 +415,11 @@ impl OceanGpu {
         let veil =
             crate::sea_foam::texture(device, queue, "foam veil", crate::foam_veil::picture());
         let froth = crate::sea_foam::texture(device, queue, "froth", crate::sea_foam::froth());
+        let splash = crate::sea_foam::texture(device, queue, "splash", crate::sea_foam::splash());
         let parts = Parts {
             uniform: &uniform,
             sim: &sim,
             sampler: &sampler,
-            foam_sampler: &foam_sampler,
             lace: &lace,
             froth: &froth,
         };
@@ -461,6 +463,7 @@ impl OceanGpu {
             lace,
             veil,
             froth,
+            splash,
             pipeline,
             vertices,
             indices,
@@ -527,7 +530,6 @@ impl OceanGpu {
             uniform: &self.uniform,
             sim: &self.sim,
             sampler: &self.sampler,
-            foam_sampler: &self.foam_sampler,
             lace: &self.lace,
             froth: &self.froth,
         };
@@ -568,7 +570,6 @@ struct Parts<'a> {
     uniform: &'a wgpu::Buffer,
     sim: &'a OceanSim,
     sampler: &'a wgpu::Sampler,
-    foam_sampler: &'a wgpu::Sampler,
     lace: &'a wgpu::TextureView,
     froth: &'a wgpu::TextureView,
 }
@@ -594,7 +595,6 @@ fn group(
             bind::sampler(7, scene.sampler),
             bind::view(10, parts.lace),
             bind::view(11, parts.froth),
-            bind::sampler(12, parts.foam_sampler),
         ],
     )
 }

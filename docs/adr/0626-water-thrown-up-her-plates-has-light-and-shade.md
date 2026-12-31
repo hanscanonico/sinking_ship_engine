@@ -1,6 +1,6 @@
 # 0626 — Water thrown up her plates has light and shade
 
-Status: accepted (2026-12-31); revised by 0627 (its runs farther off, and the line at the sea)
+Status: accepted (2026-12-31); revised by 0627 (its runs farther off, and the line at the sea), 0629 (what clings is a picture, its runs are gone)
 
 Summary: the foam on her plating is white on its tops and a shaded blue in its dips (`foam_clung_stands` in `sea_wash.wgsl`, `CLUNG_DIPS` in `pbr.wgsl`) and stands off her by 2 to 10 mm, it thins to a see-through film toward its top, and close to the eye the water running down over it is in threads a few millimetres wide; in a match only
 

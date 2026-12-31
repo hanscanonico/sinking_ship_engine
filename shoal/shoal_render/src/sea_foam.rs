@@ -102,6 +102,8 @@ pub(crate) fn picture() -> Vec<[u8; 2]> {
 const LACE: &[u8] = include_bytes!("pictures/sea_lace.png");
 /// And near the eye (`tools/make_sea_froth.py`): how late it tears, how open it lies, its climbs.
 const FROTH: &[u8] = include_bytes!("pictures/sea_froth.png");
+/// And thrown up her plates (`tools/make_sea_splash.py`), told as the froth is.
+const SPLASH: &[u8] = include_bytes!("pictures/sea_splash.png");
 const DRAWN_SIZE: usize = 1024;
 
 fn drawn(png: &[u8]) -> image::DynamicImage {
@@ -117,8 +119,16 @@ pub(crate) fn lace() -> Vec<[u8; 1]> {
     grey.into_iter().map(|late| [late]).collect()
 }
 
+fn in_four(png: &[u8]) -> Vec<[u8; 4]> {
+    drawn(png).into_rgba8().pixels().map(|p| p.0).collect()
+}
+
 pub(crate) fn froth() -> Vec<[u8; 4]> {
-    drawn(FROTH).into_rgba8().pixels().map(|p| p.0).collect()
+    in_four(FROTH)
+}
+
+pub(crate) fn splash() -> Vec<[u8; 4]> {
+    in_four(SPLASH)
 }
 
 /// Each level half the last, its texels' means, down to one.
@@ -224,19 +234,28 @@ mod tests {
         tiles(&picture());
         tiles(&lace());
         tiles(&froth());
+        tiles(&splash());
     }
 
     #[test]
-    fn the_froth_is_level_in_all_and_read_as_it_was_drawn() {
-        let froth = froth();
-        for c in [2, 3] {
-            let sum: u64 = froth.iter().map(|texel| u64::from(texel[c])).sum();
-            let mean = sum as f32 / froth.len() as f32;
-            assert!((mean - 127.5).abs() < 1.0, "{mean}");
+    fn froth_and_splash_are_level_in_all_and_read_as_they_were_drawn() {
+        for picture in [froth(), splash()] {
+            for c in [2, 3] {
+                let sum: u64 = picture.iter().map(|texel| u64::from(texel[c])).sum();
+                let mean = sum as f32 / picture.len() as f32;
+                assert!((mean - 127.5).abs() < 1.0, "{mean}");
+            }
         }
-        let tool = include_str!("../../../tools/make_sea_froth.py");
-        let shader = include_str!("shaders/ocean.wgsl");
-        for (drawn, read) in [("TILE", "FROTH_TILE"), ("STEEPEST", "FROTH_STEEPEST")] {
+        let froth_tool = include_str!("../../../tools/make_sea_froth.py");
+        let splash_tool = include_str!("../../../tools/make_sea_splash.py");
+        let ocean = include_str!("shaders/ocean.wgsl");
+        let wash = include_str!("shaders/sea_wash.wgsl");
+        for (tool, drawn, shader, read) in [
+            (froth_tool, "TILE", ocean, "FROTH_TILE"),
+            (froth_tool, "STEEPEST", ocean, "FROTH_STEEPEST"),
+            (splash_tool, "TILE", wash, "SPLASH_TILE"),
+            (froth_tool, "STEEPEST", wash, "SPLASH_STEEPEST"),
+        ] {
             let told = tool
                 .lines()
                 .find_map(|l| l.strip_prefix(&format!("{drawn} = ")))

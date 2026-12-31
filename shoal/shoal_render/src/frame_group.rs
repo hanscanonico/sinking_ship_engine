@@ -66,6 +66,9 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             bind::VERTEX.storage(40),
             // What she heaps the sea up by (ADR 0616): binding 41.
             bind::BOTH.texture(41, wgpu::TextureViewDimension::D2),
+            // What it throws up her plates: bindings 42 and 43.
+            bind::FRAGMENT.texture(42, wgpu::TextureViewDimension::D2),
+            bind::FRAGMENT.sampler(43),
         ],
     )
 }
@@ -169,6 +172,8 @@ pub(crate) fn make(
             bind::whole(39, &mirror.uniform),
             bind::whole(40, drawn),
             bind::view(41, ocean.wakes_face()),
+            bind::view(42, &ocean.splash),
+            bind::sampler(43, &ocean.foam_sampler),
         ],
     )
 }
