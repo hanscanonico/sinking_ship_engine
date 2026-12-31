@@ -65,12 +65,10 @@ fn under_her_deck(p: vec3<f32>) -> bool {
 @group(1) @binding(7) var edge_sampler: sampler;
 // How late each texel of foam thins away (`sea_foam::lace`).
 @group(1) @binding(10) var foam_picture: texture_2d<f32>;
-// foam_veil.rs's: x how late it tears, y how deep in a bubble, zw how x climbs.
-@group(1) @binding(11) var foam_veil: texture_2d<f32>;
-// froth.rs's bubbles: x 1 on a wall, yz how the dome climbs, w how wide it is.
-@group(1) @binding(12) var foam_cells: texture_2d<f32>;
+// The froth near the eye: x how late it tears, y how open it lies, zw how it climbs.
+@group(1) @binding(11) var foam_froth: texture_2d<f32>;
 // The cascades', but by the shape of a pixel that lies long on the water.
-@group(1) @binding(13) var foam_sampler: sampler;
+@group(1) @binding(12) var foam_sampler: sampler;
 
 const CASCADE_SIZE: f32 = 256.0;
 const LAST_MIP: f32 = 8.0;
@@ -169,25 +167,21 @@ const FOAM_FINE_TILE: f32 = 3.1;
 const FOAM_GRAIN_TILE: f32 = 0.9;
 const LACE_TEXELS: f32 = 1024.0;
 const FOAM_ALBEDO: f32 = 0.72;
-// Foam near the eye: a pixel's metres it is whole and gone at, its veil's tiles and bubbles' (m).
+// Foam near the eye: a pixel's metres it is whole and gone at.
 const FROTH_NEAR: vec2<f32> = vec2<f32>(0.0025, 0.0085);
-const FROTH_WIDE: vec2<f32> = vec2<f32>(1.3, 0.53);
-const FROTH_BUBBLES: vec2<f32> = vec2<f32>(0.061, 0.026);
-// A pixel's metres between which its bubbles are taken twice as wide.
-const BUBBLES_GROW: vec2<f32> = vec2<f32>(0.00035, 0.0008);
-// How far it tears the lace, how soft its edge is, how far past it bubbles lie one deep.
-const FROTH_TEARS: f32 = 0.85;
-const FROTH_EDGE: f32 = 0.07;
-const FROTH_THINS: f32 = 0.34;
-const FROTH_HIGH: f32 = 0.018;
-// How dark the widest bubbles are of themselves, and the dips between heaps.
-const FROTH_DARK: vec2<f32> = vec2<f32>(0.22, 0.32);
-const DOMES: f32 = 0.55;
-// Its small bubbles' domes of the wide ones', its heaps' metres high, how dark their creases are.
-const SMALL_DOMES: f32 = 0.35;
-const WHIPPED_HIGH: f32 = 0.006;
-const WHIPPED_DARK: f32 = 0.22;
-const CELLS_STEEPEST: f32 = 2.0;
+// tools/make_sea_froth.py's: metres a side of its picture, and the steepest it tells.
+const FROTH_TILE: f32 = 0.55;
+const FROTH_STEEPEST: f32 = 2.0;
+// How much wider its second reading is, and that one's share of where it tears.
+const FROTH_SECOND: f32 = 2.7;
+const FROTH_SHARES: f32 = 0.45;
+// How much finer its third is, and the pixel's metres that one is whole and gone at.
+const FROTH_THIRD: f32 = 0.29;
+const FROTH_CLOSE: vec2<f32> = vec2<f32>(0.0004, 0.0011);
+// How far it tears the lace, how soft its edge is, how much of its bubbles' slopes is lit.
+const FROTH_TEARS: f32 = 0.95;
+const FROTH_EDGE: f32 = 0.05;
+const FROTH_HIGH: f32 = 0.6;
 const FOAM_WET: f32 = 0.24;
 const FOAM_GLINT_MOST: f32 = 40.0;
 const FOAM_WHITENS: f32 = 0.6;
@@ -212,9 +206,6 @@ const BOILS_MOST: f32 = 0.85;
 const BOILS_HIGH: f32 = 0.11;
 // Metres its heaps and its swells are told over.
 const FOAM_SWELLS: vec2<f32> = vec2<f32>(0.35, 1.8);
-// foam_veil.rs's: its side's texels, and the share of a tile its climbs are told over.
-const VEIL_TEXELS: f32 = 512.0;
-const VEIL_CLIMB: f32 = 0.015625;
 const FOAM_DRIFT: f32 = 0.4;
 // Metres from a heap of foam's top to its foot.
 const FOAM_HEAPS: f32 = 0.16;
@@ -877,6 +868,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     var lamped = n;
     if (max(cover, hers) > 0.002) {
         var flow = skirt.flow;
+        // The skirt's alone: slid as well, what the window carries was two pictures blurred into one.
+        if (air.eye.w < 0.5) { flow *= smoothstep(0.0, 0.3, skirt.cover); }
         if (dot(flow, flow) < 1e-6) { flow = vec2<f32>(0.0); }
         var foam = Foam(0.0, 0.0, vec2<f32>(0.0), 1.0, 0.0);
         if (drawn && air.eye.w < 0.5) {
@@ -1018,6 +1011,8 @@ const RISE_SHARE: f32 = 0.5;
 const SKIRT_PALE: f32 = 0.8;
 const SKIRT_FLOW: f32 = 0.5;
 const SKIRT_FLOW_PERIOD: f32 = 4.0;
+// m/s from which sliding foam is wholly the two pictures it turns between.
+const FLOW_TURNS: f32 = 0.06;
 // Under way: how wide it is at her stem (m), and how much wider for each metre aft.
 const SKIRT_STEM: f32 = 0.7;
 const SKIRT_OPENS: f32 = 0.14;
@@ -1128,13 +1123,11 @@ struct Foam {
 };
 
 struct Froth {
-    // How much later than the mean it tears; 1 on a bubble's wall, and how wide the bubble is.
+    // How much later than the mean it tears.
     tears: f32,
-    walls: f32,
-    wide: f32,
+    // How open to the sky it lies, about 1: less in a crease or by a heap.
+    opens: f32,
     climbs: vec2<f32>,
-    // How high on its own small heaps, 0 in a crease.
-    whipped: f32,
 };
 
 // How far on the water the pixel to the right and the one under it are (`fs` tells it).
@@ -1153,78 +1146,28 @@ fn foam_tap(picture: texture_2d<f32>, p: vec2<f32>, wide: f32, texels: f32, foot
     return textureSampleGrad(picture, foam_sampler, p / wide, reach.xy / wide, reach.zw / wide);
 }
 
-// The rooms' veil (ADR 0316) tears it, and bubbles packed wall to wall fill it.
-fn froth_at(p: vec2<f32>, foot: f32, thin: f32) -> Froth {
+// Its own picture twice, the second turned and wider: of one alone the holes come round in rows.
+fn froth_at(p: vec2<f32>, foot: f32) -> Froth {
     let turned = vec2<f32>(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
-    let reach = foam_reach;
-    let turned_so = turned_reach(0.8, 0.6);
-    let wide = foam_tap(foam_veil, p, FROTH_WIDE.x, VEIL_TEXELS, foot, reach);
-    let fine = foam_tap(foam_veil, turned, FROTH_WIDE.y, VEIL_TEXELS, foot, turned_so);
-    let across = (wide.zw - 0.5) * (0.7 / (FROTH_WIDE.x * VEIL_CLIMB));
-    let turns = (fine.zw - 0.5) * (0.3 / (FROTH_WIDE.y * VEIL_CLIMB));
-    let climbs = across + vec2<f32>(turns.x * 0.8 + turns.y * 0.6, turns.y * 0.8 - turns.x * 0.6);
-    // The wide ones float out to its rims: all over it, they were a lizard's skin.
-    let coarse = smoothstep(0.64, 0.74, value_noise(p * 6.1 + 4.1) * 0.65 + value_noise(turned * 23.0) * 0.35 + 0.9 * (thin - 0.8));
-    let beaten = smoothstep(0.45, 0.8, value_noise(p * 1.3 + 11.7));
-    // Farther off only the wide ones are seen: at one size they were plates close to, or a blur here.
-    let off = smoothstep(BUBBLES_GROW.x, BUBBLES_GROW.y, foot);
-    let big_one = foam_tap(foam_cells, p, FROTH_BUBBLES.x, VEIL_TEXELS, foot, reach);
-    let big = mix(big_one, foam_tap(foam_cells, p, 2.0 * FROTH_BUBBLES.x, VEIL_TEXELS, foot, reach), off);
-    let small_one = foam_tap(foam_cells, turned, FROTH_BUBBLES.y, VEIL_TEXELS, foot, turned_so);
-    let small = mix(small_one, foam_tap(foam_cells, turned, 2.0 * FROTH_BUBBLES.y, VEIL_TEXELS, foot, turned_so), off);
-    let domes_big = (big.yz - 0.5) * (2.0 * CELLS_STEEPEST);
-    let domes_turned = (small.yz - 0.5) * (2.0 * CELLS_STEEPEST);
-    let domes_small = vec2<f32>(domes_turned.x * 0.8 + domes_turned.y * 0.6, domes_turned.y * 0.8 - domes_turned.x * 0.6);
-    let kept = 1.0 - 0.8 * beaten * (1.0 - coarse);
+    let one = foam_tap(foam_froth, p, FROTH_TILE, LACE_TEXELS, foot, foam_reach);
+    let other = foam_tap(foam_froth, turned, FROTH_TILE * FROTH_SECOND, LACE_TEXELS, foot, turned_reach(0.8, 0.6));
+    let across = (one.zw - 0.5) * (2.0 * FROTH_STEEPEST);
+    let turns = (other.zw - 0.5) * (2.0 * FROTH_STEEPEST);
+    // The wider one's bubbles are too large to stand near the eye, and are what is left farther off.
+    let off = mix(0.25, 1.0, smoothstep(0.0007, 0.0025, foot));
     var out: Froth;
-    out.tears = 0.7 * wide.x + 0.3 * fine.x - 0.5;
-    out.walls = mix(0.45, mix(small.x, big.x, coarse), kept);
-    out.wide = mix(0.25 * small.w, big.w, coarse) * kept;
-    // All of one size and as round, its small ones were scales: heaps a thumb wide lie over them.
-    let whips = 1.0 - smoothstep(0.0015, 0.006, foot);
-    out.whipped = 0.6;
-    out.climbs = FROTH_HIGH * climbs + mix(domes_small * SMALL_DOMES, domes_big, coarse) * (DOMES * kept);
-    if (whips > 0.0) {
-        let heaps = whipped(p);
-        out.whipped = mix(0.6, heaps.x, whips);
-        out.climbs += heaps.yz * (WHIPPED_HIGH * whips * (1.0 - 0.7 * coarse));
+    out.tears = mix(one.x, other.x, FROTH_SHARES) - 0.5;
+    out.opens = (0.25 + 0.9 * one.y) * mix(1.0, (0.25 + 0.9 * other.y) / 0.75, off) / 0.75;
+    out.climbs = across + vec2<f32>(turns.x * 0.8 + turns.y * 0.6, turns.y * 0.8 - turns.x * 0.6) * off;
+    // A hand from the eye a texel is wider than a pixel: finer bubbles on those, or it blurred.
+    let close = 1.0 - smoothstep(FROTH_CLOSE.x, FROTH_CLOSE.y, foot);
+    if (close > 0.0) {
+        let finer = foam_tap(foam_froth, p.yx, FROTH_TILE * FROTH_THIRD, LACE_TEXELS, foot, foam_reach.yxwz);
+        out.tears += close * 0.16 * (finer.x - 0.5);
+        out.opens *= mix(1.0, (0.25 + 0.9 * finer.y) / 0.75, close);
+        out.climbs += finer.wz * (2.0 * FROTH_STEEPEST * close) - FROTH_STEEPEST * close;
     }
     return out;
-}
-
-// Froth's own heaps, a thumb wide and less, each size turned from the last; and how they climb.
-fn whipped(p: vec2<f32>) -> vec3<f32> {
-    let bent = p + 0.012 * vec2<f32>(value_noise(p * 31.0), value_noise(p * 31.0 + 7.3));
-    let once = vec2<f32>(bent.x * 0.8 - bent.y * 0.6, bent.x * 0.6 + bent.y * 0.8);
-    let twice = vec2<f32>(bent.x * 0.28 - bent.y * 0.96, bent.x * 0.96 + bent.y * 0.28);
-    let wide = noise_climbs(once * 23.0 + 3.0);
-    let mid = noise_climbs(twice * 67.0 + 17.0);
-    let fine = noise_climbs(once * 163.0 + 29.0);
-    // `heaped_by`, on the wide ones only: creased at every size it was a maze.
-    let off = 2.0 * wide.x - 1.0;
-    let round = sqrt(off * off + 0.012);
-    let once_by = wide.yz * (0.4 * 23.0 * 1.55 * 2.0 * off / round) + fine.yz * (0.26 * 163.0);
-    let twice_by = mid.yz * (0.34 * 67.0);
-    return vec3<f32>(
-        min(1.55 * (round - 0.06), 1.0) * 0.4 + mid.x * 0.34 + fine.x * 0.26,
-        vec2<f32>(once_by.x * 0.8 + once_by.y * 0.6, once_by.y * 0.8 - once_by.x * 0.6)
-            + vec2<f32>(twice_by.x * 0.28 + twice_by.y * 0.96, twice_by.y * 0.28 - twice_by.x * 0.96),
-    );
-}
-
-// `value_noise`, and how it climbs along x and y.
-fn noise_climbs(p: vec2<f32>) -> vec3<f32> {
-    let c = vec2<i32>(floor(p));
-    let f = fract(p);
-    let u = f * f * (3.0 - 2.0 * f);
-    let du = 6.0 * f * (1.0 - f);
-    let a = foam_hash01(c);
-    let b = foam_hash01(c + vec2<i32>(1, 0));
-    let e = foam_hash01(c + vec2<i32>(0, 1));
-    let h = foam_hash01(c + vec2<i32>(1, 1));
-    let near = mix(a, b, u.x);
-    let far = mix(e, h, u.x);
-    return vec3<f32>(mix(near, far, u.y), mix(b - a, h - e, u.y) * du.x, (far - near) * du.y);
 }
 
 fn foam_raft(p: vec2<f32>, foot: f32) -> f32 {
@@ -1319,7 +1262,9 @@ fn foam_at(p: vec2<f32>, flow: vec2<f32>, t: f32, whole: f32, foot: f32) -> Foam
     let near_eye = 1.0 - smoothstep(FROTH_NEAR.x, FROTH_NEAR.y, foot);
     foam_boils = select(BOILS_MOST * smoothstep(BOILS.x, BOILS.y, whole) * (1.0 - near_eye), 0.0, air.eye.w > 0.5);
     var later = q + warp * 1.1 - flow * ((fract(phase + 0.5) - 0.5) * SKIRT_FLOW_PERIOD) + vec2<f32>(3.3, 1.9);
-    let turn = select(0.0, abs(2.0 * phase - 1.0), any(flow != vec2<f32>(0.0)));
+    var turn = select(0.0, abs(2.0 * phase - 1.0), any(flow != vec2<f32>(0.0)));
+    // By how fast it slides: whole from the least on, it cut the foam along a ruled line.
+    if (air.eye.w < 0.5) { turn *= smoothstep(0.0, FLOW_TURNS, length(flow)); }
     // As if whole: by what is open here and there, the ray would bend round each hole.
     let sunk = foam_sunk(at, later, turn, 1.05 - 1.15 * whole, foot);
     let cover = whole * (1.0 - foam_open * smoothstep(0.3, 0.8, whole));
@@ -1343,7 +1288,7 @@ fn foam_at(p: vec2<f32>, flow: vec2<f32>, t: f32, whole: f32, foot: f32) -> Foam
     let blur = smoothstep(0.02, 0.5, foot);
     var edge = mix(0.17, 0.5, blur);
     var f: Foam;
-    var froth = Froth(0.0, 0.0, 0.0, vec2<f32>(0.0), 0.0);
+    var froth = Froth(0.0, 1.0, vec2<f32>(0.0));
     let bumps = vec2<f32>(east - here, south - here);
     let near = select(1.0 - smoothstep(FROTH_NEAR.x, FROTH_NEAR.y, foot), 0.0, air.eye.w > 0.5);
     f.stands = 0.0;
@@ -1352,10 +1297,12 @@ fn foam_at(p: vec2<f32>, flow: vec2<f32>, t: f32, whole: f32, foot: f32) -> Foam
         let hand = foam_raft(at, max(FOAM_SWELLS.x, foot));
         let stride = foam_raft(at, max(FOAM_SWELLS.y, foot));
         let laces = clamp((here - 0.1125 - 0.775 * hand) * 2.4 + (hand - stride) * 1.6, -1.0, 1.0);
-        f.stands = mix(laces, clamp((here - 0.53) * 5.0, -1.0, 1.0), foam_boils) * (1.0 - 0.5 * near);
+        // Near the eye by its own creases: by these soft ones it was cloud.
+        f.stands = mix(laces, clamp((here - 0.53) * 5.0, -1.0, 1.0), foam_boils) * (1.0 - 0.7 * near);
     }
     if (near > 0.0) {
-        froth = froth_at(at - foam_down, foot, 1.0 - smoothstep(-0.1, 0.5, here - least));
+        froth = froth_at(at - foam_down, foot);
+        f.stands = clamp(f.stands + near * 1.6 * (froth.opens - 1.0), -1.0, 1.0);
         here += near * FROTH_TEARS * froth.tears;
         edge = mix(edge, FROTH_EDGE, near);
     }
@@ -1364,21 +1311,17 @@ fn foam_at(p: vec2<f32>, flow: vec2<f32>, t: f32, whole: f32, foot: f32) -> Foam
     f.cover = lies * mix(0.35, 0.95, smoothstep(0.1, 0.8, cover) * (0.4 + 0.6 * f.thick)) * smoothstep(0.0, 0.08, cover);
     f.tone = 1.0;
     if (near > 0.0) {
-        // Whole where it is heaped, and at its rim one bubble deep: their walls, then their last threads.
-        let deep = smoothstep(0.0, 0.5, f.thick);
-        let heaped_so = lies * mix(0.62 + 0.38 * froth.walls, 1.0, deep);
-        let left = smoothstep(least - FROTH_THINS, least + 0.5 * edge, here);
-        let threads = smoothstep(1.0 - 0.9 * left, 1.25 - 0.6 * left, froth.walls) * 0.8 * left + 0.08 * left;
-        f.cover = mix(f.cover, max(heaped_so, threads) * 0.97 * smoothstep(0.0, 0.08, cover), near);
-        let lump = smoothstep(0.25, 0.7, foam_raft(at, 0.05));
-        let creased = WHIPPED_DARK * (1.0 - smoothstep(0.1, 0.6, froth.whipped));
-        f.tone = 1.0 - near * (FROTH_DARK.x * froth.wide * (1.0 - froth.walls) + FROTH_DARK.y * (1.0 - lump) + creased);
+        // Whole where it is heaped; at its rim one bubble deep, and past that a breath of them.
+        let whole_so = lies * mix(0.7, 1.0, smoothstep(0.0, 0.3, f.thick));
+        let film = 0.1 * smoothstep(least - 0.3, least, here);
+        f.cover = mix(f.cover, max(whole_so, film) * 0.97 * smoothstep(0.0, 0.08, cover), near);
+        f.tone = mix(1.0, clamp(froth.opens, 0.35, 1.15), near);
     }
     // Heaps as well as bubbles: what is white is lit and shaded across, or it lies like paint.
     let heap = max(FOAM_HEAPS, 2.0 * foot);
     let heaped = vec2<f32>(foam_raft(at + vec2<f32>(heap, 0.0), heap) - foam_raft(at - vec2<f32>(heap, 0.0), heap), foam_raft(at + vec2<f32>(0.0, heap), heap) - foam_raft(at - vec2<f32>(0.0, heap), heap));
     f.relief = bumps * (mix(0.024, BOILS_HIGH, foam_boils) / step) * (1.0 - blur) + heaped * (0.10 / heap) * lies * smoothstep(0.3, 0.9, cover);
-    f.relief += froth.climbs * (near * lies);
+    f.relief += froth.climbs * (FROTH_HIGH * near * lies);
     // Light goes round in it: steep and unlit, its far sides were stains.
     f.relief /= 1.0 + near * length(f.relief);
     return f;

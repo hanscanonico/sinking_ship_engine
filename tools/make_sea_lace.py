@@ -38,32 +38,36 @@ def texel(x, y):
     return (y.astype(np.int32) % SIDE) * SIDE + x.astype(np.int32) % SIDE
 
 
-def gathered():
+def soft_by(values, texels):
+    """Blurred by a Gaussian so many texels wide, wrapping."""
+    steps = np.fft.fftfreq(SIDE)
+    far = np.hypot(*np.meshgrid(steps, steps))
+    return np.fft.ifft2(np.fft.fft2(values) * np.exp(-2 * (np.pi * far * texels) ** 2)).real
+
+
+def gathered(dice, all_cells, bubbles, steps_on):
     """How many bubbles lie on each texel in the end."""
-    dice = np.random.default_rng(SEED)
     steps = np.fft.fftfreq(SIDE, 1 / SIDE)
     kx, ky = np.meshgrid(steps, steps)
     far = np.hypot(kx, ky)
     far[0, 0] = 1
-    x = dice.random(BUBBLES, dtype=np.float32) * SIDE
-    y = dice.random(BUBBLES, dtype=np.float32) * SIDE
-    fields = [[waves(cells, dice, far) for _ in range(4)] for cells, _, _ in CELLS]
-    for step in range(STEPS):
+    x = dice.random(bubbles, dtype=np.float32) * SIDE
+    y = dice.random(bubbles, dtype=np.float32) * SIDE
+    fields = [[waves(cells, dice, far) for _ in range(4)] for cells, _, _ in all_cells]
+    for step in range(steps_on):
         east, south = np.zeros((SIDE, SIDE)), np.zeros((SIDE, SIDE))
-        for (cells, pace, wells), (one, other, up, up_too) in zip(CELLS, fields):
+        for (cells, pace, wells), (one, other, up, up_too) in zip(all_cells, fields):
             # A small cell is another sooner than a large one.
-            turn = 2 * np.pi * step / STEPS * (cells / 9) ** 0.6
+            turn = 2 * np.pi * step / steps_on * (cells / 9) ** 0.6
             sx, sy = slopes(one * np.cos(turn) + other * np.sin(turn), kx, ky)
             wx, wy = slopes(up * np.cos(0.6 * turn) + up_too * np.sin(0.6 * turn), kx, ky)
             east += pace * (wells * wx - (1 - wells) * sy)
             south += pace * (wells * wy + (1 - wells) * sx)
         at = texel(x, y)
-        shaken = [dice.normal(0, JITTER, BUBBLES).astype(np.float32) for _ in range(2)]
+        shaken = [dice.normal(0, JITTER, bubbles).astype(np.float32) for _ in range(2)]
         x = (x + east.ravel()[at].astype(np.float32) + shaken[0]) % SIDE
         y = (y + south.ravel()[at].astype(np.float32) + shaken[1]) % SIDE
-    lies = np.bincount(texel(x, y), minlength=SIDE * SIDE).reshape(SIDE, SIDE)
-    soft = np.exp(-2 * (np.pi * np.hypot(kx, ky) / SIDE) ** 2)
-    return np.fft.ifft2(np.fft.fft2(lies) * soft).real
+    return np.bincount(texel(x, y), minlength=SIDE * SIDE).reshape(SIDE, SIDE)
 
 
 def ranked(values):
@@ -76,5 +80,6 @@ def ranked(values):
 
 if __name__ == "__main__":
     OUT.parent.mkdir(exist_ok=True)
-    Image.fromarray(ranked(gathered())).save(OUT, optimize=True)
+    lies = gathered(np.random.default_rng(SEED), CELLS, BUBBLES, STEPS)
+    Image.fromarray(ranked(soft_by(lies, 1))).save(OUT, optimize=True)
     print(f"{OUT}: {OUT.stat().st_size // 1024} KB")
