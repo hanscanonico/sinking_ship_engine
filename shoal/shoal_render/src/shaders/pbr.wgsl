@@ -58,6 +58,21 @@ const WET_ROUGHNESS: f32 = 0.12;
 // Foam left on her plating: a little blue, or by day it is cream beside the sea's.
 const CLUNG_WHITE: vec3<f32> = vec3<f32>(0.79, 0.83, 0.88);
 const CLUNG_ROUGH: f32 = 0.5;
+// Metres it stands off her where it is whitest.
+const CLUNG_HIGH: f32 = 0.004;
+const CLUNG_STEEPEST: f32 = 0.5;
+
+// `n` leaned by foam that stands `high` metres off her there; asked of every pixel, for its slopes.
+fn clung_leans(n: vec3<f32>, world: vec3<f32>, high: f32) -> vec3<f32> {
+    let right = dpdx(world);
+    let down = dpdy(world);
+    let by_right = cross(down, n);
+    let by_down = cross(n, right);
+    let whole = dot(right, by_right);
+    let climbs = (dpdx(high) * by_right + dpdy(high) * by_down) * (sign(whole) / max(abs(whole), 1e-12));
+    // Light goes round in it: as steep as it is torn, it was hammered metal.
+    return normalize(n - climbs / (1.0 + length(climbs) / CLUNG_STEEPEST));
+}
 
 // A hand-made smoothstep, as the height may be 1e30; the live sea read only where `live`.
 fn wetness(i: VsOut, live: bool) -> f32 {
@@ -344,6 +359,8 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     n = normalize(t * tn.x + b * tn.y + n * tn.z);
     n = normalize(mix(n, geo, soaked.film * FILM_LEVELS));
     n = normalize(n + cross(vec3<f32>(0.0, 1.0, 0.0), geo) * soaked.sheds);
+    let heaped = clung_leans(normalize(mix(n, geo, clung)), i.world, CLUNG_HIGH * clung);
+    if (clung > 0.0) { n = heaped; }
     let own = figure_detail(n, i.world, i.uv, i.uv1, i.tangent.w, painted, soaked.wet);
     n = own.n;
     painted = own.albedo;

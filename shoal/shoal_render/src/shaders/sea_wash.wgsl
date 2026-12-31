@@ -41,6 +41,7 @@ const WET_DRY_SECONDS: f32 = 150.0;
 const WET_CRESTS: f32 = 0.85;
 // Metres over the sea that foam is left on her at most.
 const CLINGS_HIGH: f32 = 0.34;
+const CLINGS_UNDER: f32 = 0.16;
 
 // Fixed, so the same sea every run.
 fn foam_hash(c: vec2<i32>) -> u32 {
@@ -273,7 +274,8 @@ fn sea_wetness(p: vec3<f32>, n: vec3<f32>, reach: f32, foot: f32, live: bool) ->
 
 // Foam left on her as the water drops: a torn hem at the sea, then threads that run back down.
 fn clings(p: vec3<f32>, along_by: vec2<f32>, over: f32, foot: f32) -> f32 {
-    if (over > 4.5 * CLINGS_HIGH || foot > 0.2) { return 0.0; }
+    // With no lower end it painted her white to her keel, seen through the sea as flat turquoise.
+    if (over > 4.5 * CLINGS_HIGH || over < -CLINGS_UNDER || foot > 0.2) { return 0.0; }
     let water = p.xz - sea_contact.stream.xy;
     let white = max(wakes_at(water, max(foot, 0.1)).w, max(way_wash(p.xz, foot).foam, bow_wave(p.xz, foot).foam));
     if (white < 0.03) { return 0.0; }
@@ -302,7 +304,8 @@ fn clings(p: vec3<f32>, along_by: vec2<f32>, over: f32, foot: f32) -> f32 {
     let falls = value_noise(vec2<f32>(along_by.x * 37.0 + 1.6 * sways.x + 0.8 * curls.x, p.y * 1.6)) * 0.6
         + value_noise(vec2<f32>(along_by.x * 83.0 + 2.1 * sways.x, p.y * 3.7)) * 0.4;
     let run = smoothstep(0.60, 0.92, falls) * (1.0 - smoothstep(0.5, 2.4, share)) * 0.3 * seen.y;
-    return clamp(max(lace, run), 0.0, 1.0) * smoothstep(0.03, 0.25, white) * (1.0 - smoothstep(0.06, 0.2, foot));
+    let under = smoothstep(-CLINGS_UNDER, -0.25 * CLINGS_UNDER, over);
+    return clamp(max(lace, run), 0.0, 1.0) * under * smoothstep(0.03, 0.25, white) * (1.0 - smoothstep(0.06, 0.2, foot));
 }
 
 // About none, its lattice turned by an angle's cosine and sine.
