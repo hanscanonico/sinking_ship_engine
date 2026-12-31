@@ -204,6 +204,8 @@ pub struct LeftOut {
     pub steam: bool,
     /// What she throws as she breaks, a plank or a crate at a time: a toy's, of a ship so large.
     pub thrown: bool,
+    /// What the sea throws off her side: a film's bow has its own.
+    pub spray: bool,
     /// What hangs at her torn ends: a film has its own, made for one break (`film_tear.py`).
     pub torn: bool,
     /// What glows in her boiler fronts: a film's stokehold has its own.
@@ -339,6 +341,7 @@ impl SinkingView {
         let swell = r.ocean.as_ref().map(swell_of);
         self.show.scene.set_sea(swell, r.time);
         self.show.scene.throws_unseen = self.left_out.thrown;
+        self.show.scene.sides_dry = self.left_out.spray;
         let seen_from = eye.at;
         let shown = self.show.show(then, now, alpha, eye);
         let t1 = t0.elapsed();

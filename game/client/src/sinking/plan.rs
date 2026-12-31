@@ -8,6 +8,7 @@ use drawing::hull_shape::HullShape;
 use drawing::iceberg::Iceberg;
 use drawing::iceberg_planner::{self, Model};
 use drawing::inside::Indoors;
+use drawing::side_spray::Waterline;
 use drawing::torn_end::Cut;
 use glam::{DQuat, DVec3};
 use sim::air_vents::AirVents;
@@ -63,6 +64,8 @@ pub struct SinkingPlan {
     /// Where her faces are sorted indoors, for what lies loose among them.
     pub indoors: Option<Indoors>,
     pub bursts: Vec<BurstLook>,
+    /// Her whole side at the sea.
+    pub waterline: Option<Waterline>,
 }
 
 /// Her place every TRACK_EVERY ticks to her end, read without the schedule (ADR 0048).
@@ -182,6 +185,7 @@ impl SinkingPlan {
             track: Track::of(schedule),
             indoors: Indoors::of(layout),
             bursts,
+            waterline: Waterline::of(layout),
         }
     }
 

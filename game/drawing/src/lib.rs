@@ -208,6 +208,7 @@ pub mod ship_lamps;
 pub mod ship_looks;
 pub mod shown_room;
 pub mod side_lights;
+pub mod side_spray;
 pub mod sign_font;
 pub mod sill_fittings;
 pub mod sinking_fx;

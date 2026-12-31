@@ -2,11 +2,8 @@
 
 #import sea_contact
 
-@group(1) @binding(7) var edge_sampler: sampler;
 // wakes.wgsl's: height, its slopes, foam.
-@group(1) @binding(8) var wakes_face: texture_2d<f32>;
-// xy its low corner (m), z 1 / its side, w 0 with none, up to 1 as it has had time to foam.
-@group(1) @binding(9) var<uniform> wakes_window: vec4<f32>;
+@group(0) @binding(41) var wakes_face: texture_2d<f32>;
 
 const WAKES_TEXEL: f32 = 0.1;
 const WAKES_LAST_MIP: f32 = 4.0;
@@ -34,6 +31,17 @@ const WAY_WHITE: f32 = 9.0;
 const WAY_AIR: f32 = 16.0;
 const WAY_SMOOTH: f32 = 45.0;
 
+// Share of the significant height more wet where waves run up her (Unity's HullWetness REACH).
+const WET_RUN_UP: f32 = 0.5;
+// The wet band's top wanders along her by so much of its height: streaks run down her.
+const WET_RAGGED: f32 = 0.45;
+// Unity's DRY_SECONDS.
+const WET_DRY_SECONDS: f32 = 150.0;
+// Of the significant height, how high the crests gone by have wetted her.
+const WET_CRESTS: f32 = 0.85;
+// Metres over the sea that foam is left on her at most.
+const CLINGS_HIGH: f32 = 0.34;
+
 // Fixed, so the same sea every run.
 fn foam_hash(c: vec2<i32>) -> u32 {
     var h = bitcast<u32>(c.x) * 0x8da6b343u + bitcast<u32>(c.y) * 0xd8163841u;
@@ -59,17 +67,20 @@ fn value_noise(p: vec2<f32>) -> f32 {
 
 // Height, its slopes, foam; nothing past the window.
 fn wakes_at(rest: vec2<f32>, foot: f32) -> vec4<f32> {
-    let uv = (rest - wakes_window.xy) * wakes_window.z;
-    if (wakes_window.w <= 0.0 || any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) { return vec4<f32>(0.0); }
+    let window = sea_contact.window;
+    let uv = (rest - window.xy) * window.z;
+    if (window.w <= 0.0 || any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) { return vec4<f32>(0.0); }
     let lod = clamp(log2(max(foot, 1e-6) / WAKES_TEXEL), 0.0, WAKES_LAST_MIP);
-    return textureSampleLevel(wakes_face, edge_sampler, uv, lod);
+    // The frame's sampler repeats: held off the rim, it reads nothing from the far side.
+    let rim = 0.5 * WAKES_TEXEL * window.z * exp2(ceil(lod));
+    return textureSampleLevel(wakes_face, contact_sampler, clamp(uv, vec2<f32>(rim), vec2<f32>(1.0 - rim)), lod);
 }
 
 // How far the window's own foam stands for what is only guessed past it.
 fn wakes_known(rest: vec2<f32>) -> f32 {
-    let uv = (rest - wakes_window.xy) * wakes_window.z;
+    let uv = (rest - sea_contact.window.xy) * sea_contact.window.z;
     let rim = min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y));
-    return wakes_window.w * smoothstep(0.02, 0.12, rim);
+    return sea_contact.window.w * smoothstep(0.02, 0.12, rim);
 }
 
 struct BowWave {
@@ -160,15 +171,19 @@ fn way_wash(p: vec2<f32>, foot: f32) -> Wash {
     if (aft < 0.0 || astern > 2.5 * WAY_SMOOTH * fast) { return out; }
     let beam = hull_section(0.5 * (ends.x + ends.y)).x;
     let k = her_waves();
-    let wide = WAY_WIDE.x + WAY_WIDE.y * k + WAY_OPENS * min(aft, ends.y - ends.x);
+    let size = 1.0 / mix(0.35, 1.0, min(k, 1.0));
+    let water = hers_in_water(p);
+    // Its outer edge runs out in tongues and draws in again: of one width it ended on a ruled line.
+    let tongue = vec2<f32>(water.x * 0.13 * size, select(3.0, 23.0, q.z > 0.0));
+    let runs_out = 0.6 * value_noise(tongue) + 0.4 * value_noise(tongue * vec2<f32>(2.7, 1.0) + 9.0);
+    let reaches = select(mix(0.35, 1.75, smoothstep(0.2, 0.8, runs_out)), 1.0, sea_contact.told.x > 0.0);
+    let wide = (WAY_WIDE.x + WAY_WIDE.y * k + WAY_OPENS * min(aft, ends.y - ends.x)) * reaches;
     let closed = smoothstep(0.0, 2.0 * beam, astern);
     let inner = hull_section(q.x).x * (1.0 - closed);
     let outer = mix(hull_section(q.x).x + wide, 0.6 * beam + wide, closed) + 0.028 * astern;
     if (abs(q.z) > 1.6 * outer + 2.0) { return out; }
 
     // Torn as it goes by with the water, drawn out the way it goes.
-    let water = hers_in_water(p);
-    let size = 1.0 / mix(0.35, 1.0, min(k, 1.0));
     let far = smoothstep(0.25, 1.2, foot);
     let ragged = value_noise(water * vec2<f32>(0.045, 0.17) * size + 3.0) * 0.6 + value_noise(water * vec2<f32>(0.16, 0.6) * size + 11.0) * 0.4;
     let threads = value_noise(water * vec2<f32>(0.13, 0.55) * size) * 0.55 + mix(value_noise(water * vec2<f32>(0.62, 1.7) * size + 5.0), 0.5, far) * 0.45;
@@ -193,4 +208,89 @@ fn way_wash(p: vec2<f32>, foot: f32) -> Wash {
 // Metres the water resting at `water` is lifted over the waves there.
 fn wash_high(water: vec2<f32>, foot: f32) -> f32 {
     return wakes_at(water, foot).x + bow_wave(water + sea_contact.stream.xy, foot).high;
+}
+
+// How white the foam it left clings to her where `sea_wetness` was last asked.
+var<private> foam_clung: f32 = 0.0;
+
+// `live` off in the depth prepass, which runs before the cascades: the mean sea there.
+fn sea_wetness(p: vec3<f32>, n: vec3<f32>, reach: f32, foot: f32, live: bool) -> f32 {
+    let tall = sea_contact.sea.z;
+    let run_up = WET_RUN_UP * tall;
+    foam_clung = 0.0;
+    var along = p.x + p.z;
+    var by = along;
+    // Her outer plating: a low deck behind its bulwark, and the house on it, stay dry of the crests.
+    var side = 1.0 - smoothstep(0.6, 0.85, abs(n.y));
+    if (hull_given()) {
+        let q = hull_local(p);
+        along = q.x;
+        by = hers_in_water(p.xz).x;
+        side *= 1.0 - smoothstep(1.0, 1.8, hull_section(q.x).x - abs(q.z));
+    }
+    // Each streak settles to its mean as a pixel grows toward it: no shimmer far off.
+    let coarse = mix(0.5, contact_noise(along * 0.6), 1.0 - smoothstep(0.3, 1.2, foot));
+    let fine = mix(0.5, contact_noise(along * 2.3 + 13.0), 1.0 - smoothstep(0.08, 0.3, foot));
+    let rag = coarse * 0.6 + fine * 0.4;
+    let top = (reach + run_up) * (1.0 - WET_RAGGED + 2.0 * WET_RAGGED * rag);
+    var level = sea_contact.sea.x;
+    var surface = level;
+    let filmed = sea_contact.told.x > 0.0;
+    if (sea_drawn() && p.y < level + 2.0 * tall + top + 1.5) {
+        if (!filmed && side > 0.0) { level += side * wash_high(p.xz - sea_contact.stream.xy, max(foot, 0.1)); }
+        surface = level;
+        if (live) {
+            surface += sea_height_at(p.xz, foot) - sea_contact.sea.x;
+            if (!filmed && side > 0.0) { foam_clung = side * clings(p, vec2<f32>(along, by), p.y - surface, foot); }
+        }
+    }
+    var wet = 1.0 - smoothstep(0.5 * top, top, p.y - surface);
+    // The crests gone by have been higher than the water is now, by more here than there.
+    let crests = WET_CRESTS * tall * (0.45 + 1.1 * rag) + reach;
+    if (!filmed) { wet = max(wet, side * (1.0 - smoothstep(0.55 * crests, crests, p.y - level))); }
+    // The last moment the sea stood within reach of this point, and how far it has dried since.
+    let count = u32(sea_contact.ends.w);
+    let mean = sea_contact.sea.x;
+    var h_was = p.y - mean - reach;
+    if (h_was <= 0.0) {
+        wet = 1.0;
+    } else if (count > 0u) {
+        var age_was = 0.0;
+        for (var k = 0u; k < count; k = k + 1u) {
+            let h = dot(sea_contact.past_y[k], vec4<f32>(p, 1.0)) - mean - reach;
+            let age = sea_contact.past_age[k / 4u][k % 4u];
+            if (h <= 0.0) {
+                let since = age_was + (age - age_was) * h_was / max(h_was - h, 1e-5);
+                wet = max(wet, clamp(1.0 - since / WET_DRY_SECONDS, 0.0, 1.0));
+                break;
+            }
+            h_was = h;
+            age_was = age;
+        }
+    }
+    return wet;
+}
+
+// Foam left on her as the water drops: a torn hem at the sea, then threads that run back down.
+fn clings(p: vec3<f32>, along_by: vec2<f32>, over: f32, foot: f32) -> f32 {
+    if (over > 4.5 * CLINGS_HIGH || foot > 0.2) { return 0.0; }
+    let water = p.xz - sea_contact.stream.xy;
+    let white = max(wakes_at(water, max(foot, 0.1)).w, max(way_wash(p.xz, foot).foam, bow_wave(p.xz, foot).foam));
+    if (white < 0.03) { return 0.0; }
+    // It laps as the water going by does; what it left stands on her.
+    let lap = value_noise(vec2<f32>(along_by.y * 0.9, 3.0)) * 0.55 + value_noise(vec2<f32>(along_by.y * 3.1, 7.0)) * 0.45;
+    // Here it has just been thrown up and there it lies low: of one height all along, it was a fringe.
+    let surges = mix(0.6, 1.9, smoothstep(0.2, 0.8, value_noise(vec2<f32>(along_by.y * 0.27, 13.0))));
+    let hem = CLINGS_HIGH * white * surges * mix(0.3, 1.0, smoothstep(0.25, 0.75, lap));
+    let on = vec2<f32>(along_by.x, p.y * 0.7);
+    // Finer than a pixel each stands at its mean.
+    let seen = 1.0 - smoothstep(vec4<f32>(0.03, 0.012, 0.005, 0.002), vec4<f32>(0.10, 0.04, 0.016, 0.007), vec4<f32>(foot));
+    let torn = 0.5 + (value_noise(on * 7.0) - 0.5) * 0.7 * seen.x + (value_noise(on * 19.0 + 5.0) - 0.5) * 0.6 * seen.y
+        + (value_noise(on * 47.0 + 11.0) - 0.5) * 0.5 * seen.z + (value_noise(on * 121.0 + 17.0) - 0.5) * 0.4 * seen.w;
+    let share = max(over, 0.0) / max(hem, 1e-3);
+    // Thick at the sea, a film higher up: as white to its top it was cut out of paper.
+    let lace = smoothstep(0.36, 0.84, torn + 0.34 - 0.55 * share) * (0.45 + 0.6 * torn) * mix(1.0, 0.45, saturate(share));
+    let runs = value_noise(vec2<f32>(along_by.x * 41.0, p.y * 1.3)) * 0.65 + value_noise(on * vec2<f32>(97.0, 5.0)) * 0.35;
+    let run = smoothstep(0.62, 0.95, runs) * (1.0 - smoothstep(0.4, 2.2, share)) * (0.35 * torn) * seen.y;
+    return clamp(max(lace, run), 0.0, 1.0) * smoothstep(0.03, 0.25, white) * (1.0 - smoothstep(0.06, 0.2, foot));
 }

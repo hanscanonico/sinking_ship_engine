@@ -668,7 +668,7 @@ impl Renderer {
             device,
             &ctx.queue,
             &layouts.frame,
-            &sea_contact_gpu.uniform,
+            (&sea_contact_gpu.uniform, sea_contact::WINDOW),
             &targets.before_sea(&linear_clamp),
         );
         let wet_map_gpu = wet_map::WetMapGpu::new(device);
@@ -678,7 +678,7 @@ impl Renderer {
             &layouts.frame,
             &targets,
             &linear_clamp,
-            ocean_gpu.drawn_face(),
+            ocean_gpu.leans_view().clone(),
         );
         let frame_bind_group = frame_group::make(
             device,

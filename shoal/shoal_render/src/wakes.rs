@@ -69,14 +69,6 @@ struct WakesU {
     kernel: [[f32; 4]; 7],
 }
 
-/// The window as the sea's shader reads it.
-#[repr(C)]
-#[derive(Clone, Copy, Default, Pod, Zeroable)]
-struct ViewU {
-    /// Its low corner (x, z), 1 / its side (m), and 0 none to 1 its foam gathered.
-    at: [f32; 4],
-}
-
 #[derive(Default)]
 struct Kept {
     last: Option<f32>,
@@ -122,7 +114,8 @@ pub(crate) fn turn(last: Option<f32>, now: f32, owed: f32) -> Turn {
 
 pub(crate) struct Wakes {
     uniform: wgpu::Buffer,
-    view_uniform: wgpu::Buffer,
+    /// `sea_contact.rs`'s, and where in it this window is told.
+    contact: (wgpu::Buffer, u64),
     /// Each reading one state and writing the other.
     groups: [wgpu::BindGroup; 2],
     mips: Vec<wgpu::BindGroup>,
@@ -144,7 +137,8 @@ pub(crate) struct Wakes {
 
 /// What the solver reads of the sea: `sea_contact.wgsl`'s bindings 34 to 36.
 pub(crate) struct SeaRead<'a> {
-    pub contact: &'a wgpu::Buffer,
+    /// And where in it the window is told.
+    pub contact: (&'a wgpu::Buffer, u64),
     pub cascades: &'a wgpu::TextureView,
     pub sampler: &'a wgpu::Sampler,
 }
@@ -155,7 +149,6 @@ impl Wakes {
         let buffer = |label, size, usage| bind::bare_buffer(device, label, size, usage);
         let uniform_use = wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST;
         let uniform = buffer("wakes", UNIFORM_STRIDE * STEPS_MOST as u64, uniform_use);
-        let view_uniform = buffer("wakes window", 16, uniform_use);
         let storage = wgpu::BufferUsages::STORAGE;
         let states = [0, 1].map(|_| buffer("wakes state", cells * 16, storage));
         let foams = [0, 1].map(|_| buffer("wakes foam", cells * 4, storage));
@@ -199,7 +192,7 @@ impl Wakes {
                     bind::whole(3, &foams[read]),
                     bind::whole(4, &foams[write]),
                     bind::view(5, &finest),
-                    bind::whole(34, sea.contact),
+                    bind::whole(34, sea.contact.0),
                     bind::view(35, sea.cascades),
                     bind::sampler(36, sea.sampler),
                 ],
@@ -234,7 +227,7 @@ impl Wakes {
             resolve: step("wakes", "resolve", &layout),
             downsample: step("wakes_mips", "downsample", &mip_layout),
             uniform,
-            view_uniform,
+            contact: (sea.contact.0.clone(), sea.contact.1),
             groups,
             mips,
             face: texture.create_view(&Default::default()),
@@ -253,8 +246,10 @@ impl Wakes {
         &self.face
     }
 
-    pub fn window(&self) -> &wgpu::Buffer {
-        &self.view_uniform
+    /// `at` its low corner (x, z), 1 / its side (m), and 0 none to 1 its foam gathered.
+    fn tell_window(&self, queue: &wgpu::Queue, at: [f32; 4]) {
+        let (uniform, told_at) = &self.contact;
+        queue.write_buffer(uniform, *told_at, bytemuck::bytes_of(&at));
     }
 
     pub fn forget(&self) {
@@ -319,7 +314,7 @@ impl Wakes {
             kept.began = time;
         }
         if steps == 0 && !kept.held {
-            queue.write_buffer(&self.view_uniform, 0, bytemuck::bytes_of(&ViewU::default()));
+            self.tell_window(queue, [0.0; 4]);
             return;
         }
 
@@ -365,10 +360,7 @@ impl Wakes {
         // Over 0 from its first step: the shader reads no window at 0.
         let known = ((time - kept.began) / GATHERS).clamp(1e-3, 1.0);
         let low = kept.corner.as_vec2() * TEXEL;
-        let view = ViewU {
-            at: [low.x, low.y, 1.0 / (SIZE as f32 * TEXEL), known],
-        };
-        queue.write_buffer(&self.view_uniform, 0, bytemuck::bytes_of(&view));
+        self.tell_window(queue, [low.x, low.y, 1.0 / (SIZE as f32 * TEXEL), known]);
     }
 }
 

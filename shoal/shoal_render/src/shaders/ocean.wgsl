@@ -62,6 +62,7 @@ fn under_her_deck(p: vec3<f32>) -> bool {
 @group(1) @binding(5) var cascade_sampler: sampler;
 // The frame before the sea: what is seen through it and mirrored in it.
 @group(1) @binding(6) var scene_color: texture_2d<f32>;
+@group(1) @binding(7) var edge_sampler: sampler;
 // How late each texel of foam thins away (`sea_foam::lace`).
 @group(1) @binding(10) var foam_picture: texture_2d<f32>;
 // foam_veil.rs's: x how late it tears, y how deep in a bubble, zw how x climbs.

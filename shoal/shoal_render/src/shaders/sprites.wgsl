@@ -300,9 +300,10 @@ fn froth_color(i: VsOut, tex: vec4<f32>, a: f32) -> vec4<f32> {
 // How far before what stands behind it a card thins, of its width, and at most in metres.
 const THINS: vec2<f32> = vec2<f32>(0.22, 0.7);
 
-// Smoke and dust are deep, their cards flat: one that ran into a wall would be cut along it.
 fn thinned(i: VsOut, s: SpriteU) -> f32 {
-    if (s.kind.x != 0u || s.kind.z != 0u || capturing()) { return 1.0; }
+    // Smoke, dust and what a match's sea throws are deep, their cards flat: a wall would cut them.
+    let deep = s.kind.x == 0u || (s.kind.x == 1u && s.kind.y == 1u && g.clock.w <= 0.5);
+    if (!deep || s.kind.z != 0u || capturing()) { return 1.0; }
     let behind = ss_depth(vec2<i32>(i.clip.xy));
     if (behind <= 0.0) { return 1.0; }
     let gap = ss_view_depth(behind) - i.view_z;

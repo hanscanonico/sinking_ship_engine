@@ -920,6 +920,29 @@ fn wreckage_thrown_from_her_rides_the_swell_drawn_and_splashes_in() {
 }
 
 #[test]
+fn her_bow_throws_the_sea_off_as_she_goes() {
+    let config = config("steamer", 2, false);
+    let mut alone = Alone::new(&config, 200);
+    let mut swell = swell_of(&shoal_render::OceanSettings::default());
+    let plan = SinkingPlan::of(&config, &config.schedule(), plan::bergs().as_deref());
+    let berg = plan.iceberg.expect("a berg");
+    let bow = |frame: &Frame| {
+        let clots = frame.sprites.iter();
+        clots
+            .filter(|s| s.look == drawing::sprites::SpriteLook::Clot)
+            .count()
+    };
+    let mut most = 0;
+    for _ in 0..240 {
+        let t = (alone.now.tick + 1) as f32 / Ticks::RATE as f32;
+        swell.going = berg.stream(f64::from(alone.now.tick)).going;
+        alone.show.scene.set_sea(Some(swell.clone()), t);
+        most = most.max(bow(alone.step(off_her())));
+    }
+    assert!(most > 20, "{most} clots off her bow");
+}
+
+#[test]
 fn her_track_is_her_pose_and_tells_how_she_settles() {
     // The Titanic at the looks' sinking shot's tick, down by the head.
     let config = config("titanic", 1, false);

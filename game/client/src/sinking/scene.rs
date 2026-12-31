@@ -14,6 +14,7 @@ use drawing::gash_fx::{GashFx, Holder};
 use drawing::gash_rents::GashRents;
 use drawing::her_bulk::Bulk;
 use drawing::sea_stir::Stir;
+use drawing::side_spray::{Sea, SideSpray};
 use drawing::sinking_fx::{self, RAIN_HOLD, RAIN_SEEN};
 use drawing::sprites::{FoamPatch, Sprite};
 use drawing::swell::Swell;
@@ -131,9 +132,14 @@ pub struct SinkingScene {
     pub framed: bool,
     /// What she throws as she breaks is not drawn till it is afloat.
     pub throws_unseen: bool,
+    /// The sea throws nothing off her side.
+    pub sides_dry: bool,
     /// Seconds since its match's last tick, the sea still moving: what was thrown comes down.
     pub ran_on: f64,
     plan: Option<Arc<SinkingPlan>>,
+    sides: SideSpray,
+    /// `at` when they were last stepped.
+    sprayed_at: f64,
     fx: GashFx,
     pub rents: GashRents,
     /// Rent slots laid since `take_laid`, whose meshes are new.
@@ -175,8 +181,11 @@ impl SinkingScene {
         SinkingScene {
             framed: false,
             throws_unseen: false,
+            sides_dry: false,
             ran_on: 0.0,
             plan: None,
+            sides: SideSpray::new(seed),
+            sprayed_at: 0.0,
             fx: GashFx::new(seed, None),
             rents: GashRents::new(),
             laid: Vec::new(),
@@ -296,6 +305,7 @@ impl SinkingScene {
     /// A replay sought.
     pub fn clear(&mut self) {
         self.fx.clear();
+        self.sides.clear();
         self.flotsam.clear();
         for debris in &mut self.debris {
             debris.clear();
@@ -386,10 +396,33 @@ impl SinkingScene {
             let to_world = matrices.get(piece as usize).copied().unwrap_or(matrices[0]);
             self.fx.hold_runnels(Affine3A::from_mat4(to_world));
         }
+        self.strike_sides(&standing, matrices[0], tick, eye.at);
 
         self.draw(&standing, &matrices, tick, now, &seen);
         self.water
             .show(then, now, alpha, &standing, &matrices, eye.at);
+    }
+
+    /// What the sea throws off her, while she is whole.
+    fn strike_sides(&mut self, standing: &[i32], ship: Mat4, tick: f64, eye: Vec3) {
+        let step = self.at - std::mem::replace(&mut self.sprayed_at, self.at);
+        if !(0.0..=1.0).contains(&step) {
+            self.sides.clear();
+            return;
+        }
+        let Some(plan) = self.plan.as_ref() else {
+            return;
+        };
+        let whole = standing == [0] && !self.sides_dry;
+        let line = plan.waterline.as_ref().filter(|_| whole);
+        let berg = plan.iceberg.as_ref();
+        let sea = Sea {
+            swell: self.flotsam.swell(),
+            time: self.sea_time,
+            gone: berg.map_or(glam::Vec2::ZERO, |berg| berg.stream(tick).gone),
+        };
+        self.sides
+            .step(line.map(|line| (line, ship)), &sea, eye, step as f32);
     }
 
     /// A ring held by the seat whose eyes these are goes with the eye; another's at it is not drawn.
@@ -647,6 +680,7 @@ impl SinkingScene {
             });
         Seen_ {
             piece,
+            from: eye.at,
             in_ship: point,
             looking,
             out_on_deck,
@@ -908,6 +942,9 @@ impl SinkingScene {
         sprites.clear();
         self.fx.sprites(&mut sprites);
         self.keep_sea_out(&mut sprites, standing, matrices);
+        let line = self.plan.as_ref().and_then(|plan| plan.waterline.as_ref());
+        let her = line.map(|line| (line, matrices[0]));
+        self.sides.sprites(her, seen.from, &mut sprites);
         self.water.sprites(&mut sprites);
         self.frame.sprites = sprites;
     }
@@ -991,6 +1028,7 @@ fn funnel_shown(
 struct Seen_ {
     #[expect(dead_code, reason = "read when debugging the eye")]
     piece: i32,
+    from: Vec3,
     in_ship: sim::Vec3,
     looking: sim::vec2::Vec2,
     out_on_deck: bool,

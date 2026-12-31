@@ -355,7 +355,7 @@ impl OceanGpu {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         frame_layout: &wgpu::BindGroupLayout,
-        contact: &wgpu::Buffer,
+        contact: (&wgpu::Buffer, u64),
         scene: &SceneViews,
     ) -> Self {
         use wgpu::util::DeviceExt;
@@ -372,9 +372,7 @@ impl OceanGpu {
                 cascades(4),
                 filtering(5),
                 bind::FRAGMENT.texture(6, wgpu::TextureViewDimension::D2),
-                filtering(7),
-                bind::BOTH.texture(8, wgpu::TextureViewDimension::D2),
-                bind::BOTH.uniform(9),
+                bind::FRAGMENT.sampler(7),
                 bind::FRAGMENT.texture(10, wgpu::TextureViewDimension::D2),
                 bind::FRAGMENT.texture(11, wgpu::TextureViewDimension::D2),
                 bind::FRAGMENT.texture(12, wgpu::TextureViewDimension::D2),
@@ -411,7 +409,6 @@ impl OceanGpu {
             uniform: &uniform,
             sim: &sim,
             sampler: &sampler,
-            wakes: &wakes,
             lace: &lace,
             veil: &veil,
             froth: &froth,
@@ -521,7 +518,6 @@ impl OceanGpu {
             uniform: &self.uniform,
             sim: &self.sim,
             sampler: &self.sampler,
-            wakes: &self.wakes,
             lace: &self.lace,
             veil: &self.veil,
             froth: &self.froth,
@@ -534,12 +530,13 @@ impl OceanGpu {
         &self.sim.disp_view
     }
 
-    pub fn drawn_face(&self) -> crate::under::Face {
-        crate::under::Face {
-            leans: self.sim.deriv_view.clone(),
-            wakes: self.wakes.face().clone(),
-            window: self.wakes.window().clone(),
-        }
+    pub fn leans_view(&self) -> &wgpu::TextureView {
+        &self.sim.deriv_view
+    }
+
+    /// What she heaps the sea up by, every mip; the frame's binding 41.
+    pub fn wakes_face(&self) -> &wgpu::TextureView {
+        self.wakes.face()
     }
 
     /// Linear and repeating, as the cascades tile (the frame's binding 36).
@@ -562,7 +559,6 @@ struct Parts<'a> {
     uniform: &'a wgpu::Buffer,
     sim: &'a OceanSim,
     sampler: &'a wgpu::Sampler,
-    wakes: &'a Wakes,
     lace: &'a wgpu::TextureView,
     veil: &'a wgpu::TextureView,
     froth: &'a wgpu::TextureView,
@@ -587,8 +583,6 @@ fn group(
             bind::sampler(5, parts.sampler),
             bind::view(6, scene.color),
             bind::sampler(7, scene.sampler),
-            bind::view(8, parts.wakes.face()),
-            bind::whole(9, parts.wakes.window()),
             bind::view(10, parts.lace),
             bind::view(11, parts.veil),
             bind::view(12, parts.froth),

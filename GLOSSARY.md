@@ -509,7 +509,12 @@ _Avoid_: froth (it flies), suds, scum (the line at a still edge)
 **Froth**:
 White lumps torn off her water and thrown into the air, where it strikes a wall or a white crest
 breaks; gone as they land.
-_Avoid_: foam (it lies on the water), spray, clots
+_Avoid_: foam (it lies on the water), spray (the sea's), clots
+
+**Spray**:
+What the sea throws up where it strikes her side from without, in bursts: clots that open as they
+fly, and drops. None of it comes into her rooms.
+_Avoid_: froth (her own water's), splash (a body's, falling in)
 
 **Air**:
 What beaten, deep water in her is cloudy with all through, hiding the floor and nobody in it; gone as
