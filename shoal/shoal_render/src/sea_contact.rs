@@ -49,7 +49,12 @@ pub(crate) struct SeaContactU {
     past_y: [[f32; 4]; HULL_PAST],
     past_age: [[f32; 4]; HULL_PAST / 4],
     lights: [[f32; 4]; HULL_LIGHTS / 2],
+    /// `wakes.rs`'s, written by it alone.
+    window: [f32; 4],
 }
+
+/// Bytes into the uniform where the wakes' window is.
+pub(crate) const WINDOW: u64 = std::mem::offset_of!(SeaContactU, window) as u64;
 
 fn even(k: usize) -> f32 {
     k as f32 / (HULL_LIGHTS - 1) as f32
@@ -83,6 +88,7 @@ pub(crate) fn uniform(sea: Option<&OceanSettings>, hull: Option<&HullAfloat>) ->
         past_y: [[0.0; 4]; HULL_PAST],
         past_age: [[0.0; 4]; HULL_PAST / 4],
         lights: [[0.0; 4]; HULL_LIGHTS / 2],
+        window: [0.0; 4],
     };
     let Some(h) = hull else {
         return u;
@@ -130,7 +136,8 @@ impl SeaContactGpu {
         sea: Option<&OceanSettings>,
         hull: Option<&HullAfloat>,
     ) {
-        queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform(sea, hull)));
+        let u = uniform(sea, hull);
+        queue.write_buffer(&self.uniform, 0, &bytemuck::bytes_of(&u)[..WINDOW as usize]);
     }
 }
 
@@ -222,6 +229,7 @@ mod tests {
             ("past_y", offset_of!(SeaContactU, past_y)),
             ("past_age", offset_of!(SeaContactU, past_age)),
             ("lights", offset_of!(SeaContactU, lights)),
+            ("window", offset_of!(SeaContactU, window)),
         ];
         assert_eq!(members.len(), rust.len(), "a member on one side only");
         for (m, (name, offset)) in members.iter().zip(rust) {

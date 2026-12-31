@@ -55,14 +55,18 @@ const BODY_DARKENS: f32 = 0.6;
 // Skin soaks up next to no water: wet, it shines more than it darkens.
 const SKIN_DARKENS: f32 = 0.12;
 const WET_ROUGHNESS: f32 = 0.12;
+// Foam left on her plating.
+const CLUNG_WHITE: f32 = 0.68;
+const CLUNG_ROUGH: f32 = 0.5;
 
 // A hand-made smoothstep, as the height may be 1e30; the live sea read only where `live`.
-fn wetness(wet: vec3<f32>, world: vec3<f32>, view_z: f32, live: bool) -> f32 {
+fn wetness(i: VsOut, live: bool) -> f32 {
+    let wet = i.wet;
     if (wet.z > 0.5) {
         if (wet.x <= 0.0) { return 0.0; }
-        return wet.x * sea_wetness(world, wet.y, view_z * 2.0 * g.screen.w, live);
+        return wet.x * sea_wetness(i.world, normalize(i.normal), wet.y, i.view_z * 2.0 * g.screen.w, live);
     }
-    let height = world.y;
+    let height = i.world.y;
     let edge = select(WET_EDGE, WICKS, wet.z < -0.5);
     let t = clamp((wet.y + edge - height) / (2.0 * edge), 0.0, 1.0);
     return wet.x * t * t * (3.0 - 2.0 * t);
@@ -91,7 +95,7 @@ fn wet_roughness(own: f32, all: Soaked) -> f32 {
 // How wet a body is here, its hair in both passes alike.
 fn body_wet(i: VsOut) -> f32 {
     if (i.wet.z > -0.5) { return 0.0; }
-    return wetness(i.wet, i.world, i.view_z, false);
+    return wetness(i, false);
 }
 
 // Lux of a film's soft light on what faces `way`: a hemisphere's round its middle, on bodies alone.
@@ -120,7 +124,7 @@ fn soaked_by_all(i: VsOut, front: bool, live: bool) -> Soaked {
         all = soaked_at(i.world, select(-geo, geo, front), i.view_z * 2.0 * g.screen.w, linear_clamp);
     }
     all.dark = all.wet * mix(WET_WALL_DARKENS, WET_DARKENS, smoothstep(0.5, 0.9, abs(i.normal.y)));
-    let own = wetness(i.wet, i.world, i.view_z, live);
+    let own = wetness(i, live);
     all.wet = max(all.wet, own);
     let skin = u32(mat.shading.x + 0.5) == SHADE_SKIN;
     let darkens = select(1.0, select(BODY_DARKENS, SKIN_DARKENS, skin), body);
@@ -320,7 +324,10 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
         metal_own = wear_metal(metal_own, worn);
         painted = wear_paint(painted, worn);
     }
-    let rough_surface = clamp(wet_roughness(rough_own, soaked), 0.045, 1.0);
+    // Foam the sea left on her, over her paint (ADR 0617).
+    let clung = select(0.0, foam_clung, i.wet.z > 0.5);
+    metal_own *= 1.0 - clung;
+    let rough_surface = clamp(mix(wet_roughness(rough_own, soaked), CLUNG_ROUGH, clung), 0.045, 1.0);
     let metal = clamp(metal_own, 0.0, 1.0);
 
     var n = normalize(i.normal);
@@ -357,7 +364,7 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     let a = rough * rough + 0.5 * g.sun_dir.w * air.eye.w;
 
     // Wet: darker, as water fills the surface's pores (its albedo toward its square).
-    let albedo = shade_albedo(mix(painted, painted * painted, soaked.dark));
+    let albedo = shade_albedo(mix(mix(painted, painted * painted, soaked.dark), vec3<f32>(CLUNG_WHITE), clung));
     let aired = mix(1.0, DROWNED_MIRRORS, soaked.drowned * (1.0 - metal));
     let f0 = shade_f0(mix(vec3<f32>(0.04 * aired), albedo, metal));
     let diffuse_col = albedo * (1.0 - metal);
@@ -446,5 +453,5 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
 #import motion
 #import shadows
 #import rooms
-#import sea_contact
+#import sea_wash
 #import wet_map

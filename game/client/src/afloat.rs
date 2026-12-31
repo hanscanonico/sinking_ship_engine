@@ -12,8 +12,6 @@ use sim::ticks::Ticks;
 const MOTION_SPAN: f64 = 2.0;
 /// Seconds, back as far as her plating takes to dry (150 s).
 const PAST_AGES: [f64; HULL_PAST] = [2.0, 5.0, 10.0, 20.0, 40.0, 70.0, 110.0, 150.0];
-/// Shares of waterline to sheer her breadth is taken at (the widest), as she settles.
-const UP_HER: [f64; 3] = [0.0, 0.25, 0.5];
 /// Metres over the sea a light must stand to show on it.
 const LIGHT_CLEAR: f32 = 0.1;
 
@@ -67,17 +65,7 @@ impl HullPlan {
                 (true, true) => (keel, sheer),
                 _ => (waterline, waterline),
             };
-            let mut wide = 0.0f64;
-            for up in UP_HER {
-                let y = waterline + (sheer - waterline).max(0.0) * up;
-                for way in [1, -1] {
-                    let b = shell.breadth(x, y, way).abs();
-                    if b.is_finite() {
-                        wide = wide.max(b);
-                    }
-                }
-            }
-            shape.half_breadth[k] = wide as f32;
+            shape.half_breadth[k] = shell.widest(x, waterline, sheer) as f32;
             shape.sheer[k] = highest.unwrap_or(sheer) as f32;
             shape.keel[k] = deepest.unwrap_or(keel) as f32;
         }

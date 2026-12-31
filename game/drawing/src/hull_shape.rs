@@ -681,6 +681,16 @@ impl HullShape {
         aft_reach + (fore_reach - aft_reach) * share
     }
 
+    /// Her widest at `x` from `waterline` to half way up to `sheer`: what the sea meets as she settles.
+    pub fn widest(&self, x: f64, waterline: f64, sheer: f64) -> f64 {
+        let up = [0.0, 0.25, 0.5].map(|up| waterline + (sheer - waterline).max(0.0) * up);
+        let sides = up.into_iter().flat_map(|y| [(y, 1), (y, -1)]);
+        sides
+            .map(|(y, way)| self.breadth(x, y, way).abs())
+            .filter(|wide| wide.is_finite())
+            .fold(0.0, f64::max)
+    }
+
     /// Whether `breadth` is a number, without walking her lines: her eaves ask it of every point.
     pub fn reaches(&self, x: f64, y: f64, way: i32) -> bool {
         let stations = &self.stations;

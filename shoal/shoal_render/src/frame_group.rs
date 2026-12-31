@@ -64,6 +64,8 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             bind::FRAGMENT.uniform(39),
             // The camera's instances, those hidden left out (ADR 0559): binding 40.
             bind::VERTEX.storage(40),
+            // What she heaps the sea up by (ADR 0616): binding 41.
+            bind::BOTH.texture(41, wgpu::TextureViewDimension::D2),
         ],
     )
 }
@@ -166,6 +168,7 @@ pub(crate) fn make(
             bind::view(38, &mirror.seen_view),
             bind::whole(39, &mirror.uniform),
             bind::whole(40, drawn),
+            bind::view(41, ocean.wakes_face()),
         ],
     )
 }
