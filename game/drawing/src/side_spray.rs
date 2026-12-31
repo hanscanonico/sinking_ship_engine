@@ -34,15 +34,29 @@ const WANDERS: f32 = 0.7;
 /// Metres.
 const HEAPED: f32 = 0.3;
 
+const SHEETS_MOST: usize = 400;
 const CLOTS_MOST: usize = 1300;
 const DROPS_MOST: usize = 4800;
 /// A second, off a metre of her side struck at a metre a second.
-const CLOTS: f32 = 60.0;
+const SHEETS: f32 = 8.0;
+const CLOTS: f32 = 26.0;
 const DROPS: f32 = 340.0;
 
 /// Linear, strength as alpha. Much bluer it was smoke beside the foam, much warmer it was dust.
-const CLOT: Vec4 = Vec4::new(1.24, 1.27, 1.29, 0.74);
+const SHEET: Vec4 = Vec4::new(1.24, 1.27, 1.29, 0.95);
+const CLOT: Vec4 = Vec4::new(1.24, 1.27, 1.29, 0.24);
 const DROP: Vec4 = Vec4::new(1.0, 1.0, 1.0, 0.9);
+/// Of its picture's height, where a sheet's foot is, and its rim over that, new and old.
+const FOOT: f32 = 0.02;
+const RIM: [f32; 2] = [0.37, 0.67];
+/// Of its height, the least and the most a sheet is wide.
+const WIDE: [f32; 2] = [0.62, 1.3];
+/// Of its own width, how near the eye it is gone and how far it is whole.
+const NEAR: [f32; 2] = [1.0, 2.6];
+/// Of the way it is thrown out, how far its foot goes: the rest of it leans.
+const FOOT_GOES: f32 = 0.35;
+const FOOT_MOST: f32 = 0.6;
+const LEANS_MOST: f32 = 0.7;
 /// A clot's length along its way, of its width.
 const LONG: f32 = 1.8;
 
@@ -135,16 +149,22 @@ struct Struck {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Thrown {
+    Sheet,
     Clot,
     Drop,
 }
 
-const ALL: [(Thrown, f32); 2] = [(Thrown::Clot, CLOTS), (Thrown::Drop, DROPS)];
+const KINDS: usize = 3;
+const ALL: [(Thrown, f32); KINDS] = [
+    (Thrown::Sheet, SHEETS),
+    (Thrown::Clot, CLOTS),
+    (Thrown::Drop, DROPS),
+];
 
 pub struct SideSpray {
-    grains: [ParticleSystem; 2],
+    grains: [ParticleSystem; KINDS],
     random: Draws,
-    owed: [f32; 2],
+    owed: [f32; KINDS],
     /// Metres the sea stood at each place, port then starboard, when last looked at.
     stood: Vec<Option<f32>>,
 }
@@ -174,11 +194,12 @@ impl SideSpray {
         };
         SideSpray {
             grains: [
+                system(SHEETS_MOST, Drawn::Billboard, seed ^ 0x5EE7),
                 system(CLOTS_MOST, Drawn::Billboard, seed ^ 0x51DE),
                 system(DROPS_MOST, streak, seed ^ 0xD20B),
             ],
             random: Draws::new(seed ^ 0xB0A7),
-            owed: [0.0; 2],
+            owed: [0.0; KINDS],
             stood: Vec::new(),
         }
     }
@@ -312,6 +333,11 @@ impl SideSpray {
             + Vec3::new(going.x, 0.0, going.y) * carried;
         let flies = 2.0 * up / GRAVITY;
         let (size, life, slowed) = match thrown {
+            Thrown::Sheet => (
+                lerp(0.55, 1.25, share()) * (0.4 + 0.6 * hard).min(1.5),
+                flies * lerp(0.85, 1.05, share()) + 0.15,
+                1.0,
+            ),
             // Weakly thrown it is small: one wide clot by itself is a ball of cotton.
             Thrown::Clot => (
                 lerp(0.14, 0.4, share()) * (0.25 + 0.75 * hard).min(1.6),
@@ -325,10 +351,12 @@ impl SideSpray {
             ),
         };
         let strays = Vec3::new(share() - 0.5, share() - 0.5, share() - 0.5);
+        // A sheet stands in the crest she heaps up, not in the gap behind it.
+        let reach = if thrown == Thrown::Sheet { 0.75 } else { 0.3 };
         let grain = Grain {
             position: struck.at
                 + struck.along * (SPACING * (share() - 0.5))
-                + struck.out * (0.12 + 0.3 * share()),
+                + struck.out * (0.12 + reach * share()),
             velocity: velocity * slowed + strays * (0.7 * hard),
             size,
             life,
@@ -352,8 +380,14 @@ impl SideSpray {
         for (thrown, _) in ALL {
             let grains = &self.grains[thrown as usize];
             let settings = grains.settings();
+            // Beside a swimmer a thread would be as wide as an arm, and mist a wall of smoke.
+            let clear = |mut card: Sprite| {
+                card.fade *= smoothstep(NEAR[0], NEAR[1], card.at.distance(eye) / card.size);
+                card
+            };
             let drawn = grains.particles().iter().map(|grain| match thrown {
-                Thrown::Clot => clot(grain),
+                Thrown::Sheet => clear(sheet(grain)),
+                Thrown::Clot => clear(clot(grain)),
                 Thrown::Drop => {
                     let look = SpriteLook::Froth;
                     let mut drop = Sprite::of(grain, settings, None, None, DROP, look, false);
@@ -363,6 +397,40 @@ impl SideSpray {
             });
             out.extend(drawn.filter(shows));
         }
+    }
+}
+
+/// The grain is its rim: it draws the sheet up out of the water, and what is up falls with it.
+fn sheet(grain: &Particle) -> Sprite {
+    let age = grain.age();
+    let flown = grain.start_lifetime - grain.remaining_lifetime;
+    let left = grain.velocity + Vec3::Y * GRAVITY * flown;
+    let climbs = flown.min(left.y.max(0.0) / GRAVITY);
+    let rises = left.y * climbs - 0.5 * GRAVITY * climbs * climbs;
+    let falls = 0.5 * GRAVITY * (flown - climbs).powi(2);
+    let across = Vec3::new(left.x, 0.0, left.z) * flown;
+    let from = grain.position - across - Vec3::Y * (rises - falls);
+    let rises = rises.max(0.05);
+    // Lying along the sea, or gone past the crest she heaps up, it was cut to a stick.
+    let leans = (across * (1.0 - FOOT_GOES)).clamp_length_max(LEANS_MOST * rises);
+    let foot = from + (across * FOOT_GOES).clamp_length_max(FOOT_MOST) - Vec3::Y * falls;
+    // A low one is torn as it leaves: whole, it was a crown of ice at her side.
+    let tallest = 0.5 * left.y * left.y / GRAVITY;
+    let torn = lerp(lerp(0.5, 0.12, smoothstep(0.3, 1.6, tallest)), 1.0, age);
+    let along = (leans + Vec3::Y * rises) / lerp(RIM[0], RIM[1], torn);
+    let high = along.length();
+    Sprite {
+        at: foot + along * (0.5 - FOOT),
+        // Drawn out thin its threads were quills, and as wide new as old it was a stick on the sea.
+        size: (grain.start_size * lerp(1.5, 2.2, age)).clamp(WIDE[0] * high, WIDE[1] * high),
+        rotation: grain.rotation.to_radians(),
+        colour: SHEET,
+        fade: (age / 0.05).min(1.0) * (1.0 - age).powf(0.6),
+        look: SpriteLook::Burst,
+        stretch: Some(along),
+        lying: None,
+        frame: Some(clot_frame(grain.random_seed as usize, torn)),
+        inside: false,
     }
 }
 
@@ -430,7 +498,7 @@ mod tests {
     #[test]
     fn a_liner_at_her_best_way_never_fills_what_may_be_up() {
         let spray = thrown(12.0, Mat4::IDENTITY);
-        let most = [CLOTS_MOST, DROPS_MOST];
+        let most = [SHEETS_MOST, CLOTS_MOST, DROPS_MOST];
         for (grains, most) in spray.grains.iter().zip(most) {
             assert!(grains.count() < most, "{} up", grains.count());
         }
@@ -480,6 +548,72 @@ mod tests {
         assert_eq!(thrown(6.0, Mat4::from_rotation_x(0.5)).count(), 0);
         let under = Mat4::from_translation(Vec3::NEG_Y * 3.0);
         assert_eq!(thrown(6.0, under).count(), 0);
+    }
+
+    /// A sheet's cards from its first tick to its last.
+    fn life_of(velocity: Vec3) -> Vec<Sprite> {
+        let mut system = system(1, Drawn::Billboard, 3);
+        system.emit_one(Grain {
+            position: Vec3::ZERO,
+            velocity,
+            size: 1.0,
+            life: 2.0 * velocity.y / GRAVITY + 0.15,
+            rotation: Some(0.0),
+            seed: None,
+        });
+        let mut cards = Vec::new();
+        while let Some(grain) = system.particles().first() {
+            cards.push(sheet(grain));
+            system.advance(1.0 / 60.0);
+        }
+        cards
+    }
+
+    fn foot_and_rise(card: &Sprite) -> (Vec3, f32) {
+        let along = card.stretch.expect("it stands");
+        (card.at - along * (0.5 - FOOT), along.y)
+    }
+
+    #[test]
+    fn a_sheet_is_never_a_stick_nor_a_quill_and_stands_by_her() {
+        for velocity in [Vec3::new(3.0, 1.2, 2.0), Vec3::new(0.5, 7.0, 0.5)] {
+            let cards = life_of(velocity);
+            assert!(cards.len() > 10, "{}", cards.len());
+            for card in &cards {
+                let along = card.stretch.expect("it stands");
+                let wide = card.size / along.length();
+                assert!((WIDE[0] - 1e-3..=WIDE[1] + 1e-3).contains(&wide), "{wide}");
+                assert!(along.x.hypot(along.z) <= along.y, "it lies along the sea");
+                let (foot, _) = foot_and_rise(card);
+                assert!(foot.x.hypot(foot.z) <= FOOT_MOST + 1e-3, "{foot}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_sheet_rises_from_the_water_and_falls_whole() {
+        let cards = life_of(Vec3::new(0.5, 6.0, 0.5));
+        let (first, last) = (
+            foot_and_rise(&cards[1]),
+            foot_and_rise(&cards[cards.len() - 1]),
+        );
+        assert!(
+            first.0.y.abs() < 0.05,
+            "its foot is in the water: {}",
+            first.0
+        );
+        assert!(last.1 > 5.0 * first.1, "it is drawn up");
+        assert!(last.0.y < -0.5, "and comes down: {}", last.0);
+    }
+
+    #[test]
+    fn a_low_sheet_leaves_torn_and_a_tall_one_whole() {
+        let aged = |up: f32| {
+            let card = life_of(Vec3::Y * up).swap_remove(0);
+            card.frame.expect("a frame") % 16
+        };
+        assert!(aged(1.5) >= 7, "{}", aged(1.5));
+        assert!(aged(7.0) <= 2, "{}", aged(7.0));
     }
 
     #[test]

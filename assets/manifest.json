@@ -37315,9 +37315,10 @@
   },
   "spray": {
    "files": [
-    "textures/spray/clots.png"
+    "textures/spray/clots.png",
+    "textures/spray/sheets.png"
    ],
-   "bytes": 905605
+   "bytes": 5363198
   },
   "tapestry": {
    "files": [
