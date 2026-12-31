@@ -4,6 +4,7 @@
 #import lights
 #import screen
 #import sea_contact
+#import sea_wash
 #import shadows
 
 // middle_along: middle (world xz), along (unit); size_strength: across, along, surface, deep.
@@ -61,13 +62,12 @@ fn under_her_deck(p: vec3<f32>) -> bool {
 @group(1) @binding(5) var cascade_sampler: sampler;
 // The frame before the sea: what is seen through it and mirrored in it.
 @group(1) @binding(6) var scene_color: texture_2d<f32>;
-@group(1) @binding(7) var edge_sampler: sampler;
-// wakes.wgsl's: height, its slopes, foam.
-@group(1) @binding(8) var wakes_face: texture_2d<f32>;
-// xy its low corner (m), z 1 / its side, w 0 with none, up to 1 as it has had time to foam.
-@group(1) @binding(9) var<uniform> wakes_window: vec4<f32>;
 // How late each texel of foam thins away (`sea_foam::lace`).
 @group(1) @binding(10) var foam_picture: texture_2d<f32>;
+// foam_veil.rs's: x how late it tears, y how deep in a bubble, zw how x climbs.
+@group(1) @binding(11) var foam_veil: texture_2d<f32>;
+// froth.rs's bubbles: x 1 on a wall, yz how the dome climbs, w how wide it is.
+@group(1) @binding(12) var foam_cells: texture_2d<f32>;
 
 const CASCADE_SIZE: f32 = 256.0;
 const LAST_MIP: f32 = 8.0;
@@ -81,9 +81,6 @@ const HORIZON_BLEND: f32 = 3.0;
 const HORIZON_FROM: vec2<f32> = vec2<f32>(60.0, 250.0);
 // The sea's `foam` with which its caps are whole.
 const CAPS_WHOLE: f32 = 0.7;
-
-const WAKES_TEXEL: f32 = 0.1;
-const WAKES_LAST_MIP: f32 = 4.0;
 
 // Lost a metre of the way down and of the way back to the eye; how soon its own colour veils.
 const SEA_DOWN: vec3<f32> = vec3<f32>(0.38, 0.10, 0.085);
@@ -165,6 +162,27 @@ const FOAM_FINE_TILE: f32 = 3.1;
 const FOAM_GRAIN_TILE: f32 = 0.9;
 const LACE_TEXELS: f32 = 1024.0;
 const FOAM_ALBEDO: f32 = 0.72;
+// Foam near the eye: a pixel's metres it is whole and gone at, its veil's tiles and bubbles' (m).
+const FROTH_NEAR: vec2<f32> = vec2<f32>(0.0025, 0.0085);
+const FROTH_WIDE: vec2<f32> = vec2<f32>(1.3, 0.53);
+const FROTH_BUBBLES: vec2<f32> = vec2<f32>(0.092, 0.036);
+// A pixel's metres between which its bubbles are taken twice as wide.
+const BUBBLES_GROW: vec2<f32> = vec2<f32>(0.00035, 0.0008);
+// How far it tears the lace, how soft its edge is, how far past it bubbles lie one deep.
+const FROTH_TEARS: f32 = 0.85;
+const FROTH_EDGE: f32 = 0.07;
+const FROTH_THINS: f32 = 0.34;
+const FROTH_HIGH: f32 = 0.018;
+// How dark the widest bubbles are of themselves, and the dips between heaps.
+const FROTH_DARK: vec2<f32> = vec2<f32>(0.22, 0.32);
+const DOMES: f32 = 0.55;
+const CELLS_STEEPEST: f32 = 2.0;
+const FOAM_WET: f32 = 0.24;
+const FOAM_GLINT_MOST: f32 = 40.0;
+const FOAM_WHITENS: f32 = 0.6;
+// foam_veil.rs's: its side's texels, and the share of a tile its climbs are told over.
+const VEIL_TEXELS: f32 = 512.0;
+const VEIL_CLIMB: f32 = 0.015625;
 const FOAM_DRIFT: f32 = 0.4;
 // Metres from a heap of foam's top to its foot.
 const FOAM_HEAPS: f32 = 0.16;
@@ -172,30 +190,8 @@ const FOAM_HEAPS: f32 = 0.16;
 const FOAM_WRAP: f32 = 0.25;
 // White light come back up through a metre of the sea from the air beaten into it.
 const AIRED: vec3<f32> = vec3<f32>(0.13, 0.28, 0.28);
-// A liner's own wave at 11.5 m/s, metres: a slower ship's bow wave and wash are so much smaller.
-const HER_WAVE: f32 = 84.7;
-// Of the height the sea she runs into would leap to, her bow wave's, and its least (m).
-const BOW_LEAPS: f32 = 0.10;
-const BOW_LEAST: f32 = 0.40;
-// The beaten water along her: how wide at her stem, and wider for each metre aft.
-const WAY_WIDE: vec2<f32> = vec2<f32>(1.1, 0.5);
-const WAY_OPENS: f32 = 0.030;
-// Seconds its white lasts astern of her, its air, and the smoothed water.
-const WAY_WHITE: f32 = 9.0;
-const WAY_AIR: f32 = 16.0;
-const WAY_SMOOTH: f32 = 45.0;
 // The foam's picture is drawn out along her by so much.
 const WAY_DRAWN: f32 = 0.72;
-// A film's bow wave, metres: how high, where aft of her stem that is, out for each metre aft.
-const BOW_HIGH: f32 = 1.2;
-const BOW_FULL: f32 = 13.0;
-const BOW_RUNS: f32 = 0.17;
-// Aft of one crest the next begins, each this much lower.
-const BOW_CRESTS: f32 = 26.0;
-const BOW_LOWER: f32 = 0.6;
-// Metres aft between which it no longer breaks, and between which it has sunk into the sea.
-const BOW_BREAKS: vec2<f32> = vec2<f32>(28.0, 90.0);
-const BOW_GONE: vec2<f32> = vec2<f32>(100.0, 190.0);
 
 // Of the waves of a ring: m/s its last and its first go, how close they stand times that squared.
 const RING_GOES: vec2<f32> = vec2<f32>(0.17, 0.36);
@@ -228,37 +224,6 @@ fn slope_variance_under(lambda: f32) -> f32 {
     return mix(ocean.slopes[a / 4u][a % 4u], ocean.slopes[b / 4u][b % 4u], fract(j));
 }
 
-// Height, its slopes, foam; nothing past the window.
-fn wakes_at(rest: vec2<f32>, foot: f32) -> vec4<f32> {
-    let uv = (rest - wakes_window.xy) * wakes_window.z;
-    if (wakes_window.w <= 0.0 || any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) { return vec4<f32>(0.0); }
-    let lod = clamp(log2(max(foot, 1e-6) / WAKES_TEXEL), 0.0, WAKES_LAST_MIP);
-    return textureSampleLevel(wakes_face, edge_sampler, uv, lod);
-}
-
-// How far the window's own foam stands for what is only guessed past it.
-fn wakes_known(rest: vec2<f32>) -> f32 {
-    let uv = (rest - wakes_window.xy) * wakes_window.z;
-    let rim = min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y));
-    return wakes_window.w * smoothstep(0.02, 0.12, rim);
-}
-
-struct BowWave {
-    high: f32,
-    foam: f32,
-};
-
-// How large her own waves are beside a liner's, by her speed; a film's are a liner's.
-fn her_waves() -> f32 {
-    let going = sea_contact.stream.zw;
-    return select(clamp(6.2831853 * dot(going, going) / (9.81 * HER_WAVE), 0.3, 1.5), 1.0, sea_contact.told.x > 0.0);
-}
-
-// Along her and across, metres of the water going by.
-fn hers_in_water(p: vec2<f32>) -> vec2<f32> {
-    return hull_local(vec3<f32>(p.x - sea_contact.stream.x, sea_contact.sea.x, p.y - sea_contact.stream.y)).xz;
-}
-
 // 1 at her side and before her stem, where she beats air down under the face; 0 some metres off.
 fn hull_near(p: vec3<f32>) -> f32 {
     if (!hull_given()) { return 0.0; }
@@ -267,108 +232,6 @@ fn hull_near(p: vec3<f32>) -> f32 {
     let x = clamp(q.x, ends.x, ends.y);
     let off = length(vec2<f32>(q.x - x, max(abs(q.z) - hull_section(x).x, 0.0)));
     return 1.0 - smoothstep(1.5, 6.0, off);
-}
-
-struct Wash {
-    foam: f32,
-    // Beaten into the water under it, and how far its ripples are smoothed.
-    air: f32,
-    smoothed: f32,
-};
-
-// The water she has beaten as she goes: a band along each side of her that closes in her wake.
-fn way_wash(p: vec2<f32>, foot: f32) -> Wash {
-    var out = Wash(0.0, 0.0, 0.0);
-    let way = sea_contact.told.y;
-    if (way < 0.02 || !hull_given()) { return out; }
-    let ends = sea_contact.ends;
-    let q = hull_local(vec3<f32>(p.x, sea_contact.sea.x, p.y));
-    let aft = ends.y - q.x;
-    let astern = max(ends.x - q.x, 0.0);
-    let fast = length(sea_contact.stream.zw);
-    if (aft < 0.0 || astern > 2.5 * WAY_SMOOTH * fast) { return out; }
-    let beam = hull_section(0.5 * (ends.x + ends.y)).x;
-    let k = her_waves();
-    let wide = WAY_WIDE.x + WAY_WIDE.y * k + WAY_OPENS * min(aft, ends.y - ends.x);
-    let closed = smoothstep(0.0, 2.0 * beam, astern);
-    let inner = hull_section(q.x).x * (1.0 - closed);
-    let outer = mix(hull_section(q.x).x + wide, 0.6 * beam + wide, closed) + 0.028 * astern;
-    if (abs(q.z) > 1.6 * outer + 2.0) { return out; }
-
-    // Torn as it goes by with the water, drawn out the way it goes.
-    let water = hers_in_water(p);
-    let size = 1.0 / mix(0.35, 1.0, min(k, 1.0));
-    let far = smoothstep(0.25, 1.2, foot);
-    let ragged = value_noise(water * vec2<f32>(0.045, 0.17) * size + 3.0) * 0.6 + value_noise(water * vec2<f32>(0.16, 0.6) * size + 11.0) * 0.4;
-    let threads = value_noise(water * vec2<f32>(0.13, 0.55) * size) * 0.55 + mix(value_noise(water * vec2<f32>(0.62, 1.7) * size + 5.0), 0.5, far) * 0.45;
-    let over = (abs(q.z) - inner) / max(outer - inner, 0.1);
-    let at = over + 0.9 * (ragged - 0.5);
-    let starts = smoothstep(0.0, 1.0 + 5.0 * k, aft) * min(way * 1.6, 1.0);
-
-    // Beside her it is thickest against her; astern, in her screws' race and along both its rims.
-    let beside = mix(0.92, 0.70, smoothstep(0.1, 0.9, aft / (ends.y - ends.x))) * (1.0 - smoothstep(0.25, 1.05, at));
-    let race = exp(-pow(q.z / (0.32 * outer), 2.0));
-    let rims = exp(-pow((at - 0.8) / 0.2, 2.0));
-    let left = exp(-astern / (WAY_WHITE * fast));
-    let behind = left * (0.35 + 0.65 * race + 0.4 * rims) * (1.0 - smoothstep(0.75, 1.15, at));
-    let lies = mix(beside, behind, closed);
-    out.foam = clamp(lies * (0.45 + 1.1 * threads), 0.0, 1.0) * starts;
-    let within = 1.0 - smoothstep(0.35, 1.15, at);
-    out.air = within * exp(-astern / (WAY_AIR * fast)) * (0.45 + 0.55 * ragged) * starts;
-    out.smoothed = within * exp(-astern / (WAY_SMOOTH * fast)) * starts;
-    return out;
-}
-
-// The crests that peel off her bow, as high as her way makes them; `least` their least width.
-fn bow_wave(p: vec2<f32>, least: f32) -> BowWave {
-    var out = BowWave(0.0, 0.0);
-    let way = select(sea_contact.told.y, 1.0, sea_contact.told.x > 0.0);
-    if (way < 0.02 || !hull_given()) { return out; }
-    let k = her_waves();
-    let q = hull_local(vec3<f32>(p.x, sea_contact.sea.x, p.y));
-    let aft = (sea_contact.ends.y - q.x) / k;
-    if (aft < 3.0 || aft > BOW_GONE.y) { return out; }
-    // It stands still beside her; only where it is torn goes by with the water, drawn out along her.
-    let water = hers_in_water(p) / mix(0.4, 1.0, min(k, 1.0));
-    let off = (abs(q.z) - hull_section(q.x).x) / k;
-    if (off > 12.0 + 0.4 * aft) { return out; }
-    let fine = least / k;
-    let torn = value_noise(water * vec2<f32>(0.24, 0.45) + 7.0);
-    let streaks = 0.6 * value_noise(water * vec2<f32>(0.4, 1.9)) + 0.4 * value_noise(water * vec2<f32>(1.3, 4.3) + 5.0);
-    let line = off + 2.2 * (value_noise(water * 0.12) - 0.5);
-    let leaps = way * (BOW_LEAST + BOW_LEAPS * dot(sea_contact.stream.zw, sea_contact.stream.zw) / (2.0 * 9.81));
-    // Near the eye the stirred window heaps up her bow's own: this is what is left of it past there.
-    let stirred = wakes_known(p - sea_contact.stream.xy);
-    let highest = select(leaps * (1.0 - 0.7 * stirred), BOW_HIGH, sea_contact.told.x > 0.0);
-    let lasts = 1.0 - smoothstep(BOW_GONE.x, BOW_GONE.y, aft);
-    // A small ship's crest is as white as a liner's for its size, and more: thin, it was a rim.
-    let broad = 1.0 / sqrt(min(k, 1.0));
-    var lower = 1.0;
-    for (var k = 0u; k < 3u; k = k + 1u) {
-        let own = aft - BOW_CRESTS * f32(k);
-        if (own < 3.0) { break; }
-        let high = highest * lower * lasts * smoothstep(3.0, BOW_FULL, own)
-            * pow(max(own, BOW_FULL) / BOW_FULL, -0.62) * (0.7 + 0.6 * torn);
-        let u = line - 1.6 - BOW_RUNS * own;
-        // Steep to the sea she has not yet crossed, long behind.
-        let behind = max(2.4 + 0.05 * own, fine);
-        let wide = select(behind, max(0.9 + 0.02 * own, fine), u > 0.0);
-        let at = u / wide;
-        let trough = (u + 2.6 * behind) / (1.4 * behind);
-        out.high += high * (exp(-at * at) - 0.3 * exp(-trough * trough));
-        // White from its lip back, a small ship's to her side; over the lip it only just falls.
-        let lip = u + 0.8 * behind + 1.6 * (0.5 - streaks);
-        let spilt = lip / (0.75 * behind * select(broad * broad, 1.0, lip > 0.0));
-        let breaks = lower * smoothstep(6.0, 16.0, own) * (1.0 - smoothstep(BOW_BREAKS.x, BOW_BREAKS.y, own));
-        out.foam = max(out.foam, breaks * exp(-spilt * spilt) * (0.4 + 0.7 * torn + 0.5 * streaks));
-        lower *= BOW_LOWER;
-    }
-    // Between it and her the sea is laced with what it left.
-    let within = 1.0 - smoothstep(-2.0, 0.0, line - 1.6 - BOW_RUNS * aft);
-    let left = smoothstep(0.32, 0.72, 0.6 * streaks + 0.4 * value_noise(water * vec2<f32>(0.1, 0.3) + 3.0));
-    let laced = within * smoothstep(8.0, 20.0, aft) * (1.0 - smoothstep(60.0, 170.0, aft)) * (0.12 * broad + 0.68 * left);
-    out.foam = clamp(max(out.foam, laced), 0.0, 1.0) * lasts * min(way * 1.6, 1.0);
-    return out;
 }
 
 @vertex
@@ -389,7 +252,7 @@ fn vs(@location(0) local: vec2<f32>) -> VsOut {
             d += textureSampleLevel(cascade_disp, cascade_sampler, cascade_uv(water, c), i32(c), cascade_mip(foot, c)).xyz;
         }
         pos += d * fade;
-        pos.y += wakes_at(water, foot).x + bow_wave(xz, foot).high;
+        pos.y += wash_high(water, foot);
     }
     var o: VsOut;
     o.world = pos;
@@ -866,7 +729,13 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let hers = max(wash.foam, bow.foam);
     let clouded = 0.35 + 0.65 * value_noise(i.rest * 1.7 + t * 0.2) * value_noise(i.rest * 0.6 - t * 0.1) * 2.0;
     let stirred = max(max(wake.w, bow.foam) * 0.75, wash.air);
-    let airy = max(max(lying.y, breaking * 0.5), max(skirt.churn * SKIRT_PALE, stirred)) * min(clouded, 1.0);
+    var airy = max(max(lying.y, breaking * 0.5), max(skirt.churn * SKIRT_PALE, stirred)) * min(clouded, 1.0);
+    // Bubbles hang under it in clouds a hand wide: even, the water between the foam was paint.
+    let in_reach = select(1.0 - smoothstep(0.003, 0.012, foam_foot), 0.0, air.eye.w > 0.5);
+    if (in_reach > 0.0 && airy > 0.0) {
+        let clouds = value_noise(i.rest * 5.1 - t * 0.15) * 0.6 + value_noise(i.rest * 14.0 + t * 0.2) * 0.4;
+        airy *= mix(1.0, 1.7 * smoothstep(0.25, 0.8, clouds) + 0.25, in_reach);
+    }
     let pale = AIRED * (sky_irr / PI + g.sun_color.rgb * (sun_up * 0.3 * sun_in)) + body * 0.6;
     body = mix(body, pale, airy * 0.6);
 
@@ -888,32 +757,48 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         col += sea_glow(i.world, n, v, alpha, tint, fresnel, ports);
     }
     var diffuse = tint * mix(1.0, FILMED_LAMPED, air.eye.w);
+    // What her lamps fall on: the foam's own relief where it lies.
+    var lamped = n;
     if (max(cover, hers) > 0.002) {
         var flow = skirt.flow;
         if (dot(flow, flow) < 1e-6) { flow = vec2<f32>(0.0); }
-        var foam = Foam(0.0, 0.0, vec2<f32>(0.0));
+        var foam = Foam(0.0, 0.0, vec2<f32>(0.0), 1.0);
         if (cover > 0.002) { foam = foam_at(i.rest, flow, t, cover, foam_foot); }
         if (hers > 0.002) {
             // Her own is drawn out along her: two sheets, one over the other.
             let along = hers_in_water(i.world.xz) * vec2<f32>(WAY_DRAWN, 1.0);
             let own = foam_at(along, vec2<f32>(0.0), 0.0, hers, foam_foot);
             let turned = hull_to_world_dir(vec3<f32>(own.relief.x * WAY_DRAWN, 0.0, own.relief.y)).xz;
-            foam = Foam(1.0 - (1.0 - foam.cover) * (1.0 - own.cover), max(foam.thick, own.thick), foam.relief + turned);
+            foam = Foam(1.0 - (1.0 - foam.cover) * (1.0 - own.cover), max(foam.thick, own.thick), foam.relief + turned, min(foam.tone, own.tone));
         }
         // Its own relief, over a bed it fills where steep: else a ridge's lee is a blue crease.
         let bed = lean / (1.0 + length(lean));
         let nf = normalize(vec3<f32>(-bed.x - foam.relief.x, 1.0, -bed.y - foam.relief.y));
-        var lit = sky_irr * (0.75 + 0.25 * foam.thick) + g.sun_color.rgb * (saturate((dot(nf, l) + FOAM_WRAP) / (1.0 + FOAM_WRAP)) * sun);
+        // Sent on from bubble to bubble the sky's light whitens: in her shadow foam was a deep blue.
+        let paled = mix(sky_irr, vec3<f32>(dot(sky_irr, vec3<f32>(0.2126, 0.7152, 0.0722))), select(FOAM_WHITENS, 0.0, air.eye.w > 0.5));
+        var lit = paled * (0.75 + 0.25 * foam.thick) + g.sun_color.rgb * (saturate((dot(nf, l) + FOAM_WRAP) / (1.0 + FOAM_WRAP)) * sun);
         // By her glow too (a film lays none on it): unlit, it lay as dark scum on the shining water.
         if (glow_on() && air.eye.w < 0.5) {
             let to_glow = normalize(glow_nearest(i.world) - i.world + vec3<f32>(0.0, 1e-4, 0.0));
             lit += glow_fluence(i.world) * (0.35 + 0.65 * max(dot(nf, to_glow), 0.0)) * SEA_GLOW_FOAM;
         }
-        col = mix(col, FOAM_ALBEDO * mix(0.62, 1.0, foam.thick) * lit / PI, foam.cover);
-        diffuse = mix(diffuse, vec3<f32>(FOAM_ALBEDO), foam.cover);
+        col = mix(col, FOAM_ALBEDO * foam.tone * mix(0.62, 1.0, foam.thick) * lit / PI, foam.cover);
+        diffuse = mix(diffuse, vec3<f32>(FOAM_ALBEDO * foam.tone), foam.cover);
+        if (air.eye.w < 0.5) { lamped = normalize(mix(n, nf, foam.cover)); }
+        // The film of water on its bubbles: matt all over, it is snow (as her rooms', ADR 0494).
+        let wet = foam.cover * select(1.0 - smoothstep(FROTH_NEAR.x, FROTH_NEAR.y, foam_foot), 0.0, air.eye.w > 0.5);
+        if (wet > 0.0) {
+            let h = normalize(l + v);
+            let nh = max(dot(nf, h), 0.0);
+            let a2 = FOAM_WET * FOAM_WET * FOAM_WET * FOAM_WET;
+            let d = nh * nh * (a2 - 1.0) + 1.0;
+            let f = 0.02 + 0.98 * pow(saturate(1.0 - dot(v, h)), 5.0);
+            let shines = min(a2 / (PI * d * d), FOAM_GLINT_MOST) * f * 0.25;
+            col += g.sun_color.rgb * (shines * sun * saturate(dot(nf, l) * 4.0) * wet);
+        }
     }
     if (drawn) {
-        col += local_light_radiance(i.clip.xy, view_z, i.world, n, up, v, vec3<f32>(0.02), diffuse, sqrt(alpha), 1u);
+        col += local_light_radiance(i.clip.xy, view_z, i.world, lamped, up, v, vec3<f32>(0.02), diffuse, sqrt(alpha), 1u);
     }
 
     col = apply_fog(col, i.world);
@@ -1089,35 +974,57 @@ fn patch_foam(p: vec2<f32>, water: vec2<f32>) -> vec2<f32> {
     return out;
 }
 
-// Fixed, so the same sea every run.
-fn foam_hash(c: vec2<i32>) -> u32 {
-    var h = bitcast<u32>(c.x) * 0x8da6b343u + bitcast<u32>(c.y) * 0xd8163841u;
-    h = (h ^ (h >> 16u)) * 0x7feb352du;
-    h = (h ^ (h >> 15u)) * 0x846ca68bu;
-    return h ^ (h >> 16u);
-}
-
-fn foam_hash01(c: vec2<i32>) -> f32 {
-    return f32(foam_hash(c) >> 8u) * (1.0 / 16777216.0);
-}
-
-fn value_noise(p: vec2<f32>) -> f32 {
-    let c = vec2<i32>(floor(p));
-    let f = fract(p);
-    let u = f * f * (3.0 - 2.0 * f);
-    let a = foam_hash01(c);
-    let b = foam_hash01(c + vec2<i32>(1, 0));
-    let e = foam_hash01(c + vec2<i32>(0, 1));
-    let h = foam_hash01(c + vec2<i32>(1, 1));
-    return mix(mix(a, b, u.x), mix(e, h, u.x), u.y);
-}
-
 struct Foam {
     cover: f32,
     // How thick it lies, and its slopes.
     thick: f32,
     relief: vec2<f32>,
+    // How light it is of itself: its bubbles' mouths are darker.
+    tone: f32,
 };
+
+struct Froth {
+    // How much later than the mean it tears; 1 on a bubble's wall, and how wide the bubble is.
+    tears: f32,
+    walls: f32,
+    wide: f32,
+    climbs: vec2<f32>,
+};
+
+fn cells_at(p: vec2<f32>, wide: f32, foot: f32) -> vec4<f32> {
+    return textureSampleLevel(foam_cells, cascade_sampler, p / wide, log2(max(foot * VEIL_TEXELS / wide, 1.0)));
+}
+
+fn veil_at(p: vec2<f32>, wide: f32, foot: f32) -> vec4<f32> {
+    return textureSampleLevel(foam_veil, cascade_sampler, p / wide, log2(max(foot * VEIL_TEXELS / wide, 1.0)));
+}
+
+// The rooms' veil (ADR 0316) tears it, and bubbles packed wall to wall fill it.
+fn froth_at(p: vec2<f32>, foot: f32, thin: f32) -> Froth {
+    let turned = vec2<f32>(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
+    let wide = veil_at(p, FROTH_WIDE.x, foot);
+    let fine = veil_at(turned, FROTH_WIDE.y, foot);
+    let across = (wide.zw - 0.5) * (0.7 / (FROTH_WIDE.x * VEIL_CLIMB));
+    let turns = (fine.zw - 0.5) * (0.3 / (FROTH_WIDE.y * VEIL_CLIMB));
+    let climbs = across + vec2<f32>(turns.x * 0.8 + turns.y * 0.6, turns.y * 0.8 - turns.x * 0.6);
+    // The wide ones float out to its rims: all over it, they were a lizard's skin.
+    let coarse = smoothstep(0.58, 0.66, value_noise(p * 6.1 + 4.1) * 0.65 + value_noise(p * 23.0) * 0.35 + 0.34 * (thin - 0.6));
+    let beaten = smoothstep(0.45, 0.8, value_noise(p * 1.3 + 11.7));
+    // Farther off only the wide ones are seen: at one size they were plates close to, or a blur here.
+    let off = smoothstep(BUBBLES_GROW.x, BUBBLES_GROW.y, foot);
+    let big = mix(cells_at(p, FROTH_BUBBLES.x, foot), cells_at(p, 2.0 * FROTH_BUBBLES.x, foot), off);
+    let small = mix(cells_at(turned, FROTH_BUBBLES.y, foot), cells_at(turned, 2.0 * FROTH_BUBBLES.y, foot), off);
+    let domes_big = (big.yz - 0.5) * (2.0 * CELLS_STEEPEST);
+    let domes_turned = (small.yz - 0.5) * (2.0 * CELLS_STEEPEST);
+    let domes_small = vec2<f32>(domes_turned.x * 0.8 + domes_turned.y * 0.6, domes_turned.y * 0.8 - domes_turned.x * 0.6);
+    let kept = 1.0 - 0.8 * beaten * (1.0 - coarse);
+    var out: Froth;
+    out.tears = 0.7 * wide.x + 0.3 * fine.x - 0.5;
+    out.walls = mix(0.45, mix(small.x, big.x, coarse), kept);
+    out.wide = mix(0.25 * small.w, big.w, coarse) * kept;
+    out.climbs = FROTH_HIGH * climbs + mix(domes_small, domes_big, coarse) * (DOMES * kept);
+    return out;
+}
 
 fn foam_raft(p: vec2<f32>, foot: f32) -> f32 {
     return textureSampleLevel(foam_picture, cascade_sampler, p / FOAM_TILE, log2(max(foot * LACE_TEXELS / FOAM_TILE, 1.0))).r;
@@ -1152,15 +1059,37 @@ fn foam_at(p: vec2<f32>, flow: vec2<f32>, t: f32, cover: f32, foot: f32) -> Foam
         south = mix(south, foam_height(later + vec2<f32>(0.0, step), foot), turn);
     }
     let blur = smoothstep(0.02, 0.5, foot);
-    let edge = mix(0.17, 0.5, blur);
+    var edge = mix(0.17, 0.5, blur);
     let least = 1.05 - 1.15 * cover;
-    let lies = smoothstep(least - edge, least + edge, here);
     var f: Foam;
+    var froth = Froth(0.0, 0.0, 0.0, vec2<f32>(0.0));
+    let bumps = vec2<f32>(east - here, south - here);
+    let near = select(1.0 - smoothstep(FROTH_NEAR.x, FROTH_NEAR.y, foot), 0.0, air.eye.w > 0.5);
+    if (near > 0.0) {
+        froth = froth_at(at, foot, 1.0 - smoothstep(-0.1, 0.5, here - least));
+        here += near * FROTH_TEARS * froth.tears;
+        edge = mix(edge, FROTH_EDGE, near);
+    }
+    let lies = smoothstep(least - edge, least + edge, here);
     f.thick = clamp((here - least) * 1.5, 0.0, 1.0);
     f.cover = lies * mix(0.35, 0.95, smoothstep(0.1, 0.8, cover) * (0.4 + 0.6 * f.thick)) * smoothstep(0.0, 0.08, cover);
+    f.tone = 1.0;
+    if (near > 0.0) {
+        // Whole where it is heaped, and at its rim one bubble deep: their walls, then their last threads.
+        let deep = smoothstep(0.0, 0.5, f.thick);
+        let heaped_so = lies * mix(0.62 + 0.38 * froth.walls, 1.0, deep);
+        let left = smoothstep(least - FROTH_THINS, least + 0.5 * edge, here);
+        let threads = smoothstep(1.0 - 0.9 * left, 1.25 - 0.6 * left, froth.walls) * 0.8 * left + 0.08 * left;
+        f.cover = mix(f.cover, max(heaped_so, threads) * 0.97 * smoothstep(0.0, 0.08, cover), near);
+        let lump = smoothstep(0.25, 0.7, foam_raft(at, 0.05));
+        f.tone = 1.0 - near * (FROTH_DARK.x * froth.wide * (1.0 - froth.walls) + FROTH_DARK.y * (1.0 - lump));
+    }
     // Heaps as well as bubbles: what is white is lit and shaded across, or it lies like paint.
     let heap = max(FOAM_HEAPS, 2.0 * foot);
     let heaped = vec2<f32>(foam_raft(at + vec2<f32>(heap, 0.0), heap) - foam_raft(at - vec2<f32>(heap, 0.0), heap), foam_raft(at + vec2<f32>(0.0, heap), heap) - foam_raft(at - vec2<f32>(0.0, heap), heap));
-    f.relief = vec2<f32>(east - here, south - here) * (0.024 / step) * (1.0 - blur) + heaped * (0.10 / heap) * lies * smoothstep(0.3, 0.9, cover);
+    f.relief = bumps * (0.024 / step) * (1.0 - blur) + heaped * (0.10 / heap) * lies * smoothstep(0.3, 0.9, cover);
+    f.relief += froth.climbs * (near * lies);
+    // Light goes round in it: steep and unlit, its far sides were stains.
+    f.relief /= 1.0 + near * length(f.relief);
     return f;
 }

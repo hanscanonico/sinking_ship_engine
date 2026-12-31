@@ -52,6 +52,7 @@ const FILES: &[(&str, &str)] = &[
     ("screen", include_str!("shaders/screen.wgsl")),
     ("screen_pass", include_str!("shaders/screen_pass.wgsl")),
     ("sea_contact", include_str!("shaders/sea_contact.wgsl")),
+    ("sea_wash", include_str!("shaders/sea_wash.wgsl")),
     (
         "shading_models",
         include_str!("shaders/shading_models.wgsl"),

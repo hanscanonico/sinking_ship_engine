@@ -18,6 +18,7 @@ mod exposure;
 mod foam_veil;
 mod frame;
 mod frame_group;
+mod froth;
 mod gpu;
 mod gtao;
 mod lens;
@@ -448,7 +449,6 @@ pub struct Renderer {
     linear_clamp: wgpu::Sampler,
     /// The copies of the scene the transparent pass reads (ADR 0028).
     clear_group: wgpu::BindGroup,
-    foam_veil: wgpu::TextureView,
     /// What culling and levels of detail see.
     view: frame::ViewState,
     screen_gpu: screen::ScreenGpu,
@@ -673,13 +673,12 @@ impl Renderer {
         );
         let wet_map_gpu = wet_map::WetMapGpu::new(device);
         let ripples = ripples::Ripples::new(device);
-        let foam_veil = sea_foam::texture(device, &ctx.queue, "foam veil", foam_veil::picture());
         let under_gpu = under::UnderGpu::new(
             device,
             &layouts.frame,
             &targets,
             &linear_clamp,
-            ocean_gpu.leans_view().clone(),
+            ocean_gpu.drawn_face(),
         );
         let frame_bind_group = frame_group::make(
             device,
@@ -709,7 +708,7 @@ impl Renderer {
             &layouts.clear,
             &targets,
             &linear_clamp,
-            [&ocean_gpu.foam, &foam_veil],
+            [&ocean_gpu.foam, &ocean_gpu.veil],
             &ripples,
         );
         let sprites_gpu = sprites::SpritesGpu::new(device, &layouts.frame);
@@ -764,7 +763,6 @@ impl Renderer {
             blocks,
             linear_clamp,
             clear_group,
-            foam_veil,
             view: frame::ViewState::default(),
             screen_gpu,
             indirect: IndirectSettings::default(),
@@ -1037,7 +1035,7 @@ impl Renderer {
             &self.layouts.clear,
             &self.targets,
             &self.linear_clamp,
-            [&self.ocean_gpu.foam, &self.foam_veil],
+            [&self.ocean_gpu.foam, &self.ocean_gpu.veil],
             &self.ripples,
         );
         self.post_gpu.resize(

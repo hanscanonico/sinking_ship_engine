@@ -52,24 +52,21 @@ fn hull_given() -> bool {
     return sea_contact.sea.w > 0.5;
 }
 
-// Mip by `foot` (m); the water there came from a step back along the waves' sideways shift.
+// How far the waves move the water resting there, y up; mip by `foot` (m).
+fn waves_move(rest: vec2<f32>, foot: f32) -> vec3<f32> {
+    var d = vec3<f32>(0.0);
+    for (var c = 0u; c < 3u; c = c + 1u) {
+        let cas = sea_contact.cascades[c];
+        let lod = clamp(log2(max(foot, 1e-6) / cas.y), 0.0, CONTACT_LAST_MIP);
+        d += textureSampleLevel(contact_waves, contact_sampler, rest * cas.x + vec2<f32>(CONTACT_HALF_TEXEL), i32(c), lod).xyz;
+    }
+    return d;
+}
+
+// The water there came from a step back along the waves' sideways shift.
 fn sea_height_at(at: vec2<f32>, foot: f32) -> f32 {
     let xz = at - sea_contact.stream.xy;
-    var shift = vec2<f32>(0.0);
-    for (var c = 0u; c < 3u; c = c + 1u) {
-        let cas = sea_contact.cascades[c];
-        let lod = clamp(log2(max(foot, 1e-6) / cas.y), 0.0, CONTACT_LAST_MIP);
-        let d = textureSampleLevel(contact_waves, contact_sampler, xz * cas.x + vec2<f32>(CONTACT_HALF_TEXEL), i32(c), lod);
-        shift += d.xz;
-    }
-    var h = 0.0;
-    let back = xz - shift;
-    for (var c = 0u; c < 3u; c = c + 1u) {
-        let cas = sea_contact.cascades[c];
-        let lod = clamp(log2(max(foot, 1e-6) / cas.y), 0.0, CONTACT_LAST_MIP);
-        h += textureSampleLevel(contact_waves, contact_sampler, back * cas.x + vec2<f32>(CONTACT_HALF_TEXEL), i32(c), lod).y;
-    }
-    return sea_contact.sea.x + h;
+    return sea_contact.sea.x + waves_move(xz - waves_move(xz, foot).xz, foot).y;
 }
 
 // Share of a side's lights aft of `x`, port (`z` under 0) or starboard.
