@@ -119,6 +119,19 @@ const CROSSED: vec2<f32> = vec2<f32>(0.8253, 0.5647);
 const CAP_LEAVES: f32 = 0.42;
 // Of the long swell's height, what is thin: its back lets no light through.
 const SWELL_THIN: f32 = 0.35;
+// The sun's sparks: the least cell (m), a cell's pixels, and how much of the glitter they are.
+const SPARK_CELL: f32 = 0.012;
+const SPARK_FEET: f32 = 2.4;
+const SPARK_PARTS: f32 = 0.85;
+// Share of the time one is lit, at least and at most, and the shine it is a quarter of the most at.
+const SPARK_LEAST: f32 = 0.0015;
+const SPARK_MOST: f32 = 0.6;
+// Rarer than this they are dimmer too: as bright, they were dust on dark water.
+const SPARK_DIMS: f32 = 0.04;
+const SPARK_HALF: f32 = 14.0;
+// Times a second one turns to the sun and away, slowest and fastest; the mean of a spark's round.
+const SPARK_TURNS: vec2<f32> = vec2<f32>(0.5, 1.6);
+const SPARK_ROUND: f32 = 0.374;
 // A film's key is no moon: this share of the glitter it would lay on the sea.
 const FILMED_GLITTER: f32 = 0.008;
 // Of a lamp's light the sea gives back, in a film: near it, what goes in comes back spread thin.
@@ -614,6 +627,29 @@ fn gusts(rest: vec2<f32>, t: f32, foot: f32) -> f32 {
     return mix(GUSTS.x, GUSTS.y, smoothstep(0.2, 0.8, wide));
 }
 
+// One size of sparks: round, each in a cell of its own, lit for its share of the time.
+fn sparks_of(p: vec2<f32>, cell: f32, share: f32, t: f32) -> f32 {
+    let q = p / cell;
+    let c = vec2<i32>(floor(q));
+    let one = foam_hash01(c);
+    let two = foam_hash01(c + vec2<i32>(57, 113));
+    let turn = abs(2.0 * fract(one + t * mix(SPARK_TURNS.x, SPARK_TURNS.y, two)) - 1.0);
+    let lit = smoothstep(1.0 - 1.4 * share, 1.0 - 0.6 * share, turn);
+    let off = fract(q) - 0.5 - 0.35 * (vec2<f32>(two, fract(7.0 * one)) - 0.5);
+    return lit * (1.0 - smoothstep(0.06, 0.18, dot(off, off))) / (max(share, SPARK_DIMS) * SPARK_ROUND);
+}
+
+// Of a face that mirrors the sun, the bits turned to the eye now: where it shines, 1 on average.
+fn sparks(p: vec2<f32>, shine: f32, foot: f32, t: f32) -> f32 {
+    let faces = shine / (shine + SPARK_HALF);
+    let share = clamp(SPARK_MOST * faces * faces, SPARK_LEAST, SPARK_MOST);
+    let level = max(log2(max(foot * SPARK_FEET / SPARK_CELL, 1e-3)), 0.0);
+    let cell = SPARK_CELL * exp2(floor(level));
+    let bits = mix(sparks_of(p, cell, share, t), sparks_of(p + 3.7, 2.0 * cell, share, t), fract(level));
+    // Far off a pixel holds so many that they run together.
+    return mix(1.0, bits, SPARK_PARTS * (1.0 - smoothstep(0.03, 0.35, foot)));
+}
+
 struct Caps {
     // Falling now, on the crest itself; and the lace it left where it has been.
     breaks: f32,
@@ -822,7 +858,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2_sun) + a2_sun) + nv * sqrt(nl * nl * (1.0 - a2_sun) + a2_sun) + 1e-5);
     let f_sun = 0.02 + 0.98 * pow(saturate(1.0 - dot(v, hv)), 5.0);
 
-    let glitter = ggx * vis * f_sun * nl * sun * mix(1.0, FILMED_GLITTER, air.eye.w);
+    var glitter = ggx * vis * f_sun * nl * sun * mix(1.0, FILMED_GLITTER, air.eye.w);
+    if (glitter > 1e-4 && drawn && air.eye.w < 0.5) { glitter *= sparks(i.rest, ggx, foam_foot, t); }
     var col = mix(body, reflection, fresnel) + g.sun_color.rgb * glitter;
     // A lit ship's long glow (ADR 0042).
     if (glow_on()) {
