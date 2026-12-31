@@ -180,6 +180,20 @@ const FROTH_CLOSE: vec2<f32> = vec2<f32>(0.0004, 0.0011);
 const FROTH_TEARS: f32 = 0.95;
 const FROTH_EDGE: f32 = 0.05;
 const FROTH_HIGH: f32 = 0.6;
+// Metres its bubbles stand by how open they lie, and the most the ray looks for them over the mean.
+const FROTH_STANDS: f32 = 0.016;
+const FROTH_MOST: f32 = 0.012;
+// The ray's stride on the water (m), its most steps, how much longer than wide a pixel reads them.
+const FROTH_STRIDE: f32 = 0.004;
+const FROTH_STEPS: f32 = 14.0;
+const FROTH_LONGEST: f32 = 1.6;
+// By a pixel's metres their height falls: what is left, and of that to lace; how thick a heap is.
+const FROTH_FALLS: vec2<f32> = vec2<f32>(0.0007, 0.0018);
+const FROTH_FAR: f32 = 0.6;
+const FROTH_LOW: f32 = 0.35;
+const FROTH_HEAPED: f32 = 0.35;
+// How much of the clumps' light and shade is left by the eye.
+const FROTH_CLUMPS: f32 = 0.6;
 const FOAM_WET: f32 = 0.24;
 const FOAM_GLINT_MOST: f32 = 40.0;
 // How far it whitens the light of a low sun and of a high one: the sky's, and the sun's own.
@@ -1153,23 +1167,61 @@ fn foam_tap(picture: texture_2d<f32>, p: vec2<f32>, wide: f32, texels: f32, foot
     return textureSampleGrad(picture, foam_sampler, p / wide, reach.xy / wide, reach.zw / wide);
 }
 
+// How high its bubbles stand over their mean there (m).
+fn froth_stood(p: vec2<f32>, wide: f32) -> f32 {
+    let turned = vec2<f32>(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
+    let lod = log2(max(wide * LACE_TEXELS / FROTH_TILE, 1.0));
+    let one = textureSampleLevel(foam_froth, cascade_sampler, p / FROTH_TILE, lod).y;
+    let other = textureSampleLevel(foam_froth, cascade_sampler, turned / (FROTH_TILE * FROTH_SECOND), max(lod - log2(FROTH_SECOND), 0.0)).y;
+    return FROTH_STANDS * ((0.9 * one - 0.5) + FROTH_SECOND * (0.9 * other - 0.5));
+}
+
+// How far down a clump's front its finer bubbles are read, or they hung there in curtains.
+var<private> froth_down: vec2<f32>;
+
+// Where the eye's ray strikes them: flat, seen from a hand over the water they were hair.
+fn froth_struck(p: vec2<f32>, foot: f32, near: f32) -> vec2<f32> {
+    let way = foam_slant * (FROTH_MOST * near);
+    let long = 2.0 * length(way);
+    froth_down = vec2<f32>(0.0);
+    if (long <= foot) { return p; }
+    let steps = clamp(ceil(long / FROTH_STRIDE), 3.0, FROTH_STEPS);
+    let wide = max(foot, 0.4 * long / steps);
+    var struck = 1.0;
+    var over_was = 0.0;
+    var gone_was = -1.0;
+    for (var k = 0.0; k <= steps; k = k + 1.0) {
+        let gone = 2.0 * k / steps - 1.0;
+        let over = -gone * FROTH_MOST - froth_stood(p + way * gone, wide);
+        if (over <= 0.0) {
+            struck = mix(gone_was, gone, over_was / max(over_was - over, 1e-6));
+            break;
+        }
+        over_was = over;
+        gone_was = gone;
+    }
+    froth_down = foam_slant * ((1.0 + struck) * FROTH_MOST * near / (0.8 + length(foam_slant)));
+    return p + way * struck;
+}
+
 // Its own picture twice, the second turned and wider: of one alone the holes come round in rows.
 fn froth_at(p: vec2<f32>, foot: f32) -> Froth {
     let turned = vec2<f32>(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
-    let one = foam_tap(foam_froth, p, FROTH_TILE, LACE_TEXELS, foot, foam_reach);
+    let one = foam_tap(foam_froth, p - froth_down, FROTH_TILE, LACE_TEXELS, foot, foam_reach);
     let other = foam_tap(foam_froth, turned, FROTH_TILE * FROTH_SECOND, LACE_TEXELS, foot, turned_reach(0.8, 0.6));
     let across = (one.zw - 0.5) * (2.0 * FROTH_STEEPEST);
     let turns = (other.zw - 0.5) * (2.0 * FROTH_STEEPEST);
     // The wider one's bubbles are too large to stand near the eye, and are what is left farther off.
-    let off = mix(0.25, 1.0, smoothstep(0.0007, 0.0025, foot));
+    let off = mix(FROTH_CLUMPS, 1.0, smoothstep(0.0007, 0.0025, foot));
     var out: Froth;
-    out.tears = mix(one.x, other.x, FROTH_SHARES) - 0.5;
+    // Its edge where the ray strikes, its grain lower: moved with that, the clumps were rags.
+    out.tears = mix(foam_tap(foam_froth, p, FROTH_TILE, LACE_TEXELS, foot, foam_reach).x, other.x, FROTH_SHARES) - 0.5;
     out.opens = (0.25 + 0.9 * one.y) * mix(1.0, (0.25 + 0.9 * other.y) / 0.75, off) / 0.75;
     out.climbs = across + vec2<f32>(turns.x * 0.8 + turns.y * 0.6, turns.y * 0.8 - turns.x * 0.6) * off;
     // A hand from the eye a texel is wider than a pixel: finer bubbles on those, or it blurred.
     let close = 1.0 - smoothstep(FROTH_CLOSE.x, FROTH_CLOSE.y, foot);
     if (close > 0.0) {
-        let finer = foam_tap(foam_froth, p.yx, FROTH_TILE * FROTH_THIRD, LACE_TEXELS, foot, foam_reach.yxwz);
+        let finer = foam_tap(foam_froth, (p - froth_down).yx, FROTH_TILE * FROTH_THIRD, LACE_TEXELS, foot, foam_reach.yxwz);
         out.tears += close * 0.16 * (finer.x - 0.5);
         out.opens *= mix(1.0, (0.25 + 0.9 * finer.y) / 0.75, close);
         out.climbs += finer.wz * (2.0 * FROTH_STEEPEST * close) - FROTH_STEEPEST * close;
@@ -1308,7 +1360,16 @@ fn foam_at(p: vec2<f32>, flow: vec2<f32>, t: f32, whole: f32, foot: f32) -> Foam
         f.stands = mix(laces, clamp((here - 0.53) * 5.0, -1.0, 1.0), foam_boils) * (1.0 - 0.7 * near);
     }
     if (near > 0.0) {
-        froth = froth_at(at - foam_down, foot);
+        // A bubble's face is seen square on: by the flat water's long reach it was smeared along it.
+        let flat_reach = foam_reach;
+        let longs = vec2<f32>(length(foam_reach.xy), length(foam_reach.zw));
+        let most = FROTH_LONGEST * min(longs.x, longs.y);
+        foam_reach *= vec4<f32>(min(vec2<f32>(1.0), most / max(longs, vec2<f32>(1e-6))).xx, min(vec2<f32>(1.0), most / max(longs, vec2<f32>(1e-6))).yy);
+        // Some metres off only what is heaped stands, and less: all as tall, lace was fingers.
+        let far_up = FROTH_FAR * mix(FROTH_LOW, 1.0, smoothstep(0.0, FROTH_HEAPED, here - least));
+        let tall = near * mix(1.0, far_up, smoothstep(FROTH_FALLS.x, FROTH_FALLS.y, foot));
+        froth = froth_at(froth_struck(at - foam_down, foot, tall), foot);
+        foam_reach = flat_reach;
         f.stands = clamp(f.stands + near * 1.6 * (froth.opens - 1.0), -1.0, 1.0);
         here += near * FROTH_TEARS * froth.tears;
         edge = mix(edge, FROTH_EDGE, near);

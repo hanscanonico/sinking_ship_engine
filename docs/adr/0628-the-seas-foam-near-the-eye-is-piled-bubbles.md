@@ -1,6 +1,6 @@
 # 0628 — The sea's foam near the eye is piled bubbles, and its peaks fall in
 
-Status: accepted (2026-12-31); extended by 0629 (thrown up her plates too)
+Status: accepted (2026-12-31); extended by 0629 (thrown up her plates too); revised by 0631 (its bubbles stand up)
 
 Summary: where a pixel is under 2.5 to 8.5 mm the sea's foam is read from a picture of bubbles of many sizes, most of them a millimetre wide, piled on a sheet that has gathered, creased and torn (`tools/make_sea_froth.py`, `sea_foam::froth`, `froth_at` in `ocean.wgsl`), no longer cells packed wall to wall; a peak of the stirred water that stands 7 to 17 cm over what is round it falls in on itself and whitens (`PEAK_*` in `wakes.wgsl`); foam that only drifts is no longer two pictures blurred into one (`FLOW_TURNS`); in a match only
 
