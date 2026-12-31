@@ -182,7 +182,9 @@ const FROTH_EDGE: f32 = 0.05;
 const FROTH_HIGH: f32 = 0.6;
 const FOAM_WET: f32 = 0.24;
 const FOAM_GLINT_MOST: f32 = 40.0;
-const FOAM_WHITENS: f32 = 0.6;
+// How far it whitens the light of a low sun and of a high one: the sky's, and the sun's own.
+const FOAM_SKY: vec2<f32> = vec2<f32>(0.3, 0.6);
+const FOAM_SUN: vec2<f32> = vec2<f32>(0.25, 0.7);
 // Metres it stands over the water, its heaps' least width: by the eye, and past there; up to where.
 const FOAM_DEEP: vec2<f32> = vec2<f32>(0.065, 0.10);
 const FOAM_DEEP_WIDE: vec2<f32> = vec2<f32>(0.07, 0.045);
@@ -193,7 +195,6 @@ const FOAM_DEEP_TOP: f32 = 0.88;
 const FOAM_DEEP_STRIDE: f32 = 0.055;
 const FOAM_DEEP_STEPS: f32 = 8.0;
 const FOAM_SLANT_LEAST: f32 = 0.15;
-const FOAM_SUN_WHITENS: f32 = 0.7;
 // By the sun and by the sky, its dips and tops: far apart, as the tonemap draws whites together.
 const FOAM_DIPS: vec2<f32> = vec2<f32>(0.24, 0.62);
 const FOAM_TOPS: vec2<f32> = vec2<f32>(2.7, 1.7);
@@ -216,6 +217,8 @@ const AIRED_WHITENS: f32 = 0.7;
 const AIRED_LEANS: vec3<f32> = vec3<f32>(2.2, 0.15, 1.45);
 // Metres the air under her foam is spread over.
 const FRINGE: f32 = 1.6;
+// How much of her plates it hides.
+const HEM_HIDDEN: f32 = 0.92;
 // The foam's picture is drawn out along her by so much.
 const WAY_DRAWN: f32 = 0.72;
 // Its clumps: how many to a metre in three sizes, how drawn out along her, what they take and add.
@@ -308,6 +311,7 @@ struct Through {
     // As lit, less what the water took; what share of the sea's own colour veils it.
     light: vec3<f32>,
     veil: f32,
+    at: vec3<f32>,
 };
 
 // The sun gathered by the ripples over a point `sunk` metres down, about 1.
@@ -382,7 +386,7 @@ fn seen_through(p: vec3<f32>, v: vec3<f32>, n: vec3<f32>, uv: vec2<f32>, dist: f
         }
         reach *= 0.4;
     }
-    if (at.w < 0.5) { return Through(vec3<f32>(0.0), 1.0); }
+    if (at.w < 0.5) { return Through(vec3<f32>(0.0), 1.0, p); }
     let path = max(distance(at.xyz, g.camera_pos.xyz) - dist, 0.0);
     let sunk = max(p.y - at.y, 0.0);
     var light = textureSampleLevel(scene_color, edge_sampler, seen, 0.0).rgb / pre_exposure();
@@ -390,7 +394,7 @@ fn seen_through(p: vec3<f32>, v: vec3<f32>, n: vec3<f32>, uv: vec2<f32>, dist: f
         light *= mix(1.0, caustic(at.xyz, min(sunk, 4.0), foot), 0.6 * sun * exp(-0.35 * sunk));
     }
     light *= exp(-SEA_DOWN * sunk - SEA_SEEN * path);
-    return Through(light, 1.0 - exp(-mix(SEA_VEIL, FILMED_VEIL, air.eye.w) * path));
+    return Through(light, 1.0 - exp(-mix(SEA_VEIL, FILMED_VEIL, air.eye.w) * path), at.xyz);
 }
 
 struct Side {
@@ -779,6 +783,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     var line = 0.0;
     // How far the sea gives way to foam on her plates, and to a bare one.
     var joins = vec2<f32>(0.0);
+    // Bubbles drift out a metre or two under its edge: cut off with it, the foam was a decal.
+    let fringe = select(wakes_at(i.rest, FRINGE).w, 0.0, air.eye.w > 0.5);
     if (drawn) {
         let uv = i.clip.xy * g.screen.zw;
         let here = behind_at(uv);
@@ -812,7 +818,13 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         }
         let seen = seen_through(i.world, v, n, uv, dist, foot, sun);
         // What is behind beaten water is not seen: her side stood through it as a dark wedge.
-        let beaten = max(1.6 * max(wash.air, bow.foam), sea_contact.told.y * hull_near(i.world));
+        var beaten = max(1.6 * max(wash.air, bow.foam), sea_contact.told.y * hull_near(i.world));
+        // Nor her plates through stirred water: the white hem on them was bent into marble.
+        if (air.eye.w < 0.5 && hull_given()) {
+            let hung = hull_local(seen.at);
+            let plates = 1.0 - smoothstep(0.10, 0.25, abs(hung.z) - hull_section(hung.x).x);
+            beaten = max(beaten, HEM_HIDDEN * plates * smoothstep(0.0, 0.12, fringe));
+        }
         body = mix(seen.light, body, max(seen.veil, min(beaten, 1.0)));
     }
     var parts = 0.0;
@@ -823,8 +835,6 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     var clouded = 0.35 + 0.65 * value_noise(i.rest * 1.7 + t * 0.2) * value_noise(i.rest * 0.6 - t * 0.1) * 2.0;
     // A plume, paler where the foam is gathered: blotched by itself, it was a reef under her.
     if (air.eye.w < 0.5) { clouded = 0.62 + 0.22 * parts + 0.16 * (2.0 * value_noise(i.rest * 0.6 - t * 0.1) - 1.0); }
-    // Bubbles drift out a metre or two under its edge: cut off with it, the foam was a decal.
-    let fringe = select(wakes_at(i.rest, FRINGE).w, 0.0, air.eye.w > 0.5);
     let stirred = max(max(max(wake.w, bow.foam) * 0.75, wash.air), 0.9 * smoothstep(0.02, 0.6, fringe));
     // Where the window tells her foam, no air past it: ten metres of it round her was a reef.
     let guessed = select(1.0 - wakes_known(i.rest), 1.0, air.eye.w > 0.5);
@@ -890,11 +900,10 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         // Its own relief, over a bed it fills where steep: else a ridge's lee is a blue crease.
         let bed = lean / (1.0 + length(lean));
         let nf = normalize(vec3<f32>(-bed.x - foam.relief.x, 1.0, -bed.y - foam.relief.y));
-        // Sent on from bubble to bubble the sky's light whitens: in her shadow foam was a deep blue.
-        let paled = mix(sky_irr, vec3<f32>(dot(sky_irr, vec3<f32>(0.2126, 0.7152, 0.0722))), select(FOAM_WHITENS, 0.0, air.eye.w > 0.5));
-        // A high sun's too, or it is cream; a low one's gold stays.
-        let whitens = select(FOAM_SUN_WHITENS * smoothstep(0.15, 0.45, l.y), 0.0, air.eye.w > 0.5);
-        let sunlit = mix(g.sun_color.rgb, vec3<f32>(dot(g.sun_color.rgb, vec3<f32>(0.2126, 0.7152, 0.0722))), whitens);
+        // Sent on from bubble to bubble the sky's light whitens; at dusk its blue parts shade from gold.
+        let greys = mix(FOAM_SKY.x, FOAM_SKY.y, smoothstep(0.15, 0.45, l.y));
+        let paled = mix(sky_irr, vec3<f32>(dot(sky_irr, vec3<f32>(0.2126, 0.7152, 0.0722))), select(greys, 0.0, air.eye.w > 0.5));
+        let sunlit = select(foam_sun(FOAM_SUN), g.sun_color.rgb, air.eye.w > 0.5);
         // A dip loses the sun before the sky: of one tone all over, it was a sheet of paint.
         let up_heap = 0.5 + 0.5 * foam.stands;
         let heaps = select(FOAM_DIPS * pow(FOAM_TOPS / FOAM_DIPS, vec2<f32>(up_heap)), vec2<f32>(1.0), air.eye.w > 0.5);

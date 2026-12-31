@@ -43,6 +43,13 @@ fn hdr_out(c: vec3<f32>) -> vec4<f32> {
 
 const PI: f32 = 3.14159265359;
 
+// The sun as foam sends it on, whitened so far when low and when high: by all its gold it was sand.
+fn foam_sun(whitens: vec2<f32>) -> vec3<f32> {
+    let sun = g.sun_color.rgb;
+    let by = mix(whitens.x, whitens.y, smoothstep(0.15, 0.45, normalize(g.sun_dir.xyz).y));
+    return mix(sun, vec3<f32>(dot(sun, vec3<f32>(0.2126, 0.7152, 0.0722))), by);
+}
+
 // The same every frame so a still view stays still unsmoothed; the passes' 4x4 denoise removes it.
 fn bayer4(p: vec2<u32>) -> u32 {
     var m = array<u32, 16>(0u, 8u, 2u, 10u, 12u, 4u, 14u, 6u, 3u, 11u, 1u, 9u, 15u, 7u, 13u, 5u);

@@ -55,8 +55,10 @@ const BODY_DARKENS: f32 = 0.6;
 // Skin soaks up next to no water: wet, it shines more than it darkens.
 const SKIN_DARKENS: f32 = 0.12;
 const WET_ROUGHNESS: f32 = 0.12;
-// Foam left on her plating: a little blue, or by day it is cream beside the sea's.
-const CLUNG_WHITE: vec3<f32> = vec3<f32>(0.79, 0.83, 0.88);
+// Foam left on her plating.
+const CLUNG_WHITE: vec3<f32> = vec3<f32>(0.83, 0.85, 0.87);
+// How far it whitens a low sun and a high one: her plates face a low one, so more than the sea's.
+const CLUNG_SUN: vec2<f32> = vec2<f32>(0.45, 0.7);
 const CLUNG_ROUGH: f32 = 0.5;
 // Its white in a dip, which sees less of the sky.
 const CLUNG_DIPS: vec3<f32> = vec3<f32>(0.40, 0.48, 0.56);
@@ -394,7 +396,7 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
         let f = f_schlick(f0, vh);
         let spec = d_ggx(nh, a) * v_smith(nv, nl, a) * f;
         let kd = (vec3<f32>(1.0) - f) * diffuse_col / PI;
-        col += shade_direct((kd + spec) * nl, n, geo, v, l, f0, diffuse_col, rough) * g.sun_color.rgb * shade_shadow(sh);
+        col += shade_direct((kd + spec) * nl, n, geo, v, l, f0, diffuse_col, rough) * mix(g.sun_color.rgb, foam_sun(CLUNG_SUN), clung) * shade_shadow(sh);
         // Ice's sparkle (ice.wgsl): its flakes caught by the sun.
         col += plated.glint * g.sun_color.rgb * sh;
     }
