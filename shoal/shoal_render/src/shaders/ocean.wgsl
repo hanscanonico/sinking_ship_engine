@@ -121,8 +121,13 @@ const FINE_LEANS: f32 = 0.6;
 const FINEST_SMALL: f32 = 24.0;
 const FINEST_LEANS: f32 = 0.8;
 const FINEST_NEAR: vec2<f32> = vec2<f32>(0.0012, 0.004);
-// The share of the roughness a mirrored ray is thrown by, and what is left of it by the eye.
-const MIRROR_ROUGH: vec2<f32> = vec2<f32>(0.6, 0.05);
+// How many pixels wide a ripple is that she is mirrored by: by finer ones she was in crumbs.
+const MIRROR_WIDE: f32 = 4.0;
+// Finer ones spread it up and down: how far apart its looks are, of their lean, and how they fade.
+const SPREAD_STEP: f32 = 0.3;
+const SPREAD_FADES: f32 = 0.12;
+// And the share of the looks that must land on her: under it a line along her outline was a ring.
+const SPREAD_LANDS: vec2<f32> = vec2<f32>(0.4, 0.8);
 // And how much steeper in beaten water, by a gust's measure.
 const STIRRED: f32 = 1.6;
 // And the variance of the slopes between them.
@@ -480,13 +485,38 @@ fn screen_mirrored(p: vec3<f32>, r: vec3<f32>, dist: f32, lost: f32) -> vec4<f32
     let depth = ss_view_depth(hit.z);
     let met = ss_hit(hit.xyz, start.xy, min(2.0 * (ss.ssr.x + ss.ssr.y * depth), MIRROR_CLOSE * depth));
     if (met.w <= 0.0 || met.y < p.y - 0.1) { return vec4<f32>(0.0); }
-    var sure = met.w;
-    if (filmed) {
-        // It goes on past the top and the sides, so it does not fade to them.
-        let side = smoothstep(0.0, 0.05 * ss.size.y / ss.size.x, min(hit.x, 1.0 - hit.x));
-        sure = min(sure / max(smoothstep(0.0, 0.05, hit.y) * side, 1e-3), 1.0);
+    if (!filmed) {
+        let spread = spread_over(p, met.xyz, lost);
+        return vec4<f32>(spread.rgb, spread.a * met.w);
     }
+    // It goes on past the top and the sides, so it does not fade to them.
+    let side = smoothstep(0.0, 0.05 * ss.size.y / ss.size.x, min(hit.x, 1.0 - hit.x));
+    let sure = min(met.w / max(smoothstep(0.0, 0.05, hit.y) * side, 1e-3), 1.0);
     return vec4<f32>(smeared(hit.xy, step), sure);
+}
+
+// What the ripples too fine for the mirror see up and down from `met`: rgb as lit, a how surely.
+fn spread_over(p: vec3<f32>, met: vec3<f32>, lost: f32) -> vec4<f32> {
+    let step = SPREAD_STEP * sqrt(2.0 * lost) * distance(met, p);
+    var sum = vec4<f32>(0.0);
+    var found = 0.0;
+    var all = 0.0;
+    for (var k = -3; k <= 3; k = k + 1) {
+        let share = exp(-SPREAD_FADES * f32(k * k));
+        all += share;
+        let at = ss_project(vec3<f32>(met.x, max(met.y + step * f32(k), p.y + 0.02), met.z));
+        if (at.w < 0.5 || any(at.xy < vec2<f32>(0.0)) || any(at.xy > vec2<f32>(1.0))) { continue; }
+        let surface = ss_depth(vec2<i32>(at.xy * ss.size.xy));
+        if (surface <= 0.0) { continue; }
+        let depth = ss_view_depth(at.z);
+        let near = 2.0 * (ss.ssr.x + ss.ssr.y * depth) + 0.5 * step;
+        if (abs(ss_view_depth(surface) - depth) > near) { continue; }
+        found += share;
+        let c = textureSampleLevel(scene_color, edge_sampler, at.xy, 0.0).rgb;
+        sum += vec4<f32>(c, 1.0) * (share / (1.0 + max(c.r, max(c.g, c.b))));
+    }
+    if (sum.a <= 0.0) { return vec4<f32>(0.0); }
+    return vec4<f32>(sum.rgb / (sum.a * pre_exposure()), smoothstep(SPREAD_LANDS.x, SPREAD_LANDS.y, found / all));
 }
 
 // A look that ends in mid-picture, behind a head in a boat or out of steps beside it, goes on.
@@ -733,9 +763,14 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         stands += f.y * select(1.0, SWELL_THIN, c == 0u);
         if (c == 1u) { broad = slope; }
     }
+    var mirrors = slope;
     if (drawn && air.eye.w < 0.5) {
         let calmed = gust * (1.0 - 0.5 * wash.smoothed);
         let steeper = mix(calmed, STIRRED, smoothstep(0.05, 0.5, max(wake.w, wash.foam)));
+        let wide = MIRROR_WIDE * foot;
+        let lod = cascade_mip(wide, 2u);
+        let one = textureSampleLevel(cascade_deriv, cascade_sampler, cascade_uv(i.rest, 2u), 2, lod).xy;
+        mirrors = broad + crossed_ripples(i.rest, one, lod) * chop * calmed + fine_ripples(i.rest, wide) * steeper;
         slope += fine_ripples(i.rest, foam_foot) * steeper;
         finest *= steeper * fade;
     }
@@ -751,7 +786,9 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         lean += vec2<f32>(bow_wave(at + vec2<f32>(e, 0.0), foot).high - bow.high, bow_wave(at + vec2<f32>(0.0, e), foot).high - bow.high) / e;
     }
     broad = broad * fade / squeeze + lean - slope / squeeze;
+    mirrors = mirrors * fade / squeeze + lean - slope / squeeze;
     let n = normalize(vec3<f32>(-lean.x, 1.0, -lean.y));
+    let mirror = normalize(vec3<f32>(-mirrors.x, 1.0, -mirrors.y));
     if (!front && drawn) { return from_under(i, v, n); }
 
     // Slopes too fine for the pixel or faded far off go to roughness (GGX alpha² as variance).
@@ -780,15 +817,18 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     var reflection = sky_with_clouds_rough(normalize(r), max(alpha, SKY_BLURRED));
     var ports = 1.0;
     if (drawn) {
-        let side = hull_mirrored(i.world, normalize(r), lost);
+        let filmed = air.eye.w > 0.5;
+        var to_her = reflect(-v, mirror);
+        to_her.y = sqrt(to_her.y * to_her.y + 0.25 * alpha2);
+        let side = hull_mirrored(i.world, normalize(select(to_her, r, filmed)), lost);
         reflection = mix(reflection, side.light, side.within);
         ports = side.ports;
-        let rays = select(1u, FILMED_RAYS, air.eye.w > 0.5);
+        let rays = select(1u, FILMED_RAYS, filmed);
+        let left_out = slope_variance_under(LOST_AT * MIRROR_WIDE * foot);
+        let unseen = select(ocean.params.w * ocean.params.w + max(lost, left_out), lost, filmed);
         var seen = vec4<f32>(0.0);
         for (var k = 0u; k < rays; k = k + 1u) {
-            // Close to, by the ripples finer than the finest wave: else each facet has a hard rim.
-            let unseen = select(max(lost, mix(MIRROR_ROUGH.x, MIRROR_ROUGH.y, finest_near(foam_foot)) * alpha2), lost, air.eye.w > 0.5);
-            var ray = reflect(-v, thrown(n, unseen, i.clip.xy, k));
+            var ray = reflect(-v, select(mirror, thrown(n, lost, i.clip.xy, k), filmed));
             ray.y = abs(ray.y) + 0.01;
             let screen = screen_mirrored(i.world, normalize(ray), dist, unseen);
             seen += vec4<f32>(screen.rgb * screen.a, screen.a) / f32(rays);
