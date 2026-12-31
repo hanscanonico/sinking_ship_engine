@@ -18,7 +18,7 @@ pub struct Spray {
 const CARDS_PER_JOB: usize = 4096;
 
 /// In the order `SpriteLook` tells them.
-const LOOKS: [SpriteLook; 21] = [
+const LOOKS: [SpriteLook; 22] = [
     SpriteLook::Water,
     SpriteLook::Stream,
     SpriteLook::Rain,
@@ -40,6 +40,7 @@ const LOOKS: [SpriteLook; 21] = [
     SpriteLook::Froth,
     SpriteLook::Glow,
     SpriteLook::Clot,
+    SpriteLook::Burst,
 ];
 
 const SOLE_SIZE: usize = 64;
@@ -194,7 +195,7 @@ pub fn card(g: &Grain, picture: TextureHandle, day: f32) -> Sprite {
             _ if shines => 0,
             true => LAYER_INSIDE,
             // Thrown off her side: the lamps of her rooms would light it through her plates.
-            false if g.look == SpriteLook::Clot => LAYER_OPEN_AIR,
+            false if matches!(g.look, SpriteLook::Clot | SpriteLook::Burst) => LAYER_OPEN_AIR,
             false => LAYER_OPEN_AIR | LAYER_INSIDE,
         },
         wet: beads(g) || g.look == SpriteLook::Splash,

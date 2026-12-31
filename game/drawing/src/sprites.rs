@@ -68,9 +68,11 @@ pub enum SpriteLook {
     Glow,
     /// Water thrown as a ship throws it: a grainy white clot that opens into mist.
     Clot,
+    /// The sea thrown up her side near the eye: a sheet that tears into threads and drops.
+    Burst,
 }
 
-/// Throws in a clot's picture (tools/make_spray.py), the ages of each, and frames along its sides.
+/// Throws in a clot's picture or a burst's, the ages of each, and frames along its sides.
 const CLOT_THROWS: u32 = 4;
 const CLOT_AGES: u32 = 16;
 const CLOT_SHEET: u32 = 8;
@@ -98,6 +100,7 @@ impl SpriteLook {
             SpriteLook::Froth => FROTH_PICTURE,
             SpriteLook::Glow => GLOW_PICTURE,
             SpriteLook::Clot => "textures/spray/clots.png",
+            SpriteLook::Burst => "textures/spray/sheets.png",
             SpriteLook::Mist
             | SpriteLook::Churn
             | SpriteLook::Steam
@@ -121,7 +124,7 @@ impl SpriteLook {
                 Some((crate::splash_picture::FRAMES, crate::splash_picture::FRAMES))
             }
             SpriteLook::Froth => Some((crate::froth_picture::FRAMES, crate::froth_picture::FRAMES)),
-            SpriteLook::Clot => Some((CLOT_SHEET, CLOT_SHEET)),
+            SpriteLook::Clot | SpriteLook::Burst => Some((CLOT_SHEET, CLOT_SHEET)),
             _ => None,
         }
     }
@@ -162,7 +165,8 @@ impl SpriteLook {
             | SpriteLook::Splash
             | SpriteLook::Froth
             | SpriteLook::Glow
-            | SpriteLook::Clot => Vec3::ZERO,
+            | SpriteLook::Clot
+            | SpriteLook::Burst => Vec3::ZERO,
         }
     }
 }

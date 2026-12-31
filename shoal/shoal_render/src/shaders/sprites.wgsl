@@ -169,6 +169,23 @@ fn sun_shadow(world: vec3<f32>, n: vec3<f32>, view_z: f32) -> f32 {
     return sun_tap(world + n * texel_world, cascade);
 }
 
+// What a match's sea throws is as deep as it is wide: on its flat card her shadow had steps.
+fn sun_through(i: VsOut, s: SpriteU, n: vec3<f32>) -> f32 {
+    if (!thrown_by_sea(s)) { return sun_shadow(i.world, n, i.view_z); }
+    var lit = 0.0;
+    // Nearer its middle too: half in her shadow, a lit strip of it was a stick over the sea.
+    let near = mix(i.world, s.at_size.xyz, 0.6);
+    for (var k = 0; k < 6; k++) {
+        let off = (f32(k) + 0.5) / 6.0 - 0.5;
+        lit += sun_shadow(near + n * (off * s.at_size.w), n, i.view_z) / 6.0;
+    }
+    return lit;
+}
+
+fn thrown_by_sea(s: SpriteU) -> bool {
+    return s.kind.x == 1u && s.kind.y == 1u && s.kind.z == 0u && g.clock.w <= 0.5;
+}
+
 // Spray, mist and dust scatter forward: lit from behind they shine rather than go dark.
 const THROUGH: f32 = 0.6;
 // What a card's rough gloss adds to its colour under a lamp: soot is seen by little else.
@@ -275,8 +292,12 @@ const FROTH_UP: f32 = 0.7;
 const FROTH_ROUGH: f32 = 0.3;
 const FROTH_F0: f32 = 0.04;
 
-fn froth_color(i: VsOut, tex: vec4<f32>, a: f32) -> vec4<f32> {
+fn froth_color(i: VsOut, tex: vec4<f32>, a: f32, step: f32) -> vec4<f32> {
     let s = sprites[i.index];
+    // Of a drop a few pixels wide its picture's mips keep no round: it was a little bar.
+    let small = smoothstep(WET_SMALL.x, WET_SMALL.y, log2(max(step * picture_wide(s.kind.w), 1.0)));
+    let off = length((i.uv - s.tile.xy) / s.tile.zw * 2.0 - 1.0);
+    let round_off = mix(1.0, 1.0 - smoothstep(0.45, 1.05, off), small * f32(g.clock.w <= 0.5));
     let layers = s.kind.y;
     let v = normalize(g.camera_pos.xyz - i.world);
     let right = vec3<f32>(g.view[0][0], g.view[1][0], g.view[2][0]);
@@ -294,7 +315,7 @@ fn froth_color(i: VsOut, tex: vec4<f32>, a: f32) -> vec4<f32> {
     lit += local_light_radiance(i.clip.xy, i.view_z, i.world, n, n, v, vec3<f32>(FROTH_F0), albedo, FROTH_ROUGH, layers);
     lit = apply_fog_lit(lit, i.world, sky);
     let shown = min(lit * pre_exposure(), vec3<f32>(60000.0));
-    return vec4<f32>(shown, 1.0) * (a * smoothstep(0.5, 1.7, i.view_z));
+    return vec4<f32>(shown, 1.0) * (a * round_off * smoothstep(0.5, 1.7, i.view_z));
 }
 
 // How far before what stands behind it a card thins, of its width, and at most in metres.
@@ -302,7 +323,7 @@ const THINS: vec2<f32> = vec2<f32>(0.22, 0.7);
 
 fn thinned(i: VsOut, s: SpriteU) -> f32 {
     // Smoke, dust and what a match's sea throws are deep, their cards flat: a wall would cut them.
-    let deep = s.kind.x == 0u || (s.kind.x == 1u && s.kind.y == 1u && g.clock.w <= 0.5);
+    let deep = s.kind.x == 0u || thrown_by_sea(s);
     if (!deep || s.kind.z != 0u || capturing()) { return 1.0; }
     let behind = ss_depth(vec2<i32>(i.clip.xy));
     if (behind <= 0.0) { return 1.0; }
@@ -323,8 +344,9 @@ fn sprite_color(i: VsOut) -> vec4<f32> {
     let tex = picture(s.kind.w, i.uv, dx, dy);
     let a = clamp(tex.a * s.colour.a, 0.0, 1.0) * thinned(i, s);
     if (a < 1.0 / 512.0) { discard; }
-    if (s.kind.z == 1u) { return water_color(i, tex, a, max(length(dx), length(dy))); }
-    if (s.kind.z == 2u) { return froth_color(i, tex, a); }
+    let step = max(length(dx), length(dy));
+    if (s.kind.z == 1u) { return water_color(i, tex, a, step); }
+    if (s.kind.z == 2u) { return froth_color(i, tex, a, step); }
     let albedo = tex.rgb * s.colour.rgb;
     let layers = s.kind.y;
     let n = normalize(i.normal);
@@ -335,7 +357,7 @@ fn sprite_color(i: VsOut) -> vec4<f32> {
     // By a film's key alone: as a ball, a match's coal smoke goes tan in the sun.
     let as_ball = g.clock.w > 0.5 && s.kind.x != 2u;
     let sunlit = select(flat_lit, on_ball(nl) + THROUGH * on_ball(-nl), as_ball);
-    var col = albedo / PI * g.sun_color.rgb * sunlit * sun_shadow(i.world, n, i.view_z);
+    var col = albedo / PI * g.sun_color.rgb * sunlit * sun_through(i, s, n);
     let off = (i.uv - s.tile.xy) / s.tile.zw * 2.0 - 1.0;
     let lamps = mix(i.lamps, i.middle, saturate((1.0 - off.x * off.x) * (1.0 - off.y * off.y)));
     col += (0.96 * albedo + GLOSS) * lamps;

@@ -81,6 +81,8 @@ Made by this repo's own tools from this repo's own work, and the project's own, 
   limb in Blender (`tools/figures/film_folds.py`, ADR 0473).
 - `spray/clots.png` — water flung up in one, by its age: drops by the ten thousand, thrown and
   stopped by the air in `tools/make_spray.py` (ADR 0505).
+- `spray/sheets.png` — a sheet of water flung up her side and torn into threads, by its age, from
+  `tools/make_spray_sheets.py` (ADR 0620).
 - `varnish/base_color.png` — the band's fiddles, spruce, maple and ebony, drawn by
   `tools/varnish_violin.py`.
 - `panels_oak`, `panels_white`, `panels_inlaid`, `timbered` (walls), `lino_hall`, `lino_smoking`,
