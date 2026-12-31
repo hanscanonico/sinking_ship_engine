@@ -337,6 +337,9 @@ fn on_ball(facing: f32) -> f32 {
     return (sin(off) + (PI - off) * facing) / PI;
 }
 
+// How far what the sea throws whitens a low sun's light and a high one's.
+const SPRAY_SUN: vec2<f32> = vec2<f32>(0.45, 0.0);
+
 fn sprite_color(i: VsOut) -> vec4<f32> {
     let s = sprites[i.index];
     let dx = dpdx(i.uv);
@@ -357,7 +360,9 @@ fn sprite_color(i: VsOut) -> vec4<f32> {
     // By a film's key alone: as a ball, a match's coal smoke goes tan in the sun.
     let as_ball = g.clock.w > 0.5 && s.kind.x != 2u;
     let sunlit = select(flat_lit, on_ball(nl) + THROUGH * on_ball(-nl), as_ball);
-    var col = albedo / PI * g.sun_color.rgb * sunlit * sun_through(i, s, n);
+    // As the foam it falls on: gold over that, a burst at dusk was another water.
+    let sun = select(g.sun_color.rgb, foam_sun(SPRAY_SUN), thrown_by_sea(s));
+    var col = albedo / PI * sun * sunlit * sun_through(i, s, n);
     let off = (i.uv - s.tile.xy) / s.tile.zw * 2.0 - 1.0;
     let lamps = mix(i.lamps, i.middle, saturate((1.0 - off.x * off.x) * (1.0 - off.y * off.y)));
     col += (0.96 * albedo + GLOSS) * lamps;

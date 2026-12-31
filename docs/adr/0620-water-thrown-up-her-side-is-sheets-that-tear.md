@@ -1,6 +1,6 @@
 # 0620 — Water thrown up her side is sheets that tear
 
-Status: accepted (2026-12-31)
+Status: accepted (2026-12-31); revised by 0630 (the sun on it at dusk)
 
 Summary: what the sea throws up her bow and side in a match is sheets of water (`SpriteLook::Burst`, `textures/spray/sheets.png`, drawn by `tools/make_spray_sheets.py`) that rise with their foot in the crest, tear into threads, shed drops and fall; the clots of 0617 are a fainter mist behind them; both fade close to the eye; a card thrown by the sea takes her shadow through its depth, and a small drop is round, not a bar
 
