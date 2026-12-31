@@ -308,10 +308,12 @@ fn clings(p: vec3<f32>, along_by: vec2<f32>, over: f32, foot: f32) -> f32 {
     let falls = value_noise(vec2<f32>(along_by.x * 37.0 + 1.6 * sways.x + 0.8 * curls.x, p.y * 1.6)) * 0.6
         + value_noise(vec2<f32>(along_by.x * 83.0 + 2.1 * sways.x, p.y * 3.7)) * 0.4;
     foam_clung_stands = smoothstep(0.05, 1.0, torn);
-    // Close to, each run is a sheaf of threads: whole, it was a blurred beam.
+    // Each run is a sheaf of threads, finer the closer: whole, it was a blurred beam.
     let threads = value_noise(vec2<f32>(along_by.x * 230.0 + 4.0 * sways.x, p.y * 5.0)) * 0.6
         + value_noise(vec2<f32>(along_by.x * 510.0 + 7.0 * sways.x, p.y * 13.0)) * 0.4;
-    let parted = mix(1.0, 2.0 * smoothstep(0.52, 0.82, threads), 1.0 - smoothstep(0.0008, 0.0024, foot));
+    let strands = value_noise(vec2<f32>(along_by.x * 115.0 + 2.5 * sways.x, p.y * 2.9));
+    var parted = mix(1.0, 1.7 * smoothstep(0.50, 0.85, strands), 1.0 - smoothstep(0.0025, 0.006, foot));
+    parted = mix(parted, 2.0 * smoothstep(0.52, 0.82, threads), 1.0 - smoothstep(0.0008, 0.0024, foot));
     let run = smoothstep(0.60, 0.92, falls) * (1.0 - smoothstep(0.5, 2.4, share)) * 0.3 * seen.y * parted;
     let under = smoothstep(-CLINGS_UNDER, -0.6 * CLINGS_UNDER, over);
     return clamp(max(lace, run), 0.0, 1.0) * under * smoothstep(0.03, 0.25, white) * (1.0 - smoothstep(0.06, 0.2, foot));

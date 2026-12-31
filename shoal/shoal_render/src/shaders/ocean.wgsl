@@ -154,6 +154,8 @@ const FILMED_VEIL: f32 = 4.0;
 const PORTS_MOST: f32 = 5.0;
 // A thin broken line where the face meets what stands in it, metres.
 const CONTACT_LINE: f32 = 0.16;
+// Metres off her plates the sea thins over, by the mean of its rags.
+const JOINS_HER: f32 = 0.14;
 const CONTACT_FOAM: f32 = 0.4;
 // Metres of wash about what stands in the sea: ice, a boat, wreckage.
 const WASH: f32 = 2.8;
@@ -786,6 +788,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     // Compact where a crest falls: drawn thin as well, it is loose threads.
     let breaking = max(caps.breaks, caps.spent) * min(ocean.shallow.w / CAPS_WHOLE, 1.0);
     var line = 0.0;
+    // How far the sea gives way to foam on her plates, and to a bare one.
+    var joins = vec2<f32>(0.0);
     if (drawn) {
         let uv = i.clip.xy * g.screen.zw;
         let here = behind_at(uv);
@@ -804,6 +808,18 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
             let reach = WASH * mix(0.12, 1.0, slaps) * laps + 0.5 * foot;
             let wash = (1.0 - smoothstep(0.1, 1.0, off / reach)) * mix(0.35, 1.0, torn);
             line = max(line, select(wash, 0.0, by_her) * (WASH_FOAM * mix(0.3, 1.0, slaps)) * (1.0 - smoothstep(350.0, 900.0, dist)));
+            if (by_her && air.eye.w < 0.5) {
+                let by = hers_in_water(i.world.xz).x;
+                let ragged = value_noise(vec2<f32>(by * 3.7, 0.4 * t)) * 0.5 + value_noise(vec2<f32>(by * 13.0, 0.9 * t + 5.0)) * 0.3
+                    + value_noise(i.rest * 41.0) * 0.2;
+                // By her lines too, less what she flares: a hand's or a rivet's edge alone scratched the sea.
+                let from_her = max(off, abs(hers.z) - hull_section(hers.x).x - 0.25);
+                joins = 1.0 - smoothstep(vec2<f32>(0.25, 0.0), vec2<f32>(1.0, 0.14), vec2<f32>(from_her / (JOINS_HER * (0.15 + 1.7 * ragged))));
+                // No deeper than the foam on her goes, and to her plates alone: a fender stands off her.
+                let hung = hull_local(here.xyz);
+                joins *= (1.0 - smoothstep(0.03, 0.12, foot)) * (1.0 - smoothstep(0.05, 0.11, i.world.y - here.y))
+                    * (1.0 - smoothstep(0.10, 0.22, abs(hung.z) - hull_section(hung.x).x));
+            }
         }
         let seen = seen_through(i.world, v, n, uv, dist, foot, sun);
         // What is behind beaten water is not seen: her side stood through it as a dark wedge.
@@ -918,6 +934,16 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     }
 
     col = apply_fog(col, i.world);
+    // Thin where it laps her, by hands of it here and fingers there: whole, it was cut with a rule.
+    if (joins.x > 0.0) {
+        let behind = textureSampleLevel(scene_color, edge_sampler, i.clip.xy * g.screen.zw, 0.0).rgb / pre_exposure();
+        // No brighter than foam: a glint on a rivet was a white speck on the sea.
+        let plate = min(behind, (sky_irr + g.sun_color.rgb) * 0.35 + col);
+        // Wide to the foam on it, but no more than a rag to bare plate: else a dark gap opened by her.
+        let grey = vec3<f32>(0.2126, 0.7152, 0.0722);
+        let whiter = smoothstep(0.85, 1.4, dot(plate, grey) / max(dot(col, grey), 1e-4));
+        col = mix(col, plate, mix(joins.y, joins.x, whiter));
+    }
     // The last pixels give way to the sky as its pass draws it (clouds, fog), so there is no seam.
     if (v.y >= 0.0) {
         let level = 1.0 - smoothstep(0.0, HORIZON_BLEND * 1.4 * g.screen.w, v.y);
