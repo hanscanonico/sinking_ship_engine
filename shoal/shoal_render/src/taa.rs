@@ -98,6 +98,8 @@ pub(crate) struct TaaU {
     pub finish: [f32; 4],
     /// x the sea (-1 from in it), y clip sigma, z motion (px) of least history, w near plane (m).
     pub flags: [f32; 4],
+    /// xz metres the sea went by since the last frame, y its level, w how near that is still sea (m).
+    pub went: [f32; 4],
 }
 
 /// Motion blur and the lens are off unless set (ADR 0037, 0368).
@@ -134,6 +136,8 @@ pub(crate) struct TaaFrame {
     pub still: Option<u32>,
     pub reset: bool,
     pub sea: SeaSeen,
+    /// `TaaU::went`.
+    pub sea_went: Vec4,
     pub near: f32,
 }
 
@@ -327,6 +331,7 @@ impl Taa {
                 TAA_MOTION_PX,
                 f.near,
             ],
+            went: f.sea_went.to_array(),
         };
         queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&u));
     }
@@ -466,7 +471,7 @@ mod tests {
 
     #[test]
     fn the_parameters_are_laid_out_as_the_shaders_read_them() {
-        assert_eq!(std::mem::size_of::<TaaU>(), 3 * 64 + 5 * 16);
+        assert_eq!(std::mem::size_of::<TaaU>(), 3 * 64 + 6 * 16);
         let wgsl = include_str!("shaders/taa_common.wgsl");
         let start = wgsl.find("struct Taa {").expect("Taa in taa_common.wgsl");
         let body = &wgsl[start..start + wgsl[start..].find("};").unwrap()];
@@ -486,7 +491,8 @@ mod tests {
                 "screen",
                 "blend",
                 "finish",
-                "flags"
+                "flags",
+                "went"
             ]
         );
     }

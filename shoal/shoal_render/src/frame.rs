@@ -166,8 +166,19 @@ impl Renderer {
             still: self.still,
             reset: self.reset,
             sea: self.sea_seen(cam.position),
+            sea_went: self.sea_went(light.stars_filmed > 0.0),
             near: cam.near,
         }
+    }
+
+    /// None of it in a film, whose shots were lit and judged without.
+    fn sea_went(&mut self, filmed: bool) -> Vec4 {
+        let Some(sea) = self.ocean.as_ref().filter(|_| !filmed) else {
+            return Vec4::ZERO;
+        };
+        let went = self.motion.sea_went(sea.gone);
+        let reach = 2.0 * sea.spectrum().significant_height + 1.5;
+        Vec4::new(went.x, sea.sea_level, went.y, reach)
     }
 
     fn sea_seen(&self, eye: Vec3) -> taa::SeaSeen {
@@ -306,6 +317,7 @@ impl Renderer {
             &self.ctx.queue,
             self.ocean.as_ref(),
             self.hull_afloat.as_ref(),
+            light.stars_filmed,
         );
     }
 

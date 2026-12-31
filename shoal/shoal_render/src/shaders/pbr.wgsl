@@ -55,8 +55,8 @@ const BODY_DARKENS: f32 = 0.6;
 // Skin soaks up next to no water: wet, it shines more than it darkens.
 const SKIN_DARKENS: f32 = 0.12;
 const WET_ROUGHNESS: f32 = 0.12;
-// Foam left on her plating.
-const CLUNG_WHITE: f32 = 0.68;
+// Foam left on her plating: a little blue, or by day it is cream beside the sea's.
+const CLUNG_WHITE: vec3<f32> = vec3<f32>(0.79, 0.83, 0.88);
 const CLUNG_ROUGH: f32 = 0.5;
 
 // A hand-made smoothstep, as the height may be 1e30; the live sea read only where `live`.
@@ -364,7 +364,7 @@ fn lit_at(i: VsOut, front: bool, picture: vec4<f32>) -> vec4<f32> {
     let a = rough * rough + 0.5 * g.sun_dir.w * air.eye.w;
 
     // Wet: darker, as water fills the surface's pores (its albedo toward its square).
-    let albedo = shade_albedo(mix(mix(painted, painted * painted, soaked.dark), vec3<f32>(CLUNG_WHITE), clung));
+    let albedo = shade_albedo(mix(mix(painted, painted * painted, soaked.dark), CLUNG_WHITE, clung));
     let aired = mix(1.0, DROWNED_MIRRORS, soaked.drowned * (1.0 - metal));
     let f0 = shade_f0(mix(vec3<f32>(0.04 * aired), albedo, metal));
     let diffuse_col = albedo * (1.0 - metal);

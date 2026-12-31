@@ -1,6 +1,6 @@
 # 0616 — The sea's foam near the eye is bubbles, and its line on the eye is where it is drawn
 
-Status: accepted (2026-12-31); extended by 0617 (her plating asks it too)
+Status: accepted (2026-12-31); extended by 0617 (her plating asks it too); revised by 0618 (how the foam is lit)
 
 Summary: where a pixel is under 2.5 to 8.5 mm the sea's foam is a picture of bubbles packed wall to wall (`froth.rs`): tiny in the heaps, wide at the rims, one deep past them and then threads, each a dome with a wet film, lit by the sun and by her lamps; bubbles hang in clouds in the water between, and from below it is a dim ceiling; the line of the sea on the eye is found in the frame's depth, her wash and all (`sea_wash.wgsl`), for the near plane cut the water open there and a swimmer saw grey nothing under it
 
