@@ -1,7 +1,6 @@
-//! The view with the eye in water (ADR 0161): a pass over the HDR target, `under.wgsl`.
+//! The view with the eye in water: a pass over the HDR target, in her (ADR 0161) or at sea (0615).
 
 use crate::bind;
-use crate::ocean_spectrum::PATCHES;
 use crate::raster::{self, Raster};
 use crate::targets::Targets;
 use crate::HDR_FORMAT;
@@ -18,7 +17,7 @@ pub struct Immersion {
     pub face: f32,
     /// How its face leans along x and z; none for the sea, whose waves drawn are read at the eye.
     pub lean: Option<Vec2>,
-    /// Lost a metre, and sent back, linear.
+    /// Lost a metre, and sent back, linear: of her water inside, as the sea has its own.
     pub absorb: Vec3,
     pub scatter: Vec3,
     /// 0 to 1, her water inside only: how full of silt it hangs, and how little it stirs the view.
@@ -39,24 +38,20 @@ struct UnderU {
 pub(crate) struct UnderGpu {
     uniform: wgpu::Buffer,
     layout: wgpu::BindGroupLayout,
-    pipeline: wgpu::RenderPipeline,
+    in_her: wgpu::RenderPipeline,
+    at_sea: wgpu::RenderPipeline,
     group: wgpu::BindGroup,
-    sea: Sea,
-}
-
-/// The sea's cascades and the sampler they tile by.
-#[derive(Clone)]
-pub(crate) struct Sea {
-    pub cascades: wgpu::TextureView,
-    pub sampler: wgpu::Sampler,
+    /// The sea's cascades' slopes.
+    leans: wgpu::TextureView,
 }
 
 impl UnderGpu {
     pub fn new(
         device: &wgpu::Device,
+        frame_layout: &wgpu::BindGroupLayout,
         targets: &Targets,
         sampler: &wgpu::Sampler,
-        sea: Sea,
+        leans: wgpu::TextureView,
     ) -> UnderGpu {
         let layout = bind::layout(
             device,
@@ -66,36 +61,39 @@ impl UnderGpu {
                 bind::BOTH.texture(1, wgpu::TextureViewDimension::D2),
                 bind::FRAGMENT.depth(2, wgpu::TextureViewDimension::D2),
                 bind::BOTH.sampler(3),
-                bind::BOTH.texture(4, wgpu::TextureViewDimension::D2Array),
-                bind::BOTH.sampler(5),
+                bind::FRAGMENT.texture(4, wgpu::TextureViewDimension::D2Array),
+                bind::FRAGMENT.depth(5, wgpu::TextureViewDimension::D2),
             ],
         );
-        let module = crate::shader(device, "under", "under");
-        let pl = bind::pipeline_layout(device, "under", &[&layout]);
-        let pipeline = Raster {
-            label: "under",
-            layout: Some(&pl),
-            module: &module,
-            vertex: "vs",
-            corners: &[],
-            cull: None,
-            depth: None,
-            fragment: Some(("fs", &[Some(HDR_FORMAT.into())])),
-        }
-        .made(device);
+        let pl = bind::pipeline_layout(device, "under", &[frame_layout, &layout]);
+        let pipeline = |name: &str| {
+            let module = crate::shader(device, name, name);
+            Raster {
+                label: name,
+                layout: Some(&pl),
+                module: &module,
+                vertex: "vs",
+                corners: &[],
+                cull: None,
+                depth: None,
+                fragment: Some(("fs", &[Some(HDR_FORMAT.into())])),
+            }
+            .made(device)
+        };
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("under"),
             size: std::mem::size_of::<UnderU>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let group = group(device, &layout, &uniform, targets, sampler, &sea);
+        let group = group(device, &layout, &uniform, targets, sampler, &leans);
         UnderGpu {
+            in_her: pipeline("under"),
+            at_sea: pipeline("under_sea"),
             uniform,
             layout,
-            pipeline,
             group,
-            sea,
+            leans,
         }
     }
 
@@ -106,7 +104,7 @@ impl UnderGpu {
             &self.uniform,
             targets,
             sampler,
-            &self.sea,
+            &self.leans,
         );
     }
 
@@ -118,28 +116,25 @@ impl UnderGpu {
         vp: Mat4,
         seconds: f32,
     ) {
+        let lean = water.lean.unwrap_or(Vec2::ZERO);
         let u = UnderU {
             inv_view_proj: vp.inverse().to_cols_array_2d(),
             view_proj: vp.to_cols_array_2d(),
             eye: eye.extend(near).into(),
             absorb: water.absorb.extend(water.face).into(),
             scatter: water.scatter.extend(seconds).into(),
-            waves: match water.lean {
-                Some(lean) => [lean.x, lean.y, water.silt.clamp(0.0, 1.0), 0.0],
-                None => Vec3::from(PATCHES.map(|patch| 1.0 / patch))
-                    .extend(1.0)
-                    .into(),
-            },
+            waves: [lean.x, lean.y, water.silt.clamp(0.0, 1.0), 0.0],
         };
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
     }
 
-    /// Reads the frame copied, writes over it; with `sea` the depth before it was is kept.
+    /// Reads the frame copied, writes over it; with `sea` drawn, the depth before it was is kept.
     pub fn encode(
         &self,
         enc: &mut wgpu::CommandEncoder,
         targets: &Targets,
-        sea: bool,
+        frame: &wgpu::BindGroup,
+        (water, sea): (&Immersion, bool),
         timer: &crate::timing::GpuTimer,
     ) {
         targets.copy_color(enc);
@@ -153,7 +148,11 @@ impl UnderGpu {
             wgpu::LoadOp::Load,
             timer.render("under"),
         );
-        raster::cover(&mut pass, &self.pipeline, &self.group);
+        let at_sea = sea && water.lean.is_none();
+        pass.set_pipeline(if at_sea { &self.at_sea } else { &self.in_her });
+        pass.set_bind_group(0, frame, &[]);
+        pass.set_bind_group(1, &self.group, &[]);
+        pass.draw(0..3, 0..1);
     }
 }
 
@@ -163,7 +162,7 @@ fn group(
     uniform: &wgpu::Buffer,
     targets: &Targets,
     sampler: &wgpu::Sampler,
-    sea: &Sea,
+    leans: &wgpu::TextureView,
 ) -> wgpu::BindGroup {
     bind::group(
         device,
@@ -174,8 +173,8 @@ fn group(
             bind::view(1, &targets.scene_color_view),
             bind::view(2, &targets.scene_depth_view),
             bind::sampler(3, sampler),
-            bind::view(4, &sea.cascades),
-            bind::sampler(5, &sea.sampler),
+            bind::view(4, leans),
+            bind::view(5, &targets.depth_view),
         ],
     )
 }

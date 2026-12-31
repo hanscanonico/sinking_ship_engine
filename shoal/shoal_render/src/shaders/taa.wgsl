@@ -167,7 +167,9 @@ fn resolve(i: FullOut) -> @location(0) vec4<f32> {
         keep = min(keep, t.blend.y);
         spread = spread * 0.75;
     }
-    let reactive = textureLoad(reactive_tex, px, 0).r * select(1.0, FOLLOWED, runs_by_itself(px));
+    // From in the sea none of what marked it is seen: her bilge water left a dark box there.
+    let marked = select(textureLoad(reactive_tex, px, 0).r, 0.0, t.flags.x < -0.5);
+    let reactive = marked * select(1.0, FOLLOWED, runs_by_itself(px));
     keep = keep * (1.0 - reactive * t.blend.z);
 
     let h = to_ycocg(compress(hist.rgb));

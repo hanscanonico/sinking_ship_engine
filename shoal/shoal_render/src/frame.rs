@@ -165,8 +165,20 @@ impl Renderer {
             jitter,
             still: self.still,
             reset: self.reset,
-            sea: self.ocean.is_some(),
+            sea: self.sea_seen(cam.position),
             near: cam.near,
+        }
+    }
+
+    fn sea_seen(&self, eye: Vec3) -> taa::SeaSeen {
+        let Some(sea) = &self.ocean else {
+            return taa::SeaSeen::None;
+        };
+        let at_sea = self.immersion.is_some_and(|water| water.lean.is_none());
+        if at_sea && eye.y < sea.height_at(Vec2::new(eye.x, eye.z), self.time) {
+            taa::SeaSeen::FromIn
+        } else {
+            taa::SeaSeen::Over
         }
     }
 
@@ -726,8 +738,13 @@ impl Renderer {
                 view_proj,
                 self.clock,
             );
-            let sea = self.ocean.is_some();
-            self.under_gpu.encode(tail, &self.targets, sea, &self.timer);
+            self.under_gpu.encode(
+                tail,
+                &self.targets,
+                &self.frame_bind_group,
+                (water, self.ocean.is_some()),
+                &self.timer,
+            );
         }
     }
 

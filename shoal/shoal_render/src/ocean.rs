@@ -520,6 +520,11 @@ impl OceanGpu {
         &self.sim.disp_view
     }
 
+    /// Slopes and stretch, every mip.
+    pub fn leans_view(&self) -> &wgpu::TextureView {
+        &self.sim.deriv_view
+    }
+
     /// Linear and repeating, as the cascades tile (the frame's binding 36).
     pub fn sampler(&self) -> &wgpu::Sampler {
         &self.sampler
