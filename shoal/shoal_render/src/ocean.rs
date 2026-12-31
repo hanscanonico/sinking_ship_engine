@@ -337,6 +337,9 @@ pub(crate) struct OceanGpu {
     /// Her water's inside; the open sea's is `lace`.
     pub foam: wgpu::TextureView,
     lace: wgpu::TextureView,
+    /// `foam_veil.rs`'s: her water's inside, and the sea's foam near the eye.
+    pub veil: wgpu::TextureView,
+    froth: wgpu::TextureView,
     pipeline: wgpu::RenderPipeline,
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
@@ -373,6 +376,8 @@ impl OceanGpu {
                 bind::BOTH.texture(8, wgpu::TextureViewDimension::D2),
                 bind::BOTH.uniform(9),
                 bind::FRAGMENT.texture(10, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.texture(11, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.texture(12, wgpu::TextureViewDimension::D2),
             ],
         );
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
@@ -399,12 +404,17 @@ impl OceanGpu {
         );
         let foam = crate::sea_foam::texture(device, queue, "sea foam", crate::sea_foam::picture());
         let lace = crate::sea_foam::texture(device, queue, "sea lace", crate::sea_foam::lace());
+        let veil =
+            crate::sea_foam::texture(device, queue, "foam veil", crate::foam_veil::picture());
+        let froth = crate::sea_foam::texture(device, queue, "froth", crate::froth::picture());
         let parts = Parts {
             uniform: &uniform,
             sim: &sim,
             sampler: &sampler,
             wakes: &wakes,
             lace: &lace,
+            veil: &veil,
+            froth: &froth,
         };
         let bind_group = group(device, &layout, &parts, scene);
         let module = crate::shader(device, "ocean", "ocean");
@@ -444,6 +454,8 @@ impl OceanGpu {
             wakes,
             foam,
             lace,
+            veil,
+            froth,
             pipeline,
             vertices,
             indices,
@@ -511,6 +523,8 @@ impl OceanGpu {
             sampler: &self.sampler,
             wakes: &self.wakes,
             lace: &self.lace,
+            veil: &self.veil,
+            froth: &self.froth,
         };
         self.bind_group = group(device, &self.layout, &parts, scene);
     }
@@ -520,9 +534,12 @@ impl OceanGpu {
         &self.sim.disp_view
     }
 
-    /// Slopes and stretch, every mip.
-    pub fn leans_view(&self) -> &wgpu::TextureView {
-        &self.sim.deriv_view
+    pub fn drawn_face(&self) -> crate::under::Face {
+        crate::under::Face {
+            leans: self.sim.deriv_view.clone(),
+            wakes: self.wakes.face().clone(),
+            window: self.wakes.window().clone(),
+        }
     }
 
     /// Linear and repeating, as the cascades tile (the frame's binding 36).
@@ -547,6 +564,8 @@ struct Parts<'a> {
     sampler: &'a wgpu::Sampler,
     wakes: &'a Wakes,
     lace: &'a wgpu::TextureView,
+    veil: &'a wgpu::TextureView,
+    froth: &'a wgpu::TextureView,
 }
 
 fn group(
@@ -571,6 +590,8 @@ fn group(
             bind::view(8, parts.wakes.face()),
             bind::whole(9, parts.wakes.window()),
             bind::view(10, parts.lace),
+            bind::view(11, parts.veil),
+            bind::view(12, parts.froth),
         ],
     )
 }

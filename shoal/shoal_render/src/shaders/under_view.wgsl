@@ -3,7 +3,6 @@
 struct Under {
     inv_view_proj: mat4x4<f32>,
     view_proj: mat4x4<f32>,
-    // w the near plane's distance.
     eye: vec4<f32>,
     // rgb lost a metre, w the world height of the face over the eye; the sea's mean level.
     absorb: vec4<f32>,
@@ -98,10 +97,17 @@ fn motes(eye: vec3<f32>, dir: vec3<f32>, path: f32, t: f32) -> f32 {
     return lit;
 }
 
-// Metres the glass of the eye stands over the face there, which laps across it.
-fn over_face(glass: vec3<f32>, face: vec3<f32>, t: f32) -> f32 {
+// Metres the glass of the eye, its near plane, stands over the face there.
+fn over_plane(uv: vec2<f32>, face: vec3<f32>) -> f32 {
+    let glass = world_at(uv, 1.0);
+    return glass.y - face.x - dot(face.yz, glass.xz - under.eye.xz);
+}
+
+// The same of a face that laps across it.
+fn over_face(uv: vec2<f32>, face: vec3<f32>, t: f32) -> f32 {
+    let glass = world_at(uv, 1.0);
     let lap = LAP * (noise(glass.xz * 60.0 + t * 1.7) + noise(glass.zx * 23.0 - t * 1.1) - 1.0);
-    return glass.y - face.x - dot(face.yz, glass.xz - under.eye.xz) - lap;
+    return over_plane(uv, face) - lap;
 }
 
 // How far the line of the water is on it, 0 to 1.

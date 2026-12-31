@@ -81,6 +81,10 @@ const SAME: &[(Told, Told)] = &[
         ("render/sea_foam.rs", "SIZE"),
     ),
     (
+        ("render/ocean.wgsl", "VEIL_TEXELS"),
+        ("render/sea_foam.rs", "SIZE"),
+    ),
+    (
         ("render/clear.wgsl", "WATER_IOR"),
         ("render/ocean.wgsl", "SEA_IOR"),
     ),

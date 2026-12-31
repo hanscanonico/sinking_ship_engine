@@ -111,10 +111,9 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
     let eye = under.eye.xyz;
     let face = i.face.x;
     let clear = textureSampleLevel(scene, samp, i.uv, 0.0);
-    let way = normalize(world_at(i.uv, 0.5) - eye);
 
     // The face laps across the eye: over its line the air, under it the water.
-    let over = over_face(eye + way * under.eye.w, i.face, t);
+    let over = over_face(i.uv, i.face, t);
     if (over > MENISCUS) { return clear; }
 
     let silt = under.waves.z;

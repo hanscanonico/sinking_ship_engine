@@ -17,8 +17,8 @@ const FOUL_SCATTER: Vec3 = Vec3::new(0.025, 0.022, 0.014);
 /// Metres the eye's waterline laps over her water as meshed: short of it, the dry room shows.
 const LAPS_OVER: f32 = 0.01;
 
-/// Metres the open sea's height may be off by: past it the waves drawn are not asked for.
-const SEA_SLACK: f32 = 0.5;
+/// Metres her wash may heap the open sea over its waves: past it the face drawn is not asked for.
+const SEA_SLACK: f32 = 1.2;
 
 /// Metres of water over the eye, below 0 over its face.
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -3,6 +3,7 @@
 #import common
 #import dither
 #import sea_contact
+#import sea_wash
 #import shadow_map
 #import under_view
 
@@ -38,6 +39,15 @@ const WINDOW_SOFT: f32 = 0.09;
 const RIPPLES_BEND: f32 = 0.55;
 // How far over the face what is drawn there is looked for, metres.
 const ABOVE: f32 = 4.0;
+// Of the day on it, what foam lets down through it.
+const FOAM_LETS: f32 = 0.55;
+const DRAWN_FOOT: f32 = 0.12;
+// Metres either side of where the face should cut the near plane that the cut is looked for.
+const CUT_WITHIN: f32 = 0.04;
+const CUT_LOOKS: u32 = 10u;
+const LAPS_OVER: f32 = 0.0004;
+// How much thinner its line on the eye is than her rooms', whose face laps.
+const LINE_THIN: f32 = 2.4;
 
 struct Sea {
     @builtin(position) clip: vec4<f32>,
@@ -47,6 +57,10 @@ struct Sea {
     // The sun's light under the face, before pre-exposure, and the sky's.
     @location(3) @interpolate(flat) sun: vec3<f32>,
     @location(4) @interpolate(flat) day: vec3<f32>,
+    // How far off the cut lies at eight places along it, metres, and whether they go down the screen.
+    @location(5) @interpolate(flat) cut_a: vec4<f32>,
+    @location(6) @interpolate(flat) cut_b: vec4<f32>,
+    @location(7) @interpolate(flat) upright: u32,
 };
 
 fn mip(foot: f32, c: u32) -> f32 {
@@ -84,18 +98,112 @@ fn sun_in_water() -> vec3<f32> {
     return vec3<f32>(aside.x, sqrt(max(1.0 - dot(aside, aside), 0.0)), aside.y);
 }
 
+// As `ocean.wgsl` draws it, her wash on it: without, the near plane cut the sea open.
+fn drawn_high(at: vec2<f32>) -> f32 {
+    let here = at - sea_contact.stream.xy;
+    var rest = here;
+    for (var k = 0; k < 4; k = k + 1) { rest = here - waves_move(rest, DRAWN_FOOT).xz; }
+    return sea_contact.sea.x + waves_move(rest, DRAWN_FOOT).y + wash_high(rest, DRAWN_FOOT);
+}
+
+fn sea_at(uv: vec2<f32>) -> f32 {
+    let size = vec2<i32>(textureDimensions(with_sea));
+    return textureLoad(with_sea, clamp(vec2<i32>(uv * vec2<f32>(size)), vec2<i32>(0), size - 1), 0);
+}
+
+fn drawn_at(uv: vec2<f32>, step: vec2<f32>) -> vec3<f32> {
+    let on = uv + step;
+    let at = select(uv - step, on, sea_at(on) > depth_at(on));
+    return world_at(at, sea_at(at));
+}
+
+// Whether the glass is in the sea there, by what is drawn past it.
+fn drowned(uv: vec2<f32>) -> bool {
+    let dir = normalize(world_at(uv, 0.5) - under.eye.xyz);
+    let sea = sea_at(uv);
+    let solid = depth_at(uv);
+    if (sea > solid) {
+        // By the drawn triangle itself: near level its slope reckoned took the one side for the other.
+        let pixel = 1.0 / vec2<f32>(textureDimensions(with_sea));
+        let p = world_at(uv, sea);
+        let n = cross(drawn_at(uv, vec2<f32>(pixel.x, 0.0)) - p, drawn_at(uv, vec2<f32>(0.0, pixel.y)) - p);
+        return dot(n, dir) * n.y > 0.0;
+    }
+    if (solid > 0.0) {
+        let p = world_at(uv, solid);
+        return p.y < drawn_high(p.xz);
+    }
+    return dir.y < 0.0;
+}
+
+// Metres the cut lies off where it is reckoned, `along` the screen; y 0 where nothing tells.
+fn cut_at(along: f32, upright: bool, zero: f32, grown: vec2<f32>) -> vec2<f32> {
+    let main = select(grown.xy, grown.yx, upright);
+    let there = -(zero + main.x * along) / main.y;
+    // What of it is on the screen.
+    let one = (0.002 - there) * main.y;
+    let two = (0.998 - there) * main.y;
+    let least = max(-CUT_WITHIN, min(one, two));
+    let most = min(CUT_WITHIN, max(one, two));
+    if (least >= most) { return vec2<f32>(0.0); }
+    var low = least;
+    var high = most;
+    var seen = 0.0;
+    for (var k = 0u; k < CUT_LOOKS; k = k + 1u) {
+        let mid = 0.5 * (low + high);
+        let across = there + mid / main.y;
+        let uv = select(vec2<f32>(along, across), vec2<f32>(across, along), upright);
+        // By a wall alone, where no sea is drawn before it, a close look cannot tell.
+        seen = max(seen * 0.6, f32(sea_at(uv) > depth_at(uv)));
+        if (drowned(uv)) { low = mid; } else { high = mid; }
+    }
+    return vec2<f32>(0.5 * (low + high) + LAPS_OVER, f32(low > least && high < most && seen > 0.2));
+}
+
+fn cut_off(i: Sea, uv: vec2<f32>) -> f32 {
+    var a = i.cut_a;
+    var b = i.cut_b;
+    let at = clamp(select(uv.x, uv.y, i.upright > 0u) * 8.0 - 0.5, 0.0, 6.999);
+    let k = u32(at);
+    let one = select(a[k % 4u], b[k % 4u], k > 3u);
+    let two = select(a[(k + 1u) % 4u], b[(k + 1u) % 4u], k > 2u);
+    return mix(one, two, fract(at));
+}
+
 @vertex
 fn vs(@builtin(vertex_index) vi: u32) -> Sea {
     let eye = under.eye.xyz;
-    let here = sea_height_at(eye.xz, 0.0);
-    let east = sea_height_at(eye.xz + vec2<f32>(0.2, 0.0), 0.0);
-    let south = sea_height_at(eye.xz + vec2<f32>(0.0, 0.2), 0.0);
+    let here = drawn_high(eye.xz);
+    let east = drawn_high(eye.xz + vec2<f32>(0.2, 0.0));
+    let south = drawn_high(eye.xz + vec2<f32>(0.0, 0.2));
     let base = covering(vi, vec3<f32>(here, (east - here) / 0.2, (south - here) / 0.2));
     var o: Sea;
     o.clip = base.clip;
     o.uv = base.uv;
     o.round = base.round;
     o.face = base.face;
+    let zero = over_plane(vec2<f32>(0.0), o.face);
+    let grown = vec2<f32>(over_plane(vec2<f32>(1.0, 0.0), o.face), over_plane(vec2<f32>(0.0, 1.0), o.face)) - zero;
+    let upright = abs(grown.x) > abs(grown.y);
+    o.upright = u32(upright);
+    var cuts: array<vec2<f32>, 8>;
+    // Told places: how many, and the sums of a line through them.
+    var told = vec4<f32>(0.0);
+    var both = 0.0;
+    for (var k = 0u; k < 8u; k = k + 1u) {
+        let along = (f32(k) + 0.5) / 8.0;
+        cuts[k] = cut_at(along, upright, zero, grown);
+        told += cuts[k].y * vec4<f32>(1.0, along, cuts[k].x, along * along);
+        both += cuts[k].y * along * cuts[k].x;
+    }
+    let mean = told.xyz / max(told.x, 1.0);
+    let spread = told.w - told.x * mean.y * mean.y;
+    let climbs = select(0.0, (both - told.x * mean.y * mean.z) / max(spread, 1e-6), spread > 0.02);
+    for (var k = 0u; k < 8u; k = k + 1u) {
+        let filled = mean.z + climbs * ((f32(k) + 0.5) / 8.0 - mean.y);
+        let cut = mix(filled, cuts[k].x, cuts[k].y);
+        if (k < 4u) { o.cut_a[k] = cut; } else { o.cut_b[k - 4u] = cut; }
+    }
     let l = sun_in_water();
     o.sun = g.sun_color.rgb * smoothstep(-0.02, 0.04, g.sun_dir.y) * (1.0 - thrown_back(l.y)) * cloud_sun_shadow(eye);
     o.day = sh_irradiance(vec3<f32>(0.0, 1.0, 0.0)) * 0.93 + o.sun * max(g.sun_dir.y, 0.0) * 0.5;
@@ -133,11 +241,6 @@ fn day_sent(day: vec3<f32>, dir: vec3<f32>, sunk: f32, s: f32) -> vec3<f32> {
 fn sun_sent(sun: vec3<f32>, l: vec3<f32>, dir: vec3<f32>, sunk: f32, s: f32) -> vec3<f32> {
     let lost = max(SEEN - DOWN * (dir.y / l.y), vec3<f32>(0.02));
     return sun * SENT * exp(-DOWN * (sunk / l.y)) * (1.0 - exp(-lost * s)) / lost * sun_phase(dot(dir, l));
-}
-
-fn sea_at(uv: vec2<f32>) -> f32 {
-    let size = vec2<i32>(textureDimensions(with_sea));
-    return textureLoad(with_sea, clamp(vec2<i32>(uv * vec2<f32>(size)), vec2<i32>(0), size - 1), 0);
 }
 
 // Metres along the look to the sea's face as drawn, her waves on it; 1e9 where it meets none.
@@ -200,7 +303,12 @@ fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32) -> vec
             below = mix(below, deep, exp(-SEEN * on.z) * on.w);
         }
     }
-    return mix(through, below, back);
+    let clear = mix(through, below, back);
+    // Her foam from below: a dim white ceiling, darkest where it is heaped.
+    let white = max(wakes_at(water, foot).w, way_wash(at.xz, foot).foam);
+    let torn = value_noise(water * 3.1) * 0.3 + value_noise(water * 11.0 + 3.0) * 0.35 + value_noise(water * 43.0 + 7.0) * 0.35;
+    let covered = smoothstep(0.62 - 0.5 * white, 0.74 - 0.4 * white, torn) * smoothstep(0.04, 0.2, white);
+    return mix(clear, i.day * (FOAM_LETS / 3.1416 * max(2.6 - 3.2 * torn, 0.15) * pre_exposure()), 0.88 * covered);
 }
 
 @fragment
@@ -208,8 +316,7 @@ fn fs(i: Sea) -> @location(0) vec4<f32> {
     let t = under.scatter.w;
     let eye = under.eye.xyz;
     let clear = textureSampleLevel(scene, samp, i.uv, 0.0);
-    let way = normalize(world_at(i.uv, 0.5) - eye);
-    let over = over_face(eye + way * under.eye.w, i.face, t);
+    let over = (over_plane(i.uv, i.face) - cut_off(i, i.uv)) * LINE_THIN;
     if (over > MENISCUS) { return clear; }
 
     let uv = clamp(i.uv + swayed(i.uv, t) * SWAY + vec2<f32>(0.0, on_line(over) * 0.05), vec2<f32>(0.001), vec2<f32>(0.999));
