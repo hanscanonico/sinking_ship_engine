@@ -117,6 +117,12 @@ const CROSSED: vec2<f32> = vec2<f32>(0.8253, 0.5647);
 const FINE_NEAR: vec2<f32> = vec2<f32>(0.003, 0.014);
 const FINE_SMALL: vec2<f32> = vec2<f32>(3.7, 9.3);
 const FINE_LEANS: f32 = 0.6;
+// By the eye a third sheet, how small, how far that and the second lean, by a pixel's metres.
+const FINEST_SMALL: f32 = 24.0;
+const FINEST_LEANS: f32 = 0.8;
+const FINEST_NEAR: vec2<f32> = vec2<f32>(0.0012, 0.004);
+// The share of the roughness a mirrored ray is thrown by, and what is left of it by the eye.
+const MIRROR_ROUGH: vec2<f32> = vec2<f32>(0.6, 0.05);
 // And how much steeper in beaten water, by a gust's measure.
 const STIRRED: f32 = 1.6;
 // And the variance of the slopes between them.
@@ -227,6 +233,7 @@ const FOAM_WRAP: f32 = 0.25;
 // White light come back up through a metre of the sea from the air beaten into it.
 const AIRED: vec3<f32> = vec3<f32>(0.13, 0.28, 0.28);
 const AIRED_WHITENS: f32 = 0.7;
+const AIRED_NEAR: f32 = 0.55;
 // How its light goes by the way the water leans: how much, and between what shares.
 const AIRED_LEANS: vec3<f32> = vec3<f32>(2.2, 0.15, 1.45);
 // Metres the air under her foam is spread over.
@@ -634,14 +641,28 @@ fn crossed_ripples(rest: vec2<f32>, one: vec2<f32>, lod: f32) -> vec2<f32> {
     return (one + back) * 0.7071068;
 }
 
+fn finest_near(foot: f32) -> f32 {
+    return 1.0 - smoothstep(FINEST_NEAR.x, FINEST_NEAR.y, foot);
+}
+
 // Ripples too fine for the cascades' texel, near the eye: the finest cascade again, drawn small.
 fn fine_ripples(rest: vec2<f32>, foot: f32) -> vec2<f32> {
     let near = 1.0 - smoothstep(FINE_NEAR.x, FINE_NEAR.y, foot);
     if (near <= 0.0) { return vec2<f32>(0.0); }
     let one = crossed_ripples(rest * FINE_SMALL.x, vec2<f32>(0.0), cascade_mip(foot * FINE_SMALL.x, 2u));
     let two = crossed_ripples(rest.yx * FINE_SMALL.y, vec2<f32>(0.0), cascade_mip(foot * FINE_SMALL.y, 2u)).yx;
-    return (one + two * 0.8) * (FINE_LEANS * near);
+    let coarse = (one + two * 0.8) * (FINE_LEANS * near);
+    let close = finest_near(foot);
+    if (close <= 0.0) { return coarse; }
+    let turned = vec2<f32>(rest.x * 0.6 - rest.y * 0.8, rest.x * 0.8 + rest.y * 0.6);
+    let last = crossed_ripples(turned * FINEST_SMALL, vec2<f32>(0.0), cascade_mip(foot * FINEST_SMALL, 2u));
+    let three = vec2<f32>(last.x * 0.6 + last.y * 0.8, last.y * 0.6 - last.x * 0.8);
+    finest = (two + three * close) * (FINEST_LEANS * close);
+    return coarse + finest;
 }
+
+// The finest sheet's share of that: what lies under is not bent by it, or a sleeve was in rags.
+var<private> finest: vec2<f32>;
 
 // The normal leant by the k-th of the slopes the pixel lost, another each frame.
 fn thrown(n: vec3<f32>, lost: f32, frag: vec2<f32>, k: u32) -> vec3<f32> {
@@ -714,7 +735,9 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     }
     if (drawn && air.eye.w < 0.5) {
         let calmed = gust * (1.0 - 0.5 * wash.smoothed);
-        slope += fine_ripples(i.rest, foam_foot) * mix(calmed, STIRRED, smoothstep(0.05, 0.5, max(wake.w, wash.foam)));
+        let steeper = mix(calmed, STIRRED, smoothstep(0.05, 0.5, max(wake.w, wash.foam)));
+        slope += fine_ripples(i.rest, foam_foot) * steeper;
+        finest *= steeper * fade;
     }
     slope *= fade;
     stretch *= fade;
@@ -764,7 +787,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         var seen = vec4<f32>(0.0);
         for (var k = 0u; k < rays; k = k + 1u) {
             // Close to, by the ripples finer than the finest wave: else each facet has a hard rim.
-            let unseen = select(max(lost, 0.6 * alpha2), lost, air.eye.w > 0.5);
+            let unseen = select(max(lost, mix(MIRROR_ROUGH.x, MIRROR_ROUGH.y, finest_near(foam_foot)) * alpha2), lost, air.eye.w > 0.5);
             var ray = reflect(-v, thrown(n, unseen, i.clip.xy, k));
             ray.y = abs(ray.y) + 0.01;
             let screen = screen_mirrored(i.world, normalize(ray), dist, unseen);
@@ -830,7 +853,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
                     * (1.0 - smoothstep(0.10, 0.22, abs(hung.z) - hull_section(hung.x).x));
             }
         }
-        let seen = seen_through(i.world, v, n, uv, dist, foot, sun);
+        let bends = lean - finest / squeeze;
+        let seen = seen_through(i.world, v, normalize(vec3<f32>(-bends.x, 1.0, -bends.y)), uv, dist, foot, sun);
         // What is behind beaten water is not seen: her side stood through it as a dark wedge.
         var beaten = max(1.6 * max(wash.air, bow.foam), sea_contact.told.y * hull_near(i.world));
         // Nor her plates through stirred water: the white hem on them was bent into marble.
@@ -866,7 +890,9 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let more = clamp(1.0 + AIRED_LEANS.x * (dot(n, l) - sun_up) / max(sun_up, 0.3), AIRED_LEANS.y, AIRED_LEANS.z);
     let leant = sun_up * select(more, 1.0, air.eye.w > 0.5);
     let pale = AIRED * (sky_irr / PI + in_air * (leant * 0.3 * sun_in)) + body * 0.6;
-    body = mix(body, pale, airy * 0.6);
+    // By the eye darker: at its full, it drowned what little the ripples there mirror.
+    let milky = select(mix(1.0, AIRED_NEAR, finest_near(foam_foot)), 1.0, air.eye.w > 0.5);
+    body = mix(body, pale * milky, airy * 0.6);
 
     // The sun's glitter: GGX no finer than its disc, all but that near the eye; Smith's masking.
     let smooth_by = select(0.0, 1.0 - smoothstep(FINE_NEAR.x, FINE_NEAR.y, foam_foot), drawn && air.eye.w < 0.5);
