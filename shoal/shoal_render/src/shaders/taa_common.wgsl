@@ -8,7 +8,7 @@ struct Taa {
     screen: vec4<f32>,      // w, h, 1/w, 1/h
     blend: vec4<f32>,       // x history kept, y a sea pixel's, z reactive drop, w a moving pixel's
     finish: vec4<f32>,      // x sharpen, y the shutter's share, z its tile's side, w its longest streak (px)
-    flags: vec4<f32>,       // x sea on, y clip sigma, z least-history motion (px), w near plane (m)
+    flags: vec4<f32>,       // x sea on (-1 from in it), y clip sigma, z least-history motion (px), w near plane (m)
 };
 
 // Where the prepass drew nothing (taa.rs's NO_VELOCITY).

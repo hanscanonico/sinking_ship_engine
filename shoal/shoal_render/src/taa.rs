@@ -96,7 +96,7 @@ pub(crate) struct TaaU {
     pub blend: [f32; 4],
     /// x sharpen; of the shutter: y its share, z a tile's side and w the longest streak, px.
     pub finish: [f32; 4],
-    /// x 1 with the sea, y clip sigma, z motion (px) of least history, w near plane (m).
+    /// x the sea (-1 from in it), y clip sigma, z motion (px) of least history, w near plane (m).
     pub flags: [f32; 4],
 }
 
@@ -133,8 +133,16 @@ pub(crate) struct TaaFrame {
     /// The still's sample, when averaging one.
     pub still: Option<u32>,
     pub reset: bool,
-    pub sea: bool,
+    pub sea: SeaSeen,
     pub near: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SeaSeen {
+    None,
+    Over,
+    /// All that is seen is water: neither its face nor hers inside is a thing apart.
+    FromIn,
 }
 
 pub(crate) struct Taa {
@@ -310,7 +318,11 @@ impl Taa {
                 shutter::LONGEST * h,
             ],
             flags: [
-                if f.sea { 1.0 } else { 0.0 },
+                match f.sea {
+                    SeaSeen::None => 0.0,
+                    SeaSeen::Over => 1.0,
+                    SeaSeen::FromIn => -1.0,
+                },
                 TAA_CLIP_SIGMA,
                 TAA_MOTION_PX,
                 f.near,

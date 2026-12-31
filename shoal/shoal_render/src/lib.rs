@@ -676,12 +676,10 @@ impl Renderer {
         let foam_veil = sea_foam::texture(device, &ctx.queue, "foam veil", foam_veil::picture());
         let under_gpu = under::UnderGpu::new(
             device,
+            &layouts.frame,
             &targets,
             &linear_clamp,
-            under::Sea {
-                cascades: ocean_gpu.disp_view().clone(),
-                sampler: ocean_gpu.sampler().clone(),
-            },
+            ocean_gpu.leans_view().clone(),
         );
         let frame_bind_group = frame_group::make(
             device,

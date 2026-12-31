@@ -52,8 +52,8 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             bind::BOTH.uniform(33),
             // Where the sea meets her (ADR 0048): bindings 34 to 36.
             bind::BOTH.uniform(34),
-            bind::FRAGMENT.texture(35, wgpu::TextureViewDimension::D2Array),
-            bind::FRAGMENT.sampler(36),
+            bind::BOTH.texture(35, wgpu::TextureViewDimension::D2Array),
+            bind::BOTH.sampler(36),
             // The clouds' view (ADR 0078): binding 37.
             air_entries[7],
             // What indoor water has wet (ADR 0159): bindings 16 and 29.

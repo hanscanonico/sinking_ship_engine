@@ -77,6 +77,8 @@ const SLOPE_LONGEST: f32 = 512.0;
 const LOST_AT: f32 = 3.0;
 // Within this many pixels of the horizon the sea gives way to the sky drawn just over it.
 const HORIZON_BLEND: f32 = 3.0;
+// And from this far off: a near wave taller than the eye had a line of sky ruled across it.
+const HORIZON_FROM: vec2<f32> = vec2<f32>(60.0, 250.0);
 // The sea's `foam` with which its caps are whole.
 const CAPS_WHOLE: f32 = 0.7;
 
@@ -115,6 +117,12 @@ const GUSTS_GO: f32 = 4.0;
 const CAP_FOLDS: vec2<f32> = vec2<f32>(0.89, 0.815);
 // The second sheet of ripples' turn: its cosine and sine.
 const CROSSED: vec2<f32> = vec2<f32>(0.8253, 0.5647);
+// The near ripples: a pixel's metres they fade out over, how many times smaller, how steep.
+const FINE_NEAR: vec2<f32> = vec2<f32>(0.003, 0.014);
+const FINE_SMALL: vec2<f32> = vec2<f32>(3.7, 9.3);
+const FINE_LEANS: f32 = 0.6;
+// And the variance of the slopes between them.
+const FINE_ROUGH: f32 = 0.00008;
 // The cover of the lace a broken crest leaves behind it.
 const CAP_LEAVES: f32 = 0.42;
 // Of the long swell's height, what is thin: its back lets no light through.
@@ -122,6 +130,8 @@ const SWELL_THIN: f32 = 0.35;
 // The sun's sparks: the least cell (m), a cell's pixels, and how much of the glitter they are.
 const SPARK_CELL: f32 = 0.012;
 const SPARK_FEET: f32 = 2.4;
+// A pixel's metres under which none is drawn, and all are: nearer, they were white sequins.
+const SPARK_NEAR: vec2<f32> = vec2<f32>(0.004, 0.010);
 const SPARK_PARTS: f32 = 0.85;
 // Share of the time one is lit, at least and at most, and the shine it is a quarter of the most at.
 const SPARK_LEAST: f32 = 0.0015;
@@ -647,7 +657,8 @@ fn sparks(p: vec2<f32>, shine: f32, foot: f32, t: f32) -> f32 {
     let cell = SPARK_CELL * exp2(floor(level));
     let bits = mix(sparks_of(p, cell, share, t), sparks_of(p + 3.7, 2.0 * cell, share, t), fract(level));
     // Far off a pixel holds so many that they run together.
-    return mix(1.0, bits, SPARK_PARTS * (1.0 - smoothstep(0.03, 0.35, foot)));
+    let seen = smoothstep(SPARK_NEAR.x, SPARK_NEAR.y, foot) * (1.0 - smoothstep(0.03, 0.35, foot));
+    return mix(1.0, bits, SPARK_PARTS * seen);
 }
 
 struct Caps {
@@ -674,6 +685,15 @@ fn crossed_ripples(rest: vec2<f32>, one: vec2<f32>, lod: f32) -> vec2<f32> {
     let other = textureSampleLevel(cascade_deriv, cascade_sampler, cascade_uv(turned, 2u), 2, lod).xy;
     let back = vec2<f32>(other.x * CROSSED.x + other.y * CROSSED.y, other.y * CROSSED.x - other.x * CROSSED.y);
     return (one + back) * 0.7071068;
+}
+
+// Ripples too fine for the cascades' texel, near the eye: the finest cascade again, drawn small.
+fn fine_ripples(rest: vec2<f32>, foot: f32) -> vec2<f32> {
+    let near = 1.0 - smoothstep(FINE_NEAR.x, FINE_NEAR.y, foot);
+    if (near <= 0.0) { return vec2<f32>(0.0); }
+    let one = crossed_ripples(rest * FINE_SMALL.x, vec2<f32>(0.0), cascade_mip(foot * FINE_SMALL.x, 2u));
+    let two = crossed_ripples(rest.yx * FINE_SMALL.y, vec2<f32>(0.0), cascade_mip(foot * FINE_SMALL.y, 2u)).yx;
+    return (one + two * 0.8) * (FINE_LEANS * near);
 }
 
 // The normal leant by the k-th of the slopes the pixel lost, another each frame.
@@ -741,6 +761,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         stretch += d.zw;
         stands += f.y * select(1.0, SWELL_THIN, c == 0u);
     }
+    if (drawn && air.eye.w < 0.5) { slope += fine_ripples(i.rest, foam_foot) * gust * (1.0 - 0.5 * wash.smoothed); }
     slope *= fade;
     stretch *= fade;
     // The shifted surface's normal: the slopes over how much the shift stretched it.
@@ -849,8 +870,9 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let pale = AIRED * (sky_irr / PI + g.sun_color.rgb * (sun_up * 0.3 * sun_in)) + body * 0.6;
     body = mix(body, pale, airy * 0.6);
 
-    // The sun's glitter: GGX never finer than its disc, Smith's height-correlated masking.
-    let a2_sun = alpha2 + g.sun_dir.w * g.sun_dir.w;
+    // The sun's glitter: GGX no finer than its disc, all but that near the eye; Smith's masking.
+    let smooth_by = select(0.0, 1.0 - smoothstep(FINE_NEAR.x, FINE_NEAR.y, foam_foot), drawn && air.eye.w < 0.5);
+    let a2_sun = mix(alpha2, lost + FINE_ROUGH, smooth_by) + g.sun_dir.w * g.sun_dir.w;
     let hv = normalize(v + l);
     let nh = max(dot(n, hv), 0.0);
     let dd = nh * nh * (a2_sun - 1.0) + 1.0;
@@ -897,7 +919,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     col = apply_fog(col, i.world);
     // The last pixels give way to the sky as its pass draws it (clouds, fog), so there is no seam.
     if (v.y >= 0.0) {
-        let blend = 1.0 - smoothstep(0.0, HORIZON_BLEND * 1.4 * g.screen.w, v.y);
+        let level = 1.0 - smoothstep(0.0, HORIZON_BLEND * 1.4 * g.screen.w, v.y);
+        let blend = level * smoothstep(HORIZON_FROM.x, HORIZON_FROM.y, dist);
         if (blend > 0.0) {
             var sky = sky_radiance(normalize(vec3<f32>(-v.x, 0.0, -v.z)));
             if (drawn) {
