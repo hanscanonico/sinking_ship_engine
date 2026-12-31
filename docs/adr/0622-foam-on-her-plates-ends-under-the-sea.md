@@ -1,6 +1,6 @@
 # 0622 — Foam on her plates ends under the sea
 
-Status: accepted (2026-12-31)
+Status: accepted (2026-12-31); revised by 0623 (how it ends)
 
 Summary: the foam that clings to her plating ends 16 cm under the sea (`CLINGS_UNDER` in `sea_wash.wgsl`), where it had no lower end and painted her white to her keel, seen from over the water as flat turquoise and at dusk as a green glow; and it stands off her by 4 mm at most (`clung_leans` in `pbr.wgsl`), so that the sun and her lamps shade it
 
