@@ -46,6 +46,18 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
   a short log that reads as a result: wait for that less the run's length, or start it in the
   background with no `timeout`. Trust only a run that ended with exit 0.
 - `PROFILE=1` adds the cause of any frame over 40 ms (and the sinking view's parts over 20 ms).
+- A change to a shader, tried and judged: no build and no second film (ADR 0648). `--shaders
+  old=DIR,new=DIR` beside `--drive` takes each `shot PATH.png` by each folder's `.wgsl` files too,
+  as `PATH.old.png` and `PATH.new.png`, all of the one moment: what differs is the shaders. A
+  branch's own folder is `shoal/shoal_render/src/shaders`; main's, as files: `git archive
+  origin/main shoal/shoal_render/src/shaders | tar -x --strip-components=4 -C playtest-out/old`
+  (the folder made first). Give as many as there are tries. A run has as many shots of a moment
+  as are written one after another: `at 77; camera …; shot a.png; camera …; shot b.png`.
+  - The build must be one whose Rust gives those shaders what they read: a change to both is built.
+  - What steps the water or comes after the scene (the sea's waves and wakes, the ripples, TAA,
+    the tonemap) is the build's: a folder that changes those says `NOT SHOWN, build it to see: …`.
+  - A `shot` is a still: how a change moves or blinks is seen in a draft film, below, once it is
+    chosen.
 - Filming (ADR 0121): `--record DIR` gives every frame the same length of the run's own clock
   and steps the match to it, so the frames play back smooth; the script's `rec NAME` / `rec
   off` save them (`DIR/NAME/`), `glide S X Y Z TX TY TZ`, `track SEAT`, `pace X`, `hud off`

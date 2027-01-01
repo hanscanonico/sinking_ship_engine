@@ -266,6 +266,28 @@ impl ExposureGpu {
         self.snap = true;
     }
 
+    /// Its state as it stands on the GPU, for `put_back`.
+    pub fn kept(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::Buffer {
+        let kept = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("exposure kept"),
+            size: self.state.size(),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        Self::copy(device, queue, &self.state, &kept);
+        kept
+    }
+
+    pub fn put_back(&self, device: &wgpu::Device, queue: &wgpu::Queue, kept: &wgpu::Buffer) {
+        Self::copy(device, queue, kept, &self.state);
+    }
+
+    fn copy(device: &wgpu::Device, queue: &wgpu::Queue, from: &wgpu::Buffer, to: &wgpu::Buffer) {
+        let mut enc = device.create_command_encoder(&Default::default());
+        enc.copy_buffer_to_buffer(from, 0, to, 0, from.size());
+        queue.submit([enc.finish()]);
+    }
+
     /// Before the frame: a fixed exposure is written from the CPU.
     pub fn begin(&self, queue: &wgpu::Queue, e: &Exposure) {
         if let Exposure::Fixed { ev100 } = *e {

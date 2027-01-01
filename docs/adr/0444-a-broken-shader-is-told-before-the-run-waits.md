@@ -1,6 +1,6 @@
 # 0444 — A broken shader is told before the run waits
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24); extended by 0648
 
 Summary: A scripted run of the game reads and validates every shader file first (`shoal_render::broken_shaders`, naga, 0.3 s), before it waits for a place on the GPU, and ends with exit 1 telling the file, its own line and what is wrong; the renderer, minutes later, names neither
 

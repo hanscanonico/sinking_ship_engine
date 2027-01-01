@@ -44,12 +44,14 @@ mod probe;
 mod probe_sh;
 mod raster;
 mod record;
+mod reshade;
 mod ripples;
 mod rooms;
 mod screen;
 mod screen_pass;
 mod sea_contact;
 mod sea_foam;
+mod shader_module;
 mod shaders_kept;
 mod shading;
 mod shadow;
@@ -100,6 +102,7 @@ pub use ocean::{
 pub use overlay::OverlayTarget;
 pub use post::Grade;
 pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
+pub use reshade::ShaderSet;
 pub use ripples::{
     ripple_column, RippleDeck, RippleMap, RippleStir, RIPPLE_COLUMNS, RIPPLE_DECKS, RIPPLE_WALL,
 };
@@ -125,7 +128,7 @@ pub use upload::{Added, BcFormat, MeshLevels};
 pub use upscale::LEAST_RENDER_SCALE;
 pub use wakes::{SeaStir, MAX_STIRS};
 pub use wet_map::{WaterRing, WetLayer, WetMap, WATER_RINGS, WET_HIGH, WET_LAYERS, WET_WIDE};
-pub use wgsl::broken_shaders;
+pub use wgsl::{broken_shaders, broken_shaders_with, ShaderFiles};
 
 use shoal_os::time::Duration;
 
@@ -133,7 +136,8 @@ use glam::{Mat4, Vec4};
 
 pub(crate) use batch::{Batch, Prepared, DRAW_ARGS_SIZE};
 pub(crate) use material::GpuMaterial;
-pub(crate) use pipelines::{fullscreen_pipeline, shader};
+pub(crate) use pipelines::fullscreen_pipeline;
+pub(crate) use shader_module::shader;
 use targets::Targets;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
@@ -439,6 +443,7 @@ pub struct Renderer {
     order_cache: (u64, Vec<u32>),
     scratch: batch::Scratch,
 
+    sources: wgsl::Sources,
     layouts: pipelines::Layouts,
     pipelines: pipelines::Pipelines,
     frame_bind_group: wgpu::BindGroup,
@@ -574,10 +579,10 @@ impl Renderer {
         let device = &ctx.device;
         let failure = gpu::watch(device);
         let layouts = pipelines::Layouts::new(device);
-        let extension = wgsl::extension_file(config.material_extension.as_ref());
+        let sources = wgsl::Sources::built_in(config.material_extension.as_ref());
         // The scene's pipelines made aside while the rest is, taken at the end (ADR 0093).
         let beside = pipelines::Beside::of(&ctx);
-        let pipelines = pipelines::Pipelines::aside(device, &layouts, &extension, beside);
+        let pipelines = pipelines::Pipelines::aside(device, &layouts, &sources, beside);
         let blocks = material::Blocks::new(device, config.material_extension.as_ref());
 
         let globals = device.create_buffer(&wgpu::BufferDescriptor {
@@ -671,6 +676,7 @@ impl Renderer {
             &layouts.frame,
             (&sea_contact_gpu.uniform, sea_contact::WINDOW),
             &targets.before_sea(&linear_clamp),
+            &sources,
         );
         let wet_map_gpu = wet_map::WetMapGpu::new(device);
         let ripples = ripples::Ripples::new(device);
@@ -680,6 +686,7 @@ impl Renderer {
             &targets,
             &linear_clamp,
             ocean_gpu.face(),
+            &sources,
         );
         let frame_bind_group = frame_group::make(
             device,
@@ -712,15 +719,12 @@ impl Renderer {
             [&ocean_gpu.foam, &ocean_gpu.veil],
             &ripples,
         );
-        let sprites_gpu = sprites::SpritesGpu::new(device, &layouts.frame);
-        let skin = skinned::SkinGpu::new(
-            device,
-            &layouts.frame,
-            &layouts.material,
-            &layouts.shadow,
-            &lights_gpu.face_layout,
-            &extension,
-        );
+        let sprites_gpu = sprites::SpritesGpu::new(device, &layouts.frame, &sources);
+        let groups = skinned::Groups {
+            layouts: &layouts,
+            lamp_face: &lights_gpu.face_layout,
+        };
+        let skin = skinned::SkinGpu::new(device, groups, &sources);
         let multi_draw_supported = multi_draw_supported(&ctx);
         let profile = config.profile;
         let timer = timing::GpuTimer::new(&ctx.device, &ctx.queue, profile.gpu);
@@ -755,6 +759,7 @@ impl Renderer {
             pool_meshes: config.pool_meshes,
             order_cache: (0, Vec::new()),
             scratch: batch::Scratch::default(),
+            sources,
             layouts,
             pipelines,
             frame_bind_group,

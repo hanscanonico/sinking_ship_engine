@@ -3,6 +3,7 @@
 use crate::bind;
 use crate::made::Made;
 use crate::raster::{self, Raster};
+use crate::wgsl::Sources;
 use std::collections::BTreeMap;
 
 use glam::{Mat4, Vec3, Vec4};
@@ -49,7 +50,7 @@ impl Sided {
     }
 }
 
-pub(crate) struct SkinGpu {
+pub(crate) struct Passes {
     pub pbr: Sided,
     pub depth: Sided,
     pub shadow: wgpu::RenderPipeline,
@@ -57,6 +58,10 @@ pub(crate) struct SkinGpu {
     pub lamp_shadow: wgpu::RenderPipeline,
     /// Hair's edges, blended (ADR 0447); its targets are the see-through pass's.
     pub fringe: wgpu::RenderPipeline,
+}
+
+pub(crate) struct SkinGpu {
+    pub passes: Passes,
     pub palette_layout: wgpu::BindGroupLayout,
     pub palette: wgpu::Buffer,
     pub palette_capacity: u64,
@@ -142,25 +147,29 @@ pub(crate) fn skin_hash<'a>(
     hash
 }
 
-impl SkinGpu {
-    pub fn new(
+#[derive(Clone, Copy)]
+pub(crate) struct Groups<'a> {
+    pub layouts: &'a crate::pipelines::Layouts,
+    pub lamp_face: &'a wgpu::BindGroupLayout,
+}
+
+impl Passes {
+    fn new(
         device: &wgpu::Device,
-        frame_layout: &wgpu::BindGroupLayout,
-        material_layout: &wgpu::BindGroupLayout,
-        shadow_layout: &wgpu::BindGroupLayout,
-        lamp_face_layout: &wgpu::BindGroupLayout,
-        extension: &str,
-    ) -> Self {
-        let palette_layout = bind::layout(
-            device,
-            "palette",
-            &[bind::VERTEX.storage(0), bind::VERTEX.storage(1)],
-        );
-        let module = crate::pipelines::shader_with(device, "pbr skinned", "skin_pbr", extension);
+        groups: Groups,
+        palette_layout: &wgpu::BindGroupLayout,
+        sources: &Sources,
+    ) -> Passes {
+        let shader = |label, name| crate::shader_module::shader_of(device, label, name, sources);
+        let module = shader("pbr skinned", "skin_pbr");
         let pl = bind::pipeline_layout(
             device,
             "pbr skinned",
-            &[frame_layout, material_layout, &palette_layout],
+            &[
+                &groups.layouts.frame,
+                &groups.layouts.material,
+                palette_layout,
+            ],
         );
         let depth = Sided::new(|cull_mode| {
             let (layout, lit) = (pl.clone(), module.clone());
@@ -239,9 +248,9 @@ impl SkinGpu {
             )),
         }
         .made(device);
-        let smod = crate::shader(device, "shadow skinned", "skin_shadow");
+        let smod = shader("shadow skinned", "skin_shadow");
         let casting = |label, layout| {
-            let spl = bind::pipeline_layout(device, label, &[layout, &palette_layout]);
+            let spl = bind::pipeline_layout(device, label, &[layout, palette_layout]);
             Raster {
                 label,
                 layout: Some(&spl),
@@ -254,17 +263,28 @@ impl SkinGpu {
             }
             .made(device)
         };
-        let shadow = casting("shadow skinned", shadow_layout);
-        let lamp_shadow = casting("point shadow skinned", lamp_face_layout);
+        Passes {
+            pbr,
+            depth,
+            shadow: casting("shadow skinned", &groups.layouts.shadow),
+            lamp_shadow: casting("point shadow skinned", groups.lamp_face),
+            fringe,
+        }
+    }
+}
+
+impl SkinGpu {
+    pub fn new(device: &wgpu::Device, groups: Groups, sources: &Sources) -> Self {
+        let palette_layout = bind::layout(
+            device,
+            "palette",
+            &[bind::VERTEX.storage(0), bind::VERTEX.storage(1)],
+        );
         let palette_capacity = 4096;
         let (palette, prev_palette, palette_group) =
             Self::make_palette(device, &palette_layout, palette_capacity);
         Self {
-            pbr,
-            depth,
-            shadow,
-            lamp_shadow,
-            fringe,
+            passes: Passes::new(device, groups, &palette_layout, sources),
             palette_layout,
             palette,
             palette_capacity,
@@ -276,6 +296,10 @@ impl SkinGpu {
             pending_palette: Vec::new(),
             last: SkinFrame::default(),
         }
+    }
+
+    pub fn passes_from(&self, device: &wgpu::Device, groups: Groups, sources: &Sources) -> Passes {
+        Passes::new(device, groups, &self.palette_layout, sources)
     }
 
     fn make_palette(

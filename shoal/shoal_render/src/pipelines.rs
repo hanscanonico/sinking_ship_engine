@@ -2,8 +2,10 @@
 
 use wgpu::WasmNotSend;
 
-use crate::made::{self, Made};
+use crate::made::Made;
 use crate::raster::{self, Raster};
+use crate::shader_module::shader_of;
+use crate::wgsl::Sources;
 use crate::{
     bind, frame_group, targets, Vertex, VertexLayout, DEPTH_FORMAT, HDR_FORMAT, SEA_MASK_FORMAT,
     SHADOW_FORMAT,
@@ -88,37 +90,36 @@ impl Pipelines {
     pub fn aside(
         device: &wgpu::Device,
         layouts: &Layouts,
-        extension: &str,
+        sources: &Sources,
         beside: Beside,
     ) -> Aside<Pipelines> {
         let (device, layouts) = (device.clone(), layouts.clone());
-        let extension = extension.to_string();
+        let sources = sources.clone();
         beside.aside("pipelines", move || {
-            Pipelines::new(&device, &layouts, &extension, beside)
+            Pipelines::new(&device, &layouts, &sources, beside)
         })
     }
 
-    /// `extension`: the material extension's file (`wgsl::extension_file`).
     pub fn new(
         device: &wgpu::Device,
         layouts: &Layouts,
-        extension: &str,
+        sources: &Sources,
         beside: Beside,
     ) -> Pipelines {
         // Each up to a second of the compiler's: made side by side where it allows (ADR 0093).
         let (((pbr, pbr_depth), seen_through), (sky, (shadows, tile_clear))) = beside.both(
             || {
                 beside.both(
-                    || Self::lit(device, layouts, extension, beside),
-                    || Self::transparent(device, layouts, extension, beside),
+                    || Self::lit(device, layouts, sources, beside),
+                    || Self::transparent(device, layouts, sources, beside),
                 )
             },
             || {
                 beside.both(
-                    || Self::sky(device, layouts),
+                    || Self::sky(device, layouts, sources),
                     || {
-                        let shadows = Self::shadows(device, layouts, beside);
-                        (shadows, Self::tile_clear(device))
+                        let shadows = Self::shadows(device, layouts, sources, beside);
+                        (shadows, Self::tile_clear(device, sources))
                     },
                 )
             },
@@ -142,11 +143,11 @@ impl Pipelines {
     fn lit(
         device: &wgpu::Device,
         layouts: &Layouts,
-        extension: &str,
+        sources: &Sources,
         beside: Beside,
     ) -> (Made, Made) {
         let (frame_layout, material_layout) = (&layouts.frame, &layouts.material);
-        let module = shader_with(device, "pbr", "pbr", extension);
+        let module = shader_of(device, "pbr", "pbr", sources);
         let layout = bind::pipeline_layout(device, "pbr", &[frame_layout, material_layout]);
         let (pbr_module, pbr_layout) = (module.clone(), layout.clone());
         let pbr = move |device: &wgpu::Device, constants: &[(&str, f64)]| {
@@ -197,7 +198,7 @@ impl Pipelines {
     fn transparent(
         device: &wgpu::Device,
         layouts: &Layouts,
-        extension: &str,
+        sources: &Sources,
         beside: Beside,
     ) -> (
         wgpu::RenderPipeline,
@@ -205,7 +206,7 @@ impl Pipelines {
     ) {
         let (frame_layout, material_layout) = (&layouts.frame, &layouts.material);
         let clear_layout = &layouts.clear;
-        let clear_module = shader_with(device, "clear", "clear", extension);
+        let clear_module = shader_of(device, "clear", "clear", sources);
         let clear_pl = bind::pipeline_layout(
             device,
             "clear",
@@ -266,9 +267,9 @@ impl Pipelines {
         )
     }
 
-    fn sky(device: &wgpu::Device, layouts: &Layouts) -> wgpu::RenderPipeline {
+    fn sky(device: &wgpu::Device, layouts: &Layouts, sources: &Sources) -> wgpu::RenderPipeline {
         let frame_layout = &layouts.frame;
-        let sky_module = shader(device, "sky", "sky");
+        let sky_module = shader_of(device, "sky", "sky", sources);
         let sky_pl = bind::pipeline_layout(device, "sky", &[frame_layout]);
         Raster {
             label: "sky",
@@ -291,10 +292,11 @@ impl Pipelines {
     fn shadows(
         device: &wgpu::Device,
         layouts: &Layouts,
+        sources: &Sources,
         beside: Beside,
     ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
         let shadow_layout = &layouts.shadow;
-        let shadow_module = shader(device, "shadow", "shadow");
+        let shadow_module = shader_of(device, "shadow", "shadow", sources);
         let shadow_pl = bind::pipeline_layout(device, "shadow", &[shadow_layout]);
         let shadow = || {
             Raster {
@@ -341,8 +343,8 @@ impl Pipelines {
         beside.both(shadow, point_shadow)
     }
 
-    fn tile_clear(device: &wgpu::Device) -> wgpu::RenderPipeline {
-        let clear_module = shader(device, "tile clear", "tile_clear");
+    fn tile_clear(device: &wgpu::Device, sources: &Sources) -> wgpu::RenderPipeline {
+        let clear_module = shader_of(device, "tile clear", "tile_clear", sources);
         let clear_pl = bind::pipeline_layout(device, "tile clear", &[]);
         Raster {
             label: "tile clear",
@@ -360,39 +362,6 @@ impl Pipelines {
         }
         .made(device)
     }
-}
-
-/// The module whose root is the shader file `name`, its imports put in.
-pub(crate) fn shader(device: &wgpu::Device, label: &str, name: &str) -> wgpu::ShaderModule {
-    module(device, label, crate::wgsl::source(name))
-}
-
-fn module(device: &wgpu::Device, label: &str, mut source: String) -> wgpu::ShaderModule {
-    if cfg!(target_family = "wasm") {
-        // A browser refuses a slope taken in a branch, which naga lets by: drawn as on a desktop.
-        source.insert_str(0, "diagnostic(off, derivative_uniformity);\n");
-    }
-    let desc = wgpu::ShaderModuleDescriptor {
-        label: Some(label),
-        source: wgpu::ShaderSource::Wgsl(source.into()),
-    };
-    // On Metal a counter kept in every loop is dear (ADR 0606).
-    let checks = wgpu::ShaderRuntimeChecks {
-        force_loop_bounding: !made::pays(device),
-        ..wgpu::ShaderRuntimeChecks::checked()
-    };
-    // SAFETY: every loop in our shaders ends, by a count or a value stepped towards its end.
-    unsafe { device.create_shader_module_trusted(desc, checks) }
-}
-
-/// As `shader`, with the material extension put in (ADR 0066): pbr, clear, skin_pbr.
-pub(crate) fn shader_with(
-    device: &wgpu::Device,
-    label: &str,
-    name: &str,
-    extension: &str,
-) -> wgpu::ShaderModule {
-    module(device, label, crate::wgsl::source_with(name, extension))
 }
 
 pub(crate) fn fullscreen_pipeline(

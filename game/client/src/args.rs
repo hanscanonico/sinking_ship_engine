@@ -278,6 +278,13 @@ const FLAGS: &[Flag] = &[
         true,
         "a recorded run's frames drawn once each, as the window shows them: quicker, less smooth",
     ),
+    flag(
+        "--shaders",
+        One,
+        "NAME=DIR,…",
+        true,
+        "a playtest's shots taken by these folders' .wgsl files too, as PATH.NAME.png",
+    ),
     flag("--size", One, "WxH", true, "the window's size (1600x900)"),
     flag(
         "--view",
@@ -346,6 +353,8 @@ pub struct Args {
     pub record: Option<String>,
     pub fps: Option<f64>,
     pub draft: bool,
+    #[cfg(feature = "dev")]
+    pub shaders: Vec<crate::shader_sets::Told>,
     pub size: Option<(u32, u32)>,
     pub view: Option<shoal_render::DebugView>,
 }
@@ -513,6 +522,11 @@ impl Args {
             record: one("--record"),
             fps,
             draft: on("--draft"),
+            #[cfg(feature = "dev")]
+            shaders: one("--shaders")
+                .map(|v| crate::shader_sets::told(&v))
+                .transpose()?
+                .unwrap_or_default(),
             size,
             view,
         };
@@ -521,6 +535,10 @@ impl Args {
         }
         if parsed.draft && parsed.record.is_none() {
             return Err("--draft is how a run is recorded: give --record DIR too".into());
+        }
+        #[cfg(feature = "dev")]
+        if !parsed.shaders.is_empty() && parsed.drive.is_none() {
+            return Err("--shaders are for a script's shots: give --drive too".into());
         }
         if parsed.studio.is_some() && parsed.record.is_none() {
             return Err("--studio films into --record DIR: give it too".into());
@@ -639,11 +657,13 @@ mod tests {
             "--autopilot --drive scripts/trailers/announce.txt --record trailers-out/announce --fps 30 --size 1920x1080",
             "--drive playtest-out/court.txt --record playtest-out/court --draft",
             "--studio playtest-out/asked.txt --record playtest-out/studio --draft",
+            "--drive playtest-out/moment.txt --shaders old=playtest-out/old,new=shoal/shoal_render/src/shaders",
         ];
         for line in lines {
             parsed(line).unwrap_or_else(|why| panic!("{line}: {why}"));
         }
         assert!(parsed("--draft").unwrap_err().contains("--record"));
+        assert!(parsed("--shaders a=b").unwrap_err().contains("--drive"));
     }
 
     #[cfg(feature = "dev")]

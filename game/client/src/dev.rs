@@ -61,6 +61,9 @@ pub struct Dev {
     /// `--view`, `view NAME` and F3's (ADR 0136).
     #[cfg(feature = "dev")]
     pub view: shoal_render::DebugView,
+    /// `--shaders`' (ADR 0648).
+    #[cfg(feature = "dev")]
+    pub sets: crate::shader_sets::ShaderSets,
 }
 
 /// The free eye's eye and target eased, from a moment of the run's clock.
@@ -98,6 +101,24 @@ impl Dev {
             playtest.shot_saved(path, failed);
         }
         saved
+    }
+
+    /// Before the shots' own frame, which then finds the moment as these did (ADR 0648).
+    pub fn shoot_sets(
+        &mut self,
+        r: &mut shoal_render::Renderer,
+        items: &[shoal_render::DrawItem],
+        seen: (&shoal_render::Camera, &shoal_render::Lighting),
+        shots: &[String],
+    ) {
+        if shots.is_empty() {
+            return;
+        }
+        for (name, (w, h, px)) in self.sets.taken(r, items, seen) {
+            for shot in shots {
+                self.save_shot(&crate::shader_sets::path_of(shot, &name), &px, w, h);
+            }
+        }
     }
 }
 

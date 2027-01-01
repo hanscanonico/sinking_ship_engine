@@ -330,6 +330,8 @@ impl Play {
             let stats = r.render_with(items, camera, light, screens);
             return (presses, stats);
         }
+        #[cfg(feature = "dev")]
+        self.dev.shoot_sets(r, items, (camera, light), shots);
         // A shot in a recorded draft is a still, whatever the film.
         let (w, h, px, stats) = if self.dev.draft && !still {
             r.capture_live(items, camera, light, screens)
