@@ -15,6 +15,19 @@ const WAKES_LAST_MIP: f32 = 4.0;
 const FOAM_TILE: f32 = 9.0;
 const FOAM_FINE_TILE: f32 = 3.1;
 const FROTH_TILE: f32 = 0.55;
+// Metres a side of the foam's picture as its grain.
+const FOAM_GRAIN_TILE: f32 = 0.9;
+// Foam near the eye: a pixel's metres it is whole and gone at.
+const FROTH_NEAR: vec2<f32> = vec2<f32>(0.0025, 0.0085);
+// How much wider its second reading is, and that one's share of where it tears.
+const FROTH_SECOND: f32 = 2.7;
+const FROTH_SHARES: f32 = 0.45;
+// How much finer its third is, and the pixel's metres that one is whole and gone at.
+const FROTH_THIRD: f32 = 0.29;
+const FROTH_CLOSE: vec2<f32> = vec2<f32>(0.0004, 0.0011);
+// How far it tears the lace, and how soft its edge is.
+const FROTH_TEARS: f32 = 0.95;
+const FROTH_EDGE: f32 = 0.05;
 // How fast that goes down the wind over the water, m/s.
 const FOAM_DRIFT: f32 = 0.4;
 // The second sheet of ripples' turn: its cosine and sine.

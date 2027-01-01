@@ -178,23 +178,12 @@ const WASH_FOAM: f32 = 0.8;
 // The sea's significant heights (m) up to which it hardly slaps at it, and from which all it can.
 const WASH_NONE: f32 = 0.1;
 const WASH_WHOLE: f32 = 0.55;
-// Metres a side of the foam's picture as its grain, and the picture's texels.
-const FOAM_GRAIN_TILE: f32 = 0.9;
+// The texels a side of the foam's picture.
 const LACE_TEXELS: f32 = 1024.0;
 const FOAM_ALBEDO: f32 = 0.72;
-// Foam near the eye: a pixel's metres it is whole and gone at.
-const FROTH_NEAR: vec2<f32> = vec2<f32>(0.0025, 0.0085);
 // tools/make_sea_froth.py's: the steepest its picture tells.
 const FROTH_STEEPEST: f32 = 2.0;
-// How much wider its second reading is, and that one's share of where it tears.
-const FROTH_SECOND: f32 = 2.7;
-const FROTH_SHARES: f32 = 0.45;
-// How much finer its third is, and the pixel's metres that one is whole and gone at.
-const FROTH_THIRD: f32 = 0.29;
-const FROTH_CLOSE: vec2<f32> = vec2<f32>(0.0004, 0.0011);
-// How far it tears the lace, how soft its edge is, how much of its bubbles' slopes is lit.
-const FROTH_TEARS: f32 = 0.95;
-const FROTH_EDGE: f32 = 0.05;
+// How much of its bubbles' slopes is lit.
 const FROTH_HIGH: f32 = 0.6;
 // Metres its bubbles stand by how open they lie, and the most the ray looks for them over the mean.
 const FROTH_STANDS: f32 = 0.016;
