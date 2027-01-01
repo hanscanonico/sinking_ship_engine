@@ -1,6 +1,6 @@
 # 0630 — Foam is pale in a low sun, and blue in its shade
 
-Status: accepted (2026-12-31)
+Status: accepted (2026-12-31); extended by 0639 (its air hides all that is in it, not her plates alone)
 
 Summary: in a match foam takes a share of a low sun's gold out as well as of a high one's (`foam_sun` in `common.wgsl`: `FOAM_SUN` on the sea, `CLUNG_SUN` on her plates, `SPRAY_SUN` on what the sea throws up), and keeps more of the sky's blue in its shade at dusk than by day (`FOAM_SKY`); and her plates are no longer seen through the stirred water by them (`HEM_HIDDEN`), where the white hem on them was bent into marble
 
