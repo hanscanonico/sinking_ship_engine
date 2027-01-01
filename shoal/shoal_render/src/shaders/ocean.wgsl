@@ -257,6 +257,8 @@ const AIRED_LEANS: vec3<f32> = vec3<f32>(2.2, 0.15, 1.45);
 const FRINGE: f32 = 1.6;
 // How much of her plates it hides.
 const HEM_HIDDEN: f32 = 0.92;
+// How soon water full of air hides what is in it, a metre.
+const WASH_HIDES: f32 = 4.5;
 // The foam's picture is drawn out along her by so much.
 const WAY_DRAWN: f32 = 0.72;
 // Its clumps: how many to a metre in three sizes, how drawn out along her, what they take and add.
@@ -974,7 +976,10 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
             let plates = 1.0 - smoothstep(0.10, 0.25, abs(hung.z) - hull_section(hung.x).x);
             beaten = max(beaten, HEM_HIDDEN * plates * smoothstep(0.0, 0.12, fringe));
         }
-        body = mix(seen.light, body, max(seen.veil, min(beaten, 1.0)));
+        // Bubbles hide what is a hand down: a swimmer's arms lay under the foam as paper shapes.
+        let down = max(distance(g.camera_pos.xyz, seen.at) - dist, 0.0);
+        let hides = select(1.0 - exp(-WASH_HIDES * smoothstep(0.0, 0.5, max(fringe, wake.w)) * down), 0.0, air.eye.w > 0.5);
+        body = mix(seen.light, body, max(max(seen.veil, hides), min(beaten, 1.0)));
     }
     var churned = 0.0;
     if (by_lines < FAR_FROM_HER) {
