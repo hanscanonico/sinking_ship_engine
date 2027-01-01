@@ -1,6 +1,6 @@
 # 0651 — Foam from below hangs in heaps
 
-Status: accepted (2027-01-01)
+Status: accepted (2027-01-01); revised by 0652 (a heap's outline, where it is struck)
 
 Summary: near an eye in the open sea the foam over it hangs up to 2.5 cm under the face (`FOAM_HANGS` in `under_sea.wgsl`): the look climbs through its heaps in five steps and three halvings (`hangs_at`), what it strikes first hides what is behind, the sides turned to the eye are lit by the water and the bellies darker (`FOAM_SIDES`, `FOAM_BELLY`), and its rim is single bubbles instead of a line (`RIM_WIDE`); farther off, by `FROTH_NEAR`, it lies flat as before
 

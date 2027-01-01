@@ -26,9 +26,11 @@ const NIGHT_LUX: vec2<f32> = vec2<f32>(5.0, 300.0);
 // Metres past which there is only the water.
 const FARTHEST: f32 = 60.0;
 // The sun's shafts: looks along the ray, and how the waves over it gather its light.
-const SHAFT_STEPS: u32 = 14u;
+const SHAFT_STEPS: u32 = 10u;
 const SHAFT_LOST: f32 = 0.16;
 const SHAFT_GATHERS: f32 = 19.0;
+// `foam_sampler`'s `anisotropy_clamp` (`ocean.rs`): past it, it blurs across as well.
+const FOAM_LONGEST: f32 = 8.0;
 // How many metres of water a mote sends on the light of.
 const MOTE_LIGHT: f32 = 0.7;
 const NEAR_FACE: f32 = 0.12;
@@ -73,6 +75,8 @@ const FOAM_SIDES: f32 = 0.13;
 const FOAM_BELLY: f32 = 0.45;
 // How far within its edge its rim goes.
 const RIM_WIDE: f32 = 0.16;
+// How deep the look dips into a heap, of `FOAM_HANGS`, before it is whole.
+const TIP_WIDE: f32 = 0.35;
 // The water in it takes the red first.
 const FOAM_HUE: vec3<f32> = vec3<f32>(0.80, 0.98, 1.0);
 // Of the light the water sends up, what it sends down again.
@@ -106,11 +110,15 @@ const CLOUD_SHADES: f32 = 1.6;
 const CLOUD_SUN: f32 = 0.6;
 // Its single bubbles: at how many depths, how far apart for each metre off, how fast up (m/s).
 const RISEN: u32 = 11u;
-const RISEN_APART: f32 = 0.034;
+const RISEN_APART: f32 = 0.022;
 const RISEN_SPEED: f32 = 0.22;
 // The share of places that hold one where the water is beaten white, and their light.
-const RISEN_MOST: f32 = 0.75;
-const RISEN_LIGHT: f32 = 0.34;
+const RISEN_MOST: f32 = 0.95;
+const RISEN_LIGHT: f32 = 0.9;
+// Half across, metres, the least and the widest; the sun in one; how far those by the eye blur.
+const RISEN_WIDE: vec2<f32> = vec2<f32>(0.0006, 0.0035);
+const RISEN_GLINT: f32 = 2.0;
+const RISEN_BLURS: f32 = 0.004;
 // Those that rub along what stands in it: how far down (m), what they hide, how far off (m).
 const RUB_DEEP: f32 = 0.6;
 const RUB_HIDES: f32 = 0.7;
@@ -291,36 +299,52 @@ fn solid_noise(p: vec3<f32>) -> f32 {
     return mix(value_noise(p.xy + k * turn), value_noise(p.xy + (k + 1.0) * turn), f * f * (3.0 - 2.0 * f));
 }
 
-// Single bubbles on their way up out of what she beats down, one to a cell as the motes are.
-fn bubbles_risen(i: Sea, eye: vec3<f32>, dir: vec3<f32>, path: f32, t: f32) -> vec3<f32> {
-    var lit = vec3<f32>(0.0);
+// Single bubbles on their way up out of what she beats down, and what is left to see past them.
+fn bubbles_risen(i: Sea, eye: vec3<f32>, dir: vec3<f32>, path: f32, t: f32) -> vec4<f32> {
+    var light = vec3<f32>(0.0);
+    var clear = 1.0;
+    let l = sun_in_water();
     for (var k = 0u; k < RISEN; k = k + 1u) {
-        let d = 0.4 * pow(1.26, f32(k));
+        let d = 0.35 * pow(1.26, f32(k));
         if (d > path) { break; }
         let p = eye + dir * d;
         let water = p.xz - sea_contact.stream.xy;
-        let wide = RISEN_APART * d;
+        let wide = RISEN_APART * max(d, 1.2);
         let on = vec3<f32>(water.x, p.y - RISEN_SPEED * t, water.y) / wide;
         let cell = floor(on);
         let seed = cell.xy + cell.z * vec2<f32>(37.0, 17.0) + f32(k) * 5.3;
         let here = rnd(seed + 1.3);
         if (here > RISEN_MOST) { continue; }
-        let at = 0.5 + 0.28 * sin(vec3<f32>(rnd(seed), rnd(seed + 3.7), rnd(seed + 9.2)) * 6.28 + t * vec3<f32>(2.1, 0.7, 1.7));
-        let off = on - cell - at;
-        let size = mix(0.014, 0.17, pow(rnd(seed + 5.1), 6.0));
-        let aside = length(off - dir * dot(off, dir)) / size;
-        if (aside > 1.1) { continue; }
+        let at = 0.5 + 0.18 * sin(vec3<f32>(rnd(seed), rnd(seed + 3.7), rnd(seed + 9.2)) * 6.28 + t * vec3<f32>(2.1, 0.7, 1.7));
+        let off = (on - cell - at) * wide;
+        let size = mix(RISEN_WIDE.x, RISEN_WIDE.y, pow(rnd(seed + 5.1), 4.0));
+        let soft = d * g.screen.w * 0.8 + RISEN_BLURS * max(0.9 - d, 0.0);
+        let past = dot(off, dir);
+        let side = off - dir * past;
+        let aside = length(side);
+        // Gone before the look leaves its cell: cut by that, they were squares.
+        let whole = 1.0 - smoothstep(0.12, 0.2, abs(past) / wide);
+        if (aside > size + soft || whole <= 0.0) { continue; }
         // By how white it is beaten there, and not far under that.
         let deep = max(i.face.x + dot(i.face.yz, p.xz - eye.xz) - p.y, 0.0);
         let white = max(wakes_at(water, 0.3).w, way_wash(p.xz, 0.3).foam);
         // In swarms: as many everywhere, they were specks on the glass.
         let swarm = smoothstep(0.35, 0.7, solid_noise(vec3<f32>(water, p.y - RISEN_SPEED * t) * 2.3));
         if (here > RISEN_MOST * swarm * smoothstep(0.15, 0.7, white) * exp(-deep / (0.1 + 0.6 * white))) { continue; }
-        // Bright at its rim, where it throws the light back whole, and all but clear within.
-        let rim = mix(0.3, 1.0, smoothstep(0.45, 0.8, aside)) * (1.0 - smoothstep(0.8, 1.1, aside));
-        lit += rim * mix(0.35, 1.0, rnd(seed + 7.7)) * exp(-DOWN * deep * 2.0 - SEEN * d);
+        // A mirror by its rim, of the sky above and the dark below: lit all round, it was a ring.
+        let out_by = min(aside / size, 0.985);
+        let n = side * (out_by / max(aside, 1e-5)) - dir * sqrt(1.0 - out_by * out_by);
+        let thrown = reflect(dir, n);
+        let mirrors = mix(0.06, 1.0, smoothstep(0.6, 0.78, out_by));
+        let sun = i.sun * (RISEN_GLINT * pow(max(dot(thrown, l), 0.0), 24.0));
+        let sharp = (i.day * smoothstep(0.35, 0.9, thrown.y) + sun) * mirrors;
+        let sent = mix(sharp, i.day * 0.4 + i.sun * 0.06, soft / (size + soft));
+        let covers = whole * (1.0 - smoothstep(size - soft, size + soft, aside)) * min(1.5 * size / soft, 1.0)
+            * mix(1.0, 0.4, smoothstep(0.7, 0.35, d));
+        light += sent * exp(-DOWN * deep * 2.0 - SEEN * d) * (covers * clear);
+        clear *= 1.0 - 0.6 * mirrors * covers;
     }
-    return lit;
+    return vec4<f32>(light * (RISEN_LIGHT * pre_exposure()), clear);
 }
 
 // The bubbles' picture on three planes at once, by how square on each is looked at.
@@ -461,16 +485,25 @@ fn vs(@builtin(vertex_index) vi: u32) -> Sea {
 }
 
 // How the sun's light is gathered or spread by the waves it came in by, about 1 on average.
-fn gathered(p: vec3<f32>, l: vec3<f32>, sunk: f32) -> f32 {
+fn gathered(p: vec3<f32>, l: vec3<f32>, sunk: f32, along: vec2<f32>) -> f32 {
     let water = p.xz + l.xz * (sunk / l.y) - sea_contact.stream.xy;
-    var crest = 0.0;
+    // In two halves of the sea one look stands for, as long as they lie: at one place of it, grain.
+    let foot = 0.10 + 0.05 * sunk;
+    let goes = length(along);
+    let way = select(vec2<f32>(1.0, 0.0), along / max(goes, 1e-4), goes > 1e-4);
+    let on = way * clamp(0.5 * goes, foot, FOAM_LONGEST * foot);
+    let aside = vec2<f32>(-way.y, way.x) * foot;
+    var crest = vec2<f32>(0.0);
     for (var c = 1u; c < 3u; c = c + 1u) {
-        let d = textureSampleLevel(leans, contact_sampler, lying(water, c), i32(c), mip(0.10 + 0.05 * sunk, c));
-        crest -= d.z + d.w;
+        let wide = sea_contact.cascades[c].x;
+        let one = textureSampleGrad(leans, foam_sampler, lying(water - 0.25 * along, c), i32(c), on * wide, aside * wide);
+        let other = textureSampleGrad(leans, foam_sampler, lying(water + 0.25 * along, c), i32(c), on * wide, aside * wide);
+        crest -= vec2<f32>(one.z + one.w, other.z + other.w);
     }
     // In places they stand thick, in others there are none; and they lose their edges going down.
     let thick = 1.7 * noise(water * 0.16) * noise(water * 0.41 + 7.0) + 0.25;
-    return exp(clamp(SHAFT_GATHERS * thick * exp(-0.07 * sunk) * crest, -2.5, 2.4));
+    let light = exp(clamp(SHAFT_GATHERS * thick * exp(-0.07 * sunk) * crest, vec2<f32>(-2.5), vec2<f32>(2.4)));
+    return 0.5 * (light.x + light.y);
 }
 
 fn sun_phase(cos_t: f32) -> f32 {
@@ -644,28 +677,39 @@ fn foam_under(water: vec2<f32>, dir: vec3<f32>, cos_in: f32, pixel: f32, white: 
     let least = 1.05 - 1.15 * white;
     var shape = Lying(water, on, aside);
     var out: FoamUnder;
+    var tip = 1.0;
     // The look goes up through the heaps to the face: what it strikes first hides what is behind.
     let hung = 1.0 - smoothstep(FROTH_NEAR.x, FROTH_NEAR.y, pixel / sqrt(max(cos_in, 0.06)));
     if (hung > 0.0) {
         // Through level water: by the lean of each ripple it stalled, and its heaps were upright columns.
         let slants = dir.xz * (FOAM_HANGS * hung / max(dir.y, 0.25));
-        for (var k = 0u; k <= HANG_LOOKS; k = k + 1u) {
+        // Its outline is where the look only brushes it: whole at once there, it was cut with a knife.
+        var dips = -1.0;
+        var missed = -1.0;
+        for (var k = 0u; k <= HANG_LOOKS && dips < TIP_WIDE; k = k + 1u) {
             let under_face = 1.0 - f32(k) / f32(HANG_LOOKS);
-            if (hangs_at(Lying(water - slants * under_face, on, aside), least) >= under_face) {
-                // Between the two looks, halved again and again: by steps its sides were terraces.
+            let struck = dips >= 0.0;
+            let dip = hangs_at(Lying(water - slants * under_face, on, aside), least) - under_face;
+            dips = max(dips, dip);
+            if (dips < 0.0) { missed = dip; }
+            if (!struck && dips >= 0.0) {
+                // Halved twice, then along the line between the two: by steps its sides were terraces.
                 var hit = under_face;
+                var into = dip;
                 var free = min(under_face + 1.0 / f32(HANG_LOOKS), 1.0);
-                for (var j = 0u; j < 3u; j = j + 1u) {
+                for (var j = 0u; j < 2u; j = j + 1u) {
                     let mid = 0.5 * (hit + free);
-                    if (hangs_at(Lying(water - slants * mid, on, aside), least) >= mid) { hit = mid; } else { free = mid; }
+                    let by = hangs_at(Lying(water - slants * mid, on, aside), least) - mid;
+                    if (by >= 0.0) { hit = mid; into = by; } else { free = mid; missed = by; }
                 }
+                hit = mix(hit, free, into / max(into - missed, 1e-4));
                 out.hangs = hit * hung;
                 let nearer = hangs_at(Lying(water - slants * (hit + 0.15), on, aside), least);
                 out.front = smoothstep(-0.05, 0.45, hit - nearer) * hung;
                 shape.at = water - slants * hit;
-                break;
             }
         }
+        tip = mix(1.0, saturate(dips / TIP_WIDE), smoothstep(0.0, 0.25, out.hangs));
     }
     var high = rafts_lying(shape);
     // Its bubbles go on down its side: one place of them read all the way, it was feathers.
@@ -685,6 +729,7 @@ fn foam_under(water: vec2<f32>, dir: vec3<f32>, cos_in: f32, pixel: f32, white: 
     let lone = smoothstep(0.35, 0.75, one.y * 0.6 + finer.y * close + other.y * 0.4);
     let rim = smoothstep(least - edge, least + RIM_WIDE, high);
     out.covers = mix(rim * lone, 1.0, smoothstep(0.35, 1.0, rim)) * step(1e-4, rim) * smoothstep(0.02, 0.12, white);
+    out.covers *= smoothstep(0.2, 0.8, tip * 0.8 + lone * min(tip * 2.0, 0.4));
     let within = (1.0 - FOAM_HOLDS) * tears * smoothstep(0.0, 0.25, high - least);
     out.thick = max(high + within - least, 0.0);
     out.bubbles = clamp(1.0 + FOAM_BUBBLED * (one.y + 0.7 * other.y - 0.943 + close * finer.y), 0.15, 2.4);
@@ -725,7 +770,7 @@ fn fs(i: Sea) -> @location(0) vec4<f32> {
         light = textureLoad(scene, vec2<i32>(uv * vec2<f32>(textureDimensions(scene))), 0).rgb;
         let at = eye + dir * far;
         let deep = max(sea_height_at(at.xz, 0.5) - at.y, 0.0);
-        let net = mix(1.0, gathered(at, l, deep), smoothstep(0.0, 0.3, deep) * exp(-0.12 * deep));
+        let net = mix(1.0, gathered(at, l, deep, vec2<f32>(0.0)), smoothstep(0.0, 0.3, deep) * exp(-0.12 * deep));
         light *= exp(-DOWN * deep * 1.3) * mix(1.0, LIT_UNDER, smoothstep(0.0, 0.4, deep)) * net;
         light = bubbles_rub(i, light, at, dir, far);
     }
@@ -737,22 +782,24 @@ fn fs(i: Sea) -> @location(0) vec4<f32> {
     let whole = 1.0 - exp(-SHAFT_LOST * path);
     let first = dither(i.clip.xy + 5.588238 * f32(u32(t * 60.0) % 64u));
     var shafts = vec3<f32>(0.0);
+    let each = whole / (SHAFT_LOST * f32(SHAFT_STEPS));
+    // How far over the sea the rays it meets came in, a metre of the look.
+    let crosses = dir.xz - l.xz * (dir.y / l.y);
     for (var k = 0u; k < SHAFT_STEPS; k = k + 1u) {
         let s = -log(1.0 - whole * (f32(k) + first) / f32(SHAFT_STEPS)) / SHAFT_LOST;
         let p = eye + dir * s;
         let deep = max(i.face.x - p.y, 0.0);
         let view_z = -(g.view * vec4<f32>(p, 1.0)).z;
-        var lit = gathered(p, l, deep);
+        var lit = gathered(p, l, deep, crosses * (each * exp(SHAFT_LOST * s)));
         if (view_z < g.cascade_splits[3]) { lit *= sun_tap(p, cascade_at(view_z)); }
         shafts += lit * exp(-DOWN * (deep / l.y) - (SEEN - SHAFT_LOST) * s);
     }
-    let each = whole / (SHAFT_LOST * f32(SHAFT_STEPS));
     seen += i.sun * SENT * shafts * (each * sun_phase(dot(dir, l)) * pre_exposure());
     seen += (i.day + i.sun) * SENT * exp(-DOWN * sunk) * (MOTE_LIGHT * pre_exposure() * motes(eye, dir, path, t));
     let roof = select(0.0, 1.0 - smoothstep(0.6, 1.0, to_face / CLOUD_FAR), to_face < far);
     let cloud = bubbles_seen(i, eye, dir, path, roof, first, t);
-    let single = i.day * (RISEN_LIGHT * pre_exposure() * bubbles_risen(i, eye, dir, path, t));
-    var out = sea_lined(clear, seen * cloud.w + cloud.rgb + single, over, line, i.round);
+    let single = bubbles_risen(i, eye, dir, path, t);
+    var out = sea_lined(clear, (seen * cloud.w + cloud.rgb) * single.w + single.rgb, over, line, i.round);
     if (to_face < far && over < 0.0) {
         // How deep the face lies, below 0, for TAA: it followed the sky past it, and smeared the foam.
         let c = under.view_proj * vec4<f32>(eye + dir * to_face, 1.0);
