@@ -542,8 +542,12 @@ impl OceanGpu {
         &self.sim.disp_view
     }
 
-    pub fn leans_view(&self) -> &wgpu::TextureView {
-        &self.sim.deriv_view
+    pub fn face(&self) -> crate::under::SeaFace {
+        crate::under::SeaFace {
+            leans: self.sim.deriv_view.clone(),
+            lace: self.lace.clone(),
+            froth: self.froth.clone(),
+        }
     }
 
     /// What she heaps the sea up by, every mip; the frame's binding 41.

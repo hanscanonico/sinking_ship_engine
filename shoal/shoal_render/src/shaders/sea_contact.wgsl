@@ -7,6 +7,8 @@ struct SeaContact {
     stream: vec4<f32>,
     // x metres aft of a hull's stem that another water has its foam, y of its full way, z 1 in a film.
     told: vec4<f32>,
+    // xy the way the wind blows, world x and z.
+    wind: vec4<f32>,
     // Per cascade: x 1 / its patch (m), y its texel (m).
     cascades: array<vec4<f32>, 3>,
     // To the hull's space: x along it, y up, z across.
