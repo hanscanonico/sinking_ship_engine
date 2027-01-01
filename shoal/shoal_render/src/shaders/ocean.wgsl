@@ -126,6 +126,14 @@ const MIRROR_WIDE: f32 = 4.0;
 // Finer ones spread it up and down: how far apart its looks are, of their lean, and how they fade.
 const SPREAD_STEP: f32 = 0.3;
 const SPREAD_FADES: f32 = 0.12;
+// Aside too, by the sine of the look's height, and near what is mirrored (metres) by no less.
+const SPREAD_ASIDE: f32 = 1.5;
+const SPREAD_FLAT: f32 = 0.5;
+const SPREAD_BY: vec2<f32> = vec2<f32>(10.0, 40.0);
+// The least variance of their lean: by the eye hardly any is left out, and she ended in a cut.
+const SPREAD_LEAST: f32 = 0.012;
+// How much farther than her worked-out side the picture may show a surface, and it still be hers.
+const LINES_OFF: f32 = 1.25;
 // And the share of the looks that must land on her: under it a line along her outline was a ring.
 const SPREAD_LANDS: vec2<f32> = vec2<f32>(0.4, 0.8);
 // And how much steeper in beaten water, by a gust's measure.
@@ -431,6 +439,7 @@ struct Side {
     within: f32,
     // Her glow's glint there, about 1: a streak under each port, run together far off.
     ports: f32,
+    at: vec3<f32>,
 };
 
 // Share of her lights' mean that shines along `x` of the side at `z`, blurred `soft` metres.
@@ -444,13 +453,13 @@ fn port_streaks(x: f32, z: f32, soft: f32) -> f32 {
 
 // Her side as the mirrored ray meets it, worked out from her lines.
 fn hull_mirrored(p: vec3<f32>, r: vec3<f32>, lost: f32) -> Side {
-    let none = Side(vec3<f32>(0.0), 0.0, 1.0);
+    let none = Side(vec3<f32>(0.0), 0.0, 1.0, p);
     if (!hull_given()) { return none; }
     let o = hull_local(p);
     let d = hull_local(p + r) - o;
     let side = select(-1.0, 1.0, o.z >= 0.0);
     // Turned from her, the ray still has her lights at its back, all of them run together.
-    if (d.z * side > -1e-3) { return Side(vec3<f32>(0.0), 0.0, port_streaks(o.x, o.z, abs(o.z) + 1.0)); }
+    if (d.z * side > -1e-3) { return Side(vec3<f32>(0.0), 0.0, port_streaks(o.x, o.z, abs(o.z) + 1.0), p); }
     var t = 0.0;
     for (var k = 0; k < 4; k = k + 1) {
         t = max(abs(o.z) - hull_section(o.x + d.x * t).x, 0.0) / (-d.z * side);
@@ -465,7 +474,27 @@ fn hull_mirrored(p: vec3<f32>, r: vec3<f32>, lost: f32) -> Side {
     let lit = sh_irradiance(out) + g.sun_color.rgb * max(dot(out, g.sun_dir.xyz), 0.0);
     // Each streak wanders with the waves, and widens by how far out it lies.
     let sway = (value_noise(p.xz * 0.8) + value_noise(p.xz * 2.3) - 1.0) * (0.7 + 0.1 * t);
-    return Side(lit * HULL_PAINT / PI, within, port_streaks(q.x + sway, o.z, 0.5 + 0.35 * soft + 0.035 * t));
+    let streaks = port_streaks(q.x + sway, o.z, 0.5 + 0.35 * soft + 0.035 * t);
+    return Side(lit * HULL_PAINT / PI, within, streaks, p + r * t);
+}
+
+// Share of the looks round `met` where the picture does not show that nothing stands there.
+fn borne_out(p: vec3<f32>, met: vec3<f32>, lost: f32) -> f32 {
+    if (ss.clear.x <= 0.0) { return 1.0; }
+    let spread = spread_of(p, met, lost);
+    var gone = 0.0;
+    var all = 0.0;
+    for (var k = -3; k <= 3; k = k + 1) {
+        let share = exp(-SPREAD_FADES * f32(k * k));
+        all += share;
+        let at = ss_project(spread_look(p, met, spread, k));
+        if (at.w < 0.5 || any(at.xy < vec2<f32>(0.0)) || any(at.xy > vec2<f32>(1.0))) { continue; }
+        // Seen along her, a hand's breadth off her lines is metres on behind.
+        let surface = ss_depth(vec2<i32>(at.xy * ss.size.xy));
+        let past = ss_view_depth(at.z) * LINES_OFF + 1.0;
+        gone += share * f32(surface <= 0.0 || ss_view_depth(surface) > past);
+    }
+    return 1.0 - gone / all;
 }
 
 // What the screen shows where the mirrored ray lands: rgb as lit, a how far to believe it.
@@ -498,21 +527,45 @@ fn screen_mirrored(p: vec3<f32>, r: vec3<f32>, dist: f32, lost: f32) -> vec4<f32
     return vec4<f32>(smeared(hit.xy, step), sure);
 }
 
-// What the ripples too fine for the mirror see up and down from `met`: rgb as lit, a how surely.
+// How far apart the looks are that stand in for the ripples too fine for the mirror, metres.
+struct Spread {
+    up: f32,
+    aside: vec3<f32>,
+};
+
+fn spread_of(p: vec3<f32>, met: vec3<f32>, lost: f32) -> Spread {
+    let way = met - p;
+    let far = max(length(way), 1e-4);
+    let up = SPREAD_STEP * sqrt(2.0 * max(lost, SPREAD_LEAST)) * far;
+    // A lean across the look turns the ray aside by as much less as the look is flat.
+    let across = normalize(vec3<f32>(-way.z, 0.0, way.x) + vec3<f32>(1e-5, 0.0, 0.0));
+    let least = SPREAD_FLAT * (1.0 - smoothstep(SPREAD_BY.x, SPREAD_BY.y, far));
+    return Spread(up, across * (up * SPREAD_ASIDE * max(way.y / far, least)));
+}
+
+// The k-th of the seven, -3 to 3: one at each height, one as far aside, none over another.
+fn spread_look(p: vec3<f32>, met: vec3<f32>, by: Spread, k: i32) -> vec3<f32> {
+    let level = vec3<f32>(met.x, max(met.y + by.up * f32(k), p.y + 0.02), met.z);
+    return level + by.aside * f32((k * 3 + 10) % 7 - 3);
+}
+
+// What those ripples see round `met`: rgb as lit, a how surely.
 fn spread_over(p: vec3<f32>, met: vec3<f32>, lost: f32) -> vec4<f32> {
-    let step = SPREAD_STEP * sqrt(2.0 * lost) * distance(met, p);
+    let spread = spread_of(p, met, lost);
     var sum = vec4<f32>(0.0);
     var found = 0.0;
     var all = 0.0;
     for (var k = -3; k <= 3; k = k + 1) {
         let share = exp(-SPREAD_FADES * f32(k * k));
         all += share;
-        let at = ss_project(vec3<f32>(met.x, max(met.y + step * f32(k), p.y + 0.02), met.z));
+        let look = spread_look(p, met, spread, k);
+        let at = ss_project(look);
         if (at.w < 0.5 || any(at.xy < vec2<f32>(0.0)) || any(at.xy > vec2<f32>(1.0))) { continue; }
         let surface = ss_depth(vec2<i32>(at.xy * ss.size.xy));
         if (surface <= 0.0) { continue; }
         let depth = ss_view_depth(at.z);
-        let near = 2.0 * (ss.ssr.x + ss.ssr.y * depth) + 0.5 * step;
+        // Her side runs off at a slant from where the ray met it.
+        let near = 2.0 * (ss.ssr.x + ss.ssr.y * depth) + 0.5 * spread.up + 2.0 * length(look.xz - met.xz);
         if (abs(ss_view_depth(surface) - depth) > near) { continue; }
         found += share;
         let c = textureSampleLevel(scene_color, edge_sampler, at.xy, 0.0).rgb;
@@ -824,7 +877,6 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         var to_her = reflect(-v, mirror);
         to_her.y = sqrt(to_her.y * to_her.y + 0.25 * alpha2);
         let side = hull_mirrored(i.world, normalize(select(to_her, r, filmed)), lost);
-        reflection = mix(reflection, side.light, side.within);
         ports = side.ports;
         let rays = select(1u, FILMED_RAYS, filmed);
         let left_out = slope_variance_under(LOST_AT * MIRROR_WIDE * foot);
@@ -836,7 +888,9 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
             let screen = screen_mirrored(i.world, normalize(ray), dist, unseen);
             seen += vec4<f32>(screen.rgb * screen.a, screen.a) / f32(rays);
         }
-        reflection = reflection * (1.0 - seen.a) + seen.rgb;
+        var within = side.within;
+        if (!filmed && within > 0.0 && seen.a < 0.99) { within *= borne_out(i.world, side.at, unseen); }
+        reflection = mix(reflection, side.light, within) * (1.0 - seen.a) + seen.rgb;
     }
 
     // The deep colour lit from under, turning to the scatter colour grazing.
