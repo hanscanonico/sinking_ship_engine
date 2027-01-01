@@ -1,6 +1,6 @@
 # 0643 — The sky from in the water breaks on ripples
 
-Status: accepted (2027-01-01)
+Status: accepted (2027-01-01); revised by 0644 (by what the drawn is seen through the face)
 
 Summary: seen from in the sea, its face leans by her wash and, near the eye, by the ripples finer than its cascades (`fine_leans` in `under_sea.wgsl`), as it does from above, where it had the cascades alone and lay bare; the edge of the sky's window, past which the face mirrors the water, is the whole mean over its width (`thrown_back_over`), no longer six looks that stood as six bands, and a third as wide where the ripples are drawn, so the sky breaks into glints there
 
