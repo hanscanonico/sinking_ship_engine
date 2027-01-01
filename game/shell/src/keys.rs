@@ -102,6 +102,8 @@ pub const PAD_ACTIONS: [Action; 9] = [
 pub struct KeyWords {
     /// The hints name the left stick for moving.
     pub pad: bool,
+    /// The stick that looks; "" on the keyboard.
+    pub looking: String,
     /// The free eye's own keys, never bound: down and up.
     pub rising: [String; 2],
     /// Q or E switches the eyes too: a free eye takes them to fly.

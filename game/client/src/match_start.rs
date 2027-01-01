@@ -41,6 +41,19 @@ impl Default for Hookup {
 pub struct MatchStart {
     making: Task<MatchLoop>,
     at: Option<At>,
+    /// A replay stepped to its moment: seconds, where nothing was kept near it.
+    placing: Option<Task<Made>>,
+    left: Left,
+}
+
+/// Dropped with its start: a replay left is stepped no further.
+#[derive(Default)]
+struct Left(Arc<AtomicBool>);
+
+impl Drop for Left {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
 }
 
 impl MatchStart {
@@ -54,24 +67,41 @@ impl MatchStart {
         MatchStart {
             making: Task::spawn("match", move || make(order, &pool, by_bot)),
             at,
+            placing: None,
+            left: Left::default(),
         }
     }
 
+    /// Of one not ordered at a moment.
     pub fn is_made(&self) -> bool {
         self.making.is_done()
     }
 
-    /// None until made; `hookup` asked for only then.
+    /// None until made and at its moment; `hookup` asked for once, as soon as it is made.
     pub fn poll(&mut self, hookup: impl FnOnce() -> Hookup) -> Option<Result<Made, String>> {
-        let made = self.making.take()?;
-        Some(made.map(|game| finish(game, self.at, hookup())))
+        if let Some(placing) = &self.placing {
+            return placing.take();
+        }
+        let game = match self.making.take()? {
+            Ok(game) => game,
+            Err(why) => return Some(Err(why)),
+        };
+        let (hookup, left) = (hookup(), Arc::clone(&self.left.0));
+        let Some(at) = self.at else {
+            return Some(Ok(finish(game, None, hookup, &left)));
+        };
+        self.placing = Some(Task::spawn("replay's moment", move || {
+            finish(game, Some(at), hookup, &left)
+        }));
+        None
     }
 
     /// On this thread, for a shot or a test.
     #[cfg(any(test, feature = "dev"))]
     pub fn wait(self, hookup: Hookup) -> Result<Made, String> {
-        let at = self.at;
-        self.making.wait().map(|game| finish(game, at, hookup))
+        let (at, left) = (self.at, self.left);
+        let game = self.making.wait()?;
+        Ok(finish(game, at, hookup, &left.0))
     }
 }
 
@@ -155,7 +185,7 @@ fn make(order: Order, pool: &Arc<JobPool>, by_bot: bool) -> MatchLoop {
     }
 }
 
-fn finish(mut game: MatchLoop, at: Option<At>, hookup: Hookup) -> Made {
+fn finish(mut game: MatchLoop, at: Option<At>, hookup: Hookup, left: &AtomicBool) -> Made {
     let Hookup {
         sinking,
         hearing,
@@ -171,7 +201,7 @@ fn finish(mut game: MatchLoop, at: Option<At>, hookup: Hookup) -> Made {
     // Stepped there before it is heard, so no sound is owed.
     if let Some(at) = at {
         let skipping = Instant::now();
-        let from = game.skip_to(at.tick, at.seat);
+        let from = game.skip_to(at.tick, at.seat, left);
         log::info!(
             "replay: at tick {} in seat {}'s eyes, stepped from tick {from} in {:.2} s",
             game.now.tick,
@@ -289,6 +319,7 @@ mod tests {
     use crate::flow::{asked, Effect, Flow, Setup};
     use crate::match_order::{Control, Recording};
     use crate::replay_memory::Remembered;
+    use crate::sinking::SinkingShow;
     use shell::replays::ReplayStore;
     use sim::match_choices::MatchChoices;
     use sim::match_rules::MatchRules;
@@ -372,13 +403,18 @@ mod tests {
     }
 
     fn tug() -> (Arc<MatchRules>, MatchChoices, Arc<MatchConfig>) {
+        watched("tug", false)
+    }
+
+    fn watched(ship: &str, fast: bool) -> (Arc<MatchRules>, MatchChoices, Arc<MatchConfig>) {
         let rules = Arc::new(
             MatchRules::load(&bots::data_root(), MatchRules::DEFAULT_PATH).expect("the rules"),
         );
         let mut choices = MatchChoices::new().with_seed("1701");
-        choices.ship = "tug".into();
+        choices.ship = ship.into();
         choices.watch = true;
-        let config = crate::flow::config_of(&rules, &choices).expect("the tug's match");
+        choices.fast = fast;
+        let config = crate::flow::config_of(&rules, &choices).expect("her match");
         (rules, choices, config)
     }
 
@@ -498,17 +534,16 @@ mod tests {
         };
         let every = crate::replay_memory::EVERY;
         let kept = Remembered::default();
+        let stay = AtomicBool::new(false);
         let mut first = open(&kept);
-        assert_eq!(first.game.skip_to(thirty, 1), 0, "nothing kept yet");
+        let from = first.game.skip_to(thirty, 1, &stay);
+        assert_eq!(from, 0, "nothing kept yet");
         let mut sought = open(&kept);
         let wanted = 3 * every + 40;
-        assert_eq!(
-            sought.game.skip_to(wanted, 1),
-            3 * every,
-            "on from the moment kept"
-        );
+        let from = sought.game.skip_to(wanted, 1, &stay);
+        assert_eq!(from, 3 * every, "on from the moment kept");
         let mut straight = open(&Remembered::default());
-        assert_eq!(straight.game.skip_to(wanted, 1), 0);
+        assert_eq!(straight.game.skip_to(wanted, 1, &stay), 0);
         let stands = |made: &Made| {
             let now = &made.game.now;
             let said = now
@@ -521,11 +556,110 @@ mod tests {
         assert_eq!(stands(&sought), stands(&straight));
         assert_eq!(sought.game.now.tick, wanted);
         // Onto a moment kept itself: put there, no tick stepped, and the same again.
-        assert_eq!(sought.game.skip_to(4 * every, 1), 4 * every);
+        assert_eq!(sought.game.skip_to(4 * every, 1, &stay), 4 * every);
         assert_eq!(sought.game.now.tick, 4 * every);
         let mut onto = open(&kept);
-        assert_eq!(onto.game.skip_to(4 * every, 1), 4 * every);
+        let mut onto_drawn = drawn(&mut onto);
+        assert_eq!(onto.game.skip_to(4 * every, 1, &stay), 4 * every);
         assert_eq!(stands(&onto), stands(&sought));
+        assert!(
+            onto_drawn.take_plan().is_some(),
+            "paused there, she is drawn"
+        );
+        let mut start = open(&kept);
+        let mut start_drawn = drawn(&mut start);
+        assert_eq!(start.game.skip_to(0, 1, &stay), 0);
+        assert!(start_drawn.take_plan().is_some(), "and at its start");
+
+        // Aside from the window, which asks each frame; left, it is stepped no further.
+        let build = crate::match_loop::build_id();
+        let replay = Replay::open((*file).clone(), flow.rules(), &build);
+        let order = Order::Replay {
+            replay: replay.expect("today's"),
+            at: Some(At::argued(Some(30.0), Some(2))),
+            kept: Arc::default(),
+        };
+        let mut start = MatchStart::begin(order, &Arc::new(JobPool::new(1)), false);
+        let mut hooked = 0;
+        let made = loop {
+            let made = start.poll(|| {
+                hooked += 1;
+                Hookup::default()
+            });
+            if let Some(made) = made {
+                break made.expect("made");
+            }
+            std::thread::yield_now();
+        };
+        assert_eq!((made.game.now.tick, hooked), (thirty, 1));
+        let mut left = open(&Remembered::default());
+        left.game.skip_to(thirty, 1, &AtomicBool::new(true));
+        assert_eq!(left.game.now.tick, 0);
+        let _ = std::fs::remove_dir_all(&store);
+    }
+
+    fn drawn(made: &mut Made) -> SinkingShow {
+        let show = SinkingShow::new(&made.game.runner().sim.config, None);
+        made.game.sinking = Some(show.ticker());
+        show
+    }
+
+    #[test]
+    fn a_replay_sought_past_a_rooms_burst_bursts_it_no_second_time() {
+        let store = folder("burst");
+        let (rules, choices, config) = watched("freighter", true);
+        let every = crate::replay_memory::EVERY;
+        let burst = config.schedule().bursts().first().expect("one bursts").at;
+        let (after, wanted) = (
+            (burst / every + 1) * every,
+            (burst / every + 1) * every + 10,
+        );
+        let mut played = made_here(Order::Played {
+            config,
+            seat: -1,
+            session: None,
+            recording: Some(Box::new(Recording {
+                choices,
+                rules: Arc::clone(&rules),
+                store: ReplayStore::new(store.clone()),
+                keep_newest: 5,
+            })),
+        });
+        while played.game.now.tick <= wanted {
+            assert!(!played.game.done(), "it lasts past {wanted}");
+            played.game.step();
+        }
+        let file = played.game.record().expect("recorded");
+        drop(played);
+        let open = |kept: &Remembered| {
+            let build = crate::match_loop::build_id();
+            let replay = Replay::open((*file).clone(), &rules, &build);
+            made_here(Order::Replay {
+                replay: replay.expect("today's"),
+                at: None,
+                kept: Arc::clone(kept),
+            })
+        };
+        let (kept, stay) = (Remembered::default(), AtomicBool::new(false));
+        let mut straight = open(&kept);
+        let whole = drawn(&mut straight);
+        assert_eq!(straight.game.skip_to(wanted, 0, &stay), 0);
+        let mut sought = open(&kept);
+        let since = drawn(&mut sought);
+        assert_eq!(sought.game.skip_to(wanted, 0, &stay), after);
+        let blown = |show: &SinkingShow| -> Vec<(i32, usize)> {
+            let told = show.told().into_iter().filter(|(tick, _)| *tick > after);
+            let told = told.map(|(tick, cues)| {
+                // What stays torn is laid again, by the first step told.
+                let cues = cues
+                    .iter()
+                    .filter(|cue| cue.what != drawing::fx_cue::Kind::Rent);
+                (tick, cues.count())
+            });
+            told.collect()
+        };
+        assert_eq!(blown(&since).len(), 10);
+        assert_eq!(blown(&since), blown(&whole));
         let _ = std::fs::remove_dir_all(&store);
     }
 }

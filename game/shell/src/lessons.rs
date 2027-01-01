@@ -233,7 +233,7 @@ impl Words<'_> {
         match lesson {
             Lesson::Walk => {
                 let look = if keys.pad {
-                    small(&lang.t("Right stick"))
+                    small(&keys.looking)
                 } else {
                     lang.t("the mouse")
                 };

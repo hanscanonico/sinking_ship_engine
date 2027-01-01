@@ -302,7 +302,14 @@ impl SinkingScene {
         )
     }
 
-    /// A replay sought.
+    /// A replay made again at another moment, near or far, before or after.
+    pub fn seek(&mut self) {
+        self.clear();
+        self.hands = struck_hand::Hands::default();
+        self.at = -1.0;
+        self.played = i32::MIN;
+    }
+
     pub fn clear(&mut self) {
         self.fx.clear();
         self.sides.clear();

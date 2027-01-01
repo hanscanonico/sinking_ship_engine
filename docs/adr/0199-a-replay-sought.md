@@ -1,6 +1,6 @@
 # 0199 — A replay sought
 
-Status: accepted (2026-12-18); revised by 0202
+Status: accepted (2026-12-18); revised by 0202, 0641
 
 Summary: A replay sought: a timeline on its plate (a click is a moment), Left and Right ten seconds back and on while the eye is a seat's; the replay made again and stepped there as `--at` makes it, its pace, pause and eyes kept, the one before up until then
 

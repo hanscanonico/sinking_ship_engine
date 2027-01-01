@@ -709,6 +709,30 @@ fn a_push_keeps_its_crate_s_fresh_shover_credit() {
 }
 
 #[test]
+fn a_seat_struck_by_the_crate_it_shoved_is_nobodys_knockout() {
+    let rules = rules();
+    for shover in [0, 1] {
+        let mut sim = one_crate(2, Vec3::new(0.0, 0.0, -1.0), None, None);
+        sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+        sims::place(&mut sim, 1, Vec3::new(-10.0, 0.0, 0.0), 0.0);
+        let now = sim.state.tick;
+        let crate_ = &mut sim.state.props[0];
+        crate_.shoved_by = shover;
+        crate_.shoved_at = now;
+        crate_.vel = Vec3::new(0.0, 0.0, rules.crate_impact_speed + 1.0).held();
+        for _ in 0..Ticks::RATE {
+            step(&mut sim);
+            if sim.state.seats[0].last_hit_crate == 0 {
+                break;
+            }
+        }
+        let player = &sim.state.seats[0];
+        let by = if shover == 1 { 1 } else { -1 };
+        assert_eq!([player.last_hit_by, player.last_hit_crate], [by, 0]);
+    }
+}
+
+#[test]
 fn an_exit_a_crate_causes_credits_the_crate_and_its_shover() {
     let gap = sims::rail_gap(flat_deck().platforms[0].area.end().y);
     let crate_at = Vec3::new(gap.x, 0.0, -2.5);

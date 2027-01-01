@@ -1,6 +1,6 @@
 # 0109 — Six passive powers: Sprint, Slide tackle, Brace kick, Undertow, Heavy hands, Finder
 
-Status: accepted (2026-12-12); revised by 0112, 0142
+Status: accepted (2026-12-12); revised by 0112, 0142, 0641
 
 Summary: Six passive powers: Sprint (every self-made speed and its acceleration times its pace, the vault threshold raised with it), Slide tackle (a body meeting another at 6 m/s or more knocks it over and on), Brace kick (a shove with Brace held, from a scramble, or on a deck past grip, lands ×1.8), Undertow (a swimmer shoves, 1.5 m higher, and pulls a seat in), Heavy hands (×1.25, longer stagger, one more knocked loose), Finder (a count the bots read); every copy adds the whole; events 49–51
 

@@ -885,6 +885,9 @@ impl Flow {
     }
 
     fn back_to_menu(&mut self) -> Vec<Effect> {
+        // A room that ends or a match that fails closes settings still open over it.
+        self.closing();
+        self.settings_menu.rebinding = None;
         self.state = State::Menu;
         self.on = None;
         self.online.room = None;

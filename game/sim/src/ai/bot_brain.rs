@@ -1693,16 +1693,25 @@ impl BotBrain {
         }
 
         let reach = self.rules.shove_reach + (self.rules.body_radius * 2.0);
+        let way = |at: Vec3| Vec2::new(at.x - now_pos.x, at.z - now_pos.z).normalized();
+        // Once turned to: one behind a wall or decks below would keep it there till the cold.
+        let reached = |entry: &Snapshot, at: Vec3| {
+            let look = match way(at) {
+                Vec2::ZERO => self.look,
+                way => InputFrame::quantize_yaw(way.angle()),
+            };
+            let it = (Some(entry), Some(at));
+            lands_up(&self.rules, &self.surfaces, look, now_pos, it, up)
+        };
         let victim = snap::records(seen, "seats").iter().find(|entry| {
+            let at = snap::vec3(entry, "pos");
             snap::int(entry, "seat") != self.seat
-                && !snap::flag(entry, "out")
                 && snap::int(entry, "state") != PlayerBody::Swimming as i32
-                && !entry.contains_key(BotView::REMEMBERED)
-                && flat(now_pos, snap::vec3(entry, "pos")) <= reach
-                && snap::vec3(entry, "pos").y - now_pos.y < self.rules.body_height + up
+                && flat(now_pos, at) <= reach
+                && reached(entry, at)
         })?;
         let at = snap::vec3(victim, "pos");
-        self.turn_toward(Vec2::new(at.x - now_pos.x, at.z - now_pos.z).normalized());
+        self.turn_toward(way(at));
         let lands = lands_up(
             &self.rules,
             &self.surfaces,

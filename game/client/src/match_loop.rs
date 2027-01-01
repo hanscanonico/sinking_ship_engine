@@ -274,8 +274,15 @@ impl Shell {
     fn speak(&mut self, lang: Language, keys: KeyWords, seat_count: i32) {
         self.lang = lang;
         self.keys = keys;
-        self.feed
-            .setup(&Words::new(&self.lang, &self.keys, &self.seats), seat_count);
+        let words = Words::new(&self.lang, &self.keys, &self.seats);
+        self.feed.rename(&words, seat_count);
+        // The plates up, their hints naming the device in hand.
+        if let Some(out) = &mut self.ending.out {
+            *out = Arc::new(words.out_plate(&self.stats.borrow(), false));
+        }
+        if let Some(win) = &mut self.ending.win {
+            *win = Arc::new(words.win_plate());
+        }
     }
 
     /// `over`: nothing more is stepped.
@@ -540,7 +547,7 @@ impl MatchLoop {
         let shows = self.stepper.shows();
         let (hud, eyes) = self.shell.view(shows, cycle, free);
         let feed = Arc::clone(&self.now.feed);
-        let ending = self.now.ending.clone();
+        let ending = self.shell.ending.clone();
         // Where its feet were stays the tick's, so the next tick's going is still measured.
         let was = self.eye.was;
         self.now = seen(shows, hud, feed, ending, eyes, &mut self.eye);
@@ -593,17 +600,31 @@ impl MatchLoop {
     }
 
     /// Stepped there from the nearest moment kept before it, else from where it stands: that tick.
-    pub fn skip_to(&mut self, tick: i32, seat: i32) -> i32 {
+    pub fn skip_to(&mut self, tick: i32, seat: i32, left: &AtomicBool) -> i32 {
         if !self.is_replay() {
             return self.now.tick;
         }
         let seats = self.stepper.shows().sim.config.seats;
         self.shell.chosen = seat.clamp(0, (seats - 1).max(0));
         self.resume_before(tick);
-        let from = self.stepper.shows().state.tick;
-        while self.stepper.shows().state.tick < tick && !self.done() {
+        // Seen there first: the next step's cues are told from the tick `now` holds.
+        self.stand();
+        let from = self.now.tick;
+        while self.now.tick < tick && !self.done() && !left.load(Ordering::Relaxed) {
             self.step();
         }
+        if self.now.tick == from {
+            // No step told her drawing of this moment.
+            if let Some(sinking) = &mut self.sinking {
+                sinking.on_tick(&self.now, &self.now, &[]);
+            }
+        }
+        self.stand();
+        from
+    }
+
+    /// Shown standing still at the tick it is at.
+    fn stand(&mut self) {
         let shows = self.stepper.shows();
         let (hud, eyes) = self.shell.view(shows, 0, Detached::default());
         // The shell's own: no tick was stepped where it stands on a moment kept.
@@ -611,7 +632,6 @@ impl MatchLoop {
         let ending = self.now.ending.clone();
         self.now = seen(shows, hud, feed, ending, eyes, &mut self.eye);
         self.then = self.now.clone();
-        from
     }
 
     /// Put at the latest moment kept at or before `tick`, where that is ahead of it.

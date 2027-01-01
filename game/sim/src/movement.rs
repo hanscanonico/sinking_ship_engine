@@ -608,7 +608,8 @@ impl Movement {
     ) -> Vec<Vec3> {
         let live = Self::moving_seats(state, live_seats);
         let count = state.seats.len();
-        let mut feet_before = vec![Vec3::ZERO; count];
+        // A hanging or climbing seat's too: the water asks where it was as it takes it.
+        let mut feet_before: Vec<Vec3> = state.seats.iter().map(|player| player.pos).collect();
         let mut came_from = vec![Vec2::ZERO; count];
         let resting = self.rules.corner_rest > 0.0;
         let mut began = vec![(Vec3::ZERO, Vec2::ZERO); if resting { count } else { 0 }];
@@ -619,7 +620,6 @@ impl Movement {
         let mut fastest: f64 = 0.0;
         for &index in &live {
             let player = &state.seats[index];
-            feet_before[player.seat as usize] = player.pos;
             came_from[player.seat as usize] = Vec2::new(player.pos.x, player.pos.z);
             if resting {
                 began[index] = (player.pos, Vec2::new(player.vel.x, player.vel.z));

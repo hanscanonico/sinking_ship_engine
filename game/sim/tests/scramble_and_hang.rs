@@ -11,6 +11,7 @@ use sim::movement::Movement;
 use sim::player_state::PlayerBody;
 use sim::rect2::Rect2;
 use sim::ship_platform::ShipPlatform;
+use sim::ship_railing::ShipRailing;
 use sim::sim_math::SimMath;
 use sim::ticks::Ticks;
 use sim::vec2::Vec2;
@@ -341,6 +342,35 @@ fn pressing_onto_the_deck_pulls_a_hanging_seat_up_onto_it() {
             "{what}: landed on her deck"
         );
     }
+}
+
+/// Its feet were read at her main deck's height, and it was stood up there, dry.
+#[test]
+fn a_seat_hanging_under_her_dry_deck_drops_into_the_sea_that_reaches_it() {
+    let rules = matches::rules();
+    let mut layout = sims::low_deck(2.0);
+    layout.platforms.push(ShipPlatform {
+        name: "gallery".into(),
+        area: Rect2::from_xywh(-6.0, -1.0, 12.0, 2.0),
+        height: -2.0,
+        ..ShipPlatform::default()
+    });
+    layout.railings.push(ShipRailing {
+        platform: layout.platforms.len() as i32 - 1,
+        from: Vec2::new(-6.0, 1.0),
+        to: Vec2::new(6.0, 1.0),
+    });
+    let rail = HangHolds::railing(layout.railings.len() as i32 - 1);
+    let hung = rules.railing_height - rules.body_height - 2.0;
+    let off = 1.0 + rules.body_radius + HangHolds::CLEAR;
+    let mut sim = sims::sim(2, None, Some(layout));
+    sims::fly(&mut sim, 0, Vec3::new(0.0, hung, off), Vec3::ZERO);
+    sim.state.seats[0].hang = rail;
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, 0), 1);
+    let player = &sim.state.seats[0];
+    assert!(!player.is_hanging(), "the sea takes it off its rail");
+    assert_eq!(player.body, PlayerBody::Swimming);
+    assert!(player.pos.y < -2.0, "where it hung: {}", player.pos.y);
 }
 
 #[test]

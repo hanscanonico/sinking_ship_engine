@@ -1796,8 +1796,11 @@ impl Hazards {
             return;
         }
 
-        if crate_.shoved_by != -1 && tick - crate_.shoved_at < self.credit_window_ticks {
-            player.last_hit_by = crate_.shoved_by;
+        // Struck by the crate it shoved itself, it is nobody's knockout.
+        let shover = Some(crate_.shoved_by).filter(|&by| by != -1 && by != player.seat);
+        let lately = tick - crate_.shoved_at < self.credit_window_ticks;
+        if let Some(shover) = shover.filter(|_| lately) {
+            player.last_hit_by = shover;
         } else if !self.credited_to(player, crate_.prop, tick) {
             player.last_hit_by = -1;
         }

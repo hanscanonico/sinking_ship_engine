@@ -286,6 +286,33 @@ fn each_screen_is_drawn_and_heard_on_the_cpu() {
 }
 
 #[test]
+fn the_photo_mode_names_the_stick_that_flies() {
+    use shell::settings_menu::{Setting, SettingsInput};
+    let (mut flow, folder) = flow("photo_sticks");
+    let mut overlay = Overlay::new();
+    flow.in_hand(Some(shoal_app::PadFamily::Xbox));
+    flow.press(Press::Menu(MenuInput::Play));
+    flow.made(Ok(()));
+    flow.press(Press::PauseKey);
+    for (swapped, stick) in [(false, "Left stick"), (true, "Right stick")] {
+        flow.press(Press::Pause(PauseChoice::Settings));
+        flow.press(Press::Settings(SettingsInput::Toggle(
+            Setting::SwapSticks,
+            swapped,
+        )));
+        flow.press(Press::Settings(SettingsInput::Back));
+        flow.press(Press::Pause(PauseChoice::Photo));
+        build(&mut overlay, &flow, &Heard::default());
+        build(&mut overlay, &flow, &Heard::default());
+        let said: Vec<String> = overlay.ctx.labels().into_iter().map(|l| l.text).collect();
+        let flies = format!("Photo mode · {stick}, ");
+        assert!(said.iter().any(|line| line.starts_with(&flies)), "{said:?}");
+        flow.press(Press::PauseKey);
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
 fn a_pad_alone_plays_pauses_sets_and_resumes() {
     use shell::settings_menu::SettingsInput;
     let (mut flow, folder) = flow("pad");

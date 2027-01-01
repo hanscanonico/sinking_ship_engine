@@ -14,9 +14,9 @@ impl Flow {
             None => self.keyboard_words(),
         };
         if self.pad.is_some() && self.settings.swap_sticks {
-            let stick = self.lang.t("Right stick");
+            let walks = std::mem::replace(&mut self.keys.looking, self.lang.t("Left stick"));
             for way in shell::keys::WALKING {
-                self.keys.set(way, &stick, &stick);
+                self.keys.set(way, &walks, &walks);
             }
         }
     }

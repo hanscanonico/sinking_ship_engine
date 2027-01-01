@@ -105,6 +105,8 @@ function grab(on) {
 }
 
 document.addEventListener("pointerlockchange", () => {
+  // Given after the game let it go again: a request takes a while to be answered.
+  if (hasPointer() && !wantsPointer) return document.exitPointerLock();
   if (hasPointer() || !wantsPointer) return;
   // The browser keeps Escape to itself as it gives the pointer back: the game is told of it here.
   if (document.hasFocus()) {
@@ -123,7 +125,8 @@ function key(event, down) {
   // Copy and the like are left alone in the menus, where Ctrl moves no one.
   // AltGr, which types an @ on some keyboards, is told as Ctrl too.
   const ctrl = event.ctrlKey && !event.getModifierState("AltGraph");
-  if (ctrl && event.code.startsWith("Key") && !wantsPointer) return;
+  // A key let go is always told: pressed before Ctrl was, it would be held for good.
+  if (down && ctrl && event.code.startsWith("Key") && !wantsPointer) return;
   event.preventDefault();
   const text = down && event.key.length === 1 && !ctrl ? event.key : "";
   tellGame("key", { code: event.code, down, again: event.repeat, text });

@@ -128,7 +128,9 @@ impl Flow {
     /// The results with the day's standing and the honours this match earned said under her fate.
     fn honoured(&self, results: &Arc<ResultsModel>) -> Arc<ResultsModel> {
         let mut said = Vec::new();
-        let day = self.daily.filter(|_| self.outcome.logged);
+        // A day played before stays remembered in a room, whose match is not its.
+        let of_the_day = self.outcome.logged && !self.is_online();
+        let day = self.daily.filter(|_| of_the_day);
         if let Some((place, _)) = day.and_then(|day| self.logbook.daily_best(day)) {
             said.push(shell::f!(
                 self.lang,

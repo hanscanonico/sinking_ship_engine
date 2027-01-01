@@ -5,6 +5,7 @@ use crate::online::{Phase, SessionShown};
 use drawing::dusk::TimeOfDay;
 use net::room_choices::RoomChoices;
 use shell::keys::Action;
+use shell::lessons::Lesson;
 use shell::logbook::{Entry, Played};
 use shell::match_results::{OutModel, ResultsModel, WinModel, PRESS_GUARD};
 use shell::online_link::{self, Ask};
@@ -240,6 +241,9 @@ fn the_hints_name_the_stick_that_walks_once_the_sticks_are_swapped() {
         true,
     )));
     assert_eq!(flow.keys().word(Action::MoveUp), "Right stick", "at once");
+    let seats = shell::Seats::offline();
+    let tip = shell::Words::new(flow.lang(), flow.keys(), &seats).lesson(Lesson::Walk);
+    assert_eq!(tip, "Right stick to walk, left stick to look around");
     flow.in_hand(None);
     assert_eq!(
         flow.keys().word(Action::MoveUp),
@@ -399,6 +403,19 @@ fn the_days_sinking_is_played_on_its_ship_and_seed_and_entered_as_the_days() {
         "{}",
         flow.daily_words()
     );
+
+    // A room's match after it is not the day's.
+    flow.update(1.0 + PRESS_GUARD + 0.1, Some(&ended));
+    flow.press(Press::Results(ResultsPress::Menu));
+    flow.set_name("Ada");
+    flow.go_online(Ask::Quick);
+    flow.session(&in_room(Phase::Room));
+    flow.session(&in_room(Phase::Begun(0)));
+    flow.made(Ok(()));
+    assert!(flow.is_online());
+    flow.update(3.0, Some(&ended));
+    let fate = &flow.results().expect("the room's results").fate;
+    assert!(!fate.contains("Today's sinking"), "{fate}");
 }
 
 #[test]
@@ -900,6 +917,24 @@ fn a_played_match_ends_in_its_results_through_the_match_thread() {
         game.step();
         now += sim::ticks::Ticks::SECONDS_PER_TICK;
         flow.update(now, Some(&game.now.ending));
+        if flow.results_screen().out_up() && !out_offered {
+            // The plate up follows the language and the device, and the feed keeps its lines.
+            let said = flow.out().expect("the plate").hint.clone();
+            let lines = game.now.feed.len();
+            assert!(lines > 0, "the seat's own out is told");
+            let french = Language::load("fr", Path::new(&bots::data_root()));
+            game.speak(french.clone(), KeyWords::keyboard(&french));
+            flow.update(now, Some(&game.now.ending));
+            assert_ne!(flow.out().expect("the plate").hint, said);
+            game.speak(
+                Language::english(),
+                KeyWords::keyboard(&Language::english()),
+            );
+            flow.update(now, Some(&game.now.ending));
+            assert_eq!(flow.out().expect("the plate").hint, said);
+            game.step();
+            assert!(game.now.feed.len() >= lines, "none wiped by a change");
+        }
         out_offered |= flow.results_screen().out_up();
     }
     assert!(game.done(), "the match ends within {max_ticks} ticks");
@@ -1853,11 +1888,19 @@ fn leaving_a_match_or_losing_the_server_ends_on_the_online_screen() {
     flow.session(&in_room(Phase::Room));
     flow.session(&in_room(Phase::Begun(1)));
     flow.made(Ok(()));
+    flow.press(Press::PauseKey);
+    flow.press(Press::Pause(PauseChoice::Settings));
+    flow.press(Press::Settings(SettingsInput::Slider(Setting::Fov, 90.0)));
+    flow.press(Press::Settings(SettingsInput::Page(2)));
+    flow.press(Press::Settings(SettingsInput::Listen(Action::Jump)));
     let ended = Phase::Ended {
         note: Some(crate::online::Note::Lost),
         rejoin: "KXRT".into(),
     };
     let effects = flow.session(&in_room(ended));
+    let kept = GameSettings::read(&GameSettings::path_in(&folder));
+    assert_eq!(kept.fov_deg, 90.0, "the settings open over it are kept");
+    assert_eq!(flow.settings_menu().rebinding, None, "no row waits on");
     assert!(has(&effects, |e| matches!(e, Effect::HangUp)));
     assert!(has(&effects, |e| matches!(e, Effect::StopMatch)));
     assert_eq!(flow.state(), State::Online);

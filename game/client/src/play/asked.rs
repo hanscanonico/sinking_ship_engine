@@ -7,7 +7,7 @@ use crate::match_loop::Ticking;
 use crate::match_order::{self, Order};
 use crate::match_start::{self, Hookup, MatchStart};
 use crate::wish::{LocalInputSource, Wish};
-use crate::{applied, audio, flow, sinking};
+use crate::{applied, audio, flow};
 use shell::online_link::OnlineLink;
 use shoal_app::Ctx;
 use shoal_render::{OceanSettings, Renderer};
@@ -153,13 +153,20 @@ impl Play {
         if let Some(ahead) = self.ahead.take() {
             ahead.leave_to(order.config());
         }
-        let config = Arc::clone(order.config());
-        self.dress(ctx.renderer, Arc::clone(&config));
-        if let Some(audio) = &mut self.audio {
-            audio.begin_match(&config, order.local_seat());
+        // A replay sought is drawn and heard where it was until it is at its moment.
+        if !self.seeking() {
+            let config = Arc::clone(order.config());
+            self.dress(ctx.renderer, Arc::clone(&config));
+            if let Some(audio) = &mut self.audio {
+                audio.begin_match(&config, order.local_seat());
+            }
         }
         let by_bot = self.autopilot();
         self.view.starting = Some(MatchStart::begin(order, &self.pool, by_bot));
+    }
+
+    fn seeking(&self) -> bool {
+        self.flow.as_ref().is_some_and(flow::Flow::seeking)
     }
 
     /// The local seat from the keys (or a playtest's bot), every other as the server sends it.
@@ -239,6 +246,8 @@ impl Play {
         if self.her.is_pending() {
             return;
         }
+        // A replay made again at another moment keeps its eye as it flew.
+        let seeking = self.seeking();
         let Some(starting) = &mut self.view.starting else {
             return;
         };
@@ -247,7 +256,13 @@ impl Play {
         }
         let (her, audio, flow) = (&self.her, &self.audio, &self.flow);
         let hookup = || Hookup {
-            sinking: her.sinking.as_ref().map(sinking::SinkingView::ticker),
+            sinking: her.sinking.as_ref().map(|sinking| {
+                if seeking {
+                    sinking.show.ticker_aside()
+                } else {
+                    sinking.ticker()
+                }
+            }),
             hearing: audio.as_ref().and_then(audio::Audio::hearing),
             words: flow.as_ref().map(|f| (f.lang().clone(), f.keys().clone())),
             speed: self.start.speed,
@@ -258,10 +273,16 @@ impl Play {
         };
         self.view.starting = None;
         self.her.free_spare(ctx.renderer);
-        // A replay made again at another moment keeps its eye as it flew.
-        let seeking = flow.as_ref().is_some_and(|f| f.seeking());
-        let result = made.map(|made| {
-            if !seeking {
+        let result = made.map(|mut made| {
+            if seeking {
+                if let (Some(hers), Some(ticker)) = (&mut self.her.sinking, &made.game.sinking) {
+                    hers.show.follow(ticker);
+                }
+                if let Some(audio) = &mut self.audio {
+                    audio.begin_match(&self.config, made.game.local_seat);
+                    made.game.hearing = audio.hearing();
+                }
+            } else {
                 self.view.begin(made.eye_free());
                 if self.view.game.is_some() {
                     // Not where the eye was left in the match before.
