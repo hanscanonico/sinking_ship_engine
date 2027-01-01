@@ -203,6 +203,12 @@ impl Pads {
                 _ => {}
             }
         }
+        // Pulled out behind another window: its event went by in `skip`.
+        if (self.active).is_some_and(|id| gilrs.connected_gamepad(id).is_none()) {
+            pad.let_go();
+            self.active = None;
+            gone = true;
+        }
         if let Some(id) = self.active {
             let now = gilrs.gamepad(id);
             pad.push(

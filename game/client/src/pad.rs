@@ -129,6 +129,7 @@ impl PadBindings {
         for way in WALKING {
             words.set(way, &stick, &stick);
         }
+        words.looking = lang.t("Right stick");
         for action in shell::keys::ACTIONS.into_iter().chain([
             Action::Restart,
             Action::Back,

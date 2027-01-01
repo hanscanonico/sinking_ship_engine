@@ -1,6 +1,6 @@
 # 0202 — A replay's seek steps on from where it stood
 
-Status: accepted (2026-12-18)
+Status: accepted (2026-12-18); revised by 0641
 
 Summary: A replay's seek steps on from where it stood: a watched replay keeps its state, standings and feed each five seconds (`replay_memory`), shared with the one a seek makes; a seek starts from the latest kept at or before its moment (`ReplayedMatch::resume`), not from the match's start
 

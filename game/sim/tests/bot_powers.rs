@@ -104,6 +104,31 @@ fn a_swimming_bot_holding_undertow_pulls_a_seat_in() {
     }
 }
 
+/// It faced that seat, still, till the cold put it out.
+#[test]
+fn a_swimming_bot_holding_undertow_swims_on_by_a_seat_behind_a_wall() {
+    let rules = matches::rules();
+    // Aft of the gap in her rail it climbs out by.
+    let aft = sims::rail_gap(4.0).x - 5.0;
+    let mut layout = sims::low_deck(rules.climb_reach * 0.5);
+    layout.blockers.push(sim::ship_blocker::ShipBlocker {
+        area: sim::rect2::Rect2::from_xywh(aft - 3.0, 3.8, 6.0, 0.2),
+        bottom: 0.0,
+        top: 2.5,
+        ..sim::ship_blocker::ShipBlocker::default()
+    });
+    let mut sim = holding(matches::bonus_kind_named("undertow"), 1, layout);
+    let from = Vec3::new(aft, 0.0, 4.0 + rules.body_radius + 0.1);
+    sims::swim(&mut sim, 0, from, 90.0);
+    let inside = Vec3::new(aft, 0.0, 3.8 - rules.body_radius - 0.05);
+    sims::place(&mut sim, 1, inside, -90.0);
+    let mut duel = BotMatch::new(sim, fighter());
+    duel.run(Ticks::RATE * 3);
+    let went = duel.sim.state.seats[0].pos - from;
+    let went = went.with_y(0.0).length();
+    assert!(went > 1.0, "it swims on: {went} m in 3 s");
+}
+
 /// Two Sprints put its hunt past the tackle's pace.
 #[test]
 fn a_sprinting_tackler_runs_through_its_mark() {

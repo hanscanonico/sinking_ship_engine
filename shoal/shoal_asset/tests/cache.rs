@@ -4,7 +4,8 @@ use shoal_asset::baked::TexRole;
 use std::path::{Path, PathBuf};
 
 use shoal_asset::bake::{
-    bake, bake_all, load_all, load_baked, load_or_bake, load_texture, model_cache_path, BakeOptions,
+    bake, bake_all, load_all, load_baked, load_or_bake, load_texture, model_cache_path,
+    texture_cache_path, BakeOptions,
 };
 use shoal_asset::bc::{self, psnr, Quality, TexFormat};
 use shoal_asset::{load_gltf, AssetError, Image};
@@ -238,6 +239,16 @@ fn a_changed_source_invalidates_the_cache() {
     let (lib, report) = load_or_bake(std::slice::from_ref(&glb), &cache, rgba8).unwrap();
     assert!(report.is_some());
     assert_eq!(lib.models.len(), 1);
+
+    // So is a damaged texture, which the game could start no more with.
+    let orm = orm_key(&lib.models[0]);
+    let texture = texture_cache_path(&cache, orm);
+    let bytes = std::fs::read(&texture).unwrap();
+    std::fs::write(&texture, &bytes[..bytes.len() / 2]).unwrap();
+    assert!(load_texture(&cache, orm).is_err());
+    let (lib, report) = load_or_bake(std::slice::from_ref(&glb), &cache, rgba8).unwrap();
+    assert_eq!(report.unwrap().textures.len(), 1, "that one alone");
+    assert_eq!(lib.textures.len(), 3);
 
     // So is a file made with other vertex layouts (the header's hash of them at byte 40).
     let mut bytes = std::fs::read(&path).unwrap();

@@ -1,6 +1,6 @@
 # 0111 — Bots use every power
 
-Status: accepted (2026-12-12)
+Status: accepted (2026-12-12); revised by 0641
 
 Summary: Bots use every power: worths for the six kinds, Finder widening their bonus range (`finder_range_share`), Brace held through a kick, a swimmer's Undertow pulling a seat in, their reckoning, edges and swims at their own pace
 

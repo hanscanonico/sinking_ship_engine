@@ -500,14 +500,13 @@ mod undertow {
 
     /// Seat 0 swims off the rail gap, shoving up at seat 1 at the deck's edge; two seconds.
     fn pull(held: Vec<i32>, freeboard: f64) -> (MatchSim, Vec<SimEvent>) {
+        pull_from_behind(held, sims::low_deck(freeboard))
+    }
+
+    /// What stands at the edge between the two is the layout's.
+    fn pull_from_behind(held: Vec<i32>, layout: ShipLayout) -> (MatchSim, Vec<SimEvent>) {
         let rules = matches::rules();
-        let mut sim = powered(
-            vec![undertow()],
-            held,
-            2,
-            Some(sims::low_deck(freeboard)),
-            None,
-        );
+        let mut sim = powered(vec![undertow()], held, 2, Some(layout), None);
         let gap = sims::rail_gap(4.0);
         sims::swim(
             &mut sim,
@@ -541,6 +540,36 @@ mod undertow {
             "in the sea: {:?}",
             pin.body
         );
+    }
+
+    #[test]
+    fn undertow_reaches_over_a_bulwark_and_through_no_wall() {
+        for (top, lands) in [(1.0, 1), (2.5, 0)] {
+            let gap = sims::rail_gap(4.0);
+            let mut layout = sims::low_deck(0.8);
+            layout.blockers.push(sim::ship_blocker::ShipBlocker {
+                area: sim::rect2::Rect2::from_xywh(gap.x - 1.0, 3.96, 2.0, 0.04),
+                bottom: 0.0,
+                top,
+                ..sim::ship_blocker::ShipBlocker::default()
+            });
+            let (_, events) = pull_from_behind(vec![0], layout);
+            let pulled = sims::of(&events, EventKind::PulledIn).len();
+            assert_eq!(pulled, lands, "{top} m high");
+        }
+    }
+
+    /// A flooded room's ceiling is the deck the seat stands on.
+    #[test]
+    fn undertow_reaches_up_through_no_deck() {
+        let deck = Some(sims::low_deck(0.5));
+        let mut sim = powered(vec![undertow()], vec![0], 2, deck, None);
+        sims::swim(&mut sim, 0, Vec3::new(0.0, 0.0, 0.0), 0.0);
+        sims::place(&mut sim, 1, Vec3::new(1.0, 0.0, 0.0), 180.0);
+        let mut events = step2(&mut sim, frame(0, Vec2::ZERO, SHOVE), idle(1), 1);
+        assert_eq!(sim.state.seats[0].body, PlayerBody::Swimming, "under it");
+        events.extend(step2(&mut sim, idle(0), idle(1), Ticks::RATE));
+        assert!(sims::of(&events, EventKind::PulledIn).is_empty());
     }
 
     #[test]

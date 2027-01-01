@@ -324,6 +324,17 @@ fn a_bonus_is_lost_where_she_parts_under_it() {
     );
 }
 
+/// Each piece's turn counted it down, and asked that piece's walls.
+#[test]
+fn a_press_made_early_waits_as_long_once_she_has_parted() {
+    let (config, parted) = broken(bonus_rules(600.0, 45.0));
+    let mut sim = MatchSim::from_snapshot(&MatchJump::snapshot(&config, parted + 1), &config);
+    assert!(sim.pose().standing.len() > 1, "in pieces");
+    sim.state.seats[0].grab_left = 9;
+    sims::step_ticks(&mut sim, 1);
+    assert_eq!(sim.state.seats[0].grab_left, 8, "once a tick");
+}
+
 /// The cabin's floor reads wet whole yet dry on its piece, in that piece's water.
 #[test]
 fn a_room_astride_her_parting_opens_by_its_part_on_the_spot_s_piece() {

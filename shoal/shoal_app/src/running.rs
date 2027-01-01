@@ -79,7 +79,8 @@ impl<G: Game> Running<G> {
             pacer: &mut self.pacer,
         };
         f(&mut self.game, &mut ctx);
-        if let Some(g) = grab {
+        // Behind another window the cursor is that one's: taken once back in front (`Game::focus`).
+        if let Some(g) = grab.filter(|&g| self.focused || self.config.unseen || !g) {
             if !self.config.unseen {
                 set_grab(window, g);
             }
@@ -92,6 +93,10 @@ impl<G: Game> Running<G> {
         if !self.initialised {
             self.ctx_call(|g, c| g.init(c));
             self.initialised = true;
+            // Left while it loaded, when there was no game to tell.
+            if !self.focused && !self.config.unseen {
+                self.ctx_call(|g, c| g.focus(c, false));
+            }
         }
     }
 

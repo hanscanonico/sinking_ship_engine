@@ -62,19 +62,30 @@ impl KnockoutFeed {
 
     /// A watcher (-1) has every seat named as the results do.
     pub fn setup(&mut self, words: &Words, seats: i32) {
-        let own = words.seats.local;
-        let names = (0..seats)
-            .map(|seat| words.results_name(seat, own < 0))
-            .collect();
-        self.setup_named(names, own);
+        self.setup_named(Self::named(words, seats), words.seats.local);
+    }
+
+    /// In other words from here on; the lines posted stay as they were said.
+    pub fn rename(&mut self, words: &Words, seats: i32) {
+        self.name(Self::named(words, seats), words.seats.local);
+    }
+
+    fn named(words: &Words, seats: i32) -> Vec<String> {
+        (0..seats)
+            .map(|seat| words.results_name(seat, words.seats.local < 0))
+            .collect()
     }
 
     pub fn setup_named(&mut self, names: Vec<String>, own_seat: i32) {
+        self.clear();
+        self.name(names, own_seat);
+    }
+
+    fn name(&mut self, names: Vec<String>, own_seat: i32) {
         self.names = names;
         self.own_seat = own_seat;
         self.set = true;
         self.rooms = None;
-        self.clear();
     }
 
     /// Oldest first.

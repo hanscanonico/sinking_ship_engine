@@ -350,7 +350,7 @@ impl MatchSim {
                 }
             } else {
                 self.intent(&here, &framed);
-                self.grabs(tick, &mut events, &framed);
+                self.grabs(&here, tick, &mut events, &framed);
                 self.brace_and_stamina(&here);
                 movement
                     .borrow_mut()
@@ -850,11 +850,18 @@ impl MatchSim {
     }
 
     /// A hanger lets go, a falling body catches a hold (ADR 0106), else what the press reaches.
-    fn grabs(&mut self, tick: i32, events: &mut Vec<SimEvent>, pose_now: &Arc<ShipPose>) {
+    fn grabs(
+        &mut self,
+        here: &[i32],
+        tick: i32,
+        events: &mut Vec<SimEvent>,
+        pose_now: &Arc<ShipPose>,
+    ) {
         let mut claims: IndexMap<i32, i32> = IndexMap::new();
         let mut bonus_claims: IndexMap<i32, i32> = IndexMap::new();
         let grabbing = std::mem::take(&mut self.grabbing);
-        let standing: Vec<i32> = (0..self.state.seats.len() as i32)
+        // On the piece in turn alone: her others count their own, among their own walls.
+        let standing: Vec<i32> = (here.iter().copied())
             .filter(|seat| !grabbing.contains(seat))
             .filter(|&seat| {
                 let player = &self.state.seats[seat as usize];

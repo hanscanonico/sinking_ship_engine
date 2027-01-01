@@ -257,7 +257,7 @@ impl<'a> Screens<'a, '_> {
             Some(told) => photo_line(lang, told.map(|path| path.display().to_string())),
             None if flow.keys().pad => {
                 let named = |button| crate::pad::word_of(button, lang, heard.pad.family);
-                let mut said = vec![lang.t("Left stick")];
+                let mut said = vec![flow.keys().word(Action::MoveUp).to_string()];
                 said.extend(
                     [
                         PadButton::LeftTrigger,

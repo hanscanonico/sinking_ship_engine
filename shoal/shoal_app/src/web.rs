@@ -122,6 +122,10 @@ impl<G: Game> Shown for Page<G> {
             Told::Size(width, height) => self.run.resize(width, height),
             Told::Hidden(hidden) => {
                 self.hidden = hidden;
+                if hidden {
+                    // The browser lets go of the screen by itself: asked for again once back.
+                    self.run.screen.keep(false);
+                }
                 // The time hidden is not played: the first frame back is one frame long.
                 self.run.last = Instant::now();
             }

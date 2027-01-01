@@ -94,6 +94,9 @@ impl Hit {
     }
 }
 
+/// Of a body's height: what stands no higher by it, a bulwark, a shove from the water goes over.
+const REACHED_OVER: f64 = 0.7;
+
 /// Reads bodies as data, never live seats, so they may come rewound (lag compensation).
 pub struct ShoveResolver;
 
@@ -153,6 +156,16 @@ impl ShoveResolver {
 
         if surfaces.blocked(origin, met, target.height, step) {
             return false;
+        }
+
+        if over > 0.0 && reach_up > 0.0 {
+            // A wall on the target's deck stands over a swimmer's head: no blocker between the two yet.
+            let beside = origin.with_y(target.pos.y);
+            let over_it = target.height * REACHED_OVER;
+            let under_its_deck = surfaces.ceiling(origin, 0.0) <= target.pos.y;
+            if under_its_deck || surfaces.blocked(beside, met, target.height, over_it) {
+                return false;
+            }
         }
 
         if offset.is_zero_approx() {

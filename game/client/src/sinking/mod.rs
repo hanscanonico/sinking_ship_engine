@@ -100,6 +100,29 @@ impl SinkingShow {
         }
     }
 
+    /// For its match made again at another moment: nothing of it is shown until `follow`.
+    pub fn ticker_aside(&self) -> SinkingTick {
+        SinkingTick {
+            shared: Arc::default(),
+            ..self.ticker()
+        }
+    }
+
+    /// The match `ticker` is told of, from where it stands now; what was thrown before is gone.
+    pub fn follow(&mut self, ticker: &SinkingTick) {
+        self.shared = Arc::clone(&ticker.shared);
+        self.scene.seek();
+    }
+
+    /// The steps told and not shown yet, each tick's cues.
+    #[cfg(test)]
+    pub fn told(&self) -> Vec<(i32, Vec<FxCue>)> {
+        let published = self.shared.published();
+        let cues = |step: &Step| step.cues.iter().map(|played| played.cue.clone()).collect();
+        let steps = published.steps.iter();
+        steps.map(|step| (step.tick, cues(step))).collect()
+    }
+
     /// Plays what the match thread published since the last frame; the plan, the first time.
     pub fn show(
         &mut self,

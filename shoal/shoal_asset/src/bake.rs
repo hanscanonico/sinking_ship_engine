@@ -697,10 +697,8 @@ fn plan(
     let up_to_date = shoal_os::fs::read(&cache_path)
         .ok()
         .and_then(|b| cache::read_model(Blob::new(b)).ok())
-        .is_some_and(|(m, s)| m.key == key && s == stamps)
-        && textures
-            .iter()
-            .all(|t| shoal_os::exists(texture_cache_path(cache_dir, t.key)));
+        .is_some_and(|(m, s)| m.key == key && s == stamps && cache::read_figure_chunks(&m).is_ok())
+        && textures.iter().all(|t| is_whole(cache_dir, t.key));
     Plan {
         key,
         stamps,
@@ -897,14 +895,17 @@ fn read_image((path, embedded): &Unread) -> Result<ImageEntry, AssetError> {
     }
 }
 
-/// Textures of models out of date that are not in the cache: each once, the biggest first.
+/// Read, not only there: a damaged file left in place would end every start after it.
+fn is_whole(cache_dir: &Path, key: u64) -> bool {
+    load_texture(cache_dir, key).is_ok()
+}
+
+/// Textures of models out of date not whole in the cache: each once, the biggest first.
 fn missing<'a>(plans: &'a [Plan], cache_dir: &Path) -> Vec<&'a TexJob> {
     let mut jobs: Vec<&TexJob> = Vec::new();
     for p in plans.iter().filter(|p| !p.up_to_date) {
         for j in &p.jobs {
-            if !jobs.iter().any(|o| o.key == j.key)
-                && !shoal_os::exists(texture_cache_path(cache_dir, j.key))
-            {
+            if !jobs.iter().any(|o| o.key == j.key) && !is_whole(cache_dir, j.key) {
                 jobs.push(j);
             }
         }

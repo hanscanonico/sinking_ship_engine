@@ -6,6 +6,9 @@ const SAMPLED_TEXTURES_PER_STAGE: u32 = 32;
 /// The frame's group alone gives the vertex stage six, over which a pass adds its own.
 const STORAGE_BUFFERS_PER_STAGE: u32 = 12;
 
+/// Pixels: over wgpu's default 8192, a window across three 4K screens ended the game.
+const WIDEST_WINDOW: u32 = 16384;
+
 /// Fewer textures when offered fewer: the device opens, and a pipeline over them says so.
 pub fn required_limits(offered: &wgpu::Limits) -> wgpu::Limits {
     wgpu::Limits {
@@ -14,6 +17,7 @@ pub fn required_limits(offered: &wgpu::Limits) -> wgpu::Limits {
             .min(offered.max_sampled_textures_per_shader_stage),
         max_storage_buffers_per_shader_stage: STORAGE_BUFFERS_PER_STAGE
             .min(offered.max_storage_buffers_per_shader_stage),
+        max_texture_dimension_2d: WIDEST_WINDOW.min(offered.max_texture_dimension_2d),
         ..wgpu::Limits::default()
     }
 }
@@ -225,4 +229,21 @@ fn fail(failure: &Failure, why: String) {
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .get_or_insert(why);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_window_over_three_screens_is_drawn_where_the_gpu_can() {
+        let offered = |widest| wgpu::Limits {
+            max_texture_dimension_2d: widest,
+            ..wgpu::Limits::default()
+        };
+        for (widest, asked) in [(16384, 16384), (32768, 16384), (8192, 8192)] {
+            let asks = required_limits(&offered(widest));
+            assert_eq!(asks.max_texture_dimension_2d, asked);
+        }
+    }
 }
