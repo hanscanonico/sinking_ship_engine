@@ -27,6 +27,8 @@ const NIGHT_LUX: vec2<f32> = vec2<f32>(5.0, 300.0);
 const FARTHEST: f32 = 60.0;
 // The sun's shafts: looks along the ray, and how the waves over it gather its light.
 const SHAFT_STEPS: u32 = 10u;
+const LIT_LOOKS: u32 = 6u;
+const LIT_HALVES: u32 = 4u;
 const SHAFT_LOST: f32 = 0.16;
 const SHAFT_GATHERS: f32 = 19.0;
 // `foam_sampler`'s `anisotropy_clamp` (`ocean.rs`): past it, it blurs across as well.
@@ -380,9 +382,7 @@ fn bubbles_rub(i: Sea, light: vec3<f32>, at: vec3<f32>, dir: vec3<f32>, s: f32) 
     let near = 1.0 - smoothstep(RUB_NEAR.x, RUB_NEAR.y, s);
     let hers = near * smoothstep(0.05, 0.35, white) * (1.0 - smoothstep(0.1, 0.25, off_her));
     let covers = hers * smoothstep(least - 0.1, least + 0.45, billow);
-    var sun = i.sun * (CLOUD_SUN * 0.25);
-    let view_z = -(g.view * vec4<f32>(at, 1.0)).z;
-    if (view_z < g.cascade_splits[3]) { sun *= sun_tap(at - dir * 0.05, cascade_at(view_z)); }
+    let sun = i.sun * (CLOUD_SUN * 0.25 * sun_by_her(at - dir * 0.05));
     let heaps = mix(0.35, 1.0, one.y) * mix(0.6, 1.3, small.y);
     let lit = (i.day + sun) * FOAM_HUE * (heaps * CLOUD_LIGHT * pre_exposure());
     return mix(light, lit * exp(-DOWN * max(deep, 0.0) * 2.0), RUB_HIDES * covers);
@@ -428,10 +428,7 @@ fn bubbles_seen(i: Sea, eye: vec3<f32>, dir: vec3<f32>, path: f32, roof: f32, fi
                 // What lies over it shades it: each billow is bright on top and dark under.
                 let heaped = solid_noise((torn + TILTED * vec3<f32>(0.0, CLOUD_UP, 0.0)) * 2.7) * 0.44 + fine;
                 let shade = exp(-CLOUD_SHADES * white * smoothstep(0.47, 0.64, heaped) * smoothstep(0.0, CLOUD_UP, deep));
-                let view_z = -(g.view * vec4<f32>(p, 1.0)).z;
-                var sun = i.sun * past;
-                if (view_z < g.cascade_splits[3]) { sun *= sun_tap(p, cascade_at(view_z)); }
-                let falls = i.day * mix(0.35, 1.0, shade) + sun * shade;
+                let falls = i.day * mix(0.35, 1.0, shade) + i.sun * (past * sun_by_her(p) * shade);
                 light += falls * exp(-DOWN * deep * 2.0 - SEEN * s) * (clear * (1.0 - kept));
             }
             clear *= kept;
@@ -564,6 +561,43 @@ fn solid_round(uv: vec2<f32>, about: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(sum.rgb / max(sum.a, 1e-4), share);
 }
 
+// How much of the sun she lets by to there; all of it past her shadows' maps.
+fn sun_by_her(p: vec3<f32>) -> f32 {
+    let view_z = -(g.view * vec4<f32>(p, 1.0)).z;
+    if (view_z <= 0.0 || view_z >= g.cascade_splits[3]) { return 1.0; }
+    return sun_tap(p, cascade_at(view_z));
+}
+
+// The share of the sun's light along a look down from the face that she lets by.
+fn lit_along(i: Sea, at: vec3<f32>, down: vec3<f32>, l: vec3<f32>) -> vec3<f32> {
+    let lost = max(SEEN - DOWN * (down.y / l.y), vec3<f32>(0.02));
+    let first = dither(i.clip.xy + 5.588238 * f32(u32(g.camera_pos.w * 60.0) % 64u));
+    var lit = vec3<f32>(0.0);
+    var left = vec3<f32>(1.0);
+    var last = 0.0;
+    var was = 1.0;
+    for (var k = 0u; k < LIT_LOOKS; k = k + 1u) {
+        // As far apart as what is left of the green falls by equal parts.
+        let s = min(-log(1.0 - (f32(k) + first) / f32(LIT_LOOKS)) / lost.g, FARTHEST);
+        let sun = sun_by_her(at + down * s);
+        if (k > 0u && abs(sun - was) > 0.05) {
+            // Her shadow's edge itself: by the looks alone it was a weave of dots.
+            var near = last;
+            var far = s;
+            for (var h = 0u; h < LIT_HALVES; h = h + 1u) {
+                let mid = 0.5 * (near + far);
+                if (abs(sun_by_her(at + down * mid) - was) < 0.5 * abs(sun - was)) { near = mid; } else { far = mid; }
+            }
+            let on = exp(-lost * mix(near, far, first));
+            lit += was * (left - on);
+            left = on;
+        }
+        was = sun;
+        last = s;
+    }
+    return lit + was * left;
+}
+
 // The waves from below: the sky through them within the window, the water mirrored beside it.
 fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32, pixel: f32) -> vec3<f32> {
     let at = eye + dir * s;
@@ -603,9 +637,11 @@ fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32, pixel:
 
     let down = reflect(dir, n);
     let l = sun_in_water();
-    var below = (day_sent(i.day, down, 0.0, FARTHEST) + sun_sent(i.sun, l, down, 0.0, FARTHEST)) * pre_exposure();
+    let calm_down = reflect(dir, calm);
+    let sunny = sun_sent(i.sun, l, down, 0.0, FARTHEST) * lit_along(i, at, calm_down, l);
+    var below = (day_sent(i.day, down, 0.0, FARTHEST) + sunny) * pre_exposure();
     if (back > 0.05 && s < 14.0) {
-        let on = mirrored(at, reflect(dir, calm), eye);
+        let on = mirrored(at, calm_down, eye);
         let deep = solid_round(on.xy, below);
         below = mix(below, deep.rgb, exp(-SEEN * on.z) * (on.w * deep.a));
     }
@@ -614,9 +650,7 @@ fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32, pixel:
     if (white < 0.02) { return clear; }
     let foam = foam_under(foam_rides(rest, g.camera_pos.w), dir, cos_in, pixel, white);
     // Lit from over it: a film of bubbles glows, most of all toward the sun, and a heap is dark.
-    var glow = i.sun * (l.y * (0.25 + FOAM_GLOWS * pow(max(dot(dir, l), 0.0), 6.0)));
-    let view_z = -(g.view * vec4<f32>(at, 1.0)).z;
-    if (view_z < g.cascade_splits[3]) { glow *= mix(FOAM_STRAYS, 1.0, sun_tap(at, cascade_at(view_z))); }
+    let glow = i.sun * (l.y * (0.25 + FOAM_GLOWS * pow(max(dot(dir, l), 0.0), 6.0)) * mix(FOAM_STRAYS, 1.0, sun_by_her(at)));
     let lets = FOAM_LETS / (3.1416 * (1.0 + FOAM_STOPS * foam.thick * sqrt(foam.thick)));
     let hue = pow(FOAM_HUE, vec3<f32>(1.0 + 4.0 * foam.thick));
     var lit = (i.day + glow) * hue * (lets * foam.bubbles * (1.0 - FOAM_BELLY * foam.hangs * (1.0 - foam.front)));
@@ -789,9 +823,7 @@ fn fs(i: Sea) -> @location(0) vec4<f32> {
         let s = -log(1.0 - whole * (f32(k) + first) / f32(SHAFT_STEPS)) / SHAFT_LOST;
         let p = eye + dir * s;
         let deep = max(i.face.x - p.y, 0.0);
-        let view_z = -(g.view * vec4<f32>(p, 1.0)).z;
-        var lit = gathered(p, l, deep, crosses * (each * exp(SHAFT_LOST * s)));
-        if (view_z < g.cascade_splits[3]) { lit *= sun_tap(p, cascade_at(view_z)); }
+        let lit = gathered(p, l, deep, crosses * (each * exp(SHAFT_LOST * s))) * sun_by_her(p);
         shafts += lit * exp(-DOWN * (deep / l.y) - (SEEN - SHAFT_LOST) * s);
     }
     seen += i.sun * SENT * shafts * (each * sun_phase(dot(dir, l)) * pre_exposure());
