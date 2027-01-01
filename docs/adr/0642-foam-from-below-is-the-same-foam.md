@@ -1,6 +1,6 @@
 # 0642 — Foam from below is the same foam
 
-Status: accepted (2027-01-01); revised by 0644 (how the foam from below is lit)
+Status: accepted (2027-01-01); revised by 0644 (how the foam from below is lit); revised by 0645 (by what the foam from below is torn)
 
 Summary: with the eye in the open sea its foam over it is drawn from the pictures the foam from above is (`foam_under` in `under_sea.wgsl`: the lace's rafts, the froth's bubbles and finer ones within a hand), by the shape of a pixel that lies long, bright where it is thin and dark where it is thick, in the water's hue; three noises stood there, a smooth grey sheet; where the foam lies is one function for both sides (`foam_rides` in `sea_wash.wgsl`), and the waves from below are read where their water rests, as from above
 

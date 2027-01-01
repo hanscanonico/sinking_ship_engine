@@ -52,14 +52,17 @@ const ABOVE: f32 = 4.0;
 // Of the light on it what foam lets down at its thinnest, and how its thickness stops that.
 const FOAM_LETS: f32 = 1.0;
 const FOAM_STOPS: f32 = 30.0;
-// How much of the sun goes on through it the way it went, and how much its thinnest covers.
+// How much of the sun goes on through it the way it went.
 const FOAM_GLOWS: f32 = 1.6;
-const FOAM_VEILS: f32 = 0.4;
+// Of the sun on it, what strays into her shadow from the lit foam and bubbles round it.
+const FOAM_STRAYS: f32 = 0.3;
+// How much its thinnest hides, and how thick it lies where nothing is seen through it.
+const FOAM_VEILS: f32 = 0.35;
+const FOAM_WHOLE: f32 = 0.25;
+// Of how hard its bubbles tear it, what its edge is torn by.
+const FOAM_HOLDS: f32 = 0.4;
 // How much its bubbles part that light.
-const FOAM_BUBBLED: f32 = 1.7;
-// Close up, a pixel's metres its finer bubbles are whole and gone at, and metres a side of those.
-const FOAM_CLOSE: vec2<f32> = vec2<f32>(0.0002, 0.0009);
-const FOAM_CLOSE_TILE: f32 = 0.13;
+const FOAM_BUBBLED: f32 = 3.2;
 // The water in it takes the red first.
 const FOAM_HUE: vec3<f32> = vec3<f32>(0.80, 0.98, 1.0);
 // Of the light the water sends up, what it sends down again.
@@ -461,11 +464,14 @@ fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32, pixel:
     if (white < 0.02) { return clear; }
     let foam = foam_under(foam_rides(rest, g.camera_pos.w), dir, cos_in, pixel, white);
     // Lit from over it: a film of bubbles glows, most of all toward the sun, and a heap is dark.
-    let glow = i.sun * (l.y * (0.25 + FOAM_GLOWS * pow(max(dot(dir, l), 0.0), 6.0)));
+    var glow = i.sun * (l.y * (0.25 + FOAM_GLOWS * pow(max(dot(dir, l), 0.0), 6.0)));
+    let view_z = -(g.view * vec4<f32>(at, 1.0)).z;
+    if (view_z < g.cascade_splits[3]) { glow *= mix(FOAM_STRAYS, 1.0, sun_tap(at, cascade_at(view_z))); }
     let lets = FOAM_LETS / (3.1416 * (1.0 + FOAM_STOPS * foam.thick * sqrt(foam.thick)));
     let lit = (i.day + glow) * pow(FOAM_HUE, vec3<f32>(1.0 + 4.0 * foam.thick)) * (lets * foam.bubbles);
     let sent = day_sent(i.day, vec3<f32>(0.0, -1.0, 0.0), 0.0, FARTHEST) * FOAM_SENDS;
-    return mix(clear, (lit + sent) * pre_exposure(), foam.covers * mix(FOAM_VEILS, 1.0, smoothstep(0.0, 0.22, foam.thick)));
+    let hides = mix(FOAM_VEILS, 1.0, smoothstep(0.0, FOAM_WHOLE, foam.thick));
+    return mix(clear, (lit + sent) * pre_exposure(), foam.covers * hides);
 }
 
 struct FoamUnder {
@@ -474,26 +480,50 @@ struct FoamUnder {
     bubbles: f32,
 };
 
+// A place on the water, and a pixel's reach there along the look and across it.
+struct Lying {
+    at: vec2<f32>,
+    on: vec2<f32>,
+    aside: vec2<f32>,
+};
+
+fn lace_lying(s: Lying, turns: mat2x2<f32>, wide: f32) -> f32 {
+    let m = turns * (1.0 / wide);
+    return textureSampleGrad(under_lace, foam_sampler, m * s.at, m * s.on, m * s.aside).r;
+}
+
+fn froth_lying(s: Lying, turns: mat2x2<f32>, wide: f32) -> vec2<f32> {
+    let m = turns * (1.0 / wide);
+    return textureSampleGrad(under_froth, foam_sampler, m * s.at, m * s.on, m * s.aside).xy;
+}
+
 // Its own picture from below, by the shape of a pixel that lies long: of noise alone it was a slab.
 fn foam_under(water: vec2<f32>, dir: vec3<f32>, cos_in: f32, pixel: f32, white: f32) -> FoamUnder {
     let way = normalize(dir.xz + vec2<f32>(1e-5, 0.0));
     let on = way * (pixel / max(cos_in, 0.06));
     let aside = vec2<f32>(-way.y, way.x) * pixel;
-    let turns = mat2x2<f32>(0.803, 0.596, -0.596, 0.803);
-    let raft = textureSampleGrad(under_lace, foam_sampler, water / FOAM_TILE, on / FOAM_TILE, aside / FOAM_TILE).r;
-    let small = turns * (1.0 / FOAM_FINE_TILE);
-    let fine = textureSampleGrad(under_lace, foam_sampler, small * water, small * on, small * aside).r;
-    let froth = textureSampleGrad(under_froth, foam_sampler, water / FROTH_TILE, on / FROTH_TILE, aside / FROTH_TILE).y;
-    let high = 0.5 + 1.25 * (raft * 0.62 + fine * 0.30 + froth * 0.12 - 0.52);
+    let shape = Lying(water, on, aside);
+    let raft = lace_lying(shape, mat2x2<f32>(1.0, 0.0, 0.0, 1.0), FOAM_TILE);
+    let fine = lace_lying(shape, mat2x2<f32>(0.803, 0.596, -0.596, 0.803), FOAM_FINE_TILE);
+    let grain = lace_lying(shape, mat2x2<f32>(0.0, 1.0, 1.0, 0.0), FOAM_GRAIN_TILE);
+    var high = 0.5 + 1.25 * (raft * 0.62 + fine * 0.30 + grain * 0.12 - 0.52);
+    // Torn by its bubbles, as `froth_at` has it from above: by its rafts alone it was cloud.
+    let one = froth_lying(shape, mat2x2<f32>(1.0, 0.0, 0.0, 1.0), FROTH_TILE);
+    let other = froth_lying(shape, mat2x2<f32>(0.8, 0.6, -0.6, 0.8), FROTH_TILE * FROTH_SECOND);
+    let finer = froth_lying(shape, mat2x2<f32>(0.0, 1.0, 1.0, 0.0), FROTH_TILE * FROTH_THIRD) - vec2<f32>(0.5, 0.555);
+    // By how long a pixel lies as well: seen along the face, edges this fine were crusts of pixels.
+    let near = 1.0 - smoothstep(FROTH_NEAR.x, FROTH_NEAR.y, pixel / sqrt(max(cos_in, 0.06)));
+    let close = 1.0 - smoothstep(FROTH_CLOSE.x, FROTH_CLOSE.y, pixel);
+    let tears = near * FROTH_TEARS * (mix(one.x, other.x, FROTH_SHARES) - 0.5 + close * 0.16 * finer.x);
+    // Less at its edge than within it: torn there as hard as from above, its web fell to crumbs.
+    high += FOAM_HOLDS * tears;
     let least = 1.05 - 1.15 * white;
+    let edge = mix(0.12, FROTH_EDGE, near);
     var out: FoamUnder;
-    out.covers = smoothstep(least - 0.12, least + 0.12, high) * smoothstep(0.02, 0.12, white);
-    out.thick = max(high - least, 0.0);
-    // A hand off a bubble is wider than the picture has it: finer ones on those.
-    let close = 1.0 - smoothstep(FOAM_CLOSE.x, FOAM_CLOSE.y, pixel);
-    let tiny = turns * (1.0 / FOAM_CLOSE_TILE);
-    let finer = textureSampleGrad(under_froth, foam_sampler, tiny * water, tiny * on, tiny * aside).y;
-    out.bubbles = clamp(1.0 + FOAM_BUBBLED * (froth - 0.5 + close * (finer - 0.5)), 0.15, 2.4);
+    out.covers = smoothstep(least - edge, least + edge, high) * smoothstep(0.02, 0.12, white);
+    let within = (1.0 - FOAM_HOLDS) * tears * smoothstep(0.0, 0.25, high - least);
+    out.thick = max(high + within - least, 0.0);
+    out.bubbles = clamp(1.0 + FOAM_BUBBLED * (one.y + 0.7 * other.y - 0.943 + close * finer.y), 0.15, 2.4);
     return out;
 }
 
