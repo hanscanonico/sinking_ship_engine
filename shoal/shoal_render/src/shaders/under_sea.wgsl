@@ -63,6 +63,16 @@ const FOAM_WHOLE: f32 = 0.25;
 const FOAM_HOLDS: f32 = 0.4;
 // How much its bubbles part that light.
 const FOAM_BUBBLED: f32 = 3.2;
+// How far its heaps hang under the face, metres, and how many looks find where one is struck.
+const FOAM_HANGS: f32 = 0.025;
+const HANG_LOOKS: u32 = 5u;
+// How far its bubbles shape its heaps.
+const HEAPS_BUBBLED: f32 = 0.2;
+// The day on a heap's side, and how much its belly loses of what comes down through it.
+const FOAM_SIDES: f32 = 0.13;
+const FOAM_BELLY: f32 = 0.45;
+// How far within its edge its rim goes.
+const RIM_WIDE: f32 = 0.16;
 // The water in it takes the red first.
 const FOAM_HUE: vec3<f32> = vec3<f32>(0.80, 0.98, 1.0);
 // Of the light the water sends up, what it sends down again.
@@ -575,7 +585,9 @@ fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32, pixel:
     let view_z = -(g.view * vec4<f32>(at, 1.0)).z;
     if (view_z < g.cascade_splits[3]) { glow *= mix(FOAM_STRAYS, 1.0, sun_tap(at, cascade_at(view_z))); }
     let lets = FOAM_LETS / (3.1416 * (1.0 + FOAM_STOPS * foam.thick * sqrt(foam.thick)));
-    let lit = (i.day + glow) * pow(FOAM_HUE, vec3<f32>(1.0 + 4.0 * foam.thick)) * (lets * foam.bubbles);
+    let hue = pow(FOAM_HUE, vec3<f32>(1.0 + 4.0 * foam.thick));
+    var lit = (i.day + glow) * hue * (lets * foam.bubbles * (1.0 - FOAM_BELLY * foam.hangs * (1.0 - foam.front)));
+    lit += i.day * FOAM_HUE * (FOAM_SIDES * foam.front * foam.bubbles);
     let sent = day_sent(i.day, vec3<f32>(0.0, -1.0, 0.0), 0.0, FARTHEST) * FOAM_SENDS;
     let hides = mix(FOAM_VEILS, 1.0, smoothstep(0.0, FOAM_WHOLE, foam.thick));
     return mix(clear, (lit + sent) * pre_exposure(), foam.covers * hides);
@@ -585,6 +597,9 @@ struct FoamUnder {
     covers: f32,
     thick: f32,
     bubbles: f32,
+    // Of how far it may hang, how far under the face it is struck; how square its side is looked at.
+    hangs: f32,
+    front: f32,
 };
 
 // A place on the water, and a pixel's reach there along the look and across it.
@@ -604,16 +619,57 @@ fn froth_lying(s: Lying, turns: mat2x2<f32>, wide: f32) -> vec2<f32> {
     return textureSampleGrad(under_froth, foam_sampler, m * s.at, m * s.on, m * s.aside).xy;
 }
 
+fn rafts_lying(s: Lying) -> f32 {
+    let raft = lace_lying(s, mat2x2<f32>(1.0, 0.0, 0.0, 1.0), FOAM_TILE);
+    let fine = lace_lying(s, mat2x2<f32>(0.803, 0.596, -0.596, 0.803), FOAM_FINE_TILE);
+    let grain = lace_lying(s, mat2x2<f32>(0.0, 1.0, 1.0, 0.0), FOAM_GRAIN_TILE);
+    return 0.5 + 1.25 * (raft * 0.62 + fine * 0.30 + grain * 0.12 - 0.52);
+}
+
+// How far a heap hangs there, of `FOAM_HANGS`: round, as it is thick.
+fn hangs_at(s: Lying, least: f32) -> f32 {
+    let raft = lace_lying(s, mat2x2<f32>(1.0, 0.0, 0.0, 1.0), FOAM_TILE);
+    let fine = lace_lying(s, mat2x2<f32>(0.803, 0.596, -0.596, 0.803), FOAM_FINE_TILE);
+    let bubbled = froth_lying(s, mat2x2<f32>(0.8, 0.6, -0.6, 0.8), FROTH_TILE * FROTH_SECOND).x - 0.5;
+    let high = 0.5 + 1.25 * (raft * 0.62 + fine * 0.30 - 0.46) + HEAPS_BUBBLED * bubbled;
+    let thick = clamp((high - least) * 1.5, 0.0, 1.0);
+    return thick * (2.0 - thick);
+}
+
 // Its own picture from below, by the shape of a pixel that lies long: of noise alone it was a slab.
 fn foam_under(water: vec2<f32>, dir: vec3<f32>, cos_in: f32, pixel: f32, white: f32) -> FoamUnder {
     let way = normalize(dir.xz + vec2<f32>(1e-5, 0.0));
     let on = way * (pixel / max(cos_in, 0.06));
     let aside = vec2<f32>(-way.y, way.x) * pixel;
-    let shape = Lying(water, on, aside);
-    let raft = lace_lying(shape, mat2x2<f32>(1.0, 0.0, 0.0, 1.0), FOAM_TILE);
-    let fine = lace_lying(shape, mat2x2<f32>(0.803, 0.596, -0.596, 0.803), FOAM_FINE_TILE);
-    let grain = lace_lying(shape, mat2x2<f32>(0.0, 1.0, 1.0, 0.0), FOAM_GRAIN_TILE);
-    var high = 0.5 + 1.25 * (raft * 0.62 + fine * 0.30 + grain * 0.12 - 0.52);
+    let least = 1.05 - 1.15 * white;
+    var shape = Lying(water, on, aside);
+    var out: FoamUnder;
+    // The look goes up through the heaps to the face: what it strikes first hides what is behind.
+    let hung = 1.0 - smoothstep(FROTH_NEAR.x, FROTH_NEAR.y, pixel / sqrt(max(cos_in, 0.06)));
+    if (hung > 0.0) {
+        // Through level water: by the lean of each ripple it stalled, and its heaps were upright columns.
+        let slants = dir.xz * (FOAM_HANGS * hung / max(dir.y, 0.25));
+        for (var k = 0u; k <= HANG_LOOKS; k = k + 1u) {
+            let under_face = 1.0 - f32(k) / f32(HANG_LOOKS);
+            if (hangs_at(Lying(water - slants * under_face, on, aside), least) >= under_face) {
+                // Between the two looks, halved again and again: by steps its sides were terraces.
+                var hit = under_face;
+                var free = min(under_face + 1.0 / f32(HANG_LOOKS), 1.0);
+                for (var j = 0u; j < 3u; j = j + 1u) {
+                    let mid = 0.5 * (hit + free);
+                    if (hangs_at(Lying(water - slants * mid, on, aside), least) >= mid) { hit = mid; } else { free = mid; }
+                }
+                out.hangs = hit * hung;
+                let nearer = hangs_at(Lying(water - slants * (hit + 0.15), on, aside), least);
+                out.front = smoothstep(-0.05, 0.45, hit - nearer) * hung;
+                shape.at = water - slants * hit;
+                break;
+            }
+        }
+    }
+    var high = rafts_lying(shape);
+    // Its bubbles go on down its side: one place of them read all the way, it was feathers.
+    shape.at += way * (out.hangs * FOAM_HANGS);
     // Torn by its bubbles, as `froth_at` has it from above: by its rafts alone it was cloud.
     let one = froth_lying(shape, mat2x2<f32>(1.0, 0.0, 0.0, 1.0), FROTH_TILE);
     let other = froth_lying(shape, mat2x2<f32>(0.8, 0.6, -0.6, 0.8), FROTH_TILE * FROTH_SECOND);
@@ -624,10 +680,11 @@ fn foam_under(water: vec2<f32>, dir: vec3<f32>, cos_in: f32, pixel: f32, white: 
     let tears = near * FROTH_TEARS * (mix(one.x, other.x, FROTH_SHARES) - 0.5 + close * 0.16 * finer.x);
     // Less at its edge than within it: torn there as hard as from above, its web fell to crumbs.
     high += FOAM_HOLDS * tears;
-    let least = 1.05 - 1.15 * white;
     let edge = mix(0.12, FROTH_EDGE, near);
-    var out: FoamUnder;
-    out.covers = smoothstep(least - edge, least + edge, high) * smoothstep(0.02, 0.12, white);
+    // Its rim is single bubbles, fewer and fewer: one line all round, it was a coast on a map.
+    let lone = smoothstep(0.35, 0.75, one.y * 0.6 + finer.y * close + other.y * 0.4);
+    let rim = smoothstep(least - edge, least + RIM_WIDE, high);
+    out.covers = mix(rim * lone, 1.0, smoothstep(0.35, 1.0, rim)) * step(1e-4, rim) * smoothstep(0.02, 0.12, white);
     let within = (1.0 - FOAM_HOLDS) * tears * smoothstep(0.0, 0.25, high - least);
     out.thick = max(high + within - least, 0.0);
     out.bubbles = clamp(1.0 + FOAM_BUBBLED * (one.y + 0.7 * other.y - 0.943 + close * finer.y), 0.15, 2.4);
