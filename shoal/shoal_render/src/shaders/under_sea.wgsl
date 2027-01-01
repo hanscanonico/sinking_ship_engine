@@ -82,6 +82,26 @@ const CLOUD_FAR: f32 = 5.0;
 const CLOUD_STEPS: u32 = 12u;
 const CLOUD_HIDES: f32 = 3.0;
 const CLOUD_LIGHT: f32 = 0.32;
+// How far under the face it is looked for, metres, and what is left to see past where it is shut.
+const CLOUD_DEEP: f32 = 2.2;
+const CLOUD_SHUT: f32 = 0.02;
+// How far its bubbles part it, and metres a side of their picture there.
+const CLOUD_GRAIN: f32 = 0.7;
+const CLOUD_GRAIN_TILE: f32 = 1.1;
+// How far that picture tears its billows, metres for a whole slope of it, and how those lie.
+const CLOUD_TEARS: f32 = 0.45;
+const TILTED: mat3x3<f32> = mat3x3<f32>(0.0, 0.8, 0.6, -0.8, 0.36, -0.48, -0.6, -0.48, 0.64);
+// How far up what shades it is looked for, metres, how much that does, and the sun's share in it.
+const CLOUD_UP: f32 = 0.2;
+const CLOUD_SHADES: f32 = 1.6;
+const CLOUD_SUN: f32 = 0.6;
+// Its single bubbles: at how many depths, how far apart for each metre off, how fast up (m/s).
+const RISEN: u32 = 11u;
+const RISEN_APART: f32 = 0.034;
+const RISEN_SPEED: f32 = 0.22;
+// The share of places that hold one where the water is beaten white, and their light.
+const RISEN_MOST: f32 = 0.75;
+const RISEN_LIGHT: f32 = 0.34;
 
 struct Sea {
     @builtin(position) clip: vec4<f32>,
@@ -269,30 +289,94 @@ fn solid_noise(p: vec3<f32>) -> f32 {
     return mix(value_noise(p.xy + k * turn), value_noise(p.xy + (k + 1.0) * turn), f * f * (3.0 - 2.0 * f));
 }
 
+// Single bubbles on their way up out of what she beats down, one to a cell as the motes are.
+fn bubbles_risen(i: Sea, eye: vec3<f32>, dir: vec3<f32>, path: f32, t: f32) -> vec3<f32> {
+    var lit = vec3<f32>(0.0);
+    for (var k = 0u; k < RISEN; k = k + 1u) {
+        let d = 0.4 * pow(1.26, f32(k));
+        if (d > path) { break; }
+        let p = eye + dir * d;
+        let water = p.xz - sea_contact.stream.xy;
+        let wide = RISEN_APART * d;
+        let on = vec3<f32>(water.x, p.y - RISEN_SPEED * t, water.y) / wide;
+        let cell = floor(on);
+        let seed = cell.xy + cell.z * vec2<f32>(37.0, 17.0) + f32(k) * 5.3;
+        let here = rnd(seed + 1.3);
+        if (here > RISEN_MOST) { continue; }
+        let at = 0.5 + 0.28 * sin(vec3<f32>(rnd(seed), rnd(seed + 3.7), rnd(seed + 9.2)) * 6.28 + t * vec3<f32>(2.1, 0.7, 1.7));
+        let off = on - cell - at;
+        let size = mix(0.014, 0.17, pow(rnd(seed + 5.1), 6.0));
+        let aside = length(off - dir * dot(off, dir)) / size;
+        if (aside > 1.1) { continue; }
+        // By how white it is beaten there, and not far under that.
+        let deep = max(i.face.x + dot(i.face.yz, p.xz - eye.xz) - p.y, 0.0);
+        let white = max(wakes_at(water, 0.3).w, way_wash(p.xz, 0.3).foam);
+        // In swarms: as many everywhere, they were specks on the glass.
+        let swarm = smoothstep(0.35, 0.7, solid_noise(vec3<f32>(water, p.y - RISEN_SPEED * t) * 2.3));
+        if (here > RISEN_MOST * swarm * smoothstep(0.15, 0.7, white) * exp(-deep / (0.1 + 0.6 * white))) { continue; }
+        // Bright at its rim, where it throws the light back whole, and all but clear within.
+        let rim = mix(0.3, 1.0, smoothstep(0.45, 0.8, aside)) * (1.0 - smoothstep(0.8, 1.1, aside));
+        lit += rim * mix(0.35, 1.0, rnd(seed + 7.7)) * exp(-DOWN * deep * 2.0 - SEEN * d);
+    }
+    return lit;
+}
+
+// The bubbles' picture on three planes at once, by how square on each is looked at.
+fn cloud_grain(at: vec3<f32>, facing: vec3<f32>, lod: f32) -> vec4<f32> {
+    let p = at / CLOUD_GRAIN_TILE;
+    var sum = vec4<f32>(0.0);
+    if (facing.x > 0.03) { sum += facing.x * textureSampleLevel(under_froth, foam_sampler, p.zy, lod); }
+    if (facing.y > 0.03) { sum += facing.y * textureSampleLevel(under_froth, foam_sampler, p.xz, lod); }
+    if (facing.z > 0.03) { sum += facing.z * textureSampleLevel(under_froth, foam_sampler, p.xy, lod); }
+    return sum / dot(facing * step(vec3<f32>(0.03), facing), vec3<f32>(1.0));
+}
+
 // What the bubbles she beats down send along a look, and how much of what is past them they hide.
-fn bubbles_seen(i: Sea, eye: vec3<f32>, dir: vec3<f32>, path: f32, first: f32, t: f32) -> vec4<f32> {
+fn bubbles_seen(i: Sea, eye: vec3<f32>, dir: vec3<f32>, path: f32, roof: f32, first: f32, t: f32) -> vec4<f32> {
     let most = min(path, CLOUD_FAR);
     var clear = 1.0;
     var light = vec3<f32>(0.0);
     var last = 0.0;
+    let ahead = pow(abs(vec3<f32>(dot(dir.xz, vec2<f32>(0.8, 0.6)), dir.y, dot(dir.xz, vec2<f32>(-0.6, 0.8)))), vec3<f32>(4.0));
+    // Under the face its sheets lie flat, as it does: by the look alone, they were rays.
+    let facing = mix(ahead / dot(ahead, vec3<f32>(1.0)), vec3<f32>(0.0, 1.0, 0.0), roof);
+    let long = inverseSqrt(mix(1.0, max(abs(dir.y), 0.05), roof));
+    let past = CLOUD_SUN * (0.25 + pow(max(dot(dir, sun_in_water()), 0.0), 4.0));
     for (var k = 0u; k < CLOUD_STEPS; k = k + 1u) {
         // Nearly in sheets: looked for anywhere along the way, they were a blur.
-        let s = most * pow((f32(k) + mix(0.5, first, 0.3)) / f32(CLOUD_STEPS), 1.4);
+        let s = most * pow((f32(k) + mix(0.5, first, 0.08)) / f32(CLOUD_STEPS), 1.4);
         let p = eye + dir * s;
         let level = i.face.x + dot(i.face.yz, p.xz - eye.xz);
         let deep = max(mix(level, sea_contact.sea.x, smoothstep(0.8, 4.0, s)) - p.y, 0.0);
+        if (clear < CLOUD_SHUT) { break; }
         let water = p.xz - sea_contact.stream.xy;
-        let white = max(wakes_at(water, 0.15).w, way_wash(p.xz, 0.15).foam);
-        if (white > 0.03) {
+        var white = 0.0;
+        if (deep < CLOUD_DEEP) { white = max(wakes_at(water, 0.15).w, way_wash(p.xz, 0.15).foam); }
+        // As thick as a whole billow would be there: where that is not seen, nothing is looked up.
+        let whole = white * smoothstep(0.1, 0.5, white) * exp(-deep / max(0.47 * white, 1e-3)) * smoothstep(0.25, 0.9, s);
+        if (whole * (s - last) > 0.0015) {
             // They billow down and rise again as they go by with the water.
             let at = vec3<f32>(dot(water, vec2<f32>(0.8, 0.6)), p.y - 0.09 * t, dot(water, vec2<f32>(-0.6, 0.8)));
-            let round = solid_noise(at * 2.7) * 0.44 + solid_noise(at.zxy * 6.9 + 9.0) * 0.31 + solid_noise(at.yzx * 18.0 + 3.0) * 0.25;
-            let plume = smoothstep(0.47, 0.64, round);
+            // Torn by its bubbles' picture, and off the noise's own lattice: on that it was bricks.
+            let grain = cloud_grain(at, facing, log2(max(s * long * g.screen.w * 1.4 * 1024.0 / CLOUD_GRAIN_TILE, 1.0)));
+            let torn = TILTED * (at + CLOUD_TEARS * (grain.zwy - vec3<f32>(0.5, 0.5, 0.555)));
+            let fine = solid_noise(torn * 9.0 + 9.0) * 0.42 + 0.07;
+            let plume = smoothstep(0.45, 0.66, solid_noise(torn * 2.7) * 0.44 + fine);
             let goes = white * (0.05 + 0.42 * plume);
             // None against the eye: there they are single, and as a cloud they were fog.
-            let thick = white * smoothstep(0.1, 0.5, white) * exp(-deep / goes) * (0.08 + plume) * smoothstep(0.25, 0.9, s);
+            let thick = white * smoothstep(0.1, 0.5, white) * exp(-deep / goes) * (0.08 + plume) * smoothstep(0.25, 0.9, s)
+                * (1.0 - CLOUD_GRAIN + 2.0 * CLOUD_GRAIN * grain.x);
             let kept = exp(-CLOUD_HIDES * thick * (s - last));
-            light += i.day * exp(-DOWN * deep * 2.0 - SEEN * s) * (clear * (1.0 - kept));
+            if (kept < 0.995) {
+                // What lies over it shades it: each billow is bright on top and dark under.
+                let heaped = solid_noise((torn + TILTED * vec3<f32>(0.0, CLOUD_UP, 0.0)) * 2.7) * 0.44 + fine;
+                let shade = exp(-CLOUD_SHADES * white * smoothstep(0.47, 0.64, heaped) * smoothstep(0.0, CLOUD_UP, deep));
+                let view_z = -(g.view * vec4<f32>(p, 1.0)).z;
+                var sun = i.sun * past;
+                if (view_z < g.cascade_splits[3]) { sun *= sun_tap(p, cascade_at(view_z)); }
+                let falls = i.day * mix(0.35, 1.0, shade) + sun * shade;
+                light += falls * exp(-DOWN * deep * 2.0 - SEEN * s) * (clear * (1.0 - kept));
+            }
             clear *= kept;
         }
         last = s;
@@ -584,6 +668,14 @@ fn fs(i: Sea) -> @location(0) vec4<f32> {
     let each = whole / (SHAFT_LOST * f32(SHAFT_STEPS));
     seen += i.sun * SENT * shafts * (each * sun_phase(dot(dir, l)) * pre_exposure());
     seen += (i.day + i.sun) * SENT * exp(-DOWN * sunk) * (MOTE_LIGHT * pre_exposure() * motes(eye, dir, path, t));
-    let cloud = bubbles_seen(i, eye, dir, path, first, t);
-    return sea_lined(clear, seen * cloud.w + cloud.rgb, over, line, i.round);
+    let roof = select(0.0, 1.0 - smoothstep(0.6, 1.0, to_face / CLOUD_FAR), to_face < far);
+    let cloud = bubbles_seen(i, eye, dir, path, roof, first, t);
+    let single = i.day * (RISEN_LIGHT * pre_exposure() * bubbles_risen(i, eye, dir, path, t));
+    var out = sea_lined(clear, seen * cloud.w + cloud.rgb + single, over, line, i.round);
+    if (to_face < far && over < 0.0) {
+        // How deep the face lies, below 0, for TAA: it followed the sky past it, and smeared the foam.
+        let c = under.view_proj * vec4<f32>(eye + dir * to_face, 1.0);
+        out.a = -c.z / c.w;
+    }
+    return out;
 }

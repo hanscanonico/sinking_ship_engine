@@ -35,10 +35,14 @@ fn over_prepass(px: vec2<i32>) -> bool {
 // Its item's from the prepass, else the camera's.
 fn motion_at(px: vec2<i32>) -> vec2<f32> {
     let v = textureLoad(velocity_tex, px, 0).xy;
-    let sea = over_prepass(px);
+    // From in the sea, its face: under_sea.wgsl tells how deep that lies, below 0.
+    let face = t.flags.x < -0.5 && textureLoad(color_tex, px, 0).a < 0.0;
+    let sea = face || over_prepass(px);
     if (v.x < NO_VELOCITY * 0.5 && !sea) { return v; }
     let uv = (vec2<f32>(px) + 0.5) * t.screen.zw;
-    return camera_motion(uv, textureLoad(depth_tex, px, 0), sea);
+    var d = textureLoad(depth_tex, px, 0);
+    if (face) { d = -textureLoad(color_tex, px, 0).a; }
+    return camera_motion(uv, d, sea);
 }
 
 @group(0) @binding(0) var color_tex: texture_2d<f32>;
