@@ -9,6 +9,9 @@ pub const WET_WIDE: usize = 224;
 pub const WET_HIGH: usize = 128;
 pub const WET_LAYERS: usize = 4;
 
+/// Metres a layer ends under its `top`, where the next floor lies: rounding would say whose it is.
+const SHORT_OF_TOP: f32 = 0.03;
+
 /// A floor and the walls on it up to `top`, in the map's own space.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct WetLayer {
@@ -84,7 +87,12 @@ fn uniform(map: Option<&WetMap>) -> WetMapU {
     u.to_local = map.to_local.to_cols_array_2d();
     u.scale = [held as f32, 1.0 / map.texel, map.under, map.range];
     for (slot, layer) in u.layers.iter_mut().zip(&map.layers) {
-        *slot = [layer.low.x, layer.low.y, layer.floor, layer.top];
+        *slot = [
+            layer.low.x,
+            layer.low.y,
+            layer.floor,
+            layer.top - SHORT_OF_TOP,
+        ];
     }
     u
 }
@@ -197,8 +205,38 @@ mod tests {
         };
         let u = uniform(Some(&map));
         assert_eq!(u.scale, [WET_LAYERS as f32, 4.0, 1.0, 5.0]);
-        assert_eq!(u.layers[WET_LAYERS - 1], [3.0, -4.0, 1.0, 3.5]);
+        assert_eq!(
+            u.layers[WET_LAYERS - 1],
+            [3.0, -4.0, 1.0, 3.5 - SHORT_OF_TOP]
+        );
         assert_eq!(uniform(None).scale[0], 0.0, "none is dry");
+    }
+
+    #[test]
+    fn a_floor_is_never_taken_for_the_top_of_the_room_under_it() {
+        let under = WetLayer {
+            floor: -8.5625,
+            top: -5.9375,
+            ..Default::default()
+        };
+        for step in 0..4000 {
+            let sinks = step as f32 * 1e-4;
+            let pose = Mat4::from_translation(Vec3::new(0.0, 1.0 - sinks, 0.0))
+                * Mat4::from_rotation_z(0.0145 + sinks * 0.1);
+            let map = WetMap {
+                to_local: pose.inverse(),
+                texel: 0.25,
+                layers: vec![under],
+                ..Default::default()
+            };
+            let u = uniform(Some(&map));
+            // As `soaked_at` reads it.
+            let seen = pose.transform_point3(Vec3::new(-3.0, under.top, -4.0));
+            let y = Mat4::from_cols_array_2d(&u.to_local)
+                .transform_point3(seen)
+                .y;
+            assert!(y >= u.layers[0][3], "wet from under at step {step}: {y}");
+        }
     }
 
     #[test]
