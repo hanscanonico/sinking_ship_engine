@@ -232,6 +232,12 @@ const FOAM_DEEP_TOP: f32 = 0.88;
 const FOAM_DEEP_STRIDE: f32 = 0.055;
 const FOAM_DEEP_STEPS: f32 = 8.0;
 const FOAM_SLANT_LEAST: f32 = 0.15;
+// Metres of her wash the face it stands on is the mean of.
+const FOAM_FACE: f32 = 0.3;
+// The most of its own way its picture is drawn back by its height.
+const FOAM_FOLD: f32 = 0.3;
+// Metres on that its bend is asked.
+const FOAM_BENDS: f32 = 0.05;
 // By the sun and by the sky, its dips and tops: far apart, as the tonemap draws whites together.
 const FOAM_DIPS: vec2<f32> = vec2<f32>(0.24, 0.62);
 const FOAM_TOPS: vec2<f32> = vec2<f32>(2.7, 1.7);
@@ -1044,10 +1050,11 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         if (air.eye.w < 0.5) { flow *= smoothstep(0.0, 0.3, skirt.cover); }
         if (dot(flow, flow) < 1e-6) { flow = vec2<f32>(0.0); }
         var foam = Foam(0.0, 0.0, vec2<f32>(0.0), 1.0, 0.0);
-        if (drawn && air.eye.w < 0.5) {
-            let face = normalize(vec3<f32>(-broad.x, 1.0, -broad.y));
-            let falls = dot(v, face);
-            foam_slant = (face * falls - v).xz / max(falls, FOAM_SLANT_LEAST);
+        if (drawn && air.eye.w < 0.5 && foam_foot < max(FOAM_DEEP_NEAR.y, FROTH_NEAR.y)) {
+            // Her wash's too: on its steep faces the heaps were laid as on flat water.
+            let stands_on = face_slope(i.rest, foot);
+            foam_slant = slant_over(v, stands_on);
+            foam_folds = max(folds_along(i.rest, to_eye, stands_on, foam_reach.xy, foot), folds_along(i.rest, to_eye, stands_on, foam_reach.zw, foot));
         }
         if (cover > 0.002) { foam = foam_at(i.rest, flow, t, cover, foam_foot); }
         if (hers > 0.002) {
@@ -1423,6 +1430,29 @@ fn hull_from_world(d: vec2<f32>) -> vec2<f32> {
 
 // How far over the water the eye's ray goes for each metre it sinks (`fs` tells it).
 var<private> foam_slant: vec2<f32>;
+// And how fast that turns back along the water, a metre (`fs` tells it).
+var<private> foam_folds: f32;
+
+fn slant_over(v: vec3<f32>, stands_on: vec2<f32>) -> vec2<f32> {
+    let face = normalize(vec3<f32>(-stands_on.x, 1.0, -stands_on.y));
+    let falls = dot(v, face);
+    return (face * falls - v).xz / max(falls, FOAM_SLANT_LEAST);
+}
+
+// Of the face foam stands on: the sea's longer waves, and her wash.
+fn face_slope(rest: vec2<f32>, foot: f32) -> vec2<f32> {
+    let long = textureSampleLevel(cascade_deriv, cascade_sampler, cascade_uv(rest, 0u), 0, cascade_mip(foot, 0u)).xy;
+    let short = textureSampleLevel(cascade_deriv, cascade_sampler, cascade_uv(rest, 1u), 1, cascade_mip(foot, 1u)).xy;
+    return long + short + wakes_at(rest, max(foot, FOAM_FACE)).yz;
+}
+
+// Asked of the water a hand on, not of the next pixel: by that it was speckled.
+fn folds_along(rest: vec2<f32>, to_eye: vec3<f32>, stands_on: vec2<f32>, reach: vec2<f32>, foot: f32) -> f32 {
+    let on = reach * max(1.0, FOAM_BENDS / max(length(reach), 1e-6));
+    let there = face_slope(rest + on, foot);
+    let v = normalize(to_eye - vec3<f32>(on.x, dot(stands_on, on), on.y));
+    return -dot(slant_over(v, there) - foam_slant, on) / max(dot(on, on), 1e-12);
+}
 
 // Of the foam's depth, how high it stands there: as its picture, but for its bubbles.
 fn foam_stood(p: vec2<f32>, least: f32, foot: f32) -> f32 {
@@ -1436,7 +1466,9 @@ fn foam_sunk(at: vec2<f32>, later: vec2<f32>, turn: f32, least: f32, foot: f32) 
     let past = smoothstep(FOAM_DEEP_PAST.x, FOAM_DEEP_PAST.y, foot);
     // Lace lies on the water: as deep as a heap, its threads stood up in teeth.
     let heaped = smoothstep(FOAM_DEEP_FROM.x, FOAM_DEEP_FROM.y, 1.0 - least);
-    let deep = mix(FOAM_DEEP.x, FOAM_DEEP.y, past) * heaped * (1.0 - smoothstep(FOAM_DEEP_NEAR.x, FOAM_DEEP_NEAR.y, foot));
+    let whole = mix(FOAM_DEEP.x, FOAM_DEEP.y, past) * heaped * (1.0 - smoothstep(FOAM_DEEP_NEAR.x, FOAM_DEEP_NEAR.y, foot));
+    // Lower where the water bends: drawn back as fast as it goes on, a heap stood as a column.
+    let deep = min(whole, FOAM_FOLD / max(foam_folds, 1e-3));
     if (deep <= 0.001 || dot(foam_slant, foam_slant) <= 0.0) { return vec3<f32>(0.0); }
     let along = vec3<f32>(foam_slant, 1.0) * deep;
     // From as high as a heap can be.

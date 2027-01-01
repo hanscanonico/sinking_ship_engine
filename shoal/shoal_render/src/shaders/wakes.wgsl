@@ -45,6 +45,10 @@ const FOAM_LACE: f32 = 11.0;
 const PUSHES: f32 = 1.1;
 // A wave steeper than this breaks.
 const BREAKS: f32 = 0.42;
+// And falls in by this share a step, whole at twice as steep; past 0.5 it would ring.
+const BREAKS_FALLS: f32 = 0.25;
+// Foam from each metre it falls.
+const FALLS_FOAM: f32 = 3.0;
 const FLOW_LASTS: f32 = 2.2;
 
 struct Stir {
@@ -115,6 +119,11 @@ fn off_hull(p: vec2<f32>) -> vec3<f32> {
     if (dx > dz) { out = vec3<f32>(way.x, 0.0, 0.0); }
     let w = hull_to_world_dir(out).xz;
     return vec3<f32>(d, w / max(length(w), 1e-4));
+}
+
+// What comes over from water `up` metres higher, `far` texels off: as much as that one loses.
+fn spills(up: f32, far: f32) -> f32 {
+    return up * smoothstep(BREAKS, 2.0 * BREAKS, abs(up) / (far * WAKE_TEXEL));
 }
 
 var<workgroup> tile: array<vec2<f32>, TILE_ALL>;
@@ -229,6 +238,17 @@ fn advance(
 
     let lean = vec2<f32>(east.x - west.x, south.x - north.x) / (2.0 * WAKE_TEXEL);
     made += max(length(lean) - BREAKS, 0.0) * 3.0;
+    // By each way down in turn: by the slope across it a peak is flat, and stood as a cone.
+    var falls = 0.0;
+    if (sea_contact.told.z < 0.5) {
+        let near = spills(east.x - here.x, 1.0) + spills(west.x - here.x, 1.0) + spills(south.x - here.x, 1.0) + spills(north.x - here.x, 1.0);
+        let wide = spills(tile[c + 5].x - here.x, 5.0) + spills(tile[c - 5].x - here.x, 5.0)
+            + spills(tile[c + 5 * TILE].x - here.x, 5.0) + spills(tile[c - 5 * TILE].x - here.x, 5.0)
+            + spills(tile[c + 4 * TILE + 4].x - here.x, 5.66) + spills(tile[c + 4 * TILE - 4].x - here.x, 5.66)
+            + spills(tile[c - 4 * TILE + 4].x - here.x, 5.66) + spills(tile[c - 4 * TILE - 4].x - here.x, 5.66);
+        falls = BREAKS_FALLS * (0.25 * near + 0.125 * wide);
+        made += FALLS_FOAM * abs(falls) / dt;
+    }
 
     // Foam carried on the drift, its white dying into lace that lasts.
     let back = vec2<f32>(source) - (flow + wakes.drift.xy) * dt / WAKE_TEXEL;
@@ -245,7 +265,7 @@ fn advance(
     foam *= smoothstep(0.0, 4.0, edge);
 
     let at = p.y * WAKE_SIZE + p.x;
-    next[at] = vec4<f32>(h, here.x, flow);
+    next[at] = vec4<f32>(h + falls, here.x + falls, flow);
     foam_next[at] = clamp(foam, 0.0, 1.0);
 }
 
