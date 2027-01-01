@@ -1,6 +1,6 @@
 # 0636 — The foam at her foot is laid by her lines
 
-Status: accepted (2027-01-01)
+Status: accepted (2027-01-01); revised by 0638 (by her lines alone, against her plates too)
 
 Summary: in a match the sea churned white at her foot (`CHURNED`, `ocean.wgsl`) is measured from her side at the water's own height (`off_her`, `sea_contact.wgsl`), which the shader is told at 32 heights from keel to sheer for each of her 32 stations (`HullAfloat::sides`, `HULL_HEIGHTS`), and by her plates as the picture shows them only within 0.3 to 0.8 m of her; measured to the plane of whatever plate was seen behind the water, the foam ended along ruled lines
 

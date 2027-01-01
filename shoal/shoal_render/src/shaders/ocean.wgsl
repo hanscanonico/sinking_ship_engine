@@ -267,6 +267,7 @@ const CLUMPS_SWING: vec2<f32> = vec2<f32>(0.55, 0.3);
 const OPENS: vec3<f32> = vec3<f32>(1.1, 2.7, 6.7);
 const OPENS_MOST: f32 = 0.85;
 const OPENS_NEAR: vec2<f32> = vec2<f32>(0.004, 0.014);
+const OPENS_AT_HER: f32 = 0.66;
 
 // Of the waves of a ring: m/s its last and its first go, how close they stand times that squared.
 const RING_GOES: vec2<f32> = vec2<f32>(0.17, 0.36);
@@ -707,13 +708,15 @@ fn broken_up(foam: f32, parts: f32) -> f32 {
 var<private> foam_open: f32;
 
 // Whole for metres round the eye, it was a dune and no froth.
-fn opened(rest: vec2<f32>, foot: f32) -> f32 {
+fn opened(rest: vec2<f32>, foot: f32, churned: f32) -> f32 {
     let close = select(1.0 - smoothstep(OPENS_NEAR.x, OPENS_NEAR.y, foot), 0.0, air.eye.w > 0.5);
     if (close <= 0.0) { return 0.0; }
     let bent = rest + 0.25 * (vec2<f32>(value_noise(rest * 2.7 + 5.0), value_noise(rest * 2.7 + 33.0)) - 0.5);
     let turned = vec2<f32>(bent.x * 0.8 - bent.y * 0.6, bent.x * 0.6 + bent.y * 0.8);
     let gathers = value_noise(bent * OPENS.x) * 0.45 + value_noise(turned * OPENS.y) * 0.35 + value_noise(bent * OPENS.z + 9.0) * 0.2;
-    return close * OPENS_MOST * (1.0 - smoothstep(0.38, 0.64, gathers));
+    // Torn, not bare, at her foot, where spray still falls: the sea met her there in clean blue water.
+    let most = mix(OPENS_MOST, OPENS_AT_HER, smoothstep(0.1, 0.6, churned));
+    return close * most * (1.0 - smoothstep(0.38, 0.64, gathers));
 }
 
 // Where a long wave folds, by how it is squeezed now and how white the water there has been.
@@ -932,7 +935,6 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     // By her lines: by what is seen behind, the foam was cut along her bilge and where she ends.
     let at_her = hull_local(i.world);
     let by_lines = select(FAR_FROM_HER, off_her(at_her), drawn && hull_given() && air.eye.w < 0.5);
-    var from_her = by_lines;
     let ragged = ragged_by_her(i.world, i.rest, t, by_lines);
     if (drawn) {
         let uv = i.clip.xy * g.screen.zw;
@@ -956,8 +958,6 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
                 // By her lines too, less what she flares: a hand's or a rivet's edge alone scratched the sea.
                 let plates = max(off, wide_by - 0.25) / (JOINS_HER * (0.15 + 1.7 * ragged));
                 joins = 1.0 - smoothstep(vec2<f32>(0.25, 0.0), vec2<f32>(1.0, 0.14), vec2<f32>(plates));
-                // Her lines are straight from station to station: against her plates, by them as seen.
-                from_her = mix(min(off, by_lines), by_lines, smoothstep(0.3, 0.8, by_lines));
                 // No deeper than the foam on her goes, and to her plates alone: a fender stands off her.
                 let hung = hull_local(here.xyz);
                 joins *= (1.0 - smoothstep(0.03, 0.12, foot)) * (1.0 - smoothstep(0.05, 0.11, i.world.y - here.y))
@@ -976,17 +976,19 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         }
         body = mix(seen.light, body, max(seen.veil, min(beaten, 1.0)));
     }
-    if (from_her < FAR_FROM_HER) {
+    var churned = 0.0;
+    if (by_lines < FAR_FROM_HER) {
         // What falls back off her is churned white at her foot: bare, the sea was cut there with a knife.
         let heaps = 0.6 * value_noise(vec2<f32>(hers_in_water(i.world.xz).x * 1.1, 0.25 * t + 17.0)) + 0.4 * ragged;
         let reach = CHURNED_WIDE * (0.2 + 1.6 * heaps) + 0.5 * foot;
-        line = max(line, CHURNED * smoothstep(0.02, 0.25, beside) * (1.0 - smoothstep(0.15, 1.0, from_her / reach)));
+        churned = smoothstep(0.02, 0.25, beside) * (1.0 - smoothstep(0.15, 1.0, by_lines / reach));
+        line = max(line, CHURNED * churned);
     }
     var parts = 0.0;
     if (max(max(wake.w, skirt.cover), wash.foam) > 0.0) { parts = clumped(i.world.xz, i.rest, foot); }
     let cover = max(max(max(breaking, lying.x), line), broken_up(max(wake.w, skirt.cover), parts));
     let hers = max(broken_up(wash.foam, parts), bow.foam);
-    if (max(cover, hers) > 0.3) { foam_open = opened(i.rest, foam_foot); }
+    if (max(cover, hers) > 0.3) { foam_open = opened(i.rest, foam_foot, churned); }
     var clouded = 0.35 + 0.65 * value_noise(i.rest * 1.7 + t * 0.2) * value_noise(i.rest * 0.6 - t * 0.1) * 2.0;
     // A plume, paler where the foam is gathered: blotched by itself, it was a reef under her.
     if (air.eye.w < 0.5) { clouded = 0.62 + 0.22 * parts + 0.16 * (2.0 * value_noise(i.rest * 0.6 - t * 0.1) - 1.0); }
