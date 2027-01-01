@@ -43,14 +43,19 @@ const WINDOW_SOFT: f32 = 0.09;
 const WINDOW_BROKEN: f32 = 0.03;
 // A pixel's metres along the face those ripples fade out over.
 const RIPPLES_NEAR: vec2<f32> = vec2<f32>(0.003, 0.020);
-// The share of the finest ripples' lean: whole, they broke the window's edge into flakes.
-const RIPPLES_BEND: f32 = 0.55;
+// Of the ripples near the eye, how far they bend what is seen through the face.
+const SEEN_RIPPLED: f32 = 0.2;
+// Texels of the frame to the looks round what the face mirrors.
+const ROUND: f32 = 2.5;
 // How far over the face what is drawn there is looked for, metres.
 const ABOVE: f32 = 4.0;
-// Of the day on it, what foam lets down through it.
-const FOAM_LETS: f32 = 0.55;
-// Through its thinnest and its thickest, and how much its bubbles part that.
-const FOAM_THIN: vec2<f32> = vec2<f32>(1.9, 0.35);
+// Of the light on it what foam lets down at its thinnest, and how its thickness stops that.
+const FOAM_LETS: f32 = 1.0;
+const FOAM_STOPS: f32 = 30.0;
+// How much of the sun goes on through it the way it went, and how much its thinnest covers.
+const FOAM_GLOWS: f32 = 1.6;
+const FOAM_VEILS: f32 = 0.4;
+// How much its bubbles part that light.
 const FOAM_BUBBLED: f32 = 1.7;
 // Close up, a pixel's metres its finer bubbles are whole and gone at, and metres a side of those.
 const FOAM_CLOSE: vec2<f32> = vec2<f32>(0.0002, 0.0009);
@@ -58,7 +63,7 @@ const FOAM_CLOSE_TILE: f32 = 0.13;
 // The water in it takes the red first.
 const FOAM_HUE: vec3<f32> = vec3<f32>(0.80, 0.98, 1.0);
 // Of the light the water sends up, what it sends down again.
-const FOAM_SENDS: f32 = 0.6;
+const FOAM_SENDS: f32 = 0.35;
 const DRAWN_FOOT: f32 = 0.12;
 // Metres either side of where the face should cut the near plane that the cut is looked for.
 const CUT_WITHIN: f32 = 0.04;
@@ -102,7 +107,7 @@ fn leaning(water: vec2<f32>, foot: f32) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
     for (var c = 0u; c < 3u; c = c + 1u) {
         let d = textureSampleLevel(leans, contact_sampler, lying(water, c), i32(c), mip(foot, c));
-        sum += vec3<f32>(d.xy, -d.z - d.w) * select(1.0, RIPPLES_BEND, c == 2u);
+        sum += vec3<f32>(d.xy, -d.z - d.w);
     }
     return sum;
 }
@@ -378,16 +383,47 @@ fn to_waves(uv: vec2<f32>, eye: vec3<f32>, dir: vec3<f32>, solid: f32, over_eye:
     return 1e9;
 }
 
+fn leant(lean: vec2<f32>, squeeze: f32) -> vec3<f32> {
+    return normalize(vec3<f32>(-lean.x / squeeze, 1.0, -lean.y / squeeze));
+}
+
+// The way a look goes on over the face; past the window's edge, along it.
+fn gets_out(dir: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
+    let cos_in = max(dot(dir, n), 0.0);
+    let k = max(1.0 - IOR * IOR * (1.0 - cos_in * cos_in), 0.0);
+    return normalize(dir * IOR + n * (sqrt(k) - IOR * cos_in));
+}
+
+// What stands in the water round there, and its share; the sky and the sea before a thing do not.
+fn solid_round(uv: vec2<f32>, about: vec3<f32>) -> vec4<f32> {
+    let texel = ROUND / vec2<f32>(textureDimensions(scene));
+    var sum = vec4<f32>(0.0);
+    var share = 0.0;
+    for (var k = 0u; k < 4u; k = k + 1u) {
+        let p = uv + (vec2<f32>(f32(k & 1u), f32(k >> 1u)) * 2.0 - 1.0) * texel;
+        let solid = depth_at(p);
+        if (solid <= 0.0 || sea_at(p) > solid) { continue; }
+        // The brighter the less: the foam on her plates, thinner here than a pixel, was rows of dots.
+        let c = textureSampleLevel(scene, samp, p, 0.0).rgb;
+        sum += vec4<f32>(c, 1.0) / (1.0 + dot(c, c) / max(dot(about, about), 1e-9));
+        share += 0.25;
+    }
+    return vec4<f32>(sum.rgb / max(sum.a, 1e-4), share);
+}
+
 // The waves from below: the sky through them within the window, the water mirrored beside it.
 fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32, pixel: f32) -> vec3<f32> {
     let at = eye + dir * s;
     let rest = rests(at.xz);
     let wake = wakes_at(rest, foot);
     let near = 1.0 - smoothstep(RIPPLES_NEAR.x, RIPPLES_NEAR.y, foot);
-    var lean = leaning(rest, max(2.0 * foot, mix(0.03, 0.01, near))) + vec3<f32>(wake.yz, 0.0);
-    if (near > 0.0) { lean += vec3<f32>(fine_leans(rest, foot) * near, 0.0); }
-    let squeeze = max(1.0 - 0.5 * lean.z, 0.35);
-    let n = normalize(vec3<f32>(-lean.x / squeeze, 1.0, -lean.y / squeeze));
+    let waves = leaning(rest, max(2.0 * foot, mix(0.03, 0.01, near))) + vec3<f32>(wake.yz, 0.0);
+    var fine = vec2<f32>(0.0);
+    if (near > 0.0) { fine = fine_leans(rest, foot) * near; }
+    let squeeze = max(1.0 - 0.5 * waves.z, 0.35);
+    let n = leant(waves.xy + fine, squeeze);
+    // What is drawn is seen by the waves, hardly by the ripples: by those her side was crumbs.
+    let calm = leant(waves.xy + SEEN_RIPPLED * fine, squeeze);
     let cos_in = max(dot(dir, n), 0.0);
     // Over the ripples too fine to draw: by one lean alone the window's edge was cut out of paper.
     let soft = min(mix(WINDOW_SOFT, WINDOW_BROKEN, near) + 0.9 * foot, 0.2);
@@ -395,15 +431,14 @@ fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32, pixel:
 
     var through = vec3<f32>(0.0);
     if (back < 0.995) {
-        let k = max(1.0 - IOR * IOR * (1.0 - cos_in * cos_in), 0.0);
-        let out = normalize(dir * IOR + n * (sqrt(k) - IOR * cos_in));
+        let out = gets_out(dir, n);
         let sky_way = normalize(vec3<f32>(out.x, max(out.y, 0.03), out.z));
         through = sky_with_clouds_rough(sky_way, 0.05 + soft);
         let wide = 0.045 + 0.5 * min(foot, 0.15);
         let off = distance(out, g.sun_dir.xyz);
         through += i.sun * exp(-off * off / (2.0 * wide * wide)) / (6.2832 * wide * wide);
         through *= pre_exposure();
-        let seen = seen_at(at + out * ABOVE);
+        let seen = seen_at(at + gets_out(dir, calm) * ABOVE);
         let uv = folded(seen.xy);
         let there = depth_at(uv);
         if (there > 0.0 && seen.z > 0.0) {
@@ -417,22 +452,20 @@ fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32, pixel:
     let l = sun_in_water();
     var below = (day_sent(i.day, down, 0.0, FARTHEST) + sun_sent(i.sun, l, down, 0.0, FARTHEST)) * pre_exposure();
     if (back > 0.05 && s < 14.0) {
-        let on = mirrored(at, down, eye);
-        // Elsewhere the frame has the sky, or the sea before a thing: no look down meets those.
-        let solid = depth_at(on.xy);
-        if (solid > 0.0 && sea_at(on.xy) <= solid) {
-            let deep = textureSampleLevel(scene, samp, on.xy, 0.0).rgb;
-            below = mix(below, deep, exp(-SEEN * on.z) * on.w);
-        }
+        let on = mirrored(at, reflect(dir, calm), eye);
+        let deep = solid_round(on.xy, below);
+        below = mix(below, deep.rgb, exp(-SEEN * on.z) * (on.w * deep.a));
     }
     let clear = mix(through, below, back);
     let white = max(wake.w, way_wash(at.xz, foot).foam);
     if (white < 0.02) { return clear; }
     let foam = foam_under(foam_rides(rest, g.camera_pos.w), dir, cos_in, pixel, white);
-    // The day comes through it: dark where it is heaped, bright where it is a film of bubbles.
-    let lit = i.day * FOAM_HUE * (FOAM_LETS / 3.1416 * mix(FOAM_THIN.x, FOAM_THIN.y, foam.thick) * foam.bubbles);
+    // Lit from over it: a film of bubbles glows, most of all toward the sun, and a heap is dark.
+    let glow = i.sun * (l.y * (0.25 + FOAM_GLOWS * pow(max(dot(dir, l), 0.0), 6.0)));
+    let lets = FOAM_LETS / (3.1416 * (1.0 + FOAM_STOPS * foam.thick * sqrt(foam.thick)));
+    let lit = (i.day + glow) * pow(FOAM_HUE, vec3<f32>(1.0 + 4.0 * foam.thick)) * (lets * foam.bubbles);
     let sent = day_sent(i.day, vec3<f32>(0.0, -1.0, 0.0), 0.0, FARTHEST) * FOAM_SENDS;
-    return mix(clear, (lit + sent) * pre_exposure(), foam.covers);
+    return mix(clear, (lit + sent) * pre_exposure(), foam.covers * mix(FOAM_VEILS, 1.0, smoothstep(0.0, 0.22, foam.thick)));
 }
 
 struct FoamUnder {
@@ -455,7 +488,7 @@ fn foam_under(water: vec2<f32>, dir: vec3<f32>, cos_in: f32, pixel: f32, white: 
     let least = 1.05 - 1.15 * white;
     var out: FoamUnder;
     out.covers = smoothstep(least - 0.12, least + 0.12, high) * smoothstep(0.02, 0.12, white);
-    out.thick = clamp((high - least) * 1.5, 0.0, 1.0);
+    out.thick = max(high - least, 0.0);
     // A hand off a bubble is wider than the picture has it: finer ones on those.
     let close = 1.0 - smoothstep(FOAM_CLOSE.x, FOAM_CLOSE.y, pixel);
     let tiny = turns * (1.0 / FOAM_CLOSE_TILE);
