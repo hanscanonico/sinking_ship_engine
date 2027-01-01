@@ -36,8 +36,13 @@ const NEAR_FACE: f32 = 0.12;
 const FACE_WITHIN: f32 = 1.2;
 // Of the light a thing has in air, what it has under water, where less comes from beside it.
 const LIT_UNDER: f32 = 0.6;
-// The cosines over which the window ends.
+// The least cosine of a look that gets out of the water.
+const WINDOW_EDGE: f32 = sqrt(1.0 - 1.0 / (IOR * IOR));
+// The cosines over which the window ends, and where its finest ripples are drawn.
 const WINDOW_SOFT: f32 = 0.09;
+const WINDOW_BROKEN: f32 = 0.03;
+// A pixel's metres along the face those ripples fade out over.
+const RIPPLES_NEAR: vec2<f32> = vec2<f32>(0.003, 0.020);
 // The share of the finest ripples' lean: whole, they broke the window's edge into flakes.
 const RIPPLES_BEND: f32 = 0.55;
 // How far over the face what is drawn there is looked for, metres.
@@ -102,6 +107,22 @@ fn leaning(water: vec2<f32>, foot: f32) -> vec3<f32> {
     return sum;
 }
 
+// The ripples' slopes on two sheets turned from each other, `small` times finer.
+fn crossed_leans(water: vec2<f32>, small: f32, foot: f32) -> vec2<f32> {
+    let p = water * small;
+    let turned = vec2<f32>(p.x * CROSSED.x - p.y * CROSSED.y, p.x * CROSSED.y + p.y * CROSSED.x);
+    let lod = mip(foot * small, 2u);
+    let one = textureSampleLevel(leans, contact_sampler, lying(p, 2u), 2, lod).xy;
+    let other = textureSampleLevel(leans, contact_sampler, lying(turned, 2u), 2, lod).xy;
+    let back = vec2<f32>(other.x * CROSSED.x + other.y * CROSSED.y, other.y * CROSSED.x - other.x * CROSSED.y);
+    return (one + back) * 0.7071068;
+}
+
+// The ripples finer than the cascades have, as `ocean.wgsl` draws them near the eye.
+fn fine_leans(water: vec2<f32>, foot: f32) -> vec2<f32> {
+    return (crossed_leans(water, FINE_SMALL.x, foot) + 0.8 * crossed_leans(water.yx, FINE_SMALL.y, foot).yx) * FINE_LEANS;
+}
+
 // How much of the light on water turned `cos_in` from its look is thrown back into it.
 fn thrown_back(cos_in: f32) -> f32 {
     let k = 1.0 - IOR * IOR * (1.0 - cos_in * cos_in);
@@ -110,6 +131,14 @@ fn thrown_back(cos_in: f32) -> f32 {
     let s = (IOR * cos_in - cos_out) / (IOR * cos_in + cos_out);
     let p = (IOR * cos_out - cos_in) / (IOR * cos_out + cos_in);
     return 0.5 * (s * s + p * p);
+}
+
+// Its mean over `soft` either way: past the edge what goes out grows as a root, else smoothly.
+fn thrown_back_over(cos_in: f32, soft: f32) -> f32 {
+    let past = max(vec2<f32>(cos_in - soft, cos_in + soft) - WINDOW_EDGE, vec2<f32>(0.0));
+    let mid = max(0.5 * (past.x + past.y), 1e-5);
+    let grows = (1.0 - thrown_back(min(WINDOW_EDGE + mid, 1.0))) / sqrt(mid);
+    return 1.0 - saturate(grows * (past.y * sqrt(past.y) - past.x * sqrt(past.x)) / (3.0 * soft));
 }
 
 // Toward the sun, as the water bends it.
@@ -353,16 +382,16 @@ fn to_waves(uv: vec2<f32>, eye: vec3<f32>, dir: vec3<f32>, solid: f32, over_eye:
 fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32, pixel: f32) -> vec3<f32> {
     let at = eye + dir * s;
     let rest = rests(at.xz);
-    let lean = leaning(rest, max(2.0 * foot, 0.03));
+    let wake = wakes_at(rest, foot);
+    let near = 1.0 - smoothstep(RIPPLES_NEAR.x, RIPPLES_NEAR.y, foot);
+    var lean = leaning(rest, max(2.0 * foot, mix(0.03, 0.01, near))) + vec3<f32>(wake.yz, 0.0);
+    if (near > 0.0) { lean += vec3<f32>(fine_leans(rest, foot) * near, 0.0); }
     let squeeze = max(1.0 - 0.5 * lean.z, 0.35);
     let n = normalize(vec3<f32>(-lean.x / squeeze, 1.0, -lean.y / squeeze));
     let cos_in = max(dot(dir, n), 0.0);
     // Over the ripples too fine to draw: by one lean alone the window's edge was cut out of paper.
-    let soft = clamp(WINDOW_SOFT + 0.9 * foot, WINDOW_SOFT, 0.2);
-    var back = 0.0;
-    for (var k = 0; k < 6; k = k + 1) {
-        back += thrown_back(clamp(cos_in + soft * (f32(k) - 2.5) / 2.5, 0.0, 1.0)) / 6.0;
-    }
+    let soft = min(mix(WINDOW_SOFT, WINDOW_BROKEN, near) + 0.9 * foot, 0.2);
+    let back = thrown_back_over(cos_in, soft);
 
     var through = vec3<f32>(0.0);
     if (back < 0.995) {
@@ -397,7 +426,7 @@ fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32, pixel:
         }
     }
     let clear = mix(through, below, back);
-    let white = max(wakes_at(rest, foot).w, way_wash(at.xz, foot).foam);
+    let white = max(wake.w, way_wash(at.xz, foot).foam);
     if (white < 0.02) { return clear; }
     let foam = foam_under(foam_rides(rest, g.camera_pos.w), dir, cos_in, pixel, white);
     // The day comes through it: dark where it is heaped, bright where it is a film of bubbles.

@@ -1,6 +1,6 @@
 # 0632 — The water between the foam has fine ripples and mirrors by them
 
-Status: accepted (2026-12-31); revised by 0633 (no mirrored ray is thrown, and the speckle at dusk is mended)
+Status: accepted (2026-12-31); revised by 0633 (no mirrored ray is thrown, and the speckle at dusk is mended); extended by 0643 (from below too)
 
 Summary: in a match, where a pixel is under 1.2 to 4 mm of sea, a third sheet of ripples is laid 24 times smaller than the finest cascade and the second leans more (`fine_ripples` in `ocean.wgsl`), so the sun breaks into linked glints; the pale of water full of air falls to 0.55 there (`AIRED_NEAR`), for what is mirrored to show over it; a mirrored ray is thrown less by chance (`MIRROR_ROUGH`); what lies under the face is not bent by the new ripples (`finest`)
 

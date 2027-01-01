@@ -111,12 +111,8 @@ const GUSTS: vec2<f32> = vec2<f32>(0.62, 1.35);
 const GUSTS_GO: f32 = 4.0;
 // How squeezed a long wave's crest begins to fall, and is all white.
 const CAP_FOLDS: vec2<f32> = vec2<f32>(0.89, 0.815);
-// The second sheet of ripples' turn: its cosine and sine.
-const CROSSED: vec2<f32> = vec2<f32>(0.8253, 0.5647);
-// The near ripples: a pixel's metres they fade out over, how many times smaller, how steep.
+// A pixel's metres the near ripples fade out over.
 const FINE_NEAR: vec2<f32> = vec2<f32>(0.003, 0.014);
-const FINE_SMALL: vec2<f32> = vec2<f32>(3.7, 9.3);
-const FINE_LEANS: f32 = 0.6;
 // By the eye a third sheet, how small, how far that and the second lean, by a pixel's metres.
 const FINEST_SMALL: f32 = 24.0;
 const FINEST_LEANS: f32 = 0.8;
