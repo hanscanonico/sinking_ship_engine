@@ -185,12 +185,15 @@ impl Renderer {
         let Some(sea) = &self.ocean else {
             return taa::SeaSeen::None;
         };
-        let at_sea = self.immersion.is_some_and(|water| water.lean.is_none());
-        if at_sea && eye.y < sea.height_at(Vec2::new(eye.x, eye.z), self.time) {
+        if self.sea_wets_eye() && eye.y < sea.height_at(Vec2::new(eye.x, eye.z), self.time) {
             taa::SeaSeen::FromIn
         } else {
             taa::SeaSeen::Over
         }
+    }
+
+    fn sea_wets_eye(&self) -> bool {
+        self.immersion.is_some_and(|water| water.lean.is_none())
     }
 
     fn write_globals_raw(&mut self, setup: &GlobalsSetup, light: &Lighting) {
@@ -313,11 +316,13 @@ impl Renderer {
                     .see(o, setup.position, self.hull_afloat.is_some());
             }
         }
+        let eye = (self.sea_wets_eye() && !setup.capture).then_some(setup.position);
         self.sea_contact_gpu.write(
             &self.ctx.queue,
             self.ocean.as_ref(),
             self.hull_afloat.as_ref(),
             light.stars_filmed,
+            eye,
         );
     }
 

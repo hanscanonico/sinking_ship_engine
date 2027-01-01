@@ -265,6 +265,23 @@ fn wash_high(water: vec2<f32>, foot: f32) -> f32 {
     return wakes_at(water, foot).x + bow_wave(water + sea_contact.stream.xy, foot).high;
 }
 
+// A pixel's metres `ocean.wgsl` is taken to draw its waves by, near the eye.
+const DRAWN_FOOT: f32 = 0.12;
+
+// Where the water drawn there rests before its orbit, as `ocean.wgsl` reads it by.
+fn rests(at: vec2<f32>) -> vec2<f32> {
+    let here = at - sea_contact.stream.xy;
+    var rest = here;
+    for (var k = 0; k < 4; k = k + 1) { rest = here - waves_move(rest, DRAWN_FOOT).xz; }
+    return rest;
+}
+
+// As `ocean.wgsl` draws it, her wash on it: without, the near plane cut the sea open.
+fn drawn_high(at: vec2<f32>) -> f32 {
+    let rest = rests(at);
+    return sea_contact.sea.x + waves_move(rest, DRAWN_FOOT).y + wash_high(rest, DRAWN_FOOT);
+}
+
 // How white the foam it left clings to her where `sea_wetness` was last asked.
 var<private> foam_clung: f32 = 0.0;
 // And there, from its dips to its tops, how far it stands: all as white, it was cut-out paper.
@@ -344,6 +361,14 @@ fn sea_wetness(p: vec3<f32>, n: vec3<f32>, reach: f32, foot: f32, live: bool) ->
 fn clings(p: vec3<f32>, n: vec3<f32>, by: f32, over: f32, foot: f32) -> f32 {
     // With no lower end it painted her white to her keel, seen through the sea as flat turquoise.
     if (over > 4.5 * CLINGS_HIGH || over < -CLINGS_UNDER || foot > 0.2) { return 0.0; }
+    var under = 1.0;
+    if (over < 0.75 * CLINGS_UNDER) {
+        // From in the sea it ends at its face: what hung under that was icing on her, with teeth.
+        let sunk = drawn_high(sea_contact.wind.zw) - sea_contact.told.w;
+        let ends = 0.6 * smoothstep(-0.1, -0.06, sunk) + 0.75 * smoothstep(0.0, 0.1, sunk) - 1.0;
+        under = smoothstep(ends * CLINGS_UNDER, (ends + 0.4) * CLINGS_UNDER, over);
+        if (under <= 0.0) { return 0.0; }
+    }
     let water = p.xz - sea_contact.stream.xy;
     let white = max(wakes_at(water, max(foot, 0.1)).w, max(way_wash(p.xz, foot).foam, bow_wave(p.xz, foot).foam));
     if (white < 0.03) { return 0.0; }
@@ -402,6 +427,5 @@ fn clings(p: vec3<f32>, n: vec3<f32>, by: f32, over: f32, foot: f32) -> f32 {
     foam_clung_stands = thrown.g;
     let climbs = (thrown.ba - 0.5) * (2.0 * SPLASH_STEEPEST);
     foam_clung_leans = up * climbs.y - way * climbs.x;
-    let under = smoothstep(-CLINGS_UNDER, -0.6 * CLINGS_UNDER, over);
     return max(ropes, film) * under * smoothstep(0.03, 0.25, white) * (1.0 - smoothstep(0.06, 0.2, foot));
 }

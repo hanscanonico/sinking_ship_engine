@@ -1,7 +1,7 @@
 //! Where the sea meets a hull: frame bindings 34 to 36, `sea_contact.wgsl` (ADR 0048, 0066).
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec2};
+use glam::{Mat4, Vec2, Vec3};
 
 use crate::ocean::OceanSettings;
 use crate::ocean_spectrum::{CASCADES, PATCHES, SIZE};
@@ -128,6 +128,9 @@ pub(crate) fn uniform(sea: Option<&OceanSettings>, hull: Option<&HullAfloat>) ->
     u
 }
 
+/// How high an eye is told to be that the sea never wets, metres.
+const FAR_OVER: f32 = 1e3;
+
 pub(crate) struct SeaContactGpu {
     pub uniform: wgpu::Buffer,
 }
@@ -150,9 +153,13 @@ impl SeaContactGpu {
         sea: Option<&OceanSettings>,
         hull: Option<&HullAfloat>,
         filmed: f32,
+        eye: Option<Vec3>,
     ) {
         let mut u = uniform(sea, hull);
+        let eye = eye.unwrap_or(Vec3::new(0.0, FAR_OVER, 0.0));
         u.told[2] = filmed;
+        u.told[3] = eye.y;
+        (u.wind[2], u.wind[3]) = (eye.x, eye.z);
         queue.write_buffer(&self.uniform, 0, &bytemuck::bytes_of(&u)[..WINDOW as usize]);
     }
 }
@@ -160,7 +167,6 @@ impl SeaContactGpu {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::Vec3;
 
     fn hull() -> HullAfloat {
         HullAfloat {

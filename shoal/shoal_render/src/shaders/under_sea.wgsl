@@ -67,7 +67,6 @@ const FOAM_BUBBLED: f32 = 3.2;
 const FOAM_HUE: vec3<f32> = vec3<f32>(0.80, 0.98, 1.0);
 // Of the light the water sends up, what it sends down again.
 const FOAM_SENDS: f32 = 0.35;
-const DRAWN_FOOT: f32 = 0.12;
 // Metres either side of where the face should cut the near plane that the cut is looked for.
 const CUT_WITHIN: f32 = 0.04;
 const CUT_LOOKS: u32 = 10u;
@@ -102,6 +101,13 @@ const RISEN_SPEED: f32 = 0.22;
 // The share of places that hold one where the water is beaten white, and their light.
 const RISEN_MOST: f32 = 0.75;
 const RISEN_LIGHT: f32 = 0.34;
+// Those that rub along what stands in it: how far down (m), what they hide, how far off (m).
+const RUB_DEEP: f32 = 0.6;
+const RUB_HIDES: f32 = 0.7;
+const RUB_NEAR: vec2<f32> = vec2<f32>(1.6, 3.5);
+// How much smaller their picture is than the cloud's, and its second reading than that.
+const RUB_FINER: f32 = 1.7;
+const RUB_SECOND: f32 = 3.3;
 
 struct Sea {
     @builtin(position) clip: vec4<f32>,
@@ -174,20 +180,6 @@ fn sun_in_water() -> vec3<f32> {
     let l = g.sun_dir.xyz;
     let aside = l.xz / IOR;
     return vec3<f32>(aside.x, sqrt(max(1.0 - dot(aside, aside), 0.0)), aside.y);
-}
-
-// Where the water drawn there rests before its orbit, as `ocean.wgsl` reads it by.
-fn rests(at: vec2<f32>) -> vec2<f32> {
-    let here = at - sea_contact.stream.xy;
-    var rest = here;
-    for (var k = 0; k < 4; k = k + 1) { rest = here - waves_move(rest, DRAWN_FOOT).xz; }
-    return rest;
-}
-
-// As `ocean.wgsl` draws it, her wash on it: without, the near plane cut the sea open.
-fn drawn_high(at: vec2<f32>) -> f32 {
-    let rest = rests(at);
-    return sea_contact.sea.x + waves_move(rest, DRAWN_FOOT).y + wash_high(rest, DRAWN_FOOT);
 }
 
 fn sea_at(uv: vec2<f32>) -> f32 {
@@ -329,6 +321,37 @@ fn cloud_grain(at: vec3<f32>, facing: vec3<f32>, lod: f32) -> vec4<f32> {
     if (facing.y > 0.03) { sum += facing.y * textureSampleLevel(under_froth, foam_sampler, p.xz, lod); }
     if (facing.z > 0.03) { sum += facing.z * textureSampleLevel(under_froth, foam_sampler, p.xy, lod); }
     return sum / dot(facing * step(vec3<f32>(0.03), facing), vec3<f32>(1.0));
+}
+
+// The light off what stands at `at`, `s` metres off, with the bubbles that rub along her plates.
+fn bubbles_rub(i: Sea, light: vec3<f32>, at: vec3<f32>, dir: vec3<f32>, s: f32) -> vec3<f32> {
+    if (s > RUB_NEAR.y || !hull_given()) { return light; }
+    let q = hull_local(at);
+    let off_her = abs(q.z) - hull_section(q.x).x;
+    let deep = drawn_high(at.xz) - at.y;
+    if (off_her > 0.25 || deep > RUB_DEEP || deep < -0.1) { return light; }
+    let water = at.xz - sea_contact.stream.xy;
+    let white = max(wakes_at(water, 0.15).w, way_wash(at.xz, 0.15).foam);
+    if (white < 0.05) { return light; }
+    let n = hull_out(q);
+    let on = vec3<f32>(dot(n.xz, vec2<f32>(0.8, 0.6)), n.y, dot(n.xz, vec2<f32>(-0.6, 0.8)));
+    let facing = pow(abs(on), vec3<f32>(4.0)) / dot(pow(abs(on), vec3<f32>(4.0)), vec3<f32>(1.0));
+    let p = RUB_FINER * vec3<f32>(dot(water, vec2<f32>(0.8, 0.6)), at.y, dot(water, vec2<f32>(-0.6, 0.8)));
+    let pixel = s * g.screen.w * 1.4 / max(abs(dot(n, dir)), 0.15);
+    let lod = log2(max(RUB_FINER * pixel * 1024.0 / CLOUD_GRAIN_TILE, 1.0));
+    let one = cloud_grain(p, facing, lod);
+    let small = cloud_grain(p * RUB_SECOND + 0.37, facing, lod + log2(RUB_SECOND));
+    let billow = solid_noise(TILTED * p * 1.7) * 0.5 + 0.3 * one.x + 0.2 * small.x;
+    let least = mix(0.0, 0.75, sqrt(clamp(deep / (RUB_DEEP * white), 0.0, 1.0)));
+    let near = 1.0 - smoothstep(RUB_NEAR.x, RUB_NEAR.y, s);
+    let hers = near * smoothstep(0.05, 0.35, white) * (1.0 - smoothstep(0.1, 0.25, off_her));
+    let covers = hers * smoothstep(least - 0.1, least + 0.45, billow);
+    var sun = i.sun * (CLOUD_SUN * 0.25);
+    let view_z = -(g.view * vec4<f32>(at, 1.0)).z;
+    if (view_z < g.cascade_splits[3]) { sun *= sun_tap(at - dir * 0.05, cascade_at(view_z)); }
+    let heaps = mix(0.35, 1.0, one.y) * mix(0.6, 1.3, small.y);
+    let lit = (i.day + sun) * FOAM_HUE * (heaps * CLOUD_LIGHT * pre_exposure());
+    return mix(light, lit * exp(-DOWN * max(deep, 0.0) * 2.0), RUB_HIDES * covers);
 }
 
 // What the bubbles she beats down send along a look, and how much of what is past them they hide.
@@ -647,6 +670,7 @@ fn fs(i: Sea) -> @location(0) vec4<f32> {
         let deep = max(sea_height_at(at.xz, 0.5) - at.y, 0.0);
         let net = mix(1.0, gathered(at, l, deep), smoothstep(0.0, 0.3, deep) * exp(-0.12 * deep));
         light *= exp(-DOWN * deep * 1.3) * mix(1.0, LIT_UNDER, smoothstep(0.0, 0.4, deep)) * net;
+        light = bubbles_rub(i, light, at, dir, far);
     }
     var seen = light * exp(-SEEN * path);
 
