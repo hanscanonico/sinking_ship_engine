@@ -1,6 +1,6 @@
 # 0633 — She is mirrored by ripples the picture can show
 
-Status: accepted (2026-12-31)
+Status: accepted (2026-12-31); revised by 0635 (its looks go aside too, and her worked-out side is checked against the picture)
 
 Summary: in a match what stands over the sea is mirrored by a face of its own (`mirror` in `ocean.wgsl`), of the waves and the ripples four pixels wide or more (`MIRROR_WIDE`), and no ray is thrown by chance any more; the finer ripples spread what it met up and down, and it is believed by how much of that lands on her (`spread_over`); by the drawn ripples each pixel met another part of her, and she was mirrored in crumbs of orange and black at dusk and of white and blue by day
 
