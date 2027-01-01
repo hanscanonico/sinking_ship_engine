@@ -5,9 +5,9 @@ struct SeaContact {
     sea: vec4<f32>,
     // How far its water has gone by (xy, m) and how fast it goes (zw, m/s), world x and z.
     stream: vec4<f32>,
-    // x metres aft of a hull's stem that another water has its foam, y of its full way, z 1 in a film.
+    // x m aft of a stem another water has its foam, y of full way, z 1 in a film, w eye's height (m).
     told: vec4<f32>,
-    // xy the way the wind blows, world x and z.
+    // xy the way the wind blows, zw where the eye is, world x and z.
     wind: vec4<f32>,
     // Per cascade: x 1 / its patch (m), y its texel (m).
     cascades: array<vec4<f32>, 3>,
@@ -133,9 +133,13 @@ fn under_way() -> f32 {
 fn hull_meets(q: vec3<f32>) -> f32 {
     let going = sea_contact.stream.zw;
     if (dot(going, going) < 1e-4) { return 0.0; }
+    return max(-dot(going, hull_out(q).xz), 0.0);
+}
+
+// The way her side faces there, level, in the world.
+fn hull_out(q: vec3<f32>) -> vec3<f32> {
     let flare = (hull_section(q.x + 3.0).x - hull_section(q.x - 3.0).x) / 6.0;
-    let out = normalize(vec3<f32>(-flare, 0.0, select(-1.0, 1.0, q.z >= 0.0)));
-    return max(-dot(going, hull_to_world_dir(out).xz), 0.0);
+    return hull_to_world_dir(normalize(vec3<f32>(-flare, 0.0, select(-1.0, 1.0, q.z >= 0.0))));
 }
 
 // m/s.
