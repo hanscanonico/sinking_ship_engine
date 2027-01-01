@@ -5,7 +5,7 @@
 // wakes.wgsl's: height, its slopes, foam.
 @group(0) @binding(41) var wakes_face: texture_2d<f32>;
 // Water thrown up her plates: x how late it goes, y how open it lies, zw how it climbs.
-@group(0) @binding(42) var splash: texture_2d<f32>;
+@group(0) @binding(42) var splash: texture_2d_array<f32>;
 // The cascades', but by the shape of a pixel that lies long on what it sees.
 @group(0) @binding(43) var foam_sampler: sampler;
 
@@ -55,7 +55,9 @@ const SPLASH_STEEPEST: f32 = 2.0;
 // Read again so many times wider, it goes sooner here than there: of one size, its rows were seen.
 const SPLASH_WIDER: f32 = 3.7;
 const SPLASH_WANDERS: f32 = 0.35;
-// Of a pixel's reach (m), where it is drawn small and thin: farther off, that was a net.
+const SPLASH_ROPES: u32 = 0u;
+const SPLASH_DROPS: u32 = 1u;
+// Of a pixel's reach (m), where it is drops: near, ropes were a web; farther, drops speckle.
 const SPLASH_NEAR: vec2<f32> = vec2<f32>(0.0009, 0.002);
 const SPLASH_SMALL: f32 = 0.667;
 // And finer a hand from the eye, where a texel is wider than a pixel (m).
@@ -343,28 +345,31 @@ fn clings(p: vec3<f32>, n: vec3<f32>, by: f32, over: f32, foot: f32) -> f32 {
     }
     let right = vec2<f32>(dot(way, seen_right), -dot(up, seen_right)) / SPLASH_TILE;
     let down = vec2<f32>(dot(way, seen_down), -dot(up, seen_down)) / SPLASH_TILE;
-    var thrown = textureSampleGrad(splash, foam_sampler, on / SPLASH_TILE, right, down);
+    var thrown = textureSampleGrad(splash, foam_sampler, on / SPLASH_TILE, SPLASH_ROPES, right, down);
     if (near > 0.0) {
-        let small = textureSampleGrad(splash, foam_sampler, on / (SPLASH_TILE * SPLASH_SMALL), right / SPLASH_SMALL, down / SPLASH_SMALL);
-        thrown = mix(thrown, small, near);
+        let small = on / (SPLASH_TILE * SPLASH_SMALL);
+        let drops = textureSampleGrad(splash, foam_sampler, small, SPLASH_DROPS, right / SPLASH_SMALL, down / SPLASH_SMALL);
+        thrown = mix(thrown, drops, near);
     }
-    let wider = textureSampleGrad(splash, foam_sampler, on / (SPLASH_TILE * SPLASH_WIDER) + 0.37, right / SPLASH_WIDER, down / SPLASH_WIDER).r;
+    let wide = on / (SPLASH_TILE * SPLASH_WIDER) + 0.37;
+    let wider = textureSampleGrad(splash, foam_sampler, wide, SPLASH_ROPES, right / SPLASH_WIDER, down / SPLASH_WIDER).r;
     let share = max(over / max(hem, 1e-3), -1.3 * over / CLINGS_UNDER);
     // The sheet goes first, then its ropes, and the drops that flew off it last.
     let goes = 1.3 * (1.0 - exp(-1.1 * share)) - 0.06;
     let close = 1.0 - smoothstep(SPLASH_CLOSE.x, SPLASH_CLOSE.y, foot);
     if (close > 0.0) {
-        let finer = textureSampleGrad(splash, foam_sampler, on / (SPLASH_TILE * SPLASH_FINER) + 0.61, right / SPLASH_FINER, down / SPLASH_FINER);
+        let fine = on / (SPLASH_TILE * SPLASH_FINER) + 0.61;
+        let finer = textureSampleGrad(splash, foam_sampler, fine, SPLASH_DROPS, right / SPLASH_FINER, down / SPLASH_FINER);
         thrown += close * vec4<f32>(SPLASH_WANDERS, 0.6, 0.6, 0.6) * (finer - vec4<f32>(0.45, thrown.g, 0.5, 0.5));
     }
     let left = thrown.r + SPLASH_WANDERS * (wider - 0.45) - goes;
     let crisp = saturate(left / mix(0.08, 0.5, smoothstep(SPLASH_SETTLES.x, SPLASH_SETTLES.y, foot)) + 0.5);
-    // Near the eye its thin lets her through and its dips are paler: lit as a solid, it was plaster.
-    let ropes = crisp * mix(mix(0.38, 0.95, saturate(left / 0.5)), mix(0.18, 0.93, smoothstep(0.0, 0.6, left)), near);
+    // Thin ropes let her through, a drop hardly does: as clear as they, it was brown.
+    let ropes = crisp * mix(mix(0.38, 0.95, saturate(left / 0.5)), mix(0.5, 0.95, smoothstep(0.0, 0.35, left)), near);
     // Between them a film of it still runs down her: cut out white or bare, it was fur.
-    let film = 0.34 * saturate(1.0 - 0.8 * share) * saturate((left + 0.35) / 0.4);
-    foam_clung_stands = mix(thrown.g, 0.51 + 0.49 * thrown.g, near);
-    let climbs = (thrown.ba - 0.5) * (2.0 * SPLASH_STEEPEST * mix(1.0, 0.4, near));
+    let film = mix(0.34, 0.18, near) * saturate(1.0 - 0.8 * share) * saturate((left + 0.35) / 0.4);
+    foam_clung_stands = thrown.g;
+    let climbs = (thrown.ba - 0.5) * (2.0 * SPLASH_STEEPEST);
     foam_clung_leans = up * climbs.y - way * climbs.x;
     let under = smoothstep(-CLINGS_UNDER, -0.6 * CLINGS_UNDER, over);
     return max(ropes, film) * under * smoothstep(0.03, 0.25, white) * (1.0 - smoothstep(0.06, 0.2, foot));

@@ -104,6 +104,8 @@ const LACE: &[u8] = include_bytes!("pictures/sea_lace.png");
 const FROTH: &[u8] = include_bytes!("pictures/sea_froth.png");
 /// And thrown up her plates (`tools/make_sea_splash.py`), told as the froth is.
 const SPLASH: &[u8] = include_bytes!("pictures/sea_splash.png");
+/// The same near the eye (`tools/make_sea_drops.py`), where its ropes were a web.
+const DROPS: &[u8] = include_bytes!("pictures/sea_drops.png");
 const DRAWN_SIZE: usize = 1024;
 
 fn drawn(png: &[u8]) -> image::DynamicImage {
@@ -129,6 +131,10 @@ pub(crate) fn froth() -> Vec<[u8; 4]> {
 
 pub(crate) fn splash() -> Vec<[u8; 4]> {
     in_four(SPLASH)
+}
+
+pub(crate) fn drops() -> Vec<[u8; 4]> {
+    in_four(DROPS)
 }
 
 /// Each level half the last, its texels' means, down to one.
@@ -158,36 +164,58 @@ pub(crate) fn texture<const N: usize>(
     label: &str,
     picture: Vec<[u8; N]>,
 ) -> wgpu::TextureView {
+    made(device, queue, label, vec![picture]).create_view(&Default::default())
+}
+
+/// Pictures of one size, each a layer.
+pub(crate) fn layered<const N: usize>(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    label: &str,
+    pictures: Vec<Vec<[u8; N]>>,
+) -> wgpu::TextureView {
+    made(device, queue, label, pictures).create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2Array),
+        ..Default::default()
+    })
+}
+
+fn made<const N: usize>(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    label: &str,
+    pictures: Vec<Vec<[u8; N]>>,
+) -> wgpu::Texture {
     use wgpu::util::DeviceExt;
-    let side = picture.len().isqrt() as u32;
-    let levels = levels(picture);
+    let side = pictures[0].len().isqrt() as u32;
+    let layers: Vec<Vec<u8>> = (pictures.into_iter())
+        .map(|picture| levels(picture).concat())
+        .collect();
     let format = match N {
         1 => wgpu::TextureFormat::R8Unorm,
         2 => wgpu::TextureFormat::Rg8Unorm,
         _ => wgpu::TextureFormat::Rgba8Unorm,
     };
-    device
-        .create_texture_with_data(
-            queue,
-            &wgpu::TextureDescriptor {
-                label: Some(label),
-                size: wgpu::Extent3d {
-                    width: side,
-                    height: side,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: levels.len() as u32,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
+    device.create_texture_with_data(
+        queue,
+        &wgpu::TextureDescriptor {
+            label: Some(label),
+            size: wgpu::Extent3d {
+                width: side,
+                height: side,
+                depth_or_array_layers: layers.len() as u32,
             },
-            wgpu::util::TextureDataOrder::MipMajor,
-            &levels.concat(),
-        )
-        .create_view(&Default::default())
+            mip_level_count: side.ilog2() + 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        },
+        wgpu::util::TextureDataOrder::LayerMajor,
+        &layers.concat(),
+    )
 }
 
 #[cfg(test)]
@@ -235,11 +263,12 @@ mod tests {
         tiles(&lace());
         tiles(&froth());
         tiles(&splash());
+        tiles(&drops());
     }
 
     #[test]
     fn froth_and_splash_are_level_in_all_and_read_as_they_were_drawn() {
-        for picture in [froth(), splash()] {
+        for picture in [froth(), splash(), drops()] {
             for c in [2, 3] {
                 let sum: u64 = picture.iter().map(|texel| u64::from(texel[c])).sum();
                 let mean = sum as f32 / picture.len() as f32;
@@ -248,12 +277,14 @@ mod tests {
         }
         let froth_tool = include_str!("../../../tools/make_sea_froth.py");
         let splash_tool = include_str!("../../../tools/make_sea_splash.py");
+        let drops_tool = include_str!("../../../tools/make_sea_drops.py");
         let ocean = include_str!("shaders/ocean.wgsl");
         let wash = include_str!("shaders/sea_wash.wgsl");
         for (tool, drawn, shader, read) in [
             (froth_tool, "TILE", ocean, "FROTH_TILE"),
             (froth_tool, "STEEPEST", ocean, "FROTH_STEEPEST"),
             (splash_tool, "TILE", wash, "SPLASH_TILE"),
+            (drops_tool, "TILE", wash, "SPLASH_TILE"),
             (froth_tool, "STEEPEST", wash, "SPLASH_STEEPEST"),
         ] {
             let told = tool

@@ -340,7 +340,7 @@ pub(crate) struct OceanGpu {
     /// `foam_veil.rs`'s, for her water inside.
     pub veil: wgpu::TextureView,
     froth: wgpu::TextureView,
-    /// Water thrown up her plates; the frame's binding 42.
+    /// Water thrown up her plates, and near the eye; the frame's binding 42.
     pub splash: wgpu::TextureView,
     pipeline: wgpu::RenderPipeline,
     vertices: wgpu::Buffer,
@@ -415,7 +415,8 @@ impl OceanGpu {
         let veil =
             crate::sea_foam::texture(device, queue, "foam veil", crate::foam_veil::picture());
         let froth = crate::sea_foam::texture(device, queue, "froth", crate::sea_foam::froth());
-        let splash = crate::sea_foam::texture(device, queue, "splash", crate::sea_foam::splash());
+        let thrown = vec![crate::sea_foam::splash(), crate::sea_foam::drops()];
+        let splash = crate::sea_foam::layered(device, queue, "splash", thrown);
         let parts = Parts {
             uniform: &uniform,
             sim: &sim,
