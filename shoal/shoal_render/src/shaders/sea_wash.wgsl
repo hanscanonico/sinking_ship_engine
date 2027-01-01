@@ -11,6 +11,12 @@
 
 const WAKES_TEXEL: f32 = 0.1;
 const WAKES_LAST_MIP: f32 = 4.0;
+// Metres a side of the foam's picture, of its finer bubbles', and of tools/make_sea_froth.py's.
+const FOAM_TILE: f32 = 9.0;
+const FOAM_FINE_TILE: f32 = 3.1;
+const FROTH_TILE: f32 = 0.55;
+// How fast that goes down the wind over the water, m/s.
+const FOAM_DRIFT: f32 = 0.4;
 // A liner's own wave at 11.5 m/s, metres: a slower ship's bow wave and wash are so much smaller.
 const HER_WAVE: f32 = 84.7;
 // Of the height the sea she runs into would leap to, her bow wave's, and its least (m).
@@ -87,6 +93,13 @@ fn value_noise(p: vec2<f32>) -> f32 {
     let e = foam_hash01(c + vec2<i32>(0, 1));
     let h = foam_hash01(c + vec2<i32>(1, 1));
     return mix(mix(a, b, u.x), mix(e, h, u.x), u.y);
+}
+
+// Where the foam's picture is read over the water resting at `p`, from above and from below.
+fn foam_rides(p: vec2<f32>, t: f32) -> vec2<f32> {
+    let q = p - sea_contact.wind.xy * (FOAM_DRIFT * t);
+    let warp = vec2<f32>(value_noise(q * 0.31 + t * 0.05), value_noise(q * 0.31 + vec2<f32>(9.2, 4.7) - t * 0.04));
+    return q + warp * 1.1;
 }
 
 // Height, its slopes, foam; nothing past the window.

@@ -69,7 +69,7 @@ const SAME: &[(Told, Told)] = &[
         ("drawing/room_daylight.rs", "MOST"),
     ),
     (
-        ("render/ocean.wgsl", "FOAM_DRIFT"),
+        ("render/sea_wash.wgsl", "FOAM_DRIFT"),
         ("render/wakes.rs", "DRIFT"),
     ),
     (

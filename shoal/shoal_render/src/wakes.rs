@@ -25,7 +25,7 @@ const SEEN_FROM: f32 = 60.0;
 const GATHERS: f32 = 4.0;
 /// Seconds after the last stir that the window is still stepped.
 const SETTLES: f32 = 25.0;
-/// `foam_at`'s drift in `ocean.wgsl`, m/s down the wind.
+/// `foam_rides`'s drift in `sea_wash.wgsl`, m/s down the wind.
 const DRIFT: f32 = 0.4;
 const UNIFORM_STRIDE: u64 = 1792;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;

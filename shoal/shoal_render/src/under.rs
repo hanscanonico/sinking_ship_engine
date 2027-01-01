@@ -35,14 +35,22 @@ struct UnderU {
     waves: [f32; 4],
 }
 
+/// What the open sea is drawn from, seen from in it.
+#[derive(Clone)]
+pub(crate) struct SeaFace {
+    /// Its cascades' slopes.
+    pub leans: wgpu::TextureView,
+    pub lace: wgpu::TextureView,
+    pub froth: wgpu::TextureView,
+}
+
 pub(crate) struct UnderGpu {
     uniform: wgpu::Buffer,
     layout: wgpu::BindGroupLayout,
     in_her: wgpu::RenderPipeline,
     at_sea: wgpu::RenderPipeline,
     group: wgpu::BindGroup,
-    /// The sea's cascades' slopes.
-    leans: wgpu::TextureView,
+    sea: SeaFace,
 }
 
 impl UnderGpu {
@@ -51,7 +59,7 @@ impl UnderGpu {
         frame_layout: &wgpu::BindGroupLayout,
         targets: &Targets,
         sampler: &wgpu::Sampler,
-        leans: wgpu::TextureView,
+        sea: SeaFace,
     ) -> UnderGpu {
         let layout = bind::layout(
             device,
@@ -63,6 +71,8 @@ impl UnderGpu {
                 bind::BOTH.sampler(3),
                 bind::FRAGMENT.texture(4, wgpu::TextureViewDimension::D2Array),
                 bind::BOTH.depth(5, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.texture(6, wgpu::TextureViewDimension::D2),
+                bind::FRAGMENT.texture(7, wgpu::TextureViewDimension::D2),
             ],
         );
         let pl = bind::pipeline_layout(device, "under", &[frame_layout, &layout]);
@@ -86,14 +96,14 @@ impl UnderGpu {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let group = group(device, &layout, &uniform, targets, sampler, &leans);
+        let group = group(device, &layout, &uniform, targets, sampler, &sea);
         UnderGpu {
             in_her: pipeline("under"),
             at_sea: pipeline("under_sea"),
             uniform,
             layout,
             group,
-            leans,
+            sea,
         }
     }
 
@@ -104,7 +114,7 @@ impl UnderGpu {
             &self.uniform,
             targets,
             sampler,
-            &self.leans,
+            &self.sea,
         );
     }
 
@@ -162,7 +172,7 @@ fn group(
     uniform: &wgpu::Buffer,
     targets: &Targets,
     sampler: &wgpu::Sampler,
-    leans: &wgpu::TextureView,
+    sea: &SeaFace,
 ) -> wgpu::BindGroup {
     bind::group(
         device,
@@ -173,8 +183,10 @@ fn group(
             bind::view(1, &targets.scene_color_view),
             bind::view(2, &targets.scene_depth_view),
             bind::sampler(3, sampler),
-            bind::view(4, leans),
+            bind::view(4, &sea.leans),
             bind::view(5, &targets.depth_view),
+            bind::view(6, &sea.lace),
+            bind::view(7, &sea.froth),
         ],
     )
 }

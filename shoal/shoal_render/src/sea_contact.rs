@@ -1,7 +1,7 @@
 //! Where the sea meets a hull: frame bindings 34 to 36, `sea_contact.wgsl` (ADR 0048, 0066).
 
 use bytemuck::{Pod, Zeroable};
-use glam::Mat4;
+use glam::{Mat4, Vec2};
 
 use crate::ocean::OceanSettings;
 use crate::ocean_spectrum::{CASCADES, PATCHES, SIZE};
@@ -45,6 +45,7 @@ pub(crate) struct SeaContactU {
     sea: [f32; 4],
     stream: [f32; 4],
     told: [f32; 4],
+    wind: [f32; 4],
     cascades: [[f32; 4]; CASCADES],
     to_hull: [[f32; 4]; 4],
     ends: [f32; 4],
@@ -85,6 +86,10 @@ pub(crate) fn uniform(sea: Option<&OceanSettings>, hull: Option<&HullAfloat>) ->
         sea: [level, drawn, height, 0.0],
         stream: sea.map_or([0.0; 4], |o| [o.gone.x, o.gone.y, o.going.x, o.going.y]),
         told: sea.map_or([0.0; 4], |o| [o.told, o.wash, 0.0, 0.0]),
+        wind: sea.map_or([0.0; 4], |o| {
+            let way = o.wind_dir.normalize_or(Vec2::X);
+            [way.x, way.y, 0.0, 0.0]
+        }),
         cascades: PATCHES.map(|p| [1.0 / p, p / SIZE as f32, 0.0, 0.0]),
         to_hull: Mat4::IDENTITY.to_cols_array_2d(),
         ends: [0.0, 1.0, 0.0, 0.0],
@@ -232,6 +237,7 @@ mod tests {
             ("sea", offset_of!(SeaContactU, sea)),
             ("stream", offset_of!(SeaContactU, stream)),
             ("told", offset_of!(SeaContactU, told)),
+            ("wind", offset_of!(SeaContactU, wind)),
             ("cascades", offset_of!(SeaContactU, cascades)),
             ("to_hull", offset_of!(SeaContactU, to_hull)),
             ("ends", offset_of!(SeaContactU, ends)),

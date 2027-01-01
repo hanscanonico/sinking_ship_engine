@@ -281,7 +281,7 @@ mod tests {
         let ocean = include_str!("shaders/ocean.wgsl");
         let wash = include_str!("shaders/sea_wash.wgsl");
         for (tool, drawn, shader, read) in [
-            (froth_tool, "TILE", ocean, "FROTH_TILE"),
+            (froth_tool, "TILE", wash, "FROTH_TILE"),
             (froth_tool, "STEEPEST", ocean, "FROTH_STEEPEST"),
             (splash_tool, "TILE", wash, "SPLASH_TILE"),
             (drops_tool, "TILE", wash, "SPLASH_TILE"),

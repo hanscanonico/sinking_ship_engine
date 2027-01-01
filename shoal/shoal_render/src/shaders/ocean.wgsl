@@ -182,16 +182,13 @@ const WASH_FOAM: f32 = 0.8;
 // The sea's significant heights (m) up to which it hardly slaps at it, and from which all it can.
 const WASH_NONE: f32 = 0.1;
 const WASH_WHOLE: f32 = 0.55;
-// Metres a side of the foam's picture, its finer bubbles', and its texels.
-const FOAM_TILE: f32 = 9.0;
-const FOAM_FINE_TILE: f32 = 3.1;
+// Metres a side of the foam's picture as its grain, and the picture's texels.
 const FOAM_GRAIN_TILE: f32 = 0.9;
 const LACE_TEXELS: f32 = 1024.0;
 const FOAM_ALBEDO: f32 = 0.72;
 // Foam near the eye: a pixel's metres it is whole and gone at.
 const FROTH_NEAR: vec2<f32> = vec2<f32>(0.0025, 0.0085);
-// tools/make_sea_froth.py's: metres a side of its picture, and the steepest it tells.
-const FROTH_TILE: f32 = 0.55;
+// tools/make_sea_froth.py's: the steepest its picture tells.
 const FROTH_STEEPEST: f32 = 2.0;
 // How much wider its second reading is, and that one's share of where it tears.
 const FROTH_SECOND: f32 = 2.7;
@@ -248,7 +245,6 @@ const BOILS_MOST: f32 = 0.85;
 const BOILS_HIGH: f32 = 0.11;
 // Metres its heaps and its swells are told over.
 const FOAM_SWELLS: vec2<f32> = vec2<f32>(0.35, 1.8);
-const FOAM_DRIFT: f32 = 0.4;
 // Metres from a heap of foam's top to its foot.
 const FOAM_HEAPS: f32 = 0.16;
 // How far past the edge of its shade light still reaches in it, as a cosine.
@@ -1495,14 +1491,13 @@ fn foam_sunk(at: vec2<f32>, later: vec2<f32>, turn: f32, least: f32, foot: f32) 
 
 // A sheet where fresh, lace as it thins; drawn along `flow` in two phases, never stretched.
 fn foam_at(p: vec2<f32>, flow: vec2<f32>, t: f32, whole: f32, foot: f32) -> Foam {
-    let q = p - ocean.wind.xy * (FOAM_DRIFT * t);
-    let warp = vec2<f32>(value_noise(q * 0.31 + t * 0.05), value_noise(q * 0.31 + vec2<f32>(9.2, 4.7) - t * 0.04));
+    let rides = foam_rides(p, t);
     let phase = fract(t / SKIRT_FLOW_PERIOD);
-    var at = q + warp * 1.1 - flow * ((phase - 0.5) * SKIRT_FLOW_PERIOD);
+    var at = rides - flow * ((phase - 0.5) * SKIRT_FLOW_PERIOD);
     let step = max(0.015, foot);
     let near_eye = 1.0 - smoothstep(FROTH_NEAR.x, FROTH_NEAR.y, foot);
     foam_boils = select(BOILS_MOST * smoothstep(BOILS.x, BOILS.y, whole) * (1.0 - near_eye), 0.0, air.eye.w > 0.5);
-    var later = q + warp * 1.1 - flow * ((fract(phase + 0.5) - 0.5) * SKIRT_FLOW_PERIOD) + vec2<f32>(3.3, 1.9);
+    var later = rides - flow * ((fract(phase + 0.5) - 0.5) * SKIRT_FLOW_PERIOD) + vec2<f32>(3.3, 1.9);
     var turn = select(0.0, abs(2.0 * phase - 1.0), any(flow != vec2<f32>(0.0)));
     // By how fast it slides: whole from the least on, it cut the foam along a ruled line.
     if (air.eye.w < 0.5) { turn *= smoothstep(0.0, FLOW_TURNS, length(flow)); }

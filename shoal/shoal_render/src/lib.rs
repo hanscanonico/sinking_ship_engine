@@ -679,7 +679,7 @@ impl Renderer {
             &layouts.frame,
             &targets,
             &linear_clamp,
-            ocean_gpu.leans_view().clone(),
+            ocean_gpu.face(),
         );
         let frame_bind_group = frame_group::make(
             device,

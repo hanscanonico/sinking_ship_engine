@@ -11,6 +11,9 @@
 @group(1) @binding(4) var leans: texture_2d_array<f32>;
 // The frame's depth once the sea is drawn; `depth` is from before.
 @group(1) @binding(5) var with_sea: texture_depth_2d;
+// The sea's foam, as `ocean.wgsl` has it: its rafts, and its bubbles.
+@group(1) @binding(6) var under_lace: texture_2d<f32>;
+@group(1) @binding(7) var under_froth: texture_2d<f32>;
 
 const IOR: f32 = 1.333;
 // Lost a metre: of a look, of the day on its way down; and sent on a metre, of the light there.
@@ -41,6 +44,16 @@ const RIPPLES_BEND: f32 = 0.55;
 const ABOVE: f32 = 4.0;
 // Of the day on it, what foam lets down through it.
 const FOAM_LETS: f32 = 0.55;
+// Through its thinnest and its thickest, and how much its bubbles part that.
+const FOAM_THIN: vec2<f32> = vec2<f32>(1.9, 0.35);
+const FOAM_BUBBLED: f32 = 1.7;
+// Close up, a pixel's metres its finer bubbles are whole and gone at, and metres a side of those.
+const FOAM_CLOSE: vec2<f32> = vec2<f32>(0.0002, 0.0009);
+const FOAM_CLOSE_TILE: f32 = 0.13;
+// The water in it takes the red first.
+const FOAM_HUE: vec3<f32> = vec3<f32>(0.80, 0.98, 1.0);
+// Of the light the water sends up, what it sends down again.
+const FOAM_SENDS: f32 = 0.6;
 const DRAWN_FOOT: f32 = 0.12;
 // Metres either side of where the face should cut the near plane that the cut is looked for.
 const CUT_WITHIN: f32 = 0.04;
@@ -106,11 +119,17 @@ fn sun_in_water() -> vec3<f32> {
     return vec3<f32>(aside.x, sqrt(max(1.0 - dot(aside, aside), 0.0)), aside.y);
 }
 
-// As `ocean.wgsl` draws it, her wash on it: without, the near plane cut the sea open.
-fn drawn_high(at: vec2<f32>) -> f32 {
+// Where the water drawn there rests before its orbit, as `ocean.wgsl` reads it by.
+fn rests(at: vec2<f32>) -> vec2<f32> {
     let here = at - sea_contact.stream.xy;
     var rest = here;
     for (var k = 0; k < 4; k = k + 1) { rest = here - waves_move(rest, DRAWN_FOOT).xz; }
+    return rest;
+}
+
+// As `ocean.wgsl` draws it, her wash on it: without, the near plane cut the sea open.
+fn drawn_high(at: vec2<f32>) -> f32 {
+    let rest = rests(at);
     return sea_contact.sea.x + waves_move(rest, DRAWN_FOOT).y + wash_high(rest, DRAWN_FOOT);
 }
 
@@ -331,10 +350,10 @@ fn to_waves(uv: vec2<f32>, eye: vec3<f32>, dir: vec3<f32>, solid: f32, over_eye:
 }
 
 // The waves from below: the sky through them within the window, the water mirrored beside it.
-fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32) -> vec3<f32> {
+fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32, pixel: f32) -> vec3<f32> {
     let at = eye + dir * s;
-    let water = at.xz - sea_contact.stream.xy;
-    let lean = leaning(water, max(2.0 * foot, 0.03));
+    let rest = rests(at.xz);
+    let lean = leaning(rest, max(2.0 * foot, 0.03));
     let squeeze = max(1.0 - 0.5 * lean.z, 0.35);
     let n = normalize(vec3<f32>(-lean.x / squeeze, 1.0, -lean.y / squeeze));
     let cos_in = max(dot(dir, n), 0.0);
@@ -378,11 +397,42 @@ fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32) -> vec
         }
     }
     let clear = mix(through, below, back);
-    // Her foam from below: a dim white ceiling, darkest where it is heaped.
-    let white = max(wakes_at(water, foot).w, way_wash(at.xz, foot).foam);
-    let torn = value_noise(water * 3.1) * 0.3 + value_noise(water * 11.0 + 3.0) * 0.35 + value_noise(water * 43.0 + 7.0) * 0.35;
-    let covered = smoothstep(0.62 - 0.5 * white, 0.74 - 0.4 * white, torn) * smoothstep(0.04, 0.2, white);
-    return mix(clear, i.day * (FOAM_LETS / 3.1416 * max(2.6 - 3.2 * torn, 0.15) * pre_exposure()), 0.88 * covered);
+    let white = max(wakes_at(rest, foot).w, way_wash(at.xz, foot).foam);
+    if (white < 0.02) { return clear; }
+    let foam = foam_under(foam_rides(rest, g.camera_pos.w), dir, cos_in, pixel, white);
+    // The day comes through it: dark where it is heaped, bright where it is a film of bubbles.
+    let lit = i.day * FOAM_HUE * (FOAM_LETS / 3.1416 * mix(FOAM_THIN.x, FOAM_THIN.y, foam.thick) * foam.bubbles);
+    let sent = day_sent(i.day, vec3<f32>(0.0, -1.0, 0.0), 0.0, FARTHEST) * FOAM_SENDS;
+    return mix(clear, (lit + sent) * pre_exposure(), foam.covers);
+}
+
+struct FoamUnder {
+    covers: f32,
+    thick: f32,
+    bubbles: f32,
+};
+
+// Its own picture from below, by the shape of a pixel that lies long: of noise alone it was a slab.
+fn foam_under(water: vec2<f32>, dir: vec3<f32>, cos_in: f32, pixel: f32, white: f32) -> FoamUnder {
+    let way = normalize(dir.xz + vec2<f32>(1e-5, 0.0));
+    let on = way * (pixel / max(cos_in, 0.06));
+    let aside = vec2<f32>(-way.y, way.x) * pixel;
+    let turns = mat2x2<f32>(0.803, 0.596, -0.596, 0.803);
+    let raft = textureSampleGrad(under_lace, foam_sampler, water / FOAM_TILE, on / FOAM_TILE, aside / FOAM_TILE).r;
+    let small = turns * (1.0 / FOAM_FINE_TILE);
+    let fine = textureSampleGrad(under_lace, foam_sampler, small * water, small * on, small * aside).r;
+    let froth = textureSampleGrad(under_froth, foam_sampler, water / FROTH_TILE, on / FROTH_TILE, aside / FROTH_TILE).y;
+    let high = 0.5 + 1.25 * (raft * 0.62 + fine * 0.30 + froth * 0.12 - 0.52);
+    let least = 1.05 - 1.15 * white;
+    var out: FoamUnder;
+    out.covers = smoothstep(least - 0.12, least + 0.12, high) * smoothstep(0.02, 0.12, white);
+    out.thick = clamp((high - least) * 1.5, 0.0, 1.0);
+    // A hand off a bubble is wider than the picture has it: finer ones on those.
+    let close = 1.0 - smoothstep(FOAM_CLOSE.x, FOAM_CLOSE.y, pixel);
+    let tiny = turns * (1.0 / FOAM_CLOSE_TILE);
+    let finer = textureSampleGrad(under_froth, foam_sampler, tiny * water, tiny * on, tiny * aside).y;
+    out.bubbles = clamp(1.0 + FOAM_BUBBLED * (froth - 0.5 + close * (finer - 0.5)), 0.15, 2.4);
+    return out;
 }
 
 @fragment
@@ -414,7 +464,7 @@ fn fs(i: Sea) -> @location(0) vec4<f32> {
 
     var light = vec3<f32>(0.0);
     if (to_face < far) {
-        light = waves_under(i, eye, dir, to_face, pixel / max(abs(dir.y), 0.06));
+        light = waves_under(i, eye, dir, to_face, pixel / max(abs(dir.y), 0.06), pixel);
     } else if (z > 0.0 && far < FARTHEST) {
         light = textureLoad(scene, vec2<i32>(uv * vec2<f32>(textureDimensions(scene))), 0).rgb;
         let at = eye + dir * far;
