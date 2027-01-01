@@ -1,6 +1,6 @@
 # 0645 — Foam from below is torn by its bubbles
 
-Status: accepted (2027-01-01)
+Status: accepted (2027-01-01); revised by 0651 (its edge)
 
 Summary: foam seen from in the sea is torn near the eye by the same bubbles and in the same places as from over it (`froth_at`): `FROTH_NEAR`, `FROTH_SECOND`, `FROTH_SHARES`, `FROTH_THIRD`, `FROTH_CLOSE`, `FROTH_TEARS`, `FROTH_EDGE` and `FOAM_GRAIN_TILE` are told once, in `sea_wash.wgsl`, and read by `ocean.wgsl` and `under_sea.wgsl`; its edge by 0.4 of that (`FOAM_HOLDS`), the rest only within its sheets, or its web falls to crumbs; less the longer a pixel lies on it; its bubbles part the light nearly twice as much (`FOAM_BUBBLED`), and her shadow falls on it, with 0.3 of the sun left in it (`FOAM_STRAYS`)
 

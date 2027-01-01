@@ -1,6 +1,6 @@
 # 0644 — Foam overhead is lit from behind
 
-Status: accepted (2027-01-01); revised by 0645 (how much its thinnest hides, and the sun in her shadow)
+Status: accepted (2027-01-01); revised by 0645 (how much its thinnest hides, and the sun in her shadow); revised by 0651 (how the foam from below is lit, near the eye)
 
 Summary: seen from in the sea, foam lets through less light the thicker it lies (`FOAM_STOPS` in `under_sea.wgsl`), the sun's too and most of it toward the sun (`FOAM_GLOWS`), turns sea green as it thickens, and is half seen through at its thinnest (`FOAM_VEILS`), where it was one even pale tone; what is drawn in the frame is seen through the face and mirrored in it by the waves and a fifth of the ripples (`SEEN_RIPPLED`), and the mirror takes four looks, the bright ones weighing less (`solid_round`), so that her side bends in one piece and is no crumbs; the finest cascade leans the face by its whole slope, not by 0.55 of it
 
