@@ -17,6 +17,11 @@ const FOAM_FINE_TILE: f32 = 3.1;
 const FROTH_TILE: f32 = 0.55;
 // How fast that goes down the wind over the water, m/s.
 const FOAM_DRIFT: f32 = 0.4;
+// The second sheet of ripples' turn: its cosine and sine.
+const CROSSED: vec2<f32> = vec2<f32>(0.8253, 0.5647);
+// The ripples near the eye: the finest cascade so many times smaller, and how steep.
+const FINE_SMALL: vec2<f32> = vec2<f32>(3.7, 9.3);
+const FINE_LEANS: f32 = 0.6;
 // A liner's own wave at 11.5 m/s, metres: a slower ship's bow wave and wash are so much smaller.
 const HER_WAVE: f32 = 84.7;
 // Of the height the sea she runs into would leap to, her bow wave's, and its least (m).
