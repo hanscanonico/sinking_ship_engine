@@ -1,6 +1,6 @@
 # 0634 — Water thrown up her is fine by the eye, and meets the sea
 
-Status: accepted (2027-01-01)
+Status: accepted (2027-01-01); revised by 0636 (how far off her the sea is churned at her foot)
 
 Summary: in a match water thrown up her plates is drawn small, thin and hardly leant near the eye (`SPLASH_NEAR`, a pixel's reach under 1 to 2 mm; `SPLASH_SMALL`), never bare there, and higher where the sea 0.9 m off her stands higher than at her (`strikes` in `clings`, `sea_wash.wgsl`); farther off it is 0629's as it was; at any distance her plates are told the sea's height with her wash carried along by the waves' sideways shift (`came` in `sea_wetness`), as they were not, so its foam hung 10 to 20 cm over the sea; and the sea is churned white at her foot (`CHURNED`, `ocean.wgsl`)
 

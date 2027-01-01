@@ -8,11 +8,16 @@ use crate::ocean_spectrum::{CASCADES, PATCHES, SIZE};
 
 /// Evenly from her aft end to her fore end.
 pub const HULL_STATIONS: usize = 32;
+/// Evenly from her keel to her sheer, at each station.
+pub const HULL_HEIGHTS: usize = 32;
 pub const HULL_PAST: usize = 8;
 pub const HULL_LIGHTS: usize = 512;
 
 /// Her lights' share aft of each step from her aft end to her fore end, 1 a whole side's.
 pub type LightsAlong = [f32; HULL_LIGHTS];
+
+/// Her half breadth at each height, station by station.
+pub type Sides = [[f32; HULL_STATIONS]; HULL_HEIGHTS];
 
 /// One hull (ADR 0066), in her space: x along, y up, z across, middle line at z = 0.
 #[derive(Clone, Debug, PartialEq)]
@@ -20,10 +25,11 @@ pub struct HullAfloat {
     pub to_hull: Mat4,
     pub aft: f32,
     pub fore: f32,
-    /// Per station, at her waterline; 0 where she has none.
+    /// Per station, her widest from her waterline half way up to her sheer; 0 where she has none.
     pub half_breadth: [f32; HULL_STATIONS],
     pub sheer: [f32; HULL_STATIONS],
     pub keel: [f32; HULL_STATIONS],
+    pub sides: Sides,
     /// A world point of her now to where it was `span` seconds ago; identity for none.
     pub moved: Mat4,
     pub span: f32,
@@ -45,6 +51,7 @@ pub(crate) struct SeaContactU {
     breadth: [[f32; 4]; HULL_STATIONS / 4],
     sheer: [[f32; 4]; HULL_STATIONS / 4],
     keel: [[f32; 4]; HULL_STATIONS / 4],
+    sides: [[[f32; 4]; HULL_STATIONS / 4]; HULL_HEIGHTS],
     moved: [[f32; 4]; 4],
     past_y: [[f32; 4]; HULL_PAST],
     past_age: [[f32; 4]; HULL_PAST / 4],
@@ -84,6 +91,7 @@ pub(crate) fn uniform(sea: Option<&OceanSettings>, hull: Option<&HullAfloat>) ->
         breadth: [[0.0; 4]; HULL_STATIONS / 4],
         sheer: [[0.0; 4]; HULL_STATIONS / 4],
         keel: [[0.0; 4]; HULL_STATIONS / 4],
+        sides: [[[0.0; 4]; HULL_STATIONS / 4]; HULL_HEIGHTS],
         moved: Mat4::IDENTITY.to_cols_array_2d(),
         past_y: [[0.0; 4]; HULL_PAST],
         past_age: [[0.0; 4]; HULL_PAST / 4],
@@ -101,6 +109,7 @@ pub(crate) fn uniform(sea: Option<&OceanSettings>, hull: Option<&HullAfloat>) ->
     u.breadth = packed(&h.half_breadth.map(|b| b.max(0.0)));
     u.sheer = packed(&h.sheer);
     u.keel = packed(&h.keel);
+    u.sides = h.sides.map(|at| packed(&at));
     u.moved = h.moved.to_cols_array_2d();
     for (k, (age, m)) in h.past.iter().take(past).enumerate() {
         // The second row: the world height of the point that long ago.
@@ -156,6 +165,7 @@ mod tests {
             half_breadth: [10.0; HULL_STATIONS],
             sheer: [18.0; HULL_STATIONS],
             keel: [0.0; HULL_STATIONS],
+            sides: std::array::from_fn(|height| [height as f32; HULL_STATIONS]),
             moved: Mat4::from_translation(Vec3::new(0.0, 0.5, 0.0)),
             span: 2.0,
             past: (0..HULL_PAST + 3)
@@ -189,6 +199,7 @@ mod tests {
         assert_eq!(u.ends, [-100.0, 120.0, 0.5, HULL_PAST as f32]);
         assert_eq!(u.breadth[7][3], 10.0);
         assert_eq!(u.sheer[0][0], 18.0);
+        assert_eq!((u.sides[0][7][3], u.sides[5][0][0]), (0.0, 5.0));
         // Row y of a translation by (0, k, 0): (0, 1, 0, k).
         assert_eq!(u.past_y[3], [0.0, 1.0, 0.0, 3.0]);
         assert_eq!(u.past_age[1][3], 71.0);
@@ -227,6 +238,7 @@ mod tests {
             ("breadth", offset_of!(SeaContactU, breadth)),
             ("sheer", offset_of!(SeaContactU, sheer)),
             ("keel", offset_of!(SeaContactU, keel)),
+            ("sides", offset_of!(SeaContactU, sides)),
             ("moved", offset_of!(SeaContactU, moved)),
             ("past_y", offset_of!(SeaContactU, past_y)),
             ("past_age", offset_of!(SeaContactU, past_age)),
@@ -239,6 +251,7 @@ mod tests {
             assert_eq!(m.offset as usize, offset, "{name}");
         }
         assert!(src.contains(&format!("const HULL_STATIONS: u32 = {}u;", HULL_STATIONS)));
+        assert!(src.contains(&format!("const HULL_HEIGHTS: u32 = {HULL_HEIGHTS}u;")));
         assert!(src.contains(&format!("const HULL_LIGHTS: u32 = {HULL_LIGHTS}u;")));
         assert!(src.contains(&format!(
             "const CONTACT_HALF_TEXEL: f32 = {};",

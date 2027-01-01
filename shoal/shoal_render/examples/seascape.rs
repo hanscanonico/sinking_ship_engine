@@ -73,6 +73,7 @@ fn main() {
         half_breadth: [9.0; HULL_STATIONS],
         sheer: [7.25; HULL_STATIONS],
         keel: [-2.0; HULL_STATIONS],
+        sides: [[9.0; HULL_STATIONS]; HULL_HEIGHTS],
         moved: at(0.05, 0.0375) * inverse,
         span: 2.0,
         past: [5.0f32, 15.0, 30.0, 60.0, 90.0, 120.0, 150.0]

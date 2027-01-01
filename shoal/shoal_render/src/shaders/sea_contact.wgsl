@@ -17,6 +17,8 @@ struct SeaContact {
     breadth: array<vec4<f32>, 8>,
     sheer: array<vec4<f32>, 8>,
     keel: array<vec4<f32>, 8>,
+    // Her half breadth there at HULL_HEIGHTS heights, evenly from her keel to her sheer.
+    sides: array<array<vec4<f32>, 8>, 32>,
     // A world point of the hull now to where it was `1 / ends.z` seconds ago.
     moved: mat4x4<f32>,
     // Youngest first: the world height a hull point stood at then, as a row; the ages (s).
@@ -34,6 +36,7 @@ struct SeaContact {
 @group(0) @binding(36) var contact_sampler: sampler;
 
 const HULL_STATIONS: u32 = 32u;
+const HULL_HEIGHTS: u32 = 32u;
 const HULL_LIGHTS: u32 = 512u;
 const CONTACT_LAST_MIP: f32 = 8.0;
 // A cascade's texel `i` holds the sea `i` texels from the origin (ocean.wgsl's cascade_uv).
@@ -83,7 +86,7 @@ fn hull_to_world_dir(d: vec3<f32>) -> vec3<f32> {
     return (vec4<f32>(d, 0.0) * sea_contact.to_hull).xyz;
 }
 
-// Half-breadth at the waterline, sheer and keel.
+// Her widest half breadth over the waterline, her sheer and her keel.
 fn hull_section(x: f32) -> vec3<f32> {
     let ends = sea_contact.ends;
     let s = clamp((x - ends.x) / max(ends.y - ends.x, 1e-3), 0.0, 1.0) * f32(HULL_STATIONS - 1u);
@@ -101,6 +104,22 @@ fn hull_section(x: f32) -> vec3<f32> {
         sea_contact.keel[j / 4u][j % 4u],
     );
     return mix(a, b, f);
+}
+
+// How far off her `q` lies by her lines, beside her or over her sheer; none within her.
+fn off_her(q: vec3<f32>) -> f32 {
+    let ends = sea_contact.ends;
+    let x = clamp(q.x, ends.x, ends.y);
+    let along = (x - ends.x) / max(ends.y - ends.x, 1e-3) * f32(HULL_STATIONS - 1u);
+    let i = min(u32(along), HULL_STATIONS - 2u);
+    let j = i + 1u;
+    let section = hull_section(x);
+    let up = saturate((q.y - section.z) / max(section.y - section.z, 1e-3)) * f32(HULL_HEIGHTS - 1u);
+    let low = min(u32(up), HULL_HEIGHTS - 2u);
+    let under = mix(sea_contact.sides[low][i / 4u][i % 4u], sea_contact.sides[low][j / 4u][j % 4u], along - f32(i));
+    let over = mix(sea_contact.sides[low + 1u][i / 4u][i % 4u], sea_contact.sides[low + 1u][j / 4u][j % 4u], along - f32(i));
+    let beside = max(abs(q.z) - mix(under, over, up - f32(low)), 0.0);
+    return length(vec3<f32>(q.x - x, beside, max(q.y - section.y, 0.0)));
 }
 
 // How far her wash has taken over from what a hull that lies still beats up.

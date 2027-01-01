@@ -89,6 +89,7 @@ mod tests {
             half_breadth,
             sheer: [10.0; HULL_STATIONS],
             keel: [-10.0; HULL_STATIONS],
+            sides: [half_breadth; shoal_render::HULL_HEIGHTS],
             moved: Mat4::IDENTITY,
             span: 0.1,
             past: Vec::new(),
