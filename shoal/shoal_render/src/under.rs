@@ -3,6 +3,7 @@
 use crate::bind;
 use crate::raster::{self, Raster};
 use crate::targets::Targets;
+use crate::wgsl::Sources;
 use crate::HDR_FORMAT;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec2, Vec3};
@@ -47,10 +48,43 @@ pub(crate) struct SeaFace {
 pub(crate) struct UnderGpu {
     uniform: wgpu::Buffer,
     layout: wgpu::BindGroupLayout,
-    in_her: wgpu::RenderPipeline,
-    at_sea: wgpu::RenderPipeline,
+    pub passes: Passes,
     group: wgpu::BindGroup,
     sea: SeaFace,
+}
+
+pub(crate) struct Passes {
+    in_her: wgpu::RenderPipeline,
+    at_sea: wgpu::RenderPipeline,
+}
+
+impl Passes {
+    fn new(
+        device: &wgpu::Device,
+        frame_layout: &wgpu::BindGroupLayout,
+        layout: &wgpu::BindGroupLayout,
+        sources: &Sources,
+    ) -> Passes {
+        let pl = bind::pipeline_layout(device, "under", &[frame_layout, layout]);
+        let pipeline = |name: &str| {
+            let module = crate::shader_module::shader_of(device, name, name, sources);
+            Raster {
+                label: name,
+                layout: Some(&pl),
+                module: &module,
+                vertex: "vs",
+                corners: &[],
+                cull: None,
+                depth: None,
+                fragment: Some(("fs", &[Some(HDR_FORMAT.into())])),
+            }
+            .made(device)
+        };
+        Passes {
+            in_her: pipeline("under"),
+            at_sea: pipeline("under_sea"),
+        }
+    }
 }
 
 impl UnderGpu {
@@ -60,6 +94,7 @@ impl UnderGpu {
         targets: &Targets,
         sampler: &wgpu::Sampler,
         sea: SeaFace,
+        sources: &Sources,
     ) -> UnderGpu {
         let layout = bind::layout(
             device,
@@ -75,21 +110,6 @@ impl UnderGpu {
                 bind::FRAGMENT.texture(7, wgpu::TextureViewDimension::D2),
             ],
         );
-        let pl = bind::pipeline_layout(device, "under", &[frame_layout, &layout]);
-        let pipeline = |name: &str| {
-            let module = crate::shader(device, name, name);
-            Raster {
-                label: name,
-                layout: Some(&pl),
-                module: &module,
-                vertex: "vs",
-                corners: &[],
-                cull: None,
-                depth: None,
-                fragment: Some(("fs", &[Some(HDR_FORMAT.into())])),
-            }
-            .made(device)
-        };
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("under"),
             size: std::mem::size_of::<UnderU>() as u64,
@@ -98,13 +118,21 @@ impl UnderGpu {
         });
         let group = group(device, &layout, &uniform, targets, sampler, &sea);
         UnderGpu {
-            in_her: pipeline("under"),
-            at_sea: pipeline("under_sea"),
+            passes: Passes::new(device, frame_layout, &layout, sources),
             uniform,
             layout,
             group,
             sea,
         }
+    }
+
+    pub fn passes_from(
+        &self,
+        device: &wgpu::Device,
+        frame_layout: &wgpu::BindGroupLayout,
+        sources: &Sources,
+    ) -> Passes {
+        Passes::new(device, frame_layout, &self.layout, sources)
     }
 
     pub fn resize(&mut self, device: &wgpu::Device, targets: &Targets, sampler: &wgpu::Sampler) {
@@ -159,7 +187,10 @@ impl UnderGpu {
             timer.render("under"),
         );
         let at_sea = sea && water.lean.is_none();
-        pass.set_pipeline(if at_sea { &self.at_sea } else { &self.in_her });
+        pass.set_pipeline(match at_sea {
+            true => &self.passes.at_sea,
+            false => &self.passes.in_her,
+        });
         pass.set_bind_group(0, frame, &[]);
         pass.set_bind_group(1, &self.group, &[]);
         pass.draw(0..3, 0..1);

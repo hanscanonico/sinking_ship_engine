@@ -1,6 +1,7 @@
 //! Lit transparent cards drawn back to front after sky and sea, premultiplied (ADR 0011, 0401).
 
 use crate::raster::{self, Raster};
+use crate::wgsl::Sources;
 use crate::{bind, texture, TextureHandle};
 use bytemuck::Zeroable;
 use glam::{Vec3, Vec4};
@@ -307,9 +308,7 @@ impl Grown {
 }
 
 pub(crate) struct SpritesGpu {
-    pipeline: wgpu::RenderPipeline,
-    /// Also writes its cover into the transparent pass's reactive mask (ADR 0037).
-    reactive_pipeline: wgpu::RenderPipeline,
+    pub passes: Passes,
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     cards: Grown,
@@ -321,23 +320,21 @@ pub(crate) struct SpritesGpu {
     pub runs: Vec<Run>,
 }
 
-impl SpritesGpu {
-    pub fn new(device: &wgpu::Device, frame_layout: &wgpu::BindGroupLayout) -> Self {
-        let mut entries = vec![
-            bind::BOTH.storage(0),
-            bind::VERTEX.storage(1),
-            bind::FRAGMENT.sampler(2),
-        ];
-        let pictures = (0..PICTURES as u32)
-            .map(|i| bind::FRAGMENT.texture(3 + i, wgpu::TextureViewDimension::D2));
-        entries.extend(pictures);
-        let layout = bind::layout(device, "sprites", &entries);
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            ..texture::linear("sprites")
-        });
-        let module = crate::shader(device, "sprites", "sprites");
-        let pl = bind::pipeline_layout(device, "sprites", &[frame_layout, &layout]);
+pub(crate) struct Passes {
+    plain: wgpu::RenderPipeline,
+    /// Also writes its cover into the transparent pass's reactive mask (ADR 0037).
+    reactive: wgpu::RenderPipeline,
+}
+
+impl Passes {
+    fn new(
+        device: &wgpu::Device,
+        frame_layout: &wgpu::BindGroupLayout,
+        layout: &wgpu::BindGroupLayout,
+        sources: &Sources,
+    ) -> Passes {
+        let module = crate::shader_module::shader_of(device, "sprites", "sprites", sources);
+        let pl = bind::pipeline_layout(device, "sprites", &[frame_layout, layout]);
         let blend = wgpu::BlendComponent {
             src_factor: wgpu::BlendFactor::One,
             dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
@@ -380,16 +377,39 @@ impl SpritesGpu {
             blend: None,
             write_mask: wgpu::ColorWrites::empty(),
         };
-        let pipeline = make("sprites", "fs_plain", &[Some(hdr.clone())]);
-        let reactive_pipeline = make(
-            "sprites reactive",
-            "fs",
-            &[Some(hdr), Some(reactive), Some(motion)],
-        );
+        Passes {
+            plain: make("sprites", "fs_plain", &[Some(hdr.clone())]),
+            reactive: make(
+                "sprites reactive",
+                "fs",
+                &[Some(hdr), Some(reactive), Some(motion)],
+            ),
+        }
+    }
+}
+
+impl SpritesGpu {
+    pub fn new(
+        device: &wgpu::Device,
+        frame_layout: &wgpu::BindGroupLayout,
+        sources: &Sources,
+    ) -> Self {
+        let mut entries = vec![
+            bind::BOTH.storage(0),
+            bind::VERTEX.storage(1),
+            bind::FRAGMENT.sampler(2),
+        ];
+        let pictures = (0..PICTURES as u32)
+            .map(|i| bind::FRAGMENT.texture(3 + i, wgpu::TextureViewDimension::D2));
+        entries.extend(pictures);
+        let layout = bind::layout(device, "sprites", &entries);
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            ..texture::linear("sprites")
+        });
         let first = 256;
         SpritesGpu {
-            pipeline,
-            reactive_pipeline,
+            passes: Passes::new(device, frame_layout, &layout, sources),
             layout,
             sampler,
             cards: Grown::new(
@@ -407,6 +427,15 @@ impl SpritesGpu {
             laid: Laid::default(),
             runs: Vec::new(),
         }
+    }
+
+    pub fn passes_from(
+        &self,
+        device: &wgpu::Device,
+        frame_layout: &wgpu::BindGroupLayout,
+        sources: &Sources,
+    ) -> Passes {
+        Passes::new(device, frame_layout, &self.layout, sources)
     }
 
     /// Returns how many sprites have a stale texture handle: they are not drawn.
@@ -480,9 +509,9 @@ impl SpritesGpu {
             return 0;
         }
         pass.set_pipeline(if reactive {
-            &self.reactive_pipeline
+            &self.passes.reactive
         } else {
-            &self.pipeline
+            &self.passes.plain
         });
         pass.set_bind_group(0, frame, &[]);
         for r in &self.runs {

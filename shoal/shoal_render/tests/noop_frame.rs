@@ -865,6 +865,33 @@ fn a_live_capture_draws_its_frame_once() {
     assert!(r.drawn() > 16, "{}", r.drawn());
 }
 
+/// ADR 0648: in and out of the sea, by files of its own; what those change past it is named.
+#[test]
+fn a_moment_is_captured_by_another_set_of_shaders() {
+    let mut r = Renderer::new(noop_context(), 64, 48, frame_pool());
+    r.antialias = Antialias::Taa;
+    r.ocean = Some(OceanSettings::default());
+    let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
+    let paint = r.add_material(&MaterialDesc::default());
+    let items = [DrawItem::new(ball, paint, Mat4::IDENTITY)];
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    let mut same = r.shader_set(ShaderFiles::new());
+    assert!(same.left_as_built.is_empty(), "{:?}", same.left_as_built);
+    for height in [2.0, -2.0] {
+        let cam = Camera::look_at(Vec3::new(6.0, height, 0.0), Vec3::ZERO);
+        let (w, h, px) = r.capture_by(&mut same, &items, &cam, &light);
+        assert_eq!((w, h, px.len()), (64, 48, 64 * 48 * 4));
+        r.capture(&items, &cam, &light);
+    }
+    let shaders = concat!(env!("CARGO_MANIFEST_DIR"), "/src/shaders/");
+    let added = |name: &str| {
+        let text = std::fs::read_to_string(format!("{shaders}{name}.wgsl")).expect("a shader");
+        (name.to_string(), format!("{text}\nfn added() {{}}\n"))
+    };
+    let other = r.shader_set(ShaderFiles::from([added("ocean"), added("taa")]));
+    assert_eq!(other.left_as_built, ["taa"]);
+}
+
 #[test]
 fn a_lost_device_is_a_failure_not_a_panic() {
     let r = Renderer::new(noop_context(), 64, 64, frame_pool());

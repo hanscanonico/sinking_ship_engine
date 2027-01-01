@@ -2,6 +2,7 @@
 
 use crate::raster::{self, Raster};
 use crate::targets::SceneViews;
+use crate::wgsl::Sources;
 use crate::{bind, texture};
 use std::sync::Arc;
 
@@ -342,7 +343,7 @@ pub(crate) struct OceanGpu {
     froth: wgpu::TextureView,
     /// Water thrown up her plates, and near the eye; the frame's binding 42.
     pub splash: wgpu::TextureView,
-    pipeline: wgpu::RenderPipeline,
+    pub pipeline: wgpu::RenderPipeline,
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     index_count: u32,
@@ -361,6 +362,7 @@ impl OceanGpu {
         frame_layout: &wgpu::BindGroupLayout,
         contact: (&wgpu::Buffer, u64),
         scene: &SceneViews,
+        sources: &Sources,
     ) -> Self {
         use wgpu::util::DeviceExt;
         let cascades = |binding| bind::BOTH.texture(binding, wgpu::TextureViewDimension::D2Array);
@@ -425,27 +427,7 @@ impl OceanGpu {
             froth: &froth,
         };
         let bind_group = group(device, &layout, &parts, scene);
-        let module = crate::shader(device, "ocean", "ocean");
-        let pl = bind::pipeline_layout(device, "ocean", &[frame_layout, &layout]);
-        let pipeline = Raster {
-            label: "ocean",
-            layout: Some(&pl),
-            module: &module,
-            vertex: "vs",
-            corners: &[Some(wgpu::VertexBufferLayout {
-                array_stride: 8,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &wgpu::vertex_attr_array![0 => Float32x2],
-            })],
-            cull: None,
-            depth: Some(raster::depth(
-                crate::DEPTH_FORMAT,
-                true,
-                wgpu::CompareFunction::Greater,
-            )),
-            fragment: Some(("fs", &[Some(crate::HDR_FORMAT.into())])),
-        }
-        .made(device);
+        let pipeline = pipeline(device, frame_layout, &layout, sources);
         let (verts, idx) = polar_grid(GRID_RADIUS, 256);
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("ocean grid"),
@@ -475,6 +457,15 @@ impl OceanGpu {
             layout,
             bind_group,
         }
+    }
+
+    pub fn pipeline_from(
+        &self,
+        device: &wgpu::Device,
+        frame_layout: &wgpu::BindGroupLayout,
+        sources: &Sources,
+    ) -> wgpu::RenderPipeline {
+        pipeline(device, frame_layout, &self.layout, sources)
     }
 
     pub fn write(
@@ -568,6 +559,35 @@ impl OceanGpu {
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..self.index_count, 0, 0..1);
     }
+}
+
+fn pipeline(
+    device: &wgpu::Device,
+    frame_layout: &wgpu::BindGroupLayout,
+    layout: &wgpu::BindGroupLayout,
+    sources: &Sources,
+) -> wgpu::RenderPipeline {
+    let module = crate::shader_module::shader_of(device, "ocean", "ocean", sources);
+    let pl = bind::pipeline_layout(device, "ocean", &[frame_layout, layout]);
+    Raster {
+        label: "ocean",
+        layout: Some(&pl),
+        module: &module,
+        vertex: "vs",
+        corners: &[Some(wgpu::VertexBufferLayout {
+            array_stride: 8,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &wgpu::vertex_attr_array![0 => Float32x2],
+        })],
+        cull: None,
+        depth: Some(raster::depth(
+            crate::DEPTH_FORMAT,
+            true,
+            wgpu::CompareFunction::Greater,
+        )),
+        fragment: Some(("fs", &[Some(crate::HDR_FORMAT.into())])),
+    }
+    .made(device)
 }
 
 /// The sea's own share of its bind group.

@@ -75,6 +75,8 @@ mod rigging;
 mod sashes;
 pub mod seen;
 #[cfg(feature = "dev")]
+mod shader_sets;
+#[cfg(feature = "dev")]
 mod shot;
 pub mod sinking;
 mod skirt_cloth;
@@ -462,11 +464,21 @@ pub fn run() {
         return bake();
     }
     keep_shaders();
+    // Before the wait for a place, as the built-in ones are (ADR 0444).
+    #[cfg(feature = "dev")]
+    let sets =
+        shader_sets::ShaderSets::read(&args.shaders).unwrap_or_else(|why| crash::fatal(&why));
     #[cfg(feature = "dev")]
     let beside = beside_argued(&args);
     #[cfg(not(feature = "dev"))]
     let beside: Option<String> = None;
     let play = readied(&args, beside.as_deref());
+    #[cfg(feature = "dev")]
+    let play = {
+        let mut play = play;
+        play.dev.sets = sets;
+        play
+    };
     #[cfg(feature = "dev")]
     if args.stills() {
         return shot::shoot(play, &shot::argued(&args));

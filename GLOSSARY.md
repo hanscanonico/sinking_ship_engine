@@ -908,6 +908,10 @@ A still the game takes of itself from a place fixed ahead. In a trailer or the i
 filmed take.
 _Avoid_: screenshot, capture, render
 
+**Shader set**:
+A folder of shader files a playtest's shots are also taken by, in the build's own files' place.
+_Avoid_: variant, hot reload (nothing is watched), permutation
+
 **Looks**:
 The fixed shots across the fleet, compared pixel by pixel with their baseline. Always "the
 looks".

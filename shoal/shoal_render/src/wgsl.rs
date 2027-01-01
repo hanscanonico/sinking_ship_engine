@@ -1,5 +1,6 @@
 //! Shader modules from `#import name` lines, each file put in the first time only (ADR 0061).
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 const FILES: &[(&str, &str)] = &[
@@ -158,8 +159,17 @@ fn put<'a>(
 
 /// What the shaders have wrong, as wgpu would find it, with the file and line at fault (ADR 0444).
 pub fn broken_shaders() -> Option<String> {
+    broken_shaders_with(&ShaderFiles::new())
+}
+
+/// As `broken_shaders`, with `others` in the place of the built-in files they are named for.
+pub fn broken_shaders_with(others: &ShaderFiles) -> Option<String> {
+    let files = |name: &str| others.get(name).map(String::as_str).or(file(name));
+    let added = others.keys().map(String::as_str);
+    let built_in = names().map(|name| -> &str { name });
+    let all = built_in.chain(added.filter(|name| file(name).is_none()));
     let mut wrong: Vec<Fault> = Vec::new();
-    for fault in names().filter_map(|name| fault(name, file)) {
+    for fault in all.filter_map(|name| fault(name, files)) {
         // A file at fault is so in every module that imports it.
         if wrong.iter().all(|told| told.place != fault.place) {
             wrong.push(fault);
@@ -264,16 +274,56 @@ pub(crate) fn extension_file(extension: Option<&crate::MaterialExtension>) -> St
     }
 }
 
-/// `extension` is an `extension_file`.
-pub(crate) fn source_with(name: &str, extension: &str) -> String {
-    compose_from(name, |n| {
-        if n == EXTENSION {
-            Some(extension)
-        } else {
-            file(n)
+/// Shader files by name, without `.wgsl`, to stand in for the built-in ones (ADR 0648).
+pub type ShaderFiles = BTreeMap<String, String>;
+
+/// What a renderer's passes are made from: the built-in files, or others in their place.
+#[derive(Clone)]
+pub(crate) struct Sources {
+    extension: String,
+    others: ShaderFiles,
+}
+
+impl Sources {
+    pub fn built_in(extension: Option<&crate::MaterialExtension>) -> Sources {
+        Sources {
+            extension: extension_file(extension),
+            others: ShaderFiles::new(),
         }
-    })
-    .unwrap_or_else(|e| panic!("shader `{name}`: {e}"))
+    }
+
+    pub fn with(&self, others: ShaderFiles) -> Sources {
+        Sources {
+            extension: self.extension.clone(),
+            others,
+        }
+    }
+
+    fn file(&self, name: &str) -> Option<&str> {
+        if name == EXTENSION {
+            return Some(&self.extension);
+        }
+        self.others.get(name).map(String::as_str).or(file(name))
+    }
+
+    pub fn source(&self, name: &str) -> String {
+        compose_from(name, |n| self.file(n)).unwrap_or_else(|e| panic!("shader `{name}`: {e}"))
+    }
+
+    /// The built-in modules with a stage of their own that `other` would have made otherwise.
+    pub fn changed_in(&self, other: &Sources) -> Vec<&'static str> {
+        let stages = ["@vertex", "@fragment", "@compute"];
+        let code = |text: &str| -> Vec<String> {
+            (text.lines())
+                .map(|line| line.split("//").next().unwrap_or("").trim().to_string())
+                .filter(|line| !line.is_empty())
+                .collect()
+        };
+        names()
+            .filter(|name| file(name).is_some_and(|text| stages.iter().any(|s| text.contains(s))))
+            .filter(|name| code(&self.source(name)) != code(&other.source(name)))
+            .collect()
+    }
 }
 
 /// Panics on a bad import: a bug in the shaders, which the tests below catch.
@@ -382,10 +432,10 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, height: vec2<f32>, hand: f32,
                 .into(),
             vec4s: 3,
         };
-        let ext = extension_file(Some(&extension));
-        assert!(ext.contains("var<uniform> mat_ext: array<vec4<f32>, 3>;"));
+        let sources = Sources::built_in(Some(&extension));
+        assert!((sources.extension).contains("var<uniform> mat_ext: array<vec4<f32>, 3>;"));
         for name in ["pbr", "clear", "skin_pbr"] {
-            let src = source_with(name, &ext);
+            let src = sources.source(name);
             assert!(src.contains("mat_ext[2].x * own"), "{name}");
             let m = module(name, &src);
             naga::valid::Validator::new(
@@ -397,6 +447,37 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, height: vec2<f32>, hand: f32,
         }
         assert_eq!(extension_file(None), file(EXTENSION).unwrap());
         assert!(source("plating").contains("if (mat.extension.x > 0.0) {"));
+    }
+
+    fn in_place_of(name: &str, text: &str) -> ShaderFiles {
+        ShaderFiles::from([(name.to_string(), text.to_string())])
+    }
+
+    #[test]
+    fn a_file_in_anothers_place_is_read_and_what_it_changes_named() {
+        let own = Sources::built_in(None);
+        let ocean = file("ocean").expect("ocean.wgsl");
+        let noted = own.with(in_place_of("ocean", &format!("// A note.\n\n{ocean}")));
+        assert!(noted.source("ocean").contains("// A note."));
+        assert_eq!(own.changed_in(&noted), [""; 0], "a comment draws nothing");
+        let added = format!("{ocean}\nfn added() {{}}\n");
+        let other = own.with(in_place_of("ocean", &added));
+        assert_eq!(own.changed_in(&other), ["ocean"]);
+        let common = format!(
+            "{}\nfn added() {{}}\n",
+            file("common").expect("common.wgsl")
+        );
+        let wide = own.changed_in(&own.with(in_place_of("common", &common)));
+        assert!(wide.contains(&"pbr") && wide.contains(&"ocean"), "{wide:?}");
+        assert!(!wide.contains(&"common"), "it has no stage of its own");
+    }
+
+    #[test]
+    fn a_fault_in_a_file_in_anothers_place_is_told() {
+        let told = broken_shaders_with(&in_place_of("ocean", "fn {")).expect("a fault");
+        assert!(told.starts_with("ocean.wgsl:1"), "{told}");
+        let told = broken_shaders_with(&in_place_of("new", "#import nowhere")).expect("a fault");
+        assert!(told.contains("new.wgsl imports `nowhere`"), "{told}");
     }
 
     fn declared(m: &naga::Module) -> BTreeSet<String> {

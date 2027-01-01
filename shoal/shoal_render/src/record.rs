@@ -571,7 +571,7 @@ impl Renderer {
             let Some(people) = people else {
                 continue;
             };
-            pass.set_pipeline(&self.skin.lamp_shadow);
+            pass.set_pipeline(&self.skin.passes.lamp_shadow);
             pass.set_bind_group(1, &self.skin.palette_group, &[]);
             for one in people {
                 let Some(m) = self.skin.mesh(one.mesh) else {
@@ -622,7 +622,7 @@ impl Renderer {
         stats.draw_calls += mine.len() as u32;
         laps.lap(&mut pass, "shadows: items");
         if steps.end > batches.len() && !prep.skin.is_empty() {
-            pass.set_pipeline(&self.skin.shadow);
+            pass.set_pipeline(&self.skin.passes.shadow);
             pass.set_bind_group(0, &self.shadow.bind_groups[c], &[]);
             pass.set_bind_group(1, &self.skin.palette_group, &[]);
             for b in prep.skin.iter().filter(|b| b.is_seen(1 + c)) {
@@ -699,7 +699,7 @@ impl Renderer {
         }
         laps.lap(&mut pass, "depth prepass: items");
         if steps.end > batches.len() && !prep.skin.is_empty() {
-            let depth = &self.skin.depth;
+            let depth = &self.skin.passes.depth;
             let (drawn, _, _) = self.draw_people(&mut pass, prep, depth, Lit::default());
             stats.draw_calls += drawn;
             commands += drawn;
@@ -785,7 +785,7 @@ impl Renderer {
         }
         if !prep.skin.is_empty() {
             let (drawn, instances, triangles) =
-                self.draw_people(&mut pass, prep, &self.skin.pbr, lit);
+                self.draw_people(&mut pass, prep, &self.skin.passes.pbr, lit);
             stats.draw_calls += drawn;
             stats.instances += instances;
             stats.triangles += triangles;
@@ -856,7 +856,7 @@ impl Renderer {
         prep: &Prepared,
         stats: &mut FrameStats,
     ) -> u32 {
-        pass.set_pipeline(&self.skin.fringe);
+        pass.set_pipeline(&self.skin.passes.fringe);
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
         pass.set_bind_group(2, &self.skin.palette_group, &[]);
         let mut commands = 0;
