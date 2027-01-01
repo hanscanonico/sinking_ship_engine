@@ -174,6 +174,7 @@ const JOINS_HER: f32 = 0.14;
 // How white the sea is churned at her foot, and metres off her by the mean.
 const CHURNED: f32 = 0.95;
 const CHURNED_WIDE: f32 = 0.9;
+const FAR_FROM_HER: f32 = 1000.0;
 const CONTACT_FOAM: f32 = 0.4;
 // Metres of wash about what stands in the sea: ice, a boat, wreckage.
 const WASH: f32 = 2.8;
@@ -686,6 +687,14 @@ fn clumped(world: vec2<f32>, rest: vec2<f32>, foot: f32) -> f32 {
     return 2.0 * smoothstep(0.24, 0.76, gathers) - 1.0;
 }
 
+// How torn what lies against her plates is, 0..1.
+fn ragged_by_her(world: vec3<f32>, rest: vec2<f32>, t: f32, off: f32) -> f32 {
+    if (off >= FAR_FROM_HER) { return 0.5; }
+    let by = hers_in_water(world.xz).x;
+    return value_noise(vec2<f32>(by * 3.7, 0.4 * t)) * 0.5 + value_noise(vec2<f32>(by * 13.0, 0.9 * t + 5.0)) * 0.3
+        + value_noise(rest * 41.0) * 0.2;
+}
+
 // Beaten all over alike, her wash was one net of one mesh from her side to a cut edge.
 fn broken_up(foam: f32, parts: f32) -> f32 {
     // What she is beating now holds together, all of it under way: torn there, her bow stood bare.
@@ -920,6 +929,11 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     // Bubbles drift out a metre or two under its edge: cut off with it, the foam was a decal.
     let fringe = select(wakes_at(i.rest, FRINGE).w, 0.0, air.eye.w > 0.5);
     let beside = max(max(fringe, wake.w), max(wash.foam, bow.foam));
+    // By her lines: by what is seen behind, the foam was cut along her bilge and where she ends.
+    let at_her = hull_local(i.world);
+    let by_lines = select(FAR_FROM_HER, off_her(at_her), drawn && hull_given() && air.eye.w < 0.5);
+    var from_her = by_lines;
+    let ragged = ragged_by_her(i.world, i.rest, t, by_lines);
     if (drawn) {
         let uv = i.clip.xy * g.screen.zw;
         let here = behind_at(uv);
@@ -931,24 +945,19 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
             let off = min(off_solid(i.world, uv, here.xyz), gap);
             // Torn, not a collar; and none along her side, whose wash is her skirt's.
             let torn = smoothstep(0.3, 0.7, value_noise(i.rest * 4.3 - t * 0.35) * 0.6 + lying.x * 0.8 + 0.25 * laps);
-            let hers = hull_local(i.world);
             let ends = sea_contact.ends;
-            let by_her = hull_given() && hers.x > ends.x - 8.0 && hers.x < ends.y + 8.0 && abs(hers.z) < hull_section(hers.x).x + 8.0;
+            let wide_by = abs(at_her.z) - hull_section(at_her.x).x;
+            let by_her = hull_given() && at_her.x > ends.x - 8.0 && at_her.x < ends.y + 8.0 && wide_by < 8.0;
             let slaps = smoothstep(WASH_NONE, WASH_WHOLE, ocean.wind.z);
             let reach = WASH * mix(0.12, 1.0, slaps) * laps + 0.5 * foot;
             let wash = (1.0 - smoothstep(0.1, 1.0, off / reach)) * mix(0.35, 1.0, torn);
             line = max(line, select(wash, 0.0, by_her) * (WASH_FOAM * mix(0.3, 1.0, slaps)) * (1.0 - smoothstep(350.0, 900.0, dist)));
             if (by_her && air.eye.w < 0.5) {
-                let by = hers_in_water(i.world.xz).x;
-                let ragged = value_noise(vec2<f32>(by * 3.7, 0.4 * t)) * 0.5 + value_noise(vec2<f32>(by * 13.0, 0.9 * t + 5.0)) * 0.3
-                    + value_noise(i.rest * 41.0) * 0.2;
                 // By her lines too, less what she flares: a hand's or a rivet's edge alone scratched the sea.
-                let from_her = max(off, abs(hers.z) - hull_section(hers.x).x - 0.25);
-                joins = 1.0 - smoothstep(vec2<f32>(0.25, 0.0), vec2<f32>(1.0, 0.14), vec2<f32>(from_her / (JOINS_HER * (0.15 + 1.7 * ragged))));
-                // What falls back off her is churned white at her foot: bare, the sea was cut there with a knife.
-                let heaps = 0.6 * value_noise(vec2<f32>(by * 1.1, 0.25 * t + 17.0)) + 0.4 * ragged;
-                let churned = smoothstep(0.02, 0.25, beside);
-                line = max(line, CHURNED * churned * (1.0 - smoothstep(0.15, 1.0, from_her / (CHURNED_WIDE * (0.2 + 1.6 * heaps) + 0.5 * foot))));
+                let plates = max(off, wide_by - 0.25) / (JOINS_HER * (0.15 + 1.7 * ragged));
+                joins = 1.0 - smoothstep(vec2<f32>(0.25, 0.0), vec2<f32>(1.0, 0.14), vec2<f32>(plates));
+                // Her lines are straight from station to station: against her plates, by them as seen.
+                from_her = mix(min(off, by_lines), by_lines, smoothstep(0.3, 0.8, by_lines));
                 // No deeper than the foam on her goes, and to her plates alone: a fender stands off her.
                 let hung = hull_local(here.xyz);
                 joins *= (1.0 - smoothstep(0.03, 0.12, foot)) * (1.0 - smoothstep(0.05, 0.11, i.world.y - here.y))
@@ -966,6 +975,12 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
             beaten = max(beaten, HEM_HIDDEN * plates * smoothstep(0.0, 0.12, fringe));
         }
         body = mix(seen.light, body, max(seen.veil, min(beaten, 1.0)));
+    }
+    if (from_her < FAR_FROM_HER) {
+        // What falls back off her is churned white at her foot: bare, the sea was cut there with a knife.
+        let heaps = 0.6 * value_noise(vec2<f32>(hers_in_water(i.world.xz).x * 1.1, 0.25 * t + 17.0)) + 0.4 * ragged;
+        let reach = CHURNED_WIDE * (0.2 + 1.6 * heaps) + 0.5 * foot;
+        line = max(line, CHURNED * smoothstep(0.02, 0.25, beside) * (1.0 - smoothstep(0.15, 1.0, from_her / reach)));
     }
     var parts = 0.0;
     if (max(max(wake.w, skirt.cover), wash.foam) > 0.0) { parts = clumped(i.world.xz, i.rest, foot); }

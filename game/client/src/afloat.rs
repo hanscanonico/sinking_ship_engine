@@ -4,7 +4,9 @@ use crate::sinking::plan::Track;
 use drawing::hull_shape::HullShape;
 use drawing::side_lights::{self, SideLight};
 use glam::{DMat4, DQuat, DVec3, Mat4};
-use shoal_render::{HullAfloat, LightsAlong, HULL_LIGHTS, HULL_PAST, HULL_STATIONS};
+use shoal_render::{
+    HullAfloat, LightsAlong, Sides, HULL_HEIGHTS, HULL_LIGHTS, HULL_PAST, HULL_STATIONS,
+};
 use sim::ship_layout::ShipLayout;
 use sim::ticks::Ticks;
 
@@ -29,6 +31,7 @@ struct Shape {
     half_breadth: [f32; HULL_STATIONS],
     sheer: [f32; HULL_STATIONS],
     keel: [f32; HULL_STATIONS],
+    sides: Sides,
 }
 
 impl HullPlan {
@@ -55,6 +58,7 @@ impl HullPlan {
             half_breadth: [0.0; HULL_STATIONS],
             sheer: [0.0; HULL_STATIONS],
             keel: [0.0; HULL_STATIONS],
+            sides: [[0.0; HULL_STATIONS]; HULL_HEIGHTS],
         };
         let spacing = (fore - aft) / (HULL_STATIONS - 1) as f64;
         for k in 0..HULL_STATIONS {
@@ -68,6 +72,18 @@ impl HullPlan {
             shape.half_breadth[k] = shell.widest(x, waterline, sheer) as f32;
             shape.sheer[k] = highest.unwrap_or(sheer) as f32;
             shape.keel[k] = deepest.unwrap_or(keel) as f32;
+            let (low, high) = (f64::from(shape.keel[k]), f64::from(shape.sheer[k]));
+            let mut wide = 0.0;
+            for (step, at) in shape.sides.iter_mut().enumerate() {
+                let up = step as f64 / (HULL_HEIGHTS - 1) as f64;
+                // At her very keel she has no breadth to tell; just over it, her flat floor's.
+                let y = (low + (high - low) * up).max(low + 0.02);
+                // Over her sheer she is as wide as there; under her keel there is none of her.
+                wide = Some(0.5 * (shell.breadth(x, y, 1).abs() + shell.breadth(x, y, -1).abs()))
+                    .filter(|half| half.is_finite())
+                    .unwrap_or(wide);
+                at[k] = wide as f32;
+            }
         }
         HullPlan {
             shape: Some(shape),
@@ -85,6 +101,7 @@ impl HullPlan {
             half_breadth: shape.half_breadth,
             sheer: shape.sheer,
             keel: shape.keel,
+            sides: shape.sides,
             moved: Mat4::IDENTITY,
             span: MOTION_SPAN as f32,
             past: Vec::new(),
@@ -186,6 +203,7 @@ mod tests {
                 half_breadth: [8.0; HULL_STATIONS],
                 sheer: [12.0; HULL_STATIONS],
                 keel: [0.0; HULL_STATIONS],
+                sides: [[1.0; HULL_STATIONS]; HULL_HEIGHTS],
             }),
             lights: Vec::new(),
         };
@@ -215,12 +233,52 @@ mod tests {
                 half_breadth: [1.0; HULL_STATIONS],
                 sheer: [3.0; HULL_STATIONS],
                 keel: [0.0; HULL_STATIONS],
+                sides: [[1.0; HULL_STATIONS]; HULL_HEIGHTS],
             }),
             lights: Vec::new(),
         };
         let a = plan.afloat(Mat4::IDENTITY, None).expect("afloat");
         assert_eq!(a.moved, Mat4::IDENTITY);
         assert!(a.past.is_empty());
+    }
+
+    #[test]
+    fn her_sides_are_told_as_she_is_built_where_the_sea_meets_her() {
+        for ship in [
+            "barque",
+            "ferry",
+            "freighter",
+            "steamer",
+            "titanic",
+            "trawler",
+            "tug",
+        ] {
+            let layout = std::sync::Arc::clone(&bots::config(ship, 1, 4).ship);
+            let shell = HullShape::of(&layout);
+            let waterline = layout.structure.as_ref().expect(ship).waterline_y;
+            let plan = HullPlan::of_shell(&shell, waterline);
+            let shape = plan.shape.expect(ship);
+            let spacing = (shape.fore - shape.aft) / (HULL_STATIONS - 1) as f32;
+            for k in 1..HULL_STATIONS - 1 {
+                let x = f64::from(shape.aft + spacing * k as f32);
+                let (low, high) = (f64::from(shape.keel[k]), f64::from(shape.sheer[k]));
+                let rises = (high - low) / (HULL_HEIGHTS - 1) as f64;
+                for step in 0..HULL_HEIGHTS - 1 {
+                    let y = low + rises * (step as f64 + 0.5);
+                    // Her counter's floor is a ledge: a step of height lower or higher will do.
+                    let built =
+                        [y - 0.5 * rises, y, y + 0.5 * rises].map(|y| shell.breadth(x, y, 1).abs());
+                    if (y - waterline).abs() > 2.0 || built.iter().any(|wide| wide.is_nan()) {
+                        continue;
+                    }
+                    let told = f64::from(0.5 * (shape.sides[step][k] + shape.sides[step + 1][k]));
+                    let least = built.iter().copied().fold(f64::INFINITY, f64::min);
+                    let most = built.iter().copied().fold(0.0, f64::max);
+                    let off = (least - told).max(told - most);
+                    assert!(off < 0.05, "{ship} at {x:.1}, {y:.1}: {told} of {built:?}");
+                }
+            }
+        }
     }
 
     #[test]
@@ -231,6 +289,7 @@ mod tests {
             half_breadth: [8.0; HULL_STATIONS],
             sheer: [12.0; HULL_STATIONS],
             keel: [0.0; HULL_STATIONS],
+            sides: [[8.0; HULL_STATIONS]; HULL_HEIGHTS],
         };
         let light = |x: f32, y: f32, z: f32| SideLight {
             at: Vec3::new(x, y, z),
