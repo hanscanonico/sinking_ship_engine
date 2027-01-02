@@ -18,7 +18,9 @@ const SEA_PERIOD: f64 = 400.0;
 pub const LARGEST_WAVES: usize = 160;
 /// And those drawn from the rest by their steepness: without them no wave was 6 to 16 m long.
 pub const CHOP_WAVES: usize = 240;
-pub const SHARED_WAVES: usize = LARGEST_WAVES + CHOP_WAVES;
+/// The finer cascades' largest too, where `chop` raises them: what floats lay 11 cm rms off.
+const CHOP_RIDDEN: usize = 240;
+pub const SHARED_WAVES: usize = LARGEST_WAVES + CHOP_WAVES + CHOP_RIDDEN;
 /// The finer cascades' largest, for what floats close to an eye.
 const FINE_WAVES: usize = 4800;
 pub const SLOPE_BINS: usize = 32;
@@ -37,6 +39,8 @@ const DEVELOPED: f64 = 22_000.0;
 const GAMMA: f64 = 3.3;
 /// Parts the draw of the chop's waves from the draw of their heights.
 const LOTS: u32 = 0x5bd1_e995;
+/// Metres; the length of wave `SeaState::chop` raises most, by `exp(−½)` of that an octave off.
+const CHOP_LENGTH: f64 = 2.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SeaState {
@@ -54,11 +58,13 @@ pub struct SeaState {
     pub swell_angle: f32,
     /// `CHOP_WAVES` at most.
     pub chop_waves: u32,
+    /// What waves of a metre to six have over the wind's, in shares of it; 0 is a real sea's.
+    pub chop: f32,
     pub seed: u32,
 }
 
 impl SeaState {
-    fn key(&self) -> [u32; 9] {
+    fn key(&self) -> [u32; 10] {
         [
             self.wind_dir.x.to_bits(),
             self.wind_dir.y.to_bits(),
@@ -68,6 +74,7 @@ impl SeaState {
             self.swell_wavelength.to_bits(),
             self.swell_angle.to_bits(),
             self.chop_waves,
+            self.chop.to_bits(),
             self.seed,
         ]
     }
@@ -259,6 +266,8 @@ pub fn density(state: &SeaState, kx: f64, kz: f64) -> f64 {
     let u = (state.wind_speed as f64).max(0.5);
     let (wp, alpha) = wind_peak(u, (state.fetch as f64).max(1.0));
     let mut s = jonswap(w, wp, alpha) * spreading(heading - wind_heading, wind_spread(w, wp, u));
+    let octaves = (TAU / k / CHOP_LENGTH).log2();
+    s *= 1.0 + state.chop as f64 * (-0.5 * octaves * octaves).exp();
 
     let hs = state.swell_height as f64;
     if hs > 0.0 && state.swell_wavelength > 0.0 {
@@ -369,12 +378,18 @@ pub fn build(state: &SeaState) -> Spectrum {
             .then(a.k.total_cmp(&b.k))
             .then(a.dir.x.total_cmp(&b.dir.x))
     };
-    shared.sort_by(largest_first);
     if fine.len() > FINE_WAVES {
         fine.select_nth_unstable_by(FINE_WAVES, largest_first);
         fine.truncate(FINE_WAVES);
     }
     fine.sort_by(largest_first);
+    if state.chop > 0.0 {
+        for wave in fine.drain(..CHOP_RIDDEN.min(fine.len())) {
+            unshared -= (wave.amplitude as f64).powi(2) * 0.5;
+            shared.push(wave);
+        }
+    }
+    shared.sort_by(largest_first);
 
     let total: f64 = all.iter().map(|a| a.1).sum();
     let mut slope_table = [0.0f32; SLOPE_BINS];
@@ -427,7 +442,7 @@ fn thinned(mut drawn: Vec<Drawn>, largest: usize, chop: usize) -> Vec<Drawn> {
     drawn
 }
 
-type Cached = Option<([u32; 9], Arc<Spectrum>)>;
+type Cached = Option<([u32; 10], Arc<Spectrum>)>;
 static LAST: Mutex<Cached> = Mutex::new(None);
 
 /// Cached while the state stays the same: the client asks for its waves every frame.
@@ -511,6 +526,7 @@ mod tests {
             swell_wavelength: 120.0,
             swell_angle: 0.4,
             chop_waves: CHOP_WAVES as u32,
+            chop: 0.0,
             seed: 7,
         }
     }
@@ -543,8 +559,10 @@ mod tests {
         };
         let sea = crate::OceanSettings::default().sea_state();
         let whole = shares(&sea);
+        // A sea raised where it is short has some of these among its largest.
         let largest_only = shares(&SeaState {
             chop_waves: 0,
+            chop: 0.0,
             ..sea
         });
         println!("drawn of each length: {whole:.2?}, of the largest alone {largest_only:.2?}");
@@ -598,7 +616,7 @@ mod tests {
                 assert_eq!(Cascade::opposite(Cascade::opposite(i)), i);
             }
         }
-        assert_eq!(s.shared.len(), SHARED_WAVES);
+        assert_eq!(s.shared.len(), LARGEST_WAVES + CHOP_WAVES);
         assert!(s
             .shared
             .windows(2)
@@ -725,6 +743,7 @@ mod tests {
         let calm = SeaState {
             wind_speed: 1.6,
             swell_height: 0.12,
+            chop: 0.0,
             ..crate::OceanSettings::default().sea_state()
         };
         let s = build(&calm);
@@ -780,9 +799,15 @@ mod tests {
             "Hs {:.3} m, unshared {:.4} m rms, slope variance {:.4}, largest wave {:.3} m",
             s.significant_height, s.unshared_rms, s.slope_table[0], s.shared[0].amplitude
         );
-        assert!((0.6..1.2).contains(&s.significant_height));
+        assert!((0.8..1.4).contains(&s.significant_height));
         assert!(s.unshared_rms < 0.06);
         // About Cox and Munk's for a 6 m/s wind (0.003 + 0.00512 U), under the ripples'.
-        assert!((0.015..0.04).contains(&s.slope_table[0]));
+        let winds = build(&SeaState {
+            chop: 0.0,
+            ..crate::OceanSettings::default().sea_state()
+        });
+        assert!((0.015..0.04).contains(&winds.slope_table[0]));
+        // And what its chop makes of it, twice to three times as rough.
+        assert!((2.0..3.0).contains(&(s.slope_table[0] / winds.slope_table[0])));
     }
 }

@@ -27,9 +27,11 @@ const SWELL_WAVELENGTH: f32 = 90.0;
 const SWELL_ANGLE: f32 = 0.45;
 /// A Gerstner wave's steepness: sharper crests, flatter troughs.
 const CHOPPINESS: f32 = 0.8;
+/// By a real sea's the swell lay smooth, with one fine ripple on it.
+const CHOP: f32 = 6.0;
 const FOAM: f32 = 0.7;
 /// Foam where the Jacobian falls under `FOAM_BELOW`; it fades to a third in `FOAM_FADE` s.
-const FOAM_BELOW: f32 = 0.78;
+const FOAM_BELOW: f32 = 0.71;
 const FOAM_WIDTH: f32 = 0.08;
 const FOAM_FADE: f32 = 7.0;
 /// As `CAP_FRONT` in `ocean.wgsl`: what is drawn breaking is what leaves foam.
@@ -109,6 +111,8 @@ pub struct OceanSettings {
     pub choppiness: f32,
     /// How many waves of 6 to 16 m or so it is given: a sea without is a swell with ripples on it.
     pub chop_waves: u32,
+    /// What waves of a metre to six have over the wind's, in shares of it; 0 is a real sea's.
+    pub chop: f32,
     pub seed: u32,
     pub deep_color: Vec3,
     pub scatter_color: Vec3,
@@ -143,6 +147,7 @@ impl Default for OceanSettings {
             swell_angle: SWELL_ANGLE,
             choppiness: CHOPPINESS,
             chop_waves: spec::CHOP_WAVES as u32,
+            chop: CHOP,
             seed: SEED,
             deep_color: Vec3::new(0.008, 0.035, 0.05),
             scatter_color: Vec3::new(0.05, 0.32, 0.30),
@@ -202,6 +207,7 @@ impl OceanSettings {
             swell_wavelength: self.swell_wavelength,
             swell_angle: self.swell_angle,
             chop_waves: self.chop_waves,
+            chop: self.chop,
             seed: self.seed,
         }
     }
@@ -656,14 +662,14 @@ mod tests {
 
     #[test]
     fn the_shared_waves_never_loop() {
-        // It folds over where its stretch reaches 1: ten standard deviations off.
+        // It folds over where its stretch reaches 1: six standard deviations off.
         let o = OceanSettings::default();
         let var: f32 = o
             .waves()
             .iter()
             .map(|w| (w.steepness * w.k * w.amplitude).powi(2) * 0.5)
             .sum();
-        assert!(10.0 * var.sqrt() < 1.0, "stretched by {} rms", var.sqrt());
+        assert!(6.0 * var.sqrt() < 1.0, "stretched by {} rms", var.sqrt());
         assert_eq!(o.waves().len(), MAX_WAVES);
     }
 
