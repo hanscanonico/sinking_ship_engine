@@ -1,6 +1,6 @@
 # 0664 — The open sea has steep chop of a metre to six
 
-Status: accepted (2027-01-02)
+Status: accepted (2027-01-02); revised by 0666 (how far down the raise goes)
 
 Summary: between the swell and the fine ripple the open sea has steep waves of 1 to 6 m, up to seven times a real sea's energy at 2.5 m (`CHOP`, `CHOP_LENGTH`); its crests break at a stricter fold, so about as little of it is white as before (`CAP_FOLDS`, `FOAM_BELOW`); what floats rides the 240 largest of them too (`CHOP_RIDDEN`), the processor summing eight waves at once; the film's sea has none
 
