@@ -277,12 +277,15 @@ fn cloud_seen(uv: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(c.rgb * air.sun.w, c.a);
 }
 
-// Stars kept within STAR_MOST_WIDE, so a rippled mirror breaks one into glints, not a smear.
+// Stars kept within STAR_MOST_WIDE, so a fine mirror breaks one into glints; a rough one has none.
 fn sky_with_clouds_rough(dir: vec3<f32>, spread: f32) -> vec3<f32> {
     let c = cloud_layer(dir, 3.0 * cloud_pixel() + spread);
     let mirrored = mix(STAR_MIRRORED, STAR_FILMED_MIRRORED, air.eye.w);
-    let stars = night_stars(dir, cloud_pixel() + spread) * mirrored;
-    return (sky_radiance(dir) + stars + aurora(dir)) * c.a + c.rgb;
+    let held = select(1.0 - smoothstep(STAR_LOST.x, STAR_LOST.y, spread), 1.0, air.eye.w > 0.5);
+    var stars = vec3<f32>(0.0);
+    if (held > 0.0) { stars = night_stars(dir, cloud_pixel() + spread) * held; }
+    if (held < 1.0) { stars += night_haze(dir) * (1.0 - held); }
+    return (sky_radiance(dir) + stars * mirrored + aurora(dir)) * c.a + c.rgb;
 }
 
 // The clouds' shadow on `p`, large and soft, from the layer's coarse octaves.
@@ -588,6 +591,8 @@ const STAR_TWINKLE: f32 = 0.35;
 const STAR_MOST_WIDE: f32 = 0.002;
 // How much of the stars a mirror shows (the sea's and the panes', with their Fresnel).
 const STAR_MIRRORED: f32 = 1.0;
+// How rough a mirror (radians) loses its stars, and has none: kept sharp, each was a white pixel.
+const STAR_LOST: vec2<f32> = vec2<f32>(0.15, 0.25);
 // On a film (ADR 0368) the faint stars come up nearer the bright, whiter, unreddened by the air.
 const STAR_FILMED_SPAN: f32 = 0.9;
 const STAR_FILMED_FINE: f32 = 0.7;
@@ -723,6 +728,14 @@ fn night_stars(dir_in: vec3<f32>, pixel: f32) -> vec3<f32> {
         return (light + milky_way_filmed(dir, pixel) * way) * shown * mix(through, clear, filmed);
     }
     return (light + milky_way(dir)) * shown * through;
+}
+
+// The Milky Way alone, for a mirror too rough to hold a star.
+fn night_haze(dir_in: vec3<f32>) -> vec3<f32> {
+    let dir = normalize(dir_in);
+    if (air.eye.z <= 0.0 || dir.y < -0.02) { return vec3<f32>(0.0); }
+    let r = air_eye_r();
+    return milky_way(dir) * air.eye.z * air_t(r, max(dir.y, air_horizon_mu(r) + 1e-4));
 }
 
 // Northern lights whose arc stands under the horizon: how far round they reach, radians.
