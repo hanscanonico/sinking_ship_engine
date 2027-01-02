@@ -1,6 +1,6 @@
 # 0614 — The sun's glitter is sparks
 
-Status: accepted (2026-12-31); revised by 0615 (none near the eye)
+Status: accepted (2026-12-31); revised by 0615 (none near the eye), 0656 (the sparks' shape, strength and share)
 
 Summary: near the eye the sun on the sea is bright points with dark water between them (`sparks` in `ocean.wgsl`), not a sheet of crumpled foil: a face that mirrors the sun is split into round bits, each lit for its share of the time, that share by how the face shines; the mean is kept where it shines, and far off they run together into the smooth glitter as before
 

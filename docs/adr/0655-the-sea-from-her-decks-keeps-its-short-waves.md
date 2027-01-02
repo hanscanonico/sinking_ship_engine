@@ -1,6 +1,6 @@
 # 0655 — The sea seen from her decks keeps its short waves
 
-Status: accepted (2027-01-02)
+Status: accepted (2027-01-02); revised by 0656 (how the sea is filtered)
 
 Summary: the sea from above reads its slopes by each pixel's own shape (`leans_by_shape` in `ocean.wgsl`, an anisotropic sampler), where it read them by the pixel's longest reach both ways; it writes how far each place of it moved by its waves (`Seen::moved`), so that TAA follows them and remembers it longer (`TAA_SEA_KEEP` 0.8); waves a few pixels long, which TAA softens, lean more (`LEANS_MORE`); and foam goes with the water it lies on, where it slid over it down the wind and her wash stood off it by its waves; from a deck the sea was combed like hair; the intro film keeps the sea it was judged by; a mesh three times finer was tried and not to be seen
 
