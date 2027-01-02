@@ -15,7 +15,10 @@ const BAND_STEPS: f64 = 6.0;
 /// Seconds; every wave turns a whole number of times in it.
 const SEA_PERIOD: f64 = 400.0;
 /// The first cascade's largest waves, which the CPU sums too, for what floats.
-pub const SHARED_WAVES: usize = 160;
+pub const LARGEST_WAVES: usize = 160;
+/// And those drawn from the rest by their steepness: without them no wave was 6 to 16 m long.
+pub const CHOP_WAVES: usize = 240;
+pub const SHARED_WAVES: usize = LARGEST_WAVES + CHOP_WAVES;
 /// The finer cascades' largest, for what floats close to an eye.
 const FINE_WAVES: usize = 4800;
 pub const SLOPE_BINS: usize = 32;
@@ -32,6 +35,8 @@ const SWELL_SPREAD: f64 = 24.0;
 const DEVELOPED: f64 = 22_000.0;
 /// JONSWAP's peak enhancement.
 const GAMMA: f64 = 3.3;
+/// Parts the draw of the chop's waves from the draw of their heights.
+const LOTS: u32 = 0x5bd1_e995;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SeaState {
@@ -47,11 +52,13 @@ pub struct SeaState {
     pub swell_wavelength: f32,
     /// Radians off the wind's.
     pub swell_angle: f32,
+    /// `CHOP_WAVES` at most.
+    pub chop_waves: u32,
     pub seed: u32,
 }
 
 impl SeaState {
-    fn key(&self) -> [u32; 8] {
+    fn key(&self) -> [u32; 9] {
         [
             self.wind_dir.x.to_bits(),
             self.wind_dir.y.to_bits(),
@@ -60,6 +67,7 @@ impl SeaState {
             self.swell_height.to_bits(),
             self.swell_wavelength.to_bits(),
             self.swell_angle.to_bits(),
+            self.chop_waves,
             self.seed,
         ]
     }
@@ -270,6 +278,8 @@ struct Drawn {
     kz: f64,
     re: f64,
     im: f64,
+    /// The lower, the likelier it is kept for its steepness.
+    lot: f64,
 }
 
 impl Drawn {
@@ -315,11 +325,14 @@ pub fn build(state: &SeaState) -> Spectrum {
                     kz,
                     re: r * (TAU * u2).cos() * scale,
                     im: r * (TAU * u2).sin() * scale,
+                    // Efraimidis and Spirakis: the lowest are a draw weighted by slope variance.
+                    lot: -hash2(state.seed ^ LOTS, c as u32, n, m).0.ln() / (var * k * k),
                 });
             }
         }
         if c == 0 {
-            drawn = keep_largest(drawn, SHARED_WAVES);
+            let chop = (state.chop_waves as usize).min(CHOP_WAVES);
+            drawn = thinned(drawn, LARGEST_WAVES, chop);
         }
         let mut h0 = vec![[0.0f32; 2]; SIZE * SIZE];
         let mut turns = vec![0.0f32; SIZE * SIZE];
@@ -384,9 +397,13 @@ pub fn build(state: &SeaState) -> Spectrum {
 }
 
 /// Each kept wave grown by the variance of the dropped ones nearest it (its phase kept).
-fn keep_largest(mut drawn: Vec<Drawn>, count: usize) -> Vec<Drawn> {
+fn thinned(mut drawn: Vec<Drawn>, largest: usize, chop: usize) -> Vec<Drawn> {
     drawn.sort_by(|a, b| b.var().total_cmp(&a.var()).then(a.i.cmp(&b.i)));
-    let rest = drawn.split_off(count.min(drawn.len()));
+    let mut rest = drawn.split_off(largest.min(drawn.len()));
+    rest.sort_by(|a, b| a.lot.total_cmp(&b.lot).then(a.i.cmp(&b.i)));
+    let dropped = rest.split_off(chop.min(rest.len()));
+    drawn.append(&mut rest);
+    let rest = dropped;
     let mut gained = vec![0.0f64; drawn.len()];
     for r in &rest {
         let nearest = drawn
@@ -410,7 +427,7 @@ fn keep_largest(mut drawn: Vec<Drawn>, count: usize) -> Vec<Drawn> {
     drawn
 }
 
-type Cached = Option<([u32; 8], Arc<Spectrum>)>;
+type Cached = Option<([u32; 9], Arc<Spectrum>)>;
 static LAST: Mutex<Cached> = Mutex::new(None);
 
 /// Cached while the state stays the same: the client asks for its waves every frame.
@@ -493,8 +510,46 @@ mod tests {
             swell_height: 0.5,
             swell_wavelength: 120.0,
             swell_angle: 0.4,
+            chop_waves: CHOP_WAVES as u32,
             seed: 7,
         }
+    }
+
+    #[test]
+    fn no_length_of_wave_is_missing() {
+        // Of the slope the wind gives the waves of each length, what is drawn.
+        let shares = |state: &SeaState| {
+            let s = build(state);
+            let step = TAU / PATCHES[0] as f64;
+            [(16.0, 32.0), (11.0, 16.0), (8.0, 11.0), (6.2, 8.0)].map(|(short, long)| {
+                let within = |k: f64| (short..long).contains(&(TAU / k));
+                let drawn: f64 = (s.shared.iter())
+                    .filter(|w| within(w.k as f64))
+                    .map(|w| (w.k as f64 * w.amplitude as f64).powi(2) * 0.5)
+                    .sum();
+                let mut raised = 0.0;
+                for i in 0..SIZE * SIZE {
+                    let (kx, kz) = (
+                        signed(i % SIZE) as f64 * step,
+                        signed(i / SIZE) as f64 * step,
+                    );
+                    let k = kx.hypot(kz);
+                    if k > 0.0 && within(k) {
+                        raised += k * k * density(state, kx, kz) * step * step;
+                    }
+                }
+                drawn / raised
+            })
+        };
+        let sea = crate::OceanSettings::default().sea_state();
+        let whole = shares(&sea);
+        let largest_only = shares(&SeaState {
+            chop_waves: 0,
+            ..sea
+        });
+        println!("drawn of each length: {whole:.2?}, of the largest alone {largest_only:.2?}");
+        assert!(whole.iter().all(|s| (0.7..1.4).contains(s)), "{whole:?}");
+        assert!(largest_only[2] < 0.2 && largest_only[3] < 0.05);
     }
 
     #[test]

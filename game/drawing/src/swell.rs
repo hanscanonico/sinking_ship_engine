@@ -1,9 +1,9 @@
-//! The drawn sea's face on the CPU: the ocean's first cascade only (ADR 0033; ~4.7 cm rms off).
+//! The drawn sea's face on the CPU: the ocean's first cascade only (ADR 0033; ~5 cm rms off).
 
 use glam::Vec2;
 
 /// `shoal_render::MAX_WAVES`.
-pub const MAX_WAVES: usize = 160;
+pub const MAX_WAVES: usize = 400;
 
 /// Rounds of taking the choppy waves' sideways shift back off a point to find the face over it.
 pub(crate) const SHIFTS: usize = 2;

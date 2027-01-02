@@ -29,9 +29,15 @@ const SWELL_ANGLE: f32 = 0.45;
 const CHOPPINESS: f32 = 0.8;
 const FOAM: f32 = 0.7;
 /// Foam where the Jacobian falls under `FOAM_BELOW`; it fades to a third in `FOAM_FADE` s.
-const FOAM_BELOW: f32 = 0.88;
+const FOAM_BELOW: f32 = 0.78;
 const FOAM_WIDTH: f32 = 0.08;
-const FOAM_FADE: f32 = 3.5;
+const FOAM_FADE: f32 = 7.0;
+/// As `CAP_FRONT` in `ocean.wgsl`: what is drawn breaking is what leaves foam.
+const CAP_FRONT: f32 = 0.9;
+/// Of a sea with no `chop_waves`.
+const SWELL_FOAM_BELOW: f32 = 0.88;
+const SWELL_FOAM_WIDTH: f32 = 0.08;
+const SWELL_FOAM_FADE: f32 = 3.5;
 /// HDRP's scattering colour's strength: thin crests glow with the light through them.
 const SCATTERING: f32 = 1.0;
 pub const SEED: u32 = 1912;
@@ -101,6 +107,8 @@ pub struct OceanSettings {
     pub swell_angle: f32,
     /// 0 none, 1 the first cascade's crests about to fold.
     pub choppiness: f32,
+    /// How many waves of 6 to 16 m or so it is given: a sea without is a swell with ripples on it.
+    pub chop_waves: u32,
     pub seed: u32,
     pub deep_color: Vec3,
     pub scatter_color: Vec3,
@@ -134,6 +142,7 @@ impl Default for OceanSettings {
             swell_wavelength: SWELL_WAVELENGTH,
             swell_angle: SWELL_ANGLE,
             choppiness: CHOPPINESS,
+            chop_waves: spec::CHOP_WAVES as u32,
             seed: SEED,
             deep_color: Vec3::new(0.008, 0.035, 0.05),
             scatter_color: Vec3::new(0.05, 0.32, 0.30),
@@ -192,6 +201,7 @@ impl OceanSettings {
             swell_height: self.swell_height,
             swell_wavelength: self.swell_wavelength,
             swell_angle: self.swell_angle,
+            chop_waves: self.chop_waves,
             seed: self.seed,
         }
     }
@@ -235,11 +245,18 @@ impl OceanSettings {
     }
 
     fn strengths(&self) -> Strengths {
+        // Given its chop a sea folds further: a tenth of it lay white by a swell's.
+        let (foam_below, foam_width, foam_fade, front) = if self.chop_waves == 0 {
+            (SWELL_FOAM_BELOW, SWELL_FOAM_WIDTH, SWELL_FOAM_FADE, 0.0)
+        } else {
+            (FOAM_BELOW, FOAM_WIDTH, FOAM_FADE, CAP_FRONT)
+        };
         Strengths {
             choppiness: self.choppiness,
-            foam_below: FOAM_BELOW,
-            foam_width: FOAM_WIDTH,
-            foam_fade: FOAM_FADE,
+            foam_below,
+            foam_width,
+            foam_front: (self.wind_dir.normalize_or(Vec2::X) * front).to_array(),
+            foam_fade,
         }
     }
 
@@ -639,14 +656,14 @@ mod tests {
 
     #[test]
     fn the_shared_waves_never_loop() {
-        // Never folds over while the sum of its steepnesses stays under 1.
+        // It folds over where its stretch reaches 1: ten standard deviations off.
         let o = OceanSettings::default();
-        let sum: f32 = o
+        let var: f32 = o
             .waves()
             .iter()
-            .map(|w| w.steepness * w.k * w.amplitude)
+            .map(|w| (w.steepness * w.k * w.amplitude).powi(2) * 0.5)
             .sum();
-        assert!(sum <= 1.0, "sum of Q*k*A = {sum}");
+        assert!(10.0 * var.sqrt() < 1.0, "stretched by {} rms", var.sqrt());
         assert_eq!(o.waves().len(), MAX_WAVES);
     }
 

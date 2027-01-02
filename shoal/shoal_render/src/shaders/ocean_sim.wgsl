@@ -7,7 +7,7 @@ const TAU: f32 = 6.28318530718;
 struct Sim {
     // x period share gone, y choppiness, z old foam kept (0…1), w stretch under which it foams.
     a: vec4<f32>,
-    // x how much less stretch than `a.w` makes the foam whole.
+    // x how much less than `a.w` makes the foam whole, yz how much sooner a face falling so foams.
     b: vec4<f32>,
     // Metres a side.
     patches: vec4<f32>,
@@ -121,7 +121,8 @@ fn resolve(@builtin(global_invocation_id) id: vec3<u32>) {
     let v1 = fft[t * 2u + 1u];
     // v0: Dx, Dz, h, ∂Dx/∂z; v1: ∂h/∂x, ∂h/∂z, ∂Dx/∂x, ∂Dz/∂z.
     let jac = (1.0 + v1.z) * (1.0 + v1.w) - v0.w * v0.w;
-    let fresh = clamp((sim.a.w - jac) / max(sim.b.x, 1e-3), 0.0, 1.0);
+    let folds = jac + dot(v1.xy, sim.b.yz);
+    let fresh = clamp((sim.a.w - folds) / max(sim.b.x, 1e-3), 0.0, 1.0);
     let kept = max(foam[t] * sim.a.z, fresh);
     foam[t] = kept;
     let at = vec2<i32>(id.xy);

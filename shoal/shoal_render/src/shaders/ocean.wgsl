@@ -115,12 +115,20 @@ const HULL_PAINT: f32 = 0.06;
 // Radians the sky is blurred by in the sea, at least: facet by facet its clouds break into flecks.
 const SKY_BLURRED: f32 = 0.3;
 // How far the ripples swell and die with the gusts, and how fast those run down the wind (m/s).
-const GUSTS: vec2<f32> = vec2<f32>(0.62, 1.35);
+const GUSTS: vec2<f32> = vec2<f32>(0.6, 1.15);
+const FILMED_GUSTS: vec2<f32> = vec2<f32>(0.62, 1.35);
 const GUSTS_GO: f32 = 4.0;
+// And how much of that the waves of a metre or so feel.
+const GUSTS_LIFT: f32 = 0.6;
 // How squeezed a long wave's crest begins to fall, and is all white.
-const CAP_FOLDS: vec2<f32> = vec2<f32>(0.89, 0.815);
-// A pixel's metres the near ripples fade out over.
+const CAP_FOLDS: vec2<f32> = vec2<f32>(0.80, 0.68);
+const FILMED_FOLDS: vec2<f32> = vec2<f32>(0.89, 0.815);
+// How much sooner its front falls than its back, by their slope, and how far it is torn into bars.
+const CAP_FRONT: f32 = 0.9;
+const CAP_BARS: f32 = 0.16;
+// A pixel's metres the near ripples fade out over in a film, and those of a match.
 const FINE_NEAR: vec2<f32> = vec2<f32>(0.003, 0.014);
+const FINE_FADES: vec2<f32> = vec2<f32>(0.012, 0.06);
 // By the eye a third sheet, how small, how far that and the second lean, by a pixel's metres.
 const FINEST_SMALL: f32 = 24.0;
 const FINEST_LEANS: f32 = 0.8;
@@ -146,8 +154,16 @@ const STIRRED: f32 = 1.6;
 const FINE_ROUGH: f32 = 0.00008;
 // Of its roughness, what spreads the sun on each ripple: by all of it, the faces were grey foil.
 const SUN_KEEN: f32 = 0.15;
-// The cover of the lace a broken crest leaves behind it.
+// The cover of the lace a broken crest leaves behind it in a film, and the most in a match.
 const CAP_LEAVES: f32 = 0.42;
+const CAP_LEAVES_MOST: f32 = 0.9;
+// How soft the edge of its oldest is, how much of it is seen, and the film between its strands.
+const WORN_EDGE: f32 = 0.55;
+const WORN_LEAST: f32 = 0.5;
+const WORN_FILM: f32 = 0.35;
+// How pale the air it leaves makes the water, and the first cascade's mip that is spread by.
+const CAP_AIRS: f32 = 0.5;
+const CAP_AIRS_WIDE: f32 = 1.0;
 // Of the long swell's height, what is thin: its back lets no light through.
 const SWELL_THIN: f32 = 0.35;
 // The sun's sparks: the least cell (m), a cell's pixels, and how much of the glitter they are.
@@ -664,7 +680,10 @@ fn gusts(rest: vec2<f32>, t: f32, foot: f32) -> f32 {
     let blown = rest - along * (GUSTS_GO * t);
     let q = vec2<f32>(dot(blown, along), along.x * blown.y - along.y * blown.x);
     let wide = value_noise(q * vec2<f32>(0.009, 0.017)) * 0.6 + value_noise(q * vec2<f32>(0.031, 0.06) + 13.0) * 0.4;
-    return mix(GUSTS.x, GUSTS.y, smoothstep(0.2, 0.8, wide));
+    if (air.eye.w > 0.5) { return mix(FILMED_GUSTS.x, FILMED_GUSTS.y, smoothstep(0.2, 0.8, wide)); }
+    // Cat's paws, 8 to 25 m: from a deck all the near sea lay in one gust.
+    let paws = value_noise(q * vec2<f32>(0.045, 0.1) + 41.0) * 0.6 + value_noise(q * vec2<f32>(0.11, 0.27) + 67.0) * 0.4;
+    return mix(GUSTS.x, GUSTS.y, smoothstep(0.34, 0.66, mix(wide, paws, 0.6)));
 }
 
 // One size of sparks, each in a cell of its own, lit for its share of the time.
@@ -702,7 +721,14 @@ struct Caps {
     // Falling now, on the crest itself; and the lace it left where it has been.
     breaks: f32,
     spent: f32,
+    // The air it beat into the water, wider than its foam.
+    air: f32,
+    // How old that lace is, 1 when it is going.
+    worn: f32,
 };
+
+// How worn the foam `foam_at` is asked for is: soft at its edges, and seen through.
+var<private> foam_worn: f32;
 
 // 1 where beaten water has drawn its foam together, -1 where it has opened.
 fn clumped(world: vec2<f32>, rest: vec2<f32>, foot: f32) -> f32 {
@@ -747,15 +773,37 @@ fn opened(rest: vec2<f32>, foot: f32, churned: f32) -> f32 {
 }
 
 // Where a long wave folds, by how it is squeezed now and how white the water there has been.
-fn whitecaps(rest: vec2<f32>, squeezed: vec2<f32>, been: f32, foot: f32) -> Caps {
-    let folds = (1.0 + squeezed.x) * (1.0 + squeezed.y);
-    if (folds > CAP_FOLDS.x + 0.05 && been <= 0.0) { return Caps(0.0, 0.0); }
+fn whitecaps(rest: vec2<f32>, d: vec4<f32>, been: f32, foot: f32) -> Caps {
+    let filmed = air.eye.w > 0.5;
+    // On its front, falling down the wind: whole where it folds, a crest was an oval of cotton.
+    let folds = (1.0 + d.z) * (1.0 + d.w) + select(CAP_FRONT * dot(d.xy, ocean.wind.xy), 0.0, filmed);
+    let falls = select(CAP_FOLDS, FILMED_FOLDS, filmed);
+    var airs = 0.0;
+    if (!filmed) {
+        airs = textureSampleLevel(cascade_disp, cascade_sampler, cascade_uv(rest, 0u), 0, max(cascade_mip(foot, 0u), CAP_AIRS_WIDE)).w;
+    }
+    if (folds > falls.x + 0.5 * CAP_BARS && been <= 0.0 && airs <= 0.0) { return Caps(0.0, 0.0, 0.0, 0.0); }
     let blown = vec2<f32>(dot(rest, ocean.wind.xy), ocean.wind.x * rest.y - ocean.wind.y * rest.x);
     let torn = value_noise(blown * vec2<f32>(0.35, 0.22)) * 0.55 + value_noise(blown * vec2<f32>(1.3, 0.8) + 9.0) * 0.45;
+    var breaks_by = 0.07 * (torn - 0.5);
+    if (!filmed) {
+        // Into bars across the wind.
+        let bars = value_noise(blown * vec2<f32>(0.9, 0.16) + 31.0) * 0.55 + value_noise(blown * vec2<f32>(2.3, 0.6) + 17.0) * 0.45;
+        breaks_by = CAP_BARS * (bars - 0.5);
+    }
     // Far off a pixel holds whole crests: there what has been stands for what is.
-    let now = smoothstep(CAP_FOLDS.x, CAP_FOLDS.y, folds + 0.07 * (torn - 0.5));
+    let now = smoothstep(falls.x, falls.y, folds + breaks_by);
     let breaks = mix(now, 0.6 * been, smoothstep(1.0, 3.0, foot));
-    return Caps(breaks, CAP_LEAVES * smoothstep(0.05, 0.9, been * (0.25 + 1.3 * smoothstep(0.3, 0.75, torn))));
+    var drawn_out = smoothstep(0.3, 0.75, torn);
+    if (!filmed) {
+        // What it leaves lies in streaks down the wind.
+        let streaks = value_noise(blown * vec2<f32>(0.11, 0.6) + 53.0) * 0.55 + value_noise(blown * vec2<f32>(0.35, 1.7) + 71.0) * 0.45;
+        drawn_out = smoothstep(0.35, 0.65, streaks);
+    }
+    if (filmed) { return Caps(breaks, CAP_LEAVES * smoothstep(0.05, 0.9, been * (0.25 + 1.3 * drawn_out)), 0.0, 0.0); }
+    // Dense behind the front, then lace, then a veil: of one cover all over, it was an oval of worms.
+    let young = been * (0.6 + 0.6 * drawn_out);
+    return Caps(breaks, CAP_LEAVES_MOST * smoothstep(0.3, 1.0, young), smoothstep(0.05, 0.75, airs * (0.35 + 1.3 * torn)), 1.0 - smoothstep(0.5, 0.95, young));
 }
 
 // The ripples' slopes on two sheets turned from each other: one alone repeats every few metres.
@@ -789,7 +837,8 @@ fn finest_near(foot: f32) -> f32 {
 
 // Ripples too fine for the cascades' texel, near the eye: the finest cascade again, drawn small.
 fn fine_ripples(rest: vec2<f32>, foot: f32) -> vec2<f32> {
-    let near = 1.0 - smoothstep(FINE_NEAR.x, FINE_NEAR.y, foot);
+    let fades = select(FINE_FADES, FINE_NEAR, air.eye.w > 0.5);
+    let near = 1.0 - smoothstep(fades.x, fades.y, foot);
     if (near <= 0.0) { return vec2<f32>(0.0); }
     let one = crossed_ripples(rest * FINE_SMALL.x, vec2<f32>(0.0), cascade_mip(foot * FINE_SMALL.x, 2u));
     let two = crossed_ripples(rest.yx * FINE_SMALL.y, vec2<f32>(0.0), cascade_mip(foot * FINE_SMALL.y, 2u)).yx;
@@ -865,7 +914,7 @@ fn sea_seen(i: VsOut, front: bool) -> vec4<f32> {
     var stretch = vec2<f32>(0.0);
     // Of its waves alone, without its ripples: the face the foam stands on.
     var broad = vec2<f32>(0.0);
-    var caps = Caps(0.0, 0.0);
+    var caps = Caps(0.0, 0.0, 0.0, 0.0);
     // How high the water stands there on what is thin enough to let the light through.
     var stands = 0.0;
     let gust = gusts(i.rest, t, foot);
@@ -875,13 +924,14 @@ fn sea_seen(i: VsOut, front: bool) -> vec4<f32> {
         let lod = cascade_mip(foot, c);
         var d = textureSampleLevel(cascade_deriv, cascade_sampler, uv, i32(c), lod);
         let f = textureSampleLevel(cascade_disp, cascade_sampler, uv, i32(c), lod);
-        if (c == 0u) { caps = whitecaps(i.rest, d.zw, f.w, foot); }
+        if (c == 0u) { caps = whitecaps(i.rest, d, f.w, foot); }
         if (by_shape) {
             d = vec4<f32>(leans_by_shape(i.rest, c), d.zw);
         } else if (c == 2u) {
             d = vec4<f32>(crossed_ripples(i.rest, d.xy, lod), d.zw);
         }
-        slope += d.xy * select(1.0 - 0.35 * wash.smoothed * f32(c), chop * gust * (1.0 - 0.5 * wash.smoothed), c == 2u);
+        let ruffled = select(1.0, mix(1.0, gust, GUSTS_LIFT), c == 1u && by_shape) * (1.0 - 0.35 * wash.smoothed * f32(c));
+        slope += d.xy * select(ruffled, chop * gust * (1.0 - 0.5 * wash.smoothed), c == 2u);
         stretch += d.zw;
         stands += f.y * select(1.0, SWELL_THIN, c == 0u);
         if (c == 1u) { broad = slope; }
@@ -1053,7 +1103,7 @@ fn sea_seen(i: VsOut, front: bool) -> vec4<f32> {
     let stirred = max(max(max(wake.w, bow.foam) * 0.75, wash.air), 0.9 * smoothstep(0.02, 0.6, fringe));
     // Where the window tells her foam, no air past it: ten metres of it round her was a reef.
     let guessed = select(1.0 - wakes_known(i.rest), 1.0, air.eye.w > 0.5);
-    var airy = max(max(lying.y, breaking * 0.5), max(skirt.churn * SKIRT_PALE * guessed, stirred)) * min(clouded, 1.0);
+    var airy = max(max(lying.y, max(breaking * 0.5, CAP_AIRS * caps.air)), max(skirt.churn * SKIRT_PALE * guessed, stirred)) * min(clouded, 1.0);
     // Bubbles hang under it in clouds a hand wide: even, the water between the foam was paint.
     let bubbled = smoothstep(0.05, 0.35, max(wake.w, max(wash.foam, bow.foam)));
     let in_reach = select((1.0 - smoothstep(0.003, 0.012, foam_foot)) * bubbled, 0.0, air.eye.w > 0.5);
@@ -1104,7 +1154,9 @@ fn sea_seen(i: VsOut, front: bool) -> vec4<f32> {
             foam_slant = slant_over(v, stands_on);
             foam_folds = max(folds_along(i.rest, to_eye, stands_on, foam_reach.xy, foot), folds_along(i.rest, to_eye, stands_on, foam_reach.zw, foot));
         }
+        foam_worn = select(0.0, caps.worn, caps.spent > caps.breaks && breaking >= cover);
         if (cover > 0.002) { foam = foam_at(i.rest, flow, t, cover, foam_foot); }
+        foam_worn = 0.0;
         if (hers > 0.002) {
             // Her own is drawn out along her: two sheets, one over the other.
             let along = hers_in_water(rides) * vec2<f32>(WAY_DRAWN, 1.0);
@@ -1574,7 +1626,7 @@ fn foam_at(p: vec2<f32>, flow: vec2<f32>, t: f32, whole: f32, foot: f32) -> Foam
         south = mix(south, foam_height(later + vec2<f32>(0.0, step), foot), turn);
     }
     let blur = smoothstep(0.02, 0.5, foot);
-    var edge = mix(0.17, 0.5, blur);
+    var edge = max(mix(0.17, 0.5, blur), WORN_EDGE * foam_worn);
     var f: Foam;
     var froth = Froth(0.0, 1.0, vec2<f32>(0.0));
     let bumps = vec2<f32>(east - here, south - here);
@@ -1601,7 +1653,7 @@ fn foam_at(p: vec2<f32>, flow: vec2<f32>, t: f32, whole: f32, foot: f32) -> Foam
         foam_reach = flat_reach;
         f.stands = clamp(f.stands + near * 1.6 * (froth.opens - 1.0), -1.0, 1.0);
         here += near * FROTH_TEARS * froth.tears;
-        edge = mix(edge, FROTH_EDGE, near);
+        edge = mix(edge, max(FROTH_EDGE, WORN_EDGE * foam_worn), near);
     }
     let lies = smoothstep(least - edge, least + edge, here);
     f.thick = clamp((here - least) * 1.5, 0.0, 1.0);
@@ -1610,10 +1662,11 @@ fn foam_at(p: vec2<f32>, flow: vec2<f32>, t: f32, whole: f32, foot: f32) -> Foam
     if (near > 0.0) {
         // Whole where it is heaped; at its rim one bubble deep, and past that a breath of them.
         let whole_so = lies * mix(0.7, 1.0, smoothstep(0.0, 0.3, f.thick));
-        let film = 0.1 * smoothstep(least - 0.3, least, here);
+        let film = mix(0.1, WORN_FILM, foam_worn) * smoothstep(least - 0.3, least, here);
         f.cover = mix(f.cover, max(whole_so, film) * 0.97 * smoothstep(0.0, 0.08, cover), near);
         f.tone = mix(1.0, clamp(froth.opens, 0.35, 1.15), near);
     }
+    f.cover *= mix(1.0, WORN_LEAST, foam_worn);
     // Heaps as well as bubbles: what is white is lit and shaded across, or it lies like paint.
     let heap = max(FOAM_HEAPS, 2.0 * foot);
     let heaped = vec2<f32>(foam_raft(at + vec2<f32>(heap, 0.0), heap) - foam_raft(at - vec2<f32>(heap, 0.0), heap), foam_raft(at + vec2<f32>(0.0, heap), heap) - foam_raft(at - vec2<f32>(0.0, heap), heap));
