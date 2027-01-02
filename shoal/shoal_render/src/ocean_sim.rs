@@ -28,6 +28,8 @@ pub(crate) struct Strengths {
     pub foam_below: f32,
     /// …and is whole this much under it.
     pub foam_width: f32,
+    /// How much sooner a face that falls this way foams, by its slope.
+    pub foam_front: [f32; 2],
     /// Seconds for foam left behind to fade to a third.
     pub foam_fade: f32,
 }
@@ -250,7 +252,7 @@ impl OceanSim {
         drop(kept);
         let u = SimU {
             a: [spec::cycle_of(time), s.choppiness, stays, s.foam_below],
-            b: [s.foam_width, 0.0, 0.0, 0.0],
+            b: [s.foam_width, s.foam_front[0], s.foam_front[1], 0.0],
             patches: [PATCHES[0], PATCHES[1], PATCHES[2], 0.0],
         };
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));

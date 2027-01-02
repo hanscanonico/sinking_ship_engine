@@ -1,6 +1,6 @@
 # 0613 — The open sea breaks, and carries her wash
 
-Status: accepted (2026-12-31); extended by 0614 (the glitter is sparks), 0615 (seen from in it); revised by 0616 (its foam near the eye), 0617 (her wash ends in tongues), 0618 (its foam heaped and white), 0619 (where its water is full of air), 0632 (what throws a mirrored hull near the eye), 0633 (nothing throws it)
+Status: accepted (2026-12-31); extended by 0614 (the glitter is sparks), 0615 (seen from in it); revised by 0616 (its foam near the eye), 0617 (her wash ends in tongues), 0618 (its foam heaped and white), 0619 (where its water is full of air), 0632 (what throws a mirrored hull near the eye), 0633 (nothing throws it); revised by 0657 (the gusts, what breaks and what it leaves)
 
 Summary: the open sea of a match looks alive: a ship under way has a wash along her sides that closes in her wake (`way_wash` in `ocean.wgsl`) and a bow wave as large as her speed makes it (`her_waves`), in place of patches of foam laid in rows; its foam is a picture of bubbles gathered by water that wells and turns (`tools/make_sea_lace.py`, `sea_foam::lace`), drawn out along her; the wind is 7.5 m/s and a crest breaks where it folds now and leaves lace where it has been (`whitecaps`); gusts and slicks run over it, light comes through the chop's thin tops and not the swell's back, a mirrored hull is thrown by the ripples too fine to draw, and foam at night is lit by her glow
 

@@ -42,6 +42,8 @@ impl Play {
             wind_speed: sea.wind,
             swell_height: sea.swell,
             foam: sea.foam,
+            // The sea its shots were framed on.
+            chop_waves: 0,
             ..OceanSettings::default()
         });
         self.dress(ctx.renderer, Arc::clone(&film.config));

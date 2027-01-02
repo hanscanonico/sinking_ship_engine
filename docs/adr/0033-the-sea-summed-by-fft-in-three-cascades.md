@@ -1,6 +1,6 @@
 # 0033 — The sea summed by FFT in three cascades
 
-Status: accepted (2026-12-06); revised by 0167, 0613 (the wind, what foams)
+Status: accepted (2026-12-06); revised by 0167, 0613 (the wind, what foams); revised by 0657 (which waves are shared, and how many)
 
 Summary: The sea summed by FFT in three cascades
 
