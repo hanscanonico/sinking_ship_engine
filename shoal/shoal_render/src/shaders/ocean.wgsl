@@ -1156,8 +1156,13 @@ fn sea_seen(i: VsOut, front: bool) -> vec4<f32> {
     if (glow_on()) {
         col += sea_glow(i.world, n, v, alpha, tint, fresnel, ports);
         if (drawn && air.eye.w < 0.5) {
-            // No sparks, as the sun's: seen steeply they were sequins, and the ripples shape it well.
-            row = air.glow_light.rgb * (ports * lamps_glint(i.world, n, v, sqrt(mix(alpha2, lost + FINE_ROUGH, smooth_by) * keen)));
+            // No sparks: they were sequins. Farther off by longer ripples, in patches: all were flakes.
+            let ruffled = value_noise(i.rest * 0.31 + t * 0.05) * 0.6 + value_noise(i.rest * vec2<f32>(0.9, 1.1) - t * 0.08) * 0.4;
+            let long = smoothstep(ROW_LONG.x, ROW_LONG.y, foam_foot) * (1.0 - smoothstep(0.3, 0.7, ruffled));
+            let leant_by = mix(lean, broad, ROW_SMOOTHED * long);
+            let thrown = lamps_glint(i.world, normalize(vec3<f32>(-leant_by.x, 1.0, -leant_by.y)), v, sqrt(mix(alpha2, lost + FINE_ROUGH, smooth_by) * keen));
+            // Little through bubbles: between the strands of torn foam they were confetti.
+            row = air.glow_light.rgb * (ports * thrown * (1.0 - ROW_AIRED * bubbled));
         }
     }
     var diffuse = tint * mix(1.0, FILMED_LAMPED, air.eye.w);
@@ -1269,6 +1274,13 @@ const ROW_GLINT: f32 = 0.12;
 // Metres of her glow's end over which a lamp fades, and the foam's cover by which it throws none.
 const ROW_FADES: f32 = 2.0;
 const ROW_FOAMED: f32 = 0.5;
+// What water full of bubbles takes of it.
+const ROW_AIRED: f32 = 0.85;
+// The pixel (m) from which the finest ripples shape it less, and by how much at the most.
+const ROW_LONG: vec2<f32> = vec2<f32>(0.008, 0.05);
+const ROW_SMOOTHED: f32 = 0.55;
+// The share of it spread twice as wide: with none, each glint was cut out with scissors.
+const ROW_SOFT: f32 = 0.35;
 
 // What of her glow's lamps a ripple throws to the eye: of one long line, it was a tan sheet.
 fn lamps_glint(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, alpha: f32) -> f32 {
@@ -1285,7 +1297,8 @@ fn lamps_glint(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, alpha: f32) -> f32 {
     let nv = max(dot(n, v), 1e-3);
     let s2 = alpha * alpha;
     var sum = 0.0;
-    for (var k = -1; k <= 2; k = k + 1) {
+    // Six to each side: of two, far off the Titanic lost a twelfth of her light.
+    for (var k = -5; k <= 6; k = k + 1) {
         let at = first + f32(k);
         let along = ((at + 0.5) * ROW_APART - starts) * way;
         // Going under at an end of it, one fades.
@@ -1298,10 +1311,10 @@ fn lamps_glint(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, alpha: f32) -> f32 {
         if (nl <= 0.0) { continue; }
         let h = normalize(v + l);
         let nh = max(dot(n, h), 0.0);
-        let wide = min(alpha + ROW_LAMP / (2.0 * sqrt(d2)), 1.0);
-        let a2 = wide * wide;
-        let dd = nh * nh * (a2 - 1.0) + 1.0;
-        let ggx = s2 / (PI * dd * dd);
+        // Its keen heart and its soft skirt.
+        let wide = min(vec2<f32>(alpha, 2.0 * alpha) + ROW_LAMP / (2.0 * sqrt(d2)), vec2<f32>(1.0));
+        let dd = nh * nh * (wide * wide - 1.0) + 1.0;
+        let ggx = dot(vec2<f32>(1.0 - ROW_SOFT, 4.0 * ROW_SOFT) * s2 / (PI * dd * dd), vec2<f32>(1.0));
         let vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - s2) + s2) + nv * sqrt(nl * nl * (1.0 - s2) + s2) + 1e-5);
         let f = 0.02 + 0.98 * pow(saturate(1.0 - max(dot(v, h), 0.0)), 5.0);
         sum += left * mix(ROW_STRONG.x, ROW_STRONG.y, foam_hash01(vec2<i32>(i32(at), 77))) * ggx * vis * f * nl / d2;

@@ -1,6 +1,6 @@
 # 0662 — Her glow on the sea is a row of lamps
 
-Status: accepted (2027-01-02)
+Status: accepted (2027-01-02); revised by 0663 (what shapes a lamp's glint, how many are summed)
 
 Summary: in a match what the sea mirrors of a lit ship's long glow is a row of lamps, one every 9 m of her and no two alike (`lamps_glint` in `ocean.wgsl`), by the narrow highlight the sun's glitter has; each ripple throws back a small bright streak, in a broken path under each lamp, where one even line 8 m wide lay as a flat tan sheet
 
