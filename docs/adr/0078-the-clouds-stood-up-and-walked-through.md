@@ -1,6 +1,6 @@
 # 0078 — The clouds stood up and walked through
 
-Status: accepted (2026-12-10); revised by 0158
+Status: accepted (2026-12-10); revised by 0158, 0658 (how a low sun lights them)
 
 Summary: The clouds stood up and walked through: the layer's cover as cumulus in a 900 m slab (`cloud_volume`), walked in an 800×450 view of their own by the air step and read by the sky; the mirrors keep the flat layer
 

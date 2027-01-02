@@ -1,6 +1,6 @@
 # 0175 — Her lamps taken for white, and clouds less milky within
 
-Status: accepted (2026-12-17)
+Status: accepted (2026-12-17); revised by 0658 (the clouds' light from a low sun)
 
 Summary: Her lamps taken for white, and clouds less milky within: the meter reads the frame's warmth and the film takes off a share of it, a low sun's gold spared; a cloud's later orders of scattering weaker
 
