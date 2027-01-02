@@ -39,8 +39,10 @@ const DEVELOPED: f64 = 22_000.0;
 const GAMMA: f64 = 3.3;
 /// Parts the draw of the chop's waves from the draw of their heights.
 const LOTS: u32 = 0x5bd1_e995;
-/// Metres; the length of wave `SeaState::chop` raises most, by `exp(−½)` of that an octave off.
+/// Metres; the length of wave `SeaState::chop` raises most.
 const CHOP_LENGTH: f64 = 2.5;
+/// Octaves longer and shorter at which it raises by `exp(−½)` of that; by the fourth power shorter.
+const CHOP_REACH: (f64, f64) = (1.0, 2.1);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SeaState {
@@ -58,7 +60,7 @@ pub struct SeaState {
     pub swell_angle: f32,
     /// `CHOP_WAVES` at most.
     pub chop_waves: u32,
-    /// What waves of a metre to six have over the wind's, in shares of it; 0 is a real sea's.
+    /// What waves of half a metre to six have over the wind's, in shares of it; 0 is a real sea's.
     pub chop: f32,
     pub seed: u32,
 }
@@ -267,7 +269,14 @@ pub fn density(state: &SeaState, kx: f64, kz: f64) -> f64 {
     let (wp, alpha) = wind_peak(u, (state.fetch as f64).max(1.0));
     let mut s = jonswap(w, wp, alpha) * spreading(heading - wind_heading, wind_spread(w, wp, u));
     let octaves = (TAU / k / CHOP_LENGTH).log2();
-    s *= 1.0 + state.chop as f64 * (-0.5 * octaves * octaves).exp();
+    let (longer, shorter) = CHOP_REACH;
+    // Flat-topped: trailing down to the ripples, it shredded near faces and lamplight.
+    let falls = if octaves > 0.0 {
+        (octaves / longer).powi(2)
+    } else {
+        (octaves / shorter).powi(4)
+    };
+    s *= 1.0 + state.chop as f64 * (-0.5 * falls).exp();
 
     let hs = state.swell_height as f64;
     if hs > 0.0 && state.swell_wavelength > 0.0 {
@@ -807,7 +816,22 @@ mod tests {
             ..crate::OceanSettings::default().sea_state()
         });
         assert!((0.015..0.04).contains(&winds.slope_table[0]));
-        // And what its chop makes of it, twice to three times as rough.
-        assert!((2.0..3.0).contains(&(s.slope_table[0] / winds.slope_table[0])));
+        // And what its chop makes of it, about three times as rough.
+        let rougher = s.slope_table[0] / winds.slope_table[0];
+        assert!((2.5..3.5).contains(&rougher), "{rougher}");
+    }
+
+    #[test]
+    fn the_chop_raises_waves_of_half_a_metre_and_leaves_the_ripples() {
+        let sea = crate::OceanSettings::default().sea_state();
+        let winds = SeaState { chop: 0.0, ..sea };
+        let raised = |long: f64| {
+            let k = TAU / long;
+            density(&sea, k, 0.0) / density(&winds, k, 0.0)
+        };
+        let by_length = [10.0, 2.5, 1.0, 0.5, 0.25, 0.1].map(raised);
+        println!("raised at 10 m to 10 cm: {by_length:.2?}");
+        assert!(by_length[1] > 6.5 && by_length[2] > 6.0 && by_length[3] > 3.0);
+        assert!(by_length[0] < 2.0 && by_length[4] < 1.5 && by_length[5] < 1.01);
     }
 }
