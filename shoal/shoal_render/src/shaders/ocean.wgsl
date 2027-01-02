@@ -148,6 +148,8 @@ const SPREAD_LEAST: f32 = 0.012;
 const LINES_OFF: f32 = 1.25;
 // And how much steeper in beaten water, by a gust's measure.
 const STIRRED: f32 = 1.6;
+// How much more of a night sky it gives back, face on and edge on: without, it was black.
+const STARLIT: vec2<f32> = vec2<f32>(0.015, 0.24);
 // And the variance of the slopes between them.
 const FINE_ROUGH: f32 = 0.00008;
 // Of its roughness, what spreads the sun on each ripple: by all of it, the faces were grey foil.
@@ -997,6 +999,8 @@ fn sea_seen(i: VsOut, front: bool) -> vec4<f32> {
     let nv_seen = min(sqrt(nv * nv + 0.25 * alpha2), 1.0);
     let fresnel = 0.02 + (max(1.0 - alpha, 0.02) - 0.02) * pow(saturate(1.0 - nv_seen), 5.0);
     var reflection = sky_with_clouds_rough(normalize(r), max(alpha, SKY_BLURRED));
+    let night = select(smoothstep(0.0, 0.2, -l.y), 0.0, air.eye.w > 0.5);
+    let starlit = reflection * (night * mix(STARLIT.x, STARLIT.y, (1.0 - nv) * (1.0 - nv)));
     var ports = 1.0;
     if (drawn) {
         let filmed = air.eye.w > 0.5;
@@ -1146,7 +1150,7 @@ fn sea_seen(i: VsOut, front: bool) -> vec4<f32> {
 
     var glitter = ggx * vis * f_sun * nl * sun * mix(1.0, FILMED_GLITTER, air.eye.w);
     if (glitter > 1e-4 && drawn && air.eye.w < 0.5) { glitter *= sparks(i.rest, ggx, foam_foot, t); }
-    var col = mix(body, reflection, fresnel) + g.sun_color.rgb * glitter;
+    var col = mix(body, reflection, fresnel) + starlit + g.sun_color.rgb * glitter;
     // A lit ship's long glow (ADR 0042).
     if (glow_on()) {
         col += sea_glow(i.world, n, v, alpha, tint, fresnel, ports);
