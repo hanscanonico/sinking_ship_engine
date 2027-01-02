@@ -732,9 +732,9 @@ fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, rest: vec2<f32>, 
         below = mix(below, deep.rgb, exp(-SEEN * on.z) * (on.w * deep.a));
     }
     let clear = mix(through, below, back);
-    let white = max(wake.w, way_wash(at.xz, foot).foam);
+    let white = max(wake.w, way_wash(rest + sea_contact.stream.xy, foot).foam);
     if (white < 0.02) { return clear; }
-    let foam = foam_under(foam_rides(rest, g.camera_pos.w), dir, cos_in, pixel, white);
+    let foam = foam_under(foam_rides(rest, g.camera_pos.w, 0.0), dir, cos_in, pixel, white);
     // Lit from over it: a film of bubbles glows, most of all toward the sun, and a heap is dark.
     let glow = i.sun * (l.y * (0.25 + FOAM_GLOWS * pow(max(dot(dir, l), 0.0), 6.0)) * mix(FOAM_STRAYS, 1.0, sun_by_her(at)));
     let lets = FOAM_LETS / (3.1416 * (1.0 + FOAM_STOPS * foam.thick * sqrt(foam.thick)));

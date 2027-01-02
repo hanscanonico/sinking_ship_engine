@@ -28,7 +28,7 @@ const FROTH_CLOSE: vec2<f32> = vec2<f32>(0.0004, 0.0011);
 // How far it tears the lace, and how soft its edge is.
 const FROTH_TEARS: f32 = 0.95;
 const FROTH_EDGE: f32 = 0.05;
-// How fast that goes down the wind over the water, m/s.
+// How fast a film's goes down the wind over the water, m/s: in a match foam goes with its water.
 const FOAM_DRIFT: f32 = 0.4;
 // The second sheet of ripples' turn: its cosine and sine.
 const CROSSED: vec2<f32> = vec2<f32>(0.8253, 0.5647);
@@ -113,9 +113,9 @@ fn value_noise(p: vec2<f32>) -> f32 {
     return mix(mix(a, b, u.x), mix(e, h, u.x), u.y);
 }
 
-// Where the foam's picture is read over the water resting at `p`, from above and from below.
-fn foam_rides(p: vec2<f32>, t: f32) -> vec2<f32> {
-    let q = p - sea_contact.wind.xy * (FOAM_DRIFT * t);
+// Where the foam's picture is read over the water resting at `p`, blown over it at `drift` m/s.
+fn foam_rides(p: vec2<f32>, t: f32, drift: f32) -> vec2<f32> {
+    let q = p - sea_contact.wind.xy * (drift * t);
     let warp = vec2<f32>(value_noise(q * 0.31 + t * 0.05), value_noise(q * 0.31 + vec2<f32>(9.2, 4.7) - t * 0.04));
     return q + warp * 1.1;
 }

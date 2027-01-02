@@ -1,7 +1,7 @@
 //! Motion vectors' inputs (ADR 0037): a thing's last model is its own though others come and go.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec2};
+use glam::{Mat4, Vec2, Vec4};
 
 pub(crate) type Model = [[f32; 4]; 4];
 
@@ -18,6 +18,7 @@ const PLACES_PER_JOB: usize = 4096;
 struct MotionU {
     view_proj: [[f32; 4]; 4],
     prev_view_proj: [[f32; 4]; 4],
+    sea_went: [f32; 4],
 }
 
 pub(crate) struct MotionGpu {
@@ -144,11 +145,12 @@ impl MotionGpu {
     }
 
     /// Unjittered; returns last frame's (its own on the first frame, or after `forget`).
-    pub fn write_camera(&mut self, queue: &wgpu::Queue, view_proj: Mat4) -> Mat4 {
+    pub fn write_camera(&mut self, queue: &wgpu::Queue, view_proj: Mat4, sea_went: Vec4) -> Mat4 {
         let prev = self.prev_view_proj.unwrap_or(view_proj);
         let u = MotionU {
             view_proj: view_proj.to_cols_array_2d(),
             prev_view_proj: prev.to_cols_array_2d(),
+            sea_went: sea_went.to_array(),
         };
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
         self.prev_view_proj = Some(view_proj);
@@ -208,6 +210,34 @@ mod tests {
 
     fn at(x: f32) -> Model {
         Mat4::from_translation(Vec3::X * x).to_cols_array_2d()
+    }
+
+    #[test]
+    fn the_uniform_matches_the_wgsl_layout() {
+        use std::mem::offset_of;
+        let src = crate::wgsl::source("ocean");
+        let module = naga::front::wgsl::parse_str(&src)
+            .unwrap_or_else(|e| panic!("ocean: {}", e.emit_to_string(&src)));
+        let (_, ty) = (module.types.iter())
+            .find(|(_, t)| t.name.as_deref() == Some("Motion"))
+            .expect("struct Motion");
+        assert_eq!(
+            ty.inner.size(module.to_ctx()) as usize,
+            std::mem::size_of::<MotionU>()
+        );
+        let naga::TypeInner::Struct { members, .. } = &ty.inner else {
+            panic!("Motion is a struct");
+        };
+        let rust = [
+            ("view_proj", offset_of!(MotionU, view_proj)),
+            ("prev_view_proj", offset_of!(MotionU, prev_view_proj)),
+            ("sea_went", offset_of!(MotionU, sea_went)),
+        ];
+        assert_eq!(members.len(), rust.len(), "a member on one side only");
+        for (m, (name, offset)) in members.iter().zip(rust) {
+            assert_eq!(m.name.as_deref(), Some(name));
+            assert_eq!(m.offset as usize, offset, "{name}");
+        }
     }
 
     #[test]

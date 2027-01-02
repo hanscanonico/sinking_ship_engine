@@ -1,6 +1,6 @@
 # 0654 — From below the sea's face tells TAA how it moved
 
-Status: accepted (2027-01-02)
+Status: accepted (2027-01-02); revised by 0655 (what TAA follows on the sea from above)
 
 Summary: with the eye in the open sea the pass that draws its face writes how far each place of it moved since the frame before, in the picture, over the scene's motion (`face_moved` in `under_sea.wgsl`): by its waves, whose displacement of the frame before is kept (`OceanSim::was_view`), by the stream, and by her wash, which goes with her; TAA followed the camera and the stream alone there, and foam from below was combed and smeared; what hangs in that water is flakes of every size in swarms, tinted by it, few and soft near the eye (`snow`), and its murk drifts in thicker and thinner (`murk`)
 

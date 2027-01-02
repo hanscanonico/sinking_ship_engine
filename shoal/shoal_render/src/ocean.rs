@@ -381,6 +381,7 @@ impl OceanGpu {
                 bind::FRAGMENT.sampler(7),
                 bind::FRAGMENT.texture(10, wgpu::TextureViewDimension::D2),
                 bind::FRAGMENT.texture(11, wgpu::TextureViewDimension::D2),
+                bind::VERTEX.texture(12, wgpu::TextureViewDimension::D2Array),
             ],
         );
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
@@ -586,7 +587,13 @@ fn pipeline(
             true,
             wgpu::CompareFunction::Greater,
         )),
-        fragment: Some(("fs", &[Some(crate::HDR_FORMAT.into())])),
+        fragment: Some((
+            "fs",
+            &[
+                Some(crate::HDR_FORMAT.into()),
+                Some(crate::targets::VELOCITY_FORMAT.into()),
+            ],
+        )),
     }
     .made(device)
 }
@@ -621,6 +628,7 @@ fn group(
             bind::sampler(7, scene.sampler),
             bind::view(10, parts.lace),
             bind::view(11, parts.froth),
+            bind::view(12, &parts.sim.was_view),
         ],
     )
 }

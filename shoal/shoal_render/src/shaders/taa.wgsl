@@ -36,7 +36,8 @@ fn over_prepass(px: vec2<i32>) -> bool {
 fn motion_at(px: vec2<i32>) -> vec2<f32> {
     let v = textureLoad(velocity_tex, px, 0).xy;
     let sea = over_prepass(px);
-    if (v.x < NO_VELOCITY * 0.5 && !sea) { return v; }
+    // A film's sea was judged by the camera's alone.
+    if (v.x < NO_VELOCITY * 0.5 && !(sea && t.went.w == 0.0)) { return v; }
     let uv = (vec2<f32>(px) + 0.5) * t.screen.zw;
     return camera_motion(uv, textureLoad(depth_tex, px, 0), sea);
 }
@@ -168,7 +169,7 @@ fn resolve(i: FullOut) -> @location(0) vec4<f32> {
     var spread = t.flags.y;
     if (sea) {
         keep = min(keep, t.blend.y);
-        spread = spread * 0.75;
+        spread = spread * select(1.2, 0.75, t.went.w == 0.0);
     }
     // From in the sea none of what marked it is seen: her bilge water left a dark box there.
     let marked = select(textureLoad(reactive_tex, px, 0).r, 0.0, t.flags.x < -0.5);

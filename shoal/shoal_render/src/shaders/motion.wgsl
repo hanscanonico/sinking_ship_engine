@@ -3,6 +3,7 @@
 struct Motion {
     view_proj: mat4x4<f32>,       // unjittered
     prev_view_proj: mat4x4<f32>,  // unjittered
+    sea_went: vec4<f32>,          // xz metres the sea went by since the last frame
 };
 @group(0) @binding(30) var<uniform> motion: Motion;
 // The current model for an instance new this frame or not drawn in the prepass.
