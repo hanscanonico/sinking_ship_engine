@@ -204,8 +204,14 @@ fn fs(i: FullOut) -> @location(0) vec4<f32> {
     let px = vec2<u32>(i.clip.xy);
     let fg = hash3(vec3<u32>(px, u32(post.frame) + 7919u)) * 2.0 - 1.0;
     o *= 1.0 + fg * post.grain * (1.0 - 0.5 * sqrt(clamp(dot(o, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0, 1.0)));
-    // Dither against banding.
+    // Dither against banding, half a level as shown: in linear light, near black it was six.
     let n = hash3(vec3<u32>(px, u32(post.frame)));
-    o += (n - 0.5) / 255.0;
+    o += (n - 0.5) / 255.0 * linear_to_a_level(o);
     return vec4<f32>(o, 1.0);
+}
+
+// How much linear light there is to a step of the sRGB target's curve, at `o`.
+fn linear_to_a_level(o: vec3<f32>) -> vec3<f32> {
+    let bent = 2.4 / 1.055 * pow(max(o, vec3<f32>(0.0031308)), vec3<f32>(1.0 - 1.0 / 2.4));
+    return select(bent, vec3<f32>(1.0 / 12.92), o <= vec3<f32>(0.0031308));
 }
