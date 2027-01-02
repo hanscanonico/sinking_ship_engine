@@ -102,6 +102,10 @@ fn clip_to_box(h: vec3<f32>, lo: vec3<f32>, hi: vec3<f32>) -> vec3<f32> {
 const ANEW: vec2<f32> = vec2<f32>(0.9, 0.98);
 // Unless an edge crosses it: how many times as far off as its nearest neighbour its farthest is.
 const ANEW_EDGE: vec2<f32> = vec2<f32>(1.03, 1.1);
+// The sea is compressed by this much less: as the rest, a glint was no brighter than foam.
+const SEA_RANGE: f32 = 40.0;
+// And filtered by this, not 2.29: what a glint spilled on its neighbours was white too, a disc.
+const SEA_SHARP: f32 = 4.5;
 
 @fragment
 fn resolve(i: FullOut) -> @location(0) vec4<f32> {
@@ -111,6 +115,8 @@ fn resolve(i: FullOut) -> @location(0) vec4<f32> {
     // Rounded to half as the history's alpha holds it, so an unchanged exposure rescales by 1.
     let level = unpack2x16float(pack2x16float(vec2<f32>(log2(max(exposure_state[0], 1e-30)), 0.0))).x;
     let still = t.jitter.z;
+    let sea = over_prepass(px);
+    let range = select(1.0, SEA_RANGE, sea && t.went.w > 0.0);
 
     // Mean, spread, the frame filtered unjittered, and the nearest depth (an edge's motion).
     var m1 = vec3<f32>(0.0);
@@ -123,13 +129,13 @@ fn resolve(i: FullOut) -> @location(0) vec4<f32> {
     for (var y = -1; y <= 1; y = y + 1) {
         for (var x = -1; x <= 1; x = x + 1) {
             let q = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - 1);
-            let c = compress(max(textureLoad(color_tex, q, 0).rgb, vec3<f32>(0.0)));
-            let ycc = to_ycocg(c);
+            let c = max(textureLoad(color_tex, q, 0).rgb, vec3<f32>(0.0));
+            let ycc = to_ycocg(compress(c));
             m1 += ycc;
             m2 += ycc * ycc;
             let d = vec2<f32>(f32(x), f32(y)) - t.jitter.xy;
-            let w = exp(-2.29 * dot(d, d));
-            filtered += c * w;
+            let w = exp(select(-2.29, -SEA_SHARP, range > 1.0) * dot(d, d));
+            filtered += compress(c / range) * w;
             weights += w;
             if (x == 0 || y == 0) {
                 let dq = textureLoad(depth_tex, q, 0);
@@ -151,7 +157,7 @@ fn resolve(i: FullOut) -> @location(0) vec4<f32> {
     let off = any(back < vec2<f32>(0.0)) || any(back > vec2<f32>(1.0));
     if (t.jitter.w > 0.5 || off) {
         // A still's first sample unfiltered.
-        let first = select(expand(now), centre, still > 0.5);
+        let first = select(expand(now) * range, centre, still > 0.5);
         return vec4<f32>(first, level);
     }
     var hist = history_at(back);
@@ -163,7 +169,6 @@ fn resolve(i: FullOut) -> @location(0) vec4<f32> {
         return vec4<f32>(hist.rgb + (centre - hist.rgb) / (k + 1.0), level);
     }
 
-    let sea = over_prepass(px);
     let speed = length(motion * t.screen.xy);
     var keep = mix(t.blend.x, t.blend.w, clamp(speed / t.flags.z, 0.0, 1.0));
     var spread = t.flags.y;
@@ -177,9 +182,11 @@ fn resolve(i: FullOut) -> @location(0) vec4<f32> {
     keep = keep * (1.0 - reactive * t.blend.z);
 
     let h = to_ycocg(compress(hist.rgb));
-    let clipped = from_ycocg(clip_to_box(h, mean - spread * sigma, mean + spread * sigma));
+    var clipped = from_ycocg(clip_to_box(h, mean - spread * sigma, mean + spread * sigma));
+    // Held in the tight space: in the wide one a glint let all that was stale round it stand.
+    if (range > 1.0) { clipped = compress(expand(clipped) / range); }
     let blended = mix(clipped, now, 1.0 - keep);
     let edge = smoothstep(ANEW_EDGE.x, ANEW_EDGE.y, nearest / max(farthest, 1e-9));
     let anew = smoothstep(ANEW.x, ANEW.y, reactive) * (1.0 - edge);
-    return vec4<f32>(expand(mix(blended, compress(centre), anew)), level);
+    return vec4<f32>(expand(mix(blended, compress(centre / range), anew)) * range, level);
 }

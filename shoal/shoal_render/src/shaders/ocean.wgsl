@@ -144,6 +144,8 @@ const SPREAD_LANDS: vec2<f32> = vec2<f32>(0.4, 0.8);
 const STIRRED: f32 = 1.6;
 // And the variance of the slopes between them.
 const FINE_ROUGH: f32 = 0.00008;
+// Of its roughness, what spreads the sun on each ripple: by all of it, the faces were grey foil.
+const SUN_KEEN: f32 = 0.15;
 // The cover of the lace a broken crest leaves behind it.
 const CAP_LEAVES: f32 = 0.42;
 // Of the long swell's height, what is thin: its back lets no light through.
@@ -153,16 +155,18 @@ const SPARK_CELL: f32 = 0.012;
 const SPARK_FEET: f32 = 2.4;
 // A pixel's metres under which none is drawn, and all are: nearer, they were white sequins.
 const SPARK_NEAR: vec2<f32> = vec2<f32>(0.004, 0.010);
-const SPARK_PARTS: f32 = 0.85;
+const SPARK_PARTS: f32 = 0.75;
 // Share of the time one is lit, at least and at most, and the shine it is a quarter of the most at.
 const SPARK_LEAST: f32 = 0.0015;
-const SPARK_MOST: f32 = 0.6;
+const SPARK_MOST: f32 = 0.5;
 // Rarer than this they are dimmer too: as bright, they were dust on dark water.
 const SPARK_DIMS: f32 = 0.04;
 const SPARK_HALF: f32 = 14.0;
-// Times a second one turns to the sun and away, slowest and fastest; the mean of a spark's round.
+// Times a second one turns to the sun and away, slowest and fastest.
 const SPARK_TURNS: vec2<f32> = vec2<f32>(0.5, 1.6);
-const SPARK_ROUND: f32 = 0.374;
+// Half its length and breadth in cells, and its mean over its cell: pi/3 of their product.
+const SPARK_SLIVER: vec2<f32> = vec2<f32>(0.48, 0.25);
+const SPARK_ROUND: f32 = 0.1257;
 // A film's key is no moon: this share of the glitter it would lay on the sea.
 const FILMED_GLITTER: f32 = 0.008;
 // Of a lamp's light the sea gives back, in a film: near it, what goes in comes back spread thin.
@@ -663,7 +667,7 @@ fn gusts(rest: vec2<f32>, t: f32, foot: f32) -> f32 {
     return mix(GUSTS.x, GUSTS.y, smoothstep(0.2, 0.8, wide));
 }
 
-// One size of sparks: round, each in a cell of its own, lit for its share of the time.
+// One size of sparks, each in a cell of its own, lit for its share of the time.
 fn sparks_of(p: vec2<f32>, cell: f32, share: f32, t: f32) -> f32 {
     let q = p / cell;
     let c = vec2<i32>(floor(q));
@@ -671,8 +675,15 @@ fn sparks_of(p: vec2<f32>, cell: f32, share: f32, t: f32) -> f32 {
     let two = foam_hash01(c + vec2<i32>(57, 113));
     let turn = abs(2.0 * fract(one + t * mix(SPARK_TURNS.x, SPARK_TURNS.y, two)) - 1.0);
     let lit = smoothstep(1.0 - 1.4 * share, 1.0 - 0.6 * share, turn);
-    let off = fract(q) - 0.5 - 0.35 * (vec2<f32>(two, fract(7.0 * one)) - 0.5);
-    return lit * (1.0 - smoothstep(0.06, 0.18, dot(off, off))) / (max(share, SPARK_DIMS) * SPARK_ROUND);
+    let off = fract(q) - 0.5 - 0.2 * (vec2<f32>(two, fract(7.0 * one)) - 0.5);
+    // A few flashes among many faint ones, 1 on average.
+    let strong = fract(13.0 * two);
+    let flash = 5.0 * strong * strong * strong * strong;
+    // Slivers that lie along the crests, more or less.
+    let lies = normalize(vec2<f32>(-ocean.wind.y, ocean.wind.x) + 1.6 * (fract(17.0 * one) - 0.5) * ocean.wind.xy);
+    let across = vec2<f32>(dot(off, lies), lies.x * off.y - lies.y * off.x) / SPARK_SLIVER;
+    let peak = max(1.0 - dot(across, across), 0.0);
+    return flash * lit * peak * peak / (max(share, SPARK_DIMS) * SPARK_ROUND);
 }
 
 // Of a face that mirrors the sun, the bits turned to the eye now: where it shines, 1 on average.
@@ -1062,7 +1073,8 @@ fn sea_seen(i: VsOut, front: bool) -> vec4<f32> {
 
     // The sun's glitter: GGX no finer than its disc, all but that near the eye; Smith's masking.
     let smooth_by = select(0.0, 1.0 - smoothstep(FINE_NEAR.x, FINE_NEAR.y, foam_foot), drawn && air.eye.w < 0.5);
-    let a2_sun = mix(alpha2, lost + FINE_ROUGH, smooth_by) + g.sun_dir.w * g.sun_dir.w;
+    let keen = select(1.0, mix(SUN_KEEN, 1.0, smoothstep(0.03, 0.35, foam_foot)), drawn && air.eye.w < 0.5);
+    let a2_sun = mix(alpha2, lost + FINE_ROUGH, smooth_by) * keen + g.sun_dir.w * g.sun_dir.w;
     let hv = normalize(v + l);
     let nh = max(dot(n, hv), 0.0);
     let dd = nh * nh * (a2_sun - 1.0) + 1.0;

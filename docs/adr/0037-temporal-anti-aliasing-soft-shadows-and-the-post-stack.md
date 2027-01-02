@@ -1,6 +1,6 @@
 # 0037 — Temporal anti-aliasing, soft shadows and the post stack
 
-Status: accepted (2026-12-06); revised by 0096, 0401 (the reactive mask, water's own motion), 0420, 0430, 0442 (the sun's bias, bounded), 0460 (froth near the eye taken as drawn), 0481, 0536, 0618 (it follows the sea that streams by her); extended by 0647 (the sea's face, seen from in it), 0654 (that face writes its own motion), 0655 (so does the sea from above)
+Status: accepted (2026-12-06); revised by 0096, 0401 (the reactive mask, water's own motion), 0420, 0430, 0442 (the sun's bias, bounded), 0460 (froth near the eye taken as drawn), 0481, 0536, 0618 (it follows the sea that streams by her); extended by 0647 (the sea's face, seen from in it), 0654 (that face writes its own motion), 0655 (so does the sea from above), 0656 (how the sea is weighed)
 
 Summary: Temporal anti-aliasing, soft shadows and the post stack
 
