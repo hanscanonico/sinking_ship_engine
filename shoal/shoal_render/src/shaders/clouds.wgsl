@@ -76,7 +76,7 @@ fn cloud_sunward(xz: vec2<f32>, h: f32, foot: f32) -> f32 {
             metres += clamp(inside * CLOUD_FIRM, 0.0, 1.0) * reach;
         }
     }
-    return metres;
+    return metres * cloud_slant(sun.y);
 }
 
 // Bayer place moved on one each TAA frame (`g.clock.y`): any 16 frames see each of the 16 once.

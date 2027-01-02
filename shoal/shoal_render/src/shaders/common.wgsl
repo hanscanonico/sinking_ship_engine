@@ -114,6 +114,11 @@ const CLOUD_SCALE: f32 = 1700.0;
 const CLOUD_HAZE: f32 = 24000.0;
 // The layer's depth (m): how far across it the sun's light comes in from the side.
 const CLOUD_DEPTH: f32 = 350.0;
+// Under this sine of its height the sun crosses more of a cloud, so many times at most.
+const CLOUD_SLANT: f32 = 0.6;
+const CLOUD_SLANT_MOST: f32 = 5.0;
+// By these sines it has set, and lights their bases from under: as much cloud as from overhead.
+const CLOUD_SET: vec2<f32> = vec2<f32>(-0.018, 0.018);
 // The way the wind carries the layer (and across it, the way its small octaves boil).
 const CLOUD_WIND: vec2<f32> = vec2<f32>(0.83, 0.56);
 
@@ -202,6 +207,12 @@ fn cloud_scattered(tau_sun: f32, cos_t: f32) -> f32 {
     return scattered;
 }
 
+// How much more cloud a low sun crosses: as from overhead, its gold dyed every base tan.
+fn cloud_slant(sun_up: f32) -> f32 {
+    let slant = clamp(CLOUD_SLANT / max(sun_up, 0.01), 1.0, CLOUD_SLANT_MOST);
+    return select(mix(1.0, slant, smoothstep(CLOUD_SET.x, CLOUD_SET.y, sun_up)), 1.0, air.eye.w > 0.5);
+}
+
 // A rough mirror's: how fast a cloud's mass grows over the noise's unit, and its least blur, rad.
 const CLOUD_EDGE: f32 = 3.5;
 const CLOUD_ROUGH: f32 = 0.02;
@@ -236,7 +247,7 @@ fn cloud_layer(dir_in: vec3<f32>, blur: f32) -> vec4<f32> {
     let across = sun.xz / max(sun.y, 0.12) * CLOUD_DEPTH;
     let d1 = cloud_density(hit + across * 0.5, 3u, 150.0);
     let d2 = cloud_density(hit + across, 3u, 300.0);
-    let tau_sun = thick * (0.4 * d + 0.35 * d1 + 0.25 * d2);
+    let tau_sun = thick * cloud_slant(sun.y) * (0.4 * d + 0.35 * d1 + 0.25 * d2);
     // The eye looks into its base: a third of the column, more at a slant.
     let tau_view = thick * d * 0.3 * min(1.0 / dir.y, 3.0);
     let edge = select(1.0, smoothstep(-soft, soft, mass), soft > 0.0);
