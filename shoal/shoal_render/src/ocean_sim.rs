@@ -52,6 +52,10 @@ pub(crate) struct OceanSim {
     downsample: Step,
     /// Displacement (x, height, z) and foam (w), every mip, a layer a cascade.
     pub disp_view: wgpu::TextureView,
+    /// The displacement of the frame before, as `disp_view`.
+    pub was_view: wgpu::TextureView,
+    disp: wgpu::Texture,
+    was: wgpu::Texture,
     /// Slopes of the height (x, z) and stretch of the sideways shift (∂Dx/∂x, ∂Dz/∂z).
     pub deriv_view: wgpu::TextureView,
     kept: Mutex<Kept>,
@@ -87,18 +91,20 @@ impl OceanSim {
         );
         let fft = buffer("ocean fft", texels * 32, storage);
         let foam = buffer("ocean foam", texels * 4, storage);
-        let texture = |label| {
+        let texture = |label, written| {
             texture::made(
                 device,
                 label,
                 layered(SIZE as u32, SIZE as u32, CASCADES as u32),
                 MIPS,
                 FORMAT,
-                wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::STORAGE_BINDING,
+                wgpu::TextureUsages::TEXTURE_BINDING | written,
             )
         };
-        let disp = texture("ocean displacement");
-        let deriv = texture("ocean derivatives");
+        let stored = wgpu::TextureUsages::STORAGE_BINDING;
+        let disp = texture("ocean displacement", stored | wgpu::TextureUsages::COPY_SRC);
+        let was = texture("ocean displacement before", wgpu::TextureUsages::COPY_DST);
+        let deriv = texture("ocean derivatives", stored);
         let level = |t: &wgpu::Texture, m: u32| {
             t.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
@@ -186,6 +192,9 @@ impl OceanSim {
             resolve: sim("resolve"),
             downsample: mip("downsample"),
             disp_view: whole(&disp),
+            was_view: whole(&was),
+            disp,
+            was,
             deriv_view: whole(&deriv),
             kept: Mutex::new(Kept::default()),
         }
@@ -248,6 +257,20 @@ impl OceanSim {
 
         let n = SIZE as u32;
         let layers = CASCADES as u32;
+        for m in 0..MIPS {
+            let level = |texture| wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: m,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            };
+            let side = (n >> m).max(1);
+            enc.copy_texture_to_texture(
+                level(&self.disp),
+                level(&self.was),
+                layered(side, side, layers),
+            );
+        }
         let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("ocean sim"),
             timestamp_writes: timer.compute("ocean sim"),

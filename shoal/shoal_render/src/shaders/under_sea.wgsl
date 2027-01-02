@@ -14,6 +14,8 @@
 // The sea's foam, as `ocean.wgsl` has it: its rafts, and its bubbles.
 @group(1) @binding(6) var under_lace: texture_2d<f32>;
 @group(1) @binding(7) var under_froth: texture_2d<f32>;
+// How far its waves moved it the frame before (`waves_move`).
+@group(1) @binding(8) var waves_were: texture_2d_array<f32>;
 
 const IOR: f32 = 1.333;
 // Lost a metre: of a look, of the day on its way down; and sent on a metre, of the light there.
@@ -33,8 +35,21 @@ const SHAFT_LOST: f32 = 0.16;
 const SHAFT_GATHERS: f32 = 19.0;
 // `foam_sampler`'s `anisotropy_clamp` (`ocean.rs`): past it, it blurs across as well.
 const FOAM_LONGEST: f32 = 8.0;
-// How many metres of water a mote sends on the light of.
-const MOTE_LIGHT: f32 = 0.7;
+// How far the murk that sends their light on varies, of itself.
+const MURK_VARIES: f32 = 1.3;
+// What hangs in it: at how many depths, how far apart for each metre off, how fast down (m/s).
+const SNOW: u32 = 11u;
+const SNOW_APART: f32 = 0.042;
+const SNOW_SINKS: f32 = 0.006;
+// The share of places that hold a flake in a swarm, and what it sends on of the light on it.
+const SNOW_MOST: f32 = 0.9;
+const SNOW_SENDS: vec3<f32> = vec3<f32>(0.018, 0.040, 0.044);
+// Half across, metres, the least and the widest; how far those by the eye blur, and up to where.
+const SNOW_WIDE: vec2<f32> = vec2<f32>(0.0006, 0.0021);
+const SNOW_BLURS: f32 = 0.003;
+const SNOW_SHARP: f32 = 1.1;
+// Seconds the eye takes each in over.
+const SNOW_SHUTTER: f32 = 0.005;
 const NEAR_FACE: f32 = 0.12;
 // Metres her wash and her wake lift or sink the face by, at most.
 const FACE_WITHIN: f32 = 1.2;
@@ -507,6 +522,63 @@ fn sun_phase(cos_t: f32) -> f32 {
     return 0.6 * cloud_hg(cos_t, 0.8) + 0.5 * cloud_hg(cos_t, 0.15);
 }
 
+fn in_the_sea(p: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(p.x - sea_contact.stream.x, p.y, p.z - sea_contact.stream.y);
+}
+
+// How thick the water is with what sends the light on, about 1: it drifts by in clouds.
+fn murk(p: vec3<f32>) -> f32 {
+    return 1.0 + MURK_VARIES * (solid_noise(TILTED * in_the_sea(p) * 0.6) - 0.5);
+}
+
+// The light off what hangs in the water: flakes of all sizes, most at the edge of sight, in swarms.
+fn snow(i: Sea, eye: vec3<f32>, dir: vec3<f32>, path: f32, t: f32) -> vec3<f32> {
+    var light = vec3<f32>(0.0);
+    let l = sun_in_water();
+    let toward = 0.4 + 0.7 * sun_phase(dot(dir, l));
+    let going = vec3<f32>(sea_contact.stream.z, 0.0, sea_contact.stream.w) * (0.5 * SNOW_SHUTTER);
+    let across = going - dir * dot(going, dir);
+    let goes_by = length(across);
+    let by = across / max(goes_by, 1e-6);
+    for (var k = 0u; k < SNOW; k = k + 1u) {
+        let d = 0.26 * pow(1.36, f32(k));
+        if (d > path) { break; }
+        let p = eye + dir * d;
+        let wide = SNOW_APART * max(d, 0.5);
+        let water = in_the_sea(p) + vec3<f32>(0.0, SNOW_SINKS * t, 0.0);
+        let cell = floor(water / wide);
+        let here = rnd(cell.xy + cell.z * vec2<f32>(37.0, 17.0) + f32(k) * 7.9);
+        if (here > SNOW_MOST) { continue; }
+        // All its chances from the one: a hash for each costs more.
+        let turn = fract(here * vec3<f32>(91.7, 373.1, 1511.3)) * 6.2832;
+        let off = water - (cell + 0.5 + 0.2 * sin(turn + t * 0.4)) * wide;
+        let past = dot(off, dir);
+        // Gone before the look leaves its cell: cut by that, they were squares.
+        let whole = 1.0 - smoothstep(0.14, 0.24, abs(past) / wide);
+        if (whole <= 0.0) { continue; }
+        // Longer one way than the others, each its own, and round where it is out of focus.
+        let long = sin(turn.zxy);
+        var side = off - dir * past;
+        // Drawn out as it goes by, as a lens sees it, and the fainter for it: whole, it left ghosts.
+        let drawn = min(goes_by, 0.25 * wide);
+        side -= by * clamp(dot(side, by), -drawn, drawn);
+        let size = mix(SNOW_WIDE.x, SNOW_WIDE.y, pow(fract(here * 727.9), 10.0));
+        let soft = d * g.screen.w * 0.8 + SNOW_BLURS * max(1.0 - d / SNOW_SHARP, 0.0);
+        let aside = length(side - long * (dot(side, long) * 0.33 * size / (size + soft)));
+        if (aside > size + soft) { continue; }
+        let swarm = smoothstep(0.3, 0.75, solid_noise(water * 1.1));
+        // Few by the eye: thick there, they were snow falling before it.
+        if (here > SNOW_MOST * (0.15 + 0.85 * swarm) * smoothstep(-0.3, 1.4, d)) { continue; }
+        // As much light in all, however wide it is blurred.
+        let covers = whole * (1.0 - smoothstep(max(size - soft, 0.0), size + soft, aside)) * min(size * size / (soft * soft), 1.0)
+            * ((size + soft) / (size + soft + goes_by));
+        let deep = max(i.face.x - p.y, 0.0);
+        let sun = i.sun * exp(-DOWN * (deep / l.y)) * (gathered(p, l, deep, vec2<f32>(0.0)) * sun_by_her(p) * toward);
+        light += (i.day * exp(-DOWN * deep) * 0.3 + sun) * exp(-SEEN * d) * covers;
+    }
+    return light * SNOW_SENDS;
+}
+
 // What `s` metres of water send along a look from `sunk` metres down, of the sky's light alone.
 fn day_sent(day: vec3<f32>, dir: vec3<f32>, sunk: f32, s: f32) -> vec3<f32> {
     let up = 0.5 + 0.5 * dir.y;
@@ -598,10 +670,24 @@ fn lit_along(i: Sea, at: vec3<f32>, down: vec3<f32>, l: vec3<f32>) -> vec3<f32> 
     return lit + was * left;
 }
 
+// How far the water of the face that rests there has moved since the frame before, in the picture.
+fn face_moved(uv: vec2<f32>, at: vec3<f32>, rest: vec2<f32>) -> vec2<f32> {
+    var was = at - vec3<f32>(under.went.x, 0.0, under.went.z) - waves_move(rest, DRAWN_FOOT);
+    for (var c = 0u; c < 3u; c = c + 1u) {
+        let cas = sea_contact.cascades[c];
+        let lod = clamp(log2(DRAWN_FOOT / cas.y), 0.0, CONTACT_LAST_MIP);
+        was += textureSampleLevel(waves_were, contact_sampler, rest * cas.x + vec2<f32>(CONTACT_HALF_TEXEL), i32(c), lod).xyz;
+    }
+    // Her wash goes with her, and the water through it.
+    was.y += wakes_at(rest - under.went.xz, DRAWN_FOOT).x - wakes_at(rest, DRAWN_FOOT).x;
+    let b = under.prev_view_proj * vec4<f32>(was, 1.0);
+    return b.xy / b.w * vec2<f32>(0.5, -0.5) + 0.5 - uv;
+}
+
 // The waves from below: the sky through them within the window, the water mirrored beside it.
-fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, foot: f32, pixel: f32) -> vec3<f32> {
+fn waves_under(i: Sea, eye: vec3<f32>, dir: vec3<f32>, s: f32, rest: vec2<f32>, pixel: f32) -> vec3<f32> {
     let at = eye + dir * s;
-    let rest = rests(at.xz);
+    let foot = pixel / max(abs(dir.y), 0.06);
     let wake = wakes_at(rest, foot);
     let near = 1.0 - smoothstep(RIPPLES_NEAR.x, RIPPLES_NEAR.y, foot);
     let waves = leaning(rest, max(2.0 * foot, mix(0.03, 0.01, near))) + vec3<f32>(wake.yz, 0.0);
@@ -770,8 +856,14 @@ fn foam_under(water: vec2<f32>, dir: vec3<f32>, cos_in: f32, pixel: f32, white: 
     return out;
 }
 
+struct Seen {
+    @location(0) color: vec4<f32>,
+    // Was minus is, in UV; written over the scene's where its alpha is 1.
+    @location(1) moved: vec4<f32>,
+};
+
 @fragment
-fn fs(i: Sea) -> @location(0) vec4<f32> {
+fn fs(i: Sea) -> Seen {
     let t = under.scatter.w;
     let eye = under.eye.xyz;
     let clear = textureSampleLevel(scene, samp, i.uv, 0.0);
@@ -779,7 +871,7 @@ fn fs(i: Sea) -> @location(0) vec4<f32> {
     let line = glass_line(along, t);
     let raised = over_plane(i.uv, i.face) - cut_off(i, along);
     let over = raised - line.x;
-    if (over > 2.0 * line.y) { return clear; }
+    if (over > 2.0 * line.y) { return Seen(clear, vec4<f32>(0.0)); }
 
     // Climbed over the cut, it shows what lies as far under it: over it the frame has the air.
     let zero = over_plane(vec2<f32>(0.0), i.face);
@@ -798,8 +890,13 @@ fn fs(i: Sea) -> @location(0) vec4<f32> {
     let pixel = path * g.screen.w * 1.4;
 
     var light = vec3<f32>(0.0);
+    var moved = vec4<f32>(0.0);
     if (to_face < far) {
-        light = waves_under(i, eye, dir, to_face, pixel / max(abs(dir.y), 0.06), pixel);
+        let at = eye + dir * to_face;
+        let rest = rests(at.xz);
+        light = waves_under(i, eye, dir, to_face, rest, pixel);
+        // By the camera's alone, or the stream's too, TAA smeared and combed its foam.
+        if (over < 0.0) { moved = vec4<f32>(face_moved(uv, at, rest), 0.0, 1.0); }
     } else if (z > 0.0 && far < FARTHEST) {
         light = textureLoad(scene, vec2<i32>(uv * vec2<f32>(textureDimensions(scene))), 0).rgb;
         let at = eye + dir * far;
@@ -823,19 +920,13 @@ fn fs(i: Sea) -> @location(0) vec4<f32> {
         let s = -log(1.0 - whole * (f32(k) + first) / f32(SHAFT_STEPS)) / SHAFT_LOST;
         let p = eye + dir * s;
         let deep = max(i.face.x - p.y, 0.0);
-        let lit = gathered(p, l, deep, crosses * (each * exp(SHAFT_LOST * s))) * sun_by_her(p);
+        let lit = gathered(p, l, deep, crosses * (each * exp(SHAFT_LOST * s))) * sun_by_her(p) * murk(p);
         shafts += lit * exp(-DOWN * (deep / l.y) - (SEEN - SHAFT_LOST) * s);
     }
     seen += i.sun * SENT * shafts * (each * sun_phase(dot(dir, l)) * pre_exposure());
-    seen += (i.day + i.sun) * SENT * exp(-DOWN * sunk) * (MOTE_LIGHT * pre_exposure() * motes(eye, dir, path, t));
+    seen += snow(i, eye, dir, path, t) * pre_exposure();
     let roof = select(0.0, 1.0 - smoothstep(0.6, 1.0, to_face / CLOUD_FAR), to_face < far);
     let cloud = bubbles_seen(i, eye, dir, path, roof, first, t);
     let single = bubbles_risen(i, eye, dir, path, t);
-    var out = sea_lined(clear, (seen * cloud.w + cloud.rgb) * single.w + single.rgb, over, line, i.round);
-    if (to_face < far && over < 0.0) {
-        // How deep the face lies, below 0, for TAA: it followed the sky past it, and smeared the foam.
-        let c = under.view_proj * vec4<f32>(eye + dir * to_face, 1.0);
-        out.a = -c.z / c.w;
-    }
-    return out;
+    return Seen(sea_lined(clear, (seen * cloud.w + cloud.rgb) * single.w + single.rgb, over, line, i.round), moved);
 }
