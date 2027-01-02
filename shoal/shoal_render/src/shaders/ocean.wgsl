@@ -1152,8 +1152,13 @@ fn sea_seen(i: VsOut, front: bool) -> vec4<f32> {
     if (glitter > 1e-4 && drawn && air.eye.w < 0.5) { glitter *= sparks(i.rest, ggx, foam_foot, t); }
     var col = mix(body, reflection, fresnel) + starlit + g.sun_color.rgb * glitter;
     // A lit ship's long glow (ADR 0042).
+    var row = vec3<f32>(0.0);
     if (glow_on()) {
         col += sea_glow(i.world, n, v, alpha, tint, fresnel, ports);
+        if (drawn && air.eye.w < 0.5) {
+            // No sparks, as the sun's: seen steeply they were sequins, and the ripples shape it well.
+            row = air.glow_light.rgb * (ports * lamps_glint(i.world, n, v, sqrt(mix(alpha2, lost + FINE_ROUGH, smooth_by) * keen)));
+        }
     }
     var diffuse = tint * mix(1.0, FILMED_LAMPED, air.eye.w);
     // What her lamps fall on: the foam's own relief where it lies.
@@ -1203,6 +1208,8 @@ fn sea_seen(i: VsOut, front: bool) -> vec4<f32> {
         let white = FOAM_ALBEDO * foam.tone * select(mix(FOAM_DIPS_TINT, vec3<f32>(1.0), up_heap), vec3<f32>(1.0), air.eye.w > 0.5);
         col = mix(col, white * mix(0.62, 1.0, foam.thick) * lit / PI, foam.cover);
         diffuse = mix(diffuse, min(white * heaps.y, vec3<f32>(0.95)), foam.cover);
+        // Foam is no mirror: through its lace the lamps' glints lay on it like confetti.
+        row *= 1.0 - smoothstep(0.0, ROW_FOAMED, foam.cover);
         if (air.eye.w < 0.5) { lamped = normalize(mix(n, nf, foam.cover)); }
         // The film of water on its bubbles: matt all over, it is snow (as her rooms', ADR 0494).
         let wet = foam.cover * select(1.0 - smoothstep(FROTH_NEAR.x, FROTH_NEAR.y, foam_foot), 0.0, air.eye.w > 0.5);
@@ -1216,6 +1223,7 @@ fn sea_seen(i: VsOut, front: bool) -> vec4<f32> {
             col += g.sun_color.rgb * (shines * sun * saturate(dot(nf, l) * 4.0) * wet);
         }
     }
+    col += row;
     if (drawn) {
         col += local_light_radiance(i.clip.xy, view_z, i.world, lamped, up, v, vec3<f32>(0.02), diffuse, sqrt(alpha), 1u);
     }
@@ -1253,6 +1261,53 @@ const SEA_GLOW_GLINT: f32 = 0.22;
 const SEA_GLOW_FOAM: f32 = 0.03;
 // Shares of its length over which a film's fades out at each end.
 const GLOW_TAPERS: f32 = 0.3;
+// In a match it is a row of lamps: how far apart and how wide (m), and how unlike in strength.
+const ROW_APART: f32 = 9.0;
+const ROW_LAMP: f32 = 0.4;
+const ROW_STRONG: vec2<f32> = vec2<f32>(0.35, 1.65);
+const ROW_GLINT: f32 = 0.12;
+// Metres of her glow's end over which a lamp fades, and the foam's cover by which it throws none.
+const ROW_FADES: f32 = 2.0;
+const ROW_FOAMED: f32 = 0.5;
+
+// What of her glow's lamps a ripple throws to the eye: of one long line, it was a tan sheet.
+fn lamps_glint(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, alpha: f32) -> f32 {
+    let a = air.glow_from.xyz - p;
+    let ab = air.glow_to.xyz - air.glow_from.xyz;
+    let len = max(length(ab), 1e-3);
+    // Each at its own place along her: shared out over what the sea leaves of her, all would jump.
+    let starts = select(0.0, hull_local(air.glow_from.xyz).x, hull_given());
+    let way = select(1.0, sign(hull_local(air.glow_to.xyz).x - starts), hull_given());
+    let r = reflect(-v, n);
+    let r_ab = dot(r, ab);
+    let t = clamp((dot(r, a) * r_ab - dot(a, ab)) / max(dot(ab, ab) - r_ab * r_ab, 1e-6), 0.0, 1.0);
+    let first = floor((starts + way * t * len) / ROW_APART - 0.5);
+    let nv = max(dot(n, v), 1e-3);
+    let s2 = alpha * alpha;
+    var sum = 0.0;
+    for (var k = -1; k <= 2; k = k + 1) {
+        let at = first + f32(k);
+        let along = ((at + 0.5) * ROW_APART - starts) * way;
+        // Going under at an end of it, one fades.
+        let left = saturate(min(along, len - along) / ROW_FADES);
+        if (left <= 0.0) { continue; }
+        let to_l = a + ab * (along / len);
+        let d2 = max(dot(to_l, to_l), 1e-4);
+        let l = to_l / sqrt(d2);
+        let nl = dot(n, l);
+        if (nl <= 0.0) { continue; }
+        let h = normalize(v + l);
+        let nh = max(dot(n, h), 0.0);
+        let wide = min(alpha + ROW_LAMP / (2.0 * sqrt(d2)), 1.0);
+        let a2 = wide * wide;
+        let dd = nh * nh * (a2 - 1.0) + 1.0;
+        let ggx = s2 / (PI * dd * dd);
+        let vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - s2) + s2) + nv * sqrt(nl * nl * (1.0 - s2) + s2) + 1e-5);
+        let f = 0.02 + 0.98 * pow(saturate(1.0 - max(dot(v, h), 0.0)), 5.0);
+        sum += left * mix(ROW_STRONG.x, ROW_STRONG.y, foam_hash01(vec2<i32>(i32(at), 77))) * ggx * vis * f * nl / d2;
+    }
+    return sum * ROW_APART * ROW_GLINT;
+}
 
 // The long glow's light out of the water and its glitter (Karis's tube light, ADR 0042).
 fn sea_glow(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, alpha: f32, tint: vec3<f32>, fresnel: f32, ports: f32) -> vec3<f32> {
@@ -1261,6 +1316,7 @@ fn sea_glow(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, alpha: f32, tint: vec3<f32
     let face = normalize(vec3<f32>(n.x * 0.25, n.y, n.z * 0.25));
     let falling = glow_fluence(p) * max(dot(face, normalize(to_near + vec3<f32>(0.0, 1e-4, 0.0))), 0.0);
     let body = tint * falling * ((1.0 - fresnel) / PI) * SEA_GLOW_BODY;
+    if (!capturing() && air.eye.w < 0.5) { return body; }
 
     let a = air.glow_from.xyz - p;
     let ab = air.glow_to.xyz - air.glow_from.xyz;

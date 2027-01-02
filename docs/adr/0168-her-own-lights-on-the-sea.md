@@ -1,6 +1,6 @@
 # 0168 — Her own lights on the sea
 
-Status: accepted (2026-12-17)
+Status: accepted (2026-12-17); revised by 0662 (her long glow is a row of lamps)
 
 Summary: Her own lights on the sea: the night's streaks lie under her real ports and windows (`drawing::side_lights`, summed along each side for the sea to blur), none where she is dark or under water
 

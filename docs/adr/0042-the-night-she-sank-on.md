@@ -1,6 +1,6 @@
 # 0042 — The night she sank on
 
-Status: accepted (2026-12-06); amended 2026-12-07; revised by 0095, 0099, 0126, 0158, 0167, 0168, 0434 (a door's lamp in its cage), 0563 (a lantern lights little), 0613 (her glow on foam), 0660 (a rough sea mirrors no stars)
+Status: accepted (2026-12-06); amended 2026-12-07; revised by 0095, 0099, 0126, 0158, 0167, 0168, 0434 (a door's lamp in its cage), 0563 (a lantern lights little), 0613 (her glow on foam), 0660 (a rough sea mirrors no stars), 0662 (her long glow's glint)
 
 Summary: The night she sank on
 
