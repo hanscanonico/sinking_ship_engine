@@ -1,6 +1,6 @@
 # 0635 — Her mirror ends as softly as it lies
 
-Status: accepted (2027-01-01)
+Status: accepted (2027-01-01); revised by 0659 (how much of her worked-out side stands in)
 
 Summary: in a match the seven looks that stand in for the ripples too fine for the mirror go aside as well as up and down (`spread_of` in `ocean.wgsl`), by no less than a least width near what is mirrored (`SPREAD_LEAST`, `SPREAD_FLAT`, `SPREAD_BY`); and her worked-out side, which stands in where the screen does not show her, is taken only where the picture does not show that nothing stands there (`borne_out`); by the looks up and down alone her upright end was a cut, and her worked-out side ran on past her bow
 

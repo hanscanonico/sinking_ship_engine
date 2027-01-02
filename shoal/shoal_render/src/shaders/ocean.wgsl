@@ -136,7 +136,7 @@ const FINEST_NEAR: vec2<f32> = vec2<f32>(0.0012, 0.004);
 // How many pixels wide a ripple is that she is mirrored by: by finer ones she was in crumbs.
 const MIRROR_WIDE: f32 = 4.0;
 // Finer ones spread it up and down: how far apart its looks are, of their lean, and how they fade.
-const SPREAD_STEP: f32 = 0.3;
+const SPREAD_STEP: f32 = 0.5;
 const SPREAD_FADES: f32 = 0.12;
 // Aside too, by the sine of the look's height, and near what is mirrored (metres) by no less.
 const SPREAD_ASIDE: f32 = 1.5;
@@ -146,8 +146,6 @@ const SPREAD_BY: vec2<f32> = vec2<f32>(10.0, 40.0);
 const SPREAD_LEAST: f32 = 0.012;
 // How much farther than her worked-out side the picture may show a surface, and it still be hers.
 const LINES_OFF: f32 = 1.25;
-// And the share of the looks that must land on her: under it a line along her outline was a ring.
-const SPREAD_LANDS: vec2<f32> = vec2<f32>(0.4, 0.8);
 // And how much steeper in beaten water, by a gust's measure.
 const STIRRED: f32 = 1.6;
 // And the variance of the slopes between them.
@@ -536,7 +534,7 @@ fn borne_out(p: vec3<f32>, met: vec3<f32>, lost: f32) -> f32 {
 }
 
 // What the screen shows where the mirrored ray lands: rgb as lit, a how far to believe it.
-fn screen_mirrored(p: vec3<f32>, r: vec3<f32>, dist: f32, lost: f32) -> vec4<f32> {
+fn screen_mirrored(p: vec3<f32>, r: vec3<f32>, dist: f32, lost: f32, lines: vec3<f32>) -> vec4<f32> {
     if (ss.clear.x <= 0.0) { return vec4<f32>(0.0); }
     let start = ss_project(p);
     let to = ss_segment(p, r, max(1.0, 0.1 * dist));
@@ -547,14 +545,17 @@ fn screen_mirrored(p: vec3<f32>, r: vec3<f32>, dist: f32, lost: f32) -> vec4<f32
     // Drawn out up and down as the lost slopes smear it.
     let step = clamp(0.05 * sqrt(lost), 1.5 * g.screen.w, 0.02);
     if (hit.w < 0.5) {
-        if (!filmed) { return vec4<f32>(0.0); }
+        if (!filmed) { return beside_her(p, lines, lost); }
         let sure = max(past_the_top(hit.xyz, r), past_the_side(hit.xyz, r));
         if (sure <= 0.0) { return vec4<f32>(0.0); }
         return vec4<f32>(smeared(vec2<f32>(saturate(hit.x), max(hit.y, 2.0 * step)), step), sure);
     }
     let depth = ss_view_depth(hit.z);
     let met = ss_hit(hit.xyz, start.xy, min(2.0 * (ss.ssr.x + ss.ssr.y * depth), MIRROR_CLOSE * depth));
-    if (met.w <= 0.0 || met.y < p.y - 0.1) { return vec4<f32>(0.0); }
+    if (met.w <= 0.0 || met.y < p.y - 0.1) {
+        if (filmed) { return vec4<f32>(0.0); }
+        return beside_her(p, lines, lost);
+    }
     if (!filmed) {
         let spread = spread_over(p, met.xyz, lost);
         return vec4<f32>(spread.rgb, spread.a * met.w);
@@ -563,6 +564,12 @@ fn screen_mirrored(p: vec3<f32>, r: vec3<f32>, dist: f32, lost: f32) -> vec4<f32
     let side = smoothstep(0.0, 0.05 * ss.size.y / ss.size.x, min(hit.x, 1.0 - hit.x));
     let sure = min(met.w / max(smoothstep(0.0, 0.05, hit.y) * side, 1e-3), 1.0);
     return vec4<f32>(smeared(hit.xy, step), sure);
+}
+
+// A ray that just misses her: some of the ripples in the pixel still send theirs to her.
+fn beside_her(p: vec3<f32>, lines: vec3<f32>, lost: f32) -> vec4<f32> {
+    if (distance(p, lines) < 0.01) { return vec4<f32>(0.0); }
+    return spread_over(p, lines, lost);
 }
 
 // How far apart the looks are that stand in for the ripples too fine for the mirror, metres.
@@ -610,7 +617,9 @@ fn spread_over(p: vec3<f32>, met: vec3<f32>, lost: f32) -> vec4<f32> {
         sum += vec4<f32>(c, 1.0) * (share / (1.0 + max(c.r, max(c.g, c.b))));
     }
     if (sum.a <= 0.0) { return vec4<f32>(0.0); }
-    return vec4<f32>(sum.rgb / (sum.a * pre_exposure()), smoothstep(SPREAD_LANDS.x, SPREAD_LANDS.y, found / all));
+    // Those that land nowhere weigh as the dark: without them one look at a lamp was a spark.
+    let light = sum.rgb / (sum.a + all - found) * (all / found);
+    return vec4<f32>(light / pre_exposure(), smoothstep(0.0, 1.0, found / all));
 }
 
 // A look that ends in mid-picture, behind a head in a boat or out of steps beside it, goes on.
@@ -1002,11 +1011,14 @@ fn sea_seen(i: VsOut, front: bool) -> vec4<f32> {
         for (var k = 0u; k < rays; k = k + 1u) {
             var ray = reflect(-v, select(mirror, thrown(n, lost, i.clip.xy, k), filmed));
             ray.y = abs(ray.y) + 0.01;
-            let screen = screen_mirrored(i.world, normalize(ray), dist, unseen);
+            let screen = screen_mirrored(i.world, normalize(ray), dist, unseen, side.at);
             seen += vec4<f32>(screen.rgb * screen.a, screen.a) / f32(rays);
         }
         var within = side.within;
-        if (!filmed && within > 0.0 && seen.a < 0.99) { within *= borne_out(i.world, side.at, unseen); }
+        if (!filmed && within > 0.0 && seen.a < 0.99) {
+            // Of the looks the picture did not answer, those it does not show to be past her.
+            within *= saturate((borne_out(i.world, side.at, unseen) - seen.a) / (1.0 - seen.a));
+        }
         reflection = mix(reflection, side.light, within) * (1.0 - seen.a) + seen.rgb;
     }
 
