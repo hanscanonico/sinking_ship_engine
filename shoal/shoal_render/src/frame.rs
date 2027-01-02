@@ -157,7 +157,8 @@ impl Renderer {
         self.view.lens = (view, proj, cam.near);
         self.view.reach = camera::casters_reach(cam, aspect, &splits, &mats, sun, SHADOW_SIZE);
         let vp = self.view.view_proj;
-        let prev = self.motion.write_camera(&self.ctx.queue, vp);
+        let sea_went = self.sea_went(light.stars_filmed > 0.0);
+        let prev = self.motion.write_camera(&self.ctx.queue, vp, sea_went);
         taa::TaaFrame {
             inv_view_proj: taa::jittered(vp, ndc).inverse(),
             view_proj: vp,
@@ -166,7 +167,7 @@ impl Renderer {
             still: self.still,
             reset: self.reset,
             sea: self.sea_seen(cam.position),
-            sea_went: self.sea_went(light.stars_filmed > 0.0),
+            sea_went,
             near: cam.near,
         }
     }

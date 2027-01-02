@@ -17,8 +17,10 @@ pub const SHOT_SAMPLES: u32 = 16;
 /// History a still pixel keeps each frame.
 const TAA_KEEP: f32 = 0.9;
 
-/// Lower: the sea moves under its own waves, which the reprojection does not follow.
-const TAA_SEA_KEEP: f32 = 0.6;
+/// Lower: the sea tells how it moved, but its ripples change shape as they go.
+const TAA_SEA_KEEP: f32 = 0.8;
+/// A film's sea is followed by the camera alone.
+const TAA_FILMED_SEA_KEEP: f32 = 0.6;
 
 /// History dropped from a fully reactive pixel (a sprite, glass, water drawn over).
 const TAA_REACTIVE: f32 = 0.8;
@@ -314,7 +316,16 @@ impl Taa {
                 if f.reset || !self.valid { 1.0 } else { 0.0 },
             ],
             screen: [w, h, 1.0 / w, 1.0 / h],
-            blend: [TAA_KEEP, TAA_SEA_KEEP, TAA_REACTIVE, TAA_MOVING_KEEP],
+            blend: [
+                TAA_KEEP,
+                if f.sea_went.w > 0.0 {
+                    TAA_SEA_KEEP
+                } else {
+                    TAA_FILMED_SEA_KEEP
+                },
+                TAA_REACTIVE,
+                TAA_MOVING_KEEP,
+            ],
             finish: [
                 fx.sharpen.clamp(0.0, 1.0),
                 fx.motion_blur.max(0.0),

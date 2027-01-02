@@ -2,6 +2,7 @@
 
 #import common
 #import lights
+#import motion
 #import screen
 #import sea_contact
 #import sea_wash
@@ -67,6 +68,8 @@ fn under_her_deck(p: vec3<f32>) -> bool {
 @group(1) @binding(10) var foam_picture: texture_2d<f32>;
 // The froth near the eye: x how late it tears, y how open it lies, zw how it climbs.
 @group(1) @binding(11) var foam_froth: texture_2d<f32>;
+// `cascade_disp` as it was the frame before.
+@group(1) @binding(12) var cascade_was: texture_2d_array<f32>;
 
 const CASCADE_SIZE: f32 = 256.0;
 const LAST_MIP: f32 = 8.0;
@@ -74,6 +77,11 @@ const LAST_MIP: f32 = 8.0;
 const SLOPE_LONGEST: f32 = 512.0;
 // A mip a pixel's reach wide keeps waves over about this many reaches; shorter go to roughness.
 const LOST_AT: f32 = 3.0;
+// Of a low look's long reach, what is lost to roughness: waves across it are still drawn.
+const CROSSING_KEPT: f32 = 0.65;
+// TAA takes a third of what waves under `LEANS_UNDER` pixels show, so they lean this much more.
+const LEANS_MORE: f32 = 0.7;
+const LEANS_UNDER: f32 = 5.0;
 // Within this many pixels of the horizon the sea gives way to the sky drawn just over it.
 const HORIZON_BLEND: f32 = 3.0;
 // And from this far off: a near wave taller than the eye had a line of sky ruled across it.
@@ -270,6 +278,14 @@ struct VsOut {
     @location(0) world: vec3<f32>,
     // Where this water rests before its orbit: the cascades are read there, the foam rides it.
     @location(1) rest: vec2<f32>,
+    // Unjittered, in the picture: where it is, where it was the frame before.
+    @location(2) now: vec4<f32>,
+    @location(3) was: vec4<f32>,
+};
+
+struct Seen {
+    @location(0) color: vec4<f32>,
+    @location(1) moved: vec2<f32>,
 };
 
 // Texel `i` holds the sea `i` texels from the origin, so its middle is half a texel on.
@@ -308,18 +324,29 @@ fn vs(@location(0) local: vec2<f32>) -> VsOut {
     let water = xz - sea_contact.stream.xy;
     let dist = length(local);
     let fade = 1.0 - smoothstep(ocean.params.y, ocean.params.z, dist);
+    let went = motion.sea_went.xz;
     var pos = vec3<f32>(xz.x, ocean.params.x, xz.y);
+    var was = pos - vec3<f32>(went.x, 0.0, went.y);
     if (fade > 0.0) {
         // Cells grow ~3.5% of their distance: a cell's mip (`drawing::swell::Swell::shares` too).
         let foot = 0.04 * dist + 0.1;
         var d = vec3<f32>(0.0);
+        var before = vec3<f32>(0.0);
         for (var c = 0u; c < 3u; c = c + 1u) {
-            d += textureSampleLevel(cascade_disp, cascade_sampler, cascade_uv(water, c), i32(c), cascade_mip(foot, c)).xyz;
+            let uv = cascade_uv(water, c);
+            let mip = cascade_mip(foot, c);
+            d += textureSampleLevel(cascade_disp, cascade_sampler, uv, i32(c), mip).xyz;
+            before += textureSampleLevel(cascade_was, cascade_sampler, uv, i32(c), mip).xyz;
         }
         pos += d * fade;
         pos.y += wash_high(water, foot);
+        was += before * fade;
+        // Her wash goes with her, and the water through it.
+        was.y += wash_high(water - went, foot);
     }
     var o: VsOut;
+    o.now = motion.view_proj * vec4<f32>(pos, 1.0);
+    o.was = motion.prev_view_proj * vec4<f32>(was, 1.0);
     o.world = pos;
     o.rest = water;
     o.clip = g.view_proj * vec4<f32>(pos, 1.0);
@@ -678,9 +705,9 @@ fn clumped(world: vec2<f32>, rest: vec2<f32>, foot: f32) -> f32 {
 }
 
 // How torn what lies against her plates is, 0..1.
-fn ragged_by_her(world: vec3<f32>, rest: vec2<f32>, t: f32, off: f32) -> f32 {
+fn ragged_by_her(world: vec2<f32>, rest: vec2<f32>, t: f32, off: f32) -> f32 {
     if (off >= FAR_FROM_HER) { return 0.5; }
-    let by = hers_in_water(world.xz).x;
+    let by = hers_in_water(world).x;
     return value_noise(vec2<f32>(by * 3.7, 0.4 * t)) * 0.5 + value_noise(vec2<f32>(by * 13.0, 0.9 * t + 5.0)) * 0.3
         + value_noise(rest * 41.0) * 0.2;
 }
@@ -728,6 +755,23 @@ fn crossed_ripples(rest: vec2<f32>, one: vec2<f32>, lod: f32) -> vec2<f32> {
     return (one + back) * 0.7071068;
 }
 
+// A cascade's slopes by the pixel's own shape: by one round width, seen from a deck they were hair.
+fn leans_by_shape(rest: vec2<f32>, c: u32) -> vec2<f32> {
+    let leans = leans_over(rest, c, 1.0);
+    return leans + LEANS_MORE * (leans - leans_over(rest, c, LEANS_UNDER));
+}
+
+fn leans_over(rest: vec2<f32>, c: u32, reaches: f32) -> vec2<f32> {
+    let by = ocean.cascades[c].z * reaches;
+    let one = textureSampleGrad(cascade_deriv, foam_sampler, cascade_uv(rest, c), i32(c), foam_reach.xy * by, foam_reach.zw * by).xy;
+    if (c < 2u) { return one; }
+    let turned = vec2<f32>(rest.x * CROSSED.x - rest.y * CROSSED.y, rest.x * CROSSED.y + rest.y * CROSSED.x);
+    let reach = turned_reach(CROSSED.x, CROSSED.y) * by;
+    let other = textureSampleGrad(cascade_deriv, foam_sampler, cascade_uv(turned, c), i32(c), reach.xy, reach.zw).xy;
+    let back = vec2<f32>(other.x * CROSSED.x + other.y * CROSSED.y, other.y * CROSSED.x - other.x * CROSSED.y);
+    return (one + back) * 0.7071068;
+}
+
 fn finest_near(foot: f32) -> f32 {
     return 1.0 - smoothstep(FINEST_NEAR.x, FINEST_NEAR.y, foot);
 }
@@ -770,7 +814,11 @@ fn from_under(i: VsOut, v: vec3<f32>, n: vec3<f32>) -> vec4<f32> {
 }
 
 @fragment
-fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+fn fs(i: VsOut, @builtin(front_facing) front: bool) -> Seen {
+    return Seen(sea_seen(i, front), velocity_of(i.now, i.was));
+}
+
+fn sea_seen(i: VsOut, front: bool) -> vec4<f32> {
     // A pixel's longest reach on the water, filtered both ways or glitter streaks when grazing.
     let foot = max(length(dpdx(i.rest)), length(dpdy(i.rest)));
     // Foam keeps its grain at a low look: by the mean of the pixel's two reaches, not its longest.
@@ -794,8 +842,10 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     var skirt = hull_skirt(i.world, t);
     let chop = 1.0 + skirt.churn;
     let wake = wakes_at(i.rest, foot);
+    // Where the water rests: laid as drawn, her wash slid over the waves. A film keeps that.
+    let rides = select(i.rest + sea_contact.stream.xy, i.world.xz, air.eye.w > 0.5);
+    let wash = way_wash(rides, foot);
     // Under way, what she beats up is her wash.
-    let wash = way_wash(i.world.xz, foot);
     skirt.cover *= (1.0 - wakes_known(i.rest)) * (1.0 - under_way());
     skirt.churn *= 1.0 - under_way();
 
@@ -808,13 +858,18 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     // How high the water stands there on what is thin enough to let the light through.
     var stands = 0.0;
     let gust = gusts(i.rest, t, foot);
+    let by_shape = drawn && air.eye.w < 0.5;
     for (var c = 0u; c < 3u; c = c + 1u) {
         let uv = cascade_uv(i.rest, c);
         let lod = cascade_mip(foot, c);
         var d = textureSampleLevel(cascade_deriv, cascade_sampler, uv, i32(c), lod);
         let f = textureSampleLevel(cascade_disp, cascade_sampler, uv, i32(c), lod);
         if (c == 0u) { caps = whitecaps(i.rest, d.zw, f.w, foot); }
-        if (c == 2u) { d = vec4<f32>(crossed_ripples(i.rest, d.xy, lod), d.zw); }
+        if (by_shape) {
+            d = vec4<f32>(leans_by_shape(i.rest, c), d.zw);
+        } else if (c == 2u) {
+            d = vec4<f32>(crossed_ripples(i.rest, d.xy, lod), d.zw);
+        }
         slope += d.xy * select(1.0 - 0.35 * wash.smoothed * f32(c), chop * gust * (1.0 - 0.5 * wash.smoothed), c == 2u);
         stretch += d.zw;
         stands += f.y * select(1.0, SWELL_THIN, c == 0u);
@@ -850,7 +905,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
 
     // Slopes too fine for the pixel or faded far off go to roughness (GGX alpha² as variance).
     let all_slopes = ocean.slopes[0].x;
-    let cut = slope_variance_under(LOST_AT * foot);
+    let cut = slope_variance_under(LOST_AT * select(foot, max(short, CROSSING_KEPT * foot), by_shape));
     var lost = cut + (1.0 - fade * fade) * (all_slopes - cut);
     lost *= (1.0 + 0.5 * (chop * chop - 1.0)) * mix(1.0, gust * gust, 0.7);
     let alpha2 = ocean.params.w * ocean.params.w + lost;
@@ -924,7 +979,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     // By her lines: by what is seen behind, the foam was cut along her bilge and where she ends.
     let at_her = hull_local(i.world);
     let by_lines = select(FAR_FROM_HER, off_her(at_her), drawn && hull_given() && air.eye.w < 0.5);
-    let ragged = ragged_by_her(i.world, i.rest, t, by_lines);
+    let ragged = ragged_by_her(rides, i.rest, t, by_lines);
     if (drawn) {
         let uv = i.clip.xy * g.screen.zw;
         let here = behind_at(uv);
@@ -971,13 +1026,13 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     var churned = 0.0;
     if (by_lines < FAR_FROM_HER) {
         // What falls back off her is churned white at her foot: bare, the sea was cut there with a knife.
-        let heaps = 0.6 * value_noise(vec2<f32>(hers_in_water(i.world.xz).x * 1.1, 0.25 * t + 17.0)) + 0.4 * ragged;
+        let heaps = 0.6 * value_noise(vec2<f32>(hers_in_water(rides).x * 1.1, 0.25 * t + 17.0)) + 0.4 * ragged;
         let reach = CHURNED_WIDE * (0.2 + 1.6 * heaps) + 0.5 * foot;
         churned = smoothstep(0.02, 0.25, beside) * (1.0 - smoothstep(0.15, 1.0, by_lines / reach));
         line = max(line, CHURNED * churned);
     }
     var parts = 0.0;
-    if (max(max(wake.w, skirt.cover), wash.foam) > 0.0) { parts = clumped(i.world.xz, i.rest, foot); }
+    if (max(max(wake.w, skirt.cover), wash.foam) > 0.0) { parts = clumped(rides, i.rest, foot); }
     let cover = max(max(max(breaking, lying.x), line), broken_up(max(wake.w, skirt.cover), parts));
     let hers = max(broken_up(wash.foam, parts), bow.foam);
     if (max(cover, hers) > 0.3) { foam_open = opened(i.rest, foam_foot, churned); }
@@ -1040,7 +1095,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         if (cover > 0.002) { foam = foam_at(i.rest, flow, t, cover, foam_foot); }
         if (hers > 0.002) {
             // Her own is drawn out along her: two sheets, one over the other.
-            let along = hers_in_water(i.world.xz) * vec2<f32>(WAY_DRAWN, 1.0);
+            let along = hers_in_water(rides) * vec2<f32>(WAY_DRAWN, 1.0);
             let across = foam_reach;
             foam_reach = vec4<f32>(hull_from_world(across.xy), hull_from_world(across.zw)) * vec4<f32>(WAY_DRAWN, 1.0, WAY_DRAWN, 1.0);
             foam_slant = hull_from_world(foam_slant) * vec2<f32>(WAY_DRAWN, 1.0);
@@ -1476,7 +1531,7 @@ fn foam_sunk(at: vec2<f32>, later: vec2<f32>, turn: f32, least: f32, foot: f32) 
 
 // A sheet where fresh, lace as it thins; drawn along `flow` in two phases, never stretched.
 fn foam_at(p: vec2<f32>, flow: vec2<f32>, t: f32, whole: f32, foot: f32) -> Foam {
-    let rides = foam_rides(p, t);
+    let rides = foam_rides(p, t, FOAM_DRIFT * air.eye.w);
     let phase = fract(t / SKIRT_FLOW_PERIOD);
     var at = rides - flow * ((phase - 0.5) * SKIRT_FLOW_PERIOD);
     let step = max(0.015, foot);

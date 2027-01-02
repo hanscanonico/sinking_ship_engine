@@ -760,6 +760,26 @@ impl Renderer {
         pass
     }
 
+    /// It tells how it moved, as the prepass does of all else (ADR 0037).
+    fn begin_sea<'e>(
+        &self,
+        enc: &'e mut wgpu::CommandEncoder,
+        t: &PassTargets,
+    ) -> wgpu::RenderPass<'e> {
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("sea"),
+            color_attachments: &[
+                raster::onto(t.color, wgpu::LoadOp::Load),
+                raster::onto(t.velocity, wgpu::LoadOp::Load),
+            ],
+            depth_stencil_attachment: raster::onto_depth(t.depth, wgpu::LoadOp::Load),
+            timestamp_writes: self.timer.render("sea"),
+            ..Default::default()
+        });
+        t.keep_to_part(&mut pass);
+        pass
+    }
+
     fn record_lit(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -793,15 +813,18 @@ impl Renderer {
             laps.lap(&mut pass, "main: people");
         }
         // The sea is seen through and mirrors what is drawn: a pass of its own, after a copy.
-        if self.ocean.is_some() && t.screen {
-            drop(pass);
-            self.targets.copy_color(enc);
-            pass = self.begin_lit(enc, t, "sea", false);
-            laps = self.timer.laps(&mut pass);
-        }
         if self.ocean.is_some() {
+            drop(pass);
+            if t.screen {
+                self.targets.copy_color(enc);
+            }
+            pass = self.begin_sea(enc, t);
+            laps = self.timer.laps(&mut pass);
             self.ocean_gpu.draw(&mut pass, &self.frame_bind_group);
             laps.lap(&mut pass, "main: sea");
+            drop(pass);
+            pass = self.begin_lit(enc, t, "sky", false);
+            laps = self.timer.laps(&mut pass);
         }
         raster::cover(&mut pass, &self.pipelines.sky, &self.frame_bind_group);
         laps.lap(&mut pass, "main: sky");
