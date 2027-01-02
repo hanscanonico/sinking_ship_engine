@@ -1,9 +1,13 @@
-//! The drawn sea's face on the CPU: the ocean's first cascade only (ADR 0033; ~5 cm rms off).
+//! The drawn sea's face on the CPU: the ocean's largest waves (ADR 0033; ~5 cm rms off).
 
 use glam::Vec2;
+use std::f64::consts::{FRAC_1_PI, FRAC_PI_2, PI};
 
 /// `shoal_render::MAX_WAVES`.
-pub const MAX_WAVES: usize = 400;
+pub const MAX_WAVES: usize = 640;
+
+/// Waves summed at once.
+const LANES: usize = 8;
 
 /// Rounds of taking the choppy waves' sideways shift back off a point to find the face over it.
 pub(crate) const SHIFTS: usize = 2;
@@ -84,7 +88,8 @@ impl Swell {
             for (wave, &share) in self.waves.iter().zip(shares).take(SHIFT_WAVES) {
                 if share > 0.0 {
                     let a = wave.amplitude * share;
-                    shift += wave.dir * (wave.steepness * a * sin_cos(theta(wave, rest, t)).1);
+                    let cosine = sin(theta(wave, rest, t) as f64 + FRAC_PI_2);
+                    shift += wave.dir * (wave.steepness * a * cosine);
                 }
             }
             rest = xz - shift;
@@ -94,18 +99,23 @@ impl Swell {
 
     pub fn face(&self, xz: Vec2, t: f32, shares: &[f32; MAX_WAVES]) -> Face {
         let rest = self.rest(xz, t, shares);
-        let mut height = self.level;
-        let mut flow = Vec2::ZERO;
-        for (wave, &share) in self.waves.iter().zip(shares) {
-            if share > 0.0 {
-                let a = wave.amplitude * share;
-                let s = sin_cos(theta(wave, rest, t)).0;
-                height += a * s;
-                flow += wave.dir * (wave.steepness * a * wave.omega * s);
+        let mut sums = [[0.0; LANES]; 3];
+        let (eights, last) = self.waves.as_chunks::<LANES>();
+        let (shares, last_shares) = shares[..self.waves.len()].as_chunks::<LANES>();
+        for (waves, shares) in eights.iter().zip(shares) {
+            if shares.iter().any(|&share| share > 0.0) {
+                add(&mut sums, waves, shares, rest, t);
             }
         }
+        for (wave, share) in last.iter().zip(last_shares) {
+            add(&mut sums, &[*wave], &[*share], rest, t);
+        }
 
-        Face { height, flow }
+        let [height, east, south] = sums.map(|lanes| lanes.iter().sum::<f32>());
+        Face {
+            height: self.level + height,
+            flow: Vec2::new(east, south),
+        }
     }
 
     pub fn height(&self, xz: Vec2, t: f32) -> f32 {
@@ -115,7 +125,7 @@ impl Swell {
     /// With the sea's `fine` waves on it, which only what is small and near the eye shows.
     pub fn height_with(&self, fine: &[Wave], xz: Vec2, t: f32) -> f32 {
         let rest = self.rest(xz, t, &[1.0; MAX_WAVES]);
-        let stands = |wave: &Wave| wave.amplitude * sin_cos(theta(wave, rest, t)).0;
+        let stands = |wave: &Wave| wave.amplitude * sin(theta(wave, rest, t) as f64);
         self.height(xz, t) + fine.iter().map(stands).sum::<f32>()
     }
 }
@@ -134,23 +144,39 @@ fn box_filter(x: f32) -> f32 {
     }
 
     let p = std::f32::consts::PI * x;
-    sin_cos(p).0 / p
+    sin(p as f64) / p
 }
 
-/// To about 1e-7, several times quicker than `f32::sin_cos`: every piece afloat sums every wave.
-fn sin_cos(x: f32) -> (f32, f32) {
-    let q = (x as f64 * std::f64::consts::FRAC_2_PI).round();
-    let r = (x as f64 - q * std::f64::consts::FRAC_PI_2) as f32;
-    let r2 = r * r;
-    let s =
-        r * (1.0 + r2 * (-1.0 / 6.0 + r2 * (1.0 / 120.0 + r2 * (-1.0 / 5040.0 + r2 / 362_880.0))));
-    let c = 1.0 + r2 * (-0.5 + r2 * (1.0 / 24.0 + r2 * (-1.0 / 720.0 + r2 / 40_320.0)));
-    match (q as i64).rem_euclid(4) {
-        0 => (s, c),
-        1 => (c, -s),
-        2 => (-s, -c),
-        _ => (-c, s),
+/// Height, and flow along world x and z, a lane a wave so that the processor sums many at once.
+#[inline(always)]
+fn add<const N: usize>(
+    sums: &mut [[f32; LANES]; 3],
+    waves: &[Wave; N],
+    shares: &[f32; N],
+    rest: Vec2,
+    t: f32,
+) {
+    for i in 0..N {
+        let wave = &waves[i];
+        let stands = wave.amplitude * shares[i] * sin(theta(wave, rest, t) as f64);
+        let flows = wave.steepness * wave.omega * stands;
+        sums[0][i] += stands;
+        sums[1][i] += wave.dir.x * flows;
+        sums[2][i] += wave.dir.y * flows;
     }
+}
+
+/// To about 1e-7, and with no branch: `f32::sin` takes one at a time.
+#[inline(always)]
+fn sin(x: f64) -> f32 {
+    // Added and taken off again it leaves the nearest whole number, odd or even by its last bit.
+    const WHOLE: f64 = 6_755_399_441_055_744.0;
+    let halves = x * FRAC_1_PI + WHOLE;
+    let r = (x - (halves - WHOLE) * PI) as f32;
+    let r2 = r * r;
+    let by = 1.0 / 362_880.0 - r2 / 39_916_800.0;
+    let s = r * (1.0 + r2 * (-1.0 / 6.0 + r2 * (1.0 / 120.0 + r2 * (-1.0 / 5040.0 + r2 * by))));
+    f32::from_bits(s.to_bits() ^ ((halves.to_bits() as u32) << 31))
 }
 
 /// WGSL's `smoothstep`.
@@ -201,6 +227,37 @@ mod tests {
     }
 
     #[test]
+    fn many_waves_are_summed_as_one_by_one() {
+        let wave = |i: usize| Wave {
+            dir: Vec2::from_angle(i as f32 * 0.7),
+            k: 0.1 + 0.13 * i as f32,
+            omega: 1.0 + 0.2 * i as f32,
+            amplitude: 0.2 / (1 + i) as f32,
+            steepness: 0.0,
+            phase: i as f32,
+        };
+        let mut shares = [1.0; MAX_WAVES];
+        shares[3] = 0.0;
+        shares[20] = 0.4;
+        let at = Vec2::new(31.0, -12.0);
+        for many in [0, 7, 8, 21, 24] {
+            let sea = Swell {
+                waves: (0..many).map(wave).collect(),
+                ..Swell::flat(0.2)
+            };
+            let stands = |(w, s): (&Wave, &f32)| {
+                w.amplitude * s * (w.k * w.dir.dot(at) - w.omega * 5.0 + w.phase).sin()
+            };
+            let expected = 0.2 + sea.waves.iter().zip(&shares).map(stands).sum::<f32>();
+            let found = sea.face(at, 5.0, &shares).height;
+            assert!(
+                (found - expected).abs() < 1e-5,
+                "{many}: {found} against {expected}"
+            );
+        }
+    }
+
+    #[test]
     fn the_face_found_is_the_shifted_one() {
         // A drawn point: rest at x0, shifted sideways by the wave, raised by it.
         let sea = one_wave(0.8);
@@ -237,9 +294,9 @@ mod tests {
     fn the_quick_sine_is_the_sine() {
         for i in -2000..2000 {
             let x = i as f32 * 0.731;
-            let (s, c) = sin_cos(x);
-            assert!((s - x.sin()).abs() < 2e-6, "sin {x}");
-            assert!((c - x.cos()).abs() < 2e-6, "cos {x}");
+            let (s, c) = (sin(x as f64), sin(x as f64 + FRAC_PI_2));
+            assert!((s - x.sin()).abs() < 2e-7, "sin {x}");
+            assert!((c - x.cos()).abs() < 2e-7, "cos {x}");
         }
         assert_eq!(box_filter(0.0), 1.0);
         assert_eq!(box_filter(1.0), 0.0);

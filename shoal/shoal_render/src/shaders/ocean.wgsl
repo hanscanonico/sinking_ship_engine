@@ -121,7 +121,7 @@ const GUSTS_GO: f32 = 4.0;
 // And how much of that the waves of a metre or so feel.
 const GUSTS_LIFT: f32 = 0.6;
 // How squeezed a long wave's crest begins to fall, and is all white.
-const CAP_FOLDS: vec2<f32> = vec2<f32>(0.80, 0.68);
+const CAP_FOLDS: vec2<f32> = vec2<f32>(0.73, 0.61);
 const FILMED_FOLDS: vec2<f32> = vec2<f32>(0.89, 0.815);
 // How much sooner its front falls than its back, by their slope, and how far it is torn into bars.
 const CAP_FRONT: f32 = 0.9;

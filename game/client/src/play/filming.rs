@@ -44,6 +44,7 @@ impl Play {
             foam: sea.foam,
             // The sea its shots were framed on.
             chop_waves: 0,
+            chop: 0.0,
             ..OceanSettings::default()
         });
         self.dress(ctx.renderer, Arc::clone(&film.config));

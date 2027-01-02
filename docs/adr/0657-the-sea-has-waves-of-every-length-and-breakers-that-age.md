@@ -1,6 +1,6 @@
 # 0657 — The sea has waves of every length, and breakers that age
 
-Status: accepted (2027-01-02)
+Status: accepted (2027-01-02); revised by 0664 (the chop of 1 to 6 m, how folded a crest breaks)
 
 Summary: a match's sea draws waves of 6 to 16 m, of which the 160 largest left out nearly all under 11 m (`CHOP_WAVES`: 240 more, drawn by a lot weighted by their steepness), which the CPU sums too; gusts come down to cat's paws of 8 to 25 m; a crest breaks on its front, torn into bars across the wind, and the simulation's foam is raised by the same rule (`CAP_FRONT`), so what breaks is what leaves foam; that foam ages for 7 s, from dense to lace to a veil, over water paled by the air beaten into it
 
