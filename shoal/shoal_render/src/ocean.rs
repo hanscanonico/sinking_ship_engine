@@ -536,6 +536,7 @@ impl OceanGpu {
     pub fn face(&self) -> crate::under::SeaFace {
         crate::under::SeaFace {
             leans: self.sim.deriv_view.clone(),
+            was: self.sim.was_view.clone(),
             lace: self.lace.clone(),
             froth: self.froth.clone(),
         }

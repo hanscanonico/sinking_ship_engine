@@ -1,6 +1,6 @@
 # 0647 — The water she beats white is torn and full of bubbles
 
-Status: accepted (2027-01-01); extended by 0650 (bubbles on her plates, near the eye); revised by 0652 (the single bubbles)
+Status: accepted (2027-01-01); extended by 0650 (bubbles on her plates, near the eye); revised by 0652 (the single bubbles); revised by 0654 (what TAA follows with the eye in the sea)
 
 Summary: the cloud of bubbles seen from in the sea is torn by the bubbles' picture (`cloud_grain`, `CLOUD_TEARS` in `under_sea.wgsl`), read on the plane its sheets lie along, flat under the sea's face; its billows are shaded by what lies over them and lit by the sun where she does not stand before it; single bubbles rise out of it in swarms (`bubbles_risen`); and TAA follows the sea's face seen from below, whose depth the pass tells it in the picture's alpha, below 0 (`taa.wgsl`), where it followed the sky behind
 

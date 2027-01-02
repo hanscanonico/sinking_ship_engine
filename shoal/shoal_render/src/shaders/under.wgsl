@@ -16,6 +16,7 @@ const NET_LIGHT: f32 = 2.2;
 // Metres more than a thing is sunk that its light has come through the water, aslant.
 const ASLANT: f32 = 0.35;
 const NET_DEPTH: f32 = 3.0;
+const MOTES: u32 = 5u;
 const MOTE_LIGHT: f32 = 0.35;
 // Silt: shares of the sway and of the net it leaves; its flakes' depths, light, and drift (m/s).
 const SILT_SWAY: f32 = 0.12;
@@ -47,6 +48,24 @@ fn net(p: vec2<f32>, t: f32) -> f32 {
     let b = noise(p * 1.31 - warp * 0.8 + vec2<f32>(-t * 0.33, t * 0.37) + 17.0);
     let threads = (1.0 - abs(2.0 * a - 1.0)) * (1.0 - abs(2.0 * b - 1.0));
     return pow(threads, 3.0) * 2.4;
+}
+
+// What hangs in the water: specks at MOTES depths, one to a cell, each adrift in its own.
+fn motes(eye: vec3<f32>, dir: vec3<f32>, path: f32, t: f32) -> f32 {
+    var lit = 0.0;
+    for (var k = 0u; k < MOTES; k = k + 1u) {
+        let d = 0.45 * pow(1.55, f32(k));
+        let wide = 0.16 * d;
+        let p = (eye + dir * d) / wide + vec3<f32>(0.0, t * 0.04, 0.0);
+        let cell = floor(p);
+        let seed = cell.xy + cell.z * vec2<f32>(37.0, 17.0);
+        let at = 0.5 + 0.3 * sin(vec3<f32>(rnd(seed), rnd(seed + 3.7), rnd(seed + 9.2)) * 6.28 + t * 0.5);
+        let off = (p - cell) - at;
+        let aside = length(off - dir * dot(off, dir));
+        let size = mix(0.008, 0.03, rnd(seed + 5.1));
+        lit += (1.0 - smoothstep(size * 0.3, size, aside)) * step(0.45, rnd(seed + 1.3)) * step(d, path) * exp(-0.35 * d);
+    }
+    return lit;
 }
 
 // Flakes of paint and dust, none round, each turning: brightest flat on, all but gone edge on.

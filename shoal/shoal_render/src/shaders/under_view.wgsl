@@ -1,4 +1,4 @@
-// Shared by the views with the eye in water: the frame seen again, its motes, what a face mirrors.
+// Shared by the views with the eye in water: the frame seen again, what a face mirrors.
 
 struct Under {
     inv_view_proj: mat4x4<f32>,
@@ -10,13 +10,16 @@ struct Under {
     scatter: vec4<f32>,
     // Of her water inside: xy its face's lean, z silt.
     waves: vec4<f32>,
+    // The frame before's.
+    prev_view_proj: mat4x4<f32>,
+    // xz metres the sea went by since then.
+    went: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> under: Under;
 @group(1) @binding(1) var scene: texture_2d<f32>;
 @group(1) @binding(2) var depth: texture_depth_2d;
 @group(1) @binding(3) var samp: sampler;
 
-const MOTES: u32 = 5u;
 // How far the swell of the water bends the view, in shares of the screen.
 const SWAY: f32 = 0.0035;
 // The meniscus on the glass of the eye, metres at the near plane.
@@ -77,24 +80,6 @@ fn noise(p: vec2<f32>) -> f32 {
         mix(rnd(i), rnd(i + vec2<f32>(1.0, 0.0)), u.x),
         mix(rnd(i + vec2<f32>(0.0, 1.0)), rnd(i + vec2<f32>(1.0, 1.0)), u.x),
         u.y);
-}
-
-// What hangs in the water: specks at MOTES depths, one to a cell, each adrift in its own.
-fn motes(eye: vec3<f32>, dir: vec3<f32>, path: f32, t: f32) -> f32 {
-    var lit = 0.0;
-    for (var k = 0u; k < MOTES; k = k + 1u) {
-        let d = 0.45 * pow(1.55, f32(k));
-        let wide = 0.16 * d;
-        let p = (eye + dir * d) / wide + vec3<f32>(0.0, t * 0.04, 0.0);
-        let cell = floor(p);
-        let seed = cell.xy + cell.z * vec2<f32>(37.0, 17.0);
-        let at = 0.5 + 0.3 * sin(vec3<f32>(rnd(seed), rnd(seed + 3.7), rnd(seed + 9.2)) * 6.28 + t * 0.5);
-        let off = (p - cell) - at;
-        let aside = length(off - dir * dot(off, dir));
-        let size = mix(0.008, 0.03, rnd(seed + 5.1));
-        lit += (1.0 - smoothstep(size * 0.3, size, aside)) * step(0.45, rnd(seed + 1.3)) * step(d, path) * exp(-0.35 * d);
-    }
-    return lit;
 }
 
 // Metres the glass of the eye, its near plane, stands over the face there.

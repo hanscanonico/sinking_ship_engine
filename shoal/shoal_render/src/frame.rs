@@ -653,7 +653,7 @@ impl Renderer {
                 label: Some("frame tail"),
             });
         let tail_step = self.timer.begin_step(&mut tail, "tail");
-        self.encode_under(&mut tail, cam);
+        self.encode_under(&mut tail, cam, &taa_frame);
         self.encode_tail(
             &mut tail,
             output,
@@ -745,14 +745,23 @@ impl Renderer {
         dt
     }
 
-    fn encode_under(&mut self, tail: &mut wgpu::CommandEncoder, cam: &Camera) {
+    fn encode_under(
+        &mut self,
+        tail: &mut wgpu::CommandEncoder,
+        cam: &Camera,
+        taa_frame: &taa::TaaFrame,
+    ) {
         if let Some(water) = &self.immersion {
-            let (eye, view_proj) = (cam.position, self.view.view_proj);
+            let looks = crate::under::Looks {
+                view_proj: self.view.view_proj,
+                prev_view_proj: taa_frame.prev_view_proj,
+                went: taa_frame.sea_went,
+            };
             self.under_gpu.write(
                 &self.ctx.queue,
                 water,
-                (eye, cam.near),
-                view_proj,
+                (cam.position, cam.near),
+                &looks,
                 self.clock,
             );
             self.under_gpu.encode(
