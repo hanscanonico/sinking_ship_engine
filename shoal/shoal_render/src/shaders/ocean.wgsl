@@ -114,6 +114,10 @@ const PAST_SIDE: vec2<f32> = vec2<f32>(0.10, 0.40);
 const HULL_PAINT: f32 = 0.06;
 // Radians the sky is blurred by in the sea, at least: facet by facet its clouds break into flecks.
 const SKY_BLURRED: f32 = 0.3;
+// How soon a facet turned from the eye looks as one that faces it, and by how much at most.
+const TURNED: vec2<f32> = vec2<f32>(3.0, 0.22);
+// The square of the least that what is seen of the sea faces the eye by.
+const FACES_LEAST: f32 = 0.02;
 // How far the ripples swell and die with the gusts, and how fast those run down the wind (m/s).
 const GUSTS: vec2<f32> = vec2<f32>(0.6, 1.15);
 const FILMED_GUSTS: vec2<f32> = vec2<f32>(0.62, 1.35);
@@ -993,14 +997,19 @@ fn sea_seen(i: VsOut, front: bool) -> vec4<f32> {
         sun *= sun_shadow_at(i.world, up, view_z, i.clip.xy);
     }
 
+    // Water that faces the eye hides what is turned from it: mirrored whole, that lay in flat plates.
+    let turned = dot(n, v);
+    let facing = select(turned, min(-TURNED.x * turned, TURNED.y), turned < 0.0);
+    let faces = select(sqrt(facing * facing + FACES_LEAST), nv, air.eye.w > 0.5);
+    let bent = select(normalize(n + v * (faces - turned)), n, air.eye.w > 0.5);
+    var r = reflect(-v, bent);
     // Rays under the horizon see the sky over the next wave; Lagarde's rough Schlick, F0 0.02.
-    var r = reflect(-v, n);
     r.y = sqrt(r.y * r.y + 0.25 * alpha2);
-    let nv_seen = min(sqrt(nv * nv + 0.25 * alpha2), 1.0);
+    let nv_seen = min(sqrt(faces * faces + 0.25 * alpha2), 1.0);
     let fresnel = 0.02 + (max(1.0 - alpha, 0.02) - 0.02) * pow(saturate(1.0 - nv_seen), 5.0);
     var reflection = sky_with_clouds_rough(normalize(r), max(alpha, SKY_BLURRED));
     let night = select(smoothstep(0.0, 0.2, -l.y), 0.0, air.eye.w > 0.5);
-    let starlit = reflection * (night * mix(STARLIT.x, STARLIT.y, (1.0 - nv) * (1.0 - nv)));
+    let starlit = reflection * (night * mix(STARLIT.x, STARLIT.y, (1.0 - facing) * (1.0 - facing)));
     var ports = 1.0;
     if (drawn) {
         let filmed = air.eye.w > 0.5;

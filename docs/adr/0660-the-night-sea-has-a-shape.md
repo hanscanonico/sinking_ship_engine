@@ -1,6 +1,6 @@
 # 0660 — The night sea has a shape
 
-Status: accepted (2027-01-02)
+Status: accepted (2027-01-02); revised by 0665 (what is turned from the eye)
 
 Summary: in a match at night the sea gives back a little more of the sky it mirrors, next to nothing face on and a quarter of it edge on (`STARLIT` in `ocean.wgsl`), so the swell is read down to the eye, where it was black; and a mirror rougher than `STAR_LOST` shows the Milky Way and no star, for each star in the sea was a white pixel
 
